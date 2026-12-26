@@ -3,6 +3,7 @@ import { isMajor } from './careers';
 import { cancelAllShares, holdersOf, issueShares } from './captable';
 import { sectorById } from './datapack';
 import { onCompanyEvent } from './fame';
+import { foundedOf, keepNothing } from './founded';
 import { drawnNameOf, forgetIdentity, freeCompanyName, shownNames } from './identities';
 import { openMotion, pendingMotions, voidMotionsOf } from './governance';
 import { closeJobsOf } from './jobs';
@@ -16,7 +17,8 @@ import { onPlayerProceeds } from './playerBooks';
 import { chance, pick, randInt, randNormal } from './rng';
 import { addRole, clearCompanyRoles, rolesOf } from './roles';
 import { tellOfferLost } from './purchases';
-import { isRaising, voidRoundsOf } from './rounds';
+import { mineIs } from './red';
+import { isSpared, noteSavingVote, voidRoundsOf } from './rounds';
 import { closeSetbacksOf } from './setbacks';
 import { forgetStory, recordStory } from './story';
 import { onBankruptcy } from './success';
@@ -116,35 +118,25 @@ function splitShares(w: World, total: number, parts: number): number[] {
   return split;
 }
 
-/** A new company of 1 to 3 living founders; the first one runs it. */
-export function foundCompany(w: World, sectorId: string, founders: Id[]): Company {
-  const sector = sectorById(w.pack, sectorId);
-  if (founders.length < 1 || founders.length > MAX_FOUNDERS) {
-    throw new Error(`a company has 1 to ${MAX_FOUNDERS} founders, not ${founders.length}`);
-  }
-  if (new Set(founders).size !== founders.length) throw new Error('repeated founder');
-  for (const id of founders) {
-    if (w.persons[id]?.deathDay !== null) throw new Error(`founder ${id} is not a living person`);
-  }
-
+/** The company as it is on its first day, with a name of its own and somebody at its head; nobody has shares of it yet. */
+export function bornCompany(
+  w: World, { sectorId, name, drawn = name, quality, ceoId, employees = 1 }:
+  { sectorId: string; name: string; drawn?: string; quality: number; ceoId: Id; employees?: number },
+): Company {
   const { country, currency, params } = w.pack;
-  const drawn = companyName(w);
-  const name = w.identities === undefined ? drawn : freeCompanyName(w, drawn, shownNames(w));
-  const quality = randNormal(w, QUALITY.mean, QUALITY.sd);
-  const ceoId = founders[0]!;
   const company: Company = {
     id: newId(w),
     name,
-    sectorId: sector.id,
+    sectorId,
     country,
     currency,
     stage: 'idea',
     foundedDay: w.day,
-    employees: founders.length,
+    employees,
     revenueM: 0,
     costsM: 0,
     debt: 0,
-    quality: Math.min(QUALITY.max, Math.max(QUALITY.min, quality)),
+    quality,
     polish: 0,
     nameFactor: 1,
     marketView: 1,
@@ -178,6 +170,25 @@ export function foundCompany(w: World, sectorId: string, founders: Id[]): Compan
   addRole(w, { personId: ceoId, companyId: company.id, kind: 'ceo', area: null, sinceDay: w.day });
   // Leading a company alone takes all the attention there is: seats held elsewhere go.
   shedOverload(w, ceoId);
+  return company;
+}
+
+/** A new company of 1 to 3 living founders; the first one runs it. */
+export function foundCompany(w: World, sectorId: string, founders: Id[]): Company {
+  const sector = sectorById(w.pack, sectorId);
+  if (founders.length < 1 || founders.length > MAX_FOUNDERS) {
+    throw new Error(`a company has 1 to ${MAX_FOUNDERS} founders, not ${founders.length}`);
+  }
+  if (new Set(founders).size !== founders.length) throw new Error('repeated founder');
+  for (const id of founders) {
+    if (w.persons[id]?.deathDay !== null) throw new Error(`founder ${id} is not a living person`);
+  }
+
+  const { params } = w.pack;
+  const drawn = companyName(w);
+  const name = w.identities === undefined ? drawn : freeCompanyName(w, drawn, shownNames(w));
+  const quality = Math.min(QUALITY.max, Math.max(QUALITY.min, randNormal(w, QUALITY.mean, QUALITY.sd)));
+  const company = bornCompany(w, { sectorId: sector.id, name, drawn, quality, ceoId: founders[0]!, employees: founders.length });
 
   const total = params.founderShares;
   const seedCapital = randInt(w, ...params.model.founding.seedCapital);
@@ -313,8 +324,9 @@ export function payDividend(w: World, companyId: Id, total: Cents): Cents {
   return perShare;
 }
 
-/** Leaves the company's balance at exactly zero: to the holders, or written off. */
-function settleCash(w: World, companyId: Id): void {
+/** Leaves the company's balance at exactly zero: to the holders, or written off. Says how much of it went to the player. */
+function settleCash(w: World, companyId: Id): Cents {
+  let back = 0;
   const cash = balance(w, companyId);
   if (cash < 0) transfer(w, WORLD, companyId, -cash, 'liquidation');
   const toShare = Math.max(0, cash);
@@ -323,10 +335,13 @@ function settleCash(w: World, companyId: Id): void {
     const part = mulDiv(toShare, shares, sharesOutstanding).quotient;
     transfer(w, companyId, holderId, part, 'liquidation');
     // With nothing to share, what the player paid is lost.
-    if (holderId === w.playerId) onPlayerProceeds(w, companyId, 'liquidation', part, shares);
+    if (holderId !== w.playerId) continue;
+    back = part;
+    onPlayerProceeds(w, companyId, 'liquidation', part, shares);
   }
   transfer(w, companyId, WORLD, balance(w, companyId), 'liquidation');
   delete w.cash[companyId];
+  return back;
 }
 
 /** Removes a company for good, settling everything tied to it; only a tombstone stays. */
@@ -339,7 +354,11 @@ export function endCompany(
   const company = companyOf(w, companyId);
   const { name, sectorId, foundedDay } = company;
   // Asked now: the shares are about to be cancelled.
-  const aboutPlayer = concernsPlayer(w, companyId, null);
+  const mine = mineIs(w, company);
+  const aboutPlayer = concernsPlayer(w, companyId, null) || mine !== null;
+  // With what founding it cost, if they did: all they have put in and not had back by selling.
+  const paid = (w.player?.costBasis[companyId] ?? 0) + (foundedOf(w, companyId)?.cost ?? 0);
+  const isAlone = w.playerId !== null && company.shares[w.playerId] === company.sharesOutstanding;
 
   // While the company still says who was at its top.
   if (fate === 'bankrupt' || fate === 'liquidated') onCompanyEvent(w, company, fate);
@@ -350,8 +369,9 @@ export function endCompany(
   tellOfferLost(w, companyId);
   voidMotionsOf(w, companyId);
   voidRoundsOf(w, companyId);
-  settleCash(w, companyId);
+  const back = settleCash(w, companyId);
   cancelAllShares(w, companyId);
+  keepNothing(w, companyId);
   clearCompanyRoles(w, company);
   // Those who worked at its top are open to a post elsewhere.
   rejoinTalent(w, company.ceoId);
@@ -372,19 +392,23 @@ export function endCompany(
   countName(w, drawnNameOf(w, company), -1);
   const data: Record<string, number | string> = { name };
   if (acquirerId !== undefined) data.acquirerId = acquirerId;
+  if (mine !== null && fate === 'bankrupt') Object.assign(data, { mine, lost: paid });
+  if (mine !== null && fate === 'liquidated') Object.assign(data, { mine, paid, back, ...(isAlone && { alone: 1 }) });
   addNews(w, { kind: fate, companyId, personId: null, data }, aboutPlayer);
 }
 
 /**
  * Counts the months in a row with negative cash; after the grace period the
- * company goes bankrupt, unless it is still raising capital.
+ * company goes bankrupt, unless new capital may still come (`isSpared`). The months are counted all the same.
  */
 export function stepDistressMonth(w: World, c: Company): void {
   if (balance(w, c.id) >= 0) {
     c.distressMonths = 0;
+    delete c.savedByVote;
     return;
   }
   c.distressMonths += 1;
-  if (c.distressMonths < w.pack.params.distressGraceMonths || isRaising(w, c.id)) return;
+  noteSavingVote(w, c);
+  if (c.distressMonths < w.pack.params.distressGraceMonths || isSpared(w, c)) return;
   endCompany(w, c.id, 'bankrupt');
 }

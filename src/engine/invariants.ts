@@ -4,6 +4,7 @@
  */
 import { rightsOnFrozen, seatClaims } from './board';
 import { MAX_PLAYER_POSTS, MAX_POSTS } from './careers';
+import { checkFounded } from './founding';
 import { awaitsPlayer, isBoardVoting } from './governance';
 import { checkJobs } from './jobs';
 import { balance, totalCash } from './ledger';
@@ -559,6 +560,7 @@ export function checkInvariants(w: World): string[] {
   checkRoles(w, report);
   checkJobs(w, report);
   checkSetbacks(w, report);
+  checkFounded(w, report);
   checkIds(report, 'companyIds', w.companyIds, w.companies);
   checkIds(report, 'motionIds', w.motionIds, w.motions);
   checkIds(report, 'roundIds', w.roundIds, w.rounds);

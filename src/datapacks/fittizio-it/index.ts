@@ -2,6 +2,7 @@
  * The fictional Italian world: raw data only. Pass it through `loadDataPack`
  * (engine) before use.
  */
+import founder from './founder.json';
 import names from './names.json';
 import params from './params.json';
 import profiles from './profiles.json';
@@ -24,6 +25,7 @@ export const rawFittizioIt = {
   currency: 'EUR',
   sectors,
   names,
-  params,
+  // The numbers of who founds a company have a file of their own: provisional, nobody has tuned them.
+  params: { ...params, founder },
   setbacks,
 };

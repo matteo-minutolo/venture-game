@@ -3,7 +3,7 @@
  * that repeat themselves written shorter (see columns.ts); what is read is brought up to the current shape and checked before anyone plays it.
  *
  * When the shape of `World` changes after saves are in players' hands:
- * 1. raise `SAVE_VERSION` by one;
+ * 1. raise `SAVE_VERSION` (types.ts) by one;
  * 2. add `migrations[previous]`, which takes the parsed JSON of a `previous`
  *    save and returns it in the new shape (the version number is set for it);
  * 3. if a field was added or removed, `SHAPE` below no longer compiles: update it.
@@ -13,15 +13,18 @@
 import { packColumns, unpackColumns } from './columns';
 import { loadDataPack, DataPackError } from './datapack';
 import { checkInvariants } from './invariants';
+import { isLogoShape } from './logoShape';
 import { toFiveAbilities } from './migrations/abilities';
+import { toFounding } from './migrations/founding';
 import { toJobs } from './migrations/jobs';
 import { toLongShape } from './migrations/long';
 import { toTeamShape } from './migrations/team';
 import { damageIn, isRecord } from './saveDamage';
+import { SAVE_VERSION } from './types';
 import type { World } from './types';
 import { upgradeLoaded } from './upgrade';
 
-export const SAVE_VERSION = 9;
+export { SAVE_VERSION };
 
 /** From version n to n + 1. */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- old shapes have no type
@@ -217,6 +220,11 @@ export const migrations: Record<number, (raw: any) => any> = {
    * families are written shorter too, which `columns.ts` reads either way.
    */
   8: toJobs,
+  /**
+   * 10: the player can found companies, in a game begun before as well and by the same rules; as long as
+   * they do not, it goes on as it would have (see `migrations/founding.ts`).
+   */
+  9: toFounding,
 };
 
 /**
@@ -375,12 +383,16 @@ function parse(json: string): Record<string, unknown> {
   return raw;
 }
 
-function migrate(save: Record<string, unknown>): Record<string, unknown> {
-  const { version } = save;
+/** The version of the save. To be asked before anything of how it is written: a later game may write it in ways this one cannot read. */
+function versionOf({ version }: Record<string, unknown>): number {
   if (typeof version !== 'number' || !Number.isInteger(version)) {
     throw invalid([`version is ${JSON.stringify(version)}`]);
   }
   if (version > SAVE_VERSION) throw new SaveError('tooNew');
+  return version;
+}
+
+function migrate(save: Record<string, unknown>, version: number): Record<string, unknown> {
   let raw = save;
   for (let v = version; v < SAVE_VERSION; v++) {
     const step = migrations[v];
@@ -433,15 +445,23 @@ export function deserialize(json: string): World {
   const save = parse(json);
   // Before anything else: a migration could make it pass for a good one.
   if (Object.hasOwn(save, 'damaged')) throw new SaveError('damaged');
+  const fromVersion = versionOf(save);
   try {
     unpackColumns(save);
   } catch (error) {
     throw invalid([String(error)]);
   }
-  const fromVersion = save.version;
-  const raw = migrate(save);
-  // `migrate` has checked that it is a number.
-  const problems = problemsOf(raw, fromVersion as number);
+  const raw = migrate(save, fromVersion);
+  const problems = problemsOf(raw, fromVersion);
   if (problems.length > 0) throw invalid(problems);
-  return raw as unknown as World;
+  const w = raw as unknown as World;
+  dropBrokenLogos(w);
+  return w;
+}
+
+/** A logo that is not even of the shape of one is left out, and the automatic one shows: no reason to refuse a game. */
+function dropBrokenLogos(w: World): void {
+  for (const company of Object.values(w.player?.founded ?? {})) {
+    if (company.logo !== undefined && !isLogoShape(company.logo)) delete company.logo;
+  }
 }

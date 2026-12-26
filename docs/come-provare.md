@@ -3,74 +3,92 @@
 **Il gioco si apre qui: <https://matteo-minutolo.github.io/venture-game/>**
 Serve un computer: non è fatto per telefoni e tablet. Usa Chrome o Edge. Non si installa nulla. Usa sempre lo stesso browser, perché le partite restano salvate lì dentro.
 
-L'equilibrio non è più provvisorio. Rispetto alla consegna di prima, in una partita nuova lavorare rende bene fin dai primi anni, investire a caso fa perdere, e più aziende giovani sopravvivono.
-
 Una partita cominciata prima tiene i numeri di allora.
 
-## Novità da provare per prime: gli incarichi
+Fondare è un rischio vero: nelle prove uno sconosciuto che comincia con il minimo perde quasi sempre l'azienda entro cinque anni.
+Con più soldi e scelte sensate se ne salvano circa quattro su dieci; a chi è già famoso va bene circa tre volte su quattro.
 
-Ora puoi **lavorare in un'azienda, guidarla e decidere che cosa fare quando succede un imprevisto**.
+## Novità da provare per prima: fonda la tua azienda
 
-Per le prove 1 e 2 comincia una **partita nuova**, a 35 anni. Per la 3 e la 4 scegli la partenza più ricca.
+Ora puoi **fondare un'azienda, disegnarne il logo, guidarla o affidarla a qualcuno, e chiuderla**. Funziona anche nelle partite già iniziate.
 
-1. **Candidati a un posto.** *Carriera* → **Cerca un incarico** → **Vedi chi cerca qualcuno**. Scegli un posto e premi **Candidati**. Prima di confermare leggi quale tua capacità conta. L'azienda risponde in una, due o tre settimane: il giorno è scritto in *Carriera*. Se dice di sì cominci subito. Se dice di no leggi perché, e da quando puoi riprovare: circa un anno. L'elenco mostra solo chi sta assumendo davvero: puoi restringerlo per grandezza e settore. All'inizio i no sono normali: comincia dalle «Piccole».
-2. **Rispondi a un'offerta.** Le offerte arrivano da sole, più spesso a chi è famoso. Se non hai incarichi, il tempo si ferma. In *Carriera* devi vedere quanto guadagni, quanta attenzione ti prende e che cosa non potrai più fare con le azioni di quell'azienda. Hai 14 giorni. Leggi anche se l'azienda sembra avere pochi soldi: se chiude, perdi il posto. Se invece ti offrono di guidarla, garantiscono loro che i soldi ci sono. **Se rifiuti o non rispondi, quell'azienda non ti cerca più per un anno.**
-3. **Guida una piccola azienda.** Un modo che di solito funziona:
-   - compra più di metà di un'azienda non quotata da 1 a 1,5 milioni, con un consiglio e molta più cassa di quanto perde in un anno (come fare: «Persone e presidenza», punto 3);
-   - nella sua scheda, in **Il tuo posto in consiglio**, premi **Proponi te**. Il consiglio vota alla riunione dopo, a inizio trimestre: hai la maggioranza dei posti, quindi con il tuo «Favorevole» passa e cominci subito;
-   - c'è anche un'altra strada: **Candidati** per il posto di amministratore delegato e proponi il cambio. Lì però sceglie l'azienda, e può preferire un altro;
-   - quando guidi l'azienda, la scheda si apre su **La tua guida**. Assumi qualcuno per un posto vuoto, poi chiedi una nuova rotta o nuovo capitale. Accanto a ogni pulsante leggi chi decide: tu, il consiglio o i soci. Se è spento, leggi perché.
-4. **Affronta un imprevisto.** Continua a guidarla: ne arrivano alcuni ogni anno. Il tempo si ferma e in *Decisioni* leggi che cosa è successo, entro quando rispondere, quanto costa ogni scelta e quanto è rischiosa. Scegli: sai subito com'è andata. Se non rispondi entro 14 giorni, si fa la scelta più prudente, che è segnata, e l'azienda perde un po' di vendite nei mesi dopo.
+Comincia una **partita nuova**, a 35 anni, con la partenza **media**.
 
-Se hai ancora voglia:
+### 1. Fonda e guida tu
 
-- **Troppi impegni.** Guidare un'azienda prende 60 punti di attenzione, un posto da dirigente 50, e il limite è 100. Oltre, rendi meno. L'offerta te lo dice prima che tu accetti.
-- **Dimettiti**, da *Carriera*. La conferma dice quanta fama perdi, quali azioni restituisci e quando potrai comprare e vendere.
-- **Il responsabile della finanza** può chiedere capitale o un dividendo, ma non cambiare la rotta: la scheda lo dice.
-- **Riprendi un posto in consiglio** che avevi lasciato a una persona di fiducia: **Torna nel consiglio**, nella scheda dell'azienda.
-- **Una vecchia partita.** Aprila: offerte, incarichi e imprevisti ci sono anche lì.
+1. Apri *Carriera* e premi **Fonda un'azienda**. Trovi lo stesso pulsante in *Portafoglio*.
+2. **Settore e nome.** Scrivi un nome: ti dice subito se è libero. Scegli il settore: su ogni riquadro leggi quanto serve almeno. Premi **Avanti: il logo**.
+3. **Logo.** Vedi otto proposte. Scegline una, chiedi **Altre proposte**, oppure fallo tu (prova 2). Premi **Avanti: chi la guida**.
+4. **Chi la guida.** Scegli **Tu**. Leggi quanta attenzione prende: all'inizio tutta, perché copri anche i posti vuoti. Finché è solo un'idea, l'azienda non ti paga. Premi **Avanti: i soldi**.
+5. **Soldi e quote.** Scrivi quanto ci metti. Sotto leggi per quanto tempo bastano senza vendite. Metti almeno **€ 100.000**: con il minimo bastano per circa sei mesi. Tieni da parte un po' di quote per i dirigenti.
+6. A destra vedi la scheda della tua azienda che si riempie. Premi **Fonda**, con il nome accanto.
 
-Dimmi soprattutto:
+Sei sulla pagina della tua azienda. Solo ora scopri quanto è buona l'idea, in stelle. In alto trovi **La tua guida**, più sotto **La tua azienda**.
 
-- si capisce che cosa puoi decidere tu e che cosa no?
-- gli imprevisti sono troppi, pochi, ripetitivi? Il rischio scritto ti sembra onesto?
-- trovare lavoro è troppo facile o troppo difficile?
-- guidare un'azienda è divertente, o c'è troppo da fare?
+### 2. Disegna il logo
 
-Scelte fatte al posto tuo, misure e difetti: `docs/decisioni-strato-2b.md`.
+- **Disegnalo tu**: scegli «Forme», aggiungi un disco, trascinalo, cambia colore. **Annulla** e **Ripeti** funzionano sempre. Alla fine premi **Usa questo logo**.
+- **Descrivilo a parole**: scrivi per esempio «una rondine blu, elegante» e premi **Proponi 8 loghi**. Leggi «Ho capito»: dice che cosa ha usato delle tue parole. Premi una proposta per modificarla.
+- **Cambialo quando vuoi** dalla pagina dell'azienda, con **Cambia logo**.
 
-## Novità: un logo per ogni azienda
+### 3. Falla vivere
 
-Ogni azienda ha ora il suo logo accanto al nome: apri *Mercato*, poi una scheda, *Portafoglio*, *Notizie* e *Classifiche*; c'è anche nelle partite già iniziate.
-Lo stesso logo resta per sempre a quell'azienda; con il tuo file di nomi reali vedi i loghi del file, o le iniziali dove il logo manca.
+- **Assumi un dirigente**: in **La tua guida** premi **Scegli chi assumere**. L'azienda deve avere in cassa soldi per nove mesi: con € 100.000 di solito ci riesci solo appena fondata, dopo il primo mese servono altri soldi. Se hai tenuto da parte delle quote, una parte va a chi arriva: sono tue, quindi scende solo la tua. Con il primo altro socio nasce un consiglio, e da quel giorno rotta e capitale li decide il consiglio. Si riunisce ogni tre mesi, quindi una richiesta può dover aspettare. Se preferisci non pensarci, spunta **Lascia che l'azienda assuma e mandi via da sola**: nelle aziende che fondi e guidi nasce spenta.
+- **Chiedi capitale agli investitori.** Ti ascoltano quando all'azienda restano soldi per meno di nove mesi, e mai nel primo mese. In **La tua guida** premi **Chiedi capitale** e scrivi quanto vuoi raccogliere: accanto leggi tra quali cifre deve stare. Poi compare il prezzo, già scritto; se ne sono possibili altri, lo puoi cambiare. Quando l'azienda è cresciuta trovi già scritti l'importo che chiederebbe da sola e un prezzo vicino alla tua stima; se poi l'aumento fallisce, il messaggio dice se può aver pesato la cifra o il prezzo. Prima di confermare leggi quanta parte dell'azienda va a chi investe, e se perdi la maggioranza. Dopo circa due mesi vedi com'è finita. Il prezzo e la voglia di entrare dipendono dall'idea e dal momento del settore: spesso non viene nessuno, e la pagina lo dice. Puoi riprovare più avanti. Se preferisci non pensarci, spunta **Lascia che l'azienda chieda capitale da sola**: quando i soldi stanno per finire apre lei un voto, e tu voti nella stessa pagina o in *Decisioni*. Nelle aziende che fondi e guidi la casella nasce spenta. Con un'idea normale, circa una volta su due il primo aumento arriva entro quattro mesi, e di solito porta tra € 80.000 e € 150.000. Un'idea da una stella non trova nessuno.
+- **Se le vendite non crescono**, leggi il **Quadro riservato**, in fondo a **La tua guida**. Dice che cosa frena l'azienda e che cosa puoi fare, con il pulsante che ti porta lì. Se da un anno spende molto più di quanto vende, dice anche quanto costa andare avanti e quanto ti tornerebbe chiudendo.
+- **Metti altri soldi tuoi**: il pulsante è in **La tua azienda**. Scrivi l'importo e leggi quanti mesi compra e quanta parte avrai dopo. Si può finché hai più di metà dell'azienda e l'azienda è ancora piccola. Quando i soldi bastano per meno di sei mesi il gioco si ferma e te lo ricorda. Si ferma anche se la cassa va sotto zero: leggi quanto serve, contando anche le spese del mese, entro quando, e il giorno in cui l'azienda fallirebbe. Un voto su un aumento di capitale può rimandare quel giorno, ma una volta sola: dopo sei mesi sotto zero fallisce comunque. Se il voto dice di no, passano tre mesi prima di poter chiedere ancora.
+- **Vendi una parte delle tue azioni**: nel riquadro **Investi** premi **Vendi azioni**, scrivi quante e a che prezzo, poi **Metti in vendita**. Se l'azienda è tutta tua il modulo è già aperto. Puoi farlo dal primo giorno, ma all'inizio chi compra guarda soprattutto all'idea. Dopo un imprevisto le vendite restano ferme fino ai conti del trimestre: la pagina ti dice da quando si riparte.
 
-## Persone e presidenza
+### 4. Affidala a un altro
 
-Le persone hanno cinque capacità, che crescono negli anni, e tu puoi diventare **Presidente** del consiglio di un'azienda.
+Fonda una seconda azienda e al terzo passo scegli una persona invece di «Tu». Leggi quanto chiede al mese e quante quote vuole. Dal giorno dopo quelle quote sono sue, e nasce un consiglio di quattro posti: uno è tuo, negli altri tre siedono persone di fiducia.
 
-Comincia una **partita nuova**, a 35 anni, con la partenza più ricca. Nelle vecchie partite le capacità restano ferme.
+### 5. Chiudila
 
-1. **Che cosa sai fare.** Apri *Carriera*. Devi vedere cinque capacità: stelle piene per oggi, trasparenti per dove puoi arrivare. **Non parti più con tre stelle in tutto**: dipende dall'età. Prova anche un personaggio di 22 anni: parte più in basso, con più spazio davanti.
-2. **Che cosa sanno fare gli altri.** In *Mercato* apri un'azienda, scendi a **Governo** e premi un nome. Devi vedere le cinque capacità, gli studi e quanto è sicura la stima: da fuori, «stima incerta».
-3. **Prendi più di metà di un'azienda.** *Mercato* → **Non quotate** → ordina per Valutazione. **Salta le più piccole: quasi tutte stanno per fallire.** Cercane una da 1 a 1,5 milioni con un consiglio, e con in cassa ben più di quanto perde in un anno (li leggi in cima alla scheda). Con **Offri a un socio** compra da più soci, a circa una volta e mezza la stima più alta, fino a superare il 50%. A ogni fondatore devi lasciare almeno il 10% dell'azienda. Spesa: circa un milione. Se tutti accettano, in qualche giorno hai la maggioranza dei posti.
-4. **Candidati Presidente.** Nella scheda dell'azienda, in **Il tuo posto in consiglio**, premi **Candidati alla presidenza**. Lascia scorrere il tempo fino al trimestre seguente, poi vota «Favorevole». Il giorno dopo compare **Il tavolo del Presidente**.
-5. **Usa il tavolo.** Cambia l'ordine dei punti con le frecce. Rinvia un punto alla riunione dopo: si può una volta sola, e non per ciò che hai chiesto tu con la maggioranza. Se non c'è nessun punto, aspetta: arrivano soprattutto a inizio trimestre.
-6. **Scegli chi guida.** Sul tavolo premi **Vedi chi verrebbe a guidarla**, confronta le stelle e proponi un nome. Con **Proponi te** puoi proporti tu (prova prima il punto 4 e il 5: chi guida non sceglie un altro al suo posto). Il consiglio vota alla riunione dopo. Se quella persona intanto non è più libera, la notizia lo dice.
-7. **Il quadro riservato.** Nella stessa scheda, chi ha un incarico legge come vede i prossimi dodici mesi, che cosa frena l'azienda e che cosa ne pensano gli altri. Apri poi un'azienda dove non hai un posto: lì non c'è.
-8. **I giorni per comprare e vendere.** Serve un posto in un'azienda **in borsa** (il 20%: costa molto, ci si arriva dopo anni). Puoi trattarne le azioni solo nei primi 30 giorni del trimestre, e mai con una decisione del consiglio aperta. Il pulsante è spento e la scheda dice perché. In un aumento di capitale puoi comunque sottoscrivere la tua parte. Dimettersi non libera subito, ma la finestra di conferma dice prima se e da quando potrai trattarle.
-9. **Dopo qualche anno, torna in *Carriera*.** Devi vedere incarichi, attenzione usata e «La tua crescita», anno per anno.
-10. **Una vecchia partita.** Aprila e guarda *Carriera*: «In questa partita, cominciata prima, le capacità non cambiano nel tempo». Il quadro riservato e i limiti sulla compravendita valgono però anche lì.
-
-**Se premi «Lascia il consiglio»**, al tuo posto va una persona di fiducia: vota sì a quello che chiedi tu, e sul resto decide con la sua testa. Puoi riprenderlo finché hai le azioni che ti danno quel posto, ma non prima dei voti della riunione seguente.
-
-**Come si impara.** L'incarico che insegna di più conta per intero, gli altri aggiungono poco, e tutti insieme non insegnano mai più di guidare un'azienda a tempo pieno. Accumulare presidenze non serve.
+- **Se è tutta tua**, in **La tua azienda** premi **Chiudi l'azienda**. Prima di confermare leggi quanti soldi tornano a te.
+- **Se ci sono altri soci**, sotto **Proponi** scegli **Liquidazione** e poi vota «Favorevole». Chi ha ricevuto le azioni in regalo non può impedirtelo. Chi le ha comprate dice di sì se riprende quanto ha pagato, o se i soldi stanno per finire: nella scheda del voto leggi quanto ha pagato ognuno e quanto riavrebbe. Se passa, l'azienda chiude il giorno dopo. Finché c'è un aumento di capitale in corso non si può chiudere: la pagina lo dice.
 
 Dimmi soprattutto:
 
-- le stelle piene e trasparenti si capiscono subito?
-- la crescita è troppo lenta? Mezza stella può chiedere molti anni;
-- fare il Presidente è interessante, o ti manca qualcosa?
-- il quadro riservato ti aiuta a decidere?
+- i quattro passi si capiscono, o manca qualcosa prima di premere **Fonda**?
+- disegnare il logo è facile? Le proposte a parole somigliano a quello che hai scritto?
+- quando i soldi finiscono, capisci in tempo che cosa puoi fare?
+- quando le vendite non crescono, capisci perché, e quando è ora di smettere?
+- fondare è troppo rischioso, o troppo comodo?
+
+Scelte fatte al posto tuo e cose da sapere: `docs/decisioni-strato-2c.md`.
+
+## Le novità di prima, in breve
+
+### Gli incarichi
+
+Puoi lavorare in un'azienda, guidarla e decidere che cosa fare quando succede un imprevisto.
+
+1. **Candidati a un posto.** *Carriera* → **Cerca un incarico** → **Vedi chi cerca qualcuno** → **Candidati**. La risposta arriva in una, due o tre settimane. All'inizio i no sono normali: comincia dalle «Piccole». Dopo un no aspetti circa un anno per riprovare lì.
+2. **Rispondi a un'offerta.** Arrivano da sole, più spesso a chi è famoso, e valgono 14 giorni. Se rifiuti o non rispondi, quell'azienda non ti cerca più per un anno. Leggi se l'azienda sembra avere pochi soldi: se chiude, perdi il posto.
+3. **Guida un'azienda.** In **La tua guida** assumi, chiedi una nuova rotta o nuovo capitale. Accanto a ogni pulsante leggi chi decide: tu, il consiglio o i soci. Se è spento, leggi perché.
+4. **Affronta un imprevisto.** Ne arrivano alcuni ogni anno. In *Decisioni* leggi quanto costa ogni scelta e quanto è rischiosa. Se non rispondi entro 14 giorni si fa la scelta più prudente, e l'azienda perde un po' di vendite.
+
+Guidare un'azienda prende 60 punti di attenzione, un posto da dirigente 50, e il limite è 100: oltre, rendi meno. Per lasciare un posto c'è **Dimettiti**, in *Carriera*.
+
+### Un logo per ogni azienda
+
+Ogni azienda ha il suo logo accanto al nome, anche nelle partite già iniziate. Con il tuo file di nomi reali vedi i loghi del file, o le iniziali dove il logo manca.
+
+### Persone e presidenza
+
+1. **Che cosa sai fare.** In *Carriera* vedi cinque capacità: stelle piene per oggi, trasparenti per dove puoi arrivare. Dipendono dall'età.
+2. **Che cosa sanno fare gli altri.** Apri un'azienda, scendi a **Governo** e premi un nome. Da fuori leggi «stima incerta».
+3. **Prendi più di metà di un'azienda.** Usa la partenza più ricca. *Mercato* → **Non quotate** → ordina per Valutazione. **Salta le più piccole: quasi tutte stanno per fallire.** Cercane una da 1 a 1,5 milioni con un consiglio, e con in cassa ben più di quanto perde in un anno. Con **Offri a un socio** compra da più soci, a circa una volta e mezza la stima più alta, fino a superare il 50%. A ogni fondatore devi lasciare almeno il 10% dell'azienda. Spesa: circa un milione.
+4. **Diventa Presidente.** In **Il tuo posto in consiglio** premi **Candidati alla presidenza**, aspetta il trimestre seguente e vota «Favorevole». Il giorno dopo compare **Il tavolo del Presidente**: lì ordini i punti, ne rinvii uno, scegli chi guida.
+5. **Il quadro riservato.** Chi ha un incarico legge come vanno i prossimi dodici mesi e che cosa frena l'azienda.
+6. **I giorni per comprare e vendere.** Con un posto in un'azienda in borsa ne tratti le azioni solo nei primi 30 giorni del trimestre, e mai con una decisione del consiglio aperta. La scheda dice perché.
+
+**Se premi «Lascia il consiglio»**, al tuo posto va una persona di fiducia. Puoi riprenderlo finché hai le azioni che ti danno quel posto.
+
+Le capacità crescono soprattutto con l'incarico che insegna di più: accumulare presidenze non serve. Nelle partite cominciate prima di quella consegna restano ferme.
+
+Scelte e misure di queste due consegne: `docs/decisioni-strato-2b.md`.
 
 ## Cominciare
 
@@ -91,7 +109,7 @@ Il gioco si ferma da solo in questi casi:
 - quando ricevi un'offerta per le tue azioni, qualunque sia la tua quota;
 - quando in un'azienda c'è un imprevisto da decidere, o quando perdi un incarico;
 - quando un'azienda dice sì alla tua candidatura;
-- quando un'azienda che guidi ha cassa per meno di sei mesi;
+- quando un'azienda che guidi, o che hai fondato, ha soldi per meno di sei mesi;
 - quando ricevi un'offerta di lavoro, se non hai nessun incarico (anche un posto in consiglio è un incarico).
 
 Se i motivi sono più di uno, li leggi in una riga sola.
@@ -101,7 +119,7 @@ In *Decisioni* ci sono due caselle: una per le offerte di lavoro, una per tutto 
 ## Le schermate
 
 - **Panoramica**: patrimonio, soldi impegnati, notizie che ti riguardano. Guardala dopo ogni pausa.
-- **Portafoglio**: le tue quote, quanto le hai pagate in tutto e per azione, e quanto valgono oggi.
+- **Portafoglio**: il pulsante per fondare un'azienda, le tue quote, quanto le hai pagate in tutto e per azione, e quanto valgono oggi.
 - **Mercato**: tutte le aziende. Ogni scheda ha la sezione **Governo**: rotta, amministratore, dirigenti e consiglio. Prova i filtri per settore, «Momento» (come va il settore), «Andamento» (come va il fatturato) e «In borsa», ordina premendo il titolo di una colonna, apri una scheda. Poi confronta un'azienda in borsa con una che non lo è. Ogni scheda comincia con il **Profilo**: di che cosa si occupa l'azienda, dove e quando è nata, chi l'ha fondata, a che punto è oggi, e sotto la sua **Storia** (aumenti di capitale, cambi di amministratore, quotazione, acquisizioni, anni in cui ha raddoppiato il fatturato). Il Profilo si chiude e si riapre con la freccia accanto al titolo: resta come lo lasci, per tutte le aziende e anche la prossima volta che apri il gioco.
 - **Settori**: come va ogni settore (boom, buon momento, normale, rallentamento, crisi), da quando, e una linea con l'andamento degli ultimi dieci anni. La linea riassume affari e fiducia degli investitori: non è il valore delle aziende. Premi un settore per vedere le sue aziende.
 - **Operazioni**: gli aumenti di capitale aperti, le offerte ricevute per le tue azioni e ciò che hai in sospeso. Un numero accanto al nome dice quante offerte aspettano risposta. Ogni offerta ricevuta mostra quanto avevi pagato quelle azioni (in media per azione e in tutto), quanto ti offrono, il guadagno o la perdita in euro e in percentuale, il rendimento annuo, le imposte e quante azioni ti resterebbero. I dividendi che quelle azioni ti hanno già pagato sono mostrati a parte: non fanno parte del guadagno, si aggiungono. Gli stessi conti compaiono ogni volta che stai per vendere.
@@ -109,7 +127,7 @@ In *Decisioni* ci sono due caselle: una per le offerte di lavoro, una per tutto 
 - **Notizie**: che cosa succede nel mondo. Filtra «Fallimenti e chiusure» per vedere quante aziende spariscono, «Crescita» per vedere chi raddoppia il fatturato in un anno, «Settori» per sapere quando un settore cambia momento.
 - **Classifiche**: le persone più ricche, le più famose e le aziende più grandi.
 - **Personaggio**: i tuoi conti, il tenore di vita, che decide quanto spendi ogni mese.
-- **Carriera**: le offerte di lavoro, le candidature, i tuoi incarichi e quanto ti pagano, l'attenzione che usano, le tue capacità, la tua fama e come sono cambiate negli anni.
+- **Carriera**: il pulsante per fondare un'azienda, le offerte di lavoro, le candidature, i tuoi incarichi e quanto ti pagano, l'attenzione che usano, le tue capacità, la tua fama e come sono cambiate negli anni.
 - **Partite**: salvare, caricare, esportare, importare.
 
 ## Investire
@@ -139,6 +157,8 @@ Le decisioni di un'azienda si dividono tra i soci e il consiglio di amministrazi
 - **Il consiglio** decide amministratore e suo compenso, rotta, dividendi, aumenti di capitale, acquisti di altre aziende. Lì ogni consigliere ha un voto, qualunque sia la sua quota. Se non hai un posto non vedi la discussione: sai solo com'è finita.
 - Un'azienda che è ancora tutta dei fondatori non ha un consiglio: lì decidono tutto i soci, come prima.
 
+**Per chiudere un'azienda** non basta il voto dei soci: deve dire di sì anche la maggioranza degli altri, cioè di chi non la propone. Così nessuno si riprende i soldi appena messi dagli altri. Nelle aziende che hai fondato conta solo chi ha comprato le sue azioni.
+
 Hai 14 giorni per votare. La votazione ti aspetta se il gioco si ferma per chiedertelo (vedi «Il tempo»); altrimenti può chiudersi prima, appena gli altri hanno deciso. Se non voti, risulti astenuto.
 
 Con almeno il 10% puoi proporre tu, dalla scheda dell'azienda. Ai soci: cercare un compratore, chiudere l'azienda, un consigliere indipendente. Al consiglio: cambiare l'amministratore, un dividendo, un'altra rotta. Chiedere al consiglio non è decidere: ne discute alla riunione successiva, a inizio trimestre.
@@ -164,22 +184,19 @@ Le partite salvate con le versioni precedenti si aprono e vanno avanti, ma tengo
 - **Consiglio di amministrazione**: da 3 a 7 posti. Un posto ogni 20% di quote; posti protetti per gli investitori che guidano un aumento di capitale; consiglieri indipendenti; un Presidente.
 - **Fama**: ogni persona ha una fama pubblica, in stelle, uguale per tutti.
 - **Attenzione**: ogni persona ha 100 punti. Guidare un'azienda ne prende 60, un posto da dirigente 50, la presidenza 10, un posto in consiglio 5.
-- **Tu** puoi avere un posto in consiglio e votare lì; ora anche presiederlo (vedi «Persone e presidenza»), oppure lavorare nell'azienda e guidarla (vedi «Novità da provare per prime»).
+- **Tu** puoi avere un posto in consiglio e votare lì; ora anche presiederlo (vedi «Persone e presidenza»), oppure lavorare nell'azienda e guidarla (vedi «Gli incarichi»).
 
-### Che cosa provare, passo per passo
+### Che cosa provare
 
-Comincia una **partita nuova**, con la partenza più ricca: nelle vecchie partite le squadre non cambiano i conti.
+Nelle partite cominciate prima di quella consegna le squadre non cambiano i conti.
 
-1. **Governo.** *Mercato* → apri un'azienda → scendi fino a **Governo**. Devi vedere la rotta, l'amministratore e i quattro posti da dirigente (alcuni vuoti nelle aziende giovani), con capacità, fama e compenso, poi il consiglio: chi siede, a che titolo, chi ha la maggioranza. Si chiude e si riapre con la freccia.
-2. **La scheda di una persona.** In Governo premi un nome. Devi vedere fama (con la tua tabella: 2 stelle +10%, 3 +20%, 4 +30%, 5 +50% di vendite in un anno), le cinque capacità (con una stima incerta: sei un estraneo), incarichi e quanta attenzione usa. Da lì torni alle sue aziende.
-3. **La classifica della fama.** *Classifiche* → **Fama**. Devi vedere i più famosi con i loro incarichi, e in fondo la tua posizione.
-4. **Chiedere un posto in un aumento di capitale.** *Operazioni* → apri l'aumento di un'azienda non in borsa → scrivi un importo di almeno un quarto dell'obiettivo → spunta **Chiedi un posto in consiglio** → **Sottoscrivi**. Nella conferma devi vedere «Il consiglio oggi» e «Il consiglio dopo», con «Tuoi: 1», e la frase che comincia con «Se». Conferma. Alla chiusura, se sei chi ha ottenuto più quote nuove, arriva l'avviso «Hai ottenuto un posto nel consiglio» e in Governo compare «Il tuo posto, da investitore».
-5. **Una riunione del consiglio.** Con un posto, lascia scorrere il tempo: quando il consiglio ha qualcosa da decidere, di solito a inizio trimestre, il gioco si ferma. *Decisioni* → **Riunioni del consiglio**. Devi vedere ogni punto con chi ha votato come, «Sì 1, no 0 su 5 consiglieri», e i tuoi voti. Vota e guarda come finisce tra le decisioni recenti.
-6. **Chiedere un cambio di rotta.** In un'azienda di cui hai almeno il 10%: Governo → **Chiedi «Crescita»** (o un'altra rotta). Devi leggere «Chiedere non è decidere» e poi «Già chiesto, in attesa della riunione del…». Il Presidente può rinviare il punto di un trimestre, una volta; non può se lo chiede la maggioranza dei consiglieri: se hai tu la maggioranza dei posti, in *Decisioni* leggi «il Presidente non può rinviarlo» e il voto arriva alla prima riunione. Dopo un no, quella rotta riposa 90 giorni e tu non puoi chiederne un'altra a quel consiglio per circa un anno.
-7. **Un dividendo in un'azienda in utile.** Con almeno il 10% di un'azienda che guadagna: scheda → **Proponi** → Dividendo. Se c'è un consiglio lo chiedi al consiglio. Se non si può, il messaggio dice perché: manca l'utile, oppure la cassa, e in quel caso quanto manca.
-8. **Comprare il 20%.** *Mercato* → **Non quotate** → ordina per Valutazione → apri un'azienda che puoi permetterti, da circa un milione in su (le più piccole stanno quasi tutte per fallire) → **Offri a un socio**. Scegli un socio che abbia almeno il 31%. **Un fondatore tiene sempre almeno il 10% dell'azienda, a qualsiasi prezzo** (i fondatori sono nominati nel Profilo: «l'hanno fondata…»): se ha il 34% chiedigli al massimo il 24%, non premere «Massimo». A un fondo puoi chiedere tutto. Scrivi un numero di azioni che, nella riga sotto, dia almeno il 21%. Come prezzo scrivi circa una volta e mezza la cifra più alta della stima accanto a «Prezzo per azione»: un socio vende solo sopra quanto pensa che valgano. Premi **Fai l'offerta**: prima di confermare devi vedere il consiglio prima e dopo, con «Tuoi: 1». Se con quelle azioni superi la metà, il consiglio di dopo ti dà la maggioranza dei posti. Il socio risponde dopo qualche giorno. Se accetta, con le azioni arriva anche il posto (se quel consiglio sta votando, a votazione chiusa) e l'avviso «Hai ottenuto un posto nel consiglio». Se rifiuta, i soldi tornano e la notizia dice i due motivi possibili: riprova con un prezzo più alto, o con meno azioni se è un fondatore. Vendendo sotto il 20% il posto lo perdi subito. In borsa vale la stessa regola del 20%, ma le aziende quotate costano molto di più.
-9. **Il Profilo a tendina.** In cima a ogni scheda, la freccia accanto a «Profilo» lo chiude e lo riapre. Resta come lo lasci.
-10. **Una vecchia partita.** *Partite* → *Importa da file*, oppure apri una tua partita salvata. In Governo devi leggere: «In questa partita, iniziata prima che esistessero le squadre, dirigenti e rotta non cambiano i conti dell'azienda».
+1. **Governo.** *Mercato* → apri un'azienda → **Governo**: rotta, amministratore, dirigenti e consiglio, con chi ha la maggioranza. Premi un nome per la scheda di una persona.
+2. **La classifica della fama.** *Classifiche* → **Fama**.
+3. **Un posto da investitore.** *Operazioni* → apri l'aumento di un'azienda non in borsa → scrivi almeno un quarto dell'obiettivo → spunta **Chiedi un posto in consiglio** → **Sottoscrivi**. La conferma mostra il consiglio prima e dopo. Alla chiusura il posto è tuo se hai ottenuto più quote nuove degli altri.
+4. **Una riunione del consiglio.** Con un posto, di solito a inizio trimestre il gioco si ferma: *Decisioni* → **Riunioni del consiglio**. Vota, e guarda come finisce.
+5. **Un cambio di rotta.** Con almeno il 10%: Governo → **Chiedi «Crescita»**, o un'altra rotta. Chiedere non è decidere: se ne parla alla riunione dopo.
+6. **Un dividendo.** Con almeno il 10% di un'azienda che guadagna: scheda → **Proponi** → Dividendo. Se non si può, il messaggio dice perché.
+7. **Comprare il 20%**, che dà diritto a un posto: come al punto 3 di «Persone e presidenza», ma ti basta un socio che abbia almeno il 31%. **Un fondatore tiene sempre almeno il 10%**: se ha il 34% chiedigli al massimo il 24%. Se rifiuta, i soldi tornano: riprova con un prezzo più alto, o con meno azioni.
 
 ### Che cosa giudicare
 
@@ -220,9 +237,8 @@ Nei primi trent'anni di gioco non cambia nulla. Poi, poco alla volta:
 
 ## Che cosa manca, per scelta
 
-Non puoi ancora fondare aziende né fare debiti. Il tuo personaggio invecchia ma non muore. Arrivano con:
+Non puoi ancora fare debiti. Il tuo personaggio invecchia ma non muore. Arrivano con gli strati seguenti:
 
-2. **Fondatore** (la prossima consegna di questo strato): fondare un'azienda tua e disegnarne il logo. Gli incarichi ci sono già.
 3. **Personaggi**: caratteri, rapporti, creazione completa.
 4. **Dinastia**: famiglia, eredi, successione.
 5. **Popolarità pubblica**: media, social, trattamento VIP.
@@ -238,7 +254,7 @@ Non puoi ancora fondare aziende né fare debiti. Il tuo personaggio invecchia ma
 - **Partite lunghissime.** Il salvataggio che si bloccava nell'anno 2155 è corretto, e una partita ora arriva all'anno 300 senza problemi: circa 29 MB di salvataggio, da 3 a 4 secondi di calcolo per ogni anno di gioco. Dal trentesimo anno entrano poco alla volta alcune regole nuove, spiegate qui sopra. Se una partita si danneggia, un riquadro rosso lo dice: puoi tornare all’ultimo salvataggio buono, o scaricare una copia da mandare a chi deve esaminarla.
 - Nelle partite cominciate prima che esistessero il Profilo e i conti sulle offerte, la Storia di un'azienda riporta solo ciò che il gioco ricordava ancora (non gli aumenti di capitale di molti anni fa), e per le azioni che avevi già il rendimento annuo è «non disponibile»: il gioco non sapeva quando le avevi comprate, e non inventa una data. Per quelle che compri da ora in poi c'è.
 
-L'elenco completo delle scelte fatte e dei difetti minori è in `docs/decisioni-strato-2b.md` e `docs/decisioni-strato-2a.md`.
+L'elenco completo delle scelte fatte e dei difetti minori è in `docs/decisioni-strato-2c.md`, `docs/decisioni-strato-2b.md` e `docs/decisioni-strato-2a.md`.
 
 ## Segnalare un problema
 

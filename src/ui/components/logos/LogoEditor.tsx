@@ -65,6 +65,7 @@ export function LogoEditor({ company, sector, initial, startWith = 'draw', rando
           onChange={setMode}
           options={[{ value: 'draw', label: logoEditorIt.drawTab }, { value: 'describe', label: t.describe.tab }]}
         />
+        <p className="logo-name-note">{logoEditorIt.onlyLogo.replace('{company}', () => company)}</p>
         {mode === 'describe' && <button type="button" className="control" onClick={onCancel}>{t.cancel}</button>}
       </header>
       {/* Kept while the other is seen, so that going back finds the same proposals. */}

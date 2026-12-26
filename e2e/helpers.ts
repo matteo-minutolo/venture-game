@@ -23,7 +23,7 @@ export async function newGame(page: Page, { start }: { start: 'modest' | 'medium
 }
 
 /** Opens one of the worlds of worlds.ts, on the overview. */
-export async function openWorld(page: Page, name: string, date = '1 gen 2027'): Promise<void> {
+export async function openWorld(page: Page, name: string, date: string | RegExp = '1 gen 2027'): Promise<void> {
   await page.goto(`http://localhost:${DEV_PORT}/?fixture=${name}`);
   await expect(page.getByTestId('date')).toHaveText(date, { timeout: 60_000 });
 }
@@ -128,3 +128,52 @@ export const widthOfFont = (page: Page): Promise<number> => page.evaluate(async 
   };
   return width("'Segoe UI'") / width('system-ui');
 });
+
+/** The messages of the errors of the page, as they come: at the end there must be none. */
+export function watchErrors(page: Page): string[] {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
+  return errors;
+}
+
+/** The first of the four steps, from the screen of that name, up to the choice of the logo. */
+export async function beginCompany(page: Page, from: 'Carriera' | 'Portafoglio', name: string, sector = 'Software'): Promise<void> {
+  // With the number of the offers beside it, if there are any.
+  await page.getByRole('link', { name: new RegExp(`^${from}`) }).click();
+  await page.getByRole('link', { name: 'Fonda un’azienda' }).click();
+  await page.getByLabel('Come si chiama?').fill(name);
+  await page.getByRole('radio', { name: new RegExp(`^${sector}`) }).check({ force: true });
+  await page.getByRole('button', { name: 'Avanti: il logo' }).click();
+  await expect(page.getByRole('radio', { name: 'Proposta 1' })).toBeChecked();
+}
+
+/** From the choice of the logo to the page of the new company: led by the player, or by the first who would come, whose name it gives back. */
+export async function finishCompany(page: Page, name: string, { hired = false, euros = 100_000 } = {}): Promise<string | null> {
+  await page.getByRole('button', { name: 'Avanti: chi la guida' }).click();
+  const leader = hired ? page.getByRole('radio').nth(1) : page.getByRole('radio', { name: 'Tu', exact: true });
+  await expect(leader).toBeVisible();
+  const who = hired ? (await page.locator('.found-leaders strong').first().textContent())! : null;
+  await leader.check({ force: true });
+  await page.getByRole('button', { name: 'Avanti: i soldi' }).click();
+  await page.getByLabel('Quanto ci metti di tasca tua').fill(String(euros));
+  await expect(page.getByTestId('money-lasts')).toContainText('i soldi bastano per');
+  await page.getByRole('button', { name: `Fonda ${name}` }).click();
+  await expect(page.getByTestId('company-name')).toHaveText(name);
+  return who;
+}
+
+/** The picture beside the name on the page of a company, once it is drawn. */
+export async function logoOnPage(page: Page): Promise<string> {
+  const picture = page.getByTestId('company-name').locator('.mark img');
+  await expect(picture).toBeVisible();
+  return (await picture.getAttribute('src'))!;
+}
+
+/** Saves, closes the page and opens it again on the same game. */
+export async function saveAndReload(page: Page): Promise<void> {
+  await page.keyboard.press('Control+s');
+  await expect(page.getByText(/Partita salvata/)).toBeVisible();
+  await page.reload();
+  await page.getByTestId('resume').getByRole('button').click();
+}

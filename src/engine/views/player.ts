@@ -1,6 +1,7 @@
 /** What the player has: the top bar, holdings, their own page and the first page. */
 import { isoFromDay } from '../calendar';
 import { companiesOf, stake } from '../captable';
+import { isByIdea } from '../ideaWorth';
 import { FORCED_SALE_MONTHS } from '../insolvency';
 import { incomeM } from '../jobs';
 import { balance } from '../ledger';
@@ -79,6 +80,7 @@ export function portfolioView(w: World, obs: Id): PortfolioRow[] {
       cost,
       ...heldFor(w, obs, state, companyId),
       value,
+      ...(isByIdea(w, c) && { byIdea: true as const }),
       gainPct: { low: gain(value.low), high: gain(value.high), exact: value.exact },
     };
   });

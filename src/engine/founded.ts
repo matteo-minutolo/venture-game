@@ -1,0 +1,105 @@
+/**
+ * What the world remembers of the companies the player has founded. Apart from founding.ts, which builds on how companies
+ * hire and spend: whoever says what somebody is worth asks here, and must not depend on all that.
+ */
+import { addMonths } from './calendar';
+import type { Cents, Company, Day, FoundedCompany, Id, World } from './types';
+import { mulDiv } from './util';
+
+/** What is kept of a company for having been founded by the player; null if it was not. */
+export const foundedOf = (w: World, companyId: Id): FoundedCompany | null => w.player?.founded?.[companyId] ?? null;
+
+/** What the player promised a month to whom they chose to lead the company, as long as that person does; 0 otherwise. It is paid also where the post pays less. */
+export function promisedPayM(w: World, c: Company): Cents {
+  const lead = foundedOf(w, c.id)?.lead;
+  return lead !== undefined && lead.personId === c.ceoId ? lead.payM : 0;
+}
+
+/**
+ * Of the shares the player still has of a company they founded, no more can be promised to who leads it, nor kept for its executives
+ * besides. To be told whenever the player's are fewer: `captable.ts` does.
+ */
+export function trimPool(w: World, companyId: Id, held: number): void {
+  const founded = foundedOf(w, companyId);
+  if (founded === null) return;
+  const { lead } = founded;
+  if (lead?.sharesDue !== undefined && lead.sharesDue > held) {
+    if (held > 0) lead.sharesDue = held;
+    else delete lead.sharesDue;
+  }
+  if (founded.pool === undefined) return;
+  founded.pool = Math.min(founded.pool, held - (lead?.sharesDue ?? 0));
+  if (founded.pool <= 0) delete founded.pool;
+}
+
+/** What that holder has paid for shares of a company the player founded, and how many; null if they paid for none they still have. */
+export const paidBy = (w: World, companyId: Id, holderId: Id): { shares: number; paid: Cents } | null =>
+  foundedOf(w, companyId)?.payers?.[holderId] ?? null;
+
+/** To be told of shares that somebody other than the player has just paid for. */
+export function notePaid(w: World, companyId: Id, holderId: Id, shares: number, paid: Cents): void {
+  const founded = foundedOf(w, companyId);
+  if (founded === null || holderId === w.playerId || shares === 0) return;
+  const before = paidBy(w, companyId, holderId) ?? { shares: 0, paid: 0 };
+  (founded.payers ??= {})[holderId] = { shares: before.shares + shares, paid: before.paid + paid };
+}
+
+/** To be told by `captable.ts` that so many shares have left a holder, for another or for nobody: those they paid for go first, with what they cost. */
+export function movePaid(w: World, companyId: Id, from: Id, to: Id | null, shares: number): void {
+  const [founded, had] = [foundedOf(w, companyId), paidBy(w, companyId, from)];
+  if (founded === null || had === null) return;
+  const moved = Math.min(shares, had.shares);
+  const cost = mulDiv(had.paid, moved, had.shares).quotient;
+  if (moved === had.shares) delete founded.payers![from];
+  else founded.payers![from] = { shares: had.shares - moved, paid: had.paid - cost };
+  if (to !== null) notePaid(w, companyId, to, moved, cost);
+  if (Object.keys(founded.payers!).length === 0) delete founded.payers;
+}
+
+/** The most that anybody else has paid on average for a share they still have; 0 if nobody has paid. */
+export function dearestPaid(w: World, companyId: Id): Cents {
+  const payers = Object.values(foundedOf(w, companyId)?.payers ?? {});
+  return payers.reduce((most, { shares, paid }) => Math.max(most, Math.ceil(paid / shares)), 0);
+}
+
+/** The part of its usual costs that a company spends, but for the pay of those at the top: less while its founder does much of the work themself; 1 for any other. */
+export const leanPart = (w: World, c: Company): number => (foundedOf(w, c.id)?.lean === true ? w.pack.params.founder.leanCosts : 1);
+
+/** To be told when somebody else leads the company or has put money in it, or it is an idea no more: from then on it spends as any other, whatever comes after. */
+export function endLean(w: World, companyId: Id): void {
+  const founded = foundedOf(w, companyId);
+  if (founded !== null) delete founded.lean;
+}
+
+/** To be told when the player comes to lead a company: one they founded hires nobody, sends nobody away and asks for no capital by itself until they say so. */
+export function keepPowers(w: World, companyId: Id): void {
+  if (foundedOf(w, companyId) !== null) w.player!.delegated[companyId] = { hiring: false, funding: false };
+}
+
+/** The company is no more: nothing of it is left to give. */
+export function keepNothing(w: World, companyId: Id): void {
+  const founded = foundedOf(w, companyId);
+  if (founded === null) return;
+  delete founded.pool;
+  delete founded.payers;
+  delete founded.toldOfCash;
+  delete founded.lean;
+  if (founded.lead !== undefined) delete founded.lead.sharesDue;
+}
+
+/**
+ * Until when at the latest the player may not sell the shares of a company they founded: the first day on which they may,
+ * sooner if the company leaves the stages of `founder.lock`. Null if they may already. `lockedShares` (playerBooks.ts)
+ * asks it: from there it reaches sales, bids and every view.
+ */
+export function founderLock(w: World, c: Company): { until: Day } | null {
+  const founded = foundedOf(w, c.id);
+  const { lock } = w.pack.params.founder;
+  if (founded === null || c.listed || !lock.stages.includes(c.stage)) return null;
+  const until = addMonths(founded.day, lock.monthsMost);
+  return w.day < until ? { until } : null;
+}
+
+/** Whether that holder has shares the founder gave them, to lead the company or as an executive, which are not to be sold sooner than the founder's own. */
+export const holdsLockedGift = (w: World, c: Company, holderId: Id): boolean =>
+  founderLock(w, c) !== null && (foundedOf(w, c.id)!.lead?.personId === holderId || c.grants.some(({ to }) => to === holderId));

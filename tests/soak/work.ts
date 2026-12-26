@@ -18,14 +18,14 @@ import { judge } from './career';
 type Count = () => void;
 const none: Count = () => {};
 
-const done = (w: World, cmd: Command): boolean => applyCommand(w, cmd).ok;
+export const done = (w: World, cmd: Command): boolean => applyCommand(w, cmd).ok;
 const seatsOf = (view: CompanyView) => view.governance?.board?.seats ?? [];
 const sitsThere = (view: CompanyView) => seatsOf(view).some(({ isMe }) => isMe);
 /** Only who leads a company has something to leave to it. */
-const leads = (view: CompanyView) => view.delegation !== null;
+export const leads = (view: CompanyView) => view.delegation !== null;
 
 /** What they have is for companies, not for living. */
-function liveSparingly(w: World, me: Id): void {
+export function liveSparingly(w: World, me: Id): void {
   if (characterView(w, me)!.lifestyle !== 0) applyCommand(w, { c: 'setLifestyle', level: 0 });
 }
 
@@ -51,10 +51,12 @@ function majorityOf(w: World, view: CompanyView): number {
 }
 
 /** Months a company goes on with the money it has, as far as they can tell; null for who is not told. */
-function monthsLeft({ cash, profitY }: CompanyView): number | null {
+export function monthsLeft({ cash, profitY }: CompanyView): number | null {
   if (cash === null || profitY === null) return null;
-  const loss = -middle(profitY) / 12;
-  return loss <= 0 && middle(cash) > 0 ? Infinity : middle(cash) / Math.max(1, loss);
+  // Not `middle`, for which a loss is nothing.
+  if (center(cash) <= 0) return 0;
+  const loss = -center(profitY) / 12;
+  return loss <= 0 ? Infinity : center(cash) / loss;
 }
 
 /** The first sliver, which opens the accounts, and how many companies are looked at for each one wanted. */
@@ -75,7 +77,7 @@ interface Conquest {
  * most of the heads of the board, which then puts the player at the head of the company. Leaves and
  * sells after `hold` days. Each week gives the companies they lead and have not begun to sell.
  */
-function conquest({ most, seek, hold, onLead = none }: Conquest): (w: World, me: Id) => CompanyView[] {
+export function conquest({ most, seek, hold, onLead = none }: Conquest): (w: World, me: Id) => CompanyView[] {
   interface Plan { since: Day; tries: number; isSound: boolean; ledFrom: Day | null; selling: number }
   const plans: Record<Id, Plan> = {};
   const seen = new Set<Id>();
@@ -133,19 +135,19 @@ function conquest({ most, seek, hold, onLead = none }: Conquest): (w: World, me:
 }
 
 /** The smallest private companies of those stages, or the largest first. */
-const privateOnes = (stages: Stage[], dir: 'asc' | 'desc' = 'asc') => (w: World, me: Id): CompanyRow[] =>
+export const privateOnes = (stages: Stage[], dir: 'asc' | 'desc' = 'asc') => (w: World, me: Id): CompanyRow[] =>
   companiesView(w, me, { listed: false, stages }, { by: 'valuation', dir }, 0, 250).rows.filter(({ valuation }) => middle(valuation) > 0);
 
 // ---- Asking for posts, and answering
 
 /** Takes the offers they like, and leaves the others to end by themselves. */
-function takeOffers(w: World, me: Id, likes: (offer: JobOfferView) => boolean, onPost: Count = none): void {
+export function takeOffers(w: World, me: Id, likes: (offer: JobOfferView) => boolean, onPost: Count = none): void {
   for (const offer of careerView(w, me)!.offers) {
     if (likes(offer) && done(w, { c: 'answerJobOffer', offerId: offer.id, accept: true })) onPost();
   }
 }
 
-const waiting = ({ applications }: CareerView) => applications.filter(({ refused }) => refused === null);
+export const waiting = ({ applications }: CareerView) => applications.filter(({ refused }) => refused === null);
 
 /** Asks for the posts of that kind that pay best, as many as may be open at once. Those of `asked` have been asked before. */
 function askForPosts(w: World, me: Id, kind: OpenPostFilter, onAsk: Count = none): void {
@@ -326,7 +328,7 @@ export const cheapRound = (what: { price: 'least' | 'estimate'; resigns?: boolea
 };
 
 /** Premiums on the estimate they try, the dearest first. */
-const PREMIUMS = [500, 400, 300, 200];
+export const PREMIUMS = [500, 400, 300, 200];
 
 /**
  * Leads a company with money and has it buy, at the highest premium, companies of its sector that are
@@ -697,7 +699,7 @@ export const oneJob = (what: { onExec?: Count; onLead?: Count }): Rule => () => 
 };
 
 /** What whoever does the job does in the companies they lead: the best people, the safest choices, money against who may overtake them. */
-function doTheJob(w: World, me: Id): void {
+export function doTheJob(w: World, me: Id): void {
   answerCards(w, me, safest);
   for (const { companyId, kind } of careerView(w, me)!.posts) {
     if (kind !== 'ceo') continue;

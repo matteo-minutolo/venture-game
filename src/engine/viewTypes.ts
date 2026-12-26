@@ -2,13 +2,18 @@
  * The plain data the interface reads: answers of the queries in views.ts.
  * Types only, so that the interface can import them without any engine code.
  */
+import type { AddMoneyTerms } from './founding';
+import type { Interest } from './ideaWorth';
 import type { InsidePicture } from './inside';
 import type { JobPreview, MoneySeen } from './jobs';
 import type { AbilityView } from './knowledge';
+import type { MoneyMonths } from './moneyAhead';
+import type { RedNeeds } from './red';
+import type { PriceByAmount } from './roundPrice';
 import type { RiskWord } from './setbacks';
 import type {
   Ability, Access, Bloc, BoardBlocs, BoardSketch, Cents, Course, CourseBlock, Day, Delegation, ErrorCode, Estimate, ExecArea, Id,
-  JobOffer, Motion, MotionBody, MotionKind, NewsKind, PostRef, Power, PowerBlock, ProposableKind, ProposalBlock, RefusalWhy, RoleKind, Round, Schooling, SeatKind, SectorPhase, Stage, StandingBlock, StoryKind,
+  JobOffer, Motion, MotionBody, MotionKind, NewsKind, PostRef, Power, PowerBlock, ProposableKind, ProposalBlock, RefusalWhy, RoleKind, Round, SavedShape, Schooling, SeatKind, SectorPhase, Stage, StandingBlock, StoryKind,
   Tombstone, TradingBlock, Trend, VoidWhy,
 } from './types';
 
@@ -199,6 +204,88 @@ export interface CompanyView {
    * which they may take that seat back in person, null if they may today. Null for anybody else.
    */
   seatBack: { fromIso: string | null } | null;
+  /** What only its founder reads; null for a company the player has not founded, and for an ended one. Until when they may not sell is in `position.locked`. */
+  founded: FoundedView | null;
+  /**
+   * Only if its cash is below zero, or will be again when the month closes, and the player leads it, founded it or has more than half of it.
+   */
+  red?: RedView;
+}
+
+/** What it takes to save a company below zero (`Red`), before which day, and the day on which it fails otherwise. */
+export interface RedView {
+  needs: RedNeeds | null;
+  dueIso: string;
+  failsIso: string;
+}
+
+export interface FoundedView {
+  /** How they may close it: `now` with `closeCompany`, `vote` by asking the shareholders for `liquidation`; null if they may not. */
+  close: 'now' | 'vote' | null;
+  /** Why not, if it is because a round is open: a vote on one is none. */
+  closeBlock?: 'raising';
+  mayChangeLogo: boolean;
+  /** While it is judged for its idea: in all the player owns it counts for what that makes it worth, and the page says so. Absent otherwise. */
+  byIdea?: true;
+  /** How many are likely to ask for its shares, and why nobody does now; absent where the usual rules hold. */
+  interest?: Interest;
+  /**
+   * On what terms they may put more money of their own in it (`addOwnMoney`), and why not now; absent once it is a seed no more. Less than
+   * the price of a share buys nothing, and the cents left over are not taken.
+   */
+  addMoney?: AddMoneyTerms & {
+    /** What it seems to lose a month, as far as the player can tell, or is about to before its first month; 0 if nothing. */
+    burnM: Cents;
+    /** What it will have spent in all at the end of each of the next months, and what it has, below zero for a debt: for `monthsAdded` (moneyAhead.ts). */
+    costsAhead: Cents[];
+    cash: Cents;
+  };
+  /** Who else has paid for their shares, and the least each would take for one: they may want more. Absent if nobody, or once it is a seed no more. */
+  paidBy?: { holderId: Id; pricePerShare: Cents }[];
+  /** Who else would have to agree to close it; absent once it is listed. */
+  closeAsks?: ClosingAsks;
+  /**
+   * What an executive hired today has of the company: always shares, of the founder's alone; sometimes, new ones; or none. And whether a
+   * board is born with them, as they are the first to have some besides who founded it.
+   */
+  hire: { gives: 'pool' | 'maybe' | 'nothing'; startsBoard: boolean };
+  /** Shares still kept for executives, and the part of the company they are. */
+  pool: { shares: number; stake: number };
+}
+
+/** What it takes to found a company today. Of how good the idea would be nothing is said. */
+export interface FoundingView {
+  cash: Cents;
+  /** The part of what is put in that founding costs, 0..1: the company gets the rest. */
+  cost: number;
+  /** What leading it themself would change. */
+  lead: JobPreviewView;
+  /** In the order of the data pack. */
+  sectors: FoundingSector[];
+  /** For how many months at most they could not sell; 0 if they may at once. */
+  lockMonths: number;
+  /** The most that may be kept for executives, in thousandths of the company. */
+  poolMostPermille: number;
+}
+
+export interface FoundingSector {
+  id: string;
+  minCapital: Cents;
+  /** What the company would spend a month at first, without the pay of who leads it: to say how long the money lasts. */
+  costsM: Cents;
+  /** The same if the player leads it: less, while it is an idea and nobody else has put money in it. */
+  leanCostsM: Cents;
+  phase: SectorPhase | null;
+  /** Years of the player's posts in companies of the sector, with their fractions. */
+  experienceYears: number;
+}
+
+/** For how many whole months the money put in would last (`moneyMonths` [sectorId, capital, payM], where `payM` is null if the player leads it); `orMore`: at least, for the game looks no further ahead. */
+export type MoneyMonthsView = MoneyMonths;
+
+/** Somebody who would lead the company to be founded; `payM` is what they ask for, like the shares. */
+export interface LeaderView extends CandidateView {
+  sharesPermille: number;
 }
 
 /** Who decides something in a company: whoever leads it, alone; its board; or its shareholders. */
@@ -209,10 +296,16 @@ export interface RoundTermsView {
   estimate: Cents;
   /** Whether its cash ends so soon that a board votes on it at once, and not at its next meeting. */
   isUrgent: boolean;
+  /** For any amount; where there is `byAmount`, for the most money, and `priceLimits` (roundPrice.ts) says them for less. */
   minPrice: Cents;
   maxPrice: Cents;
+  byAmount?: PriceByAmount;
   minTarget: Cents;
   maxTarget: Cents;
+  /** What it would ask for by itself, at a price near `estimate`: money for about so many months; and for how many days it may not ask again after a no. Absent of an idea. */
+  usual?: { target: Cents; months: number; restDays: number };
+  /** Only if they may not ask because the money still lasts (`moneyLasts`): for how many whole months, null if it loses nothing, and below how many investors listen. */
+  moneyLasts?: { months: number | null; below: number };
 }
 
 export interface ChallengeAnswer {
@@ -475,13 +568,17 @@ export type ProposalOption = { threshold: Motion['threshold'] } & (
   | { available: false; reason: 'cashBelowReserve'; reserve: { months: number; missing: Cents | null } }
 );
 
-/** What the player has in a company, and how far they can go in trading its shares now. */
-/** Shares that came with a post and may not be sold or offered yet: how many, and from which day all of them may. */
+/**
+ * Shares that may not be sold or offered yet: how many, and from which day all of them may. `why`: they came with a
+ * post; or the player has founded the company, and then that day is the latest, for it comes sooner if the company grows.
+ */
 export interface LockedSharesView {
+  why: 'post' | 'founder';
   shares: number;
   untilIso: string;
 }
 
+/** What the player has in a company, and how far they can go in trading its shares now. */
 export interface PositionView {
   /** The player's cash; money set aside is not in it. */
   cash: Cents;
@@ -543,6 +640,8 @@ export interface RulesView {
   fameGetsHarder: boolean;
   /** Sales a young company makes more in a year for being led by somebody of 1 to 5 stars of fame, against one star. */
   fameSalesY: number[];
+  /** Months of expenses a company must have in its cash to hire an executive. */
+  hireMonths: number;
 }
 
 /** `TradingBlock` as the interface has it. */
@@ -572,6 +671,8 @@ export interface RoundView {
    * raise up to it, and neither lower nor take back. Null if nothing limits them.
    */
   most: Cents | null;
+  /** They founded the company, and a share costs less than they think it is worth: `most` is their own part, which they can lower or take back. Only if so, and if no post keeps them from trading. */
+  cheapForFounder?: true;
   myShares: number;
   /** Before the round. */
   sharesOutstanding: number;
@@ -673,6 +774,8 @@ export interface PortfolioRow {
   costDays: number | null;
   locked: LockedSharesView | null;
   value: Estimate;
+  /** `value` comes from what others make of its idea: they founded the company and it is still at the beginning. Absent otherwise. */
+  byIdea?: true;
   /** Gain on the cost, as a fraction: 0.25 is 25% more. */
   gainPct: Estimate;
 }
@@ -737,6 +840,12 @@ export interface RankingView {
   total: number;
 }
 
+/**
+ * Whose yes it takes to close a company the player founded, besides two thirds of the votes: `nobody`, all the others were given
+ * their shares; `payers`, those who have paid for theirs, who look at what they get back; `bought`, the same once it is a seed no more.
+ */
+export type ClosingAsks = 'nobody' | 'payers' | 'bought';
+
 export interface MotionView {
   id: Id;
   companyId: Id;
@@ -750,6 +859,10 @@ export interface MotionView {
   /** When it closed; null while open. */
   resolvedIso: string | null;
   threshold: Motion['threshold'];
+  /** Of an open vote to close a company they founded. */
+  closeAsks?: ClosingAsks;
+  /** With `closeAsks` at `payers`: who has paid for their shares, how much, and what would come back to them, as far as the player can tell. */
+  payers?: { holderId: Id; name: string; kind: string; paid: Cents; back: { low: Cents; high: Cents } }[];
   /** The observer's part of the shares: now, or when a vote of the shareholders closed. */
   myStake: number;
   myVote: 'yes' | 'no' | null;
@@ -827,6 +940,10 @@ export interface CareerView {
   pastPosts: PersonView['pastRoles'];
   /** What the player is offered, soonest to expire first. */
   offers: JobOfferView[];
+  /** All they have ever led are companies of their own that have not grown: why nobody offers them the lead of another. */
+  ledOnlyNewborn: boolean;
+  /** They have not led a company, or an area of one, for a year in all: nobody comes to offer them the lead of theirs. */
+  offeredNoLead: boolean;
   /** What they have asked for and what they were told, the latest first. */
   applications: ApplicationView[];
   /**
@@ -1028,5 +1145,6 @@ export interface MarksView {
   seed: number;
   /** The ids of the sectors: `sector` below is a place in this list. */
   sectors: string[];
-  companies: [id: Id, sector: number, name: string][];
+  /** `logo` only where the player has given it one. */
+  companies: [id: Id, sector: number, name: string, logo?: SavedShape][];
 }

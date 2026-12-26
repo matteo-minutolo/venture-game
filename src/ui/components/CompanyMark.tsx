@@ -1,6 +1,6 @@
 /**
  * The mark of a company next to its name: its logo from the player's file, if it bears a real
- * name, or its initials; the automatic logo if it is the game's own. The one place where marks are drawn.
+ * name, or its initials; if it is the game's own, the logo the player has given it, or the automatic one. The one place where marks are drawn.
  */
 import { memo, useEffect } from 'react';
 import type { Id } from '../../engine/types';
@@ -23,7 +23,7 @@ type Size = 'row' | 'page' | 'text';
 const SIDE: Record<Size, number> = { row: 20, page: 56, text: 16 };
 
 /** The generator of a game that does not say which one it was begun with; see `born.ts`. It must never become another. */
-const FIRST_GENERATOR = 1;
+export const FIRST_GENERATOR = 1;
 
 /**
  * The room of a mark. Real logos may be wide, and beside them the others stay in line; where
@@ -59,7 +59,7 @@ function RealMark({ packId, logo: key, id, name, size }: Props & { packId: strin
   );
 }
 
-/** The automatic logo. Its room is empty until it can be drawn; one the world has forgotten has neither. */
+/** The logo of a company of the game. Its room is empty until it can be drawn; one the world has forgotten has neither. */
 function InventedMark({ id, size }: Pick<Props, 'id' | 'size'>) {
   const marks = useStore((s) => s.marks);
   const askMark = useStore((s) => s.askMark);
@@ -75,7 +75,7 @@ function InventedMark({ id, size }: Pick<Props, 'id' | 'size'>) {
     <span className={className} aria-hidden="true">
       {marks !== null && known !== undefined && Generated !== null && (
         <Generated
-          seed={marks.seed} companyId={id} sector={marks.sectors[known[0]] ?? ''} name={known[1]} version={FIRST_GENERATOR} size={SIDE[size]}
+          seed={marks.seed} companyId={id} sector={marks.sectors[known[0]] ?? ''} name={known[1]} saved={known[2]} version={FIRST_GENERATOR} size={SIDE[size]}
         />
       )}
     </span>

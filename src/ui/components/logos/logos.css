@@ -17,7 +17,15 @@
 }
 
 .logo-head .control {
-  margin-left: auto;
+  flex: none;
+}
+
+.logo-name-note {
+  flex: 1;
+  min-width: 0;
+  color: var(--ink-soft);
+  font-size: 13px;
+  text-align: right;
 }
 
 /* Said in words: what is wanted on the left, eight answers on the right. */
@@ -479,6 +487,11 @@
   justify-content: flex-end;
   gap: 12px;
   margin-top: auto;
+}
+
+/* The columns of the drawing follow the width there is in here (layers.css). */
+.logo-draw {
+  container: logo-draw / inline-size;
 }
 
 /* On a large screen the drawing and the lists beside it take the room there is. */

@@ -5,6 +5,7 @@ import { MarkedLink } from '../components/CompanyMark';
 import { DataTable } from '../components/DataTable';
 import type { Column } from '../components/DataTable';
 import { EstimateText } from '../components/EstimateText';
+import { FoundLink } from '../components/founding/FoundLink';
 import { Link } from '../components/Link';
 import { Money } from '../components/Money';
 import { Fact } from '../components/Panel';
@@ -106,6 +107,7 @@ export function Portfolio() {
   const { answer, failed } = useSimQuery<PortfolioRow[]>('portfolio');
   const middle = ({ value }: PortfolioRow) => value.low + value.high;
   const rows = answer && [...answer.value].sort((a, b) => middle(b) - middle(a));
+  const byIdea = rows?.filter((r) => r.byIdea) ?? [];
   return (
     <section className="screen">
       <header className="screen-head">
@@ -115,6 +117,7 @@ export function Portfolio() {
             {rows.length === 1 ? t.countOne : fill(t.count, { n: fmtNumber(rows.length) })}
           </p>
         )}
+        {rows !== null && <FoundLink />}
       </header>
       {rows !== null && (
         <div className="portfolio" data-testid="portfolio-table">
@@ -128,6 +131,7 @@ export function Portfolio() {
             <>
               <Totals rows={rows} />
               <p className="quiet table-note">{t.note}</p>
+              {byIdea.length > 0 && <p className="quiet table-note">{fill(t.byIdea, { names: byIdea.map((r) => r.name).join(', ') })}</p>}
               <DataTable
                 label={t.title}
                 columns={hasMarks ? MARKED_COLUMNS : COLUMNS}

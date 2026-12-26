@@ -1,0 +1,60 @@
+/* The logo editor over the whole page, the bar of the game included. */
+.logo-veil {
+  overflow: auto;
+}
+
+.logo-dialog {
+  position: relative;
+  max-width: 100%;
+  outline: none;
+}
+
+.logo-dialog .found-unseen {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.logo-dialog .logo-editor {
+  /* As wide as the editor lets itself be, which is more on a large screen (logos.css). */
+  width: 1560px;
+}
+
+.logo-dialog-wait {
+  width: 460px;
+  padding: 24px 28px;
+  background: var(--panel);
+  border-top: 2px solid var(--brass);
+}
+
+.logo-dialog-wait > div {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+  margin-top: 20px;
+}
+
+.logo-dialog-wait .control {
+  height: 43px;
+}
+
+/* Over the title of the editor, near where the eye is when leaving. */
+.logo-leave {
+  position: absolute;
+  inset: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+  padding: 12px 22px;
+  background: var(--raised);
+  border-top: 2px solid var(--brass);
+}
+
+.logo-leave p {
+  flex: 1;
+}

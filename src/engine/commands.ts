@@ -2,6 +2,7 @@
 import { acceptBid, refuseBid } from './bids';
 import { syncBoard } from './board';
 import { putInOrder, putItemOff, runForChair, stepDown } from './chair';
+import { carryOutFounding } from './founding';
 import { companiesWithAVote, isBoardVoting, refreshAttention } from './governance';
 import { carryOutJob, retakeSeat, tidyJobs } from './jobs';
 import { carryOutMandate, tidyMandates } from './mandate';
@@ -118,6 +119,11 @@ function carryOut(w: World, cmd: Command): CommandResult {
     case 'answerSetback':
     case 'answerChallenge':
       return carryOutSetback(w, id, cmd);
+    case 'foundCompany':
+    case 'closeCompany':
+    case 'setLogo':
+    case 'addOwnMoney':
+      return carryOutFounding(w, id, cmd);
     case 'deferItem':
       return putItemOff(w, id, cmd.motionId);
     case 'orderItems':

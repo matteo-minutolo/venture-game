@@ -11,7 +11,7 @@
 import { abilityFor } from './abilities';
 import { chairCandidate, syncBoard, takeBackSeat } from './board';
 import { isQuarterStart, ymd } from './calendar';
-import { seatBackFrom } from './careers';
+import { daysWorked, isNewborn, seatBackFrom } from './careers';
 import { leftSoon, stepDown } from './chair';
 import { fameOf, fameStars } from './fame';
 import { runwayMonths } from './financials';
@@ -108,10 +108,22 @@ function isResting(w: World, companyId: Id): boolean {
   return false;
 }
 
-/** Whether the player leads or has led a company, or an area of one: nobody comes to offer a whole company to who never has. */
-function hasWorked(w: World, playerId: Id): boolean {
-  return rolesOf(w, playerId).some(({ kind }) => isOperative(kind))
-    || w.news.some(({ kind, data }) => kind === 'postLost' && isOperative(data.kind));
+/** The companies that the player leads or has led, or an area of them, as far as the log remembers. */
+const workedAt = (w: World, playerId: Id): Id[] => [
+  ...rolesOf(w, playerId).filter(({ kind }) => isOperative(kind)).map(({ companyId }) => companyId),
+  ...w.news.filter(({ kind, data }) => kind === 'postLost' && isOperative(data.kind)).map(({ companyId }) => companyId!),
+];
+
+/** Days for which somebody must have led a company, or an area of one, for others to come and offer them the lead of theirs. */
+const WORKED_DAYS = 365;
+
+/** Whether others may come and offer the player the lead of their company: a month at the head of one that then failed is not enough. */
+export const hasWorked = (w: World): boolean => daysWorked(w) >= WORKED_DAYS;
+
+/** Whether all that the player has ever led are companies of their own that have not grown: why nobody offers them the lead of another. */
+export function hasLedOnlyNewborn(w: World, playerId: Id): boolean {
+  const companies = workedAt(w, playerId);
+  return companies.length > 0 && companies.every((companyId) => isNewborn(w, companyId));
 }
 
 /** Whether the company has something open with the player already: an offer, or an application, answered or not. */
@@ -414,7 +426,7 @@ export function moneySeen(w: World, observerId: Id, c: Company, offered: JobOffe
 
 /**
  * Whether the company thinks of the player now that its head is going: always, if they work there;
- * otherwise, if they have worked at the top of a company, only a sound one, and only now and then, so
+ * otherwise, if they have worked at the top of a company for a year, only a sound one, and only now and then, so
  * that a large world does not offer them a company a week.
  */
 function thinksOfPlayer(w: World, c: Company, player: Player): boolean {
@@ -423,7 +435,7 @@ function thinksOfPlayer(w: World, c: Company, player: Player): boolean {
   if (worksIn(w, player.id, c)) return true;
   if (!isSound(w, c)) return false;
   if (hash01(w.seed, c.id, DRAW.head, w.day) >= (w.pack.params.jobs.leadsOffered * aYear) / w.companyIds.length) return false;
-  return hasWorked(w, player.id) && standingFor(w, player.id, 'ceo') <= withinReach(w, c);
+  return hasWorked(w) && standingFor(w, player.id, 'ceo') <= withinReach(w, c);
 }
 
 /**

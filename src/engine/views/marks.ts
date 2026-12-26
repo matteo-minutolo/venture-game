@@ -1,4 +1,5 @@
-/** What the interface needs to draw the mark of each company: nothing that a list does not already say. */
+/** What the interface needs to draw the mark of each company: nothing that a list does not already say, and the logo the player has given to those they founded. */
+import { foundedOf } from '../founded';
 import type { Id, World } from '../types';
 import type { MarksView } from '../viewTypes';
 
@@ -9,6 +10,10 @@ export function marksView(w: World, above: Id): MarksView {
   const companies = [...Object.values(w.companies), ...Object.values(w.tombstones)]
     .filter(({ id }) => id > above)
     .sort((a, b) => a.id - b.id)
-    .map(({ id, sectorId, name }): MarksView['companies'][number] => [id, places.get(sectorId)!, name]);
+    .map(({ id, sectorId, name }): MarksView['companies'][number] => {
+      const logo = foundedOf(w, id)?.logo;
+      const sector = places.get(sectorId)!;
+      return logo === undefined ? [id, sector, name] : [id, sector, name, logo];
+    });
   return { seed: w.seed, sectors, companies };
 }

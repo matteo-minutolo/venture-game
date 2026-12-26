@@ -10,7 +10,11 @@ import { useStore } from '../../src/ui/store';
 import { RULES, ability, answerAll, companyView, fakeClient, giveSize, governance, motion, position, round, settle } from './helpers';
 import { CAREER } from './samples/career';
 import { COMPANY_FROM_INSIDE } from './samples/company';
+import { ITEM_FOR_CHAIR } from './samples/motion';
 import { COMPANY_AS_FINANCE, COMPANY_LED } from './samples/mandate';
+
+// One of them draws the page once for each reason.
+vi.setConfig({ testTimeout: 30_000 });
 
 const initial = useStore.getState();
 beforeEach(() => giveSize(400));
@@ -189,6 +193,11 @@ describe('the team', () => {
     clean();
   });
 
+  test('to hire it takes the months of expenses that the rules of the game say', async () => {
+    await page({ ...LED, mandate: { ...free, hire: 'hireMonths' } }, [], { rules: { ...RULES, hireMonths: 7 } });
+    expect(screen.getByTestId('mandate').textContent).toContain('Per assumere servono in cassa soldi per 7 mesi di spese, e ora bastano per meno.');
+  });
+
   test('says when nobody would come, and why nobody can be hired', async () => {
     const { asked } = await page(LED);
     press('Scegli chi assumere: Prodotto');
@@ -247,7 +256,9 @@ describe('what they ask for', () => {
     const { commands } = await page(LED);
     press('Chiedi capitale');
     const form = () => screen.getByTestId('mandate').textContent!;
-    expect(form()).toMatch(/stima.*9,00–11,00/);
+    // Told before anything is written: how much may be asked for, at what price, and what they think a share is worth.
+    expect(form().replace(/\s/g, ' ')).toContain('da € 8 a € 16');
+    expect(form()).toMatch(/La tua stima di oggi: .*9,00–11,00/);
     type('Quanto raccogliere', '100.000');
     type('Prezzo per azione', '8');
     expect(form()).toContain('sotto la tua stima');
@@ -269,6 +280,62 @@ describe('what they ask for', () => {
     await confirm();
     expect(commands).toEqual([{ c: 'askRound', companyId: 20, targetAmount: 100_000_00, pricePerShare: 12_00 }]);
     clean();
+  });
+
+  test('capital starts from what the company would ask for by itself, near their estimate, and says what more would cost', async () => {
+    const { commands } = await page(LED);
+    press('Chiedi capitale');
+    expect(['Quanto raccogliere', 'Prezzo per azione'].map((label) => (desk().getByLabelText(label) as HTMLInputElement).value)).toEqual(['400.000', '10']);
+    const text = screen.getByTestId('mandate').textContent!;
+    expect(text).toContain('Le aziende chiedono di solito quanto basta per circa 20 mesi, a un prezzo vicino alla stima. Più chiedi e più alto è il prezzo, più è facile che nessuno risponda: dopo un no passano 90 giorni.');
+    expect(text).toContain('in linea con la tua stima');
+    press('Continua');
+    await confirm();
+    expect(commands).toEqual([{ c: 'askRound', companyId: 20, targetAmount: 400_000_00, pricePerShare: 10_00 }]);
+  });
+
+  const BY_AMOUNT = {
+    ...LED, sharesOutstanding: 10_000, row: { ...LED.row!, valuation: { low: 52_300_00, high: 60_300_00, exact: false } },
+    // At most 30% to whoever invests, and not more than what it counts for.
+    roundTerms: {
+      ...LED.roundTerms!, usual: undefined, estimate: 5_61, minPrice: 21_08, maxPrice: 21_08, minTarget: 20_000_00, maxTarget: 90_327_80,
+      byAmount: { least: 4_49, before: 21_08 * 10_000, shares: 10_000, newMost: 4_285, partMost: 0.3 },
+    },
+  };
+
+  test('capital for an idea: the price follows the amount, and where it is only one it is written already', async () => {
+    const { commands } = await page(BY_AMOUNT);
+    press('Chiedi capitale');
+    const form = () => screen.getByTestId('mandate').textContent!.replace(/\s/g, ' ');
+    expect(form()).toContain('Scrivi prima quanto raccogliere');
+    expect(form()).not.toContain('Le aziende chiedono di solito');
+    expect(desk().queryByLabelText('Prezzo per azione')).toBeNull();
+    type('Quanto raccogliere', '90.327');
+    expect(form()).toContain('Il prezzo è € 21,08 per azione.');
+    expect(form()).toContain('chi investe avrebbe più del 30% dell’azienda');
+    expect(form()).toContain('È più della tua stima di oggi');
+    expect(form()).not.toContain('più difficile trovare i soldi');
+    press('Continua');
+    await confirm();
+    expect(commands).toEqual([{ c: 'askRound', companyId: 20, targetAmount: 90_327_00, pricePerShare: 21_08 }]);
+  });
+
+  test('capital for an idea: less money for less of the company, from the most they pay, and what a lower price means', async () => {
+    await page({ ...BY_AMOUNT, roundTerms: { ...BY_AMOUNT.roundTerms, estimate: 25_00, byAmount: { ...BY_AMOUNT.roundTerms.byAmount, least: 20_00 } }, row: { ...LED.row!, valuation: { low: 230_000_00, high: 270_000_00, exact: false } } });
+    press('Chiedi capitale');
+    const form = () => screen.getByTestId('mandate').textContent!.replace(/\s/g, ' ');
+    type('Quanto raccogliere', '30.000');
+    expect((desk().getByLabelText('Prezzo per azione') as HTMLInputElement).value).toBe('21,08');
+    expect(form()).toContain('Chi investe paga fino a € 21,08 per azione, qualunque cifra chiedi: se chiedi meno soldi, cedi una parte più piccola.');
+    // More than their part would take a price that nobody pays.
+    expect(form()).toContain('Per comprarne di più dovresti chiedere almeno € 25, ma oggi chi investe non paga più di € 21,08.');
+    expect(form()).not.toContain('Per comprare più della tua parte chiedi');
+  });
+
+  test('capital already being voted on: it says where to vote', async () => {
+    const vote = { ...ITEM_FOR_CHAIR, kind: 'capitalIncrease' as const, body: 'assembly' as const, status: 'open' as const, waitsForMeeting: false };
+    await page({ ...LED, mandate: { ...LED.mandate!, round: 'pending' }, openMotions: [vote] });
+    expect(button('Chiedi capitale').closest('li')!.textContent).toContain('lo trovi in questa pagina');
   });
 
   test('with cash for less than six months the board votes at once, and it is said before and after', async () => {

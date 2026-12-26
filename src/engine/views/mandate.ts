@@ -1,8 +1,10 @@
 /** What the player may do in a company for the post they have there: which powers, who has the last word, within which figures. */
+import { monthsOfCash } from '../founding';
 import { isoFromDay } from '../calendar';
 import { seatBackFrom } from '../careers';
-import { runwayMonths } from '../financials';
 import { bodyOf } from '../governance';
+import { isByIdea } from '../ideaWorth';
+import { moneyLasts, RETRY_DAYS, usualTarget } from '../rounds';
 import { payTerms, powerBlock, roundTerms, URGENT_RUNWAY_MONTHS } from '../mandate';
 import { hasDirectors, holdsPost, seatOf } from '../roles';
 import { challengeOutlook } from '../setbacks';
@@ -62,6 +64,12 @@ function seatBackOf(w: World, obs: Id, c: Company): CompanyView['seatBack'] {
   return { fromIso: from === null || from <= w.day ? null : isoFromDay(from) };
 }
 
+/** For how long the money of an idea still lasts, for who may not ask for more because of it. */
+function lastingView(w: World, c: Company): { months: number | null; below: number } {
+  const months = moneyLasts(w, c)!;
+  return { months: Number.isFinite(months) ? Math.floor(months) : null, below: w.pack.params.founder.idea.rounds.askBelowMonths };
+}
+
 export function mandateView(w: World, obs: Id, c: Company): MandateView {
   const state = stateOf(w, obs);
   if (state === null || state.gameOver) return NO_MANDATE;
@@ -76,8 +84,13 @@ export function mandateView(w: World, obs: Id, c: Company): MandateView {
     roundTerms: round && {
       // Shares have whole prices: this is the lowest that is not below what they think.
       estimate: Math.floor(round.estimate),
-      isUrgent: runwayMonths(w, c) < URGENT_RUNWAY_MONTHS,
+      isUrgent: monthsOfCash(w, c) < URGENT_RUNWAY_MONTHS,
       minPrice: round.price[0], maxPrice: round.price[1], minTarget: round.target[0], maxTarget: round.target[1],
+      ...(round.byAmount && { byAmount: round.byAmount }),
+      ...(!isByIdea(w, c) && {
+        usual: { target: Math.min(round.target[1], Math.max(round.target[0], usualTarget(w, c))), months: w.pack.params.roundTargetMonths, restDays: RETRY_DAYS },
+      }),
+      ...(powerBlock(w, obs, c.id, 'round') === 'moneyLasts' && { moneyLasts: lastingView(w, c) }),
     },
     payTerms: pay && { usual: pay.usual, min: pay.band[0], max: pay.band[1] },
     delegation: leads ? { ...(state.delegated[c.id] ?? { hiring: true, funding: true }) } : null,

@@ -4,7 +4,8 @@ import type { Id } from '../../engine/types';
 import type { ProfileView, StoryItem } from '../../engine/viewTypes';
 import { fmtDate, fmtMonth, fmtNumber } from '../../i18n/format';
 import { fill, it } from '../../i18n/it';
-import { profileSummary, storyParts } from '../../i18n/profile';
+import { NOT_MINE, profileSummary, storyParts } from '../../i18n/profile';
+import type { Mine } from '../../i18n/profile';
 import { useRememberedFlag } from '../useRemembered';
 import { useSimQuery } from '../useSimQuery';
 import { Link } from './Link';
@@ -15,8 +16,8 @@ const t = it.profile;
 /** Lines of the story shown at first: the foundation and the latest. */
 const MAIN_LINES = 6;
 
-function StoryLine({ item, profile }: { item: StoryItem; profile: ProfileView }) {
-  const { before, name, after } = storyParts(item, profile);
+function StoryLine({ item, profile, mine }: { item: StoryItem; profile: ProfileView; mine: Mine }) {
+  const { before, name, after } = storyParts(item, profile, mine);
   return (
     <li>
       <time className="num" dateTime={item.dateIso} title={fmtDate(item.dateIso)}>
@@ -37,7 +38,7 @@ function StoryLine({ item, profile }: { item: StoryItem; profile: ProfileView })
   );
 }
 
-function Story({ profile }: { profile: ProfileView }) {
+function Story({ profile, mine }: { profile: ProfileView; mine: Mine }) {
   const [all, setAll] = useState(false);
   const { story } = profile;
   const isLong = story.length > MAIN_LINES;
@@ -47,10 +48,10 @@ function Story({ profile }: { profile: ProfileView }) {
     <div className="story">
       <h3>{t.storyTitle}</h3>
       <ol data-testid="story">
-        <StoryLine item={story[0]!} profile={profile} />
+        <StoryLine item={story[0]!} profile={profile} mine={mine} />
         {isLong && !all && <li className="story-gap" aria-hidden="true" />}
         {latest.map((item, i) => (
-          <StoryLine key={`${item.dateIso} ${item.kind} ${i}`} item={item} profile={profile} />
+          <StoryLine key={`${item.dateIso} ${item.kind} ${i}`} item={item} profile={profile} mine={mine} />
         ))}
       </ol>
       {isLong && (
@@ -66,7 +67,7 @@ function Story({ profile }: { profile: ProfileView }) {
  * At the top of the page of a company, alive or not. It closes down to its header,
  * and stays as the player left it, for every company and the next time they play.
  */
-export function Profile({ id }: { id: Id }) {
+export function Profile({ id, mine = NOT_MINE }: { id: Id; mine?: Mine }) {
   const profile = useSimQuery<ProfileView>('profile', id).answer?.value;
   const [open, setOpen] = useRememberedFlag('profileOpen', true);
   const bodyId = useId();
@@ -91,9 +92,9 @@ export function Profile({ id }: { id: Id }) {
     <Panel title={t.title} side={toggle} className={open ? 'profile' : 'profile closed'} testId="profile">
       <div className="profile-body" id={bodyId} hidden={!open}>
         <p className="profile-summary" data-testid="profile-summary">
-          {profileSummary(profile).join(' ')}
+          {profileSummary(profile, mine).join(' ')}
         </p>
-        <Story profile={profile} />
+        <Story profile={profile} mine={mine} />
       </div>
     </Panel>
   );

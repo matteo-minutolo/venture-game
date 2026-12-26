@@ -2,6 +2,7 @@
 import type { ReactNode } from 'react';
 import type { LockedSharesView } from '../../engine/viewTypes';
 import { fmtDate, fmtExactMoney, fmtHeld, fmtShares, fmtSignedPct } from '../../i18n/format';
+import { founding } from '../../i18n/founding';
 import { fill, it } from '../../i18n/it';
 import type { SaleFigures } from '../deals';
 
@@ -66,7 +67,7 @@ export function taxText(f: SaleFigures): string {
 
 /** Which shares may not be sold yet, and from when; null if they all may. */
 export const lockedText = (locked: LockedSharesView | null): string | null =>
-  locked && fill(it.action.locked, { shares: fmtShares(locked.shares), date: fmtDate(locked.untilIso) });
+  locked && fill(locked.why === 'founder' ? founding.locked : it.action.locked, { shares: fmtShares(locked.shares), date: fmtDate(locked.untilIso) });
 
 /** For how long the shares have been the player's; nothing for whoever has none. */
 export function heldFact(heldDays: number | null, heldSinceIso: string | null): SaleFact[] {

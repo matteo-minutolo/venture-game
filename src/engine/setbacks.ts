@@ -16,6 +16,7 @@ import { addMonths, quarterStart, ymd } from './calendar';
 import type { SetbackDef, SetbackEffect, SetbackNeed } from './datapack';
 import { bumpFame } from './fame';
 import { monthlyBurn, QUALITY_RANGE, runwayMonths } from './financials';
+import { foundedOf } from './founded';
 import { isDecidingExit, openMotion, pendingMotions } from './governance';
 import { skillSeen, workSeen } from './inside';
 import type { Gone } from './jobs';
@@ -110,6 +111,11 @@ function isRichInCash(w: World, c: Company): boolean {
   return last !== undefined && last.cash > w.pack.params.model.long.money.cashMonths * Math.max(1, last.revenue - last.profit);
 }
 
+/** Those that speak of customers there are already: they do not come to a company the player founded while it sells nothing. */
+export const ABOUT_CUSTOMERS: readonly string[] = [
+  'cassaCorta', 'fuoriTempo', 'clienteInFuga', 'prodottoDifettoso', 'recensioneFeroce', 'clienteNonPaga', 'pagamentoAnticipato',
+];
+
 function hasNeed(w: World, c: Company, def: SetbackDef, need: SetbackNeed): boolean {
   switch (need) {
     case 'exec':
@@ -133,7 +139,7 @@ function hasNeed(w: World, c: Company, def: SetbackDef, need: SetbackNeed): bool
 }
 
 /** Which kinds may come to the company as it is today. What many of them ask is looked at once: this is asked of every company, every month. */
-function fitting(w: World, c: Company): (def: SetbackDef) => boolean {
+export function fitting(w: World, c: Company): (def: SetbackDef) => boolean {
   const known = new Map<SetbackNeed, boolean>();
   const has = (def: SetbackDef, need: SetbackNeed): boolean => {
     // Whose executive it is about depends on the kind.
@@ -142,7 +148,8 @@ function fitting(w: World, c: Company): (def: SetbackDef) => boolean {
     if (answer === undefined) known.set(need, answer = hasNeed(w, c, def, need));
     return answer;
   };
-  return (def) => def.stages.includes(c.stage) && def.needs.every((need) => has(def, need));
+  const sells = c.revenueM > 0 || foundedOf(w, c.id) === null;
+  return (def) => def.stages.includes(c.stage) && (sells || !ABOUT_CUSTOMERS.includes(def.id)) && def.needs.every((need) => has(def, need));
 }
 
 /** Every so many months each kind has one in which it may come to a company, earlier or later by up to `MOST_SHIFT`... */

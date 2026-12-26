@@ -6,6 +6,7 @@
 import { abilityOf, averageAbility } from './abilities';
 import { quarterStart, yearsBetween, ymd } from './calendar';
 import { companiesOf, stake } from './captable';
+import { foundedEstimate } from './ideaWorth';
 import { balance } from './ledger';
 import { hash01, randNormal } from './rng';
 import { holdsPost, rolesOf } from './roles';
@@ -133,6 +134,12 @@ function blurred(
  * observers in a row: it saves working it out again, and changes nothing.
  */
 export function estimate(w: World, observerId: Id, c: Company, f: Field, truth?: Cents): Estimate {
+  const usual = usualEstimate(w, observerId, c, f, truth);
+  return f === 'valuation' ? foundedEstimate(w, c, usual) : usual;
+}
+
+/** The same by the rules of all, even for a company of the player's that is valued for its idea (see ideaWorth.ts). */
+export function usualEstimate(w: World, observerId: Id, c: Company, f: Field, truth?: Cents): Estimate {
   const access = accessOf(w, observerId, c);
   if (access === 'outsider') {
     const error = w.pack.params.knowledge.outsiderFinancialError;
@@ -450,9 +457,8 @@ export function stars(
 export const middle = ({ low, high }: Estimate) => Math.sqrt(low * high);
 
 /**
- * What everybody can tell a person is worth: their cash plus their stakes at the public
- * values that `valueOf` gives; `rank` takes the middle of each. The league tables show it,
- * and it is what is remembered of the dead.
+ * What everybody can tell a person is worth: their cash plus their stakes at the public values that
+ * `valueOf` gives; `rank` takes the middle of each. The league tables show it, and it is what is remembered of the dead.
  */
 export function publicNetWorth(
   w: World,

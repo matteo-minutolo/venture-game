@@ -71,10 +71,12 @@ describe('the automatic logo', () => {
     const before = serialize(w);
     const table = await screen.findByRole('table');
     await waitFor(() => expect(picture(table)).not.toBeNull());
-    const link = picture(table)!.closest('[role=cell]')!.querySelector('a')!;
+    // Of the same row to the end: one above it may be drawn in the meantime.
+    const cell = picture(table)!.closest('[role=cell]')!;
+    const link = cell.querySelector('a')!;
     const c = Object.values(w.companies).find(({ name }) => name === link.textContent)!;
     const [small, large] = [await expected(7, c.id, c.name, c.sectorId, 20), await expected(7, c.id, c.name, c.sectorId, 56)];
-    expect(picture(table)!.src).toBe(small);
+    expect(picture(cell)!.src).toBe(small);
     const onPage = async () => {
       act(() => state().go('company', { companyId: c.id }));
       const title = await screen.findByTestId('company-name');

@@ -1,9 +1,10 @@
 /**
  * Makes a save with the engine of another checkout, for the fixtures of the published
- * versions: `npx tsx scripts/make-old-save.ts <path-to-a-checkout> <out.vgsave> [names | <older.vgsave>]`.
+ * versions: `npx tsx scripts/make-old-save.ts <path-to-a-checkout> <out.vgsave> [names | work | <older.vgsave>]`.
  * A year and a bit of a small world, with a player who holds listed shares; the file
  * has the format of `src/storage/file.ts`. With `names`, some of the world is called as in a file
- * of the player's: names made up here, for no real one may be in a fixture. With an older save, it is that game,
+ * of the player's: names made up here, for no real one may be in a fixture. With `work` (from version 9 on), it goes on
+ * until something waits for the player's choice in the company where they work, after they have worked in another and left it. With an older save, it is that game,
  * opened by the engine of the checkout and played for a month more, whose player has come to chair a listed company
  * and may not trade its shares. Fixtures are made this way, never by hand.
  */
@@ -14,7 +15,7 @@ import { gunzipSync, gzipSync } from 'node:zlib';
 
 const [checkout, out, more] = process.argv.slice(2);
 if (checkout === undefined || out === undefined) {
-  console.error('usage: npx tsx scripts/make-old-save.ts <path-to-a-checkout> <out.vgsave> [names | <older.vgsave>]');
+  console.error('usage: npx tsx scripts/make-old-save.ts <path-to-a-checkout> <out.vgsave> [names | work | <older.vgsave>]');
   process.exit(1);
 }
 
@@ -47,6 +48,30 @@ function newGame(): any {
   return w;
 }
 
+/** That game, played on by the commands alone until the day to save it: they work in a company, have to choose there, and have worked in another. */
+async function atWork(): Promise<any> {
+  const { openCardOf }: any = await from('src/engine/setbacks.ts');
+  const w = newGame();
+  const me = w.playerId;
+  const run = (command: any) => engine.applyCommand(w, command);
+  const isJob = ({ kind }: any) => kind === 'ceo' || kind === 'cLevel';
+  for (let day = 0; day < 20 * 365 && !w.player.gameOver; day++) {
+    const jobs = (w.roles[me] ?? []).filter(isJob);
+    const hasPast = (w.careers[me] ?? []).some((post: any) => isJob(post) && jobs.every(({ companyId }: any) => companyId !== post.companyId));
+    const cards = jobs.flatMap(({ companyId }: any) => openCardOf(w, me, w.companies[companyId]) ?? []);
+    if (hasPast && cards.length > 0) return w;
+    for (const { id } of cards) run({ c: 'answerSetback', setbackId: id, option: 0 });
+    // Two years in a company, and then on to the next.
+    for (const { companyId, kind, area, sinceDay } of jobs) if (w.day - sinceDay >= 730) run({ c: 'resign', post: { companyId, kind, area } });
+    for (const offer of Object.values<any>(w.player.jobOffers)) run({ c: 'answerJobOffer', offerId: offer.id, accept: isJob(offer) && jobs.length === 0 });
+    if (day % 30 === 0 && jobs.length === 0) {
+      for (const { companyId, kind, area } of engine.openPostsView(w, me, 'cLevel')) run({ c: 'applyFor', post: { companyId, kind, area } });
+    }
+    engine.advanceDays(w, 1);
+  }
+  throw new Error('nothing ever came to be chosen by a player who had worked elsewhere before');
+}
+
 /** That game, a month on, with its player in the chair of the first listed company with a board they can come to have. */
 async function chaired(older: string): Promise<any> {
   const { onPlayerPurchase }: any = await from('src/engine/playerBooks.ts');
@@ -68,7 +93,7 @@ async function chaired(older: string): Promise<any> {
   return w;
 }
 
-const w = more === undefined || more === 'names' ? newGame() : await chaired(more);
+const w = more === undefined || more === 'names' ? newGame() : more === 'work' ? await atWork() : await chaired(more);
 /* eslint-enable @typescript-eslint/no-explicit-any */
 
 const text: string = engine.serialize(w);

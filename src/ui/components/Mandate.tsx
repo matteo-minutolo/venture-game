@@ -7,7 +7,8 @@ import { useEffect, useId, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import type { Delegation, MotionKind, Power } from '../../engine/types';
 import type { AgendaView, CareerView, CompanyRow, CompanyView } from '../../engine/viewTypes';
-import { fmtPay } from '../../i18n/format';
+import { fmtMonths, fmtPay } from '../../i18n/format';
+import { founding } from '../../i18n/founding';
 import { fill, it } from '../../i18n/it';
 import { mandate as t } from '../../i18n/mandate';
 import { agendaTerms, agendaWhen } from '../agenda';
@@ -46,10 +47,24 @@ const onTheTable = (view: CompanyView, power: Power): Pick<AgendaView, 'motionId
 ];
 
 /** Why something cannot be done now, in words; null if it can. */
-export function whyNot(view: CompanyView, power: Power): string | null {
+export function whyNot(view: CompanyView, power: Power, hireMonths?: number): string | null {
   const block = view.mandate?.[power] ?? null;
+  if (block === 'hireMonths' && hireMonths !== undefined) return fill(t.team.needsMonths, { time: fmtMonths(hireMonths) });
   if (power === 'listing' && block === 'notReady' && view.row?.listed === true) return t.alreadyListed;
+  // What it waits for is their own vote.
+  const isToVote = view.openMotions.some(({ kind, status, waitsForMeeting, myVote }) => kind === 'capitalIncrease' && status === 'open' && !waitsForMeeting && myVote === null);
+  if (power === 'round' && block === 'pending' && isToVote) return t.round.toVote;
   if (block === 'pending' && onTheTable(view, power).length > 0) return t.onTable;
+  if (power === 'round' && block === 'notReady' && view.founded?.byIdea && view.history?.length === 0) return founding.addMoney.firstMonth;
+  const lasting = power === 'round' && block === 'moneyLasts' ? view.roundTerms?.moneyLasts : undefined;
+  if (lasting !== undefined) {
+    const { lastsStill, lastsAlways } = founding.addMoney;
+    const below = fmtMonths(lasting.below);
+    return lasting.months === null ? fill(lastsAlways, { below }) : fill(lastsStill, { time: fmtMonths(lasting.months), below });
+  }
+  // Nobody else would: they still can.
+  const isTheirs = power === 'round' && block === 'notReady' && view.founded?.addMoney?.block === null;
+  if (isTheirs) return `${t.blockOf.round?.notReady ?? t.block.notReady} ${founding.addMoney.instead}`;
   return block === null ? null : (t.blockOf[power]?.[block] ?? t.block[block]);
 }
 
@@ -156,6 +171,7 @@ function CommandRow({ power, isOpen, onToggle, onDone, view, row }: RowProps) {
           <ProposalButton label={t[power].open} describedBy={id} disabled={why !== null} proposal={toShareholders(row, power)} onDone={onDone} />
         ) : (
           <button
+            id={`power-${power}`}
             type="button"
             className="control"
             aria-expanded={shown}
@@ -182,10 +198,12 @@ interface Props {
   row: CompanyRow;
   /** False in a game begun before teams, where the course changes nothing: nothing is then said of it. */
   teamCounts: boolean;
+  /** Months of expenses it must have in cash to hire; not known until the rules are. */
+  hireMonths: number | undefined;
 }
 
 /** `commands`: those that are theirs, for their post. */
-function Desk({ view, row, title, lead, commands, children }: Omit<Props, 'teamCounts'> & {
+function Desk({ view, row, title, lead, commands, children }: Omit<Props, 'teamCounts' | 'hireMonths'> & {
   title: string;
   lead: string;
   commands: Command[];
@@ -221,13 +239,13 @@ function Desk({ view, row, title, lead, commands, children }: Omit<Props, 'teamC
   );
 }
 
-function LeaderDesk({ view, row, teamCounts }: Props) {
+function LeaderDesk({ view, row, teamCounts, hireMonths }: Props) {
   const board = view.governance?.board ?? null;
   const lead = board === null ? t.leadAlone : board.seats.length > 0 ? t.leadWithBoard : t.leadEmptyBoard;
   return (
     <Desk view={view} row={row} title={t.title} lead={lead} commands={COMMANDS.filter((power) => teamCounts || power !== 'course')}>
       {(say) => (
-        <Team view={view} row={row} hireBlock={whyNot(view, 'hire')} dismissBlock={whyNot(view, 'dismiss')} onDone={say}>
+        <Team view={view} row={row} hireBlock={whyNot(view, 'hire', hireMonths)} dismissBlock={whyNot(view, 'dismiss')} onDone={say}>
           <Alone view={view} companyId={row.id} what="hiring" />
         </Team>
       )}

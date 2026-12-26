@@ -1,10 +1,11 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { isoFromDay, yearsBetween } from '../../engine/calendar';
 import type { Estimate, Id, Tombstone } from '../../engine/types';
 import type {
   AcquirerView, CompanyRow, CompanyView, NewsView, RoundView, RulesView, Sureness,
 } from '../../engine/viewTypes';
 import { fmtDate, fmtExactMoney, fmtNames, fmtNumber, fmtPct, fmtPctWithArticle } from '../../i18n/format';
+import { founding } from '../../i18n/founding';
 import { fill, it } from '../../i18n/it';
 import { mandate } from '../../i18n/mandate';
 import { ActionPanel } from '../components/ActionPanel';
@@ -19,6 +20,7 @@ import { hasOperativePost, isLeader, Mandate } from '../components/Mandate';
 import { NewsList } from '../components/NewsList';
 import { InsidePicture } from '../components/InsidePicture';
 import { OpenMotions } from '../components/OpenMotions';
+import { ChangeLogo, FounderDesk } from '../components/FounderDesk';
 import { Fact, Panel } from '../components/Panel';
 import { PersonLink } from '../components/PersonLink';
 import { Profile } from '../components/Profile';
@@ -29,6 +31,7 @@ import { Segmented } from '../components/Segmented';
 import { CompanySetbacks } from '../components/SetbackCard';
 import { middleOf, Stars } from '../components/Stars';
 import { ListedTag, PhaseTag, SectorTag, StageTag, TrendTag } from '../components/Tags';
+import { useStore } from '../store';
 import { useSimQuery } from '../useSimQuery';
 
 const t = it.company;
@@ -223,6 +226,12 @@ function LiveCompany({ row, view }: { row: CompanyRow; view: CompanyView }) {
   // Without a chart there is room for the holders in the wide column.
   const isPrivate = view.history === null;
   const { position, governance } = view;
+  const title = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    if (useStore.getState().justFounded !== row.id) return;
+    title.current?.focus();
+    useStore.setState({ justFounded: null });
+  }, [row.id]);
   const board = governance?.board ?? null;
   const canWait = view.openMotions.filter((m) => m.waitsForMeeting);
   const leads = isLeader(view);
@@ -239,7 +248,7 @@ function LiveCompany({ row, view }: { row: CompanyRow; view: CompanyView }) {
       <header className="company-head">
         <Back />
         <div className="company-title">
-          <h1 data-testid="company-name">
+          <h1 data-testid="company-name" ref={title} tabIndex={-1}>
             <CompanyMark id={row.id} name={row.name} size="page" />
             {row.name}
           </h1>
@@ -252,6 +261,7 @@ function LiveCompany({ row, view }: { row: CompanyRow; view: CompanyView }) {
             <span className="quiet num">
               {employeesText(view)}
             </span>
+            {view.founded?.mayChangeLogo && <ChangeLogo row={row} />}
           </p>
         </div>
         <RealCompanyNote id={row.id} />
@@ -273,10 +283,10 @@ function LiveCompany({ row, view }: { row: CompanyRow; view: CompanyView }) {
           {showsCompany && <Profile id={row.id} />}
           {showsLead && (
             <>
-              {works && <Mandate view={view} row={row} teamCounts={rules?.teamCounts ?? true} />}
+              {works && <Mandate view={view} row={row} teamCounts={rules?.teamCounts ?? true} hireMonths={rules?.hireMonths} />}
               {board !== null && <ChairDesk view={view} row={row} board={board} />}
               <OpenMotions title={it.chair.waiting} testId="waiting-motions" motions={canWait} />
-              {view.inside !== null && <InsidePicture picture={view.inside} />}
+              {view.inside !== null && <InsidePicture picture={view.inside} view={view} row={row} hireMonths={rules?.hireMonths} teamCounts={rules?.teamCounts ?? true} />}
             </>
           )}
           {showsCompany && (
@@ -300,6 +310,7 @@ function LiveCompany({ row, view }: { row: CompanyRow; view: CompanyView }) {
           {position !== null && <ActionPanel view={view} row={row} position={position} />}
           {/* The panel above has the terms of the round too. */}
           {position === null && view.openRound !== null && <OpenRound round={view.openRound} />}
+          {view.founded !== null && <FounderDesk row={row} view={view} founded={view.founded} />}
           {position !== null && position.shares > 0 && <ProposeVote row={row} view={view} />}
           {!isPrivate && <Holders holders={view.holders} founders={view.founders} />}
         </div>
@@ -334,6 +345,10 @@ function lifeOf({ foundedDay, endedDay }: Tombstone): string {
 /** The final page of a company that is no more. */
 function EndedCompany({ tombstone, view }: { tombstone: Tombstone; view: CompanyView }) {
   const { fate } = tombstone;
+  // What it was to the player is in the news of its end.
+  const end = view.news.find(({ kind, data }) => kind === fate && data.mine !== undefined)?.data;
+  const costs = end === undefined ? [] : fate === 'bankrupt' ? [[founding.ended.lost, end.lost]] as const : [[founding.ended.paid, end.paid], [founding.ended.back, end.back]] as const;
+  const isAlone = fate === 'liquidated' && end?.alone === 1;
   return (
     <>
       <header className="company-head">
@@ -348,10 +363,10 @@ function EndedCompany({ tombstone, view }: { tombstone: Tombstone; view: Company
         </p>
         <RealCompanyNote id={tombstone.id} />
       </header>
-      <Profile id={tombstone.id} />
+      <Profile id={tombstone.id} mine={{ founded: end?.mine === 'founded', closedAlone: isAlone }} />
       <section className={`ended ended-${fate}`} data-testid="company-ended">
         {view.acquirer !== null && <Acquirer acquirer={view.acquirer} />}
-        <p>{t.fateText[fate]}</p>
+        <p>{isAlone ? founding.ended.liquidatedAlone : t.fateText[fate]}{end?.mine === 'founded' && ` ${founding.ended.byYou}`}</p>
         <dl className="figures">
           <Fact label={t.foundedLabel}>
             <span className="num">{fmtDate(isoFromDay(tombstone.foundedDay))}</span>
@@ -360,6 +375,11 @@ function EndedCompany({ tombstone, view }: { tombstone: Tombstone; view: Company
             <span className="num">{fmtDate(isoFromDay(tombstone.endedDay))}</span>
           </Fact>
           <Fact label={t.life}>{lifeOf(tombstone)}</Fact>
+          {costs.map(([label, value]) => (value === undefined ? null : (
+            <Fact key={label} label={label}>
+              <span className="num">{fmtExactMoney(Number(value))}</span>
+            </Fact>
+          )))}
         </dl>
       </section>
       <News news={view.news} />

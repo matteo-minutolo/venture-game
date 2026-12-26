@@ -9,6 +9,13 @@ import { fill as fillWords, it } from './it';
 
 const t = it.profile;
 
+/** What a company that is no more was to the player, which only the news of its end tells: its founder, and who closed it with no other shareholder. */
+export interface Mine {
+  founded: boolean;
+  closedAlone: boolean;
+}
+export const NOT_MINE: Mine = { founded: false, closedAlone: false };
+
 /** Fills in the words in {braces}; without a town, the sentence does without the words around it too. */
 function fill(template: string, words: Record<string, string>): string {
   const placeless = words.inTown === '' ? template.replace('ha sede {inTown} ed ', '').replace(' {inTown}', '') : template;
@@ -86,9 +93,9 @@ function liveSummary(p: ProfileView): string[] {
 /** A company that lived less than this many years had hardly begun to do what it set out to. */
 const YOUNG_YEARS = 2;
 
-function endedSummary(p: ProfileView): string[] {
+function endedSummary(p: ProfileView, mine: Mine): string[] {
   const words = wordsOf(p);
-  const fate = p.fate === 'acquired' && p.acquirer === null ? 'acquiredByUnknown' : p.fate!;
+  const fate = mine.closedAlone ? 'closedAlone' : p.fate === 'acquired' && p.acquirer === null ? 'acquiredByUnknown' : p.fate!;
   const origin = p.line === null ? t.endedPlain : p.ageYears < YOUNG_YEARS ? t.endedYoung : t.ended;
   return [
     fill(way(origin, p.variant), words),
@@ -99,12 +106,12 @@ function endedSummary(p: ProfileView): string[] {
 }
 
 /** Who the company is, in two to four sentences. */
-export function profileSummary(p: ProfileView): string[] {
-  return p.status === 'live' ? liveSummary(p) : endedSummary(p);
+export function profileSummary(p: ProfileView, mine = NOT_MINE): string[] {
+  return p.status === 'live' ? liveSummary(p) : endedSummary(p, mine);
 }
 
 /** A line of the story, with the name of another company or person apart: it may be a link. */
-export function storyParts(item: StoryItem, p: ProfileView): { before: string; name: string | null; after: string } {
+export function storyParts(item: StoryItem, p: ProfileView, mine = NOT_MINE): { before: string; name: string | null; after: string } {
   const { story } = t;
   const { kind, name } = item;
   const n = { n: String(item.ordinal) };
@@ -116,7 +123,7 @@ export function storyParts(item: StoryItem, p: ProfileView): { before: string; n
   };
   switch (kind) {
     case 'founded':
-      return whole(fill(p.founders.length === 0 ? story.founded : story.foundedBy, wordsOf(p)));
+      return whole(fill(mine.founded ? story.foundedByYou : p.founders.length === 0 ? story.founded : story.foundedBy, wordsOf(p)));
     case 'round':
       return whole(item.ordinal === null ? story.roundUnknown : fill(story.round, n));
     case 'roundFailed':
@@ -136,7 +143,8 @@ export function storyParts(item: StoryItem, p: ProfileView): { before: string; n
     case 'ipo':
     case 'doubled':
     case 'bankrupt':
-    case 'liquidated':
       return whole(story[kind]);
+    case 'liquidated':
+      return whole(mine.closedAlone ? story.closedAlone : story.liquidated);
   }
 }

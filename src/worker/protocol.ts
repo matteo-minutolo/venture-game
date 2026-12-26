@@ -1,7 +1,7 @@
 /** Messages between the interface and the worker that runs the simulation. */
 import type { SaveErrorCode } from '../engine/save';
-import type { Command, ExecArea, Id, LeaveHow, LostWhy, PlayerSetup, PostRef, PurchaseEnd, PurchaseWhy, RefusalWhy, World } from '../engine/types';
-import type { Header } from '../engine/viewTypes';
+import type { Cents, Command, ExecArea, Id, LeaveHow, LostWhy, PlayerSetup, PostRef, PurchaseEnd, PurchaseWhy, RefusalWhy, World } from '../engine/types';
+import type { Header, RedView } from '../engine/viewTypes';
 import type { NewGameOptions } from '../engine/worldgen';
 
 /** Game days per real second; 'max' is as many as the machine can. */
@@ -81,13 +81,45 @@ export interface PurchaseAlert {
 }
 
 /**
+ * A company of the player's with money for less than six months. `delegated`: it looks for capital by itself. The others only if so:
+ * `founder`, they founded it and somebody else leads it; `yourVote`, the capital it asks for takes their yes; `nobody`, today no investor
+ * would put any in; `red`, its cash is below zero: what it takes to save it, and when it fails otherwise.
+ */
+export interface CashAlert {
+  companyId: Id;
+  companyName: string;
+  delegated: boolean;
+  founder?: true;
+  yourVote?: true;
+  nobody?: true;
+  red?: RedView;
+}
+
+/** Somebody the player had chosen for a post, whom a company they lead has sent away by itself: for want of cash, or because they looked poor. */
+export interface ExecLetAlert {
+  companyId: Id;
+  companyName: string;
+  personName: string;
+  area: ExecArea;
+  how: 'laidOff' | 'dismissed';
+}
+
+/** A company the player founded, or has more than half of, that has failed today, and what their shares had cost them. */
+export interface FailedAlert {
+  companyId: Id;
+  companyName: string;
+  founded: boolean;
+  lost: Cents;
+}
+
+/**
  * What a day has brought that the player is told at once: a decision to take,
  * rounds to which they may subscribe, just opened or about to close, bids for
  * their shares, just received, or seats on a board won or lost; posts they are offered,
  * have lost, or had asked for; setbacks to decide; and that they have come to have more to
  * do than anybody can, with what their operative posts are worth from now on, 0..1; companies they
  * lead that have cash for less than six months, and whether they look for capital by themselves (`delegated`); how a purchase ended.
- * Setbacks, posts lost, a yes to what they had asked for and a company short of cash stop time as decisions do (`Settings.autoPauseOnDecision`); offers have
+ * Setbacks, posts lost, a yes to what they had asked for, a company short of cash and one of theirs that has failed stop time as decisions do (`Settings.autoPauseOnDecision`); offers have
  * a choice of their own (`pausesForOffers`).
  */
 export type TickNotice =
@@ -101,7 +133,9 @@ export type TickNotice =
   | { kind: 'postLost'; posts: (PostAlert & { how: LeaveHow; why: LostWhy | null })[] }
   | { kind: 'applicationAnswered'; answers: AnswerAlert[] }
   | { kind: 'overload'; focus: number }
-  | { kind: 'shortOfCash'; companies: { companyId: Id; companyName: string; delegated: boolean }[] }
+  | { kind: 'shortOfCash'; companies: CashAlert[] }
+  | { kind: 'failed'; companies: FailedAlert[] }
+  | { kind: 'execLet'; people: ExecLetAlert[] }
   | { kind: 'purchaseEnded'; purchases: PurchaseAlert[] };
 
 /**

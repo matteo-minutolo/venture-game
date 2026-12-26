@@ -4,15 +4,19 @@
  * and resolution; outcomes are not applied here: the daily tick does that with the
  * motions returned by `stepMotionsDay`. Everybody, the player included, votes the same way.
  */
+import { monthsOfCash } from './founding';
 import { nextQuarterStart, yearsBetween } from './calendar';
 import { companiesOf, holdersOf, isFounder, stake } from './captable';
-import { runwayMonths } from './financials';
 import { fameOf } from './fame';
+import { foundedOf, paidBy } from './founded';
+import { isByIdea } from './ideaWorth';
 import { aiEstimateValue } from './investors';
 import { growthTrend, stars } from './knowledge';
-import { newId } from './ledger';
+import { balance, newId } from './ledger';
 import { playerOf } from './playerBooks';
+import { isPlayersCare } from './red';
 import { directorsOf, hasDirectors, holdsPost, rolesOf, seatOf } from './roles';
+import { isInOwnHands } from './success';
 import { PUBLIC, WORLD } from './types';
 import type { Company, ExecArea, Id, Motion, MotionBody, MotionKind, MotionResult, RoleKind, VoidWhy, World } from './types';
 import { companyOf, insertAscending } from './util';
@@ -186,6 +190,40 @@ function chairVote(w: World, m: Motion): 'yes' | 'no' | null {
   return chair === null || weightOf(w, m, chair) === 0 ? null : (m.votes[chair] ?? null);
 }
 
+/**
+ * Of the shares of a voter, those that count when the others are asked whether to close: all, but of a private company that the player
+ * founded only those that were paid for. What was given to who leads it, or works there, votes and does not stop anybody.
+ */
+function sharesPaidFor(w: World, c: Company, voterId: Id, shares: number): number {
+  if (c.listed || foundedOf(w, c.id) === null || voterId === w.playerId) return shares;
+  return paidBy(w, c.id, voterId)?.shares ?? 0;
+}
+
+/**
+ * To close a company takes more than two thirds of the votes: more than half of the shares that are not in the hands of who
+ * proposes it must say yes, or whoever has nearly all would take home the money others have just put in. In the player's hands are also
+ * the shares of their relatives, of the fund of their family and of companies in which they have a part. The public, which never votes,
+ * counts against the player only. `most`: every vote not cast is counted as a yes.
+ */
+function othersAgree(w: World, m: Motion, most = false): boolean {
+  if (m.kind !== 'liquidation' || m.proposerId === null) return true;
+  const player = w.playerId;
+  // A relative who asks for it asks for the player too.
+  const proposer = player !== null && isInOwnHands(w, player, m.proposerId) ? player : m.proposerId;
+  let [yes, all] = [0, 0];
+  const c = companyOf(w, m.companyId);
+  // Whoever asks for it, the founder is not one of those whose money is to be kept safe from them.
+  const founder = foundedOf(w, c.id) === null ? proposer : player!;
+  for (const { voterId, weight: shares } of votersOf(w, m)) {
+    if ((voterId === PUBLIC && proposer !== player) || isInOwnHands(w, proposer, voterId) || isInOwnHands(w, founder, voterId)) continue;
+    const weight = sharesPaidFor(w, c, voterId, shares);
+    all += weight;
+    const vote = m.votes[voterId];
+    if (vote === 'yes' || (most && vote === undefined && voterId !== PUBLIC)) yes += weight;
+  }
+  return all === 0 || 2 * yes > all;
+}
+
 /** The outcome no further vote can change, or null. Integer arithmetic only. */
 function earlyOutcome(w: World, m: Motion): Outcome | null {
   const company = companyOf(w, m.companyId);
@@ -204,7 +242,8 @@ function earlyOutcome(w: World, m: Motion): Outcome | null {
     if (2 * yes > total) return 'passed';
     return 2 * no >= total ? 'rejected' : null;
   }
-  if (3 * yes >= 2 * total) return 'passed';
+  if (!othersAgree(w, m, true)) return 'rejected';
+  if (3 * yes >= 2 * total && othersAgree(w, m)) return 'passed';
   return 3 * no > total ? 'rejected' : null;
 }
 
@@ -289,7 +328,7 @@ function finalOutcome(w: World, m: Motion): Outcome {
   if (m.body === 'board') return yes > no || (yes === no && chairVote(w, m) === 'yes') ? 'passed' : 'rejected';
   if (yes + no === 0) return 'rejected';
   const passed = m.threshold === 'simple' ? yes > no : 3 * yes >= 2 * (yes + no);
-  return passed ? 'passed' : 'rejected';
+  return passed && othersAgree(w, m) ? 'passed' : 'rejected';
 }
 
 /**
@@ -311,9 +350,16 @@ export function countVotes(w: World, m: Motion, holderId: Id): Omit<MotionResult
   };
 }
 
+/** An increase that has come to nothing is not proposed again for a while, as after a round that found no money. */
+function noteRefusal(w: World, m: Motion): void {
+  const c = w.companies[m.companyId];
+  if (m.kind === 'capitalIncrease' && c !== undefined && isPlayersCare(w, c)) c.lastRefusedRoundDay = w.day;
+}
+
 /** Closes a motion, noting how the vote stood when there is a player who may want to know. */
 function close(w: World, m: Motion, status: 'passed' | 'rejected'): void {
   m.status = status;
+  if (status === 'rejected') noteRefusal(w, m);
   if (w.playerId === null || m.result !== undefined) return;
   m.result = { day: w.day, ...countVotes(w, m, w.playerId) };
 }
@@ -325,6 +371,7 @@ function close(w: World, m: Motion, status: 'passed' | 'rejected'): void {
 export function voidMotion(w: World, m: Motion, why: VoidWhy): void {
   m.status = 'void';
   m.voidWhy = why;
+  if (why !== 'notNeeded') noteRefusal(w, m);
   if (w.playerId === null || m.result !== undefined) return;
   m.result = { day: w.day, ...countVotes(w, m, w.playerId) };
 }
@@ -448,6 +495,30 @@ export function isDecidingExit(w: World, companyId: Id): boolean {
   );
 }
 
+/** True while the shareholders decide on listing the company, or have said yes and it is still to be done. */
+export function isDecidingListing(w: World, companyId: Id): boolean {
+  return pendingMotions(w, companyId).some((m) => m.kind === 'ipo' && m.status !== 'rejected');
+}
+
+/** True while the shareholders vote on closing the company, or have said yes and it is still to be done: it asks nobody for money then, which they would share out. */
+export function isClosing(w: World, companyId: Id): boolean {
+  return pendingMotions(w, companyId).some((m) => m.kind === 'liquidation' && m.status !== 'rejected');
+}
+
+/**
+ * Whether the shareholders would still close the company on the day it is to be done: whoever agreed is asked again about what is in the
+ * till by now, and what was a yes may have become a no. Only of a company born of an idea do they look at the till at all
+ * (`acceptsClosing`): of any other they agree for how it does, and that is not asked twice.
+ */
+export function closingHolds(w: World, m: Motion): boolean {
+  if (!isByIdea(w, companyOf(w, m.companyId))) return true;
+  const votes = { ...m.votes };
+  for (const { voterId } of votersOf(w, m)) {
+    if (votes[voterId] === 'yes' && aiVote(w, m, voterId) === 'no') votes[voterId] = 'no';
+  }
+  return finalOutcome(w, { ...m, votes }) === 'passed';
+}
+
 /** The open motion with that id; throws if there is none or it is closed. */
 function openMotionOf(w: World, motionId: Id): Motion {
   const motion = w.motions[motionId];
@@ -553,6 +624,20 @@ export function canPropose(w: World, companyId: Id, holderId: Id): boolean {
   return held > 0 && held >= w.pack.params.agendaThreshold;
 }
 
+/** With money for fewer months than these, whoever has put some in a company of the player's takes what is left of it. */
+const LAST_MONTHS = 3;
+
+/**
+ * Whether somebody who paid for shares of an idea of the player's agrees to close it: if their part of the cash is what they paid, or if
+ * the money is about to end, and something is better than nothing. Never if the founder would take home more than they have put in.
+ */
+function acceptsClosing(w: World, c: Company, holderId: Id): boolean {
+  const { own, taken } = foundedOf(w, c.id)!;
+  const partOf = (id: Id) => (Math.max(0, balance(w, c.id)) * (c.shares[id] ?? 0)) / c.sharesOutstanding;
+  if (partOf(w.playerId!) > own - taken) return false;
+  return partOf(holderId) >= paidBy(w, c.id, holderId)!.paid || monthsOfCash(w, c) < LAST_MONTHS;
+}
+
 /**
  * How a holder run by the game votes, out of economic interest; null (abstaining)
  * for the public, the player and whoever is not a person, a fund or a live company.
@@ -564,7 +649,13 @@ export function aiVote(w: World, m: Motion, holderId: Id): 'yes' | 'no' | null {
   if (person === undefined && !isFund && w.companies[holderId] === undefined) return null;
   // The director the company itself puts forward is wanted by everybody.
   if (m.kind === 'appointIndependent' && m.proposerId === null) return 'yes';
-  return holderFavours(w, companyOf(w, m.companyId), m, holderId) ? 'yes' : 'no';
+  const c = companyOf(w, m.companyId);
+  // Closing pays each their part of the cash: enough for who thinks their shares worth no more. Asked only where a player has
+  // founded the company or proposes it: the companies of the game close as they always have.
+  const isPlayers = foundedOf(w, c.id) !== null || (m.proposerId !== null && m.proposerId === w.playerId);
+  if (m.kind === 'liquidation' && isByIdea(w, c) && paidBy(w, c.id, holderId) !== null) return acceptsClosing(w, c, holderId) ? 'yes' : 'no';
+  if (m.kind === 'liquidation' && isPlayers && balance(w, c.id) >= aiEstimateValue(w, holderId, c.id)) return 'yes';
+  return holderFavours(w, c, m, holderId) ? 'yes' : 'no';
 }
 
 /** Whether the company is in trouble: short of cash for some months, or with sales that shrink. */
@@ -588,8 +679,8 @@ export function poorIsEnough(w: World, c: Company): boolean {
  * too low for that holder, or director: not below the least that could be asked if a share were worth
  * what they think it is.
  */
-export function isFairPrice(w: World, c: Company, { payload: { pricePerShare } }: Pick<Motion, 'payload'>, observerId: Id): boolean {
-  if (pricePerShare === undefined) return true;
+export function isFairPrice(w: World, c: Company, { payload: { pricePerShare, askedBy } }: Pick<Motion, 'payload'>, observerId: Id): boolean {
+  if (pricePerShare === undefined || askedBy === undefined) return true;
   return pricePerShare * c.sharesOutstanding >= w.pack.params.jobs.roundPrice[0] * aiEstimateValue(w, observerId, c.id);
 }
 
@@ -609,7 +700,7 @@ export function holderFavours(w: World, c: Company, m: Pick<Motion, 'kind' | 'pa
       return offer >= aiEstimateValue(w, holderId, c.id) * (1 + attachment);
     }
     case 'capitalIncrease': {
-      const needsMoney = runwayMonths(w, c) < w.pack.params.roundRunwayTriggerMonths;
+      const needsMoney = monthsOfCash(w, c) < w.pack.params.roundRunwayTriggerMonths;
       return needsMoney && isFairPrice(w, c, m, holderId) && !(stake(w, c.id, holderId) > 0.5 && annualProfit(c) > 0);
     }
     case 'ipo':
@@ -695,7 +786,7 @@ export function namesFormerCeo(c: Company, m: Motion): boolean {
 }
 
 /** Cancels those of the company's motions still awaiting an outcome that have lost their object. */
-function voidLapsed(w: World, c: Company, why: VoidWhy, hasLapsed: (m: Motion) => boolean): boolean {
+export function voidLapsed(w: World, c: Company, why: VoidWhy, hasLapsed: (m: Motion) => boolean): boolean {
   const lapsed = pendingMotions(w, c.id).filter(hasLapsed);
   if (lapsed.length === 0) return false;
   for (const m of lapsed) voidMotion(w, m, why);

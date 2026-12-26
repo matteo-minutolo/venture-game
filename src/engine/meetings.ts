@@ -5,10 +5,13 @@
  * sits where: here the rules of teams, acquisitions and proposals are read, and they
  * read board.ts. Nothing here writes a price or a belief of the market.
  */
+import { isPlayersCare } from './red';
+import { monthsOfCash } from './founding';
 import { chairCandidate, recruitDirector } from './board';
 import { addMonths } from './calendar';
 import { fameOf } from './fame';
 import { runwayMonths } from './financials';
+import { promisedPayM } from './founded';
 import {
   addBacker, aiVote, deferItem, holderFavours, isCandidacy, isConflicted, isDecidingExit, isFairPrice, isInTrouble, openMotion, pendingMotions,
   poorIsEnough,
@@ -31,6 +34,8 @@ import { annualProfit } from './valuation';
 const CEO_TRIAL_DAYS = 365;
 /** Days for which a board that has refused somebody as its Chair does not put them forward again. */
 const CHAIR_REST_DAYS = 365;
+/** Days for which a board that has refused another pay for who leads the company is not asked again. */
+const PAY_REST_DAYS = 365;
 /** What the largest shareholder run by the game may ask for, the gravest first: one thing a quarter. */
 const HOLDER_ASKS = ['liquidation', 'seekSale', 'replaceCeo'] as const;
 
@@ -101,7 +106,7 @@ export function aiBoardVote(w: World, m: Motion, directorId: Id): 'yes' | 'no' |
       return answer(mid(abilityStars(w, directorId, c.ceoId, 'lead')) < board.poorCeoStars && poorIsEnough(w, c));
     case 'capitalIncrease':
       if (seat.holderId !== null) return answer(holderFavours(w, c, m, seat.holderId));
-      return answer(runwayMonths(w, c) < w.pack.params.roundRunwayTriggerMonths && isFairPrice(w, c, m, directorId));
+      return answer(monthsOfCash(w, c) < w.pack.params.roundRunwayTriggerMonths && isFairPrice(w, c, m, directorId));
     case 'dividend':
       return seat.holderId === null ? 'yes' : answer(holderFavours(w, c, m, seat.holderId));
     // Matters of the shareholders: no board votes on them.
@@ -190,6 +195,18 @@ function refusedChairs(w: World): Map<Id, Id[]> {
 }
 
 /**
+ * Whether the board has said no in the last year to another pay for who leads the company: it is not asked again every quarter where the
+ * player answers, because they lead it, sit there or have a part that counts (`isPlayersCare`).
+ */
+function wasRefusedPay(w: World, c: Company): boolean {
+  if (w.playerId === null || !(isPlayersCare(w, c) || seatOf(c, w.playerId) !== null)) return false;
+  return w.motionIds.some((id) => {
+    const { companyId, kind, status, result, deadlineDay, payload } = w.motions[id]!;
+    return companyId === c.id && kind === 'ceoPay' && status === 'rejected' && payload.ceoId === c.ceoId && w.day - (result?.day ?? deadlineDay) < PAY_REST_DAYS;
+  });
+}
+
+/**
  * The items the board of the company opens at its quarterly meeting, each only if
  * none of its kind awaits an outcome: a Chair if it has none and somebody can take
  * the chair; the course, if the company would take another and may; the pay of the
@@ -210,8 +227,8 @@ function openItems(
     if (wanted !== c.course) openMotion(w, c.id, 'course', null, { course: COURSES.indexOf(wanted) });
   }
   if (!pending.has('ceoPay') && !keepsPay(w, c)) {
-    const payM = salaryFor(w, c, c.ceoId, 'ceo');
-    if (payM !== c.ceoPayM) openMotion(w, c.id, 'ceoPay', null, { payM });
+    const payM = Math.max(salaryFor(w, c, c.ceoId, 'ceo'), promisedPayM(w, c));
+    if (payM !== c.ceoPayM && !wasRefusedPay(w, c)) openMotion(w, c.id, 'ceoPay', null, { payM });
   }
   // A board that has said no does not ask itself again every quarter: the rest holds for it as for a shareholder.
   if (pending.has('replaceCeo') || rejections.has(c.id, 'replaceCeo') || isSettlingIn(w)) return;

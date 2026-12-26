@@ -4,7 +4,7 @@
  */
 import type { CompanySort, SizeClass } from '../engine/viewTypes';
 import type {
-  Course, ErrorCode, ExecArea, MotionKind, NewsKind, PlayerSetup, ProposableKind, ProposalBlock, RoleKind, Round,
+  Course, ErrorCode, ExecArea, MotionKind, NewsKind, NotOpened, RoundOver, PlayerSetup, ProposableKind, ProposalBlock, RoleKind, Round,
   SeatKind, Stage, Tombstone, SectorPhase, Trend,
 } from '../engine/types';
 import { career } from './career';
@@ -126,6 +126,7 @@ const newsTag: Record<NewsKind, string> = {
   challenged: 'Concorrenza',
   overtaken: 'Concorrenza',
   heldOff: 'Concorrenza',
+  capitalNotNeeded: 'Aumento ritirato',
   jobOffered: 'Lavoro',
   jobOfferClosed: 'Lavoro',
   applicationAnswered: 'Lavoro',
@@ -184,6 +185,10 @@ const newsText: Record<NewsKind, { plain: string; withAmount?: string }> = {
   seatChanged: { plain: 'Cambiano i tuoi posti nel consiglio di {company}.' },
   challenged: { plain: 'Qualcosa di nuovo attira i clienti di {company}: entro un paio d’anni rischia di essere superata. Il suo valore ne tiene già conto.' },
   overtaken: { plain: '{company} è stata superata: il suo prodotto non è più il migliore e per qualche anno perderà clienti.' },
+  capitalNotNeeded: {
+    plain: '{company} ha di nuovo abbastanza soldi: la richiesta di nuovo capitale è ritirata.',
+    withAmount: '{company} ha di nuovo abbastanza soldi: la richiesta di {amount} è ritirata.',
+  },
   heldOff: { plain: '{company} ha tenuto testa ai concorrenti nuovi: resta dov’era.' },
   split: { plain: '{company} divide le sue azioni: ognuna di quelle che avevi ora sono {ratio}, e ognuna vale in proporzione di meno. Quello che possiedi non cambia.' },
   playerYear: { plain: 'Il tuo {year} in {company}.' },
@@ -191,7 +196,7 @@ const newsText: Record<NewsKind, { plain: string; withAmount?: string }> = {
   jobOfferClosed: { plain: 'L’offerta di lavoro di {company} non è più valida.' },
   applicationAnswered: { plain: '{company} risponde alla tua candidatura.' },
   postLost: { plain: 'Non hai più il tuo incarico in {company}.' },
-  shortOfCash: { plain: '{company} ha soldi per meno di sei mesi, e hai deciso tu che non cerca capitale da sola.' },
+  shortOfCash: { plain: '{company} ha soldi per meno di sei mesi, e non cercherà capitale da sola.' },
   purchaseEnded: { plain: '{company} ha chiuso la trattativa per comprare {target}.' },
   setbackOpened: { plain: 'Un imprevisto in {company}.' },
   setbackSettled: { plain: 'Si chiude un imprevisto in {company}.' },
@@ -338,6 +343,8 @@ const profile = {
       'Nel {end} i soci l’hanno messa in liquidazione, dopo {life}.',
       'È stata liquidata dai soci nel {end}, dopo {life}.',
     ],
+    /** By the player, with no other shareholder. */
+    closedAlone: ['Nel {end}, dopo {life}, hai deciso di chiuderla.', 'L’hai chiusa nel {end}, dopo {life}.'],
     acquired: [
       'Nel {end}, dopo {life}, è stata acquisita da {acquirer}.',
       'È stata acquisita da {acquirer} nel {end}: da allora non esiste più come azienda a sé.',
@@ -349,6 +356,7 @@ const profile = {
   story: {
     founded: 'Nasce {inTown}.',
     foundedBy: 'Nasce {inTown}, fondata da {founders}.',
+    foundedByYou: 'Nasce {inTown}, fondata da te.',
     /** `{n}` is which one it is among the rounds of the company. */
     round: 'Chiude il suo {n}° aumento di capitale.',
     roundUnknown: 'Chiude un aumento di capitale.',
@@ -367,6 +375,7 @@ const profile = {
     doubled: 'Raddoppia il fatturato in un anno.',
     bankrupt: 'Fallisce.',
     liquidated: 'I soci la mettono in liquidazione.',
+    closedAlone: 'La chiudi.',
     acquired: 'Viene acquisita da {name}.',
     acquiredUnknown: 'Viene acquisita.',
   },
@@ -384,8 +393,9 @@ const errors: Record<
   invalidShares: 'Scrivi un numero intero di azioni, per esempio 1.000.',
   insufficientCash: 'Non hai abbastanza soldi in cassa.',
   insufficientShares: 'Non ci sono abbastanza azioni per questa operazione.',
-  sharesLocked: 'Le azioni ricevute con un incarico non si possono vendere nel primo anno: puoi vendere solo le altre.',
+  sharesLocked: 'Alcune delle tue azioni non si possono ancora vendere: puoi vendere solo le altre.',
   belowMinTicket: 'L’importo è più basso dell’ingresso minimo.',
+  cheapForFounder: 'Queste azioni costano meno di quanto valgono secondo la tua stima, e l’azienda l’hai fondata tu: puoi comprarne solo la tua parte.',
   roundClosed: 'Questo aumento di capitale è già chiuso.',
   notListed: 'Questa azienda non è quotata in borsa.',
   volumeCap: 'Oggi non si possono scambiare così tante azioni. Prova con meno, o aspetta domani.',
@@ -405,11 +415,25 @@ const errors: Record<
   pending: 'C’è già una richiesta di questo tipo che aspetta risposta.',
   cooldown: 'È passato troppo poco tempo dall’ultima volta: riprova più avanti.',
   noCash: 'L’azienda non ha abbastanza soldi per farlo.',
+  closing: 'I soci stanno votando se chiudere l’azienda: prima si aspetta la loro risposta.',
+  raising: 'C’è un aumento di capitale in corso: finché non finisce, l’azienda non si può chiudere.',
+  hireMonths: 'Per assumere servono in cassa più mesi di spese di quanti ce ne sono ora.',
+  idea: 'È ancora un’idea: nessuno compra un’azienda intera così presto.',
   noProfit: 'L’azienda non ha un utile da distribuire.',
   conflict: 'Non puoi decidere per l’azienda un affare che riguarda te.',
+  moneyLasts: 'L’azienda ha ancora abbastanza soldi: gli investitori ti ascolteranno quando staranno per finire.',
   notReady: 'L’azienda non ha ancora quello che serve per farlo.',
   outOfRange: 'Questa cifra è fuori dai limiti permessi.',
   inDecline: 'L’azienda è in calo: per ora non può farlo.',
+  invalidName: 'Scrivi un nome da 2 a 32 caratteri, con almeno una lettera o un numero.',
+  nameTaken: 'C’è già un’azienda con questo nome, o con uno troppo simile: scegline un altro.',
+  belowMinCapital: 'È meno di quanto serve per fondare un’azienda in questo settore.',
+  termsChanged: 'Nel frattempo questa persona ha cambiato quello che chiede: guarda le nuove condizioni, poi scegli.',
+  candidateGone: 'Questa persona non è più disponibile: scegli chi altro può guidare l’azienda.',
+  invalidLogo: 'Questo logo non si può salvare: riprova a disegnarlo.',
+  notMajority: 'Puoi farlo solo se hai più di metà dell’azienda.',
+  hasGrown: 'L’azienda è ormai cresciuta: i nuovi soldi si raccolgono con un aumento di capitale.',
+  voteOpen: 'I soci stanno votando: aspetta che finiscano.',
   purchaseKnown: 'Sai che un’altra azienda sta per fare un’offerta per comprarla: finché non si sa come va a finire non puoi comprarne o venderne le azioni.',
   failed: 'Qualcosa è andato storto e l’operazione non è stata fatta. Riprova.',
   saveCorrupt: 'Questo non è un salvataggio del gioco, oppure è danneggiato: non si può aprire.',
@@ -517,6 +541,7 @@ const proposalBlock: Record<Exclude<ProposalBlock, 'cooldown' | 'cashBelowReserv
   alreadyOpen: 'Una votazione di questo tipo è già in corso, o è appena stata approvata.',
   alreadyAsked: 'Lo hai già chiesto al consiglio: aspetta la sua decisione.',
   noProfit: 'Non c’è un utile da distribuire.',
+  idea: 'È ancora un’idea: nessuno compra un’azienda intera così presto.',
   dealPending: 'Prima deve chiudersi la vendita, la quotazione o l’aumento di capitale in corso.',
 };
 
@@ -628,7 +653,7 @@ const governance = {
     alreadyOpen: 'Il consiglio sta già discutendo un cambio di rotta.',
     alreadyAsked: 'Già chiesto: il consiglio ne sta discutendo.',
     cooldown:
-      'È troppo presto: la rotta è cambiata da poco, il consiglio ha respinto questa rotta da meno di 90 giorni, oppure ha respinto una tua richiesta di rotta da meno di un anno.',
+      'È troppo presto: la rotta è stata scelta da poco, il consiglio ha respinto questa rotta da meno di 90 giorni, oppure ha respinto una tua richiesta di rotta da meno di un anno.',
   },
   courseAsked: 'Già chiesto, in attesa della riunione del {date}.',
   board: 'Consiglio di amministrazione',
@@ -1234,10 +1259,12 @@ export const it = {
       gain: 'Rendimento', status: 'Situazione', each: 'Per azione',
     },
     eachHelp: 'Quanto hai pagato in media ogni azione, commissioni di borsa comprese.',
-    empty: 'Non possiedi ancora partecipazioni.',
-    emptyHelp: 'Quando un aumento di capitale si chiude, o compri azioni in borsa o da un socio, le trovi qui.',
+    empty: 'Adesso non hai partecipazioni.',
+    emptyHelp: 'Quando un aumento di capitale si chiude, o compri azioni in borsa o da un socio, le trovi qui. Se fondi un’azienda, trovi qui anche quella.',
     toDeals: 'Guarda gli aumenti di capitale aperti',
     note: 'Il valore delle aziende non quotate è una stima. Per incassarlo devi trovare chi compra.',
+    /** Of the companies the player has founded: why they do not count for an estimate. */
+    byIdea: '{names}: i soldi in cassa e quello che gli altri pensano dell’idea, perché siamo ancora agli inizi.',
   },
   deals: {
     title: 'Operazioni',
@@ -1383,6 +1410,10 @@ export const it = {
       setback: { one: 'un imprevisto in {company}', many: '{n} imprevisti' },
       lost: { one: 'un incarico perso in {company}', many: '{n} incarichi persi' },
       hired: { one: 'un sì da {company}', many: '{n} sì alle tue candidature' },
+      failed: { one: '{company} è fallita', many: '{n} tue aziende fallite' },
+      /** After either: what the player had put in them. */
+      sumLost: ' (hai perso {amount})',
+      red: { one: '{company} con la cassa sotto zero', many: '{n} aziende con la cassa sotto zero' },
       cash: { one: '{company} con pochi soldi', many: '{n} aziende con pochi soldi' },
     },
     /** To the companies they hold: where one short of cash is found. */
@@ -1433,7 +1464,13 @@ export const it = {
     agendaTerms: 'In agenda: {terms}.',
     /** After an amount asked for. */
     agendaPrice: '{amount}, a {price} per azione',
-    wantedPrice: 'Prezzo chiesto per azione',
+    sharePrice: 'Prezzo per azione',
+    /** Of new capital: what is sold, and what is left of theirs if they buy none. */
+    newPart: 'Parte che va a chi investe',
+    myPartAfter: 'La tua parte, se non compri',
+    fromTo: 'da {now} a {after}',
+    partBetween: 'tra {low} e {high}',
+    loseMajority: 'Attenzione: se passa e non compri azioni nuove, non avrai più la maggioranza. Gli altri soci insieme potranno decidere senza di te, anche chi guida l’azienda.',
     onlyMyPartHere: 'Il prezzo lo hai chiesto tu, sotto la tua stima: di questo aumento potrai comprare solo la tua parte.',
     agendaOn: 'Il consiglio ne discute il {date}.',
     agendaVoting: 'Il consiglio lo sta votando.',
@@ -1470,6 +1507,8 @@ export const it = {
 
     simple: 'Serve la maggioranza semplice: più voti a favore che contro.',
     twoThirds: 'Servono i due terzi dei voti espressi.',
+    /** To close a company. */
+    othersToo: 'Serve anche il sì di chi ha più della metà delle azioni degli altri soci, cioè di chi non ha fatto la proposta.',
     deadline: 'Si chiude il {date}, {left}, o prima se i voti bastano già a decidere.',
     waits: 'Puoi votare fino al {date}, {left}: la votazione ti aspetta.',
     /** With too small a stake to be waited for. */
@@ -1478,6 +1517,8 @@ export const it = {
     votes: 'Voti finora',
     yes: 'A favore {share}',
     no: 'Contro {share}',
+    /** For who has all the shares. */
+    noVotesAlone: 'Non hai ancora votato: sei l’unico socio, decidi tu.',
     noVotes: 'Nessuno ha ancora votato. Gli altri soci votano il giorno dopo l’apertura.',
     abstentions: 'Chi non vota non viene contato.',
     vote: 'Il tuo voto',
@@ -1505,6 +1546,9 @@ export const it = {
       companyEnded: 'La votazione non conta più: l’azienda è stata venduta o chiusa prima che la decisione avesse effetto.',
       ceoChanged: 'La votazione non conta più: l’amministratore delegato di cui si votava ha lasciato l’incarico prima della decisione.',
       candidateGone: 'La votazione non conta più: la persona proposta non può più prendere quel posto.',
+      notNeeded: 'La votazione non conta più: l’azienda ha di nuovo abbastanza soldi.',
+      raising: 'La votazione non conta più: l’azienda sta raccogliendo nuovo capitale, e finché non ha finito non si può chiudere.',
+      cashChanged: 'La votazione non conta più: i soldi in cassa sono cambiati, e chi aveva detto sì oggi direbbe di no.',
       boardEmpty: 'La votazione non conta più: in consiglio non siede più nessuno.',
     },
     closedOn: 'Chiusa il {date}',
@@ -1518,6 +1562,7 @@ export const it = {
 
     propose: 'Proponi una votazione',
     proposeLead: 'La tua quota è {stake}: puoi chiedere ai soci di votare su queste proposte.',
+    proposeLeadAlone: 'Hai tutte le quote: quello che proponi lo decidi tu, con il tuo voto.',
     belowThreshold: 'Per proporre una votazione serve almeno il 10% delle quote. La tua quota è {stake}.',
     proposal: proposalText,
     proposeButton: 'Proponi',
@@ -1813,6 +1858,22 @@ export const it = {
     courseChanged: '{company} cambia rotta: ora punta {course}.',
     /** About the work of the player; `{role}` is a post. */
     jobOffered: '{company} ti offre un incarico: {role}.',
+    /** Of a company that was all theirs. */
+    closedByYou: 'Hai chiuso {company}: quello che restava in cassa è tornato a te.',
+    /** After a round that found too little, of what the player had asked for. */
+    roundOver: {
+      amount: 'Può aver pesato la cifra: era più di quanto un’azienda così chiede di solito.',
+      price: 'Può aver pesato il prezzo: era sopra la tua stima.',
+      both: 'Possono aver pesato sia la cifra, più di quanto un’azienda così chiede di solito, sia il prezzo, sopra la tua stima.',
+    } satisfies Record<RoundOver, string>,
+    /** New capital that was decided on and never opened, by why. */
+    notOpened: {
+      nobody: '{company} voleva raccogliere nuovo capitale, ma oggi nessun investitore ne metterebbe: potrà riprovare fra tre mesi.',
+      less: '{company} non apre l’aumento di capitale: oggi gli investitori metterebbero meno di quanto era stato deciso. Puoi chiederne subito uno più piccolo.',
+      closing: '{company} non apre l’aumento di capitale: i soci stanno votando se chiudere l’azienda.',
+      price: '{company} non apre l’aumento di capitale: oggi gli investitori non pagherebbero più il prezzo deciso. Puoi chiederlo subito a un altro prezzo.',
+      shares: '{company} non apre l’aumento di capitale: nel frattempo il numero delle azioni è cambiato, e chi investe avrebbe avuto una parte diversa. Puoi chiederlo di nuovo.',
+    } satisfies Record<NotOpened, string>,
     shortOfCashAlone: '{company} ha soldi per meno di sei mesi: cercherà capitale da sola.',
     /** How a purchase ended that the player had asked for or knew of, by who and why. */
     purchase: {

@@ -807,6 +807,72 @@ export interface SetbackParams {
   silence: { growthM: number; months: number };
 }
 
+/** What it takes to found a company, and what its founder may not do yet (see founding.ts). */
+export interface FounderParams {
+  /** The least a founder puts in: `base` × (1 + `perIntensity` × the capital intensity of the sector), to the nearest `roundTo`. */
+  minCapital: { base: Cents; perIntensity: number; roundTo: Cents };
+  /** The part of what they put in that founding costs: it is lost, and the company gets the rest. */
+  cost: number;
+  /** What an idea spends while its founder leads it and nobody else has put money in it, of what it usually would: see `leanPart`. */
+  leanCosts: number;
+  /** The shares a founded company is born with: few, so that one of an idea is worth more than some cents. */
+  shares: number;
+  /** How good the idea is, 0..1. */
+  quality: {
+    mean: number;
+    /** For each point of what the founder can do, leading and with a product, above the centre of abilities. */
+    byAbility: number;
+    /** For each year of posts in companies of the sector, and the most years that count. */
+    perSectorYear: number;
+    sectorYearsMost: number;
+    /** The most that luck adds or takes; it is one for all that is founded within so many calendar years. */
+    luck: number;
+    luckYears: number;
+    /** Less for each company they have founded that is still an idea or a seed. */
+    perYoung: number;
+    range: [number, number];
+  };
+  /** [min, max] of what somebody asks to lead it: monthly pay, and thousandths of the company. */
+  leaders: { payM: [Cents, Cents]; sharesPermille: [number, number] };
+  /** The most that may be kept for executives, in thousandths of the company. */
+  poolMostPermille: number;
+  /** A founder does not sell while the company is at one of these stages, for so many months at most; 0: they may at once. */
+  lock: { stages: Stage[]; monthsMost: number };
+  /** What others make of the company while it is an idea or a seed (see ideaWorth.ts). Stars go from 1 to 5; 3 is the middle. */
+  idea: {
+    /** The most by which others take the idea for better or worse than it is, in stars. */
+    opinionError: number;
+    /** Stars more for each star the founder is seen to be abler than the middle, for a whole point of fame, and of the mood of the sector. */
+    byAbility: number;
+    byFame: number;
+    byMood: number;
+    /** Stars less for each company they founded in the `leftYears` years before that has not grown: still young, sold or not, or no more. */
+    perLeft: number;
+    leftYears: number;
+    /** What each euro spent is worth to them, at 1, 2, 3, 4 and 5 stars. */
+    worth: FiveStars;
+    /** Above cost only so much of what has been spent counts, in all that the founder has not made grow together: beyond it a euro is worth a euro. */
+    premiumOn: Cents;
+    /** How many ask for shares in a year, at 1, 2, 3, 4 and 5 stars; of all the player has founded together. */
+    askersPerYear: FiveStars;
+    /** As many as they are when it is about to be valued as any other. */
+    askersGrown: number;
+    /** The most that each of them puts in while it is only an idea. */
+    askerMost: Cents;
+    /** Buyers want the founder to stay in: from all that they have not made grow, they give back what the founder put in and a gain, counted once: up to so many times what was put in one. At least 1. */
+    takeMost: number;
+    /** [min, max] of the part by which each stays below what the company is worth. */
+    offerBelow: [number, number];
+    /** How late its sales make it be valued as any other company: the higher, the later. Above 1. */
+    fadeCurve: number;
+    /** New capital: how likely investors are to be found in half a year, for how many months of costs, at 1 to 5 stars; the largest part of the company it may take; and for how many months its money must last less, or nobody is asked. */
+    rounds: { chance: FiveStars; months: FiveStars; partMost: number; askBelowMonths: number };
+  };
+}
+
+/** A figure for each number of stars, 1 to 5. */
+export type FiveStars = [number, number, number, number, number];
+
 export interface Params {
   initialCompanies: number;
   initialPersons: number;
@@ -873,6 +939,7 @@ export interface Params {
   abilities: AbilityParams;
   jobs: JobParams;
   setbacks: SetbackParams;
+  founder: FounderParams;
 }
 
 export interface DataPack {
@@ -1385,6 +1452,40 @@ const setbackSchema: z.ZodType<SetbackDef> = z
   })
   .refine(({ options, prudent }) => prudent < options.length, { error: 'the prudent option is none of its options' });
 
+const permille = z.int().min(0).max(1_000);
+
+const fiveStars = z
+  .tuple([nonNegative, nonNegative, nonNegative, nonNegative, nonNegative])
+  .refine((table) => table.every((x, i) => i === 0 || x >= table[i - 1]!), { error: 'more stars must not bring less' });
+
+const founderSchema: z.ZodType<FounderParams> = z
+  .strictObject({
+    minCapital: z.strictObject({ base: money, perIntensity: nonNegative, roundTo: positiveCount }),
+    cost: fraction,
+    leanCosts: z.number().gt(0).max(1),
+    shares: positiveCount,
+    quality: z.strictObject({
+      mean: fraction, byAbility: nonNegative, perSectorYear: nonNegative, sectorYearsMost: count,
+      luck: fraction, luckYears: positiveCount, perYoung: nonNegative, range,
+    }),
+    leaders: z.strictObject({
+      payM: moneyRange,
+      sharesPermille: z.tuple([permille, permille]).refine(([min, max]) => min <= max, { error: 'range minimum is above its maximum' }),
+    }),
+    poolMostPermille: permille,
+    lock: z.strictObject({ stages: z.array(stage), monthsMost: count }),
+    idea: z.strictObject({
+      opinionError: nonNegative, byAbility: nonNegative, byFame: nonNegative, byMood: nonNegative,
+      perLeft: nonNegative, leftYears: count,
+      worth: fiveStars, premiumOn: money, askersPerYear: fiveStars, askersGrown: nonNegative, askerMost: positiveCount, takeMost: z.number().min(1), offerBelow: range,
+      fadeCurve: z.number().gt(1),
+      rounds: z.strictObject({ chance: fiveStars, months: fiveStars, partMost: z.number().gt(0).lt(1), askBelowMonths: z.number().positive() }),
+    }),
+  })
+  .refine(({ leaders, poolMostPermille }) => leaders.sharesPermille[1] + poolMostPermille < 1_000, {
+    error: 'who leads it and the executives may be given all of the company',
+  });
+
 const paramsSchema: z.ZodType<Params> = z.strictObject({
   initialCompanies: positiveCount,
   initialPersons: positiveCount,
@@ -1431,6 +1532,7 @@ const paramsSchema: z.ZodType<Params> = z.strictObject({
   abilities: abilitySchema,
   jobs: jobSchema,
   setbacks: setbackParamsSchema,
+  founder: founderSchema,
 });
 
 const packSchema: z.ZodType<DataPack> = z.strictObject({

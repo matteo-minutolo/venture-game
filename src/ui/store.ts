@@ -1,7 +1,7 @@
 /** The state of the interface: the running game, the time controls and the screen on show. */
 import { create } from 'zustand';
 import type { CharacterView, CompanyFilter, CompanySort, Header, IdentitiesView, MarksView } from '../engine/viewTypes';
-import type { Command, Id, LeaveHow, LostWhy, PlayerSetup, World } from '../engine/types';
+import type { Command, Id, LeaveHow, LostWhy, PlayerSetup, SavedShape, World } from '../engine/types';
 import type { WorldSource } from '../engine/worldSource';
 import { readWorld } from '../storage/packs';
 import { PackError } from '../storage/realPack';
@@ -9,7 +9,7 @@ import { listSaves, MAX_MANUAL, readPacked } from '../storage/saves';
 import type { SaveMeta, Slot } from '../storage/saves';
 import type { SimClient } from '../worker/client';
 import type {
-  AnswerAlert, BidAlert, OfferAlert, PurchaseAlert, PostAlert, RoundAlert, SeatAlert, SetbackAlert, Speed, TickNotice,
+  AnswerAlert, BidAlert, CashAlert, ExecLetAlert, FailedAlert, OfferAlert, PurchaseAlert, PostAlert, RoundAlert, SeatAlert, SetbackAlert, Speed, TickNotice,
 } from '../worker/protocol';
 import { Autosave } from './autosave';
 import type { SaveReport } from './autosave';
@@ -30,7 +30,7 @@ export type { Refusal } from './refusals';
 
 export type Screen =
   | 'title' | 'newGame' | 'overview' | 'portfolio' | 'market' | 'company' | 'deals' | 'decisions'
-  | 'news' | 'sectors' | 'rankings' | 'character' | 'career' | 'games' | 'person';
+  | 'news' | 'sectors' | 'rankings' | 'character' | 'career' | 'found' | 'games' | 'person';
 
 /** What the list of operations can show. */
 export type DealsTab = 'rounds' | 'subscriptions' | 'offers' | 'received' | 'listings';
@@ -95,7 +95,9 @@ export type WorkNews = {
   | ({ kind: 'postLost'; how: LeaveHow; why: LostWhy | null } & PostAlert)
   | ({ kind: 'answer' } & AnswerAlert)
   | { kind: 'overload'; focus: number }
-  | { kind: 'shortOfCash'; companyId: Id; companyName: string; delegated: boolean }
+  | ({ kind: 'shortOfCash' } & CashAlert)
+  | ({ kind: 'failed' } & FailedAlert)
+  | ({ kind: 'execLet' } & ExecLetAlert)
   | ({ kind: 'purchase' } & PurchaseAlert)
 );
 
@@ -117,12 +119,16 @@ export type Done =
   /** In words, for what has a sentence of its own. */
   | { kind: 'done'; text: string };
 
+/** What founds a company, and how that went. */
+export type FoundCommand = Extract<Command, { c: 'foundCompany' }>;
+export type Founded = { companyId: Id } | { refusal: Refusal };
+
 /** What draws the marks of the companies of the running game. */
 export interface Marks {
   seed: number;
   sectors: readonly string[];
-  /** The sector, as a place in `sectors`, and the name. */
-  byId: ReadonlyMap<Id, readonly [sector: number, name: string]>;
+  /** The sector, as a place in `sectors`, the name, and the logo the player has given it, if any. */
+  byId: ReadonlyMap<Id, readonly [sector: number, name: string, logo?: SavedShape]>;
   /** All the companies up to this id have been told: whoever is not there is no longer known to the world. */
   upTo: Id;
 }
@@ -180,6 +186,8 @@ interface State {
   stoppedForWork: boolean;
   /** The posts offered, and the setbacks, that the player has been told of and has not looked at yet. */
   offerNews: readonly OfferNews[];
+  /** The company whose page is about to open for the first time: its title takes the focus, as those of the steps did. */
+  justFounded: Id | null;
   setbackNews: readonly SetbackAlert[];
   workNews: readonly WorkNews[];
   /** The game has just got rules it was begun without: told until the player has read it. */
@@ -193,7 +201,8 @@ interface State {
   dealsTab: DealsTab;
   /** Grows with each command, so that what is on show is asked for again at once. */
   commands: number;
-  go(screen: Screen, params?: Params): void;
+  /** `instead`: the screen being left is not one to come back to. */
+  go(screen: Screen, params?: Params, how?: { instead?: boolean }): void;
   setSpeed(speed: Speed): void;
   /** Stops time while something is being decided; returns the function that lets it go on as before. */
   holdTime(): () => void;
@@ -209,6 +218,8 @@ interface State {
    * was proposed goes to a board and leaves nothing for the player to vote on now, so time does not stop.
    */
   run(command: Command, how?: { quiet?: boolean }): Promise<Refusal | null>;
+  /** The same for the founding of a company, which says which one was born. */
+  found(command: FoundCommand): Promise<Founded>;
   dismissSeat(companyId: Id): void;
   dismissOffers(): void;
   dismissSetbacks(): void;
@@ -272,7 +283,7 @@ const NO_GAME = {
   keeper: null, autosave: null, gameId: null, saving: 'idle', savingByHand: false, saveProblem: null, copyProblem: null, isTaken: false, lastSlot: null,
   crisisNote: null,
   done: null, loadProblem: null,
-  params: {}, market: FIRST_MARKET, news: FIRST_NEWS, dealsTab: 'rounds', commands: 0,
+  params: {}, justFounded: null, market: FIRST_MARKET, news: FIRST_NEWS, dealsTab: 'rounds', commands: 0,
 } as const;
 
 /** Written in the browser's history, where the screens of earlier games also remain. */
@@ -292,6 +303,7 @@ const PATHS: Record<Screen, string> = {
   decisions: 'decisioni',
   character: 'personaggio',
   career: 'carriera',
+  found: 'fonda',
   market: 'mercato',
   company: 'azienda',
   news: 'notizie',
@@ -313,10 +325,10 @@ export const useStore = create<State>()((set, get) => ({
   loading: false,
   screen: 'title',
 
-  go(screen, params = {}) {
+  go(screen, params = {}, { instead = false } = {}) {
     // The screens before the game are not places to go back to.
     if (get().client !== null) {
-      visit(screen, params);
+      visit(screen, params, instead);
     }
     set({
       screen,
@@ -329,10 +341,10 @@ export const useStore = create<State>()((set, get) => ({
       // The list of the bids says more than the notice.
       ...(screen === 'deals' && { bidNews: [] }),
       // So do the career for the offers, and the decisions for the setbacks.
-      ...(screen === 'career' && { offerNews: [], workNews: get().workNews.filter((n) => n.kind === 'shortOfCash') }),
+      ...(screen === 'career' && { offerNews: [], workNews: get().workNews.filter((n) => ABOUT_COMPANY.includes(n.kind)) }),
       ...(screen === 'decisions' && { setbackNews: [] }),
       ...(screen === 'company' && {
-        workNews: get().workNews.filter((n) => !(n.kind === 'shortOfCash' && n.companyId === params.companyId)),
+        workNews: get().workNews.filter((n) => !(n.kind !== 'overload' && ABOUT_COMPANY.includes(n.kind) && n.companyId === params.companyId)),
       }),
     });
   },
@@ -424,29 +436,17 @@ export const useStore = create<State>()((set, get) => ({
     set({ workNews: get().workNews.filter((n) => n.key !== key) });
   },
 
-  async run(command, how = {}) {
-    const { client } = get();
-    if (client === null) return 'failed';
-    let refusal: Refusal | null;
-    try {
-      const result = await client.command(command);
-      refusal = result.ok ? null : result.error;
-    } catch {
-      refusal = 'failed';
-    }
-    // After a refusal too: what is on show was out of date.
-    if (get().client === client) {
-      // Before anything is shown, so that it is not called saved.
-      if (refusal === null) get().autosave?.acted();
-      set({ commands: get().commands + 1 });
-      if (refusal === null) {
-        // What is done while time is stopped would otherwise wait for the next quarter.
-        if (get().speed === 0) get().autosave?.paused();
-      }
-      // The others vote the day after: time waits for the player, who has not voted by proposing.
-      if (command.c === 'proposeMotion' && refusal === null && how.quiet !== true) stopToDecide(client);
-    }
-    return refusal;
+  async run(command, how) {
+    const result = await carryOut(command, how);
+    return result.ok ? null : result.error;
+  },
+
+  async found(command) {
+    const result = await carryOut(command);
+    if (!result.ok) return { refusal: result.error };
+    if (result.companyId === undefined) return { refusal: 'failed' };
+    set({ justFounded: result.companyId });
+    return { companyId: result.companyId };
   },
 
   leaveGame(to = 'newGame') {
@@ -669,7 +669,8 @@ export const useStore = create<State>()((set, get) => ({
     askingMarks.add(client);
     client.query<MarksView>('marks', marks.upTo).then((more) => {
       askingMarks.delete(client);
-      if (get().client === client) set({ marks: withMore(marks, more, id) });
+      // Those of now: a logo may have changed while it answered.
+      if (get().client === client) set({ marks: withMore(get().marks!, more, id) });
     }, () => void askingMarks.delete(client));
   },
 }));
@@ -691,6 +692,43 @@ function stopForGood(client: SimClient, error: string): void {
     stoppedForBid: false, bidNews: [], seatNews: [],
   });
   client.setSpeed(0);
+}
+
+/** Has the simulation do something, and brings everything on show up to date. */
+async function carryOut(command: Command, { quiet = false }: { quiet?: boolean } = {}): Promise<{ ok: true; companyId?: Id } | { ok: false; error: Refusal }> {
+  const { getState: get, setState: set } = useStore;
+  const { client } = get();
+  if (client === null) return { ok: false, error: 'failed' };
+  let result: { ok: true; companyId?: Id } | { ok: false; error: Refusal };
+  try {
+    result = await client.command(command);
+  } catch {
+    result = { ok: false, error: 'failed' };
+  }
+  // After a refusal too: what is on show was out of date.
+  if (get().client === client) {
+    // Before anything is shown, so that it is not called saved.
+    if (result.ok) get().autosave?.acted();
+    const { marks } = get();
+    // The marks already known are not asked for again.
+    if (result.ok && command.c === 'setLogo' && marks !== null) set({ marks: withLogo(marks, command.companyId, command.logo) });
+    set({ commands: get().commands + 1 });
+    // That it was short of cash is no longer how it is: its page, where they are, says what the money has changed.
+    if (result.ok && command.c === 'addOwnMoney') set({ workNews: get().workNews.filter((n) => !(n.kind === 'shortOfCash' && n.companyId === command.companyId)) });
+    // What is done while time is stopped would otherwise wait for the next quarter.
+    if (result.ok && get().speed === 0) get().autosave?.paused();
+    // The others vote the day after: time waits for the player, who has not voted by proposing.
+    if (command.c === 'proposeMotion' && result.ok && !quiet) stopToDecide(client);
+  }
+  return result;
+}
+
+/** With another logo for that company; null gives it back the automatic one. */
+function withLogo(marks: Marks, id: Id, logo: SavedShape | null): Marks {
+  const known = marks.byId.get(id);
+  if (known === undefined) return marks;
+  const [sector, name] = known;
+  return { ...marks, byId: new Map(marks.byId).set(id, logo === null ? [sector, name] : [sector, name, logo]) };
 }
 
 /** The games that have been asked for more marks and have not answered yet. */
@@ -890,7 +928,9 @@ function stillOpen<T>(before: readonly T[], fresh: T[], idOf: (item: T) => Id, o
   return [...before.filter((b) => !fresh.some((f) => idOf(f) === idOf(b))), ...fresh].filter((item) => open.includes(idOf(item)));
 }
 
-const WORK_NEWS: TickNotice['kind'][] = ['postLost', 'applicationAnswered', 'overload', 'shortOfCash', 'purchaseEnded'];
+const WORK_NEWS: TickNotice['kind'][] = ['postLost', 'applicationAnswered', 'overload', 'shortOfCash', 'failed', 'execLet', 'purchaseEnded'];
+/** What the page of a company says more of than the notice, and that of the career nothing. */
+const ABOUT_COMPANY: WorkNews['kind'][] = ['shortOfCash', 'failed', 'execLet'];
 /** At most so many are told at once: the rest is in the news. */
 const MAX_WORK_NEWS = 4;
 
@@ -907,6 +947,10 @@ function toldOf(notice: TickNotice): (WorkNews extends infer N ? N extends WorkN
       return [{ kind: 'overload', focus: notice.focus, key: 'overload' }];
     case 'shortOfCash':
       return notice.companies.map((company) => ({ ...company, kind: 'shortOfCash', key: `cash ${company.companyId}` }));
+    case 'failed':
+      return notice.companies.map((company) => ({ ...company, kind: 'failed', key: `failed ${company.companyId}` }));
+    case 'execLet':
+      return notice.people.map((one) => ({ ...one, kind: 'execLet', key: `let ${one.companyId} ${one.area}` }));
     case 'purchaseEnded':
       return notice.purchases.map((purchase) => ({ ...purchase, kind: 'purchase', key: `purchase ${purchase.companyId} ${purchase.targetId}` }));
     default:
@@ -916,7 +960,7 @@ function toldOf(notice: TickNotice): (WorkNews extends infer N ? N extends WorkN
 
 /** What of it is worth stopping for: the game stops for the same (`alertsOf`). */
 const stopsForWork = (news: ReturnType<typeof toldOf>[number]): boolean =>
-  news.kind === 'postLost' || news.kind === 'shortOfCash' || (news.kind === 'answer' && news.outcome === 'accepted');
+  news.kind === 'postLost' || news.kind === 'shortOfCash' || news.kind === 'failed' || (news.kind === 'answer' && news.outcome === 'accepted');
 
 /** The same for the news of their work as for the seats; what stopped time stays until the player goes on. */
 function workNewsOf(before: readonly WorkNews[], notices: TickNotice[], autoPaused = false): readonly WorkNews[] {
@@ -978,9 +1022,10 @@ function roundNewsOf(
     || (today.dateIso >= r.closesIso && now - r.at < READING_MS));
 }
 
-function visit(screen: Screen, params: Params): void {
+function visit(screen: Screen, params: Params, instead = false): void {
   const state: Visit = { game, screen, params };
-  history.pushState(state, '', hrefOf(screen, params));
+  if (instead) history.replaceState(state, '', hrefOf(screen, params));
+  else history.pushState(state, '', hrefOf(screen, params));
 }
 
 /**

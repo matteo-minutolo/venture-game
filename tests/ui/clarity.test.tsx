@@ -278,6 +278,39 @@ describe('without holdings', () => {
   });
 });
 
+describe('a company the player has founded, still judged for its idea', () => {
+  const why = 'quello che gli altri pensano dell’idea';
+
+  test('the portfolio says what it counts for, as long as it is so', async () => {
+    const cost = { low: 100_000_00, high: 100_000_00, exact: true };
+    FakeWorker.answers.portfolio = [{ ...HOLDING, value: cost, gainPct: { low: 0, high: 0, exact: true }, byIdea: true }];
+    await play('portfolio');
+    expect(document.querySelector('.portfolio')!.textContent).toContain(`Alfa: i soldi in cassa e ${why}`);
+    cleanup();
+    FakeWorker.answers.portfolio = [HOLDING];
+    await play('portfolio');
+    expect(document.querySelector('.portfolio')!.textContent).not.toContain(why);
+  });
+
+  test('its page says how many might ask for its shares, and why nobody does', async () => {
+    const founded = { close: 'now', mayChangeLogo: true, hire: { gives: 'maybe', startsBoard: true }, pool: { shares: 0, stake: 0 } } as const;
+    FakeWorker.answers.company = companyView({ position: position({ shares: 1_000 }), founded: { ...founded, interest: { idea: 'weak', expected: 'nobody', why: 'idea' } } });
+    await play('company', { companyId: 20 });
+    expect(screen.getByTestId('action-panel').textContent).toContain('L’idea non convince. Per ora è difficile che qualcuno voglia comprare le tue quote. Chi compra così presto cerca un’idea più forte. Il prezzo cresce');
+  });
+
+  test('its page says so too', async () => {
+    const founded = { close: 'now', mayChangeLogo: true, hire: { gives: 'maybe', startsBoard: true }, pool: { shares: 0, stake: 0 } } as const;
+    FakeWorker.answers.company = companyView({ position: position({ shares: 1_000 }), founded: { ...founded, byIdea: true } });
+    await play('company', { companyId: 20 });
+    expect(screen.getByTestId('action-panel').textContent).toContain(why);
+    cleanup();
+    FakeWorker.answers.company = companyView({ position: position({ shares: 1_000 }), founded });
+    await play('company', { companyId: 20 });
+    expect(screen.getByTestId('action-panel').textContent).not.toContain(why);
+  });
+});
+
 describe('open rounds', () => {
   const offer = (agreed: number, verdict: RoundOffer['verdict'], dearness: number): RoundOffer => ({
     agreed, verdict, dearness, estimate: { low: 900_000_00, high: 1_100_000_00, exact: false },
@@ -408,6 +441,16 @@ describe('how grown a company is, and how many rounds it has raised', () => {
     expect(screen.getByText('Fase: avvio')).toBeTruthy();
     expect(screen.getByTestId('action-panel').textContent).toContain('4° aumento di capitale');
     expect(document.body.textContent).not.toMatch(/serie B/i);
+  });
+
+  test.each([
+    ['roundFailed', { over: 'amount' }, 'Alfa non trova abbastanza investitori per un aumento di capitale. Può aver pesato la cifra: era più di quanto un’azienda così chiede di solito.'],
+    ['roundFailed', { over: 'price' }, 'Alfa non trova abbastanza investitori per un aumento di capitale. Può aver pesato il prezzo: era sopra la tua stima.'],
+    ['roundFailed', { why: 'closing' }, 'Alfa non apre l’aumento di capitale: i soci stanno votando se chiudere l’azienda.'],
+    ['liquidated', { alone: 1 }, 'Hai chiuso Alfa: quello che restava in cassa è tornato a te.'],
+  ] as const)('what became of a company of theirs is told in the news: %s', (kind, data, words) => {
+    const { container } = render(<NewsLine news={news(kind, { data })} />);
+    expect(container.textContent).toBe(words);
   });
 
   test('is told by number in the news too', () => {

@@ -9,12 +9,14 @@ import { balance } from '../ledger';
 import { tradableToday } from '../listed';
 import { sharesForSale } from '../pending';
 import { age } from '../people';
+import { redView } from './red';
 import { hash01 } from '../rng';
 import { governanceView } from '../teamViews';
 import { PUBLIC } from '../types';
 import type { Company, Id, World } from '../types';
 import type { CompanyView, PositionView } from '../viewTypes';
 import { acquirerOf, blockView, heldFor, holderOf, listingView, offerView, roundView, rowOf, stateOf, tradesLeftView } from './common';
+import { foundedView } from './founding';
 import { mandateView, NO_MANDATE } from './mandate';
 import { agendaViews, asCarriedOut, askedViews, motionView, proposalsView } from './motions';
 import { companyNews, foundersOf } from './news';
@@ -100,6 +102,7 @@ function liveView(w: World, obs: Id, c: Company): CompanyView {
   const eyes = eyesOn(w, obs, c);
   const employees = employeesSeen(w, eyes, c);
   const row = rowOf(w, obs, c);
+  const red = redView(w, obs, c);
   return {
     status: 'live',
     row,
@@ -153,6 +156,8 @@ function liveView(w: World, obs: Id, c: Company): CompanyView {
     ifSeatLeft: tradesLeftView(obs === w.playerId ? ifSeatLeft(w, obs, c) : null),
     asked: askedViews(w, obs, [c.id]),
     ...mandateView(w, obs, c),
+    founded: foundedView(w, obs, c),
+    ...(red !== null && { red }),
   };
 }
 
@@ -196,5 +201,6 @@ export function companyView(w: World, obs: Id, id: Id): CompanyView {
     ifSeatLeft: null,
     asked: [],
     ...NO_MANDATE,
+    founded: null,
   };
 }

@@ -11,7 +11,7 @@ import { openMotion } from '../../src/engine/governance';
 import { advanceDays } from '../../src/engine/tick';
 import type { World } from '../../src/engine/types';
 import { createWorld } from '../../src/engine/worldgen';
-import { addWork, mkWorld, PLAYER, withoutTeams } from './helpers';
+import { addFounded, addWork, mkWorld, PLAYER, withoutTeams } from './helpers';
 
 const pack = loadDataPack(rawFittizioIt);
 
@@ -161,10 +161,11 @@ describe('serialize / deserialize', () => {
     for (const { id } of w.pack.sectors) w.markets[id]!.sold = 0.3;
     w.companies[w.companyIds[0]!]!.challenge = { sinceDay: w.day, fallsOn: w.day + 400, endsOn: w.day + 900, keep: 0.5, fallen: false, answer: 0 };
     addWork(w);
+    addFounded(w);
     expect(problemsInSave(w)).toEqual([]);
     const numbers = numbersOf(w);
     expect(numbers.size).toBeGreaterThan(300);
-    for (const written of ['sold', 'fallsOn', 'effort', 'costs', 'payM', 'answersDay', 'deadlineDay']) expect([...numbers.keys()].some((where) => where.endsWith(written))).toBe(true);
+    for (const written of ['sold', 'fallsOn', 'effort', 'costs', 'payM', 'answersDay', 'deadlineDay', 'sharesDue', 'paidIn']) expect([...numbers.keys()].some((where) => where.endsWith(written))).toBe(true);
     const good = serialize(w);
     w.markets[w.pack.sectors[0]!.id]!.sold = -0.1;
     expect(problemsInSave(w)).toEqual([expect.stringContaining('sold: less than nothing')]);

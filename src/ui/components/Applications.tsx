@@ -320,6 +320,7 @@ export function JobSearch({ career, onDone }: { career: CareerView; onDone(done:
   return (
     <Panel title={t.search.title} side={toggle} className="job-search" testId="job-search">
       <p className="quiet" id={id}>{t.search.lead}</p>
+      {career.ledOnlyNewborn ? <p className="quiet">{t.search.onlyNewborn}</p> : career.offeredNoLead && <p className="quiet">{t.search.needsAYear}</p>}
       {isOpen && <OpenPosts career={career} onDone={onDone} />}
     </Panel>
   );

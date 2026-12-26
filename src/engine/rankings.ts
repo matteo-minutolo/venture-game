@@ -6,10 +6,11 @@
  * everybody can tell.
  */
 import { companiesOf, stake } from './captable';
+import { valueOf } from './ideaWorth';
 import { balance } from './ledger';
 import type { Cents, Id, World } from './types';
 import { companiesById } from './util';
-import { marketValue, trueValuation } from './valuation';
+import { marketValue } from './valuation';
 
 /** Cash plus holdings: listed shares at market price, private stakes at true value. */
 export function netWorth(w: World, holderId: Id): Cents {
@@ -18,7 +19,7 @@ export function netWorth(w: World, holderId: Id): Cents {
     const value =
       c.listed && c.price !== null
         ? (c.shares[holderId] ?? 0) * c.price
-        : Math.round(stake(w, companyId, holderId) * trueValuation(w, c));
+        : Math.round(stake(w, companyId, holderId) * valueOf(w, c));
     return total + value;
   }, balance(w, holderId));
 }
@@ -35,7 +36,7 @@ export function richestPersons(w: World, n: number): { personId: Id; netWorth: C
 /** The most valuable companies, largest first; ties by ascending id. */
 export function largestCompanies(w: World, n: number): { companyId: Id; valuation: Cents }[] {
   return companiesById(w)
-    .map((c) => ({ companyId: c.id, valuation: marketValue(w, c) }))
+    .map((c) => ({ companyId: c.id, valuation: c.listed ? marketValue(w, c) : valueOf(w, c) }))
     .sort((a, b) => b.valuation - a.valuation || a.companyId - b.companyId)
     .slice(0, n);
 }

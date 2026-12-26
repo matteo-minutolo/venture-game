@@ -11,6 +11,7 @@ import { chairCandidate, leaveSeat, noteTable, syncBoard, wouldSit } from './boa
 import { holdersOf, issueShares } from './captable';
 import { bumpFame, fameOf, leadFame } from './fame';
 import { runwayMonths } from './financials';
+import { endLean, foundedOf, keepPowers } from './founded';
 import { voidFormerCeoMotions } from './governance';
 import { heldForOffer, succession } from './jobs';
 import { abilityStars } from './knowledge';
@@ -18,7 +19,7 @@ import { hiresAlone, keepsCourse } from './mandate';
 import { addNews, concernsPlayer } from './news';
 import { EXEC_AREAS, salaryFor } from './pay';
 import { age, createPerson, personName } from './people';
-import { onPlayerGrant, reportPostLost } from './playerBooks';
+import { giveAway, onPlayerGrant, reportPostLost } from './playerBooks';
 import { chance, drawDistinct, hash01, rand, randInt } from './rng';
 import { addRole, attentionCost, attentionOf, canTake, hasDirectors, removeRole, rolesOf } from './roles';
 import { isRaising } from './rounds';
@@ -53,7 +54,7 @@ function hasOperativePost(w: World, personId: Id): boolean {
 }
 
 /** Whether the person could be offered a post: alive, run by the game, young enough and holding no operative post. */
-function isOpenToPosts(w: World, personId: Id): boolean {
+export function isOpenToPosts(w: World, personId: Id): boolean {
   const person = w.persons[personId];
   if (person === undefined || person.deathDay !== null || personId === w.playerId) return false;
   return age(w, person) < w.pack.params.team.retireAge && !hasOperativePost(w, personId);
@@ -77,7 +78,8 @@ function placeInPool(w: World, personId: Id): number {
   return -1;
 }
 
-function leaveTalent(w: World, personId: Id): void {
+/** Whoever takes a post is no longer among those open to one. */
+export function leaveTalent(w: World, personId: Id): void {
   const at = placeInPool(w, personId);
   if (at !== -1) w.talent.splice(at, 1);
 }
@@ -107,12 +109,14 @@ export function inCrisis(w: World, c: Company): boolean {
   return c.distressMonths > 0 || runwayMonths(w, c) < CRISIS_RUNWAY_MONTHS;
 }
 
-/** How attractive the company is to a candidate, 0..1: stage, up to two years of runway, lead fame above the centre. */
+/** How attractive the company is to a candidate, 0..1: stage, up to two years of runway, lead fame above the centre, shares kept for its executives. */
 export function appeal(w: World, c: Company): number {
   const { byStage, perRunwayYear, perFame } = w.pack.params.team.appeal;
   const years = Math.min(APPEAL_RUNWAY_YEARS, runwayMonths(w, c) / 12);
   const fame = Math.max(0, leadFame(w, c) - w.pack.params.fame.centre);
-  return Math.min(1, Math.max(0, byStage[c.stage] + perRunwayYear * years + perFame * fame));
+  // The part of the company that its founder keeps for who comes.
+  const kept = c.sharesOutstanding > 0 ? (foundedOf(w, c.id)?.pool ?? 0) / c.sharesOutstanding : 0;
+  return Math.min(1, Math.max(0, byStage[c.stage] + perRunwayYear * years + perFame * fame + kept));
 }
 
 /**
@@ -256,7 +260,8 @@ function grantRoom(w: World, c: Company): number {
 }
 
 /** Whether the company may pay part of a post with shares: private, and still growing up. */
-const mayGiveShares = (c: Company) => !c.listed && GRANT_STAGES.includes(c.stage) && c.sharesOutstanding > 0;
+/** Whether it may give new shares of its own to who comes to work there. */
+export const mayGiveShares = (c: Company) => !c.listed && GRANT_STAGES.includes(c.stage) && c.sharesOutstanding > 0;
 
 /** The shares that come with a post for that part of the company once issued, as many as it may still give. */
 function sharesFor(w: World, c: Company, part: number): number {
@@ -281,12 +286,39 @@ function maybeGrant(w: World, c: Company, personId: Id): void {
   if (mayGiveShares(c) && chance(w, grantProbability)) giveShares(w, c, personId, min + rand(w) * (max - min));
 }
 
+/** What was given longer ago counts no more, and is forgotten; not what the player still has, which cost them nothing. */
+function forgetOldGrants(w: World, c: Company): void {
+  const counts = (grant: Company['grants'][number]) => isRecent(w, grant) || grant.to !== undefined;
+  if (!c.grants.every(counts)) c.grants = c.grants.filter(counts);
+}
+
+/** Keeps the draw of how much of what the founder keeps goes to each executive apart from the others with `hash01`. */
+const POOL_DRAW = 34;
+
+/**
+ * Whoever comes to work at the top of a company whose founder keeps shares for its executives has some of the founder's, always,
+ * and nobody else has less of it. Not the founder themself. True if there are such shares: then the company gives none of its own.
+ * Whoever comes on the day of the founding has theirs the day after (`stepFoundingDay`).
+ */
+export function giveFromPool(w: World, c: Company, personId: Id): boolean {
+  const pool = foundedOf(w, c.id)?.pool;
+  if (pool === undefined || c.listed || personId === w.playerId) return false;
+  if (w.day === c.foundedDay) return true;
+  const { grantPart: [min, max] } = w.pack.params.team;
+  const part = min + hash01(w.seed, c.id, POOL_DRAW, personId) * (max - min);
+  const shares = Math.min(pool, Math.max(1, Math.round(part * c.sharesOutstanding)));
+  foundedOf(w, c.id)!.pool = pool - shares;
+  giveAway(w, c.id, personId, shares);
+  forgetOldGrants(w, c);
+  c.grants.push({ day: w.day, shares, to: personId });
+  syncBoard(w, c);
+  return true;
+}
+
 /** Gives the person that part of the company with their post, or what it may still give; nothing if it may give nothing by now. */
 export function giveShares(w: World, c: Company, personId: Id, part: number): void {
   if (part <= 0 || !mayGiveShares(c)) return;
-  // What was given longer ago counts no more, and is forgotten; not what the player still has, which cost them nothing.
-  const counts = (grant: Company['grants'][number]) => isRecent(w, grant) || grant.to !== undefined;
-  if (!c.grants.every(counts)) c.grants = c.grants.filter(counts);
+  forgetOldGrants(w, c);
   const shares = sharesFor(w, c, part);
   if (shares < 1) return;
   c.grants.push({ day: w.day, shares, ...(personId === w.playerId && { to: personId }) });
@@ -297,13 +329,13 @@ export function giveShares(w: World, c: Company, personId: Id, part: number): vo
 }
 
 function tellHolders(
-  w: World, c: Company, kind: 'execHired' | 'execLeft', personId: Id, data: Record<string, string>,
+  w: World, c: Company, kind: 'execHired' | 'execLeft', personId: Id, data: Record<string, string | number>,
 ): void {
-  // Like a round that opens: only who holds shares hears of it.
-  if (!concernsPlayer(w, c.id, null)) return;
+  // Like a round that opens: only who holds shares hears of it, and who had chosen somebody that the company sends away.
+  if (!concernsPlayer(w, c.id, null) && data.yours === undefined) return;
   const person = w.persons[personId];
   const name = person === undefined ? '' : fullName(person);
-  addNews(w, { kind, companyId: c.id, personId, data: { name, ...data } });
+  addNews(w, { kind, companyId: c.id, personId, data: { name, ...data } }, data.yours === undefined ? undefined : true);
 }
 
 /**
@@ -317,7 +349,7 @@ export function hireExec(w: World, c: Company, area: ExecArea, personId: Id, gra
   c.execs[area] = exec;
   addRole(w, { personId, companyId: c.id, kind: 'cLevel', area, sinceDay: w.day });
   leaveTalent(w, personId);
-  if (grant) maybeGrant(w, c, personId);
+  if (grant && !giveFromPool(w, c, personId)) maybeGrant(w, c, personId);
   tellHolders(w, c, 'execHired', personId, { area });
   return exec;
 }
@@ -364,7 +396,7 @@ export function shedOverload(w: World, personId: Id): void {
  * shares, and the person back among those open to a post, if they still are. The
  * CEO covers the post from now on, and gives up seats if that is too much.
  */
-export function vacate(w: World, c: Company, area: ExecArea, how: LeaveHow): void {
+export function vacate(w: World, c: Company, area: ExecArea, how: LeaveHow, byItself = false): void {
   const exec = c.execs[area];
   if (exec === null) throw new Error(`company ${c.id} has no ${area} executive`);
   const { events } = w.pack.params.fame;
@@ -373,7 +405,8 @@ export function vacate(w: World, c: Company, area: ExecArea, how: LeaveHow): voi
   removeRole(w, personId, c.id, 'cLevel', area);
   if (how === 'dismissed') bumpFame(w, personId, events.dismissedExec);
   else if (how === 'resigned' && inCrisis(w, c)) bumpFame(w, personId, events.resignedInCrisis);
-  tellHolders(w, c, 'execLeft', personId, { area, how });
+  const isYours = byItself && exec.chosen === true && c.ceoId === w.playerId;
+  tellHolders(w, c, 'execLeft', personId, { area, how, ...(isYours && { yours: 1 }) });
   if (personId === w.playerId && how !== 'died') {
     // A company lets somebody go only for want of cash.
     reportPostLost(w, c, { kind: 'cLevel', area }, how, how === 'laidOff' ? 'noCash' : undefined);
@@ -429,10 +462,14 @@ export function appointCeo(
   if (w.persons[outgoing] !== undefined) removeRole(w, outgoing, c.id, 'ceo');
   addRole(w, { personId: ceo.id, companyId: c.id, kind: 'ceo', area: null, sinceDay: w.day });
   c.ceoId = ceo.id;
+  endLean(w, c.id);
   c.ceoSinceDay = w.day;
   // A board that was voting on whoever led had kept its seats as they were: it follows the shares again.
   if (voidFormerCeoMotions(w, c)) syncBoard(w, c);
-  if (ceo.id === w.playerId) noteTable(w, c);
+  if (ceo.id === w.playerId) {
+    noteTable(w, c);
+    if (how !== 'founded') keepPowers(w, c.id);
+  }
 
   if (how === 'dismissed') bumpFame(w, outgoing, events.dismissedCeo);
   else if (troubled) bumpFame(w, outgoing, events.resignedInCrisis);
@@ -596,7 +633,7 @@ function stepLeaving(w: World, c: Company): boolean {
     else if (
       alone && monthsBetween(exec.sinceDay, w.day) >= t.fireAfterMonths &&
       mid(abilityStars(w, c.ceoId, personId, area)) < t.fireBelowStars
-    ) vacate(w, c, area, 'dismissed');
+    ) vacate(w, c, area, 'dismissed', true);
     else if (decides(personId) && chance(w, t.quitYearly / 12)) quit(w, c, area);
     else continue;
     left = true;
@@ -621,7 +658,7 @@ export function stepTeamMonth(w: World, c: Company): void {
       const exec = c.execs[area];
       if (exec !== null && (dearest === null || exec.salaryM > c.execs[dearest]!.salaryM)) dearest = area;
     }
-    if (dearest !== null) vacate(w, c, dearest, 'laidOff');
+    if (dearest !== null) vacate(w, c, dearest, 'laidOff', true);
     return;
   }
   if (left || !hasRoom(w, c) || !canHire(w, c, runway)) return;

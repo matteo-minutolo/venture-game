@@ -1,8 +1,9 @@
 /** Lets a shareholder with enough of a company ask the others to vote on something. */
 import { useId, useState } from 'react';
 import type { Id, ProposableKind } from '../../engine/types';
-import type { CompanyRow, CompanyView, MotionView, ProposalOption } from '../../engine/viewTypes';
+import type { ClosingAsks, CompanyRow, CompanyView, MotionView, ProposalOption } from '../../engine/viewTypes';
 import { fmtMoney, fmtMonths, fmtStake } from '../../i18n/format';
+import { founding } from '../../i18n/founding';
 import { fill, it } from '../../i18n/it';
 import { useSaidToday } from '../useSaidToday';
 import { ProposalButton } from './ConfirmDialog';
@@ -48,9 +49,11 @@ interface Asking {
   toBoard: boolean;
   /** Whom it names, for the removal of an independent director. */
   person: { id: Id; name: string } | null;
+  /** Of a company they founded: who else must agree to close it. */
+  closeAsks: ClosingAsks | undefined;
 }
 
-function proposalOf({ row, kind, threshold, toBoard, person }: Asking): Proposal {
+function proposalOf({ row, kind, threshold, toBoard, person, closeAsks }: Asking): Proposal {
   const { what, toBoard: whatToBoard } = t.proposal[kind];
   const words = { company: row.name, person: person?.name ?? '' };
   const command = { c: 'proposeMotion', companyId: row.id, kind, ...(person !== null && { personId: person.id }) } as const;
@@ -70,7 +73,7 @@ function proposalOf({ row, kind, threshold, toBoard, person }: Asking): Proposal
   const effect = kind === 'dividend' && row.listed && t.dividendListed;
   return {
     title: t.confirm,
-    text: [fill(what, words), effect, t.confirmRules[threshold]].filter(Boolean).join(' '),
+    text: [fill(what, words), effect, t.confirmRules[threshold], kind === 'liquidation' && (closeAsks === undefined ? founding.closing : founding.closingAsks[closeAsks])].filter(Boolean).join(' '),
     facts: [],
     note: t.confirmNote,
     command,
@@ -108,9 +111,12 @@ export function ProposeVote({ row, view }: { row: CompanyRow; view: CompanyView 
     setDone(null);
   }
 
+  /** Not here what is asked from the desk, nor to be asked to end a company they may close by themself. */
+  const isHere = (kind: ProposableKind) =>
+    (view.delegation === null || !ON_THE_DESK.includes(kind)) && !(kind === 'liquidation' && view.founded?.close === 'now');
   const said = asked ?? done?.text ?? null;
   const stake = fmtStake(row.myStake);
-  const lead = !view.canPropose ? t.belowThreshold : hasDirectors ? t.proposeLeadBoard : t.proposeLead;
+  const lead = !view.canPropose ? t.belowThreshold : hasDirectors ? t.proposeLeadBoard : row.myStake === 1 ? t.proposeLeadAlone : t.proposeLead;
   return (
     <Panel title={t.propose} testId="propose-vote">
       <p className="quiet" id={`${id}-lead`}>
@@ -122,7 +128,7 @@ export function ProposeVote({ row, view }: { row: CompanyRow; view: CompanyView 
         </p>
       )}
       <ul className="proposals">
-        {KINDS.filter((kind) => view.delegation === null || !ON_THE_DESK.includes(kind)).map((kind) => {
+        {KINDS.filter(isHere).map((kind) => {
           const option = view.proposals[kind];
           const { reason, threshold } = option;
           const { name } = t.proposal[kind];
@@ -134,14 +140,14 @@ export function ProposeVote({ row, view }: { row: CompanyRow; view: CompanyView 
           const why = reason !== null && !isTooSmall ? whyNot(option, kind) : noRoom;
           const disabled = reason !== null || noRoom !== null || (choosing && named === null);
           return (
-            <li key={kind}>
+            <li key={kind} id={`propose-${kind}`}>
               <span>{name}</span>
               <ProposalButton
                 label={t.proposeButton}
                 name={fill(t.proposeLabel, { name })}
                 describedBy={isTooSmall ? `${id}-lead` : why !== null || toBoard ? `${id}-${kind}` : undefined}
                 disabled={disabled}
-                proposal={proposalOf({ row, kind, threshold, toBoard, person: kind === 'revokeIndependent' ? named : null })}
+                proposal={proposalOf({ row, kind, threshold, toBoard, person: kind === 'revokeIndependent' ? named : null, closeAsks: view.founded?.closeAsks })}
                 onDone={(text) => {
                   setAsked(toBoard ? text : null);
                   setDone(toBoard ? null : { text, kind, id: null });

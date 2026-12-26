@@ -8,7 +8,8 @@ import { isMonthStart, isQuarterStart, isYearStart } from './calendar';
 import { companiesOf } from './captable';
 import { stepFameYear } from './fame';
 import { stepCompanyMonth } from './financials';
-import { isBoardVoting, namesFormerCeo, refreshAttention, stepMotionsDay, voidMotion } from './governance';
+import { splitGrown, stepFoundingDay } from './founding';
+import { closingHolds, isBoardVoting, namesFormerCeo, refreshAttention, stepMotionsDay, voidMotion } from './governance';
 import { stepFundsYear } from './investors';
 import {
   dividendDue, endCompany, maybeProposeDividend, payDividend, stepDistressMonth, stepFoundingMonth,
@@ -18,7 +19,7 @@ import { stepCycles } from './cycles';
 import { stepChallengesMonth } from './challenges';
 import { noteSectorShares } from './longRun';
 import { stepMacro, stepMarkets } from './macro';
-import { noteAsked } from './mandate';
+import { noteAsked, noteOver } from './mandate';
 import { stepBoardsQuarter, voteOfAnyone } from './meetings';
 import { tidyMemory, rememberThoseWhoDied } from './memory';
 import { putOffer, settleOffer, stepAcquisitionsMonth } from './mna';
@@ -29,7 +30,8 @@ import { stepPlayerDay, stepPlayerMonth } from './player';
 import { tidyWork } from './commands';
 import { closeJobsOf, stepJobsDay, stepJobsMonth, succession } from './jobs';
 import { closeSetbacksOf, stepSetbacksDay, stepSetbacksMonth } from './setbacks';
-import { hasOpenRound, maybeProposeRound, openRound, stepRoundsDay } from './rounds';
+import { stepRedDay } from './red';
+import { hasOpenRound, isRoundOpen, maybeProposeRound, openDecidedRound, stepRoundsDay } from './rounds';
 import {
   appointCeo, leaveAllPosts, mayChangeCourse, refillTalent, setCourse, stepCoursesQuarter, stepTeamMonth, wouldLead,
 } from './team';
@@ -66,9 +68,10 @@ function applyMotion(w: World, m: Motion, later: Motion[]): boolean {
   switch (m.kind) {
     case 'capitalIncrease':
       if (!hasOpenRound(w, company.id)) {
-        const { targetAmount, pricePerShare, askedBy, wasBelow } = m.payload;
-        const round = openRound(w, company.id, targetAmount!, pricePerShare);
-        if (askedBy !== undefined) noteAsked(w, company, round, askedBy, m.openedDay, wasBelow === 1);
+        const { targetAmount, pricePerShare, askedBy, wasBelow, ofShares, counted, over } = m.payload;
+        const round = openDecidedRound(w, company, targetAmount!, pricePerShare, ofShares, counted);
+        if (round !== null && askedBy !== undefined) noteAsked(w, company, round, askedBy, m.openedDay, wasBelow === 1);
+        if (round !== null) noteOver(round, over);
       }
       break;
     case 'ipo':
@@ -96,6 +99,15 @@ function applyMotion(w: World, m: Motion, later: Motion[]): boolean {
       }
       break;
     case 'liquidation':
+      // The till they agreed to share is not to be filled by others in the meantime.
+      if (isRoundOpen(w, company.id)) {
+        voidMotion(w, m, 'raising');
+        break;
+      }
+      if (!closingHolds(w, m)) {
+        voidMotion(w, m, 'cashChanged');
+        break;
+      }
       endCompany(w, company.id, 'liquidated');
       return true;
     case 'seekSale':
@@ -230,6 +242,8 @@ function amendReports(w: World, told: [Motion, News][]): void {
 
 function stepDay(w: World, boards: Set<Id>): void {
   resetDailyTrading(w);
+  // Before anything can take the shares away: they were promised.
+  stepFoundingDay(w);
   stepPricesDay(w);
   // Before anybody leaves a post today, and after the prices: what people learn moves none.
   if (isYearStart(w.day)) stepExperienceYear(w);
@@ -258,6 +272,7 @@ function stepMonth(w: World): void {
     stepCompanyMonth(w, c);
     stepDistressMonth(w, c);
     if (w.companies[c.id] === undefined) return;
+    splitGrown(w, c);
     maybeProposeRound(w, c);
     stepTeamMonth(w, c);
     // Last: the stage, the shareholders and the people at the top are those of this month.
@@ -343,6 +358,7 @@ export function advanceDay(w: World): void {
   if (isYearStart(w.day)) stepYear(w);
   thawBoards(w, voting);
   tidyWork(w);
+  stepRedDay(w);
   refreshAttention(w);
 }
 

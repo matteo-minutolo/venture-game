@@ -120,6 +120,8 @@ describe('a world without a player', () => {
     // Nor are the stories of the companies, kept since for their pages: like the log, nothing in the world reads them.
     expect(Object.keys(w.stories).length).toBeGreaterThan(0);
     delete (w as Partial<World>).stories;
+    // The numbers of who founds came later still, and nothing in the world reads them unless the player founds.
+    delete (w.pack.params as Partial<World['pack']['params']>).founder;
     expect(createHash('sha256').update(JSON.stringify(w)).digest('hex')).toBe(hash);
   });
 });

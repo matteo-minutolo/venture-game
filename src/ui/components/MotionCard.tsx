@@ -4,6 +4,7 @@ import { useEffect, useId, useRef } from 'react';
 import type { Cents, Course, Estimate } from '../../engine/types';
 import type { MotionView, PortfolioRow } from '../../engine/viewTypes';
 import { fmtDate, fmtExactMoney, fmtMoney, fmtNumber, fmtPay, fmtPct, fmtPctWithArticle, fmtStake } from '../../i18n/format';
+import { founding } from '../../i18n/founding';
 import { fill, it } from '../../i18n/it';
 import { saleFigures } from '../deals';
 import { useStore } from '../store';
@@ -29,6 +30,14 @@ const about = (low: number, high: number): Estimate => ({ low, high, exact: fals
 /** Today's cash is known, but not what will be left of it: two digits say enough. */
 const roughly = (low: Cents, high: Cents): Estimate =>
   low === high ? about(Number(low.toPrecision(2)), Number(low.toPrecision(2))) : about(low, high);
+
+/** A part of a company that the summary has under that name, exact or by estimate; null if it is not known. */
+function partOf(summary: MotionView['summary'], name: string): string | null {
+  const of = (key: string) => (summary[key] === undefined ? null : fmtStake(Number(summary[key])));
+  const [low, high] = [of(`${name}Low`), of(`${name}High`)];
+  if (low === null || high === null) return of(name);
+  return low === high ? low : fill(t.partBetween, { low, high });
+}
 
 /** Who offers to buy, with a link if it is a company. */
 export function Acquirer({ summary }: Pick<MotionView, 'summary'>) {
@@ -176,17 +185,35 @@ function Terms({ motion, holding }: { motion: MotionView; holding: PortfolioRow 
           </Fact>
         </dl>
       );
-    case 'capitalIncrease':
-      return summary.pricePerShare === undefined ? null : (
+    case 'capitalIncrease': {
+      const [newPart, stakeAfter] = [partOf(summary, 'newPart'), partOf(summary, 'stakeAfter')];
+      if (summary.pricePerShare === undefined && newPart === null) return null;
+      return (
         <>
           <dl className="pairs">
-            <Fact label={t.wantedPrice}>
-              <span className="num">{fmtExactMoney(of('pricePerShare'))}</span>
-            </Fact>
+            {summary.pricePerShare !== undefined && (
+              <Fact label={t.sharePrice}>
+                <span className="num">{fmtExactMoney(of('pricePerShare'))}</span>
+              </Fact>
+            )}
+            {newPart !== null && (
+              <Fact label={t.newPart}>
+                <span className="num">{newPart}</span>
+              </Fact>
+            )}
+            {stakeAfter !== null && (
+              <Fact label={t.myPartAfter}>
+                <span className="num">{fill(t.fromTo, { now: fmtStake(motion.myStake), after: stakeAfter })}</span>
+              </Fact>
+            )}
           </dl>
+          {summary.losesHalf !== undefined && (
+            <p className="majority-lost">{summary.founder === 1 ? founding.loseMajority : t.loseMajority}</p>
+          )}
           {summary.onlyMyPart !== undefined && <p className="quiet">{t.onlyMyPartHere}</p>}
         </>
       );
+    }
     case 'liquidation': {
       const [low, high] = [of('cashPerShareLow'), of('cashPerShareHigh')];
       return (
@@ -200,6 +227,13 @@ function Terms({ motion, holding }: { motion: MotionView; holding: PortfolioRow 
           <Fact label={t.cashPerShare}>
             <EstimateText value={roughly(low, high)} />
           </Fact>
+          {motion.payers?.map(({ holderId, name, paid, back }) => (
+            <Fact key={holderId} label={name}>
+              <span className="payer">
+                <Sentence template={founding.payerBack} words={{ paid: <Money value={paid} />, back: <EstimateText value={roughly(back.low, back.high)} /> }} />
+              </span>
+            </Fact>
+          ))}
         </dl>
       );
     }
@@ -209,12 +243,12 @@ function Terms({ motion, holding }: { motion: MotionView; holding: PortfolioRow 
 }
 
 /** Yes grows from the left and no from the right: what is between them has not voted. */
-function VotesSoFar({ yesShare, noShare }: MotionView) {
+function VotesSoFar({ yesShare, noShare, myStake }: MotionView) {
   return (
     <div className="votes">
       <p className="votes-title">{t.votes}</p>
       {yesShare + noShare === 0 ? (
-        <p className="quiet">{t.noVotes}</p>
+        <p className="quiet">{myStake === 1 ? t.noVotesAlone : t.noVotes}</p>
       ) : (
         <p className="votes-shares num">
           <span className="gain">{fill(t.yes, { share: fmtPct(yesShare) })}</span>
@@ -360,7 +394,7 @@ export function MotionCard({ motion, holding, showCompany, onVote }: Props) {
           {kind === 'dividend' && holding?.listed && t.dividendListed}
         </p>
         <p className="quiet motion-rules">
-          {proposer === null ? t.byCompany : fill(t.by, { name: proposer })}. {t[motion.threshold]}
+          {proposer === null ? t.byCompany : fill(t.by, { name: proposer })}. {t[motion.threshold]}{kind === 'liquidation' && proposer !== null && ` ${motion.closeAsks === undefined ? t.othersToo : founding.closingAsks[motion.closeAsks]}`}
         </p>
       </div>
       <div className="ballot">
@@ -382,7 +416,8 @@ export function MotionCard({ motion, holding, showCompany, onVote }: Props) {
             {decidedWithoutMe !== null && (
               <p className="decides">{(isBoard ? t.decidedWithoutMeBoard : t.decidedWithoutMe)[decidedWithoutMe]}</p>
             )}
-            <p className="quiet">{myVote === null ? t.notYet : t.canChange}</p>
+            {/* Alone, it has been said above. */}
+            {!(myVote === null && !isBoard && motion.myStake === 1) && <p className="quiet">{myVote === null ? t.notYet : t.canChange}</p>}
             <p className="quiet num">
               {fill(deadline, { date: fmtDate(motion.deadlineIso), left: daysLeft(motion.daysLeft) })}
             </p>

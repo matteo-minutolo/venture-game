@@ -125,8 +125,28 @@ describe('the decisions of the two bodies', () => {
     const round = { kind: 'capitalIncrease', summary: { targetAmount: 100_000_00, pricePerShare: 9_50, onlyMyPart: 1 } } as const;
     await show(decisions({ board: [item(round)] }));
     const said = screen.getByTestId('motion-card').textContent!.replace(/\s/g, ' ');
-    expect(said).toContain('Prezzo chiesto per azione€ 9,50');
+    expect(said).toContain('Prezzo per azione€ 9,50');
     expect(said).toContain('potrai comprare solo la tua parte');
+  });
+
+  test('of new capital says the part that is sold, what is left of theirs, and that they lose the majority', async () => {
+    const summary = { targetAmount: 100_000_00, pricePerShare: 9_50, newPart: 0.3, stakeAfter: 0.49, losesHalf: 1, founder: 1 };
+    await show(decisions({ board: [item({ kind: 'capitalIncrease', summary, myStake: 0.7 })] }));
+    const said = screen.getByTestId('motion-card').textContent!.replace(/\s/g, ' ');
+    expect(said).toContain('Parte che va a chi investe30,0%');
+    expect(said).toContain('La tua parte, se non compri' + 'da 70,0% a 49,0%');
+    expect(said).toContain('non avrai più la maggioranza. Gli altri soci insieme potranno mettere un altro alla guida');
+  });
+
+  test('to close it says what each investor has paid and would have back', async () => {
+    const payers = [{ holderId: 88, name: 'Fondo Aurora', kind: 'fund', paid: 50_000_00, back: { low: 20_000_00, high: 20_000_00 } }];
+    await show(decisions({ board: [item({ kind: 'liquidation', summary: { cashPerShareLow: 100, cashPerShareHigh: 100 }, closeAsks: 'payers', payers })] }));
+    expect(screen.getByTestId('motion-card').textContent!.replace(/\s/g, ' ')).toMatch(/Fondo Auroraha pagato € 50\.000, riavrebbe .*€ 20\.000/);
+  });
+
+  test('the only shareholder is told once that they have not voted', async () => {
+    await show(decisions({ board: [item({ kind: 'replaceCeo', body: 'assembly', summary: {}, myStake: 1, yesShare: 0, noShare: 0 })] }));
+    expect(screen.getByTestId('motion-card').textContent!.match(/Non hai ancora votato/g)).toHaveLength(1);
   });
 
   test('says that the Chair may not put off what most directors ask for', async () => {

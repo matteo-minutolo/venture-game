@@ -18,7 +18,7 @@ Che cosa provare è in `docs/come-provare.md`.
 - **Nessuna azienda annuncia che cambierà chi la guida.** Puoi chiederlo dalla sua scheda: risponde quando il posto si libera, un anno al massimo.
 - **Il consiglio e la presidenza non si danno da soli**: se accetti un posto in consiglio votano i soci, se accetti una presidenza vota il consiglio.
 
-- **Ti offrono di guidare un'azienda solo quelle che guadagnano, o hanno soldi per almeno un anno.** L'offerta lo dice, ed è vero. Candidarti a un'azienda in difficoltà resta possibile. [R131, R136]
+- **Ti offrono di guidare un'azienda solo quelle che guadagnano, o hanno soldi per almeno un anno.** L'offerta lo dice, ed è vero. Le ricevi dopo almeno un anno, in tutto, in un posto di guida o da dirigente. [R166] Candidarti a un'azienda in difficoltà resta possibile. [R131, R136]
 - **Prima di accettare o candidarti leggi se i soldi sembrano pochi**: meno di sei mesi, o meno di un anno. È una stima, la stessa della scheda dell'azienda: da fuori può sbagliare. Se non dice niente, sembrano bastare. [R136]
 
 ### Che cosa puoi fare

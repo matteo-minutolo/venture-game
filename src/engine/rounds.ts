@@ -3,11 +3,15 @@
  * commit cash that waits in escrow, and on the closing day the shares are
  * issued and what was not spent is given back.
  */
+import { monthsOfCash } from './founding';
 import { issueShares } from './captable';
-import { monthlyBurn, runwayMonths } from './financials';
-import { isDecidingExit, openMotion, pendingMotions } from './governance';
+import { BURN_MONTHS, monthlyBurn, wantedStaff } from './financials';
+import { isClosing, isDecidingExit, openMotion, pendingMotions, voidLapsed } from './governance';
+import { sectorById } from './datapack';
 import { leadFame } from './fame';
-import { chooseTicket, investorChoosiness, lookersToday } from './investors';
+import { endLean, foundedOf, leanPart, notePaid } from './founded';
+import { firstMoney, hasBackers, isByIdea, noteRoundPrice, putIn } from './ideaWorth';
+import { aiEstimateValue, chooseTicket, investorChoosiness, lookersToday } from './investors';
 import { balance, newId, transfer } from './ledger';
 import { addNews, concernsPlayer } from './news';
 import { onPlayerPurchase, openOffersTotal } from './playerBooks';
@@ -16,10 +20,15 @@ import { hash01 } from './rng';
 import { averageAbility } from './abilities';
 import { areaSkill } from './atWork';
 import { raisesAlone, warnOfCash } from './mandate';
+import { priceLimits } from './roundPrice';
+import type { PriceByAmount } from './roundPrice';
+import { isInOwnHands } from './success';
+import { isSeenRaising, mayBeTold } from './proposals';
+import { isPlayersCare } from './red';
 import { ESCROW } from './types';
-import type { Cents, Company, Id, Motion, Round, World } from './types';
+import type { Cents, Company, Day, Id, Motion, NotOpened, Round, World } from './types';
 import { companyOf, insertAscending, mulDiv } from './util';
-import { annualProfit, trueValuation } from './valuation';
+import { annualProfit, teamPayM, trueValuation } from './valuation';
 
 /** Smallest ticket as a fraction of the target. */
 const MIN_TICKET_SHARE = 0.005;
@@ -27,7 +36,9 @@ const MIN_TICKET_SHARE = 0.005;
 const MIN_TARGET_TICKETS = 4;
 const RETENTION_DAYS = 365;
 /** After a failed round, days in which the company does not ask for money again. */
-const RETRY_DAYS = 90;
+export const RETRY_DAYS = 90;
+/** Months in a row that a company may close below zero, whatever it is waiting for. */
+export const MOST_MONTHS_BELOW = 6;
 const CENTS_PER_EURO = 100;
 /** Keeps the draw behind a round's price apart from other draws with `hash01`. */
 const PRICE_SALT = 2;
@@ -72,28 +83,76 @@ export function hasOpenRound(w: World, companyId: Id): boolean {
   return lastRound(w, companyId)?.status === 'open';
 }
 
+/** What a share costs in the round of the company that is open; null if none is. */
+export function openRoundPrice(w: World, companyId: Id): Cents | null {
+  const round = lastRound(w, companyId);
+  return round?.status === 'open' ? round.pricePerShare : null;
+}
+
+/** True if a round is open, or closed just today: there is money of others on its way, which nothing else is to share out. */
+export function isRoundOpen(w: World, companyId: Id): boolean {
+  const round = lastRound(w, companyId);
+  return round?.status === 'open' || (round?.status === 'closed' && round.closesDay === w.day);
+}
+
 /**
  * True if a round is open or closed just today, or the shareholders are deciding
  * on one or have approved one that is not applied yet.
  */
 export function isRaising(w: World, companyId: Id): boolean {
-  const round = lastRound(w, companyId);
   return (
-    round?.status === 'open' ||
-    (round?.status === 'closed' && round.closesDay === w.day) ||
+    isRoundOpen(w, companyId) ||
     pendingMotions(w, companyId).some(
       (m) => m.kind === 'capitalIncrease' && m.status !== 'rejected',
     )
   );
 }
 
-/** Whether investors have turned the company down too lately for it to ask them again. */
+/** Whether investors have turned the company down, or those who decide on it an increase, too lately for it to ask again. */
 export function failedLately(w: World, c: Company): boolean {
-  return c.lastFailedRoundDay !== null && w.day - c.lastFailedRoundDay < RETRY_DAYS;
+  return [c.lastFailedRoundDay, c.lastRefusedRoundDay ?? null].some((day) => day !== null && w.day - day < RETRY_DAYS);
+}
+
+/** The increase that is being voted on, or was approved and is not carried out yet; undefined if there is none. */
+const votedIncrease = (w: World, c: Company): Motion | undefined =>
+  pendingMotions(w, c.id).find((m) => m.kind === 'capitalIncrease' && m.status !== 'rejected');
+
+/**
+ * Whether new capital on its way keeps the company from failing at the close of this month: a round that is open, or a vote on one. Of
+ * the companies held to it (`isPlayersCare`), one vote alone each time it goes below zero, and nothing for more than half a year.
+ */
+export function isSpared(w: World, c: Company): boolean {
+  if (!isPlayersCare(w, c)) return isRaising(w, c.id);
+  if (c.distressMonths > MOST_MONTHS_BELOW) return false;
+  const vote = votedIncrease(w, c);
+  return vote === undefined ? isRaising(w, c.id) : hasOpenRound(w, c.id) || (c.savedByVote ?? vote.id) === vote.id;
+}
+
+/** The day until which new capital on its way keeps the company from failing, as far as that person may know of it; null if none does. */
+export function sparedUntil(w: World, obs: Id, c: Company): Day | null {
+  if (hasOpenRound(w, c.id)) return lastRound(w, c.id)!.closesDay;
+  const vote = votedIncrease(w, c);
+  return vote !== undefined && isSeenRaising(w, c.id, obs) && (c.savedByVote ?? vote.id) === vote.id ? vote.deadlineDay : null;
+}
+
+/** Notes, at the close of a month below zero, the vote that may keep the company from failing. */
+export function noteSavingVote(w: World, c: Company): void {
+  const vote = votedIncrease(w, c);
+  if (vote !== undefined && c.savedByVote === undefined && isPlayersCare(w, c)) c.savedByVote = vote.id;
 }
 
 /** The least a company may ask investors for. */
 export const leastTarget = (w: World): Cents => MIN_TARGET_TICKETS * w.pack.params.minTicketFloor;
+
+/** Before its first month a new idea has no history: its costs are its burn. */
+const isNewIdea = (c: Company): boolean => c.stage === 'idea' && c.history.length === 0 && c.costsM > 0;
+
+/** What a company asks for when it is left to itself: what it loses in the months a round is to last, to the euro, or the least there is. */
+export function usualTarget(w: World, c: Company): Cents {
+  const burn = isNewIdea(c) ? c.costsM : monthlyBurn(c);
+  const wanted = Math.max((leanPart(w, c) < 1 ? askCostsM(w, c) : burn) * w.pack.params.roundTargetMonths, leastTarget(w));
+  return Math.round(wanted / CENTS_PER_EURO) * CENTS_PER_EURO;
+}
 
 /**
  * Opens a motion for a capital increase if the company is running out of cash,
@@ -105,17 +164,19 @@ export function maybeProposeRound(w: World, c: Company): Motion | null {
   // Before it asks for any: what it has is what the player is told of.
   warnOfCash(w, c);
   if (!raisesAlone(w, c) || failedLately(w, c)) return null;
-  const { roundRunwayTriggerMonths, roundTargetMonths } = w.pack.params;
-  // Before its first month a new idea has no history: its costs are its burn.
-  const isNewIdea = c.stage === 'idea' && c.history.length === 0 && c.costsM > 0;
-  const burn = isNewIdea ? c.costsM : monthlyBurn(c);
-  const runway = isNewIdea ? Math.max(0, balance(w, c.id)) / burn : runwayMonths(w, c);
-  if (runway >= roundRunwayTriggerMonths) return null;
+  const runway = isNewIdea(c) && !isByIdea(w, c) ? Math.max(0, balance(w, c.id)) / c.costsM : monthsOfCash(w, c);
+  if (runway >= w.pack.params.roundRunwayTriggerMonths) return null;
   if (c.listed && annualProfit(c) > 0) return null;
-  if (isRaising(w, c.id) || isDecidingExit(w, c.id)) return null;
+  if (isRaising(w, c.id) || isDecidingExit(w, c.id) || isClosing(w, c.id)) return null;
 
-  const wanted = Math.max(burn * roundTargetMonths, leastTarget(w));
-  const targetAmount = Math.round(wanted / CENTS_PER_EURO) * CENTS_PER_EURO;
+  const targetAmount = usualTarget(w, c);
+  if (isByIdea(w, c)) {
+    // Nobody is asked to vote on money that nobody would put in.
+    const round = ideaRound(w, c, targetAmount);
+    return round === null ? null : openMotion(w, c.id, 'capitalIncrease', null, {
+      targetAmount: round.target, pricePerShare: round.price[1], ofShares: c.sharesOutstanding, counted: round.byAmount.before,
+    });
+  }
   return openMotion(w, c.id, 'capitalIncrease', null, { targetAmount });
 }
 
@@ -131,6 +192,129 @@ function negotiatedValuation(w: World, company: Company, roundId: Id): number {
   const { financeRoundPrice } = w.pack.params.team.effects;
   const bargain = 1 + financeRoundPrice * (areaSkill(w, company, 'finance') - averageAbility(w));
   return trueValuation(w, company) * (1 + roundPriceNoise) ** u * mood * bargain;
+}
+
+/**
+ * What a company of that sector and stage, with such sales, usually spends in a month: led and run by average people, with the posts of
+ * its stage filled and paid as the stage pays, on the course such companies hold. Nothing its founder
+ * chooses enters it but its sales: not even what they save while they do much of the work themself (`leanPart`).
+ */
+export function usualCostsM(w: World, c: Company): Cents {
+  const { model: p, team: { ceoPayM, execSalaryM, postsByStage, course, courseByStage } } = w.pack.params;
+  const { stage } = c;
+  const sector = sectorById(w.pack, c.sectorId);
+  const recent = c.history.slice(-BURN_MONTHS);
+  const revenueM = recent.length === 0 ? c.revenueM : recent.reduce((sum, { revenue }) => sum + revenue, 0) / recent.length;
+  const overhead = p.overheadM[stage] * (1 + p.capitalOverhead * sector.capitalIntensity);
+  const staff = wantedStaff(w, { ...c, revenueM }, sector) * p.employeeCostM;
+  const variable = revenueM * (1 - sector.margin) * (1 - p.payrollShare);
+  return Math.round((overhead + staff + variable) * course[courseByStage[stage]].costs + ceoPayM[stage] + postsByStage[stage] * execSalaryM[stage]);
+}
+
+/**
+ * What investors take a company valued for its idea to spend in a month: as much as in the last three closed, and no more than such ones usually do.
+ * What its founder saves by leading it is put back (`leanPart`): it ends when that money comes in. The months left are counted without.
+ */
+export function askCostsM(w: World, c: Company): Cents {
+  const recent = c.history.slice(-BURN_MONTHS);
+  const spent = recent.length === 0 ? c.costsM : recent.reduce((sum, { revenue, profit }) => sum + revenue - profit, 0) / recent.length;
+  const pay = Math.min(spent, teamPayM(w, c));
+  return Math.round(Math.min(pay + (spent - pay) / leanPart(w, c), usualCostsM(w, c)));
+}
+
+/** For how many months the money of a company valued for its idea still lasts, if for too many to ask investors for more (Infinity if it loses nothing); null if it may ask. */
+export function moneyLasts(w: World, c: Company): number | null {
+  if (!isByIdea(w, c)) return null;
+  const months = monthsOfCash(w, c);
+  return months < w.pack.params.founder.idea.rounds.askBelowMonths ? null : months;
+}
+
+/** Whether investors believe in the idea today, however much money it still has. */
+export const isBelievedIn = (w: World, c: Company): boolean => hasBackers(w, c) && askCostsM(w, c) > 0;
+
+/** What a company valued for its idea can ask of investors today: the most money, and between which prices of a share. */
+export interface IdeaRound {
+  target: Cents;
+  price: [Cents, Cents];
+  /** What the prices for less money hang on (`priceLimits`). */
+  byAmount: PriceByAmount;
+}
+
+/** What the price of its shares hangs on, if investors take it for that much before their money comes in. */
+function priceByAmount(w: World, c: Company, before: Cents): PriceByAmount {
+  const { partMost } = w.pack.params.founder.idea.rounds;
+  const newMost = Math.floor((c.sharesOutstanding * partMost) / (1 - partMost));
+  return { least: 1, before, shares: c.sharesOutstanding, newMost, partMost };
+}
+
+/**
+ * The round of a company valued for its idea, which would like that much; null if nobody would put money in it, if what it has still lasts
+ * (`moneyLasts`), or if it is valued as any other (`isByIdea`). At the lowest price, and at the most money, the new shares are still no more than `rounds.partMost` of the company
+ * (`firstMoney`); the highest is what the company counts for before the money comes in.
+ */
+export function ideaRound(w: World, c: Company, wanted: Cents): IdeaRound | null {
+  if (!isByIdea(w, c) || moneyLasts(w, c) !== null) return null;
+  const money = firstMoney(w, c, wanted, trueValuation(w, c), askCostsM(w, c));
+  if (money === null) return null;
+  const byAmount = priceByAmount(w, c, money.before);
+  const { newMost } = byAmount;
+  const most = Math.max(1, Math.floor(money.before / c.sharesOutstanding));
+  const target = Math.min(money.target, most * newMost);
+  if (target < leastTarget(w)) return null;
+  return { target, price: priceLimits({ minPrice: 1, maxPrice: most, byAmount }, target), byAmount };
+}
+
+/**
+ * Why the round of a company valued for its idea cannot open today as it was confirmed; null if it can. Investors stand by what they took it
+ * for on the day it was asked for (`counted`): its costs change a little every month.
+ */
+function notAsConfirmed(w: World, c: Company, targetAmount: Cents, pricePerShare: Cents, counted: Cents): NotOpened | null {
+  const money = firstMoney(w, c, targetAmount, trueValuation(w, c), askCostsM(w, c));
+  if (money === null) return isBelievedIn(w, c) ? 'less' : 'nobody';
+  if (money.target < targetAmount) return 'less';
+  const [low, high] = priceLimits({ minPrice: 1, maxPrice: 1, byAmount: priceByAmount(w, c, Math.max(counted, money.before)) }, targetAmount);
+  return pricePerShare < low || pricePerShare > high ? 'price' : null;
+}
+
+/** Tells who said yes to a round that it does not open. Only where nobody would come are they not asked again for a while. */
+function tellNotOpened(w: World, c: Company, targetAmount: Cents, why: NotOpened): null {
+  if (why === 'nobody') c.lastFailedRoundDay = w.day;
+  const data = { name: c.name, label: roundLabel(c.roundsClosed), targetAmount, why };
+  addNews(w, { kind: 'roundFailed', companyId: c.id, personId: null, data }, concernsPlayer(w, c.id, c.ceoId));
+  return null;
+}
+
+function tellNotNeeded(w: World, c: Company, targetAmount: Cents): null {
+  addNews(w, { kind: 'capitalNotNeeded', companyId: c.id, personId: null, data: { name: c.name, targetAmount } }, concernsPlayer(w, c.id, c.ceoId));
+  return null;
+}
+
+/**
+ * Opens the round that the company has decided on. With a price that was confirmed (`asked`), when the shares were so many (`ofShares`) and the company counted for that much (`counted`), it
+ * opens at that price and for that much, or not at all: null then, and it is told why. One valued for its idea, with no price confirmed,
+ * asks for what investors would put in today at the most they would pay.
+ */
+export function openDecidedRound(w: World, c: Company, targetAmount: Cents, asked?: Cents, ofShares?: number, counted: Cents = 0): Round | null {
+  if (isClosing(w, c.id)) return tellNotOpened(w, c, targetAmount, 'closing');
+  if (ofShares !== undefined && ofShares !== c.sharesOutstanding) return tellNotOpened(w, c, targetAmount, 'shares');
+  if (!isByIdea(w, c)) return openRound(w, c.id, targetAmount, asked);
+  if (moneyLasts(w, c) !== null && isBelievedIn(w, c)) return tellNotNeeded(w, c, targetAmount);
+  if (asked === undefined) {
+    const round = ideaRound(w, c, targetAmount);
+    return round === null ? tellNotOpened(w, c, targetAmount, 'nobody') : openRound(w, c.id, round.target, round.price[1]);
+  }
+  const why = notAsConfirmed(w, c, targetAmount, asked, counted);
+  return why === null ? openRound(w, c.id, targetAmount, asked) : tellNotOpened(w, c, targetAmount, why);
+}
+
+/** Withdraws what a company valued for its idea has asked its shareholders, or its board, once its money is enough again. True if there was anything. Only who may know of it is told. */
+export function withdrawNeedless(w: World, c: Company): boolean {
+  const asks = (m: Motion) => m.kind === 'capitalIncrease' && m.status !== 'rejected';
+  const needless = pendingMotions(w, c.id).filter(asks);
+  if (needless.length === 0 || moneyLasts(w, c) === null) return false;
+  voidLapsed(w, c, 'notNeeded', asks);
+  for (const m of needless) if (mayBeTold(w, m)) tellNotNeeded(w, c, m.payload.targetAmount!);
+  return true;
 }
 
 /**
@@ -181,9 +365,9 @@ function reportRound(
   round: Round,
   kind: 'roundOpened' | 'roundClosed' | 'roundFailed',
 ): void {
-  const { id: roundId, label, targetAmount, raised } = round;
+  const { id: roundId, label, targetAmount, raised, over } = round;
   const amount: Record<string, Cents> = kind === 'roundClosed' ? { raised } : { targetAmount };
-  const data = { name: company.name, roundId, label, ...amount };
+  const data = { name: company.name, roundId, label, ...amount, ...(kind === 'roundFailed' && over !== undefined && { over }) };
   // Whoever subscribed wants to know, even without a share.
   const subscribed = w.playerId !== null && round.commitments[w.playerId] !== undefined;
   const aboutPlayer = subscribed || concernsPlayer(w, company.id, null);
@@ -214,6 +398,16 @@ const withinProRata = (w: World, round: Round, holderId: Id, amount: Cents): boo
   amount > 0 && amount <= proRataOf(w, round, holderId);
 
 /**
+ * Whether the round, of a company the player founded, sells a share for less than they think it goes for, and `holderId` is the player or
+ * somebody in their hands: beyond their own part they would take from the others what the price leaves out.
+ */
+export function isCheapForFounder(w: World, round: Round, holderId: Id): boolean {
+  const { playerId } = w;
+  if (playerId === null || foundedOf(w, round.companyId) === null || !isInOwnHands(w, playerId, holderId)) return false;
+  return round.pricePerShare * companyOf(w, round.companyId).sharesOutstanding < aiEstimateValue(w, playerId, round.companyId);
+}
+
+/**
  * Puts cash in escrow for the round, in place of any earlier commitment by the same holder.
  * Shareholders may go below the minimum ticket as long as they stay within their pro-rata.
  */
@@ -222,10 +416,13 @@ export function commit(
   roundId: Id,
   holderId: Id,
   amount: Cents,
-): 'ok' | 'belowMinTicket' | 'insufficientCash' | 'roundClosed' {
+): 'ok' | 'belowMinTicket' | 'insufficientCash' | 'roundClosed' | 'notAllowed' | 'cheapForFounder' {
   const round = roundOf(w, roundId);
   if (!Number.isSafeInteger(amount)) throw new RangeError(`commit: invalid amount ${amount}`);
   if (round.status !== 'open') return 'roundClosed';
+  // Their relatives and their companies do not pay the player's idea more than it is worth; the player may, with money of their own.
+  if (holderId !== w.playerId && isByIdea(w, companyOf(w, round.companyId)) && isInOwnHands(w, w.playerId!, holderId)) return 'notAllowed';
+  if (amount > proRataOf(w, round, holderId) && isCheapForFounder(w, round, holderId)) return 'cheapForFounder';
   if (amount < round.minTicket && !withinProRata(w, round, holderId, amount)) {
     return 'belowMinTicket';
   }
@@ -338,10 +535,14 @@ function closeRound(w: World, round: Round): SeatWon | null {
     transfer(w, ESCROW, company.id, paid, 'investment');
     transfer(w, ESCROW, holderId, amount - paid, 'refund');
     onPlayerPurchase(w, holderId, company.id, paid);
+    putIn(w, company.id, holderId, paid);
     if (won > 0) issueShares(w, company.id, holderId, won);
+    notePaid(w, company.id, holderId, won, paid);
     round.raised += paid;
+    if (won > 0 && holderId !== w.playerId) endLean(w, company.id);
   }
   round.status = 'closed';
+  noteRoundPrice(w, company, round.pricePerShare);
   company.roundsClosed += 1;
   recordStory(w, company.id, 'round', { label: round.label });
   reportRound(w, company, round, 'roundClosed');
@@ -467,8 +668,10 @@ export function stepRoundsDay(
       }
       known ??= trueValuation(w, company);
       fame ??= leadFame(w, company);
-      const ticket = chooseTicket(w, profile, round, choosiness, known, fame);
-      if (ticket === null || commit(w, round.id, profile.holderId, ticket) !== 'ok') continue;
+      const wanted = chooseTicket(w, profile, round, choosiness, known, fame);
+      if (wanted === null) continue;
+      const ticket = isCheapForFounder(w, round, profile.holderId) ? Math.min(wanted, proRataOf(w, round, profile.holderId)) : wanted;
+      if (ticket === 0 || commit(w, round.id, profile.holderId, ticket) !== 'ok') continue;
       full = null;
       // A fund that puts money in wants a say, if it turns out to lead the round; an angel does not
       // ask, nor does a fund for a stake too small to be worth a seat.

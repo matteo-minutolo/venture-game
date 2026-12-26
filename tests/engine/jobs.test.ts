@@ -2,7 +2,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { seatOf, syncBoard } from '../../src/engine/board';
 import { addMonths, dayFromIso, isoFromDay, quarterStart } from '../../src/engine/calendar';
-import { boundUntil } from '../../src/engine/careers';
+import { boundUntil, daysWorked } from '../../src/engine/careers';
 import { issueShares, multiplyShares, transferShares } from '../../src/engine/captable';
 import { applyCommand } from '../../src/engine/commands';
 import { fameOf } from '../../src/engine/fame';
@@ -13,6 +13,7 @@ import { settleShortfall } from '../../src/engine/insolvency';
 import { checkInvariants } from '../../src/engine/invariants';
 import {
   applicationBlock, checkJobs, heldForOffer, incomeM, jobPreview, moneySeen, offerSeats, resignPreview, seatFeeM, seatFeesM, stepJobsDay, stepJobsMonth, succession, tidyJobs,
+  hasWorked,
 } from '../../src/engine/jobs';
 import { estimate } from '../../src/engine/knowledge';
 import { balance, totalCash, transfer } from '../../src/engine/ledger';
@@ -296,15 +297,29 @@ describe('the head of a company', () => {
     expect(applicationBlock(w, player, ceo(c))).toBe('cooldown');
   });
 
-  it('is offered to somebody from outside only if they have worked at the top of a company', () => {
+  it('is offered to somebody from outside only if they have worked at the top of a company, for a year in all', () => {
     const { w, c, player } = world();
     w.pack.params.jobs.offersPerYear = 1_000;
     expect(succession(w, c, 'retired')).toBe(false);
     const other = company(w);
     empty(w, other, 'finance');
     hireExec(w, other, 'finance', player, false);
+    w.day += 364;
+    expect([hasWorked(w), succession(structuredClone(w), c, 'retired')]).toEqual([false, false]);
     vacate(w, other, 'finance', 'resigned');
-    expect(succession(w, c, 'retired')).toBe(true);
+    // Another beside it on the same days adds none; the days after, in any post, do, today's included.
+    hireExec(w, other, 'finance', player, false);
+    expect(hasWorked(w)).toBe(false);
+    expect(JSON.stringify(deserialize(serialize(w)))).toBe(JSON.stringify(w));
+    w.day += 1;
+    expect(hasWorked(w)).toBe(true);
+    vacate(w, other, 'finance', 'resigned');
+    expect(daysWorked(w)).toBe(365);
+    const months = Array.from({ length: 12 }, (_, month) => { const v = structuredClone(w); v.day = addMonths(w.day, month); return succession(v, v.companies[c.id]!, 'retired'); });
+    expect(months).toContain(true);
+    // A game of before says it by the career of the player, as far as it is remembered.
+    delete w.player!.worked;
+    expect(daysWorked(w)).toBe((w.careers[player] ?? []).reduce((sum, { from, to }) => sum + to - from, 0));
   });
 
   it('is offered to somebody from outside only by a company that has begun, and earns or has money for a year', () => {
@@ -314,6 +329,7 @@ describe('the head of a company', () => {
       const other = company(w);
       empty(w, other, 'finance');
       hireExec(w, other, 'finance', player, false);
+      w.day += 365;
       vacate(w, other, 'finance', 'resigned');
       if (months !== null) {
         for (const point of c.history) point.profit = -500_000_00;
@@ -762,7 +778,7 @@ describe('leaving', () => {
     it('are not sold nor offered for a year; the others are free', () => {
       const { w, c, player, given } = withShares();
       const until = w.day + 365;
-      expect(lockedShares(w, c)).toEqual({ shares: given, until });
+      expect(lockedShares(w, c)).toEqual({ why: 'post', shares: given, until });
       expect(applyCommand(w, list(c, given + 1))).toEqual(no('sharesLocked'));
       expect(applyCommand(w, list(c, 2 * given + 1))).toEqual(no('insufficientShares'));
       const buyer = mkPerson(w).id;
@@ -791,7 +807,7 @@ describe('leaving', () => {
 
     it('are said to be locked wherever the player reads of them', () => {
       const { w, c, player, given } = withShares();
-      const locked = { shares: given, untilIso: isoFromDay(w.day + 365) };
+      const locked = { why: 'post', shares: given, untilIso: isoFromDay(w.day + 365) };
       expect(portfolioView(w, player).find(({ companyId }) => companyId === c.id)!.locked).toEqual(locked);
       expect(companyView(w, player, c.id)!.position!.locked).toEqual(locked);
       const offered = world();

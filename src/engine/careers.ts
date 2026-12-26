@@ -5,6 +5,7 @@
  * rules on who has just left a post read it: they are still bound by it (`mayTrade`, `seatBackFrom`).
  */
 import { nextQuarterStart } from './calendar';
+import { foundedOf } from './founded';
 import type { Company, Day, Id, PastPost, Role, World } from './types';
 
 /** Posts kept for each person: beyond them, the least important goes first. */
@@ -44,9 +45,40 @@ export function eachOnce(posts: readonly PastPost[]): PastPost[] {
 /** Whether a post there is noted when somebody leaves it, and so goes on binding them, even if no setback waited for them. */
 export const isNoted = (w: World, c: Company): boolean => isMajor(c) || w.player?.everHeld[c.id] !== undefined;
 
+/** Whether it is, or was to its end, an idea or a seed of the player's own: anybody can name themselves the head of one, for a day. */
+export function isNewborn(w: World, companyId: Id): boolean {
+  const founded = foundedOf(w, companyId);
+  return founded !== null && founded.grown !== true;
+}
+
+const isWork = (w: World, { kind, companyId }: Pick<PastPost, 'kind' | 'companyId'>) => (kind === 'ceo' || kind === 'cLevel') && !isNewborn(w, companyId);
+
+/** The same days, each once, in order. */
+function merged(stretches: readonly [Day, Day][]): [Day, Day][] {
+  const all: [Day, Day][] = [];
+  for (const [from, to] of [...stretches].sort((a, b) => a[0] - b[0] || a[1] - b[1])) {
+    const last = all.at(-1);
+    if (last !== undefined && from <= last[1]) last[1] = Math.max(last[1], to);
+    else all.push([from, to]);
+  }
+  return all;
+}
+
+/** In the posts of the player that have ended; of a game of before, those that their career remembers. */
+const workedBefore = (w: World): [Day, Day][] =>
+  w.player?.worked ?? merged((w.careers[w.playerId!] ?? []).filter((post) => isWork(w, post)).map(({ from, to }) => [from, to]));
+
+/** For how many days in all the player has led a company, or an area of one, today's posts included. One they founded counts from when it has grown. */
+export function daysWorked(w: World): number {
+  if (w.playerId === null) return 0;
+  const today = (w.roles[w.playerId] ?? []).filter((role) => isWork(w, role)).map(({ sinceDay }): [Day, Day] => [sinceDay, w.day]);
+  return merged([...workedBefore(w), ...today]).reduce((sum, [from, to]) => sum + to - from, 0);
+}
+
 /** Notes a post that ends today. Of whoever has died everything was written down on their day (see memory.ts). */
 export function noteCareer(w: World, role: Role, c: Company): void {
   if (w.persons[role.personId]?.deathDay !== null) return;
+  if (role.personId === w.playerId && w.player !== null && isWork(w, role)) w.player.worked = merged([...workedBefore(w), [role.sinceDay, w.day]]);
   const post = postOf(role, c, w.day);
   // Setbacks wait for the player alone; the card is closed only after this (see `tidySetbacks`).
   const card = role.personId === w.playerId ? Object.values(w.setbacks).find(({ companyId }) => companyId === c.id) : undefined;

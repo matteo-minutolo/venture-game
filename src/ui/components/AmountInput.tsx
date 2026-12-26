@@ -15,6 +15,8 @@ interface Props {
   check?(value: number): string | null;
   /** What the field holds at first; nothing if left out. */
   initial?: number;
+  /** The same as text, just as it was written: in place of `initial`. */
+  initialText?: string;
   /** The text of a button that writes the largest amount. */
   fillAll?: string;
   /** Something to compare the amount with, beside the label. */
@@ -23,12 +25,14 @@ interface Props {
   echo?(value: number): string;
   /** Told each time the amount changes; null while it is missing or refused. */
   onValid(value: number | null): void;
+  /** Told each time what is written changes, right or wrong. */
+  onText?(text: string): void;
 }
 
 export function AmountInput(props: Props) {
-  const { label, unit = 'money', available, tooMuch, check, initial, fillAll, hint, echo, onValid } = props;
+  const { label, unit = 'money', available, tooMuch, check, initial, initialText, fillAll, hint, echo, onValid, onText } = props;
   const id = useId();
-  const [text, setText] = useState(initial === undefined ? '' : fmtNumber(initial));
+  const [text, setText] = useState(initialText ?? (initial === undefined ? '' : fmtNumber(initial)));
   const isMoney = unit === 'money';
 
   const parsed = isMoney ? parseAmount(text) : parseCount(text);
@@ -42,6 +46,7 @@ export function AmountInput(props: Props) {
   const valid = problem === null ? parsed : null;
   // Only when the amount changes: the function may be a new one at every render.
   useEffect(() => onValid(valid), [valid]);
+  useEffect(() => onText?.(text), [text]);
 
   const write = echo ?? (isMoney ? fmtExactMoney : fmtNumber);
   return (

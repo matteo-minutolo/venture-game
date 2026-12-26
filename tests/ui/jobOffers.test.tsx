@@ -494,6 +494,15 @@ describe('what is told while the days pass', () => {
     expect(useStore.getState().speed).toBe(0);
   });
 
+  test('somebody they had chosen, sent away by the company, is told of with what to do about it, and stops no time', async () => {
+    const w = await play();
+    await tick(w, false, [{ kind: 'execLet', people: [{ companyId: 20, companyName: 'Alfa', personName: 'Lia Sala', area: 'product', how: 'laidOff' }] }]);
+    expect(told()[0]).toContain('Alfa ha mandato via da sola Lia Sala, che avevi scelto tu per seguire il prodotto: in cassa restano pochi soldi. Se vuoi decidere sempre tu, nella pagina dell’azienda togli la spunta');
+    expect(told()[0]).not.toContain('in pausa');
+    fireEvent.click(within(screen.getByTestId('work-notice')).getByRole('link', { name: 'Vai all’azienda' }));
+    expect(told()).toEqual([]);
+  });
+
   test('a setback stops time and leads to the decisions', async () => {
     const w = await play();
     await tick(w, true, [{ kind: 'setback', setbacks: [{ setbackId: 7, companyId: 20, companyName: 'Alfa' }] }],
@@ -520,6 +529,25 @@ describe('what is told while the days pass', () => {
     // What is dealt with elsewhere is still told.
     expect(said(screen.getByTestId('offer-notice'))).toContain('Delta ti offre un incarico');
     expect(screen.queryByTestId('pause-notice')).toBeNull();
+  });
+
+  test('in one line too it says what was lost, and which company is below zero', async () => {
+    const w = await play();
+    const cash = (companyId: number, companyName: string) => ({ companyId, companyName, delegated: false });
+    await tick(w, true, [
+      { kind: 'shortOfCash', companies: [cash(20, 'Alfa'), { ...cash(30, 'Beta'), red: { needs: null, dueIso: '2027-02-01', failsIso: '2027-04-01' } }] },
+      { kind: 'failed', companies: [{ companyId: 40, companyName: 'Gamma', founded: true, lost: 70_000_00 }] },
+    ]);
+    expect(said(screen.getByTestId('pause-notice')).replaceAll('\u00a0', ' '))
+      .toContain('Gamma è fallita (hai perso € 70.000), Beta con la cassa sotto zero e Alfa con pochi soldi.');
+  });
+
+  test('that a company was short of cash is no longer said once they have put their own money in it', async () => {
+    const w = await play();
+    await tick(w, true, [{ kind: 'shortOfCash', companies: [{ companyId: 20, companyName: 'Alfa', delegated: true, yourVote: true, founder: true }] }]);
+    expect(screen.getByTestId('work-notice')).toBeTruthy();
+    await act(() => useStore.getState().run({ c: 'addOwnMoney', companyId: 20, amount: 50_000_00 }));
+    expect(screen.queryByTestId('work-notice')).toBeNull();
   });
 
   test('the one line is closed at once, and time goes on', async () => {
@@ -577,12 +605,24 @@ describe('what is told while the days pass', () => {
   test('a company they lead that is short of cash is told, and leads there', async () => {
     const w = await play();
     await tick(w, false, [{ kind: 'shortOfCash', companies: [{ companyId: 20, companyName: 'Alfa', delegated: false }] }], HEADER);
-    expect(told()[0]).toContain('Alfa ha soldi per meno di sei mesi, e hai deciso tu');
+    expect(told()[0]).toContain('Alfa ha soldi per meno di sei mesi, e non cercherà capitale da sola');
     fireEvent.click(screen.getByRole('link', { name: 'Vai all’azienda' }));
     expect(useStore.getState()).toMatchObject({ screen: 'company', params: { companyId: 20 } });
     expect(told()).toEqual([]);
     await tick(w, false, [{ kind: 'shortOfCash', companies: [{ companyId: 20, companyName: 'Alfa', delegated: true }] }], HEADER);
     expect(told()[0]).toContain('cercherà capitale da sola');
+  });
+
+  test.each([
+    [{ delegated: true, founder: true }, 'cercherà capitale da sola.'],
+    [{ delegated: false, founder: true }, 'nessuno sta cercando capitale.'],
+    [{ delegated: true, founder: true, yourVote: true }, 'il tuo voto decide.'],
+    [{ delegated: true, yourVote: true, nobody: true }, 'oggi nessun investitore ne metterebbe altri.'],
+  ] as const)('of a company they founded it says what is being done, and that they may put in their own: %o', async (what, words) => {
+    const w = await play();
+    await tick(w, false, [{ kind: 'shortOfCash', companies: [{ companyId: 20, companyName: 'Alfa', ...what }] }], HEADER);
+    expect(told()[0]).toContain(`${words} Finché è piccola, e hai più di metà delle azioni, puoi metterne altri tu dalla sua pagina.`);
+    expect(told()[0]).not.toContain('pensaci adesso');
   });
 
   test('a yes and a company short of cash stop time too, and are named together', async () => {

@@ -6,16 +6,17 @@ import { rawFittizioIt, rawFittizioItProfiles } from '../datapacks/fittizio-it';
 import { loadDataPack, loadProfileContent } from '../engine/datapack';
 import type { DataPack, ProfileContent } from '../engine/datapack';
 import { isoFromDay } from '../engine/calendar';
+import { monthsOfMoney, nameProblem } from '../engine/founding';
 import { addPlayer, applyCommand } from '../engine/player';
 import { profileView } from '../engine/profile';
 import { deserialize, problemsInSave, SaveError, serialize, serializeDamaged } from '../engine/save';
 import { advanceDay } from '../engine/tick';
 import { WORLD } from '../engine/types';
-import type { ExecArea, Id, NewsKind, PostRef, World } from '../engine/types';
+import type { Cents, ExecArea, Id, NewsKind, PostRef, World } from '../engine/types';
 import type { BoardPreviewChange, CompanyFilter, CompanySort, OpenPostFilter } from '../engine/viewTypes';
 import {
-  boardPreviewView, characterView, companiesView, companyView, dealsView, decisionsView, fameRankingView, headerView, identitiesView,
-  marksView, newsView, overviewView, personView, portfolioView, purchaseTargetsView, rankingsView, rulesView, sectorsView,
+  boardPreviewView, characterView, companiesView, companyView, dealsView, decisionsView, fameRankingView, foundingView, headerView,
+  identitiesView, leadersView, marksView, newsView, overviewView, personView, portfolioView, purchaseTargetsView, rankingsView, rulesView, sectorsView,
 } from '../engine/views';
 import { candidatesView, careerView, jobPreviewView, openPostsView } from '../engine/views/career';
 import { createWorld } from '../engine/worldgen';
@@ -78,6 +79,10 @@ const QUERIES: Record<string, Query> = {
   openPosts: (w, obs, [filter]) => openPostsView(w, obs, (filter ?? null) as OpenPostFilter),
   jobPreview: (w, obs, [post]) => jobPreviewView(w, obs, post as PostRef),
   candidates: (w, obs, [companyId, post]) => candidatesView(w, obs, companyId as Id, post as ExecArea | 'ceo' | 'director'),
+  founding: (w, obs) => foundingView(w, obs),
+  leaders: (w, obs, [sectorId]) => leadersView(w, obs, sectorId as string),
+  moneyMonths: (w, _obs, [sectorId, capital, payM]) => monthsOfMoney(w, sectorId as string, capital as Cents, payM as Cents | null),
+  nameProblem: (w, _obs, [name]) => nameProblem(w, name as string),
 };
 
 /** Empty if the day is not a day. */

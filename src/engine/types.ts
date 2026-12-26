@@ -12,6 +12,9 @@ export type Day = number;
 /** Integer amount of money, in cents. */
 export type Cents = number;
 
+/** The version of a saved world: raised when its shape changes, with a step for the saves of before (see save.ts). */
+export const SAVE_VERSION = 10;
+
 /** Special accounts; the first free id is 10. */
 export const WORLD = 0, PUBLIC = 1, ESCROW = 2;
 
@@ -151,6 +154,8 @@ export interface Exec {
   personId: Id;
   sinceDay: Day;
   salaryM: Cents;
+  /** The player, who led the company, chose them. */
+  chosen?: true;
 }
 
 /** A seat on a board, and who sits there. */
@@ -269,6 +274,10 @@ export interface Company {
   roundsClosed: number;
   /** When its latest funding round failed. */
   lastFailedRoundDay: Day | null;
+  /** When an increase was last voted down, or came to nothing: only of the companies held to it (`isPlayersCare`). */
+  lastRefusedRoundDay?: Day;
+  /** While it is below zero, the vote on new capital that has already kept it from failing: there is one. */
+  savedByVote?: Id;
   seekingSaleUntil: Day | null;
   /** Its motions still awaiting an outcome, ascending (kept by governance.ts). */
   pendingMotionIds: Id[];
@@ -394,18 +403,21 @@ export const POWERS: readonly Power[] = [
  * Why they may not: no post there, or one of another area; the board decides it and they are not
  * the one to ask; it waits for an answer already; the last one was too lately; the company has not the
  * cash, or no profit; they would deal with themself; the company is not ready for it; the figure is
- * beyond what is allowed; the company is in decline, and buys nobody.
+ * beyond what is allowed; the company is in decline, and buys nobody; it is still an idea, and its money lasts too long for investors to listen.
  */
 export type PowerBlock =
   | 'noPost' | 'otherArea' | 'boardDecides' | 'pending' | 'cooldown' | 'noCash' | 'noProfit' | 'conflict' | 'notReady' | 'outOfRange'
-  | 'inDecline';
+  | 'inDecline' | 'moneyLasts' | 'hireMonths' | 'idea' | 'closing';
 
 /**
  * Why a motion came to nothing: the company was sold or ended, or changed hands; the
  * CEO it was about had gone; whoever it named for a seat or for the chair could not
  * take it; nobody sat on the board any more.
  */
-export type VoidWhy = 'companyEnded' | 'ceoChanged' | 'candidateGone' | 'boardEmpty';
+export type VoidWhy = 'companyEnded' | 'ceoChanged' | 'candidateGone' | 'boardEmpty' | 'notNeeded' | 'raising' | 'cashChanged';
+
+/** Why a round that was decided does not open: nobody would come, they would put in less, they would not pay that price, the shares are no longer as many, or closing the company is being voted on. */
+export type NotOpened = 'nobody' | 'less' | 'price' | 'shares' | 'closing';
 
 /** A vote of the shareholders or of the board (kept by governance.ts). */
 export interface Motion {
@@ -476,11 +488,11 @@ export type ProposableKind = Extract<
  * it and it waits for a meeting, one was rejected, the CEO changed
  * or a dividend was approved too recently, there is no profit to pay out, there is one but
  * paying it would leave less cash than the reserve, or the company is being sold, listed or
- * financed at a price that counts on the cash it has.
+ * financed at a price that counts on the cash it has; or it is still an idea, which nobody buys whole.
  */
 export type ProposalBlock =
   | 'ended' | 'belowThreshold' | 'alreadyOpen' | 'alreadyAsked' | 'cooldown' | 'noProfit' | 'cashBelowReserve'
-  | 'dealPending';
+  | 'dealPending' | 'idea';
 
 /**
  * Why a shareholder may not ask the board for a course now: the stake is too small, no
@@ -536,7 +548,11 @@ export interface Round {
    * Absent otherwise. Who asked is in `payload.askedBy` of the motion, if others had to vote.
    */
   askedBelow?: Id;
+  /** Asked by the player for more money than such a company usually asks for, at a price above all their estimate, or both, by what they knew that day. Absent otherwise. */
+  over?: RoundOver;
 }
+
+export type RoundOver = 'amount' | 'price' | 'both';
 
 export interface Tombstone {
   id: Id;
@@ -557,6 +573,8 @@ export type NewsKind =
   | 'bidReceived' | 'doubled' | 'sectorPhase'
   | 'execHired' | 'execLeft' | 'courseChanged' | 'chairElected' | 'seatChanged'
   | 'playerYear' | 'split' | 'challenged' | 'overtaken' | 'heldOff'
+  /** New capital that was being decided on is withdrawn, as the money is enough again. */
+  | 'capitalNotNeeded'
   /**
    * About the working life of the player, and of nobody else; the last two are of a company they lead: that it has cash
    * for less than six months, and how a purchase ended that they had asked for or knew of (also from its board).
@@ -685,8 +703,60 @@ export interface Bid {
   expiresDay: Day;
 }
 
+/**
+ * A logo as a save holds it: short lists (see `src/logos/v2/save.ts`, which writes them and reads them back).
+ * The engine knows no drawing: it only keeps what has this shape (see logoShape.ts).
+ */
+export type SavedShape = [version: number, style: string, width: number, colours: string, elements: unknown[][]];
+
+/** A company founded by the player, alive or not, and all that is kept of it for that reason (see founding.ts). */
+export interface FoundedCompany {
+  /** What founding it cost, gone at once and no part of what the shares were paid. Absent in games of before. */
+  cost?: Cents;
+  id: Id;
+  day: Day;
+  sectorId: string;
+  /** The logo they have given it; absent for the automatic one. It outlives the company, as its mark does. */
+  logo?: SavedShape;
+  /** Shares of theirs that they keep for the executives still to come; absent if none. */
+  pool?: number;
+  /**
+   * Whom they chose to lead it and what they promised, absent if they led it themself. The pay holds as long as that
+   * person leads the company; `sharesDue` are theirs from the day after the founding, and gone from here once given.
+   */
+  lead?: { personId: Id; payM: Cents; sharesDue?: number };
+  /** What shareholders have paid into it, less the costs of founding it: see `putIn` in ideaWorth.ts. */
+  paidIn: Cents;
+  /** How much of that was the player's, and what they have had from who bought their shares while it was valued for its idea. */
+  own: Cents;
+  taken: Cents;
+  /** How much of what was paid in has been spent on the work: see `noteWork` there. */
+  worked: Cents;
+  /**
+   * Who else has paid for shares of it, in a round or to the player, and still has them: how many and what for. What they were given, or
+   * have from who was given it, is not here. Absent if nobody.
+   */
+  payers?: Record<Id, { shares: number; paid: Cents }>;
+  /** The player, who does not lead it, has been told that its money is about to end, and it still is. */
+  toldOfCash?: true;
+  /**
+   * The player has led it since they founded it, it is still an idea, and nobody else has put money in it: it spends less (`leanPart`).
+   * Once gone it never comes back.
+   */
+  lean?: true;
+  /** What a share cost in the last round it closed; absent if none, and once it has grown. */
+  roundPrice?: Cents;
+  /** It has been more than a seed: whatever became of it then, it was not left small. */
+  grown?: true;
+}
+
 /** What only the player has; their cash and shares are kept like everyone's. */
 export interface PlayerState {
+  /**
+   * The stretches of days in which they led a company, or an area of one, in posts that have ended: in order, and apart. Not of their own
+   * that have not grown. Absent if there are none, and in games of before until a post ends: their career says it (`daysWorked`).
+   */
+  worked?: [Day, Day][];
   /** Index into `Params.lifestyles`. */
   lifestyle: 0 | 1 | 2;
   salaryM: Cents;
@@ -726,6 +796,12 @@ export interface PlayerState {
   applications: Record<Id, Application>;
   /** By company led: what it still does by itself. With no entry, everything (kept by mandate.ts). */
   delegated: Record<Id, Delegation>;
+  /** Those of their companies that were below zero when the day ended, ascending, and of which they have been told (red.ts); absent if none. */
+  inRed?: Id[];
+  /** The companies they have founded, by id; absent until the first (kept by founding.ts). */
+  founded?: Record<Id, FoundedCompany>;
+  /** Who has bought, in that year, shares of a company of theirs still valued for its idea; see ideaWorth.ts. */
+  earlyBuyers?: { year: number; ids: Id[] };
 }
 
 /** A larger world would take minutes for a day; those of the game are of 1, and the tests go up to 25. */
@@ -880,6 +956,28 @@ export type SetbackCommand =
   /** How much a company that may be overtaken spends against it: nothing, something, or all it can. */
   | { c: 'answerChallenge'; companyId: Id; effort: 0 | 1 | 2 };
 
+/** Somebody who would lead a company to be founded, and what they ask for it. */
+export interface LeadOffer {
+  personId: Id;
+  /** Monthly, before tax. */
+  payM: Cents;
+  sharesPermille: number;
+}
+
+/** What the player does as the founder of a company (answered by founding.ts). */
+export type FoundingCommand =
+  /**
+   * `capital`: all that they put in, the cost of founding included. `lead`: who leads it, on the terms the player was
+   * shown (`termsChanged` if they are others by now); null for the player.
+   * `poolPermille`: thousandths of the company kept for its executives. `logo`: null for the automatic one.
+   */
+  | { c: 'foundCompany'; sectorId: string; name: string; capital: Cents; lead: LeadOffer | null; poolPermille: number; logo: SavedShape | null }
+  /** Of a company that is all theirs; where others hold shares it takes a vote (`proposeMotion`, `liquidation`). */
+  | { c: 'closeCompany'; companyId: Id }
+  | { c: 'setLogo'; companyId: Id; logo: SavedShape | null }
+  /** More money of their own in an idea or a seed of which they have more than half, for new shares at `addMoneyTerms`; the cents that do not make a share are not taken. */
+  | { c: 'addOwnMoney'; companyId: Id; amount: Cents };
+
 /** What the player asks the engine to do (see commands.ts). */
 export type Command =
   | { c: 'subscribeRound'; roundId: Id; amount: Cents; wantsSeat?: boolean }
@@ -906,9 +1004,13 @@ export type Command =
   | JobCommand
   | MandateCommand
   | SetbackCommand
+  | FoundingCommand
   | { c: 'setAutoPause'; on: boolean }
   | { c: 'setOfferPause'; on: boolean }
   | { c: 'setPauseThreshold'; stake: number };
+
+/** Why a founder may not put more money of their own in a company: they do not have more than half of it, it is a seed no more, or its other shareholders are voting. */
+export type AddMoneyBlock = 'notMajority' | 'hasGrown' | 'voteOpen';
 
 export type ErrorCode =
   | 'gameOver' | 'invalidAmount' | 'insufficientCash' | 'insufficientShares' | 'belowMinTicket'
@@ -916,10 +1018,18 @@ export type ErrorCode =
   | 'buyerShort' | 'insiderPeriod' | 'tooLate' | 'alreadyDeferred' | 'protected'
   /** The post asked for is somebody's, or kept for somebody. */
   | 'postTaken'
-  /** Shares that came with a post, and may not be sold yet. */
+  /** Shares that may not be sold yet: they came with a post, or are of a company just founded. */
   | 'sharesLocked'
   /** A company that they know somebody is about to offer to buy: nobody trades its shares on that. */
   | 'purchaseKnown'
+  /** Of founding: the name cannot be one, or is somebody's; too little money put in; who was to lead it would no longer come, or asks for something else. */
+  | 'invalidName' | 'nameTaken' | 'belowMinCapital' | 'candidateGone' | 'termsChanged'
+  | 'invalidLogo'
+  /** A company that raises capital, or decides on it, is not to be closed before that is over. */
+  | 'raising'
+  /** New shares of a company they founded, for less than they think a share is worth: they may take their own part, and no more. */
+  | 'cheapForFounder'
+  | AddMoneyBlock
   | PowerBlock;
 
 /**
@@ -947,4 +1057,5 @@ export interface TradingBlock {
 /** Why a director may not stand for Chair now: an election already waits for the board, or it refused them lately. */
 export type StandingBlock = 'alreadyOpen' | 'cooldown';
 
-export type CommandResult = { ok: true } | { ok: false; error: ErrorCode };
+/** `companyId`: the company just born, of `foundCompany` alone. */
+export type CommandResult = { ok: true; companyId?: Id } | { ok: false; error: ErrorCode };

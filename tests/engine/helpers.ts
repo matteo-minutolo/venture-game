@@ -1,6 +1,7 @@
 import { rawFittizioIt } from '../../src/datapacks/fittizio-it';
-import { dayFromIso } from '../../src/engine/calendar';
+import { dayFromIso, ymd } from '../../src/engine/calendar';
 import { unpackColumns } from '../../src/engine/columns';
+import { issueShares } from '../../src/engine/captable';
 import { loadDataPack } from '../../src/engine/datapack';
 import type { SetbackDef } from '../../src/engine/datapack';
 import { stepMotionsDay } from '../../src/engine/governance';
@@ -11,6 +12,7 @@ import { addRole } from '../../src/engine/roles';
 import { SAVE_VERSION } from '../../src/engine/save';
 import { stepRoundsDay } from '../../src/engine/rounds';
 import { addPlayer } from '../../src/engine/player';
+import { onPlayerPurchase } from '../../src/engine/playerBooks';
 import { appointCeo } from '../../src/engine/team';
 import { insertAscending } from '../../src/engine/util';
 import { newWorkId } from '../../src/engine/workIds';
@@ -362,4 +364,18 @@ export function addWork(w: World): Company {
   for (const application of [asked, refused]) player.applications[application.id] = application;
   player.delegated[led!.id] = { hiring: false, funding: true };
   return led!;
+}
+
+/** A company of the player's own, as if they had founded it today with somebody at its head and shares kept for executives. */
+export function addFounded(w: World): Company {
+  const player = w.playerId!;
+  const c = mkCompany(w, { stage: 'idea', ceoId: mkPerson(w).id });
+  issueShares(w, c.id, player, 10_000);
+  onPlayerPurchase(w, player, c.id, 47_500_00);
+  (w.player!.founded ??= {})[c.id] = {
+    id: c.id, day: w.day, sectorId: c.sectorId, logo: [2, 'linea', 100, 'ff0000', [['c', 50, 50, [1, 2]]]], pool: 1_000,
+    lead: { personId: c.ceoId, payM: 2_000_00, sharesDue: 500 }, paidIn: 47_500_00, own: 47_500_00, taken: 0, worked: 0,
+  };
+  w.player!.earlyBuyers = { year: ymd(w.day).y, ids: [mkPerson(w).id] };
+  return c;
 }

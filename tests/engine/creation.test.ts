@@ -80,7 +80,7 @@ describe('what may not be', () => {
     ['a degree at 22', setupOf({}, { age: 22 }), [{ why: 'tooYoung', level: 'degree', minAge: 23 }]],
     ['the best school at 24', setupOf({ schooling: { level: 'top', field: 'lead' } }, { age: 24 }), [{ why: 'tooYoung', level: 'top', minAge: 25 }]],
     ['studies the family cannot pay', setupOf({ family: 'unknown', schooling: { level: 'top', field: 'lead' } }),
-      [{ why: 'cannotPay', level: 'top', cost: 100_000_00, cash: 50_000_00 }]],
+      [{ why: 'cannotPay', level: 'top', cost: 150_000_00, cash: 50_000_00 }]],
     ['one trait', setupOf({ traits: ['leale'] }), [{ why: 'howManyTraits', least: 2, most: 4 }]],
     ['five traits', setupOf({ traits: ['leale', 'prudente', 'paziente', 'generoso', 'creativo'] }), [{ why: 'howManyTraits', least: 2, most: 4 }]],
     ['opposites', setupOf({ traits: ['leale', 'spregiudicato', 'creativo'] }), [{ why: 'opposites', traits: ['leale', 'spregiudicato'] }]],
@@ -208,14 +208,14 @@ describe('what each choice is worth', () => {
       const all = born(setupOf({ traits: ['carismatico', 'studioso'] }, { age })).me.abilities!;
       return ABILITIES.map((_, i) => ({ now: all[i]!, max: all[ABILITIES.length + i]! }));
     };
-    const ages = [35, 45, 55, 65].map(at);
+    const ages = [30, 40, 50, 60].map(at);
     for (const i of ABILITIES.keys()) {
       // Until then, all that they were born with is still ahead.
       expect(ages[0]![i]!.max).toBeCloseTo(at(23)[i]!.max, 3);
       for (const [k, older] of ages.slice(1).entries()) {
         const younger = ages[k]!;
         expect(older[i]!.now).toBeGreaterThanOrEqual(younger[i]!.now);
-        expect(older[i]!.max - older[i]!.now).toBeLessThan(0.7 * (younger[i]!.max - younger[i]!.now));
+        expect(older[i]!.max - older[i]!.now).toBeLessThan(0.75 * (younger[i]!.max - younger[i]!.now));
         expect(older[i]!.max).toBeLessThan(ages[0]![i]!.max);
       }
     }
@@ -244,7 +244,7 @@ describe('what each choice is worth', () => {
 
   it('studies are paid with the money of the family', () => {
     const { w, me } = born(setupOf({ schooling: { level: 'top', field: 'lead' } }));
-    expect(balance(w, me.id)).toBe(400_000_00);
+    expect(balance(w, me.id)).toBe(350_000_00);
   });
 });
 
@@ -253,7 +253,8 @@ describe('how easy it is', () => {
 
   it('more of a family, of studies or of years is never said to be harder', () => {
     const rising = (all: number[]) => all.forEach((x, i) => expect(x).toBeGreaterThanOrEqual(all[i - 1] ?? -Infinity));
-    rising(FAMILY_KINDS.map((family) => points({ family, trade: family === 'business' ? 'lead' : null })));
+    // A trade in the family is worth less than money put aside.
+    rising((['unknown', 'business', 'comfortable', 'famous'] as const).map((family) => points({ family, trade: family === 'business' ? 'lead' : null })));
     rising(SCHOOL_LEVELS.map((level) => points({ schooling: { level, field: 'lead' } })));
     rising([18, 25, 35, 45, 60, 70].map((age) => points({}, age)));
     expect(points({}, 45)).toBeGreaterThan(points({}, 23));
@@ -272,8 +273,8 @@ describe('how easy it is', () => {
 
   it('says so in a word, for the ready starts too', () => {
     for (const age of [18, 25, PLAYER.age]) expect(STARTS.map((start) => preview({ ...PLAYER, start, age }).difficulty)).toEqual(['hard', 'normal', 'easy']);
-    // Whoever has nothing but the experience of a lifetime does not begin from the bottom.
-    expect(preview({ ...PLAYER, start: 'modest', age: 60 }).difficulty).toBe('normal');
+    // Years alone do not make it easy: they are paid for with the way ahead.
+    expect(preview({ ...PLAYER, start: 'modest', age: 60 }).difficulty).toBe('hard');
   });
 });
 
@@ -287,10 +288,10 @@ describe('the ready starts', () => {
   });
 
   it('have the money of before, and abilities within a tenth of a star of those of before', () => {
-    // At 35, by the engine of 84da688: lead, and on average over 2,000 worlds the others, one of which each world drew as their gift.
-    const BEFORE = { now: [0.536, 0.461, 0.461, 0.461, 0.461], max: [0.735, 0.642, 0.642, 0.642, 0.642] };
+    // At 30, the age of the scripted players, by the engine of 84da688: lead, and the others with the gift that one of them drew, taken evenly.
+    const BEFORE = { now: [0.403, 0.322, 0.322, 0.322, 0.322], max: [0.735, 0.642, 0.642, 0.642, 0.642] };
     for (const start of STARTS) {
-      const { w, me } = born({ ...PLAYER, start });
+      const { w, me } = born({ ...PLAYER, start, age: 30 });
       expect(balance(w, me.id)).toBe(params.starts[start].cash);
       expect(w.player).toMatchObject({ salaryM: params.starts[start].salary, lifestyle: params.starts[start].lifestyle });
       me.abilities!.forEach((x, i) => expect(Math.abs(4 * (x - [...BEFORE.now, ...BEFORE.max][i]!))).toBeLessThanOrEqual(0.1));

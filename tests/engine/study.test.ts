@@ -185,6 +185,8 @@ describe('the lesson', () => {
 
   it('is whole the first time, half the second, and then there is nothing to learn; about something else it is whole again', () => {
     const w = rich();
+    // How many times one course teaches is a number that is tuned: here twice.
+    w.pack.params.study.parts = [1, 0.5];
     w.pack.params.study.courses[0]!.lesson = 0.4;
     const parts = [1, 2].map(() => closed(w, 'finance', follow(w, 'breve').finance));
     expect(parts[0]).toBeCloseTo(0.4, 2);
@@ -207,6 +209,7 @@ describe('the lesson', () => {
 
   it('of a sector is a year there to who founds, half the second time', () => {
     const w = rich();
+    w.pack.params.study.parts = [1, 0.5];
     const [one, other] = w.pack.sectors.map(({ id }) => id) as [string, string];
     const years = () => [sectorYears(w, w.playerId!, one), sectorYears(w, w.playerId!, other)];
     start(w, 'settore', one);
@@ -284,6 +287,7 @@ describe('how far somebody may go', () => {
 
   it('grows by half as much the second time', () => {
     const w = rich({ age: 20 });
+    w.pack.params.study.parts = [1, 0.5];
     follow(w, 'master');
     setExtra(me(w), 'raises', undefined);
     const { max } = follow(w, 'master').finance;

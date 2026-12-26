@@ -293,9 +293,9 @@ describe('the player', () => {
     for (const { w, id } of all) expect(originOf(w, id)!.inclination).toBeNull();
   });
 
-  it('is good and not yet excellent: about three stars at 35, between two and two and a half at 23', () => {
-    const grown = at(701, 35).all[0]!;
-    expect(Math.abs(stars(grown.now) - 3)).toBeLessThan(0.3);
+  it('is good and not yet excellent: two stars and a half or a little more at 30, between two and two and a half at 23', () => {
+    const grown = at(701, 30).all[0]!;
+    expect(Math.abs(stars(grown.now) - 2.7)).toBeLessThan(0.2);
     expect(stars(grown.max)).toBeGreaterThan(3.5);
     expect(stars(grown.max)).toBeLessThan(4);
     const young = at(701, 23).all;

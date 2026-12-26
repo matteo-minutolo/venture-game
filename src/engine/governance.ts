@@ -17,6 +17,7 @@ import { playerOf } from './playerBooks';
 import { isPlayersCare } from './red';
 import { directorsOf, hasDirectors, holdsPost, rolesOf, seatOf } from './roles';
 import { isInOwnHands } from './success';
+import { leverOf } from './traits';
 import { PUBLIC, WORLD } from './types';
 import type { Company, ExecArea, Id, Motion, MotionBody, MotionKind, MotionResult, RoleKind, VoidWhy, World } from './types';
 import { companyOf, insertAscending } from './util';
@@ -681,15 +682,54 @@ export function poorIsEnough(w: World, c: Company): boolean {
  */
 export function isFairPrice(w: World, c: Company, { payload: { pricePerShare, askedBy } }: Pick<Motion, 'payload'>, observerId: Id): boolean {
   if (pricePerShare === undefined || askedBy === undefined) return true;
-  return pricePerShare * c.sharesOutstanding >= w.pack.params.jobs.roundPrice[0] * aiEstimateValue(w, observerId, c.id);
+  const least = w.pack.params.jobs.roundPrice[0] * (1 + waitsFor(w, c, observerId, askedBy === w.playerId));
+  return pricePerShare * c.sharesOutstanding >= least * aiEstimateValue(w, observerId, c.id);
 }
+
+/**
+ * By how much the patient want a better price, as a part of it, and the impatient take a worse one: but not from the player, to whom
+ * nobody sells for less than anybody would.
+ */
+function waitsFor(w: World, c: Company, voterId: Id, isForPlayer: boolean): number {
+  const patience = leverOf(w, voterId, 'patience', c.id, isForPlayer);
+  return isForPlayer ? Math.max(0, patience) : patience;
+}
+
+/**
+ * Whether the company has money for so few months that somebody would have it look for more: the careful sooner, the bold later; and
+ * sooner if whoever asks for it is easy to follow.
+ */
+export function needsMoney(w: World, c: Company, voterId: Id, askedBy: Id | null | undefined): boolean {
+  const tilt = readinessFor(w, askedBy, c.id) - leverOf(w, voterId, 'risk', c.id, askedBy != null && askedBy === w.playerId);
+  return monthsOfCash(w, c) < w.pack.params.roundRunwayTriggerMonths * (1 + tilt);
+}
+
+/**
+ * How much more readily the others follow that person in what they ask of the company, as a part of what would do for anybody: less for who
+ * is hard to get on with. In place of what each of them thinks of the person, until they keep it in mind: 3C puts opinions here.
+ */
+export function readinessFor(w: World, askedBy: Id | null | undefined, companyId: Id): number {
+  return askedBy == null ? 0 : leverOf(w, askedBy, 'warmth', companyId);
+}
+
+/** Whether a company would be bought for the player: they lead the buyer, have shares of it or have asked for it. */
+function buysForPlayer(w: World, { payload: { acquirerId }, proposerId }: Judged): boolean {
+  const { playerId } = w;
+  if (playerId === null) return false;
+  const buyer = acquirerId === undefined ? undefined : w.companies[acquirerId];
+  return proposerId === playerId || acquirerId === playerId || buyer?.ceoId === playerId || (buyer?.shares[playerId] ?? 0) > 0;
+}
+
+/** What is judged of a motion: not who has voted, nor when. Nobody has asked for it if it does not say who has. */
+type Judged = Pick<Motion, 'kind' | 'payload'> & Partial<Pick<Motion, 'proposerId'>>;
 
 /**
  * How a holder run by the game judges a motion, out of its own interest: as a
  * shareholder, and as the principal of whoever sits on the board in its right.
- * Only the kind and the payload of the motion are read.
+ * Only the kind and the payload of the motion are read, and whether the player has asked for it. Where it is a matter of more or less,
+ * character moves how much; never against a clear interest.
  */
-export function holderFavours(w: World, c: Company, m: Pick<Motion, 'kind' | 'payload'>, holderId: Id): boolean {
+export function holderFavours(w: World, c: Company, m: Judged, holderId: Id): boolean {
   const { poorCeoStars, independentMinFame, fundExitYears } = w.pack.params.team.board;
   switch (m.kind) {
     case 'acquisition': {
@@ -697,11 +737,10 @@ export function holderFavours(w: World, c: Company, m: Pick<Motion, 'kind' | 'pa
       // A founder who still runs the company gives up more than money by selling. Not so who
       // leads it with shares that came with a post, or bought.
       const attachment = holderId === c.ceoId && isFounder(w, c, holderId) ? FOUNDER_CEO_PREMIUM : 0;
-      return offer >= aiEstimateValue(w, holderId, c.id) * (1 + attachment);
+      return offer >= aiEstimateValue(w, holderId, c.id) * (1 + attachment) * (1 + waitsFor(w, c, holderId, buysForPlayer(w, m)));
     }
     case 'capitalIncrease': {
-      const needsMoney = monthsOfCash(w, c) < w.pack.params.roundRunwayTriggerMonths;
-      return needsMoney && isFairPrice(w, c, m, holderId) && !(stake(w, c.id, holderId) > 0.5 && annualProfit(c) > 0);
+      return needsMoney(w, c, holderId, m.proposerId) && isFairPrice(w, c, m, holderId) && !(stake(w, c.id, holderId) > 0.5 && annualProfit(c) > 0);
     }
     case 'ipo':
     case 'dividend':

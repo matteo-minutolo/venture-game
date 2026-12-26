@@ -105,15 +105,15 @@ describe('the catalogue', () => {
     const w = withPlayer('medium');
     expect(pairsToChoose(w)).toHaveLength(14);
     expect(pairsToChoose(w)[0]).toEqual(['visionario', 'metodico']);
-    // Those left out only move what a player decides alone, or abilities; two of them come back when others keep things in mind (3C).
+    // Those left out only move what a player decides alone, or abilities.
     expect(pairsToChoose(oldGame()).map(([one]) => one)).toEqual([
-      'visionario', 'carismatico', 'studioso', 'generoso', 'ambizioso', 'instancabile', 'perfezionista', 'negoziatore', 'accentratore',
+      'visionario', 'carismatico', 'studioso', 'leale', 'generoso', 'diplomatico', 'ambizioso', 'instancabile', 'perfezionista', 'negoziatore', 'accentratore',
     ]);
     // Where nobody ever learns anything, not even how fast somebody does.
     const older = oldGame();
     older.pack.params.abilities.grows = false;
     expect(pairsToChoose(older).flat()).not.toContain('studioso');
-    expect(pairsToChoose(older)).toHaveLength(8);
+    expect(pairsToChoose(older)).toHaveLength(10);
   });
 });
 
@@ -162,7 +162,7 @@ describe('who has which', () => {
     expect(traitsOf(w, me)).toEqual([]);
     w.persons[me]!.traits = ['prudente', 'leale'];
     expect(traitsOf(w, me)).toEqual(['prudente', 'leale']);
-    const { id } = mkPerson(w);
+    const { id } = mkPerson(w, { traits: undefined });
     expect(traitsOf(w, id).length).toBeGreaterThanOrEqual(2);
     w.persons[id]!.deathDay = w.day;
     for (const nobody of [id, 999_999, WORLD, mkFund(w).id]) expect(traitsOf(w, nobody)).toEqual([]);

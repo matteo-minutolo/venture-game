@@ -35,6 +35,8 @@ const kept = (w: World, c: Company): FoundedCompany => w.player!.founded![c.id]!
 function game(): World {
   const w = withPlayer('large');
   founderRules(w).idea.opinionError = 0;
+  // Investors always come for an idea they like, whatever the half-year.
+  founderRules(w).idea.rounds.chance = [0, 1, 1, 1, 1];
   const p = w.persons[me(w)]!;
   p.abilities = Array.from({ length: 10 }, () => w.pack.params.abilities.centre);
   p.repIndustry = w.pack.params.fame.centre;

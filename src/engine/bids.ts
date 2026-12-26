@@ -18,6 +18,7 @@ import { addNews } from './news';
 import { cancelBid } from './pending';
 import { lockedShares, playerOf, saleBlock, sellPrivate } from './playerBooks';
 import { chance, hash01, pick, rand } from './rng';
+import { leverOf } from './traits';
 import { WORLD } from './types';
 import type { Bid, Cents, Company, ErrorCode, Id, InvestorProfile, PlayerState, World } from './types';
 import { companyOf } from './util';
@@ -56,7 +57,9 @@ function maybeBid(w: World, player: Id, state: PlayerState, c: Company): void {
   if (bidders.length === 0) return;
   const { price: [low, high] } = w.pack.params.model.bids;
   const { holderId: buyerId, ticketMin, ticketMax } = pick(w, bidders);
-  const part = low + rand(w) * (high - low);
+  // Whoever deals better gets a part of the band for themself; nobody pays more than they think the shares go for.
+  const dealt = leverOf(w, player, 'bargain', c.id, true) - leverOf(w, buyerId, 'bargain', c.id, true);
+  const part = Math.min(1, low + (rand(w) + dealt) * (high - low));
   const size = rand(w);
   const going = aiEstimateValue(w, buyerId, c.id) / c.sharesOutstanding;
   const pricePerShare = Math.floor(part * going);

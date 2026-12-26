@@ -23,6 +23,7 @@ import { closeSetbacksOf } from './setbacks';
 import { forgetStory, recordStory } from './story';
 import { onBankruptcy } from './success';
 import { rejoinTalent, shedOverload } from './team';
+import { gainTrait } from './traits';
 import { WORLD } from './types';
 import type { Cents, Company, Id, Motion, Tombstone, World } from './types';
 import { companyOf, mulDiv } from './util';
@@ -345,6 +346,14 @@ function settleCash(w: World, companyId: Id): Cents {
   return back;
 }
 
+/** How long somebody has led a company for its failure to change them. */
+const LED_DAYS = 365;
+
+/** A failure that weighs changes whoever had led the company for a year at least: of one that had come beyond an idea and its first sales. */
+function markFailure(w: World, { ceoId, ceoSinceDay, stage }: Company): void {
+  if (stage !== 'idea' && stage !== 'seed' && w.day - ceoSinceDay >= LED_DAYS) gainTrait(w, ceoId, 'temprato', 'failure');
+}
+
 /** Removes a company for good, settling everything tied to it; only a tombstone stays. */
 export function endCompany(
   w: World,
@@ -363,7 +372,10 @@ export function endCompany(
 
   // While the company still says who was at its top.
   if (fate === 'bankrupt' || fate === 'liquidated') onCompanyEvent(w, company, fate);
-  if (fate === 'bankrupt') onBankruptcy(w, company);
+  if (fate === 'bankrupt') {
+    onBankruptcy(w, company);
+    markFailure(w, company);
+  }
   closeJobsOf(w, { companyId, fate });
   closeSetbacksOf(w, { companyId });
   cancelPendingOn(w, companyId);

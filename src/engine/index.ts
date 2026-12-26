@@ -20,6 +20,7 @@ export * from './knowledge';
 export * from './roles';
 export * from './abilities';
 export * from './traits';
+export * from './discovery';
 export * from './creation';
 export * from './study';
 export * from './bonds';

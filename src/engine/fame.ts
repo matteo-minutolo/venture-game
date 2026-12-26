@@ -7,6 +7,7 @@
 import { abilityOf } from './abilities';
 import { hash01 } from './rng';
 import { richestPersons } from './rankings';
+import { leverOf } from './traits';
 import { ABILITIES } from './types';
 import type { Company, Id, World } from './types';
 import { annualProfit, revenueByYear } from './valuation';
@@ -59,11 +60,19 @@ function gained(w: World, fame: number, gain: number): number {
   return Math.min(1, nothing - (nothing - Math.max(fame, knee)) * Math.exp(-rest / (nothing - knee)));
 }
 
-/** Changes the fame of a living person, within 0..1; what is lost is lost in full, however high. */
+/** By how much something that happens to somebody changes their fame, within 0..1; what is lost is lost in full, however high. By character it counts more, or less. */
+export function fameChange(w: World, personId: Id, delta: number): number {
+  const fame = fameOf(w, personId);
+  return moved(w, fame, delta * (1 + leverOf(w, personId, delta > 0 ? 'fameUp' : 'fameDown', null))) - fame;
+}
+
+const moved = (w: World, fame: number, delta: number) => (delta > 0 ? gained(w, fame, delta) : Math.max(0, fame + delta));
+
+/** Changes the fame of a living person by something that has happened to them. */
 export function bumpFame(w: World, personId: Id, delta: number): void {
   const person = w.persons[personId];
   if (person === undefined || person.deathDay !== null) return;
-  person.repIndustry = delta > 0 ? gained(w, person.repIndustry, delta) : Math.max(0, person.repIndustry + delta);
+  person.repIndustry = moved(w, person.repIndustry, delta * (1 + leverOf(w, personId, delta > 0 ? 'fameUp' : 'fameDown', null)));
 }
 
 /** Lead fame of a company, 0..1: mostly its CEO's, partly its Chair's (the CEO again without a Chair). */
@@ -124,7 +133,8 @@ export function stepFameYear(w: World): void {
   }
   // Each on their own: the order does not matter.
   for (const person of Object.values(w.persons)) {
-    if (person.deathDay === null) bumpFame(w, person.id, fame.driftY * (fame.centre - person.repIndustry));
+    // With time alone it goes the same way for all.
+    if (person.deathDay === null) person.repIndustry = moved(w, person.repIndustry, fame.driftY * (fame.centre - person.repIndustry));
   }
   if (w.playerId !== null && w.player !== null) {
     const { playerId: personId } = w;

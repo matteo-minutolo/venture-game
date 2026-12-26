@@ -186,7 +186,8 @@ export function setSkill(person: Person, skill: number): void {
 
 /**
  * Inserts a minimal valid person, with a family if theirs is missing, and returns it: as good at
- * everything as `skill` says, and average without.
+ * everything as `skill` says, and average without; with no character unless the test
+ * gives them one (`traits: undefined` for the one they would be born with).
  */
 export function mkPerson(w: World, { skill = 0.5, ...overrides }: Partial<Person> & { skill?: number } = {}): Person {
   const id = overrides.id ?? w.nextId;
@@ -208,6 +209,7 @@ export function mkPerson(w: World, { skill = 0.5, ...overrides }: Partial<Person
     ...overrides,
   };
   if (person.abilities === undefined) setSkill(person, skill);
+  if (!('traits' in overrides)) setExtra(person, 'traits', []);
   w.persons[id] = person;
   w.families[person.familyId] ??= { id: person.familyId, name: person.lastName, memberIds: [] };
   if (person.deathDay === null) insertAscending(w.families[person.familyId]!.memberIds, id);

@@ -76,8 +76,7 @@ async function measure(turn: number): Promise<void> {
   if (!fetched.ok) throw new Error(fetched.printed);
   const folders = { reference: await folderOf(reference, 'reference'), commit: await folderOf('HEAD^', 'commit') };
   const once = async (which: keyof typeof folders): Promise<Bench> => {
-    // What a world of a century takes is not compared: for the reference, that knows it can be left out, it is only time lost.
-    const { printed } = await command(folders[which], 'npx', ['tsx', 'scripts/bench.ts', ...(which === 'reference' ? ['--without-aged'] : [])]);
+    const { printed } = await command(folders[which], 'npx', ['tsx', 'scripts/bench.ts']);
     console.log(printed);
     const times = readBench(printed);
     if (Object.values(times).some(({ elapsed }) => elapsed === 0)) throw new Error('the bench did not say its times');

@@ -9,6 +9,9 @@
  *     "worlds": { "seeds": [1, 2], "years": 50, "scale": 1 }
  *   }
  *
+ * `minutes` (50 if left out) is how long a machine may play: near the end it begins no game that would not fit, and gives back what it has
+ * done. `resume` is written by `prove.ts --riprendi`: the runs whose games are taken as they are, so that only the others are played.
+ *
  * `soak` is the whole suite, always with the parameters of the commit; `screens` are the games of
  * scripts/screen.ts and `worlds` the statistics of scripts/soak.ts, both once for each variant.
  * Everything but one of the three is optional.
@@ -35,6 +38,8 @@ export type Check = z.infer<typeof Check>;
 const seeds = z.array(z.int().positive()).min(1);
 const Request = z.strictObject({
   finale: z.boolean().default(false),
+  minutes: z.int().min(1).max(300).default(50),
+  resume: z.array(z.int().positive()).default([]),
   check: Check.optional(),
   soak: z.strictObject({ firstSeed: z.int().positive(), files: z.array(z.string().regex(/^\w+$/)).min(1).optional() }).optional(),
   variants: z.record(z.string(), z.array(z.string().regex(/^[\w.]+=.+$/))).default({ base: [] })
@@ -57,7 +62,35 @@ const RESERVED = [[531, 560], [561, 590], [661, 690], [801, 830], [1001, 1030], 
 const SOAK_SEEDS = 30;
 const FINALE = 'prove/finale-';
 
-/** Reads and checks a request. A final run goes on a branch named after its seeds, so that a second one is noticed. */
+const ALL_FILES = '*';
+
+/** Which worlds a request plays with which rules: the files of the suite, players of scripts/screen.ts, or worlds left alone. */
+function usesOf({ soak, screens, worlds }: Request): { what: string; seeds: number[] }[] {
+  const suite = soak === undefined ? [] : Array.from({ length: SOAK_SEEDS }, (_, i) => soak.firstSeed + i);
+  return [
+    ...(soak === undefined ? [] : (soak.files ?? [ALL_FILES]).map((file) => ({ what: `tests/soak/${file}`, seeds: suite }))),
+    // Of these a name may stand for many players: that two are not the same says nothing.
+    ...screens.map(({ seeds: some }) => ({ what: 'screens', seeds: some })),
+    ...(worlds === undefined ? [] : [{ what: 'worlds', seeds: worlds.seeds }]),
+  ];
+}
+
+/** What two requests both do on the same worlds, in words; null if nothing. Two parts of one final run may go apart, but no part twice. */
+export function overlapOf(one: Request, other: Request): string | null {
+  const isSame = (a: string, b: string) => a === b || [a, b].every((what) => what.startsWith('tests/soak/')) && [a, b].includes(`tests/soak/${ALL_FILES}`);
+  for (const a of usesOf(one)) {
+    for (const b of usesOf(other)) {
+      const both = a.seeds.filter((seed) => b.seeds.includes(seed));
+      if (both.length > 0 && isSame(a.what, b.what)) return `${a.what.endsWith(ALL_FILES) ? b.what : a.what}, worlds ${both[0]}-${both.at(-1)}`;
+    }
+  }
+  return null;
+}
+
+/** The branches of the final runs on the same worlds: the bare name, and those of its parts. */
+export const isFinaleOf = (branch: string, firstSeed: number): boolean => new RegExp(`^${FINALE}${firstSeed}(-[a-z0-9]+)*$`).test(branch);
+
+/** Reads and checks a request. A final run goes on a branch named after its seeds, so that a second one is noticed: `finale-1001`, or `finale-1001-a` for a part of it. */
 export function readRequest(text: string, branch: string): Request {
   const request = Request.parse(JSON.parse(text));
   const { soak, screens, worlds, finale } = request;
@@ -70,7 +103,7 @@ export function readRequest(text: string, branch: string): Request {
   const names = touched.map(([from, to]) => `${from}-${to}`).join(', ');
   if (touched.length > 0 && !finale) throw new Error(`seeds ${names} are kept for a final run: only with "finale": true`);
   if (finale && touched.length !== 1) throw new Error(`a final run uses one reserved range of seeds, not ${touched.length}`);
-  if (finale && branch !== `${FINALE}${touched[0]![0]}`) throw new Error(`the branch of this final run must be ${FINALE}${touched[0]![0]}, not ${branch}`);
+  if (finale && !isFinaleOf(branch, touched[0]![0])) throw new Error(`the branch of this final run must be ${FINALE}${touched[0]![0]}, or that and -a, -b…, not ${branch}`);
   if (!finale && branch.startsWith(FINALE)) throw new Error(`${branch} is a name kept for final runs`);
   return request;
 }
@@ -83,7 +116,6 @@ export type Task =
 /** `plays` holds the names of each screen, once its sets have been spelled out. */
 export function tasksOf({ variants, screens, worlds }: Request, plays: readonly string[][]): Task[] {
   const names = Object.keys(variants);
-  // The longest first.
   return [
     ...(worlds?.seeds ?? []).flatMap((seed) => names.map((variant) => ({ kind: 'world' as const, variant, seed }))),
     ...screens.flatMap(({ seeds }, screen) => plays[screen]!.flatMap((play) => (
@@ -94,16 +126,26 @@ export function tasksOf({ variants, screens, worlds }: Request, plays: readonly 
 
 /** GitHub runs 20 jobs of an account at once: six are left, as many as a check of a commit takes at once (see check.ts). */
 export const MOST_MACHINES = 14;
-/** Seconds of one core: the whole suite as measured on a machine of four, and a year of a game or of a world. */
-const SOAK_SECONDS = 14_400, SOAK_FILES = 15, YEAR_SECONDS = 4;
 /** What is worth starting another machine for: two minutes of its four cores. */
 const SHARE_SECONDS = 480;
+/** Of each machine: what plays longest there goes on as many of them at once. */
+const CORES = 4;
 
-export function machinesFor({ soak, screens, worlds }: Request, tasks: readonly Task[]): number {
-  const inSoak = soak === undefined ? 0 : (SOAK_SECONDS * (soak.files?.length ?? SOAK_FILES)) / SOAK_FILES;
-  const inTasks = tasks.reduce((sum, t) => sum + YEAR_SECONDS * (t.kind === 'world' ? worlds!.years : screens[t.screen]!.years), 0);
-  return Math.min(MOST_MACHINES, Math.max(1, Math.ceil((inSoak + inTasks) / SHARE_SECONDS)));
+/** `seconds`: of one core, for everything there is to play. */
+export const machinesFor = (seconds: number): number => Math.min(MOST_MACHINES, Math.max(1, Math.ceil(seconds / SHARE_SECONDS)));
+
+/**
+ * Shares things out so that every machine has as much to do as the others: the longest first, each to the core that has least so far. In
+ * each share they are in that order, which is also the one to play them in.
+ */
+export function sharesOf<T>(all: readonly T[], secondsOf: (one: T) => number, machines: number): T[][] {
+  const shares = Array.from({ length: machines }, (): T[] => []);
+  const cores = Array.from({ length: machines * CORES }, (_, i) => ({ machine: i % machines, seconds: 0 }));
+  const longest = all.map((one, i) => ({ one, i, seconds: secondsOf(one) })).sort((a, b) => b.seconds - a.seconds || a.i - b.i);
+  for (const { one, seconds } of longest) {
+    const core = cores.reduce((least, other) => (other.seconds < least.seconds ? other : least));
+    core.seconds += seconds;
+    shares[core.machine]!.push(one);
+  }
+  return shares;
 }
-
-/** The share of one machine: neighbours, which cost about the same, go to different ones. */
-export const shareOf = <T>(all: readonly T[], machine: number, machines: number): T[] => all.filter((_, i) => i % machines === machine);

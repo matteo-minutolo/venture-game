@@ -90,10 +90,15 @@ it('judges speed by the ratio, not by seconds', () => {
   ].join('\n')) });
   expect(bench(3).times['dieci anni']).toEqual({ elapsed: 6, processor: 6 });
   const slowMachine = ['average year 6.00 s, target under 3 s'];
-  expect(benchSummaryOf(reference, [bench(6, slowMachine)], [bench(6, slowMachine)], 'cpu').ok).toBe(true);
-  const slower = benchSummaryOf(reference, [bench(2)], [bench(3)], 'cpu');
+  const speed = (before: ReturnType<typeof bench>, after: ReturnType<typeof bench>) => ({ cpu: 'cpu', reference: before, commit: after });
+  expect(benchSummaryOf(reference, [speed(bench(6, slowMachine), bench(6, slowMachine))]).ok).toBe(true);
+  const slower = benchSummaryOf(reference, [speed(bench(2), bench(3)), speed(bench(4), bench(6))]);
   expect(slower.ok).toBe(false);
   expect(slower.text).toContain('PIÙ LENTO in dieci anni');
   expect(slower.text).toContain('| 1.50x |');
-  expect(benchSummaryOf(reference, [bench(2)], [bench(2, ['the world is in order (checkInvariants)'])], 'cpu').ok).toBe(false);
+  expect(slower.text).toContain('1.50x, 1.50x');
+  expect(benchSummaryOf(reference, [speed(bench(2), bench(2, ['the world is in order (checkInvariants)']))]).ok).toBe(false);
+  // One machine that has not come back is said, and the other is enough; none is no measure.
+  expect(benchSummaryOf(reference, [speed(bench(2), bench(2))], 2)).toMatchObject({ ok: true, text: expect.stringContaining('Manca 1 macchina su 2') as string });
+  expect(benchSummaryOf(reference, [], 2).ok).toBe(false);
 });

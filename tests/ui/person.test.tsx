@@ -202,7 +202,7 @@ describe('the ranking by fame', () => {
     render(<Rankings />);
     const rich = { rank: 1, id: 101, name: 'Persona 1', value: { low: 9_000_00, high: 11_000_00, exact: false }, isPlayer: false };
     for (let i = 0; i < 3; i++) {
-      for (const q of asked.splice(0)) q.answer(q.args[0] === 'persons' ? { rows: [rich], me: null, total: 1 } : WEALTH);
+      for (const q of asked.splice(0)) q.answer(q.q === 'faces' ? [] : q.args[0] === 'persons' ? { rows: [rich], me: null, total: 1 } : WEALTH);
       await settle();
     }
     expect(screen.getByRole('heading', { name: 'Persone più ricche' })).toBeTruthy();

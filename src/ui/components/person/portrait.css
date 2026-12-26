@@ -1,0 +1,119 @@
+/* The face of a person, at the head of their card, on a small card and beside a name. Its place is kept while it is not there. */
+.portrait {
+  display: block;
+  flex: none;
+  overflow: hidden;
+  border-radius: 6px;
+  background: var(--raised);
+}
+
+.portrait .face {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.portrait-page {
+  width: 168px;
+  height: 210px;
+  box-shadow: 0 0 0 1px var(--brass-dim);
+}
+
+.portrait-card {
+  width: 44px;
+  height: 44px;
+}
+
+.portrait-row {
+  width: 24px;
+  height: 24px;
+  border-radius: 4px;
+}
+
+/* Who is dead is remembered: the colours fade a little. */
+.portrait-dead .face {
+  filter: saturate(0.45);
+}
+
+.portrait-initials {
+  display: grid;
+  place-items: center;
+  color: var(--ink);
+  font: 400 17px/1 var(--serif);
+}
+
+.portrait-page.portrait-initials {
+  font-size: 60px;
+}
+
+.portrait-row.portrait-initials {
+  font-size: 11px;
+}
+
+/* A name with its face, as one link. */
+.faced {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 100%;
+  vertical-align: middle;
+}
+
+.faced > span:last-child {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* In the line of a sentence or of a row it takes no more height than the words. */
+.faced .portrait-row {
+  margin: -2px 0;
+}
+
+/* Whoever has no face, in a list where the others have one: the names stay in line. */
+.faceless {
+  padding-left: 32px;
+}
+
+.mark-text > .portrait-row {
+  width: 20px;
+  height: 20px;
+}
+
+.mark.mark-square.mark-text:has(.portrait-row) {
+  --tile: 20px;
+  margin-right: 5px;
+  margin-left: -2px;
+}
+
+.career-me {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 18px;
+  margin-top: 8px;
+}
+
+.character-name {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+/* Beside a name and what is under it. */
+.beside-face {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: 12px;
+  align-items: center;
+}
+
+.beside-face .portrait {
+  grid-row: span 2;
+  width: 40px;
+  height: 40px;
+}
+
+.beside-face + .pairs {
+  margin-top: 6px;
+}

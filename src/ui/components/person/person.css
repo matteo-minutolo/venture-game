@@ -1,0 +1,221 @@
+/* The card of a person: the portrait and who they are; then what they do and their life, beside whom they come from. */
+.person-head {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 26px;
+  align-items: center;
+  padding: 18px;
+  background: var(--panel);
+}
+
+.person-who h1 {
+  margin: 6px 0;
+  font-size: 34px;
+  line-height: 1.12;
+  overflow-wrap: anywhere;
+}
+
+.person-family {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--ink-soft);
+  font-family: var(--serif);
+  font-size: 16px;
+}
+
+.family-mark {
+  flex: none;
+}
+
+.family-mark-edge {
+  fill: none;
+  stroke: var(--brass);
+  stroke-width: 1;
+}
+
+.family-mark text {
+  fill: var(--ink);
+  font-family: var(--serif);
+}
+
+.person-tags {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 16px;
+}
+
+.person-tags .tag {
+  margin-left: 0;
+}
+
+.person-first {
+  margin-top: 4px;
+  font-size: 16px;
+  overflow-wrap: anywhere;
+}
+
+.person-sums {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 44px;
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+
+.person-sums dd {
+  margin-top: 2px;
+  font-size: 18px;
+}
+
+.person-who .real-note {
+  margin-top: 10px;
+}
+
+.person-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+  margin-top: 16px;
+}
+
+.person-owns li {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 7px 0;
+}
+
+.person-owns li + li {
+  border-top: 1px solid var(--line);
+}
+
+.person-owns li > .num {
+  flex: none;
+}
+
+.person-relatives {
+  display: grid;
+  gap: 10px;
+}
+
+.person-relatives li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.person-relative {
+  display: grid;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* The years, joined by a thread. */
+.life-years {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.life-years > li {
+  display: grid;
+  grid-template-columns: 46px minmax(0, 1fr);
+  gap: 28px;
+  align-items: baseline;
+  position: relative;
+  padding: 5px 0;
+}
+
+.life-years > li::before {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 57px;
+  border-left: 1px solid var(--line-strong);
+  content: '';
+}
+
+.life-years > li:first-child::before {
+  top: 14px;
+}
+
+.life-years > li:last-child::before {
+  bottom: auto;
+  height: 14px;
+}
+
+.life-years > li:only-child::before {
+  display: none;
+}
+
+.life-years > li::after {
+  position: absolute;
+  top: 13px;
+  left: 54px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--brass);
+  content: '';
+}
+
+.life-year {
+  color: var(--brass);
+  font-family: var(--serif);
+  font-size: 16px;
+}
+
+.life-years ul {
+  overflow-wrap: anywhere;
+}
+
+.life-years + p {
+  margin-top: 8px;
+}
+
+/* The dates have a width of their own, so that the companies stand one under the other. */
+.person-card .person-roles li {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) 122px;
+}
+
+.person-card .person-roles li > :last-child {
+  text-align: right;
+}
+
+/* The abilities are beside the posts here, with less room than on a page of their own. */
+.person-card .abilities li {
+  grid-template-columns: 126px minmax(0, 1fr);
+  gap: 0 10px;
+}
+
+.person-card .abilities .stars-figure {
+  white-space: normal;
+}
+
+/* A long name goes on under itself, not under its logo. */
+.person-roles .marked,
+.person-owns .marked {
+  display: flex;
+  align-items: baseline;
+  min-width: 0;
+}
+
+.person-roles .marked .mark,
+.person-owns .marked .mark {
+  align-self: flex-start;
+}
+
+.person-roles .marked .company-link,
+.person-owns .marked .company-link {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.back + .person-card {
+  margin-top: 12px;
+}

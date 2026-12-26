@@ -4,7 +4,7 @@ import type { Estimate, Id, Tombstone } from '../../engine/types';
 import type {
   AcquirerView, CompanyRow, CompanyView, NewsView, RoundView, RulesView, Sureness,
 } from '../../engine/viewTypes';
-import { fmtDate, fmtExactMoney, fmtNames, fmtNumber, fmtPct, fmtPctWithArticle } from '../../i18n/format';
+import { fmtDate, fmtExactMoney, fmtNumber, fmtPct, fmtPctWithArticle } from '../../i18n/format';
 import { founding } from '../../i18n/founding';
 import { fill, it } from '../../i18n/it';
 import { mandate } from '../../i18n/mandate';
@@ -22,12 +22,13 @@ import { InsidePicture } from '../components/InsidePicture';
 import { OpenMotions } from '../components/OpenMotions';
 import { ChangeLogo, FounderDesk } from '../components/FounderDesk';
 import { Fact, Panel } from '../components/Panel';
-import { PersonLink } from '../components/PersonLink';
+import { FacedLink, HolderName, PersonNames } from '../components/PersonLink';
 import { Profile } from '../components/Profile';
 import { ProposeVote } from '../components/ProposeVote';
 import { RealCompanyNote } from '../components/RealNames';
 import { RoundTerms } from '../components/RoundTerms';
 import { Segmented } from '../components/Segmented';
+import { Sentence } from '../components/Sentence';
 import { CompanySetbacks } from '../components/SetbackCard';
 import { middleOf, Stars } from '../components/Stars';
 import { ListedTag, PhaseTag, SectorTag, StageTag, TrendTag } from '../components/Tags';
@@ -147,7 +148,7 @@ function Judgement({ view }: { view: CompanyView }) {
         <Fact label={t.ceo}>
           {ceo === null ? t.noCeo : (
             <>
-              <PersonLink id={ceo.id} name={ceo.name} />, {fill(t.age, { n: String(ceo.age) })}
+              <FacedLink id={ceo.id} name={ceo.name} />, {fill(t.age, { n: String(ceo.age) })}
             </>
           )}
         </Fact>
@@ -183,18 +184,12 @@ function Holders({ holders, founders }: Pick<CompanyView, 'holders' | 'founders'
   const shown = all ? holders : holders.slice(0, MAIN_HOLDERS);
   return (
     <Panel title={t.holders}>
-      {founders.length > 0 && <p className="quiet">{fill(t.founders, { names: fmtNames(founders) })}</p>}
+      {founders.length > 0 && <p className="quiet"><Sentence template={t.founders} words={{ names: <PersonNames people={founders} /> }} /></p>}
       <ul className="holders">
         {shown.map((h) => (
           <li key={h.holderId}>
-            {h.kind === 'company' ? (
-              <Link to="company" params={{ companyId: h.holderId }}>
-                {h.name}
-              </Link>
-            ) : h.kind === 'person' ? (
-              <PersonLink id={h.holderId} name={h.name} />
-            ) : (
-              <span>{h.kind === 'public' ? t.publicHolder : h.name}</span>
+            {h.kind === 'person' ? <FacedLink id={h.holderId} name={h.name} /> : (
+              <span className="faceless"><HolderName id={h.holderId} name={h.kind === 'public' ? t.publicHolder : h.name} kind={h.kind} /></span>
             )}
             <span className="num">{fmtPct(h.stake)}</span>
             <i aria-hidden="true" style={{ width: `${h.stake * 100}%` }} />

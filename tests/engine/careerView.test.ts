@@ -11,10 +11,9 @@ import { salaryFor } from '../../src/engine/pay';
 import { applyCommand } from '../../src/engine/player';
 import { addRole, attentionOf } from '../../src/engine/roles';
 import { advanceDays } from '../../src/engine/tick';
-import { personView } from '../../src/engine/teamViews';
 import { ABILITIES, PUBLIC, WORLD } from '../../src/engine/types';
 import type { Company, Id, Motion, World } from '../../src/engine/types';
-import { companyView, decisionsView, rulesView } from '../../src/engine/views';
+import { companyView, decisionsView, personView, rulesView } from '../../src/engine/views';
 import { candidatesView, careerView } from '../../src/engine/views/career';
 import { mkBoard, mkCompany, mkPerson, smallWorld, withPlayer } from './helpers';
 
@@ -59,7 +58,7 @@ describe('the posts of the past', () => {
     w.day += 100;
     leaveSeat(w, c, me);
     expect(careerView(w, me)!.pastPosts.map(({ kind, fromIso, toIso }) => [kind, fromIso, toIso])).toEqual([
-      ['director', seated, isoFromDay(w.day)], ['chair', seated, isoFromDay(w.day - 100)],
+      ['director', seated, isoFromDay(w.day)], ['chair', null, isoFromDay(w.day - 100)],
     ]);
   });
 });
@@ -115,7 +114,7 @@ describe('the career of the player', () => {
     expect(career.focus).toBeCloseTo(attentionLimit / career.attention);
     leaveSeat(w, c, me);
     expect(careerView(w, me)!.pastPosts).toEqual([
-      { companyId: c.id, companyName: c.name, kind: 'chair', area: null, fromIso: sinceIso, toIso: sinceIso },
+      { companyId: c.id, companyName: c.name, kind: 'chair', area: null, fromIso: null, toIso: sinceIso },
     ]);
   });
 

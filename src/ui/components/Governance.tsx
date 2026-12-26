@@ -13,6 +13,7 @@ import { canGrow } from './Abilities';
 import { ApplyButton, refusedText } from './Applications';
 import { Link } from './Link';
 import { Fact, Panel } from './Panel';
+import { PersonFace } from './person/Portrait';
 import { PersonLink } from './PersonLink';
 import { roleInText, roleText } from './RoleList';
 import { Said } from './Said';
@@ -33,10 +34,11 @@ function Holder({ exec }: { exec: ExecView }) {
   const { person, age, ability, sinceIso, salaryM } = exec;
   return (
     <>
-      <p className="gov-who">
+      <p className="gov-who beside-face">
+        <PersonFace id={person.id} name={person.name} size="card" />
         <PersonLink id={person.id} name={person.name} />
         <span className="quiet num">
-          {fill(t.age, { n: fmtNumber(age) })}, {fill(t.since, { date: fmtMonth(sinceIso) })}
+          {fill(t.age, { n: fmtNumber(age) })}{sinceIso !== null && `, ${fill(t.since, { date: fmtMonth(sinceIso) })}`}
         </span>
       </p>
       <dl className="pairs">
@@ -177,7 +179,8 @@ function Seat({ seat }: { seat: SeatView }) {
   const { person, kind, principal, isChair, isMe } = seat;
   return (
     <li>
-      <div>
+      <div className="beside-face">
+        <PersonFace id={person.id} name={person.name} size="card" />
         <span className="gov-seat-who">
           <PersonLink id={person.id} name={person.name} />
           {isChair && <span className="tag tag-chair">{t.chair}</span>}

@@ -1,6 +1,7 @@
 import type { CharacterView, RulesView } from '../../engine/viewTypes';
 import { fmtExactMoney, fmtMoney, fmtNumber } from '../../i18n/format';
 import { fill, it } from '../../i18n/it';
+import { personCard } from '../../i18n/person';
 import { rateText } from '../components/actions/ActionForm';
 import { ProposalButton } from '../components/ConfirmDialog';
 import type { Proposal } from '../components/ConfirmDialog';
@@ -8,6 +9,7 @@ import { EstimateText } from '../components/EstimateText';
 import { Link } from '../components/Link';
 import { Money } from '../components/Money';
 import { Fact, Panel } from '../components/Panel';
+import { PersonFace } from '../components/person/Portrait';
 import { WorldNumber } from '../components/WorldNumber';
 import { useSimQuery } from '../useSimQuery';
 
@@ -102,11 +104,15 @@ export function Character() {
       {me && rules.answer && (
         <>
           <header className="company-head">
-            <h1>{me.name}</h1>
+            <h1 className="character-name">
+              <PersonFace id={me.id} name={me.name} size="card" />
+              {me.name}
+            </h1>
             <p className="company-tags quiet">
               <span>
                 {it.newGame.sexes[me.sex]}, {fill(t.age, { n: fmtNumber(me.age) })}
               </span>
+              <Link to="person" params={{ personId: me.id }}>{personCard.mine}</Link>
               <WorldNumber seed={rules.answer.value.seed} />
             </p>
           </header>

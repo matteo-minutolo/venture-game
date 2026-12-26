@@ -2,11 +2,12 @@
 import { isoFromDay } from '../calendar';
 import { FORCED_SALE_MONTHS, LAST_MONTH } from '../insolvency';
 import { middle, publicNetWorth } from '../knowledge';
+import { TABLE_LENGTH } from '../memory';
 import { teamCounts } from '../teamViews';
 import type { Estimate, Id, World } from '../types';
 import { companiesById } from '../util';
 import type { IdentitiesView, RankingView, RulesView, SectorView } from '../viewTypes';
-import { publicValue } from './common';
+import { publicValue, waitingCash } from './common';
 
 /** How every sector is going, in the order of the pack; none in games without cycles. */
 export function sectorsView(w: World): SectorView[] {
@@ -45,13 +46,23 @@ function rankedPersons(w: World): Ranked[] {
     }
     return value;
   };
+  const waiting = waitingCash(w);
   return Object.values(w.persons)
     .filter((p) => p.deathDay === null)
     .map((p) => ({
       id: p.id,
       name: `${p.firstName} ${p.lastName}`,
-      ...publicNetWorth(w, p.id, valueOf),
+      ...publicNetWorth(w, p.id, valueOf, waiting(p.id)),
     }));
+}
+
+/** The row of somebody in the league table that everybody can read; null if they are not in it. */
+export function rowInTable(w: World, personId: Id): Estimate | null {
+  const all = rankedPersons(w);
+  const own = all.find(({ id }) => id === personId);
+  if (own === undefined) return null;
+  const ahead = all.filter(({ id, rank }) => rank > own.rank || (rank === own.rank && id < personId)).length;
+  return ahead < TABLE_LENGTH ? own.value : null;
 }
 
 /** Public league tables, largest first, ties by id: the same for every observer but for `me`. */

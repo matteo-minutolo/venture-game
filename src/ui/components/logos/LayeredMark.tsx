@@ -3,7 +3,7 @@ import type { RefObject } from 'react';
 import type { LayeredLogo } from '../../../logos/v2/model';
 import { renderLogo } from '../../../logos/v2/render';
 import { canPaint, paint, paintedOf } from './painted';
-import { hasTime, now, soonSeen } from './slices';
+import { hasTime, now, soonSeen } from '../../slices';
 import { useDrawings } from './useDrawings';
 
 /** Pictures already made, by logo and form. The browser draws each of them once, however many rows of a list show it. */

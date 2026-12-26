@@ -52,7 +52,7 @@ const Request = z.strictObject({
 export type Request = z.infer<typeof Request>;
 
 /** Seeds never looked at, each range kept for one final run (see `soakSeeds` in tests/soak/players.ts). */
-const RESERVED = [[531, 560], [561, 590], [661, 690], [801, 830], [1001, 1030], [1031, 1060]] as const;
+const RESERVED = [[531, 560], [561, 590], [661, 690], [801, 830], [1001, 1030], [1031, 1060], [1101, 1130], [1131, 1160], [1161, 1190], [1191, 1220]] as const;
 /** The most seeds a test of the suite uses, from the first. */
 const SOAK_SEEDS = 30;
 const FINALE = 'prove/finale-';

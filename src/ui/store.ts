@@ -1,7 +1,8 @@
 /** The state of the interface: the running game, the time controls and the screen on show. */
 import { create } from 'zustand';
 import type { CharacterView, CompanyFilter, CompanySort, Header, IdentitiesView, MarksView } from '../engine/viewTypes';
-import type { Command, Id, LeaveHow, LostWhy, PlayerSetup, SavedShape, World } from '../engine/types';
+import type { Command, Day, Id, LeaveHow, LostWhy, PlayerSetup, SavedShape, World } from '../engine/types';
+import type { Look } from '../engine/looks';
 import type { WorldSource } from '../engine/worldSource';
 import { readWorld } from '../storage/packs';
 import { PackError } from '../storage/realPack';
@@ -64,6 +65,9 @@ export interface NewsState {
   group: NewsGroup;
   scroll: KeptScroll;
 }
+
+/** Where each of the league tables was left. */
+export interface RankingsState { persons: KeptScroll; companies: KeptScroll; fame: KeptScroll }
 
 /** A round the player is told about, until they react or can no longer subscribe. */
 export interface RoundNews extends RoundAlert {
@@ -133,6 +137,9 @@ export interface Marks {
   upTo: Id;
 }
 
+/** What a face is drawn from; no look for who has the name of a real person. */
+export interface KnownFace { look: Look | null; sex: 'm' | 'f'; birthDay: Day; deathDay: Day | null }
+
 interface State {
   client: SimClient | null;
   gameName: string;
@@ -161,6 +168,8 @@ interface State {
   identities: IdentitiesView | null;
   /** Null until known, together with `identities`: who has a real name must not be taken for one who has not. */
   marks: Marks | null;
+  /** Of the people shown so far: see faces.ts. */
+  faces: ReadonlyMap<Id, KnownFace>;
   /** False when only watching. */
   hasPlayer: boolean;
   /** Null until the world exists. */
@@ -198,6 +207,7 @@ interface State {
   params: Params;
   market: MarketState;
   news: NewsState;
+  rankings: RankingsState;
   dealsTab: DealsTab;
   /** Grows with each command, so that what is on show is asked for again at once. */
   commands: number;
@@ -212,6 +222,7 @@ interface State {
   dismissBids(): void;
   setMarket(change: Partial<MarketState>): void;
   setNews(change: Partial<NewsState>): void;
+  setRankings(change: Partial<RankingsState>): void;
   setDealsTab(tab: DealsTab): void;
   /**
    * Asks the simulation to do something; returns why it did not, or null once done. `quiet`: what
@@ -273,17 +284,18 @@ const FIRST_MARKET: MarketState = {
 };
 
 const FIRST_NEWS: NewsState = { group: 'all', scroll: AT_TOP };
+const FIRST_RANKINGS: RankingsState = { persons: AT_TOP, companies: AT_TOP, fame: AT_TOP };
 
 /** What changes from one game to the next. */
 const NO_GAME = {
-  client: null, gameName: '', identities: null, marks: null, hasPlayer: false, header: null, speed: 0, lastSpeed: 7, hasRun: false,
+  client: null, gameName: '', identities: null, marks: null, faces: new Map() as ReadonlyMap<Id, KnownFace>, hasPlayer: false, header: null, speed: 0, lastSpeed: 7, hasRun: false,
   stoppedToDecide: false, stoppedForRound: false, roundNews: [], stoppedForBid: false, bidNews: [], seatNews: [],
   stoppedForWork: false, offerNews: [], setbackNews: [], workNews: [], rulesNews: false,
   crash: null,
   keeper: null, autosave: null, gameId: null, saving: 'idle', savingByHand: false, saveProblem: null, copyProblem: null, isTaken: false, lastSlot: null,
   crisisNote: null,
   done: null, loadProblem: null,
-  params: {}, justFounded: null, market: FIRST_MARKET, news: FIRST_NEWS, dealsTab: 'rounds', commands: 0,
+  params: {}, justFounded: null, market: FIRST_MARKET, news: FIRST_NEWS, rankings: FIRST_RANKINGS, dealsTab: 'rounds', commands: 0,
 } as const;
 
 /** Written in the browser's history, where the screens of earlier games also remain. */
@@ -410,6 +422,10 @@ export const useStore = create<State>()((set, get) => ({
 
   setNews(change) {
     set({ news: { ...get().news, ...change } });
+  },
+
+  setRankings(change) {
+    set({ rankings: { ...get().rankings, ...change } });
   },
 
   setDealsTab(tab) {

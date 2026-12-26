@@ -5,7 +5,7 @@ import { personName, whoIs } from '../people';
 import { holdsPost } from '../roles';
 import { courseCounts } from '../teamViews';
 import type { Company, Id, News, NewsKind, World } from '../types';
-import type { NewsView } from '../viewTypes';
+import type { NewsView, PersonName } from '../viewTypes';
 import { acquirerOf } from './common';
 
 /** News shown on the page of a company. */
@@ -128,11 +128,11 @@ function isTold(w: World, obs: Id): (n: News) => boolean {
   };
 }
 
-/** The persons who have been there since the beginning, by name. */
-export function foundersOf(w: World, c: Company): string[] {
+/** The persons who have been there since the beginning. */
+export function foundersOf(w: World, c: Company): PersonName[] {
   return holdersOf(w, c.id)
     .filter(({ holderId }) => isFounder(w, c, holderId))
-    .map(({ holderId }) => personName(w, holderId)!);
+    .map(({ holderId: id }) => ({ id, name: personName(w, id)! }));
 }
 
 function newsItem(w: World, obs: Id, n: News): NewsView {

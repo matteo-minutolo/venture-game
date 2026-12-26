@@ -3,13 +3,13 @@ import type { ReactNode } from 'react';
 import type { JobOffer, LeaveHow, LostWhy, MotionKind, NotOpened, RoundOver, PurchaseEnd, PurchaseWhy, Round } from '../../engine/types';
 import type { SectorPhase } from '../../engine/types';
 import type { NewsView } from '../../engine/viewTypes';
-import { fmtMoney, fmtNames, fmtNumber, fmtShares } from '../../i18n/format';
+import { fmtMoney, fmtNumber, fmtShares } from '../../i18n/format';
 import { founding } from '../../i18n/founding';
 import { it, withAd } from '../../i18n/it';
 import { setbackText } from '../../i18n/setbacks';
-import { NewsMark } from './CompanyMark';
+import { NewsFace, NewsMark } from './CompanyMark';
 import { Link } from './Link';
-import { PersonLink } from './PersonLink';
+import { PersonLink, PersonNames } from './PersonLink';
 import { roleInText } from './RoleList';
 import { cashText, failedText, lostText, purchaseText, purchaseWhy } from '../workWords';
 
@@ -141,7 +141,7 @@ function wordOf(n: NewsView, key: string): ReactNode {
     case 'proposed':
       return n.data.proposed ?? it.common.none;
     case 'founders':
-      return fmtNames(n.founders);
+      return <PersonNames people={n.founders} />;
     case 'amount':
       return <strong className="num">{amountOf(n)}</strong>;
     case 'shares':
@@ -185,6 +185,12 @@ function wordOf(n: NewsView, key: string): ReactNode {
   }
 }
 
+/** The face of the person a sentence begins with, in place of the mark of a company; null if it begins with no person that is known. */
+function headOf({ personId, personName, kind, data }: NewsView, parts: readonly string[]): ReactNode {
+  if (parts[1] !== 'person' || personId === null || personName === null) return null;
+  return <NewsFace id={personId} name={personName} dead={kind === 'death' || data.how === 'died'} />;
+}
+
 /** An event told in a sentence, with links to the companies in it. */
 export function NewsLine({ news }: { news: NewsView }) {
   // Splitting on a group keeps it: odd parts are the words in braces.
@@ -192,7 +198,7 @@ export function NewsLine({ news }: { news: NewsView }) {
   const parts = withAd(templateOf(news), names).split(/\{(\w+)\}/);
   return (
     <span className="news-line">
-      <NewsMark id={news.companyId} name={news.companyName} />
+      {headOf(news, parts) ?? <NewsMark id={news.companyId} name={news.companyName} />}
       {parts.map((part, i) => (
         <Fragment key={i}>{i % 2 === 1 ? wordOf(news, part) : part}</Fragment>
       ))}

@@ -17,10 +17,10 @@ import { addPlayer } from '../../src/engine/player';
 import { hash01 } from '../../src/engine/rng';
 import { addRole, holdsPost, removeRole } from '../../src/engine/roles';
 import { deserialize } from '../../src/engine/save';
-import { governanceView, personView } from '../../src/engine/teamViews';
+import { governanceView } from '../../src/engine/teamViews';
 import { ABILITIES, WORLD } from '../../src/engine/types';
 import type { Company, Id, Person, World } from '../../src/engine/types';
-import { companyView, decisionsView } from '../../src/engine/views';
+import { companyView, decisionsView, personView } from '../../src/engine/views';
 import { createWorld } from '../../src/engine/worldgen';
 import { mkBoard, mkCompany, mkFund, mkPerson, mkTeam, mkWorld, PLAYER, withPlayer } from './helpers';
 

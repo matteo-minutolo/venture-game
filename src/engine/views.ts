@@ -8,7 +8,7 @@
 export { eyesOn } from './knowledge';
 export { personName } from './people';
 // Who governs a company, persons and their fame: views of their own.
-export { boardPreviewView, fameRankingView, governanceView, personView } from './teamViews';
+export { boardPreviewView, fameRankingView, governanceView } from './teamViews';
 
 export { companiesView, purchaseTargetsView } from './views/companies';
 export { acquirerOf, REMINDER_DAYS, roundsAwaiting, setbacksAwaiting } from './views/common';
@@ -18,5 +18,6 @@ export { foundedView, foundingView, leadersView } from './views/founding';
 export { marksView } from './views/marks';
 export { decisionsView } from './views/motions';
 export { foundersOf, newsView } from './views/news';
+export { facesView, personView } from './views/person';
 export { characterView, headerView, overviewView, portfolioView } from './views/player';
 export { identitiesView, rankingsView, rulesView, sectorsView } from './views/rankings';

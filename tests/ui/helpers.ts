@@ -46,7 +46,7 @@ export function position(change: Partial<PositionView> = {}): PositionView {
 /** On who should lead Alfa, open for the whole 14 days, for a player with 20%. */
 export function motion(change: Partial<MotionView> = {}): MotionView {
   return {
-    id: 9, companyId: 20, companyName: 'Alfa', kind: 'replaceCeo', proposer: null, deadlineIso: '2027-01-15',
+    id: 9, companyId: 20, companyName: 'Alfa', kind: 'replaceCeo', proposer: null, proposerId: null, deadlineIso: '2027-01-15',
     daysLeft: 14, resolvedIso: null, threshold: 'simple', myStake: 0.2, myVote: null, myVoteDecides: null,
     decidedWithoutMe: null, waitsForMe: true,
     yesShare: 0, noShare: 0, summary: { ceoName: 'Ugo Riva', ceoStarsLow: 2, ceoStarsHigh: 4 }, status: 'open',
@@ -141,10 +141,17 @@ export function personView(change: Partial<PersonView> = {}): PersonView {
   return {
     id: 301, name: 'Lia Sala', age: 44, bornIso: '1983-02-11', alive: true, diedIso: null, wealthAtDeath: null, pastRoles: [], isPlayer: false, fameStars: 2.5,
     abilities: ABILITIES.map((which) => ability(which)), schooling: null,
-    realName: null, attention: 55, attentionLimit: 100,
+    realName: null, toldFrom: null, attention: 55, attentionLimit: 100,
     roles: [
       { companyId: 20, companyName: 'Alfa', kind: 'cLevel', area: 'finance', sinceIso: '2026-03-01' },
       { companyId: 30, companyName: 'Beta', kind: 'director', area: null, sinceIso: '2025-06-01' },
+    ],
+    family: { id: 7, name: 'Sala', relatives: [{ id: 303, name: 'Bice Sala', tie: 'relative' }] },
+    owns: [{ companyId: 20, companyName: 'Alfa', stake: 0.02 }],
+    wealth: { low: 900_000_00, high: 1_100_000_00, exact: false }, wealthOf: 'all',
+    life: [
+      { year: 1983, kind: 'born', companyId: null, name: null },
+      { year: 2026, kind: 'exec', companyId: 20, name: 'Alfa' },
     ],
     ...change,
   };
@@ -156,7 +163,7 @@ export function fameRow(rank: number, change: Partial<FameRow> = {}): FameRow {
 
 export function character(change: Partial<CharacterView> = {}): CharacterView {
   return {
-    name: 'Anna Bruni', age: 35, sex: 'f', cash: 100_000_00,
+    id: 1, name: 'Anna Bruni', age: 35, sex: 'f', cash: 100_000_00,
     netWorth: { low: 100_000_00, high: 100_000_00, exact: true }, lifestyle: 1, salaryM: 0,
     livingM: 4_000_00, lossCarry: 0, taxPaidTotal: 0, negativeMonths: 0, ...change,
   };
@@ -173,6 +180,7 @@ export function fakeClient(answers: CommandResult[] = []) {
   const speeds: Speed[] = [];
   const client = {
     setSpeed: (speed: Speed) => void speeds.push(speed),
+    close: () => undefined,
     command: (cmd: Command) => {
       commands.push(cmd);
       return Promise.resolve(answers[commands.length - 1] ?? { ok: true });
@@ -190,6 +198,9 @@ export function fakeClient(answers: CommandResult[] = []) {
   return { asked, commands, speeds, tick: () => listeners.forEach((cb) => cb()) };
 }
 
+/** Faces are drawn by a worker of their own, whenever the first is needed: not one of those that run a game. */
+const drawsFaces = (url?: URL | string): boolean => String(url).includes('draw.worker');
+
 /** Stands for the browser's Worker: opens games at once and answers what `answers` knows. */
 export class FakeWorker {
   static made: FakeWorker[] = [];
@@ -204,8 +215,8 @@ export class FakeWorker {
   onerror: ((e: { message: string }) => void) | null = null;
   private readonly listeners: ((e: { message: string }) => void)[] = [];
 
-  constructor() {
-    FakeWorker.made.push(this);
+  constructor(url?: URL | string) {
+    if (!drawsFaces(url)) FakeWorker.made.push(this);
   }
 
   postMessage(m: ToWorker): void {
@@ -251,8 +262,8 @@ export class SmallWorker {
     if (!this.terminated) setTimeout(() => !this.terminated && this.onmessage?.({ data: m }));
   });
 
-  constructor() {
-    SmallWorker.made.push(this);
+  constructor(url?: URL | string) {
+    if (!drawsFaces(url)) SmallWorker.made.push(this);
   }
 
   static get last(): SmallWorker {

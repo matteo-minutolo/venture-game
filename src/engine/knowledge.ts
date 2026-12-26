@@ -459,13 +459,22 @@ export const middle = ({ low, high }: Estimate) => Math.sqrt(low * high);
 /**
  * What everybody can tell a person is worth: their cash plus their stakes at the public values that
  * `valueOf` gives; `rank` takes the middle of each. The league tables show it, and it is what is remembered of the dead.
+ * `waiting` is cash of theirs in escrow, which is nobody else's yet: whoever shows the figure counts it, or its fall would tell that
+ * they have put money in a round.
  */
 export function publicNetWorth(
   w: World,
   personId: Id,
   valueOf: (companyId: Id) => Estimate,
+  waiting: Cents = 0,
 ): { value: Estimate; rank: number } {
-  const cash = balance(w, personId);
+  return worthWith(w, personId, valueOf, balance(w, personId) + waiting);
+}
+
+/** What their stakes alone are worth at those values: nothing of their cash. */
+export const publicStakes = (w: World, personId: Id, valueOf: (companyId: Id) => Estimate): Estimate => worthWith(w, personId, valueOf, 0).value;
+
+function worthWith(w: World, personId: Id, valueOf: (companyId: Id) => Estimate, cash: Cents): { value: Estimate; rank: number } {
   let [low, high, rank] = [cash, cash, cash];
   for (const companyId of companiesOf(w, personId)) {
     const value = valueOf(companyId);

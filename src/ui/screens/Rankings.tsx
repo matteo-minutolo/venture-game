@@ -9,14 +9,21 @@ import type { Column } from '../components/DataTable';
 import { EstimateText } from '../components/EstimateText';
 import { Fame } from '../components/Governance';
 import { Link } from '../components/Link';
-import { PersonLink } from '../components/PersonLink';
+import { FacedLink } from '../components/PersonLink';
 import { Segmented } from '../components/Segmented';
 import { useStore } from '../store';
+import type { KeptScroll, RankingsState } from '../store';
 import { useRememberedFlag } from '../useRemembered';
 import { useSimQuery } from '../useSimQuery';
 
 /** As many as `TABLE_LENGTH` in memory.ts, which remembers of the dead what was written here. */
 const LENGTH = 100;
+
+/** Where each list was left: whoever opens a card and comes back finds it there. */
+function useKeptPlace(list: keyof RankingsState) {
+  const setRankings = useStore((s) => s.setRankings);
+  return { scroll: useStore((s) => s.rankings[list]), onLeave: (left: KeptScroll) => setRankings({ [list]: left }) };
+}
 
 function columnsOf(kind: 'persons' | 'companies'): Column<RankRow, never>[] {
   const ofCompanies = kind === 'companies';
@@ -37,7 +44,7 @@ function columnsOf(kind: 'persons' | 'companies'): Column<RankRow, never>[] {
           <MarkedLink id={r.id} name={r.name} className="company-link" narrow />
         ) : (
           <>
-            <PersonLink id={r.id} name={r.name} />
+            <FacedLink id={r.id} name={r.name} />
             {r.isPlayer && <span className="tag tag-mine">{it.rankings.me}</span>}
           </>
         ),
@@ -66,6 +73,7 @@ function Ranking({ kind, side }: { kind: 'persons' | 'companies'; side?: ReactNo
   const go = useStore((s) => s.go);
   const { answer, failed } = useSimQuery<RankingView>('rankings', kind, LENGTH);
   const columns = useMemo(() => columnsOf(kind), [kind]);
+  const kept = useKeptPlace(kind);
   const { rows, me = null, total = 0 } = answer?.value ?? {};
   return (
     <section className="ranking">
@@ -77,6 +85,7 @@ function Ranking({ kind, side }: { kind: 'persons' | 'companies'; side?: ReactNo
         <DataTable
           label={it.rankings[kind]}
           columns={columns}
+          {...kept}
           total={rows.length}
           rowAt={(i) => rows[i]}
           isMarked={(r) => r.isPlayer}
@@ -119,7 +128,7 @@ const FAME_COLUMNS: Column<FameRow, never>[] = [
     cell: (r) => (
       <span className="fame-who">
         <span>
-          <PersonLink id={r.id} name={r.name} />
+          <FacedLink id={r.id} name={r.name} />
           {r.isPlayer && <span className="tag tag-mine">{it.rankings.me}</span>}
         </span>
         <span className="quiet">
@@ -140,6 +149,7 @@ const FAME_COLUMNS: Column<FameRow, never>[] = [
 function FameRanking({ side }: { side: ReactNode }) {
   const go = useStore((s) => s.go);
   const { answer, failed } = useSimQuery<FameRankingView>('fameRanking', LENGTH);
+  const kept = useKeptPlace('fame');
   const { rows, me = null, total = 0 } = answer?.value ?? {};
   return (
     <section className="ranking">
@@ -152,6 +162,7 @@ function FameRanking({ side }: { side: ReactNode }) {
         <DataTable
           label={it.rankings.fameTitle}
           columns={FAME_COLUMNS}
+          {...kept}
           total={rows.length}
           rowAt={(i) => rows[i]}
           isMarked={(r) => r.isPlayer}

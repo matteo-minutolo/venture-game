@@ -18,7 +18,7 @@ const NEW_RULES_DAYS = 30;
 /** News shown on the player's first page. */
 const OVERVIEW_NEWS = 10;
 /** Cash, in escrow too, plus what the observer thinks their holdings are worth. */
-function knownNetWorth(w: World, obs: Id): Estimate {
+export function knownNetWorth(w: World, obs: Id): Estimate {
   const cash = balance(w, obs) + (obs === w.playerId ? playerEscrow(w) : 0);
   const total: Estimate = { low: cash, high: cash, exact: true };
   for (const companyId of companiesOf(w, obs)) {
@@ -94,6 +94,7 @@ export function characterView(w: World, obs: Id): CharacterView | null {
   const { net, generic } = incomeM(w, obs);
   const { lifestyle, lossCarry, taxPaidTotal, negativeMonths } = state;
   return {
+    id: obs,
     name: `${person.firstName} ${person.lastName}`,
     age: age(w, person),
     sex: person.sex,

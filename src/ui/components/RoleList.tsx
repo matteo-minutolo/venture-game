@@ -30,7 +30,7 @@ export function PastRoles({ roles, testId }: { roles: PersonView['pastRoles']; t
             ) : (
               <MarkedLink id={role.companyId} name={role.companyName} className="company-link" />
             )}
-            <span className="quiet num">{fill(it.person.fromTo, { from: role.fromIso.slice(0, 4), to: role.toIso.slice(0, 4) })}</span>
+            <span className="quiet num">{role.fromIso === null ? fill(it.person.until, { to: role.toIso.slice(0, 4) }) : fill(it.person.fromTo, { from: role.fromIso.slice(0, 4), to: role.toIso.slice(0, 4) })}</span>
           </li>
         ))}
       </ul>

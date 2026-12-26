@@ -1,16 +1,10 @@
 /** The card of a person: what everybody knows of them, and their abilities as far as the player can tell. */
-import type { Ability, Id } from '../../engine/types';
+import type { Id } from '../../engine/types';
 import type { PersonView, RulesView } from '../../engine/viewTypes';
-import { fmtDate, fmtNumber } from '../../i18n/format';
+import { fmtNumber } from '../../i18n/format';
 import { fill, it } from '../../i18n/it';
-import { Abilities } from '../components/Abilities';
-import { MarkedLink } from '../components/CompanyMark';
-import { EstimateText } from '../components/EstimateText';
-import { Fame } from '../components/Governance';
-import { Fact, Panel } from '../components/Panel';
-import { RealPersonNote } from '../components/RealNames';
-import { PastRoles, roleText } from '../components/RoleList';
-import { schoolingText } from '../schooling';
+import { Panel } from '../components/Panel';
+import { PersonCard } from '../components/person/PersonCard';
 import { useSimQuery } from '../useSimQuery';
 
 const t = it.person;
@@ -26,148 +20,53 @@ function Back() {
   );
 }
 
-function Roles({ person }: { person: PersonView }) {
-  const { roles, isPlayer, attention, attentionLimit } = person;
-  const used = { used: fmtNumber(attention), limit: fmtNumber(attentionLimit) };
-  const isOver = attention > attentionLimit;
-  const side = (
-    <span className={isOver ? 'num loss helped' : 'num quiet helped'} title={t.attentionHelp}>
-      {fill(t.attentionUsed, used)}
-    </span>
-  );
-  return (
-    <Panel title={t.roles} side={side} testId="person-roles">
-      {isOver && (
-        <p className="person-over" role="note">
-          {t.overLimit}
-        </p>
-      )}
-      {roles.length === 0 ? (
-        <p className="quiet">{isPlayer ? t.noRolesMine : t.noRoles}</p>
-      ) : (
-        <ul className="person-roles">
-          {roles.map((role) => (
-            <li key={`${role.companyId} ${role.kind} ${role.area}`}>
-              <span>{roleText(role)}</span>
-              <MarkedLink id={role.companyId} name={role.companyName} className="company-link" />
-              <span className="quiet num">{fill(t.since, { date: fmtDate(role.sinceIso) })}</span>
-            </li>
-          ))}
-        </ul>
-      )}
-    </Panel>
-  );
-}
-
-/** What the posts of a person ask of them. */
-const askedFor = ({ roles }: PersonView): Ability[] =>
-  roles.flatMap(({ kind, area }) => (kind === 'ceo' ? ['lead' as const] : kind === 'cLevel' && area !== null ? [area] : []));
-
-function Card({ person }: { person: PersonView }) {
-  const { fameStars, abilities, isPlayer, schooling } = person;
-  // What fame and skill are worth to a company is said only in a game where the team moves its accounts.
-  const rules = useSimQuery<RulesView>('rules').answer?.value;
+/** What fame, skill and attention are worth to a company: said only in a game where the team moves its accounts. */
+function WhatCounts({ person: { alive, isPlayer }, rules }: { person: PersonView; rules: RulesView | undefined }) {
   const teamCounts = rules?.teamCounts;
   const fameGetsHarder = rules?.fameGetsHarder === true;
   const [, two, three, four, five] = (rules?.fameSalesY ?? []).map((part) => `+${fmtNumber(Math.round(100 * part))}%`);
   return (
-    <div data-testid="person-page">
-      <header className="company-head">
-        <Back />
-        <div className="company-title">
-          <h1>{person.name}</h1>
-          <p className="company-tags">
-            {isPlayer && <span className="tag tag-mine">{t.me}</span>}
-            {person.diedIso === null ? (
-              <span className="quiet num">{fill(t.age, { n: fmtNumber(person.age) })}</span>
-            ) : (
-              <>
-                <span className="tag tag-void">{t.dead}</span>
-                <span className="quiet num" data-testid="person-life">
-                  {fill(t.life, { born: fmtDate(person.bornIso), died: fmtDate(person.diedIso), n: fmtNumber(person.age) })}
-                </span>
-              </>
-            )}
-            {schooling !== null && <span className="quiet">{schoolingText(schooling)}</span>}
-          </p>
-        </div>
-        <RealPersonNote realName={person.realName} />
-      </header>
-      <dl className="figures person-figures">
-        <Fact label={t.fame} help={t.fameHelp}>
-          <span data-testid="person-fame">
-            <Fame stars={fameStars} />
-          </span>
-        </Fact>
-        {!person.alive && (
-          <Fact label={t.wealth} help={t.wealthHelp}>
-            <span data-testid="person-wealth">
-              {person.wealthAtDeath === null ? t.wealthUnknown : <EstimateText value={person.wealthAtDeath} />}
+    <Panel title={t.counts} className="person-what-counts">
+      <ul className="person-counts">
+        <li>
+          <strong>{t.fame}.</strong> {t.fameHelp} {teamCounts === true && t.fameCounts}
+          {teamCounts === true && (
+            <span className="person-fame-sales" data-testid="fame-sales">
+              {fill(t.fameSales, { two: two!, three: three!, four: four!, five: five! })} {fameGetsHarder && t.fameTop}
             </span>
-          </Fact>
-        )}
-      </dl>
-      <div className="person-grid">
-        {abilities.length > 0 && (
-          <Abilities
-            views={abilities}
-            first={askedFor(person)}
-            mark={isPlayer ? it.career.forMyPost : it.career.forPost}
-            isMine={isPlayer}
-            note={rules?.stillAbilities === true ? it.career.still : undefined}
-          />
-        )}
-        <div className="person-posts">
-          {person.alive && <Roles person={person} />}
-          <PastRoles roles={person.pastRoles} testId="person-past-roles" />
-        </div>
-        <Panel title={t.counts} className="person-what-counts">
-          <ul className="person-counts">
+          )}
+        </li>
+        {alive && (
+          <>
             <li>
-              <strong>{t.fame}.</strong> {t.fameHelp} {teamCounts === true && t.fameCounts}
-              {teamCounts === true && (
-                <span className="person-fame-sales" data-testid="fame-sales">
-                  {fill(t.fameSales, { two: two!, three: three!, four: four!, five: five! })} {fameGetsHarder && t.fameTop}
-                </span>
-              )}
+              <strong>{t.skill}.</strong> {isPlayer ? t.skillMine : t.skillHelp} {teamCounts === true && t.skillCounts}
             </li>
-            {person.alive && (
-              <>
-                <li>
-                  <strong>{t.skill}.</strong> {isPlayer ? t.skillMine : t.skillHelp} {teamCounts === true && t.skillCounts}
-                </li>
-                <li>
-                  <strong>{t.attention}.</strong> {t.attentionHelp} {t.overLimitRule}
-                </li>
-              </>
-            )}
-            {teamCounts === false && <li>{it.governance.oldGame}</li>}
-          </ul>
-        </Panel>
-      </div>
-    </div>
+            <li>
+              <strong>{t.attention}.</strong> {t.attentionHelp} {t.overLimitRule}
+            </li>
+          </>
+        )}
+        {teamCounts === false && <li>{it.governance.oldGame}</li>}
+      </ul>
+    </Panel>
   );
 }
 
 export function PersonPage({ id }: { id: Id }) {
   const { answer, failed } = useSimQuery<PersonView | null>('person', id);
+  const rules = useSimQuery<RulesView>('rules').answer?.value;
   // While the page changes, the answer may still be about the person before.
   const person = answer !== null && answer.args[0] === id ? answer.value : undefined;
   return (
     <section className="screen page">
-      {person === undefined && failed && (
-        <>
-          <Back />
-          <p className="empty">{it.common.failed}</p>
-        </>
+      {(person !== undefined || failed) && <Back />}
+      {person === undefined && failed && <p className="empty">{it.common.failed}</p>}
+      {person === null && <p className="empty">{t.unknown}</p>}
+      {person && (
+        <PersonCard key={id} person={person} note={rules?.stillAbilities === true ? it.career.still : undefined}>
+          <WhatCounts person={person} rules={rules} />
+        </PersonCard>
       )}
-      {person === null && (
-        <>
-          <Back />
-          <p className="empty">{t.unknown}</p>
-        </>
-      )}
-      {person && <Card person={person} />}
     </section>
   );
 }

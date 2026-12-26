@@ -10,7 +10,7 @@ import { age } from '../people';
 import { taxOn } from '../playerBooks';
 import { attentionCost, focusOf, rolesOf, seatOf } from '../roles';
 import { candidatesFor, postsToFill } from '../team';
-import { fameRankingView, heldSince, mainPostOf, personRef, personView } from '../teamViews';
+import { fameRankingView, heldSince, mainPostOf, personRef, personFacts } from '../teamViews';
 import type { Cents, Company, ErrorCode, ExecArea, Id, PlayerState, PostRef, Role, World } from '../types';
 import type {
   ApplicationView, CandidateView, CareerView, JobOfferView, JobPreviewView, OpenPostFilter, OpenPostView, PostPreviewView, ResignView,
@@ -97,11 +97,12 @@ function applicationViews(w: World, obs: Id, state: PlayerState): ApplicationVie
  */
 export function careerView(w: World, obs: Id): CareerView | null {
   const state = stateOf(w, obs);
-  const me = state === null ? null : personView(w, obs, obs);
+  const me = state === null ? null : personFacts(w, obs, obs);
   if (state === null || me === null) return null;
   const ranking = fameRankingView(w, obs, 0);
   const offers = offerViews(w, obs, state);
   return {
+    me: { id: obs, name: me.name },
     posts: rolesOf(w, obs).flatMap((role) => {
       const company = w.companies[role.companyId];
       return company === undefined ? [] : [{

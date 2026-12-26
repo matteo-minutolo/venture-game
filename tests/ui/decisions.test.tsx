@@ -72,7 +72,7 @@ describe('an open vote', () => {
     ['capitalIncrease', { targetAmount: 500_000_00 }, ['raccogliere €\u00a0500.000']],
     ['dividend', { total: 50_000_00, perShare: 50, myGross: 10_000_00 },
       ['distribuire ai soci €\u00a050.000', 'prima delle imposte€\u00a010.000', 'cassa di oggi€\u00a00,50']],
-    ['replaceCeo', { ceoName: 'Ugo Riva', ceoStarsLow: 2, ceoStarsHigh: 4 }, ['Ugo Riva', '3 su 5 · stima, tra 2 e 4']],
+    ['replaceCeo', { ceoId: 9, ceoName: 'Ugo Riva', ceoStarsLow: 2, ceoStarsHigh: 4 }, ['Ugo Riva', '3 su 5 · stima, tra 2 e 4']],
     ['liquidation', { cashPerShareLow: 1_23, cashPerShareHigh: 1_23 }, ['stima~€\u00a025.000', 'stima~€\u00a01,20']],
     ['seekSale', {}, ['qualcuno che compri tutta l’azienda']],
     ['ipo', {}, ['quotarsi in borsa']],
@@ -83,6 +83,12 @@ describe('an open vote', () => {
     const said = card().textContent!;
     for (const words of expected) expect(said).toContain(words);
     expect(said).not.toMatch(/[{}]|undefined|NaN/);
+  });
+
+  test('on who leads the company leads to their card', async () => {
+    decisions({ open: [motion({ kind: 'replaceCeo', summary: { ceoId: 9, ceoName: 'Ugo Riva', ceoStarsLow: 2, ceoStarsHigh: 4 } })] });
+    await play('decisions');
+    expect(within(card()).getByRole('link', { name: 'Ugo Riva' }).getAttribute('href')).toBe('#/persona/9');
   });
 
   test('to close a company the others must agree too, if one of the shareholders asks for it', async () => {

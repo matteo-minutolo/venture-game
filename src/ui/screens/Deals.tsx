@@ -12,6 +12,7 @@ import type { Proposal } from '../components/ConfirmDialog';
 import { DataTable } from '../components/DataTable';
 import type { Column, Sort } from '../components/DataTable';
 import { Money } from '../components/Money';
+import { HolderName } from '../components/PersonLink';
 import { daysLeft } from '../components/RoundTerms';
 import { Segmented } from '../components/Segmented';
 import { SectorTag, StageTag, VerdictTag } from '../components/Tags';
@@ -151,7 +152,7 @@ const SUBSCRIPTIONS: Columns<RoundView> = [
 
 const OFFERS: Columns<OfferView> = [
   company(),
-  { id: 'seller', title: column.seller, width: 'minmax(150px, 1fr)', cell: (o) => o.sellerName },
+  { id: 'seller', title: column.seller, width: 'minmax(150px, 1fr)', cell: (o) => <HolderName id={o.sellerId} name={o.sellerName} kind={o.sellerKind} /> },
   { id: 'shares', title: column.shares, width: '90px', numeric: true, cell: sharesOf },
   amount('price', column.price, (o) => o.pricePerShare),
   amount('amount', column.amount, totalOf),

@@ -9,7 +9,7 @@ import { abilityFor, originOf } from './abilities';
 import { boardBlocs } from './board';
 import { previewBoard } from './boardPreview';
 import type { BoardChange } from './boardPreview';
-import { isoFromDay } from './calendar';
+import { isoFromDay, ymd } from './calendar';
 import { isFounder } from './captable';
 import { eachOnce, mostImportant } from './careers';
 import { standingBlock } from './chair';
@@ -72,7 +72,7 @@ export function governanceView(w: World, obs: Id, c: Company): GovernanceView {
       person: personRef(w, personId),
       age: age(w, person),
       ability: abilityView(w, obs, personId, abilityFor(post)),
-      sinceIso: isoFromDay(sinceDay),
+      sinceIso: isoFor(w, person, sinceDay),
       salaryM: seesPay ? salaryM : null,
     };
   };
@@ -92,6 +92,7 @@ export function governanceView(w: World, obs: Id, c: Company): GovernanceView {
   const isMine = (seat: Seat) => seat.personId === obs || seat.holderId === obs;
   const seatOf = (seat: Seat): SeatView => {
     const { personId, holderId } = seat;
+    const person = w.persons[personId];
     const sitsForSomebody = holderId !== null && holderId !== personId;
     return {
       person: personRef(w, personId),
@@ -101,7 +102,7 @@ export function governanceView(w: World, obs: Id, c: Company): GovernanceView {
       isChair: c.board?.chairId === personId,
       isMe: personId === obs,
       mine: isMine(seat),
-      sinceIso: isoFromDay(seat.sinceDay),
+      sinceIso: person === undefined ? isoFromDay(seat.sinceDay) : isoFor(w, person, seat.sinceDay),
     };
   };
   const { board } = c;
@@ -153,7 +154,7 @@ function holderName(w: World, holderId: Id): string {
   return personName(w, holderId) ?? w.funds[holderId]?.name ?? w.companies[holderId]?.name ?? '';
 }
 
-function realNameOf(w: World, { id, familyId }: Pick<Person, 'id' | 'familyId'>): PersonView['realName'] {
+export function realNameOf(w: World, { id, familyId }: Pick<Person, 'id' | 'familyId'>): PersonView['realName'] {
   const { identities } = w;
   if (identities === undefined) return null;
   if (identities.personIds.includes(id)) return 'whole';
@@ -171,6 +172,18 @@ function schoolingOf(w: World, person: Pick<Person, 'id' | 'familyId' | 'deathDa
   return { level, field };
 }
 
+/**
+ * The day before which nothing is told of somebody who has the name of a real person: what they had done until the game began is not
+ * the game's to invent. Null for everybody else.
+ */
+export const beganFor = (w: World, person: Pick<Person, 'id' | 'familyId'>): Day | null => (realNameOf(w, person) === 'whole' ? w.startDay : null);
+
+/** A date of theirs, if it may be told (see `beganFor`). */
+function isoFor(w: World, person: Pick<Person, 'id' | 'familyId'>, day: Day): string | null {
+  const began = beganFor(w, person);
+  return began !== null && day < began ? null : isoFromDay(day);
+}
+
 /** Since when somebody has had a post: a Chair since their election, though the post remembers the day they sat down. */
 export function heldSince(w: World, { personId, companyId, kind, sinceDay }: Role): Day {
   const board = w.companies[companyId]?.board ?? null;
@@ -178,24 +191,27 @@ export function heldSince(w: World, { personId, companyId, kind, sinceDay }: Rol
 }
 
 /**
- * The card of a person, alive or remembered, or null for an id that is nobody's. Fame, posts and the
+ * What the card of a person (see views/person.ts) says of who they are, what they can do and their posts; alive or
+ * remembered, or null for an id that is nobody's. Fame, posts and the
  * attention they take are the same for everybody; abilities are estimates as far as
  * the observer can tell, exact only for the player looking at themself.
  */
-export function personView(w: World, obs: Id, personId: Id): PersonView | null {
+export function personFacts(w: World, obs: Id, personId: Id): Omit<PersonView, 'family' | 'owns' | 'wealth' | 'wealthOf' | 'life'> | null {
   const person = whoIs(w, personId);
   if (person === null) return null;
   const past = w.persons[personId] === undefined ? w.past[personId]! : null;
   const alive = person.deathDay === null;
+  const began = beganFor(w, person);
   return {
     id: personId,
     name: `${person.firstName} ${person.lastName}`,
     age: age(w, person),
-    bornIso: isoFromDay(person.birthDay),
+    bornIso: isoFor(w, person, person.birthDay),
     alive,
     diedIso: person.deathDay === null ? null : isoFromDay(person.deathDay),
     isPlayer: personId === w.playerId,
     realName: realNameOf(w, person),
+    toldFrom: began === null ? null : ymd(began).y,
     fameStars: fameStars(past?.fame ?? fameOf(w, personId)),
     abilities: alive ? ABILITIES.map((ability) => abilityView(w, obs, personId, ability)) : [],
     schooling: schoolingOf(w, person),
@@ -205,13 +221,15 @@ export function personView(w: World, obs: Id, personId: Id): PersonView | null {
     roles: rolesOf(w, personId).flatMap((role) => {
       const { companyId, kind, area } = role;
       const company = w.companies[companyId];
-      return company === undefined ? [] : [{ companyId, companyName: company.name, kind, area, sinceIso: isoFromDay(heldSince(w, role)) }];
+      return company === undefined ? [] : [{ companyId, companyName: company.name, kind, area, sinceIso: isoFor(w, person, heldSince(w, role)) }];
     }),
     pastRoles: mostImportant(eachOnce(past?.posts ?? w.careers[personId] ?? []))
+      .filter(({ to }) => began === null || to >= began)
       .sort((a, b) => b.to - a.to || b.from - a.from || a.companyId - b.companyId)
       .map(({ companyId, companyName, kind, area, from, to }) => ({
         companyId: w.companies[companyId] === undefined && w.tombstones[companyId] === undefined ? null : companyId,
-        companyName, kind, area, fromIso: isoFromDay(from), toIso: isoFromDay(to),
+        companyName, kind, area, // Of a Chair the post says the day they took their seat, not that of their election.
+        fromIso: kind === 'chair' ? null : isoFor(w, person, from), toIso: isoFromDay(to),
       })),
   };
 }

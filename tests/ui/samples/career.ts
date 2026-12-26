@@ -7,6 +7,7 @@ const FREE = { fameLost: 0, leftEarly: false, inCrisis: false, sharesBack: 0, tr
 
 /** Anna Bruni after three years: chairs Alfa, sits on the board of Beta, once sat on that of Gamma. */
 export const CAREER: CareerView = {
+  me: { id: 1, name: 'Anna Bruni' },
   posts: [
     { companyId: 20, companyName: 'Alfa', kind: 'chair', area: null, sinceIso: '2028-04-01', attention: 10, payM: 0, resign: FREE },
     { companyId: 30, companyName: 'Beta', kind: 'director', area: null, sinceIso: '2027-10-01', attention: 5, payM: 0, resign: FREE },

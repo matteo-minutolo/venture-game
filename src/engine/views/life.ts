@@ -1,12 +1,15 @@
 /** What the interface reads about the life of the player: what waits for a choice, what others think of them and why, whom they know, what they have lent. */
-import { gesturesFor, opinionOf, reasonsOf, tieWith } from '../bonds';
+import { familyFriendsOf, gesturesFor, opinionOf, reasonsOf, tieWith } from '../bonds';
 import { isoFromDay } from '../calendar';
+import { companiesOf, holdersOf } from '../captable';
+import { besidePlayer } from '../discovery';
 import { balance } from '../ledger';
 import { lifeDefOf, lifeGoesOn, lifeRisk, moneyOf, openLifeCards, openOptions } from '../lifeEvents';
-import { personName } from '../people';
+import { age, personName } from '../people';
+import { mainPostOf, personRef } from '../teamViews';
 import type { Id, LifeCard, World } from '../types';
 import type { BusyView, LifeCardView, LifeOptionView, LoanView, OpinionView, PeopleGroup, PeopleSort, PeopleView, PersonView } from '../viewTypes';
-import { stateOf } from './common';
+import { byItalian, stateOf } from './common';
 import { lifePerson } from './news';
 
 const isPlaying = (w: World, obs: Id): boolean => stateOf(w, obs) !== null && lifeGoesOn(w);
@@ -29,8 +32,9 @@ function optionView(w: World, card: LifeCard, option: number): LifeOptionView {
 
 export function lifeCardViews(w: World, obs: Id): LifeCardView[] {
   return lifeAwaiting(w, obs).map((card) => ({
-    id: card.id, defId: card.defId,
+    id: card.id, defId: card.defId, theme: lifeDefOf(w, card)!.theme, prudent: lifeDefOf(w, card)!.prudent,
     person: card.personId === null ? null : lifePerson(w, card.personId),
+    tie: card.personId === null ? null : tieWith(w, card.personId)?.tie ?? (w.persons[obs]!.kin?.parents.includes(card.personId) ? 'parent' : null),
     company: card.companyId === null ? null : { id: card.companyId, name: nameOf(w, card.companyId) ?? '' },
     openedIso: isoFromDay(card.openedDay), deadlineIso: isoFromDay(card.deadlineDay), daysLeft: Math.max(0, card.deadlineDay - w.day),
     options: openOptions(w, card).map((option) => optionView(w, card, option)),
@@ -70,8 +74,66 @@ export function gestureViews(w: World, obs: Id, personId: Id): PersonView['gestu
 
 const NOBODY: Record<PeopleGroup, number> = { all: 0, friends: 0, rivals: 0, mentors: 0, colleagues: 0, contacts: 0, family: 0 };
 
-/** Whom the player knows, a page at a time. STUB of Task 20: nobody. */
-// eslint-disable-next-line @typescript-eslint/no-unused-vars -- until it has its rules
-export function peopleView(_w: World, _obs: Id, _group: PeopleGroup, _sort: PeopleSort, _offset: number, _limit: number): PeopleView {
-  return { total: 0, counts: { ...NOBODY }, rows: [] };
+/** The other people who have shares of a private company of which the player has some too. */
+function partnersOf(w: World, me: Id): Set<Id> {
+  const shared = companiesOf(w, me).filter((id) => !w.companies[id]!.listed);
+  return new Set(shared.flatMap((id) => holdersOf(w, id).map(({ holderId }) => holderId)).filter((id) => id !== me && w.persons[id] !== undefined));
 }
+
+/** The kin of the player: those who are written as theirs, and whoever has their family. */
+function kinOf(w: World, me: Id): Set<Id> {
+  const { kin, familyId } = w.persons[me]!;
+  const written = kin === undefined ? [] : [...kin.parents, ...kin.partners, ...kin.children];
+  return new Set([...written, ...(w.families[familyId]?.memberIds ?? [])].filter((id) => id !== me));
+}
+
+type Row = PeopleView['rows'][number];
+const IN_ORDER: Record<PeopleSort, (a: Row, b: Row) => number> = {
+  // Who has no opinion yet stands with who neither likes nor dislikes them.
+  opinion: (a, b) => (b.opinion ?? 0) - (a.opinion ?? 0) || Number(a.opinion === null) - Number(b.opinion === null),
+  known: (a, b) => Date.parse(a.metIso) - Date.parse(b.metIso),
+  name: () => 0,
+};
+
+/**
+ * Whom the player knows, living, a page at a time: who they have met, and their kin. In a game begun before characters they are told
+ * all the same, but with no opinion until the player has chosen one (see `opinionView`).
+ */
+export function peopleView(w: World, obs: Id, group: PeopleGroup, sort: PeopleSort, offset: number, limit: number): PeopleView {
+  const state = stateOf(w, obs);
+  if (state === null || w.persons[obs] === undefined) return { total: 0, counts: { ...NOBODY }, rows: [] };
+  const family = kinOf(w, obs), partners = partnersOf(w, obs), friends = new Set(familyFriendsOf(w, obs));
+  const colleagues = new Set(besidePlayer(w, obs).map(({ id }) => id));
+  const known = [...new Set([...Object.keys(state.met).map(Number), ...family])].filter((id) => id !== obs && w.persons[id]?.deathDay === null);
+  const groupsOf = (id: Id): PeopleGroup[] => {
+    const tie = isPlaying(w, obs) ? tieWith(w, id)?.tie : undefined;
+    return [
+      'all',
+      ...(tie === 'friend' ? ['friends' as const] : tie === 'rival' ? ['rivals' as const] : tie === undefined ? [] : ['mentors' as const]),
+      ...(colleagues.has(id) ? ['colleagues' as const] : []), ...(friends.has(id) ? ['contacts' as const] : []), ...(family.has(id) ? ['family' as const] : []),
+    ];
+  };
+  const counts = { ...NOBODY };
+  const shown: Id[] = [];
+  for (const id of known) {
+    const groups = groupsOf(id);
+    for (const one of groups) counts[one]++;
+    if (groups.includes(group)) shown.push(id);
+  }
+  const rows = shown.map((id): Row => {
+    const opinion = opinionView(w, obs, id);
+    return {
+      person: personRef(w, id), age: age(w, w.persons[id]!), post: mainPostOf(w, id), opinion: opinion?.value ?? null, reason: opinion?.reasons[0] ?? null,
+      tie: opinion?.tie?.tie ?? (family.has(id) ? 'relative' : partners.has(id) ? 'partnerInBusiness' : null),
+      // Their kin they have known for as long as one of the two has lived.
+      metIso: isoFromDay(family.has(id) ? Math.max(w.persons[id]!.birthDay, w.persons[obs]!.birthDay) : state.met[id]!),
+    };
+  });
+  const by = IN_ORDER[sort] ?? IN_ORDER.opinion;
+  rows.sort((a, b) => by(a, b) || byItalian(a.person.name, b.person.name) || a.person.id - b.person.id);
+  const from = Math.max(0, Math.trunc(offset) || 0);
+  return { total: rows.length, counts, rows: rows.slice(from, from + Math.min(MOST_AT_ONCE, Math.max(0, Math.trunc(limit) || 0))) };
+}
+
+/** Rows given at once. */
+const MOST_AT_ONCE = 400;

@@ -8,6 +8,7 @@ import type { InsidePicture } from './inside';
 import type { JobPreview, MoneySeen } from './jobs';
 import type { AbilityView } from './knowledge';
 import type { Gesture } from './bonds';
+import type { LifeTheme } from './lifeCatalogue';
 import type { Look } from './looks';
 import type { MoneyMonths } from './moneyAhead';
 import type { RedNeeds } from './red';
@@ -1262,13 +1263,19 @@ export interface LifeCardView {
   id: Id;
   /** `LifeCardDef.id`: its words are `lifeCardText(defId, { person, company: company?.name ?? null })`. */
   defId: string;
+  /** What part of life it is about. */
+  theme: LifeTheme;
   person: LifePerson | null;
+  /** What that person is to the player; null for nothing of these, and for a card about nobody. */
+  tie: Tie | 'parent' | null;
   company: { id: Id; name: string } | null;
   openedIso: string;
   deadlineIso: string;
   daysLeft: number;
   /** In the order in which they are shown, which says nothing of them; only those open to the player. */
   options: LifeOptionView[];
+  /** The option taken for who does not answer in time: always among those open. */
+  prudent: number;
 }
 
 export interface LifeOptionView {

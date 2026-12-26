@@ -6,7 +6,7 @@ export const LIA: LifePerson = { id: 301, firstName: 'Lia', lastName: 'Sala', se
 
 /** A friend asks for money: one option of who is generous, and one that costs more than there is. */
 export const LIFE_CARD: LifeCardView = {
-  id: 5001, defId: 'prestitoAmico', person: LIA, company: null, openedIso: '2030-03-01', deadlineIso: '2030-03-15', daysLeft: 14,
+  id: 5001, defId: 'prestitoAmico', theme: 'money', person: LIA, tie: 'friend', company: null, prudent: 0, openedIso: '2030-03-01', deadlineIso: '2030-03-15', daysLeft: 14,
   options: [
     { option: 2, trait: null, risk: 'open', money: { how: 'lend', amount: 3_200_00, months: 18 }, attention: null, block: null },
     { option: 0, trait: null, risk: 'open', money: null, attention: null, block: null },
@@ -17,7 +17,7 @@ export const LIFE_CARD: LifeCardView = {
 
 /** About nobody the world knows, on its last day. */
 export const LIFE_CARD_LATE: LifeCardView = {
-  id: 5002, defId: 'compagniDiScuola', person: null, company: null, openedIso: '2030-03-01', deadlineIso: '2030-03-15', daysLeft: 1,
+  id: 5002, defId: 'compagniDiScuola', theme: 'friends', person: null, tie: null, company: null, prudent: 0, openedIso: '2030-03-01', deadlineIso: '2030-03-15', daysLeft: 1,
   options: [
     { option: 1, trait: null, risk: 'open', money: null, attention: { points: 4, months: 1 }, block: null },
     { option: 0, trait: null, risk: 'likely', money: null, attention: null, block: null },

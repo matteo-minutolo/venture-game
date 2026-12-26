@@ -61,6 +61,47 @@ test('the tree is walked with the arrows alone, and leads to the card of anybody
   await expect(page.getByText('L’albero di Elio Neri')).toBeVisible();
 });
 
+test('a branch that is not on show is opened, and the tree of somebody else leads back to one’s own', async ({ page }) => {
+  const errors = watchErrors(page);
+  await openWorld(page, 'familyLong');
+  await go(page, /^Famiglia/);
+  await page.getByRole('button', { name: 'Albero' }).click();
+  await expect(page.locator('.tree-card.me')).toBeVisible();
+  const cards = page.locator('.tree-card'), more = page.locator('.tree-card:has(.tree-more)');
+  await expect(page.locator('.tree-card', { hasText: 'Ettore' })).toHaveCount(0);
+  const before = await cards.count();
+  await more.first().click();
+  await page.getByRole('button', { name: 'Apri il ramo' }).click();
+  await expect.poll(() => cards.count()).toBeGreaterThan(before);
+  await page.locator('.tree-card', { hasText: 'Remo' }).click();
+  await page.getByRole('button', { name: 'Il suo albero' }).click();
+  await expect(page.getByText(/^L’albero di Remo/)).toBeVisible();
+  await expect(page.locator('.tree-card', { hasText: 'Tullio' })).toBeVisible();
+  await page.getByRole('button', { name: 'Torna al tuo albero' }).click();
+  await expect(page.locator('.tree-card.me')).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test('time stops when somebody of the house falls seriously ill, and what care gives is read before it is chosen', async ({ page }) => {
+  test.setTimeout(90_000);
+  const errors = watchErrors(page);
+  await openWorld(page, 'lifeIll');
+  await go(page, /^Famiglia/);
+  const ask = page.getByRole('button', { name: 'Scegli le cure' });
+  await runTill(page, async () => (await ask.count()) > 0, '2');
+  const day = await page.getByTestId('date').textContent();
+  await page.waitForTimeout(1_500);
+  expect(await page.getByTestId('date').textContent()).toBe(day);
+  await ask.first().click();
+  const health = page.getByTestId('family-health');
+  await expect(health).toContainText('Una malattia grave');
+  await expect(health).toContainText('Con cure migliori');
+  await health.getByRole('button', { name: 'Scegli: I migliori centri' }).click();
+  await confirm(page);
+  await expect(health.locator('.family-now')).toContainText('I migliori centri');
+  expect(errors).toEqual([]);
+});
+
 test('from the first day one may meet somebody, and spend time together', async ({ page }) => {
   const errors = watchErrors(page);
   await newGame(page, { start: 'large' });
@@ -175,6 +216,17 @@ for (const [file, hasCharacter] of [['v1-eaf46b6', false], ['v8-f96b31a', false]
     } else {
       await expect(page.getByTestId('family-choose')).toContainText('scegli prima il tuo personaggio');
       await expect(page.getByRole('tab')).toHaveCount(0);
+      // It leads there, and once there is a character there is a home.
+      await page.getByTestId('family-choose').getByRole('link').click();
+      await page.getByRole('button', { name: 'Scegli volto e carattere' }).click();
+      const chooser = page.getByTestId('chooser');
+      await chooser.getByRole('radio', { name: 'Volto 3', exact: true }).check({ force: true });
+      for (const i of [0, 3]) await chooser.getByRole('checkbox').nth(i).check({ force: true });
+      await chooser.getByRole('button', { name: 'Conferma volto e carattere' }).click();
+      await confirm(page);
+      await expect(page.getByTestId('choose-character')).toHaveCount(0);
+      await go(page, /^Famiglia/);
+      await expect(tab(page, /^Conoscere qualcuno/)).toBeVisible();
     }
     expect(errors).toEqual([]);
   });

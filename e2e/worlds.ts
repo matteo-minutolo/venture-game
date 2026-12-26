@@ -604,6 +604,27 @@ export const WORLDS: Record<string, () => World> = {
     w.pack.params.lifeEvents.perYear = 0;
     return w;
   },
+  /** The same, with an illness that comes in a few months to somebody of the house. */
+  lifeIll() {
+    const w = atHome();
+    for (const id of kinOf(w, w.playerId!).children) setExtra(w.persons[id]!, 'upbringing', { ...broughtUpFrom(w, w.persons[id]!.birthDay), named: true });
+    for (const id of Object.keys(w.persons)) setExtra(w.persons[Number(id)]!, 'ills', undefined);
+    w.pack.params.lifeEvents.perYear = 0;
+    w.pack.params.health.conditions.serious.perYear = 3;
+    return w;
+  },
+  /** Five generations before the player: more than a tree shows at once. */
+  familyLong() {
+    const w = atHome();
+    let [child] = kinOf(w, w.playerId!).parents as [Id];
+    for (const [i, firstName] of ['Remo', 'Tullio', 'Ovidio', 'Ettore'].entries()) {
+      const { familyId, lastName, birthDay } = w.persons[child]!;
+      const { id } = bringKin(w, { firstName, lastName, sex: 'm', birthDay: addMonths(birthDay, -12 * (24 + i)), familyId, kin: { parents: [], partners: [], children: [child] } });
+      setExtra(w.persons[child]!, 'kin', { ...kinOf(w, child), parents: [id] });
+      child = id;
+    }
+    return w;
+  },
   courting,
   /** Of all that one remembers something has just happened: a mother has died, a child was born, one who has grown and left has married. */
   lifeGreatDays() {

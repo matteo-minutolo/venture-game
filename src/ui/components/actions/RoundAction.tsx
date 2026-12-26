@@ -95,6 +95,9 @@ function subscription(round: RoundView, cash: number, amount: number, asksSeat: 
   };
 }
 
+/** The part of a round of their own company from which the player leaves little of it to anybody else. */
+const MOSTLY_THEIRS = 0.5;
+
 /** A fraction of the target in a sentence: metà, il 70%, l’80%. */
 function partText(part: number): string {
   if (part === 0.5) return t.half;
@@ -129,6 +132,10 @@ export function RoundAction({ view, row, round, position, rules, fresh, onDone }
     const words = { shares: fmtShares(shares), stake: fmtStake(stake) };
     return `${fmtExactMoney(value)}: ${fill(t.ifAll, words)}`;
   };
+  const notes = [
+    ...(view.founded !== null && amount !== null && amount > MOSTLY_THEIRS * round.targetAmount ? [founding.mostlyYours] : []),
+    ...(round.myCommitment === 0 ? [fill(t.roundShortNote, { part: partText(rules.roundMinFill) })] : []),
+  ];
   return (
     <>
       <RoundTerms round={round}>
@@ -179,7 +186,7 @@ export function RoundAction({ view, row, round, position, rules, fresh, onDone }
             <p className="seat-warning" role="status">
               {fill(t.seatTooLittle, { part })}
             </p>
-          ) : round.myCommitment === 0 && fill(t.roundShortNote, { part: partText(rules.roundMinFill) })}
+          ) : notes.length > 0 && notes.map((note) => <p key={note} role="status">{note}</p>)}
         >
           <AmountInput
             label={t.amount}

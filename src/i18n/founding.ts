@@ -142,6 +142,9 @@ export const founding = {
     ownMoney: 'Finché è piccola, e hai più di metà delle azioni, puoi metterne altri tu dalla sua pagina.',
   },
 
+  /** To who takes most of a round of the company they founded: where more is asked for than there is, what they take is not for the others. */
+  mostlyYours: 'Così l’aumento lo compri in gran parte tu. Se anche altri vogliono investire, i tuoi soldi prendono il posto dei loro. Per avere nell’azienda soldi di altri, metti meno.',
+
   /** As `cheapRound` (mandate.ts), where the price is not theirs. */
   cheapRound: {
     only: 'Queste azioni costano meno di quanto valgono secondo la tua stima, e l’azienda l’hai fondata tu: puoi sottoscrivere solo la tua parte, fino a {amount}. Così la tua quota non scende.',

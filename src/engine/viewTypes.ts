@@ -7,7 +7,7 @@ import type { Interest } from './ideaWorth';
 import type { InsidePicture } from './inside';
 import type { JobPreview, MoneySeen } from './jobs';
 import type { AbilityView } from './knowledge';
-import type { Gesture } from './bonds';
+import type { Gesture } from './gestures';
 import type { LifeTheme } from './lifeCatalogue';
 import type { Look } from './looks';
 import type { MoneyMonths } from './moneyAhead';
@@ -1304,7 +1304,7 @@ export interface OpinionView {
   reasons: { kind: NoteKind | 'character' | 'fame'; value: number; dateIso: string | null; companyName: string | null; /** Of an `event`, whose title says what it was. */ cardId: string | null }[];
 }
 
-/** As in `Gesture` (bonds.ts), with the name of who would introduce the player. */
+/** As in `Gesture` (gestures.ts), with the name of who would introduce the player. */
 export interface GestureView extends Omit<Gesture, 'via'> { via: PersonName | null }
 
 export type PeopleGroup = 'all' | 'friends' | 'rivals' | 'mentors' | 'colleagues' | 'contacts' | 'family';

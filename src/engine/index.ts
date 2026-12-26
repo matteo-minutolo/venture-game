@@ -24,6 +24,8 @@ export * from './discovery';
 export * from './creation';
 export * from './study';
 export * from './bonds';
+export * from './gestures';
+export * from './remembered';
 export * from './lifeCatalogue';
 export * from './lifeEvents';
 export * from './deeds';

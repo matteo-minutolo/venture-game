@@ -28,7 +28,11 @@ vi.mock('../../src/engine/bonds', { spy: true });
 /** What somebody thinks of the player, for these tests: the sum of what they keep in mind, as it was the day it happened. */
 const byNotes = (w: World, from: Id, to: Id) =>
   Math.max(-100, Math.min(100, w.bonds[from]?.find((bond) => bond.to === to)?.notes.reduce((sum, [, , weight]) => sum + weight, 0) ?? 0));
-beforeEach(() => void vi.mocked(bonds.opinionOf).mockReset().mockImplementation(byNotes));
+beforeEach(() => {
+  vi.mocked(bonds.opinionOf).mockReset().mockImplementation(byNotes);
+  // What the cards ask is what the player may know of it (R178).
+  vi.mocked(bonds.seenOpinion).mockReset().mockImplementation((w, id) => ({ value: byNotes(w, id, w.playerId!), reasons: [] }));
+});
 
 const defOf = (w: World, id: string): LifeCardDef => w.pack.lifeEvents.find((def) => def.id === id)!;
 /** That card, open since today. */

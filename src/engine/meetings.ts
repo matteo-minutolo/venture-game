@@ -140,7 +140,7 @@ function canBeGenerous(w: World, c: Company): boolean {
 function isGoodPurchase(w: World, m: Motion, directorId: Id): boolean {
   const { targetId, premiumPermille } = m.payload as { targetId: Id; premiumPermille: number };
   if (!canStillAsk(w, m.companyId, targetId, premiumPermille)) return false;
-  const tilt = leverOf(w, directorId, 'risk', m.companyId, true) + readinessFor(w, m.proposerId, m.companyId);
+  const tilt = leverOf(w, directorId, 'risk', m.companyId, true) + readinessFor(w, directorId, m.proposerId, m.companyId);
   const most = aiEstimateValue(w, directorId, targetId) * (1 + w.pack.params.acquisitionPremium[1] * (1 + tilt));
   return askedPerShare(w, w.companies[targetId]!, premiumPermille) * w.companies[targetId]!.sharesOutstanding <= most;
 }

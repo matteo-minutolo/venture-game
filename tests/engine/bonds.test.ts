@@ -6,6 +6,7 @@ import { checkInvariants } from '../../src/engine/invariants';
 import { prunePeople, rememberThoseWhoDied } from '../../src/engine/memory';
 import { foldPlayerNews } from '../../src/engine/news';
 import { hash01 } from '../../src/engine/rng';
+import { WITH_CAUSE } from '../../src/engine/remembered';
 import { deserialize, serialize } from '../../src/engine/save';
 import { buryDead } from '../../src/engine/tick';
 import { NOTE_KINDS } from '../../src/engine/types';
@@ -297,10 +298,25 @@ describe('ties', () => {
       for (const kind of kinds) note(w, other, me, kind);
       return { opinion: opinionOf(w, other, me), told: told(w) };
     };
-    // Sent away once, by somebody hard to get on with: they think very badly of them, and that is all.
-    expect(after('dismissed')).toEqual({ opinion: -55, told: [] });
-    expect(after('dismissed', 'votedAgainst').told).toEqual(['rival made affront']);
+    expect(after('hardDeal')).toEqual({ opinion: -38, told: [] });
+    expect(after('hardDeal', 'votedAgainst').told).toEqual(['rival made affront']);
     expect(after('pushedOut', 'dismissed').told).toEqual(['rival made affront']);
+  });
+
+  it('who is sent away without cause may become a rival for that alone; who is sent away for a reason never does', () => {
+    const after = (mine: string[], theirs: string[], part?: number) => {
+      const { w, me, other } = scene();
+      w.persons[me]!.traits = mine;
+      w.persons[other]!.traits = theirs;
+      note(w, other, me, 'dismissed', undefined, undefined, part);
+      return { opinion: opinionOf(w, other, me), told: told(w) };
+    };
+    // By somebody neither easy nor hard to get on with, and by somebody they liked.
+    expect(after([], [])).toEqual({ opinion: -65, told: ['rival made affront'] });
+    expect(after(['generoso'], [])).toMatchObject({ told: [] });
+    // For a reason, and by who is as hard to get on with, and as unlike them, as can be.
+    expect(after([], [], WITH_CAUSE)).toEqual({ opinion: -26, told: [] });
+    expect(after(['avido', 'temerario'], ['generoso', 'prudente'], WITH_CAUSE).told).toEqual([]);
   });
 
   it('a friend who becomes a mentor is a friend all the while, and afterwards', () => {

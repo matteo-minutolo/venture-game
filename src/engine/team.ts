@@ -657,8 +657,8 @@ export function dismissesAfterMonths(w: World, c: Company): number {
   return w.pack.params.team.fireAfterMonths * timesUsual(1 + leverOf(w, c.ceoId, 'loyalty', c.id));
 }
 
-/** Whether somebody does their work so badly, in the eyes of who leads the company, that it would send them away for that. */
-const doesPoorly = (w: World, c: Company, personId: Id, area: ExecArea): boolean =>
+/** Whether somebody does their work so badly, in the eyes of who leads the company, that it would send them away for that: anybody else is sent away without cause. */
+export const doesPoorly = (w: World, c: Company, personId: Id, area: ExecArea): boolean =>
   mid(abilityStars(w, c.ceoId, personId, area)) < w.pack.params.team.fireBelowStars;
 
 /** Who goes this month, of those at the top. True if an executive's post was emptied. */

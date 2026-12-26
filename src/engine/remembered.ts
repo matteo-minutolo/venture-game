@@ -16,7 +16,7 @@ const DEAL_PART = 10;
 /** The least part of a company, 1 / this, for which losing it hurts. */
 const LOSS_PART = 100;
 /** What being sent away for a reason weighs, as a part of being sent away for none. */
-const WITH_CAUSE = 0.4;
+export const WITH_CAUSE = 0.4;
 /** The least that somebody calls having made money. */
 const LEAST_GAIN = 100_000_00;
 

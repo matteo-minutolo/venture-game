@@ -138,5 +138,7 @@ export const people = {
 
 /** Before a choice that somebody will hold against the player. */
 export const willMind = '{name} se la prenderà con te.';
+/** The same of who is sent away though they did nothing wrong: that alone may make a rival of them. */
+export const willNotForgive = '{name} non ha fatto male il suo lavoro: non te lo perdonerà.';
 /** The same of something still to be voted. */
 export const willMindIfPassed = 'Se passa, {name} se la prenderà con te.';

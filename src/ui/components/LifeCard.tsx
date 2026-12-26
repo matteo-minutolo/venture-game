@@ -61,13 +61,18 @@ function Likeness({ id, name }: { id: Id; name: string }) {
   return <PersonFace id={id} name={name} size="page" {...(answer?.value ? outfitOf(answer.value) : {})} />;
 }
 
-/** Who it is about; the player, where it is about nobody else. */
-function Who({ card: { person, tie } }: { card: LifeCardView }) {
+/** The player, where it is about nobody else. */
+function MyLikeness() {
   const me = useSimQuery<CharacterView | null>('character').answer?.value;
+  return me ? <Likeness id={me.id} name={me.name} /> : <span className="portrait portrait-page" aria-hidden="true" />;
+}
+
+/** Who it is about. */
+function Who({ card: { person, tie } }: { card: LifeCardView }) {
   if (person === null) {
     return (
       <figure className="life-who">
-        {me ? <Likeness id={me.id} name={me.name} /> : <span className="portrait portrait-page" aria-hidden="true" />}
+        <MyLikeness />
         <figcaption>{t.about}</figcaption>
       </figure>
     );
@@ -176,7 +181,9 @@ function After({ news, isNew }: { news: NewsView; isNew: boolean }) {
   return (
     <li className={`life-after after-${result}${isNew ? ' life-new' : ''}`}>
       <div ref={place} role={isNew ? 'status' : undefined} tabIndex={-1}>
-        {about != null && <PersonFace id={about.id} name={nameOf(about)} size={isNew ? 'page' : 'card'} dead={data.why === 'died'} />}
+        {/* Of a choice just made the same face as on its card, and in the same clothes. */}
+        {isNew ? (about == null ? <MyLikeness /> : <Likeness id={about.id} name={nameOf(about)} />)
+          : about != null && <PersonFace id={about.id} name={nameOf(about)} size="card" dead={data.why === 'died'} />}
         <div>
           <p className="life-after-head">
             <strong>{words?.title}</strong> <span className="quiet num">{fmtDate(news.dateIso)}</span>

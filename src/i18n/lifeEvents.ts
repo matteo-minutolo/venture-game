@@ -115,6 +115,6 @@ export const lifeCard = {
   confirmNote: 'Non si può tornare indietro.',
   gone: 'Questa scelta non aspetta più una risposta.',
   done: 'Hai scelto.',
-  after: 'Come è andata',
+  after: 'Com’è andata',
   chosen: { player: 'Hai scelto: «{option}».', silence: 'Non hai risposto: «{option}».' },
 };

@@ -4,6 +4,7 @@ import { companiesOf, transferShares } from './captable';
 import { initialFame } from './fame';
 import { freeFirstName } from './identities';
 import { balance, newId, transfer } from './ledger';
+import { payLoansOf } from './lifeEvents';
 import { ramp } from './longRun';
 import { chance, hash01, pick, randInt, randNormal } from './rng';
 import { withdrawAll } from './rounds';
@@ -192,6 +193,7 @@ export function settleDeath(w: World, personId: Id): void {
   family.memberIds = family.memberIds.filter((id) => id !== dead.id);
   // The dead subscribe to nothing: what they had in escrow is inherited as cash.
   withdrawAll(w, dead.id);
+  payLoansOf(w, dead.id);
   const heir = heirOf(w, dead);
   if (heir === null) {
     const left = balance(w, dead.id);

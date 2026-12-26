@@ -41,7 +41,7 @@ export function addNews(
 const WHOLE_YEARS = 10;
 /** What marks the life of a player, kept for ever: seats, exits, failures and listings. */
 const MILESTONES: readonly NewsKind[] = [
-  'seatChanged', 'acquired', 'ipo', 'bankrupt', 'liquidated', 'overtaken', 'playerYear',
+  'seatChanged', 'acquired', 'ipo', 'bankrupt', 'liquidated', 'overtaken', 'playerYear', 'tieChanged',
 ];
 /**
  * What is about the player in person and is forgotten all the same after those years: who asks for posts all their life

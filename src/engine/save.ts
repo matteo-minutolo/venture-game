@@ -17,6 +17,7 @@ import { isLogoShape } from './logoShape';
 import { isLook } from './looks';
 import { toFiveAbilities } from './migrations/abilities';
 import { toCharacters } from './migrations/character';
+import { toRelations } from './migrations/relations';
 import { toFounding } from './migrations/founding';
 import { toJobs } from './migrations/jobs';
 import { toLongShape } from './migrations/long';
@@ -232,6 +233,11 @@ export const migrations: Record<number, (raw: any) => any> = {
    * place. In a game begun before, traits count for the player alone (see `migrations/character.ts`).
    */
   10: toCharacters,
+  /**
+   * 12: what somebody thinks of the player counts, and their life brings something to choose now and then. In a game begun before characters neither
+   * does until the player has chosen one (see `lifeEvents.ts`); in one of version 11, from the day it is opened.
+   */
+  11: toRelations,
 };
 
 /**

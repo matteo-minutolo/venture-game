@@ -14,10 +14,10 @@ import { courseOffers } from '../engine/study';
 import { advanceDay } from '../engine/tick';
 import { WORLD } from '../engine/types';
 import type { Cents, ExecArea, Id, NewsKind, PostRef, World } from '../engine/types';
-import type { BoardPreviewChange, CompanyFilter, CompanySort, OpenPostFilter } from '../engine/viewTypes';
+import type { BoardPreviewChange, CompanyFilter, CompanySort, OpenPostFilter, PeopleGroup, PeopleSort } from '../engine/viewTypes';
 import {
   boardPreviewView, characterView, companiesView, companyView, dealsView, decisionsView, facesView, fameRankingView, foundingView, headerView,
-  identitiesView, leadersView, marksView, newsView, overviewView, personView, portfolioView, purchaseTargetsView, rankingsView, rulesView, sectorsView,
+  identitiesView, leadersView, marksView, newsView, overviewView, peopleView, personView, portfolioView, purchaseTargetsView, rankingsView, rulesView, sectorsView,
 } from '../engine/views';
 import { candidatesView, careerView, jobPreviewView, openPostsView } from '../engine/views/career';
 import { createWorld } from '../engine/worldgen';
@@ -79,6 +79,7 @@ const QUERIES: Record<string, Query> = {
   boardPreview: (w, obs, [companyId, change]) => boardPreviewView(w, obs, companyId as Id, change as BoardPreviewChange),
   career: (w, obs) => careerView(w, obs),
   courses: (w, obs) => courseOffers(w, obs),
+  people: (w, obs, [group, sort, offset, limit]) => peopleView(w, obs, group as PeopleGroup, sort as PeopleSort, offset as number, limit as number),
   openPosts: (w, obs, [filter]) => openPostsView(w, obs, (filter ?? null) as OpenPostFilter),
   jobPreview: (w, obs, [post]) => jobPreviewView(w, obs, post as PostRef),
   candidates: (w, obs, [companyId, post]) => candidatesView(w, obs, companyId as Id, post as ExecArea | 'ceo' | 'director'),

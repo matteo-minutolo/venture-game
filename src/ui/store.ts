@@ -821,7 +821,7 @@ function show({ client, worker, header }: Simulation, keeper: Keeper, hasPlayer:
     autosave.tick(h);
     // The end takes the place of any screen but that of the games, where the player goes after it.
     if (h.gameOver && get().header?.gameOver !== true && get().screen === 'games') get().go('overview');
-    const hasVotes = h.pendingDecisions > h.pendingRoundIds.length + h.pendingOfferIds.length + h.pendingSetbackIds.length;
+    const hasVotes = h.pendingDecisions > h.pendingRoundIds.length + h.pendingOfferIds.length + h.pendingSetbackIds.length + h.pendingLifeIds.length;
     set({
       header: h,
       roundNews: roundNewsOf(get().roundNews, notices, h, autoPaused),

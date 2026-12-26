@@ -23,7 +23,7 @@ import type {
 } from '../../src/engine/types';
 import { createWorld } from '../../src/engine/worldgen';
 import {
-  closeNow, ignoreReputation, mkCompany, mkFund, mkInvestor, mkPerson, mkWorld, PLAYER, withPlayer, withoutTraits,
+  closeNow, ignoreReputation, mkCompany, mkFund, mkInvestor, mkPerson, mkWorld, NO_LIFE, PLAYER, withPlayer, withoutTraits,
 } from './helpers';
 import { withoutLastPosts } from './playOn';
 
@@ -128,7 +128,8 @@ describe('a world without a player', () => {
     expect(w.bonds).toEqual({});
     delete (w as Partial<World>).bonds;
     delete (w.pack as Partial<World['pack']>).traits;
-    for (const part of ['traits', 'creation', 'study'] as const) delete (w.pack.params as Partial<World['pack']['params']>)[part];
+    delete (w.pack as Partial<World['pack']>).lifeEvents;
+    for (const part of ['traits', 'creation', 'study', 'bonds', 'lifeEvents'] as const) delete (w.pack.params as Partial<World['pack']['params']>)[part];
     expect(createHash('sha256').update(JSON.stringify(w, withoutLastPosts)).digest('hex')).toBe(hash);
   });
 });
@@ -150,7 +151,7 @@ describe('addPlayer', () => {
       lifestyle: 0, salaryM: 2_500_00, costBasis: {}, costDay: {}, lossCarry: 0, taxPaidTotal: 0,
       negativeMonths: 0, gameOver: false, listings: {}, offers: {}, bids: {}, insiderSince: {}, met: {}, everHeld: {}, received: {},
       netWorthHistory: [], longWorth: [], careerHistory: [],
-      jobOffers: {}, applications: {}, delegated: {}, knownTraits: Object.fromEntries(p.kin!.parents.map((parent) => [parent, traitsOf(w, parent).length])),
+      jobOffers: {}, applications: {}, ...NO_LIFE, delegated: {}, knownTraits: Object.fromEntries(p.kin!.parents.map((parent) => [parent, traitsOf(w, parent).length])),
     });
     // The story of the world does not depend on who is playing.
     expect(w.rng).toEqual(rng);

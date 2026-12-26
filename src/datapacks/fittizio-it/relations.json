@@ -1,0 +1,41 @@
+{
+  "bonds": {
+    "weights": {
+      "familyFriend": 25, "votedWith": 6, "votedAgainst": -6, "savedCompany": 30, "hired": 20, "dismissed": -35, "gaveShares": 25, "fairDeal": 8,
+      "hardDeal": -12, "pushedOut": -50, "madeRich": 30, "lostMoney": -25, "keptWord": 15, "brokeWord": -30, "timeTogether": 8, "madePeace": 20, "event": 10
+    },
+    "years": {
+      "familyFriend": 12, "votedWith": 3, "votedAgainst": 3, "savedCompany": 10, "hired": 6, "dismissed": 8, "gaveShares": 8, "fairDeal": 4,
+      "hardDeal": 5, "pushedOut": 12, "madeRich": 8, "lostMoney": 8, "keptWord": 6, "brokeWord": 8, "timeTogether": 3, "madePeace": 6, "event": 5
+    },
+    "again": 0.5,
+    "affinity": 15,
+    "people": 300,
+    "ties": { "friendFrom": 60, "friendYears": 2, "rivalAt": -50, "mentorFrom": 30, "mentorStars": 1, "mentorHelp": 0.25, "pupilYears": 10 },
+    "tilt": { "opinion": 0.7, "awe": 0.3, "aweStars": 3 },
+    "moves": { "vote": 0.1, "judgment": 0.5, "premium": 0.5, "reach": 0.08, "pay": 0.08, "offers": 0.5, "rounds": 0.15, "resign": 0.25 },
+    "gestures": {
+      "aMonth": 2,
+      "restMonths": 6,
+      "each": {
+        "time": { "cost": [10000, 30000, 100000], "attention": 5, "months": 1 },
+        "peace": { "cost": [0, 0, 0], "attention": 5, "months": 1 },
+        "mentor": { "cost": [0, 0, 0], "attention": 5, "months": 1 },
+        "introduction": { "cost": [10000, 30000, 100000], "attention": 5, "months": 1 }
+      }
+    }
+  },
+  "lifeEvents": {
+    "perYear": 3.5,
+    "restDays": 45,
+    "firstDays": 90,
+    "answerDays": 14,
+    "againYears": 8,
+    "payTimes": 3,
+    "sums": {
+      "small": { "part": 0.002, "least": 5000, "most": 200000 },
+      "medium": { "part": 0.01, "least": 20000, "most": 2000000 },
+      "large": { "part": 0.04, "least": 100000, "most": 10000000 }
+    }
+  }
+}

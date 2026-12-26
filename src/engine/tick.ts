@@ -32,6 +32,7 @@ import { closeBondsOf } from './bonds';
 import { closeJobsOf, stepJobsDay, stepJobsMonth, succession } from './jobs';
 import { stepDiscovery } from './discovery';
 import { closeStudyOf, stepStudyDay } from './study';
+import { closeLifeOf, stepLifeDay, stepLifeMonth } from './lifeEvents';
 import { closeSetbacksOf, stepSetbacksDay, stepSetbacksMonth } from './setbacks';
 import { stepRedDay } from './red';
 import { hasOpenRound, isRoundOpen, maybeProposeRound, openDecidedRound, stepRoundsDay } from './rounds';
@@ -302,6 +303,7 @@ export function buryDead(w: World, personId: Id): void {
   leaveAllPosts(w, personId, 'died');
   closeJobsOf(w, { personId });
   closeSetbacksOf(w, { personId });
+  closeLifeOf(w, { personId });
   closeBondsOf(w, personId);
   closeStudyOf(w, personId);
   for (const id of [...concerned].sort((a, b) => a - b)) {
@@ -364,6 +366,8 @@ export function advanceDay(w: World): void {
   // After the month: a course weighs on as many as it lasts.
   stepStudyDay(w);
   stepDiscovery(w);
+  if (isMonthStart(w.day)) stepLifeMonth(w);
+  stepLifeDay(w);
   thawBoards(w, voting);
   tidyWork(w);
   stepRedDay(w);

@@ -5,7 +5,7 @@ import { personName, whoIs } from '../people';
 import { holdsPost } from '../roles';
 import { courseCounts } from '../teamViews';
 import type { Company, Id, News, NewsKind, World } from '../types';
-import type { NewsView, PersonName } from '../viewTypes';
+import type { NewsView, PersonName, LifePerson } from '../viewTypes';
 import { acquirerOf } from './common';
 
 /** News shown on the page of a company. */
@@ -61,6 +61,11 @@ const NEWS_KEYS: Record<NewsKind, { open: string[]; money: string[] }> = {
   setbackSettled: { open: ['def', 'option', 'result', 'by'], money: [] },
   courseEnded: { open: ['courseId', 'ability', 'sectorId', 'outcome', 'before', 'after', 'upTo', 'level'], money: [] },
   traitGained: { open: ['trait', 'why'], money: [] },
+  lifeSettled: { open: ['def', 'option', 'result', 'by', 'spent', 'lent', 'metId', 'met'], money: [] },
+  lifeClosed: { open: ['def', 'why'], money: [] },
+  loanEnded: { open: ['def', 'option', 'sum', 'back', 'why', 'result'], money: [] },
+  tieChanged: { open: ['tie', 'how', 'why'], money: [] },
+  approached: { open: ['ask', 'result', 'ability', 'spent', 'viaId', 'via'], money: [] },
   playerYear: { open: ['year', 'net', 'tax', 'bought', 'sold', 'forced'], money: [] },
 };
 
@@ -118,6 +123,9 @@ function hearsOfSetback(w: World, obs: Id, n: News): boolean {
   return n.kind === 'setbackSettled' && (!n.concernsPlayer || company?.listed === true);
 }
 
+/** Of the life of the player: told to them alone, and not on the page of a company, though it may be about one. */
+const OF_LIFE: readonly NewsKind[] = ['lifeSettled', 'lifeClosed', 'loanEnded', 'tieChanged', 'approached'];
+
 /**
  * Whether an entry of the log is told to the observer at all. Not a change of course in a game
  * where the course changes nothing (one begun before courses): it would be news of nothing.
@@ -125,9 +133,16 @@ function hearsOfSetback(w: World, obs: Id, n: News): boolean {
 function isTold(w: World, obs: Id): (n: News) => boolean {
   const course = courseCounts(w);
   return (n) => {
+    if (OF_LIFE.includes(n.kind)) return n.concernsPlayer && obs === w.playerId;
     if (n.kind === 'setbackOpened' || n.kind === 'setbackSettled') return hearsOfSetback(w, obs, n);
     return course || n.kind !== 'courseChanged';
   };
+}
+
+/** Whom a life card or a loan is about, as its words need them; null for nobody, and for who is not even remembered. */
+export function lifePerson(w: World, id: Id): LifePerson | null {
+  const person = whoIs(w, id);
+  return person === null ? null : { id, firstName: person.firstName, lastName: person.lastName, sex: person.sex };
 }
 
 /** The persons who have been there since the beginning. */
@@ -137,7 +152,8 @@ export function foundersOf(w: World, c: Company): PersonName[] {
     .map(({ holderId: id }) => ({ id, name: personName(w, id)! }));
 }
 
-function newsItem(w: World, obs: Id, n: News): NewsView {
+/** One entry, as the observer reads it; whether they do is for `newsView`. */
+export function newsItem(w: World, obs: Id, n: News): NewsView {
   const id = n.companyId;
   const company = id === null ? undefined : (w.companies[id] ?? w.tombstones[id]);
   return {
@@ -153,6 +169,7 @@ function newsItem(w: World, obs: Id, n: News): NewsView {
       : [],
     acquirer: n.kind === 'acquired' ? acquirerOf(w, n.data.acquirerId) : null,
     data: newsDetails(w, obs, n),
+    ...(OF_LIFE.includes(n.kind) && { about: n.personId === null ? null : lifePerson(w, n.personId) }),
     concernsPlayer: n.concernsPlayer,
   };
 }
@@ -180,7 +197,7 @@ export function companyNews(w: World, obs: Id, companyId: Id): NewsView[] {
   const told = isTold(w, obs);
   for (let i = w.news.length - 1; i >= 0 && found.length < COMPANY_NEWS; i--) {
     const n = w.news[i]!;
-    if (n.companyId === companyId && told(n)) found.push(newsItem(w, obs, n));
+    if (n.companyId === companyId && !OF_LIFE.includes(n.kind) && told(n)) found.push(newsItem(w, obs, n));
   }
   return found;
 }

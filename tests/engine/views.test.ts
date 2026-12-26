@@ -246,7 +246,7 @@ describe('views', () => {
     ignoreReputation(w);
     expect(headerView(w, WORLD)).toEqual({
       dateIso: '2027-05-15', day: w.day, cash: 0, netWorth: { low: 0, high: 0, exact: true },
-      pendingDecisions: 0, pendingRoundIds: [], pendingBidIds: [], pendingOfferIds: [], pendingSetbackIds: [], gameOver: false,
+      pendingDecisions: 0, pendingRoundIds: [], pendingBidIds: [], pendingOfferIds: [], pendingSetbackIds: [], pendingLifeIds: [], gameOver: false,
     });
     const h = headerView(w, holder);
     expect(h.netWorth.exact).toBe(false);
@@ -455,6 +455,8 @@ describe('views', () => {
       seatChanged: ['change', 'seats'],
       courseEnded: ['courseId', 'ability', 'sectorId', 'outcome', 'before', 'after', 'upTo', 'level'],
       traitGained: ['trait', 'why'],
+      // Of the life of the player: nobody else is told that it is there.
+      lifeSettled: [], lifeClosed: [], loanEnded: [], tieChanged: [], approached: [],
     };
     const KEYS = [
       'name', 'roundId', 'label', 'targetAmount', 'raised', 'total', 'perShare', 'price',
@@ -472,6 +474,10 @@ describe('views', () => {
       const expected = PUBLIC_KEYS[kind] ?? [];
       // Only who holds shares or works there hears that something has happened.
       const obs = kind === 'setbackOpened' ? priv.ceoId : outsider;
+      if (['lifeSettled', 'lifeClosed', 'loanEnded', 'tieChanged', 'approached'].includes(kind)) {
+        for (const { rows } of [newsView(w, obs, 0, 1, false), { rows: companyView(w, obs, priv.id).news }]) expect(rows[0]!.kind, kind).not.toBe(kind);
+        continue;
+      }
       const seen = [newsView(w, obs, 0, 1, false).rows[0]!, companyView(w, obs, priv.id).news[0]!];
       for (const n of seen) expect(Object.keys(n.data).sort(), kind).toEqual([...expected].sort());
     }

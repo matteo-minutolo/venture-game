@@ -8,7 +8,20 @@ Una partita cominciata prima tiene i numeri di allora.
 Fondare è un rischio vero: nelle prove uno sconosciuto che comincia con il minimo perde quasi sempre l'azienda entro cinque anni.
 Con più soldi e scelte sensate se ne salvano circa quattro su dieci; a chi è già famoso va bene circa tre volte su quattro.
 
-## Novità da provare per prima: fonda la tua azienda
+## Novità: volti e schede delle persone
+
+- **Ogni persona ha un volto disegnato dal gioco**, anche nelle partite già iniziate. Lo vedi accanto al nome in classifiche, squadra, candidati, consiglio e votazioni. I parenti si somigliano e tutti invecchiano. Chi porta il nome di una persona vera ha solo le iniziali.
+- **Premi un nome per aprire la scheda**: parenti, incarichi, quote, patrimonio stimato, capacità e vita anno per anno.
+
+Prova così: *Classifiche* → premi il primo nome → premi un suo parente → **Indietro**.
+
+- **Il patrimonio si conosce solo per le prime cento persone della classifica.** Degli altri leggi quanto valgono le quote.
+- **La vita degli altri per ora è breve**: solo gli incarichi da amministratore delegato e da dirigente, nelle aziende importanti o in quelle dove hai avuto quote.
+- **I volti non cambiano più**: li hai approvati.
+
+Le scelte sono in `docs/decisioni-strato-3a.md`.
+
+## Fonda la tua azienda
 
 Ora puoi **fondare un'azienda, disegnarne il logo, guidarla o affidarla a qualcuno, e chiuderla**. Funziona anche nelle partite già iniziate.
 

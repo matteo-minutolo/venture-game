@@ -77,9 +77,8 @@ export function toFamilies(raw: any): any {
   const dynasty = me === null ? null : {
     familyId: me.familyId, founderId: me.id, nextKinId: FIRST_KIN_ID, heads: [{ personId: me.id, from: raw.startDay, to: null, why: 'founded' }],
   };
-  const { identities, ...world } = raw;
   return {
-    ...world,
+    ...raw,
     player: raw.player === null ? null : { ...raw.player, courtship: null },
     pack: {
       ...raw.pack,
@@ -88,7 +87,6 @@ export function toFamilies(raw: any): any {
       },
     },
     dynasty,
-    ...(identities !== undefined && { identities }),
   };
 }
 /* eslint-enable @typescript-eslint/no-explicit-any */

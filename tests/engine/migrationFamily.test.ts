@@ -70,11 +70,6 @@ describe(V12, () => {
   }, 120_000);
 });
 
-it('keeps the names of real people last, as a new game does', () => {
-  const w = deserialize(textOf('v7-nomi.vgsave'));
-  expect(Object.keys(w).slice(-2)).toEqual(['dynasty', 'identities']);
-});
-
 it('gives old games the numbers of the pack as they were, but for whom they are', () => {
   // While 4A is not published, the two go together: whoever changes family.json changes the copy too.
   const { params: { dynasty, marriage, children, upbringing, placing, health, bonds } } = loadDataPack(rawFittizioIt);

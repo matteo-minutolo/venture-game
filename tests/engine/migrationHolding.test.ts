@@ -89,7 +89,7 @@ describe('what a save may hold of holdings', () => {
     buyout: { byId: good.playerId!, toId: Number(Object.keys(good.companies[halved]!.shares).find((id) => Number(id) !== good.playerId)), pricePerShare: 10_00, openedDay: good.day - 3, until: good.day + 27 },
     logo: [2, 'linea', 90, '1d4ed8', [['c', 50, 50, [1, 2]]]],
   });
-  // Its shares are nobody's to vote any more, and the boards beneath follow.
+  // Nobody decides for it now: the seats under it are no more of who leads it.
   syncBoard(good, good.companies[halved]!);
   const under = Number(Object.keys(good.companies).find((id) => (good.companies[Number(id)]!.shares[halved] ?? 0) > 0));
   all.books = { costBasis: { [under]: 5_000_00 }, costDay: { [under]: good.day - 400 }, lossCarry: 7_00 };

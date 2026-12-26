@@ -44,6 +44,18 @@ test('who does not answer is told what was done for them, with time never stoppe
   await expect(page.getByTestId('life-ends').getByRole('listitem').first()).toContainText('Non hai risposto: «Ringrazia, e di’ che non puoi».');
 });
 
+test('time stops when something happens in the life of the player, and says what', async ({ page }) => {
+  test.setTimeout(120_000);
+  await openWorld(page, 'lifeToCome');
+  await page.keyboard.press('3');
+  const notice = page.getByTestId('card-notice');
+  await expect(notice).toContainText('Ti è successo qualcosa: «', { timeout: 60_000 });
+  await expect(page.getByRole('button', { name: 'Pausa' })).toHaveAttribute('aria-pressed', 'true');
+  await notice.getByRole('link', { name: 'Apri Decisioni' }).click();
+  await expect(card(page)).toBeVisible();
+  await expect(notice).toHaveCount(0);
+});
+
 test('whom the player knows, what a friend thinks and why, and what they answer', async ({ page }) => {
   const errors = watchErrors(page);
   await openWorld(page, 'life');

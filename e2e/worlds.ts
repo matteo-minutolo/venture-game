@@ -524,6 +524,13 @@ export const WORLDS: Record<string, () => World> = {
   lifeRival() {
     return withLife('luttoDelRivale', 'rival');
   },
+  /** The same people, and nothing that waits: it is still to come, as often as may be. */
+  lifeToCome() {
+    const w = withLife('prestitoAmico', 'friend');
+    w.player!.lifeCards = {};
+    w.pack.params.lifeEvents.perYear = 12;
+    return w;
+  },
 
   /** Without a post, and offered to look after the finance of a company where nobody does. */
   offer() {
@@ -603,6 +610,8 @@ export const WORLDS: Record<string, () => World> = {
 
 export async function open(name: string): Promise<void> {
   const w = WORLDS[name]!();
+  // What happens in their life stops time on days of its own: only where it is what is looked at.
+  if (!name.startsWith('life')) applyCommand(w, { c: 'setLifePause', on: false });
   const problems = checkInvariants(w);
   if (problems.length > 0) throw new Error(problems.join('\n'));
   await useStore.getState().loadGame(name, w);

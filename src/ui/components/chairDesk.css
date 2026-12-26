@@ -103,7 +103,7 @@
   }
 }
 
-.candidates li {
+.candidates > li {
   display: flex;
   flex-direction: column;
   gap: 6px;

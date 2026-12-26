@@ -9,7 +9,7 @@ import {
   applyCommand, candidatesView, careerView, characterView, companiesView, companyView, dealsView, decisionsView, EXEC_AREAS, headerView,
   jobPreviewView, newsView, openPostsView, portfolioView, rulesView,
 } from '../../src/engine';
-import type { CareerView, Command, CompanyRow, CompanyView, Day, Id, JobOfferView, NewsView, OpenPostFilter, SetbackView, Stage, World } from '../../src/engine';
+import type { CandidateView, CareerView, Command, CompanyRow, CompanyView, Day, Id, JobOfferView, NewsView, OpenPostFilter, SetbackView, Stage, World } from '../../src/engine';
 import { buy, center, middle, sell, spare, voteAll } from './board';
 import type { Rule } from './board';
 import { judge } from './career';
@@ -199,11 +199,15 @@ export function answerCards(w: World, me: Id, choose: (card: SetbackView) => num
   for (const card of decisionsView(w, me).setbacks) applyCommand(w, { c: 'answerSetback', setbackId: card.id, option: choose(card) });
 }
 
-/** Fills the empty posts of the company with who looks best at each. */
-export function hireTheBest(w: World, me: Id, { row, mandate }: CompanyView): void {
+/** Whom somebody would have in a post, of those who would come. */
+export type Picks = (all: CandidateView[]) => CandidateView | undefined;
+export const bestLooking: Picks = (all) => [...all].sort((a, b) => center(b.ability.range) - center(a.ability.range))[0];
+
+/** Fills the empty posts of the company with who looks best at each, or with whom they pick. */
+export function hireTheBest(w: World, me: Id, { row, mandate }: CompanyView, pick: Picks = bestLooking): void {
   if (mandate?.hire !== null) return;
   for (const area of EXEC_AREAS) {
-    const best = candidatesView(w, me, row!.id, area).sort((a, b) => center(b.ability.range) - center(a.ability.range))[0];
+    const best = pick(candidatesView(w, me, row!.id, area));
     if (best !== undefined) applyCommand(w, { c: 'hireExec', companyId: row!.id, area, personId: best.person.id });
   }
 }

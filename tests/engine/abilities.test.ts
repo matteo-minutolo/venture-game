@@ -303,7 +303,9 @@ describe('the player', () => {
       expect(stars(now)).toBeGreaterThan(1.9);
       expect(stars(now)).toBeLessThan(2.6);
     }
-    expect(young[0]!.max).toBe(grown.max);
+    // Younger, and with a little more ahead.
+    expect(young[0]!.max).toBeGreaterThan(grown.max);
+    expect(stars(young[0]!.max)).toBeLessThan(stars(grown.max) + 0.5);
   });
 
   it('is made by their schooling and their age like everybody else', () => {

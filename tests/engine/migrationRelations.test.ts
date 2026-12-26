@@ -21,10 +21,10 @@ const names = readdirSync(folder).filter((name) => /^v\d+-/.test(name)).sort();
 const textOf = (name: string) => gunzipSync(readFileSync(new URL(name, folder))).toString('utf8');
 
 /**
- * Made with `scripts/make-old-save.ts … character` by the engine of version 11, 1163bc7, not published yet: its player has made their own character, has
+ * Made with `scripts/make-old-save.ts … character` by the engine of version 11, f9124a2, not published yet: its player has made their own character, has
  * known two people of the family for years, follows a course after another, leads a company of theirs and has been changed by a failure.
  */
-const V11 = 'v11-1163bc7.vgsave';
+const V11 = 'v11-f9124a2.vgsave';
 
 /* eslint-disable @typescript-eslint/no-explicit-any -- old saves have no type */
 describe.each(names)('%s', (name) => {
@@ -61,8 +61,8 @@ describe(V11, () => {
   /** Life brings something to this player from now on, and it is theirs to feel (`lifeEvents.test.ts` holds the rest of the world still): with nothing of it, all is as it was. */
   const withQuietLife = (w: World) => void (w.pack.params.lifeEvents.perYear = 0);
 
-  /** What the engine of version 11 makes of its own save, with a player who works, founds and studies: taken with 1163bc7, with no reload and with one every 97 days. */
-  const EXPECTED = 'b219743f1c19c19e70dd04ad3aba48dd9d30b2585e87c3973e032f4866710e7e';
+  /** What the engine of version 11 makes of its own save, with a player who works, founds and studies: taken with f9124a2, with no reload and with one every 97 days. */
+  const EXPECTED = 'f6060286e125727dff536c99ce57c9175c65384d00ef80d38fb2af5d3815ad8f';
 
   /** The save opened in a world where what the player does is kept in mind by nobody and moves nothing: all the rest is to be as it was. */
   const openedQuiet = (text: string): World => {

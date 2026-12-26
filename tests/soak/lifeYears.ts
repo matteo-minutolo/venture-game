@@ -63,22 +63,35 @@ function sumsOf(w: World, card: LifeCard): Sum[] {
   });
 }
 
-/** Lives that long from that age in one world. */
-export function liveOn(name: string, rule: FounderRule, seed: number, age: number, years: number): LifeGame | undefined {
+/** Lives that long from that age in one world; `adjust` changes its numbers before, for who compares them. */
+export function liveOn(name: string, rule: FounderRule, seed: number, age: number, years: number, adjust?: (w: World) => void): LifeGame | undefined {
   return game(`${now.file()} > "${name}" from ${age}, ${years} years, seed ${seed}`, () => {
     const seen: LifeGame = { seed, age, days: Math.round(years * DAYS_PER_YEAR), cards: [], sums: [], loans: [], answered: 0, people: null };
     let [last, told] = [0, new Set<number>()];
     const make = rule({ done: (what) => { if (what === 'events answered') seen.answered += 1; }, of: () => {} });
-    const { world } = playGame(make, {
-      seed, start: 'medium', who: { age }, years,
+    /** Looked for both before they play and at the end of the day: what comes on a day they play is answered at once, and nobody would see it afterwards. */
+    const look = (w: World) => {
+      const day = w.day - began;
+      for (const card of openLifeCards(w)) {
+        if (card.id === last) continue;
+        last = card.id;
+        seen.cards.push({ defId: card.defId, day, theme: w.pack.lifeEvents.find(({ id }) => id === card.defId)!.theme, about: card.personId });
+        seen.sums.push(...sumsOf(w, card));
+      }
+    };
+    let began = 0;
+    const looking: typeof make = (s, cash) => {
+      const act = make(s, cash);
+      return (w, me, week) => { if (week === 0) began = w.day; look(w); act(w, me, week); };
+    };
+    /** What the game itself remembers having sent, to be sure that none is missed. */
+    const sent = new Set<string>();
+    const { world } = playGame(looking, {
+      seed, start: 'medium', who: { age }, years, ...(adjust !== undefined && { adjust }),
       watch: (w, me, day) => {
         if (day === Math.round(PEOPLE_YEAR * DAYS_PER_YEAR)) seen.people = peopleOf(w, me);
-        for (const card of openLifeCards(w)) {
-          if (card.id === last) continue;
-          last = card.id;
-          seen.cards.push({ defId: card.defId, day, theme: w.pack.lifeEvents.find(({ id }) => id === card.defId)!.theme, about: card.personId });
-          seen.sums.push(...sumsOf(w, card));
-        }
+        look(w);
+        for (const [key, when] of Object.entries(w.player!.lifeLast)) if (!key.includes(':')) sent.add(`${key} ${when}`);
         const fresh = w.news.slice(-40).filter(({ id, kind }) => kind === 'loanEnded' && !told.has(id));
         for (const { id, data } of fresh) {
           told = told.add(id);
@@ -89,6 +102,7 @@ export function liveOn(name: string, rule: FounderRule, seed: number, age: numbe
     });
     const problems = checkInvariants(world);
     if (problems.length > 0) throw new Error(problems.join('\n'));
+    if (sent.size !== seen.cards.length) throw new Error(`${sent.size} events came, ${seen.cards.length} were seen`);
     return seen;
   });
 }

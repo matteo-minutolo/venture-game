@@ -263,6 +263,8 @@ function isTrueOfPlayer(w: World, need: LifeNeed): boolean {
         && operativePayM(w, player) <= SIMPLY_PAY * w.pack.params.lifestyles[1];
     case 'notRich':
       return balance(w, player) < 12 * RICH_YEARS * w.pack.params.lifestyles[2];
+    case 'holds':
+      return companiesOf(w, player).length > 0;
     case 'rival':
       return hasTie(w, 'rival');
     case 'noMentor':

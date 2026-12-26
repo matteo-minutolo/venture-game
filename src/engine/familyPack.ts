@@ -92,10 +92,9 @@ export interface UpbringingParams {
 export interface PlacingParams { tooHighBy: number; years: number; lesson: number }
 
 export interface HealthParams {
-  /** A sign comes at least so many days before the end; from that age on, so many. */
-  signDays: number;
+  /** From that age on a serious illness and the last stretch last so many months; before it, as `conditions` says. Together never less than half a year before that age, and than two months after: so it is promised to the player. */
   oldFrom: number;
-  oldSignDays: number;
+  old: { serious: [number, number]; lastStretch: [number, number] };
   conditions: Record<ConditionId, {
     /** Points of attention that it takes from the player. */
     attention: number;
@@ -163,9 +162,9 @@ export const familyLifeSchemas = {
   }) satisfies z.ZodType<UpbringingParams>,
   placing: z.strictObject({ tooHighBy: z.number().nonnegative(), years: whole, lesson: z.number().min(1).max(3) }) satisfies z.ZodType<PlacingParams>,
   health: z.strictObject({
-    signDays: whole, oldFrom: count, oldSignDays: whole,
+    oldFrom: count, old: z.strictObject({ serious: range, lastStretch: range }),
     conditions: eachOf(CONDITIONS, z.strictObject({ attention: count, fromAge: count, perYear: z.number().min(0).max(12), months: range, most: whole })),
     care: z.tuple([care, care, care]),
     strain: z.strictObject({ months: whole, most: fraction }),
-  }) satisfies z.ZodType<HealthParams>,
+  }).refine(({ conditions: { serious, lastStretch }, old }) => serious.months[0] + lastStretch.months[0] >= 6 && old.serious[0] + old.lastStretch[0] >= 3, { error: 'an end without a sign long enough before' }) satisfies z.ZodType<HealthParams>,
 };

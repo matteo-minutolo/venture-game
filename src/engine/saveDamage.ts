@@ -446,7 +446,8 @@ function kinDamage(what: string, person: Record<string, unknown>, w: World, prob
     const all = Array.isArray(ills) ? ills as unknown[] : [];
     if (all.length === 0) problems.push(`${what}.ills: not a list of something`);
     all.forEach((ill, i) => {
-      const { id, since, until, care } = isRecord(ill) ? ill : {};
+      const { id, since, until, care, chosen } = isRecord(ill) ? ill : {};
+      if (chosen !== undefined && chosen !== true) problems.push(`${what}.ills.${i}.chosen: not true`);
       if (!(CONDITIONS as readonly unknown[]).includes(id)) problems.push(`${what}.ills.${i}.id: no such condition`);
       if (!isPastDay(since, w.day)) problems.push(`${what}.ills.${i}.since: not a day up to today`);
       const isEnd = until === null || (Number.isSafeInteger(until) && (until as number) >= (since as number) && (until as number) <= (since as number) + MOST_ILL_DAYS);

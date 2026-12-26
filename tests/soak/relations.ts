@@ -132,8 +132,8 @@ export const wishing = (wish: Wish) => (w: World, card: LifeCardView): number =>
 
 /** Money and time that somebody sensible gives without a second thought: a part of what they have at hand, and points of attention. */
 const EASY_MONEY = 0.02, EASY_POINTS = 10;
-/** What a card says is lost for sure, and nobody sensible gives away: what others think of them, their name, a tie; and what makes a rival. */
-const DEAR_STAKES: readonly LifeOptionView['stakes'][number][] = ['esteem', 'fame', 'ends', 'rival'];
+/** What a card says is lost for sure, and nobody sensible gives away: what others think of them, their name, a tie; and what makes a rival, or may. */
+const DEAR_STAKES: readonly LifeOptionView['stakes'][number][] = ['esteem', 'fame', 'ends', 'rival', 'mayRival'];
 /** Goes by what the card says: what may well end badly is left alone, and so is what costs too much, or wrongs somebody; of the rest, what is more than the least one can do. */
 export const sensibly = (w: World, card: LifeCardView): number => {
   const cash = Math.max(1, spare(w, w.playerId!));

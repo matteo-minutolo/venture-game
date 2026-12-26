@@ -34,6 +34,7 @@ export const CAREER: CareerView = {
   study: null,
   studied: [],
   raised: null,
+  traitYear: { year: 2029, isOver: true, lines: [{ trait: 'metodico', what: 'costs', way: 'helped', amount: 14_000_00 }, { trait: 'temerario', what: 'setback', way: 'hurt', amount: 1, cents: 20_000_00 }] },
   pastPosts: [
     { companyId: 40, companyName: 'Gamma', kind: 'director', area: null, fromIso: '2027-04-01', toIso: '2028-02-10' },
   ],

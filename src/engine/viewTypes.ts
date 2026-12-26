@@ -8,6 +8,7 @@ import type { InsidePicture } from './inside';
 import type { JobPreview, MoneySeen } from './jobs';
 import type { AbilityView } from './knowledge';
 import type { Look } from './looks';
+import type { TraitLine, TraitMark } from './marks';
 import type { MoneyMonths } from './moneyAhead';
 import type { RedNeeds } from './red';
 import type { PriceByAmount } from './roundPrice';
@@ -20,6 +21,7 @@ import type {
 } from './types';
 
 export type { InsidePicture } from './inside';
+export type { TraitLine, TraitMark, TraitWhat } from './marks';
 export type { RiskWord } from './setbacks';
 export type { AbilityView, StarRange, Sureness } from './knowledge';
 
@@ -769,6 +771,8 @@ export interface NewsView {
   acquirer: AcquirerView | null;
   data: Record<string, number | string>;
   concernsPlayer: boolean;
+  /** The traits of the player that have moved it, the strongest first; only if any did. */
+  marks?: TraitMark[];
 }
 
 export interface OfferView {
@@ -782,6 +786,8 @@ export interface OfferView {
   shares: number;
   pricePerShare: Cents;
   decidesIso: string;
+  /** Of the player's traits, those for which the seller takes longer to answer, or less. */
+  marks?: TraitMark[];
 }
 
 export interface ListingView {
@@ -829,6 +835,8 @@ export interface BidView {
   verdict: RoundOffer['verdict'];
   expiresIso: string;
   daysLeft: number;
+  /** Of the player's traits, those that have made the price better or worse, or for which it has come at all. */
+  marks?: TraitMark[];
 }
 
 /** One of the player's holdings; cost, shares and stake are exact. */
@@ -1025,6 +1033,8 @@ export interface CareerView {
   studied: { courseId: string; ability: Ability | null; sectorId: string | null; dateIso: string }[];
   /** How many times a success or a course has raised how far they may go, out of `RulesView.raises`, and when the last did; null for never. */
   raised: { times: number; lastIso: string } | null;
+  /** What their character has done in the last year, or in this one while there is nothing to say of the last: three things at most; null if nothing. */
+  traitYear: { year: number; isOver: boolean; lines: TraitLine[] } | null;
   /** Posts that ended and are worth telling, the latest first. */
   pastPosts: PersonView['pastRoles'];
   /** What the player is offered, soonest to expire first. */

@@ -202,7 +202,7 @@ function countHere(w: World, personId: Id, companyId: Id | null, withPlayer: boo
 export function leverOf(w: World, personId: Id, lever: Lever, companyId: Id | null, withPlayer = false): number {
   const person = w.persons[personId];
   if (person === undefined || person.deathDay !== null || !countHere(w, personId, companyId, withPlayer)) return 0;
-  const pulls = isKnownWhole(personId) ? characterOf(w, person).pulls : pullsOf(catalogueIn(w), countedOf(w, personId));
+  const pulls = isWhole(w, personId) ? characterOf(w, person).pulls : pullsOf(catalogueIn(w), countedOf(w, personId));
   return pulls[lever] * w.pack.params.traits.levers[lever];
 }
 
@@ -235,11 +235,36 @@ export function foretelling<T>(observerId: Id, work: () => T): T {
   }
 }
 
-/** Whether all that somebody is like counts now: always, but while something is foretold to somebody else. */
-const isKnownWhole = (personId: Id): boolean => foretoldTo === null || personId === foretoldTo;
+/** The trait of the player that does not count now, if any: see `settingAside`. */
+let aside: TraitId | null = null;
+
+/** Works something out as if the player did not have that trait: what it has moved is the difference (marks.ts). What they can do stays as it is. */
+export function settingAside<T>(trait: TraitId, work: () => T): T {
+  const before = aside;
+  aside = trait;
+  try {
+    return work();
+  } finally {
+    aside = before;
+  }
+}
+
+/** Whether the trait pulls any lever. */
+export function hasLevers(w: World, trait: TraitId): boolean {
+  const levers = catalogueIn(w).byId.get(trait)?.levers;
+  return levers !== undefined && LEVERS.some((lever) => levers[lever] !== undefined);
+}
+
+/** Whether all that somebody is like counts now: always, but while something is foretold to somebody else, or a trait is set aside. */
+const isWhole = (w: World, personId: Id): boolean =>
+  (foretoldTo === null || personId === foretoldTo) && (aside === null || personId !== w.playerId);
 
 /** Their traits that count now. */
-const countedOf = (w: World, personId: Id): readonly TraitId[] => (isKnownWhole(personId) ? traitsOf(w, personId) : traitsSeen(w, foretoldTo!, personId).known);
+function countedOf(w: World, personId: Id): readonly TraitId[] {
+  if (isWhole(w, personId)) return traitsOf(w, personId);
+  const known = foretoldTo === null || personId === foretoldTo ? traitsOf(w, personId) : traitsSeen(w, foretoldTo, personId).known;
+  return aside !== null && personId === w.playerId ? known.filter((id) => id !== aside) : known;
+}
 
 /** What of that lever comes from traits that pull another one too: what somebody costs in the very thing they do. */
 export function leverWith(w: World, personId: Id, lever: Lever, other: Lever, companyId: Id | null): number {

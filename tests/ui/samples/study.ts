@@ -3,7 +3,7 @@ import type { CareerView, CourseEnd, CourseOffer } from '../../../src/engine/vie
 import { CAREER } from './career';
 
 const offer = (change: Partial<CourseOffer>): CourseOffer => ({
-  courseId: 'breve', ability: 'finance', sectorId: null, cost: 3_000_00, months: 3, attention: 10, after: 25, focus: 1, focusAfter: 1, part: 1,
+  courseId: 'breve', ability: 'finance', sectorId: null, cost: 3_000_00, months: 3, attention: 10, after: 25, focus: 1, focusAfter: 1, part: 1, gives: 'less', nearLimit: false,
   raises: false, level: null, block: null, ...change,
 });
 
@@ -11,12 +11,12 @@ const offer = (change: Partial<CourseOffer>): CourseOffer => ({
 export const COURSES: CourseOffer[] = [
   offer({}),
   offer({ ability: 'lead', part: 0.5 }),
-  offer({ courseId: 'specializzazione', cost: 15_000_00, months: 9, attention: 15, after: 30, part: 0, block: 'nothingToLearn' }),
+  offer({ courseId: 'specializzazione', cost: 15_000_00, months: 9, attention: 15, after: 30, part: 0, gives: null, nearLimit: true, block: 'nothingToLearn' }),
   offer({ courseId: 'master', cost: 45_000_00, months: 18, attention: 25, after: 115, focusAfter: 0.8, raises: true }),
   offer({ courseId: 'serale', cost: 12_000_00, months: 36, attention: 20, after: 35, raises: true, level: null, block: 'levelReached' }),
   offer({ courseId: 'serale', ability: 'lead', cost: 12_000_00, months: 36, attention: 20, after: 35, raises: true, level: 'degree' }),
   offer({ courseId: 'coach', ability: 'lead', cost: 60_000_00, months: 6, block: 'insufficientCash' }),
-  offer({ courseId: 'settore', ability: null, sectorId: 'software', cost: 8_000_00, months: 4, attention: 15, after: 30 }),
+  offer({ courseId: 'settore', ability: null, sectorId: 'software', gives: null, cost: 8_000_00, months: 4, attention: 15, after: 30 }),
 ];
 
 /** Three months into a course of nine. */

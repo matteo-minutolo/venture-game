@@ -934,6 +934,8 @@ export interface PlayerState {
   knownTraits: Record<Id, number>;
   /** What has happened in their life and waits for their choice: one at a time (kept by lifeEvents.ts, as the four that follow). */
   lifeCards: Record<Id, LifeCard>;
+  /** The day from which life may bring them something: when they came into the world, or chose their character; absent until then. */
+  lifeSince?: Day;
   /** The last day each card came: by `LifeCardDef.id`, and by that, a colon and the id of whom it was about, as long as they live. */
   lifeLast: Record<string, Day>;
   /** By person, the day they last asked something of them (`approach`), as long as it keeps them from asking again. */

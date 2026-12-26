@@ -32,7 +32,7 @@ import { closeBondsOf } from './bonds';
 import { closeJobsOf, stepJobsDay, stepJobsMonth, succession } from './jobs';
 import { stepDiscovery } from './discovery';
 import { closeStudyOf, stepStudyDay } from './study';
-import { closeLifeOf, stepLifeDay, stepLifeMonth } from './lifeEvents';
+import { closeLifeOf, stepLifeDay } from './lifeEvents';
 import { closeSetbacksOf, stepSetbacksDay, stepSetbacksMonth } from './setbacks';
 import { stepRedDay } from './red';
 import { hasOpenRound, isRoundOpen, maybeProposeRound, openDecidedRound, stepRoundsDay } from './rounds';
@@ -366,7 +366,6 @@ export function advanceDay(w: World): void {
   // After the month: a course weighs on as many as it lasts.
   stepStudyDay(w);
   stepDiscovery(w);
-  if (isMonthStart(w.day)) stepLifeMonth(w);
   stepLifeDay(w);
   thawBoards(w, voting);
   tidyWork(w);

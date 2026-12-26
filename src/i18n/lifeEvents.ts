@@ -39,6 +39,11 @@ export function lifeCardText(def: string, { person, company }: LifeNames): LifeC
   };
 }
 
+/** They would have given back more, and do not have it. */
+const loanShort = {
+  part: 'I mesi del prestito sono finiti. {nome} ti restituisce {back} dei {sum} che ti doveva: di più non ha.',
+  none: 'I mesi del prestito sono finiti, e {nome} non ha più niente: i {sum} che ti doveva sono perduti.',
+};
 /** `{morto|morta}` as in the cards. Sober on purpose: somebody has died. */
 const loanEnd = {
   all: '{nome} è {morto|morta}: dalla sua eredità ti hanno restituito tutti i {sum} che ti doveva.',
@@ -64,6 +69,7 @@ export function loanEndText(news: NewsView): string | null {
   const { def, option, sum, back, why } = news.data;
   const money = { sum: fmtMoney(Number(sum)), back: fmtMoney(Number(back)) };
   if (why === 'died') return said(back === 0 ? loanEnd.none : back === sum ? loanEnd.all : loanEnd.part, news, money);
+  if (news.data.result === 'short') return said(back === 0 ? loanShort.none : loanShort.part, news, money);
   const words = lifeCardText(String(def), { person: news.about ?? null, company: news.companyName })?.options[Number(option)];
   return (news.data.result === 'bad' ? words?.bad : words?.good) ?? null;
 }

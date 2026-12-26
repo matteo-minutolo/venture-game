@@ -203,9 +203,11 @@ function taughtBy(lessons: readonly Lesson[], w: World, ability: Ability, from: 
 /** What their posts have been worth to them on average since `from`, with those they hold today: less on the days they followed a course. */
 function focusSince(w: World, personId: Id, from: Day): number {
   const spans = studyDays(w, personId, from);
-  if (spans.length === 0) return focusOf(w, personId);
-  const others = attentionOf(w, personId) - studyAttention(w, personId);
   const { attentionLimit } = w.pack.params.team;
+  // Of what life takes for a month or two only today's is known: it weighs on what they do, and would say nothing of their year.
+  const life = lifeAttention(w, personId);
+  if (spans.length === 0) return life === 0 ? focusOf(w, personId) : Math.min(1, attentionLimit / (attentionOf(w, personId) - life));
+  const others = attentionOf(w, personId) - studyAttention(w, personId) - life;
   const lost = spans.reduce((sum, { days, attention }) => sum + days * (Math.min(1, attentionLimit / others) - Math.min(1, attentionLimit / (others + attention))), 0);
   return Math.min(1, attentionLimit / others) - lost / (w.day - from);
 }

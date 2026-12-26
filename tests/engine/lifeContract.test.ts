@@ -57,14 +57,10 @@ describe('the commands', () => {
 });
 
 describe('the hooks', () => {
-  it('each day ends with that of the life of the player, and a month brings what it brings', () => {
+  it('each day ends with that of the life of the player', () => {
     const w = withPlayer('medium');
-    while (vi.mocked(life.stepLifeMonth).mock.calls.length === 0) {
-      vi.mocked(life.stepLifeDay).mockClear();
-      advanceDay(w);
-      expect(life.stepLifeDay).toHaveBeenCalledExactlyOnceWith(w);
-    }
-    expect(new Date(Date.UTC(2000, 0, 1 + w.day)).getUTCDate()).toBe(1);
+    advanceDay(w);
+    expect(life.stepLifeDay).toHaveBeenCalledExactlyOnceWith(w);
   });
 
   it('what life takes of their time weighs with their posts, until it is over, and on nobody else', () => {

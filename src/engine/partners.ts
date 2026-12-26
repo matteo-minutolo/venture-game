@@ -213,7 +213,10 @@ function judge(w: World, c: HoldingCompany): void {
   if (split === (c.holding.blockedSince !== null)) return;
   c.holding.blockedSince = split ? w.day : null;
   syncBoard(w, c);
-  addNews(w, { kind: 'holdingBlocked', companyId: c.id, personId: null, data: { name: c.name, on: split ? 1 : 0 } }, concernsPlayer(w, c.id, null));
+  // Told of those the player has to do with, and of those everybody has heard of.
+  const isPlayers = concernsPlayer(w, c.id, null) || (w.playerId !== null && companiesOf(w, c.id).some((id) => concernsPlayer(w, id, null)));
+  const isFamous = c.listed || companiesOf(w, c.id).some((id) => companyOf(w, id).listed);
+  if (isPlayers || isFamous) addNews(w, { kind: 'holdingBlocked', companyId: c.id, personId: null, data: { name: c.name, on: split ? 1 : 0 } }, isPlayers);
 }
 
 // ---- One names a price, the other chooses

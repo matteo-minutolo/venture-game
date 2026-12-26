@@ -31,11 +31,13 @@ export interface HoldingParams {
   /** Of the price that one half names to the other: days to answer, and between one and the next. */
   buyout: { answerDays: number; everyDays: number };
   /**
-   * Of the groups of the world, where `reach` is `world`: the most holdings there are at full scale; the chance that who has large companies has them through one when a game begins, and that it
-   * has a second level; what is put in it, as so many years of its costs, and at most that part of what its owner has; and, each year, the chance that one is founded, a branch put up
-   * for sale, one listed if it may be, or changed, and for each large company of two or three who have most of it together, that they put it in one holding of theirs (`pact`).
+   * Of the groups of the world, where `reach` is `world`: the most holdings there may be at full scale, for safety: far above how many come to be; the chance that who has large companies has them through one when a game begins, and that it
+   * has a second level; what is put in it, as so many years of its costs, and at most that part of what its owner has; and, each year, the chance that one is
+   * founded or dissolved, a branch put up for sale or given to the next generation, one listed if it may be, that one has a level more, or one level less, that two halves quarrel,
+   * and, for each large company of two or three who have most of it together, that they put it in one holding of theirs (`pact`). `elsewhere`: that one looks at companies for sale of
+   * a sector where it has nothing.
    */
-  groups: { most: number; chance: number; second: number; years: number; partOfCash: number; found: number; branch: number; list: number; reshape: number; pact: number };
+  groups: { most: number; chance: number; second: number; years: number; partOfCash: number; found: number; end: number; branch: number; gift: number; list: number; split: number; fold: number; pact: number; quarrel: number; elsewhere: number };
 }
 
 const whole = z.int().min(1);
@@ -55,5 +57,5 @@ export const holdingSchema = z.strictObject({
   boardPart: part,
   listing: z.strictObject({ years: whole, companies: whole, least: cents, float: z.number().gt(0).lt(1), inLine: whole, yearsApart: whole }),
   buyout: z.strictObject({ answerDays: whole, everyDays: whole }),
-  groups: z.strictObject({ most: z.int().nonnegative(), chance: part, second: part, years: whole, partOfCash: part, found: part, branch: part, list: part, reshape: part, pact: part }),
+  groups: z.strictObject({ most: z.int().nonnegative(), chance: part, second: part, years: whole, partOfCash: part, found: part, end: part, branch: part, gift: part, list: part, split: part, fold: part, pact: part, quarrel: part, elsewhere: part }),
 }) satisfies z.ZodType<HoldingParams>;

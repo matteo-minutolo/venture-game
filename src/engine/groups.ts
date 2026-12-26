@@ -1,4 +1,4 @@
-/** The groups of the world, in games begun with them (`holding.reach` is `world`): none of what they do may be found in a game begun before. Nothing here draws from the generator of the world. */
+/** The groups of the world, in games begun with them (`holding.reach` is `world`): none of what they do may be found in a game begun before. Nothing here draws from the generator of the world, but to say who a child is. */
 import { decidedBy, voiceOf } from './blocs';
 import { controllerOf, syncBoard } from './board';
 import { carryIn, onMoneyIn, onPurchase } from './books';
@@ -7,7 +7,12 @@ import { nameProblem } from './founding';
 import { isClosing, isDecidingExit, openMotion } from './governance';
 import { holdingCostsM, holdingsById, isHolding, levelsUnder, topHoldings } from './holdings';
 import { isByIdea } from './ideaWorth';
+import { isHoldingId } from './holdingIds';
+import { addNews } from './news';
+import { leaveTalent } from './team';
+import { yearsBetween } from './calendar';
 import { isInHand, isMinor } from './kin';
+import { ADULT_AGE, createPerson } from './people';
 import { GROUP_DRAW } from './kinIds';
 import { balance, transfer } from './ledger';
 import { bornHolding } from './lifecycle';
@@ -17,7 +22,7 @@ import { carryOutReshape, isAllTheirs, leastCapital, changeAtOnce, newContributi
 import { hash01 } from './rng';
 import { isRaising } from './rounds';
 import { sectorById } from './datapack';
-import { PUBLIC } from './types';
+import { PUBLIC, WORLD } from './types';
 import type { Cents, Company, Holding, Id, World } from './types';
 import { companiesById, companyOf, mulDiv } from './util';
 import { marketValue } from './valuation';
@@ -28,22 +33,26 @@ type HoldingCompany = Company & { holding: Holding };
 const SHARES = 1_000_000;
 /** The most levels that the world makes by itself: five are for the player. */
 const MOST_LEVELS = 3;
-/** The most who put what they have of one company in one holding. */
-const MOST_IN_PACT = 3;
+/** The most who put what they have of one company in one holding; and how much more than the other one of two may have for them to go halves. */
+const MOST_IN_PACT = 3, NEARLY_AS_MUCH = 2;
+/** By how many years at least who is given a branch is younger than who gives it. */
+const A_GENERATION = 18;
+/** How old somebody was when a child was born of whom the world has not heard yet. */
+const A_CHILD_AT = 30;
 /** The age by which somebody had come to have a group. */
 const OWNER_AGE = 30;
 
 /** Among the draws of groups, those made here; 1 to 6 are taken (board.ts, team.ts, mna.ts, partners.ts, bids.ts). */
 const AT_BIRTH = 7, EACH_YEAR = 8;
 /** What each of the draws of a year is for. */
-const FOR = { found: 0, branch: 1, list: 2, reshape: 3, pact: 4, which: 5, second: 6 } as const;
+const FOR = { found: 0, branch: 1, list: 2, split: 3, pact: 4, which: 5, second: 6, fold: 7, end: 8, quarrel: 9, gift: 10 } as const;
 
 /** A name that is nobody's for the next holding of that person: that of their family, with that of a sector if it is for the companies of one. */
 function nameFor(w: World, ownerId: Id, sectorId?: string): string {
   const { lastName } = w.persons[ownerId]!;
   // The first word tells: «Moda» of «Moda e lusso».
   const sector = sectorId === undefined ? null : sectorById(w.pack, sectorId).name.split(' ')[0]!;
-  const names = sector === null ? [`${lastName} Holding`, `Gruppo ${lastName}`] : [`${lastName} ${sector}`, `${lastName} ${sector} Holding`];
+  const names = sector === null ? [`${lastName} Holding`, `Gruppo ${lastName}`, `Famiglia ${lastName}`] : [`${lastName} ${sector}`, `${lastName} ${sector} Holding`];
   const free = names.find((name) => nameProblem(w, name) === null);
   if (free !== undefined) return free;
   let n = 2;
@@ -114,7 +123,7 @@ const familiesWithOne = (w: World): Set<Id> => new Set(topHoldings(w).flatMap(({
   return person === undefined ? [] : [person.familyId];
 }));
 
-/** How many more holdings the world may make: those of the player's take nobody's place. */
+/** How many more holdings the world may make, which is far more than it does: how many there are comes of how they are born and end. Those of the player's take nobody's place. */
 const roomIn = (w: World): number => Math.ceil(w.pack.params.holding.groups.most * w.scale) - w.holdingIds.filter((id) => w.playerId === null || voiceOf(w, id) !== w.playerId).length;
 
 /** What somebody puts in a holding of theirs: some years of what it costs, but a small part of what they have; null if they have not enough to keep one. */
@@ -161,81 +170,155 @@ export function foundGroups(w: World): void {
 
 // ---- Each year
 
+const isFree = (w: World, { id }: Company): boolean => !isRaising(w, id) && !isDecidingExit(w, id);
+
 /** Whoever has come to have as much founds one, by the road of the player: with their own money, and paying for it. */
-function foundNew(w: World): void {
-  const families = familiesWithOne(w);
+function foundNew(w: World, families: Set<Id>): void {
+  const { found: chance, second } = w.pack.params.holding.groups;
   for (const { ownerId, companies } of owners(w)) {
+    const u = (n: number) => hash01(w.seed, GROUP_DRAW, EACH_YEAR, w.day, ownerId, n);
     const { familyId } = w.persons[ownerId]!;
-    if (roomIn(w) <= 0) return;
-    if (hash01(w.seed, GROUP_DRAW, EACH_YEAR, w.day, ownerId, FOR.found) >= w.pack.params.holding.groups.found || families.has(familyId)) continue;
+    if (u(FOR.found) >= chance || families.has(familyId)) continue;
     const capital = putIn(w, ownerId, companies.length);
-    if (capital === null) continue;
-    const free = companies.filter(({ id }) => !isRaising(w, id) && !isDecidingExit(w, id));
-    if (free.length === 0) continue;
-    /** One over those, and says which it is; null if it cannot be. */
-    const found = (name: string, ids: Id[]): Id | null => {
-      const born = carryOutReshape(w, ownerId, { c: 'foundHolding', name, capital, shares: ids.map((id) => [id, companyOf(w, id).shares[ownerId]!]), logo: null });
-      return born.ok ? born.companyId ?? null : null;
-    };
-    const isDeep = hash01(w.seed, GROUP_DRAW, EACH_YEAR, w.day, ownerId, FOR.second) < w.pack.params.holding.groups.second && roomIn(w) > 1 && balance(w, ownerId) > 3 * capital;
+    const free = companies.filter((c) => isFree(w, c));
+    if (capital === null || free.length === 0 || roomIn(w) <= 0) continue;
     // Where there is a second level the companies of one sector go under it, and the rest beside it.
+    const isDeep = u(FOR.second) < second && balance(w, ownerId) > 3 * capital;
     const [first, ...others] = isDeep ? bySector(free) : [];
-    const sub = first === undefined ? null : found(nameFor(w, ownerId, first[0]!.sectorId), first.map(({ id }) => id));
-    const top = found(nameFor(w, ownerId), sub === null ? free.map(({ id }) => id) : [...others.flat().map(({ id }) => id), sub]);
+    const sub = first === undefined ? null : foundOver(w, ownerId, nameFor(w, ownerId, first[0]!.sectorId), capital, first.map(({ id }) => id));
+    const top = foundOver(w, ownerId, nameFor(w, ownerId), capital, sub === null ? free.map(({ id }) => id) : [...others.flat().map(({ id }) => id), sub]);
     if (sub !== null || top !== null) families.add(familyId);
   }
 }
 
+/** Has somebody found a holding over all that they have of those, by the road of the player; which it is, or null if it may not be. */
+function foundOver(w: World, ownerId: Id, name: string, capital: Cents, companyIds: Id[]): Id | null {
+  const born = carryOutReshape(w, ownerId, { c: 'foundHolding', name, capital, shares: companyIds.map((id) => [id, companyOf(w, id).shares[ownerId]!]), logo: null });
+  return born.ok ? born.companyId ?? null : null;
+}
+
+/** Those who have the most of a company, as few as make more than half of it together; nobody if it takes more than may agree. */
+function whoTogether(w: World, c: Company): { holderId: Id; shares: number }[] {
+  const members: { holderId: Id; shares: number }[] = [];
+  let together = 0;
+  for (const one of holdersOf(w, c.id)) {
+    if (one.holderId === PUBLIC) continue;
+    if (2 * together > c.sharesOutstanding || members.length === MOST_IN_PACT) break;
+    members.push(one);
+    together += one.shares;
+  }
+  return 2 * together > c.sharesOutstanding ? members : [];
+}
+
 /**
  * Two or three who have the most of a large company, and more than half of it only together, put what they have in one holding, led by who has more: from then on the company is
- * theirs, as long as they agree. The first founds it by the road of the player, and the others bring theirs in at the same measure.
+ * theirs, as long as they agree. Two who have nearly as much go halves; otherwise the first founds it and the others bring theirs in, at the same measure.
  */
-function makePacts(w: World): void {
-  const families = familiesWithOne(w);
+function makePacts(w: World, families: Set<Id>): void {
+  const { pact } = w.pack.params.holding.groups;
   for (const c of companiesById(w)) {
-    if (hash01(w.seed, GROUP_DRAW, EACH_YEAR, w.day, c.id, FOR.pact) >= w.pack.params.holding.groups.pact || !isGrown(c) || w.identities?.companies[c.id] !== undefined || isByIdea(w, c)) continue;
-    if (controllerOf(c.shares, c.sharesOutstanding) !== null || isRaising(w, c.id) || isDecidingExit(w, c.id)) continue;
-    const largest = holdersOf(w, c.id).filter(({ holderId }) => holderId !== PUBLIC).slice(0, MOST_IN_PACT);
-    let together = 0;
-    const members = largest.filter(({ shares }) => {
-      const isNeeded = 2 * together <= c.sharesOutstanding;
-      if (isNeeded) together += shares;
-      return isNeeded;
-    });
-    const [first] = members, ids = members.map(({ holderId }) => holderId);
-    if (first === undefined || 2 * together <= c.sharesOutstanding || roomIn(w) <= 0 || !ids.every((id) => mayHaveOne(w, id) && !families.has(w.persons[id]!.familyId))) continue;
-    const capital = putIn(w, first.holderId, 1);
-    if (capital === null) continue;
-    const born = carryOutReshape(w, first.holderId, { c: 'foundHolding', name: nameFor(w, first.holderId), capital, shares: [[c.id, first.shares]], logo: null });
-    if (!born.ok || born.companyId === undefined) continue;
-    // All today, as they had agreed: with nobody else in it there is no vote to wait for.
-    for (const { holderId, shares } of members.slice(1)) {
-      const change = newContribution({ companyId: c.id, holdingId: born.companyId, shares, newShares: 0, fromId: holderId }), terms = termsToday(w, change);
-      if (terms.ok) changeAtOnce(w, first.holderId, change, terms.newShares, 0);
-    }
+    if (!isGrown(c) || hash01(w.seed, GROUP_DRAW, EACH_YEAR, w.day, c.id, FOR.pact) >= pact) continue;
+    if (w.identities?.companies[c.id] !== undefined || isByIdea(w, c) || controllerOf(c.shares, c.sharesOutstanding) !== null || !isFree(w, c)) continue;
+    const members = whoTogether(w, c), [first, second] = members, ids = members.map(({ holderId }) => holderId);
+    if (first === undefined || second === undefined || roomIn(w) <= 0 || !ids.every((id) => mayHaveOne(w, id) && !families.has(w.persons[id]!.familyId))) continue;
+    const isOfTwo = members.length === 2 && first.shares <= NEARLY_AS_MUCH * second.shares;
+    // What two put in is the same, and so what the one of them with less money can.
+    const capital = Math.min(...(isOfTwo ? ids : [first.holderId]).map((id) => putIn(w, id, 1) ?? 0));
+    if (capital === 0) continue;
+    if (!(isOfTwo ? goHalves(w, [first.holderId, second.holderId], c, second.shares, capital) : joinFirst(w, c, members, capital))) continue;
     ids.forEach((id) => families.add(w.persons[id]!.familyId));
   }
+}
+
+/** The first founds a holding with what they have of the company, and the others bring in theirs; whether it was founded. */
+function joinFirst(w: World, c: Company, members: { holderId: Id; shares: number }[], capital: Cents): boolean {
+  const firstId = members[0]!.holderId;
+  const holdingId = foundOver(w, firstId, nameFor(w, firstId), capital, [c.id]);
+  if (holdingId === null) return false;
+  // All today, as they had agreed: with nobody else in it there is no vote to wait for.
+  for (const { holderId, shares } of members.slice(1)) {
+    const change = newContribution({ companyId: c.id, holdingId, shares, newShares: 0, fromId: holderId }), terms = termsToday(w, change);
+    if (terms.ok) changeAtOnce(w, firstId, change, terms.newShares, 0);
+  }
+  return true;
+}
+
+/** Two found one together, with as many shares of the company and as much money each, and have half of it each: what the one had more of stays theirs. */
+function goHalves(w: World, both: [Id, Id], c: Company, shares: number, capital: Cents): boolean {
+  const [firstId] = both, { foundingCost } = w.pack.params.holding;
+  if (both.some((id) => balance(w, id) < capital + foundingCost)) return false;
+  leaveTalent(w, firstId);
+  const h = bornHolding(w, { name: nameFor(w, firstId), ceoId: firstId });
+  const worth = mulDiv(marketValue(w, c), shares, c.sharesOutstanding).quotient;
+  transfer(w, firstId, WORLD, foundingCost, 'costs');
+  for (const id of both) {
+    transfer(w, id, h.id, capital, 'investment');
+    onMoneyIn(w, h.id, capital);
+    issueShares(w, h.id, id, SHARES / 2);
+  }
+  for (const id of both) {
+    carryIn(w, id, h.id, c.id, shares, worth, 0);
+    transferShares(w, c.id, id, h.id, shares);
+  }
+  syncBoard(w, h);
+  addNews(w, { kind: 'holdingFounded', companyId: h.id, personId: null, data: { name: h.name } });
+  return true;
 }
 
 /** What there is directly under a holding that works. */
 const worksOf = (w: World, c: Company): Company[] => companiesOf(w, c.id).map((id) => companyOf(w, id)).filter((one) => !isHolding(one));
 
-/** Puts the companies of one sector, where there are others too, under a holding of their own; whether it was begun. */
-function splitBySector(w: World, headId: Id, top: Company): boolean {
-  if (levelsUnder(w, top.id) >= MOST_LEVELS || !isAllTheirs(w, headId, top.id) || roomIn(w) <= 0) return false;
-  const sectors = bySector(worksOf(w, top)), moved = sectors[0] ?? [];
-  if (sectors.length < 2 || moved.length < 2) return false;
-  const capital = putIn(w, headId, moved.length);
-  if (capital === null) return false;
-  const born = carryOutReshape(w, headId, { c: 'foundHolding', name: nameFor(w, headId, moved[0]!.sectorId), capital, shares: [], logo: null });
-  if (!born.ok || born.companyId === undefined) return false;
-  const sub = born.companyId;
+/** The holding that has all of that one; null if it is not of one alone. */
+const parentOf = (w: World, c: Company): Company | null => {
+  const [only, ...others] = holdersOf(w, c.id);
+  return only !== undefined && others.length === 0 && isHoldingId(only.holderId) ? companyOf(w, only.holderId) : null;
+};
+
+/** One level more: the companies of one sector go under a holding of their own, or, where there is but one thing, all of it under one of the family. */
+function deepen(w: World, headId: Id, c: Company): void {
+  if (levelsUnder(w, c.id) >= MOST_LEVELS || roomIn(w) <= 0) return;
+  const sectors = bySector(worksOf(w, c)), moved = sectors[0] ?? [];
+  const capital = putIn(w, headId, Math.max(1, moved.length));
+  if (capital === null) return;
+  // With all it has moved there would be nothing beside what is moved: the new one goes above it.
+  if (moved.length === 0 || companiesOf(w, c.id).length === moved.length) {
+    if (parentOf(w, c) === null) foundOver(w, headId, nameFor(w, headId), capital, [c.id]);
+    return;
+  }
+  const sub = foundOver(w, headId, nameFor(w, headId, moved[0]!.sectorId), capital, []);
+  if (sub === null) return;
   const bring = (holdingId: Id, companyId: Id, giverId: Id, via?: Id) => {
     const shares = companyOf(w, companyId).shares[giverId]!;
     carryOutReshape(w, headId, { c: 'contribute', holdingId, companyId, shares, newShares: termsOf(w, holdingId, companyId, shares), ...(via !== undefined && { via }) });
   };
-  bring(top.id, sub, headId);
-  if ((companyOf(w, sub).shares[top.id] ?? 0) > 0) for (const { id } of moved) bring(sub, id, top.id, top.id);
+  bring(c.id, sub, headId);
+  if ((companyOf(w, sub).shares[c.id] ?? 0) > 0) for (const { id } of moved) bring(sub, id, c.id, c.id);
+}
+
+/**
+ * Who of the family of the head may be given a branch: the eldest of those who are of age and a generation younger. The world knows few relatives of anybody before they matter: with
+ * none, one of the age to be a child of theirs is heard of now, as an heir is on the day of a death. Null if the head is too young for that.
+ */
+function heirTo(w: World, headId: Id): Id | null {
+  const head = w.persons[headId]!;
+  const [eldest] = w.families[head.familyId]!.memberIds
+    .filter((id) => id !== headId && mayHaveOne(w, id) && yearsBetween(head.birthDay, w.persons[id]!.birthDay) >= A_GENERATION)
+    .sort((a, b) => w.persons[a]!.birthDay - w.persons[b]!.birthDay || a - b);
+  if (eldest !== undefined) return eldest;
+  if (yearsBetween(head.birthDay, w.day) < A_CHILD_AT + ADULT_AGE) return null;
+  return createPerson(w, { familyId: head.familyId, birthDay: head.birthDay + Math.round(A_CHILD_AT * 365.25) }).id;
+}
+
+/** Hands a company of the group up to the head, who has all of it, and gives it to somebody of the next generation; whether it was. */
+function giveBranch(w: World, headId: Id, c: Company, u: number): boolean {
+  const works = worksOf(w, c).filter((one) => isFree(w, one));
+  if (works.length === 0 || companiesOf(w, c.id).length < 2 || c.shares[headId] !== c.sharesOutstanding) return false;
+  const heirId = heirTo(w, headId);
+  if (heirId === null) return false;
+  const given = works[Math.floor(u * works.length)]!, shares = given.shares[c.id]!;
+  if (!carryOutReshape(w, headId, { c: 'handUp', holdingId: c.id, companyId: given.id, shares }).ok) return false;
+  transferShares(w, given.id, headId, heirId, shares);
+  syncBoard(w, given);
   return true;
 }
 
@@ -250,6 +333,16 @@ function sellBranch(w: World, headId: Id, c: Company, u: number): void {
   openProposal(w, from[Math.floor(u * from.length)]!.id, headId, 'seekSale');
 }
 
+/** Of a holding of two halves the one who does not lead it asks to do so: the other says no, and from then on nobody decides (partners.ts), until one buys, or they divide it. */
+function quarrel(w: World, c: Company): boolean {
+  const [one, other, ...more] = holdersOf(w, c.id);
+  if (one === undefined || other === undefined || more.length > 0 || one.shares !== other.shares) return false;
+  const askerId = one.holderId === c.ceoId ? other.holderId : one.holderId;
+  if (![one.holderId, other.holderId].includes(c.ceoId) || !mayHaveOne(w, askerId) || proposalBlock(w, c.id, askerId, 'replaceCeo') !== null) return false;
+  openProposal(w, c.id, askerId, 'replaceCeo', { successorId: askerId });
+  return true;
+}
+
 /** What who decides for a holding does with it this year, if anything: one thing alone. */
 function live(w: World, c: HoldingCompany, headId: Id): void {
   const { groups } = w.pack.params.holding;
@@ -258,22 +351,31 @@ function live(w: World, c: HoldingCompany, headId: Id): void {
     carryOutReshape(w, headId, { c: 'dissolveHolding', holdingId: c.id });
     return;
   }
-  const isBusy = isDecidingExit(w, c.id) || isClosing(w, c.id) || isRaising(w, c.id);
-  if (isBusy) return;
-  if (u(FOR.reshape) < groups.reshape) {
-    // One person with two of them, as who has inherited one, has no use for both.
-    const other = topHoldings(w).find(({ id }) => id > c.id && voiceOf(w, id) === headId && isAllTheirs(w, headId, id) && isAllTheirs(w, headId, c.id));
-    if (other !== undefined && carryOutReshape(w, headId, { c: 'mergeHoldings', fromId: other.id, intoId: c.id }).ok) return;
-    if (splitBySector(w, headId, c)) return;
+  if (!isFree(w, c) || isClosing(w, c.id)) return;
+  if (u(FOR.quarrel) < groups.quarrel && quarrel(w, c)) return;
+  // Each has its own again; whoever is in it with others asks them first.
+  if (!c.listed && parentOf(w, c) === null && u(FOR.end) < groups.end && carryOutReshape(w, headId, { c: 'dissolveHolding', holdingId: c.id }).ok) return;
+  if (isAllTheirs(w, headId, c.id)) {
+    const parent = parentOf(w, c);
+    // One person with two groups, as who has inherited one, or with a level that is of no more use, makes them one.
+    const into = parent ?? topHoldings(w).find(({ id }) => id < c.id && voiceOf(w, id) === headId && isAllTheirs(w, headId, id)) ?? null;
+    if (into !== null && u(FOR.fold) < groups.fold && carryOutReshape(w, headId, { c: 'mergeHoldings', fromId: c.id, intoId: into.id }).ok) return;
+    if (u(FOR.split) < groups.split) {
+      deepen(w, headId, c);
+      return;
+    }
+    if (u(FOR.gift) < groups.gift && giveBranch(w, headId, c, u(FOR.which))) return;
   }
-  if (w.macro.sentiment > 0 && !c.listed && u(FOR.list) < groups.list && mayList(w, c) === null) {
+  // The market has room for few of them: each that is there makes the next less likely.
+  const appetite = () => groups.list / (1 + holdingsById(w).filter(({ listed }) => listed).length / w.scale) ** 2;
+  if (w.macro.sentiment > 0 && !c.listed && u(FOR.list) < groups.list && u(FOR.list) < appetite() && mayList(w, c) === null) {
     openMotion(w, c.id, 'ipo', null);
     return;
   }
   if (u(FOR.branch) < groups.branch) sellBranch(w, headId, c, u(FOR.which));
 }
 
-/** Each year: some of who has come to have several large companies puts them in a holding; and those there are change, sell or go to the market, or are closed if nothing is left under them. */
+/** Each year: some of who has come to have several large companies puts them in a holding; and those there are grow a level or lose one, sell, pass on or list what they have, quarrel, and end. */
 export function stepGroupsYear(w: World): void {
   // Not in the years before a game begins, when nobody knows yet who has a real name.
   if (w.pack.params.holding.reach !== 'world' || w.day <= w.startDay) return;
@@ -283,6 +385,7 @@ export function stepGroupsYear(w: World): void {
     // Nobody acts for the player or for theirs, nor where who decides is no person.
     if (headId !== null && mayHaveOne(w, headId)) live(w, c, headId);
   }
-  foundNew(w);
-  makePacts(w);
+  const families = familiesWithOne(w);
+  foundNew(w, families);
+  makePacts(w, families);
 }

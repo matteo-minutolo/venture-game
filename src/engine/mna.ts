@@ -100,7 +100,10 @@ function buyersBySector(w: World): Buyers {
     withCash ??= groupsWithCash(w);
     let buyers = ofGroups.get(sectorId);
     if (buyers === undefined) {
-      buyers = withCash.filter(({ id }) => companiesOf(w, id).some((one) => w.companies[one]!.sectorId === sectorId)).map((company) => ({ company, value: null }));
+      const sector = w.pack.sectors.findIndex(({ id }) => id === sectorId), { elsewhere } = w.pack.params.holding.groups;
+      // Now and then one looks where it has nothing.
+      buyers = withCash.filter(({ id }) => companiesOf(w, id).some((one) => w.companies[one]!.sectorId === sectorId) || hash01(w.seed, GROUP_DRAW, FOR_ELSEWHERE, w.day, id, sector) < elsewhere)
+        .map((company) => ({ company, value: null }));
       ofGroups.set(sectorId, buyers);
     }
     return buyers;
@@ -145,7 +148,7 @@ function eligibleAcquirers(w: World, buyers: Buyers, target: Company, pricePerSh
       affordable(f.id)
     );
   });
-  // As a fund that buys whole, but in the sectors where it is already, one that sells already, and with what it can spare; what it buys lives on under it.
+  // As a fund that buys whole, but mostly in the sectors where it is already, one that sells already, and with what it can spare; what it buys lives on under it.
   const groups = target.stage === 'seed' ? [] : buyers.groups(target.sectorId).filter((buyer) => {
     const { company } = buyer, cost = sharesToBuy(target, company.id) * pricePerShare;
     if (!canBeAcquiredBy(w, target, company.id) || !affordable(company.id) || cost > mostToPayOut(w, company)) return false;
@@ -194,8 +197,8 @@ export function stepAcquisitionsMonth(w: World): void {
   offerForHoldings(w);
 }
 
-/** Among the draws of groups, that of who would buy a holding whole. */
-const FOR_WHOLE = 3;
+/** Among the draws of groups, that of who would buy a holding whole; and of a holding that looks at a sector where it has nothing. */
+const FOR_WHOLE = 3, FOR_ELSEWHERE = 9;
 
 /**
  * This month's offers for whole holdings: from funds that buy grown companies, who take them as they are, with all there is under them. They give what they think it goes for and

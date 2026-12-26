@@ -946,7 +946,8 @@ export function holderFavours(w: World, c: Company, m: Judged, holderId: Id): bo
       if (holderId === c.ceoId) return false;
       // One for whom nobody decides needs somebody: it is a no only for the sake of the player, who leads it, or against them.
       if (isHeadless(w, c)) return favourOf(w, c, m, holderId) >= 0 && !isSideOf(w, c.ceoId, holderId);
-      if (isHolding(c)) return isAgainstLeader(w, c, holderId);
+      // Whoever stands for the post is for it.
+      if (isHolding(c)) return m.payload.successorId === holderId || isAgainstLeader(w, c, holderId);
       const { low, high } = stars(w, holderId, c, 'ceo');
       return (low + high) / 2 - leadFavour(w, c, m, holderId) < poorCeoStars && poorIsEnough(w, c);
     }

@@ -111,7 +111,7 @@ describe('on the first day', () => {
 function estate(sectors: string[], say: Partial<Groups> = {}, listed = 0) {
   const w = withPlayer('large', { world: mkWorld(41) });
   w.pack.params.holding.reach = 'world';
-  Object.assign(w.pack.params.holding.groups, { most: 1_000, chance: 1, second: 0, found: 0, branch: 0, list: 0, reshape: 0, pact: 0, ...say });
+  Object.assign(w.pack.params.holding.groups, { most: 1_000, chance: 1, second: 0, found: 0, end: 0, branch: 0, gift: 0, list: 0, split: 0, fold: 0, pact: 0, quarrel: 0, elsewhere: 0, ...say });
   w.startDay = w.day - 1;
   w.nextId = 2_000;
   const owner = mkPerson(w, { birthDay: w.day - 50 * 365, familyId: 901 }).id;
@@ -167,7 +167,7 @@ describe('in the years after', () => {
     for (const id of works) for (const { holderId, shares } of holdersOf(w, id)) transferShares(w, id, holderId, w.playerId!, shares);
     transfer(w, WORLD, w.playerId!, 100_000_000_00, 'seed');
     const mine = lay(w, w.playerId!, works)[0]!;
-    Object.assign(w.pack.params.holding.groups, { branch: 1, list: 1, reshape: 1, pact: 1 });
+    Object.assign(w.pack.params.holding.groups, { branch: 1, list: 1, split: 1, fold: 1, end: 1, gift: 1, quarrel: 1 });
     const before = serialize(w);
     stepGroupsYear(w);
     expect(serialize(w)).toBe(before);
@@ -175,7 +175,7 @@ describe('in the years after', () => {
   });
 
   it('one with companies in several sectors puts those of one under a holding of their own', () => {
-    const { w, owner, works } = estate(['software', 'moda', 'moda'], { reshape: 1 });
+    const { w, owner, works } = estate(['software', 'moda', 'moda'], { split: 1 });
     const [top] = lay(w, owner, works) as [Id];
     stepGroupsYear(w);
     expect(w.holdingIds).toHaveLength(2);
@@ -188,7 +188,7 @@ describe('in the years after', () => {
   });
 
   it('two of one person become one', () => {
-    const { w, owner, works } = estate(['software', 'moda'], { reshape: 1 });
+    const { w, owner, works } = estate(['software', 'moda'], { fold: 1 });
     const [a, b] = works.map((id) => lay(w, owner, [id])[0]!) as [Id, Id];
     stepGroupsYear(w);
     expect(w.holdingIds).toEqual([a]);
@@ -214,16 +214,111 @@ describe('in the years after', () => {
     expect(selling.works.filter((id) => selling.w.companies[id]!.seekingSaleUntil !== null)).toHaveLength(1);
   });
 
-  it('two who have most of a company only together put it in a holding of both, and it is theirs as long as they agree', () => {
+  it('one with a single company may come under another of the family, up to three levels; and a level of no more use goes', () => {
+    const { w, owner, works } = estate(['software'], { split: 1 });
+    lay(w, owner, works);
+    for (let year = 0; year < 4; year++) {
+      stepGroupsYear(w);
+      w.day += 365;
+    }
+    const top = topHoldings(w);
+    expect([top.length, levelsUnder(w, top[0]!.id), w.holdingIds.length]).toEqual([1, 3, 3]);
+    expect(blocOf(w, w.companies[works[0]!]!)[owner]).toBe(6_000);
+    Object.assign(w.pack.params.holding.groups, { split: 0, fold: 1 });
+    for (let year = 0; year < 3; year++) {
+      stepGroupsYear(w);
+      w.day += 365;
+    }
+    expect(w.holdingIds).toHaveLength(1);
+    expect(companiesOf(w, w.holdingIds[0]!)).toEqual(works);
+    sound(w);
+  });
+
+  it('one ends, and what it had is its owner\'s again; a branch goes to the next generation', () => {
+    const ended = estate(['software', 'moda'], { end: 1 });
+    lay(ended.w, ended.owner, ended.works);
+    stepGroupsYear(ended.w);
+    expect(ended.w.holdingIds).toEqual([]);
+    for (const id of ended.works) expect(ended.w.companies[id]!.shares[ended.owner]).toBe(6_000);
+    sound(ended.w);
+
+    const { w, owner, works } = estate(['software', 'moda'], { gift: 1 });
+    const [h] = lay(w, owner, works) as [Id];
+    // Neither a child nor a brother: who is of age, and a generation younger.
+    mkPerson(w, { familyId: 901, birthDay: w.day - 48 * 365 });
+    mkPerson(w, { familyId: 901, birthDay: w.day - 9 * 365 });
+    const heir = mkPerson(w, { familyId: 901, birthDay: w.day - 25 * 365 }).id;
+    stepGroupsYear(w);
+    expect(companiesOf(w, h)).toHaveLength(1);
+    expect(companiesOf(w, heir)).toHaveLength(1);
+    expect(w.companies[companiesOf(w, heir)[0]!]!.shares[heir]).toBe(6_000);
+    sound(w);
+    // Of a head whose children the world has not heard of yet, one comes of age.
+    const alone = estate(['software', 'moda'], { gift: 1 });
+    lay(alone.w, alone.owner, alone.works);
+    stepGroupsYear(alone.w);
+    const child = alone.w.families[901]!.memberIds.find((id) => id !== alone.owner)!;
+    expect(companiesOf(alone.w, child)).toHaveLength(1);
+    sound(alone.w);
+  });
+
+  it('two who have nearly as much go halves; when they fall out nobody decides, and it is told if everybody knows it', () => {
+    for (const isFamous of [true, false]) {
+      const { w, owner, others: [other], works: [work] } = estate(['software'], { pact: 1 }, 1);
+      const c = w.companies[work!]!;
+      transferShares(w, c.id, owner, PUBLIC, 2_600);
+      if (!isFamous) Object.assign(c, { listed: false, price: null });
+      if (!isFamous) transferShares(w, c.id, PUBLIC, mkPerson(w, { familyId: 940 }).id, 2_000);
+      if (!isFamous) transferShares(w, c.id, PUBLIC, mkPerson(w, { familyId: 941 }).id, 1_600);
+      syncBoard(w, c);
+      transfer(w, WORLD, other!, 500_000_000_00, 'seed');
+      stepGroupsYear(w);
+      const h = w.companies[w.holdingIds[0]!]!;
+      expect(h.shares).toEqual({ [owner]: 500_000, [other!]: 500_000 });
+      // What the one had more of is still theirs, and counts with it.
+      expect([c.shares[h.id], c.shares[owner], voiceOf(w, h.id)]).toEqual([6_000, 400, owner]);
+      sound(w);
+      w.pack.params.holding.groups.quarrel = 1;
+      w.day += 400;
+      stepGroupsYear(w);
+      for (let day = 0; day < 35 && h.holding!.blockedSince === null; day++) advanceDays(w, 1);
+      expect(h.holding!.blockedSince).not.toBeNull();
+      expect(voiceOf(w, h.id)).toBeNull();
+      expect(w.news.filter(({ kind }) => kind === 'holdingBlocked')).toHaveLength(isFamous ? 1 : 0);
+      expect(checkInvariants(w)).toEqual([]);
+      // It comes to an end by itself: one buys, or they divide it, or a year goes by.
+      w.pack.params.holding.groups.quarrel = 0;
+      for (let day = 0; day < 500 && w.companies[h.id] !== undefined && h.holding!.blockedSince !== null; day++) advanceDays(w, 1);
+      expect(w.companies[h.id] === undefined || h.holding!.blockedSince === null).toBe(true);
+    }
+  }, 60_000);
+
+  it('of two who agree one may end it too: they divide what it has', () => {
     const { w, owner, others: [other], works: [work] } = estate(['software'], { pact: 1 }, 1);
     const c = w.companies[work!]!;
-    transferShares(w, c.id, owner, PUBLIC, 2_500);
+    transferShares(w, c.id, owner, PUBLIC, 2_600);
+    syncBoard(w, c);
+    transfer(w, WORLD, other!, 500_000_000_00, 'seed');
+    stepGroupsYear(w);
+    Object.assign(w.pack.params.holding.groups, { pact: 0, end: 1 });
+    stepGroupsYear(w);
+    advanceDays(w, 40);
+    expect(w.holdingIds).toEqual([]);
+    expect([c.shares[owner], c.shares[other!]]).toEqual([3_400, 3_000]);
+    sound(w);
+  });
+
+  it('two of whom one has much more put what they have in a holding of both, and it is theirs as long as they agree', () => {
+    const { w, owner, others: [other], works: [work] } = estate(['software'], { pact: 1 }, 1);
+    const c = w.companies[work!]!;
+    transferShares(w, c.id, owner, PUBLIC, 1_300);
+    transferShares(w, c.id, other!, PUBLIC, 1_600);
     syncBoard(w, c);
     transfer(w, WORLD, other!, 1_000_000_00, 'seed');
     expect(controllerOf(blocOf(w, c), c.sharesOutstanding)).toBeNull();
     stepGroupsYear(w);
     const h = w.companies[w.holdingIds[0]!]!;
-    expect(c.shares).toEqual({ [PUBLIC]: 3_500, [h.id]: 6_500 });
+    expect(c.shares).toEqual({ [PUBLIC]: 3_900, [h.id]: 6_100 });
     expect(Object.keys(h.shares).map(Number).sort((a, b) => a - b)).toEqual([owner, other].sort((a, b) => a! - b!));
     expect([h.ceoId, controllerOf(blocOf(w, c), c.sharesOutstanding)]).toEqual([owner, owner]);
     sound(w);
@@ -300,7 +395,8 @@ describe('in the years after', () => {
   it('weigh little: of those in which the player has no part only the last year is told month by month', () => {
     const w = born(6, 0.12, 'world', { chance: 1 });
     advanceDays(w, 900);
-    const all = w.holdingIds.map((id) => w.companies[id]!);
+    const all = w.holdingIds.map((id) => w.companies[id]!).filter(({ foundedDay }) => w.day - foundedDay > 400);
+    expect(all.length).toBeGreaterThan(0);
     expect(all.every(({ history }) => history.length >= 12 && history.length <= 13)).toBe(true);
     expect(JSON.stringify(all).length / serialize(w).length).toBeLessThan(0.01);
     const [mine] = all;
@@ -312,7 +408,7 @@ describe('in the years after', () => {
 
   it('a world lives on with them, with no word out of place, and the same twice over', () => {
     const run = (every: number | null) => {
-      let w = born(6, 0.12, 'world', { chance: 1, found: 1, branch: 0.5, list: 1, reshape: 0.5, pact: 0.5 });
+      let w = born(6, 0.12, 'world', { chance: 1, found: 0.5, end: 0.1, branch: 0.3, gift: 0.3, list: 1, split: 0.4, fold: 0.2, pact: 0.5, quarrel: 0.5 });
       for (let i = 0; i < 24; i++) {
         advanceDays(w, 91);
         expect(checkInvariants(w)).toEqual([]);

@@ -91,6 +91,13 @@ export function mkWorld(seed: number): World {
   };
 }
 
+/** The pack of a world in which nobody but the player has a holding, as before the groups of the world: for saves of versions that knew none, and for worlds that are to be as they were. */
+export function withoutGroups(pack: DataPack): DataPack {
+  const copy = structuredClone(pack);
+  copy.params.holding.reach = 'player';
+  return copy;
+}
+
 /**
  * The pack with abilities as they were before traits, for the fingerprints of worlds without a player: they show that nothing but traits has
  * moved those worlds, and are taken again once, with the calibration of delivery 3B (Task 13), which takes this away.

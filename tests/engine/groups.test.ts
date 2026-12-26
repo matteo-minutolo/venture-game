@@ -17,6 +17,7 @@ import { deserialize, serialize } from '../../src/engine/save';
 import { advanceDays } from '../../src/engine/tick';
 import { PUBLIC, WORLD } from '../../src/engine/types';
 import type { Id, World } from '../../src/engine/types';
+import { foundersOf } from '../../src/engine/views';
 import { createWorld } from '../../src/engine/worldgen';
 import type { RealWorld } from '../../src/engine/worldSource';
 import { mkCompany, mkPerson, mkWorld, PLAYER, withPlayer } from './helpers';
@@ -51,6 +52,9 @@ describe('on the first day', () => {
       expect([w.rng, w.nextId, w.companyIds, w.news]).toEqual([plain.rng, plain.nextId, plain.companyIds, plain.news]);
       const founders = (one: World) => one.companyIds.map((id) => Object.keys(blocOf(one, one.companies[id]!)).map(Number).filter((personId) => isFounder(one, one.companies[id]!, personId)));
       expect(founders(w)).toEqual(founders(plain));
+      // And the pages name the same people.
+      const named = (one: World) => one.companyIds.map((id) => foundersOf(one, one.companies[id]!).sort((a, b) => a.id - b.id));
+      expect(named(w)).toEqual(named(plain));
       sound(w);
     }
   }, 60_000);
@@ -144,6 +148,18 @@ describe('in the years after', () => {
     const full = estate(['software', 'moda'], { found: 1, most: 0 });
     stepGroupsYear(full.w);
     expect(full.w.holdingIds).toEqual([]);
+  });
+
+  it('with a second level for those of one sector, now and then', () => {
+    const { w, owner, works } = estate(['software', 'moda', 'moda'], { found: 1, second: 1 });
+    stepGroupsYear(w);
+    expect(w.holdingIds).toHaveLength(2);
+    const top = topHoldings(w)[0]!;
+    expect([levelsUnder(w, top.id), voiceOf(w, top.id)]).toEqual([2, owner]);
+    const sub = w.holdingIds.find((id) => id !== top.id)!;
+    expect(companiesOf(w, sub)).toEqual(works.slice(1));
+    expect(companiesOf(w, top.id)).toEqual([works[0], sub]);
+    sound(w);
   });
 
   it('nobody of the player\'s does, nor the player', () => {

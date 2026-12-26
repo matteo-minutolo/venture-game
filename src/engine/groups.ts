@@ -36,7 +36,7 @@ const OWNER_AGE = 30;
 /** Among the draws of groups, those made here; 1 to 6 are taken (board.ts, team.ts, mna.ts, partners.ts, bids.ts). */
 const AT_BIRTH = 7, EACH_YEAR = 8;
 /** What each of the draws of a year is for. */
-const FOR = { found: 0, branch: 1, list: 2, reshape: 3, pact: 4, which: 5 } as const;
+const FOR = { found: 0, branch: 1, list: 2, reshape: 3, pact: 4, which: 5, second: 6 } as const;
 
 /** A name that is nobody's for the next holding of that person: that of their family, with that of a sector if it is for the companies of one. */
 function nameFor(w: World, ownerId: Id, sectorId?: string): string {
@@ -114,8 +114,8 @@ const familiesWithOne = (w: World): Set<Id> => new Set(topHoldings(w).flatMap(({
   return person === undefined ? [] : [person.familyId];
 }));
 
-/** How many holdings the world makes, all told; whoever founds others does not count them. */
-const roomIn = (w: World): number => Math.ceil(w.pack.params.holding.groups.most * w.scale) - w.holdingIds.length;
+/** How many more holdings the world may make: those of the player's take nobody's place. */
+const roomIn = (w: World): number => Math.ceil(w.pack.params.holding.groups.most * w.scale) - w.holdingIds.filter((id) => w.playerId === null || voiceOf(w, id) !== w.playerId).length;
 
 /** What somebody puts in a holding of theirs: some years of what it costs, but a small part of what they have; null if they have not enough to keep one. */
 function putIn(w: World, ownerId: Id, companies: number): Cents | null {
@@ -170,9 +170,19 @@ function foundNew(w: World): void {
     if (hash01(w.seed, GROUP_DRAW, EACH_YEAR, w.day, ownerId, FOR.found) >= w.pack.params.holding.groups.found || families.has(familyId)) continue;
     const capital = putIn(w, ownerId, companies.length);
     if (capital === null) continue;
-    const shares = companies.filter(({ id }) => !isRaising(w, id) && !isDecidingExit(w, id)).map(({ id, shares: all }): [Id, number] => [id, all[ownerId]!]);
-    if (shares.length === 0) continue;
-    if (carryOutReshape(w, ownerId, { c: 'foundHolding', name: nameFor(w, ownerId), capital, shares, logo: null }).ok) families.add(familyId);
+    const free = companies.filter(({ id }) => !isRaising(w, id) && !isDecidingExit(w, id));
+    if (free.length === 0) continue;
+    /** One over those, and says which it is; null if it cannot be. */
+    const found = (name: string, ids: Id[]): Id | null => {
+      const born = carryOutReshape(w, ownerId, { c: 'foundHolding', name, capital, shares: ids.map((id) => [id, companyOf(w, id).shares[ownerId]!]), logo: null });
+      return born.ok ? born.companyId ?? null : null;
+    };
+    const isDeep = hash01(w.seed, GROUP_DRAW, EACH_YEAR, w.day, ownerId, FOR.second) < w.pack.params.holding.groups.second && roomIn(w) > 1 && balance(w, ownerId) > 3 * capital;
+    // Where there is a second level the companies of one sector go under it, and the rest beside it.
+    const [first, ...others] = isDeep ? bySector(free) : [];
+    const sub = first === undefined ? null : found(nameFor(w, ownerId, first[0]!.sectorId), first.map(({ id }) => id));
+    const top = found(nameFor(w, ownerId), sub === null ? free.map(({ id }) => id) : [...others.flat().map(({ id }) => id), sub]);
+    if (sub !== null || top !== null) families.add(familyId);
   }
 }
 

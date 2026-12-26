@@ -1,7 +1,7 @@
 /** What is told of the log: which details, and to whom. */
 import { seenOpinion } from '../bonds';
 import { isoFromDay } from '../calendar';
-import { holdersOf, isFounder } from '../captable';
+import { holdersOf, isFounder, ownersAtTop } from '../captable';
 import { isOfPerson, readMarks } from '../marks';
 import type { Mark } from '../marks';
 import { personName, whoIs } from '../people';
@@ -167,11 +167,10 @@ export function lifePerson(w: World, id: Id): LifePerson | null {
   return person === null ? null : { id, firstName: person.firstName, lastName: person.lastName, sex: person.sex };
 }
 
-/** The persons who have been there since the beginning. */
+/** The persons who have been there since the beginning, also through holdings of theirs alone. */
 export function foundersOf(w: World, c: Company): PersonName[] {
-  return holdersOf(w, c.id)
-    .filter(({ holderId }) => isFounder(w, c, holderId))
-    .map(({ holderId: id }) => ({ id, name: personName(w, id)! }));
+  const ids = holdersOf(w, c.id).filter(({ holderId }) => isFounder(w, c, holderId)).flatMap(({ holderId }) => ownersAtTop(w, holderId));
+  return [...new Set(ids)].map((id) => ({ id, name: personName(w, id)! }));
 }
 
 /** Of what they think of the player what weighs most that way, of all that had happened by that day: as they see it now, for the log does not keep it. */

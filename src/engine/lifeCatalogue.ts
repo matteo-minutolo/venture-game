@@ -29,18 +29,18 @@ export type LifeWho =
    * the family of a dead shareholder or leader of it, from whom they come.
    */
   | 'employee' | 'colleague' | 'boss' | 'director' | 'investor' | 'partner' | 'heir';
-const WITH_COMPANY: readonly LifeWho[] = ['employee', 'colleague', 'boss', 'director', 'investor', 'partner', 'heir'];
+export const WITH_COMPANY: readonly LifeWho[] = ['employee', 'colleague', 'boss', 'director', 'investor', 'partner', 'heir'];
 export const LIFE_WHO: readonly LifeWho[] = [
   'friend', 'rival', 'mentor', 'pupil', 'contact', 'oldContact', 'mentorToBe', 'pupilToBe', 'parent', 'formerColleague', ...WITH_COMPANY,
 ];
 
 /** What must be true besides, so that the card says nothing false. */
 export type LifeNeed =
-  /** Of the player: they lead a company (`{azienda}` is that one), with at least two executives; they have a post, or none; they live on the least there is. */
+  /** Of the player: they lead a company (`{azienda}` is that one), with at least two executives; they have a post, or none; they live on the least there is, and could not live better for long. */
   | 'leads' | 'team' | 'post' | 'noPost' | 'livesSimply'
   /** They have a rival; no mentor; no pupil; fewer than the traits a life can give; hardly any attention left. */
   | 'rival' | 'noMentor' | 'noPupil' | 'roomForTrait' | 'tired'
-  /** Of the other: they have no post; less money at hand than the player; the player has known them for two years. */
+  /** Of the other: they have no post, and are of an age to want one; they are worth less than the player, by what everybody can tell; the player has known them for two years. */
   | 'theyAreIdle' | 'theyArePoorer' | 'knownForYears'
   /** Of the company in common: at least one more person has shares of it. */
   | 'thirdPartner';
@@ -68,7 +68,7 @@ export type LifeEffect =
   | { k: 'trait'; trait: 'disilluso' | 'ispirato' }
   /** The player gets to know somebody new. */
   | { k: 'meets'; who: 'leader' | 'investor' | 'executive' }
-  /** This part of the distance from what the player may reach, closed; `theirs`: in the ability the other is best at. */
+  /** This part of the distance from what the player may reach, closed; `theirs`: in what the other teaches the player, or else is best at, for all the player can tell. */
   | { k: 'learn'; ability: Ability | 'theirs'; part: number };
 
 export interface LifeOption {
@@ -90,9 +90,13 @@ export interface LifeCardDef {
   age: [number, number];
   /** Of who it is about, what they think of the player. */
   opinion?: [number, number];
+  /** Of who it is about, how old they are, where what it tells asks for it; anybody of age without. */
+  theirAge?: [number, number];
   /** The fewest stars of fame of the player. */
   fame?: number;
   needs: LifeNeed[];
+  /** What it tells happens once in a life: not even years later does it come again, whoever it would be about. */
+  once?: true;
   /** How often it comes, relative to the others that fit. */
   weight: number;
   options: LifeOption[];
@@ -137,8 +141,10 @@ const cardSchema: z.ZodType<LifeCardDef> = z.strictObject({
   who: z.array(z.enum(LIFE_WHO)),
   age: z.tuple([z.int().min(18), z.int().max(120)]).refine(ordered, { error: 'range minimum is above its maximum' }),
   opinion: z.tuple([z.int().min(-100), z.int().max(100)]).refine(ordered, { error: 'range minimum is above its maximum' }).optional(),
+  theirAge: z.tuple([z.int().min(18), z.int().max(120)]).refine(ordered, { error: 'range minimum is above its maximum' }).optional(),
   fame: z.number().min(1).max(5).optional(),
   needs: z.array(z.enum(LIFE_NEEDS)),
+  once: z.literal(true).optional(),
   weight: z.number().positive(),
   options: z.array(z.strictObject({
     trait: text.optional(),
@@ -195,7 +201,7 @@ function problemsOf(def: LifeCardDef): string[] {
   const problems = def.options.flatMap((option, i) => problemsOfOption(def, option, i === def.prudent).map((problem) => `options.${i}: ${problem}`));
   if (def.options[def.prudent] === undefined) problems.push('prudent: none of its options');
   if (def.options.filter(({ trait }) => trait === undefined).length < 2) problems.push('options: fewer than two for who has no trait');
-  if (def.who.length === 0 && (def.opinion !== undefined || def.needs.some((need) => need.startsWith('they') || need === 'knownForYears'))) problems.push('who: asks something of nobody');
+  if (def.who.length === 0 && (def.opinion !== undefined || def.theirAge !== undefined || def.needs.some((need) => need.startsWith('they') || need === 'knownForYears'))) problems.push('who: asks something of nobody');
   if (has(def, 'thirdPartner') && !isOnly(def, 'partner', 'heir')) problems.push('needs: a third partner where there are not two');
   if (def.who.some((one) => WITH_COMPANY.includes(one)) && !isOnly(def, ...WITH_COMPANY)) problems.push('who: a company in common with some of them only');
   return problems;

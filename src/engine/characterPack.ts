@@ -4,6 +4,7 @@
  * It loads nothing of the engine but types.ts: datapack.ts needs it whole, and half of the engine loads datapack.ts.
  */
 import { z } from 'zod';
+import type { ByAge } from './datapack';
 import { ABILITIES, FAMILY_KINDS, SCHOOL_LEVELS } from './types';
 import type { Ability, Cents, FamilyKind, SchoolLevel, Schooling, StartId, TraitId } from './types';
 
@@ -94,6 +95,11 @@ export interface CreationParams {
   schools: Record<SchoolLevel, { minAge: number; cost: Cents; points: number }>;
   /** For each year of age beyond the youngest. */
   pointsPerYear: number;
+  /**
+   * By age, how much is left of the way from what they can do to how far they may go: who begins later has let some of it go by.
+   * Only of a character: whoever is of the world has had their years in it.
+   */
+  leftByAge: ByAge;
   /** Up to so many points the start is hard, from so many it is easy; normal between. */
   difficulty: { hardUpTo: number; easyFrom: number };
   /** [least, most] years between the player and each parent; and from what age a parent is born already remembered. */
@@ -191,6 +197,7 @@ export const creationSchema: z.ZodType<CreationParams> = z.strictObject({
   })),
   schools: each(SCHOOL_LEVELS, z.strictObject({ minAge: count, cost: money, points: z.number() })),
   pointsPerYear: z.number(),
+  leftByAge: z.array(z.tuple([count, fraction])).min(1).refine((points) => points.every(([age], i) => i === 0 || age > points[i - 1]![0]), { error: 'ages are not ascending' }),
   difficulty: z.strictObject({ hardUpTo: z.number(), easyFrom: z.number() }).refine(({ hardUpTo, easyFrom }) => hardUpTo < easyFrom, { error: 'nothing is normal' }),
   parents: z.strictObject({ olderBy: between(16, 60), rememberedFrom: positiveCount }),
   places: z.array(text).min(1),

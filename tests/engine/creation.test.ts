@@ -203,6 +203,24 @@ describe('what each choice is worth', () => {
     expect(better.upTo - plain.upTo).toBeGreaterThanOrEqual(1);
   });
 
+  it('who begins later can do more today, and has less way ahead: nobody gets the years for nothing', () => {
+    const at = (age: number) => {
+      const all = born(setupOf({ traits: ['carismatico', 'studioso'] }, { age })).me.abilities!;
+      return ABILITIES.map((_, i) => ({ now: all[i]!, max: all[ABILITIES.length + i]! }));
+    };
+    const ages = [35, 45, 55, 65].map(at);
+    for (const i of ABILITIES.keys()) {
+      // Until then, all that they were born with is still ahead.
+      expect(ages[0]![i]!.max).toBeCloseTo(at(23)[i]!.max, 3);
+      for (const [k, older] of ages.slice(1).entries()) {
+        const younger = ages[k]!;
+        expect(older[i]!.now).toBeGreaterThanOrEqual(younger[i]!.now);
+        expect(older[i]!.max - older[i]!.now).toBeLessThan(0.7 * (younger[i]!.max - younger[i]!.now));
+        expect(older[i]!.max).toBeLessThan(ages[0]![i]!.max);
+      }
+    }
+  });
+
   it('a family is a small advantage in what one can do: half a star at most, today and as far as they may go', () => {
     const exact = (family: FamilyKind, trade: Ability | null, age: number) => born(setupOf({ family, trade }, { age })).me.abilities!.map((x) => 4 * x);
     for (const age of [23, 35, 60]) {

@@ -49,6 +49,7 @@ export const CHARACTER_FOR_OLD_GAMES = {
       top: { minAge: 25, cost: 10000000, points: 20 },
     },
     pointsPerYear: 1,
+    leftByAge: [[35, 1], [45, 0.6], [55, 0.3], [65, 0.15]],
     difficulty: { hardUpTo: 30, easyFrom: 80 },
     parents: { olderBy: [24, 38], rememberedFrom: 85 },
     places: [

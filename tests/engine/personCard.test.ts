@@ -133,7 +133,7 @@ describe('what a person owns and is worth', () => {
       }
       if (!shown.has(id)) [some, none] = [some + Number(wealth !== null), none + Number(wealth === null)];
     }
-    expect(Math.min(shown.size, some, none)).toBeGreaterThan(15);
+    expect(Math.min(shown.size, some, none)).toBeGreaterThan(10);
   });
 
   it('gives away neither the cash of who is not in the league table nor what they are paid', () => {

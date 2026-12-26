@@ -4,12 +4,13 @@ import { stake } from '../engine/captable';
 import { seatsOf } from '../engine/board';
 import { asksPlayer } from '../engine/governance';
 import { redView } from '../engine/views/red';
+import { readMarks } from '../engine/marks';
 import { focusOf, pausesForOffers } from '../engine/roles';
 import type { Id, Round, World } from '../engine/types';
 import { companyOf } from '../engine/util';
 import { REMINDER_DAYS, roundsAwaiting, setbacksAwaiting } from '../engine/views';
 import type { CourseEnd } from '../engine/viewTypes';
-import type { AnswerAlert, ExecLetAlert, FailedAlert, OfferAlert, PostAlert, PurchaseAlert, RoundAlert, SeatAlert, SetbackAlert, TickNotice } from './protocol';
+import type { AnswerAlert, CourseAlert, ExecLetAlert, FailedAlert, OfferAlert, PostAlert, PurchaseAlert, RoundAlert, SeatAlert, SetbackAlert, TickNotice } from './protocol';
 
 
 type PostLostAlert = Extract<TickNotice, { kind: 'postLost' }>['posts'][number];
@@ -79,7 +80,7 @@ interface Work {
   failed: FailedAlert[];
   people: ExecLetAlert[];
   purchases: PurchaseAlert[];
-  courses: CourseEnd[];
+  courses: CourseAlert[];
   traits: TraitGained[];
   /** See `focusOfPlayer`. */
   focus: number;
@@ -109,7 +110,11 @@ export function workToday(w: World): Work {
   for (let i = w.news.length - 1; i >= 0 && w.news[i]!.day === day; i--) {
     const { kind, companyId, data } = w.news[i]!;
     // One they have left is no news to them.
-    if (kind === 'courseEnded' && data.outcome === 'finished') work.courses.unshift({ ...data } as unknown as CourseEnd);
+    if (kind === 'courseEnded' && data.outcome === 'finished') {
+      const { marks: _, ...end } = data;
+      const marks = readMarks(w.news[i]!);
+      work.courses.unshift({ ...(end as unknown as CourseEnd), ...(marks.length > 0 && { marks }) });
+    }
     if (kind === 'traitGained') work.traits.unshift({ kind, trait: String(data.trait), why: data.why as TraitGained['why'] });
     if (companyId === null) continue;
     const company = { companyId, companyName: nameOf(w, companyId) };

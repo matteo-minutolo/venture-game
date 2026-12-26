@@ -23,6 +23,8 @@ import { aiEstimateValue, distributeExit, matchingInvestors } from './investors'
 import { seesFromWithin } from './knowledge';
 import { balance, newId, transfer } from './ledger';
 import { tradeListed } from './listed';
+import { attach, count, isMuchMoney, marksOf, movedBy } from './marks';
+import type { TraitMark } from './marks';
 import { addNews } from './news';
 import { wasPaidToday } from './pay';
 import { cancelListing, cancelOffer } from './pending';
@@ -199,11 +201,8 @@ export function offerBuyPrivate(
 
   transfer(w, player, ESCROW, amount, 'purchase');
   const id = newId(w);
-  const { min, max } = DECISION_DAYS;
-  // Whoever is in no hurry waits in the longer half of the time it may take, who cannot wait in the shorter.
-  const pace = Math.sign(leverOf(w, player, 'patience', companyId, true));
-  const u = hash01(w.seed, id, DECISION_SALT);
-  const wait = min + Math.floor((pace === 0 ? u : (u + (pace > 0 ? 1 : 0)) / 2) * (max - min + 1));
+  const wait = answersIn(w, player, id, companyId);
+  count(w, 'wait', waitMoved(w, player, id, companyId));
   state.offers[id] = {
     id, companyId, sellerId, shares, pricePerShare, openedDay: w.day, decidesDay: w.day + wait,
   };
@@ -228,6 +227,35 @@ export function listForSale(
   const id = newId(w);
   state.listings[id] = { id, companyId, shares, pricePerShare, openedDay: w.day };
   return OK;
+}
+
+/** After how many days the seller answers that offer. */
+function answersIn(w: World, player: Id, offerId: Id, companyId: Id): number {
+  const { min, max } = DECISION_DAYS;
+  // Whoever is in no hurry waits in the longer half of the time it may take, who cannot wait in the shorter.
+  const pace = Math.sign(leverOf(w, player, 'patience', companyId, true));
+  const u = hash01(w.seed, offerId, DECISION_SALT);
+  return min + Math.floor((pace === 0 ? u : (u + (pace > 0 ? 1 : 0)) / 2) * (max - min + 1));
+}
+
+/** By how many days each trait of the player has the answer come sooner, or later. */
+const waitMoved = (w: World, player: Id, offerId: Id, companyId: Id) => movedBy(w, () => -answersIn(w, player, offerId, companyId));
+
+/** What there is to say of how long the seller takes to answer. */
+export const waitMarks = (w: World, player: Id, { id, companyId }: BuyOffer): TraitMark[] => marksOf(w, 'wait', waitMoved(w, player, id, companyId));
+
+/**
+ * The traits of the player for which the seller says yes, or no, who without them would have said the other. If there is a deal, with about how
+ * much less they pay for it: by what they know themself, the price and how people bargain, and not by what the seller thinks the shares are worth.
+ */
+function dealMarks(w: World, player: Id, offer: BuyOffer): TraitMark[] {
+  const { companyId, shares, pricePerShare } = offer;
+  const { min, max } = SELLER_PREMIUM;
+  const saved = movedBy(w, () => ((dealsOf(w, player, companyId) * (max - min)) / (1 + (min + max) / 2)) * shares * pricePerShare);
+  return movedBy(w, () => (sellerAccepts(w, offer) ? 1 : 0)).map(({ trait, by }): TraitMark => {
+    const cents = by > 0 ? Math.round(Math.max(0, saved.find((one) => one.trait === trait)?.by ?? 0)) : 0;
+    return { trait, way: by > 0 ? 'helped' : 'hurt', what: 'price', size: isMuchMoney(w, cents) ? 'much' : 'some', ...(cents > 0 && { cents }) };
+  });
 }
 
 function sellerAccepts(w: World, offer: BuyOffer): boolean {
@@ -260,8 +288,10 @@ function resolveOffer(
     cancelOffer(w, offer, 'company');
     return;
   }
+  const marks = dealMarks(w, player, offer);
   if (!sellerAccepts(w, offer)) {
     cancelOffer(w, offer, 'refused');
+    attach(w, 'pendingCancelled', offer.companyId, marks);
     return;
   }
   const { id, companyId, sellerId, shares, pricePerShare } = offer;
@@ -273,6 +303,8 @@ function resolveOffer(
   onPlayerPurchase(w, player, companyId, amount);
   transferShares(w, companyId, sellerId, player, shares);
   reportTrade(w, companyId, 'buy', shares, pricePerShare);
+  attach(w, 'playerTrade', companyId, marks);
+  count(w, 'price', marks.map(({ trait, cents = 0 }) => ({ trait, by: cents })));
   // A seat follows the stake at once.
   syncBoard(w, companyOf(w, companyId));
 }

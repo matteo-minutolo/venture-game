@@ -10,6 +10,7 @@ import { closeJobsOf } from './jobs';
 import { nameTarget } from './knowledge';
 import { balance, newId, transfer } from './ledger';
 import { birthsFactor, ramp } from './longRun';
+import { written } from './marks';
 import { addNews, concernsPlayer } from './news';
 import { cancelPendingOn } from './pending';
 import { createPerson } from './people';
@@ -371,7 +372,7 @@ export function endCompany(
   const isAlone = w.playerId !== null && company.shares[w.playerId] === company.sharesOutstanding;
 
   // While the company still says who was at its top.
-  if (fate === 'bankrupt' || fate === 'liquidated') onCompanyEvent(w, company, fate);
+  const marks = fate === 'bankrupt' || fate === 'liquidated' ? onCompanyEvent(w, company, fate) : [];
   if (fate === 'bankrupt') {
     onBankruptcy(w, company);
     markFailure(w, company);
@@ -407,7 +408,7 @@ export function endCompany(
   if (acquirerId !== undefined) data.acquirerId = acquirerId;
   if (mine !== null && fate === 'bankrupt') Object.assign(data, { mine, lost: paid });
   if (mine !== null && fate === 'liquidated') Object.assign(data, { mine, paid, back, ...(isAlone && { alone: 1 }) });
-  addNews(w, { kind: fate, companyId, personId: null, data }, aboutPlayer);
+  addNews(w, { kind: fate, companyId, personId: null, data: { ...data, ...written(marks) } }, aboutPlayer);
 }
 
 /**

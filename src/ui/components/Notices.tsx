@@ -12,6 +12,7 @@ import { useSimQuery } from '../useSimQuery';
 import { CompanyMark } from './CompanyMark';
 import { takenBy } from './JobOffers';
 import { Link } from './Link';
+import { TraitSaid } from './person/TraitSaid';
 import { roleInText, roleText } from './RoleList';
 import { cashText, failedText, lostText, purchaseText, purchaseWhy } from '../workWords';
 
@@ -311,7 +312,10 @@ function LifeNotice({ news }: { news: Extract<WorkNews, { kind: 'course' | 'trai
   if (news.kind === 'trait' && !me) return null;
   return (
     <div className="notice" data-testid="work-notice">
-      <p>{news.kind === 'course' ? courseEndText(news.end) : traitGainedText(news.trait, news.why, me!.sex, reach)}</p>
+      <p>
+        {news.kind === 'course' ? courseEndText(news.end) : traitGainedText(news.trait, news.why, me!.sex, reach)}
+        {news.kind === 'course' && <TraitSaid marks={news.end.marks} which={0} />}
+      </p>
       {news.kind === 'trait' ? (
         <Link to="person" params={{ personId: me!.id }} className="control" onFollow={() => dismiss(news.key)}>{personCard.mine}</Link>
       ) : !isThere && (

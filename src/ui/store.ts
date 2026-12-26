@@ -1,7 +1,7 @@
 /** The state of the interface: the running game, the time controls and the screen on show. */
 import { create } from 'zustand';
 import type { GainWhy } from '../engine/traits';
-import type { CharacterView, CompanyFilter, CompanySort, CourseEnd, Header, IdentitiesView, MarksView, RulesView } from '../engine/viewTypes';
+import type { CharacterView, CompanyFilter, CompanySort, Header, IdentitiesView, MarksView, RulesView } from '../engine/viewTypes';
 import type { Command, Day, Id, LeaveHow, LostWhy, PlayerSetup, SavedShape, TraitId, World } from '../engine/types';
 import type { Look } from '../engine/looks';
 import type { WorldSource } from '../engine/worldSource';
@@ -11,7 +11,7 @@ import { listSaves, MAX_MANUAL, readPacked } from '../storage/saves';
 import type { SaveMeta, Slot } from '../storage/saves';
 import type { SimClient } from '../worker/client';
 import type {
-  AnswerAlert, BidAlert, CashAlert, ExecLetAlert, FailedAlert, OfferAlert, PurchaseAlert, PostAlert, RoundAlert, SeatAlert, SetbackAlert, Speed, TickNotice,
+  AnswerAlert, BidAlert, CashAlert, CourseAlert, ExecLetAlert, FailedAlert, OfferAlert, PurchaseAlert, PostAlert, RoundAlert, SeatAlert, SetbackAlert, Speed, TickNotice,
 } from '../worker/protocol';
 import { Autosave } from './autosave';
 import type { SaveReport } from './autosave';
@@ -104,7 +104,7 @@ export type WorkNews = {
   | ({ kind: 'failed' } & FailedAlert)
   | ({ kind: 'execLet' } & ExecLetAlert)
   | ({ kind: 'purchase' } & PurchaseAlert)
-  | { kind: 'course'; end: CourseEnd }
+  | { kind: 'course'; end: CourseAlert }
   | { kind: 'trait'; trait: TraitId; why: GainWhy }
 );
 

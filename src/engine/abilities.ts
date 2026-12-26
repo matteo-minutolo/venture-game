@@ -10,6 +10,8 @@ import { setExtra } from './columns';
 import type { TraitDef } from './characterPack';
 import type { ByAge, Params } from './datapack';
 import { hash01 } from './rng';
+import { inStars, movedBy, noted } from './marks';
+import type { TraitMark } from './marks';
 import { addedTo, leverOf, makesAbilities, pullOf, traitMoments } from './traits';
 import { ABILITIES, SCHOOL_LEVELS } from './types';
 import type { Ability, Day, ExecArea, Id, Person, Schooling, TraitId, World } from './types';
@@ -243,13 +245,15 @@ export function raisedTo(w: World, max: number, share: number): number {
   return inTenThousandths(max + share * w.pack.params.abilities.success.raise * Math.min(1, (1 - max) / 0.5));
 }
 
-/** Closes that part, 0..1, of the distance between what they can do and how far they may go (`taught`). */
-export function learn(w: World, personId: Id, ability: Ability, part: number): void {
+/** Closes that part, 0..1, of the distance between what they can do and how far they may go (`taught`). Of the player, says which of their traits have told on it. */
+export function learn(w: World, personId: Id, ability: Ability, part: number): TraitMark[] {
   const abilities = growing(w, personId)?.abilities;
-  if (abilities === undefined) return;
+  if (abilities === undefined) return [];
   const index = ABILITIES.indexOf(ability);
   const [now, max] = [abilities[index]!, abilities[ABILITIES.length + index]!];
+  const marks = personId === w.playerId ? noted(w, 'course', movedBy(w, () => inStars(taught(w, personId, { now, max }, part)))) : [];
   abilities[index] = taught(w, personId, { now, max }, part);
+  return marks;
 }
 
 /** Whether what they do that day may raise how far they may go: so many times in a life, some years apart, whatever the ability. */

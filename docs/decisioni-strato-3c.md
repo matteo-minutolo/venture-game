@@ -16,18 +16,19 @@ I numeri con l'asterisco (*) sono provvisori: possono cambiare dopo la taratura.
 
 | Che cosa ricordano | Quanto pesa* | Per quanto* |
 |---|---|---|
-| Hai messo soldi nella sua azienda quando servivano | +30 | 10 anni |
-| Con te ha guadagnato molto | +30 | 8 anni |
+| Hai messo soldi nella sua azienda quando servivano | +30 | 20 anni |
+| Con te ha guadagnato molto | +30 | 16 anni |
 | Conosce la tua famiglia da anni | +25 | 12 anni |
-| Gli hai dato quote | +25 | 8 anni |
-| Gli hai dato un incarico | +20 | 6 anni |
-| Gli hai offerto un prezzo generoso | +8 | 4 anni |
-| Avete passato del tempo insieme | +8 | 3 anni |
-| Hai votato quello che voleva, o contro | +6 o −6 | 3 anni |
-| Hai tirato troppo sul prezzo | −12 | 5 anni |
-| Con te ha perso soldi | −25 | 8 anni |
-| L'hai mandato via | −35 | 8 anni |
-| Gli hai tolto la sua azienda | −50 | 12 anni |
+| Gli hai dato quote | +25 | 16 anni |
+| Gli hai dato un incarico | +20 | 12 anni |
+| Gli hai offerto un prezzo generoso | +8 | 8 anni |
+| Avete passato del tempo insieme | +8 | 4 anni |
+| Hai votato quello che voleva, o contro | +6 o −10 | 6 anni |
+| Hai tirato troppo sul prezzo | −20 | 10 anni |
+| Con te ha perso soldi | −50 | 16 anni |
+| L'hai mandato via senza motivo | −65 | 16 anni |
+| L'hai mandato via perché lavorava male | −26 | 16 anni |
+| Gli hai tolto la sua azienda | −70 | 24 anni |
 
 - **Con il tempo tutto pesa meno**, fino a sparire. La stessa cosa fatta due volte conta meno la seconda.
 - **Conta anche il carattere.** Chi ha un tratto uguale al tuo parte un po' meglio, chi ne ha uno opposto un po' peggio.
@@ -43,7 +44,7 @@ I numeri con l'asterisco (*) sono provvisori: possono cambiare dopo la taratura.
 ### Amici, rivali, maestri
 
 - **Un amico** lo diventa chi pensa molto bene di te* e ti conosce da almeno due anni*, quando passate del tempo insieme. Oppure per qualcosa che vi succede.
-- **Un rivale** lo diventa chi pensa molto male di te*, per una cosa grave o per più di una. Puoi proporgli di fare pace.
+- **Un rivale** lo diventa chi pensa molto male di te*, per una cosa grave o per più di una. Mandare via senza motivo chi lavora bene è una cosa grave: prima di confermare, il gioco ti avverte. Puoi proporgli di fare pace.
 - **Un maestro** è uno solo per volta. Deve saperne più di te, almeno una stella*, e pensare bene di te*. Con lui impari di più in quella materia: circa un quarto*.
 - **Puoi chiedere due cose al mese*, e alla stessa persona una ogni sei mesi*.** Un no non costa niente.
 

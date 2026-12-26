@@ -5,7 +5,7 @@
 Qui trovi che cosa è bene sapere prima di provare, le scelte fatte al posto tuo e i difetti rimasti. Ogni scelta si può cambiare: basta chiederlo.
 Che cosa provare è in `docs/come-provare.md`.
 
-I numeri con l'asterisco (*) sono provvisori: possono cambiare dopo la taratura.
+I numeri sono quelli definitivi. Le misure sono in `docs/calibrazione-strato-3c.md`.
 
 ## Cose che devi sapere
 
@@ -14,7 +14,7 @@ I numeri con l'asterisco (*) sono provvisori: possono cambiare dopo la taratura.
 - **È un numero da −100 a 100, e ne leggi sempre i motivi.** Sommati danno quel numero.
 - **Quanto pesa ogni cosa, e quanto dura:**
 
-| Che cosa ricordano | Quanto pesa* | Per quanto* |
+| Che cosa ricordano | Quanto pesa | Per quanto |
 |---|---|---|
 | Hai messo soldi nella sua azienda quando servivano | +30 | 20 anni |
 | Con te ha guadagnato molto | +30 | 16 anni |
@@ -43,14 +43,14 @@ I numeri con l'asterisco (*) sono provvisori: possono cambiare dopo la taratura.
 
 ### Amici, rivali, maestri
 
-- **Un amico** lo diventa chi pensa molto bene di te* e ti conosce da almeno due anni*, quando passate del tempo insieme. Oppure per qualcosa che vi succede.
-- **Un rivale** lo diventa chi pensa molto male di te*, per una cosa grave o per più di una. Mandare via senza motivo chi lavora bene è una cosa grave: prima di confermare, il gioco ti avverte. Puoi proporgli di fare pace.
-- **Un maestro** è uno solo per volta. Deve saperne più di te, almeno una stella*, e pensare bene di te*. Con lui impari di più in quella materia: circa un quarto*.
-- **Puoi chiedere due cose al mese*, e alla stessa persona una ogni sei mesi*.** Un no non costa niente.
+- **Un amico** lo diventa chi pensa molto bene di te e ti conosce da almeno due anni, quando passate del tempo insieme. Oppure per qualcosa che vi succede.
+- **Un rivale** lo diventa chi pensa molto male di te, per una cosa grave o per più di una. Mandare via senza motivo chi lavora bene è una cosa grave: prima di confermare, il gioco ti avverte. Puoi proporgli di fare pace.
+- **Un maestro** è uno solo per volta. Deve saperne più di te, almeno una stella, e pensare bene di te. Con lui impari di più in quella materia: circa un quarto.
+- **Puoi chiedere due cose al mese, e alla stessa persona una ogni sei mesi.** Un no non costa niente.
 
 ### Quello che ti succede
 
-- **Ci sono 80 eventi**: amici, famiglia, lavoro, rivali, soldi, tempo libero. Uno alla volta, mai due vicini.
+- **Ci sono 104 eventi**: amici, famiglia, lavoro, rivali, soldi, tempo libero. Uno alla volta, mai due vicini.
 - **Ogni scelta dice prima che cosa costa di sicuro**: soldi, tempo, e anche il resto, per esempio che qualcuno ci resterà male o che il tuo carattere cambierà per sempre. Quanto, lo scopri dopo. Alcune scelte le puoi fare solo se hai un certo tratto.
 - **Dopo, il gioco dice che cosa è cambiato davvero**: la stima di una persona, la tua fama, una capacità, il tuo carattere. E chi hai conosciuto.
 - **Come va a finire non dipende da quando rispondi.** L'esito è deciso il giorno in cui l'evento arriva: ricaricare la partita non lo cambia.
@@ -67,16 +67,18 @@ I numeri con l'asterisco (*) sono provvisori: possono cambiare dopo la taratura.
 
 ### Che cosa hanno detto le prove
 
-- **Un'opinione decide un voto di rado**: circa 2 volte su 100, fino a 10 su 100 quando si vota se darti la presidenza*. Pesa di più quando vuoi comprare: con chi pensa molto bene o molto male di te cambia la risposta circa 2 volte su 10*, se il prezzo è fra la sua stima e quattro decimi in più.
-- **Un'azienda che va bene non cambia guida per amicizia.** Se chi la guida se la cava, i tuoi amici in consiglio non lo mandano via per te, e la tua fama lì non conta. Quando l'azienda è nei guai un'opinione può pesare fino a mezza stella*.
-- **Arrivano circa tre eventi all'anno***. Raramente passa più di un anno senza niente, soprattutto a chi non conosce nessuno.
+- **Un'opinione decide un voto di rado**: circa 2 volte su 100, fino a 10 su 100 quando si vota se darti la presidenza. Pesa di più quando vuoi comprare: con chi pensa molto bene o molto male di te cambia la risposta circa 2 volte su 10, se il prezzo è fra la sua stima e quattro decimi in più.
+- **Un'azienda che va bene non cambia guida per amicizia.** Se chi la guida se la cava, i tuoi amici in consiglio non lo mandano via per te, e la tua fama lì non conta. Quando l'azienda è nei guai un'opinione può pesare fino a mezza stella.
+- **Arrivano circa tre eventi all'anno**. Di rado passano più di cinque o sei mesi senza niente. Lo stesso evento quasi mai torna prima di dieci anni.
 
-[DA COMPLETARE DOPO LA TARATURA: partite intere, quanto conta la fama, quanti eventi all'anno, i controlli mancati.]
+- **I rivali nascono dalle tue scelte.** Chi risponde a caso agli eventi, in dieci anni se ne fa uno in 6 vite su 10. Chi legge che cosa rischia, quasi mai: nessuno in 12 vite.
+- **Mandare via tanta gente si paga.** Chi manda via cento dirigenti in cinque anni ha da 31 a 47 persone che pensano molto male di lui, e di solito dei rivali. Con i soldi, però, non ci perde.
+- **Farsi amici per guadagnarci non rende.** Chi corteggia tutti, chi presta a tutti e chi va da un maestro all'altro non arriva più avanti di chi vive normalmente.
 
 ## Decisioni prese al posto tuo
 
 - **Gli altri non hanno opinioni fra loro**, solo su di te. Se è sbagliata: il mondo sembra girare intorno a te.
-- **Si ricordano di te al massimo 300 persone*.** Se è sbagliata: in una partita lunghissima qualcuno si dimentica di te troppo presto.
+- **Si ricordano di te al massimo 300 persone.** Se è sbagliata: in una partita lunghissima qualcuno si dimentica di te troppo presto.
 - **Se non rispondi a un evento, si fa la scelta più tranquilla**, e lo leggi prima. Se è sbagliata: ti ritrovi con scelte che non avresti fatto.
 - **Il gioco si ferma quando ti succede qualcosa.** Si può spegnere. Se è sbagliata: ti interrompe troppo.
 - **Le amicizie nuove e quelle finite sono solo una riga nelle notizie**, senza fermare il tempo. Se è sbagliata: te le perdi.
@@ -85,7 +87,7 @@ I numeri con l'asterisco (*) sono provvisori: possono cambiare dopo la taratura.
 ## Domande per te
 
 - **I volti devono cambiare con il momento?** Oggi una persona ha sempre la stessa espressione, e può sorridere anche il giorno di un lutto. C'è un foglio di prova: dieci persone, ognuna con il volto di sempre e cinque espressioni.
-- **Un amico che ti chiede un prestito capita di rado**, perché quasi tutti mettono da parte dei soldi. Ne vuoi di più?
+- **Un prestito te lo chiede chi ha poco da parte, ha appena perso il posto o guida un'azienda che non riesce a pagare.** Succede da due a quattro volte in quarant'anni. Chi ha appena perso il posto spesso ha molti più soldi di quelli che chiede: ti sembra strano?
 
 ## Difetti minori lasciati aperti
 

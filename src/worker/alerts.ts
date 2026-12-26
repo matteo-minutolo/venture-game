@@ -1,6 +1,6 @@
 /** What a day has brought for the player to decide, and whether it is worth stopping time. */
+import { decidedBy } from '../engine/blocs';
 import { isoFromDay } from '../engine/calendar';
-import { stake } from '../engine/captable';
 import { seatsOf } from '../engine/board';
 import { asksPlayer } from '../engine/governance';
 import { redView } from '../engine/views/red';
@@ -9,7 +9,7 @@ import { focusOf, pausesForOffers } from '../engine/roles';
 import { FAMILY_NEWS } from '../engine/types';
 import type { Id, News, NewsKind, Round, World } from '../engine/types';
 import { companyOf } from '../engine/util';
-import { familyAskViews, lifeAwaiting, REMINDER_DAYS, roundsAwaiting, setbacksAwaiting } from '../engine/views';
+import { buyoutsAwaiting, familyAskViews, lifeAwaiting, REMINDER_DAYS, roundsAwaiting, setbacksAwaiting } from '../engine/views';
 import { lifePerson, newsItem } from '../engine/views/news';
 import type { CourseEnd, FamilyAskView, NewsView, TraitMark } from '../engine/viewTypes';
 import type { AnswerAlert, CourseAlert, ExecLetAlert, FailedAlert, LifeAlert, OfferAlert, PostAlert, PurchaseAlert, RoundAlert, SeatAlert, SetbackAlert, TickNotice } from './protocol';
@@ -74,6 +74,8 @@ const nameOf = (w: World, companyId: Id): string => w.companies[companyId]?.name
 
 /** What is told of the life of the player on the day itself: a tie is only in the news. */
 const LIFE_NEWS: readonly NewsKind[] = ['lifeSettled', 'lifeClosed', 'loanEnded', 'approached', ...FAMILY_NEWS];
+/** The same of their group, where it is of theirs: not what they have just done themself, nor what a page says better. */
+const isGroupNews = ({ kind, data, concernsPlayer }: News): boolean => concernsPlayer && (kind === 'holdingBlocked' || (kind === 'buyoutNamed' && data.how === 'asked') || (kind === 'groupChanged' && data.what === 'forced'));
 
 /** What a day has brought to the working life of the player, and to the rest of it, one list for each notice. */
 interface Work {
@@ -128,7 +130,7 @@ export function workToday(w: World): Work {
   work.family = familyAskViews(w, w.playerId!).filter(({ sinceIso }) => sinceIso === isoFromDay(day));
   for (let i = w.news.length - 1; i >= 0 && w.news[i]!.day === day; i--) {
     const { kind, companyId, data } = w.news[i]!;
-    if (LIFE_NEWS.includes(kind)) {
+    if (LIFE_NEWS.includes(kind) || isGroupNews(w.news[i]!)) {
       work.life.unshift(newsItem(w, w.playerId!, w.news[i]!));
       continue;
     }
@@ -227,9 +229,10 @@ export function alertsOf(w: World, focusBefore = focusOfPlayer(w)): { stops: boo
   if (player === null) return { stops: false, notices: [] };
   const work = workNotices(w, workToday(w), focusBefore);
   const { autoPauseOnDecision, pauseThreshold } = w.settings;
-  const counts = (companyId: Id) => autoPauseOnDecision && stake(w, companyId, player) >= pauseThreshold;
+  // Also of what they decide for through a holding.
+  const counts = (companyId: Id) => autoPauseOnDecision && decidedBy(w, companyOf(w, companyId), player) >= pauseThreshold * companyOf(w, companyId).sharesOutstanding;
 
-  const hasDecision = w.attention.motionIds
+  const hasDecision = buyoutsAwaiting(w, player).some(({ holding }) => holding.buyout!.openedDay === w.day && autoPauseOnDecision) || w.attention.motionIds
     .map((id) => w.motions[id]!)
     .some((m) => m.votingFromDay === w.day && autoPauseOnDecision && asksPlayer(w, m));
   const waiting = roundsAwaiting(w, player);

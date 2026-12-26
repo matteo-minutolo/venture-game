@@ -13,8 +13,11 @@ const SIDE = 96;
 
 const isSame = (a: LayeredLogo, b: LayeredLogo) => JSON.stringify(a) === JSON.stringify(b);
 
+/** What of a draft the choice of a logo is made of: the same for a company and for a holding. */
+export type LogoDraft = Pick<Draft, 'page' | 'chosen' | 'mine' | 'earlier'>;
+
 interface Props {
-  draft: Draft;
+  draft: LogoDraft;
   /** Without the spaces around it. */
   name: string;
   sectorId: string;
@@ -22,7 +25,7 @@ interface Props {
   /** The one of the company as things are. */
   shown: LayeredLogo;
   kit: LogoKit;
-  onChange(part: Partial<Draft>): void;
+  onChange(part: Partial<LogoDraft>): void;
 }
 
 export function LogoStep({ draft, name, sectorId, seed, shown, kit, onChange }: Props) {

@@ -52,10 +52,10 @@ function AcceptDialog({ bid, rules, onClose }: { bid: BidView; rules: RulesView;
   };
   // Nothing is sold of nothing: the shares may have gone while the list was open.
   const sold = Math.min(shares ?? 0, bid.held);
-  const figures = saleFigures({ ...bid, shares: bid.held }, sold, bid.pricePerShare, { taxRate: rules.taxRate, dealingCost: 0 });
+  const figures = saleFigures({ ...bid, shares: bid.held }, sold, bid.pricePerShare, { taxRate: bid.taxRate, dealingCost: 0 });
   const act = async () => {
     if (shares === null) return it.errors.invalidShares;
-    const why = await run({ c: 'acceptBid', bidId: bid.id, shares });
+    const why = await run({ c: 'acceptBid', bidId: bid.id, shares, ...(bid.via !== undefined && { via: bid.via.id }) });
     if (why === null) {
       tellDone({ kind: 'done', text: fill(t.done, { ...words, shares: fmtShares(shares) }) });
       return null;
@@ -77,7 +77,7 @@ function AcceptDialog({ bid, rules, onClose }: { bid: BidView; rules: RulesView;
         ...dividendFact(bid.dividends),
         { label: t.left, value: fmtNumber(figures.left) },
       ]}
-      note={fill(a.taxLaterNote, { rate: rateText(rules.taxRate) })}
+      note={fill(a.taxLaterNote, { rate: rateText(bid.taxRate) })}
       action={t.sell}
       disabled={shares === null}
       act={act}

@@ -24,6 +24,8 @@ export const holdingBlocks: Record<HoldingBlock, string> = {
   dealtLately: 'Queste quote sono passate fra te e la tua holding da meno di un anno: per ora non possono tornare indietro.',
   hasPrivate: 'Questa holding è in borsa: le quote di un’azienda non quotata non possono finire ai suoi azionisti.',
   wontJoin: 'Ti ha detto di no: preferisce tenersi le sue quote.',
+  nothingInside: 'Questa holding non possiede ancora niente.',
+  inAgreement: 'Serve solo quando i soci non sono d’accordo: oggi qualcuno decide.',
 };
 
 export const holdingTags: Record<HoldingNews, string> = {
@@ -40,8 +42,44 @@ export const holdingNews: Record<HoldingNews, { plain: string }> = {
   holdingDividend: { plain: '{company} ha ricevuto un dividendo da una sua società.' },
 };
 
+/** The same, where it is known what happened. The names in {braces} are links. */
+export const holdingTold = {
+  ended: { merge: 'La holding {company} entra in {into}, e finisce lì.', dissolve: 'La holding {company} si scioglie: quello che aveva va ai suoi soci.' },
+  changed: {
+    contribute: '{company} passa sotto {to}.', handUp: '{from} dà ai suoi soci le quote di {company}.', branch: 'Un socio esce da {from} e prende {company}.', forced: '{from} era senza soldi, e ha dovuto vendere quote di {company}.',
+  },
+  blocked: 'I soci di {company} non sono d’accordo. Finché dura, la holding non vota, non compra e non paga.',
+  unblocked: 'In {company} qualcuno decide di nuovo: la holding torna a funzionare.',
+  named: 'Hai fatto un prezzo a {other} per {company}: {price} per azione.',
+  asked: '{other} ti ha fatto un prezzo per {company}: {price} per azione. Scegli tu se comprare o vendere.',
+  paid: '{company} riceve un dividendo da {from}: {net}, tolte le tasse.',
+} as const;
+
 /** A change of a group, as what is voted on. */
 export const reshapes: Record<ReshapeWhat, string> = {
   contribute: 'mettere {target} sotto {to}', handUp: 'dare ai soci le quote di {target}', merge: 'unire {target} a {to}', dissolve: 'sciogliere questa holding',
   branch: 'lasciare a un socio {target} in cambio delle sue quote',
+};
+
+/** On which days a deal can be carried out, where the shares it is about may not be traded on all. `{from}` is one of the three. */
+export const dealDays = {
+  from: { exact: 'dal {date}', earliest: 'dal {date}, se niente cambia', latest: 'entro il {date}' },
+  someDays: 'Le azioni di cui si tratta non si possono scambiare tutti i giorni: ora sì, fino al {last}, e poi di nuovo {from}. Se il sì arriva nel mezzo, l’affare aspetta.',
+  lastOnly: 'Le azioni di cui si tratta si possono scambiare fino al {last}. Se il sì arriva dopo, l’affare aspetta che si possa di nuovo.',
+  notToday: 'Le azioni di cui si tratta oggi non si possono scambiare: si potrà {from}.',
+  unknown: 'Le azioni di cui si tratta oggi non si possono scambiare, e ancora non si sa da quando si potrà.',
+  thenWaits: 'Se il sì arriva prima, l’affare aspetta quel giorno.',
+  waits: 'Approvata, ma l’affare aspetta: si fa appena queste azioni si possono scambiare, {from}. Se non succede entro il {until}, la votazione non conta più.',
+  waitsUnknown: 'Approvata, ma l’affare aspetta il giorno in cui queste azioni si potranno scambiare. Se non arriva entro il {until}, la votazione non conta più.',
+};
+
+/** The votes on what a holding does with who decides for it, or with much of what it has. */
+export const holdingMotions = {
+  reshape: 'I soci decidono se {change}.',
+  buys: 'I soci decidono se la holding compra {shares} di {target} a {price} l’una.',
+  sells: 'I soci decidono se la holding vende {shares} di {target} a {price} l’una.',
+  from: 'Le vende {name}.', to: 'Le compra {name}.',
+  total: 'In tutto',
+  notYou: 'Qui tu non voti, perché l’affare è anche tuo. Decidono gli altri soci.',
+  wait: 'Aspetti la loro risposta entro il {date}.',
 };

@@ -44,8 +44,22 @@ function holdersIn(w: World): Map<Id, Id[]> {
 /** The holdings among the holders of the company, ascending. */
 export const holdingsIn = (w: World, companyId: Id): readonly Id[] => (w.holdingIds.length === 0 ? NONE : holdersIn(w).get(companyId) ?? NONE);
 
+/** All that is under whoever was asked about last, at whatever level: of each of the news it is asked whether the player has a part. Undone by `noteHolder` when they, or a company under them, come to have shares of another or have none any more. */
+let beneath: { w: World; personId: Id; all: Set<Id> } | null = null;
+
+/** Whether somebody has a part of the company, by themself or through whatever companies have shares of one another. */
+export function hasPartBeneath(w: World, personId: Id, companyId: Id): boolean {
+  if (beneath?.w !== w || beneath.personId !== personId) {
+    const all = new Set(w.holdings[personId] ?? NONE);
+    for (const id of all) for (const under of w.holdings[id] ?? NONE) all.add(under);
+    beneath = { w, personId, all };
+  }
+  return beneath.all.has(companyId);
+}
+
 /** That holder has come to have shares of the company, or has none any more. */
 export function noteHolder(w: World, holderId: Id, companyId: Id, has: boolean): void {
+  if (beneath?.w === w && (holderId === beneath.personId || beneath.all.has(holderId))) beneath = null;
   const known = isHoldingId(holderId) ? holders.get(w) : undefined;
   if (known === undefined) return;
   const others = (known.get(companyId) ?? NONE).filter((id) => id !== holderId);

@@ -14,7 +14,7 @@ import { closeJobsOf } from './jobs';
 import { isTold } from './kin';
 import { isKinId } from './kinIds';
 import { nameTarget } from './knowledge';
-import { balance, newId, transfer } from './ledger';
+import { balance, closeAccount, newId, transfer } from './ledger';
 import { birthsFactor, ramp } from './longRun';
 import { written } from './marks';
 import { addNews, concernsPlayer } from './news';
@@ -400,7 +400,7 @@ function settleCash(w: World, companyId: Id): Cents {
     if (holderId === w.playerId) back = part;
   }
   transfer(w, companyId, WORLD, balance(w, companyId), 'liquidation');
-  delete w.cash[companyId];
+  closeAccount(w, companyId);
   return back;
 }
 

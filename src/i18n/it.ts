@@ -975,6 +975,7 @@ export const it = {
   nav: {
     label: 'Sezioni',
     overview: 'Panoramica',
+    group: 'Gruppo',
     portfolio: 'Portafoglio',
     deals: 'Operazioni',
     /** What the number next to it counts. */
@@ -1926,6 +1927,7 @@ export const it = {
       },
     },
     motionPassed: 'Votazione conclusa: approvata. {company}, {motion}.',
+    motionWaits: 'Votazione conclusa: approvata, ma si applica il primo giorno in cui quelle azioni si possono scambiare. {company}, {motion}.',
     motionRejected: 'Votazione conclusa: respinta. {company}, {motion}.',
     motionVoid: 'Decade il voto dei soci di {company}: {motion}.',
     motionVoidBoard: 'Decade la decisione del consiglio di {company}: {motion}.',
@@ -2031,6 +2033,9 @@ export const it = {
     myFameRank: 'La tua posizione: {rank}ª su {total}',
     persons: 'Persone più ricche',
     companies: 'Aziende di maggior valore',
+    groups: 'Gruppi più grandi',
+    kindOfCompany: 'Che cosa mettere in classifica', companyKind: 'Aziende', groupKind: 'Gruppi',
+    group: 'Capogruppo', inside: 'Quello che possiede', mine: 'Tuo',
     rank: 'N.',
     person: 'Persona',
     company: 'Azienda',

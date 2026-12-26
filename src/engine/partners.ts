@@ -67,7 +67,7 @@ export function wouldBringIn(w: World, personId: Id, holding: Company, companyId
 type Join = Extract<PartnerCommand, { c: 'askToJoin' }>;
 
 /** Why the player may not ask that of them, whatever they would say; null if they may. */
-function askingBlock(w: World, playerId: Id, { holdingId, personId, companyId }: Join): ErrorCode | null {
+export function askingBlock(w: World, playerId: Id, { holdingId, personId, companyId }: Join): ErrorCode | null {
   const block = chargeBlock(w, playerId, holdingId);
   if (block !== null) return block;
   const c = w.companies[companyId];

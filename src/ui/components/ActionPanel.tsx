@@ -1,12 +1,15 @@
 /** Everything the player can do with a company, and nothing they cannot. */
-import { useEffect, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
+import type { ReactNode } from 'react';
 import type { Id } from '../../engine/types';
 import type { Interest } from '../../engine/ideaWorth';
-import type { CompanyRow, CompanyView, PositionView, RulesView } from '../../engine/viewTypes';
+import type { ActingView, CompanyRow, CompanyView, PositionView, RulesView, ViaOption } from '../../engine/viewTypes';
 import { fmtExactMoney, fmtHeld, fmtMoney, fmtShares, fmtStake } from '../../i18n/format';
 import { founding } from '../../i18n/founding';
+import { groupPage } from '../../i18n/groupPage';
 import { fill, it } from '../../i18n/it';
 import { useSimQuery } from '../useSimQuery';
+import { Through } from './actions/ActionForm';
 import type { ActionProps } from './actions/ActionForm';
 import { MarketAction } from './actions/MarketAction';
 import { ListingAction, OfferAction } from './actions/PrivateActions';
@@ -14,7 +17,7 @@ import { RoundAction } from './actions/RoundAction';
 import { Panel } from './Panel';
 import { Segmented } from './Segmented';
 
-const t = it.action;
+const t = it.action, v = groupPage.via;
 type Kind = keyof typeof t.kinds;
 
 /** For how long an operation under way is said to have just started, on the player's own clock. */
@@ -89,7 +92,49 @@ interface Props {
   position: PositionView;
 }
 
-export function ActionPanel({ view, row, position }: Props) {
+/** With whose money: their own, or that of a holding they decide for. */
+function Whose({ options, value, onChange }: { options: ViaOption[]; value: Id | null; onChange(id: Id | null): void }) {
+  const id = useId();
+  return (
+    <div className="choice via-choice">
+      <label htmlFor={id}>{v.label}</label>
+      <select id={id} value={value ?? 0} onChange={(e) => onChange(Number(e.target.value) || null)}>
+        <option value={0}>{v.mine}</option>
+        {options.map(({ holdingId, name }) => <option key={holdingId} value={holdingId}>{name}</option>)}
+      </select>
+    </div>
+  );
+}
+
+/** What can be done with the shares of the company, with the money of the player or of a holding of theirs. */
+export function ActionPanel(props: Props) {
+  const { view, row, position } = props;
+  const via = (useSimQuery<ViaOption[]>('via').answer?.value ?? []).filter(({ holdingId }) => holdingId !== row.id);
+  const [chosen, setChosen] = useState<Id | null | undefined>(undefined);
+  // Who has shares only through a holding begins from there.
+  const holdingId = chosen === undefined ? (position.shares > 0 ? null : via.find((one) => view.holders.some(({ holderId }) => holderId === one.holdingId))?.holdingId ?? null) : chosen;
+  const current = via.some((one) => one.holdingId === holdingId) ? holdingId : null;
+  const choice = via.length > 0 && <Whose options={via} value={current} onChange={setChosen} />;
+  return current === null ? <Panels key="own" {...props} choice={choice} /> : <WithHolding key={current} {...props} holdingId={current} choice={choice} />;
+}
+
+/** The same with the money of a holding: its cash, its shares, and what they cost it. */
+function WithHolding({ view, row, holdingId, choice }: Props & { holdingId: Id; choice: ReactNode }) {
+  const acting = useSimQuery<ActingView | null>('acting', row.id, holdingId).answer?.value ?? null;
+  if (acting === null) return <Panel title={t.title} className="actions" testId="action-panel">{choice}</Panel>;
+  const words = { name: acting.via.name, amount: fmtMoney(acting.via.boardFrom ?? 0), cash: fmtMoney(acting.via.cash) };
+  const note = <p className="quiet num">{fill(v.has, words)}{acting.via.boardFrom !== null && `. ${fill(v.board, words)}`}</p>;
+  if (acting.block !== null && acting.position.shares === 0) {
+    return <Panel title={t.title} className="actions" testId="action-panel">{choice}<p className="quiet">{fill(v.block, { ...words, why: it.errors[acting.block].charAt(0).toLocaleLowerCase('it') + it.errors[acting.block].slice(1) })}</p></Panel>;
+  }
+  return (
+    <Through.Provider value={{ via: acting.via, price: view.price, near: acting.position.sellers.filter(({ isNear }) => isNear).map(({ holderId }) => holderId) }}>
+      <Panels view={{ ...view, position: acting.position, openRound: acting.openRound, founded: null }} row={row} position={acting.position} acting={acting} choice={<>{choice}{note}</>} />
+    </Through.Provider>
+  );
+}
+
+function Panels({ view, row, position, acting, choice }: Props & { acting?: ActingView; choice: ReactNode }) {
   const { answer } = useSimQuery<RulesView>('rules');
   const [chosen, setChosen] = useState<Kind | null>(null);
   const [done, setDone] = useState<Done | null>(null);
@@ -152,9 +197,11 @@ export function ActionPanel({ view, row, position }: Props) {
       className="actions"
       testId="action-panel"
     >
+      {choice}
       {position.shares > 0 && !hidesHolding && (
         <p className="quiet num holding">
-          {holdingText(position, view.sharesOutstanding, kind === 'sell' || kind === 'list')}
+          {acting === undefined ? holdingText(position, view.sharesOutstanding, kind === 'sell' || kind === 'list')
+            : fill(v.holds, { name: acting.via.name, shares: fmtShares(position.shares), part: fmtStake(position.shares / view.sharesOutstanding), cost: fmtMoney(position.cost) })}
         </p>
       )}
       {position.shares > 0 && view.founded?.byIdea && (
@@ -193,7 +240,7 @@ export function ActionPanel({ view, row, position }: Props) {
           view={view}
           row={row}
           position={position}
-          rules={answer.value}
+          rules={acting === undefined ? answer.value : { ...answer.value, taxRate: acting.taxRate }}
           fresh={fresh}
           onDone={onDone}
         />

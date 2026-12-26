@@ -1,12 +1,14 @@
 /** What the player has going on: offers, bids, shares for sale, and every open round. */
+import { isTheirs } from '../blocs';
+import { booksOf, saleRate } from '../books';
 import { isoFromDay } from '../calendar';
 import { estimate } from '../knowledge';
 import { marksOfBid } from '../marks';
 import { sharesForSale } from '../pending';
 import type { Bid, Id, PlayerState, World } from '../types';
 import { companyOf } from '../util';
-import type { BidView, DealsView } from '../viewTypes';
-import { heldFor, holderOf, listingView, offerView, roundView, stateOf } from './common';
+import type { BidView, DealsView, RoundView } from '../viewTypes';
+import { heldFor, holderOf, listingView, offerView, roundView, stateOf, throughOf } from './common';
 import { markViews } from './news';
 
 function bidView(w: World, obs: Id, state: PlayerState, b: Bid): BidView {
@@ -15,8 +17,9 @@ function bidView(w: World, obs: Id, state: PlayerState, b: Bid): BidView {
   const part = (total: number) => total / company.sharesOutstanding;
   const perShare = { low: Math.floor(part(low)), high: Math.ceil(part(high)), exact };
   const { pricePerShare: price } = b;
-  const held = company.shares[obs] ?? 0;
-  const holding = heldFor(w, obs, state, company.id);
+  const holder = b.via ?? obs, books = booksOf(w, holder) ?? state;
+  const held = company.shares[holder] ?? 0;
+  const holding = heldFor(w, obs, state, company.id, b.via);
   const buyer = holderOf(w, b.buyerId);
   const marks = markViews(w, marksOfBid(w, b.id));
   return {
@@ -26,11 +29,13 @@ function bidView(w: World, obs: Id, state: PlayerState, b: Bid): BidView {
     buyerId: b.buyerId,
     buyerName: buyer.name,
     buyerKind: buyer.kind,
+    ...throughOf(w, b.via),
     shares: b.shares,
-    free: Math.max(0, Math.min(b.shares, held - sharesForSale(w, company.id) - (holding.locked?.shares ?? 0))),
+    free: Math.max(0, Math.min(b.shares, held - sharesForSale(w, company.id, holder) - (holding.locked?.shares ?? 0))),
     held,
-    cost: state.costBasis[company.id] ?? 0,
-    lossCarry: state.lossCarry,
+    cost: books.costBasis[company.id] ?? 0,
+    lossCarry: books.lossCarry,
+    taxRate: b.via === undefined ? w.pack.params.taxRate : saleRate(w, b.via, company.id),
     ...holding,
     sharesOutstanding: company.sharesOutstanding,
     pricePerShare: price,
@@ -42,6 +47,11 @@ function bidView(w: World, obs: Id, state: PlayerState, b: Bid): BidView {
   };
 }
 
+/** The same rounds as those holdings of the player's see them that have put money in. */
+const throughHoldings = (w: World, obs: Id, rounds: RoundView[]): RoundView[] =>
+  (stateOf(w, obs) === null ? [] : rounds.flatMap(({ id, companyId }) => w.holdingIds
+    .filter((one) => w.rounds[id]!.commitments[one] !== undefined && isTheirs(w, obs, one)).map((one) => roundView(w, obs, companyOf(w, companyId), one)!)));
+
 /** Every open round, and what the player has going on. */
 export function dealsView(w: World, obs: Id): DealsView {
   const state = stateOf(w, obs);
@@ -52,7 +62,7 @@ export function dealsView(w: World, obs: Id): DealsView {
     .map((r) => roundView(w, obs, companyOf(w, r.companyId))!);
   return {
     openRounds,
-    mySubscriptions: openRounds.filter((r) => r.myCommitment > 0),
+    mySubscriptions: [...openRounds.filter((r) => r.myCommitment > 0), ...throughHoldings(w, obs, openRounds)],
     myOffers: Object.values(state?.offers ?? {}).map((o) => offerView(w, o)),
     bids: state === null ? [] : Object.values(state.bids)
       .sort((a, b) => a.expiresDay - b.expiresDay || a.id - b.id)

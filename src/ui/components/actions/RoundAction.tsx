@@ -186,7 +186,7 @@ export function RoundAction({ view, row, round, position, rules, fresh, onDone }
             <p className="seat-warning" role="status">
               {fill(t.seatTooLittle, { part })}
             </p>
-          ) : notes.length > 0 && notes.map((note) => <p key={note} role="status">{note}</p>)}
+          ) : notes.length > 0 && notes.map((note) => <p key={note}>{note}</p>)}
         >
           <AmountInput
             label={t.amount}

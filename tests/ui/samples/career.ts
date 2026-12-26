@@ -37,6 +37,7 @@ export const CAREER: CareerView = {
   applications: [],
   salaryM: { gross: 0, net: 0, generic: 3_000_00 },
   ledOnlyNewborn: false,
+  offeredNoLead: false,
   warnings: [],
 };
 

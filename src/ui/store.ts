@@ -9,7 +9,7 @@ import { listSaves, MAX_MANUAL, readPacked } from '../storage/saves';
 import type { SaveMeta, Slot } from '../storage/saves';
 import type { SimClient } from '../worker/client';
 import type {
-  AnswerAlert, BidAlert, CashAlert, FailedAlert, OfferAlert, PurchaseAlert, PostAlert, RoundAlert, SeatAlert, SetbackAlert, Speed, TickNotice,
+  AnswerAlert, BidAlert, CashAlert, ExecLetAlert, FailedAlert, OfferAlert, PurchaseAlert, PostAlert, RoundAlert, SeatAlert, SetbackAlert, Speed, TickNotice,
 } from '../worker/protocol';
 import { Autosave } from './autosave';
 import type { SaveReport } from './autosave';
@@ -97,6 +97,7 @@ export type WorkNews = {
   | { kind: 'overload'; focus: number }
   | ({ kind: 'shortOfCash' } & CashAlert)
   | ({ kind: 'failed' } & FailedAlert)
+  | ({ kind: 'execLet' } & ExecLetAlert)
   | ({ kind: 'purchase' } & PurchaseAlert)
 );
 
@@ -340,10 +341,10 @@ export const useStore = create<State>()((set, get) => ({
       // The list of the bids says more than the notice.
       ...(screen === 'deals' && { bidNews: [] }),
       // So do the career for the offers, and the decisions for the setbacks.
-      ...(screen === 'career' && { offerNews: [], workNews: get().workNews.filter((n) => n.kind === 'shortOfCash' || n.kind === 'failed') }),
+      ...(screen === 'career' && { offerNews: [], workNews: get().workNews.filter((n) => ABOUT_COMPANY.includes(n.kind)) }),
       ...(screen === 'decisions' && { setbackNews: [] }),
       ...(screen === 'company' && {
-        workNews: get().workNews.filter((n) => !((n.kind === 'shortOfCash' || n.kind === 'failed') && n.companyId === params.companyId)),
+        workNews: get().workNews.filter((n) => !(n.kind !== 'overload' && ABOUT_COMPANY.includes(n.kind) && n.companyId === params.companyId)),
       }),
     });
   },
@@ -925,7 +926,9 @@ function stillOpen<T>(before: readonly T[], fresh: T[], idOf: (item: T) => Id, o
   return [...before.filter((b) => !fresh.some((f) => idOf(f) === idOf(b))), ...fresh].filter((item) => open.includes(idOf(item)));
 }
 
-const WORK_NEWS: TickNotice['kind'][] = ['postLost', 'applicationAnswered', 'overload', 'shortOfCash', 'failed', 'purchaseEnded'];
+const WORK_NEWS: TickNotice['kind'][] = ['postLost', 'applicationAnswered', 'overload', 'shortOfCash', 'failed', 'execLet', 'purchaseEnded'];
+/** What the page of a company says more of than the notice, and that of the career nothing. */
+const ABOUT_COMPANY: WorkNews['kind'][] = ['shortOfCash', 'failed', 'execLet'];
 /** At most so many are told at once: the rest is in the news. */
 const MAX_WORK_NEWS = 4;
 
@@ -944,6 +947,8 @@ function toldOf(notice: TickNotice): (WorkNews extends infer N ? N extends WorkN
       return notice.companies.map((company) => ({ ...company, kind: 'shortOfCash', key: `cash ${company.companyId}` }));
     case 'failed':
       return notice.companies.map((company) => ({ ...company, kind: 'failed', key: `failed ${company.companyId}` }));
+    case 'execLet':
+      return notice.people.map((one) => ({ ...one, kind: 'execLet', key: `let ${one.companyId} ${one.area}` }));
     case 'purchaseEnded':
       return notice.purchases.map((purchase) => ({ ...purchase, kind: 'purchase', key: `purchase ${purchase.companyId} ${purchase.targetId}` }));
     default:

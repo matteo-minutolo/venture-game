@@ -161,12 +161,15 @@ export const mandate = {
     /** In the confirmation. */
     cheap: 'A questo prezzo potrai comprare solo la tua parte.',
     from: 'Per comprare più della tua parte chiedi almeno {price}.',
+    /** ...where nobody would pay that much. */
+    fromTooDear: 'A questo prezzo potrai comprare solo la tua parte. Per comprarne di più dovresti chiedere almeno {least}, ma oggi chi investe non paga più di {most}.',
     /** What is asked for must stay between two figures. */
     between: 'Deve stare tra {min} e {max}.',
     fromTo: 'da {min} a {max}',
     guess: 'La tua stima di oggi: {range}.',
     /** Of a company valued for its idea, the limits of the price depend on how much is asked. */
     amountFirst: 'Scrivi prima quanto raccogliere: il prezzo possibile dipende da quello.',
+    lessForLess: 'Chi investe paga fino a {price} per azione, qualunque cifra chiedi: se chiedi meno soldi, cedi una parte più piccola.',
     onePrice: 'Il prezzo è {price} per azione.',
     whyOnePrice: 'Per questa cifra è l’unico possibile: a meno, chi investe avrebbe più del {part} dell’azienda, e di più non pagherebbe.',
     whyAbove: 'È più della tua stima di oggi ({range}) perché chi investe paga anche quello che l’idea può diventare.',

@@ -320,6 +320,18 @@ describe('what they ask for', () => {
     expect(commands).toEqual([{ c: 'askRound', companyId: 20, targetAmount: 90_327_00, pricePerShare: 21_08 }]);
   });
 
+  test('capital for an idea: less money for less of the company, from the most they pay, and what a lower price means', async () => {
+    await page({ ...BY_AMOUNT, roundTerms: { ...BY_AMOUNT.roundTerms, estimate: 25_00, byAmount: { ...BY_AMOUNT.roundTerms.byAmount, least: 20_00 } }, row: { ...LED.row!, valuation: { low: 230_000_00, high: 270_000_00, exact: false } } });
+    press('Chiedi capitale');
+    const form = () => screen.getByTestId('mandate').textContent!.replace(/\s/g, ' ');
+    type('Quanto raccogliere', '30.000');
+    expect((desk().getByLabelText('Prezzo per azione') as HTMLInputElement).value).toBe('21,08');
+    expect(form()).toContain('Chi investe paga fino a € 21,08 per azione, qualunque cifra chiedi: se chiedi meno soldi, cedi una parte più piccola.');
+    // More than their part would take a price that nobody pays.
+    expect(form()).toContain('Per comprarne di più dovresti chiedere almeno € 25, ma oggi chi investe non paga più di € 21,08.');
+    expect(form()).not.toContain('Per comprare più della tua parte chiedi');
+  });
+
   test('capital already being voted on: it says where to vote', async () => {
     const vote = { ...ITEM_FOR_CHAIR, kind: 'capitalIncrease' as const, body: 'assembly' as const, status: 'open' as const, waitsForMeeting: false };
     await page({ ...LED, mandate: { ...LED.mandate!, round: 'pending' }, openMotions: [vote] });

@@ -95,6 +95,15 @@ export interface CashAlert {
   red?: RedView;
 }
 
+/** Somebody the player had chosen for a post, whom a company they lead has sent away by itself: for want of cash, or because they looked poor. */
+export interface ExecLetAlert {
+  companyId: Id;
+  companyName: string;
+  personName: string;
+  area: ExecArea;
+  how: 'laidOff' | 'dismissed';
+}
+
 /** A company the player founded, or has more than half of, that has failed today, and what their shares had cost them. */
 export interface FailedAlert {
   companyId: Id;
@@ -126,6 +135,7 @@ export type TickNotice =
   | { kind: 'overload'; focus: number }
   | { kind: 'shortOfCash'; companies: CashAlert[] }
   | { kind: 'failed'; companies: FailedAlert[] }
+  | { kind: 'execLet'; people: ExecLetAlert[] }
   | { kind: 'purchaseEnded'; purchases: PurchaseAlert[] };
 
 /**

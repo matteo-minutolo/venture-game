@@ -8,7 +8,7 @@ import { castVote, canPropose, isConflicted, isDecidingExit, isDecidingListing, 
 import { founderLock } from './founded';
 import { dividendOf, dividendPerShare, dividendReserve } from './lifecycle';
 import { balance } from './ledger';
-import { isRaising } from './rounds';
+import { isRaising, isRoundOpen } from './rounds';
 import { hasDirectors, seatOf } from './roles';
 import { candidatesFor, mayChangeCourse } from './team';
 import { COURSES } from './types';
@@ -207,7 +207,7 @@ function blockOfKind(
   }
   // New money would change what is to be shared out, and so would the public's; a dividend also what a buyer has offered for.
   if (kind === 'dividend' && (isDecidingExit(w, companyId) || isSeenRaising(w, companyId, holderId))) return 'dealPending';
-  if (kind === 'liquidation' && (isDecidingListing(w, companyId) || isSeenRaising(w, companyId, holderId))) return 'dealPending';
+  if (kind === 'liquidation' && (isDecidingListing(w, companyId) || isRoundOpen(w, companyId))) return 'dealPending';
   return null;
 }
 

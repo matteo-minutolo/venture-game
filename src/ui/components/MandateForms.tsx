@@ -91,6 +91,8 @@ export function RoundForm({ view, row, done, onDone }: FormProps) {
   const price = only ?? written;
   const verdict = price === null ? null : verdictOf(price, each, middle);
   const isCheap = verdict === 'below' || verdict === 'lower';
+  /** What it would take to buy more than their part is more than anybody pays. */
+  const isTooDear = isCheap && limits !== null && middle > limits[1];
   const isTooSmall = target !== null && price !== null && target < price;
   const shares = target === null || price === null || isTooSmall ? null : Math.floor(target / price);
   const part = shares === null ? null : shares / (view.sharesOutstanding + shares);
@@ -136,7 +138,7 @@ export function RoundForm({ view, row, done, onDone }: FormProps) {
             ) : (
               <AmountInput
                 label={t.price}
-                initialText={usual === undefined ? undefined : inField(middle)}
+                initialText={usual !== undefined ? inField(middle) : byAmount !== undefined ? inField(limits![1]) : undefined}
                 available={ANY}
                 check={limits === null ? undefined : within(t.between, ...limits)}
                 hint={limits === null ? undefined : <span className="quiet num">{between(limits)}</span>}
@@ -149,7 +151,10 @@ export function RoundForm({ view, row, done, onDone }: FormProps) {
       {verdict !== null && only === null && (
         <p className="mandate-effect">
           {/* Whoever pays for an idea does not mind the most it may cost: it is among the prices they would pay. */}
-          {byAmount !== undefined && verdict === 'above' ? fill(t.whyAbove, { range: guess }) : t.effect[verdict]} {isCheap && fill(t.from, { price: fmtExactMoney(middle) })}
+          {byAmount !== undefined && fill(t.lessForLess, { price: fmtExactMoney(limits![1]) })}{' '}
+          {isTooDear ? fill(t.fromTooDear, { least: fmtExactMoney(middle), most: fmtExactMoney(limits![1]) })
+            : byAmount === undefined ? t.effect[verdict] : verdict === 'above' ? fill(t.whyAbove, { range: guess }) : isCheap ? t.cheap : ''}{' '}
+          {isCheap && !isTooDear && fill(t.from, { price: fmtExactMoney(middle) })}
         </p>
       )}
       {isTooSmall && (

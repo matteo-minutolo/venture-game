@@ -1,7 +1,7 @@
 /** What the founder of a company is told of its money, of who works there and of what comes (R154: I5-I8, Minor 1, 2, 3, 5). */
 import { describe, expect, it } from 'vitest';
 import { issueShares, transferShares } from '../../src/engine/captable';
-import { addMonths, isoFromDay, ymd } from '../../src/engine/calendar';
+import { addMonths, isoFromDay, nextQuarterStart, ymd } from '../../src/engine/calendar';
 import { founderRules, ideaCostsM, MONTHS_TOLD_MOST, monthsOfMoney } from '../../src/engine/founding';
 import { interestIn } from '../../src/engine/ideaWorth';
 import { checkInvariants } from '../../src/engine/invariants';
@@ -14,13 +14,17 @@ import { proposalBlock } from '../../src/engine/proposals';
 import { redOf } from '../../src/engine/red';
 import { deserialize, serialize } from '../../src/engine/save';
 import { ABOUT_CUSTOMERS, fitting } from '../../src/engine/setbacks';
-import { appointCeo } from '../../src/engine/team';
+import { castVote, voidLapsed } from '../../src/engine/governance';
+import { stepBoardsQuarter } from '../../src/engine/meetings';
+import { personName } from '../../src/engine/people';
+import { appointCeo, hireExec, stepTeamMonth } from '../../src/engine/team';
 import { advanceDay } from '../../src/engine/tick';
 import { WORLD } from '../../src/engine/types';
 import type { Company, World } from '../../src/engine/types';
 import { companyView } from '../../src/engine/views/company';
 import { newsView } from '../../src/engine/views/news';
-import { addFounded, mkPerson, smallWorld, withPlayer } from './helpers';
+import { workToday } from '../../src/worker/alerts';
+import { addFounded, mkBoard, mkPerson, smallWorld, withPlayer } from './helpers';
 
 const me = (w: World) => w.playerId!;
 /** Made once: every test plays in a copy of it. */
@@ -142,6 +146,56 @@ describe('below zero', () => {
   });
 });
 
+describe('a company that hires and dismisses by itself', () => {
+  function sentAway(chosen: boolean, on: boolean) {
+    const { w, c } = game();
+    Object.assign(c, { stage: 'seed' });
+    const person = mkPerson(w).id;
+    const exec = hireExec(w, c, 'product', person, false);
+    if (chosen) exec.chosen = true;
+    w.player!.delegated[c.id] = { hiring: false, funding: false };
+    if (on) expect(applyCommand(w, { c: 'setDelegation', companyId: c.id, what: 'hiring', on: true })).toEqual({ ok: true });
+    c.history = [{ day: w.day - 30, revenue: 0, profit: -20_000_00, cash: 0, valuation: 0 }];
+    setCash(w, c, 1_000_00);
+    stepTeamMonth(w, c);
+    return { w, c, person, told: workToday(w).people };
+  }
+
+  it('tells of somebody they had chosen, and of nobody else', () => {
+    const { w, c, person, told } = sentAway(true, true);
+    expect(c.execs.product).toBeNull();
+    expect(told).toEqual([{ companyId: c.id, companyName: c.name, personName: personName(w, person), area: 'product', how: 'laidOff' }]);
+    expect(newsView(w, person, 0, 1, false, ['execLeft']).rows[0]!.data.yours).toBeUndefined();
+    expect(serialize(deserialize(serialize(w)))).toBe(serialize(w));
+    expect(sentAway(false, true).told).toEqual([]);
+  });
+
+  it('and does not do it until they say so', () => {
+    expect(sentAway(true, false).c.execs.product).not.toBeNull();
+  });
+});
+
+describe('the pay of who leads it', () => {
+  it('is not proposed again for a year after the board has said no', () => {
+    const { w, c } = game();
+    mkBoard(w, c, [me(w), mkPerson(w).id, mkPerson(w).id]);
+    Object.assign(c, { stage: 'early', ceoPayM: 1_00 });
+    w.day = nextQuarterStart(w.day);
+    const asked = () => { stepBoardsQuarter(w); return Object.values(w.motions).filter((m) => m.companyId === c.id && m.kind === 'ceoPay'); };
+    const [first] = asked();
+    voidLapsed(w, c, 'boardEmpty', (m) => m !== first);
+    for (const { personId } of c.board!.seats) if (first!.status === 'open') castVote(w, first!.id, personId, 'no');
+    expect(first!.status).toBe('rejected');
+    c.pendingMotionIds = [];
+    for (const [quarters, times] of [[1, 1], [2, 1], [3, 1], [5, 2]] as const) {
+      const later = structuredClone(w);
+      for (let i = 0; i < quarters; i++) later.day = nextQuarterStart(later.day);
+      stepBoardsQuarter(later);
+      expect(Object.values(later.motions).filter((m) => m.companyId === c.id && m.kind === 'ceoPay')).toHaveLength(times);
+    }
+  });
+});
+
 describe('a company that ends', () => {
   it('is told as the founder’s, or as one of which they had most, with what they lose', () => {
     const { w, c } = game(false);
@@ -154,6 +208,12 @@ describe('a company that ends', () => {
     delete other.w.player!.founded;
     endCompany(other.w, other.c.id, 'bankrupt');
     expect(other.w.news.at(-1)!.data.mine).toBe('most');
+    // What founding it cost is lost too.
+    const costly = game();
+    costly.w.player!.costBasis[costly.c.id] = 30_000_00;
+    costly.w.player!.founded![costly.c.id]!.cost = 1_500_00;
+    endCompany(costly.w, costly.c.id, 'bankrupt');
+    expect(costly.w.news.at(-1)!.data.lost).toBe(31_500_00);
   });
 
   it('closed by its shareholders, with what they had paid and what comes back', () => {

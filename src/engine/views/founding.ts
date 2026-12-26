@@ -2,6 +2,7 @@
  * What the interface reads to found a company, and of a company the player has founded. How good an idea would be is
  * said nowhere; once the company is there it is seen in stars, as that of any other, and what outsiders make of it is told in words.
  */
+import { isRoundOpen } from '../rounds';
 import { addMoneyTerms, burnSeen, closingOf, costsAhead, founderRules, ideaCostsM, interestIn, leadersFor, leadPreview, mayChangeLogo, minCapital, outsideInvestors, sectorYears } from '../founding';
 import { foundedOf } from '../founded';
 import { isByIdea } from '../ideaWorth';
@@ -9,7 +10,6 @@ import { abilityView, estimate, eyesOn } from '../knowledge';
 import { balance } from '../ledger';
 import { age } from '../people';
 import { mayGiveShares } from '../team';
-import { isSeenRaising } from '../proposals';
 import { mainPostOf, personRef } from '../teamViews';
 import type { Cents, Company, Id, World } from '../types';
 import type { ClosingAsks, FoundedView, FoundingView, LeaderView } from '../viewTypes';
@@ -69,7 +69,7 @@ export function foundedView(w: World, obs: Id, c: Company): FoundedView | null {
   const interest = interestIn(w, c, outsideInvestors(w, c));
   return {
     close: closingOf(w, obs, c),
-    ...(isSeenRaising(w, c.id, obs) && { closeBlock: 'raising' as const }),
+    ...(isRoundOpen(w, c.id) && { closeBlock: 'raising' as const }),
     mayChangeLogo: mayChangeLogo(w, obs, c),
     ...(isByIdea(w, c) && { byIdea: true as const }),
     ...(interest !== null && { interest }),

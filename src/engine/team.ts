@@ -11,7 +11,7 @@ import { chairCandidate, leaveSeat, noteTable, syncBoard, wouldSit } from './boa
 import { holdersOf, issueShares } from './captable';
 import { bumpFame, fameOf, leadFame } from './fame';
 import { runwayMonths } from './financials';
-import { endLean, foundedOf, keepFunding } from './founded';
+import { endLean, foundedOf, keepPowers } from './founded';
 import { voidFormerCeoMotions } from './governance';
 import { heldForOffer, succession } from './jobs';
 import { abilityStars } from './knowledge';
@@ -329,13 +329,13 @@ export function giveShares(w: World, c: Company, personId: Id, part: number): vo
 }
 
 function tellHolders(
-  w: World, c: Company, kind: 'execHired' | 'execLeft', personId: Id, data: Record<string, string>,
+  w: World, c: Company, kind: 'execHired' | 'execLeft', personId: Id, data: Record<string, string | number>,
 ): void {
-  // Like a round that opens: only who holds shares hears of it.
-  if (!concernsPlayer(w, c.id, null)) return;
+  // Like a round that opens: only who holds shares hears of it, and who had chosen somebody that the company sends away.
+  if (!concernsPlayer(w, c.id, null) && data.yours === undefined) return;
   const person = w.persons[personId];
   const name = person === undefined ? '' : fullName(person);
-  addNews(w, { kind, companyId: c.id, personId, data: { name, ...data } });
+  addNews(w, { kind, companyId: c.id, personId, data: { name, ...data } }, data.yours === undefined ? undefined : true);
 }
 
 /**
@@ -396,7 +396,7 @@ export function shedOverload(w: World, personId: Id): void {
  * shares, and the person back among those open to a post, if they still are. The
  * CEO covers the post from now on, and gives up seats if that is too much.
  */
-export function vacate(w: World, c: Company, area: ExecArea, how: LeaveHow): void {
+export function vacate(w: World, c: Company, area: ExecArea, how: LeaveHow, byItself = false): void {
   const exec = c.execs[area];
   if (exec === null) throw new Error(`company ${c.id} has no ${area} executive`);
   const { events } = w.pack.params.fame;
@@ -405,7 +405,8 @@ export function vacate(w: World, c: Company, area: ExecArea, how: LeaveHow): voi
   removeRole(w, personId, c.id, 'cLevel', area);
   if (how === 'dismissed') bumpFame(w, personId, events.dismissedExec);
   else if (how === 'resigned' && inCrisis(w, c)) bumpFame(w, personId, events.resignedInCrisis);
-  tellHolders(w, c, 'execLeft', personId, { area, how });
+  const isYours = byItself && exec.chosen === true && c.ceoId === w.playerId;
+  tellHolders(w, c, 'execLeft', personId, { area, how, ...(isYours && { yours: 1 }) });
   if (personId === w.playerId && how !== 'died') {
     // A company lets somebody go only for want of cash.
     reportPostLost(w, c, { kind: 'cLevel', area }, how, how === 'laidOff' ? 'noCash' : undefined);
@@ -467,7 +468,7 @@ export function appointCeo(
   if (voidFormerCeoMotions(w, c)) syncBoard(w, c);
   if (ceo.id === w.playerId) {
     noteTable(w, c);
-    if (how !== 'founded') keepFunding(w, c.id);
+    if (how !== 'founded') keepPowers(w, c.id);
   }
 
   if (how === 'dismissed') bumpFame(w, outgoing, events.dismissedCeo);
@@ -632,7 +633,7 @@ function stepLeaving(w: World, c: Company): boolean {
     else if (
       alone && monthsBetween(exec.sinceDay, w.day) >= t.fireAfterMonths &&
       mid(abilityStars(w, c.ceoId, personId, area)) < t.fireBelowStars
-    ) vacate(w, c, area, 'dismissed');
+    ) vacate(w, c, area, 'dismissed', true);
     else if (decides(personId) && chance(w, t.quitYearly / 12)) quit(w, c, area);
     else continue;
     left = true;
@@ -657,7 +658,7 @@ export function stepTeamMonth(w: World, c: Company): void {
       const exec = c.execs[area];
       if (exec !== null && (dearest === null || exec.salaryM > c.execs[dearest]!.salaryM)) dearest = area;
     }
-    if (dearest !== null) vacate(w, c, dearest, 'laidOff');
+    if (dearest !== null) vacate(w, c, dearest, 'laidOff', true);
     return;
   }
   if (left || !hasRoom(w, c) || !canHire(w, c, runway)) return;

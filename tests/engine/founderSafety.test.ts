@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { issueShares, multiplyShares, returnShares, transferShares } from '../../src/engine/captable';
 import { addMoneyTerms, splitGrown, valueOf } from '../../src/engine/founding';
-import { aiVote, openMotion } from '../../src/engine/governance';
+import { aiVote, castVote, openMotion } from '../../src/engine/governance';
 import { mostToTake, noteGrown } from '../../src/engine/ideaWorth';
 import { settleShortfall } from '../../src/engine/insolvency';
 import { aiEstimateValue } from '../../src/engine/investors';
@@ -169,16 +169,38 @@ describe('closing', () => {
     expect(m).toMatchObject({ status: 'void', voidWhy: 'raising' });
   });
 
-  it('is not asked for while the company raises capital, by a vote or at once', () => {
+  it('is not asked for while a round is open, and may be while one is only voted on', () => {
     const { w, c } = funded();
     openRound(w, c.id, 50_000_00, 1_000);
     expect(proposalBlock(w, c.id, me(w), 'liquidation')).toBe('dealPending');
     expect(foundedView(w, me(w), c)).toMatchObject({ close: null, closeBlock: 'raising' });
     const alone = withPlayer('large');
     const all = addFounded(alone);
-    expect(foundedView(alone, me(alone), all)!.closeBlock).toBeUndefined();
     openMotion(alone, all.id, 'capitalIncrease', null, { targetAmount: 50_000_00 });
-    expect(applyCommand(alone, { c: 'closeCompany', companyId: all.id })).toEqual({ ok: false, error: 'raising' });
+    expect(foundedView(alone, me(alone), all)).toMatchObject({ close: 'now' });
+    expect(foundedView(alone, me(alone), all)!.closeBlock).toBeUndefined();
+    const round = structuredClone(alone);
+    openRound(round, all.id, 50_000_00, 1_000);
+    expect(applyCommand(round, { c: 'closeCompany', companyId: all.id })).toEqual({ ok: false, error: 'raising' });
+    expect(applyCommand(alone, { c: 'closeCompany', companyId: all.id })).toEqual({ ok: true });
+    expect(checkInvariants(alone)).toEqual([]);
+  });
+
+  it('asked for beside a vote on new capital, lets no money of others be shared out, whichever passes first', () => {
+    for (const closingFirst of [true, false]) {
+      const { w, c, investor } = funded();
+      w.day += 1;
+      setCash(w, c.id, 18_000_00);
+      losing(w, c, 20_000_00);
+      const capital = () => openMotion(w, c.id, 'capitalIncrease', null, { targetAmount: 50_000_00, pricePerShare: 1_000 });
+      if (!closingFirst) capital();
+      expect(applyCommand(w, { c: 'proposeMotion', companyId: c.id, kind: 'liquidation' })).toEqual({ ok: true });
+      if (closingFirst) capital();
+      for (const m of Object.values(w.motions)) if (m.status === 'open') for (const id of [investor, me(w)]) if (m.status === 'open') castVote(w, m.id, id, 'yes');
+      advanceDay(w);
+      expect(w.roundIds.filter((id) => w.rounds[id]!.companyId === c.id && w.rounds[id]!.status === 'open').length + Number(w.companies[c.id] === undefined)).toBe(1);
+      expect(checkInvariants(w)).toEqual([]);
+    }
   });
 
   it('is not asked for while a listing is being decided, and may be while a buyer’s offer is', () => {
@@ -230,6 +252,8 @@ describe('the money of a company that somebody else leads for its founder', () =
     const w = withPlayer('large');
     const c = addFounded(w);
     c.quality = 0;
+    // Its costs grow no more, as those of an idea would.
+    c.stage = 'seed';
     const run = (left: number) => { setCash(w, c.id, 10_000_00 * left); losing(w, c, 10_000_00); };
     run(months);
     const told = () => w.news.filter(({ kind }) => kind === 'shortOfCash');

@@ -160,9 +160,10 @@ describe('in the company they lead', () => {
     const { quitYearly } = params.team;
     const gone = (traits: string[]) => {
       let n = 0;
-      for (let seed = 1; seed <= 1500; seed++) {
-        const { w, c } = ledBy(traits, { stage: 'mature' }, mkWorld(seed));
-        w.pack.params.team.quitYearly = 6;
+      const w = mkWorld(77);
+      Object.assign(w.pack.params.team, { quitYearly: 6, ceoQuitYearly: 0 });
+      for (let i = 0; i < 1500; i++) {
+        const { c } = ledBy(traits, { stage: 'mature' }, w);
         const { id } = mkPerson(w, { traits });
         hireExec(w, c, 'finance', id, false);
         stepTeamMonth(w, c);

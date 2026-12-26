@@ -1,4 +1,5 @@
 /** Creating the character, in the browser: five steps that fit the window, the face that changes live, and all of it by keyboard. */
+import { createHash } from 'node:crypto';
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import { SEED, watchErrors } from './helpers';
@@ -12,7 +13,18 @@ async function toCreation(page: Page): Promise<void> {
 }
 /** What is drawn large on the card. */
 const portrait = (page: Page) => page.getByTestId('creation-card').locator('.live-face .face-now');
-const pictureOf = async (page: Page) => (await portrait(page).innerHTML()).length;
+/** The picture itself, shortened: two different ones may well be as long as each other. */
+const pictureOf = async (page: Page) => createHash('sha256').update(await portrait(page).innerHTML()).digest('hex').slice(0, 16);
+/** The picture once it is no longer changing: that of a choice made just before may still be on its way. */
+async function settledPicture(page: Page): Promise<string> {
+  let last = '';
+  await expect.poll(async () => {
+    const before = last;
+    last = await pictureOf(page);
+    return last === before;
+  }, { timeout: 15_000, intervals: [400] }).toBe(true);
+  return last;
+}
 
 for (const size of [{ width: 1280, height: 720 }, { width: 1920, height: 1080 }]) {
   test(`the five steps at ${size.width} by ${size.height}: the card and what goes on are always in sight`, async ({ page }) => {
@@ -54,7 +66,7 @@ test('the large face follows every choice, and the game begins with it', async (
     },
   ];
   for (const change of changes) {
-    const before = await pictureOf(page);
+    const before = await settledPicture(page);
     await change();
     await expect.poll(() => pictureOf(page), { timeout: 15_000 }).not.toBe(before);
   }

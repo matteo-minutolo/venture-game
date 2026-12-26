@@ -45,7 +45,7 @@ export function HoldingFigures({ row, view, holding, meId }: Props & { meId: num
 export function Blocked({ row, holding, view: { sharesOutstanding: outstanding } }: Props) {
   const { blockedSinceIso, buyout } = holding;
   const tellDone = useStore((s) => s.tellDone);
-  if (blockedSinceIso === null) return null;
+  if (blockedSinceIso === null) return holding.isHeadless ? <section className="holding-blocked" data-testid="holding-blocked"><p>{t.headless}</p></section> : null;
   const price = (n: Cents) => fmtExactMoney(n);
   const words = buyout && { price: price(buyout.pricePerShare), date: fmtDate(buyout.untilIso), name: buyout.mine === 'asked' ? buyout.to.name : buyout.by.name, by: buyout.by.name, to: buyout.to.name };
   const answer = (how: 'buy' | 'sell') => {

@@ -190,6 +190,7 @@ export const groupPage = {
     whoseAll: 'Vedi il gruppo',
 
     blocked: 'I soci non sono d’accordo dal {date}. Finché dura, questa holding non vota nelle sue aziende, non compra, non vende e non paga dividendi.',
+    headless: 'Oggi per questa holding non decide nessuno: nessun socio ha più di metà delle quote, e chi la guida non è stato scelto da loro. Si sblocca quando i soci votano chi deve guidarla.',
     ways: 'Si esce in quattro modi: convincere un altro socio, vendere una parte, prendersi un ramo, oppure fare un prezzo e lasciar scegliere l’altro.',
     waysPublic: 'Nelle sue aziende intanto decidono gli altri soci.',
     asked: 'Hai offerto {price} per azione a {name}. Entro il {date} sceglie: o compra le tue quote, o ti vende le sue.',

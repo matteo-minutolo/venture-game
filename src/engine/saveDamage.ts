@@ -631,11 +631,14 @@ function holdingDamage(w: World, problems: string[]): void {
   for (const [key, company] of Object.entries<unknown>(w.companies)) {
     if (!isRecord(company) || company.holding === undefined) continue;
     const what = `companies.${key}.holding`;
-    const { books, paidIn, taxPaid, earnedM, lastReceived, lastPaidOut, blockedSince, buyout, lastBuyout, listedOn } = isRecord(company.holding) ? company.holding : {};
+    const { books, paidIn, taxPaid, earnedM, lastReceived, lastPaidOut, blockedSince, buyout, lastBuyout, listedOn, dealt, votedIn } = isRecord(company.holding) ? company.holding : {};
     for (const [name, sum] of Object.entries({ paidIn, taxPaid })) if (!isAmount(sum)) problems.push(`${what}.${name}: not a sum of money`);
     for (const [name, day] of Object.entries({ lastReceived, lastPaidOut, blockedSince, lastBuyout })) if (!isDayOrNull(day)) problems.push(`${what}.${name}: neither null nor a day up to today`);
     if (!Number.isSafeInteger(earnedM)) problems.push(`${what}.earnedM: not a sum of money`);
     if (listedOn !== undefined && !isPastDay(listedOn, w.day)) problems.push(`${what}.listedOn: not a day up to today`);
+    if (votedIn !== undefined && votedIn !== company.ceoId) problems.push(`${what}.votedIn: not who leads it`);
+    const isDealt = (x: unknown) => isRecord(x) && Object.entries(x).every(([way, day]) => (way === 'in' || way === 'out') && isPastDay(day, w.day));
+    if (dealt !== undefined && !(isRecord(dealt) && Object.values(dealt).every(isDealt))) problems.push(`${what}.dealt: not when shares went in or out`);
     const { costBasis, costDay, lossCarry } = isRecord(books) ? books : {};
     if (!isAmount(lossCarry)) problems.push(`${what}.books.lossCarry: not a sum of money`);
     for (const [name, record, isSound] of [['costBasis', costBasis, isAmount], ['costDay', costDay, (x: unknown) => isPastDay(x, w.day)]] as const) {

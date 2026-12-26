@@ -7,19 +7,19 @@ import { isTheirs } from './blocs';
 import { syncBoard } from './board';
 import { booksOf, onProceeds, onPurchase } from './books';
 import { transferShares } from './captable';
+import { FAIR_WITHIN, isEvenPrice, publicWorth } from './fairPrice';
 import { isDecidingExit, openMotion, pendingMotions } from './governance';
 import { isHoldingId } from './holdingIds';
-import { isHolding, mayOwn, throughValue } from './holdings';
+import { mayOwn } from './holdings';
 import { isByIdea } from './ideaWorth';
 import { mayTrade } from './inside';
-import { estimate } from './knowledge';
 import { balance, transfer } from './ledger';
 import { addNews } from './news';
 import { cancelSubscriptionTo, listForSale, offerBuyPrivate, subscribeRound, tradeOnMarket } from './player';
 import type { Actor } from './player';
 import { playerOf, saleBlock } from './playerBooks';
 import { proposeMotion, voteOnMotion } from './proposals';
-import { chargeBlock, isAllTheirs, publicWorth, spareOf, TERMS_SLACK } from './reshape';
+import { chargeBlock, dealtLately, isAllTheirs, noteDealt, spareOf } from './reshape';
 import { isRaising } from './rounds';
 import { isInOwnHands } from './success';
 import { PUBLIC, WORLD } from './types';
@@ -66,13 +66,12 @@ function trade(w: World, actor: Actor, cmd: Trade): CommandResult {
   const { id: playerId, holder } = actor;
   // Between holdings of theirs, or with one of these, there are other rules (`dealWithin`).
   if (cmd.c === 'offerBuyPrivate' && isWithin(w, playerId, cmd.sellerId, holder)) return perform(w, actor, cmd);
-  // Nor does it pay a relative more than what everybody finds fair: that would be a way to take its money out without the tax there is on it.
-  if (cmd.c === 'offerBuyPrivate' && isTheirSide(w, playerId, cmd.sellerId) && w.companies[cmd.companyId] !== undefined && !isFair(w, w.companies[cmd.companyId]!, cmd.pricePerShare)) return refuse('unfairPrice');
-  if (isAllTheirs(w, playerId, holder)) return perform(w, actor, cmd);
   const could = perform(w, { ...actor, asks: true }, cmd);
   if (!could.ok) return could;
   const deal = dealOf(w, holder, cmd);
   const other = deal.fromId === holder ? deal.toId : deal.fromId;
+  if (!isEvenWith(w, playerId, other, deal)) return refuse('unfairPrice');
+  if (isAllTheirs(w, playerId, holder)) return perform(w, actor, cmd);
   if (deal.shares * deal.pricePerShare <= asksFrom(w, companyOf(w, holder)) && !isTheirSide(w, playerId, other)) return perform(w, actor, cmd);
   if (isAsking(w, holder)) return refuse('alreadyOpen');
   openMotion(w, holder, 'related', playerId, { ...deal });
@@ -102,6 +101,15 @@ const isAsking = (w: World, holdingId: Id): boolean =>
 
 /** Whether whoever is on the other side of a deal is on the player's: a relative, a company or a fund in their hands. Nobody is, of the public, or of who is still to come. */
 const isTheirSide = (w: World, playerId: Id, otherId: Id): boolean => otherId !== WORLD && otherId !== PUBLIC && isInOwnHands(w, playerId, otherId);
+
+/**
+ * Whether the price is one for that side: to a relative it pays, and from one it takes, what everybody finds fair, or it would be a way to take its money out without the tax there
+ * is on it. Of a listed company the market makes the price, and of new shares the round.
+ */
+const isEvenWith = (w: World, playerId: Id, otherId: Id, { companyId, fromId, pricePerShare }: RelatedDeal): boolean => {
+  const c = w.companies[companyId];
+  return c === undefined || c.listed || fromId === companyId || !isTheirSide(w, playerId, otherId) || isEvenPrice(w, c, pricePerShare);
+};
 
 /** What a trade comes to, as those who vote on it are shown: `how` and what follows are for whoever carries it out. */
 function dealOf(w: World, holder: Id, cmd: Trade): RelatedDeal {
@@ -134,7 +142,7 @@ function tradeOf(w: World, holder: Id, { companyId, fromId, shares, pricePerShar
       return { c: 'subscribeRound', roundId: refId, amount, wantsSeat: seat === 1 };
     case 'tradeListed': {
       const price = w.companies[companyId]?.price ?? null, side = fromId === holder ? 'sell' : 'buy';
-      const isWorse = price === null || (side === 'buy' ? price > pricePerShare * (1 + TERMS_SLACK) : price < pricePerShare * (1 - TERMS_SLACK));
+      const isWorse = price === null || (side === 'buy' ? price > pricePerShare * (1 + FAIR_WITHIN) : price < pricePerShare * (1 - FAIR_WITHIN));
       return isWorse ? null : { c: 'tradeListed', companyId, side, shares };
     }
     case 'offerBuyPrivate':
@@ -154,7 +162,9 @@ export function settleThrough(w: World, m: Motion): boolean {
   const deal = m.payload as unknown as RelatedDeal;
   if (player === null || player.state.gameOver || m.proposerId !== player.id) return false;
   if (isWithin(w, player.id, deal.fromId, deal.toId)) return dealWithin(w, player.id, { ...deal, agreed: (deal.agreed ?? 0) | bitOf(deal, m.companyId) }).ok;
-  if (!isTheirs(w, player.id, m.companyId)) return false;
+  const other = deal.fromId === m.companyId ? deal.toId : deal.fromId;
+  // The price is judged by what everybody can tell today.
+  if (!isTheirs(w, player.id, m.companyId) || !isEvenWith(w, player.id, other, deal)) return false;
   const cmd = tradeOf(w, m.companyId, deal);
   return cmd !== null && perform(w, { id: player.id, state: player.state, holder: m.companyId }, cmd).ok;
 }
@@ -167,19 +177,6 @@ export function isWithin(w: World, playerId: Id, fromId: Id, toId: Id): boolean 
 
 const bitOf = ({ fromId }: RelatedDeal, holdingId: Id): number => (holdingId === fromId ? 1 : 2);
 
-/** What the whole company may be worth for all that anybody can tell: a holding what there is under it, valued so. */
-function publicBand(w: World, c: Company): { low: number; high: number } {
-  if (!isHolding(c)) return estimate(w, WORLD, c, 'valuation');
-  const [low, high] = (['low', 'high'] as const).map((end) => throughValue(w, c.id, (one) => estimate(w, WORLD, one, 'valuation')[end])) as [number, number];
-  return { low, high };
-}
-
-/** Whether that is a price for a share of the company that anybody could find right, to the cent of a share. */
-function isFair(w: World, c: Company, pricePerShare: Cents): boolean {
-  const { low, high } = publicBand(w, c), whole = pricePerShare * c.sharesOutstanding;
-  return whole >= low - c.sharesOutstanding && whole <= high + c.sharesOutstanding;
-}
-
 /** Why the player may not have shares of a private company go from one of their hands to another for that price today; null if they may. */
 function withinBlock(w: World, playerId: Id, { companyId, fromId, toId, shares, pricePerShare }: RelatedDeal, asked: Id[]): ErrorCode | null {
   if (!Number.isSafeInteger(shares) || shares < 1 || !Number.isSafeInteger(pricePerShare) || pricePerShare < 1 || !Number.isSafeInteger(shares * pricePerShare)) return 'invalidAmount';
@@ -191,7 +188,8 @@ function withinBlock(w: World, playerId: Id, { companyId, fromId, toId, shares, 
   if (block !== null) return block;
   // Where others are in it, they would deal with them by what these do not know.
   if (asked.length > 0 && !mayTrade(w, playerId, c).ok) return 'insiderPeriod';
-  if (!isFair(w, c, pricePerShare)) return 'unfairPrice';
+  if (dealtLately(w, fromId, companyId, 'out') || dealtLately(w, toId, companyId, 'in')) return 'dealtLately';
+  if (!isEvenPrice(w, c, pricePerShare)) return 'unfairPrice';
   const payer = w.companies[toId];
   return shares * pricePerShare > (payer === undefined ? balance(w, toId) : spareOf(w, payer)) ? 'insufficientCash' : null;
 }
@@ -219,6 +217,8 @@ export function dealWithin(w: World, playerId: Id, deal: RelatedDeal): CommandRe
   // A loss made with oneself is none: the shares are still theirs, and whoever has them now would pay less on what they gain.
   if (books !== null) books.lossCarry = Math.min(books.lossCarry, lossCarry);
   transferShares(w, companyId, fromId, toId, shares);
+  noteDealt(w, fromId, companyId, 'out');
+  noteDealt(w, toId, companyId, 'in');
   syncBoard(w, companyOf(w, companyId));
   const data = { side: toId === playerId ? 'buy' : 'sell', shares, pricePerShare };
   addNews(w, { kind: 'playerTrade', companyId, personId: null, data }, true);

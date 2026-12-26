@@ -1611,6 +1611,8 @@ export interface OwnerPath { path: HolderRef[]; part: number }
 export interface HoldingView {
   /** Whether the player decides for it. */
   isMine: boolean;
+  /** Nobody decides for it until its holders have voted for who leads it: none has more than half, and who leads it has neither the largest part nor their vote. */
+  isHeadless: boolean;
   /** Whether nobody else has a part of it, at any level above. */
   isAlone: boolean;
   through: Estimate;

@@ -4,7 +4,7 @@
  */
 import { syncBoard } from './board';
 import { voiceOf } from './blocs';
-import { onProceeds, onPurchase } from './books';
+import { onMoneyIn, onProceeds, onPurchase } from './books';
 import { quarterStart } from './calendar';
 import { companiesOf, holdersOf, transferShares } from './captable';
 import { notePaid } from './founded';
@@ -40,6 +40,20 @@ export function payOutBlock(w: World, c: Company): 'paidLately' | 'noCash' | nul
   const last = c.holding?.lastReceived ?? null;
   if (hadDividendLately(w, c.id) || (last !== null && last >= quarterStart(w.day))) return 'paidLately';
   return mostToPayOut(w, c) < Math.max(1, c.sharesOutstanding) ? 'noCash' : null;
+}
+
+/** What it lacks to owe nothing. */
+export const holeOf = (w: World, c: Company): Cents => Math.max(0, -balance(w, c.id));
+
+/** Has somebody pay what the holding lacks, before it is closed; whether it owes nothing now. It is money put in: it costs them that much more. */
+export function fillHole(w: World, payerId: Id | null, c: Company): boolean {
+  const hole = holeOf(w, c);
+  if (hole === 0) return true;
+  if (payerId === null || balance(w, payerId) < hole) return false;
+  transfer(w, payerId, c.id, hole, 'investment');
+  onPurchase(w, payerId, c.id, hole);
+  onMoneyIn(w, c.id, hole);
+  return true;
 }
 
 /** What it has earned and not paid out: what it has, at cost, beyond what was put in it. */

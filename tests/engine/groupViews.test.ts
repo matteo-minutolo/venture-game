@@ -55,8 +55,10 @@ describe('the groups', () => {
     const alone = withPlayer('medium', { world: smallWorld(5, 0.05) });
     expect([groupsView(alone, alone.playerId!), viaView(alone, alone.playerId!), groupView(alone, alone.playerId!, alone.companyIds[0]!)]).toEqual([[], [], null]);
     expect([groupsView(w, WORLD), viaView(w, WORLD), holdingTermsView(w, WORLD), groupPreviewView(w, WORLD, { c: 'dissolveHolding', holdingId: w.holdingIds[0]! })]).toEqual([[], [], null, null]);
-    // One that leads a holding with no share left still has it among theirs.
+    // Whoever leads a holding with no share left has it among theirs only if its holders have voted them in: what one has says nothing of what one decides.
     const h = mkHolding(w, { ceoId: me, holders: [1, 2, 3].map((): [Id, number] => [mkPerson(w).id, 100]) });
+    expect([groupsView(w, me).some(({ rootId }) => rootId === h.id), companyView(w, me, h.id).holding!.isHeadless]).toEqual([false, true]);
+    h.holding.votedIn = me;
     expect(groupsView(w, me).find(({ rootId }) => rootId === h.id)).toMatchObject({ voice: { id: me }, nodes: [{ mine: 0, isMine: true, votes: 0 }] });
   });
 

@@ -7,7 +7,8 @@ import { openMotion, pendingMotions, refreshAttention } from '../../src/engine/g
 import { checkInvariants } from '../../src/engine/invariants';
 import { balance, transfer } from '../../src/engine/ledger';
 import { applyCommand, stepPlayerDay } from '../../src/engine/player';
-import { publicWorth, settleReshape } from '../../src/engine/reshape';
+import { publicWorth } from '../../src/engine/fairPrice';
+import { settleReshape } from '../../src/engine/reshape';
 import { hash01 } from '../../src/engine/rng';
 import { openRound } from '../../src/engine/rounds';
 import { advanceDays } from '../../src/engine/tick';
@@ -264,6 +265,42 @@ describe('a holding with others in it', () => {
   });
 });
 
+describe('with one’s own holding (R211)', () => {
+  const deal = (companyId: Id, me: Id, h: Id, buys: boolean, pricePerShare: number, shares = 10): Command =>
+    ({ c: 'offerBuyPrivate', companyId, sellerId: buys ? h : me, shares, pricePerShare, ...(!buys && { via: h }) });
+
+  it('the price is the middle of what everybody can tell, within three parts in a hundred, both ways', () => {
+    for (let seed = 0; seed < 12; seed++) {
+      const { w, me, h, works, outsider } = scene();
+      w.seed = seed;
+      transferShares(w, works, outsider, me, 1_000);
+      transferShares(w, works, outsider, h, 1_000);
+      const fair = fairPrice(w, works);
+      for (const [part, isFair] of [[0.5, false], [0.95, false], [0.98, true], [1, true], [1.02, true], [1.05, false], [2, false]] as const) for (const buys of [false, true]) {
+        expect(applyCommand(structuredClone(w), deal(works, me, h, buys, Math.round(part * fair))), `${part}`).toEqual(isFair ? OK : refused('unfairPrice'));
+      }
+    }
+  });
+
+  it('the same shares do not go back within a year, whoever of the two had them first', () => {
+    for (const first of [false, true]) {
+      const { w, me, h, works, outsider } = scene();
+      transferShares(w, works, outsider, me, 1_000);
+      transferShares(w, works, outsider, h, 1_000);
+      const go = (buys: boolean) => applyCommand(w, deal(works, me, h, buys, fairPrice(w, works)));
+      expect(go(first)).toEqual(OK);
+      // More of them the same way, as many times as they like.
+      expect(go(first)).toEqual(OK);
+      expect(go(!first)).toEqual(refused('dealtLately'));
+      sound(w);
+      w.day += 364;
+      expect(go(!first)).toEqual(refused('dealtLately'));
+      w.day += 1;
+      expect(go(!first)).toEqual(OK);
+    }
+  });
+});
+
 it('its money does not go to a relative for more than what everybody finds fair, and comes out taxed or not at all', () => {
   const { w, me, h, works } = scene();
   const sister = mkPerson(w, { familyId: w.persons[me]!.familyId }).id;
@@ -276,6 +313,18 @@ it('its money does not go to a relative for more than what everybody finds fair,
   transfer(w, h, WORLD, balance(w, h) - 100, 'costs');
   expect(applyCommand(w, { c: 'offerBuyPrivate', companyId: works, sellerId: me, shares: 100, pricePerShare: 1, via: h })).toEqual(refused('unfairPrice'));
   expect(applyCommand(w, { c: 'offerBuyPrivate', companyId: works, sellerId: me, shares: 1, pricePerShare: fairPrice(w, works), via: h })).toEqual(refused('insufficientCash'));
+});
+
+it('with a relative the price is judged again on the day', () => {
+  const { w, me, h, works, outsider } = scene({ mine: 6_000, others: 4_000 });
+  const sister = mkPerson(w, { familyId: w.persons[me]!.familyId }).id;
+  transferShares(w, works, outsider, sister, 100);
+  expect(applyCommand(w, { c: 'offerBuyPrivate', companyId: works, sellerId: sister, shares: 10, pricePerShare: fairPrice(w, works), via: h })).toEqual(OK);
+  const [m] = pendingMotions(w, h);
+  for (const point of w.companies[works]!.history) point.revenue = Math.round(point.revenue / 2);
+  settleReshape(w, passed(w, m!));
+  expect([m!.status, w.player!.offers]).toEqual(['void', {}]);
+  sound(w);
 });
 
 it('a loss made by selling to one’s own holding is no loss, or the same money would be saved twice', () => {

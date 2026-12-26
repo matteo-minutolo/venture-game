@@ -315,6 +315,7 @@ const LOOPS: Record<string, [times: number, what: string]> = {
   'budget.ts': [3, 'every: amounts; works: sales of a sector, and how many companies there are'],
   'board.ts': [1, 'every'],
   'listed.ts': [3, 'works: prices of the day, those of holdings are `stepHoldingPricesDay`; every: shares that split; every holding: whose trades of the day are counted together'],
+  'groupPreview.ts': [1, 'every holding: the tax they have paid, before and after'],
   'partners.ts': [5, 'every holding: quarrels, prices named, and what it is listed for'],
   'team.ts': [2, 'works: people open to a post, and who takes an executive from others'],
   'holdings.ts': [6, 'every: they are told apart here'],

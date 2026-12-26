@@ -64,6 +64,17 @@ describe('bids for what a holding has', () => {
   });
 });
 
+it('a holding that buys a company whole writes what it has paid, as for any purchase', () => {
+  const { w, me, buyout } = group();
+  const c = mkEarning(w, 100_000_00);
+  issueShares(w, c.id, buyout, 1_000);
+  const h = mkHolding(w, { ceoId: me, holders: [[me, 100]], cash: 100_000_000_00 }).id;
+  syncBoards(w);
+  expect(executeAcquisition(w, c.id, h, 10_000_00)).toBe(true);
+  expect(w.companies[h]!.holding!.books).toMatchObject({ costBasis: { [c.id]: 10_000_000_00 }, costDay: { [c.id]: w.day } });
+  expect(checkInvariants(w)).toEqual([]);
+});
+
 describe('an offer for all of it', () => {
   it('comes sooner to who looks for a buyer, from a fund after companies as all of those, for no more than there is under it; and they live on', () => {
     const { w, top, sub, works, buyout } = group({ listed: true });

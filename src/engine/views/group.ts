@@ -1,8 +1,9 @@
 /** Groups: who has whom, from the person at the top down to the companies that work, and what the player may do with their holdings. */
-import { blocOf, decidedBy, isTheirs, voiceOf } from '../blocs';
+import { blocOf, decidedBy, isHeadless, isTheirs, voiceOf } from '../blocs';
 import { controllerOf } from '../board';
 import { isoFromDay } from '../calendar';
 import { companiesOf, holdersOf, stake } from '../captable';
+import { publicWorth } from '../fairPrice';
 import { addMoneyTerms } from '../founding';
 import { previewOf } from '../groupPreview';
 import type { GroupChange } from '../groupPreview';
@@ -15,7 +16,7 @@ import { balance } from '../ledger';
 import { askingBlock, mayList } from '../partners';
 import { mayHandOver } from '../playerBooks';
 import { sharesForSale } from '../pending';
-import { chargeBlock, giveBlock, isAllTheirs, leastCapital, publicWorth } from '../reshape';
+import { chargeBlock, giveBlock, isAllTheirs, leastCapital } from '../reshape';
 import { asksFrom } from '../through';
 import { HOLDING_DEEDS } from '../types';
 import type { Cents, Command, Company, ErrorCode, Estimate, Holding, HoldingDeed, Id, World } from '../types';
@@ -163,7 +164,7 @@ export function holdingView(w: World, obs: Id, c: Company): HoldingView | null {
   const isParty = buyout !== null && (isIn || buyout.byId === obs || buyout.toId === obs);
   const iso = (day: number | null) => (day === null ? null : isoFromDay(day));
   return {
-    isMine: voiceOf(w, c.id) === obs, isAlone: isAllTheirs(w, obs, c.id), through: throughEstimate(w, obs, c), worthToMe: (c.shares[obs] ?? 0) > 0 ? worthEstimate(w, obs, obs, c) : null,
+    isMine: voiceOf(w, c.id) === obs, isHeadless: isHeadless(w, c), isAlone: isAllTheirs(w, obs, c.id), through: throughEstimate(w, obs, c), worthToMe: (c.shares[obs] ?? 0) > 0 ? worthEstimate(w, obs, obs, c) : null,
     discount: { base, levels, minority, noDividend, total },
     owned: companiesOf(w, c.id).map((companyId) => {
       const one = companyOf(w, companyId), part = stake(w, companyId, c.id), { low, high, exact } = estimate(w, eyesOn(w, obs, one), one, 'valuation');

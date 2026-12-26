@@ -52,6 +52,7 @@ export * from './holdingMoney';
 export * from './books';
 export * from './blocs';
 export * from './through';
+export * from './fairPrice';
 export * from './reshape';
 export * from './groupPreview';
 export * from './partners';

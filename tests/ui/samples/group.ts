@@ -84,7 +84,7 @@ const NOTHING_IN_THE_WAY: HoldingView['deeds'] = { contribute: null, handUp: nul
 
 /** Of the player alone. */
 export const HOLDING: HoldingView = {
-  isMine: true, isAlone: true, through: about(1_340_000_00), worthToMe: about(1_340_000_00), discount: { total: 0.13, base: 0.1, levels: 0.03, minority: 0, noDividend: 0 },
+  isMine: true, isHeadless: false, isAlone: true, through: about(1_340_000_00), worthToMe: about(1_340_000_00), discount: { total: 0.13, base: 0.1, levels: 0.03, minority: 0, noDividend: 0 },
   owned: [
     { companyId: 20, name: 'Alfa Tessuti', isHolding: false, shares: 10_000, part: 1, value: about(900_000_00), cost: 300_000_00 },
     { companyId: 21, name: 'Beta Energia', isHolding: false, shares: 6_000, part: 0.6, value: about(240_000_00), cost: 200_000_00 },

@@ -15,7 +15,8 @@ import { balance, totalCash, transfer } from '../../src/engine/ledger';
 import { executeIpo } from '../../src/engine/listed';
 import { answerFor, isAgainstLeader, mayList, stepHoldingPricesDay, stepPartnersDay, wouldBringIn } from '../../src/engine/partners';
 import { applyCommand } from '../../src/engine/player';
-import { publicWorth, settleReshape, termsOf } from '../../src/engine/reshape';
+import { publicWorth } from '../../src/engine/fairPrice';
+import { settleReshape, termsOf } from '../../src/engine/reshape';
 import { hash01 } from '../../src/engine/rng';
 import { stepRoundsDay } from '../../src/engine/rounds';
 import { advanceDay, advanceDays, buryDead } from '../../src/engine/tick';
@@ -132,10 +133,11 @@ describe('two halves that disagree stop the group', () => {
 
 describe('investors in it', () => {
   it('without a dividend for three years they are against who leads, and ask for another', () => {
-    const { w, h } = halves({ leads: 'me' });
+    const { w, other, h } = halves({ leads: 'me' });
     const c = w.companies[h]!;
     const fund = mkFund(w, { kind: 'pe' }).id;
-    transferShares(w, h, w.playerId!, fund, 2_000);
+    // Who leads it has the largest part, and decides.
+    transferShares(w, h, other, fund, 2_000);
     Object.assign(w, { heldSince: { ...w.heldSince, [`${fund}:${h}`]: addYears(w.day, -4) } });
     c.foundedDay = addYears(w.day, -5);
     c.holding!.lastPaidOut = null;

@@ -3,7 +3,8 @@ import { isWithWhoDecides } from './governance';
 import { balance } from './ledger';
 import { joinTerms } from './partners';
 import { taxOn } from './playerBooks';
-import { holdingsAsked, changeAtOnce, changeTerms, publicWorth } from './reshape';
+import { publicWorth } from './fairPrice';
+import { holdingsAsked, changeAtOnce, changeTerms } from './reshape';
 import type { Cents, Company, ErrorCode, Id, PartnerCommand, ReshapeCommand, World } from './types';
 import { mulDiv } from './util';
 

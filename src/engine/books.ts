@@ -4,12 +4,13 @@
  */
 import { voiceOf } from './blocs';
 import { syncBoard } from './board';
-import { companiesOf, holdersOf, stake, transferShares } from './captable';
+import { companiesOf, holdersOf, returnShares, stake, transferShares } from './captable';
 import { isHoldingId } from './holdingIds';
 import { keptOf, sellPrivateOf } from './holdingMoney';
 import { isHolding } from './holdings';
 import { estimate, middle, throughEstimate } from './knowledge';
 import { balance, transfer } from './ledger';
+import { endCompany } from './lifecycle';
 import { onPlayerProceeds, onPlayerPurchase, payTax, reportDividend } from './playerBooks';
 import { onRealisedGain } from './success';
 import { PUBLIC, WORLD } from './types';
@@ -182,6 +183,20 @@ export function carryOut(w: World, holdingId: Id, holderId: Id, companyId: Id, s
 const publicValue = (w: World, c: Company): number => middle(isHolding(c) ? throughEstimate(w, WORLD, c) : estimate(w, WORLD, c, 'valuation'));
 
 /**
+ * Shares that nobody would buy, of a holding that is all the public's, are nobody's: not of who leads it, who has none of it. They are no more, and the other holders of that
+ * company have all of it; or, if there are none, it ends too, and its cash comes up to be divided with the rest.
+ */
+function leaveToOthers(w: World, holdingId: Id, one: Company): void {
+  const shares = one.shares[holdingId]!;
+  takeCost(w, holdingId, one.id, shares, shares);
+  if (shares === one.sharesOutstanding) endCompany(w, one.id, 'liquidated');
+  else {
+    returnShares(w, one.id, holdingId, shares);
+    syncBoard(w, one);
+  }
+}
+
+/**
  * The company is about to end: the shares it has of others go to its own holders in kind, to each their part in whole shares, and what is left over to the largest of them.
  * To be called before its own shares are cancelled, and before its cash is divided: what their shares had cost them is split over all that they are given, by what it is worth.
  * The public of a listed holding is given no shares that are not listed: those are sold, for whatever they bring at once, and what nobody buys goes to the others (R204).
@@ -194,8 +209,12 @@ export function handDown(w: World, companyId: Id): void {
   const owned = companiesOf(w, companyId).map((id) => ({ one: companyOf(w, id), worth: Math.max(1, Math.round(stake(w, id, companyId) * publicValue(w, companyOf(w, id)))) }));
   let left = owned.reduce((sum, { worth }) => sum + worth, Math.max(0, balance(w, companyId)));
   for (const { one, worth } of owned) {
-    // With nobody else, who leads it has what nobody would buy.
-    const holders = !hasPublic || one.listed ? all : others.length > 0 ? others : [{ holderId: c.ceoId, shares: 1 }];
+    const holders = !hasPublic || one.listed ? all : others;
+    if (holders.length === 0) {
+      leaveToOthers(w, companyId, one);
+      left -= worth;
+      continue;
+    }
     const outOf = holders.reduce((sum, { shares }) => sum + shares, 0), given = one.shares[companyId]!;
     const parts = holders.map(({ holderId, shares }) => ({ holderId, shares: mulDiv(given, shares, outOf).quotient }));
     parts[0]!.shares += given - parts.reduce((sum, { shares }) => sum + shares, 0);

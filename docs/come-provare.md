@@ -65,7 +65,7 @@ Scelte fatte al posto tuo e cose da sapere: `docs/decisioni-strato-3b.md`.
 Prova così: *Classifiche* → premi il primo nome → premi un suo parente → **Indietro**.
 
 - **Il patrimonio si conosce solo per le prime cento persone della classifica.** Degli altri leggi quanto valgono le quote.
-- **La vita degli altri per ora è breve**: solo gli incarichi da amministratore delegato e da dirigente, nelle aziende importanti o in quelle dove hai avuto quote.
+- **La vita degli altri dice le cose importanti**: aziende fondate, aziende portate in borsa e incarichi da amministratore delegato, da presidente e da dirigente, solo nelle aziende importanti o in quelle dove hai avuto quote.
 - **I volti non cambiano più**: li hai approvati.
 
 Le scelte sono in `docs/decisioni-strato-3a.md`.

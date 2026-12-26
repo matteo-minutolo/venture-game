@@ -9,8 +9,14 @@ import { DataPackError } from './packError';
 import { ABILITIES, GESTURE_KINDS, NOTE_KINDS } from './types';
 import type { Ability, Cents, GestureKind, NoteKind, TraitId } from './types';
 
-export type LifeTheme = 'friends' | 'work' | 'rivals' | 'teachers' | 'home' | 'money' | 'leisure';
-export const LIFE_THEMES: readonly LifeTheme[] = ['friends', 'work', 'rivals', 'teachers', 'home', 'money', 'leisure'];
+/** The same as in the contract of families, and as closeness is told there; from there once the two are together. */
+export type ConditionId = 'tired' | 'ailment' | 'mild' | 'serious' | 'lastStretch';
+export type Closeness = 'cold' | 'distant' | 'close' | 'inLove';
+const CONDITIONS: readonly ConditionId[] = ['tired', 'ailment', 'mild', 'serious', 'lastStretch'];
+const CLOSENESS: readonly Closeness[] = ['cold', 'distant', 'close', 'inLove'];
+
+export type LifeTheme = 'friends' | 'work' | 'rivals' | 'teachers' | 'home' | 'money' | 'leisure' | 'family';
+export const LIFE_THEMES: readonly LifeTheme[] = ['friends', 'work', 'rivals', 'teachers', 'home', 'money', 'leisure', 'family'];
 
 /** Whom a card is about: somebody alive, never with a real name. */
 export type LifeWho =
@@ -28,10 +34,16 @@ export type LifeWho =
    * shares where the player leads; one with shares of a private company of which the player has some too, and the same of
    * the family of a dead shareholder or leader of it, from whom they come.
    */
-  | 'employee' | 'colleague' | 'boss' | 'director' | 'investor' | 'partner' | 'heir';
+  | 'employee' | 'colleague' | 'boss' | 'director' | 'investor' | 'partner' | 'heir'
+  /**
+   * Of the family of the player, by birth, adoption or marriage: who they court, or are married to; a child of theirs who is not of age, the only
+   * minor a card may be about; and, of age, a child, who has married one, a grandchild.
+   */
+  | 'courted' | 'spouse' | 'child' | 'grownChild' | 'childInLaw' | 'grandchild';
 export const WITH_COMPANY: readonly LifeWho[] = ['employee', 'colleague', 'boss', 'director', 'investor', 'partner', 'heir'];
+export const FAMILY_WHO: readonly LifeWho[] = ['courted', 'spouse', 'child', 'grownChild', 'childInLaw', 'grandchild'];
 export const LIFE_WHO: readonly LifeWho[] = [
-  'friend', 'rival', 'mentor', 'pupil', 'contact', 'oldContact', 'mentorToBe', 'pupilToBe', 'parent', 'formerColleague', ...WITH_COMPANY,
+  'friend', 'rival', 'mentor', 'pupil', 'contact', 'oldContact', 'mentorToBe', 'pupilToBe', 'parent', 'formerColleague', ...WITH_COMPANY, ...FAMILY_WHO,
 ];
 
 /** What must be true besides, so that the card says nothing false. */
@@ -52,9 +64,18 @@ export type LifeNeed =
    */
   | 'theyCouldNeed' | 'theyAreNoHead' | 'theyAreNewToFinance'
   /** Of the company in common: at least one more person has shares of it; of the one that the player leads, that it is more than an idea, and has somebody to sell to. */
-  | 'thirdPartner' | 'hasCustomers';
+  | 'thirdPartner' | 'hasCustomers'
+  /** Of the player: they are married; they court somebody; besides who the card is about and who they are married to, another relative of theirs, of age, is alive. */
+  | 'wed' | 'courts' | 'otherKin'
+  /** Of a child who is not of age: they live with the player, and are at no school abroad; so does another child of the player's, neither of them too small to talk. */
+  | 'theyLiveHere' | 'twoAtHome'
+  /** Of a relative of age: they are not married; they have a post in the company that the player leads, `{azienda}`. */
+  | 'theyAreNotWed' | 'theyWorkForMe';
+/** Those of them that the family alone answers. */
+export const FAMILY_NEEDS: readonly LifeNeed[] = ['wed', 'courts', 'otherKin', 'theyLiveHere', 'twoAtHome', 'theyAreNotWed', 'theyWorkForMe'];
 export const LIFE_NEEDS: readonly LifeNeed[] = [
   'leads', 'team', 'post', 'noPost', 'livesSimply', 'notRich', 'holds', 'works', 'holdsOthers', 'rival', 'noMentor', 'noPupil', 'roomForTrait', 'tired', 'theyAreIdle', 'theyArePoorer', 'knownForYears', 'neverTalked', 'theyCouldNeed', 'theyAreNoHead', 'theyAreNewToFinance', 'thirdPartner', 'hasCustomers',
+  ...FAMILY_NEEDS,
 ];
 
 /** A sum by how much it weighs on the player: a present; a holiday; what one thinks over for a week. */
@@ -84,7 +105,11 @@ export type LifeEffect =
   /** The player gets to know somebody new. */
   | { k: 'meets'; who: 'leader' | 'investor' | 'executive' }
   /** This part of the distance from what the player may reach, closed; `theirs`: in what the other teaches the player, or else is best at, for all the player can tell. */
-  | { k: 'learn'; ability: Ability | 'theirs'; part: number };
+  | { k: 'learn'; ability: Ability | 'theirs'; part: number }
+  /** How close the player and who they court, or are married to, are: of them there is this and never `opinion`. */
+  | { k: 'warmth'; delta: number }
+  /** What forms the character of a child: nothing if they have it, its opposite, or no room; so the words tell what the child does, and never that it has. */
+  | { k: 'childTrait'; trait: TraitId };
 
 export interface LifeOption {
   /** Seen only by a player with this trait. */
@@ -109,6 +134,16 @@ export interface LifeCardDef {
   theirAge?: [number, number];
   /** And how many stars of fame they have. */
   theirFame?: [number, number];
+  /** How old the child is who it is about; needed for a `child`, and for nobody else. */
+  childAge?: [number, number];
+  /** How close the player and who they court or are married to are, in the words the player is told it in. */
+  closeness?: Closeness[];
+  /**
+   * What the player, or who it is about, is ill with. Without them a card about the family comes only where neither of the two is seriously ill: nobody is asked
+   * to dance in those months.
+   */
+  myCondition?: ConditionId[];
+  theirCondition?: ConditionId[];
   /** The fewest stars of fame of the player. */
   fame?: number;
   needs: LifeNeed[];
@@ -137,7 +172,7 @@ export type LifeCardTexts = Record<string, {
 export const OLDEST = 120;
 
 /** No effect is larger than this. */
-export const LIFE_BOUNDS = { opinion: 25, betrayal: 80, fame: 0.015, points: 20, months: 6, loanMonths: 24, learn: 0.04 } as const;
+export const LIFE_BOUNDS = { opinion: 25, betrayal: 80, fame: 0.015, points: 20, months: 6, loanMonths: 24, learn: 0.04, warmth: 20 } as const;
 
 const text = z.string().min(1);
 const upTo = (most: number) => z.number().min(-most).max(most).refine((x) => x !== 0, { error: 'does nothing' });
@@ -158,7 +193,10 @@ const effect: z.ZodType<LifeEffect> = z.discriminatedUnion('k', [
   z.strictObject({ k: z.literal('trait'), trait: z.enum(['disilluso', 'ispirato']) }),
   z.strictObject({ k: z.literal('meets'), who: z.enum(['leader', 'investor', 'executive']) }),
   z.strictObject({ k: z.literal('learn'), ability: z.enum([...ABILITIES, 'theirs']), part: z.number().positive().max(LIFE_BOUNDS.learn) }),
+  z.strictObject({ k: z.literal('warmth'), delta: z.int().min(-LIFE_BOUNDS.warmth).max(LIFE_BOUNDS.warmth).refine((x) => x !== 0, { error: 'does nothing' }) }),
+  z.strictObject({ k: z.literal('childTrait'), trait: text }),
 ]);
+const someOf = <K extends string>(all: readonly K[]) => z.array(z.enum(all)).min(1).refine((some) => new Set(some).size === some.length, { error: 'the same twice' }).optional();
 const cardSchema: z.ZodType<LifeCardDef> = z.strictObject({
   id: text,
   theme: z.enum(LIFE_THEMES),
@@ -167,6 +205,10 @@ const cardSchema: z.ZodType<LifeCardDef> = z.strictObject({
   opinion: z.tuple([z.int().min(-100), z.int().max(100)]).refine(ordered, { error: 'range minimum is above its maximum' }).optional(),
   theirAge: z.tuple([z.int().min(18), z.int().max(OLDEST)]).refine(ordered, { error: 'range minimum is above its maximum' }).optional(),
   theirFame: z.tuple([z.number().min(1).max(5), z.number().min(1).max(5)]).refine(ordered, { error: 'range minimum is above its maximum' }).optional(),
+  childAge: z.tuple([z.int().min(0), z.int().max(17)]).refine(ordered, { error: 'range minimum is above its maximum' }).optional(),
+  closeness: someOf(CLOSENESS),
+  myCondition: someOf(CONDITIONS),
+  theirCondition: someOf(CONDITIONS),
   fame: z.number().min(1).max(5).optional(),
   needs: z.array(z.enum(LIFE_NEEDS)),
   once: z.literal(true).optional(),
@@ -190,6 +232,8 @@ const isOnly = ({ who }: Pick<LifeCardDef, 'who'>, ...kinds: LifeWho[]) => who.l
 /** An opinion from which a friend is one, and at which a rival is: the rules of ties. */
 const FRIEND_FROM = 60, RIVAL_AT = -50;
 
+const isCouple = (def: Pick<LifeCardDef, 'who'>) => isOnly(def, 'courted', 'spouse');
+
 /** What the card says of a tie or of a trait would not be true, or there would be nobody to say it of. */
 function problemsOfOption(def: LifeCardDef, option: LifeOption, isPrudent: boolean): string[] {
   const problems: string[] = [];
@@ -210,6 +254,9 @@ function problemsOfOption(def: LifeCardDef, option: LifeOption, isPrudent: boole
   }
   if (def.who.length === 0 && all.some((e) => e.k === 'opinion' || e.k === 'tie' || (e.k === 'learn' && e.ability === 'theirs'))) problems.push('does something to nobody');
   for (const e of all) {
+    if (e.k === 'warmth' && !isCouple(def)) problems.push('brings the player closer to somebody they neither court nor are married to');
+    if (e.k === 'opinion' && def.who.some((one) => one === 'courted' || one === 'spouse')) problems.push('changes an opinion where there is a warmth');
+    if (e.k === 'childTrait' && !isOnly(def, 'child')) problems.push('forms the character of who is no child of the player');
     if ((e.k === 'money' || e.k === 'loan') && e.asked === true && (def.who.length === 0 || e.price !== undefined)) problems.push('gives what is asked to nobody, or at the price of a thing');
     if (e.k === 'trait' && !has(def, 'roomForTrait')) problems.push('gives a trait to who may have no more');
     if (e.k !== 'tie') continue;
@@ -235,8 +282,17 @@ function problemsOf(def: LifeCardDef): string[] {
   if (has(def, 'thirdPartner') && !isOnly(def, 'partner', 'heir')) problems.push('needs: a third partner where there are not two');
   if (has(def, 'hasCustomers') && !has(def, 'leads')) problems.push('needs: customers of a company that nobody leads');
   if (def.who.some((one) => WITH_COMPANY.includes(one)) && !isOnly(def, ...WITH_COMPANY)) problems.push('who: a company in common with some of them only');
+  if ((def.childAge !== undefined) !== def.who.includes('child') || (def.who.includes('child') && !isOnly(def, 'child'))) problems.push('childAge: says how old a child is where there is none, or not where there is one');
+  if (def.who.includes('child') && (def.theirAge !== undefined || def.theirFame !== undefined)) problems.push('who: asks of a child what is of the grown');
+  if ((def.closeness !== undefined && !isCouple(def)) || (def.theirCondition !== undefined && !isOnly(def, 'spouse', 'child'))) problems.push('who: asks of them what is known only of who lives with the player');
+  if ((has(def, 'theyLiveHere') || has(def, 'twoAtHome')) && !isOnly(def, 'child')) problems.push('needs: a child at home, about nobody who is one');
+  if (has(def, 'theyWorkForMe') && !has(def, 'leads')) problems.push('needs: somebody who works for the player, who leads nothing');
   return problems;
 }
+
+/** Whether it asks for what only the family can answer, or does something to it. */
+export const isOfFamily = ({ who, needs, myCondition, options }: LifeCardDef): boolean => who.some((one) => FAMILY_WHO.includes(one))
+  || needs.some((need) => FAMILY_NEEDS.includes(need)) || myCondition !== undefined || options.some((option) => effectsOf(option).some(({ k }) => k === 'warmth' || k === 'childTrait'));
 
 /** Whether `{azienda}` stands for a company. */
 export const hasCompany = (def: Pick<LifeCardDef, 'who' | 'needs'>): boolean => isOnly(def, ...WITH_COMPANY) || def.needs.includes('leads');
@@ -261,7 +317,8 @@ export function lifeProblems({ lifeEvents, traits, params: { bonds: { ties } } }
     ...problemsOfAll(lifeEvents),
     ...lifeEvents.flatMap(({ id, options }) => options.flatMap((option, i) => [
       ...(option.trait !== undefined && !isThere(option.trait, false) ? [`lifeEvents.${id}.options.${i}: asks for a trait nobody has`] : []),
-      ...effectsOf(option).flatMap((e) => (e.k === 'trait' && !isThere(e.trait, true) ? [`lifeEvents.${id}.options.${i}: gives a trait that life does not`] : [])),
+      ...effectsOf(option).flatMap((e) => (e.k === 'trait' && !isThere(e.trait, true) ? [`lifeEvents.${id}.options.${i}: gives a trait that life does not`]
+        : e.k === 'childTrait' && !isThere(e.trait, false) ? [`lifeEvents.${id}.options.${i}: forms a trait nobody has`] : [])),
     ])),
     ...(ties.friendFrom !== FRIEND_FROM || ties.rivalAt !== RIVAL_AT ? [`params.bonds.ties: the cards are written for friends from ${FRIEND_FROM} and rivals at ${RIVAL_AT}`] : []),
   ];

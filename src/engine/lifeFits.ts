@@ -9,7 +9,7 @@ import { companiesOf, holdersOf } from './captable';
 import { fameOf, fameStars } from './fame';
 import { abilityView, estimate, publicNetWorth } from './knowledge';
 import { balance } from './ledger';
-import { OLDEST, WITH_COMPANY } from './lifeCatalogue';
+import { OLDEST, WITH_COMPANY, isOfFamily } from './lifeCatalogue';
 import type { LifeCardDef, LifeNeed, LifeWho } from './lifeCatalogue';
 import { EXEC_AREAS, operativePayM, salaryFor } from './pay';
 import { ADULT_AGE, age } from './people';
@@ -169,6 +169,8 @@ function isKind(w: World, who: LifeWho, id: Id, companyId: Id | null): boolean {
       return !c.listed && (c.shares[player] ?? 0) > 0 && (c.shares[id] ?? 0) > 0;
     case 'heir':
       return !c.listed && (c.shares[player] ?? 0) > 0 && (c.shares[id] ?? 0) > 0 && hasInherited(w, id, c.id);
+    default:
+      return false;
   }
 }
 
@@ -337,6 +339,8 @@ const isWithin = (x: number, range: readonly [number, number] | undefined) => ra
 
 /** Whom, and which company, the card may be about today; empty if it may not come. One that is about nobody has a single entry, of nobody. */
 export function subjectsOf(w: World, def: LifeCardDef): Subject[] {
+  // The world does not keep yet what they ask of a family.
+  if (isOfFamily(def)) return [];
   const player = w.playerId!;
   if (!isWithin(yearsOf(w, player), def.age) || starsOf(w, player) < (def.fame ?? 1)) return [];
   if (!def.needs.every((need) => isTrueOfPlayer(w, need)) || !givesWhatItMay(w, def)) return [];

@@ -93,7 +93,7 @@ Ho fatto giocare al computer 30 partite per ogni caso, 20 per lo sconosciuto con
 | Lavorare senza investire | 2,2 volte |
 | Investire con prudenza | 1,3 volte |
 
-**Gli investitori.** Uno adatto dice di sì mai con un'idea da una stella, 15 volte su 100 con due, 55 con tre, 70 con quattro, 80 con cinque.
+**Gli investitori.** Con un'idea da una stella un investitore adatto non dice mai di sì. Con due stelle lo dice 15 volte su 100, con tre 55, con quattro 70, con cinque 80.
 
 **I trucchi.** Con aziende fondate che non crescono, nel caso peggiore si arriva a 1,46 volte i soldi messi: il limite che mi ero dato è 1,5.
 
@@ -120,7 +120,7 @@ Ho fatto giocare al computer 30 partite per ogni caso, 20 per lo sconosciuto con
 
 ## Una domanda per te
 
-- **Quanto deve rendere fondare, rispetto a investire e a lavorare?** Oggi, nella partita di mezzo, a chi non è famoso rende meno che lavorare: chi fonda da sconosciuto di solito ci perde. Chi è famoso può arricchirsi molto, ma quasi solo sulla carta. Ti va bene così, o fondare deve premiare di più chi parte da zero?
+- **Quanto deve rendere fondare, rispetto a investire e a lavorare?** Oggi chi fonda da sconosciuto di solito ci perde, e gli conviene di più lavorare. Per chi è bravo la misura è incerta. Chi è famoso può arricchirsi molto, ma quasi solo sulla carta. Ti va bene così, o fondare deve premiare di più chi parte da zero?
 
 ## Difetti minori lasciati aperti
 

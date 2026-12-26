@@ -1,0 +1,11 @@
+{
+  "check": {
+    "parts": [
+      "lint",
+      "typecheck",
+      "unit",
+      "e2e"
+    ],
+    "repeat": 1
+  }
+}

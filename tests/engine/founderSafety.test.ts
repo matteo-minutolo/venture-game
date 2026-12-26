@@ -11,6 +11,7 @@ import { balance, transfer } from '../../src/engine/ledger';
 import { applyCommand } from '../../src/engine/player';
 import { powerBlock, warnOfCash } from '../../src/engine/mandate';
 import { proposalBlock } from '../../src/engine/proposals';
+import { stepRedDay } from '../../src/engine/red';
 import { commit, maybeProposeRound, openDecidedRound, openRound, proRataOf, stepRoundsDay } from '../../src/engine/rounds';
 import { deserialize, serialize } from '../../src/engine/save';
 import { appointCeo } from '../../src/engine/team';
@@ -251,6 +252,16 @@ describe('the money of a company that somebody else leads for its founder', () =
     warnOfCash(w, c);
     expect(told()[0]!.data).toEqual({ delegated: 1, founder: 1, yourVote: 1, nobody: 1 });
     expect(workToday(w).companies).toEqual([{ companyId: c.id, companyName: c.name, delegated: true, founder: true, yourVote: true, nobody: true }]);
+  });
+
+  it('below zero on the same day is told once, as that', () => {
+    const { w, c } = led(5);
+    warnOfCash(w, c);
+    setCash(w, c.id, -5_000_00);
+    stepRedDay(w);
+    const { companies } = workToday(w);
+    expect(companies).toHaveLength(1);
+    expect(companies[0]!.red).toBeDefined();
   });
 
   it('is told to who has more than half or a seat, and to nobody else', () => {

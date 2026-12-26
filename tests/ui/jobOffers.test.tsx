@@ -577,7 +577,7 @@ describe('what is told while the days pass', () => {
   test('a company they lead that is short of cash is told, and leads there', async () => {
     const w = await play();
     await tick(w, false, [{ kind: 'shortOfCash', companies: [{ companyId: 20, companyName: 'Alfa', delegated: false }] }], HEADER);
-    expect(told()[0]).toContain('Alfa ha soldi per meno di sei mesi, e hai deciso tu');
+    expect(told()[0]).toContain('Alfa ha soldi per meno di sei mesi, e non cercherà capitale da sola');
     fireEvent.click(screen.getByRole('link', { name: 'Vai all’azienda' }));
     expect(useStore.getState()).toMatchObject({ screen: 'company', params: { companyId: 20 } });
     expect(told()).toEqual([]);
@@ -594,7 +594,7 @@ describe('what is told while the days pass', () => {
     const w = await play();
     await tick(w, false, [{ kind: 'shortOfCash', companies: [{ companyId: 20, companyName: 'Alfa', ...what }] }], HEADER);
     expect(told()[0]).toContain(`${words} Finché è piccola, e hai più di metà delle azioni, puoi metterne altri tu dalla sua pagina.`);
-    expect(told()[0]).not.toContain('hai deciso tu');
+    expect(told()[0]).not.toContain('pensaci adesso');
   });
 
   test('a yes and a company short of cash stop time too, and are named together', async () => {

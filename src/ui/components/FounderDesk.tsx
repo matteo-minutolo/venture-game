@@ -3,7 +3,7 @@ import { useState } from 'react';
 import type { CompanyRow, CompanyView, FoundedView } from '../../engine/viewTypes';
 import { fmtEstimate, fmtShares, fmtStake } from '../../i18n/format';
 import { founding } from '../../i18n/founding';
-import { fill } from '../../i18n/it';
+import { fill, it } from '../../i18n/it';
 import type { LayeredLogo } from '../../logos/v2/model';
 import { useStore } from '../store';
 import { redText } from '../workWords';
@@ -50,10 +50,10 @@ export function ChangeLogo({ row }: { row: CompanyRow }) {
 }
 
 /** Nothing where there is nothing to say: no shares are kept, no money may be added, and it is not theirs to close. */
-export function FounderDesk({ row, view, founded: { addMoney, close, closeAsks, pool } }: { row: CompanyRow; view: CompanyView; founded: FoundedView }) {
+export function FounderDesk({ row, view, founded: { addMoney, close, closeAsks, closeBlock, pool } }: { row: CompanyRow; view: CompanyView; founded: FoundedView }) {
   const tellDone = useStore((s) => s.tellDone);
   const { red, cash } = view;
-  if (pool.shares === 0 && close === null && addMoney === undefined && red === undefined) return null;
+  if (pool.shares === 0 && close === null && addMoney === undefined && red === undefined && closeBlock === undefined) return null;
   const words = { company: row.name };
   // All theirs: what is in the cash comes back to them, and to nobody else.
   const isEmpty = cash !== null && cash.high <= 0;
@@ -66,6 +66,7 @@ export function FounderDesk({ row, view, founded: { addMoney, close, closeAsks, 
           <p className="quiet num">{fill(t.pool, { shares: fmtShares(pool.shares), part: fmtStake(pool.stake) })}</p>
         )}
         {addMoney !== undefined && <AddMoney view={view} terms={addMoney} />}
+        {close === null && closeBlock !== undefined && <p className="quiet">{it.errors[closeBlock]}</p>}
         {close === 'vote' && <p className="quiet">{t.closeVote} {closeAsks === undefined ? founding.closing : founding.closingAsks[closeAsks]}</p>}
         {close === 'now' && (
           <div className="founder-close">

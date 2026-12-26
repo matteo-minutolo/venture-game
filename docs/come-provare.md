@@ -44,7 +44,7 @@ Fonda una seconda azienda e al terzo passo scegli una persona invece di «Tu». 
 ### 5. Chiudila
 
 - **Se è tutta tua**, in **La tua azienda** premi **Chiudi l'azienda**. Prima di confermare leggi quanti soldi tornano a te.
-- **Se ci sono altri soci**, sotto **Proponi** scegli **Liquidazione** e poi vota «Favorevole». Chi ha ricevuto le azioni in regalo non può impedirtelo. Chi le ha comprate dice di sì se riprende quanto ha pagato, o se i soldi stanno per finire: nella scheda del voto leggi quanto ha pagato ognuno e quanto riavrebbe. Se passa, l'azienda chiude il giorno dopo.
+- **Se ci sono altri soci**, sotto **Proponi** scegli **Liquidazione** e poi vota «Favorevole». Chi ha ricevuto le azioni in regalo non può impedirtelo. Chi le ha comprate dice di sì se riprende quanto ha pagato, o se i soldi stanno per finire: nella scheda del voto leggi quanto ha pagato ognuno e quanto riavrebbe. Se passa, l'azienda chiude il giorno dopo. Finché c'è un aumento di capitale in corso non si può chiudere: la pagina lo dice.
 
 Dimmi soprattutto:
 

@@ -13,6 +13,9 @@ import { COMPANY_FROM_INSIDE } from './samples/company';
 import { ITEM_FOR_CHAIR } from './samples/motion';
 import { COMPANY_AS_FINANCE, COMPANY_LED } from './samples/mandate';
 
+// One of them draws the page once for each reason.
+vi.setConfig({ testTimeout: 30_000 });
+
 const initial = useStore.getState();
 beforeEach(() => giveSize(400));
 afterEach(() => {

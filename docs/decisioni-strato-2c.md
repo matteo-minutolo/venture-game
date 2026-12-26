@@ -26,7 +26,11 @@ Che cosa provare è in `docs/come-provare.md`.
 - **Gli investitori entrano solo se l'idea convince.** Se oggi non verrebbe nessuno, la pagina lo dice prima che tu chieda. Nel primo mese non viene mai nessuno: si aspetta.
 - **Finché l'azienda ha soldi per sei mesi o più, gli investitori non ti ascoltano.** Poi mettono quello che manca, contando la cassa che c'è. Così non si accumulano soldi che non servono. [R151]
 - **Il tempo si ferma se l'azienda ha soldi per meno di sei mesi**, anche quando la guida un altro. In quel caso te lo dice una volta, ogni volta che ci arriva. [R145]
-- **Se nessuno mette altri soldi, l'azienda fallisce** e perdi quello che ci hai messo.
+- **Il prezzo di un aumento è quello che confermi.** Se il giorno dopo nessuno pagherebbe più quel prezzo, l'aumento non si apre e le notizie dicono perché. Non si apre mai a un prezzo più basso. [R154]
+- **La scheda del voto dice che cosa perdi**: il prezzo, la parte che va a chi investe, la tua parte dopo, e se non hai più la maggioranza. [R154]
+- **Un'azienda che fondi non chiede capitale da sola** finché non lo decidi tu, con la casella sotto **Chiedi capitale**. [R154]
+- **Quando la cassa va sotto zero il tempo si ferma.** L'avviso dice quanto manca e in che giorno l'azienda fallisce. [R154]
+- **Se nessuno mette altri soldi, l'azienda fallisce**: il tempo si ferma e leggi quanto hai perso. Vale anche se la guida un altro. [R154]
 
 ### Chi comanda
 
@@ -39,6 +43,7 @@ Che cosa provare è in `docs/come-provare.md`.
 - **Se ci sono altri soci serve un voto.** Vale per tutte le aziende, anche per quelle che non hai fondato: oltre ai due terzi dei voti serve il sì di chi ha più di metà delle azioni degli altri. I tuoi parenti e le tue altre aziende non contano come «altri». [D5]
 - **Nelle aziende che hai fondato conta solo chi ha pagato le sue azioni.** Le quote regalate a chi guida o ai dirigenti votano, ma non ti bloccano. [R144]
 - **Gli investitori dicono di sì in due casi**: se riprendono almeno quanto hanno pagato, o se i soldi rimasti bastano per meno di tre mesi. In ogni caso dicono di no se tu ti riprendi più di quanto ci hai messo. [R144]
+- **Non si chiude un'azienda mentre raccoglie capitale**, e non si raccoglie capitale mentre si vota se chiuderla. Altrimenti chi ha appena pagato vedrebbe i suoi soldi divisi fra tutti. [R156]
 - **Se un aumento costa meno della tua stima, puoi comprare solo la tua parte.** Vale per te, i tuoi parenti e le tue altre aziende. Così la parte degli altri non scende a poco prezzo. [R147]
 - **Chi ha pagato in un aumento non ti rivende le azioni a meno**, finché l'azienda è piccola. La finestra di acquisto te lo dice prima. [R144]
 

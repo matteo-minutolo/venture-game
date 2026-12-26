@@ -150,6 +150,8 @@
 }
 
 .mandate-form .action-form > .primary {
+  /* In the middle of a page that scrolls, it would cover the figures above it. */
+  position: static;
   justify-self: start;
   width: auto;
   min-width: 172px;

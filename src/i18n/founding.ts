@@ -114,7 +114,7 @@ export const founding = {
   failed: {
     founded: '{company}, che hai fondato tu, ha finito i soldi ed è fallita.',
     most: '{company}, che era in gran parte tua, ha finito i soldi ed è fallita.',
-    lost: 'Hai perso i {amount} che ci avevi messo.',
+    lost: 'Hai perso {amount}, quello che ti erano costate le tue azioni.',
   },
   /** On the page of one that is no more. */
   ended: {

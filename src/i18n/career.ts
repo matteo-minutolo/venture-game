@@ -337,7 +337,7 @@ const jobs = {
       refusedPlain: '{company} ha detto di no alla tua candidatura.',
     },
     overload: 'Hai troppi impegni: nei tuoi incarichi operativi ora rendi circa {part} di quanto potresti.',
-    shortOfCash: '{company} ha soldi per meno di sei mesi, e hai deciso tu che non cerca capitale da sola: pensaci adesso.',
+    shortOfCash: '{company} ha soldi per meno di sei mesi, e non cercherà capitale da sola: pensaci adesso.',
     shortOfCashAlone: '{company} ha soldi per meno di sei mesi: cercherà capitale da sola, ma puoi pensarci tu.',
   },
 } as const;

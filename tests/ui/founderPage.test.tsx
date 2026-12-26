@@ -16,6 +16,7 @@ import { answerAll, fakeClient, round, RULES, settle } from './helpers';
 import { CAREER } from './samples/career';
 import { COMPANY_FOUNDED, COMPANY_FOUNDED_LONG_AGO, COMPANY_FOUNDED_WITH_OTHERS, MARKS_WITH_LOGOS, PLAYER_LOGO, UNREADABLE_LOGO } from './samples/founded';
 import { FOUNDING, LEADERS, moneyMonths } from './samples/founding';
+import { ITEM_FOR_CHAIR } from './samples/motion';
 
 vi.setConfig({ testTimeout: 30_000 });
 // The editor and the drawings are loaded when they are needed.
@@ -222,6 +223,26 @@ describe('what a founder reads on the page', () => {
     await open({ ...own, founded: { ...own.founded!, addMoney: { pricePerShare: 30, burnM: 0, costsAhead: [], cash: 0, block } } });
     expect(screen.getByTestId('founder-desk').textContent).toContain(words);
     expect(screen.queryByRole('button', { name: 'Metti altri soldi tuoi' })).toBeNull();
+  });
+
+  test('money that ends a vote on new capital says that it does', async () => {
+    const vote = { ...ITEM_FOR_CHAIR, kind: 'capitalIncrease' as const, status: 'open' as const, waitsForMeeting: false };
+    const { asked } = await open({ ...own, openMotions: [vote] });
+    const desk = screen.getByTestId('founder-desk');
+    fireEvent.click(within(desk).getByRole('button', { name: 'Metti altri soldi tuoi' }));
+    fireEvent.change(within(desk).getByLabelText('Quanto ci metti ancora'), { target: { value: '30.000' } });
+    fireEvent.click(within(desk).getByRole('button', { name: 'Mettili' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Conferma' }));
+    await settle();
+    expect(within(desk).getByRole('status').textContent).not.toContain('ritirata');
+    await answerAll(asked, { company: { ...own, openMotions: [] }, rules: RULES });
+    expect(within(desk).getByRole('status').textContent).toContain('la richiesta di nuovo capitale su cui si votava è ritirata.');
+  });
+
+  test('while new capital is being raised it cannot be closed, and says why', async () => {
+    await open({ ...own, founded: { ...own.founded!, close: null, closeBlock: 'raising' } });
+    expect(screen.getByTestId('founder-desk').textContent).toContain('finché non finisce, l’azienda non si può chiudere.');
+    expect(screen.queryByRole('button', { name: 'Chiudi l’azienda' })).toBeNull();
   });
 
   test('where nobody else would put money in it, it points to their own', async () => {

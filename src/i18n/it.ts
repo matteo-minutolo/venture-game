@@ -196,7 +196,7 @@ const newsText: Record<NewsKind, { plain: string; withAmount?: string }> = {
   jobOfferClosed: { plain: 'L’offerta di lavoro di {company} non è più valida.' },
   applicationAnswered: { plain: '{company} risponde alla tua candidatura.' },
   postLost: { plain: 'Non hai più il tuo incarico in {company}.' },
-  shortOfCash: { plain: '{company} ha soldi per meno di sei mesi, e hai deciso tu che non cerca capitale da sola.' },
+  shortOfCash: { plain: '{company} ha soldi per meno di sei mesi, e non cercherà capitale da sola.' },
   purchaseEnded: { plain: '{company} ha chiuso la trattativa per comprare {target}.' },
   setbackOpened: { plain: 'Un imprevisto in {company}.' },
   setbackSettled: { plain: 'Si chiude un imprevisto in {company}.' },
@@ -1857,6 +1857,7 @@ export const it = {
     notOpened: {
       nobody: '{company} voleva raccogliere nuovo capitale, ma oggi nessun investitore ne metterebbe: potrà riprovare fra tre mesi.',
       less: '{company} non apre l’aumento di capitale: oggi gli investitori metterebbero meno di quanto era stato deciso. Puoi chiederne subito uno più piccolo.',
+      closing: '{company} non apre l’aumento di capitale: i soci stanno votando se chiudere l’azienda.',
       price: '{company} non apre l’aumento di capitale: oggi gli investitori non pagherebbero più il prezzo deciso. Puoi chiederlo subito a un altro prezzo.',
       shares: '{company} non apre l’aumento di capitale: nel frattempo il numero delle azioni è cambiato, e chi investe avrebbe avuto una parte diversa. Puoi chiederlo di nuovo.',
     },

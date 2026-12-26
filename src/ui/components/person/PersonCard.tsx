@@ -17,6 +17,7 @@ import { PersonLink } from '../PersonLink';
 import { RealPersonNote } from '../RealNames';
 import { PastRoles, roleText } from '../RoleList';
 import { FamilyMark } from './FamilyMark';
+import { OpinionPanel } from './Opinion';
 import { Life } from './Life';
 import { PersonFace } from './Portrait';
 import { TraitsPanel } from './Traits';
@@ -192,6 +193,7 @@ export function PersonCard({ person, reach = 'world', note, children }: Props) {
           <Life lines={person.life} isMine={isPlayer} toldFrom={person.toldFrom} />
         </div>
         <div>
+          <OpinionPanel person={person} />
           <Relatives person={person} />
           {alive && (isPlayer || person.realName !== 'whole') && <TraitsPanel person={person} reach={reach} />}
           {abilities.length > 0 && (

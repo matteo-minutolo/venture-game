@@ -1,7 +1,8 @@
 /** The words of relations: ties, reasons of an opinion, what the player may ask of somebody. */
 import type { GestureKind, NoteKind, Tie } from '../engine/types';
-import type { NewsView, OpinionView, PeopleGroup } from '../engine/viewTypes';
-import { fill } from './it';
+import type { NewsView, OpinionView, PeopleGroup, PeopleSort } from '../engine/viewTypes';
+import { fmtMoney } from './format';
+import { fill, it } from './it';
 
 /** What somebody is to the player; `{o|a}` by their sex. */
 const ties: Record<Tie | 'relative' | 'partnerInBusiness', { m: string; f: string }> = {
@@ -28,26 +29,105 @@ export const gestures: Record<GestureKind, string> = {
 
 /** Money lent, on the card of who has it and in Carriera; `{date}` is when it is due. */
 export const owes = {
-  by: 'Ti deve {sum} entro il {date}.', named: '{name} ti deve {sum} entro il {date}.', nobody: 'Ti devono {sum} entro il {date}.',
+  title: 'Soldi che hai prestato', by: 'Ti deve {sum} entro il {date}.', sum: '{sum} entro il {date}', somebody: 'Un prestito',
   help: 'Non è contato nel tuo patrimonio: potrebbe non tornare.',
+};
+
+/** What takes the attention of the player in their life. */
+export const busy = {
+  card: '{points} punti fino al {date}: «{title}».', person: '{points} punti fino al {date}: {name}.', plain: '{points} punti fino al {date}: la tua vita.',
 };
 
 export const groups: Record<PeopleGroup, string> = {
   all: 'Tutti', friends: 'Amici', rivals: 'Rivali', mentors: 'Mentore e allievi', colleagues: 'Colleghi', contacts: 'Conoscenti', family: 'Famiglia',
 };
 
-const tieNews: Record<Tie, { made: string; ended: string; died: string }> = {
+/** `learnt`: there was nothing left to teach. */
+const tieNews: Record<Tie, { made: string; ended: string; died: string; learnt?: string }> = {
   friend: { made: 'Tu e {name} ora siete amici.', ended: 'Tu e {name} non siete più amici.', died: 'Hai perso {name}, che ti era {amico|amica}.' },
   rival: { made: 'Fra te e {name} ora c’è rivalità.', ended: 'La rivalità con {name} è finita.', died: '{name} non c’è più, e con {lui|lei} finisce una vecchia rivalità.' },
-  mentor: { made: '{name} ora ti fa da mentore.', ended: '{name} non ti fa più da mentore.', died: 'Hai perso {name}, che ti faceva da mentore.' },
-  pupil: { made: '{name} ora impara da te.', ended: '{name} non impara più da te.', died: 'Hai perso {name}, che imparava da te.' },
+  mentor: { made: '{name} ora ti fa da mentore.', ended: '{name} non ti fa più da mentore.', learnt: '{name} ti ha insegnato tutto quello che poteva: non ti fa più da mentore.', died: 'Hai perso {name}, che ti faceva da mentore.' },
+  pupil: { made: '{name} ora impara da te.', ended: '{name} non impara più da te.', learnt: '{name} ha imparato da te tutto quello che poteva.', died: 'Hai perso {name}, che imparava da te.' },
 };
 
 /** A tie made or ended, for the news and for the story of a life; null for what has no words, or for somebody not even remembered. */
 export function tieText({ kind, about, data }: NewsView): string | null {
   if (kind !== 'tieChanged' || about == null || !Object.hasOwn(tieNews, String(data.tie))) return null;
   const words = tieNews[data.tie as Tie];
-  const line = data.how === 'made' ? words.made : data.why === 'died' ? words.died : words.ended;
+  const line = data.how === 'made' ? words.made : data.why === 'died' ? words.died : (data.why === 'learnt' ? words.learnt : undefined) ?? words.ended;
   const bySex = line.replace(/\{([^{}|]+)\|([^{}|]+)\}/g, (_, him: string, her: string) => (about.sex === 'f' ? her : him));
   return fill(bySex, { name: `${about.firstName} ${about.lastName}` });
 }
+
+/** What somebody has answered to what the player asked of them; `{via}` is who was to introduce them. */
+const answers: Record<GestureKind, { yes: string; no: string }> = {
+  time: { yes: 'Hai passato del tempo con {name}.', no: '{name} non ha voluto passare del tempo con te.' },
+  peace: { yes: 'Tu e {name} avete fatto pace.', no: '{name} non vuole fare pace.' },
+  mentor: { yes: '{name} accetta di insegnarti. Materia: {ability}.', no: '{name} non accetta di insegnarti. Materia: {ability}.' },
+  introduction: { yes: 'Grazie a {via} hai conosciuto {name}.', no: '{via} non ha voluto presentarti {name}.' },
+};
+const spent = ' Hai speso {sum}.';
+
+/** The same for the news and for the card where it was asked; null for what has no words. */
+export function approachText({ kind, about, data }: NewsView): string | null {
+  if (kind !== 'approached' || about == null || !Object.hasOwn(answers, String(data.ask))) return null;
+  const line = answers[data.ask as GestureKind][data.result === 'yes' ? 'yes' : 'no'];
+  const ability = (it.career.ability as Record<string, string>)[String(data.ability)] ?? it.common.none;
+  const said = fill(line, { name: `${about.firstName} ${about.lastName}`, via: String(data.via ?? it.common.none), ability });
+  return Number(data.spent ?? 0) > 0 ? said + fill(spent, { sum: fmtMoney(Number(data.spent)) }) : said;
+}
+
+/** What they think of the player, on their card and in the list. */
+export const opinion = {
+  title: 'Che cosa pensa di te',
+  /** From the best to the worst. */
+  words: { fond: 'Ti vuole bene', well: 'Pensa bene di te', neutral: 'Non ha un’idea precisa di te', badly: 'Pensa male di te', hostile: 'Non ti sopporta' },
+  scale: 'Da −100 a 100: più è alto, più ti vuole bene.',
+  why: 'I motivi',
+  noReason: 'Vi conoscete, ma fra voi non è ancora successo niente.',
+  fades: 'Quello che è successo pesa sempre meno con il tempo.',
+  since: 'dal {date}',
+  teaches: 'Ti insegna {ability}.',
+  learns: 'Impara da te {ability}.',
+  never: 'Non vi conoscete ancora.',
+  can: 'Che cosa puoi fare',
+  /** After what the answer may be. */
+  likely: { likely: 'Probabile sì', open: 'Può dire di no', risky: 'Probabile no' },
+  likelyHelp: 'È una stima: conta che cosa pensa di te.',
+  free: 'Non costa niente.',
+  cost: 'Se dice sì spendi {sum}.',
+  attentionOne: 'Prende {points} punti di attenzione per un mese.',
+  attention: 'Prende {points} punti di attenzione per {n} mesi.',
+  mentor: 'Chiedi di insegnarti {ability}',
+  via: 'Fatti presentare da {via}',
+  confirm: '{what}?',
+  confirmText: '{name} può dire di sì o di no.',
+  gone: 'Adesso non si può più chiedere.',
+  ask: 'Chiedi',
+  askName: 'Chiedi: {what}',
+};
+
+/** The page of whom the player knows. */
+export const people = {
+  title: 'Persone',
+  lead: 'Le persone che conosci, che cosa pensano di te e perché.',
+  group: 'Quali persone', sort: 'In ordine',
+  sorts: { opinion: 'Chi pensa meglio di te', name: 'Nome', known: 'Da quanto vi conoscete' } satisfies Record<PeopleSort, string>,
+  columns: { person: 'Persona', tie: 'Rapporto', opinion: 'Pensa di te', reason: 'Perché', met: 'Vi conoscete dal' },
+  noPost: 'Senza incarico', postAt: '{role} di {company}',
+  noReason: 'Non è ancora successo niente fra voi',
+  empty: {
+    all: 'Non conosci ancora nessuno. Le persone si conoscono lavorando insieme, sedendo nello stesso consiglio e facendo affari.',
+    friends: 'Non hai ancora amici. Un’amicizia nasce passando del tempo insieme con chi pensa bene di te, o da quello che ti succede.',
+    rivals: 'Non hai rivali.',
+    mentors: 'Nessuno ti insegna il mestiere, e nessuno lo impara da te. Puoi chiederlo dalla scheda di una persona che conosci.',
+    colleagues: 'Oggi non lavori con nessuno.',
+    contacts: 'Non hai conoscenti di famiglia.',
+    family: 'Non hai parenti conosciuti.',
+  } satisfies Record<PeopleGroup, string>,
+  /** In a game begun before characters. */
+  choose: 'In questa partita nessuno si fa un’idea di te finché non scegli il volto e il carattere del tuo personaggio.',
+};
+
+/** Before a choice that somebody will hold against the player. */
+export const willMind = '{name} se la prenderà con te.';

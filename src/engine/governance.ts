@@ -695,9 +695,21 @@ function waitsFor(w: World, c: Company, voterId: Id, isForPlayer: boolean): numb
   return isForPlayer ? Math.max(0, patience) : patience;
 }
 
-/** Whether the company has money for so few months that somebody would have it look for more: the careful sooner, the bold later. */
-export function needsMoney(w: World, c: Company, voterId: Id, isForPlayer: boolean): boolean {
-  return monthsOfCash(w, c) < w.pack.params.roundRunwayTriggerMonths * (1 - leverOf(w, voterId, 'risk', c.id, isForPlayer));
+/**
+ * Whether the company has money for so few months that somebody would have it look for more: the careful sooner, the bold later; and
+ * sooner if whoever asks for it is easy to follow.
+ */
+export function needsMoney(w: World, c: Company, voterId: Id, askedBy: Id | null | undefined): boolean {
+  const tilt = readinessFor(w, askedBy, c.id) - leverOf(w, voterId, 'risk', c.id, askedBy != null && askedBy === w.playerId);
+  return monthsOfCash(w, c) < w.pack.params.roundRunwayTriggerMonths * (1 + tilt);
+}
+
+/**
+ * How much more readily the others follow that person in what they ask of the company, as a part of what would do for anybody: less for who
+ * is hard to get on with. In place of what each of them thinks of the person, until they keep it in mind: 3C puts opinions here.
+ */
+export function readinessFor(w: World, askedBy: Id | null | undefined, companyId: Id): number {
+  return askedBy == null ? 0 : leverOf(w, askedBy, 'warmth', companyId);
 }
 
 /** Whether a company would be bought for the player: they lead the buyer, have shares of it or have asked for it. */
@@ -728,8 +740,7 @@ export function holderFavours(w: World, c: Company, m: Judged, holderId: Id): bo
       return offer >= aiEstimateValue(w, holderId, c.id) * (1 + attachment) * (1 + waitsFor(w, c, holderId, buysForPlayer(w, m)));
     }
     case 'capitalIncrease': {
-      const isPlayers = m.proposerId !== undefined && m.proposerId !== null && m.proposerId === w.playerId;
-      return needsMoney(w, c, holderId, isPlayers) && isFairPrice(w, c, m, holderId) && !(stake(w, c.id, holderId) > 0.5 && annualProfit(c) > 0);
+      return needsMoney(w, c, holderId, m.proposerId) && isFairPrice(w, c, m, holderId) && !(stake(w, c.id, holderId) > 0.5 && annualProfit(c) > 0);
     }
     case 'ipo':
     case 'dividend':

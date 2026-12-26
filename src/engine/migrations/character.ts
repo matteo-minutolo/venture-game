@@ -27,7 +27,7 @@ export const CHARACTER_FOR_OLD_GAMES = {
       product: 0.06,
       team: 0.06,
       attention: 0.1,
-      warmth: 1,
+      warmth: 0.15,
       fade: 1,
     },
     gainsMost: 2,

@@ -185,6 +185,46 @@ describe('in what they vote', () => {
     expect(impatient).toBeCloseTo(none, 9);
   });
 
+  describe('on what the player asks: the others follow more readily who is easy to get on with', () => {
+    const playedBy = (traits: string[]) => { const w = withPlayer('large'); w.persons[w.playerId!]!.traits = traits; return w; };
+
+    it('in new capital', () => {
+      const months = (traits: string[]) => {
+        const w = playedBy(traits);
+        const { c } = ledBy(NOBODY, {}, w);
+        const voter = mkPerson(w, { traits: [] }).id;
+        issueShares(w, c.id, voter, 100);
+        for (let i = 0; i < 6; i++) c.history.push({ day: w.day, revenue: 100_000_00, profit: -100_000_00, cash: 0, valuation: 0 });
+        transfer(w, c.id, WORLD, balance(w, c.id), 'costs');
+        let cash = 0;
+        const m = { kind: 'capitalIncrease', payload: { targetAmount: 1_000_000_00 }, proposerId: w.playerId } as const;
+        upTo(() => holderFavours(w, c, m, voter), () => { transfer(w, WORLD, c.id, 1_000_00, 'seed'); cash += 1_000_00; });
+        return cash / 100_000_00;
+      };
+      bothWays(three('accomodante', 'negoziatore', months), params.roundRunwayTriggerMonths * levers.warmth, 1);
+    });
+
+    it('in buying another company', () => {
+      /** The most on top of what the player thinks the shares are worth, in thousandths, to which a director says yes. */
+      const premium = (traits: string[]) => {
+        const w = playedBy(traits);
+        const { c } = ledBy(NOBODY, { stage: 'mature' }, w);
+        transfer(w, WORLD, c.id, 1_000_000_000_00, 'seed');
+        const { c: target } = ledBy(NOBODY, { stage: 'mature', costsM: 50_000_00 }, w);
+        const director = mkPerson(w, { traits: [] }).id;
+        mkBoard(w, c, [director, mkPerson(w).id, mkPerson(w).id]);
+        let asked = 200;
+        const vote = () => aiBoardVote(w, { id: 1, companyId: c.id, kind: 'acquire', payload: { targetId: target.id, premiumPermille: asked }, proposerId: w.playerId, votes: {}, backers: [] } as never, director);
+        upTo(() => vote() === 'yes', () => { asked += 1; });
+        return asked;
+      };
+      const [warm, cold, plain] = three('accomodante', 'negoziatore', premium);
+      expect(plain).toBeGreaterThan(201);
+      expect(cold).toBeLessThan(plain);
+      expect(warm).toBeGreaterThan(plain);
+    });
+  });
+
   it('a fund has no character', () => {
     const w = mkWorld(903);
     for (const lever of ['risk', 'patience'] as Lever[]) expect(leverOf(w, 99_999, lever, null)).toBe(0);
@@ -246,6 +286,14 @@ describe('in what they are paid, and in who goes', () => {
     // Who leads goes by what they are like themself, once.
     const own = (traits: string[]) => { const { w, c, boss } = ledBy(traits); return quitChanceM(w, c, boss.id, 0.12); };
     bothWays(three('ambizioso', 'appagato', own), 0.01 * levers.loyalty);
+  });
+
+  it('and with who is easy to work with', () => {
+    const { quitYearly } = params.team;
+    const chance = (traits: string[]) => { const { w, c } = ledBy(traits); return quitChanceM(w, c, mkPerson(w, { traits: [] }).id, quitYearly); };
+    for (const [cold, warm] of [['negoziatore', 'accomodante'], ['instancabile', 'conviviale'], ['avido', 'generoso'], ['schietto', 'diplomatico']] as const) {
+      bothWays(three(cold, warm, chance), (quitYearly / 12) * levers.warmth);
+    }
   });
 
   it('who leads sends away who does poorly later, or sooner', () => {

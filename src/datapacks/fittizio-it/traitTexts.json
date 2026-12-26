@@ -67,13 +67,13 @@
   },
   "generoso": {
     "name": { "m": "Generoso", "f": "Generosa" },
-    "good": "Si fa voler bene, e chiede poco per sé.",
+    "good": "Si fa voler bene: la sua squadra resta un po’ di più, e chiede poco per sé.",
     "bad": "Le aziende che guida spendono di più."
   },
   "avido": {
     "name": { "m": "Avido", "f": "Avida" },
     "good": "Le aziende che guida spendono meno.",
-    "bad": "Chiede di più per sé, e si fa voler bene di meno."
+    "bad": "Chiede di più per sé, la sua squadra resta un po’ meno, e gli altri soci dicono sì meno volentieri."
   },
   "diplomatico": {
     "name": { "m": "Diplomatico", "f": "Diplomatica" },
@@ -102,11 +102,11 @@
   "instancabile": {
     "name": { "m": "Instancabile", "f": "Instancabile" },
     "good": "Regge meglio tanti incarichi insieme.",
-    "bad": "Trascura le persone, che si affezionano meno."
+    "bad": "Trascura le persone: la sua squadra resta un po’ meno, e gli altri soci dicono sì meno volentieri."
   },
   "conviviale": {
     "name": { "m": "Conviviale", "f": "Conviviale" },
-    "good": "Fa amicizia facilmente.",
+    "good": "Fa amicizia: la sua squadra resta un po’ di più, e gli altri soci dicono sì più volentieri.",
     "bad": "Regge peggio tanti incarichi insieme."
   },
   "perfezionista": {
@@ -122,11 +122,11 @@
   "negoziatore": {
     "name": { "m": "Negoziatore", "f": "Negoziatrice" },
     "good": "Quando tratta un prezzo, ottiene di più.",
-    "bad": "Chi ci tratta se ne ricorda, e non volentieri."
+    "bad": "La sua squadra resta un po’ meno a lungo, e gli altri soci dicono sì meno volentieri."
   },
   "accomodante": {
     "name": { "m": "Accomodante", "f": "Accomodante" },
-    "good": "Mette subito le persone a loro agio.",
+    "good": "Mette le persone a loro agio: la sua squadra resta un po’ di più, e gli altri soci dicono sì più volentieri.",
     "bad": "Quando tratta un prezzo, ottiene di meno."
   },
   "accentratore": {

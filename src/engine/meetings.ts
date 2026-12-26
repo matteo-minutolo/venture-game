@@ -12,7 +12,7 @@ import { fameOf } from './fame';
 import { runwayMonths } from './financials';
 import { promisedPayM } from './founded';
 import {
-  addBacker, aiVote, deferItem, holderFavours, isCandidacy, isConflicted, isDecidingExit, isFairPrice, isInTrouble, needsMoney, openMotion, pendingMotions,
+  addBacker, aiVote, deferItem, holderFavours, isCandidacy, isConflicted, isDecidingExit, isFairPrice, isInTrouble, needsMoney, openMotion, readinessFor, pendingMotions,
   poorIsEnough,
 } from './governance';
 import { abilityStars, averagePersonStars } from './knowledge';
@@ -106,7 +106,7 @@ export function aiBoardVote(w: World, m: Motion, directorId: Id): 'yes' | 'no' |
       return answer(mid(abilityStars(w, directorId, c.ceoId, 'lead')) < board.poorCeoStars && poorIsEnough(w, c));
     case 'capitalIncrease':
       if (seat.holderId !== null) return answer(holderFavours(w, c, m, seat.holderId));
-      return answer(needsMoney(w, c, directorId, m.proposerId !== null && m.proposerId === player) && isFairPrice(w, c, m, directorId));
+      return answer(needsMoney(w, c, directorId, m.proposerId) && isFairPrice(w, c, m, directorId));
     case 'dividend':
       return seat.holderId === null ? 'yes' : answer(holderFavours(w, c, m, seat.holderId));
     // Matters of the shareholders: no board votes on them.
@@ -136,11 +136,12 @@ function canBeGenerous(w: World, c: Company): boolean {
   return !isInTrouble(w, c) && (annualProfit(c) > 0 || runwayMonths(w, c) >= w.pack.params.team.hireMinRunwayMonths);
 }
 
-/** Whether the offer the player has asked for can be made, and is not more than the director would ever pay on top of what they think the target goes for: the bold a little more. */
+/** Whether the offer the player has asked for can be made, and is not more than the director would ever pay on top of what they think the target goes for: the bold a little more, and any of them for somebody easy to follow. */
 function isGoodPurchase(w: World, m: Motion, directorId: Id): boolean {
   const { targetId, premiumPermille } = m.payload as { targetId: Id; premiumPermille: number };
   if (!canStillAsk(w, m.companyId, targetId, premiumPermille)) return false;
-  const most = aiEstimateValue(w, directorId, targetId) * (1 + w.pack.params.acquisitionPremium[1] * (1 + leverOf(w, directorId, 'risk', m.companyId, true)));
+  const tilt = leverOf(w, directorId, 'risk', m.companyId, true) + readinessFor(w, m.proposerId, m.companyId);
+  const most = aiEstimateValue(w, directorId, targetId) * (1 + w.pack.params.acquisitionPremium[1] * (1 + tilt));
   return askedPerShare(w, w.companies[targetId]!, premiumPermille) * w.companies[targetId]!.sharesOutstanding <= most;
 }
 

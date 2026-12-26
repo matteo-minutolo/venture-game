@@ -616,10 +616,12 @@ function retiresNow(w: World, personId: Id, newYear: boolean): boolean {
 
 /**
  * The chance that somebody at the top of the company goes this month of their own will, where `yearly` is the usual one in a year: by
- * character, and by that of who leads it, whose team stays with them or does not.
+ * character, and by that of who leads it, whose team stays with them or does not: with the loyal, and with who is easy to work with.
  */
 export function quitChanceM(w: World, c: Company, personId: Id, yearly: number): number {
-  const stays = leverOf(w, personId, 'loyalty', c.id) + (personId === c.ceoId ? 0 : leverOf(w, c.ceoId, 'loyalty', c.id));
+  // `warmth` stands in for what people think of who leads them, until they keep it in mind: 3C takes it from here and gives it to opinions.
+  const forLeader = personId === c.ceoId ? 0 : leverOf(w, c.ceoId, 'loyalty', c.id) + leverOf(w, c.ceoId, 'warmth', c.id);
+  const stays = leverOf(w, personId, 'loyalty', c.id) + forLeader;
   return (yearly / 12) * (1 - stays);
 }
 

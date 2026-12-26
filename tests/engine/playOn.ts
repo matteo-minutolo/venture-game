@@ -16,8 +16,8 @@ export interface AnyEngine {
 /** What each version has added to a world and to its player: left out, for it to be compared with one of before. */
 const ADDED: Record<number, { world: string[]; player: string[] }> = {
   9: { world: ['nextWorkId', 'setbacks'], player: ['jobOffers', 'applications', 'delegated'] },
-  // `worked` came while version 10 was not published yet, after its first save was taken.
-  11: { world: ['bonds'], player: ['knownTraits', 'worked'] },
+  10: { world: [], player: ['worked'] },
+  11: { world: ['bonds'], player: ['knownTraits'] },
   12: { world: [], player: ['lifeCards', 'lifeLast', 'favours', 'lifeLoans', 'lifeBusy'] },
 };
 
@@ -44,7 +44,7 @@ function fingerprintOf(version: number, w: World): string {
 }
 export const fingerprintOf8 = (w: World): string => fingerprintOf(8, w);
 export const fingerprintOf9 = (w: World): string => fingerprintOf(9, w);
-/** What versions 9 and 10 have of the world is the same; of founded companies the player has a record only once there is one. */
+/** Of founded companies, too, and of the posts they have ended, the player has a record only once there is one. */
 export const fingerprintOf10 = (w: World): string => fingerprintOf(10, w);
 
 export const fingerprintOf11 = (w: World): string => fingerprintOf(11, w);

@@ -28,10 +28,10 @@ const names = readdirSync(folder).filter((name) => /^v([1-9]|10)-/.test(name)).s
 const textOf = (name: string) => gunzipSync(readFileSync(new URL(name, folder))).toString('utf8');
 
 /**
- * Made with `scripts/make-old-save.ts … founder` by the engine of version 10, 9cf2829: its player leads a company they have founded,
+ * Made with `scripts/make-old-save.ts … founder` by the engine of version 10 as it was published, 3590ae1: its player leads a company they have founded,
  * with a logo and shares kept for its executives, has founded another that somebody else leads, and has closed a third.
  */
-const V10 = 'v10-9cf2829.vgsave';
+const V10 = 'v10-3590ae1.vgsave';
 
 /** Out of the world, as at the next tidying. */
 function gone(w: World, id: number): void {
@@ -85,14 +85,14 @@ describe(V10, () => {
     expect(Object.values(w.player!.founded!).map(({ id }) => w.companies[id]?.ceoId === w.playerId)).toEqual([true, false, false]);
   });
 
-  /** What the engine of version 10 makes of its own save, with a player who works and founds: taken with 9cf2829, with no reload and with one every 97 days. */
-  const EXPECTED = 'cc9079603ce7c99aae0c4d91ea109d4ebb60a4d92e88e057ac895ac7c51ba112';
+  /** What the engine of version 10 makes of its own save, with a player who works and founds: taken with 3590ae1, with no reload and with one every 97 days. */
+  const EXPECTED = '2d6d8a901faf2da7bb752f0eaa50b1477c038d2ea958edc1bf6ab81414590d73';
 
   it.each([null, 97])('goes on for 800 days as with its own engine, opened again every so many days: %s', (reloadEvery) => {
     const { w, answers } = playOn({ deserialize, serialize, advanceDays, applyCommand }, textOf(V10), 800, reloadEvery, undefined, founderMovesOf);
     expect(checkInvariants(w)).toEqual([]);
     expect(fingerprintOf10(w)).toBe(EXPECTED);
-    expect(answers).toMatchObject({ 'answerSetback ok': 1, 'answerJobOffer ok': 1, 'addOwnMoney ok': 4, 'setLogo ok': 2 });
+    expect(answers).toMatchObject({ 'answerSetback ok': 2, 'answerJobOffer ok': 1, 'addOwnMoney ok': 9, 'setLogo ok': 2 });
   }, 120_000);
 });
 

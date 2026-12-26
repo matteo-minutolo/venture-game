@@ -20,10 +20,10 @@ const names = readdirSync(folder).filter((name) => /^v\d+-/.test(name)).sort();
 const textOf = (name: string) => gunzipSync(readFileSync(new URL(name, folder))).toString('utf8');
 
 /**
- * Made with `scripts/make-old-save.ts … character` by the engine of version 11, 5ce8632, not published yet: its player has made their own character, has
+ * Made with `scripts/make-old-save.ts … character` by the engine of version 11, 217d397, not published yet: its player has made their own character, has
  * known two people of the family for years, follows a course after another, leads a company of theirs and has been changed by a failure.
  */
-const V11 = 'v11-5ce8632.vgsave';
+const V11 = 'v11-217d397.vgsave';
 
 /* eslint-disable @typescript-eslint/no-explicit-any -- old saves have no type */
 describe.each(names)('%s', (name) => {
@@ -57,14 +57,14 @@ describe(V11, () => {
     expect(Object.keys(w.bonds).length).toBeGreaterThan(0);
   });
 
-  /** What the engine of version 11 makes of its own save, with a player who works, founds and studies: taken with 5ce8632, with no reload and with one every 97 days. */
-  const EXPECTED = '955a6400efa06a95598a50102fb291ecef9ee28e7dd7d12c0a83651c136f163c';
+  /** What the engine of version 11 makes of its own save, with a player who works, founds and studies: taken with 217d397, with no reload and with one every 97 days. */
+  const EXPECTED = '8d2fa993bfa891126f2136d8fd0823f83dd51af8369e29f7202e715a8f8a1d49';
 
   it.each([null, 97])('goes on for 800 days as with its own engine, opened again every so many days: %s', (reloadEvery) => {
     const { w, answers } = playOn({ deserialize, serialize, advanceDays, applyCommand }, textOf(V11), 800, reloadEvery, undefined, characterMovesOf);
     expect(checkInvariants(w)).toEqual([]);
     expect(fingerprintOf11(w)).toBe(EXPECTED);
-    expect(answers).toMatchObject({ 'leaveCourse ok': 1, 'startCourse ok': 1, 'answerJobOffer ok': 2, 'answerSetback ok': 1 });
+    expect(answers).toMatchObject({ 'leaveCourse ok': 1, 'startCourse ok': 1, 'answerJobOffer ok': 3, 'answerSetback ok': 1 });
   }, 120_000);
 });
 

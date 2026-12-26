@@ -11,15 +11,15 @@
   },
   "prudente": {
     "name": { "m": "Prudente", "f": "Prudente" },
-    "good": "Corre meno rischi, ed è più forte in Finanza.",
-    "bad": "Rinuncia a occasioni che altri colgono, ed è più debole in Commerciale.",
-    "old": { "good": "Corre meno rischi.", "bad": "Rinuncia a occasioni che altri colgono." }
+    "good": "Quando un imprevisto va male perde meno, ed è più forte in Finanza.",
+    "bad": "Quando un imprevisto va bene guadagna meno, ed è più debole in Commerciale.",
+    "old": { "good": "Quando un imprevisto va male perde meno.", "bad": "Quando un imprevisto va bene guadagna meno." }
   },
   "temerario": {
     "name": { "m": "Temerario", "f": "Temeraria" },
-    "good": "Coglie anche le occasioni rischiose, ed è più forte in Commerciale.",
-    "bad": "Corre rischi che altri evitano, ed è più debole in Finanza.",
-    "old": { "good": "Coglie anche le occasioni rischiose.", "bad": "Corre rischi che altri evitano." }
+    "good": "Quando un imprevisto va bene guadagna di più, ed è più forte in Commerciale.",
+    "bad": "Quando un imprevisto va male perde di più, ed è più debole in Finanza.",
+    "old": { "good": "Quando un imprevisto va bene guadagna di più.", "bad": "Quando un imprevisto va male perde di più." }
   },
   "carismatico": {
     "name": { "m": "Carismatico", "f": "Carismatica" },
@@ -44,26 +44,26 @@
   "leale": {
     "name": { "m": "Leale", "f": "Leale" },
     "good": "Resta a lungo dove lavora, e la sua squadra resta a lungo.",
-    "bad": "Fatica a mandare via chi non rende, ed è più debole in Commerciale.",
+    "bad": "È più debole in Commerciale, e se non sei tu fatica a mandare via chi non rende.",
     "old": { "good": "Resta a lungo dove lavora, e la sua squadra resta a lungo.", "bad": "Fatica a mandare via chi non rende." }
   },
   "spregiudicato": {
     "name": { "m": "Spregiudicato", "f": "Spregiudicata" },
-    "good": "Manda via subito chi non rende, ed è più forte in Commerciale.",
+    "good": "È più forte in Commerciale, e se non sei tu manda via subito chi non rende.",
     "bad": "Se ne va appena trova di meglio, e la sua squadra si scioglie presto.",
     "old": { "good": "Manda via subito chi non rende.", "bad": "Se ne va appena trova di meglio, e la sua squadra si scioglie presto." }
   },
   "paziente": {
     "name": { "m": "Paziente", "f": "Paziente" },
-    "good": "Aspetta il prezzo giusto, ed è più forte in Operazioni.",
-    "bad": "A volte decide tardi, ed è più debole in Prodotto.",
-    "old": { "good": "Aspetta il prezzo giusto.", "bad": "A volte decide tardi." }
+    "good": "Tratta con calma e ottiene prezzi un po’ migliori, ed è più forte in Operazioni.",
+    "bad": "Aspetta di più le risposte e riceve meno offerte, ed è più debole in Prodotto.",
+    "old": { "good": "Tratta con calma e ottiene prezzi un po’ migliori.", "bad": "Aspetta di più le risposte e riceve meno offerte." }
   },
   "impaziente": {
     "name": { "m": "Impaziente", "f": "Impaziente" },
-    "good": "Decide in fretta, ed è più forte in Prodotto.",
-    "bad": "A volte vende troppo presto, ed è più debole in Operazioni.",
-    "old": { "good": "Decide in fretta.", "bad": "A volte vende troppo presto." }
+    "good": "Ha risposte più in fretta e riceve più offerte, ed è più forte in Prodotto.",
+    "bad": "Ha fretta e ottiene prezzi un po’ peggiori, ed è più debole in Operazioni.",
+    "old": { "good": "Ha risposte più in fretta e riceve più offerte.", "bad": "Ha fretta e ottiene prezzi un po’ peggiori." }
   },
   "generoso": {
     "name": { "m": "Generoso", "f": "Generosa" },

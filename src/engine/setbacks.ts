@@ -29,6 +29,7 @@ import type { RecentRejections } from './proposals';
 import { hash01, hashWithLast } from './rng';
 import { focusOf, holdsPost } from './roles';
 import { vacate } from './team';
+import { leverOf } from './traits';
 import { WORLD } from './types';
 import type {
   Ability, Cents, CommandResult, Company, Day, ErrorCode, ExecArea, Id, LastingEffect, Setback, SetbackCommand, World,
@@ -340,6 +341,37 @@ function takeEffect(
   }
 }
 
+/** So many times that effect; null for one that is all or nothing. */
+function times(effect: SetbackEffect, x: number): SetbackEffect | null {
+  switch (effect.k) {
+    case 'growth':
+      return { ...effect, monthly: effect.monthly * x };
+    case 'costs':
+      return { ...effect, factor: 1 + (effect.factor - 1) * x };
+    case 'cash':
+      return { ...effect, monthsOfCosts: effect.monthsOfCosts * x };
+    case 'quality':
+    case 'fame':
+      return { ...effect, delta: effect.delta * x };
+    case 'execLeaves':
+    case 'execPay':
+    case 'seekSale':
+      return null;
+  }
+}
+
+/**
+ * What the character of who decides adds to how it ends: the bold gain more when it goes well and lose more when it does not, the careful
+ * less of both. By a part of the distance from what was to be expected, so that on average it comes to the same.
+ */
+function spreadOf(w: World, c: Company, { good, bad }: SetbackDef['options'][number], chance: number, endsWell: boolean, deciderId: Id): SetbackEffect[] {
+  const risk = leverOf(w, deciderId, 'risk', c.id);
+  if (risk === 0) return [];
+  const further = risk * (endsWell ? 1 - chance : chance);
+  const [came, other] = endsWell ? [good, bad] : [bad, good];
+  return [...came.map((effect) => times(effect, further)), ...other.map((effect) => times(effect, -further))].filter((effect) => effect !== null);
+}
+
 /** Tells who holds shares in the company or works there, and everybody of a listed one. */
 function tell(w: World, c: Company, kind: 'setbackOpened' | 'setbackSettled', data: Record<string, string | number>): void {
   const isTheirs = concernsPlayer(w, c.id, null) || (w.playerId !== null && holdsPost(w, w.playerId, c.id));
@@ -354,15 +386,17 @@ function tell(w: World, c: Company, kind: 'setbackOpened' | 'setbackSettled', da
 function settle(
   w: World, c: Company, def: SetbackDef, openedDay: Day, option: number, deciderId: Id, by: SettledBy, rejections = () => recentRejections(w),
 ): void {
-  const endsWell = hash01(w.seed, c.id, SETBACK_DRAW, OUTCOME, openedDay, option) < chanceOf(w, c, def, option, deciderId);
+  const likely = chanceOf(w, c, def, option, deciderId);
+  const endsWell = hash01(w.seed, c.id, SETBACK_DRAW, OUTCOME, openedDay, option) < likely;
   const { always, good, bad } = def.options[option]!;
+  const byCharacter = spreadOf(w, c, def.options[option]!, likely, endsWell, deciderId);
   const subject = subjectOf(w, c, def, openedDay);
   // Before what it does, which may take who hears of it out of the company.
   tell(w, c, 'setbackSettled', { def: def.id, option, result: endsWell ? 'good' : 'bad', by, ...(by !== 'ceo' && { decider: deciderId }) });
   const { growthM: monthly, months } = w.pack.params.setbacks.silence;
   // A company whose head decides nothing loses customers in the wait, whatever is done in the end.
   const waited: SetbackEffect[] = by === 'silence' && monthly !== 0 ? [{ k: 'growth', monthly, months }] : [];
-  for (const effect of [...always, ...(endsWell ? good : bad), ...waited]) takeEffect(w, c, effect, deciderId, subject, rejections);
+  for (const effect of [...always, ...(endsWell ? good : bad), ...byCharacter, ...waited]) takeEffect(w, c, effect, deciderId, subject, rejections);
 }
 
 const settledByCeo = (w: World, c: Company, def: SetbackDef, openedDay: Day, rejections?: () => RecentRejections): void =>

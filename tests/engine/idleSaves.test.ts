@@ -13,12 +13,12 @@ const folder = new URL('../fixtures/', import.meta.url);
 const DAYS = 800;
 
 /**
- * What the engine of version 10 (9cf2829) makes of them. They are taken again only with an engine that has no characters: a rule of
+ * What the engine of version 10 as it was published (3590ae1) makes of them. They are taken again only with an engine that has no characters: a rule of
  * the world changed on purpose there, never one of delivery 3B.
  */
 const EXPECTED: readonly [name: string, fingerprint: string][] = [
   ['v1-eaf46b6.vgsave', '7f508cfe6f7f5a02be3839e99f90945fe45db7c77fa956de463877f3ae8ce0c2'],
-  ['v10-9cf2829.vgsave', 'bb346068041fc525540eb691624676b1a7d5422f37f471257b3c5bb4f0e0f471'],
+  ['v10-3590ae1.vgsave', 'bc7da4d4fb676805acd41faf1f34103ad48dab3a9af23e98b39960c0657624b8'],
   ['v2-7c29552.vgsave', '4c580cac7e43254aec48f491fb6270ae6e9b2904d4f21eeec794db94bd0687ef'],
   ['v4-5237c85.vgsave', '976fbe541b3e004e8d89148645c883a2fc1bf65b05eae7709951b1efb510b278'],
   ['v5-f7bf1d2.vgsave', '21cd95e30e77e25fc99928844c09509edc5d42898ba51de199996af7d11371fd'],
@@ -29,8 +29,8 @@ const EXPECTED: readonly [name: string, fingerprint: string][] = [
   ['v8-presidente.vgsave', '59be31cb11de76dc1903a3120ba6ea2da7d5ca8239480f8ec229e696db435c76'],
   ['v9-77d8abf.vgsave', '4aeb26ceef89fba23d299eec87a9516329684a66cff2c1e57bb78e048517a0e2'],
 ];
-/** What the engine of version 11 (5ce8632) makes of its own, whose player has a character: relations and life count there, and still nothing is done by who does nothing. */
-const OF_11 = ['v11-5ce8632.vgsave', 'cb43358b8e0ca972c13985526e6862a08736ca8afd96e7c34fc12de752e1421b'] as const;
+/** What the engine of version 11 (217d397) makes of its own, whose player has a character: relations and life count there, and still nothing is done by who does nothing. */
+const OF_11 = ['v11-217d397.vgsave', '806556808ccee704f6c51f5f453e9abfddc544cdf4848e854b6c55d19809a911'] as const;
 
 it('is held to every save there is', () => {
   const names = readdirSync(folder).filter((name) => /^v\d+-/.test(name));

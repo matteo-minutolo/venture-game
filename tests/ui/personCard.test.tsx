@@ -8,7 +8,7 @@ import { useFaceDrawer } from '../../src/ui/components/person/Portrait';
 import { useStore } from '../../src/ui/store';
 import { hueOf, initialsOf } from '../../src/ui/components/person/familyLook';
 import { outfitOf } from '../../src/ui/components/person/view';
-import { FACES, FOUNDER_REMEMBERED, MYSELF, NAMES_AT_THE_LIMIT, REAL_NAME, TYCOON, UNKNOWN } from './samples/person';
+import { FACES, FOUNDER_REMEMBERED, MY_WHOLE_LIFE, MYSELF, NAMES_AT_THE_LIMIT, REAL_NAME, TYCOON, UNKNOWN, WHOLE_LIFE } from './samples/person';
 
 const initial = useStore.getState();
 beforeAll(useFaceDrawer.load);
@@ -46,6 +46,23 @@ describe('the card of a person', () => {
     expect(story.textContent).toContain('Vede fallire un’azienda di cui non resta il nome');
     expect(within(story).queryByRole('link', { name: 'Filatura Ollona' })).toBeNull();
     expect(within(story).getByRole('link', { name: 'Lanificio Brenta' }).getAttribute('href')).toBe('#/azienda/30');
+  });
+
+  test('has a sentence for each thing that a life may tell, of others and of the player', () => {
+    const times = (text: string) => part('person-story').textContent!.split(text).length - 1;
+    show(WHOLE_LIFE);
+    for (const text of [
+      'Guida un’azienda per la prima volta', 'Fonda Montaldi Ottica', 'Porta in borsa Montaldi Ottica', 'Assume la presidenza di Montaldi Ottica',
+      'Vede fallire Lenti del Garda', 'Muore a 82 anni',
+    ]) expect(times(text), text).toBe(1);
+    cleanup();
+    show(MY_WHOLE_LIFE);
+    for (const text of [
+      'Entri fra i dirigenti di Bottega Nivale', 'Lasci il consiglio di Bottega Nivale', 'Compri le prime quote di Corsanti Tessuti', 'Vendi le ultime quote di Corsanti Tessuti',
+      'Quadrivio entra in borsa', 'La tua fama arriva a 4 stelle', 'Quadrivio viene venduta', 'Seconda Bottega chiude',
+    ]) expect(times(text), text).toBe(1);
+    const kinds = new Set([...WHOLE_LIFE.life, ...MY_WHOLE_LIFE.life].map(({ kind }) => kind));
+    expect(kinds.size).toBe(18);
   });
 
   test('counts one star as one', () => {

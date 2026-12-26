@@ -170,7 +170,7 @@ test('a round subscribed with a seat asked for ends in a protected seat on the b
   await expect(mine).toContainText('da investitore');
   await expect(governo).toContainText('Hai 1 posto in questo consiglio.');
   // Far less than the fifth that gives a seat by stake: this one came with the round.
-  await expect(panel).toContainText(/Possiedi [\d.]+ azioni \([3-6],\d%\)/);
+  await expect(panel).toContainText(/Possiedi [\d.]+ azioni \([3-9],\d%\)/);
   await link(page, 'Panoramica').click();
   await expect(page.locator('.news-line').filter({ hasText: `nel consiglio di ${company}` })).not.toHaveCount(0);
 

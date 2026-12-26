@@ -28,7 +28,7 @@ import { wasPaidToday } from './pay';
 import { cancelListing, cancelOffer } from './pending';
 import { createPerson } from './people';
 import {
-  onPlayerPurchase, playerEscrow, playerOf, playerShortfall, saleBlock, sellPrivate,
+  dealsOf, onPlayerPurchase, playerEscrow, playerOf, playerShortfall, saleBlock, sellPrivate,
 } from './playerBooks';
 import { hash01 } from './rng';
 import { askSeat, commit, withdraw } from './rounds';
@@ -205,7 +205,10 @@ export function offerBuyPrivate(
   transfer(w, player, ESCROW, amount, 'purchase');
   const id = newId(w);
   const { min, max } = DECISION_DAYS;
-  const wait = min + Math.floor(hash01(w.seed, id, DECISION_SALT) * (max - min + 1));
+  // Whoever is in no hurry waits in the longer half of the time it may take, who cannot wait in the shorter.
+  const pace = Math.sign(leverOf(w, player, 'patience', companyId, true));
+  const u = hash01(w.seed, id, DECISION_SALT);
+  const wait = min + Math.floor((pace === 0 ? u : (u + (pace > 0 ? 1 : 0)) / 2) * (max - min + 1));
   state.offers[id] = {
     id, companyId, sellerId, shares, pricePerShare, openedDay: w.day, decidesDay: w.day + wait,
   };
@@ -245,8 +248,8 @@ function sellerAccepts(w: World, offer: BuyOffer): boolean {
   const had = isByIdea(w, company) ? paidBy(w, companyId, sellerId) : null;
   if (had !== null && pricePerShare * had.shares < had.paid) return false;
   const { min, max } = SELLER_PREMIUM;
-  // Whoever deals better gets a part of it for themself, the seller or the player; never below what the seller thinks the shares are worth.
-  const dealt = leverOf(w, sellerId, 'bargain', companyId, true) - (w.playerId === null ? 0 : leverOf(w, w.playerId, 'bargain', companyId, true));
+  // Whoever deals better gets a part of it for themself, the seller or the player, and so does the player who takes their time; never below what the seller thinks the shares are worth.
+  const dealt = leverOf(w, sellerId, 'bargain', companyId, true) - (w.playerId === null ? 0 : dealsOf(w, w.playerId, companyId));
   const premium = Math.max(0, min + (max - min) * (hash01(w.seed, sellerId, PREMIUM_SALT) + dealt));
   const estimated = aiEstimateValue(w, sellerId, companyId) / company.sharesOutstanding;
   return pricePerShare >= estimated * (1 + premium);

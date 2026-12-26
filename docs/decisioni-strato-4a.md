@@ -101,7 +101,14 @@ I numeri con l'asterisco (*) sono provvisori: possono cambiare dopo la taratura.
 - **Un figlio messo troppo presto alla guida** impara di più e vende meno di chi avresti trovato tu, in almeno 40 prove su 50.
 - **Ricaricare la partita non cambia niente**: né chi incontri, né chi nasce, né chi si ammala.
 
-[DA COMPLETARE DOPO LA TARATURA: quanti figli arrivano a chi li vuole, dopo quanto ci si sposa, quanto pesa una famiglia sui soldi, quanto dura una famiglia lasciata a se stessa, i controlli mancati.]
+- **Chi vuole tre figli li ha**, in tutte e 20 le partite provate. In 7 almeno uno è arrivato con l'adozione.
+- **Ci si sposa dopo nove mesi** se vi vedete due volte al mese, più tardi se vi vedete meno.
+- **Una famiglia costa, ma non rovina.** Con un lavoro e tre figli, dopo vent'anni hai un quinto in meno di chi è rimasto solo. Prima della taratura 2 investitori su 20 fallivano.
+- **Una famiglia lasciata a se stessa dura.** Dopo trecento anni c'è ancora qualcuno di grande in 19 mondi su 20. Quando restano pochi giovani si sposano e hanno figli più facilmente.
+- **Riempire un'azienda di parenti non conviene**: dopo cinque anni hai la metà di chi assume i migliori.
+- [CONTROLLI MANCATI NELLA PROVA FINALE]
+
+Misure e trucchi provati sono in `docs/calibrazione-strato-4a.md`.
 
 ## Decisioni prese al posto tuo
 

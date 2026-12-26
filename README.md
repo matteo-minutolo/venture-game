@@ -37,7 +37,7 @@ Ogni invio su `main` viene controllato e pubblicato da GitHub Actions.
 - [Piano dello strato 1](docs/superpowers/plans/2026-12-21-strato-1-mondo-vivo-investitore.md)
 - [Calibrazione dell'economia](docs/calibrazione-strato-1.md)
 - [Piano dello strato 2, prima consegna](docs/superpowers/plans/2026-12-22-strato-2a-squadra-e-consiglio.md), [calibrazione](docs/calibrazione-strato-2a.md), [decisioni e difetti minori](docs/decisioni-strato-2a.md)
-- [Decisioni di «Famiglia»](docs/decisioni-strato-4a.md)
+- [Decisioni di «Famiglia»](docs/decisioni-strato-4a.md), [calibrazione](docs/calibrazione-strato-4a.md)
 - [Decisioni di «Rapporti»](docs/decisioni-strato-3c.md)
 - [Decisioni di «Il tuo personaggio»](docs/decisioni-strato-3b.md), [calibrazione](docs/calibrazione-strato-3b.md)
 - [Decisioni di «Volti»](docs/decisioni-strato-3a.md)

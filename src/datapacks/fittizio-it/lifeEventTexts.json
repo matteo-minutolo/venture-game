@@ -245,10 +245,10 @@
   },
   "traslocoAlTerzoPiano": {
     "title": "Un pianoforte e tre rampe di scale",
-    "situation": "{nome} trasloca sabato, al terzo piano senza ascensore. Cerca braccia, e le tue sono le prime che {gli|le} sono venute in mente. C’è anche un pianoforte.",
+    "situation": "{nome} trasloca fra due settimane, al terzo piano senza ascensore. Cerca braccia, e le tue sono le prime che {gli|le} sono venute in mente. C’è anche un pianoforte.",
     "options": [
       {
-        "label": "Rispondi che sabato non puoi",
+        "label": "Rispondi che quel giorno non puoi",
         "good": "{nome} trova altre braccia. Del pianoforte si parlerà per anni.",
         "bad": "{nome} ci mette tutto il giorno e mezza notte. Te lo racconta, gradino per gradino."
       },
@@ -266,7 +266,7 @@
   },
   "solaAndata": {
     "title": "Un biglietto di sola andata",
-    "situation": "L’amicizia più vecchia che hai parte per l’estero, con un biglietto di sola andata. Domani c’è la cena di saluto. Mezzo per scherzo, ti ha chiesto di partire anche tu.",
+    "situation": "L’amicizia più vecchia che hai parte per l’estero, con un biglietto di sola andata. Fra due settimane c’è la cena di saluto. Mezzo per scherzo, ti ha chiesto di partire anche tu.",
     "options": [
       {
         "label": "Manda un messaggio lungo, e non andare",
@@ -585,12 +585,12 @@
   },
   "cartePerse": {
     "title": "Chi non ti sopporta è nei guai",
-    "situation": "Fra dieci minuti {nome} deve parlare davanti a una sala piena, e ha perso gli appunti. L’argomento tu lo conosci bene. Nel corridoio ci siete solo voi due.",
+    "situation": "Fra due settimane {nome} deve parlare davanti a una sala piena, e ha perso tutti gli appunti. L’argomento tu lo conosci bene. Che siano persi, lo sapete solo voi due.",
     "options": [
       {
-        "label": "Fai finta di non aver visto",
-        "good": "{nome} se la cava, più o meno. Di te, nel corridoio, non si è accorto nessuno.",
-        "bad": "{nome} se la cava, ma sapeva benissimo che eri lì. Adesso ha un motivo in più."
+        "label": "Fai finta di non saperlo",
+        "good": "{nome} se la cava, più o meno. Che tu lo sapessi, non lo scopre nessuno.",
+        "bad": "{nome} se la cava, ma sapeva benissimo che lo sapevi. Adesso ha un motivo in più."
       },
       {
         "label": "Aiuta a ricostruire il discorso",
@@ -599,8 +599,8 @@
       },
       {
         "label": "Proponi di parlare tu",
-        "good": "La sala ti ascolta fino in fondo. Dal corridoio ascolta anche {nome}.",
-        "bad": "Improvvisare non è facile. La sala guarda l’orologio, e {nome} guarda te."
+        "good": "La sala ti ascolta fino in fondo. Dall’ultima fila ascolta anche {nome}.",
+        "bad": "Parlare al posto di un’altra persona non è facile. La sala guarda l’orologio, e {nome} guarda te."
       }
     ]
   },
@@ -679,7 +679,7 @@
   },
   "luttoDelRivale": {
     "title": "Un lutto dall’altra parte",
-    "situation": "{nome} ha perso una persona cara. L’ultima volta, fra voi, sono volate parole dure. La cerimonia è domani.",
+    "situation": "{nome} ha perso una persona cara. L’ultima volta, fra voi, sono volate parole dure. La cerimonia è fra due settimane.",
     "options": [
       {
         "label": "Resta in disparte, per rispetto",
@@ -1321,7 +1321,7 @@
   },
   "viaggioRimandato": {
     "title": "Il viaggio di cui parlate da sempre",
-    "situation": "Con {nome} parlate da anni di un viaggio lungo. Oggi arriva un messaggio: i biglietti si possono comprare fino a venerdì, e {battesimo} il suo l’ha già preso.",
+    "situation": "Con {nome} parlate da anni di un viaggio lungo. Oggi arriva un messaggio: i biglietti si possono comprare ancora per due settimane, e {battesimo} il suo l’ha già preso.",
     "options": [
       {
         "label": "Rimanda ancora una volta",
@@ -1404,7 +1404,7 @@
   },
   "negozioCheChiude": {
     "title": "Un vecchio debito di gratitudine",
-    "situation": "Quando cominciavi, un negozio della tua zona ti fece credito per mesi, senza una firma. Adesso chiude. La famiglia sta svuotando gli scaffali.",
+    "situation": "Quando avevi vent’anni, un negozio della tua zona ti segnava i conti su un quaderno, senza chiederti una firma. Adesso chiude. La famiglia sta svuotando gli scaffali.",
     "options": [
       {
         "label": "Manda un biglietto di ringraziamento",
@@ -1477,7 +1477,7 @@
   },
   "personaInComune": {
     "title": "Una persona che mancherà a tutti e due",
-    "situation": "È morta la persona che ti aveva presentato {nome}. La cerimonia è domani, e {nome} ti chiede di andarci insieme. Al telefono, da dire, non trovate molto.",
+    "situation": "È morta una persona a cui volevate bene tutti e due. Fra due settimane la si ricorda in pubblico, e {nome} ti chiede di andarci insieme. Al telefono, da dire, non trovate molto.",
     "options": [
       {
         "label": "Manda dei fiori, e spiega che non riesci",
@@ -1497,7 +1497,7 @@
   },
   "ortoDietroCasa": {
     "title": "Un pezzo di terra, pieno di sassi",
-    "situation": "Dietro casa c’è un pezzo di terra che nessuno cura: sassi, ortiche e un albero di fichi. Chi abita accanto dice che ci verrebbe un orto bellissimo, e ti guarda.",
+    "situation": "In fondo alla strada c’è un pezzo di terra che nessuno cura: sassi, ortiche e un albero di fichi. Chi abita accanto dice che ci verrebbe un orto bellissimo, e ti guarda.",
     "options": [
       {
         "label": "Lascia tutto com’è",
@@ -1517,8 +1517,8 @@
     ]
   },
   "primaStanza": {
-    "title": "La strada della tua prima stanza",
-    "situation": "Dopo tanto tempo ripassi dalla strada della tua prima stanza in affitto. Il portone è lo stesso, il campanello no. Sul muro c’è un cartello: «Affittasi».",
+    "title": "La strada della tua prima casa",
+    "situation": "Dopo tanto tempo ripassi dalla strada della prima casa in cui hai abitato per conto tuo. Il portone è lo stesso, il campanello no. Sul muro c’è un cartello: «Affittasi».",
     "options": [
       {
         "label": "Guarda la finestra, e vai avanti",

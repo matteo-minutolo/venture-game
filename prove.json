@@ -1,0 +1,68 @@
+{
+  "soak": {
+    "firstSeed": 1
+  },
+  "screens": [
+    {
+      "plays": [
+        "leader_plain",
+        "leader_age18",
+        "leader_age30",
+        "leader_age35",
+        "leader_age40",
+        "leader_age50",
+        "leader_age60",
+        "leader_diploma",
+        "leader_top",
+        "leader_unknown",
+        "leader_businessLead",
+        "worker_plain",
+        "worker_age18",
+        "worker_age30",
+        "worker_age35",
+        "worker_age40",
+        "worker_age50",
+        "worker_age60",
+        "worker_diploma",
+        "worker_top",
+        "worker_unknown",
+        "worker_businessLead",
+        "founder_plain",
+        "founder_age18",
+        "founder_age30",
+        "founder_age35",
+        "founder_age40",
+        "founder_age50",
+        "founder_age60",
+        "founder_diploma",
+        "founder_top",
+        "founder_unknown",
+        "founder_businessLead",
+        "worker_best_career",
+        "leader_best_founder",
+        "investor_best_investor",
+        "investor_plain",
+        "investor_top",
+        "investor_businessLead",
+        "worker_plain_courses",
+        "worker_age18_courses"
+      ],
+      "seeds": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10
+      ],
+      "years": 20
+    }
+  ],
+  "resume": [
+    51924724285
+  ]
+}

@@ -432,6 +432,27 @@
   padding-left: 25px;
 }
 
+/* Kept out of sight, for it undoes something. */
+.family-change {
+  margin-top: 8px;
+}
+
+.family-change summary {
+  width: fit-content;
+  color: var(--ink-soft);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.family-change summary:hover {
+  color: var(--ink);
+}
+
+.family-change p {
+  margin-top: 6px;
+}
+
 /* Who may be met, or adopted */
 .family-choices {
   display: flex;

@@ -2,6 +2,7 @@
 import { useId, useState } from 'react';
 import type { Id } from '../../../engine/types';
 import type { CourtGestureView, CourtshipView, CoupleView, SpouseView } from '../../../engine/viewTypes';
+import { coupleText } from '../../../i18n/family';
 import { familyPage as t } from '../../../i18n/familyPage';
 import { fmtDate, fmtExactMoney, fmtMoney, fmtNumber } from '../../../i18n/format';
 import { fill, it } from '../../../i18n/it';
@@ -11,8 +12,12 @@ import { useStore } from '../../store';
 import { gesturePrice, nameOf } from './words';
 
 type Say = (text: string) => void;
+type Sex = 'm' | 'f';
+/** For so many days two people are only getting to know each other. */
+const BEGUN_DAYS = 45;
+export const isJustBegun = ({ sinceIso }: CoupleView, today: string | undefined): boolean => today !== undefined && Date.parse(today) - Date.parse(sinceIso) < BEGUN_DAYS * 86_400_000;
 
-function Gesture({ one, name, say }: { one: CourtGestureView; name: string; say: Say }) {
+function Gesture({ one, name, both, say }: { one: CourtGestureView; name: string; both(line: string): string; say: Say }) {
   const [asking, setAsking] = useState(false);
   const { gesture, cost, attention, block } = one, id = useId();
   return (
@@ -24,42 +29,46 @@ function Gesture({ one, name, say }: { one: CourtGestureView; name: string; say:
       {asking && (
         <ConfirmDialog
           proposal={{
-            title: t.gestures[gesture], text: fill(t.gestureSay[gesture], { name }), command: { c: 'court', gesture, cost }, quiet: true, done: t.gestureDone[gesture],
+            title: t.gestures[gesture], text: fill(t.gestureSay[gesture], { name }), command: { c: 'court', gesture, cost }, quiet: true, done: both(t.gestureDone[gesture]),
             facts: [{ label: t.cost, value: fmtExactMoney(cost) }, ...(attention > 0 ? [{ label: t.attention, value: pointsText(attention) }] : [])], ...(attention > 0 && { note: t.gestureNote }),
           }}
           onCancel={() => setAsking(false)}
-          onDone={() => { setAsking(false); say(t.gestureDone[gesture]); }}
+          onDone={() => { setAsking(false); say(both(t.gestureDone[gesture])); }}
         />
       )}
     </li>
   );
 }
 
-export function Together({ couple, say }: { couple: CoupleView; say: Say }) {
+export function Together({ couple, mySex, isWed, say }: { couple: CoupleView; mySex: Sex; isWed: boolean; say: Say }) {
+  const both = (line: string) => coupleText(line, mySex, couple.person.sex);
   return (
     <section className="family-part">
-      <h3 title={t.togetherHelp}>{t.together}</h3>
+      <h3>{t.together}</h3>
+      <p className="quiet">{t.togetherHelp[isWed ? 'wed' : 'courted']}</p>
       <ul className="family-options" data-testid="family-gestures">
-        {couple.gestures.map((one) => <Gesture key={one.gesture} one={one} name={couple.person.firstName} say={say} />)}
+        {couple.gestures.map((one) => <Gesture key={one.gesture} one={one} name={couple.person.firstName} both={both} say={say} />)}
       </ul>
     </section>
   );
 }
 
-export function Wedding({ courtship: { person, wedding: { cost, answer, block }, hasProposed }, say }: { courtship: CourtshipView; say: Say }) {
+export function Wedding({ courtship, mySex, say }: { courtship: CourtshipView; mySex: Sex; say: Say }) {
+  const { person, wedding: { cost, answer, block }, hasProposed } = courtship;
+  const isBegun = isJustBegun(courtship, useStore((s) => s.header?.dateIso));
   const name = person.firstName, w = t.wedding;
   const reason = block === null || (block === 'notYet' && answer !== 'yes') ? null : it.errors[block];
   return (
     <section className="family-part" data-testid="family-wedding">
       <h3>{w.title}</h3>
-      <p>{hasProposed ? fill(w.proposed, { name }) : reason ?? w.answer[answer]}</p>
+      <p>{hasProposed ? fill(w.proposed, { name }) : reason ?? (isBegun && answer !== 'yes' ? w.tooSoon : w.answer[answer])}</p>
       {hasProposed && reason !== null && <p className="quiet">{reason}</p>}
       <div className="family-actions">
         <ProposalButton
           label={hasProposed ? w.accept : fill(w.ask, { name })} className="primary" disabled={block !== null || answer !== 'yes'} onDone={say}
           proposal={{
             title: w.title, text: fill(w.text, { name: nameOf(person) }), note: fill(w.note, { name }), facts: [{ label: w.cost, value: fmtExactMoney(cost) }], command: { c: 'marry', cost },
-            quiet: true, refusals: { notYet: w.refused }, done: fill(w.done, { name }),
+            quiet: true, refusals: { notYet: w.refused }, done: fill(coupleText(w.done, mySex, person.sex), { name }),
           }}
         />
         <ProposalButton
@@ -72,7 +81,7 @@ export function Wedding({ courtship: { person, wedding: { cost, answer, block },
 }
 
 /** What it takes, in full, before anything happens; the player says whose shares go first. */
-function PartDialog({ spouse: { person, separation }, onCancel, onDone }: { spouse: SpouseView; onCancel(): void; onDone: Say }) {
+function PartDialog({ spouse: { person, separation }, mySex, onCancel, onDone }: { spouse: SpouseView; mySex: Sex; onCancel(): void; onDone: Say }) {
   const run = useStore((s) => s.run);
   const [order, setOrder] = useState<Id[]>(() => separation.shares.map(({ companyId }) => companyId));
   const p = t.part, name = person.firstName, inShares = separation.settlement - separation.cash;
@@ -88,7 +97,7 @@ function PartDialog({ spouse: { person, separation }, onCancel, onDone }: { spou
         const refusal = await run({ c: 'separate', settlement: separation.settlement, cash: separation.cash, shares: order }, { quiet: true });
         return refusal && it.errors[refusal];
       }}
-      onCancel={onCancel} onDone={() => onDone(fill(p.done, { name }))}
+      onCancel={onCancel} onDone={() => onDone(fill(coupleText(p.done, mySex, person.sex), { name }))}
     >
       {separation.shares.length > 0 && (
         <div className="family-order">
@@ -111,21 +120,22 @@ function PartDialog({ spouse: { person, separation }, onCancel, onDone }: { spou
   );
 }
 
-export function Parting({ spouse, say }: { spouse: SpouseView; say: Say }) {
+export function Parting({ spouse, mySex, say }: { spouse: SpouseView; mySex: Sex; say: Say }) {
   const [asking, setAsking] = useState(false);
   return (
     <>
       <button type="button" className="control small family-part-button" onClick={() => setAsking(true)}>{t.part.open}</button>
-      {asking && <PartDialog spouse={spouse} onCancel={() => setAsking(false)} onDone={(done) => { setAsking(false); say(done); }} />}
+      {asking && <PartDialog spouse={spouse} mySex={mySex} onCancel={() => setAsking(false)} onDone={(done) => { setAsking(false); say(done); }} />}
     </>
   );
 }
 
 /** In a word, never a number; and what they have said, if they think of leaving. */
-export function Closeness({ couple: { closeness }, coldUntilIso }: { couple: CoupleView; coldUntilIso: string | null }) {
+export function Closeness({ couple, mySex, coldUntilIso }: { couple: CoupleView; mySex: Sex; coldUntilIso: string | null }) {
+  const { closeness, person } = couple, isBegun = isJustBegun(couple, useStore((s) => s.header?.dateIso)) && closeness !== 'inLove';
   return (
     <>
-      <p className={`family-close close-${closeness}`}>{t.closeness[closeness]}</p>
+      <p className={`family-close close-${isBegun ? 'begun' : closeness}`}>{isBegun ? t.begun : coupleText(t.closeness[closeness], mySex, person.sex)}</p>
       {coldUntilIso !== null && <p className="family-cold">{fill(t.untilCold, { date: fmtDate(coldUntilIso) })}</p>}
     </>
   );

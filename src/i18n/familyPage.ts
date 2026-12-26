@@ -5,6 +5,7 @@ import type { ChildWord, Closeness, WeddingAnswer } from '../engine/viewTypes';
 
 type BySex = { m: string; f: string };
 
+/** Of the two together, `{of whoever they are||of two women}`: see `coupleText` (family.ts). */
 export const familyPage = {
   title: 'Famiglia',
   /** What the number beside the entry of the menu counts. */
@@ -33,12 +34,14 @@ export const familyPage = {
   // Together
   spouse: { m: 'Tuo marito', f: 'Tua moglie' } satisfies BySex,
   courted: 'Vi frequentate',
-  since: { wed: 'Sposati dal {date}.', courted: 'Vi frequentate dal {date}.' },
+  since: { wed: 'Spos{ati||ate} dal {date}.', courted: 'Vi frequentate dal {date}.' },
   closeness: {
-    cold: 'Tra voi c’è freddo.', distant: 'Siete un po’ lontani.', close: 'State bene insieme.', inLove: 'Siete molto innamorati.',
+    cold: 'Tra voi c’è freddo.', distant: 'Siete un po’ lontan{i||e}.', close: 'State bene insieme.', inLove: 'Siete molto innamorat{i||e}.',
   } satisfies Record<Closeness, string>,
+  /** In the first weeks, whatever they feel. */
+  begun: 'Vi state conoscendo.',
   together: 'Passate del tempo insieme',
-  togetherHelp: 'Il tempo che dedicate a voi tiene vivo il rapporto. In un mese c’è spazio solo per poche occasioni.',
+  togetherHelp: { courted: 'Vi avvicina. Se lasci passare troppi mesi senza vedervi, vi allontanate.', wed: 'Vi avvicina. Serve soprattutto se da tempo hai troppo da fare.' },
   gestures: { evening: 'Una serata insieme', trip: 'Un viaggio', present: 'Un regalo', relatives: 'Una visita ai parenti' } satisfies Record<CourtGesture, string>,
   gesturePrice: '{cost} e {attention} di attenzione',
   gestureCheap: '{cost}',
@@ -47,7 +50,7 @@ export const familyPage = {
   } satisfies Record<CourtGesture, string>,
   gestureNote: 'L’attenzione che dedichi a voi, per un mese, non la dedichi al lavoro.',
   gestureDone: {
-    evening: 'Avete passato una serata insieme.', trip: 'Siete partiti insieme.', present: 'Il regalo è stato consegnato.', relatives: 'Siete andati a trovare i parenti.',
+    evening: 'Avete passato una serata insieme.', trip: 'Siete partit{i||e} insieme.', present: 'Il regalo è stato consegnato.', relatives: 'Siete andat{i||e} a trovare i parenti.',
   } satisfies Record<CourtGesture, string>,
   gestureBlock: { enoughThisMonth: 'Per questo mese basta così.', insufficientCash: 'Non hai abbastanza denaro.' },
   cost: 'Costo',
@@ -62,7 +65,9 @@ export const familyPage = {
     text: 'Tu e {name} vi sposate.',
     note: 'Ognuno resta proprietario di quello che ha. Se un giorno vi separate, a {name} andrà una parte di quello che avrai in più rispetto a oggi.',
     cost: 'Costo della festa',
-    done: 'Tu e {name} vi siete sposati.',
+    done: 'Tu e {name} vi siete spos{ati||ate}.',
+    /** On the first weeks: nobody would ask yet. */
+    tooSoon: 'È presto per parlarne.',
     refused: 'La risposta è cambiata: per ora non è un sì.',
   },
   part: {
@@ -74,7 +79,7 @@ export const familyPage = {
     note: 'A {name} va una parte di quello che hai in più rispetto al giorno delle nozze, secondo le stime, e mai più della metà di quello che hai: prima denaro, poi quote. I figli restano figli di tutti e due.',
     grown: 'In più dal giorno delle nozze', settlement: 'Va a {name}', cash: 'In denaro', released: 'Ripresi prima da offerte e aumenti di capitale', shares: 'In quote',
     order: 'Quali quote dare per prime', orderHelp: 'Si parte dalla prima, fino a coprire la cifra.', worth: '{name}: {value}', first: 'Dai per prime le quote di {name}',
-    done: 'Tu e {name} vi siete separati.',
+    done: 'Tu e {name} vi siete separat{i||e}.',
   },
 
   // Meeting somebody
@@ -86,7 +91,6 @@ export const familyPage = {
     where: 'Dove',
     places: { friends: 'Tra amici', work: 'Sul lavoro', town: 'In città', charity: 'A una serata di beneficenza' } satisfies Record<MeetingPlace, string>,
     until: 'Queste persone fino al {date}.',
-    known: 'Lavora già in questo mondo',
     free: 'Non costa niente',
     choose: 'Invita {name}', short: 'Invita',
     text: 'Tu e {name} cominciate a frequentarvi.',
@@ -104,16 +108,20 @@ export const familyPage = {
     tab: 'Avere un figlio',
     title: 'Avere un figlio',
     /** Of who is not married: a child comes by adoption alone. */
-    alone: { tab: 'Adottare un bambino', title: 'Adottare un bambino', lead: 'Chi arriva con un’adozione porta talenti tutti suoi. Per avere un figlio insieme a qualcuno bisogna essere sposati.' },
-    lead: 'Un figlio può nascere, se siete sposati, o arrivare con un’adozione. Somiglierà a chi lo mette al mondo; chi arriva con l’adozione porta talenti tutti suoi.',
+    alone: { tab: 'Adottare un bambino', title: 'Adottare un bambino', lead: 'Chi arriva con un’adozione porta talenti tutti suoi. Nel gioco un figlio nasce solo da chi è sposato.' },
+    lead: 'Un figlio può nascere, o arrivare con un’adozione. Somiglierà a chi lo mette al mondo; chi arriva con l’adozione porta talenti tutti suoi.',
     born: 'Aspettare un figlio',
+    /** Why none may be born to the two: of two women or two men, and of a mother who is too old. */
+    never: 'Insieme non potete averne: potete adottare.', noMore: 'Un figlio non può più nascere: potete adottare.',
+    /** On the wall, while they wait. */
+    waiting: 'Dal {date} aspettate un figlio.',
     on: 'Tu e {name} vorreste un figlio. Può nascere non prima di nove mesi da quando lo avete deciso, e può volerci di più.',
     off: 'Se lo volete, tu e {name} potete provare ad avere un figlio.',
     start: 'Provate ad avere un figlio', stop: 'Non provate più',
     startText: 'Da oggi tu e {name} provate ad avere un figlio.', stopText: 'Tu e {name} non provate più ad avere un figlio.',
     startNote: 'Un figlio costa ogni mese, secondo il tuo tenore di vita, più la scuola.',
     startDone: 'Avete deciso: vorreste un figlio.', stopDone: 'Avete deciso di non provare più.',
-    adopt: 'Adottare', adoptLead: 'Quest’anno questi bambini cercano una famiglia.',
+    adopt: 'Adottare', adoptLead: 'Quest’anno questi bambini cercano una famiglia. Le spese per adottare sono {sum}, una volta sola.',
     adoptOne: { m: 'Adotta {name}', f: 'Adotta {name}' } satisfies BySex,
     adoptText: { m: '{name} entra nella tua famiglia: sarà tuo figlio.', f: '{name} entra nella tua famiglia: sarà tua figlia.' } satisfies BySex,
     adoptNote: 'Le spese dell’adozione si pagano una volta sola. Nessuno conosce ancora i suoi talenti.',
@@ -123,7 +131,7 @@ export const familyPage = {
     none: 'Quest’anno non ci sono altri bambini che cercano una famiglia.',
   },
   naming: {
-    title: 'Il nome', label: 'Come si chiama', action: 'Dai questo nome',
+    title: 'Il nome', label: 'Oppure un altro', action: 'Dai questo nome', keepIt: 'Va bene {name}',
     text: 'Puoi dargli un altro nome fino al {date}.', textF: 'Puoi darle un altro nome fino al {date}.',
     proposal: 'Si chiamerà {name}.', done: 'Si chiama {name}.', keep: 'Se non scegli, resta {name}.',
   },
@@ -143,7 +151,9 @@ export const familyPage = {
       state: 'Impara al suo passo.', private: 'Una parte del suo talento si vede prima.', abroad: 'Il suo talento si vede prima che altrove.',
     } satisfies Record<SchoolId, string>,
     free: 'Gratuita', year: '{sum} l’anno', now: 'Oggi: {name}, dal {date}.',
-    tooYoung: 'È ancora presto per la scuola.',
+    tooYoung: 'È ancora presto per la scuola.', from: 'Dal {date}: {name}.', begins: 'Comincia il {date}.', keepsFirst: 'Se non scegli, andrà alla scuola pubblica.',
+    /** At any other time only to one that costs less. */
+    change: 'Cambia scuola', changeHelp: 'Può passare solo a una scuola che costa meno. Per tornare a una più cara bisogna aspettare la prossima scelta.',
     choose: 'Scegli: {name}',
     text: '{name}: {school}.', note: 'La scuola cambia quanto del suo talento si vede da giovane, non quanto ne ha.', done: '{name}: {school}.',
     cost: 'Costo', keeps: 'Se non scegli, resta alla scuola di oggi.',
@@ -158,17 +168,17 @@ export const familyPage = {
   },
   mentor: {
     title: 'Chi gli fa da maestro', titleF: 'Chi le fa da maestro',
-    none: 'Per ora nessuno.', now: '{name} segue i suoi progressi.',
+    now: '{name} segue i suoi progressi.',
     lead: 'Può imparare da qualcuno che conosci e che ha stima di te.',
-    noneToAsk: 'Nessuno di quelli che conosci può farlo, per ora: serve chi ha stima di te e sa molto in un campo.',
+    noneToAsk: 'Per ora nessuno di quelli che conosci può farlo. Serve qualcuno che abbia stima di te e che sappia molto in un campo.',
     choose: 'Chiedi a {name}', ability: 'Insegna: {ability}', text: '{name} seguirà {child}.', note: 'Imparerà un po’ di più in quel campo. Si può cambiare.', done: '{name} segue {child}.',
-    stop: 'Fallo smettere', stopText: '{name} non seguirà più {child}.', stopDone: '{child} non ha più un maestro.',
+    stop: 'Basta lezioni con {name}', stopText: '{name} non seguirà più {child}.', stopDone: '{child} non ha più un maestro.',
   },
   work: {
     title: 'Un posto in una tua azienda',
     lead: 'Puoi dare un incarico dove hai la maggioranza o guidi tu. Lo stipendio è quello di chiunque altro.',
-    none: 'Oggi non c’è un posto che tu possa dare.',
-    early: 'È presto per questo posto: imparerà in fretta, ma l’azienda ne risentirà e qualcuno ci resterà male.',
+    none: 'Oggi non c’è un posto che tu possa dare. Serve un’azienda che guidi, o di cui hai più di metà, con un posto libero.',
+    early: 'È presto per questo posto: imparerà in fretta, ma l’azienda ne risentirà. Se ci sono altri dirigenti, ci resteranno male.',
     voted: 'Non decidi da solo: serve un voto.',
     tooGood: '{name} è troppo in gamba per {companies}: non accetterebbe, nemmeno da te.',
     unwanted: 'Avrebbe voluto un’altra vita: accetterà, ma se lo ricorderà.',
@@ -205,13 +215,15 @@ export const familyPage = {
     /** Of the last stretch, at home and of the player. */
     last: 'Non c’è più niente da comprare. Si può passare il tempo insieme.', lastMine: 'Non c’è più niente da comprare. È il momento di stare con chi ami.', careDone: 'Le cure sono cambiate.', now: 'Oggi',
     choose: 'Scegli: {care}', keeps: 'Se non scegli, restano le cure ordinarie.',
-    apart: 'Chi vive per conto suo',
+    /** Of who lives elsewhere. */
+    apartNote: 'Si cura da sé. Dalla sua scheda puoi chiedere di passare del tempo insieme.',
+    goTo: 'Vai alla scheda',
   },
 
   // What it costs
   costs: {
     title: 'Le spese di casa', lead: 'Ogni mese', own: 'Il tuo tenore di vita', spouse: 'La vita in due', children: 'I figli', schools: 'Le scuole', care: 'Le cure', total: 'In tutto', month: '{sum} al mese',
-    change: 'Cambia tenore di vita',
+    change: 'Cambia tenore di vita', incomes: 'Entrano {income}, escono {costs} al mese',
   },
 
   // The tree

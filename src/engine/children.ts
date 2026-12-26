@@ -287,7 +287,7 @@ export function formTrait(w: World, childId: Id, trait: TraitId): void {
   if (growInto(w, childId, trait) && isMine(w, childId)) welcome(w, childId);
 }
 
-/** What the children who live with the player cost a month, but for their school. */
-export function childrenCostM(w: World): Cents {
-  return w.player == null ? 0 : minorsOf(w).length * w.pack.params.children.livingM[w.player.lifestyle];
+/** What the children who live with the player cost a month, but for their school: with that way of life, or the one they have. */
+export function childrenCostM(w: World, lifestyle = w.player?.lifestyle): Cents {
+  return lifestyle === undefined ? 0 : minorsOf(w).length * w.pack.params.children.livingM[lifestyle];
 }

@@ -419,9 +419,9 @@ export function stepMarriageMonth(w: World): void {
 }
 
 /** What who they are married to adds to their living costs in a month: nothing if a post of theirs pays them. */
-export function spouseCostM(w: World): Cents {
+export function spouseCostM(w: World, lifestyle = w.player?.lifestyle): Cents {
   const spouse = w.playerId === null ? null : spouseOf(w, w.playerId);
-  if (spouse === null || w.player == null || incomeM(w, spouse).gross > 0) return 0;
+  if (spouse === null || lifestyle === undefined || incomeM(w, spouse).gross > 0) return 0;
   const { spouseLiving } = w.pack.params.marriage;
-  return mulDiv(w.pack.params.lifestyles[w.player.lifestyle], Math.round(spouseLiving * 1000), 1000).quotient;
+  return mulDiv(w.pack.params.lifestyles[lifestyle], Math.round(spouseLiving * 1000), 1000).quotient;
 }

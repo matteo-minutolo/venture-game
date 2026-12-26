@@ -34,21 +34,21 @@ export const FAMILY: FamilyView = {
       person: LEO, age: 18, otherParent: UGO, words: ['handy'], traits: ['leale', 'metodico'],
       abilities: (['lead', 'finance', 'operations', 'commercial', 'product'] as const).map((ability) => ({ ability, range: { low: 1.5, high: 3.5 }, at: 2.5, upTo: 3.5, sureness: 'uncertain' })),
       upbringing: {
-        school: 'state', sinceIso: '2037-09-01', mentor: LIA, studies: null, schools: [],
+        school: 'state', sinceIso: '2037-09-01', fromIso: null, mayHaveMentor: false, mentor: LIA, studies: null, schools: [],
         studiesOffers: [{ level: 'diploma', field: 'finance', years: 0, cost: 0 }, { level: 'degree', field: 'finance', years: 5, cost: 0 }, { level: 'top', field: 'finance', years: 7, cost: 150_000_00 }],
         mentors: [{ mentorId: LIA.id, ability: 'finance', person: LIA }],
       },
     },
     {
       person: NINA, age: 11, otherParent: BRUNO, words: ['sociable'], traits: ['generoso'], abilities: null,
-      upbringing: { school: 'private', sinceIso: '2036-09-01', mentor: null, studies: null, schools: [{ school: 'state', costY: 0 }, { school: 'private', costY: 12_000_00 }, { school: 'abroad', costY: 45_000_00 }], studiesOffers: [], mentors: [] },
+      upbringing: { school: 'private', sinceIso: '2036-09-01', fromIso: null, mayHaveMentor: false, mentor: null, studies: null, schools: [{ school: 'state', costY: 0 }, { school: 'private', costY: 12_000_00 }, { school: 'abroad', costY: 45_000_00 }], studiesOffers: [], mentors: [] },
     },
-    { person: ZOE, age: 0, otherParent: null, words: [], traits: [], abilities: null, upbringing: { school: 'state', sinceIso: null, mentor: null, studies: null, schools: [], studiesOffers: [], mentors: [] } },
+    { person: ZOE, age: 0, otherParent: null, words: [], traits: [], abilities: null, upbringing: { school: 'state', sinceIso: null, fromIso: null, mayHaveMentor: false, mentor: null, studies: null, schools: [], studiesOffers: [], mentors: [] } },
   ],
   child: { wants: true, block: null },
   health: [
-    { person: BRUNO, conditions: [{ condition: 'serious', sinceIso: '2041-03-01', attention: 0, care: { level: 1, costsM: [0, 3_000_00, 15_000_00], buys: 'odds', attention: null }, rest: null }] },
-    { person: person(900, 'Anna', 'Bruni', 'f'), conditions: [
+    { person: BRUNO, relation: 'spouse', conditions: [{ condition: 'serious', sinceIso: '2041-03-01', attention: 0, care: { level: 1, costsM: [0, 3_000_00, 15_000_00], buys: 'odds', attention: null }, rest: null }] },
+    { person: person(900, 'Anna', 'Bruni', 'f'), relation: null, conditions: [
       { condition: 'tired', sinceIso: '2041-04-01', attention: 5, care: null, rest: null },
       { condition: 'serious', sinceIso: '2041-05-01', attention: 15, care: { level: 1, costsM: [0, 3_000_00, 15_000_00], buys: 'time', attention: [20, 15, 10] }, rest: { upTo: 40, isResting: false } },
     ] },

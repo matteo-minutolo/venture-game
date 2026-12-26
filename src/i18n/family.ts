@@ -1,7 +1,7 @@
 /** The words of the family of the player: what somebody is to them, and what the news says of it. */
 import type { CourtshipEnd, FamilyAskKind } from '../engine/household';
 import type { ConditionId, Relation } from '../engine/types';
-import type { FamilyAskView, NewsView } from '../engine/viewTypes';
+import type { FamilyAskView, LifePerson, NewsView } from '../engine/viewTypes';
 import { fmtMoney } from './format';
 import { fill } from './it';
 
@@ -14,6 +14,10 @@ export const relations: Record<Relation, { m: string; f: string }> = {
   ancestor: { m: 'antenato', f: 'antenata' }, descendant: { m: 'discendente', f: 'discendente' }, relative: { m: 'parente', f: 'parente' },
 };
 export const relationWord = (relation: Relation, sex: 'm' | 'f'): string => relations[relation][sex];
+
+/** «tua madre», «tuo nipote»: as one speaks of them to the player. */
+export const yoursText = (relation: Relation, sex: 'm' | 'f'): string => `${sex === 'f' ? 'tua' : 'tuo'} ${relationWord(relation, sex)}`;
+export const capital = (text: string): string => text.charAt(0).toLocaleUpperCase('it') + text.slice(1);
 
 /** Of each condition, what is felt and nothing of how it ends: of `{name}`, and of the player. */
 const conditions: Record<ConditionId, { began: string; over: string; mine: { began: string; over: string } }> = {
@@ -42,12 +46,19 @@ const asks: Record<FamilyAskKind, string> = {
 export const askText = ({ kind, mine }: Pick<FamilyAskView, 'kind' | 'mine'>, name: string): string => (mine === true && kind === 'care' ? 'C’è da scegliere come curarti.' : fill(asks[kind], { name }));
 
 const bySex = (line: string, sex: 'm' | 'f') => line.replace(/\{([^{}|]*)\|([^{}|]*)\}/g, (_, him: string, her: string) => (sex === 'f' ? her : him));
+/** Of the two together: `{ati||ate}` has first what is said of a man and a woman, or of two men, then what is said of two women. */
+export const coupleText = (line: string, one: 'm' | 'f' | null, other: 'm' | 'f'): string =>
+  line.replace(/\{([^{}|]*)\|\|([^{}|]*)\}/g, (_, usual: string, women: string) => (one === 'f' && other === 'f' ? women : usual));
 const sharesOf = (n: number) => (n === 1 ? 'le quote di un’azienda' : `le quote di ${n} aziende`);
 
-/** What an entry about the family says; null for what has no words here, or none left. Of their own health it speaks to the player: there it says of nobody else. */
-export function familyNewsText({ kind, about, data }: NewsView): string | null {
+/** What somebody of the family feels, in a sentence: «Tua madre, Fulvia, è gravemente malata.» */
+export const illText = (condition: ConditionId, relation: Relation, { firstName, sex }: Pick<LifePerson, 'firstName' | 'sex'>): string =>
+  fill(bySex(conditions[condition].began, sex), { name: `${capital(yoursText(relation, sex))}, ${firstName},` });
+
+/** What an entry about the family says, with the sex of the player for what is said of the two together; null for what has no words here, or none left. Of their own health it speaks to the player: there it says of nobody else. */
+export function familyNewsText({ kind, about, data }: NewsView, mySex: 'm' | 'f' | null = null): string | null {
   if (about == null) return null;
-  const say = (line: string, more: Record<string, string> = {}) => fill(bySex(line, about.sex), { name: `${about.firstName} ${about.lastName}`, other: String(data.other ?? ''), ...more });
+  const say = (line: string, more: Record<string, string> = {}) => fill(bySex(coupleText(line, mySex, about.sex), about.sex), { name: `${about.firstName} ${about.lastName}`, other: String(data.other ?? ''), ...more });
   const hasOther = typeof data.other === 'string' && data.other !== '';
   switch (kind) {
     case 'courtshipEnded':
@@ -55,15 +66,15 @@ export function familyNewsText({ kind, about, data }: NewsView): string | null {
     case 'proposalReceived':
       return say(asks.proposal);
     case 'married':
-      if (data.by === 'player') return say('Tu e {name} vi siete sposati.');
+      if (data.by === 'player') return say('Tu e {name} vi siete spos{ati||ate}.');
       return say(hasOther ? '{name} si è sposat{o|a} con {other}.' : '{name} si è sposat{o|a}.');
     case 'marriageCold':
       return say(asks.cold);
     case 'parted': {
-      if (data.by === 'relative') return say(hasOther ? '{name} e {other} si sono separati.' : '{name} si è separat{o|a}.');
+      if (data.by === 'relative') return say(hasOther ? '{name} si è separat{o|a} da {other}.' : '{name} si è separat{o|a}.');
       const [paid, shares] = [Number(data.paid ?? 0), Number(data.shares ?? 0)];
       const given = [...(paid > 0 ? [fmtMoney(paid)] : []), ...(shares > 0 ? [sharesOf(shares)] : [])].join(' e ');
-      const said = say(data.by === 'them' ? '{name} ti ha lasciato.' : 'Tu e {name} vi siete separati.');
+      const said = say(data.by === 'them' ? '{name} se n’è andat{o|a}: vi siete separat{i||e}.' : 'Tu e {name} vi siete separat{i||e}.');
       return given === '' ? said : `${said} ${say('Con la separazione passano a {lui|lei} {given}.', { given })}`;
     }
     case 'childCame':

@@ -25,7 +25,7 @@ for (const size of [{ width: 1280, height: 720 }, { width: 1920, height: 1080 }]
     await confirm(page);
     await expect(page.getByTestId('family-school')).toContainText('scuola privata');
     await page.getByRole('button', { name: 'Scegli il nome' }).click();
-    await page.getByLabel('Come si chiama').fill('Marta');
+    await page.getByLabel('Oppure un altro').fill('Marta');
     await page.getByRole('button', { name: 'Dai questo nome' }).click();
     await confirm(page);
     await expect(tab(page, /^Marta/)).toBeVisible();
@@ -74,7 +74,7 @@ test('from the first day one may meet somebody, and spend time together', async 
   await page.getByRole('button', { name: 'Una serata insieme' }).click();
   await confirm(page);
   await expect(page.getByText('Avete passato una serata insieme.')).toBeVisible();
-  await expect(page.getByTestId('family-wedding')).toContainText(/direbbe di no|ancora presto/);
+  await expect(page.getByTestId('family-wedding')).toContainText('È presto per parlarne.');
   expect(errors).toEqual([]);
 });
 

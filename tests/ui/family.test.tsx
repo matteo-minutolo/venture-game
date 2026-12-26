@@ -5,7 +5,8 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { dayFromIso, isoFromDay } from '../../src/engine/calendar';
 import type { Command } from '../../src/engine/types';
 import type { FamilyView } from '../../src/engine/viewTypes';
-import { relations } from '../../src/i18n/family';
+import { familyNewsText, relations } from '../../src/i18n/family';
+import { familyPage } from '../../src/i18n/familyPage';
 import { App } from '../../src/ui/App';
 import { nearBirthdays, nextBirthday } from '../../src/ui/components/family/Days';
 import { joinBranches } from '../../src/ui/components/family/Tree';
@@ -86,7 +87,9 @@ describe('the home', () => {
     await click(button('Scegli gli studi'));
     await doIt(/^Scegli: laurea/);
     await click(button('Scegli il nome'));
-    fireEvent.change(screen.getByLabelText('Come si chiama'), { target: { value: '  Ada   Maria ' } });
+    // The name they have may be kept with a word.
+    expect(button('Va bene Zoe')).toBeTruthy();
+    fireEvent.change(screen.getByLabelText('Oppure un altro'), { target: { value: '  Ada   Maria ' } });
     await doIt('Dai questo nome');
     expect(commands(w)).toEqual<Command[]>([
       { c: 'chooseSchool', personId: NINA.id, school: 'state', costY: 0 },
@@ -125,12 +128,11 @@ describe('the home', () => {
 
   test('of the last stretch nothing is sold, and who is ill elsewhere is told of', async () => {
     const lia = { id: 77, firstName: 'Lia', lastName: 'Bruni', sex: 'f' } as const, one = { sinceIso: '2041-03-01', attention: 0, care: null, rest: null };
-    FakeWorker.answers.family = { ...quiet(FAMILY), health: [{ person: BRUNO, conditions: [{ ...one, condition: 'lastStretch' }] }, { person: lia, conditions: [{ ...one, condition: 'serious' }] }] };
+    FakeWorker.answers.family = { ...quiet(FAMILY), health: [{ person: BRUNO, relation: 'spouse', conditions: [{ ...one, condition: 'lastStretch' }] }, { person: lia, relation: 'sibling', conditions: [{ ...one, condition: 'serious' }] }] };
     await play();
     expect(within(screen.getByTestId('family-health')).queryByRole('button')).toBeNull();
     expect(screen.getByTestId('family-health').textContent).toContain('Non c’è più niente da comprare.');
-    await click(tab(/^Anna/));
-    expect(screen.getByTestId('family-apart').textContent).toContain('Lia Bruni: una malattia grave dal');
+    expect(screen.getByTestId('family-asks').textContent).toContain('Tua sorella, Lia, è gravemente malata.');
   });
 
   test('a refusal stays in the dialog, in words', async () => {
@@ -165,6 +167,71 @@ describe('the home', () => {
     expect(commands(w)).toEqual<Command[]>([{ c: 'marry', cost: 25_000_00 }, { c: 'endCourtship' }]);
   });
 
+  test.each([['f', 'f', 'vi siete sposate', 'Sposate dal', 'innamorate', 'Siete partite'], ['m', 'm', 'vi siete sposati', 'Sposati dal', 'innamorati', 'Siete partiti'], ['f', 'm', 'vi siete sposati', 'Sposati dal', 'innamorati', 'Siete partiti']] as const)(
+    'of two who marry (%s and %s) it is spoken as they are', async (mine, theirs, married, since, close, left) => {
+      const other = { ...BRUNO, firstName: theirs === 'f' ? 'Gaia' : 'Bruno', sex: theirs }, courtship = { ...FAMILY_COURTING.courtship!, person: other };
+      FakeWorker.answers.character = { ...character({ sex: mine }), id: TREE.rootId, name: 'Marta Bruni', choose: null };
+      FakeWorker.answers.family = { ...FAMILY_COURTING, asks: [], courtship };
+      await play();
+      expect(screen.getByRole('tabpanel').textContent).toContain(`Siete molto ${close}.`);
+      const said = () => screen.getAllByRole('status').map((el) => el.textContent).join(' ');
+      await doIt('Di’ di sì');
+      expect(said()).toContain(`Tu e ${other.firstName} ${married}.`);
+      cleanup();
+      FakeWorker.answers.family = { ...FAMILY_COURTING, asks: [], courtship: null, spouse: { ...FAMILY.spouse!, person: other, gestures: FAMILY.spouse!.gestures.map((one) => ({ ...one, block: null })) } };
+      await play();
+      expect(screen.getByRole('tabpanel').textContent).toContain(since);
+      await doIt('Un viaggio');
+      expect(said()).toContain(`${left} insieme.`);
+      await doIt('Separarsi', 'Separarsi');
+      expect(said()).toContain(theirs === 'f' && mine === 'f' ? 'vi siete separate.' : 'vi siete separati.');
+      const news = FAMILY_TOLD.find(({ kind, data }) => kind === 'married' && data.by === 'player')!;
+      expect(familyNewsText({ ...news, about: other }, mine)).toBe(`Tu e ${other.firstName} Costa ${married}.`);
+      // Of two alike none may be born, and the button does not promise it.
+      expect(screen.getByRole('tab', { name: mine === theirs ? 'Adottare un bambino' : 'Avere un figlio' })).toBeTruthy();
+    });
+
+  test('nothing that the page says of the two together is left in the masculine alone', () => {
+    const said = JSON.stringify([familyPage.closeness, familyPage.since, familyPage.gestureDone, familyPage.wedding, familyPage.part, familyPage.wish]);
+    // Without what is marked as said in two ways, and what is of one of them or of a child.
+    expect(said.replaceAll(/\{[^{}]*\|\|[^{}]*\}/g, '')).not.toMatch(/(siete|voi due|entrambi)[^.]*(ti|ri)\b|spos(ati|ato)\b(?!.*da chi)/);
+  });
+
+  test('the first days of two who are getting to know each other are not told as distance', async () => {
+    FakeWorker.answers.family = { ...FAMILY_COURTING, asks: [], courtship: { ...FAMILY_COURTING.courtship!, hasProposed: false, sinceIso: '2041-05-20', closeness: 'distant', wedding: { cost: 1, answer: 'no', block: 'notYet' } } };
+    await play();
+    expect(screen.getByRole('tabpanel').textContent).toContain('Vi state conoscendo.');
+    expect(screen.getByTestId('family-wedding').textContent).toContain('È presto per parlarne.');
+    expect(screen.getByRole('tabpanel').textContent).not.toMatch(/Siete un po’ lontan|direbbe/);
+  });
+
+  test('the first school, once chosen, is said, and is not undone by the only button there', async () => {
+    const zoe = FAMILY.children[2]!, first = (upbringing: object) => ({ ...FAMILY, asks: [], children: [{ ...zoe, age: 5, upbringing: { ...zoe.upbringing!, ...upbringing } }] });
+    const state = { school: 'state', costY: 0 } as const;
+    FakeWorker.answers.family = first({ school: 'private', fromIso: '2041-06-20', schools: [state] });
+    await play();
+    await click(tab(/^Zoe/));
+    const school = screen.getByTestId('family-school');
+    expect(school.textContent).toContain('Dal 20 giu 2041: scuola privata.');
+    expect(school.textContent).not.toContain('È ancora presto');
+    expect(school.querySelector('details')!.open).toBe(false);
+    expect(school.querySelector('details')!.textContent).toContain('Per tornare a una più cara bisogna aspettare la prossima scelta.');
+    cleanup();
+    // While it is asked it says when it begins, and what happens to who does not answer.
+    FakeWorker.answers.family = { ...first({ fromIso: '2041-06-20', schools: [state] }), asks: [{ kind: 'school', person: zoe.person, sinceIso: '2041-06-01', untilIso: '2041-07-01' }] };
+    await play();
+    expect(screen.getByTestId('family-school').textContent).toContain('Comincia il 20 giu 2041.');
+    expect(screen.getByTestId('family-school').textContent).toContain('Se non scegli, andrà alla scuola pubblica.');
+  });
+
+  test('a teacher is told of from fourteen, be there anybody or not', async () => {
+    const leo = FAMILY.children[0]!;
+    FakeWorker.answers.family = { ...quiet(FAMILY), children: [{ ...leo, age: 15, upbringing: { ...leo.upbringing!, mentor: null, mentors: [], mayHaveMentor: true, studiesOffers: [] } }] };
+    await play();
+    await click(tab(/^Leo/));
+    expect(screen.getByTestId('family-mentor').textContent).toContain('Serve qualcuno che abbia stima di te');
+  });
+
   test('alone, one says whom one would like to meet, and where: nothing is chosen for them', async () => {
     FakeWorker.answers.family = FAMILY_ALONE;
     const w = await play();
@@ -186,7 +253,9 @@ describe('the home', () => {
     // The button says what it leads to.
     expect(screen.queryByRole('tab', { name: /^Avere un figlio/ })).toBeNull();
     await click(tab(/^Adottare un bambino/));
-    expect(screen.getByTestId('family-children').textContent).toContain('Per avere un figlio insieme a qualcuno bisogna essere sposati.');
+    expect(screen.getByTestId('family-children').textContent).toMatch(/Le spese per adottare sono €\s6\.000, una volta sola\./);
+    // No price under the name of a child.
+    expect(screen.getByTestId('adoptable').textContent).not.toContain('€');
     expect(screen.queryByTestId('family-wish')).toBeNull();
     await doIt('Adotta Mina');
     expect(commands(w)).toEqual<Command[]>([{ c: 'adopt', year: 2041, index: 0, cost: 6_000_00 }]);

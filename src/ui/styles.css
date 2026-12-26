@@ -2417,7 +2417,8 @@ a.bell {
 
 /* Where there is something to read and to choose they stand under it, and cover nothing. */
 .notice-place.on-decisions,
-.notice-place.on-career {
+.notice-place.on-career,
+.notice-place.on-family {
   position: static;
   flex: none;
   max-height: 40%;
@@ -2426,7 +2427,8 @@ a.bell {
 }
 
 .notice-place.on-decisions:not(:empty),
-.notice-place.on-career:not(:empty) {
+.notice-place.on-career:not(:empty),
+.notice-place.on-family:not(:empty) {
   padding: 10px 0;
 }
 

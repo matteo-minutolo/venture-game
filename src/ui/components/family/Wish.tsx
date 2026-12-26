@@ -15,7 +15,7 @@ function Born({ family: { child: { wants, block }, spouse }, say }: { family: Fa
   return (
     <section className="family-part" data-testid="family-wish">
       <h3>{t.born}</h3>
-      <p>{block !== null ? it.errors[block] : fill(wants ? t.on : t.off, { name })}</p>
+      <p>{block === 'onlyAdoption' ? t.noMore : block !== null ? it.errors[block] : fill(wants ? t.on : t.off, { name })}</p>
       {(wants || block === null) && (
         <ProposalButton
           label={wants ? t.stop : t.start} onDone={say}
@@ -32,7 +32,7 @@ function Adoption({ say }: { say(text: string): void }) {
   return (
     <section className="family-part" data-testid="family-adoption">
       <h3>{t.adopt}</h3>
-      <p className="quiet">{view.offers.length === 0 ? t.none : t.adoptLead}{view.block !== null && ` ${it.errors[view.block]}`}</p>
+      <p className="quiet">{view.offers.length === 0 ? t.none : fill(t.adoptLead, { sum: fmtExactMoney(view.offers[0]!.cost) })}{view.block !== null && ` ${it.errors[view.block]}`}</p>
       <ul className="family-offers">
         {view.offers.map(({ index, firstName, sex, look, age, cost }) => (
           <li key={`${view.year} ${index}`} className="family-met" data-testid="adoptable">
@@ -40,7 +40,6 @@ function Adoption({ say }: { say(text: string): void }) {
             <div>
               <p className="family-met-name">{firstName}</p>
               <p className="quiet num">{ageText(age)}</p>
-              <p className="quiet num">{fmtExactMoney(cost)}</p>
               <ProposalButton
                 label={t.adopt} name={fill(t.adoptOne[sex], { name: firstName })} disabled={view.block !== null} onDone={say}
                 proposal={{
@@ -56,13 +55,13 @@ function Adoption({ say }: { say(text: string): void }) {
   );
 }
 
-export function Wish({ family, say }: { family: FamilyView; say(text: string): void }) {
-  const isWed = family.spouse !== null;
+export function Wish({ family, mySex, say }: { family: FamilyView; mySex: 'm' | 'f'; say(text: string): void }) {
+  const { spouse } = family, isSame = spouse?.person.sex === mySex, mayBear = spouse !== null && !isSame;
   return (
     <section className="family-told" data-testid="family-children">
-      <h2>{isWed ? t.title : t.alone.title}</h2>
-      <p className="quiet">{isWed ? t.lead : t.alone.lead}</p>
-      {isWed && <Born family={family} say={say} />}
+      <h2>{mayBear ? t.title : t.alone.title}</h2>
+      <p className="quiet">{mayBear ? t.lead : isSame ? t.never : t.alone.lead}</p>
+      {mayBear && <Born family={family} say={say} />}
       <Adoption say={say} />
     </section>
   );

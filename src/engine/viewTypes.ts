@@ -933,6 +933,8 @@ export interface CharacterView {
   /** What comes in each month, after tax: from their posts, or the salary they have without one that pays. */
   salaryM: Cents;
   livingM: Cents;
+  /** The same with each way of life, the family included. */
+  livingAtM: [Cents, Cents, Cents];
   lossCarry: Cents;
   taxPaidTotal: Cents;
   negativeMonths: number;
@@ -1485,13 +1487,16 @@ export interface ChildView {
   abilities: AbilityView[] | null;
   upbringing: {
     school: SchoolId;
-    /** Null while they are of no age for one. */
+    /** Null while they are of no age for one; `fromIso` is then the day on which the first begins, once it has been asked which. */
     sinceIso: string | null;
+    fromIso: string | null;
     mentor: LifePerson | null;
     studies: { level: SchoolLevel; field: Ability; untilIso: string } | null;
     schools: SchoolOffer[];
     studiesOffers: StudiesOffer[];
     mentors: (MentorOffer & { person: LifePerson })[];
+    /** They are of an age for somebody who teaches them, be there anybody or not. */
+    mayHaveMentor: boolean;
   } | null;
 }
 
@@ -1526,7 +1531,7 @@ export interface FamilyView {
   /** Whether they want a child with who they are married to, and why they may not. */
   child: { wants: boolean; block: FamilyBlock | null };
   /** The player's own health, and that of who lives with them where it is known. */
-  health: { person: LifePerson; conditions: ConditionView[] }[];
+  health: { person: LifePerson; /** Null for the player. */ relation: Relation | null; conditions: ConditionView[] }[];
   /** What living costs a month, part by part. */
   costs: { own: Cents; spouse: Cents; children: Cents; schools: Cents; care: Cents; total: Cents };
   asks: FamilyAskView[];

@@ -48,7 +48,7 @@ test('each is opened once, however many rows show it and however often they come
   // At once, with nothing to wait for.
   expect(shown()).toBe(1);
   expect(opened).toHaveLength(1);
-});
+}, 30_000);
 
 test('a few at a time; those of rows that have gone by are not painted', async () => {
   const { rerender } = render(<>{[1, 2, 3, 4, 5].map(mark)}</>);

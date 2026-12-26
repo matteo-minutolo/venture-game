@@ -432,7 +432,7 @@
       {"base": 0.6, "always": [{"k": "attention", "points": 2, "months": 1}], "good": [{"k": "learn", "ability": "product", "part": 0.011}], "bad": []},
       {"base": 0.6, "always": [{"k": "money", "sum": "medium", "price": [400000, 900000]}], "good": [{"k": "fame", "delta": 0.008}], "bad": []}
     ]},
-  {"id": "capitoloSuDiTe", "theme": "leisure", "who": ["friend", "contact", "formerColleague"], "age": [45, 120], "theirAge": [55, 120], "needs": [], "weight": 1, "prudent": 0,
+  {"id": "capitoloSuDiTe", "theme": "leisure", "who": ["friend", "oldContact", "formerColleague"], "age": [45, 120], "opinion": [0, 100], "theirAge": [55, 120], "needs": [], "weight": 1, "prudent": 0,
     "options": [
       {"base": 0.6, "always": [], "good": [{"k": "opinion", "delta": 2}], "bad": [{"k": "fame", "delta": -0.004}]},
       {"base": 0.6, "always": [{"k": "attention", "points": 2, "months": 1}], "good": [{"k": "opinion", "delta": 8}, {"k": "fame", "delta": 0.004}], "bad": [{"k": "opinion", "delta": -10}]},
@@ -504,7 +504,7 @@
       {"base": 0.6, "always": [{"k": "attention", "points": 6, "months": 2}, {"k": "opinion", "delta": -10}], "good": [{"k": "fame", "delta": 0.008}], "bad": [{"k": "fame", "delta": -0.004}]},
       {"base": 0.7, "always": [{"k": "attention", "points": 4, "months": 2}, {"k": "opinion", "delta": -72}, {"k": "tie", "tie": "rival"}], "good": [{"k": "fame", "delta": 0.01}, {"k": "learn", "ability": "lead", "part": 0.008}], "bad": [{"k": "fame", "delta": -0.004}]}
     ]},
-  {"id": "cosaDettaSottovoce", "theme": "rivals", "who": ["contact"], "age": [22, 90], "opinion": [0, 20], "theirAge": [25, 65], "needs": [], "weight": 1, "prudent": 0,
+  {"id": "cosaDettaSottovoce", "theme": "rivals", "who": ["contact"], "age": [22, 90], "opinion": [10, 20], "theirAge": [25, 65], "needs": [], "weight": 1, "prudent": 0,
     "options": [
       {"base": 0.6, "always": [], "good": [{"k": "opinion", "delta": 4}], "bad": [{"k": "fame", "delta": -0.006}]},
       {"base": 0.55, "always": [{"k": "attention", "points": 1, "months": 1}], "good": [{"k": "fame", "delta": 0.005}, {"k": "opinion", "delta": 5}], "bad": [{"k": "opinion", "delta": -7}]},
@@ -522,13 +522,13 @@
       {"base": 0.6, "always": [{"k": "attention", "points": 1, "months": 1}], "good": [{"k": "opinion", "delta": 17}], "bad": [{"k": "fame", "delta": -0.006}]},
       {"base": 0.55, "always": [], "good": [{"k": "fame", "delta": 0.01}], "bad": [{"k": "opinion", "delta": -76}, {"k": "tie", "tie": "rival"}, {"k": "fame", "delta": -0.006}]}
     ]},
-  {"id": "riunioneDelLunedi", "theme": "work", "who": [], "age": [22, 120], "needs": ["post"], "weight": 1, "prudent": 0,
+  {"id": "riunioneDelLunedi", "theme": "work", "who": [], "age": [22, 120], "needs": ["works"], "weight": 1, "prudent": 0,
     "options": [
       {"base": 0.6, "always": [{"k": "attention", "points": 1, "months": 1}], "good": [], "bad": [{"k": "attention", "points": 2, "months": 1}]},
       {"base": 0.5, "always": [{"k": "attention", "points": 3, "months": 1}], "good": [{"k": "learn", "ability": "lead", "part": 0.01}], "bad": [{"k": "fame", "delta": -0.006}]},
       {"base": 0.6, "always": [{"k": "attention", "points": 4, "months": 1}], "good": [{"k": "learn", "ability": "operations", "part": 0.01}], "bad": []}
     ]},
-  {"id": "telefonoDopoCena", "theme": "work", "who": [], "age": [22, 120], "needs": ["post"], "weight": 1, "prudent": 0,
+  {"id": "telefonoDopoCena", "theme": "work", "who": [], "age": [22, 120], "needs": ["works"], "weight": 1, "prudent": 0,
     "options": [
       {"base": 0.6, "always": [{"k": "attention", "points": 2, "months": 1}], "good": [], "bad": [{"k": "attention", "points": 3, "months": 1}]},
       {"base": 0.6, "always": [], "good": [{"k": "learn", "ability": "lead", "part": 0.009}], "bad": [{"k": "fame", "delta": -0.006}]},
@@ -546,7 +546,7 @@
       {"base": 0.65, "always": [{"k": "money", "sum": "small", "price": [8000, 60000]}], "good": [{"k": "opinion", "delta": 12}], "bad": [{"k": "opinion", "delta": 3}]},
       {"base": 0.6, "always": [{"k": "attention", "points": 4, "months": 1}, {"k": "opinion", "delta": 8}], "good": [{"k": "opinion", "delta": 6}, {"k": "learn", "ability": "lead", "part": 0.007}], "bad": []}
     ]},
-  {"id": "letteraArrabbiata", "theme": "work", "who": [], "age": [22, 120], "needs": ["leads"], "weight": 1, "prudent": 0,
+  {"id": "letteraArrabbiata", "theme": "work", "who": [], "age": [22, 120], "needs": ["leads", "hasCustomers"], "weight": 1, "prudent": 0,
     "options": [
       {"base": 0.6, "always": [], "good": [], "bad": [{"k": "fame", "delta": -0.005}]},
       {"base": 0.6, "always": [{"k": "attention", "points": 2, "months": 1}], "good": [{"k": "fame", "delta": 0.006}], "bad": []},
@@ -582,7 +582,7 @@
       {"base": 0.6, "always": [{"k": "attention", "points": 3, "months": 1}], "good": [{"k": "learn", "ability": "finance", "part": 0.013}], "bad": [{"k": "opinion", "delta": -7}]},
       {"base": 0.6, "always": [{"k": "money", "sum": "small", "price": [4000, 25000]}, {"k": "opinion", "delta": 5}], "good": [{"k": "opinion", "delta": 9}], "bad": []}
     ]},
-  {"id": "porteAperte", "theme": "money", "who": [], "age": [22, 120], "needs": ["holds"], "weight": 1, "prudent": 0,
+  {"id": "porteAperte", "theme": "money", "who": [], "age": [22, 120], "needs": ["holdsOthers"], "weight": 1, "prudent": 0,
     "options": [
       {"base": 0.65, "always": [], "good": [], "bad": [{"k": "fame", "delta": -0.003}]},
       {"base": 0.6, "always": [{"k": "attention", "points": 3, "months": 1}], "good": [{"k": "learn", "ability": "operations", "part": 0.013}], "bad": []},

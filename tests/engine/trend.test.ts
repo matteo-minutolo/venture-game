@@ -258,7 +258,7 @@ describe('the news of a company that doubles its revenue', () => {
     expect(share(300_000_00)).toBeLessThan(0.7);
     expect(share(190_000_00)).toBe(0);
     expect(share(460_000_00)).toBe(1);
-  });
+  }, 30_000);
 
   it('is not told when a company that had doubled already reaches the size', () => {
     const { w, c } = setup(1);

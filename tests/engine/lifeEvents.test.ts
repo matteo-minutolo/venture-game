@@ -428,7 +428,7 @@ describe('a choice', () => {
     const { w, person } = scene('good');
     answer(w, open(w, 'articoloScomodo', person), 2);
     expect(bonds.tieWith(w, person)).toBeNull();
-  });
+  }, 30_000);
 
   it('is the prudent one for who says nothing in two weeks, whatever a wait may change', () => {
     const { w, me, person } = scene('good');

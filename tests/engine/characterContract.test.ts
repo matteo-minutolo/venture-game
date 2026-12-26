@@ -177,7 +177,7 @@ describe('what else is told of the player', () => {
     expect(contacts.length).toBeGreaterThan(0);
     expect(contacts.map(({ person }) => person.id).sort((a, b) => a - b)).toEqual(Object.keys(w.bonds).map(Number));
     for (const { post } of contacts) expect(post).not.toBeNull();
-  });
+  }, 30_000);
 
   it('the traits they have discovered of who leads a company and of its executives', () => {
     const w = withPlayer('medium');

@@ -265,6 +265,10 @@ function isTrueOfPlayer(w: World, need: LifeNeed): boolean {
       return balance(w, player) < 12 * RICH_YEARS * w.pack.params.lifestyles[2];
     case 'holds':
       return companiesOf(w, player).length > 0;
+    case 'works':
+      return rolesOf(w, player).some(({ kind }) => kind === 'ceo' || kind === 'cLevel');
+    case 'holdsOthers':
+      return companiesOf(w, player).some((id) => w.companies[id]!.ceoId !== player);
     case 'rival':
       return hasTie(w, 'rival');
     case 'noMentor':
@@ -309,6 +313,8 @@ function isTrueOf(w: World, need: LifeNeed, { personId, companyId }: Subject): b
       return isMet(w, personId!) && yearsBetween(w.player!.met[personId!]!, w.day) >= w.pack.params.bonds.ties.friendYears;
     case 'neverTalked':
       return !talkedTo(w).has(personId!);
+    case 'hasCustomers':
+      return c !== undefined && c.stage !== 'idea';
     case 'thirdPartner':
       return c !== undefined && peopleWithShares(w, c).some((id) => id !== personId);
     default:

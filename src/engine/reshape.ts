@@ -14,7 +14,7 @@ import { addMoney, addMoneyTerms, nameProblem } from './founding';
 import { isDecidingExit, openMotion, pendingMotions, voidMotion } from './governance';
 import { isHoldingId } from './holdingIds';
 import { fillHole, holeOf, payerOf, reserveOf } from './holdingMoney';
-import { isHolding, levelsUnder, mayOwn } from './holdings';
+import { isHolding, levelsOver, levelsUnder, mayOwn } from './holdings';
 import { isByIdea } from './ideaWorth';
 import { balance, transfer } from './ledger';
 import { bornHolding, endCompany } from './lifecycle';
@@ -580,23 +580,31 @@ export function settleReshape(w: World, m: Motion): boolean {
 type Founding = Extract<ReshapeCommand, { c: 'foundHolding' }>;
 
 /** Why the player may not found that holding today; null if they may. */
-function foundingBlock(w: World, playerId: Id, { name, capital, shares, logo }: Founding): ErrorCode | null {
+function foundingBlock(w: World, playerId: Id, { name, capital, shares, logo, under }: Founding): ErrorCode | null {
   const named = nameProblem(w, name);
   if (named !== null) return named;
   if (!Number.isSafeInteger(capital) || !Array.isArray(shares)) return 'invalidAmount';
   if (logo !== null && !isLogoShape(logo)) return 'invalidLogo';
   if (new Set(shares.map(([companyId]) => companyId)).size !== shares.length) return 'notAllowed';
   if (capital < leastCapital(w, shares.length)) return 'belowMinCapital';
+  if (under !== undefined) {
+    // Where there are others in it they would have to be asked for each step: they are, one at a time (`contribute`).
+    const block = chargeBlock(w, playerId, under) ?? (isAllTheirs(w, playerId, under) ? null : 'notAllowed') ?? busyBlock(w, under);
+    if (block !== null) return block;
+  }
+  // Those over it count too, and it is one itself.
+  const over = under === undefined ? 0 : levelsOver(w, under);
+  if (over + 1 > w.pack.params.holding.maxLevels) return 'tooManyLevels';
   for (const [companyId, count] of shares) {
-    const block = giveBlock(w, playerId, companyId, count);
+    const block = giveBlock(w, under ?? playerId, companyId, count);
     if (block !== null) return block;
     if (isByIdea(w, companyOf(w, companyId))) return 'stillAnIdea';
-    if (levelsUnder(w, companyId) + 1 > w.pack.params.holding.maxLevels) return 'tooManyLevels';
+    if (over + 1 + levelsUnder(w, companyId) > w.pack.params.holding.maxLevels) return 'tooManyLevels';
   }
   return capital + w.pack.params.holding.foundingCost > balance(w, playerId) ? 'insufficientCash' : null;
 }
 
-/** The player puts in money, and shares of theirs if they will, and has all of the holding. */
+/** The player puts in money, and shares of theirs if they will, and has all of the holding; of one that is born under another, that one has it, for as much of its own. */
 function found(w: World, playerId: Id, cmd: Founding): CommandResult {
   const block = foundingBlock(w, playerId, cmd);
   if (block !== null) return refuse(block);
@@ -608,6 +616,11 @@ function found(w: World, playerId: Id, cmd: Founding): CommandResult {
   // What founding costs is lost, and is no part of what the shares were paid.
   onPurchase(w, playerId, c.id, cmd.capital, FIRST_SHARES);
   issueShares(w, c.id, playerId, FIRST_SHARES);
+  if (cmd.under !== undefined) {
+    bringUnder(w, playerId, c, cmd.under, cmd.shares);
+    addNews(w, { kind: 'holdingFounded', companyId: c.id, personId: null, data: { name: c.name } }, true);
+    return { ok: true, companyId: c.id };
+  }
   for (const [companyId, shares] of [...cmd.shares].sort(([a], [b]) => a - b)) {
     carryIn(w, playerId, c.id, companyId, shares, worthOf(w, companyOf(w, companyId), shares), 0);
     transferShares(w, companyId, playerId, c.id, shares);
@@ -617,4 +630,13 @@ function found(w: World, playerId: Id, cmd: Founding): CommandResult {
   for (const [companyId] of cmd.shares) syncBoard(w, companyOf(w, companyId));
   addNews(w, { kind: 'holdingFounded', companyId: c.id, personId: null, data: { name: c.name } }, true);
   return { ok: true, companyId: c.id };
+}
+
+/** Puts a holding that is all theirs, and has nothing but its cash, under another that is too; and then in it those shares of what that one has. */
+function bringUnder(w: World, playerId: Id, c: Company, underId: Id, shares: Founding['shares']): void {
+  const bring = (fromId: Id, companyId: Id, holdingId: Id, count: number): void =>
+    contribute.does(w, newContribution({ companyId, holdingId, shares: count, newShares: 0, fromId }), termsOf(w, holdingId, companyId, count));
+  bring(playerId, c.id, underId, FIRST_SHARES);
+  for (const [companyId, count] of [...shares].sort(([a], [b]) => a - b)) bring(underId, companyId, c.id, count);
+  for (const id of [underId, c.id, ...shares.map(([companyId]) => companyId)]) syncBoard(w, companyOf(w, id));
 }

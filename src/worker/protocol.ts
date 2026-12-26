@@ -33,6 +33,8 @@ export interface BidAlert {
   bidId: Id;
   companyId: Id;
   companyName: string;
+  /** The holding whose shares they are, if not the player's own. */
+  viaName?: string;
 }
 
 /** A seat on a board that the player has won or lost today, for a notice. */

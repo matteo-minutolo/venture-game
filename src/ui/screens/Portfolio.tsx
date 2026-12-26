@@ -119,7 +119,7 @@ export function Portfolio() {
             {rows.length === 1 ? t.countOne : fill(t.count, { n: fmtNumber(rows.length) })}
           </p>
         )}
-        {rows !== null && rows.length > 0 && <Link to="group" className="control found-link">{groupPage.map.put}</Link>}
+        {rows !== null && rows.length > 0 && <Link to="group" className="control found-link">{rows.some(({ companyId }) => isHoldingId(companyId)) ? groupPage.map.toGroup : groupPage.map.put}</Link>}
         {rows !== null && <FoundLink />}
       </header>
       {rows !== null && (

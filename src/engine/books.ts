@@ -82,12 +82,22 @@ function afterLosses(books: Books, gain: Cents): Cents {
 /** The part of the company that the holding has makes it an owner, and not a trader, if it is large enough and has been for long enough. */
 function isLasting(w: World, holdingId: Id, companyId: Id): boolean {
   const { leastPart, leastDays } = w.pack.params.holding.tax;
-  const since = booksOf(w, holdingId)!.costDay[companyId] ?? w.heldSince[`${holdingId}:${companyId}`] ?? w.day;
-  return stake(w, companyId, holdingId) >= leastPart && w.day - since >= leastDays;
+  return stake(w, companyId, holdingId) >= leastPart && w.day - sinceOf(w, holdingId, companyId) >= leastDays;
 }
+
+/** Since when it has what it has of the company, on average by what it was paid. */
+const sinceOf = (w: World, holdingId: Id, companyId: Id): Day => booksOf(w, holdingId)!.costDay[companyId] ?? w.heldSince[`${holdingId}:${companyId}`] ?? w.day;
 
 /** The part of a gain that is taken from a holding that sells shares of that company today. */
 export const saleRate = (w: World, holdingId: Id, companyId: Id): number => (isLasting(w, holdingId, companyId) ? w.pack.params.holding.tax.sale : w.pack.params.taxRate);
+
+/** Why that part is taken of a gain on them today: they are an owner's (`lasting`); they are few (`small`); or they will be an owner's from that day, if the holding buys no more of them meanwhile (`young`). */
+export function saleTaxOf(w: World, holdingId: Id, companyId: Id): { why: 'lasting' | 'small' | 'young'; fromDay: Day | null } {
+  if (isLasting(w, holdingId, companyId)) return { why: 'lasting', fromDay: null };
+  const { leastPart, leastDays } = w.pack.params.holding.tax;
+  if (stake(w, companyId, holdingId) < leastPart) return { why: 'small', fromDay: null };
+  return { why: 'young', fromDay: sinceOf(w, holdingId, companyId) + leastDays };
+}
 
 /** Takes that part of an amount from a holding, to the nearest cent. */
 function payHoldingTax(w: World, c: Company & { holding: Holding }, taxable: Cents, rate: number): Cents {

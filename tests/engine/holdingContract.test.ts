@@ -289,7 +289,7 @@ const LOOPS: Record<string, [times: number, what: string]> = {
   'views/companies.ts': [2, 'works: the market, and whom a company may buy; holdings are found from the page of the group (Task H8)'],
   'views/career.ts': [1, 'works: posts, for a holding has no executives and names its own head'],
   'views/deals.ts': [1, 'every holding of the player: what each has put in a round'],
-  'views/group.ts': [3, 'every holding: groups, through whom the player may act, and who waits for an answer to a price'],
+  'views/group.ts': [5, 'every holding: groups, through whom the player may act, who waits for an answer to a price, with which one may be made one, and which are no more the player\'s alone'],
   'views/motions.ts': [1, 'every holding: what the player has put to the others and does not vote on'],
   'views/marks.ts': [1, 'every: any of them may be on show'],
   'rankings.ts': [1, 'works: what is owned by others is not worth twice'],

@@ -10,7 +10,7 @@ import { holdsPost } from '../roles';
 import { courseCounts } from '../teamViews';
 import { FAMILY_NEWS, HOLDING_NEWS } from '../types';
 import type { Ability, Company, Day, Id, Lean, News, NewsKind, World } from '../types';
-import type { LeanView, LifeChange, NewsView, PersonName, LifePerson, MarkView } from '../viewTypes';
+import type { HolderRef, LeanView, LifeChange, NewsView, LifePerson, MarkView } from '../viewTypes';
 import { acquirerOf, holderOf } from './common';
 
 /** News shown on the page of a company. */
@@ -41,7 +41,7 @@ const NEWS_KEYS: Record<NewsKind, { open: string[]; money: string[] }> = {
     open: ['roundId', 'label', 'outcome', 'shares', 'paid', 'refunded'], money: [],
   },
   playerDividend: { open: ['gross', 'tax', 'net', 'forced'], money: [] },
-  bidReceived: { open: ['bidId', 'buyerId', 'shares', 'pricePerShare'], money: [] },
+  bidReceived: { open: ['bidId', 'buyerId', 'shares', 'pricePerShare', 'viaName'], money: [] },
   doubled: { open: ['name'], money: [] },
   sectorPhase: { open: ['sectorId', 'phase'], money: [] },
   execHired: { open: ['name', 'area'], money: [] },
@@ -178,11 +178,16 @@ export function lifePerson(w: World, id: Id): LifePerson | null {
   return person === null ? null : { id, firstName: person.firstName, lastName: person.lastName, sex: person.sex };
 }
 
-/** The persons who have been there since the beginning. */
-export function foundersOf(w: World, c: Company): PersonName[] {
-  return holdersOf(w, c.id)
-    .filter(({ holderId }) => isFounder(w, c, holderId))
-    .map(({ holderId: id }) => ({ id, name: personName(w, id)! }));
+/**
+ * Whoever has been there since the beginning. A holding that is younger than the company was given their shares by who founded it, and it is them that are named; one that was
+ * there already has founded it itself. `since`: the day it is about, also for those through whom it goes.
+ */
+export function foundersOf(w: World, c: Company, since = c.foundedDay): HolderRef[] {
+  const ids = holdersOf(w, c.id).filter(({ holderId }) => isFounder(w, c, holderId)).flatMap(({ holderId }) => {
+    const holding = w.companies[holderId];
+    return holding === undefined || holding.foundedDay <= since ? [holderId] : foundersOf(w, holding, since).map(({ id }) => id);
+  });
+  return [...new Set(ids)].map((id) => ({ id, ...holderOf(w, id) }));
 }
 
 /** Of what they think of the player what weighs most that way, of all that had happened by that day: as they see it now, for the log does not keep it. */

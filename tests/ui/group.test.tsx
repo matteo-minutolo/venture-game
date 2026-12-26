@@ -4,7 +4,7 @@ import { act, cleanup, fireEvent, render, screen, within } from '@testing-librar
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { HOLDING_BLOCKS } from '../../src/engine/types';
 import type { Command } from '../../src/engine/types';
-import type { ActingView, GroupPreview } from '../../src/engine/viewTypes';
+import type { ActingView, GroupPreview, HoldingTermsView, PayOutView } from '../../src/engine/viewTypes';
 import { groupPage } from '../../src/i18n/groupPage';
 import { it as words } from '../../src/i18n/it';
 import { App } from '../../src/ui/App';
@@ -23,6 +23,11 @@ const TOP = LARGE_GROUP.rootId;
 const holdingPage = (holding = HOLDING) => companyView({
   row: { ...companyView().row!, id: TOP, name: 'Bruni Holding', sectorId: 'holding', myStake: holding === HOLDING_BLOCKED ? 0.5 : 1 }, holding, position: position({ shares: 5_000, cash: 260_000_00 }), sharesOutstanding: 10_000,
   cash: { low: 200_000_00, high: 200_000_00, exact: true },
+});
+
+/** Of a holding that the player leads, and may do everything with. */
+const led = (holding = HOLDING) => ({
+  ...holdingPage(holding), delegation: { hiring: false, funding: false }, mandate: Object.fromEntries(['course', 'round', 'dividend', 'purchase', 'ownPay', 'seekSale', 'listing', 'hire', 'dismiss', 'delegate'].map((power) => [power, null])) as never, deciders: null,
 });
 
 beforeEach(() => {
@@ -146,7 +151,8 @@ describe('the map of the group', () => {
     FakeWorker.answers.groups = [];
     await play();
     const page = plain(screen.getByTestId('first-holding'));
-    expect(page).toContain('solo il 1,2% di tasse, invece del 26%');
+    expect(page).toContain('sul guadagno paga l’1,2% di tasse. Tu da solo paghi il 26%. Vale se ne ha almeno il 10%, e da almeno un anno.');
+    expect(page).toContain('Con 2 aziende si ripaga solo se vendite e dividendi ti danno più di circa € 150 mila l’anno.');
     expect(page).toContain('Crearla costa € 5.000. Poi costa € 20.000 l’anno, più € 8.000 per ogni azienda');
     expect(within(screen.getByTestId('holding-picture')).getAllByRole('listitem').map((el) => el.textContent)).toEqual(['Alfa Tessuti100%', 'Beta Energia60%']);
     await click(screen.getByRole('link', { name: 'Crea la tua prima holding' }));
@@ -191,7 +197,53 @@ describe('founding a holding', () => {
   });
 });
 
+describe('founding one under another', () => {
+  const MOTHER = { ...HOLDING_TERMS, mother: { id: TOP, name: 'Bruni Holding', isShared: false }, companies: HOLDING_TERMS.companies.slice(0, 2) };
+  const toInside = async (terms: HoldingTermsView) => {
+    FakeWorker.answers.holdingTerms = terms;
+    const w = await play('foundHolding', { companyId: TOP });
+    await type(screen.getByRole('textbox', { name: 'Nome' }), 'Bruni Tecnica');
+    await click(button('Scegli che cosa metterci'));
+    return w;
+  };
+
+  test('begins under the one it was asked from, and offers what is in her with nothing chosen', async () => {
+    const w = await toInside(MOTHER);
+    expect((screen.getByLabelText(/^Dove sta/) as HTMLSelectElement).value).toBe(String(TOP));
+    expect(document.body.textContent).toContain('Quello che c’è in Bruni Holding');
+    expect(screen.getAllByRole('checkbox').map((el) => (el as HTMLInputElement).checked)).toEqual([false, false]);
+    await click(screen.getByRole('checkbox', { name: /Beta Energia/ }));
+    await click(button('Guarda com’è'));
+    await click(button('Crea Bruni Tecnica'));
+    expect(commands(w)).toEqual([{ c: 'foundHolding', name: 'Bruni Tecnica', capital: 56_000_00, shares: [[21, 6_000]], logo: null, under: TOP }]);
+  });
+
+  test('where others are in her, says that they are asked first', async () => {
+    await toInside({ ...MOTHER, mother: { ...MOTHER.mother, isShared: true }, companies: [] });
+    expect(document.body.textContent).toContain('In Bruni Holding ci sono altri soci, e devono dire di sì a questa nuova holding.');
+    expect(screen.queryAllByRole('checkbox')).toEqual([]);
+  });
+
+  test('on top, puts no holding of theirs in the new one unless they want it', async () => {
+    FakeWorker.answers.holdingTerms = { ...HOLDING_TERMS, companies: [{ ...HOLDING_TERMS.companies[0]!, companyId: TOP, name: 'Bruni Holding', isHolding: true }, HOLDING_TERMS.companies[1]!] };
+    FakeWorker.answers.via = [];
+    await play('foundHolding');
+    await type(screen.getByRole('textbox', { name: 'Nome' }), 'Bruni Casa');
+    await click(button('Scegli che cosa metterci'));
+    expect(screen.getAllByRole('checkbox').map((el) => [el.closest('li')!.querySelector('.going-name')!.textContent, (el as HTMLInputElement).checked])).toEqual([['Beta Energia', true], ['Bruni Holding', false]]);
+  });
+});
+
 describe('the page of a holding', () => {
+  test('that is blocked says it once, and what the price is worth beside it', async () => {
+    FakeWorker.answers.company = holdingPage(HOLDING_BLOCKED);
+    await play('company', { companyId: TOP });
+    expect(plain(screen.getByTestId('holding-blocked'))).toContain('Per ogni azione, quello che c’è dentro vale');
+    expect(document.body.textContent!.split(words.errors.groupBlocked).length - 1).toBe(0);
+    expect(screen.getByTestId('change-group').querySelectorAll('li')).toHaveLength(3);
+    expect(button('Compra le sue').className).not.toContain('primary');
+  });
+
   test('says what it has, why it goes for less, and that to them it is worth all of it', async () => {
     await play('company', { companyId: TOP });
     const page = plain(document.querySelector('.page')!);
@@ -218,7 +270,107 @@ describe('the page of a holding', () => {
   });
 });
 
+describe('what a holding pays, and going public', () => {
+  test('shows what the engine says would be paid, with the tax and what comes to the player, and asks for that', async () => {
+    FakeWorker.answers.payOut = { total: 100_000_00, keeps: 60_000_00, to: [{ id: 1, name: 'Anna Bruni', isMe: true, gross: 80_000_00, tax: 20_800_00, net: 59_200_00 }, { id: TOP + 1, name: 'Bruni Moda', isMe: false, gross: 20_000_00, tax: 240_00, net: 19_760_00 }] } satisfies PayOutView;
+    FakeWorker.answers.company = led();
+    const w = await play('company', { companyId: TOP });
+    await click(document.querySelector<HTMLElement>('#power-dividend')!);
+    expect(screen.getAllByRole('button', { name: /^(Un quarto|Metà|Tre quarti|Tutto)$/ }).map((el) => el.textContent)).toEqual(['Un quarto', 'Metà', 'Tutto']);
+    await click(button('Tutto'));
+    expect(w.posted.some((m) => m.t === 'query' && m.q === 'payOut' && m.args[1] === 1)).toBe(true);
+    const form = plain(document.querySelector('.mandate-form')!);
+    for (const said of ['Ai soci, in tutto€ 100.000', 'A te, prima delle tasse€ 80.000', 'Tasse che paghi tu€ 20.800', 'Nelle tue tasche€ 59.200', 'A Bruni Moda, tolte le tasse€ 19.760', 'Resta in cassa€ 60.000']) expect(form).toContain(said);
+    await click(button('Continua'));
+    expect(plain(dialog())).toContain('Bruni Holding distribuisce ai soci tutto quello che può dare: € 100.000.');
+    await click(confirm());
+    expect(commands(w)).toEqual([{ c: 'askDividend', companyId: TOP, payout: 1 }]);
+  });
+
+  test('offers no dividend where there is nothing to pay', async () => {
+    FakeWorker.answers.payOut = null;
+    FakeWorker.answers.company = led();
+    await play('company', { companyId: TOP });
+    await click(document.querySelector<HTMLElement>('#power-dividend')!);
+    expect(plain(document.querySelector('.mandate-form')!)).toContain('Oggi non c’è niente da distribuire.');
+    expect((button('Continua') as HTMLButtonElement).getAttribute('aria-disabled') === 'true' || (button('Continua') as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  test('says what going public takes from the player, and that there is no way back', async () => {
+    for (const staysMine of [true, false]) {
+      FakeWorker.answers.company = led({ ...HOLDING, deeds: { ...HOLDING.deeds, list: null }, ifListed: { float: 0.25, before: 0.973, after: 0.73, staysMine, hasPrivate: true } });
+      await play('company', { companyId: TOP });
+      await click(button('Proponi la borsa'));
+      const said = plain(dialog());
+      expect(said).toContain('il 25% della holding va a chi compra in borsa');
+      expect(said).toContain('La tua parteda 97% a 73%');
+      expect(said).toContain('una holding in borsa non si può più sciogliere');
+      expect(said).toContain(staysMine ? 'Chi comandaSempre tu' : 'Attenzione: non avrai più la maggioranza.');
+      cleanup();
+    }
+  });
+});
+
 describe('changing the group', () => {
+  test('warns as strongly as at a round when command is lost, and says what a first partner changes', async () => {
+    const small = SMALL_GROUP.nodes[0]!, top = { ...small, mine: 0.38, isMine: false, decides: { id: 9, name: 'Ugo Prati', kind: 'person' } };
+    FakeWorker.answers.groupPreview = { ...GROUP_PREVIEW, before: [SMALL_GROUP], after: [{ ...SMALL_GROUP, nodes: [top, ...SMALL_GROUP.nodes.slice(1)] }], hands: [], opened: [{ holdingId: TOP, name: 'Bruni Holding', hasBoard: true }] } satisfies GroupPreview;
+    FakeWorker.answers.joiners = [{ person: { id: 9, name: 'Ugo Prati' }, isRelative: false, companyId: 21, companyName: 'Beta Energia', shares: 800, part: 0.08, value: { low: 1, high: 2, exact: false } }];
+    await play('company', { companyId: TOP });
+    await click(button(/^Invita un socio/));
+    await type(within(dialog()).getByLabelText('Chi'), '9-21');
+    await settle();
+    const preview = screen.getByTestId('change-preview'), said = plain(preview);
+    expect(preview.querySelector('.majority-lost')!.textContent).toContain('Attenzione: non comanderai più Bruni Holding.');
+    // The holding first, and then what comes into it.
+    expect(said).toMatch(/OggiDopoBruni HoldingLa tua parte100%38%Chi comandaComandi tuComanda Ugo Prati.*Beta EnergiaLa tua parte/);
+    expect(said).toContain('Da quel giorno in Bruni Holding non sei più solo tu. Per cambiare il gruppo servirà anche il sì degli altri soci. Nasce un consiglio');
+    expect(said).toContain('Ugo Prati riceve 2.667 azioni di Bruni Holding.');
+    // What is not theirs to command any more goes on costing.
+    expect(said).not.toContain('€ 0');
+  });
+
+  test('says what is in the hands of who leaves with a branch', async () => {
+    FakeWorker.answers.company = holdingPage({ ...HOLDING, isAlone: false, deeds: { ...HOLDING.deeds, branch: null } });
+    FakeWorker.answers.groupPreview = {
+      ...GROUP_PREVIEW, before: [SMALL_GROUP], after: [{ ...SMALL_GROUP, nodes: SMALL_GROUP.nodes.filter(({ id }) => id !== 21), links: SMALL_GROUP.links.filter(({ companyId }) => companyId !== 21) }],
+      hands: [{ companyId: 21, name: 'Beta Energia', before: 0, after: 3_000, whole: 10_000, wholeAfter: 10_000 }, { companyId: TOP, name: 'Bruni Holding', before: 5_000, after: 4_000, whole: 10_000, wholeAfter: 9_000 }],
+    } satisfies GroupPreview;
+    await play('company', { companyId: TOP });
+    await click(button(/^Esci con un ramo/));
+    await type(within(dialog()).getByLabelText('Quale ramo'), '21');
+    await settle();
+    const said = plain(screen.getByTestId('change-preview'));
+    expect(said).toContain('Dopoin mano tua, fuori dalle holding: ne hai il 30%');
+    expect(said).toMatch(/Beta EnergiaLa tua parte60%30%Chi comandaComandi tuNon comandi tu/);
+    expect(plain(screen.getByTestId('change-hands'))).toBe('Nelle tue maniRicevi 3.000 azioni di Beta Energia: ne avrai il 30%Dai 1.000 azioni di Bruni Holding: te ne resta il 44%');
+  });
+
+  test('does not offer to unite one with that which is above it, and says how to have it back in there', async () => {
+    FakeWorker.answers.company = holdingPage({ ...HOLDING, over: [{ holdingId: TOP + 7, name: 'Madre' }], mergeWith: [] });
+    await play('company', { companyId: TOP });
+    expect((button(/^Unisci due holding/) as HTMLButtonElement).disabled).toBe(true);
+    expect(plain(screen.getByTestId('change-group'))).toContain('Per farla rientrare in Madre, che le sta sopra, usa «Scioglila».');
+  });
+
+  test('says what is true of a refusal in each of the changes', () => {
+    const names = { company: 'Vento e Sole', owner: 'Bruni Holding', most: 5 };
+    expect(refusalText('circle', names, 'mergeHoldings')).toBe('Vento e Sole e Bruni Holding stanno già una sopra l’altra. Per togliere quella sotto usa «Scioglila»: quello che ha torna a chi la possiede.');
+    expect(refusalText('hasPrivate', { ...names, owner: 'Vento e Sole' }, 'dissolveHolding')).toMatch(/^Vento e Sole è in borsa e possiede aziende che non lo sono/);
+    expect(refusalText('partnerBarred', names, 'askToJoin')).toMatch(/^Chi vuoi invitare/);
+    expect(refusalText('insufficientCash', names, 'takeBranch')).toContain('Bruni Holding non ha in cassa la differenza');
+  });
+
+  test('has chosen already where there is one place only', async () => {
+    FakeWorker.answers.groups = [SMALL_GROUP];
+    FakeWorker.answers.via = VIA.slice(0, 1);
+    FakeWorker.answers.portfolio = [{ companyId: 30, name: 'Fuori', sectorId: 'software', stage: 'growth', listed: false, shares: 100, stake: 0.5, cost: 0, value: { low: 1, high: 1, exact: true }, gainPct: { low: 0, high: 0, exact: true }, byIdea: false }];
+    await play();
+    await click(button('Metti dentro Fuori'));
+    expect((within(dialog()).getByLabelText('Dove') as HTMLSelectElement).value).toBe(String(VIA[0]!.holdingId));
+    expect(screen.getByTestId('change-preview')).toBeTruthy();
+  });
+
   test('shows before and after, the tax now and the tax put off, and does it on those terms', async () => {
     FakeWorker.answers.groups = [SMALL_GROUP];
     const w = await play('company', { companyId: TOP });
@@ -228,8 +380,11 @@ describe('changing the group', () => {
     await settle();
     const shown = plain(screen.getByTestId('change-preview'));
     expect(shown).toContain('Tasse adessoNiente');
-    expect(shown).toContain('Tasse rimandate~€ 10.400');
-    expect(shown).toContain('Costo del gruppo, ogni anno€ 28.000€ 36.000'.replace('28.000', '36.000'));
+    expect(shown).toContain('Tasse rimandatecirca € 10 mila');
+    // What does not change of all of it is left out; of the holding it is always said.
+    expect(shown).not.toContain('Costo del gruppo');
+    expect(shown).toContain('In Bruni Holding non cambia niente: la tua parte resta il 100%, e comandi sempre tu.');
+    expect(plain(screen.getByTestId('change-hands'))).toBe('Nelle tue maniDai 6.000 azioni di Beta Energia: non te ne resta nessunaRicevi 2.667 azioni di Bruni Holding: ne avrai il 100%');
     expect(shown).toContain('Non devi chiedere niente a nessuno');
     await click(confirm());
     expect(commands(w)).toEqual([{ c: 'contribute', holdingId: TOP, companyId: 21, shares: 6_000, newShares: GROUP_PREVIEW.newShares }]);
@@ -275,7 +430,7 @@ describe('changing the group', () => {
 });
 
 describe('with whose money', () => {
-  const acting: ActingView = { via: VIA[1]!, position: position({ cash: 1_500_000_00, sellers: [{ holderId: 301, name: 'Lia Sala', shares: 50_000, isPerson: true }] }), openRound: null, taxRate: 0.012, block: null };
+  const acting: ActingView = { via: VIA[1]!, position: position({ cash: 1_500_000_00, sellers: [{ holderId: 301, name: 'Lia Sala', shares: 50_000, isPerson: true }] }), openRound: null, taxRate: 0.012, saleTax: { why: 'lasting', fromIso: null, low: 0.012, high: 0.26, leastPart: 0.1 }, block: null };
   beforeEach(() => {
     FakeWorker.answers.company = companyView({ position: position({ sellers: [{ holderId: 301, name: 'Lia Sala', shares: 50_000, isPerson: true }] }), sharesOutstanding: 100_000 });
     FakeWorker.answers.acting = acting;
@@ -288,6 +443,19 @@ describe('with whose money', () => {
     await type(within(screen.getByTestId('action-panel')).getByLabelText('Prezzo per azione'), price);
     await click(within(screen.getByTestId('action-panel')).getByRole('button', { name: 'Fai l’offerta' }));
   };
+
+  test('says beside a sale why it pays so much, and from which day it would pay less', async () => {
+    const held = (saleTax: ActingView['saleTax']) => ({ ...acting, position: position({ shares: 5_000, cost: 100_00 }), taxRate: saleTax.why === 'lasting' ? 0.012 : 0.26, saleTax });
+    FakeWorker.answers.acting = held({ why: 'young', fromIso: '2041-03-14', low: 0.012, high: 0.26, leastPart: 0.1 });
+    await play('company', { companyId: 20 });
+    await type(within(screen.getByTestId('action-panel')).getByLabelText('Con quali soldi'), String(VIA[1]!.holdingId));
+    expect(plain(screen.getByTestId('sale-tax'))).toBe('Oggi sul guadagno paga il 26%. Dal 14 mar 2041 pagherebbe l’1,2%.');
+    cleanup();
+    FakeWorker.answers.acting = held({ why: 'lasting', fromIso: null, low: 0.012, high: 0.26, leastPart: 0.1 });
+    await play('company', { companyId: 20 });
+    await type(within(screen.getByTestId('action-panel')).getByLabelText('Con quali soldi'), String(VIA[1]!.holdingId));
+    expect(plain(screen.getByTestId('sale-tax'))).toBe('Tasse sul guadagno: l’1,2%. Ne ha almeno il 10%, e da più di un anno.');
+  });
 
   test('buys with that of a holding, and says whose cash is left', async () => {
     const w = await play('company', { companyId: 20 });

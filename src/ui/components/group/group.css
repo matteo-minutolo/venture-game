@@ -1101,3 +1101,81 @@ dd .rule-stuck,
 .dense .group-loose .num {
   display: none;
 }
+
+/* What becomes of each: the one it is about, the holdings around it, and all of it together. */
+.change-of th {
+  height: 32px;
+  color: var(--ink);
+  font: 16px/1 var(--serif);
+  vertical-align: bottom;
+  padding-bottom: 5px;
+}
+
+.change-opened {
+  margin: 12px 0;
+  padding: 10px 14px;
+  background: var(--raised);
+  border-left: 3px solid var(--brass);
+}
+
+.change-preview .majority-lost {
+  margin: 0 0 14px;
+}
+
+.change-hands {
+  margin: 12px 0;
+}
+
+.change-hands h3 {
+  margin-bottom: 4px;
+  font-size: 14px;
+}
+
+.change-hands li {
+  padding: 2px 0;
+}
+
+.where select {
+  flex: none;
+  width: 190px;
+}
+
+.first-words h3 {
+  margin: 16px 0 6px;
+}
+
+.why-have {
+  flex: none;
+  max-height: 60%;
+  margin: 0 var(--gutter) 12px;
+  padding: 0 16px 10px;
+  background: var(--panel);
+  overflow-y: auto;
+}
+
+.why-have .why-holding {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 28px;
+  padding: 12px 0 6px;
+}
+
+.why-holding h3 {
+  font-size: 15px;
+}
+
+.why-have li {
+  margin: 6px 0 0 18px;
+  list-style: disc;
+}
+
+.sale-tax {
+  margin: 8px 0;
+  font-size: 14px;
+}
+
+.sale-tax.young {
+  padding: 8px 12px;
+  background: var(--raised);
+  border-left: 3px solid var(--brass);
+}

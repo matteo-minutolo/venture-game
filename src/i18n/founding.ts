@@ -128,6 +128,9 @@ export const founding = {
     lost: 'Ci hai perso',
     paid: 'Quello che ci avevi messo',
     back: 'Quello che ti è tornato, prima delle tasse',
+    /** Of a holding: what its companies were worth went along with them, and is not in those figures. */
+    holdingPaid: 'Quanto ti erano costate le sue quote', holdingBack: 'Soldi che ti sono tornati, prima delle tasse',
+    holding: 'Le aziende che possedeva sono passate ai suoi soci: il loro valore non è contato qui.',
     liquidatedAlone: 'Hai deciso di chiuderla, e quello che restava in cassa è tornato a te.',
   },
 

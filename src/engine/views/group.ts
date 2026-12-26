@@ -1,18 +1,21 @@
 /** Groups: who has whom, from the person at the top down to the companies that work, and what the player may do with their holdings. */
 import { blocOf, decidedBy, isHeadless, isTheirs, voiceOf } from '../blocs';
 import { controllerOf } from '../board';
+import { saleTaxOf } from '../books';
 import { isoFromDay } from '../calendar';
 import { companiesOf, holdersOf, stake } from '../captable';
 import { publicWorth } from '../fairPrice';
 import { addMoneyTerms } from '../founding';
-import { previewOf } from '../groupPreview';
+import { copyOf, previewOf } from '../groupPreview';
 import type { GroupChange } from '../groupPreview';
 import { isHoldingId } from '../holdingIds';
-import { discountParts, holdingAttention, holdingsById, isHolding, levelsOver, levelsUnder, mayOwn, moneyPart, topHoldings } from '../holdings';
+import { payOutBlock } from '../holdingMoney';
+import { discountParts, hasPrivateFor, holdingAttention, holdingsById, isHolding, levelsOver, levelsUnder, mayOwn, moneyPart, ownsPartOf, topHoldings } from '../holdings';
 import { isByIdea } from '../ideaWorth';
 import { accessOf, estimate, eyesOn, isInside, throughEstimate, worthEstimate } from '../knowledge';
 import { isInHand, relativesOf } from '../kin';
 import { balance } from '../ledger';
+import { dividendOf, payDividend } from '../lifecycle';
 import { askingBlock, mayList } from '../partners';
 import { mayHandOver } from '../playerBooks';
 import { sharesForSale } from '../pending';
@@ -21,7 +24,7 @@ import { asksFrom } from '../through';
 import { HOLDING_DEEDS } from '../types';
 import type { Cents, Command, Company, Day, ErrorCode, Estimate, Holding, HoldingDeed, Id, World } from '../types';
 import { companyOf } from '../util';
-import type { DecisionsView, GroupLink, GroupNode, GroupPreview, GroupView, HolderRef, HoldingTermsView, HoldingView, JoinerView, OwnerPath, ViaOption } from '../viewTypes';
+import type { DecisionsView, GroupLink, GroupNode, GroupPreview, GroupView, HolderRef, HoldingTermsView, HoldingView, JoinerView, OwnerPath, PayOutView, SaleTaxView, ViaOption } from '../viewTypes';
 import { holderOf, stateOf } from './common';
 
 const refOf = (w: World, id: Id): HolderRef => ({ id, ...holderOf(w, id) });
@@ -146,7 +149,7 @@ function deedBlock(w: World, obs: Id, c: Company & { holding: Holding }, deed: H
     case 'merge':
       return chargeBlock(w, obs, c.id) ?? (deed === 'handUp' && isEmpty(w, c.id) ? 'nothingInside' : null);
     case 'dissolve':
-      return has || voiceOf(w, c.id) === obs ? null : 'notInCharge';
+      return !has && voiceOf(w, c.id) !== obs ? 'notInCharge' : hasPrivateFor(w, c) ? 'hasPrivate' : null;
     case 'branch':
       return !has ? 'notInCharge' : c.shares[obs] === c.sharesOutstanding ? 'nobodyElse' : isEmpty(w, c.id) ? 'nothingInside' : null;
     case 'buyout':
@@ -155,6 +158,15 @@ function deedBlock(w: World, obs: Id, c: Company & { holding: Holding }, deed: H
     case 'list':
       return chargeBlock(w, obs, c.id) ?? (c.listed ? null : mayList(w, c));
   }
+}
+
+/** What would change for the player on the day the holding were listed (`executeIpo`). */
+function ifListedView(w: World, obs: Id, c: Company): HoldingView['ifListed'] {
+  const { float } = w.pack.params.holding.listing, before = moneyPart(w, obs, c.id);
+  return {
+    float, before, after: before * (1 - float), hasPrivate: companiesOf(w, c.id).some((id) => !companyOf(w, id).listed),
+    staysMine: voiceOf(w, c.id) === obs && 2 * decidedBy(w, c, obs) * (1 - float) > c.sharesOutstanding,
+  };
 }
 
 /** What the page of a holding has besides; null for a company that works. */
@@ -178,6 +190,9 @@ export function holdingView(w: World, obs: Id, c: Company): HoldingView | null {
       sharesBy: c.shares[buyout.byId] ?? 0, sharesTo: c.shares[buyout.toId] ?? 0,
     },
     addMoney: (c.shares[obs] ?? 0) > 0 && obs === w.playerId ? addMoneyTerms(w, obs, c) : null,
+    over: Object.keys(c.shares).map(Number).filter(isHoldingId).map((holdingId) => ({ holdingId, name: companyOf(w, holdingId).name })),
+    mergeWith: holdingsById(w).filter(({ id }) => id !== c.id && chargeBlock(w, obs, id) === null && !ownsPartOf(w, id, c.id)).map(({ id, name }) => ({ holdingId: id, name })),
+    ifListed: c.listed ? null : ifListedView(w, obs, c),
     deeds: Object.fromEntries(HOLDING_DEEDS.map((deed) => [deed, deedBlock(w, obs, c, deed)])) as HoldingView['deeds'],
   };
 }
@@ -200,6 +215,29 @@ export function ownersOf(w: World, _obs: Id, c: Company): OwnerPath[] {
   };
   climb(c.id, [], 1);
   return all.sort((a, b) => b.part - a.part).slice(0, MOST_WAYS).map(({ ids, part }) => ({ path: ids.map((id) => refOf(w, id)), part }));
+}
+
+/** Why the holding would pay that much on a gain, if it sold shares of the company today. */
+export function saleTaxView(w: World, holdingId: Id, companyId: Id): SaleTaxView {
+  const { why, fromDay } = saleTaxOf(w, holdingId, companyId), { taxRate, holding: { tax } } = w.pack.params;
+  return { why, fromIso: isoOf(fromDay), low: tax.sale, high: taxRate, leastPart: tax.leastPart };
+}
+
+/** What a holding would pay today, if it were asked for that part of all it may: done on a copy by who does it, and read there. */
+export function payOutView(w: World, obs: Id, holdingId: Id, payout: number): PayOutView | null {
+  const c = w.companies[holdingId];
+  if (c === undefined || !isHolding(c) || stateOf(w, obs) === null || !isInside(accessOf(w, obs, c)) || payOutBlock(w, c) !== null) return null;
+  const copy = copyOf(w), before = balance(w, c.id), those = holdersOf(w, c.id).map(({ holderId }) => holderId).filter((id) => id === obs || isTheirs(w, obs, id));
+  const taxOf = (one: World, id: Id): Cents => (id === obs ? one.player!.taxPaidTotal : one.companies[id]!.holding!.taxPaid);
+  if (payDividend(copy, c.id, dividendOf(copy, copy.companies[c.id]!, payout)) === 0) return null;
+  const keeps = balance(copy, c.id);
+  return {
+    total: before - keeps, keeps,
+    to: those.map((id) => {
+      const net = balance(copy, id) - balance(w, id), tax = taxOf(copy, id) - taxOf(w, id);
+      return { id, name: holderOf(w, id).name, isMe: id === obs, gross: net + tax, tax, net };
+    }),
+  };
 }
 
 /** The holdings through which the player may act, the highest first. */
@@ -230,20 +268,23 @@ export function joinersView(w: World, obs: Id, holdingId: Id): JoinerView[] {
   }).sort((a, b) => Number(b.isRelative) - Number(a.isRelative) || b.value.high - a.value.high || a.companyId - b.companyId || a.person.id - b.person.id).slice(0, MOST_JOINERS);
 }
 
-/** What it takes to found one; null for whoever does not play. */
-export function holdingTermsView(w: World, obs: Id): HoldingTermsView | null {
+/** What it takes to found one, on top or under that one; null for whoever does not play, or does not decide for that one. */
+export function holdingTermsView(w: World, obs: Id, underId: Id | null = null): HoldingTermsView | null {
   const state = stateOf(w, obs);
-  if (state === null || state.gameOver) return null;
+  if (state === null || state.gameOver || (underId !== null && chargeBlock(w, obs, underId) !== null)) return null;
+  const isShared = underId !== null && !isAllTheirs(w, obs, underId);
+  const giver = underId ?? obs, { costBasis } = underId === null ? state : w.companies[underId]!.holding!.books, over = underId === null ? 0 : levelsOver(w, underId);
   const { foundingCost, costY, perCompanyY, attention, maxLevels, tax, discount } = w.pack.params.holding;
   const isLeading = holdingsById(w).some((c) => c.ceoId === obs && holdingAttention(w, obs, c) > 0);
   return {
+    mother: underId === null ? null : { id: underId, name: companyOf(w, underId).name, isShared }, saleTax: tax.sale, leastPart: tax.leastPart, personTax: w.pack.params.taxRate,
     cost: foundingCost, costY, perCompanyY, leastCapital: leastCapital(w, 0), attention: isLeading ? 0 : attention, maxLevels, dividendTax: tax.dividend, cash: balance(w, obs),
     discount: { least: discount.base, most: discount.most },
-    companies: companiesOf(w, obs).map((companyId) => {
-      const c = companyOf(w, companyId), held = c.shares[obs]!, may = Math.max(0, mayHandOver(w, c) - sharesForSale(w, companyId)), shares = may === 0 ? held : may;
+    companies: (isShared ? [] : companiesOf(w, giver)).map((companyId) => {
+      const c = companyOf(w, companyId), held = c.shares[giver]!, may = Math.max(0, (underId === null ? mayHandOver(w, c) : held) - sharesForSale(w, companyId, giver)), shares = may === 0 ? held : may;
       return {
-        companyId, name: c.name, isHolding: isHolding(c), shares, part: shares / c.sharesOutstanding, perShare: Math.round(publicWorth(w, c) / c.sharesOutstanding), cost: Math.round(((state.costBasis[companyId] ?? 0) * shares) / held),
-        block: giveBlock(w, obs, companyId, shares) ?? (isByIdea(w, c) ? 'stillAnIdea' : null) ?? (levelsUnder(w, companyId) >= maxLevels ? 'tooManyLevels' : null),
+        companyId, name: c.name, isHolding: isHolding(c), shares, part: shares / c.sharesOutstanding, perShare: Math.round(publicWorth(w, c) / c.sharesOutstanding), cost: Math.round(((costBasis[companyId] ?? 0) * shares) / held),
+        block: giveBlock(w, giver, companyId, shares) ?? (isByIdea(w, c) ? 'stillAnIdea' : null) ?? (over + levelsUnder(w, companyId) >= maxLevels ? 'tooManyLevels' : null),
       };
     }).sort((a, b) => Number(b.isHolding) - Number(a.isHolding) || b.perShare * b.shares - a.perShare * a.shares || a.companyId - b.companyId),
   };
@@ -262,6 +303,19 @@ function worthOfAll(w: World, obs: Id): Estimate {
   return { low: Math.round(low), high: Math.round(high), exact };
 }
 
+/** Of which companies the player has more or fewer shares in person than before. */
+function handsOf(w: World, after: World, obs: Id): GroupPreview['hands'] {
+  const ids = [...new Set([...companiesOf(w, obs), ...companiesOf(after, obs)])], held = (one: World, id: Id) => one.companies[id]?.shares[obs] ?? 0;
+  return ids.filter((id) => held(w, id) !== held(after, id)).map((companyId) => {
+    const [was, will] = [w.companies[companyId], after.companies[companyId]];
+    return { companyId, name: (will ?? was)!.name, before: held(w, companyId), after: held(after, companyId), whole: was?.sharesOutstanding ?? 0, wholeAfter: will?.sharesOutstanding ?? 0 };
+  });
+}
+
+/** The holdings that are the player's alone, and would not be any more. */
+const openedOf = (w: World, after: World, obs: Id): GroupPreview['opened'] => w.holdingIds.filter((id) => after.companies[id] !== undefined && isAllTheirs(w, obs, id) && !isAllTheirs(after, obs, id))
+  .map((holdingId) => ({ holdingId, name: companyOf(w, holdingId).name, hasBoard: after.companies[holdingId]!.board !== null }));
+
 const CHANGES: readonly Command['c'][] = ['foundHolding', 'contribute', 'handUp', 'mergeHoldings', 'dissolveHolding', 'takeBranch', 'askToJoin'];
 
 /** What that command would make of the group; null for whoever does not play, or if it changes none. */
@@ -273,6 +327,7 @@ export function groupPreviewView(w: World, obs: Id, cmd: Command): GroupPreview 
   return {
     refusal: block, before: groupsView(w, obs), after: after === null ? null : groupsView(after, obs), newShares: after === null ? null : newShares, cash, fees, topUp: topUp && { ...topUp, name: companyOf(w, topUp.holdingId).name }, tax, taxPutOff,
     ...(dealDay !== null && { dealDay: { fromIso: isoOf(dealDay.day), fromIs: dealDay.dayIs, lastIso: isoOf(dealDay.lastDay), untilIso: null } }),
+    hands: after === null ? [] : handsOf(w, after, obs), opened: after === null ? [] : openedOf(w, after, obs),
     worthBefore, worthAfter: after === null ? worthBefore : worthOfAll(after, obs), asks: asks.map(({ holdingId, rule }) => ({ holdingId, name: companyOf(w, holdingId).name, rule })),
   };
 }

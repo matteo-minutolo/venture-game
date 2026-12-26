@@ -89,7 +89,8 @@ export const HOLDING: HoldingView = {
     { companyId: 20, name: 'Alfa Tessuti', isHolding: false, shares: 10_000, part: 1, value: about(900_000_00), cost: 300_000_00 },
     { companyId: 21, name: 'Beta Energia', isHolding: false, shares: 6_000, part: 0.6, value: about(240_000_00), cost: 200_000_00 },
   ],
-  costY: 36_000_00, paidIn: 200_000_00, taxPaid: 1_200_00, lastPaidOutIso: '2040-07-01', blockedSinceIso: null, buyout: null, addMoney: { pricePerShare: 134_00, block: null }, deeds: NOTHING_IN_THE_WAY,
+  costY: 36_000_00, paidIn: 200_000_00, taxPaid: 1_200_00, lastPaidOutIso: '2040-07-01', blockedSinceIso: null, buyout: null, addMoney: { pricePerShare: 134_00, block: null }, over: [], mergeWith: [{ holdingId: FIRST + 1, name: 'Bruni Moda' }],
+  ifListed: { float: 0.25, before: 1, after: 0.75, staysMine: true, hasPrivate: true }, deeds: NOTHING_IN_THE_WAY,
 };
 /** Half of it is somebody else's, who has named a price: the player answers. */
 export const HOLDING_BLOCKED: HoldingView = {
@@ -114,7 +115,7 @@ export const VIA: ViaOption[] = [
 ];
 
 export const HOLDING_TERMS: HoldingTermsView = {
-  cost: 5_000_00, costY: 20_000_00, perCompanyY: 8_000_00, leastCapital: 20_000_00, attention: 12, maxLevels: 5, dividendTax: 0.012, cash: 260_000_00,
+  mother: null, saleTax: 0.012, leastPart: 0.1, personTax: 0.26, cost: 5_000_00, costY: 20_000_00, perCompanyY: 8_000_00, leastCapital: 20_000_00, attention: 12, maxLevels: 5, dividendTax: 0.012, cash: 260_000_00,
   discount: { least: 0.13, most: 0.4 },
   companies: [
     { companyId: 20, name: 'Alfa Tessuti', isHolding: false, shares: 10_000, part: 1, perShare: 90_00, cost: 300_000_00, block: null }, { companyId: 21, name: 'Beta Energia', isHolding: false, shares: 6_000, part: 0.6, perShare: 40_00, cost: 200_000_00, block: null },
@@ -125,7 +126,8 @@ export const HOLDING_TERMS: HoldingTermsView = {
 /** A second company goes into the holding, and nobody has to be asked. */
 export const GROUP_PREVIEW: GroupPreview = {
   refusal: null, before: [{ ...SMALL_GROUP, nodes: SMALL_GROUP.nodes.filter(({ id }) => id !== 21), links: SMALL_GROUP.links.filter(({ companyId }) => companyId !== 21) }], after: [SMALL_GROUP],
-  newShares: 2_667, fees: 0, tax: 0, taxPutOff: 10_400_00, worthBefore: about(1_340_000_00), worthAfter: about(1_340_000_00), cash: 0, topUp: null, asks: [],
+  newShares: 2_667, fees: 0, tax: 0, taxPutOff: 10_400_00, worthBefore: about(1_340_000_00), worthAfter: about(1_340_000_00), cash: 0, topUp: null, asks: [], opened: [],
+  hands: [{ companyId: 21, name: 'Beta Energia', before: 6_000, after: 0, whole: 10_000, wholeAfter: 10_000 }, { companyId: FIRST, name: 'Bruni Holding', before: 7_333, after: 10_000, whole: 7_333, wholeAfter: 10_000 }],
 };
 /** It would own itself. */
 export const GROUP_REFUSED: GroupPreview = { ...GROUP_PREVIEW, refusal: 'circle', after: null, newShares: null, taxPutOff: 0, worthAfter: GROUP_PREVIEW.worthBefore };

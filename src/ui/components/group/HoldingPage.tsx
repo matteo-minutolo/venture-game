@@ -1,6 +1,6 @@
 /** What the page of a holding has in the place of what a company that works sells and makes: what it owns, why it goes for less, its money, and how the group may be changed. */
 import { useState } from 'react';
-import type { Cents } from '../../../engine/types';
+import type { Cents, Estimate } from '../../../engine/types';
 import type { CompanyRow, CompanyView, HoldingView } from '../../../engine/viewTypes';
 import { fmtDate, fmtEstimate, fmtExactMoney, fmtShares, fmtStake } from '../../../i18n/format';
 import { groupPage } from '../../../i18n/groupPage';
@@ -60,9 +60,10 @@ export function Blocked({ row, holding, view: { sharesOutstanding: outstanding }
     <section className="holding-blocked" data-testid="holding-blocked">
       <p>{fill(t.blocked, { date: fmtDate(blockedSinceIso) })}</p>
       {buyout !== null && words !== null && <p className="blocked-price">{fill(buyout.mine === 'asked' ? t.asked : buyout.mine === 'answers' ? t.answers : t.between, words)}</p>}
+      {buyout?.mine === 'answers' && <p>{fill(t.worthNow, { worth: worthText(eachOf(holding, outstanding)) })}</p>}
       {buyout?.mine === 'answers' && (
         <div className="blocked-buttons">
-          <ProposalButton label={t.buy} className="primary" proposal={answer('buy')} onDone={onDone} />
+          <ProposalButton label={t.buy} proposal={answer('buy')} onDone={onDone} />
           <ProposalButton label={t.sell} proposal={answer('sell')} onDone={onDone} />
         </div>
       )}
@@ -70,6 +71,9 @@ export function Blocked({ row, holding, view: { sharesOutstanding: outstanding }
     </section>
   );
 }
+
+/** «tra € 9 e € 11», or one figure where it is known. */
+const worthText = (e: Estimate) => fmtEstimate(e, 'money');
 
 /** What there is in it for each share. */
 function eachOf({ through }: HoldingView, whole: number) {
@@ -170,31 +174,33 @@ type DeedKey = keyof typeof c.deeds;
 export function ChangeGroup({ row, view, holding }: Props) {
   const { open, dialog } = useChangeDialog();
   const go = useStore((s) => s.go);
-  const { deeds, owned } = holding, ofIt = { holdingId: row.id, name: row.name }, mine = view.position?.shares ?? 0;
+  const { deeds, owned, mergeWith, over } = holding, ofIt = { holdingId: row.id, name: row.name }, mine = view.position?.shares ?? 0;
   if (view.position === null || Object.values(deeds).every((why) => why === 'notInCharge')) return null;
   const isShared = deeds.branch !== 'nobodyElse' && deeds.branch !== 'notInCharge';
   const changes: Partial<Record<DeedKey, Change>> = {
-    contribute: { kind: 'bring', ...ofIt }, handUp: { kind: 'handUp', ...ofIt, owned }, merge: { kind: 'merge', ...ofIt }, dissolve: { kind: 'dissolve', ...ofIt, isAlone: holding.isAlone }, join: { kind: 'join', ...ofIt }, branch: { kind: 'branch', ...ofIt, owned, myShares: mine },
+    contribute: { kind: 'bring', ...ofIt }, handUp: { kind: 'handUp', ...ofIt, owned }, merge: { kind: 'merge', ...ofIt, into: mergeWith }, dissolve: { kind: 'dissolve', ...ofIt, to: view.holders.length !== 1 ? null : over[0] ?? (mine > 0 ? 'mine' : null) }, join: { kind: 'join', ...ofIt }, branch: { kind: 'branch', ...ofIt, owned, myShares: mine },
     buyout: { kind: 'buyout', ...ofIt, otherShares: view.sharesOutstanding - mine, perShare: eachOf(holding, view.sharesOutstanding) },
   };
   const whyNot = (key: DeedKey) => (key === 'sub' || key === 'join' ? deeds.contribute : deeds[key as keyof typeof deeds]);
+  const noMerge = mergeWith.length > 0 ? null : over.length === 0 ? c.deeds.merge.none : fill(c.deeds.merge.noneUnder, { over: over[0]!.name });
   const shown: DeedKey[] = ['contribute', 'sub', 'join', 'handUp', 'merge', ...(isShared ? ['branch', 'buyout'] as const : []), 'dissolve'];
   // For who has a part of it and does not decide only the ways out are worth a line.
-  const those = shown.filter((key) => whyNot(key) !== 'notInCharge');
+  const isTheirs = shown.filter((key) => whyNot(key) !== 'notInCharge'), those = isTheirs.filter((key) => whyNot(key) !== 'groupBlocked');
   return (
     <Panel title={c.title} testId="change-group">
       <p className="quiet">{c.lead}</p>
       <ul className="deeds">
         {those.map((key) => {
-          const { name, what, go: label } = c.deeds[key], why = whyNot(key);
+          const { name, what, go: label } = c.deeds[key], refused = whyNot(key), why = refused !== null ? (key === 'buyout' && refused === 'alreadyOpen' ? c.deeds.buyout.open : it.errors[refused]) : key === 'merge' ? noMerge : null;
           return (
             <li key={key}>
-              <span><strong>{name}</strong> <span className="quiet">{why === null ? what : it.errors[why]}</span></span>
+              <span><strong>{name}</strong> <span className="quiet">{why ?? what}</span></span>
               <button type="button" className="control small" aria-label={`${name}: ${label}`} disabled={why !== null} onClick={() => (key === 'sub' ? go('foundHolding', { companyId: row.id }) : open(changes[key]!))}>{label}</button>
             </li>
           );
         })}
       </ul>
+      {those.length < isTheirs.length && <p className="quiet">{c.stopped}</p>}
       {dialog}
     </Panel>
   );

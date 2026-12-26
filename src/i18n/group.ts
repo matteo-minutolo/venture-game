@@ -8,9 +8,9 @@ export const holdingBlocks: Record<HoldingBlock, string> = {
   stillAnIdea: 'È ancora un’idea: finché non cresce la può possedere solo una persona o un investitore.',
   ownShares: 'Una società non può comprare le proprie quote.',
   worksItself: 'Un’azienda che lavora non può possedere una holding: può comprare le aziende che ci stanno sotto.',
-  tooYoung: 'Questa holding è troppo giovane per la borsa.',
-  tooFewCompanies: 'Questa holding possiede troppo poche aziende per la borsa.',
-  tooSmall: 'Quello che possiede questa holding vale ancora troppo poco per la borsa.',
+  tooYoung: 'Questa holding è troppo giovane per la borsa: deve avere almeno 3 anni.',
+  tooFewCompanies: 'Questa holding possiede troppo poche aziende per la borsa: ne servono almeno 2 che lavorano.',
+  tooSmall: 'Quello che possiede questa holding vale ancora troppo poco per la borsa: servono almeno 100 milioni.',
   tooManyListed: 'Nella stessa catena ci sono già abbastanza holding in borsa.',
   listedLately: 'Un’altra holding della stessa catena è andata in borsa da poco.',
   notInCharge: 'Non sei tu a decidere per questa holding.',
@@ -23,8 +23,9 @@ export const holdingBlocks: Record<HoldingBlock, string> = {
   unfairPrice: 'Fra te e la tua holding il prezzo deve essere quello di mezzo della stima pubblica, al più il 3% sopra o sotto.',
   dealtLately: 'Queste quote sono passate fra te e la tua holding da meno di un anno: per ora non possono tornare indietro.',
   hasPrivate: 'Questa holding è in borsa: le quote di un’azienda non quotata non possono finire ai suoi azionisti.',
-  wontJoin: 'Ti ha detto di no: preferisce tenersi le sue quote.',
+  wontJoin: 'Ti ha detto di no. Conta quello che pensa di te, e fino alla fine del trimestre non cambia risposta.',
   nothingInside: 'Questa holding non possiede ancora niente.',
+  partnerBarred: 'Chi vuoi invitare ha, o ha appena lasciato, un incarico in quell’azienda: per ora non può dare via le sue quote.',
   inAgreement: 'Serve solo quando i soci non sono d’accordo: oggi qualcuno decide.',
 };
 

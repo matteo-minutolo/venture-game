@@ -128,7 +128,7 @@ function WithHolding({ view, row, holdingId, choice }: Props & { holdingId: Id; 
     return <Panel title={t.title} className="actions" testId="action-panel">{choice}<p className="quiet">{fill(v.block, { ...words, why: it.errors[acting.block].charAt(0).toLocaleLowerCase('it') + it.errors[acting.block].slice(1) })}</p></Panel>;
   }
   return (
-    <Through.Provider value={{ via: acting.via, price: view.price, near: acting.position.sellers.filter(({ isNear }) => isNear).map(({ holderId }) => holderId) }}>
+    <Through.Provider value={{ via: acting.via, saleTax: acting.saleTax, price: view.price, near: acting.position.sellers.filter(({ isNear }) => isNear).map(({ holderId }) => holderId) }}>
       <Panels view={{ ...view, position: acting.position, openRound: acting.openRound, founded: null }} row={row} position={acting.position} acting={acting} choice={<>{choice}{note}</>} />
     </Through.Provider>
   );

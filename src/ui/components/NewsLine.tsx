@@ -18,7 +18,7 @@ import { courseEndText } from '../studyWords';
 import { NewsFace, NewsMark } from './CompanyMark';
 import { Met } from './LifeEnds';
 import { Link } from './Link';
-import { HolderName, PersonLink, PersonNames } from './PersonLink';
+import { HolderName, HolderNames, PersonLink } from './PersonLink';
 import { roleInText } from './RoleList';
 import { TraitHint, TraitSaid } from './person/TraitSaid';
 import { cashText, failedText, lostText, purchaseText, purchaseWhy } from '../workWords';
@@ -86,7 +86,7 @@ function ownTemplateOf({ kind, data }: NewsView): string | undefined {
   }
   if (kind === 'courseEnded' && data.courseId !== undefined) return courseEndText(data as unknown as CourseEnd);
   if (kind === 'traitGained' && Object.hasOwn(gainWhy, String(data.why)) && traitText(String(data.trait), 'm') !== null) return it.news.traitGained.inNews;
-  if (kind === 'bidReceived' && data.shares !== undefined) return it.news.bidReceived;
+  if (kind === 'bidReceived' && data.shares !== undefined) return data.viaName === undefined ? it.news.bidReceived : it.news.bidReceivedVia.replace('{holding}', String(data.viaName));
   if (kind === 'pendingCancelled') {
     const byReason: Record<string, Record<string, string>> = it.news.cancelled;
     return byReason[data.what as string]?.[data.reason as string];
@@ -184,7 +184,7 @@ function wordOf(n: NewsView, key: string): ReactNode {
     case 'proposed':
       return n.data.proposed ?? it.common.none;
     case 'founders':
-      return <PersonNames people={n.founders} />;
+      return <HolderNames people={n.founders} />;
     case 'amount':
       return <strong className="num">{amountOf(n)}</strong>;
     case 'shares':

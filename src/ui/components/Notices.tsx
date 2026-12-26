@@ -92,7 +92,7 @@ function BidNotice() {
     <div className="notice" data-testid="bid-notice">
       <p>
         {isOne && <CompanyMark id={first.companyId} name={first.companyName} size="text" />}
-        {isOne ? fill(notice.one, { company: first.companyName }) : fill(notice.many, { n: fmtNumber(bids.length) })}
+        {isOne ? fill(first.viaName === undefined ? notice.one : notice.oneVia, { company: first.companyName, holding: first.viaName ?? '' }) : fill(bids.some(({ viaName }) => viaName !== undefined) ? notice.manyVia : notice.many, { n: fmtNumber(bids.length) })}
       </p>
       {/* Going there takes the notice away. */}
       <Link to="deals" className="control" onFollow={() => setDealsTab('received')}>
@@ -172,7 +172,7 @@ function useReasons(opened: RoundNews[]): Reason[] {
     ...(stoppedForWork ? about(reasons.red, red, 'portfolio', red.length) : []),
     ...(stoppedForWork ? about(reasons.cash, short, 'portfolio', short.length) : []),
     ...(stoppedForWork ? about(reasons.offer, offerNews.filter((offer) => offer.stopped), 'career') : []),
-    ...(stoppedForBid ? about(reasons.bid, bidNews, 'deals') : []),
+    ...(stoppedForBid ? about(bidNews.some(({ viaName }) => viaName !== undefined) ? reasons.bidVia : reasons.bid, bidNews, 'deals') : []),
   ];
 }
 

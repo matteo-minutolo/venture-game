@@ -248,7 +248,7 @@ export function alertsOf(w: World, focusBefore = focusOfPlayer(w)): { stops: boo
   if (bids.length > 0) {
     notices.push({
       kind: 'bid',
-      bids: bids.map(({ id, companyId }) => ({ bidId: id, companyId, companyName: companyOf(w, companyId).name })),
+      bids: bids.map(({ id, companyId, via }) => ({ bidId: id, companyId, companyName: companyOf(w, companyId).name, ...(via !== undefined && { viaName: companyOf(w, via).name }) })),
     });
   }
   const seats = seatsToday(w);

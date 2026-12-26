@@ -11,7 +11,7 @@ export interface HoldingDraft extends LogoDraft {
   step: HoldingStep;
   reached: HoldingStep;
   name: string;
-  /** What goes in, and how many shares of it; null until the player has chosen: all they may. */
+  /** What goes in, and how many shares of it; null until the player has chosen: all their companies, but no holding, and nothing of what is in another. */
   shares: ReadonlyMap<Id, number> | null;
   capital: Cents | null;
   /** Null until the player writes an amount of their own. */
@@ -40,9 +40,9 @@ export function useHoldingDraft() {
 
 export type Candidate = HoldingTermsView['companies'][number];
 /** What goes in as things are: never more than there is, nor what may not. */
-export const goingIn = ({ shares }: HoldingDraft, { companies }: HoldingTermsView): { one: Candidate; shares: number }[] =>
+export const goingIn = ({ shares }: HoldingDraft, { companies, mother }: HoldingTermsView): { one: Candidate; shares: number }[] =>
   companies.flatMap((one) => {
-    const count = one.block !== null ? 0 : shares === null ? one.shares : Math.min(shares.get(one.companyId) ?? 0, one.shares);
+    const count = one.block !== null ? 0 : shares === null ? (mother === null && !one.isHolding ? one.shares : 0) : Math.min(shares.get(one.companyId) ?? 0, one.shares);
     return count > 0 ? [{ one, shares: count }] : [];
   });
 /** What it must have in cash to last its first year with so many companies. */

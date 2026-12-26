@@ -8,6 +8,7 @@ import { opinionAtQuarter, opinionOf } from './bonds';
 import { onProceeds, onPurchase } from './books';
 import { quarterStart, yearsBetween } from './calendar';
 import { companiesOf, stake, transferShares } from './captable';
+import { isBarred } from './dealDay';
 import { holdsLockedGift } from './founded';
 import { openMotion, pendingMotions } from './governance';
 import { isHoldingId } from './holdingIds';
@@ -23,7 +24,7 @@ import { addNews, concernsPlayer } from './news';
 import { cancelListing } from './pending';
 import { rejectedLately } from './proposals';
 import { FAIR_WITHIN, publicWorth } from './fairPrice';
-import { chargeBlock, newContribution, newDissolution, proposeChange, termsToday } from './reshape';
+import { barOfChange, chargeBlock, newContribution, newDissolution, proposeChange, termsToday } from './reshape';
 import { hash01 } from './rng';
 import { PUBLIC, RESHAPES } from './types';
 import type { Cents, CommandResult, Company, Day, ErrorCode, Holding, Id, ListBlock, Motion, PartnerCommand, Reshape, World } from './types';
@@ -88,7 +89,13 @@ export function joinTerms(w: World, playerId: Id, cmd: Join): { block: ErrorCode
   const block = askingBlock(w, playerId, cmd);
   if (block !== null) return { block };
   const change = changeOfJoin(cmd), terms = termsToday(w, change);
-  return terms.ok ? { block: null, change, newShares: terms.newShares, cash: 0 } : { block: terms.error };
+  return terms.ok ? { block: null, change, newShares: terms.newShares, cash: 0 } : { block: whoseBar(w, playerId, change, terms.error) };
+}
+
+/** The same refusal, but said of who is asked where it is them, and not the player, that what they know keeps from it. */
+function whoseBar(w: World, playerId: Id, change: Reshape, error: ErrorCode): ErrorCode {
+  const bar = error === 'insiderPeriod' ? barOfChange(w, change) : null;
+  return bar === null || isBarred(w, { ...bar, people: bar.people.filter((id) => id === playerId) }) ? error : 'partnerBarred';
 }
 
 function askToJoin(w: World, playerId: Id, cmd: Join): CommandResult {
@@ -96,8 +103,8 @@ function askToJoin(w: World, playerId: Id, cmd: Join): CommandResult {
   if (block !== null) return refuse(block);
   const { holdingId, personId, companyId, shares, newShares } = cmd;
   const holding = companyOf(w, holdingId);
-  const result = proposeChange(w, playerId, changeOfJoin(cmd), (today) => (today !== newShares ? 'termsChanged' : wouldBringIn(w, personId, holding, companyId, shares, newShares) ? null : 'wontJoin'));
-  return result === null ? OK : refuse(result);
+  const change = changeOfJoin(cmd), result = proposeChange(w, playerId, change, (today) => (today !== newShares ? 'termsChanged' : wouldBringIn(w, personId, holding, companyId, shares, newShares) ? null : 'wontJoin'));
+  return result === null ? OK : refuse(whoseBar(w, playerId, change, result));
 }
 
 // ---- What they think of a change of the group

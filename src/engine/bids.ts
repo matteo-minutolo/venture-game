@@ -115,7 +115,7 @@ function putBid(w: World, state: PlayerState, c: Company, buyerId: Id, shares: n
     id: newId(w), companyId: c.id, buyerId, ...(holder !== null && holder !== w.playerId && { via: holder }), shares, pricePerShare, openedDay: w.day, expiresDay: w.day + days,
   };
   state.bids[bid.id] = bid;
-  const data = { bidId: bid.id, buyerId, shares, pricePerShare };
+  const data = { bidId: bid.id, buyerId, shares, pricePerShare, ...(bid.via !== undefined && { viaName: companyOf(w, bid.via).name }) };
   addNews(w, { kind: 'bidReceived', companyId: c.id, personId: null, data }, true);
   return true;
 }

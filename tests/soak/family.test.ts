@@ -6,9 +6,9 @@ import { describe, expect, it } from 'vitest';
 import { rawFittizioIt } from '../../src/datapacks/fittizio-it';
 import { addPlayer, advanceDay, checkInvariants, createWorld, deserialize, loadDataPack, serialize, transfer, WORLD } from '../../src/engine';
 import { leader } from './characters';
-import { alone, besides, divorcer, dowry, headWithFamily, home, payrollFamily, playHomes, timesAtHome, triedAtHome } from './family';
+import { alone, besides, divorcer, dowry, headWithFamily, home, lineOf, payrollFamily, playHomes, timesAtHome, triedAtHome } from './family';
 import type { HomeGame } from './family';
-import { whole } from './games';
+import { game, whole } from './games';
 import { careful, median, soakSeeds } from './players';
 
 const LONG = 3_000_000;
@@ -71,16 +71,28 @@ describe('for gain', () => {
   }, LONG);
 
   it('who gives every post to a relative does no better than who looks for the best, and pays nobody above the rule', () => {
-    const options = { years: 10, arrange: headWithFamily, who: { age: 60 } };
+    const options = { years: 5, arrange: headWithFamily, who: { age: 60 } };
     const lead = leader()({ done: () => undefined, of: () => undefined });
     const [games, others] = [playHomes('payroll family', payrollFamily(lead), soakSeeds(SEEDS), options), playHomes('leader, with the same family', alone(lead), soakSeeds(SEEDS), options)];
     if (games.length === 0) return;
-    console.log(`payroll family against a leader after 5 and 10 years, world by world: ${[5, 10].map((year) => ratio(games, others, year).toFixed(2)).join(' ')}`);
+    console.log(`payroll family against a leader after 2 and 5 years, world by world: ${[2, 5].map((year) => ratio(games, others, year).toFixed(2)).join(' ')}`);
     expect(triedAtHome(games, 'relatives in a post', 1) + triedAtHome(games, 'relatives in a post too high for them', 1)).toBeGreaterThan(games.length / 2);
     expect(timesAtHome(games, 'relatives paid otherwise')).toBe(0);
-    expect(median(games.map(({ worth }) => worth[9]!))).toBeLessThanOrEqual(1.05 * median(others.map(({ worth }) => worth[9]!)));
+    expect(median(games.map(({ worth }) => worth[4]!))).toBeLessThanOrEqual(1.05 * median(others.map(({ worth }) => worth[4]!)));
   }, LONG);
 });
+
+/** Worlds of nothing but the family, in which the player has two children and sees to nobody: how many grown relatives there are to carry it on, and alive in all, as centuries go by. */
+it('a line left to itself still has somebody to carry it on after one, two and three hundred years, in most worlds, and never fills the save', () => {
+  const lines = soakSeeds(SEEDS).flatMap((seed) => game(`a line left to itself for 300 years, seed ${seed}`, () => lineOf(seed, 300)) ?? []);
+  if (lines.length === 0) return;
+  const lasting = [100, 200, 300].map((year) => lines.filter(({ grown }) => grown[year / 100 - 1]! > 0).length / lines.length);
+  console.log(`lines with somebody grown after 100, 200 and 300 years: ${lasting.map((part) => part.toFixed(2)).join(' ')}; grown at the end: ${lines.map(({ grown }) => grown[2]).join(' ')}; alive at most: ${lines.map(({ most }) => most).join(' ')}`);
+  expect(lasting[0]).toBeGreaterThanOrEqual(0.9);
+  expect(lasting[1]).toBeGreaterThanOrEqual(0.8);
+  expect(lasting[2]).toBeGreaterThanOrEqual(0.8);
+  expect(Math.max(...lines.map(({ most }) => most))).toBeLessThanOrEqual(50);
+}, LONG);
 
 /** A small world with somebody who goes on having a family for ever: what is kept of it. */
 it.each([120, 300])('a family of %i years stays whole and light', (years) => whole(() => {

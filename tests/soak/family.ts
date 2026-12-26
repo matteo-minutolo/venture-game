@@ -3,8 +3,9 @@
  * marrying and parting, by marrying who has shares to sell, or by filling the company they lead with relatives. Like everyone in this folder they read views and send commands,
  * nothing else; what is measured beside them (`playHome`) is the truth, which they never see.
  */
-import { adoptionView, applyCommand, careerView, checkInvariants, companiesOf, companyView, dealsView, EXEC_AREAS, familyView, headerView, monthsBetween, partnersView, personView, placesView, spouseOf, trueValuePerShare, ymd } from '../../src/engine';
-import type { Cents, Command, CourtGestureView, FamilyView, Id, MeetingPlace, PartnersView, SchoolId, World } from '../../src/engine';
+import { addPlayer, adoptionView, advanceDays, applyCommand, careerView, checkInvariants, companiesOf, createWorld, companyView, dealsView, EXEC_AREAS, familyView, headerView, isMinor, loadDataPack, monthsBetween, partnersView, personView, placesView, relationOf, spouseOf, transfer, trueValuePerShare, WORLD, ymd } from '../../src/engine';
+import type { Cents, Command, CourtGestureView, FamilyView, Id, MeetingPlace, PartnersView, Relation, SchoolId, World } from '../../src/engine';
+import { rawFittizioIt } from '../../src/datapacks/fittizio-it';
 import { bearChild } from '../../src/engine/children';
 import { FAMILY_NEWS } from '../../src/engine/types';
 import { middle, spare } from './board';
@@ -327,7 +328,7 @@ export const payrollFamily = (life: Rule): HomeRule => (count) => (seed, startCa
     if (week % 4 === 0) {
       const led = careerView(w, me)!.posts.filter(({ kind }) => kind === 'ceo');
       for (const { companyId } of led) {
-        if (done(w, { c: 'setDelegation', companyId, what: 'hiring', on: false })) count('companies led');
+        if (companyView(w, me, companyId).delegation!.hiring && done(w, { c: 'setDelegation', companyId, what: 'hiring', on: false })) count('companies led');
         const execs = companyView(w, me, companyId).governance!.execs;
         const free = grown.filter((id) => (personView(w, me, id)?.roles ?? []).length === 0);
         for (const area of week % 12 === 0 ? EXEC_AREAS : []) {
@@ -347,3 +348,25 @@ export const payrollFamily = (life: Rule): HomeRule => (count) => (seed, startCa
     live(w, me, week);
   };
 };
+
+// ---- A line left to itself
+
+/** Who carries on the family of the player: their blood, but for who came before them. */
+const OF_LINE: readonly (Relation | null)[] = ['child', 'grandchild', 'descendant', 'sibling', 'nephew'];
+
+/** A small world, and a player who has had two children and does nothing more: how many of their line are grown every hundred years, and the most relatives alive on a 1 January. */
+export function lineOf(seed: number, years: number): { grown: number[]; most: number } {
+  const w = createWorld(loadDataPack(rawFittizioIt), { seed, scale: 0.02 });
+  const me = addPlayer(w, { firstName: 'Paola', lastName: 'Attenti', sex: 'f', age: 35, start: 'large' });
+  transfer(w, WORLD, me, 1_000_000_000_000_00, 'seed');
+  for (const age of [8, 5]) bearChild(w, [me], w.day - Math.ceil(age * DAYS_PER_YEAR));
+  const grown: number[] = [];
+  let most = 0;
+  for (let year = 1; year <= years; year++) {
+    advanceDays(w, 365);
+    const alive = Object.values(w.persons).filter(({ deathDay, kin }) => deathDay === null && kin !== undefined);
+    most = Math.max(most, alive.length);
+    if (year % 100 === 0) grown.push(alive.filter(({ id }) => !isMinor(w, id) && OF_LINE.includes(relationOf(w, me, id))).length);
+  }
+  return { grown, most };
+}

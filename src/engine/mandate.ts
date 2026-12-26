@@ -202,12 +202,15 @@ function isFollowedByFounder(w: World, c: Company): boolean {
   return seatOf(c, player) !== null || (!c.listed && 2 * (c.shares[player] ?? 0) > c.sharesOutstanding);
 }
 
+/** Whether the company will ask for new capital by itself, and not only after the rest that follows a refusal. */
+const asksAlone = (w: World, c: Company): boolean => raisesAlone(w, c) && !failedLately(w, c);
+
 /** What the founder is told besides, each only if so: that they do not lead it, that the new capital it asks for by itself takes their vote, that nobody would put any in it today. */
 function toldToFounder(w: World, c: Company): News['data'] {
   if (foundedOf(w, c.id) === null) return {};
   return {
     ...(c.ceoId !== w.playerId && { founder: 1 }),
-    ...(raisesAlone(w, c) && 2 * (c.shares[w.playerId!] ?? 0) > c.sharesOutstanding && { yourVote: 1 }),
+    ...(asksAlone(w, c) && 2 * (c.shares[w.playerId!] ?? 0) > c.sharesOutstanding && { yourVote: 1 }),
     ...(isByIdea(w, c) && ideaRound(w, c, mostToAsk(w, c)) === null && { nobody: 1 }),
   };
 }
@@ -227,7 +230,7 @@ export function warnOfCash(w: World, c: Company): void {
     : w.news.some((n) => n.kind === 'shortOfCash' && n.data.belowZero === undefined && n.companyId === c.id && w.day - n.day < REMINDER_DAYS);
   if (isTold) return;
   if (asFounder) founded!.toldOfCash = true;
-  const data = { delegated: raisesAlone(w, c) ? 1 : 0, ...toldToFounder(w, c) };
+  const data = { delegated: asksAlone(w, c) ? 1 : 0, ...toldToFounder(w, c) };
   addWorkNews(w, { kind: 'shortOfCash', companyId: c.id, personId: w.playerId, data }, true);
 }
 

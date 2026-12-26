@@ -272,6 +272,10 @@ export interface Company {
   roundsClosed: number;
   /** When its latest funding round failed. */
   lastFailedRoundDay: Day | null;
+  /** When an increase was last voted down, or came to nothing: only of the companies held to it (`isPlayersCare`). */
+  lastRefusedRoundDay?: Day;
+  /** While it is below zero, the vote on new capital that has already kept it from failing: there is one. */
+  savedByVote?: Id;
   seekingSaleUntil: Day | null;
   /** Its motions still awaiting an outcome, ascending (kept by governance.ts). */
   pendingMotionIds: Id[];
@@ -409,6 +413,9 @@ export type PowerBlock =
  * take it; nobody sat on the board any more.
  */
 export type VoidWhy = 'companyEnded' | 'ceoChanged' | 'candidateGone' | 'boardEmpty' | 'notNeeded' | 'raising' | 'cashChanged';
+
+/** Why a round that was decided does not open: nobody would come, they would put in less, they would not pay that price, the shares are no longer as many, or closing the company is being voted on. */
+export type NotOpened = 'nobody' | 'less' | 'price' | 'shares' | 'closing';
 
 /** A vote of the shareholders or of the board (kept by governance.ts). */
 export interface Motion {

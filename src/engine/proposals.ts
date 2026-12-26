@@ -126,6 +126,12 @@ function isHiddenFrom(w: World, m: Motion, holderId: Id): boolean {
   return m.body === 'board' && !knowsItem(w, holderId, m);
 }
 
+/** Whether the player may be told that an increase was withdrawn: not if a board was still discussing it, which they are not in on, and they had not asked for it. What a board decides its shareholders are told (`motionResolved`). */
+export function mayBeTold(w: World, m: Motion): boolean {
+  const player = w.playerId;
+  return player === null || m.proposerId === player || m.payload.askedBy === player || !isHiddenFrom(w, m, player);
+}
+
 /**
  * Whether the company raises capital, or decides on it, as far as that holder may know. An increase that a board is still discussing may
  * not be theirs to know: they are answered as if it were not on the table, and what they ask for goes to the next meeting.

@@ -16,7 +16,7 @@ import type {
 } from '../../src/engine';
 import { ceoStars } from './ceoStars';
 
-const DAYS_PER_YEAR = 365.2425;
+export const DAYS_PER_YEAR = 365.2425;
 
 /** What a player does; called once a week. */
 type Week = (w: World, me: Id, week: number) => void;
@@ -444,12 +444,14 @@ export interface GameOptions {
    * somebody already rich can try (owning a mature company costs tens of millions).
    */
   endowment?: Cents;
+  /** Told at the end of every day, once the player has acted: `day` counts from 1. For who measures; it changes nothing. */
+  watch?: (w: World, me: Id, day: number) => void;
 }
 
 /** Plays a whole game in a full-size world and tells how each year ended. */
 export function playGame(
   strategy: StrategyName | ((seed: number, startCash: Cents) => Week),
-  { seed, start, years, adjust = () => {}, enters = 0, resumeAfter, endowment = 0 }: GameOptions,
+  { seed, start, years, adjust = () => {}, enters = 0, resumeAfter, endowment = 0, watch }: GameOptions,
 ): { world: World; ends: YearEnd[] } {
   let w = createWorld(loadDataPack(rawFittizioIt), { seed });
   adjust(w);
@@ -464,6 +466,7 @@ export function playGame(
     for (const last = Math.round(year * DAYS_PER_YEAR); day < last; day++) {
       advanceDay(w);
       if (day % 7 === 0) act(w, me, day / 7);
+      watch?.(w, me, day + 1);
     }
     if (year === resumeAfter) w = deserialize(serialize(w));
     const { cash, gameOver } = headerView(w, me);

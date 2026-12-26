@@ -22,8 +22,10 @@ import { raisesAlone, warnOfCash } from './mandate';
 import { priceLimits } from './roundPrice';
 import type { PriceByAmount } from './roundPrice';
 import { isInOwnHands } from './success';
+import { isSeenRaising, mayBeTold } from './proposals';
+import { isPlayersCare } from './red';
 import { ESCROW } from './types';
-import type { Cents, Company, Id, Motion, Round, World } from './types';
+import type { Cents, Company, Day, Id, Motion, NotOpened, Round, World } from './types';
 import { companyOf, insertAscending, mulDiv } from './util';
 import { annualProfit, teamPayM, trueValuation } from './valuation';
 
@@ -34,6 +36,8 @@ const MIN_TARGET_TICKETS = 4;
 const RETENTION_DAYS = 365;
 /** After a failed round, days in which the company does not ask for money again. */
 const RETRY_DAYS = 90;
+/** Months in a row that a company may close below zero, whatever it is waiting for. */
+export const MOST_MONTHS_BELOW = 6;
 const CENTS_PER_EURO = 100;
 /** Keeps the draw behind a round's price apart from other draws with `hash01`. */
 const PRICE_SALT = 2;
@@ -99,9 +103,37 @@ export function isRaising(w: World, companyId: Id): boolean {
   );
 }
 
-/** Whether investors have turned the company down too lately for it to ask them again. */
+/** Whether investors have turned the company down, or those who decide on it an increase, too lately for it to ask again. */
 export function failedLately(w: World, c: Company): boolean {
-  return c.lastFailedRoundDay !== null && w.day - c.lastFailedRoundDay < RETRY_DAYS;
+  return [c.lastFailedRoundDay, c.lastRefusedRoundDay ?? null].some((day) => day !== null && w.day - day < RETRY_DAYS);
+}
+
+/** The increase that is being voted on, or was approved and is not carried out yet; undefined if there is none. */
+const votedIncrease = (w: World, c: Company): Motion | undefined =>
+  pendingMotions(w, c.id).find((m) => m.kind === 'capitalIncrease' && m.status !== 'rejected');
+
+/**
+ * Whether new capital on its way keeps the company from failing at the close of this month: a round that is open, or a vote on one. Of
+ * the companies held to it (`isPlayersCare`), one vote alone each time it goes below zero, and nothing for more than half a year.
+ */
+export function isSpared(w: World, c: Company): boolean {
+  if (!isPlayersCare(w, c)) return isRaising(w, c.id);
+  if (c.distressMonths > MOST_MONTHS_BELOW) return false;
+  const vote = votedIncrease(w, c);
+  return vote === undefined ? isRaising(w, c.id) : hasOpenRound(w, c.id) || (c.savedByVote ?? vote.id) === vote.id;
+}
+
+/** The day until which new capital on its way keeps the company from failing, as far as that person may know of it; null if none does. */
+export function sparedUntil(w: World, obs: Id, c: Company): Day | null {
+  if (hasOpenRound(w, c.id)) return lastRound(w, c.id)!.closesDay;
+  const vote = votedIncrease(w, c);
+  return vote !== undefined && isSeenRaising(w, c.id, obs) && (c.savedByVote ?? vote.id) === vote.id ? vote.deadlineDay : null;
+}
+
+/** Notes, at the close of a month below zero, the vote that may keep the company from failing. */
+export function noteSavingVote(w: World, c: Company): void {
+  const vote = votedIncrease(w, c);
+  if (vote !== undefined && c.savedByVote === undefined && isPlayersCare(w, c)) c.savedByVote = vote.id;
 }
 
 /** The least a company may ask investors for. */
@@ -222,9 +254,6 @@ export function ideaRound(w: World, c: Company, wanted: Cents): IdeaRound | null
   return { target, price: priceLimits({ minPrice: 1, maxPrice: most, byAmount }, target), byAmount };
 }
 
-/** Why a round that was decided does not open: nobody would come, they would put in less, they would not pay that price, the shares are no longer as many, or closing the company is being voted on. */
-type NotOpened = 'nobody' | 'less' | 'price' | 'shares' | 'closing';
-
 /** Why the round of a company valued for its idea cannot open today as it was confirmed; null if it can. */
 function notAsConfirmed(w: World, c: Company, targetAmount: Cents, pricePerShare: Cents): NotOpened | null {
   const money = firstMoney(w, c, targetAmount, trueValuation(w, c), askCostsM(w, c));
@@ -265,13 +294,13 @@ export function openDecidedRound(w: World, c: Company, targetAmount: Cents, aske
   return why === null ? openRound(w, c.id, targetAmount, asked) : tellNotOpened(w, c, targetAmount, why);
 }
 
-/** Withdraws what a company valued for its idea has asked its shareholders, or its board, once its money is enough again. True if there was anything. */
+/** Withdraws what a company valued for its idea has asked its shareholders, or its board, once its money is enough again. True if there was anything. Only who may know of it is told. */
 export function withdrawNeedless(w: World, c: Company): boolean {
   const asks = (m: Motion) => m.kind === 'capitalIncrease' && m.status !== 'rejected';
   const needless = pendingMotions(w, c.id).filter(asks);
   if (needless.length === 0 || moneyLasts(w, c) === null) return false;
   voidLapsed(w, c, 'notNeeded', asks);
-  for (const { payload } of needless) tellNotNeeded(w, c, payload.targetAmount!);
+  for (const m of needless) if (mayBeTold(w, m)) tellNotNeeded(w, c, m.payload.targetAmount!);
   return true;
 }
 

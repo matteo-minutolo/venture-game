@@ -6,6 +6,7 @@
  *   npx tsx scripts/screen.ts prices                 ways to exploit a price
  *   npx tsx scripts/screen.ts choice                 ways to choose companies
  *   npx tsx scripts/screen.ts career                 posts held for gain, and what they show
+ *   npx tsx scripts/screen.ts founder                who founds companies: money in hand for the tricks, all they have for the honest
  *   npx tsx scripts/screen.ts careful,outsider --seeds 1,2,3,4 --years 20
  *   ... --set model.reputation.perQualityStar=0.8 --set knowledge.holderStarsHalfWidth=1
  *
@@ -23,6 +24,11 @@ import { boardRaider, courseController, fameFollower, managementFollower, saleFo
 import { chairPlayer, insider, insiderBlind, insiderTrader, potentialFarmer } from '../tests/soak/career';
 import { eventRaider } from '../tests/soak/events';
 import { playFlipper, TACTICS } from '../tests/soak/flipper';
+import {
+  buyBackAndClose, flipFounder, founder, founderInvestor, hastyFounder, ideaSeller, ideaShopper, ownMoneyAdder, ownPayer, poolPlayer, raiseAndClose, relativesSeller, resumeFounder, selfBuyer, serialFounder,
+} from '../tests/soak/founders';
+import type { FounderRule } from '../tests/soak/founders';
+import { famous, playFounder, wellConnected } from '../tests/soak/foundlife';
 import { careful, CAREFUL, median, playGame, STRATEGIES } from '../tests/soak/players';
 import type { StrategyName } from '../tests/soak/players';
 import { prelisting } from '../tests/soak/prelisting';
@@ -50,6 +56,13 @@ const flipper = (tactics: Partial<typeof TACTICS>): Play => (seed, years) => (
     times: shownYears(years).map((y) => playFlipper(seed, y, { ...TACTICS, ...tactics }).worth / 500_000_00),
     bankrupt: false,
   });
+
+/** Who founds companies: the money in hand, which is what a trick is judged on, or with `all` what their shares look worth as well. */
+const founding = (rule: FounderRule, options: Omit<Parameters<typeof playFounder>[1], 'seed'> = {}, all = false): Play => (seed, years) => {
+  const { years: ends, start, bankrupt } = playFounder(rule, { seed, start: 'modest', ...options, years });
+  return { times: shownYears(years).map((y) => ends[y - 1]!).map(({ inHand, onPaper, grown }) => (inHand + (all ? onPaper + grown : 0)) / start), bankrupt };
+};
+const SERIAL = { chooses: true, waits: true }, SERIAL_ALL = { ...SERIAL, adds: true, raises: true, leads: true };
 
 const PLAYS: Record<string, Play> = {
   ...Object.fromEntries((Object.keys(STRATEGIES) as StrategyName[]).map((name) => [name, game(name)])),
@@ -124,6 +137,28 @@ const PLAYS: Record<string, Play> = {
   stages: game(gateWaiter()),
   flipper: flipper({}),
   bigRounds: flipper({ part: 0.5, size: 0.5, cheap: 1.02 }),
+  flipFounder: founding(flipFounder({ weeks: 5 })),
+  flipFounderBig: founding(flipFounder({ weeks: 9, part: 0.5 }), { start: 'medium' }),
+  serialFounder: founding(serialFounder({})),
+  serialChooses: founding(serialFounder(SERIAL)),
+  serialRaises: founding(serialFounder(SERIAL_ALL)),
+  serialFamous: founding(serialFounder(SERIAL_ALL), { arrange: famous }),
+  ideaSeller: founding(ideaSeller),
+  relatives: founding(relativesSeller, { start: 'medium', arrange: wellConnected }),
+  ideaShopper: founding(ideaShopper, { start: 'medium' }),
+  raiseAndClose: founding(raiseAndClose),
+  buyBackAndClose: founding(buyBackAndClose, { start: 'medium', arrange: famous }),
+  ownMoneyAdder: founding(ownMoneyAdder, { start: 'medium', arrange: famous }),
+  ownPayer: founding(ownPayer),
+  selfBuyer: founding(selfBuyer({}), { start: 'medium' }),
+  poolPlayer: founding(poolPlayer, { start: 'medium' }),
+  resumeDay: founding(resumeFounder({ stays: false })),
+  resumeStays: founding(resumeFounder({ stays: true })),
+  resumeNone: founding(resumeFounder({ stays: false, founds: false })),
+  founderLeast: founding(founder({ capital: 'least' }), {}, true),
+  founderMost: founding(founder({ capital: 'most' }), { start: 'medium' }, true),
+  hastyFounder: founding(hastyFounder({ capital: 'least' }), {}, true),
+  founderInvestor: founding(founderInvestor, { start: 'medium' }, true),
 };
 const SETS: Record<string, string> = {
   prices: 'replaceCeo,dividend,seekSale,liquidation,boardCeo,boardDividend,boardCourse,followCeo,followChair,followCourse,famousPrivate,famousListed,saleFollower,courseControl,controlStrip,seatBuyer,seatToggler,flipper,bigRounds,prelisting,stages,valueWeekly,valueQuarterly,newsTrader,lagPricesPhase,lagPrices,lagProfitsPhase,passageBefore,passageAfter,passageSettled',
@@ -131,6 +166,7 @@ const SETS: Record<string, string> = {
   board: 'replaceCeo,dividend,boardCeo,boardDividend,boardCourse,followCeo,followChair,followCourse,famousPrivate,famousListed,saleFollower,courseControl,controlStrip,seatBuyer,seatToggler',
   listed: 'passageBefore,passageAfter,passageSettled,valueWeekly,valueQuarterly,newsTrader,lagPricesPhase,lagPrices,lagProfitsPhase,index',
   career: 'chair180,chair730,farmer,insiderTrader,insider,insiderBlind,boardCeo,payAndFail,payAndLeave,postCollector,cheapRound,fairRound,cheapResigner,selfDealer,cardSeller,cardResigner,cardListed,cardNews,giantSaver,jobHopper,jobYear,offerTrader,seatSwitcher,farmerAtWork,oneJob',
+  founder: 'flipFounder,flipFounderBig,serialFounder,serialChooses,serialRaises,serialFamous,ideaSeller,relatives,ideaShopper,raiseAndClose,buyBackAndClose,ownMoneyAdder,ownPayer,selfBuyer,poolPlayer,resumeDay,resumeStays,resumeNone,founderLeast,founderMost,hastyFounder,founderInvestor',
   choice: 'careful,outsider,momentum,sectorReader,contrarian,stars,random',
 };
 

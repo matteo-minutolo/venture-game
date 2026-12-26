@@ -87,7 +87,10 @@ describe('no door pays the floor for an idea', () => {
   it('a round at the price of who leads it', () => {
     const { w, c } = scene();
     const { price, target } = roundTerms(w, me(w), c);
-    expect(price[1] * c.sharesOutstanding).toBeLessThan(floor(w, c) / 2);
+    // What such money must count the company for, so as not to take too much of it: the money stays there, and adds to the worth no more than itself (below).
+    const { partMost } = founderRules(w).idea.rounds;
+    expect(price[1] * c.sharesOutstanding).toBeLessThanOrEqual(Math.ceil(target[1] * (1 - partMost) / partMost) + c.sharesOutstanding);
+    expect(price[1] * c.sharesOutstanding).toBeLessThan(floor(w, c));
     expect(price[0]).toBeLessThanOrEqual(price[1]);
     expect(target[0]).toBeLessThanOrEqual(target[1]);
     const ask = (targetAmount: number, pricePerShare: number) => applyCommand(w, { c: 'askRound', companyId: c.id, targetAmount, pricePerShare });

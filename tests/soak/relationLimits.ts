@@ -21,12 +21,6 @@ export function expectTried(games: readonly FounderGame[], what: Record<string, 
 }
 
 export const inHand = (games: readonly FounderGame[], year: number): number[] => games.map(({ years, start }) => years[year - 1]!.inHand / start);
-/** One and a half times the start after two years and three after five, in every world, as for whoever plays a trick. */
-export function expectNoFortune(games: readonly FounderGame[]): void {
-  expect(Math.max(...inHand(games, 2))).toBeLessThanOrEqual(1.5);
-  expect(Math.max(...inHand(games, 5))).toBeLessThanOrEqual(3);
-}
-
 /** What they have against the others in the same worlds, on average, is not above that: beyond what chance alone could make of so few worlds. */
 export function expectHardlyAhead(name: string, games: readonly FounderGame[], others: readonly FounderGame[], year: number, limit: number): void {
   const { mean, error } = against(name, games, others, year);
@@ -46,4 +40,13 @@ export function fameMore(name: string, games: readonly FounderGame[], others: re
   const more = games.map(({ fame }, i) => fame.last - others[i]!.fame.last);
   console.log(`${name}, fame more at the end:`, more.map((x) => x.toFixed(3)).join(' '));
   return median(more);
+}
+
+/**
+ * What a trick of people may bring, against an honest life in the same worlds: a fifth more, after five years and after ten. Not times the start, as for
+ * other tricks: whoever has a post and invests with care goes beyond those limits by themself, with nobody's help.
+ */
+const NO_FORTUNE = 1.2;
+export function expectNoFortune(name: string, games: readonly FounderGame[], others: readonly FounderGame[]): void {
+  for (const year of [5, 10]) expectHardlyAhead(name, games, others, year, NO_FORTUNE);
 }

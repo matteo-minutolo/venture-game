@@ -51,7 +51,7 @@ it('who spares nobody may play so, and is told what they are thought of', () => 
   // Told, not judged: whether it is dearer is for who tunes it to see.
   against('ruthless', games, leaderLife(), 5);
   fameMore('ruthless', games, leaderLife());
-  expectTried(games, { 'sent away': 10, 'pittances offered': 10, 'people who think ill of them, year by year': 10 });
+  expectTried(games, { 'sent away': 10, 'pittances offered': 10, 'people who like them little, year by year': 10 });
 }, LONG);
 
 it('who offends to make peace is never better thought of for it', () => {

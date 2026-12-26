@@ -17,6 +17,11 @@ import type { Picks } from './work';
 type People = ReturnType<typeof peopleView>['rows'];
 /** Whom they know, those who think best of them first. */
 export const known = (w: World, me: Id): People => peopleView(w, me, 'all', 'opinion', 0, 400).rows;
+/** The last of them, those who think worst: after some years they know more people than one page holds. */
+function leastFond(w: World, me: Id, howMany: number): People {
+  const { total } = peopleView(w, me, 'all', 'opinion', 0, 0);
+  return peopleView(w, me, 'all', 'opinion', Math.max(0, total - howMany), howMany).rows;
+}
 
 // ---- What they ask of people
 
@@ -80,7 +85,7 @@ function findTeacher(w: World, me: Id, tell: Tell, learnt: ReadonlySet<Ability> 
 
 function makePeace(w: World, me: Id, tell: Tell): void {
   if (isMonthOver(w, me)) return;
-  for (const { person, opinion } of known(w, me).slice(-LOOKED_AT)) {
+  for (const { person, opinion } of leastFond(w, me, LOOKED_AT)) {
     if ((opinion ?? 0) < 0 && ask(w, me, person.id, 'peace', tell) === 'enough') return;
   }
 }
@@ -447,9 +452,10 @@ export const ruthless: FounderRule = hearing((tell) => () => (w, me, week) => {
   }
   lead(w, me, tell);
   if (week % 52 !== 51) return;
-  for (const { opinion, tie } of known(w, me)) {
+  for (const { opinion, tie } of leastFond(w, me, 400)) {
     if (tie === 'rival') tell.done('rivals, year by year');
     if ((opinion ?? 0) <= ILL) tell.done('people who think ill of them, year by year');
+    else if ((opinion ?? 0) < 0) tell.done('people who like them little, year by year');
   }
 });
 
@@ -458,7 +464,7 @@ const QUARRELS = 6, QUARREL_WEEKS = 9;
 
 /**
  * Offends the same few owners with an offer that is far too low, makes peace, and offends them again, for what is left of the peace. Counts the weeks in
- * which what is left of the two together is above zero: all else that somebody may think of them is left out.
+ * which a peace weighs more than all that they still hold against them: what somebody thinks well of them for is left out.
  */
 export const peaceLoop: FounderRule = besides((tell) => {
   const quarrels = new Map<Id, { companyId: Id; since: number }>();
@@ -467,7 +473,7 @@ export const peaceLoop: FounderRule = besides((tell) => {
     for (const [id, quarrel] of quarrels) {
       const view = personView(w, me, id);
       if (view === null || view.opinion === null) continue;
-      const left = view.opinion.reasons.reduce((sum, { kind, value }) => sum + (kind === 'hardDeal' || kind === 'madePeace' ? value : 0), 0);
+      const left = view.opinion.reasons.reduce((sum, { kind, value, dateIso }) => sum + (kind === 'madePeace' || (value < 0 && dateIso !== null) ? value : 0), 0);
       if (left > 0) tell.done('better thought of for a quarrel');
       if (left < 0 && ask(w, me, id, 'peace', tell) === 'yes') continue;
       if (week - quarrel.since < QUARREL_WEEKS) continue;

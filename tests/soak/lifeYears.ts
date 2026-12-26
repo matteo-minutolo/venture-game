@@ -100,16 +100,16 @@ const middle = (xs: number[]) => (xs.length === 0 ? NaN : median(xs));
 
 export interface LifeYears { aYear: number; again: number; longest: number }
 
-/** What came in those lives, told and given back: how many a year, how many in a life came again within ten years, and the longest time without any, in months. */
+/** What came in those lives, told and given back: how many a year, how many every ten years were the same as another of the ten years before, and the longest time without any, in months. */
 export function tellOfLives(name: string, games: readonly LifeGame[]): LifeYears | undefined {
   if (games.length === 0) return undefined;
   const years = games.reduce((sum, { days }) => sum + days / DAYS_PER_YEAR, 0);
   const again = (g: LifeGame) => g.cards.filter(({ defId, day }, i) => g.cards.slice(0, i).some((one) => one.defId === defId && day - one.day < YEARS_AGAIN * DAYS_PER_YEAR)).length;
   const silences = games.map(({ cards, days }) => Math.max(...[...cards.map(({ day }) => day), days].map((day, i, all) => day - (all[i - 1] ?? 0))) / (DAYS_PER_YEAR / 12));
   const cards = games.flatMap((g) => g.cards);
-  const result = { aYear: cards.length / years, again: games.reduce((sum, g) => sum + again(g), 0) / games.length, longest: Math.max(...silences) };
+  const result = { aYear: cards.length / years, again: (10 * games.reduce((sum, g) => sum + again(g), 0)) / years, longest: Math.max(...silences) };
   const rate = (g: LifeGame) => (g.cards.length / (g.days / DAYS_PER_YEAR)).toFixed(1);
-  console.log(`${name}: ${result.aYear.toFixed(2)} events a year (${games.map(rate).join(' ')}); again within ${YEARS_AGAIN} years ${games.map(again).join(' ')};`
+  console.log(`${name}: ${result.aYear.toFixed(2)} events a year (${games.map(rate).join(' ')}); again within ${YEARS_AGAIN} years ${games.map(again).join(' ')}, ${result.again.toFixed(1)} every ten years;`
     + ` longest silence, months ${silences.map((x) => x.toFixed(0)).join(' ')}; kinds seen ${new Set(cards.map(({ defId }) => defId)).size}`);
   const after = games.flatMap(({ people }) => people ?? []);
   if (after.length > 0) {

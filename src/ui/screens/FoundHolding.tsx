@@ -16,7 +16,7 @@ import '../components/group/group.css';
 import { goingIn, leastFor, useHoldingDraft } from '../components/group/holdingDraft';
 import type { Candidate, HoldingDraft, HoldingStep } from '../components/group/holdingDraft';
 import { HoldingPicture } from '../components/group/HoldingPicture';
-import { partText } from '../components/group/knots';
+import { aboutMoney, partText } from '../components/group/knots';
 import { Fact } from '../components/Panel';
 import { useStore } from '../store';
 import type { FoundCommand, Founded } from '../store';
@@ -34,7 +34,7 @@ function useStillTime(): void {
 
 function OneCompany({ one, shares, onShares }: { one: Candidate; shares: number; onShares(shares: number): void }) {
   const [isPartial, setPartial] = useState(shares > 0 && shares < one.shares);
-  const isIn = shares > 0, partOf = (n: number) => fill(t.partOf, { part: partText(one.part * (n / one.shares)), worth: fmtMoney(n * one.perShare) });
+  const isIn = shares > 0, partOf = (n: number) => fill(t.partOf, { part: partText(one.part * (n / one.shares)), worth: aboutMoney(n * one.perShare) });
   return (
     <li className={isIn ? 'going chosen' : 'going'}>
       <label>
@@ -138,6 +138,9 @@ function Steps({ terms, me, via, rate, found }: StepsProps) {
   const seed = useStore((st) => st.marks?.seed);
   const { draft, change, forget } = useHoldingDraft();
   const { kit, failed: kitFailed } = useLogoKit();
+  /** Asked for from the page of another, it goes under that one. */
+  const wanted = useStore((st) => st.params.companyId);
+  useEffect(() => { if (via.some(({ holdingId }) => holdingId === wanted)) change({ under: wanted! }); }, [wanted, via.length]);
   const { step, chosen } = draft, name = draft.name.trim();
   const checked = useSimQuery<'invalidName' | 'nameTaken' | null>('nameProblem', name);
   const isChecked = checked.answer?.args[0] === name, problem = isChecked && name.length > 1 ? checked.answer!.value : null;
@@ -159,8 +162,9 @@ function Steps({ terms, me, via, rate, found }: StepsProps) {
   const edit = (part: Partial<HoldingDraft>) => { setTold(null); change(part); };
 
   /** Under another, if they want it there: all its shares go into that one, for new ones of its. */
-  const putUnder = async (companyId: Id): Promise<string> => {
-    if (over === null || client === null) return fill(t.done, { name });
+  const putUnder = async (companyId: Id): Promise<string | null> => {
+    // On top there is nothing to add: the page it opens on says it better.
+    if (over === null || client === null) return null;
     const rows = await client.query<{ companyId: Id; shares: number }[]>('portfolio');
     const shares = rows.find((one) => one.companyId === companyId)?.shares ?? 0;
     const ask = (newShares: number) => ({ c: 'contribute', holdingId: over.holdingId, companyId, shares, newShares }) as const;
@@ -181,7 +185,7 @@ function Steps({ terms, me, via, rate, found }: StepsProps) {
     }
     const text = await putUnder(answer.companyId);
     forget();
-    tellDone({ kind: 'done', text });
+    if (text !== null) tellDone({ kind: 'done', text });
     go('group', { companyId: answer.companyId }, { instead: true });
   };
   const onNext = () => {

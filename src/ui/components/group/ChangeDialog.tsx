@@ -104,7 +104,10 @@ function MoveDialog({ change, onClose }: { change: Extract<Change, { kind: 'move
   const [where, setWhere] = useState<string | null>(change.toId === undefined ? null : String(change.toId));
   const [shares, setShares] = useState<number | null>(null);
   const targets = via.filter(({ holdingId }) => holdingId !== fromId && holdingId !== companyId);
-  const options = [...(fromId === null ? [] : [{ value: 'up', label: fill(t.move.up, { name: fromName }) }]), ...targets.map(({ holdingId, name: one }) => ({ value: String(holdingId), label: fill(t.move.under, { name: one }) }))];
+  const groups = useSimQuery<GroupView[]>('groups').answer?.value ?? [];
+  // Out of one that is all theirs it comes back to them.
+  const holders = joinGroups(groups).nodes.find(({ id }) => id === fromId)?.others ?? [], isMine = holders.length === 1 && holders[0]!.part > 0.9999 && holders[0]!.id === groups[0]?.meId;
+  const options = [...(fromId === null ? [] : [{ value: 'up', label: isMine ? t.move.upMine : fill(t.move.up, { name: fromName }) }]), ...targets.map(({ holdingId, name: one }) => ({ value: String(holdingId), label: fill(t.move.under, { name: one }) }))];
   const to = where === null || where === 'up' ? null : Number(where), owner = targets.find(({ holdingId }) => holdingId === to)?.name ?? fromName;
   const command: GroupChangeCommand | null = where === null || shares === null ? null
     : to === null ? { c: 'handUp', holdingId: fromId!, companyId, shares } : { c: 'contribute', holdingId: to, companyId, shares, newShares: 0, ...(fromId !== null && { via: fromId }) };

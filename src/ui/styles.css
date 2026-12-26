@@ -1326,6 +1326,10 @@ kbd {
   margin-left: auto;
 }
 
+.screen-head .found-link + .found-link {
+  margin-left: 0;
+}
+
 .company-head .found-link {
   float: right;
 }

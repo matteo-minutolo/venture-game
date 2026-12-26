@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { isHoldingId } from '../../engine/holdingIds';
 import type { Cents, Stage } from '../../engine/types';
 import type { BidView, DealsView, ListingView, OfferView, RoundView, RulesView } from '../../engine/viewTypes';
 import { fmtDate, fmtEstimateOfOffer, fmtNumber, fmtStake } from '../../i18n/format';
@@ -127,7 +128,7 @@ const ROUNDS = ([
     cell: (r) => <MarkedLink id={r.companyId} name={r.companyName} className="company-link" narrow />,
   },
   { id: 'sector', title: column.sector, width: 'minmax(108px, 1fr)', cell: (r) => <SectorTag sectorId={r.sectorId} /> },
-  { id: 'stage', title: column.stage, width: 'minmax(131px, 1fr)', cell: (r) => <StageTag stage={r.stage} /> },
+  { id: 'stage', title: column.stage, width: 'minmax(131px, 1fr)', cell: (r) => (isHoldingId(r.companyId) ? null : <StageTag stage={r.stage} />) },
   { ...amount('target', column.target, (r) => r.targetAmount), width: 'minmax(86px, 0.7fr)' },
   { ...amount('agreed', column.agreed, (r) => r.offer.agreed), width: 'minmax(93px, 0.7fr)' },
   {

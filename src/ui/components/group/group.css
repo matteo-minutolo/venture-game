@@ -739,8 +739,31 @@ dd .rule-stuck,
   from { opacity: 0; transform: scale(0.8); }
 }
 
+/* The day it is founded */
+.group-sum.born {
+  color: var(--brass);
+  font-size: 20px;
+}
+
+.group-box.born {
+  animation: born 1.6s ease-out;
+}
+
+.group-box.born .box-line {
+  animation: slide-in 0.5s ease-out backwards;
+}
+
+.group-box.born .box-line:nth-of-type(2n) { animation-delay: 0.15s; }
+.group-box.born .box-line:nth-of-type(3n) { animation-delay: 0.3s; }
+
+@keyframes born {
+  from { opacity: 0; transform: scale(0.94); }
+  35% { opacity: 1; transform: none; box-shadow: 0 0 0 1px var(--brass), 0 0 60px rgb(216 176 103 / 55%); }
+  to { box-shadow: 0 0 0 0 transparent; }
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .picture li, .picture-logo > span { animation: none; }
+  .group-box.born, .group-box.born .box-line, .picture li, .picture-logo > span { animation: none; }
 }
 
 /* Creating it */

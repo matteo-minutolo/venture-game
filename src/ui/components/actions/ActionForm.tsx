@@ -1,7 +1,7 @@
 import { createContext, useContext, useId, useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
 import type { Cents, Command, Id } from '../../../engine/types';
-import { fmtExactMoney, fmtNumber } from '../../../i18n/format';
+import { fmtExactMoney, fmtNumber, fmtPct } from '../../../i18n/format';
 import { groupPage } from '../../../i18n/groupPage';
 import { fill, it } from '../../../i18n/it';
 import type { CompanyRow, CompanyView, PositionView, RulesView, ViaOption } from '../../../engine/viewTypes';
@@ -46,13 +46,13 @@ export function useThrough(proposal: Proposal): Proposal {
   const command2 = command.c === 'cancelOffer' || command.c === 'cancelListing' ? command : { ...command, via: holdingId } as Command;
   const isAsked = boardFrom !== null && (sizeOf(command, price) > boardFrom || (command.c === 'offerBuyPrivate' && near.includes(command.sellerId)));
   const words = { name, amount: boardFrom === null ? '' : fmtExactMoney(boardFrom) };
-  const { board: _, ...rest } = proposal;
+  const { title, text, refusals } = proposal, isQuiet = isAsked || proposal.quiet === true;
   return {
-    ...rest, command: command2, facts: facts.map((one) => (one.label === it.action.cashAfter ? { ...one, label: fill(groupPage.via.leftAfter, words) } : one)),
-    ...((note !== undefined || isAsked) && { note: [note, isAsked && fill(groupPage.via.asked, words)].filter(Boolean).join(' ') }),
+    title, text, ...(refusals !== undefined && { refusals }), ...(isQuiet && { quiet: true }), command: command2, facts: facts.map((one) => (one.label === it.action.cashAfter ? { ...one, label: fill(groupPage.via.leftAfter, words) } : one)),
+    ...((note !== undefined || isAsked) && { note: [note, isAsked && fill(groupPage.via.toAsk, words)].filter(Boolean).join(' ') }),
     // Of what the holding sells the player may have none themself.
     ...(board !== undefined && board.change.sharesDelta >= 0 && { board }),
-    done: isAsked ? fill(groupPage.via.asked, words) : done, ...(isAsked && { quiet: true }),
+    done: isAsked ? fill(groupPage.via.asked, words) : done,
   };
 }
 
@@ -90,7 +90,7 @@ export function Pending({ text, more, fresh, others, tab, proposal, isHeld = fal
 }
 
 export function rateText(taxRate: number): string {
-  return `${fmtNumber(taxRate * 100)}%`;
+  return Number.isInteger(Math.round(taxRate * 1e6) / 1e4) ? `${fmtNumber(taxRate * 100)}%` : fmtPct(taxRate);
 }
 
 function Confirm({ proposal, onCancel, onDone }: { proposal: Proposal; onCancel(): void; onDone(done: string): void }) {

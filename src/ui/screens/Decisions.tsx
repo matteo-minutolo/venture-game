@@ -163,7 +163,7 @@ function Buyouts({ buyouts }: { buyouts: NonNullable<DecisionsView['buyouts']> }
           <li key={companyId}>
             <div><MarkedLink id={companyId} name={companyName} className="company-link" /></div>
             <Link to="company" params={{ companyId }}>{groupPage.waits.go}</Link>
-            <p>{fill(groupPage.waits.text, { name: by.name, price: fmtExactMoney(pricePerShare) })} <span className="quiet num">{fill(t.closesOn, { date: fmtDate(untilIso), left: daysLeft(left) })}.</span></p>
+            <p>{fill(groupPage.waits.text, { name: by.name, price: fmtExactMoney(pricePerShare) })} <span className="quiet num">{fill(groupPage.waits.until, { date: fmtDate(untilIso), left: daysLeft(left) })}</span></p>
           </li>
         ))}
       </ul>

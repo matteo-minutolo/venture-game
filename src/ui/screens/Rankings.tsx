@@ -25,8 +25,10 @@ function useKeptPlace(list: keyof RankingsState) {
   return { scroll: useStore((s) => s.rankings[list]), onLeave: (left: KeptScroll) => setRankings({ [list]: left }) };
 }
 
-function columnsOf(kind: 'persons' | 'companies'): Column<RankRow, never>[] {
-  const ofCompanies = kind === 'companies';
+type Kind = 'persons' | 'companies' | 'groups';
+
+function columnsOf(kind: Kind): Column<RankRow, never>[] {
+  const ofCompanies = kind !== 'persons';
   return [
     {
       id: 'rank',
@@ -37,11 +39,14 @@ function columnsOf(kind: 'persons' | 'companies'): Column<RankRow, never>[] {
     },
     {
       id: 'name',
-      title: ofCompanies ? it.rankings.company : it.rankings.person,
+      title: kind === 'groups' ? it.rankings.group : ofCompanies ? it.rankings.company : it.rankings.person,
       width: 'minmax(150px, 1fr)',
       cell: (r) =>
         ofCompanies ? (
-          <MarkedLink id={r.id} name={r.name} className="company-link" narrow />
+          <>
+            <MarkedLink id={r.id} name={r.name} className="company-link" narrow />
+            {r.isPlayer && <span className="tag tag-mine">{it.rankings.mine}</span>}
+          </>
         ) : (
           <>
             <FacedLink id={r.id} name={r.name} />
@@ -51,7 +56,7 @@ function columnsOf(kind: 'persons' | 'companies'): Column<RankRow, never>[] {
     },
     {
       id: 'value',
-      title: ofCompanies ? it.rankings.value : it.rankings.netWorth,
+      title: kind === 'groups' ? it.rankings.inside : ofCompanies ? it.rankings.value : it.rankings.netWorth,
       width: '190px',
       numeric: true,
       cell: (r) => <EstimateText value={r.value} />,
@@ -69,7 +74,7 @@ function MyRank({ me, total }: { me: RankRow; total: number }) {
   );
 }
 
-function Ranking({ kind, side }: { kind: 'persons' | 'companies'; side?: ReactNode }) {
+function Ranking({ kind, side }: { kind: Kind; side?: ReactNode }) {
   const go = useStore((s) => s.go);
   const { answer, failed } = useSimQuery<RankingView>('rankings', kind, LENGTH);
   const columns = useMemo(() => columnsOf(kind), [kind]);
@@ -89,7 +94,7 @@ function Ranking({ kind, side }: { kind: 'persons' | 'companies'; side?: ReactNo
           total={rows.length}
           rowAt={(i) => rows[i]}
           isMarked={(r) => r.isPlayer}
-          onOpen={kind === 'companies' ? (r) => go('company', { companyId: r.id }) : (r) => go('person', { personId: r.id })}
+          onOpen={kind === 'groups' ? (r) => go('group', { companyId: r.id }) : kind === 'companies' ? (r) => go('company', { companyId: r.id }) : (r) => go('person', { personId: r.id })}
         />
       )}
       {me !== null && <MyRank me={me} total={total} />}
@@ -183,6 +188,8 @@ function FameRanking({ side }: { side: ReactNode }) {
 }
 
 type PersonsBy = 'wealth' | 'fame';
+type CompaniesBy = 'companies' | 'groups';
+const COMPANIES_BY: { value: CompaniesBy; label: string }[] = [{ value: 'companies', label: it.rankings.companyKind }, { value: 'groups', label: it.rankings.groupKind }];
 const PERSONS_BY: { value: PersonsBy; label: string }[] = [
   { value: 'wealth', label: it.rankings.wealth },
   { value: 'fame', label: it.rankings.fame },
@@ -191,6 +198,9 @@ const PERSONS_BY: { value: PersonsBy; label: string }[] = [
 export function Rankings() {
   // Kept while the player visits a card and comes back.
   const [by, setBy] = useRememberedFlag('rankingsByFame', false);
+  const [byGroup, setByGroup] = useRememberedFlag('rankingsByGroup', false);
+  // Where nobody has a holding there is nothing to choose.
+  const hasGroups = (useSimQuery<RankingView>('rankings', 'groups', 1).answer?.value.total ?? 0) > 0;
   const side = (
     <Segmented<PersonsBy>
       label={it.rankings.kind}
@@ -207,7 +217,10 @@ export function Rankings() {
       </header>
       <div className="rankings">
         {by ? <FameRanking side={side} /> : <Ranking kind="persons" side={side} />}
-        <Ranking kind="companies" />
+        <Ranking
+          key={hasGroups && byGroup ? 'groups' : 'companies'} kind={hasGroups && byGroup ? 'groups' : 'companies'}
+          side={hasGroups && <Segmented<CompaniesBy> label={it.rankings.kindOfCompany} options={COMPANIES_BY} value={byGroup ? 'groups' : 'companies'} onChange={(value) => setByGroup(value === 'groups')} />}
+        />
       </div>
     </section>
   );

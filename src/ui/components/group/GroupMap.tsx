@@ -73,6 +73,8 @@ interface Props {
   onOpen(id: Id): void;
   /** A company dropped on another box; absent where nothing may be moved. */
   onMove?: ((move: Move) => void) | undefined;
+  /** It has just been founded: it comes into view, and what is in it slides into its place. */
+  bornId?: Id | null;
   /** Under the first column: what is in no holding. */
   loose?: { height: number; content: ReactNode } | null;
 }
@@ -104,7 +106,7 @@ function BoxHead({ box, rule, isHere, isLit, owner, onFocus, onOpen, onToggle }:
   );
 }
 
-export function GroupMap({ roots, view, meId, lens, room, here, onHere, onOpen, onMove, loose = null }: Props) {
+export function GroupMap({ roots, view, meId, lens, room, here, onHere, onOpen, onMove, bornId = null, loose = null }: Props) {
   const all = useMemo(() => linesOf(view), [view]);
   const count = useMemo(() => [...all.values()].reduce((sum, lines) => sum + lines.length, 0), [all]);
   const byId = useMemo(() => new Map(view.nodes.map((node) => [node.id, node])), [view]);
@@ -210,7 +212,7 @@ export function GroupMap({ roots, view, meId, lens, room, here, onHere, onOpen, 
         {placed.boxes.map((box) => {
           const { node, x, y, height, column, lines, isClosed } = box, crown = column === 0 ? crownOf(node.id) : 0, rule = ruleOf(node, stuck), own = all.get(node.id)?.length ?? 0;
           return (
-            <div key={node.id} className={`group-box rule-${rule}${lit.has(node.id) ? ' lit' : ''}${mayDrop(node.id) ? ' may-drop' : ''}${node.isHolding ? '' : ' works'}`} style={{ left: x, top: y, width: m.width, height }} {...dropOn(node.id)}>
+            <div key={node.id} className={`group-box rule-${rule}${lit.has(node.id) ? ' lit' : ''}${mayDrop(node.id) ? ' may-drop' : ''}${node.isHolding ? '' : ' works'}${node.id === bornId ? ' born' : ''}`} style={{ left: x, top: y, width: m.width, height }} {...dropOn(node.id)}>
               {crown > 0 && <div className="crown" style={{ top: -crown, height: crown }}><Crown node={node} meId={meId} /></div>}
               <div style={{ height: m.head }}>
                 <BoxHead

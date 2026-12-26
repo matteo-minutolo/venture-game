@@ -1,5 +1,6 @@
 /** The page «Gruppo»: who has what and who decides for it, from the player down to the companies that work. */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { isHoldingId } from '../../engine/holdingIds';
 import type { Id } from '../../engine/types';
 import type { GroupView, HoldingTermsView, PortfolioRow, RulesView } from '../../engine/viewTypes';
 import { fmtExactMoney, fmtNumber } from '../../i18n/format';
@@ -97,6 +98,13 @@ function Loose({ rows }: { rows: PortfolioRow[] }) {
   );
 }
 
+/** The holding that has just been founded, for as long as its birth is on show. */
+function useBorn(): Id | null {
+  const [born] = useState(() => { const id = useStore.getState().justFounded; return id !== null && isHoldingId(id) ? id : null; });
+  useEffect(() => { if (born !== null) useStore.setState({ justFounded: null }); }, [born]);
+  return born;
+}
+
 function OneGroup({ shown, how, at, loose }: { shown: Shown; how: How; at: Id | undefined; loose: PortfolioRow[] }) {
   const go = useStore((s) => s.go);
   const [lens, setLens] = useState<Lens>('mine');
@@ -108,6 +116,7 @@ function OneGroup({ shown, how, at, loose }: { shown: Shown; how: How; at: Id | 
   const isBeside = room - SIDE.width - SIDE.gap >= columns * SIDE.column;
   const forMap = isBeside ? room - SIDE.width - SIDE.gap : room;
   const onOpen = useCallback((companyId: Id) => go('company', { companyId }), [go]);
+  const born = useBorn(), bornName = view.nodes.find(({ id }) => id === born)?.name;
   const { open, dialog } = useChangeDialog();
   const nameOf = useCallback((id: Id) => view.nodes.find((node) => node.id === id)?.name ?? '', [view]);
   const onMove = useCallback(({ companyId, fromId, toId }: Move) => open({ kind: 'move', companyId, name: nameOf(companyId), fromId, fromName: nameOf(fromId), toId }), [open, nameOf]);
@@ -126,14 +135,14 @@ function OneGroup({ shown, how, at, loose }: { shown: Shown; how: How; at: Id | 
   return (
     <>
       <div className="group-bar">
-        <p className="group-sum">{sumText(shown)}</p>
+        {bornName === undefined ? <p className="group-sum">{sumText(shown)}</p> : <p className="group-sum born">{fill(t.sum.born, { name: bornName })}</p>}
         {how === 'map' && isTight && <Segmented<Lens> label={t.lens.label} options={LENS_OPTIONS} value={lens} onChange={setLens} />}
       </div>
       <div ref={box} className="group-room" />
       {how === 'list' ? <GroupTable view={view} onOpen={onOpen} /> : (
         <div className={isBeside ? 'group-body beside' : 'group-body'}>
           <GroupMap
-            roots={roots} view={view} meId={meId} lens={lens} room={forMap} here={start} onHere={setHere} onOpen={onOpen} onMove={shown.isMine ? onMove : undefined}
+            roots={roots} view={view} meId={meId} lens={lens} room={forMap} here={start} onHere={setHere} onOpen={onOpen} bornId={born} onMove={shown.isMine ? onMove : undefined}
             loose={shown.isMine && loose.length > 0 ? { height: 76 + 24 * Math.min(LOOSE_MOST, loose.length), content: <Loose rows={loose} /> } : null}
           />
           {chosen !== undefined && <KnotDetail view={view} node={chosen} meId={chosen.mine > 0 ? meId : null} isBeside={isBeside}>

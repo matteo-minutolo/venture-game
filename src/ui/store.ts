@@ -72,7 +72,7 @@ export interface NewsState {
 export interface PeopleState { group: PeopleGroup; sort: PeopleSort; scroll: KeptScroll }
 
 /** Where each of the league tables was left. */
-export interface RankingsState { persons: KeptScroll; companies: KeptScroll; fame: KeptScroll }
+export interface RankingsState { persons: KeptScroll; companies: KeptScroll; groups: KeptScroll; fame: KeptScroll }
 
 /** A round the player is told about, until they react or can no longer subscribe. */
 export interface RoundNews extends RoundAlert {
@@ -313,7 +313,7 @@ const FIRST_MARKET: MarketState = {
 
 const FIRST_NEWS: NewsState = { group: 'all', scroll: AT_TOP };
 const FIRST_PEOPLE: PeopleState = { group: 'all', sort: 'opinion', scroll: AT_TOP };
-const FIRST_RANKINGS: RankingsState = { persons: AT_TOP, companies: AT_TOP, fame: AT_TOP };
+const FIRST_RANKINGS: RankingsState = { persons: AT_TOP, companies: AT_TOP, groups: AT_TOP, fame: AT_TOP };
 
 /** What changes from one game to the next. */
 const NO_GAME = {

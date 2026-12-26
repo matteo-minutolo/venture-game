@@ -1,5 +1,7 @@
+import { isHoldingId } from '../../engine/holdingIds';
 import type { PortfolioRow } from '../../engine/viewTypes';
 import { fmtExactMoney, fmtGain, fmtNumber, fmtStake } from '../../i18n/format';
+import { groupPage } from '../../i18n/groupPage';
 import { fill, it } from '../../i18n/it';
 import { MarkedLink } from '../components/CompanyMark';
 import { DataTable } from '../components/DataTable';
@@ -29,7 +31,7 @@ const COLUMNS: Column<PortfolioRow, never>[] = [
     width: 'minmax(150px, 1.5fr)',
     cell: (r) => <MarkedLink id={r.companyId} name={r.name} className="company-link" />,
   },
-  { id: 'stage', title: t.column.stage, width: 'minmax(134px, 1fr)', cell: (r) => <StageTag stage={r.stage} /> },
+  { id: 'stage', title: t.column.stage, width: 'minmax(134px, 1fr)', cell: (r) => (isHoldingId(r.companyId) ? <span className="tag">{groupPage.page.tag}</span> : <StageTag stage={r.stage} />) },
   { id: 'status', title: t.column.status, width: '76px', cell: (r) => r.listed && <ListedTag /> },
   {
     id: 'stake',
@@ -117,6 +119,7 @@ export function Portfolio() {
             {rows.length === 1 ? t.countOne : fill(t.count, { n: fmtNumber(rows.length) })}
           </p>
         )}
+        {rows !== null && rows.length > 0 && <Link to="group" className="control found-link">{groupPage.map.put}</Link>}
         {rows !== null && <FoundLink />}
       </header>
       {rows !== null && (

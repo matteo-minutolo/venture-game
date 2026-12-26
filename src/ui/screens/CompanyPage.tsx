@@ -351,6 +351,8 @@ function LiveHolding({ row, view, holding, meId }: { row: CompanyRow; view: Comp
           {isLeader(view) && board !== null && <ChairDesk view={view} row={row} board={board} />}
           <OpenMotions title={it.chair.waiting} testId="waiting-motions" motions={canWait} />
           <Discount holding={holding} />
+          <Holders holders={view.holders} founders={view.founders} />
+          {view.owners !== undefined && <Whose owners={view.owners} meId={meId} id={row.id} />}
           {view.history !== null && view.history.length > 1 && <History history={view.history} listed={row.listed} />}
           {governance !== null && board !== null && rules !== undefined && <Governance view={governance} teamCounts={rules.teamCounts} courseControl={false} />}
           <News news={view.news} />
@@ -360,9 +362,8 @@ function LiveHolding({ row, view, holding, meId }: { row: CompanyRow; view: Comp
           <HoldingMoney {...all} />
           {position !== null && <ActionPanel view={view} row={row} position={position} />}
           {position === null && view.openRound !== null && <OpenRound round={view.openRound} />}
-          {position !== null && position.shares > 0 && <ProposeVote row={row} view={view} />}
-          <Holders holders={view.holders} founders={view.founders} />
-          {view.owners !== undefined && <Whose owners={view.owners} meId={meId} id={row.id} />}
+          {/* Alone they need no vote: whatever they may do is above. */}
+          {position !== null && position.shares > 0 && !holding.isAlone && <ProposeVote row={row} view={view} />}
         </div>
       </div>
     </>

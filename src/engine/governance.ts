@@ -5,23 +5,26 @@
  * motions returned by `stepMotionsDay`. Everybody, the player included, votes the same way.
  */
 import { leansTowards, likingOf, tiltOf } from './bonds';
-import { blocOf, byVoice, companiesDecidedBy, decidedBy, voiceOf } from './blocs';
+import { blocOf, byVoice, companiesDecidedBy, decidedBy, isHeadless, voiceOf } from './blocs';
+import { controllerOf } from './board';
 import { monthsOfCash } from './founding';
 import { nextQuarterStart, yearsBetween } from './calendar';
 import { holdersOf, isFounder } from './captable';
 import { fameOf } from './fame';
 import { foundedOf, paidBy } from './founded';
 import { isHoldingId } from './holdingIds';
-import { isHolding } from './holdings';
+import { isHolding, throughValue } from './holdings';
+import { FAIR_WITHIN, isEvenPrice, publicWorth } from './fairPrice';
+import { isAgainstLeader, seesNoLoss } from './partners';
 import { isByIdea } from './ideaWorth';
 import { aiEstimateValue } from './investors';
-import { averagePersonStars, estimate, eyesOn, growthTrend, stars, throughEstimate } from './knowledge';
+import { averagePersonStars, estimate, growthTrend, stars } from './knowledge';
 import { balance, newId } from './ledger';
 import { playerOf } from './playerBooks';
+import { isInHand } from './kin';
 import { isPlayersCare } from './red';
 import { noteVote } from './remembered';
 import { directorsOf, hasDirectors, holdsPost, rolesOf, seatOf } from './roles';
-import { isInOwnHands } from './success';
 import { leverOf } from './traits';
 import { PUBLIC, RESHAPES, WORLD } from './types';
 import type { Company, ExecArea, Id, Motion, MotionBody, MotionKind, MotionResult, RelatedDeal, Reshape, RoleKind, VoidWhy, World } from './types';
@@ -123,10 +126,23 @@ function otherSideOf({ kind, companyId, payload }: Judged): Id | null {
   return other == null || other === 0 || other === PUBLIC || other === companyId ? null : other;
 }
 
-/** Whether they are one side for the others: it is them, or in their hands, or of their family. */
-function isOneWith(w: World, personId: Id, holderId: Id): boolean {
-  const family = w.persons[holderId]?.familyId;
-  return isInOwnHands(w, personId, holderId) || (family !== undefined && w.persons[personId]?.familyId === family);
+/** Who decides what that holder does with their money and votes: of a holding who speaks for it, of a company that works who has more than half of it, or else who leads it; themself for anybody else. */
+function deciderOf(w: World, holderId: Id): Id | null {
+  const c = w.companies[holderId];
+  return c === undefined || isHolding(c) ? voiceOf(w, holderId) : controllerOf(blocOf(w, c), c.sharesOutstanding) ?? c.ceoId;
+}
+
+/**
+ * Whether a holder is of the same side as somebody, and is not to agree in place of the others to what these do with themselves: it is them, or of their family, or the fund of
+ * it, or one that any of these decides for. To have a part of it is not enough: whoever bought one share of a partner would silence them (R211).
+ */
+export function isSideOf(w: World, personId: Id, holderId: Id): boolean {
+  if (holderId === personId) return true;
+  const deciderId = deciderOf(w, holderId);
+  if (deciderId === null || deciderId === personId) return deciderId !== null;
+  if (personId === w.playerId && isInHand(w, deciderId)) return true;
+  const family = w.persons[deciderId]?.familyId ?? w.funds[deciderId]?.familyId;
+  return family != null && w.persons[personId]?.familyId === family;
 }
 
 /**
@@ -137,7 +153,7 @@ function partiesTo(w: World, m: Judged): Id[] {
   const other = otherSideOf(m);
   if (other === null) return [];
   const [voice, theirs] = [voiceOf(w, m.companyId!), voiceOf(w, other)];
-  const isRelated = voice !== null && (isOneWith(w, voice, other) || (theirs !== null && isOneWith(w, voice, theirs)));
+  const isRelated = voice !== null && (isSideOf(w, voice, other) || (theirs !== null && isSideOf(w, voice, theirs)));
   return [...(isRelated ? [voice] : []), other, ...(theirs === null || theirs === other ? [] : [theirs])];
 }
 
@@ -149,7 +165,7 @@ function othersByVoice(w: World, m: Motion): Record<Id, number> {
   const c = companyOf(w, m.companyId);
   const parties = partiesTo(w, m);
   if (parties.length === 0) return blocOf(w, c);
-  return byVoice(w, Object.fromEntries(Object.entries(c.shares).filter(([id]) => !parties.some((party) => isOneWith(w, party, Number(id))))));
+  return byVoice(w, Object.fromEntries(Object.entries(c.shares).filter(([id]) => !parties.some((party) => isSideOf(w, party, Number(id))))));
 }
 
 /**
@@ -256,7 +272,7 @@ function sharesPaidFor(w: World, c: Company, voterId: Id, shares: number): numbe
 /**
  * To close a company takes more than two thirds of the votes: more than half of the shares that are not in the hands of who
  * proposes it must say yes, or whoever has nearly all would take home the money others have just put in. In the player's hands are also
- * the shares of their relatives, of the fund of their family and of companies in which they have a part. The public, which never votes,
+ * the shares of their relatives, of the fund of their family and of whoever they decide for (`isSideOf`). The public, which never votes,
  * counts against the player only. `most`: every vote not cast is counted as a yes. The same of a change of a group with who decides for the holding (`isWithWhoDecides`).
  */
 function othersAgree(w: World, m: Motion, most = false): boolean {
@@ -271,13 +287,13 @@ function othersAgree(w: World, m: Motion, most = false): boolean {
   if (m.kind !== 'liquidation' || m.proposerId === null) return true;
   const player = w.playerId;
   // A relative who asks for it asks for the player too.
-  const proposer = player !== null && isInOwnHands(w, player, m.proposerId) ? player : m.proposerId;
+  const proposer = player !== null && isSideOf(w, player, m.proposerId) ? player : m.proposerId;
   let [yes, all] = [0, 0];
   const c = companyOf(w, m.companyId);
   // Whoever asks for it, the founder is not one of those whose money is to be kept safe from them.
   const founder = foundedOf(w, c.id) === null ? proposer : player!;
   for (const { holderId: voterId, shares } of holdersOf(w, m.companyId)) {
-    if ((voterId === PUBLIC && proposer !== player) || isInOwnHands(w, proposer, voterId) || isInOwnHands(w, founder, voterId)) continue;
+    if ((voterId === PUBLIC && proposer !== player) || isSideOf(w, proposer, voterId) || isSideOf(w, founder, voterId)) continue;
     const weight = sharesPaidFor(w, c, voterId, shares);
     all += weight;
     // A holding says what who decides for it does; where nobody does, it says nothing.
@@ -427,6 +443,12 @@ function noteRefusal(w: World, m: Motion): void {
   const c = w.companies[m.companyId];
   if (m.kind === 'capitalIncrease' && c !== undefined && isPlayersCare(w, c)) c.lastRefusedRoundDay = w.day;
 }
+
+/** Whether a no to somebody else at the head of a holding is a yes to who leads it: as many votes for them as it takes to be put there. */
+export const keepsHead = (w: World, m: Motion): boolean => {
+  const votes = Object.fromEntries(Object.entries(m.votes).map(([id, vote]) => [id, vote === 'yes' ? 'no' as const : 'yes' as const]));
+  return m.status === 'rejected' && m.kind === 'replaceCeo' && m.payload.ceoId === w.companies[m.companyId]?.ceoId && finalOutcome(w, { ...m, votes }) === 'passed';
+};
 
 /** Closes a motion, noting how the vote stood when there is a player who may want to know. */
 function close(w: World, m: Motion, status: 'passed' | 'rejected'): void {
@@ -715,11 +737,13 @@ function acceptsClosing(w: World, c: Company, holderId: Id): boolean {
 
 /**
  * How a holder run by the game votes, out of economic interest; null (abstaining)
- * for the public, but on the deals and changes of a listed holding, where nobody else speaks for it; for the player and whoever is not a person, a fund or a live company.
+ * for the public, but on the deals and changes of a listed holding, and the directors it is offered, where nobody else speaks for it; for the player and whoever is not a person, a fund or a live company.
  */
 export function aiVote(w: World, m: Motion, holderId: Id): 'yes' | 'no' | null {
   const person = w.persons[holderId];
   if (holderId === PUBLIC && (m.kind === 'related' || m.kind === 'reshape')) return holderFavours(w, companyOf(w, m.companyId), m, WORLD) ? 'yes' : 'no';
+  // Of a listed holding that is all the public's there would never be a director otherwise, nor anybody to judge who leads it.
+  if (holderId === PUBLIC && m.kind === 'appointIndependent' && m.proposerId === null && isHoldingId(m.companyId)) return 'yes';
   if (holderId === PUBLIC || holderId === w.playerId || person?.isPlayer || isHoldingId(holderId)) return null;
   const isFund = w.funds[holderId] !== undefined;
   if (person === undefined && !isFund && w.companies[holderId] === undefined) return null;
@@ -734,8 +758,12 @@ export function aiVote(w: World, m: Motion, holderId: Id): 'yes' | 'no' | null {
   return holderFavours(w, c, m, holderId) ? 'yes' : 'no';
 }
 
-/** Whether the company is in trouble: short of cash for some months, or with sales that shrink. */
+/** Whether the company is in trouble: short of cash for some months, or with sales that shrink; of a holding, which sells nothing, if most of what it is worth is in companies whose sales do. */
 export function isInTrouble(w: World, c: Company): boolean {
+  if (isHolding(c)) {
+    const worth = (counts: (one: Company) => boolean) => throughValue(w, c.id, (one) => (counts(one) ? publicWorth(w, one) : 0));
+    return c.distressMonths > 0 || 2 * worth((one) => !isInTrouble(w, one)) < worth(() => true);
+  }
   return c.distressMonths > 0 || growthTrend(w, WORLD, c) === 'shrinking';
 }
 
@@ -795,29 +823,34 @@ function buysForPlayer(w: World, { payload: { acquirerId }, proposerId }: Judged
   return proposerId === playerId || acquirerId === playerId || buyer?.ceoId === playerId || (buyer !== undefined && decidedBy(w, buyer, playerId) > 0);
 }
 
-/** What so many of the shares of a company go for, at the least and at the most, as far as somebody can tell; with `through`, those of a holding by what is under it. */
-function worthOf(w: World, observerId: Id, companyId: Id, shares: number, through = false): { low: number; high: number } {
+/**
+ * Whether the price of a deal of the holding (`RelatedDeal`) is one to agree to, by what anybody can tell and not by what the voter knows, which their answers to one price
+ * after another would tell. With who decides for it, at the middle (`isEvenPrice`): at the two ends of what a company may be worth they would sell to it, and buy back. With
+ * anybody else, not more than it may be worth, or not less.
+ */
+function isFairDeal(w: World, m: Judged): boolean {
+  const { companyId, toId, pricePerShare } = m.payload as RelatedDeal;
   const c = w.companies[companyId];
-  if (c === undefined || c.sharesOutstanding === 0) return { low: 0, high: 0 };
-  const { low, high } = through && isHolding(c) ? throughEstimate(w, observerId, c) : estimate(w, eyesOn(w, observerId, c), c, 'valuation');
-  return { low: low * shares / c.sharesOutstanding, high: high * shares / c.sharesOutstanding };
-}
-
-/** Whether a holding does not buy for more than somebody thinks that it may be worth, nor sell for less (`RelatedDeal`). */
-function isFairDeal(w: World, { companyId: holdingId, payload }: Judged, observerId: Id): boolean {
-  const { companyId, toId, shares, pricePerShare } = payload as RelatedDeal;
-  const { low, high } = worthOf(w, observerId, companyId, shares);
-  return toId === holdingId ? pricePerShare * shares <= high : pricePerShare * shares >= low;
+  if (c === undefined || c.sharesOutstanding === 0) return false;
+  if (isWithWhoDecides(w, m)) return isEvenPrice(w, c, pricePerShare);
+  const { low, high } = estimate(w, WORLD, c, 'valuation'), whole = pricePerShare * c.sharesOutstanding;
+  return toId === m.companyId ? whole <= high : whole >= low;
 }
 
 /**
- * Whether somebody who has a part of the holding, and does not ask for the change of the group (`Reshape`), may think that it leaves them with no less: what comes in, or
- * is given back, is worth what is given for it, all by what is under the holdings. What goes to all in their parts takes nothing from anybody.
+ * Whether a change of the group (`Reshape`) leaves who has a part of the holding, and does not ask for it, with no less: what comes in, or is given back, is worth what is given
+ * for it, within as little as a price may be off (`FAIR_WITHIN`), by the measure that is one for everybody (`publicWorth`). What goes to all in their parts takes nothing from anybody.
  */
-function losesNothing(w: World, c: Company, { payload }: Judged, observerId: Id): boolean {
-  const { what, companyId, otherId, shares, newShares, fromId } = payload as Reshape & { fromId?: Id };
-  const isEven = (got: { high: number }, given: { low: number }) => got.high >= given.low;
-  const worth = (id: Id, n = w.companies[id]?.sharesOutstanding ?? 0) => worthOf(w, observerId, id, n, true);
+function losesNothing(w: World, c: Company, { payload }: Judged): boolean {
+  const { what, companyId, otherId, shares, newShares, fromId } = payload as Reshape;
+  const isEven = (got: number, given: number) => got >= given * (1 - FAIR_WITHIN);
+  // A holding with nothing in it has its shares at a cent each, as those who change it count them (reshape.ts).
+  const worth = (id: Id, n?: number) => {
+    const one = w.companies[id];
+    if (one === undefined || one.sharesOutstanding === 0) return 0;
+    const whole = publicWorth(w, one) || (isHolding(one) ? one.sharesOutstanding : 0);
+    return n === undefined ? whole : (whole * n) / one.sharesOutstanding;
+  };
   switch (RESHAPES[what]) {
     case 'contribute':
       return fromId === c.id ? isEven(worth(otherId, newShares), worth(companyId, shares)) : isEven(worth(companyId, shares), worth(c.id, newShares));
@@ -909,6 +942,9 @@ export function holderFavours(w: World, c: Company, m: Judged, holderId: Id): bo
     case 'replaceCeo': {
       // Nobody votes their own removal, as a shareholder or on the board, whatever they think of themself.
       if (holderId === c.ceoId) return false;
+      // One for whom nobody decides needs somebody: it is a no only for the sake of the player, who leads it, or against them.
+      if (isHeadless(w, c)) return favourOf(w, c, m, holderId) >= 0 && !isSideOf(w, c.ceoId, holderId);
+      if (isHolding(c)) return isAgainstLeader(w, c, holderId);
       const { low, high } = stars(w, holderId, c, 'ceo');
       return (low + high) / 2 - leadFavour(w, c, m, holderId) < poorCeoStars && poorIsEnough(w, c);
     }
@@ -926,9 +962,9 @@ export function holderFavours(w: World, c: Company, m: Judged, holderId: Id): bo
     case 'revokeIndependent':
       return fameOf(w, m.payload.personId) - fameFavour(w, c, m, holderId) < independentMinFame;
     case 'related':
-      return isFairDeal(w, { ...m, companyId: c.id }, holderId);
+      return isFairDeal(w, { ...m, companyId: c.id });
     case 'reshape':
-      return losesNothing(w, c, m, holderId);
+      return losesNothing(w, c, m) && (holderId === PUBLIC || seesNoLoss(w, c, m.payload as unknown as Reshape, holderId));
     // Matters of a board alone: its directors have rules of their own (meetings.ts).
     case 'course':
     case 'ceoPay':

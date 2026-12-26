@@ -454,6 +454,10 @@ export interface Holding {
   /** Of its holders one has named a price, and the other has until that day, not included, to say whether to buy or to sell at it; and the last day one did. */
   buyout: Buyout | null;
   lastBuyout: Day | null;
+  /** By company, the last day on which shares of it came in from who decides for the holding, and that on which they went out to them; absent if none ever did. */
+  dealt?: Record<Id, { in?: Day; out?: Day }>;
+  /** Who leads it, if they have been voted in, or kept there by a vote: they decide for it also where somebody else has more than they have (R211); absent if not. */
+  votedIn?: Id;
   /** The day it was listed; absent if it is not. */
   listedOn?: Day;
   /** The logo that who founded it has given it; absent for the automatic one. */
@@ -582,12 +586,28 @@ export type MotionKind =
   | 'related' | 'reshape';
 
 /** What `Motion.payload` holds of a `related` deal: which shares, from whom to whom (one of the two is the holding), at what price each. */
-export type RelatedDeal = { companyId: Id; fromId: Id; toId: Id; shares: number; pricePerShare: Cents };
+export type RelatedDeal = {
+  companyId: Id; fromId: Id; toId: Id; shares: number; pricePerShare: Cents;
+  /** Which command it is, by its place in `THROUGH`; what is put in a round, and whether with a seat; the round, or the bid that is accepted; and who has agreed, as in `Reshape`. */
+  how?: number; amount?: Cents; seat?: number; refId?: Id;
+  agreed?: number;
+};
 /** The changes of a group, in the order in which `payload.what` counts them from 0. */
 export type ReshapeWhat = 'contribute' | 'handUp' | 'merge' | 'dissolve' | 'branch';
 export const RESHAPES: readonly ReshapeWhat[] = ['contribute', 'handUp', 'merge', 'dissolve', 'branch'];
-/** What `Motion.payload` holds of a change: `otherId` is the company moved, the holding merged into, or who leaves with the branch (`companyId`); 0 for what there is none of. */
-export type Reshape = { what: number; companyId: Id; otherId: Id; shares: number; newShares: number };
+/**
+ * What `Motion.payload` holds of a change: `companyId` is the company moved, the holding that is merged or dissolved, or the branch; `otherId` the holding it goes under or is
+ * merged into, or who leaves with the branch; 0 for what there is none of. `newShares`, the most that is given for `shares`: of the holding, or of the branch.
+ */
+export type Reshape = {
+  what: number; companyId: Id; otherId: Id; shares: number; newShares: number;
+  /** The most that is paid in cash besides: to who leaves with a branch, or, to close one below zero, by who asks for it into the holding right above. */
+  cash?: Cents;
+  /** Who gives: whoever brings a company in, the holding that hands up or loses a branch, the one that is merged. */
+  fromId?: Id;
+  /** Of the holdings that must agree, in the order in which they are asked, a bit for each that has. */
+  agreed?: number;
+};
 
 /** One post in one company; `area` is non-null only for `cLevel`. */
 export interface PostRef {
@@ -674,7 +694,7 @@ export type PowerBlock =
  * CEO it was about had gone; whoever it named for a seat or for the chair could not
  * take it; nobody sat on the board any more.
  */
-export type VoidWhy = 'companyEnded' | 'ceoChanged' | 'candidateGone' | 'boardEmpty' | 'notNeeded' | 'raising' | 'cashChanged';
+export type VoidWhy = 'companyEnded' | 'ceoChanged' | 'candidateGone' | 'boardEmpty' | 'notNeeded' | 'raising' | 'cashChanged' | 'termsChanged';
 
 /** Why a round that was decided does not open: nobody would come, they would put in less, they would not pay that price, the shares are no longer as many, or closing the company is being voted on. */
 export type NotOpened = 'nobody' | 'less' | 'price' | 'shares' | 'closing';
@@ -760,11 +780,12 @@ export type ProposableKind = Extract<
  * it and it waits for a meeting, one was rejected, the CEO changed
  * or a dividend was approved too recently, there is no profit to pay out, there is one but
  * paying it would leave less cash than the reserve, or the company is being sold, listed or
- * financed at a price that counts on the cash it has; or it is still an idea, which nobody buys whole; or, to close a listed holding, it has shares that are not listed.
+ * financed at a price that counts on the cash it has; or it is still an idea, which nobody buys whole; or, to close a listed holding, it has shares that are not listed; or, to close any holding, it is below zero
+ * and who asks could not pay what is missing.
  */
 export type ProposalBlock =
   | 'ended' | 'belowThreshold' | 'alreadyOpen' | 'alreadyAsked' | 'cooldown' | 'noProfit' | 'cashBelowReserve'
-  | 'dealPending' | 'idea' | 'hasPrivate';
+  | 'dealPending' | 'idea' | 'hasPrivate' | 'belowZero';
 
 /**
  * Why a shareholder may not ask the board for a course now: the stake is too small, no
@@ -1367,7 +1388,7 @@ export type FoundingCommand =
   /** Of a company that is all theirs; where others hold shares it takes a vote (`proposeMotion`, `liquidation`). */
   | { c: 'closeCompany'; companyId: Id }
   | { c: 'setLogo'; companyId: Id; logo: SavedShape | null }
-  /** More money of their own in an idea or a seed of which they have more than half, for new shares at `addMoneyTerms`; the cents that do not make a share are not taken. */
+  /** More money of their own in an idea or a seed they founded, or in any holding, of which they have more than half, for new shares at `addMoneyTerms`; the cents that do not make a share are not taken. */
   | { c: 'addOwnMoney'; companyId: Id; amount: Cents };
 
 /** What the player does to learn (answered by study.ts). */
@@ -1472,7 +1493,8 @@ export type ReshapeCommand =
   /** The holding gives its holders those shares, to each their part. */
   | { c: 'handUp'; holdingId: Id; companyId: Id; shares: number }
   | { c: 'mergeHoldings'; fromId: Id; intoId: Id }
-  | { c: 'dissolveHolding'; holdingId: Id }
+  /** `topUp`: for one below zero, if the holding right above has not enough to pay what is missing, what the player puts in that one first, as they were shown (`previewOf`). */
+  | { c: 'dissolveHolding'; holdingId: Id; topUp?: Cents }
   /** They give back so many shares of the holding, and have what they are worth of one under it. */
   | { c: 'takeBranch'; holdingId: Id; subId: Id; shares: number };
 
@@ -1491,10 +1513,10 @@ export type PartnerCommand =
  */
 export type OwnBlock = 'circle' | 'tooManyLevels' | 'stillAnIdea' | 'ownShares' | 'worksItself';
 export type ListBlock = 'tooYoung' | 'tooFewCompanies' | 'tooSmall' | 'tooManyListed' | 'listedLately';
-export type HoldingBlock = OwnBlock | ListBlock | 'notInCharge' | 'groupBlocked' | 'notAHolding' | 'isHolding' | 'paidLately' | 'namedLately' | 'nobodyElse';
+export type HoldingBlock = OwnBlock | ListBlock | 'notInCharge' | 'groupBlocked' | 'notAHolding' | 'isHolding' | 'paidLately' | 'namedLately' | 'nobodyElse' | 'unfairPrice' | 'hasPrivate' | 'wontJoin' | 'dealtLately';
 export const HOLDING_BLOCKS: readonly HoldingBlock[] = [
   'circle', 'tooManyLevels', 'stillAnIdea', 'ownShares', 'worksItself', 'tooYoung', 'tooFewCompanies', 'tooSmall', 'tooManyListed', 'listedLately', 'notInCharge', 'groupBlocked', 'notAHolding', 'isHolding', 'paidLately',
-  'namedLately', 'nobodyElse',
+  'namedLately', 'nobodyElse', 'unfairPrice', 'hasPrivate', 'wontJoin', 'dealtLately',
 ];
 
 /** What there is to do with a holding, on its page: `list` is to propose its listing. */

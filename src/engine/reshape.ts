@@ -1,13 +1,574 @@
-/** Founding a holding, and changing a group: a company moved down or up a level, holdings joined or dissolved, and a branch that leaves. */
-import type { CommandResult, Id, Motion, ReshapeCommand, World } from './types';
+/**
+ * Founding a holding, and changing a group: a company moved down or up a level, two holdings made one, one dissolved, and a branch that leaves with who had a part of the whole.
+ * Nothing is sold: what changes hands is counted by one measure for both sides (`publicWorth`), what shares had cost goes along with them (books.ts), and there is no tax but
+ * on cash. Where a holding has others in it these vote first, and on the day every condition is asked again, before anything moves (R156, R205).
+ */
+import { voiceOf, waysOf } from './blocs';
+import { syncBoard } from './board';
+import { booksOf, carryIn, carryOut, onMoneyIn, onProceeds, onPurchase } from './books';
+import { companiesOf, holdersOf, issueShares, returnShares, transferShares } from './captable';
+import { FAIR_WITHIN, publicWorth } from './fairPrice';
+import { addMoney, addMoneyTerms, nameProblem } from './founding';
+import { isDecidingExit, openMotion, pendingMotions, voidMotion } from './governance';
+import { isHoldingId } from './holdingIds';
+import { fillHole, holeOf, payerOf, reserveOf } from './holdingMoney';
+import { isHolding, levelsUnder, mayOwn } from './holdings';
+import { isByIdea } from './ideaWorth';
+import { mayTrade } from './inside';
+import { balance, transfer } from './ledger';
+import { bornHolding, endCompany } from './lifecycle';
+import { isLogoShape } from './logoShape';
+import { addNews } from './news';
+import { wouldBringIn } from './partners';
+import { cancelPendingOf } from './pending';
+import { saleBlock } from './playerBooks';
+import { rejectedLately } from './proposals';
+import { isRaising, voidRoundsOf } from './rounds';
+import { leaveTalent } from './team';
+import { settleThrough } from './through';
+import { PUBLIC, RESHAPES, WORLD } from './types';
+import type { Cents, CommandResult, Company, Day, ErrorCode, Holding, Id, Motion, Reshape, ReshapeCommand, ReshapeWhat, World } from './types';
+import { companyOf, mulDiv } from './util';
 
-/** STUB of Task H5: refused. */
-export function carryOutReshape(w: World, playerId: Id, cmd: ReshapeCommand): CommandResult {
-  void [w, playerId, cmd];
-  return { ok: false, error: 'notAllowed' };
+type HoldingCompany = Company & { holding: Holding };
+
+const OK: CommandResult = { ok: true };
+const refuse = (error: ErrorCode): CommandResult => ({ ok: false, error });
+const isPositiveInteger = (n: number) => Number.isSafeInteger(n) && n > 0;
+
+/** The shares a holding is founded with. */
+const FIRST_SHARES = 1_000_000;
+/** For how long shares that have gone between a holding and who decides for it do not go back: with the estimate of one quarter and that of another it would pay (R211). */
+const DEALT_DAYS = 365;
+
+/** What so many shares of it are worth, by the same measure. */
+const worthOf = (w: World, c: Company, shares: number): Cents => (c.sharesOutstanding === 0 ? 0 : mulDiv(publicWorth(w, c), shares, c.sharesOutstanding).quotient);
+
+/** What a holding is worth as the measure of its new shares: one with nothing in it has them at a cent each. */
+const measureOf = (w: World, c: Company): Cents => Math.max(publicWorth(w, c), 0) || c.sharesOutstanding;
+
+/** The new shares of the holding for something worth that: at the same measure for both sides, rounded down. */
+const newSharesFor = (w: World, c: Company, worth: Cents): number => mulDiv(worth, c.sharesOutstanding, measureOf(w, c)).quotient;
+
+/** How many new shares of the holding whoever brings in so many of that company would be given today: the terms to be sent with the command. */
+export const termsOf = (w: World, holdingId: Id, companyId: Id, shares: number): number => newSharesFor(w, companyOf(w, holdingId), worthOf(w, companyOf(w, companyId), shares));
+
+/** The least cash to found a holding with, with so many companies under it: what it costs in its first year, or it would be below zero before anybody had paid it anything. */
+export function leastCapital(w: World, companies: number): Cents {
+  const { costY, perCompanyY } = w.pack.params.holding;
+  return costY + perCompanyY * companies;
 }
 
-/** Carries out a change of the group (`Reshape`) or a deal with who decides for the holding (`RelatedDeal`) that has passed, if it still can be: every condition is asked again. STUB of Task H5: nothing. */
+/** Whether all of the holding is theirs, by themself or through others that are: nobody else has a part of it, and there is nobody to ask. */
+export const isAllTheirs = (w: World, personId: Id, holdingId: Id): boolean =>
+  Object.keys(companyOf(w, holdingId).shares).map(Number).every((id) => id === personId || (w.companies[id]?.holding !== undefined && isAllTheirs(w, personId, id)));
+
+/** Why the player may not act for that holding; null if they may. */
+export function chargeBlock(w: World, playerId: Id, holdingId: Id): ErrorCode | null {
+  const c = w.companies[holdingId];
+  if (c === undefined) return 'notFound';
+  if (!isHolding(c)) return 'notAHolding';
+  if (c.holding.blockedSince !== null) return 'groupBlocked';
+  return voiceOf(w, holdingId) === playerId ? null : 'notInCharge';
+}
+
+/** Why nobody may change now what there is in the company, or who has it: new shares are being sold, or its holders are deciding whether it goes on. */
+const busyBlock = (w: World, companyId: Id): ErrorCode | null => (isRaising(w, companyId) ? 'raising' : isDecidingExit(w, companyId) ? 'notAllowed' : null);
+
+/** Why the holder may not give that many shares of the company today; null if they may. */
+function giveBlock(w: World, holderId: Id, companyId: Id, shares: number): ErrorCode | null {
+  if (!isPositiveInteger(shares)) return 'invalidAmount';
+  const c = w.companies[companyId];
+  if (c === undefined) return 'notFound';
+  return saleBlock(w, c, shares, holderId) ?? busyBlock(w, companyId);
+}
+
+/** Whether somebody would come to have shares that may not be theirs: the public those of a private company, a company those of `mayOwn`. */
+function takersBlock(w: World, takers: Id[], companyId: Id): ErrorCode | null {
+  if (takers.includes(PUBLIC) && !companyOf(w, companyId).listed) return 'hasPrivate';
+  for (const id of takers) {
+    const block = mayOwn(w, id, companyId);
+    if (block !== null) return block;
+  }
+  return null;
+}
+
+/** Whether there is anybody in the holding besides who decides for whoever deals with it. */
+const isWithOthers = (w: World, holdingId: Id, dealerId: Id): boolean => !isAllTheirs(w, voiceOf(w, dealerId) ?? dealerId, holdingId);
+
+/**
+ * Whether what somebody may not trade today would change hands all the same (R211): whoever knows what others do not neither brings it in, nor takes it out, nor has it handed about,
+ * where there are others in the holding. Asked for those who deal and for who decides for them.
+ */
+function banOf(w: World, dealers: Id[], companyIds: Id[]): 'insiderPeriod' | null {
+  const people = [...new Set(dealers.map((id) => voiceOf(w, id) ?? id))];
+  return companyIds.some((id) => people.some((personId) => !mayTrade(w, personId, companyOf(w, id)).ok)) ? 'insiderPeriod' : null;
+}
+/** Of those companies, the ones on the market. */
+const listedOf = (w: World, companyIds: Id[]): Id[] => companyIds.filter((id) => companyOf(w, id).listed);
+
+/** Whether the holding owes more than all that it has: whoever put anything in it would pay its debts. */
+const owesMore = (w: World, c: Company): boolean => isShort(w, c.id) && publicWorth(w, c) === 0;
+
+const holderIds = (w: World, companyId: Id): Id[] => holdersOf(w, companyId).map(({ holderId }) => holderId);
+const isShort = (w: World, holdingId: Id) => balance(w, holdingId) < 0;
+
+/** The cash that a holding may give to whoever leaves it, or to who decides for it: what it does not need for the months ahead (R205); also one on which nobody decides, for that is a way out of it. */
+export const spareOf = (w: World, c: Company): Cents => Math.max(0, balance(w, c.id) - reserveOf(w, c));
+
+/** Whether shares of the company went the other way lately between that holding and who decides for it. */
+export function dealtLately(w: World, holdingId: Id, companyId: Id, way: 'in' | 'out'): boolean {
+  const day = w.companies[holdingId]?.holding?.dealt?.[companyId]?.[way === 'in' ? 'out' : 'in'];
+  return day !== undefined && w.day - day < DEALT_DAYS;
+}
+
+/** Notes that shares of the company have gone into the holding from who decides for it, or out of it to them; what is of more than a year ago, or of a company that is no more, is forgotten. */
+export function noteDealt(w: World, holdingId: Id, companyId: Id, way: 'in' | 'out'): void {
+  const holding = w.companies[holdingId]?.holding;
+  if (holding === undefined) return;
+  const kept = Object.entries(holding.dealt ?? {}).filter(([id, { in: into, out }]) => w.companies[Number(id)] !== undefined && w.day - Math.max(into ?? 0, out ?? 0) < DEALT_DAYS);
+  const all: NonNullable<Holding['dealt']> = Object.fromEntries(kept);
+  holding.dealt = { ...all, [companyId]: { ...all[companyId], [way]: w.day } };
+}
+
+/** What a change comes to today: what is to be written in the motion, if there is one, or why it cannot be done. */
+export type Terms = { ok: true; newShares: number; cash?: Cents } | { ok: false; error: ErrorCode };
+const no = (error: ErrorCode): Terms => ({ ok: false, error });
+
+/** Each of the changes: whether it can be done today and on what terms, who must agree besides who asks for it, and how it is done. */
+interface Way {
+  terms: (w: World, d: Reshape) => Terms;
+  /** The holdings whose holders are asked, wherever there are others among them. */
+  asks: (w: World, d: Reshape) => Id[];
+  /** Does it, with no more than those new shares. */
+  does: (w: World, d: Reshape, newShares: number) => void;
+}
+
+/** `Reshape.companyId` goes under `otherId`, from `fromId`. */
+const contribute: Way = {
+  terms(w, { companyId, otherId, fromId = 0, shares }) {
+    const [c, into] = [w.companies[companyId], w.companies[otherId]];
+    if (c === undefined || into === undefined) return no('notFound');
+    const block = (companyId === otherId ? 'ownShares' : null) ?? giveBlock(w, fromId, companyId, shares) ?? mayOwn(w, otherId, companyId)
+      ?? (isByIdea(w, c) ? 'stillAnIdea' : null) ?? mayOwn(w, fromId, otherId) ?? busyBlock(w, otherId)
+      ?? (isWithOthers(w, otherId, fromId) && dealtLately(w, otherId, companyId, 'in') ? 'dealtLately' : null)
+      // Nor is what others have brought to the one that gives lost in the debts of the one that has it.
+      ?? (owesMore(w, into) && isHoldingId(fromId) && isWithOthers(w, fromId, fromId) ? 'insufficientCash' : null)
+      ?? (isWithOthers(w, otherId, fromId) || (isHoldingId(fromId) && isWithOthers(w, fromId, fromId)) ? banOf(w, [fromId, otherId], [companyId, ...listedOf(w, [otherId])]) : null);
+    if (block !== null) return no(block);
+    const newShares = termsOf(w, otherId, companyId, shares);
+    // Worth less than a share of the holding, or more than there may be shares.
+    return newShares < 1 || !Number.isSafeInteger(into.sharesOutstanding + newShares) ? no('invalidAmount') : { ok: true, newShares };
+  },
+  asks: (w, { otherId, fromId = 0 }) => (w.companies[fromId] === undefined ? [otherId] : [fromId, otherId]),
+  does(w, { companyId, otherId, fromId = 0, shares }, newShares) {
+    carryIn(w, fromId, otherId, companyId, shares, worthOf(w, companyOf(w, companyId), shares), newShares);
+    transferShares(w, companyId, fromId, otherId, shares);
+    issueShares(w, otherId, fromId, newShares);
+    noteDealt(w, otherId, companyId, 'in');
+    forgetGone(w, fromId, companyId);
+  },
+};
+
+/** The holding gives `companyId` to its holders, to each their part in whole shares, and what is left over to the largest. */
+const handUp: Way = {
+  terms(w, { companyId, shares, fromId = 0 }) {
+    if (w.companies[companyId] === undefined) return no('notFound');
+    const block = (isShort(w, fromId) ? 'insufficientCash' : null) ?? giveBlock(w, fromId, companyId, shares) ?? takersBlock(w, holderIds(w, fromId), companyId) ?? busyBlock(w, fromId)
+      ?? (isWithOthers(w, fromId, fromId) ? banOf(w, [fromId], listedOf(w, [companyId])) : null);
+    return block === null ? { ok: true, newShares: 0 } : no(block);
+  },
+  asks: (_, { fromId = 0 }) => [fromId],
+  does(w, { companyId, shares, fromId = 0 }) {
+    const holders = holdersOf(w, fromId), { sharesOutstanding } = companyOf(w, fromId);
+    // The part of what the holding is worth that leaves it, and so of what its shares have cost.
+    const den = Math.max(1, publicWorth(w, companyOf(w, fromId))), num = Math.min(den, worthOf(w, companyOf(w, companyId), shares));
+    const parts = holders.map(({ holderId, shares: held }) => ({ holderId, part: mulDiv(shares, held, sharesOutstanding).quotient }));
+    parts[0]!.part += shares - parts.reduce((sum, { part }) => sum + part, 0);
+    for (const { holderId, part } of parts) {
+      if (part === 0) continue;
+      carryOut(w, fromId, holderId, companyId, part, num, den);
+      transferShares(w, companyId, fromId, holderId, part);
+    }
+  },
+};
+
+/** `companyId`, which is no more, goes into `otherId`: all it has, for new shares of the other to its holders. */
+const merge: Way = {
+  terms(w, { companyId, otherId }) {
+    const [from, into] = [w.companies[companyId], w.companies[otherId]];
+    if (from === undefined || into === undefined) return no('notFound');
+    if (!isHolding(from) || !isHolding(into)) return no('notAHolding');
+    if (from === into) return no('ownShares');
+    const takers = holderIds(w, companyId).filter((id) => id !== otherId);
+    const block = (isShort(w, companyId) ? 'insufficientCash' : null) ?? busyBlock(w, companyId) ?? busyBlock(w, otherId)
+      ?? (takers.length === 0 ? null : takersBlock(w, takers, otherId))
+      ?? companiesOf(w, companyId).filter((id) => id !== otherId).map((id) => mayOwn(w, otherId, id)).find((one) => one !== null)
+      ?? (owesMore(w, into) ? 'insufficientCash' : null)
+      ?? (isWithOthers(w, companyId, companyId) || isWithOthers(w, otherId, otherId) ? banOf(w, [companyId, otherId], listedOf(w, [companyId, otherId, ...companiesOf(w, companyId)])) : null);
+    if (block !== null) return no(block);
+    const newShares = newSharesFor(w, into, publicWorth(w, from));
+    return Number.isSafeInteger(into.sharesOutstanding + newShares) ? { ok: true, newShares } : no('invalidAmount');
+  },
+  asks: (_, { companyId, otherId }) => [companyId, otherId],
+  does(w, { companyId, otherId }, newShares) {
+    const [from, into] = [companyOf(w, companyId) as HoldingCompany, companyOf(w, otherId) as HoldingCompany];
+    // First what it has open with others: money and shares come back to it, and go along.
+    cancelPendingOf(w, companyId);
+    voidRoundsOf(w, companyId);
+    const { sharesOutstanding } = from;
+    // Cash that one of the two had put in the other was put in once.
+    const [fromInto, intoFrom] = [part(into, companyId), part(from, otherId)];
+    for (const { holderId, shares } of holdersOf(w, companyId)) {
+      if (holderId === otherId) continue;
+      const theirs = mulDiv(newShares, shares, sharesOutstanding).quotient;
+      const books = booksOf(w, holderId);
+      if (theirs > 0) issueShares(w, otherId, holderId, theirs);
+      if (books === null) continue;
+      const [cost, day] = [books.costBasis[companyId], books.costDay[companyId]];
+      delete books.costBasis[companyId];
+      delete books.costDay[companyId];
+      if (theirs > 0 && cost !== undefined) addCost(books, otherId, cost, day ?? w.day);
+    }
+    // Nobody has shares of themself: those that the one had of the other are no more, on either side.
+    if ((into.shares[companyId] ?? 0) > 0) returnShares(w, otherId, companyId, into.shares[companyId]!);
+    for (const id of [companyId, otherId]) for (const one of [from, into]) {
+      delete one.holding.books.costBasis[id];
+      delete one.holding.books.costDay[id];
+    }
+    for (const id of companiesOf(w, companyId)) {
+      transferShares(w, id, companyId, otherId, companyOf(w, id).shares[companyId]!);
+      const cost = from.holding.books.costBasis[id];
+      if (cost !== undefined) addCost(into.holding.books, id, cost, from.holding.books.costDay[id] ?? w.day);
+    }
+    from.holding.books = { costBasis: {}, costDay: {}, lossCarry: 0 };
+    transfer(w, companyId, otherId, balance(w, companyId), 'acquisition');
+    into.holding.paidIn = Math.round(into.holding.paidIn * (1 - fromInto) + from.holding.paidIn * (1 - intoFrom));
+    from.holding.paidIn = 0;
+    if (from.holding.dealt !== undefined) into.holding.dealt = { ...from.holding.dealt, ...into.holding.dealt };
+    into.holding.lastPaidOut = later(into.holding.lastPaidOut, from.holding.lastPaidOut);
+    into.holding.lastReceived = later(into.holding.lastReceived, from.holding.lastReceived);
+    const under = companiesOf(w, otherId).filter((id) => id !== companyId);
+    endCompany(w, companyId, 'acquired', otherId);
+    for (const id of under) syncBoard(w, companyOf(w, id));
+  },
+};
+
+/**
+ * To close a holding below zero, whoever has it through another pays by that one, which is right above. If none of those has enough, how much the player is to put first in the
+ * one that has most of it (`addMoney`), in whole shares; null if they may not, or have not so much either (R213).
+ */
+export function topUpOf(w: World, askerId: Id, c: Company): { holdingId: Id; amount: Cents } | null {
+  if (askerId !== w.playerId) return null;
+  const [above] = waysOf(w, c, askerId).filter(({ holderId }) => isHoldingId(holderId)).sort((a, b) => b.shares - a.shares || a.holderId - b.holderId);
+  if (above === undefined) return null;
+  const terms = addMoneyTerms(w, askerId, companyOf(w, above.holderId));
+  if (terms === null || terms.block !== null) return null;
+  const amount = Math.ceil((holeOf(w, c) - balance(w, above.holderId)) / terms.pricePerShare) * terms.pricePerShare;
+  return Number.isSafeInteger(amount) && amount <= balance(w, askerId) ? { holdingId: above.holderId, amount } : null;
+}
+
+/** The holding ends, and its holders have what it had. Below zero only if who asks for it (`fromId`), or what they have it through, pays what is missing: its debts are not left to nobody (R211, R213). */
+const dissolve: Way = {
+  terms(w, { companyId, fromId = 0 }) {
+    const c = w.companies[companyId];
+    if (c === undefined) return no('notFound');
+    const takers = holderIds(w, companyId);
+    const topUp = holeOf(w, c) > 0 && payerOf(w, fromId, c) === null ? topUpOf(w, fromId, c) ?? 'insufficientCash' : null;
+    const block = (topUp === 'insufficientCash' ? topUp : null) ?? busyBlock(w, companyId)
+      ?? companiesOf(w, companyId).map((id) => takersBlock(w, takers, id)).find((one) => one !== null)
+      ?? (isWithOthers(w, companyId, fromId) ? banOf(w, [fromId], listedOf(w, companiesOf(w, companyId))) : null);
+    return block === null ? { ok: true, newShares: 0, cash: topUp === null || topUp === 'insufficientCash' ? 0 : topUp.amount } : no(block);
+  },
+  asks: (_, { companyId }) => [companyId],
+  does(w, { companyId, fromId = 0 }) {
+    const c = companyOf(w, companyId);
+    const topUp = holeOf(w, c) > 0 && payerOf(w, fromId, c) === null ? topUpOf(w, fromId, c) : null;
+    if (topUp !== null) addMoney(w, fromId, companyOf(w, topUp.holdingId), topUp.amount);
+    fillHole(w, fromId, c);
+    endCompany(w, companyId, 'liquidated');
+  },
+};
+
+/**
+ * Whoever leaves (`otherId`) gives back `shares` of the holding (`fromId`) and has as much of `companyId`, by the same measure: in whole shares of it, as many as there are, and
+ * what is missing in cash.
+ */
+const branch: Way = {
+  terms(w, { companyId, otherId, shares, fromId = 0 }) {
+    const [sub, c] = [w.companies[companyId], w.companies[fromId]];
+    if (sub === undefined || c === undefined || (sub.shares[fromId] ?? 0) === 0) return no('notFound');
+    const { value, newShares, cash } = branchTerms(w, sub, c, shares);
+    const block = giveBlock(w, otherId, fromId, shares) ?? (shares === c.sharesOutstanding ? 'nobodyElse' : null) ?? busyBlock(w, companyId) ?? mayOwn(w, otherId, companyId)
+      ?? (voiceOf(w, fromId) === otherId && isWithOthers(w, fromId, otherId) && dealtLately(w, fromId, companyId, 'out') ? 'dealtLately' : null)
+      ?? (cash > spareOf(w, c) || isShort(w, fromId) ? 'insufficientCash' : null)
+      // Not those that the holding has promised to others.
+      ?? (newShares === 0 ? null : saleBlock(w, sub, newShares, fromId))
+      ?? (isWithOthers(w, fromId, otherId) ? banOf(w, [otherId], [companyId, ...listedOf(w, [fromId])]) : null);
+    if (block !== null) return no(block);
+    return value === 0 || newShares === 0 ? no('invalidAmount') : { ok: true, newShares, cash };
+  },
+  asks: (_, { fromId = 0 }) => [fromId],
+  does(w, { companyId, otherId, shares, fromId = 0, cash: voted = Infinity }, most) {
+    const [sub, c] = [companyOf(w, companyId), companyOf(w, fromId)];
+    const { value, newShares, cash: rest } = branchTerms(w, sub, c, shares, most);
+    // No more cash than was agreed on, also where it is less than all: it is within what a price may be off.
+    const cash = Math.min(rest, spareOf(w, c), voted);
+    // Paid for with cash are as many of the shares given back as it is worth: a sale, and taxed.
+    const sold = mulDiv(cash, shares, value).quotient;
+    if (cash > 0) {
+      transfer(w, fromId, otherId, cash, 'purchase');
+      onProceeds(w, otherId, fromId, 'sale', cash, sold);
+      if (sold > 0) returnShares(w, fromId, otherId, sold);
+    }
+    const left = c.shares[otherId] ?? 0;
+    carryOut(w, fromId, otherId, companyId, newShares, shares - sold, left);
+    transferShares(w, companyId, fromId, otherId, newShares);
+    returnShares(w, fromId, otherId, shares - sold);
+    noteDealt(w, fromId, companyId, 'out');
+    forgetGone(w, otherId, fromId);
+  },
+};
+
+/** What those shares of the holding are worth, and how it is made up: whole shares of the branch, no more than `most`, and cash for the rest. */
+function branchTerms(w: World, sub: Company, c: Company, shares: number, most = Infinity): { value: Cents; newShares: number; cash: Cents } {
+  if (!isPositiveInteger(shares) || shares > c.sharesOutstanding) return { value: 0, newShares: 0, cash: 0 };
+  const value = worthOf(w, c, shares), all = Math.max(1, publicWorth(w, sub));
+  const newShares = Math.min(sub.shares[c.id] ?? 0, most, mulDiv(value, sub.sharesOutstanding, all).quotient);
+  const cash = value - worthOf(w, sub, newShares);
+  // Less than a share of the branch is paid only if there is the money: nobody is kept in for that.
+  const isRest = cash <= Math.ceil(all / sub.sharesOutstanding);
+  return { value, newShares, cash: isRest ? Math.min(cash, spareOf(w, c)) : cash };
+}
+
+const WAYS: Record<ReshapeWhat, Way> = { contribute, handUp, merge, dissolve, branch };
+
+/** The part of the company that the holder has, 0..1. */
+const part = (c: Company, holderId: Id): number => (c.shares[holderId] ?? 0) / c.sharesOutstanding;
+const later = (a: Day | null, b: Day | null): Day | null => (a === null || b === null ? a ?? b : Math.max(a, b));
+
+/** Adds a cost to those books, since that day: the day is the average by amount. */
+function addCost({ costBasis, costDay }: HoldingCompany['holding']['books'], companyId: Id, cost: Cents, day: Day): void {
+  const before = costBasis[companyId] ?? 0;
+  if (cost === 0) return;
+  costDay[companyId] = before === 0 ? day : Math.round(((costDay[companyId] ?? day) * before + day * cost) / (before + cost));
+  costBasis[companyId] = before + cost;
+}
+
+/** Of a company of which the player has nothing left there is nothing to remember of what it paid them. */
+function forgetGone(w: World, holderId: Id, companyId: Id): void {
+  if (holderId === w.playerId && (w.companies[companyId]?.shares[holderId] ?? 0) === 0) delete w.player!.received[companyId];
+}
+
+/** Which holding a change is about: the one whose holders have more or less after it, or are asked first. */
+const subjectOf = (d: Reshape): Id => (RESHAPES[d.what] === 'contribute' ? d.otherId : RESHAPES[d.what] === 'merge' || RESHAPES[d.what] === 'dissolve' ? d.companyId : d.fromId ?? 0);
+
+/** The holdings that have others in them than who asks, and have not yet agreed: `agreed` has a bit for each of those that are asked. */
+function stillToAsk(w: World, personId: Id, d: Reshape): { id: Id; bit: number }[] {
+  return WAYS[RESHAPES[d.what]!].asks(w, d).map((id, i) => ({ id, bit: 1 << i }))
+    .filter(({ id, bit }) => ((d.agreed ?? 0) & bit) === 0 && !isAllTheirs(w, personId, id));
+}
+
+/** Does it if it can be done and nobody is left to ask, or asks the next; says why not otherwise. */
+function advance(w: World, personId: Id, d: Reshape, newShares: number, cash = 0): ErrorCode | null {
+  const [next] = stillToAsk(w, personId, d);
+  if (next !== undefined) {
+    if (pendingMotions(w, next.id).some(({ kind, status }) => (kind === 'reshape' || kind === 'related') && status !== 'rejected')) return 'alreadyOpen';
+    if (hasRefused(w, next.id, d)) return 'cooldown';
+    openMotion(w, next.id, 'reshape', personId, { ...d, newShares, ...(cash > 0 && { cash }) });
+    return null;
+  }
+  doIt(w, { ...d, cash }, newShares);
+  return null;
+}
+
+/** Carries it out, with the boards that follow and what is told of it. */
+function doIt(w: World, d: Reshape, newShares: number): void {
+  const what = RESHAPES[d.what]!;
+  const touched = touchedBy(w, d);
+  const { name } = companyOf(w, subjectOf(d));
+  WAYS[what].does(w, d, newShares);
+  for (const id of touched) if (w.companies[id] !== undefined) syncBoard(w, companyOf(w, id));
+  tell(w, d, what, name);
+}
+
+/** Whether they have said no to that very change too lately to be asked again. */
+const hasRefused = (w: World, holdingId: Id, d: Reshape): boolean => rejectedLately(w, holdingId, 'reshape') && w.motionIds.some((id) => {
+  const { companyId, kind, status, payload } = w.motions[id]!;
+  return companyId === holdingId && kind === 'reshape' && status === 'rejected' && payload.what === d.what && payload.companyId === d.companyId && payload.otherId === d.otherId;
+});
+
+/** Whose shares change hands, the highest first: their boards follow the same day. */
+const touchedBy = (w: World, d: Reshape): Id[] =>
+  [...new Set([d.fromId ?? 0, d.otherId, d.companyId])].filter((id) => w.companies[id] !== undefined).sort((a, b) => levelsUnder(w, b) - levelsUnder(w, a) || a - b);
+
+function tell(w: World, d: Reshape, what: ReshapeWhat, name: string): void {
+  const intoId = what === 'merge' ? d.otherId : null;
+  if (what === 'merge' || what === 'dissolve') {
+    addNews(w, { kind: 'holdingEnded', companyId: subjectOf(d), personId: null, data: { name, how: what, ...(intoId !== null && { intoId }) } }, true);
+    return;
+  }
+  const { companyId, shares, fromId = 0, otherId } = d;
+  addNews(w, { kind: 'groupChanged', companyId, personId: null, data: { name: companyOf(w, companyId).name, what, fromId, toId: what === 'handUp' ? 0 : otherId, shares } }, true);
+}
+
+/** Why the player may not ask for that change at all, whatever its terms; null if they may. */
+function askBlock(w: World, playerId: Id, cmd: Exclude<ReshapeCommand, { c: 'foundHolding' }>): ErrorCode | null {
+  switch (cmd.c) {
+    case 'contribute':
+      return chargeBlock(w, playerId, cmd.holdingId) ?? (cmd.via === undefined ? null : chargeBlock(w, playerId, cmd.via));
+    case 'handUp':
+      return chargeBlock(w, playerId, cmd.holdingId);
+    case 'mergeHoldings':
+      return chargeBlock(w, playerId, cmd.fromId) ?? chargeBlock(w, playerId, cmd.intoId);
+    // A way out of a holding on which nobody decides: whoever has a part of it may ask.
+    case 'dissolveHolding':
+    case 'takeBranch': {
+      const c = w.companies[cmd.holdingId];
+      if (c === undefined) return 'notFound';
+      if (!isHolding(c)) return 'notAHolding';
+      return (c.shares[playerId] ?? 0) > 0 || voiceOf(w, c.id) === playerId ? null : 'notInCharge';
+    }
+  }
+}
+
+/** The change that the command asks for, as a motion has it. */
+function changeOf(playerId: Id, cmd: Exclude<ReshapeCommand, { c: 'foundHolding' }>): Reshape {
+  const what = (one: ReshapeWhat) => RESHAPES.indexOf(one);
+  switch (cmd.c) {
+    case 'contribute':
+      return newContribution({ ...cmd, fromId: cmd.via ?? playerId });
+    case 'handUp':
+      return { what: what('handUp'), companyId: cmd.companyId, otherId: 0, shares: cmd.shares, newShares: 0, fromId: cmd.holdingId };
+    case 'mergeHoldings':
+      return { what: what('merge'), companyId: cmd.fromId, otherId: cmd.intoId, shares: 0, newShares: 0, fromId: cmd.fromId };
+    case 'dissolveHolding':
+      return newDissolution(cmd.holdingId, playerId);
+    case 'takeBranch':
+      return { what: what('branch'), companyId: cmd.subId, otherId: playerId, shares: cmd.shares, newShares: 0, fromId: cmd.holdingId };
+  }
+}
+
+/** The change by which somebody brings shares of a company into a holding. */
+export const newContribution = ({ companyId, holdingId, shares, newShares, fromId }: { companyId: Id; holdingId: Id; shares: number; newShares: number; fromId: Id }): Reshape =>
+  ({ what: RESHAPES.indexOf('contribute'), companyId, otherId: holdingId, shares, newShares, fromId });
+
+/** The change by which a holding ends, if somebody who has a part of it asks for it. */
+export const newDissolution = (holdingId: Id, askerId: Id): Reshape => ({ what: RESHAPES.indexOf('dissolve'), companyId: holdingId, otherId: 0, shares: 0, newShares: 0, fromId: askerId });
+
+/** What that change comes to today, or why it cannot be done. */
+export const termsToday = (w: World, d: Reshape): Terms => WAYS[RESHAPES[d.what]!].terms(w, d);
+
+/** Does the change, or puts it to the vote of the others where there are some; says why not otherwise. `mayBe`: what else is asked of its terms of today. */
+export function proposeChange(w: World, playerId: Id, d: Reshape, mayBe: (newShares: number, cash: Cents) => ErrorCode | null = () => null): ErrorCode | null {
+  const terms = termsToday(w, d);
+  return terms.ok ? mayBe(terms.newShares, terms.cash ?? 0) ?? advance(w, playerId, d, terms.newShares, terms.cash) : terms.error;
+}
+
+/** What a command comes to today, whoever must agree besides (groupPreview.ts): the change as a motion would have it, null for founding; or why it cannot be done. */
+export function changeTerms(w: World, playerId: Id, cmd: ReshapeCommand): { block: ErrorCode } | { block: null; change: Reshape | null; newShares: number; cash: Cents } {
+  if (cmd.c === 'foundHolding') {
+    const block = foundingBlock(w, playerId, cmd);
+    return block === null ? { block, change: null, newShares: FIRST_SHARES, cash: 0 } : { block };
+  }
+  const block = askBlock(w, playerId, cmd);
+  if (block !== null) return { block };
+  const change = changeOf(playerId, cmd), terms = termsToday(w, change);
+  return terms.ok ? { block: null, change, newShares: terms.newShares, cash: terms.cash ?? 0 } : { block: terms.error };
+}
+
+/** The holdings whose others would be asked for that change, in order. */
+export const holdingsAsked = (w: World, playerId: Id, d: Reshape): Id[] => stillToAsk(w, playerId, d).map(({ id }) => id);
+
+/** Does the change as if whoever must agree had: only on a copy of the world that is to be thrown away. */
+export function changeAtOnce(copy: World, playerId: Id, d: Reshape | Founding, newShares: number, cash: Cents): void {
+  if ('c' in d) found(copy, playerId, d);
+  else doIt(copy, { ...d, cash }, newShares);
+}
+
+/** Founds a holding, or changes a group; where a holding has others in it, puts it to their vote. */
+export function carryOutReshape(w: World, playerId: Id, cmd: ReshapeCommand): CommandResult {
+  if (cmd.c === 'foundHolding') return found(w, playerId, cmd);
+  const block = askBlock(w, playerId, cmd);
+  if (block !== null) return refuse(block);
+  const d = changeOf(playerId, cmd);
+  const error = proposeChange(w, playerId, d, (today, cash) => {
+    if (cmd.c === 'contribute' && today !== cmd.newShares) return 'termsChanged';
+    // More money of theirs than they were shown is not taken; nor any, if they were shown none.
+    if (cmd.c !== 'dissolveHolding' || cash <= (cmd.topUp ?? 0)) return null;
+    return cmd.topUp === undefined ? 'insufficientCash' : 'termsChanged';
+  });
+  return error === null ? OK : refuse(error);
+}
+
+/** Whether what a deal comes to today is still what was agreed on, but for the little by which any estimate moves; beyond that whoever said yes would have to be asked again. */
+export const stillHolds = (agreed: number, today: number): boolean => Math.abs(today - agreed) <= 1 + FAIR_WITHIN * agreed;
+
+/**
+ * Carries out a change of the group (`Reshape`) or a deal of the holding (`RelatedDeal`) that has passed, if it still can be: every condition is asked again, and what they agreed
+ * to give is the most that is given. Otherwise nothing of it is done, and the vote counts for nothing.
+ */
 export function settleReshape(w: World, m: Motion): void {
-  void [w, m];
+  if (m.status !== 'passed') return;
+  if (m.kind === 'related') {
+    if (!settleThrough(w, m)) voidMotion(w, m, 'termsChanged');
+    return;
+  }
+  const agreed = m.payload as unknown as Reshape;
+  const personId = m.proposerId;
+  const what = RESHAPES[agreed.what];
+  if (personId === null || what === undefined) return voidMotion(w, m, 'termsChanged');
+  const asked = WAYS[what].asks(w, agreed).indexOf(m.companyId);
+  const d: Reshape = { ...agreed, agreed: (agreed.agreed ?? 0) | (1 << Math.max(0, asked)) };
+  const terms = WAYS[what].terms(w, d);
+  // Whoever was asked to join says yes for themself, today as they did then.
+  const { fromId = 0, otherId, companyId, shares } = d;
+  const isGuest = what === 'contribute' && fromId !== personId && w.persons[fromId] !== undefined;
+  if (terms.ok && isGuest && !wouldBringIn(w, fromId, companyOf(w, otherId), companyId, shares, Math.min(agreed.newShares, terms.newShares))) return voidMotion(w, m, 'termsChanged');
+  // What a dissolution costs who asked for it may have grown a little; what is paid to who leaves may not.
+  const costsMore = terms.ok && what === 'dissolve' && !stillHolds(agreed.cash ?? 0, Math.max(agreed.cash ?? 0, terms.cash ?? 0));
+  const cash = terms.ok ? (what === 'branch' ? Math.min(agreed.cash ?? 0, terms.cash ?? 0) : terms.cash) : 0;
+  if (!terms.ok || costsMore || !stillHolds(agreed.newShares, terms.newShares) || advance(w, personId, d, Math.min(agreed.newShares, terms.newShares), cash) !== null) voidMotion(w, m, 'termsChanged');
+}
+
+type Founding = Extract<ReshapeCommand, { c: 'foundHolding' }>;
+
+/** Why the player may not found that holding today; null if they may. */
+function foundingBlock(w: World, playerId: Id, { name, capital, shares, logo }: Founding): ErrorCode | null {
+  const named = nameProblem(w, name);
+  if (named !== null) return named;
+  if (!Number.isSafeInteger(capital) || !Array.isArray(shares)) return 'invalidAmount';
+  if (logo !== null && !isLogoShape(logo)) return 'invalidLogo';
+  if (new Set(shares.map(([companyId]) => companyId)).size !== shares.length) return 'notAllowed';
+  if (capital < leastCapital(w, shares.length)) return 'belowMinCapital';
+  for (const [companyId, count] of shares) {
+    const block = giveBlock(w, playerId, companyId, count);
+    if (block !== null) return block;
+    if (isByIdea(w, companyOf(w, companyId))) return 'stillAnIdea';
+    if (levelsUnder(w, companyId) + 1 > w.pack.params.holding.maxLevels) return 'tooManyLevels';
+  }
+  return capital + w.pack.params.holding.foundingCost > balance(w, playerId) ? 'insufficientCash' : null;
+}
+
+/** The player puts in money, and shares of theirs if they will, and has all of the holding. */
+function found(w: World, playerId: Id, cmd: Founding): CommandResult {
+  const block = foundingBlock(w, playerId, cmd);
+  if (block !== null) return refuse(block);
+  leaveTalent(w, playerId);
+  const c = bornHolding(w, { name: cmd.name.trim(), ceoId: playerId, ...(cmd.logo !== null && { logo: structuredClone(cmd.logo) }) });
+  transfer(w, playerId, WORLD, w.pack.params.holding.foundingCost, 'costs');
+  transfer(w, playerId, c.id, cmd.capital, 'investment');
+  onMoneyIn(w, c.id, cmd.capital);
+  // What founding costs is lost, and is no part of what the shares were paid.
+  onPurchase(w, playerId, c.id, cmd.capital, FIRST_SHARES);
+  issueShares(w, c.id, playerId, FIRST_SHARES);
+  for (const [companyId, shares] of [...cmd.shares].sort(([a], [b]) => a - b)) {
+    carryIn(w, playerId, c.id, companyId, shares, worthOf(w, companyOf(w, companyId), shares), 0);
+    transferShares(w, companyId, playerId, c.id, shares);
+    forgetGone(w, playerId, companyId);
+  }
+  syncBoard(w, c);
+  for (const [companyId] of cmd.shares) syncBoard(w, companyOf(w, companyId));
+  addNews(w, { kind: 'holdingFounded', companyId: c.id, personId: null, data: { name: c.name } }, true);
+  return { ok: true, companyId: c.id };
 }

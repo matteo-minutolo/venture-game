@@ -19,6 +19,9 @@ import type { Asker } from './ideaWorth';
 import { matchingInvestors } from './investors';
 import type { JobPreview } from './jobs';
 import { abilityStars, estimate, eyesOn, middle, nameTarget, usualEstimate } from './knowledge';
+import { decidedBy } from './blocs';
+import { onMoneyIn, onPurchase } from './books';
+import { dearestEven } from './fairPrice';
 import { balance, transfer } from './ledger';
 import { bornCompany, endCompany } from './lifecycle';
 import { isLogoShape } from './logoShape';
@@ -27,7 +30,7 @@ import type { MoneyMonths } from './moneyAhead';
 import { addNews } from './news';
 import { EXEC_AREAS } from './pay';
 import { cancelPendingOn } from './pending';
-import { giveAway, onPlayerPurchase } from './playerBooks';
+import { giveAway } from './playerBooks';
 import { proposalBlock } from './proposals';
 import { noteRescue } from './remembered';
 import { hash01 } from './rng';
@@ -372,7 +375,7 @@ function found(w: World, playerId: Id, cmd: Founding): CommandResult {
   transfer(w, playerId, WORLD, spent, 'costs');
   transfer(w, playerId, c.id, net, 'investment');
   // What founding costs is lost, and is no part of what the shares were paid.
-  onPlayerPurchase(w, playerId, c.id, net);
+  onPurchase(w, playerId, c.id, net, rules.shares);
   issueShares(w, c.id, playerId, rules.shares);
   c.nameFactor = nameTarget(w, c);
   const [pool, sharesDue] = [poolPermille, lead?.sharesPermille ?? 0].map((part) => Math.floor((part * rules.shares) / 1000)) as [number, number];
@@ -411,6 +414,17 @@ export interface AddMoneyTerms {
 }
 
 /**
+ * The same for a holding, whoever founded it: at any time, for who has more than half of it, by themself or through others (R209). A share costs the most that is still a fair
+ * price between them (R211), and never less than in a round that is open: nobody has their part made smaller cheaply.
+ */
+function holdingMoneyTerms(w: World, playerId: Id, c: Company): AddMoneyTerms {
+  const held = decidedBy(w, c, playerId);
+  const pricePerShare = Math.max(dearestEven(w, c), openRoundPrice(w, c.id) ?? 0);
+  const isVoting = held < c.sharesOutstanding && pendingMotions(w, c.id).some(({ body }) => body === 'assembly');
+  return { pricePerShare, block: 2 * held <= c.sharesOutstanding ? 'notMajority' : isVoting ? 'voteOpen' : null };
+}
+
+/**
  * On what terms the player may put more money in a company they founded, in exchange for new shares, at once and whatever investors
  * think of it; null if they did not found it. A share costs the most that the company is worth as far as they can tell, which gives
  * nothing away and is never below what it is; and never less than its part of the till they see, than what was paid on average for each,
@@ -418,6 +432,7 @@ export interface AddMoneyTerms {
  * smaller cheaply.
  */
 export function addMoneyTerms(w: World, playerId: Id, c: Company): AddMoneyTerms | null {
+  if (isHolding(c)) return holdingMoneyTerms(w, playerId, c);
   const founded = foundedOf(w, c.id);
   if (founded === null) return null;
   const held = c.shares[playerId] ?? 0;
@@ -436,7 +451,8 @@ export function addMoneyTerms(w: World, playerId: Id, c: Company): AddMoneyTerms
   return { pricePerShare, block };
 }
 
-function addMoney(w: World, playerId: Id, c: Company, amount: Cents): CommandResult {
+/** Puts more money of the player's in the company, for new shares at `addMoneyTerms`; or says why not. */
+export function addMoney(w: World, playerId: Id, c: Company, amount: Cents): CommandResult {
   if (!Number.isSafeInteger(amount) || amount <= 0) return refuse('invalidAmount');
   const terms = addMoneyTerms(w, playerId, c);
   if (terms === null) return refuse('notAllowed');
@@ -447,11 +463,12 @@ function addMoney(w: World, playerId: Id, c: Company, amount: Cents): CommandRes
   if (shares === 0) return refuse('belowMinTicket');
   const paid = shares * pricePerShare;
   transfer(w, playerId, c.id, paid, 'investment');
-  onPlayerPurchase(w, playerId, c.id, paid);
+  onPurchase(w, playerId, c.id, paid, shares);
+  onMoneyIn(w, c.id, paid);
   putIn(w, c.id, playerId, paid);
   noteRescue(w, c, paid);
   issueShares(w, c.id, playerId, shares);
-  withdrawNeedless(w, c);
+  if (!isHolding(c)) withdrawNeedless(w, c);
   syncBoard(w, c);
   addNews(w, { kind: 'playerTrade', companyId: c.id, personId: null, data: { side: 'buy', shares, pricePerShare } }, true);
   return { ok: true };

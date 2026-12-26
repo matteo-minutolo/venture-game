@@ -1,6 +1,8 @@
 /** Investors run by the game: how they value companies, what they commit, where their money comes from. */
 import { tiltOf } from './bonds';
 import { leadFame } from './fame';
+import { companiesOf } from './captable';
+import { isHolding } from './holdings';
 import { isByIdea } from './ideaWorth';
 import { estimate, starsAbove } from './knowledge';
 import { balance, transfer } from './ledger';
@@ -29,6 +31,8 @@ export function aiEstimateValue(w: World, holderId: Id, companyId: Id, known?: C
  * mood of the market or of the sector is high.
  */
 function appraiseShare(w: World, holderId: Id, company: Company, known?: Cents, fame?: number): number {
+  // A share of a holding for what it goes for, less than what is under it, and no more for who leads it or for the mood: those are in the companies already.
+  if (isHolding(company)) return aiEstimateValue(w, holderId, company.id, known) / company.sharesOutstanding;
   const { investing: { perStar, sentimentOnAppraisal }, cycle } = w.pack.params.model;
   const above = (starsAbove(w, holderId, company, 'quality') + starsAbove(w, holderId, company, 'ceo')) / 2;
   // Well-known leaders draw money, whatever the investor makes of them.
@@ -164,7 +168,9 @@ function tastes(w: World, investors: readonly InvestorProfile[]): (c: Company) =
       }
     }
   });
-  return ({ stage, sectorId }) => {
+  return (c) => {
+    if (isHolding(c)) return Uint8Array.from(investors, (profile) => (suits(w, profile, c) ? 1 : 0));
+    const { stage, sectorId } = c;
     const sector = sectorOrder.get(sectorId);
     return sector === undefined ? nobody : marks[STAGE_ORDER[stage] * everySector.length + sector]!;
   };
@@ -227,17 +233,27 @@ export function investorChoosiness(
   return Math.min(max, Math.max(min, open / usual));
 }
 
-/** Whether the company is of the stage and sector the investor looks for. */
-function suits({ stages, sectors }: InvestorProfile, company: Company): boolean {
+/**
+ * Whether the company is of the stage and sector the investor looks for. A holding is for who buys grown companies and takes them whole, never for who backs young ones, and all
+ * that is under it must be of their sectors.
+ */
+function suits(w: World, { stages, sectors }: InvestorProfile, company: Company): boolean {
+  if (isHolding(company)) return stages.includes('mature') && (sectors === null || sectorsUnder(w, company.id).every((id) => sectors.includes(id)));
   return (
     stages.includes(company.stage) && (sectors === null || sectors.includes(company.sectorId))
   );
 }
 
+/** The sectors of the companies that work under a holding, some more than once. */
+const sectorsUnder = (w: World, holdingId: Id): string[] => companiesOf(w, holdingId).flatMap((id) => {
+  const c = companyOf(w, id);
+  return isHolding(c) ? sectorsUnder(w, id) : [c.sectorId];
+});
+
 /** The investors who look for companies like this one, by ascending holder id. */
 export function matchingInvestors(w: World, company: Company): InvestorProfile[] {
   return Object.values(w.investorProfiles)
-    .filter((profile) => suits(profile, company))
+    .filter((profile) => suits(w, profile, company))
     .sort((a, b) => a.holderId - b.holderId);
 }
 
@@ -292,7 +308,7 @@ export function chooseTicket(
   const held = company.shares[holderId] ?? 0;
   // Neither a shareholder nor after such companies: nothing, whatever the price or their cash. Said
   // at once, since most investors asked about a round are in this case.
-  if (held === 0 && least > 0 && !suits(profile, company)) return null;
+  if (held === 0 && least > 0 && !suits(w, profile, company)) return null;
   const most = Math.min(profile.ticketMax, round.targetAmount, balance(w, holderId));
   if (most < least) return null;
 
@@ -306,7 +322,7 @@ export function chooseTicket(
   const proRata = mulDiv(round.targetAmount, held, company.sharesOutstanding).quotient;
   if (proRata >= least) return Math.min(proRata, most);
 
-  if (!suits(profile, company)) return null;
+  if (!suits(w, profile, company)) return null;
   const size = hash01(w.seed, holderId, round.id, TICKET_SALT);
   return least + Math.floor(size * (most - least + 1));
 }

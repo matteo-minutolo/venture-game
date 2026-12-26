@@ -20,7 +20,7 @@ const move = (w: World, companyId: Id, from: Id, to: Id, shares: number) => tran
 describe('what goes along with shares that nobody sells', () => {
   it('in and out of a holding, the cost is what it was, to the cent, and so is the day', () => {
     const { w, me, c, h } = start(100_001);
-    carryIn(w, me, h.id, c.id, 1_000, 900_000);
+    carryIn(w, me, h.id, c.id, 1_000, 900_000, 1);
     move(w, c.id, me, h.id, 1_000);
     expect(w.player!.costBasis).toEqual({ [h.id]: 100_001 });
     expect(h.holding.books).toEqual({ costBasis: { [c.id]: 100_001 }, costDay: { [c.id]: w.day - 730 }, lossCarry: 0 });
@@ -35,7 +35,7 @@ describe('what goes along with shares that nobody sells', () => {
   it('a part at a time, no cent is lost or made', () => {
     const { w, me, c, h } = start(100_001);
     for (const shares of [333, 333, 334]) {
-      carryIn(w, me, h.id, c.id, shares, 900_000);
+      carryIn(w, me, h.id, c.id, shares, 900_000, 1);
       move(w, c.id, me, h.id, shares);
       expect((w.player!.costBasis[c.id] ?? 0) + w.player!.costBasis[h.id]!).toBe(100_001);
       expect(h.holding.books.costBasis[c.id]).toBe(w.player!.costBasis[h.id]);
@@ -45,11 +45,11 @@ describe('what goes along with shares that nobody sells', () => {
   it('a loss stays with who has made it, and is not there again at each of five levels', () => {
     const { w, me, c, h } = start(100_000);
     const line = [h, ...Array.from({ length: 4 }, () => mkHolding(w, { ceoId: me, holders: [[me, 1_000]] }))];
-    carryIn(w, me, h.id, c.id, 1_000, 10_000);
+    carryIn(w, me, h.id, c.id, 1_000, 10_000, 1);
     move(w, c.id, me, h.id, 1_000);
     for (let i = 1; i < 5; i++) {
       // The holding below goes into the next one up.
-      carryIn(w, me, line[i]!.id, line[i - 1]!.id, 1_000, 10_000);
+      carryIn(w, me, line[i]!.id, line[i - 1]!.id, 1_000, 10_000, 1);
       move(w, line[i - 1]!.id, me, line[i]!.id, 1_000);
     }
     expect(w.player!.costBasis).toEqual({ [line[4]!.id]: 100_000 });
@@ -75,7 +75,7 @@ describe('what goes along with shares that nobody sells', () => {
     const { w, c, h } = start(100_000);
     const friend = mkPerson(w).id;
     issueShares(w, c.id, friend, 500);
-    carryIn(w, friend, h.id, c.id, 500, 70_000);
+    carryIn(w, friend, h.id, c.id, 500, 70_000, 1);
     move(w, c.id, friend, h.id, 500);
     expect(h.holding.books.costBasis).toEqual({ [c.id]: 70_000 });
     expect(checkInvariants(w)).toEqual([]);

@@ -115,13 +115,13 @@ export function mayOwn(w: World, ownerId: Id, companyId: Id): OwnBlock | null {
 }
 
 /**
- * What there is under a holding: its cash and its part of each company, down to those that work, valued as `valueOf` says; never below nothing at any level, for nobody
- * answers for the debts of what they own. Worth is counted here alone, and never the price of a holding on top of that of another. Not rounded.
+ * What there is under a holding: its cash, or what it owes if that is below zero, and its part of each company, down to those that work, valued as `valueOf` says; never below
+ * nothing at any level, for nobody answers for the debts of what they own. Worth is counted here alone, and never the price of a holding on top of that of another. Not rounded.
  */
 export function throughValue(w: World, holdingId: Id, valueOf: (c: Company) => number): number {
   return throughAll(holdingId, (id, of) => {
     const c = companyOf(w, id);
-    return isHolding(c) ? companiesOf(w, id).reduce((sum, under) => sum + stake(w, under, id) * of(under), Math.max(0, balance(w, id))) : valueOf(c);
+    return isHolding(c) ? Math.max(0, companiesOf(w, id).reduce((sum, under) => sum + stake(w, under, id) * of(under), balance(w, id))) : valueOf(c);
   });
 }
 
@@ -248,5 +248,6 @@ function checkHolding(w: World, c: Company & { holding: Holding }, report: (prob
   for (const list of [books.costBasis, books.costDay]) for (const id in list) if ((w.companies[Number(id)]?.shares[c.id] ?? 0) === 0) report(`${what}: books of company ${id}, but no shares`);
   if (buyout !== null && ((c.shares[buyout.byId] ?? 0) === 0 || (c.shares[buyout.toId] ?? 0) === 0)) report(`${what}: a price between who has no shares`);
   if (buyout !== null && (buyout.byId === buyout.toId || buyout.until > buyout.openedDay + answerDays)) report(`${what}: a price to oneself, or for longer than it stands`);
+  if (c.holding.votedIn !== undefined && c.holding.votedIn !== c.ceoId) report(`${what}: ${c.holding.votedIn} was voted in, and does not lead it`);
   if ((c.holding.listedOn !== undefined) !== c.listed) report(`${what}: listed on day ${String(c.holding.listedOn)}`);
 }

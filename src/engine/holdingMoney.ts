@@ -3,8 +3,8 @@
  * what it does for a player who is about to lose the game. Nobody strips one: whatever leaves it leaves enough for what it owes and for some months of its costs (R205).
  */
 import { syncBoard } from './board';
-import { voiceOf } from './blocs';
-import { onProceeds, onPurchase } from './books';
+import { voiceOf, waysOf } from './blocs';
+import { onMoneyIn, onProceeds, onPurchase } from './books';
 import { quarterStart } from './calendar';
 import { companiesOf, holdersOf, transferShares } from './captable';
 import { notePaid } from './founded';
@@ -40,6 +40,30 @@ export function payOutBlock(w: World, c: Company): 'paidLately' | 'noCash' | nul
   const last = c.holding?.lastReceived ?? null;
   if (hadDividendLately(w, c.id) || (last !== null && last >= quarterStart(w.day))) return 'paidLately';
   return mostToPayOut(w, c) < Math.max(1, c.sharesOutstanding) ? 'noCash' : null;
+}
+
+/** What it lacks to owe nothing. */
+export const holeOf = (w: World, c: Company): Cents => Math.max(0, -balance(w, c.id));
+
+/**
+ * Who pays what the holding lacks if somebody asks to close it (R213): the holder right above it, themself or a holding they decide for, whichever has the most of it among those
+ * with enough cash; null if none has. Nobody pays for one of which they have no shares: whoever decides for it through another puts their money in that one first.
+ */
+export function payerOf(w: World, askerId: Id | null, c: Company): Id | null {
+  if (askerId === null) return null;
+  return waysOf(w, c, askerId).filter(({ holderId }) => balance(w, holderId) >= holeOf(w, c)).sort((a, b) => b.shares - a.shares || a.holderId - b.holderId)[0]?.holderId ?? null;
+}
+
+/** Has what the holding lacks paid by that holder of it (`payerOf`), before it is closed; whether it owes nothing now. It is money put in: their shares cost them that much more. */
+export function fillHole(w: World, askerId: Id | null, c: Company): boolean {
+  const hole = holeOf(w, c);
+  if (hole === 0) return true;
+  const payerId = payerOf(w, askerId, c);
+  if (payerId === null) return false;
+  transfer(w, payerId, c.id, hole, 'investment');
+  onPurchase(w, payerId, c.id, hole, 0);
+  onMoneyIn(w, c.id, hole);
+  return true;
 }
 
 /** What it has earned and not paid out: what it has, at cost, beyond what was put in it. */
@@ -80,7 +104,7 @@ function sellPrivately(w: World, sellerId: Id, c: Company, needed: Cents): numbe
     if (shares <= 0) continue;
     const amount = shares * price;
     transfer(w, buyerId, sellerId, amount, 'purchase');
-    onPurchase(w, buyerId, c.id, amount);
+    onPurchase(w, buyerId, c.id, amount, shares);
     onProceeds(w, sellerId, c.id, 'sale', amount, shares, buyerId);
     transferShares(w, c.id, sellerId, buyerId, shares);
     notePaid(w, c.id, buyerId, shares, amount);

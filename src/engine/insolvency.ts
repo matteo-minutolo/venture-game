@@ -126,7 +126,7 @@ function sellPrivately(w: World, player: Id, c: Company): Sale {
 function trimListings(w: World, player: Id, state: PlayerState, c: Company): void {
   for (const listing of Object.values(state.listings).reverse()) {
     if (sharesForSale(w, c.id) <= (c.shares[player] ?? 0)) return;
-    if (listing.companyId === c.id) cancelListing(w, listing, 'outOfCash');
+    if (listing.companyId === c.id && listing.via === undefined) cancelListing(w, listing, 'outOfCash');
   }
 }
 

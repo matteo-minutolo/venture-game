@@ -123,7 +123,7 @@ describe('the hooks', () => {
     expect(tradeListed(w, top!, works, 'sell', 1)).toBe('ok');
     expect(books.onProceeds).toHaveBeenLastCalledWith(w, top, works, 'sale', 1_00, 1, PUBLIC);
     expect(tradeListed(w, top!, works, 'buy', 1)).toBe('ok');
-    expect(books.onPurchase).toHaveBeenLastCalledWith(w, top, works, 1_00);
+    expect(books.onPurchase).toHaveBeenLastCalledWith(w, top, works, 1_00, 1);
     endCompany(w, works, 'liquidated');
     expect(vi.mocked(books.onProceeds).mock.calls.filter(([, holder, , kind]) => holder === top && kind === 'liquidation')).toHaveLength(1);
   });
@@ -296,7 +296,7 @@ const LOOPS: Record<string, [times: number, what: string]> = {
   'lifeFits.ts': [1, 'works: strangers who lead or direct'],
   'challenges.ts': [1, 'works: a product that is overtaken'],
   'identities.ts': [1, 'every: two companies have never the same name'],
-  'mna.ts': [2, 'works: buyers of a sector, and who is bought by chance; holdings buy and sell by Tasks H5 and H7'],
+  'mna.ts': [3, 'works: buyers of a sector, and who is bought by chance; every holding: who is bought whole by a fund, as it is (`offerForHoldings`)'],
   'jobs.ts': [2, 'works: who offers the player a post'],
   'voices.ts': [1, 'every holding, once: which companies each has, kept from then on'],
   'util.ts': [2, 'works: the list itself'],
@@ -309,13 +309,15 @@ const LOOPS: Record<string, [times: number, what: string]> = {
   'captable.ts': [1, 'every holding, through which a founder is one still'],
   'budget.ts': [3, 'every: amounts; works: sales of a sector, and how many companies there are'],
   'board.ts': [1, 'every'],
-  'listed.ts': [2, 'works: prices of the day, those of holdings are `stepHoldingPricesDay`; every: shares that split'],
+  'listed.ts': [2, 'works: prices of the day, those of holdings are `stepHoldingPricesDay`; every: shares that split; every holding: whose trades of the day are counted together'],
+  'groupPreview.ts': [1, 'every holding: the tax they have paid, before and after'],
+  'partners.ts': [5, 'every holding: quarrels, prices named, and what it is listed for'],
   'team.ts': [2, 'works: people open to a post, and who takes an executive from others'],
   'holdings.ts': [6, 'every: they are told apart here'],
   'holdingMonth.ts': [1, 'every holding: the month that is theirs'],
   'holdingMoney.ts': [1, 'every holding: the dividends that go up a level'],
   'invariants.ts': [7, 'every'],
-  'pending.ts': [1, 'every holding: a price named to one that ends'],
+  'pending.ts': [2, 'every holding: a price named to one that ends, and what those of the player have put in a round'],
   'save.ts': [1, 'every holding, for its logo'],
   'saveDamage.ts': [4, 'every'],
 };

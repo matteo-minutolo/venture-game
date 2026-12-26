@@ -54,7 +54,7 @@ const motion: Record<MotionKind, string> = {
   acquire: 'acquisto di un’altra azienda',
   appointIndependent: 'nomina di un consigliere indipendente',
   revokeIndependent: 'revoca di un consigliere indipendente',
-  related: 'affare con chi controlla la holding',
+  related: 'affare della holding',
   reshape: 'cambiamento del gruppo',
 };
 
@@ -602,9 +602,9 @@ const motionText: Record<MotionKind, { title: string; what: string; then: string
     then: 'Se passa quel posto in consiglio resta libero.',
   },
   related: {
-    title: 'Affare con chi controlla la holding',
-    what: 'Gli altri soci decidono se la holding può fare questo affare con chi la controlla.',
-    then: 'Se passa l’affare si fa al prezzo indicato. Chi controlla la holding non vota.',
+    title: 'Affare della holding',
+    what: 'I soci decidono se la holding può fare questo affare: perché è grande, o perché è con chi la controlla.',
+    then: 'Se passa l’affare si fa al prezzo indicato, se è ancora possibile. Chi è dall’altra parte dell’affare non vota.',
   },
   reshape: {
     title: 'Cambiamento del gruppo',
@@ -622,6 +622,7 @@ const proposalBlock: Record<Exclude<ProposalBlock, 'cooldown' | 'cashBelowReserv
   noProfit: 'Non c’è un utile da distribuire.',
   idea: 'È ancora un’idea: nessuno compra un’azienda intera così presto.',
   hasPrivate: 'Questa holding è in borsa: prima di chiuderla deve vendere o spostare le aziende che non sono quotate.',
+  belowZero: 'Questa holding è sotto zero: per chiuderla, chi ne ha le quote (tu, o la tua holding che sta sopra) deve avere in cassa quello che le manca, e pagarlo.',
   dealPending: 'Prima deve chiudersi la vendita, la quotazione o l’aumento di capitale in corso.',
 };
 
@@ -1633,6 +1634,7 @@ export const it = {
       notNeeded: 'La votazione non conta più: l’azienda ha di nuovo abbastanza soldi.',
       raising: 'La votazione non conta più: l’azienda sta raccogliendo nuovo capitale, e finché non ha finito non si può chiudere.',
       cashChanged: 'La votazione non conta più: i soldi in cassa sono cambiati, e chi aveva detto sì oggi direbbe di no.',
+      termsChanged: 'La votazione non conta più: prima dell’affare le condizioni sono cambiate, e chi aveva detto sì dovrebbe votare di nuovo.',
       boardEmpty: 'La votazione non conta più: in consiglio non siede più nessuno.',
     },
     closedOn: 'Chiusa il {date}',

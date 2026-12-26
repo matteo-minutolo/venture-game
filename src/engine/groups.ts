@@ -22,14 +22,14 @@ function nameFor(w: World, ownerId: Id): string {
 
 /**
  * Puts what somebody has of those companies under holdings of theirs, one over the other, `levels` of them: nothing is sold and nobody pays, the shares and what they had cost
- * go along (`carryIn`). The companies are shared out among the levels, those of the lowest first. `cash`: what the owner puts in each to keep it. The holdings, the highest first.
+ * go along (`carryIn`), and no new share of the holding is made for them, for all of it is the owner's. The companies are shared out among the levels, those of the lowest first. `cash`: what the owner puts in each to keep it. The holdings, the highest first.
  */
 export function layGroup(w: World, ownerId: Id, companyIds: readonly Id[], { levels, cash }: { levels: number; cash: Cents }): Id[] {
   const line: Id[] = [];
   const bring = (h: Company, id: Id) => {
     const c = companyOf(w, id), shares = c.shares[ownerId] ?? 0;
     if (shares === 0) return;
-    carryIn(w, ownerId, h.id, id, shares, mulDiv(marketValue(w, c), shares, c.sharesOutstanding).quotient);
+    carryIn(w, ownerId, h.id, id, shares, mulDiv(marketValue(w, c), shares, c.sharesOutstanding).quotient, 0);
     transferShares(w, id, ownerId, h.id, shares);
   };
   for (let level = 0; level < levels; level++) {
@@ -38,7 +38,7 @@ export function layGroup(w: World, ownerId: Id, companyIds: readonly Id[], { lev
     if (cash > 0) {
       transfer(w, ownerId, h.id, cash, 'investment');
       onMoneyIn(w, h.id, cash);
-      onPurchase(w, ownerId, h.id, cash);
+      onPurchase(w, ownerId, h.id, cash, 0);
     }
     if (line[0] !== undefined) bring(h, line[0]);
     companyIds.filter((_, i) => i % levels === level).forEach((id) => bring(h, id));

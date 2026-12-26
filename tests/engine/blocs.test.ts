@@ -18,6 +18,7 @@ import { aiBoardVote, stepBoardsQuarter } from '../../src/engine/meetings';
 import { letGoOfDead, rememberThoseWhoDied } from '../../src/engine/memory';
 import { proposeMotion, voteOnMotion } from '../../src/engine/proposals';
 import { isPlayersCare, mineIs, stepRedDay } from '../../src/engine/red';
+import { termsOf } from '../../src/engine/reshape';
 import { hash01 } from '../../src/engine/rng';
 import { openRound, proRataOf } from '../../src/engine/rounds';
 import { seatOf } from '../../src/engine/roles';
@@ -367,11 +368,11 @@ describe('the others stop a bargain to myself', () => {
   });
 
   it('with nobody else there is nobody to ask', () => {
-    const { w, h, m } = deal(3, []);
+    const { w, c, h, m } = deal(1, []);
     expect(votersOf(w, m)).toEqual([]);
     advanceDay(w);
     expect(m.status).toBe('passed');
-    expect(h.shares).toEqual({ [me(w)]: 60 });
+    expect([h.shares, c.shares]).toEqual([{ [me(w)]: 60 }, { [me(w)]: 500, [h.id]: 500 }]);
   });
 
   it('the public speaks by what everybody can tell', () => {
@@ -392,7 +393,7 @@ describe('the others stop a bargain to myself', () => {
     for (const [value, status] of [[3, 'rejected'], [1, 'passed']] as const) {
       const { w, c, h, m: old } = deal(1);
       old.status = 'rejected';
-      const newShares = Math.round((value * 100 * trueValuation(w, c)) / trueValuation(w, h));
+      const newShares = value * termsOf(w, h.id, c.id, 1_000);
       const partner = Object.keys(h.shares).map(Number).find((id) => id !== me(w))!;
       transferShares(w, h.id, partner, me(w), 20);
       const m = openMotion(w, h.id, 'reshape', me(w), { what: RESHAPES.indexOf('contribute'), companyId: c.id, otherId: h.id, shares: 1_000, newShares, fromId: me(w) });

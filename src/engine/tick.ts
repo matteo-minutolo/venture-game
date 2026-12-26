@@ -10,7 +10,8 @@ import { companiesOf } from './captable';
 import { stepFameYear } from './fame';
 import { stepCompanyMonth } from './financials';
 import { splitGrown, stepFoundingDay } from './founding';
-import { awaitAgain, closingHolds, isBoardVoting, namesFormerCeo, refreshAttention, sideOf, stepMotionsDay, voidMotion } from './governance';
+import { awaitAgain, closingHolds, isBoardVoting, keepsHead, namesFormerCeo, refreshAttention, sideOf, stepMotionsDay, voidMotion } from './governance';
+import { fillHole } from './holdingMoney';
 import { stepFundsYear } from './investors';
 import {
   dividendDue, endCompany, maybeProposeDividend, payDividend, stepDistressMonth, stepFoundingMonth,
@@ -79,6 +80,11 @@ function applyMotion(w: World, m: Motion, later: Motion[]): boolean {
   // Whoever asked for it is told also of a no.
   if (m.kind === 'acquisition') return settleOffer(w, m);
   const company = w.companies[m.companyId];
+  if (company !== undefined && isHolding(company) && keepsHead(w, m)) {
+    // Sent away by few, and kept by most: they decide for it from now on, and the boards under it follow.
+    company.holding.votedIn = company.ceoId;
+    syncBoard(w, company);
+  }
   if (m.status !== 'passed' || company === undefined) return false;
   switch (m.kind) {
     case 'capitalIncrease':
@@ -110,6 +116,7 @@ function applyMotion(w: World, m: Motion, later: Motion[]): boolean {
           && (named === w.playerId ? isInGame(w) : wouldLead(w, company, named));
         // With nobody named, the player may be asked first: until they answer, whoever leads the company stays.
         if (named === null && !isHolding(company) && succession(w, company, 'dismissed')) break;
+        if (comes && isHolding(company)) company.holding.votedIn = named;
         // Whoever leads the company and has asked for somebody in their place leaves it by choice: nobody has put them out.
         if (comes && company.ceoId === w.playerId && m.proposerId === w.playerId) handOver(w, w.playerId, company, named);
         else appointCeo(w, company, comes ? named : null, 'dismissed', comes ? null : named);
@@ -123,6 +130,11 @@ function applyMotion(w: World, m: Motion, later: Motion[]): boolean {
         break;
       }
       if (!closingHolds(w, m)) {
+        voidMotion(w, m, 'cashChanged');
+        break;
+      }
+      // Its debts are not left to nobody: who has asked for it pays them, or it goes on (R211).
+      if (isHolding(company) && !fillHole(w, m.proposerId, company)) {
         voidMotion(w, m, 'cashChanged');
         break;
       }

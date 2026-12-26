@@ -198,6 +198,9 @@ export function fakeClient(answers: CommandResult[] = []) {
   return { asked, commands, speeds, tick: () => listeners.forEach((cb) => cb()) };
 }
 
+/** Faces are drawn by a worker of their own, whenever the first is needed: not one of those that run a game. */
+const drawsFaces = (url?: URL | string): boolean => String(url).includes('draw.worker');
+
 /** Stands for the browser's Worker: opens games at once and answers what `answers` knows. */
 export class FakeWorker {
   static made: FakeWorker[] = [];
@@ -212,8 +215,8 @@ export class FakeWorker {
   onerror: ((e: { message: string }) => void) | null = null;
   private readonly listeners: ((e: { message: string }) => void)[] = [];
 
-  constructor() {
-    FakeWorker.made.push(this);
+  constructor(url?: URL | string) {
+    if (!drawsFaces(url)) FakeWorker.made.push(this);
   }
 
   postMessage(m: ToWorker): void {
@@ -259,8 +262,8 @@ export class SmallWorker {
     if (!this.terminated) setTimeout(() => !this.terminated && this.onmessage?.({ data: m }));
   });
 
-  constructor() {
-    SmallWorker.made.push(this);
+  constructor(url?: URL | string) {
+    if (!drawsFaces(url)) SmallWorker.made.push(this);
   }
 
   static get last(): SmallWorker {

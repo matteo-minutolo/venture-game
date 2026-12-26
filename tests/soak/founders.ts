@@ -167,6 +167,24 @@ function raise(w: World, { row, mandate, roundTerms }: CompanyView, tell: Tell):
   }
 }
 
+/** Months of losses a grown company asks to cover at a time. */
+const COVERED = 20;
+
+/**
+ * As who wants the money to come: for an idea or a seed the figures already say what investors would pay, and a grown company asks
+ * what it loses in the months the money is to last, at what it goes for. All it is worth, at the highest price, nobody would put in.
+ */
+function raiseFairly(w: World, view: CompanyView, tell: Tell): void {
+  const { row, mandate, roundTerms } = view;
+  if (isYoung(view)) return raise(w, view, tell);
+  if (mandate?.round !== null || roundTerms === null) return;
+  const { estimate, minPrice, maxPrice, minTarget, maxTarget } = roundTerms;
+  const lossM = Math.max(0, -center(view.profitY ?? { low: 0, high: 0 }) / 12);
+  const targetAmount = Math.round(Math.min(maxTarget, Math.max(minTarget, COVERED * lossM)));
+  const pricePerShare = Math.min(maxPrice, Math.max(minPrice, Math.round(estimate)));
+  if (done(w, { c: 'askRound', companyId: row!.id, targetAmount, pricePerShare })) tell.done('rounds asked for');
+}
+
 // ---- The tricks
 
 /** Founds and, for so many weeks, tries every way out at once: bids, sales, a buyer for it all; then closes it, and begins again. */
@@ -716,7 +734,7 @@ export const founder = (what: { capital: 'least' | 'most'; sectorId?: string; wi
       for (const [one, on] of [['hiring', !does('hiring')], ['funding', !does('rounds') && !isAlone(view)]] as const) {
         if (view.delegation![one] !== on) applyCommand(w, { c: 'setDelegation', companyId, what: one, on });
       }
-      if ((isAlone(view) || does('rounds')) && months < SHORT.round) raise(w, view, tell);
+      if ((isAlone(view) || does('rounds')) && months < SHORT.round) raiseFairly(w, view, tell);
       const { addMoney, interest } = view.founded ?? {};
       if (does('own money') && months < SHORT.own && addMoney?.block === null && interest?.expected !== 'nobody') {
         const amount = Math.floor(Math.min(ADDED * headerView(w, me).cash, SHORT.adds * addMoney.burnM));

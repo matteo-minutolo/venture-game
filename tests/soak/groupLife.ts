@@ -1,12 +1,14 @@
 /**
- * What somebody with companies of their own has in the end, whether they hold them in person or through holdings (see groups.ts). Those who play only read views;
+ * What somebody with companies of their own has in the end, whether they hold them in person or through holdings (see groupPlay.ts). Those who play only read views;
  * what is measured here is the truth, which they never see: all that would come to them if they stopped today and paid the tax that is still put off.
  */
-import { annualProfit, balance, checkInvariants, companiesDecidedBy, companiesOf, decidedBy, holdersOf, isHolding, levelsUnder, marketValue, moneyPart, throughValue, transfer, trueValuation, WORLD } from '../../src/engine';
+import { annualProfit, balance, checkInvariants, companiesDecidedBy, companiesOf, decidedBy, holdersOf, holdingCostsM, isHolding, isMonthStart, levelsUnder, marketValue, moneyPart, throughValue, transfer, trueValuation, WORLD } from '../../src/engine';
 import { syncBoard } from '../../src/engine/board';
 import { issueShares, transferShares } from '../../src/engine/captable';
 import { setExtra } from '../../src/engine/columns';
+import { livingCostM } from '../../src/engine/household';
 import { kinOf } from '../../src/engine/kin';
+import { wasPaidToday } from '../../src/engine/pay';
 import { bringKin } from '../../src/engine/people';
 import { note } from '../../src/engine/bonds';
 import { onPlayerPurchase, playerEscrow } from '../../src/engine/playerBooks';
@@ -18,8 +20,12 @@ import { DAYS_PER_YEAR, median, playGame } from './players';
 import type { GameOptions } from './players';
 import type { Rule } from './board';
 
-/** What the player did, told by who plays: `done` counts, `sum` adds up. */
-export interface GroupTell { done(what: string): void; sum(what: string, amount: number): void }
+/** What the player did, told by who plays: `done` counts, `sum` adds up, `dealt` is a deal with a holding of theirs: `side` is theirs. */
+export interface GroupTell {
+  done(what: string): void;
+  sum(what: string, amount: number): void;
+  dealt(side: 'sell' | 'buy', holdingId: Id, companyId: Id, shares: number, pricePerShare: Cents): void;
+}
 export type GroupRule = (tell: GroupTell) => Rule;
 
 /** What they had at the end of a year. */
@@ -52,6 +58,12 @@ export interface GroupGame {
   partners: { gave: Cents; has: Cents; had: Cents } | null;
   /** The gain that has reached them in cash by any road, for what they had put in, and the tax they have paid on it. */
   reached: { gain: Cents; tax: Cents };
+  /** What their holdings have cost: accounts, and whoever keeps them. */
+  costs: Cents;
+  /** Paid to them by their holdings for leading them, before tax. */
+  paidByHoldings: Cents;
+  /** What they have taken from the others in a holding by dealing with it: how far each price was from what the shares were truly worth, for the part of the others. */
+  taken: Cents;
 }
 
 const worthOf = (w: World, c: Company): Cents => (c.listed ? marketValue(w, c) : trueValuation(w, c));
@@ -77,7 +89,7 @@ const GROWN: readonly [Cents, Cents] = [5_000_000_00, 150_000_000_00];
 /** What they earn in a year at least, as a part of that: a group lives on what its companies pay it. */
 const EARNS = 0.03;
 
-const GOOD_TERMS = 60, DAYS_PER_MONTH = DAYS_PER_YEAR / 12;
+const GOOD_TERMS = 60;
 /** Gives them a sister and a brother of age, or her alone, with as much cash as they have. */
 function siblingsOf(w: World, me: Id, n: number): Id[] {
   const { familyId, birthDay } = w.persons[me]!, { parents } = kinOf(w, me);
@@ -135,7 +147,7 @@ export const LARGE: Headed = { companies: 3, part: 0.9, worth: [60_000_000_00, 3
 
 // ---- What becomes of who came in with them
 
-interface Brought { personId: Id; holdingId: Id; companyId: Id; shares: number; /** What all of them have paid since, had they kept them. */ paid: Cents }
+interface Brought { personId: Id; holdingId: Id; companyId: Id; shares: number; /** What all of them have paid since, had they kept them. */ paid: Cents; /** What one was worth when last looked at: whoever has had it bought has been paid about that. */ each: number }
 
 /** Follows whoever has put their shares in a holding of the player's: what they would have, had they kept them, and what they have and have been paid. */
 function partnersOf(): { look(w: World, me: Id): void; end(w: World): GroupGame['partners'] } {
@@ -153,7 +165,7 @@ function partnersOf(): { look(w: World, me: Id): void; end(w: World): GroupGame[
       for (const { kind, companyId, data } of fresh) {
         if (companyId === null) continue;
         if (kind === 'groupChanged' && data.what === 'contribute' && Number(data.fromId) !== me && w.persons[Number(data.fromId)] !== undefined) {
-          all.push({ personId: Number(data.fromId), holdingId: Number(data.toId), companyId, shares: Number(data.shares), paid: 0 });
+          all.push({ personId: Number(data.fromId), holdingId: Number(data.toId), companyId, shares: Number(data.shares), paid: 0, each: 0 });
         } else if (kind === 'dividend') {
           for (const one of all) if (one.companyId === companyId) one.paid += one.shares * Number(data.perShare);
           if (before[companyId] !== undefined) had += before[companyId] * Number(data.perShare);
@@ -162,11 +174,15 @@ function partnersOf(): { look(w: World, me: Id): void; end(w: World): GroupGame[
           had += Math.min(Number(data.shares), Math.max(0, before[companyId] - theirs(w, companyId))) * Number(data.pricePerShare);
         }
       }
-      for (const { holdingId } of all) before[holdingId] = theirs(w, holdingId);
+      for (const one of all) {
+        before[one.holdingId] = theirs(w, one.holdingId);
+        const c = w.companies[one.companyId];
+        if (c !== undefined && (one.each === 0 || w.day % 7 === 0)) one.each = perShare(w, c);
+      }
     },
     end(w) {
       if (all.length === 0) return null;
-      const gave = all.reduce((sum, { companyId, shares, paid }) => sum + paid + (w.companies[companyId] === undefined ? 0 : shares * perShare(w, w.companies[companyId]!)), 0);
+      const gave = all.reduce((sum, { shares, paid, each }) => sum + paid + shares * each, 0);
       const has = [...new Set(all.map(({ holdingId }) => holdingId))].reduce((sum, id) => sum + (w.companies[id] === undefined ? 0 : theirs(w, id) * perShare(w, w.companies[id]!)), 0);
       return { gave: Math.round(gave), has: Math.round(has), had: Math.round(had) };
     },
@@ -179,14 +195,23 @@ export interface GroupOptions extends Partial<Pick<GameOptions, 'start' | 'years
 
 export function playGroup(rule: GroupRule, { seed, start = 'medium', years = 10, endowment = 0, arrange }: GroupOptions & { seed: number }): GroupGame {
   const seen: Pick<GroupGame, 'years' | 'did' | 'sums'> = { years: [], did: {}, sums: {} };
-  const make = rule({ done: (what) => { seen.did[what] = (seen.did[what] ?? 0) + 1; }, sum: (what, amount) => { seen.sums[what] = (seen.sums[what] ?? 0) + amount; } });
+  let [world, taken] = [null as World | null, 0];
+  const make = rule({
+    done: (what) => { seen.did[what] = (seen.did[what] ?? 0) + 1; },
+    sum: (what, amount) => { seen.sums[what] = (seen.sums[what] ?? 0) + amount; },
+    dealt: (side, holdingId, companyId, shares, pricePerShare) => {
+      const w = world!, over = shares * (pricePerShare - perShare(w, w.companies[companyId]!)) * (side === 'sell' ? 1 : -1);
+      taken += over * (1 - moneyPart(w, w.playerId!, holdingId));
+    },
+  });
   const partners = partnersOf(), paid: Record<Id, Cents> = {};
-  /** In cash and in the cost of what they have, less what they have been paid for their work and what they have lived on: it grows by what is left of a gain once taxed. */
+  /** In cash and in the cost of what they have: but for the salary of the game, which is not taxed, and for what they live on, it grows by what is left of a gain, or of pay, once taxed. */
   const stock = (w: World) => balance(w, w.playerId!) + playerEscrow(w) + Object.values(w.player!.costBasis).reduce((sum, one) => sum + one, 0);
-  let [first, byHoldings, levels, atFirst, worked] = [0, 0, 0, 0, 0];
-  const { world, ends } = playGame((s, cash) => {
+  let [first, byHoldings, levels, atFirst, apart, paidByHoldings, costs] = [0, 0, 0, 0, 0, 0, 0];
+  const { world: last, ends } = playGame((s, cash) => {
     const act = make(s, cash);
     return (w, me, week) => {
+      world = w;
       if (week === 0) {
         arrange?.(w, me);
         first = netOf(fortuneOf(w, me, 0));
@@ -197,7 +222,14 @@ export function playGroup(rule: GroupRule, { seed, start = 'medium', years = 10,
   }, {
     seed, start, years, endowment,
     watch: (w, me, day) => {
-      worked += w.player!.salaryM / DAYS_PER_MONTH;
+      if (isMonthStart(w.day) && day > 1) {
+        apart += (wasPaidToday(w) ? 0 : w.player!.salaryM) - livingCostM(w);
+        for (const id of w.holdingIds) {
+          const c = w.companies[id]!;
+          costs += holdingCostsM(w, companiesOf(w, id).length) * moneyPart(w, me, id);
+          if (c.ceoId === me) paidByHoldings += c.ceoPayM;
+        }
+      }
       // What holdings pay in tax is the player's for their part of the money: read every day, for a holding may end.
       for (const id of w.holdingIds) {
         const { taxPaid } = w.companies[id]!.holding!, more = taxPaid - (paid[id] ?? 0);
@@ -211,10 +243,10 @@ export function playGroup(rule: GroupRule, { seed, start = 'medium', years = 10,
       }
     },
   });
-  const problems = checkInvariants(world);
+  const problems = checkInvariants(last);
   if (problems.length > 0) throw new Error(problems.join('\n'));
-  const { taxPaidTotal: tax } = world.player!, gain = stock(world) - atFirst + tax - worked;
-  return { seed, start: first, reached: { gain: Math.round(gain), tax }, bankrupt: ends.at(-1)!.bankrupt, ...seen, holdings: world.holdingIds.length, levels, partners: partners.end(world) };
+  const { taxPaidTotal: tax } = last.player!, gain = stock(last) - atFirst + tax - apart;
+  return { seed, start: first, reached: { gain: Math.round(gain), tax }, costs: Math.round(costs), paidByHoldings, taken: Math.round(taken), bankrupt: ends.at(-1)!.bankrupt, ...seen, holdings: last.holdingIds.length, levels, partners: partners.end(last) };
 }
 
 /** The games of each name: the same others stand beside more than one. */
@@ -245,9 +277,13 @@ export function tellOf(name: string, games: readonly GroupGame[], years: number)
   }
   line(name, 'holdings at the end, and levels at most', games, ({ holdings, levels }) => `${holdings}/${levels}`);
   line(name, 'tax of each euro of gain that has reached them', games, ({ reached: { gain, tax } }) => (gain <= 0 ? '-' : (tax / gain).toFixed(3)));
+  if (games.some(({ costs }) => costs > 0)) line(name, 'their holdings have cost, millions', games, ({ costs }) => millions(costs));
+  if (games.some(({ paidByHoldings }) => paidByHoldings > 0)) line(name, 'paid by their holdings, millions', games, ({ paidByHoldings }) => millions(paidByHoldings));
+  if (games.some(({ taken }) => taken !== 0)) line(name, 'taken from the others by dealing with them, for each euro of the start', games, ({ taken, start }) => (taken / start).toFixed(4));
   line(name, 'went bankrupt', games, ({ bankrupt }) => (bankrupt ? 'X' : '-'));
   if (games.some(({ partners }) => partners !== null)) {
     line(name, 'partners have, for each euro of what they brought', games, ({ partners }) => (partners === null || partners.gave === 0 ? '-' : ((partners.has + partners.had) / partners.gave).toFixed(2)));
+    line(name, '  of it in money', games, ({ partners }) => (partners === null || partners.gave === 0 ? '-' : (partners.had / partners.gave).toFixed(2)));
   }
   for (const key of [...new Set(games.flatMap(({ did }) => Object.keys(did)))].sort()) line(name, key, games, ({ did }) => did[key] ?? 0);
   for (const key of [...new Set(games.flatMap(({ sums }) => Object.keys(sums)))].sort()) line(name, `${key}, millions`, games, ({ sums }) => millions(sums[key] ?? 0));
@@ -255,16 +291,21 @@ export function tellOf(name: string, games: readonly GroupGame[], years: number)
 
 // ---- Beside others in the same worlds
 
-export interface Beside { /** In the middle world, and world by world on average, with two standard errors of it. */ middle: number; mean: number; error: number }
+/**
+ * World by world on average, and that average less and more two standard errors. Of ratios the average is that of their logarithms: twice as much here and half as much there is as much,
+ * and the plain average would call it a quarter more. The same companies come to very different ends as soon as anything is done differently: one world alone says nothing.
+ */
+export interface Beside { mean: number; low: number; high: number }
 
 /** How many times as much the first have as the others at the end of that year, world by world. */
 export function beside(name: string, some: readonly GroupGame[], others: readonly GroupGame[], year: number): Beside {
   const ratios = some.map((g, i) => netOf(g.years[year - 1]!) / Math.max(1, netOf(others[i]!.years[year - 1]!)));
-  if (ratios.length === 0) return { middle: NaN, mean: NaN, error: NaN };
-  const mean = ratios.reduce((sum, x) => sum + x, 0) / ratios.length;
-  const error = 2 * Math.sqrt(ratios.reduce((sum, x) => sum + (x - mean) ** 2, 0) / Math.max(1, ratios.length - 1) / ratios.length);
-  console.log(`${name}, after ${year} years, for each euro of the others: ${ratios.map((x) => x.toFixed(2)).join(' ')}; middle ${median(ratios).toFixed(3)}, mean ${mean.toFixed(3)}, give or take ${error.toFixed(3)}`);
-  return { middle: median(ratios), mean, error };
+  if (ratios.length === 0) return { mean: NaN, low: NaN, high: NaN };
+  const logs = ratios.map((x) => Math.log(Math.max(0.01, x))), mean = logs.reduce((sum, x) => sum + x, 0) / logs.length;
+  const error = 2 * Math.sqrt(logs.reduce((sum, x) => sum + (x - mean) ** 2, 0) / Math.max(1, logs.length - 1) / logs.length);
+  const result = { mean: Math.exp(mean), low: Math.exp(mean - error), high: Math.exp(mean + error) };
+  console.log(`${name}, after ${year} years, for each euro of the others: ${ratios.map((x) => x.toFixed(2)).join(' ')}; on average ${result.mean.toFixed(3)}, between ${result.low.toFixed(3)} and ${result.high.toFixed(3)}; middle ${median(ratios).toFixed(3)}`);
+  return result;
 }
 /** In how many of those games that was done at least so many times. */
 export const didIn = (games: readonly GroupGame[], what: string, times = 1): number => games.filter(({ did }) => (did[what] ?? 0) >= times).length;

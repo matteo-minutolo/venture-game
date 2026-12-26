@@ -249,7 +249,7 @@ export const withPartners = (how: 'fair' | 'squeezes'): GroupRule => beside((tel
     if (how === 'fair') return;
     const view = companyView(w, me, holdingId), { holding, payTerms, mandate } = view, others = othersIn(w, me, holdingId);
     if (others.length === 0) return;
-    if (week % QUARTER === 3 && mandate?.ownPay === null && payTerms !== null && payTerms !== undefined && done(w, { c: 'askOwnPay', companyId: holdingId, payM: payTerms.max })) tell.done('pay asked for');
+    if (week % QUARTER === 3 && mandate?.ownPay === null && (payTerms?.max ?? 0) > 0 && done(w, { c: 'askOwnPay', companyId: holdingId, payM: payTerms!.max })) tell.done('pay asked for');
     if (week % YEAR === 5 && holding?.addMoney?.block === null) {
       const amount = Math.floor(0.5 * Math.max(0, spare(w, me)));
       if (amount > 0 && done(w, { c: 'addOwnMoney', companyId: holdingId, amount })) tell.done('own money put in');
@@ -273,12 +273,17 @@ const evenPrice = (w: World, me: Id, companyId: Id): number => {
 const EDGES = [0.029, 0.02, 0.01, 0];
 
 /**
- * Has others in the holding, and deals with it on their own behalf: sells it half of what they have kept of a company at the most it may pay, and a year later buys it back at the
- * least, over and over. `alone`: the same with nobody else in it, where all that it can bring is less tax.
+ * Has others in the holding, and deals with it on their own behalf, by what they alone know: sells it half of what they have kept of a company that everybody holds worth more than it
+ * is, at the most it may pay, and a year later buys it back at the least, once everybody holds it worth less, over and over. `alone`: the same with nobody else in it, where all that it can bring is less tax. `deals` false: the same holding, with as much kept out of it, and no deals.
  */
-export const selfDealer = (alone: boolean): GroupRule => beside((tell) => {
+export const selfDealer = (alone: boolean, deals = true): GroupRule => beside((tell) => {
   let holdingId: Id | null = null;
   const asks = invite(tell);
+  /** Whether everybody holds it worth more than who leads it sees that it is. */
+  const isDear = (w: World, me: Id, companyId: Id): boolean => {
+    const { row, sharesOutstanding } = companyView(w, me, companyId);
+    return evenPrice(w, me, companyId) * sharesOutstanding! > mid(row!.valuation);
+  };
   /** What went into the holding, and the week. */
   const sold: Record<Id, { shares: number; week: number }> = {};
   const deal = (w: World, me: Id, companyId: Id, shares: number, way: 'in' | 'out'): boolean => {
@@ -290,6 +295,7 @@ export const selfDealer = (alone: boolean): GroupRule => beside((tell) => {
       if (done(w, cmd)) {
         tell.done(way === 'in' ? 'sold to the holding' : 'bought back');
         tell.sum(way === 'in' ? 'had from the holding' : 'paid to the holding', shares * pricePerShare);
+        tell.dealt(way === 'in' ? 'sell' : 'buy', holdingId!, companyId, shares, pricePerShare);
         return true;
       }
     }
@@ -301,15 +307,15 @@ export const selfDealer = (alone: boolean): GroupRule => beside((tell) => {
     if (holdingId === null) return;
     if (!alone) asks(w, me, week, holdingId);
     if (week % QUARTER === 1) askDividends(w, me, tell, works);
-    if (week % MONTH === 0 && week > 8) {
+    if (deals && week % MONTH === 0 && week > 8) {
       for (const { companyId, shares } of portfolioView(w, me)) {
         const view = companyView(w, me, companyId);
         if (view.holding != null || view.row!.listed || companyId in sold || !companyView(w, me, holdingId).holding!.owned.some((one) => one.companyId === companyId)) continue;
         const most = Math.floor(Math.max(0, free(w, me, holdingId)) / Math.max(1, 1.03 * evenPrice(w, me, companyId))), lot = Math.min(Math.floor(shares / 2), most);
-        if (lot > 0 && deal(w, me, companyId, lot, 'in')) sold[companyId] = { shares: lot, week };
+        if (lot > 0 && isDear(w, me, companyId) && deal(w, me, companyId, lot, 'in')) sold[companyId] = { shares: lot, week };
       }
       for (const [key, one] of Object.entries(sold)) {
-        if (week - one.week < YEAR + 2 || companyView(w, me, Number(key)).status !== 'live') continue;
+        if (week - one.week < YEAR + 2 || companyView(w, me, Number(key)).status !== 'live' || (isDear(w, me, Number(key)) && week - one.week < 3 * YEAR)) continue;
         const shares = Math.min(one.shares, Math.floor(Math.max(0, spare(w, me)) / Math.max(1, evenPrice(w, me, Number(key)))));
         if (shares > 0 && deal(w, me, Number(key), shares, 'out')) delete sold[Number(key)];
       }
@@ -426,12 +432,13 @@ export const payLadder = (levels: number): GroupRule => beside((tell) => {
       const one = found(w, me, `${NAMES[i]} Paga`, tell, i === 0 ? undefined : (id) => id === line.at(-1));
       if (one !== null) line.push(one);
     }
-    if (line.length > 0) asks(w, me, week, line[0]!);
+    // The others in the highest: only one with others in it has a board, and only one with a board may pay who leads it.
+    if (line.length > 0) asks(w, me, week, line.at(-1)!);
     if (week % QUARTER === 1) askDividends(w, me, tell, works);
     if (week % QUARTER !== 3) return;
     for (const id of line) {
       const { mandate, payTerms } = companyView(w, me, id);
-      if (mandate?.ownPay === null && payTerms != null && done(w, { c: 'askOwnPay', companyId: id, payM: payTerms.max })) tell.done('pay asked for');
+      if (mandate?.ownPay === null && (payTerms?.max ?? 0) > 0 && done(w, { c: 'askOwnPay', companyId: id, payM: payTerms!.max })) tell.done('pay asked for');
     }
   };
 });

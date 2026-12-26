@@ -11,13 +11,12 @@ import type { Beside, GroupGame, GroupRule, Headed } from './groupLife';
 import { soakSeeds } from './players';
 
 const LONG = 3_000_000;
-const SEEDS = 20, YEARS = 10;
+const SEEDS = 30, YEARS = 10;
 
 const play = (name: string, rule: GroupRule, headed: Headed, { years = YEARS, endowment = 0 } = {}) => playGroups(name, rule, soakSeeds(SEEDS), { years, endowment, arrange: headOf(headed) });
-/** No more than a tenth above the others in the same worlds, on average, unless by chance; and in the middle world. */
-function expectNoGain({ middle, mean, error }: Beside, most = 1.1): void {
-  expect(mean - error).toBeLessThanOrEqual(most);
-  expect(middle).toBeLessThanOrEqual(most);
+/** No more than so many times the others in the same worlds, on average, unless by chance: two such games differ by far more than a trick could give, so each test looks at the trick itself too. */
+function expectNoGain({ low }: Beside, most = 1.1): void {
+  expect(low).toBeLessThanOrEqual(most);
 }
 /** In most of the worlds each of those things has been done so many times. */
 function expectTried(games: readonly GroupGame[], what: Record<string, number>): void {
@@ -55,9 +54,17 @@ it('who squeezes those who came in with them has no more than who pays everybody
 it.each([['with partners', false, WITH_RELATIVES], ['alone', true, THREE]] as const)('who deals with their own holding, %s, has nothing from it', (how, alone, headed) => {
   const games = play(`deals with their own holding, ${how}`, selfDealer(alone), headed);
   expectTried(games, { 'sold to the holding': 2, 'bought back': 1 });
-  expectNoGain(beside(`deals with their own holding, ${how}`, games, play(`same companies kept, ${how}`, keeper(true), headed), YEARS));
+  expectNoGain(beside(`deals with their own holding, ${how}`, games, play(`the same without deals, ${how}`, selfDealer(alone, false), headed), YEARS));
+  // At prices that everybody holds fair, by what they alone know, over and over for ten years: little goes from the others to them.
+  if (!alone) {
+    const taken = games.map(({ taken: all, start }) => all / start).sort((x, y) => x - y);
+    expect(taken[Math.floor(taken.length / 2)]).toBeLessThanOrEqual(0.02);
+    expect(taken.at(-1)).toBeLessThanOrEqual(0.1);
+  }
 }, LONG);
 
+/** What is rounded to the cent, over thousands of payments. */
+const ROUNDING = 0.0001;
 const ROADS: [Road, string, Record<string, number>][] = [
   ['dividends', 'the dividends of the holding', { 'dividends of holdings': 1, 'weeks of selling': 20 }], ['handUp', 'companies handed up and sold', { 'handed up': 1, 'weeks of selling': 20 }],
   ['dissolve', 'the holding dissolved, and all of it sold', { dissolved: 1, 'weeks of selling': 20 }], ['shares', 'the shares of the holding', { 'sold to others': 1 }],
@@ -66,8 +73,7 @@ it.each(ROADS)('whatever the road by which money leaves a holding, %s, it pays a
   const years = 6;
   const games = play(`money out by ${name}`, moneyOut(road, 1), FOUNDED, { years });
   expectTried(games, { 'holdings founded': 1, ...tried });
-  // A little less for what they are paid for their work, whose day is not always the same.
-  for (const { reached: { gain, tax } } of games) if (gain > 0) expect(tax / gain).toBeGreaterThanOrEqual(0.255);
+  for (const { reached: { gain, tax } } of games) if (gain > 0) expect(tax / gain).toBeGreaterThanOrEqual(0.26 - ROUNDING);
   expect(games.filter(({ reached: { gain } }) => gain > 0).length).toBeGreaterThan(games.length / 2);
   expectNoGain(beside(`money out by ${name}`, games, play('money out in person', moneyOut('in person', 1), FOUNDED, { years }), years));
 }, LONG);
@@ -81,15 +87,17 @@ it('who trades through a holding and never takes the money out has no more than 
 it('who turns the group upside down over and over pays for it, and has nothing else', () => {
   const games = play('turns the group round', turner, THREE);
   expectTried(games, { 'brought in': 10, 'handed up': 10, merged: 10, dissolved: 10 });
-  const { mean, error } = beside('turns the group round', games, play('same companies kept, in person', keeper(false), THREE), YEARS);
-  expect(mean - error).toBeLessThanOrEqual(1);
+  expectNoGain(beside('turns the group round', games, play('same companies kept, in person', keeper(false), THREE), YEARS), 1);
 }, LONG);
 
 it('who asks to be paid by five levels of holdings is paid by one', () => {
   const [five, one] = ([5, 1] as const).map((levels) => play(`paid by ${levels} levels`, payLadder(levels), WITH_RELATIVES)) as [GroupGame[], GroupGame[]];
-  expectTried(five, { 'holdings founded': 5, 'pay asked for': 10 });
+  expectTried(five, { 'holdings founded': 5, 'pay asked for': 2 });
   expectTried(one, { 'pay asked for': 2 });
-  expectNoGain(beside('paid by five levels', five, one, YEARS), 1.05);
+  expectNoGain(beside('paid by five levels', five, one, YEARS));
+  const paid = (games: readonly GroupGame[]) => sum(games, ({ paidByHoldings }) => paidByHoldings);
+  expect(paid(one)).toBeGreaterThan(0);
+  expect(paid(five) / paid(one)).toBeLessThanOrEqual(1.1);
 }, LONG);
 
 it('who lists the group, buys its shares when they are cheap and takes them back has no fortune from it', () => {

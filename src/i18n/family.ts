@@ -4,6 +4,7 @@ import type { ConditionId, Relation } from '../engine/types';
 import type { FamilyAskView, LifePerson, NewsView } from '../engine/viewTypes';
 import { fmtMoney } from './format';
 import { fill } from './it';
+import { traitText } from './traits';
 
 /** What somebody is to somebody else, by their sex. */
 export const relations: Record<Relation, { m: string; f: string }> = {
@@ -13,10 +14,10 @@ export const relations: Record<Relation, { m: string; f: string }> = {
   siblingInLaw: { m: 'cognato', f: 'cognata' }, stepParent: { m: 'patrigno', f: 'matrigna' }, stepChild: { m: 'figliastro', f: 'figliastra' },
   ancestor: { m: 'antenato', f: 'antenata' }, descendant: { m: 'discendente', f: 'discendente' }, relative: { m: 'parente', f: 'parente' },
 };
+/** «tua madre», «tuo nipote». */
+export const yourRelation = (relation: Relation, sex: 'm' | 'f'): string => `${sex === 'm' ? 'tuo' : 'tua'} ${relations[relation][sex]}`;
 export const relationWord = (relation: Relation, sex: 'm' | 'f'): string => relations[relation][sex];
 
-/** «tua madre», «tuo nipote»: as one speaks of them to the player. */
-export const yoursText = (relation: Relation, sex: 'm' | 'f'): string => `${sex === 'f' ? 'tua' : 'tuo'} ${relationWord(relation, sex)}`;
 export const capital = (text: string): string => text.charAt(0).toLocaleUpperCase('it') + text.slice(1);
 
 /** Of each condition, what is felt and nothing of how it ends: of `{name}`, and of the player. */
@@ -53,7 +54,7 @@ const sharesOf = (n: number) => (n === 1 ? 'le quote di un’azienda' : `le quot
 
 /** What somebody of the family feels, in a sentence: «Tua madre, Fulvia, è gravemente malata.» */
 export const illText = (condition: ConditionId, relation: Relation, { firstName, sex }: Pick<LifePerson, 'firstName' | 'sex'>): string =>
-  fill(bySex(conditions[condition].began, sex), { name: `${capital(yoursText(relation, sex))}, ${firstName},` });
+  fill(bySex(conditions[condition].began, sex), { name: `${capital(yourRelation(relation, sex))}, ${firstName},` });
 
 /** What an entry about the family says, with the sex of the player for what is said of the two together; null for what has no words here, or none left. Of their own health it speaks to the player: there it says of nobody else. */
 export function familyNewsText({ kind, about, data }: NewsView, mySex: 'm' | 'f' | null = null): string | null {
@@ -84,6 +85,12 @@ export function familyNewsText({ kind, about, data }: NewsView, mySex: 'm' | 'f'
       return say('{name} ha diciotto anni.');
     case 'studiesOver':
       return say('{name} ha finito gli studi.');
+    case 'traitFormed': {
+      const trait = traitText(String(data.trait), about.sex);
+      if (trait === null) return null;
+      const why = data.why === 'home' && hasOther ? ' Ha preso da {other}.' : data.why === 'mentor' && hasOther ? ' L’ha imparato da {other}, che {gli|le} insegna.' : data.why === 'card' ? ' È per quello che avete vissuto insieme.' : '';
+      return say(`{name} cresce, e il suo carattere prende forma: è {trait}.${why}`, { trait: trait.name.toLocaleLowerCase('it') });
+    }
     case 'healthChanged': {
       if (!Object.hasOwn(conditions, String(data.condition)) || (data.how !== 'began' && data.how !== 'over')) return null;
       const words = conditions[data.condition as ConditionId];

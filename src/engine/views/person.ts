@@ -8,6 +8,7 @@ import { isFamilyFriend } from '../bonds';
 import { companiesOf, isFounder, stake } from '../captable';
 import { eachOnce, isNoted } from '../careers';
 import { fameStars } from '../fame';
+import { greatDayOf } from '../greatDays';
 import { kinOf, relationOf, relativesOf } from '../kin';
 import { publicStakes } from '../knowledge';
 import { lifeDefOf } from '../lifeEvents';
@@ -19,7 +20,7 @@ import { beganFor, personFacts, realNameOf } from '../teamViews';
 import type { Day, Id, LostWhy, Past, PastPost, Person, Relation, Tie, World } from '../types';
 import type { FacesView, LifeKind, LifeLine, PersonView } from '../viewTypes';
 import { byItalian, publicValue, stateOf } from './common';
-import { gestureViews, loanViews, opinionView } from './life';
+import { gestureViews, loanViews, momentViews, opinionView } from './life';
 import { knownNetWorth } from './player';
 import { rowInTable } from './rankings';
 
@@ -46,7 +47,7 @@ export function personView(w: World, obs: Id, id: Id): PersonView | null {
     ...facts, family: familyOf(w, person), owns: ownsOf(w, person), ...wealthOf(w, obs, person), life: lifeOf(w, obs, person),
     ...(relation !== null && { relation }), traits: known, moreTraits: more, origin: originOf(w, person),
     ...(obs === w.playerId && isFamilyFriend(w, id, obs) && { familyFriend: true as const }),
-    opinion: opinionView(w, obs, id), gestures: gestureViews(w, obs, id), ...(owes.length > 0 && { owes }),
+    opinion: opinionView(w, obs, id), gestures: gestureViews(w, obs, id), moments: momentViews(w, obs, id), ...(owes.length > 0 && { owes }),
   };
 }
 
@@ -90,6 +91,10 @@ function ofFamily(w: World, person: Person | Past): Fact[] {
     if (personId === null) continue;
     if (kind === 'childCame' && data.how === 'adopted') adopted.set(personId, day);
     if (kind === 'healthChanged' && isPlayer && data.mine === 1 && data.how === 'began' && data.condition === 'serious') facts.push({ day, kind: 'ill' });
+    // Of the others the player reads the great days, by what somebody was to them; whom they courted was nothing yet that has a name.
+    const great = isPlayer ? greatDayOf({ kind, data }) : null;
+    if (great === 'death' && kind === 'relativeDied') facts.push({ ...named(day, 'lost', personId), relation: data.relation as Relation, sex: whoIs(w, personId)?.sex, n: Number(data.age) });
+    if (great === 'childWedding' || great === 'grandchild') facts.push({ ...named(day, great === 'grandchild' ? 'grandchild' : 'childWed', personId), relation: data.relation as Relation, sex: whoIs(w, personId)?.sex });
     if (kind !== 'married' && kind !== 'parted') continue;
     const told: LifeKind = kind === 'married' ? 'wed' : 'parted';
     // Of a relative with whom it was is in the line; of the player it is who the line is about.
@@ -126,9 +131,9 @@ function wealthOf(w: World, obs: Id, person: Person | Past): Pick<PersonView, 'w
 }
 
 /** In which order things of one day are told. */
-const IN_A_DAY: LifeKind[] = ['born', 'founded', 'foundedLed', 'bought', 'ceo', 'led', 'chair', 'director', 'exec', 'listed', 'fame', 'peace', 'friend', 'rival', 'mentor', 'pupil', 'event', 'wed', 'child', 'parted', 'ill', 'sold', 'soldOut', 'takenOver', 'bankrupt', 'closed', 'left', 'leftSeat', 'studied', 'trait', 'died'];
+const IN_A_DAY: LifeKind[] = ['born', 'founded', 'foundedLed', 'bought', 'ceo', 'led', 'chair', 'director', 'exec', 'listed', 'fame', 'peace', 'friend', 'rival', 'mentor', 'pupil', 'event', 'wed', 'childWed', 'child', 'grandchild', 'parted', 'ill', 'lost', 'sold', 'soldOut', 'takenOver', 'bankrupt', 'closed', 'left', 'leftSeat', 'studied', 'trait', 'died'];
 
-interface Fact extends Pick<LifeLine, 'n' | 'post' | 'course' | 'trait' | 'cardId'> { day: Day; kind: LifeKind; companyId?: Id; name?: string; personId?: Id }
+interface Fact extends Pick<LifeLine, 'n' | 'post' | 'course' | 'trait' | 'cardId' | 'relation' | 'sex'> { day: Day; kind: LifeKind; companyId?: Id; name?: string; personId?: Id }
 
 /** A time at the head of a company or among its executives; `to` is null while it lasts. */
 type Stretch = Pick<PastPost, 'companyId' | 'companyName' | 'kind' | 'area' | 'from'> & { to: Day | null };
@@ -308,10 +313,11 @@ function lifeOf(w: World, obs: Id, person: Person | Past): LifeLine[] {
       return (from === null || day >= from) && !seen.has(key) && seen.add(key);
     })
     .sort((a, b) => a.day - b.day || IN_A_DAY.indexOf(a.kind) - IN_A_DAY.indexOf(b.kind) || (a.companyId ?? 0) - (b.companyId ?? 0))
-    .map(({ day, kind, companyId = null, name = null, n, post, course, trait, personId, cardId }) => ({
+    .map(({ day, kind, companyId = null, name = null, n, post, course, trait, personId, cardId, relation, sex }) => ({
       year: ymd(day).y, kind,
       companyId: companyId !== null && (w.companies[companyId] !== undefined || w.tombstones[companyId] !== undefined) ? companyId : null,
       name, ...(n !== undefined && { n }), ...(post !== undefined && { post }), ...(course !== undefined && { course }), ...(trait !== undefined && { trait }), ...(cardId !== undefined && { cardId }),
+      ...(relation !== undefined && { relation }), ...(sex !== undefined && { sex }),
       ...(personId !== undefined && whoIs(w, personId) !== null && { personId }),
     }));
 }

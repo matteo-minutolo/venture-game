@@ -614,6 +614,13 @@ function lifeDamage(w: World, problems: string[]): void {
       if (!isKey || !isPastDay(day, w.day)) problems.push(`player.${name}.${key}: not a day up to today`);
     }
   }
+  const { moments }: { moments?: unknown } = w.player;
+  const isMoment = (one: unknown, i: number, all: unknown[]) => Array.isArray(one) && one.length === 7 && isPastDay(one[0], w.day) && (i === 0 || (one[0] as number) >= (all[i - 1] as number[])[0]!)
+    && defOf(one[1])?.options[one[2] as number] !== undefined && [one[3], one[4]].every((x) => x === 0 || x === 1) && isAmount(one[5]) && isId(one[6]);
+  if (moments !== undefined && !isRecord(moments)) problems.push('player.moments: not a record');
+  for (const [key, all] of Object.entries(isRecord(moments) ? moments : {})) {
+    if (!Number.isSafeInteger(Number(key)) || !Array.isArray(all) || all.length === 0 || all.length > MOST_MOMENTS || !all.every(isMoment)) problems.push(`player.moments.${key}: not what two people have lived`);
+  }
   const { lifeSince }: { lifeSince?: unknown } = w.player;
   if (lifeSince !== undefined && !isPastDay(lifeSince, w.day)) problems.push('player.lifeSince: not a day up to today');
   const isBusy = (one: unknown) => isRecord(one) && Number.isSafeInteger(one.points) && (one.points as number) >= 0 && (one.points as number) <= MOST_POINTS && Number.isSafeInteger(one.until)
@@ -621,6 +628,8 @@ function lifeDamage(w: World, problems: string[]): void {
   if (!Array.isArray(lifeBusy) || lifeBusy.length > MOST_BUSY || !lifeBusy.every(isBusy)) problems.push('player.lifeBusy: not a list of what takes their time');
 }
 
+/** As many as are kept of what the player has lived with somebody (lifeEvents.ts). */
+const MOST_MOMENTS = 12;
 /** More than any player can have at once: points of one thing, how many of them, and for how long. */
 const MOST_POINTS = 100, MOST_BUSY = 60, MOST_BUSY_DAYS = 2 * 366;
 

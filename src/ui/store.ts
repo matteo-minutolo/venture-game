@@ -999,7 +999,7 @@ function familyNewsOf(before: readonly FamilyAskNews[], notices: TickNotice[], t
   return fresh.length === 0 ? before : [...before.filter((b) => b.untilIso >= today.dateIso && !fresh.some((f) => f.kind === b.kind && f.person.id === b.person.id)), ...fresh];
 }
 
-const WORK_NEWS: TickNotice['kind'][] = ['postLost', 'applicationAnswered', 'overload', 'shortOfCash', 'failed', 'execLet', 'purchaseEnded', 'courseEnded', 'traitGained', 'lifeNews'];
+const WORK_NEWS: TickNotice['kind'][] = ['postLost', 'applicationAnswered', 'overload', 'shortOfCash', 'failed', 'execLet', 'purchaseEnded', 'courseEnded', 'traitGained', 'greatDay', 'lifeNews'];
 /** What the page of a company says more of than the notice, and that of the career nothing. */
 const ABOUT_COMPANY: WorkNews['kind'][] = ['shortOfCash', 'failed', 'execLet'];
 /** At most so many are told at once: the rest is in the news. */
@@ -1033,6 +1033,8 @@ function toldOf(notice: TickNotice): (WorkNews extends infer N ? N extends WorkN
       return [{ kind: 'course', end: notice.course, key: 'course' }];
     case 'traitGained':
       return [{ kind: 'trait', trait: notice.trait, why: notice.why, key: `trait ${notice.trait}` }];
+    // To have a card of its own at the head of the page of the family.
+    case 'greatDay':
     case 'lifeNews':
       return notice.rows.filter(isTold).map((news) => ({ kind: 'told', news, key: `told ${news.id}` }));
     default:

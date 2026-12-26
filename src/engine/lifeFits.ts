@@ -88,6 +88,8 @@ const isOfTheirs = (w: World, id: Id): boolean => once('theirs', id, () => {
   return relation !== null && relation !== 'parent';
 });
 
+/** The same but for what they are to the player by birth or marriage: how much there is between them of what they have lived. */
+export const feelsFor = (w: World, id: Id): number => thinksOf(w, id) - (seenOpinion(w, id)?.reasons.find(({ kind }) => kind === 'kin')?.value ?? 0);
 /** What they think of the player, as far as the player may know it: a card that comes must not tell a trait they have not discovered (R178). */
 export const thinksOf = (w: World, id: Id): number => once('thinks', id, () => seenOpinion(w, id)?.value ?? 0);
 const tieOf = (w: World, id: Id): Tie | null => once('tie', id, () => tieWith(w, id)?.tie ?? null);

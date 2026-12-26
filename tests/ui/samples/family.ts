@@ -27,11 +27,11 @@ export const FAMILY: FamilyView = {
   name: 'Bruni', courtship: null,
   spouse: {
     person: BRUNO, age: 41, sinceIso: '2031-06-14', closeness: 'cold', gestures: GESTURES, coldUntilIso: '2042-02-01',
-    separation: { grown: 400_000_00, settlement: 100_000_00, cash: 60_000_00, shares: [{ companyId: 20, companyName: 'Alfa', shares: 400, value: 40_000_00 }] },
+    separation: { grown: 400_000_00, settlement: 100_000_00, cash: 60_000_00, esteem: -30, shares: [{ companyId: 20, companyName: 'Alfa', shares: 400, value: 40_000_00 }] },
   },
   children: [
     {
-      person: LEO, age: 18, otherParent: UGO, words: ['handy'], traits: ['leale', 'metodico'],
+      person: LEO, age: 18, otherParent: UGO, words: ['handy'], traits: ['leale', 'metodico'], isHome: true, spouse: null, post: null,
       abilities: (['lead', 'finance', 'operations', 'commercial', 'product'] as const).map((ability) => ({ ability, range: { low: 1.5, high: 3.5 }, at: 2.5, upTo: 3.5, sureness: 'uncertain' })),
       upbringing: {
         school: 'state', sinceIso: '2037-09-01', fromIso: null, mayHaveMentor: false, mentor: LIA, studies: null, schools: [],
@@ -40,12 +40,12 @@ export const FAMILY: FamilyView = {
       },
     },
     {
-      person: NINA, age: 11, otherParent: BRUNO, words: ['sociable'], traits: ['generoso'], abilities: null,
+      person: NINA, age: 11, otherParent: BRUNO, words: ['sociable'], traits: ['generoso'], abilities: null, isHome: true, spouse: null, post: null,
       upbringing: { school: 'private', sinceIso: '2036-09-01', fromIso: null, mayHaveMentor: false, mentor: null, studies: null, schools: [{ school: 'state', costY: 0 }, { school: 'private', costY: 12_000_00 }, { school: 'abroad', costY: 45_000_00 }], studiesOffers: [], mentors: [] },
     },
-    { person: ZOE, age: 0, otherParent: null, words: [], traits: [], abilities: null, upbringing: { school: 'state', sinceIso: null, fromIso: null, mayHaveMentor: false, mentor: null, studies: null, schools: [], studiesOffers: [], mentors: [] } },
+    { person: ZOE, age: 0, otherParent: null, words: [], traits: [], abilities: null, isHome: true, spouse: null, post: null, upbringing: { school: 'state', sinceIso: null, fromIso: null, mayHaveMentor: false, mentor: null, studies: null, schools: [], studiesOffers: [], mentors: [] } },
   ],
-  child: { wants: true, block: null },
+  child: { wants: true, wishedIso: '2041-01-10', block: null },
   health: [
     { person: BRUNO, relation: 'spouse', conditions: [{ condition: 'serious', sinceIso: '2041-03-01', attention: 0, care: { level: 1, costsM: [0, 3_000_00, 15_000_00], buys: 'odds', attention: null }, rest: null }] },
     { person: person(900, 'Anna', 'Bruni', 'f'), relation: null, conditions: [
@@ -54,12 +54,12 @@ export const FAMILY: FamilyView = {
     ] },
   ],
   costs: { own: 4_000_00, spouse: 1_600_00, children: 2_700_00, schools: 1_000_00, care: 3_000_00, total: 12_300_00 },
-  asks: FAMILY_ASKS,
+  incomeM: 8_500_00, asks: FAMILY_ASKS, greatDays: [],
 };
 
 /** Alone, and courting somebody who has just proposed. */
 export const FAMILY_COURTING: FamilyView = {
-  ...FAMILY, spouse: null, children: [], child: { wants: false, block: 'notWed' }, health: [], costs: { own: 4_000_00, spouse: 0, children: 0, schools: 0, care: 0, total: 4_000_00 },
+  ...FAMILY, spouse: null, children: [], child: { wants: false, wishedIso: null, block: 'notWed' }, health: [], costs: { own: 4_000_00, spouse: 0, children: 0, schools: 0, care: 0, total: 4_000_00 },
   courtship: { person: BRUNO, age: 33, sinceIso: '2030-02-10', closeness: 'inLove', gestures: GESTURES, hasProposed: true, wedding: { cost: 25_000_00, answer: 'yes', block: null } },
   asks: [{ kind: 'proposal', person: BRUNO, sinceIso: '2030-12-01', untilIso: '2031-12-01' }],
 };

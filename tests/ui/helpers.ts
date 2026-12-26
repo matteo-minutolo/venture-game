@@ -154,7 +154,7 @@ export function personView(change: Partial<PersonView> = {}): PersonView {
       { year: 1983, kind: 'born', companyId: null, name: null },
       { year: 2026, kind: 'exec', companyId: 20, name: 'Alfa' },
     ],
-    traits: [], moreTraits: false, origin: null, opinion: null, gestures: [],
+    traits: [], moreTraits: false, origin: null, opinion: null, moments: [], gestures: [],
     ...change,
   };
 }

@@ -3,6 +3,7 @@
  * All of it by `hash01` from the seed, the id and the year: it takes neither a random number nor an id of the world. And how many of them are kept, and how long the dead are.
  */
 import { bearChild } from './children';
+import { greatDayOf } from './greatDays';
 import { beginWedding, endWedding, tellFamily } from './household';
 import { isMinor, isTold, kinOf, nearTheLine, relationOf, spouseOf, stepsFrom } from './kin';
 import { BIRTH_DRAW, MEETING_DRAW, NAME_DRAW } from './kinIds';
@@ -71,7 +72,9 @@ function isTooMuchToTell(w: World): boolean {
   return told >= w.pack.params.dynasty.noticesAYear;
 }
 const tell = (w: World, ...news: Parameters<typeof tellFamily<FamilyNews>>) => {
-  if (!isTooMuchToTell(w)) tellFamily(w, news[1], news[2], news[3], news[4]);
+  const [, kind, id, , otherId] = news, relation = relationOf(w, w.playerId!, id);
+  // The wedding of a child and the birth of a grandchild are never too much.
+  if (greatDayOf({ kind, data: { ...news[3], relation: relation ?? '' } }) !== null || !isTooMuchToTell(w)) tellFamily(w, kind, id, news[3], otherId);
 };
 
 function marry(w: World, id: Id): void {

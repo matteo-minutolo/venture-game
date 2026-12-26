@@ -73,14 +73,15 @@ const NEWS_KEYS: Record<NewsKind, { open: string[]; money: string[] }> = {
   // Of the family of the player: what each has is in `FamilyTold` (household.ts).
   courtshipEnded: { open: ['why'], money: [] },
   proposalReceived: { open: [], money: [] },
-  married: { open: ['by', 'otherId', 'other'], money: [] },
+  married: { open: ['by', 'relation', 'otherId', 'other'], money: [] },
   parted: { open: ['by', 'paid', 'shares', 'otherId', 'other'], money: [] },
   marriageCold: { open: [], money: [] },
-  childCame: { open: ['how', 'otherId', 'other'], money: [] },
+  childCame: { open: ['how', 'relation', 'otherId', 'other'], money: [] },
   cameOfAge: { open: [], money: [] },
   healthChanged: { open: ['condition', 'how', 'mine'], money: [] },
   relativeDied: { open: ['relation', 'age'], money: [] },
   studiesOver: { open: [], money: [] },
+  traitFormed: { open: ['trait', 'why', 'def', 'otherId', 'other'], money: [] },
   playerYear: { open: ['year', 'net', 'tax', 'bought', 'sold', 'forced'], money: [] },
 };
 

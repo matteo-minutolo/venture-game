@@ -2,7 +2,7 @@
 import type { SaveErrorCode } from '../engine/save';
 import type { Cents, Command, ExecArea, Id, LeaveHow, LostWhy, PlayerSetup, PostRef, PurchaseEnd, PurchaseWhy, RefusalWhy, TraitId, World } from '../engine/types';
 import type { GainWhy } from '../engine/traits';
-import type { CourseEnd, FamilyAskView, Header, RedView, LifePerson, NewsView, TraitMark } from '../engine/viewTypes';
+import type { CourseEnd, FamilyAskView, GreatDayView, Header, RedView, LifePerson, NewsView, TraitMark } from '../engine/viewTypes';
 import type { NewGameOptions } from '../engine/worldgen';
 
 /** Game days per real second; 'max' is as many as the machine can. */
@@ -150,6 +150,8 @@ export type TickNotice =
   | { kind: 'lifeNews'; rows: NewsView[] }
   /** Something of their family has come up today and waits for their choice; `stops`: as for `life`. What else has happened there is in `lifeNews`. */
   | { kind: 'family'; asks: FamilyAskView[]; stops: boolean }
+  /** What one remembers of a family: a death near the player, a wedding, a birth. Not in `lifeNews`; `stops`: as for `life`. `rows` are the same days as the news tell them. */
+  | { kind: 'greatDay'; days: GreatDayView[]; rows: NewsView[]; stops: boolean }
   | { kind: 'postLost'; posts: (PostAlert & { how: LeaveHow; why: LostWhy | null })[] }
   | { kind: 'applicationAnswered'; answers: AnswerAlert[] }
   | { kind: 'overload'; focus: number }

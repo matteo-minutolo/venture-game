@@ -291,7 +291,8 @@ describe('the head of a company', () => {
     w.day += 400;
     expect(succession(w, c, 'dismissed')).toBe(false);
     appointCeo(w, c, null, 'dismissed');
-    expect(newsOf(w, 'postLost').at(-1)!.data).toEqual({ kind: 'ceo', how: 'dismissed' });
+    // With what the character of the player has made of it.
+    expect(newsOf(w, 'postLost').at(-1)!.data).toEqual({ kind: 'ceo', how: 'dismissed', marks: expect.stringMatching(/^carismatico hurt fame \w+$/) });
     w.day += 30;
     expect(succession(w, c, 'resigned')).toBe(false);
     expect(applicationBlock(w, player, ceo(c))).toBe('cooldown');

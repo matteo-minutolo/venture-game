@@ -34,7 +34,7 @@ import { vacate } from './team';
 import { leverOf } from './traits';
 import { WORLD } from './types';
 import type {
-  Ability, Cents, CommandResult, Company, Day, ErrorCode, ExecArea, Id, LastingEffect, Setback, SetbackCommand, World,
+  Ability, Cents, CommandResult, Company, Day, ErrorCode, ExecArea, Id, LastingEffect, Setback, SetbackCommand, TraitId, World,
 } from './types';
 import { annualProfit } from './valuation';
 import { addWorkNews, newWorkId } from './workIds';
@@ -399,8 +399,12 @@ const restOf = (effects: readonly SetbackEffect[]): number => effects.reduce((su
 /** The least of that rest worth telling. */
 const LEAST_REST = 0.001;
 
-/** Which traits of the player have made more or less of how it ended, asked of the effects themselves; what it has done to the money goes first. */
-function spreadMarks(w: World, c: Company, always: readonly SetbackEffect[], endsAs: () => SetbackEffect[]): TraitMark[] {
+/**
+ * Which traits of the player have told on how it ended. First the one that has opened the choice they took, if it was only for who has it
+ * (`opened`): that is for the better if it ended well, and is not said twice. Then those that have made more or less of it, asked of the
+ * effects themselves; what it has done to the money goes first.
+ */
+function spreadMarks(w: World, c: Company, always: readonly SetbackEffect[], endsAs: () => SetbackEffect[], opened: TraitId | undefined, endsWell: boolean): TraitMark[] {
   const money = movedBy(w, () => moneyOf(w, c, [...always, ...endsAs()]));
   const rest = movedBy(w, () => restOf(endsAs())).filter(({ by }) => Math.abs(by) >= LEAST_REST);
   count(w, 'setbackCents', money);
@@ -408,6 +412,12 @@ function spreadMarks(w: World, c: Company, always: readonly SetbackEffect[], end
   const others = rest.filter(({ trait }) => !inMoney.some((one) => one.trait === trait));
   const marks = [...inMoney.map(({ trait, by }) => ({ trait, by, cents: Math.abs(by) })), ...others.map((one) => ({ ...one, cents: 0 }))]
     .map(({ trait, by, cents }): TraitMark => ({ trait, way: by > 0 ? 'helped' : 'hurt', what: 'setback', size: isMuchMoney(w, cents) ? 'much' : 'some', ...(cents > 0 && { cents }) }));
+  if (opened !== undefined) {
+    const way = endsWell ? 'helped' : 'hurt';
+    const same = marks.findIndex(({ trait }) => trait === opened);
+    const [before] = same === -1 ? [] : marks.splice(same, 1);
+    marks.unshift(before?.way === way ? before : { trait: opened, way, what: 'setback', size: 'some' });
+  }
   count(w, 'setback', marks.map(({ trait, way }) => ({ trait, by: way === 'helped' ? 1 : -1 })));
   return marks;
 }
@@ -428,9 +438,9 @@ function settle(
 ): void {
   const likely = chanceOf(w, c, def, option, deciderId);
   const endsWell = hash01(w.seed, c.id, SETBACK_DRAW, OUTCOME, openedDay, option) < likely;
-  const { always, good, bad } = def.options[option]!;
+  const { always, good, bad, trait: opened }: SetbackDef['options'][number] & { trait?: TraitId } = def.options[option]!;
   const endsAs = () => oneSum([...(endsWell ? good : bad), ...spreadOf(w, c, def.options[option]!, likely, endsWell, deciderId)]);
-  const marks = deciderId === w.playerId ? spreadMarks(w, c, always, endsAs) : [];
+  const marks = deciderId === w.playerId ? spreadMarks(w, c, always, endsAs, opened, endsWell) : [];
   const came = endsAs();
   const subject = subjectOf(w, c, def, openedDay);
   // Before what it does, which may take who hears of it out of the company.

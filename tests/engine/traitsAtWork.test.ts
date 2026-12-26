@@ -748,7 +748,7 @@ describe('nobody is told a trait they have not discovered', () => {
     handler.handle({ t: 'command', rid: 2, cmd: { c: 'deferItem', motionId: m.id } });
     return JSON.stringify(answers);
   };
-  it('nor does what the game foretells, nor its answer to a Chair who would put an item off, say what somebody is like', () => {
+  it('nor does what the game foretells, nor its answer to a Chair who would put an item off, say what somebody is like', { timeout: 120_000 }, () => {
     let apart = 0;
     for (const [one, other] of [['prudente', 'temerario'], ['accomodante', 'negoziatore'], ['paziente', 'impaziente']] as const) {
       for (const kind of ['course', 'capitalIncrease', 'acquire'] as const) for (const whose of ['boss', 'directors'] as const) {

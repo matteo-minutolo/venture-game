@@ -22,7 +22,7 @@ import { answerAll, fakeClient, giveSize, SmallWorker } from './helpers';
 /** The worker of the simulation, or the one that reads packs, as the address says. */
 class AnyWorker {
   constructor(url: URL) {
-    if (!String(url).includes('pack.worker')) return new SmallWorker() as unknown as AnyWorker;
+    if (!String(url).includes('pack.worker')) return new SmallWorker(url) as unknown as AnyWorker;
   }
   onmessage: ((e: { data: unknown }) => void) | null = null;
   private readonly handle = createPackHandler((data) => queueMicrotask(() => this.onmessage?.({ data })));

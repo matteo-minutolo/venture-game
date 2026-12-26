@@ -14,7 +14,7 @@ export type Day = number;
 export type Cents = number;
 
 /** The version of a saved world: raised when its shape changes, with a step for the saves of before (see save.ts). */
-export const SAVE_VERSION = 12;
+export const SAVE_VERSION = 13;
 
 /** Special accounts; the first free id is 10. */
 export const WORLD = 0, PUBLIC = 1, ESCROW = 2;
@@ -104,6 +104,67 @@ export interface Person {
   studied?: StudyDone[];
   /** What they have done that their posts do not tell, in the order it was written (kept by deeds.ts). */
   deeds?: Deed[];
+  /**
+   * Of who was born, or adopted, in the family: what they were born with for each ability, in the order of `ABILITIES`, before what studies
+   * and traits add. Written once, for their parents may be forgotten (children.ts).
+   */
+  gifts?: number[];
+  /** Whom they are married to today; the other has the same (kept by marriage.ts). */
+  wed?: Wedding;
+  /** Of who is not of age yet, or still studies at the expense of their parents (kept by schooling.ts). */
+  upbringing?: Upbringing;
+  /** What their health is like, where it is known: of the player and of who lives with them (kept by health.ts). */
+  ills?: Ill[];
+  /** Of a relative the player has put in a post too high for them: until when they learn faster there (kept by placing.ts). */
+  placed?: { companyId: Id; until: Day };
+}
+
+/** Of a marriage; what follows `day` only of that of the player. */
+export interface Wedding {
+  to: Id;
+  day: Day;
+  /** What the two were worth that day together, for all the player could tell: what grows from there is what a separation divides. */
+  jointWorth?: Cents;
+  /** 0..100, hidden: how close they are. */
+  warmth?: number;
+  /** The days, of this month and no older, on which the player has done something for the two of them. */
+  lately?: Day[];
+  /** Since when it has been so little that the other thinks of leaving, and has said so. */
+  coldSince?: Day;
+}
+
+/** Where a child of the player goes to school, dearest last. */
+export type SchoolId = 'state' | 'private' | 'abroad';
+export const SCHOOLS: readonly SchoolId[] = ['state', 'private', 'abroad'];
+
+export interface Upbringing {
+  school: SchoolId;
+  /** The first day in that school; of who is not of an age for one, the day it will begin. */
+  since: Day;
+  /** The player has chosen their name, or they came with one. */
+  named?: true;
+  /** Whoever teaches them what they do, from the age for it on. */
+  mentorId: Id | null;
+  /** Years spent so far in each kind of school, in the order of `SCHOOLS`. */
+  years: number[];
+  /** Since when a choice about their school, or about what to study once they are of age, waits for the player; without an answer they go on as they are. */
+  asks?: Day;
+  /** Of who is of age and studies: what for, and the day they finish. */
+  studies?: Schooling & { until: Day };
+}
+
+/** From the lightest; the last is always the last. */
+export type ConditionId = 'tired' | 'ailment' | 'mild' | 'serious' | 'lastStretch';
+export const CONDITIONS: readonly ConditionId[] = ['tired', 'ailment', 'mild', 'serious', 'lastStretch'];
+export type Care = 0 | 1 | 2;
+
+export interface Ill {
+  id: ConditionId;
+  since: Day;
+  /** The day it is decided how it ends, hidden; null for what stays, or lasts as long as its cause. How it ends is written nowhere. */
+  until: Day | null;
+  /** Ordinary care, specialists, the best there is. */
+  care: Care;
 }
 
 /**
@@ -123,7 +184,17 @@ export interface Kin {
   /** Everybody they have ever been married to, in order; who they are married to today is not said here. */
   partners: Id[];
   children: Id[];
+  /** Of the partners, those they have separated from and not married again; absent for none. */
+  former?: Id[];
 }
+
+/**
+ * What somebody is to somebody else; `former` is who they were married to and are no more. By marriage: the parents of who one is married to, who has married a child or a brother
+ * or sister, and the partner or the children that a parent or a partner has had with others. `ancestor` and `descendant` are further than two steps, `relative` anybody else who is kin.
+ */
+export type Relation =
+  | 'parent' | 'child' | 'spouse' | 'former' | 'sibling' | 'grandparent' | 'grandchild' | 'uncle' | 'nephew' | 'cousin'
+  | 'parentInLaw' | 'childInLaw' | 'siblingInLaw' | 'stepParent' | 'stepChild' | 'ancestor' | 'descendant' | 'relative';
 
 export interface CharacterOrigin {
   family: FamilyKind;
@@ -202,6 +273,10 @@ export interface Past {
   /** The face they had chosen or inherited; absent for the one they were born with. */
   look?: Look;
   deeds?: Deed[];
+  /** The courses they had finished: of whom the player was, and of nobody else (R181). */
+  studied?: StudyDone[];
+  /** `Kin.former`. */
+  formerIds?: Id[];
 }
 
 export type Tie = 'friend' | 'rival' | 'mentor' | 'pupil';
@@ -223,11 +298,15 @@ export type NoteKind =
   /** The other asked them to put an end to a quarrel, and they did. */
   | 'madePeace'
   /** Something that happened in their lives. */
-  | 'event';
+  | 'event'
+  /** Of who is of a family: the other has married one of theirs, or has left them; has gone against what they wanted for their life, or helped it. */
+  | 'marriedIn' | 'left' | 'wishDenied' | 'wishHelped'
+  /** Of who works in a company: the other has put a relative above them who was not up to it. */
+  | 'passedOver';
 
 export const NOTE_KINDS: readonly NoteKind[] = [
   'familyFriend', 'votedWith', 'votedAgainst', 'savedCompany', 'hired', 'dismissed', 'gaveShares', 'fairDeal', 'hardDeal', 'pushedOut', 'madeRich', 'lostMoney',
-  'keptWord', 'brokeWord', 'timeTogether', 'madePeace', 'event',
+  'keptWord', 'brokeWord', 'timeTogether', 'madePeace', 'event', 'marriedIn', 'left', 'wishDenied', 'wishHelped', 'passedOver',
 ];
 
 /**
@@ -722,8 +801,23 @@ export type NewsKind =
    * has become to them, or is no more, which marks their life while the rest passes; what came of something they asked.
    */
   | 'lifeSettled' | 'lifeClosed' | 'loanEnded' | 'tieChanged' | 'approached'
+  /**
+   * Of the family of the player, and told to nobody else: whom it is about is `personId`, who is the player only for their own health; whoever else there is in it is
+   * `data.otherId`, with their name in `data.other`, for they may be forgotten. Written by household.ts (`tellFamily`), which says what each has.
+   */
+  | FamilyNews
   /** Of the player alone: a course finished or left, which passes (`studied` keeps it); and a trait that life has given them, which marks it. */
   | 'courseEnded' | 'traitGained';
+
+/**
+ * Somebody the player was courting is no more so; has asked them to marry; a wedding; an end to a marriage; that the other thinks of leaving; a child born or adopted;
+ * one come of age; what a relative feels, or feels no more; a relative who has died.
+ */
+export type FamilyNews =
+  | 'courtshipEnded' | 'proposalReceived' | 'married' | 'parted' | 'marriageCold' | 'childCame' | 'cameOfAge' | 'healthChanged' | 'relativeDied';
+export const FAMILY_NEWS: readonly FamilyNews[] = [
+  'courtshipEnded', 'proposalReceived', 'married', 'parted', 'marriageCold', 'childCame', 'cameOfAge', 'healthChanged', 'relativeDied',
+];
 
 /** An entry of the event log (kept by news.ts). */
 export interface News {
@@ -963,7 +1057,46 @@ export interface PlayerState {
    * until one has.
    */
   traitYears?: { year: number; personId: Id; sums: Record<string, number> }[];
+  /** Whom they are courting: one at a time, and nobody while they are married (kept by marriage.ts). */
+  courtship: Courtship | null;
+  /** Since when they have wanted a child with who they are married to; absent if they do not. */
+  wantsChild?: Day;
+  /** By person, the day they separated from them, as long as it keeps the two from trying again. */
+  parted?: Record<Id, Day>;
+  /** Months above the limit of attention: how many in a row until now, and in their whole life (kept by health.ts). Absent until the first. */
+  strain?: { inARow: number; inAll: number };
 }
+
+export interface Courtship {
+  withId: Id;
+  since: Day;
+  /** 0..100, hidden, as `Wedding.warmth`. */
+  warmth: number;
+  lately: Day[];
+  /** The day the other has asked the player to marry them, if they have. */
+  proposed?: Day;
+}
+
+/** The family that is played, from who began it: made with the player, and there as long as the world is. */
+export interface Dynasty {
+  /** The family the first of them was of, and gives their name to it. */
+  familyId: Id;
+  founderId: Id;
+  /** Next id for who comes into the world for the family: a range of its own, which takes none of the world's (see kinIds.ts). */
+  nextKinId: Id;
+  /** Who has been played, the first first; the last is who is played now. */
+  heads: Head[];
+}
+
+export interface Head {
+  personId: Id;
+  from: Day;
+  /** Null for who is played now, though their game may be over. */
+  to: Day | null;
+  /** How they came to be: the first, or as the heir of who died or retired, or as somebody chosen where there was no heir. */
+  why: 'founded' | 'inherited' | 'retired' | 'chosen';
+}
+export const HEAD_WHYS: readonly Head['why'][] = ['founded', 'inherited', 'retired', 'chosen'];
 
 /** A larger world would take minutes for a day; those of the game are of 1, and the tests go up to 25. */
 export const MAX_SCALE = 100;
@@ -1035,6 +1168,8 @@ export interface World {
   setbacks: Record<Id, Setback>;
   /** By living person, what they think of others who are alive: never more than `MOST_BONDS` each; nobody who thinks nothing (kept by bonds.ts). */
   bonds: Record<Id, Bond[]>;
+  /** Null in a world without a player. */
+  dynasty: Dynasty | null;
   /** Who is real, in a world begun with a file of real names; absent in all the others. */
   identities?: Identities;
 }
@@ -1196,6 +1331,58 @@ export type GestureCommand = { c: 'approach'; personId: Id; how: GestureKind; ab
  */
 export type GestureBlock = 'askedLately' | 'enoughThisMonth' | 'hasMentor' | 'noQuarrel' | 'nothingToTeach' | 'noWay';
 
+/** Where one gets to know somebody. */
+export type MeetingPlace = 'friends' | 'work' | 'town' | 'charity';
+export const MEETING_PLACES: readonly MeetingPlace[] = ['friends', 'work', 'town', 'charity'];
+/** What the player may do for who they court, or are married to. */
+export type CourtGesture = 'evening' | 'trip' | 'present' | 'relatives';
+export const COURT_GESTURES: readonly CourtGesture[] = ['evening', 'trip', 'present', 'relatives'];
+
+/** What the player asks for their own heart (answered by marriage.ts). A cost is the one they were shown: `termsChanged` if it is another by now. */
+export type MarriageCommand =
+  /** Who was shown there: `quarter` is the first day of that of the offer (`PartnersView`), for another brings others. Takes them to court at once. */
+  | { c: 'meetSomebody'; place: MeetingPlace; quarter: Day; sex: 'm' | 'f'; index: number; cost: Cents }
+  | { c: 'court'; gesture: CourtGesture; cost: Cents }
+  | { c: 'endCourtship' }
+  /** Asks who they court, or says yes to who has asked. */
+  | { c: 'marry'; cost: Cents }
+  /** `shares`: of which companies, first to last, the shares go to the other if the cash is not enough. */
+  | { c: 'separate'; settlement: Cents; shares: Id[] };
+
+/** About the children of the player (answered by children.ts). */
+export type ChildCommand =
+  | { c: 'tryForChild'; on: boolean }
+  /** Of the children shown that year. */
+  | { c: 'adopt'; year: number; index: number; cost: Cents }
+  /** Of who has just been born, for as long as `ChildParams.nameDays`. */
+  | { c: 'nameChild'; personId: Id; firstName: string };
+
+/** About how they grow up (answered by schooling.ts). */
+export type SchoolingCommand =
+  | { c: 'chooseSchool'; personId: Id; school: SchoolId; costY: Cents }
+  /** Of who is about to come of age. */
+  | { c: 'chooseStudies'; personId: Id; level: SchoolLevel; field: Ability; cost: Cents }
+  | { c: 'chooseMentor'; personId: Id; mentorId: Id | null };
+
+/** Puts a grown relative in a post of a company where the player may name who has it (answered by placing.ts). */
+export type PlacingCommand = { c: 'putToWork'; personId: Id; post: PostRef; payM: Cents };
+
+/** How who lives with the player, or the player, is looked after when they are seriously ill (answered by health.ts). */
+export type HealthCommand = { c: 'chooseCare'; personId: Id; care: Care; costM: Cents };
+
+export type FamilyCommand = MarriageCommand | ChildCommand | SchoolingCommand | PlacingCommand | HealthCommand;
+
+/**
+ * Why the player may not do that now. Of a wedding, or before it: one of the two is married already; they are too close relatives; they are courting nobody, or somebody already; the other
+ * does not feel like it yet; they separated too little ago. Of children: they are not married to somebody they could have them with; they have as many as there may be. Of a relative: they are
+ * not of age; they are none, or not one the player decides for; they already have what is asked for them.
+ */
+export type FamilyBlock =
+  | 'alreadyWed' | 'closeKin' | 'courtsNobody' | 'courtsAlready' | 'notYet' | 'partedLately' | 'notWed' | 'onlyAdoption' | 'enoughChildren' | 'underAge' | 'notYours' | 'alreadySo';
+export const FAMILY_BLOCKS: readonly FamilyBlock[] = [
+  'alreadyWed', 'closeKin', 'courtsNobody', 'courtsAlready', 'notYet', 'partedLately', 'notWed', 'onlyAdoption', 'enoughChildren', 'underAge', 'notYours', 'alreadySo',
+];
+
 /** Once, in a game begun before characters: a face and some traits, which change nothing of what they can do (answered by creation.ts). */
 export type CharacterCommand = { c: 'chooseCharacter'; look: Look; traits: TraitId[] };
 
@@ -1230,7 +1417,8 @@ export type Command =
   | CharacterCommand
   | LifeCommand
   | GestureCommand
-  /** Whether time stops for what happens in their life. */
+  | FamilyCommand
+  /** Whether time stops for what happens in their life, their family included. */
   | { c: 'setLifePause'; on: boolean }
   | { c: 'setAutoPause'; on: boolean }
   | { c: 'setOfferPause'; on: boolean }
@@ -1266,6 +1454,7 @@ export type ErrorCode =
   | 'invalidCharacter' | 'alreadyChosen'
   | StudyBlock
   | GestureBlock
+  | FamilyBlock
   | AddMoneyBlock
   | PowerBlock;
 

@@ -17,6 +17,7 @@ import { isLogoShape } from './logoShape';
 import { isLook } from './looks';
 import { toFiveAbilities } from './migrations/abilities';
 import { toCharacters } from './migrations/character';
+import { toFamilies } from './migrations/family';
 import { toRelations } from './migrations/relations';
 import { toFounding } from './migrations/founding';
 import { toJobs } from './migrations/jobs';
@@ -238,6 +239,11 @@ export const migrations: Record<number, (raw: any) => any> = {
    * does until the player has chosen one (see `lifeEvents.ts`); in one of version 11, from the day it is opened.
    */
   11: toRelations,
+  /**
+   * 13: the player may marry, have children and fall ill, and is the first of a dynasty. In a game begun before, only their family and who marries into it follow the new
+   * rules, and as long as they do nothing it goes on as it would have (see `migrations/family.ts`).
+   */
+  12: toFamilies,
 };
 
 /**
@@ -371,6 +377,7 @@ const SHAPE: Record<Exclude<keyof World, 'identities'>, Kind> = {
   nextWorkId: 'integer',
   setbacks: 'record',
   bonds: 'record',
+  dynasty: 'recordOrNull',
 };
 
 const IS: Record<Kind, (x: unknown) => boolean> = {

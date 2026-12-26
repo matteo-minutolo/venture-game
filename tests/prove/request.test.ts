@@ -5,7 +5,7 @@ const read = (request: object, branch = 'prove/x') => readRequest(JSON.stringify
 const screen = (...seeds: number[]) => ({ screens: [{ plays: ['prices'], seeds }] });
 
 it('refuses the seeds kept for a final run, wherever they are asked for', () => {
-  for (const seed of [531, 560, 561, 590, 661, 690, 801, 830, 1001, 1030, 1031, 1060, 1101, 1130, 1131, 1160, 1161, 1190, 1191, 1220]) {
+  for (const seed of [531, 560, 561, 590, 661, 690, 801, 830, 1001, 1030, 1031, 1060, 1101, 1130, 1131, 1160, 1161, 1190, 1191, 1220, 1221, 1250, 1251, 1280, 1281, 1310, 1311, 1340, 1341, 1370, 1371, 1400, 1401, 1430, 1431, 1460]) {
     expect(() => read(screen(1, seed))).toThrow('kept for a final run');
     expect(() => read({ worlds: { seeds: [seed] } })).toThrow('kept for a final run');
     expect(() => read({ soak: { firstSeed: seed } })).toThrow('kept for a final run');

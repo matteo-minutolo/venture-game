@@ -93,7 +93,7 @@ function wealthOf(w: World, obs: Id, person: Person | Past): Pick<PersonView, 'w
 }
 
 /** In which order things of one day are told. */
-const IN_A_DAY: LifeKind[] = ['born', 'founded', 'foundedLed', 'bought', 'ceo', 'led', 'chair', 'director', 'exec', 'listed', 'fame', 'friend', 'rival', 'mentor', 'pupil', 'event', 'sold', 'soldOut', 'takenOver', 'bankrupt', 'closed', 'left', 'leftSeat', 'studied', 'trait', 'died'];
+const IN_A_DAY: LifeKind[] = ['born', 'founded', 'foundedLed', 'bought', 'ceo', 'led', 'chair', 'director', 'exec', 'listed', 'fame', 'friend', 'rival', 'mentor', 'pupil', 'event', 'wed', 'child', 'parted', 'ill', 'sold', 'soldOut', 'takenOver', 'bankrupt', 'closed', 'left', 'leftSeat', 'studied', 'trait', 'died'];
 
 interface Fact extends Pick<LifeLine, 'n' | 'post' | 'course' | 'trait' | 'cardId'> { day: Day; kind: LifeKind; companyId?: Id; name?: string; personId?: Id }
 

@@ -1,9 +1,14 @@
 /** People: generation, ageing, death and succession. */
+import { averageAbility } from './abilities';
 import { yearsBetween } from './calendar';
 import { companiesOf, transferShares } from './captable';
+import { setExtra } from './columns';
 import { initialFame } from './fame';
 import { freeFirstName } from './identities';
 import { balance, newId, transfer } from './ledger';
+import { ownsDeath } from './health';
+import { isTold, spendsAsPlayer } from './kin';
+import { isKinId, newKinId } from './kinIds';
 import { payLoansOf } from './lifeEvents';
 import { ramp } from './longRun';
 import { chance, hash01, pick, randInt, randNormal } from './rng';
@@ -85,6 +90,36 @@ export function createPerson(
   return person;
 }
 
+/** Who comes into the world for the family of the player, with all that they are already decided: nothing here is drawn. */
+export interface NewKin extends Pick<Person, 'firstName' | 'lastName' | 'sex' | 'birthDay' | 'look' | 'traits' | 'gifts' | 'kin'> {
+  /** Null for who has a family of their own that the world does not know. */
+  familyId: Id | null;
+}
+
+/**
+ * Adds to the world somebody born, adopted or met by the player: with an id of the range of the family (kinIds.ts), and without a draw or an id of the world, which goes on as
+ * it would have. They have nothing, and nobody has heard of them more than of anybody else.
+ */
+export function bringKin(w: World, { familyId, firstName, lastName, sex, birthDay, ...extras }: NewKin): Person {
+  const id = newKinId(w);
+  let family = familyId === null ? undefined : w.families[familyId];
+  if (familyId === null) {
+    family = { id: newKinId(w), name: lastName, memberIds: [] };
+    w.families[family.id] = family;
+  }
+  if (family === undefined) throw new Error(`unknown family ${familyId}`);
+  const { country, currency } = w.pack;
+  const person: Person = {
+    id, firstName, lastName, sex, birthDay, deathDay: null, familyId: family.id, country, currency, repIndustry: initialFame(w, id), repPublic: 0, isPlayer: false,
+    // Where abilities do not grow each has one for ever: as good as anybody.
+    ...(!w.pack.params.abilities.grows && { flat: averageAbility(w) }),
+  };
+  for (const key of ['look', 'traits', 'kin', 'gifts'] as const) if (extras[key] !== undefined) setExtra(person, key, extras[key]);
+  w.persons[id] = person;
+  family.memberIds.push(id);
+  return person;
+}
+
 /** Completed years; for the dead, the age they died at. */
 export function age(w: World, p: Pick<Person, 'birthDay' | 'deathDay'>): number {
   return yearsBetween(p.birthDay, p.deathDay ?? w.day);
@@ -103,7 +138,8 @@ function yearlyMortality(w: World, years: number): number {
 /**
  * Decides who dies this year and returns their ids, ascending. The caller
  * must then call `settleDeath` and `leaveAllPosts` for each. The player does not die. Their relatives have a draw of
- * their own: how many of them are left must not change who else dies.
+ * their own: how many of them are left must not change who else dies. So has whoever came into the world for the family of the player; of who comes from
+ * the world and whose death is for health.ts to decide, the draw is taken and thrown away.
  */
 export function stepPeopleYear(w: World): Id[] {
   const died: Id[] = [];
@@ -111,7 +147,8 @@ export function stepPeopleYear(w: World): Id[] {
   for (const p of persons) {
     if (p.deathDay !== null || p.isPlayer) continue;
     const probability = yearlyMortality(w, age(w, p));
-    if (isKin(w, p.id) ? hash01(w.seed, p.id, KIN_DRAW, DEATH, w.day) >= probability : !chance(w, probability)) continue;
+    const lives = isKinId(p.id) || isTold(w, p.id) ? hash01(w.seed, p.id, KIN_DRAW, DEATH, w.day) >= probability : !chance(w, probability);
+    if (lives || ownsDeath(w, p.id)) continue;
     p.deathDay = w.day;
     died.push(p.id);
   }
@@ -119,20 +156,9 @@ export function stepPeopleYear(w: World): Id[] {
 }
 
 /**
- * Whether somebody alive is of the family of the player, the player included: remembered
- * for ever, however far, and free to keep their money. For layer 4: today a family is a
- * name in common; whoever marries into it, and children who bear another name, are to be
- * found here too, and nowhere else.
- */
-export function isKin(w: World, personId: Id): boolean {
-  const player = w.playerId === null ? undefined : w.persons[w.playerId];
-  return player !== undefined && w.persons[personId]?.familyId === player.familyId;
-}
-
-/**
  * Each 1 January, once the first decades are over: what those with more than a comfortable
  * sum in cash spend of it, or leave in taxes. Never the player, who has a way of life, nor
- * their family.
+ * who shares it (`spendsAsPlayer`).
  */
 export function stepSpendingYear(w: World): void {
   const on = ramp(w);
@@ -140,7 +166,7 @@ export function stepSpendingYear(w: World): void {
   const { spendFrom, spendY } = w.pack.params.model.long.money;
   for (const key in w.persons) {
     const { id, deathDay, isPlayer } = w.persons[key]!;
-    if (deathDay !== null || isPlayer || isKin(w, id)) continue;
+    if (deathDay !== null || isPlayer || spendsAsPlayer(w, id)) continue;
     const spare = balance(w, id) - spendFrom;
     if (spare > 0) transfer(w, id, WORLD, Math.floor(on * spendY * spare), 'living');
   }

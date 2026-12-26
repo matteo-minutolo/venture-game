@@ -6,7 +6,7 @@
  * on; what their shares of ideas and seeds are said to be worth, which after a round is several times the
  * start and which nobody pays; and what those of companies that have really grown are worth.
  */
-import { characterView, checkInvariants, headerView, holdersOf, isKin, portfolioView } from '../../src/engine';
+import { characterView, checkInvariants, headerView, holdersOf, isInHand, portfolioView } from '../../src/engine';
 import { abilityOf } from '../../src/engine/abilities';
 import { syncBoard } from '../../src/engine/board';
 import { issueShares } from '../../src/engine/captable';
@@ -104,7 +104,7 @@ export interface FounderGame {
 interface Before { cash: Cents; total: number; holders: Map<Id, number>; grown: boolean; bySales: boolean; own: Cents; paying: ReadonlySet<Id> }
 
 const isTheirs = (w: World, me: Id, holderId: Id): boolean => {
-  if (w.persons[holderId] !== undefined) return isKin(w, holderId);
+  if (w.persons[holderId] !== undefined) return isInHand(w, holderId);
   const fund = w.funds[holderId];
   if (fund !== undefined) return fund.familyId !== null && fund.familyId === w.persons[me]!.familyId;
   const c = w.companies[holderId];

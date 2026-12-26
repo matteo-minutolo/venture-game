@@ -25,6 +25,7 @@ import { attentionOf } from '../../src/engine/roles';
 import { deserialize, migrations, SAVE_VERSION } from '../../src/engine/save';
 import { advanceDays } from '../../src/engine/tick';
 import type { World } from '../../src/engine/types';
+import { withFamilies } from './helpers';
 import { teamPayM } from '../../src/engine/valuation';
 import { TEAM_VERSION } from '../../src/engine/upgrade';
 
@@ -282,7 +283,7 @@ describe.each(fixtures)('%s', (name) => {
     const w = deserialize(read(name));
     expect(w.version).toBe(SAVE_VERSION);
     expect(checkInvariants(w)).toEqual([]);
-    const { team, fame, abilities, jobs, setbacks, founder, traits, creation, study, bonds, lifeEvents, ...before } = w.pack.params;
+    const { team, fame, abilities, jobs, setbacks, founder, traits, creation, study, bonds, lifeEvents, dynasty, marriage, children, upbringing, placing, health, ...before } = w.pack.params;
     expect(abilities).toEqual(ABILITIES_FOR_OLD_GAMES);
     // The day of opening is noted, for those already past the age of retirement (see below).
     expect(team).toEqual({
@@ -291,7 +292,7 @@ describe.each(fixtures)('%s', (name) => {
     expect(fame).toEqual({ ...FAME_FOR_OLD_GAMES, events: { ...FAME_FOR_OLD_GAMES.events, leftEarly: LEFT_EARLY_FOR_OLD_GAMES } });
     expect([jobs, setbacks, founder]).toEqual([JOBS_FOR_OLD_GAMES, SETBACK_RULES_FOR_OLD_GAMES, FOUNDER_FOR_OLD_GAMES]);
     expect({ traits, creation, study, catalogue: w.pack.traits }).toEqual(CHARACTER_FOR_OLD_GAMES);
-    expect({ bonds, lifeEvents }).toEqual(RELATIONS_FOR_OLD_GAMES);
+    expect({ bonds, lifeEvents, dynasty, marriage, children, upbringing, placing, health }).toEqual(withFamilies(RELATIONS_FOR_OLD_GAMES));
     expect(w.pack.lifeEvents).toEqual(LIFE_EVENTS_FOR_OLD_GAMES);
     // Model, knowledge and every other number it had: none has moved. One is written down
     // that was a rule of the engine until now: the reserve a dividend leaves (tested below).

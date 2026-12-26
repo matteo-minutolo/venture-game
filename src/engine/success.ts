@@ -7,7 +7,7 @@
 import { learn, raisePotential } from './abilities';
 import { addMonths } from './calendar';
 import { holdersOf } from './captable';
-import { isKin } from './people';
+import { isInHand } from './kin';
 import { playerEscrow } from './playerBooks';
 import { netWorth } from './rankings';
 import { directorsOf } from './roles';
@@ -110,7 +110,7 @@ export function isInOwnHands(w: World, personId: Id, holderId: Id, asked = new S
   asked.add(holderId);
   if (holderId === personId) return true;
   const isPlayer = personId === w.playerId;
-  if (w.persons[holderId] !== undefined) return isPlayer && isKin(w, holderId);
+  if (w.persons[holderId] !== undefined) return isPlayer && isInHand(w, holderId);
   const fund = w.funds[holderId];
   if (fund !== undefined) return fund.familyId !== null && fund.familyId === w.persons[personId]?.familyId;
   const c = w.companies[holderId];

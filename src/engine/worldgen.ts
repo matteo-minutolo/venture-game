@@ -88,6 +88,7 @@ function emptyWorld(pack: DataPack, seed: number, scale: number, day: Day, start
     nextWorkId: 1,
     setbacks: {},
     bonds: {},
+    dynasty: null,
   };
 }
 

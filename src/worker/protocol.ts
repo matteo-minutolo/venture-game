@@ -2,7 +2,7 @@
 import type { SaveErrorCode } from '../engine/save';
 import type { Cents, Command, ExecArea, Id, LeaveHow, LostWhy, PlayerSetup, PostRef, PurchaseEnd, PurchaseWhy, RefusalWhy, TraitId, World } from '../engine/types';
 import type { GainWhy } from '../engine/traits';
-import type { CourseEnd, Header, RedView, LifePerson, NewsView, TraitMark } from '../engine/viewTypes';
+import type { CourseEnd, FamilyAskView, Header, RedView, LifePerson, NewsView, TraitMark } from '../engine/viewTypes';
 import type { NewGameOptions } from '../engine/worldgen';
 
 /** Game days per real second; 'max' is as many as the machine can. */
@@ -148,6 +148,8 @@ export type TickNotice =
   | { kind: 'life'; cards: LifeAlert[]; stops: boolean }
   /** What has come of a choice, of one nobody made, of money lent and of something asked, as the news tell it. Never stops time; a tie made or ended is only in the news. */
   | { kind: 'lifeNews'; rows: NewsView[] }
+  /** Something of their family has come up today and waits for their choice; `stops`: as for `life`. What else has happened there is in `lifeNews`. */
+  | { kind: 'family'; asks: FamilyAskView[]; stops: boolean }
   | { kind: 'postLost'; posts: (PostAlert & { how: LeaveHow; why: LostWhy | null })[] }
   | { kind: 'applicationAnswered'; answers: AnswerAlert[] }
   | { kind: 'overload'; focus: number }

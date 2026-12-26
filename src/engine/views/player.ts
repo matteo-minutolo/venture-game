@@ -3,6 +3,7 @@ import { familyFriendsOf } from '../bonds';
 import { isoFromDay } from '../calendar';
 import { companiesOf, stake } from '../captable';
 import { characterToChoose } from '../creation';
+import { livingCostM } from '../household';
 import { isByIdea } from '../ideaWorth';
 import { FORCED_SALE_MONTHS } from '../insolvency';
 import { incomeM } from '../jobs';
@@ -13,6 +14,7 @@ import { mainPostOf, personRef, traitsKnown } from '../teamViews';
 import type { Estimate, Id, PlayerState, World } from '../types';
 import type { CharacterView, Header, OverviewView, PlayerWarning, PortfolioRow } from '../viewTypes';
 import { byItalian, heldFor, holdingValue, roundsAwaiting, roundViewsAwaiting, setbacksAwaiting, stateOf } from './common';
+import { familyAskViews } from './family';
 import { lifeAwaiting } from './life';
 import { motionsAwaiting, motionView } from './motions';
 import { newsView } from './news';
@@ -45,15 +47,17 @@ export function headerView(w: World, obs: Id): Header {
   const pendingOfferIds = Object.values(stateOf(w, obs)?.jobOffers ?? {}).map(({ id }) => id);
   const pendingSetbackIds = setbacksAwaiting(w, obs).map(({ id }) => id);
   const pendingLifeIds = lifeAwaiting(w, obs).map(({ id }) => id);
+  const pendingFamily = familyAskViews(w, obs).length;
   const today = {
     dateIso: isoFromDay(w.day),
     day: w.day,
-    pendingDecisions: motionsAwaiting(w, obs).length + pendingRoundIds.length + pendingOfferIds.length + pendingSetbackIds.length + pendingLifeIds.length,
+    pendingDecisions: motionsAwaiting(w, obs).length + pendingRoundIds.length + pendingOfferIds.length + pendingSetbackIds.length + pendingLifeIds.length + pendingFamily,
     pendingRoundIds,
     pendingBidIds: obs === w.playerId ? [...w.attention.bidIds] : [],
     pendingOfferIds,
     pendingSetbackIds,
     pendingLifeIds,
+    pendingFamily,
     gameOver: w.player?.gameOver ?? false,
     ...(hasNewRules(w) && { newRules: true as const }),
   };
@@ -108,7 +112,7 @@ export function characterView(w: World, obs: Id): CharacterView | null {
     netWorth: knownNetWorth(w, obs),
     lifestyle,
     salaryM: net + (generic ?? 0),
-    livingM: w.pack.params.lifestyles[lifestyle],
+    livingM: livingCostM(w),
     lossCarry,
     taxPaidTotal,
     negativeMonths,

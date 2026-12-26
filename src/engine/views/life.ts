@@ -5,6 +5,7 @@ import { companiesOf, holdersOf } from '../captable';
 import { besidePlayer } from '../discovery';
 import { gesturesFor } from '../gestures';
 import type { LifeEffect } from '../lifeCatalogue';
+import { relationOf } from '../kin';
 import { balance } from '../ledger';
 import { lifeDefOf, lifeGoesOn, lifeRisk, moneyOf, openLifeCards, openOptions } from '../lifeEvents';
 import { age, personName } from '../people';
@@ -52,11 +53,18 @@ function optionView(w: World, card: LifeCard, option: number): LifeOptionView {
   };
 }
 
+/** What of the family of the player they are, which says more than a friendship; null for nobody of it. */
+function kinTieOf(w: World, me: Id, id: Id): LifeCardView['tie'] {
+  if (w.player!.courtship?.withId === id) return 'courted';
+  const relation = relationOf(w, me, id);
+  return relation === null || relation === 'former' ? null : relation === 'parent' || relation === 'child' || relation === 'spouse' ? relation : 'relative';
+}
+
 export function lifeCardViews(w: World, obs: Id): LifeCardView[] {
   return lifeAwaiting(w, obs).map((card) => ({
     id: card.id, defId: card.defId, theme: lifeDefOf(w, card)!.theme, prudent: lifeDefOf(w, card)!.prudent,
     person: card.personId === null ? null : lifePerson(w, card.personId),
-    tie: card.personId === null ? null : tieWith(w, card.personId)?.tie ?? (w.persons[obs]!.kin?.parents.includes(card.personId) ? 'parent' : null),
+    tie: card.personId === null ? null : kinTieOf(w, obs, card.personId) ?? tieWith(w, card.personId)?.tie ?? null,
     company: card.companyId === null ? null : { id: card.companyId, name: nameOf(w, card.companyId) ?? '' },
     openedIso: isoFromDay(card.openedDay), deadlineIso: isoFromDay(card.deadlineDay), daysLeft: Math.max(0, card.deadlineDay - w.day),
     options: openOptions(w, card).map((option) => optionView(w, card, option)),

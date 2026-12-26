@@ -8,13 +8,15 @@
 import { closeBondsOf } from './bonds';
 import { meetThoseOf, mostImportant, postOf } from './careers';
 import { companiesOf, rememberFounder, stake } from './captable';
+import { namedByFamily } from './household';
 import { tidyIdentities } from './identities';
+import { isTold } from './kin';
 import { estimate, publicNetWorth } from './knowledge';
 import { balance, transfer } from './ledger';
 import { dropTombstone } from './lifecycle';
 import { forgetLifeOf, namedByLife } from './lifeEvents';
 import { foldPlayerNews } from './news';
-import { ESTATE_FOR_AN_HEIR, isKin } from './people';
+import { ESTATE_FOR_AN_HEIR } from './people';
 import { rolesOf } from './roles';
 import { WORLD } from './types';
 import type { Day, Estimate, Id, News, Past, PastPost, Tombstone, World } from './types';
@@ -44,7 +46,7 @@ export function reasonsToRemember(w: World, personId: Id): Why[] {
   if (person === undefined) return [];
   const why: Why[] = [];
   if (personId === w.playerId) why.push('player');
-  else if (isKin(w, personId)) why.push('kin');
+  else if (isTold(w, personId)) why.push('kin');
   if (w.player?.met[personId] !== undefined) why.push('met');
   if (postsUntilToday(w, personId).some(({ kind, major }) => major && (kind === 'ceo' || kind === 'chair'))) why.push('leader');
   if (companiesOf(w, personId).some((id) => w.companies[id]!.listed && stake(w, id, personId) * OWNER_PART >= 1)) why.push('owner');
@@ -63,7 +65,7 @@ function postsUntilToday(w: World, personId: Id): PastPost[] {
 
 /** Writes the short record of somebody who has died; to be called while they still hold what they held. */
 export function rememberDeath(w: World, personId: Id, wealth: Wealth, why: Why[], posts = postsUntilToday(w, personId)): Past {
-  const { id, firstName, lastName, sex, birthDay, deathDay, familyId, repIndustry, look, kin, deeds } = w.persons[personId]!;
+  const { id, firstName, lastName, sex, birthDay, deathDay, familyId, repIndustry, look, kin, deeds, studied } = w.persons[personId]!;
   if (deathDay === null) throw new Error(`person ${personId} is alive`);
   const past: Past = {
     id, firstName, lastName, sex, birthDay, deathDay, familyId,
@@ -71,6 +73,8 @@ export function rememberDeath(w: World, personId: Id, wealth: Wealth, why: Why[]
     posts: mostImportant(posts), wealth, fame: Math.round(repIndustry * 100) / 100, why,
     ...(look !== undefined && { look }),
     ...(deeds !== undefined && { deeds }),
+    ...(studied !== undefined && { studied }),
+    ...(kin?.former !== undefined && { formerIds: [...kin.former] }),
   };
   w.past[id] = past;
   return past;
@@ -136,6 +140,7 @@ function namedPeople(w: World): Set<Id> {
   for (const { personId, data } of w.news) {
     name(personId);
     name(data.buyerId);
+    name(data.otherId);
   }
   for (const id of w.motionIds) {
     const { proposerId, payload, votes, backers } = w.motions[id]!;
@@ -155,7 +160,7 @@ function namedPeople(w: World): Set<Id> {
   }
   for (const { sellerId } of Object.values(w.player?.offers ?? {})) name(sellerId);
   for (const { buyerId } of Object.values(w.player?.bids ?? {})) name(buyerId);
-  for (const id of namedByLife(w).people) named.add(id);
+  for (const id of [...namedByLife(w).people, ...namedByFamily(w)]) named.add(id);
   return named;
 }
 
@@ -181,6 +186,19 @@ function forget(w: World, personId: Id): void {
   const family = w.families[familyId];
   if (family !== undefined && family.memberIds.includes(personId)) {
     family.memberIds = family.memberIds.filter((id) => id !== personId);
+  }
+}
+
+/**
+ * Lets go of those who have died today, on a day that is not the first of the year: what is left of them is their record (`rememberThoseWhoDied`), made now for who has none
+ * and is still named. To be called once they are buried.
+ */
+export function letGoOfDead(w: World, died: readonly Id[]): void {
+  if (died.length === 0) return;
+  const named = namedPeople(w);
+  for (const id of died) {
+    if (w.past[id] === undefined && named.has(id)) rememberDeath(w, id, null, []);
+    forget(w, id);
   }
 }
 
@@ -277,7 +295,7 @@ export function prunePeople(w: World): void {
     }
     const hasPart = person.isPlayer || w.roles[id] !== undefined || w.holdings[id] !== undefined
       || w.investorProfiles[id] !== undefined || open.has(id) || named.has(id) || w.careers[id] !== undefined
-      || w.player?.met[id] !== undefined || person.repIndustry >= FAMOUS || balance(w, id) >= ESTATE_FOR_AN_HEIR || isKin(w, id);
+      || w.player?.met[id] !== undefined || person.repIndustry >= FAMOUS || balance(w, id) >= ESTATE_FOR_AN_HEIR || isTold(w, id);
     if (!hasPart) idle.push(id);
   }
   const extra = idle.length - Math.ceil(IDLE_PER_COMPANY * w.companyIds.length);

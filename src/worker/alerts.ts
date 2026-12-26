@@ -6,11 +6,12 @@ import { asksPlayer } from '../engine/governance';
 import { redView } from '../engine/views/red';
 import { isOfPerson, readMarks } from '../engine/marks';
 import { focusOf, pausesForOffers } from '../engine/roles';
+import { FAMILY_NEWS } from '../engine/types';
 import type { Id, News, NewsKind, Round, World } from '../engine/types';
 import { companyOf } from '../engine/util';
-import { lifeAwaiting, REMINDER_DAYS, roundsAwaiting, setbacksAwaiting } from '../engine/views';
+import { familyAskViews, lifeAwaiting, REMINDER_DAYS, roundsAwaiting, setbacksAwaiting } from '../engine/views';
 import { lifePerson, newsItem } from '../engine/views/news';
-import type { CourseEnd, NewsView, TraitMark } from '../engine/viewTypes';
+import type { CourseEnd, FamilyAskView, NewsView, TraitMark } from '../engine/viewTypes';
 import type { AnswerAlert, CourseAlert, ExecLetAlert, FailedAlert, LifeAlert, OfferAlert, PostAlert, PurchaseAlert, RoundAlert, SeatAlert, SetbackAlert, TickNotice } from './protocol';
 
 
@@ -72,7 +73,7 @@ export const focusOfPlayer = (w: World): number => (w.playerId === null ? 1 : fo
 const nameOf = (w: World, companyId: Id): string => w.companies[companyId]?.name ?? w.tombstones[companyId]?.name ?? '';
 
 /** What is told of the life of the player on the day itself: a tie is only in the news. */
-const LIFE_NEWS: readonly NewsKind[] = ['lifeSettled', 'lifeClosed', 'loanEnded', 'approached'];
+const LIFE_NEWS: readonly NewsKind[] = ['lifeSettled', 'lifeClosed', 'loanEnded', 'approached', ...FAMILY_NEWS];
 
 /** What a day has brought to the working life of the player, and to the rest of it, one list for each notice. */
 interface Work {
@@ -88,6 +89,7 @@ interface Work {
   traits: TraitGained[];
   cards: LifeAlert[];
   life: NewsView[];
+  family: FamilyAskView[];
   /** See `focusOfPlayer`. */
   focus: number;
 }
@@ -110,7 +112,7 @@ function inRed(w: World, companyId: Id): Pick<CompanyAlert, 'red'> {
  * left by choice, which is no news to them.
  */
 export function workToday(w: World): Work {
-  const work: Work = { offers: [], setbacks: [], posts: [], answers: [], companies: [], failed: [], people: [], purchases: [], courses: [], traits: [], cards: [], life: [], focus: focusOfPlayer(w) };
+  const work: Work = { offers: [], setbacks: [], posts: [], answers: [], companies: [], failed: [], people: [], purchases: [], courses: [], traits: [], cards: [], life: [], family: [], focus: focusOfPlayer(w) };
   const { player, day } = w;
   if (!player) return work;
   for (const { id, companyId, kind, area, openedDay } of Object.values(player.jobOffers)) {
@@ -123,6 +125,7 @@ export function workToday(w: World): Work {
     if (openedDay !== day) continue;
     work.cards.push({ cardId: id, defId, person: personId === null ? null : lifePerson(w, personId), companyName: companyId === null ? null : nameOf(w, companyId) });
   }
+  work.family = familyAskViews(w, w.playerId!).filter(({ sinceIso }) => sinceIso === isoFromDay(day));
   for (let i = w.news.length - 1; i >= 0 && w.news[i]!.day === day; i--) {
     const { kind, companyId, data } = w.news[i]!;
     if (LIFE_NEWS.includes(kind)) {
@@ -171,12 +174,13 @@ export function workToday(w: World): Work {
 
 /** The overload is told once, on the day they come to have too much to do, and not each time it gets worse. */
 function workNotices(
-  w: World, { offers, setbacks, posts, answers, companies, failed, people, purchases, courses, traits, cards, life, focus }: Work, focusBefore: number,
+  w: World, { offers, setbacks, posts, answers, companies, failed, people, purchases, courses, traits, cards, life, family, focus }: Work, focusBefore: number,
 ): TickNotice[] {
   const notices: TickNotice[] = [];
   if (offers.length > 0) notices.push({ kind: 'jobOffer', offers, stops: pausesForOffers(w) });
   if (setbacks.length > 0) notices.push({ kind: 'setback', setbacks });
   if (cards.length > 0) notices.push({ kind: 'life', cards, stops: w.settings.pauseOnLife ?? true });
+  if (family.length > 0) notices.push({ kind: 'family', asks: family, stops: w.settings.pauseOnLife ?? true });
   if (life.length > 0) notices.push({ kind: 'lifeNews', rows: life });
   if (posts.length > 0) notices.push({ kind: 'postLost', posts });
   if (answers.length > 0) notices.push({ kind: 'applicationAnswered', answers });
@@ -202,7 +206,7 @@ export function workAfterCommand(w: World, before: Work): TickNotice[] {
     answers: fresh(now.answers, before.answers), companies: fresh(now.companies, before.companies),
     failed: fresh(now.failed, before.failed), people: fresh(now.people, before.people), purchases: fresh(now.purchases, before.purchases),
     courses: fresh(now.courses, before.courses), traits: fresh(now.traits, before.traits),
-    cards: fresh(now.cards, before.cards), life: fresh(now.life, before.life), focus: now.focus,
+    cards: fresh(now.cards, before.cards), life: fresh(now.life, before.life), family: fresh(now.family, before.family), focus: now.focus,
   }, before.focus);
 }
 
@@ -249,6 +253,6 @@ export function alertsOf(w: World, focusBefore = focusOfPlayer(w)): { stops: boo
   notices.push(...work);
   const asks = bids.length > 0 || work.some(stopsTime);
   const stops = hasDecision || opened.some((r) => counts(r.companyId)) || (autoPauseOnDecision && asks)
-    || work.some((n) => (n.kind === 'jobOffer' || n.kind === 'life') && n.stops);
+    || work.some((n) => (n.kind === 'jobOffer' || n.kind === 'life' || n.kind === 'family') && n.stops);
   return { stops, notices };
 }

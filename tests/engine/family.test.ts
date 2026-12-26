@@ -6,7 +6,8 @@ import { fameStars } from '../../src/engine/fame';
 import { checkInvariants } from '../../src/engine/invariants';
 import { balance, totalCash } from '../../src/engine/ledger';
 import { GENES, isLook, lookOf, readLook } from '../../src/engine/looks';
-import { age, isKin, whoIs } from '../../src/engine/people';
+import { isInHand, isTold, spendsAsPlayer } from '../../src/engine/kin';
+import { age, whoIs } from '../../src/engine/people';
 import { addPlayer } from '../../src/engine/player';
 import { rolesOf } from '../../src/engine/roles';
 import { deserialize, serialize } from '../../src/engine/save';
@@ -35,7 +36,7 @@ describe('the parents', () => {
       expect(one).toMatchObject({ lastName: 'Bruni', familyId: me.familyId, look: expect.any(String) as string });
       expect((one as Person).kin).toEqual({ parents: [], partners: [other.id], children: [me.id] });
       expect(fameStars((one as Person).repIndustry)).toBe(1.5);
-      expect(isKin(w, one.id)).toBe(true);
+      expect([isTold(w, one.id), isInHand(w, one.id), spendsAsPlayer(w, one.id)]).toEqual([true, true, true]);
     }
     expect(personView(w, me.id, me.id)!.family.relatives.map(({ id, tie }) => [id, tie]).sort()).toEqual([[mother.id, 'parent'], [father.id, 'parent']]);
     expect(personView(w, me.id, father.id)!.family.relatives).toContainEqual(expect.objectContaining({ id: me.id, tie: 'child' }));

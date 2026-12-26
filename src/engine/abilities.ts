@@ -122,6 +122,8 @@ function bornWith(w: World, person: Person, origin: Origin, index: number): numb
   const ability = ABILITIES[index]!;
   const common = birth.mean + schoolPart(abilities, origin, ability) + birth.sdFamily * familyPart(w, person);
   const own = person.isPlayer ? player.talent : 0;
+  // What they were born with is written: it has what comes from their parents in it, and what is only theirs.
+  if (person.gifts !== undefined) return withinRange(abilities, person.gifts[index]! + schoolPart(abilities, origin, ability) + addedTo(w, person, index));
   if (!makesAbilities(w, person)) {
     const drawn = person.isPlayer ? 0 : birth.sdEach * normalOf(w, person.id, ABILITY_DRAW, index);
     return withinRange(abilities, common + own + drawn + (ability === origin.inclination ? birth.inclination : 0));

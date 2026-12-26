@@ -19,6 +19,7 @@ const ADDED: Record<number, { world: string[]; player: string[] }> = {
   10: { world: [], player: ['worked'] },
   11: { world: ['bonds'], player: ['knownTraits'] },
   12: { world: [], player: ['lifeCards', 'lifeSince', 'lifeLast', 'favours', 'lifeLoans', 'lifeBusy'] },
+  13: { world: ['dynasty'], player: ['courtship', 'wantsChild', 'parted', 'strain'] },
 };
 
 /**
@@ -48,6 +49,7 @@ export const fingerprintOf9 = (w: World): string => fingerprintOf(9, w);
 export const fingerprintOf10 = (w: World): string => fingerprintOf(10, w);
 
 export const fingerprintOf11 = (w: World): string => fingerprintOf(11, w);
+export const fingerprintOf12 = (w: World): string => fingerprintOf(12, w);
 
 /** What the player does on the nth day; the answers are part of what is compared. */
 function movesOf(w: World, n: number): Command[] {

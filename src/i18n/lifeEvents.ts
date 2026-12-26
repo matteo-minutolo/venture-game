@@ -92,6 +92,7 @@ export const lifeCard = {
   themes: { friends: 'Amici', work: 'Lavoro', rivals: 'Rivali', teachers: 'Chi insegna e chi impara', home: 'Casa', money: 'Soldi', leisure: 'Tempo libero' } satisfies Record<LifeTheme, string>,
   /** Under the name of who it is about. */
   parent: { m: 'tuo padre', f: 'tua madre' },
+  courted: { m: 'vi frequentate', f: 'vi frequentate' }, spouse: { m: 'tuo marito', f: 'tua moglie' }, child: { m: 'tuo figlio', f: 'tua figlia' }, relative: { m: 'tuo parente', f: 'tua parente' },
   about: 'Riguarda te',
   options: 'Che cosa puoi fare',
   /** For a card without words of its own. */

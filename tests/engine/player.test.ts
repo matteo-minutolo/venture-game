@@ -127,9 +127,12 @@ describe('a world without a player', () => {
     // Nor does the world read yet what came with characters, and nobody in it has anything in mind of anybody.
     expect(w.bonds).toEqual({});
     delete (w as Partial<World>).bonds;
+    // Nor is there a family where nobody plays.
+    expect(w.dynasty).toBeNull();
+    delete (w as Partial<World>).dynasty;
     delete (w.pack as Partial<World['pack']>).traits;
     delete (w.pack as Partial<World['pack']>).lifeEvents;
-    for (const part of ['traits', 'creation', 'study', 'bonds', 'lifeEvents'] as const) delete (w.pack.params as Partial<World['pack']['params']>)[part];
+    for (const part of ['traits', 'creation', 'study', 'bonds', 'lifeEvents', 'dynasty', 'marriage', 'children', 'upbringing', 'placing', 'health'] as const) delete (w.pack.params as Partial<World['pack']['params']>)[part];
     expect(createHash('sha256').update(JSON.stringify(w, withoutLastPosts)).digest('hex')).toBe(hash);
   });
 });

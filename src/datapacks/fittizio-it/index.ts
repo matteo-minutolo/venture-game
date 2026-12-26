@@ -3,6 +3,7 @@
  * (engine) before use.
  */
 import character from './creation.json';
+import family from './family.json';
 import founder from './founder.json';
 import lifeEvents from './lifeEvents.json';
 import lifeEventTexts from './lifeEventTexts.json';
@@ -31,14 +32,18 @@ export const rawFittizioItTraitTexts: unknown = traitTexts;
 /** What the life events say: `loadLifeCardTexts` (engine) checks them. */
 export const rawFittizioItLifeEventTexts: unknown = lifeEventTexts;
 
+/** The numbers of families, but for what they add to those of relations: what the new kinds of notes count for, and for how long. */
+const { notes, ...families } = family;
+const bonds = { ...relations.bonds, weights: { ...relations.bonds.weights, ...notes.weights }, years: { ...relations.bonds.years, ...notes.years } };
+
 export const rawFittizioIt = {
   id: 'fittizio-it',
   country: 'IT',
   currency: 'EUR',
   sectors,
   names,
-  // The numbers of who founds a company have a file of their own; so have those of characters and studies, and those of relations and of life events, provisional until they are tuned.
-  params: { ...params, founder, traits: traits.params, creation: character.creation, study: character.study, ...relations },
+  // The numbers of who founds a company have a file of their own; so have those of characters and studies, those of relations and of life events, and those of families, provisional until they are tuned.
+  params: { ...params, founder, traits: traits.params, creation: character.creation, study: character.study, ...relations, bonds, ...families },
   setbacks,
   traits: traits.catalogue,
   lifeEvents,

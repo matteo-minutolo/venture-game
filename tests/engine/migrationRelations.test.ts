@@ -13,7 +13,7 @@ import { deserialize, problemsInSave, SAVE_VERSION, SaveError, serialize } from 
 import { advanceDays } from '../../src/engine/tick';
 import { NOTE_KINDS } from '../../src/engine/types';
 import type { World } from '../../src/engine/types';
-import { addLife, NO_LIFE, smallWorld, withPlayer } from './helpers';
+import { addLife, NO_LIFE, smallWorld, withFamilies, withPlayer } from './helpers';
 import { characterMovesOf, fingerprintOf11, playOn } from './playOn';
 
 const folder = new URL('../fixtures/', import.meta.url);
@@ -34,7 +34,7 @@ describe.each(names)('%s', (name) => {
     expect(w.player).toMatchObject(NO_LIFE);
     expect(w.settings).not.toHaveProperty('pauseOnLife');
     // As long as the player of a game begun before characters has none, neither relations nor life count (R160).
-    expect(lifeGoesOn(w)).toBe(name === V11);
+    expect(lifeGoesOn(w)).toBe(Number(/^v(\d+)/.exec(name)![1]) >= 11);
     w.persons[w.playerId!]!.traits ??= ['schivo', 'avido'];
     addLife(w);
     advanceDays(w, 30);
@@ -51,13 +51,13 @@ describe(V11, () => {
     const w = deserialize(textOf(V11));
     const { pack: { params, ...pack }, version, player, ...others } = before;
     expect(version).toBe(11);
-    expect(Object.keys(w)).toEqual(Object.keys(before));
-    expect({ ...w, pack: null, version: null, player: null }).toEqual({ ...others, pack: null, version: null, player: null });
+    expect(Object.keys(w)).toEqual([...Object.keys(before), 'dynasty']);
+    expect({ ...w, pack: null, version: null, player: null }).toEqual({ ...others, pack: null, version: null, player: null, dynasty: w.dynasty });
     // Their living parents are now among those they have met: people have an opinion of them from here on.
     const parents = w.persons[w.playerId!]!.kin!.parents.filter((id) => w.persons[id] !== undefined);
     expect(parents.length).toBeGreaterThan(0);
     expect(w.player).toEqual({ ...player, ...NO_LIFE, met: { ...player.met, ...Object.fromEntries(parents.map((id) => [id, w.day])) } });
-    expect(w.pack).toEqual({ ...pack, params: { ...params, ...RELATIONS_FOR_OLD_GAMES }, lifeEvents: LIFE_EVENTS_FOR_OLD_GAMES });
+    expect(w.pack).toEqual({ ...pack, params: withFamilies({ ...params, ...RELATIONS_FOR_OLD_GAMES }), lifeEvents: LIFE_EVENTS_FOR_OLD_GAMES });
     expect(Object.keys(w.bonds).length).toBeGreaterThan(0);
   });
 
@@ -90,7 +90,8 @@ describe(V11, () => {
 it('gives old games the numbers and the cards of the pack as they were', () => {
   // While 3C is not published, the two go together: whoever changes relations.json or lifeEvents.json changes the copy too.
   const { lifeEvents, params } = loadDataPack(rawFittizioIt);
-  expect(RELATIONS_FOR_OLD_GAMES).toEqual({ bonds: params.bonds, lifeEvents: params.lifeEvents });
+  // But for the kinds of notes that came with families: version 13 gives them (see migrationFamily.test.ts).
+  expect(withFamilies(RELATIONS_FOR_OLD_GAMES)).toMatchObject({ bonds: params.bonds, lifeEvents: params.lifeEvents });
   expect(LIFE_EVENTS_FOR_OLD_GAMES).toEqual(lifeEvents);
 });
 

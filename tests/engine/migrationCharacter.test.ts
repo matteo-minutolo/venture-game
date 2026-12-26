@@ -20,7 +20,7 @@ import { advanceDays, buryDead } from '../../src/engine/tick';
 import type { Person, World } from '../../src/engine/types';
 import { personView } from '../../src/engine/views';
 import { createWorld } from '../../src/engine/worldgen';
-import { addCharacter, LOOK, mkPerson, NO_LIFE, PLAYER, smallWorld, withPlayer, withTraitChoices } from './helpers';
+import { addCharacter, LOOK, mkPerson, NO_LIFE, PLAYER, smallWorld, withFamilies, withPlayer, withTraitChoices } from './helpers';
 import { fingerprintOf10, founderMovesOf, playOn, withoutLives } from './playOn';
 
 const folder = new URL('../fixtures/', import.meta.url);
@@ -81,11 +81,11 @@ describe(V10, () => {
     const w = deserialize(textOf(V10));
     const { pack: { params, ...pack }, version, player, ...others } = before;
     expect(version).toBe(10);
-    expect(Object.keys(w)).toEqual([...Object.keys(before), 'bonds']);
-    expect(JSON.parse(JSON.stringify({ ...w, pack: null, version: null, player: null }, withoutLives))).toEqual({ ...others, pack: null, version: null, player: null, bonds: {} });
+    expect(Object.keys(w)).toEqual([...Object.keys(before), 'bonds', 'dynasty']);
+    expect(JSON.parse(JSON.stringify({ ...w, pack: null, version: null, player: null }, withoutLives))).toEqual({ ...others, pack: null, version: null, player: null, bonds: {}, dynasty: w.dynasty });
     expect(w.player).toEqual({ ...player, knownTraits: {}, ...NO_LIFE });
     const { catalogue: traits, ...numbers } = CHARACTER_FOR_OLD_GAMES;
-    expect(w.pack).toEqual({ ...pack, params: { ...params, ...numbers, ...RELATIONS_FOR_OLD_GAMES }, setbacks: withTraitChoices(pack.setbacks), traits, lifeEvents: LIFE_EVENTS_FOR_OLD_GAMES });
+    expect(w.pack).toEqual({ ...pack, params: withFamilies({ ...params, ...numbers, ...RELATIONS_FOR_OLD_GAMES }), setbacks: withTraitChoices(pack.setbacks), traits, lifeEvents: LIFE_EVENTS_FOR_OLD_GAMES });
     expect(Object.values(w.player!.founded!).map(({ id }) => w.companies[id]?.ceoId === w.playerId)).toEqual([true, false, false]);
   });
 

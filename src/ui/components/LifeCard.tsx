@@ -85,7 +85,7 @@ function Who({ card: { person, tie } }: { card: LifeCardView }) {
       <Likeness id={person.id} name={nameOf(person)} />
       <figcaption>
         <PersonLink id={person.id} name={nameOf(person)} className="life-name" />
-        {tie !== null && <span className={`life-tie tie-${tie}`}>{tie === 'parent' ? t.parent[person.sex] : tieWord(tie, person.sex)}</span>}
+        {tie !== null && <span className={`life-tie tie-${tie}`}>{tie === 'parent' || tie === 'courted' || tie === 'spouse' || tie === 'child' || tie === 'relative' ? t[tie][person.sex] : tieWord(tie, person.sex)}</span>}
       </figcaption>
     </figure>
   );

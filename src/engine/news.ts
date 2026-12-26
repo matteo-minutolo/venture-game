@@ -1,6 +1,7 @@
 /** The event log of the world. */
 import { dayFromIso, ymd } from './calendar';
 import { newId } from './ledger';
+import { FAMILY_NEWS } from './types';
 import type { Id, News, NewsKind, World } from './types';
 
 /** Entries not about the player that are kept. */
@@ -41,15 +42,17 @@ export function addNews(
 const WHOLE_YEARS = 10;
 /** What marks the life of a player, kept for ever: seats, exits, failures and listings. */
 const MILESTONES: readonly NewsKind[] = [
-  'seatChanged', 'acquired', 'ipo', 'bankrupt', 'liquidated', 'overtaken', 'playerYear', 'tieChanged',
+  'seatChanged', 'acquired', 'ipo', 'bankrupt', 'liquidated', 'overtaken', 'playerYear', 'tieChanged', 'married', 'parted', 'childCame', 'relativeDied',
 ];
 /**
  * What is about the player in person and is forgotten all the same after those years: who asks for posts all their life
  * has thousands of answers. Not the posts lost, which are part of that life.
  */
 const PASSING: readonly NewsKind[] = ['jobOffered', 'jobOfferClosed', 'applicationAnswered', 'shortOfCash', 'purchaseEnded', 'courseEnded'];
-/** Of the ties made and ended so long ago, as many as are kept: the latest. */
-const MOST_TIES = 100;
+/** Of their own health what was serious marks a life, and the rest passes. */
+const passes = ({ kind, data }: News): boolean => PASSING.includes(kind) || (kind === 'healthChanged' && data.condition !== 'serious' && data.condition !== 'lastStretch');
+/** Of the ties made and ended so long ago, and of what happened in the family, as many as are kept: the latest of each. */
+const MOST_TIES = 100, MOST_OF_FAMILY = 150;
 /** Keeps the ids of the yearly entries apart, by year and then company, and all of them from the other news that take none of the world's. */
 const YEAR_SPAN = 2 ** 31, YEAR_NEWS = 2 ** 52 + 2 ** 51;
 
@@ -62,7 +65,7 @@ function boughtWith({ kind, data }: News): number {
 /**
  * Each 1 January, of what is about the player and more than ten years old, only what
  * marked their life stays as it was: the first purchase of each company, seats, exits,
- * failures, posts lost, the latest ties. What they were offered or answered goes (`PASSING`); the rest becomes one entry a year for each company, dated the last day of the
+ * failures, posts lost, the latest ties, weddings, births and deaths in the family. What they were offered or answered goes (`PASSING`); the rest becomes one entry a year for each company, dated the last day of the
  * year: dividends and their tax, what else was bought, what was sold and what the game sold
  * for them. Nothing is counted twice. It takes no id of
  * the world.
@@ -87,7 +90,7 @@ export function foldPlayerNews(w: World): void {
     const isFirst = bought > 0 && !known.has(n.companyId!);
     if (isFirst) known.add(n.companyId!);
     // What stays whole is told once: it is in no sum.
-    if (isFirst || MILESTONES.includes(n.kind) || (n.personId === w.playerId && !PASSING.includes(n.kind))) {
+    if (isFirst || MILESTONES.includes(n.kind) || (n.personId === w.playerId && !passes(n))) {
       kept.push(n);
       continue;
     }
@@ -107,8 +110,10 @@ export function foldPlayerNews(w: World): void {
       if (amount > 0) entry.data[key] = Number(entry.data[key] ?? 0) + amount;
     }
   }
+  const isOfFamily = ({ kind }: News) => (FAMILY_NEWS as readonly NewsKind[]).includes(kind);
   let ties = kept.filter(({ kind }) => kind === 'tieChanged').length;
-  const told = kept.filter(({ kind }) => kind !== 'tieChanged' || ties-- <= MOST_TIES);
+  let ofFamily = kept.filter(isOfFamily).length;
+  const told = kept.filter((n) => (n.kind === 'tieChanged' ? ties-- <= MOST_TIES : !isOfFamily(n) || ofFamily-- <= MOST_OF_FAMILY));
   // Those of a day stay in the order they came in, the summaries of its year after them.
   const folded = [...told, ...years.values()].sort((a, b) => a.day - b.day);
   w.news.splice(0, end, ...folded);

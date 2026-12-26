@@ -15,6 +15,8 @@ import { runwayMonths } from './financials';
 import { endLean, foundedOf, keepPowers } from './founded';
 import { voidFormerCeoMotions } from './governance';
 import { heldForOffer, succession } from './jobs';
+import { isMinor } from './kin';
+import { isKinId } from './kinIds';
 import { abilityStars } from './knowledge';
 import { hiresAlone, keepsCourse } from './mandate';
 import { attach, movedBy, noted } from './marks';
@@ -64,7 +66,7 @@ function hasOperativePost(w: World, personId: Id): boolean {
 /** Whether the person could be offered a post: alive, run by the game, young enough and holding no operative post. */
 export function isOpenToPosts(w: World, personId: Id): boolean {
   const person = w.persons[personId];
-  if (person === undefined || person.deathDay !== null || personId === w.playerId) return false;
+  if (person === undefined || person.deathDay !== null || personId === w.playerId || isMinor(w, personId)) return false;
   return age(w, person) < w.pack.params.team.retireAge && !hasOperativePost(w, personId);
 }
 
@@ -94,7 +96,8 @@ export function leaveTalent(w: World, personId: Id): void {
 
 /** Whoever has left a post is open to another, unless the pool is full or they no longer could take one. */
 export function rejoinTalent(w: World, personId: Id): void {
-  if (!isOpenToPosts(w, personId) || placeInPool(w, personId) !== -1) return;
+  // Relatives of the player work where they are put, and are looked for by nobody; and the pool grows by the latest of the ids of the world.
+  if (isKinId(personId) || !isOpenToPosts(w, personId) || placeInPool(w, personId) !== -1) return;
   if (w.talent.length < POOL_ROOM * poolTarget(w)) insertAscending(w.talent, personId);
 }
 

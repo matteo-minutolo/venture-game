@@ -8,6 +8,8 @@ import { creationSchema, readyProblems, studySchema, traitParamsSchema, traitsSc
 import type { CreationParams, StudyParams, TraitDef, TraitParams, TraitTexts } from './characterPack';
 import { bondParamsSchema, lifeCardsSchema, lifeParamsSchema, lifeProblems } from './lifeCatalogue';
 import type { BondParams, LifeCardDef, LifeParams } from './lifeCatalogue';
+import { familyLifeSchemas } from './familyPack';
+import type { FamilyLifeParams } from './familyPack';
 import { DataPackError } from './packError';
 import { ABILITIES, SCHOOL_LEVELS } from './types';
 import type { Ability, Cents, Course, ExecArea, Fund, InvestorProfile, RoleKind, SchoolLevel, Schooling, SectorPhase, Stage, TraitId } from './types';
@@ -958,6 +960,13 @@ export interface Params {
   study: StudyParams;
   bonds: BondParams;
   lifeEvents: LifeParams;
+  // Of families: see familyPack.ts.
+  dynasty: FamilyLifeParams['dynasty'];
+  marriage: FamilyLifeParams['marriage'];
+  children: FamilyLifeParams['children'];
+  upbringing: FamilyLifeParams['upbringing'];
+  placing: FamilyLifeParams['placing'];
+  health: FamilyLifeParams['health'];
 }
 
 export interface DataPack {
@@ -1557,6 +1566,7 @@ const paramsSchema: z.ZodType<Params> = z.strictObject({
   study: studySchema,
   bonds: bondParamsSchema,
   lifeEvents: lifeParamsSchema,
+  ...familyLifeSchemas,
 });
 
 const packSchema: z.ZodType<DataPack> = z.strictObject({

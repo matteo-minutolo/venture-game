@@ -103,7 +103,7 @@ const PERSON_KEYS = [
  * the list they are, and so has a person whose abilities do not fit the text.
  */
 export const EXTRA_KEYS = [
-  'schooling', 'flat', 'abilities', 'raises', 'look', 'traits', 'kin', 'origin', 'study', 'studied', 'deeds',
+  'schooling', 'flat', 'abilities', 'raises', 'look', 'traits', 'kin', 'origin', 'study', 'studied', 'deeds', 'gifts', 'wed', 'upbringing', 'ills', 'placed',
 ] as const satisfies readonly (keyof Person)[];
 /**
  * Writes one of the fields that few people have, or takes it away: always through here once somebody is in the world, or the keys would be
@@ -136,7 +136,7 @@ const PAST_KEYS = [
 ] as const satisfies readonly (keyof Past)[];
 const RELATIVES = 3;
 /** What the few have, in the order in which the world has it: a new one goes at the end, and rows do not change. */
-const PAST_EXTRA_KEYS = ['look', 'deeds'] as const satisfies readonly (keyof Past)[];
+const PAST_EXTRA_KEYS = ['look', 'deeds', 'studied', 'formerIds'] as const satisfies readonly (keyof Past)[];
 
 /** What an ability is written in: ten-thousandths, as three figures in base 36. */
 const PARTS = 10_000;

@@ -10,6 +10,11 @@ import { salaryFor } from '../../src/engine/pay';
 import { seedRng } from '../../src/engine/rng';
 import { note } from '../../src/engine/bonds';
 import { bornLook } from '../../src/engine/looks';
+import { beginWedding, endWedding } from '../../src/engine/household';
+import { kinOf } from '../../src/engine/kin';
+import { FAMILIES_FOR_OLD_GAMES, NOTES_OF_FAMILIES } from '../../src/engine/migrations/family';
+import { bringKin } from '../../src/engine/people';
+import type { NewKin } from '../../src/engine/people';
 import { TRAIT_CHOICES_FOR_OLD_GAMES } from '../../src/engine/migrations/character';
 import { addRole } from '../../src/engine/roles';
 import { SAVE_VERSION } from '../../src/engine/save';
@@ -75,6 +80,7 @@ export function mkWorld(seed: number): World {
     nextWorkId: 1,
     setbacks: {},
     bonds: {},
+    dynasty: null,
   };
 }
 
@@ -445,7 +451,41 @@ export function addCharacter(w: World): { parent: Id } {
 }
 
 /** What a player has of all that before anything has happened. */
-export const NO_LIFE = { lifeCards: {}, lifeLast: {}, favours: {}, lifeLoans: {}, lifeBusy: [] };
+export const NO_LIFE = { lifeCards: {}, lifeLast: {}, favours: {}, lifeLoans: {}, lifeBusy: [], courtship: null };
+
+/** The parameters of an old game with those of families, as version 13 gives them (see migrations/family.ts). */
+export const withFamilies = <P extends { bonds: { weights: object; years: object } }>(params: P) => ({
+  ...params, ...FAMILIES_FOR_OLD_GAMES,
+  bonds: { ...params.bonds, weights: { ...params.bonds.weights, ...NOTES_OF_FAMILIES.weights }, years: { ...params.bonds.years, ...NOTES_OF_FAMILIES.years } },
+});
+
+/**
+ * The player has a family: somebody they have married, who has come into the world for it, and with whom they want another child; a daughter of eight at school, taught by
+ * nobody, and a son of nineteen, by somebody they are no more married to, who studies; and something of each of them is open.
+ */
+export function addFamily(w: World): { spouse: Id; former: Id; daughter: Id; son: Id } {
+  const me = w.persons[w.playerId!]!;
+  const years = (n: number) => w.day - Math.ceil(n * 365.2425) - 3;
+  const bring = (firstName: string, lastName: string, sex: 'm' | 'f', age: number, more: Partial<NewKin> = {}) =>
+    bringKin(w, { firstName, lastName, sex, birthDay: years(age), familyId: null, ...more }).id;
+  const former = bring('Ugo', 'Prati', 'm', 44, { look: bornLook(1, 5, 6) });
+  const spouse = bring('Bruno', 'Costa', 'm', 41, { look: bornLook(1, 2, 3), traits: ['leale'] });
+  beginWedding(w, me.id, former);
+  endWedding(w, me.id, 'parted');
+  beginWedding(w, me.id, spouse, { jointWorth: 90_000_00, warmth: 62 });
+  const child = (firstName: string, sex: 'm' | 'f', age: number, other: Id) => {
+    const id = bring(firstName, me.lastName, sex, age, { familyId: me.familyId, gifts: [0.5, 0.55, 0.45, 0.5, 0.6], traits: ['prudente'], kin: { parents: [me.id, other], partners: [], children: [] } });
+    for (const parent of [me.id, other]) setExtra(w.persons[parent]!, 'kin', { ...kinOf(w, parent), children: [...kinOf(w, parent).children, id] });
+    return id;
+  };
+  const [son, daughter] = [child('Leo', 'm', 19, former), child('Nina', 'f', 8, spouse)];
+  setExtra(w.persons[daughter]!, 'upbringing', { school: 'private', since: years(2), named: true, mentorId: null, years: [1, 1, 0], asks: w.day });
+  setExtra(w.persons[son]!, 'upbringing', { school: 'state', since: years(5), named: true, mentorId: null, years: [13, 0, 0], studies: { level: 'degree', field: 'finance', until: w.day + 900 } });
+  setExtra(w.persons[spouse]!, 'ills', [{ id: 'serious', since: w.day - 20, until: w.day + 400, care: 1 }]);
+  setExtra(me, 'ills', [{ id: 'ailment', since: w.day - 100, until: null, care: 0 }]);
+  Object.assign(w.player!, { wantsChild: w.day - 50, parted: { [former]: w.day - 700 }, strain: { inARow: 2, inAll: 9 } });
+  return { spouse, former, daughter, son };
+}
 
 /**
  * Something of each kind is open in the life of the player: a friend, of whom they asked something, a card about them, money lent to them, and

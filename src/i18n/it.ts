@@ -142,6 +142,15 @@ const newsTag: Record<NewsKind, string> = {
   loanEnded: 'Prestito',
   tieChanged: 'Persone',
   approached: 'Persone',
+  courtshipEnded: 'La tua vita',
+  proposalReceived: 'La tua vita',
+  married: 'Famiglia',
+  parted: 'Famiglia',
+  marriageCold: 'Famiglia',
+  childCame: 'Famiglia',
+  cameOfAge: 'Famiglia',
+  healthChanged: 'Salute',
+  relativeDied: 'Lutto',
 };
 
 /** `withAmount` is used only when the amount is known. */
@@ -215,6 +224,16 @@ const newsText: Record<NewsKind, { plain: string; withAmount?: string }> = {
   loanEnded: { plain: 'Un prestito che avevi fatto è finito.' },
   tieChanged: { plain: 'È cambiato il rapporto con una persona che conosci.' },
   approached: { plain: 'Hai chiesto qualcosa a una persona che conosci.' },
+  // The same, by `familyNewsText`.
+  courtshipEnded: { plain: 'Una storia è finita.' },
+  proposalReceived: { plain: 'Ti chiedono di sposarvi.' },
+  married: { plain: 'C’è stato un matrimonio in famiglia.' },
+  parted: { plain: 'C’è stata una separazione in famiglia.' },
+  marriageCold: { plain: 'Il tuo matrimonio è in crisi.' },
+  childCame: { plain: 'La famiglia cresce.' },
+  cameOfAge: { plain: 'In famiglia qualcuno ha diciotto anni.' },
+  healthChanged: { plain: 'In famiglia è cambiata la salute di qualcuno.' },
+  relativeDied: { plain: 'Hai perso un parente.' },
 };
 
 const column: Record<Exclude<CompanySort['by'], 'myStake'>, string> = {
@@ -487,6 +506,18 @@ const errors: Record<
   noQuarrel: 'Non c’è nessuna lite da chiudere con questa persona.',
   nothingToTeach: 'In questo campo non ha niente da insegnarti.',
   noWay: 'Nessuno di quelli che conosci può presentarti, oppure vi conoscete già.',
+  alreadyWed: 'Uno dei due è già sposato.',
+  closeKin: 'Siete parenti troppo stretti.',
+  courtsNobody: 'In questo momento non frequenti nessuno.',
+  courtsAlready: 'Frequenti già una persona.',
+  notYet: 'È ancora presto: prima passate altro tempo insieme.',
+  partedLately: 'Vi siete lasciati da poco: serve ancora tempo.',
+  notWed: 'Per farlo bisogna essere sposati.',
+  onlyAdoption: 'In questo momento non potete avere un figlio: potete adottarlo.',
+  enoughChildren: 'Hai già il massimo di figli piccoli.',
+  underAge: 'Non ha ancora diciotto anni.',
+  notYours: 'Questa scelta non spetta a te.',
+  alreadySo: 'È già così.',
   tooManyGames: 'Hai già 10 partite, il massimo. Elimina una partita per fare posto a un’altra.',
   openElsewhere: 'Questa partita è già aperta in un’altra scheda. Continua da lì, oppure chiudi quella scheda e riprova.',
 };

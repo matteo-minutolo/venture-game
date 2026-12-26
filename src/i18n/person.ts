@@ -28,6 +28,10 @@ const life: Record<LifeKind, string> = {
   rival: 'Comincia la rivalità con {name}',
   mentor: 'Impara il mestiere da {name}',
   pupil: 'Insegna il mestiere a {name}',
+  wed: 'Si sposa con {name}',
+  parted: 'Si separa da {name}',
+  child: 'Ha un figlio o una figlia: {name}',
+  ill: 'Affronta una malattia grave',
   died: 'Muore a {n} anni',
 };
 
@@ -57,6 +61,10 @@ const myLife: Record<LifeKind, string> = {
   rival: 'Comincia la rivalità con {name}',
   mentor: 'Impari il mestiere da {name}',
   pupil: 'Insegni il mestiere a {name}',
+  wed: 'Sposi {name}',
+  parted: 'Ti separi da {name}',
+  child: 'Diventi genitore di {name}',
+  ill: 'Affronti una malattia grave',
   died: 'Muori a {n} anni',
 };
 

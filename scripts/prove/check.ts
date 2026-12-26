@@ -105,7 +105,7 @@ const cut = (text: string, most: number) => (text.length <= most ? text : `${tex
 const tail = (text: string, most: number) => (text.length <= most ? text : `…\n${text.slice(-most)}`);
 
 interface VitestJson {
-  testResults: { name: string; status: string; message: string; assertionResults: { fullName: string; status: string; failureMessages: string[] }[] }[];
+  testResults: { name: string; status: string; message: string; assertionResults: { fullName: string; title: string; duration?: number; status: string; failureMessages: string[] }[] }[];
 }
 /** What vitest writes: tests that passed and were skipped by name, and those that failed. */
 export function readUnit(json: VitestJson, root: string): { passed: string[]; skipped: number; failures: Failure[] } {
@@ -114,7 +114,8 @@ export function readUnit(json: VitestJson, root: string): { passed: string[]; sk
   let skipped = 0;
   for (const { name, status, message, assertionResults } of json.testResults) {
     const file = plain(name, root);
-    for (const { fullName, status: how, failureMessages } of assertionResults) {
+    for (const { fullName, title, duration = 0, status: how, failureMessages } of assertionResults) {
+      if (duration > 700) console.log(`SLOW\t${file}\t${Math.round(duration)}\t${title}`);
       if (how === 'passed') passed.push(`${file}: ${fullName}`);
       else if (how !== 'failed') skipped += 1;
       else {

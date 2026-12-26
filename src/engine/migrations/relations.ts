@@ -70,7 +70,7 @@ export const RELATIONS_FOR_OLD_GAMES = {
     payTimes: 3,
     sums: { small: { part: 0.002, least: 5000, most: 200000 }, medium: { part: 0.01, least: 20000, most: 2000000 }, large: { part: 0.04, least: 100000, most: 10000000 } },
     asked: {
-      small: { months: 1, part: 0.03 }, medium: { months: 2, part: 0.05 }, large: { months: 5, part: 0.1 }, leastMonths: 0.5, loanPart: 0.5, worthMonths: 24,
+      small: { months: 1, part: 0.03 }, medium: { months: 2, part: 0.05 }, large: { months: 5, part: 0.1 }, leastMonths: 0.5, loanPart: 0.25, worthMonths: 24,
     },
   },
 };
@@ -1047,7 +1047,7 @@ export const LIFE_EVENTS_FOR_OLD_GAMES: readonly unknown[] = [
     who: ['friend'],
     age: [18, 120],
     theirAge: [18, 75],
-    needs: ['theyArePoorer', 'theyCouldNeed'],
+    needs: ['theyArePoorer', 'theyMayBorrow'],
     weight: 1,
     prudent: 0,
     options: [
@@ -1106,7 +1106,7 @@ export const LIFE_EVENTS_FOR_OLD_GAMES: readonly unknown[] = [
     age: [18, 120],
     opinion: [0, 100],
     theirAge: [22, 62],
-    needs: ['theyArePoorer', 'theyCouldNeed'],
+    needs: ['theyArePoorer', 'theyMayBorrow'],
     weight: 1,
     prudent: 0,
     options: [

@@ -48,13 +48,14 @@ export type LifeNeed =
   | 'neverTalked'
   /**
    * Of the other, by what everybody can tell: that they could be short of money (they lead no company but a young one or one in decline, are paid no more than a good
-   * way of life costs, and are worth little); that they are at the head of no grown company; that finance is not their trade.
+   * way of life costs, and are worth little); the same, or that they have just lost their post or lead a company that cannot pay its way, whatever they hold; that they
+   * are at the head of no grown company; that finance is not their trade.
    */
-  | 'theyCouldNeed' | 'theyAreNoHead' | 'theyAreNewToFinance'
+  | 'theyCouldNeed' | 'theyMayBorrow' | 'theyAreNoHead' | 'theyAreNewToFinance'
   /** Of the company in common: at least one more person has shares of it; of the one that the player leads, that it is more than an idea, and has somebody to sell to. */
   | 'thirdPartner' | 'hasCustomers';
 export const LIFE_NEEDS: readonly LifeNeed[] = [
-  'leads', 'team', 'post', 'noPost', 'livesSimply', 'notRich', 'holds', 'works', 'holdsOthers', 'rival', 'noMentor', 'noPupil', 'roomForTrait', 'tired', 'theyAreIdle', 'theyArePoorer', 'knownForYears', 'neverTalked', 'theyCouldNeed', 'theyAreNoHead', 'theyAreNewToFinance', 'thirdPartner', 'hasCustomers',
+  'leads', 'team', 'post', 'noPost', 'livesSimply', 'notRich', 'holds', 'works', 'holdsOthers', 'rival', 'noMentor', 'noPupil', 'roomForTrait', 'tired', 'theyAreIdle', 'theyArePoorer', 'knownForYears', 'neverTalked', 'theyCouldNeed', 'theyMayBorrow', 'theyAreNoHead', 'theyAreNewToFinance', 'thirdPartner', 'hasCustomers',
 ];
 
 /** A sum by how much it weighs on the player: a present; a holiday; what one thinks over for a week. */
@@ -375,7 +376,7 @@ export interface LifeParams {
   /**
    * What somebody asks for themself: so many months of what they earn, or of the usual way of life if that is more, and never more than this part of what the player
    * has. With less than `leastMonths` of it to give nobody asks. Whoever is worth more than `worthMonths` of it is not short of money. A loan is asked only by who has at hand so little that it is at
-   * least `loanPart` of it: the others would not need it.
+   * least `loanPart` of it, or by who has just lost their post or leads a company that cannot pay its way: the others would not need it.
    */
   asked: Record<LifeSum, { months: number; part: number }> & { leastMonths: number; loanPart: number; worthMonths: number };
 }

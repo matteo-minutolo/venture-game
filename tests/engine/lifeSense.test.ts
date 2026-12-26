@@ -10,7 +10,7 @@ import { fameStars } from '../../src/engine/fame';
 import { estimate, publicNetWorth } from '../../src/engine/knowledge';
 import { balance, transfer } from '../../src/engine/ledger';
 import { amountOf } from '../../src/engine/lifeEvents';
-import { subjectsOf, theirMonth } from '../../src/engine/lifeFits';
+import { isInStraits, subjectsOf, theirMonth } from '../../src/engine/lifeFits';
 import { operativePayM, salaryFor } from '../../src/engine/pay';
 import { age } from '../../src/engine/people';
 import { rolesOf } from '../../src/engine/roles';
@@ -22,7 +22,7 @@ import { PLAYER, smallWorld, withPlayer } from './helpers';
 const { lifeEvents: cards } = loadDataPack(rawFittizioIt);
 
 /** What everybody can tell of somebody. */
-interface Seen { age: number; heads: Company[]; pay: number; worth: number; posts: number; finance: boolean; fame: number; opinion: number }
+interface Seen { age: number; heads: Company[]; pay: number; worth: number; posts: number; finance: boolean; fame: number; opinion: number; inStraits: boolean }
 /** What there is in the scene. `player` as they are to themself: what they have and are paid. */
 interface Scene { them: Seen | null; player: { age: number; cash: number; pay: number; posts: number; works: boolean; ledIds: Id[]; heldIds: Id[] }; company: Company | null }
 
@@ -30,6 +30,8 @@ const GROWN = ['growth', 'mature'];
 const isHeadOfGrown = ({ heads }: Seen) => heads.some(({ stage, listed }) => listed || GROWN.includes(stage));
 /** Might ask for money, for work or for arms, and nobody would laugh. By what everybody thinks such posts pay: what they really are paid is told to few. */
 const mayNeed = (they: Seen) => !isHeadOfGrown(they) && they.pay <= 10_000_00 && they.worth <= 240_000_00;
+/** Who has just lost their post, or leads a company that cannot pay its way, may ask whatever they hold. */
+const mayBorrow = (they: Seen) => they.inStraits || mayNeed(they);
 const isYoung = ({ player }: Scene) => player.age <= 45 && player.cash < 200_000_00 && player.pay <= 6_000_00;
 
 type Rule = (scene: Scene & { them: Seen }) => boolean;
@@ -85,9 +87,9 @@ const SENSE: Record<string, Rule> = {
   primoAffitto: isYoung,
   piattiNelLavello: isYoung,
   tuttoBene: ({ player }) => player.posts === 0 && player.age <= 32 && player.cash < 2_000_000_00,
-  prestitoAmico: ({ them, player }) => mayNeed(them) && them.age <= 75 && them.worth < player.cash * 50,
+  prestitoAmico: ({ them, player }) => mayBorrow(them) && them.age <= 75 && them.worth < player.cash * 50,
   vecchioDebito: anybody,
-  garanziaInBanca: ({ them }) => mayNeed(them) && them.age >= 22 && them.age <= 62,
+  garanziaInBanca: ({ them }) => mayBorrow(them) && them.age >= 22 && them.age <= 62,
   piccoloFilm: ({ them }) => !isHeadOfGrown(them) && them.age <= 75,
   // Whoever has just inherited, and does not know what a share is, leads nothing and sits nowhere.
   quoteEreditate: ({ them }) => them.posts === 0,
@@ -155,7 +157,7 @@ function seenOf(w: World, id: Id): Seen {
     age: age(w, w.persons[id]!), posts: posts.length, worth: high,
     pay: posts.reduce((sum, { kind, area, companyId }) => (kind === 'ceo' || kind === 'cLevel' ? sum + salaryFor(w, w.companies[companyId]!, id, area ?? 'ceo') : sum), 0), fame: fameStars(w.persons[id]!.repIndustry), opinion: seenOpinion(w, id)?.value ?? 0,
     heads: posts.flatMap(({ kind, companyId }) => (kind === 'ceo' || kind === 'chair' ? [w.companies[companyId]!] : [])),
-    finance: posts.some(({ area }) => area === 'finance'),
+    finance: posts.some(({ area }) => area === 'finance'), inStraits: isInStraits(w, id),
   };
 }
 

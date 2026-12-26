@@ -55,8 +55,8 @@ interface Life { age: number; fame: number; who: LifeWho[]; opinions: [number, n
 const fits = (def: LifeCardDef, { age, fame, who, opinions, has }: Life) =>
   age >= def.age[0] && age <= def.age[1] && fame >= (def.fame ?? 1) && (def.who.length === 0 || def.who.some((one) => who.includes(one)))
   && (def.opinion === undefined || (def.opinion[0] <= opinions[1] && def.opinion[1] >= opinions[0])) && def.needs.every((need) => has.includes(need));
-const NEW: LifeNeed[] = ['theyCouldNeed', 'theyAreNoHead', 'theyAreNewToFinance', 'notRich', 'noPost', 'livesSimply', 'noMentor', 'noPupil', 'roomForTrait', 'neverTalked'];
-const KNOWN: LifeNeed[] = ['theyCouldNeed', 'theyAreNoHead', 'theyAreNewToFinance', 'theyAreIdle', 'theyArePoorer', 'knownForYears', 'roomForTrait', 'neverTalked'];
+const NEW: LifeNeed[] = ['theyCouldNeed', 'theyMayBorrow', 'theyAreNoHead', 'theyAreNewToFinance', 'notRich', 'noPost', 'livesSimply', 'noMentor', 'noPupil', 'roomForTrait', 'neverTalked'];
+const KNOWN: LifeNeed[] = ['theyCouldNeed', 'theyMayBorrow', 'theyAreNoHead', 'theyAreNewToFinance', 'theyAreIdle', 'theyArePoorer', 'knownForYears', 'roomForTrait', 'neverTalked'];
 const LIVES = {
   /** No friend yet, nobody who cannot stand them: whoever the family knows, a parent, and somebody better who likes them. */
   'the first day, at 22': { age: 22, fame: 1, who: ['contact', 'oldContact', 'parent', 'mentorToBe'], opinions: [-15, 40], has: NEW },

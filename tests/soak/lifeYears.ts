@@ -178,6 +178,8 @@ export function tellOfSums(name: string, games: readonly LifeGame[]): { needless
     console.log(`${name}, of who asks for a loan in need (${theirs.length}): at hand ${euros(middle(theirs.map(({ theirCash }) => theirCash)))}, all told ${euros(middle(theirs.map(({ theirAll }) => theirAll)))} (middle);`
       + ` the sum is less than ${100 * NEEDLESS}% of what they have at hand in ${percent(needless, theirs.length)}, more than all they have in ${percent(hopeless, theirs.length)}`);
   }
+  // Somebody in need who asks for a loan: rare, but each of the two should come to some.
+  for (const card of ['prestitoAmico', 'garanziaInBanca']) console.log(`${name}, ${card}, life by life: ${games.map(({ cards }) => cards.filter(({ defId }) => defId === card).length).join(' ')}`);
   const loans = games.flatMap((g) => g.loans);
   const total = (what: 'sum' | 'back') => loans.reduce((sum, one) => sum + one[what], 0);
   const ends = ['good', 'bad', 'short', 'died'].map((result) => `${result} ${loans.filter((one) => one.result === result).length}`).join(', ');

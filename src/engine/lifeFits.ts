@@ -236,6 +236,16 @@ const worthOf = (w: World, id: Id, atHand = false) => publicNetWorth(w, id, (com
   return atHand && !isGrown(c) && c.stage !== 'decline' ? { low: 0, high: 0, exact: false } : estimate(w, w.playerId!, c, 'valuation');
 }).value;
 
+/**
+ * Whether things have gone wrong for them of late: they lead a company that cannot pay its way, or lost their post less than a year ago and have none now, too
+ * young to have retired. Then money may be short whatever they hold (R195).
+ */
+export const isInStraits = (w: World, id: Id): boolean => once('straits', id, () => {
+  const work = workOf(w, id);
+  if (rolesOf(w, id).some(({ kind, companyId }) => kind === 'ceo' && (w.companies[companyId]?.distressMonths ?? 0) > 0)) return true;
+  return age(w, w.persons[id]!) < w.pack.params.team.retireAge && work.length > 0 && work.every(({ now }) => !now) && work.some(({ to }) => yearsBetween(to, w.day) < 1);
+});
+
 /** Whether they could be short of money, by their posts and by what they are worth. */
 const couldNeed = (w: World, id: Id): boolean => once('needs', id, () => {
   const month = theirMonth(w, id);
@@ -305,6 +315,8 @@ function isTrueOf(w: World, need: LifeNeed, { personId, companyId }: Subject): b
       return isPoorer(w, personId!);
     case 'theyCouldNeed':
       return couldNeed(w, personId!);
+    case 'theyMayBorrow':
+      return isInStraits(w, personId!) || couldNeed(w, personId!);
     case 'theyAreNoHead':
       return !isHead(w, personId!);
     case 'theyAreNewToFinance':
@@ -352,7 +364,7 @@ export function subjectsOf(w: World, def: LifeCardDef): Subject[] {
 }
 
 /** What changes from a day to the next, and makes no card false. */
-const PASSING: readonly LifeNeed[] = ['tired', 'theyArePoorer', 'theyCouldNeed', 'theyAreNewToFinance', 'livesSimply', 'notRich', 'knownForYears', 'neverTalked'];
+const PASSING: readonly LifeNeed[] = ['tired', 'theyArePoorer', 'theyCouldNeed', 'theyMayBorrow', 'theyAreNewToFinance', 'livesSimply', 'notRich', 'knownForYears', 'neverTalked'];
 
 /** Whether an open card still says the truth: they are to the player what they were, where they were, and it may still give what it promises. */
 export function isStillTrue(w: World, def: LifeCardDef, { personId, companyId }: Subject): boolean {

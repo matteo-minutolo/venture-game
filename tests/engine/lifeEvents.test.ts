@@ -298,8 +298,8 @@ describe('whom it may be about', () => {
     expect([who(w, 'contact'), strangers(w, 'leader')]).toEqual([[], []]);
   });
 
-  it('is not somebody who has twice as much at hand who asks for a loan (R188)', () => {
-    const asks = (theirs: number) => {
+  it('is not somebody who has much more at hand who asks for a loan, unless they have just lost their post or lead a company in trouble (R188, R195)', () => {
+    const asks = (theirs: number, arrange?: (w: World, friend: Id) => void) => {
       const w = withPlayer('large', { world: smallWorld(760, 0.02) });
       transfer(w, WORLD, w.playerId!, 10_000_000_00, 'seed');
       w.pack.lifeEvents = w.pack.lifeEvents.filter(({ id }) => id === 'prestitoAmico');
@@ -307,6 +307,7 @@ describe('whom it may be about', () => {
       bonds.setTie(w, friend, 'friend', 'card');
       // Nothing of the rest changes with what they have: the player cannot see it.
       transfer(w, WORLD, friend, theirs, 'seed');
+      arrange?.(w, friend);
       for (let day = 0; day < 200; day++) {
         w.day += 1;
         stepLifeDay(w);
@@ -317,7 +318,19 @@ describe('whom it may be about', () => {
     };
     const sum = asks(0)!;
     expect(sum).toBeGreaterThan(0);
-    expect([asks(Math.floor(1.9 * sum)), asks(Math.ceil(2.1 * sum))]).toEqual([sum, null]);
+    const most = sum / withPlayer('large').pack.params.lifeEvents.asked.loanPart;
+    expect([asks(Math.floor(0.95 * most)), asks(Math.ceil(1.05 * most))]).toEqual([sum, null]);
+    const left = (daysAgo: number) => (w: World, friend: Id) => {
+      const c = mkCompany(w);
+      w.careers[friend] = [{ companyId: c.id, companyName: c.name, kind: 'cLevel', area: 'finance', from: w.day - 2_000, to: w.day - daysAgo, major: true }];
+    };
+    const leads = (distressMonths: number) => (w: World, friend: Id) => {
+      const c = mkCompany(w, { stage: 'seed', distressMonths });
+      c.ceoId = friend;
+      w.roles[friend] = [{ personId: friend, companyId: c.id, kind: 'ceo', area: null, sinceDay: w.day - 100 }];
+    };
+    const rich = Math.ceil(3 * most);
+    expect([left(10), left(800), leads(2), leads(0)].map((arrange) => asks(rich, arrange) !== null)).toEqual([true, false, true, false]);
   });
 
   it('is not somebody rich who asks for money, nor somebody retired who looks for work; and the player lives simply because they must', () => {

@@ -12,7 +12,7 @@ import { bumpFame } from './fame';
 import type { Gone } from './jobs';
 import { balance, transfer } from './ledger';
 import type { LifeCardDef, LifeEffect, LifeMoney } from './lifeCatalogue';
-import { bestOf, inOneLook, isStillTrue, lessonBetween, strangers, subjectsOf, theirMonth, thinksOf } from './lifeFits';
+import { bestOf, inOneLook, isInStraits, isStillTrue, lessonBetween, strangers, subjectsOf, theirMonth, thinksOf } from './lifeFits';
 import type { Subject } from './lifeFits';
 import { DAYS_PER_MONTH } from './longRun';
 import { personName } from './people';
@@ -144,14 +144,14 @@ const moneyIn = (def: LifeCardDef): MoneyEffect[] => def.options.flatMap(({ alwa
 const mostOf = (w: World, def: LifeCardDef, cash: Cents): Cents =>
   Math.max(0, ...moneyIn(def).filter(({ asked }) => asked !== true).map((money) => amountOf(w, { cash }, money)));
 
-/** Whether what the player could give would be of some help to who asks; and money lent, a good part of what they have themself (`loanPart`). */
+/** Whether what the player could give would be of some help to who asks; and money lent, a good part of what they have themself (`loanPart`), unless they are in straits. */
 const isWorthAsking = (w: World, asked: readonly MoneyEffect[], cash: Cents, { personId }: Subject): boolean => {
   if (asked.length === 0) return true;
   const theirM = theirMonth(w, personId!);
   const { leastMonths, loanPart } = w.pack.params.lifeEvents.asked;
   return asked.every((money) => {
     const sum = amountOf(w, { cash, theirM }, money);
-    return sum >= leastMonths * theirM && (money.k !== 'loan' || sum >= loanPart * balance(w, personId!));
+    return sum >= leastMonths * theirM && (money.k !== 'loan' || sum >= loanPart * balance(w, personId!) || isInStraits(w, personId!));
   });
 };
 

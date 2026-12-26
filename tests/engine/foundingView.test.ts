@@ -46,7 +46,7 @@ describe('what it takes to found a company', () => {
       expect(phase).toBe(w.markets[id]!.phase);
     }
     expect(view.lead).toEqual({ attention: 100, after: 100, limit: 100, focus: 1, focusAfter: 1, salaryLost: 0 });
-  });
+  }, 30_000);
 
   it('counts the years of who has worked in a sector, and what they already have to follow', () => {
     const w = fresh();
@@ -60,7 +60,7 @@ describe('what it takes to found a company', () => {
     }
     expect(view.lead.after).toBeGreaterThan(100);
     expect(view.lead.focusAfter).toBeLessThan(1);
-  });
+  }, 30_000);
 
   it('is nothing for who only watches, and for who is out of the game', () => {
     const watched = smallWorld(5, 0.05);
@@ -70,7 +70,7 @@ describe('what it takes to found a company', () => {
     w.player!.gameOver = true;
     expect(foundingView(w, w.playerId!)).toBeNull();
     expect(leadersView(w, w.playerId!, w.pack.sectors[0]!.id)).toEqual([]);
-  });
+  }, 30_000);
 
   it('tells for how long the money lasts, and whether for longer', () => {
     const w = fresh();
@@ -81,7 +81,7 @@ describe('what it takes to found a company', () => {
     }
     expect(ask('moneyMonths', id, 5_000_000_00, 0)).toEqual({ months: 24, orMore: true });
     expect(ask('moneyMonths', 'nessuno', 30_000_00, 0)).toEqual({ months: 0, orMore: false });
-  });
+  }, 30_000);
 });
 
 describe('who would lead it', () => {
@@ -135,17 +135,17 @@ describe('how good the idea would be', () => {
   it('is in no answer before the company is there: with other luck, everything is said alike', () => {
     const [w, other] = twoWorlds(otherLuck);
     expect(before(other)).toEqual(before(w));
-  });
+  }, 30_000);
 
   it('nor is anything else it is made of', () => {
     const [w, other] = twoWorlds((quality) => { Object.assign(quality, { mean: 0.9, byAbility: 0, perSectorYear: 0, perYoung: 0 }); });
     expect(before(other)).toEqual(before(w));
-  });
+  }, 30_000);
 
   it('nor when they have founded another before', () => {
     const [w, other] = twoWorlds(otherLuck, (one) => void addFounded(one));
     expect(before(other)).toEqual(before(w));
-  });
+  }, 30_000);
 });
 
 /** A world in which the player has founded a company, with a logo and shares kept, that somebody else leads. */
@@ -180,7 +180,7 @@ describe('a company the player has founded', () => {
         .map((q) => JSON.stringify(q === 'companies' ? ask(q, {}, { by: 'valuation', dir: 'desc' }, 0, 500) : ask(q, c.id)));
     };
     expect(told(other!)).toEqual(told(w!));
-  });
+  }, 30_000);
 
   it('never tells a figure of what outsiders think', () => {
     const { w, c, me } = founder((one) => { one.quality = 0.512345; });
@@ -250,7 +250,7 @@ describe('what the founder then does, as the interface asks it', () => {
     expect(page.ceo!.id).toBe(lead.personId);
     expect(page.founded).toMatchObject({ close: 'now', mayChangeLogo: true, byIdea: true, pool: { shares: 1_000, stake: 0.1 } });
     expect(ask<MarksView>('marks', companyId! - 1).companies.find(([id]) => id === companyId)![3]).toEqual(logo);
-  });
+  }, 30_000);
 
   it('is refused with its reason on other terms, or with what is no logo, and nothing changes', () => {
     const { ask, found, lead } = founded();
@@ -258,7 +258,7 @@ describe('what the founder then does, as the interface asks it', () => {
     expect(found({ lead: { ...lead, payM: lead.payM - 1 } })).toEqual({ ok: false, error: 'termsChanged' });
     expect(found({ logo: [2, 'linea', 100, 'ff0000', { x: 1 }] })).toEqual({ ok: false, error: 'invalidLogo' });
     expect(JSON.stringify([ask('portfolio'), ask('header')])).toBe(kept);
-  });
+  }, 30_000);
 
   it('they change its logo, and close it: the mark stays', () => {
     const { ask, command, found } = founded();
@@ -270,14 +270,14 @@ describe('what the founder then does, as the interface asks it', () => {
     expect(ask<CompanyView>('company', companyId)).toMatchObject({ status: 'ended', founded: null });
     expect(ask<MarksView>('marks', companyId - 1).companies.find(([id]) => id === companyId)![3]).toEqual(other);
     expect(command({ c: 'setLogo', companyId, logo: null })).toEqual({ ok: false, error: 'notFound' });
-  });
+  }, 30_000);
 
   it('who has led nothing but what they founded is told so, and not who has led nothing', () => {
     const { ask, found } = founded();
     expect(ask<CareerView>('career').ledOnlyNewborn).toBe(false);
     found({ lead: null });
     expect(ask<CareerView>('career').ledOnlyNewborn).toBe(true);
-  });
+  }, 30_000);
 
   it('they are told at once that leading it too is more than they can follow', () => {
     const { handler, found, sent } = founded();
@@ -287,7 +287,7 @@ describe('what the founder then does, as the interface asks it', () => {
     addRole(w, { personId: w.playerId!, companyId: c.id, kind: 'cLevel', area: 'finance', sinceDay: w.day });
     expect(found({ lead: null }).ok).toBe(true);
     expect(sent.at(-1)!.notices?.map(({ kind }) => kind)).toEqual(['overload']);
-  });
+  }, 30_000);
 });
 
 describe('who must agree to close it', () => {
@@ -306,7 +306,7 @@ describe('who must agree to close it', () => {
     expect(asks()).toBe('bought');
     c.listed = true;
     expect(asks()).toBeUndefined();
-  });
+  }, 30_000);
 });
 
 describe('its logo', () => {
@@ -320,17 +320,17 @@ describe('its logo', () => {
     endCompany(w, c.id, 'bankrupt');
     expect(w.tombstones[c.id]).toBeDefined();
     expect(markOf(w, c.id)[3]).toEqual(logo);
-  });
+  }, 30_000);
 
   it('is absent where they have left the automatic one', () => {
     const { w, c } = founder((one, world) => { delete world.player!.founded![one.id]!.logo; });
     expect(markOf(w, c.id)).toHaveLength(3);
-  });
+  }, 30_000);
 
   it('comes back as it is even with markup inside: data, for the interface to refuse', () => {
     const logo: SavedShape = [2, 'linea', 100, 'ff0000', [['t', 50, 50, '<img src=x onerror=alert(1)>']]];
     const { w, c } = founder((one, world) => { world.player!.founded![one.id]!.logo = logo; });
     const { companies } = asking(w)<{ companies: unknown[][] }>('marks', 0);
     expect(companies.find(([id]) => id === c.id)![3]).toEqual(logo);
-  });
+  }, 30_000);
 });

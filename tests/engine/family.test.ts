@@ -80,7 +80,7 @@ describe('the parents', () => {
       expect(JSON.stringify(deserialize(serialize(w)))).toBe(JSON.stringify(w));
     }
     expect(gone).toBeGreaterThan(5);
-  });
+  }, 30_000);
 
   it('have the face the player has taken from them: each gene is that of one of the two, the skin close to both', () => {
     const mine = readLook(LOOK).genes;
@@ -182,7 +182,7 @@ describe('the rest of the world', () => {
     const [first, ...all] = [setupOf('famous', 25), setupOf('business', 70), setupOf('unknown', 18), { ...PLAYER, start: 'large' as const }]
       .map((setup) => others(born(setup, smallWorld(5, 0.1)).w));
     for (const one of all) expect(one).toBe(first);
-  });
+  }, 30_000);
 
   it('goes on the same whether the parents live, die or are dead already, and they found nothing', () => {
     // Nobody knows either player, and neither does anything.

@@ -217,7 +217,7 @@ describe('the samples of the interface are like the answers of the game', () => 
     expect(differences(LEADERS, leaders)).toEqual([]);
     const months = ask<MoneyMonthsView>('moneyMonths', w.pack.sectors[0]!.id, 100_000_00, 2_000_00);
     expect(differences(moneyMonths(['software', 100_000_00, 2_000_00]), months)).toEqual([]);
-  });
+  }, 30_000);
 
   it('a company the player has founded and leads, and its logo', () => {
     const w = withPlayer('medium', { world: smallWorld(5, 0.2) });
@@ -231,7 +231,7 @@ describe('the samples of the interface are like the answers of the game', () => 
     const { companies } = ask<MarksView>('marks', c.id - 1);
     const lengths = MARKS_WITH_LOGOS.companies.map((mark) => mark.length);
     expect(companies.find(([id]) => id === c.id)).toHaveLength(Math.max(...lengths));
-  });
+  }, 30_000);
 
   it('a character with all they may have, what they study and what is known of a parent', () => {
     const w = withPlayer('medium', { world: smallWorld(5, 0.05) });

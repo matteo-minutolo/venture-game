@@ -4,6 +4,8 @@ import { describe, expect, test } from 'vitest';
 import { minCapital } from '../../src/engine/founding';
 import { URGENT_RUNWAY_MONTHS } from '../../src/engine/mandate';
 import { MOST_MONTHS_BELOW } from '../../src/engine/rounds';
+import family from '../../src/datapacks/fittizio-it/family.json';
+import familyEvents from '../../src/datapacks/fittizio-it/familyEvents.json';
 import founder from '../../src/datapacks/fittizio-it/founder.json';
 import params from '../../src/datapacks/fittizio-it/params.json';
 import { career } from '../../src/i18n/career';
@@ -33,6 +35,57 @@ describe('the figures of who founds, in the guide', () => {
 
   test('what it takes to hire', () => {
     expect(guide).toContain(`soldi per ${WORDS[params.team.hireMinRunwayMonths]} mesi`);
+  });
+});
+
+/** Those with an asterisk may move with the calibration: then this says which sentences are to be written again. */
+describe('the figures of the family, in the guide and in the decisions', () => {
+  const said = readFileSync('docs/decisioni-strato-4a.md', 'utf8');
+  const { marriage, children, upbringing, health, dynasty } = family;
+  const euros = (cents: number) => fmtMoney(cents).replaceAll('\u00a0', ' ');
+  const three = (costs: number[]) => `${costs.slice(0, 2).map(euros).join(', ')} o ${euros(costs[2]!)}`;
+
+  test('marrying, and parting', () => {
+    expect(guide).toContain(`Servono almeno ${WORDS[marriage.warmth.leastMonths]} mesi*`);
+    expect(said).toContain(`Ci si sposa dopo almeno ${WORDS[marriage.warmth.leastMonths]} mesi*`);
+    expect(said).toContain(`${three(marriage.wedding)}*`);
+    expect(said).toContain(`Al massimo ${WORDS[marriage.gesturesAMonth]} occasioni al mese*`);
+    expect([marriage.settlement.part, marriage.settlement.most, marriage.spouseLiving, marriage.cold.months]).toEqual([0.25, 0.5, 0.4, 12]);
+  });
+
+  test('children, and adoption', () => {
+    expect(said).toContain(`Un bambino costa ogni mese** ${three(children.livingM)}*`);
+    expect(said).toContain(`Costa ${euros(children.adoption.cost)}*`);
+    expect(said).toContain(`da pochi mesi a ${children.adoption.ages[1]} anni*`);
+    expect(said).toContain(`Ogni anno ${WORDS[children.adoption.aYear]} bambini`);
+    expect(said).toContain(`fino a ${WORDS[children.most]} figli*`);
+    expect(said).toContain(`non prima di ${WORDS[children.waitMonths]} mesi`);
+    expect(guide).toContain(`puoi scegliere il nome, per ${children.nameDays} giorni*`);
+  });
+
+  test('schools', () => {
+    const [first, second, third] = upbringing.ages;
+    for (const text of [guide, said]) expect(text).toContain(`dei ${first}, degli ${second} e dei ${third} anni*`);
+    expect(guide).toContain(`Quella privata costa ${euros(upbringing.schools.private.costY)} l'anno*, quella all'estero ${euros(upbringing.schools.abroad.costY)}*`);
+    expect(said).toContain(`| Privata | ${euros(upbringing.schools.private.costY)} |`);
+    expect(said).toContain(`| All'estero | ${euros(upbringing.schools.abroad.costY)} |`);
+    expect(said).toContain(`Hai ${upbringing.answerDays} giorni*`);
+    expect(said).toContain(`Dai ${upbringing.mentor.fromAge} anni puoi cercargli un maestro`);
+  });
+
+  test('care, and what is told', () => {
+    const [, specialists, best] = health.care;
+    expect(said).toContain(`Le cure costano ${euros(specialists!.costM)} o ${euros(best!.costM)} al mese*`);
+    expect([specialists!, best!].map(({ quicker }) => WORDS[Math.round(12 / (1 + quicker))])).toEqual(['nove', 'sette']);
+    expect(said).toContain(`al massimo ${WORDS[dynasty.noticesAYear]} avvisi all'anno*`);
+    expect(said).toContain(`al massimo ${WORDS[dynasty.cardsAYear]} all'anno*`);
+    // A sign so long before: the shortest illness, and the shortest last stretch.
+    const least = (serious: number[], last: number[]) => WORDS[serious[0]! + last[0]!];
+    expect(said).toContain(`almeno ${least(health.conditions.serious.months, health.conditions.lastStretch.months)} mesi prima, ${least(health.old.serious, health.old.lastStretch)} dopo i ${health.oldFrom} anni`);
+  });
+
+  test('has as many events as the game', () => {
+    expect(said).toContain(`Ci sono ${familyEvents.length} eventi nuovi sulla famiglia`);
   });
 });
 

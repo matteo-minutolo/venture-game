@@ -14,6 +14,7 @@ import { PersonFace } from '../person/Portrait';
 import { Said } from '../Said';
 import { Child } from './Child';
 import { Closeness, Parting, Together, Wedding } from './Couple';
+import { Days } from './Days';
 import { Health } from './Health';
 import { Meet } from './Meet';
 import { ageText, nameOf } from './words';
@@ -84,7 +85,7 @@ export function Home({ family, me }: { family: FamilyView; me: CharacterView }) 
     ...(partner === null ? [] : [{ key: partner.person.id, name: partner.person.firstName, what: spouse === null ? t.courted : t.spouse[partner.person.sex], age: partner.age, asks: waits(partner.person.id) }]),
     ...children.map(({ person, age }): Frame => ({ key: person.id, name: person.firstName, what: t.child[person.sex], age, asks: waits(person.id) })),
   ];
-  const more: { key: Chosen; label: string }[] = [...(partner === null ? [{ key: 'meet' as const, label: t.meet.tab }] : []), { key: 'wish', label: t.wish.tab }];
+  const more: { key: Chosen; label: string }[] = [...(partner === null ? [{ key: 'meet' as const, label: t.meet.tab }] : []), { key: 'wish', label: spouse === null ? t.wish.alone.tab : t.wish.tab }];
   const keys: Chosen[] = [...frames.map(({ key }) => key), ...more.map(({ key }) => key)];
   const [picked, setPicked] = useState<Chosen | null>(null);
   // Whoever waits for an answer first, then who is closest.
@@ -163,6 +164,7 @@ export function Home({ family, me }: { family: FamilyView; me: CharacterView }) 
         {said !== null && <Said text={said} />}
         {panel()}
       </div>
+      <Days family={family} me={me} />
     </div>
   );
 }

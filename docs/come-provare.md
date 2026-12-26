@@ -8,9 +8,59 @@ Una partita cominciata prima tiene i numeri di allora.
 Fondare è un rischio vero: nelle prove uno sconosciuto che comincia con il minimo perde quasi sempre l'azienda entro cinque anni.
 Con più soldi e scelte sensate se ne salvano circa quattro su dieci; a chi è già famoso va bene circa tre volte su quattro.
 
-## Novità da provare per prima: le persone si ricordano di te
+## Novità da provare per prima: la tua famiglia
 
-Ora ognuno **si fa un'idea di te**, e se la ricorda. Hai amici, rivali, maestri. E ogni tanto **ti succede qualcosa** che non riguarda gli affari.
+Ora puoi **conoscere qualcuno, sposarti, avere dei figli o adottarli, e vederli crescere**. Trovi tutto in *Famiglia*, nel menu.
+
+I numeri con l'asterisco (*) sono provvisori: possono cambiare dopo la taratura.
+
+### 1. Conosci qualcuno
+
+1. Comincia una **partita nuova** e apri *Famiglia*. Premi **Conoscere qualcuno**.
+2. Di' chi vuoi incontrare e dove. Di ognuno vedi il volto, l'età e un tratto del carattere. Premi **Invita**.
+3. Sotto **Passate del tempo insieme** scegli **Una serata insieme**. Prima leggi quanto costa e quanta attenzione ti prende.
+4. Fai passare qualche mese e ripeti. Quando la pagina dice «Se glielo chiedi, direbbe di sì», puoi chiederlo. Servono almeno nove mesi*. A volte te lo chiede l'altra persona.
+
+### 2. Fai crescere la casa
+
+1. Se siete sposati premi **Avere un figlio**, poi **Provate ad avere un figlio**. Servono almeno nove mesi. Quando nasce puoi scegliere il nome, per 60 giorni*.
+2. **Hai fretta?** Puoi adottare subito, anche se non sei sposato: premi **Adottare un bambino**. Da sposati lo trovi dentro **Avere un figlio**. Se scegli chi ha già 5 anni, la prima scuola arriva presto.
+3. Prima dei 6, degli 11 e dei 14 anni* il gioco si ferma e ti chiede la scuola. Quella privata costa € 12.000 l'anno*, quella all'estero € 45.000*.
+4. Premi il suo ritratto ogni tanto. Il volto cresce con gli anni e, dai 14, cominci a vedere in che cosa è bravo.
+
+### 3. Sfoglia l'albero
+
+1. In *Famiglia* premi **Albero**. Muoviti con le frecce: su verso i genitori, giù verso i figli.
+2. Dove c'è un **+** ci sono altri parenti: premi **Apri il ramo**.
+3. Scegli una persona e premi **Il suo albero**. Per tornare premi **Torna al tuo albero**.
+
+### 4. Quando qualcuno sta male
+
+1. Con gli anni può succedere. Se la malattia è grave il gioco si ferma e ti chiede come curare chi vive con te, o te.
+2. Prima di scegliere leggi che cosa danno le cure. Se sei tu a stare male, guarisci prima anche lavorando meno.
+
+### 5. Dai un lavoro a un figlio
+
+1. Quando ha finito gli studi, premi il suo ritratto: se hai un'azienda dove puoi dargli un posto, lo trovi lì. Per gli altri parenti guarda nella loro scheda.
+2. Se è presto per quel posto la pagina lo dice. Prova lo stesso, e guarda come va l'azienda.
+
+### 6. In una partita già iniziata
+
+Se il tuo personaggio ha già un volto e un carattere, la famiglia comincia subito. Altrimenti *Famiglia* ti porta a sceglierli.
+
+Dimmi soprattutto:
+
+- la pagina ti sembra una casa, o un elenco di cose da fare?
+- i volti dei bambini ti sembrano dell'età giusta? Li riconosci mentre crescono?
+- i figli arrivano troppo presto, troppo tardi o mai?
+- malattie e morti sono raccontate con il tono giusto?
+- la famiglia ti toglie tempo al lavoro nel modo giusto, o te ne dimentichi?
+
+Scelte fatte al posto tuo e cose da sapere: `docs/decisioni-strato-4a.md`.
+
+## Già uscito prima: le persone si ricordano di te
+
+Ognuno **si fa un'idea di te**, e se la ricorda. Hai amici, rivali, maestri. E ogni tanto **ti succede qualcosa** che non riguarda gli affari.
 
 I numeri con l'asterisco (*) sono provvisori: possono cambiare dopo la taratura.
 

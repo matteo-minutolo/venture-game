@@ -2,15 +2,17 @@
 /** The page of the family on its samples: the home, the tree and its arrows, and what leads there. */
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { dayFromIso, isoFromDay } from '../../src/engine/calendar';
 import type { Command } from '../../src/engine/types';
 import type { FamilyView } from '../../src/engine/viewTypes';
 import { relations } from '../../src/i18n/family';
 import { App } from '../../src/ui/App';
+import { nearBirthdays, nextBirthday } from '../../src/ui/components/family/Days';
 import { joinBranches } from '../../src/ui/components/family/Tree';
 import { useStore } from '../../src/ui/store';
 import type { Params, Screen } from '../../src/ui/store';
-import { FakeWorker, HEADER, RULES, character, giveSize } from './helpers';
-import { ADOPTION, BRUNO, FAMILY, FAMILY_ALONE, FAMILY_ASKS, FAMILY_COURTING, FOUR_BY_SIX, LEO, NINA, PARTNERS, PLACES, TREE, treeOf } from './samples/family';
+import { FakeWorker, HEADER, RULES, character, giveSize, personView } from './helpers';
+import { ADOPTION, BRUNO, FAMILY, FAMILY_ALONE, FAMILY_ASKS, FAMILY_COURTING, FAMILY_TOLD, FOUR_BY_SIX, LEO, NINA, PARTNERS, PLACES, TREE, treeOf } from './samples/family';
 
 const initial = useStore.getState();
 const ANNA = { firstName: 'Anna', lastName: 'Bruni', sex: 'f', age: 30, start: 'medium' } as const;
@@ -181,9 +183,11 @@ describe('the home', () => {
   test('anybody may adopt; to have a child together one is married', async () => {
     FakeWorker.answers.family = FAMILY_ALONE;
     const w = await play();
-    await click(tab(/^Avere un figlio/));
-    expect(screen.getByTestId('family-wish').textContent).toContain('Puoi adottare.');
-    expect(within(screen.getByTestId('family-wish')).queryByRole('button')).toBeNull();
+    // The button says what it leads to.
+    expect(screen.queryByRole('tab', { name: /^Avere un figlio/ })).toBeNull();
+    await click(tab(/^Adottare un bambino/));
+    expect(screen.getByTestId('family-children').textContent).toContain('Per avere un figlio insieme a qualcuno bisogna essere sposati.');
+    expect(screen.queryByTestId('family-wish')).toBeNull();
     await doIt('Adotta Mina');
     expect(commands(w)).toEqual<Command[]>([{ c: 'adopt', year: 2041, index: 0, cost: 6_000_00 }]);
   });
@@ -196,6 +200,33 @@ describe('the home', () => {
     expect(screen.getByTestId('family-work').textContent).toContain('Leo è troppo in gamba per Beta: non accetterebbe, nemmeno da te.');
     await doIt(/^Dai questo incarico: Amministratore delegato/);
     expect(commands(w)).toEqual<Command[]>([{ c: 'putToWork', personId: LEO.id, post: { companyId: 20, kind: 'ceo', area: null }, payM: 8_000_00 }]);
+  });
+
+  test('tells the days of the family: what each is doing, the birthdays that are near, and what happened last', async () => {
+    const today = dayFromIso(TODAY.dateIso), relative = { sex: 'f', tie: 'parent' } as const;
+    FakeWorker.header = { ...TODAY, day: today };
+    const role = { companyId: 20, companyName: 'Alfa', kind: 'ceo', area: null, sinceIso: null } as const;
+    // The same card is told of everybody here: a mother alive, one who is not, and a post.
+    FakeWorker.answers.person = personView({ roles: [role], family: { id: 7, name: 'Bruni', relatives: [{ id: 901, name: 'Rosa Bruni', ...relative }, { id: 902, name: 'Aldo Bruni', ...relative, isDead: true }] } });
+    const born = (iso: string) => dayFromIso(iso);
+    FakeWorker.answers.faces = [[TREE.rootId, 'x', 'f', born('1996-05-26'), null], [BRUNO.id, 'x', 'm', born('1999-05-25'), null], [NINA.id, 'x', 'f', born('2030-07-01'), null], [LEO.id, 'x', 'm', born('2023-01-10'), null], [3_000_000_007, 'x', 'f', born('2041-05-12'), null], [901, 'x', 'f', born('1966-12-01'), null], [902, 'x', 'm', born('1960-06-01'), null]];
+    FakeWorker.answers.news = { total: 1, rows: FAMILY_TOLD.filter(({ kind }) => kind === 'cameOfAge') };
+    await play();
+    expect(within(screen.getByTestId('family-doing')).getAllByRole('listitem').map((li) => li.textContent)).toEqual([
+      'Bruno CostaAmministratore delegato, Alfa.', 'Leo BruniVa alla scuola pubblica. Impara anche da Lia Sala.', 'Nina BruniVa alla scuola privata.', 'Zoe BruniÈ ancora presto per la scuola.',
+    ]);
+    expect(within(screen.getByTestId('family-birthdays')).getAllByRole('listitem').map((li) => li.textContent)).toEqual([
+      'Bruno Costacompie 42 anni25 mag 2041, oggi', 'Anna Brunicompi 45 anni26 mag 2041, domani', 'Nina Brunicompie 11 anni1 lug 2041, fra 37 giorni',
+    ]);
+    expect(screen.getByTestId('family-happened').textContent).toContain('Leo Bruni ha diciotto anni.');
+  });
+
+  test('with none that is near the next birthday is told, and one of the 29 of February comes every year', () => {
+    const day = dayFromIso, one = (id: number, iso: string) => ({ id, name: `${id}`, ...nextBirthday(day(iso), day('2041-01-10')) });
+    expect(nearBirthdays([one(1, '2000-12-01'), one(2, '2000-08-01')], day('2041-01-10')).map(({ id, turns }) => [id, turns])).toEqual([[2, 41]]);
+    expect(isoFromDay(nextBirthday(day('2020-02-29'), day('2041-01-10')).day)).toBe('2041-02-28');
+    // Who was born today has a year to wait for the first.
+    expect(nextBirthday(day('2041-01-10'), day('2041-01-10'))).toEqual({ day: day('2042-01-10'), turns: 1 });
   });
 
   test('in a game begun before characters it leads to the choice of one', async () => {

@@ -32,6 +32,10 @@ import { closeFamilyOf, stepFamilyMonth, stepFamilyYear } from './household';
 import { stepPlayerDay, stepPlayerMonth } from './player';
 import { tidyWork } from './commands';
 import { closeBondsOf } from './bonds';
+import { stepGroupsYear } from './groups';
+import { stepHoldingsMonth } from './holdings';
+import { stepHoldingPricesDay, stepHoldingsQuarter } from './partners';
+import { settleReshape, stepReshapeDay } from './reshape';
 import { stepTies } from './gestures';
 import { closeJobsOf, handOver, stepJobsDay, stepJobsMonth, succession } from './jobs';
 import { stepDiscovery } from './discovery';
@@ -53,7 +57,7 @@ import { insertAscending } from './util';
 /** Days for which a company stays up for sale after its shareholders decide so. */
 const SEEKING_SALE_DAYS = 365;
 
-/** Runs the step for every company of today, by ascending id, skipping those that end meanwhile. */
+/** Runs the step for every company of today that works, by ascending id, skipping those that end meanwhile. */
 function forEachCompany(w: World, step: (c: Company) => void): void {
   for (const id of [...w.companyIds]) {
     const company = w.companies[id];
@@ -161,6 +165,11 @@ function applyMotion(w: World, m: Motion, later: Motion[]): boolean {
       else if (!seatIndependent(w, company, m.payload.personId!)) voidMotion(w, m, 'candidateGone');
       else noteChange(w, m, company, m.payload.personId!, 'comes');
       break;
+    case 'related':
+    case 'reshape':
+      settleReshape(w, m);
+      // It may have ended with the change.
+      return w.companies[m.companyId] === undefined;
     case 'revokeIndependent':
       if (isBoardVoting(w, company)) hold(w, company, m);
       // Whoever has left the board since was removed by nobody.
@@ -280,6 +289,7 @@ function stepDay(w: World, boards: Set<Id>): void {
   // Before anything can take the shares away: they were promised.
   stepFoundingDay(w);
   stepPricesDay(w);
+  stepHoldingPricesDay(w);
   // Before anybody leaves a post today, and after the prices: what people learn moves none.
   if (isYearStart(w.day)) stepExperienceYear(w);
   const resolved = stepMotionsDay(w, (m, voterId) => voteAndSway(w, m, voterId), boards);
@@ -293,6 +303,7 @@ function stepDay(w: World, boards: Set<Id>): void {
   amendReports(w, told);
   stepRoundsDay(w, (company, round, seat) => followRound(w, company, round, seat));
   stepPlayerDay(w);
+  stepReshapeDay(w);
   stepJobsDay(w);
   stepSetbacksDay(w);
 }
@@ -313,6 +324,7 @@ function stepMonth(w: World): void {
     // Last: the stage, the shareholders and the people at the top are those of this month.
     syncBoard(w, c);
   });
+  stepHoldingsMonth(w);
   stepFoundingMonth(w);
   stepAcquisitionsMonth(w);
   // What the player had pending on them was agreed before the news.
@@ -366,6 +378,7 @@ function stepYear(w: World): void {
   stepFameYear(w);
   stepFundsYear(w);
   forEachCompany(w, (c) => maybeProposeDividend(w, c));
+  stepGroupsYear(w);
 }
 
 /**
@@ -403,6 +416,7 @@ export function advanceDay(w: World): void {
       stepCoursesQuarter(w, c);
       maybeProposeIpo(w, c);
     });
+    stepHoldingsQuarter(w);
   }
   if (isYearStart(w.day)) stepYear(w);
   // After the month: a course weighs on as many as it lasts.

@@ -6,7 +6,8 @@
 import { abilityFor } from './abilities';
 import { note } from './bonds';
 import { addMonths } from './calendar';
-import { companiesOf } from './captable';
+import { isHoldingId } from './holdingIds';
+import { workingOf } from './holdings';
 import { setExtra } from './columns';
 import { handOver } from './jobs';
 import { isMinor, kinOf, relationOf } from './kin';
@@ -111,7 +112,7 @@ function roadToLead(w: World, c: Company): 'atOnce' | 'vote' | null {
 export function lookForPlaces(w: World, personId: Id): { offers: PlaceOffer[]; tooGoodFor: Id[] } {
   if (placingBlock(w, personId) !== null) return { offers: [], tooGoodFor: [] };
   const me = w.playerId!;
-  const ids = [...new Set([...rolesOf(w, me).map(({ companyId }) => companyId), ...companiesOf(w, me)])].sort((a, b) => a - b);
+  const ids = [...new Set([...rolesOf(w, me).map(({ companyId }) => companyId), ...workingOf(w, me)])].filter((id) => !isHoldingId(id)).sort((a, b) => a - b);
   const isUnwanted = kinOf(w, me).children.includes(personId) && !wishOf(w, personId).inBusiness;
   const offers: PlaceOffer[] = [];
   const tooGoodFor = new Set<Id>();

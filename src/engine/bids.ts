@@ -6,7 +6,7 @@
  */
 import { knowsOfBidFor, syncBoard } from './board';
 import { ymd } from './calendar';
-import { companiesOf } from './captable';
+import { workingOf } from './holdings';
 import { buyersOfIdea } from './founding';
 import { isDecidingExit } from './governance';
 import { isByIdea } from './ideaWorth';
@@ -124,7 +124,8 @@ export function stepBidsMonth(w: World): void {
   if (player === null || player.state.gameOver) return;
   const { id, state } = player;
   const sought = new Set(Object.values(state.bids).map((bid) => bid.companyId));
-  for (const companyId of companiesOf(w, id)) {
+  // Those of a holding are asked for otherwise: what is drawn here is the world's (see partners.ts).
+  for (const companyId of workingOf(w, id)) {
     const c = companyOf(w, companyId);
     // Whoever knows what is about to be paid for the company would trade without risk.
     if (c.listed || sought.has(c.id) || isDecidingExit(w, c.id) || knowsOfBidFor(w, c.id)) continue;

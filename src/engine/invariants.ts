@@ -9,6 +9,8 @@ import { checkFounded } from './founding';
 import { awaitsPlayer, isBoardVoting } from './governance';
 import { checkJobs } from './jobs';
 import { balance, totalCash } from './ledger';
+import { isHoldingId } from './holdingIds';
+import { checkHoldings } from './holdings';
 import { checkFamily } from './household';
 import { KIN_FROM } from './kinIds';
 import { checkLife } from './lifeEvents';
@@ -61,7 +63,7 @@ function checkIds(report: Report, what: string, ids: Id[], record: Record<Id, un
   if (ids.length !== Object.keys(record).length) report(`${what} does not list everything`);
 }
 
-/** The next id is above every one there is, or two things would come to have the same; the same of who comes into the world for the family of the player, in the range of its own. */
+/** The next id is above every one there is, or two things would come to have the same; the same of who comes into the world for the family of the player and of holdings, in ranges of their own. */
 function checkIdsLeft(w: World, report: Report): void {
   let last = 0;
   const { nextKinId = KIN_FROM } = w.dynasty ?? {};
@@ -73,7 +75,10 @@ function checkIdsLeft(w: World, report: Report): void {
     }
   }
   const records = [w.companies, w.tombstones, w.funds, w.rounds, w.motions, w.player?.listings, w.player?.offers, w.player?.bids];
-  for (const record of records) for (const id in record) last = Math.max(last, Number(id));
+  for (const record of records) for (const id in record) if (!isHoldingId(Number(id))) last = Math.max(last, Number(id));
+  for (const record of [w.companies, w.tombstones]) {
+    for (const id in record) if (isHoldingId(Number(id)) && Number(id) >= w.nextHoldingId) report(`the next id of a holding is ${w.nextHoldingId}, and ${id} is taken`);
+  }
   for (const { id } of w.news) last = Math.max(last, id);
   if (!(w.nextId > last)) report(`the next id is ${w.nextId}, and ${last} is taken`);
 }
@@ -344,14 +349,17 @@ function checkPlayer(w: World, report: Report): void {
     if (!Number.isSafeInteger(cost) || cost < 0) report(`player: cost of company ${id} is ${cost}`);
     if (held(Number(id)) === 0) report(`player: cost of company ${id}, but no shares`);
   }
-  const forSale: Record<Id, number> = {};
-  for (const [id, { companyId, shares, pricePerShare }] of Object.entries(player.listings)) {
+  const heldBy = (holderId: Id, companyId: Id) => w.companies[companyId]?.shares[holderId] ?? 0;
+  const forSale: Record<string, number> = {};
+  for (const [id, { companyId, via, shares, pricePerShare }] of Object.entries(player.listings)) {
     checkIntegers(report, `listing ${id}`, { shares, pricePerShare });
     if (!isPrivate(companyId)) report(`listing ${id}: company ${companyId} is gone or listed`);
-    forSale[companyId] = (forSale[companyId] ?? 0) + shares;
+    const key = `${via ?? playerId}:${companyId}`;
+    forSale[key] = (forSale[key] ?? 0) + shares;
   }
-  for (const [id, shares] of Object.entries(forSale)) {
-    if (shares > held(Number(id))) report(`player: ${shares} shares of company ${id} for sale, not held`);
+  for (const [key, shares] of Object.entries(forSale)) {
+    const [holderId, id] = key.split(':').map(Number) as [Id, Id];
+    if (shares > heldBy(holderId, id)) report(`${holderId === playerId ? 'player' : `holding ${holderId}`}: ${shares} shares of company ${id} for sale, not held`);
   }
   for (const [id, { companyId, shares, pricePerShare }] of Object.entries(player.offers)) {
     checkIntegers(report, `offer ${id}`, { shares, pricePerShare });
@@ -491,7 +499,7 @@ function checkRoles(w: World, report: Report): void {
       }
     }
   }
-  for (const id of w.companyIds) {
+  for (const id of [...w.companyIds, ...w.holdingIds]) {
     const c = w.companies[id];
     if (c === undefined) continue;
     const what = `company ${id}`;
@@ -531,7 +539,7 @@ function checkRoles(w: World, report: Report): void {
   }
   // Nobody run by the game is sent to more boards than one may be: only their own rights take them further.
   const sent: Record<Id, number> = {};
-  for (const id of w.companyIds) {
+  for (const id of [...w.companyIds, ...w.holdingIds]) {
     for (const seat of w.companies[id]?.board?.seats ?? []) {
       if (seat.holderId !== seat.personId) sent[seat.personId] = (sent[seat.personId] ?? 0) + 1;
     }
@@ -577,7 +585,9 @@ export function checkInvariants(w: World): string[] {
   checkBonds(w, report);
   checkLife(w, report);
   checkFamily(w, report);
-  checkIds(report, 'companyIds', w.companyIds, w.companies);
+  checkHoldings(w, report);
+  // Those of holdings are above all the others.
+  checkIds(report, 'companyIds', [...w.companyIds, ...w.holdingIds], w.companies);
   checkIds(report, 'motionIds', w.motionIds, w.motions);
   checkIds(report, 'roundIds', w.roundIds, w.rounds);
   const aboutPlayer = w.news.reduce((n, entry) => n + (entry.concernsPlayer ? 1 : 0), 0);

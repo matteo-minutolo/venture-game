@@ -8,6 +8,7 @@ import { monthsOfCash } from './founding';
 import { hasInterestIn, isClosing, isDecidingExit, noteDecision, openMotion, pendingMotions } from './governance';
 import { foundedOf, founderLock } from './founded';
 import { estimate, eyesOn } from './knowledge';
+import { isHolding } from './holdings';
 import { isByIdea } from './ideaWorth';
 import { aiEstimateValue } from './investors';
 import { heldForOffer } from './jobs';
@@ -73,6 +74,8 @@ const hasOffered = (w: World, c: Company, isSo: (status: 'waits' | 'refused') =>
 export function powerBlock(w: World, personId: Id, companyId: Id, power: Power, area?: ExecArea): PowerBlock | null {
   const c = w.companies[companyId];
   if (c === undefined) return 'noPost';
+  // What who leads a holding may do is in reshape.ts and partners.ts. STUB of Tasks H3 and H6: the dividend, the round and the listing.
+  if (isHolding(c)) return 'notReady';
   return blockOfRole(c, personId, power) ?? blockOfDay(w, c, personId, power, area);
 }
 

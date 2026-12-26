@@ -8,6 +8,7 @@
 import { addMonths } from './calendar';
 import type { LongParams } from './datapack';
 import type { Company, Day, World } from './types';
+import { companiesById } from './util';
 
 export const DAYS_PER_MONTH = 365.2425 / 12;
 /** Quality of an average product: age brings the best of them down towards it. */
@@ -49,7 +50,7 @@ export const marketGrowthLeft = (w: World): number => 1 - progress(w, paramsOf(w
 export function noteSectorShares(w: World): void {
   if (ramp(w) === 0) return;
   for (const { id } of w.pack.sectors) w.markets[id]!.sold = 0;
-  for (const { sectorId, marketShare } of Object.values(w.companies)) w.markets[sectorId]!.sold! += marketShare;
+  for (const { sectorId, marketShare } of companiesById(w)) w.markets[sectorId]!.sold! += marketShare;
 }
 
 /** How empty a sector is, 0..1: nothing from `thinBelow` of its market sold, all when nobody sells. */

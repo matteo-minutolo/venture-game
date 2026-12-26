@@ -35,7 +35,7 @@ function appraiseShare(w: World, holderId: Id, company: Company, known?: Cents, 
   const { effects } = w.pack.params.team;
   const renown = effects.fameConviction * ((fame ?? leadFame(w, company)) - w.pack.params.fame.centre);
   const conviction = Math.max(0, 1 + perStar * above + renown);
-  const mood = (1 + sentimentOnAppraisal * w.macro.sentiment) * (1 + cycle.appraisal * w.markets[company.sectorId]!.mood);
+  const mood = (1 + sentimentOnAppraisal * w.macro.sentiment) * (1 + cycle.appraisal * (w.markets[company.sectorId]?.mood ?? 0));
   const going = aiEstimateValue(w, holderId, company.id, known) / company.sharesOutstanding;
   return going * conviction * mood;
 }

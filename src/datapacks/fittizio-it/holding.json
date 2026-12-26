@@ -1,0 +1,14 @@
+{
+  "reach": "world",
+  "maxLevels": 5,
+  "foundingCost": 500000,
+  "costY": 2000000,
+  "perCompanyY": 800000,
+  "attention": 12,
+  "sizes": [1000000000, 10000000000],
+  "discount": { "base": 0.1, "perLevel": 0.03, "minority": 0.1, "noDividend": 0.05, "years": 3, "most": 0.4 },
+  "tax": { "dividend": 0.012, "sale": 0.012, "leastPart": 0.1, "leastDays": 365 },
+  "boardPart": 0.2,
+  "listing": { "years": 3, "companies": 2, "least": 10000000000, "float": 0.25, "inLine": 2, "yearsApart": 2 },
+  "buyout": { "answerDays": 30, "everyDays": 365 }
+}

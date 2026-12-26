@@ -7,6 +7,8 @@ import { chooseCharacter } from './creation';
 import { discoverAtOnce } from './discovery';
 import { carryOutFamily, tidyFamily } from './household';
 import { answerLife, tidyLife } from './lifeEvents';
+import { carryOutReshape } from './reshape';
+import { carryOutThrough, isThrough } from './through';
 import { carryOutFounding } from './founding';
 import { companiesWithAVote, isBoardVoting, refreshAttention } from './governance';
 import { carryOutJob, retakeSeat, tidyJobs } from './jobs';
@@ -65,6 +67,7 @@ function carryOut(w: World, cmd: Command): CommandResult {
   if (player === null) return refuse('notAllowed');
   const { id, state } = player;
   if (state.gameOver) return refuse('gameOver');
+  if (isThrough(cmd)) return carryOutThrough(w, id, cmd);
   switch (cmd.c) {
     case 'subscribeRound':
       return subscribeRound(w, id, cmd.roundId, cmd.amount, cmd.wantsSeat === true);
@@ -156,6 +159,15 @@ function carryOut(w: World, cmd: Command): CommandResult {
     case 'putToWork':
     case 'chooseCare':
       return carryOutFamily(w, id, cmd);
+    case 'foundHolding':
+    case 'contribute':
+    case 'handUp':
+    case 'mergeHoldings':
+    case 'dissolveHolding':
+    case 'takeBranch':
+    case 'offerBuyout':
+    case 'answerBuyout':
+      return carryOutReshape(w, id, cmd);
     case 'setLifePause':
       if (typeof cmd.on !== 'boolean') return refuse('notAllowed');
       w.settings.pauseOnLife = cmd.on;

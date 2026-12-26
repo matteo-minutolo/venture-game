@@ -13,11 +13,13 @@
 import { packColumns, unpackColumns } from './columns';
 import { loadDataPack, DataPackError } from './datapack';
 import { checkInvariants } from './invariants';
+import { holdingsById } from './holdings';
 import { isLogoShape } from './logoShape';
 import { isLook } from './looks';
 import { toFiveAbilities } from './migrations/abilities';
 import { toCharacters } from './migrations/character';
 import { toFamilies } from './migrations/family';
+import { toHoldings } from './migrations/holding';
 import { toRelations } from './migrations/relations';
 import { toFounding } from './migrations/founding';
 import { toJobs } from './migrations/jobs';
@@ -244,6 +246,11 @@ export const migrations: Record<number, (raw: any) => any> = {
    * rules, and as long as they do nothing it goes on as it would have (see `migrations/family.ts`).
    */
   12: toFamilies,
+  /**
+   * 14: companies may own others and do nothing else, on several levels. In a game begun before, only the player founds any, and as long as they do not it goes on as it would
+   * have (see `migrations/holding.ts`).
+   */
+  13: toHoldings,
 };
 
 /**
@@ -378,6 +385,8 @@ const SHAPE: Record<Exclude<keyof World, 'identities'>, Kind> = {
   setbacks: 'record',
   bonds: 'record',
   dynasty: 'recordOrNull',
+  holdingIds: 'array',
+  nextHoldingId: 'integer',
 };
 
 const IS: Record<Kind, (x: unknown) => boolean> = {
@@ -486,6 +495,7 @@ function dropBrokenLogos(w: World): void {
   for (const company of Object.values(w.player?.founded ?? {})) {
     if (company.logo !== undefined && !isLogoShape(company.logo)) delete company.logo;
   }
+  for (const { holding } of holdingsById(w)) if (holding.logo !== undefined && !isLogoShape(holding.logo)) delete holding.logo;
 }
 
 /** The same of a face that cannot be drawn: the one they were born with shows. */

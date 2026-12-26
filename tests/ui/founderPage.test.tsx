@@ -33,7 +33,7 @@ const button = (name: string | RegExp) => screen.getByRole<HTMLButtonElement>('b
 function game(answers: CommandResult[] = [], company: CompanyView = COMPANY_FOUNDED) {
   const client = fakeClient(answers);
   useStore.setState({
-    hasPlayer: true, marks: { seed: 2027, sectors: MARKS_WITH_LOGOS.sectors, byId: new Map(MARKS_WITH_LOGOS.companies.map(([id, ...rest]) => [id, rest])), upTo: 76 },
+    hasPlayer: true, marks: { seed: 2027, sectors: MARKS_WITH_LOGOS.sectors, byId: new Map(MARKS_WITH_LOGOS.companies.map(([id, ...rest]) => [id, rest])), upTo: 76, upToHolding: 0 },
   });
   const known = {
     career: CAREER, portfolio: [], founding: FOUNDING, leaders: LEADERS, moneyMonths: moneyMonths as (args: unknown[]) => unknown, nameProblem: null,

@@ -2,6 +2,7 @@
 import { create } from 'zustand';
 import type { GainWhy } from '../engine/traits';
 import type { CharacterView, CompanyFilter, CompanySort, FamilyAskView, Header, IdentitiesView, MarksView, NewsView, PeopleGroup, PeopleSort, RulesView } from '../engine/viewTypes';
+import { isHoldingId } from '../engine/holdingIds';
 import type { Command, Day, Id, LeaveHow, LostWhy, PlayerSetup, SavedShape, TraitId, World } from '../engine/types';
 import type { Look } from '../engine/looks';
 import type { WorldSource } from '../engine/worldSource';
@@ -147,8 +148,9 @@ export interface Marks {
   sectors: readonly string[];
   /** The sector, as a place in `sectors`, the name, and the logo the player has given it, if any. */
   byId: ReadonlyMap<Id, readonly [sector: number, name: string, logo?: SavedShape]>;
-  /** All the companies up to this id have been told: whoever is not there is no longer known to the world. */
+  /** All the companies that work up to this id have been told, and the holdings up to the other: whoever is not there is no longer known to the world. */
   upTo: Id;
+  upToHolding: Id;
 }
 
 /** What a face is drawn from; no look for who has the name of a real person. */
@@ -725,7 +727,7 @@ export const useStore = create<State>()((set, get) => ({
   askMark(id) {
     const { client, marks } = get();
     // What is under way tells of many; whoever is still missing after it asks again.
-    if (client === null || marks === null || id <= marks.upTo || askingMarks.has(client)) return;
+    if (client === null || marks === null || isMarkTold(marks, id) || askingMarks.has(client)) return;
     askingMarks.add(client);
     client.query<MarksView>('marks', marks.upTo).then((more) => {
       askingMarks.delete(client);
@@ -793,15 +795,19 @@ function withLogo(marks: Marks, id: Id, logo: SavedShape | null): Marks {
   return { ...marks, byId: new Map(marks.byId).set(id, logo === null ? [sector, name] : [sector, name, logo]) };
 }
 
+/** Whether whoever has that id has been told, if the world still knows them. */
+export const isMarkTold = ({ upTo, upToHolding }: Pick<Marks, 'upTo' | 'upToHolding'>, id: Id): boolean => id <= (isHoldingId(id) ? upToHolding : upTo);
+
 /** The games that have been asked for more marks and have not answered yet. */
 const askingMarks = new WeakSet<SimClient>();
 
 /** With the companies told now. `wanted` was already in the world: up to it nobody else will come. */
-function withMore({ byId, upTo }: Pick<Marks, 'byId' | 'upTo'>, { seed, sectors, companies }: MarksView, wanted: Id): Marks {
+function withMore({ byId, upTo, upToHolding }: Pick<Marks, 'byId' | 'upTo' | 'upToHolding'>, { seed, sectors, companies }: MarksView, wanted: Id): Marks {
+  const last = (which: (id: Id) => boolean) => companies.reduce((most, [id]) => (which(id) ? Math.max(most, id) : most), which(wanted) ? wanted : 0);
   return {
     seed, sectors,
     byId: new Map([...byId, ...companies.map(([id, ...rest]) => [id, rest] as const)]),
-    upTo: Math.max(upTo, wanted, companies.at(-1)?.[0] ?? 0),
+    upTo: Math.max(upTo, last((id) => !isHoldingId(id))), upToHolding: Math.max(upToHolding, last(isHoldingId)),
   };
 }
 
@@ -925,7 +931,7 @@ function show({ client, worker, header }: Simulation, keeper: Keeper, hasPlayer:
   const marked = client.query<MarksView | undefined>('marks', 0).catch(() => undefined);
   client.query<IdentitiesView | null>('identities').then(async (identities) => {
     const marks = await marked;
-    if (isCurrent()) set({ identities: identities ?? null, marks: marks === undefined ? null : withMore({ byId: new Map(), upTo: 0 }, marks, 0) });
+    if (isCurrent()) set({ identities: identities ?? null, marks: marks === undefined ? null : withMore({ byId: new Map(), upTo: 0, upToHolding: 0 }, marks, 0) });
   }).catch(() => {});
   get().go(hasPlayer ? 'overview' : 'market');
   if (hasPlayer) crisis.begin();

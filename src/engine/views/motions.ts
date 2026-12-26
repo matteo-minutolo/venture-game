@@ -16,8 +16,8 @@ import { askedOf, dividendShortfall, PROPOSABLE_KINDS, proposalBlock } from '../
 import { pausesForOffers, rolesOf, seatOf } from '../roles';
 import { defOf, riskWord, shownOrder, subjectOf, sureCostOf } from '../setbacks';
 import { personRef } from '../teamViews';
-import { COURSES, PUBLIC } from '../types';
-import type { Company, Id, Motion, ProposableKind, World } from '../types';
+import { COURSES, PUBLIC, RESHAPES } from '../types';
+import type { Company, Id, Motion, ProposableKind, RelatedDeal, Reshape, World } from '../types';
 import type { AgendaView, AskedView, ChallengeView, CompanyView, DecisionsView, MotionView, ProposalOption, SetbackView } from '../viewTypes';
 import { acquirerOf, holderOf, roundViewsAwaiting, setbacksAwaiting, stateOf } from './common';
 import { lifeCardViews } from './life';
@@ -56,6 +56,10 @@ function premiumOf(w: World, obs: Id, c: Company, pricePerShare: number): Record
   const offer = pricePerShare * c.sharesOutstanding;
   return { premiumLow: roughly(offer / high - 1), premiumHigh: roughly(offer / low - 1) };
 }
+
+/** The names of who a deal within a group is between, each beside their id. */
+const namesOf = (w: World, ids: Record<string, Id>): Record<string, number | string> =>
+  Object.fromEntries(Object.entries(ids).flatMap(([key, id]) => (id === 0 ? [] : [[key, id], [key.replace(/Id$/, 'Name'), holderOf(w, id).name]])));
 
 /** What the motion offers to whoever has `myShares`: exact terms, and the same after it closed. */
 function termsOf(w: World, m: Motion, myShares: number): MotionView['summary'] {
@@ -100,6 +104,14 @@ function termsOf(w: World, m: Motion, myShares: number): MotionView['summary'] {
       const personId = m.payload.personId!;
       const name = personName(w, personId);
       return name === null ? {} : { personId, personName: name };
+    }
+    case 'related': {
+      const { companyId, fromId, toId, shares, pricePerShare } = m.payload as RelatedDeal;
+      return { ...namesOf(w, { targetId: companyId, fromId, toId }), shares, pricePerShare };
+    }
+    case 'reshape': {
+      const { what, companyId, otherId, shares, newShares } = m.payload as Reshape;
+      return { reshape: RESHAPES[what] ?? 'dissolve', ...namesOf(w, { targetId: companyId, toId: otherId }), shares, newShares };
     }
     case 'acquire': {
       const target = acquirerOf(w, m.payload.targetId);

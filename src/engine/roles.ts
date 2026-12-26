@@ -8,6 +8,7 @@ import { learn, startCareer } from './abilities';
 import { dayFromIso, ymd } from './calendar';
 import { meet, meetThoseOf, noteCareer } from './careers';
 import { healthAttention } from './health';
+import { holdingAttention, isHolding } from './holdings';
 import { lifeAttention } from './lifeEvents';
 import { placedLesson } from './placing';
 import { studyAttention, studyDays } from './study';
@@ -148,6 +149,8 @@ interface Lesson {
 function lessonsOf(w: World, { personId, companyId, kind, area, sinceDay }: Role): Lesson[] {
   const { abilities: { experienceY }, team: { attention } } = w.pack.params;
   const c = w.companies[companyId];
+  // Who has a group does no work there that teaches anything: it is done in its companies.
+  if (c !== undefined && isHolding(c)) return [];
   const isHard = c !== undefined && (HARD_STAGES.includes(c.stage) || c.distressMonths > 0);
   const lesson = (ability: Ability, part: number, asFirst = 0, since = sinceDay): Lesson =>
     ({ ability, part, asFirst, since, isHard });
@@ -256,6 +259,7 @@ export function attentionCost(
   const c = w.companies[role.companyId];
   if (role.kind === 'director' && c?.ceoId === role.personId) return 0;
   if (role.kind !== 'ceo' || c === undefined) return weighsOn(w, role.personId, attention[role.kind]);
+  if (isHolding(c)) return weighsOn(w, role.personId, holdingAttention(w, role.personId, c));
   let vacant = moreVacant;
   for (const area in c.execs) if (c.execs[area as ExecArea] === null) vacant += 1;
   return weighsOn(w, role.personId, attention.ceo + attentionPerVacantPost * vacant);

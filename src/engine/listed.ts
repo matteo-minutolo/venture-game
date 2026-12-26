@@ -3,12 +3,13 @@ import { syncBoard } from './board';
 import { ymd } from './calendar';
 import { issueShares, multiplyShares, transferShares } from './captable';
 import { onCompanyEvent } from './fame';
+import { everyCompany } from './holdings';
 import { isClosing, isDecidingExit, openMotion, pendingMotions } from './governance';
 import { balance, transfer } from './ledger';
 import { written } from './marks';
 import { addNews, concernsPlayer } from './news';
 import { cancelPendingOn } from './pending';
-import { onPlayerProceeds, onPlayerPurchase } from './playerBooks';
+import { onProceeds, onPurchase } from './books';
 import { chance, rand, randNormal } from './rng';
 import { isRaising, voidRoundsOf } from './rounds';
 import { noteDeed } from './deeds';
@@ -104,8 +105,8 @@ const SPLIT_NEWS = 2 ** 52 + 2 ** 51 + 2 ** 50, SPLIT_SPAN = 2 ** 31;
  * or new shares are being sold. It draws nothing at random and takes no id of the world.
  */
 export function splitDearShares(w: World): void {
-  for (const id of w.companyIds) {
-    const c = w.companies[id]!;
+  for (const c of everyCompany(w)) {
+    const { id } = c;
     if (!c.listed || c.price === null || c.price <= SPLIT_ABOVE) continue;
     if (isRaising(w, id) || pendingMotions(w, id).some((m) => m.body === 'assembly')) continue;
     let ratio = 1;
@@ -157,8 +158,8 @@ export function tradeListed(
 
   transfer(w, buyer, seller, amount, 'purchase');
   if (cost > 0) transfer(w, holderId, WORLD, cost, 'costs');
-  if (side === 'buy') onPlayerPurchase(w, holderId, companyId, amount + cost);
-  else if (holderId === w.playerId) onPlayerProceeds(w, companyId, 'sale', amount - cost, shares, PUBLIC);
+  if (side === 'buy') onPurchase(w, holderId, companyId, amount + cost);
+  else onProceeds(w, holderId, companyId, 'sale', amount - cost, shares, PUBLIC);
   transferShares(w, companyId, seller, buyer, shares);
   // A seat follows the stake at once.
   syncBoard(w, company);

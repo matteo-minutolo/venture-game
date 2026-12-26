@@ -5,6 +5,7 @@
  * life with those names and without, `drawnNames` keeps the name each company would
  * have, and that is the one which counts as taken.
  */
+import { everyCompany } from './holdings';
 import type { Company, Id, Identities, World } from './types';
 
 /** What companies are, at the end of their names: `Alfa S.p.A.` and `Alfa` are the same name. */
@@ -50,7 +51,7 @@ export function freeCompanyName(w: World, drawn: string, shown: ReadonlySet<stri
 
 /** The names of all companies the world knows, live or ended, as everybody reads them. */
 export const shownNames = (w: World): Set<string> =>
-  new Set([...w.companyIds.map((id) => w.companies[id]!.name), ...Object.values(w.tombstones).map((t) => t.name)]);
+  new Set([...everyCompany(w).map((c) => c.name), ...Object.values(w.tombstones).map((t) => t.name)]);
 
 /** The first name drawn, or the next of the list if with that surname it would be a real person's. Draws nothing. */
 export function freeFirstName(w: World, sex: 'm' | 'f', drawn: string, lastName: string): string {

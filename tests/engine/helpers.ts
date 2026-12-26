@@ -1,10 +1,12 @@
 import { rawFittizioIt } from '../../src/datapacks/fittizio-it';
 import { dayFromIso, ymd } from '../../src/engine/calendar';
 import { setExtra, unpackColumns } from '../../src/engine/columns';
-import { issueShares } from '../../src/engine/captable';
+import { syncBoard } from '../../src/engine/board';
+import { holdersOf, issueShares, transferShares } from '../../src/engine/captable';
 import { loadDataPack } from '../../src/engine/datapack';
 import type { DataPack, SetbackDef } from '../../src/engine/datapack';
 import { stepMotionsDay } from '../../src/engine/governance';
+import { HOLDING_FROM } from '../../src/engine/holdingIds';
 import { initialMarkets } from '../../src/engine/macro';
 import { salaryFor } from '../../src/engine/pay';
 import { seedRng } from '../../src/engine/rng';
@@ -25,9 +27,11 @@ import { appointCeo } from '../../src/engine/team';
 import { insertAscending } from '../../src/engine/util';
 import { newWorkId } from '../../src/engine/workIds';
 import { createWorld } from '../../src/engine/worldgen';
-import { ABILITIES } from '../../src/engine/types';
+import { transfer } from '../../src/engine/ledger';
+import { bornHolding } from '../../src/engine/lifecycle';
+import { ABILITIES, PUBLIC, WORLD } from '../../src/engine/types';
 import type {
-  Company, ExecArea, Fund, Id, InvestorProfile, Motion, Person, PlayerSetup, Round, World,
+  Company, ExecArea, Fund, Holding, Id, InvestorProfile, Motion, Person, PlayerSetup, Round, World,
 } from '../../src/engine/types';
 
 /** Checked once: some tests make thousands of worlds, and there are more cards to check than anything else. Each world has a copy of its own. */
@@ -81,6 +85,8 @@ export function mkWorld(seed: number): World {
     setbacks: {},
     bonds: {},
     dynasty: null,
+    holdingIds: [],
+    nextHoldingId: HOLDING_FROM,
   };
 }
 
@@ -504,4 +510,66 @@ export function addLife(w: World): { friend: Id; card: Id; loan: Id } {
   player.favours = { [friend]: w.day };
   player.lifeBusy = [{ points: 5, until: w.day + 20, defId: null, personId: friend }];
   return { friend, card, loan };
+}
+
+/** A holding with those shares given to those holders, and what each of its owners has of those companies: its part of each, 0..1, taken from who has most of it. */
+export function mkHolding(
+  w: World, { name = `Holding ${w.nextHoldingId}`, ceoId, holders, owns = [], cash = 0 }:
+  { name?: string; ceoId: Id; holders: [holderId: Id, shares: number][]; owns?: [companyId: Id, part: number][]; cash?: number },
+): Company & { holding: Holding } {
+  const c = bornHolding(w, { name, ceoId });
+  for (const [holderId, shares] of holders) issueShares(w, c.id, holderId, shares);
+  if (cash > 0) {
+    transfer(w, WORLD, c.id, cash, 'seed');
+    c.holding.paidIn = cash;
+  }
+  for (const [companyId, part] of owns) {
+    const other = w.companies[companyId]!;
+    let missing = Math.floor(part * other.sharesOutstanding);
+    for (const { holderId, shares } of holdersOf(w, companyId)) {
+      const taken = Math.min(shares, missing);
+      if (taken > 0) transferShares(w, companyId, holderId, c.id, taken);
+      missing -= taken;
+      if (holderId === w.playerId && (other.shares[holderId] ?? 0) === 0) for (const list of ['costBasis', 'costDay', 'received'] as const) delete w.player![list][companyId];
+    }
+    syncBoard(w, other);
+  }
+  syncBoard(w, c);
+  return c;
+}
+
+/**
+ * Twenty holdings, over companies of the world that work: five in a line whose highest is all the player's; one that the player has by halves with somebody, one of which they have a
+ * few shares, and one that is listed; and the others in twos and threes of owners of the world.
+ */
+export function addGroups(w: World): { line: Id[]; halved: Id; small: Id; listed: Id; all: Id[] } {
+  const me = w.playerId!;
+  const isFree = (c: Company) => w.player!.founded?.[c.id] === undefined && c.stage !== 'idea' && c.pendingMotionIds.length === 0;
+  const free = w.companyIds.filter((id) => isFree(w.companies[id]!));
+  const owners = free.map((id) => w.companies[id]!.ceoId).filter((id) => id !== me);
+  let next = 0;
+  const under = (n: number, part: number): [Id, number][] => Array.from({ length: n }, () => [free[next++ % free.length]!, part]);
+  // Five in a line, from the lowest up: each has a little more than half of the one below, and a company of its own.
+  const line: Id[] = [];
+  const friend = w.companies[free[0]!]!.ceoId;
+  for (let level = 0; level < 5; level++) {
+    const below: [Id, number][] = level === 0 ? [] : [[line[0]!, 0.51]];
+    const c = mkHolding(w, { ceoId: me, holders: level === 4 ? [[me, 10_000]] : [[friend, 10_000]], owns: [...below, ...under(level === 0 ? 4 : 1, 0.6)], cash: 100_000_00 });
+    line.unshift(c.id);
+  }
+  const other = w.companies[free.at(-1)!]!.ceoId;
+  const halved = mkHolding(w, { ceoId: other, holders: [[me, 5_000], [other, 5_000]], owns: under(2, 0.55), cash: 50_000_00 });
+  const small = mkHolding(w, { ceoId: other, holders: [[other, 8_000], [me, 2_000]], owns: under(2, 0.7), cash: 50_000_00 });
+  const listed = mkHolding(w, { ceoId: other, holders: [[other, 60_000], [PUBLIC, 40_000]], owns: under(3, 0.8), cash: 500_000_00 });
+  Object.assign(listed, { listed: true, price: 20_00 });
+  listed.holding.listedOn = w.day;
+  let lowest: Id | null = null;
+  while (w.holdingIds.length < 20) {
+    const [a, b] = [owners[next % owners.length]!, owners[(next + 1) % owners.length]!];
+    const holders: [Id, number][] = a === b ? [[a, 1_000]] : [[a, 700], [b, 300]];
+    // Every third one is above the one before.
+    const top: [Id, number][] = lowest !== null && w.holdingIds.length % 3 === 0 ? [[lowest, 0.6]] : [];
+    lowest = mkHolding(w, { ceoId: a, holders, owns: [...top, ...under(1, 0.5)], cash: 80_000_00 }).id;
+  }
+  return { line, halved: halved.id, small: small.id, listed: listed.id, all: [...w.holdingIds] };
 }

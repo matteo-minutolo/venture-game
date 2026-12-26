@@ -4,6 +4,7 @@
  * and then for life. Seats and posts are all this module writes: no price and no
  * belief of the market (`nameFactor`, `marketView`, `maturity`, `price`).
  */
+import { blocOf } from './blocs';
 import { isFounder } from './captable';
 import { fameOf } from './fame';
 import { addNews } from './news';
@@ -11,6 +12,7 @@ import { cancelPendingOn } from './pending';
 import { createPerson } from './people';
 import { drawDistinct } from './rng';
 import { isBoardVoting, knowsItem, pendingMotions, unseat } from './governance';
+import { everyCompany } from './holdings';
 import { addRole, attentionCost, attentionOf, canTake, removeRole, rolesOf, seatOf } from './roles';
 import { PUBLIC } from './types';
 import type {
@@ -72,7 +74,7 @@ export function stands(right: InvestorRight, shares: Record<Id, number>): boolea
 export function seatClaims(
   w: World,
   c: Company,
-  shares: Record<Id, number> = c.shares,
+  shares: Record<Id, number> = blocOf(w, c),
   outstanding: number = c.sharesOutstanding,
   rights: InvestorRight[] = c.board?.investorRights ?? [],
 ): SeatClaim[] {
@@ -238,7 +240,7 @@ export function leaveSeat(w: World, c: Company, personId: Id): void {
   const said = saidBy(w, c, personId);
   takeSeat(w, c, personId);
   const { holderId } = seat;
-  if (holderId === null || holderId !== controllerOf(c.shares, c.sharesOutstanding) || !isBoardVoting(w, c)) return;
+  if (holderId === null || holderId !== controllerOf(blocOf(w, c), c.sharesOutstanding) || !isBoardVoting(w, c)) return;
   if (seatsOf(c, holderId) >= rightsOnFrozen(c, seatClaims(w, c), holderId)) return;
   replace(w, c, seat, said);
 }
@@ -599,10 +601,7 @@ export function syncBoard(w: World, c: Company, o: { direct?: boolean } = {}): b
 
 /** Every company, by ascending id. */
 export function syncBoards(w: World, o: { direct?: boolean } = {}): void {
-  for (const id of [...w.companyIds]) {
-    const c = w.companies[id];
-    if (c !== undefined) syncBoard(w, c, o);
-  }
+  for (const c of everyCompany(w)) if (w.companies[c.id] !== undefined) syncBoard(w, c, o);
 }
 
 /** The subscriber who led a round that has closed, and the shares they won. */

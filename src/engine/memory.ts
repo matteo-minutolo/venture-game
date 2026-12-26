@@ -6,6 +6,7 @@
  * Runs each 1 January, and draws nothing at random.
  */
 import { closeBondsOf } from './bonds';
+import { everyCompany } from './holdings';
 import { meetThoseOf, mostImportant, postOf } from './careers';
 import { companiesOf, rememberFounder, stake } from './captable';
 import { endWedding, namedByFamily } from './household';
@@ -158,8 +159,7 @@ function namedPeople(w: World): Set<Id> {
     backers.forEach(name);
   }
   for (const id of w.roundIds) for (const holderId in w.rounds[id]!.commitments) named.add(Number(holderId));
-  for (const id of w.companyIds) {
-    const { board } = w.companies[id]!;
+  for (const { board } of everyCompany(w)) {
     if (board === null) continue;
     for (const { personId, holderId } of board.seats) [personId, holderId].forEach(name);
     for (const { holderId } of board.investorRights) name(holderId);

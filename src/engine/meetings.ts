@@ -121,6 +121,8 @@ export function aiBoardVote(w: World, m: Motion, directorId: Id): 'yes' | 'no' |
     case 'seekSale':
     case 'appointIndependent':
     case 'revokeIndependent':
+    case 'related':
+    case 'reshape':
       return null;
   }
 }

@@ -1,6 +1,6 @@
 /** Companies whose cash is below zero, for the player who has something to lose: told on the first day, with what it takes to get out of it. */
 import { addMonths, ymd } from './calendar';
-import { companiesOf } from './captable';
+import { workingOf } from './holdings';
 import { lossAhead } from './financials';
 import { foundedOf } from './founded';
 import { addMoneyTerms, burnSeen, costsAhead } from './founding';
@@ -85,7 +85,7 @@ export function redOf(w: World, obs: Id, c: Company): Red | null {
 export function stepRedDay(w: World): void {
   const { player, playerId } = w;
   if (!player || playerId === null || player.gameOver) return;
-  const ids = new Set([...companiesOf(w, playerId), ...Object.keys(player.founded ?? {}).map(Number)]);
+  const ids = new Set([...workingOf(w, playerId), ...Object.keys(player.founded ?? {}).map(Number)]);
   const red = [...ids].filter((id) => {
     const c = w.companies[id];
     return c !== undefined && balance(w, id) < 0 && mineIs(w, c) !== null;

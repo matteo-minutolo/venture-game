@@ -16,7 +16,7 @@ vi.setConfig({ testTimeout: 30_000 });
 // The editor is loaded when it is needed.
 configure({ asyncUtilTimeout: 10_000 });
 const initial = useStore.getState();
-beforeEach(() => useStore.setState({ marks: { seed: 2027, sectors: [], byId: new Map(), upTo: 1_000 } }));
+beforeEach(() => useStore.setState({ marks: { seed: 2027, sectors: [], byId: new Map(), upTo: 1_000, upToHolding: 0 } }));
 afterEach(() => {
   cleanup();
   useStore.setState(initial, true);

@@ -2,6 +2,7 @@
 import { cycleOnPrice } from './cycles';
 import { sectorById } from './datapack';
 import { leanPart } from './founded';
+import { isHolding, priceOfHolding } from './holdings';
 import { seatFeesM } from './jobs';
 import { balance } from './ledger';
 import { challengeOnPrice, roomOnPrice } from './longRun';
@@ -207,8 +208,10 @@ function businessValue(w: World, c: Company): number {
  * thinks of it (`marketView`), plus cash (today's, unless given) minus debt,
  * never below 0. Money in the company is worth what it is, whatever the name. This
  * is the one figure behind every price: rounds, offers, private sales, listings.
+ * Of a holding, what there is under it, less its discount (`priceOfHolding`).
  */
 export function trueValuation(w: World, c: Company, cash: Cents = balance(w, c.id)): Cents {
+  if (isHolding(c)) return priceOfHolding(w, c, (one) => marketValue(w, one));
   return Math.max(0, Math.round(businessValue(w, c) * c.nameFactor * c.marketView) + cash - c.debt);
 }
 

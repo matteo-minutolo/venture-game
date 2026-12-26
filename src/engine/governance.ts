@@ -44,6 +44,8 @@ export const THRESHOLDS: Record<MotionKind, Motion['threshold']> = {
   acquire: 'simple',
   appointIndependent: 'simple',
   revokeIndependent: 'simple',
+  related: 'simple',
+  reshape: 'twoThirds',
 };
 
 /** What the board decides, where there is one. */
@@ -251,7 +253,7 @@ function earlyOutcome(w: World, m: Motion): Outcome | null {
 }
 
 /** They end or transform a holding, so the player is asked however small it is. */
-const EXTRAORDINARY: readonly MotionKind[] = ['acquisition', 'liquidation', 'ipo'];
+const EXTRAORDINARY: readonly MotionKind[] = ['acquisition', 'liquidation', 'ipo', 'related', 'reshape'];
 
 /**
  * Whether the player is to be asked about the motion, and not only free to vote. In
@@ -816,6 +818,10 @@ export function holderFavours(w: World, c: Company, m: Judged, holderId: Id): bo
       return fameOf(w, m.payload.personId) + fameFavour(w, c, m, holderId) >= independentMinFame;
     case 'revokeIndependent':
       return fameOf(w, m.payload.personId) - fameFavour(w, c, m, holderId) < independentMinFame;
+    // STUB of Task H4: nobody run by the game agrees.
+    case 'related':
+    case 'reshape':
+      return false;
     // Matters of a board alone: its directors have rules of their own (meetings.ts).
     case 'course':
     case 'ceoPay':

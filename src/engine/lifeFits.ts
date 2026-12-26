@@ -5,7 +5,9 @@
  */
 import { isFamilyFriend, seenOpinion, tieWith } from './bonds';
 import { yearsBetween } from './calendar';
-import { companiesOf, holdersOf } from './captable';
+import { holdersOf } from './captable';
+import { isHoldingId } from './holdingIds';
+import { workingOf } from './holdings';
 import { fameOf, fameStars } from './fame';
 import { isMinor, isTold, kinOf, minorsOf, relationOf, relativesOf, spouseOf } from './kin';
 import { abilityView, estimate, publicNetWorth } from './knowledge';
@@ -95,9 +97,9 @@ const hasTie = (w: World, tie: Tie): boolean => Object.keys(w.bonds).some((id) =
 const parentsOf = (w: World): Id[] => w.persons[w.playerId!]!.kin?.parents ?? [];
 const execsOf = (c: Company): Id[] => EXEC_AREAS.flatMap((area) => c.execs[area]?.personId ?? []);
 
-/** The companies where the player has one of those posts, each once. */
+/** The companies that work where the player has one of those posts, each once. */
 const withPostOf = (w: World, ...kinds: string[]): Company[] =>
-  [...new Set(rolesOf(w, w.playerId!).flatMap(({ kind, companyId }) => (kinds.includes(kind) ? [companyId] : [])))].flatMap((id) => w.companies[id] ?? []);
+  [...new Set(rolesOf(w, w.playerId!).flatMap(({ kind, companyId }) => (kinds.includes(kind) && !isHoldingId(companyId) ? [companyId] : [])))].flatMap((id) => w.companies[id] ?? []);
 const ledBy = (w: World): Company[] => withPostOf(w, 'ceo');
 /** Where the player is an executive under somebody else. */
 const worksIn = (w: World): Company[] => withPostOf(w, 'cLevel').filter(({ ceoId }) => ceoId !== w.playerId);
@@ -239,7 +241,7 @@ function lookFor(w: World, who: LifeWho): Subject[] {
       return inThem(ledBy(w), (c) => peopleWithShares(w, c));
     case 'partner':
     case 'heir':
-      return inThem(companiesOf(w, w.playerId!).map((id) => w.companies[id]!), (c) => (c.listed ? [] : peopleWithShares(w, c)));
+      return inThem(workingOf(w, w.playerId!).map((id) => w.companies[id]!), (c) => (c.listed ? [] : peopleWithShares(w, c)));
     case 'parent':
       return parentsOf(w).map((personId) => ({ personId, companyId: null }));
     case 'contact':
@@ -311,11 +313,11 @@ function isTrueOfPlayer(w: World, need: LifeNeed): boolean {
     case 'notRich':
       return balance(w, player) < 12 * RICH_YEARS * w.pack.params.lifestyles[2];
     case 'holds':
-      return companiesOf(w, player).length > 0;
+      return workingOf(w, player).length > 0;
     case 'works':
       return rolesOf(w, player).some(({ kind }) => kind === 'ceo' || kind === 'cLevel');
     case 'holdsOthers':
-      return companiesOf(w, player).some((id) => w.companies[id]!.ceoId !== player);
+      return workingOf(w, player).some((id) => w.companies[id]!.ceoId !== player);
     case 'rival':
       return hasTie(w, 'rival');
     case 'noMentor':

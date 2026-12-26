@@ -14,6 +14,7 @@ import { fameOf, fameStars } from './fame';
 import { growthPartsFrom } from './financials';
 import { monthsOfCash } from './founding';
 import { isInvestedIn, isToldOf, knowsItem, pendingMotions } from './governance';
+import { isHolding } from './holdings';
 import { abilityStars, accessOf, nameCounts, stars, starsAbove } from './knowledge';
 import type { StarRange } from './knowledge';
 import { DAYS_PER_MONTH, roomPush } from './longRun';
@@ -163,7 +164,8 @@ function opinionOf(w: World, obs: Id, c: Company): InsidePicture['opinion'] {
 
 /** Null without a post there. */
 export function insidePicture(w: World, observerId: Id, c: Company): InsidePicture | null {
-  if (accessOf(w, observerId, c) !== 'insider') return null;
+  // Of a holding there is no work to be seen from within: what it has is on the page of the group.
+  if (accessOf(w, observerId, c) !== 'insider' || isHolding(c)) return null;
   const seen = seenBy(w, observerId, c);
   return {
     quality: stars(w, observerId, c, 'quality'),

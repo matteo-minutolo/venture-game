@@ -108,9 +108,9 @@ export function rowOf(w: World, obs: Id, c: Company): CompanyRow {
   };
 }
 
-/** The phase of a sector, unless the game has no cycles. */
+/** The phase of a sector, unless the game has no cycles; holdings are of none. */
 export function phaseOf(w: World, sectorId: string): SectorPhase | null {
-  return w.pack.params.model.cycle.on ? w.markets[sectorId]!.phase : null;
+  return w.pack.params.model.cycle.on ? w.markets[sectorId]?.phase ?? null : null;
 }
 
 export function roundView(w: World, obs: Id, c: Company): RoundView | null {

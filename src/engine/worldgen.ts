@@ -9,6 +9,8 @@ import { sectorById } from './datapack';
 import { bumpFame } from './fame';
 import type { DataPack, WorldgenInvestors } from './datapack';
 import { monthlyCosts, wantedStaff } from './financials';
+import { foundGroups } from './groups';
+import { HOLDING_FROM } from './holdingIds';
 import { byTaste } from './investors';
 import { marketViewTarget, nameTarget } from './knowledge';
 import { balance, newId, transfer } from './ledger';
@@ -89,6 +91,8 @@ function emptyWorld(pack: DataPack, seed: number, scale: number, day: Day, start
     setbacks: {},
     bonds: {},
     dynasty: null,
+    holdingIds: [],
+    nextHoldingId: HOLDING_FROM,
   };
 }
 
@@ -443,5 +447,7 @@ function inventWorld(pack: DataPack, o: NewGameOptions): World {
 export function createWorld(pack: DataPack, o: NewGameOptions): World {
   const w = inventWorld(pack, o);
   if (o.source?.kind === 'pack') overlayIdentities(w, identitiesOf(o.source.pack));
+  // Once it is known who is real: of them nothing is made up.
+  foundGroups(w);
   return w;
 }

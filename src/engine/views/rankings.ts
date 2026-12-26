@@ -14,7 +14,7 @@ import { publicValue, waitingCash } from './common';
 export function sectorsView(w: World): SectorView[] {
   if (!w.pack.params.model.cycle.on) return [];
   const companies = new Map<string, number>();
-  for (const { sectorId } of Object.values(w.companies)) companies.set(sectorId, (companies.get(sectorId) ?? 0) + 1);
+  for (const { sectorId } of companiesById(w)) companies.set(sectorId, (companies.get(sectorId) ?? 0) + 1);
   return w.pack.sectors.map(({ id }) => {
     const { phase, phaseSince, index } = w.markets[id]!;
     return { id, phase, sinceIso: isoFromDay(phaseSince), index: [...index], companies: companies.get(id) ?? 0 };

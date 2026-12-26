@@ -7,6 +7,9 @@ import { relationsAndFamilies } from './families';
 import founder from './founder.json';
 import familyEvents from './familyEvents.json';
 import familyEventTexts from './familyEventTexts.json';
+import holding from './holding.json';
+import holdingEvents from './holdingEvents.json';
+import holdingEventTexts from './holdingEventTexts.json';
 import lifeEvents from './lifeEvents.json';
 import lifeEventTexts from './lifeEventTexts.json';
 import names from './names.json';
@@ -31,7 +34,7 @@ export const rawFittizioItSetbackTexts: unknown = setbackTexts;
 export const rawFittizioItTraitTexts: unknown = traitTexts;
 
 /** What the life events say: `loadLifeCardTexts` (engine) checks them. */
-export const rawFittizioItLifeEventTexts: unknown = { ...lifeEventTexts, ...familyEventTexts };
+export const rawFittizioItLifeEventTexts: unknown = { ...lifeEventTexts, ...familyEventTexts, ...holdingEventTexts };
 
 export const rawFittizioIt = {
   id: 'fittizio-it',
@@ -39,10 +42,10 @@ export const rawFittizioIt = {
   currency: 'EUR',
   sectors,
   names,
-  // The numbers of who founds a company have a file of their own; so have those of characters and studies, those of relations and of life events, and those of families, provisional until they are tuned.
-  params: { ...params, founder, traits: traits.params, creation: character.creation, study: character.study, ...relationsAndFamilies },
+  // The numbers of who founds a company have a file of their own; so have those of characters and studies, those of relations and of life events, and those of families and of holdings, provisional until they are tuned.
+  params: { ...params, founder, traits: traits.params, creation: character.creation, study: character.study, ...relationsAndFamilies, holding },
   setbacks,
   traits: traits.catalogue,
-  // Those of a family after the others: which of them comes is drawn by its place.
-  lifeEvents: [...lifeEvents, ...familyEvents],
+  // Those of a family after the others, and those of a group after them: which of them comes is drawn by its place.
+  lifeEvents: [...lifeEvents, ...familyEvents, ...holdingEvents],
 };

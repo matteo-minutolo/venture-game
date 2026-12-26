@@ -1,0 +1,42 @@
+/** The words of holdings and groups. The pages have theirs in groupPage.ts (Task H8). */
+import type { HoldingBlock, HoldingNews, ReshapeWhat } from '../engine/types';
+
+/** Why something cannot be done with a holding, or through one. */
+export const holdingBlocks: Record<HoldingBlock, string> = {
+  circle: 'Così una società finirebbe per possedere sé stessa.',
+  tooManyLevels: 'Ci sono già troppe holding una sopra l’altra: più di così non si può.',
+  stillAnIdea: 'È ancora un’idea: finché non cresce la può possedere solo una persona o un investitore.',
+  ownShares: 'Una società non può comprare le proprie quote.',
+  tooYoung: 'Questa holding è troppo giovane per la borsa.',
+  tooFewCompanies: 'Questa holding possiede troppo poche aziende per la borsa.',
+  tooSmall: 'Quello che possiede questa holding vale ancora troppo poco per la borsa.',
+  tooManyListed: 'Nella stessa catena ci sono già abbastanza holding in borsa.',
+  listedLately: 'Un’altra holding della stessa catena è andata in borsa da poco.',
+  notInCharge: 'Non sei tu a decidere per questa holding.',
+  groupBlocked: 'I soci di questa holding non sono d’accordo: finché dura è bloccata.',
+  notAHolding: 'Questa non è una holding.',
+  isHolding: 'Una holding non ha un’attività propria: questo si può fare solo in un’azienda che lavora.',
+  paidLately: 'Questa holding ha già pagato un dividendo da poco.',
+  namedLately: 'Qui un prezzo è già stato fatto da poco: devi aspettare.',
+  nobodyElse: 'In questa holding non c’è nessun altro.',
+};
+
+export const holdingTags: Record<HoldingNews, string> = {
+  holdingFounded: 'Holding', holdingEnded: 'Holding', groupChanged: 'Gruppo', holdingBlocked: 'Holding', buyoutNamed: 'Holding', holdingDividend: 'Dividendo',
+};
+
+/** What each entry says where nothing more is known: the page of news says who and what (Task H8). */
+export const holdingNews: Record<HoldingNews, { plain: string }> = {
+  holdingFounded: { plain: 'Nasce la holding {company}.' },
+  holdingEnded: { plain: 'La holding {company} non c’è più.' },
+  groupChanged: { plain: 'Cambia qualcosa nel gruppo di {company}.' },
+  holdingBlocked: { plain: 'I soci di {company} non sono d’accordo su chi decide.' },
+  buyoutNamed: { plain: 'In {company} un socio ha fatto un prezzo all’altro.' },
+  holdingDividend: { plain: '{company} ha ricevuto un dividendo da una sua società.' },
+};
+
+/** A change of a group, as what is voted on. */
+export const reshapes: Record<ReshapeWhat, string> = {
+  contribute: 'mettere {target} sotto {to}', handUp: 'dare ai soci le quote di {target}', merge: 'unire questa holding a {to}', dissolve: 'sciogliere questa holding',
+  branch: 'lasciare a un socio {target} in cambio delle sue quote',
+};

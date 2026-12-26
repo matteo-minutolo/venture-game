@@ -81,6 +81,13 @@ const NEWS_KEYS: Record<NewsKind, { open: string[]; money: string[] }> = {
   healthChanged: { open: ['condition', 'how', 'mine'], money: [] },
   relativeDied: { open: ['relation', 'age'], money: [] },
   studiesOver: { open: [], money: [] },
+  // Of holdings: that one is there and who is under it everybody reads; what is paid within a group, or named between its holders, is for who may read its accounts.
+  holdingFounded: { open: ['name'], money: [] },
+  holdingEnded: { open: ['name', 'how', 'intoId'], money: [] },
+  groupChanged: { open: ['name', 'fromId', 'toId', 'what'], money: ['shares'] },
+  holdingBlocked: { open: ['name', 'on'], money: [] },
+  buyoutNamed: { open: [], money: ['how', 'pricePerShare', 'otherId'] },
+  holdingDividend: { open: [], money: ['gross', 'tax', 'net', 'fromId'] },
   playerYear: { open: ['year', 'net', 'tax', 'bought', 'sold', 'forced'], money: [] },
 };
 

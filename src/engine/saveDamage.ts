@@ -10,9 +10,10 @@ import { THRESHOLDS } from './governance';
 import { identityProblems } from './identities';
 import { REST_DAYS } from './jobs';
 import { MOST_OF_PLAYER, PARTS } from './deeds';
+import { HOLDING_FROM, HOLDING_TO, isHoldingId } from './holdingIds';
 import { isKinId, KIN_FROM, KIN_TO } from './kinIds';
 import { TRAIT_WHATS } from './marks';
-import { ABILITIES, CONDITIONS, DEED_KINDS, FAMILY_KINDS, HEAD_WHYS, NOTE_KINDS, SCHOOL_LEVELS, SCHOOLS, TIES } from './types';
+import { ABILITIES, CONDITIONS, DEED_KINDS, FAMILY_KINDS, HEAD_WHYS, HOLDING_SECTOR, NOTE_KINDS, SCHOOL_LEVELS, SCHOOLS, TIES } from './types';
 import type { DeedKind, LeaveHow, Motion, RefusalWhy, RoleKind, RoundOver, VoidWhy, World } from './types';
 
 export const isRecord = (x: unknown): x is Record<string, unknown> =>
@@ -621,6 +622,37 @@ function lifeDamage(w: World, problems: string[]): void {
   if (!Array.isArray(lifeBusy) || lifeBusy.length > MOST_BUSY || !lifeBusy.every(isBusy)) problems.push('player.lifeBusy: not a list of what takes their time');
 }
 
+/** What there is of holdings. That they hold together, and own nothing in a circle, is for `checkHoldings`. */
+function holdingDamage(w: World, problems: string[]): void {
+  const { nextHoldingId }: { nextHoldingId: unknown } = w;
+  if (!Number.isSafeInteger(nextHoldingId) || (nextHoldingId as number) < HOLDING_FROM || (nextHoldingId as number) > HOLDING_TO) problems.push('nextHoldingId: not an id of a holding');
+  if (!(w.holdingIds as unknown[]).every((id) => Number.isSafeInteger(id))) problems.push('holdingIds: not a list of companies');
+  const isDayOrNull = (x: unknown) => x === null || isPastDay(x, w.day);
+  for (const [key, company] of Object.entries<unknown>(w.companies)) {
+    if (!isRecord(company) || company.holding === undefined) continue;
+    const what = `companies.${key}.holding`;
+    const { books, paidIn, taxPaid, lastReceived, lastPaidOut, blockedSince, buyout, lastBuyout, listedOn } = isRecord(company.holding) ? company.holding : {};
+    for (const [name, sum] of Object.entries({ paidIn, taxPaid })) if (!isAmount(sum)) problems.push(`${what}.${name}: not a sum of money`);
+    for (const [name, day] of Object.entries({ lastReceived, lastPaidOut, blockedSince, lastBuyout })) if (!isDayOrNull(day)) problems.push(`${what}.${name}: neither null nor a day up to today`);
+    if (listedOn !== undefined && !isPastDay(listedOn, w.day)) problems.push(`${what}.listedOn: not a day up to today`);
+    const { costBasis, costDay, lossCarry } = isRecord(books) ? books : {};
+    if (!isAmount(lossCarry)) problems.push(`${what}.books.lossCarry: not a sum of money`);
+    for (const [name, record, isSound] of [['costBasis', costBasis, isAmount], ['costDay', costDay, (x: unknown) => isPastDay(x, w.day)]] as const) {
+      if (!isRecord(record)) problems.push(`${what}.books.${name}: not a record`);
+      else for (const [id, value] of Object.entries(record)) if (!Number.isSafeInteger(Number(id)) || !isSound(value)) problems.push(`${what}.books.${name}.${id}: not what shares have cost, or when`);
+    }
+    if (buyout === null) continue;
+    const { byId, toId, pricePerShare, openedDay, until } = isRecord(buyout) ? buyout : {};
+    const isWhole = [byId, toId, pricePerShare, until].every((x) => Number.isSafeInteger(x)) && isPastDay(openedDay, w.day) && (pricePerShare as number) > 0 && (until as number) > (openedDay as number);
+    if (!isWhole) problems.push(`${what}.buyout: not a price between two`);
+  }
+  for (const list of ['listings', 'offers', 'bids'] as const) {
+    for (const [key, one] of Object.entries<unknown>(w.player?.[list] ?? {})) {
+      if (isRecord(one) && one.via !== undefined && !(Number.isSafeInteger(one.via) && isHoldingId(one.via as number))) problems.push(`player.${list}.${key}.via: not a holding`);
+    }
+  }
+}
+
 /** More than any player can have at once: points of one thing, how many of them, and for how long. */
 const MOST_POINTS = 100, MOST_BUSY = 60, MOST_BUSY_DAYS = 2 * 366;
 
@@ -685,6 +717,7 @@ export function damageIn(w: World): string[] {
   bondDamage(w, problems);
   lifeDamage(w, problems);
   familyDamage(w, problems);
+  holdingDamage(w, problems);
   for (const list of ['met', 'everHeld', 'received'] as const) {
     if (w.player === null) continue;
     if (!isRecord(w.player[list])) problems.push(`player.${list}: not a record`);
@@ -723,7 +756,7 @@ export function damageIn(w: World): string[] {
     // Not in what has been read, where it would be null: the dead would be alive again.
     if (typeof deathDay === 'number' && !Number.isFinite(deathDay)) problems.push(`persons.${key}.deathDay: not a day`);
   }
-  const sectors = new Set(w.pack.sectors.map((s) => s.id));
+  const sectors = new Set([...w.pack.sectors.map((s) => s.id), HOLDING_SECTOR]);
   for (const [key, company] of Object.entries<unknown>(w.companies)) {
     if (isRecord(company) && !sectors.has(company.sectorId as string)) {
       problems.push(`companies.${key}.sectorId: no such sector`);

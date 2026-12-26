@@ -17,6 +17,7 @@ import type { Company, Id, World } from '../types';
 import type { CompanyView, PositionView } from '../viewTypes';
 import { acquirerOf, blockView, heldFor, holderOf, listingView, offerView, roundView, rowOf, stateOf, tradesLeftView } from './common';
 import { foundedView } from './founding';
+import { holdingView, ownersOf } from './group';
 import { mandateView, NO_MANDATE } from './mandate';
 import { agendaViews, asCarriedOut, askedViews, motionView, proposalsView } from './motions';
 import { companyNews, foundersOf } from './news';
@@ -97,6 +98,7 @@ function tradingBlockOf(w: World, obs: Id, c: Company): CompanyView['tradingBloc
 }
 
 function liveView(w: World, obs: Id, c: Company): CompanyView {
+  const holding = holdingView(w, obs, c), owners = ownersOf(w, obs, c);
   const ceo = w.persons[c.ceoId];
   const access = accessOf(w, obs, c);
   const eyes = eyesOn(w, obs, c);
@@ -158,6 +160,8 @@ function liveView(w: World, obs: Id, c: Company): CompanyView {
     ...mandateView(w, obs, c),
     founded: foundedView(w, obs, c),
     ...(red !== null && { red }),
+    ...(holding !== null && { holding }),
+    ...(owners.length > 0 && { owners }),
   };
 }
 

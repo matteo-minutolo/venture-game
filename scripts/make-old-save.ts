@@ -1,13 +1,14 @@
 /**
  * Makes a save with the engine of another checkout, for the fixtures of the published
- * versions: `npx tsx scripts/make-old-save.ts <path-to-a-checkout> <out.vgsave> [names | work | founder | character | <older.vgsave>]`.
+ * versions: `npx tsx scripts/make-old-save.ts <path-to-a-checkout> <out.vgsave> [names | work | founder | character | family | <older.vgsave>]`.
  * A year and a bit of a small world, with a player who holds listed shares; the file
  * has the format of `src/storage/file.ts`. With `names`, some of the world is called as in a file
  * of the player's: names made up here, for no real one may be in a fixture. With `work` (from version 9 on), it goes on
  * until something waits for the player's choice in the company where they work, after they have worked in another and left it. With `founder` (from version 10
  * on), the player has founded three companies: one they lead, with a logo and shares kept for its executives, one led by somebody else, and one
  * they have closed. With `character` (from version 11 on), the player has made their own character, has finished a course and follows another, leads a
- * company of theirs, has sold all they had of one, and has been changed by a failure. With an older save, it is that game,
+ * company of theirs, has sold all they had of one, and has been changed by a failure. With `family` (from version 13 on), that player goes on
+ * until they are married, have a child they have adopted and wait for one of their own. With an older save, it is that game,
  * opened by the engine of the checkout and played for a month more, whose player has come to chair a listed company
  * and may not trade its shares. Fixtures are made this way, never by hand.
  */
@@ -18,7 +19,7 @@ import { gunzipSync, gzipSync } from 'node:zlib';
 
 const [checkout, out, more] = process.argv.slice(2);
 if (checkout === undefined || out === undefined) {
-  console.error('usage: npx tsx scripts/make-old-save.ts <path-to-a-checkout> <out.vgsave> [names | work | founder | character | <older.vgsave>]');
+  console.error('usage: npx tsx scripts/make-old-save.ts <path-to-a-checkout> <out.vgsave> [names | work | founder | character | family | <older.vgsave>]');
   process.exit(1);
 }
 
@@ -106,14 +107,14 @@ async function founder(): Promise<any> {
 }
 
 /** Another game, whose player has made their own character and uses what comes with it. */
-async function character(): Promise<any> {
+async function character(family = 'business'): Promise<any> {
   const { bornLook }: any = await from('src/engine/looks.ts');
   const { minCapital }: any = await from('src/engine/founding.ts');
   const w = engine.createWorld(engine.loadDataPack(rawFittizioIt), { seed: 78, scale: 0.05 });
   const me = engine.addPlayer(w, {
     firstName: 'Anna', lastName: 'Bruni', sex: 'f', age: 31, start: 'medium',
     character: {
-      place: 4, look: bornLook(78, 1, 2), family: 'business', trade: 'finance', schooling: { level: 'degree', field: 'lead' }, traits: ['prudente', 'leale', 'diplomatico'],
+      place: 4, look: bornLook(78, 1, 2), family, trade: family === 'business' ? 'finance' : null, schooling: { level: 'degree', field: 'lead' }, traits: ['prudente', 'leale', 'diplomatico'],
     },
   });
   const run = (command: any) => {
@@ -143,6 +144,33 @@ async function character(): Promise<any> {
   return w;
 }
 
+/** That game, played on by the commands alone until its player has a family of their own. */
+async function family(): Promise<any> {
+  const { partnersFor, weddingTerms }: any = await from('src/engine/marriage.ts');
+  const { adoptable }: any = await from('src/engine/children.ts');
+  const { quarterStart, ymd }: any = await from('src/engine/calendar.ts');
+  const w = await character('famous');
+  const me = w.persons[w.playerId];
+  const run = (command: any) => engine.applyCommand(w, command);
+  const { gestures } = w.pack.params.marriage;
+  for (let day = 0; day < 6 * 365 && !w.player.gameOver; day++) {
+    if (me.wed === undefined && w.player.courtship === null) {
+      const [offer] = partnersFor(w, 'friends', 'm');
+      if (offer !== undefined) run({ c: 'meetSomebody', place: 'friends', sex: 'm', quarter: quarterStart(w.day), index: offer.index, cost: offer.cost });
+    }
+    if (day % 10 === 0) for (const gesture of ['evening', 'relatives']) run({ c: 'court', gesture, cost: gestures[gesture].cost[w.player.lifestyle] });
+    if (me.wed === undefined) run({ c: 'marry', cost: weddingTerms(w)?.cost ?? 0 });
+    else {
+      const [child] = me.kin.children.length === 0 ? adoptable(w) : [];
+      if (child !== undefined) run({ c: 'adopt', year: ymd(w.day).y, index: child.index, cost: child.cost });
+      if (me.kin.children.length > 0 && w.player.wantsChild === undefined) run({ c: 'tryForChild', on: true });
+      if (me.kin.children.length > 0 && w.player.wantsChild !== undefined) return w;
+    }
+    engine.advanceDays(w, 1);
+  }
+  throw new Error('no family after six years');
+}
+
 /** That game, a month on, with its player in the chair of the first listed company with a board they can come to have. */
 async function chaired(older: string): Promise<any> {
   const { onPlayerPurchase }: any = await from('src/engine/playerBooks.ts');
@@ -164,7 +192,7 @@ async function chaired(older: string): Promise<any> {
   return w;
 }
 
-const w = more === undefined || more === 'names' ? newGame() : more === 'work' ? await atWork() : more === 'founder' ? await founder() : more === 'character' ? await character() : await chaired(more);
+const w = more === undefined || more === 'names' ? newGame() : more === 'work' ? await atWork() : more === 'founder' ? await founder() : more === 'character' ? await character() : more === 'family' ? await family() : await chaired(more);
 /* eslint-enable @typescript-eslint/no-explicit-any */
 
 const text: string = engine.serialize(w);

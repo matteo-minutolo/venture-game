@@ -20,6 +20,7 @@ const ADDED: Record<number, { world: string[]; player: string[] }> = {
   11: { world: ['bonds'], player: ['knownTraits'] },
   12: { world: [], player: ['lifeCards', 'lifeSince', 'lifeLast', 'favours', 'lifeLoans', 'lifeBusy'] },
   13: { world: ['dynasty'], player: ['courtship', 'wantsChild', 'parted', 'strain'] },
+  14: { world: ['holdingIds', 'nextHoldingId'], player: [] },
 };
 
 /**
@@ -50,6 +51,7 @@ export const fingerprintOf10 = (w: World): string => fingerprintOf(10, w);
 
 export const fingerprintOf11 = (w: World): string => fingerprintOf(11, w);
 export const fingerprintOf12 = (w: World): string => fingerprintOf(12, w);
+export const fingerprintOf13 = (w: World): string => fingerprintOf(13, w);
 
 /** What the player does on the nth day; the answers are part of what is compared. */
 function movesOf(w: World, n: number): Command[] {
@@ -103,6 +105,16 @@ export function characterMovesOf(w: World, n: number): Command[] {
   if (n === 150) moves.push({ c: 'leaveCourse' });
   const [course] = w.pack.params.study.courses;
   if (n === 200) moves.push({ c: 'startCourse', courseId: course!.id, ability: 'product', sectorId: null, cost: course!.cost, part: 1, raises: false });
+  return moves;
+}
+
+/** What a player with a family does on the nth day, besides all that: time for who they are married to, a name for who is born, and a while later no more children. */
+export function familyMovesOf(w: World, n: number): Command[] {
+  const moves = characterMovesOf(w, n);
+  const { gestures } = w.pack.params.marriage;
+  if (n % 30 === 10) for (const gesture of ['evening', 'relatives'] as const) moves.push({ c: 'court', gesture, cost: gestures[gesture].cost[w.player!.lifestyle] });
+  if (n % 50 === 25) for (const personId of w.persons[w.playerId!]!.kin?.children ?? []) moves.push({ c: 'nameChild', personId, firstName: 'Ada' });
+  if (n === 450) moves.push({ c: 'tryForChild', on: false });
   return moves;
 }
 

@@ -4,6 +4,7 @@
  * decides first to make the offer; the shareholders of the target then vote on it.
  */
 import { knowsOfBidFor, noteInsider, syncBoard } from './board';
+import { onProceeds } from './books';
 import { companiesOf, holdersOf, transferShares } from './captable';
 import { onCompanyEvent } from './fame';
 import { hasInterestIn, isDecidingExit, openMotion, pendingMotions, voidMotionsOf } from './governance';
@@ -15,10 +16,10 @@ import { attach } from './marks';
 import type { TraitMark } from './marks';
 import { addNews, concernsPlayer } from './news';
 import { cancelPendingOn } from './pending';
-import { onPlayerProceeds } from './playerBooks';
 import { lastPurchase, tellPurchase } from './purchases';
 import { noteGain } from './remembered';
 import { chance, rand } from './rng';
+import { isHolding } from './holdings';
 import { isRaising, voidRoundsOf } from './rounds';
 import { recordStory } from './story';
 import { hasDirectors } from './roles';
@@ -314,7 +315,7 @@ function absorb(w: World, target: Company, acquirer: Company): void {
   endCompany(w, target.id, 'acquired', acquirer.id);
 }
 
-/** Makes the fund, which has already paid, the only holder of a company that lives on. */
+/** Makes the fund, or the holding, which has already paid, the only holder of a company that lives on. */
 function takeOver(w: World, target: Company, fundId: Id): void {
   // Asked now: the player is about to lose their shares.
   const aboutPlayer = concernsPlayer(w, target.id, null);
@@ -362,8 +363,8 @@ export function executeAcquisition(
     const proceeds = shares * pricePerShare;
     transfer(w, acquirerId, holderId, proceeds, 'acquisition');
     if (w.funds[holderId] !== undefined) distributeExit(w, holderId, proceeds);
-    if (holderId === w.playerId) onPlayerProceeds(w, targetId, 'acquisition', proceeds, shares, acquirerId);
-    else noteGain(w, target, holderId, proceeds);
+    onProceeds(w, holderId, targetId, 'acquisition', proceeds, shares, acquirerId);
+    if (holderId !== w.playerId) noteGain(w, target, holderId, proceeds);
   }
   // While the target still says who was at its top.
   let marks: TraitMark[] = [];
@@ -371,7 +372,8 @@ export function executeAcquisition(
     marks = onCompanyEvent(w, target, 'soldWell');
     onSaleOrListing(w, target, acquirerId);
   }
-  if (acquirer !== undefined) absorb(w, target, acquirer);
+  // Bought by a holding, as by a fund, it lives on under it.
+  if (acquirer !== undefined && !isHolding(acquirer)) absorb(w, target, acquirer);
   else takeOver(w, target, acquirerId);
   attach(w, 'acquired', targetId, marks);
   return true;

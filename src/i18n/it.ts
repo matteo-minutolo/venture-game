@@ -9,6 +9,7 @@ import type {
 } from '../engine/types';
 import { career } from './career';
 import { chair } from './chair';
+import { holdingBlocks, holdingNews, holdingTags } from './group';
 
 const stage: Record<Stage, string> = {
   idea: 'Idea',
@@ -35,6 +36,8 @@ const sector: Record<string, string> = {
   software: 'Software',
   logistica: 'Trasporti',
   turismo: 'Turismo',
+  // Not a sector: what is said of a company that has none.
+  holding: 'Holding',
 };
 
 const motion: Record<MotionKind, string> = {
@@ -51,6 +54,8 @@ const motion: Record<MotionKind, string> = {
   acquire: 'acquisto di un’altra azienda',
   appointIndependent: 'nomina di un consigliere indipendente',
   revokeIndependent: 'revoca di un consigliere indipendente',
+  related: 'affare con chi controlla la holding',
+  reshape: 'cambiamento del gruppo',
 };
 
 /**
@@ -152,6 +157,7 @@ const newsTag: Record<NewsKind, string> = {
   healthChanged: 'Salute',
   relativeDied: 'Lutto',
   studiesOver: 'Famiglia',
+  ...holdingTags,
 };
 
 /** `withAmount` is used only when the amount is known. */
@@ -236,6 +242,7 @@ const newsText: Record<NewsKind, { plain: string; withAmount?: string }> = {
   healthChanged: { plain: 'In famiglia è cambiata la salute di qualcuno.' },
   relativeDied: { plain: 'Hai perso un parente.' },
   studiesOver: { plain: 'Un parente ha finito gli studi.' },
+  ...holdingNews,
 };
 
 const column: Record<Exclude<CompanySort['by'], 'myStake'>, string> = {
@@ -522,6 +529,7 @@ const errors: Record<
   alreadySo: 'È già così.',
   stillStudies: 'Prima deve finire gli studi.',
   tooGood: 'È troppo in gamba per questa azienda: non verrebbe, nemmeno per te.',
+  ...holdingBlocks,
   tooManyGames: 'Hai già 10 partite, il massimo. Elimina una partita per fare posto a un’altra.',
   openElsewhere: 'Questa partita è già aperta in un’altra scheda. Continua da lì, oppure chiudi quella scheda e riprova.',
 };
@@ -592,6 +600,16 @@ const motionText: Record<MotionKind, { title: string; what: string; then: string
     title: 'Revoca di un consigliere indipendente',
     what: 'I soci decidono se togliere dal consiglio {person}, consigliere indipendente.',
     then: 'Se passa quel posto in consiglio resta libero.',
+  },
+  related: {
+    title: 'Affare con chi controlla la holding',
+    what: 'Gli altri soci decidono se la holding può fare questo affare con chi la controlla.',
+    then: 'Se passa l’affare si fa al prezzo indicato. Chi controlla la holding non vota.',
+  },
+  reshape: {
+    title: 'Cambiamento del gruppo',
+    what: 'I soci decidono se cambiare chi possiede che cosa nel gruppo.',
+    then: 'Se passa il gruppo cambia il giorno stesso.',
   },
 };
 

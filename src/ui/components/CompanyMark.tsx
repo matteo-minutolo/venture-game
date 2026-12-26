@@ -5,7 +5,7 @@
 import { memo, useEffect } from 'react';
 import type { Id } from '../../engine/types';
 import { useLogo } from '../packs';
-import { useStore } from '../store';
+import { isMarkTold, useStore } from '../store';
 import type { Params } from '../store';
 import { Link } from './Link';
 import { PersonFace } from './person/Portrait';
@@ -71,7 +71,7 @@ function InventedMark({ id, size }: Pick<Props, 'id' | 'size'>) {
   }, [known, marks, askMark, id]);
   const Generated = useGeneratedMark();
   const className = useRoom(size);
-  if (marks !== null && known === undefined && id <= marks.upTo) return null;
+  if (marks !== null && known === undefined && isMarkTold(marks, id)) return null;
   return (
     <span className={className} aria-hidden="true">
       {marks !== null && known !== undefined && Generated !== null && (

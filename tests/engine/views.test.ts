@@ -459,6 +459,7 @@ describe('views', () => {
       // Of the life of the player: nobody else is told that it is there.
       lifeSettled: [], lifeClosed: [], loanEnded: [], tieChanged: [], approached: [],
       courtshipEnded: [], proposalReceived: [], married: [], parted: [], marriageCold: [], childCame: [], cameOfAge: [], healthChanged: [], relativeDied: [], studiesOver: [],
+      holdingFounded: ['name'], holdingEnded: ['name'], groupChanged: ['name'], holdingBlocked: ['name'], buyoutNamed: [], holdingDividend: [],
     };
     const KEYS = [
       'name', 'roundId', 'label', 'targetAmount', 'raised', 'total', 'perShare', 'price',

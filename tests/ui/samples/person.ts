@@ -84,6 +84,23 @@ export const FOUNDER_REMEMBERED = card({
   ],
 });
 
+/** All that may be told of the life of somebody else: this one had led a small company before founding theirs. */
+export const WHOLE_LIFE = card({
+  id: 611, name: 'Ginevra Montaldi', age: 82, bornIso: '1949-05-06', alive: false, diedIso: '2031-09-12', fameStars: 4, abilities: [], wealthAtDeath: about(120 * MLN, 150 * MLN),
+  family: { id: 91, name: 'Montaldi', relatives: [] },
+  pastRoles: [
+    { companyId: 41, companyName: 'Montaldi Ottica', kind: 'chair', area: null, fromIso: '2012-04-01', toIso: '2031-09-12' },
+    { companyId: 41, companyName: 'Montaldi Ottica', kind: 'ceo', area: null, fromIso: '1983-10-03', toIso: '2012-04-01' },
+  ],
+  life: [
+    { year: 1949, kind: 'born', companyId: null, name: null }, { year: 1976, kind: 'led', companyId: null, name: null },
+    { year: 1983, kind: 'founded', companyId: 41, name: 'Montaldi Ottica' }, { year: 1983, kind: 'ceo', companyId: 41, name: 'Montaldi Ottica' },
+    { year: 1998, kind: 'listed', companyId: 41, name: 'Montaldi Ottica' }, { year: 2012, kind: 'chair', companyId: 41, name: 'Montaldi Ottica' },
+    { year: 2012, kind: 'left', companyId: 41, name: 'Montaldi Ottica' }, { year: 2019, kind: 'exec', companyId: null, name: 'Lenti del Garda' },
+    { year: 2024, kind: 'bankrupt', companyId: null, name: 'Lenti del Garda' }, { year: 2031, kind: 'died', companyId: null, name: null, n: 82 },
+  ],
+});
+
 /** Marked as bearing the name of a real person; the name itself is invented here. */
 export const REAL_NAME = card({
   id: 701, name: 'Ottavio Prandelmi', age: 58, bornIso: null, toldFrom: 2027, fameStars: 5, realName: 'whole', attention: 70,
@@ -101,6 +118,19 @@ export const MYSELF = card({
   roles: [{ companyId: 60, companyName: 'Quadrivio', kind: 'ceo', area: null, sinceIso: '2033-03-01' }],
   owns: [{ companyId: 60, companyName: 'Quadrivio', stake: 0.64 }, { companyId: 20, companyName: 'Corsanti Tessuti', stake: 0.004 }], wealth: exactly(2_350_000_00),
   life: [{ year: 2001, kind: 'born', companyId: null, name: null }, { year: 2033, kind: 'founded', companyId: 60, name: 'Quadrivio' }],
+});
+
+/** The same of the player, of whom more is told. */
+export const MY_WHOLE_LIFE = card({
+  ...MYSELF, id: 802, age: 61, bornIso: '2001-07-12',
+  life: [
+    { year: 2001, kind: 'born', companyId: null, name: null }, { year: 2028, kind: 'exec', companyId: null, name: 'Bottega Nivale' },
+    { year: 2029, kind: 'leftSeat', companyId: null, name: 'Bottega Nivale' }, { year: 2030, kind: 'bought', companyId: 20, name: 'Corsanti Tessuti' },
+    { year: 2031, kind: 'director', companyId: 20, name: 'Corsanti Tessuti' }, { year: 2033, kind: 'founded', companyId: 60, name: 'Quadrivio' },
+    { year: 2036, kind: 'sold', companyId: 20, name: 'Corsanti Tessuti' }, { year: 2037, kind: 'soldOut', companyId: 20, name: 'Corsanti Tessuti' },
+    { year: 2041, kind: 'listed', companyId: 60, name: 'Quadrivio' }, { year: 2044, kind: 'fame', companyId: null, name: null, n: 4 },
+    { year: 2050, kind: 'takenOver', companyId: 60, name: 'Quadrivio' }, { year: 2055, kind: 'closed', companyId: null, name: 'Seconda Bottega' },
+  ],
 });
 
 /** Names as long as they come, and too many posts. */

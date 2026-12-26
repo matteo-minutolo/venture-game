@@ -5,7 +5,7 @@
  * neither a random number nor an id of the world, and are the same after a reload. Who may be in a card is in lifeFits.ts. In a game begun before characters nothing comes until the player has chosen one.
  */
 import { learn } from './abilities';
-import { note, setTie } from './bonds';
+import { note, seenFeeling, setTie } from './bonds';
 import { addMonths, ymd } from './calendar';
 import { meet } from './careers';
 import { formTrait } from './children';
@@ -13,7 +13,7 @@ import { bumpFame } from './fame';
 import type { Gone } from './jobs';
 import { balance, transfer } from './ledger';
 import type { LifeCardDef, LifeEffect, LifeMoney } from './lifeCatalogue';
-import { bestOf, feelsFor, inOneLook, isStillTrue, lessonBetween, strangers, subjectsOf, theirMonth, thinksOf } from './lifeFits';
+import { bestOf, inOneLook, isStillTrue, lessonBetween, strangers, subjectsOf, theirMonth, thinksOf } from './lifeFits';
 import type { Subject } from './lifeFits';
 import { kinOf } from './kin';
 import { DAYS_PER_MONTH } from './longRun';
@@ -249,7 +249,7 @@ function openCard(w: World): void {
   if (chosen === undefined) return;
   const { def, subjects } = chosen;
   // Those who feel more about the player, one way or the other, are more of their life than somebody they met once.
-  const weigh = ({ personId }: Subject) => (personId === null ? 1 : (1 + Math.abs(feelsFor(w, personId)) / 10) ** 2 * (about(personId) ? AGAIN : 1));
+  const weigh = ({ personId }: Subject) => (personId === null ? 1 : (1 + Math.abs(seenFeeling(w, personId)) / 10) ** 2 * (about(personId) ? AGAIN : 1));
   const { personId, companyId } = drawOne(subjects, weigh, (one) => drawFor(w, WHOM, w.day, one.personId ?? 0, one.companyId ?? 0))!;
   const isAsked = moneyIn(def).some(({ asked }) => asked === true);
   const id = newWorkId(w);

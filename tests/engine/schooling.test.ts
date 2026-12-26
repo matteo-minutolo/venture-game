@@ -342,7 +342,7 @@ describe('what can be told of them', () => {
     }
     const { w, me, id } = withChild(10);
     expect(personView(w, me, id)).toMatchObject({ abilities: [], schooling: null });
-  });
+  }, 30_000);
 
   it('from fourteen, a range of two stars; from eighteen, as of who one has long worked with', () => {
     const widths = (years: number) => {

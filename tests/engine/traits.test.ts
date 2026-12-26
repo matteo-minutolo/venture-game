@@ -105,15 +105,15 @@ describe('the catalogue', () => {
     const w = withPlayer('medium');
     expect(pairsToChoose(w)).toHaveLength(14);
     expect(pairsToChoose(w)[0]).toEqual(['visionario', 'metodico']);
-    // Those left out only move what a player decides alone, or abilities.
+    // Those left out only move what a player decides alone, or abilities. How long what they do is kept in mind is for the good and for the bad.
     expect(pairsToChoose(oldGame()).map(([one]) => one)).toEqual([
-      'visionario', 'prudente', 'carismatico', 'studioso', 'paziente', 'generoso', 'instancabile', 'perfezionista', 'negoziatore', 'accentratore',
+      'visionario', 'prudente', 'carismatico', 'studioso', 'leale', 'paziente', 'generoso', 'instancabile', 'perfezionista', 'negoziatore', 'accentratore',
     ]);
     // Where nobody ever learns anything, not even how fast somebody does.
     const older = oldGame();
     older.pack.params.abilities.grows = false;
     expect(pairsToChoose(older).flat()).not.toContain('studioso');
-    expect(pairsToChoose(older)).toHaveLength(9);
+    expect(pairsToChoose(older)).toHaveLength(10);
   });
 });
 

@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { rawFittizioIt, rawFittizioItLifeEventTexts } from '../../src/datapacks/fittizio-it';
 import * as abilities from '../../src/engine/abilities';
 import * as bonds from '../../src/engine/bonds';
+import * as gestures from '../../src/engine/gestures';
 import { loadDataPack } from '../../src/engine/datapack';
 import { checkInvariants } from '../../src/engine/invariants';
 import { balance, transfer } from '../../src/engine/ledger';
@@ -25,6 +26,7 @@ import { createSimHandler } from '../../src/worker/handler';
 import { addLife, mkCompany, mkPerson, smallWorld, withPlayer } from './helpers';
 
 vi.mock('../../src/engine/bonds', { spy: true });
+vi.mock('../../src/engine/gestures', { spy: true });
 vi.mock('../../src/engine/lifeEvents', { spy: true });
 beforeEach(() => void vi.resetAllMocks());
 
@@ -32,14 +34,14 @@ const ANSWER: LifeCommand = { c: 'answerLife', cardId: 3, option: 1 };
 const APPROACH: GestureCommand = { c: 'approach', personId: 11, how: 'time', ability: null, via: null, cost: 100_00 };
 
 describe('the commands', () => {
-  it('about a life card are answered by lifeEvents.ts, and gestures by bonds.ts', () => {
+  it('about a life card are answered by lifeEvents.ts, and gestures by gestures.ts', () => {
     const w = withPlayer('medium');
     vi.mocked(life.answerLife).mockReturnValue({ ok: false, error: 'notFound' });
     expect(applyCommand(w, ANSWER)).toEqual({ ok: false, error: 'notFound' });
     expect(life.answerLife).toHaveBeenCalledExactlyOnceWith(w, w.playerId, ANSWER);
-    vi.mocked(bonds.carryOutGesture).mockReturnValue({ ok: false, error: 'askedLately' });
+    vi.mocked(gestures.carryOutGesture).mockReturnValue({ ok: false, error: 'askedLately' });
     expect(applyCommand(w, APPROACH)).toEqual({ ok: false, error: 'askedLately' });
-    expect(bonds.carryOutGesture).toHaveBeenCalledExactlyOnceWith(w, w.playerId, APPROACH);
+    expect(gestures.carryOutGesture).toHaveBeenCalledExactlyOnceWith(w, w.playerId, APPROACH);
   });
 
   it('whether a card stops time is a choice of its own, on until they say otherwise', () => {
@@ -273,13 +275,13 @@ describe('what the views say', () => {
     const { id } = mkPerson(w);
     expect(personView(w, me, id)!.opinion).toBeNull();
     bonds.note(w, id, me, 'hired', 0);
-    vi.mocked(bonds.opinionOf).mockReturnValue(24);
-    vi.mocked(bonds.reasonsOf).mockReturnValue([{ kind: 'hired', value: 20, day: w.day, companyId: null, cardId: null }, { kind: 'character', value: 4, day: null, companyId: null, cardId: null }]);
+    vi.mocked(bonds.seenOpinion).mockReturnValue({ value: 24, reasons: [{ kind: 'hired', value: 20, day: w.day, companyId: null, cardId: null }, { kind: 'character', value: 4, day: null, companyId: null, cardId: null }] });
     expect(personView(w, me, id)!.opinion).toEqual({
       value: 24, tie: null,
       reasons: [{ kind: 'hired', value: 20, dateIso: expect.any(String), companyName: null, cardId: null }, { kind: 'character', value: 4, dateIso: null, companyName: null, cardId: null }],
     });
     expect(personView(w, WORLD, id)!.opinion).toBeNull();
+    vi.resetAllMocks();
     expect(personView(w, me, me)!.opinion).toBeNull();
   });
 

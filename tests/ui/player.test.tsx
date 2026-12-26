@@ -81,7 +81,7 @@ describe('a new game', () => {
     const nav = within(screen.getByRole('navigation')).getAllByRole('link').map((a) => a.textContent);
     expect(nav).toEqual([
       'Panoramica', 'Portafoglio', 'Mercato', 'Settori', 'Operazioni', 'Decisioni', 'Notizie', 'Classifiche', 'Personaggio', 'Carriera',
-      'Partite',
+      'Persone', 'Partite',
     ]);
   });
 

@@ -162,8 +162,8 @@ describe('what else is told of the player', () => {
     expect(contacts[2]).not.toHaveProperty('traits');
     expect([zeta, alfa, gone, colleague, stranger, me].map((id) => personView(w, me, id)!.familyFriend)).toEqual([true, true, true, undefined, undefined, undefined]);
     expect(personView(w, WORLD, zeta)).not.toHaveProperty('familyFriend');
-    // Nothing of what they think is told anywhere.
-    expect(JSON.stringify([contacts, personView(w, me, alfa), personView(w, me, colleague)])).not.toMatch(/notes|votedAgainst|dismissed/);
+    // What they think of the player is told to the player alone, and not in the list of the contacts.
+    expect(JSON.stringify([contacts, personView(w, WORLD, alfa), personView(w, WORLD, colleague)])).not.toMatch(/notes|votedAgainst|dismissed/);
     w.persons[gone]!.deathDay = w.day;
     closeBondsOf(w, gone);
     expect(characterView(w, me)!.contacts).toHaveLength(2);

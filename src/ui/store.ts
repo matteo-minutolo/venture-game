@@ -1,7 +1,7 @@
 /** The state of the interface: the running game, the time controls and the screen on show. */
 import { create } from 'zustand';
 import type { GainWhy } from '../engine/traits';
-import type { CharacterView, CompanyFilter, CompanySort, CourseEnd, Header, IdentitiesView, MarksView, RulesView } from '../engine/viewTypes';
+import type { CharacterView, CompanyFilter, CompanySort, CourseEnd, Header, IdentitiesView, MarksView, NewsView, PeopleGroup, PeopleSort, RulesView } from '../engine/viewTypes';
 import type { Command, Day, Id, LeaveHow, LostWhy, PlayerSetup, SavedShape, TraitId, World } from '../engine/types';
 import type { Look } from '../engine/looks';
 import type { WorldSource } from '../engine/worldSource';
@@ -11,7 +11,7 @@ import { listSaves, MAX_MANUAL, readPacked } from '../storage/saves';
 import type { SaveMeta, Slot } from '../storage/saves';
 import type { SimClient } from '../worker/client';
 import type {
-  AnswerAlert, BidAlert, CashAlert, ExecLetAlert, FailedAlert, OfferAlert, PurchaseAlert, PostAlert, RoundAlert, SeatAlert, SetbackAlert, Speed, TickNotice,
+  AnswerAlert, BidAlert, CashAlert, ExecLetAlert, FailedAlert, LifeAlert, OfferAlert, PurchaseAlert, PostAlert, RoundAlert, SeatAlert, SetbackAlert, Speed, TickNotice,
 } from '../worker/protocol';
 import { Autosave } from './autosave';
 import type { SaveReport } from './autosave';
@@ -32,7 +32,7 @@ export type { Refusal } from './refusals';
 
 export type Screen =
   | 'title' | 'newGame' | 'overview' | 'portfolio' | 'market' | 'company' | 'deals' | 'decisions'
-  | 'news' | 'sectors' | 'rankings' | 'character' | 'career' | 'found' | 'games' | 'person';
+  | 'news' | 'sectors' | 'rankings' | 'character' | 'career' | 'found' | 'games' | 'person' | 'people';
 
 /** What the list of operations can show. */
 export type DealsTab = 'rounds' | 'subscriptions' | 'offers' | 'received' | 'listings';
@@ -67,6 +67,9 @@ export interface NewsState {
   scroll: KeptScroll;
 }
 
+/** Which of the people they know the player was looking at. */
+export interface PeopleState { group: PeopleGroup; sort: PeopleSort; scroll: KeptScroll }
+
 /** Where each of the league tables was left. */
 export interface RankingsState { persons: KeptScroll; companies: KeptScroll; fame: KeptScroll }
 
@@ -81,6 +84,9 @@ export interface RoundNews extends RoundAlert {
 
 /** A post offered; `stopped`: time is still for it, which is the player's choice. */
 export type OfferNews = OfferAlert & { stopped: boolean };
+
+/** Something of their life that waits for a choice; `stopped`: as for offers. */
+export type CardNews = LifeAlert & { stopped: boolean };
 
 /** A seat won or lost that the player is told about, for a while. */
 export interface SeatNews extends SeatAlert {
@@ -106,6 +112,8 @@ export type WorkNews = {
   | ({ kind: 'purchase' } & PurchaseAlert)
   | { kind: 'course'; end: CourseEnd }
   | { kind: 'trait'; trait: TraitId; why: GainWhy }
+  /** What has come of something in their life, in the words of the news. */
+  | { kind: 'told'; news: NewsView }
 );
 
 /** For how long what is told of a round can be read at least, however fast it closes. */
@@ -203,6 +211,8 @@ interface State {
   /** The company whose page is about to open for the first time: its title takes the focus, as those of the steps did. */
   justFounded: Id | null;
   setbackNews: readonly SetbackAlert[];
+  /** The same for what has happened in their life. */
+  cardNews: readonly CardNews[];
   workNews: readonly WorkNews[];
   /** The game has just got rules it was begun without: told until the player has read it. */
   rulesNews: boolean;
@@ -213,6 +223,7 @@ interface State {
   market: MarketState;
   news: NewsState;
   rankings: RankingsState;
+  people: PeopleState;
   dealsTab: DealsTab;
   /** Grows with each command, so that what is on show is asked for again at once. */
   commands: number;
@@ -228,6 +239,7 @@ interface State {
   setMarket(change: Partial<MarketState>): void;
   setNews(change: Partial<NewsState>): void;
   setRankings(change: Partial<RankingsState>): void;
+  setPeople(change: Partial<PeopleState>): void;
   setDealsTab(tab: DealsTab): void;
   /**
    * Asks the simulation to do something; returns why it did not, or null once done. `quiet`: what
@@ -239,6 +251,7 @@ interface State {
   dismissSeat(companyId: Id): void;
   dismissOffers(): void;
   dismissSetbacks(): void;
+  dismissCards(): void;
   dismissWork(key: string): void;
   dismissRules(): void;
   /** Drops the game under way, as it is, and goes to the screen for a new one or to the first one. */
@@ -289,18 +302,19 @@ const FIRST_MARKET: MarketState = {
 };
 
 const FIRST_NEWS: NewsState = { group: 'all', scroll: AT_TOP };
+const FIRST_PEOPLE: PeopleState = { group: 'all', sort: 'opinion', scroll: AT_TOP };
 const FIRST_RANKINGS: RankingsState = { persons: AT_TOP, companies: AT_TOP, fame: AT_TOP };
 
 /** What changes from one game to the next. */
 const NO_GAME = {
   client: null, gameName: '', identities: null, marks: null, faces: new Map() as ReadonlyMap<Id, KnownFace>, traitsReach: null as RulesView['traits'] | null, hasPlayer: false, header: null, speed: 0, lastSpeed: 7, hasRun: false,
   stoppedToDecide: false, stoppedForRound: false, roundNews: [], stoppedForBid: false, bidNews: [], seatNews: [],
-  stoppedForWork: false, offerNews: [], setbackNews: [], workNews: [], rulesNews: false,
+  stoppedForWork: false, offerNews: [], setbackNews: [], cardNews: [], workNews: [], rulesNews: false,
   crash: null,
   keeper: null, autosave: null, gameId: null, saving: 'idle', savingByHand: false, saveProblem: null, copyProblem: null, isTaken: false, lastSlot: null,
   crisisNote: null,
   done: null, loadProblem: null,
-  params: {}, justFounded: null, market: FIRST_MARKET, news: FIRST_NEWS, rankings: FIRST_RANKINGS, dealsTab: 'rounds', commands: 0,
+  params: {}, justFounded: null, market: FIRST_MARKET, news: FIRST_NEWS, rankings: FIRST_RANKINGS, people: FIRST_PEOPLE, dealsTab: 'rounds', commands: 0,
 } as const;
 
 /** Written in the browser's history, where the screens of earlier games also remain. */
@@ -328,6 +342,7 @@ const PATHS: Record<Screen, string> = {
   rankings: 'classifiche',
   games: 'partite',
   person: 'persona',
+  people: 'persone',
 };
 
 /** The address of a screen. Only for show: after a reload the player starts from the list of games. */
@@ -359,7 +374,7 @@ export const useStore = create<State>()((set, get) => ({
       ...(screen === 'deals' && { bidNews: [] }),
       // So do the career for the offers, and the decisions for the setbacks.
       ...(screen === 'career' && { offerNews: [], workNews: get().workNews.filter((n) => ABOUT_COMPANY.includes(n.kind)) }),
-      ...(screen === 'decisions' && { setbackNews: [] }),
+      ...(screen === 'decisions' && { setbackNews: [], cardNews: [], workNews: get().workNews.filter((n) => n.kind !== 'told') }),
       ...(screen === 'company' && {
         workNews: get().workNews.filter((n) => !(ABOUT_COMPANY.includes(n.kind) && 'companyId' in n && n.companyId === params.companyId)),
       }),
@@ -381,6 +396,7 @@ export const useStore = create<State>()((set, get) => ({
       set({
         stoppedForWork: false, workNews: get().workNews.filter((n) => !n.stopped),
         offerNews: get().offerNews.map((offer) => ({ ...offer, stopped: false })),
+        cardNews: get().cardNews.map((card) => ({ ...card, stopped: false })),
       });
     }
     // Going on is an answer to what stopped time, not to what was said while it ran.
@@ -433,6 +449,10 @@ export const useStore = create<State>()((set, get) => ({
     set({ rankings: { ...get().rankings, ...change } });
   },
 
+  setPeople(change) {
+    set({ people: { ...get().people, ...change } });
+  },
+
   setDealsTab(tab) {
     set({ dealsTab: tab });
   },
@@ -451,6 +471,10 @@ export const useStore = create<State>()((set, get) => ({
 
   dismissSetbacks() {
     set({ setbackNews: [] });
+  },
+
+  dismissCards() {
+    set({ cardNews: [] });
   },
 
   dismissWork(key) {
@@ -829,6 +853,7 @@ function show({ client, worker, header }: Simulation, keeper: Keeper, hasPlayer:
       seatNews: seatNewsOf(get().seatNews, notices),
       offerNews: stillOpen(get().offerNews, notices.flatMap((n) => (n.kind === 'jobOffer' ? n.offers.map((o) => ({ ...o, stopped: autoPaused && n.stops })) : [])), (o) => o.offerId, h.pendingOfferIds),
       setbackNews: stillOpen(get().setbackNews, notices.flatMap((n) => (n.kind === 'setback' ? n.setbacks : [])), (s) => s.setbackId, h.pendingSetbackIds),
+      cardNews: stillOpen(get().cardNews, notices.flatMap((n) => (n.kind === 'life' ? n.cards.map((c) => ({ ...c, stopped: autoPaused && n.stops })) : [])), (c) => c.cardId, h.pendingLifeIds),
       workNews: workNewsOf(get().workNews, notices, autoPaused),
       ...(h.newRules === true && get().header?.newRules !== true && { rulesNews: true }),
       ...(!hasVotes && { stoppedToDecide: false }),
@@ -939,7 +964,7 @@ function stop(client: SimClient, notices: TickNotice[]): void {
     client.setSpeed(0);
     useStore.setState({ speed: 0, stoppedForBid: true });
   }
-  if (notices.some((n) => (n.kind === 'jobOffer' && n.stops) || n.kind === 'setback' || toldOf(n).some(stopsForWork))) {
+  if (notices.some((n) => ((n.kind === 'jobOffer' || n.kind === 'life') && n.stops) || n.kind === 'setback' || toldOf(n).some(stopsForWork))) {
     client.setSpeed(0);
     useStore.setState({ speed: 0, stoppedForWork: true });
   }
@@ -951,11 +976,14 @@ function stillOpen<T>(before: readonly T[], fresh: T[], idOf: (item: T) => Id, o
   return [...before.filter((b) => !fresh.some((f) => idOf(f) === idOf(b))), ...fresh].filter((item) => open.includes(idOf(item)));
 }
 
-const WORK_NEWS: TickNotice['kind'][] = ['postLost', 'applicationAnswered', 'overload', 'shortOfCash', 'failed', 'execLet', 'purchaseEnded', 'courseEnded', 'traitGained'];
+const WORK_NEWS: TickNotice['kind'][] = ['postLost', 'applicationAnswered', 'overload', 'shortOfCash', 'failed', 'execLet', 'purchaseEnded', 'courseEnded', 'traitGained', 'lifeNews'];
 /** What the page of a company says more of than the notice, and that of the career nothing. */
 const ABOUT_COMPANY: WorkNews['kind'][] = ['shortOfCash', 'failed', 'execLet'];
 /** At most so many are told at once: the rest is in the news. */
 const MAX_WORK_NEWS = 4;
+
+/** What comes of a choice of theirs, or of what they ask of somebody, is said where they have just made it. */
+const isTold = ({ kind, data }: NewsView) => kind !== 'approached' && data.by !== 'player';
 
 /** Whoever has resigned knows it. */
 const isNews = ({ how }: { how: LeaveHow }) => how !== 'resigned';
@@ -980,6 +1008,8 @@ function toldOf(notice: TickNotice): (WorkNews extends infer N ? N extends WorkN
       return [{ kind: 'course', end: notice.course, key: 'course' }];
     case 'traitGained':
       return [{ kind: 'trait', trait: notice.trait, why: notice.why, key: `trait ${notice.trait}` }];
+    case 'lifeNews':
+      return notice.rows.filter(isTold).map((news) => ({ kind: 'told', news, key: `told ${news.id}` }));
     default:
       return [];
   }

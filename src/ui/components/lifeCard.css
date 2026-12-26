@@ -1,0 +1,282 @@
+/* Something of one's own life, not of a company: a face, a few lines to read, and what to do. */
+.life-cards {
+  margin-bottom: 20px;
+}
+
+.life-cards > h2 {
+  margin-bottom: 10px;
+  font-size: 20px;
+}
+
+.life-card {
+  display: grid;
+  grid-template-columns: 248px minmax(0, 1fr);
+  background: linear-gradient(100deg, #24424d 0, var(--panel) 46%);
+  border: 1px solid var(--line-strong);
+}
+
+.life-card + .life-card {
+  margin-top: 16px;
+}
+
+.life-who {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 24px 0 24px 24px;
+}
+
+.life-who .portrait-page {
+  width: 224px;
+  height: 280px;
+}
+
+.life-who figcaption {
+  display: grid;
+  gap: 2px;
+  padding-top: 12px;
+  text-align: center;
+}
+
+.life-name {
+  font: 19px/1.25 var(--serif);
+  text-decoration-color: transparent;
+}
+
+.life-name:hover {
+  text-decoration-color: currentcolor;
+}
+
+.life-tie {
+  color: var(--ink-soft);
+}
+
+.life-tie.tie-friend {
+  color: var(--good);
+}
+
+.life-tie.tie-rival {
+  color: var(--bad);
+}
+
+.life-told {
+  padding: 22px 28px 22px 32px;
+}
+
+.life-theme {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  color: var(--brass);
+}
+
+.life-told h3 {
+  margin: 2px 0 10px;
+  font: 400 30px/1.2 var(--serif);
+  text-wrap: balance;
+}
+
+.life-situation {
+  max-width: 62ch;
+  font: 18px/1.55 var(--serif);
+}
+
+.life-options {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  max-width: 1080px;
+  margin: 20px 0 16px;
+  padding: 0;
+  list-style: none;
+}
+
+.life-options > li {
+  display: grid;
+}
+
+/* With three, the last does not stand alone beside a hole. */
+.life-options > li:last-child:nth-child(odd) {
+  grid-column: 1 / -1;
+}
+
+.life-option {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px 16px;
+  color: var(--ink);
+  background: rgb(15 28 34 / 55%);
+  border: 1px solid var(--line-strong);
+  border-radius: 0;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.life-option:hover:not(:disabled) {
+  background: var(--raised);
+  border-color: var(--brass);
+}
+
+.life-option:disabled {
+  color: var(--ink-soft);
+  border-style: dashed;
+  border-color: var(--line);
+  cursor: not-allowed;
+}
+
+.life-label {
+  font: 17px/1.35 var(--serif);
+}
+
+.life-signs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 14px;
+  font-size: 13px;
+}
+
+.life-price {
+  color: var(--ink-soft);
+}
+
+.risk-sure {
+  color: var(--ink-soft);
+}
+
+.life-trait {
+  display: flex;
+  flex-basis: 100%;
+  align-items: center;
+  gap: 6px;
+  color: var(--brass);
+}
+
+.life-block {
+  color: var(--bad);
+}
+
+/* On a large window all of it grows, and the choices take the room there is. */
+@media (min-width: 1700px) {
+  .life-card {
+    grid-template-columns: 344px minmax(0, 1fr);
+  }
+
+  .life-who .portrait-page {
+    width: 320px;
+    height: 400px;
+  }
+
+  .life-name {
+    font-size: 22px;
+  }
+
+  .life-told {
+    display: flex;
+    flex-direction: column;
+    padding: 34px 48px 28px 44px;
+  }
+
+  .life-told h3 {
+    margin-bottom: 14px;
+    font-size: 40px;
+  }
+
+  .life-situation {
+    font-size: 22px;
+  }
+
+  .life-options {
+    max-width: none;
+    margin-top: auto;
+    padding-top: 24px;
+    gap: 14px;
+  }
+
+  .life-option {
+    padding: 16px 20px;
+  }
+
+  .life-label {
+    font-size: 20px;
+  }
+
+  .life-signs {
+    font-size: 14px;
+  }
+}
+
+/* What came of it. */
+.life-afters {
+  display: grid;
+  gap: 10px;
+}
+
+.life-ends {
+  margin-top: 16px;
+}
+
+.life-ends h3 {
+  margin-bottom: 8px;
+}
+
+.life-after > div {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 10px 14px;
+  background: var(--panel);
+  border-left: 3px solid var(--line-strong);
+}
+
+.after-good > div {
+  border-left-color: var(--good);
+}
+
+.after-bad > div {
+  border-left-color: var(--bad);
+}
+
+.life-said {
+  max-width: 74ch;
+  font: 16px/1.45 var(--serif);
+}
+
+.life-new {
+  margin-bottom: 16px;
+}
+
+.life-new > div {
+  gap: 32px;
+  padding: 24px;
+  background: linear-gradient(100deg, #24424d 0, var(--panel) 46%);
+  outline: none;
+}
+
+.life-new .portrait-page {
+  width: 176px;
+  height: 220px;
+}
+
+.life-new .life-said {
+  max-width: 46ch;
+  margin: 10px 0 14px;
+  font-size: 26px;
+  line-height: 1.4;
+}
+
+@media (min-width: 1700px) {
+  .life-new > div {
+    gap: 44px;
+  }
+
+  .life-new .portrait-page {
+    width: 256px;
+    height: 320px;
+  }
+
+  .life-new .life-said {
+    font-size: 34px;
+  }
+}

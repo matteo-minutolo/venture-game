@@ -7,7 +7,8 @@ import type { Interest } from './ideaWorth';
 import type { InsidePicture } from './inside';
 import type { JobPreview, MoneySeen } from './jobs';
 import type { AbilityView } from './knowledge';
-import type { Gesture } from './bonds';
+import type { Gesture } from './gestures';
+import type { LifeTheme } from './lifeCatalogue';
 import type { Look } from './looks';
 import type { MoneyMonths } from './moneyAhead';
 import type { RedNeeds } from './red';
@@ -504,7 +505,7 @@ export type KinTie = 'parent' | 'partner' | 'child' | 'relative';
  */
 export type LifeKind =
   | 'born' | 'ceo' | 'led' | 'chair' | 'director' | 'exec' | 'founded' | 'left' | 'leftSeat' | 'listed' | 'sold' | 'soldOut' | 'bought' | 'takenOver' | 'closed'
-  | 'bankrupt' | 'fame' | 'died';
+  | 'bankrupt' | 'fame' | 'friend' | 'rival' | 'mentor' | 'pupil' | 'died';
 
 /** A fact of a life. The oldest first; once told it stays as it is. */
 export interface LifeLine {
@@ -512,8 +513,10 @@ export interface LifeLine {
   kind: LifeKind;
   /** The company it is about, only if its page can still be opened. */
   companyId: Id | null;
-  /** The name of that company; null if it is about none, or if not even the name is left. */
+  /** The name of that company, or of that person; null if it is about none, or if not even the name is left. */
   name: string | null;
+  /** Of a tie of the player's: with whom, if their card can still be opened. */
+  personId?: Id;
   /** The age of who dies, or the stars of fame. */
   n?: number;
 }
@@ -1262,13 +1265,19 @@ export interface LifeCardView {
   id: Id;
   /** `LifeCardDef.id`: its words are `lifeCardText(defId, { person, company: company?.name ?? null })`. */
   defId: string;
+  /** What part of life it is about. */
+  theme: LifeTheme;
   person: LifePerson | null;
+  /** What that person is to the player; null for nothing of these, and for a card about nobody. */
+  tie: Tie | 'parent' | null;
   company: { id: Id; name: string } | null;
   openedIso: string;
   deadlineIso: string;
   daysLeft: number;
   /** In the order in which they are shown, which says nothing of them; only those open to the player. */
   options: LifeOptionView[];
+  /** The option taken for who does not answer in time: always among those open. */
+  prudent: number;
 }
 
 export interface LifeOptionView {
@@ -1297,7 +1306,7 @@ export interface OpinionView {
   reasons: { kind: NoteKind | 'character' | 'fame'; value: number; dateIso: string | null; companyName: string | null; /** Of an `event`, whose title says what it was. */ cardId: string | null }[];
 }
 
-/** As in `Gesture` (bonds.ts), with the name of who would introduce the player. */
+/** As in `Gesture` (gestures.ts), with the name of who would introduce the player. */
 export interface GestureView extends Omit<Gesture, 'via'> { via: PersonName | null }
 
 export type PeopleGroup = 'all' | 'friends' | 'rivals' | 'mentors' | 'colleagues' | 'contacts' | 'family';

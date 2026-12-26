@@ -926,6 +926,7 @@ export const it = {
     decisions: 'Decisioni',
     character: 'Personaggio',
     career: 'Carriera',
+    people: 'Persone',
     market: 'Mercato',
     news: 'Notizie',
     sectors: 'Settori',
@@ -1376,9 +1377,10 @@ export const it = {
   },
   decisions: {
     title: 'Decisioni',
-    lead: 'Imprevisti, votazioni e aumenti di capitale nelle aziende dove hai una quota o un incarico.',
+    lead: 'Gli eventi della tua vita, e imprevisti, votazioni e aumenti di capitale nelle aziende dove hai una quota o un incarico.',
     autoPause: 'Metti in pausa per decisioni, aumenti di capitale e imprevisti',
     pauseOnOffers: 'Metti in pausa per le offerte di lavoro',
+    pauseOnLife: 'Metti in pausa per gli eventi della tua vita',
     pauseOnOffersHelp: 'Finché non scegli tu, è acceso solo quando non hai nessun incarico.',
     threshold: 'Fermati',
     /** By the least stake for which time stops. */
@@ -1429,6 +1431,7 @@ export const it = {
       round: { one: 'un aumento di capitale in {company}', many: '{n} aumenti di capitale' },
       bid: { one: 'un’offerta per le tue azioni di {company}', many: '{n} offerte per le tue azioni' },
       offer: { one: 'un’offerta di lavoro da {company}', many: '{n} offerte di lavoro' },
+      life: { one: 'qualcosa nella tua vita', many: '{n} cose nella tua vita' },
       setback: { one: 'un imprevisto in {company}', many: '{n} imprevisti' },
       lost: { one: 'un incarico perso in {company}', many: '{n} incarichi persi' },
       hired: { one: 'un sì da {company}', many: '{n} sì alle tue candidature' },

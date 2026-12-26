@@ -247,6 +247,8 @@ export interface Bond {
   tieSince?: Day;
   /** Of a mentor and of a pupil, what the one teaches the other; and only of them. */
   teaches?: Ability;
+  /** Of a mentor and of a pupil who is a friend too, since when: what they are to each other again once the lessons are over. */
+  friendSince?: Day;
   /** Oldest first, never more than `MOST_NOTES`. */
   notes: Note[];
 }
@@ -1166,7 +1168,7 @@ export interface LifeBusy { points: number; until: Day; defId: string | null; pe
 export type LifeCommand = { c: 'answerLife'; cardId: Id; option: number };
 
 /**
- * Asks something of somebody (answered by bonds.ts), on the terms they were shown: `termsChanged` if it costs something else by now. `ability`: of
+ * Asks something of somebody (answered by gestures.ts), on the terms they were shown: `termsChanged` if it costs something else by now. `ability`: of
  * `mentor`, in what; null for the others. `via`: of `introduction`, who is to introduce the player to `personId`; null for the others.
  */
 export type GestureCommand = { c: 'approach'; personId: Id; how: GestureKind; ability: Ability | null; via: Id | null; cost: Cents };

@@ -4,93 +4,238 @@
  * so much of it; nothing is stepped as time goes by. In a game begun before characters nobody keeps anything in mind until the
  * player has chosen one, as traits count for nobody until then (R160): asked here, and by no caller.
  */
-/* eslint-disable @typescript-eslint/no-unused-vars -- until the stubs have their rules */
 import { meet } from './careers';
-import { countIn } from './traits';
-import type { Ability, Bond, Cents, CommandResult, Day, GestureBlock, GestureCommand, GestureKind, Id, Note, NoteKind, Tie, World } from './types';
+import { fameOf, fameStars } from './fame';
+import { countIn, leverAmong, leverOf, matchOf, traitsOf, traitsSeen } from './traits';
+import type { Ability, Bond, Day, Id, Note, NoteKind, Tie, TraitId, World } from './types';
 import { addWorkNews } from './workIds';
 
-/** How many people somebody keeps in mind, and how much of each. */
+/** How many people the player keeps in mind (how many keep the player is `BondParams.people`), and how much of each. */
 export const MOST_BONDS = 300;
 export const MOST_NOTES = 8;
-/** The most that a note weighs either way. */
+/** The most that a note weighs either way, and an opinion. */
 export const MOST_WEIGHT = 100;
+const DAYS_A_YEAR = 365.2425;
+/** Of what characters can do to an opinion, the part of each trait in common, or opposite. */
+const A_TRAIT = 1 / 3;
 
 const isThere = (w: World, id: Id) => w.persons[id]?.deathDay === null;
 
-const strength = ({ notes }: Bond) => notes.reduce((sum, [, , weight]) => sum + Math.abs(weight), 0);
+// ---- What is left of a note
+
+/** What the character of the two makes of what one keeps in mind of the other: by the traits of each that are to be counted. */
+interface Minds {
+  theirs: readonly TraitId[];
+  others: readonly TraitId[];
+  /** How many times as long as for most a thing is kept in mind: longer by who does not forget, and of who is not forgotten. */
+  lasting: number;
+}
+const minds = (w: World, theirs: readonly TraitId[], others: readonly TraitId[]): Minds =>
+  ({ theirs, others, lasting: 2 ** ((leverAmong(w, theirs, 'fade') + leverAmong(w, others, 'fade')) / 2) });
+
+/** What a note counts for today: less every day, in a straight line, down to nothing. */
+const leftOf = (w: World, [kind, day, weight]: Note, { lasting }: Minds): number =>
+  weight * Math.max(0, 1 - (w.day - day) / (w.pack.params.bonds.years[kind] * DAYS_A_YEAR * lasting));
+
+/** Everything they are, whether the player has discovered it or not. */
+const mindsOf = (w: World, from: Id, to: Id): Minds => minds(w, traitsOf(w, from), traitsOf(w, to));
+
+/** What is written, and what is forgotten, never depends on what they are like: it is shown, and would tell what the player has not discovered. */
+const plainMinds = (w: World, to: Id): Minds => minds(w, [], to === w.playerId ? traitsOf(w, to) : []);
+
+const strengthOf = (w: World, { notes }: Bond, by: Minds): number => notes.reduce((sum, one) => sum + Math.abs(leftOf(w, one, by)), 0);
+
+// ---- Writing
 
 /** The one of least weight, the oldest of many alike; -1 for none. */
 function weakest<T>(all: readonly T[], weightOf: (one: T) => number): number {
-  return all.reduce((least, one, i) => (least === -1 || weightOf(one) < weightOf(all[least]!) ? i : least), -1);
+  const weights = all.map(weightOf);
+  return weights.reduce((least, weight, i) => (least === -1 || weight < weights[least]! ? i : least), -1);
 }
 
-/** The bond that `from` has with `to`, made if there is none: in place of the weakest without a tie if they have too many; null if they all have one. */
+/** Who has something in mind about that person, by ascending id. */
+const whoKnows = (w: World, to: Id): { from: Id; bond: Bond }[] => Object.keys(w.bonds).map(Number)
+  .flatMap((from) => w.bonds[from]!.flatMap((bond) => (bond.to === to ? [{ from, bond }] : [])));
+
+/** Forgets the weakest without a tie of those bonds, to make room for one more; false if they all have one. */
+function makeRoom(w: World, all: readonly { from: Id; bond: Bond }[]): boolean {
+  const free = all.filter(({ bond }) => bond.tie === undefined);
+  // Those about the player are all by what the same person is like: asked once.
+  const byWhom = new Map<Id, Minds>();
+  for (const { bond: { to } } of free) if (!byWhom.has(to)) byWhom.set(to, plainMinds(w, to));
+  const gone = free[weakest(free, ({ bond }) => strengthOf(w, bond, byWhom.get(bond.to)!))];
+  if (gone === undefined) return false;
+  const left = w.bonds[gone.from]!.filter((bond) => bond !== gone.bond);
+  if (left.length === 0) delete w.bonds[gone.from];
+  else w.bonds[gone.from] = left;
+  return true;
+}
+
+/** The bond that `from` has with `to`, made if there is none: in place of the weakest without a tie if there are too many; null if they all have one. */
 function bondBetween(w: World, from: Id, to: Id): Bond | null {
-  const bonds = (w.bonds[from] ??= []);
-  const known = bonds.find((one) => one.to === to);
+  const known = w.bonds[from]?.find((one) => one.to === to);
   if (known !== undefined) return known;
-  if (bonds.length >= MOST_BONDS) {
-    const free = bonds.filter(({ tie }) => tie === undefined);
-    const gone = free[weakest(free, strength)];
-    if (gone === undefined) return null;
-    bonds.splice(bonds.indexOf(gone), 1);
+  if ((w.bonds[from]?.length ?? 0) >= MOST_BONDS && !makeRoom(w, w.bonds[from]!.map((bond) => ({ from, bond })))) return null;
+  if (to === w.playerId) {
+    const all = whoKnows(w, to);
+    if (all.length >= w.pack.params.bonds.people && !makeRoom(w, all)) return null;
   }
   const bond: Bond = { to, since: w.day, notes: [] };
-  bonds.push(bond);
+  (w.bonds[from] ??= []).push(bond);
   return bond;
+}
+
+/** Two notes of one kind, both for or both against, as one that counts for as much every day until the older would have been over. */
+function folded([kind, dayA, a, companyA, cardA]: Note, [, dayB, b, companyB, cardB]: Note): Note {
+  const weight = Math.max(-MOST_WEIGHT, Math.min(MOST_WEIGHT, a + b));
+  const day = Math.round((a * dayA + b * dayB) / (a + b));
+  return [kind, day, weight, companyA === companyB ? companyA : null, ...(cardA !== undefined && cardA === cardB ? [cardA] : [])] as Note;
+}
+
+/** Brings them down to as many as are kept: what counts for nothing any more goes, then the two weakest of a kind become one, then the weakest goes. */
+function tidyNotes(w: World, bond: Bond): void {
+  const plain = plainMinds(w, bond.to);
+  const strength = (one: Note) => Math.abs(leftOf(w, one, plain));
+  if (bond.notes.length > MOST_NOTES) bond.notes = bond.notes.filter((one) => strength(one) > 0);
+  while (bond.notes.length > MOST_NOTES) {
+    const { notes } = bond;
+    const pairs = notes.flatMap((one, i) => notes.slice(i + 1).filter(([kind, , weight]) => kind === one[0] && Math.sign(weight) === Math.sign(one[2])).map((other) => [one, other] as const));
+    const pair = pairs[weakest(pairs, ([one, other]) => strength(one) + strength(other))];
+    if (pair === undefined) notes.splice(weakest(notes, strength), 1);
+    else bond.notes = [...notes.filter((one) => !pair.includes(one)), folded(...pair)].sort((a, b) => a[1] - b[1]);
+  }
 }
 
 /**
  * `from` keeps in mind something that `to` has done to them or for them today, in the company if there is one. Nothing if either is no
- * person of this world, or no longer alive. Whoever has it about the player, or of whom the player has it, has met them. An `event` weighs what the
- * life card it comes from says.
+ * person of this world, or no longer alive. Whoever has it about the player, or of whom the player has it, has met them. The same thing done again
+ * counts for less each time, for as long as they have the others in mind. An `event` weighs what the life card it comes from says, whole. Whoever thinks
+ * very badly of the player after something against them becomes a rival.
  */
 export function note(w: World, from: Id, to: Id, kind: NoteKind, companyId?: Id, event?: { weight: number; cardId: string }): void {
-  if (from === to || !isThere(w, from) || !isThere(w, to) || !countIn(w)) return;
+  const { weights, again, ties } = w.pack.params.bonds;
+  if ((event?.weight ?? weights[kind]) === 0 || from === to || !isThere(w, from) || !isThere(w, to) || !countIn(w)) return;
   if (from === w.playerId) meet(w, to);
   if (to === w.playerId) meet(w, from);
   const bond = bondBetween(w, from, to);
   // With so many friends there is no room for somebody new.
   if (bond === null) return;
-  const { notes } = bond;
-  if (notes.length >= MOST_NOTES) notes.splice(weakest(notes, ([, , weight]) => Math.abs(weight)), 1);
-  const weight = event?.weight ?? w.pack.params.bonds.weights[kind];
-  notes.push([kind, w.day, weight, companyId ?? null, ...(event === undefined ? [] : [event.cardId])] as Note);
+  const plain = plainMinds(w, to);
+  const had = bond.notes.reduce((sum, one) => sum + (one[0] === kind ? leftOf(w, one, plain) : 0), 0);
+  // Each time a part of the one before: as much as is missing to what they would add up to for ever.
+  const weight = event?.weight ?? Math.round(weights[kind] - had * (1 - again));
+  if (weight === 0 || (event === undefined && Math.sign(weight) !== Math.sign(weights[kind]))) return;
+  bond.notes.push([kind, w.day, weight, companyId ?? null, ...(event === undefined ? [] : [event.cardId])] as Note);
+  tidyNotes(w, bond);
+  if (to === w.playerId && weight < 0 && bond.tie !== 'rival' && opinionOf(w, from, to) <= ties.rivalAt) setTie(w, from, 'rival', 'affront');
 }
 
-/** One of the reasons of an opinion; `character` and `fame` come from who they are and not from what has happened. */
+// ---- What comes of them
+
+/** One of the reasons of an opinion; `character` comes from who they are and not from what has happened. */
 export interface OpinionReason { kind: NoteKind | 'character' | 'fame'; value: number; day: Day | null; companyId: Id | null; /** Of an `event`, the life card. */ cardId: string | null }
-
-/** What somebody thinks of somebody else, whole, from -100 to 100: the sum of `reasonsOf`. STUB of Task 16: nothing. */
-export function opinionOf(_w: World, _from: Id, _to: Id): number {
-  return 0;
+export interface Opinion {
+  /** From -100 to 100, whole: the sum of the reasons. */
+  value: number;
+  /** The weightiest first, none of 0: how their characters go together, and each note for what is left of it today. */
+  reasons: OpinionReason[];
 }
 
-/** Why, the weightiest first: how their characters go together, and each note for what is left of it today. STUB of Task 16: none. */
-export function reasonsOf(_w: World, _from: Id, _to: Id): OpinionReason[] {
-  return [];
+/** The nearest whole number, the same for and against, and never the negative zero. */
+const whole = (x: number) => Math.sign(x) * Math.round(Math.abs(x)) + 0;
+
+/** How two characters go together: a trait in common or an opposite, and how the other takes people; who has it takes to people more, or less, themself. */
+function affinity(w: World, { theirs, others }: Minds): number {
+  const { affinity: most } = w.pack.params.bonds;
+  const traits = matchOf(w, theirs, others) + Math.sign(leverAmong(w, theirs, 'warmth'));
+  return Math.max(-most, Math.min(most, whole(MOST_WEIGHT * leverAmong(w, others, 'warmth') + most * A_TRAIT * traits)));
+}
+
+/** What `from` thinks of `to`, with only those traits counted. */
+function opinionWith(w: World, from: Id, to: Id, by: Minds): Opinion {
+  const notes = w.bonds[from]?.find((bond) => bond.to === to)?.notes ?? [];
+  // Of who is easy to like the good counts for more and the bad for less; of who is not, the other way round.
+  const warmth = leverAmong(w, by.others, 'warmth');
+  const reasons: OpinionReason[] = [
+    { kind: 'character', value: affinity(w, by), day: null, companyId: null, cardId: null },
+    ...notes.map((one): OpinionReason => {
+      const left = leftOf(w, one, by);
+      return { kind: one[0], value: whole(left * (1 + Math.sign(left) * warmth)), day: one[1], companyId: one[3], cardId: one[4] ?? null };
+    }),
+  ];
+  // Peace makes up for what was done before it, as far as they still hold it against them, and no more: a quarrel is no way to be liked.
+  let forgiven = 0;
+  for (const peace of reasons.filter(({ kind }) => kind === 'madePeace')) {
+    const against = reasons.reduce((sum, { day, value }) => sum + (day !== null && day <= peace.day! ? Math.max(0, -value) : 0), 0);
+    peace.value = Math.min(peace.value, Math.max(0, against - forgiven));
+    forgiven += peace.value;
+  }
+  const byWeight = (a: OpinionReason, b: OpinionReason) => Math.abs(b.value) - Math.abs(a.value) || (b.day ?? 0) - (a.day ?? 0);
+  const shown = reasons.sort(byWeight);
+  const sum = shown.reduce((total, { value }) => total + value, 0);
+  // Nobody thinks better than the best, nor worse than the worst: what is beyond is taken off the lightest that pull that way.
+  let beyond = sum - Math.max(-MOST_WEIGHT, Math.min(MOST_WEIGHT, sum));
+  for (const reason of [...shown].reverse()) {
+    if (Math.sign(reason.value) !== Math.sign(beyond)) continue;
+    const off = Math.sign(beyond) * Math.min(Math.abs(beyond), Math.abs(reason.value));
+    reason.value -= off;
+    beyond -= off;
+  }
+  const left = shown.filter(({ value }) => value !== 0).sort(byWeight);
+  return { value: left.reduce((total, { value }) => total + value, 0), reasons: left };
+}
+
+const haveMet = (w: World, personId: Id): boolean =>
+  countIn(w) && w.player != null && personId !== w.playerId && isThere(w, personId) && w.player.met[personId] !== undefined;
+
+/**
+ * What somebody thinks of the player, whole, from -100 to 100: what moves what they do. Never to be shown, not even in a word: it counts traits that the player has not
+ * discovered (`seenOpinion` is for that, R178). 0 for who has never met them, and of anybody else.
+ */
+export const opinionOf = (w: World, from: Id, to: Id): number =>
+  (to === w.playerId && haveMet(w, from) ? opinionWith(w, from, to, mindsOf(w, from, to)).value : 0);
+
+/** What that person thinks of the player and why, as far as the player may know: the traits of theirs that the player has not discovered count for nothing here, and nothing says so. Null for who has never met them. */
+export function seenOpinion(w: World, personId: Id): Opinion | null {
+  if (!haveMet(w, personId)) return null;
+  const me = w.playerId!;
+  return opinionWith(w, personId, me, minds(w, traitsSeen(w, me, personId).known, traitsOf(w, me)));
 }
 
 /**
- * How inclined somebody is towards somebody else, -1..1: what they think of them, and how much more famous the other is. 0 for the opinion of who has
- * never met them, for a fund and a company but for awe, and where relations count for nothing. STUB of Task 16: 0; Task 19 asks for it.
+ * How inclined somebody is towards the player, -1..1: what they think of them, and how much more famous the player is. For who has never met them, for a company (by who
+ * leads it) and for a fund only the second. 0 towards anybody else, and where relations count for nothing. Never to be shown.
  */
-export function tiltOf(_w: World, _personId: Id, _towards: Id): number {
-  return 0;
+export function tiltOf(w: World, holderId: Id, towards: Id): number {
+  const { playerId } = w;
+  if (playerId === null || towards !== playerId || holderId === playerId || !countIn(w)) return 0;
+  const { opinion, awe, aweStars } = w.pack.params.bonds.tilt;
+  const who = w.companies[holderId]?.ceoId ?? holderId;
+  const above = who === playerId ? 0 : fameStars(fameOf(w, playerId)) - fameStars(fameOf(w, who));
+  return opinion * opinionOf(w, holderId, playerId) / MOST_WEIGHT + awe * Math.max(0, Math.min(1, above / aweStars));
 }
 
-/** What is added to what somebody learns in that ability by having a mentor who teaches it, as a part of it: `learn` (abilities.ts) asks. STUB of Task 16: 0. */
-export function mentorHelp(_w: World, _personId: Id, _ability: Ability): number {
-  return 0;
-}
+/**
+ * What that inclination adds to one of the things it moves (`BondParams.moves`), in the company. Towards anybody but the player nobody's opinion is kept: there who is
+ * easy to get on with, or is not, stands for it (`warmth`), as it does for the player in what is thought of them.
+ */
+export const leansTowards = (w: World, holderId: Id, towards: Id, what: 'vote' | 'resign', companyId: Id): number =>
+  (towards === w.playerId ? w.pack.params.bonds.moves[what] * tiltOf(w, holderId, towards) : leverOf(w, towards, 'warmth', companyId));
 
-/** Why a tie began or ended; `died`: with who had it. */
-export type TieWhy = 'card' | 'gesture' | 'died';
+// ---- Ties
+
+/**
+ * Why a tie began or ended; `died`: with who had it; `affront`: something the player did against them; `cooled`: they no longer think well of the player;
+ * `learnt`: there is nothing left to teach.
+ */
+export type TieWhy = 'card' | 'gesture' | 'died' | 'affront' | 'cooled' | 'learnt';
+
+const bondWithPlayer = (w: World, personId: Id): Bond | undefined =>
+  (w.playerId === null ? undefined : w.bonds[personId]?.find(({ to }) => to === w.playerId));
 
 /** What that person is to the player, since when, and what they teach them or learn; null for nothing. */
 export function tieWith(w: World, personId: Id): { tie: Tie; since: Day; teaches?: Ability } | null {
-  const bond = w.playerId === null ? undefined : w.bonds[personId]?.find(({ to }) => to === w.playerId);
+  const bond = bondWithPlayer(w, personId);
   if (bond?.tie === undefined) return null;
   return { tie: bond.tie, since: bond.tieSince!, ...(bond.teaches !== undefined && { teaches: bond.teaches }) };
 }
@@ -109,55 +254,55 @@ export function tiesOf(w: World, personId: Id): { personId: Id; tie: Tie }[] {
   });
 }
 
+export const hasMentor = (w: World): boolean => w.playerId !== null && tiesOf(w, w.playerId).some(({ tie }) => tie === 'mentor');
+
 const tellTie = (w: World, personId: Id, tie: Tie, how: 'made' | 'ended', why: TieWhy): void =>
   addWorkNews(w, { kind: 'tieChanged', companyId: null, personId, data: { tie, how, why } }, true);
 
+const isLesson = (tie: Tie | null | undefined): boolean => tie === 'mentor' || tie === 'pupil';
+
 /**
- * That person becomes something to the player, or nothing any more if `tie` is null, and the player is told. Only one mentor at a time. Whether it
+ * That person becomes something to the player, or nothing any more if `tie` is null, and the player is told. Only one mentor at a time. A friend who
+ * teaches the player, or learns from them, is a friend all the while: that is not told as an end, and is what they are again afterwards, unless they fell out. Whether it
  * did; whether they may, by what they think of each other, is for who asks (`params.bonds.ties`).
  */
 export function setTie(w: World, personId: Id, tie: Tie | null, why: TieWhy, teaches?: Ability): boolean {
   const { playerId } = w;
   if (playerId === null || personId === playerId || !isThere(w, personId) || !countIn(w)) return false;
   const before = tieWith(w, personId);
-  if (before?.tie === (tie ?? undefined) || (tie === 'mentor' && tiesOf(w, playerId).some((one) => one.tie === 'mentor'))) return false;
+  if (before?.tie === (tie ?? undefined) || (tie === 'mentor' && hasMentor(w))) return false;
   const bond = bondBetween(w, personId, playerId);
   if (bond === null) return false;
-  if (before !== null) {
-    delete bond.tie;
-    delete bond.tieSince;
-    delete bond.teaches;
-    tellTie(w, personId, before.tie, 'ended', why);
+  if (tie === 'friend' && isLesson(before?.tie)) {
+    if (bond.friendSince !== undefined) return false;
+    bond.friendSince = w.day;
+    tellTie(w, personId, 'friend', 'made', why);
+    return true;
   }
-  if (tie === null) return true;
-  Object.assign(bond, { tie, tieSince: w.day, ...((tie === 'mentor' || tie === 'pupil') && teaches !== undefined && { teaches }) });
+  const friendSince = before?.tie === 'friend' ? before.since : bond.friendSince;
+  delete bond.tie;
+  delete bond.tieSince;
+  delete bond.teaches;
+  delete bond.friendSince;
+  const staysFriend = friendSince !== undefined && isLesson(tie);
+  if (before !== null && !(staysFriend && before.tie === 'friend')) tellTie(w, personId, before.tie, 'ended', why);
+  if (tie === null) {
+    if (friendSince !== undefined && isLesson(before?.tie) && why !== 'cooled') Object.assign(bond, { tie: 'friend', tieSince: friendSince });
+    return true;
+  }
+  Object.assign(bond, { tie, tieSince: w.day, ...(isLesson(tie) && teaches !== undefined && { teaches }), ...(staysFriend && { friendSince }) });
   meet(w, personId);
   tellTie(w, personId, tie, 'made', why);
   return true;
 }
 
-/** Something the player may ask of somebody today, or why not; said to them whole, but for how it is likely to end, in a word. */
-export interface Gesture {
-  how: GestureKind;
-  /** As in `GestureCommand`. */
-  ability: Ability | null;
-  via: Id | null;
-  cost: Cents;
-  /** Points of attention, for so many months. */
-  attention: number;
-  months: number;
-  likely: 'likely' | 'open' | 'risky';
-  block: GestureBlock | 'insufficientCash' | null;
-}
-
-/** What the player may ask of that person, in the order of `GESTURE_KINDS`; none of the dead, of themself, and where relations count for nothing. STUB of Task 16: none. */
-export function gesturesFor(_w: World, _personId: Id): Gesture[] {
-  return [];
-}
-
-/** Asks it. What they answer is drawn once for the day and told by the news (`approached`). STUB of Task 16: refuses. */
-export function carryOutGesture(_w: World, _playerId: Id, _cmd: GestureCommand): CommandResult {
-  return { ok: false, error: 'notAllowed' };
+/** What is added to what somebody learns in that ability by having somebody who teaches it, as a part of it: `learn` (abilities.ts) asks. Of the player their mentor, of a pupil the player. */
+export function mentorHelp(w: World, personId: Id, ability: Ability): number {
+  if (w.playerId === null || !countIn(w)) return 0;
+  const isHelped = personId === w.playerId
+    ? tiesOf(w, personId).some((one) => one.tie === 'mentor' && tieWith(w, one.personId)!.teaches === ability)
+    : bondWithPlayer(w, personId)?.tie === 'pupil' && bondWithPlayer(w, personId)!.teaches === ability;
+  return isHelped ? w.pack.params.bonds.ties.mentorHelp : 0;
 }
 
 /** Who has known the family of that person for years, by ascending id: the only thing of what others keep in mind that they are told. */
@@ -187,7 +332,13 @@ export function checkBonds(w: World, report: (problem: string) => void): void {
     if (!isThere(w, Number(key))) report(`bonds of person ${key}: dead or missing`);
     if (bonds.length === 0 || bonds.length > MOST_BONDS) report(`bonds of person ${key}: ${bonds.length} of them`);
     if (new Set(bonds.map(({ to }) => to)).size < bonds.length) report(`bonds of person ${key}: two with the same person`);
+    if (Number(key) === w.playerId && bonds.some(({ tie }) => tie !== undefined)) report('bonds of the player: a tie, which only the others keep');
     for (const { to } of bonds) if (to === Number(key) || !isThere(w, to)) report(`bond of person ${key} with ${to}: with themself, or dead or missing`);
+  }
+  if (w.playerId !== null) {
+    const about = whoKnows(w, w.playerId);
+    if (about.length > w.pack.params.bonds.people) report(`${about.length} people keep the player in mind`);
+    if (about.filter(({ bond }) => bond.tie === 'mentor').length > 1) report('the player has more than one mentor');
   }
   for (const key in w.player?.knownTraits) {
     if (Number(key) === w.playerId || !isThere(w, Number(key))) report(`knownTraits of person ${key}: the player, or dead or missing`);

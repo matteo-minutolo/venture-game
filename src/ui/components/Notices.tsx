@@ -2,6 +2,7 @@
 import type { CharacterView } from '../../engine/viewTypes';
 import { fmtDate, fmtExactMoney, fmtNames, fmtNumber, fmtPctWithArticle } from '../../i18n/format';
 import { fill, it } from '../../i18n/it';
+import { lifeCardText } from '../../i18n/lifeEvents';
 import { personCard } from '../../i18n/person';
 import { useTraitsReach } from '../reach';
 import { useStore } from '../store';
@@ -12,6 +13,8 @@ import { useSimQuery } from '../useSimQuery';
 import { CompanyMark } from './CompanyMark';
 import { takenBy } from './JobOffers';
 import { Link } from './Link';
+import { NewsLine } from './NewsLine';
+import { PersonFace } from './person/Portrait';
 import { roleInText, roleText } from './RoleList';
 import { cashText, failedText, lostText, purchaseText, purchaseWhy } from '../workWords';
 
@@ -138,7 +141,7 @@ interface Reason {
 
 /** All that time has stopped for and that the player has not looked at yet. */
 function useReasons(opened: RoundNews[]): Reason[] {
-  const { speed, stoppedToDecide, stoppedForRound, stoppedForBid, stoppedForWork, bidNews, offerNews, setbackNews, workNews } = useStore();
+  const { speed, stoppedToDecide, stoppedForRound, stoppedForBid, stoppedForWork, bidNews, offerNews, setbackNews, cardNews, workNews } = useStore();
   if (speed !== 0) return [];
   const { reasons } = t;
   const about = (words: { one: string; many: string }, list: readonly { companyName: string }[], to: Screen, notices = 1): Reason[] => {
@@ -156,6 +159,7 @@ function useReasons(opened: RoundNews[]): Reason[] {
   const short = cash.filter((n) => n.red === undefined);
   return [
     ...(stoppedToDecide ? [{ text: reasons.decision, notices: 1, to: 'decisions' as const }] : []),
+    ...(stoppedForWork ? about(reasons.life, cardNews.filter((card) => card.stopped).map(() => ({ companyName: '' })), 'decisions') : []),
     ...(stoppedForWork ? about(reasons.setback, setbackNews, 'decisions') : []),
     ...(stoppedForRound ? about(reasons.round, opened, 'decisions') : []),
     ...(stoppedForWork ? about(reasons.lost, lost, 'career', lost.length) : []),
@@ -171,7 +175,7 @@ function useReasons(opened: RoundNews[]): Reason[] {
 /** One line for all of them, in place of a notice each that says that time is still. */
 function PauseNotice({ reasons, opened }: { reasons: Reason[]; opened: RoundNews[] }) {
   const screen = useStore((s) => s.screen);
-  const { dismissNotice, dismissRounds, dismissBids, dismissOffers, dismissSetbacks, dismissWork, setDealsTab } = useStore.getState();
+  const { dismissNotice, dismissRounds, dismissBids, dismissOffers, dismissSetbacks, dismissCards, dismissWork, setDealsTab } = useStore.getState();
   const names: Partial<Record<Screen, string>> = { decisions: t.open, career: jobs.toCareer, portfolio: t.toPortfolio, deals: it.deals.bid.notice.openMany };
   const follow: Partial<Record<Screen, () => void>> = { decisions: dismissNotice, deals: () => setDealsTab('received') };
   const dismissAll = () => {
@@ -180,6 +184,7 @@ function PauseNotice({ reasons, opened }: { reasons: Reason[]; opened: RoundNews
     dismissBids();
     dismissOffers();
     dismissSetbacks();
+    dismissCards();
     for (const news of useStore.getState().workNews) if (news.stopped) dismissWork(news.key);
   };
   return (
@@ -256,7 +261,46 @@ function SetbackNotice() {
   );
 }
 
-type AboutPosts = Exclude<WorkNews, { kind: 'course' | 'trait' }>;
+/** Tells of what has just happened in the life of the player, with the face of who it is about. */
+function CardNotice({ isTogether }: { isTogether: boolean }) {
+  const all = useStore((s) => s.cardNews);
+  const dismiss = useStore((s) => s.dismissCards);
+  const isThere = useStore((s) => s.screen === 'decisions');
+  const [first] = isTogether ? all.filter((card) => !card.stopped) : all;
+  if (first === undefined) return null;
+  const { person, defId, companyName, stopped } = first;
+  const title = lifeCardText(defId, { person, company: companyName })?.title;
+  return (
+    <div className="notice" data-testid="card-notice">
+      <p>
+        {person !== null && <span className="notice-face"><PersonFace id={person.id} name={`${person.firstName} ${person.lastName}`} size="row" /></span>}
+        {title === undefined ? jobs.notice.card : fill(jobs.notice.cardNamed, { title })}
+        <Stopped is={stopped} />
+      </p>
+      {!isThere && (
+        <Link to="decisions" className="control">
+          {t.open}
+        </Link>
+      )}
+      <button type="button" className="plain" onClick={dismiss}>
+        {t.close}
+      </button>
+    </div>
+  );
+}
+
+/** Tells what has come of something in their life that they have not just decided. */
+function ToldNotice({ news }: { news: Extract<WorkNews, { kind: 'told' }> }) {
+  const dismiss = useStore((s) => s.dismissWork);
+  return (
+    <div className="notice" data-testid="work-notice">
+      <p><NewsLine news={news.news} /></p>
+      <button type="button" className="plain" onClick={() => dismiss(news.key)}>{t.close}</button>
+    </div>
+  );
+}
+
+type AboutPosts = Exclude<WorkNews, { kind: 'course' | 'trait' | 'told' }>;
 
 function workText(news: AboutPosts): string {
   const { answered, execLet, overload, shortOfCash, shortOfCashAlone } = jobs.notice;
@@ -278,7 +322,7 @@ function WorkNotices({ isTogether }: { isTogether: boolean }) {
   const news = isTogether ? all.filter((n) => !n.stopped) : all;
   const dismiss = useStore((s) => s.dismissWork);
   const isThere = useStore((s) => s.screen === 'career');
-  return news.map((one) => (one.kind === 'course' || one.kind === 'trait' ? <LifeNotice key={one.key} news={one} /> : (
+  return news.map((one) => (one.kind === 'told' ? <ToldNotice key={one.key} news={one} /> : one.kind === 'course' || one.kind === 'trait' ? <LifeNotice key={one.key} news={one} /> : (
     <div className="notice" data-testid="work-notice" key={one.key}>
       <p>
         {one.kind !== 'overload' && <CompanyMark id={one.companyId} name={one.companyName} size="text" />}
@@ -357,6 +401,7 @@ export function Notices() {
       {!isTogether && hasDecision && <DecisionNotice />}
       {!(isTogether && forBid) && <BidNotice />}
       <OfferNotice isTogether={isTogether} />
+      <CardNotice isTogether={isTogether} />
       {!(isTogether && forWork) && <SetbackNotice />}
       <WorkNotices isTogether={isTogether} />
       <SeatNotices />

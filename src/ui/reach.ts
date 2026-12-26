@@ -1,8 +1,9 @@
 /** Where traits count in the game being played (`RulesView.traits`), for the small marks beside many names: asked for once in each game. */
 import { useEffect } from 'react';
-import type { RulesView } from '../engine/viewTypes';
+import type { CharacterView, RulesView } from '../engine/viewTypes';
 import type { SimClient } from '../worker/client';
 import { useStore } from './store';
+import { useSimQuery } from './useSimQuery';
 
 const asked = new WeakSet<SimClient>();
 
@@ -24,3 +25,6 @@ export function useTraitsReach(): RulesView['traits'] | null {
   }, [client, reach]);
   return reach;
 }
+
+/** Whether people keep in mind what the player does: not in a game begun before characters, until they have chosen one (R160). */
+export const useRelationsCount = (): boolean => useSimQuery<CharacterView | null>('character').answer?.value?.choose === null;

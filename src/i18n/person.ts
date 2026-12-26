@@ -20,6 +20,10 @@ const life: Record<LifeKind, string> = {
   closed: '{name} chiude',
   bankrupt: 'Vede fallire {name}',
   fame: 'La sua fama arriva a {n}',
+  friend: 'Nasce l’amicizia con {name}',
+  rival: 'Comincia la rivalità con {name}',
+  mentor: 'Impara il mestiere da {name}',
+  pupil: 'Insegna il mestiere a {name}',
   died: 'Muore a {n} anni',
 };
 
@@ -41,6 +45,10 @@ const myLife: Record<LifeKind, string> = {
   closed: '{name} chiude',
   bankrupt: 'Vedi fallire {name}',
   fame: 'La tua fama arriva a {n}',
+  friend: 'Nasce l’amicizia con {name}',
+  rival: 'Comincia la rivalità con {name}',
+  mentor: 'Impari il mestiere da {name}',
+  pupil: 'Insegni il mestiere a {name}',
   died: 'Muori a {n} anni',
 };
 

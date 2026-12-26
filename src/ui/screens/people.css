@@ -45,3 +45,13 @@
   text-align: right;
   font-size: 16px;
 }
+
+/* On two lines, for which a row has room. */
+.people-why {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-height: 1.35;
+  white-space: normal;
+}

@@ -61,8 +61,8 @@ const askOf = ({ how, ability, via }: GestureView): string =>
   (how === 'mentor' && ability !== null ? fill(t.mentor, { ability: it.career.ability[ability].toLocaleLowerCase('it') }) : how === 'introduction' && via !== null ? fill(t.via, { via: via.name }) : gestures[how]);
 
 function priceOf({ cost, attention, months }: GestureView): string {
-  const takes = fill(months === 1 ? t.attentionOne : t.attention, { points: fmtNumber(attention), n: fmtNumber(months) });
-  return `${cost > 0 ? fill(t.cost, { sum: fmtExactMoney(cost) }) : t.free} ${takes}`;
+  const howLong = months === 1 ? t.oneMonth : fill(t.months, { n: fmtNumber(months) });
+  return fill(cost > 0 ? t.cost : t.attention, { sum: fmtExactMoney(cost), points: fmtNumber(attention), months: howLong });
 }
 
 function Gestures({ person: { id, name, gestures: all } }: { person: PersonView }) {
@@ -74,7 +74,7 @@ function Gestures({ person: { id, name, gestures: all } }: { person: PersonView 
   return (
     <div className="gestures" data-testid="person-gestures">
       <h3>{t.can}</h3>
-      {said !== null && <Said text={said} />}
+      {said !== null && <Said text={said} isRefusal={answer?.data.result === 'no'} />}
       <ul>
         {all.map((one) => {
           const what = askOf(one);
@@ -87,7 +87,7 @@ function Gestures({ person: { id, name, gestures: all } }: { person: PersonView 
                     <span className={`setback-risk risk-${one.likely}`} title={t.likelyHelp}>{t.likely[one.likely]}</span>
                     <span className="quiet num">{priceOf(one)}</span>
                   </span>
-                ) : <span className="gesture-signs quiet">{it.errors[one.block]}</span>}
+                ) : <span className="gesture-signs quiet">{one.block === 'nothingToTeach' && one.ability === null ? t.nothingToTeach : it.errors[one.block]}</span>}
               </div>
               {one.block === null && (
                 <ProposalButton

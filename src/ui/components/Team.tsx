@@ -2,11 +2,12 @@
 import { Fragment, useId, useState } from 'react';
 import type { ReactNode } from 'react';
 import type { ExecArea } from '../../engine/types';
-import type { CandidateView, CharacterView, CompanyRow, CompanyView, ExecView, FoundedView } from '../../engine/viewTypes';
+import type { CandidateView, CompanyRow, CompanyView, ExecView, FoundedView } from '../../engine/viewTypes';
 import { fmtNumber, fmtPay } from '../../i18n/format';
 import { fill, it } from '../../i18n/it';
 import { areaInText, mandate } from '../../i18n/mandate';
 import { willMind } from '../../i18n/relations';
+import { useRelationsCount } from '../reach';
 import { useSimQuery } from '../useSimQuery';
 import { PostNow } from './Candidates';
 import { ProposalButton } from './ConfirmDialog';
@@ -117,8 +118,7 @@ interface Props {
 export function Team({ view, row, hireBlock, dismissBlock, onDone, children }: Props) {
   const id = useId();
   const [open, setOpen] = useState<ExecArea | null>(null);
-  // Until the player has chosen a character, in a game begun before them, nobody keeps anything in mind.
-  const relationsCount = useSimQuery<CharacterView | null>('character').answer?.value?.choose === null;
+  const relationsCount = useRelationsCount();
   const execs = view.governance?.execs;
   if (execs === undefined) return null;
   const say = (text: string) => {

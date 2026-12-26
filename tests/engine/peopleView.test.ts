@@ -2,7 +2,11 @@
 import { describe, expect, it, vi } from 'vitest';
 import * as bonds from '../../src/engine/bonds';
 import { note, setTie } from '../../src/engine/bonds';
+import { isoFromDay } from '../../src/engine/calendar';
 import { meet } from '../../src/engine/careers';
+import { gesturesFor } from '../../src/engine/gestures';
+import { applyCommand } from '../../src/engine/player';
+import { advanceDay } from '../../src/engine/tick';
 import type { Id, TraitId, World } from '../../src/engine/types';
 import { peopleView, personView } from '../../src/engine/views';
 import type { PeopleGroup, PeopleSort } from '../../src/engine/viewTypes';
@@ -19,6 +23,32 @@ function playing() {
   for (const id of people) meet(w, id);
   return { w, me: w.playerId!, people };
 }
+
+describe('what the news tell of relations', () => {
+  it('is at most three lines a month, and every tie made is in the story of the player', { timeout: 120_000 }, () => {
+    const { w, me, people } = playing();
+    const months = new Map<string, number>();
+    const seen = new Set<Id>();
+    for (let n = 0; n < 3 * 365; n++) {
+      // Somebody who asks as much as they may, of whoever they may.
+      for (const id of people) for (const { how, ability, via, cost, block } of gesturesFor(w, id)) {
+        if (block === null) applyCommand(w, { c: 'approach', personId: id, how, ability, via, cost });
+      }
+      advanceDay(w);
+      for (const { id, kind, day } of w.news) {
+        if ((kind !== 'tieChanged' && kind !== 'approached') || seen.has(id)) continue;
+        seen.add(id);
+        const month = isoFromDay(day).slice(0, 7);
+        months.set(month, (months.get(month) ?? 0) + 1);
+      }
+    }
+    expect(seen.size).toBeGreaterThan(3);
+    expect(Math.max(...months.values())).toBeLessThanOrEqual(3);
+    setTie(w, people[0]!, null, 'card');
+    setTie(w, people[0]!, 'friend', 'card');
+    expect(personView(w, me, me)!.life).toContainEqual(expect.objectContaining({ kind: 'friend', personId: people[0] }));
+  });
+});
 
 describe('whom the player knows', () => {
   it('are those they have met and their kin, living; each group counts its own', () => {

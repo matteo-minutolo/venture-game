@@ -505,7 +505,7 @@ export type KinTie = 'parent' | 'partner' | 'child' | 'relative';
  */
 export type LifeKind =
   | 'born' | 'ceo' | 'led' | 'chair' | 'director' | 'exec' | 'founded' | 'left' | 'leftSeat' | 'listed' | 'sold' | 'soldOut' | 'bought' | 'takenOver' | 'closed'
-  | 'bankrupt' | 'fame' | 'died';
+  | 'bankrupt' | 'fame' | 'friend' | 'rival' | 'mentor' | 'pupil' | 'died';
 
 /** A fact of a life. The oldest first; once told it stays as it is. */
 export interface LifeLine {
@@ -513,8 +513,10 @@ export interface LifeLine {
   kind: LifeKind;
   /** The company it is about, only if its page can still be opened. */
   companyId: Id | null;
-  /** The name of that company; null if it is about none, or if not even the name is left. */
+  /** The name of that company, or of that person; null if it is about none, or if not even the name is left. */
   name: string | null;
+  /** Of a tie of the player's: with whom, if their card can still be opened. */
+  personId?: Id;
   /** The age of who dies, or the stars of fame. */
   n?: number;
 }

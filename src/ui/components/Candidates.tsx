@@ -4,6 +4,8 @@ import type { ReactNode } from 'react';
 import type { CandidateView, CompanyRow } from '../../engine/viewTypes';
 import { fmtPay } from '../../i18n/format';
 import { fill, it } from '../../i18n/it';
+import { willMindIfPassed } from '../../i18n/relations';
+import { useRelationsCount } from '../reach';
 import { useSimQuery } from '../useSimQuery';
 import { MarkedLink } from './CompanyMark';
 import { ProposalButton } from './ConfirmDialog';
@@ -19,7 +21,7 @@ const t = it.chair;
 /** Each is also the name of its texts. */
 export type Opening = 'ceo' | 'director';
 
-function proposalOf(company: CompanyRow, opening: Opening, { person, payM }: CandidateView): Proposal {
+function proposalOf(company: CompanyRow, opening: Opening, { person, payM }: CandidateView, hurts: string | null): Proposal {
   const words = { name: person.name, company: company.name };
   const { confirm, text, done } = t[opening];
   return {
@@ -29,6 +31,7 @@ function proposalOf(company: CompanyRow, opening: Opening, { person, payM }: Can
     command: {
       c: 'proposeMotion', companyId: company.id, kind: opening === 'ceo' ? 'replaceCeo' : 'appointIndependent', personId: person.id,
     },
+    ...(hurts !== null && { note: fill(willMindIfPassed, { name: hurts }) }),
     // Nothing to vote on before the meeting: time goes on.
     quiet: true,
     refusals: {
@@ -49,7 +52,8 @@ export function PostNow({ post }: Pick<CandidateView, 'post'>) {
   );
 }
 
-function List({ company, opening, onDone }: { company: CompanyRow; opening: Opening; onDone(done: string): void }) {
+function List({ company, opening, outgoing, onDone }: Pick<Props, 'company' | 'opening' | 'outgoing' | 'onDone'>) {
+  const relationsCount = useRelationsCount();
   const { answer, failed } = useSimQuery<CandidateView[]>('candidates', company.id, opening);
   if (answer === null) return failed ? <p className="quiet">{it.common.failed}</p> : null;
   if (answer.value.length === 0) return <p className="quiet">{t[opening].none}</p>;
@@ -79,7 +83,7 @@ function List({ company, opening, onDone }: { company: CompanyRow; opening: Open
               <ProposalButton
                 label={t.candidate.propose}
                 name={fill(t.candidate.proposeName, { name: person.name })}
-                proposal={proposalOf(company, opening, candidate)}
+                proposal={proposalOf(company, opening, candidate, relationsCount ? outgoing : null)}
                 onDone={onDone}
               />
             </div>
@@ -93,6 +97,8 @@ function List({ company, opening, onDone }: { company: CompanyRow; opening: Open
 interface Props {
   company: CompanyRow;
   opening: Opening;
+  /** Who loses the place to whoever comes, and is not the player; null for nobody. */
+  outgoing: string | null;
   /** Why nobody can be proposed now, in words; null if they can. */
   block: string | null;
   onDone(done: string): void;
@@ -101,7 +107,7 @@ interface Props {
 }
 
 /** Asked for only when the player wants to see them. */
-export function Candidates({ company, opening, block, onDone, children }: Props) {
+export function Candidates({ company, opening, outgoing, block, onDone, children }: Props) {
   const [isOpen, setOpen] = useState(false);
   const id = useId();
   const shown = isOpen && block === null;
@@ -132,6 +138,7 @@ export function Candidates({ company, opening, block, onDone, children }: Props)
         <List
           company={company}
           opening={opening}
+          outgoing={outgoing}
           onDone={(done) => {
             setOpen(false);
             onDone(done);

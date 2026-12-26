@@ -94,10 +94,11 @@ export const opinion = {
   /** After what the answer may be. */
   likely: { likely: 'Probabile sì', open: 'Può dire di no', risky: 'Probabile no' },
   likelyHelp: 'È una stima: conta che cosa pensa di te.',
-  free: 'Non costa niente.',
-  cost: 'Se dice sì spendi {sum}.',
-  attentionOne: 'Prende {points} punti di attenzione per un mese.',
-  attention: 'Prende {points} punti di attenzione per {n} mesi.',
+  /** A no costs nothing. */
+  cost: 'Se dice sì spendi {sum} e ti prende {points} punti di attenzione, {months}.',
+  attention: 'Se dice sì ti prende {points} punti di attenzione, {months}.',
+  oneMonth: 'per un mese', months: 'per {n} mesi',
+  nothingToTeach: 'Non ha niente da insegnarti.',
   mentor: 'Chiedi di insegnarti {ability}',
   via: 'Fatti presentare da {via}',
   confirm: '{what}?',
@@ -131,3 +132,5 @@ export const people = {
 
 /** Before a choice that somebody will hold against the player. */
 export const willMind = '{name} se la prenderà con te.';
+/** The same of something still to be voted. */
+export const willMindIfPassed = 'Se passa, {name} se la prenderà con te.';

@@ -53,7 +53,7 @@ function Why({ row: { person, reason, opinion } }: { row: Row }) {
   const textOf = useReasonText(person.id, person.name);
   if (reason === null) return opinion === null ? null : <span className="quiet">{t.noReason}</span>;
   const text = textOf(reason);
-  return <span title={text}>{text}{reason.companyName !== null && <span className="quiet"> {reason.companyName}</span>}</span>;
+  return <span className="people-why" title={text}>{text}{reason.companyName !== null && <span className="quiet"> {reason.companyName}</span>}</span>;
 }
 
 const COLUMNS: Column<Row, never>[] = [

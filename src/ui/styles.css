@@ -2002,6 +2002,10 @@ kbd {
   border-left: 3px solid var(--good);
 }
 
+.done-no {
+  border-left-color: var(--line-strong);
+}
+
 .veil {
   position: fixed;
   z-index: 10;

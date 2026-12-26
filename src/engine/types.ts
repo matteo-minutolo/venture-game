@@ -109,6 +109,8 @@ export interface Person {
    * and traits add. Written once, for their parents may be forgotten (children.ts).
    */
   gifts?: number[];
+  /** They came to who brought them up from another family: told of nobody, and needed to count who was born to the same two (children.ts). */
+  adopted?: true;
   /** Whom they are married to today; the other has the same (kept by marriage.ts). */
   wed?: Wedding;
   /** Of who is not of age yet, or still studies at the expense of their parents (kept by schooling.ts). */

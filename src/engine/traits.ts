@@ -13,6 +13,7 @@ import type { Lever, TraitDef } from './characterPack';
 import { setExtra } from './columns';
 import { fameOf, fameStars } from './fame';
 import { GIFT_DRAW } from './kinIds';
+import { natureOf } from './looks';
 import { hash01 } from './rng';
 import { ABILITIES, WORLD } from './types';
 import type { Ability, Id, Person, TraitId, World } from './types';
@@ -382,10 +383,10 @@ const ownTraits = (w: World, personId: Id): TraitId[] => traitsOf(w, personId).f
 
 /**
  * The two traits that a child is born with, in the order in which others discover them: one from one of the parents, one of their own. Of a parent who is
- * not known, or has none, it is as of anybody.
+ * not known, or has none, it is as of anybody. By their `nature` (looks.ts).
  */
-export function inheritTraits(w: World, childId: Id, parents: readonly Id[]): TraitId[] {
-  const u = (which: number) => hash01(w.seed, childId, GIFT_DRAW, which);
+export function inheritTraits(w: World, nature: number, parents: readonly Id[]): TraitId[] {
+  const u = (which: number) => hash01(w.seed, nature, GIFT_DRAW, which);
   const pairs = drawnFrom(w);
   const take = (from: readonly Pair[], pair: number, side: number): TraitId | undefined => from[Math.floor(u(pair) * from.length)]?.[u(side) < 0.5 ? 0 : 1].id;
   const parent = parents[Math.floor(u(WHOSE) * 2)];
@@ -432,7 +433,8 @@ export function growInto(w: World, personId: Id, id: TraitId): boolean {
  * What comes of it is `growInto`.
  */
 export function traitThatForms(w: World, childId: Id, at: number, chance: number, near: readonly Id[]): TraitId | null {
-  const u = (which: number) => hash01(w.seed, childId, GIFT_DRAW, which, at);
+  const child = w.persons[childId]!;
+  const u = (which: number) => hash01(w.seed, natureOf(child), GIFT_DRAW, which, at);
   if (u(FORMS) >= chance) return null;
   const had = traitsOf(w, childId);
   const free = drawnFrom(w).filter((pair) => pair.every((def) => !had.includes(def.id)));

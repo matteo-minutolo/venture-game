@@ -10,7 +10,7 @@ import { tellFamily } from './household';
 import { isMinor, kinOf, minorsOf, relativesOf, spouseOf } from './kin';
 import { BIRTH_DRAW, GIFT_DRAW, NAME_DRAW } from './kinIds';
 import { balance, transfer } from './ledger';
-import { bornLook, lookOf, mixLooks } from './looks';
+import { bornLook, lookOf, mixLooks, natureOf, NATURES } from './looks';
 import { bringKin } from './people';
 import { hash01 } from './rng';
 import { broughtUpFrom } from './schooling';
@@ -22,7 +22,7 @@ import type { ChildOffer } from './viewTypes';
 /** The most characters of a first name (as `NAME_LENGTH` of creation.ts, which knows of no family). */
 const NAME_LENGTH = 30;
 /** Which draw of a birth is which: whether one comes, and who may be adopted; and of who is adopted. */
-const COMES = 0, ADOPTED = 1;
+const COMES = 0, ADOPTED = 1, WHO = 2;
 const SEX = 0, NAME = 1, BIRTHDAY = 2, FACE = 3;
 /** Of what a child is born with, the only one that is not of a trait (see traits.ts). */
 const BORN_SEX = 20;
@@ -65,24 +65,33 @@ function writeKin(w: World, childId: Id, parents: readonly Id[]): void {
 }
 
 /**
+ * Who the next child of those two is, or of one of whom the other is not known: by who the two are, and by how many have been born to them. So whatever is done before, another
+ * child adopted or the wish put off, it is the same one who comes.
+ */
+function natureOfNext(w: World, parents: readonly Id[]): number {
+  const [one, other] = [Math.min(...parents), parents.length > 1 ? Math.max(...parents) : 0];
+  const born = kinOf(w, one).children.filter((id) => (other === 0 || kinOf(w, other).children.includes(id)) && w.persons[id]?.adopted !== true).length;
+  return Math.floor(hash01(w.seed, one, BIRTH_DRAW, WHO, other, born) * NATURES);
+}
+
+/**
  * The child of those one or two people, born that day, with all that they are: name, face, traits and gifts. Written as each other's; nobody is told, and how they are brought
  * up is for who asked (`broughtUpFrom`, of a child of the player).
  */
 export function bearChild(w: World, parents: readonly Id[], birthDay: Day): Id {
   const known = parents.flatMap((id) => w.persons[id] ?? []);
   const { familyId, lastName } = whoseFamily(w, known);
-  // The id that they are about to have.
-  const id = w.dynasty!.nextKinId;
-  const sex = hash01(w.seed, id, GIFT_DRAW, BORN_SEX) < 0.5 ? 'm' : 'f';
+  const nature = natureOfNext(w, parents);
+  const sex = hash01(w.seed, nature, GIFT_DRAW, BORN_SEX) < 0.5 ? 'm' : 'f';
   const taken = [...parents, ...parents.flatMap((parent) => kinOf(w, parent).children)].flatMap((one) => w.persons[one]?.firstName ?? []);
   // Of a parent whom nobody knows, a face as of anybody.
-  const looks = [0, 1].map((i) => (known[i] === undefined ? bornLook(w.seed, id, id) : lookOf(w, known[i].id))) as [string, string];
+  const looks = [0, 1].map((i) => (known[i] === undefined ? bornLook(w.seed, nature, nature) : lookOf(w, known[i].id))) as [string, string];
   const ids = known.map((parent) => parent.id);
   const gifts = [0, 1].map((i) => (known[i] === undefined ? null : giftsOf(w, known[i]))) as [number[] | null, number[] | null];
   const child = bringKin(w, {
-    familyId, lastName, sex, birthDay, firstName: childName(w, sex, lastName, taken, hash01(w.seed, id, NAME_DRAW)),
-    look: mixLooks(w.seed, ...looks, id), traits: inheritTraits(w, id, ids), kin: { parents: [...parents], partners: [], children: [] },
-    ...(w.pack.params.abilities.grows && { gifts: giftsAtBirth(w, id, gifts, inheritedPull(w, ids)) }),
+    familyId, lastName, sex, birthDay, firstName: childName(w, sex, lastName, taken, hash01(w.seed, nature, NAME_DRAW)),
+    look: mixLooks(w.seed, ...looks, nature), traits: inheritTraits(w, nature, ids), kin: { parents: [...parents], partners: [], children: [] },
+    ...(w.pack.params.abilities.grows && { gifts: giftsAtBirth(w, nature, gifts, inheritedPull(w, ids)) }),
   });
   writeKin(w, child.id, parents);
   return child.id;
@@ -157,11 +166,12 @@ function adopt(w: World, me: Id, { year, index, cost }: Extract<ChildCommand, { 
   const spouse = spouseOf(w, me);
   const parents = spouse === null ? [me] : [me, spouse];
   const { firstName, sex, birthDay, look } = offer;
-  const id = w.dynasty!.nextKinId;
-  bringKin(w, {
-    familyId, firstName, lastName, sex, birthDay, look, traits: inheritTraits(w, id, []), kin: { parents, partners: [], children: [] },
-    ...(w.pack.params.abilities.grows && { gifts: giftsAtBirth(w, id, [null, null], inheritedPull(w, [])) }),
+  const nature = natureOf({ id: 0, look });
+  const { id } = bringKin(w, {
+    familyId, firstName, lastName, sex, birthDay, look, traits: inheritTraits(w, nature, []), kin: { parents, partners: [], children: [] },
+    ...(w.pack.params.abilities.grows && { gifts: giftsAtBirth(w, nature, [null, null], inheritedPull(w, [])) }),
   });
+  setExtra(w.persons[id]!, 'adopted', true);
   writeKin(w, id, parents);
   // What formed before they came.
   for (const { at, chance } of w.pack.params.children.traits) if (yearsBetween(birthDay, w.day) >= at) formAt(w, id, at, chance, []);
@@ -214,7 +224,7 @@ export function carryOutChild(w: World, playerId: Id, cmd: ChildCommand): Comman
 
 /** Whether a child wanted since that day comes this month, nine months after it, or after the last of the mother's, at the soonest. */
 function comesToday(w: World, { mother, father }: { mother: Person; father: Person }, wanted: Day): boolean {
-  const last = kinOf(w, mother.id).children.reduce((day, id) => Math.max(day, w.persons[id]?.birthDay ?? 0), wanted);
+  const last = kinOf(w, mother.id).children.reduce((day, id) => (w.persons[id]?.adopted === true ? day : Math.max(day, w.persons[id]?.birthDay ?? 0)), wanted);
   if (w.day < addMonths(last, w.pack.params.children.waitMonths)) return false;
   const inAMonth = 1 - (1 - chanceOf(w, mother)) ** (1 / 12);
   return hash01(w.seed, mother.id, BIRTH_DRAW, COMES, father.id, w.day) < inAMonth;

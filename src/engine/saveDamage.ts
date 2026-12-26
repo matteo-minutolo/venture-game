@@ -429,9 +429,10 @@ function studiedDamage(what: string, studied: unknown, w: World, problems: strin
 
 /** Of a wedding, of who is brought up, of an illness, and of a post that came too early; who the others are is for `checkFamily`. */
 function kinDamage(what: string, person: Record<string, unknown>, w: World, problems: string[]): void {
-  const { gifts, wed, upbringing, ills, placed } = person;
+  const { gifts, adopted, wed, upbringing, ills, placed } = person;
   const { health } = w.pack.params;
   if (gifts !== undefined && !areParts(gifts, ABILITIES.length)) problems.push(`${what}.gifts: not ${ABILITIES.length} parts of 1`);
+  if (adopted !== undefined && adopted !== true) problems.push(`${what}.adopted: not true`);
   if (wed !== undefined) {
     const { to, day, jointWorth, warmth, lately, coldSince } = isRecord(wed) ? wed : {};
     if (!Number.isSafeInteger(to) || to === person.id) problems.push(`${what}.wed.to: not somebody else`);

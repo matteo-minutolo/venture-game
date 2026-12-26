@@ -11,6 +11,7 @@ import { isMinor, kinOf } from './kin';
 import { GIFT_DRAW } from './kinIds';
 import { abilityView } from './knowledge';
 import { balance, transfer } from './ledger';
+import { natureOf } from './looks';
 import { hash01 } from './rng';
 import { ABILITIES, SCHOOL_LEVELS, SCHOOLS, WORLD } from './types';
 import type { Ability, Cents, CommandResult, Day, ErrorCode, Id, Person, Schooling, SchoolingCommand, SchoolLevel, Upbringing, World } from './types';
@@ -56,9 +57,9 @@ export function canBeTold(w: World, observerId: Id, personId: Id): boolean {
 /** Whether what they have studied is not to be told yet, for they are still at it. */
 export const isBroughtUp = (w: World, personId: Id): boolean => isMinor(w, personId) || w.persons[personId]?.upbringing !== undefined;
 
-/** What they would like for themselves: what to study, and whether to work in a company. It comes of nothing that is hidden, and is theirs from the first day; whom to tell it, and when, is for who asks. */
+/** What they would like for themselves: what to study, and whether to work in a company. What they would study is, a little, what they have a gift for, as with anybody; it is theirs from the first day; whom to tell it, and when, is for who asks. */
 export function wishOf(w: World, childId: Id): { field: Ability; inBusiness: boolean } {
-  return { field: ownStudies(w, childId).field, inBusiness: hash01(w.seed, childId, GIFT_DRAW, WISH) < IN_BUSINESS };
+  return { field: ownStudies(w, childId).field, inBusiness: hash01(w.seed, natureOf(w.persons[childId]!), GIFT_DRAW, WISH) < IN_BUSINESS };
 }
 
 // ---- How it begins

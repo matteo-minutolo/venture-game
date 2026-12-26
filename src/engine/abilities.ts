@@ -11,6 +11,7 @@ import { setExtra } from './columns';
 import type { TraitDef } from './characterPack';
 import type { ByAge, Params } from './datapack';
 import { hash01 } from './rng';
+import { natureOf } from './looks';
 import { inStars, movedBy, noted } from './marks';
 import type { TraitMark } from './marks';
 import { addedTo, countsTraits, leverOf, makesAbilities, pullOf, traitMoments } from './traits';
@@ -53,16 +54,18 @@ function below(x: number): number {
  * What a whole family has in common; nothing for the player, who starts the same in every world. Of who was born in a family of the game it is their own: what they have from
  * their parents is in their gifts, and who has more of those gets further in their studies too.
  */
-const familyPart = (w: World, person: Person) => (person.isPlayer ? 0 : normalOf(w, person.gifts === undefined ? person.familyId : person.id, ORIGIN_DRAW, FAMILY));
+const familyPart = (w: World, person: Person) => (person.isPlayer ? 0 : normalOf(w, person.gifts === undefined ? person.familyId : natureOf(person), ORIGIN_DRAW, FAMILY));
+/** From what the studies of somebody are drawn. */
+const ownDraw = (person: Person): number => (person.gifts === undefined ? person.id : natureOf(person));
 
 /** How far somebody went in their studies and in what: further, on average, in a gifted family. */
 function drawnSchooling(w: World, person: Person): Schooling {
   const { levels, familyOnLevel } = w.pack.params.abilities.birth;
-  const drive = familyOnLevel * familyPart(w, person) + normalOf(w, person.id, ORIGIN_DRAW, OWN_LEVEL);
+  const drive = familyOnLevel * familyPart(w, person) + normalOf(w, ownDraw(person), ORIGIN_DRAW, OWN_LEVEL);
   let rank = below(drive / Math.sqrt(1 + familyOnLevel ** 2));
   // The last level takes whatever is left.
   const level = SCHOOL_LEVELS.slice(0, -1).find((one) => (rank -= levels[one]) < 0) ?? SCHOOL_LEVELS.at(-1)!;
-  return { level, field: pickOf(ABILITIES, hash01(w.seed, person.id, ORIGIN_DRAW, FIELD)) };
+  return { level, field: pickOf(ABILITIES, hash01(w.seed, ownDraw(person), ORIGIN_DRAW, FIELD)) };
 }
 
 const pickOf = <T>(items: readonly T[], u: number): T => items[Math.floor(u * items.length)]!;
@@ -164,14 +167,14 @@ export function giftsOf(w: World, person: Person | undefined): number[] {
 }
 
 /**
- * What the child of those two is born with, whoever `id` is about to be: the average of the world; a part of what the parents were born with above or below it, within
+ * What the child of those two is born with, by their `nature` (looks.ts): the average of the world; a part of what the parents were born with above or below it, within
  * `ChildParams.mostEdge` either way together with what a trait of theirs may give (`byTrait`, see `inheritedPull`); and what is only theirs, as if they were of a family of their
  * own, a little nearer to the average, so that people stay as far apart as they are. Null for who is not known: they were like anybody.
  */
-export function giftsAtBirth(w: World, id: Id, parents: readonly [number[] | null, number[] | null], byTrait: readonly number[]): number[] {
+export function giftsAtBirth(w: World, nature: number, parents: readonly [number[] | null, number[] | null], byTrait: readonly number[]): number[] {
   const { edge, mostEdge } = w.pack.params.children;
   const average = averageGifts(w);
-  const alone = giftsOf(w, { id, familyId: id, isPlayer: false } as Person);
+  const alone = giftsOf(w, { id: nature, familyId: nature, isPlayer: false } as Person);
   const narrowed = Math.sqrt(1 - edge ** 2 / 2);
   const [least, most] = w.pack.params.abilities.birth.range;
   return average.map((usual, k) => {

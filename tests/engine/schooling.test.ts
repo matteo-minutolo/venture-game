@@ -291,6 +291,32 @@ describe('who teaches them', () => {
   });
 });
 
+describe('a teacher the player has chosen', () => {
+  it('leaves them better at what they are best at than without, on the day the studies end', () => {
+    const end = (isTaught: boolean) => {
+      const { w, me, id } = withChild(14);
+      const teacher = mkPerson(w, { traits: [], abilities: [0.5, 0.95, 0.5, 0.5, 0.5, 0.5, 0.95, 0.5, 0.5, 0.5] }).id;
+      for (const kind of ['savedCompany', 'keptWord'] as const) note(w, teacher, me, kind);
+      const [offer] = mentorOffers(w, id);
+      expect(offer).toEqual({ mentorId: teacher, ability: 'finance' });
+      if (isTaught) expect(applyCommand(w, { c: 'chooseMentor', personId: id, mentorId: teacher })).toEqual(OK);
+      let choices = 0;
+      months(w, 12 * 10, () => {
+        if (asked(w, id)[0] !== 'studies') return;
+        choices += 1;
+        expect(applyCommand(w, { c: 'chooseStudies', personId: id, level: 'degree', field: 'lead', cost: 0 })).toEqual(OK);
+      });
+      expect([choices, w.persons[id]!.upbringing]).toEqual([1, undefined]);
+      return ABILITIES.map((ability) => abilityOf(w, id, ability));
+    };
+    const [taught, alone] = [end(true), end(false)];
+    ABILITIES.forEach((ability, k) => {
+      expect(taught[k]!.max, ability).toBe(alone[k]!.max);
+      expect(taught[k]!.now - alone[k]!.now, ability).toBeCloseTo(ability === 'finance' ? 0.04 : 0, 4);
+    });
+  });
+});
+
 describe('what can be told of them', () => {
   /** Two worlds alike but for what one child was born with. */
   const pair = (years: number) => ([0.1, 0.85] as const).map((gift) => {

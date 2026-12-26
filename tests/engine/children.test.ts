@@ -1,6 +1,6 @@
 /** The children of the player: how they come, what they take from their parents, and what forms as they grow. */
 import { describe, expect, it } from 'vitest';
-import { averageGifts, bornPotential, startCareer } from '../../src/engine/abilities';
+import { averageGifts, bornPotential, ownStudies, startCareer } from '../../src/engine/abilities';
 import { addMonths, yearsBetween, ymd } from '../../src/engine/calendar';
 import { adoptable, adoptionBlock, bearChild, bornOf, childBlock, childrenCostM, formTrait, stepChildrenMonth } from '../../src/engine/children';
 import { setExtra } from '../../src/engine/columns';
@@ -12,12 +12,14 @@ import { balance } from '../../src/engine/ledger';
 import { bornLook, GENES, isLook, lookOf, mixLooks, readLook } from '../../src/engine/looks';
 import { bringKin } from '../../src/engine/people';
 import { applyCommand } from '../../src/engine/player';
+import { richestPersons } from '../../src/engine/rankings';
 import { deserialize, serialize } from '../../src/engine/save';
+import { wishOf } from '../../src/engine/schooling';
 import { advanceDay } from '../../src/engine/tick';
 import { inheritTraits, traitsOf, traitsSeen, traitThatForms } from '../../src/engine/traits';
 import { ABILITIES } from '../../src/engine/types';
 import type { FamilyNews, Id, Person, World } from '../../src/engine/types';
-import { adoptionView, familyView, newsView } from '../../src/engine/views';
+import { adoptionView, fameRankingView, familyView, newsView, personView, rankingsView } from '../../src/engine/views';
 import { familyNewsText } from '../../src/i18n/family';
 import { mkWorld, smallWorld, withPlayer } from './helpers';
 
@@ -41,14 +43,18 @@ function somebody(w: World, years: number, more: Partial<Person> = {}): Person {
 const withDynasty = (seed: number) => withPlayer('medium', { world: mkWorld(seed) });
 /** Two people of those gifts, married to nobody in the eyes of the world, whose children are asked for one by one and let go. */
 function childrenOf(w: World, gifts: readonly [number[], number[]], n: number, traits: string[] = []): { born: number[]; gifts: number[] }[] {
+  const { seed } = w;
   w.families[9] ??= { id: 9, name: 'Neri', memberIds: [] };
   const parents = gifts.map((own) => somebody(w, 35, { familyId: 9, gifts: own, traits: [...traits] }).id);
-  return Array.from({ length: n }, () => {
+  return Array.from({ length: n }, (_, i) => {
+    // The first child of these two in as many worlds: in one it would always be the same.
+    w.seed = seed + 1_000 * (i + 1);
     const id = bearChild(w, parents, w.day);
     const one = { born: bornPotential(w, id), gifts: w.persons[id]!.gifts! };
     delete w.persons[id];
     for (const parent of parents) delete w.persons[parent]!.kin;
     w.families[9]!.memberIds = [];
+    w.seed = seed;
     return one;
   });
 }
@@ -374,6 +380,60 @@ describe('who may have a child, and when', () => {
   });
 });
 
+describe('who it is', () => {
+  /** All that makes them who they are, from the first day to the last. */
+  const who = (w: World, id: Id) => {
+    const { sex, look, gifts, traits, firstName } = w.persons[id]!;
+    return { sex, look, gifts, traits, firstName, wish: wishOf(w, id), studies: ownStudies(w, id), at8: traitThatForms(w, id, 8, 1, []), born: bornPotential(w, id) };
+  };
+  const adoptOne = (w: World, index: number) => applyCommand(w, { c: 'adopt', year: ymd(w.day).y, index, cost: w.pack.params.children.adoption.cost });
+  const without = <T extends object>(all: T, key: keyof T) => Object.fromEntries(Object.entries(all).filter(([one]) => one !== key));
+
+  it('does not change for what the player does the day before they are born, however often they reload', () => {
+    const born = (does: (w: World) => void, howMany = 1) => {
+      const { w, me } = couple({ world: smallWorld(777, 0.02) });
+      const mine: Id[] = [];
+      for (let i = 0; i < howMany; i++) {
+        applyCommand(w, { c: 'tryForChild', on: true });
+        const due = addMonths(w.day, 9);
+        while (w.day < due - 1) advanceDay(w);
+        does(w);
+        const before = kinOf(w, me).children;
+        for (let day = 0; day < 800 && kinOf(w, me).children.length === before.length; day++) advanceDay(w);
+        mine.push(kinOf(w, me).children.at(-1)!);
+      }
+      return mine.map((id) => who(w, id));
+    };
+    const plain = born(() => undefined, 2);
+    // Two brothers are two people.
+    expect(without(plain[0]!, 'sex')).not.toEqual(without(plain[1]!, 'sex'));
+    for (const does of [
+      (w: World) => void adoptOne(w, 0),
+      (w: World) => void [adoptOne(w, 2), adoptOne(w, 1)],
+      // Put off by months: it is still the same child who comes.
+      (w: World) => void [applyCommand(w, { c: 'tryForChild', on: false }), applyCommand(w, { c: 'tryForChild', on: true })],
+      (w: World) => void bringKin(w, { firstName: 'Ada', lastName: 'Neri', sex: 'f', birthDay: w.day - 9_000, familyId: null }),
+    ]) expect(born(does)).toEqual([plain[0]]);
+  }, 120_000);
+
+  it('three children on offer are three people, whichever is taken and in whatever order', () => {
+    const taken = (order: number[], bearsFirst = false) => {
+      const { w, me, spouse } = couple({ world: smallWorld(778, 0.02) });
+      if (bearsFirst) bearChild(w, [me, spouse], w.day);
+      const all = new Map(order.map((index) => {
+        expect(adoptOne(w, index)).toEqual({ ok: true });
+        return [index, who(w, kinOf(w, me).children.at(-1)!)];
+      }));
+      return [0, 1, 2].map((index) => all.get(index));
+    };
+    const [a, b, c] = taken([0, 1, 2]);
+    expect(taken([2, 1, 0])).toEqual([a, b, c]);
+    expect(taken([1], true)[1]).toEqual(b);
+    expect(new Set([a, b, c].map((one) => JSON.stringify(one!.gifts))).size).toBe(3);
+    expect(new Set([a, b, c].map((one) => JSON.stringify(one!.look))).size).toBe(3);
+  });
+});
+
 describe('adopting', () => {
   const adopt = (w: World, index: number, more: object = {}) =>
     applyCommand(w, { c: 'adopt', year: ymd(w.day).y, index, cost: w.pack.params.children.adoption.cost, ...more });
@@ -546,6 +606,21 @@ describe('a family is nobody else\'s business', () => {
     expect(minorsOf(w)).toEqual([id]);
     expect(checkInvariants(w)).toEqual([]);
   }, 300_000);
+
+  it('a minor is in no ranking, of fame or of wealth, and nobody has heard of them', () => {
+    const { w, me, spouse } = couple({ world: smallWorld(776, 0.02) });
+    const before = [fameRankingView(w, me, Infinity).total, rankingsView(w, me, 'persons', Infinity).total];
+    const id = bearChild(w, [me, spouse], w.day);
+    Object.assign(w.persons[id]!, { repIndustry: 0.9 });
+    w.cash[id] = 900_000_000_00;
+    expect([fameRankingView(w, me, Infinity).total, rankingsView(w, me, 'persons', Infinity).total]).toEqual(before);
+    for (const { rows } of [fameRankingView(w, me, 1e6), rankingsView(w, me, 'persons', 1e6)]) expect(rows.some((row) => row.id === id)).toBe(false);
+    expect(richestPersons(w, 1e6).some(({ personId }) => personId === id)).toBe(false);
+    expect(personView(w, me, id)).toMatchObject({ fameStars: 1, wealth: null });
+    w.persons[id]!.birthDay = w.day - Math.ceil(18.1 * YEAR);
+    expect(fameRankingView(w, me, Infinity).total).toBe(before[0]! + 1);
+    expect(personView(w, me, id)!.fameStars).toBeGreaterThan(4);
+  });
 
   it('a birth is the same after a reload', () => {
     const play = (reloads: boolean) => {

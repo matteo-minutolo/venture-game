@@ -103,7 +103,7 @@ const PERSON_KEYS = [
  * the list they are, and so has a person whose abilities do not fit the text.
  */
 export const EXTRA_KEYS = [
-  'schooling', 'flat', 'abilities', 'raises', 'look', 'traits', 'kin', 'origin', 'study', 'studied', 'deeds', 'gifts', 'wed', 'upbringing', 'ills', 'placed',
+  'schooling', 'flat', 'abilities', 'raises', 'look', 'traits', 'kin', 'origin', 'study', 'studied', 'deeds', 'gifts', 'wed', 'upbringing', 'ills', 'placed', 'adopted',
 ] as const satisfies readonly (keyof Person)[];
 /**
  * Writes one of the fields that few people have, or takes it away: always through here once somebody is in the world, or the keys would be

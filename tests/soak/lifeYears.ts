@@ -3,7 +3,7 @@
  * again, how long nothing comes at all, and whether the money that is asked for suits who asks and who gives. The player only reads views;
  * what others have is the truth, which nobody in the game is told.
  */
-import { balance, checkInvariants, headerView, moneyOf, openLifeCards, trueValuation } from '../../src/engine';
+import { balance, checkInvariants, headerView, moneyOf, openLifeCards, peopleView, trueValuation } from '../../src/engine';
 import type { Cents, Day, Id, LifeCard, World } from '../../src/engine';
 import type { FounderRule } from './founders';
 import { game, now } from './games';
@@ -31,6 +31,17 @@ export interface LifeGame {
   /** Of the loans made: how much, how much of it came back, and how it ended. */
   loans: { sum: Cents; back: Cents; result: string }[];
   answered: number;
+  /** After ten years: whom they know, who thinks something of them, for or against, and their ties. */
+  people: { known: number; moved: number; friends: number; rivals: number; mentors: number } | null;
+}
+
+/** From here on somebody is not indifferent to them. */
+const MOVED = 20;
+const PEOPLE_YEAR = 10;
+
+function peopleOf(w: World, me: Id): LifeGame['people'] {
+  const { total, counts, rows } = peopleView(w, me, 'all', 'opinion', 0, 400);
+  return { known: total, moved: rows.filter(({ opinion }) => Math.abs(opinion ?? 0) >= MOVED).length, friends: counts.friends, rivals: counts.rivals, mentors: counts.mentors };
 }
 
 /** What somebody has, with the shares of companies at what they are worth. */
@@ -55,12 +66,13 @@ function sumsOf(w: World, card: LifeCard): Sum[] {
 /** Lives that long from that age in one world. */
 export function liveOn(name: string, rule: FounderRule, seed: number, age: number, years: number): LifeGame | undefined {
   return game(`${now.file()} > "${name}" from ${age}, ${years} years, seed ${seed}`, () => {
-    const seen: LifeGame = { seed, age, days: Math.round(years * DAYS_PER_YEAR), cards: [], sums: [], loans: [], answered: 0 };
+    const seen: LifeGame = { seed, age, days: Math.round(years * DAYS_PER_YEAR), cards: [], sums: [], loans: [], answered: 0, people: null };
     let [last, told] = [0, new Set<number>()];
     const make = rule({ done: (what) => { if (what === 'events answered') seen.answered += 1; }, of: () => {} });
     const { world } = playGame(make, {
       seed, start: 'medium', who: { age }, years,
-      watch: (w, _me, day) => {
+      watch: (w, me, day) => {
+        if (day === Math.round(PEOPLE_YEAR * DAYS_PER_YEAR)) seen.people = peopleOf(w, me);
         for (const card of openLifeCards(w)) {
           if (card.id === last) continue;
           last = card.id;
@@ -72,7 +84,7 @@ export function liveOn(name: string, rule: FounderRule, seed: number, age: numbe
           told = told.add(id);
           seen.loans.push({ sum: Number(data.sum), back: Number(data.back), result: String(data.result ?? data.why) });
         }
-        if (headerView(w, w.playerId!).gameOver) seen.days = Math.min(seen.days, day);
+        if (headerView(w, me).gameOver) seen.days = Math.min(seen.days, day);
       },
     });
     const problems = checkInvariants(world);
@@ -99,6 +111,12 @@ export function tellOfLives(name: string, games: readonly LifeGame[]): LifeYears
   const rate = (g: LifeGame) => (g.cards.length / (g.days / DAYS_PER_YEAR)).toFixed(1);
   console.log(`${name}: ${result.aYear.toFixed(2)} events a year (${games.map(rate).join(' ')}); again within ${YEARS_AGAIN} years ${games.map(again).join(' ')};`
     + ` longest silence, months ${silences.map((x) => x.toFixed(0)).join(' ')}; kinds seen ${new Set(cards.map(({ defId }) => defId)).size}`);
+  const after = games.flatMap(({ people }) => people ?? []);
+  if (after.length > 0) {
+    const all = (what: keyof NonNullable<LifeGame['people']>) => after.map((one) => one[what]).join(' ');
+    console.log(`${name}, after ${PEOPLE_YEAR} years: people known ${all('known')}; not indifferent (${MOVED} or more, for or against) ${all('moved')};`
+      + ` friends ${all('friends')}; rivals ${all('rivals')}; teachers and pupils ${all('mentors')}`);
+  }
   return result;
 }
 

@@ -376,13 +376,15 @@ describe('the first money of others', () => {
   });
 
   it('sells no more of the company than the most there may be, whatever the idea', () => {
+    const { partMost } = idea(game()).rounds;
     for (const quality of [FAIR, GOOD, GREAT]) {
-      for (const x of over(quality)) if (x !== null) expect(x.target / (x.target + x.before)).toBeLessThanOrEqual(idea(game()).rounds.partMost);
+      for (const x of over(quality)) if (x !== null) expect(x.target / (x.target + x.before)).toBeLessThanOrEqual(partMost);
     }
   });
 
   it('counts the company for the same however much is asked for, so that less money takes less of it', () => {
     const w = game();
+    idea(w).rounds.chance = [1, 1, 1, 1, 1];
     const c = founded(w, GREAT);
     const { months, partMost } = idea(w).rounds;
     const need = 12_000_00 * months[4]!;
@@ -390,12 +392,33 @@ describe('the first money of others', () => {
     expect([third!.before, little!.before]).toEqual([all!.before, all!.before]);
     expect(all!.before).toBeCloseTo((need * (1 - partMost)) / partMost, -2);
     const part = ({ target, before }: { target: number; before: number }) => target / (target + before);
-    expect(part(third!)).toBeLessThan(0.4 * partMost);
-    expect(part(little!)).toBeLessThan(0.12 * partMost);
+    // A third of the money for about a third of the shares: a little more, as there is less money beside them.
+    for (const x of [all!, third!, little!]) {
+      const asked = x.target / need;
+      expect(part(x)).toBeCloseTo((asked * partMost) / (1 - partMost + asked * partMost), 5);
+    }
+  });
+
+  it('never gives more of the company for the same money to a better idea', () => {
+    const w = game();
+    idea(w).rounds.chance = [1, 1, 1, 1, 1];
+    for (const amount of [20_000_00, 40_000_00, 80_000_00, 110_000_00]) {
+      let [least, raised] = [1, 0];
+      for (let quality = 0; quality <= 1; quality += 0.05) {
+        const x = firstMoney(w, founded(w, quality, NET), amount, 1_000_000_00);
+        // Of an idea that is worth less, investors would put in less, or nothing.
+        if (x === null || x.target < amount) continue;
+        const part = x.target / (x.target + x.before);
+        expect(part).toBeLessThanOrEqual(least);
+        [least, raised] = [part, raised + 1];
+      }
+      expect(raised).toBeGreaterThan(5);
+    }
   });
 
   it('never sells shares below what a buyer would pay the founder for theirs', () => {
     const w = game();
+    idea(w).rounds.chance = [1, 1, 1, 1, 1];
     const c = founded(w, GREAT, 2_000_00, { costsM: 2_000_00 });
     const x = firstMoney(w, c, 20_000_00, 1_000_000_00)!;
     expect(x.before).toBeGreaterThanOrEqual(worth(w, c));

@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import { playerOrigin } from '../../src/engine/abilities';
 import { rawFittizioIt } from '../../src/datapacks/fittizio-it';
 import { addMonths, isoFromDay, monthsBetween } from '../../src/engine/calendar';
 import { issueShares } from '../../src/engine/captable';
@@ -704,7 +703,7 @@ describe('checkInvariants', () => {
     expect(checkInvariants(smallWorld())).toEqual([]);
     const { w, holders } = oneCompany();
     w.playerId = holders[1]!;
-    w.persons[w.playerId]!.schooling = playerOrigin(w);
+    w.persons[w.playerId]!.schooling = { level: 'degree', field: 'lead' };
     addNews(w, { kind: 'death', companyId: null, personId: w.playerId, data: {} });
     expect(checkInvariants(w)).toEqual([]);
   });
@@ -721,7 +720,7 @@ describe('checkInvariants', () => {
   it('reports the player among the people open to a post', () => {
     const { w, holders } = oneCompany();
     w.playerId = holders[1]!;
-    w.persons[w.playerId]!.schooling = playerOrigin(w);
+    w.persons[w.playerId]!.schooling = { level: 'degree', field: 'lead' };
     w.talent.push(w.playerId);
     expect(checkInvariants(w)).toEqual([`talent: ${w.playerId} is the player`]);
   });

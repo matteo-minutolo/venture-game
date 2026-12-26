@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { rawFittizioIt } from '../../src/datapacks/fittizio-it';
 import { abilityOf, originOf } from '../../src/engine/abilities';
 import { issueShares } from '../../src/engine/captable';
+import { setExtra } from '../../src/engine/columns';
 import { loadDataPack } from '../../src/engine/datapack';
 import { openMotion } from '../../src/engine/governance';
 import {
@@ -157,11 +158,16 @@ describe('the five abilities, as others see them', () => {
     }
   });
 
-  it('the player knows what they can do exactly, not how far they can go', () => {
+  it('the player knows what they can do exactly, and how far they can go only in a game begun before characters', () => {
     let off = 0;
     for (let seed = 1; seed <= 30; seed++) {
       const w = withPlayer('medium', { world: mkWorld(seed) });
       const player = w.playerId!;
+      // Who has made their own character was shown it when they chose.
+      for (const ability of ABILITIES) {
+        expect(abilityView(w, player, player, ability).upTo).toBe(Math.round(inStars(abilityOf(w, player, ability).max) * 2) / 2);
+      }
+      setExtra(w.persons[player]!, 'origin', undefined);
       for (const ability of ABILITIES) {
         const { now, max } = abilityOf(w, player, ability);
         const own = Math.round(inStars(now) * 2) / 2;

@@ -1,41 +1,174 @@
 {
-  "visionario": { "name": { "m": "Visionario", "f": "Visionaria" }, "good": "Fa crescere in fretta le aziende giovani.", "bad": "Le aziende che guida spendono di più." },
+  "visionario": {
+    "name": { "m": "Visionario", "f": "Visionaria" },
+    "good": "Fa crescere in fretta le aziende giovani che guida.",
+    "bad": "Le aziende che guida spendono di più."
+  },
   "metodico": {
     "name": { "m": "Metodico", "f": "Metodica" },
-    "good": "Tiene i conti in ordine: le aziende che guida spendono meno.",
-    "bad": "È lento quando un’azienda giovane deve correre."
+    "good": "Le aziende che guida spendono meno.",
+    "bad": "Le aziende giovani che guida crescono più piano."
   },
-  "prudente": { "name": { "m": "Prudente", "f": "Prudente" }, "good": "Corre meno rischi e tiene d’occhio la Finanza.", "bad": "Lascia passare delle occasioni." },
-  "temerario": { "name": { "m": "Temerario", "f": "Temeraria" }, "good": "Coglie le occasioni prima degli altri.", "bad": "Quando sbaglia, sbaglia in grande." },
-  "carismatico": { "name": { "m": "Carismatico", "f": "Carismatica" }, "good": "La sua fama cresce in fretta.", "bad": "I suoi insuccessi fanno più rumore." },
-  "schivo": { "name": { "m": "Schivo", "f": "Schiva" }, "good": "I suoi insuccessi pesano poco sulla fama.", "bad": "La sua fama cresce piano." },
-  "studioso": { "name": { "m": "Studioso", "f": "Studiosa" }, "good": "Impara in fretta.", "bad": "Quando tratta, ottiene di meno." },
-  "istintivo": { "name": { "m": "Istintivo", "f": "Istintiva" }, "good": "Quando tratta, ottiene di più.", "bad": "Impara poco dai libri e dai corsi." },
+  "prudente": {
+    "name": { "m": "Prudente", "f": "Prudente" },
+    "good": "Corre meno rischi, ed è più forte in Finanza.",
+    "bad": "Rinuncia a occasioni che altri colgono, ed è più debole in Commerciale.",
+    "old": { "good": "Corre meno rischi.", "bad": "Rinuncia a occasioni che altri colgono." }
+  },
+  "temerario": {
+    "name": { "m": "Temerario", "f": "Temeraria" },
+    "good": "Coglie anche le occasioni rischiose, ed è più forte in Commerciale.",
+    "bad": "Corre rischi che altri evitano, ed è più debole in Finanza.",
+    "old": { "good": "Coglie anche le occasioni rischiose.", "bad": "Corre rischi che altri evitano." }
+  },
+  "carismatico": {
+    "name": { "m": "Carismatico", "f": "Carismatica" },
+    "good": "La sua fama cresce più in fretta.",
+    "bad": "I suoi insuccessi fanno rumore, e la fama ne risente di più."
+  },
+  "schivo": {
+    "name": { "m": "Schivo", "f": "Schiva" },
+    "good": "I suoi insuccessi pesano poco sulla fama.",
+    "bad": "La sua fama cresce più piano."
+  },
+  "studioso": {
+    "name": { "m": "Studioso", "f": "Studiosa" },
+    "good": "Impara più in fretta.",
+    "bad": "Quando tratta un prezzo, ottiene di meno."
+  },
+  "istintivo": {
+    "name": { "m": "Istintivo", "f": "Istintiva" },
+    "good": "Quando tratta un prezzo, ottiene di più.",
+    "bad": "Impara più piano."
+  },
   "leale": {
     "name": { "m": "Leale", "f": "Leale" },
-    "good": "I suoi rapporti durano, e resta dove si trova bene.",
-    "bad": "Fatica a lasciare andare chi non rende, e rinuncia a qualche affare."
+    "good": "Resta a lungo dove lavora, e non dimentica le persone.",
+    "bad": "Fatica a mandare via chi non rende, ed è più debole in Commerciale.",
+    "old": { "good": "Resta a lungo dove lavora, e non dimentica le persone.", "bad": "Fatica a mandare via chi non rende." }
   },
-  "spregiudicato": { "name": { "m": "Spregiudicato", "f": "Spregiudicata" }, "good": "Porta a casa affari che altri rifiutano.", "bad": "Volta le spalle in fretta, e si fa dei nemici." },
-  "paziente": { "name": { "m": "Paziente", "f": "Paziente" }, "good": "Aspetta il prezzo giusto.", "bad": "Decide tardi." },
-  "impaziente": { "name": { "m": "Impaziente", "f": "Impaziente" }, "good": "Decide presto.", "bad": "Vende presto, anche quando converrebbe aspettare." },
-  "generoso": { "name": { "m": "Generoso", "f": "Generosa" }, "good": "Si fa voler bene, e chiede poco per sé.", "bad": "Le aziende che guida spendono di più." },
-  "avido": { "name": { "m": "Avido", "f": "Avida" }, "good": "Le aziende che guida spendono meno.", "bad": "Chiede di più per sé, e si fa voler bene di meno." },
-  "diplomatico": { "name": { "m": "Diplomatico", "f": "Diplomatica" }, "good": "Scioglie le tensioni, e sa vendere.", "bad": "Incute poco rispetto a chi lavora per la sua azienda." },
-  "schietto": { "name": { "m": "Schietto", "f": "Schietta" }, "good": "Ispira fiducia, e sa guidare.", "bad": "Dice quello che pensa, e a volte offende." },
-  "ambizioso": { "name": { "m": "Ambizioso", "f": "Ambiziosa" }, "good": "Punta in alto e sa guidare.", "bad": "Se trova di meglio se ne va." },
-  "appagato": { "name": { "m": "Appagato", "f": "Appagata" }, "good": "Resta dov’è, e chiede poco.", "bad": "Si accontenta." },
-  "instancabile": { "name": { "m": "Instancabile", "f": "Instancabile" }, "good": "Regge meglio tanti incarichi insieme.", "bad": "Trascura le persone." },
-  "conviviale": { "name": { "m": "Conviviale", "f": "Conviviale" }, "good": "Fa amicizia facilmente.", "bad": "Regge peggio tanti incarichi insieme." },
-  "perfezionista": { "name": { "m": "Perfezionista", "f": "Perfezionista" }, "good": "Il prodotto migliora di più.", "bad": "Le aziende che guida spendono di più." },
-  "pragmatico": { "name": { "m": "Pragmatico", "f": "Pragmatica" }, "good": "Le aziende che guida spendono meno.", "bad": "Il prodotto resta nella media." },
-  "negoziatore": { "name": { "m": "Negoziatore", "f": "Negoziatrice" }, "good": "Quando tratta, ottiene prezzi migliori.", "bad": "Chi ci tratta se ne ricorda, e non volentieri." },
-  "accomodante": { "name": { "m": "Accomodante", "f": "Accomodante" }, "good": "È facile mettersi d’accordo.", "bad": "Quando tratta, ottiene prezzi peggiori." },
-  "accentratore": { "name": { "m": "Accentratore", "f": "Accentratrice" }, "good": "Regge anche i posti che restano vuoti.", "bad": "Con una buona squadra rende di meno." },
-  "delegante": { "name": { "m": "Delegante", "f": "Delegante" }, "good": "Valorizza una buona squadra.", "bad": "Soffre i posti che restano vuoti." },
-  "creativo": { "name": { "m": "Creativo", "f": "Creativa" }, "good": "È più forte in Prodotto e in Commerciale.", "bad": "È più debole in Finanza." },
-  "analitico": { "name": { "m": "Analitico", "f": "Analitica" }, "good": "È più forte in Finanza e in Operazioni.", "bad": "È più debole in Commerciale." },
-  "temprato": { "name": { "m": "Temprato", "f": "Temprata" }, "good": "Ha già visto fallire un’azienda: un insuccesso pesa meno.", "bad": "Rischia di meno di prima." },
-  "disilluso": { "name": { "m": "Disilluso", "f": "Disillusa" }, "good": "Non si fa più incantare: quando tratta ottiene di più.", "bad": "Si fida poco, e si lega poco." },
-  "ispirato": { "name": { "m": "Ispirato", "f": "Ispirata" }, "good": "Ha avuto un maestro: impara più in fretta.", "bad": "Ha fretta di arrivare." }
+  "spregiudicato": {
+    "name": { "m": "Spregiudicato", "f": "Spregiudicata" },
+    "good": "Manda via subito chi non rende, ed è più forte in Commerciale.",
+    "bad": "Se ne va appena trova di meglio, e dimentica presto le persone.",
+    "old": { "good": "Manda via subito chi non rende.", "bad": "Se ne va appena trova di meglio, e dimentica presto le persone." }
+  },
+  "paziente": {
+    "name": { "m": "Paziente", "f": "Paziente" },
+    "good": "Aspetta il prezzo giusto, ed è più forte in Operazioni.",
+    "bad": "A volte decide tardi, ed è più debole in Prodotto.",
+    "old": { "good": "Aspetta il prezzo giusto.", "bad": "A volte decide tardi." }
+  },
+  "impaziente": {
+    "name": { "m": "Impaziente", "f": "Impaziente" },
+    "good": "Decide in fretta, ed è più forte in Prodotto.",
+    "bad": "A volte vende troppo presto, ed è più debole in Operazioni.",
+    "old": { "good": "Decide in fretta.", "bad": "A volte vende troppo presto." }
+  },
+  "generoso": {
+    "name": { "m": "Generoso", "f": "Generosa" },
+    "good": "Si fa voler bene, e chiede poco per sé.",
+    "bad": "Le aziende che guida spendono di più."
+  },
+  "avido": {
+    "name": { "m": "Avido", "f": "Avida" },
+    "good": "Le aziende che guida spendono meno.",
+    "bad": "Chiede di più per sé, e si fa voler bene di meno."
+  },
+  "diplomatico": {
+    "name": { "m": "Diplomatico", "f": "Diplomatica" },
+    "good": "Va d’accordo con tutti, ed è più forte in Commerciale.",
+    "bad": "Fatica a farsi rispettare, ed è più debole in Guida.",
+    "old": { "good": "Va d’accordo con tutti.", "bad": "Fatica a farsi rispettare." }
+  },
+  "schietto": {
+    "name": { "m": "Schietto", "f": "Schietta" },
+    "good": "Ispira rispetto, ed è più forte in Guida.",
+    "bad": "Dice quello che pensa e a volte offende, ed è più debole in Commerciale.",
+    "old": { "good": "Dice sempre quello che pensa.", "bad": "A volte offende chi ascolta." }
+  },
+  "ambizioso": {
+    "name": { "m": "Ambizioso", "f": "Ambiziosa" },
+    "good": "Punta in alto, ed è più forte in Guida.",
+    "bad": "Chiede di più per sé, e se trova di meglio se ne va.",
+    "old": { "good": "Punta sempre più in alto.", "bad": "Chiede di più per sé, e se trova di meglio se ne va." }
+  },
+  "appagato": {
+    "name": { "m": "Appagato", "f": "Appagata" },
+    "good": "Resta volentieri dov’è, e chiede poco per sé.",
+    "bad": "Si accontenta, ed è più debole in Guida.",
+    "old": { "good": "Resta volentieri dov’è, e chiede poco per sé.", "bad": "Si accontenta di quello che ha." }
+  },
+  "instancabile": {
+    "name": { "m": "Instancabile", "f": "Instancabile" },
+    "good": "Regge meglio tanti incarichi insieme.",
+    "bad": "Trascura le persone, che si affezionano meno."
+  },
+  "conviviale": {
+    "name": { "m": "Conviviale", "f": "Conviviale" },
+    "good": "Fa amicizia facilmente.",
+    "bad": "Regge peggio tanti incarichi insieme."
+  },
+  "perfezionista": {
+    "name": { "m": "Perfezionista", "f": "Perfezionista" },
+    "good": "Nelle aziende che guida il prodotto migliora di più.",
+    "bad": "Le aziende che guida spendono di più."
+  },
+  "pragmatico": {
+    "name": { "m": "Pragmatico", "f": "Pragmatica" },
+    "good": "Le aziende che guida spendono meno.",
+    "bad": "Nelle aziende che guida il prodotto migliora di meno."
+  },
+  "negoziatore": {
+    "name": { "m": "Negoziatore", "f": "Negoziatrice" },
+    "good": "Quando tratta un prezzo, ottiene di più.",
+    "bad": "Chi ci tratta se ne ricorda, e non volentieri."
+  },
+  "accomodante": {
+    "name": { "m": "Accomodante", "f": "Accomodante" },
+    "good": "Mette subito le persone a loro agio.",
+    "bad": "Quando tratta un prezzo, ottiene di meno."
+  },
+  "accentratore": {
+    "name": { "m": "Accentratore", "f": "Accentratrice" },
+    "good": "Se la cava anche dove manca qualcuno, ed è più forte in Operazioni.",
+    "bad": "Da una buona squadra ottiene di meno.",
+    "old": { "good": "Se la cava anche dove manca qualcuno.", "bad": "Da una buona squadra ottiene di meno." }
+  },
+  "delegante": {
+    "name": { "m": "Delegante", "f": "Delegante" },
+    "good": "Da una buona squadra ottiene di più.",
+    "bad": "Soffre gli incarichi rimasti vuoti, ed è più debole in Operazioni.",
+    "old": { "good": "Da una buona squadra ottiene di più.", "bad": "Soffre gli incarichi rimasti vuoti." }
+  },
+  "creativo": {
+    "name": { "m": "Creativo", "f": "Creativa" },
+    "good": "È molto più forte in Prodotto, e più forte in Commerciale.",
+    "bad": "È molto più debole in Finanza.",
+    "old": { "good": "Ha sempre un’idea nuova.", "bad": "Si annoia in fretta con i conti." }
+  },
+  "analitico": {
+    "name": { "m": "Analitico", "f": "Analitica" },
+    "good": "È molto più forte in Finanza, e più forte in Operazioni.",
+    "bad": "È molto più debole in Commerciale.",
+    "old": { "good": "Ragiona sui numeri.", "bad": "Si fida poco dell’istinto." }
+  },
+  "temprato": {
+    "name": { "m": "Temprato", "f": "Temprata" },
+    "good": "È più forte in Guida, e gli insuccessi pesano meno sulla sua fama.",
+    "bad": "È più debole in Commerciale, e anche i successi danno meno fama.",
+    "old": { "good": "Gli insuccessi pesano meno sulla sua fama.", "bad": "Anche i successi danno meno fama." }
+  },
+  "disilluso": {
+    "name": { "m": "Disilluso", "f": "Disillusa" },
+    "good": "Quando tratta un prezzo ottiene di più, ed è più forte in Finanza.",
+    "bad": "Si fida poco e dalla squadra ottiene di meno, ed è più debole in Guida.",
+    "old": { "good": "Quando tratta un prezzo, ottiene di più.", "bad": "Si fida poco, e dalla squadra ottiene di meno." }
+  },
+  "ispirato": {
+    "name": { "m": "Ispirato", "f": "Ispirata" },
+    "good": "Impara più in fretta, fa crescere le aziende giovani ed è più forte in Prodotto.",
+    "bad": "Regge peggio tanti incarichi insieme, ed è più debole in Operazioni.",
+    "old": { "good": "Fa crescere in fretta le aziende giovani che guida.", "bad": "Regge peggio tanti incarichi insieme." }
+  }
 }

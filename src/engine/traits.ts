@@ -3,45 +3,230 @@
  * its words in the interface. Of whoever has none written down they are worked out from the seed, their id and that of
  * their family, and take no room in a save. No trait is ever told that has not been discovered: neither here
  * nor by a refusal, an order or a figure that depends on it.
+ *
+ * In a game begun before traits (`reach` is `player`) everybody has them, but they count for nobody until the player has chosen
+ * their own, and then only in what regards the player; and nobody's abilities ever come from them. Asked here, and by no caller.
  */
-/* eslint-disable @typescript-eslint/no-unused-vars -- until the stubs have their rules */
-import type { Lever } from './characterPack';
-import type { Id, TraitId, World } from './types';
+import { shiftAbilities } from './abilities';
+import { LEVERS } from './characterPack';
+import type { Lever, TraitDef } from './characterPack';
+import { setExtra } from './columns';
+import { fameOf, fameStars } from './fame';
+import { hash01 } from './rng';
+import { ABILITIES } from './types';
+import type { Id, Person, TraitId, World } from './types';
+import { addWorkNews } from './workIds';
 
 /** Why life has given somebody a trait: a company of theirs failed; somebody they counted on let them down; somebody taught them. */
 export type GainWhy = 'failure' | 'betrayal' | 'teacher';
 
+/** Keeps these draws apart from the others that start from an id. */
+const TRAIT_DRAW = 31;
+/** Which draw of a person is which; a family draws from its own id. */
+const HOW_MANY = 0, FROM_FAMILY = 1, PLACE = 2, WHICH_OF_FAMILY = 3, PAIR = 4, SIDE = 5;
+/** What the first of `howMany` stands for. */
+const LEAST = 2;
+/** From one star to five there are four: abilities go from 0 to 1. */
+const STARS = 4;
+
+type Pair = readonly [TraitDef, TraitDef];
+
+/** What the catalogue is like, for who draws from it. */
+interface Catalogue {
+  pairs: readonly Pair[];
+  /** The same without those that have nothing but abilities to act on. */
+  withLevers: readonly Pair[];
+  byId: ReadonlyMap<TraitId, TraitDef>;
+  /** What the traits of somebody drawn add to each ability on average, 0..1, and how far apart people come to be by them (squared). */
+  mean: readonly number[];
+  variance: readonly number[];
+}
+
+const known = new WeakMap<readonly TraitDef[], { howMany: string; catalogue: Catalogue }>();
+
+const pull = (def: TraitDef, index: number) => (def.ability[ABILITIES[index]!] ?? 0) / STARS;
+
+/** Worked out once for each pack: a catalogue never changes while a game goes on. */
+function catalogueOf(traits: readonly TraitDef[], howMany: readonly number[]): Catalogue {
+  const key = howMany.join();
+  const before = known.get(traits);
+  if (before?.howMany === key) return before.catalogue;
+  const byId = new Map(traits.map((def) => [def.id, def]));
+  const pairs = traits.flatMap((def, i): Pair[] => {
+    const other = def.opposite === null ? undefined : byId.get(def.opposite);
+    return other === undefined || traits.indexOf(other) < i ? [] : [[def, other]];
+  });
+  // Every pair is as likely as any other, and so is either side of it, in whatever way the family has a part.
+  const size = pairs.length;
+  const sizes = howMany.map((part, i) => [part, Math.min(size, LEAST + i)] as const);
+  const one = sizes.reduce((sum, [part, n]) => sum + part * n, 0) / Math.max(1, size);
+  const two = sizes.reduce((sum, [part, n]) => sum + part * n * (n - 1), 0) / Math.max(1, size * (size - 1));
+  const mean = ABILITIES.map((_, k) => one * pairs.reduce((sum, [a, b]) => sum + (pull(a, k) + pull(b, k)) / 2, 0));
+  const variance = ABILITIES.map((_, k) => {
+    const middles = pairs.map(([a, b]) => (pull(a, k) + pull(b, k)) / 2);
+    const total = middles.reduce((sum, x) => sum + x, 0);
+    const alone = pairs.reduce((sum, [a, b]) => sum + (pull(a, k) ** 2 + pull(b, k) ** 2) / 2, 0);
+    const squares = middles.reduce((sum, x) => sum + x * x, 0);
+    return one * alone + two * (total ** 2 - squares) - mean[k]! ** 2;
+  });
+  const hasLever = ({ levers }: TraitDef) => LEVERS.some((lever) => levers[lever] !== undefined);
+  const catalogue = { pairs, withLevers: pairs.filter((pair) => pair.every(hasLever)), byId, mean, variance };
+  known.set(traits, { howMany: key, catalogue });
+  return catalogue;
+}
+
+const catalogueIn = (w: World) => catalogueOf(w.pack.traits, w.pack.params.traits.howMany);
+const countForAbilities = (w: World) => w.pack.params.traits.reach === 'world';
+
+/** Whether abilities come from the traits of that person: not in a game begun before traits, nor of a player who has chosen none. */
+export function makesAbilities(w: World, person: Person): boolean {
+  return countForAbilities(w) && (!person.isPlayer || person.traits !== undefined);
+}
+
+/** What the traits of whoever is drawn add on average, and how far apart they put people (squared), for each ability from 0 to 1. */
+export function traitMoments(w: World): Pick<Catalogue, 'mean' | 'variance'> {
+  return catalogueIn(w);
+}
+
+/** What these traits add to that ability, the average not taken off: from 0 to 1, today and in how far somebody may go. */
+export function pullOf(traits: readonly TraitDef[], ids: readonly TraitId[], index: number): number {
+  return ids.reduce((sum, id) => {
+    const def = traits.find((one) => one.id === id);
+    return def === undefined ? sum : sum + pull(def, index);
+  }, 0);
+}
+
+/** Those drawn, for as long as whom they are of is in memory: they are asked for at every estimate of an ability. */
+const born = new WeakMap<Person, { seed: number; familyId: Id; from: readonly Pair[]; traits: readonly TraitId[] }>();
+
+/** The traits somebody was born with, whoever they are: always the same, and nothing of the world is drawn. */
+function bornTraits(w: World, person: Person): readonly TraitId[] {
+  const { pairs, withLevers } = catalogueIn(w);
+  // Where abilities do not come from traits, one that has nothing else would be a word and no more.
+  const from = countForAbilities(w) ? pairs : withLevers;
+  const { seed } = w;
+  const { familyId } = person;
+  const before = born.get(person);
+  if (before?.seed === seed && before.familyId === familyId && before.from === from) return before.traits;
+  const traits = drawnTraits(w, person, from);
+  born.set(person, { seed, familyId, from, traits });
+  return traits;
+}
+
+function drawnTraits(w: World, { id, familyId }: Person, from: readonly Pair[]): TraitId[] {
+  const { howMany, family } = w.pack.params.traits;
+  const left = [...from];
+  let rank = hash01(w.seed, id, TRAIT_DRAW, HOW_MANY);
+  const beyond = howMany.findIndex((part) => (rank -= part) < 0);
+  const n = Math.min(left.length, LEAST + (beyond === -1 ? howMany.length - 1 : beyond));
+  const take = (who: Id, draw: number): TraitId => {
+    const [pair] = left.splice(Math.floor(hash01(w.seed, who, TRAIT_DRAW, PAIR, draw) * left.length), 1);
+    return pair![hash01(w.seed, who, TRAIT_DRAW, SIDE, draw) < 0.5 ? 0 : 1].id;
+  };
+  const inherits = n > 0 && hash01(w.seed, id, TRAIT_DRAW, FROM_FAMILY) < family.chance;
+  if (!inherits) return Array.from({ length: n }, (_, i) => take(id, i));
+  // One of the few that run in the family; the others are their own, and it may be any of them to be discovered first.
+  const which = Math.floor(hash01(w.seed, id, TRAIT_DRAW, WHICH_OF_FAMILY) * Math.min(family.pool, left.length));
+  const all = [...left];
+  let theirs = '';
+  for (let i = 0; i <= which; i++) theirs = take(familyId, i);
+  left.splice(0, left.length, ...all.filter((pair) => pair.every((def) => def.id !== theirs)));
+  const own = Array.from({ length: n - 1 }, (_, i) => take(id, i));
+  own.splice(Math.floor(hash01(w.seed, id, TRAIT_DRAW, PLACE) * n), 0, theirs);
+  return own;
+}
+
+/** Whoever they are, dead or alive: what `traitsOf` hands out only of the living. */
+export function traitsOfPerson(w: World, person: Person): readonly TraitId[] {
+  return person.traits ?? (person.isPlayer ? [] : bornTraits(w, person));
+}
+
 /**
- * The traits of somebody, in the order in which others discover them; empty for nobody and for the dead. Hidden: a view asks `traitsSeen`.
- * STUB of Task 6: only what is written down.
+ * The traits of somebody, in the order in which others discover them; empty for nobody, for the dead, and for a player who has chosen
+ * none. Hidden: a view asks `traitsSeen`.
  */
 export function traitsOf(w: World, personId: Id): TraitId[] {
-  return w.persons[personId]?.traits ?? [];
+  const person = w.persons[personId];
+  return person === undefined || person.deathDay !== null ? [] : [...traitsOfPerson(w, person)];
+}
+
+/** Whether traits count at all: in a game begun before them, not until the player has chosen their own (R160). */
+function countIn(w: World): boolean {
+  return countForAbilities(w) || (w.playerId !== null && w.persons[w.playerId]?.traits !== undefined);
 }
 
 /**
  * How far that lever of theirs moves what it is about, in the units of `TraitParams.levers`: above zero one way, below it the other,
  * the same for both ways, and never more than once however many traits pull there. 0 for whoever has no such trait, for nobody, for a
- * fund or a company; and where traits do not count (`TraitParams.reach`), which is asked here and by no caller: `companyId` is the
- * company it is about, null for none. STUB of Task 6: always 0.
+ * fund or a company; and where traits do not count (`TraitParams.reach`), which is asked here and by no caller. `companyId` is the
+ * company it is about, null for none; `withPlayer` says that it is a decision about the player: something the player proposed, sells, buys or asks for.
  */
-export function leverOf(_w: World, _personId: Id, _lever: Lever, _companyId: Id | null): number {
-  return 0;
+export function leverOf(w: World, personId: Id, lever: Lever, companyId: Id | null, withPlayer = false): number {
+  const { reach, levers } = w.pack.params.traits;
+  if (!countIn(w)) return 0;
+  const isAboutPlayer = withPlayer || personId === w.playerId || (companyId !== null && w.companies[companyId]?.ceoId === w.playerId);
+  if (reach === 'player' && !isAboutPlayer) return 0;
+  const { byId } = catalogueIn(w);
+  const sum = traitsOf(w, personId).reduce((total, id) => total + (byId.get(id)?.levers[lever] ?? 0), 0);
+  return Math.sign(sum) * levers[lever];
+}
+
+/**
+ * The levers that do something for a player. Not `risk`, `patience` and `loyalty`: they tilt decisions, and the player takes
+ * theirs alone. `warmth` and `fade` join them when others keep in mind what is done to them (3C).
+ */
+const FOR_PLAYER: readonly Lever[] = ['greed', 'bargain', 'learning', 'fameUp', 'fameDown', 'youngGrowth', 'costs', 'product', 'team', 'attention'];
+
+/**
+ * The pairs a player may choose from, in the order of the catalogue: in a game begun before traits, only those that would do something for
+ * them; and where abilities do not grow at all, none that says how fast somebody learns.
+ */
+export function pairsToChoose(w: World): [TraitId, TraitId][] {
+  const isOld = !countForAbilities(w);
+  const { grows } = w.pack.params.abilities;
+  const doesSomething = ({ levers }: TraitDef) =>
+    FOR_PLAYER.some((lever) => levers[lever] !== undefined) && (grows || levers.learning === undefined);
+  return catalogueIn(w).pairs.filter((pair) => !isOld || pair.every(doesSomething)).map(([one, other]) => [one.id, other.id]);
 }
 
 /**
  * What the observer has discovered, in the order of `traitsOf`, and whether there is more to discover: of themself everything, of the
- * others what `TraitParams.seen` says and what the player already knew (`PlayerState.knownTraits`), which is never lost. Everybody (`WORLD`)
- * knows only what fame makes public. Asking changes nothing. STUB of Task 6: nothing of anybody else.
+ * others the one that everybody knows of the famous (`TraitParams.seen`) or what the player already knew (`PlayerState.knownTraits`),
+ * whichever is more. Everybody (`WORLD`) knows only what fame makes public. Asking changes nothing.
  */
 export function traitsSeen(w: World, observerId: Id, personId: Id): { known: TraitId[]; more: boolean } {
-  return { known: observerId === personId ? traitsOf(w, personId) : [], more: false };
+  const all = traitsOf(w, personId);
+  if (observerId === personId) return { known: all, more: false };
+  const isFamous = all.length > 0 && fameStars(fameOf(w, personId)) >= w.pack.params.traits.seen.fameStars;
+  const discovered = observerId === w.playerId ? w.player?.knownTraits[personId] ?? 0 : 0;
+  const n = Math.max(isFamous ? 1 : 0, discovered);
+  return { known: all.slice(0, n), more: n < all.length };
+}
+
+/** The player now knows at least so many of their traits, the first ones, and never forgets them. Nothing of the player, of the dead and of nobody. */
+export function discover(w: World, personId: Id, howMany: number): void {
+  if (w.player === null || personId === w.playerId) return;
+  const n = Math.min(howMany, traitsOf(w, personId).length);
+  if (n > (w.player.knownTraits[personId] ?? 0)) w.player.knownTraits[personId] = n;
 }
 
 /**
  * Life gives somebody that trait: it is written after those they had, changes what they can do once, and the player is told of their own
- * (`traitGained`). Whether it did: not beyond `TraitParams.gainsMost`, nor against its opposite. STUB of Task 6: never.
+ * (`traitGained`). Whether it did: only one of those that nobody is born with or chooses (`opposite` is null), which is how the save
+ * tells how many life has given; not beyond `TraitParams.gainsMost`, nor twice; and in a game begun before traits not until the
+ * player has chosen theirs, or that choice would be taken from them.
  */
-export function gainTrait(_w: World, _personId: Id, _id: TraitId, _why: GainWhy): boolean {
-  return false;
+export function gainTrait(w: World, personId: Id, id: TraitId, why: GainWhy): boolean {
+  const person = w.persons[personId];
+  const { byId } = catalogueIn(w);
+  const def = byId.get(id);
+  if (person === undefined || person.deathDay !== null || def === undefined || def.opposite !== null || !countIn(w)) return false;
+  const had = traitsOf(w, personId);
+  const gained = had.filter((one) => byId.get(one)?.opposite === null);
+  if (gained.includes(id) || gained.length >= w.pack.params.traits.gainsMost) return false;
+  // Written down first: from now on they change by what is written, and not again by the trait.
+  if (countForAbilities(w)) shiftAbilities(w, personId, ABILITIES.map((_, index) => pull(def, index)));
+  setExtra(person, 'traits', [...had, id]);
+  if (person.isPlayer) addWorkNews(w, { kind: 'traitGained', companyId: null, personId, data: { trait: id, why } });
+  return true;
 }

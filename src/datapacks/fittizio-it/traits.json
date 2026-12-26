@@ -52,8 +52,8 @@
     { "id": "delegante", "opposite": "accentratore", "ability": { "operations": -0.25 }, "levers": { "team": 1 }, "points": 0 },
     { "id": "creativo", "opposite": "analitico", "ability": { "product": 0.5, "commercial": 0.25, "finance": -0.5 }, "levers": { }, "points": 0 },
     { "id": "analitico", "opposite": "creativo", "ability": { "finance": 0.5, "operations": 0.25, "commercial": -0.5 }, "levers": { }, "points": 0 },
-    { "id": "temprato", "opposite": null, "ability": { }, "levers": { "fameDown": -1, "risk": -1 }, "points": 0 },
-    { "id": "disilluso", "opposite": null, "ability": { }, "levers": { "bargain": 1, "loyalty": -1 }, "points": 0 },
-    { "id": "ispirato", "opposite": null, "ability": { }, "levers": { "learning": 1, "patience": -1 }, "points": 0 }
+    { "id": "temprato", "opposite": null, "ability": { "lead": 0.25, "commercial": -0.25 }, "levers": { "fameUp": -1, "fameDown": -1 }, "points": 0 },
+    { "id": "disilluso", "opposite": null, "ability": { "finance": 0.25, "lead": -0.25 }, "levers": { "bargain": 1, "team": -1 }, "points": 0 },
+    { "id": "ispirato", "opposite": null, "ability": { "product": 0.25, "operations": -0.25 }, "levers": { "learning": 1, "youngGrowth": 1, "attention": 1 }, "points": 0 }
   ]
 }

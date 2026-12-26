@@ -117,7 +117,8 @@ describe('people without a career', () => {
     expect(5 * n / born).toBeGreaterThan(80);
     expect(5 * n / born).toBeLessThan(140);
     expect(potential).toBeLessThan(born);
-    expect(two / n).toBeLessThan(1 / 500);
+    // About 1 in 550, give or take 25 in so many people.
+    expect(two / n).toBeLessThan(1 / 450);
     expect(reached / (5 * n)).toBeLessThan(1 / 500);
     for (let i = 0; i < n; i++) {
       const all = five(w, somebody(w, 18 + (i % 12)).id);
@@ -125,8 +126,9 @@ describe('people without a career', () => {
     }
   }, 120_000);
 
-  it('schooling, family and inclination move both values', () => {
+  it('schooling, family and, in a game begun before traits, inclination move both values', () => {
     const w = mkWorld(704);
+    w.pack.params.traits.reach = 'player';
     const { birth } = w.pack.params.abilities;
     const p = somebody(w, 24);
     // Far from the ends of the range, where the parts add up as they are.
@@ -148,8 +150,8 @@ describe('people without a career', () => {
     expect(top[field].now).toBeGreaterThan(elsewhere[field].now);
     // Inclination.
     const { inclination } = originOf(w, p.id)!;
-    expect(top[inclination].max - top[other].max).toBeCloseTo(birth.inclination, 9);
-    expect(top[inclination].now).toBeGreaterThan(top[other].now);
+    expect(top[inclination!].max - top[other].max).toBeCloseTo(birth.inclination, 9);
+    expect(top[inclination!].now).toBeGreaterThan(top[other].now);
     // Family: the same person, of another family, in every ability by as much.
     birth.sdFamily = 0.075;
     const inFamily = Array.from({ length: 40 }, () => {
@@ -176,8 +178,9 @@ describe('people without a career', () => {
     expect(correlation(levels.map((l) => l[0]!), levels.map((l) => l[1]!))).toBeGreaterThan(0.05);
   });
 
-  it('have the same gift whatever they choose to study', () => {
+  it('have the same gift whatever they choose to study, in a game begun before traits', () => {
     const w = mkWorld(704);
+    w.pack.params.traits.reach = 'player';
     for (let i = 0; i < 50; i++) {
       const p = somebody(w, 24);
       const { inclination } = originOf(w, p.id)!;

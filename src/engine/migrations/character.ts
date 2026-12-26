@@ -48,16 +48,16 @@ export const CHARACTER_FOR_OLD_GAMES = {
       degree: { minAge: 23, cost: 0, points: 10 },
       top: { minAge: 25, cost: 10000000, points: 20 },
     },
-    pointsPerYear: 0,
-    difficulty: { hardUpTo: 25, easyFrom: 75 },
+    pointsPerYear: 1,
+    difficulty: { hardUpTo: 30, easyFrom: 80 },
     parents: { olderBy: [24, 38], rememberedFrom: 85 },
     places: [
       'Abruzzo', 'Basilicata', 'Calabria', 'Campania', 'Emilia-Romagna', 'Friuli-Venezia Giulia', 'Lazio', 'Liguria', 'Lombardia', 'Marche', 'Molise',
       'Piemonte', 'Puglia', 'Sardegna', 'Sicilia', 'Toscana', 'Trentino-Alto Adige', 'Umbria', 'Valle d’Aosta', 'Veneto',
     ],
     ready: {
-      modest: { place: 3, family: 'unknown', trade: null, schooling: { level: 'degree', field: 'lead' }, traits: ['ambizioso', 'istintivo'] },
-      medium: { place: 4, family: 'comfortable', trade: null, schooling: { level: 'degree', field: 'lead' }, traits: ['metodico', 'diplomatico'] },
+      modest: { place: 3, family: 'unknown', trade: null, schooling: { level: 'degree', field: 'lead' }, traits: ['istintivo', 'instancabile'] },
+      medium: { place: 4, family: 'comfortable', trade: null, schooling: { level: 'degree', field: 'lead' }, traits: ['metodico', 'generoso'] },
       large: { place: 8, family: 'famous', trade: null, schooling: { level: 'degree', field: 'lead' }, traits: ['carismatico', 'avido'] },
     },
   },
@@ -141,9 +141,9 @@ export const CHARACTER_FOR_OLD_GAMES = {
     { id: 'delegante', opposite: 'accentratore', ability: { operations: -0.25 }, levers: { team: 1 }, points: 0 },
     { id: 'creativo', opposite: 'analitico', ability: { product: 0.5, commercial: 0.25, finance: -0.5 }, levers: {}, points: 0 },
     { id: 'analitico', opposite: 'creativo', ability: { finance: 0.5, operations: 0.25, commercial: -0.5 }, levers: {}, points: 0 },
-    { id: 'temprato', opposite: null, ability: {}, levers: { fameDown: -1, risk: -1 }, points: 0 },
-    { id: 'disilluso', opposite: null, ability: {}, levers: { bargain: 1, loyalty: -1 }, points: 0 },
-    { id: 'ispirato', opposite: null, ability: {}, levers: { learning: 1, patience: -1 }, points: 0 },
+    { id: 'temprato', opposite: null, ability: { lead: 0.25, commercial: -0.25 }, levers: { fameUp: -1, fameDown: -1 }, points: 0 },
+    { id: 'disilluso', opposite: null, ability: { finance: 0.25, lead: -0.25 }, levers: { bargain: 1, team: -1 }, points: 0 },
+    { id: 'ispirato', opposite: null, ability: { product: 0.25, operations: -0.25 }, levers: { learning: 1, youngGrowth: 1, attention: 1 }, points: 0 },
   ],
 };
 

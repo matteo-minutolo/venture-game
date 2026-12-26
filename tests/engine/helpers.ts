@@ -3,7 +3,7 @@ import { dayFromIso, ymd } from '../../src/engine/calendar';
 import { setExtra, unpackColumns } from '../../src/engine/columns';
 import { issueShares } from '../../src/engine/captable';
 import { loadDataPack } from '../../src/engine/datapack';
-import type { SetbackDef } from '../../src/engine/datapack';
+import type { DataPack, SetbackDef } from '../../src/engine/datapack';
 import { stepMotionsDay } from '../../src/engine/governance';
 import { initialMarkets } from '../../src/engine/macro';
 import { salaryFor } from '../../src/engine/pay';
@@ -72,6 +72,16 @@ export function mkWorld(seed: number): World {
     setbacks: {},
     bonds: {},
   };
+}
+
+/**
+ * The pack with abilities as they were before traits, for the fingerprints of worlds without a player: they show that nothing but traits has
+ * moved those worlds, and are taken again once, with the calibration of delivery 3B (Task 13), which takes this away.
+ */
+export function withoutTraits(pack: DataPack): DataPack {
+  const copy = structuredClone(pack);
+  copy.params.traits.reach = 'player';
+  return copy;
 }
 
 /**

@@ -1,6 +1,7 @@
 /** What the rules of the character, the views and the screens have agreed on, whoever builds each of them. */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { rawFittizioIt, rawFittizioItTraitTexts } from '../../src/datapacks/fittizio-it';
+import { setExtra } from '../../src/engine/columns';
 import * as creation from '../../src/engine/creation';
 import { loadDataPack, loadTraitTexts } from '../../src/engine/datapack';
 import { applyCommand } from '../../src/engine/player';
@@ -8,7 +9,6 @@ import { attentionOf } from '../../src/engine/roles';
 import * as study from '../../src/engine/study';
 import { advanceDay } from '../../src/engine/tick';
 import * as traits from '../../src/engine/traits';
-import { WORLD } from '../../src/engine/types';
 import type { CharacterCommand, StudyCommand } from '../../src/engine/types';
 import { characterView, personView, rulesView } from '../../src/engine/views';
 import { careerView } from '../../src/engine/views/career';
@@ -93,7 +93,8 @@ describe('what the views say of a character', () => {
   it('where the player comes from, by the name of the place, and nothing of the points', () => {
     const w = withPlayer('medium');
     const me = w.playerId!;
-    expect(personView(w, me, me)!.origin).toBeNull();
+    // Of whoever has not chosen it, nothing: the others, and the player of an old game.
+    expect(personView(w, me, mkPerson(w).id)!.origin).toBeNull();
     w.persons[me]!.origin = { family: 'business', trade: 'finance', place: 3, points: 12 };
     expect(personView(w, me, me)!.origin).toEqual({ family: 'business', trade: 'finance', place: w.pack.params.creation.places[3] });
   });
@@ -104,11 +105,11 @@ describe('what the views say of a character', () => {
     expect(rulesView(w).traits).toBe('world');
     expect(characterView(w, me)!.choose).toBeNull();
     w.pack.params.traits.reach = 'player';
+    setExtra(w.persons[me]!, 'traits', undefined);
     expect(rulesView(w).traits).toBe('player');
     const { pairs, howMany } = characterView(w, me)!.choose!;
     expect(howMany).toEqual([2, 4]);
-    expect(pairs).toHaveLength(14);
-    expect(pairs).toContainEqual(['prudente', 'temerario']);
+    expect(pairs).toContainEqual(['generoso', 'avido']);
     w.persons[me]!.traits = ['prudente', 'leale'];
     expect(characterView(w, me)!.choose).toBeNull();
   });
@@ -132,16 +133,6 @@ describe('before there is a world', () => {
     previewOf(setup);
     expect(creation.previewCharacter).toHaveBeenCalledWith(params, catalogue, setup);
     expect(TRAITS).toEqual(catalogue);
-  });
-});
-
-describe('traits count nowhere yet', () => {
-  it('in no lever, for nobody', () => {
-    const w = withPlayer('medium');
-    const { id } = mkPerson(w, { traits: ['avido', 'temerario'] });
-    for (const lever of ['greed', 'risk'] as const) for (const who of [id, w.playerId!]) expect(traits.leverOf(w, who, lever, null)).toBe(0);
-    expect(traits.traitsOf(w, id)).toEqual(['avido', 'temerario']);
-    expect(traits.traitsSeen(w, WORLD, id).known).toEqual([]);
   });
 });
 

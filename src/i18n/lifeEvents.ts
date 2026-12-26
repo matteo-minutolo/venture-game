@@ -124,6 +124,8 @@ export const lifeCard = {
   gone: 'Questa scelta non aspetta più una risposta.',
   done: 'Hai scelto.',
   after: 'Com’è andata',
+  /** Before how it ended, in a notice: they had not answered. */
+  noAnswer: 'Non hai risposto in tempo.',
   chosen: { player: 'Hai scelto: «{option}».', silence: 'Non hai risposto: «{option}».' },
 };
 

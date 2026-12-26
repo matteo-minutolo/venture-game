@@ -99,7 +99,7 @@ export const personCard = {
     face: 'Il tuo volto',
     traits: 'Il tuo carattere',
     confirm: 'Vuoi essere così?',
-    text: 'Si sceglie una volta sola: poi volto e carattere non si cambiano più.',
+    text: 'Si sceglie una volta sola: poi volto e carattere non si cambiano più. Da oggi chi conosci si fa un’idea di te, e ti succederanno cose che non riguardano gli affari.',
     missing: 'Scegli almeno {least} tratti.',
     act: 'Conferma volto e carattere',
     done: 'Ora il tuo personaggio ha un volto e un carattere.',

@@ -237,12 +237,12 @@
   color: var(--brass);
 }
 
-.change-up .trait-mark {
-  color: var(--good);
+.change-up .trait-mark path {
+  stroke: var(--good);
 }
 
-.change-down .trait-mark {
-  color: var(--bad);
+.change-down .trait-mark path {
+  stroke: var(--bad);
 }
 
 /* What came of it. */
@@ -332,4 +332,15 @@
 .life-new .life-met .portrait {
   width: 32px;
   height: 32px;
+}
+
+/* In a line of the news it goes with the words. */
+.news-line .life-met {
+  gap: 5px;
+  vertical-align: bottom;
+}
+
+.news-line .life-met .portrait {
+  width: 20px;
+  height: 20px;
 }

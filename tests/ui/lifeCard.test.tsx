@@ -194,6 +194,8 @@ describe('the notices', () => {
     const told = screen.getAllByTestId('work-notice').map((one) => one.textContent);
     expect(told).toHaveLength(2);
     expect(told[0]).toContain(lifeNewsText(LIFE_NEWS[1]!));
+    expect(told[0]).toContain('Non hai risposto in tempo.');
+    expect(told[1]).not.toContain('Non hai risposto');
     expect(told[1]).toContain('Lia Sala ti restituisce tutto');
   });
 });

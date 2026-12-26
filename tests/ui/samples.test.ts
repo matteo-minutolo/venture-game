@@ -302,7 +302,11 @@ describe('the samples of the interface are like the answers of the game', () => 
     const person = ask<PersonView>('person', friend);
     expect(person.opinion).not.toBeNull();
     expect(person.owes).toHaveLength(1);
-    expect(differences({ ...PERSON_WHO_THINKS, gestures: GESTURES.slice(1), family: null }, { ...person, family: null })).toEqual([]);
+    expect(differences({ ...PERSON_WHO_THINKS, family: null }, {
+      // From when they may be asked again is there only with that block, which the first of the sample has not.
+      ...person, family: null, gestures: person.gestures.map((gesture) => Object.fromEntries(Object.entries(gesture).filter(([key]) => key !== 'againIso'))),
+    })).toEqual([]);
+    expect(person.gestures.find(({ block }) => block === 'askedLately')!.againIso).toMatch(/^\d{4}-/);
     expect(differences(PEOPLE, ask<PeopleView>('people', 'all', 'opinion', 0, 20))).toEqual([]);
     for (const { value, reasons } of [OPINION, OPINION_AGAINST]) {
       expect(reasons.reduce((sum, reason) => sum + reason.value, 0)).toBe(value);

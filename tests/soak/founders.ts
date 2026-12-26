@@ -788,7 +788,9 @@ export const hastyFounder = (what: { capital: 'least' | 'most' }): FounderRule =
     if (!begun) begun = mine.begin(w, me, week, { lead: 'me', ...(what.capital === 'most' && { capital: () => 0.8 * characterView(w, me)!.cash }) }) !== null;
     voteAsFounder(w, me, mine.has);
     for (const { row, delegation } of mine.live(w, me)) {
-      if (delegation?.funding === false) applyCommand(w, { c: 'setDelegation', companyId: row!.id, what: 'funding', on: true });
+      for (const one of ['hiring', 'funding'] as const) {
+        if (delegation?.[one] === false) applyCommand(w, { c: 'setDelegation', companyId: row!.id, what: one, on: true });
+      }
     }
     doTheJob(w, me);
     for (const view of mine.live(w, me)) putIn(w, me, view, 1, tell, true);

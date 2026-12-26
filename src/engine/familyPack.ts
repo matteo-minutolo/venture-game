@@ -22,6 +22,19 @@ export interface DynastyParams {
   mourningDays: number;
   /** Notices about relatives in a year, at most, those that ask for a choice left out. */
   noticesAYear: number;
+  /** How grown relatives of the player live, by themselves. */
+  relatives: {
+    /** The chance in a year of marrying, by age; and of having a child for who is married, by the age of the mother, up to so many children. */
+    marryY: ByAge;
+    childY: ByAge;
+    most: number;
+    /** The chance in a year that a marriage ends. */
+    partY: number;
+    /** The part of weddings that are between two men or two women. */
+    sameSex: number;
+    /** From how many years older, below zero, to how many younger who they marry may be. */
+    yearsApart: [number, number];
+  };
 }
 
 export interface MarriageParams {
@@ -79,10 +92,9 @@ export interface UpbringingParams {
 export interface PlacingParams { tooHighBy: number; years: number; lesson: number }
 
 export interface HealthParams {
-  /** A sign comes at least so many days before the end; from that age on, so many. */
-  signDays: number;
+  /** From that age on a serious illness and the last stretch last so many months; before it, as `conditions` says. Together never less than half a year before that age, and than two months after: so it is promised to the player. */
   oldFrom: number;
-  oldSignDays: number;
+  old: { serious: [number, number]; lastStretch: [number, number] };
   conditions: Record<ConditionId, {
     /** Points of attention that it takes from the player. */
     attention: number;
@@ -114,10 +126,12 @@ const points = z.int().min(0).max(100);
 const byLifestyle = z.tuple([cents, cents, cents]);
 const range = z.tuple([count, count]).refine(([least, most]) => least <= most, { error: 'range minimum is above its maximum' });
 const eachOf = <K extends string, T extends z.ZodType>(keys: readonly K[], of: T) => z.record(z.enum(keys), of);
+const ages = z.array(z.tuple([count, fraction])).min(1).refine((all) => all.every(([age], i) => i === 0 || age > all[i - 1]![0]), { error: 'ages are not ascending' });
 const care = z.strictObject({ costM: cents, last: fraction });
 
 export const familyLifeSchemas = {
-  dynasty: z.strictObject({ reach: z.enum(['world', 'player']), living: whole, distantYears: whole, cardsAYear: count, mourningDays: count, noticesAYear: count }) satisfies z.ZodType<DynastyParams>,
+  dynasty: z.strictObject({ reach: z.enum(['world', 'player']), living: whole, distantYears: whole, cardsAYear: count, mourningDays: count, noticesAYear: count,
+    relatives: z.strictObject({ marryY: ages, childY: ages, most: count, partY: fraction, sameSex: fraction, yearsApart: z.tuple([z.int().min(-40), z.int().max(40)]) }) }) satisfies z.ZodType<DynastyParams>,
   marriage: z.strictObject({
     offers: whole, known: count,
     places: eachOf(MEETING_PLACES, z.strictObject({ cost: byLifestyle })),
@@ -133,7 +147,7 @@ export const familyLifeSchemas = {
   }).refine(({ offers, known }) => known <= offers, { error: 'more people of the world than people' })
     .refine(({ warmth, cold }) => cold.below < warmth.yes, { error: 'who says yes would already think of leaving' }) satisfies z.ZodType<MarriageParams>,
   children: z.strictObject({
-    chance: z.array(z.tuple([count, fraction])).min(1).refine((all) => all.every(([age], i) => i === 0 || age > all[i - 1]![0]), { error: 'ages are not ascending' }),
+    chance: ages,
     most: count, waitMonths: whole, nameDays: count,
     adoption: z.strictObject({ aYear: count, ages: range.refine(([, most]) => most < 18, { error: 'adopts who is of age' }), cost: cents }),
     edge: fraction, mostEdge: fraction,
@@ -148,9 +162,9 @@ export const familyLifeSchemas = {
   }) satisfies z.ZodType<UpbringingParams>,
   placing: z.strictObject({ tooHighBy: z.number().nonnegative(), years: whole, lesson: z.number().min(1).max(3) }) satisfies z.ZodType<PlacingParams>,
   health: z.strictObject({
-    signDays: whole, oldFrom: count, oldSignDays: whole,
+    oldFrom: count, old: z.strictObject({ serious: range, lastStretch: range }),
     conditions: eachOf(CONDITIONS, z.strictObject({ attention: count, fromAge: count, perYear: z.number().min(0).max(12), months: range, most: whole })),
     care: z.tuple([care, care, care]),
     strain: z.strictObject({ months: whole, most: fraction }),
-  }) satisfies z.ZodType<HealthParams>,
+  }).refine(({ conditions: { serious, lastStretch }, old }) => serious.months[0] + lastStretch.months[0] >= 6 && old.serious[0] + old.lastStretch[0] >= 3, { error: 'an end without a sign long enough before' }) satisfies z.ZodType<HealthParams>,
 };

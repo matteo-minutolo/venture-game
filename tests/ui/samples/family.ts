@@ -19,7 +19,7 @@ const GESTURES: NonNullable<FamilyView['spouse']>['gestures'] = [
 /** One of each thing that may wait for a choice. */
 export const FAMILY_ASKS: FamilyAskView[] = [
   { kind: 'cold', person: BRUNO, sinceIso: '2041-02-01', untilIso: '2042-02-01' }, { kind: 'name', person: ZOE, sinceIso: '2041-05-12', untilIso: '2041-07-11' },
-  { kind: 'school', person: NINA, sinceIso: '2041-05-20', untilIso: '2041-06-19' }, { kind: 'studies', person: LEO, sinceIso: '2041-05-22', untilIso: '2041-06-21' },
+  { kind: 'school', person: NINA, sinceIso: '2041-05-20', untilIso: '2041-06-19' }, { kind: 'studies', person: LEO, sinceIso: '2041-05-22', untilIso: '2041-06-21' }, { kind: 'care', person: BRUNO, sinceIso: '2041-06-01', untilIso: '2041-07-01' },
 ];
 
 /** Married, with a baby, a girl at school and a boy who studies; the other is ill and is thinking of leaving. */

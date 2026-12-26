@@ -1,0 +1,165 @@
+/**
+ * The grown relatives of the player, who live as they choose: they marry, now and then part, and have children by themselves. The player is told and never asked (R192).
+ * All of it by `hash01` from the seed, the id and the year: it takes neither a random number nor an id of the world. And how many of them are kept, and how long the dead are.
+ */
+import { bearChild } from './children';
+import { beginWedding, endWedding, tellFamily } from './household';
+import { isMinor, isTold, kinOf, nearTheLine, relationOf, spouseOf, stepsFrom } from './kin';
+import { BIRTH_DRAW, MEETING_DRAW, NAME_DRAW } from './kinIds';
+import { balance } from './ledger';
+import { bornLook } from './looks';
+import { addMonths, yearsBetween, ymd } from './calendar';
+import { leaveScene } from './memory';
+import { bringKin, ESTATE_FOR_AN_HEIR } from './people';
+import { hash01 } from './rng';
+import type { ByAge } from './datapack';
+import type { FamilyNews, Id, World } from './types';
+
+/** Which draw of a relative is which. */
+const WEDS = 1, PARTS = 2, BEARS = 3, WHEN = 4, SEX = 5, YOUNGER = 6, DAY = 7, FACE = 8;
+const DAYS_PER_YEAR = 365.2425;
+/** Who has married has a child after so many months at the soonest, and another after as many again and more. */
+const FIRST_MONTHS = 9, NEXT_MONTHS = 18;
+
+/** The value of a table at an age, by straight lines. */
+function atAge(points: ByAge, age: number): number {
+  const next = points.findIndex(([from]) => from > age);
+  if (next === 0) return points[0]![1];
+  if (next === -1) return points.at(-1)![1];
+  const [[fromAge, from], [toAge, to]] = [points[next - 1]!, points[next]!];
+  return from + (to - from) * (age - fromAge) / (toAge - fromAge);
+}
+
+const ageOf = (w: World, id: Id) => yearsBetween(w.persons[id]!.birthDay, w.day);
+
+/** Whether this is the month, of one year, in which something with that chance in a year happens to them: once a year at most, and the same after a reload. */
+function isTheMonth(w: World, id: Id, what: number, chanceY: number): boolean {
+  const { y, m } = ymd(w.day);
+  return hash01(w.seed, id, BIRTH_DRAW, what, y) < chanceY && m === 1 + Math.floor(12 * hash01(w.seed, id, BIRTH_DRAW, what, y, WHEN));
+}
+
+/** A first name of the pack for somebody of that sex: not one that would make them, with that surname, a namesake of a real person. `from` tells apart who asks. */
+export function firstNameFor(w: World, sex: 'm' | 'f', lastName: string, ...from: number[]): string {
+  const all = sex === 'm' ? w.pack.names.male : w.pack.names.female;
+  const taken = new Set(w.identities?.taken.people);
+  const free = taken.size === 0 ? all : all.filter((name) => !taken.has(`${name} ${lastName}`));
+  const names = free.length === 0 ? all : free;
+  return names[Math.floor(hash01(w.seed, ...from, NAME_DRAW, 0) * names.length)]!;
+}
+export const lastNameFor = (w: World, ...from: number[]): string =>
+  w.pack.names.last[Math.floor(hash01(w.seed, ...from, NAME_DRAW, 1) * w.pack.names.last.length)]!;
+
+/** Those who marry and have children by themselves: grown, of the player's blood, and not of those who came before them. */
+function ofTheirOwn(w: World): Id[] {
+  if (w.playerId === null || w.persons[w.playerId]?.kin === undefined) return [];
+  const before = new Set(kinOf(w, w.playerId).parents);
+  return [...stepsFrom(w, w.playerId, Infinity).keys()].filter((id) => {
+    if (w.persons[id]?.deathDay !== null || before.has(id) || isMinor(w, id) || !isTold(w, id)) return false;
+    const relation = relationOf(w, w.playerId!, id);
+    return relation === 'child' || relation === 'grandchild' || relation === 'descendant' || relation === 'sibling' || relation === 'nephew';
+  }).sort((a, b) => a - b);
+}
+
+/** How many notices of this kind of thing the player has had this year: beyond `noticesAYear` it happens, and is not told. */
+function isTooMuchToTell(w: World): boolean {
+  const { y } = ymd(w.day);
+  let told = 0;
+  for (let i = w.news.length - 1; i >= 0 && ymd(w.news[i]!.day).y === y; i--) {
+    const { kind, data } = w.news[i]!;
+    if (((kind === 'married' || kind === 'parted') && data.by === 'relative') || (kind === 'childCame' && data.how === 'relative')) told++;
+  }
+  return told >= w.pack.params.dynasty.noticesAYear;
+}
+const tell = (w: World, ...news: Parameters<typeof tellFamily<FamilyNews>>) => {
+  if (!isTooMuchToTell(w)) tellFamily(w, news[1], news[2], news[3], news[4]);
+};
+
+function marry(w: World, id: Id): void {
+  const { sameSex, yearsApart: [least, most] } = w.pack.params.dynasty.relatives;
+  const { sex, birthDay } = w.persons[id]!;
+  const u = (which: number) => hash01(w.seed, id, MEETING_DRAW, w.day, which);
+  const theirs = (u(SEX) < sameSex) === (sex === 'm') ? 'm' : 'f';
+  // So many years younger, or older below zero; and of age.
+  const born = Math.min(birthDay + Math.round((least + (most - least) * u(YOUNGER)) * DAYS_PER_YEAR), w.day - Math.ceil(20 * DAYS_PER_YEAR));
+  const lastName = lastNameFor(w, id, w.day);
+  const other = bringKin(w, {
+    familyId: null, lastName, firstName: firstNameFor(w, theirs, lastName, id, w.day), sex: theirs, birthDay: born,
+    look: bornLook(w.seed, Math.floor(u(FACE) * 2 ** 31), Math.floor(u(FACE + 1) * 2 ** 31)),
+  }).id;
+  beginWedding(w, id, other);
+  tell(w, w, 'married', id, { by: 'relative' }, other);
+}
+
+/** The mother whose age counts, and whether they could have a child now; null if the two could have none. */
+function motherOf(w: World, id: Id, spouse: Id): Id | null {
+  const women = [id, spouse].filter((one) => w.persons[one]!.sex === 'f');
+  return women.length === 1 ? women[0]! : null;
+}
+
+function mayBear(w: World, id: Id, spouse: Id): boolean {
+  const children = kinOf(w, id).children;
+  if (children.length >= w.pack.params.dynasty.relatives.most || addMonths(w.persons[id]!.wed!.day, FIRST_MONTHS) > w.day) return false;
+  const youngest = Math.max(-Infinity, ...[...children, ...kinOf(w, spouse).children].map((child) => (w.persons[child] ?? w.past[child])?.birthDay ?? -Infinity));
+  return youngest === -Infinity || addMonths(youngest, NEXT_MONTHS) <= w.day;
+}
+
+/** Each first of the month: a wedding, the end of one, or a child, of each of them once in a year at most. */
+export function stepRelativesMonth(w: World): void {
+  const { marryY, childY, partY } = w.pack.params.dynasty.relatives;
+  for (const id of ofTheirOwn(w)) {
+    const spouse = spouseOf(w, id);
+    if (spouse === null) {
+      if (isTheMonth(w, id, WEDS, atAge(marryY, ageOf(w, id)))) marry(w, id);
+      continue;
+    }
+    if (isTheMonth(w, id, PARTS, partY)) {
+      tell(w, w, 'parted', id, { by: 'relative' }, spouse);
+      endWedding(w, id, 'parted');
+      continue;
+    }
+    const mother = motherOf(w, id, spouse);
+    if (mother === null || !mayBear(w, id, spouse) || !isTheMonth(w, id, BEARS, atAge(childY, ageOf(w, mother)))) continue;
+    // On a day of the month just over.
+    const child = bearChild(w, [id, spouse], w.day - 1 - Math.floor(28 * hash01(w.seed, id, BIRTH_DRAW, DAY, w.day)));
+    tell(w, w, 'childCame', child, { how: 'relative' }, id);
+  }
+}
+
+/** Whether they may leave the scene: they have no part in a company, no more than a common sum, and nothing that is open names them. */
+const mayLeave = (w: World, id: Id, named: ReadonlySet<Id>): boolean => w.roles[id] === undefined && w.holdings[id] === undefined && w.investorProfiles[id] === undefined
+  && balance(w, id) < ESTATE_FOR_AN_HEIR && !named.has(id);
+
+/**
+ * Each 1 January, before anybody else is let go: once there are more than `DynastyParams.living` relatives alive, the furthest leave the scene, the oldest first among those
+ * as far; who is married goes with who they are married to, or stays; and so does who has a child who stays. Never who is one step away.
+ */
+export function letGoOfFar(w: World, named: ReadonlySet<Id>): void {
+  const { living } = w.pack.params.dynasty;
+  if (w.playerId === null || w.persons[w.playerId]?.kin === undefined) return;
+  const steps = stepsFrom(w, w.playerId, Infinity);
+  const far = [...steps].filter(([id]) => w.persons[id]?.deathDay === null).sort(([a, x], [b, y]) => y - x || w.persons[a]!.birthDay - w.persons[b]!.birthDay || a - b);
+  let left = far.length;
+  for (const [id, away] of far) {
+    if (left <= living) return;
+    if (away <= 1 || w.persons[id] === undefined) continue;
+    const spouse = spouseOf(w, id);
+    const both = spouse === null ? [id] : [id, spouse];
+    // Nor by whom alone the world knows what somebody who stays is to the player.
+    const isLink = both.some((one) => kinOf(w, one).children.some((child) => w.persons[child]?.deathDay === null && (steps.get(child) ?? 0) > Math.min(...both.map((parent) => steps.get(parent) ?? Infinity))));
+    if (isLink || !both.every((one) => (steps.get(one) ?? Infinity) > 1 && mayLeave(w, one, named))) continue;
+    for (const one of both) leaveScene(w, one);
+    left -= both.length;
+  }
+}
+
+/** Of the dead who are remembered only for being relatives, and long ago: those far from the line of the player are so no more (`Past.why`), and go unless something names them. */
+export function forgetDistant(w: World): void {
+  const { distantYears } = w.pack.params.dynasty;
+  let near: Set<Id> | undefined;
+  for (const key in w.past) {
+    const past = w.past[key]!;
+    if (!past.why.includes('kin') || yearsBetween(past.deathDay, w.day) < distantYears) continue;
+    near ??= nearTheLine(w);
+    if (!near.has(past.id)) past.why = past.why.filter((why) => why !== 'kin');
+  }
+}

@@ -5,7 +5,7 @@
 import { addMonths, isoFromDay, nextQuarterStart, quarterStart, ymd } from '../calendar';
 import { adoptable, childBlock } from '../children';
 import { familyAsks, familyGoesOn, livingCosts } from '../household';
-import { householdOf, isMinor, kinOf, relationOf, spouseOf } from '../kin';
+import { householdOf, isMinor, kinOf, relationOf, relativesOf, spouseOf } from '../kin';
 import { balance } from '../ledger';
 import { closenessOf, partnersFor, separationTerms, weddingTerms } from '../marriage';
 import { age, whoIs } from '../people';
@@ -71,11 +71,15 @@ function childView(w: World, me: Id, id: Id): ChildView {
   };
 }
 
-function conditionView(w: World, { id: condition, since, care }: Ill, isMine: boolean): ConditionView {
+/** As far as an illness is news (health.ts). */
+const ILL_STEPS = 2;
+
+function conditionView(w: World, { id: condition, since, care }: Ill, isMine: boolean, isHome: boolean): ConditionView {
   const { conditions, care: levels } = w.pack.params.health;
   return {
     condition, sinceIso: isoFromDay(since), attention: isMine ? conditions[condition].attention : 0,
-    care: condition === 'serious' || condition === 'lastStretch' ? { level: care, costsM: [levels[0].costM, levels[1].costM, levels[2].costM] } : null,
+    // Who lives apart sees to it by themself.
+    care: isHome && (condition === 'serious' || condition === 'lastStretch') ? { level: care, costsM: [levels[0].costM, levels[1].costM, levels[2].costM] } : null,
   };
 }
 
@@ -87,20 +91,21 @@ export const familyAskViews = (w: World, obs: Id): FamilyAskView[] => (!isPlayin
 
 export function familyView(w: World, obs: Id): FamilyView | null {
   if (!isPlaying(w, obs)) return null;
-  const costs = livingCosts(w);
+  const costs = livingCosts(w), home = new Set(householdOf(w));
   const children = kinOf(w, obs).children.filter((id) => w.persons[id]?.deathDay === null).sort((a, b) => w.persons[a]!.birthDay - w.persons[b]!.birthDay || a - b);
   return {
     name: w.families[w.dynasty!.familyId]!.name, courtship: courtshipView(w), spouse: spouseView(w, obs), children: children.map((id) => childView(w, obs, id)),
     child: { wants: w.player!.wantsChild !== undefined, block: childBlock(w) },
-    health: householdOf(w).flatMap((id) => {
-      const ills = w.persons[id]!.ills ?? [];
-      return ills.length === 0 ? [] : [{ person: lifePerson(w, id)!, conditions: ills.map((ill) => conditionView(w, ill, id === obs)) }];
+    // Of who lives apart what is known of them: only something serious.
+    health: [...new Set([...home, ...relativesOf(w, obs, ILL_STEPS)])].flatMap((id) => {
+      const ills = w.persons[id]?.ills ?? [];
+      return ills.length === 0 ? [] : [{ person: lifePerson(w, id)!, conditions: ills.map((ill) => conditionView(w, ill, id === obs, home.has(id))) }];
     }),
     costs: { ...costs, total: Object.values(costs).reduce((sum, part) => sum + part, 0) }, asks: familyAskViews(w, obs),
   };
 }
 
-export function partnersView(w: World, obs: Id, place: MeetingPlace, sex: 'm' | 'f'): PartnersView {
+export function partnersView(w: World, obs: Id, place: MeetingPlace, sex: 'm' | 'f' | null): PartnersView {
   const quarter = quarterStart(w.day);
   const none: PartnersView = { quarter, untilIso: isoFromDay(nextQuarterStart(w.day) - 1), offers: [] };
   if (!isPlaying(w, obs)) return none;

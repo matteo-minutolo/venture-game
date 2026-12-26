@@ -201,16 +201,18 @@ describe('who is whose', () => {
   });
 
   it('the three questions are asked where they count: who is told of, what stays in the family, and who lives on the money of the player', () => {
-    const { w, me } = scene();
+    const { w, me, spouse } = scene();
     const stranger = mkPerson(w).id;
     transfer(w, WORLD, stranger, 90_000_000_00, 'seed');
     const relative = mkPerson(w, { familyId: w.persons[me]!.familyId }).id;
     transfer(w, WORLD, relative, 90_000_000_00, 'seed');
     expect([isInOwnHands(w, me, relative), isInOwnHands(w, me, stranger)]).toEqual([true, false]);
+    transfer(w, WORLD, spouse, 90_000_000_00, 'seed');
     w.startDay -= 60 * 366;
     stepSpendingYear(w);
-    expect(balance(w, relative)).toBe(90_000_000_00);
+    expect(balance(w, spouse)).toBe(90_000_000_00);
     expect(balance(w, stranger)).toBeLessThan(90_000_000_00);
+    expect(balance(w, relative)).toBe(balance(w, stranger));
     w.persons[relative]!.deathDay = w.day;
     expect(rememberDeath(w, relative, null, ['kin']).why).toEqual(['kin']);
   });
@@ -258,8 +260,30 @@ describe('who closes what is open', () => {
     w.player!.gameOver = true;
     advanceDay(w);
     const { courtship, wantsChild, parted } = w.player!;
-    expect([courtship, wantsChild, parted, w.persons[daughter]!.upbringing!.asks]).toEqual([null, undefined, undefined, undefined]);
+    expect([courtship, wantsChild, parted, w.persons[daughter]!.upbringing]).toEqual([null, undefined, undefined, undefined]);
     expect(last(w, 'courtshipEnded')).toBeUndefined();
+    expect(checkInvariants(w)).toEqual([]);
+  });
+
+  it('a finished game goes on being saved when a child comes of age in it', () => {
+    const { w, daughter, son } = scene();
+    w.persons[daughter]!.birthDay = w.day - 17 * 366;
+    w.player!.gameOver = true;
+    advanceDays(w, 3 * 366);
+    expect(checkInvariants(w)).toEqual([]);
+    expect(() => deserialize(serialize(w))).not.toThrow();
+    for (const id of [daughter, son]) expect((w.persons[id] ?? { upbringing: undefined }).upbringing).toBeUndefined();
+  });
+
+  it('who teaches a child who is of age and still studies dies, and leaves nobody named', () => {
+    const { w, son } = scene();
+    const master = mkPerson(w).id;
+    w.persons[son]!.upbringing!.mentorId = master;
+    tidyMemory(w);
+    expect(w.persons[master]).toBeDefined();
+    die(w, master);
+    expect(w.persons[son]!.upbringing).toMatchObject({ mentorId: null, studies: { field: 'finance' } });
+    tidyMemory(w);
     expect(checkInvariants(w)).toEqual([]);
   });
 

@@ -7,14 +7,14 @@ import { initialFame } from './fame';
 import { freeFirstName } from './identities';
 import { balance, newId, transfer } from './ledger';
 import { ownsDeath } from './health';
-import { isTold, spendsAsPlayer } from './kin';
+import { isMinor, isTold, relationOf, relativesOf, sharesFamily, spendsAsPlayer } from './kin';
 import { isKinId, newKinId } from './kinIds';
 import { payLoansOf } from './lifeEvents';
 import { ramp } from './longRun';
 import { chance, hash01, pick, randInt, randNormal } from './rng';
 import { withdrawAll } from './rounds';
 import { WORLD } from './types';
-import type { Cents, Family, Id, Past, Person, World } from './types';
+import type { Cents, Day, Family, Id, Past, Person, Relation, World } from './types';
 
 export const ADULT_AGE = 18;
 /** [youngest, oldest] age of a newly created person, and of a newly created heir. */
@@ -23,7 +23,9 @@ const NEW_HEIR_AGE = [25, 45] as const;
 const DAYS_PER_YEAR = 365.2425;
 /** Keep what is drawn of the player's relatives apart from the other draws that start from an id. */
 export const KIN_DRAW = 34;
-const DEATH = 0;
+const DEATH = 0, HEIR = 8;
+/** As far as a nephew: beyond, nobody is an heir. */
+const HEIR_STEPS = 3;
 
 /** A birthday that makes someone today between `min` and `max` years old. */
 export function randomBirthDay(w: World, [min, max]: readonly [number, number]): number {
@@ -126,7 +128,7 @@ export function age(w: World, p: Pick<Person, 'birthDay' | 'deathDay'>): number 
 }
 
 /** Probability of dying within a year at the given age. */
-function yearlyMortality(w: World, years: number): number {
+export function yearlyMortality(w: World, years: number): number {
   let probability = 0;
   for (const band of w.pack.params.model.mortality) {
     if (band.fromAge > years) break;
@@ -135,20 +137,24 @@ function yearlyMortality(w: World, years: number): number {
   return probability;
 }
 
+/** Whether the draw that a relative of the player has for themself, and not of the world, falls on them on that 1 January: it can be asked before the day comes. */
+export const diesInYear = (w: World, id: Id, day: Day): boolean =>
+  hash01(w.seed, id, KIN_DRAW, DEATH, day) < yearlyMortality(w, yearsBetween(w.persons[id]!.birthDay, day));
+
 /**
  * Decides who dies this year and returns their ids, ascending. The caller
  * must then call `settleDeath` and `leaveAllPosts` for each. The player does not die. Their relatives have a draw of
  * their own: how many of them are left must not change who else dies. So has whoever came into the world for the family of the player; of who comes from
- * the world and whose death is for health.ts to decide, the draw is taken and thrown away.
+ * the world, has married into the family and whose death is for health.ts to decide, the draw is taken and thrown away.
  */
 export function stepPeopleYear(w: World): Id[] {
   const died: Id[] = [];
   const persons = Object.values(w.persons).sort((a, b) => a.id - b.id);
   for (const p of persons) {
     if (p.deathDay !== null || p.isPlayer) continue;
-    const probability = yearlyMortality(w, age(w, p));
-    const lives = isKinId(p.id) || isTold(w, p.id) ? hash01(w.seed, p.id, KIN_DRAW, DEATH, w.day) >= probability : !chance(w, probability);
-    if (lives || ownsDeath(w, p.id)) continue;
+    const lives = isKinId(p.id) || sharesFamily(w, p.id) ? !diesInYear(w, p.id, w.day) : !chance(w, yearlyMortality(w, age(w, p)));
+    // Of those who come into the world as children, nobody dies before they are of age.
+    if (lives || ownsDeath(w, p.id) || (isKinId(p.id) && isMinor(w, p.id))) continue;
     p.deathDay = w.day;
     died.push(p.id);
   }
@@ -181,11 +187,45 @@ function callsForHeir(w: World, dead: Person): boolean {
     || balance(w, dead.id) >= ESTATE_FOR_AN_HEIR;
 }
 
+/** In this order the relatives of who has died come first: who they were married to, those who come from them, those they come from, and the others by how far they are. */
+const HEIRS: readonly Relation[] = ['spouse', 'child', 'grandchild', 'descendant', 'parent', 'sibling', 'nephew'];
+
+/**
+ * Until there are wills and taxes (4C), whoever is nearest by kin takes all that a relative of the player leaves, the grown before the others and then the eldest: never the player, for money does
+ * not go up the generations nor sideways to them. Undefined if there is nobody.
+ */
+function heirByKin(w: World, dead: Person): Person | undefined {
+  const rank = (id: Id): number => {
+    const at = HEIRS.indexOf(relationOf(w, dead.id, id)!);
+    return at === -1 ? HEIRS.length : at;
+  };
+  return relativesOf(w, dead.id, HEIR_STEPS)
+    .flatMap((id) => (w.persons[id]?.deathDay === null && id !== w.playerId ? [{ p: w.persons[id], rank: rank(id), young: Number(isMinor(w, id)) }] : []))
+    .sort((a, b) => a.rank - b.rank || a.young - b.young || a.p.birthDay - b.p.birthDay || a.p.id - b.p.id)[0]?.p;
+}
+
+/** Shares must be somebody's: for who has come into the world for the family of the player and leaves nobody, a relative of theirs whom the world had not heard of, without a draw or an id of it. */
+function unknownRelative(w: World, dead: Person): Person {
+  const u = (which: number) => hash01(w.seed, dead.id, KIN_DRAW, HEIR, which);
+  const sex = u(0) < 0.5 ? 'm' : 'f';
+  const names = sex === 'm' ? w.pack.names.male : w.pack.names.female;
+  const [youngest, oldest] = NEW_HEIR_AGE;
+  return bringKin(w, {
+    familyId: dead.familyId, lastName: dead.lastName, sex, firstName: names[Math.floor(u(1) * names.length)]!, birthDay: w.day - Math.ceil((youngest + (oldest - youngest) * u(2)) * DAYS_PER_YEAR),
+  });
+}
+
 /**
  * The oldest living adult of the family, never the player; or else somebody new, if what
- * is left calls for it. Null if the line ends here.
+ * is left calls for it. Null if the line ends here. Of who has kin written, first of all whoever is nearest (`heirByKin`).
  */
 function heirOf(w: World, dead: Person): Person | null {
+  if (dead.kin !== undefined) {
+    const nearest = heirByKin(w, dead);
+    if (nearest !== undefined) return nearest;
+    // No heir is made up for the money alone of a relative of the player.
+    if (isKinId(dead.id) || isTold(w, dead.id)) return w.holdings[dead.id] === undefined ? null : unknownRelative(w, dead);
+  }
   // Relatives who died on the same day may still be waiting for their own `settleDeath`.
   const [eldest] = w.families[dead.familyId]!.memberIds
     .map((id) => w.persons[id]!)
@@ -201,7 +241,8 @@ function passInvestorProfile(w: World, dead: Person, heir: Person): void {
   const profile = w.investorProfiles[dead.id];
   if (profile === undefined) return;
   delete w.investorProfiles[dead.id];
-  if (w.investorProfiles[heir.id] !== undefined) return;
+  // Nobody who is not of age goes about looking for companies.
+  if (w.investorProfiles[heir.id] !== undefined || isMinor(w, heir.id)) return;
   w.investorProfiles[heir.id] = { ...profile, holderId: heir.id };
 }
 

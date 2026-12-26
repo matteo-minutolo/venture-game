@@ -16,55 +16,140 @@ export function kinOf(w: World, id: Id): Kin {
 /** Whom they are married to today; null for nobody. */
 export const spouseOf = (w: World, id: Id): Id | null => w.persons[id]?.wed?.to ?? null;
 
-/**
- * What `other` is to `id`; null for a stranger. STUB of Task 2: only who is one step away; siblings, those before and after them and who has married them are to come.
- */
-export function relationOf(w: World, id: Id, other: Id): Relation | null {
-  const { parents, partners, children, former } = kinOf(w, id);
-  if (parents.includes(other)) return 'parent';
-  if (children.includes(other)) return 'child';
-  // Whoever has died married to them is still what they were.
-  if (partners.includes(other)) return former?.includes(other) === true ? 'former' : 'spouse';
-  return null;
-}
+/** Who is married to them or was until death; never who they have separated from, by what either of the two says. */
+const lastingPartners = (w: World, id: Id): Id[] => {
+  const { partners, former = [] } = kinOf(w, id);
+  return partners.filter((other) => !former.includes(other) && kinOf(w, other).former?.includes(id) !== true);
+};
 
-/** Those within so many steps of them, themself left out, ascending. STUB of Task 2: one step, whatever is asked. */
-export function relativesOf(w: World, id: Id, steps: number): Id[] {
-  if (steps <= 0) return [];
-  const { parents, partners, children } = kinOf(w, id);
-  return [...new Set([...parents, ...partners, ...children])].filter((one) => one !== id).sort((a, b) => a - b);
-}
-
-/** Two who are closer than this by blood do not marry: parents and children, grandparents, brothers and sisters, uncles and nephews. Cousins may. */
-const CLOSE_STEPS = 3;
-
-/** Those before somebody, themself included, with how many steps up they are; as far as the world remembers. */
+/** Those somebody comes from, themself included, with how many steps up they are; as far as the world remembers. */
 function ancestorsOf(w: World, id: Id): Map<Id, number> {
   const found = new Map([[id, 0]]);
-  for (const [one, steps] of found) if (steps < CLOSE_STEPS) for (const parent of kinOf(w, one).parents) if (!found.has(parent)) found.set(parent, steps + 1);
+  for (const [one, steps] of found) for (const parent of kinOf(w, one).parents) if (!found.has(parent)) found.set(parent, steps + 1);
   return found;
 }
 
-/** Whether two are too close to marry: by who they both come from, never by the children they have together. */
-export function isCloseKin(w: World, a: Id, b: Id): boolean {
-  const mine = ancestorsOf(w, a);
-  return [...ancestorsOf(w, b)].some(([id, steps]) => (mine.get(id) ?? Infinity) + steps <= CLOSE_STEPS);
+/** From one to who both come from, `up`, and from there `down` to the other, by the shortest way. */
+interface Blood { up: number; down: number }
+function bloodBetween(w: World, id: Id, other: Id, mine = ancestorsOf(w, id)): Blood | null {
+  let best: Blood | null = null;
+  for (const [one, down] of ancestorsOf(w, other)) {
+    const up = mine.get(one);
+    if (up !== undefined && (best === null || up + down < best.up + best.down)) best = { up, down };
+  }
+  return best;
 }
 
-/** Whether they are alive and have the family of the player, the player included. */
-const hasFamilyOfPlayer = (w: World, id: Id): boolean => {
+/** `blood` alone, or with a wedding at one end of it: the other has married who it leads to (`theirs`), or it starts from who one is married to (`mine`). */
+type Path = Blood & { by: 'blood' | 'theirs' | 'mine' };
+function pathBetween(w: World, id: Id, other: Id): Path | null {
+  const mine = ancestorsOf(w, id);
+  const blood = bloodBetween(w, id, other, mine);
+  if (blood !== null) return { ...blood, by: 'blood' };
+  const shortest = (all: (Blood | null)[]) => all.reduce<Blood | null>((best, one) => (one !== null && (best === null || one.up + one.down < best.up + best.down) ? one : best), null);
+  const theirs = shortest(lastingPartners(w, other).map((partner) => bloodBetween(w, id, partner, mine)));
+  if (theirs !== null) return { ...theirs, by: 'theirs' };
+  const ofMine = shortest(lastingPartners(w, id).map((partner) => bloodBetween(w, partner, other)));
+  return ofMine === null ? null : { ...ofMine, by: 'mine' };
+}
+
+/** The names of each way, by steps up and down; any other is that of a relative. */
+const NAMES: Record<Path['by'], Partial<Record<string, Relation>>> = {
+  blood: { '1,0': 'parent', '2,0': 'grandparent', '0,1': 'child', '0,2': 'grandchild', '1,1': 'sibling', '2,1': 'uncle', '1,2': 'nephew', '2,2': 'cousin' },
+  theirs: { '0,0': 'spouse', '0,1': 'childInLaw', '1,1': 'siblingInLaw', '1,0': 'stepParent' },
+  mine: { '0,0': 'spouse', '1,0': 'parentInLaw', '1,1': 'siblingInLaw', '0,1': 'stepChild' },
+};
+
+/** Whether anything is written of who their relatives are: of almost nobody in the world, and nothing else needs to be asked of the others. */
+const hasKin = (w: World, id: Id): boolean => (w.persons[id] !== undefined ? w.persons[id].kin !== undefined : w.past[id] !== undefined && [w.past[id].parentIds, w.past[id].spouseIds, w.past[id].childIds].some((ids) => ids.length > 0));
+const familyOf = (w: World, id: Id): Id | undefined => (w.persons[id] ?? w.past[id])?.familyId;
+
+/** What `other` is to `id`, alive or remembered; null for a stranger, and for themself. Of who has the same family and no more is written, a `relative`. */
+export function relationOf(w: World, id: Id, other: Id): Relation | null {
+  if (id === other) return null;
+  const isOfFamily = familyOf(w, id) !== undefined && familyOf(w, id) === familyOf(w, other);
+  if (!hasKin(w, id) || !hasKin(w, other)) return isOfFamily ? 'relative' : null;
+  // Whoever has died married to them is still what they were.
+  if (kinOf(w, id).partners.includes(other) && !lastingPartners(w, id).includes(other)) return 'former';
+  const path = pathBetween(w, id, other);
+  if (path === null) return isOfFamily ? 'relative' : null;
+  const name = NAMES[path.by][`${path.up},${path.down}`];
+  if (name !== undefined) return name;
+  return path.by === 'blood' && path.down === 0 ? 'ancestor' : path.by === 'blood' && path.up === 0 ? 'descendant' : 'relative';
+}
+
+/** Those within so many steps of them, with how many: up, down, or to who one is married to. Themself left out, the nearest first. Ids may be of nobody the world remembers. */
+export function stepsFrom(w: World, id: Id, most: number): Map<Id, number> {
+  const found = new Map([[id, 0]]);
+  for (const [one, steps] of found) {
+    if (steps >= most) continue;
+    const { parents, children } = kinOf(w, one);
+    for (const near of [...parents, ...lastingPartners(w, one), ...children]) if (!found.has(near)) found.set(near, steps + 1);
+  }
+  found.delete(id);
+  return found;
+}
+
+/** The same without the steps, ascending. */
+export const relativesOf = (w: World, id: Id, steps: number): Id[] => [...stepsFrom(w, id, steps).keys()].sort((a, b) => a - b);
+
+/** Two who are closer than this by blood do not marry: parents and children, grandparents, brothers and sisters, uncles and nephews. Cousins may (R192). */
+const CLOSE_STEPS = 3;
+/** Whether two are too close to marry: by who they both come from, never by the children they have together. */
+export function isCloseKin(w: World, a: Id, b: Id): boolean {
+  const blood = bloodBetween(w, a, b);
+  return blood !== null && blood.up + blood.down <= CLOSE_STEPS;
+}
+
+/** Whether they are of the player's own: their line up and down, brothers and sisters, uncles and nephews, and who any of these has married; and who comes with who the player has married. */
+const isNear = ({ by, up, down }: Path): boolean => (by === 'mine' ? up + down <= 2 : up === 0 || down === 0 || up + down <= 3);
+
+/**
+ * Whether what happens to them is told to the player, and they are never forgotten; the player included. Not cousins, nor who they have separated from. Asked of everybody each
+ * month: of who has no kin written only the family counts.
+ */
+export function isTold(w: World, id: Id): boolean {
+  const player = w.playerId === null ? undefined : w.persons[w.playerId];
+  const person = w.persons[id];
+  if (player === undefined || person === undefined) return false;
+  const isOfFamily = person.familyId === player.familyId;
+  if (id === player.id || person.kin === undefined || player.kin === undefined) return isOfFamily;
+  if (relationOf(w, player.id, id) === 'former') return false;
+  const path = pathBetween(w, player.id, id);
+  return path === null ? isOfFamily : isNear(path);
+}
+
+/**
+ * Whether a deal of the player with them is one with themself, and counts for no success and no limit; the player included. All of their kin however far, who they are courting,
+ * and for ever who they were married to: or a wedding, or the end of it, would be a way to sell to oneself.
+ */
+export function isInHand(w: World, id: Id): boolean {
+  if (w.playerId === null || w.persons[w.playerId] === undefined) return false;
+  return id === w.playerId || w.player?.courtship?.withId === id || relationOf(w, w.playerId, id) !== null;
+}
+
+/** Whether they live as the player does, and spend nothing by themselves of what they have: the player, who they are married to, and their children until they are of age. */
+export const spendsAsPlayer = (w: World, id: Id): boolean =>
+  id === w.playerId || (w.persons[id]?.kin !== undefined && w.playerId !== null && (spouseOf(w, w.playerId) === id || (isMinor(w, id) && kinOf(w, w.playerId).children.includes(id))));
+
+/** Whether they have the family of the player, the player included: only of these the year asks a draw of their own and not one of the world (`stepPeopleYear`), whoever else has come to be a relative. */
+export const sharesFamily = (w: World, id: Id): boolean => {
   const player = w.playerId === null ? undefined : w.persons[w.playerId];
   return player !== undefined && w.persons[id]?.familyId === player.familyId;
 };
 
-/** Whether what happens to them is told to the player, and they are never forgotten; the player included. STUB of Task 2: it was so of who has the family of the player. */
-export const isTold = (w: World, id: Id): boolean => hasFamilyOfPlayer(w, id);
-
-/** Whether a deal of the player with them is one with themself, and counts for no success and no limit; the player included. STUB of Task 2, as above. */
-export const isInHand = (w: World, id: Id): boolean => hasFamilyOfPlayer(w, id);
-
-/** Whether they live as the player does, and spend nothing by themselves of what they have; the player included. STUB of Task 2, as above. */
-export const spendsAsPlayer = (w: World, id: Id): boolean => hasFamilyOfPlayer(w, id);
+/** The line of the player: those they come from, those who come from them, and who has been played before; and all who are one step from any of these. Alive or remembered. */
+export function nearTheLine(w: World): Set<Id> {
+  const heads = [...(w.dynasty?.heads.map(({ personId }) => personId) ?? []), ...(w.playerId === null ? [] : [w.playerId])];
+  const line = new Set(heads.flatMap((id) => [...ancestorsOf(w, id).keys()]));
+  const below = new Set(heads);
+  for (const id of below) for (const child of kinOf(w, id).children) below.add(child);
+  for (const id of below) line.add(id);
+  return new Set([...line].flatMap((id) => {
+    const { parents, partners, children } = kinOf(w, id);
+    return [id, ...parents, ...partners, ...children];
+  }));
+}
 
 /** From this age on somebody works, marries and studies as they choose. */
 const OF_AGE = 18;
@@ -86,12 +171,4 @@ export function householdOf(w: World): Id[] {
   if (w.playerId === null) return [];
   const spouse = spouseOf(w, w.playerId);
   return [w.playerId, ...(spouse === null ? [] : [spouse]), ...minorsOf(w)];
-}
-
-/**
- * Each 1 January, before anybody is let go: grown relatives of the player marry and have children by themselves, and the furthest leave the scene once there are
- * more than `DynastyParams.living`. STUB of Task 2: nothing happens.
- */
-export function stepRelativesYear(w: World): void {
-  void w;
 }

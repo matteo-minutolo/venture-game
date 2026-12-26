@@ -8,12 +8,13 @@
 import { addMonths } from './calendar';
 import { carryOutChild, childrenCostM, stepChildrenMonth } from './children';
 import { setExtra } from './columns';
-import { careCostM, carryOutHealth, stepHealthMonth } from './health';
-import { isCloseKin, isMinor, isTold, kinOf, minorsOf, relationOf, stepRelativesYear } from './kin';
+import { careCostM, carryOutHealth, stepHealthMonth, waitsForCare } from './health';
+import { isCloseKin, isMinor, isTold, kinOf, relationOf } from './kin';
 import { isKinId } from './kinIds';
 import { carryOutMarriage, spouseCostM, stepMarriageMonth } from './marriage';
 import { carryOutPlacing } from './placing';
-import { carryOutSchooling, schoolingCostM, stepSchoolingMonth } from './schooling';
+import { letGoOfFar, stepRelativesMonth } from './relatives';
+import { asksStudies, carryOutSchooling, schoolingCostM, stepSchoolingMonth } from './schooling';
 import { countIn } from './traits';
 import type { Cents, CommandResult, Day, FamilyCommand, FamilyNews, Id, PlayerState, World } from './types';
 import { addWorkNews } from './workIds';
@@ -50,7 +51,7 @@ export function carryOutFamily(w: World, playerId: Id, cmd: FamilyCommand): Comm
 // ---- When it is stepped
 
 /**
- * Each first of the month, after the money of the month: the heart, the children, their school, and last the health of the household. Returns who dies today,
+ * Each first of the month, after the money of the month: the heart, the children, their school, the lives of grown relatives, and last the health of the household. Returns who dies today,
  * for the caller to bury (`buryToday`, tick.ts): it knows of estates and posts.
  */
 export function stepFamilyMonth(w: World): Id[] {
@@ -58,12 +59,13 @@ export function stepFamilyMonth(w: World): Id[] {
   stepMarriageMonth(w);
   stepChildrenMonth(w);
   stepSchoolingMonth(w);
+  stepRelativesMonth(w);
   return stepHealthMonth(w);
 }
 
-/** Each 1 January, once the dead are buried and before anybody is let go. */
+/** Each 1 January, once the dead are buried and before anybody is let go: the furthest relatives leave the scene, if there are too many. */
 export function stepFamilyYear(w: World): void {
-  if (familyGoesOn(w)) stepRelativesYear(w);
+  if (familyGoesOn(w)) letGoOfFar(w, new Set(namedByFamily(w)));
 }
 
 // ---- What it costs
@@ -80,8 +82,8 @@ export const livingCostM = (w: World): Cents => Object.values(livingCosts(w)).re
 
 // ---- What waits for a choice
 
-/** The player has been asked to marry; who they are married to thinks of leaving; a child has just come and may be given another name; a school, or what to study, is to be chosen. */
-export type FamilyAskKind = 'proposal' | 'cold' | 'name' | 'school' | 'studies';
+/** The player has been asked to marry; who they are married to thinks of leaving; a child has just come and may be given another name; a school, or what to study, is to be chosen; somebody at home, the player included, is seriously ill, and how they are looked after is. */
+export type FamilyAskKind = 'proposal' | 'cold' | 'name' | 'school' | 'studies' | 'care';
 /** `since`: the day it came up; `until`: the last day on which the answer counts, after which things go on as they are. */
 export interface FamilyAsk { kind: FamilyAskKind; personId: Id; since: Day; until: Day }
 
@@ -100,8 +102,9 @@ export function familyAsks(w: World): FamilyAsk[] {
     if (child === undefined || child.deathDay !== null) continue;
     if (child.upbringing !== undefined && child.upbringing.named !== true && child.birthDay + nameDays > w.day) asks.push({ kind: 'name', personId, since: child.birthDay, until: child.birthDay + nameDays });
     const since = child.upbringing?.asks;
-    if (since !== undefined) asks.push({ kind: isMinor(w, personId) ? 'school' : 'studies', personId, since, until: since + answerDays });
+    if (since !== undefined) asks.push({ kind: asksStudies(w, personId) ? 'studies' : 'school', personId, since, until: since + answerDays });
   }
+  for (const { id, ill } of waitsForCare(w)) asks.push({ kind: 'care', personId: id, since: ill.since, until: addMonths(ill.since, 1) });
   return asks.sort((a, b) => a.since - b.since || a.personId - b.personId);
 }
 
@@ -138,6 +141,9 @@ export function tellFamily<K extends FamilyNews>(w: World, kind: K, personId: Id
 
 // ---- Who closes what is open
 
+/** The children the player still brings up: who is not of age, and who is and studies. */
+const broughtUp = (w: World): Id[] => (w.playerId === null ? [] : kinOf(w, w.playerId).children.filter((id) => w.persons[id]?.upbringing !== undefined));
+
 /** The player courts them no more. */
 export function endCourtship(w: World, why: CourtshipEnd): void {
   const { withId } = w.player!.courtship!;
@@ -155,6 +161,8 @@ export function endWedding(w: World, id: Id, how: 'parted' | 'died'): void {
   if (person === undefined || other === undefined) return;
   for (const [one, was] of [[person, other.id], [other, person.id]] as const) {
     setExtra(one, 'wed', undefined);
+    // Of who leaves the house nobody of it follows the health any more.
+    if (how === 'parted' && one.id !== w.playerId && one.ills !== undefined) setExtra(one, 'ills', undefined);
     if (how === 'parted') setExtra(one, 'kin', { ...kinOf(w, one.id), former: [...(one.kin?.former ?? []), was] });
   }
   if (w.player != null && (id === w.playerId || other.id === w.playerId)) delete w.player.wantsChild;
@@ -183,9 +191,9 @@ export function closeFamilyOf(w: World, personId: Id): void {
   if (goesOn && player.courtship?.withId === personId) endCourtship(w, 'died');
   endWedding(w, personId, 'died');
   delete player.parted?.[personId];
-  for (const childId of minorsOf(w)) {
-    const { upbringing } = w.persons[childId]!;
-    if (upbringing?.mentorId === personId) upbringing.mentorId = null;
+  for (const childId of broughtUp(w)) {
+    const upbringing = w.persons[childId]!.upbringing!;
+    if (upbringing.mentorId === personId) upbringing.mentorId = null;
   }
   const dead = w.persons[personId]!;
   for (const key of ['upbringing', 'ills', 'placed'] as const) if (dead[key] !== undefined) setExtra(dead, key, undefined);
@@ -200,7 +208,8 @@ const closeAll = (w: World, player: PlayerState): void => {
   player.courtship = null;
   delete player.wantsChild;
   delete player.parted;
-  for (const id of minorsOf(w)) delete w.persons[id]!.upbringing?.asks;
+  // Nobody brings them up any more: they would come of age with something still to choose.
+  for (const id of broughtUp(w)) setExtra(w.persons[id]!, 'upbringing', undefined);
 };
 
 /**
@@ -226,7 +235,7 @@ export function namedByFamily(w: World): Id[] {
   const { parents, partners, children } = kinOf(w, w.playerId);
   return [
     ...(w.player.courtship === null ? [] : [w.player.courtship.withId]), ...Object.keys(w.player.parted ?? {}).map(Number),
-    ...parents, ...partners, ...children, ...minorsOf(w).flatMap((id) => w.persons[id]!.upbringing?.mentorId ?? []),
+    ...parents, ...partners, ...children, ...broughtUp(w).flatMap((id) => w.persons[id]!.upbringing!.mentorId ?? []),
   ];
 }
 

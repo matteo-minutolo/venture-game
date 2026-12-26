@@ -165,6 +165,8 @@ export interface Ill {
   until: Day | null;
   /** Ordinary care, specialists, the best there is. */
   care: Care;
+  /** The player has chosen it, be it the ordinary one. */
+  chosen?: true;
 }
 
 /**

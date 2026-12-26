@@ -6,8 +6,13 @@
 import { z } from 'zod';
 import { creationSchema, readyProblems, studySchema, traitParamsSchema, traitsSchema, traitTextsSchema } from './characterPack';
 import type { CreationParams, StudyParams, TraitDef, TraitParams, TraitTexts } from './characterPack';
+import { bondParamsSchema, lifeCardsSchema, lifeParamsSchema, lifeProblems } from './lifeCatalogue';
+import type { BondParams, LifeCardDef, LifeParams } from './lifeCatalogue';
+import { DataPackError } from './packError';
 import { ABILITIES, SCHOOL_LEVELS } from './types';
 import type { Ability, Cents, Course, ExecArea, Fund, InvestorProfile, RoleKind, SchoolLevel, Schooling, SectorPhase, Stage } from './types';
+
+export { DataPackError };
 
 export interface Sector {
   id: string;
@@ -945,6 +950,8 @@ export interface Params {
   traits: TraitParams;
   creation: CreationParams;
   study: StudyParams;
+  bonds: BondParams;
+  lifeEvents: LifeParams;
 }
 
 export interface DataPack {
@@ -966,6 +973,8 @@ export interface DataPack {
   setbacks: SetbackDef[];
   /** The traits a character may have: what the save of a world means by the ids in it. */
   traits: TraitDef[];
+  /** What may happen in the life of the player and ask for a choice (see lifeCatalogue.ts); its words are apart. */
+  lifeEvents: LifeCardDef[];
 }
 
 /**
@@ -996,16 +1005,6 @@ export interface ProfileContent {
   towns: string[];
   /** By sector id. */
   lines: Record<string, BusinessLine[]>;
-}
-
-export class DataPackError extends Error {
-  readonly problems: string[];
-
-  constructor(problems: string[]) {
-    super(`Invalid data pack:\n${problems.join('\n')}`);
-    this.name = 'DataPackError';
-    this.problems = problems;
-  }
 }
 
 const text = z.string().min(1);
@@ -1543,6 +1542,8 @@ const paramsSchema: z.ZodType<Params> = z.strictObject({
   traits: traitParamsSchema,
   creation: creationSchema,
   study: studySchema,
+  bonds: bondParamsSchema,
+  lifeEvents: lifeParamsSchema,
 });
 
 const packSchema: z.ZodType<DataPack> = z.strictObject({
@@ -1561,6 +1562,7 @@ const packSchema: z.ZodType<DataPack> = z.strictObject({
   params: paramsSchema,
   setbacks: z.array(setbackSchema).refine((defs) => new Set(defs.map(({ id }) => id)).size === defs.length, { error: 'two setbacks have the same id' }),
   traits: traitsSchema,
+  lifeEvents: lifeCardsSchema,
 });
 
 /** Begins in lower case and does not end the sentence: it goes inside one. */
@@ -1657,7 +1659,7 @@ export function loadDataPack(raw: unknown): DataPack {
       (issue) => `${issue.path.join('.') || '(root)'}: ${issue.message}`,
     ),
     ...duplicateSectorIds(raw),
-    ...(result.success ? readyProblems(result.data) : []),
+    ...(result.success ? [...readyProblems(result.data), ...lifeProblems(result.data)] : []),
   ];
   if (!result.success || problems.length > 0) throw new DataPackError(problems);
   return result.data;

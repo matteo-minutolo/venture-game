@@ -5,11 +5,12 @@ import { seatsOf } from '../engine/board';
 import { asksPlayer } from '../engine/governance';
 import { redView } from '../engine/views/red';
 import { focusOf, pausesForOffers } from '../engine/roles';
-import type { Id, Round, World } from '../engine/types';
+import type { Id, NewsKind, Round, World } from '../engine/types';
 import { companyOf } from '../engine/util';
-import { REMINDER_DAYS, roundsAwaiting, setbacksAwaiting } from '../engine/views';
-import type { CourseEnd } from '../engine/viewTypes';
-import type { AnswerAlert, ExecLetAlert, FailedAlert, OfferAlert, PostAlert, PurchaseAlert, RoundAlert, SeatAlert, SetbackAlert, TickNotice } from './protocol';
+import { lifeAwaiting, REMINDER_DAYS, roundsAwaiting, setbacksAwaiting } from '../engine/views';
+import { lifePerson, newsItem } from '../engine/views/news';
+import type { CourseEnd, NewsView } from '../engine/viewTypes';
+import type { AnswerAlert, ExecLetAlert, FailedAlert, LifeAlert, OfferAlert, PostAlert, PurchaseAlert, RoundAlert, SeatAlert, SetbackAlert, TickNotice } from './protocol';
 
 
 type PostLostAlert = Extract<TickNotice, { kind: 'postLost' }>['posts'][number];
@@ -69,7 +70,10 @@ export const focusOfPlayer = (w: World): number => (w.playerId === null ? 1 : fo
 
 const nameOf = (w: World, companyId: Id): string => w.companies[companyId]?.name ?? w.tombstones[companyId]?.name ?? '';
 
-/** What a day has brought to the working life of the player, one list for each notice. */
+/** What is told of the life of the player on the day itself: a tie is only in the news. */
+const LIFE_NEWS: readonly NewsKind[] = ['lifeSettled', 'lifeClosed', 'loanEnded', 'approached'];
+
+/** What a day has brought to the working life of the player, and to the rest of it, one list for each notice. */
 interface Work {
   offers: OfferAlert[];
   setbacks: SetbackAlert[];
@@ -81,6 +85,8 @@ interface Work {
   purchases: PurchaseAlert[];
   courses: CourseEnd[];
   traits: TraitGained[];
+  cards: LifeAlert[];
+  life: NewsView[];
   /** See `focusOfPlayer`. */
   focus: number;
 }
@@ -97,7 +103,7 @@ function inRed(w: World, companyId: Id): Pick<CompanyAlert, 'red'> {
  * left by choice, which is no news to them.
  */
 export function workToday(w: World): Work {
-  const work: Work = { offers: [], setbacks: [], posts: [], answers: [], companies: [], failed: [], people: [], purchases: [], courses: [], traits: [], focus: focusOfPlayer(w) };
+  const work: Work = { offers: [], setbacks: [], posts: [], answers: [], companies: [], failed: [], people: [], purchases: [], courses: [], traits: [], cards: [], life: [], focus: focusOfPlayer(w) };
   const { player, day } = w;
   if (!player) return work;
   for (const { id, companyId, kind, area, openedDay } of Object.values(player.jobOffers)) {
@@ -106,8 +112,16 @@ export function workToday(w: World): Work {
   for (const { id, companyId, openedDay } of setbacksAwaiting(w, w.playerId!)) {
     if (openedDay === day) work.setbacks.push({ setbackId: id, companyId, companyName: nameOf(w, companyId) });
   }
+  for (const { id, defId, personId, companyId, openedDay } of lifeAwaiting(w, w.playerId!)) {
+    if (openedDay !== day) continue;
+    work.cards.push({ cardId: id, defId, person: personId === null ? null : lifePerson(w, personId), companyName: companyId === null ? null : nameOf(w, companyId) });
+  }
   for (let i = w.news.length - 1; i >= 0 && w.news[i]!.day === day; i--) {
     const { kind, companyId, data } = w.news[i]!;
+    if (LIFE_NEWS.includes(kind)) {
+      work.life.unshift(newsItem(w, w.playerId!, w.news[i]!));
+      continue;
+    }
     // One they have left is no news to them.
     if (kind === 'courseEnded' && data.outcome === 'finished') work.courses.unshift({ ...data } as unknown as CourseEnd);
     if (kind === 'traitGained') work.traits.unshift({ kind, trait: String(data.trait), why: data.why as TraitGained['why'] });
@@ -146,11 +160,13 @@ export function workToday(w: World): Work {
 
 /** The overload is told once, on the day they come to have too much to do, and not each time it gets worse. */
 function workNotices(
-  w: World, { offers, setbacks, posts, answers, companies, failed, people, purchases, courses, traits, focus }: Work, focusBefore: number,
+  w: World, { offers, setbacks, posts, answers, companies, failed, people, purchases, courses, traits, cards, life, focus }: Work, focusBefore: number,
 ): TickNotice[] {
   const notices: TickNotice[] = [];
   if (offers.length > 0) notices.push({ kind: 'jobOffer', offers, stops: pausesForOffers(w) });
   if (setbacks.length > 0) notices.push({ kind: 'setback', setbacks });
+  if (cards.length > 0) notices.push({ kind: 'life', cards, stops: w.settings.pauseOnLife ?? true });
+  if (life.length > 0) notices.push({ kind: 'lifeNews', rows: life });
   if (posts.length > 0) notices.push({ kind: 'postLost', posts });
   if (answers.length > 0) notices.push({ kind: 'applicationAnswered', answers });
   if (companies.length > 0) notices.push({ kind: 'shortOfCash', companies });
@@ -174,7 +190,8 @@ export function workAfterCommand(w: World, before: Work): TickNotice[] {
     offers: fresh(now.offers, before.offers), setbacks: fresh(now.setbacks, before.setbacks), posts: fresh(now.posts, before.posts),
     answers: fresh(now.answers, before.answers), companies: fresh(now.companies, before.companies),
     failed: fresh(now.failed, before.failed), people: fresh(now.people, before.people), purchases: fresh(now.purchases, before.purchases),
-    courses: fresh(now.courses, before.courses), traits: fresh(now.traits, before.traits), focus: now.focus,
+    courses: fresh(now.courses, before.courses), traits: fresh(now.traits, before.traits),
+    cards: fresh(now.cards, before.cards), life: fresh(now.life, before.life), focus: now.focus,
   }, before.focus);
 }
 
@@ -188,7 +205,7 @@ export function workAfterCommand(w: World, before: Work): TickNotice[] {
  * only when it opens; a bid for the player's shares, on the day it comes and
  * however few they are, since it does not last long. A seat won or lost today is
  * told, and does not stop time. Of their working life, a setback, the loss of a post, a yes to an application, a company short of cash and one of theirs that has failed stop time;
- * an offer of work does by a choice of its own (`pausesForOffers`); the rest does not. `focusBefore`: what `focusOfPlayer` said before the day.
+ * an offer of work and what happens in their life do by choices of their own (`pausesForOffers`, `Settings.pauseOnLife`); the rest does not. `focusBefore`: what `focusOfPlayer` said before the day.
  */
 export function alertsOf(w: World, focusBefore = focusOfPlayer(w)): { stops: boolean; notices: TickNotice[] } {
   const player = w.playerId;
@@ -221,6 +238,6 @@ export function alertsOf(w: World, focusBefore = focusOfPlayer(w)): { stops: boo
   notices.push(...work);
   const asks = bids.length > 0 || work.some(stopsTime);
   const stops = hasDecision || opened.some((r) => counts(r.companyId)) || (autoPauseOnDecision && asks)
-    || work.some((n) => n.kind === 'jobOffer' && n.stops);
+    || work.some((n) => (n.kind === 'jobOffer' || n.kind === 'life') && n.stops);
   return { stops, notices };
 }

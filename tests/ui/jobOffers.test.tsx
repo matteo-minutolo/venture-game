@@ -437,7 +437,7 @@ describe('what is told while the days pass', () => {
       companies: { total: 0, rows: [] }, news: { total: 0, rows: [] }, rules: RULES, character: character(), career: CAREER, portfolio: [],
       overview: { netWorthSeries: [], pending: [], pendingRounds: [], news: [], warnings: [] },
       deals: { openRounds: [], mySubscriptions: [], myOffers: [], myListings: [], bids: [] },
-      decisions: { open: [], board: [], asked: [], recent: [], rounds: [], setbacks: [], challenges: [], agenda: [], autoPauseOnDecision: true, pauseThreshold: 0.01, pauseOnOffers: true },
+      decisions: { open: [], board: [], asked: [], recent: [], rounds: [], setbacks: [], challenges: [], life: [], agenda: [], autoPauseOnDecision: true, pauseThreshold: 0.01, pauseOnOffers: true, pauseOnLife: true },
       company: companyView(),
     };
     vi.stubGlobal('Worker', FakeWorker);

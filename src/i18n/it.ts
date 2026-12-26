@@ -137,6 +137,11 @@ const newsTag: Record<NewsKind, string> = {
   setbackSettled: 'Imprevisto',
   courseEnded: 'Studi',
   traitGained: 'Carattere',
+  lifeSettled: 'La tua vita',
+  lifeClosed: 'La tua vita',
+  loanEnded: 'Prestito',
+  tieChanged: 'Persone',
+  approached: 'Persone',
 };
 
 /** `withAmount` is used only when the amount is known. */
@@ -204,6 +209,12 @@ const newsText: Record<NewsKind, { plain: string; withAmount?: string }> = {
   setbackSettled: { plain: 'Si chiude un imprevisto in {company}.' },
   courseEnded: { plain: 'Il tuo corso è finito.' },
   traitGained: { plain: 'Quello che hai vissuto ti ha cambiato il carattere.' },
+  // Said whole by `lifeNewsText` and `tieText`: these are for what has no words here.
+  lifeSettled: { plain: 'Hai fatto una scelta nella tua vita.' },
+  lifeClosed: { plain: 'Non c’è più niente da decidere.' },
+  loanEnded: { plain: 'Un prestito che avevi fatto è finito.' },
+  tieChanged: { plain: 'È cambiato il rapporto con una persona che conosci.' },
+  approached: { plain: 'Hai chiesto qualcosa a una persona che conosci.' },
 };
 
 const column: Record<Exclude<CompanySort['by'], 'myStake'>, string> = {
@@ -470,6 +481,12 @@ const errors: Record<
   alreadyStudying: 'Segui già un corso: finiscilo o lascialo, poi ne scegli un altro.',
   nothingToLearn: 'Hai già seguito questo corso tutte le volte che serviva: non ti insegnerebbe più niente.',
   levelReached: 'Hai già un titolo di studio così alto: questo corso non ti serve.',
+  askedLately: 'Hai già chiesto qualcosa a questa persona negli ultimi mesi: lascia passare un po’ di tempo.',
+  enoughThisMonth: 'Questo mese hai già dedicato abbastanza tempo alle persone: riprova dal mese prossimo.',
+  hasMentor: 'Hai già un mentore: se ne ha uno alla volta.',
+  noQuarrel: 'Non c’è nessuna lite da chiudere con questa persona.',
+  nothingToTeach: 'In questo campo non ha niente da insegnarti.',
+  noWay: 'Nessuno di quelli che conosci può presentarti, oppure vi conoscete già.',
   tooManyGames: 'Hai già 10 partite, il massimo. Elimina una partita per fare posto a un’altra.',
   openElsewhere: 'Questa partita è già aperta in un’altra scheda. Continua da lì, oppure chiudi quella scheda e riprova.',
 };

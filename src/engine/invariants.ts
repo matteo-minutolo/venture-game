@@ -9,6 +9,7 @@ import { checkFounded } from './founding';
 import { awaitsPlayer, isBoardVoting } from './governance';
 import { checkJobs } from './jobs';
 import { balance, totalCash } from './ledger';
+import { checkLife } from './lifeEvents';
 import { MAX_NET_WORTH_POINTS } from './player';
 import { checkSetbacks } from './setbacks';
 import { MAX_STORY } from './story';
@@ -563,6 +564,7 @@ export function checkInvariants(w: World): string[] {
   checkSetbacks(w, report);
   checkFounded(w, report);
   checkBonds(w, report);
+  checkLife(w, report);
   checkIds(report, 'companyIds', w.companyIds, w.companies);
   checkIds(report, 'motionIds', w.motionIds, w.motions);
   checkIds(report, 'roundIds', w.roundIds, w.rounds);

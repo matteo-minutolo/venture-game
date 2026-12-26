@@ -1,6 +1,9 @@
 /** The words of the life cards, with the names of who and what they are about. */
 import texts from '../datapacks/fittizio-it/lifeEventTexts.json';
 import type { LifeCardTexts } from '../engine/lifeCatalogue';
+import type { LifeEnd } from '../engine/lifeEvents';
+import type { NewsView } from '../engine/viewTypes';
+import { fmtMoney } from './format';
 import { fill } from './it';
 
 /** Checked with the cards they belong to (see `loadLifeCardTexts`). */
@@ -34,4 +37,45 @@ export function lifeCardText(def: string, { person, company }: LifeNames): LifeC
       label: named(label), good: named(good), ...(now !== undefined && { now: named(now) }), ...(bad !== undefined && { bad: named(bad) }),
     })),
   };
+}
+
+/** `{morto|morta}` as in the cards. Sober on purpose: somebody has died. */
+const loanEnd = {
+  all: '{nome} è {morto|morta}: dalla sua eredità ti hanno restituito tutti i {sum} che ti doveva.',
+  part: '{nome} è {morto|morta}: dalla sua eredità ti hanno restituito {back} dei {sum} che ti doveva. Il resto è perduto.',
+  none: '{nome} è {morto|morta} e non ha lasciato niente: i {sum} che ti doveva sono perduti.',
+};
+const closed: Record<LifeEnd, string> = {
+  died: '{title}: non c’è più niente da decidere, perché {nome} è {morto|morta}.',
+  companyEnded: '{title}: non c’è più niente da decidere, perché {azienda} non esiste più.',
+  changed: '{title}: nel frattempo le cose sono cambiate, e non c’è più niente da decidere.',
+};
+
+/** The words filled in with whom and what it is about; null where one of them is not known any more. */
+function said(line: string, { about, companyName }: Pick<NewsView, 'about' | 'companyName'>, more: Record<string, string>): string | null {
+  if (about == null && line.includes('{nome}')) return null;
+  if (companyName === null && line.includes('{azienda}')) return null;
+  const bySex = line.replace(/\{([^{}|]+)\|([^{}|]+)\}/g, (_, him: string, her: string) => (about?.sex === 'f' ? her : him));
+  return fill(bySex, { ...(about != null && { nome: `${about.firstName} ${about.lastName}` }), ...(companyName !== null && { azienda: companyName }), ...more });
+}
+
+/** How money lent came to its end; null without words for it. */
+export function loanEndText(news: NewsView): string | null {
+  const { def, option, sum, back, why } = news.data;
+  const money = { sum: fmtMoney(Number(sum)), back: fmtMoney(Number(back)) };
+  if (why === 'died') return said(back === 0 ? loanEnd.none : back === sum ? loanEnd.all : loanEnd.part, news, money);
+  const words = lifeCardText(String(def), { person: news.about ?? null, company: news.companyName })?.options[Number(option)];
+  return (news.data.result === 'bad' ? words?.bad : words?.good) ?? null;
+}
+
+/** What a line of the news about the life of the player says; null for what has no words here, or none left. A tie is for `tieText` (relations.ts). */
+export function lifeNewsText(news: NewsView): string | null {
+  const { def, option, result, why } = news.data;
+  if (news.kind === 'loanEnded') return loanEndText(news);
+  if (news.kind !== 'lifeSettled' && news.kind !== 'lifeClosed') return null;
+  const words = lifeCardText(String(def), { person: news.about ?? null, company: news.companyName });
+  if (words === null) return null;
+  if (news.kind === 'lifeClosed') return Object.hasOwn(closed, String(why)) ? said(closed[why as LifeEnd], news, { title: words.title }) : null;
+  const one = words.options[Number(option)];
+  return (result === 'lent' ? one?.now : result === 'bad' ? one?.bad : one?.good) ?? null;
 }

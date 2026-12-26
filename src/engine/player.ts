@@ -114,6 +114,11 @@ export function addPlayer(w: World, s: PlayerSetup): Id {
     applications: {},
     delegated: {},
     knownTraits: {},
+    lifeCards: {},
+    lifeLast: {},
+    favours: {},
+    lifeLoans: {},
+    lifeBusy: [],
   };
   addParents(w, person);
   addContacts(w, person.id, contacts);

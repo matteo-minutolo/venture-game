@@ -37,7 +37,7 @@ beforeEach(() => {
   FakeWorker.answers = {
     companies: { total: 0, rows: [] }, news: { total: 0, rows: [] }, rules: RULES, character: character(),
     portfolio: [], overview: QUIET, deals: { ...NOTHING, bids: [bid()] },
-    decisions: { open: [], board: [], asked: [], recent: [], rounds: [], setbacks: [], challenges: [], agenda: [], autoPauseOnDecision: true, pauseThreshold: 0.01, pauseOnOffers: true },
+    decisions: { open: [], board: [], asked: [], recent: [], rounds: [], setbacks: [], challenges: [], life: [], agenda: [], autoPauseOnDecision: true, pauseThreshold: 0.01, pauseOnOffers: true, pauseOnLife: true },
   };
   giveSize(400);
   vi.stubGlobal('Worker', FakeWorker);

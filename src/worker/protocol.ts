@@ -2,7 +2,7 @@
 import type { SaveErrorCode } from '../engine/save';
 import type { Cents, Command, ExecArea, Id, LeaveHow, LostWhy, PlayerSetup, PostRef, PurchaseEnd, PurchaseWhy, RefusalWhy, TraitId, World } from '../engine/types';
 import type { GainWhy } from '../engine/traits';
-import type { CourseEnd, Header, RedView } from '../engine/viewTypes';
+import type { CourseEnd, Header, RedView, LifePerson, NewsView } from '../engine/viewTypes';
 import type { NewGameOptions } from '../engine/worldgen';
 
 /** Game days per real second; 'max' is as many as the machine can. */
@@ -62,6 +62,14 @@ export interface SetbackAlert {
   setbackId: Id;
   companyId: Id;
   companyName: string;
+}
+
+/** A life card that has just come up. */
+export interface LifeAlert {
+  cardId: Id;
+  defId: string;
+  person: LifePerson | null;
+  companyName: string | null;
 }
 
 /** What a company has just answered to the player, who had asked for a post; a yes has already given it to them. */
@@ -131,6 +139,10 @@ export type TickNotice =
   /** `stops`: whether they do, by the choice of the player: what stopped time may be something else. */
   | { kind: 'jobOffer'; offers: OfferAlert[]; stops: boolean }
   | { kind: 'setback'; setbacks: SetbackAlert[] }
+  /** Something has happened in the life of the player, and waits for their choice; `stops`: as for offers. */
+  | { kind: 'life'; cards: LifeAlert[]; stops: boolean }
+  /** What has come of a choice, of one nobody made, of money lent and of something asked, as the news tell it. Never stops time; a tie made or ended is only in the news. */
+  | { kind: 'lifeNews'; rows: NewsView[] }
   | { kind: 'postLost'; posts: (PostAlert & { how: LeaveHow; why: LostWhy | null })[] }
   | { kind: 'applicationAnswered'; answers: AnswerAlert[] }
   | { kind: 'overload'; focus: number }

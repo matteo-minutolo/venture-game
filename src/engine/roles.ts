@@ -7,6 +7,7 @@
 import { learn, startCareer } from './abilities';
 import { dayFromIso, ymd } from './calendar';
 import { meet, meetThoseOf, noteCareer } from './careers';
+import { lifeAttention } from './lifeEvents';
 import { studyAttention, studyDays } from './study';
 import { leverOf } from './traits';
 import { ABILITIES } from './types';
@@ -264,9 +265,9 @@ export function weighsOn(w: World, personId: Id, points: number): number {
   return personId === w.playerId ? Math.round(points * (1 + leverOf(w, personId, 'attention', null))) : points;
 }
 
-/** The points of all their posts, and of the course they follow. */
+/** The points of all their posts, of the course they follow, and of what life takes of them. */
 export function attentionOf(w: World, personId: Id): number {
-  return rolesOf(w, personId).reduce((points, role) => points + attentionCost(w, role), studyAttention(w, personId));
+  return rolesOf(w, personId).reduce((points, role) => points + attentionCost(w, role), studyAttention(w, personId) + lifeAttention(w, personId));
 }
 
 /** What the operative posts of the person are worth, 0..1: less beyond the limit, in proportion. */

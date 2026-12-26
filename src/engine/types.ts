@@ -14,7 +14,7 @@ export type Day = number;
 export type Cents = number;
 
 /** The version of a saved world: raised when its shape changes, with a step for the saves of before (see save.ts). */
-export const SAVE_VERSION = 11;
+export const SAVE_VERSION = 12;
 
 /** Special accounts; the first free id is 10. */
 export const WORLD = 0, PUBLIC = 1, ESCROW = 2;
@@ -220,20 +220,33 @@ export type NoteKind =
   /** What the other did made them a lot of money, or lost it. */
   | 'madeRich' | 'lostMoney'
   | 'keptWord' | 'brokeWord' | 'timeTogether'
+  /** The other asked them to put an end to a quarrel, and they did. */
+  | 'madePeace'
   /** Something that happened in their lives. */
   | 'event';
 
-/** `weight`: how much it counts on the day, from -100 to 100; `companyId`: where it happened, if anywhere, though it may be no more. */
-export type Note = [kind: NoteKind, day: Day, weight: number, companyId: Id | null];
+export const NOTE_KINDS: readonly NoteKind[] = [
+  'familyFriend', 'votedWith', 'votedAgainst', 'savedCompany', 'hired', 'dismissed', 'gaveShares', 'fairDeal', 'hardDeal', 'pushedOut', 'madeRich', 'lostMoney',
+  'keptWord', 'brokeWord', 'timeTogether', 'madePeace', 'event',
+];
+
+/**
+ * `weight`: how much it counts on the day, from -100 to 100; `companyId`: where it happened, if anywhere, though it may be no more; `cardId`: of an
+ * `event`, the life card it comes from (`LifeCardDef.id`), whose title says what it was.
+ */
+export type Note = [kind: NoteKind, day: Day, weight: number, companyId: Id | null, cardId?: string];
 
 /** What somebody thinks of somebody else, as far as it comes from what has happened between them (kept by bonds.ts). */
 export interface Bond {
   to: Id;
-  /** The day of the first note. */
+  /** The day of the first note, or of the tie if it came before. */
   since: Day;
+  /** What who has the bond is to `to`: on that of a person about the player, `mentor` is the mentor of the player. Written only there (see `setTie`). */
   tie?: Tie;
   /** There with the tie, and only then. */
   tieSince?: Day;
+  /** Of a mentor and of a pupil, what the one teaches the other; and only of them. */
+  teaches?: Ability;
   /** Oldest first, never more than `MOST_NOTES`. */
   notes: Note[];
 }
@@ -690,6 +703,11 @@ export type NewsKind =
   | 'jobOffered' | 'jobOfferClosed' | 'applicationAnswered' | 'postLost' | 'shortOfCash' | 'purchaseEnded'
   /** Of any company: told to whoever holds shares or a post there, and to everybody if it is listed. */
   | 'setbackOpened' | 'setbackSettled'
+  /**
+   * Of the life of the player, and told to nobody else: how a choice ended, or that it was taken back; that money lent is over; what somebody
+   * has become to them, or is no more, which marks their life while the rest passes; what came of something they asked.
+   */
+  | 'lifeSettled' | 'lifeClosed' | 'loanEnded' | 'tieChanged' | 'approached'
   /** Of the player alone: a course finished or left, which passes (`studied` keeps it); and a trait that life has given them, which marks it. */
   | 'courseEnded' | 'traitGained';
 
@@ -914,6 +932,16 @@ export interface PlayerState {
   earlyBuyers?: { year: number; ids: Id[] };
   /** By living person, how many of their traits the player has discovered, in the order of `traitsOf`; nobody of whom they know none. Their own are not here. */
   knownTraits: Record<Id, number>;
+  /** What has happened in their life and waits for their choice: one at a time (kept by lifeEvents.ts, as the four that follow). */
+  lifeCards: Record<Id, LifeCard>;
+  /** The last day each card came: by `LifeCardDef.id`, and by that, a colon and the id of whom it was about, as long as they live. */
+  lifeLast: Record<string, Day>;
+  /** By person, the day they last asked something of them (`approach`), as long as it keeps them from asking again. */
+  favours: Record<Id, Day>;
+  /** Money they have lent, which is not theirs until it comes back: it counts in nothing they are worth. */
+  lifeLoans: Record<Id, LifeLoan>;
+  /** What life takes of their attention, the oldest first. */
+  lifeBusy: LifeBusy[];
 }
 
 /** A larger world would take minutes for a day; those of the game are of 1, and the tests go up to 25. */
@@ -1018,6 +1046,8 @@ export interface Settings {
   pauseThreshold: number;
   /** The same for offers of work; as long as the player has not said, it is so while they have no post (see `pausesForOffers`). */
   pauseOnOffers?: boolean;
+  /** The same for what happens in their life; it is so until the player says otherwise. */
+  pauseOnLife?: boolean;
 }
 
 /** The threshold of a new game. */
@@ -1114,6 +1144,37 @@ export type StudyCommand =
   /** They lose what it cost, and learn nothing. */
   | { c: 'leaveCourse' };
 
+/** Ways to go towards somebody without waiting for something to happen. */
+export type GestureKind = 'time' | 'peace' | 'mentor' | 'introduction';
+export const GESTURE_KINDS: readonly GestureKind[] = ['time', 'peace', 'mentor', 'introduction'];
+
+/**
+ * Something that has happened in the life of the player and asks for a choice. `cash`: what they had at hand that day, of which the
+ * sums of its options are parts (`sumOf`): what is shown is what is paid.
+ */
+export interface LifeCard { id: Id; defId: string; personId: Id | null; companyId: Id | null; openedDay: Day; deadlineDay: Day; cash: Cents }
+
+/** Money the player has lent by a choice, until `endDay`: `option` is that of the card, by its place in the pack, which says how much comes back. Of nobody the world knows if `personId` is null. */
+export interface LifeLoan { id: Id; defId: string; option: number; personId: Id | null; companyId: Id | null; sum: Cents; openedDay: Day; endDay: Day }
+
+/** Points of attention taken until that day, not included: by the choice of a card, or by a gesture if `defId` is null; and with whom, if anybody. */
+export interface LifeBusy { points: number; until: Day; defId: string | null; personId: Id | null }
+
+/** The choice about a card (answered by lifeEvents.ts); `option` by its place in the pack. */
+export type LifeCommand = { c: 'answerLife'; cardId: Id; option: number };
+
+/**
+ * Asks something of somebody (answered by bonds.ts), on the terms they were shown: `termsChanged` if it costs something else by now. `ability`: of
+ * `mentor`, in what; null for the others. `via`: of `introduction`, who is to introduce the player to `personId`; null for the others.
+ */
+export type GestureCommand = { c: 'approach'; personId: Id; how: GestureKind; ability: Ability | null; via: Id | null; cost: Cents };
+
+/**
+ * Why the player may not ask that now: they asked them too little ago; they have asked enough this month; they have a mentor already; there is no
+ * quarrel to end; they have nothing to learn there from them; nobody they know can introduce them, or they know them already.
+ */
+export type GestureBlock = 'askedLately' | 'enoughThisMonth' | 'hasMentor' | 'noQuarrel' | 'nothingToTeach' | 'noWay';
+
 /** Once, in a game begun before characters: a face and some traits, which change nothing of what they can do (answered by creation.ts). */
 export type CharacterCommand = { c: 'chooseCharacter'; look: Look; traits: TraitId[] };
 
@@ -1146,6 +1207,10 @@ export type Command =
   | FoundingCommand
   | StudyCommand
   | CharacterCommand
+  | LifeCommand
+  | GestureCommand
+  /** Whether time stops for what happens in their life. */
+  | { c: 'setLifePause'; on: boolean }
   | { c: 'setAutoPause'; on: boolean }
   | { c: 'setOfferPause'; on: boolean }
   | { c: 'setPauseThreshold'; stake: number };
@@ -1179,6 +1244,7 @@ export type ErrorCode =
   /** A face that cannot be drawn, or traits that do not go together; and a character already chosen. */
   | 'invalidCharacter' | 'alreadyChosen'
   | StudyBlock
+  | GestureBlock
   | AddMoneyBlock
   | PowerBlock;
 

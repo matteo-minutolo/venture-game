@@ -12,6 +12,7 @@ import { tidyIdentities } from './identities';
 import { estimate, publicNetWorth } from './knowledge';
 import { balance, transfer } from './ledger';
 import { dropTombstone } from './lifecycle';
+import { forgetLifeOf, namedByLife } from './lifeEvents';
 import { foldPlayerNews } from './news';
 import { ESTATE_FOR_AN_HEIR, isKin } from './people';
 import { rolesOf } from './roles';
@@ -154,6 +155,7 @@ function namedPeople(w: World): Set<Id> {
   }
   for (const { sellerId } of Object.values(w.player?.offers ?? {})) name(sellerId);
   for (const { buyerId } of Object.values(w.player?.bids ?? {})) name(buyerId);
+  for (const id of namedByLife(w).people) named.add(id);
   return named;
 }
 
@@ -167,6 +169,7 @@ function forget(w: World, personId: Id): void {
   delete w.careers[personId];
   delete w.player?.met[personId];
   closeBondsOf(w, personId);
+  forgetLifeOf(w, personId);
   const family = w.families[familyId];
   if (family !== undefined && family.memberIds.includes(personId)) {
     family.memberIds = family.memberIds.filter((id) => id !== personId);
@@ -201,6 +204,7 @@ function namedCompanies(w: World): Set<Id> {
     for (const mentioned of [companyId, payload.acquirerId, payload.targetId]) name(mentioned);
   }
   for (const id of w.roundIds) name(w.rounds[id]!.companyId);
+  for (const id of namedByLife(w).companies) named.add(id);
   return named;
 }
 

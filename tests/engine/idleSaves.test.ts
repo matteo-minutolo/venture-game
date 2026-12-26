@@ -7,7 +7,7 @@ import { gunzipSync } from 'node:zlib';
 import { expect, it } from 'vitest';
 import { deserialize, serialize } from '../../src/engine/save';
 import { advanceDays } from '../../src/engine/tick';
-import { fingerprintOf10 } from './playOn';
+import { fingerprintOf10, fingerprintOf11 } from './playOn';
 
 const folder = new URL('../fixtures/', import.meta.url);
 const DAYS = 800;
@@ -29,16 +29,18 @@ const EXPECTED: readonly [name: string, fingerprint: string][] = [
   ['v8-presidente.vgsave', '59be31cb11de76dc1903a3120ba6ea2da7d5ca8239480f8ec229e696db435c76'],
   ['v9-77d8abf.vgsave', '4aeb26ceef89fba23d299eec87a9516329684a66cff2c1e57bb78e048517a0e2'],
 ];
+/** What the engine of version 11 (5ce8632) makes of its own, whose player has a character: relations and life count there, and still nothing is done by who does nothing. */
+const OF_11 = ['v11-5ce8632.vgsave', 'cb43358b8e0ca972c13985526e6862a08736ca8afd96e7c34fc12de752e1421b'] as const;
 
 it('is held to every save there is', () => {
   const names = readdirSync(folder).filter((name) => /^v\d+-/.test(name));
-  expect(EXPECTED.map(([name]) => name).sort()).toEqual(names.sort());
+  expect([...EXPECTED, OF_11].map(([name]) => name).sort()).toEqual(names.sort());
 });
 
-it.each(EXPECTED)('%s goes on as it did', (name, expected) => {
+it.each([...EXPECTED.map(([name, expected]) => [name, expected, fingerprintOf10] as const), [...OF_11, fingerprintOf11] as const])('%s goes on as it did', (name, expected, fingerprintOf) => {
   const w = deserialize(gunzipSync(readFileSync(new URL(name, folder))).toString('utf8'));
   advanceDays(w, DAYS / 2);
   const again = deserialize(serialize(w));
   advanceDays(again, DAYS / 2);
-  expect(fingerprintOf10(again)).toBe(expected);
+  expect(fingerprintOf(again)).toBe(expected);
 }, 60_000);

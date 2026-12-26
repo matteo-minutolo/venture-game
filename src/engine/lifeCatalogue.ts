@@ -4,9 +4,10 @@
  * whom and what it does is for the machinery (`lifeEvents.ts`), which reads nothing else.
  */
 import { z } from 'zod';
-import { DataPackError } from './datapack';
-import { ABILITIES } from './types';
-import type { Ability } from './types';
+import type { TraitDef } from './characterPack';
+import { DataPackError } from './packError';
+import { ABILITIES, GESTURE_KINDS, NOTE_KINDS } from './types';
+import type { Ability, Cents, GestureKind, NoteKind, TraitId } from './types';
 
 export type LifeTheme = 'friends' | 'work' | 'rivals' | 'teachers' | 'home' | 'money' | 'leisure';
 export const LIFE_THEMES: readonly LifeTheme[] = ['friends', 'work', 'rivals', 'teachers', 'home', 'money', 'leisure'];
@@ -47,14 +48,6 @@ export const LIFE_NEEDS: readonly LifeNeed[] = [
   'leads', 'team', 'post', 'noPost', 'livesSimply', 'rival', 'noMentor', 'noPupil', 'roomForTrait', 'tired', 'theyAreIdle', 'theyArePoorer', 'knownForYears', 'thirdPartner',
 ];
 
-/** The traits an option may ask for, by the ids of the catalogue of traits. */
-export const OPTION_TRAITS = [
-  'visionario', 'metodico', 'prudente', 'temerario', 'carismatico', 'schivo', 'studioso', 'istintivo', 'leale', 'spregiudicato',
-  'paziente', 'impaziente', 'generoso', 'avido', 'diplomatico', 'schietto', 'ambizioso', 'appagato', 'instancabile', 'conviviale',
-  'perfezionista', 'pragmatico', 'negoziatore', 'accomodante', 'accentratore', 'delegante', 'creativo', 'analitico',
-] as const;
-export type OptionTrait = (typeof OPTION_TRAITS)[number];
-
 /** A sum by how much it weighs on the player: a present; a holiday; what one thinks over for a week. */
 export type LifeSum = 'small' | 'medium' | 'large';
 
@@ -80,7 +73,7 @@ export type LifeEffect =
 
 export interface LifeOption {
   /** Seen only by a player with this trait. */
-  trait?: OptionTrait;
+  trait?: TraitId;
   /** The chance that it ends well, hidden; 1 for what can end in one way alone. */
   base: number;
   always: LifeEffect[];
@@ -148,7 +141,7 @@ const cardSchema: z.ZodType<LifeCardDef> = z.strictObject({
   needs: z.array(z.enum(LIFE_NEEDS)),
   weight: z.number().positive(),
   options: z.array(z.strictObject({
-    trait: z.enum(OPTION_TRAITS).optional(),
+    trait: text.optional(),
     base: z.number().gt(0).max(1),
     always: z.array(effect),
     good: z.array(effect),
@@ -214,15 +207,34 @@ export const hasCompany = (def: Pick<LifeCardDef, 'who' | 'needs'>): boolean => 
 const issuesOf = (what: string, error: z.ZodError | undefined): string[] =>
   (error?.issues ?? []).map(({ path, message }) => `${what}.${path.join('.') || '(root)'}: ${message}`);
 
-/** Validates the cards of a pack; throws `DataPackError` listing every problem. */
+/** The cards one by one; what they say of each other and of the rest of the pack is for `lifeProblems`. */
+export const lifeCardsSchema = z.array(cardSchema);
+
+const problemsOfAll = (cards: readonly LifeCardDef[]): string[] => cards.flatMap((def, i) => [
+  ...problemsOf(def).map((problem) => `lifeEvents.${def.id}.${problem}`),
+  ...(cards.findIndex(({ id }) => id === def.id) !== i ? [`lifeEvents.${def.id}: two cards have the same id`] : []),
+]);
+
+/** What in the cards of a pack would not be true, or asks for what the pack does not have. */
+export function lifeProblems({ lifeEvents, traits, params: { bonds: { ties } } }: {
+  lifeEvents: readonly LifeCardDef[]; traits: readonly TraitDef[]; params: { bonds: BondParams };
+}): string[] {
+  const isThere = (id: TraitId, fromLife: boolean) => traits.some((def) => def.id === id && (def.opposite === null) === fromLife);
+  return [
+    ...problemsOfAll(lifeEvents),
+    ...lifeEvents.flatMap(({ id, options }) => options.flatMap((option, i) => [
+      ...(option.trait !== undefined && !isThere(option.trait, false) ? [`lifeEvents.${id}.options.${i}: asks for a trait nobody has`] : []),
+      ...effectsOf(option).flatMap((e) => (e.k === 'trait' && !isThere(e.trait, true) ? [`lifeEvents.${id}.options.${i}: gives a trait that life does not`] : [])),
+    ])),
+    ...(ties.friendFrom !== FRIEND_FROM || ties.rivalAt !== RIVAL_AT ? [`params.bonds.ties: the cards are written for friends from ${FRIEND_FROM} and rivals at ${RIVAL_AT}`] : []),
+  ];
+}
+
+/** Validates the cards of a pack alone; throws `DataPackError` listing every problem. */
 export function loadLifeCards(raw: unknown): LifeCardDef[] {
-  const result = z.array(cardSchema).safeParse(raw);
-  const problems = issuesOf('lifeEvents', result.error);
+  const result = lifeCardsSchema.safeParse(raw);
   const cards = result.data ?? [];
-  cards.forEach((def, i) => {
-    problems.push(...problemsOf(def).map((problem) => `lifeEvents.${def.id}.${problem}`));
-    if (cards.findIndex(({ id }) => id === def.id) !== i) problems.push(`lifeEvents.${def.id}: two cards have the same id`);
-  });
+  const problems = [...issuesOf('lifeEvents', result.error), ...problemsOfAll(cards)];
   if (problems.length > 0) throw new DataPackError(problems);
   return cards;
 }
@@ -270,3 +282,84 @@ export function loadLifeCardTexts(raw: unknown, cards: readonly LifeCardDef[]): 
   if (problems.length > 0) throw new DataPackError(problems);
   return texts;
 }
+
+/** The numbers of what people keep in mind of each other, and of what comes of it (see bonds.ts). */
+export interface BondParams {
+  /** What each kind of note counts for on the day, from -100 to 100; and in how many years it fades to nothing, in a straight line. */
+  weights: Record<NoteKind, number>;
+  years: Record<NoteKind, number>;
+  /** What the same kind from the same person counts the second time, as a part of the one before; and so on. */
+  again: number;
+  /** The most that two characters make people like each other, or not. */
+  affinity: number;
+  /** How many people at most keep the player in mind, and they them. */
+  people: number;
+  ties: {
+    friendFrom: number; friendYears: number; rivalAt: number;
+    /** What a mentor has to think of the player, and how many stars they are above them in what they teach; what is added to what the player learns there, as a part of it. */
+    mentorFrom: number; mentorStars: number; mentorHelp: number;
+    /** How many years younger a pupil is. */
+    pupilYears: number;
+  };
+  /** How much an opinion and awe count in `tiltOf`, together 1; and how many stars of fame above somebody give all of it. */
+  tilt: { opinion: number; awe: number; aweStars: number };
+  /**
+   * What a tilt of 1 moves, one entry for each place that reads it: the threshold of a vote and a judgment in stars; the premium of a
+   * seller; how far away people come from to work, and what they ask; offers and answers, in stars; the chance to join a round; that of resigning.
+   */
+  moves: { vote: number; judgment: number; premium: number; reach: number; pay: number; offers: number; rounds: number; resign: number };
+  gestures: {
+    aMonth: number;
+    /** Months before the same person may be asked again. */
+    restMonths: number;
+    /** Cost by way of life, points of attention, and for how many months. */
+    each: Record<GestureKind, { cost: [Cents, Cents, Cents]; attention: number; months: number }>;
+  };
+}
+
+/** How often life brings something, and what it costs (see lifeEvents.ts). */
+export interface LifeParams {
+  perYear: number;
+  /** Days between a card and the next, before the first of a game, and to answer. */
+  restDays: number;
+  firstDays: number;
+  answerDays: number;
+  /** Years before the same card may come again; and never twice about the same person. */
+  againYears: number;
+  /** A card that may cost money comes only to who has this many times as much. */
+  payTimes: number;
+  /** The part of the money the player had at hand when the card came, within limits. */
+  sums: Record<LifeSum, { part: number; least: Cents; most: Cents }>;
+}
+
+const fraction = z.number().min(0).max(1);
+const positive = z.number().positive();
+const whole = z.int().positive();
+const cents = z.int().nonnegative();
+const eachOf = <K extends string, T extends z.ZodType>(keys: readonly K[], of: T) => z.record(z.enum(keys), of);
+
+export const bondParamsSchema: z.ZodType<BondParams> = z.strictObject({
+  weights: eachOf(NOTE_KINDS, z.int().min(-100).max(100)),
+  years: eachOf(NOTE_KINDS, positive),
+  again: fraction,
+  affinity: z.int().min(0).max(100),
+  people: whole,
+  ties: z.strictObject({
+    friendFrom: z.int().min(1).max(100), friendYears: z.number().nonnegative(), rivalAt: z.int().min(-100).max(-1),
+    mentorFrom: z.int().min(0).max(100), mentorStars: positive, mentorHelp: fraction, pupilYears: whole,
+  }),
+  tilt: z.strictObject({ opinion: fraction, awe: fraction, aweStars: positive }).refine(({ opinion, awe }) => Math.abs(opinion + awe - 1) < 1e-9, { error: 'do not add up to 1' }),
+  moves: z.strictObject({ vote: fraction, judgment: positive, premium: fraction, reach: fraction, pay: fraction, offers: positive, rounds: fraction, resign: fraction }),
+  gestures: z.strictObject({
+    aMonth: whole, restMonths: whole,
+    each: eachOf(GESTURE_KINDS, z.strictObject({ cost: z.tuple([cents, cents, cents]), attention: z.int().nonnegative(), months: whole })),
+  }),
+});
+
+const sumSchema = z.strictObject({ part: fraction, least: cents, most: cents }).refine(({ least, most }) => least <= most, { error: 'the least is above the most' });
+export const lifeParamsSchema: z.ZodType<LifeParams> = z.strictObject({
+  perYear: z.number().min(0).max(12), restDays: whole, firstDays: cents, answerDays: whole, againYears: positive, payTimes: positive,
+  sums: z.strictObject({ small: sumSchema, medium: sumSchema, large: sumSchema })
+    .refine(({ small, medium, large }) => small.part <= medium.part && medium.part <= large.part && small.least <= medium.least && medium.least <= large.least
+      && small.most <= medium.most && medium.most <= large.most, { error: 'a larger sum is smaller' }),
+});

@@ -18,6 +18,7 @@ import type {
   StudyView,
 } from '../viewTypes';
 import { REMINDER_DAYS, stateOf, tradesLeftView } from './common';
+import { busyViews, loanViews } from './life';
 
 /** Fame goes from one star to five. */
 const STARS_OF_FAME = 4;
@@ -143,6 +144,8 @@ export function careerView(w: World, obs: Id): CareerView | null {
     offeredNoLead: !hasWorked(w),
     applications: applicationViews(w, obs, state),
     salaryM: incomeM(w, obs),
+    loans: loanViews(w, obs),
+    busy: busyViews(w, obs),
     warnings: [
       ...(me.attention > me.attentionLimit ? ['overloaded' as const] : []),
       ...(offers.some(({ daysLeft }) => daysLeft <= REMINDER_DAYS) ? ['offerExpiring' as const] : []),

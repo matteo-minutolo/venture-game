@@ -22,6 +22,8 @@ const within = (amount: number) => (amount % ROUND) + 0;
 export type Reason =
   | 'revenue' | 'costs' | 'investment' | 'refund' | 'purchase' | 'dividend' | 'tax' | 'living'
   | 'salary' | 'acquisition' | 'liquidation' | 'fundInflow' | 'fundDistribution' | 'inheritance'
+  /** What a choice of the player's life costs, and money lent, both ways. */
+  | 'life' | 'loan'
   | 'seed';
 
 /** `_reason` documents the movement at the call site; it is not stored. */

@@ -10,25 +10,32 @@ import { issueShares } from '../../src/engine/captable';
 import { setExtra } from '../../src/engine/columns';
 import { loadDataPack } from '../../src/engine/datapack';
 import { openMotion } from '../../src/engine/governance';
+import { tidyMemory } from '../../src/engine/memory';
 import { appointCeo } from '../../src/engine/team';
-import { advanceDay } from '../../src/engine/tick';
+import { advanceDay, buryDead } from '../../src/engine/tick';
 import type { World } from '../../src/engine/types';
 import type {
-  CandidateView, CareerView, CharacterView, CompanyView, CourseOffer, DecisionsView, FacesView, FoundingView, LeaderView, MarksView, MoneyMonthsView, OpenPostView, PersonView,
+  CandidateView, CareerView, CharacterView, CompanyView, CourseOffer, DecisionsView, FacesView, FoundingView, LeaderView, MarksView, MoneyMonthsView, NewsView, OpenPostView, PeopleView, PersonView,
 } from '../../src/engine/viewTypes';
 import { newWorkId } from '../../src/engine/workIds';
 import { createWorld } from '../../src/engine/worldgen';
+import { note, setTie } from '../../src/engine/bonds';
+import { it as words } from '../../src/i18n/it';
+import { lifeCardText, lifeNewsText } from '../../src/i18n/lifeEvents';
+import { gestures, reasonText, tieText } from '../../src/i18n/relations';
 import { createSimHandler } from '../../src/worker/handler';
 import { FAMILIES, previewOf, problemsOf } from '../../src/worker/starts';
-import { addCharacter, addFounded, asBeforeCharacters, smallWorld, withPlayer } from '../engine/helpers';
+import { addCharacter, addFounded, addLife, asBeforeCharacters, mkPerson, smallWorld, withPlayer } from '../engine/helpers';
 import { CANDIDATES, CAREER } from './samples/career';
 import { COMPANY_BLOCKED, COMPANY_FROM_INSIDE } from './samples/company';
 import { COMPANY_FOUNDED, MARKS_WITH_LOGOS } from './samples/founded';
 import { FOUNDING, LEADERS, moneyMonths } from './samples/founding';
 import { CAREER_WITH_OFFERS, OPEN_POSTS, POST_PREVIEW } from './samples/jobs';
 import { COMPANY_ANSWERING } from './samples/mandate';
+import { CAREER_WITH_LOANS, LIFE_CARD, LIFE_CARD_LATE, LIFE_NEWS, TIE_NEWS } from './samples/life';
 import { ITEM_FOR_CHAIR } from './samples/motion';
 import { FACES, PERSON } from './samples/person';
+import { GESTURES, OPINION, OPINION_AGAINST, PEOPLE, PERSON_WHO_THINKS } from './samples/relations';
 import { PREVIEW, PROBLEMS, SETUP } from './samples/creation';
 import { CHALLENGE, SETBACK_LATE } from './samples/setbacks';
 import { CAREER_STUDYING, COURSES } from './samples/study';
@@ -255,5 +262,54 @@ describe('the samples of the interface are like the answers of the game', () => 
     expect(PREVIEW).toMatchObject({ cash: FAMILIES.business.cash, fameStars: FAMILIES.business.fameStars, contacts: FAMILIES.business.contacts });
     expect(problemsOf(SETUP)).toEqual([]);
     expect(new Set(PROBLEMS.map(({ why }) => why)).size).toBe(PROBLEMS.length);
+  });
+
+  it('what happens in the life of the player, whom it is about, the money lent and the time it takes', () => {
+    const w = withPlayer('medium', { world: smallWorld(5, 0.05) });
+    const { friend } = addLife(w);
+    const { ask } = asking(w);
+    const { life } = ask<DecisionsView>('decisions');
+    expect(life).toHaveLength(1);
+    for (const sample of [LIFE_CARD, LIFE_CARD_LATE]) {
+      expect(differences(sample, life[0])).toEqual([]);
+      const { options } = lifeCardText(sample.defId, { person: sample.person, company: null })!;
+      for (const { option } of sample.options) expect(options[option]!.label).not.toMatch(/[{}]/);
+    }
+    const career = ask<CareerView>('career');
+    expect(differences(CAREER_WITH_LOANS, career)).toEqual([]);
+    expect([career.loans.length, career.busy.length]).toEqual([1, 1]);
+    w.persons[friend]!.deathDay = w.day;
+    buryDead(w, friend);
+    tidyMemory(w);
+    const { rows } = asking(w).ask<{ rows: NewsView[] }>('news', 0, 20, true, ['loanEnded', 'lifeClosed', 'tieChanged']);
+    expect(rows).toHaveLength(3);
+    for (const row of rows) expect(differences(LIFE_NEWS[3], row)).toEqual([]);
+    for (const row of [...rows, ...LIFE_NEWS, ...TIE_NEWS]) {
+      const text = row.kind === 'tieChanged' ? tieText(row) : lifeNewsText(row);
+      expect(text, JSON.stringify(row.data)).toMatch(/^[A-ZÈ][^{}]*[.…]$/);
+    }
+  });
+
+  it('what somebody thinks of the player, and what may be asked of them', () => {
+    const w = withPlayer('medium', { world: smallWorld(5, 0.05) });
+    const { friend } = addLife(w);
+    const { ask } = asking(w);
+    const person = ask<PersonView>('person', friend);
+    expect(person.opinion).not.toBeNull();
+    expect(person.owes).toHaveLength(1);
+    expect(differences({ ...PERSON_WHO_THINKS, family: null }, { ...person, family: null })).toEqual([]);
+    expect(differences(PEOPLE, ask<PeopleView>('people', 'all', 'opinion', 0, 20))).toEqual([]);
+    for (const { value, reasons } of [OPINION, OPINION_AGAINST]) {
+      expect(reasons.reduce((sum, reason) => sum + reason.value, 0)).toBe(value);
+      for (const reason of reasons) expect(reasonText(reason, () => null)).toMatch(/^[A-Z][^{}]*[^.]$/);
+    }
+    for (const { how, block } of GESTURES) {
+      expect(gestures[how]).toBeTruthy();
+      if (block !== null) expect(words.errors[block]).toBeTruthy();
+    }
+    const { id } = mkPerson(w);
+    setTie(w, id, 'mentor', 'card', 'finance');
+    note(w, id, w.playerId!, 'timeTogether');
+    expect(asking(w).ask<PersonView>('person', id).opinion!.tie).toMatchObject({ tie: 'mentor', teaches: 'finance' });
   });
 });

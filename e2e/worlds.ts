@@ -10,6 +10,7 @@ import {
 import { dayFromIso } from '../src/engine/calendar';
 import { ABILITIES, COURSES } from '../src/engine/types';
 import { EXEC_AREAS } from '../src/engine/pay';
+import { discover } from '../src/engine/traits';
 import { newWorkId } from '../src/engine/workIds';
 import { onPlayerPurchase } from '../src/engine/playerBooks';
 import { appointCeo, vacate } from '../src/engine/team';
@@ -139,6 +140,11 @@ function leading(): { w: World; player: Id; c: Company } {
 /** The most the player thinks a share is worth. */
 const highPrice = (w: World, player: Id, c: Company) =>
   Math.round(companyView(w, player, c.id).row!.valuation.high / c.sharesOutstanding);
+
+function knowing(w: World): World {
+  for (const id of Object.keys(w.persons)) discover(w, Number(id), 2);
+  return w;
+}
 
 export const WORLDS: Record<string, () => World> = {
   /** A tenth of the usual companies, for what depends on saving and not on the world. */
@@ -443,6 +449,24 @@ export const WORLDS: Record<string, () => World> = {
     const { w, c } = leading();
     const area = EXEC_AREAS.find((one) => c.execs[one] !== null);
     if (area !== undefined && EXEC_AREAS.every((one) => c.execs[one] !== null)) vacate(w, c, area, 'resigned');
+    return w;
+  },
+
+  /** The same, and the player has come to know two traits of everybody. */
+  acquainted() {
+    return knowing(WORLDS.leading!());
+  },
+  /** The same at the head of a board. */
+  acquaintedChair() {
+    return knowing(WORLDS.chair!());
+  },
+
+  /** At the head for more than a year of a company that has no money left: it fails in the months to come. */
+  sinking() {
+    const { w, player, c } = leading();
+    c.ceoSinceDay = w.day - 400;
+    for (const role of w.roles[player]!) if (role.kind === 'ceo') role.sinceDay = c.ceoSinceDay;
+    transfer(w, c.id, WORLD, balance(w, c.id) + 50_000_000_00, 'costs');
     return w;
   },
 

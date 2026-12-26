@@ -50,7 +50,7 @@ export const personCard = {
     forYou: 'Per te',
     unknown: 'Non lo conosci ancora abbastanza: il carattere di una persona si scopre frequentandola.',
     more: 'C’è altro da scoprire: il carattere di una persona si conosce frequentandola.',
-    how: 'Un tratto si scopre lavorando un anno nella stessa azienda o nello stesso consiglio. Di chi è famoso il primo lo conoscono tutti.',
+    how: 'Di chi lavora con te o siede nel tuo stesso consiglio scopri subito un tratto, e poi uno in più ogni anno. Di chi è famoso il primo lo conoscono tutti.',
     /** In a game begun before traits. */
     oldGame: 'In questa partita il carattere conta solo in ciò che riguarda te e le aziende che guidi. Non cambia quello che le persone sanno fare.',
     none: 'Non hai ancora scelto il tuo carattere.',

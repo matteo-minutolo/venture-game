@@ -82,6 +82,10 @@ test('real names: load the file, play with it, save, come back, take the file aw
   await shot(page, 'azienda');
   await page.getByRole('link', { name: 'Quixo13 Brambazza13' }).first().click();
   await expect(page.getByTestId('real-person')).toBeVisible();
+  // The game invents neither a face nor a character for who has the name of a real person.
+  await expect(page.locator('.portrait-page')).toHaveText('QB');
+  await expect(page.locator('.portrait-page svg')).toHaveCount(0);
+  await expect(page.getByTestId('person-traits')).toHaveCount(0);
   await shot(page, 'persona');
   await page.getByRole('link', { name: 'Notizie' }).click();
   await expect(page.getByTestId('news-item').first()).toBeVisible();

@@ -65,15 +65,23 @@ const COLUMNS: Column<Row, never>[] = [
 ];
 
 const GROUPS = Object.keys(groups) as PeopleGroup[];
-const SORTS = (Object.keys(t.sorts) as PeopleSort[]).map((value) => ({ value, label: t.sorts[value] }));
+const SORTS = Object.keys(t.sorts) as PeopleSort[];
+/** Where nobody has an opinion yet, only what there is to tell. */
+const PLAIN = {
+  columns: COLUMNS.filter(({ id }) => id === 'person' || id === 'met'),
+  groups: GROUPS.filter((group) => group !== 'friends' && group !== 'rivals' && group !== 'mentors'),
+  sorts: SORTS.filter((sort) => sort !== 'opinion'),
+};
 
 export function People() {
-  const { group, sort, scroll } = useStore((s) => s.people);
+  const { group, sort: chosen, scroll } = useStore((s) => s.people);
   const setPeople = useStore((s) => s.setPeople);
   const go = useStore((s) => s.go);
   const [first, setFirst] = useState(0);
   const counts = useSimQuery<PeopleView>('people', 'all', 'name', 0, 0).answer?.value?.counts;
   const choose = useSimQuery<CharacterView | null>('character').answer?.value?.choose ?? null;
+  const isPlain = choose !== null;
+  const sort = isPlain && chosen === 'opinion' ? 'name' : chosen;
   const rows = useSimRows<Row>('people', [group, sort], [], first);
   return (
     <section className="screen">
@@ -82,7 +90,7 @@ export function People() {
         <p className="quiet">{t.lead}</p>
       </header>
       {choose !== null && (
-        <div className="can-choose" data-testid="people-choose">
+        <div className="can-choose people-choose" data-testid="people-choose">
           <p>{t.choose}</p>
           <Link to="character" className="control">{personCard.choose.toCharacter}</Link>
         </div>
@@ -92,15 +100,15 @@ export function People() {
           <Segmented
             label={t.group} value={group} onChange={(value) => setPeople({ group: value })}
             // An empty group is still told, for what makes one is worth knowing.
-            options={GROUPS.map((value) => ({ value, label: `${groups[value]} ${fmtNumber(counts[value])}` }))}
+            options={(isPlain ? PLAIN.groups : GROUPS).map((value) => ({ value, label: `${groups[value]} ${fmtNumber(counts[value])}` }))}
           />
-          <Segmented label={t.sort} value={sort} onChange={(value) => setPeople({ sort: value })} options={SORTS} />
+          <Segmented label={t.sort} value={sort} onChange={(value) => setPeople({ sort: value })} options={(isPlain ? PLAIN.sorts : SORTS).map((value) => ({ value, label: t.sorts[value] }))} />
         </div>
       )}
       {rows.total === 0 && <p className="empty">{t.empty[group]}</p>}
       {rows.total !== null && rows.total > 0 && (
         <DataTable
-          label={t.title} columns={COLUMNS} total={rows.total} rowAt={rows.at} layout="tall" rowTestId="known-person"
+          label={t.title} columns={isPlain ? PLAIN.columns : COLUMNS} total={rows.total} rowAt={rows.at} layout="tall" rowTestId="known-person"
           onOpen={({ person }) => go('person', { personId: person.id })}
           onScrollTo={setFirst} rowsKey={`${group} ${sort}`} scroll={scroll} onLeave={(left) => setPeople({ scroll: left })}
         />

@@ -234,5 +234,9 @@ describe('the page of whom the player knows', () => {
     FakeWorker.answers.character = character({ choose: { least: 2, most: 3 } as never });
     await play('people');
     expect(within(screen.getByTestId('people-choose')).getByRole('link').getAttribute('href')).toBe('#/personaggio');
+    // Nothing that would be empty until then.
+    expect(screen.getAllByRole('columnheader').map((one) => one.textContent)).toEqual(['Persona', 'Vi conoscete dal']);
+    expect(screen.queryByRole('button', { name: /^(Amici|Rivali|Mentore|Chi pensa)/ })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Nome' }).getAttribute('aria-pressed')).toBe('true');
   });
 });

@@ -2,13 +2,14 @@
  * What a save may hold that would show only while playing, or not at all: numbers that are not, words
  * nobody knows, lists that are none. `checkInvariants` then judges a world of the right shape.
  */
+import { MOST_NOTES, MOST_WEIGHT, NOTE_KINDS } from './bonds';
 import { ymd } from './calendar';
 import { EFFECT_BOUNDS } from './datapack';
 import type { AbilityParams } from './datapack';
 import { THRESHOLDS } from './governance';
 import { identityProblems } from './identities';
 import { REST_DAYS } from './jobs';
-import { ABILITIES, SCHOOL_LEVELS } from './types';
+import { ABILITIES, FAMILY_KINDS, SCHOOL_LEVELS, TIES } from './types';
 import type { LeaveHow, Motion, RefusalWhy, RoleKind, VoidWhy, World } from './types';
 
 export const isRecord = (x: unknown): x is Record<string, unknown> =>
@@ -332,6 +333,101 @@ function abilityDamage(what: string, person: Record<string, unknown>, { success 
   }
 }
 
+/** The longest that any month is. */
+const MONTH_DAYS = 31;
+
+/** What makes a person themself, for the few who have it written down. Not the look: see `deserialize`. */
+function characterDamage(what: string, person: Record<string, unknown>, w: World, problems: string[]): void {
+  const { traits, kin, origin, study, studied } = person;
+  const { creation, traits: { gainsMost }, study: { courses, parts } } = w.pack.params;
+  if (traits !== undefined) {
+    const defs = Array.isArray(traits) ? traits.map((id: unknown) => w.pack.traits.find((def) => def.id === id)) : [];
+    if (!Array.isArray(traits)) problems.push(`${what}.traits: not a list`);
+    else if (traits.length > creation.traits[1] + gainsMost) problems.push(`${what}.traits: more than anybody has`);
+    if (defs.includes(undefined)) problems.push(`${what}.traits: no such trait`);
+    if (new Set(defs).size < defs.length) problems.push(`${what}.traits: one is there twice`);
+    if (defs.some((def) => def?.opposite && defs.some((other) => other?.id === def.opposite))) problems.push(`${what}.traits: opposites`);
+  }
+  if (kin !== undefined) {
+    for (const [list, most] of [['parents', 2], ['partners', Infinity], ['children', Infinity]] as const) {
+      const ids = isRecord(kin) ? kin[list] : undefined;
+      const areOthers = Array.isArray(ids) && ids.length <= most && new Set(ids).size === ids.length
+        && ids.every((id) => Number.isSafeInteger(id) && id !== person.id);
+      if (!areOthers) problems.push(`${what}.kin.${list}: not a list of others`);
+    }
+  }
+  if (origin !== undefined) {
+    const { family, trade, place, points } = isRecord(origin) ? origin : {};
+    if (!(FAMILY_KINDS as readonly unknown[]).includes(family)) problems.push(`${what}.origin.family: no such family`);
+    if (trade !== null && !(ABILITIES as readonly unknown[]).includes(trade)) problems.push(`${what}.origin.trade: neither null nor an ability`);
+    if (!Number.isSafeInteger(place) || creation.places[place as number] === undefined) problems.push(`${what}.origin.place: no such place`);
+    if (!Number.isFinite(points)) problems.push(`${what}.origin.points: not a number`);
+  }
+  /** Of a course, and what it is about: returns how long it lasts. */
+  const courseDamage = (where: string, one: Record<string, unknown>): number => {
+    const course = courses.find(({ id }) => id === one.courseId);
+    if (course === undefined) problems.push(`${where}.courseId: no such course`);
+    const about = course?.teaches === 'sector' ? [null, 'a sector'] : ['an ability', null];
+    if ((one.ability === null) !== (about[0] === null) || (one.sectorId === null) !== (about[1] === null)) problems.push(`${where}: of neither one ability nor one sector, as the course asks`);
+    if (one.ability !== null && !(ABILITIES as readonly unknown[]).includes(one.ability)) problems.push(`${where}.ability: no such ability`);
+    if (one.sectorId !== null && !w.pack.sectors.some(({ id }) => id === one.sectorId)) problems.push(`${where}.sectorId: no such sector`);
+    return (course?.months ?? 0) * MONTH_DAYS;
+  };
+  if (study !== undefined) {
+    const one = isRecord(study) ? study : {};
+    const days = courseDamage(`${what}.study`, one);
+    if (!isPastDay(one.from, w.day)) problems.push(`${what}.study.from: not a day up to today`);
+    if (!Number.isSafeInteger(one.until) || (one.until as number) < w.day || (one.until as number) > (one.from as number) + days) {
+      problems.push(`${what}.study.until: not a day from today to the end of the course`);
+    }
+  }
+  if (studied === undefined) return;
+  if (!Array.isArray(studied)) {
+    problems.push(`${what}.studied: not a list`);
+    return;
+  }
+  // The same course about the same thing only as many times as it teaches something.
+  if (studied.length > parts.length * courses.length * Math.max(ABILITIES.length, w.pack.sectors.length)) problems.push(`${what}.studied: more than there is to learn`);
+  studied.forEach((done: unknown, i) => {
+    const one = isRecord(done) ? done : {};
+    courseDamage(`${what}.studied.${i}`, one);
+    if (!isPastDay(one.day, w.day)) problems.push(`${what}.studied.${i}.day: not a day up to today`);
+  });
+}
+
+/** What people keep in mind of each other, and how many traits of others the player has discovered. That they are alive is for `checkBonds`. */
+function bondDamage(w: World, problems: string[]): void {
+  for (const [key, bonds] of Object.entries<unknown>(w.bonds)) {
+    if (!Array.isArray(bonds)) {
+      problems.push(`bonds.${key}: not a list`);
+      continue;
+    }
+    bonds.forEach((bond: unknown, i) => {
+      const what = `bonds.${key}.${i}`;
+      const { to, since, tie, tieSince, notes } = isRecord(bond) ? bond : {};
+      if (!Number.isSafeInteger(to)) problems.push(`${what}.to: not a person`);
+      if (!isPastDay(since, w.day)) problems.push(`${what}.since: not a day up to today`);
+      if (tie === undefined ? tieSince !== undefined : !(TIES as readonly unknown[]).includes(tie) || !isPastDay(tieSince, w.day)) problems.push(`${what}.tie: not a tie with its day`);
+      if (!Array.isArray(notes) || notes.length > MOST_NOTES) problems.push(`${what}.notes: not a list of as many as are kept`);
+      else {
+        notes.forEach((entry: unknown, n) => {
+          const [kind, day, weight, companyId] = Array.isArray(entry) && entry.length === 4 ? entry as unknown[] : [];
+          const isSound = (NOTE_KINDS as unknown[]).includes(kind) && isPastDay(day, w.day) && Number.isSafeInteger(weight) && Math.abs(weight as number) <= MOST_WEIGHT
+            && (companyId === null || Number.isSafeInteger(companyId));
+          if (!isSound) problems.push(`${what}.notes.${n}: not a note`);
+        });
+      }
+    });
+  }
+  if (w.player === null) return;
+  const { knownTraits }: { knownTraits?: unknown } = w.player;
+  if (!isRecord(knownTraits)) problems.push('player.knownTraits: not a record');
+  const most = w.pack.params.creation.traits[1] + w.pack.params.traits.gainsMost;
+  for (const [key, n] of Object.entries(isRecord(knownTraits) ? knownTraits : {})) {
+    if (!Number.isSafeInteger(n) || (n as number) < 1 || (n as number) > most) problems.push(`player.knownTraits.${key}: not a number of traits`);
+  }
+}
+
 /**
  * Damage inside the fields that `checkInvariants` does not look for, and that
  * would otherwise show only while playing, or not at all. `raw` has the shape of
@@ -387,6 +483,7 @@ export function damageIn(w: World): string[] {
   for (const [key, posts] of Object.entries<unknown>(w.careers)) postsDamage(`careers.${key}`, posts, w.day, problems, numbers);
   workDamage(w, problems, numbers);
   foundingDamage(w, problems);
+  bondDamage(w, problems);
   for (const list of ['met', 'everHeld', 'received'] as const) {
     if (w.player === null) continue;
     if (!isRecord(w.player[list])) problems.push(`player.${list}: not a record`);
@@ -419,6 +516,7 @@ export function damageIn(w: World): string[] {
     if (!isRecord(person)) continue;
     const { deathDay } = person;
     abilityDamage(`persons.${key}`, person, w.pack.params.abilities, problems);
+    characterDamage(`persons.${key}`, person, w, problems);
     // Not in what has been read, where it would be null: the dead would be alive again.
     if (typeof deathDay === 'number' && !Number.isFinite(deathDay)) problems.push(`persons.${key}.deathDay: not a day`);
   }

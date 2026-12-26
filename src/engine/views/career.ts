@@ -9,11 +9,13 @@ import { EXEC_AREAS, salaryFor } from '../pay';
 import { age } from '../people';
 import { taxOn } from '../playerBooks';
 import { attentionCost, focusOf, rolesOf, seatOf } from '../roles';
+import { studyOf } from '../study';
 import { candidatesFor, postsToFill } from '../team';
-import { fameRankingView, heldSince, mainPostOf, personRef, personView } from '../teamViews';
+import { fameRankingView, heldSince, mainPostOf, personRef, personFacts, traitsKnown } from '../teamViews';
 import type { Cents, Company, ErrorCode, ExecArea, Id, PlayerState, PostRef, Role, World } from '../types';
 import type {
   ApplicationView, CandidateView, CareerView, JobOfferView, JobPreviewView, OpenPostFilter, OpenPostView, PostPreviewView, ResignView,
+  StudyView,
 } from '../viewTypes';
 import { REMINDER_DAYS, stateOf, tradesLeftView } from './common';
 
@@ -90,6 +92,13 @@ function applicationViews(w: World, obs: Id, state: PlayerState): ApplicationVie
     });
 }
 
+function studyView(w: World, obs: Id): StudyView | null {
+  const study = studyOf(w, obs);
+  if (study === null) return null;
+  const { courseId, ability, sectorId, from, until, attention, cost } = study;
+  return { courseId, ability, sectorId, fromIso: isoFromDay(from), untilIso: isoFromDay(until), attention, cost };
+}
+
 /**
  * The posts of the player, what they take, what the player can do and how well known they are,
  * today and year by year. Their own abilities are theirs to know; how far they may go is an
@@ -97,7 +106,7 @@ function applicationViews(w: World, obs: Id, state: PlayerState): ApplicationVie
  */
 export function careerView(w: World, obs: Id): CareerView | null {
   const state = stateOf(w, obs);
-  const me = state === null ? null : personView(w, obs, obs);
+  const me = state === null ? null : personFacts(w, obs, obs);
   if (state === null || me === null) return null;
   const ranking = fameRankingView(w, obs, 0);
   const offers = offerViews(w, obs, state);
@@ -121,6 +130,7 @@ export function careerView(w: World, obs: Id): CareerView | null {
       .filter(({ personId }) => personId === obs)
       .map(({ day, fame, abilities }) => ({ dateIso: isoFromDay(day), fameStars: fameStars(fame), abilities: abilities.map(fameStars) })),
     schooling: me.schooling,
+    study: studyView(w, obs),
     pastPosts: me.pastRoles,
     offers,
     ledOnlyNewborn: hasLedOnlyNewborn(w, obs),
@@ -217,6 +227,7 @@ export function candidatesView(w: World, obs: Id, companyId: Id, post: Post): Ca
       ability: abilityView(w, obs, id, post === 'director' ? 'lead' : abilityFor(post)),
       payM: post === 'director' ? 0 : salaryFor(w, c, id, post),
       post: now,
+      ...traitsKnown(w, obs, id),
     }];
   });
 }

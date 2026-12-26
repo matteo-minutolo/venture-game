@@ -135,6 +135,8 @@ const newsTag: Record<NewsKind, string> = {
   purchaseEnded: 'Acquisizione',
   setbackOpened: 'Imprevisto',
   setbackSettled: 'Imprevisto',
+  courseEnded: 'Studi',
+  traitGained: 'Carattere',
 };
 
 /** `withAmount` is used only when the amount is known. */
@@ -200,6 +202,8 @@ const newsText: Record<NewsKind, { plain: string; withAmount?: string }> = {
   purchaseEnded: { plain: '{company} ha chiuso la trattativa per comprare {target}.' },
   setbackOpened: { plain: 'Un imprevisto in {company}.' },
   setbackSettled: { plain: 'Si chiude un imprevisto in {company}.' },
+  courseEnded: { plain: 'Non segui più il tuo corso.' },
+  traitGained: { plain: 'Quello che hai vissuto ti ha cambiato il carattere.' },
 };
 
 const column: Record<Exclude<CompanySort['by'], 'myStake'>, string> = {
@@ -457,6 +461,11 @@ const errors: Record<
     'Non c’è più spazio nel browser e la partita non è stata salvata. I salvataggi precedenti sono intatti. Elimina qualche vecchio salvataggio, oppure esporta la partita in un file.',
   storageUnavailable:
     'In questo browser i salvataggi non sono disponibili: succede, per esempio, nella navigazione privata. Puoi giocare, ma prima di chiudere la pagina esporta la partita in un file.',
+  invalidCharacter: 'Questo carattere non va bene: scegli da due a quattro tratti, mai due opposti.',
+  alreadyChosen: 'Hai già scelto il tuo carattere: non si cambia.',
+  alreadyStudying: 'Segui già un corso: finiscilo o lascialo, poi ne scegli un altro.',
+  nothingToLearn: 'Hai già seguito questo corso tutte le volte che serviva: non ti insegnerebbe più niente.',
+  levelReached: 'Hai già un titolo di studio così alto: questo corso non ti serve.',
   tooManyGames: 'Hai già 10 partite, il massimo. Elimina una partita per fare posto a un’altra.',
   openElsewhere: 'Questa partita è già aperta in un’altra scheda. Continua da lì, oppure chiudi quella scheda e riprova.',
 };

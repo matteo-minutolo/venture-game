@@ -1,8 +1,8 @@
 import { memo, useEffect, useReducer, useRef } from 'react';
 import { companyLogo, knownLogo } from '../../../logos/v2/generate';
 import { LayeredMark, Picture, pictureOf } from './LayeredMark';
-import { hasTime, now, soonSeen } from './slices';
-import { useStill } from './stillness';
+import { hasTime, now, soonSeen } from '../../slices';
+import { useStill } from '../../stillness';
 
 interface Props {
   /** The seed of the world. */

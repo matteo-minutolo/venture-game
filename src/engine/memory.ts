@@ -5,6 +5,7 @@
  * whoever is still named by something the player can read, for as long as it is named.
  * Runs each 1 January, and draws nothing at random.
  */
+import { closeBondsOf } from './bonds';
 import { meetThoseOf, mostImportant, postOf } from './careers';
 import { companiesOf, stake } from './captable';
 import { tidyIdentities } from './identities';
@@ -61,11 +62,13 @@ function postsUntilToday(w: World, personId: Id): PastPost[] {
 
 /** Writes the short record of somebody who has died; to be called while they still hold what they held. */
 export function rememberDeath(w: World, personId: Id, wealth: Wealth, why: Why[], posts = postsUntilToday(w, personId)): Past {
-  const { id, firstName, lastName, sex, birthDay, deathDay, familyId, repIndustry } = w.persons[personId]!;
+  const { id, firstName, lastName, sex, birthDay, deathDay, familyId, repIndustry, look, kin } = w.persons[personId]!;
   if (deathDay === null) throw new Error(`person ${personId} is alive`);
   const past: Past = {
-    id, firstName, lastName, sex, birthDay, deathDay, familyId, parentIds: [], spouseIds: [], childIds: [],
+    id, firstName, lastName, sex, birthDay, deathDay, familyId,
+    parentIds: [...(kin?.parents ?? [])], spouseIds: [...(kin?.partners ?? [])], childIds: [...(kin?.children ?? [])],
     posts: mostImportant(posts), wealth, fame: Math.round(repIndustry * 100) / 100, why,
+    ...(look !== undefined && { look }),
   };
   w.past[id] = past;
   return past;
@@ -149,6 +152,7 @@ function forget(w: World, personId: Id): void {
   delete w.persons[personId];
   delete w.careers[personId];
   delete w.player?.met[personId];
+  closeBondsOf(w, personId);
   const family = w.families[familyId];
   if (family !== undefined && family.memberIds.includes(personId)) {
     family.memberIds = family.memberIds.filter((id) => id !== personId);

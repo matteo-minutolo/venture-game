@@ -6,7 +6,7 @@ import { teamCounts } from '../teamViews';
 import type { Estimate, Id, World } from '../types';
 import { companiesById } from '../util';
 import type { IdentitiesView, RankingView, RulesView, SectorView } from '../viewTypes';
-import { publicValue } from './common';
+import { publicValue, waitingCash } from './common';
 
 /** How every sector is going, in the order of the pack; none in games without cycles. */
 export function sectorsView(w: World): SectorView[] {
@@ -45,12 +45,13 @@ function rankedPersons(w: World): Ranked[] {
     }
     return value;
   };
+  const waiting = waitingCash(w);
   return Object.values(w.persons)
     .filter((p) => p.deathDay === null)
     .map((p) => ({
       id: p.id,
       name: `${p.firstName} ${p.lastName}`,
-      ...publicNetWorth(w, p.id, valueOf),
+      ...publicNetWorth(w, p.id, valueOf, waiting(p.id)),
     }));
 }
 
@@ -76,7 +77,7 @@ export function rankingsView(
 }
 
 export function rulesView(w: World): RulesView {
-  const { taxRate, lifestyles, roundMinFill, agendaThreshold, team, fame, abilities, model: { stockMarket: { dealingCost } } } = w.pack.params;
+  const { taxRate, lifestyles, roundMinFill, agendaThreshold, team, fame, abilities, traits, model: { stockMarket: { dealingCost } } } = w.pack.params;
   return {
     seed: w.seed, taxRate, lifestyles: [...lifestyles], forcedSaleMonths: FORCED_SALE_MONTHS, lastMonth: LAST_MONTH,
     roundMinFill, dealingCost,
@@ -85,6 +86,7 @@ export function rulesView(w: World): RulesView {
     ...(!abilities.grows && { stillAbilities: true as const }),
     fameGetsHarder: fame.gainAtTop < 1,
     fameSalesY: [...team.effects.fameSalesY],
+    traits: traits.reach,
   };
 }
 

@@ -15,6 +15,7 @@ import {
 } from '../../src/engine/founding';
 import { checkInvariants } from '../../src/engine/invariants';
 import { endCompany } from '../../src/engine/lifecycle';
+import { CHARACTER_FOR_OLD_GAMES } from '../../src/engine/migrations/character';
 import { FOUNDER_FOR_OLD_GAMES } from '../../src/engine/migrations/founding';
 import { addPlayer } from '../../src/engine/player';
 import { deserialize, problemsInSave, SAVE_VERSION, SaveError, serialize } from '../../src/engine/save';
@@ -89,11 +90,13 @@ describe(V9, () => {
 
   it('keeps everything there was: the post, the choice that waits, the offer and the post of before', () => {
     const w = deserialize(textOf(V9));
-    const { pack: { params, ...pack }, version, ...others } = before;
+    const { pack: { params, ...pack }, version, player, ...others } = before;
     expect(version).toBe(9);
-    expect(Object.keys(w)).toEqual(Object.keys(before));
-    expect({ ...w, pack: null, version: null }).toEqual({ ...others, pack: null, version: null });
-    expect(w.pack).toEqual({ ...pack, params: { ...params, founder: FOUNDER_FOR_OLD_GAMES } });
+    expect(Object.keys(w)).toEqual([...Object.keys(before), 'bonds']);
+    expect({ ...w, pack: null, version: null, player: null }).toEqual({ ...others, pack: null, version: null, player: null, bonds: {} });
+    expect(w.player).toEqual({ ...player, knownTraits: {} });
+    const { catalogue: traits, ...character } = CHARACTER_FOR_OLD_GAMES;
+    expect(w.pack).toEqual({ ...pack, params: { ...params, founder: FOUNDER_FOR_OLD_GAMES, ...character }, traits });
     const me = w.playerId!;
     const [job] = w.roles[me]!;
     expect(job).toMatchObject({ kind: 'cLevel' });

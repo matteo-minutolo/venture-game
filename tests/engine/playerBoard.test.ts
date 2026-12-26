@@ -847,7 +847,7 @@ describe('a world without a player', () => {
     advanceDays(a, 400);
     // Pinned, where it used to be compared with a second run of the same code: taken at the end of delivery 2A and again
     // with version 7, with the fingerprints of sameWorld.test.ts and for the same reasons. The pack is left out: a parameter added later is no change of this world.
-    expect(fingerprint({ ...a, pack: null, version: 8 } as unknown as World)).toBe('11fc30c66138ed0ad12824cdd870d7feba7d93a895237556a9af1ff8067c62fe');
+    expect(fingerprint({ ...a, pack: null, version: 8, bonds: undefined } as unknown as World)).toBe('11fc30c66138ed0ad12824cdd870d7feba7d93a895237556a9af1ff8067c62fe');
   });
 
   it('has nothing in it that is only the player\'s', () => {

@@ -2,6 +2,7 @@
 import { acceptBid, refuseBid } from './bids';
 import { syncBoard } from './board';
 import { putInOrder, putItemOff, runForChair, stepDown } from './chair';
+import { chooseCharacter } from './creation';
 import { carryOutFounding } from './founding';
 import { companiesWithAVote, isBoardVoting, refreshAttention } from './governance';
 import { carryOutJob, retakeSeat, tidyJobs } from './jobs';
@@ -11,6 +12,7 @@ import { cancelSubscriptionTo, listForSale, offerBuyPrivate, subscribeRound, tra
 import { playerOf } from './playerBooks';
 import { proposeCourse, proposeMotion, voteOnMotion } from './proposals';
 import { carryOutSetback, tidySetbacks } from './setbacks';
+import { carryOutStudy } from './study';
 import type { Command, CommandResult, ErrorCode, Id, World } from './types';
 
 const OK: CommandResult = { ok: true };
@@ -124,6 +126,11 @@ function carryOut(w: World, cmd: Command): CommandResult {
     case 'setLogo':
     case 'addOwnMoney':
       return carryOutFounding(w, id, cmd);
+    case 'startCourse':
+    case 'leaveCourse':
+      return carryOutStudy(w, id, cmd);
+    case 'chooseCharacter':
+      return chooseCharacter(w, id, cmd);
     case 'deferItem':
       return putItemOff(w, id, cmd.motionId);
     case 'orderItems':

@@ -13,12 +13,13 @@ import { appointCeo } from '../../src/engine/team';
 import { advanceDay } from '../../src/engine/tick';
 import type { World } from '../../src/engine/types';
 import type {
-  CandidateView, CareerView, CompanyView, DecisionsView, FoundingView, LeaderView, MarksView, MoneyMonthsView, OpenPostView, PersonView,
+  CandidateView, CareerView, CharacterView, CompanyView, CourseOffer, DecisionsView, FoundingView, LeaderView, MarksView, MoneyMonthsView, OpenPostView, PersonView,
 } from '../../src/engine/viewTypes';
 import { newWorkId } from '../../src/engine/workIds';
 import { createWorld } from '../../src/engine/worldgen';
 import { createSimHandler } from '../../src/worker/handler';
-import { addFounded, smallWorld, withPlayer } from '../engine/helpers';
+import { FAMILIES, previewOf, problemsOf } from '../../src/worker/starts';
+import { addCharacter, addFounded, smallWorld, withPlayer } from '../engine/helpers';
 import { CANDIDATES, CAREER } from './samples/career';
 import { COMPANY_BLOCKED, COMPANY_FROM_INSIDE } from './samples/company';
 import { COMPANY_FOUNDED, MARKS_WITH_LOGOS } from './samples/founded';
@@ -27,7 +28,10 @@ import { CAREER_WITH_OFFERS, OPEN_POSTS, POST_PREVIEW } from './samples/jobs';
 import { COMPANY_ANSWERING } from './samples/mandate';
 import { ITEM_FOR_CHAIR } from './samples/motion';
 import { PERSON } from './samples/person';
+import { PREVIEW, PROBLEMS, SETUP } from './samples/creation';
 import { CHALLENGE, SETBACK_LATE } from './samples/setbacks';
+import { CAREER_STUDYING, COURSES } from './samples/study';
+import { CHARACTER_TO_CHOOSE, MYSELF_WITH_ORIGIN, PERSON_WITH_TRAITS } from './samples/traits';
 
 /** Whose keys depend on what they tell of, by their type. */
 const FREE = ['summary', 'data', 'reserve'];
@@ -206,5 +210,34 @@ describe('the samples of the interface are like the answers of the game', () => 
     const { companies } = ask<MarksView>('marks', c.id - 1);
     const lengths = MARKS_WITH_LOGOS.companies.map((mark) => mark.length);
     expect(companies.find(([id]) => id === c.id)).toHaveLength(Math.max(...lengths));
+  });
+
+  it('a character with all they may have, what they study and what is known of a parent', () => {
+    const w = withPlayer('medium', { world: smallWorld(5, 0.05) });
+    const { parent } = addCharacter(w);
+    const { ask } = asking(w);
+    const [me, mother] = [w.playerId!, parent].map((id) => ask<PersonView>('person', id));
+    expect(me!.origin).not.toBeNull();
+    expect(me!.traits.length).toBeGreaterThan(0);
+    expect(me!.family.relatives).toContainEqual(expect.objectContaining({ id: parent, tie: 'parent' }));
+    expect(mother!.family.relatives).toContainEqual(expect.objectContaining({ id: w.playerId, tie: 'child' }));
+    expect(differences({ ...MYSELF_WITH_ORIGIN, family: null }, { ...me, family: null })).toEqual([]);
+    expect(differences(PERSON_WITH_TRAITS, mother)).toEqual([]);
+    const { study } = ask<CareerView>('career');
+    expect(study).not.toBeNull();
+    expect(differences(CAREER_STUDYING.study, study)).toEqual([]);
+    expect(differences(COURSES, ask<CourseOffer[]>('courses'))).toEqual([]);
+  });
+
+  it('the choice that waits in an old game, and what a new character would be', () => {
+    const w = withPlayer('medium', { world: smallWorld(5, 0.05) });
+    w.pack.params.traits.reach = 'player';
+    const character = asking(w).ask<CharacterView>('character');
+    expect(character.choose).not.toBeNull();
+    expect(differences(CHARACTER_TO_CHOOSE, character)).toEqual([]);
+    expect(differences(PREVIEW, previewOf(SETUP))).toEqual([]);
+    expect(PREVIEW).toMatchObject({ cash: FAMILIES.business.cash, fameStars: FAMILIES.business.fameStars, contacts: FAMILIES.business.contacts });
+    expect(problemsOf(SETUP)).toEqual([]);
+    expect(new Set(PROBLEMS.map(({ why }) => why)).size).toBe(PROBLEMS.length);
   });
 });

@@ -1,10 +1,12 @@
 /**
  * Makes a save with the engine of another checkout, for the fixtures of the published
- * versions: `npx tsx scripts/make-old-save.ts <path-to-a-checkout> <out.vgsave> [names | work | <older.vgsave>]`.
+ * versions: `npx tsx scripts/make-old-save.ts <path-to-a-checkout> <out.vgsave> [names | work | founder | <older.vgsave>]`.
  * A year and a bit of a small world, with a player who holds listed shares; the file
  * has the format of `src/storage/file.ts`. With `names`, some of the world is called as in a file
  * of the player's: names made up here, for no real one may be in a fixture. With `work` (from version 9 on), it goes on
- * until something waits for the player's choice in the company where they work, after they have worked in another and left it. With an older save, it is that game,
+ * until something waits for the player's choice in the company where they work, after they have worked in another and left it. With `founder` (from version 10
+ * on), the player has founded three companies: one they lead, with a logo and shares kept for its executives, one led by somebody else, and one
+ * they have closed. With an older save, it is that game,
  * opened by the engine of the checkout and played for a month more, whose player has come to chair a listed company
  * and may not trade its shares. Fixtures are made this way, never by hand.
  */
@@ -15,7 +17,7 @@ import { gunzipSync, gzipSync } from 'node:zlib';
 
 const [checkout, out, more] = process.argv.slice(2);
 if (checkout === undefined || out === undefined) {
-  console.error('usage: npx tsx scripts/make-old-save.ts <path-to-a-checkout> <out.vgsave> [names | work | <older.vgsave>]');
+  console.error('usage: npx tsx scripts/make-old-save.ts <path-to-a-checkout> <out.vgsave> [names | work | founder | <older.vgsave>]');
   process.exit(1);
 }
 
@@ -72,6 +74,36 @@ async function atWork(): Promise<any> {
   throw new Error('nothing ever came to be chosen by a player who had worked elsewhere before');
 }
 
+/** That game, played on by the commands alone for a year, by a player who founds a company, has another led for them and closes a third. */
+async function founder(): Promise<any> {
+  const { leadersFor, minCapital }: any = await from('src/engine/founding.ts');
+  const w = newGame();
+  const me = w.playerId;
+  const found = (name: string, sectorId: string, times: number, others: object): number => {
+    const result = engine.applyCommand(w, {
+      c: 'foundCompany', sectorId, name, capital: times * minCapital(w, sectorId), lead: null, poolPermille: 0, logo: null, ...others,
+    });
+    if (!result.ok) throw new Error(`the player could not found ${name}: ${result.error}`);
+    return result.companyId;
+  };
+  const [first, second] = w.pack.sectors.map(({ id }: any) => id);
+  const own = found('Bottega Prima', first, 6, { poolPermille: 100, logo: [2, 'linea', 90, '1d4ed8', [['c', 50, 50, [1, 2]]]] });
+  engine.advanceDays(w, 60);
+  const lead = w.pack.sectors.map(({ id }: any) => ({ id, leader: leadersFor(w, me, id)[0] })).find(({ leader }: any) => leader !== undefined);
+  if (lead === undefined) throw new Error('nobody would lead a company');
+  const led = found('Bottega Seconda', lead.id, 12, { lead: lead.leader });
+  const closed = found('Bottega Terza', second, 1, {});
+  engine.advanceDays(w, 60);
+  const end = engine.applyCommand(w, { c: 'closeCompany', companyId: closed });
+  if (!end.ok) throw new Error(`the player could not close a company: ${end.error}`);
+  for (let day = 0; day < 240; day++) {
+    for (const motionId of [...w.attention.motionIds]) engine.applyCommand(w, { c: 'castVote', motionId, vote: 'yes' });
+    engine.advanceDays(w, 1);
+  }
+  if ([own, led].some((id) => w.companies[id] === undefined) || w.tombstones[closed] === undefined) throw new Error('not the companies that were to be there');
+  return w;
+}
+
 /** That game, a month on, with its player in the chair of the first listed company with a board they can come to have. */
 async function chaired(older: string): Promise<any> {
   const { onPlayerPurchase }: any = await from('src/engine/playerBooks.ts');
@@ -93,7 +125,7 @@ async function chaired(older: string): Promise<any> {
   return w;
 }
 
-const w = more === undefined || more === 'names' ? newGame() : more === 'work' ? await atWork() : await chaired(more);
+const w = more === undefined || more === 'names' ? newGame() : more === 'work' ? await atWork() : more === 'founder' ? await founder() : await chaired(more);
 /* eslint-enable @typescript-eslint/no-explicit-any */
 
 const text: string = engine.serialize(w);

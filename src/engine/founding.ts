@@ -30,6 +30,7 @@ import { isSeenRaising, proposalBlock } from './proposals';
 import { hash01 } from './rng';
 import { hasOpenRound, openRoundPrice, withdrawNeedless } from './rounds';
 import { attentionOf, focusOf, rolesOf } from './roles';
+import { studiedYears } from './study';
 import { isInOwnHands } from './success';
 import { giveFromPool, isOpenToPosts, leaveTalent, standingFor, withinReach } from './team';
 import { WORLD } from './types';
@@ -74,7 +75,7 @@ export function nameProblem(w: World, name: string): 'invalidName' | 'nameTaken'
 }
 
 /**
- * Years, with their fractions, of the posts the player has and had in companies of the sector that the world still knows.
+ * Years, with their fractions, of the posts the player has and had in companies of the sector that the world still knows, and of courses about it.
  * A day counts once, however many posts it was spent at: seats collected side by side teach a sector no sooner.
  */
 export function sectorYears(w: World, playerId: Id, sectorId: string): number {
@@ -88,7 +89,7 @@ export function sectorYears(w: World, playerId: Id, sectorId: string): number {
     days += Math.max(0, to - Math.max(from, counted));
     counted = Math.max(counted, to);
   }
-  return days / DAYS_PER_YEAR;
+  return days / DAYS_PER_YEAR + studiedYears(w, playerId, sectorId);
 }
 
 /** The stages at which a company still takes from its founder what the next idea would need; not `lock.stages`, which say when they may sell and may be tuned apart. */

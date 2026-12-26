@@ -87,6 +87,7 @@ function emptyWorld(pack: DataPack, seed: number, scale: number, day: Day, start
     attention: { motionIds: [], bidIds: [] },
     nextWorkId: 1,
     setbacks: {},
+    bonds: {},
   };
 }
 

@@ -11,10 +11,9 @@ import { salaryFor } from '../../src/engine/pay';
 import { applyCommand } from '../../src/engine/player';
 import { addRole, attentionOf } from '../../src/engine/roles';
 import { advanceDays } from '../../src/engine/tick';
-import { personView } from '../../src/engine/teamViews';
 import { ABILITIES, PUBLIC, WORLD } from '../../src/engine/types';
 import type { Company, Id, Motion, World } from '../../src/engine/types';
-import { companyView, decisionsView, rulesView } from '../../src/engine/views';
+import { companyView, decisionsView, personView, rulesView } from '../../src/engine/views';
 import { candidatesView, careerView } from '../../src/engine/views/career';
 import { mkBoard, mkCompany, mkPerson, smallWorld, withPlayer } from './helpers';
 

@@ -84,12 +84,35 @@ const PERSON_KEYS = [
  * others, one more value, a record of what there is. Version 8 had abilities in the record as well, as
  * the list they are, and so has a person whose abilities do not fit the text.
  */
-const EXTRA_KEYS = ['schooling', 'flat', 'abilities', 'raises'] as const satisfies readonly (keyof Person)[];
+export const EXTRA_KEYS = [
+  'schooling', 'flat', 'abilities', 'raises', 'look', 'traits', 'kin', 'origin', 'study', 'studied',
+] as const satisfies readonly (keyof Person)[];
+/**
+ * Writes one of the fields that few people have, or takes it away: always through here once somebody is in the world, or the keys would be
+ * in another order after a save, and the two worlds would no longer be the same text.
+ */
+export function setExtra<K extends (typeof EXTRA_KEYS)[number]>(person: Person, key: K, value: Person[K] | undefined): void {
+  if (value !== undefined && person[key] !== undefined) {
+    person[key] = value;
+    return;
+  }
+  const later: Partial<Person> = {};
+  for (const other of EXTRA_KEYS.slice(EXTRA_KEYS.indexOf(key))) {
+    if (person[other] !== undefined) Object.assign(later, { [other]: person[other] });
+    delete person[other];
+  }
+  delete later[key];
+  Object.assign(person, value === undefined ? {} : { [key]: value }, later);
+}
+
 /** The rows of version 7, the only one before this that wrote people in rows. Frozen. */
 const PERSON_KEYS_7 = [
   'id', 'firstName', 'lastName', 'sex', 'birthDay', 'deathDay', 'familyId', 'country', 'currency', 'skill', 'repIndustry', 'repPublic', 'isPlayer',
 ];
-/** The same of the dead who are remembered; relatives nobody has, the last three, are not written. */
+/**
+ * The same of the dead who are remembered; relatives nobody has, the last three, are not written. The few with a look of their own have it
+ * after all the rest, and then their relatives are written in any case.
+ */
 const PAST_KEYS = [
   'id', 'firstName', 'lastName', 'sex', 'birthDay', 'deathDay', 'familyId', 'posts', 'wealth', 'fame', 'why', 'parentIds', 'spouseIds', 'childIds',
 ] as const satisfies readonly (keyof Past)[];
@@ -154,6 +177,7 @@ const packFamily = ({ name, memberIds }: Family): unknown[] => [name, memberIds]
 
 function packPast(past: Past): unknown[] {
   const row = PAST_KEYS.map((key) => (key === 'posts' ? past.posts.map(toRow) : past[key]));
+  if (past.look !== undefined) return [...row, past.look];
   return row.slice(-RELATIVES).every((list) => (list as Id[]).length === 0) ? row.slice(0, -RELATIVES) : row;
 }
 
@@ -203,13 +227,14 @@ export function unpackColumns(raw: Record<string, unknown>): void {
     for (const [id, row] of Object.entries(raw.past)) {
       if (isRecord(row)) row.posts = unpackPosts(row.posts);
       if (!Array.isArray(row)) continue;
+      const look: { look?: unknown } = row.length === PAST_KEYS.length + 1 ? { look: row.pop() as unknown } : {};
       const missing = PAST_KEYS.length - row.length;
       if (missing !== 0 && missing !== RELATIVES) throw new Error(`the record of person ${id} is not written whole`);
       const whole = [...(row as unknown[]), ...Array.from({ length: missing }, () => [])];
       const written = Object.fromEntries(PAST_KEYS.map((key, i) => [key, whole[i]])) as Record<(typeof PAST_KEYS)[number], unknown>;
       const { posts, wealth, fame, why, ...who } = written;
       // In the order in which the world writes them: a save opened and saved again is the same text.
-      raw.past[id] = { ...who, posts: unpackPosts(posts), wealth, fame, why };
+      raw.past[id] = { ...who, posts: unpackPosts(posts), wealth, fame, why, ...look };
     }
   }
   if (isRecord(raw.careers)) for (const id of Object.keys(raw.careers)) raw.careers[id] = unpackPosts(raw.careers[id]);

@@ -4,6 +4,8 @@
  * caller passes the raw data to `loadDataPack`.
  */
 import { z } from 'zod';
+import { creationSchema, readyProblems, studySchema, traitParamsSchema, traitsSchema, traitTextsSchema } from './characterPack';
+import type { CreationParams, StudyParams, TraitDef, TraitParams, TraitTexts } from './characterPack';
 import { ABILITIES, SCHOOL_LEVELS } from './types';
 import type { Ability, Cents, Course, ExecArea, Fund, InvestorProfile, RoleKind, SchoolLevel, Schooling, SectorPhase, Stage } from './types';
 
@@ -940,6 +942,9 @@ export interface Params {
   jobs: JobParams;
   setbacks: SetbackParams;
   founder: FounderParams;
+  traits: TraitParams;
+  creation: CreationParams;
+  study: StudyParams;
 }
 
 export interface DataPack {
@@ -959,6 +964,8 @@ export interface DataPack {
   params: Params;
   /** What may happen in a company and ask for a choice; none: nothing ever does. */
   setbacks: SetbackDef[];
+  /** The traits a character may have: what the save of a world means by the ids in it. */
+  traits: TraitDef[];
 }
 
 /**
@@ -1533,6 +1540,9 @@ const paramsSchema: z.ZodType<Params> = z.strictObject({
   jobs: jobSchema,
   setbacks: setbackParamsSchema,
   founder: founderSchema,
+  traits: traitParamsSchema,
+  creation: creationSchema,
+  study: studySchema,
 });
 
 const packSchema: z.ZodType<DataPack> = z.strictObject({
@@ -1550,6 +1560,7 @@ const packSchema: z.ZodType<DataPack> = z.strictObject({
   }),
   params: paramsSchema,
   setbacks: z.array(setbackSchema).refine((defs) => new Set(defs.map(({ id }) => id)).size === defs.length, { error: 'two setbacks have the same id' }),
+  traits: traitsSchema,
 });
 
 /** Begins in lower case and does not end the sentence: it goes inside one. */
@@ -1608,6 +1619,18 @@ export function loadSetbackTexts(raw: unknown, pack: Pick<DataPack, 'setbacks'>)
   return result.data;
 }
 
+/** Validates the words of the traits of a pack; throws `DataPackError` listing every problem. */
+export function loadTraitTexts(raw: unknown, pack: Pick<DataPack, 'traits'>): TraitTexts {
+  const result = traitTextsSchema.safeParse(raw);
+  const problems = (result.error?.issues ?? []).map((issue) => `traitTexts.${issue.path.join('.') || '(root)'}: ${issue.message}`);
+  if (result.success) {
+    for (const { id } of pack.traits) if (result.data[id] === undefined) problems.push(`traitTexts: nothing for trait "${id}"`);
+    for (const id in result.data) if (!pack.traits.some((def) => def.id === id)) problems.push(`traitTexts.${id}: no such trait`);
+  }
+  if (!result.success || problems.length > 0) throw new DataPackError(problems);
+  return result.data;
+}
+
 /**
  * Checked on the raw input, so that it is reported even when some sector is
  * malformed (zod would skip a refinement on the whole array).
@@ -1634,6 +1657,7 @@ export function loadDataPack(raw: unknown): DataPack {
       (issue) => `${issue.path.join('.') || '(root)'}: ${issue.message}`,
     ),
     ...duplicateSectorIds(raw),
+    ...(result.success ? readyProblems(result.data) : []),
   ];
   if (!result.success || problems.length > 0) throw new DataPackError(problems);
   return result.data;

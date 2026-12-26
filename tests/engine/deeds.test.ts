@@ -50,7 +50,7 @@ describe('what is kept', () => {
     expect(w.persons[id]!.deeds).toBeUndefined();
     const next = mkPerson(w).id;
     appointCeo(w, small, next, 'resigned');
-    expect(w.persons[next]!.deeds).toEqual([['led', w.day, small.id, small.name]]);
+    expect(w.persons[next]!.deeds).toEqual([['led', w.day]]);
     noteDeed(w, next, 'led', second);
     expect(w.persons[next]!.deeds).toHaveLength(1);
     const founder = mkPerson(w).id;
@@ -151,6 +151,10 @@ describe('the posts', () => {
     expect(w.careers[id]!.find(({ kind, companyId }) => kind === 'chair' && companyId === c.id)).toMatchObject({ from: seat.sinceDay, to: w.day, chairSince: w.day - 3 });
     const again = deserialize(JSON.stringify({ ...JSON.parse(serialize(world())), careers: JSON.parse(serialize(w)).careers }));
     expect(again.careers[id]).toEqual(w.careers[id]);
+    // The same, key by key, for the player too, whom a setback binds after they have gone.
+    w.careers[id]!.at(-1)!.card = { id: 1, until: w.day };
+    const text = JSON.stringify({ ...JSON.parse(serialize(world())), careers: JSON.parse(serialize(w)).careers });
+    expect(JSON.stringify(deserialize(text).careers[id])).toBe(JSON.stringify(w.careers[id]));
   });
 
   it('of who led a company is never pushed out by seats, however many', () => {
@@ -169,7 +173,7 @@ describe('a save', () => {
 
   it.each<[string, unknown]>([
     ['no list', {}], ['a word in it', ['x']], ['a kind there is not', [['flew', 1, 1, 'A']]], ['a day to come', [['hired', 1e6, 1, 'A']]],
-    ['half a company', [['hired', 1, 0.5, 'A']]], ['a company without a name', [['hired', 1, 1, null]]], ['more in it', [['hired', 1, 1, 'A', 2]]], ['a name where none is kept', [['soldOut', 1, 1, 'A']]],
+    ['half a company', [['hired', 1, 0.5, 'A']]], ['a company without a name', [['hired', 1, 1, null]]], ['more in it', [['hired', 1, 1, 'A', 2]]], ['a name where none is kept', [['soldOut', 1, 1, 'A']]], ['a company where none is kept', [['led', 1, 1]]], ['no company', [['soldOut', 1]]],
     ['too many', Array.from({ length: 500 }, () => ['hired', 1, 1, 'A'])],
   ])('is refused with %s', (_, deeds) => {
     const w: World = structuredClone(good);

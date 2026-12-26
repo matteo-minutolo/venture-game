@@ -67,9 +67,10 @@ function toRow({ companyId, companyName, kind, area, from, to, major, card, chai
 }
 const fromRow = ([companyId, companyName, kind, area, from, to, major, card, chairSince]: PostRow): PastPost => ({
   companyId, companyName, kind, area, from, to, major: major === 1,
+  // In the order in which a post is noted: what binds the player comes last (see `noteCareer`).
+  ...(chairSince !== undefined && { chairSince }),
   // What is there and is no pair is left for the checks to refuse.
   ...(card !== undefined && (card !== null || chairSince === undefined) && { card: Array.isArray(card) ? { id: card[0], until: card[1] } : card as unknown as PastPost['card'] }),
-  ...(chairSince !== undefined && { chairSince }),
 });
 
 const mapped = <T, U>(record: Record<string, T>, f: (value: T) => U): Record<string, U> => {

@@ -9,7 +9,7 @@ import type { AbilityParams } from './datapack';
 import { THRESHOLDS } from './governance';
 import { identityProblems } from './identities';
 import { REST_DAYS } from './jobs';
-import { MOST_OF_PLAYER, NAMED } from './deeds';
+import { MOST_OF_PLAYER, PARTS } from './deeds';
 import { ABILITIES, DEED_KINDS, FAMILY_KINDS, SCHOOL_LEVELS, TIES } from './types';
 import type { DeedKind, LeaveHow, Motion, RefusalWhy, RoleKind, VoidWhy, World } from './types';
 
@@ -402,7 +402,7 @@ function characterDamage(what: string, person: Record<string, unknown>, w: World
 function deedsDamage(what: string, deeds: unknown, today: number, problems: string[]): void {
   if (deeds === undefined) return;
   const isSound = (deed: unknown) => Array.isArray(deed) && (DEED_KINDS as readonly unknown[]).includes(deed[0]) && isPastDay(deed[1], today)
-    && Number.isSafeInteger(deed[2]) && (NAMED.includes(deed[0] as DeedKind) ? deed.length === 4 && typeof deed[3] === 'string' : deed.length === 3);
+    && deed.length === 2 + PARTS[deed[0] as DeedKind] && (deed.length < 3 || Number.isSafeInteger(deed[2])) && (deed.length < 4 || typeof deed[3] === 'string');
   if (!Array.isArray(deeds) || deeds.length > MOST_OF_PLAYER || !deeds.every(isSound)) problems.push(`${what}.deeds: not a list of what they have done`);
 }
 

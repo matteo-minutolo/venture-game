@@ -113,8 +113,8 @@ export interface Person {
  */
 export type DeedKind = 'founded' | 'led' | 'listed' | 'hired' | 'soldOut';
 export const DEED_KINDS: readonly DeedKind[] = ['founded', 'led', 'listed', 'hired', 'soldOut'];
-/** The name is there for the kinds whose company may be forgotten (`NAMED` in deeds.ts): that of the others is on the company or on its tombstone, for ever. */
-export type Deed = [kind: DeedKind, day: Day, companyId: Id, companyName?: string];
+/** Of `led` nothing but the day: that company may be forgotten. Of `hired` the name too, for the same reason; that of the others is on the company or on its tombstone, for ever. */
+export type Deed = [kind: DeedKind, day: Day, companyId?: Id, companyName?: string];
 
 /** Ids that may be of nobody the world remembers: whoever reads them shows what there is. */
 export interface Kin {

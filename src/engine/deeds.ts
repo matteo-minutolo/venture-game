@@ -16,8 +16,8 @@ const OF_PLAYER: readonly DeedKind[] = ['hired', 'soldOut'];
 const OF_OTHERS: readonly DeedKind[] = ['founded', 'led'];
 /** Told once for each company. */
 const ONCE: readonly DeedKind[] = ['founded', 'soldOut'];
-/** In companies that may be small, whose name nothing else keeps once they end. */
-export const NAMED: readonly DeedKind[] = ['led', 'hired'];
+/** What comes after the kind and the day. A small company and its name are forgotten some years after it ends: of `led` only the day is kept, and of the few of the player the name too. */
+export const PARTS: Record<DeedKind, 0 | 1 | 2> = { founded: 1, led: 0, listed: 1, hired: 2, soldOut: 1 };
 
 /** Somebody has done that, today unless told; nothing if it is not kept of them. */
 export function noteDeed(w: World, personId: Id, kind: DeedKind, { id, name }: Company, day: Day = w.day): void {
@@ -28,6 +28,5 @@ export function noteDeed(w: World, personId: Id, kind: DeedKind, { id, name }: C
   // How they began: the first company they led, unless they are known to have founded one.
   if (kind === 'led' && deeds.some(([one]) => one === 'founded' || one === 'led')) return;
   if (ONCE.includes(kind) && deeds.some(([one, , company]) => one === kind && company === id)) return;
-  const deed: Deed = NAMED.includes(kind) ? [kind, day, id, name] : [kind, day, id];
-  setExtra(person, 'deeds', [...deeds, deed]);
+  setExtra(person, 'deeds', [...deeds, [kind, day, ...[id, name].slice(0, PARTS[kind])] as Deed]);
 }

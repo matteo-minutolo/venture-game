@@ -1,7 +1,7 @@
 /** What people keep in mind of the player, what they think of them for it, and what they become to each other. */
 import { describe, expect, it } from 'vitest';
-import { closeBondsOf, mentorHelp, MOST_BONDS, MOST_NOTES, note, opinionOf, seenOpinion, setTie, stepTies, tieWith, tiltOf } from '../../src/engine/bonds';
-import { gesturesFor } from '../../src/engine/gestures';
+import { closeBondsOf, mentorHelp, MOST_BONDS, MOST_NOTES, note, opinionOf, seenOpinion, setTie, tieWith, tiltOf } from '../../src/engine/bonds';
+import { gesturesFor, stepTies } from '../../src/engine/gestures';
 import { checkInvariants } from '../../src/engine/invariants';
 import { hash01 } from '../../src/engine/rng';
 import { deserialize, serialize } from '../../src/engine/save';

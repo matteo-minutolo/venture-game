@@ -1,5 +1,16 @@
 /** Whoever is in a holding with others: relatives, investors, the market; what they want of it, and what happens when they disagree. */
-import type { Company, ListBlock, World } from './types';
+import type { CommandResult, Company, Id, ListBlock, PartnerCommand, World } from './types';
+
+/** STUB of Task H6: refused. */
+export function carryOutPartner(w: World, playerId: Id, cmd: PartnerCommand): CommandResult {
+  void [w, playerId, cmd];
+  return { ok: false, error: 'notAllowed' };
+}
+
+/** Each day: a price that has waited for its answer long enough is no more. STUB of Task H6: nothing. */
+export function stepPartnersDay(w: World): void {
+  void w;
+}
 
 /** Why the holding may not be listed today; null if it may. STUB of Task H6: it is always too young. */
 export function mayList(w: World, c: Company): ListBlock | null {

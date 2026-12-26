@@ -21,7 +21,7 @@ import { isInOwnHands } from '../../src/engine/success';
 import * as through from '../../src/engine/through';
 import { advanceDay, advanceDays } from '../../src/engine/tick';
 import { HOLDING_SECTOR, PUBLIC, WORLD } from '../../src/engine/types';
-import type { Command, HoldingCommand, Id, World } from '../../src/engine/types';
+import type { Command, Id, PartnerCommand, ReshapeCommand, World } from '../../src/engine/types';
 import { trueValuation, trueValuePerShare } from '../../src/engine/valuation';
 import { marksView } from '../../src/engine/views';
 import { createSimHandler } from '../../src/worker/handler';
@@ -50,18 +50,26 @@ function tower(levels: number, cash = 1_000_00): { w: World; me: Id; line: Id[];
 }
 
 describe('the commands', () => {
-  const asked: HoldingCommand[] = [
+  const asked: ReshapeCommand[] = [
     { c: 'foundHolding', name: 'Gruppo Alfa', capital: 1, shares: [], logo: null }, { c: 'contribute', holdingId: 1, companyId: 2, shares: 1, newShares: 1 }, { c: 'handUp', holdingId: 1, companyId: 2, shares: 1 },
     // Of a company within a group: the holding whose shares they are is a term of the command, and not who acts.
     { c: 'contribute', holdingId: 1, companyId: 2, shares: 1, newShares: 1, via: 3 },
     { c: 'mergeHoldings', fromId: 1, intoId: 2 }, { c: 'dissolveHolding', holdingId: 1 }, { c: 'takeBranch', holdingId: 1, subId: 2, shares: 1 },
-    { c: 'offerBuyout', holdingId: 1, pricePerShare: 1 }, { c: 'answerBuyout', holdingId: 1, how: 'buy' },
+  ];
+  const between: PartnerCommand[] = [
+    { c: 'askToJoin', holdingId: 1, personId: 3, companyId: 2, shares: 1, newShares: 1 }, { c: 'offerBuyout', holdingId: 1, pricePerShare: 1 }, { c: 'answerBuyout', holdingId: 1, how: 'buy' },
   ];
   it.each(asked.map((cmd) => [cmd.c, cmd] as const))('%s is answered by reshape.ts', (_, cmd) => {
     const w = withPlayer('medium');
     vi.mocked(reshape.carryOutReshape).mockReturnValueOnce({ ok: false, error: 'circle' });
     expect(applyCommand(w, cmd)).toEqual({ ok: false, error: 'circle' });
     expect(reshape.carryOutReshape).toHaveBeenCalledExactlyOnceWith(w, w.playerId, cmd);
+  });
+  it.each(between.map((cmd) => [cmd.c, cmd] as const))('%s is answered by partners.ts', (_, cmd) => {
+    const w = withPlayer('medium');
+    vi.mocked(partners.carryOutPartner).mockReturnValueOnce({ ok: false, error: 'nobodyElse' });
+    expect(applyCommand(w, cmd)).toEqual({ ok: false, error: 'nobodyElse' });
+    expect(partners.carryOutPartner).toHaveBeenCalledExactlyOnceWith(w, w.playerId, cmd);
   });
 
   const via = 2_000_000_000;
@@ -87,7 +95,7 @@ describe('the commands', () => {
 describe('the hooks', () => {
   it('each day, month, quarter and year, once', () => {
     const w = withPlayer('large', { world: smallWorld(782, 0.03) });
-    const every = [partners.stepHoldingPricesDay, reshape.stepReshapeDay, holdings.stepHoldingsMonth, partners.stepHoldingsQuarter, groups.stepGroupsYear];
+    const every = [partners.stepHoldingPricesDay, partners.stepPartnersDay, holdings.stepHoldingsMonth, partners.stepHoldingsQuarter, groups.stepGroupsYear];
     vi.clearAllMocks();
     const calls = () => every.map((step) => vi.mocked(step).mock.calls.length);
     for (let day = 0; day < 366; day++) advanceDay(w);
@@ -219,6 +227,15 @@ describe('what a company has when it ends, or is sold', () => {
 });
 
 describe('a holding', () => {
+  it('takes the shares of who has a part of it, and they are not said to have sold out', () => {
+    const { w, me, line: [top] } = tower(1);
+    const [mine, sold] = [mkCompany(w, { stage: 'mature' }).id, mkCompany(w, { stage: 'mature' }).id];
+    for (const id of [mine, sold]) issueShares(w, id, me, 100);
+    transferShares(w, mine, me, top!, 100);
+    transferShares(w, sold, me, mkPerson(w).id, 100);
+    expect((w.persons[me]!.deeds ?? []).flatMap(([kind, , companyId]) => (kind === 'soldOut' ? [companyId] : []))).toEqual([sold]);
+  });
+
   it('takes no id of the world and draws nothing, whoever founds it', () => {
     const w = withPlayer('large', { world: smallWorld(784, 0.02) });
     const before = JSON.stringify([w.rng, w.nextId, w.nextWorkId, w.companyIds, w.news.length]);

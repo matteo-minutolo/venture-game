@@ -7,6 +7,7 @@ import { chooseCharacter } from './creation';
 import { discoverAtOnce } from './discovery';
 import { carryOutFamily, tidyFamily } from './household';
 import { answerLife, tidyLife } from './lifeEvents';
+import { carryOutPartner } from './partners';
 import { carryOutReshape } from './reshape';
 import { carryOutThrough, isThrough } from './through';
 import { carryOutFounding } from './founding';
@@ -165,9 +166,11 @@ function carryOut(w: World, cmd: Command): CommandResult {
     case 'mergeHoldings':
     case 'dissolveHolding':
     case 'takeBranch':
+      return carryOutReshape(w, id, cmd);
+    case 'askToJoin':
     case 'offerBuyout':
     case 'answerBuyout':
-      return carryOutReshape(w, id, cmd);
+      return carryOutPartner(w, id, cmd);
     case 'setLifePause':
       if (typeof cmd.on !== 'boolean') return refuse('notAllowed');
       w.settings.pauseOnLife = cmd.on;

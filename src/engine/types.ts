@@ -1458,8 +1458,11 @@ export const FAMILY_BLOCKS: readonly FamilyBlock[] = [
   'alreadyWed', 'closeKin', 'courtsNobody', 'courtsAlready', 'notYet', 'partedLately', 'notWed', 'onlyAdoption', 'enoughChildren', 'underAge', 'notYours', 'alreadySo', 'stillStudies', 'tooGood',
 ];
 
-/** What the player does with their holdings, besides what they do through them (`via`); answered by reshape.ts. */
-export type HoldingCommand =
+/** What the player does with their holdings, besides what they do through them (`via`). */
+export type HoldingCommand = ReshapeCommand | PartnerCommand;
+
+/** Founding one, and changing a group (answered by reshape.ts). */
+export type ReshapeCommand =
   /** With so much cash of theirs and those shares, which go into it at the middle of what anybody can tell. */
   | { c: 'foundHolding'; name: string; capital: Cents; shares: [companyId: Id, shares: number][]; logo: SavedShape | null }
   /** Shares of theirs, or of a holding they decide for (`via`), go into the holding for new shares of it: `newShares` are the terms they were shown, `termsChanged` if they are others by now. */
@@ -1469,7 +1472,12 @@ export type HoldingCommand =
   | { c: 'mergeHoldings'; fromId: Id; intoId: Id }
   | { c: 'dissolveHolding'; holdingId: Id }
   /** They give back so many shares of the holding, and have what they are worth of one under it. */
-  | { c: 'takeBranch'; holdingId: Id; subId: Id; shares: number }
+  | { c: 'takeBranch'; holdingId: Id; subId: Id; shares: number };
+
+/** Between who has a holding together (answered by partners.ts). */
+export type PartnerCommand =
+  /** Asks somebody, a relative or whoever has a part of a company of the group, to put those shares of it in the holding, for so many of its own: the terms the player was shown. */
+  | { c: 'askToJoin'; holdingId: Id; personId: Id; companyId: Id; shares: number; newShares: number }
   /** To the other half of a holding on which nobody decides: at that price they choose whether to buy or to sell. And the answer to one. */
   | { c: 'offerBuyout'; holdingId: Id; pricePerShare: Cents }
   | { c: 'answerBuyout'; holdingId: Id; how: 'buy' | 'sell' };

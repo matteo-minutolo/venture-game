@@ -21,6 +21,7 @@ export function moves(w: World, run: (cmd: Command) => void, u: (...key: number[
   const c = w.companies[holdingId]!;
   const owned = companiesOf(w, holdingId);
   const via = u(907) < 0.5 ? { via: pick(w.holdingIds, 908)! } : {};
+  const seller = pick(holdersOf(w, holdingId).filter((one) => one.holderId !== me && one.holderId !== PUBLIC), 924);
   const given = pick([...mine, ...owned], 909), under = pick(owned, 910);
   if (given !== undefined) run({ c: 'contribute', holdingId, companyId: given, shares: some(w.companies[given]!.sharesOutstanding / 2, 911), newShares: some(c.sharesOutstanding, 912), ...via });
   if (under !== undefined && u(913) < 0.3) run({ c: 'handUp', holdingId, companyId: under, shares: some(w.companies[under]!.shares[holdingId]!, 914) });
@@ -28,9 +29,10 @@ export function moves(w: World, run: (cmd: Command) => void, u: (...key: number[
   if (u(917) < 0.1) run({ c: 'mergeHoldings', fromId: holdingId, intoId: pick(w.holdingIds, 918)! });
   if (u(919) < 0.03) run({ c: 'dissolveHolding', holdingId });
   if (u(920) < 0.3) run({ c: 'offerBuyout', holdingId, pricePerShare: some(200_00, 921) });
+  if (given !== undefined && seller !== undefined && u(951) < 0.3) run({ c: 'askToJoin', holdingId, personId: seller.holderId, companyId: given, shares: some(w.companies[given]!.sharesOutstanding / 10, 952), newShares: some(c.sharesOutstanding, 953) });
   if (u(922) < 0.5) run({ c: 'answerBuyout', holdingId, how: u(923) < 0.5 ? 'buy' : 'sell' });
   // What may be done with any company, with one of these: its shares, its votes, its posts.
-  const held = c.shares[me] ?? 0, seller = pick(holdersOf(w, holdingId).filter((one) => one.holderId !== me && one.holderId !== PUBLIC), 924);
+  const held = c.shares[me] ?? 0;
   if (c.listed) run({ c: 'tradeListed', companyId: holdingId, side: u(925) < 0.6 || held === 0 ? 'buy' : 'sell', shares: some(c.sharesOutstanding / 200, 926), ...via });
   else if (seller !== undefined && u(927) < 0.3) run({ c: 'offerBuyPrivate', companyId: holdingId, sellerId: seller.holderId, shares: some(seller.shares, 928), pricePerShare: some(500_00, 929), ...via });
   if (held > 0 && u(930) < 0.2) run({ c: 'listForSale', companyId: holdingId, shares: some(held, 931), pricePerShare: some(100_00, 932), ...via });

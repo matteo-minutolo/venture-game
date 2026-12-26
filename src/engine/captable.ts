@@ -7,6 +7,7 @@
 import { isNoted } from './careers';
 import { noteDeed } from './deeds';
 import { foundedOf, keepNothing, movePaid, trimPool } from './founded';
+import { isHoldingId } from './holdingIds';
 import type { Company, Id, World } from './types';
 import { companyOf, insertAscending } from './util';
 
@@ -50,7 +51,8 @@ export function transferShares(w: World, companyId: Id, from: Id, to: Id, n: num
   if (held === n) {
     delete company.shares[from];
     removeFromIndex(w, from, companyId);
-    if (from === w.playerId) noteDeed(w, from, 'soldOut', company);
+    // Put in a holding of theirs, they are not sold.
+    if (from === w.playerId && !(isHoldingId(to) && (w.companies[to]?.shares[from] ?? 0) > 0)) noteDeed(w, from, 'soldOut', company);
   } else {
     company.shares[from] = held - n;
   }

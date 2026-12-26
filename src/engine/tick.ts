@@ -34,8 +34,8 @@ import { tidyWork } from './commands';
 import { closeBondsOf } from './bonds';
 import { stepGroupsYear } from './groups';
 import { stepHoldingsMonth } from './holdings';
-import { stepHoldingPricesDay, stepHoldingsQuarter } from './partners';
-import { settleReshape, stepReshapeDay } from './reshape';
+import { stepHoldingPricesDay, stepHoldingsQuarter, stepPartnersDay } from './partners';
+import { settleReshape } from './reshape';
 import { stepTies } from './gestures';
 import { closeJobsOf, handOver, stepJobsDay, stepJobsMonth, succession } from './jobs';
 import { stepDiscovery } from './discovery';
@@ -303,7 +303,7 @@ function stepDay(w: World, boards: Set<Id>): void {
   amendReports(w, told);
   stepRoundsDay(w, (company, round, seat) => followRound(w, company, round, seat));
   stepPlayerDay(w);
-  stepReshapeDay(w);
+  stepPartnersDay(w);
   stepJobsDay(w);
   stepSetbacksDay(w);
 }

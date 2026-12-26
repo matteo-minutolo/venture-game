@@ -295,7 +295,7 @@ export function formTrait(w: World, childId: Id, trait: TraitId, from?: { why: F
   if (from !== undefined && w.persons[childId]!.upbringing !== undefined) tellFamily(w, 'traitFormed', childId, { trait, why: from.why, ...(from.def !== undefined && { def: from.def }) }, from.like);
 }
 
-/** What the children who live with the player cost a month, but for their school. */
-export function childrenCostM(w: World): Cents {
-  return w.player == null ? 0 : minorsOf(w).length * w.pack.params.children.livingM[w.player.lifestyle];
+/** What the children who live with the player cost a month, but for their school: with that way of life, or the one they have. */
+export function childrenCostM(w: World, lifestyle = w.player?.lifestyle): Cents {
+  return lifestyle === undefined ? 0 : minorsOf(w).length * w.pack.params.children.livingM[lifestyle];
 }

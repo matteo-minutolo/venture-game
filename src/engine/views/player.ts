@@ -112,7 +112,7 @@ export function characterView(w: World, obs: Id): CharacterView | null {
     netWorth: knownNetWorth(w, obs),
     lifestyle,
     salaryM: net + (generic ?? 0),
-    livingM: livingCostM(w),
+    livingM: livingCostM(w), livingAtM: [livingCostM(w, 0), livingCostM(w, 1), livingCostM(w, 2)],
     lossCarry,
     taxPaidTotal,
     negativeMonths,

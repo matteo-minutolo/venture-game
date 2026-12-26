@@ -70,15 +70,15 @@ export function stepFamilyYear(w: World): void {
 
 // ---- What it costs
 
-/** What the family of the player costs them a month, part by part; the way of life is the player's own. */
-export function livingCosts(w: World): { own: Cents; spouse: Cents; children: Cents; schools: Cents; care: Cents } {
-  const own = w.player == null ? 0 : w.pack.params.lifestyles[w.player.lifestyle];
+/** What the family of the player costs them a month, part by part: with that way of life, or the player's own of today. */
+export function livingCosts(w: World, lifestyle = w.player?.lifestyle): { own: Cents; spouse: Cents; children: Cents; schools: Cents; care: Cents } {
+  const own = lifestyle === undefined ? 0 : w.pack.params.lifestyles[lifestyle];
   if (!familyGoesOn(w)) return { own, spouse: 0, children: 0, schools: 0, care: 0 };
-  return { own, spouse: spouseCostM(w), children: childrenCostM(w), schools: schoolingCostM(w), care: careCostM(w) };
+  return { own, spouse: spouseCostM(w, lifestyle), children: childrenCostM(w, lifestyle), schools: schoolingCostM(w), care: careCostM(w) };
 }
 
 /** What the player spends a month to live, all together: whoever takes it, foresees it or shows it asks here. */
-export const livingCostM = (w: World): Cents => Object.values(livingCosts(w)).reduce((sum, part) => sum + part, 0);
+export const livingCostM = (w: World, lifestyle = w.player?.lifestyle): Cents => Object.values(livingCosts(w, lifestyle)).reduce((sum, part) => sum + part, 0);
 
 // ---- What waits for a choice
 

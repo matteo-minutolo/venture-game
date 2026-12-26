@@ -71,7 +71,7 @@ export const NOTES_OF_FAMILIES = {
   weights: { marriedIn: 20, left: -30, wishDenied: -20, wishHelped: 15, passedOver: -15 },
   years: { marriedIn: 8, left: 10, wishDenied: 8, wishHelped: 8, passedOver: 5 },
   kin: { child: 30, parent: 30, spouse: 30 },
-  childhood: 8,
+  childhood: 4,
 };
 
 /** A copy of `src/datapacks/fittizio-it/familyEvents.json` as it was when this step was released: they come after those an old game has, for which of them is drawn goes by its place. */

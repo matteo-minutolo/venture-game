@@ -298,7 +298,7 @@
       {"base": 0.6, "always": [], "good": [{"k": "opinion", "delta": 14}], "bad": [{"k": "opinion", "delta": -4}, {"k": "attention", "points": 5, "months": 1}]},
       {"base": 1, "always": [{"k": "attention", "points": 9, "months": 1}, {"k": "opinion", "delta": 14}], "good": [], "bad": []}
     ]},
-  {"id": "prestitoAmico", "theme": "money", "who": ["friend"], "age": [18, 120], "theirAge": [18, 75], "needs": ["theyArePoorer", "theyCouldNeed"], "weight": 1, "prudent": 0,
+  {"id": "prestitoAmico", "theme": "money", "who": ["friend"], "age": [18, 120], "theirAge": [18, 75], "needs": ["theyArePoorer", "theyMayBorrow"], "weight": 1, "prudent": 0,
     "options": [
       {"base": 0.6, "always": [{"k": "opinion", "delta": -9}], "good": [{"k": "opinion", "delta": 4}], "bad": [{"k": "opinion", "delta": -5}]},
       {"base": 0.6, "always": [{"k": "loan", "sum": "large", "months": 12, "asked": true}, {"k": "opinion", "delta": 14}], "good": [{"k": "back", "part": 1}, {"k": "opinion", "delta": 5}], "bad": [{"k": "back", "part": 0.3}, {"k": "opinion", "delta": -6}]},
@@ -312,7 +312,7 @@
       {"base": 0.5, "always": [], "good": [{"k": "opinion", "delta": 12}], "bad": [{"k": "opinion", "delta": -13}]},
       {"trait": "metodico", "base": 0.8, "always": [{"k": "attention", "points": 3, "months": 1}], "good": [{"k": "opinion", "delta": 10}, {"k": "fame", "delta": 0.002}], "bad": [{"k": "opinion", "delta": -6}]}
     ]},
-  {"id": "garanziaInBanca", "theme": "money", "who": ["formerColleague"], "age": [18, 120], "opinion": [0, 100], "theirAge": [22, 62], "needs": ["theyArePoorer", "theyCouldNeed"], "weight": 1, "prudent": 0,
+  {"id": "garanziaInBanca", "theme": "money", "who": ["formerColleague"], "age": [18, 120], "opinion": [0, 100], "theirAge": [22, 62], "needs": ["theyArePoorer", "theyMayBorrow"], "weight": 1, "prudent": 0,
     "options": [
       {"base": 0.7, "always": [{"k": "opinion", "delta": -6}], "good": [{"k": "opinion", "delta": 2}], "bad": [{"k": "opinion", "delta": -6}]},
       {"base": 0.7, "always": [{"k": "loan", "sum": "medium", "months": 12, "asked": true}, {"k": "opinion", "delta": 16}], "good": [{"k": "back", "part": 1}, {"k": "opinion", "delta": 4}], "bad": [{"k": "back", "part": 0}, {"k": "opinion", "delta": -12}]},

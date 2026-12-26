@@ -1,6 +1,6 @@
 /** What the pages of the family read of a world: the tree, the children, a life told; and that nothing hidden is in it. */
 import { describe, expect, it } from 'vitest';
-import { addMonths, ymd } from '../../src/engine/calendar';
+import { addMonths, isoFromDay, ymd } from '../../src/engine/calendar';
 import { beginWedding, endWedding, tellFamily } from '../../src/engine/household';
 import { kinOf } from '../../src/engine/kin';
 import { bringKin } from '../../src/engine/people';
@@ -9,7 +9,7 @@ import { broughtUpFrom } from '../../src/engine/schooling';
 import { advanceDay } from '../../src/engine/tick';
 import type { Command, Id, World } from '../../src/engine/types';
 import { MEETING_PLACES } from '../../src/engine/types';
-import { adoptionView, decisionsView, familyView, headerView, partnersView, peopleView, personView, placesView, treeView } from '../../src/engine/views';
+import { adoptionView, characterView, decisionsView, familyView, headerView, partnersView, peopleView, personView, placesView, treeView } from '../../src/engine/views';
 import { alertsOf } from '../../src/worker/alerts';
 import { mkPerson, smallWorld, withPlayer } from './helpers';
 
@@ -120,6 +120,30 @@ describe('a child, as their parents see them', () => {
     ]);
     expect(all(other)).toBe(all(w));
   });
+});
+
+it('what living would cost with another way of life has the family in it, part by part', () => {
+  const { w, me } = family();
+  const { livingAtM, livingM, lifestyle } = characterView(w, me)!;
+  expect(livingAtM[lifestyle]).toBe(livingM);
+  for (const level of [0, 1, 2] as const) {
+    expect(applyCommand(w, { c: 'setLifestyle', level }).ok).toBe(true);
+    expect(characterView(w, me)!.livingM).toBe(livingAtM[level]);
+    expect(livingAtM[level]).toBeGreaterThan(w.pack.params.lifestyles[level]);
+  }
+});
+
+it('the first school is told once it has been asked which, and not before', () => {
+  const { w, me, girl } = family();
+  w.persons[girl]!.birthDay = addMonths(w.day, -6 * 12) + 45;
+  w.persons[girl]!.upbringing = broughtUpFrom(w, w.persons[girl]!.birthDay);
+  const school = () => familyView(w, me)!.children.find(({ person: { id } }) => id === girl)!.upbringing!;
+  expect(school()).toMatchObject({ sinceIso: null, fromIso: null });
+  while (!familyView(w, me)!.asks.some(({ kind }) => kind === 'school')) advanceDay(w);
+  expect(applyCommand(w, { c: 'chooseSchool', personId: girl, school: 'private', costY: 12_000_00 })).toEqual({ ok: true });
+  expect(school()).toMatchObject({ school: 'private', sinceIso: null, fromIso: isoFromDay(addMonths(w.persons[girl]!.birthDay, 72)) });
+  while (school().sinceIso === null) advanceDay(w);
+  expect(school()).toMatchObject({ school: 'private', fromIso: null });
 });
 
 it('how close two are is a word and never a number, in the page, in a card and in a refusal', () => {

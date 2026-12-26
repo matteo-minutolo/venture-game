@@ -167,7 +167,7 @@ export function character(change: Partial<CharacterView> = {}): CharacterView {
   return {
     id: 1, name: 'Anna Bruni', age: 35, sex: 'f', cash: 100_000_00,
     netWorth: { low: 100_000_00, high: 100_000_00, exact: true }, lifestyle: 1, salaryM: 0,
-    livingM: 4_000_00, lossCarry: 0, taxPaidTotal: 0, negativeMonths: 0, choose: null, contacts: [], ...change,
+    livingM: 4_000_00, livingAtM: [2_000_00, 4_000_00, 10_000_00], lossCarry: 0, taxPaidTotal: 0, negativeMonths: 0, choose: null, contacts: [], ...change,
   };
 }
 

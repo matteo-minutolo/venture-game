@@ -31,7 +31,7 @@ I numeri con l'asterisco (*) sono provvisori: possono cambiare dopo la taratura.
 
 - **Un matrimonio regge da solo.** Si raffredda se per anni hai troppo da fare. Prima di lasciarti l'altra persona te lo dice, e hai un anno di tempo*.
 - **Se vi separate, all'altra persona va un quarto di quello che hai in più rispetto al giorno delle nozze***, e mai più della metà di quello che hai. Prima denaro, poi quote: decidi tu quali per prime.
-- **Tutto è scritto prima di confermare.**
+- **Tutto è scritto prima di confermare**, anche quanto peggio penserà di te.
 - **Contano anche i soldi promessi in offerte e aumenti di capitale, e quelli prestati.** Metterli da parte la settimana prima non serve. Se quelli che hai in mano non bastano, prima tornano indietro quelli promessi, e solo dopo vanno le quote. Un prestito resta a chi l'ha avuto.
 
 ### I figli
@@ -43,6 +43,13 @@ I numeri con l'asterisco (*) sono provvisori: possono cambiare dopo la taratura.
 - **Somigliano ai genitori** nel volto, nel carattere e un poco nel talento. Chi arriva con l'adozione ha un volto e talenti tutti suoi.
 - **Hanno il volto della loro età**, e li vedi crescere anno per anno.
 - **Fino a 14 anni non sai in che cosa sono bravi**: vedi solo che cosa piace loro. Poi leggi delle stelle, all'inizio poco precise.
+
+### Quello che resta
+
+- **I giorni che si ricordano si vedono in grande**, con il volto: il tuo matrimonio e quello di un figlio, una nascita, un nipote, la morte di chi ti è vicino. Non c'è niente da scegliere.
+- **I momenti vissuti insieme restano**, con il loro anno, sulla scheda di ognuno: al massimo dodici, quelli che hanno contato di più.
+- **Genitori, figli e chi hai sposato ti vogliono bene in partenza**, e questo non si consuma. Il resto lo fai tu.
+- **I figli grandi vanno a vivere per conto loro**, quando si sposano o verso i 28 anni*. Li trovi ancora in *Famiglia*, un po' in disparte.
 
 ### La scuola e il lavoro
 
@@ -107,7 +114,7 @@ I numeri con l'asterisco (*) sono provvisori: possono cambiare dopo la taratura.
 - **Se mentre ci pensi la cifra cambia di poco, la separazione vale lo stesso***. Oltre, il gioco te la fa rileggere. Se è sbagliata: vuoi il conto al centesimo.
 - **I ragazzi sono disegnati come in una foto di scuola**: vestiti di tutti i giorni, uguali per ricchi e poveri. Se è sbagliata: da un figlio non si capisce come vivi.
 - **Da soli si può anche adottare, e nessuno commenta.** Lo stesso per chi si sposa, chi non si sposa e chi non vuole figli.
-- **Il gioco si ferma quando in famiglia c'è una scelta da fare.** Si spegne con la stessa casella degli eventi della tua vita. Se è sbagliata: ti interrompe troppo.
+- **Il gioco si ferma quando in famiglia c'è una scelta da fare, o succede qualcosa di grande.** Si spegne con la stessa casella degli eventi della tua vita. Se è sbagliata: ti interrompe troppo.
 
 ## Domande per te
 

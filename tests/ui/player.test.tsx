@@ -213,10 +213,12 @@ test('the portfolio shows gains as ranges and sums them up', async () => {
   expect(screen.getByTestId('portfolio-table').querySelector('.figures')!.textContent).toContain('€\u00a011.000');
 });
 
-test('the lifestyle is changed after a confirmation that says the cost', async () => {
+test('the lifestyle is changed after a confirmation that says the cost, with all that the family takes', async () => {
+  FakeWorker.answers.character = character({ salaryM: 8_500_00, livingM: 11_300_00, livingAtM: [7_000_00, 11_300_00, 24_000_00] });
   await play('character');
   await act(async () => fireEvent.click(screen.getAllByRole('button', { name: 'Scegli' })[0]!));
-  expect(screen.getByRole('dialog').textContent).toContain('spendi €\u00a02.000 al mese');
+  const said = screen.getByRole('dialog').textContent!.replaceAll('\u00a0', ' ');
+  for (const text of ['spendi € 7.000 al mese', 'Spese di adesso€ 11.300', 'Spese nuove€ 7.000', 'Bilancio del mese, dopo€ 1.500']) expect(said).toContain(text);
   await press('Conferma');
   expect(FakeWorker.made[0]!.posted).toContainEqual({ t: 'command', rid: expect.any(Number), cmd: { c: 'setLifestyle', level: 0 } });
 });

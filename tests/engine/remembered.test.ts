@@ -9,6 +9,7 @@ import { applyCommand, stepPlayerDay } from '../../src/engine/player';
 import { giveAway } from '../../src/engine/playerBooks';
 import { openRound } from '../../src/engine/rounds';
 import { appointCeo, hireExec, vacate } from '../../src/engine/team';
+import { governanceView } from '../../src/engine/teamViews';
 import { advanceDays } from '../../src/engine/tick';
 import { WORLD } from '../../src/engine/types';
 import type { Company, Id, World } from '../../src/engine/types';
@@ -82,7 +83,23 @@ describe('a post', () => {
       vacate(w, c, 'finance', 'dismissed');
       return w.bonds[id]![0]!.notes.find(([kind]) => kind === 'dismissed')![2];
     };
-    expect([weight(0.02), weight(0.9)]).toEqual([-14, -35]);
+    expect([weight(0.02), weight(0.9)]).toEqual([-26, -65]);
+  });
+
+  it('taken without cause is said to be so beforehand, to who leads the company alone', () => {
+    for (const skill of [0.02, 0.9]) {
+      const { w, me } = scene();
+      const c = mkCompany(w);
+      issueShares(w, c.id, me, 1_000);
+      appointCeo(w, c, me, 'retired');
+      const { id } = mkPerson(w, { skill });
+      hireExec(w, c, 'finance', id, false);
+      const said = governanceView(w, me, c).execs.finance!.noCause === true;
+      expect(governanceView(w, holder(w, c, 10), c).execs.finance).not.toHaveProperty('noCause');
+      vacate(w, c, 'finance', 'dismissed');
+      expect(said).toBe(w.bonds[id]![0]!.notes.find(([kind]) => kind === 'dismissed')![2] === w.pack.params.bonds.weights.dismissed);
+      expect(said).toBe(skill === 0.9);
+    }
   });
 
   it('at the top of a company goes to one and is taken from another by a vote that the player asked for', () => {

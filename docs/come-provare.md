@@ -26,7 +26,8 @@ I numeri con l'asterisco (*) sono provvisori: possono cambiare dopo la taratura.
 1. Se siete sposati premi **Avere un figlio**, poi **Provate ad avere un figlio**. Servono almeno nove mesi. Quando nasce puoi scegliere il nome, per 60 giorni*.
 2. **Hai fretta?** Puoi adottare subito, anche se non sei sposato: premi **Adottare un bambino**. Da sposati lo trovi dentro **Avere un figlio**. Se scegli chi ha già 5 anni, la prima scuola arriva presto.
 3. Prima dei 6, degli 11 e dei 14 anni* il gioco si ferma e ti chiede la scuola. Quella privata costa € 12.000 l'anno*, quella all'estero € 45.000*.
-4. Premi il suo ritratto ogni tanto. Il volto cresce con gli anni e, dai 14, cominci a vedere in che cosa è bravo.
+4. Premi il suo ritratto ogni tanto. Il volto cresce con gli anni e, dai 14, cominci a vedere in che cosa è bravo. Trovi anche che cosa pensa di te e i **Momenti insieme**, anno per anno.
+5. **I giorni che si ricordano** hanno un riquadro grande, con il volto: un matrimonio, una nascita, la morte di chi ti è vicino. Il gioco si ferma e te li mostra in *Famiglia*.
 
 ### 3. Sfoglia l'albero
 
@@ -53,6 +54,7 @@ Dimmi soprattutto:
 - la pagina ti sembra una casa, o un elenco di cose da fare?
 - i volti dei bambini ti sembrano dell'età giusta? Li riconosci mentre crescono?
 - i figli arrivano troppo presto, troppo tardi o mai?
+- quando un figlio è cresciuto, i **Momenti insieme** ti fanno tornare in mente qualcosa?
 - malattie e morti sono raccontate con il tono giusto?
 - la famiglia ti toglie tempo al lavoro nel modo giusto, o te ne dimentichi?
 
@@ -61,8 +63,6 @@ Scelte fatte al posto tuo e cose da sapere: `docs/decisioni-strato-4a.md`.
 ## Già uscito prima: le persone si ricordano di te
 
 Ognuno **si fa un'idea di te**, e se la ricorda. Hai amici, rivali, maestri. E ogni tanto **ti succede qualcosa** che non riguarda gli affari.
-
-I numeri con l'asterisco (*) sono provvisori: possono cambiare dopo la taratura.
 
 ### 1. Guarda chi conosci
 
@@ -73,20 +73,20 @@ I numeri con l'asterisco (*) sono provvisori: possono cambiare dopo la taratura.
 ### 2. Chiedi qualcosa
 
 1. Sulla scheda di chi conosci, sotto **Che cosa puoi fare**, premi **Chiedi** accanto a «Passate del tempo insieme». Prima leggi quanto costa e che cosa è probabile che risponda.
-2. Se dice no, non spendi niente. Ma alla stessa persona non puoi chiedere altro per sei mesi*: la scheda dice da che giorno. **Insisti**: il primo amico arriva di solito dopo due o tre anni.
-3. Cerca qualcuno più bravo di te che pensi di te almeno +30*, e chiedigli di insegnarti.
+2. Se dice no, non spendi niente. Ma alla stessa persona non puoi chiedere altro per sei mesi: la scheda dice da che giorno. **Insisti**: il primo amico arriva di solito dopo due o tre anni.
+3. Cerca qualcuno più bravo di te che pensi di te almeno +30, e chiedigli di insegnarti.
 4. Apri la scheda di una persona famosa che non conosci. Se qualcuno può presentarvi, lo leggi lì.
 
 ### 3. Aspetta che ti succeda qualcosa
 
-1. Fai passare il tempo. Il primo evento arriva dopo almeno tre mesi*, poi ne arrivano alcuni ogni anno*. Il gioco si ferma e te lo dice.
+1. Fai passare il tempo. Il primo evento arriva dopo almeno tre mesi, poi ne arrivano da tre a quattro all'anno. Il gioco si ferma e te lo dice.
 2. Apri **Decisioni**. In alto c'è il volto di chi ti riguarda, quello che è successo e che cosa puoi fare. Di ogni scelta leggi il prezzo, quanto è rischiosa e che cosa cambia di sicuro. Dopo leggi che cosa è cambiato davvero.
-3. Hai 14 giorni*. Se non rispondi, si fa la scelta scritta in fondo.
+3. Hai 14 giorni. Se non rispondi, si fa la scelta scritta in fondo.
 4. Non vuoi che il gioco si fermi? Togli la spunta a **Metti in pausa per gli eventi della tua vita**.
 
 ### 4. Fatti un amico, e un nemico
 
-1. Se guidi un'azienda, prova a mandare via un dirigente: prima di confermare leggi chi se la prenderà con te.
+1. Se guidi un'azienda, prova a mandare via un dirigente: prima di confermare leggi chi se la prenderà con te. Se lavora bene, il gioco ti avverte che non te lo perdonerà.
 2. Assumi un dirigente al suo posto: nella sua scheda leggi subito che cosa pensa di te e perché.
    Se la ricorda anche chi salvi: metti soldi in un'azienda con la cassa già sotto zero, almeno quanto spende in un mese.
 3. Poi proponi qualcosa in un consiglio dove siede uno di loro. Prima del voto leggi chi potrebbe decidere anche pensando a te. Dopo, se è successo davvero, leggi chi e perché.
@@ -101,7 +101,6 @@ Dimmi soprattutto:
 - di tre persone sapresti dire perché si comportano così?
 - gli eventi ti fanno venire voglia di leggerli, o li salti? Sono troppi o troppo pochi?
 - fra le scelte di un evento sei indeciso, o una è sempre la migliore?
-- i volti: ti sembrano giusti per quello che succede?
 
 Scelte fatte al posto tuo e cose da sapere: `docs/decisioni-strato-3c.md`.
 

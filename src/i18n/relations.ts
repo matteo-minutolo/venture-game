@@ -1,5 +1,5 @@
 /** The words of relations: ties, reasons of an opinion, what the player may ask of somebody. */
-import type { GestureKind, NoteKind, Tie } from '../engine/types';
+import type { GestureKind, NoteKind, Tie, Relation } from '../engine/types';
 import type { NewsView, OpinionView, PeopleGroup, PeopleSort } from '../engine/viewTypes';
 import { fmtMoney } from './format';
 import { fill, it } from './it';
@@ -24,6 +24,17 @@ const reasons: Record<NoteKind | 'fame' | 'kin', string> = {
 /** Of an `event` the title of its card says it, where there is one; of character no more than this is told. */
 export const reasonText = ({ kind, value, cardId }: OpinionView['reasons'][number], titleOf: (cardId: string) => string | null): string =>
   (kind === 'character' ? (value < 0 ? 'Per carattere non vi prendete' : 'Per carattere vi prendete') : (cardId === null ? null : titleOf(cardId)) ?? reasons[kind]);
+
+/** What is said of who has always been near the player, or has married them, from so many points on: other words than of an acquaintance, and love is what one starts from. */
+const near: readonly (readonly [from: number, words: string])[] = [
+  [40, 'Ti vuole un gran bene'], [0, 'Ti vuole bene'], [-20, 'Ti vuole bene, ma fra voi c’è un po’ di distanza'], [-50, 'Ce l’ha con te'], [-Infinity, 'Con te non vuole più parlare'],
+];
+const NEAR: readonly (Relation | undefined)[] = ['parent', 'child', 'spouse', 'sibling', 'grandparent', 'grandchild', 'stepChild', 'stepParent'];
+export const moodText = (value: number, mood: keyof typeof opinion.words, relation: Relation | undefined): string =>
+  (NEAR.includes(relation) ? near.find(([from]) => value >= from)![1] : opinion.words[mood]);
+
+/** What the two have lived together. */
+export const moments = { title: 'Momenti insieme', unanswered: 'Quella volta non hai risposto.' };
 
 export const gestures: Record<GestureKind, string> = {
   time: 'Passate del tempo insieme', peace: 'Proponi di fare pace', mentor: 'Chiedi di insegnarti', introduction: 'Fatti presentare',
@@ -140,5 +151,7 @@ export const people = {
 
 /** Before a choice that somebody will hold against the player. */
 export const willMind = '{name} se la prenderà con te.';
+/** The same of who is sent away though they did nothing wrong: that alone may make a rival of them. */
+export const willNotForgive = '{name} non ha fatto male il suo lavoro: non te lo perdonerà.';
 /** The same of something still to be voted. */
 export const willMindIfPassed = 'Se passa, {name} se la prenderà con te.';

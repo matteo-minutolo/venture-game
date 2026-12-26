@@ -110,7 +110,7 @@ function bestOf(w: World, personId: Id): { ability: Ability; at: number } {
 }
 
 /** Why nobody may be chosen to teach them now; null if somebody may. */
-function mentorBlock(w: World, child: Person): 'underAge' | 'tooLate' | null {
+export function mentorBlock(w: World, child: Person): 'underAge' | 'tooLate' | null {
   const age = yearsBetween(child.birthDay, w.day);
   return age < w.pack.params.upbringing.mentor.fromAge ? 'underAge' : age >= OF_AGE - LEAST_YEARS_TAUGHT ? 'tooLate' : null;
 }

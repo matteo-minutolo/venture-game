@@ -24,10 +24,10 @@ const done = [['prima', 1, 1], ['prima', 2, 3], ['dopo', 1, 4], ['dopo', 2, 6]].
 const results: Results = {
   request, missing: [], longest: [], asked: 1, screens: [{ names: ['flipper'], years: [2, 5] }],
   tests: [
-    { file: 'a.test.ts', test: 'near', passed: true, error: null, checks: [check(1.4)] },
-    { file: 'a.test.ts', test: 'far', passed: true, error: null, checks: [check(0.1)] },
+    { file: 'a.test.ts', test: 'near', passed: true, error: null, checks: [check(1.4)], lacks: 0 },
+    { file: 'a.test.ts', test: 'far', passed: true, error: null, checks: [check(0.1)], lacks: 0 },
   ],
-  machines: [{ machine: 0, cpu: '', cores: 4, node: 'v22', seconds: 1, games: 1, done }],
+  machines: [{ machine: 0, cpu: '', cores: 4, node: 'v22', seconds: 1, games: 1, done, left: [] }], earlier: [], left: [], branch: 'prove/x',
 };
 
 it('puts the variants side by side and names what is near its limit', () => {
@@ -38,13 +38,37 @@ it('puts the variants side by side and names what is near its limit', () => {
   expect(isGood(results)).toBe(true);
 });
 
-it('is not good when a test fails, a game breaks or a machine is missing', () => {
+it('is not good when a test fails, a game breaks or something was not played', () => {
   const failing = { ...results, tests: [{ ...results.tests[0]!, passed: false, checks: [check(1.8)] }] };
   expect(isGood(failing)).toBe(false);
   expect(summaryOf(failing)).toContain('1 prove NON passano');
-  expect(isGood({ ...results, asked: 2 })).toBe(false);
-  expect(summaryOf({ ...results, asked: 2 })).toContain('MANCANO');
+  expect(summaryOf({ ...results, asked: 2 })).toContain('1 macchine si sono perse per strada');
   const broken = { ...results.machines[0]!, done: [{ task: done[0]!.task, error: 'Error: no parameter a.b', seconds: 1 }] };
   expect(isGood({ ...results, machines: [broken] })).toBe(false);
   expect(summaryOf({ ...results, machines: [broken] })).toContain('no parameter a.b');
+});
+
+it('says before anything else what was not played, how to play only that, and judges the rest', () => {
+  const [near, far] = results.tests;
+  const partial: Results = {
+    ...results, tests: [near!, { ...far!, passed: false, error: 'not played yet: b.test.ts > y, seed 1', lacks: 3 }],
+    left: [...Array.from({ length: 12 }, (_, i) => ({ key: `b.test.ts > y, seed ${i}`, file: 'b', seconds: 600 })), { task: done[0]!.task, seconds: 10 }],
+  };
+  expect(isGood(partial)).toBe(false);
+  const text = summaryOf(partial);
+  expect(text).toContain('RISULTATI PARZIALI: 13 partite o mondi non sono stati giocati (circa 2.0 ore');
+  expect(text).toContain('npx tsx scripts/prove.ts x --riprendi');
+  expect(text).toContain('- e altri 3');
+  expect(text).toContain('passa quello che si è potuto giudicare (1 su 2, 1 non giudicate)');
+  expect(text).toContain('**non giudicata** a.test.ts: far');
+  // A number over its limit is a no, whatever is still to come.
+  expect(summaryOf({ ...partial, tests: [{ ...partial.tests[1]!, checks: [check(1.8)] }] })).toContain('1 prove NON passano');
+});
+
+it('puts what was done before together with what is done now', () => {
+  const [machine] = results.machines;
+  const later: Results = { ...results, request: { ...request, resume: [77] }, earlier: done.slice(0, 2), machines: [{ ...machine!, done: done.slice(2) }] };
+  expect(isGood(later)).toBe(true);
+  expect(summaryOf(later)).toContain('| flipper | 5 | 2 (1 – 3) | 5 (4 – 6) |');
+  expect(summaryOf(later)).toContain('Riprende da: 77.');
 });

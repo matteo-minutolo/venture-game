@@ -1,7 +1,7 @@
 /**
  * Measures the engine against its targets, and fails if one is missed:
  *
- *   npx tsx scripts/bench.ts
+ *   npx tsx scripts/bench.ts [--without-aged]      without the second of these, which takes as long as the others together
  *
  * - at full scale, a simulated year takes less than 3 s on average over the first ten;
  * - so does one of a world that has lived a century (some minutes to get there);
@@ -131,7 +131,7 @@ function benchLargeScale(): void {
 }
 
 benchFullScale();
-benchAged();
+if (!process.argv.includes('--without-aged')) benchAged();
 benchLargeScale();
 console.log(failures.length === 0 ? '\nAll targets met.' : `\n${failures.length} missed: ${failures.join('; ')}`);
 process.exitCode = failures.length === 0 ? 0 : 1;

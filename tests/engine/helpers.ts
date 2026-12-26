@@ -456,7 +456,7 @@ export const NO_LIFE = { lifeCards: {}, lifeLast: {}, favours: {}, lifeLoans: {}
 /** The parameters of an old game with those of families, as version 13 gives them (see migrations/family.ts). */
 export const withFamilies = <P extends { bonds: { weights: object; years: object } }>(params: P) => ({
   ...params, ...FAMILIES_FOR_OLD_GAMES,
-  bonds: { ...params.bonds, weights: { ...params.bonds.weights, ...NOTES_OF_FAMILIES.weights }, years: { ...params.bonds.years, ...NOTES_OF_FAMILIES.years } },
+  bonds: { ...params.bonds, weights: { ...params.bonds.weights, ...NOTES_OF_FAMILIES.weights }, years: { ...params.bonds.years, ...NOTES_OF_FAMILIES.years }, kin: NOTES_OF_FAMILIES.kin, childhood: NOTES_OF_FAMILIES.childhood },
 });
 
 /**

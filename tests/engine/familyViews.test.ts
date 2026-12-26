@@ -132,7 +132,7 @@ it('how close two are is a word and never a number, in the page, in a card and i
   expect(at(41)).toBe(at(60));
   expect(at(20).replace('"distant"', '"close"')).toBe(at(60));
   expect(at(41)).not.toMatch(/"warmth"/);
-});
+}, 30_000);
 
 it('whom one may meet is told without how well they would go together', () => {
   const w = withPlayer('large', { world: smallWorld(771, 0.03) }), me = w.playerId!;

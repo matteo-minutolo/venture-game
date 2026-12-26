@@ -66,10 +66,12 @@ export const FAMILIES_FOR_OLD_GAMES = {
   },
 };
 
-/** What the new kinds of notes count for, and for how long: for each a number that an old game does not have. */
+/** What the new kinds of notes count for, and for how long: for each a number that an old game does not have; and what being family counts for, and how much longer a childhood is kept in mind. */
 export const NOTES_OF_FAMILIES = {
   weights: { marriedIn: 20, left: -30, wishDenied: -20, wishHelped: 15, passedOver: -15 },
   years: { marriedIn: 8, left: 10, wishDenied: 8, wishHelped: 8, passedOver: 5 },
+  kin: { child: 30, parent: 30, spouse: 30 },
+  childhood: 8,
 };
 
 /** A copy of `src/datapacks/fittizio-it/familyEvents.json` as it was when this step was released: they come after those an old game has, for which of them is drawn goes by its place. */
@@ -599,6 +601,7 @@ export const FAMILY_CARDS_FOR_OLD_GAMES: readonly unknown[] = [
     age: [18, 120],
     theirAge: [18, 24],
     needs: ['theyAreNotWed'],
+    leavesHome: true,
     weight: 1,
     prudent: 0,
     options: [
@@ -907,7 +910,7 @@ export function toFamilies(raw: any): any {
       ...raw.pack,
       lifeEvents: [...raw.pack.lifeEvents, ...structuredClone(FAMILY_CARDS_FOR_OLD_GAMES)],
       params: {
-        ...params, bonds: { ...params.bonds, weights: { ...weights, ...NOTES_OF_FAMILIES.weights }, years: { ...years, ...NOTES_OF_FAMILIES.years } }, ...structuredClone(FAMILIES_FOR_OLD_GAMES),
+        ...params, bonds: { ...params.bonds, weights: { ...weights, ...NOTES_OF_FAMILIES.weights }, years: { ...years, ...NOTES_OF_FAMILIES.years }, kin: { ...NOTES_OF_FAMILIES.kin }, childhood: NOTES_OF_FAMILIES.childhood }, ...structuredClone(FAMILIES_FOR_OLD_GAMES),
       },
     },
     dynasty,

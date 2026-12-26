@@ -3,7 +3,7 @@
  * begin, never how far they may go: that is what they were born with and what they have studied, as for anybody. Nothing is taught where abilities do not grow, and there nothing is asked.
  */
 import { ownStudies, startCareer } from './abilities';
-import { note, seenOpinion } from './bonds';
+import { note, seenFeeling } from './bonds';
 import { addMonths, yearsBetween, ymd } from './calendar';
 import { setExtra } from './columns';
 import { tellFamily } from './household';
@@ -121,7 +121,7 @@ export function mentorOffers(w: World, childId: Id): MentorOffer[] {
   if (one === null || !isTaught(w) || mentorBlock(w, one.child) !== null) return [];
   const { opinion, stars } = w.pack.params.upbringing.mentor;
   return Object.keys(w.player!.met).map(Number)
-    .filter((id) => id !== childId && id !== w.playerId && w.persons[id]?.deathDay === null && !isMinor(w, id) && (seenOpinion(w, id)?.value ?? 0) >= opinion)
+    .filter((id) => id !== childId && id !== w.playerId && w.persons[id]?.deathDay === null && !isMinor(w, id) && seenFeeling(w, id) >= opinion)
     .map((mentorId) => ({ mentorId, ...bestOf(w, mentorId) }))
     .filter(({ at }) => at >= stars)
     .sort((a, b) => b.at - a.at || a.mentorId - b.mentorId)

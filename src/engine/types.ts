@@ -817,13 +817,19 @@ export type NewsKind =
 
 /**
  * Somebody the player was courting is no more so; has asked them to marry; a wedding; an end to a marriage; that the other thinks of leaving; a child born or adopted;
- * one come of age; what a relative feels, or feels no more; a relative who has died; one who has finished studying.
+ * one come of age; what a relative feels, or feels no more; a relative who has died; one who has finished studying; a trait that has formed in a child of the player's.
  */
 export type FamilyNews =
-  | 'courtshipEnded' | 'proposalReceived' | 'married' | 'parted' | 'marriageCold' | 'childCame' | 'cameOfAge' | 'healthChanged' | 'relativeDied' | 'studiesOver';
+  | 'courtshipEnded' | 'proposalReceived' | 'married' | 'parted' | 'marriageCold' | 'childCame' | 'cameOfAge' | 'healthChanged' | 'relativeDied' | 'studiesOver' | 'traitFormed';
 export const FAMILY_NEWS: readonly FamilyNews[] = [
-  'courtshipEnded', 'proposalReceived', 'married', 'parted', 'marriageCold', 'childCame', 'cameOfAge', 'healthChanged', 'relativeDied', 'studiesOver',
+  'courtshipEnded', 'proposalReceived', 'married', 'parted', 'marriageCold', 'childCame', 'cameOfAge', 'healthChanged', 'relativeDied', 'studiesOver', 'traitFormed',
 ];
+
+/**
+ * A life card about somebody, once it is over: the day; `LifeCardDef.id`; the option taken; whether it ended well; whether the player chose it, or nobody did in time; how much it counted between
+ * the two (lifeEvents.ts); and the company it was about, which may be no more.
+ */
+export type Moment = [day: Day, defId: string, option: number, isGood: 0 | 1, isMine: 0 | 1, counts: number, companyId: Id | null];
 
 /** An entry of the event log (kept by news.ts). */
 export interface News {
@@ -1052,6 +1058,8 @@ export interface PlayerState {
   lifeSince?: Day;
   /** The last day each card came: by `LifeCardDef.id`, and by that, a colon and the id of whom it was about, as long as they live. */
   lifeLast: Record<string, Day>;
+  /** By person, living or remembered, what the player and they have lived together, the oldest first: of all there has been, what counted most. Absent until the first. */
+  moments?: Record<Id, Moment[]>;
   /** By person, the day they last asked something of them (`approach`), as long as it keeps them from asking again. */
   favours: Record<Id, Day>;
   /** Money they have lent, which is not theirs until it comes back: it counts in nothing they are worth. */

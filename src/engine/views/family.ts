@@ -4,21 +4,24 @@
  */
 import { addMonths, isoFromDay, nextQuarterStart, quarterStart, ymd } from '../calendar';
 import { adoptable, adoptionBlock, childBlock } from '../children';
+import { greatDayOf, livesAtHome } from '../greatDays';
 import { attentionTaken, isResting } from '../health';
 import { familyAsks, familyGoesOn, livingCosts } from '../household';
+import { incomeM } from '../jobs';
 import { householdOf, kinOf, relationOf, relativesOf, spouseOf } from '../kin';
 import { balance } from '../ledger';
 import { abilityView } from '../knowledge';
 import { closenessOf, partnersFor, separationTerms, weddingTerms } from '../marriage';
 import { age, whoIs } from '../people';
 import { lookForPlaces, placingBlock } from '../placing';
+import { rolesOf } from '../roles';
 import { canBeTold, mentorOffers, schoolOffers, studiesOffers, wishOf } from '../schooling';
 import { realNameOf } from '../teamViews';
 import { traitsSeen } from '../traits';
-import type { Ability, Care, CourtGesture, Id, Ill, MeetingPlace, World } from '../types';
+import type { Ability, Care, CourtGesture, Id, Ill, MeetingPlace, Relation, World } from '../types';
 import { ABILITIES, COURT_GESTURES } from '../types';
 import type {
-  AdoptionView, ChildView, ChildWord, ConditionView, CourtGestureView, CourtshipView, CoupleView, FamilyAskView, FamilyView, PartnersView, PlacesView, SpouseView, TreeNode, TreeView,
+  AdoptionView, ChildView, ChildWord, ConditionView, CourtGestureView, CourtshipView, CoupleView, FamilyAskView, FamilyView, GreatDayView, PartnersView, PlacesView, SpouseView, TreeNode, TreeView,
 } from '../viewTypes';
 import { stateOf } from './common';
 import { lifePerson } from './news';
@@ -54,13 +57,39 @@ function spouseView(w: World, me: Id): SpouseView | null {
   return {
     ...coupleView(w, wed.to, wed.day, wed.warmth ?? 0, wed.lately ?? []),
     coldUntilIso: wed.coldSince === undefined ? null : isoFromDay(addMonths(wed.coldSince, w.pack.params.marriage.cold.months)),
-    separation: { ...terms, shares: shares.map((one) => ({ ...one, companyName: w.companies[one.companyId]?.name ?? '' })) },
+    separation: { ...terms, esteem: w.pack.params.bonds.weights.left, shares: shares.map((one) => ({ ...one, companyName: w.companies[one.companyId]?.name ?? '' })) },
   };
 }
 
 /** From this age it can be seen what a child likes. */
 const LIKES_FROM = 4;
 const LIKES: Record<Ability, ChildWord> = { lead: 'leader', finance: 'careful', operations: 'handy', commercial: 'sociable', product: 'curious' };
+
+/** What they do for a living: at the head of something first, a seat last. */
+const postOf = (w: World, id: Id): ChildView['post'] => {
+  const role = rolesOf(w, id).find(({ kind }) => kind !== 'shareholder');
+  return role === undefined ? null : { companyId: role.companyId, companyName: w.companies[role.companyId]?.name ?? '', kind: role.kind, area: role.area };
+};
+
+/** For so many days a great day is still fresh. */
+const FRESH_DAYS = 7;
+/** The great days of so many days, the newest first; nothing for any other observer. */
+export function greatDayViews(w: World, obs: Id, days = FRESH_DAYS): GreatDayView[] {
+  const found: GreatDayView[] = [];
+  if (!isPlaying(w, obs)) return found;
+  for (let i = w.news.length - 1; i >= 0 && w.news[i]!.day > w.day - days; i--) {
+    const { id: newsId, day, personId, data } = w.news[i]!, kind = greatDayOf(w.news[i]!);
+    const person = kind === null || personId === null ? null : lifePerson(w, personId);
+    if (kind === null || person === null) continue;
+    const isDeath = kind === 'death';
+    found.push({
+      newsId, kind, dateIso: isoFromDay(day), person, other: typeof data.otherId === 'number' ? lifePerson(w, data.otherId) : null,
+      relation: kind === 'myWedding' ? 'spouse' : kind === 'birth' ? 'child' : data.relation === undefined ? 'courted' : data.relation as Relation,
+      age: !isDeath ? null : typeof data.age === 'number' ? data.age : age(w, whoIs(w, person.id)!), how: kind !== 'birth' ? null : data.how === 'adopted' ? 'adopted' : 'born',
+    });
+  }
+  return found;
+}
 
 /** What they like comes of nothing that is hidden (`wishOf`); what they are good at is told as anybody's, once it can be. */
 function childView(w: World, me: Id, id: Id): ChildView {
@@ -69,6 +98,7 @@ function childView(w: World, me: Id, id: Id): ChildView {
   const isOfAge = w.day >= (upbringing?.since ?? 0);
   return {
     person: lifePerson(w, id)!, age: age(w, w.persons[id]!), otherParent: other === undefined ? null : lifePerson(w, other), words: age(w, w.persons[id]!) < LIKES_FROM ? [] : [LIKES[wishOf(w, id).field]], traits: traitsSeen(w, me, id).known,
+    isHome: livesAtHome(w, id), spouse: spouseOf(w, id) === null ? null : lifePerson(w, spouseOf(w, id)!), post: postOf(w, id),
     abilities: canBeTold(w, me, id) ? ABILITIES.map((ability) => abilityView(w, me, id, ability)) : null,
     upbringing: upbringing === undefined ? null : {
       school: upbringing.school, sinceIso: isOfAge ? isoFromDay(upbringing.since) : null, mentor: upbringing.mentorId === null ? null : lifePerson(w, upbringing.mentorId),
@@ -104,17 +134,18 @@ export const familyAskViews = (w: World, obs: Id): FamilyAskView[] => (!isPlayin
 
 export function familyView(w: World, obs: Id): FamilyView | null {
   if (!isPlaying(w, obs)) return null;
+  const { net, generic } = incomeM(w, obs);
   const costs = livingCosts(w), home = new Set(householdOf(w));
   const children = kinOf(w, obs).children.filter((id) => w.persons[id]?.deathDay === null).sort((a, b) => w.persons[a]!.birthDay - w.persons[b]!.birthDay || a - b);
   return {
     name: w.families[w.dynasty!.familyId]!.name, courtship: courtshipView(w), spouse: spouseView(w, obs), children: children.map((id) => childView(w, obs, id)),
-    child: { wants: w.player!.wantsChild !== undefined, block: childBlock(w) },
+    child: { wants: w.player!.wantsChild !== undefined, wishedIso: w.player!.wantsChild === undefined ? null : isoFromDay(w.player!.wantsChild), block: childBlock(w) },
     // Of who lives apart what is known of them: only something serious.
     health: [...new Set([...home, ...relativesOf(w, obs, ILL_STEPS)])].flatMap((id) => {
       const ills = w.persons[id]?.ills ?? [];
       return ills.length === 0 ? [] : [{ person: lifePerson(w, id)!, conditions: ills.map((ill) => conditionView(w, ill, id === obs, home.has(id))) }];
     }),
-    costs: { ...costs, total: Object.values(costs).reduce((sum, part) => sum + part, 0) }, asks: familyAskViews(w, obs),
+    costs: { ...costs, total: Object.values(costs).reduce((sum, part) => sum + part, 0) }, incomeM: net + (generic ?? 0), asks: familyAskViews(w, obs), greatDays: greatDayViews(w, obs),
   };
 }
 

@@ -179,7 +179,7 @@ describe('what a choice does', () => {
       expect(applyCommand(w, { c: 'answerLife', cardId: 1, option: 2 })).toEqual({ ok: true });
       expect(w.bonds[small]![0]!.notes[0]).toMatchObject(['event', w.day, expect.any(Number), null, 'alberoNellaRecita']);
       if (vi.mocked(children.formTrait).mock.calls.length > 0) {
-        expect(children.formTrait).toHaveBeenCalledExactlyOnceWith(w, small, 'creativo');
+        expect(children.formTrait).toHaveBeenCalledExactlyOnceWith(w, small, 'creativo', { why: 'card', def: 'alberoNellaRecita' });
         formed++;
       }
     }

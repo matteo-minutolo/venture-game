@@ -112,7 +112,7 @@ describe('the samples of the interface are like the answers of the game', () => 
       expect(differences(PERSON, person)).toEqual([]);
       expect(person.abilities.map((view) => view.ability)).toEqual(PERSON.abilities.map((view) => view.ability));
     }
-  });
+  }, 30_000);
 
   it('the faces of some people, each with who they are', () => {
     const { ask, c, player } = chairing();

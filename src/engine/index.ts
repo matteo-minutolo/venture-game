@@ -43,6 +43,7 @@ export * from './schooling';
 export * from './placing';
 export * from './health';
 export * from './household';
+export * from './greatDays';
 export * from './relatives';
 export * from './careers';
 export * from './memory';

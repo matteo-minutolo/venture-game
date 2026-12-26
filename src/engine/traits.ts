@@ -327,6 +327,9 @@ export function pairsToChoose(w: World): [TraitId, TraitId][] {
   return catalogueIn(w).pairs.filter((pair) => !isOld || pair.every(doesSomething)).map(([one, other]) => [one.id, other.id]);
 }
 
+/** From this age on it shows what a child is like. */
+export const SHOWS_FROM = 4;
+
 /**
  * What the observer has discovered, in the order of `traitsOf`, and whether there is more to discover: of themself everything, of the
  * others the one that everybody knows of the famous (`TraitParams.seen`) or what the player already knew (`PlayerState.knownTraits`),
@@ -335,6 +338,8 @@ export function pairsToChoose(w: World): [TraitId, TraitId][] {
 export function traitsSeen(w: World, observerId: Id, personId: Id): { known: TraitId[]; more: boolean } {
   const all = traitsOf(w, personId);
   if (observerId === personId) return { known: all, more: false };
+  // Nobody can tell yet what somebody so small is like.
+  if (w.day - w.persons[personId]!.birthDay < SHOWS_FROM * 365.2425) return { known: [], more: false };
   // As long as they count for nothing there is nothing to tell.
   if (!countIn(w)) return { known: [], more: false };
   const isFamous = all.length > 0 && fameStars(fameOf(w, personId)) >= w.pack.params.traits.seen.fameStars;

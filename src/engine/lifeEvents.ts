@@ -5,7 +5,7 @@
  * neither a random number nor an id of the world, and are the same after a reload. Who may be in a card is in lifeFits.ts. In a game begun before characters nothing comes until the player has chosen one.
  */
 import { learn } from './abilities';
-import { note, setTie } from './bonds';
+import { note, seenFeeling, setTie } from './bonds';
 import { addMonths, ymd } from './calendar';
 import { meet } from './careers';
 import { formTrait } from './children';
@@ -249,7 +249,7 @@ function openCard(w: World): void {
   if (chosen === undefined) return;
   const { def, subjects } = chosen;
   // Those who feel more about the player, one way or the other, are more of their life than somebody they met once.
-  const weigh = ({ personId }: Subject) => (personId === null ? 1 : (1 + Math.abs(thinksOf(w, personId)) / 10) ** 2 * (about(personId) ? AGAIN : 1));
+  const weigh = ({ personId }: Subject) => (personId === null ? 1 : (1 + Math.abs(seenFeeling(w, personId)) / 10) ** 2 * (about(personId) ? AGAIN : 1));
   const { personId, companyId } = drawOne(subjects, weigh, (one) => drawFor(w, WHOM, w.day, one.personId ?? 0, one.companyId ?? 0))!;
   const isAsked = moneyIn(def).some(({ asked }) => asked === true);
   const id = newWorkId(w);
@@ -321,7 +321,7 @@ function takeEffect(w: World, { defId, personId, companyId }: Pick<LifeCard, 'de
         warm(w, effect.delta);
         break;
       case 'childTrait':
-        formTrait(w, personId!, effect.trait);
+        formTrait(w, personId!, effect.trait, { why: 'card', def: defId });
         break;
       case 'learn':
         learn(w, player, effect.ability === 'theirs' ? bestOf(w, personId!) : effect.ability, effect.part);
@@ -386,6 +386,7 @@ function settle(w: World, card: LifeCard, option: number, by: LifeSettledBy): vo
   tell(w, 'lifeSettled', card, {
     option, result: isGood ? 'good' : 'bad', by, ...(money !== null && { spent: money.amount }), ...(metId !== null && { metId, met: personName(w, metId) ?? '' }),
   });
+  remember(w, card, option, isGood, by === 'player', effects);
   takeAndTell(w, card, effects);
 }
 
@@ -394,7 +395,7 @@ function settle(w: World, card: LifeCard, option: number, by: LifeSettledBy): vo
  * less than would have come is thought of as who has not kept their word, and the player is told how much it is.
  */
 function settleLoan(w: World, loan: LifeLoan): void {
-  const { good, bad, base } = lifeDefOf(w, loan)!.options[loan.option]!;
+  const { always, good, bad, base } = lifeDefOf(w, loan)!.options[loan.option]!;
   // A card comes again only years after its loans are over.
   const isGood = endsWell(w, w.player!.lifeLast[loan.defId] ?? loan.openedDay, loan.option, base);
   const partOf = (effects: readonly LifeEffect[]) => effects.reduce((part, e) => (e.k === 'back' ? e.part : part), 0);
@@ -402,7 +403,35 @@ function settleLoan(w: World, loan: LifeLoan): void {
   const back = loan.personId === null ? due : Math.max(0, Math.min(due, balance(w, loan.personId)));
   const isShort = back < due;
   endLoan(w, loan, back, 'over', isShort ? 'short' : isGood ? 'good' : 'bad');
-  takeAndTell(w, loan, isGood && !isShort ? good : bad);
+  const effects = isGood && !isShort ? good : bad;
+  // Nobody lends by saying nothing.
+  remember(w, loan, loan.option, isGood && !isShort, true, [...always, ...effects]);
+  takeAndTell(w, loan, effects);
+}
+
+/** How much of all that two people have lived is kept, for each of them. */
+export const MOST_MOMENTS = 12;
+/** What a tie, or a change of somebody's character, counts for beside points of opinion or of closeness. */
+const A_TURN = 40;
+/** How much it has counted between the two, one way or the other. */
+const countsFor = (effects: readonly LifeEffect[]): number => Math.abs(effects.reduce((sum, e) => (e.k === 'opinion' || e.k === 'warmth' ? sum + e.delta : sum), 0))
+  + (effects.some(({ k }) => k === 'tie' || k === 'trait') ? A_TURN : 0);
+
+/** Writes down for ever what the player and whom the card is about have lived together: of all there has been, what counted most. */
+function remember(w: World, { defId, personId, companyId }: Pick<LifeCard, 'defId' | 'personId' | 'companyId'>, option: number, isGood: boolean, isMine: boolean, effects: readonly LifeEffect[]): void {
+  if (personId === null) return;
+  const all = (w.player!.moments ??= {})[personId] ??= [];
+  all.push([w.day, defId, option, isGood ? 1 : 0, isMine ? 1 : 0, countsFor(effects), companyId]);
+  // Of those that counted as little, the oldest go last: they are the ones that are told.
+  if (all.length > MOST_MOMENTS) all.splice(all.reduce((least, one, i) => (one[5] <= all[least]![5] ? i : least), 0), 1);
+}
+
+/** Of who is not even remembered nothing is kept: asked once the world has let go of whom it does (memory.ts). */
+export function forgetMoments(w: World): void {
+  const moments = w.player?.moments;
+  if (moments === undefined) return;
+  for (const key in moments) if (w.persons[Number(key)] === undefined && w.past[Number(key)] === undefined) delete moments[Number(key)];
+  if (Object.keys(moments).length === 0) delete w.player!.moments;
 }
 
 /** The choice of the player: one of the options they are shown, on a card that is open, with the money for it. */

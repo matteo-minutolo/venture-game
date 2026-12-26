@@ -458,7 +458,7 @@ describe('views', () => {
       traitGained: ['trait', 'why'],
       // Of the life of the player: nobody else is told that it is there.
       lifeSettled: [], lifeClosed: [], loanEnded: [], tieChanged: [], approached: [],
-      courtshipEnded: [], proposalReceived: [], married: [], parted: [], marriageCold: [], childCame: [], cameOfAge: [], healthChanged: [], relativeDied: [], studiesOver: [],
+      courtshipEnded: [], proposalReceived: [], married: [], parted: [], marriageCold: [], childCame: [], cameOfAge: [], healthChanged: [], relativeDied: [], studiesOver: [], traitFormed: ['trait', 'why', 'def', 'otherId', 'other'],
     };
     const KEYS = [
       'name', 'roundId', 'label', 'targetAmount', 'raised', 'total', 'perShare', 'price',

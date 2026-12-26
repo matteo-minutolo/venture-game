@@ -15,7 +15,7 @@ import { WORLD } from '../engine/types';
 import type { Cents, ExecArea, Id, NewsKind, PostRef, World } from '../engine/types';
 import type { BoardPreviewChange, CompanyFilter, CompanySort, OpenPostFilter } from '../engine/viewTypes';
 import {
-  boardPreviewView, characterView, companiesView, companyView, dealsView, decisionsView, fameRankingView, foundingView, headerView,
+  boardPreviewView, characterView, companiesView, companyView, dealsView, decisionsView, facesView, fameRankingView, foundingView, headerView,
   identitiesView, leadersView, marksView, newsView, overviewView, personView, portfolioView, purchaseTargetsView, rankingsView, rulesView, sectorsView,
 } from '../engine/views';
 import { candidatesView, careerView, jobPreviewView, openPostsView } from '../engine/views/career';
@@ -72,6 +72,7 @@ const QUERIES: Record<string, Query> = {
   rules: (w) => rulesView(w),
   identities: (w) => identitiesView(w),
   marks: (w, _obs, [above]) => marksView(w, above as Id),
+  faces: (w, _obs, [ids]) => facesView(w, ids as Id[]),
   person: (w, obs, [id]) => personView(w, obs, id as Id),
   fameRanking: (w, obs, [n]) => fameRankingView(w, obs, n as number),
   boardPreview: (w, obs, [companyId, change]) => boardPreviewView(w, obs, companyId as Id, change as BoardPreviewChange),

@@ -14,12 +14,11 @@ import { commit, openRound } from '../../src/engine/rounds';
 import { addMonths } from '../../src/engine/calendar';
 import { deserialize, serialize } from '../../src/engine/save';
 import { appointCeo } from '../../src/engine/team';
-import { personView } from '../../src/engine/teamViews';
 import { advanceDays, buryDead } from '../../src/engine/tick';
 import { WORLD } from '../../src/engine/types';
 import type { Company, Id, World } from '../../src/engine/types';
 import type { NewsKind } from '../../src/engine/types';
-import { newsView, rankingsView } from '../../src/engine/views';
+import { newsView, personView, rankingsView } from '../../src/engine/views';
 import { createWorld } from '../../src/engine/worldgen';
 import { mkCompany, mkInvestor, mkPerson, mkWorld, smallWorld, withPlayer, setSkill, withOneAbility } from './helpers';
 

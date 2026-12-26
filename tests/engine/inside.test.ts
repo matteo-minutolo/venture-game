@@ -18,7 +18,7 @@ import { addRole, removeRole } from '../../src/engine/roles';
 import { openRound } from '../../src/engine/rounds';
 import { ABILITIES, PUBLIC, WORLD } from '../../src/engine/types';
 import type { Challenge, Company, Id, TradeBlock, World } from '../../src/engine/types';
-import { personView } from '../../src/engine/teamViews';
+import { personView } from '../../src/engine/views';
 import { advanceDays } from '../../src/engine/tick';
 import { createWorld } from '../../src/engine/worldgen';
 import { mkBoard, mkCompany, mkFund, mkPerson, mkTeam, runDays, setSkill, withPlayer } from './helpers';

@@ -5,10 +5,10 @@ import { mostToSubscribe } from '../inside';
 import type { TradesOnceLeft } from '../inside';
 import { estimate, eyesOn, growthTrend, middle } from '../knowledge';
 import { personName } from '../people';
-import { lockedShares, playerOf } from '../playerBooks';
+import { lockedShares, playerEscrow, playerOf } from '../playerBooks';
 import { isCheapForFounder, proRataOf } from '../rounds';
 import { PUBLIC, WORLD } from '../types';
-import type { BuyOffer, Company, Estimate, Id, Listing, PlayerState, Round, SectorPhase, Setback, TradingBlock, World } from '../types';
+import type { BuyOffer, Cents, Company, Estimate, Id, Listing, PlayerState, Round, SectorPhase, Setback, TradingBlock, World } from '../types';
 import { companyOf, mulDiv } from '../util';
 import type { AcquirerView, CompanyRow, ListingView, OfferView, PositionView, RoundOffer, RoundView, TradesOnceLeftView, TradingBlockView } from '../viewTypes';
 
@@ -196,6 +196,17 @@ export function listingView(w: World, obs: Id, l: Listing): ListingView {
  */
 export function publicValue(w: World, c: Company): Estimate {
   return estimate(w, WORLD, c, 'valuation');
+}
+
+/** The cash that each has in escrow, for rounds that are still open: still theirs, and nobody is told that it waits there. */
+export function waitingCash(w: World): (holderId: Id) => Cents {
+  const waiting = new Map<Id, Cents>();
+  for (const roundId of w.roundIds) {
+    const { status, commitments } = w.rounds[roundId]!;
+    if (status === 'open') for (const id in commitments) waiting.set(Number(id), (waiting.get(Number(id)) ?? 0) + commitments[id]!);
+  }
+  if (w.playerId !== null) waiting.set(w.playerId, playerEscrow(w));
+  return (id) => waiting.get(id) ?? 0;
 }
 
 /** The player's state, or null for any other observer. */

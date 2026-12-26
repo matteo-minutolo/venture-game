@@ -7,6 +7,7 @@ import type { Interest } from './ideaWorth';
 import type { InsidePicture } from './inside';
 import type { JobPreview, MoneySeen } from './jobs';
 import type { AbilityView } from './knowledge';
+import type { Look } from './looks';
 import type { MoneyMonths } from './moneyAhead';
 import type { PriceByAmount } from './roundPrice';
 import type { RiskWord } from './setbacks';
@@ -440,7 +441,39 @@ export interface PersonView {
    * company of which nothing is left but the name.
    */
   pastRoles: { companyId: Id | null; companyName: string; kind: RoleKind; area: ExecArea | null; fromIso: string; toIso: string }[];
+  /** Whom they come from. None of their relatives are told of who has the name of a real person, nor are they told as anybody's: the game invents no kin for them. */
+  family: { id: Id; name: string; relatives: { id: Id; name: string; tie: 'relative'; isDead?: true }[] };
+  /** Their parts of live companies, as the page of each company tells them; the largest first, none for the dead. */
+  owns: { companyId: Id; companyName: string; stake: Estimate | number }[];
+  /** What everybody can tell they are worth, as in the league table; the player's own as they know it. Null for the dead. */
+  wealth: Estimate | null;
+  life: LifeLine[];
 }
+
+/**
+ * What happened in a life and everybody could see. `bought`, `sold` and `fame` are of the player alone, and told to nobody else;
+ * `founded` of the others is of the live companies whose page names them among the founders.
+ */
+export type LifeKind =
+  | 'born' | 'ceo' | 'chair' | 'director' | 'exec' | 'founded' | 'left' | 'listed' | 'sold' | 'bought' | 'bankrupt' | 'fame' | 'died';
+
+/** A fact of a life. At most `MAX_LIFE` are told, the oldest first: of too many, the least important are left out. */
+export interface LifeLine {
+  year: number;
+  kind: LifeKind;
+  /** The company it is about, only if its page can still be opened. */
+  companyId: Id | null;
+  /** The name of that company; null if it is about none, or if not even the name is left. */
+  name: string | null;
+  /** The age of who dies, or the stars of fame. */
+  n?: number;
+}
+
+/**
+ * What it takes to draw faces, of as many people as `MAX_FACES` at a time; nothing for an id that is nobody's. No look for who
+ * has the name of a real person: the game does not invent their face.
+ */
+export type FacesView = [id: Id, look: Look | null, sex: 'm' | 'f', birthDay: Day, deathDay: Day | null][];
 
 export interface FameRow {
   rank: number;

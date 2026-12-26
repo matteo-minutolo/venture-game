@@ -132,6 +132,7 @@ function questions({ c, founder, fund, target, player }: ReturnType<typeof world
     ['rankings', ['persons', 50]], ['rankings', ['companies', 50]],
     ['portfolio', []], ['deals', []], ['decisions', []], ['character', []], ['overview', []], ['rules', []],
     ['person', [founder]], ['person', [player]], ['person', [c.board!.seats[0]!.personId]],
+    ['faces', [[founder, player, ...c.board!.seats.map(({ personId }) => personId)]]],
     ['marks', [0]], ['founding', []], ['leaders', [c.sectorId]], ['nameProblem', [c.name]], ['moneyMonths', [c.sectorId, 100_000_00, 0]],
     ['fameRanking', [50]], ['career', []], ['openPosts', []], ['openPosts', ['director']],
     ...([['ceo', null], ['director', null], ['chair', null], ['cLevel', 'finance'], ['cLevel', 'product']] as const)
@@ -332,6 +333,7 @@ describe('what is hidden of people and of a company', () => {
     handler.handle({ t: 'load', world: setup.w });
     expect(sent.find((m) => m.t === 'loadError')).toBeUndefined();
     const everybody = Object.keys(setup.w.persons).map((id) => ['person', [Number(id)]] as [string, unknown[]]);
+    everybody.push(['faces', [Object.keys(setup.w.persons).map(Number)]]);
     [...questions(setup), ...everybody].forEach(([q, args], rid) => handler.handle({ t: 'query', rid, q, args }));
     expect(sent.filter((m) => m.t === 'reply' && !m.ok)).toEqual([]);
     return sent.map((m) => JSON.stringify(m));

@@ -4,7 +4,7 @@
  * the screen, dot by dot, which costs a browser next to nothing to show again.
  */
 
-import { isMoving, whenStill } from './stillness';
+import { isMoving, whenStill } from '../../stillness';
 
 /** Not in the pages the tests build without a browser, where the pictures are shown as they are. */
 export const canPaint = typeof CanvasRenderingContext2D !== 'undefined';

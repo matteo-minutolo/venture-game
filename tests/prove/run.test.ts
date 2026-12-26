@@ -1,3 +1,4 @@
+import { spawnSync } from 'node:child_process';
 import { expect, it } from 'vitest';
 import { run, stopAll } from '../../scripts/prove/run';
 
@@ -14,12 +15,6 @@ it('stops at once what is going on, and what that has started', async () => {
   stopAll();
   await going;
   expect(pid).toBeGreaterThan(0);
-  await expect.poll(() => {
-    try {
-      process.kill(pid, 0);
-      return 'alive';
-    } catch {
-      return 'gone';
-    }
-  }).toBe('gone');
+  // Ended, even where nobody has collected it yet (Z).
+  await expect.poll(() => spawnSync('ps', ['-o', 'stat=', '-p', String(pid)], { encoding: 'utf8' }).stdout.trim()).toMatch(/^(Z.*)?$/);
 });

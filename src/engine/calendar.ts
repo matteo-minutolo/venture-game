@@ -19,9 +19,24 @@ export function dayFromIso(iso: string): Day {
   throw new RangeError(`Invalid date: ${iso}`);
 }
 
+/** From 1 March of the year 0 to the first day of the game's calendar. */
+const DAYS_BEFORE = 730_425;
+/** In 400 years, after which the calendar begins again; in 100, in 4 and in 1, without the leap day that may end them. */
+const [IN_400, IN_100, IN_4, IN_1] = [146_097, 36_524, 1_460, 365];
+
+/**
+ * Asked for some millions of times while a world is made: worked out in whole numbers, as `Date` would and without making one. Years are
+ * counted from March, so that a leap day is the last of its year.
+ */
 export function ymd(d: Day): { y: number; m: number; d: number } {
-  const date = new Date(EPOCH_MS + d * DAY_MS);
-  return { y: date.getUTCFullYear(), m: date.getUTCMonth() + 1, d: date.getUTCDate() };
+  const days = d + DAYS_BEFORE;
+  const cycle = Math.floor(days / IN_400);
+  const left = days - cycle * IN_400;
+  const year = Math.floor((left - Math.floor(left / IN_4) + Math.floor(left / IN_100) - Math.floor(left / (IN_400 - 1))) / IN_1);
+  const ofYear = left - (IN_1 * year + Math.floor(year / 4) - Math.floor(year / 100));
+  const fromMarch = Math.floor((5 * ofYear + 2) / 153);
+  const m = fromMarch < 10 ? fromMarch + 3 : fromMarch - 9;
+  return { y: 400 * cycle + year + (m <= 2 ? 1 : 0), m, d: ofYear - Math.floor((153 * fromMarch + 2) / 5) + 1 };
 }
 
 export function isMonthStart(d: Day): boolean {

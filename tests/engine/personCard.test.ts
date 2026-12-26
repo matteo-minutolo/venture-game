@@ -1,7 +1,8 @@
 /** The card of a person and the faces of many: put together from what everybody can see, and nothing kept for it. */
 import { describe, expect, it } from 'vitest';
 import { dayFromIso } from '../../src/engine/calendar';
-import { issueShares } from '../../src/engine/captable';
+import { resignChair, setChair } from '../../src/engine/board';
+import { issueShares, transferShares } from '../../src/engine/captable';
 import { postOf } from '../../src/engine/careers';
 import { dropTombstone, endCompany } from '../../src/engine/lifecycle';
 import { transfer } from '../../src/engine/ledger';
@@ -19,7 +20,7 @@ import { WORLD } from '../../src/engine/types';
 import type { Company, Id, NewsKind, PastPost, Person, World } from '../../src/engine/types';
 import { characterView, companyView, facesView, personView, rankingsView } from '../../src/engine/views';
 import { MAX_FACES } from '../../src/engine/views/person';
-import { mkCompany, mkPerson, mkWorld, smallWorld, withPlayer } from './helpers';
+import { mkBoard, mkCompany, mkPerson, mkWorld, smallWorld, withPlayer } from './helpers';
 
 const cardOf = (w: World, id: Id, obs: Id = WORLD) => personView(w, obs, id)!;
 /** The life in short: year, what, and of which company. */
@@ -197,7 +198,7 @@ describe('the life of a person', () => {
     expect(told(w, person.id)).toEqual(['1960 born', '1990 exec Alfa', '1999 ceo Alfa', '2010 left Alfa', '2021 exec Beta']);
   });
 
-  it('leaves out what would be told no more once it is over: a post in a small company, which is not noted, and what is read from shares and stories', () => {
+  it('leaves out what would be told no more once it is over: whatever happens in a small company, of which nothing is noted', () => {
     const w = mkWorld(4);
     const person = mkPerson(w);
     const small = mkCompany(w, { name: 'Alfa', ceoId: person.id, foundedDay: w.day });
@@ -207,7 +208,60 @@ describe('the life of a person', () => {
     expect(companyView(w, WORLD, small.id)!.founders).toHaveLength(1);
     expect(told(w, person.id)).toEqual(['1985 born']);
     small.stage = 'mature';
-    expect(told(w, person.id)).toEqual(['1985 born', '2027 ceo Alfa']);
+    expect(told(w, person.id)).toEqual(['1985 born', '2027 founded Alfa', '2027 ceo Alfa']);
+  });
+
+  it('tells who founded a company, as long as they live and after, whoever has its shares and whatever becomes of it', () => {
+    const w = mkWorld(4);
+    const [one, other] = [mkPerson(w), mkPerson(w)];
+    const c = mkCompany(w, { name: 'Alfa', stage: 'mature', foundedDay: w.day });
+    for (const { id } of [one, other]) issueShares(w, c.id, id, 1_000);
+    const all = ['1985 born', '2027 founded Alfa'];
+    for (const { id } of [one, other]) expect(told(w, id)).toEqual(all);
+    w.day += 800;
+    transferShares(w, c.id, one.id, other.id, 1_000);
+    expect(told(w, one.id)).toEqual(all);
+    endCompany(w, c.id, 'liquidated');
+    for (const { id } of [one, other]) expect(told(w, id)).toEqual(all);
+    other.deathDay = w.day;
+    rememberDeath(w, other.id, null, ['famous']);
+    delete w.persons[other.id];
+    expect(told(w, other.id)).toEqual([...all, '2029 died 44']);
+  });
+
+  it('tells who led a company to the market, and that somebody led one for the first time, though not which', () => {
+    const w = mkWorld(4);
+    const person = mkPerson(w);
+    const c = mkCompany(w, { name: 'Alfa', stage: 'mature' });
+    person.deeds = [['led', dayFromIso('2010-04-01')], ['listed', dayFromIso('2015-04-01'), c.id]];
+    expect(told(w, person.id)).toEqual(['1985 born', '2010 led', '2015 listed Alfa']);
+    expect(cardOf(w, person.id).life[1]).toEqual({ year: 2010, kind: 'led', companyId: null, name: null });
+    // Nobody is told of the others what is kept of the player alone.
+    person.deeds = [['hired', dayFromIso('2010-04-01'), c.id, 'Alfa'], ['soldOut', dayFromIso('2015-04-01'), c.id]];
+    expect(told(w, person.id)).toEqual(['1985 born']);
+  });
+
+  it('tells since when somebody chairs a board, the year they were elected, and again if they are elected again', () => {
+    const w = mkWorld(4);
+    const [person, member] = [mkPerson(w), mkPerson(w)];
+    const c = mkCompany(w, { name: 'Alfa', stage: 'mature' });
+    mkBoard(w, c, [person.id, member.id], person.id);
+    c.board!.chairSinceDay = dayFromIso('2027-01-01');
+    const all = ['1985 born', '2027 chair Alfa'];
+    expect(told(w, person.id)).toEqual(all);
+    w.day = dayFromIso('2030-02-01');
+    expect(setChair(w, c, member.id)).toBe(true);
+    expect(told(w, person.id)).toEqual(all);
+    w.day = dayFromIso('2033-02-01');
+    expect(setChair(w, c, person.id)).toBe(true);
+    expect(told(w, person.id)).toEqual([...all, '2033 chair Alfa']);
+    w.day = dayFromIso('2035-02-01');
+    expect(resignChair(w, c, person.id)).toBe(true);
+    expect(told(w, person.id)).toEqual([...all, '2033 chair Alfa']);
+    // Of a small company nothing is told, as of the posts there.
+    const small = mkCompany(w, { name: 'Beta', stage: 'seed' });
+    mkBoard(w, small, [member.id], member.id);
+    expect(told(w, member.id).join()).not.toContain('Beta');
   });
 
   it('tells which company failed under them, as long as anything is told of it', () => {
@@ -222,11 +276,13 @@ describe('the life of a person', () => {
     expect(cardOf(w, person.id).life.at(-1)).toEqual({ year: 2004, kind: 'left', companyId: null, name: 'Beta' });
   });
 
-  it('does not say since when somebody chaired a board, once it is over: only the day of their seat is kept', () => {
+  it('says since when somebody chaired a board, once it is over, only where it was written down: the post has the day of their seat', () => {
     const w = mkWorld(4);
     const person = mkPerson(w);
     w.careers[person.id] = [post(mkCompany(w, { name: 'Alfa' }), 'chair', '2025-01-01', '2034-01-01')];
     expect(cardOf(w, person.id).pastRoles).toMatchObject([{ kind: 'chair', fromIso: null, toIso: '2034-01-01' }]);
+    w.careers[person.id]![0]!.chairSince = dayFromIso('2030-01-01');
+    expect(cardOf(w, person.id).pastRoles).toMatchObject([{ kind: 'chair', fromIso: '2030-01-01', toIso: '2034-01-01' }]);
   });
 
   it('ends with the dead, who have left nothing', () => {
@@ -244,9 +300,7 @@ describe('the life of a person', () => {
       advanceDays(w, 365);
       const now = new Map([...Object.keys(w.persons), ...Object.keys(w.past)].map((id) => [Number(id), told(w, Number(id))]));
       for (const [id, life] of now) {
-        // Whoever is kept only because something names them lost, on dying, the post they still held: the record is written after it (3B).
-        const isNamedOnly = w.past[id]?.why.length === 0;
-        const had = isNamedOnly ? told(w, id) : before.get(id) ?? [];
+        const had = before.get(id) ?? [];
         expect(life.filter((line) => had.includes(line)), `person ${id}, year ${year}`).toEqual(had);
         lines += life.length;
         deaths += Number(had.length > 0 && w.past[id] !== undefined && !had.some((line) => line.includes('died')));
@@ -357,13 +411,40 @@ describe('the life of a person', () => {
       expect(mine(w).slice(1)).toEqual(all);
     });
 
-    it('leaves out a post in a small company they never held, which nobody will remember, and not only once it is over', () => {
+    it('tells a post in a small company they never held too, and its name when nothing else keeps it', () => {
       const { w, player, alfa } = start();
       delete w.player!.everHeld[alfa.id];
       hireExec(w, alfa, 'finance', player, false);
-      expect(mine(w)).toHaveLength(1);
+      const from = '2027 exec Alfa';
+      expect(mine(w).slice(1)).toEqual([from]);
+      w.day = dayFromIso('2029-02-01');
       expect(applyCommand(w, { c: 'resign', post: { companyId: alfa.id, kind: 'cLevel', area: 'finance' } })).toEqual({ ok: true });
-      expect(mine(w)).toHaveLength(1);
+      const all = [from, '2029 left Alfa'];
+      expect(mine(w).slice(1)).toEqual(all);
+      endCompany(w, alfa.id, 'liquidated');
+      dropTombstone(w, alfa.id);
+      w.careers = {};
+      expect(mine(w).slice(1)).toEqual(all);
+    });
+
+    it('tells the first time they were left without shares of a company, in place of the first sale if it was that year', () => {
+      const { w, player, alfa, beta, gamma } = start();
+      const { id: other } = mkPerson(w);
+      const sell = (iso: string, c: Company, shares: number) => {
+        on(w, iso, 'playerTrade', c, { side: 'sell', shares, pricePerShare: 1 });
+        transferShares(w, c.id, player, other, shares);
+      };
+      for (const c of [alfa, beta, gamma]) issueShares(w, c.id, player, 10);
+      sell('2028-02-01', alfa, 10);
+      sell('2029-02-01', beta, 4);
+      sell('2031-02-01', beta, 6);
+      sell('2032-02-01', gamma, 4);
+      const all = ['2028 soldOut Alfa', '2029 sold Beta', '2031 soldOut Beta', '2032 sold Gamma'];
+      expect(mine(w).slice(1)).toEqual(all);
+      expect(told(w, player).join()).not.toMatch(/sold/i);
+      w.day = dayFromIso('2050-01-01');
+      foldPlayerNews(w);
+      expect(mine(w).slice(1)).toEqual(all);
     });
 
     it('tells a sale before the end of that company in the same year', () => {

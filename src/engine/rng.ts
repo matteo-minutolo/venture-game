@@ -81,7 +81,9 @@ function absorb(h: number, part: number): number {
 
 /** Stateless hash of a list of numbers to [0,1). Never touches `world.rng`. */
 export function hash01(...parts: number[]): number {
-  return parts.reduce(absorb, mix32(parts.length)) / TWO_32;
+  let h = mix32(parts.length);
+  for (let i = 0; i < parts.length; i++) h = absorb(h, parts[i]!);
+  return h / TWO_32;
 }
 
 /** Same as `hash01(...first, last)` for many values of `last`, faster. */

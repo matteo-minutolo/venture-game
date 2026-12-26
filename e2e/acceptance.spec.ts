@@ -81,6 +81,8 @@ async function stateOf(page: Page): Promise<Record<string, string>> {
   ] as const) {
     await goTo(page, screen);
     await expect(ready).toBeVisible();
+    // The word for a trait comes with the face, which says whether it is of a man or of a woman.
+    await expect(main.locator('.trait-badges li').filter({ hasNotText: /\p{L}/u })).toHaveCount(0);
     state[screen] = await main.innerText();
   }
   await goTo(page, 'Operazioni');

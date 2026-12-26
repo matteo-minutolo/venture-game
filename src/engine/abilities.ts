@@ -10,7 +10,7 @@ import { setExtra } from './columns';
 import type { TraitDef } from './characterPack';
 import type { ByAge, Params } from './datapack';
 import { hash01 } from './rng';
-import { leverOf, makesAbilities, pullOf, traitMoments, traitsOfPerson } from './traits';
+import { addedTo, leverOf, makesAbilities, pullOf, traitMoments } from './traits';
 import { ABILITIES, SCHOOL_LEVELS } from './types';
 import type { Ability, Day, ExecArea, Id, Person, Schooling, TraitId, World } from './types';
 
@@ -114,7 +114,7 @@ function traitPart(w: World, person: Person, origin: Origin, index: number): num
  * player has no draw, and their traits count for what they say.
  */
 function bornWith(w: World, person: Person, origin: Origin, index: number): number {
-  const { pack: { params: { abilities }, traits } } = w;
+  const { abilities } = w.pack.params;
   const { birth, player } = abilities;
   const ability = ABILITIES[index]!;
   const common = birth.mean + schoolPart(abilities, origin, ability) + birth.sdFamily * familyPart(w, person);
@@ -124,7 +124,7 @@ function bornWith(w: World, person: Person, origin: Origin, index: number): numb
     return withinRange(abilities, common + own + drawn + (ability === origin.inclination ? birth.inclination : 0));
   }
   const drawn = person.isPlayer ? 0 : traitPart(w, person, origin, index);
-  return withinRange(abilities, common + own + drawn + pullOf(traits, traitsOfPerson(w, person), index));
+  return withinRange(abilities, common + own + drawn + addedTo(w, person, index));
 }
 
 /** The value of a table at an age, by straight lines. */
@@ -151,8 +151,7 @@ function atThatAge(abilities: Params['abilities'], { level, field }: Schooling, 
   return { now: grown * (1 - late.fallY) ** Math.max(0, age - late.fallFromAge), max };
 }
 
-function withoutCareer(w: World, person: Person, index: number): Abilities {
-  const origin = originOfPerson(w, person);
+function withoutCareer(w: World, person: Person, index: number, origin = originOfPerson(w, person)): Abilities {
   return atThatAge(w.pack.params.abilities, origin, index, bornWith(w, person, origin, index), yearsBetween(person.birthDay, w.day));
 }
 
@@ -212,7 +211,8 @@ const inTenThousandths = (x: number) => Math.round(x * 10_000) / 10_000;
 export function startCareer(w: World, personId: Id): void {
   const person = w.persons[personId];
   if (person === undefined || person.flat !== undefined || person.abilities !== undefined) return;
-  const all = ABILITIES.map((_, index) => withoutCareer(w, person, index));
+  const origin = originOfPerson(w, person);
+  const all = ABILITIES.map((_, index) => withoutCareer(w, person, index, origin));
   setExtra(person, 'abilities', [...all.map(({ now }) => now), ...all.map(({ max }) => max)].map(inTenThousandths));
 }
 

@@ -126,16 +126,22 @@ export const PAIRS: readonly (readonly [TraitId, TraitId])[] = TRAITS.flatMap(({
 export const [LEAST_TRAITS, MOST_TRAITS] = HOW_MANY_TRAITS;
 
 /** With that trait or without it; its opposite goes. Null if there is no more room. */
-export function withTrait(traits: readonly TraitId[], id: TraitId): TraitId[] | null {
+export function withTrait(traits: readonly TraitId[], id: TraitId, most = MOST_TRAITS): TraitId[] | null {
   if (traits.includes(id)) return traits.filter((one) => one !== id);
   const others = traits.filter((one) => one !== opposite(id));
-  return others.length < MOST_TRAITS ? [...others, id] : null;
+  return others.length < most ? [...others, id] : null;
 }
 
 /** What a trait does to the abilities. */
 export function abilitiesOf(id: TraitId): { ability: Ability; isMore: boolean }[] {
   const changes = TRAITS.find((one) => one.id === id)?.ability ?? {};
   return ABILITIES.flatMap((ability) => ((changes[ability] ?? 0) === 0 ? [] : [{ ability, isMore: changes[ability]! > 0 }]));
+}
+
+/** Quarters of a star that the character and the trade of the family add to an ability: less than half a star is not seen in the stars. */
+export function leaningOf({ traits, family, trade }: Choice, ability: Ability): number {
+  const given = traits.reduce((sum, id) => sum + (TRAITS.find((one) => one.id === id)?.ability[ability] ?? 0), 0);
+  return given + (trade === ability ? FAMILIES[family].tradeStars : 0);
 }
 
 /** Kept by whoever shows the steps, so that going back to choose the world loses nothing. */

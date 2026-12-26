@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import type { CharacterView, RulesView } from '../../engine/viewTypes';
 import { fmtExactMoney, fmtMoney, fmtNumber } from '../../i18n/format';
 import { fill, it } from '../../i18n/it';
@@ -9,8 +10,14 @@ import { EstimateText } from '../components/EstimateText';
 import { Link } from '../components/Link';
 import { Money } from '../components/Money';
 import { Fact, Panel } from '../components/Panel';
+import { PostNow } from '../components/Candidates';
+import { late } from '../components/late';
+import { PersonLink } from '../components/PersonLink';
 import { PersonFace } from '../components/person/Portrait';
+import { TraitBadges } from '../components/person/Traits';
+import { Said } from '../components/Said';
 import { WorldNumber } from '../components/WorldNumber';
+import { useSaidToday } from '../useSaidToday';
 import { useSimQuery } from '../useSimQuery';
 
 const t = it.character;
@@ -82,6 +89,51 @@ function Accounts({ me, rules }: { me: CharacterView; rules: RulesView }) {
   );
 }
 
+/** Whom the player knows through their family. */
+function Contacts({ contacts }: Pick<CharacterView, 'contacts'>) {
+  const words = personCard.contacts;
+  return (
+    <Panel title={words.title} testId="family-contacts">
+      <p className="quiet">{words.lead}</p>
+      <ul className="contacts">
+        {contacts.map(({ person, post, traits }) => (
+          <li key={person.id} className="beside-face">
+            <PersonFace id={person.id} name={person.name} size="card" />
+            <PersonLink id={person.id} name={person.name} />
+            <span className="quiet"><PostNow post={post} /></span>
+            <TraitBadges id={person.id} traits={traits} />
+          </li>
+        ))}
+      </ul>
+    </Panel>
+  );
+}
+
+/** The editor comes with the faces of the creation: a part of the game of its own. */
+export const useChooser = late(async () => (await import('../components/creation/ChooseCharacter')).ChooseCharacter);
+
+/** In a game begun before characters: it can wait for as long as they like. */
+function ToChoose({ me, choose, onDone }: { me: CharacterView; choose: NonNullable<CharacterView['choose']>; onDone(done: string): void }) {
+  const words = personCard.choose;
+  const [isOpen, setOpen] = useState(false);
+  const Chooser = useChooser();
+  return (
+    <Panel
+      title={words.title} testId="choose-character" className="to-choose"
+      side={isOpen && <button type="button" className="control small" onClick={() => setOpen(false)}>{words.close}</button>}
+    >
+      {!isOpen && (
+        <>
+          <p>{words.lead}</p>
+          <p className="quiet">{words.still}</p>
+          <p className="choose-open"><button type="button" className="control" disabled={Chooser === null} onClick={() => setOpen(true)}>{words.open}</button></p>
+        </>
+      )}
+      {isOpen && Chooser !== null && <Chooser me={me} choose={choose} onDone={onDone} />}
+    </Panel>
+  );
+}
+
 /** What they do and can do is told elsewhere. */
 function ToCareer() {
   return (
@@ -99,6 +151,7 @@ export function Character() {
   const character = useSimQuery<CharacterView | null>('character');
   const rules = useSimQuery<RulesView>('rules');
   const me = character.answer?.value;
+  const [done, setDone] = useSaidToday();
   return (
     <section className="screen page">
       {me && rules.answer && (
@@ -116,9 +169,12 @@ export function Character() {
               <WorldNumber seed={rules.answer.value.seed} />
             </p>
           </header>
+          {done !== null && <Said text={done} />}
+          {me.choose !== null && <ToChoose me={me} choose={me.choose} onDone={setDone} />}
           <div className="company-grid">
             <div>
               <Lifestyle me={me} rules={rules.answer.value} />
+              {me.contacts.length > 0 && <Contacts contacts={me.contacts} />}
             </div>
             <div>
               <Accounts me={me} rules={rules.answer.value} />

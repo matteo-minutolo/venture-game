@@ -4,6 +4,7 @@ import type {
 import { fmtDate, fmtNumber } from '../../i18n/format';
 import { fill, it } from '../../i18n/it';
 import { setback } from '../../i18n/mandate';
+import { personCard } from '../../i18n/person';
 import { CashWarning } from '../components/CashWarning';
 import { MarkedLink } from '../components/CompanyMark';
 import { EstimateText } from '../components/EstimateText';
@@ -14,6 +15,7 @@ import { NewsList } from '../components/NewsList';
 import { Fact, Panel } from '../components/Panel';
 import { bySetbackDeadline, setbackTitle } from '../components/SetbackCard';
 import { sumOf } from '../deals';
+import { useRememberedFlag } from '../useRemembered';
 import { useSimQuery } from '../useSimQuery';
 
 const t = it.overview;
@@ -105,6 +107,20 @@ function Pending({ setbacks, motions, rounds }: { setbacks: SetbackView[]; motio
         ))}
       </ul>
     </Panel>
+  );
+}
+
+/** Said once to who began the game before characters: the choice stays on the page of the character for ever. */
+function CanChoose() {
+  const words = personCard.choose;
+  const [isHidden, setHidden] = useRememberedFlag('choose-character-hidden', false);
+  if (isHidden) return null;
+  return (
+    <div className="can-choose" data-testid="can-choose">
+      <p>{words.short}</p>
+      <Link to="character" className="control">{words.toCharacter}</Link>
+      <button type="button" className="plain" onClick={() => setHidden(true)}>{words.hide}</button>
+    </div>
   );
 }
 
@@ -201,6 +217,7 @@ export function Overview() {
           {me.name}, {fill(it.character.age, { n: String(me.age) })}. {runway}
         </p>
       </header>
+      {me.choose !== null && <CanChoose />}
       <CashWarning character={me} rules={rules.answer!.value} hasHoldings={holdings.length > 0} />
       <Figures character={me} deals={going} holdings={holdings} />
       <div className="company-grid">

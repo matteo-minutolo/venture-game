@@ -165,15 +165,14 @@
   white-space: nowrap;
 }
 
-.creation fieldset {
+:is(.creation, .choose-character) fieldset {
   min-width: 0;
   margin: 0;
   padding: 0;
   border: 0;
 }
 
-.creation legend,
-.creation h3 {
+:is(.creation, .choose-character) :is(legend, h3) {
   padding: 0;
   margin: 0;
   font: 400 17px/1.3 var(--serif);
@@ -286,6 +285,14 @@
   font: 27px/1.15 var(--serif);
 }
 
+.card-name.long {
+  font-size: 21px;
+}
+
+.card-name.very-long {
+  font-size: 16px;
+}
+
 .card-who .quiet {
   color: #c4d0d0;
   font-size: 13px;
@@ -313,35 +320,27 @@
 .normal { color: var(--brass); }
 .easy { color: var(--good); }
 
-.trait-mark,
-.house-mark,
-.school-mark {
-  flex: none;
-  fill: none;
-  stroke: var(--brass);
-  stroke-width: 1.6;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-
-/* Medals on the edge of the portrait. */
+/* On the edge of the portrait. */
 .card-traits {
   position: absolute;
   z-index: 1;
   top: 10px;
   left: 10px;
   display: grid;
-  gap: 7px;
+  gap: 5px;
 }
 
 .card-traits li {
-  display: grid;
-  place-items: center;
-  width: 38px;
-  height: 38px;
-  background: rgb(15 28 34 / 82%);
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  width: fit-content;
+  padding: 0 10px 0 5px;
+  font-size: 12px;
+  height: 28px;
+  background: rgb(15 28 34 / 76%);
   border: 1px solid var(--brass);
-  border-radius: 50%;
+  border-radius: 14px;
   animation: face-in 0.3s ease-out;
 }
 
@@ -434,12 +433,12 @@
   margin: 6px 0 4px;
 }
 
-.creation legend .quiet {
+:is(.creation, .choose-character) legend .quiet {
   margin-left: 8px;
   font: 12px/1.3 var(--sans);
 }
 
-.creation .control:disabled {
+:is(.creation, .choose-character) .control:disabled {
   border-color: var(--line);
   color: var(--line-strong);
 }
@@ -529,7 +528,7 @@
   text-align: right;
 }
 
-.creation input[type='range'] {
+:is(.creation, .choose-character) input[type='range'] {
   width: 100%;
   min-width: 0;
   margin: 0;
@@ -604,7 +603,7 @@
 }
 
 .gene > span:first-child,
-.creation .gene legend {
+:is(.creation, .choose-character) .gene legend {
   font: 13px/1.4 var(--sans);
 }
 
@@ -739,8 +738,8 @@
   display: grid;
   align-content: start;
   gap: 4px;
-  min-height: 176px;
-  padding: 14px;
+  min-height: 164px;
+  padding: 10px 12px;
   font-size: 13px;
 }
 
@@ -764,6 +763,29 @@
 .field-of-study span {
   color: var(--ink-soft);
   font-size: 12px;
+}
+
+.school-stars {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.school-stars .stars-text,
+.field-of-study .stars-text {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.school-leads {
+  display: grid;
+  gap: 4px;
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
 }
 
 /* The traits */
@@ -859,36 +881,6 @@
   font-size: 11px;
 }
 
-.trait-words {
-  display: grid;
-  align-content: start;
-  gap: 1px;
-  font-size: 12.5px;
-}
-
-.trait-good,
-.trait-bad {
-  position: relative;
-  padding-left: 14px;
-}
-
-.trait-good::before,
-.trait-bad::before {
-  position: absolute;
-  left: 0;
-  font-weight: 700;
-}
-
-.trait-good::before {
-  content: '+' / 'Vantaggio:';
-  color: var(--good);
-}
-
-.trait-bad::before {
-  content: '−' / 'Prezzo:';
-  color: var(--bad);
-}
-
 .trait.out-of-reach .trait-mark {
   opacity: 0.45;
 }
@@ -952,8 +944,10 @@
   margin-top: 8px;
 }
 
+
 .summary-traits li {
   display: grid;
+  align-content: start;
   grid-template-columns: 30px minmax(0, 1fr);
   gap: 0 12px;
 }
@@ -966,6 +960,36 @@
   font: 17px/1.3 var(--serif);
 }
 
+.summary-people {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 14px;
+  align-items: center;
+  margin-top: 8px;
+}
+
+.summary-people strong,
+.summary-people span {
+  display: block;
+}
+
+.summary-people .quiet {
+  font-size: 13px;
+}
+
+.figures-of-people {
+  fill: var(--brass-dim);
+  stroke: var(--brass);
+  stroke-width: 1.2;
+}
+
+.summary-ability {
+  display: grid;
+  grid-template-columns: 140px 110px auto;
+  align-items: center;
+  margin-top: 8px;
+}
+
 /* The way of playing, asked with the world. */
 .game-mode {
   display: flex;
@@ -975,7 +999,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .creation * {
+  :is(.creation, .choose-character) * {
     animation: none !important;
     transition: none !important;
   }
@@ -1012,7 +1036,7 @@
     padding: 14px 28px;
   }
 
-  .card-name {
+  .card-name:not(.long, .very-long) {
     font-size: 34px;
   }
 
@@ -1025,4 +1049,41 @@
     grid-template-columns: 340px minmax(0, 1fr);
     gap: 0 28px;
   }
+}
+
+/* The same choices inside the page of the character, in a game begun before them. */
+.choose-character {
+  display: grid;
+  grid-template-columns: 240px minmax(0, 1fr);
+  gap: 28px;
+  align-items: start;
+}
+
+.choose-side {
+  position: sticky;
+  top: 12px;
+  display: grid;
+  gap: 10px;
+}
+
+.choose-side .primary {
+  min-width: 0;
+  padding: 10px 12px;
+}
+
+.choose-side p {
+  font-size: 13px;
+}
+
+.choose-face {
+  position: relative;
+  height: 300px;
+  overflow: hidden;
+  background: #1a2126;
+}
+
+.choose-character .trait-slots {
+  position: static;
+  margin: 0;
+  padding: 6px 0 10px;
 }

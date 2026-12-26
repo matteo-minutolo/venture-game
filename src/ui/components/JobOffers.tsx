@@ -21,11 +21,13 @@ export const takenBy = (kind: PostView['kind']) => (kind === 'ceo' || kind === '
 export const named = (act: string, post: Pick<PostView, 'kind' | 'area' | 'companyName'>) =>
   fill(t.named, { act, role: roleText(post), company: post.companyName });
 
-const effortText = ({ after, limit, focus, focusAfter }: JobPreviewView) =>
+type Effort = Pick<JobPreviewView, 'attention' | 'after' | 'limit' | 'focus' | 'focusAfter'>;
+
+const effortText = ({ after, limit, focus, focusAfter }: Effort) =>
   (after <= limit ? t.within : fill(t.beyond, { part: fmtPctWithArticle(focusAfter / focus) }));
 
 /** How much of what a person can follow the post would take: what is used today, what comes on top of it, and the limit. */
-export function AttentionChange({ preview, now }: { preview: JobPreviewView; now: number }) {
+export function AttentionChange({ preview, now }: { preview: Effort; now: number }) {
   const { attention, after, limit } = preview;
   const isOver = after > limit;
   const whole = Math.max(after, limit, 1);

@@ -11,6 +11,7 @@ import type { Proposal } from './ConfirmDialog';
 import { Fame } from './Governance';
 import { Fact } from './Panel';
 import { FacedLink } from './PersonLink';
+import { TraitBadges } from './person/Traits';
 import { roleText } from './RoleList';
 import { Stars } from './Stars';
 
@@ -63,6 +64,7 @@ function List({ company, opening, onDone }: { company: CompanyRow; opening: Open
               <span className="quiet num">
                 {fill(it.company.age, { n: String(age) })}, <PostNow post={candidate.post} />
               </span>
+              <TraitBadges id={person.id} traits={candidate.traits} />
             </div>
             <dl className="pairs">
               <Fact label={ability.ability === 'lead' ? it.career.howTheyLead : it.career.ability[ability.ability]}>

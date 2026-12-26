@@ -6,6 +6,7 @@ import { GENES, isLook, readLook } from '../../src/engine/looks';
 import type { GeneId } from '../../src/engine/looks';
 import type { PlayerSetup } from '../../src/engine/types';
 import { creation } from '../../src/i18n/creation';
+import { myTraitText } from '../../src/i18n/myTraits';
 import { traitText } from '../../src/i18n/traits';
 import { Creation } from '../../src/ui/components/creation/Creation';
 import { abilitiesOf, changed, newDraft, PAIRS, readyAt, setupOf, undone, withTrait } from '../../src/ui/components/creation/draft';
@@ -147,6 +148,48 @@ describe('the five steps', () => {
     expect(screen.getByTestId('card-abilities').textContent).not.toMatch(/[▲▼]/);
   });
 
+  test('at eighteen, where hardly any star of today moves, it says how far one may go, or that it is less than half a star', () => {
+    const at18 = (setup: PlayerSetup) => ({ ...samplePreview(setup), abilities: samplePreview(setup).abilities.map((one) => ({ ...one, at: 1 })) });
+    vi.mocked(starts.previewOf).mockImplementation(at18);
+    const { now } = open();
+    goTo(4);
+    only(now(), [/^Creativ/]);
+    const row = (name: string) => [...screen.getByTestId('card-abilities').children].find((li) => li.textContent!.startsWith(name))!;
+    expect(row('Prodotto').textContent).toContain('potrai arrivare ▲ +0,5');
+    expect(row('Finanza').textContent).toMatch(/▼/);
+    // A quarter of a star is not seen in the stars of today, nor always in the others.
+    vi.mocked(starts.previewOf).mockImplementation((setup) => ({ ...at18(setup), abilities: at18(setup).abilities.map((one) => ({ ...one, upTo: 3 })) }));
+    fireEvent.click(trait(/^Temerari/));
+    expect(row('Commerciale').textContent).toContain('▲ poco');
+    expect(row('Commerciale').querySelector('.card-change')!.getAttribute('title')).toContain('meno di mezza stella');
+  });
+
+  test('each study shows what it leads to, and the last step whom one knows, without promising anything of them', () => {
+    open();
+    goTo(3);
+    expect(screen.getByTestId('school-leads').textContent).toContain('Chi è forte in Guida può diventare amministratore delegato');
+    expect(within(screen.getByTestId('school-degree')).getByText(/su 5/)).toBeTruthy();
+    goTo(5);
+    const people = text(screen.getByTestId('known-people'));
+    expect(people).toContain('3 conoscenti di famiglia');
+    expect(text(screen.getByTestId('story'))).toContain('Conosci già 3 persone nelle aziende.');
+    expect(document.body.textContent).not.toMatch(/apriranno|aiuteranno/);
+    goTo(2);
+    pick('family-unknown');
+    goTo(5);
+    expect(text(screen.getByTestId('known-people'))).toContain('Nessun altro, per ora');
+  });
+
+  test('a very long name is written smaller, and does not cover the face', () => {
+    open();
+    write('Nome', 'M'.repeat(30));
+    write('Cognome', 'W'.repeat(30));
+    expect(screen.getByTestId('card-name').className).toContain('very-long');
+    write('Nome', 'Ada');
+    write('Cognome', 'Neri');
+    expect(screen.getByTestId('card-name').className).toBe('card-name');
+  });
+
   test('the points of a start are never shown', () => {
     vi.mocked(starts.previewOf).mockImplementation((setup) => ({ ...samplePreview(setup), points: 98_765 }));
     open();
@@ -207,12 +250,12 @@ describe('what is refused says why', () => {
     goTo(2);
     pick('family-unknown');
     goTo(3);
-    expect(text(screen.getByTestId('school-degree'))).toContain('a 22 anni è presto, serve avere almeno 23 anni');
+    expect(text(screen.getByTestId('school-degree'))).toContain('A 22 anni è presto, serve avere almeno 23 anni');
     expect(within(screen.getByTestId('school-top')).getByRole<HTMLInputElement>('radio').disabled).toBe(true);
     goTo(1);
     write('Età', '30');
     goTo(3);
-    expect(text(screen.getByTestId('school-top'))).toContain('costa € 100.000, più di quello che ha la famiglia (€ 50.000)');
+    expect(text(screen.getByTestId('school-top'))).toContain('Costa € 100.000, più di quello che ha la famiglia (€ 50.000)');
   });
 
   test('every problem there may be has its words, with nothing left to fill in', () => {
@@ -252,7 +295,7 @@ describe('the traits', () => {
     press('Donna');
     goTo(4);
     expect(screen.getAllByRole('checkbox')).toHaveLength(PAIRS.length * 2);
-    const { name, good, bad } = traitText('creativo', 'f')!;
+    const { name, good, bad } = myTraitText('creativo', 'f')!;
     const tile = trait(new RegExp(`^${name}`)).closest('label')!;
     expect(text(tile)).toBe(`${name}▼ Finanza▲ Commerciale▲ Prodotto${good}${bad}`);
     expect(screen.queryByRole('checkbox', { name: /^Temprat/ })).toBeNull();

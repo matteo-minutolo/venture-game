@@ -11,10 +11,10 @@ import type { Ability, Company, ExecArea, Id, World } from './types';
 function reachOf(w: World, personId: Id): number {
   if (personId === w.playerId) return focusOf(w, personId);
   const { team: { attentionLimit }, traits: { levers } } = w.pack.params;
-  const attention = attentionOf(w, personId);
-  // Most have so little to do that nothing about them could make it too much.
-  if (attention * (1 + levers.attention) <= attentionLimit) return 1;
-  return Math.min(1, attentionLimit / (attention * (1 + leverOf(w, personId, 'attention', null))));
+  const points = attentionOf(w, personId);
+  // Whoever could stand their posts even with the worst of characters needs not be asked for theirs: nearly everybody.
+  if (points * (1 + levers.attention) <= attentionLimit) return 1;
+  return Math.min(1, attentionLimit / (points * (1 + leverOf(w, personId, 'attention', null))));
 }
 
 /** What somebody can do in their post, as far as their attention reaches; as much as somebody average for nobody. */

@@ -5,13 +5,15 @@ import type { LifeKind } from '../engine/viewTypes';
 const life: Record<LifeKind, string> = {
   born: 'Nasce',
   ceo: 'Diventa amministratore delegato di {name}',
+  led: 'Guida un’azienda per la prima volta',
   chair: 'Assume la presidenza di {name}',
   director: 'Entra nel consiglio di {name}',
   exec: 'Entra fra i dirigenti di {name}',
   founded: 'Fonda {name}',
   left: 'Lascia l’incarico in {name}',
   leftSeat: 'Lascia il consiglio di {name}',
-  listed: '{name} entra in borsa',
+  listed: 'Porta in borsa {name}',
+  soldOut: 'Vende le ultime quote di {name}',
   sold: 'Vende le prime quote di {name}',
   bought: 'Compra le prime quote di {name}',
   takenOver: '{name} viene venduta',
@@ -24,6 +26,7 @@ const life: Record<LifeKind, string> = {
 const myLife: Record<LifeKind, string> = {
   born: 'Nasci',
   ceo: 'Diventi amministratore delegato di {name}',
+  led: 'Guidi un’azienda per la prima volta',
   chair: 'Assumi la presidenza di {name}',
   director: 'Entri nel consiglio di {name}',
   exec: 'Entri fra i dirigenti di {name}',
@@ -31,6 +34,7 @@ const myLife: Record<LifeKind, string> = {
   left: 'Lasci l’incarico in {name}',
   leftSeat: 'Lasci il consiglio di {name}',
   listed: '{name} entra in borsa',
+  soldOut: 'Vendi le ultime quote di {name}',
   sold: 'Vendi le prime quote di {name}',
   bought: 'Compri le prime quote di {name}',
   takenOver: '{name} viene venduta',
@@ -42,6 +46,45 @@ const myLife: Record<LifeKind, string> = {
 
 export const personCard = {
   mine: 'La tua scheda',
+  /** The character: of others only what has been discovered. */
+  traits: {
+    title: 'Carattere',
+    titleMine: 'Il tuo carattere',
+    /** What to expect from them. */
+    forYou: 'Per te',
+    unknown: 'Non lo conosci ancora abbastanza: il carattere di una persona si scopre frequentandola.',
+    more: 'C’è altro da scoprire: il carattere di una persona si conosce frequentandola.',
+    how: 'Un tratto si scopre lavorando un anno nella stessa azienda o nello stesso consiglio. Di chi è famoso il primo lo conoscono tutti.',
+    /** In a game begun before traits. */
+    oldGame: 'In questa partita il carattere conta solo in ciò che riguarda te e le aziende che guidi. Non cambia quello che le persone sanno fare.',
+    none: 'Non hai ancora scelto il tuo carattere.',
+  },
+  origin: 'Vieni da: {place}. Famiglia: {family}.',
+  originTrade: 'Vieni da: {place}. Famiglia: {family}. Mestiere imparato in casa: {trade}.',
+  familyFriend: 'Conoscente di famiglia',
+  familyFriendHelp: 'Conosce la tua famiglia da anni.',
+  contacts: {
+    title: 'I conoscenti di famiglia',
+    lead: 'Conoscono la tua famiglia da anni e lavorano ai vertici di qualche azienda. Di ognuno conosci già un tratto del carattere.',
+  },
+  /** For who began a game before characters. */
+  choose: {
+    title: 'Dai un volto e un carattere al tuo personaggio',
+    lead: 'Questa partita è cominciata prima che le persone avessero un carattere. Puoi scegliere il tuo adesso, o quando vuoi, o mai: la partita va avanti lo stesso.',
+    still: 'Quello che sai fare e il mondo restano come sono: il carattere conta solo in ciò che fai tu, da oggi in poi.',
+    open: 'Scegli volto e carattere',
+    close: 'Non adesso',
+    face: 'Il tuo volto',
+    traits: 'Il tuo carattere',
+    confirm: 'Vuoi essere così?',
+    text: 'Si sceglie una volta sola: poi volto e carattere non si cambiano più.',
+    missing: 'Scegli almeno {least} tratti.',
+    act: 'Conferma volto e carattere',
+    done: 'Ora il tuo personaggio ha un volto e un carattere.',
+    short: 'Il tuo personaggio può avere un volto e un carattere.',
+    toCharacter: 'Vai al personaggio',
+    hide: 'Non mostrarlo più',
+  },
   family: 'Famiglia {name}',
   relatives: 'Parenti',
   noRelatives: 'Non si conoscono suoi parenti.',
@@ -78,8 +121,8 @@ export const personCard = {
   /** A company of which not even the name is left. */
   forgotten: 'un’azienda di cui non resta il nome',
   /** What is told of the others, and what is not. */
-  lifeHelp: 'Qui si leggono solo gli incarichi da amministratore delegato e da dirigente, nelle aziende importanti o in quelle dove hai avuto quote.',
-  lifeUnknown: 'Non c’è altro da raccontare: qui si leggono solo gli incarichi da amministratore delegato e da dirigente, nelle aziende importanti o in quelle dove hai avuto quote.',
+  lifeHelp: 'Qui si leggono le aziende fondate, quelle portate in borsa e gli incarichi da amministratore delegato, da presidente e da dirigente: solo nelle aziende importanti o in quelle dove hai avuto quote.',
+  lifeUnknown: 'Non c’è altro da raccontare: qui si leggono le aziende fondate, quelle portate in borsa e gli incarichi più alti, solo nelle aziende importanti o in quelle dove hai avuto quote.',
   /** Of who has the name of a real person. */
   toldFrom: 'Prima del {year} il gioco non racconta niente.',
   earlier: 'Mostra i {n} fatti di prima',

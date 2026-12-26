@@ -71,6 +71,11 @@ export function endLean(w: World, companyId: Id): void {
   if (founded !== null) delete founded.lean;
 }
 
+/** To be told when the player comes to lead a company: one they founded asks for no capital by itself until they say so. */
+export function keepFunding(w: World, companyId: Id): void {
+  if (foundedOf(w, companyId) !== null) w.player!.delegated[companyId] = { hiring: true, funding: false };
+}
+
 /** The company is no more: nothing of it is left to give. */
 export function keepNothing(w: World, companyId: Id): void {
   const founded = foundedOf(w, companyId);

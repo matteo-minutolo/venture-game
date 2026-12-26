@@ -2,12 +2,14 @@
  * What the interface reads to found a company, and of a company the player has founded. How good an idea would be is
  * said nowhere; once the company is there it is seen in stars, as that of any other, and what outsiders make of it is told in words.
  */
-import { addMoneyTerms, closingOf, founderRules, ideaCostsM, interestIn, leadersFor, leadPreview, mayChangeLogo, minCapital, outsideInvestors, sectorYears } from '../founding';
+import { addMoneyTerms, closingOf, costsAhead, founderRules, ideaCostsM, interestIn, leadersFor, leadPreview, mayChangeLogo, minCapital, outsideInvestors, sectorYears } from '../founding';
 import { foundedOf } from '../founded';
 import { isByIdea } from '../ideaWorth';
 import { abilityView, estimate, eyesOn } from '../knowledge';
 import { balance } from '../ledger';
 import { age } from '../people';
+import { mayGiveShares } from '../team';
+import { isSeenRaising } from '../proposals';
 import { mainPostOf, personRef } from '../teamViews';
 import type { Cents, Company, Id, World } from '../types';
 import type { ClosingAsks, FoundedView, FoundingView, LeaderView } from '../viewTypes';
@@ -48,6 +50,12 @@ function burnSeen(w: World, obs: Id, c: Company): Cents {
   return Math.max(0, Math.round(-(low + high) / 2 / 12));
 }
 
+/** What it has in the till, as far as the observer can tell. */
+function cashSeen(w: World, obs: Id, c: Company): Cents {
+  const { low, high } = estimate(w, eyesOn(w, obs, c), c, 'cash');
+  return Math.round((low + high) / 2);
+}
+
 /** Whose yes it takes to close it: see `sharesPaidFor` (governance.ts). Null where the rule is that of every company. */
 export function closingAsks(w: World, obs: Id, c: Company): ClosingAsks | null {
   const founded = obs === w.playerId ? foundedOf(w, c.id) : null;
@@ -62,18 +70,22 @@ export function foundedView(w: World, obs: Id, c: Company): FoundedView | null {
   if (founded === null) return null;
   const { pool = 0 } = founded;
   const addMoney = isByIdea(w, c) ? addMoneyTerms(w, obs, c) : null;
+  const burnM = burnSeen(w, obs, c);
   const asks = closingAsks(w, obs, c);
+  const gives = c.listed ? 'nothing' : pool > 0 ? 'pool' : mayGiveShares(c) ? 'maybe' : 'nothing';
   const interest = interestIn(w, c, outsideInvestors(w, c));
   return {
     close: closingOf(w, obs, c),
+    ...(isSeenRaising(w, c.id, obs) && { closeBlock: 'raising' as const }),
     mayChangeLogo: mayChangeLogo(w, obs, c),
     ...(isByIdea(w, c) && { byIdea: true as const }),
     ...(interest !== null && { interest }),
-    ...(addMoney !== null && { addMoney: { ...addMoney, burnM: burnSeen(w, obs, c) } }),
+    ...(addMoney !== null && { addMoney: { ...addMoney, burnM, costsAhead: costsAhead(w, c, burnM), cash: cashSeen(w, obs, c) } }),
     ...(isByIdea(w, c) && founded.payers !== undefined && {
       paidBy: Object.entries(founded.payers).map(([id, { shares, paid }]) => ({ holderId: Number(id), pricePerShare: Math.ceil(paid / shares) })),
     }),
     ...(asks !== null && { closeAsks: asks }),
+    hire: { gives, startsBoard: c.board === null && gives !== 'nothing' },
     pool: { shares: pool, stake: pool / c.sharesOutstanding },
   };
 }

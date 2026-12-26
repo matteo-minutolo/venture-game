@@ -2,11 +2,13 @@
  * The plain data the interface reads: answers of the queries in views.ts.
  * Types only, so that the interface can import them without any engine code.
  */
-import type { AddMoneyTerms, MoneyMonths } from './founding';
+import type { AddMoneyTerms } from './founding';
 import type { Interest } from './ideaWorth';
 import type { InsidePicture } from './inside';
 import type { JobPreview, MoneySeen } from './jobs';
 import type { AbilityView } from './knowledge';
+import type { MoneyMonths } from './moneyAhead';
+import type { PriceByAmount } from './roundPrice';
 import type { RiskWord } from './setbacks';
 import type {
   Ability, Access, Bloc, BoardBlocs, BoardSketch, Cents, Course, CourseBlock, Day, Delegation, ErrorCode, Estimate, ExecArea, Id,
@@ -203,11 +205,18 @@ export interface CompanyView {
   seatBack: { fromIso: string | null } | null;
   /** What only its founder reads; null for a company the player has not founded, and for an ended one. Until when they may not sell is in `position.locked`. */
   founded: FoundedView | null;
+  /**
+   * Only if its cash is below zero, and the player leads it, founded it or has more than half of it: what it takes to get back to zero, null
+   * if they cannot tell, and the day on which it fails otherwise.
+   */
+  red?: { missing: Cents | null; failsIso: string };
 }
 
 export interface FoundedView {
   /** How they may close it: `now` with `closeCompany`, `vote` by asking the shareholders for `liquidation`; null if they may not. */
   close: 'now' | 'vote' | null;
+  /** Why not, if it is because new capital is being raised or decided on. */
+  closeBlock?: 'raising';
   mayChangeLogo: boolean;
   /** While it is judged for its idea: in all the player owns it counts for what that makes it worth, and the page says so. Absent otherwise. */
   byIdea?: true;
@@ -220,11 +229,19 @@ export interface FoundedView {
   addMoney?: AddMoneyTerms & {
     /** What it seems to lose a month, as far as the player can tell, or is about to before its first month; 0 if nothing. */
     burnM: Cents;
+    /** What it will have spent in all at the end of each of the next months, and what it has, below zero for a debt: for `monthsAdded` (moneyAhead.ts). */
+    costsAhead: Cents[];
+    cash: Cents;
   };
   /** Who else has paid for their shares, and the least each would take for one: they may want more. Absent if nobody, or once it is a seed no more. */
   paidBy?: { holderId: Id; pricePerShare: Cents }[];
   /** Who else would have to agree to close it; absent once it is listed. */
   closeAsks?: ClosingAsks;
+  /**
+   * What an executive hired today has of the company: always shares, of the founder's alone; sometimes, new ones; or none. And whether a
+   * board is born with them, as they are the first to have some besides who founded it.
+   */
+  hire: { gives: 'pool' | 'maybe' | 'nothing'; startsBoard: boolean };
   /** Shares still kept for executives, and the part of the company they are. */
   pool: { shares: number; stake: number };
 }
@@ -272,8 +289,10 @@ export interface RoundTermsView {
   estimate: Cents;
   /** Whether its cash ends so soon that a board votes on it at once, and not at its next meeting. */
   isUrgent: boolean;
+  /** For any amount; where there is `byAmount`, for the most money, and `priceLimits` (roundPrice.ts) says them for less. */
   minPrice: Cents;
   maxPrice: Cents;
+  byAmount?: PriceByAmount;
   minTarget: Cents;
   maxTarget: Cents;
   /** Only if they may not ask because the money still lasts (`moneyLasts`): for how many whole months, null if it loses nothing, and below how many investors listen. */

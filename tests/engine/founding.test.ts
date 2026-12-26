@@ -50,7 +50,7 @@ describe('the least that may be put in', () => {
 });
 
 describe('how long the money lasts', () => {
-  /** Months paid in full by a company that really lives them, before anybody else puts money in. */
+  /** Months paid in full by a company that really lives them, before anybody else puts money in, had it sold nothing. */
   function lived(w: World, sectorId: string, capital: number): number {
     const c = mkCompany(w, { sectorId, stage: 'idea', employees: 1, course: 'growth', ceoId: mkPerson(w, { skill: 0.44 }).id });
     transfer(w, WORLD, c.id, Math.round(capital * (1 - rules(w).cost)), 'investment');
@@ -60,6 +60,8 @@ describe('how long the money lasts', () => {
       w.day = addMonths(from, months + 1);
       stepCompanyMonth(w, c);
       if (months === 0) expect(ideaCostsM(w, sectorId) / c.costsM).toBeCloseTo(1, 1);
+      // The count leaves its sales out.
+      transfer(w, c.id, WORLD, c.history.at(-1)!.revenue, 'costs');
       if (balance(w, c.id) < 0) break;
     }
     w.day = from;

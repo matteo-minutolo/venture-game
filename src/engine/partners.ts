@@ -176,13 +176,24 @@ export function isAgainstLeader(w: World, c: Company, holderId: Id): boolean {
   return (c.ceoId === w.playerId && opinionOf(w, who, w.playerId) <= DISLIKED) || isFedUp(w, c, holderId);
 }
 
+/** Who was last seen to have more than half of each holding by themself: asked of all of them every day, and nearly always the same. It is looked at again each time, so nobody has to be told. */
+const majority = new WeakMap<Company, Id>();
+
+/** Whether somebody has more than half of its shares by themself, whoever the others answer to. */
+function hasMajority(c: Company): boolean {
+  const before = majority.get(c);
+  if (before !== undefined && 2 * (c.shares[before] ?? 0) > c.sharesOutstanding) return true;
+  const now = controllerOf(c.shares, c.sharesOutstanding);
+  if (now !== null) majority.set(c, now);
+  return now !== null;
+}
+
 /**
  * Whether the holders disagree so much that nobody decides: none has more than half, and those against who leads are as many as those who are not, neither with more than half
  * of the shares. With more than half they would have another leader; with fewer they lose. Neither the public nor who decides nothing themself is of any side.
  */
 function isSplit(w: World, c: HoldingCompany): boolean {
-  // Nearly every one: somebody has more than half by themself, whoever the others answer to.
-  if (controllerOf(c.shares, c.sharesOutstanding) !== null) return false;
+  if (hasMajority(c)) return false;
   const by = blocOf(w, c);
   if (controllerOf(by, c.sharesOutstanding) !== null) return false;
   let [against, others] = [0, 0];
@@ -312,7 +323,7 @@ const answerDay = (w: World, c: HoldingCompany): Day => {
 /** Each day: whose holders disagree, and since when; and the prices that wait for an answer, from who is run by the game, or that have waited too long. */
 export function stepPartnersDay(w: World): void {
   const all = holdingsById(w);
-  for (const c of all) judge(w, c);
+  for (const c of all) if (c.holding.blockedSince !== null || !hasMajority(c)) judge(w, c);
   const named = all.filter(({ holding }) => holding.buyout !== null);
   if (named.length === 0) return;
   tidyPartners(w);

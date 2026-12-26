@@ -195,6 +195,9 @@ function paidPost(w: World, personId: Id, c: Company): 'ceo' | 'seat' | null {
  * of several lines where they lead before where they sit, then the largest, then the first there was.
  */
 export function isPaidBy(w: World, personId: Id, holdingId: Id): boolean {
+  // Most have no such post, and nothing else is to be looked at.
+  const c = w.companies[holdingId];
+  if (c === undefined || paidPost(w, personId, c) === null) return false;
   const all = [...new Set(rolesOf(w, personId).flatMap(({ companyId }) => (isHoldingId(companyId) ? [companyId] : [])))].map((id) => w.companies[id]!);
   const paid = all.filter((c) => paidPost(w, personId, c) !== null);
   // Where they have a post above, paid or not, the line pays nothing beneath.

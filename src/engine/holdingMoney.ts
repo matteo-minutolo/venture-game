@@ -14,7 +14,7 @@ import { aiEstimateValue, matchingInvestors } from './investors';
 import { balance, transfer } from './ledger';
 import { payDividend } from './lifecycle';
 import { tradableToday, tradeListed } from './listed';
-import { hadDividendLately } from './proposals';
+import { hadDividendLately, lateDividends } from './proposals';
 import { isInOwnHands } from './success';
 import { PUBLIC } from './types';
 import type { Cents, Company, Holding, Id, World } from './types';
@@ -34,11 +34,11 @@ export const mostToPayOut = (w: World, c: Company): Cents =>
 
 /**
  * Why the holding may not pay a dividend now; null if it may: once a year, and not in the quarter in which one of its companies has paid it. What comes from five levels below
- * takes more than a year to come to a person.
+ * takes more than a year to come to a person. `hadOne`: whether one was approved in the last year, from who has asked for all of them (`lateDividends`).
  */
-export function payOutBlock(w: World, c: Company): 'paidLately' | 'noCash' | null {
+export function payOutBlock(w: World, c: Company, hadOne = hadDividendLately(w, c.id)): 'paidLately' | 'noCash' | null {
   const last = c.holding?.lastReceived ?? null;
-  if ((last !== null && last >= quarterStart(w.day)) || hadDividendLately(w, c.id)) return 'paidLately';
+  if ((last !== null && last >= quarterStart(w.day)) || hadOne) return 'paidLately';
   return mostToPayOut(w, c) < Math.max(1, c.sharesOutstanding) ? 'noCash' : null;
 }
 
@@ -73,12 +73,12 @@ export const keptOf = (w: World, c: Company & { holding: Holding }): Cents =>
 /** Each quarter: the holdings of others pay out a part of what they have earned. One for which the player decides pays when they ask for it, and not before: until then the tax is put off. */
 export function stepHoldingDividends(w: World): void {
   const { dividendPayout } = w.pack.params.model;
+  const had = lateDividends(w);
   for (const c of holdingsById(w)) {
     const voice = voiceOf(w, c.id);
     if (voice === null || voice === w.playerId) continue;
-    // Whether there is anything to pay is known at once; whether it was paid lately takes reading every motion.
     const total = Math.min(mostToPayOut(w, c), Math.floor(dividendPayout * keptOf(w, c)));
-    if (total < c.sharesOutstanding || payOutBlock(w, c) !== null || pendingMotions(w, c.id).some(({ kind, status }) => kind === 'dividend' && status === 'open')) continue;
+    if (total < c.sharesOutstanding || payOutBlock(w, c, had.has(c.id)) !== null || pendingMotions(w, c.id).some(({ kind, status }) => kind === 'dividend' && status === 'open')) continue;
     openMotion(w, c.id, 'dividend', null, { total });
   }
 }

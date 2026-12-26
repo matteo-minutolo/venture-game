@@ -3,10 +3,14 @@
  *
  *   npx tsx scripts/groups.ts [scale] [groups] [months] [levels...]
  *
- * `0` levels: their owners have the same companies, and no holding: what the others are measured against. Times are those the processor worked, and the least of the turns counts:
+ * `0` levels: their owners have the same companies, and no holding: what the others are measured against. Times are those the processor worked, and the least of the turns counts, each in a process of its own:
  * for a day, a month end, a start of a quarter; and at the end the weight of the save, and what it takes to open the group of whoever has the largest.
  */
-import { pathToFileURL } from 'node:url';
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { rawFittizioIt } from '../src/datapacks/fittizio-it';
 import { addPlayer, advanceDay, createWorld, deserialize, isMonthStart, isQuarterStart, isYearStart, loadDataPack, serialize, throughEstimate, netWorth, moneyPart, levelsUnder } from '../src/engine';
 import type { World } from '../src/engine';
@@ -15,6 +19,9 @@ import { addWorldGroups } from '../tests/soak/groups';
 type Kind = 'day' | 'month' | 'quarter';
 const KINDS: readonly Kind[] = ['day', 'month', 'quarter'];
 export interface Turn { levels: number; holdings: number; days: Record<Kind, number>; year: number; bytes: number; tree: number }
+
+/** Months played before counting, and the word by which this script asks itself for one variant. */
+const WARM_UP = 3, ONE = 'one';
 
 const cpu = () => {
   const { user, system } = process.cpuUsage();
@@ -34,38 +41,52 @@ function openTree(w: World, topId: number): void {
   for (const id of w.companyIds.slice(0, 40)) moneyPart(w, top.ceoId, id);
 }
 
-/** `turns` rounds of `months` each, from the same day; the first is not counted. */
+/** One variant, alone in its process: of two worlds in the same one, the second is slower by up to a fifth, even if they are the same. The first months are not counted. */
+function measureOne(file: string, groups: number, months: number, levels: number): Turn {
+  const w = deserialize(readFileSync(file, 'utf8'));
+  const tops = addWorldGroups(w, groups, levels), bytes = serialize(w).length;
+  const seen: Record<Kind, number[]> = { day: [], month: [], quarter: [] };
+  for (let left = months + WARM_UP; left > 0;) {
+    const before = cpu();
+    advanceDay(w);
+    const spent = cpu() - before;
+    if (left <= months && !isYearStart(w.day)) seen[isQuarterStart(w.day) ? 'quarter' : isMonthStart(w.day) ? 'month' : 'day'].push(spent);
+    if (isMonthStart(w.day)) left--;
+  }
+  const days = Object.fromEntries(KINDS.map((kind) => [kind, middle(seen[kind])])) as Record<Kind, number>;
+  const [top] = tops;
+  let tree = 0;
+  if (levels > 0 && top !== undefined) {
+    const before = cpu();
+    for (let i = 0; i < 100; i++) openTree(w, top);
+    tree = (cpu() - before) / 100;
+  }
+  return { levels, holdings: w.holdingIds.length, days, year: inAYear(days) / 1000, bytes, tree };
+}
+
+/** Each variant `turns` times, by turns, each time in a process of its own; of each the least that was measured. */
 export function measureGroups(scale: number, groups: number, months: number, variants: readonly number[], turns = 3): Turn[] {
   const born = createWorld(loadDataPack(rawFittizioIt), { seed: 11, scale });
   addPlayer(born, { firstName: 'Anna', lastName: 'Bruni', sex: 'f', age: 35, start: 'large' });
-  const text = serialize(born);
-  const all = variants.map((levels) => {
-    const w = deserialize(text);
-    const tops = addWorldGroups(w, groups, levels);
-    return { levels, w, tops, bytes: serialize(w).length, times: { day: [], month: [], quarter: [] } as Record<Kind, number[]>, tree: Infinity };
-  });
-  for (let turn = 0; turn <= turns; turn++) {
-    for (const one of all) {
-      const seen: Record<Kind, number[]> = { day: [], month: [], quarter: [] };
-      for (let left = months; left > 0;) {
-        const before = cpu();
-        advanceDay(one.w);
-        const spent = cpu() - before;
-        if (isMonthStart(one.w.day)) left--;
-        if (!isYearStart(one.w.day)) seen[isQuarterStart(one.w.day) ? 'quarter' : isMonthStart(one.w.day) ? 'month' : 'day'].push(spent);
+  const folder = mkdtempSync(join(tmpdir(), 'groups-')), file = join(folder, 'world.json');
+  writeFileSync(file, serialize(born));
+  try {
+    const all = variants.map((): Turn[] => []);
+    for (let turn = 0; turn < turns; turn++) {
+      // There and back, so that a machine that slows down or warms up favours none.
+      const order = variants.map((_, i) => (turn % 2 === 0 ? i : variants.length - 1 - i));
+      for (const i of order) {
+        const out = execFileSync(process.execPath, [...process.execArgv, fileURLToPath(import.meta.url), ONE, file, String(groups), String(months), String(variants[i])], { encoding: 'utf8' });
+        all[i]!.push(JSON.parse(out) as Turn);
       }
-      if (turn > 0) for (const kind of KINDS) if (seen[kind].length > 0) one.times[kind].push(middle(seen[kind]));
-      const [top] = one.tops;
-      if (one.levels === 0 || top === undefined) continue;
-      const before = cpu();
-      for (let i = 0; i < 20; i++) openTree(one.w, top);
-      one.tree = Math.min(one.tree, (cpu() - before) / 20);
     }
+    return all.map((found) => {
+      const days = Object.fromEntries(KINDS.map((kind) => [kind, Math.min(...found.map((one) => one.days[kind]))])) as Record<Kind, number>;
+      return { ...found[0]!, days, year: inAYear(days) / 1000, tree: Math.min(...found.map(({ tree }) => tree)) };
+    });
+  } finally {
+    rmSync(folder, { recursive: true });
   }
-  return all.map(({ levels, w, bytes, times, tree }) => {
-    const days = Object.fromEntries(KINDS.map((kind) => [kind, Math.min(...times[kind])])) as Record<Kind, number>;
-    return { levels, holdings: w.holdingIds.length, days, year: inAYear(days) / 1000, bytes, tree: levels === 0 ? 0 : tree };
-  });
 }
 
 export function tell(turns: readonly Turn[]): string {
@@ -78,7 +99,10 @@ export function tell(turns: readonly Turn[]): string {
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1]!).href) {
-  const [scale = 1, groups = 30, months = 3, ...levels] = process.argv.slice(2).map(Number);
-  const turns = measureGroups(scale, groups, months, levels.length > 0 ? levels : [0, 3, 4, 5]);
-  console.log(`scale ${scale}, ${groups} groups asked for\n${tell(turns)}`);
+  const args = process.argv.slice(2);
+  if (args[0] === ONE) console.log(JSON.stringify(measureOne(args[1]!, Number(args[2]), Number(args[3]), Number(args[4]))));
+  else {
+    const [scale = 1, groups = 30, months = 12, ...levels] = args.map(Number);
+    console.log(`scale ${scale}, ${groups} groups asked for\n${tell(measureGroups(scale, groups, months, levels.length > 0 ? levels : [0, 3, 4, 5]))}`);
+  }
 }

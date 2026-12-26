@@ -136,7 +136,7 @@ function benchLargeScale(): void {
 
 /** Groups are measured by turns with the same world without them: only what they add counts, and not how fast the machine is. */
 function benchGroups(): void {
-  const turns = measureGroups(1, 30, 7, [0, 3, 4, 5], 5);
+  const turns = measureGroups(1, 30, 12, [0, 3, 4, 5], 5);
   console.log(`\nThirty groups\n${tell(turns)}`);
   const none = turns[0]!.year;
   for (const { levels, year } of turns.slice(1)) check(`a year with groups of ${levels} levels ${(year / none).toFixed(3)} times one without, target up to ${TARGET.groups}`, year / none <= TARGET.groups);

@@ -1,108 +1,103 @@
 /**
- * What groups cost: the same world with none, and with so many of three, four and five levels, played by turns, so that whatever slows the machine slows them all.
+ * What groups cost: of the time a year takes, the part that goes into holdings, in worlds with the groups they make by themselves, if they do, and one of the player's of so many
+ * companies on five levels.
  *
- *   npx tsx scripts/groups.ts [scale] [groups] [months] [levels...]
+ *   npx tsx scripts/groups.ts [scale] [worlds] [companies]
  *
- * `0` levels: their owners have the same companies, and no holding: what the others are measured against. Times are those the processor worked, and the least of the turns counts, each in a process of its own:
- * for a day, a month end, a start of a quarter; and at the end the weight of the save, and what it takes to open the group of whoever has the largest.
+ * It is never the same world with and without them: from the first day on they are two worlds, in which other things happen, and of one seed the one takes from 0.8 to 1.5 times
+ * the other whatever holdings cost. Here a year is played once, and looked at every half a millisecond: whose work is it? What it does not see is what the rest does slower for
+ * there being holdings (memory to tidy, tables slower to read). Each world is in a process of its own.
  */
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { Session } from 'node:inspector';
+import { pathToFileURL } from 'node:url';
 import { rawFittizioIt } from '../src/datapacks/fittizio-it';
-import { addPlayer, advanceDay, createWorld, deserialize, isMonthStart, isQuarterStart, isYearStart, loadDataPack, serialize, throughEstimate, netWorth, moneyPart, levelsUnder } from '../src/engine';
-import type { World } from '../src/engine';
-import { addWorldGroups } from '../tests/soak/groups';
+import { addPlayer, advanceDay, createWorld, loadDataPack } from '../src/engine';
+import { givePlayerGroup } from '../tests/soak/groups';
 
-type Kind = 'day' | 'month' | 'quarter';
-const KINDS: readonly Kind[] = ['day', 'month', 'quarter'];
-export interface Turn { levels: number; holdings: number; days: Record<Kind, number>; year: number; bytes: number; tree: number }
+export interface Share { seed: number; companies: number; holdings: number; seconds: number; times: number; most: [string, number][] }
 
-/** Months played before counting, and the word by which this script asks itself for one variant. */
-const WARM_UP = 3, ONE = 'one';
+/** The files that are of holdings alone; and, of the others, the functions that would do nothing, or not be, without them. */
+const FILES = new Set([
+  'dealDay.ts', 'fairPrice.ts', 'groupPreview.ts', 'groups.ts', 'holdingIds.ts', 'holdingMoney.ts', 'holdingMonth.ts', 'holdings.ts', 'partners.ts', 'reshape.ts', 'through.ts', 'voices.ts',
+]);
+const WORK = new Set([
+  'askForHead', 'cancelPendingOf', 'climb', 'closeAccount', 'followBeneath', 'gathered', 'holdingsDecidedBy', 'isHeadless', 'letIn', 'mayDecide', 'offerForHoldings', 'openHoldingItems',
+  'ownersAtTop', 'recruitForHolding', 'sectorsUnder', 'setBalance', 'staysFounder', 'stepBidsOfGroups', 'throughEstimate', 'voiceOf', 'waysOf',
+]);
 
-const cpu = () => {
-  const { user, system } = process.cpuUsage();
-  return (user + system) / 1000;
-};
-const middle = (all: number[]) => [...all].sort((a, b) => a - b)[Math.floor(all.length / 2)] ?? 0;
+interface Profile { nodes: { id: number; children?: number[]; callFrame: { functionName: string; url: string } }[]; samples: number[]; timeDeltas: number[] }
 
-/** Three quarters of the days of a year are of the first kind, and so on: what a year takes, from what a day of each kind does. */
-const inAYear = ({ day, month, quarter }: Record<Kind, number>) => 353 * day + 9 * month + 3 * quarter;
-
-/** Every question that the page of a group asks of what is under it. */
-function openTree(w: World, topId: number): void {
-  const top = w.companies[topId]!;
-  throughEstimate(w, w.playerId!, top);
-  netWorth(w, top.ceoId);
-  levelsUnder(w, topId);
-  for (const id of w.companyIds.slice(0, 40)) moneyPart(w, top.ceoId, id);
+/** All the time, and by the first function of holdings on the way to it what is theirs. */
+function sharesOf({ nodes, samples, timeDeltas }: Profile): { all: number; theirs: Map<string, number> } {
+  const byId = new Map(nodes.map((node) => [node.id, node]));
+  const over = new Map(nodes.flatMap(({ id, children = [] }) => children.map((child) => [child, id] as const)));
+  const known = new Map<number, string | null>();
+  const whose = (id: number): string | null => {
+    const before = known.get(id);
+    if (before !== undefined) return before;
+    const above = over.get(id), { functionName, url } = byId.get(id)!.callFrame, file = url.split('/').at(-1)!;
+    const isTheirs = url.includes('/src/engine/') && (FILES.has(file) || WORK.has(functionName));
+    const first = (above === undefined ? null : whose(above)) ?? (isTheirs ? `${functionName || 'nameless'} (${file})` : null);
+    known.set(id, first);
+    return first;
+  };
+  const theirs = new Map<string, number>();
+  let all = 0;
+  samples.forEach((id, i) => {
+    if (byId.get(id)!.callFrame.functionName === '(idle)') return;
+    all += timeDeltas[i]!;
+    const first = whose(id);
+    if (first !== null) theirs.set(first, (theirs.get(first) ?? 0) + timeDeltas[i]!);
+  });
+  return { all, theirs };
 }
 
-/** One variant, alone in its process: of two worlds in the same one, the second is slower by up to a fifth, even if they are the same. The first months are not counted. */
-function measureOne(file: string, groups: number, months: number, levels: number): Turn {
-  const w = deserialize(readFileSync(file, 'utf8'));
-  const tops = addWorldGroups(w, groups, levels), bytes = serialize(w).length;
-  const seen: Record<Kind, number[]> = { day: [], month: [], quarter: [] };
-  for (let left = months + WARM_UP; left > 0;) {
-    const before = cpu();
-    advanceDay(w);
-    const spent = cpu() - before;
-    if (left <= months && !isYearStart(w.day)) seen[isQuarterStart(w.day) ? 'quarter' : isMonthStart(w.day) ? 'month' : 'day'].push(spent);
-    if (isMonthStart(w.day)) left--;
-  }
-  const days = Object.fromEntries(KINDS.map((kind) => [kind, middle(seen[kind])])) as Record<Kind, number>;
-  const [top] = tops;
-  let tree = 0;
-  if (levels > 0 && top !== undefined) {
-    const before = cpu();
-    for (let i = 0; i < 100; i++) openTree(w, top);
-    tree = (cpu() - before) / 100;
-  }
-  return { levels, holdings: w.holdingIds.length, days, year: inAYear(days) / 1000, bytes, tree };
+async function measureOne(seed: number, scale: number, companies: number): Promise<Share> {
+  const w = createWorld(loadDataPack(rawFittizioIt), { seed, scale });
+  addPlayer(w, { firstName: 'Anna', lastName: 'Bruni', sex: 'f', age: 35, start: 'large' });
+  givePlayerGroup(w, companies, 5);
+  for (let day = 0; day < 20; day++) advanceDay(w);
+  const session = new Session();
+  session.connect();
+  const ask = <T>(method: string, params: object = {}) => new Promise<T>((done, failed) => {
+    session.post(method, params, (error, answer) => (error === null ? done(answer as T) : failed(error)));
+  });
+  await ask('Profiler.enable');
+  await ask('Profiler.setSamplingInterval', { interval: 500 });
+  await ask('Profiler.start');
+  for (let day = 0; day < 365; day++) advanceDay(w);
+  const { all, theirs } = sharesOf((await ask<{ profile: Profile }>('Profiler.stop')).profile);
+  const sum = [...theirs.values()].reduce((a, b) => a + b, 0);
+  const most = [...theirs].sort((a, b) => b[1] - a[1]).slice(0, 5).map(([name, time]): [string, number] => [name, time / all]);
+  return { seed, companies: w.companyIds.length, holdings: w.holdingIds.length, seconds: all / 1e6, times: all / (all - sum), most };
 }
 
-/** Each variant `turns` times, by turns, each time in a process of its own; of each the least that was measured. */
-export function measureGroups(scale: number, groups: number, months: number, variants: readonly number[], turns = 3): Turn[] {
-  const born = createWorld(loadDataPack(rawFittizioIt), { seed: 11, scale });
-  addPlayer(born, { firstName: 'Anna', lastName: 'Bruni', sex: 'f', age: 35, start: 'large' });
-  const folder = mkdtempSync(join(tmpdir(), 'groups-')), file = join(folder, 'world.json');
-  writeFileSync(file, serialize(born));
-  try {
-    const all = variants.map((): Turn[] => []);
-    for (let turn = 0; turn < turns; turn++) {
-      // There and back, so that a machine that slows down or warms up favours none.
-      const order = variants.map((_, i) => (turn % 2 === 0 ? i : variants.length - 1 - i));
-      for (const i of order) {
-        const out = execFileSync(process.execPath, [...process.execArgv, fileURLToPath(import.meta.url), ONE, file, String(groups), String(months), String(variants[i])], { encoding: 'utf8' });
-        all[i]!.push(JSON.parse(out) as Turn);
-      }
-    }
-    return all.map((found) => {
-      const days = Object.fromEntries(KINDS.map((kind) => [kind, Math.min(...found.map((one) => one.days[kind]))])) as Record<Kind, number>;
-      return { ...found[0]!, days, year: inAYear(days) / 1000, tree: Math.min(...found.map(({ tree }) => tree)) };
-    });
-  } finally {
-    rmSync(folder, { recursive: true });
-  }
+const ONE = 'one', FIRST_SEED = 21;
+
+export function measureGroups(scale: number, worlds: number, companies = 30): Share[] {
+  return Array.from({ length: worlds }, (_, i) => {
+    const args = [ONE, FIRST_SEED + i, scale, companies].map(String);
+    return JSON.parse(execFileSync(process.execPath, [...process.execArgv, 'scripts/groups.ts', ...args], { encoding: 'utf8' })) as Share;
+  });
 }
 
-export function tell(turns: readonly Turn[]): string {
-  const base = turns.find(({ levels }) => levels === 0) ?? turns[0]!;
-  const head = 'levels  holdings     day ms   month ms   quarter ms   year s   times   save KB more   tree ms';
-  return [head, ...turns.map(({ levels, holdings, days, year, bytes, tree }) => [
-    String(levels).padStart(6), String(holdings).padStart(9), days.day.toFixed(2).padStart(10), days.month.toFixed(0).padStart(10), days.quarter.toFixed(0).padStart(12), year.toFixed(2).padStart(8),
-    (year / base.year).toFixed(3).padStart(7), ((bytes - base.bytes) / 1000).toFixed(0).padStart(14), tree.toFixed(2).padStart(9),
-  ].join(''))].join('\n');
-}
+export const meanOf = (all: readonly Share[]): number => all.reduce((sum, { times }) => sum + times, 0) / all.length;
+
+export const tell = (all: readonly Share[]): string => [
+  '  seed  companies  holdings   year s   times  most of it',
+  ...all.map(({ seed, companies, holdings, seconds, times, most }) => [
+    String(seed).padStart(6), String(companies).padStart(11), String(holdings).padStart(10), seconds.toFixed(1).padStart(9), times.toFixed(3).padStart(8),
+    `  ${most.map(([name, part]) => `${name} ${(100 * part).toFixed(1)}%`).join(', ')}`,
+  ].join('')),
+  `  mean ${meanOf(all).toFixed(3)}, most ${Math.max(...all.map(({ times }) => times)).toFixed(3)}`,
+].join('\n');
 
 if (import.meta.url === pathToFileURL(process.argv[1]!).href) {
-  const args = process.argv.slice(2);
-  if (args[0] === ONE) console.log(JSON.stringify(measureOne(args[1]!, Number(args[2]), Number(args[3]), Number(args[4]))));
+  const [first, ...rest] = process.argv.slice(2);
+  if (first === ONE) console.log(JSON.stringify(await measureOne(Number(rest[0]), Number(rest[1]), Number(rest[2]))));
   else {
-    const [scale = 1, groups = 30, months = 12, ...levels] = args.map(Number);
-    console.log(`scale ${scale}, ${groups} groups asked for\n${tell(measureGroups(scale, groups, months, levels.length > 0 ? levels : [0, 3, 4, 5]))}`);
+    const [worlds = 12, companies = 30] = rest.map(Number), scale = Number(first ?? 8);
+    console.log(`scale ${scale}\n${tell(measureGroups(scale, worlds, companies))}`);
   }
 }

@@ -15,6 +15,30 @@ const COMPANIES = 5;
 const PART = 0.6;
 const CASH = 5_000_000_00;
 
+/** Takes from the other holders, the largest first, what the owner lacks of that part of the company. */
+function giveMost(w: World, companyId: Id, ownerId: Id): void {
+  const c = w.companies[companyId]!;
+  let missing = Math.floor(PART * c.sharesOutstanding) - (c.shares[ownerId] ?? 0);
+  for (const { holderId, shares } of holdersOf(w, companyId)) {
+    const given = Math.min(shares, missing);
+    if (holderId === ownerId || given <= 0) continue;
+    transferShares(w, companyId, holderId, ownerId, given);
+    missing -= given;
+  }
+  syncBoard(w, c);
+}
+
+/** Gives the player that many companies, all in one line of `levels` holdings; says the highest. Of the grown ones that are in no group, here and there in the world. */
+export function givePlayerGroup(w: World, companies: number, levels: number): Id {
+  const ownerId = w.playerId!;
+  const grown = w.companyIds.filter((id) => ['growth', 'mature'].includes(w.companies[id]!.stage) && w.companies[id]!.pendingMotionIds.length === 0
+    && !w.holdingIds.some((holdingId) => w.companies[id]!.shares[holdingId] !== undefined));
+  const step = Math.max(1, Math.floor(grown.length / companies)), companyIds = grown.filter((_, i) => i % step === 0).slice(0, companies);
+  companyIds.forEach((id) => giveMost(w, id, ownerId));
+  transfer(w, WORLD, ownerId, levels * CASH, 'seed');
+  return layGroup(w, ownerId, companyIds, { levels, cash: CASH })[0]!;
+}
+
 /** Founds that many groups, each of a line of `levels` holdings; says the highest of each. Always the same for the same world. */
 export function addWorldGroups(w: World, groups: number, levels: number): Id[] {
   const grown = w.companyIds.filter((id) => ['growth', 'mature'].includes(w.companies[id]!.stage) && w.companies[id]!.pendingMotionIds.length === 0);
@@ -24,17 +48,7 @@ export function addWorldGroups(w: World, groups: number, levels: number): Id[] {
   return Array.from({ length: Math.min(groups, Math.floor(taken.length / COMPANIES)) }, (_, g) => {
     const companyIds = taken.slice(g * COMPANIES, (g + 1) * COMPANIES);
     const ownerId = w.companies[companyIds[0]!]!.ceoId;
-    for (const id of companyIds) {
-      const c = w.companies[id]!;
-      let missing = Math.floor(PART * c.sharesOutstanding) - (c.shares[ownerId] ?? 0);
-      for (const { holderId, shares } of holdersOf(w, id)) {
-        const given = Math.min(shares, missing);
-        if (holderId === ownerId || given <= 0) continue;
-        transferShares(w, id, holderId, ownerId, given);
-        missing -= given;
-      }
-      syncBoard(w, c);
-    }
+    companyIds.forEach((id) => giveMost(w, id, ownerId));
     transfer(w, WORLD, ownerId, levels * CASH, 'seed');
     return layGroup(w, ownerId, companyIds, { levels, cash: CASH })[0]!;
   });

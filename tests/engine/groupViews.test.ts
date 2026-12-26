@@ -1,7 +1,7 @@
 /** What the pages of a group are told: the same as the engine says, of every company, and no more than anybody may read. */
 import { describe, expect, it } from 'vitest';
 import { blocOf, decidedBy, voiceOf } from '../../src/engine/blocs';
-import { companiesOf, issueShares } from '../../src/engine/captable';
+import { companiesOf, issueShares, transferShares } from '../../src/engine/captable';
 import { isHoldingId } from '../../src/engine/holdingIds';
 import { moneyPart } from '../../src/engine/holdings';
 import { estimate } from '../../src/engine/knowledge';
@@ -68,9 +68,7 @@ describe('the groups', () => {
     issueShares(w, id, mkPerson(w).id, 1_000_000);
     const low = mkHolding(w, { ceoId: me, holders: [[me, 300_000], [mkPerson(w).id, 200_000]], owns: [[id, 0.7]] });
     const top = mkHolding(w, { ceoId: me, holders: [[me, 1_000_000]] });
-    w.companies[low.id]!.shares = { [top.id]: 300_000, ...Object.fromEntries(Object.entries(low.shares).filter(([key]) => Number(key) !== me)) };
-    w.holdings[top.id] = [low.id];
-    w.holdings[me] = w.holdings[me]!.filter((one) => one !== low.id);
+    transferShares(w, low.id, me, top.id, 300_000);
     const said = groupView(w, me, id)!.nodes.find((node) => node.id === id)!.arrives;
     transfer(w, WORLD, id, 1_000_000_000_00, 'seed');
     const before = balance(w, me);

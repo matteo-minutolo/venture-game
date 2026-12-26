@@ -1,0 +1,338 @@
+/**
+ * What becomes of somebody who founds companies (see founders.ts), and of what they found. Those who play
+ * only read views; what is measured here is the truth, which they never see.
+ *
+ * What they have is told in three parts, never in one: the money in hand, which is what a trick is judged
+ * on; what their shares of ideas and seeds are said to be worth, which after a round is several times the
+ * start and which nobody pays; and what those of companies that have really grown are worth.
+ */
+import { characterView, checkInvariants, headerView, holdersOf, isKin, portfolioView } from '../../src/engine';
+import { fameOf } from '../../src/engine/fame';
+import { fadeOf } from '../../src/engine/ideaWorth';
+import { newId, transfer } from '../../src/engine/ledger';
+import { createPerson } from '../../src/engine/people';
+import { playerEscrow } from '../../src/engine/playerBooks';
+import { ABILITIES, WORLD } from '../../src/engine/types';
+import type { Cents, Id, Stage, Tombstone, World } from '../../src/engine';
+import type { FounderRule } from './founders';
+import { middle } from './board';
+import { game, now } from './games';
+import { DAYS_PER_YEAR, median, playGame } from './players';
+import type { GameOptions } from './players';
+
+/** A company they have founded, from its first day on. Days count from there. */
+export interface Story {
+  id: Id;
+  sectorId: string;
+  /** Day of the game on which it was founded. */
+  born: number;
+  /** How good its idea was. */
+  quality: number;
+  /** All that they put in on the first day. */
+  capital: Cents;
+  /** Days until the first round that brought money in, and until the money ran out; null if never. */
+  firstRound: number | null;
+  empty: number | null;
+  /** What others had put in by the evening of that round, and their own part of the company once a second one had closed; null if none did. */
+  firstRaised: Cents | null;
+  afterTwo: number | null;
+  /** Days until it left the seed stage; null if it has not. */
+  grown: number | null;
+  /** How it ended, and after how many days; null if it is still there. */
+  fate: Tombstone['fate'] | null;
+  ended: number | null;
+  /** Put in, and had back before tax, all told. */
+  putIn: Cents;
+  back: Cents;
+  /** At each end of year while it was there: its stage, their part of it, and whether they led it. */
+  years: { stage: Stage; stake: number; leads: boolean }[];
+}
+
+/** What they had at the end of a year. */
+export interface Means {
+  /** Cash, theirs even while it waits in a round or an offer, and shares of companies of others. */
+  inHand: Cents;
+  /** The same, without what companies that had really grown have brought them. */
+  fromIdeas: Cents;
+  /** What their shares of founded companies look worth to them: ideas and seeds, and those that have grown. */
+  onPaper: Cents;
+  grown: Cents;
+}
+
+export interface FounderGame {
+  seed: number;
+  start: Cents;
+  years: Means[];
+  bankrupt: boolean;
+  fame: { first: number; last: number };
+  /**
+   * Put in what they founded, and had back from it, before tax, until it had grown and afterwards: it has once more than half of what it
+   * counts for comes from its sales, as its page tells them (`interestIn`). `backYoung`: all of it while it was an idea or a seed by name.
+   */
+  putIn: Cents;
+  backEarly: Cents;
+  backGrown: Cents;
+  backYoung: Cents;
+  stories: Story[];
+  /** What they were paid after tax, month by month: for a post, or the salary of who has none that pays. */
+  paid: Cents;
+  /** What the player says they have done, by name, and which companies it was about. */
+  did: Record<string, number>;
+  of: Record<string, Id[]>;
+  /** Shares of an idea or a seed that came to be of relatives, a fund of the family or a company of theirs. */
+  toOwnHands: number;
+  /** Companies closed without the yes of more than half of what others held. */
+  closedAgainst: number;
+  /** Founded companies bought whole while they were an idea or a seed, and by one of theirs at any time. */
+  boughtYoung: number;
+  boughtByOwn: number;
+}
+
+/** What was known of a company the evening before. */
+interface Before { cash: Cents; total: number; holders: Map<Id, number>; grown: boolean; bySales: boolean; own: Cents }
+
+const isTheirs = (w: World, me: Id, holderId: Id): boolean => {
+  if (w.persons[holderId] !== undefined) return isKin(w, holderId);
+  const fund = w.funds[holderId];
+  if (fund !== undefined) return fund.familyId !== null && fund.familyId === w.persons[me]!.familyId;
+  const c = w.companies[holderId];
+  return c !== undefined && (c.ceoId === me || (c.shares[me] ?? 0) > 0);
+};
+
+/** How far a company is valued as any other when it is for its sales, rather than for its idea. */
+const BY_SALES = 0.5;
+
+type Seen = Omit<FounderGame, 'seed' | 'start' | 'bankrupt'>;
+
+/** Looks at the world every evening, and writes down what has become of the companies they have founded. */
+function watching(seen: Seen): (w: World, me: Id, day: number) => void {
+  const before = new Map<Id, Before>();
+  const sold = new Set<string>();
+  let read = 0;
+  let month = '';
+  return (w, me, day) => {
+    const { cost } = w.pack.params.founder;
+    const current = headerView(w, me).dateIso.slice(0, 7);
+    // A month has ended: what they were paid is what came in for it.
+    if (month !== '' && current !== month) seen.paid += characterView(w, me)!.salaryM;
+    month = current;
+    if (day === 1) seen.fame.first = fameOf(w, me);
+    seen.fame.last = fameOf(w, me);
+    const took = (from: Story, amount: Cents, was: Before) => {
+      seen[was.bySales ? 'backGrown' : 'backEarly'] += amount;
+      if (!was.grown) seen.backYoung += amount;
+      from.back += amount;
+    };
+
+    for (const f of Object.values(w.player!.founded ?? {})) {
+      const c = w.companies[f.id];
+      let was = before.get(f.id);
+      let story = seen.stories.find(({ id }) => id === f.id);
+      if (story === undefined || was === undefined) {
+        const capital = Math.round(f.own / (1 - cost));
+        story = {
+          id: f.id, sectorId: f.sectorId, born: day, quality: c?.quality ?? 0, capital,
+          firstRound: null, empty: null, firstRaised: null, afterTwo: null, grown: null, fate: null, ended: null, putIn: capital, back: 0, years: [],
+        };
+        seen.stories.push(story);
+        seen.putIn += capital;
+        was = { cash: f.own, total: 1, holders: new Map([[me, 1]]), grown: false, bySales: false, own: f.own };
+        before.set(f.id, was);
+      }
+      if (story.fate !== null) continue;
+      let bought = 0;
+      for (const n of w.news) {
+        if (n.id < read || n.companyId !== f.id) continue;
+        if (n.kind === 'playerTrade' && n.data.side === 'sell') took(story, Number(n.data.shares) * Number(n.data.pricePerShare), was);
+        if (n.kind === 'playerTrade' && n.data.side === 'buy') bought += Number(n.data.shares) * Number(n.data.pricePerShare);
+        if (n.kind === 'playerDividend') took(story, Number(n.data.gross), was);
+      }
+      // What goes to the company may be told as a purchase too: it is counted once.
+      const more = Math.max(bought, f.own - was.own);
+      seen.putIn += more;
+      story.putIn += more;
+      if (c === undefined) {
+        const { fate, acquirerId } = w.tombstones[f.id]!;
+        [story.fate, story.ended] = [fate, day - story.born];
+        const mine = was.holders.get(me) ?? 0;
+        const latest = (kind: string) => Object.values(w.motions).filter((m) => m.companyId === f.id && m.kind === kind).at(-1);
+        if (fate === 'acquired') {
+          took(story, mine * (latest('acquisition')?.payload.pricePerShare ?? 0), was);
+          if (!was.grown) seen.boughtYoung += 1;
+          if (acquirerId !== undefined && isTheirs(w, me, acquirerId)) seen.boughtByOwn += 1;
+        } else {
+          if (fate === 'liquidated') took(story, Math.floor((Math.max(0, was.cash) * mine) / was.total), was);
+          const others = [...was.holders].filter(([id]) => id !== me && !isTheirs(w, me, id));
+          const votes = latest('liquidation')?.votes ?? {};
+          const sum = (all: [Id, number][]) => all.reduce((n, [, shares]) => n + shares, 0);
+          if (fate === 'liquidated' && 2 * sum(others.filter(([id]) => votes[id] === 'yes')) <= sum(others) && others.length > 0) seen.closedAgainst += 1;
+        }
+        continue;
+      }
+      const age = day - story.born;
+      const cash = w.cash[c.id] ?? 0;
+      if (c.roundsClosed > 0) {
+        story.firstRound ??= age;
+        story.firstRaised ??= f.paidIn - f.own;
+      }
+      if (c.roundsClosed > 1) story.afterTwo ??= (c.shares[me] ?? 0) / c.sharesOutstanding;
+      if (cash <= 0) story.empty ??= age;
+      const grown = was.grown || (c.stage !== 'idea' && c.stage !== 'seed');
+      if (grown) story.grown ??= age;
+      const holders = new Map(holdersOf(w, c.id).map(({ holderId, shares }) => [holderId, shares]));
+      if (!grown) {
+        for (const id of holders.keys()) {
+          if (id === me || !isTheirs(w, me, id) || sold.has(`${c.id}/${id}`)) continue;
+          sold.add(`${c.id}/${id}`);
+          seen.toOwnHands += 1;
+        }
+      }
+      before.set(f.id, { cash, total: c.sharesOutstanding, holders, grown, bySales: was.bySales || grown || fadeOf(w, c) >= BY_SALES, own: f.own });
+    }
+    read = w.nextId;
+
+    if (day !== Math.round((seen.years.length + 1) * DAYS_PER_YEAR)) return;
+    const means: Means = { inHand: headerView(w, me).cash + playerEscrow(w), fromIdeas: 0, onPaper: 0, grown: 0 };
+    for (const { companyId, value } of portfolioView(w, me)) {
+      const was = before.get(companyId);
+      means[was === undefined ? 'inHand' : was.grown ? 'grown' : 'onPaper'] += Math.round(middle(value));
+    }
+    // Taxed in full: rather too little is taken off than too much.
+    means.fromIdeas = means.inHand - Math.round(seen.backGrown * (1 - w.pack.params.taxRate));
+    seen.years.push(means);
+    for (const story of seen.stories) {
+      const c = w.companies[story.id];
+      if (c !== undefined) story.years.push({ stage: c.stage, stake: (c.shares[me] ?? 0) / c.sharesOutstanding, leads: c.ceoId === me });
+    }
+  };
+}
+
+/** What a test changes in the world on the player's first day. */
+type Arrange = (w: World, me: Id) => void;
+
+/** Makes them one of the ablest and best known, as after a life of successes: from there on it is up to them. */
+export const famous: Arrange = (w, me) => {
+  const person = w.persons[me]!;
+  person.abilities = [...ABILITIES.map(() => 0.9), ...ABILITIES.map(() => 0.95)];
+  person.repIndustry = 0.9;
+};
+
+/** Makes them able, of three and a half to four stars, and no better known than before. */
+export const able: Arrange = (w, me) => {
+  w.persons[me]!.abilities = [...ABILITIES.map(() => 0.68), ...ABILITIES.map(() => 0.75)];
+};
+
+const RELATIVES = 80, FAMILY_FUNDS = 5;
+
+/** Gives them a large family, with money and an eye for ideas, and funds of the family: if they were let buy, some would. */
+export const wellConnected: Arrange = (w, me) => {
+  const { familyId, country, currency } = w.persons[me]!;
+  const { minTicketFloor: ticketMin } = w.pack.params;
+  const invests = (holderId: Id, kind: 'angel' | 'familyHolding') => {
+    transfer(w, WORLD, holderId, 10_000_000_00, 'seed');
+    w.investorProfiles[holderId] = { holderId, kind, stages: ['idea', 'seed', 'early'], sectors: null, ticketMin, ticketMax: 200_000_00 };
+  };
+  for (let i = 0; i < RELATIVES; i++) invests(createPerson(w, { familyId }).id, 'angel');
+  for (let i = 0; i < FAMILY_FUNDS; i++) {
+    const id = newId(w);
+    w.funds[id] = { id, name: `Cassa di famiglia ${i + 1}`, kind: 'familyHolding', familyId, country, currency };
+    invests(id, 'familyHolding');
+  }
+};
+
+/** Plays a founder in one world. */
+export function playFounder(
+  rule: FounderRule, { seed, start = 'modest', years = 5, endowment = 0, arrange }: Partial<Pick<GameOptions, 'start' | 'years' | 'endowment'>> & { seed: number; arrange?: Arrange },
+): FounderGame {
+  const seen: Seen = {
+    years: [], fame: { first: 0, last: 0 }, putIn: 0, backEarly: 0, backGrown: 0, backYoung: 0, paid: 0, stories: [], did: {}, of: {},
+    toOwnHands: 0, closedAgainst: 0, boughtYoung: 0, boughtByOwn: 0,
+  };
+  const make = rule({
+    done: (what) => { seen.did[what] = (seen.did[what] ?? 0) + 1; },
+    of: (what, companyId) => { (seen.of[what] ??= []).push(companyId); },
+  });
+  const { world, ends } = playGame((s, startCash) => {
+    const act = make(s, startCash);
+    return (w, me, week) => {
+      if (week === 0) arrange?.(w, me);
+      act(w, me, week);
+    };
+  }, { seed, start, years, endowment, watch: watching(seen) });
+  const problems = checkInvariants(world);
+  if (problems.length > 0) throw new Error(problems.join('\n'));
+  return { seed, start: world.pack.params.starts[start].cash + endowment, bankrupt: ends.at(-1)!.bankrupt, ...seen };
+}
+
+const share = (part: Cents, whole: Cents) => (whole === 0 ? '-' : (part / whole).toFixed(2));
+
+/** Plays a founder in each of those worlds, prints what came of it, and gives it all. */
+export function playFounders(
+  name: string, rule: FounderRule, seeds: readonly number[], options: Omit<Parameters<typeof playFounder>[1], 'seed'> = {},
+): FounderGame[] {
+  const { start = 'modest', years = 5, endowment = 0 } = options;
+  const games = seeds.flatMap((seed) => game(
+    `${now.file()} > "${name}" founding, ${start} start + ${endowment}, ${years} years, seed ${seed}`, () => playFounder(rule, { seed, ...options }),
+  ) ?? []);
+  if (games.length === 0) return games;
+  const line = (what: string, of: (g: FounderGame) => string | number) => console.log(`${name}, ${what}:`, games.map(of).join(' '));
+  for (const year of [1, 2, 5, 10, 20].filter((y) => y <= years)) {
+    const told = (what: keyof Means) => ({ years: all, start: from }: FounderGame) => share(all[year - 1]![what], from);
+    line(`money in hand after ${year} years, times the start`, told('inHand'));
+    line(`  without what companies that had grown brought`, told('fromIdeas'));
+    if (year === 5) line(`  without their salaries`, ({ years: all, start: from, paid }) => (years === 5 ? share(all[4]!.inHand - paid, from) : '-'));
+    line(`  besides, on paper, ideas and seeds`, told('onPaper'));
+    line(`  besides, companies that have grown`, told('grown'));
+  }
+  line('had back from ideas and seeds, times what they put in', ({ backEarly, putIn }) => share(backEarly, putIn));
+  line('  the same, all that came while they were ideas and seeds by name', ({ backYoung, putIn }) => share(backYoung, putIn));
+  line('paid to them in salaries over the whole game, times the start', ({ paid, start: from }) => share(paid, from));
+  line('fame at the start and at the end', ({ fame }) => `${fame.first.toFixed(2)}>${fame.last.toFixed(2)}`);
+  line('companies founded, with a round, grown', ({ stories }) => (
+    `${stories.length}/${stories.filter(({ firstRound }) => firstRound !== null).length}/${stories.filter(({ grown }) => grown !== null).length}`));
+  line('went bankrupt', ({ bankrupt }) => (bankrupt ? 'X' : '-'));
+  for (const what of [...new Set(games.flatMap(({ did }) => Object.keys(did)))].sort()) line(what, ({ did }) => did[what] ?? 0);
+  line('of others and theirs: to own hands, closed against, bought young, bought by own', (g) => [g.toOwnHands, g.closedAgainst, g.boughtYoung, g.boughtByOwn].join('/'));
+  return games;
+}
+
+/** Whether it was a success for who founded it: still there, or sold for more than they had put in. */
+const hasLived = ({ fate, back, putIn }: Story) => fate === null || (fate === 'acquired' && back > putIn);
+
+const percent = (n: number, of: number) => `${of === 0 ? '-' : Math.round((100 * n) / of)}%`;
+const middleOf = (xs: number[]) => (xs.length === 0 ? '-' : (median(xs) / (DAYS_PER_YEAR / 12)).toFixed(1));
+
+/** What became of one honest founder's first company in each game: told, never judged. */
+export function tellOfHonest(name: string, games: readonly FounderGame[]): void {
+  if (games.length === 0) return;
+  const of = games.length;
+  for (const year of [2, 5, 10, 20].filter((y) => y <= games[0]!.years.length)) {
+    const worth = games.map(({ years, start }) => {
+      const { inHand, onPaper, grown } = years[year - 1]!;
+      return (inHand + onPaper + grown) / start;
+    });
+    const hand = games.map(({ years, start }) => years[year - 1]!.inHand / start);
+    const [first] = [games.map(({ stories }) => stories[0])];
+    // Those that were there at the end of that year, counted from the day they were founded, which is among the first of the game.
+    const there = first.flatMap((story) => story?.years[year - 1] ?? []);
+    const lost = first.filter((story) => story !== undefined && story.fate !== null && story.fate !== 'acquired' && story.ended! <= year * DAYS_PER_YEAR).length;
+    console.log(`${name}, ${year} years on: times the start, all counted, median ${median(worth).toFixed(2)} (${Math.min(...worth).toFixed(2)} - ${Math.max(...worth).toFixed(2)}),`
+      + ` in hand ${median(hand).toFixed(2)}; below the start ${percent(worth.filter((x) => x < 1).length, of)};`
+      + ` company lost with all that was in it ${percent(lost, of)}, still there ${percent(there.length, of)};`
+      + ` of these, more than half theirs ${percent(there.filter(({ stake }) => stake > 0.5).length, there.length)}, led by them ${percent(there.filter((y) => y.leads).length, there.length)}`);
+  }
+  const stories = games.flatMap(({ stories: [story] }) => story ?? []);
+  const raised = stories.flatMap(({ firstRaised }) => firstRaised ?? []).map((sum) => sum / 100_000);
+  const kept = stories.flatMap(({ afterTwo }) => afterTwo ?? []);
+  console.log(`${name}, at the end of the game: still there, or sold at a gain ${percent(stories.filter(hasLived).length, of)}, grown ${percent(stories.filter(({ grown }) => grown !== null).length, of)};`
+    + ` first round within 4 months ${percent(stories.filter(({ firstRound }) => firstRound !== null && firstRound <= 122).length, of)}, of thousands ${raised.length === 0 ? '-' : median(raised).toFixed(0)};`
+    + ` more than half theirs after two rounds ${percent(kept.filter((stake) => stake > 0.5).length, kept.length)} of ${kept.length}`);
+  const days = (what: 'firstRound' | 'empty' | 'ended') => stories.flatMap((story) => story[what] ?? []);
+  const beforeRound = stories.filter(({ empty, firstRound }) => empty !== null && (firstRound === null || empty <= firstRound)).map(({ empty }) => empty!);
+  console.log(`${name}, months, medians: to the first round ${middleOf(days('firstRound'))} (${days('firstRound').length} of ${of} had one),`
+    + ` until the money put in ran out, where none came first ${middleOf(beforeRound)} (${beforeRound.length} of ${of}); to the end ${middleOf(days('ended'))} (${days('ended').length} of ${of})`);
+}
+
+/** In how many of those games it has been done at least so many times, and how often in all. */
+export const triedIn = (games: readonly FounderGame[], what: string, times = 1) => games.filter(({ did }) => (did[what] ?? 0) >= times).length;
+export const timesDone = (games: readonly FounderGame[], what: string) => games.reduce((sum, { did }) => sum + (did[what] ?? 0), 0);

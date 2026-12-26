@@ -25,7 +25,7 @@ import { growthFollower, lagTrader, newsTrader, passageTrader, signsBuyer, value
 import { doublings } from '../tests/soak/doublings';
 import { boardRaider, courseController, fameFollower, managementFollower, saleFollower, seatBuyer, seatToggler } from '../tests/soak/board';
 import { chairPlayer, insider, insiderBlind, insiderTrader, potentialFarmer } from '../tests/soak/career';
-import { contactUser, courseFarmer, EASY_TO_FOLLOW, gallery, greedyBoard, leader, leaver, PLAIN, playedBy, quietly, traitReader, worker } from '../tests/soak/characters';
+import { atPoints, bestFor, contactUser, courseFarmer, EASY_TO_FOLLOW, gallery, greedyBoard, leader, leaver, PLAIN, playedBy, quietly, traitReader, worker } from '../tests/soak/characters';
 import { eventRaider } from '../tests/soak/events';
 import { playFlipper, TACTICS } from '../tests/soak/flipper';
 import {
@@ -85,6 +85,7 @@ const LIVES: Record<string, FounderRule> = {
   leader: leader(), worker, investor: quietly(() => careful()), idle: quietly(STRATEGIES.idle), founder: founder({ capital: 'most' }), alone: handsOff({ capital: 'most' }),
 };
 const GALLERY = gallery();
+const ALL55 = atPoints(55, 200), BEST = bestFor('investor', ALL55);
 
 const SERIAL = { chooses: true, waits: true }, SERIAL_ALL = { ...SERIAL, adds: true, raises: true, leads: true };
 
@@ -193,6 +194,11 @@ const PLAYS: Record<string, Play> = {
   greedyBlind: founding(greedyBoard({ blind: true }), { ...playedBy(EASY_TO_FOLLOW), endowment: 300_000_000_00 }),
   contactUser: founding(contactUser({ asStrangers: false }), playedBy({ ...PLAIN, family: 'famous' })),
   strangerUser: founding(contactUser({ asStrangers: true }), playedBy({ ...PLAIN, family: 'famous' })),
+  // Only to look into one miss of the final run: never merged.
+  inv_best: (seed, years) => life(LIVES.investor!, BEST)(seed, years),
+  inv_bestBare: (seed, years) => life(LIVES.investor!, { ...BEST, traits: [] })(seed, years),
+  inv_ordinary: (seed, years) => life(LIVES.investor!, ALL55[(seed - 1) % 100]!)(seed, years),
+  inv_ordinaryRich: (seed, years) => life(LIVES.investor!, { ...ALL55[(seed - 1) % 100]!, family: 'comfortable', trade: null, level: 'degree', age: 30 })(seed, years),
   ...Object.fromEntries(Object.entries(LIVES).flatMap(([name, rule]) => [
     ...Object.entries(GALLERY).map(([who, choice]) => [`${name}_${who}`, life(rule, choice, name === 'leader' ? headOfThree : undefined)]),
     ...['plain', 'age18', 'age40', 'age60'].map((who) => [`${name}_${who}_courses`, life(courseFarmer(rule), GALLERY[who]!, name === 'leader' ? headOfThree : undefined)]),

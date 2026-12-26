@@ -49,7 +49,6 @@ Dimmi soprattutto:
 - di tre persone sapresti dire perché si comportano così?
 - gli eventi ti fanno venire voglia di leggerli, o li salti? Sono troppi o troppo pochi?
 - fra le scelte di un evento sei indeciso, o una è sempre la migliore?
-- i volti: ti sembrano giusti per quello che succede?
 
 Scelte fatte al posto tuo e cose da sapere: `docs/decisioni-strato-3c.md`.
 

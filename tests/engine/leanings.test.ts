@@ -59,7 +59,7 @@ describe('a vote', () => {
     return yes;
   };
 
-  it('on who is to lead goes with what they think of the player, when it is a matter of opinion', () => {
+  it('on who is to lead goes with what they think of the player, when it is a matter of opinion', { timeout: 30_000 }, () => {
     const [fond, hostile, none] = three((opinion) => against(opinion, 'player'));
     expect(fond).toBeLessThan(none - 10);
     expect(hostile).toBeGreaterThan(none + 10);

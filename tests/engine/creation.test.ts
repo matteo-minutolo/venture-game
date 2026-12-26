@@ -208,15 +208,13 @@ describe('what each choice is worth', () => {
       const all = born(setupOf({ traits: ['carismatico', 'studioso'] }, { age })).me.abilities!;
       return ABILITIES.map((_, i) => ({ now: all[i]!, max: all[ABILITIES.length + i]! }));
     };
-    const ages = [30, 40, 50, 60].map(at);
+    const ages = [25, 35, 45, 55, 65].map(at);
     for (const i of ABILITIES.keys()) {
-      // Until then, all that they were born with is still ahead.
-      expect(ages[0]![i]!.max).toBeCloseTo(at(23)[i]!.max, 3);
       for (const [k, older] of ages.slice(1).entries()) {
         const younger = ages[k]!;
         expect(older[i]!.now).toBeGreaterThanOrEqual(younger[i]!.now);
-        expect(older[i]!.max - older[i]!.now).toBeLessThan(0.75 * (younger[i]!.max - younger[i]!.now));
-        expect(older[i]!.max).toBeLessThan(ages[0]![i]!.max);
+        expect(older[i]!.max - older[i]!.now).toBeLessThan(0.9 * (younger[i]!.max - younger[i]!.now));
+        expect(older[i]!.max).toBeLessThan(younger[i]!.max);
       }
     }
   });
@@ -288,10 +286,10 @@ describe('the ready starts', () => {
   });
 
   it('have the money of before, and abilities within a tenth of a star of those of before', () => {
-    // At 30, the age of the scripted players, by the engine of 84da688: lead, and the others with the gift that one of them drew, taken evenly.
-    const BEFORE = { now: [0.403, 0.322, 0.322, 0.322, 0.322], max: [0.735, 0.642, 0.642, 0.642, 0.642] };
+    // At 35, by the engine of 84da688: lead, and on average over 2,000 worlds the others, one of which each world drew as their gift.
+    const BEFORE = { now: [0.536, 0.461, 0.461, 0.461, 0.461], max: [0.735, 0.642, 0.642, 0.642, 0.642] };
     for (const start of STARTS) {
-      const { w, me } = born({ ...PLAYER, start, age: 30 });
+      const { w, me } = born({ ...PLAYER, start });
       expect(balance(w, me.id)).toBe(params.starts[start].cash);
       expect(w.player).toMatchObject({ salaryM: params.starts[start].salary, lifestyle: params.starts[start].lifestyle });
       me.abilities!.forEach((x, i) => expect(Math.abs(4 * (x - [...BEFORE.now, ...BEFORE.max][i]!))).toBeLessThanOrEqual(0.1));

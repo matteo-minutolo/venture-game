@@ -27,7 +27,7 @@ import { trueValuePerShare } from '../../src/engine/valuation';
 import { companyView } from '../../src/engine/views/company';
 import { createWorld } from '../../src/engine/worldgen';
 import { moves } from './fuzz/mandate';
-import { dropMotions, mkBoard, mkCompany, mkInvestor, mkPerson, PLAYER, setSkill, withPlayer } from './helpers';
+import { dropMotions, mkBoard, mkCompany, mkInvestor, mkPerson, PLAYER, withPlayer } from './helpers';
 
 const M = 1_000_000_00;
 
@@ -189,8 +189,6 @@ describe('the course', () => {
   it('is the board’s where there is one: it grants it to a CEO it trusts, and does not change its mind at the next meeting', () => {
     const s = withBoard(led());
     const { w, c, others } = s;
-    // Better than most at leading, as they see it.
-    setSkill(w.persons[s.player]!, 0.7);
     expect(ask(w, { c: 'setCourse', companyId: c.id, course: 'growth' })).toEqual(OK);
     const m = only(w, c, 'course');
     expect(m).toMatchObject({ body: 'board', proposerId: s.player, votingFromDay: nextQuarterStart(w.day) });

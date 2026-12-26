@@ -78,25 +78,25 @@
   "diplomatico": {
     "name": { "m": "Diplomatico", "f": "Diplomatica" },
     "good": "Va d’accordo con tutti, ed è più forte in Commerciale.",
-    "bad": "Fatica a farsi rispettare, ed è più debole in Guida.",
+    "bad": "Fatica a farsi rispettare, ed è più debole in Operazioni.",
     "old": { "good": "Va d’accordo con tutti.", "bad": "Fatica a farsi rispettare." }
   },
   "schietto": {
     "name": { "m": "Schietto", "f": "Schietta" },
-    "good": "Ispira rispetto, ed è più forte in Guida.",
+    "good": "Ispira rispetto, ed è più forte in Operazioni.",
     "bad": "Dice quello che pensa e a volte offende, ed è più debole in Commerciale.",
     "old": { "good": "Dice sempre quello che pensa.", "bad": "A volte offende chi ascolta." }
   },
   "ambizioso": {
     "name": { "m": "Ambizioso", "f": "Ambiziosa" },
-    "good": "Punta in alto, ed è più forte in Guida.",
+    "good": "Punta in alto, ed è più forte in Commerciale.",
     "bad": "Chiede di più per sé, se ne va se trova di meglio, e la sua squadra si scioglie presto.",
     "old": { "good": "Punta sempre più in alto.", "bad": "Chiede di più per sé, se ne va se trova di meglio, e la sua squadra si scioglie presto." }
   },
   "appagato": {
     "name": { "m": "Appagato", "f": "Appagata" },
     "good": "Resta volentieri dov’è, chiede poco per sé, e la sua squadra resta a lungo.",
-    "bad": "Si accontenta, ed è più debole in Guida.",
+    "bad": "Si accontenta, ed è più debole in Commerciale.",
     "old": { "good": "Resta volentieri dov’è, chiede poco per sé, e la sua squadra resta a lungo.", "bad": "Si accontenta di quello che ha." }
   },
   "instancabile": {

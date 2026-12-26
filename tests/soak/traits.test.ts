@@ -15,7 +15,7 @@ import { careful, median, soakSeeds } from './players';
 const LONG = 3_000_000;
 
 /** The traits of who leads that move most what a company comes to be worth, up and down. */
-const STRONGEST = [['visionario', 'metodico'], ['avido', 'generoso'], ['schietto', 'diplomatico'], ['ambizioso', 'appagato'], ['perfezionista', 'pragmatico'], ['delegante', 'accentratore'], ['creativo', 'analitico']] as const;
+const STRONGEST = [['visionario', 'metodico'], ['avido', 'generoso'], ['impaziente', 'paziente'], ['ambizioso', 'appagato'], ['perfezionista', 'pragmatico'], ['delegante', 'accentratore'], ['creativo', 'analitico']] as const;
 
 it('whoever leads a company is worth to it, for their character alone, no more than a twelfth for one trait and a fifth for any four', () => {
   const sets = ([0, 1] as const).flatMap((side) => setsOf(4, STRONGEST).filter((set) => set.every((id) => STRONGEST.some((pair) => pair[side] === id))));

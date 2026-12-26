@@ -356,9 +356,10 @@ export function closeBondsOf(w: World, personId: Id): void {
   delete w.player?.knownTraits[personId];
   for (const key in w.bonds) {
     const from = Number(key);
+    if (!w.bonds[from]!.some(({ to }) => to === personId)) continue;
     const left = w.bonds[from]!.filter(({ to }) => to !== personId);
     if (left.length === 0) delete w.bonds[from];
-    else if (left.length < w.bonds[from]!.length) w.bonds[from] = left;
+    else w.bonds[from] = left;
   }
 }
 

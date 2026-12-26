@@ -69,7 +69,7 @@ export function FounderDesk({ row, view, founded: { addMoney, close, closeAsks, 
         {close === null && closeBlock !== undefined && <p className="quiet">{it.errors[closeBlock]}</p>}
         {close === 'vote' && <p className="quiet">{t.closeVote} {closeAsks === undefined ? founding.closing : founding.closingAsks[closeAsks]}</p>}
         {close === 'now' && (
-          <div className="founder-close">
+          <div className="founder-close" id="close-company">
             <p className="quiet">{t.closeNow}</p>
             <ProposalButton
               label={t.close}

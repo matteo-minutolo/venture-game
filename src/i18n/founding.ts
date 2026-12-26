@@ -120,13 +120,13 @@ export const founding = {
   failed: {
     founded: '{company}, che hai fondato tu, ha finito i soldi ed è fallita.',
     most: '{company}, che era in gran parte tua, ha finito i soldi ed è fallita.',
-    lost: 'Hai perso {amount}, quello che ti erano costate le tue azioni.',
+    lost: 'Hai perso {amount}, quello che ci avevi messo.',
   },
   /** On the page of one that is no more. */
   ended: {
     byYou: 'L’avevi fondata tu.',
     lost: 'Ci hai perso',
-    paid: 'Quello che ti erano costate le tue azioni',
+    paid: 'Quello che ci avevi messo',
     back: 'Quello che ti è tornato, prima delle tasse',
     liquidatedAlone: 'Hai deciso di chiuderla, e quello che restava in cassa è tornato a te.',
   },
@@ -141,6 +141,9 @@ export const founding = {
     /** After any of them. */
     ownMoney: 'Finché è piccola, e hai più di metà delle azioni, puoi metterne altri tu dalla sua pagina.',
   },
+
+  /** To who takes most of a round of the company they founded: where more is asked for than there is, what they take is not for the others. */
+  mostlyYours: 'Così l’aumento lo compri in gran parte tu. Se anche altri vogliono investire, i tuoi soldi prendono il posto dei loro. Per avere nell’azienda soldi di altri, metti meno.',
 
   /** As `cheapRound` (mandate.ts), where the price is not theirs. */
   cheapRound: {

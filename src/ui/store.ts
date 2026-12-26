@@ -713,6 +713,8 @@ async function carryOut(command: Command, { quiet = false }: { quiet?: boolean }
     // The marks already known are not asked for again.
     if (result.ok && command.c === 'setLogo' && marks !== null) set({ marks: withLogo(marks, command.companyId, command.logo) });
     set({ commands: get().commands + 1 });
+    // That it was short of cash is no longer how it is: its page, where they are, says what the money has changed.
+    if (result.ok && command.c === 'addOwnMoney') set({ workNews: get().workNews.filter((n) => !(n.kind === 'shortOfCash' && n.companyId === command.companyId)) });
     // What is done while time is stopped would otherwise wait for the next quarter.
     if (result.ok && get().speed === 0) get().autosave?.paused();
     // The others vote the day after: time waits for the player, who has not voted by proposing.

@@ -144,6 +144,11 @@ describe('the decisions of the two bodies', () => {
     expect(screen.getByTestId('motion-card').textContent!.replace(/\s/g, ' ')).toMatch(/Fondo Auroraha pagato € 50\.000, riavrebbe .*€ 20\.000/);
   });
 
+  test('the only shareholder is told once that they have not voted', async () => {
+    await show(decisions({ board: [item({ kind: 'replaceCeo', body: 'assembly', summary: {}, myStake: 1, yesShare: 0, noShare: 0 })] }));
+    expect(screen.getByTestId('motion-card').textContent!.match(/Non hai ancora votato/g)).toHaveLength(1);
+  });
+
   test('says that the Chair may not put off what most directors ask for', async () => {
     await show(decisions({ board: [item({ waitsForMeeting: true, votingFromIso: '2027-04-01', askedByMost: true })] }));
     expect(screen.getByTestId('motion-card').textContent).toContain('Lo chiede la maggioranza dei consiglieri: il Presidente non può rinviarlo.');

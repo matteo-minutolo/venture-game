@@ -263,6 +263,15 @@ describe('what a founder reads on the page', () => {
     expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Ritira' }).disabled).toBe(false);
   });
 
+  test('who takes most of a round of their own company is told that it leaves no room for the money of others', async () => {
+    await open({ ...own, openRound: round({ myShares: 100_000 }) });
+    const field = screen.getByLabelText('Importo');
+    fireEvent.change(field, { target: { value: '4.000' } });
+    expect(text()).not.toContain('prendono il posto dei loro');
+    fireEvent.change(field, { target: { value: '9.000' } });
+    expect(text()).toContain('Se anche altri vogliono investire, i tuoi soldi prendono il posto dei loro.');
+  });
+
   test('new capital that would leave them half or less says what they lose', async () => {
     await open({ ...own, sharesOutstanding: 180_000, position: { ...own.position, shares: 100_000 } });
     fireEvent.click(within(screen.getByTestId('mandate')).getByRole('button', { name: 'Chiedi capitale' }));

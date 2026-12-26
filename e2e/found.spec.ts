@@ -172,6 +172,11 @@ test('found: who has it all closes it at once, and gets back what is left', asyn
   const [logo, before] = [await logoOnPage(page), await cash()];
   await confirmAtEverySize(page, button(page, 'Chiudi l’azienda'));
   await expect(page.getByTestId('company-ended')).toBeVisible();
+  // What was done and what follows from it are told together, and neither is over the other.
+  const [done, told] = [page.locator('.done-place .notice'), page.getByTestId('work-notice')];
+  await expect(told).toBeVisible();
+  const [a, b] = [(await done.boundingBox())!, (await told.boundingBox())!];
+  expect(a.y + a.height <= b.y || b.y + b.height <= a.y).toBe(true);
   // Founding cost a twentieth, which does not come back.
   await expect.poll(cash).toBe(before + 190_000);
   expect(await logoOnPage(page)).toBe(logo);
@@ -222,7 +227,7 @@ test('found: new capital opens at the price and for the part that were confirmed
   const field = desk.getByLabel('Prezzo per azione');
   await expect(only.or(field)).toBeVisible();
   if (await field.isVisible()) {
-    const [, least] = /da €\s([\d.,]+) a/.exec((await desk.locator('.amount', { has: field }).textContent())!)!;
+    const [, least] = /da €\s([\d.,]+) a/.exec((await desk.locator('.amount', { has: page.getByLabel('Prezzo per azione') }).textContent())!)!;
     await field.fill(least!);
   }
   const sold = await part(desk);

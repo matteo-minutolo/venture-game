@@ -31,12 +31,23 @@ Che cosa provare è in `docs/come-provare.md`.
 - **Un'azienda che fondi non chiede capitale da sola** finché non lo decidi tu, con la casella sotto **Chiedi capitale**. [R154]
 - **Quando la cassa va sotto zero il tempo si ferma.** L'avviso dice quanto serve per restare sopra zero anche dopo le spese del mese, entro quando, e in che giorno l'azienda fallisce. Se metti di meno, fallisce lo stesso. [R154]
 - **Un voto può rimandare il fallimento una volta sola**: dopo sei mesi sotto zero fallisce comunque. Se il voto dice di no, passano tre mesi prima di poter chiedere ancora capitale. Vale per le aziende che guidi, che hai fondato o di cui hai più di un terzo. [R157]
-- **Se nessuno mette altri soldi, l'azienda fallisce**: il tempo si ferma e leggi quanto hai perso. Vale anche se la guida un altro. [R154]
+- **Chiedere meno soldi costa meno azioni**, anche nel primo aumento. Il 20% è il massimo, non un prezzo fisso. [R164]
+- **Quando l'azienda è cresciuta il modulo parte dalla cifra che chiederebbe da sola.** Chiedere il massimo spesso fa fallire l'aumento. [R164]
+- **I mesi di soldi si contano in un modo solo**, con le spese che crescono: è lo stesso conto al quarto passo e dopo. [R164]
+- **Se nessuno mette altri soldi, l'azienda fallisce**: il tempo si ferma e leggi quanto hai perso, spese di fondazione comprese. Vale anche se la guida un altro. [R154]
+
+### Quando le vendite non crescono
+
+- **Il quadro riservato dice che cosa puoi fare** per ogni cosa che frena l'azienda, con il pulsante che ti porta lì. [R164]
+- **Consiglia solo quello che le regole confermano.** Ho seguito molte aziende per due anni, con e senza il consiglio. Chi segue le vendite o il prodotto di solito le fa crescere, ma all'inizio costa più di quanto porta. In un'azienda piccola un dirigente per la finanza o le operazioni costa più di quanto fa risparmiare: la pagina dice di aspettare.
+- **Dice anche quando conviene smettere.** Se da un anno le spese superano le vendite di oltre metà, e non si prevede crescita, leggi quanto serve ogni anno e quanto ti tornerebbe chiudendo. Nelle prove quasi nessuna di queste aziende, lasciata com'era, è arrivata a pareggiare in cinque anni.
 
 ### Chi comanda
 
+- **Nelle aziende che fondi e guidi nessuno viene assunto o mandato via senza di te**, finché non spunti la casella. [R164]
 - **Con più di metà delle azioni nessuno può toglierti la guida.** Se scendi sotto, gli altri soci possono mettere un altro al tuo posto. Un aumento vende al massimo il 20%: se non compri mai, può succedere al terzo o al quarto.
 - **Guidare un'azienda appena nata non ti fa ancora trovare lavoro altrove.** Conta quando l'azienda è cresciuta. *Carriera* lo dice. [R141]
+- **Nessuno ti offre la guida di un'azienda senza che la chieda**, finché non hai passato in tutto un anno a guidarne una o a farne il dirigente. *Carriera* lo dice. [R166]
 
 ### Chiudere
 

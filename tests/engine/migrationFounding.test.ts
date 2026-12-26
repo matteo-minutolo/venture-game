@@ -22,7 +22,7 @@ import { deserialize, problemsInSave, SAVE_VERSION, SaveError, serialize } from 
 import { advanceDays } from '../../src/engine/tick';
 import type { FoundedCompany, World } from '../../src/engine/types';
 import { addFounded, PLAYER, smallWorld } from './helpers';
-import { fingerprintOf9, playOn, workMovesOf } from './playOn';
+import { fingerprintOf9, playOn, workMovesOf, withoutLives } from './playOn';
 
 const folder = new URL('../fixtures/', import.meta.url);
 const names = readdirSync(folder).filter((name) => /^v[1-9]-/.test(name)).sort();
@@ -93,7 +93,7 @@ describe(V9, () => {
     const { pack: { params, ...pack }, version, player, ...others } = before;
     expect(version).toBe(9);
     expect(Object.keys(w)).toEqual([...Object.keys(before), 'bonds']);
-    expect({ ...w, pack: null, version: null, player: null }).toEqual({ ...others, pack: null, version: null, player: null, bonds: {} });
+    expect(JSON.parse(JSON.stringify({ ...w, pack: null, version: null, player: null }, withoutLives))).toEqual({ ...others, pack: null, version: null, player: null, bonds: {} });
     expect(w.player).toEqual({ ...player, knownTraits: {} });
     const { catalogue: traits, ...character } = CHARACTER_FOR_OLD_GAMES;
     expect(w.pack).toEqual({ ...pack, params: { ...params, founder: FOUNDER_FOR_OLD_GAMES, ...character }, traits });

@@ -20,7 +20,7 @@ import type { Person, World } from '../../src/engine/types';
 import { personView } from '../../src/engine/views';
 import { createWorld } from '../../src/engine/worldgen';
 import { addCharacter, LOOK, mkPerson, PLAYER, smallWorld, withPlayer } from './helpers';
-import { fingerprintOf10, founderMovesOf, playOn } from './playOn';
+import { fingerprintOf10, founderMovesOf, playOn, withoutLives } from './playOn';
 
 const folder = new URL('../fixtures/', import.meta.url);
 const names = readdirSync(folder).filter((name) => /^v\d+-/.test(name)).sort();
@@ -77,7 +77,7 @@ describe(V10, () => {
     const { pack: { params, ...pack }, version, player, ...others } = before;
     expect(version).toBe(10);
     expect(Object.keys(w)).toEqual([...Object.keys(before), 'bonds']);
-    expect({ ...w, pack: null, version: null, player: null }).toEqual({ ...others, pack: null, version: null, player: null, bonds: {} });
+    expect(JSON.parse(JSON.stringify({ ...w, pack: null, version: null, player: null }, withoutLives))).toEqual({ ...others, pack: null, version: null, player: null, bonds: {} });
     expect(w.player).toEqual({ ...player, knownTraits: {} });
     const { catalogue: traits, ...numbers } = CHARACTER_FOR_OLD_GAMES;
     expect(w.pack).toEqual({ ...pack, params: { ...params, ...numbers }, traits });

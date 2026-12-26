@@ -404,13 +404,16 @@ describe('a company that grew', () => {
     expect(sold(true)).toBe(0.6);
   });
 
-  it('a bankruptcy teaches, and raises nothing', () => {
+  it('a bankruptcy teaches, and raises nothing but what it changes in the character of who led', () => {
     const { w, c, boss, execs } = tripled();
     // It is 1 January: the days in the post since then are none, and only the failure counts.
     endCompany(w, c.id, 'bankrupt');
-    expect(nowOf(w, boss)).toBeCloseTo(0.42, 9);
+    // A quarter of a star at leading, for which they lose as much at selling (`temprato`).
+    const hardened = 0.25 / 4;
+    expect(w.persons[boss]!.traits).toEqual(['temprato']);
+    expect(nowOf(w, boss)).toBeCloseTo(0.42 + hardened, 9);
     expect(nowOf(w, execs[0]!, 'finance')).toBeCloseTo(0.44, 9);
-    expect(maxOf(w, boss)).toBe(0.6);
+    expect(maxOf(w, boss)).toBeCloseTo(0.6 + hardened, 9);
     expect(w.persons[boss]!.raises).toBeUndefined();
   });
 

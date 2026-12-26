@@ -694,7 +694,7 @@ describe('leaving', () => {
       empty(w, c, 'finance');
       hireExec(w, c, 'finance', player, false);
       w.day += days;
-      w.persons[player]!.repIndustry = 0.5;
+      Object.assign(w.persons[player]!, { repIndustry: 0.5, traits: [] });
       const before = fameOf(w, player);
       expect(applyCommand(w, { c: 'resign', post: exec(c, 'finance') })).toEqual(OK);
       expect(fameOf(w, player) - before).toBeCloseTo(delta, 6);

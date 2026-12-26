@@ -112,6 +112,7 @@ export interface Person {
  * Of the player alone: became an executive, with or without shares; sold the last shares they had, the first time for each company.
  */
 export type DeedKind = 'founded' | 'led' | 'listed' | 'hired' | 'soldOut';
+/** A save has the place of the kind here: a new one goes at the end. */
 export const DEED_KINDS: readonly DeedKind[] = ['founded', 'led', 'listed', 'hired', 'soldOut'];
 /** Of `led` nothing but the day: that company may be forgotten. Of `hired` the name too, for the same reason; that of the others is on the company or on its tombstone, for ever. */
 export type Deed = [kind: DeedKind, day: Day, companyId?: Id, companyName?: string];

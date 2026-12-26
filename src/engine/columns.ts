@@ -5,8 +5,8 @@
  * `serialize` and `deserialize`, and what goes in comes out the same.
  */
 import { addMonths } from './calendar';
-import { ABILITIES } from './types';
-import type { Company, Day, Family, Id, MonthPoint, Past, PastPost, Person, World } from './types';
+import { ABILITIES, DEED_KINDS } from './types';
+import type { Company, Day, Deed, Family, Id, MonthPoint, Past, PastPost, Person, World } from './types';
 
 interface HistoryColumns {
   /** The first month; the others follow it one by one. */
@@ -18,7 +18,8 @@ interface HistoryColumns {
 }
 
 type PostRow = [companyId: number, companyName: string, kind: PastPost['kind'], area: PastPost['area'], from: Day, to: Day, major: 0 | 1,
-  card?: [id: Id, until: Day] | null, chairSince?: Day];
+  /** A pair is what binds the player, a number since when somebody chaired the board: a row has either, both in this order, or neither. */
+  ...more: ([id: Id, until: Day] | Day)[]];
 
 /** The first of the month after each first of the month asked about so far: the same few hundred for every company. */
 const followers = new Map<Day, Day>();
@@ -62,16 +63,29 @@ function fromColumns({ from, revenue, profit, cash, valuation }: HistoryColumns)
 function toRow({ companyId, companyName, kind, area, from, to, major, card, chairSince }: PastPost): PostRow {
   const row: PostRow = [companyId, companyName, kind, area, from, to, major ? 1 : 0];
   if (card !== undefined) row.push([card.id, card.until]);
-  if (chairSince !== undefined) row.push(...(card === undefined ? [null] : []), chairSince);
+  if (chairSince !== undefined) row.push(chairSince);
   return row;
 }
-const fromRow = ([companyId, companyName, kind, area, from, to, major, card, chairSince]: PostRow): PastPost => ({
-  companyId, companyName, kind, area, from, to, major: major === 1,
-  // In the order in which a post is noted: what binds the player comes last (see `noteCareer`).
-  ...(chairSince !== undefined && { chairSince }),
-  // What is there and is no pair is left for the checks to refuse.
-  ...(card !== undefined && (card !== null || chairSince === undefined) && { card: Array.isArray(card) ? { id: card[0], until: card[1] } : card as unknown as PastPost['card'] }),
-});
+const fromRow = ([companyId, companyName, kind, area, from, to, major, ...more]: PostRow): PastPost => {
+  const chairSince = typeof more.at(-1) === 'number' ? more.pop() as Day : undefined;
+  const [card] = more;
+  return {
+    companyId, companyName, kind, area, from, to, major: major === 1,
+    // In the order in which a post is noted: what binds the player comes last (see `noteCareer`).
+    ...(chairSince !== undefined && { chairSince }),
+    // What is there and is no pair is left for the checks to refuse.
+    ...(card !== undefined && { card: Array.isArray(card) ? { id: card[0], until: card[1] } : card as unknown as PastPost['card'] }),
+  };
+};
+
+/** Deeds are written with the place of their kind in `DEED_KINDS`, where a new one goes at the end: there are thousands. */
+const packDeeds = (deeds: Deed[]): unknown[] => deeds.map(([kind, ...what]) => [DEED_KINDS.indexOf(kind), ...what]);
+/** What is no such thing is left for the checks to refuse. */
+const unpackDeeds = (deeds: unknown): unknown => (Array.isArray(deeds)
+  ? deeds.map((deed: unknown) => (Array.isArray(deed) ? [DEED_KINDS[deed[0] as number] ?? deed[0], ...(deed as unknown[]).slice(1)] : deed)) : deeds);
+
+const packed = (key: string, value: unknown): unknown => (key === 'deeds' && Array.isArray(value) ? packDeeds(value as Deed[]) : value);
+const unpacked = (key: string, value: unknown): unknown => (key === 'deeds' ? unpackDeeds(value) : value);
 
 const mapped = <T, U>(record: Record<string, T>, f: (value: T) => U): Record<string, U> => {
   const out: Record<string, U> = {};
@@ -155,7 +169,7 @@ function packPerson(person: Person): unknown[] {
   const abilities = toText(person.abilities);
   if (abilities !== null) row.push(abilities);
   const extra = EXTRA_KEYS.filter((key) => person[key] !== undefined && (key !== 'abilities' || abilities === null));
-  if (extra.length > 0) row.push(Object.fromEntries(extra.map((key) => [key, person[key]])));
+  if (extra.length > 0) row.push(Object.fromEntries(extra.map((key) => [key, packed(key, person[key])])));
   return row;
 }
 
@@ -175,7 +189,7 @@ function unpackPerson(row: unknown[], version: unknown): Record<string, unknown>
   const known = EXTRA_KEYS.filter((key) => extra[key] !== undefined);
   if (known.length === 0 || known.length !== Object.keys(extra).length) return null;
   const all = abilities === null ? extra : { ...extra, abilities };
-  return { ...person, ...Object.fromEntries(EXTRA_KEYS.filter((key) => all[key] !== undefined).map((key) => [key, all[key]])) };
+  return { ...person, ...Object.fromEntries(EXTRA_KEYS.filter((key) => all[key] !== undefined).map((key) => [key, unpacked(key, all[key])])) };
 }
 
 /** A family is its name and its members, under its id. Version 8 and before wrote it whole. */
@@ -185,7 +199,7 @@ function packPast(past: Past): unknown[] {
   const row = PAST_KEYS.map((key) => (key === 'posts' ? past.posts.map(toRow) : past[key]));
   const whole = row.slice(-RELATIVES).every((list) => (list as Id[]).length === 0) ? row.slice(0, -RELATIVES) : row;
   const extra = PAST_EXTRA_KEYS.filter((key) => past[key] !== undefined);
-  return extra.length === 0 ? whole : [...whole, Object.fromEntries(extra.map((key) => [key, past[key]]))];
+  return extra.length === 0 ? whole : [...whole, Object.fromEntries(extra.map((key) => [key, packed(key, past[key])]))];
 }
 
 /** The world as it is written: the same but for the parts above. */
@@ -245,7 +259,7 @@ export function unpackColumns(raw: Record<string, unknown>): void {
       const written = Object.fromEntries(PAST_KEYS.map((key, i) => [key, whole[i]])) as Record<(typeof PAST_KEYS)[number], unknown>;
       const { posts, wealth, fame, why, ...who } = written;
       // In the order in which the world writes them: a save opened and saved again is the same text.
-      raw.past[id] = { ...who, posts: unpackPosts(posts), wealth, fame, why, ...Object.fromEntries(known.map((key) => [key, extra![key]])) };
+      raw.past[id] = { ...who, posts: unpackPosts(posts), wealth, fame, why, ...Object.fromEntries(known.map((key) => [key, unpacked(key, extra![key])])) };
     }
   }
   if (isRecord(raw.careers)) for (const id of Object.keys(raw.careers)) raw.careers[id] = unpackPosts(raw.careers[id]);

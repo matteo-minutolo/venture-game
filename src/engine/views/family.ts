@@ -100,7 +100,7 @@ export function familyView(w: World, obs: Id): FamilyView | null {
   };
 }
 
-export function partnersView(w: World, obs: Id, place: MeetingPlace, sex: 'm' | 'f'): PartnersView {
+export function partnersView(w: World, obs: Id, place: MeetingPlace, sex: 'm' | 'f' | null): PartnersView {
   const quarter = quarterStart(w.day);
   const none: PartnersView = { quarter, untilIso: isoFromDay(nextQuarterStart(w.day) - 1), offers: [] };
   if (!isPlaying(w, obs)) return none;

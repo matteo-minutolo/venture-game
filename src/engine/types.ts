@@ -1340,8 +1340,8 @@ export const COURT_GESTURES: readonly CourtGesture[] = ['evening', 'trip', 'pres
 
 /** What the player asks for their own heart (answered by marriage.ts). A cost is the one they were shown: `termsChanged` if it is another by now. */
 export type MarriageCommand =
-  /** Who was shown there: `quarter` is the first day of that of the offer (`PartnersView`), for another brings others. Takes them to court at once. */
-  | { c: 'meetSomebody'; place: MeetingPlace; quarter: Day; sex: 'm' | 'f'; index: number; cost: Cents }
+  /** Who was shown there: `quarter` is the first day of that of the offer (`PartnersView`), for another brings others. `sex` is what was asked for, null for either. Takes them to court at once. */
+  | { c: 'meetSomebody'; place: MeetingPlace; quarter: Day; sex: 'm' | 'f' | null; index: number; cost: Cents }
   | { c: 'court'; gesture: CourtGesture; cost: Cents }
   | { c: 'endCourtship' }
   /** Asks who they court, or says yes to who has asked. */

@@ -1,5 +1,5 @@
 /** How the children of the player grow up: school, who teaches them, what they study once they are of age. STUBS of Task 5. */
-import { addMonths } from './calendar';
+import { addMonths, yearsBetween } from './calendar';
 import type { Cents, CommandResult, Day, Id, SchoolingCommand, Upbringing, World } from './types';
 import type { MentorOffer, SchoolOffer, StudiesOffer } from './viewTypes';
 
@@ -24,6 +24,12 @@ export function studiesOffers(w: World, childId: Id): StudiesOffer[] {
 export function mentorOffers(w: World, childId: Id): MentorOffer[] {
   void [w, childId];
   return [];
+}
+
+/** Whether what waits for a choice is what that child is to study once of age, and not a school. STUB of Task 5. */
+export function asksStudies(w: World, childId: Id): boolean {
+  const { birthDay, upbringing } = w.persons[childId]!;
+  return upbringing?.asks !== undefined && yearsBetween(birthDay, w.day + 31) >= 18;
 }
 
 /** STUB of Task 5: nothing may be asked yet. */

@@ -227,7 +227,7 @@ test('found: new capital opens at the price and for the part that were confirmed
   const field = desk.getByLabel('Prezzo per azione');
   await expect(only.or(field)).toBeVisible();
   if (await field.isVisible()) {
-    const [, least] = /da €\s([\d.,]+) a/.exec((await desk.locator('.amount', { has: field }).textContent())!)!;
+    const [, least] = /da €\s([\d.,]+) a/.exec((await desk.locator('.amount', { has: page.getByLabel('Prezzo per azione') }).textContent())!)!;
     await field.fill(least!);
   }
   const sold = await part(desk);

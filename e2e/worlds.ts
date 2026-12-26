@@ -62,7 +62,7 @@ const isSolid = (w: World, c: Company) =>
 
 /** Nobody offers the player a post: time stops, and news come, only for what the test is about. */
 function offerNothing(w: World): void {
-  w.pack.params.jobs.offersPerYear = 0;
+  Object.assign(w.pack.params.jobs, { offersPerYear: 0, perFameStar: 0 });
 }
 
 /** The same part of the first solid companies that can spare it. */

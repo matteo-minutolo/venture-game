@@ -25,11 +25,12 @@ export const LIPS = ['#c56f68', '#bd6660', '#b45f58', '#a95650', '#9c4d47', '#8c
 
 /** From black to blond; the last is red. */
 const HAIRS = ['#1d1917', '#2c211c', '#42301f', '#5c4128', '#7d5a35', '#a67e4a', '#cda768', '#9a4a26'].map(rgb);
-export function hairColour({ gene, grey: usual }: Anatomy, more = 0): Rgb {
+export function hairColour({ gene, grey: usual, child }: Anatomy, more = 0): Rgb {
   const grey = Math.min(1, usual + more * Math.min(1, usual * 4));
   // Light hair goes with light skin.
   const step = gene.skin <= 3 ? gene.hairColour : Math.min(gene.hairColour, Math.max(0, 7 - gene.skin));
   const white = mix(rgb('#8e8c87'), rgb('#d2cfc8'), Math.max(0, (grey - 0.35) / 0.65));
+  if (child !== undefined) return mix(mix(HAIRS[step]!, rgb('#a8824f'), (step >= 2 ? 0.28 : 0.08) * child), rgb('#9a7a5c'), 0.12 * Math.max(0, child - 0.85) / 0.15);
   return mix(HAIRS[step]!, white, Math.min(1, grey * 1.25));
 }
 
@@ -41,7 +42,13 @@ const JACKETS = ['#2b3340', '#33363c', '#26344c', '#443b37', '#3a4a45', '#54414a
 const SOFT = ['#4d5a66', '#39424c', '#7b6a58', '#5d6b57', '#8a5a4a', '#a08a6c', '#456a78', '#94505a'].map(rgb);
 const SHIRTS = ['#eef0f2', '#e9edf3', '#dbe6f0', '#f2ece2', '#eef0f2', '#e4dcea', '#cfdcea', '#f0e4dc'].map(rgb);
 const TIES = ['#6d2a33', '#2c4468', '#3d5a4d', '#7b5a2c', '#51406b', '#8a3f34', '#2b6070', '#b0863c'].map(rgb);
-export function clothOf({ gene, draw, age }: Anatomy, formal: boolean, means: Means): Cloth {
+/** What children wear: a little brighter, another every three years. */
+const YOUNG = ['#4f7a8c', '#a5564a', '#5f8260', '#c0923f', '#52658c', '#8c5a78', '#7d8a94', '#b87452'].map(rgb), CRADLE = ['#c9bfa8', '#9fb4b8', '#b9c0a2', '#cdb09a'].map(rgb);
+export function clothOf({ gene, draw, age, child }: Anatomy, formal: boolean, means: Means): Cloth {
+  if (child !== undefined) {
+    const from = age < 2 ? CRADLE : YOUNG;
+    return { main: from[Math.floor(from.length * draw('child colour', Math.floor(age / 3)))]!, shirt: SHIRTS[0]!, accent: TIES[1]! };
+  }
   const pick = <T>(from: readonly T[], what: string) => from[(gene.dress + Math.floor(draw(what) * 3)) % from.length]!;
   // Deep and clean for the rich, washed out for those who count their money; quieter with the years.
   const quiet = (c: Rgb) => mix(c, rgb('#6f6a66'), 0.28 * Math.max(0, Math.min(1, (age - 55) / 25)));

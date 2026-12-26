@@ -22,7 +22,7 @@ export const small = (a: Anatomy, outfit: Outfit): Drawing => coarsely(() => [{ 
 
 function drawn(a: Anatomy, outfit: Outfit): Drawing {
   const view = viewOf(a), field = headField(a.form, true), head = headOf(a, view, field), tone = skinTone(a);
-  const { form, sex } = a, f = sex === 'f';
+  const { form, sex } = a, f = sex === 'f' && a.child === undefined;
   const { seen, outline } = glimpse(field, view, STEP, 16), edge = outline.map(place);
   const hairdo = hairdoOf(head, FINE), hair = hairdo.tone, veiled = hairdo.cut === 'veil';
   const roots = rootsOf(a), beard = beardOf(a), growth = beardAt(a, beard.zone), full = beard.zone === 'shadow' ? 0.3 : 0.8;

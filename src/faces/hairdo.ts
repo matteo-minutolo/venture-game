@@ -1,5 +1,6 @@
 /** The cuts: how each is combed, how long it is, what is tied or wound. */
 import type { Anatomy } from './anatomy';
+import { childCut } from './child';
 import { place, UNIT } from './features';
 import type { Head } from './features';
 import { curls, hairlineOf, hairOf, rope, together, SKULL_Y, SKULL_Z, baldTop, aroundOf } from './hair';
@@ -26,6 +27,7 @@ const LATER: Partial<Record<CutName, CutName>> = { long: 'nape', topknot: 'nape'
 
 export function cutOf(a: Anatomy): CutName {
   const { gene, sex, bald, age } = a, coiled = gene.hairKind === 4;
+  if (a.child !== undefined) return childCut((sex === 'm' ? (coiled ? MEN_COILED : MEN) : coiled ? WOMEN_COILED : WOMEN)[gene.style]!, sex, age, coiled);
   if (sex === 'm') {
     const own = (coiled ? MEN_COILED : MEN)[gene.style]!;
     // Few men keep long hair for the whole of their life.

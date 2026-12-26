@@ -384,7 +384,7 @@ describe('changing the group', () => {
     // What does not change of all of it is left out; of the holding it is always said.
     expect(shown).not.toContain('Costo del gruppo');
     expect(shown).toContain('In Bruni Holding non cambia niente: la tua parte resta il 100%, e comandi sempre tu.');
-    expect(plain(screen.getByTestId('change-hands'))).toBe('Nelle tue maniDai 6.000 azioni di Beta Energia: non te ne resta nessunaRicevi 2.667 azioni di Bruni Holding: ne avrai il 100%');
+    expect(plain(screen.getByTestId('change-hands'))).toBe('Nelle tue maniRicevi 2.667 azioni di Bruni Holding: ne avrai il 100%Dai 6.000 azioni di Beta Energia: non te ne resta nessuna');
     expect(shown).toContain('Non devi chiedere niente a nessuno');
     await click(confirm());
     expect(commands(w)).toEqual([{ c: 'contribute', holdingId: TOP, companyId: 21, shares: 6_000, newShares: GROUP_PREVIEW.newShares }]);

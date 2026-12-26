@@ -112,6 +112,17 @@ export function ChangePreview({ preview, asked, aboutId, holdingId = null, recei
   // Whoever lets somebody in, or leaves, changes the holding first of all.
   const isOfHolding = asked === 'askToJoin' || asked === 'takeBranch';
   const parts = [...(isOfHolding ? [...ofOthers, about] : [about, ...ofOthers]), { id: 0, title: t.whole, rows: ofAll }];
+  const inHands = hands.length > 0 && (
+    <div className="change-hands" data-testid="change-hands">
+      <h3>{t.hands.title}</h3>
+      <ul>
+        {[...hands].sort((x, y) => Number(y.after > y.before) - Number(x.after > x.before)).map(({ companyId, name, before: had, after: has, wholeAfter }) => {
+          const w = { shares: fmtShares(Math.abs(has - had)), name, part: withArticle(partText(has / Math.max(1, wholeAfter))) };
+          return <li key={companyId} className={has > had ? 'gain' : undefined}>{fill(has > had ? t.hands.gets : wholeAfter === 0 ? t.hands.ended : has === 0 ? t.hands.all : t.hands.left, w)}</li>;
+        })}
+      </ul>
+    </div>
+  );
   return (
     <div className="change-preview" data-testid="change-preview">
       {top.length > 0 && <p className="majority-lost" role="alert">{fill(t.lost, { names: fmtNames(top.map(({ name }) => name)) })}</p>}
@@ -120,6 +131,8 @@ export function ChangePreview({ preview, asked, aboutId, holdingId = null, recei
         <i aria-hidden="true" />
         <Side title={t.after} groups={after} id={aboutId} gone={ends ?? inHand(outside.after) ?? t.gone} />
       </div>
+      {/* Of who leaves, what they get is the first thing. */}
+      {asked === 'takeBranch' && inHands}
       <table>
         <thead><tr><td /><th scope="col">{t.before}</th><th scope="col">{t.after}</th></tr></thead>
         {parts.map(({ id, title, rows: those2 }) => (
@@ -133,17 +146,7 @@ export function ChangePreview({ preview, asked, aboutId, holdingId = null, recei
         <p key={a.id} className="quiet">{fill(t.same, { name: a.name, part: withArticle(partText(b.mine)), rule: fill(t.sameRule[b.isMine ? 'mine' : b.decides !== null ? 'other' : 'nobody'], { name: b.decides?.name ?? '' }) })}</p>
       ))}
       {opened.map(({ holdingId: id, name, hasBoard }) => <p key={id} className="change-opened" data-testid="change-opened">{fill(t.opened, { name })}{hasBoard && ` ${t.openedBoard}`}</p>)}
-      {hands.length > 0 && (
-        <div className="change-hands" data-testid="change-hands">
-          <h3>{t.hands.title}</h3>
-          <ul>
-            {hands.map(({ companyId, name, before: had, after: has, wholeAfter }) => {
-              const w = { shares: fmtShares(Math.abs(has - had)), name, part: withArticle(partText(has / Math.max(1, wholeAfter))) };
-              return <li key={companyId} className={has > had ? 'gain' : undefined}>{fill(has > had ? t.hands.gets : wholeAfter === 0 ? t.hands.ended : has === 0 ? t.hands.all : t.hands.left, w)}</li>;
-            })}
-          </ul>
-        </div>
-      )}
+      {asked !== 'takeBranch' && inHands}
       <dl className="pairs">
         <Fact label={t.fees}><span className="num">{fees === 0 ? t.noFees : fmtExactMoney(fees)}</span></Fact>
         <Fact label={t.tax}><span className={tax === 0 ? 'num gain' : 'num'}>{tax === 0 ? t.noTax : fmtExactMoney(tax)}</span></Fact>
@@ -154,7 +157,7 @@ export function ChangePreview({ preview, asked, aboutId, holdingId = null, recei
       {topUp !== null && <p className="change-topup">{fill(t.topUp, { company: names.company, name: topUp.name, amount: fmtExactMoney(topUp.amount) })}</p>}
       {tax > 0 && cash > 0 && <p className="quiet">{t.taxWhy}</p>}
       <div className="change-asks">
-        {asks.length === 0 ? <p className="gain">{t.asksNobody}</p> : asks.map(({ holdingId, name, rule }) => <p key={holdingId}>{fill(t.asks[rule], { name })}</p>)}
+        {asks.length === 0 ? asked !== 'askToJoin' && <p className="gain">{t.asksNobody}</p> : asks.map(({ holdingId, name, rule }) => <p key={holdingId}>{fill(t.asks[rule], { name })}</p>)}
         {asks.length > 0 && <p className="quiet">{t.asksThen}</p>}
         {asks.length > 0 && dealDay !== undefined && <p>{dealDayText(dealDay, true)}</p>}
       </div>

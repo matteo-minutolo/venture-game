@@ -867,7 +867,9 @@ dd .rule-stuck,
 }
 
 .where {
+  flex-wrap: wrap;
   margin-bottom: 14px;
+  white-space: normal;
 }
 
 @media (min-width: 1700px) {

@@ -235,7 +235,7 @@ export const groupPage = {
     listing: {
       title: 'Porti {name} in borsa?',
       text: 'Chiedi ai soci di quotarla. Se dicono di sì, {float} della holding va a chi compra in borsa, e i soldi entrano nella sua cassa.',
-      mine: 'La tua parte', partMoves: 'da {before} a {after}', command: 'Chi comanda', stays: 'Sempre tu', lost: 'Attenzione: non avrai più la maggioranza. Gli altri soci insieme potranno decidere senza di te, anche chi la guida.',
+      mine: 'La tua parte', partMoves: 'da {before} a {after}', command: 'Chi comanda', stays: 'Sempre tu', goes: 'Non più tu', lost: 'Attenzione: non avrai più la maggioranza. Gli altri soci insieme potranno decidere senza di te, anche chi la guida.',
       noWayBack: 'Finché possiede aziende non quotate, una holding in borsa non si può più sciogliere.',
     },
     allStopped: 'Finché i soci non sono d’accordo qui è tutto fermo: soldi nuovi, dividendi, compenso, vendita e borsa.',
@@ -293,7 +293,7 @@ export const groupPage = {
     asksNobody: 'Non devi chiedere niente a nessuno: si fa subito.',
     asks: { twoThirds: 'Devono dire di sì i soci di {name}: servono due terzi dei voti.', both: 'Devono dire di sì i soci di {name}: servono due terzi dei voti, e il sì degli altri soci oltre al tuo.' },
     asksThen: 'Se dicono di sì, si fa quel giorno alle condizioni che vedi, o quasi.',
-    answersHim: 'Dipende anche da lui o da lei: se dice di no, non succede niente.',
+    answersHim: 'Decide chi inviti: se dice di no, non succede niente.',
     cannot: 'Così non si può.',
     /** The same, where in one of the changes they mean something else. */
     refusalsOf: {

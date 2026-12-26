@@ -53,8 +53,8 @@ export function holdingListing({ id, name }: CompanyRow, { ifListed, isMine }: H
   const l = t.listing, { float, before, after, staysMine, hasPrivate } = ifListed ?? { float: 0, before: 0, after: 0, staysMine: false, hasPrivate: false };
   return {
     title: fill(l.title, { name }), text: fill(l.text, { float: withArticle(`${fmtNumber(Math.round(float * 100))}%`) }),
-    facts: [{ label: l.mine, value: fill(l.partMoves, { before: partText(before), after: partText(after) }) }, ...(isMine ? [{ label: l.command, value: staysMine ? l.stays : <strong className="loss">{l.lost}</strong> }] : [])],
-    note: [hasPrivate && l.noWayBack, mandate.listing.note].filter(Boolean).join(' '),
+    facts: [{ label: l.mine, value: fill(l.partMoves, { before: partText(before), after: partText(after) }) }, ...(isMine ? [{ label: l.command, value: staysMine ? l.stays : <strong className="loss">{l.goes}</strong> }] : [])],
+    note: [isMine && !staysMine && l.lost, hasPrivate && l.noWayBack, mandate.listing.note].filter(Boolean).join(' '),
     command: { c: 'askShareholders', companyId: id, kind: 'ipo' }, refusals: mandate.block, done: mandate.asked.shareholders,
   };
 }

@@ -65,7 +65,7 @@ function Where({ via, draft, change }: Omit<StepProps, 'terms'>) {
         <option value={0}>{t.onTop}</option>
         {via.map(({ holdingId, name }) => <option key={holdingId} value={holdingId}>{fill(t.underOne, { name })}</option>)}
       </select>
-      <span className="quiet">{t.whereHelp}</span>
+      {draft.under === null && <span className="quiet">{t.whereHelp}</span>}
     </label>
   );
 }

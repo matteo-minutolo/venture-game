@@ -16,7 +16,7 @@ import { applyCommand } from '../../src/engine/player';
 import { addRole, attentionOf, removeRole } from '../../src/engine/roles';
 import { deserialize, problemsInSave, serialize } from '../../src/engine/save';
 import { advanceDay, advanceDays, buryDead } from '../../src/engine/tick';
-import { WORLD } from '../../src/engine/types';
+import { ABILITIES, WORLD } from '../../src/engine/types';
 import type { Company, Id, LifeCard, World } from '../../src/engine/types';
 import { newsView } from '../../src/engine/views';
 import { newWorkId } from '../../src/engine/workIds';
@@ -532,4 +532,80 @@ it('gives no more for answering everything for one thing alone, over ten years',
     expect(inTenYears('fame', from), `from ${from}`).toBeLessThan(0.1);
     expect(inTenYears('learn', from), `from ${from}`).toBeLessThan(0.15);
   }
+});
+
+describe('what a choice has really changed is written beside how it ended', () => {
+  /** Every choice of every card, one after the other in a world of its own, and what is told of it. */
+  const each = (spoil: (w: World) => void) => {
+    const world = withPlayer('large');
+    transfer(world, WORLD, world.playerId!, 10_000_000_00, 'seed');
+    return world.pack.lifeEvents.flatMap((def) => def.options.flatMap((option, i) => (['good', 'bad'] as const).map((ending) => {
+      const w = structuredClone(world);
+      always(w, ending);
+      w.persons[w.playerId!]!.traits = option.trait === undefined ? [] : [option.trait];
+      spoil(w);
+      const id = known(w, 10);
+      const c = mkCompany(w, { ceoId: id });
+      const card = open(w, def.id, def.who.length === 0 ? null : id, c.id);
+      const before = { fame: w.persons[w.playerId!]!.repIndustry, opinion: byNotes(w, id, w.playerId!), now: ABILITIES.map((ability) => abilityOf(w, w.playerId!, ability).now) };
+      expect(applyCommand(w, { c: 'answerLife', cardId: card.id, option: i })).toEqual({ ok: true });
+      const entry = told(w, 'lifeSettled').at(-1)!;
+      const changed = Object.fromEntries(String(entry.data.changed ?? '').split(',').filter(Boolean).map((part) => [part.slice(0, part.lastIndexOf(':')), part.slice(part.lastIndexOf(':') + 1)]));
+      const effects = [...option.always, ...(entry.data.result === 'lent' ? [] : entry.data.result === 'good' ? option.good : option.bad)];
+      return { w, id, before, entry, changed, effects };
+    })));
+  };
+  const stars = (x: number) => Math.round(400 * x);
+
+  it('as much as it is, and nothing that has not', () => {
+    const all = each(() => {});
+    for (const { w, id, before, changed, entry } of all) {
+      const me = w.persons[w.playerId!]!;
+      const isAboutThem = entry.personId !== null;
+      expect(Number(changed.esteem ?? 0)).toBe(isAboutThem ? byNotes(w, id, me.id) - before.opinion : 0);
+      expect(Number(changed.fame ?? 0)).toBe(stars(me.repIndustry) - stars(before.fame));
+      ABILITIES.forEach((ability, i) => expect(Number(changed[`learn:${ability}`] ?? 0)).toBe(stars(abilityOf(w, me.id, ability).now) - stars(before.now[i]!)));
+      expect(Object.values(changed)).not.toContain('0');
+    }
+    for (const what of ['esteem', 'fame', 'trait']) expect(all.some(({ changed }) => what in changed)).toBe(true);
+    expect(all.some(({ changed }) => Object.keys(changed).some((key) => key.startsWith('learn:')))).toBe(true);
+    // Told to the player, in the page of the news too.
+    const { w, entry } = all.find(({ entry: { data } }) => data.changed !== undefined)!;
+    expect(newsView(w, w.playerId!, 0, 20, true).rows.find(({ id }) => id === entry.id)!.data.changed).toBe(entry.data.changed);
+  });
+
+  it('so not a trait there is no room for, nor a lesson with nothing left to learn, nor fame below the least', () => {
+    const full = each((w) => {
+      const me = w.persons[w.playerId!]!;
+      me.traits = [...me.traits!, ...w.pack.traits.filter(({ opposite }) => opposite === null).map(({ id }) => id).slice(0, w.pack.params.traits.gainsMost)];
+      me.abilities = Array(10).fill(0.5);
+      me.repIndustry = 0;
+    });
+    const promised = (kind: string) => full.filter(({ effects }) => effects.some(({ k }) => k === kind));
+    expect(promised('trait').length).toBeGreaterThan(0);
+    expect(promised('trait').every(({ changed }) => !('trait' in changed))).toBe(true);
+    expect(promised('learn').length).toBeGreaterThan(0);
+    expect(full.every(({ changed }) => !Object.keys(changed).some((key) => key.startsWith('learn:')))).toBe(true);
+    expect(full.every(({ changed }) => Number(changed.fame ?? 0) >= 0)).toBe(true);
+  });
+
+  it('and of money lent, when its months are over', () => {
+    const w = withPlayer('large', { world: smallWorld(760, 0.02) });
+    transfer(w, WORLD, w.playerId!, 10_000_000_00, 'seed');
+    always(w, 'bad');
+    const id = known(w, 10, { birthDay: w.day - 40 * 366 });
+    const def = defOf(w, 'prestitoAmico');
+    const option = def.options.findIndex(({ always: all }) => all.some(({ k }) => k === 'loan'));
+    const card = open(w, def.id, id);
+    applyCommand(w, { c: 'answerLife', cardId: card.id, option });
+    const [loan] = Object.values(w.player!.lifeLoans);
+    w.persons[id]!.birthDay = w.day - 40 * 366;
+    w.day = loan!.endDay;
+    const before = byNotes(w, id, w.playerId!);
+    stepLifeDay(w);
+    const entry = told(w, 'loanEnded').at(-1)!;
+    const by = byNotes(w, id, w.playerId!) - before;
+    expect(entry.data.changed).toBe(by === 0 ? undefined : `esteem:${by}`);
+    expect(by).not.toBe(0);
+  });
 });

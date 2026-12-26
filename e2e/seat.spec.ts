@@ -76,7 +76,7 @@ test('shares really bought bring most of the heads of a board; the vote that fol
   await expect(governo).toContainText('Hai 3 posti in questo consiglio.');
   await expect(governo).toContainText('Fondatori 0, investitori 3, indipendenti 2');
   await expect(governo).toContainText('Maggioranza: investitori');
-  await expect(governo.getByTestId('board-seats').locator('li')).toHaveCount(5);
+  await expect(governo.getByTestId('board-seats').locator('> li')).toHaveCount(5);
   await page.getByTestId('seat-notice').getByRole('button', { name: 'Chiudi' }).click();
 
   // Asking for another course is not deciding it: the item waits for the meeting, and with most of the heads

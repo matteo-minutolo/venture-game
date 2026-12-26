@@ -24,10 +24,13 @@ import type {
   Company, ExecArea, Fund, Id, InvestorProfile, Motion, Person, PlayerSetup, Round, World,
 } from '../../src/engine/types';
 
+/** Checked once: some tests make thousands of worlds, and there are more cards to check than anything else. Each world has a copy of its own. */
+const CHECKED = loadDataPack(rawFittizioIt);
+
 /** An empty but valid world, whose sectors have no cycles and where trading listed shares is free, so that sums are round ones. */
 export function mkWorld(seed: number): World {
   const start = dayFromIso('2027-01-01');
-  const pack = loadDataPack(rawFittizioIt);
+  const pack = structuredClone(CHECKED);
   pack.params.model.cycle.on = false;
   Object.assign(pack.params.model, { matureFloor: 0, floorsMeet: false });
   pack.params.model.stockMarket = { halfLifeDays: 60, dealingCost: 0, view: { perStar: 0, reversion: 0, sd: 0 } };

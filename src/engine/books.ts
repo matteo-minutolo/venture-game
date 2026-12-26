@@ -32,7 +32,9 @@ export function onProceeds(
 }
 
 /** The tax of a holding on what it has been paid, and its books after that. STUB of Task H3: no tax, and nothing written. */
-export function settleSale(_w: World, _holdingId: Id, _companyId: Id, _kind: 'sale' | 'acquisition' | 'liquidation' | 'dividend', _amount: Cents, _shares: number): void {}
+export function settleSale(w: World, holdingId: Id, companyId: Id, kind: 'sale' | 'acquisition' | 'liquidation' | 'dividend', amount: Cents, shares: number): void {
+  void [w, holdingId, companyId, kind, amount, shares];
+}
 
 /**
  * The company is about to end: the shares it has of others go to its own holders in kind, to each their part in whole shares, and what is left over to the largest of them.

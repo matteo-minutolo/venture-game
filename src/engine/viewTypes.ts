@@ -18,7 +18,7 @@ import type { PriceByAmount } from './roundPrice';
 import type { RiskWord } from './setbacks';
 import type { CourseEnd, CourseOffer } from './study';
 import type {
-  Ability, Access, Bloc, BoardBlocs, BoardSketch, Care, Cents, ConditionId, Course, CourseBlock, CourtGesture, Day, Delegation, ErrorCode, Estimate, ExecArea, FamilyBlock, FamilyKind,
+  Ability, Access, Bloc, BoardBlocs, BoardSketch, Care, Cents, ConditionId, Course, CourseBlock, CourtGesture, Day, Delegation, ErrorCode, Estimate, ExecArea, FamilyBlock, FamilyKind, HoldingDeed,
   Id, JobOffer, Motion, MotionBody, MotionKind, NewsKind, NoteKind, PostRef, Power, PowerBlock, ProposableKind, ProposalBlock, RefusalWhy,
   Relation, RoleKind, Round, SavedShape, SchoolId, SchoolLevel, Schooling, SeatKind, SectorPhase, Stage, StandingBlock, StoryKind, Tie, Tombstone, TradingBlock, TraitId,
   Trend, VoidWhy,
@@ -1588,10 +1588,6 @@ export interface HolderRef { id: Id; name: string; kind: string }
 /** One way in which somebody at the top, a person, a fund or the public, has a part of a company through holdings: from them down, the company left out. */
 export interface OwnerPath { path: HolderRef[]; part: number }
 
-/** What the player may do with a holding, each with why not: `list` is to propose its listing. */
-export type HoldingDeed = 'contribute' | 'handUp' | 'merge' | 'dissolve' | 'branch' | 'buyout' | 'list';
-export const HOLDING_DEEDS: readonly HoldingDeed[] = ['contribute', 'handUp', 'merge', 'dissolve', 'branch', 'buyout', 'list'];
-
 /** What the page of a holding has besides that of any company; amounts are null for who may not read its accounts. */
 export interface HoldingView {
   /** Whether the player decides for it. */
@@ -1607,6 +1603,7 @@ export interface HoldingView {
   lastPaidOutIso: string | null;
   blockedSinceIso: string | null;
   buyout: { by: HolderRef; to: HolderRef; pricePerShare: Cents; untilIso: string; mine: 'asked' | 'answers' | null } | null;
+  /** What the player may do with it, and why not. */
   deeds: Record<HoldingDeed, ErrorCode | null>;
 }
 

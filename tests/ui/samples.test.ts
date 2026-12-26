@@ -35,6 +35,10 @@ import { FOUNDING, LEADERS, moneyMonths } from './samples/founding';
 import { CAREER_WITH_OFFERS, OPEN_POSTS, POST_PREVIEW } from './samples/jobs';
 import { COMPANY_ANSWERING } from './samples/mandate';
 import { CAREER_WITH_LOANS, LIFE_CARD, LIFE_CARD_LATE, LIFE_NEWS, TIE_NEWS } from './samples/life';
+import {
+  HOLDING, HOLDING_BLOCKED, HOLDING_OF_OTHERS, HOLDING_TERMS, LARGE_GROUP, OWNERS, GROUP_PREVIEW, GROUP_REFUSED, SMALL_GROUP, VIA,
+} from './samples/group';
+import { HOLDING_DEEDS } from '../../src/engine/types';
 import { ADOPTION, FAMILY, FAMILY_ALONE, FAMILY_ASKS, FAMILY_COURTING, FAMILY_TOLD, PARTNERS, PLACES, TREE } from './samples/family';
 import { ITEM_FOR_CHAIR } from './samples/motion';
 import { FACES, PERSON } from './samples/person';
@@ -317,6 +321,31 @@ describe('the samples of the interface are like the answers of the game', () => 
     expect(differences(TREE, tree)).toEqual([]);
     expect(tree.nodes.map(({ relation }) => relation).sort()).toEqual(['child', 'child', 'former', 'parent', 'parent', 'self', 'spouse']);
     for (const { relation, sex } of TREE.nodes) if (relation !== null && relation !== 'self') expect(relationWord(relation, sex)).toMatch(/^[a-z ]+$/);
+  });
+
+  it('groups: what hangs together in the samples, until the engine makes one to compare them with (Task H8)', () => {
+    for (const { rootId, nodes, links } of [LARGE_GROUP, SMALL_GROUP]) {
+      const byId = new Map(nodes.map((node) => [node.id, node]));
+      expect(nodes[0]).toMatchObject({ id: rootId, level: 0, votes: 1, money: 1 });
+      expect(nodes).toEqual([...nodes].sort((a, b) => a.level - b.level || a.id - b.id));
+      for (const { ownerId, companyId, part } of links) {
+        expect(byId.get(ownerId)!.isHolding).toBe(true);
+        expect(byId.get(companyId)!.level).toBeGreaterThan(byId.get(ownerId)!.level);
+        expect(part).toBeGreaterThan(0);
+      }
+      for (const { id, isHolding, sectorId, money, through } of nodes) {
+        expect([sectorId === null, through !== null]).toEqual([isHolding, isHolding]);
+        if (id !== rootId) expect(money).toBeCloseTo(links.filter(({ companyId }) => companyId === id).reduce((sum, { ownerId, part }) => sum + part * byId.get(ownerId)!.money, 0), 12);
+      }
+    }
+    // Five levels and thirty companies, and one of them by two ways.
+    expect([LARGE_GROUP.nodes.filter(({ isHolding }) => isHolding).length, LARGE_GROUP.nodes.filter(({ isHolding }) => !isHolding).length, Math.max(...LARGE_GROUP.nodes.map(({ level }) => level))]).toEqual([7, 30, 5]);
+    expect(LARGE_GROUP.links).toHaveLength(LARGE_GROUP.nodes.length);
+    for (const { discount: { total, ...parts } } of [HOLDING, HOLDING_BLOCKED]) expect(Object.values(parts).reduce((sum, part) => sum + part, 0)).toBeCloseTo(total, 12);
+    const blocks = [...[HOLDING, HOLDING_BLOCKED, HOLDING_OF_OTHERS].flatMap(({ deeds }) => HOLDING_DEEDS.map((deed) => deeds[deed])), ...HOLDING_TERMS.companies.map(({ block }) => block), GROUP_REFUSED.refusal];
+    for (const block of blocks) if (block !== null) expect(words.errors[block]).toBeTruthy();
+    expect([GROUP_PREVIEW.after, GROUP_REFUSED.after]).toEqual([SMALL_GROUP, null]);
+    expect([VIA.length, OWNERS.reduce((sum, { part }) => sum + part, 0)]).toEqual([2, expect.closeTo(0.4805, 12)]);
   });
 
   it('what is told of the family, and what waits there for a choice', () => {

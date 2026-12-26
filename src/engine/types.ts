@@ -1487,6 +1487,10 @@ export const HOLDING_BLOCKS: readonly HoldingBlock[] = [
   'namedLately', 'nobodyElse',
 ];
 
+/** What there is to do with a holding, on its page: `list` is to propose its listing. */
+export type HoldingDeed = 'contribute' | 'handUp' | 'merge' | 'dissolve' | 'branch' | 'buyout' | 'list';
+export const HOLDING_DEEDS: readonly HoldingDeed[] = ['contribute', 'handUp', 'merge', 'dissolve', 'branch', 'buyout', 'list'];
+
 /** Once, in a game begun before characters: a face and some traits, which change nothing of what they can do (answered by creation.ts). */
 export type CharacterCommand = { c: 'chooseCharacter'; look: Look; traits: TraitId[] };
 

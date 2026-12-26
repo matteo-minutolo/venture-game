@@ -23,7 +23,7 @@ import { addPlayer } from '../../src/engine/player';
 import { deserialize, problemsInSave, SAVE_VERSION, SaveError, serialize } from '../../src/engine/save';
 import { advanceDays } from '../../src/engine/tick';
 import type { FoundedCompany, World } from '../../src/engine/types';
-import { addFounded, NO_LIFE, PLAYER, smallWorld, withFamilies, withTraitChoices } from './helpers';
+import { addFounded, NO_HOLDINGS, NO_LIFE, PLAYER, smallWorld, withFamilies, withTraitChoices } from './helpers';
 import { fingerprintOf9, playOn, workMovesOf, withoutLives } from './playOn';
 
 const folder = new URL('../fixtures/', import.meta.url);
@@ -94,8 +94,8 @@ describe(V9, () => {
     const w = deserialize(textOf(V9));
     const { pack: { params, ...pack }, version, player, ...others } = before;
     expect(version).toBe(9);
-    expect(Object.keys(w)).toEqual([...Object.keys(before), 'bonds', 'dynasty']);
-    expect(JSON.parse(JSON.stringify({ ...w, pack: null, version: null, player: null }, withoutLives))).toEqual({ ...others, pack: null, version: null, player: null, bonds: {}, dynasty: w.dynasty });
+    expect(Object.keys(w)).toEqual([...Object.keys(before), 'bonds', 'dynasty', 'holdingIds', 'nextHoldingId']);
+    expect(JSON.parse(JSON.stringify({ ...w, pack: null, version: null, player: null }, withoutLives))).toEqual({ ...others, pack: null, version: null, player: null, bonds: {}, dynasty: w.dynasty, ...NO_HOLDINGS });
     expect(w.player).toEqual({ ...player, knownTraits: {}, ...NO_LIFE });
     const { catalogue: traits, ...character } = CHARACTER_FOR_OLD_GAMES;
     expect(w.pack).toEqual({ ...pack, params: withFamilies({ ...params, founder: FOUNDER_FOR_OLD_GAMES, ...character, ...RELATIONS_FOR_OLD_GAMES }), setbacks: withTraitChoices(pack.setbacks), traits, lifeEvents: [...LIFE_EVENTS_FOR_OLD_GAMES, ...FAMILY_CARDS_FOR_OLD_GAMES] });

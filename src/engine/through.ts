@@ -12,6 +12,7 @@ export const isThrough = (cmd: Command): cmd is ThroughCommand & { via: Id } => 
  * Does it with the cash, the shares and the books of the holding, under the limits that the player has themself (`voiceOf`), and with the yes of its board for what is a large part
  * of it (`holding.boardPart`). STUB of Task H5: refused.
  */
-export function carryOutThrough(_w: World, _playerId: Id, _cmd: ThroughCommand & { via: Id }): CommandResult {
+export function carryOutThrough(w: World, playerId: Id, cmd: ThroughCommand & { via: Id }): CommandResult {
+  void [w, playerId, cmd];
   return { ok: false, error: 'notAllowed' };
 }

@@ -20,7 +20,8 @@ export function voiceOf(w: World, holderId: Id, seen = new Set<Id>()): Id | null
 }
 
 /** The shares of the company by who decides on them; its very `shares` where no holding has any. STUB of Task H4: always those. */
-export function blocOf(_w: World, c: Company): Record<Id, number> {
+export function blocOf(w: World, c: Company): Record<Id, number> {
+  void w;
   return c.shares;
 }
 

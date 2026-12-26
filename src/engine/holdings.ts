@@ -95,7 +95,8 @@ export function moneyPart(w: World, holderId: Id, companyId: Id): number {
 }
 
 /** By how much a share of the holding goes for less than what is under it, 0..1. STUB of Task H2: nothing. */
-export function discountOf(_w: World, _c: Company): number {
+export function discountOf(w: World, c: Company): number {
+  void [w, c];
   return 0;
 }
 
@@ -108,12 +109,15 @@ export function priceOfHolding(w: World, c: Company, valueOf: (c: Company) => nu
  * Points of attention that leading the holding takes from the player: of a line only the highest counts. From who is run by the game nothing: they are at the head of what is theirs
  * besides the company they lead, which alone takes nearly all there is. STUB of Task H2: those of the table, for each.
  */
-export function holdingAttention(w: World, personId: Id, _c: Company): number {
+export function holdingAttention(w: World, personId: Id, c: Company): number {
+  void c;
   return personId === w.playerId ? w.pack.params.holding.attention : 0;
 }
 
 /** Each month, after the companies that work have had theirs: what each holding costs, whom it pays, and how large it is. STUB of Task H2: nothing. */
-export function stepHoldingsMonth(_w: World): void {}
+export function stepHoldingsMonth(w: World): void {
+  void w;
+}
 
 /** Why this does not hold together; the levels are those a save may have. */
 export function checkHoldings(w: World, report: (problem: string) => void): void {

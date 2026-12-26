@@ -4,6 +4,7 @@ import { rawFittizioIt } from '../../src/datapacks/fittizio-it';
 import { addMonths } from '../../src/engine/calendar';
 import { issueShares, stake, transferShares } from '../../src/engine/captable';
 import { loadDataPack } from '../../src/engine/datapack';
+import { HOLDING_FROM } from '../../src/engine/holdingIds';
 import { checkInvariants } from '../../src/engine/invariants';
 import { aiEstimateValue } from '../../src/engine/investors';
 import { balance, transfer } from '../../src/engine/ledger';
@@ -130,9 +131,13 @@ describe('a world without a player', () => {
     // Nor is there a family where nobody plays.
     expect(w.dynasty).toBeNull();
     delete (w as Partial<World>).dynasty;
+    // Nor anything owned through others.
+    expect([w.holdingIds, w.nextHoldingId]).toEqual([[], HOLDING_FROM]);
+    delete (w as Partial<World>).holdingIds;
+    delete (w as Partial<World>).nextHoldingId;
     delete (w.pack as Partial<World['pack']>).traits;
     delete (w.pack as Partial<World['pack']>).lifeEvents;
-    for (const part of ['traits', 'creation', 'study', 'bonds', 'lifeEvents', 'dynasty', 'marriage', 'children', 'upbringing', 'placing', 'health'] as const) delete (w.pack.params as Partial<World['pack']['params']>)[part];
+    for (const part of ['traits', 'creation', 'study', 'bonds', 'lifeEvents', 'dynasty', 'marriage', 'children', 'upbringing', 'placing', 'health', 'holding'] as const) delete (w.pack.params as Partial<World['pack']['params']>)[part];
     expect(createHash('sha256').update(JSON.stringify(w, withoutLastPosts)).digest('hex')).toBe(hash);
   }, 30_000);
 });

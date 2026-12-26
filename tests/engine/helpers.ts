@@ -15,6 +15,7 @@ import { bornLook } from '../../src/engine/looks';
 import { beginWedding, endWedding } from '../../src/engine/household';
 import { kinOf } from '../../src/engine/kin';
 import { FAMILIES_FOR_OLD_GAMES, NOTES_OF_FAMILIES } from '../../src/engine/migrations/family';
+import { HOLDINGS_FOR_OLD_GAMES } from '../../src/engine/migrations/holding';
 import { bringKin } from '../../src/engine/people';
 import type { NewKin } from '../../src/engine/people';
 import { TRAIT_CHOICES_FOR_OLD_GAMES } from '../../src/engine/migrations/character';
@@ -145,6 +146,9 @@ export function asUnknown(w: World): World {
   w.persons[w.playerId!]!.repIndustry = w.pack.params.fame.initial[0];
   return w;
 }
+
+/** What a world has of holdings that has never had any. */
+export const NO_HOLDINGS = { holdingIds: [], nextHoldingId: HOLDING_FROM };
 
 /** Inserts a minimal valid company, with no shares issued, and returns it; whoever leads it, if a person already there, has the post. */
 export function mkCompany(w: World, overrides: Partial<Company> = {}): Company {
@@ -461,7 +465,7 @@ export const NO_LIFE = { lifeCards: {}, lifeLast: {}, favours: {}, lifeLoans: {}
 
 /** The parameters of an old game with those of families, as version 13 gives them (see migrations/family.ts). */
 export const withFamilies = <P extends { bonds: { weights: object; years: object } }>(params: P) => ({
-  ...params, ...FAMILIES_FOR_OLD_GAMES,
+  ...params, ...FAMILIES_FOR_OLD_GAMES, holding: HOLDINGS_FOR_OLD_GAMES,
   bonds: { ...params.bonds, weights: { ...params.bonds.weights, ...NOTES_OF_FAMILIES.weights }, years: { ...params.bonds.years, ...NOTES_OF_FAMILIES.years } },
 });
 

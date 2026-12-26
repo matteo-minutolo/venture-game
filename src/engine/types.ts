@@ -573,6 +573,8 @@ export interface Motion {
    * pending it still keeps them from trading, as it does who has stayed. Absent otherwise.
    */
   playerSaw?: true;
+  /** On what the player asked for: how many of the votes each of their traits has moved, for it above zero and against it below. Absent if none. */
+  swayed?: Record<TraitId, number>;
 }
 
 /** The count on the day a motion closed, which later trades do not change; in shares. */

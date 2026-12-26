@@ -5,6 +5,7 @@ import { issueShares, multiplyShares, transferShares } from './captable';
 import { onCompanyEvent } from './fame';
 import { isClosing, isDecidingExit, openMotion, pendingMotions } from './governance';
 import { balance, transfer } from './ledger';
+import { written } from './marks';
 import { addNews, concernsPlayer } from './news';
 import { cancelPendingOn } from './pending';
 import { onPlayerProceeds, onPlayerPurchase } from './playerBooks';
@@ -64,9 +65,9 @@ export function executeIpo(w: World, companyId: Id): void {
   for (const p of company.history) p.valuation = 0;
   recordStory(w, companyId, 'ipo');
   noteDeed(w, company.ceoId, 'listed', company);
-  onCompanyEvent(w, company, 'ipo');
+  const marks = onCompanyEvent(w, company, 'ipo');
   onSaleOrListing(w, company, null);
-  addNews(w, { kind: 'ipo', companyId, personId: null, data: { price, shares, raised } });
+  addNews(w, { kind: 'ipo', companyId, personId: null, data: { price, shares, raised, ...written(marks) } });
 }
 
 /**

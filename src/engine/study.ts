@@ -9,6 +9,8 @@ import type { CourseDef } from './characterPack';
 import { setExtra } from './columns';
 import { abilityView } from './knowledge';
 import { balance, transfer } from './ledger';
+import { written } from './marks';
+import type { TraitMark } from './marks';
 import { attentionOf, focusOf } from './roles';
 import { ABILITIES, SCHOOL_LEVELS, WORLD } from './types';
 import type { Ability, Cents, CommandResult, Day, ErrorCode, Id, Person, SchoolLevel, Study, StudyBlock, StudyCommand, World } from './types';
@@ -192,8 +194,8 @@ export function carryOutStudy(w: World, playerId: Id, cmd: StudyCommand): Comman
 }
 
 /** Tells the player how their course has ended; nobody hears of the studies of others. */
-function tell(w: World, personId: Id, end: CourseEnd): void {
-  if (personId === w.playerId) addWorkNews(w, { kind: 'courseEnded', companyId: null, personId, data: { ...end } }, true);
+function tell(w: World, personId: Id, end: CourseEnd, marks: readonly TraitMark[] = []): void {
+  if (personId === w.playerId) addWorkNews(w, { kind: 'courseEnded', companyId: null, personId, data: { ...end, ...written(marks) } }, true);
 }
 
 /** What a course is about, as the news has it: only the one of the two that it is. */
@@ -217,9 +219,10 @@ function finish(w: World, person: Person): void {
   const level = levelAfter(person, course);
   const inStars = () => (ability === null ? null : abilityView(w, id, id, ability));
   const before = inStars();
+  let marks: TraitMark[] = [];
   if (ability !== null) {
     if (mayRaise(w, person, course, w.day)) raisePotential(w, id, ability, shareOf(w, course, part));
-    learn(w, id, ability, part * course.lesson);
+    marks = learn(w, id, ability, part * course.lesson);
     if (level !== null) setExtra(person, 'schooling', { level, field: ability });
   }
   const after = inStars();
@@ -228,7 +231,7 @@ function finish(w: World, person: Person): void {
   tell(w, id, {
     courseId, ...aboutOf(study), outcome: 'finished',
     ...(before !== null && after !== null && { before: before.at, after: after.at, upTo: after.upTo }), ...(level !== null && { level }),
-  });
+  }, marks);
 }
 /** At the end of each day: the lesson of the player, if they finish today, and the news of it (`courseEnded`). */
 export function stepStudyDay(w: World): void {

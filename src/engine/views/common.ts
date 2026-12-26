@@ -5,6 +5,7 @@ import { mostToSubscribe } from '../inside';
 import type { TradesOnceLeft } from '../inside';
 import { estimate, eyesOn, growthTrend, middle } from '../knowledge';
 import { personName } from '../people';
+import { waitMarks } from '../player';
 import { lockedShares, playerEscrow, playerOf } from '../playerBooks';
 import { isCheapForFounder, proRataOf } from '../rounds';
 import { PUBLIC, WORLD } from '../types';
@@ -148,6 +149,8 @@ export function roundView(w: World, obs: Id, c: Company): RoundView | null {
 
 export function offerView(w: World, o: BuyOffer): OfferView {
   const seller = holderOf(w, o.sellerId);
+  // Offers are the player's alone.
+  const marks = waitMarks(w, w.playerId!, o);
   return {
     id: o.id,
     companyId: o.companyId,
@@ -158,6 +161,7 @@ export function offerView(w: World, o: BuyOffer): OfferView {
     shares: o.shares,
     pricePerShare: o.pricePerShare,
     decidesIso: isoFromDay(o.decidesDay),
+    ...(marks.length > 0 && { marks }),
   };
 }
 

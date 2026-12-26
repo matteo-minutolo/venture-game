@@ -66,6 +66,12 @@ function enough(w: World, what: TraitWhat): number {
   return what === 'sales' ? much / 12 : much;
 }
 
+/** Whether so much of it, for the better or the worse, is worth telling. */
+export const isWorthTelling = (what: TraitWhat, by: number): boolean => Math.abs(by) >= LEAST[what];
+
+/** Whether so much money is a lot for the player. */
+export const isMuchMoney = (w: World, cents: Cents): boolean => cents >= enough(w, 'price');
+
 /**
  * Which traits of the player make `measure` come out otherwise, and by how much: what it says, less what it would say without each. Asked of
  * the very rule that decides; it must draw nothing and change nothing.
@@ -107,7 +113,7 @@ export function count(w: World, what: TraitWhat | 'setbackCents', moved: readonl
 
 /** What of it is worth telling, the strongest first; `money` where it comes to that. */
 export function marksOf(w: World, what: TraitWhat, moved: readonly Moved[], money: (moved: Moved) => Cents | undefined = () => undefined): TraitMark[] {
-  return moved.filter(({ by }) => Math.abs(by) >= LEAST[what]).sort((a, b) => Math.abs(b.by) - Math.abs(a.by)).map((one): TraitMark => {
+  return moved.filter(({ by }) => isWorthTelling(what, by)).sort((a, b) => Math.abs(b.by) - Math.abs(a.by)).map((one): TraitMark => {
     const cents = money(one);
     const isMuch = Math.abs(one.by) >= enough(w, what) || (cents !== undefined && cents >= enough(w, 'price'));
     return { trait: one.trait, way: wayOf(one.by), what, size: isMuch ? 'much' : 'some', ...(cents !== undefined && cents > 0 && { cents }) };
@@ -118,6 +124,11 @@ export function marksOf(w: World, what: TraitWhat, moved: readonly Moved[], mone
 export function noted(w: World, what: TraitWhat, moved: readonly Moved[]): TraitMark[] {
   count(w, what, moved);
   return marksOf(w, what, moved);
+}
+
+/** Of a price: about how much money each trait has made of it, for the better or the worse. */
+export function priceMarks(w: World, moved: readonly Moved[]): TraitMark[] {
+  return marksOf(w, 'price', moved, ({ by }) => Math.round(Math.abs(by)));
 }
 
 /** Marks as an entry of the log keeps them, which has only numbers and words; nothing for none. */
@@ -144,6 +155,15 @@ export function attach(w: World, kind: NewsKind, companyId: Id, marks: readonly 
     if (entry.concernsPlayer) Object.assign(entry.data, written([...readMarks(entry), ...marks]));
     return;
   }
+}
+
+/** What an entry about a bid said of it. */
+export function marksOfBid(w: World, bidId: Id): TraitMark[] {
+  for (let i = w.news.length - 1; i >= 0; i--) {
+    const entry = w.news[i]!;
+    if (entry.kind === 'bidReceived' && entry.data.bidId === bidId) return readMarks(entry);
+  }
+  return [];
 }
 
 /** Lines of a year at most. */

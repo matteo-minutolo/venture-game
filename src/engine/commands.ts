@@ -3,6 +3,7 @@ import { acceptBid, refuseBid } from './bids';
 import { syncBoard } from './board';
 import { putInOrder, putItemOff, runForChair, stepDown } from './chair';
 import { chooseCharacter } from './creation';
+import { discoverAtOnce } from './discovery';
 import { carryOutFounding } from './founding';
 import { companiesWithAVote, isBoardVoting, refreshAttention } from './governance';
 import { carryOutJob, retakeSeat, tidyJobs } from './jobs';
@@ -50,6 +51,7 @@ export function applyCommand(w: World, cmd: Command): CommandResult {
   tidyWork(w);
   // A vote, or a sale of all the shares, leaves nothing to decide.
   refreshAttention(w);
+  discoverAtOnce(w);
   return result;
 }
 

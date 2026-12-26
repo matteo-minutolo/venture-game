@@ -1654,6 +1654,9 @@ export interface ActingView {
   taxRate: number;
   /** Why it may not have shares of that company at all; null if it may. */
   block: ErrorCode | null;
+  /** The first day on which the player may sell it shares of that company again, or have some from it, if they went the other way less than two years ago. */
+  backIn?: string;
+  backOut?: string;
 }
 
 /** What the player is shown before they found a holding. */
@@ -1698,6 +1701,8 @@ export interface GroupPreview {
   taxPutOff: Cents;
   /** As in `MotionView`: from when it could be carried out, if not on every day until the vote is over. Also where it may not be asked for today. Absent if there is nothing to say. */
   dealDay?: NonNullable<MotionView['dealDay']>;
+  /** Of `dealtLately`: the first day on which those shares may go that way. */
+  backIso?: string;
   worthBefore: Estimate;
   worthAfter: Estimate;
   /** The holdings whose others must say yes besides the player, in the order in which they are asked. `both`: two thirds of all, and more than half of those that are not who decides. */

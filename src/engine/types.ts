@@ -308,11 +308,13 @@ export type NoteKind =
   /** Of who is of a family: the other has married one of theirs, or has left them; has gone against what they wanted for their life, or helped it. */
   | 'marriedIn' | 'left' | 'wishDenied' | 'wishHelped'
   /** Of who works in a company: the other has put a relative above them who was not up to it. */
-  | 'passedOver';
+  | 'passedOver'
+  /** Of who is in a holding with the other: a deal of the other with it has cost them money. */
+  | 'ownDeal';
 
 export const NOTE_KINDS: readonly NoteKind[] = [
   'familyFriend', 'votedWith', 'votedAgainst', 'savedCompany', 'hired', 'dismissed', 'gaveShares', 'fairDeal', 'hardDeal', 'pushedOut', 'madeRich', 'lostMoney',
-  'keptWord', 'brokeWord', 'timeTogether', 'madePeace', 'event', 'marriedIn', 'left', 'wishDenied', 'wishHelped', 'passedOver',
+  'keptWord', 'brokeWord', 'timeTogether', 'madePeace', 'event', 'marriedIn', 'left', 'wishDenied', 'wishHelped', 'passedOver', 'ownDeal',
 ];
 
 /**
@@ -456,6 +458,8 @@ export interface Holding {
   lastBuyout: Day | null;
   /** By company, the last day on which shares of it came in from who decides for the holding, and that on which they went out to them; absent if none ever did. */
   dealt?: Record<Id, { in?: Day; out?: Day }>;
+  /** The last deal of those, where there were others in it: which shares, what they were counted for, and with whom. Whoever has lost by it says no to the next (R223). */
+  lastDeal?: OwnDeal;
   /** Who leads it, if they have been voted in, or kept there by a vote: they decide for it also where somebody else has more than they have (R211); absent if not. */
   votedIn?: Id;
   /** The day it was listed; absent if it is not. */
@@ -463,6 +467,9 @@ export interface Holding {
   /** The logo that who founded it has given it; absent for the automatic one. */
   logo?: SavedShape;
 }
+
+/** Shares of a company that went into a holding from who decides for it (`withId`), or out of it to them. `felt`: whoever lost by it thinks the worse of the player already. */
+export interface OwnDeal { companyId: Id; way: 'in' | 'out'; shares: number; value: Cents; day: Day; withId: Id; felt?: true }
 
 export interface Buyout { byId: Id; toId: Id; pricePerShare: Cents; openedDay: Day; until: Day }
 

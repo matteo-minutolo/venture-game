@@ -15,7 +15,7 @@ import { bornLook } from '../../src/engine/looks';
 import { beginWedding, endWedding } from '../../src/engine/household';
 import { kinOf } from '../../src/engine/kin';
 import { FAMILIES_FOR_OLD_GAMES, NOTES_OF_FAMILIES } from '../../src/engine/migrations/family';
-import { HOLDINGS_FOR_OLD_GAMES } from '../../src/engine/migrations/holding';
+import { HOLDINGS_FOR_OLD_GAMES, NOTES_OF_HOLDINGS } from '../../src/engine/migrations/holding';
 import { bringKin } from '../../src/engine/people';
 import type { NewKin } from '../../src/engine/people';
 import { TRAIT_CHOICES_FOR_OLD_GAMES } from '../../src/engine/migrations/character';
@@ -470,9 +470,15 @@ export function addCharacter(w: World): { parent: Id } {
 /** What a player has of all that before anything has happened. */
 export const NO_LIFE = { lifeCards: {}, lifeLast: {}, favours: {}, lifeLoans: {}, lifeBusy: [], courtship: null };
 
-/** The parameters of an old game with those of families, as version 13 gives them (see migrations/family.ts). */
-export const withFamilies = <P extends { bonds: { weights: object; years: object } }>(params: P) => ({
-  ...params, ...FAMILIES_FOR_OLD_GAMES, holding: HOLDINGS_FOR_OLD_GAMES,
+/** The parameters of an old game with what holdings add to them, as version 14 gives them (see migrations/holding.ts). */
+export const withHoldings = <P extends { bonds: { weights: object; years: object } }>(params: P) => ({
+  ...params, holding: HOLDINGS_FOR_OLD_GAMES,
+  bonds: { ...params.bonds, weights: { ...params.bonds.weights, ...NOTES_OF_HOLDINGS.weights }, years: { ...params.bonds.years, ...NOTES_OF_HOLDINGS.years } },
+});
+
+/** The same with those of families too, as version 13 gives them (see migrations/family.ts). */
+export const withFamilies = <P extends { bonds: { weights: object; years: object } }>(params: P) => withHoldings({
+  ...params, ...FAMILIES_FOR_OLD_GAMES,
   bonds: { ...params.bonds, weights: { ...params.bonds.weights, ...NOTES_OF_FAMILIES.weights }, years: { ...params.bonds.years, ...NOTES_OF_FAMILIES.years } },
 });
 

@@ -87,7 +87,7 @@ export function transferShares(w: World, companyId: Id, from: Id, to: Id, n: num
 
 /**
  * Makes each share of the company `ratio` shares: every holding, and every count kept
- * of its shares (the rights won in a round, what was given to executives, what its founder keeps for them). Nobody
+ * of its shares (the rights won in a round, what was given to executives, what its founder keeps for them, what a holding remembers of its last deal). Nobody
  * owns a larger or a smaller part of it.
  */
 export function multiplyShares(w: World, companyId: Id, ratio: number): void {
@@ -103,6 +103,10 @@ export function multiplyShares(w: World, companyId: Id, ratio: number): void {
   if (founded?.pool !== undefined) founded.pool *= ratio;
   for (const payer of Object.values(founded?.payers ?? {})) payer.shares *= ratio;
   if (founded?.lead?.sharesDue !== undefined) founded.lead.sharesDue *= ratio;
+  for (const id of w.holdingIds) {
+    const deal = w.companies[id]?.holding?.lastDeal;
+    if (deal?.companyId === companyId) deal.shares *= ratio;
+  }
 }
 
 /** The holder gives those shares back to the company, which has as many fewer: everybody else owns a little more of it. */

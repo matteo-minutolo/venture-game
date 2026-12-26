@@ -16,7 +16,7 @@ import { balance } from '../ledger';
 import { askingBlock, mayList } from '../partners';
 import { mayHandOver } from '../playerBooks';
 import { sharesForSale } from '../pending';
-import { chargeBlock, giveBlock, isAllTheirs, leastCapital } from '../reshape';
+import { backFrom, chargeBlock, giveBlock, isAllTheirs, leastCapital } from '../reshape';
 import { asksFrom } from '../through';
 import { HOLDING_DEEDS } from '../types';
 import type { Cents, Command, Company, Day, ErrorCode, Estimate, Holding, HoldingDeed, Id, World } from '../types';
@@ -264,6 +264,12 @@ function worthOfAll(w: World, obs: Id): Estimate {
 
 const CHANGES: readonly Command['c'][] = ['foundHolding', 'contribute', 'handUp', 'mergeHoldings', 'dissolveHolding', 'takeBranch', 'askToJoin'];
 
+/** From which day the shares of that command may go back where they came from. */
+function backIsoOf(w: World, cmd: Command): { backIso?: string } {
+  const day = cmd.c === 'contribute' ? backFrom(w, cmd.holdingId, cmd.companyId, 'in') : cmd.c === 'takeBranch' ? backFrom(w, cmd.holdingId, cmd.subId, 'out') : null;
+  return day === null ? {} : { backIso: isoFromDay(day) };
+}
+
 /** What that command would make of the group; null for whoever does not play, or if it changes none. */
 export function groupPreviewView(w: World, obs: Id, cmd: Command): GroupPreview | null {
   const state = stateOf(w, obs);
@@ -273,6 +279,7 @@ export function groupPreviewView(w: World, obs: Id, cmd: Command): GroupPreview 
   return {
     refusal: block, before: groupsView(w, obs), after: after === null ? null : groupsView(after, obs), newShares: after === null ? null : newShares, cash, fees, topUp: topUp && { ...topUp, name: companyOf(w, topUp.holdingId).name }, tax, taxPutOff,
     ...(dealDay !== null && { dealDay: { fromIso: isoOf(dealDay.day), fromIs: dealDay.dayIs, lastIso: isoOf(dealDay.lastDay), untilIso: null } }),
+    ...(block === 'dealtLately' && backIsoOf(w, cmd)),
     worthBefore, worthAfter: after === null ? worthBefore : worthOfAll(after, obs), asks: asks.map(({ holdingId, rule }) => ({ holdingId, name: companyOf(w, holdingId).name, rule })),
   };
 }

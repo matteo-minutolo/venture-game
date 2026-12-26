@@ -2,9 +2,9 @@
  * Whoever is in a holding with others: relatives who put what they have in it, investors, the market; what they want of it, and what happens when they disagree. Nothing here
  * draws from the generator of the world: whoever plays with no holdings sees nothing move.
  */
-import { blocOf, decidedBy, voiceOf } from './blocs';
+import { blocOf, byVoice, decidedBy, voiceOf, waysOf } from './blocs';
 import { controllerOf, syncBoard } from './board';
-import { opinionAtQuarter, opinionOf } from './bonds';
+import { note, opinionAtQuarter, opinionOf } from './bonds';
 import { onProceeds, onPurchase } from './books';
 import { quarterStart, yearsBetween } from './calendar';
 import { companiesOf, stake, transferShares } from './captable';
@@ -25,7 +25,7 @@ import { rejectedLately } from './proposals';
 import { FAIR_WITHIN, publicWorth } from './fairPrice';
 import { chargeBlock, newContribution, newDissolution, proposeChange, termsToday } from './reshape';
 import { hash01 } from './rng';
-import { PUBLIC, RESHAPES } from './types';
+import { PUBLIC, RESHAPES, WORLD } from './types';
 import type { Cents, CommandResult, Company, Day, ErrorCode, Holding, Id, ListBlock, Motion, PartnerCommand, Reshape, World } from './types';
 import { companyOf } from './util';
 import { marketValue } from './valuation';
@@ -137,6 +137,41 @@ export function suitsThem(w: World, c: Company, { what, companyId, otherId, shar
     default:
       return true;
   }
+}
+
+// ---- What they keep in mind of the deals of who leads it with it
+
+/** For how many years whoever has lost by such a deal says no to the next. */
+const REMEMBERED_YEARS = 5;
+
+/** Whether what went by the last deal between the holding and who decides for it is worth less today, if it came in, or more, if it went out: by the same measure, and beyond what any price may be off. */
+function wentBadly(w: World, { lastDeal }: Holding): boolean {
+  if (lastDeal === undefined || yearsBetween(lastDeal.day, w.day) >= REMEMBERED_YEARS) return false;
+  const { companyId, way, shares, value } = lastDeal, c = w.companies[companyId];
+  // One that has failed is worth nothing; of one that others have bought, or that was closed, nobody can say.
+  if (c === undefined) return way === 'in' && w.tombstones[companyId]?.fate === 'bankrupt';
+  const now = (publicWorth(w, c) * shares) / c.sharesOutstanding;
+  return way === 'in' ? now < value * (1 - FAIR_WITHIN) : now > value * (1 + FAIR_WITHIN);
+}
+
+/** Whether they had a part of the holding on that day, by themself or through others. */
+const wasThere = (w: World, c: Company, personId: Id, day: Day): boolean =>
+  (personId === PUBLIC ? [{ holderId: PUBLIC }] : waysOf(w, c, personId)).some(({ holderId }) => (w.heldSince[`${holderId}:${c.id}`] ?? c.foundedDay) <= day);
+
+/** Whether that holder has lost by the last deal of the holding with who decides for it today: they say no to another, whatever its price (R223). */
+export function lostByLast(w: World, c: Company, voterId: Id): boolean {
+  // The public judges as whoever only watches (governance.ts).
+  const holderId = voterId === WORLD ? PUBLIC : voterId;
+  const deal = c.holding?.lastDeal;
+  return deal !== undefined && deal.withId === voiceOf(w, c.id) && deal.withId !== holderId && wasThere(w, c, holderId, deal.day) && wentBadly(w, c.holding!);
+}
+
+/** Each quarter: whoever has lost by a deal of the player's with a holding of theirs thinks the worse of them, once for each deal. */
+function resent(w: World, c: HoldingCompany): void {
+  const deal = c.holding.lastDeal;
+  if (deal === undefined || deal.felt === true || deal.withId !== w.playerId || !wentBadly(w, c.holding)) return;
+  deal.felt = true;
+  for (const key in byVoice(w, c.shares)) if (w.persons[Number(key)] !== undefined && lostByLast(w, c, Number(key))) note(w, Number(key), w.playerId, 'ownDeal', c.id);
 }
 
 // ---- What they think of who leads it
@@ -378,6 +413,7 @@ const QUARREL_DAYS = 90;
 export function stepHoldingsQuarter(w: World): void {
   stepHoldingDividends(w);
   for (const c of holdingsById(w)) {
+    resent(w, c);
     askForAnother(w, c);
     const { blockedSince } = c.holding;
     if (blockedSince === null || w.day - blockedSince < QUARREL_DAYS) continue;

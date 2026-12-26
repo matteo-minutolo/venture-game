@@ -499,7 +499,7 @@ describe('dissolving one', () => {
     expect([balance(w, me), all(w, me, works[1]!)]).toEqual([50 + 100_000_00 - 1_00, 10_007]);
   });
 
-  it('what they have brought in they do not take out as a branch within a year, where others are in it', () => {
+  it('what they have brought in they do not take out as a branch within two years, where others are in it', () => {
     const { w, me, works } = owner();
     const h = found(w, [[works[0]!, 10_000]], 5_000_000_00);
     transferShares(w, h, me, mkPerson(w).id, Math.floor(all(w, me, h) * 0.3));
@@ -507,7 +507,9 @@ describe('dissolving one', () => {
     agree(w, h);
     const leave = (subId: Id): Command => ({ c: 'takeBranch', holdingId: h, subId, shares: 1_000 });
     expect(applyCommand(w, leave(works[1]!))).toEqual(refused('dealtLately'));
-    w.day += 365;
+    w.day += 729;
+    expect(applyCommand(w, leave(works[1]!))).toEqual(refused('dealtLately'));
+    w.day += 1;
     expect(applyCommand(w, leave(works[1]!))).toEqual(OK);
   });
 

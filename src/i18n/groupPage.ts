@@ -255,7 +255,7 @@ export const groupPage = {
     asks: { twoThirds: 'Devono dire di sì i soci di {name}: servono due terzi dei voti.', both: 'Devono dire di sì i soci di {name}: servono due terzi dei voti, e il sì degli altri soci oltre al tuo.' },
     asksThen: 'Se dicono di sì, si fa quel giorno alle condizioni che vedi, o quasi.',
     answersHim: 'Dipende anche da lui o da lei: se dice di no, non succede niente.',
-    cannot: 'Così non si può.',
+    cannot: 'Così non si può.', back: 'Potranno farlo dal {date}.',
     /** The refusals that can say which link it is. */
     refusals: {
       circle: '{company} possiede già una parte di {owner}, anche attraverso altre società: così {owner} finirebbe per possedere sé stessa.',

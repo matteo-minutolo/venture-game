@@ -15,7 +15,7 @@ import { foundedOf, paidBy } from './founded';
 import { isHoldingId } from './holdingIds';
 import { isHolding, throughValue } from './holdings';
 import { FAIR_WITHIN, isEvenPrice, publicWorth } from './fairPrice';
-import { answeredBefore, isAgainstLeader, suitsThem } from './partners';
+import { answeredBefore, isAgainstLeader, lostByLast, suitsThem } from './partners';
 import { isByIdea } from './ideaWorth';
 import { aiEstimateValue } from './investors';
 import { averagePersonStars, estimate, growthTrend, stars } from './knowledge';
@@ -868,6 +868,10 @@ function losesNothing(w: World, c: Company, { payload }: Judged): boolean {
   }
 }
 
+/** Whether it is a deal of the holding with who decides for it, in cash or in shares: not a change that leaves to all what they had. */
+const isOwnDeal = (w: World, c: Company, m: Judged): boolean =>
+  (m.kind === 'related' || (m.kind === 'reshape' && ['contribute', 'branch'].includes(RESHAPES[m.payload.what!] ?? ''))) && isWithWhoDecides(w, { ...m, companyId: c.id });
+
 /** What is judged of a motion: not who has voted, nor when. Nobody has asked for it if it does not say who has. */
 type Judged = Pick<Motion, 'kind' | 'payload'> & Partial<Pick<Motion, 'id' | 'proposerId' | 'asked' | 'companyId'>>;
 
@@ -965,8 +969,9 @@ export function holderFavours(w: World, c: Company, m: Judged, holderId: Id): bo
     case 'revokeIndependent':
       return fameOf(w, m.payload.personId) - fameFavour(w, c, m, holderId) < independentMinFame;
     case 'related':
-      return isFairDeal(w, { ...m, companyId: c.id });
+      return isFairDeal(w, { ...m, companyId: c.id }) && !(isOwnDeal(w, c, m) && lostByLast(w, c, holderId));
     case 'reshape':
+      if (isOwnDeal(w, c, m) && lostByLast(w, c, holderId)) return false;
       return (answeredBefore(w, { ...m, companyId: c.id }, holderId) ?? (losesNothing(w, c, m) && suitsThem(w, c, m.payload as unknown as Reshape, holderId, m.proposerId) ? 'yes' : 'no')) === 'yes';
     // Matters of a board alone: its directors have rules of their own (meetings.ts).
     case 'course':

@@ -97,18 +97,19 @@ describe('what a company valued for its idea asks for', () => {
   });
 });
 
-describe('while the money lasts six months', () => {
+describe('while the money lasts longer than that at which investors listen', () => {
+  const { askBelowMonths: below } = founderRules(withPlayer('large')).idea.rounds;
   const ask = (w: World, c: Company) => {
     const { target, price } = roundTerms(w, me(w), c);
     return applyCommand(w, { c: 'askRound', companyId: c.id, targetAmount: target[1], pricePerShare: price[1] });
   };
 
   it('it asks nobody, and says for how long', () => {
-    const { w, c } = game(6 * COSTS);
+    const { w, c } = game(below * COSTS);
     expect(powerBlock(w, me(w), c.id, 'round')).toBe('moneyLasts');
     expect(ask(w, c)).toEqual({ ok: false, error: 'moneyLasts' });
-    expect(companyView(w, me(w), c.id).roundTerms!.moneyLasts).toEqual({ months: 6, below: 6 });
-    setCash(w, c, 6 * COSTS - 1);
+    expect(companyView(w, me(w), c.id).roundTerms!.moneyLasts).toEqual({ months: below, below });
+    setCash(w, c, below * COSTS - 1);
     expect(powerBlock(w, me(w), c.id, 'round')).toBeNull();
     expect(companyView(w, me(w), c.id).roundTerms!.moneyLasts).toBeUndefined();
     expect(ask(w, c)).toEqual({ ok: true });
@@ -119,11 +120,11 @@ describe('while the money lasts six months', () => {
     c.stage = 'seed';
     c.history.forEach((month) => { Object.assign(month, { revenue: COSTS, profit: 0 }); });
     expect(powerBlock(w, me(w), c.id, 'round')).toBe('moneyLasts');
-    expect(companyView(w, me(w), c.id).roundTerms!.moneyLasts).toEqual({ months: null, below: 6 });
+    expect(companyView(w, me(w), c.id).roundTerms!.moneyLasts).toEqual({ months: null, below });
   });
 
   it('nor when who was hired leads it, or when a vote had said yes', () => {
-    const rich = game(6 * COSTS, true);
+    const rich = game(below * COSTS, true);
     expect(maybeProposeRound(rich.w, rich.c)).toBeNull();
     expect(openDecidedRound(rich.w, rich.c, 50_000_00)).toBeNull();
     const poor = game(2 * COSTS, true);

@@ -128,10 +128,11 @@ describe('a proposal for money that is needed no more', () => {
   it('is withdrawn the day after whatever other money has come, and not while it is still short', () => {
     const { w, c } = game({ hired: true });
     const motion = maybeProposeRound(w, c)!;
-    setCash(w, c, 5 * COSTS);
+    const { askBelowMonths } = founderRules(w).idea.rounds;
+    setCash(w, c, (askBelowMonths - 1) * COSTS);
     advanceDay(w);
     expect(motion.status).toBe('open');
-    setCash(w, c, 7 * COSTS);
+    setCash(w, c, (askBelowMonths + 1) * COSTS);
     advanceDay(w);
     expect(motion).toMatchObject({ status: 'void', voidWhy: 'notNeeded' });
   });

@@ -15,7 +15,7 @@ import { companiesWithAVote, isBoardVoting, refreshAttention } from './governanc
 import { carryOutJob, retakeSeat, tidyJobs } from './jobs';
 import { carryOutMandate, tidyMandates } from './mandate';
 import { refundOffer } from './pending';
-import { cancelSubscriptionTo, listForSale, offerBuyPrivate, subscribeRound, tradeOnMarket } from './player';
+import { cancelSubscriptionTo, listForSale, offerBuyPrivate, subscribeRound, themself, tradeOnMarket } from './player';
 import { playerOf } from './playerBooks';
 import { proposeCourse, proposeMotion, voteOnMotion } from './proposals';
 import { carryOutSetback, tidySetbacks } from './setbacks';
@@ -71,13 +71,13 @@ function carryOut(w: World, cmd: Command): CommandResult {
   if (isThrough(cmd)) return carryOutThrough(w, id, cmd);
   switch (cmd.c) {
     case 'subscribeRound':
-      return subscribeRound(w, id, cmd.roundId, cmd.amount, cmd.wantsSeat === true);
+      return subscribeRound(w, themself(player), cmd.roundId, cmd.amount, cmd.wantsSeat === true);
     case 'cancelSubscription':
-      return cancelSubscriptionTo(w, id, cmd.roundId);
+      return cancelSubscriptionTo(w, themself(player), cmd.roundId);
     case 'tradeListed':
-      return tradeOnMarket(w, id, cmd.companyId, cmd.side, cmd.shares);
+      return tradeOnMarket(w, themself(player), cmd.companyId, cmd.side, cmd.shares);
     case 'offerBuyPrivate':
-      return offerBuyPrivate(w, player, cmd);
+      return offerBuyPrivate(w, themself(player), cmd);
     case 'cancelOffer': {
       const offer = state.offers[cmd.offerId];
       if (offer === undefined) return refuse('notFound');
@@ -85,13 +85,13 @@ function carryOut(w: World, cmd: Command): CommandResult {
       return OK;
     }
     case 'listForSale':
-      return listForSale(w, player, cmd);
+      return listForSale(w, themself(player), cmd);
     case 'cancelListing':
       if (state.listings[cmd.listingId] === undefined) return refuse('notFound');
       delete state.listings[cmd.listingId];
       return OK;
     case 'acceptBid': {
-      const error = acceptBid(w, cmd.bidId, cmd.shares);
+      const error = acceptBid(w, themself(player), cmd.bidId, cmd.shares);
       return error === null ? OK : refuse(error);
     }
     case 'refuseBid': {

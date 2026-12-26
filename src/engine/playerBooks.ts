@@ -7,6 +7,7 @@ import { note, tiltOf } from './bonds';
 import { founderLock, foundedOf, notePaid } from './founded';
 import { returnShares, transferShares } from './captable';
 import { meet, meetThoseOf } from './careers';
+import { onProceeds } from './books';
 import { isByIdea, noteBuyer } from './ideaWorth';
 import { balance, transfer } from './ledger';
 import { addNews } from './news';
@@ -92,8 +93,10 @@ export function lockedShares(w: World, c: Company): { why: 'post' | 'founder'; s
   return given === 0 ? null : { why: 'post', shares: given, until };
 }
 
-/** Why the player may not sell or offer that many shares of a private company today, whatever its price; null if they may. */
-export function saleBlock(w: World, c: Company, shares: number): 'insufficientShares' | 'sharesLocked' | null {
+/** Why the player, or the holding whose shares they are, may not sell or offer that many shares of a private company today, whatever its price; null if they may. */
+export function saleBlock(w: World, c: Company, shares: number, sellerId: Id = w.playerId!): 'insufficientShares' | 'sharesLocked' | null {
+  // Those of a holding came with no post, and it has founded nothing.
+  if (sellerId !== w.playerId) return shares > (c.shares[sellerId] ?? 0) - sharesForSale(w, c.id, sellerId) ? 'insufficientShares' : null;
   // Shares up for sale are promised to whoever takes them at that price.
   // Nor are those of a company of theirs that they have promised to who leads it.
   const theirs = (c.shares[w.playerId!] ?? 0) - sharesForSale(w, c.id) - (foundedOf(w, c.id)?.lead?.sharesDue ?? 0);
@@ -117,7 +120,7 @@ export function giveBackShares(w: World, companyId: Id, shares: number): void {
 function withdrawListings(w: World, companyId: Id, held: number): void {
   for (const listing of Object.values(playerOf(w)!.state.listings).reverse()) {
     if (sharesForSale(w, companyId) <= held) return;
-    if (listing.companyId === companyId) cancelListing(w, listing, 'withdrawn');
+    if (listing.companyId === companyId && listing.via === undefined) cancelListing(w, listing, 'withdrawn');
   }
 }
 
@@ -279,23 +282,24 @@ export const maySellTo = (w: World, c: Company, buyerId: Id): boolean =>
 export const dealsOf = (w: World, playerId: Id, companyId: Id): number =>
   leverOf(w, playerId, 'bargain', companyId, true) + leverOf(w, playerId, 'patience', companyId, true);
 
-/** Moves private shares of the player to a buyer who has the cash, and to whom they may sell (`maySellTo`). */
+/** Moves private shares of the player, or of a holding for which they decide, to a buyer who has the cash, and to whom they may sell (`maySellTo`). */
 export function sellPrivate(
   w: World,
   companyId: Id,
   buyerId: Id,
   shares: number,
   pricePerShare: Cents,
+  sellerId: Id = w.playerId!,
 ): void {
-  const player = playerOf(w)!;
   const c = companyOf(w, companyId);
   if (!maySellTo(w, c, buyerId)) throw new Error(`the player may not sell shares of company ${companyId} to ${buyerId}`);
   const amount = shares * pricePerShare;
   noteBuyer(w, c, buyerId, amount);
   meet(w, buyerId);
-  transfer(w, buyerId, player.id, amount, 'purchase');
-  onPlayerProceeds(w, companyId, 'sale', amount, shares, buyerId);
-  transferShares(w, companyId, player.id, buyerId, shares);
+  transfer(w, buyerId, sellerId, amount, 'purchase');
+  if (sellerId === w.playerId) onPlayerProceeds(w, companyId, 'sale', amount, shares, buyerId);
+  else onProceeds(w, sellerId, companyId, 'sale', amount, shares, buyerId);
+  transferShares(w, companyId, sellerId, buyerId, shares);
   notePaid(w, companyId, buyerId, shares, amount);
 }
 

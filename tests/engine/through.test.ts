@@ -1,0 +1,281 @@
+/** Acting through a holding: the same prices, limits and news as by oneself, with its cash, its shares and its books. */
+import { describe, expect, it } from 'vitest';
+import { syncBoards } from '../../src/engine/board';
+import { booksOf } from '../../src/engine/books';
+import { issueShares, transferShares } from '../../src/engine/captable';
+import { openMotion, pendingMotions, refreshAttention } from '../../src/engine/governance';
+import { checkInvariants } from '../../src/engine/invariants';
+import { balance, transfer } from '../../src/engine/ledger';
+import { applyCommand, stepPlayerDay } from '../../src/engine/player';
+import { publicWorth, settleReshape } from '../../src/engine/reshape';
+import { hash01 } from '../../src/engine/rng';
+import { openRound } from '../../src/engine/rounds';
+import { advanceDays } from '../../src/engine/tick';
+import { ESCROW, PUBLIC, WORLD } from '../../src/engine/types';
+import type { Command, CommandResult, Id, World } from '../../src/engine/types';
+import { mkCompany, mkFund, mkHolding, mkInvestor, mkPerson, passed, smallWorld, withPlayer } from './helpers';
+
+const OK: CommandResult = { ok: true };
+const refused = (error: string) => ({ ok: false, error });
+const sound = (w: World) => expect(checkInvariants(w)).toEqual([]);
+/** What everybody finds a share worth, in the middle. */
+const fairPrice = (w: World, companyId: Id) => Math.round(publicWorth(w, w.companies[companyId]!) / w.companies[companyId]!.sharesOutstanding);
+
+/** The player's own holding, with shares of a listed company and of a private one, which `outsider` has the rest of. */
+function scene({ mine = 10_000, others = 0 } = {}) {
+  const w = withPlayer('large');
+  const me = w.playerId!;
+  transfer(w, WORLD, me, 100_000_000_00, 'seed');
+  const outsider = mkPerson(w).id;
+  transfer(w, WORLD, outsider, 10_000_000_00, 'seed');
+  const listed = mkCompany(w, { stage: 'mature', listed: true, price: 10_00, ceoId: mkPerson(w).id });
+  issueShares(w, listed.id, PUBLIC, 1_000_000);
+  issueShares(w, listed.id, outsider, 1_000);
+  const works = mkCompany(w, { stage: 'growth', revenueM: 100_000_00, ceoId: mkPerson(w).id });
+  issueShares(w, works.id, outsider, 10_000);
+  const holders: [Id, number][] = [[me, mine], ...(others > 0 ? [[mkPerson(w).id, others] as [Id, number]] : [])];
+  const h = mkHolding(w, { ceoId: me, holders, cash: 10_000_000_00 }).id;
+  return { w, me, outsider, listed: listed.id, works: works.id, h };
+}
+
+/** Two copies of a world that differ in one thing: the shares and the cash that the player has in the first, their holding has in the second. */
+function twins(base: World, h: Id): [World, World] {
+  const [alone, through] = [structuredClone(base), structuredClone(base)];
+  const me = base.playerId!;
+  for (const companyId of [...(through.holdings[me] ?? [])]) {
+    if (companyId !== h) transferShares(through, companyId, me, h, through.companies[companyId]!.shares[me]!);
+  }
+  through.player!.costBasis = {};
+  through.player!.costDay = {};
+  transfer(through, me, h, balance(through, me), 'seed');
+  for (const one of [alone, through]) {
+    syncBoards(one);
+    refreshAttention(one);
+  }
+  return [alone, through];
+}
+
+describe('the same purchase, by me or through my holding', () => {
+  it('price, limits and news are the same: only cash and books differ', () => {
+    let [done, refusedSome] = [0, 0];
+    const kinds = new Map<string, number>();
+    for (let base = 0; base < 20; base++) {
+      const w = smallWorld(900 + base, 0.02);
+      withPlayer('large', { world: w });
+      const me = w.playerId!;
+      transfer(w, WORLD, me, 20_000_000_00, 'seed');
+      advanceDays(w, 40);
+      const h = mkHolding(w, { ceoId: me, holders: [[me, 1_000]] }).id;
+      const u = (...key: number[]) => hash01(base, 46, ...key);
+      const pick = <T>(all: readonly T[], ...key: number[]): T => all[Math.floor(u(...key) * all.length)]!;
+      // Something of theirs to sell: of who has most of some companies.
+      for (const [i, id] of w.companyIds.entries()) {
+        const c = w.companies[id]!;
+        const from = Object.keys(c.shares).map(Number).find((holder) => holder !== me && c.shares[holder]! > 100);
+        if (i % 3 === 0 && from !== undefined && c.stage !== 'idea') transferShares(w, id, from, me, Math.floor(c.shares[from]! / 4));
+      }
+      const [alone0, through0] = twins(w, h);
+      for (let i = 0; i < 100; i++) {
+        const companyId = pick(w.companyIds, i, 1), c = w.companies[companyId]!;
+        const sellerId = Number(pick(Object.keys(c.shares), i, 2));
+        // To a holding of theirs they sell by other rules.
+        if (sellerId === me) continue;
+        const shares = Math.max(1, Math.floor(c.sharesOutstanding * u(i, 3) ** 3));
+        const open = w.roundIds.filter((id) => w.rounds[id]!.status === 'open');
+        const pricePerShare = Math.max(1, Math.floor(u(i, 4) * 40_00));
+        const cmd: Command = pick<Command>([
+          { c: 'tradeListed', companyId, side: 'buy', shares: Math.ceil(shares / 50) }, { c: 'tradeListed', companyId, side: 'sell', shares: Math.ceil(shares / 50) },
+          { c: 'offerBuyPrivate', companyId, sellerId, shares, pricePerShare }, { c: 'listForSale', companyId, shares, pricePerShare },
+          ...(open.length === 0 ? [] : [{ c: 'subscribeRound', roundId: pick(open, i, 5), amount: Math.floor(u(i, 6) * 500_000_00) } as Command]),
+        ], i, 7);
+        const [alone, through] = [structuredClone(alone0), structuredClone(through0)];
+        const [a, b] = [applyCommand(alone, cmd), applyCommand(through, { ...cmd, via: h } as Command)];
+        expect(b, JSON.stringify(cmd)).toEqual(a);
+        for (const one of [alone, through]) {
+          for (const offer of Object.values(one.player!.offers)) one.day = offer.decidesDay;
+          stepPlayerDay(one);
+          // Offers of work have waited too long meanwhile: nobody but the player has had these days.
+          expect(checkInvariants(one).filter((what) => !/^offer \d+: open from/.test(what))).toEqual([]);
+        }
+        const from = alone0.news.length;
+        const told = (one: World) => one.news.slice(from).map(({ id, ...news }) => (void id, news));
+        expect(told(through)).toEqual(told(alone));
+        // But for the tax, which is another for each of the two.
+        const mine = balance(alone, me) - balance(alone0, me) + alone.player!.taxPaidTotal - alone0.player!.taxPaidTotal;
+        expect(balance(through, h) - balance(through0, h) + through.companies[h]!.holding!.taxPaid).toBe(mine);
+        expect(through.companies[companyId]!.shares[h] ?? 0).toBe(alone.companies[companyId]!.shares[me] ?? 0);
+        expect(balance(through, ESCROW)).toBe(balance(alone, ESCROW));
+        // What is under the holding is no cost of the player's.
+        expect(through.player!.costBasis).toEqual(through0.player!.costBasis);
+        done += 1;
+        if (!a.ok) refusedSome += 1;
+        else kinds.set(cmd.c, (kinds.get(cmd.c) ?? 0) + 1);
+      }
+    }
+    expect(done).toBeGreaterThan(1_500);
+    expect(refusedSome).toBeGreaterThan(100);
+    for (const kind of ['tradeListed', 'offerBuyPrivate', 'listForSale', 'subscribeRound']) expect(kinds.get(kind) ?? 0, kind).toBeGreaterThan(10);
+  }, 120_000);
+});
+
+describe('who may act through one', () => {
+  it('only who decides for it, and nobody while its holders disagree', () => {
+    const { w, listed, h, outsider } = scene();
+    const buy = (via: Id): Command => ({ c: 'tradeListed', companyId: listed, side: 'buy', shares: 10, via });
+    expect(applyCommand(w, buy(h))).toEqual(OK);
+    expect(applyCommand(w, buy(listed))).toEqual(refused('notAHolding'));
+    expect(applyCommand(w, buy(123_456_789))).toEqual(refused('notFound'));
+    const theirs = mkHolding(w, { ceoId: outsider, holders: [[outsider, 60], [w.playerId!, 40]], cash: 1_000_00 }).id;
+    expect(applyCommand(w, buy(theirs))).toEqual(refused('notInCharge'));
+    w.companies[h]!.holding!.blockedSince = w.day;
+    expect(applyCommand(w, buy(h))).toEqual(refused('groupBlocked'));
+  });
+
+  it('buys nothing that would make it own itself, or be one level too many: asked before it pays', () => {
+    const { w, me, h, works, outsider } = scene();
+    transferShares(w, h, me, outsider, 1_000);
+    let top = h;
+    for (let level = 1; level < 5; level++) top = mkHolding(w, { ceoId: me, holders: [[me, 100]], owns: [[top, 0.6]], cash: 1_000_000_00 }).id;
+    const deep = mkHolding(w, { ceoId: outsider, holders: [[outsider, 100]] }).id;
+    const offer = (companyId: Id, via: Id): Command => ({ c: 'offerBuyPrivate', companyId, sellerId: outsider, shares: 10, pricePerShare: 1_00, via });
+    const before = balance(w, h);
+    expect(applyCommand(w, offer(h, h))).toEqual(refused('ownShares'));
+    expect(applyCommand(w, offer(deep, h))).toEqual(refused('tooManyLevels'));
+    expect(balance(w, h)).toBe(before);
+    expect(applyCommand(w, offer(works, h))).toEqual(OK);
+  });
+
+  it('asked again on the day the seller answers: the money comes back if it may not own it any more', () => {
+    const { w, me, h, outsider } = scene();
+    const sub = mkHolding(w, { ceoId: outsider, holders: [[outsider, 1_000]], cash: 100_000_00 }).id;
+    expect(applyCommand(w, { c: 'offerBuyPrivate', companyId: sub, sellerId: outsider, shares: 100, pricePerShare: 10_000_00, via: h })).toEqual(OK);
+    transferShares(w, h, me, sub, 100);
+    w.day = Object.values(w.player!.offers)[0]!.decidesDay;
+    stepPlayerDay(w);
+    expect(w.companies[sub]!.shares[h]).toBeUndefined();
+    expect([balance(w, h), balance(w, ESCROW)]).toEqual([10_000_000_00, 0]);
+    sound(w);
+  });
+
+  it('what it has offered is called off when they decide for it no more', () => {
+    const { w, me, h, works, outsider } = scene();
+    expect(applyCommand(w, { c: 'offerBuyPrivate', companyId: works, sellerId: outsider, shares: 100, pricePerShare: 100_00, via: h })).toEqual(OK);
+    transferShares(w, h, me, outsider, 6_000);
+    w.day = Object.values(w.player!.offers)[0]!.decidesDay;
+    stepPlayerDay(w);
+    expect([w.companies[works]!.shares[h] ?? 0, balance(w, h)]).toEqual([0, 10_000_000_00]);
+  });
+});
+
+describe('limits are those of the person, however many holdings they have', () => {
+  it('the shares of a listed company traded in a day are counted together', () => {
+    const { w, me, h, listed } = scene();
+    const second = mkHolding(w, { ceoId: me, holders: [[me, 100]], cash: 10_000_000_00 }).id;
+    const cap = Math.floor(w.pack.params.listedDailyVolumeCap * w.companies[listed]!.sharesOutstanding);
+    const buy = (shares: number, via?: Id): Command => ({ c: 'tradeListed', companyId: listed, side: 'buy', shares, ...(via !== undefined && { via }) });
+    expect(applyCommand(w, buy(cap - 10, h))).toEqual(OK);
+    expect(applyCommand(w, buy(11, second))).toEqual(refused('volumeCap'));
+    expect(applyCommand(w, buy(5, second))).toEqual(OK);
+    expect(applyCommand(w, buy(6))).toEqual(refused('volumeCap'));
+    expect(applyCommand(w, buy(5))).toEqual(OK);
+  });
+
+  it('shares for sale are those of who has them: the same may not be promised twice, nor one for the other', () => {
+    const { w, me, h, works, outsider } = scene();
+    transferShares(w, works, outsider, h, 100);
+    transferShares(w, works, outsider, me, 50);
+    const sell = (shares: number, via?: Id): Command => ({ c: 'listForSale', companyId: works, shares, pricePerShare: 1_00, ...(via !== undefined && { via }) });
+    expect(applyCommand(w, sell(60, h))).toEqual(OK);
+    expect(applyCommand(w, sell(41, h))).toEqual(refused('insufficientShares'));
+    expect(applyCommand(w, sell(50))).toEqual(OK);
+    expect(applyCommand(w, sell(1))).toEqual(refused('insufficientShares'));
+    sound(w);
+  });
+
+  it('what a holding has put up for sale goes for its cash, and leaves the player theirs', () => {
+    const { w, me, h, works, outsider } = scene();
+    const fund = mkFund(w, { kind: 'pe' }).id;
+    transfer(w, WORLD, fund, 1_000_000_000_00, 'seed');
+    mkInvestor(w, fund, { ticketMax: 1_000_000_000_00 });
+    transferShares(w, works, outsider, h, 1_000);
+    expect(applyCommand(w, { c: 'listForSale', companyId: works, shares: 1_000, pricePerShare: 1, via: h })).toEqual(OK);
+    const [mine, its] = [balance(w, me), balance(w, h)];
+    for (let day = 0; day < 8; day++) {
+      w.day += 1;
+      stepPlayerDay(w);
+    }
+    expect([balance(w, me), balance(w, h), w.companies[works]!.shares[fund]]).toEqual([mine, its + 1_000, 1_000]);
+    sound(w);
+  });
+});
+
+describe('a holding with others in it', () => {
+  it('asks them before a purchase beyond a fifth of what there is under it, and not below', () => {
+    const { w, h, listed } = scene({ mine: 6_000, others: 4_000 });
+    // A fifth of ten million euro, at ten euro each: more than a day of the market would give, so the cap is lifted.
+    w.pack.params.listedDailyVolumeCap = 1;
+    const buy = (shares: number): Command => ({ c: 'tradeListed', companyId: listed, side: 'buy', shares, via: h });
+    expect(applyCommand(w, buy(190_000))).toEqual(OK);
+    expect(w.companies[listed]!.shares[h]).toBe(190_000);
+    expect(pendingMotions(w, h)).toEqual([]);
+    expect(applyCommand(w, buy(210_000))).toEqual(OK);
+    // Nothing is bought until they have said yes.
+    expect(w.companies[listed]!.shares[h]).toBe(190_000);
+    const [motion] = pendingMotions(w, h);
+    expect(motion).toMatchObject({ kind: 'related', payload: { companyId: listed, fromId: PUBLIC, toId: h, shares: 210_000, pricePerShare: 10_00 } });
+    expect(applyCommand(w, buy(220_000))).toEqual(refused('alreadyOpen'));
+    settleReshape(w, passed(w, motion!));
+    expect(w.companies[listed]!.shares[h]).toBe(400_000);
+    sound(w);
+  });
+
+  it('does nothing if on the day the market asks much more than they agreed to, or the money is no longer there', () => {
+    for (const spoil of ['price', 'cash'] as const) {
+      const { w, h, listed } = scene({ mine: 6_000, others: 4_000 });
+      w.pack.params.listedDailyVolumeCap = 1;
+      expect(applyCommand(w, { c: 'tradeListed', companyId: listed, side: 'buy', shares: 300_000, via: h })).toEqual(OK);
+      const [motion] = pendingMotions(w, h);
+      if (spoil === 'price') w.companies[listed]!.price = 11_00;
+      else transfer(w, h, WORLD, 9_000_000_00, 'costs');
+      const before = balance(w, h);
+      settleReshape(w, passed(w, motion!));
+      expect([motion!.status, motion!.voidWhy, w.companies[listed]!.shares[h] ?? 0, balance(w, h)]).toEqual(['void', 'termsChanged', 0, before]);
+      sound(w);
+    }
+  });
+
+  it('asks them for any deal with who decides, at a price that everybody finds fair; who is alone in it asks nobody', () => {
+    const { w, me, h, works, outsider } = scene({ mine: 6_000, others: 4_000 });
+    transferShares(w, works, outsider, me, 1_000);
+    const fair = fairPrice(w, works);
+    const sell = (pricePerShare: number, via = h): Command => ({ c: 'offerBuyPrivate', companyId: works, sellerId: me, shares: 10, pricePerShare, via });
+    expect(applyCommand(w, sell(fair * 100))).toEqual(refused('unfairPrice'));
+    expect(applyCommand(w, sell(fair))).toEqual(OK);
+    expect(pendingMotions(w, h)[0]).toMatchObject({ kind: 'related', payload: { companyId: works, fromId: me, toId: h, shares: 10, pricePerShare: fair } });
+    expect(w.companies[works]!.shares[h] ?? 0).toBe(0);
+    const alone = mkHolding(w, { ceoId: me, holders: [[me, 100]], cash: 1_000_000_00 }).id;
+    const [mine, its] = [balance(w, me), balance(w, alone)];
+    expect(applyCommand(w, sell(fair, alone))).toEqual(OK);
+    expect([w.companies[works]!.shares[alone], balance(w, alone)]).toEqual([10, its - 10 * fair]);
+    // Sold, and so taxed.
+    expect(balance(w, me)).toBe(mine + 10 * fair - Math.round(10 * fair * w.pack.params.taxRate));
+    sound(w);
+  });
+});
+
+describe('its votes and its shares in rounds', () => {
+  it('votes with what it has, and may subscribe up to its part', () => {
+    const { w, me, h, works, outsider } = scene();
+    transferShares(w, works, outsider, h, 3_000);
+    const motion = openMotion(w, works, 'seekSale', outsider);
+    expect(applyCommand(w, { c: 'castVote', motionId: motion.id, vote: 'no', via: h })).toEqual(OK);
+    expect(Object.values(motion.votes)).toEqual(['no']);
+    const round = openRound(w, works, 1_000_000_00, 100_00);
+    expect(applyCommand(w, { c: 'subscribeRound', roundId: round.id, amount: 50_000_00, via: h })).toEqual(OK);
+    expect([round.commitments[h], balance(w, h)]).toEqual([50_000_00, 9_950_000_00]);
+    expect(applyCommand(w, { c: 'cancelSubscription', roundId: round.id })).toEqual(refused('notFound'));
+    expect(applyCommand(w, { c: 'cancelSubscription', roundId: round.id, via: h })).toEqual(OK);
+    expect(balance(w, h)).toBe(10_000_000_00);
+    expect(booksOf(w, me)).toBe(w.player);
+  });
+});

@@ -34,10 +34,10 @@ export function cancelOffer(w: World, offer: BuyOffer, reason: CancelReason): vo
   report(w, offer.companyId, { what: 'offer', reason, amount });
 }
 
-/** Shares of the company the player has put up for sale. */
-export function sharesForSale(w: World, companyId: Id): number {
+/** Shares of the company that the player has put up for sale, or a holding for which they decide: of those of the one, nothing of the other's. */
+export function sharesForSale(w: World, companyId: Id, holderId: Id | null = w.playerId): number {
   return Object.values(w.player?.listings ?? {})
-    .filter((l) => l.companyId === companyId)
+    .filter((l) => l.companyId === companyId && (l.via ?? w.playerId) === holderId)
     .reduce((sum, l) => sum + l.shares, 0);
 }
 

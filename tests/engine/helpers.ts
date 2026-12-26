@@ -5,7 +5,7 @@ import { syncBoard } from '../../src/engine/board';
 import { holdersOf, issueShares, transferShares } from '../../src/engine/captable';
 import { loadDataPack } from '../../src/engine/datapack';
 import type { DataPack, SetbackDef } from '../../src/engine/datapack';
-import { stepMotionsDay } from '../../src/engine/governance';
+import { refreshAttention, stepMotionsDay } from '../../src/engine/governance';
 import { HOLDING_FROM } from '../../src/engine/holdingIds';
 import { initialMarkets } from '../../src/engine/macro';
 import { salaryFor } from '../../src/engine/pay';
@@ -576,4 +576,13 @@ export function addGroups(w: World): { line: Id[]; halved: Id; small: Id; listed
     lowest = mkHolding(w, { ceoId: a, holders, owns: [...top, ...under(1, 0.5)], cash: 80_000_00 }).id;
   }
   return { line, halved: halved.id, small: small.id, listed: listed.id, all: [...w.holdingIds] };
+}
+
+/** The holders of the company have said yes to the motion, however each of them would have voted: it is no more among those that wait, and is to be carried out. */
+export function passed(w: World, motion: Motion): Motion {
+  const c = w.companies[motion.companyId]!;
+  Object.assign(motion, { status: 'passed', reported: true });
+  c.pendingMotionIds = c.pendingMotionIds.filter((id) => id !== motion.id);
+  refreshAttention(w);
+  return motion;
 }

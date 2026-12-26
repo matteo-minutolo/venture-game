@@ -4,7 +4,10 @@
  * issued and what was not spent is given back.
  */
 import { monthsOfCash } from './founding';
+import { voiceOf } from './blocs';
 import { issueShares } from './captable';
+import { isHoldingId } from './holdingIds';
+import { mayOwn } from './holdings';
 import { BURN_MONTHS, monthlyBurn, wantedStaff } from './financials';
 import { isClosing, isDecidingExit, openMotion, pendingMotions, voidLapsed } from './governance';
 import { sectorById } from './datapack';
@@ -28,7 +31,7 @@ import { isInOwnHands } from './success';
 import { isSeenRaising, mayBeTold } from './proposals';
 import { isPlayersCare } from './red';
 import { ESCROW } from './types';
-import type { Cents, Company, Day, Id, Motion, NotOpened, Round, World } from './types';
+import type { Cents, Company, Day, Id, Motion, NotOpened, OwnBlock, Round, World } from './types';
 import { companyOf, insertAscending, mulDiv } from './util';
 import { annualProfit, teamPayM, trueValuation } from './valuation';
 
@@ -378,11 +381,11 @@ function reportRound(
 
 /**
  * Tells the player what became of the money they put in the round: the shares
- * won, what they cost and what came back. Nothing for whoever did not subscribe.
+ * won, what they cost and what came back; the same for a holding of theirs. Nothing for whoever is not theirs.
  */
-function reportAllotment(w: World, round: Round, shares: number): void {
-  const amount = w.playerId === null ? undefined : round.commitments[w.playerId];
-  if (amount === undefined) return;
+function reportAllotment(w: World, round: Round, shares: number, holderId: Id): void {
+  const amount = round.commitments[holderId];
+  if (amount === undefined || w.playerId === null || (holderId !== w.playerId && (!isHoldingId(holderId) || voiceOf(w, holderId) !== w.playerId))) return;
   const paid = shares * round.pricePerShare;
   const { id: roundId, companyId, label, status } = round;
   const data = { roundId, label, outcome: status, shares, paid, refunded: amount - paid };
@@ -409,26 +412,30 @@ export function isCheapForFounder(w: World, round: Round, holderId: Id): boolean
   return round.pricePerShare * companyOf(w, round.companyId).sharesOutstanding < aiEstimateValue(w, playerId, round.companyId);
 }
 
+type CommitBlock = 'belowMinTicket' | 'insufficientCash' | 'roundClosed' | 'notAllowed' | 'cheapForFounder' | OwnBlock;
+
 /**
- * Puts cash in escrow for the round, in place of any earlier commitment by the same holder.
+ * Why the holder may not put that much in the round today, in place of what they have there; null if they may.
  * Shareholders may go below the minimum ticket as long as they stay within their pro-rata.
  */
-export function commit(
-  w: World,
-  roundId: Id,
-  holderId: Id,
-  amount: Cents,
-): 'ok' | 'belowMinTicket' | 'insufficientCash' | 'roundClosed' | 'notAllowed' | 'cheapForFounder' {
+export function commitBlock(w: World, roundId: Id, holderId: Id, amount: Cents): CommitBlock | null {
   const round = roundOf(w, roundId);
   if (!Number.isSafeInteger(amount)) throw new RangeError(`commit: invalid amount ${amount}`);
   if (round.status !== 'open') return 'roundClosed';
+  const block = mayOwn(w, holderId, round.companyId);
+  if (block !== null) return block;
   // Their relatives and their companies do not pay the player's idea more than it is worth; the player may, with money of their own.
   if (holderId !== w.playerId && isByIdea(w, companyOf(w, round.companyId)) && isInOwnHands(w, w.playerId!, holderId)) return 'notAllowed';
   if (amount > proRataOf(w, round, holderId) && isCheapForFounder(w, round, holderId)) return 'cheapForFounder';
-  if (amount < round.minTicket && !withinProRata(w, round, holderId, amount)) {
-    return 'belowMinTicket';
-  }
-  if (amount > balance(w, holderId) + (round.commitments[holderId] ?? 0)) return 'insufficientCash';
+  if (amount < round.minTicket && !withinProRata(w, round, holderId, amount)) return 'belowMinTicket';
+  return amount > balance(w, holderId) + (round.commitments[holderId] ?? 0) ? 'insufficientCash' : null;
+}
+
+/** Puts cash in escrow for the round, in place of any earlier commitment by the same holder. Anything but 'ok' changes nothing. */
+export function commit(w: World, roundId: Id, holderId: Id, amount: Cents): 'ok' | CommitBlock {
+  const block = commitBlock(w, roundId, holderId, amount);
+  if (block !== null) return block;
+  const round = roundOf(w, roundId);
   withdraw(w, roundId, holderId);
   transfer(w, holderId, ESCROW, amount, 'investment');
   round.commitments[holderId] = amount;
@@ -522,6 +529,8 @@ export interface SeatWon {
  */
 function closeRound(w: World, round: Round): SeatWon | null {
   const company = companyOf(w, round.companyId);
+  // Whoever has come not to be allowed to own it since has their money back, before anybody pays (R205).
+  if (w.holdingIds.length > 0) for (const id of Object.keys(round.commitments).map(Number)) if (mayOwn(w, id, company.id) !== null) withdraw(w, round.id, id);
   const results = filledEnough(w, round) ? allocate(company, round) : [];
   // Commitments may all be smaller than the price of one share.
   if (!results.some((r) => r.won > 0)) {
@@ -529,7 +538,7 @@ function closeRound(w: World, round: Round): SeatWon | null {
     company.lastFailedRoundDay = w.day;
     recordStory(w, company.id, 'roundFailed', { label: round.label });
     reportRound(w, company, round, 'roundFailed');
-    reportAllotment(w, round, 0);
+    for (const id in round.commitments) reportAllotment(w, round, 0, Number(id));
     return null;
   }
   for (const { holderId, amount, won } of results) {
@@ -549,7 +558,7 @@ function closeRound(w: World, round: Round): SeatWon | null {
   company.roundsClosed += 1;
   recordStory(w, company.id, 'round', { label: round.label });
   reportRound(w, company, round, 'roundClosed');
-  reportAllotment(w, round, results.find((r) => r.holderId === w.playerId)?.won ?? 0);
+  for (const { holderId, won } of results) reportAllotment(w, round, won, holderId);
   if (!round.seatOffered || round.seatRequests.length === 0) return null;
   // By ascending holder: the first with the most leads.
   let lead = results[0]!;

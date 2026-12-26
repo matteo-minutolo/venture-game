@@ -20,6 +20,8 @@ export const holdingBlocks: Record<HoldingBlock, string> = {
   paidLately: 'Questa holding ha già pagato un dividendo da poco.',
   namedLately: 'Qui un prezzo è già stato fatto da poco: devi aspettare.',
   nobodyElse: 'In questa holding non c’è nessun altro.',
+  unfairPrice: 'Fra te e la tua holding il prezzo deve stare dentro la stima che tutti possono fare.',
+  hasPrivate: 'Questa holding è in borsa: le quote di un’azienda non quotata non possono finire ai suoi azionisti.',
 };
 
 export const holdingTags: Record<HoldingNews, string> = {
@@ -38,6 +40,6 @@ export const holdingNews: Record<HoldingNews, { plain: string }> = {
 
 /** A change of a group, as what is voted on. */
 export const reshapes: Record<ReshapeWhat, string> = {
-  contribute: 'mettere {target} sotto {to}', handUp: 'dare ai soci le quote di {target}', merge: 'unire questa holding a {to}', dissolve: 'sciogliere questa holding',
+  contribute: 'mettere {target} sotto {to}', handUp: 'dare ai soci le quote di {target}', merge: 'unire {target} a {to}', dissolve: 'sciogliere questa holding',
   branch: 'lasciare a un socio {target} in cambio delle sue quote',
 };

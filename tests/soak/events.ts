@@ -17,6 +17,8 @@ export interface Raid {
   kinds: EventKind[];
   /** Days between the event and the first attempt to sell. */
   patience: number;
+  /** Told each time a vote is asked for. */
+  onAsked?: (kind: EventKind) => void;
   /** Told each time what they wanted has been voted. */
   onDone?: (kind: EventKind) => void;
   /**
@@ -130,7 +132,7 @@ interface Plan {
  * is over, or if it never happens; then buys, going on with what is begun, among
  * the companies for which one of the events would be worth causing.
  */
-export const eventRaider = ({ kinds, patience, onDone = () => {}, board }: Raid) => () => {
+export const eventRaider = ({ kinds, patience, onAsked = () => {}, onDone = () => {}, board }: Raid) => () => {
   const plans: Record<Id, Plan> = {};
   /** The last entry of the log already read. */
   let read = 0;
@@ -198,7 +200,7 @@ export const eventRaider = ({ kinds, patience, onDone = () => {}, board }: Raid)
         if (plan.kind !== 'course') {
           // Who sits on the board also says whom they want in their place.
           const personId = plan.kind === 'replaceCeo' ? bestSuccessor(w, me, companyId) : undefined;
-          applyCommand(w, { c: 'proposeMotion', companyId, kind: plan.kind, ...(personId !== undefined && { personId }) });
+          if (applyCommand(w, { c: 'proposeMotion', companyId, kind: plan.kind, ...(personId !== undefined && { personId }) }).ok) onAsked(plan.kind);
         } else {
           // Away from the course it holds: towards profit if it spends to grow, towards growth otherwise.
           const now = companyView(w, me, companyId).governance?.course;

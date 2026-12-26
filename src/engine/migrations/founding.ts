@@ -22,7 +22,7 @@ export const FOUNDER_FOR_OLD_GAMES = {
     worth: [0.15, 0.4, 0.8, 1.6, 3], premiumOn: 5000000,
     askersPerYear: [0, 0, 0.8, 3, 6], askersGrown: 20, askerMost: 1500000, takeMost: 1.5, offerBelow: [0.02, 0.15],
     fadeCurve: 40,
-    rounds: { chance: [0, 0.15, 0.55, 0.7, 0.8], months: [0, 4, 14, 14, 14], partMost: [0.2, 0.2, 0.2, 0.25, 0.25], askBelowMonths: 9 },
+    rounds: { chance: [0, 0.15, 0.55, 0.7, 0.8], months: [0, 4, 14, 14, 14], partMost: [0.2, 0.2, 0.2, 0.2, 0.2], askBelowMonths: 9 },
   },
 };
 

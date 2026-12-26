@@ -42,7 +42,7 @@ describe('the card of a person', () => {
     expect(story.textContent).toContain('Diventa amministratore delegato di Corsanti Tessuti');
     expect(story.textContent).toContain('Lascia l’incarico in Corsanti Tessuti');
     // What is not told is said.
-    expect(story.textContent).toContain('Qui si leggono solo gli incarichi da amministratore delegato e da dirigente');
+    expect(story.textContent).toContain('Qui si leggono le aziende fondate, quelle portate in borsa e gli incarichi');
     expect(story.textContent).toContain('Vede fallire un’azienda di cui non resta il nome');
     expect(within(story).queryByRole('link', { name: 'Filatura Ollona' })).toBeNull();
     expect(within(story).getByRole('link', { name: 'Lanificio Brenta' }).getAttribute('href')).toBe('#/azienda/30');

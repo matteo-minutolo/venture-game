@@ -5,13 +5,15 @@ import type { LifeKind } from '../engine/viewTypes';
 const life: Record<LifeKind, string> = {
   born: 'Nasce',
   ceo: 'Diventa amministratore delegato di {name}',
+  led: 'Guida un’azienda per la prima volta',
   chair: 'Assume la presidenza di {name}',
   director: 'Entra nel consiglio di {name}',
   exec: 'Entra fra i dirigenti di {name}',
   founded: 'Fonda {name}',
   left: 'Lascia l’incarico in {name}',
   leftSeat: 'Lascia il consiglio di {name}',
-  listed: '{name} entra in borsa',
+  listed: 'Porta in borsa {name}',
+  soldOut: 'Vende le ultime quote di {name}',
   sold: 'Vende le prime quote di {name}',
   bought: 'Compra le prime quote di {name}',
   takenOver: '{name} viene venduta',
@@ -24,6 +26,7 @@ const life: Record<LifeKind, string> = {
 const myLife: Record<LifeKind, string> = {
   born: 'Nasci',
   ceo: 'Diventi amministratore delegato di {name}',
+  led: 'Guidi un’azienda per la prima volta',
   chair: 'Assumi la presidenza di {name}',
   director: 'Entri nel consiglio di {name}',
   exec: 'Entri fra i dirigenti di {name}',
@@ -31,6 +34,7 @@ const myLife: Record<LifeKind, string> = {
   left: 'Lasci l’incarico in {name}',
   leftSeat: 'Lasci il consiglio di {name}',
   listed: '{name} entra in borsa',
+  soldOut: 'Vendi le ultime quote di {name}',
   sold: 'Vendi le prime quote di {name}',
   bought: 'Compri le prime quote di {name}',
   takenOver: '{name} viene venduta',
@@ -117,8 +121,8 @@ export const personCard = {
   /** A company of which not even the name is left. */
   forgotten: 'un’azienda di cui non resta il nome',
   /** What is told of the others, and what is not. */
-  lifeHelp: 'Qui si leggono solo gli incarichi da amministratore delegato e da dirigente, nelle aziende importanti o in quelle dove hai avuto quote.',
-  lifeUnknown: 'Non c’è altro da raccontare: qui si leggono solo gli incarichi da amministratore delegato e da dirigente, nelle aziende importanti o in quelle dove hai avuto quote.',
+  lifeHelp: 'Qui si leggono le aziende fondate, quelle portate in borsa e gli incarichi da amministratore delegato, da presidente e da dirigente: solo nelle aziende importanti o in quelle dove hai avuto quote.',
+  lifeUnknown: 'Non c’è altro da raccontare: qui si leggono le aziende fondate, quelle portate in borsa e gli incarichi più alti, solo nelle aziende importanti o in quelle dove hai avuto quote.',
   /** Of who has the name of a real person. */
   toldFrom: 'Prima del {year} il gioco non racconta niente.',
   earlier: 'Mostra i {n} fatti di prima',

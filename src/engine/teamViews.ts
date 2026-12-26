@@ -236,10 +236,11 @@ export function personFacts(w: World, obs: Id, personId: Id): Omit<PersonView, '
     pastRoles: mostImportant(eachOnce(past?.posts ?? w.careers[personId] ?? []))
       .filter(({ to }) => began === null || to >= began)
       .sort((a, b) => b.to - a.to || b.from - a.from || a.companyId - b.companyId)
-      .map(({ companyId, companyName, kind, area, from, to }) => ({
+      .map(({ companyId, companyName, kind, area, from, to, chairSince }) => ({
         companyId: w.companies[companyId] === undefined && w.tombstones[companyId] === undefined ? null : companyId,
-        companyName, kind, area, // Of a Chair the post says the day they took their seat, not that of their election.
-        fromIso: kind === 'chair' ? null : isoFor(w, person, from), toIso: isoFromDay(to),
+        companyName, kind, area,
+        // Of a Chair the post begins when they took their seat; the day of their election may not have been written down.
+        fromIso: kind !== 'chair' ? isoFor(w, person, from) : chairSince === undefined ? null : isoFor(w, person, chairSince), toIso: isoFromDay(to),
       })),
   };
 }

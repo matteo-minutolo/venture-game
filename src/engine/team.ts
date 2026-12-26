@@ -537,7 +537,8 @@ function couldLeadHolding(w: World, c: Company): Id[] {
   const chairs = [c.board?.chairId ?? null, chairCandidate(w, c, [c.ceoId])];
   const holders = Object.keys(by).map(Number).sort((a, b) => by[b]! - by[a]! || a - b);
   const all = [controller, ...chairs, ...(c.board?.seats ?? []).map((seat) => seat.personId), ...holders];
-  return [...new Set(all.filter((id) => id !== null))].filter((id) => couldHead(w, c, id));
+  // The player comes to lead only what is theirs: nobody puts them at the head of the rest unasked.
+  return [...new Set(all.filter((id) => id !== null))].filter((id) => couldHead(w, c, id) && (id !== w.playerId || id === controller));
 }
 
 /** Among the draws of groups, that of who comes to lead a holding that has nobody. */

@@ -451,6 +451,16 @@ describe('who leads a holding', () => {
     expect(checkInvariants(w)).toEqual([]);
   });
 
+  it('never the player unasked, if they have not more than half', () => {
+    const { w, line } = tower(1, 45);
+    const h = w.companies[line[0]!]!;
+    const other = Object.keys(h.shares).map(Number).find((id) => id !== me(w))!;
+    issueShares(w, h.id, mkPerson(w).id, 30);
+    appointCeo(w, h, other, 'resigned');
+    appointCeo(w, h, null, 'resigned');
+    expect([me(w), other]).not.toContain(h.ceoId);
+  });
+
   it('its board sees to its chair and to a vacant seat each quarter', () => {
     const { w, line } = tower(1);
     const h = w.companies[line[0]!]!;

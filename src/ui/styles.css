@@ -363,10 +363,6 @@ button:disabled {
   gap: 16px;
 }
 
-.fields.person {
-  grid-template-columns: 1fr 1fr auto 72px;
-}
-
 .fields.world {
   grid-template-columns: 1fr 1fr;
   margin-top: 20px;
@@ -389,80 +385,6 @@ button:disabled {
 
 .fields .help {
   margin-bottom: 0;
-}
-
-.starts {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 12px;
-  margin: 20px 0 0;
-  padding: 0;
-  border: 0;
-}
-
-.starts legend {
-  margin-bottom: 6px;
-  padding: 0;
-}
-
-.opening .start {
-  position: relative;
-  margin: 0;
-  padding: 12px 14px;
-  background: var(--panel);
-  border: 1px solid var(--line-strong);
-  border-radius: 2px;
-  cursor: pointer;
-}
-
-.opening .start:hover {
-  background: var(--raised);
-}
-
-.opening .start.chosen {
-  background: var(--brass-dim);
-  border-color: var(--brass);
-}
-
-.start:has(:focus-visible) {
-  outline: 2px solid var(--brass);
-  outline-offset: 2px;
-}
-
-.start input {
-  position: absolute;
-  opacity: 0;
-}
-
-.start-head,
-.start-line {
-  display: flex;
-  justify-content: space-between;
-  gap: 8px;
-}
-
-.start-line {
-  color: var(--ink-soft);
-}
-
-.start-line .num {
-  color: var(--ink);
-}
-
-.start-cash {
-  display: block;
-  margin: 4px 0 8px;
-  font: 24px/1.2 var(--serif);
-  font-variant-numeric: lining-nums tabular-nums;
-}
-
-.difficulty-modest { color: var(--bad); }
-.difficulty-medium { color: var(--brass); }
-.difficulty-large { color: var(--good); }
-
-.observe-help {
-  max-width: 60ch;
-  color: var(--ink-soft);
 }
 
 .opening-foot {

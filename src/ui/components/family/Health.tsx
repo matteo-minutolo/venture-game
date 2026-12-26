@@ -25,6 +25,8 @@ export function Health({ person, conditions, isMine, say }: { person: LifePerson
           {care !== null && (
             <ul className="family-options three" aria-label={t.care}>
               {CARES.map((level) => {
+                // Promised only where it is so: the player heals whatever the care, and of the last stretch nobody does.
+                const helps = !isMine && condition === 'serious';
                 const cost = care.costsM[level], isNow = care.level === level, words = { name: nameOf(person), care: t.cares[level].toLocaleLowerCase('it') };
                 return (
                   <li key={level} className={isNow ? 'family-now' : undefined}>
@@ -34,7 +36,7 @@ export function Health({ person, conditions, isMine, say }: { person: LifePerson
                       <ProposalButton
                         label={familyPage.pick} name={fill(t.choose, { care: t.cares[level] })} className="control small" onDone={say}
                         proposal={{
-                          title: t.care, text: fill(isMine ? t.careTextMine : t.careText, words), note: t.careNote, facts: [{ label: familyPage.cost, value: priceOf(cost) }],
+                          title: t.care, text: fill(isMine ? t.careTextMine : t.careText, words), ...(helps && { note: t.careNote }), facts: [{ label: familyPage.cost, value: priceOf(cost) }],
                           command: { c: 'chooseCare', personId: person.id, care: level, costM: cost }, quiet: true, done: t.careDone,
                         }}
                       />

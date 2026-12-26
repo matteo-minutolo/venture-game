@@ -80,6 +80,7 @@ const NEWS_KEYS: Record<NewsKind, { open: string[]; money: string[] }> = {
   cameOfAge: { open: [], money: [] },
   healthChanged: { open: ['condition', 'how', 'mine'], money: [] },
   relativeDied: { open: ['relation', 'age'], money: [] },
+  studiesOver: { open: [], money: [] },
   playerYear: { open: ['year', 'net', 'tax', 'bought', 'sold', 'forced'], money: [] },
 };
 

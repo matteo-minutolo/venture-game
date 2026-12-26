@@ -144,6 +144,7 @@ function benchGroups(): void {
 
 benchFullScale();
 benchGroups();
+for (const [scale, groups, variants, turns] of [[8, 30, [0, 3, 4, 5], 4], [8, 150, [0, 3, 5], 3], [25, 30, [0, 5], 3]] as const) console.log(`\nScale ${scale}, ${groups} groups\n${tell(measureGroups(scale, groups, 4, variants, turns))}`);
 benchAged();
 benchLargeScale();
 console.log(failures.length === 0 ? '\nAll targets met.' : `\n${failures.length} missed: ${failures.join('; ')}`);

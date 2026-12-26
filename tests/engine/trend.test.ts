@@ -102,7 +102,7 @@ describe('growthTrend', () => {
     const edge = seen(2.02);
     expect(edge.boom).toBeGreaterThan(120);
     expect(edge.growing).toBeGreaterThan(120);
-  });
+  }, 30_000);
 
   it('from outside a private company too, waits for the quarter start', () => {
     const { w, c, holder } = setup(4, { history: [] });

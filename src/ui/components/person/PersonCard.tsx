@@ -6,12 +6,15 @@ import type { PersonView } from '../../../engine/viewTypes';
 import { fmtDate, fmtNumber, fmtStake } from '../../../i18n/format';
 import { fill, it } from '../../../i18n/it';
 import { creation } from '../../../i18n/creation';
+import { familyPage } from '../../../i18n/familyPage';
 import { personCard as t } from '../../../i18n/person';
 import { schoolingText } from '../../schooling';
 import { Abilities } from '../Abilities';
+import { useRelationsCount } from '../../reach';
 import { MarkedLink } from '../CompanyMark';
 import { EstimateText } from '../EstimateText';
 import { Fame } from '../Governance';
+import { Link } from '../Link';
 import { Fact, Panel } from '../Panel';
 import { PersonLink } from '../PersonLink';
 import { RealPersonNote } from '../RealNames';
@@ -145,13 +148,18 @@ function Owned({ person: { owns, isPlayer } }: { person: PersonView }) {
 /** So many relatives are shown at first: the abilities under them stay in sight. */
 const FIRST_RELATIVES = 8;
 
-function Relatives({ person: { family, isPlayer } }: { person: PersonView }) {
+function Relatives({ person: { id, family, isPlayer } }: { person: PersonView }) {
   const [isOpen, setOpen] = useState(false);
+  // Where the family counts there is a tree of it: not in a game begun before characters, until they have one.
+  const hasTree = useRelationsCount();
   // One left over takes no more room than the button would.
   const shown = isOpen || family.relatives.length <= FIRST_RELATIVES + 1 ? family.relatives : family.relatives.slice(0, FIRST_RELATIVES);
   const left = family.relatives.length - shown.length;
   return (
-    <Panel title={t.relatives} testId="person-relatives">
+    <Panel
+      title={t.relatives} testId="person-relatives"
+      side={hasTree && family.relatives.length > 0 && <Link to="family" params={{ personId: id }}>{isPlayer ? familyPage.myTree : familyPage.hisTree}</Link>}
+    >
       {family.relatives.length === 0 ? <p className="quiet">{isPlayer ? t.noRelativesMine : t.noRelatives}</p> : (
         <ul className="person-relatives">
           {shown.map(({ id, name, sex, tie, isDead = false }) => (

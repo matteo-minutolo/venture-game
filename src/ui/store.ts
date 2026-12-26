@@ -1,7 +1,7 @@
 /** The state of the interface: the running game, the time controls and the screen on show. */
 import { create } from 'zustand';
 import type { GainWhy } from '../engine/traits';
-import type { CharacterView, CompanyFilter, CompanySort, Header, IdentitiesView, MarksView, NewsView, PeopleGroup, PeopleSort, RulesView } from '../engine/viewTypes';
+import type { CharacterView, CompanyFilter, CompanySort, FamilyAskView, Header, IdentitiesView, MarksView, NewsView, PeopleGroup, PeopleSort, RulesView } from '../engine/viewTypes';
 import type { Command, Day, Id, LeaveHow, LostWhy, PlayerSetup, SavedShape, TraitId, World } from '../engine/types';
 import type { Look } from '../engine/looks';
 import type { WorldSource } from '../engine/worldSource';
@@ -32,7 +32,7 @@ export type { Refusal } from './refusals';
 
 export type Screen =
   | 'title' | 'newGame' | 'overview' | 'portfolio' | 'market' | 'company' | 'deals' | 'decisions'
-  | 'news' | 'sectors' | 'rankings' | 'character' | 'career' | 'found' | 'games' | 'person' | 'people';
+  | 'news' | 'sectors' | 'rankings' | 'character' | 'career' | 'found' | 'games' | 'person' | 'people' | 'family';
 
 /** What the list of operations can show. */
 export type DealsTab = 'rounds' | 'subscriptions' | 'offers' | 'received' | 'listings';
@@ -87,6 +87,9 @@ export type OfferNews = OfferAlert & { stopped: boolean };
 
 /** Something of their life that waits for a choice; `stopped`: as for offers. */
 export type CardNews = LifeAlert & { stopped: boolean };
+
+/** Something of their family that waits for a choice; `stopped`: as for offers. */
+export type FamilyAskNews = FamilyAskView & { stopped: boolean };
 
 /** A seat won or lost that the player is told about, for a while. */
 export interface SeatNews extends SeatAlert {
@@ -215,6 +218,8 @@ interface State {
   setbackNews: readonly SetbackAlert[];
   /** The same for what has happened in their life. */
   cardNews: readonly CardNews[];
+  /** And in their family. */
+  familyNews: readonly FamilyAskNews[];
   workNews: readonly WorkNews[];
   /** The game has just got rules it was begun without: told until the player has read it. */
   rulesNews: boolean;
@@ -254,6 +259,7 @@ interface State {
   dismissOffers(): void;
   dismissSetbacks(): void;
   dismissCards(): void;
+  dismissFamily(): void;
   dismissWork(key: string): void;
   dismissRules(): void;
   /** Drops the game under way, as it is, and goes to the screen for a new one or to the first one. */
@@ -311,7 +317,7 @@ const FIRST_RANKINGS: RankingsState = { persons: AT_TOP, companies: AT_TOP, fame
 const NO_GAME = {
   client: null, gameName: '', identities: null, marks: null, faces: new Map() as ReadonlyMap<Id, KnownFace>, traitsReach: null as RulesView['traits'] | null, mySex: null as 'm' | 'f' | null, hasPlayer: false, header: null, speed: 0, lastSpeed: 7, hasRun: false,
   stoppedToDecide: false, stoppedForRound: false, roundNews: [], stoppedForBid: false, bidNews: [], seatNews: [],
-  stoppedForWork: false, offerNews: [], setbackNews: [], cardNews: [], workNews: [], rulesNews: false,
+  stoppedForWork: false, offerNews: [], setbackNews: [], cardNews: [], familyNews: [], workNews: [], rulesNews: false,
   crash: null,
   keeper: null, autosave: null, gameId: null, saving: 'idle', savingByHand: false, saveProblem: null, copyProblem: null, isTaken: false, lastSlot: null,
   crisisNote: null,
@@ -345,11 +351,12 @@ const PATHS: Record<Screen, string> = {
   games: 'partite',
   person: 'persona',
   people: 'persone',
+  family: 'famiglia',
 };
 
 /** The address of a screen. Only for show: after a reload the player starts from the list of games. */
 export function hrefOf(screen: Screen, params: Params = {}): string {
-  const shown = screen === 'person' ? params.personId : params.companyId;
+  const shown = screen === 'person' || screen === 'family' ? params.personId : params.companyId;
   const id = shown === undefined ? '' : `/${shown}`;
   return `#/${PATHS[screen]}${id}`;
 }
@@ -376,6 +383,7 @@ export const useStore = create<State>()((set, get) => ({
       ...(screen === 'deals' && { bidNews: [] }),
       // So do the career for the offers, and the decisions for the setbacks.
       ...(screen === 'career' && { offerNews: [], workNews: get().workNews.filter((n) => ABOUT_COMPANY.includes(n.kind)) }),
+      ...(screen === 'family' && { familyNews: [] }),
       ...(screen === 'decisions' && { setbackNews: [], cardNews: [], workNews: get().workNews.filter((n) => n.kind !== 'told') }),
       ...(screen === 'company' && {
         workNews: get().workNews.filter((n) => !(ABOUT_COMPANY.includes(n.kind) && 'companyId' in n && n.companyId === params.companyId)),
@@ -399,6 +407,7 @@ export const useStore = create<State>()((set, get) => ({
         stoppedForWork: false, workNews: get().workNews.filter((n) => !n.stopped),
         offerNews: get().offerNews.map((offer) => ({ ...offer, stopped: false })),
         cardNews: get().cardNews.map((card) => ({ ...card, stopped: false })),
+        familyNews: get().familyNews.map((ask) => ({ ...ask, stopped: false })),
       });
     }
     // Going on is an answer to what stopped time, not to what was said while it ran.
@@ -477,6 +486,10 @@ export const useStore = create<State>()((set, get) => ({
 
   dismissCards() {
     set({ cardNews: [] });
+  },
+
+  dismissFamily() {
+    set({ familyNews: [] });
   },
 
   dismissWork(key) {
@@ -847,7 +860,7 @@ function show({ client, worker, header }: Simulation, keeper: Keeper, hasPlayer:
     autosave.tick(h);
     // The end takes the place of any screen but that of the games, where the player goes after it.
     if (h.gameOver && get().header?.gameOver !== true && get().screen === 'games') get().go('overview');
-    const hasVotes = h.pendingDecisions > h.pendingRoundIds.length + h.pendingOfferIds.length + h.pendingSetbackIds.length + h.pendingLifeIds.length;
+    const hasVotes = h.pendingDecisions > h.pendingRoundIds.length + h.pendingOfferIds.length + h.pendingSetbackIds.length + h.pendingLifeIds.length + h.pendingFamily;
     set({
       header: h,
       roundNews: roundNewsOf(get().roundNews, notices, h, autoPaused),
@@ -856,6 +869,7 @@ function show({ client, worker, header }: Simulation, keeper: Keeper, hasPlayer:
       offerNews: stillOpen(get().offerNews, notices.flatMap((n) => (n.kind === 'jobOffer' ? n.offers.map((o) => ({ ...o, stopped: autoPaused && n.stops })) : [])), (o) => o.offerId, h.pendingOfferIds),
       setbackNews: stillOpen(get().setbackNews, notices.flatMap((n) => (n.kind === 'setback' ? n.setbacks : [])), (s) => s.setbackId, h.pendingSetbackIds),
       cardNews: stillOpen(get().cardNews, notices.flatMap((n) => (n.kind === 'life' ? n.cards.map((c) => ({ ...c, stopped: autoPaused && n.stops })) : [])), (c) => c.cardId, h.pendingLifeIds),
+      familyNews: familyNewsOf(get().familyNews, notices, h, autoPaused),
       workNews: workNewsOf(get().workNews, notices, autoPaused),
       ...(h.newRules === true && get().header?.newRules !== true && { rulesNews: true }),
       ...(!hasVotes && { stoppedToDecide: false }),
@@ -966,7 +980,7 @@ function stop(client: SimClient, notices: TickNotice[]): void {
     client.setSpeed(0);
     useStore.setState({ speed: 0, stoppedForBid: true });
   }
-  if (notices.some((n) => ((n.kind === 'jobOffer' || n.kind === 'life') && n.stops) || n.kind === 'setback' || toldOf(n).some(stopsForWork))) {
+  if (notices.some((n) => ((n.kind === 'jobOffer' || n.kind === 'life' || n.kind === 'family') && n.stops) || n.kind === 'setback' || toldOf(n).some(stopsForWork))) {
     client.setSpeed(0);
     useStore.setState({ speed: 0, stoppedForWork: true });
   }
@@ -976,6 +990,13 @@ function stop(client: SimClient, notices: TickNotice[]): void {
 function stillOpen<T>(before: readonly T[], fresh: T[], idOf: (item: T) => Id, open: Id[]): readonly T[] {
   if (before.length + fresh.length === 0) return before;
   return [...before.filter((b) => !fresh.some((f) => idOf(f) === idOf(b))), ...fresh].filter((item) => open.includes(idOf(item)));
+}
+
+/** The same for the family, which is answered on its own page: what waits there is counted, not named. */
+function familyNewsOf(before: readonly FamilyAskNews[], notices: TickNotice[], today: Header, autoPaused: boolean): readonly FamilyAskNews[] {
+  const fresh = notices.flatMap((n) => (n.kind === 'family' ? n.asks.map((ask) => ({ ...ask, stopped: autoPaused && n.stops })) : []));
+  if (today.pendingFamily === 0) return before.length === 0 ? before : [];
+  return fresh.length === 0 ? before : [...before.filter((b) => b.untilIso >= today.dateIso && !fresh.some((f) => f.kind === b.kind && f.person.id === b.person.id)), ...fresh];
 }
 
 const WORK_NEWS: TickNotice['kind'][] = ['postLost', 'applicationAnswered', 'overload', 'shortOfCash', 'failed', 'execLet', 'purchaseEnded', 'courseEnded', 'traitGained', 'lifeNews'];

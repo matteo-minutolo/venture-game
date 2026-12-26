@@ -2,6 +2,8 @@
 import type { CharacterView } from '../../engine/viewTypes';
 import { fmtDate, fmtExactMoney, fmtNames, fmtNumber, fmtPctWithArticle } from '../../i18n/format';
 import { fill, it } from '../../i18n/it';
+import { asks as askWords } from '../../i18n/family';
+import { familyPage } from '../../i18n/familyPage';
 import { lifeCard, lifeCardText } from '../../i18n/lifeEvents';
 import { personCard } from '../../i18n/person';
 import { useTraitsReach } from '../reach';
@@ -142,7 +144,7 @@ interface Reason {
 
 /** All that time has stopped for and that the player has not looked at yet. */
 function useReasons(opened: RoundNews[]): Reason[] {
-  const { speed, stoppedToDecide, stoppedForRound, stoppedForBid, stoppedForWork, bidNews, offerNews, setbackNews, cardNews, workNews } = useStore();
+  const { speed, stoppedToDecide, stoppedForRound, stoppedForBid, stoppedForWork, bidNews, offerNews, setbackNews, cardNews, familyNews, workNews } = useStore();
   if (speed !== 0) return [];
   const { reasons } = t;
   const about = (words: { one: string; many: string }, list: readonly { companyName: string }[], to: Screen, notices = 1): Reason[] => {
@@ -161,6 +163,7 @@ function useReasons(opened: RoundNews[]): Reason[] {
   return [
     ...(stoppedToDecide ? [{ text: reasons.decision, notices: 1, to: 'decisions' as const }] : []),
     ...(stoppedForWork ? about(reasons.life, cardNews.filter((card) => card.stopped).map(() => ({ companyName: '' })), 'decisions') : []),
+    ...(stoppedForWork ? about(reasons.family, familyNews.filter((ask) => ask.stopped).map(() => ({ companyName: '' })), 'family') : []),
     ...(stoppedForWork ? about(reasons.setback, setbackNews, 'decisions') : []),
     ...(stoppedForRound ? about(reasons.round, opened, 'decisions') : []),
     ...(stoppedForWork ? about(reasons.lost, lost, 'career', lost.length) : []),
@@ -176,8 +179,8 @@ function useReasons(opened: RoundNews[]): Reason[] {
 /** One line for all of them, in place of a notice each that says that time is still. */
 function PauseNotice({ reasons, opened }: { reasons: Reason[]; opened: RoundNews[] }) {
   const screen = useStore((s) => s.screen);
-  const { dismissNotice, dismissRounds, dismissBids, dismissOffers, dismissSetbacks, dismissCards, dismissWork, setDealsTab } = useStore.getState();
-  const names: Partial<Record<Screen, string>> = { decisions: t.open, career: jobs.toCareer, portfolio: t.toPortfolio, deals: it.deals.bid.notice.openMany };
+  const { dismissNotice, dismissRounds, dismissBids, dismissOffers, dismissSetbacks, dismissCards, dismissFamily, dismissWork, setDealsTab } = useStore.getState();
+  const names: Partial<Record<Screen, string>> = { decisions: t.open, family: familyPage.toFamily, career: jobs.toCareer, portfolio: t.toPortfolio, deals: it.deals.bid.notice.openMany };
   const follow: Partial<Record<Screen, () => void>> = { decisions: dismissNotice, deals: () => setDealsTab('received') };
   const dismissAll = () => {
     dismissNotice();
@@ -186,6 +189,7 @@ function PauseNotice({ reasons, opened }: { reasons: Reason[]; opened: RoundNews
     dismissOffers();
     dismissSetbacks();
     dismissCards();
+    dismissFamily();
     for (const news of useStore.getState().workNews) if (news.stopped) dismissWork(news.key);
   };
   return (
@@ -286,6 +290,28 @@ function CardNotice({ isTogether }: { isTogether: boolean }) {
       <button type="button" className="plain" onClick={dismiss}>
         {t.close}
       </button>
+    </div>
+  );
+}
+
+/** Tells of what waits for a choice in the family, with the face of who it is about. */
+function FamilyNotice({ isTogether }: { isTogether: boolean }) {
+  const all = useStore((s) => s.familyNews);
+  const dismiss = useStore((s) => s.dismissFamily);
+  const isThere = useStore((s) => s.screen === 'family');
+  const asks = isTogether ? all.filter((ask) => !ask.stopped) : all;
+  const [first] = asks;
+  if (first === undefined) return null;
+  const name = `${first.person.firstName} ${first.person.lastName}`;
+  return (
+    <div className="notice" data-testid="family-notice">
+      <p>
+        {asks.length === 1 && <span className="notice-face"><PersonFace id={first.person.id} name={name} size="row" /></span>}
+        {asks.length === 1 ? fill(askWords[first.kind], { name }) : fill(familyPage.notices, { n: fmtNumber(asks.length) })}
+        <Stopped is={asks.some((ask) => ask.stopped)} />
+      </p>
+      {!isThere && <Link to="family" className="control">{familyPage.toFamily}</Link>}
+      <button type="button" className="plain" onClick={dismiss}>{t.close}</button>
     </div>
   );
 }
@@ -407,6 +433,7 @@ export function Notices() {
       {!(isTogether && forBid) && <BidNotice />}
       <OfferNotice isTogether={isTogether} />
       <CardNotice isTogether={isTogether} />
+      <FamilyNotice isTogether={isTogether} />
       {!(isTogether && forWork) && <SetbackNotice />}
       <WorkNotices isTogether={isTogether} />
       <SeatNotices />

@@ -145,7 +145,7 @@ export function letGoOfFar(w: World, named: ReadonlySet<Id>): void {
     const spouse = spouseOf(w, id);
     const both = spouse === null ? [id] : [id, spouse];
     // Nor by whom alone the world knows what somebody who stays is to the player.
-    const isLink = both.some((one) => kinOf(w, one).children.some((child) => w.persons[child]?.deathDay === null && (steps.get(child) ?? 0) > away));
+    const isLink = both.some((one) => kinOf(w, one).children.some((child) => w.persons[child]?.deathDay === null && (steps.get(child) ?? 0) > Math.min(...both.map((parent) => steps.get(parent) ?? Infinity))));
     if (isLink || !both.every((one) => (steps.get(one) ?? Infinity) > 1 && mayLeave(w, one, named))) continue;
     for (const one of both) leaveScene(w, one);
     left -= both.length;

@@ -10,8 +10,8 @@ import { beginWedding, endWedding, tellFamily } from '../../src/engine/household
 import { checkInvariants } from '../../src/engine/invariants';
 import { kinOf } from '../../src/engine/kin';
 import { transfer } from '../../src/engine/ledger';
-import { MOST_MOMENTS } from '../../src/engine/lifeEvents';
 import { tidyMemory } from '../../src/engine/memory';
+import { MOST_MOMENTS } from '../../src/engine/moments';
 import { bringKin } from '../../src/engine/people';
 import { applyCommand } from '../../src/engine/player';
 import { deserialize, problemsInSave, serialize } from '../../src/engine/save';

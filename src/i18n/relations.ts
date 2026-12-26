@@ -1,6 +1,7 @@
 /** The words of relations: ties, reasons of an opinion, what the player may ask of somebody. */
-import type { GestureKind, NoteKind, Tie, Relation } from '../engine/types';
-import type { NewsView, OpinionView, PeopleGroup, PeopleSort } from '../engine/viewTypes';
+import type { Ability, GestureKind, NoteKind, SchoolId, Tie, Relation } from '../engine/types';
+import type { DayMomentView, LifePerson, NewsView, OpinionView, PeopleGroup, PeopleSort } from '../engine/viewTypes';
+import { bySex, capital } from './family';
 import { fmtMoney } from './format';
 import { fill, it } from './it';
 
@@ -35,6 +36,38 @@ export const moodText = (value: number, mood: keyof typeof opinion.words, relati
 
 /** What the two have lived together. */
 export const moments = { title: 'Momenti insieme', unanswered: 'Quella volta non hai risposto.' };
+
+/** Of a child, the days that came without a card: a title, and what is said beside it. */
+const schoolSaid: Record<SchoolId, string> = { state: 'Nella scuola di tutti', private: 'In una scuola privata', abroad: 'All’estero, lontano da casa' };
+const field = (detail: string): string => it.career.schoolField[detail.split(' ')[1] as Ability];
+export function dayText({ day, detail, result, mine, other, companyName }: DayMomentView, child: Pick<LifePerson, 'sex'>): { title: string; said: string } {
+  const say = (line: string, more: Record<string, string> = {}, sex = child.sex) => fill(bySex(line, sex), more);
+  const name = other === null ? null : `${other.firstName} ${other.lastName}`;
+  switch (day) {
+    case 'school': {
+      const [when, school] = detail.split(' ');
+      return { title: when === 'first' ? 'Il primo giorno di scuola' : 'Una scuola nuova', said: schoolSaid[school as SchoolId] };
+    }
+    case 'teacher':
+      return { title: 'Qualcuno da cui imparare', said: name === null ? 'Una persona che conoscevi' : name };
+    case 'studies': {
+      if (detail.startsWith('diploma')) return { title: 'Finita la scuola', said: 'Subito al lavoro, senza altri studi' };
+      const why = !mine ? 'Ha scelto da {solo|sola}: {what}' : result === 'good' ? 'Quello che voleva {lui|lei}: {what}' : 'Hai scelto tu: {what}';
+      return { title: 'La scelta degli studi', said: say(why, { what: field(detail) }) };
+    }
+    case 'studiesOver':
+      return { title: 'La fine degli studi', said: capital(field(detail)) };
+    case 'firstJob':
+      if (companyName === null) return { title: 'Il primo lavoro', said: mine ? 'In una tua azienda' : 'In un’azienda che non c’è più' };
+      return { title: 'Il primo lavoro', said: mine ? `Con te, in ${companyName}` : `In ${companyName}` };
+    case 'ownHome':
+      return { title: 'Una casa tutta sua', said: say('È andat{o|a} a vivere per conto suo') };
+    case 'wedding':
+      return { title: 'Il giorno del suo matrimonio', said: name === null ? say('Si è spos{ato|ata}') : `Con ${name}` };
+    case 'firstChild':
+      return { title: say('È diventat{o papà|a mamma}'), said: other === null ? 'La sua famiglia cresce' : say('È nat{o|a} {name}', { name: other.firstName }, other.sex) };
+  }
+}
 
 export const gestures: Record<GestureKind, string> = {
   time: 'Passate del tempo insieme', peace: 'Proponi di fare pace', mentor: 'Chiedi di insegnarti', introduction: 'Fatti presentare',

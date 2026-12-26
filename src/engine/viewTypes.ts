@@ -20,7 +20,7 @@ import type { RiskWord } from './setbacks';
 import type { CourseEnd, CourseOffer } from './study';
 import type {
   Ability, Access, Bloc, BoardBlocs, BoardSketch, Care, Cents, ConditionId, Course, CourseBlock, CourtGesture, Day, Delegation, ErrorCode, Estimate, ExecArea, FamilyBlock, FamilyKind,
-  Id, JobOffer, Motion, MotionBody, MotionKind, NewsKind, NoteKind, PostRef, Power, PowerBlock, ProposableKind, ProposalBlock, RefusalWhy,
+  Id, JobOffer, MilestoneKind, Motion, MotionBody, MotionKind, NewsKind, NoteKind, PostRef, Power, PowerBlock, ProposableKind, ProposalBlock, RefusalWhy,
   Relation, RoleKind, Round, SavedShape, SchoolId, SchoolLevel, Schooling, SeatKind, SectorPhase, Stage, StandingBlock, StoryKind, Tie, Tombstone, TradingBlock, TraitId,
   Trend, VoidWhy,
 } from './types';
@@ -507,7 +507,10 @@ export interface PersonView {
 
 
 /** A life card about somebody, long over: its words are those of the card. `result` says which of the two endings it had; `mine`: the player chose it, or else nobody did in time. */
-export interface MomentView { year: number; dateIso: string; cardId: string; option: number; result: 'good' | 'bad'; mine: boolean; /** Of the company it was about, if anything is left of it. */ companyName: string | null }
+export interface CardMomentView { year: number; dateIso: string; cardId: string; option: number; result: 'good' | 'bad'; mine: boolean; /** Of the company it was about, if anything is left of it. */ companyName: string | null }
+/** A day of a child of the player's that came without a card: what it says of itself is that of `DayMoment`. `bad`: studies against their wish. `other`: the teacher, the spouse or the child, if the world still knows them. */
+export interface DayMomentView { year: number; dateIso: string; day: MilestoneKind; detail: string; result: 'good' | 'bad'; mine: boolean; other: LifePerson | null; companyName: string | null }
+export type MomentView = CardMomentView | DayMomentView;
 
 /**
  * What happened in a life. Of the others only what everybody could see and the world will remember for as long as it remembers them:

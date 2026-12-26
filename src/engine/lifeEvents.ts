@@ -16,6 +16,7 @@ import type { LifeCardDef, LifeEffect, LifeMoney } from './lifeCatalogue';
 import { bestOf, inOneLook, isInStraits, isStillTrue, lessonBetween, strangers, subjectsOf, theirMonth, thinksOf } from './lifeFits';
 import type { Subject } from './lifeFits';
 import { kinOf } from './kin';
+import { keepMoment } from './moments';
 import { DAYS_PER_MONTH } from './longRun';
 import { warm } from './marriage';
 import { personName } from './people';
@@ -409,8 +410,6 @@ function settleLoan(w: World, loan: LifeLoan): void {
   takeAndTell(w, loan, effects);
 }
 
-/** How much of all that two people have lived is kept, for each of them. */
-export const MOST_MOMENTS = 12;
 /** What a tie, or a change of somebody's character, counts for beside points of opinion or of closeness. */
 const A_TURN = 40;
 /** How much it has counted between the two, one way or the other. */
@@ -420,18 +419,7 @@ const countsFor = (effects: readonly LifeEffect[]): number => Math.abs(effects.r
 /** Writes down for ever what the player and whom the card is about have lived together: of all there has been, what counted most. */
 function remember(w: World, { defId, personId, companyId }: Pick<LifeCard, 'defId' | 'personId' | 'companyId'>, option: number, isGood: boolean, isMine: boolean, effects: readonly LifeEffect[]): void {
   if (personId === null) return;
-  const all = (w.player!.moments ??= {})[personId] ??= [];
-  all.push([w.day, defId, option, isGood ? 1 : 0, isMine ? 1 : 0, countsFor(effects), companyId]);
-  // Of those that counted as little, the oldest go last: they are the ones that are told.
-  if (all.length > MOST_MOMENTS) all.splice(all.reduce((least, one, i) => (one[5] <= all[least]![5] ? i : least), 0), 1);
-}
-
-/** Of who is not even remembered nothing is kept: asked once the world has let go of whom it does (memory.ts). */
-export function forgetMoments(w: World): void {
-  const moments = w.player?.moments;
-  if (moments === undefined) return;
-  for (const key in moments) if (w.persons[Number(key)] === undefined && w.past[Number(key)] === undefined) delete moments[Number(key)];
-  if (Object.keys(moments).length === 0) delete w.player!.moments;
+  keepMoment(w, personId, [w.day, defId, option, isGood ? 1 : 0, isMine ? 1 : 0, countsFor(effects), companyId]);
 }
 
 /** The choice of the player: one of the options they are shown, on a card that is open, with the money for it. */

@@ -829,7 +829,16 @@ export const FAMILY_NEWS: readonly FamilyNews[] = [
  * A life card about somebody, once it is over: the day; `LifeCardDef.id`; the option taken; whether it ended well; whether the player chose it, or nobody did in time; how much it counted between
  * the two (lifeEvents.ts); and the company it was about, which may be no more.
  */
-export type Moment = [day: Day, defId: string, option: number, isGood: 0 | 1, isMine: 0 | 1, counts: number, companyId: Id | null];
+export type CardMoment = [day: Day, defId: string, option: number, isGood: 0 | 1, isMine: 0 | 1, counts: number, companyId: Id | null];
+/** What may come to a child of the player's without a card, and is remembered all the same (moments.ts). */
+export type MilestoneKind = 'school' | 'studies' | 'teacher' | 'studiesOver' | 'firstJob' | 'ownHome' | 'wedding' | 'firstChild';
+export const MILESTONES: readonly MilestoneKind[] = ['school', 'studies', 'teacher', 'studiesOver', 'firstJob', 'ownHome', 'wedding', 'firstChild'];
+/**
+ * One of those days. The detail: of a school `first` or `next` and which; of studies, chosen or finished, how far and in what; of a teacher what they teach; of a job the area, or `ceo`; else nothing.
+ * `isGood` is 0 for studies against their wish. Last who else it was, or the company of the job: they may be no more.
+ */
+export type DayMoment = [day: Day, kind: MilestoneKind, detail: string, isGood: 0 | 1, isMine: 0 | 1, counts: number, otherId: Id | null];
+export type Moment = CardMoment | DayMoment;
 
 /** An entry of the event log (kept by news.ts). */
 export interface News {

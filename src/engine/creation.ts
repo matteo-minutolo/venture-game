@@ -5,6 +5,7 @@
  */
 import { chosenAbilities } from './abilities';
 import type { Abilities } from './abilities';
+import { chosenTraitsProblem } from './characterPack';
 import type { ReadyCharacter, TraitDef } from './characterPack';
 import { setExtra } from './columns';
 import type { Params } from './datapack';
@@ -48,19 +49,6 @@ export type CreationProblem =
   | { why: 'opposites'; traits: [TraitId, TraitId] }
   /** One there is not, that only life gives, or that is there twice. */
   | { why: 'trait'; id: TraitId };
-
-/** What of a choice of traits is not right. */
-export type TraitsProblem = 'howMany' | 'unknown' | 'lifeOnly' | 'twice' | 'opposites';
-
-/** What is wrong with traits somebody has chosen, `least` to `most` of them; null if they go together. */
-export function chosenTraitsProblem(catalogue: readonly TraitDef[], [least, most]: [number, number], chosen: readonly TraitId[]): TraitsProblem | null {
-  if (chosen.length < least || chosen.length > most) return 'howMany';
-  const defs = chosen.map((id) => catalogue.find((one) => one.id === id));
-  if (defs.includes(undefined)) return 'unknown';
-  if (defs.some((def) => def!.opposite === null)) return 'lifeOnly';
-  if (new Set(chosen).size < chosen.length) return 'twice';
-  return defs.some((def) => chosen.includes(def!.opposite!)) ? 'opposites' : null;
-}
 
 /** The character written for a start, at that age: whoever is too young for its studies has got as far as they could. */
 export function readyCharacter({ creation: { ready, schools } }: Params, start: StartId, age: number): ReadyCharacter {

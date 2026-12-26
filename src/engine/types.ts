@@ -456,6 +456,8 @@ export interface Holding {
   lastBuyout: Day | null;
   /** By company, the last day on which shares of it came in from who decides for the holding, and that on which they went out to them; absent if none ever did. */
   dealt?: Record<Id, { in?: Day; out?: Day }>;
+  /** Who leads it, if they have been voted in, or kept there by a vote: they decide for it also where somebody else has more than they have (R211); absent if not. */
+  votedIn?: Id;
   /** The day it was listed; absent if it is not. */
   listedOn?: Day;
   /** The logo that who founded it has given it; absent for the automatic one. */
@@ -776,11 +778,12 @@ export type ProposableKind = Extract<
  * it and it waits for a meeting, one was rejected, the CEO changed
  * or a dividend was approved too recently, there is no profit to pay out, there is one but
  * paying it would leave less cash than the reserve, or the company is being sold, listed or
- * financed at a price that counts on the cash it has; or it is still an idea, which nobody buys whole; or, to close a listed holding, it has shares that are not listed.
+ * financed at a price that counts on the cash it has; or it is still an idea, which nobody buys whole; or, to close a listed holding, it has shares that are not listed; or, to close any holding, it is below zero
+ * and who asks could not pay what is missing.
  */
 export type ProposalBlock =
   | 'ended' | 'belowThreshold' | 'alreadyOpen' | 'alreadyAsked' | 'cooldown' | 'noProfit' | 'cashBelowReserve'
-  | 'dealPending' | 'idea' | 'hasPrivate';
+  | 'dealPending' | 'idea' | 'hasPrivate' | 'belowZero';
 
 /**
  * Why a shareholder may not ask the board for a course now: the stake is too small, no

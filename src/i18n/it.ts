@@ -622,6 +622,7 @@ const proposalBlock: Record<Exclude<ProposalBlock, 'cooldown' | 'cashBelowReserv
   noProfit: 'Non c’è un utile da distribuire.',
   idea: 'È ancora un’idea: nessuno compra un’azienda intera così presto.',
   hasPrivate: 'Questa holding è in borsa: prima di chiuderla deve vendere o spostare le aziende che non sono quotate.',
+  belowZero: 'Questa holding è sotto zero: per chiuderla devi avere in cassa quello che le manca, e pagarlo tu.',
   dealPending: 'Prima deve chiudersi la vendita, la quotazione o l’aumento di capitale in corso.',
 };
 

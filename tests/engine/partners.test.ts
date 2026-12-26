@@ -133,10 +133,11 @@ describe('two halves that disagree stop the group', () => {
 
 describe('investors in it', () => {
   it('without a dividend for three years they are against who leads, and ask for another', () => {
-    const { w, h } = halves({ leads: 'me' });
+    const { w, other, h } = halves({ leads: 'me' });
     const c = w.companies[h]!;
     const fund = mkFund(w, { kind: 'pe' }).id;
-    transferShares(w, h, w.playerId!, fund, 2_000);
+    // Who leads it has the largest part, and decides.
+    transferShares(w, h, other, fund, 2_000);
     Object.assign(w, { heldSince: { ...w.heldSince, [`${fund}:${h}`]: addYears(w.day, -4) } });
     c.foundedDay = addYears(w.day, -5);
     c.holding!.lastPaidOut = null;

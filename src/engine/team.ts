@@ -37,7 +37,7 @@ import { noteDeed } from './deeds';
 import { recordStory } from './story';
 import { swayOf } from './sways';
 import { leverOf } from './traits';
-import { ABILITIES, COURSES, WORLD } from './types';
+import { ABILITIES, COURSES, PUBLIC, WORLD } from './types';
 import type { Company, Course, Day, Exec, ExecArea, Id, LeaveHow, Person, Role, World } from './types';
 import { insertAscending } from './util';
 import { annualProfit } from './valuation';
@@ -530,13 +530,17 @@ export function appointCeo(
 const couldHead = (w: World, c: Company, id: Id): boolean =>
   id !== c.ceoId && w.persons[id]?.deathDay === null && !isMinor(w, id) && (id === w.playerId || canTake(w, id, 'ceo', c.id));
 
-/** Who could come to lead a holding, best placed first: who decides on more than half of it; who chairs its board, or would, and the other directors; and who decides on some of it, the most first. */
-function couldLeadHolding(w: World, c: Company): Id[] {
+/**
+ * Who could come to lead a holding, best placed first: who decides on more than half of it; who chairs its board, or would, and the other directors; and who decides on some of it,
+ * the most first. Where nobody has voted on it, who has the largest part comes before the board: they decide for it at once.
+ */
+function couldLeadHolding(w: World, c: Company, isVoted = true): Id[] {
   const by = blocOf(w, c);
   const controller = controllerOf(by, c.sharesOutstanding);
   const chairs = [c.board?.chairId ?? null, chairCandidate(w, c, [c.ceoId])];
   const holders = Object.keys(by).map(Number).sort((a, b) => by[b]! - by[a]! || a - b);
-  const all = [controller, ...chairs, ...(c.board?.seats ?? []).map((seat) => seat.personId), ...holders];
+  const directors = [...chairs, ...(c.board?.seats ?? []).map((seat) => seat.personId)];
+  const all = isVoted ? [controller, ...directors, ...holders] : [controller, holders.find((id) => id !== PUBLIC) ?? null, ...directors, ...holders];
   // The player comes to lead only what is theirs: nobody puts them at the head of the rest unasked.
   return [...new Set(all.filter((id) => id !== null))].filter((id) => couldHead(w, c, id) && (id !== w.playerId || id === controller));
 }
@@ -554,11 +558,14 @@ function appointHead(w: World, c: Company, personId: Id | null, how: LeaveHow | 
   if (personId !== null) mustBeAbleToTake(w, c, personId, 'ceo');
   const anybody = () => Object.keys(w.persons).map(Number).filter((id) => id !== w.playerId && couldHead(w, c, id))
     .map((id) => ({ id, at: hash01(w.seed, c.id, GROUP_DRAW, FOR_HEAD, w.day, id) })).sort((a, b) => a.at - b.at)[0]?.id;
-  const chosen = personId ?? couldLeadHolding(w, c)[0] ?? anybody();
+  const chosen = personId ?? couldLeadHolding(w, c, how === 'dismissed')[0] ?? anybody();
   const head = chosen === undefined ? createPerson(w) : w.persons[chosen]!;
   if (rolesOf(w, outgoing).some((role) => role.companyId === c.id && role.kind === 'ceo')) removeRole(w, outgoing, c.id, 'ceo');
   addRole(w, { personId: head.id, companyId: c.id, kind: 'ceo', area: null, sinceDay: w.day });
   [c.ceoId, c.ceoSinceDay] = [head.id, w.day];
+  // Nobody sends away who leads a holding but by a vote, which puts there who comes; whoever comes otherwise has been voted for only if it says so already.
+  if (how === 'dismissed') c.holding!.votedIn = head.id;
+  else if (c.holding!.votedIn !== head.id) delete c.holding!.votedIn;
   voidFormerCeoMotions(w, c);
   syncBoard(w, c);
   if (head.id === w.playerId) noteTable(w, c);

@@ -3,11 +3,11 @@
  * they may not. A matter of the shareholders is voted at once; a matter of the board
  * is an item the board discusses at its next meeting.
  */
-import { decidedBy } from './blocs';
+import { decidedBy, isHeadless } from './blocs';
 import { nextQuarterStart } from './calendar';
 import { castVote, canPropose, isConflicted, isDecidingExit, isDecidingListing, knowsItem, openMotion, pendingMotions, weightOf } from './governance';
 import { founderLock } from './founded';
-import { payOutBlock } from './holdingMoney';
+import { holeOf, payOutBlock } from './holdingMoney';
 import { hasPrivateFor, isHolding } from './holdings';
 import { dividendOf, dividendPerShare, dividendReserve } from './lifecycle';
 import { balance } from './ledger';
@@ -178,12 +178,13 @@ export function proposalBlock(
 
 /**
  * Why somebody may not name now, for the board, who should lead the company, or null if
- * they may. Whoever sits there in person may, however little of the company they hold.
+ * they may. Whoever sits there in person may, however little of the company they hold; and of a holding also who has enough of it to put something to the vote.
  */
 export function successorBlock(w: World, companyId: Id, personId: Id): ProposalBlock | null {
   const company = w.companies[companyId];
   if (company === undefined) return 'ended';
-  return seatOf(company, personId) === null ? 'belowThreshold' : blockOfKind(w, company, personId, 'replaceCeo');
+  const mayName = seatOf(company, personId) !== null || (isHolding(company) && canPropose(w, companyId, personId));
+  return !mayName ? 'belowThreshold' : blockOfKind(w, company, personId, 'replaceCeo');
 }
 
 /** Why nobody in that place may propose that kind of motion now, whatever they hold; null if they may. */
@@ -197,13 +198,16 @@ function blockOfKind(
   if (pending !== undefined && !isHiddenFrom(w, pending, holderId)) return 'alreadyOpen';
   // What they asked for themself they know of: they are not to ask twice.
   if (pending !== undefined && hasAsked(w, pending, holderId)) return 'alreadyAsked';
-  if (rejections?.has(companyId, kind) ?? rejectedLately(w, companyId, kind)) return 'cooldown';
-  if (kind === 'replaceCeo' && hasNewCeo(w, company)) return 'cooldown';
+  // One for whom nobody decides cannot wait for somebody who does.
+  const isUrgent = kind === 'replaceCeo' && isHeadless(w, company);
+  if (!isUrgent && (rejections?.has(companyId, kind) ?? rejectedLately(w, companyId, kind))) return 'cooldown';
+  if (kind === 'replaceCeo' && !isUrgent && hasNewCeo(w, company)) return 'cooldown';
   // By the rules nobody buys one whole.
   if (kind === 'seekSale' && holderId === w.playerId && isByIdea(w, company)) return 'idea';
   // Whoever may not sell their shares yet may not look for who buys them all either.
   if (kind === 'seekSale' && holderId === w.playerId && founderLock(w, company) !== null) return 'cooldown';
   if (kind === 'liquidation' && isHolding(company) && hasPrivateFor(w, company)) return 'hasPrivate';
+  if (kind === 'liquidation' && isHolding(company) && holeOf(w, company) > Math.max(0, balance(w, holderId))) return 'belowZero';
   if (kind === 'dividend' && isHolding(company)) {
     const block = payOutBlock(w, company);
     if (block !== null) return block === 'paidLately' ? 'cooldown' : 'cashBelowReserve';

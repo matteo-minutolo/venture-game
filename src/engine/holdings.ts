@@ -246,5 +246,6 @@ function checkHolding(w: World, c: Company & { holding: Holding }, report: (prob
   for (const list of [books.costBasis, books.costDay]) for (const id in list) if ((w.companies[Number(id)]?.shares[c.id] ?? 0) === 0) report(`${what}: books of company ${id}, but no shares`);
   if (buyout !== null && ((c.shares[buyout.byId] ?? 0) === 0 || (c.shares[buyout.toId] ?? 0) === 0)) report(`${what}: a price between who has no shares`);
   if (buyout !== null && (buyout.byId === buyout.toId || buyout.until > buyout.openedDay + answerDays)) report(`${what}: a price to oneself, or for longer than it stands`);
+  if (c.holding.votedIn !== undefined && c.holding.votedIn !== c.ceoId) report(`${what}: ${c.holding.votedIn} was voted in, and does not lead it`);
   if ((c.holding.listedOn !== undefined) !== c.listed) report(`${what}: listed on day ${String(c.holding.listedOn)}`);
 }

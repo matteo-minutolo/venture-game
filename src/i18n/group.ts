@@ -23,6 +23,8 @@ export const holdingBlocks: Record<HoldingBlock, string> = {
   unfairPrice: 'Fra te e la tua holding il prezzo deve stare dentro la stima che tutti possono fare.',
   hasPrivate: 'Questa holding è in borsa: le quote di un’azienda non quotata non possono finire ai suoi azionisti.',
   wontJoin: 'Ti ha detto di no: preferisce tenersi le sue quote.',
+  nothingInside: 'Questa holding non possiede ancora niente.',
+  inAgreement: 'Serve solo quando i soci non sono d’accordo: oggi qualcuno decide.',
 };
 
 export const holdingTags: Record<HoldingNews, string> = {

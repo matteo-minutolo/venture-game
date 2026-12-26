@@ -78,6 +78,9 @@ function isLasting(w: World, holdingId: Id, companyId: Id): boolean {
   return stake(w, companyId, holdingId) >= leastPart && w.day - since >= leastDays;
 }
 
+/** The part of a gain that is taken from a holding that sells shares of that company today. */
+export const saleRate = (w: World, holdingId: Id, companyId: Id): number => (isLasting(w, holdingId, companyId) ? w.pack.params.holding.tax.sale : w.pack.params.taxRate);
+
 /** Takes that part of an amount from a holding, to the nearest cent. */
 function payHoldingTax(w: World, c: Company & { holding: Holding }, taxable: Cents, rate: number): Cents {
   const { quotient, remainder } = mulDiv(taxable, Math.round(rate * 1_000_000), 1_000_000);
@@ -108,7 +111,7 @@ export function settleSale(w: World, holdingId: Id, companyId: Id, amount: Cents
   const c = holdingOf(w, holdingId), { books } = c.holding;
   const held = companyOf(w, companyId).shares[holdingId]!;
   if (shares === 0) return;
-  const rate = isLasting(w, holdingId, companyId) ? w.pack.params.holding.tax.sale : w.pack.params.taxRate;
+  const rate = saleRate(w, holdingId, companyId);
   const since = books.costDay[companyId];
   const { cost } = takeCost(w, holdingId, companyId, shares, held)!;
   const { playerId } = w;

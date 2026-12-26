@@ -41,7 +41,7 @@ export function BidCard({ bid, rules }: { bid: BidView; rules: RulesView | undef
   // Shares up for sale cannot go to the bidder: the figures are of those that can.
   const sold = Math.min(bid.free > 0 ? bid.free : bid.shares, bid.held);
   const figures = saleFigures({ ...bid, shares: bid.held }, sold, bid.pricePerShare, {
-    taxRate: rules?.taxRate ?? 0, dealingCost: 0,
+    taxRate: bid.taxRate, dealingCost: 0,
   });
   const words = {
     name: bid.buyerName, company: bid.companyName, shares: fmtShares(bid.shares),

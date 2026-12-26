@@ -1505,10 +1505,10 @@ export type PartnerCommand =
  */
 export type OwnBlock = 'circle' | 'tooManyLevels' | 'stillAnIdea' | 'ownShares' | 'worksItself';
 export type ListBlock = 'tooYoung' | 'tooFewCompanies' | 'tooSmall' | 'tooManyListed' | 'listedLately';
-export type HoldingBlock = OwnBlock | ListBlock | 'notInCharge' | 'groupBlocked' | 'notAHolding' | 'isHolding' | 'paidLately' | 'namedLately' | 'nobodyElse' | 'unfairPrice' | 'hasPrivate' | 'wontJoin';
+export type HoldingBlock = OwnBlock | ListBlock | 'notInCharge' | 'groupBlocked' | 'notAHolding' | 'isHolding' | 'paidLately' | 'namedLately' | 'nobodyElse' | 'unfairPrice' | 'hasPrivate' | 'wontJoin' | 'nothingInside' | 'inAgreement';
 export const HOLDING_BLOCKS: readonly HoldingBlock[] = [
   'circle', 'tooManyLevels', 'stillAnIdea', 'ownShares', 'worksItself', 'tooYoung', 'tooFewCompanies', 'tooSmall', 'tooManyListed', 'listedLately', 'notInCharge', 'groupBlocked', 'notAHolding', 'isHolding', 'paidLately',
-  'namedLately', 'nobodyElse', 'unfairPrice', 'hasPrivate', 'wontJoin',
+  'namedLately', 'nobodyElse', 'unfairPrice', 'hasPrivate', 'wontJoin', 'nothingInside', 'inAgreement',
 ];
 
 /** What there is to do with a holding, on its page: `list` is to propose its listing. */

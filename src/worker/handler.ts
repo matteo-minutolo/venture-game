@@ -17,7 +17,7 @@ import { WORLD } from '../engine/types';
 import type { Cents, Command, ExecArea, Id, MeetingPlace, NewsKind, PostRef, World } from '../engine/types';
 import type { BoardPreviewChange, CompanyFilter, CompanySort, OpenPostFilter, PeopleGroup, PeopleSort } from '../engine/viewTypes';
 import {
-  adoptionView, boardPreviewView, characterView, companiesView, companyView, dealsView, decisionsView, facesView, fameRankingView, familyView, foundingView, groupPreviewView, groupsView, groupView, headerView, holdingTermsView,
+  actingView, adoptionView, boardPreviewView, characterView, companiesView, companyView, dealsView, decisionsView, facesView, fameRankingView, familyView, foundingView, groupPreviewView, groupsView, groupView, headerView, holdingTermsView,
   identitiesView, leadersView, marksView, newsView, overviewView, partnersView, peopleView, personView, placesView, portfolioView, purchaseTargetsView, rankingsView, rulesView, sectorsView, treeView, viaView,
 } from '../engine/views';
 import { candidatesView, careerView, jobPreviewView, openPostsView } from '../engine/views/career';
@@ -90,6 +90,7 @@ const QUERIES: Record<string, Query> = {
   jobPreview: (w, obs, [post]) => jobPreviewView(w, obs, post as PostRef),
   candidates: (w, obs, [companyId, post]) => candidatesView(w, obs, companyId as Id, post as ExecArea | 'ceo' | 'director'),
   founding: (w, obs) => foundingView(w, obs),
+  acting: (w, obs, [companyId, holdingId]) => actingView(w, obs, companyId as Id, holdingId as Id),
   groups: (w, obs) => groupsView(w, obs),
   group: (w, obs, [companyId]) => groupView(w, obs, companyId as Id),
   groupPreview: (w, obs, [command]) => groupPreviewView(w, obs, command as Command),

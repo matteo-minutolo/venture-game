@@ -84,7 +84,7 @@ const NOTHING_IN_THE_WAY: HoldingView['deeds'] = { contribute: null, handUp: nul
 
 /** Of the player alone. */
 export const HOLDING: HoldingView = {
-  isMine: true, through: about(1_340_000_00), discount: { total: 0.13, base: 0.1, levels: 0.03, minority: 0, noDividend: 0 },
+  isMine: true, isAlone: true, through: about(1_340_000_00), worthToMe: about(1_340_000_00), discount: { total: 0.13, base: 0.1, levels: 0.03, minority: 0, noDividend: 0 },
   owned: [
     { companyId: 20, name: 'Alfa Tessuti', isHolding: false, shares: 10_000, part: 1, value: about(900_000_00), cost: 300_000_00 },
     { companyId: 21, name: 'Beta Energia', isHolding: false, shares: 6_000, part: 0.6, value: about(240_000_00), cost: 200_000_00 },
@@ -93,13 +93,13 @@ export const HOLDING: HoldingView = {
 };
 /** Half of it is somebody else's, who has named a price: the player answers. */
 export const HOLDING_BLOCKED: HoldingView = {
-  ...HOLDING, isMine: false, discount: { total: 0.18, base: 0.1, levels: 0.03, minority: 0, noDividend: 0.05 }, lastPaidOutIso: null, blockedSinceIso: '2041-02-01',
-  buyout: { by: FRIEND, to: ME, pricePerShare: 134_00, untilIso: '2041-06-20', mine: 'answers' },
+  ...HOLDING, isMine: false, isAlone: false, worthToMe: about(1_100_000_00), discount: { total: 0.18, base: 0.1, levels: 0.03, minority: 0, noDividend: 0.05 }, lastPaidOutIso: null, blockedSinceIso: '2041-02-01',
+  buyout: { by: FRIEND, to: ME, pricePerShare: 134_00, untilIso: '2041-06-20', mine: 'answers', sharesBy: 5_000, sharesTo: 5_000 },
   deeds: { ...NOTHING_IN_THE_WAY, contribute: 'groupBlocked', handUp: 'groupBlocked', merge: 'groupBlocked', branch: null, buyout: 'namedLately', list: 'groupBlocked' },
 };
 /** Of others: what it has everybody reads, and nothing of its accounts. */
 export const HOLDING_OF_OTHERS: HoldingView = {
-  ...HOLDING, isMine: false, owned: HOLDING.owned.map((one) => ({ ...one, cost: null })), costY: null, paidIn: null, taxPaid: null, lastPaidOutIso: null,
+  ...HOLDING, isMine: false, isAlone: false, worthToMe: null, owned: HOLDING.owned.map((one) => ({ ...one, cost: null })), costY: null, paidIn: null, taxPaid: null, lastPaidOutIso: null,
   deeds: { contribute: 'notInCharge', handUp: 'notInCharge', merge: 'notInCharge', dissolve: 'notInCharge', branch: 'notInCharge', buyout: 'notInCharge', list: 'notInCharge' },
 };
 
@@ -124,7 +124,7 @@ export const HOLDING_TERMS: HoldingTermsView = {
 
 /** A second company goes into the holding, and nobody has to be asked. */
 export const GROUP_PREVIEW: GroupPreview = {
-  refusal: null, before: { ...SMALL_GROUP, nodes: SMALL_GROUP.nodes.filter(({ id }) => id !== 21), links: SMALL_GROUP.links.filter(({ companyId }) => companyId !== 21) }, after: SMALL_GROUP,
+  refusal: null, before: [{ ...SMALL_GROUP, nodes: SMALL_GROUP.nodes.filter(({ id }) => id !== 21), links: SMALL_GROUP.links.filter(({ companyId }) => companyId !== 21) }], after: [SMALL_GROUP],
   newShares: 2_667, fees: 0, tax: 0, taxPutOff: 10_400_00, worthBefore: about(1_340_000_00), worthAfter: about(1_340_000_00), cash: 0, asks: [],
 };
 /** It would own itself. */

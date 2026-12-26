@@ -344,7 +344,7 @@ describe('the samples of the interface are like the answers of the game', () => 
     for (const { discount: { total, ...parts } } of [HOLDING, HOLDING_BLOCKED]) expect(Object.values(parts).reduce((sum, part) => sum + part, 0)).toBeCloseTo(total, 12);
     const blocks = [...[HOLDING, HOLDING_BLOCKED, HOLDING_OF_OTHERS].flatMap(({ deeds }) => HOLDING_DEEDS.map((deed) => deeds[deed])), ...HOLDING_TERMS.companies.map(({ block }) => block), GROUP_REFUSED.refusal];
     for (const block of blocks) if (block !== null) expect(words.errors[block]).toBeTruthy();
-    expect([GROUP_PREVIEW.after, GROUP_REFUSED.after]).toEqual([SMALL_GROUP, null]);
+    expect([GROUP_PREVIEW.after, GROUP_REFUSED.after]).toEqual([[SMALL_GROUP], null]);
     expect([VIA.length, OWNERS.reduce((sum, { part }) => sum + part, 0)]).toEqual([2, expect.closeTo(0.4805, 12)]);
   });
 

@@ -9,7 +9,7 @@ import { fameOf } from '../../src/engine/fame';
 import { checkInvariants } from '../../src/engine/invariants';
 import { abilityView } from '../../src/engine/knowledge';
 import { balance, totalCash, transfer } from '../../src/engine/ledger';
-import type { LifeCardDef, LifeWho } from '../../src/engine/lifeCatalogue';
+import type { LifeCardDef, LifeEffect, LifeWho } from '../../src/engine/lifeCatalogue';
 import { lifeAttention, lifeRisk, moneyOf, openLifeCards, openOptions, stepLifeDay, tidyLife } from '../../src/engine/lifeEvents';
 import { isStillTrue, lessonBetween, strangers, subjectsOf } from '../../src/engine/lifeFits';
 import { applyCommand } from '../../src/engine/player';
@@ -43,6 +43,9 @@ function open(w: World, defId: string, personId: Id | null, companyId: Id | null
   w.player!.lifeLast[defId] = w.day;
   return card;
 }
+const { lifeEvents: CARDS } = withPlayer('medium').pack;
+/** The options that may do such a thing, in any of their ends. */
+const cardsOf = (does: (e: LifeEffect) => boolean) => CARDS.flatMap((def) => def.options.flatMap(({ always: sure, good, bad }, option) => ([...sure, ...good, ...bad].some(does) ? [{ def, option }] : [])));
 const told = (w: World, kind: string) => w.news.filter((n) => n.kind === kind);
 /** Somebody the player has met today, and who thinks that of them. */
 function known(w: World, opinion = 0, over: Parameters<typeof mkPerson>[1] = {}): Id {
@@ -102,6 +105,22 @@ describe('when something comes', () => {
     expect(problemsInSave(w)).toEqual([]);
   }, 120_000);
 
+  it('brings first what they have never seen, then what they saw longest ago: in forty years at most one in six is of the ten before', () => {
+    const w = withPlayer('medium', { world: smallWorld(781, 0.02), age: 25 });
+    for (const opinion of [-60, -40, -20, 0, 0, 10, 20, 35, 50, 65]) {
+      const id = known(w, opinion, { birthDay: w.day - 25 * 366, repIndustry: 0.2 });
+      if (Math.abs(opinion) >= 60) bonds.setTie(w, id, opinion < 0 ? 'rival' : 'friend', 'card');
+    }
+    // They are all there to the end, for who they are is not what is looked at here.
+    w.pack.params.model.mortality = [{ fromAge: 0, probability: 0 }];
+    const came = live(w, 40, true);
+    const again = came.filter(({ defId, openedDay }, i) => came.slice(0, i).some((one) => one.defId === defId && openedDay - one.openedDay < 3_652));
+    expect(came.length).toBeGreaterThan(90);
+    expect(again.length / came.length).toBeLessThanOrEqual(1 / 6);
+    // Nothing comes back while there is something new: whatever has come twice came again after all that fitted that day had been seen.
+    expect(new Set(came.slice(0, 25).map(({ defId }) => defId)).size).toBe(25);
+  }, 120_000);
+
   it('is the same after a reload, whenever it is: what comes, about whom and how it ends', () => {
     const w = withPlayer('medium', { world: smallWorld(771, 0.02) });
     let again = deserialize(serialize(w));
@@ -148,7 +167,8 @@ describe('when something comes', () => {
     transfer(w, w.playerId!, WORLD, balance(w, w.playerId!) - 100_00, 'living');
     w.player!.salaryM = 0;
     w.pack.params.lifestyles = [0, 0, 0];
-    for (const card of live(w, 6, true)) for (const { always } of defOf(w, card.defId).options) expect(always.some(({ k }) => k === 'money' || k === 'loan')).toBe(false);
+    // A coffee for a few people, perhaps, and nothing dearer.
+    for (const card of live(w, 6, true)) defOf(w, card.defId).options.forEach((_, option) => expect(3 * (moneyOf(w, card, option)?.amount ?? 0), card.defId).toBeLessThanOrEqual(card.cash));
   }, 60_000);
 });
 
@@ -389,6 +409,26 @@ describe('a choice', () => {
     expect(checkInvariants(w)).toEqual([]);
     expect(problemsInSave(w)).toEqual([]);
   });
+
+  it('makes a rival for good of who is betrayed, for sure or when it is found out, and of nobody else', () => {
+    const betrayals = cardsOf((e) => e.k === 'tie' && e.tie === 'rival');
+    expect(betrayals.map(({ def, option }) => `${def.id}:${option}`)).toEqual(expect.arrayContaining(['postoPerUnoSolo:2', 'cosaDettaSottovoce:2', 'quadroConteso:2', 'articoloScomodo:2']));
+    for (const { def, option } of betrayals) {
+      const { w, person } = scene('bad');
+      w.bonds[person] = [{ to: w.playerId!, since: w.day, notes: [['event', w.day, def.opinion![1], null, 'nuovaAmicizia']] }];
+      const card = open(w, def.id, person);
+      expect(answer(w, card, option), def.id).toEqual({ ok: true });
+      expect(bonds.tieWith(w, person)?.tie, def.id).toBe('rival');
+      expect(byNotes(w, person, w.playerId!), def.id).toBeLessThanOrEqual(-50);
+      expect(told(w, 'tieChanged').filter(({ personId }) => personId === person), def.id).toHaveLength(1);
+      expect(checkInvariants(w)).toEqual([]);
+      expect(problemsInSave(w)).toEqual([]);
+    }
+    // The same article, when nobody finds out.
+    const { w, person } = scene('good');
+    answer(w, open(w, 'articoloScomodo', person), 2);
+    expect(bonds.tieWith(w, person)).toBeNull();
+  }, 30_000);
 
   it('is the prudent one for who says nothing in two weeks, whatever a wait may change', () => {
     const { w, me, person } = scene('good');

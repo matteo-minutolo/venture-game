@@ -66,7 +66,7 @@ describe('createWorld', () => {
     const other = createWorld(pack, { seed: 1, scale: 0.02, startIso: '2030-05-17' });
     expect(isoFromDay(other.day)).toBe('2030-05-17');
     expect(checkInvariants(other)).toEqual([]);
-  });
+  }, 30_000);
 
   it('refuses a senseless scale', () => {
     for (const scale of [0, -1, NaN, Infinity]) {

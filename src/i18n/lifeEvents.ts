@@ -20,8 +20,10 @@ export interface LifeNames {
 }
 
 /** What a card says; null for one without words. */
-export function lifeCardText(def: string, { person, company }: LifeNames): LifeCardTexts[string] | null {
-  if (!Object.hasOwn(words, def)) return null;
+export const lifeCardText = (def: string, names: LifeNames): LifeCardTexts[string] | null => (Object.hasOwn(words, def) ? withNames(words[def]!, names) : null);
+
+/** The words of a card, with those names in them. */
+export function withNames({ title, situation, options }: LifeCardTexts[string], { person, company }: LifeNames): LifeCardTexts[string] {
   const known: Record<string, string> = {
     ...(person !== null && { nome: `${person.firstName} ${person.lastName}`, battesimo: person.firstName }),
     ...(company !== null && { azienda: company }),
@@ -29,7 +31,6 @@ export function lifeCardText(def: string, { person, company }: LifeNames): LifeC
   // By sex first: `fill` knows only single words.
   const named = (text: string) =>
     fill(withEd(text.replace(/\{([^{}|]+)\|([^{}|]+)\}/g, (_, him: string, her: string) => (person?.sex === 'f' ? her : him)), known), known);
-  const { title, situation, options } = words[def]!;
   return {
     title: named(title),
     situation: named(situation),
@@ -89,7 +90,7 @@ export function lifeNewsText(news: NewsView): string | null {
 /** The card itself: what is around its words. */
 export const lifeCard = {
   title: 'La tua vita',
-  themes: { friends: 'Amici', work: 'Lavoro', rivals: 'Rivali', teachers: 'Chi insegna e chi impara', home: 'Casa', money: 'Soldi', leisure: 'Tempo libero' } satisfies Record<LifeTheme, string>,
+  themes: { friends: 'Amici', work: 'Lavoro', rivals: 'Rivali', teachers: 'Chi insegna e chi impara', home: 'Casa', money: 'Soldi', leisure: 'Tempo libero', family: 'Famiglia' } satisfies Record<LifeTheme, string>,
   /** Under the name of who it is about. */
   parent: { m: 'tuo padre', f: 'tua madre' },
   courted: { m: 'vi frequentate', f: 'vi frequentate' }, spouse: { m: 'tuo marito', f: 'tua moglie' }, child: { m: 'tuo figlio', f: 'tua figlia' }, relative: { m: 'tuo parente', f: 'tua parente' },
@@ -110,7 +111,7 @@ export const lifeCard = {
   },
   /** What it surely does besides, however it ends: that it does, never how much. */
   stakes: {
-    esteem: 'Ci resterà male.', ends: 'Fra voi finirà qui.', rival: 'Diventerete rivali.', fame: 'La tua fama ne risentirà un po’.', talk: 'Se ne parlerà in giro.', trait: 'Ti cambierà il carattere, per sempre.',
+    esteem: 'Ci resterà male.', ends: 'Fra voi finirà qui.', rival: 'Diventerete rivali.', mayRival: 'Se va male, diventerete rivali.', fame: 'La tua fama ne risentirà un po’.', talk: 'Se ne parlerà in giro.', trait: 'Ti cambierà il carattere, per sempre.',
   } satisfies Record<LifeStake, string>,
   /** Whom it has brought. */
   met: 'Hai conosciuto {name}.',

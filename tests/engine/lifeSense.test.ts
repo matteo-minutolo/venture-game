@@ -24,7 +24,7 @@ const { lifeEvents: cards } = loadDataPack(rawFittizioIt);
 /** What everybody can tell of somebody. */
 interface Seen { age: number; heads: Company[]; pay: number; worth: number; posts: number; finance: boolean; fame: number; opinion: number }
 /** What there is in the scene. `player` as they are to themself: what they have and are paid. */
-interface Scene { them: Seen | null; player: { age: number; cash: number; pay: number; posts: number }; company: Company | null }
+interface Scene { them: Seen | null; player: { age: number; cash: number; pay: number; posts: number; works: boolean; ledIds: Id[]; heldIds: Id[] }; company: Company | null }
 
 const GROWN = ['growth', 'mature'];
 const isHeadOfGrown = ({ heads }: Seen) => heads.some(({ stage, listed }) => listed || GROWN.includes(stage));
@@ -107,7 +107,7 @@ const SENSE: Record<string, Rule> = {
   personaInComune: anybody,
   ortoDietroCasa: ({ player }) => player.age >= 35,
   primaStanza: ({ player }) => player.age >= 40,
-  capitoloSuDiTe: ({ them }) => them.age >= 55,
+  capitoloSuDiTe: ({ them }) => them.age >= 55 && them.opinion >= 0,
   consigliSenzaPaga: ({ player }) => player.posts === 0,
   vociPerIlCoro: anybody,
   sorpresaQuasi: anybody,
@@ -118,6 +118,30 @@ const SENSE: Record<string, Rule> = {
   trombaAlPianoDiSopra: anybody,
   tavolaInStrada: anybody,
   trenoSbagliato: anybody,
+  postoPerUnoSolo: ({ them, player }) => player.posts > 0 && them.age >= 25 && them.age <= 75,
+  cosaDettaSottovoce: ({ them }) => them.opinion >= 10,
+  quadroConteso: anybody,
+  articoloScomodo: anybody,
+  riunioneDelLunedi: ({ player }) => player.works,
+  telefonoDopoCena: ({ player }) => player.works,
+  paretiOPorte: ({ company }) => company !== null,
+  bustaCheGira: ({ company }) => company !== null,
+  letteraArrabbiata: ({ company }) => company !== null && company.stage !== 'idea',
+  ferieDiUnCollega: ({ player }) => player.posts > 0 && player.age <= 65,
+  tennisConIlCapo: ({ them, player, company }) => them.heads.includes(company!) && them.age <= 75 && player.age <= 65,
+  ritrattoAllIngresso: ({ company }) => company !== null,
+  fraseMaiDetta: ({ player }) => player.age >= 30,
+  sociInDue: ({ company }) => company !== null && !company.listed,
+  porteAperte: ({ player }) => player.heldIds.some((id) => !player.ledIds.includes(id)),
+  consiglioSicuro: anybody,
+  ideaSottoCasa: ({ player }) => player.age >= 32,
+  cheMestiereFai: ({ player }) => player.posts === 0 && player.age <= 75,
+  dueBiglietti: ({ them }) => them.opinion <= 55,
+  stessaStrada: ({ them }) => them.age <= 78,
+  canePerDueSettimane: ({ them }) => them.age <= 85,
+  camminataDellaDomenica: ({ player }) => player.age <= 85,
+  messaggiVocali: anybody,
+  postaDiUnAltro: anybody,
 };
 
 function seenOf(w: World, id: Id): Seen {
@@ -167,7 +191,8 @@ describe.each(WORLDS)('world %i, a %s start, after %i years, at %i', (seed, star
     const w = amongPeople(seed, start, years, playerAge);
     const me = w.playerId!;
     const cash = balance(w, me);
-    const player = { age: age(w, w.persons[me]!), cash, pay: operativePayM(w, me), posts: rolesOf(w, me).length };
+    const player = { age: age(w, w.persons[me]!), cash, pay: operativePayM(w, me), posts: rolesOf(w, me).length,
+      works: rolesOf(w, me).some(({ kind }) => kind === 'ceo' || kind === 'cLevel'), ledIds: w.companyIds.filter((id) => w.companies[id]!.ceoId === me), heldIds: w.companyIds.filter((id) => (w.companies[id]!.shares[me] ?? 0) > 0) };
     let looked = 0;
     for (const def of w.pack.lifeEvents) {
       for (const { personId, companyId } of subjectsOf(w, def)) {

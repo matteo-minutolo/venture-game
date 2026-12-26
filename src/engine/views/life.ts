@@ -22,18 +22,21 @@ const nameOf = (w: World, companyId: Id | null): string | null =>
 /** The life cards that wait for a choice of the player's; none for any other observer. */
 export const lifeAwaiting = (w: World, obs: Id): LifeCard[] => (stateOf(w, obs)?.gameOver ?? true ? [] : openLifeCards(w));
 
-/** What that option does whichever way it ends, of what the player should know before: of money lent, what it does today. */
+/** What that option does whichever way it ends, of what the player should know before, and a rivalry even where it may not come: of money lent, what it does today. */
 function stakesOf(w: World, card: LifeCard, option: number): LifeStake[] {
   const { always, good, bad, base } = lifeDefOf(w, card)!.options[option]!;
   const isLoan = always.some(({ k }) => k === 'loan');
   const ends: (readonly LifeEffect[])[] = isLoan ? [always] : [[...always, ...good], ...(base < 1 ? [[...always, ...bad]] : [])];
   const surely = (holds: (effects: readonly LifeEffect[]) => boolean) => ends.every(holds);
+  const makesRival = (effects: readonly LifeEffect[]) => effects.some((one) => one.k === 'tie' && one.tie === 'rival');
   const sum = (effects: readonly LifeEffect[], k: 'opinion' | 'fame') => effects.reduce((total, e) => (e.k === k ? total + e.delta : total), 0);
   const tie = card.personId === null ? undefined : tieWith(w, card.personId)?.tie;
   const all: [LifeStake, boolean][] = [
     ['esteem', card.personId !== null && surely((e) => sum(e, 'opinion') < 0)],
     ['ends', tie !== undefined && tie !== 'rival' && surely((e) => e.some((one) => one.k === 'tie' && one.tie === null))],
-    ['rival', tie !== 'rival' && surely((e) => e.some((one) => one.k === 'tie' && one.tie === 'rival'))],
+    ['rival', tie !== 'rival' && surely(makesRival)],
+    // Only likely, but it lasts for years: who may come to it is told, as of what is certain.
+    ['mayRival', tie !== 'rival' && !surely(makesRival) && ends.some(makesRival)],
     // It may fall because one keeps quiet: then nobody talks of it.
     ['fame', surely((e) => sum(e, 'fame') < 0)],
     ['talk', surely((e) => sum(e, 'fame') !== 0) && !surely((e) => sum(e, 'fame') < 0)],

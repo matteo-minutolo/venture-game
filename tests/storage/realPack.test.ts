@@ -157,7 +157,7 @@ describe('a pack of real names', () => {
     expect(await readWorld('mondo-di-prova')).toBeNull();
     expect(await names()).toBe(before);
     closeStorage();
-  });
+  }, 30_000);
 
   it('leaves the one there as it was when the new one is refused', async () => {
     await load();

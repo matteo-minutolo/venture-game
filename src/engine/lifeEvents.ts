@@ -95,6 +95,10 @@ const AGAIN = 0.2;
 const SPREAD = 0.1;
 /** How much sooner or later than evenly they come, as a part of the time between two, where those that fit a life are too few for a full pace. */
 const UNEVEN = 0.35;
+/** Of cards that have all come before, one of so many that came longest ago comes again. */
+const OLD_ONES = 3;
+/** For so many years somebody remembers an event well enough to say that it is the same again: it may be so after the rest of the pack, but not as a rule. */
+const REMEMBERED_YEARS = 10;
 /** They come in this part of the time that would spread evenly those that fit today: as the years go by a life has room for others. */
 const SOONER = 0.85;
 
@@ -175,9 +179,16 @@ function mayCome(w: World, def: LifeCardDef, cash: Cents): boolean {
 function isTooSoon(w: World, howMany: number): boolean {
   const { againYears, perYear } = w.pack.params.lifeEvents;
   const last = lastOf(w)?.day;
-  const apart = SOONER * 12 * DAYS_PER_MONTH * againYears * (1 + SPREAD / 2) / howMany;
+  const apart = SOONER * 12 * DAYS_PER_MONTH * Math.max(REMEMBERED_YEARS, againYears) / howMany;
   if (last === undefined || apart <= 12 * DAYS_PER_MONTH / perYear) return false;
   return w.day - last < apart * (1 + UNEVEN * (2 * drawFor(w, PACE, last) - 1)) - DAYS_PER_MONTH / 2;
+}
+
+/** Those that have never come to the player; or, if they all have, the few that came longest ago: which of them is drawn, or they would come in the same order for ever. */
+function freshest<T extends { def: LifeCardDef }>(w: World, all: readonly T[]): readonly T[] {
+  const { lifeLast } = w.player!;
+  const never = all.filter(({ def }) => lifeLast[def.id] === undefined);
+  return never.length > 0 ? never : [...all].sort((a, b) => lifeLast[a.def.id]! - lifeLast[b.def.id]!).slice(0, OLD_ONES);
 }
 
 /** Something happens to the player today, if there is anything that fits their life: never the same twice about the same person. */
@@ -206,7 +217,7 @@ function openCard(w: World): void {
   });
   if (isTooSoon(w, ofThisLife.length)) return;
   const fitting = ofThisLife.filter(({ def }) => hasRested(w, def));
-  const chosen = drawOne(fitting, ({ def }) => def.weight * (def.theme === lastTheme ? AGAIN : 1), ({ i }) => drawFor(w, WHICH, w.day, i));
+  const chosen = drawOne(freshest(w, fitting), ({ def }) => def.weight * (def.theme === lastTheme ? AGAIN : 1), ({ i }) => drawFor(w, WHICH, w.day, i));
   if (chosen === undefined) return;
   const { def, subjects } = chosen;
   // Those who feel more about the player, one way or the other, are more of their life than somebody they met once.

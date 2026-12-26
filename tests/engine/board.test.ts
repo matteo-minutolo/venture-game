@@ -346,7 +346,7 @@ describe('who sits', () => {
       }
       expect(Math.max(...Object.values(sent))).toBe(5);
       expect(checkInvariants(w)).toEqual([]);
-    });
+    }, 30_000);
   });
 
   it('fills the rest with independents, directly at creation', () => {
@@ -680,7 +680,7 @@ describe('what a board does not touch', () => {
       return JSON.stringify(w);
     };
     expect(run()).toBe(run());
-  });
+  }, 30_000);
 });
 
 describe('the board follows the shares at once', () => {

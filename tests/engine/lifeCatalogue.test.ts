@@ -3,52 +3,13 @@ import { describe, expect, it } from 'vitest';
 import rawCards from '../../src/datapacks/fittizio-it/lifeEvents.json';
 import rawTexts from '../../src/datapacks/fittizio-it/lifeEventTexts.json';
 import { DataPackError } from '../../src/engine/datapack';
-import { LIFE_THEMES, LIFE_WHO, hasCompany, loadLifeCards, loadLifeCardTexts } from '../../src/engine/lifeCatalogue';
-import type { LifeCardDef, LifeCardTexts, LifeEffect, LifeNeed, LifeOption, LifeWho } from '../../src/engine/lifeCatalogue';
+import { FAMILY_WHO, LIFE_THEMES, LIFE_WHO, hasCompany, loadLifeCards, loadLifeCardTexts } from '../../src/engine/lifeCatalogue';
+import type { LifeCardDef, LifeCardTexts, LifeEffect, LifeNeed, LifeWho } from '../../src/engine/lifeCatalogue';
 import { lifeCardText } from '../../src/i18n/lifeEvents';
+import { BADLY_WRITTEN, EVEN, bestForSomebody, effectsOf, fameIn, learntIn, mean, openIn, valueOf, worth } from './lifeChoices';
 
 const cards = loadLifeCards(rawCards);
 const texts = loadLifeCardTexts(rawTexts, cards);
-const effectsOf = ({ always, good, bad }: LifeOption) => [...always, ...good, ...bad];
-
-/** What counts for whoever decides, and how much they look at the worst that may happen, 0..1. */
-interface Taste { people: number; money: number; name: number; time: number; growth: number; caution: number }
-const TASTES: Taste[] = [];
-const LITTLE_OR_MUCH = [0.2, 1, 4];
-for (const people of LITTLE_OR_MUCH) for (const money of LITTLE_OR_MUCH) for (const name of LITTLE_OR_MUCH) for (const time of LITTLE_OR_MUCH) for (const growth of LITTLE_OR_MUCH) {
-  for (const caution of [0, 0.5, 1]) TASTES.push({ people, money, name, time, growth, caution });
-}
-const SUMS = { small: 0.2, medium: 0.8, large: 2.5 };
-
-/** What effects are worth: ten points of an opinion, a hundredth of fame and twenty points of attention for a month count one each. */
-function valueOf(effects: LifeEffect[], taste: Taste): number {
-  let lent = 0;
-  return effects.reduce((total, e) => {
-    switch (e.k) {
-      case 'opinion': return total + (e.delta / 10) * taste.people;
-      case 'money': return total - SUMS[e.sum] * taste.money;
-      case 'loan': lent = SUMS[e.sum]; return total - lent * taste.money;
-      // Money that was away for a year is worth less than money that never left.
-      case 'back': return total + 0.95 * e.part * lent * taste.money;
-      case 'fame': return total + 100 * e.delta * taste.name;
-      case 'attention': return total - ((e.points * e.months) / 20) * taste.time;
-      case 'tie': return total + { friend: 1, mentor: 2, pupil: 0.5, rival: -1, none: 0 }[e.tie ?? 'none'] * taste.people;
-      case 'trait': return total + taste.growth;
-      case 'meets': return total + 0.5 * taste.growth;
-      case 'learn': return total + 50 * e.part * taste.growth;
-    }
-  }, 0);
-}
-const EVEN: Taste = { people: 1, money: 1, name: 1, time: 1, growth: 1, caution: 0 };
-function worth({ base, always, good, bad }: LifeOption, taste = EVEN): number {
-  const well = valueOf([...always, ...good], taste);
-  const badly = base === 1 ? well : valueOf([...always, ...bad], taste);
-  return (1 - taste.caution) * (base * well + (1 - base) * badly) + taste.caution * Math.min(well, badly);
-}
-/** What the option gives on average of what `of` counts. */
-const mean = ({ base, always, good, bad }: LifeOption, of: (effects: LifeEffect[]) => number) => of(always) + base * of(good) + (1 - base) * of(bad);
-const fameIn = (effects: LifeEffect[]) => effects.reduce((total, e) => (e.k === 'fame' ? total + e.delta : total), 0);
-const learntIn = (effects: LifeEffect[]) => effects.reduce((total, e) => (e.k === 'learn' ? total + e.part : total), 0);
 
 /** Somebody's life: who is in it, what those they know think of them, from the worst to the best, and what is true of them. A card fits if nothing it asks is missing. */
 interface Life { age: number; fame: number; who: LifeWho[]; opinions: [number, number]; has: LifeNeed[] }
@@ -63,9 +24,9 @@ const LIVES = {
   'at 27, without a post': { age: 27, fame: 1, who: ['contact', 'oldContact', 'friend', 'parent', 'mentorToBe'], opinions: [-35, 70], has: [...NEW, 'knownForYears'] },
   /** A game begun before parents were there. */
   'at 27, with no parents': { age: 27, fame: 1, who: ['contact', 'oldContact', 'friend', 'mentorToBe'], opinions: [-35, 70], has: [...NEW, 'knownForYears'] },
-  'in a first job, at 30': { age: 30, fame: 1.5, who: ['contact', 'oldContact', 'friend', 'parent', 'boss', 'colleague', 'mentorToBe'], opinions: [-35, 70], has: [...KNOWN, 'post', 'livesSimply', 'noMentor', 'noPupil'] },
+  'in a first job, at 30': { age: 30, fame: 1.5, who: ['contact', 'oldContact', 'friend', 'parent', 'boss', 'colleague', 'mentorToBe'], opinions: [-35, 70], has: [...KNOWN, 'post', 'works', 'livesSimply', 'noMentor', 'noPupil'] },
   'the leader of a company, at 45': {
-    age: 45, fame: 2.5, opinions: [-60, 80], has: [...KNOWN, 'post', 'leads', 'team', 'rival', 'noPupil', 'tired'],
+    age: 45, fame: 2.5, opinions: [-60, 80], has: [...KNOWN, 'post', 'works', 'leads', 'hasCustomers', 'team', 'rival', 'noPupil', 'tired'],
     who: ['contact', 'oldContact', 'friend', 'rival', 'mentor', 'parent', 'employee', 'director', 'investor', 'partner', 'formerColleague', 'pupilToBe'],
   },
   /** With no post and no parents left, but shares, seats and memories. */
@@ -83,17 +44,17 @@ const LIVES = {
 const ENOUGH = 28, AT_LEAST = 24;
 
 describe('the catalogue', () => {
-  it('has eighty cards: the forty-eight of the plan, twelve for the first years and twenty for the later ones', () => {
-    expect(cards).toHaveLength(80);
+  it('has a hundred and four cards: the forty-eight of the plan, twelve for the first years, twenty for the later ones and twenty-four for the middle', () => {
+    expect(cards).toHaveLength(104);
     const shares = Object.fromEntries(LIFE_THEMES.map((theme) => [theme, cards.filter((def) => def.theme === theme).length]));
-    expect(shares).toEqual({ friends: 18, work: 14, rivals: 8, teachers: 8, home: 13, money: 8, leisure: 11 });
+    expect(shares).toEqual({ friends: 21, work: 23, rivals: 11, teachers: 8, home: 15, money: 11, leisure: 15, family: 0 });
   });
 
   it('has a card for each kind of person, and no kind takes it all', () => {
-    for (const who of LIFE_WHO) {
+    for (const who of LIFE_WHO.filter((one) => !FAMILY_WHO.includes(one))) {
       const about = cards.filter((def) => def.who.includes(who)).length;
       expect(about, who).toBeGreaterThanOrEqual(1);
-      expect(about, who).toBeLessThanOrEqual(18);
+      expect(about, who).toBeLessThanOrEqual(24);
     }
   });
 
@@ -127,15 +88,7 @@ describe('the catalogue', () => {
   });
 
   it.each(cards.map((def) => [def.id, def] as const))('%s: each choice has a price, and is the best for somebody', (_, def) => {
-    const open = [def.options, def.options.filter(({ trait }) => trait === undefined)];
-    for (const options of open) {
-      const best = new Set<LifeOption>();
-      for (const taste of TASTES) {
-        const values = options.map((option) => worth(option, taste));
-        best.add(options[values.indexOf(Math.max(...values))]!);
-      }
-      expect(options.map((option) => best.has(option))).toEqual(options.map(() => true));
-    }
+    for (const options of openIn(def)) expect(bestForSomebody(options)).toEqual(options.map(() => true));
     for (const option of def.options) {
       const costs = effectsOf(option).some((e) => valueOf([e], EVEN) < 0);
       expect(costs).toBe(true);
@@ -168,6 +121,8 @@ describe('the catalogue', () => {
     ['that spends the money of who does not answer', (raw) => raw[0]!.options[raw[0]!.prudent]!.always.push({ k: 'money', sum: 'small' }), 'does not answer'],
     ['that gives back what was not lent', (raw) => raw[0]!.options[1]!.good.push({ k: 'back', part: 1 }), 'loan'],
     ['that makes a friend of anybody', (raw) => raw[0]!.options[1]!.always.push({ k: 'tie', tie: 'mentor' }), 'mentor'],
+    ['that betrays somebody, who goes on as before', (raw) => raw[0]!.options[1]!.always.push({ k: 'opinion', delta: -60 }), 'makes no rival'],
+    ['that makes a rival of who may still like the player', (raw) => raw.find(({ id }) => id === 'quadroConteso')!.opinion = [-30, 60], 'rules of ties'],
     ['that gives a trait to who has no room', (raw) => raw[0]!.options[1]!.always.push({ k: 'trait', trait: 'ispirato' }), 'trait'],
     ['with one option for who has no trait', (raw) => raw[0]!.options.forEach((option, i) => i > 0 && (option.trait = 'leale')), 'fewer than two'],
     ['about nobody, who changes opinion', (raw) => raw.find(({ who }) => who.length === 0)!.options[0]!.always.push({ k: 'opinion', delta: 5 }), 'nobody'],
@@ -207,7 +162,7 @@ describe('the words', () => {
   });
 
   it('are written as the rest of the game: no figure, no straight apostrophe, a full stop only where a sentence ends', () => {
-    for (const line of everyLine) expect(line).not.toMatch(/[\d%€]|'|"|\s\s|^\s|\s$/);
+    for (const line of everyLine) expect(line).not.toMatch(BADLY_WRITTEN);
     expect(new Set(everyLine).size).toBe(everyLine.length);
     for (const { title, situation, options } of Object.values(texts)) {
       expect(title).not.toMatch(/\.$/);

@@ -251,7 +251,8 @@ export function attentionCost(
   const c = w.companies[role.companyId];
   if (role.kind === 'director' && c?.ceoId === role.personId) return 0;
   if (role.kind !== 'ceo' || c === undefined) return weighsOn(w, role.personId, attention[role.kind]);
-  const vacant = Object.values(c.execs).filter((exec) => exec === null).length + moreVacant;
+  let vacant = moreVacant;
+  for (const area in c.execs) if (c.execs[area as ExecArea] === null) vacant += 1;
   return weighsOn(w, role.personId, attention.ceo + attentionPerVacantPost * vacant);
 }
 

@@ -12,8 +12,8 @@ import { meet } from './careers';
 import { setExtra } from './columns';
 import { characterOf, checkCharacter } from './creation';
 import { noteDeal } from './remembered';
-import { leverOf } from './traits';
-import { addContacts, addParents } from './family';
+import { countIn, leverOf } from './traits';
+import { addContacts, addParents, meetParents } from './family';
 import { holdsLockedGift, paidBy } from './founded';
 import { buyersOfIdea } from './founding';
 import { isDecidingExit } from './governance';
@@ -127,6 +127,7 @@ export function addPlayer(w: World, s: PlayerSetup): Id {
     lifeBusy: [],
   };
   addParents(w, person);
+  if (countIn(w)) meetParents(w);
   addContacts(w, person.id, contacts);
   return person.id;
 }

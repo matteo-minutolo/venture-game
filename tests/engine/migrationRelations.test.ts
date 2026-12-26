@@ -53,13 +53,19 @@ describe(V11, () => {
     expect(version).toBe(11);
     expect(Object.keys(w)).toEqual(Object.keys(before));
     expect({ ...w, pack: null, version: null, player: null }).toEqual({ ...others, pack: null, version: null, player: null });
-    expect(w.player).toEqual({ ...player, ...NO_LIFE });
+    // Their living parents are now among those they have met: people have an opinion of them from here on.
+    const parents = w.persons[w.playerId!]!.kin!.parents.filter((id) => w.persons[id] !== undefined);
+    expect(parents.length).toBeGreaterThan(0);
+    expect(w.player).toEqual({ ...player, ...NO_LIFE, met: { ...player.met, ...Object.fromEntries(parents.map((id) => [id, w.day])) } });
     expect(w.pack).toEqual({ ...pack, params: { ...params, ...RELATIONS_FOR_OLD_GAMES }, lifeEvents: LIFE_EVENTS_FOR_OLD_GAMES });
     expect(Object.keys(w.bonds).length).toBeGreaterThan(0);
   });
 
   /** Life brings something to this player from now on, and it is theirs to feel (`lifeEvents.test.ts` holds the rest of the world still): with nothing of it, all is as it was. */
-  const withQuietLife = (w: World) => void (w.pack.params.lifeEvents.perYear = 0);
+  const withQuietLife = (w: World) => {
+    w.pack.params.lifeEvents.perYear = 0;
+    for (const id of w.persons[w.playerId!]!.kin!.parents) delete w.player!.met[id];
+  };
 
   /** What the engine of version 11 makes of its own save, with a player who works, founds and studies: taken with f9124a2, with no reload and with one every 97 days. */
   const EXPECTED = 'f6060286e125727dff536c99ce57c9175c65384d00ef80d38fb2af5d3815ad8f';

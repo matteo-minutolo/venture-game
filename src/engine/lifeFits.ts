@@ -279,6 +279,12 @@ function isTrueOfPlayer(w: World, need: LifeNeed): boolean {
 /** Whether they have less to live on than the player by what everybody can tell, whichever end of it is true. */
 const isPoorer = (w: World, id: Id): boolean => once('poorer', id, () => worthOf(w, id, true).high < once('mine', null, () => worthOf(w, w.playerId!, true).low));
 
+/** Those of whom an event of the player's life has been, or with whom they have spent some time. */
+const talkedTo = (w: World): Set<Id> => once('talked', null, () => new Set([
+  ...Object.keys(w.player!.lifeLast).flatMap((key) => (key.includes(':') ? [Number(key.slice(key.indexOf(':') + 1))] : [])),
+  ...Object.entries(w.bonds).flatMap(([id, bonds]) => (bonds.some(({ to, notes }) => to === w.playerId && notes.some(([kind]) => kind === 'timeTogether' || kind === 'event')) ? [Number(id)] : [])),
+]));
+
 /** Of whom, or of which company, the card is about; true for a need that is not about them. */
 function isTrueOf(w: World, need: LifeNeed, { personId, companyId }: Subject): boolean {
   const c = companyId === null ? undefined : w.companies[companyId];
@@ -299,6 +305,8 @@ function isTrueOf(w: World, need: LifeNeed, { personId, companyId }: Subject): b
       return seen(w, personId!, 'finance') < FINANCE_STARS && !rolesOf(w, personId!).some(({ area }) => area === 'finance');
     case 'knownForYears':
       return isMet(w, personId!) && yearsBetween(w.player!.met[personId!]!, w.day) >= w.pack.params.bonds.ties.friendYears;
+    case 'neverTalked':
+      return !talkedTo(w).has(personId!);
     case 'thirdPartner':
       return c !== undefined && peopleWithShares(w, c).some((id) => id !== personId);
     default:
@@ -336,7 +344,7 @@ export function subjectsOf(w: World, def: LifeCardDef): Subject[] {
 }
 
 /** What changes from a day to the next, and makes no card false. */
-const PASSING: readonly LifeNeed[] = ['tired', 'theyArePoorer', 'theyCouldNeed', 'theyAreNewToFinance', 'livesSimply', 'notRich', 'knownForYears'];
+const PASSING: readonly LifeNeed[] = ['tired', 'theyArePoorer', 'theyCouldNeed', 'theyAreNewToFinance', 'livesSimply', 'notRich', 'knownForYears', 'neverTalked'];
 
 /** Whether an open card still says the truth: they are to the player what they were, where they were, and it may still give what it promises. */
 export function isStillTrue(w: World, def: LifeCardDef, { personId, companyId }: Subject): boolean {

@@ -299,6 +299,8 @@ function measured(w: World, personId: Id | null): { esteem: number; fame: number
  */
 function takeAndTell(w: World, about: Pick<LifeCard, 'defId' | 'personId' | 'companyId'>, effects: readonly LifeEffect[]): void {
   const entry = w.news.at(-1)!;
+  // Whoever is to keep something of it in mind is met by it: what they think of the player for who they are is not what the choice has changed.
+  if (about.personId !== null && effects.some(({ k }) => k === 'opinion' || k === 'tie')) meet(w, about.personId);
   const before = measured(w, about.personId);
   takeEffect(w, about, effects);
   const now = measured(w, about.personId);

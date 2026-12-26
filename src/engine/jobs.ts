@@ -30,6 +30,7 @@ import {
 } from './team';
 import { WORLD } from './types';
 import { annualProfit } from './valuation';
+import { lifeAttention } from './lifeEvents';
 import { newWorkId } from './workIds';
 import type {
   Application, Cents, CommandResult, Company, Day, ErrorCode, ExecArea, Id, JobCommand, JobOffer, LeaveHow, PlayerState, PostRef,
@@ -148,7 +149,9 @@ function worthOf(w: World, eyes: Id, personId: Id, post: ExecArea | 'ceo' | 'dir
 function isPreferred(w: World, c: Company, playerId: Id, ref: PostRef): boolean {
   const post = nameOf(ref);
   const chooser = post === 'ceo' ? chooserOf(w, c) : post === 'director' ? WORLD : c.ceoId;
-  const theirs = worthOf(w, holdsPost(w, playerId, c.id) ? chooser : WORLD, playerId, post, jobPreview(w, playerId, ref).focusAfter);
+  // What life takes of their time for a month or two is nobody's business there: an evening with a friend costs no post.
+  const focus = Math.min(1, w.pack.params.team.attentionLimit / Math.max(1, jobPreview(w, playerId, ref).after - lifeAttention(w, playerId)));
+  const theirs = worthOf(w, holdsPost(w, playerId, c.id) ? chooser : WORLD, playerId, post, focus);
   const { offers, lead } = w.pack.params.bonds.moves;
   // Who is to lead is not chosen for a name, and little out of friendship (R183).
   const liking = post === 'ceo' ? lead[isInTrouble(w, c) ? 1 : 0] * likingOf(w, whoTakes(w, c, ref)) : offers * tiltOf(w, whoTakes(w, c, ref), playerId);

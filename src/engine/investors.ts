@@ -71,6 +71,8 @@ interface RoundLooks {
  */
 interface Looks {
   seed: number;
+  /** The very list last asked about: the same is not looked through again. */
+  investors: readonly InvestorProfile[];
   /** The investors it was made for, by ascending id. */
   holderIds: Id[];
   /** For each of them, the draw behind the day they look at a round. */
@@ -82,14 +84,37 @@ interface Looks {
 
 const looks = new WeakMap<World, Looks>();
 
+const lists = new WeakMap<World, readonly InvestorProfile[]>();
+
+/** Every investor, by ascending id: the very same list as long as they are the same, which most days they are. None is ever changed where it is. */
+export function allInvestors(w: World): readonly InvestorProfile[] {
+  const known = lists.get(w);
+  if (known !== undefined) {
+    let [i, isSame] = [0, true];
+    // Keys that are ids are read in ascending order.
+    for (const key in w.investorProfiles) {
+      if (w.investorProfiles[key] !== known[i++]) {
+        isSame = false;
+        break;
+      }
+    }
+    if (isSame && i === known.length) return known;
+  }
+  const all = Object.values(w.investorProfiles).sort((a, b) => a.holderId - b.holderId);
+  lists.set(w, all);
+  return all;
+}
+
 function looksOf(w: World, investors: readonly InvestorProfile[]): Looks {
   const known = looks.get(w);
-  const same = known?.seed === w.seed && known.holderIds.length === investors.length
-    && investors.every(({ holderId }, i) => known.holderIds[i] === holderId);
+  const isList = known?.investors === investors && known.taste.pack === w.pack;
+  const same = known?.seed === w.seed && (isList || known.holderIds.length === investors.length
+    && investors.every(({ holderId }, i) => known.holderIds[i] === holderId));
   if (known !== undefined && same) {
     const { profiles, pack } = known.taste;
     // Whoever invests otherwise than yesterday has another profile: none is ever changed where it is.
-    if (pack !== w.pack || investors.some((profile, i) => profiles[i] !== profile)) known.taste = tasteOf(w, investors);
+    if (!isList && (pack !== w.pack || investors.some((profile, i) => profiles[i] !== profile))) known.taste = tasteOf(w, investors);
+    known.investors = investors;
     for (const id of known.rounds.keys()) {
       if (w.rounds[id]?.status !== 'open') known.rounds.delete(id);
     }
@@ -97,7 +122,7 @@ function looksOf(w: World, investors: readonly InvestorProfile[]): Looks {
   }
   const holderIds = investors.map(({ holderId }) => holderId);
   const draws = holderIds.map((holderId) => hashWithLast(w.seed, holderId));
-  const made: Looks = { seed: w.seed, holderIds, draws, rounds: new Map(), taste: tasteOf(w, investors) };
+  const made: Looks = { seed: w.seed, investors, holderIds, draws, rounds: new Map(), taste: tasteOf(w, investors) };
   looks.set(w, made);
   return made;
 }
@@ -194,9 +219,10 @@ export function lookersToday(
 export function investorChoosiness(
   w: World,
   open = w.roundIds.filter((id) => w.rounds[id]!.status === 'open').length,
+  investors = Object.keys(w.investorProfiles).length,
 ): number {
   const { roundsPerInvestor, choosiness: [min, max] } = w.pack.params.model.investing;
-  const usual = roundsPerInvestor * Object.keys(w.investorProfiles).length;
+  const usual = roundsPerInvestor * investors;
   return Math.min(max, Math.max(min, open / usual));
 }
 

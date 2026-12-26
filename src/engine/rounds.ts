@@ -11,7 +11,7 @@ import { sectorById } from './datapack';
 import { leadFame } from './fame';
 import { endLean, foundedOf, leanPart, notePaid } from './founded';
 import { firstMoney, hasBackers, isByIdea, noteRoundPrice, putIn } from './ideaWorth';
-import { aiEstimateValue, chooseTicket, investorChoosiness, lookersToday } from './investors';
+import { aiEstimateValue, allInvestors, chooseTicket, investorChoosiness, lookersToday } from './investors';
 import { balance, newId, transfer } from './ledger';
 import { addNews, concernsPlayer } from './news';
 import { onPlayerPurchase, openOffersTotal } from './playerBooks';
@@ -644,10 +644,10 @@ function isFull(w: World, round: Round): boolean {
 export function stepRoundsDay(
   w: World, onClosed: (company: Company, round: Round, seat: SeatWon | null) => void = () => {},
 ): void {
-  const investors = Object.values(w.investorProfiles).sort((a, b) => a.holderId - b.holderId);
+  const investors = allInvestors(w);
   const lookingAt = lookersToday(w, investors);
   forgetOldRounds(w);
-  const choosiness = investorChoosiness(w, openRoundIds(w).length);
+  const choosiness = investorChoosiness(w, openRoundIds(w).length, investors.length);
   const { fundsAskSeat, fundSeatMinStake } = w.pack.params.team.board;
   for (const id of [...openRoundIds(w)]) {
     const round = w.rounds[id]!;

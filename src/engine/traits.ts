@@ -47,9 +47,15 @@ let known: { traits: readonly TraitDef[]; howMany: readonly number[]; catalogue:
 
 const pull = (def: TraitDef, index: number) => (def.ability[ABILITIES[index]!] ?? 0) / STARS;
 
+/** Without a function for each part: it is asked for every lever. */
+function areSame(these: readonly number[], others: readonly number[]): boolean {
+  for (let i = 0; i < these.length; i++) if (these[i] !== others[i]) return false;
+  return true;
+}
+
 /** Worked out once for each pack: a catalogue never changes while a game goes on. */
 function catalogueOf(traits: readonly TraitDef[], howMany: readonly number[]): Catalogue {
-  if (known !== null && known.traits === traits && known.howMany.every((part, i) => part === howMany[i])) return known.catalogue;
+  if (known !== null && known.traits === traits && areSame(known.howMany, howMany)) return known.catalogue;
   const byId = new Map(traits.map((def) => [def.id, def]));
   const pairs = traits.flatMap((def, i): Pair[] => {
     const other = def.opposite === null ? undefined : byId.get(def.opposite);

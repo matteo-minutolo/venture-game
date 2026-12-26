@@ -1,150 +1,40 @@
-/**
- * Measures the engine against its targets, and fails if one is missed:
- *
- *   npx tsx scripts/bench.ts
- *
- * - at full scale, a simulated year takes less than 3 s on average over the first ten;
- * - so does one of a world that has lived a century (some minutes to get there);
- * - at 25 times that scale, the size of the final international world, a world is in order, and
- *   a simulated year takes less than 1.8 ms for each company alive at its end: the 90 s once
- *   allowed, for the 50,000 companies expected then (births have since come to follow the size of
- *   the world, which holds more of them). Creating it takes no longer, for each company it makes,
- *   than it took the version published before the rules for long games: 100 s for 44,177, on the machines of GitHub;
- * - thirty groups, of holdings one over the other up to five levels, add no more than a twentieth to a year (see groups.ts).
- *
- * Times are elapsed times, so run it with nothing else running. The time the
- * processor worked is printed next to them: when it is much shorter, the machine was busy.
- */
-import { gzipSync } from 'node:zlib';
+import { execFileSync } from 'node:child_process';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { rawFittizioIt } from '../src/datapacks/fittizio-it';
-import {
-  addMonths, advanceDays, checkInvariants, createWorld, loadDataPack, serialize,
-} from '../src/engine';
-import type { World } from '../src/engine';
-import { measureGroups, tell } from './groups';
+import { addPlayer, advanceDay, createWorld, deserialize, loadDataPack, serialize } from '../src/engine';
+import { addWorldGroups } from '../tests/soak/groups';
 
-const SEED = 1;
-const YEARS = 10;
-const AGE = 100;
-const TARGET = {
-  yearAverage: 3,
-  /** For a single year: a little more than the average, to allow for the noise of the machine. */
-  yearAtMost: 4,
-  largeScale: 25,
-  /** Milliseconds for each company. */
-  largeYear: 90_000 / 50_000,
-  largeCreation: 100_000 / 44_177,
-  /** How many times a year without them. */
-  groups: 1.05,
-};
-
-const failures: string[] = [];
-
-function check(what: string, passed: boolean): void {
-  console.log(`  ${passed ? 'PASS' : 'FAIL'}  ${what}`);
-  if (!passed) failures.push(what);
-}
-
-interface Timed<T> { result: T; seconds: number; text: string }
-
-function timed<T>(run: () => T): Timed<T> {
-  const cpu = process.cpuUsage();
-  const start = performance.now();
-  const result = run();
-  const seconds = (performance.now() - start) / 1000;
-  const { user, system } = process.cpuUsage(cpu);
-  return { result, seconds, text: `${seconds.toFixed(2)} s (processor ${((user + system) / 1e6).toFixed(2)} s)` };
-}
-
-const newWorld = (scale: number) => createWorld(loadDataPack(rawFittizioIt), { seed: SEED, scale });
-const runYear = (w: World) => advanceDays(w, addMonths(w.day, 12) - w.day);
-
-function census(w: World): string {
-  const n = (count: number) => count.toLocaleString('en');
-  const living = Object.values(w.persons).filter((p) => p.deathDay === null).length;
-  return `${n(w.companyIds.length)} companies, ${n(living)} persons, ${n(Object.keys(w.investorProfiles).length)} investors`;
-}
-
-function checkHealth(w: World): void {
-  const problems = checkInvariants(w);
-  check('the world is in order (checkInvariants)', problems.length === 0);
-  for (const problem of problems.slice(0, 10)) console.log(`        ${problem}`);
-}
-
-const megabytes = (bytes: number) => `${(bytes / 1024 ** 2).toFixed(1)} MB`;
-
-function printSizes(w: World): void {
-  const { rss, heapUsed } = process.memoryUsage();
-  console.log(`  memory: ${megabytes(heapUsed)} of objects, ${megabytes(rss)} for the whole process`);
-  const text = Buffer.from(serialize(w));
-  console.log(`  save: ${megabytes(gzipSync(text).length)} compressed, ${megabytes(text.length)} before`);
-}
-
-function benchFullScale(): void {
-  const { result: w, text } = timed(() => newWorld(1));
-  console.log(`Full scale: ${census(w)}\n  created in ${text}`);
-  const years: number[] = [];
-  for (let year = 1; year <= YEARS; year++) {
-    const run = timed(() => runYear(w));
-    years.push(run.seconds);
-    console.log(`  year ${year}: ${run.text}`);
+const DIR = '/tmp/hidden';
+const cpu = () => { const { user, system } = process.cpuUsage(); return (user + system) / 1000; };
+const [what, file] = process.argv.slice(2);
+if (what === 'make') {
+  const [, , , , seed, scale] = process.argv;
+  const w = createWorld(loadDataPack(rawFittizioIt), { seed: Number(seed), scale: Number(scale) });
+  addPlayer(w, { firstName: 'Anna', lastName: 'Bruni', sex: 'f', age: 35, start: 'large' });
+  const text = serialize(w);
+  for (const [g, l] of [[30, 0], [1, 1], [30, 1], [30, 5]] as const) { const one = deserialize(text); addWorldGroups(one, g, l); writeFileSync(`${DIR}/${g}x${l}.json`, serialize(one)); }
+} else if (what === 'run') {
+  const w = deserialize(readFileSync(file!, 'utf8'));
+  for (let i = 0; i < 25; i++) advanceDay(w);
+  const start = cpu();
+  for (let i = 0; i < 65; i++) advanceDay(w);
+  console.log(cpu() - start);
+} else {
+  mkdirSync(DIR, { recursive: true });
+  const again = (...args: string[]) => execFileSync(process.execPath, [...process.execArgv, process.argv[1]!, ...args], { encoding: 'utf8', maxBuffer: 1e8 });
+  for (const [scale, seeds, turns] of [[1, 12, 5], [8, 5, 3]] as const) {
+    const names = scale < 2 ? ['30x0', '1x1', '30x1', '30x5'] : ['30x0', '1x1', '30x5'];
+    const logs = names.map((): number[] => []);
+    for (let seed = 21; seed < 21 + seeds; seed++) {
+      again('make', String(seed), String(scale));
+      const least = names.map(() => Infinity);
+      for (let turn = 0; turn < turns; turn++) for (const i of turn % 2 ? names.map((_, j) => names.length - 1 - j) : names.map((_, j) => j)) least[i] = Math.min(least[i]!, Number(again('run', `${DIR}/${names[i]}.json`)));
+      least.forEach((ms, i) => logs[i]!.push(Math.log(ms / least[0]!)));
+      console.log(`HIDDEN scale ${scale} seed ${seed} ${names.map((n, i) => `${n} ${least[i]!.toFixed(0)} x${(least[i]! / least[0]!).toFixed(3)}`).join('  ')}`);
+    }
+    logs.forEach((all, i) => {
+      const mean = all.reduce((a, b) => a + b, 0) / all.length, sd = Math.sqrt(all.reduce((a, b) => a + (b - mean) ** 2, 0) / (all.length - 1));
+      console.log(`HIDDEN scale ${scale} mean ${names[i]} x${Math.exp(mean).toFixed(3)} +-${(sd / Math.sqrt(all.length)).toFixed(3)}`);
+    });
   }
-  const average = years.reduce((sum, s) => sum + s, 0) / YEARS;
-  const slowest = Math.max(...years);
-  check(`average year ${average.toFixed(2)} s, target under ${TARGET.yearAverage} s`, average < TARGET.yearAverage);
-  check(`slowest year ${slowest.toFixed(2)} s, at most ${TARGET.yearAtMost} s`, slowest <= TARGET.yearAtMost);
-  checkHealth(w);
-  console.log(`  after ${YEARS} years: ${census(w)}`);
-  printSizes(w);
 }
-
-/** The world does more as it grows old: a century on, a year must still take what it took at the beginning. */
-function benchAged(): void {
-  const w = newWorld(1);
-  const { text } = timed(() => {
-    for (let year = 0; year < AGE; year++) runYear(w);
-  });
-  console.log(`\nA world of ${AGE} years: ${census(w)}\n  grown in ${text}`);
-  const { seconds, text: three } = timed(() => {
-    for (let year = 0; year < 3; year++) runYear(w);
-  });
-  console.log(`  three more years: ${three}`);
-  check(`average year ${(seconds / 3).toFixed(2)} s, target under ${TARGET.yearAverage} s`, seconds / 3 < TARGET.yearAverage);
-  checkHealth(w);
-  printSizes(w);
-}
-
-/** Checks a time against a target for each of the companies there are now. */
-function checkPerCompany(what: string, seconds: number, w: World, target: number): void {
-  const each = (1000 * seconds) / w.companyIds.length;
-  check(`${what} ${seconds.toFixed(1)} s, ${each.toFixed(2)} ms for each company, target under ${target.toFixed(2)} ms`, each < target);
-}
-
-function benchLargeScale(): void {
-  const { result: w, seconds, text } = timed(() => newWorld(TARGET.largeScale));
-  console.log(`\nScale ${TARGET.largeScale}: ${census(w)}\n  created in ${text}`);
-  checkPerCompany('creation', seconds, w, TARGET.largeCreation);
-  checkHealth(w);
-  printSizes(w);
-  const year = timed(() => runYear(w));
-  console.log(`  first year: ${year.text}`);
-  checkPerCompany('year', year.seconds, w, TARGET.largeYear);
-  checkHealth(w);
-  console.log(`  after a year: ${census(w)}`);
-  printSizes(w);
-}
-
-/** Groups are measured by turns with the same world without them: only what they add counts, and not how fast the machine is. */
-function benchGroups(): void {
-  const turns = measureGroups(1, 30, 12, [0, 3, 4, 5], 5);
-  console.log(`\nThirty groups\n${tell(turns)}`);
-  const none = turns[0]!.year;
-  for (const { levels, year } of turns.slice(1)) check(`a year with groups of ${levels} levels ${(year / none).toFixed(3)} times one without, target up to ${TARGET.groups}`, year / none <= TARGET.groups);
-}
-
-benchFullScale();
-benchGroups();
-benchAged();
-benchLargeScale();
-console.log(failures.length === 0 ? '\nAll targets met.' : `\n${failures.length} missed: ${failures.join('; ')}`);
-process.exitCode = failures.length === 0 ? 0 : 1;

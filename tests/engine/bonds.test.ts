@@ -229,7 +229,7 @@ describe('an opinion', () => {
       return seenOpinion(w, other)!.reasons.find((one) => one.kind === kind)!.value;
     };
     expect([after('hired', ['avido']), after('hired', [])]).toEqual([17, 20]);
-    expect([after('dismissed', ['avido']), after('dismissed', [])]).toEqual([-40, -35]);
+    expect([after('dismissed', ['avido']), after('dismissed', [])]).toEqual([-75, -65]);
   });
 
   it('is told to the player as if the traits they have not discovered were not there (R178)', () => {

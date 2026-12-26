@@ -7,10 +7,12 @@
  */
 import { yearsBetween } from './calendar';
 import { setExtra } from './columns';
-import type { ByAge } from './datapack';
+import type { TraitDef } from './characterPack';
+import type { ByAge, Params } from './datapack';
 import { hash01 } from './rng';
+import { makesAbilities, pullOf, traitMoments, traitsOfPerson } from './traits';
 import { ABILITIES, SCHOOL_LEVELS } from './types';
-import type { Ability, ExecArea, Id, Person, Schooling, World } from './types';
+import type { Ability, ExecArea, Id, Person, Schooling, TraitId, World } from './types';
 
 /** Both 0..1, `now` never above `max`; hidden. */
 export interface Abilities {
@@ -19,11 +21,14 @@ export interface Abilities {
 }
 
 export interface Origin extends Schooling {
-  inclination: Ability;
+  /** Null where what somebody is good at comes from their traits. */
+  inclination: Ability | null;
 }
 
 /** Keep these draws apart from the others that start from an id: where somebody comes from, and their five abilities. */
 const ORIGIN_DRAW = 10, ABILITY_DRAW = 11;
+/** From one star to five: abilities go from 0 to 1. */
+const STARS = 4;
 /** Which draw of the origin is which. */
 const FAMILY = 0, OWN_LEVEL = 1, FIELD = 2, INCLINATION = 3;
 
@@ -68,7 +73,7 @@ function inclinationOf(w: World, person: Person, drawn: Schooling): Ability {
 function originOfPerson(w: World, person: Person): Origin {
   const drawn = drawnSchooling(w, person);
   const { level, field } = person.schooling ?? drawn;
-  return { level, field, inclination: inclinationOf(w, person, drawn) };
+  return { level, field, inclination: makesAbilities(w, person) ? null : inclinationOf(w, person, drawn) };
 }
 
 /** Null in a game where abilities do not grow, and for nobody. */
@@ -83,15 +88,49 @@ export function playerOrigin(w: World): Schooling {
   return { level, field };
 }
 
-/** How far somebody may go in that ability from birth: a sum of what their origin gives and of a draw for it alone. */
-function bornWith(w: World, person: Person, { level, field, inclination }: Origin, index: number): number {
-  const { birth, player } = w.pack.params.abilities;
+/** What studies add to an ability, for ever. */
+const schoolPart = ({ birth }: Params['abilities'], { level, field }: Schooling, ability: Ability) =>
+  birth.general[level] + (ability === field ? birth.field[level] : 0);
+
+function withinRange({ birth: { range: [least, most] } }: Params['abilities'], x: number): number {
+  return Math.min(most, Math.max(least, x));
+}
+
+/**
+ * Traits took the place of the inclination. For the people of the game what they have in common comes from the same sum as before: the
+ * inclination on average, which went more often with what they studied; less what traits add on average; and a draw of their own as much
+ * smaller as traits, by themselves, put people further apart. So the average and the spread of everybody are those there were.
+ */
+function traitPart(w: World, person: Person, origin: Origin, index: number): number {
+  const { birth } = w.pack.params.abilities;
+  const { mean, variance } = traitMoments(w);
+  const { sameAsField, inclination } = birth;
+  const elsewhere = (1 - sameAsField) / ABILITIES.length;
+  const inField = sameAsField + elsewhere;
+  const { field } = person.schooling === undefined ? origin : drawnSchooling(w, person);
+  const isField = field === ABILITIES[index];
+  // How far apart the inclination put people who had studied the same, over the five abilities.
+  const apart = inclination ** 2 * (inField * (1 - inField) + (ABILITIES.length - 1) * elsewhere * (1 - elsewhere)) / ABILITIES.length;
+  const sd = Math.sqrt(Math.max(0, birth.sdEach ** 2 + apart - variance[index]!));
+  return sd * normalOf(w, person.id, ABILITY_DRAW, index) + inclination * (isField ? inField : elsewhere) - mean[index]!;
+}
+
+/**
+ * How far somebody may go in that ability from birth: a sum of what their origin and their traits give and of a draw for it alone. The
+ * player has no draw, and their traits count for what they say.
+ */
+function bornWith(w: World, person: Person, origin: Origin, index: number): number {
+  const { pack: { params: { abilities }, traits } } = w;
+  const { birth, player } = abilities;
   const ability = ABILITIES[index]!;
-  const own = person.isPlayer ? player.talent : birth.sdEach * normalOf(w, person.id, ABILITY_DRAW, index);
-  const sum = birth.mean + birth.sdFamily * familyPart(w, person) + own + birth.general[level]
-    + (ability === field ? birth.field[level] : 0) + (ability === inclination ? birth.inclination : 0);
-  const [least, most] = birth.range;
-  return Math.min(most, Math.max(least, sum));
+  const common = birth.mean + schoolPart(abilities, origin, ability) + birth.sdFamily * familyPart(w, person);
+  const own = person.isPlayer ? player.talent : 0;
+  if (!makesAbilities(w, person)) {
+    const drawn = person.isPlayer ? 0 : birth.sdEach * normalOf(w, person.id, ABILITY_DRAW, index);
+    return withinRange(abilities, common + own + drawn + (ability === origin.inclination ? birth.inclination : 0));
+  }
+  const drawn = person.isPlayer ? 0 : traitPart(w, person, origin, index);
+  return withinRange(abilities, common + own + drawn + pullOf(traits, traitsOfPerson(w, person), index));
 }
 
 /** The value of a table at an age, by straight lines. */
@@ -104,21 +143,45 @@ function atAge(points: ByAge, age: number): number {
 }
 
 /**
- * What somebody without a career can do at their age: the years have brought them so far
+ * What somebody without a career can do at that age: the years have brought them so far
  * towards what they were born with, and studies some of the rest at once, which the years
  * would have brought anyway. Late in life the distance left narrows, then ability falls.
  */
-function withoutCareer(w: World, person: Person, index: number): Abilities {
-  const { byAge, schoolAhead, schoolAheadUntil: [full, none], fieldAhead, ...late } = w.pack.params.abilities;
-  const origin = originOfPerson(w, person);
-  const born = bornWith(w, person, origin, index);
-  const age = yearsBetween(person.birthDay, w.day);
+function atThatAge(abilities: Params['abilities'], { level, field }: Schooling, index: number, born: number, age: number): Abilities {
+  const { byAge, schoolAhead, schoolAheadUntil: [full, none], fieldAhead, ...late } = abilities;
   const missing = 1 - atAge(byAge, age);
   const lasts = Math.min(1, Math.max(0, (none - age) / (none - full)));
-  const inField = ABILITIES[index] === origin.field ? 1 - fieldAhead * lasts : 1;
-  const grown = born * (1 - missing * (1 - schoolAhead[origin.level] * lasts) * inField);
+  const inField = ABILITIES[index] === field ? 1 - fieldAhead * lasts : 1;
+  const grown = born * (1 - missing * (1 - schoolAhead[level] * lasts) * inField);
   const max = grown + (born - grown) * (1 - late.narrowY) ** Math.max(0, age - late.narrowFromAge);
   return { now: grown * (1 - late.fallY) ** Math.max(0, age - late.fallFromAge), max };
+}
+
+function withoutCareer(w: World, person: Person, index: number): Abilities {
+  const origin = originOfPerson(w, person);
+  return atThatAge(w.pack.params.abilities, origin, index, bornWith(w, person, origin, index), yearsBetween(person.birthDay, w.day));
+}
+
+/** What a character is made of, for what they can do. `tradeStars` go to `trade`, today and in how far they may go. */
+export interface ChosenOrigin {
+  age: number;
+  schooling: Schooling;
+  traits: readonly TraitId[];
+  trade: Ability | null;
+  tradeStars: number;
+}
+
+/**
+ * The five abilities of a player so made on their first day, in the order of `ABILITIES` and as they are written: of no world and
+ * without a draw, so that what is shown while choosing is what there will be. Without a trade, what `startCareer` writes of them.
+ */
+export function chosenAbilities({ abilities }: Params, catalogue: readonly TraitDef[], who: ChosenOrigin): Abilities[] {
+  return ABILITIES.map((ability, index) => {
+    const born = withinRange(abilities, abilities.birth.mean + schoolPart(abilities, who.schooling, ability) + abilities.player.talent
+      + pullOf(catalogue, who.traits, index) + (ability === who.trade ? who.tradeStars / STARS : 0));
+    const { now, max } = atThatAge(abilities, who.schooling, index, born, who.age);
+    return { now: inTenThousandths(now), max: inTenThousandths(max) };
+  });
 }
 
 /** Those of somebody average for nobody. */
@@ -203,6 +266,24 @@ export function raisePotential(w: World, personId: Id, ability: Ability, share =
   abilities[index] = raised;
   setExtra(person, 'raises', { n: n + 1, day: w.day });
   return true;
+}
+
+/**
+ * Adds to each of the five, today and in how far they may go, what something in their life has changed for good; within what
+ * anybody is born with, but never taking away what they have reached beyond it.
+ */
+export function shiftAbilities(w: World, personId: Id, by: readonly number[]): void {
+  const abilities = growing(w, personId)?.abilities;
+  if (abilities === undefined) return;
+  const [least, most] = w.pack.params.abilities.birth.range;
+  const moved = (x: number, change: number) =>
+    inTenThousandths(change > 0 ? Math.max(x, Math.min(most, x + change)) : Math.min(x, Math.max(least, x + change)));
+  by.forEach((change, i) => {
+    if (change === 0) return;
+    const max = moved(abilities[ABILITIES.length + i]!, change);
+    abilities[ABILITIES.length + i] = max;
+    abilities[i] = Math.min(max, moved(abilities[i]!, change));
+  });
 }
 
 /** The value of the first age not reached yet, or 0 beyond them all. */

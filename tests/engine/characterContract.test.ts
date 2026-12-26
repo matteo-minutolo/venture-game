@@ -8,7 +8,6 @@ import { attentionOf } from '../../src/engine/roles';
 import * as study from '../../src/engine/study';
 import { advanceDay } from '../../src/engine/tick';
 import * as traits from '../../src/engine/traits';
-import { WORLD } from '../../src/engine/types';
 import type { CharacterCommand, StudyCommand } from '../../src/engine/types';
 import { characterView, personView, rulesView } from '../../src/engine/views';
 import { careerView } from '../../src/engine/views/career';
@@ -132,16 +131,6 @@ describe('before there is a world', () => {
     previewOf(setup);
     expect(creation.previewCharacter).toHaveBeenCalledWith(params, catalogue, setup);
     expect(TRAITS).toEqual(catalogue);
-  });
-});
-
-describe('traits count nowhere yet', () => {
-  it('in no lever, for nobody', () => {
-    const w = withPlayer('medium');
-    const { id } = mkPerson(w, { traits: ['avido', 'temerario'] });
-    for (const lever of ['greed', 'risk'] as const) for (const who of [id, w.playerId!]) expect(traits.leverOf(w, who, lever, null)).toBe(0);
-    expect(traits.traitsOf(w, id)).toEqual(['avido', 'temerario']);
-    expect(traits.traitsSeen(w, WORLD, id).known).toEqual([]);
   });
 });
 

@@ -22,7 +22,7 @@ import type {
 } from '../../src/engine/types';
 import { createWorld } from '../../src/engine/worldgen';
 import {
-  closeNow, ignoreReputation, mkCompany, mkFund, mkInvestor, mkPerson, mkWorld, PLAYER, withPlayer,
+  closeNow, ignoreReputation, mkCompany, mkFund, mkInvestor, mkPerson, mkWorld, PLAYER, withPlayer, withoutTraits,
 } from './helpers';
 
 const pack = loadDataPack(rawFittizioIt);
@@ -91,7 +91,7 @@ describe('a world without a player', () => {
     // the economy was calibrated again with them; then for all that came with version 7, for the
     // reasons given in sameWorld.test.ts. What the player adds is left out.
     // The news of who doubles its revenue came later, and takes nothing from the world: without it, all is as it was.
-    const before = structuredClone(pack);
+    const before = withoutTraits(pack);
     before.params.model.growthNews.minRevenueY = Number.MAX_SAFE_INTEGER;
     const { player, settings, attention, ...w } = createWorld(before, { seed, scale: 0.1 });
     expect(player).toBeNull();

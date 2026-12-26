@@ -38,8 +38,11 @@ export interface TraitDef {
   points: number;
 }
 
-/** The words of the traits, by id: never saved. The name for a man and for a woman; the advantage and the price in a sentence each. */
-export type TraitTexts = Record<TraitId, { name: { m: string; f: string }; good: string; bad: string }>;
+/**
+ * The words of the traits, by id: never saved. The name for a man and for a woman; the advantage and the price in a sentence each; and,
+ * for a trait that moves abilities, the same for a game in which it does not (`old`).
+ */
+export type TraitTexts = Record<TraitId, { name: { m: string; f: string }; good: string; bad: string; old?: { good: string; bad: string } }>;
 
 export interface TraitParams {
   /**
@@ -209,6 +212,7 @@ export const studySchema: z.ZodType<StudyParams> = z.strictObject({
 
 export const traitTextsSchema: z.ZodType<TraitTexts> = z.record(text, z.strictObject({
   name: z.strictObject({ m: text, f: text }), good: text, bad: text,
+  old: z.strictObject({ good: text, bad: text }).optional(),
 }));
 
 /** What of the ready characters is not in the pack they belong to. */

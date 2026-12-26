@@ -29,7 +29,7 @@ import type { Cents, Company, Id, Motion, Round, World } from '../../src/engine/
 import { trueValuation } from '../../src/engine/valuation';
 import { decisionsView } from '../../src/engine/views';
 import { createWorld } from '../../src/engine/worldgen';
-import { ignoreReputation, mkCompany, mkFund, mkInvestor, mkPerson, runDays, withPlayer } from './helpers';
+import { ignoreReputation, mkCompany, mkFund, mkInvestor, mkPerson, runDays, withoutTraits, withPlayer } from './helpers';
 
 const TOTAL = 100_000;
 const OK = { ok: true };
@@ -843,7 +843,7 @@ describe('a world without a player', () => {
   // Taken on 25 December 2026 with the calibration of the whole of delivery 2B (docs/calibrazione-strato-2b.md): new people have
   // five abilities, boards are paid, setbacks and whoever may overtake a company are answered in every world, player or not.
   it('is the one it was when it was last changed on purpose', () => {
-    const a = createWorld(loadDataPack(rawFittizioIt), { seed: 9, scale: 0.1 });
+    const a = createWorld(withoutTraits(loadDataPack(rawFittizioIt)), { seed: 9, scale: 0.1 });
     advanceDays(a, 400);
     // Pinned, where it used to be compared with a second run of the same code: taken at the end of delivery 2A and again
     // with version 7, with the fingerprints of sameWorld.test.ts and for the same reasons. The pack is left out: a parameter added later is no change of this world.

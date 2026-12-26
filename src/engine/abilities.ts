@@ -10,7 +10,7 @@ import { setExtra } from './columns';
 import type { TraitDef } from './characterPack';
 import type { ByAge, Params } from './datapack';
 import { hash01 } from './rng';
-import { makesAbilities, pullOf, traitMoments, traitsOfPerson } from './traits';
+import { leverOf, makesAbilities, pullOf, traitMoments, traitsOfPerson } from './traits';
 import { ABILITIES, SCHOOL_LEVELS } from './types';
 import type { Ability, Day, ExecArea, Id, Person, Schooling, TraitId, World } from './types';
 
@@ -232,13 +232,14 @@ function growing(w: World, personId: Id): { person: Person; abilities: number[] 
   return person.abilities === undefined ? null : { person, abilities: person.abilities };
 }
 
-/** Closes that part, 0..1, of the distance between what they can do and how far they may go. */
+/** Closes that part, 0..1, of the distance between what they can do and how far they may go: a little more, or less, of it by character. */
 export function learn(w: World, personId: Id, ability: Ability, part: number): void {
   const abilities = growing(w, personId)?.abilities;
   if (abilities === undefined) return;
   const index = ABILITIES.indexOf(ability);
   const [now, max] = [abilities[index]!, abilities[ABILITIES.length + index]!];
-  abilities[index] = Math.min(max, downToTenThousandths(now + (max - now) * Math.min(1, part)));
+  const learned = Math.min(1, part * (1 + leverOf(w, personId, 'learning', null)));
+  abilities[index] = Math.min(max, downToTenThousandths(now + (max - now) * learned));
 }
 
 /** Whether what they do that day may raise how far they may go: so many times in a life, some years apart, whatever the ability. */

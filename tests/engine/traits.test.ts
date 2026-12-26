@@ -107,13 +107,13 @@ describe('the catalogue', () => {
     expect(pairsToChoose(w)[0]).toEqual(['visionario', 'metodico']);
     // Those left out only move what a player decides alone, or abilities; two of them come back when others keep things in mind (3C).
     expect(pairsToChoose(oldGame()).map(([one]) => one)).toEqual([
-      'visionario', 'carismatico', 'studioso', 'generoso', 'ambizioso', 'instancabile', 'perfezionista', 'negoziatore', 'accentratore',
+      'visionario', 'carismatico', 'studioso', 'leale', 'generoso', 'ambizioso', 'instancabile', 'perfezionista', 'negoziatore', 'accentratore',
     ]);
     // Where nobody ever learns anything, not even how fast somebody does.
     const older = oldGame();
     older.pack.params.abilities.grows = false;
     expect(pairsToChoose(older).flat()).not.toContain('studioso');
-    expect(pairsToChoose(older)).toHaveLength(8);
+    expect(pairsToChoose(older)).toHaveLength(9);
   });
 });
 

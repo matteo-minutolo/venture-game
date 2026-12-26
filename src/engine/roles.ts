@@ -8,6 +8,7 @@ import { learn, startCareer } from './abilities';
 import { dayFromIso, ymd } from './calendar';
 import { meet, meetThoseOf, noteCareer } from './careers';
 import { studyAttention, studyDays } from './study';
+import { leverOf } from './traits';
 import { ABILITIES } from './types';
 import type { Ability, Company, Day, ExecArea, Id, Role, RoleKind, Seat, Stage, World } from './types';
 
@@ -241,17 +242,25 @@ export function stepExperienceYear(w: World): void {
 /**
  * Points a post costs that person: what the table says, more for a CEO for each
  * empty first-level post of the company, and nothing for a plain director's seat
- * on the board of the company the person leads.
+ * on the board of the company the person leads. `moreVacant`: posts there that they would leave empty.
  */
 export function attentionCost(
-  w: World, role: Pick<Role, 'personId' | 'companyId' | 'kind'>,
+  w: World, role: Pick<Role, 'personId' | 'companyId' | 'kind'>, moreVacant = 0,
 ): number {
   const { attention, attentionPerVacantPost } = w.pack.params.team;
   const c = w.companies[role.companyId];
   if (role.kind === 'director' && c?.ceoId === role.personId) return 0;
-  if (role.kind !== 'ceo' || c === undefined) return attention[role.kind];
-  const vacant = Object.values(c.execs).filter((exec) => exec === null).length;
-  return attention.ceo + attentionPerVacantPost * vacant;
+  if (role.kind !== 'ceo' || c === undefined) return weighsOn(w, role.personId, attention[role.kind]);
+  const vacant = Object.values(c.execs).filter((exec) => exec === null).length + moreVacant;
+  return weighsOn(w, role.personId, attention.ceo + attentionPerVacantPost * vacant);
+}
+
+/**
+ * What so many points of a post are to that person, whole: more or less for the player, by character. For the others what the
+ * table says, for everybody reads it on their page: how well they stand it shows only in their work (`leadSkill`).
+ */
+export function weighsOn(w: World, personId: Id, points: number): number {
+  return personId === w.playerId ? Math.round(points * (1 + leverOf(w, personId, 'attention', null))) : points;
 }
 
 /** The points of all their posts, and of the course they follow. */

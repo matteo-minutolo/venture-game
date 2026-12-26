@@ -29,10 +29,11 @@ import { giveAway, onPlayerPurchase } from './playerBooks';
 import { proposalBlock } from './proposals';
 import { hash01 } from './rng';
 import { hasOpenRound, isRoundOpen, openRoundPrice, withdrawNeedless } from './rounds';
-import { attentionOf, focusOf, rolesOf } from './roles';
+import { attentionOf, focusOf, rolesOf, weighsOn } from './roles';
 import { studiedYears } from './study';
 import { isInOwnHands } from './success';
 import { giveFromPool, isOpenToPosts, leaveTalent, standingFor, withinReach } from './team';
+import { publicLever } from './traits';
 import { WORLD } from './types';
 import type {
   AddMoneyBlock,
@@ -209,7 +210,7 @@ export function monthsOfCash(w: World, c: Company): number {
 
 /** What leading a company founded today would change for the player, as `jobPreview` says it of a company there is: all its posts are empty. */
 export function leadPreview(w: World, playerId: Id): JobPreview {
-  const attention = attentionToLead(w);
+  const attention = weighsOn(w, playerId, attentionToLead(w));
   const after = attentionOf(w, playerId) + attention;
   // An idea pays its CEO nothing: whoever is paid a salary today keeps it.
   return { attention, after, focus: focusOf(w, playerId), focusAfter: Math.min(1, w.pack.params.team.attentionLimit / after), salaryLost: 0 };
@@ -225,18 +226,20 @@ const PAY_STEP = 50_00;
 
 /**
  * What somebody who looks that good, 0..1, asks: the better they look, the more in all, and their own leaning, always
- * the same, says how much of it in pay and how much in shares. Made of nothing the player does not see.
+ * the same, says how much of it in pay and how much in shares; and more of both, or less, for who everybody knows to want it.
+ * Made of nothing the player does not see.
  */
 function asks(w: World, rules: FounderParams, personId: Id, looks: number): LeadOffer {
   const { payM: [payLeast, payMost], sharesPermille: [sharesLeast, sharesMost] } = rules.leaders;
   // Pay and shares, 0..1 each within what the pack allows, come to twice that.
   const [least, most] = [Math.max(0, 2 * looks - 1), Math.min(1, 2 * looks)];
   const pay = least + (most - least) * hash01(w.seed, personId, LEANING_DRAW);
-  const payM = Math.round((payLeast + pay * (payMost - payLeast)) / PAY_STEP) * PAY_STEP;
+  const wants = 1 + publicLever(w, personId, 'greed', null, true);
+  const payM = Math.round((payLeast + pay * (payMost - payLeast)) * wants / PAY_STEP) * PAY_STEP;
   return {
     personId,
     payM: Math.min(payMost, Math.max(payLeast, payM)),
-    sharesPermille: Math.round(sharesLeast + (2 * looks - pay) * (sharesMost - sharesLeast)),
+    sharesPermille: Math.min(sharesMost, Math.max(sharesLeast, Math.round((sharesLeast + (2 * looks - pay) * (sharesMost - sharesLeast)) * wants))),
   };
 }
 

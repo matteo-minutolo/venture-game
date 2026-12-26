@@ -1,6 +1,6 @@
 /** Monthly life of a company: revenue, staff, costs, cash, stage and history. */
 import { averageAbility } from './abilities';
-import { areaSkill, leadSkill } from './atWork';
+import { areaSkill, growthPush, leadSkill, productPush } from './atWork';
 import { monthsBetween } from './calendar';
 import { stepChallengeMonth } from './challenges';
 import { sectorPush } from './cycles';
@@ -57,7 +57,7 @@ export interface GrowthParts {
 export function growthParts(w: World, c: Company): GrowthParts {
   return growthPartsFrom(w, c, {
     quality: c.quality,
-    lead: leadSkill(w, c),
+    lead: leadSkill(w, c) + growthPush(w, c),
     commercial: areaSkill(w, c, 'commercial'),
     fame: leadFame(w, c),
   });
@@ -192,7 +192,7 @@ function updateStage(w: World, c: Company): void {
  */
 function improveProduct(w: World, c: Company): void {
   const { productDriftM, productFadeM } = w.pack.params.team.effects;
-  const change = productDriftM * (areaSkill(w, c, 'product') - averageAbility(w)) - productFadeM * c.polish;
+  const change = productDriftM * (areaSkill(w, c, 'product') + productPush(w, c) - averageAbility(w)) - productFadeM * c.polish;
   // Age wears the idea itself, not the work done on it.
   const age = productAgeing(w, c);
   if (age > 0) c.quality -= age;

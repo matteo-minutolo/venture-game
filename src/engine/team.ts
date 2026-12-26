@@ -24,6 +24,7 @@ import { chance, drawDistinct, hash01, rand, randInt } from './rng';
 import { addRole, attentionCost, attentionOf, canTake, hasDirectors, removeRole, rolesOf } from './roles';
 import { isRaising } from './rounds';
 import { recordStory } from './story';
+import { leverOf } from './traits';
 import { ABILITIES, COURSES, WORLD } from './types';
 import type { Company, Course, Day, Exec, ExecArea, Id, LeaveHow, Person, Role, World } from './types';
 import { insertAscending } from './util';
@@ -502,11 +503,13 @@ export function leaveAllPosts(w: World, personId: Id, how: LeaveHow): void {
 /**
  * What a CEO run by the game wants: the course of the stage, or, short of cash and
  * with no capital increase on its way, one step from the course in force towards
- * profit. By stage and cash alone: nobody reads the phase of the sector.
+ * profit: the careful sooner, the bold later. By stage and cash alone: nobody reads the phase of the sector. A company that the
+ * player leads is judged as any other.
  */
 export function wantedCourse(w: World, c: Company): Course {
   const { courseByStage, courseCashMonths } = w.pack.params.team;
-  if (runwayMonths(w, c) >= courseCashMonths || isRaising(w, c.id)) return courseByStage[c.stage];
+  const bold = c.ceoId === w.playerId ? 0 : leverOf(w, c.ceoId, 'risk', c.id);
+  if (runwayMonths(w, c) >= courseCashMonths * (1 - bold) || isRaising(w, c.id)) return courseByStage[c.stage];
   return COURSES[Math.min(COURSES.length - 1, COURSES.indexOf(c.course) + 1)]!;
 }
 
@@ -611,6 +614,20 @@ function retiresNow(w: World, personId: Id, newYear: boolean): boolean {
   return months >= 1 + Math.floor(hash01(w.seed, personId, RETIRE_DRAW) * RETIRE_SPREAD_MONTHS);
 }
 
+/**
+ * The chance that somebody at the top of the company goes this month of their own will, where `yearly` is the usual one in a year: by
+ * character, and by that of who leads it, whose team stays with them or does not.
+ */
+export function quitChanceM(w: World, c: Company, personId: Id, yearly: number): number {
+  const stays = leverOf(w, personId, 'loyalty', c.id) + (personId === c.ceoId ? 0 : leverOf(w, c.ceoId, 'loyalty', c.id));
+  return (yearly / 12) * (1 - stays);
+}
+
+/** After how many months who leads the company sends away somebody who does poorly: some find it hard, some do not wait. */
+export function dismissesAfterMonths(w: World, c: Company): number {
+  return w.pack.params.team.fireAfterMonths * (1 + leverOf(w, c.ceoId, 'loyalty', c.id));
+}
+
 /** Who goes this month, of those at the top. True if an executive's post was emptied. */
 function stepLeaving(w: World, c: Company): boolean {
   const t = w.pack.params.team;
@@ -622,7 +639,7 @@ function stepLeaving(w: World, c: Company): boolean {
   let left = false;
 
   if (w.persons[c.ceoId] !== undefined && decides(c.ceoId)) {
-    const how = tooOld(c.ceoId) ? 'retired' : chance(w, t.ceoQuitYearly / 12) ? 'resigned' : null;
+    const how = tooOld(c.ceoId) ? 'retired' : chance(w, quitChanceM(w, c, c.ceoId, t.ceoQuitYearly)) ? 'resigned' : null;
     if (how !== null && !succession(w, c, how)) appointCeo(w, c, null, how);
   }
   for (const area of EXEC_AREAS) {
@@ -631,10 +648,10 @@ function stepLeaving(w: World, c: Company): boolean {
     const { personId } = exec;
     if (decides(personId) && tooOld(personId)) vacate(w, c, area, 'retired');
     else if (
-      alone && monthsBetween(exec.sinceDay, w.day) >= t.fireAfterMonths &&
+      alone && monthsBetween(exec.sinceDay, w.day) >= dismissesAfterMonths(w, c) &&
       mid(abilityStars(w, c.ceoId, personId, area)) < t.fireBelowStars
     ) vacate(w, c, area, 'dismissed', true);
-    else if (decides(personId) && chance(w, t.quitYearly / 12)) quit(w, c, area);
+    else if (decides(personId) && chance(w, quitChanceM(w, c, personId, t.quitYearly))) quit(w, c, area);
     else continue;
     left = true;
   }

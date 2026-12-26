@@ -1,7 +1,7 @@
 /** What the interface reads about the working life of the player, and about whom a post could go to. */
 import { abilityFor } from '../abilities';
 import { isoFromDay } from '../calendar';
-import { fameOf, fameStars } from '../fame';
+import { fameChange, fameStars } from '../fame';
 import { ifWorkLeft, limitsOfPost } from '../inside';
 import { applicationBlock, hasLedOnlyNewborn, hasWorked, incomeM, jobPreview, moneySeen, payFor, resignPreview, REST_DAYS, seatFeeM } from '../jobs';
 import { abilityView } from '../knowledge';
@@ -42,7 +42,7 @@ function resignView(w: World, obs: Id, { companyId, kind, area }: Role): ResignV
   const { leftEarly, resignedInCrisis } = w.pack.params.fame.events;
   const change = (cost.leftEarly ? leftEarly : 0) + (cost.inCrisis ? resignedInCrisis : 0);
   return {
-    ...cost, fameLost: STARS_OF_FAME * Math.min(fameOf(w, obs), Math.max(0, -change)),
+    ...cost, fameLost: STARS_OF_FAME * Math.max(0, -fameChange(w, obs, change)),
     trades: works ? tradesLeftView(ifWorkLeft(w, obs, c)) : null,
   };
 }

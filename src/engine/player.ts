@@ -11,6 +11,7 @@ import { companiesOf, isFounder, transferShares } from './captable';
 import { meet } from './careers';
 import { setExtra } from './columns';
 import { characterOf, checkCharacter } from './creation';
+import { leverOf } from './traits';
 import { addContacts, addParents } from './family';
 import { holdsLockedGift, paidBy } from './founded';
 import { buyersOfIdea } from './founding';
@@ -239,7 +240,9 @@ function sellerAccepts(w: World, offer: BuyOffer): boolean {
   const had = isByIdea(w, company) ? paidBy(w, companyId, sellerId) : null;
   if (had !== null && pricePerShare * had.shares < had.paid) return false;
   const { min, max } = SELLER_PREMIUM;
-  const premium = min + (max - min) * hash01(w.seed, sellerId, PREMIUM_SALT);
+  // Whoever deals better gets a part of it for themself, the seller or the player; never below what the seller thinks the shares are worth.
+  const dealt = leverOf(w, sellerId, 'bargain', companyId, true) - (w.playerId === null ? 0 : leverOf(w, w.playerId, 'bargain', companyId, true));
+  const premium = Math.max(0, min + (max - min) * (hash01(w.seed, sellerId, PREMIUM_SALT) + dealt));
   const estimated = aiEstimateValue(w, sellerId, companyId) / company.sharesOutstanding;
   return pricePerShare >= estimated * (1 + premium);
 }

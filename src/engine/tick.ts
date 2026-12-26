@@ -30,6 +30,7 @@ import { stepPlayerDay, stepPlayerMonth } from './player';
 import { tidyWork } from './commands';
 import { closeBondsOf } from './bonds';
 import { closeJobsOf, stepJobsDay, stepJobsMonth, succession } from './jobs';
+import { stepDiscovery } from './discovery';
 import { closeStudyOf, stepStudyDay } from './study';
 import { closeSetbacksOf, stepSetbacksDay, stepSetbacksMonth } from './setbacks';
 import { stepRedDay } from './red';
@@ -362,6 +363,7 @@ export function advanceDay(w: World): void {
   if (isYearStart(w.day)) stepYear(w);
   // After the month: a course weighs on as many as it lasts.
   stepStudyDay(w);
+  stepDiscovery(w);
   thawBoards(w, voting);
   tidyWork(w);
   stepRedDay(w);

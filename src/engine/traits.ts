@@ -13,8 +13,8 @@ import type { Lever, TraitDef } from './characterPack';
 import { setExtra } from './columns';
 import { fameOf, fameStars } from './fame';
 import { hash01 } from './rng';
-import { ABILITIES } from './types';
-import type { Id, Person, TraitId, World } from './types';
+import { ABILITIES, WORLD } from './types';
+import type { Ability, Id, Person, TraitId, World } from './types';
 import { addWorkNews } from './workIds';
 
 /** Why life has given somebody a trait: a company of theirs failed; somebody they counted on let them down; somebody taught them. */
@@ -73,6 +73,15 @@ function catalogueOf(traits: readonly TraitDef[], howMany: readonly number[]): C
   const catalogue = { pairs, withLevers: pairs.filter((pair) => pair.every(hasLever)), byId, mean, variance };
   known.set(traits, { howMany: key, catalogue });
   return catalogue;
+}
+
+/** Which way the traits of each of these lists pull every lever: a month asks for them by the hundred thousand. */
+const pulls = new WeakMap<readonly TraitId[], { of: Catalogue; by: Partial<Record<Lever, number>> }>();
+
+function signOf(catalogue: Catalogue, traits: readonly TraitId[], lever: Lever): number {
+  let known = pulls.get(traits);
+  if (known?.of !== catalogue) pulls.set(traits, known = { of: catalogue, by: {} });
+  return known.by[lever] ??= Math.sign(traits.reduce((total, id) => total + (catalogue.byId.get(id)?.levers[lever] ?? 0), 0));
 }
 
 const catalogueIn = (w: World) => catalogueOf(w.pack.traits, w.pack.params.traits.howMany);
@@ -151,8 +160,14 @@ export function traitsOf(w: World, personId: Id): TraitId[] {
 }
 
 /** Whether traits count at all: in a game begun before them, not until the player has chosen their own (R160). */
-function countIn(w: World): boolean {
+export function countIn(w: World): boolean {
   return countForAbilities(w) || (w.playerId !== null && w.persons[w.playerId]?.traits !== undefined);
+}
+
+/** The same of one person and one decision: `companyId` is the company it is about, `withPlayer` says that it is about the player. */
+function countHere(w: World, personId: Id, companyId: Id | null, withPlayer: boolean): boolean {
+  if (!countIn(w)) return false;
+  return countForAbilities(w) || withPlayer || personId === w.playerId || (companyId !== null && w.companies[companyId]?.ceoId === w.playerId);
 }
 
 /**
@@ -162,20 +177,35 @@ function countIn(w: World): boolean {
  * company it is about, null for none; `withPlayer` says that it is a decision about the player: something the player proposed, sells, buys or asks for.
  */
 export function leverOf(w: World, personId: Id, lever: Lever, companyId: Id | null, withPlayer = false): number {
-  const { reach, levers } = w.pack.params.traits;
-  if (!countIn(w)) return 0;
-  const isAboutPlayer = withPlayer || personId === w.playerId || (companyId !== null && w.companies[companyId]?.ceoId === w.playerId);
-  if (reach === 'player' && !isAboutPlayer) return 0;
-  const { byId } = catalogueIn(w);
-  const sum = traitsOf(w, personId).reduce((total, id) => total + (byId.get(id)?.levers[lever] ?? 0), 0);
-  return Math.sign(sum) * levers[lever];
+  const person = w.persons[personId];
+  if (person === undefined || person.deathDay !== null || !countHere(w, personId, companyId, withPlayer)) return 0;
+  return signOf(catalogueIn(w), traitsOfPerson(w, person), lever) * w.pack.params.traits.levers[lever];
 }
 
 /**
- * The levers that do something for a player. Not `risk`, `patience` and `loyalty`: they tilt decisions, and the player takes
- * theirs alone. `warmth` and `fade` join them when others keep in mind what is done to them (3C).
+ * The same by the traits that everybody knows, for a figure that everybody may read: what somebody is paid must not tell what nobody has
+ * discovered, nor change with what the player has. 0 for the player, who asks for what they want.
  */
-const FOR_PLAYER: readonly Lever[] = ['greed', 'bargain', 'learning', 'fameUp', 'fameDown', 'youngGrowth', 'costs', 'product', 'team', 'attention'];
+export function publicLever(w: World, personId: Id, lever: Lever, companyId: Id | null, withPlayer = false): number {
+  if (personId === w.playerId || !countHere(w, personId, companyId, withPlayer)) return 0;
+  const { known } = traitsSeen(w, WORLD, personId);
+  return signOf(catalogueIn(w), known, lever) * w.pack.params.traits.levers[lever];
+}
+
+/** Whether the trait takes an ability of whoever has it further, or less far: there it must not count a second time as a lever. */
+export function movesAbility(w: World, personId: Id, lever: Lever, ability: Ability): boolean {
+  const { byId } = catalogueIn(w);
+  return traitsOf(w, personId).some((id) => {
+    const def = byId.get(id);
+    return def?.levers[lever] !== undefined && def.ability[ability] !== undefined;
+  });
+}
+
+/**
+ * The levers that do something for a player. Not `risk` and `patience`, which tilt decisions, nor `greed`: the player takes theirs alone,
+ * and asks for what they want. `warmth` and `fade` join them when others keep in mind what is done to them (3C).
+ */
+const FOR_PLAYER: readonly Lever[] = ['loyalty', 'bargain', 'learning', 'fameUp', 'fameDown', 'youngGrowth', 'costs', 'product', 'team', 'attention'];
 
 /**
  * The pairs a player may choose from, in the order of the catalogue: in a game begun before traits, only those that would do something for

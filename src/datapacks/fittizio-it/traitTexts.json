@@ -43,15 +43,15 @@
   },
   "leale": {
     "name": { "m": "Leale", "f": "Leale" },
-    "good": "Resta a lungo dove lavora, e non dimentica le persone.",
+    "good": "Resta a lungo dove lavora, e la sua squadra resta a lungo.",
     "bad": "Fatica a mandare via chi non rende, ed è più debole in Commerciale.",
-    "old": { "good": "Resta a lungo dove lavora, e non dimentica le persone.", "bad": "Fatica a mandare via chi non rende." }
+    "old": { "good": "Resta a lungo dove lavora, e la sua squadra resta a lungo.", "bad": "Fatica a mandare via chi non rende." }
   },
   "spregiudicato": {
     "name": { "m": "Spregiudicato", "f": "Spregiudicata" },
     "good": "Manda via subito chi non rende, ed è più forte in Commerciale.",
-    "bad": "Se ne va appena trova di meglio, e dimentica presto le persone.",
-    "old": { "good": "Manda via subito chi non rende.", "bad": "Se ne va appena trova di meglio, e dimentica presto le persone." }
+    "bad": "Se ne va appena trova di meglio, e la sua squadra si scioglie presto.",
+    "old": { "good": "Manda via subito chi non rende.", "bad": "Se ne va appena trova di meglio, e la sua squadra si scioglie presto." }
   },
   "paziente": {
     "name": { "m": "Paziente", "f": "Paziente" },
@@ -90,14 +90,14 @@
   "ambizioso": {
     "name": { "m": "Ambizioso", "f": "Ambiziosa" },
     "good": "Punta in alto, ed è più forte in Guida.",
-    "bad": "Chiede di più per sé, e se trova di meglio se ne va.",
-    "old": { "good": "Punta sempre più in alto.", "bad": "Chiede di più per sé, e se trova di meglio se ne va." }
+    "bad": "Chiede di più per sé, se ne va se trova di meglio, e la sua squadra si scioglie presto.",
+    "old": { "good": "Punta sempre più in alto.", "bad": "Chiede di più per sé, se ne va se trova di meglio, e la sua squadra si scioglie presto." }
   },
   "appagato": {
     "name": { "m": "Appagato", "f": "Appagata" },
-    "good": "Resta volentieri dov’è, e chiede poco per sé.",
+    "good": "Resta volentieri dov’è, chiede poco per sé, e la sua squadra resta a lungo.",
     "bad": "Si accontenta, ed è più debole in Guida.",
-    "old": { "good": "Resta volentieri dov’è, e chiede poco per sé.", "bad": "Si accontenta di quello che ha." }
+    "old": { "good": "Resta volentieri dov’è, chiede poco per sé, e la sua squadra resta a lungo.", "bad": "Si accontenta di quello che ha." }
   },
   "instancabile": {
     "name": { "m": "Instancabile", "f": "Instancabile" },

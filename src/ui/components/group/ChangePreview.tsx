@@ -42,13 +42,15 @@ export function useChange(command: GroupChangeCommand | null): GroupPreview | nu
   return command === null || JSON.stringify(answer?.args[0]) !== JSON.stringify(command) ? null : answer!.value;
 }
 
-export function ChangePreview({ preview, aboutId, mineOutside, names }: {
+export function ChangePreview({ preview, aboutId, mineOutside, names, ends = null }: {
   preview: GroupPreview;
   /** The company that is moved, or the holding that is changed. */
   aboutId: Id;
   /** What part of it they have in person, where it is in no group. */
   mineOutside?: { before: number; after: number } | undefined;
   names: { company: string; owner: string; most: number };
+  /** What is said of it afterwards, if it ends. */
+  ends?: string | null;
 }) {
   const { refusal, before, after, fees, tax, taxPutOff, cash, asks, worthBefore, worthAfter, newShares } = preview;
   if (refusal !== null || after === null) {
@@ -73,7 +75,7 @@ export function ChangePreview({ preview, aboutId, mineOutside, names }: {
       <div className="change-ways">
         <Side title={t.before} groups={before} id={aboutId} gone={t.notYet} />
         <i aria-hidden="true" />
-        <Side title={t.after} groups={after} id={aboutId} gone={t.gone} />
+        <Side title={t.after} groups={after} id={aboutId} gone={ends ?? t.gone} />
       </div>
       <table>
         <thead><tr><td /><th scope="col">{t.before}</th><th scope="col">{t.after}</th></tr></thead>
@@ -86,6 +88,7 @@ export function ChangePreview({ preview, aboutId, mineOutside, names }: {
         {cash !== 0 && <Fact label={cash > 0 ? t.cashIn : t.cashOut}><span className="num">{fmtExactMoney(Math.abs(cash))}</span></Fact>}
         {(newShares ?? 0) > 0 && <Fact label={t.newShares}><span className="num">{fmtNumber(newShares!)}</span></Fact>}
       </dl>
+      {tax > 0 && cash > 0 && <p className="quiet">{t.taxWhy}</p>}
       <div className="change-asks">
         {asks.length === 0 ? <p className="gain">{t.asksNobody}</p> : asks.map(({ holdingId, name, rule }) => <p key={holdingId}>{fill(t.asks[rule], { name })}</p>)}
         {asks.length > 0 && <p className="quiet">{t.asksThen}</p>}

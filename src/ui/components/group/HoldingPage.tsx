@@ -174,7 +174,7 @@ export function ChangeGroup({ row, view, holding }: Props) {
   if (view.position === null || Object.values(deeds).every((why) => why === 'notInCharge')) return null;
   const isShared = deeds.branch !== 'nobodyElse' && deeds.branch !== 'notInCharge';
   const changes: Partial<Record<DeedKey, Change>> = {
-    contribute: { kind: 'bring', ...ofIt }, handUp: { kind: 'handUp', ...ofIt, owned }, merge: { kind: 'merge', ...ofIt }, dissolve: { kind: 'dissolve', ...ofIt }, join: { kind: 'join', ...ofIt }, branch: { kind: 'branch', ...ofIt, owned, myShares: mine },
+    contribute: { kind: 'bring', ...ofIt }, handUp: { kind: 'handUp', ...ofIt, owned }, merge: { kind: 'merge', ...ofIt }, dissolve: { kind: 'dissolve', ...ofIt, isAlone: holding.isAlone }, join: { kind: 'join', ...ofIt }, branch: { kind: 'branch', ...ofIt, owned, myShares: mine },
     buyout: { kind: 'buyout', ...ofIt, otherShares: view.sharesOutstanding - mine, perShare: eachOf(holding, view.sharesOutstanding) },
   };
   const whyNot = (key: DeedKey) => (key === 'sub' || key === 'join' ? deeds.contribute : deeds[key as keyof typeof deeds]);

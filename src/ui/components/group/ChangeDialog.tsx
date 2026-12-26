@@ -21,7 +21,8 @@ interface OfHolding { holdingId: Id; name: string }
 /** What is about to be changed; `fromId` null: the player's own shares. */
 export type Change =
   | { kind: 'move'; companyId: Id; name: string; fromId: Id | null; fromName: string; toId?: Id }
-  | ({ kind: 'bring' | 'merge' | 'dissolve' | 'join' } & OfHolding)
+  | ({ kind: 'bring' | 'merge' | 'join' } & OfHolding)
+  | ({ kind: 'dissolve'; isAlone: boolean } & OfHolding)
   | ({ kind: 'handUp'; owned: HoldingView['owned'] } & OfHolding)
   | ({ kind: 'branch'; owned: HoldingView['owned']; myShares: number } & OfHolding)
   | ({ kind: 'buyout'; perShare: { low: Cents; high: Cents; exact: boolean }; otherShares: number } & OfHolding);
@@ -32,6 +33,7 @@ interface FrameProps {
   command: GroupChangeCommand | null;
   /** What the preview is about, and the names for a refusal. */
   about: { id: Id; company: string; owner: string; outside?: { before: number; after: number } | undefined };
+  ends?: string;
   children?: ReactNode;
   onClose(done: string | null): void;
 }
@@ -40,7 +42,7 @@ interface FrameProps {
 const withTerms = (command: GroupChangeCommand, { newShares }: GroupPreview): GroupChangeCommand =>
   (command.c === 'contribute' || command.c === 'askToJoin' ? { ...command, newShares: newShares ?? 0 } : command);
 
-function Frame({ title, text, command, about, children, onClose }: FrameProps) {
+function Frame({ title, text, command, about, ends, children, onClose }: FrameProps) {
   const run = useStore((s) => s.run);
   const preview = useChange(command);
   const most = useSimQuery<HoldingTermsView | null>('holdingTerms').answer?.value?.maxLevels ?? 0;
@@ -54,7 +56,7 @@ function Frame({ title, text, command, about, children, onClose }: FrameProps) {
   return (
     <Dialog title={title} text={text} isWide disabled={!isReady} act={act} onCancel={() => onClose(null)} onDone={() => onClose(preview!.asks[0] === undefined ? t.done : fill(t.asked, { name: preview!.asks[0].name }))}>
       {children}
-      {command !== null && (preview === null ? <p className="quiet" role="status">{t.working}</p> : <ChangePreview preview={preview} aboutId={about.id} mineOutside={about.outside} names={names} />)}
+      {command !== null && (preview === null ? <p className="quiet" role="status">{t.working}</p> : <ChangePreview preview={preview} aboutId={about.id} mineOutside={about.outside} names={names} ends={ends ?? null} />)}
       {command?.c === 'askToJoin' && isReady && <p className="quiet">{t.answersHim}</p>}
     </Dialog>
   );
@@ -225,7 +227,7 @@ export function ChangeDialog({ change, onClose }: { change: Change; onClose(done
     case 'handUp': return <HandUpDialog change={change} onClose={onClose} />;
     case 'merge': return <MergeDialog change={change} onClose={onClose} />;
     case 'dissolve':
-      return <Frame title={fill(t.dissolve.title, { name: change.name })} text={fill(t.dissolve.text, { name: change.name })} command={{ c: 'dissolveHolding', holdingId: change.holdingId }} about={{ id: change.holdingId, company: change.name, owner: change.name }} onClose={onClose} />;
+      return <Frame title={fill(t.dissolve.title, { name: change.name })} text={fill(t.dissolve.text, { name: change.name })} command={{ c: 'dissolveHolding', holdingId: change.holdingId }} about={{ id: change.holdingId, company: change.name, owner: change.name }} ends={change.isAlone ? t.dissolvedMine : t.dissolved} onClose={onClose} />;
     case 'branch': return <BranchDialog change={change} onClose={onClose} />;
     case 'join': return <JoinDialog change={change} onClose={onClose} />;
     case 'buyout': return <BuyoutDialog change={change} onClose={onClose} />;

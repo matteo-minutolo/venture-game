@@ -1,0 +1,1 @@
+{"variants": {"adesso": [], "numeri di prima": ["traits.levers.youngGrowth=0.06", "traits.levers.product=0.06", "traits.levers.costs=0.02", "traits.levers.team=0.06"], "leve ferme": ["traits.levers.youngGrowth=0", "traits.levers.product=0", "traits.levers.costs=0", "traits.levers.team=0"]}, "worlds": {"seeds": [1, 2, 3, 4, 5, 6, 7, 8], "years": 10, "scale": 0.3}}

@@ -84,9 +84,10 @@ describe('the ranking of people', () => {
 
 describe('founders', () => {
   test('are named on the page of the company, if any is left', async () => {
-    FakeWorker.answers.company = companyView({ founders: ['Ada Riva', 'Ugo Neri', 'Lia Sala'] });
+    FakeWorker.answers.company = companyView({ founders: ['Ada Riva', 'Ugo Neri', 'Lia Sala'].map((name, i) => ({ id: 70 + i, name })) });
     await play('company', { companyId: 20 });
-    expect(screen.getByText('Fondatori: Ada Riva, Ugo Neri e Lia Sala')).toBeTruthy();
+    expect(screen.getByText(/^Fondatori/).textContent).toBe('Fondatori: Ada Riva, Ugo Neri e Lia Sala');
+    expect(screen.getByRole('link', { name: 'Ugo Neri' }).getAttribute('href')).toBe('#/persona/71');
     cleanup();
     FakeWorker.answers.company = companyView();
     await play('company', { companyId: 20 });
@@ -94,7 +95,7 @@ describe('founders', () => {
   });
 
   test('are named in the news of a birth', () => {
-    const { container } = render(<NewsLine news={news('founded', { founders: ['Ada Riva', 'Ugo Neri'] })} />);
+    const { container } = render(<NewsLine news={news('founded', { founders: ['Ada Riva', 'Ugo Neri'].map((name, i) => ({ id: 70 + i, name })) })} />);
     expect(container.textContent).toBe('Nasce Alfa, fondata da Ada Riva e Ugo Neri.');
   });
 });

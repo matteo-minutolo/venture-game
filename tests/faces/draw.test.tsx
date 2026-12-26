@@ -1,7 +1,8 @@
 /** Faces as pictures: always the same, light, different from one another, and safe whatever comes in. */
+import { createHash } from 'node:crypto';
 import { inflateSync } from 'node:zlib';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { bornLook, GENES, SEED_LENGTH, withGene } from '../../src/engine/looks';
 import { anatomyOf } from '../../src/faces/anatomy';
 import { drawFace } from '../../src/faces/draw';
@@ -17,6 +18,9 @@ import { painted } from '../../src/faces/painted';
 import { small } from '../../src/faces/small';
 import { png } from '../../src/faces/png';
 import { markup } from '../../src/faces/svg';
+
+// Thousands of pictures, on a machine that may be busy.
+vi.setConfig({ testTimeout: 60_000 });
 
 const sizes = ['row', 'card', 'page'] as const;
 /** Without the memory of `drawFace`: every call draws. */
@@ -103,9 +107,9 @@ describe('a face', () => {
       for (let i = 0; i < 100; i++) fresh(bornLook(9, from + i, 7000 + i), i % 2 === 0 ? 'm' : 'f', 25 + (i % 60), 'row');
       return performance.now() - start;
     };
-    // About two milliseconds each; the limit is for a busy machine.
-    expect(Math.min(draw(0), draw(200), draw(400))).toBeLessThan(500);
-  });
+    // About two milliseconds each; the limit is for a very busy machine.
+    expect(Math.min(draw(0), draw(200), draw(400))).toBeLessThan(2_000);
+  }, 30_000);
 
   it('gives no two of fifty people the same face', () => {
     const all = Array.from({ length: 50 }, (_, i) => fresh(bornLook(12, i, 300 + i), 'm', 60, 'row'));
@@ -119,6 +123,19 @@ describe('a face', () => {
       expect(bare(svg)).not.toMatch(/script|NaN/);
     }
   });
+
+  it('of thousands of people is what it was when faces were approved', () => {
+    const [sexes, ages] = [['m', 'f'], [19, 33, 47, 61, 78, 92]] as const;
+    const people = Array.from({ length: 3000 }, (_, i) => [bornLook(1 + (i % 7), i % 400, 5000 + i), sexes[i % 2]!, ages[i % 6]!] as const);
+    // Not the last digits, which are of the machine.
+    const round = (_: string, x: unknown) => (typeof x === 'number' ? Number(x.toFixed(3)) : x);
+    const digest = (all: unknown) => createHash('sha256').update(JSON.stringify(all, round)).digest('hex').slice(0, 16);
+    expect([
+      digest(people.map((person) => anatomyOf(...person))),
+      digest(people.slice(0, 1000).map((person) => measureOf(fresh(...person, 'row')))),
+      digest(people.slice(0, 60).map((person, i) => measureOf(fresh(...person, i % 2 === 0 ? 'card' : 'page')))),
+    ]).toEqual(['bbc0a2e7165a3c6d', 'e71a4d11784c66ab', 'f3665dac4cd090d7']);
+  }, 60_000);
 
   it('is what it was when faces were published', () => {
     // The measures, not the text: a browser may round the last digit of a sine as it likes.

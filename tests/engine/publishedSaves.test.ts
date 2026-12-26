@@ -5,7 +5,7 @@
  * the last of layer 1, `v5` of f7bf1d2, the last before companies had a team, and `v6` of
  * f0413f1, the first with teams and boards.
  */
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 import { rawFittizioIt } from '../../src/datapacks/fittizio-it';
@@ -18,7 +18,8 @@ import { applyCommand } from '../../src/engine/player';
 import { deserialize, SAVE_VERSION, serialize } from '../../src/engine/save';
 import { advanceDays } from '../../src/engine/tick';
 import type { World } from '../../src/engine/types';
-import { identitiesView, portfolioView, rulesView } from '../../src/engine/views';
+import { facesView, identitiesView, personView, portfolioView, rankingsView, rulesView } from '../../src/engine/views';
+import { careerView } from '../../src/engine/views/career';
 import { createWorld } from '../../src/engine/worldgen';
 
 const textOf = (name: string) =>
@@ -221,4 +222,27 @@ describe('a save with names from a file', () => {
     expect(checkInvariants(w)).toEqual([]);
     expect(serialize(deserialize(serialize(w)))).toBe(serialize(w));
   });
+});
+
+/** Every save there is, of a version published or about to be: with faces nothing more is kept, and nothing is moved by looking. */
+it.each(readdirSync(new URL('../fixtures/', import.meta.url)).map((file) => file.replace('.vgsave', '')))('the game of %s shows the faces and the lives of its people, and is saved as it was', (name) => {
+  const w = deserialize(textOf(name));
+  const before = serialize(w);
+  const me = w.playerId!;
+  const ids = [...new Set([...rankingsView(w, me, 'persons', 100).rows.map((row) => row.id), me, ...Object.keys(w.past).map(Number).slice(0, 20)])];
+  const faces = facesView(w, ids);
+  expect(faces.map(([id]) => id)).toEqual(ids);
+  for (const id of ids) {
+    const card = personView(w, me, id)!;
+    // Of who has the name of a real person nothing is told of before the game began.
+    if (card.toldFrom === null) expect(card.life[0], `${name} ${id}`).toMatchObject({ kind: 'born' });
+    else expect(card.life.filter(({ year }) => year < card.toldFrom!), `${name} ${id}`).toEqual([]);
+    const look = faces.find(([other]) => other === id)![1];
+    // Whoever has the name of a real person has no invented face.
+    expect(look === null).toBe(card.realName === 'whole');
+    expect(card.toldFrom === null).toBe(look !== null);
+  }
+  careerView(w, me);
+  expect(serialize(w)).toBe(before);
+  expect(before).not.toMatch(/"(look|face|life)"/);
 });

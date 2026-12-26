@@ -12,6 +12,7 @@ import { FoundLink } from '../components/founding/FoundLink';
 import { Fame } from '../components/Governance';
 import { JobOffers, named } from '../components/JobOffers';
 import { Fact, Panel } from '../components/Panel';
+import { FacedLink } from '../components/PersonLink';
 import { PastRoles, roleText } from '../components/RoleList';
 import { Said } from '../components/Said';
 import { schoolingText } from '../schooling';
@@ -152,7 +153,10 @@ export function Career() {
         <p className="quiet">{t.lead}</p>
         {career && (
           <>
-            {career.schooling !== null && <p className="career-studies">{schoolingText(career.schooling)}</p>}
+            <p className="career-me">
+              <FacedLink id={career.me.id} name={career.me.name} />
+              {career.schooling !== null && <span className="career-studies">{schoolingText(career.schooling)}</span>}
+            </p>
             <dl className="figures person-figures">
               <Fact label={t.fame} help={it.person.fameHelp}>
                 <Fame stars={career.fameStars} />

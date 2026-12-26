@@ -58,7 +58,7 @@ describe('the posts of the past', () => {
     w.day += 100;
     leaveSeat(w, c, me);
     expect(careerView(w, me)!.pastPosts.map(({ kind, fromIso, toIso }) => [kind, fromIso, toIso])).toEqual([
-      ['director', seated, isoFromDay(w.day)], ['chair', seated, isoFromDay(w.day - 100)],
+      ['director', seated, isoFromDay(w.day)], ['chair', null, isoFromDay(w.day - 100)],
     ]);
   });
 });
@@ -114,7 +114,7 @@ describe('the career of the player', () => {
     expect(career.focus).toBeCloseTo(attentionLimit / career.attention);
     leaveSeat(w, c, me);
     expect(careerView(w, me)!.pastPosts).toEqual([
-      { companyId: c.id, companyName: c.name, kind: 'chair', area: null, fromIso: sinceIso, toIso: sinceIso },
+      { companyId: c.id, companyName: c.name, kind: 'chair', area: null, fromIso: null, toIso: sinceIso },
     ]);
   });
 

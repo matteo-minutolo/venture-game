@@ -1,15 +1,23 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
-import { afterEach, describe, expect, test } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, test } from 'vitest';
 import type { PersonView } from '../../src/engine/viewTypes';
 import { personCard } from '../../src/i18n/person';
 import { PersonCard } from '../../src/ui/components/person/PersonCard';
+import { useFaceDrawer } from '../../src/ui/components/person/Portrait';
+import { useStore } from '../../src/ui/store';
 import { hueOf, initialsOf } from '../../src/ui/components/person/familyLook';
 import { outfitOf } from '../../src/ui/components/person/view';
 import { FACES, FOUNDER_REMEMBERED, MYSELF, NAMES_AT_THE_LIMIT, REAL_NAME, TYCOON, UNKNOWN } from './samples/person';
 
-afterEach(cleanup);
-const show = (person: PersonView, faces = FACES) => render(<PersonCard person={person} faces={faces} />).container;
+const initial = useStore.getState();
+beforeAll(useFaceDrawer.load);
+beforeEach(() => useStore.setState({ faces: FACES }));
+afterEach(() => {
+  cleanup();
+  useStore.setState(initial, true);
+});
+const show = (person: PersonView) => render(<PersonCard person={person} />).container;
 const part = (id: string) => screen.getByTestId(id);
 
 describe('the card of a person', () => {
@@ -30,9 +38,11 @@ describe('the card of a person', () => {
     show(TYCOON);
     const story = part('person-story');
     const years = [...story.querySelectorAll('.life-year')].map((x) => x.textContent);
-    expect(years.slice(0, 3)).toEqual(['1956', '1984', '2001']);
+    expect(years.slice(0, 3)).toEqual(['1956', '1984', '2009']);
     expect(story.textContent).toContain('Diventa amministratore delegato di Corsanti Tessuti');
-    expect(story.textContent).toContain('La sua fama arriva a 3,5 stelle');
+    expect(story.textContent).toContain('Lascia l’incarico in Corsanti Tessuti');
+    // What is not told is said.
+    expect(story.textContent).toContain('Qui si leggono solo gli incarichi da amministratore delegato e da dirigente');
     expect(story.textContent).toContain('Vede fallire un’azienda di cui non resta il nome');
     expect(within(story).queryByRole('link', { name: 'Filatura Ollona' })).toBeNull();
     expect(within(story).getByRole('link', { name: 'Lanificio Brenta' }).getAttribute('href')).toBe('#/azienda/30');
@@ -67,7 +77,7 @@ describe('the card of a person', () => {
   test('says in one line that little is known, and promises nothing', () => {
     const card = show(UNKNOWN);
     expect(part('person-story').querySelectorAll('p')).toHaveLength(1);
-    expect(part('person-story').textContent).toContain('Della sua vita non si conosce ancora nessun fatto importante.');
+    expect(part('person-story').textContent).toContain('Non c’è altro da raccontare');
     expect(part('person-wealth').textContent).toBe('Non è noto');
     expect(card.textContent).not.toMatch(/in arrivo|tratti|opinione/i);
   });
@@ -87,6 +97,30 @@ describe('the card of a person', () => {
     expect(card.querySelector('svg.face')).toBeNull();
     expect(card.querySelector('.portrait-page')!.textContent).toBe('OP');
     expect(part('real-person').textContent).toContain('sono inventati');
+    expect(part('person-story').textContent).toContain('Prima del 2027 il gioco non racconta niente.');
+    expect(part('person-story').textContent).not.toContain('Nasce');
+    expect(part('person-roles').textContent).not.toMatch(/ dal |20\d\d/);
+    expect(part('person-past-roles').textContent).toContain('fino al 2028');
+    cleanup();
+    show({ ...REAL_NAME, alive: false, diedIso: '2029-02-01', roles: [] });
+    expect(part('person-life').textContent).toBe('1 feb 2029, a 58 anni');
+  });
+
+  test('says when it is only what their shares are worth', () => {
+    const card = show(NAMES_AT_THE_LIMIT);
+    expect(card.textContent).toContain('Valore delle sue quote');
+    expect(card.textContent).not.toContain('Patrimonio stimato');
+    expect(outfitOf({ ...NAMES_AT_THE_LIMIT, wealth: { low: 100, high: 200, exact: false } }).means).toBe('comfortable');
+    expect(outfitOf({ ...NAMES_AT_THE_LIMIT, wealth: { low: 100, high: 200, exact: false }, wealthOf: 'all' }).means).toBe('modest');
+  });
+
+  test('shows a long life from its latest facts, and the others when asked', () => {
+    show({ ...MYSELF, life: Array.from({ length: 60 }, (_, i) => ({ year: 2030 + i, kind: 'bought' as const, companyId: null, name: `Alfa ${i}` })) });
+    const story = within(part('person-story'));
+    expect([story.queryByText(/Alfa 19$/), story.getByText(/Alfa 20$/), story.getByText(/Alfa 59$/)].map(Boolean)).toEqual([false, true, true]);
+    fireEvent.click(story.getByRole('button', { name: 'Mostra i 20 fatti di prima' }));
+    expect(story.getByText(/Alfa 0$/)).toBeTruthy();
+    expect(story.queryByRole('button')).toBeNull();
   });
 
   test('speaks to the player about themselves', () => {
@@ -98,7 +132,8 @@ describe('the card of a person', () => {
   });
 
   test('keeps the place of a face that has not come yet, and leaves nothing unsaid', () => {
-    const card = show(TYCOON, new Map());
+    useStore.setState({ faces: new Map() });
+    const card = show(TYCOON);
     expect(card.querySelectorAll('.portrait')).toHaveLength(4);
     expect(card.querySelector('svg.face')).toBeNull();
     for (const person of [TYCOON, UNKNOWN, FOUNDER_REMEMBERED, REAL_NAME, MYSELF, NAMES_AT_THE_LIMIT]) {

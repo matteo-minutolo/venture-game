@@ -149,8 +149,8 @@ export interface CompanyView {
   /** Holders and listed companies only. The valuation is null for the months in which a listed company had no price. */
   history: { dateIso: string; revenue: Cents; profit: Cents; valuation: Cents | null }[] | null;
   holders: { holderId: Id; name: string; kind: string; stake: number }[];
-  /** Names of the persons who have held shares since it was founded, largest holding first. */
-  founders: string[];
+  /** The persons who have held shares since it was founded, largest holding first. */
+  founders: PersonName[];
   openRound: RoundView | null;
   openMotions: MotionView[];
   /** What its board has on the agenda in the matters of the observer's post, where they have no vote; none of `asked`. */
@@ -315,10 +315,14 @@ export interface ChallengeAnswer {
   outlook: 'poor' | 'good' | 'nearSure';
 }
 
-/** A person as a name to show and to follow, with their fame, which is public. */
-export interface PersonRef {
+/** A person as a name to show and to follow. */
+export interface PersonName {
   id: Id;
   name: string;
+}
+
+/** With their fame, which is public. */
+export interface PersonRef extends PersonName {
   /** 1 to 5 by halves, the same for everybody. */
   fameStars: number;
 }
@@ -329,7 +333,8 @@ export interface ExecView {
   age: number;
   /** The one their post asks for, as far as the observer can tell. */
   ability: AbilityView;
-  sinceIso: string;
+  /** Null for who has the name of a real person and had the post before the game began: that is not told. */
+  sinceIso: string | null;
   /** What the company pays them a month: for shareholders and listed companies; null otherwise, and in a game that pays nobody. */
   salaryM: Cents | null;
 }
@@ -429,7 +434,8 @@ export interface PersonView {
   name: string;
   /** Of somebody dead, the age they died at. */
   age: number;
-  bornIso: string;
+  /** Null for who has the name of a real person: see `toldFrom`. */
+  bornIso: string | null;
   alive: boolean;
   /** Null for the living. */
   diedIso: string | null;
@@ -445,20 +451,23 @@ export interface PersonView {
   attention: number;
   attentionLimit: number;
   /** Their posts in live companies: by ascending company, then post. */
-  roles: { companyId: Id; companyName: string; kind: RoleKind; area: ExecArea | null; sinceIso: string }[];
+  roles: { companyId: Id; companyName: string; kind: RoleKind; area: ExecArea | null; sinceIso: string | null }[];
   /** Whether the name is that of a real person, or only the surname, of a relative the game has made up. */
   realName: 'whole' | 'surname' | null;
+  /** The year the game began, for who has the name of a real person: nothing before it is told, and the dates that would are null. Null for the others. */
+  toldFrom: number | null;
   /**
    * Posts they held and that are worth telling, the latest first; `companyId` is null for a
-   * company of which nothing is left but the name.
+   * company of which nothing is left but the name, `fromIso` where nobody wrote down the day (of a Chair), or it is not told.
    */
-  pastRoles: { companyId: Id | null; companyName: string; kind: RoleKind; area: ExecArea | null; fromIso: string; toIso: string }[];
+  pastRoles: { companyId: Id | null; companyName: string; kind: RoleKind; area: ExecArea | null; fromIso: string | null; toIso: string }[];
   /** Whom they come from. None of their relatives are told of who has the name of a real person, nor are they told as anybody's: the game invents no kin for them. */
   family: { id: Id; name: string; relatives: { id: Id; name: string; tie: KinTie; isDead?: true }[] };
   /** Their parts of live companies, as the page of each company tells them; the largest first, none for the dead. */
   owns: { companyId: Id; companyName: string; stake: Estimate | number }[];
-  /** What everybody can tell they are worth, as in the league table; the player's own as they know it. Null for the dead. */
+  /** Of who is in the league table, what it says; of the others only what their shares are worth (`wealthOf`), null if they have none; the player's own as they know it. Null for the dead. */
   wealth: Estimate | null;
+  wealthOf: 'all' | 'shares';
   life: LifeLine[];
   /** The traits whoever looks has discovered, in the order they came to know them; all of them for the player's own. None for the dead and for who has the name of a real person. */
   traits: TraitId[];
@@ -472,13 +481,15 @@ export interface PersonView {
 export type KinTie = 'parent' | 'partner' | 'child' | 'relative';
 
 /**
- * What happened in a life and everybody could see. `bought`, `sold` and `fame` are of the player alone, and told to nobody else;
- * `founded` of the others is of the live companies whose page names them among the founders.
+ * What happened in a life. Of the others only what everybody could see and the world will remember for as long as it remembers them:
+ * `born`, `ceo`, `exec`, `left`, `bankrupt`, `died`. The rest is of the player alone, and told to nobody else. `bought` and `sold` are
+ * the first purchase and the first sale of a company, `takenOver` and `closed` how one that concerned them ended.
  */
 export type LifeKind =
-  | 'born' | 'ceo' | 'chair' | 'director' | 'exec' | 'founded' | 'left' | 'listed' | 'sold' | 'bought' | 'bankrupt' | 'fame' | 'died';
+  | 'born' | 'ceo' | 'chair' | 'director' | 'exec' | 'founded' | 'left' | 'leftSeat' | 'listed' | 'sold' | 'bought' | 'takenOver' | 'closed'
+  | 'bankrupt' | 'fame' | 'died';
 
-/** A fact of a life. At most `MAX_LIFE` are told, the oldest first: of too many, the least important are left out. */
+/** A fact of a life. The oldest first; once told it stays as it is. */
 export interface LifeLine {
   year: number;
   kind: LifeKind;
@@ -744,7 +755,7 @@ export interface NewsView {
   personId: Id | null;
   personName: string | null;
   /** Of a company just born, those who still hold it. */
-  founders: string[];
+  founders: PersonName[];
   /** Of an acquisition. */
   acquirer: AcquirerView | null;
   data: Record<string, number | string>;
@@ -757,6 +768,8 @@ export interface OfferView {
   companyName: string;
   sellerId: Id;
   sellerName: string;
+  /** As the `kind` of a holder. */
+  sellerKind: string;
   shares: number;
   pricePerShare: Cents;
   decidesIso: string;
@@ -782,6 +795,8 @@ export interface BidView {
   companyName: string;
   buyerId: Id;
   buyerName: string;
+  /** As the `kind` of a holder. */
+  buyerKind: string;
   /** The most the buyer takes. */
   shares: number;
   /** How many of them the player can sell now: those they hold, have not put up for sale and may sell (`locked`). */
@@ -841,6 +856,7 @@ export interface DealsView {
 }
 
 export interface CharacterView {
+  id: Id;
   name: string;
   age: number;
   sex: 'm' | 'f';
@@ -905,6 +921,8 @@ export interface MotionView {
   kind: MotionKind;
   /** Null when the company itself proposes. */
   proposer: string | null;
+  /** Of a person, to follow to their card. */
+  proposerId: Id | null;
   deadlineIso: string;
   /** 0 once closed. */
   daysLeft: number;
@@ -971,6 +989,8 @@ export interface MotionView {
 
 /** The working life of the player, as the player reads it. */
 export interface CareerView {
+  /** The player. */
+  me: PersonName;
   posts: {
     companyId: Id; companyName: string; kind: RoleKind; area: ExecArea | null; sinceIso: string; attention: number; payM: Cents;
     /** What leaving it today would cost them; null for shares, which are not a post. */

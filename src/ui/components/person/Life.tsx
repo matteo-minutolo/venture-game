@@ -1,4 +1,5 @@
 /** A life, year by year: only what everybody could see. */
+import { useState } from 'react';
 import type { LifeLine } from '../../../engine/viewTypes';
 import { fmtNumber, fmtStars } from '../../../i18n/format';
 import { fill } from '../../../i18n/it';
@@ -15,18 +16,25 @@ function Fact({ line: { kind, companyId, name, n }, isMine }: { line: LifeLine; 
   return (
     <>
       {before}
-      {name === null ? t.forgotten : companyId === null ? name : <Link to="company" params={{ companyId }} className="company-link">{name}</Link>}
+      {name === null ? t.forgotten : companyId === null ? name : <Link to="company" params={{ companyId }}>{name}</Link>}
       {after}
     </>
   );
 }
 
-export function Life({ lines, isMine, isDead }: { lines: readonly LifeLine[]; isMine: boolean; isDead: boolean }) {
+/** So many facts are shown at first, the latest: those before them when asked. */
+const LATEST = 40;
+
+export function Life({ lines: all, isMine, toldFrom }: { lines: readonly LifeLine[]; isMine: boolean; toldFrom: number | null }) {
+  const [isOpen, setOpen] = useState(false);
+  const lines = isOpen || all.length <= LATEST + 1 ? all : all.slice(-LATEST);
+  const left = all.length - lines.length;
   const years = [...new Set(lines.map(({ year }) => year))];
   // To be born, and to die, is no story yet.
   const isKnown = lines.some(({ kind }) => kind !== 'born' && kind !== 'died');
   return (
     <Panel title={isMine ? t.lifeTitleMine : t.lifeTitle} className="life" testId="person-story">
+      {left > 0 && <button type="button" className="plain more" onClick={() => setOpen(true)}>{fill(t.earlier, { n: fmtNumber(left) })}</button>}
       {lines.length > 0 && (
         <ol className="life-years">
           {years.map((year) => (
@@ -39,7 +47,8 @@ export function Life({ lines, isMine, isDead }: { lines: readonly LifeLine[]; is
           ))}
         </ol>
       )}
-      {!isKnown && <p className="quiet">{isMine ? t.lifeUnknownMine : isDead ? t.lifeUnknownDead : t.lifeUnknown}</p>}
+      {toldFrom !== null && <p className="quiet">{fill(t.toldFrom, { year: String(toldFrom) })}</p>}
+      {isMine ? !isKnown && <p className="quiet">{t.lifeUnknownMine}</p> : <p className="quiet">{isKnown ? t.lifeHelp : t.lifeUnknown}</p>}
     </Panel>
   );
 }

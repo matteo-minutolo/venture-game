@@ -738,6 +738,9 @@ const person = {
   wealthUnknown: 'Non è noto',
   pastRoles: 'Incarichi passati',
   fromTo: 'dal {from} al {to}',
+  /** Of who has the name of a real person, whose past is not told. */
+  until: 'fino al {to}',
+  diedAt: '{died}, a {n} anni',
   roles: 'Incarichi',
   noRoles: 'Oggi non ha incarichi in nessuna azienda.',
   noRolesMine: 'Oggi non hai incarichi in nessuna azienda. Con un posto in consiglio lo trovi qui.',

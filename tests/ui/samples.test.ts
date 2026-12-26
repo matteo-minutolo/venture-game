@@ -14,7 +14,7 @@ import { appointCeo } from '../../src/engine/team';
 import { advanceDay } from '../../src/engine/tick';
 import type { World } from '../../src/engine/types';
 import type {
-  CandidateView, CareerView, CharacterView, CompanyView, CourseOffer, DecisionsView, FoundingView, LeaderView, MarksView, MoneyMonthsView, OpenPostView, PersonView,
+  CandidateView, CareerView, CharacterView, CompanyView, CourseOffer, DecisionsView, FacesView, FoundingView, LeaderView, MarksView, MoneyMonthsView, OpenPostView, PersonView,
 } from '../../src/engine/viewTypes';
 import { newWorkId } from '../../src/engine/workIds';
 import { createWorld } from '../../src/engine/worldgen';
@@ -28,7 +28,7 @@ import { FOUNDING, LEADERS, moneyMonths } from './samples/founding';
 import { CAREER_WITH_OFFERS, OPEN_POSTS, POST_PREVIEW } from './samples/jobs';
 import { COMPANY_ANSWERING } from './samples/mandate';
 import { ITEM_FOR_CHAIR } from './samples/motion';
-import { PERSON } from './samples/person';
+import { FACES, PERSON } from './samples/person';
 import { PREVIEW, PROBLEMS, SETUP } from './samples/creation';
 import { CHALLENGE, SETBACK_LATE } from './samples/setbacks';
 import { CAREER_STUDYING, COURSES } from './samples/study';
@@ -102,6 +102,13 @@ describe('the samples of the interface are like the answers of the game', () => 
       expect(differences(PERSON, person)).toEqual([]);
       expect(person.abilities.map((view) => view.ability)).toEqual(PERSON.abilities.map((view) => view.ability));
     }
+  });
+
+  it('the faces of some people, each with who they are', () => {
+    const { ask, c, player } = chairing();
+    const told = ask<FacesView>('faces', [c.ceoId, player, 987_654_321]);
+    expect(told.map(([id]) => id)).toEqual([c.ceoId, player]);
+    for (const [id, look, sex, birthDay, deathDay] of told) expect(differences(FACES.get(402), { look, sex, birthDay, deathDay }), `${id}`).toEqual([]);
   });
 
   it('a company and an item of its board', () => {

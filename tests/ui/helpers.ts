@@ -141,16 +141,16 @@ export function personView(change: Partial<PersonView> = {}): PersonView {
   return {
     id: 301, name: 'Lia Sala', age: 44, bornIso: '1983-02-11', alive: true, diedIso: null, wealthAtDeath: null, pastRoles: [], isPlayer: false, fameStars: 2.5,
     abilities: ABILITIES.map((which) => ability(which)), schooling: null,
-    realName: null, attention: 55, attentionLimit: 100,
+    realName: null, toldFrom: null, attention: 55, attentionLimit: 100,
     roles: [
       { companyId: 20, companyName: 'Alfa', kind: 'cLevel', area: 'finance', sinceIso: '2026-03-01' },
       { companyId: 30, companyName: 'Beta', kind: 'director', area: null, sinceIso: '2025-06-01' },
     ],
     family: { id: 7, name: 'Sala', relatives: [{ id: 303, name: 'Bice Sala', tie: 'relative' }] },
     owns: [{ companyId: 20, companyName: 'Alfa', stake: 0.02 }],
-    wealth: { low: 900_000_00, high: 1_100_000_00, exact: false },
+    wealth: { low: 900_000_00, high: 1_100_000_00, exact: false }, wealthOf: 'all',
     life: [
-      { year: 1983, kind: 'born', companyId: null, name: null }, { year: 2025, kind: 'director', companyId: 30, name: 'Beta' },
+      { year: 1983, kind: 'born', companyId: null, name: null },
       { year: 2026, kind: 'exec', companyId: 20, name: 'Alfa' },
     ],
     ...change,

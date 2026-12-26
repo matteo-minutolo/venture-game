@@ -323,7 +323,8 @@ export interface ExecView {
   age: number;
   /** The one their post asks for, as far as the observer can tell. */
   ability: AbilityView;
-  sinceIso: string;
+  /** Null for who has the name of a real person and had the post before the game began: that is not told. */
+  sinceIso: string | null;
   /** What the company pays them a month: for shareholders and listed companies; null otherwise, and in a game that pays nobody. */
   salaryM: Cents | null;
 }
@@ -421,7 +422,8 @@ export interface PersonView {
   name: string;
   /** Of somebody dead, the age they died at. */
   age: number;
-  bornIso: string;
+  /** Null for who has the name of a real person: see `toldFrom`. */
+  bornIso: string | null;
   alive: boolean;
   /** Null for the living. */
   diedIso: string | null;
@@ -437,31 +439,36 @@ export interface PersonView {
   attention: number;
   attentionLimit: number;
   /** Their posts in live companies: by ascending company, then post. */
-  roles: { companyId: Id; companyName: string; kind: RoleKind; area: ExecArea | null; sinceIso: string }[];
+  roles: { companyId: Id; companyName: string; kind: RoleKind; area: ExecArea | null; sinceIso: string | null }[];
   /** Whether the name is that of a real person, or only the surname, of a relative the game has made up. */
   realName: 'whole' | 'surname' | null;
+  /** The year the game began, for who has the name of a real person: nothing before it is told, and the dates that would are null. Null for the others. */
+  toldFrom: number | null;
   /**
    * Posts they held and that are worth telling, the latest first; `companyId` is null for a
-   * company of which nothing is left but the name.
+   * company of which nothing is left but the name, `fromIso` where nobody wrote down the day (of a Chair), or it is not told.
    */
-  pastRoles: { companyId: Id | null; companyName: string; kind: RoleKind; area: ExecArea | null; fromIso: string; toIso: string }[];
+  pastRoles: { companyId: Id | null; companyName: string; kind: RoleKind; area: ExecArea | null; fromIso: string | null; toIso: string }[];
   /** Whom they come from. None of their relatives are told of who has the name of a real person, nor are they told as anybody's: the game invents no kin for them. */
   family: { id: Id; name: string; relatives: { id: Id; name: string; tie: 'relative'; isDead?: true }[] };
   /** Their parts of live companies, as the page of each company tells them; the largest first, none for the dead. */
   owns: { companyId: Id; companyName: string; stake: Estimate | number }[];
-  /** What everybody can tell they are worth, as in the league table; the player's own as they know it. Null for the dead. */
+  /** Of who is in the league table, what it says; of the others only what their shares are worth (`wealthOf`), null if they have none; the player's own as they know it. Null for the dead. */
   wealth: Estimate | null;
+  wealthOf: 'all' | 'shares';
   life: LifeLine[];
 }
 
 /**
- * What happened in a life and everybody could see. `bought`, `sold` and `fame` are of the player alone, and told to nobody else;
- * `founded` of the others is of the live companies whose page names them among the founders.
+ * What happened in a life. Of the others only what everybody could see and the world will remember for as long as it remembers them:
+ * `born`, `ceo`, `exec`, `left`, `bankrupt`, `died`. The rest is of the player alone, and told to nobody else. `bought` and `sold` are
+ * the first purchase and the first sale of a company, `takenOver` and `closed` how one that concerned them ended.
  */
 export type LifeKind =
-  | 'born' | 'ceo' | 'chair' | 'director' | 'exec' | 'founded' | 'left' | 'listed' | 'sold' | 'bought' | 'bankrupt' | 'fame' | 'died';
+  | 'born' | 'ceo' | 'chair' | 'director' | 'exec' | 'founded' | 'left' | 'leftSeat' | 'listed' | 'sold' | 'bought' | 'takenOver' | 'closed'
+  | 'bankrupt' | 'fame' | 'died';
 
-/** A fact of a life. At most `MAX_LIFE` are told, the oldest first: of too many, the least important are left out. */
+/** A fact of a life. The oldest first; once told it stays as it is. */
 export interface LifeLine {
   year: number;
   kind: LifeKind;

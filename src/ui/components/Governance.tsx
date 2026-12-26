@@ -38,7 +38,7 @@ function Holder({ exec }: { exec: ExecView }) {
         <PersonFace id={person.id} name={person.name} size="card" />
         <PersonLink id={person.id} name={person.name} />
         <span className="quiet num">
-          {fill(t.age, { n: fmtNumber(age) })}, {fill(t.since, { date: fmtMonth(sinceIso) })}
+          {fill(t.age, { n: fmtNumber(age) })}{sinceIso !== null && `, ${fill(t.since, { date: fmtMonth(sinceIso) })}`}
         </span>
       </p>
       <dl className="pairs">

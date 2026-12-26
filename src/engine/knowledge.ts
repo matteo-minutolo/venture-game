@@ -468,7 +468,13 @@ export function publicNetWorth(
   valueOf: (companyId: Id) => Estimate,
   waiting: Cents = 0,
 ): { value: Estimate; rank: number } {
-  const cash = balance(w, personId) + waiting;
+  return worthWith(w, personId, valueOf, balance(w, personId) + waiting);
+}
+
+/** What their stakes alone are worth at those values: nothing of their cash. */
+export const publicStakes = (w: World, personId: Id, valueOf: (companyId: Id) => Estimate): Estimate => worthWith(w, personId, valueOf, 0).value;
+
+function worthWith(w: World, personId: Id, valueOf: (companyId: Id) => Estimate, cash: Cents): { value: Estimate; rank: number } {
   let [low, high, rank] = [cash, cash, cash];
   for (const companyId of companiesOf(w, personId)) {
     const value = valueOf(companyId);

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 /** The faces beside the names: asked for all at once, never twice, and never in the way of what is read. */
 import { act, cleanup, render, screen } from '@testing-library/react';
-import { afterEach, beforeAll, describe, expect, test } from 'vitest';
+import { afterEach, beforeAll, describe, expect, test, vi } from 'vitest';
 import { dayFromIso } from '../../src/engine/calendar';
 import { bornLook } from '../../src/engine/looks';
 import type { FacesView } from '../../src/engine/viewTypes';
@@ -10,6 +10,8 @@ import { FacedLink, HolderName, PersonNames } from '../../src/ui/components/Pers
 import { useFaceDrawer } from '../../src/ui/components/person/Portrait';
 import { useStore } from '../../src/ui/store';
 import { fakeClient, HEADER, news, settle } from './helpers';
+
+vi.setConfig({ testTimeout: 30_000 });
 
 const initial = useStore.getState();
 beforeAll(useFaceDrawer.load);
@@ -26,7 +28,9 @@ const drawn = () => document.querySelectorAll('.portrait svg').length;
 const places = () => document.querySelectorAll('.portrait').length;
 /** The faces of a list are drawn a few at a time. */
 const allDrawn = (n: number) => act(async () => {
-  for (let i = 0; i < 200 && drawn() < n; i++) await new Promise((done) => setTimeout(done, 5));
+  // However busy the machine is.
+  const until = performance.now() + 20_000;
+  while (drawn() < n && performance.now() < until) await new Promise((done) => setTimeout(done, 5));
 });
 
 describe('the faces of a list', () => {

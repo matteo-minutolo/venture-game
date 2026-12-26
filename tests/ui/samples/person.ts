@@ -38,7 +38,7 @@ const MLN = 1_000_000_00;
 
 /** A card on which only what is given differs from that of somebody of whom little is known. */
 const card = (change: Partial<PersonView>): PersonView => ({
-  ...personView({ abilities: ABILITIES_FROM_OUTSIDE, attention: 0, roles: [], owns: [], wealth: null, life: [] }),
+  ...personView({ abilities: ABILITIES_FROM_OUTSIDE, attention: 0, roles: [], owns: [], wealth: null, wealthOf: 'all', life: [] }),
   ...change,
 });
 
@@ -59,9 +59,8 @@ export const TYCOON = card({
   pastRoles: [{ companyId: 20, companyName: 'Corsanti Tessuti', kind: 'ceo', area: null, fromIso: '1984-05-01', toIso: '2026-04-02' }],
   life: [
     { year: 1956, kind: 'born', companyId: null, name: null }, { year: 1984, kind: 'ceo', companyId: 20, name: 'Corsanti Tessuti' },
-    { year: 2001, kind: 'listed', companyId: 20, name: 'Corsanti Tessuti' }, { year: 2009, kind: 'director', companyId: null, name: 'Filatura Ollona' }, { year: 2014, kind: 'bankrupt', companyId: null, name: null },
-    { year: 2026, kind: 'chair', companyId: 20, name: 'Corsanti Tessuti' },
-    { year: 2028, kind: 'director', companyId: 30, name: 'Lanificio Brenta' }, { year: 2031, kind: 'director', companyId: 31, name: 'Tessitura Adda' }, { year: 2033, kind: 'fame', companyId: null, name: null, n: 3.5 },
+    { year: 2009, kind: 'exec', companyId: null, name: 'Filatura Ollona' }, { year: 2014, kind: 'bankrupt', companyId: null, name: null },
+    { year: 2026, kind: 'left', companyId: 20, name: 'Corsanti Tessuti' }, { year: 2028, kind: 'exec', companyId: 30, name: 'Lanificio Brenta' },
   ],
 });
 
@@ -80,18 +79,19 @@ export const FOUNDER_REMEMBERED = card({
     { companyId: 40, companyName: 'Officine Sartelli', kind: 'ceo', area: null, fromIso: '1979-02-01', toIso: '2016-02-01' },
   ],
   life: [
-    { year: 1951, kind: 'born', companyId: null, name: null }, { year: 1979, kind: 'ceo', companyId: 40, name: 'Officine Sartelli' }, { year: 1998, kind: 'listed', companyId: 40, name: 'Officine Sartelli' },
-    { year: 2016, kind: 'chair', companyId: 40, name: 'Officine Sartelli' }, { year: 2028, kind: 'died', companyId: null, name: null, n: 77 },
+    { year: 1951, kind: 'born', companyId: null, name: null }, { year: 1979, kind: 'ceo', companyId: 40, name: 'Officine Sartelli' },
+    { year: 2016, kind: 'left', companyId: 40, name: 'Officine Sartelli' }, { year: 2028, kind: 'died', companyId: null, name: null, n: 77 },
   ],
 });
 
 /** Marked as bearing the name of a real person; the name itself is invented here. */
 export const REAL_NAME = card({
-  id: 701, name: 'Ottavio Prandelmi', age: 58, bornIso: '1977-05-05', fameStars: 5, realName: 'whole', attention: 70,
+  id: 701, name: 'Ottavio Prandelmi', age: 58, bornIso: null, toldFrom: 2027, fameStars: 5, realName: 'whole', attention: 70,
   family: { id: 14, name: 'Prandelmi', relatives: [] },
-  roles: [{ companyId: 50, companyName: 'Prandelmi Energia', kind: 'ceo', area: null, sinceIso: '2026-01-01' }],
+  roles: [{ companyId: 50, companyName: 'Prandelmi Energia', kind: 'ceo', area: null, sinceIso: null }],
+  pastRoles: [{ companyId: 51, companyName: 'Prandelmi Reti', kind: 'ceo', area: null, fromIso: null, toIso: '2028-06-01' }],
   owns: [{ companyId: 50, companyName: 'Prandelmi Energia', stake: 0.21 }], wealth: about(1_900 * MLN, 2_400 * MLN),
-  life: [{ year: 2026, kind: 'ceo', companyId: 50, name: 'Prandelmi Energia' }],
+  life: [{ year: 2028, kind: 'left', companyId: 51, name: 'Prandelmi Reti' }],
 });
 
 export const MYSELF = card({
@@ -109,7 +109,7 @@ export const NAMES_AT_THE_LIMIT = card({
   id: 901, name: 'Massimiliano-Alessandro Della Quercia Montefiascone', age: 61, bornIso: '1974-12-01', fameStars: 3, attention: 130, schooling: { level: 'top', field: 'finance' },
   family: { id: 48, name: 'Della Quercia Montefiascone', relatives: [{ id: 902, name: 'Maria Guglielmina Della Quercia Montefiascone', tie: 'relative' }] },
   roles: (['ceo', 'chair', 'director'] as const).map((kind, i) => ({ companyId: 70 + i, companyName: LONG, kind, area: null, sinceIso: '2030-10-10' })),
-  owns: [{ companyId: 70, companyName: LONG, stake: about(0.00004, 0.125) }], wealth: about(9_500_000_00, 14 * MLN),
+  owns: [{ companyId: 70, companyName: LONG, stake: about(0.00004, 0.125) }], wealth: about(9_500_000_00, 14 * MLN), wealthOf: 'shares',
   life: [{ year: 2030, kind: 'ceo', companyId: 70, name: LONG }],
 });
 

@@ -48,7 +48,14 @@ export function drawFace(look: Look, sex: Sex, age: number, size: Size, manner: 
   const { anatomy, outfit, key } = asked(look, sex, age, size, manner);
   const known = recall(key);
   if (known !== undefined) return known;
-  const picture = markup(size === 'row' ? small(anatomy, outfit) : painted(anatomy, size, outfit));
+  return keep(key, markup(size === 'row' ? small(anatomy, outfit) : painted(anatomy, size, outfit)));
+}
+
+/** Keeps one that was drawn elsewhere with the same numbers. */
+export const keepFace = ([look, sex, age, size, manner = {}]: Parameters<typeof drawFace>, picture: string): string => keep(asked(look, sex, age, size, manner).key, picture);
+
+function keep(key: string, picture: string): string {
+  if (made.has(key)) return picture;
   made.set(key, picture);
   kept += picture.length;
   for (const [oldest, { length }] of made) {

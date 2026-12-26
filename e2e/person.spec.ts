@@ -35,7 +35,7 @@ for (const size of [{ width: 1280, height: 720 }, { width: 1920, height: 1080 }]
       await expect(names.first()).toBeVisible();
     }
     const first = (await title.textContent())!;
-    await expect(card.locator('.portrait-page svg')).toHaveCount(1);
+    await expect(card.locator('.portrait-page svg:not(.waiting) path').first()).toBeAttached();
     await expect(page.getByTestId('person-story')).toContainText('Nasce');
     await expect(card).not.toContainText(/[{}]|undefined|NaN|in arrivo/);
     await isWithin(page);
@@ -53,6 +53,21 @@ for (const size of [{ width: 1280, height: 720 }, { width: 1920, height: 1080 }]
     expect(errors).toEqual([]);
   });
 }
+
+test('whoever opens a card from far down a ranking comes back there', async ({ page }) => {
+  await openWorld(page, 'small');
+  await page.getByRole('link', { name: 'Classifiche', exact: true }).click();
+  const list = page.getByRole('region', { name: 'Persone più ricche' });
+  await expect(list.locator('.faced').first()).toBeVisible();
+  await list.evaluate((element) => { element.scrollTop = 1500; });
+  const row = list.locator('[data-index="48"] .faced');
+  const name = (await row.textContent())!;
+  await row.click();
+  await expect(page.getByTestId('person-page').getByRole('heading', { level: 1 })).toHaveText(name);
+  await page.goBack();
+  await expect(row).toBeInViewport();
+  expect(await list.evaluate((element) => element.scrollTop)).toBe(1500);
+});
 
 test('who sits on a board has a face there, the same each time the world is opened', async ({ page }) => {
   const errors = watchErrors(page);

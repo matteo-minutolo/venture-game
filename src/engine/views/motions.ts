@@ -164,13 +164,13 @@ function prospectsOf(w: World, obs: Id, c: Company, m: Motion): MotionView['summ
     case 'replaceCeo': {
       const { low, high } = stars(w, obs, c, 'ceo');
       const ceoName = personName(w, c.ceoId);
-      return { ...(ceoName !== null && { ceoName }), ceoStarsLow: low, ceoStarsHigh: high };
+      return { ...(ceoName !== null && { ceoId: c.ceoId, ceoName }), ceoStarsLow: low, ceoStarsHigh: high };
     }
     case 'course':
       return { currentCourse: c.course };
     case 'ceoPay': {
       const ceoName = personName(w, c.ceoId);
-      return { ...(ceoName !== null && { ceoName }), currentPayM: c.ceoPayM };
+      return { ...(ceoName !== null && { ceoId: c.ceoId, ceoName }), currentPayM: c.ceoPayM };
     }
     case 'liquidation': {
       const { low, high } = estimate(w, obs, c, 'cash');

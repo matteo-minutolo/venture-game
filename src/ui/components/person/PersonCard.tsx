@@ -35,6 +35,8 @@ function Head({ person }: { person: PersonView }) {
   const first = MATTERS.map((kind) => roles.find((role) => role.kind === kind)).find((role) => role !== undefined);
   const isDead = diedIso !== null;
   const wealth = isDead ? person.wealthAtDeath : person.wealth;
+  const [wealthLabel, wealthHelp] = isDead ? [p.wealth, p.wealthHelp] : isPlayer ? [t.wealthMine]
+    : person.wealthOf === 'shares' ? [t.wealthShares, t.wealthSharesHelp] : [t.wealth, t.wealthHelp];
   return (
     <header className="person-head">
       <PersonFace id={id} name={name} size="page" dead={isDead} {...outfitOf(person)} />
@@ -51,7 +53,9 @@ function Head({ person }: { person: PersonView }) {
             <>
               <span className="tag tag-void">{p.dead}</span>
               <span className="num" data-testid="person-life">
-                {fill(p.life, { born: fmtDate(person.bornIso), died: fmtDate(diedIso), n: fmtNumber(person.age) })}
+                {person.bornIso === null
+                  ? fill(p.diedAt, { died: fmtDate(diedIso), n: fmtNumber(person.age) })
+                  : fill(p.life, { born: fmtDate(person.bornIso), died: fmtDate(diedIso), n: fmtNumber(person.age) })}
               </span>
             </>
           )}
@@ -69,7 +73,7 @@ function Head({ person }: { person: PersonView }) {
               <Fame stars={fameStars} />
             </span>
           </Fact>
-          <Fact label={isDead ? p.wealth : isPlayer ? t.wealthMine : t.wealth} help={isDead ? p.wealthHelp : isPlayer ? undefined : t.wealthHelp}>
+          <Fact label={wealthLabel!} help={wealthHelp}>
             <span data-testid="person-wealth">{wealth === null ? t.wealthUnknown : <EstimateText value={wealth} />}</span>
           </Fact>
         </dl>
@@ -95,7 +99,7 @@ function Posts({ person: { roles, isPlayer, attention, attentionLimit } }: { per
             <li key={`${role.companyId} ${role.kind} ${role.area}`}>
               <span>{roleText(role)}</span>
               <MarkedLink id={role.companyId} name={role.companyName} className="company-link" />
-              <span className="quiet num">{fill(p.since, { date: fmtDate(role.sinceIso) })}</span>
+              <span className="quiet num">{role.sinceIso !== null && fill(p.since, { date: fmtDate(role.sinceIso) })}</span>
             </li>
           ))}
         </ul>
@@ -173,7 +177,7 @@ export function PersonCard({ person, note, children }: Props) {
           {alive && <Posts person={person} />}
           {alive && <Owned person={person} />}
           <PastRoles roles={person.pastRoles} testId="person-past-roles" />
-          <Life lines={person.life} isMine={isPlayer} isDead={!alive} />
+          <Life lines={person.life} isMine={isPlayer} toldFrom={person.toldFrom} />
         </div>
         <div>
           <Relatives person={person} />

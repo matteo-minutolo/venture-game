@@ -69,6 +69,12 @@ function Successor({ summary }: Pick<MotionView, 'summary'>) {
   return <PersonLink id={Number(summary.successorId)} name={String(summary.successorName)} />;
 }
 
+/** Who leads the company, with a link to their card. */
+function Ceo({ summary: { ceoId, ceoName } }: Pick<MotionView, 'summary'>) {
+  if (ceoName === undefined) return t.someCeo;
+  return ceoId === undefined ? ceoName : <PersonLink id={Number(ceoId)} name={String(ceoName)} />;
+}
+
 function wordsOf({ kind, summary }: MotionView): Record<string, ReactNode> {
   const amount = (key: string) => <strong className="num">{fmtMoney(Number(summary[key]))}</strong>;
   switch (kind) {
@@ -76,7 +82,7 @@ function wordsOf({ kind, summary }: MotionView): Record<string, ReactNode> {
       return { course: courseName(summary.course) ?? t.someCourse };
     case 'ceoPay':
       return {
-        ceo: summary.ceoName ?? t.someCeo,
+        ceo: <Ceo summary={summary} />,
         pay: <strong className="num">{fmtPay(Number(summary.payM ?? 0))}</strong>,
       };
     case 'electChair':
@@ -99,7 +105,7 @@ function wordsOf({ kind, summary }: MotionView): Record<string, ReactNode> {
     case 'dividend':
       return { total: amount('total') };
     case 'replaceCeo':
-      return { ceo: summary.ceoName ?? t.someCeo };
+      return { ceo: <Ceo summary={summary} /> };
     default:
       return {};
   }

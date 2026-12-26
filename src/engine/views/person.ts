@@ -3,22 +3,22 @@
  * they are thought to be worth and the story of their life. The world keeps no such story: it is put together from what it keeps for
  * other reasons, and what cannot be known is left out, never guessed.
  */
-import { ymd } from '../calendar';
-import { companiesOf, isFounder, stake } from '../captable';
-import { eachOnce } from '../careers';
+import { dayFromIso, ymd } from '../calendar';
+import { companiesOf, stake } from '../captable';
+import { eachOnce, isNoted } from '../careers';
 import { fameStars } from '../fame';
-import { publicNetWorth } from '../knowledge';
+import { publicStakes } from '../knowledge';
 import { lookOf } from '../looks';
 import { age, whoIs } from '../people';
 import { rolesOf } from '../roles';
-import { heldSince, personFacts, realNameOf } from '../teamViews';
-import type { Company, Day, Id, Past, Person, Role, World } from '../types';
+import { beganFor, personFacts, realNameOf } from '../teamViews';
+import type { Day, Id, LostWhy, Past, Person, World } from '../types';
 import type { FacesView, LifeKind, LifeLine, PersonView } from '../viewTypes';
-import { byItalian, publicValue, waitingCash } from './common';
+import { byItalian, publicValue } from './common';
 import { knownNetWorth } from './player';
+import { rowInTable } from './rankings';
 
 export const MAX_FACES = 200;
-export const MAX_LIFE = 40;
 
 export function facesView(w: World, ids: readonly Id[]): FacesView {
   return ids.slice(0, MAX_FACES).flatMap((id): FacesView => {
@@ -33,7 +33,7 @@ export function personView(w: World, obs: Id, id: Id): PersonView | null {
   const person = whoIs(w, id);
   const facts = personFacts(w, obs, id);
   if (person === null || facts === null) return null;
-  return { ...facts, family: familyOf(w, person), owns: ownsOf(w, person), wealth: wealthOf(w, obs, person), life: lifeOf(w, obs, person) };
+  return { ...facts, family: familyOf(w, person), owns: ownsOf(w, person), ...wealthOf(w, obs, person), life: lifeOf(w, obs, person) };
 }
 
 /** The living first, then those who are remembered; by name. */
@@ -58,95 +58,89 @@ function ownsOf(w: World, person: Person | Past): PersonView['owns'] {
     .sort((a, b) => b.stake - a.stake || a.companyId - b.companyId);
 }
 
-function wealthOf(w: World, obs: Id, person: Person | Past): PersonView['wealth'] {
-  if (person.deathDay !== null) return null;
-  if (person.id === obs) return knownNetWorth(w, obs);
-  return publicNetWorth(w, person.id, (companyId) => publicValue(w, w.companies[companyId]!), waitingCash(w)(person.id)).value;
+/**
+ * What they are worth is told of who is in the league table, as it stands there. Of the others nobody knows the cash, which would tell
+ * what they are paid too: only what their shares are worth, if they have any.
+ */
+function wealthOf(w: World, obs: Id, person: Person | Past): Pick<PersonView, 'wealth' | 'wealthOf'> {
+  if (person.deathDay !== null) return { wealth: null, wealthOf: 'all' };
+  if (person.id === obs) return { wealth: knownNetWorth(w, obs), wealthOf: 'all' };
+  const shown = rowInTable(w, person.id);
+  if (shown !== null) return { wealth: shown, wealthOf: 'all' };
+  if (companiesOf(w, person.id).length === 0) return { wealth: null, wealthOf: 'all' };
+  return { wealth: publicStakes(w, person.id, (companyId) => publicValue(w, w.companies[companyId]!)), wealthOf: 'shares' };
 }
 
-const LINE_OF: Record<Role['kind'], LifeKind | null> = { ceo: 'ceo', chair: 'chair', cLevel: 'exec', director: 'director', shareholder: null };
-/** What stays when there is too much to tell, and in which order things of one day are told. */
-const WEIGHT: Record<LifeKind, number> = {
-  born: 9, died: 9, founded: 7, listed: 6, ceo: 5, chair: 4, bankrupt: 4, exec: 3, fame: 3, director: 2, left: 1, bought: 0, sold: 0,
-};
-const IN_A_DAY: LifeKind[] = ['born', 'founded', 'bought', 'ceo', 'chair', 'director', 'exec', 'listed', 'fame', 'bankrupt', 'sold', 'left', 'died'];
+/** In which order things of one day are told. */
+const IN_A_DAY: LifeKind[] = ['born', 'founded', 'bought', 'ceo', 'chair', 'director', 'exec', 'listed', 'fame', 'takenOver', 'bankrupt', 'closed', 'sold', 'left', 'leftSeat', 'died'];
 
 interface Fact { day: Day; kind: LifeKind; companyId?: Id; name?: string; n?: number }
-/** A time in a post, until today if `to` is null. */
-interface Stretch { companyId: Id; companyName: string; kind: Role['kind']; from: Day; to: Day | null }
 
-/** The times in which they led a company that the companies themselves tell, for whoever led none worth noting among the posts. */
-function ledByStory(w: World, id: Id, known: readonly Stretch[]): Stretch[] {
-  return Object.entries(w.stories).flatMap(([key, story]) => {
-    const company = w.companies[Number(key)];
-    if (company === undefined || !story.some(({ kind, ref }) => kind === 'ceo' && ref === id)) return [];
-    const changes = story.filter(({ kind }) => kind === 'ceo');
-    return changes.flatMap(({ day, ref }, i): Stretch[] => {
-      const isTold = known.some(({ companyId, kind, from, to }) => companyId === company.id && kind === 'ceo' && from <= day && (to === null || day <= to));
-      if (ref !== id || isTold) return [];
-      return [{ companyId: company.id, companyName: company.name, kind: 'ceo', from: day, to: changes[i + 1]?.day ?? w.day }];
-    });
-  });
-}
-
-function stretchesOf(w: World, person: Person | Past): Stretch[] {
-  const past = 'posts' in person ? person.posts : w.careers[person.id] ?? [];
-  const held = rolesOf(w, person.id).flatMap((role): Stretch[] => {
-    const company = w.companies[role.companyId];
-    return company === undefined ? [] : [{ companyId: company.id, companyName: company.name, kind: role.kind, from: heldSince(w, role), to: null }];
-  });
-  const known = [...eachOnce(past), ...held];
-  return [...known, ...ledByStory(w, person.id, known)];
-}
-
-/** How they came to each post and left it, and what became of the company while they led it. */
+/**
+ * How they came to lead a company or to its executives, and left it. Only what the world goes on remembering once it is over, or the
+ * line would vanish on that day: of the living, posts in companies whose posts are noted. Seats are left out: of a Chair nobody
+ * writes down the day of the election, and seats are the first to be forgotten. So are founders and listings, read from
+ * shares and stories that end with the company.
+ */
 function ofWork(w: World, person: Person | Past): Fact[] {
-  const stretches = stretchesOf(w, person);
-  const facts: Fact[] = [];
-  for (const { companyId, companyName: name, kind, from, to } of stretches) {
-    const line = LINE_OF[kind];
-    if (line === null) continue;
-    // Who chairs a board from the year they came to it has come to it once.
-    const chairs = kind === 'director' && stretches.some((other) =>
-      other.kind === 'chair' && other.companyId === companyId && ymd(other.from).y <= ymd(from).y && (other.to === null || other.to >= from));
-    if (!chairs) facts.push({ day: from, kind: line, companyId, name });
-    if (kind === 'ceo') {
-      const listed = w.stories[companyId]?.find((event) => event.kind === 'ipo' && event.day >= from && (to === null || event.day <= to));
-      if (listed !== undefined) facts.push({ day: listed.day, kind: 'listed', companyId, name });
-    }
-    // Whoever dies leaves nothing, and whoever goes on there in another post has not left.
-    if (to === null || to === person.deathDay) continue;
-    if (stretches.some((other) => other.companyId === companyId && other.from <= to && (other.to === null || other.to > to))) continue;
+  const past = 'posts' in person ? person.posts : w.careers[person.id] ?? [];
+  const held = rolesOf(w, person.id).flatMap(({ companyId, kind, sinceDay }) => {
+    const company = w.companies[companyId];
+    return company === undefined || !isNoted(w, company) ? [] : [{ companyId, companyName: company.name, kind, from: sinceDay, to: null }];
+  });
+  const posts = [...eachOnce(past), ...held].filter(({ kind }) => kind === 'ceo' || kind === 'cLevel');
+  return posts.flatMap(({ companyId, companyName: name, kind, from, to }): Fact[] => {
+    const came: Fact = { day: from, kind: kind === 'ceo' ? 'ceo' : 'exec', companyId, name };
+    // Whoever dies leaves nothing, and whoever goes on there in another of these posts has not left.
+    const goesOn = to === null || to === person.deathDay
+      || posts.some((other) => other.companyId === companyId && other.from <= to && (other.to === null || other.to > to));
+    if (goesOn) return [came];
     const end = w.tombstones[companyId];
-    facts.push({ day: to, kind: end?.fate === 'bankrupt' && end.endedDay === to ? 'bankrupt' : 'left', companyId, name });
-  }
-  return facts;
+    return [came, { day: to, kind: end?.fate === 'bankrupt' && end.endedDay === to ? 'bankrupt' : 'left', companyId, name }];
+  });
 }
 
-/** The live companies they have been in since the beginning, as the page of each of them says. */
-const foundedBy = (w: World, id: Id): Company[] => companiesOf(w, id).map((companyId) => w.companies[companyId]!).filter((c) => isFounder(w, c, id));
+/** The companies whose end, or whose sale, is told of a post that ended with it. */
+const ENDED_WITH: Partial<Record<LostWhy, LifeKind>> = { bankrupt: 'bankrupt', liquidated: 'closed', acquired: 'takenOver' };
 
-/** What only the player knows of their own life: from what they founded, from their news, and from their fame each year. */
+/**
+ * The life of the player as the player reads it: from what they founded, from their fame each year, and from those of their news
+ * that are kept for ever (see `foldPlayerNews`). Sales are told by the year, for after ten years that is all the news says.
+ */
 function ofThePlayer(w: World, id: Id): Fact[] {
   const { founded = {}, careerHistory = [] } = w.player ?? {};
   const nameOf = (companyId: Id) => w.companies[companyId]?.name ?? w.tombstones[companyId]?.name;
   const facts: Fact[] = Object.values(founded).map((company) => ({ day: company.day, kind: 'founded', companyId: company.id, name: nameOf(company.id) }));
   const bought = new Set<Id>(facts.map(({ companyId }) => companyId!));
-  const lastSold = new Map<Id, Day>();
-  for (const { day, kind, companyId, data, concernsPlayer } of w.news) {
+  const sold = new Set<Id>();
+  for (const { day, kind, companyId, personId, data, concernsPlayer } of w.news) {
     if (!concernsPlayer || companyId === null) continue;
-    const about = { day, companyId, name: nameOf(companyId) ?? (typeof data.name === 'string' ? data.name : undefined) };
-    if (((kind === 'playerTrade' && data.side === 'buy') || (kind === 'playerAllotment' && Number(data.shares) > 0)) && !bought.has(companyId)) {
+    const tell = (told: LifeKind, on = day) =>
+      facts.push({ day: on, kind: told, companyId, name: nameOf(companyId) ?? (typeof data.name === 'string' ? data.name : undefined) });
+    const isBought = (kind === 'playerTrade' && data.side === 'buy') || (kind === 'playerAllotment' && Number(data.shares) > 0);
+    if (isBought && !bought.has(companyId)) {
       bought.add(companyId);
-      facts.push({ ...about, kind: 'bought' });
+      tell('bought');
     }
-    if ((kind === 'playerTrade' && data.side === 'sell') || kind === 'playerForcedSale' || (kind === 'playerYear' && (data.sold ?? data.forced) !== undefined)) lastSold.set(companyId, day);
-    if (kind === 'acquired') facts.push({ ...about, kind: 'sold' });
-    if (kind === 'bankrupt') facts.push({ ...about, kind: 'bankrupt' });
-  }
-  for (const [companyId, day] of lastSold) {
-    const company = w.companies[companyId];
-    if (company !== undefined && company.shares[id] === undefined) facts.push({ day, kind: 'sold', companyId, name: company.name });
+    const isSold = (kind === 'playerTrade' && data.side === 'sell') || kind === 'playerForcedSale' || (kind === 'playerYear' && (data.sold ?? data.forced) !== undefined);
+    if (isSold && !sold.has(companyId)) {
+      sold.add(companyId);
+      tell('sold', dayFromIso(`${ymd(day).y}-12-31`));
+    }
+    if (kind === 'acquired') tell('takenOver');
+    if (kind === 'bankrupt') tell('bankrupt');
+    if (kind === 'liquidated') tell('closed');
+    if (kind === 'ipo') tell('listed');
+    if (kind === 'seatChanged') {
+      const { change, seats, from = Number(seats) + (change === 'gained' ? -1 : 1) } = data;
+      if (from === 0) tell('director');
+      else if (seats === 0) tell('leftSeat');
+    }
+    if (personId !== id) continue;
+    if (kind === 'ceoChanged') tell('ceo');
+    if (kind === 'chairElected') tell('chair');
+    if (kind === 'execHired') tell('exec');
+    if (kind === 'postLost') tell(ENDED_WITH[data.why as LostWhy] ?? (data.kind === 'director' || data.kind === 'chair' ? 'leftSeat' : 'left'));
   }
   const mine = careerHistory.filter(({ personId }) => personId === id).map(({ day, fame }) => ({ day, stars: Math.floor(fameStars(fame)) }));
   let most = mine[0]?.stars ?? 0;
@@ -157,23 +151,26 @@ function ofThePlayer(w: World, id: Id): Fact[] {
   return facts;
 }
 
+/** Each line is told once, and stays as it is: what the world will not remember is left out from the start. */
 function lifeOf(w: World, obs: Id, person: Person | Past): LifeLine[] {
   const { id, birthDay, deathDay } = person;
+  const from = beganFor(w, person);
   const facts: Fact[] = [
     { day: birthDay, kind: 'born' },
-    ...ofWork(w, person),
-    ...(id === w.playerId && id === obs ? ofThePlayer(w, id) : foundedBy(w, id).map((c): Fact => ({ day: c.foundedDay, kind: 'founded', companyId: c.id, name: c.name }))),
+    ...(id === w.playerId && id === obs ? ofThePlayer(w, id) : ofWork(w, person)),
     ...(deathDay === null ? [] : [{ day: deathDay, kind: 'died' as const, n: age(w, person) }]),
   ];
-  const lines = facts
+  const seen = new Set<string>();
+  return facts
+    .filter(({ day, kind, companyId }) => {
+      const key = [day, kind, companyId].join();
+      // A company they led and held shares of fails once.
+      return (from === null || day >= from) && !seen.has(key) && seen.add(key);
+    })
     .sort((a, b) => a.day - b.day || IN_A_DAY.indexOf(a.kind) - IN_A_DAY.indexOf(b.kind) || (a.companyId ?? 0) - (b.companyId ?? 0))
-    // A company they led and held shares of fails once.
-    .filter((fact, i, all) => !all.slice(0, i).some((other) => other.day === fact.day && other.kind === fact.kind && other.companyId === fact.companyId));
-  // The latest of what matters most; then all of it in its order again.
-  const kept = new Set([...lines.keys()].sort((a, b) => WEIGHT[lines[b]!.kind] - WEIGHT[lines[a]!.kind] || b - a).slice(0, MAX_LIFE));
-  return lines.filter((_, i) => kept.has(i)).map(({ day, kind, companyId = null, name = null, n }) => ({
-    year: ymd(day).y, kind,
-    companyId: companyId !== null && (w.companies[companyId] !== undefined || w.tombstones[companyId] !== undefined) ? companyId : null,
-    name, ...(n !== undefined && { n }),
-  }));
+    .map(({ day, kind, companyId = null, name = null, n }) => ({
+      year: ymd(day).y, kind,
+      companyId: companyId !== null && (w.companies[companyId] !== undefined || w.tombstones[companyId] !== undefined) ? companyId : null,
+      name, ...(n !== undefined && { n }),
+    }));
 }

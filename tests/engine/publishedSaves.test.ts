@@ -234,10 +234,13 @@ it.each(readdirSync(new URL('../fixtures/', import.meta.url)).map((file) => file
   expect(faces.map(([id]) => id)).toEqual(ids);
   for (const id of ids) {
     const card = personView(w, me, id)!;
-    expect(card.life[0], `${name} ${id}`).toMatchObject({ kind: 'born' });
+    // Of who has the name of a real person nothing is told of before the game began.
+    if (card.toldFrom === null) expect(card.life[0], `${name} ${id}`).toMatchObject({ kind: 'born' });
+    else expect(card.life.filter(({ year }) => year < card.toldFrom!), `${name} ${id}`).toEqual([]);
     const look = faces.find(([other]) => other === id)![1];
     // Whoever has the name of a real person has no invented face.
     expect(look === null).toBe(card.realName === 'whole');
+    expect(card.toldFrom === null).toBe(look !== null);
   }
   careerView(w, me);
   expect(serialize(w)).toBe(before);

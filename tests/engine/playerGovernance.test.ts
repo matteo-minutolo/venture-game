@@ -1091,7 +1091,7 @@ describe('decisionsView', () => {
     const boss = w.persons[c.ceoId]!;
     const range = stars(w, player, c, 'ceo');
     expect(summaryOf(openMotion(w, c.id, 'replaceCeo', null))).toEqual({
-      ceoName: `${boss.firstName} ${boss.lastName}`, ceoStarsLow: range.low, ceoStarsHigh: range.high,
+      ceoId: boss.id, ceoName: `${boss.firstName} ${boss.lastName}`, ceoStarsLow: range.low, ceoStarsHigh: range.high,
     });
     expect(summaryOf(openMotion(w, c.id, 'liquidation', null)))
       .toEqual({ cashPerShareLow: 1_00, cashPerShareHigh: 1_00 });

@@ -66,6 +66,9 @@ export interface NewsState {
   scroll: KeptScroll;
 }
 
+/** Where each of the league tables was left. */
+export interface RankingsState { persons: KeptScroll; companies: KeptScroll; fame: KeptScroll }
+
 /** A round the player is told about, until they react or can no longer subscribe. */
 export interface RoundNews extends RoundAlert {
   stage: 'opened' | 'closing';
@@ -202,6 +205,7 @@ interface State {
   params: Params;
   market: MarketState;
   news: NewsState;
+  rankings: RankingsState;
   dealsTab: DealsTab;
   /** Grows with each command, so that what is on show is asked for again at once. */
   commands: number;
@@ -216,6 +220,7 @@ interface State {
   dismissBids(): void;
   setMarket(change: Partial<MarketState>): void;
   setNews(change: Partial<NewsState>): void;
+  setRankings(change: Partial<RankingsState>): void;
   setDealsTab(tab: DealsTab): void;
   /**
    * Asks the simulation to do something; returns why it did not, or null once done. `quiet`: what
@@ -277,6 +282,7 @@ const FIRST_MARKET: MarketState = {
 };
 
 const FIRST_NEWS: NewsState = { group: 'all', scroll: AT_TOP };
+const FIRST_RANKINGS: RankingsState = { persons: AT_TOP, companies: AT_TOP, fame: AT_TOP };
 
 /** What changes from one game to the next. */
 const NO_GAME = {
@@ -287,7 +293,7 @@ const NO_GAME = {
   keeper: null, autosave: null, gameId: null, saving: 'idle', savingByHand: false, saveProblem: null, copyProblem: null, isTaken: false, lastSlot: null,
   crisisNote: null,
   done: null, loadProblem: null,
-  params: {}, justFounded: null, market: FIRST_MARKET, news: FIRST_NEWS, dealsTab: 'rounds', commands: 0,
+  params: {}, justFounded: null, market: FIRST_MARKET, news: FIRST_NEWS, rankings: FIRST_RANKINGS, dealsTab: 'rounds', commands: 0,
 } as const;
 
 /** Written in the browser's history, where the screens of earlier games also remain. */
@@ -414,6 +420,10 @@ export const useStore = create<State>()((set, get) => ({
 
   setNews(change) {
     set({ news: { ...get().news, ...change } });
+  },
+
+  setRankings(change) {
+    set({ rankings: { ...get().rankings, ...change } });
   },
 
   setDealsTab(tab) {

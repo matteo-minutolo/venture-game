@@ -2,8 +2,8 @@
 import type { Cents, CommandResult, Id, MarriageCommand, MeetingPlace, World } from './types';
 import type { Closeness, PartnerOffer, SeparationTerms, WeddingTerms } from './viewTypes';
 
-/** Whom the player may meet in that place this quarter: `MarriageCommand.quarter` is its first day (`quarterStart`). STUB of Task 3: nobody. */
-export function partnersFor(w: World, place: MeetingPlace, sex: 'm' | 'f'): PartnerOffer[] {
+/** Whom the player may meet in that place this quarter: `MarriageCommand.quarter` is its first day (`quarterStart`). `sex`: whom they would like to meet, null for either (R192). STUB of Task 3: nobody. */
+export function partnersFor(w: World, place: MeetingPlace, sex: 'm' | 'f' | null): PartnerOffer[] {
   void [w, place, sex];
   return [];
 }

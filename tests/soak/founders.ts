@@ -12,7 +12,7 @@ import type { Cents, CompanyView, FoundingSector, Id, SectorPhase, World } from 
 import { center, middle, spare, voteAll } from './board';
 import type { Rule, Week } from './board';
 import { careful, CAREFUL } from './players';
-import { answerCards, conquest, done, doTheJob, hireTheBest, leads, liveSparingly, PREMIUMS, privateOnes, safest, takeOffers, waiting } from './work';
+import { answerCards, conquest, done, doTheJob, hireTheBest, leads, liveSparingly, payAndFail, PREMIUMS, privateOnes, safest, takeOffers, waiting } from './work';
 
 /** What a player says of what they do: that it has been done, or which company it was about. */
 export interface Tell {
@@ -466,6 +466,60 @@ export const ownMoneyAdder: FounderRule = (tell) => () => {
       sellToWhoeverAsks(w, me, companyId, week % 26, tell);
     }
     if (live.length === 0) mine.begin(w, me, week, { lead: 'me' });
+  };
+};
+
+/** Raises a first round, leaves the post as soon as others are in, sells all their shares to whoever asks while somebody else leads it, and begins again. */
+export const raiseAndWalk: FounderRule = (tell) => () => {
+  const mine = new Founded(tell);
+  return (w, me, week) => {
+    liveSparingly(w, me);
+    voteAll(w, me, []);
+    const live = mine.live(w, me);
+    let isLeading = false;
+    for (const view of live) {
+      const companyId = view.row!.id;
+      if (leads(view)) {
+        if (isAlone(view)) {
+          isLeading = true;
+          raise(w, view, tell);
+          continue;
+        }
+        if (view.openRound === null && done(w, { c: 'resign', post: { companyId, kind: 'ceo', area: null } })) tell.done('walked');
+        else isLeading = true;
+      }
+      sellToWhoeverAsks(w, me, companyId, week % 26, tell);
+    }
+    if (!isLeading) mine.begin(w, me, week, { lead: 'me' });
+  };
+};
+
+/** Days of the month from which what is asked for is still being decided when it ends. */
+const MONTH_END = 21;
+
+/**
+ * Keeps alive a company with nothing left in the till, one they have founded or one they have come to lead: at the end of each month has it
+ * ask for capital, so that it is raising some on the day it would fail, and then votes against.
+ */
+export const neverBroke = (what: 'founds' | 'leads'): FounderRule => (tell) => (seed, startCash) => {
+  const mine = new Founded(tell);
+  const spend = payAndFail({ onLead: () => tell.done('taken over') })(seed, startCash);
+  return (w, me, week) => {
+    const isLate = Number(headerView(w, me).dateIso.slice(8, 10)) >= MONTH_END;
+    // Not before the month has ended.
+    if (!isLate) voteAll(w, me, ['capitalIncrease']);
+    if (what === 'founds') {
+      liveSparingly(w, me);
+      if (mine.live(w, me).length === 0) mine.begin(w, me, week, { lead: 'me' });
+    } else if (!isLate) {
+      spend(w, me, week);
+    }
+    if (!isLate) return;
+    for (const { companyId, kind } of careerView(w, me)!.posts) {
+      if (kind !== 'ceo') continue;
+      const view = companyView(w, me, companyId);
+      if (leads(view) && view.cash !== null && center(view.cash) <= 0) raise(w, view, tell);
+    }
   };
 };
 

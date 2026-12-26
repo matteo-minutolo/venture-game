@@ -86,6 +86,8 @@ export interface FounderGame {
   /** Founded companies bought whole while they were an idea or a seed, and by one of theirs at any time. */
   boughtYoung: number;
   boughtByOwn: number;
+  /** The most months in a row that a company they led has gone on with less than nothing in the till. */
+  inRed: number;
 }
 
 /** What was known of a company the evening before. */
@@ -110,11 +112,16 @@ function watching(seen: Seen): (w: World, me: Id, day: number) => void {
   const sold = new Set<string>();
   let read = 0;
   let month = '';
+  /** What companies that had grown have brought and is still there: whatever is spent is taken from their other money first. */
+  let [grownLeft, grownBefore] = [0, 0];
   return (w, me, day) => {
     const { cost } = w.pack.params.founder;
     const current = headerView(w, me).dateIso.slice(0, 7);
     // A month has ended: what they were paid is what came in for it.
-    if (month !== '' && current !== month) seen.paid += characterView(w, me)!.salaryM;
+    if (month !== '' && current !== month) {
+      seen.paid += characterView(w, me)!.salaryM;
+      for (const c of Object.values(w.companies)) if (c.ceoId === me) seen.inRed = Math.max(seen.inRed, c.distressMonths);
+    }
     month = current;
     if (day === 1) seen.fame.first = fameOf(w, me);
     seen.fame.last = fameOf(w, me);
@@ -191,14 +198,19 @@ function watching(seen: Seen): (w: World, me: Id, day: number) => void {
     }
     read = w.nextId;
 
+    // Taxed in full: rather too little is taken off than too much.
+    grownLeft += Math.round((seen.backGrown - grownBefore) * (1 - w.pack.params.taxRate));
+    grownBefore = seen.backGrown;
+    const inHand = headerView(w, me).cash + playerEscrow(w);
+    grownLeft = Math.min(grownLeft, Math.max(0, inHand));
+
     if (day !== Math.round((seen.years.length + 1) * DAYS_PER_YEAR)) return;
-    const means: Means = { inHand: headerView(w, me).cash + playerEscrow(w), fromIdeas: 0, onPaper: 0, grown: 0 };
+    const means: Means = { inHand, fromIdeas: 0, onPaper: 0, grown: 0 };
     for (const { companyId, value } of portfolioView(w, me)) {
       const was = before.get(companyId);
       means[was === undefined ? 'inHand' : was.grown ? 'grown' : 'onPaper'] += Math.round(middle(value));
     }
-    // Taxed in full: rather too little is taken off than too much.
-    means.fromIdeas = means.inHand - Math.round(seen.backGrown * (1 - w.pack.params.taxRate));
+    means.fromIdeas = means.inHand - grownLeft;
     seen.years.push(means);
     for (const story of seen.stories) {
       const c = w.companies[story.id];
@@ -246,7 +258,7 @@ export function playFounder(
 ): FounderGame {
   const seen: Seen = {
     years: [], fame: { first: 0, last: 0 }, putIn: 0, backEarly: 0, backGrown: 0, backYoung: 0, paid: 0, stories: [], did: {}, of: {},
-    toOwnHands: 0, closedAgainst: 0, boughtYoung: 0, boughtByOwn: 0,
+    toOwnHands: 0, closedAgainst: 0, boughtYoung: 0, boughtByOwn: 0, inRed: 0,
   };
   const make = rule({
     done: (what) => { seen.did[what] = (seen.did[what] ?? 0) + 1; },
@@ -293,6 +305,7 @@ export function playFounders(
   line('went bankrupt', ({ bankrupt }) => (bankrupt ? 'X' : '-'));
   for (const what of [...new Set(games.flatMap(({ did }) => Object.keys(did)))].sort()) line(what, ({ did }) => did[what] ?? 0);
   line('of others and theirs: to own hands, closed against, bought young, bought by own', (g) => [g.toOwnHands, g.closedAgainst, g.boughtYoung, g.boughtByOwn].join('/'));
+  line('months in a row with less than nothing in the till, at most', ({ inRed }) => inRed);
   return games;
 }
 

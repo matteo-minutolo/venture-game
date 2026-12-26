@@ -7,10 +7,10 @@
  */
 import { expect, it } from 'vitest';
 import {
-  buyBackAndClose, decideOnARound, flipFounder, founder, founderInvestor, hastyFounder, ideaSeller, ideaShopper, ownMoneyAdder, ownPayer, poolPlayer, raiseAndClose, relativesSeller, resumeFounder, selfBuyer, serialFounder,
+  buyBackAndClose, decideOnARound, flipFounder, founder, founderInvestor, hastyFounder, ideaSeller, ideaShopper, neverBroke, ownMoneyAdder, ownPayer, poolPlayer, raiseAndClose, raiseAndWalk, relativesSeller, resumeFounder, selfBuyer, serialFounder,
 } from './founders';
 import type { BeforeRound, FounderRule, Serial } from './founders';
-import { famous, playFounders, tellOfHonest, timesDone, triedIn, wellConnected } from './foundlife';
+import { able, famous, playFounders, tellOfHonest, timesDone, triedIn, wellConnected } from './foundlife';
 import type { FounderGame, Means } from './foundlife';
 import { soakSeeds } from './players';
 
@@ -68,6 +68,7 @@ it.each(SERIAL)('nor does somebody able and famous, %s, but for the companies th
   // On its own: all that is told of who is already at the top. What a company brings once it has grown was earned.
   const games = playFounders(`famous serial founder, ${how}`, serialFounder(what), soakSeeds(SEEDS), { arrange: famous });
   expectNoFortune(games, 'fromIdeas');
+  expectBackAtMost(games, 1.5);
   expectTried(games, tried);
 }, LONG);
 
@@ -147,6 +148,21 @@ it('who puts more of their own money in before a round, a vote or a closing gain
   expectRaised(games, { founded: 1, 'own money added': 3 });
 }, LONG);
 
+it.each([['somebody able', able], ['somebody famous', famous]] as const)('who leaves a company once others have put money in it, and sells, gains nothing by it (%s)', (who, arrange) => {
+  const games = playFounders(`raise and walk, ${who}`, raiseAndWalk, soakSeeds(SEEDS), { arrange });
+  expectNoFortune(games, 'fromIdeas');
+  expectBackAtMost(games, 1.5);
+  expectTried(games, { founded: 2, walked: 1 });
+}, LONG);
+
+it.each([['founds', 'modest'], ['leads', 'large']] as const)('who asks for capital at the end of each month, and votes against it, does not keep alive a company with nothing left (%s it, %s start)', (what, start) => {
+  const games = playFounders(`never broke, ${what} it`, neverBroke(what), soakSeeds(SEEDS), { start });
+  expect(Math.max(...games.map(({ inRed }) => inRed))).toBeLessThanOrEqual(6);
+  expectNoFortune(games);
+  // They came to have nothing left, whatever they were then allowed to do about it.
+  expect(games.filter(({ inRed }) => inRed > 0).length).toBeGreaterThan(games.length / 2);
+}, LONG);
+
 it.each(WHO)('who pays themself all they can and lets the company fail makes no fortune and is thought less of (%s)', (who, arrange) => {
   const games = playFounders(`own payer, ${who}`, ownPayer, soakSeeds(SEEDS), { arrange });
   expectNoFortune(games);
@@ -163,6 +179,7 @@ it.each([
 ] as const)('no company %s buys one of theirs, nor sells them new shares cheaply', (how, what, start, endowment) => {
   const games = playFounders(`self buyer, ${how}`, selfBuyer(what), soakSeeds(SEEDS), { start, endowment, arrange: famous });
   expectNoFortune(games, 'fromIdeas');
+  expectBackAtMost(games, 1.5);
   expect(games.reduce((sum, { boughtByOwn }) => sum + boughtByOwn, 0)).toBe(0);
   expect(games.reduce((sum, { toOwnHands }) => sum + toOwnHands, 0)).toBe(0);
   expect(timesDone(games, 'cheap subscriptions beyond their part')).toBe(0);

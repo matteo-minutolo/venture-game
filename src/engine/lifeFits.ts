@@ -9,7 +9,7 @@ import { companiesOf, holdersOf } from './captable';
 import { fameOf, fameStars } from './fame';
 import { abilityView, estimate, publicNetWorth } from './knowledge';
 import { balance } from './ledger';
-import { WITH_COMPANY } from './lifeCatalogue';
+import { OLDEST, WITH_COMPANY } from './lifeCatalogue';
 import type { LifeCardDef, LifeNeed, LifeWho } from './lifeCatalogue';
 import { EXEC_AREAS } from './pay';
 import { ADULT_AGE, age } from './people';
@@ -226,14 +226,16 @@ function mayGain(w: World, trait: TraitId): boolean {
 const givesWhatItMay = (w: World, { options }: LifeCardDef): boolean =>
   options.every(({ always, good, bad }) => [...always, ...good, ...bad].every((e) => e.k !== 'trait' || mayGain(w, e.trait)));
 
+/** Their age, as far as a card tells it. */
+const yearsOf = (w: World, id: Id): number => Math.min(OLDEST, age(w, w.persons[id]!));
 const isWithin = (x: number, range: readonly [number, number] | undefined) => range === undefined || (x >= range[0] && x <= range[1]);
 
 /** Whom, and which company, the card may be about today; empty if it may not come. One that is about nobody has a single entry, of nobody. */
 export function subjectsOf(w: World, def: LifeCardDef): Subject[] {
   const player = w.playerId!;
-  if (!isWithin(age(w, w.persons[player]!), def.age) || fameStars(fameOf(w, player)) < (def.fame ?? 1)) return [];
+  if (!isWithin(yearsOf(w, player), def.age) || fameStars(fameOf(w, player)) < (def.fame ?? 1)) return [];
   if (!def.needs.every((need) => isTrueOfPlayer(w, need)) || !givesWhatItMay(w, def)) return [];
-  const isRight = ({ personId }: Subject, who: LifeWho) => isFit(w, personId!) && isWithin(age(w, w.persons[personId!]!), def.theirAge)
+  const isRight = ({ personId }: Subject, who: LifeWho) => isFit(w, personId!) && isWithin(yearsOf(w, personId!), def.theirAge)
     && (def.opinion === undefined || isWithin(thinksOf(w, personId!), def.opinion)) && mayTeach(w, who, personId!);
   const people = def.who.length === 0 ? [{ personId: null, companyId: null }]
     : def.who.flatMap((who) => lookFor(w, who).filter((one) => isKind(w, who, one.personId!, one.companyId) && isRight(one, who)));

@@ -308,10 +308,10 @@ describe('the pack', () => {
     return loadDataPack(raw);
   };
 
-  it('has sixty cards, with words for each, and the numbers of relations and of life', () => {
+  it('has seventy-four cards, with words for each, and the numbers of relations and of life', () => {
     const { lifeEvents, params } = loadDataPack(rawFittizioIt);
-    expect(lifeEvents).toHaveLength(60);
-    expect(Object.keys(loadLifeCardTexts(rawFittizioItLifeEventTexts, lifeEvents))).toHaveLength(60);
+    expect(lifeEvents).toHaveLength(74);
+    expect(Object.keys(loadLifeCardTexts(rawFittizioItLifeEventTexts, lifeEvents))).toHaveLength(74);
     expect(params.bonds.ties).toMatchObject({ friendFrom: 60, rivalAt: -50 });
     expect(params.lifeEvents).toMatchObject({ restDays: 45, firstDays: 90, againYears: 8 });
   });

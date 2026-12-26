@@ -1338,5 +1338,308 @@
         "bad": "{nome} accetta, ma per tutto il viaggio parla dell’altro."
       }
     ]
+  },
+  "letteraDelRivale": {
+    "title": "Una lettera da chi non ti scrive mai",
+    "situation": "{nome} ti scrive una lettera a mano. Dice che, a ripensarci, la vostra rivalità è stata la cosa meno noiosa di tutti questi anni. Se ne senta la mancanza, non lo dice.",
+    "options": [
+      {
+        "label": "Leggi la lettera, e mettila in un cassetto",
+        "good": "La lettera resta nel cassetto. Ogni tanto lo apri.",
+        "bad": "{nome} aspettava una risposta, e non lo ammetterà mai."
+      },
+      {
+        "label": "Rispondi a mano, con la stessa ironia",
+        "good": "Comincia uno scambio di lettere. La gara continua, ma adesso vi divertite in due.",
+        "bad": "L’ironia, sulla carta, si capisce male. {nome} non scrive più."
+      },
+      {
+        "label": "Invita {battesimo} a cena, senza pubblico",
+        "good": "Restate a tavola fino a tardi, a contare i colpi dati e presi. Con {nome} la rivalità finisce qui.",
+        "bad": "{nome} viene, e si ricomincia dall’antipasto."
+      }
+    ]
+  },
+  "sceltaDiUnGiovane": {
+    "title": "Restare, o ricominciare lontano",
+    "situation": "{nome} ha molti anni meno di te, e una scelta da fare: restare dove sta bene, o ricominciare lontano. Lo ha già chiesto a tutti. Adesso lo chiede a te.",
+    "options": [
+      {
+        "label": "Di’ che è una scelta sua",
+        "good": "{nome} ammette che era la risposta giusta. La meno comoda, però.",
+        "bad": "«Questo lo sapevo già», dice {nome}."
+      },
+      {
+        "label": "Consiglia di partire",
+        "good": "{nome} parte. Poi arriva una cartolina, con una parola sola: «Giusto».",
+        "bad": "{nome} parte, e torna molto prima del previsto. La valigia gliel’avevi prestata tu."
+      },
+      {
+        "label": "Racconta com’è andata a te",
+        "good": "A raccontarla, la tua scelta di allora la capisci meglio anche tu. {nome} prende appunti.",
+        "bad": "La storia è lunga. Quando finisci, {nome} ha già deciso."
+      }
+    ]
+  },
+  "scuolaConIlTuoNome": {
+    "title": "Una scuola vuole il tuo nome",
+    "situation": "La scuola della tua zona sarà rifatta da capo, e c’è chi vuole darle il tuo nome. Ti chiedono se ti fa piacere. Qualcuno, in fondo alla sala, ha già alzato la mano per obiettare.",
+    "options": [
+      {
+        "label": "Proponi il nome di chi ci ha insegnato",
+        "good": "Scelgono il nome di una maestra che tutti ricordano. L’applauso più forte è il tuo.",
+        "bad": "Qualcuno lo prende per un modo elegante di farsi pregare."
+      },
+      {
+        "label": "Accetta, e vai a tagliare il nastro",
+        "good": "Le forbici non tagliano. Il nastro lo strappi con le mani, e la fotografia fa il giro della città.",
+        "bad": "Sul giornale della zona esce una lettera di chi non era d’accordo. È scritta bene, purtroppo."
+      },
+      {
+        "label": "Accetta, e paga la nuova biblioteca",
+        "good": "La biblioteca ha finestre grandi e poltrone comode. C’è chi ci resta fino alla chiusura.",
+        "bad": "I lavori durano il doppio. Quando si apre, dell’inaugurazione non si ricorda più nessuno."
+      }
+    ]
+  },
+  "negozioCheChiude": {
+    "title": "Un vecchio debito di gratitudine",
+    "situation": "Quando cominciavi, un negozio della tua zona ti fece credito per mesi, senza una firma. Adesso chiude. La famiglia sta svuotando gli scaffali.",
+    "options": [
+      {
+        "label": "Manda un biglietto di ringraziamento",
+        "good": "Lo appendono dietro la cassa, accanto al primo incasso.",
+        "bad": "Nessuno risponde. Per giorni ti chiedi se hai scritto troppo poco."
+      },
+      {
+        "label": "Compra tutto quello che è rimasto",
+        "good": "Ti ritrovi con trecento ombrelli. Il primo giorno di pioggia li regali in piazza.",
+        "bad": "Ti ritrovi con trecento ombrelli, e per un mese non piove."
+      },
+      {
+        "label": "Vai a dare una mano, per qualche giorno",
+        "good": "Fra gli scaffali trovi il quaderno dei crediti. È una lezione intera: fidarsi, segnare, aspettare.",
+        "bad": "Gli scatoloni pesano, e i ricordi non aiutano a portarli."
+      },
+      {
+        "label": "Paga un anno di affitto, perché riapra",
+        "good": "Il negozio riapre. Sulla porta c’è scritto «grazie», senza dire a chi, e lo sanno tutti.",
+        "bad": "Il negozio riapre, e dopo un inverno chiude di nuovo. Almeno ci avete provato."
+      }
+    ]
+  },
+  "discorsoDiUnPremio": {
+    "title": "Nel discorso ci sei anche tu",
+    "situation": "Un tempo lavoravate insieme. Adesso {nome} riceve un premio, ti invita alla serata e ti avverte: nel discorso ci sei anche tu. In quale parte, non lo dice.",
+    "options": [
+      {
+        "label": "Manda gli auguri, e resta a casa",
+        "good": "{nome} legge i tuoi auguri dal palco, e la sala sorride.",
+        "bad": "In prima fila, per tutta la sera, resta vuota la sedia con il tuo nome."
+      },
+      {
+        "label": "Vai, e siediti in fondo",
+        "good": "Nel discorso sei la parte in cui la sala ride. Poi ti fanno alzare, e applaudono.",
+        "bad": "Nel discorso sei l’esempio di come non si fa. {nome} giura che era affetto."
+      },
+      {
+        "label": "Chiedi di leggere il discorso prima",
+        "good": "Cambiate insieme due righe, e ridete su tutte le altre.",
+        "bad": "{nome} ci resta male: era una sorpresa, e adesso non lo è più."
+      }
+    ]
+  },
+  "piazzaDaRifare": {
+    "title": "Una piazza da rifare, e nessun accordo",
+    "situation": "La tua città vuole rifare la piazza, e da mesi non si mette d’accordo nessuno. Chiedono a te di guidare il comitato. Dicono che ti ascolterebbero. Non dicono chi.",
+    "options": [
+      {
+        "label": "Ringrazia, e resta fra il pubblico",
+        "good": "Il comitato litiga benissimo anche senza di te.",
+        "bad": "La piazza resta un cantiere, e qualcuno ricorda che avevi detto di no."
+      },
+      {
+        "label": "Accetta, e ascolta tutti",
+        "good": "Alla fine c’è un progetto che non piace del tutto a nessuno. Di solito è quello giusto.",
+        "bad": "Alla fine i progetti sono sei. Il settimo è un parcheggio."
+      },
+      {
+        "label": "Paga un concorso fra architetti",
+        "good": "Vince una panchina lunghissima, che fa il giro della piazza. Adesso ci si siedono tutti.",
+        "bad": "Vince una fontana che bagna i passanti. In città la chiamano con il tuo nome."
+      },
+      {
+        "label": "Proponi di togliere tutto, e piantare alberi",
+        "good": "Per un anno ridono. Poi arriva l’estate, e sotto gli alberi non c’è più un posto libero.",
+        "bad": "Gli alberi non piacciono a chi parcheggiava lì. E parcheggiavano in tanti."
+      }
+    ]
+  },
+  "personaInComune": {
+    "title": "Una persona che mancherà a tutti e due",
+    "situation": "È morta la persona che ti aveva presentato {nome}. La cerimonia è domani, e {nome} ti chiede di andarci insieme. Al telefono, da dire, non trovate molto.",
+    "options": [
+      {
+        "label": "Manda dei fiori, e spiega che non riesci",
+        "good": "{nome} va anche per te, e la sera ti racconta.",
+        "bad": "{nome} va da {solo|sola}. Capisce, ma se lo ricorda."
+      },
+      {
+        "label": "Andate insieme, senza dire molto",
+        "good": "Dopo la cerimonia camminate a lungo. Ognuno pensa per conto suo, e va bene così."
+      },
+      {
+        "label": "Di’ due parole, davanti a tutti",
+        "good": "Racconti una cosa piccola, che sapevano in pochi. {nome} ti stringe un braccio.",
+        "bad": "La voce si ferma a metà. {nome} finisce la frase al posto tuo."
+      }
+    ]
+  },
+  "ortoDietroCasa": {
+    "title": "Un pezzo di terra, pieno di sassi",
+    "situation": "Dietro casa c’è un pezzo di terra che nessuno cura: sassi, ortiche e un albero di fichi. Chi abita accanto dice che ci verrebbe un orto bellissimo, e ti guarda.",
+    "options": [
+      {
+        "label": "Lascia tutto com’è",
+        "good": "I fichi vengono lo stesso. Li dividi con i merli, in parti quasi uguali.",
+        "bad": "Ogni volta che passi, dalla finestra accanto arriva un sospiro."
+      },
+      {
+        "label": "Comincia a zappare, un’ora al giorno",
+        "good": "I primi pomodori sono piccoli, storti e buonissimi. Intanto hai imparato a non avere fretta.",
+        "bad": "Mesi di lavoro, e tre zucchine. Una, però, è bella."
+      },
+      {
+        "label": "Fanne un giardino, e invita la strada a cena",
+        "good": "Si cena sotto il fico. Fra i vicini dei vicini conosci una persona che guida un’azienda.",
+        "bad": "Le zanzare arrivano prima degli ospiti, e vanno via dopo."
+      }
+    ]
+  },
+  "primaStanza": {
+    "title": "La strada della tua prima stanza",
+    "situation": "Dopo tanto tempo ripassi dalla strada della tua prima stanza in affitto. Il portone è lo stesso, il campanello no. Sul muro c’è un cartello: «Affittasi».",
+    "options": [
+      {
+        "label": "Guarda la finestra, e vai avanti",
+        "good": "La finestra è quella, la tenda anche. O forse la tenda no.",
+        "bad": "Fai il giro dell’isolato tre volte, e torni a casa tardi."
+      },
+      {
+        "label": "Suona, e chiedi di vederla",
+        "good": "È più piccola di come la ricordavi. Le idee che ci avevi avuto, invece, no.",
+        "bad": "Ti aprono, ti squadrano e ti chiedono due mesi di anticipo."
+      },
+      {
+        "label": "Affittala, e prestala a chi comincia",
+        "good": "La prima persona che ci abita lascia un biglietto sul tavolo: «Qui si pensa bene».",
+        "bad": "La prima persona che ci abita se ne va dopo un mese. Con le lampadine."
+      }
+    ]
+  },
+  "capitoloSuDiTe": {
+    "title": "Un capitolo nelle memorie di qualcun altro",
+    "situation": "{nome} sta scrivendo le sue memorie, e un capitolo parla di te. Ti manda le pagine prima di pubblicarle. Su due punti, tu ricordi tutt’altro.",
+    "options": [
+      {
+        "label": "Rispondi che va bene così",
+        "good": "{nome} pubblica. Nella tua parte ci fai una figura discreta.",
+        "bad": "Il capitolo esce com’era. Da oggi la versione vera è quella."
+      },
+      {
+        "label": "Correggi i due punti, con garbo",
+        "good": "{nome} corregge, e in fondo al libro c’è un ringraziamento per te.",
+        "bad": "{nome} dice di ricordare benissimo. Il punto resta, e il garbo è servito a poco."
+      },
+      {
+        "label": "Proponi di riscriverlo insieme",
+        "good": "Vi vedete ogni martedì, e litigate su ogni data. È il capitolo migliore del libro.",
+        "bad": "Dopo due mesi siete ancora alla prima pagina, e alla terza bottiglia."
+      }
+    ]
+  },
+  "consigliSenzaPaga": {
+    "title": "Consigli che nessuno può pagare",
+    "situation": "Non hai incarichi, e si è saputo. Ti telefona una piccola cooperativa della zona: ha bisogno di consigli, e non può pagarli. In cambio offre miele.",
+    "options": [
+      {
+        "label": "Di’ che il tuo tempo adesso è tuo",
+        "good": "Ti ringraziano lo stesso. Il pomeriggio è lungo, e nessuno te lo chiede indietro.",
+        "bad": "«Ce l’avevano detto», rispondono. Che cosa, non lo spiegano."
+      },
+      {
+        "label": "Vai una mattina alla settimana",
+        "good": "I conti tornano, e ormai sai i nomi di tutti. Anche quelli dei cani.",
+        "bad": "Ascoltano ogni parola, annuiscono e fanno come prima. Il miele è buono."
+      },
+      {
+        "label": "Dai un solo consiglio, al telefono",
+        "good": "Il consiglio è giusto, e lo raccontano a chiunque entri a comprare il miele.",
+        "bad": "Il consiglio era per un’altra cooperativa, a quanto pare. Lo raccontano lo stesso."
+      }
+    ]
+  },
+  "vociPerIlCoro": {
+    "title": "Il coro della zona cerca voci",
+    "situation": "Il coro della zona cerca voci, e ti presenti alla prova. Ti ascoltano in silenzio fino all’ultima nota. Poi ti chiedono se, per caso, sai girare le pagine.",
+    "options": [
+      {
+        "label": "Ringrazia, e torna a casa cantando",
+        "good": "Canti fino al portone. Si apre una finestra, e qualcuno applaude.",
+        "bad": "Canti fino al portone. Si apre una finestra, e non è per applaudire."
+      },
+      {
+        "label": "Gira le pagine, ogni settimana",
+        "good": "Accanto al pianoforte conosci una persona che guida un’azienda, e che stona quanto te.",
+        "bad": "Al concerto giri due pagine insieme. Si finisce prima, e nessuno se ne lamenta."
+      },
+      {
+        "label": "Prendi lezioni, e riprova",
+        "good": "Al concerto di fine anno hai quattro note da cantare senza gli altri. Le prendi una per una.",
+        "bad": "Alla seconda prova ti ascoltano di nuovo in silenzio. Poi ti danno un triangolo."
+      }
+    ]
+  },
+  "sorpresaQuasi": {
+    "title": "Una festa a sorpresa, o quasi",
+    "situation": "{nome} organizza una festa a sorpresa per te. Lo sai perché l’invito, per sbaglio, è arrivato anche a te. C’è scritto di non dirti niente.",
+    "options": [
+      {
+        "label": "Fai finta di non sapere niente",
+        "good": "La faccia stupita ti riesce benissimo. {nome} non sta nella pelle.",
+        "bad": "La faccia stupita non ti riesce. Se ne accorge anche chi porta la torta."
+      },
+      {
+        "label": "Telefona, e ridetene insieme",
+        "good": "{nome} ride per dieci minuti. La festa si fa lo stesso, e la preparate in due.",
+        "bad": "{nome} ci lavorava da un mese. Ride, ma poco."
+      },
+      {
+        "label": "Prepara una sorpresa anche per {battesimo}",
+        "good": "A metà festa arriva un regalo per chi l’ha organizzata. {nome} resta senza parole, finalmente.",
+        "bad": "Le due sorprese si incrociano, e per un’ora nessuno capisce chi si festeggia."
+      }
+    ]
+  },
+  "promessaSulRetro": {
+    "title": "Una promessa sul retro di una fotografia",
+    "situation": "{nome} ritrova una fotografia di anni fa. C’è tutta la compagnia, e ridono tutti. Sul retro c’è una promessa, con le firme: tornare lì, un giorno. La tua firma è la più grande.",
+    "options": [
+      {
+        "label": "Rispondi che un giorno si farà",
+        "good": "«Un giorno», ripete {nome}, e mette la fotografia in cornice.",
+        "bad": "{nome} ti fa notare che «un giorno» era già scritto sul retro."
+      },
+      {
+        "label": "Mantenete la promessa in due",
+        "good": "Il posto non c’è più: adesso è un parcheggio. La fotografia la fate lì lo stesso.",
+        "bad": "Piove, e il posto è diventato un parcheggio. {nome} propone di firmare un’altra promessa."
+      },
+      {
+        "label": "Riunisci tutta la compagnia, a tue spese",
+        "good": "Arrivano quasi tutti, e qualcuno porta amici. Fra loro conosci una persona che investe.",
+        "bad": "Arrivano in tre. La fotografia nuova, però, viene meglio di quella vecchia."
+      }
+    ]
   }
 }

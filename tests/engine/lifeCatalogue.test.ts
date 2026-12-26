@@ -73,22 +73,27 @@ const LIVES = {
     age: 72, fame: 3.5, opinions: [-60, 80], has: [...KNOWN, 'noPost', 'rival', 'noMentor', 'thirdPartner'],
     who: ['contact', 'oldContact', 'friend', 'rival', 'partner', 'heir', 'formerColleague', 'pupil'],
   },
+  /** Nobody of the player's dies of age yet: all they have worked with are gone, and people still come and go. */
+  'a hundred and more, with no post and no shares': {
+    age: 120, fame: 1.5, opinions: [-60, 80], has: [...KNOWN, 'noPost', 'rival', 'noMentor', 'noPupil'],
+    who: ['contact', 'oldContact', 'friend', 'rival', 'pupilToBe'],
+  },
 } satisfies Record<string, Life>;
 /** None again within eight years: at three and a half a year, and at three. */
 const ENOUGH = 28, AT_LEAST = 24;
 
 describe('the catalogue', () => {
-  it('has sixty cards, the forty-eight of the plan and twelve for the first years', () => {
-    expect(cards).toHaveLength(60);
+  it('has seventy-four cards, the forty-eight of the plan, twelve for the first years and fourteen for who is over fifty', () => {
+    expect(cards).toHaveLength(74);
     const shares = Object.fromEntries(LIFE_THEMES.map((theme) => [theme, cards.filter((def) => def.theme === theme).length]));
-    expect(shares).toEqual({ friends: 14, work: 10, rivals: 7, teachers: 7, home: 10, money: 6, leisure: 6 });
+    expect(shares).toEqual({ friends: 17, work: 13, rivals: 8, teachers: 8, home: 12, money: 7, leisure: 9 });
   });
 
   it('has a card for each kind of person, and no kind takes it all', () => {
     for (const who of LIFE_WHO) {
       const about = cards.filter((def) => def.who.includes(who)).length;
       expect(about, who).toBeGreaterThanOrEqual(1);
-      expect(about, who).toBeLessThanOrEqual(12);
+      expect(about, who).toBeLessThanOrEqual(18);
     }
   });
 

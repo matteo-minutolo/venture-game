@@ -86,7 +86,7 @@ export interface LifeCardDef {
   theme: LifeTheme;
   /** Somebody of any of these kinds; empty for a card about nobody the world knows. With a company in common, all of them have one. */
   who: LifeWho[];
-  /** The player's age, both ends included. */
+  /** The player's age, both ends included; `OLDEST` at the end is for who is older still, too. */
   age: [number, number];
   /** Of who it is about, what they think of the player. */
   opinion?: [number, number];
@@ -116,6 +116,9 @@ export type LifeCardTexts = Record<string, {
   options: { label: string; now?: string; good: string; bad?: string }[];
 }>;
 
+/** The oldest that a card tells apart: whoever has lived longer is as old as this for it, for nobody knows yet how long a player lives. */
+export const OLDEST = 120;
+
 /** No effect is larger than this. */
 export const LIFE_BOUNDS = { opinion: 25, fame: 0.015, points: 20, months: 6, loanMonths: 24, learn: 0.04 } as const;
 
@@ -139,9 +142,9 @@ const cardSchema: z.ZodType<LifeCardDef> = z.strictObject({
   id: text,
   theme: z.enum(LIFE_THEMES),
   who: z.array(z.enum(LIFE_WHO)),
-  age: z.tuple([z.int().min(18), z.int().max(120)]).refine(ordered, { error: 'range minimum is above its maximum' }),
+  age: z.tuple([z.int().min(18), z.int().max(OLDEST)]).refine(ordered, { error: 'range minimum is above its maximum' }),
   opinion: z.tuple([z.int().min(-100), z.int().max(100)]).refine(ordered, { error: 'range minimum is above its maximum' }).optional(),
-  theirAge: z.tuple([z.int().min(18), z.int().max(120)]).refine(ordered, { error: 'range minimum is above its maximum' }).optional(),
+  theirAge: z.tuple([z.int().min(18), z.int().max(OLDEST)]).refine(ordered, { error: 'range minimum is above its maximum' }).optional(),
   fame: z.number().min(1).max(5).optional(),
   needs: z.array(z.enum(LIFE_NEEDS)),
   once: z.literal(true).optional(),

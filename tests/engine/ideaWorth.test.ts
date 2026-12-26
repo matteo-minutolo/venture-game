@@ -377,11 +377,8 @@ describe('the first money of others', () => {
 
   it('sells no more of the company than the most there may be, whatever the idea', () => {
     const { partMost } = idea(game()).rounds;
-    for (const [star, quality] of [[2, FAIR], [3, GOOD], [4, GREAT]] as const) {
-      for (const x of over(quality)) if (x !== null) {
-        expect(x.partMost).toBe(partMost[star]);
-        expect(x.target / (x.target + x.before)).toBeLessThanOrEqual(partMost[star]!);
-      }
+    for (const quality of [FAIR, GOOD, GREAT]) {
+      for (const x of over(quality)) if (x !== null) expect(x.target / (x.target + x.before)).toBeLessThanOrEqual(partMost);
     }
   });
 
@@ -389,8 +386,7 @@ describe('the first money of others', () => {
     const w = game();
     idea(w).rounds.chance = [1, 1, 1, 1, 1];
     const c = founded(w, GREAT);
-    const { months, partMost: parts } = idea(w).rounds;
-    const partMost = parts[4]!;
+    const { months, partMost } = idea(w).rounds;
     const need = 12_000_00 * months[4]!;
     const [all, third, little] = [need, need / 3, 20_000_00].map((wanted) => firstMoney(w, c, wanted, 1_000_000_00)!);
     expect([third!.before, little!.before]).toEqual([all!.before, all!.before]);
@@ -400,6 +396,23 @@ describe('the first money of others', () => {
     for (const x of [all!, third!, little!]) {
       const asked = x.target / need;
       expect(part(x)).toBeCloseTo((asked * partMost) / (1 - partMost + asked * partMost), 5);
+    }
+  });
+
+  it('never gives more of the company for the same money to a better idea', () => {
+    const w = game();
+    idea(w).rounds.chance = [1, 1, 1, 1, 1];
+    for (const amount of [20_000_00, 40_000_00, 80_000_00, 110_000_00]) {
+      let [least, raised] = [1, 0];
+      for (let quality = 0; quality <= 1; quality += 0.05) {
+        const x = firstMoney(w, founded(w, quality, NET), amount, 1_000_000_00);
+        // Of an idea that is worth less, investors would put in less, or nothing.
+        if (x === null || x.target < amount) continue;
+        const part = x.target / (x.target + x.before);
+        expect(part).toBeLessThanOrEqual(least);
+        [least, raised] = [part, raised + 1];
+      }
+      expect(raised).toBeGreaterThan(5);
     }
   });
 

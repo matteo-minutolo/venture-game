@@ -40,7 +40,7 @@ function family(playerAge = 48) {
     return id;
   };
   const spouse = bring('Elio', 'm', playerAge);
-  beginWedding(w, me, spouse, { jointWorth: 0, warmth: 50 });
+  beginWedding(w, me, spouse, { ownWorth: 0, warmth: 50 });
   const [small, other, far] = [7, 9, 15].map((years, i) => bring(['Nina', 'Teo', 'Ida'][i]!, i === 1 ? 'm' : 'f', years, [me, spouse])) as [Id, Id, Id];
   for (const id of [small, other, far]) setExtra(w.persons[id]!, 'upbringing', { school: id === far ? 'abroad' : 'state', since: born(1), named: true, mentorId: null, years: [1, 0, 0] });
   const grown = bring('Leo', 'm', 24, [me, spouse]);
@@ -215,26 +215,28 @@ describe('when they come', () => {
     expect(problemsInSave(w)).toEqual([]);
   }, 60_000);
 
-  it('nothing of the family in the thirty days after a death', () => {
+  it('nothing in the thirty days after a death, of a relative or of who the player courted', () => {
     const { w, me, spouse } = family();
     transfer(w, WORLD, me, 50_000_000_00, 'seed');
-    // Only they would come, and every month.
-    w.pack.lifeEvents = cards;
+    // Something would come every month, of the family or not.
+    w.pack.lifeEvents = [...lifeEvents.filter(({ who }) => who.length === 0), ...cards];
     Object.assign(w.pack.params.lifeEvents, { perYear: 12, restDays: 1, firstDays: 1 });
     w.pack.params.dynasty.cardsAYear = 50;
-    const run = (isMourning: boolean) => {
+    const run = (death: 'relative' | 'loved' | 'left') => {
       const other = structuredClone(w);
       let came = 0;
       for (let i = 0; i < 24; i++) {
-        if (isMourning) tellFamily(other, 'relativeDied', spouse, { relation: 'relative', age: 80 });
-        const before = lastDays(other).length;
+        if (death === 'relative') tellFamily(other, 'relativeDied', spouse, { relation: 'relative', age: 80 });
+        if (death === 'loved') tellFamily(other, 'courtshipEnded', spouse, { why: 'died' });
+        if (death === 'left') tellFamily(other, 'courtshipEnded', spouse, { why: 'them' });
+        const before = Object.keys(other.player!.lifeLast).length;
         advanceDays(other, 28);
-        came += lastDays(other).length - before;
+        came += Object.keys(other.player!.lifeLast).length - before;
       }
       return came;
     };
-    expect(run(true)).toBe(0);
-    expect(run(false)).toBeGreaterThan(2);
+    expect([run('relative'), run('loved')]).toEqual([0, 0]);
+    expect(run('left')).toBeGreaterThan(2);
   }, 30_000);
 
   it('in a game begun before families, not until the player has begun one', () => {

@@ -125,7 +125,10 @@ export function isTold(w: World, id: Id): boolean {
  */
 export function isInHand(w: World, id: Id): boolean {
   if (w.playerId === null || w.persons[w.playerId] === undefined) return false;
-  return id === w.playerId || w.player?.courtship?.withId === id || relationOf(w, w.playerId, id) !== null;
+  if (id === w.playerId || w.player?.courtship?.withId === id || relationOf(w, w.playerId, id) !== null) return true;
+  // Of the families of the world no kin is written: whoever has the same as somebody the player has married, today or once, is a relative of theirs.
+  const theirs = familyOf(w, id);
+  return theirs !== undefined && kinOf(w, w.playerId).partners.some((partner) => familyOf(w, partner) === theirs);
 }
 
 /** Whether they live as the player does, and spend nothing by themselves of what they have: the player, who they are married to, and their children until they are of age. */

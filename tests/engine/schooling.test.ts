@@ -33,7 +33,7 @@ function withChild(years: number, opts: { world?: World; months?: number } = {})
   const me = w.playerId!;
   transfer(w, WORLD, me, 50_000_000_00, 'seed');
   const spouse = bringKin(w, { firstName: 'Bruno', lastName: 'Costa', sex: 'm', birthDay: w.day - 16_000, familyId: null, traits: ['leale', 'creativo'] }).id;
-  beginWedding(w, me, spouse, { jointWorth: 0, warmth: 90 });
+  beginWedding(w, me, spouse, { ownWorth: 0, warmth: 90 });
   const id = bearChild(w, [me, spouse], addMonths(w.day - ymd(w.day).d + 1, -12 * years - (opts.months ?? 0)));
   // At that school all along: nothing waits for a choice.
   const upbringing = { ...broughtUpFrom(w, w.persons[id]!.birthDay), named: true as const };

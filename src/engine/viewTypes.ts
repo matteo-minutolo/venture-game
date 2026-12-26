@@ -1434,11 +1434,15 @@ export interface PartnersView { quarter: Day; untilIso: string; offers: (Partner
 
 export interface WeddingTerms { cost: Cents; answer: WeddingAnswer; block: FamilyBlock | null }
 
-/** What the two have grown by, for all the player can tell, never below nothing; what of it goes to the other, how much of that in cash; and the shares that make up the rest, in the order in which they go if the player does not say. */
+/**
+ * What the player has grown by since the wedding, for all they can tell, never below nothing; what of it goes to the other, how much of that in cash; and the shares that make up the rest,
+ * in the order in which they go if the player does not say. `released`: money promised to offers and rounds that has to be taken back first; absent if none.
+ */
 export interface SeparationTerms {
   grown: Cents;
   settlement: Cents;
   cash: Cents;
+  released?: Cents;
   shares: { companyId: Id; shares: number; value: Cents }[];
 }
 

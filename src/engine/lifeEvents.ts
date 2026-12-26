@@ -200,13 +200,21 @@ function countsFamily(w: World): boolean {
   return w.pack.params.dynasty.reach === 'world' || w.player!.courtship !== null || partners.length + children.length > 0;
 }
 
-/** Whether something about the family may come today: only so many a year, and nothing for a while after one of the family has died. */
+/** Whether something about the family may come today: only so many a year. */
 function isTimeForFamily(w: World): boolean {
-  const { cardsAYear, mourningDays } = w.pack.params.dynasty;
+  const { cardsAYear } = w.pack.params.dynasty;
   const lately = w.pack.lifeEvents.filter(({ id, theme }) => theme === 'family' && w.player!.lifeLast[id] !== undefined && addMonths(w.player!.lifeLast[id], 12) > w.day);
-  if (lately.length >= cardsAYear) return false;
-  for (let i = w.news.length - 1; i >= 0 && w.news[i]!.day > w.day - mourningDays; i--) if (w.news[i]!.kind === 'relativeDied') return false;
-  return true;
+  return lately.length < cardsAYear;
+}
+
+/** Whether one of the family, or who the player courted, has died so little ago that nothing is asked of them. */
+function isMourning(w: World): boolean {
+  const from = w.day - w.pack.params.dynasty.mourningDays;
+  for (let i = w.news.length - 1; i >= 0 && w.news[i]!.day > from; i--) {
+    const { kind, data } = w.news[i]!;
+    if (kind === 'relativeDied' || (kind === 'courtshipEnded' && data.why === 'died')) return true;
+  }
+  return false;
 }
 
 /** Something happens to the player today, if there is anything that fits their life: never the same twice about the same person. */
@@ -269,7 +277,7 @@ export function stepLifeDay(w: World): void {
   player.lifeSince ??= w.day;
   for (const loan of Object.values(player.lifeLoans)) if (loan.endDay <= w.day) settleLoan(w, loan);
   for (const card of openLifeCards(w)) if (card.deadlineDay <= w.day) settle(w, card, lifeDefOf(w, card)!.prudent, 'silence');
-  if (isDayOfLife(w) && w.day >= restsUntil(w) && openLifeCards(w).length === 0) inOneLook(() => openCard(w));
+  if (isDayOfLife(w) && w.day >= restsUntil(w) && openLifeCards(w).length === 0 && !isMourning(w)) inOneLook(() => openCard(w));
 }
 
 // ---- How it ends

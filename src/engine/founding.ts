@@ -5,11 +5,11 @@
  */
 import { abilityOf, averageAbility } from './abilities';
 import { syncBoard } from './board';
-import { addMonths, ymd } from './calendar';
+import { addMonths, monthsBetween, ymd } from './calendar';
 import { issueShares, multiplyShares } from './captable';
 import type { FounderParams, Sector } from './datapack';
 import { monthlyCosts, wantedStaff } from './financials';
-import { dearestPaid, foundedOf } from './founded';
+import { dearestPaid, foundedOf, keepFunding } from './founded';
 import { pendingMotions } from './governance';
 import { nameKey, shownNames } from './identities';
 import { askersOf, isByIdea, putIn } from './ideaWorth';
@@ -20,13 +20,15 @@ import { abilityStars, estimate, eyesOn, middle, nameTarget, usualEstimate } fro
 import { balance, transfer } from './ledger';
 import { bornCompany, endCompany } from './lifecycle';
 import { isLogoShape } from './logoShape';
+import { monthsPaid } from './moneyAhead';
+import type { MoneyMonths } from './moneyAhead';
 import { addNews } from './news';
 import { EXEC_AREAS } from './pay';
 import { cancelPendingOn } from './pending';
 import { giveAway, onPlayerPurchase } from './playerBooks';
-import { proposalBlock } from './proposals';
+import { isSeenRaising, proposalBlock } from './proposals';
 import { hash01 } from './rng';
-import { hasOpenRound, openRoundPrice } from './rounds';
+import { hasOpenRound, openRoundPrice, withdrawNeedless } from './rounds';
 import { attentionOf, focusOf, rolesOf } from './roles';
 import { isInOwnHands } from './success';
 import { giveFromPool, isOpenToPosts, leaveTalent, standingFor, withinReach } from './team';
@@ -144,31 +146,48 @@ export function ideaCostsM(w: World, sectorId: string, byFounder = false): Cents
 /** The most months of money anybody is told: beyond them too much depends on how the company does. */
 export const MONTHS_TOLD_MOST = 24;
 
-/** Whole months that money pays for; with `orMore`, at least so many. */
-export interface MoneyMonths {
-  months: number;
-  orMore: boolean;
+/**
+ * What such a company spends in each month from its birth, the pay of who leads it included: `payM` is that of who does, null if it is the
+ * player. It costs more once it begins to sell, and its founder saves no more; no executive is hired.
+ */
+function costsFromBirth(w: World, sector: Sector, payM: Cents | null, months: number): Cents[] {
+  const { model: { firstRevenueM, stageGates }, team: { ceoPayM } } = w.pack.params;
+  const c = newborn(w, sector);
+  return Array.from({ length: months }, (_, paid) => {
+    if (paid === stageGates.seed.minAgeMonths) [c.stage, c.revenueM] = ['seed', firstRevenueM];
+    return monthOf(w, c, sector, payM === null) + Math.max(payM ?? 0, ceoPayM[c.stage]);
+  });
 }
 
+const summed = (costs: readonly Cents[]): Cents[] => {
+  let spent = 0;
+  return costs.map((cost) => (spent += cost));
+};
+
 /**
- * For about how many whole months what is put in would pay for the company, if nobody else put money in: 0 to
+ * For about how many whole months what is put in would pay for the company, if nobody else put money in and it sold nothing: 0 to
  * `MONTHS_TOLD_MOST`. `capital` is all that is put in, what founding costs included; `payM` is that of who leads it, null if
- * the player does: the company then spends less while it is an idea (`leanPart`).
- * It costs more once it begins to sell, and then its first sales come in too: they are not made to grow, and no executive
- * is hired. Said to the player before they found; it promises nothing.
+ * the player does. Said to the player before they found; the first sales, which it leaves out, only make it longer.
  */
 export function monthsOfMoney(w: World, sectorId: string, capital: Cents, payM: Cents | null = null): MoneyMonths {
   const [rules, sector] = [founderRules(w), sectorOf(w, sectorId)];
   if (sector === undefined || !(capital > 0)) return { months: 0, orMore: false };
-  const { model: { firstRevenueM, stageGates }, team: { ceoPayM } } = w.pack.params;
-  const c = newborn(w, sector);
-  let cash = capital - Math.round(capital * rules.cost);
-  for (let paid = 0; paid < MONTHS_TOLD_MOST; paid++) {
-    if (paid === stageGates.seed.minAgeMonths) [c.stage, c.revenueM] = ['seed', firstRevenueM];
-    cash += c.revenueM - monthOf(w, c, sector, payM === null) - Math.max(payM ?? 0, ceoPayM[c.stage]);
-    if (cash < 0) return { months: paid, orMore: false };
-  }
-  return { months: MONTHS_TOLD_MOST, orMore: true };
+  return monthsPaid(summed(costsFromBirth(w, sector, payM, MONTHS_TOLD_MOST)), capital - Math.round(capital * rules.cost));
+}
+
+/**
+ * What a founded company will have spent in all at the end of each of the next months (`monthsPaid`), if it loses `burnM` a month today:
+ * that, and for an idea the costs of when it begins to sell, by the same count as before founding. Empty if it loses nothing.
+ */
+export function costsAhead(w: World, c: Company, burnM: Cents): Cents[] {
+  const sector = sectorOf(w, c.sectorId);
+  if (burnM <= 0 || sector === undefined) return [];
+  const months = 2 * MONTHS_TOLD_MOST;
+  if (c.stage !== 'idea') return summed(Array.from({ length: months }, () => burnM));
+  const { minAgeMonths } = w.pack.params.model.stageGates.seed;
+  const lived = Math.min(minAgeMonths, monthsBetween(c.foundedDay, w.day));
+  const born = costsFromBirth(w, sector, c.ceoId === w.playerId ? null : c.ceoPayM, lived + months);
+  return summed(born.slice(lived).map((cost, i) => (lived + i < minAgeMonths ? burnM : Math.max(burnM, cost))));
 }
 
 /** What leading a company founded today would change for the player, as `jobPreview` says it of a company there is: all its posts are empty. */
@@ -263,10 +282,11 @@ export function checkFounded(w: World, report: (problem: string) => void): void 
   }
 }
 
-/** How the player may end a company they founded: at once if it is all theirs, by a vote if they may ask for one; null otherwise. */
+/** How the player may end a company they founded: at once if it is all theirs, by a vote if they may ask for one; null otherwise, as while it raises capital. */
 export function closingOf(w: World, playerId: Id, c: Company): 'now' | 'vote' | null {
   const held = c.shares[playerId] ?? 0;
   if (foundedOf(w, c.id) === null || held === 0) return null;
+  if (isSeenRaising(w, c.id, playerId)) return null;
   if (held === c.sharesOutstanding) return 'now';
   return proposalBlock(w, c.id, playerId, 'liquidation') === null ? 'vote' : null;
 }
@@ -339,12 +359,13 @@ function found(w: World, playerId: Id, cmd: Founding): CommandResult {
     ...(lead === null && { lean: true as const }),
     ...(lead !== null && { lead: { personId: ceoId, payM: lead.payM, ...(sharesDue > 0 && { sharesDue }) } }),
   };
+  if (lead === null) keepFunding(w, c.id);
   addNews(w, { kind: 'founded', companyId: c.id, personId: null, data: { name: c.name } });
   return { ok: true, companyId: c.id };
 }
 
 function close(w: World, playerId: Id, c: Company): CommandResult {
-  if (closingOf(w, playerId, c) !== 'now') return refuse('notAllowed');
+  if (closingOf(w, playerId, c) !== 'now') return refuse(isSeenRaising(w, c.id, playerId) ? 'raising' : 'notAllowed');
   endCompany(w, c.id, 'liquidated');
   return { ok: true };
 }
@@ -405,6 +426,7 @@ function addMoney(w: World, playerId: Id, c: Company, amount: Cents): CommandRes
   onPlayerPurchase(w, playerId, c.id, paid);
   putIn(w, c.id, playerId, paid);
   issueShares(w, c.id, playerId, shares);
+  withdrawNeedless(w, c);
   syncBoard(w, c);
   addNews(w, { kind: 'playerTrade', companyId: c.id, personId: null, data: { side: 'buy', shares, pricePerShare } }, true);
   return { ok: true };
@@ -421,12 +443,15 @@ export function carryOutFounding(w: World, playerId: Id, cmd: FoundingCommand): 
 
 /**
  * Gives who leads a company founded yesterday the shares they were promised, and whoever was hired that day theirs: not on the first
- * day, or they would count as its founders. If who was to lead it no longer does, the shares stay where they are.
+ * day, or they would count as its founders. If who was to lead it no longer does, the shares stay where they are. And withdraws
+ * the capital that a founded company was asking for and no longer needs.
  */
 export function stepFoundingDay(w: World): void {
   for (const { id, day, lead } of Object.values(w.player?.founded ?? {})) {
     const c = w.companies[id];
-    if (c === undefined || w.day !== day + 1) continue;
+    if (c === undefined) continue;
+    if (withdrawNeedless(w, c)) syncBoard(w, c);
+    if (w.day !== day + 1) continue;
     if (lead?.sharesDue !== undefined) {
       const shares = lead.sharesDue;
       delete lead.sharesDue;

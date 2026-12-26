@@ -486,6 +486,30 @@ export function isDecidingExit(w: World, companyId: Id): boolean {
   );
 }
 
+/** True while the shareholders decide on listing the company, or have said yes and it is still to be done. */
+export function isDecidingListing(w: World, companyId: Id): boolean {
+  return pendingMotions(w, companyId).some((m) => m.kind === 'ipo' && m.status !== 'rejected');
+}
+
+/** True while the shareholders vote on closing the company, or have said yes and it is still to be done: it asks nobody for money then, which they would share out. */
+export function isClosing(w: World, companyId: Id): boolean {
+  return pendingMotions(w, companyId).some((m) => m.kind === 'liquidation' && m.status !== 'rejected');
+}
+
+/**
+ * Whether the shareholders would still close the company on the day it is to be done: whoever agreed is asked again about what is in the
+ * till by now, and what was a yes may have become a no. Only of a company born of an idea do they look at the till at all
+ * (`acceptsClosing`): of any other they agree for how it does, and that is not asked twice.
+ */
+export function closingHolds(w: World, m: Motion): boolean {
+  if (!isByIdea(w, companyOf(w, m.companyId))) return true;
+  const votes = { ...m.votes };
+  for (const { voterId } of votersOf(w, m)) {
+    if (votes[voterId] === 'yes' && aiVote(w, m, voterId) === 'no') votes[voterId] = 'no';
+  }
+  return finalOutcome(w, { ...m, votes }) === 'passed';
+}
+
 /** The open motion with that id; throws if there is none or it is closed. */
 function openMotionOf(w: World, motionId: Id): Motion {
   const motion = w.motions[motionId];
@@ -646,8 +670,8 @@ export function poorIsEnough(w: World, c: Company): boolean {
  * too low for that holder, or director: not below the least that could be asked if a share were worth
  * what they think it is.
  */
-export function isFairPrice(w: World, c: Company, { payload: { pricePerShare } }: Pick<Motion, 'payload'>, observerId: Id): boolean {
-  if (pricePerShare === undefined) return true;
+export function isFairPrice(w: World, c: Company, { payload: { pricePerShare, askedBy } }: Pick<Motion, 'payload'>, observerId: Id): boolean {
+  if (pricePerShare === undefined || askedBy === undefined) return true;
   return pricePerShare * c.sharesOutstanding >= w.pack.params.jobs.roundPrice[0] * aiEstimateValue(w, observerId, c.id);
 }
 
@@ -753,7 +777,7 @@ export function namesFormerCeo(c: Company, m: Motion): boolean {
 }
 
 /** Cancels those of the company's motions still awaiting an outcome that have lost their object. */
-function voidLapsed(w: World, c: Company, why: VoidWhy, hasLapsed: (m: Motion) => boolean): boolean {
+export function voidLapsed(w: World, c: Company, why: VoidWhy, hasLapsed: (m: Motion) => boolean): boolean {
   const lapsed = pendingMotions(w, c.id).filter(hasLapsed);
   if (lapsed.length === 0) return false;
   for (const m of lapsed) voidMotion(w, m, why);

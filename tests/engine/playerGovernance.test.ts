@@ -1085,7 +1085,7 @@ describe('decisionsView', () => {
     expect(premium(high)).toBeLessThan(premium(low));
 
     expect(summaryOf(openMotion(w, c.id, 'capitalIncrease', null, { targetAmount: 77 })))
-      .toEqual({ targetAmount: 77 });
+      .toEqual({ targetAmount: 77, newPart: 0, stakeAfter: 0.25 });
     expect(summaryOf(openMotion(w, c.id, 'dividend', null, { total: 25_000_050 })))
       .toEqual({ total: 25_000_050, perShare: 25, myGross: 6_250_000 });
     const boss = w.persons[c.ceoId]!;

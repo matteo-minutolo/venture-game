@@ -262,6 +262,8 @@ export interface FirstMoney {
   target: Cents;
   /** What the company counts for in it before that money comes in. It may be more than somebody pays for shares of the player's: this money stays in the company. */
   before: Cents;
+  /** The same however little is asked for. */
+  worth: Cents;
 }
 
 /** Whether investors would come today, by how good the idea looks: the same answer for half a year, and for all that the player has founded, so that asking again does not change it. */
@@ -288,7 +290,8 @@ export function firstMoney(w: World, c: Company, wanted: Cents, usual: number, c
   const spends = between(atStars(months, stars), w.pack.params.roundTargetMonths, fade) * costsM;
   const target = Math.round(Math.min(wanted, spends - Math.max(0, balance(w, c.id))));
   if (target < 4 * w.pack.params.minTicketFloor) return null;
-  return { target, before: Math.max(foundedValue(w, c, usual), Math.ceil(target * (1 - partMost) / partMost)) };
+  const worth = foundedValue(w, c, usual);
+  return { target, worth, before: Math.max(worth, Math.ceil(target * (1 - partMost) / partMost)) };
 }
 
 export interface Interest {
@@ -296,8 +299,8 @@ export interface Interest {
   idea: 'strong' | 'ordinary' | 'weak' | 'grown';
   /** How many are likely to ask in a year. */
   expected: 'nobody' | 'few' | 'many';
-  /** Why nobody asks now: what speaks most against the company, nobody looks for such ones, the founder has had enough already, those of this year have bought already, or no luck this year. */
-  why: keyof Appeal | 'sector' | 'taken' | 'served' | 'chance' | null;
+  /** Why nobody asks now: what speaks most against the company, nobody looks for such ones, or the founder has had enough already. `notYet`: nobody has asked so far, and whether somebody will is not said. */
+  why: keyof Appeal | 'sector' | 'taken' | 'notYet' | null;
 }
 
 /** What the player is told of who might buy, among those investors; null where the usual rules hold. */
@@ -309,10 +312,12 @@ export function interestIn(w: World, c: Company, investors: readonly InvestorPro
   if (couldAsk(w, c, rules, investors).length === 0) return { idea, expected: 'nobody', why: 'sector' };
   const perYear = perYearOf(w, c, rules);
   const expected = perYear < 0.25 ? 'nobody' : perYear < 2 ? 'few' : 'many';
-  const asking = askersThisYear(w, c, rules);
-  if (asking > 0 && leftToTake(w, c, rules) < w.pack.params.minTicketFloor) return { idea, expected, why: 'taken' };
-  if (asking > 0) return { idea, expected, why: asking > servedThisYear(w).length ? null : 'served' };
-  if (expected !== 'nobody') return { idea, expected, why: 'chance' };
+  // Nothing here may tell whether somebody is still to come this year.
+  if (leftToTake(w, c, rules) < w.pack.params.minTicketFloor) return { idea, expected, why: 'taken' };
+  if (expected !== 'nobody') {
+    const hasBid = w.news.some(({ kind, companyId, day }) => kind === 'bidReceived' && companyId === c.id && ymd(day).y === ymd(w.day).y);
+    return { idea, expected, why: hasBid ? null : 'notYet' };
+  }
   const worst = (['idea', 'left', 'founder', 'moment'] as const).reduce((a, b) => (parts[b] < parts[a] ? b : a));
   return { idea, expected, why: worst };
 }

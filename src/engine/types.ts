@@ -401,14 +401,14 @@ export const POWERS: readonly Power[] = [
  */
 export type PowerBlock =
   | 'noPost' | 'otherArea' | 'boardDecides' | 'pending' | 'cooldown' | 'noCash' | 'noProfit' | 'conflict' | 'notReady' | 'outOfRange'
-  | 'inDecline' | 'moneyLasts';
+  | 'inDecline' | 'moneyLasts' | 'hireMonths' | 'idea' | 'closing';
 
 /**
  * Why a motion came to nothing: the company was sold or ended, or changed hands; the
  * CEO it was about had gone; whoever it named for a seat or for the chair could not
  * take it; nobody sat on the board any more.
  */
-export type VoidWhy = 'companyEnded' | 'ceoChanged' | 'candidateGone' | 'boardEmpty';
+export type VoidWhy = 'companyEnded' | 'ceoChanged' | 'candidateGone' | 'boardEmpty' | 'notNeeded' | 'raising' | 'cashChanged';
 
 /** A vote of the shareholders or of the board (kept by governance.ts). */
 export interface Motion {
@@ -479,11 +479,11 @@ export type ProposableKind = Extract<
  * it and it waits for a meeting, one was rejected, the CEO changed
  * or a dividend was approved too recently, there is no profit to pay out, there is one but
  * paying it would leave less cash than the reserve, or the company is being sold, listed or
- * financed at a price that counts on the cash it has.
+ * financed at a price that counts on the cash it has; or it is still an idea, which nobody buys whole.
  */
 export type ProposalBlock =
   | 'ended' | 'belowThreshold' | 'alreadyOpen' | 'alreadyAsked' | 'cooldown' | 'noProfit' | 'cashBelowReserve'
-  | 'dealPending';
+  | 'dealPending' | 'idea';
 
 /**
  * Why a shareholder may not ask the board for a course now: the stake is too small, no
@@ -560,6 +560,8 @@ export type NewsKind =
   | 'bidReceived' | 'doubled' | 'sectorPhase'
   | 'execHired' | 'execLeft' | 'courseChanged' | 'chairElected' | 'seatChanged'
   | 'playerYear' | 'split' | 'challenged' | 'overtaken' | 'heldOff'
+  /** New capital that was being decided on is withdrawn, as the money is enough again. */
+  | 'capitalNotNeeded'
   /**
    * About the working life of the player, and of nobody else; the last two are of a company they lead: that it has cash
    * for less than six months, and how a purchase ended that they had asked for or knew of (also from its board).
@@ -774,6 +776,8 @@ export interface PlayerState {
   applications: Record<Id, Application>;
   /** By company led: what it still does by itself. With no entry, everything (kept by mandate.ts). */
   delegated: Record<Id, Delegation>;
+  /** Those of their companies that were below zero when the day ended, ascending, and of which they have been told (red.ts); absent if none. */
+  inRed?: Id[];
   /** The companies they have founded, by id; absent until the first (kept by founding.ts). */
   founded?: Record<Id, FoundedCompany>;
   /** Who has bought, in that year, shares of a company of theirs still valued for its idea; see ideaWorth.ts. */
@@ -1001,6 +1005,8 @@ export type ErrorCode =
   /** Of founding: the name cannot be one, or is somebody's; too little money put in; who was to lead it would no longer come, or asks for something else. */
   | 'invalidName' | 'nameTaken' | 'belowMinCapital' | 'candidateGone' | 'termsChanged'
   | 'invalidLogo'
+  /** A company that raises capital, or decides on it, is not to be closed before that is over. */
+  | 'raising'
   /** New shares of a company they founded, for less than they think a share is worth: they may take their own part, and no more. */
   | 'cheapForFounder'
   | AddMoneyBlock

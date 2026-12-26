@@ -125,7 +125,7 @@ describe('the decisions of the two bodies', () => {
     const round = { kind: 'capitalIncrease', summary: { targetAmount: 100_000_00, pricePerShare: 9_50, onlyMyPart: 1 } } as const;
     await show(decisions({ board: [item(round)] }));
     const said = screen.getByTestId('motion-card').textContent!.replace(/\s/g, ' ');
-    expect(said).toContain('Prezzo chiesto per azione€ 9,50');
+    expect(said).toContain('Prezzo per azione€ 9,50');
     expect(said).toContain('potrai comprare solo la tua parte');
   });
 

@@ -18,12 +18,12 @@ const NEWS_KEYS: Record<NewsKind, { open: string[]; money: string[] }> = {
   founded: { open: ['name'], money: [] },
   roundOpened: { open: ['name', 'roundId', 'label'], money: ['targetAmount'] },
   roundClosed: { open: ['name', 'roundId', 'label'], money: ['raised'] },
-  roundFailed: { open: ['name', 'roundId', 'label'], money: ['targetAmount'] },
+  roundFailed: { open: ['name', 'roundId', 'label', 'why'], money: ['targetAmount'] },
   acquired: { open: ['name', 'acquirerId'], money: ['price', 'pricePerShare'] },
   ipo: { open: ['shares'], money: ['price', 'raised'] },
   dividend: { open: [], money: ['total', 'perShare'] },
-  bankrupt: { open: ['name'], money: [] },
-  liquidated: { open: ['name'], money: [] },
+  bankrupt: { open: ['name', 'mine', 'lost'], money: [] },
+  liquidated: { open: ['name', 'mine', 'paid', 'back', 'alone'], money: [] },
   ceoChanged: { open: ['name', 'how', 'proposed'], money: [] },
   motionOpened: { open: ['motionId', 'motion'], money: [] },
   motionResolved: { open: ['motionId', 'motion', 'outcome', 'body'], money: [] },
@@ -53,7 +53,8 @@ const NEWS_KEYS: Record<NewsKind, { open: string[]; money: string[] }> = {
   jobOfferClosed: { open: ['kind', 'area', 'reason'], money: [] },
   applicationAnswered: { open: ['kind', 'area', 'outcome', 'reason'], money: [] },
   postLost: { open: ['kind', 'area', 'how', 'why'], money: [] },
-  shortOfCash: { open: ['delegated', 'founder', 'yourVote', 'nobody'], money: [] },
+  capitalNotNeeded: { open: ['name'], money: ['targetAmount'] },
+  shortOfCash: { open: ['belowZero', 'delegated', 'founder', 'yourVote', 'nobody'], money: [] },
   purchaseEnded: { open: ['targetId', 'target', 'outcome', 'reason'], money: [] },
   // Of any company, told as widely as the comment on `NewsKind` says.
   setbackOpened: { open: ['def'], money: [] },
@@ -87,12 +88,16 @@ function mayKnowWhy(w: World, obs: Id, n: News): boolean {
   return n.concernsPlayer && obs === w.playerId;
 }
 
+/** Of the end of a company, what the player had in it: theirs to know. */
+const OF_THE_PLAYER = ['mine', 'lost', 'paid', 'back', 'alone'];
+
 function newsDetails(w: World, obs: Id, n: News): News['data'] {
   // A loaded game may hold a kind this version has never heard of.
   if (!Object.hasOwn(NEWS_KEYS, n.kind)) return {};
   const { open, money } = NEWS_KEYS[n.kind];
   const allowed = maySeeMoney(w, obs, n) ? [...open, ...money] : open;
   const details = Object.fromEntries(Object.entries(n.data).filter(([key]) => allowed.includes(key)));
+  if (obs !== w.playerId && (n.kind === 'bankrupt' || n.kind === 'liquidated')) for (const key of OF_THE_PLAYER) delete details[key];
   if (details.how !== undefined && !mayKnowWhy(w, obs, n)) {
     delete details.how;
     delete details.why;

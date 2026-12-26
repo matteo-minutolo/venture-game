@@ -9,7 +9,7 @@ import { companiesOf } from './captable';
 import { stepFameYear } from './fame';
 import { stepCompanyMonth } from './financials';
 import { splitGrown, stepFoundingDay } from './founding';
-import { isBoardVoting, namesFormerCeo, refreshAttention, stepMotionsDay, voidMotion } from './governance';
+import { closingHolds, isBoardVoting, namesFormerCeo, refreshAttention, stepMotionsDay, voidMotion } from './governance';
 import { stepFundsYear } from './investors';
 import {
   dividendDue, endCompany, maybeProposeDividend, payDividend, stepDistressMonth, stepFoundingMonth,
@@ -30,6 +30,8 @@ import { stepPlayerDay, stepPlayerMonth } from './player';
 import { tidyWork } from './commands';
 import { closeJobsOf, stepJobsDay, stepJobsMonth, succession } from './jobs';
 import { closeSetbacksOf, stepSetbacksDay, stepSetbacksMonth } from './setbacks';
+import { stepRedDay } from './red';
+import { isSeenRaising } from './proposals';
 import { hasOpenRound, maybeProposeRound, openDecidedRound, stepRoundsDay } from './rounds';
 import {
   appointCeo, leaveAllPosts, mayChangeCourse, refillTalent, setCourse, stepCoursesQuarter, stepTeamMonth, wouldLead,
@@ -37,6 +39,7 @@ import {
 import { rolesOf, stepExperienceYear } from './roles';
 import { stepSuccessYear } from './success';
 import { COURSES } from './types';
+import { WORLD } from './types';
 import type { Company, Id, Motion, News, World } from './types';
 import { insertAscending } from './util';
 
@@ -67,8 +70,8 @@ function applyMotion(w: World, m: Motion, later: Motion[]): boolean {
   switch (m.kind) {
     case 'capitalIncrease':
       if (!hasOpenRound(w, company.id)) {
-        const { targetAmount, pricePerShare, askedBy, wasBelow } = m.payload;
-        const round = openDecidedRound(w, company, targetAmount!, pricePerShare);
+        const { targetAmount, pricePerShare, askedBy, wasBelow, ofShares } = m.payload;
+        const round = openDecidedRound(w, company, targetAmount!, pricePerShare, ofShares);
         if (round !== null && askedBy !== undefined) noteAsked(w, company, round, askedBy, m.openedDay, wasBelow === 1);
       }
       break;
@@ -97,6 +100,15 @@ function applyMotion(w: World, m: Motion, later: Motion[]): boolean {
       }
       break;
     case 'liquidation':
+      // The till they agreed to share is not to be filled by others in the meantime.
+      if (hasOpenRound(w, company.id) || isSeenRaising(w, company.id, m.proposerId ?? WORLD)) {
+        voidMotion(w, m, 'raising');
+        break;
+      }
+      if (!closingHolds(w, m)) {
+        voidMotion(w, m, 'cashChanged');
+        break;
+      }
       endCompany(w, company.id, 'liquidated');
       return true;
     case 'seekSale':
@@ -347,6 +359,7 @@ export function advanceDay(w: World): void {
   if (isYearStart(w.day)) stepYear(w);
   thawBoards(w, voting);
   tidyWork(w);
+  stepRedDay(w);
   refreshAttention(w);
 }
 

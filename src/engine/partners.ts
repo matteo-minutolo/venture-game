@@ -6,7 +6,7 @@ import { blocOf, decidedBy, voiceOf } from './blocs';
 import { controllerOf, syncBoard } from './board';
 import { opinionOf, tiltOf } from './bonds';
 import { onProceeds, onPurchase } from './books';
-import { yearsBetween } from './calendar';
+import { quarterStart, yearsBetween } from './calendar';
 import { companiesOf, stake, transferShares } from './captable';
 import { holdsLockedGift } from './founded';
 import { openMotion, pendingMotions } from './governance';
@@ -26,7 +26,7 @@ import { FAIR_WITHIN, publicWorth } from './fairPrice';
 import { chargeBlock, newContribution, newDissolution, proposeChange, termsToday } from './reshape';
 import { hash01 } from './rng';
 import { PUBLIC, RESHAPES } from './types';
-import type { Cents, CommandResult, Company, Day, ErrorCode, Holding, Id, ListBlock, PartnerCommand, Reshape, World } from './types';
+import type { Cents, CommandResult, Company, Day, ErrorCode, Holding, Id, ListBlock, Motion, PartnerCommand, Reshape, World } from './types';
 import { companyOf } from './util';
 import { marketValue } from './valuation';
 
@@ -80,7 +80,8 @@ function askingBlock(w: World, playerId: Id, { holdingId, personId, companyId }:
   return mayTrade(w, playerId, c).ok ? null : 'insiderPeriod';
 }
 
-const changeOfJoin = ({ personId, ...cmd }: Join): Reshape => newContribution({ ...cmd, fromId: personId });
+/** The change that it would be if they said yes. */
+export const changeOfJoin = ({ personId, ...cmd }: Join): Reshape => newContribution({ ...cmd, fromId: personId });
 
 /** What it would come to if they said yes, which it does not tell (groupPreview.ts). */
 export function joinTerms(w: World, playerId: Id, cmd: Join): { block: ErrorCode } | { block: null; change: Reshape; newShares: number; cash: Cents } {
@@ -99,40 +100,39 @@ function askToJoin(w: World, playerId: Id, cmd: Join): CommandResult {
   return result === null ? OK : refuse(result);
 }
 
-// ---- What a change would leave them
+// ---- What they think of a change of the group
 
-/** The part of what they have in the holding that a partner lets go for the sake of the rest: beyond it they say no, whatever everybody thinks the two sides are worth. */
-const MOST_LOSS = 0.05;
+/** Whether two are the same change asked again: the same shares of the same company, from and to the same. */
+const isSameChange = (a: Motion['payload'], b: Motion['payload']): boolean => (['what', 'companyId', 'otherId', 'fromId', 'shares'] as const).every((key) => a[key] === b[key]);
+
+/** What the holder has answered to that very change this quarter; null if they were not asked. Nobody finds out more by asking again (R215). */
+export function answeredBefore(w: World, { id, companyId, payload }: Pick<Motion, 'payload'> & Partial<Pick<Motion, 'id' | 'companyId'>>, holderId: Id): 'yes' | 'no' | null {
+  const since = quarterStart(w.day);
+  for (let i = w.motionIds.length - 1; i >= 0; i--) {
+    const m = w.motions[w.motionIds[i]!]!;
+    if (m.openedDay < since) return null;
+    if (m.id !== id && m.kind === 'reshape' && m.companyId === companyId && isSameChange(m.payload, payload) && m.votes[holderId] !== undefined) return m.votes[holderId]!;
+  }
+  return null;
+}
 
 /**
- * Whether a change of the group leaves a holder about as well off, by what they think themself of what goes and of what comes; and with their half of the votes, if they have it: no
- * price is fair for that. Whether the terms are even by what everybody can tell is asked apart (governance.ts).
+ * Whether a change of the group suits a holder, once its terms are even by what everybody can tell, which is all they judge them by (governance.ts): what they know themself they
+ * would give away with their answers. By their own interest it does not if it takes their half of the votes from them, for which no price is fair; nor by what they think of the
+ * player, if it is with them that they would come to have more in common.
  */
-export function seesNoLoss(w: World, c: Company, { what, companyId, otherId, shares, newShares, fromId = 0, cash = 0 }: Reshape, holderId: Id): boolean {
-  const thinks = (id: Id, n?: number): number => {
-    const one = w.companies[id];
-    if (one === undefined || one.sharesOutstanding === 0) return 0;
-    const whole = isHolding(one) ? throughBy(w, holderId, one) * one.sharesOutstanding : aiEstimateValue(w, holderId, id);
-    return n === undefined ? whole : (whole * n) / one.sharesOutstanding;
-  };
-  const theirs = decidedBy(w, c, holderId), had = theirs / c.sharesOutstanding, before = thinks(c.id);
-  /** With that part of something worth that. */
-  const isAsGood = (has: number, worth: number) => !(had >= 0.5 && has < 0.5) && has * worth >= had * before * (1 - MOST_LOSS);
+export function suitsThem(w: World, c: Company, { what, companyId, otherId, shares, newShares, fromId = 0 }: Reshape, holderId: Id, askedBy: Id | null | undefined): boolean {
+  const theirs = decidedBy(w, c, holderId), had = theirs / c.sharesOutstanding;
+  const keepsHalf = (has: number) => had < 0.5 || has >= 0.5;
+  const gladly = askedBy == null || askedBy !== w.playerId || opinionOf(w, holderId, askedBy) > DISLIKED;
   switch (RESHAPES[what]) {
-    case 'contribute': {
-      const brought = thinks(companyId, shares);
-      if (fromId !== c.id) return isAsGood(theirs / (c.sharesOutstanding + newShares), before + brought);
-      const into = w.companies[otherId];
-      return into === undefined || isAsGood(had, before - brought + (newShares / (into.sharesOutstanding + newShares)) * (thinks(otherId) + brought));
-    }
+    case 'contribute':
+      return gladly && (fromId === c.id || keepsHalf(theirs / (c.sharesOutstanding + newShares)));
     case 'branch':
-      return isAsGood(theirs / Math.max(1, c.sharesOutstanding - shares), before - thinks(companyId, newShares) - cash);
+      return keepsHalf(theirs / Math.max(1, c.sharesOutstanding - shares));
     case 'merge': {
-      const [from, into] = [w.companies[companyId], w.companies[otherId]];
-      // Where one has a part of the other it is not so easily said: what everybody can tell will do.
-      if (from === undefined || into === undefined || (from.shares[otherId] ?? 0) > 0 || (into.shares[companyId] ?? 0) > 0) return true;
-      const all = into.sharesOutstanding + newShares;
-      return isAsGood(c === from ? (had * newShares) / all : theirs / all, thinks(companyId) + thinks(otherId));
+      const into = w.companies[otherId], all = (into?.sharesOutstanding ?? 0) + newShares;
+      return gladly && into !== undefined && keepsHalf(companyId === c.id ? (had * newShares) / all : theirs / all);
     }
     default:
       return true;

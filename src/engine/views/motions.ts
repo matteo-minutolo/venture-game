@@ -3,6 +3,7 @@ import { seenTilt } from '../bonds';
 import { isoFromDay, nextQuarterStart } from '../calendar';
 import { companiesOf, stake } from '../captable';
 import { deferralOf } from '../chair';
+import { dealDay, WAIT_DAYS } from '../dealDay';
 import {
   isInTrouble, sideOf, votersOf, asksPlayer, awaitsPlayer, companiesWithAVote, countVotes, decisiveVote, isAskedByMost, isBoardVoting, knowsItem, namesFormerCeo,
   outcomeWithout, pendingMotions, THRESHOLDS, weightOf,
@@ -13,11 +14,13 @@ import { accessOf, estimate, isInside, stars } from '../knowledge';
 import { dividendDue, dividendPerShare } from '../lifecycle';
 import { personName } from '../people';
 import { askedOf, dividendShortfall, PROPOSABLE_KINDS, proposalBlock } from '../proposals';
+import { barOfChange } from '../reshape';
 import { pausesForOffers, rolesOf, seatOf } from '../roles';
 import { defOf, riskWord, shownOrder, subjectOf, sureCostOf } from '../setbacks';
 import { personRef } from '../teamViews';
+import { barOfDeal } from '../through';
 import { COURSES, PUBLIC, RESHAPES } from '../types';
-import type { Company, Id, Motion, ProposableKind, RelatedDeal, Reshape, World } from '../types';
+import type { Company, Day, Id, Motion, ProposableKind, RelatedDeal, Reshape, World } from '../types';
 import type { AgendaView, AskedView, ChallengeView, CompanyView, DecisionsView, MotionView, ProposalOption, SetbackView } from '../viewTypes';
 import { acquirerOf, holderOf, roundViewsAwaiting, setbacksAwaiting, stateOf } from './common';
 import { lifeCardViews } from './life';
@@ -233,6 +236,17 @@ function isHeldForBoardVote(w: World, m: Motion): boolean {
     && company !== undefined && company.pendingMotionIds.includes(m.id) && isBoardVoting(w, company);
 }
 
+/** From when a deal of a holding may be carried out, for a vote that is open or has passed and waits. */
+function dealDayView(w: World, m: Motion, counted: boolean): Pick<MotionView, 'dealDay'> {
+  const isWaiting = m.status === 'passed' && !m.reported && m.waitsSince !== undefined;
+  if (!counted || (m.kind !== 'reshape' && m.kind !== 'related') || !(m.status === 'open' || isWaiting) || w.companies[m.companyId] === undefined) return {};
+  const bar = m.kind === 'reshape' ? barOfChange(w, m.payload as unknown as Reshape) : barOfDeal(w, m.payload as unknown as RelatedDeal);
+  const known = dealDay(w, bar, isWaiting ? w.day : m.deadlineDay);
+  if (known === null) return {};
+  const iso = (day: Day | null) => (day === null ? null : isoFromDay(day));
+  return { dealDay: { fromIso: iso(known.day), fromIs: known.dayIs, lastIso: iso(known.lastDay), untilIso: isWaiting ? isoFromDay(m.waitsSince! + WAIT_DAYS) : null } };
+}
+
 /** How inclined somebody has to be, as far as the player can tell, to be worth telling before they vote; and how many are told. */
 const LIKELY = 0.1, MOST_TOLD = 5;
 
@@ -324,6 +338,7 @@ export function motionView(w: World, obs: Id, m: Motion): MotionView {
         }))
       : null,
     // That it is held says that the board is voting: for who sits there.
+    ...dealDayView(w, m, counted),
     heldForBoardVote: seats.some(({ personId }) => personId === obs) && isHeldForBoardVote(w, m),
     // The Chair's alone: nobody else is told whether it could be put off.
     deferral: isOpen && isBoard && company?.board?.chairId === obs ? deferralOf(w, m, obs) : null,

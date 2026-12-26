@@ -15,7 +15,7 @@ import { foundedOf, paidBy } from './founded';
 import { isHoldingId } from './holdingIds';
 import { isHolding, throughValue } from './holdings';
 import { FAIR_WITHIN, isEvenPrice, publicWorth } from './fairPrice';
-import { isAgainstLeader, seesNoLoss } from './partners';
+import { answeredBefore, isAgainstLeader, suitsThem } from './partners';
 import { isByIdea } from './ideaWorth';
 import { aiEstimateValue } from './investors';
 import { averagePersonStars, estimate, growthTrend, stars } from './knowledge';
@@ -867,7 +867,7 @@ function losesNothing(w: World, c: Company, { payload }: Judged): boolean {
 }
 
 /** What is judged of a motion: not who has voted, nor when. Nobody has asked for it if it does not say who has. */
-type Judged = Pick<Motion, 'kind' | 'payload'> & Partial<Pick<Motion, 'proposerId' | 'asked' | 'companyId'>>;
+type Judged = Pick<Motion, 'kind' | 'payload'> & Partial<Pick<Motion, 'id' | 'proposerId' | 'asked' | 'companyId'>>;
 
 /** Whether the player has put the item on the table, or asked for it when it was there already: a change of course only if for the same. */
 export function isPlayersWish({ proposerId, asked, payload }: Judged, player: Id): boolean {
@@ -964,7 +964,7 @@ export function holderFavours(w: World, c: Company, m: Judged, holderId: Id): bo
     case 'related':
       return isFairDeal(w, { ...m, companyId: c.id });
     case 'reshape':
-      return losesNothing(w, c, m) && (holderId === PUBLIC || seesNoLoss(w, c, m.payload as unknown as Reshape, holderId));
+      return (answeredBefore(w, { ...m, companyId: c.id }, holderId) ?? (losesNothing(w, c, m) && suitsThem(w, c, m.payload as unknown as Reshape, holderId, m.proposerId) ? 'yes' : 'no')) === 'yes';
     // Matters of a board alone: its directors have rules of their own (meetings.ts).
     case 'course':
     case 'ceoPay':

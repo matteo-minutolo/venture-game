@@ -694,7 +694,7 @@ export type PowerBlock =
  * CEO it was about had gone; whoever it named for a seat or for the chair could not
  * take it; nobody sat on the board any more.
  */
-export type VoidWhy = 'companyEnded' | 'ceoChanged' | 'candidateGone' | 'boardEmpty' | 'notNeeded' | 'raising' | 'cashChanged' | 'termsChanged';
+export type VoidWhy = 'companyEnded' | 'ceoChanged' | 'candidateGone' | 'boardEmpty' | 'notNeeded' | 'raising' | 'cashChanged' | 'termsChanged' | 'priceChanged' | 'notInTime';
 
 /** Why a round that was decided does not open: nobody would come, they would put in less, they would not pay that price, the shares are no longer as many, or closing the company is being voted on. */
 export type NotOpened = 'nobody' | 'less' | 'price' | 'shares' | 'closing';
@@ -728,6 +728,8 @@ export interface Motion {
   result?: MotionResult;
   /** Why it is void; absent otherwise, and on motions cancelled before reasons were kept. */
   voidWhy?: VoidWhy;
+  /** Of a deal of a holding, or a change of a group, that has passed: since when it has waited for the day on which those shares may be traded (`settleReshape`); absent if it never had to. */
+  waitsSince?: Day;
   /**
    * That the player, as a shareholder, has asked the board for this item, and the day
    * they did; for a change of course, the one they asked for (an index of `COURSES`),

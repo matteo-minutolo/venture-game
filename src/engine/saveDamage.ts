@@ -282,7 +282,7 @@ function postsDamage(
 }
 
 const MOTION_STATES: readonly Motion['status'][] = ['open', 'passed', 'rejected', 'void'];
-const VOID_REASONS: readonly VoidWhy[] = ['companyEnded', 'ceoChanged', 'candidateGone', 'boardEmpty', 'notNeeded', 'raising', 'cashChanged', 'termsChanged'];
+const VOID_REASONS: readonly VoidWhy[] = ['companyEnded', 'ceoChanged', 'candidateGone', 'boardEmpty', 'notNeeded', 'raising', 'cashChanged', 'termsChanged', 'priceChanged', 'notInTime'];
 
 /** That somebody was inclined towards the player, or against them. */
 const isLean = (lean: unknown): boolean => isRecord(lean) && Number.isSafeInteger(lean.who)
@@ -295,7 +295,8 @@ function motionDamage(
   problems: string[],
   numbers: (what: string, record: unknown, fields: string[]) => void,
 ): void {
-  const { body, deferredOnce, backers, votes, status, kind, payload, voidWhy, asked, playerKnows, playerSaw, swayed, leans } = motion;
+  const { body, deferredOnce, backers, votes, status, kind, payload, voidWhy, asked, playerKnows, playerSaw, swayed, leans, waitsSince } = motion;
+  if (waitsSince !== undefined && !Number.isSafeInteger(waitsSince)) problems.push(`${what}.waitsSince: not a day`);
   if (leans !== undefined && !(Array.isArray(leans) && leans.length > 0 && leans.every(isLean))) problems.push(`${what}.leans: not who was inclined, and which way`);
   if (swayed !== undefined && !(isRecord(swayed) && Object.values(swayed).every((n) => Number.isSafeInteger(n)))) problems.push(`${what}.swayed: not votes by trait`);
   if (playerKnows !== undefined && playerKnows !== true) problems.push(`${what}.playerKnows: not true`);

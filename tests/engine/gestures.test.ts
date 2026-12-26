@@ -10,7 +10,7 @@ import { attentionOf } from '../../src/engine/roles';
 import { advanceDays } from '../../src/engine/tick';
 import { ABILITIES, WORLD } from '../../src/engine/types';
 import type { CommandResult, GestureKind, Id, World } from '../../src/engine/types';
-import { mkBoard, mkCompany, mkPerson, smallWorld, withPlayer } from './helpers';
+import { addFamily, mkBoard, mkCompany, mkPerson, smallWorld, withPlayer } from './helpers';
 
 const DAYS_A_MONTH = 31;
 
@@ -101,6 +101,35 @@ describe('time together', () => {
     expect(ask(w, other, 'time')).toEqual({ ok: false, error: 'insufficientCash' });
     expect(answers(w)).toEqual([]);
   });
+});
+
+describe('who is of the family of the player', () => {
+  it('of a child nothing is asked, whatever they have in mind of the player: nor do they become a rival', () => {
+    const { w, me } = scene();
+    const { daughter } = addFamily(w);
+    think(w, daughter, 40);
+    expect(w.player!.met[daughter]).toBe(w.day);
+    expect(gesturesFor(w, daughter)).toEqual([]);
+    expect(applyCommand(w, { c: 'approach', personId: daughter, how: 'time', ability: null, via: null, cost: 300_00 }).ok).toBe(false);
+    think(w, daughter, -100);
+    think(w, daughter, -60);
+    expect(opinionOf(w, daughter, me)).toBeLessThan(-50);
+    expect(tieWith(w, daughter)).toBeNull();
+  });
+
+  it('time together makes no friend of who is a son or a husband already', () => {
+    const { w, other } = scene();
+    const { son, spouse } = addFamily(w);
+    for (const id of [other, son, spouse]) {
+      think(w, id, 90);
+      w.player!.met[id] = w.day - 900;
+    }
+    w.pack.params.bonds.gestures.aMonth = 9;
+    for (const id of [other, son, spouse]) {
+      untilAnswered(w, id, 'time', 'yes');
+      expect(tieWith(w, id)?.tie ?? null).toBe(id === other ? 'friend' : null);
+    }
+  }, 30_000);
 });
 
 describe('peace', () => {

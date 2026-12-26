@@ -6,6 +6,7 @@
  */
 import { meet } from './careers';
 import { fameOf, fameStars } from './fame';
+import { isMinor } from './kin';
 import { countIn, countedOf, foretelling, leverAmong, leverOf, matchOf, traitsOf } from './traits';
 import type { Ability, Bond, Company, Day, Id, Note, NoteKind, Tie, TraitId, World } from './types';
 import { addWorkNews } from './workIds';
@@ -136,7 +137,7 @@ export function note(w: World, from: Id, to: Id, kind: NoteKind, companyId?: Id,
   if (weight === 0 || (event === undefined && Math.sign(weight) !== Math.sign(weights[kind]))) return;
   bond.notes.push([kind, w.day, weight, companyId ?? null, ...(event === undefined ? [] : [event.cardId])] as Note);
   tidyNotes(w, bond);
-  if (to === w.playerId && weight < 0 && bond.tie !== 'rival' && !isParent(w, from) && isQuarrel(w, bond, plain) && opinionOf(w, from, to) <= ties.rivalAt) setTie(w, from, 'rival', 'affront');
+  if (to === w.playerId && weight < 0 && bond.tie !== 'rival' && !isParent(w, from) && !isMinor(w, from) && isQuarrel(w, bond, plain) && opinionOf(w, from, to) <= ties.rivalAt) setTie(w, from, 'rival', 'affront');
 }
 
 // ---- What comes of them

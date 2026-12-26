@@ -151,6 +151,7 @@ const newsTag: Record<NewsKind, string> = {
   cameOfAge: 'Famiglia',
   healthChanged: 'Salute',
   relativeDied: 'Lutto',
+  studiesOver: 'Famiglia',
 };
 
 /** `withAmount` is used only when the amount is known. */
@@ -234,6 +235,7 @@ const newsText: Record<NewsKind, { plain: string; withAmount?: string }> = {
   cameOfAge: { plain: 'In famiglia qualcuno ha diciotto anni.' },
   healthChanged: { plain: 'In famiglia è cambiata la salute di qualcuno.' },
   relativeDied: { plain: 'Hai perso un parente.' },
+  studiesOver: { plain: 'Un parente ha finito gli studi.' },
 };
 
 const column: Record<Exclude<CompanySort['by'], 'myStake'>, string> = {

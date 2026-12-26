@@ -6,6 +6,7 @@
  * fame, studies, posts, seats and the course are public; pay is the shareholders' business.
  */
 import { abilityFor, originOf } from './abilities';
+import { canBeTold, isBroughtUp } from './schooling';
 import { boardBlocs } from './board';
 import { previewBoard } from './boardPreview';
 import type { BoardChange } from './boardPreview';
@@ -177,7 +178,7 @@ export function realNameOf(w: World, { id, familyId }: Pick<Person, 'id' | 'fami
  */
 function schoolingOf(w: World, person: Pick<Person, 'id' | 'familyId' | 'deathDay'>): PersonView['schooling'] {
   const origin = originOf(w, person.id);
-  if (origin === null || person.deathDay !== null || realNameOf(w, person) === 'whole') return null;
+  if (origin === null || person.deathDay !== null || realNameOf(w, person) === 'whole' || isBroughtUp(w, person.id)) return null;
   const { level, field } = origin;
   return { level, field };
 }
@@ -223,7 +224,7 @@ export function personFacts(w: World, obs: Id, personId: Id): Omit<PersonView, '
     realName: realNameOf(w, person),
     toldFrom: began === null ? null : ymd(began).y,
     fameStars: fameStars(past?.fame ?? fameOf(w, personId)),
-    abilities: alive ? ABILITIES.map((ability) => abilityView(w, obs, personId, ability)) : [],
+    abilities: alive && canBeTold(w, obs, personId) ? ABILITIES.map((ability) => abilityView(w, obs, personId, ability)) : [],
     schooling: schoolingOf(w, person),
     wealthAtDeath: past === null || past.wealth === null ? null : { ...past.wealth, exact: false },
     attention: attentionOf(w, personId),

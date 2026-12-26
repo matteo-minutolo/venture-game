@@ -1463,8 +1463,8 @@ export interface ChildOffer { index: number; firstName: string; sex: 'm' | 'f'; 
 export interface AdoptionView { year: number; block: FamilyBlock | 'insufficientCash' | null; offers: (ChildOffer & { age: number })[] }
 
 export interface SchoolOffer { school: SchoolId; costY: Cents }
-/** `years` from the day they are of age; `cost` is all of it, paid at once. */
-export interface StudiesOffer { level: SchoolLevel; field: Ability; years: number; cost: Cents }
+/** `years` from the day they are of age; `cost` is all of it, paid at once. `isWished`: it is what they would like to study, and they are glad of it; of any other they are not. */
+export interface StudiesOffer { level: SchoolLevel; field: Ability; years: number; cost: Cents; isWished?: true }
 export interface MentorOffer { mentorId: Id; ability: Ability }
 
 /** What a parent can tell of a child: words, until they are old enough for stars. The ids of the words are in the interface (src/i18n/family.ts). */

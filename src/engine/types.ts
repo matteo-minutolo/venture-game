@@ -811,12 +811,12 @@ export type NewsKind =
 
 /**
  * Somebody the player was courting is no more so; has asked them to marry; a wedding; an end to a marriage; that the other thinks of leaving; a child born or adopted;
- * one come of age; what a relative feels, or feels no more; a relative who has died.
+ * one come of age; what a relative feels, or feels no more; a relative who has died; one who has finished studying.
  */
 export type FamilyNews =
-  | 'courtshipEnded' | 'proposalReceived' | 'married' | 'parted' | 'marriageCold' | 'childCame' | 'cameOfAge' | 'healthChanged' | 'relativeDied';
+  | 'courtshipEnded' | 'proposalReceived' | 'married' | 'parted' | 'marriageCold' | 'childCame' | 'cameOfAge' | 'healthChanged' | 'relativeDied' | 'studiesOver';
 export const FAMILY_NEWS: readonly FamilyNews[] = [
-  'courtshipEnded', 'proposalReceived', 'married', 'parted', 'marriageCold', 'childCame', 'cameOfAge', 'healthChanged', 'relativeDied',
+  'courtshipEnded', 'proposalReceived', 'married', 'parted', 'marriageCold', 'childCame', 'cameOfAge', 'healthChanged', 'relativeDied', 'studiesOver',
 ];
 
 /** An entry of the event log (kept by news.ts). */

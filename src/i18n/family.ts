@@ -67,6 +67,8 @@ export function familyNewsText({ kind, about, data }: NewsView): string | null {
       return say(data.how === 'adopted' ? '{name} entra nella tua famiglia: ora è tu{o figlio|a figlia}.' : 'È nat{o|a} {name}, tu{o figlio|a figlia}.');
     case 'cameOfAge':
       return say('{name} ha diciotto anni.');
+    case 'studiesOver':
+      return say('{name} ha finito gli studi.');
     case 'healthChanged': {
       if (!Object.hasOwn(conditions, String(data.condition)) || (data.how !== 'began' && data.how !== 'over')) return null;
       const words = conditions[data.condition as ConditionId];

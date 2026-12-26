@@ -989,12 +989,20 @@ function toldOf(notice: TickNotice): (WorkNews extends infer N ? N extends WorkN
 const stopsForWork = (news: ReturnType<typeof toldOf>[number]): boolean =>
   news.kind === 'postLost' || news.kind === 'shortOfCash' || news.kind === 'failed' || (news.kind === 'answer' && news.outcome === 'accepted');
 
-/** The same for the news of their work as for the seats; what stopped time stays until the player goes on. */
+/** The companies whose money is no longer for the player to think of: they have failed, or somebody else leads them from today. */
+const settledToday = (notices: TickNotice[]): Set<Id> => new Set(notices.flatMap((notice) => {
+  if (notice.kind === 'failed') return notice.companies.map(({ companyId }) => companyId);
+  return notice.kind === 'postLost' ? notice.posts.filter(({ post }) => post === 'ceo').map(({ companyId }) => companyId) : [];
+}));
+
+/** The same for the news of their work as for the seats; what stopped time stays until the player goes on, or until it is so no more. */
 function workNewsOf(before: readonly WorkNews[], notices: TickNotice[], autoPaused = false): readonly WorkNews[] {
   const now = Date.now();
-  const fresh = notices.flatMap(toldOf)
+  const settled = settledToday(notices);
+  const holds = (news: ReturnType<typeof toldOf>[number]) => news.kind !== 'shortOfCash' || !settled.has(news.companyId);
+  const fresh = notices.flatMap(toldOf).filter(holds)
     .map((news) => ({ ...news, at: now, stopped: autoPaused && stopsForWork(news) }) as WorkNews);
-  const kept = before.filter((n) => !fresh.some((f) => f.key === n.key) && (n.stopped || now - n.at < LASTING_MS));
+  const kept = before.filter((n) => holds(n) && !fresh.some((f) => f.key === n.key) && (n.stopped || now - n.at < LASTING_MS));
   if (fresh.length === 0 && kept.length === before.length) return before;
   return [...kept, ...fresh].slice(-MAX_WORK_NEWS);
 }

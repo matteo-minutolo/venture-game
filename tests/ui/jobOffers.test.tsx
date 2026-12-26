@@ -550,6 +550,29 @@ describe('what is told while the days pass', () => {
     expect(screen.queryByTestId('work-notice')).toBeNull();
   });
 
+  test('that a company was short of cash is no longer said once it has failed, or somebody else leads it', async () => {
+    const short: TickNotice = { kind: 'shortOfCash', companies: [20, 30].map((companyId) => ({ companyId, companyName: companyId === 20 ? 'Alfa' : 'Beta', delegated: false })) };
+    const failed: TickNotice = { kind: 'failed', companies: [{ companyId: 20, companyName: 'Alfa', founded: true, lost: 70_000_00 }] };
+    const post = { companyId: 20, companyName: 'Alfa', post: 'ceo', area: null, why: null } as const;
+    const w = await play();
+    const cash = () => useStore.getState().workNews.flatMap((news) => (news.kind === 'shortOfCash' ? [news.companyName] : []));
+    for (const [notices, left] of [
+      [[failed], ['Beta']], [[{ kind: 'postLost', posts: [{ ...post, how: 'dismissed' }] }], ['Beta']],
+      // Whoever has gone by themself is told nothing of it, but no longer has to think of its money.
+      [[{ kind: 'postLost', posts: [{ ...post, how: 'resigned' }] }], ['Beta']],
+      // A post in one of its areas says nothing of who leads it.
+      [[{ kind: 'postLost', posts: [{ ...post, post: 'cLevel', area: 'finance', how: 'dismissed' }] }], ['Alfa', 'Beta']],
+    ] as [TickNotice[], string[]][]) {
+      await tick(w, true, [short], HEADER);
+      expect(cash()).toEqual(['Alfa', 'Beta']);
+      await tick(w, false, notices, HEADER);
+      expect(cash()).toEqual(left);
+      // Of the same day too.
+      await tick(w, true, [short, ...notices], HEADER);
+      expect(cash()).toEqual(left);
+    }
+  });
+
   test('the one line is closed at once, and time goes on', async () => {
     const w = await play();
     await tick(w, true, [lost, offered]);

@@ -1,5 +1,5 @@
 /** The page that is read at the end of a run, in Italian: it is for the owner too. */
-import type { Check } from '../../tests/soak/games';
+import type { Check, Missing } from '../../tests/soak/games';
 import { median } from '../../tests/soak/players';
 import type { Done, MachineReport } from './machine';
 import type { Request } from './request';
@@ -163,6 +163,11 @@ const failedTasks = (r: Results): Done[] => doneOf(r).filter(({ error }) => erro
 
 export const isGood = (r: Results): boolean => (
   r.tests.every(({ passed }) => passed) && failedTasks(r).length === 0 && r.left.length === 0
+);
+
+/** How many of its games a test still waits for. Those asked for before all the tests of a file are of every one of them. */
+export const lacksOf = (missing: readonly Missing[], file: string, test: string): number => (
+  missing.filter((one) => one.file === file && (!one.test || one.test.replaceAll(' > ', ' ') === test)).length
 );
 
 /** Plainly, before anything else, when it is not all there. */

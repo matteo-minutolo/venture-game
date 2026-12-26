@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import { readRequest } from '../../scripts/prove/request';
-import { isGood, marginOf, summaryOf, worstOf } from '../../scripts/prove/summary';
+import { lacksOf, isGood, marginOf, summaryOf, worstOf } from '../../scripts/prove/summary';
 import type { Results } from '../../scripts/prove/summary';
 
 const check = (value: number, matcher = 'toBeLessThanOrEqual', limit = 1.5) => ({
@@ -71,4 +71,11 @@ it('puts what was done before together with what is done now', () => {
   expect(isGood(later)).toBe(true);
   expect(summaryOf(later)).toContain('| flipper | 5 | 2 (1 – 3) | 5 (4 – 6) |');
   expect(summaryOf(later)).toContain('Riprende da: 77.');
+});
+
+it('knows which tests wait for a game, also when it is asked for before all those of a file', () => {
+  const missing = [{ key: '1', file: 'a.test.ts', test: 'group > near', isLeft: true }, { key: '2', file: 'b.test.ts', isLeft: true }];
+  expect(lacksOf(missing, 'a.test.ts', 'group near')).toBe(1);
+  expect(lacksOf(missing, 'a.test.ts', 'far')).toBe(0);
+  expect(['near', 'far'].map((test) => lacksOf(missing, 'b.test.ts', test))).toEqual([1, 1]);
 });

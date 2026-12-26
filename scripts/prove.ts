@@ -8,7 +8,7 @@
  *   npx tsx scripts/prove.ts <name> --verifica --parti unit --nome "stays sound" --ripeti 20
  *   npx tsx scripts/prove.ts <name> --file my-request.json [--commit HEAD]     the long tests: see scripts/prove/request.ts
  *   npx tsx scripts/prove.ts <name> --again                                    only waits for the last run of that name and reads it
- *   npx tsx scripts/prove.ts <name> --riprendi                                 plays only what the last run of that name has left undone
+ *   npx tsx scripts/prove.ts <name> --riprendi [--minuti 50]                   plays only what the last run of that name has left undone
  *
  * The commit is pushed to the branch prove/<name>; no folder is touched. A new run of the same name
  * stops the one before. Long tests wait here for other long tests to end, so that checks always find
@@ -36,6 +36,8 @@ const { values, positionals: [name] } = parseArgs({
     note: { type: 'string', default: '' },
     again: { type: 'boolean', default: false },
     riprendi: { type: 'boolean', default: false },
+    /** How long a machine may play, instead of what the request says, when going on from a run. */
+    minuti: { type: 'string' },
     /** Starts long tests even while others are on: both will take longer, and so will every check. */
     subito: { type: 'boolean', default: false },
     verifica: { type: 'boolean', default: false },
@@ -103,7 +105,7 @@ async function whatToPush(): Promise<{ request: string; base: string; isNew: boo
   const { status, conclusion } = JSON.parse(await gh(['run', 'view', String(await find(commit)), '--json', 'status,conclusion'])) as Record<string, string>;
   if (status !== 'completed') throw new Error(`the last run of ${branch} is still going: wait for it with --again`);
   if (conclusion === 'success') throw new Error(`the last run of ${branch} has left nothing undone`);
-  return { request: JSON.stringify({ ...JSON.parse(request) as object, resume: [...resume, await find(commit)] }, null, 2), base, isNew: false };
+  return { request: JSON.stringify({ ...JSON.parse(request) as object, ...(values.minuti !== undefined && { minutes: Number(values.minuti) }), resume: [...resume, await find(commit)] }, null, 2), base, isNew: false };
 }
 
 /**

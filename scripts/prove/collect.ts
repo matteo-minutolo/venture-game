@@ -15,7 +15,7 @@ import { printFiles } from './files';
 import { readRequest } from './request';
 import { listScreens, run } from './run';
 import { EARLIER, NOW, readPlan, reportsIn } from './share';
-import { isGood, summaryOf } from './summary';
+import { lacksOf, isGood, summaryOf } from './summary';
 import type { Results, TestResult } from './summary';
 
 const asked = Number(process.argv[2]);
@@ -72,7 +72,7 @@ if (request.soak !== undefined) {
     const file = basename(name);
     const own = assertionResults.map((t) => ({
       file, test: t.fullName, passed: t.status === 'passed', error: t.failureMessages[0] ?? null, checks: checks.get(`${file} ${t.fullName}`) ?? [],
-      lacks: lacking.filter((one) => one.file === file && (one.test ?? '').replaceAll(' > ', ' ') === t.fullName).length,
+      lacks: lacksOf(lacking, file, t.fullName),
     }));
     // A file that breaks outside of its tests, as when a world cannot be made.
     return status !== 'passed' && own.every(({ passed }) => passed)

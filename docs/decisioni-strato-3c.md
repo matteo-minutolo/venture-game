@@ -66,6 +66,7 @@ I numeri con l'asterisco (*) sono provvisori: possono cambiare dopo la taratura.
 ### Che cosa hanno detto le prove
 
 - **Un'opinione decide un voto di rado**: circa 2 volte su 100, fino a 10 su 100 quando si vota se darti la presidenza*. Pesa di più quando vuoi comprare: con chi pensa molto bene o molto male di te cambia la risposta circa 2 volte su 10*, se il prezzo è fra la sua stima e quattro decimi in più.
+- **Un'azienda che va bene non cambia guida per amicizia.** Se chi la guida se la cava, i tuoi amici in consiglio non lo mandano via per te, e la tua fama lì non conta. Quando l'azienda è nei guai un'opinione può pesare fino a mezza stella*.
 - **Arrivano circa tre eventi all'anno***. Raramente passa più di un anno senza niente, soprattutto a chi non conosce nessuno.
 
 [DA COMPLETARE DOPO LA TARATURA: partite intere, quanto conta la fama, quanti eventi all'anno, i controlli mancati.]

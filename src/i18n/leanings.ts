@@ -50,7 +50,7 @@ function did({ what, way }: Extract<MarkView, { who: unknown }>, { isBid = false
     case 'vote': return isFor ? 'ha votato a tuo favore' : 'ha votato contro di te';
     case 'price':
       if (isBid) return isFor ? 'ti offre di più' : 'ti offre di meno';
-      if (isRefusal) return 'ti ha detto di no';
+      if (isRefusal) return 'a te avrebbe chiesto più che ad altri';
       return isFor ? 'ti è {venuto|venuta} incontro' : 'non ti è {venuto|venuta} incontro';
     case 'team': return isFor ? 'ha scelto di lavorare con te' : 'non ha voluto restare con te';
     case 'post': return isFor ? 'ti ha voluto lì' : 'ha preferito altri a te';

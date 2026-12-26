@@ -74,6 +74,30 @@ describe('a vote', () => {
     expect(three((opinion) => against(opinion, 'other', false))).toEqual([0, 0, 0]);
   });
 
+  it('of a board never gives the player a company that is well out of friendship, nor for their fame (R183)', () => {
+    const taken = (opinion: number, inTrouble: boolean, fame = 0.25) => {
+      let n = 0;
+      for (let i = 0; i < 30; i++) {
+        const { w, me } = scene();
+        w.seed = 1_000 + i;
+        w.persons[me]!.repIndustry = fame;
+        // Half a star better than who leads it.
+        w.persons[me]!.abilities = Array(10).fill(0.625);
+        const boss = plain(w);
+        const c = mkCompany(w, { ceoId: boss, stage: 'mature', distressMonths: inTrouble ? 3 : 0 });
+        const directors = Array.from({ length: 4 }, () => plain(w, opinion));
+        mkBoard(w, c, [...directors, me]);
+        const m = openMotion(w, c.id, 'replaceCeo', me, { ceoId: boss, successorId: me }, { atNextMeeting: true });
+        if (directors.filter((id) => aiBoardVote(w, m, id) === 'yes').length >= 2) n += 1;
+      }
+      return n;
+    };
+    expect([taken(100, false), taken(100, false, 1), taken(0, false, 1)]).toEqual(Array(3).fill(taken(0, false)));
+    // Where it goes badly a friend is given the benefit of the doubt.
+    expect(taken(100, true)).toBeGreaterThan(taken(0, true) + 5);
+    expect(taken(0, true, 1)).toBe(taken(0, true));
+  });
+
   it('of who sells their company to the player: a little less will do, and never less than they think it is worth', () => {
     const least = (opinion: number, founder: boolean) => {
       const { w, me } = scene();
@@ -196,7 +220,24 @@ describe('a price', () => {
     expect((fond.part - 1) / (none.part - 1)).toBeCloseTo(1 - 0.5 * 0.7, 1);
     expect((hostile.part - 1) / (none.part - 1)).toBeCloseTo(1 + 0.5 * 0.7, 1);
     expect(fond.marks).toMatchObject([{ what: 'price', way: 'helped', why: 'opinion' }]);
-    expect([none.marks, hostile.marks]).toEqual([[], []]);
+    expect(none.marks).toEqual([]);
+    // That it cost more is told whatever the price was, so that it does not tell how near it came to what they wanted.
+    expect(hostile.marks).toMatchObject([{ what: 'price', way: 'hurt', why: 'opinion' }]);
+    const refused = (opinion: number, part: number) => {
+      const { w } = scene();
+      const c = mkCompany(w, { stage: 'mature', employees: 10, foundedDay: w.day - 900 });
+      transfer(w, WORLD, c.id, 5_000_000_00, 'seed');
+      const seller = plain(w, opinion);
+      issueShares(w, c.id, seller, 1_000);
+      const pricePerShare = Math.ceil(part * aiEstimateValue(w, seller, c.id) / c.sharesOutstanding);
+      applyCommand(w, { c: 'offerBuyPrivate', companyId: c.id, sellerId: seller, shares: 1, pricePerShare });
+      Object.values(w.player!.offers)[0]!.decidesDay = w.day;
+      stepPlayerDay(w);
+      const entry = w.news.at(-1)!;
+      expect(entry.kind).toBe('pendingCancelled');
+      return readMarks(entry).map(({ way }) => way);
+    };
+    expect([refused(-100, 0.4), refused(-100, 1.05), refused(100, 0.4), refused(0, 0.4)]).toEqual([['hurt'], ['hurt'], [], []]);
   });
 });
 

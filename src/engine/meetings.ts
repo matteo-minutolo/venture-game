@@ -12,7 +12,7 @@ import { fameOf } from './fame';
 import { runwayMonths } from './financials';
 import { promisedPayM } from './founded';
 import {
-  addBacker, aiVote, deferItem, fameFavour, favourOf, holderFavours, isCandidacy, isConflicted, isDecidingExit, isFairPrice, isInTrouble, isPlayersWish, needsMoney, openMotion, readinessFor, pendingMotions,
+  addBacker, aiVote, deferItem, fameFavour, favourOf, holderFavours, isCandidacy, isConflicted, isDecidingExit, isFairPrice, isInTrouble, isPlayersWish, leadFavour, needsMoney, openMotion, readinessFor, pendingMotions,
   poorIsEnough,
 } from './governance';
 import { abilityStars, averagePersonStars } from './knowledge';
@@ -108,7 +108,7 @@ export function aiBoardVote(w: World, m: Motion, directorId: Id): 'yes' | 'no' |
       if (directorId === c.ceoId || seat.holderId === c.ceoId) return 'no';
       if (isMuchBetter(w, c, m, voter)) return 'yes';
       if (seat.holderId !== null) return answer(holderFavours(w, c, m, seat.holderId));
-      return answer(mid(abilityStars(w, directorId, c.ceoId, 'lead')) - favour() < board.poorCeoStars && poorIsEnough(w, c));
+      return answer(mid(abilityStars(w, directorId, c.ceoId, 'lead')) - leadFavour(w, c, m, voter) < board.poorCeoStars && poorIsEnough(w, c));
     case 'capitalIncrease':
       if (seat.holderId !== null) return answer(holderFavours(w, c, m, seat.holderId));
       return answer(needsMoney(w, c, directorId, m.proposerId) && isFairPrice(w, c, m, directorId));
@@ -154,7 +154,7 @@ function isMuchBetter(w: World, c: Company, m: Motion, eyes: Id): boolean {
   const { successorId } = m.payload;
   if (successorId === undefined || w.persons[successorId]?.deathDay !== null) return false;
   const looks = (personId: Id) => mid(abilityStars(w, eyes === successorId ? WORLD : eyes, personId, 'lead'));
-  return looks(successorId) + w.pack.params.bonds.moves.judgment * favourOf(w, c, m, eyes) >= looks(c.ceoId) + w.pack.params.team.board.betterCeoStars;
+  return looks(successorId) + leadFavour(w, c, m, eyes) >= looks(c.ceoId) + w.pack.params.team.board.betterCeoStars;
 }
 
 /** The directors run by the game who would vote for the item: they ask for it, if its Chair would put it off. Ascending. */

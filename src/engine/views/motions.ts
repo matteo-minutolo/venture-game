@@ -4,7 +4,7 @@ import { isoFromDay, nextQuarterStart } from '../calendar';
 import { companiesOf, stake } from '../captable';
 import { deferralOf } from '../chair';
 import {
-  sideOf, votersOf, asksPlayer, awaitsPlayer, companiesWithAVote, countVotes, decisiveVote, isAskedByMost, isBoardVoting, knowsItem, namesFormerCeo,
+  isInTrouble, sideOf, votersOf, asksPlayer, awaitsPlayer, companiesWithAVote, countVotes, decisiveVote, isAskedByMost, isBoardVoting, knowsItem, namesFormerCeo,
   outcomeWithout, pendingMotions, THRESHOLDS, weightOf,
 } from '../governance';
 import { foundedOf } from '../founded';
@@ -233,10 +233,12 @@ function leaningViews(w: World, obs: Id, m: Motion, counted: boolean): Pick<Moti
   if (m.status !== 'open' || c === undefined || sideOf(w, c, m) === 0) return told;
   const waiting = votersOf(w, m).filter(({ voterId }) => m.votes[voterId] === undefined)
     .map(({ voterId }) => (m.body === 'board' ? seatOf(c, voterId)?.holderId ?? voterId : voterId));
+  // Of a company that is well nobody is told to be ready to change its head for that: they hardly are (see `leadFavour`).
+  const isSafe = m.kind === 'replaceCeo' && !isInTrouble(w, c);
   const inclined = [...new Set(waiting)].filter((who) => who !== obs && who !== PUBLIC).flatMap((who) => {
-    const { opinion, awe } = seenTilt(w, who);
+    const { opinion, awe } = m.kind === 'replaceCeo' ? { opinion: seenTilt(w, who).opinion, awe: 0 } : seenTilt(w, who);
     const by = opinion + awe;
-    if (Math.abs(by) < LIKELY) return [];
+    if (Math.abs(by) < LIKELY || (isSafe && sideOf(w, c, m) * by > 0)) return [];
     return [{ by, who, way: by > 0 ? 'helped' as const : 'hurt' as const, why: by < 0 || opinion >= awe ? 'opinion' as const : 'awe' as const }];
   }).sort((a, b) => Math.abs(b.by) - Math.abs(a.by) || a.who - b.who).slice(0, MOST_TOLD);
   const leanings = leanViews(w, inclined);

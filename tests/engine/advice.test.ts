@@ -50,7 +50,7 @@ interface Case { w: World; id: Id; brake: Brake | null }
 const cases: Case[] = [];
 
 beforeAll(() => {
-  for (const seed of [1, 2, 3, 4, 5, 6, 7, 8, 9]) {
+  for (const seed of [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]) {
     const w = smallWorld(seed, 0.08);
     for (let day = 0; day < 600 + 130 * seed; day++) advanceDay(w);
     for (const id of w.companyIds) {

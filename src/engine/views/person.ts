@@ -13,7 +13,7 @@ import { age, whoIs } from '../people';
 import { rolesOf } from '../roles';
 import { traitsSeen } from '../traits';
 import { beganFor, personFacts, realNameOf } from '../teamViews';
-import type { Day, Id, LostWhy, Past, Person, World } from '../types';
+import type { Day, Id, LostWhy, Past, PastPost, Person, World } from '../types';
 import type { FacesView, KinTie, LifeKind, LifeLine, PersonView } from '../viewTypes';
 import { byItalian, publicValue } from './common';
 import { knownNetWorth } from './player';
@@ -87,23 +87,31 @@ function wealthOf(w: World, obs: Id, person: Person | Past): Pick<PersonView, 'w
 }
 
 /** In which order things of one day are told. */
-const IN_A_DAY: LifeKind[] = ['born', 'founded', 'bought', 'ceo', 'chair', 'director', 'exec', 'listed', 'fame', 'takenOver', 'bankrupt', 'closed', 'sold', 'left', 'leftSeat', 'died'];
+const IN_A_DAY: LifeKind[] = ['born', 'founded', 'bought', 'ceo', 'chair', 'director', 'exec', 'listed', 'fame', 'sold', 'takenOver', 'bankrupt', 'closed', 'left', 'leftSeat', 'died'];
 
 interface Fact { day: Day; kind: LifeKind; companyId?: Id; name?: string; n?: number }
 
+/** A time at the head of a company or among its executives; `to` is null while it lasts. */
+type Stretch = Pick<PastPost, 'companyId' | 'companyName' | 'kind' | 'area' | 'from'> & { to: Day | null };
+
 /**
- * How they came to lead a company or to its executives, and left it. Only what the world goes on remembering once it is over, or the
- * line would vanish on that day: of the living, posts in companies whose posts are noted. Seats are left out: of a Chair nobody
- * writes down the day of the election, and seats are the first to be forgotten. So are founders and listings, read from
- * shares and stories that end with the company.
+ * When they led a company or were among its executives. Only what the world goes on remembering once it is over, or the line would
+ * vanish on that day: of the living, posts in companies whose posts are noted. Seats are left out: of a Chair nobody writes down the
+ * day of the election, and seats are the first to be forgotten. So are founders and listings, read from shares and stories that end
+ * with the company.
  */
-function ofWork(w: World, person: Person | Past): Fact[] {
+function stretchesOf(w: World, person: Person | Past): Stretch[] {
   const past = 'posts' in person ? person.posts : w.careers[person.id] ?? [];
-  const held = rolesOf(w, person.id).flatMap(({ companyId, kind, sinceDay }) => {
+  const held = rolesOf(w, person.id).flatMap(({ companyId, kind, area, sinceDay }): Stretch[] => {
     const company = w.companies[companyId];
-    return company === undefined || !isNoted(w, company) ? [] : [{ companyId, companyName: company.name, kind, from: sinceDay, to: null }];
+    return company === undefined || !isNoted(w, company) ? [] : [{ companyId, companyName: company.name, kind, area, from: sinceDay, to: null }];
   });
-  const posts = [...eachOnce(past), ...held].filter(({ kind }) => kind === 'ceo' || kind === 'cLevel');
+  return [...eachOnce(past), ...held].filter(({ kind }) => kind === 'ceo' || kind === 'cLevel');
+}
+
+/** How they came to each of those posts, and left it. */
+function ofWork(w: World, person: Person | Past): Fact[] {
+  const posts = stretchesOf(w, person);
   return posts.flatMap(({ companyId, companyName: name, kind, from, to }): Fact[] => {
     const came: Fact = { day: from, kind: kind === 'ceo' ? 'ceo' : 'exec', companyId, name };
     // Whoever dies leaves nothing, and whoever goes on there in another of these posts has not left.
@@ -118,16 +126,27 @@ function ofWork(w: World, person: Person | Past): Fact[] {
 /** The companies whose end, or whose sale, is told of a post that ended with it. */
 const ENDED_WITH: Partial<Record<LostWhy, LifeKind>> = { bankrupt: 'bankrupt', liquidated: 'closed', acquired: 'takenOver' };
 
+/** How a company comes to its end. */
+const ENDS: readonly LifeKind[] = ['takenOver', 'bankrupt', 'closed'];
+
 /**
  * The life of the player as the player reads it: from what they founded, from their fame each year, and from those of their news
- * that are kept for ever (see `foldPlayerNews`). Sales are told by the year, for after ten years that is all the news says.
+ * that are kept for ever (see `foldPlayerNews`). Sales are told by the year, for after ten years that is all the news says. The news
+ * says that they were hired as an executive only where they held shares: the posts themselves tell the rest.
  */
-function ofThePlayer(w: World, id: Id): Fact[] {
+function ofThePlayer(w: World, person: Person | Past): Fact[] {
+  const { id } = person;
   const { founded = {}, careerHistory = [] } = w.player ?? {};
   const nameOf = (companyId: Id) => w.companies[companyId]?.name ?? w.tombstones[companyId]?.name;
   const facts: Fact[] = Object.values(founded).map((company) => ({ day: company.day, kind: 'founded', companyId: company.id, name: nameOf(company.id) }));
   const bought = new Set<Id>(facts.map(({ companyId }) => companyId!));
   const sold = new Set<Id>();
+  let hirings: { day: Day; companyId: Id; area: unknown }[] = [];
+  for (const { companyId, companyName: name, kind, area, from: day } of stretchesOf(w, person)) {
+    if (kind !== 'cLevel') continue;
+    facts.push({ day, kind: 'exec', companyId, name });
+    hirings.push({ day, companyId, area });
+  }
   for (const { day, kind, companyId, personId, data, concernsPlayer } of w.news) {
     if (!concernsPlayer || companyId === null) continue;
     const tell = (told: LifeKind, on = day) =>
@@ -154,8 +173,23 @@ function ofThePlayer(w: World, id: Id): Fact[] {
     if (personId !== id) continue;
     if (kind === 'ceoChanged') tell('ceo');
     if (kind === 'chairElected') tell('chair');
-    if (kind === 'execHired') tell('exec');
+    if (kind === 'execHired') {
+      tell('exec');
+      hirings.push({ day, companyId, area: data.area });
+    }
+    if (kind === 'postLost' && data.kind === 'cLevel') {
+      // Where nothing says that they came, that they left is not told either; and each time they came accounts for one.
+      const others = hirings.filter((hiring) => hiring.companyId !== companyId || hiring.area !== data.area || hiring.day > day);
+      if (others.length === hirings.length) continue;
+      hirings = others;
+    }
     if (kind === 'postLost') tell(ENDED_WITH[data.why as LostWhy] ?? (data.kind === 'director' || data.kind === 'chair' ? 'leftSeat' : 'left'));
+  }
+  // Whatever they sold of a company that ended in that year, they sold before.
+  for (const sale of facts) {
+    const end = sale.kind !== 'sold' ? undefined : facts.find(({ kind, companyId, day }) =>
+      companyId === sale.companyId && ENDS.includes(kind) && ymd(day).y === ymd(sale.day).y);
+    if (end !== undefined) sale.day = end.day;
   }
   const mine = careerHistory.filter(({ personId }) => personId === id).map(({ day, fame }) => ({ day, stars: Math.floor(fameStars(fame)) }));
   let most = mine[0]?.stars ?? 0;
@@ -172,7 +206,7 @@ function lifeOf(w: World, obs: Id, person: Person | Past): LifeLine[] {
   const from = beganFor(w, person);
   const facts: Fact[] = [
     { day: birthDay, kind: 'born' },
-    ...(id === w.playerId && id === obs ? ofThePlayer(w, id) : ofWork(w, person)),
+    ...(id === w.playerId && id === obs ? ofThePlayer(w, person) : ofWork(w, person)),
     ...(deathDay === null ? [] : [{ day: deathDay, kind: 'died' as const, n: age(w, person) }]),
   ];
   const seen = new Set<string>();

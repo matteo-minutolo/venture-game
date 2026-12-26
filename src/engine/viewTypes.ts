@@ -351,7 +351,8 @@ export interface SeatView {
   isMe: boolean;
   /** The seat votes in the observer's right: their own, or that of somebody who sits for them. */
   mine: boolean;
-  sinceIso: string;
+  /** Null as in `ExecView`. */
+  sinceIso: string | null;
   /** As in `CandidateView`. */
   traits?: TraitId[];
 }

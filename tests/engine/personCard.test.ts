@@ -8,10 +8,12 @@ import { transfer } from '../../src/engine/ledger';
 import { lookOf } from '../../src/engine/looks';
 import { rememberDeath, TABLE_LENGTH } from '../../src/engine/memory';
 import { addNews, foldPlayerNews } from '../../src/engine/news';
+import { applyCommand } from '../../src/engine/player';
 import { commit, openRound } from '../../src/engine/rounds';
 import { addRole } from '../../src/engine/roles';
 import { deserialize, serialize } from '../../src/engine/save';
 import { recordStory } from '../../src/engine/story';
+import { hireExec } from '../../src/engine/team';
 import { advanceDays } from '../../src/engine/tick';
 import { WORLD } from '../../src/engine/types';
 import type { Company, Id, NewsKind, PastPost, Person, World } from '../../src/engine/types';
@@ -140,6 +142,8 @@ describe('what a person owns and is worth', () => {
       const hidden = Object.keys(two.persons).map(Number).filter((id) => id !== two.playerId && !shown.has(id));
       // Nobody of them comes into the table.
       if (isRicher) for (const id of hidden) transfer(two, WORLD, id, 1_000_00, 'seed');
+      // What a private company pays is for its shareholders.
+      if (isRicher) for (const { listed, execs } of Object.values(two.companies)) if (!listed) for (const exec of Object.values(execs)) if (exec !== null) exec.salaryM *= 2;
       return hidden.map((id) => cardOf(two, id, two.playerId!));
     });
     expect(plain!.length).toBeGreaterThan(200);
@@ -330,6 +334,50 @@ describe('the life of a person', () => {
       expect(mine(w).slice(1)).toEqual([...before, '2033 left Beta', '2034 leftSeat Alfa']);
     });
 
+    it('tells when they became an executive also where they held no shares, of which the log says nothing, and as long as it is known', () => {
+      const { w, player, alfa, beta, gamma } = start();
+      const lost = (iso: string, c: Company, data: Record<string, string> = {}) =>
+        on(w, iso, 'postLost', c, { kind: 'cLevel', area: 'finance', how: 'resigned', ...data }, player);
+      w.day = dayFromIso('2029-05-01');
+      hireExec(w, alfa, 'finance', player, false);
+      expect(w.news.some(({ kind }) => kind === 'execHired')).toBe(false);
+      expect(mine(w).slice(1)).toEqual(['2029 exec Alfa']);
+      w.day = dayFromIso('2031-05-01');
+      expect(applyCommand(w, { c: 'resign', post: { companyId: alfa.id, kind: 'cLevel', area: 'finance' } })).toEqual({ ok: true });
+      const all = ['2029 exec Alfa', '2031 left Alfa'];
+      expect(mine(w).slice(1)).toEqual(all);
+      // Where nobody wrote down that they came, as in games of before, it is not told that they left, nor what became of it.
+      lost('2033-02-01', beta);
+      lost('2034-02-01', gamma, { how: 'laidOff', why: 'bankrupt' });
+      // Nor of a second time there of which only the end is known.
+      lost('2035-02-01', alfa);
+      expect(mine(w).slice(1)).toEqual(all);
+      w.day = dayFromIso('2050-01-01');
+      foldPlayerNews(w);
+      expect(mine(w).slice(1)).toEqual(all);
+    });
+
+    it('leaves out a post in a small company they never held, which nobody will remember, and not only once it is over', () => {
+      const { w, player, alfa } = start();
+      delete w.player!.everHeld[alfa.id];
+      hireExec(w, alfa, 'finance', player, false);
+      expect(mine(w)).toHaveLength(1);
+      expect(applyCommand(w, { c: 'resign', post: { companyId: alfa.id, kind: 'cLevel', area: 'finance' } })).toEqual({ ok: true });
+      expect(mine(w)).toHaveLength(1);
+    });
+
+    it('tells a sale before the end of that company in the same year', () => {
+      const { w, alfa } = start();
+      on(w, '2028-01-05', 'playerTrade', alfa, { side: 'buy', shares: 10, pricePerShare: 1 });
+      on(w, '2029-03-01', 'playerTrade', alfa, { side: 'sell', shares: 5, pricePerShare: 1 });
+      on(w, '2029-06-01', 'bankrupt', alfa, { name: 'Alfa' });
+      const all = ['2028 bought Alfa', '2029 sold Alfa', '2029 bankrupt Alfa'];
+      expect(mine(w).slice(1)).toEqual(all);
+      w.day = dayFromIso('2045-01-01');
+      foldPlayerNews(w);
+      expect(mine(w).slice(1)).toEqual(all);
+    });
+
     it('is told whole, however long', () => {
       const w = withPlayer('large');
       for (let i = 0; i < 60; i++) {
@@ -371,6 +419,8 @@ describe('who has the name of a real person', () => {
     beta.ceoId = real.id;
     beta.ceoSinceDay = dayFromIso('2015-01-01');
     expect(companyView(w, WORLD, beta.id)!.governance!.ceo).toMatchObject({ sinceIso: null });
+    beta.board = { size: 1, seats: [{ personId: real.id, kind: 'independent', holderId: null, sinceDay: dayFromIso('2015-01-01') }], chairId: null, chairSinceDay: null, investorRights: [] } as unknown as Company['board'];
+    expect(companyView(w, WORLD, beta.id)!.governance!.board!.seats).toMatchObject([{ sinceIso: null }]);
     bury(w, real, '2029-02-01');
     expect(cardOf(w, real.id).bornIso).toBeNull();
     expect(told(w, real.id).at(-1)).toBe('2029 died 44');

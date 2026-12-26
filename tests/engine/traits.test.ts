@@ -162,7 +162,7 @@ describe('who has which', () => {
     expect(traitsOf(w, me)).toEqual([]);
     w.persons[me]!.traits = ['prudente', 'leale'];
     expect(traitsOf(w, me)).toEqual(['prudente', 'leale']);
-    const { id } = mkPerson(w);
+    const { id } = mkPerson(w, { traits: undefined });
     expect(traitsOf(w, id).length).toBeGreaterThanOrEqual(2);
     w.persons[id]!.deathDay = w.day;
     for (const nobody of [id, 999_999, WORLD, mkFund(w).id]) expect(traitsOf(w, nobody)).toEqual([]);

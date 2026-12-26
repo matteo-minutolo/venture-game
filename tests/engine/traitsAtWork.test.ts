@@ -192,7 +192,7 @@ describe('in what they vote', () => {
       const months = (traits: string[]) => {
         const w = playedBy(traits);
         const { c } = ledBy(NOBODY, {}, w);
-        const voter = mkPerson(w, { traits: [] }).id;
+        const voter = mkPerson(w).id;
         issueShares(w, c.id, voter, 100);
         for (let i = 0; i < 6; i++) c.history.push({ day: w.day, revenue: 100_000_00, profit: -100_000_00, cash: 0, valuation: 0 });
         transfer(w, c.id, WORLD, balance(w, c.id), 'costs');
@@ -211,7 +211,7 @@ describe('in what they vote', () => {
         const { c } = ledBy(NOBODY, { stage: 'mature' }, w);
         transfer(w, WORLD, c.id, 1_000_000_000_00, 'seed');
         const { c: target } = ledBy(NOBODY, { stage: 'mature', costsM: 50_000_00 }, w);
-        const director = mkPerson(w, { traits: [] }).id;
+        const director = mkPerson(w).id;
         mkBoard(w, c, [director, mkPerson(w).id, mkPerson(w).id]);
         let asked = 200;
         const vote = () => aiBoardVote(w, { id: 1, companyId: c.id, kind: 'acquire', payload: { targetId: target.id, premiumPermille: asked }, proposerId: w.playerId, votes: {}, backers: [] } as never, director);
@@ -255,7 +255,7 @@ describe('in what they are paid, and in who goes', () => {
 
   it('who would lead a new company asks more, or less, if everybody knows them so', () => {
     const w = withPlayer('large');
-    for (let i = 0; i < 40; i++) w.talent.push(mkPerson(w, { skill: 0.35, repIndustry: 0.9, traits: [] }).id);
+    for (let i = 0; i < 40; i++) w.talent.push(mkPerson(w, { skill: 0.35, repIndustry: 0.9}).id);
     const total = (traits: string[]) => {
       for (const id of w.talent) w.persons[id]!.traits = traits;
       return leadersFor(w, w.playerId!, w.pack.sectors[0]!.id).map(({ payM, sharesPermille }) => payM / 1_000_00 + sharesPermille / 10);
@@ -280,7 +280,7 @@ describe('in what they are paid, and in who goes', () => {
       const { c } = ledBy(NOBODY, {}, w);
       appointCeo(w, c, w.playerId!, 'retired');
       w.persons[w.playerId!]!.traits = traits;
-      return quitChanceM(w, c, mkPerson(w, { traits: [] }).id, quitYearly);
+      return quitChanceM(w, c, mkPerson(w).id, quitYearly);
     };
     bothWays(three('ambizioso', 'appagato', chance), (quitYearly / 12) * levers.loyalty);
     // Who leads goes by what they are like themself, once.
@@ -290,7 +290,7 @@ describe('in what they are paid, and in who goes', () => {
 
   it('and with who is easy to work with', () => {
     const { quitYearly } = params.team;
-    const chance = (traits: string[]) => { const { w, c } = ledBy(traits); return quitChanceM(w, c, mkPerson(w, { traits: [] }).id, quitYearly); };
+    const chance = (traits: string[]) => { const { w, c } = ledBy(traits); return quitChanceM(w, c, mkPerson(w).id, quitYearly); };
     for (const [cold, warm] of [['negoziatore', 'accomodante'], ['instancabile', 'conviviale'], ['avido', 'generoso'], ['schietto', 'diplomatico']] as const) {
       bothWays(three(cold, warm, chance), (quitYearly / 12) * levers.warmth);
     }

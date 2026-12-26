@@ -1,4 +1,5 @@
 /** What the player is waiting for: subscriptions, buy offers, listings and bids received, and how they are called off. */
+import { voiceOf } from './blocs';
 import { holdingsById } from './holdings';
 import { transfer } from './ledger';
 import { addNews } from './news';
@@ -34,10 +35,10 @@ export function cancelOffer(w: World, offer: BuyOffer, reason: CancelReason): vo
   report(w, offer.companyId, { what: 'offer', reason, amount });
 }
 
-/** Shares of the company the player has put up for sale. */
-export function sharesForSale(w: World, companyId: Id): number {
+/** Shares of the company that the player has put up for sale, or a holding for which they decide: of those of the one, nothing of the other's. */
+export function sharesForSale(w: World, companyId: Id, holderId: Id | null = w.playerId): number {
   return Object.values(w.player?.listings ?? {})
-    .filter((l) => l.companyId === companyId)
+    .filter((l) => l.companyId === companyId && (l.via ?? w.playerId) === holderId)
     .reduce((sum, l) => sum + l.shares, 0);
 }
 
@@ -52,12 +53,12 @@ export function cancelBid(w: World, bid: Bid, reason: CancelReason): void {
   report(w, bid.companyId, { what: 'bid', reason, shares: bid.shares });
 }
 
-/** Withdraws the player from a round; does nothing if they have not subscribed to it. */
-export function cancelSubscription(w: World, roundId: Id, reason: CancelReason): void {
+/** Withdraws the player, or a holding of theirs, from a round; does nothing if they have not subscribed to it. */
+export function cancelSubscription(w: World, roundId: Id, reason: CancelReason, holderId: Id = playerOf(w)!.id): void {
   const round = w.rounds[roundId]!;
-  const amount = round.commitments[playerOf(w)!.id];
+  const amount = round.commitments[holderId];
   if (round.status !== 'open' || amount === undefined) return;
-  withdraw(w, roundId, playerOf(w)!.id);
+  withdraw(w, roundId, holderId);
   report(w, round.companyId, { what: 'subscription', reason, amount });
 }
 
@@ -87,7 +88,11 @@ export function cancelPendingOn(w: World, companyId: Id): void {
     if (bid.companyId === companyId) cancelBid(w, bid, 'company');
   }
   const roundId = w.companies[companyId]?.lastRoundId ?? null;
-  if (roundId !== null) cancelSubscription(w, roundId, 'company');
+  if (roundId !== null) {
+    cancelSubscription(w, roundId, 'company');
+    // The same for what their holdings have put in: they decide by what they know.
+    for (const { id } of holdingsById(w)) if (voiceOf(w, id) === player.id) cancelSubscription(w, roundId, 'company', id);
+  }
   for (const listing of Object.values(listings)) {
     if (listing.companyId === companyId) cancelListing(w, listing, 'company');
   }

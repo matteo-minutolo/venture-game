@@ -282,7 +282,7 @@ function postsDamage(
 }
 
 const MOTION_STATES: readonly Motion['status'][] = ['open', 'passed', 'rejected', 'void'];
-const VOID_REASONS: readonly VoidWhy[] = ['companyEnded', 'ceoChanged', 'candidateGone', 'boardEmpty', 'notNeeded', 'raising', 'cashChanged'];
+const VOID_REASONS: readonly VoidWhy[] = ['companyEnded', 'ceoChanged', 'candidateGone', 'boardEmpty', 'notNeeded', 'raising', 'cashChanged', 'termsChanged'];
 
 /** That somebody was inclined towards the player, or against them. */
 const isLean = (lean: unknown): boolean => isRecord(lean) && Number.isSafeInteger(lean.who)

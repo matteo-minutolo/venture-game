@@ -1,29 +1,392 @@
-/** Whoever is in a holding with others: relatives, investors, the market; what they want of it, and what happens when they disagree. */
-import type { CommandResult, Company, Id, ListBlock, PartnerCommand, World } from './types';
+/**
+ * Whoever is in a holding with others: relatives who put what they have in it, investors, the market; what they want of it, and what happens when they disagree. Nothing here
+ * draws from the generator of the world: whoever plays with no holdings sees nothing move.
+ */
+import { byVoice, voiceOf } from './blocs';
+import { controllerOf, syncBoard } from './board';
+import { opinionOf, tiltOf } from './bonds';
+import { onProceeds, onPurchase } from './books';
+import { yearsBetween } from './calendar';
+import { companiesOf, stake, transferShares } from './captable';
+import { holdsLockedGift } from './founded';
+import { openMotion, pendingMotions } from './governance';
+import { isHoldingId } from './holdingIds';
+import { stepHoldingDividends } from './holdingMoney';
+import { discountOf, holdingsById, isHolding, ownsPartOf, throughValue } from './holdings';
+import { mayTrade } from './inside';
+import { aiEstimateValue, distributeExit } from './investors';
+import { isInHand, isMinor } from './kin';
+import { GROUP_DRAW } from './kinIds';
+import { balance, transfer } from './ledger';
+import { addNews, concernsPlayer } from './news';
+import { cancelListing } from './pending';
+import { rejectedLately } from './proposals';
+import { chargeBlock, newContribution, proposeChange, publicWorth, termsToday } from './reshape';
+import { hash01 } from './rng';
+import { PUBLIC } from './types';
+import type { Cents, CommandResult, Company, Day, ErrorCode, Holding, Id, ListBlock, PartnerCommand, Reshape, World } from './types';
+import { companyOf } from './util';
+import { marketValue } from './valuation';
 
-/** STUB of Task H6: refused. */
-export function carryOutPartner(w: World, playerId: Id, cmd: PartnerCommand): CommandResult {
-  void [w, playerId, cmd];
-  return { ok: false, error: 'notAllowed' };
+type HoldingCompany = Company & { holding: Holding };
+
+const OK: CommandResult = { ok: true };
+const refuse = (error: ErrorCode): CommandResult => ({ ok: false, error });
+const clamp = (x: number, low: number, high: number) => Math.min(high, Math.max(low, x));
+
+/** Keep apart the draws of groups that are made here; 1 to 3 are taken (board.ts, bids.ts, mna.ts). */
+const FOR_ANSWER = 4, FOR_VIEW = 5, FOR_PRICE = 6;
+
+/** What the holder thinks a share of the holding is worth to who could have all that is under it. */
+const throughBy = (w: World, holderId: Id, c: Company): number => throughValue(w, c.id, (one) => aiEstimateValue(w, holderId, one.id)) / c.sharesOutstanding;
+
+// ---- Relatives, and whoever has a part of a company of the group
+
+/** How far who is asked trusts that the discount is not a loss, before what they think of the player: a relative more than anybody else. */
+const TRUST = { relative: 0.8, other: 0.4 };
+/** The part of what they give that who thinks as well as can be of the player would leave them, and who thinks as badly would want on top. */
+const FAVOUR = 0.1;
+
+/**
+ * Whether somebody would put those shares of theirs in the holding for so many of its own. They count what they give for what it is to them; and what they get for something
+ * between what they could sell it for and what there is under it, the nearer to this the more they trust the player. Whoever leads a company and has more than half of it stays
+ * on their own.
+ */
+export function wouldBringIn(w: World, personId: Id, holding: Company, companyId: Id, shares: number, newShares: number): boolean {
+  const c = companyOf(w, companyId);
+  if (c.ceoId === personId && 2 * (c.shares[personId] ?? 0) > c.sharesOutstanding) return false;
+  const tilt = w.playerId === null ? 0 : tiltOf(w, personId, w.playerId);
+  const trust = clamp((isInHand(w, personId) ? TRUST.relative : TRUST.other) + tilt, 0, 1);
+  const [price, through] = [aiEstimateValue(w, personId, holding.id) / holding.sharesOutstanding, throughBy(w, personId, holding)];
+  const gives = (aiEstimateValue(w, personId, companyId) / c.sharesOutstanding) * shares;
+  return newShares * (price + trust * Math.max(0, through - price)) >= gives * (1 - FAVOUR * tilt);
 }
 
-/** Each day: a price that has waited for its answer long enough is no more. STUB of Task H6: nothing. */
+type Join = Extract<PartnerCommand, { c: 'askToJoin' }>;
+
+/** Why the player may not ask that of them, whatever they would say; null if they may. */
+function askingBlock(w: World, playerId: Id, { holdingId, personId, companyId }: Join): ErrorCode | null {
+  const block = chargeBlock(w, playerId, holdingId);
+  if (block !== null) return block;
+  const c = w.companies[companyId];
+  if (w.persons[personId] === undefined || c === undefined) return 'notFound';
+  // A relative, or whoever has with them a part of what is in the group: nobody asks a stranger for what is theirs.
+  if (personId === playerId || !(isInHand(w, personId) || ownsPartOf(w, holdingId, companyId))) return 'notAllowed';
+  if (isMinor(w, personId)) return 'underAge';
+  if (holdsLockedGift(w, c, personId)) return 'sharesLocked';
+  // They would be dealing with somebody by what this one does not know.
+  return mayTrade(w, playerId, c).ok ? null : 'insiderPeriod';
+}
+
+const changeOfJoin = ({ personId, ...cmd }: Join): Reshape => newContribution({ ...cmd, fromId: personId });
+
+/** What it would come to if they said yes, which it does not tell (groupPreview.ts). */
+export function joinTerms(w: World, playerId: Id, cmd: Join): { block: ErrorCode } | { block: null; change: Reshape; newShares: number } {
+  const block = askingBlock(w, playerId, cmd);
+  if (block !== null) return { block };
+  const change = changeOfJoin(cmd), terms = termsToday(w, change);
+  return terms.ok ? { block: null, change, newShares: terms.newShares } : { block: terms.error };
+}
+
+function askToJoin(w: World, playerId: Id, cmd: Join): CommandResult {
+  const block = askingBlock(w, playerId, cmd);
+  if (block !== null) return refuse(block);
+  const { holdingId, personId, companyId, shares, newShares } = cmd;
+  const holding = companyOf(w, holdingId);
+  const result = proposeChange(w, playerId, changeOfJoin(cmd), (today) => (today !== newShares ? 'termsChanged' : wouldBringIn(w, personId, holding, companyId, shares, newShares) ? null : 'wontJoin'));
+  return result === null ? OK : refuse(result);
+}
+
+// ---- What they think of who leads it
+
+/** For how many years who has put money in a holding waits for a dividend. */
+const PATIENCE_YEARS = 3;
+/** What somebody thinks of the player from which they are against them. */
+const DISLIKED = -25;
+/** For how long how they have voted says whose side they are on. */
+const SIDES_DAYS = 365;
+
+/** The last time that both have voted on something of the holding, whether they voted otherwise; null if they have not lately. */
+function votedApart(w: World, c: Company, oneId: Id, otherId: Id): boolean | null {
+  for (let i = w.motionIds.length - 1; i >= 0; i--) {
+    const m = w.motions[w.motionIds[i]!]!;
+    if (m.companyId !== c.id || m.body !== 'assembly') continue;
+    if (w.day - m.openedDay >= SIDES_DAYS) return null;
+    const [one, other] = [m.votes[oneId], m.votes[otherId]];
+    if (one !== undefined && other !== undefined) return one !== other;
+  }
+  return null;
+}
+
+/** Whether that holder has been in the holding for years and has never been paid anything: only who is in it for the money, not a relative of who leads. */
+function isFedUp(w: World, c: HoldingCompany, holderId: Id): boolean {
+  const since = Math.max(w.heldSince[`${holderId}:${c.id}`] ?? w.day, c.holding.lastPaidOut ?? c.foundedDay);
+  return yearsBetween(since, w.day) >= PATIENCE_YEARS && !(c.ceoId === w.playerId && isInHand(w, holderId));
+}
+
+/** Whether a holder of the holding is against who leads it: they have voted otherwise lately, or think badly of them, or have waited too long for a dividend. */
+export function isAgainstLeader(w: World, c: Company, holderId: Id): boolean {
+  const who = voiceOf(w, holderId) ?? holderId;
+  if (!isHolding(c) || who === c.ceoId || who === PUBLIC) return false;
+  if (votedApart(w, c, who, c.ceoId) === true) return true;
+  // What the player thinks nobody knows: they say it by voting.
+  if (who === w.playerId) return false;
+  return (c.ceoId === w.playerId && opinionOf(w, who, w.playerId) <= DISLIKED) || isFedUp(w, c, holderId);
+}
+
+/**
+ * Whether the holders disagree so much that nobody decides: none has more than half, and those against who leads are as many as those who are not, neither with more than half
+ * of the shares. With more than half they would have another leader; with fewer they lose. Neither the public nor who decides nothing themself is of any side.
+ */
+function isSplit(w: World, c: HoldingCompany): boolean {
+  const by = byVoice(w, c.shares);
+  if (controllerOf(by, c.sharesOutstanding) !== null) return false;
+  let [against, others] = [0, 0];
+  for (const key in by) {
+    const id = Number(key);
+    if (id === PUBLIC || isHoldingId(id)) continue;
+    if (isAgainstLeader(w, c, id)) against += by[id]!;
+    else others += by[id]!;
+  }
+  const { sharesOutstanding } = c;
+  return against >= others && 3 * against >= sharesOutstanding && 2 * against <= sharesOutstanding;
+}
+
+/** Blocks a holding whose holders disagree, or frees it once they do no more; those under it follow the same day. */
+function judge(w: World, c: HoldingCompany): void {
+  const split = isSplit(w, c);
+  if (split === (c.holding.blockedSince !== null)) return;
+  c.holding.blockedSince = split ? w.day : null;
+  syncBoard(w, c);
+  addNews(w, { kind: 'holdingBlocked', companyId: c.id, personId: null, data: { name: c.name, on: split ? 1 : 0 } }, concernsPlayer(w, c.id, null));
+}
+
+// ---- One names a price, the other chooses
+
+/** The other half of a holding, for one of its holders: who has most of the rest; null if there is nobody, for the public is nobody. */
+function otherHalf(w: World, c: Company, holderId: Id): Id | null {
+  const mine = voiceOf(w, holderId);
+  let best: Id | null = null;
+  for (const key in c.shares) {
+    const id = Number(key);
+    if (id === PUBLIC || id === holderId || voiceOf(w, id) === mine) continue;
+    if (best === null || c.shares[id]! > c.shares[best]!) best = id;
+  }
+  return best;
+}
+
+/** Why the holder may not name a price today to the other half; null if they may. */
+function namingBlock(w: World, c: HoldingCompany, holderId: Id, toId: Id | null, pricePerShare: Cents): ErrorCode | null {
+  const { everyDays } = w.pack.params.holding.buyout, { buyout, blockedSince, lastBuyout } = c.holding;
+  if (!Number.isSafeInteger(pricePerShare) || pricePerShare < 1 || !Number.isSafeInteger(pricePerShare * c.sharesOutstanding)) return 'invalidAmount';
+  if (toId === null) return 'nobodyElse';
+  if (blockedSince === null) return 'notAllowed';
+  if (buyout !== null) return 'alreadyOpen';
+  if (lastBuyout !== null && w.day - lastBuyout < everyDays) return 'namedLately';
+  // Whoever names a price is ready to pay it.
+  return balance(w, holderId) < pricePerShare * c.shares[toId]! ? 'insufficientCash' : null;
+}
+
+function name(w: World, c: HoldingCompany, byId: Id, toId: Id, pricePerShare: Cents): void {
+  c.holding.buyout = { byId, toId, pricePerShare, openedDay: w.day, until: w.day + w.pack.params.holding.buyout.answerDays };
+  c.holding.lastBuyout = w.day;
+  const isMine = byId === w.playerId || toId === w.playerId;
+  if (isMine) addNews(w, { kind: 'buyoutNamed', companyId: c.id, personId: null, data: { how: byId === w.playerId ? 'named' : 'asked', pricePerShare, otherId: byId === w.playerId ? toId : byId } }, true);
+}
+
+/**
+ * What who is asked does with the price, by what they think there is under the holding for each share: sells at more, buys at less if they have the money. Null if they have not:
+ * then nothing comes of it, and nobody has to sell for little because the other knows them to be short.
+ */
+export function answerFor(w: World, c: Company): 'buy' | 'sell' | null {
+  const { byId, toId, pricePerShare } = c.holding!.buyout!;
+  if (pricePerShare >= throughBy(w, toId, c)) return 'sell';
+  return balance(w, toId) >= pricePerShare * (c.shares[byId] ?? 0) ? 'buy' : null;
+}
+
+/** One of the two has all that the other had, at the price named; false, and nothing is done, if who is to pay has not the money. */
+function carryOutBuyout(w: World, c: HoldingCompany, how: 'buy' | 'sell'): boolean {
+  const { byId, toId, pricePerShare } = c.holding.buyout!;
+  const [buyerId, sellerId] = how === 'buy' ? [toId, byId] : [byId, toId];
+  const shares = c.shares[sellerId]!, amount = shares * pricePerShare;
+  if (balance(w, buyerId) < amount) return false;
+  c.holding.buyout = null;
+  // All of theirs go: whatever they had up for sale is not there any more.
+  for (const listing of Object.values(w.player?.listings ?? {})) if (listing.companyId === c.id && (listing.via ?? w.playerId) === sellerId) cancelListing(w, listing, 'company');
+  transfer(w, buyerId, sellerId, amount, 'purchase');
+  if (w.funds[sellerId] !== undefined) distributeExit(w, sellerId, amount);
+  onPurchase(w, buyerId, c.id, amount);
+  onProceeds(w, sellerId, c.id, 'sale', amount, shares, buyerId);
+  transferShares(w, c.id, sellerId, buyerId, shares);
+  syncBoard(w, c);
+  if (buyerId === w.playerId || sellerId === w.playerId) {
+    addNews(w, { kind: 'playerTrade', companyId: c.id, personId: null, data: { side: buyerId === w.playerId ? 'buy' : 'sell', shares, pricePerShare } }, true);
+  }
+  judge(w, c);
+  return true;
+}
+
+function offerBuyout(w: World, playerId: Id, holdingId: Id, pricePerShare: Cents): CommandResult {
+  const c = w.companies[holdingId];
+  if (c === undefined) return refuse('notFound');
+  if (!isHolding(c)) return refuse('notAHolding');
+  if ((c.shares[playerId] ?? 0) === 0) return refuse('notInCharge');
+  const toId = otherHalf(w, c, playerId);
+  const block = namingBlock(w, c, playerId, toId, pricePerShare);
+  if (block !== null) return refuse(block);
+  name(w, c, playerId, toId!, pricePerShare);
+  return OK;
+}
+
+function answerBuyout(w: World, playerId: Id, holdingId: Id, how: 'buy' | 'sell'): CommandResult {
+  const c = w.companies[holdingId];
+  if (c === undefined) return refuse('notFound');
+  if (!isHolding(c)) return refuse('notAHolding');
+  if (c.holding.buyout?.toId !== playerId) return refuse('notFound');
+  if (how !== 'buy' && how !== 'sell') return refuse('notAllowed');
+  // If it is the other who has not the money any more, it is `buyerShort`.
+  return carryOutBuyout(w, c, how) ? OK : refuse(how === 'buy' ? 'insufficientCash' : 'buyerShort');
+}
+
+/** Whether the price named still stands: both have shares and are alive, nobody decides yet, and it has not waited too long. */
+function stands(w: World, c: HoldingCompany): boolean {
+  const { byId, toId, until } = c.holding.buyout!;
+  return c.holding.blockedSince !== null && w.day < until && [byId, toId].every((id) => (c.shares[id] ?? 0) > 0 && (w.persons[id]?.deathDay ?? null) === null);
+}
+
+/** After each command and each day: a price named by who has no more shares, or to them, is no more. */
+export function tidyPartners(w: World): void {
+  for (const c of holdingsById(w)) if (c.holding.buyout !== null && !stands(w, c)) c.holding.buyout = null;
+}
+
+/** The day on which whoever is run by the game answers a price: some days after it was named, and before it is over. */
+const answerDay = (w: World, c: HoldingCompany): Day => {
+  const { openedDay, until, byId } = c.holding.buyout!;
+  return openedDay + 1 + Math.floor((until - openedDay - 1) * hash01(w.seed, GROUP_DRAW, FOR_ANSWER, c.id, byId, openedDay));
+};
+
+/** Each day: whose holders disagree, and since when; and the prices that wait for an answer, from who is run by the game, or that have waited too long. */
 export function stepPartnersDay(w: World): void {
-  void w;
+  for (const c of holdingsById(w)) judge(w, c);
+  tidyPartners(w);
+  for (const c of holdingsById(w)) {
+    if (c.holding.buyout === null || c.holding.buyout.toId === w.playerId || w.day < answerDay(w, c)) continue;
+    const how = answerFor(w, c);
+    if (how === null || !carryOutBuyout(w, c, how)) c.holding.buyout = null;
+  }
 }
 
-/** Why the holding may not be listed today; null if it may. STUB of Task H6: it is always too young. */
-export function mayList(w: World, c: Company): ListBlock | null {
-  void [w, c];
-  return 'tooYoung';
+/** Relatives and others in the holding with the player, and the price between two who disagree. */
+export function carryOutPartner(w: World, playerId: Id, cmd: PartnerCommand): CommandResult {
+  switch (cmd.c) {
+    case 'askToJoin':
+      return askToJoin(w, playerId, cmd);
+    case 'offerBuyout':
+      return offerBuyout(w, playerId, cmd.holdingId, cmd.pricePerShare);
+    case 'answerBuyout':
+      return answerBuyout(w, playerId, cmd.holdingId, cmd.how);
+  }
 }
 
-/** Each day, after the prices of the companies that work: that of each listed holding goes towards what it goes for, and never above what is under it. It draws nothing from the generator of the world. STUB of Task H6: nothing. */
-export function stepHoldingPricesDay(w: World): void {
-  void w;
-}
+// ---- Each quarter
 
-/** Each quarter: dividends that go up a level, what partners ask for, holders who disagree. STUB of Tasks H3 and H6: nothing. */
+/** For how long two who disagree wait before one of them names a price. */
+const QUARREL_DAYS = 90;
+
+/** Each quarter: dividends that go up a level; who has waited too long for one asks for another leader; and of two who disagree one, run by the game, names a price. */
 export function stepHoldingsQuarter(w: World): void {
-  void w;
+  stepHoldingDividends(w);
+  for (const c of holdingsById(w)) {
+    askForAnother(w, c);
+    const { blockedSince } = c.holding;
+    if (blockedSince === null || w.day - blockedSince < QUARREL_DAYS) continue;
+    const byId = largestOf(w, c);
+    const toId = byId === null ? null : otherHalf(w, c, byId);
+    if (byId === null || toId === null) continue;
+    const price = Math.floor(throughBy(w, byId, c));
+    if (namingBlock(w, c, byId, toId, price) === null) name(w, c, byId, toId, price);
+  }
+}
+
+/** Who has most of a holding of those run by the game: a person or a fund. */
+function largestOf(w: World, c: Company): Id | null {
+  let best: Id | null = null;
+  for (const key in c.shares) {
+    const id = Number(key);
+    if (id === PUBLIC || id === w.playerId || isHoldingId(id)) continue;
+    if (best === null || c.shares[id]! > c.shares[best]!) best = id;
+  }
+  return best;
+}
+
+/** Whoever has at least so much of a company may put something to the vote, as for any motion of a holder (proposals.ts). */
+const LEAST_TO_ASK = 0.1;
+
+function askForAnother(w: World, c: HoldingCompany): void {
+  if (pendingMotions(w, c.id).some(({ kind, status }) => kind === 'replaceCeo' && status !== 'rejected') || rejectedLately(w, c.id, 'replaceCeo')) return;
+  const asks = Object.keys(c.shares).map(Number)
+    .filter((id) => id !== PUBLIC && id !== w.playerId && !isHoldingId(id) && stake(w, c.id, id) >= LEAST_TO_ASK && isFedUp(w, c, id) && id !== c.ceoId)
+    .sort((a, b) => c.shares[b]! - c.shares[a]! || a - b)[0];
+  if (asks !== undefined) openMotion(w, c.id, 'replaceCeo', asks);
+}
+
+// ---- The market
+
+/** The companies that work under a holding, at whatever level, each once. */
+function worksUnder(w: World, id: Id, seen = new Set<Id>()): Set<Id> {
+  for (const one of companiesOf(w, id)) {
+    if (seen.has(one)) continue;
+    if (isHoldingId(one)) worksUnder(w, one, seen);
+    else seen.add(one);
+  }
+  return seen;
+}
+
+/** The listed holdings of the longest line from there, up or down, itself apart. */
+function listedOn(w: World, c: Company, next: (c: Company) => Id[]): Company[] {
+  return next(c).map((id) => companyOf(w, id)).filter(isHolding).map((one) => [...(one.listed ? [one] : []), ...listedOn(w, one, next)])
+    .reduce((most, line) => (line.length > most.length ? line : most), []);
+}
+
+/** Why the holding may not be listed today; null if it may. */
+export function mayList(w: World, c: Company): ListBlock | null {
+  const { years, companies, least, inLine, yearsApart } = w.pack.params.holding.listing;
+  if (yearsBetween(c.foundedDay, w.day) < years) return 'tooYoung';
+  if (worksUnder(w, c.id).size < companies) return 'tooFewCompanies';
+  if (publicWorth(w, c) < least) return 'tooSmall';
+  const inThisLine = [...listedOn(w, c, (one) => companiesOf(w, one.id)), ...listedOn(w, c, (one) => Object.keys(one.shares).map(Number).filter(isHoldingId))];
+  if (inThisLine.length >= inLine) return 'tooManyListed';
+  return inThisLine.some(({ holding }) => yearsBetween(holding!.listedOn!, w.day) < yearsApart) ? 'listedLately' : null;
+}
+
+/** For how many days the market goes on thinking the same of a holding, more or less. */
+const VIEW_DAYS = 500;
+
+/** How the market looks at a holding, -1..1: it goes slowly from one opinion to the next. */
+function viewOf(w: World, c: Company): number {
+  const at = w.day / VIEW_DAYS, from = Math.floor(at);
+  const node = (n: number) => 2 * hash01(w.seed, GROUP_DRAW, FOR_VIEW, c.id, n) - 1;
+  const smooth = (at - from) ** 2 * (3 - 2 * (at - from));
+  return node(from) + (node(from + 1) - node(from)) * smooth;
+}
+
+/** By how many of the steps of that opinion (`stockMarket.view.sd`) the price goes up or down with it. */
+const VIEW_SWING = 2.5;
+
+/**
+ * Each day, after the prices of the companies that work: that of each listed holding goes towards what it goes for, what is under it less the discount, a little more or less by the
+ * mood of the market about it; and never above what is under it, for whoever saw it cheaper than its parts would buy those.
+ */
+export function stepHoldingPricesDay(w: World): void {
+  const { mna: { priceDailyVol }, stockMarket: { halfLifeDays, view } } = w.pack.params.model;
+  const pull = Math.LN2 / halfLifeDays;
+  for (const c of holdingsById(w)) {
+    if (!c.listed || c.price === null || c.sharesOutstanding === 0) continue;
+    const u = (n: number) => hash01(w.seed, GROUP_DRAW, FOR_PRICE, w.day, c.id, n);
+    const through = throughValue(w, c.id, (one) => marketValue(w, one)) / c.sharesOutstanding;
+    const aim = Math.max(1, through * (1 - discountOf(w, c)) * Math.exp(VIEW_SWING * view.sd * viewOf(w, c)));
+    const swing = Math.sqrt(-2 * Math.log(1 - u(0))) * Math.cos(2 * Math.PI * u(1));
+    const price = Math.floor(c.price * Math.exp(pull * Math.log(aim / c.price) + priceDailyVol * swing) + u(2));
+    c.price = Math.max(1, Math.min(price, Math.floor(through)));
+  }
 }

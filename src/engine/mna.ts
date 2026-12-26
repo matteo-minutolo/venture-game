@@ -9,7 +9,7 @@ import { companiesOf, holdersOf, transferShares } from './captable';
 import { onCompanyEvent } from './fame';
 import { hasInterestIn, isDecidingExit, openMotion, pendingMotions, voidMotionsOf } from './governance';
 import { isByIdea, valueOf, valuePerShare } from './ideaWorth';
-import { aiEstimateValue, distributeExit } from './investors';
+import { aiEstimateValue, distributeExit, matchingInvestors } from './investors';
 import { balance, transfer } from './ledger';
 import { dividendReserve, endCompany } from './lifecycle';
 import { attach } from './marks';
@@ -18,8 +18,9 @@ import { addNews, concernsPlayer } from './news';
 import { cancelPendingOn } from './pending';
 import { lastPurchase, tellPurchase } from './purchases';
 import { noteGain } from './remembered';
-import { chance, rand } from './rng';
-import { isHolding, mayOwn } from './holdings';
+import { GROUP_DRAW } from './kinIds';
+import { chance, hash01, rand } from './rng';
+import { holdingsById, isHolding, mayOwn, throughValue } from './holdings';
 import { isRaising, voidRoundsOf } from './rounds';
 import { recordStory } from './story';
 import { hasDirectors } from './roles';
@@ -157,6 +158,35 @@ export function stepAcquisitionsMonth(w: World): void {
     }
     // Its board decides first, on the premium: the price is that of the day the target is asked.
     askAcquirerBoard(w, acquirerId, target.id, Math.round(premium * 1000));
+  }
+  offerForHoldings(w);
+}
+
+/** Among the draws of groups, that of who would buy a holding whole. */
+const FOR_WHOLE = 3;
+
+/**
+ * This month's offers for whole holdings: from funds that buy grown companies, who take them as they are, with all there is under them. They give what they think it goes for and
+ * something on top, as for any company, but never more than what they think there is under it. Nothing is drawn from the generator of the world.
+ */
+function offerForHoldings(w: World): void {
+  const [minPremium, maxPremium] = w.pack.params.acquisitionPremium;
+  const { offerProbabilityM, seekingSaleMultiplier } = w.pack.params.model.mna;
+  for (const c of holdingsById(w)) {
+    const u = (n: number) => hash01(w.seed, GROUP_DRAW, FOR_WHOLE, w.day, c.id, n);
+    const seeking = c.seekingSaleUntil !== null && c.seekingSaleUntil > w.day;
+    if (c.listed || c.sharesOutstanding === 0 || u(0) >= offerProbabilityM.mature * (seeking ? seekingSaleMultiplier : 1)) continue;
+    if (isRaising(w, c.id) || isDecidingExit(w, c.id)) continue;
+    const premium = minPremium + u(1) * (maxPremium - minPremium);
+    const offers = matchingInvestors(w, c).flatMap(({ holderId }) => {
+      if (w.funds[holderId]?.kind !== 'pe' || sharesToBuy(c, holderId) === 0) return [];
+      const most = throughValue(w, c.id, (one) => aiEstimateValue(w, holderId, one.id));
+      const pricePerShare = Math.floor(Math.min(most, aiEstimateValue(w, holderId, c.id) * (1 + premium)) / c.sharesOutstanding);
+      return pricePerShare >= 1 && canAfford(w, c, holderId, pricePerShare) ? [{ acquirerId: holderId, pricePerShare }] : [];
+    });
+    if (offers.length === 0) continue;
+    openMotion(w, c.id, 'acquisition', null, offers[Math.floor(u(2) * offers.length)]!);
+    cancelPendingOn(w, c.id);
   }
 }
 
@@ -357,7 +387,8 @@ export function executeAcquisition(
   if (!canAfford(w, target, acquirerId, pricePerShare)) return false;
 
   // Sold for at least what it is worth: asked before any money moves.
-  const soldWell = pricePerShare >= valuePerShare(w, target);
+  // To sell a holding well says nothing of who leads it: what there is under it goes on as before.
+  const soldWell = !isHolding(target) && pricePerShare >= valuePerShare(w, target);
   for (const { holderId, shares } of holdersOf(w, targetId)) {
     if (holderId === acquirerId) continue;
     const proceeds = shares * pricePerShare;

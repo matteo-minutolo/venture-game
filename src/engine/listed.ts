@@ -1,27 +1,30 @@
 /** The stock market: listing, daily prices and trades against the public. */
+import { voiceOf } from './blocs';
 import { syncBoard } from './board';
 import { ymd } from './calendar';
 import { issueShares, multiplyShares, transferShares } from './captable';
 import { onCompanyEvent } from './fame';
-import { everyCompany } from './holdings';
+import { everyCompany, isHolding, mayOwn } from './holdings';
+import { mayList } from './partners';
 import { isClosing, isDecidingExit, openMotion, pendingMotions } from './governance';
 import { balance, transfer } from './ledger';
 import { written } from './marks';
 import { addNews, concernsPlayer } from './news';
 import { cancelPendingOn } from './pending';
-import { onProceeds, onPurchase } from './books';
+import { onMoneyIn, onProceeds, onPurchase } from './books';
 import { chance, rand, randNormal } from './rng';
 import { isRaising, voidRoundsOf } from './rounds';
 import { noteDeed } from './deeds';
 import { recordStory } from './story';
 import { onSaleOrListing } from './success';
 import { PUBLIC, WORLD } from './types';
-import type { Cents, Company, Id, Motion, World } from './types';
+import type { Cents, Company, Id, Motion, OwnBlock, World } from './types';
 import { companyOf, mulDiv } from './util';
 import { annualRevenue, trueValuePerShare } from './valuation';
 
 /** Whether a private company is large enough to be listed. */
 export function isReadyToList(w: World, c: Company): boolean {
+  if (isHolding(c)) return !c.listed && mayList(w, c) === null;
   return !c.listed && (c.stage === 'growth' || c.stage === 'mature') && annualRevenue(c) >= w.pack.params.ipoMinRevenueY;
 }
 
@@ -49,7 +52,8 @@ export function executeIpo(w: World, companyId: Id): void {
   cancelPendingOn(w, companyId);
   voidRoundsOf(w, companyId);
   const [min, max] = w.pack.params.ipoFloat;
-  const float = min + rand(w) * (max - min);
+  // Nothing of a holding draws from the generator of the world.
+  const float = isHolding(company) ? w.pack.params.holding.listing.float : min + rand(w) * (max - min);
   // So that the new shares are `float` of the total after the issue.
   const shares = Math.round((float * company.sharesOutstanding) / (1 - float));
   // Priced as the market will price it from tomorrow, or the difference would be free money.
@@ -59,15 +63,18 @@ export function executeIpo(w: World, companyId: Id): void {
 
   issueShares(w, companyId, PUBLIC, shares);
   transfer(w, PUBLIC, companyId, raised, 'investment');
+  onMoneyIn(w, companyId, raised);
   // The public is a shareholder like no founder, and the stakes of the others are smaller.
   syncBoard(w, company);
   company.price = price;
   // From now on everybody sees what it goes for; what it was worth before is nobody's business.
   for (const p of company.history) p.valuation = 0;
+  if (isHolding(company)) company.holding.listedOn = w.day;
   recordStory(w, companyId, 'ipo');
   noteDeed(w, company.ceoId, 'listed', company);
-  const marks = onCompanyEvent(w, company, 'ipo');
-  onSaleOrListing(w, company, null);
+  // To list what one owns teaches nothing, and is no success of who leads a company.
+  const marks = isHolding(company) ? [] : onCompanyEvent(w, company, 'ipo');
+  if (!isHolding(company)) onSaleOrListing(w, company, null);
   addNews(w, { kind: 'ipo', companyId, personId: null, data: { price, shares, raised, ...written(marks) } });
 }
 
@@ -121,16 +128,46 @@ export function splitDearShares(w: World): void {
   }
 }
 
-/** Shares the holder may still trade today; the cap is a fraction read in millionths. */
+/** Shares the holder may still trade today; the cap is a fraction read in millionths, and one for whoever decides and all the holdings that answer to them. */
 export function tradableToday(w: World, holderId: Id, company: Company): number {
   const millionths = Math.round(w.pack.params.listedDailyVolumeCap * 1_000_000);
   const cap = mulDiv(company.sharesOutstanding, millionths, 1_000_000).quotient;
-  return Math.max(0, cap - (w.tradedToday[`${holderId}:${company.id}`] ?? 0));
+  const traded = sameVoice(w, holderId).reduce((sum, id) => sum + (w.tradedToday[`${id}:${company.id}`] ?? 0), 0);
+  return Math.max(0, cap - traded);
+}
+
+/** Whoever decides for that holder, and every holding for which they decide; the holder alone where nobody does. */
+function sameVoice(w: World, holderId: Id): Id[] {
+  if (w.holdingIds.length === 0) return [holderId];
+  const voice = voiceOf(w, holderId);
+  return voice === null ? [holderId] : [voice, ...w.holdingIds.filter((id) => id !== voice && voiceOf(w, id) === voice)];
 }
 
 /** What it costs to buy or sell for this amount on the market, borne by the one who trades with the public. */
 export function dealingCost(w: World, amount: Cents): Cents {
   return Math.round(amount * w.pack.params.model.stockMarket.dealingCost);
+}
+
+/** Why the holder may not trade that with the public today; null if they may. */
+export function marketBlock(
+  w: World,
+  holderId: Id,
+  companyId: Id,
+  side: 'buy' | 'sell',
+  shares: number,
+): 'notListed' | 'insufficientCash' | 'insufficientShares' | 'volumeCap' | OwnBlock | null {
+  const company = companyOf(w, companyId);
+  if (!company.listed || company.price === null) return 'notListed';
+  if (!Number.isSafeInteger(shares) || shares <= 0) {
+    throw new RangeError(`invalid number of shares: ${shares}`);
+  }
+  const block = side === 'buy' ? mayOwn(w, holderId, companyId) : null;
+  if (block !== null) return block;
+  if (shares > tradableToday(w, holderId, company)) return 'volumeCap';
+  const amount = shares * company.price;
+  // The public always has the cash.
+  if (side === 'buy' && balance(w, holderId) < amount + dealingCost(w, amount)) return 'insufficientCash';
+  return (company.shares[side === 'buy' ? PUBLIC : holderId] ?? 0) < shares ? 'insufficientShares' : null;
 }
 
 /** Buys from or sells to the public at today's price. Anything but 'ok' changes nothing. */
@@ -140,21 +177,14 @@ export function tradeListed(
   companyId: Id,
   side: 'buy' | 'sell',
   shares: number,
-): 'ok' | 'notListed' | 'insufficientCash' | 'insufficientShares' | 'volumeCap' {
+): 'ok' | Exclude<ReturnType<typeof marketBlock>, null> {
+  const block = marketBlock(w, holderId, companyId, side, shares);
+  if (block !== null) return block;
   const company = companyOf(w, companyId);
-  if (!company.listed || company.price === null) return 'notListed';
-  if (!Number.isSafeInteger(shares) || shares <= 0) {
-    throw new RangeError(`invalid number of shares: ${shares}`);
-  }
   const key = `${holderId}:${companyId}`;
-  if (shares > tradableToday(w, holderId, company)) return 'volumeCap';
-
   const [seller, buyer] = side === 'buy' ? [PUBLIC, holderId] : [holderId, PUBLIC];
-  const amount = shares * company.price;
+  const amount = shares * company.price!;
   const cost = dealingCost(w, amount);
-  // The public always has the cash.
-  if (side === 'buy' && balance(w, holderId) < amount + cost) return 'insufficientCash';
-  if ((company.shares[seller] ?? 0) < shares) return 'insufficientShares';
 
   transfer(w, buyer, seller, amount, 'purchase');
   if (cost > 0) transfer(w, holderId, WORLD, cost, 'costs');

@@ -13,14 +13,14 @@ export const COMPANY_FOUNDED: CompanyView = {
   ...COMPANY_LED,
   row: { ...ALONE, stage: 'idea', myStake: 1 },
   position: position({ shares: 100_000, cost: 30_000_00 }),
-  founded: { close: 'now', mayChangeLogo: true, byIdea: true, interest: { idea: 'ordinary', expected: 'few', why: 'chance' }, addMoney: { pricePerShare: 30, burnM: 6_000_00, block: null }, closeAsks: 'nobody', pool: { shares: 10_000, stake: 0.1 } },
+  founded: { close: 'now', mayChangeLogo: true, byIdea: true, interest: { idea: 'ordinary', expected: 'few', why: 'notYet' }, addMoney: { pricePerShare: 30, burnM: 6_000_00, costsAhead: Array.from({ length: 48 }, (_, i) => 6_000_00 * (i + 1)), cash: 60_000_00, block: null }, closeAsks: 'nobody', hire: { gives: 'pool', startsBoard: true }, pool: { shares: 10_000, stake: 0.1 } },
 };
 
 /** After a round, still a seed: a fifth is of investors, and closing it takes their vote. */
 export const COMPANY_FOUNDED_WITH_OTHERS: CompanyView = {
   ...COMPANY_FOUNDED,
   row: { ...ALONE, stage: 'seed', myStake: 0.8 }, sharesOutstanding: 125_000,
-  founded: { close: 'vote', closeAsks: 'payers', mayChangeLogo: true, pool: { shares: 6_000, stake: 0.048 } },
+  founded: { close: 'vote', closeAsks: 'payers', mayChangeLogo: true, hire: { gives: 'pool', startsBoard: false }, pool: { shares: 6_000, stake: 0.048 } },
 };
 
 /** Grown up, led by somebody else, with little left to the player: they may sell, and neither close it nor touch its logo. */
@@ -28,7 +28,7 @@ export const COMPANY_FOUNDED_LONG_AGO: CompanyView = {
   ...COMPANY_FOUNDED, mandate: null, deciders: null, roundTerms: null, payTerms: null, delegation: null,
   row: { ...ALONE, stage: 'growth', myStake: 0.08 }, sharesOutstanding: 1_250_000,
   position: position({ shares: 100_000, cost: 30_000_00 }),
-  founded: { close: null, mayChangeLogo: false, pool: { shares: 0, stake: 0 } },
+  founded: { close: null, mayChangeLogo: false, hire: { gives: 'maybe', startsBoard: false }, pool: { shares: 0, stake: 0 } },
 };
 
 /** One that the editor can open again. */

@@ -85,6 +85,7 @@ export function mandateView(w: World, obs: Id, c: Company): MandateView {
       estimate: Math.floor(round.estimate),
       isUrgent: runwayMonths(w, c) < URGENT_RUNWAY_MONTHS,
       minPrice: round.price[0], maxPrice: round.price[1], minTarget: round.target[0], maxTarget: round.target[1],
+      ...(round.byAmount && { byAmount: round.byAmount }),
       ...(powerBlock(w, obs, c.id, 'round') === 'moneyLasts' && { moneyLasts: lastingView(w, c) }),
     },
     payTerms: pay && { usual: pay.usual, min: pay.band[0], max: pay.band[1] },

@@ -646,8 +646,8 @@ export function poorIsEnough(w: World, c: Company): boolean {
  * too low for that holder, or director: not below the least that could be asked if a share were worth
  * what they think it is.
  */
-export function isFairPrice(w: World, c: Company, { payload: { pricePerShare } }: Pick<Motion, 'payload'>, observerId: Id): boolean {
-  if (pricePerShare === undefined) return true;
+export function isFairPrice(w: World, c: Company, { payload: { pricePerShare, askedBy } }: Pick<Motion, 'payload'>, observerId: Id): boolean {
+  if (pricePerShare === undefined || askedBy === undefined) return true;
   return pricePerShare * c.sharesOutstanding >= w.pack.params.jobs.roundPrice[0] * aiEstimateValue(w, observerId, c.id);
 }
 
@@ -753,7 +753,7 @@ export function namesFormerCeo(c: Company, m: Motion): boolean {
 }
 
 /** Cancels those of the company's motions still awaiting an outcome that have lost their object. */
-function voidLapsed(w: World, c: Company, why: VoidWhy, hasLapsed: (m: Motion) => boolean): boolean {
+export function voidLapsed(w: World, c: Company, why: VoidWhy, hasLapsed: (m: Motion) => boolean): boolean {
   const lapsed = pendingMotions(w, c.id).filter(hasLapsed);
   if (lapsed.length === 0) return false;
   for (const m of lapsed) voidMotion(w, m, why);

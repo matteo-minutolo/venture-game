@@ -771,6 +771,15 @@ kbd {
   border-top: 1px solid #7a4337;
 }
 
+.broken-page {
+  gap: 14px;
+}
+
+.broken-buttons {
+  display: flex;
+  gap: 10px;
+}
+
 .crash-detail {
   color: #e6c3ba;
 }
@@ -2421,7 +2430,8 @@ a.bell {
 
 /* Where there is something to read and to choose they stand under it, and cover nothing. */
 .notice-place.on-decisions,
-.notice-place.on-career {
+.notice-place.on-career,
+.notice-place.on-group {
   position: static;
   flex: none;
   max-height: 40%;
@@ -2430,7 +2440,8 @@ a.bell {
 }
 
 .notice-place.on-decisions:not(:empty),
-.notice-place.on-career:not(:empty) {
+.notice-place.on-career:not(:empty),
+.notice-place.on-group:not(:empty) {
   padding: 10px 0;
 }
 
@@ -2465,6 +2476,19 @@ a.bell {
   border: 1px solid var(--line-strong);
   border-left: 3px solid var(--brass);
   box-shadow: 0 10px 28px rgb(0 0 0 / 45%);
+}
+
+.notice-large {
+  padding: 18px 22px;
+  border-left-width: 5px;
+  font-size: 17px;
+  line-height: 1.45;
+}
+
+.notice-large strong {
+  display: block;
+  margin-bottom: 4px;
+  font: 20px/1.3 var(--serif);
 }
 
 .notice .control {

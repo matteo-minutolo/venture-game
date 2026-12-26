@@ -54,17 +54,33 @@ function OneCompany({ one, shares, onShares }: { one: Candidate; shares: number;
   );
 }
 
-interface StepProps { terms: HoldingTermsView; draft: HoldingDraft; change(part: Partial<HoldingDraft>): void }
+interface StepProps { terms: HoldingTermsView; draft: HoldingDraft; via: ViaOption[]; change(part: Partial<HoldingDraft>): void }
 
-function InsideStep({ terms, draft, change }: StepProps) {
+/** On top, or under one of theirs: what may go in depends on it, so it is the first thing asked here. */
+function Where({ via, draft, change }: Omit<StepProps, 'terms'>) {
+  return via.length === 0 ? null : (
+    <label className="choice where">
+      {t.where}
+      <select value={draft.under ?? 0} onChange={(e) => change({ under: Number(e.target.value) || null, shares: null })}>
+        <option value={0}>{t.onTop}</option>
+        {via.map(({ holdingId, name }) => <option key={holdingId} value={holdingId}>{fill(t.underOne, { name })}</option>)}
+      </select>
+      {draft.under === null && <span className="quiet">{t.whereHelp}</span>}
+    </label>
+  );
+}
+
+function InsideStep({ terms, draft, via, change }: StepProps) {
+  const { mother } = terms, words = { name: mother?.name ?? '' };
   const inside = goingIn(draft, terms), counts = new Map(inside.map(({ one, shares }) => [one.companyId, shares]));
   const may = terms.companies.filter(({ block }) => block === null), stay = terms.companies.filter(({ block }) => block !== null);
   const least = leastFor(terms, inside.length), has = Math.max(0, terms.cash - terms.cost);
   // Enough for some time, for who writes nothing.
   const usual = fmtNumber(Math.floor(Math.min(has, least * SAFE_YEARS) / 100));
-  const list = (title: string, those: Candidate[]) => those.length > 0 && (
+  const list = (title: string, those: Candidate[], help?: string) => those.length > 0 && (
     <>
       <h3>{title}</h3>
+      {help !== undefined && <p className="quiet">{help}</p>}
       <ul className="going-list">
         {those.map((one) => <OneCompany key={one.companyId} one={one} shares={counts.get(one.companyId) ?? 0} onShares={(shares) => change({ shares: new Map([...counts, [one.companyId, shares]]) })} />)}
       </ul>
@@ -73,15 +89,17 @@ function InsideStep({ terms, draft, change }: StepProps) {
   return (
     <div className="inside-step">
       <div>
+        <Where via={via} draft={draft} change={change} />
+        {mother !== null && <p className="quiet">{fill(mother.isShared ? t.shared : may.length === 0 ? t.nothingIn : t.subHelp, words)}</p>}
         {may.length > 1 && (
           <p className="going-all">
-            <button type="button" className="plain" onClick={() => change({ shares: new Map(may.map(({ companyId, shares }) => [companyId, shares])) })}>{t.all}</button>
+            <button type="button" className="plain" onClick={() => change({ shares: new Map(may.filter(({ isHolding }) => mother !== null || !isHolding).map(({ companyId, shares }) => [companyId, shares])) })}>{t.all}</button>
             <button type="button" className="plain" onClick={() => change({ shares: new Map() })}>{t.none}</button>
           </p>
         )}
-        {may.length === 0 && <p className="quiet">{t.nothing}</p>}
-        {list(t.holdings, may.filter(({ isHolding }) => isHolding))}
-        {list(t.companies, may.filter(({ isHolding }) => !isHolding))}
+        {may.length === 0 && mother === null && <p className="quiet">{t.nothing}</p>}
+        {list(mother === null ? t.companies : fill(t.companiesOf, words), may.filter(({ isHolding }) => mother !== null || !isHolding))}
+        {mother === null && list(t.holdings, may.filter(({ isHolding }) => isHolding), t.holdingsHelp)}
         {stay.length > 0 && (
           <>
             <h3>{t.stay}</h3>
@@ -105,7 +123,8 @@ function InsideStep({ terms, draft, change }: StepProps) {
 
 function LookStep({ terms, draft, over, rate }: { terms: HoldingTermsView; draft: HoldingDraft; over: ViaOption | null; rate: number }) {
   const inside = goingIn(draft, terms);
-  const later = inside.reduce((sum, { one, shares }) => sum + Math.max(0, one.perShare * shares - Math.round(one.cost * (shares / one.shares))) * rate, 0);
+  // Of what goes in from another holding the tax is that one's, and was put off already.
+  const later = terms.mother !== null ? 0 : inside.reduce((sum, { one, shares }) => sum + Math.max(0, one.perShare * shares - Math.round(one.cost * (shares / one.shares))) * rate, 0);
   const lines = [
     t.ownsAll, t.commands, over === null || over.boardFrom === null ? t.nobody : fill(t.asks, { name: over.name }),
     ...(over === null ? [fill(t.attention, { n: String(terms.attention) })] : []), fill(t.discount, { least: partText(terms.discount.least) }),
@@ -119,7 +138,7 @@ function LookStep({ terms, draft, over, rate }: { terms: HoldingTermsView; draft
           <Fact label={t.capitalIn}><span className="num">{fmtExactMoney(draft.capital ?? 0)}</span></Fact>
           <Fact label={t.each}><span className="num">{fmtExactMoney(terms.costY + terms.perCompanyY * inside.length)}</span></Fact>
           <Fact label={t.tax}><strong className="gain">{t.noTax}</strong></Fact>
-          {later >= 100 && <Fact label={t.later}><span className="num">{fill(groupPage.about, { amount: fmtMoney(Math.round(later)) })}</span></Fact>}
+          {later >= 100 && <Fact label={t.later}><span className="num">{fill(groupPage.about, { amount: aboutMoney(Math.round(later)) })}</span></Fact>}
         </dl>
         {later >= 100 && <p className="quiet">{t.laterHelp}</p>}
       </section>
@@ -131,16 +150,21 @@ function LookStep({ terms, draft, over, rate }: { terms: HoldingTermsView; draft
   );
 }
 
-interface StepsProps { terms: HoldingTermsView; me: CharacterView | null; via: ViaOption[]; rate: number; found(command: FoundCommand): Promise<Founded> }
+interface StepsProps { base: HoldingTermsView; me: CharacterView | null; via: ViaOption[]; isViaKnown: boolean; rate: number; found(command: FoundCommand): Promise<Founded> }
 
-function Steps({ terms, me, via, rate, found }: StepsProps) {
+function Steps({ base, me, via, isViaKnown, rate, found }: StepsProps) {
   const go = useStore((st) => st.go), tellDone = useStore((st) => st.tellDone), client = useStore((st) => st.client), run = useStore((st) => st.run);
   const seed = useStore((st) => st.marks?.seed);
   const { draft, change, forget } = useHoldingDraft();
   const { kit, failed: kitFailed } = useLogoKit();
   /** Asked for from the page of another, it goes under that one. */
   const wanted = useStore((st) => st.params.companyId);
-  useEffect(() => { if (via.some(({ holdingId }) => holdingId === wanted)) change({ under: wanted! }); }, [wanted, via.length]);
+  useEffect(() => { if (wanted !== undefined && draft.under !== wanted && via.some(({ holdingId }) => holdingId === wanted)) change({ under: wanted, shares: null }); }, [wanted, via.length]);
+  // The one it was to go under may be no more by the time they come back to it.
+  useEffect(() => { if (isViaKnown && draft.under !== null && !via.some(({ holdingId }) => holdingId === draft.under)) change({ under: null, shares: null }); }, [isViaKnown, via, draft.under]);
+  const own = useSimQuery<HoldingTermsView | null>('holdingTerms', draft.under).answer;
+  // Until it is known what there is in that one, nothing can be put in.
+  const terms = (own?.args[0] ?? null) === draft.under && own?.value != null ? own.value : draft.under === null ? base : { ...base, companies: [], mother: { id: draft.under, name: via.find(({ holdingId }) => holdingId === draft.under)?.name ?? '', isShared: false } };
   const { step, chosen } = draft, name = draft.name.trim();
   const checked = useSimQuery<'invalidName' | 'nameTaken' | null>('nameProblem', name);
   const isChecked = checked.answer?.args[0] === name, problem = isChecked && name.length > 1 ? checked.answer!.value : null;
@@ -149,7 +173,7 @@ function Steps({ terms, me, via, rate, found }: StepsProps) {
     return kit === null || seed === undefined || name === '' ? null : kit.generateLogo(seed, draft.page * PROPOSALS, name, SECTOR);
   }, [chosen, kit, seed, draft.page, name]);
   const inside = goingIn(draft, terms), least = leastFor(terms, inside.length);
-  const over = via.find(({ holdingId }) => holdingId === draft.under) ?? null;
+  const over = via.find(({ holdingId }) => holdingId === draft.under) ?? null, isAsked = terms.mother?.isShared === true;
   const lacks = [name === '' ? t.missingName : problem !== null ? it.errors[problem] : null, draft.capital === null && step >= 1 ? fill(t.atLeast, { amount: fmtMoney(least) }) : null, null];
   const [told, setTold] = useState<string | null>(null);
   const [isSending, setSending] = useState(false);
@@ -161,10 +185,11 @@ function Steps({ terms, me, via, rate, found }: StepsProps) {
   const open = (to: HoldingStep) => { setTold(null); change({ step: to, reached: Math.max(draft.reached, to) as HoldingStep }); };
   const edit = (part: Partial<HoldingDraft>) => { setTold(null); change(part); };
 
-  /** Under another, if they want it there: all its shares go into that one, for new ones of its. */
+  /** Under one in which there are others, who are asked first: all its shares go into that one, for new ones of its. Under one of theirs alone it is born there. */
   const putUnder = async (companyId: Id): Promise<string | null> => {
     // On top there is nothing to add: the page it opens on says it better.
     if (over === null || client === null) return null;
+    if (!isAsked) return fill(t.doneUnder, { name, over: over.name });
     const rows = await client.query<{ companyId: Id; shares: number }[]>('portfolio');
     const shares = rows.find((one) => one.companyId === companyId)?.shares ?? 0;
     const ask = (newShares: number) => ({ c: 'contribute', holdingId: over.holdingId, companyId, shares, newShares }) as const;
@@ -176,7 +201,10 @@ function Steps({ terms, me, via, rate, found }: StepsProps) {
   const send = async () => {
     if (isSending || draft.capital === null) return;
     setSending(true);
-    const answer = await found({ c: 'foundHolding', name, capital: draft.capital, shares: inside.map(({ one, shares }) => [one.companyId, shares]), logo: kit !== null && logo !== null ? kit.saveLogo(logo) : null });
+    const answer = await found({
+      c: 'foundHolding', name, capital: draft.capital, shares: inside.map(({ one, shares }) => [one.companyId, shares]), logo: kit !== null && logo !== null ? kit.saveLogo(logo) : null,
+      ...(over !== null && !isAsked && { under: over.holdingId }),
+    });
     if ('refusal' in answer) {
       setSending(false);
       if (answer.refusal === 'invalidName' || answer.refusal === 'nameTaken') open(0);
@@ -238,22 +266,8 @@ function Steps({ terms, me, via, rate, found }: StepsProps) {
                   : <p className="quiet" role="status">{kitFailed ? it.common.failed : ''}</p>)}
               </>
             )}
-            {step === 1 && <InsideStep terms={terms} draft={draft} change={edit} />}
-            {step === 2 && (
-              <>
-                {via.length > 0 && (
-                  <label className="choice where">
-                    {t.where}
-                    <select value={draft.under ?? 0} onChange={(e) => edit({ under: Number(e.target.value) || null })}>
-                      <option value={0}>{t.onTop}</option>
-                      {via.filter(({ holdingId }) => !inside.some(({ one }) => one.companyId === holdingId)).map(({ holdingId, name: one }) => <option key={holdingId} value={holdingId}>{fill(t.underOne, { name: one })}</option>)}
-                    </select>
-                    <span className="quiet">{t.whereHelp}</span>
-                  </label>
-                )}
-                <LookStep terms={terms} draft={draft} over={over} rate={rate} />
-              </>
-            )}
+            {step === 1 && <InsideStep terms={terms} draft={draft} via={via} change={edit} />}
+            {step === 2 && <LookStep terms={terms} draft={draft} over={over} rate={rate} />}
           </div>
           <footer className="found-foot">
             {step > 0 && <button type="button" className="control" disabled={isSending} onClick={() => open((step - 1) as HoldingStep)}>{s.back}</button>}
@@ -273,14 +287,14 @@ function Steps({ terms, me, via, rate, found }: StepsProps) {
 export function FoundHolding({ found }: Pick<StepsProps, 'found'>) {
   const { answer, failed } = useSimQuery<HoldingTermsView | null>('holdingTerms');
   const me = useSimQuery<CharacterView | null>('character').answer?.value ?? null;
-  const via = useSimQuery<ViaOption[]>('via').answer?.value ?? [];
+  const viaAnswer = useSimQuery<ViaOption[]>('via').answer, via = viaAnswer?.value ?? [];
   const rules = useSimQuery<RulesView>('rules').answer?.value;
   useStillTime();
   const terms = answer?.value ?? null, least = terms === null ? 0 : terms.cost + terms.leastCapital;
   const isPoor = terms !== null && terms.cash < least;
   return (
     <div className="screen found" data-testid="found-holding">
-      {terms !== null && !isPoor && rules !== undefined ? <Steps terms={terms} me={me} via={via} rate={rules.taxRate} found={found} /> : (
+      {terms !== null && !isPoor && rules !== undefined ? <Steps base={terms} me={me} via={via} isViaKnown={viaAnswer !== null} rate={rules.taxRate} found={found} /> : (
         <>
           <header className="found-head"><h1>{t.title}</h1><WhatToFound now="foundHolding" /></header>
           {(answer !== null || failed) && <p className="empty">{answer === null ? t.failed : isPoor ? fill(t.tooPoor, { amount: fmtMoney(least) }) : t.notHere}</p>}

@@ -240,7 +240,7 @@ export function dealWithin(w: World, playerId: Id, deal: RelatedDeal): CommandRe
   noteDealt(w, fromId, companyId, 'out');
   noteDealt(w, toId, companyId, 'in');
   syncBoard(w, companyOf(w, companyId));
-  const data = { side: toId === playerId ? 'buy' : 'sell', shares, pricePerShare };
+  const data = { side: toId === playerId ? 'buy' : 'sell', shares, pricePerShare, ...(fromId !== playerId && { viaId: fromId }) };
   addNews(w, { kind: 'playerTrade', companyId, personId: null, data }, true);
   return OK;
 }

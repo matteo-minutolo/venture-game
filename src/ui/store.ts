@@ -386,11 +386,11 @@ export const useStore = create<State>()((set, get) => ({
       // The list of the bids says more than the notice.
       ...(screen === 'deals' && { bidNews: [] }),
       // So do the career for the offers, and the decisions for the setbacks.
-      ...(screen === 'career' && { offerNews: [], workNews: get().workNews.filter((n) => ABOUT_COMPANY.includes(n.kind)) }),
+      ...(screen === 'career' && { offerNews: [], workNews: get().workNews.filter((n) => ABOUT_COMPANY.includes(n.kind) || isBuyoutTold(n)) }),
       ...(screen === 'family' && { familyNews: [] }),
-      ...(screen === 'decisions' && { setbackNews: [], cardNews: [], workNews: get().workNews.filter((n) => n.kind !== 'told') }),
+      ...(screen === 'decisions' && { setbackNews: [], cardNews: [], workNews: get().workNews.filter((n) => n.kind !== 'told' || (isBuyoutTold(n) && n.news.data.how !== 'asked')) }),
       ...(screen === 'company' && {
-        workNews: get().workNews.filter((n) => !(ABOUT_COMPANY.includes(n.kind) && 'companyId' in n && n.companyId === params.companyId)),
+        workNews: get().workNews.filter((n) => !(ABOUT_COMPANY.includes(n.kind) && 'companyId' in n && n.companyId === params.companyId) && !(n.kind === 'told' && isBuyoutTold(n) && n.news.companyId === params.companyId)),
       }),
     });
   },
@@ -1007,7 +1007,7 @@ function familyNewsOf(before: readonly FamilyAskNews[], notices: TickNotice[], t
   return fresh.length === 0 ? before : [...before.filter((b) => b.untilIso >= today.dateIso && !fresh.some((f) => f.kind === b.kind && f.person.id === b.person.id)), ...fresh];
 }
 
-const WORK_NEWS: TickNotice['kind'][] = ['postLost', 'applicationAnswered', 'overload', 'shortOfCash', 'failed', 'execLet', 'purchaseEnded', 'courseEnded', 'traitGained', 'lifeNews'];
+const WORK_NEWS: TickNotice['kind'][] = ['postLost', 'applicationAnswered', 'overload', 'shortOfCash', 'failed', 'execLet', 'purchaseEnded', 'courseEnded', 'traitGained', 'lifeNews', 'buyout'];
 /** What the page of a company says more of than the notice, and that of the career nothing. */
 const ABOUT_COMPANY: WorkNews['kind'][] = ['shortOfCash', 'failed', 'execLet'];
 /** At most so many are told at once: the rest is in the news. */
@@ -1043,14 +1043,19 @@ function toldOf(notice: TickNotice): (WorkNews extends infer N ? N extends WorkN
       return [{ kind: 'trait', trait: notice.trait, why: notice.why, key: `trait ${notice.trait}` }];
     case 'lifeNews':
       return notice.rows.filter(isTold).map((news) => ({ kind: 'told', news, key: `told ${news.id}` }));
+    case 'buyout':
+      return notice.rows.map((news) => ({ kind: 'told', news, key: `buyout ${news.companyId}` }));
     default:
       return [];
   }
 }
 
+/** What has come of a price named in a holding of theirs, or one that is for them to answer. */
+export const isBuyoutTold = (news: { kind: string; news?: NewsView }): boolean => news.kind === 'told' && news.news?.kind === 'buyoutNamed';
+
 /** What of it is worth stopping for: the game stops for the same (`alertsOf`). */
 const stopsForWork = (news: ReturnType<typeof toldOf>[number]): boolean =>
-  news.kind === 'postLost' || news.kind === 'shortOfCash' || news.kind === 'failed' || (news.kind === 'answer' && news.outcome === 'accepted');
+  isBuyoutTold(news) || news.kind === 'postLost' || news.kind === 'shortOfCash' || news.kind === 'failed' || (news.kind === 'answer' && news.outcome === 'accepted');
 
 /** The companies whose money is no longer for the player to think of: they have failed, or somebody else leads them from today. */
 const settledToday = (notices: TickNotice[]): Set<Id> => new Set(notices.flatMap((notice) => {

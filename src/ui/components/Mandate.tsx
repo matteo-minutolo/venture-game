@@ -18,6 +18,7 @@ import { useSaidToday } from '../useSaidToday';
 import { useSimQuery } from '../useSimQuery';
 import { ProposalButton } from './ConfirmDialog';
 import type { Proposal } from './ConfirmDialog';
+import { HoldingDividendForm, holdingListing } from './group/HoldingForms';
 import { CourseForm, DividendForm, PayForm, PurchaseForm, RoundForm } from './MandateForms';
 import type { FormProps } from './MandateForms';
 import { Panel } from './Panel';
@@ -166,7 +167,7 @@ function CommandRow({ power, isOpen, onToggle, onDone, view, row }: RowProps) {
   const now = power === 'course' && view.governance !== null ? fill(t.course.now, { course: it.course[view.governance.course] })
     : power === 'ownPay' && pay !== null ? fill(t.ownPay.now, { amount: fmtPay(pay) })
       : null;
-  const Form = power === 'seekSale' || power === 'listing' ? null : FORMS[power];
+  const { holding } = view, Form = power === 'seekSale' || power === 'listing' ? null : power === 'dividend' && holding !== undefined ? HoldingDividendForm : FORMS[power];
   return (
     <li className={why === null ? undefined : 'off'}>
       <div className="desk-row">
@@ -181,7 +182,7 @@ function CommandRow({ power, isOpen, onToggle, onDone, view, row }: RowProps) {
           })}
         </div>
         {power === 'seekSale' || power === 'listing' ? (
-          <ProposalButton label={t[power].open} describedBy={id} disabled={why !== null} proposal={toShareholders(row, power)} onDone={onDone} />
+          <ProposalButton label={t[power].open} describedBy={id} disabled={why !== null} proposal={power === 'listing' && holding !== undefined ? holdingListing(row, holding) : toShareholders(row, power)} onDone={onDone} />
         ) : (
           <button
             id={`power-${power}`}
@@ -254,6 +255,7 @@ function Desk({ view, row, title, lead, commands, children }: Omit<Props, 'teamC
 
 function LeaderDesk({ view, row, teamCounts, hireMonths }: Props) {
   const board = view.governance?.board ?? null;
+  if (view.holding !== undefined && view.holding.blockedSinceIso !== null) return <Desk view={view} row={row} title={h.title} lead={`${h.leadNobody} ${h.allStopped}`} commands={[]} />;
   if (view.holding !== undefined) return <Desk view={view} row={row} title={h.title} lead={!view.holding.isMine ? h.leadNobody : board === null ? h.lead : h.leadWithBoard} commands={IN_HOLDINGS.filter((power) => power !== 'ownPay' || board !== null)} />;
   const lead = board === null ? t.leadAlone : board.seats.length > 0 ? t.leadWithBoard : t.leadEmptyBoard;
   return (

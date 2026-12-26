@@ -188,6 +188,10 @@ export function fmtPct(x: number): string {
 /** A number of stars, by halves: «3», «2,5». */
 export const fmtStars = (stars: number): string => String(stars).replace('.', ',');
 
+/** A percentage already written, with its article: «il 26%», «l’1,2%», «l’80%», «lo 0,5%», «meno dello 0,1%». */
+export const withArticle = (text: string): string =>
+  (text.startsWith('<') ? `meno dello ${text.slice(1)}` : text.startsWith('0') ? `lo ${text}` : `${/^(1[,%]|8|11[,%])/.test(text) ? 'l’' : 'il '}${text}`);
+
 /** A percentage with its article: «l’1%», «il 10%», «l’80%», «lo 0,25%». */
 export function fmtPctWithArticle(x: number): string {
   if (x < 0.01) return `lo ${fmtStake(x)}`;

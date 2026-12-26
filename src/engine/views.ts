@@ -22,5 +22,5 @@ export { facesView, personView } from './views/person';
 export { characterView, headerView, overviewView, portfolioView } from './views/player';
 export { identitiesView, rankingsView, rulesView, sectorsView } from './views/rankings';
 export { lifeAwaiting, peopleView } from './views/life';
-export { buyoutsAwaiting, groupPreviewView, groupsView, groupView, holdingTermsView, joinersView, viaView } from './views/group';
+export { buyoutsAwaiting, groupPreviewView, groupsView, groupView, holdingTermsView, joinersView, payOutView, saleTaxView, viaView } from './views/group';
 export { adoptionView, familyAskViews, familyView, partnersView, placesView, treeView } from './views/family';

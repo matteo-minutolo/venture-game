@@ -6,7 +6,7 @@ import { dayFromIso } from '../../src/engine/calendar';
 import { bornLook } from '../../src/engine/looks';
 import type { FacesView } from '../../src/engine/viewTypes';
 import { NewsLine } from '../../src/ui/components/NewsLine';
-import { FacedLink, HolderName, PersonNames } from '../../src/ui/components/PersonLink';
+import { FacedLink, HolderName, HolderNames } from '../../src/ui/components/PersonLink';
 import { useFaceDrawer } from '../../src/ui/components/person/Portrait';
 import { useStore } from '../../src/ui/store';
 import { fakeClient, HEADER, news, settle } from './helpers';
@@ -132,7 +132,7 @@ describe('news', () => {
 
 describe('names in a sentence', () => {
   test('lead each to their own card, also when two are called the same', () => {
-    render(<PersonNames people={[{ id: 1, name: 'Ada Riva' }, { id: 2, name: 'Ada Riva' }, { id: 3, name: 'Ugo Neri' }]} />);
+    render(<HolderNames people={[{ id: 1, name: 'Ada Riva', kind: 'person' }, { id: 2, name: 'Ada Riva', kind: 'person' }, { id: 3, name: 'Ugo Neri', kind: 'person' }]} />);
     expect(document.body.textContent).toBe('Ada Riva, Ada Riva e Ugo Neri');
     expect(screen.getAllByRole('link').map((a) => a.getAttribute('href'))).toEqual(['#/persona/1', '#/persona/2', '#/persona/3']);
   });

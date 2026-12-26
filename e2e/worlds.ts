@@ -287,6 +287,35 @@ export const WORLDS: Record<string, () => World> = {
     return w;
   },
   groupLarge: () => largeGroup().w,
+  /** One holding over three companies, two of them the player's since long, and somebody with a part of one who thinks so well of them that they would join. */
+  groupFriend() {
+    const { w, player, owned } = manyOwned(4);
+    const id = heldBy(w, player, 'Bruni Holding', owned.slice(0, 3).map((c) => c.id), 5_000_000_00), { books } = w.companies[id]!.holding!;
+    for (const c of owned.slice(1, 3)) books.costDay[c.id] = w.day - 500;
+    books.costDay[owned[0]!.id] = w.day - 200;
+    for (const c of owned.slice(0, 3)) for (const { holderId } of holdersOf(w, c.id)) {
+      if (w.persons[holderId] !== undefined && holderId !== player) for (const kind of ['savedCompany', 'madeRich', 'hired'] as const) note(w, holderId, player, kind, c.id);
+    }
+    // They answer by what they thought when the quarter began.
+    advanceDays(w, 95);
+    return w;
+  },
+  /** The same, with money for a little more than six months: at the end of the first it is told. */
+  groupShort() {
+    const { w, player, owned } = manyOwned(3);
+    heldBy(w, player, 'Bruni Holding', owned.map((c) => c.id), 44_000_00);
+    transfer(w, w.holdingIds[0]!, WORLD, 20_000_00, 'costs');
+    applyCommand(w, { c: 'setAutoPause', on: true });
+    return w;
+  },
+  /** Half of it is somebody else's, who does not agree with the player, has named no price and has not the money for one. */
+  groupQuarrel() {
+    const w = WORLDS.groupBlocked!(), { holding } = w.companies[w.holdingIds[0]!]!, otherId = holding!.buyout!.byId;
+    holding!.buyout = null;
+    transfer(w, otherId, WORLD, balance(w, otherId), 'living');
+    applyCommand(w, { c: 'setAutoPause', on: true });
+    return w;
+  },
   /** Half of it is somebody else's, who does not agree with the player, and has named a price. */
   groupBlocked() {
     const { w, player, owned } = manyOwned(4);

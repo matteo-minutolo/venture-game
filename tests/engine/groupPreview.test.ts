@@ -36,6 +36,7 @@ it('what it shows is what happens, and nothing moves by asking: 400 changes of a
       const h = pick(w.holdingIds, 1), what = u(i, 2), given = pick(companiesOf(w, me), 3), under = h === undefined ? undefined : pick(companiesOf(w, h), 4);
       const some = (id: Id | undefined, holder: Id) => (id === undefined ? 1 : Math.max(1, Math.floor((w.companies[id]!.shares[holder] ?? 0) * u(i, 5))));
       const cmd: ReshapeCommand = h === undefined || what < 0.15 ? { c: 'foundHolding', name: `Gruppo ${seed} ${i}`, capital: 200_000_00, shares: [[given, some(given, me)]], logo: null }
+        : what < 0.22 ? { c: 'foundHolding', name: `Sotto ${seed} ${i}`, capital: 200_000_00, shares: under === undefined ? [] : [[under, some(under, h)]], logo: null, under: h }
         : what < 0.5 ? { c: 'contribute', holdingId: h, companyId: given, shares: some(given, me), newShares: 0 }
           : what < 0.7 ? { c: 'handUp', holdingId: h, companyId: under ?? 0, shares: some(under, h) }
             : what < 0.8 ? { c: 'takeBranch', holdingId: h, subId: under ?? 0, shares: some(h, me) }

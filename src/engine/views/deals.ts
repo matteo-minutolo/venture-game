@@ -9,6 +9,7 @@ import type { Bid, Id, PlayerState, World } from '../types';
 import { companyOf } from '../util';
 import type { BidView, DealsView, RoundView } from '../viewTypes';
 import { heldFor, holderOf, listingView, offerView, roundView, stateOf, throughOf } from './common';
+import { saleTaxView } from './group';
 import { markViews } from './news';
 
 function bidView(w: World, obs: Id, state: PlayerState, b: Bid): BidView {
@@ -36,6 +37,7 @@ function bidView(w: World, obs: Id, state: PlayerState, b: Bid): BidView {
     cost: books.costBasis[company.id] ?? 0,
     lossCarry: books.lossCarry,
     taxRate: b.via === undefined ? w.pack.params.taxRate : saleRate(w, b.via, company.id),
+    ...(b.via !== undefined && { saleTax: saleTaxView(w, b.via, company.id) }),
     ...holding,
     sharesOutstanding: company.sharesOutstanding,
     pricePerShare: price,

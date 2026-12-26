@@ -115,7 +115,7 @@ function putBid(w: World, state: PlayerState, c: Company, buyerId: Id, shares: n
     id: newId(w), companyId: c.id, buyerId, ...(holder !== null && holder !== w.playerId && { via: holder }), shares, pricePerShare, openedDay: w.day, expiresDay: w.day + days,
   };
   state.bids[bid.id] = bid;
-  const data = { bidId: bid.id, buyerId, shares, pricePerShare };
+  const data = { bidId: bid.id, buyerId, shares, pricePerShare, ...(bid.via !== undefined && { viaName: companyOf(w, bid.via).name }) };
   addNews(w, { kind: 'bidReceived', companyId: c.id, personId: null, data }, true);
   return true;
 }
@@ -209,7 +209,7 @@ export function acceptBid(w: World, { id: player, state, holder, asks }: Actor, 
   const marks = said.flatMap((mark) => (isOfPerson(mark) ? [] : [{ ...mark, cents: Math.round(((mark.cents ?? 0) * shares) / bid.shares) }]));
   delete state.bids[bidId];
   sellPrivate(w, c.id, bid.buyerId, shares, bid.pricePerShare, holder);
-  const data = { side: 'sell', shares, pricePerShare: bid.pricePerShare };
+  const data = { side: 'sell', shares, pricePerShare: bid.pricePerShare, ...(holder !== player && { viaId: holder }) };
   addNews(w, { kind: 'playerTrade', companyId: c.id, personId: null, data }, true);
   attach(w, 'playerTrade', c.id, [...marks, ...said.filter(isOfPerson)]);
   count(w, 'price', marks.map(({ trait, way, cents }) => ({ trait, by: way === 'helped' ? cents : -cents })));

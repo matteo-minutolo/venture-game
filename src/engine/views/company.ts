@@ -20,7 +20,7 @@ import type { Company, Id, World } from '../types';
 import type { ActingView, CompanyView, PositionView } from '../viewTypes';
 import { acquirerOf, blockView, heldFor, holderOf, listingView, offerView, roundView, rowOf, stateOf, tradesLeftView } from './common';
 import { foundedView } from './founding';
-import { holdingView, ownersOf, viaOf } from './group';
+import { holdingView, ownersOf, saleTaxView, viaOf } from './group';
 import { mandateView, NO_MANDATE } from './mandate';
 import { agendaViews, asCarriedOut, askedViews, motionView, proposalsView } from './motions';
 import { companyNews, foundersOf } from './news';
@@ -97,7 +97,7 @@ export function actingView(w: World, obs: Id, companyId: Id, holdingId: Id): Act
   const c = w.companies[companyId], holding = w.companies[holdingId];
   if (c === undefined || holding === undefined || !isTheirs(w, obs, holdingId)) return null;
   const position = positionView(w, obs, c, holdingId);
-  return position && { via: viaOf(w, obs, holding), position, openRound: roundView(w, obs, c, holdingId), taxRate: saleRate(w, holdingId, companyId), block: mayOwn(w, holdingId, companyId) };
+  return position && { via: viaOf(w, obs, holding), position, openRound: roundView(w, obs, c, holdingId), taxRate: saleRate(w, holdingId, companyId), saleTax: saleTaxView(w, holdingId, companyId), block: mayOwn(w, holdingId, companyId) };
 }
 
 /** What keeps the player from trading its shares now: the post they have or have just left there, or that they know who is about to offer for it. */

@@ -836,6 +836,10 @@ export const it = {
     noAnswer: 'nessuna risposta',
     crashDetail: 'Errore: {error}',
     loadLast: 'Carica l’ultimo salvataggio',
+    /** Of one page, while the game goes on. */
+    brokenPage: 'Questa pagina non si apre: torna indietro',
+    brokenPageHelp: 'La partita va avanti e non si è perso niente. È un errore del gioco, non tuo.',
+    goBack: 'Torna indietro', goHome: 'Vai alla Panoramica',
   },
   format: {
     currency: '€',
@@ -1193,7 +1197,7 @@ export const it = {
     confirmSell: 'Confermi la vendita?',
     confirmSellText: 'Vendi {shares} di {company} in borsa, a {price} per azione.',
     proceeds: 'Incasso',
-    taxNote: 'L’imposta è il {rate} del guadagno, tolte le perdite passate non ancora usate.',
+    taxNote: 'L’imposta è {rate} del guadagno, tolte le perdite passate non ancora usate.',
     doneSell: 'Fatto: hai venduto {shares} per {total}.',
 
     seller: 'A chi',
@@ -1238,7 +1242,7 @@ export const it = {
     confirmListWhole: 'Si vendono soltanto tutte insieme, a un solo compratore.',
     askedTotal: 'Totale richiesto',
     stakeIfSold: 'La tua quota, a vendita fatta',
-    taxLaterNote: 'L’imposta è il {rate} del guadagno. Le perdite passate, o altre vendite nel frattempo, possono cambiarla.',
+    taxLaterNote: 'L’imposta è {rate} del guadagno. Le perdite passate, o altre vendite nel frattempo, possono cambiarla.',
     doneList: 'Fatto: hai messo in vendita {shares}.',
     openListing: 'In vendita dal {date}: {shares} a {price}, {total} in tutto.',
     withdrawListing: 'Togli queste azioni dalla vendita?',
@@ -1427,7 +1431,8 @@ export const it = {
       buyerShort: '{name} non ha più i soldi per tutte queste azioni. Prova con meno azioni.',
       notice: {
         one: 'Hai ricevuto un’offerta per le tue azioni di {company}.',
-        many: 'Hai ricevuto {n} offerte per le tue azioni.',
+        oneVia: 'È arrivata un’offerta per le azioni di {company} che sono di {holding}.',
+        many: 'Hai ricevuto {n} offerte per le tue azioni.', manyVia: 'Sono arrivate {n} offerte per azioni tue o delle tue holding.',
         open: 'Vedi l’offerta',
         openMany: 'Vedi le offerte',
       },
@@ -1490,6 +1495,8 @@ export const it = {
       decision: 'una decisione da prendere',
       round: { one: 'un aumento di capitale in {company}', many: '{n} aumenti di capitale' },
       bid: { one: 'un’offerta per le tue azioni di {company}', many: '{n} offerte per le tue azioni' },
+      /** The shares are of a holding of theirs. */
+      bidVia: { one: 'un’offerta per azioni di {company}', many: '{n} offerte per azioni tue o delle tue holding' },
       offer: { one: 'un’offerta di lavoro da {company}', many: '{n} offerte di lavoro' },
       life: { one: 'qualcosa nella tua vita', many: '{n} cose nella tua vita' },
       family: { one: 'una scelta in famiglia', many: '{n} scelte in famiglia' },
@@ -1902,6 +1909,8 @@ export const it = {
       inNews: 'Il tuo carattere è cambiato {traitWhy}: ora sei anche {trait}.',
     },
     bidReceived: 'Un investitore offre {price} per azione per {shares} di {company} che possiedi.',
+    /** The shares are of a holding of theirs. */
+    bidReceivedVia: 'Un investitore offre {price} per azione per {shares} di {company} che sono di {holding}.',
     cancelled: {
       offer: {
         refused:

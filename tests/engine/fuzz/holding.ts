@@ -28,9 +28,9 @@ export function moves(w: World, run: (cmd: Command) => void, u: (...key: number[
   const seller = pick(holdersOf(w, holdingId).filter((one) => one.holderId !== me && one.holderId !== PUBLIC), 924);
   const given = pick([...mine, ...owned], 909), under = pick(owned, 910);
   // As the screens do, on the terms of the day; and now and then on others.
-  const terms = (companyId: Id, shares: number, key: number) => (u(key) < 0.8 ? termsOf(w, holdingId, companyId, shares) : some(c.sharesOutstanding, key + 1));
+  const terms = (companyId: Id, shares: number, key: number, giverId: Id) => (u(key) < 0.8 ? termsOf(w, holdingId, companyId, shares, giverId) : some(c.sharesOutstanding, key + 1));
   const bring = given === undefined ? 0 : some(w.companies[given]!.sharesOutstanding / 2, 911);
-  if (given !== undefined) run({ c: 'contribute', holdingId, companyId: given, shares: bring, newShares: terms(given, bring, 955), ...via });
+  if (given !== undefined) run({ c: 'contribute', holdingId, companyId: given, shares: bring, newShares: terms(given, bring, 955, via.via ?? me), ...via });
   if (under !== undefined && u(913) < 0.3) run({ c: 'handUp', holdingId, companyId: under, shares: some(w.companies[under]!.shares[holdingId]!, 914) });
   if (under !== undefined && u(915) < 0.2) run({ c: 'takeBranch', holdingId, subId: under, shares: some(c.sharesOutstanding / 3, 916) });
   if (u(917) < 0.1) run({ c: 'mergeHoldings', fromId: holdingId, intoId: pick(theirs.length > 1 ? theirs : w.holdingIds, 918)! });
@@ -39,7 +39,7 @@ export function moves(w: World, run: (cmd: Command) => void, u: (...key: number[
   if (given !== undefined && seller !== undefined && u(951) < 0.3) {
     const asked = pick(holdersOf(w, given).filter((one) => one.holderId !== me && one.holderId !== PUBLIC), 957);
     const shares = some(asked?.shares ?? 100, 952);
-    if (w.companies[given] !== undefined && w.companies[holdingId] !== undefined) run({ c: 'askToJoin', holdingId, personId: asked?.holderId ?? seller.holderId, companyId: given, shares, newShares: terms(given, shares, 953) });
+    if (w.companies[given] !== undefined && w.companies[holdingId] !== undefined) run({ c: 'askToJoin', holdingId, personId: asked?.holderId ?? seller.holderId, companyId: given, shares, newShares: terms(given, shares, 953, asked?.holderId ?? seller.holderId) });
   }
   if (u(922) < 0.5) run({ c: 'answerBuyout', holdingId, how: u(923) < 0.5 ? 'buy' : 'sell' });
   // What may be done with any company, with one of these: its shares, its votes, its posts.

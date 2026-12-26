@@ -2,6 +2,7 @@
 import { POWERS } from '../../../src/engine/types';
 import type { PowerBlock } from '../../../src/engine/types';
 import type { CompanyView } from '../../../src/engine/viewTypes';
+import { governance } from '../helpers';
 import { COMPANY_FROM_INSIDE } from './company';
 
 type Mandate = NonNullable<CompanyView['mandate']>;
@@ -32,5 +33,9 @@ export const COMPANY_AS_FINANCE: CompanyView = {
   roundTerms: ROUND_TERMS, delegation: null,
 };
 
-/** Led by the player, and about to be overtaken: something is being done, and it does not look enough. */
-export const COMPANY_ANSWERING: CompanyView = { ...COMPANY_LED, challengeAnswer: { effort: 1, outlook: 'poor' } };
+const { finance, commercial } = governance().execs;
+/** Led by the player, and about to be overtaken: something is being done, and it does not look enough. Who works there does well. */
+export const COMPANY_ANSWERING: CompanyView = {
+  ...COMPANY_LED, challengeAnswer: { effort: 1, outlook: 'poor' },
+  governance: { ...COMPANY_LED.governance!, execs: { ...COMPANY_LED.governance!.execs, finance: { ...finance!, noCause: true }, commercial: { ...commercial!, noCause: true } } },
+};

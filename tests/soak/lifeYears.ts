@@ -16,6 +16,8 @@ export interface Sum {
   amount: Cents;
   /** What the player had at hand. */
   cash: Cents;
+  /** Somebody in need asks for it; not so what is put in something of theirs, as a film. */
+  asked: boolean;
   /** What the other has at hand, and that with their shares; null if it is about nobody. */
   theirCash: Cents | null;
   theirAll: Cents | null;
@@ -53,11 +55,11 @@ function allOf(w: World, id: Id): Cents {
 function sumsOf(w: World, card: LifeCard): Sum[] {
   const { options } = w.pack.lifeEvents.find(({ id }) => id === card.defId)!;
   const { personId } = card;
-  return options.flatMap((_, option) => {
+  return options.flatMap(({ always }, option) => {
     const money = moneyOf(w, card, option);
     if (money === null) return [];
     return [{
-      how: money.how, amount: money.amount, cash: card.cash,
+      how: money.how, amount: money.amount, cash: card.cash, asked: always.some((e) => (e.k === 'money' || e.k === 'loan') && e.asked === true),
       theirCash: personId === null ? null : balance(w, personId), theirAll: personId === null ? null : allOf(w, personId),
     }];
   });
@@ -169,11 +171,11 @@ export function tellOfSums(name: string, games: readonly LifeGame[]): { needless
       + ` (${euros(Math.min(...all.map(({ amount }) => amount)))} - ${euros(Math.max(...all.map(({ amount }) => amount)))}), of the cash of who gives ${(100 * middle(all.map(({ amount, cash }) => amount / Math.max(1, cash)))).toFixed(1)}%,`
       + ` more than ${100 * DEAR}% of it in ${percent(dear, all.length)}`);
     if (how === 'spend') continue;
-    const theirs = all.flatMap(({ amount, theirCash, theirAll }) => (theirCash === null || theirAll === null ? [] : [{ amount, theirCash, theirAll }]));
+    const theirs = all.flatMap(({ amount, asked, theirCash, theirAll }) => (!asked || theirCash === null || theirAll === null ? [] : [{ amount, theirCash, theirAll }]));
     const needless = theirs.filter(({ amount, theirCash }) => amount < NEEDLESS * theirCash).length;
     const hopeless = theirs.filter(({ amount, theirAll }) => amount > HOPELESS * theirAll).length;
     Object.assign(parts, { needless: needless / Math.max(1, theirs.length), hopeless: hopeless / Math.max(1, theirs.length), dear: dear / all.length });
-    console.log(`${name}, of who asks for a loan: at hand ${euros(middle(theirs.map(({ theirCash }) => theirCash)))}, all told ${euros(middle(theirs.map(({ theirAll }) => theirAll)))} (middle);`
+    console.log(`${name}, of who asks for a loan in need (${theirs.length}): at hand ${euros(middle(theirs.map(({ theirCash }) => theirCash)))}, all told ${euros(middle(theirs.map(({ theirAll }) => theirAll)))} (middle);`
       + ` the sum is less than ${100 * NEEDLESS}% of what they have at hand in ${percent(needless, theirs.length)}, more than all they have in ${percent(hopeless, theirs.length)}`);
   }
   const loans = games.flatMap((g) => g.loans);

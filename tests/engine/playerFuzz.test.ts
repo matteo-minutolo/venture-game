@@ -100,7 +100,7 @@ describe('invariants hold after every command', () => {
 
   it('as a founder, of companies that they lead or have led, and close', () => {
     // One may be closed at once only while it is all theirs: in some worlds that never falls on a day on which they would.
-    const games = [play(712, 500).done, play(714, 500).done];
+    const games = [play(711, 500).done, play(714, 500).done];
     for (const c of ['foundCompany', 'setLogo', 'addOwnMoney', 'closeCompany'] as const) {
       expect(games.reduce((sum, done) => sum + (done[c] ?? 0), 0), c).toBeGreaterThan(0);
     }

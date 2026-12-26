@@ -18,7 +18,7 @@ export function Feels({ person, relation }: { person: LifePerson & { id: Id }; r
       {opinion !== null && (
         <section className="family-part" data-testid="family-feels">
           <h3>{t.thinks}</h3>
-          <p className="family-words">{moodText(moodOf(opinion.value), relation)}.</p>
+          <p className="family-words">{moodText(opinion.value, moodOf(opinion.value), relation)}.</p>
           <p className="family-feels"><span className="num">{signed(opinion.value)}</span> <OpinionBar value={opinion.value} /> <Link to="person" params={{ personId: person.id }}>{t.reasons}</Link></p>
         </section>
       )}

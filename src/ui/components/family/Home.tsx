@@ -25,6 +25,8 @@ import { Wish } from './Wish';
 
 /** Who, or what, is looked at: somebody by their id, meeting people, a child to come. */
 type Chosen = Id | 'meet' | 'wish';
+/** Before this nobody asks what a child thinks of them. */
+const SPEAKS_FROM = 4;
 interface Frame { key: Chosen; name: string; what: string; age: number; asks: boolean; isAway?: boolean }
 
 function Costs({ costs }: { costs: FamilyView['costs'] }) {
@@ -69,7 +71,7 @@ function Waiting({ asks, ill, onSee }: { asks: FamilyAskView[]; ill: FamilyView[
 }
 
 export function Home({ family, me }: { family: FamilyView; me: CharacterView }) {
-  const { courtship, spouse, children, asks, health, costs, greatDays } = family;
+  const { courtship, spouse, children, asks, health, costs, incomeM, greatDays } = family;
   const partner = spouse ?? courtship;
   const waits = (id: Id) => asks.some(({ person }) => person.id === id);
   const frames: Frame[] = [
@@ -133,7 +135,7 @@ export function Home({ family, me }: { family: FamilyView; me: CharacterView }) 
         </>,
         <>
           <Child key={child.person.id} child={child} asks={asks} say={say} />
-          <Feels key={`feels ${child.person.id}`} person={child.person} relation="child" />
+          {child.age >= SPEAKS_FROM && <Feels key={`feels ${child.person.id}`} person={child.person} relation="child" />}
         </>,
       );
     }
@@ -161,10 +163,13 @@ export function Home({ family, me }: { family: FamilyView; me: CharacterView }) 
           {more.map(({ key, label }) => <button key={key} {...tab(key)} className="family-add">{label}</button>)}
         </div>
       </div>
-        <p className="family-spent">
-          <span className="quiet">{t.costs.title}</span>
-          <span className={me.salaryM < costs.total ? 'num loss' : 'num'}>{fill(t.costs.incomes, { income: fmtExactMoney(me.salaryM), costs: fmtExactMoney(costs.total) })}</span>
-        </p>
+        <div className="family-spent" data-testid="family-money">
+          <dl className="num">
+            <div><dt>{t.costs.comesIn}</dt><dd>{fmtExactMoney(incomeM)}</dd></div>
+            <div><dt>{t.costs.goesOut}</dt><dd className={incomeM < costs.total ? 'loss' : undefined}>{fmtExactMoney(costs.total)}</dd></div>
+          </dl>
+          <p className="quiet">{t.costs.lead}</p>
+        </div>
       </div>
       <div className="family-panel" role="tabpanel" id={`${id}-panel`} aria-labelledby={`${id}-${chosen}`}>
         {said !== null && <Said text={said} />}

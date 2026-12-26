@@ -86,6 +86,13 @@ test('two who love each other marry, and part: before each it is said what it ta
   await page.getByRole('button', { name: 'Chiedi a Elio di sposarvi' }).click();
   await expect(page.getByRole('dialog')).toContainText('Costo della festa');
   await confirm(page);
+  // The day has a card of its own, with both of them.
+  const day = page.getByTestId('great-day');
+  await expect(day.getByRole('heading')).toHaveText('Tu e Elio vi siete sposati.');
+  await expect(day.locator('.portrait-page')).toHaveCount(2);
+  await expect(day).toBeInViewport({ ratio: 1 });
+  await day.getByRole('button', { name: 'Chiudi' }).click();
+  await expect(day).toHaveCount(0);
   await expect(tab(page, /^Elio/)).toContainText('Tuo marito');
   await expect(page.getByTestId('family-happened')).toContainText('Tu e Elio Neri vi siete sposati.');
   // Now a child may be born to the two.
@@ -93,9 +100,11 @@ test('two who love each other marry, and part: before each it is said what it ta
   await page.getByRole('button', { name: 'Provate ad avere un figlio' }).click();
   await confirm(page);
   await expect(page.getByTestId('family-wish')).toContainText('vorreste un figlio');
+  await expect(page.locator('.family-hope')).toHaveText('Dal 1 gen 2027 sperate in un figlio.');
   await tab(page, /^Elio/).click();
   await page.getByRole('button', { name: 'Separarsi' }).click();
   await expect(page.getByRole('dialog')).toContainText('mai più della metà di quello che hai');
+  await expect(page.getByRole('dialog')).toContainText(/Quello che Elio pensa di te\s*scende di \d+ punti/);
   await page.getByRole('dialog').getByRole('button', { name: 'Separarsi' }).click();
   await expect(tab(page, /^Conoscere qualcuno/)).toBeVisible();
   await expect(tab(page, /^Elio/)).toHaveCount(0);
@@ -116,6 +125,34 @@ test('time stops for the choice of a school, and the notice leads home', async (
   await expect(tab(page, /^Nina/)).toHaveAttribute('aria-selected', 'true');
   await expect(page.getByTestId('family-school')).toContainText('Se non scegli, resta alla scuola di oggi.');
 });
+
+for (const size of [{ width: 1280, height: 720 }, { width: 1920, height: 1080 }]) {
+  test(`the days that one remembers are told large, and what was lived with a child stays, at ${size.width} by ${size.height}`, async ({ page }) => {
+    const errors = watchErrors(page);
+    await page.setViewportSize(size);
+    await openWorld(page, 'lifeGreatDays');
+    await go(page, /^Famiglia/);
+    const days = page.getByTestId('great-day');
+    await expect(days.getByRole('heading')).toHaveText(['È morta tua madre, Maria.', 'Tuo figlio Vito si è sposato.', 'È nata Zoe, tua figlia.']);
+    await expect(days.first()).toBeInViewport({ ratio: 1 });
+    await expect(days.first().locator('.portrait-dead .face:not(.waiting)')).toHaveCount(1, { timeout: 60_000 });
+    for (let left = 3; left > 0; left--) {
+      await days.first().getByRole('button', { name: 'Chiudi' }).click();
+      await expect(days).toHaveCount(left - 1);
+    }
+    // Who has grown and left stands apart, with who they have married.
+    await expect(tab(page, /^Vito/)).toContainText('Con Vera');
+    await tab(page, /^Nina/).click();
+    await expect(page.getByTestId('family-feels')).toContainText('Ti vuole bene');
+    await expect(page.getByTestId('moments').getByRole('listitem')).toHaveCount(3);
+    await page.getByRole('link', { name: 'Leggi perché' }).click();
+    await expect(page.getByTestId('person-opinion')).toBeVisible();
+    await expect(page.getByTestId('person-moments')).toContainText('Una bicicletta senza rotelle');
+    await page.getByRole('link', { name: 'La tua scheda' }).or(page.getByTestId('person-relatives').getByRole('link', { name: 'Anna Bruni' })).first().click();
+    await expect(page.getByTestId('person-story')).toContainText('Muore tua madre, Maria Bruni, a 63 anni');
+    expect(errors).toEqual([]);
+  });
+}
 
 /** Saves of before families, with and without a character. */
 for (const [file, hasCharacter] of [['v1-eaf46b6', false], ['v8-f96b31a', false], ['v10-3590ae1', false], ['v11-5f1c9a2', true], ['v12-6e023b1', true]] as const) {

@@ -129,7 +129,7 @@ export function OpinionPanel({ person }: { person: PersonView }) {
             <strong className={`num opinion-value opinion-${sideOf(value)}`} title={t.scale}>{signed(value)}</strong>
             <div>
               <p className="opinion-word">
-                {moodText(moodOf(value), person.relation)}
+                {moodText(value, moodOf(value), person.relation)}
                 {tie !== null && <span className={`life-tie tie-${tie.tie}`}>{tieWord(tie.tie, sex)} <span className="quiet num">{fill(t.since, { date: fmtDate(tie.sinceIso) })}</span></span>}
               </p>
               <OpinionBar value={value} />

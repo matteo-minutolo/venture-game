@@ -96,6 +96,10 @@ describe('the card of a person', () => {
     for (const id of ['person-fame', 'person-wealth', 'person-roles', 'person-owns', 'person-opinion']) expect(screen.queryByTestId(id), id).toBeNull();
     expect(document.body.textContent).toContain('meno di un anno');
     cleanup();
+    // What a child thinks has its reasons on their card, as anybody's.
+    show(personView({ id: 801, age: 9, relation: 'child', abilities: [], opinion: { value: -10, tie: null, teaches: null, reasons: [{ kind: 'kin', value: 15, dateIso: null, companyName: null, cardId: null }] } as unknown as PersonView['opinion'] }));
+    expect(screen.getByTestId('person-opinion').textContent).toContain('Ti vuole bene, ma fra voi c’è un po’ di distanza');
+    cleanup();
     show(personView({ age: 62, relation: 'parent', opinion: null }));
     expect(screen.queryByTestId('person-opinion')).toBeNull();
     expect(screen.getByTestId('person-roles')).toBeTruthy();

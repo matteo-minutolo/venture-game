@@ -214,7 +214,7 @@ export function PersonCard({ person, reach = 'world', note, children }: Props) {
         </div>
         <div>
           {/* Of a relative who has yet to give the player a reason to think anything nothing is said: they were never strangers. */}
-          {!isChild(person) && (person.relation === undefined || person.opinion !== null) && <OpinionPanel person={person} />}
+          {(person.opinion !== null || (!isChild(person) && person.relation === undefined)) && <OpinionPanel person={person} />}
           {person.moments.length > 0 && <Panel title={moments.title} testId="person-moments"><MomentList person={{ firstName: person.name.split(' ')[0]!, lastName: person.name.split(' ').slice(1).join(' '), sex: sex ?? 'm' }} moments={person.moments} /></Panel>}
           <Relatives person={person} />
           {alive && (isPlayer || person.realName !== 'whole') && <TraitsPanel person={person} reach={reach} />}

@@ -236,7 +236,7 @@ describe('the home', () => {
     FakeWorker.answers.person = personView({ id: NINA.id, opinion: { value, tie, reasons } as never, moments: [lived(2034, 'disegnoSulMuro', 0, true), lived(2036, 'primaBicicletta', 1, false)] });
     await play();
     await click(tab(/^Nina/));
-    expect(screen.getByTestId('family-feels').textContent).toContain('Ti vuole bene, ma fra voi c’è un po’ di distanza.');
+    expect(screen.getByTestId('family-feels').textContent).toContain('Ti vuole bene.');
     expect(screen.getByTestId('family-feels').textContent).toContain('+15');
     const moments = within(screen.getByTestId('moments')).getAllByRole('listitem').map((li) => li.textContent);
     expect(moments).toHaveLength(2);

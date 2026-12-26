@@ -7,7 +7,7 @@ I numeri stanno in `src/datapacks/fittizio-it/founder.json`. Come si rifanno le 
 - **Fondare un'azienda è rischioso, e chi sei conta molto.** Dopo cinque anni è ancora viva l'azienda di uno sconosciuto con pochi soldi una volta su dieci o meno, quella di una persona famosa tre volte su quattro.
 - **Chi è famoso può arrivare molto in alto**: di solito 20 – 33 volte la partenza dopo cinque anni. Sono quasi tutti sulla carta: in mano ha meno di quello con cui è partito.
 - **Nessun trucco provato fa fortuna.** Da idee che non crescono si riprende al massimo 1,46 volte quello che ci si è messo; il limite è 1,5. Un trucco passa di poco un altro limite, con gli stipendi di aziende altrui.
-- **Prova finale: 148 prove su 155.** Tre dei sette controlli mancati sono fuori di più del 20%. Uno di questi è un errore della prova, non del gioco. Sono spiegati per primi qui sotto.
+- **Prova finale: 148 prove su 155.** Tre delle sette mancate sono fuori di più del 20%. Una di queste è un errore della prova, non del gioco. Sono spiegate in «Che cosa resta fuori dai limiti».
 
 ## Che cosa abbiamo cambiato
 
@@ -25,7 +25,7 @@ Cinque giri di prove, con più varianti fianco a fianco, sui mondi 1 – 30.
 | Parte più grande che un aumento vende | 30% | 20% | dopo due anni l'azienda resta quasi sempre tua |
 | Mesi di soldi sotto i quali gli investitori ascoltano | 6 | 9 | c'è il tempo di votare e raccogliere |
 
-**Un'idea migliore costa sempre di più.** Avevamo provato a far vendere fino al 25% dell'azienda alle idee più belle. Teneva bassi i guadagni di chi è famoso, ma dava più azioni a chi investe in un'idea migliore: il contrario di quello che avevi chiesto. L'abbiamo tolto, e una prova controlla che non succeda più.
+**Un'idea migliore costa sempre di più.** Avevamo provato a far vendere fino al 25% dell'azienda alle idee più belle. Teneva bassi i guadagni di chi è famoso, ma dava più azioni a chi investe in un'idea migliore: il contrario di quello che deve succedere. L'abbiamo tolto: ora il massimo è uguale per tutte, e una prova controlla che nessun aumento lo superi.
 
 ## Che fine fanno le aziende fondate
 
@@ -40,7 +40,7 @@ Dopo cinque anni. «Viva» vuol dire ancora aperta, o venduta guadagnandoci. Due
 
 Ogni casella sono 30 partite; 20 quelle della seconda riga nella prova finale. Con così poche partite, tre o quattro aziende in più o in meno sono caso.
 
-- **Sotto l'obiettivo**: lo sconosciuto con il minimo nella prova finale, e quello con la partenza media che lascia fare.
+- **Sotto l'obiettivo**: lo sconosciuto con il minimo, in tre misure su quattro, e quello con la partenza media che lascia fare.
 - **Sopra**: chi è famoso, in entrambi i modi. L'abbiamo accettato, perché abbassarlo toglieva le poche possibilità agli sconosciuti.
 - **Seguire l'azienda aiuta molto chi è sconosciuto e ci mette tanto.** Per chi è capace o famoso non si vede una differenza chiara.
 
@@ -128,8 +128,8 @@ Sono i controlli mancati nella prova finale.
 | Proporre di chiudere un'azienda appena comprata: quante proposte | non misurato | almeno 5 | errore della prova |
 
 - **Il primo guadagna poco**, e i suoi limiti di guadagno reggono. Ma ci è riuscito meno volte di quanto volevamo, quindi la prova dice meno. Nei mondi 1 – 30 erano 78.
-- **Il secondo non fa guadagnare**: dopo cinque anni ha in mano al massimo 0,63 volte la partenza. L'idea tenuta però è un po' migliore. Nei mondi 1 – 20 era 0,048, appena dentro. Quanto sia caso non l'abbiamo ancora misurato.
-- **Il terzo non dice niente sul gioco.** Nelle prove a mano sui mondi 1 – 6 le proposte erano 22, tutte respinte: gli altri soci dicono di no finché l'azienda vale più della sua cassa.
+- **Il secondo non fa guadagnare**: dopo cinque anni ha in mano al massimo 0,63 volte la partenza. L'idea tenuta però è un po' migliore. Nei mondi 1 – 20 era 0,048, appena dentro. Una stima su otto mondi dice che il caso sposta questa misura di circa 0,03: un vantaggio c'è, ma che superi davvero 0,05 non si può dire.
+- **Il terzo non dice niente sul gioco.** Corretta la prova e rigiocata sui mondi 1 – 10, le proposte sono 42 e nessuna passa. Gli altri soci dicono di no finché l'azienda vale più della sua cassa.
 
 ### Di meno del 20%
 

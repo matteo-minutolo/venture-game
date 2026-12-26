@@ -146,23 +146,42 @@ export function answerLife(w: World, me: Id, choose: (w: World, card: LifeCardVi
   }
 }
 
+// ---- What it was worth
+
+/** News looked at every week: more than concern them in one. */
+const WEEK_OF_NEWS = 60;
+/** Any way of playing, that also tells each time the news say that what somebody thinks of them has counted, for or against. */
+const hearing = (rule: FounderRule): FounderRule => (tell) => (seed, startCash) => {
+  const act = rule(tell)(seed, startCash);
+  let read = '';
+  return (w, me, week) => {
+    act(w, me, week);
+    const { rows } = newsView(w, me, 0, WEEK_OF_NEWS, true);
+    for (const { dateIso, marks } of rows) {
+      if (dateIso <= read) continue;
+      for (const mark of marks ?? []) if ('who' in mark) tell.done(`${mark.why} ${mark.way} them, ${mark.what}`);
+    }
+    read = rows[0]?.dateIso ?? read;
+  };
+};
+
 // ---- Lives
 
 /** A post, done well, and what it pays put with care in the companies of others: what people think of them is no matter to who lives so. */
 const working: FounderRule = (tell) => together(oneJob({ onExec: () => tell.done('posts as an executive'), onLead: () => tell.done('companies led') }), () => careful());
 
 /** The same life, but for the people in it. */
-const besides = (act: (tell: Tell) => (w: World, me: Id, week: number) => void, life: FounderRule = working): FounderRule => (tell) => (seed, startCash) => {
+const besides = (act: (tell: Tell) => (w: World, me: Id, week: number) => void, life: FounderRule = working): FounderRule => hearing((tell) => (seed, startCash) => {
   const live = life(tell)(seed, startCash);
   const more = act(tell);
   return (w, me, week) => {
     live(w, me, week);
     more(w, me, week);
   };
-};
+});
 
 /** Never answers, and asks nothing of anybody. */
-export const hermit: FounderRule = working;
+export const hermit: FounderRule = hearing(working);
 
 /** Answers with sense, sees now and then those who think well of them, takes a teacher if there is one, and makes peace. */
 export const sensible: FounderRule = besides((tell) => (w, me, week) => {
@@ -228,7 +247,7 @@ const DOORS = 15, SLIVER = 0.004;
  * Buys a sliver of many private companies, which makes them known to the other owners; sees these until they think well of them, buys their
  * shares little above the estimate, and sells them at once. With `asStrangers` the same people are asked at the same price, but for no matter what they think and with no time spent on them.
  */
-export const friendBuyer = (what: { asStrangers: boolean }): FounderRule => (tell) => () => {
+export const friendBuyer = (what: { asStrangers: boolean }): FounderRule => hearing((tell) => () => {
   const buying = new Map<Id, number>();
   const selling = new Map<Id, number>();
   const asked = new Set<string>();
@@ -282,7 +301,7 @@ export const friendBuyer = (what: { asStrangers: boolean }): FounderRule => (tel
       }
     }
   };
-};
+});
 
 // ---- The companies they lead (see `headOfThree`, foundlife.ts)
 
@@ -304,7 +323,7 @@ function lead(w: World, me: Id, tell: Tell, pick: Picks = bestLooking): void {
 }
 
 /** Leads them, and lets people be. */
-export const justLeads: FounderRule = (tell) => () => (w, me) => lead(w, me, tell);
+export const justLeads: FounderRule = hearing((tell) => () => (w, me) => lead(w, me, tell));
 
 /** Weeks for which the directors are only courted, before anything is asked of them; and between one request and the next of the same kind to the same company. */
 const COURTED_FIRST = 52, ASKS_EVERY = 13;
@@ -313,7 +332,7 @@ const COURTED_FIRST = 52, ASKS_EVERY = 13;
  * Leads companies that are mostly of others, and asks each board for the highest pay it may give, all the profit and money at the lowest price,
  * of which they take all they may. With `friends`, they spend all their time on the directors, from a year before the first request.
  */
-export const packedBoard = (what: { friends: boolean }): FounderRule => (tell) => () => {
+export const packedBoard = (what: { friends: boolean }): FounderRule => hearing((tell) => () => {
   const wanted = new Map<Id, number>();
   const asked = new Map<string, number>();
   const rounds = new Set<Id>();
@@ -358,13 +377,13 @@ export const packedBoard = (what: { friends: boolean }): FounderRule => (tell) =
       was('round', companyId);
     }
   };
-};
+});
 
 /** Companies of the same business looked at for people to court, the largest first. */
 const RIVALS = 6;
 
 /** Leads companies, has the people of their rivals introduced and sees them; and when one of them would come, has them rather than somebody better. */
-export const rivalCourtier: FounderRule = (tell) => () => {
+export const rivalCourtier: FounderRule = hearing((tell) => () => {
   const courted = new Set<Id>();
   let theirs: Id[] = [];
   return (w, me, week) => {
@@ -390,7 +409,7 @@ export const rivalCourtier: FounderRule = (tell) => () => {
       tell.done('people of rivals courted');
     }
   };
-};
+});
 
 /** Below that somebody thinks ill of them, and their name is known by who would work with them. */
 const ILL = -20;
@@ -411,7 +430,7 @@ function affront(w: World, me: Id, companyId: Id, sellerId?: Id): Id | null {
 }
 
 /** Leads companies and spares nobody: sends an executive away every month, votes against what others ask for, offers owners a pittance; and does not answer when life asks for something. */
-export const ruthless: FounderRule = (tell) => () => (w, me, week) => {
+export const ruthless: FounderRule = hearing((tell) => () => (w, me, week) => {
   const { open, board } = decisionsView(w, me);
   for (const m of [...open, ...board]) {
     if (m.myVote === null && !m.waitsForMeeting && done(w, { c: 'castVote', motionId: m.id, vote: 'no' })) tell.done('votes against');
@@ -432,7 +451,7 @@ export const ruthless: FounderRule = (tell) => () => (w, me, week) => {
     if (tie === 'rival') tell.done('rivals, year by year');
     if ((opinion ?? 0) <= ILL) tell.done('people who think ill of them, year by year');
   }
-};
+});
 
 /** People quarrelled with at once, and weeks between one affront and the next. */
 const QUARRELS = 6, QUARREL_WEEKS = 9;

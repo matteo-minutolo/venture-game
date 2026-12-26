@@ -17,7 +17,7 @@ export const HOLDINGS_FOR_OLD_GAMES = {
   tax: { dividend: 0.012, sale: 0.012, leastPart: 0.1, leastDays: 365 },
   boardPart: 0.2,
   listing: { years: 3, companies: 2, least: 10000000000, float: 0.25, inLine: 2, yearsApart: 2 },
-  buyout: { answerDays: 30, everyDays: 365 },
+  buyout: { answerDays: 30, everyDays: 90 },
 };
 
 /** What `holdingEvents.json` held then: the life cards about a group, which go after all the others. */

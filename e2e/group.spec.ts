@@ -1,7 +1,7 @@
 /** The group of the player: the first holding is founded, thirty companies on five levels are read in one window and walked with the arrows, and nothing is changed before it is seen what changes. */
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
-import { openWorld, watchErrors } from './helpers';
+import { openWorld, runTill, watchErrors } from './helpers';
 
 const go = (page: Page, name: RegExp) => page.getByRole('navigation').getByRole('link', { name }).click();
 const dialog = (page: Page) => page.getByRole('dialog');
@@ -178,5 +178,41 @@ test('whoever is invited in changes the holding, and that is said first', async 
   await confirm(page);
   await expect(page.getByTestId('done-notice')).toContainText('il gruppo è cambiato');
   await expect(page.locator('.figures .fact', { hasText: 'La tua parte' }).locator('dd')).toContainText(new RegExp(`^${after.slice(0, 1)}\\d,\\d%`));
+  expect(errors).toEqual([]);
+});
+
+test('a holding with little money stops time before it has to sell, and says what can be done', async ({ page }) => {
+  const errors = watchErrors(page);
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await openWorld(page, 'groupShort');
+  await runTill(page, () => page.getByTestId('work-notice').isVisible());
+  await expect(page.getByTestId('work-notice')).toContainText(/Bruni Holding ha soldi per meno di sei mesi\. Se non ne arrivano altri, il .* dovrà vendere/);
+  await expect(page.getByTestId('work-notice')).toContainText('Il tempo è in pausa.');
+  await page.getByTestId('work-notice').getByRole('link').first().click();
+  const short = page.getByTestId('holding-short');
+  await expect(short).toContainText('Che cosa puoi fare');
+  await short.getByRole('button', { name: 'Metti altri soldi tuoi' }).click();
+  await short.getByLabel('Totale').fill('100.000');
+  await short.getByRole('button', { name: 'Metti altri soldi tuoi' }).last().click();
+  await confirm(page);
+  await expect(short).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
+test('a price named to a partner is answered, in large, and time stands still', async ({ page }) => {
+  const errors = watchErrors(page);
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await openWorld(page, 'groupQuarrel');
+  await toHolding(page);
+  await page.getByRole('button', { name: /^Fai un prezzo/ }).click();
+  await dialog(page).getByLabel('Prezzo di un’azione').fill('9');
+  await confirm(page);
+  await expect(page.getByTestId('holding-blocked')).toContainText('risponde: compra le tue quote, ti vende le sue, oppure dice di no');
+  await go(page, /^Mercato/);
+  await runTill(page, () => page.getByTestId('buyout-notice').isVisible());
+  await expect(page.getByTestId('buyout-notice')).toContainText('Il tempo è in pausa.');
+  await expect(page.getByTestId('buyout-notice')).toContainText('Non ha i soldi per comprare, e il prezzo è troppo basso per vendere.');
+  await page.getByTestId('buyout-notice').getByRole('link', { name: 'Vedi la holding' }).click();
+  await expect(page.getByTestId('change-group')).toContainText('dopo tre mesi se ne può fare un altro');
   expect(errors).toEqual([]);
 });

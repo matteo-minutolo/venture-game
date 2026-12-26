@@ -209,7 +209,7 @@ export function acceptBid(w: World, { id: player, state, holder, asks }: Actor, 
   const marks = said.flatMap((mark) => (isOfPerson(mark) ? [] : [{ ...mark, cents: Math.round(((mark.cents ?? 0) * shares) / bid.shares) }]));
   delete state.bids[bidId];
   sellPrivate(w, c.id, bid.buyerId, shares, bid.pricePerShare, holder);
-  const data = { side: 'sell', shares, pricePerShare: bid.pricePerShare };
+  const data = { side: 'sell', shares, pricePerShare: bid.pricePerShare, ...(holder !== player && { viaId: holder }) };
   addNews(w, { kind: 'playerTrade', companyId: c.id, personId: null, data }, true);
   attach(w, 'playerTrade', c.id, [...marks, ...said.filter(isOfPerson)]);
   count(w, 'price', marks.map(({ trait, way, cents }) => ({ trait, by: way === 'helped' ? cents : -cents })));

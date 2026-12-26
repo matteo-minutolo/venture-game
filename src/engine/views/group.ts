@@ -16,9 +16,11 @@ import { accessOf, estimate, eyesOn, isInside, throughEstimate, worthEstimate } 
 import { isInHand, relativesOf } from '../kin';
 import { balance } from '../ledger';
 import { dividendOf, payDividend } from '../lifecycle';
-import { askingBlock, mayList } from '../partners';
+import { powerBlock } from '../mandate';
+import { askingBlock, mayList, sellsFrom } from '../partners';
 import { mayHandOver } from '../playerBooks';
 import { sharesForSale } from '../pending';
+import { holdingRedOf, isPlayersHolding } from '../red';
 import { chargeBlock, giveBlock, isAllTheirs, leastCapital } from '../reshape';
 import { asksFrom } from '../through';
 import { HOLDING_DEEDS } from '../types';
@@ -160,6 +162,13 @@ function deedBlock(w: World, obs: Id, c: Company & { holding: Holding }, deed: H
   }
 }
 
+function redHolding(w: World, obs: Id, c: Company): HoldingView['red'] {
+  const red = obs === w.playerId && isPlayersHolding(w, c) ? holdingRedOf(w, c) : null;
+  if (red === null) return null;
+  const { day, ...rest } = red, payers = companiesOf(w, c.id).filter((id) => powerBlock(w, obs, id, 'dividend') === null);
+  return { ...rest, dayIso: isoFromDay(day), dividendFrom: payers.map((companyId) => ({ companyId, name: companyOf(w, companyId).name })) };
+}
+
 /** What would change for the player on the day the holding were listed (`executeIpo`). */
 function ifListedView(w: World, obs: Id, c: Company): HoldingView['ifListed'] {
   const { float } = w.pack.params.holding.listing, before = moneyPart(w, obs, c.id);
@@ -190,6 +199,7 @@ export function holdingView(w: World, obs: Id, c: Company): HoldingView | null {
       sharesBy: c.shares[buyout.byId] ?? 0, sharesTo: c.shares[buyout.toId] ?? 0,
     },
     addMoney: (c.shares[obs] ?? 0) > 0 && obs === w.playerId ? addMoneyTerms(w, obs, c) : null,
+    red: redHolding(w, obs, c), sellsFrom: sellsFrom(w, c),
     over: Object.keys(c.shares).map(Number).filter(isHoldingId).map((holdingId) => ({ holdingId, name: companyOf(w, holdingId).name })),
     mergeWith: holdingsById(w).filter(({ id }) => id !== c.id && chargeBlock(w, obs, id) === null && !ownsPartOf(w, id, c.id) && !ownsPartOf(w, c.id, id)).map(({ id, name }) => ({ holdingId: id, name })),
     ifListed: c.listed ? null : ifListedView(w, obs, c),

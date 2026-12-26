@@ -1,5 +1,6 @@
 import { Fragment } from 'react';
 import type { ReactNode } from 'react';
+import { isoFromDay } from '../../engine/calendar';
 import type { JobOffer, LeaveHow, LostWhy, MotionKind, NotOpened, RoundOver, PurchaseEnd, PurchaseWhy, Round } from '../../engine/types';
 import type { SectorPhase } from '../../engine/types';
 import type { GainWhy } from '../../engine/traits';
@@ -21,12 +22,19 @@ import { Link } from './Link';
 import { HolderName, HolderNames, PersonLink } from './PersonLink';
 import { roleInText } from './RoleList';
 import { TraitHint, TraitSaid } from './person/TraitSaid';
-import { cashText, failedText, lostText, purchaseText, purchaseWhy } from '../workWords';
+import { cashText, failedText, holdingCashText, lostText, purchaseText, purchaseWhy } from '../workWords';
 
 /** The amount that sums up the event, if it is known. */
 function amountOf({ kind, data }: NewsView): string | null {
   const amount = kind === 'acquired' ? data.price : (data.raised ?? data.targetAmount ?? data.total ?? data.amount);
   return typeof amount === 'number' && amount > 0 ? fmtMoney(amount) : null;
+}
+
+/** A price between two who have a holding together: named, or what has come of it. */
+function buyoutText({ how, mine }: NewsView['data']): string | undefined {
+  const h = holdingTold;
+  if (how === 'named' || how === 'asked') return h[how];
+  return how === 'late' && mine !== 1 ? h.buyout.lateYours : Object.hasOwn(h.buyout, String(how)) ? h.buyout[how as keyof typeof h.buyout] : undefined;
 }
 
 /** What happens to a holding, where it is known. */
@@ -39,7 +47,7 @@ function holdingTemplateOf({ kind, data }: NewsView): string | undefined {
       return text === undefined || (text.includes('{to}') && data.toName === undefined) || (text.includes('{from}') && data.fromName === undefined) ? undefined : text;
     }
     case 'holdingBlocked': return data.on === 0 ? h.unblocked : h.blocked;
-    case 'buyoutNamed': return data.otherName === undefined || data.pricePerShare === undefined ? undefined : data.how === 'named' ? h.named : h.asked;
+    case 'buyoutNamed': return data.otherName === undefined || data.pricePerShare === undefined ? undefined : buyoutText(data);
     case 'holdingDividend': return data.net === undefined || data.fromName === undefined ? undefined : h.paid;
     default: return undefined;
   }
@@ -70,6 +78,7 @@ function ownTemplateOf({ kind, data }: NewsView): string | undefined {
   if (kind === 'liquidated' && data.alone === 1) return it.news.closedByYou;
   // Not even opened, after it had been decided: nobody has been asked.
   if (kind === 'roundFailed' && data.why !== undefined) return it.news.notOpened[data.why as NotOpened];
+  if (kind === 'shortOfCash' && data.holding !== undefined) return holdingCashText({ how: data.holding as 'sells' | 'fails', dayIso: isoFromDay(Number(data.until)), isBelow: data.belowZero === 1 });
   if (kind === 'shortOfCash' && data.belowZero === 1) return founding.shortOfCash.red;
   if (kind === 'shortOfCash') {
     const [founder, yourVote, nobody] = [data.founder, data.yourVote, data.nobody].map((is) => (is === 1 ? true as const : undefined));

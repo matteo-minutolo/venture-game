@@ -2478,6 +2478,19 @@ a.bell {
   box-shadow: 0 10px 28px rgb(0 0 0 / 45%);
 }
 
+.notice-large {
+  padding: 18px 22px;
+  border-left-width: 5px;
+  font-size: 17px;
+  line-height: 1.45;
+}
+
+.notice-large strong {
+  display: block;
+  margin-bottom: 4px;
+  font: 20px/1.3 var(--serif);
+}
+
 .notice .control {
   border-color: var(--brass);
   text-decoration: none;

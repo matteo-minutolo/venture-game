@@ -51,8 +51,14 @@ const measureOf = (w: World, c: Company): Cents => Math.max(publicWorth(w, c), 0
 /** The new shares of the holding for something worth that: at the same measure for both sides, rounded down. */
 const newSharesFor = (w: World, c: Company, worth: Cents): number => mulDiv(worth, c.sharesOutstanding, measureOf(w, c)).quotient;
 
-/** How many new shares of the holding whoever brings in so many of that company would be given today: the terms to be sent with the command. */
-export const termsOf = (w: World, holdingId: Id, companyId: Id, shares: number): number => newSharesFor(w, companyOf(w, holdingId), worthOf(w, companyOf(w, companyId), shares));
+/**
+ * How many new shares of the holding who brings in so many of that company would be given today: the terms to be sent with the command. For who has all of it already it is the
+ * same how many they are: no more than there were, or one with little in it would end up with hundreds of millions of shares, each worth a cent or two.
+ */
+export function termsOf(w: World, holdingId: Id, companyId: Id, shares: number, giverId: Id): number {
+  const into = companyOf(w, holdingId), fair = newSharesFor(w, into, worthOf(w, companyOf(w, companyId), shares));
+  return into.shares[giverId] === into.sharesOutstanding ? Math.min(fair, into.sharesOutstanding) : fair;
+}
 
 /** The least cash to found a holding with, with so many companies under it: what it costs in its first year, or it would be below zero before anybody had paid it anything. */
 export function leastCapital(w: World, companies: number): Cents {
@@ -155,7 +161,7 @@ const contribute: Way = {
       // Nor is what others have brought to the one that gives lost in the debts of the one that has it.
       ?? (owesMore(w, into) && isHoldingId(fromId) && isWithOthers(w, fromId, fromId) ? 'insufficientCash' : null);
     if (block !== null) return no(block);
-    const newShares = termsOf(w, otherId, companyId, shares);
+    const newShares = termsOf(w, otherId, companyId, shares, fromId);
     // Worth less than a share of the holding, or more than there may be shares.
     return newShares < 1 || !Number.isSafeInteger(into.sharesOutstanding + newShares) ? no('invalidAmount') : { ok: true, newShares };
   },
@@ -635,7 +641,7 @@ function found(w: World, playerId: Id, cmd: Founding): CommandResult {
 /** Puts a holding that is all theirs, and has nothing but its cash, under another that is too; and then in it those shares of what that one has. */
 function bringUnder(w: World, playerId: Id, c: Company, underId: Id, shares: Founding['shares']): void {
   const bring = (fromId: Id, companyId: Id, holdingId: Id, count: number): void =>
-    contribute.does(w, newContribution({ companyId, holdingId, shares: count, newShares: 0, fromId }), termsOf(w, holdingId, companyId, count));
+    contribute.does(w, newContribution({ companyId, holdingId, shares: count, newShares: 0, fromId }), termsOf(w, holdingId, companyId, count, fromId));
   bring(playerId, c.id, underId, FIRST_SHARES);
   for (const [companyId, count] of [...shares].sort(([a], [b]) => a - b)) bring(underId, companyId, c.id, count);
   for (const id of [underId, c.id, ...shares.map(([companyId]) => companyId)]) syncBoard(w, companyOf(w, id));

@@ -300,6 +300,22 @@ export const WORLDS: Record<string, () => World> = {
     advanceDays(w, 95);
     return w;
   },
+  /** The same, with money for a little more than six months: at the end of the first it is told. */
+  groupShort() {
+    const { w, player, owned } = manyOwned(3);
+    heldBy(w, player, 'Bruni Holding', owned.map((c) => c.id), 44_000_00);
+    transfer(w, w.holdingIds[0]!, WORLD, 20_000_00, 'costs');
+    applyCommand(w, { c: 'setAutoPause', on: true });
+    return w;
+  },
+  /** Half of it is somebody else's, who does not agree with the player, has named no price and has not the money for one. */
+  groupQuarrel() {
+    const w = WORLDS.groupBlocked!(), { holding } = w.companies[w.holdingIds[0]!]!, otherId = holding!.buyout!.byId;
+    holding!.buyout = null;
+    transfer(w, otherId, WORLD, balance(w, otherId), 'living');
+    applyCommand(w, { c: 'setAutoPause', on: true });
+    return w;
+  },
   /** Half of it is somebody else's, who does not agree with the player, and has named a price. */
   groupBlocked() {
     const { w, player, owned } = manyOwned(4);

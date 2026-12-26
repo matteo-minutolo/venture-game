@@ -90,7 +90,7 @@ export const HOLDING: HoldingView = {
     { companyId: 21, name: 'Beta Energia', isHolding: false, shares: 6_000, part: 0.6, value: about(240_000_00), cost: 200_000_00 },
   ],
   costY: 36_000_00, paidIn: 200_000_00, taxPaid: 1_200_00, lastPaidOutIso: '2040-07-01', blockedSinceIso: null, buyout: null, addMoney: { pricePerShare: 134_00, block: null }, over: [], mergeWith: [{ holdingId: FIRST + 1, name: 'Bruni Moda' }],
-  ifListed: { float: 0.25, before: 1, after: 0.75, staysMine: true, hasPrivate: true }, deeds: NOTHING_IN_THE_WAY,
+  red: null, sellsFrom: 129_98, ifListed: { float: 0.25, before: 1, after: 0.75, staysMine: true, hasPrivate: true }, deeds: NOTHING_IN_THE_WAY,
 };
 /** Half of it is somebody else's, who has named a price: the player answers. */
 export const HOLDING_BLOCKED: HoldingView = {

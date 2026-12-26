@@ -8,6 +8,7 @@ import { balance, transfer } from './ledger';
 import { endCompany } from './lifecycle';
 import { keepsPay } from './mandate';
 import { payTeamMonth, salaryFor, teamPayM } from './pay';
+import { warnOfHolding } from './red';
 import { hasDirectors } from './roles';
 import { isSpared } from './rounds';
 import { WORLD } from './types';
@@ -47,7 +48,10 @@ function stepMonth(w: World, c: Company & { holding: Holding }): void {
   c.distressMonths = cash < 0 ? c.distressMonths + 1 : 0;
   // Only one with nothing left to sell is wound up: nobody is rid of what it owes and keeps what it has.
   if (c.distressMonths >= w.pack.params.distressGraceMonths && companiesOf(w, c.id).length === 0 && !isSpared(w, c)) endCompany(w, c.id, 'bankrupt');
-  else syncBoard(w, c);
+  else {
+    syncBoard(w, c);
+    warnOfHolding(w, c);
+  }
 }
 
 /** Each month, after the companies that work have had theirs. */

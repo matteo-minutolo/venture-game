@@ -243,14 +243,42 @@ function name(w: World, c: HoldingCompany, byId: Id, toId: Id, pricePerShare: Ce
   if (isMine) addNews(w, { kind: 'buyoutNamed', companyId: c.id, personId: null, data: { how: byId === w.playerId ? 'named' : 'asked', pricePerShare, otherId: byId === w.playerId ? toId : byId } }, true);
 }
 
+/** The least for which whoever will not buy sells: as little below the middle of what anybody can tell as a fair price may be. */
+export const sellsFrom = (w: World, c: Company): Cents => Math.max(1, Math.floor(((1 - FAIR_WITHIN) * publicWorth(w, c)) / Math.max(1, c.sharesOutstanding)));
+
+/** Why who is asked neither buys nor sells: they would buy, and have not the money, or think it is dear enough; and for them to sell it is less than anybody can tell it is worth. */
+export type BuyoutNo = 'noMoney' | 'tooLow';
+
 /**
- * What who is asked does with the price, by what they think there is under the holding for each share: sells at more, buys at less if they have the money. Null if they have not:
- * then nothing comes of it, and nobody has to sell for little because the other knows them to be short.
+ * What who is asked does with the price (R222). They buy if it is less than what they think there is under the holding for each share, and they have the money; if not they sell, so
+ * long as it is not below what anybody can tell; and otherwise they say no. Nobody has to sell for little because the other knows them to be short.
  */
-export function answerFor(w: World, c: Company): 'buy' | 'sell' | null {
+export function answerFor(w: World, c: Company): 'buy' | 'sell' | BuyoutNo {
   const { byId, toId, pricePerShare } = c.holding!.buyout!;
-  if (pricePerShare >= throughBy(w, toId, c)) return 'sell';
-  return balance(w, toId) >= pricePerShare * (c.shares[byId] ?? 0) ? 'buy' : null;
+  const wants = pricePerShare < throughBy(w, toId, c), can = balance(w, toId) >= pricePerShare * (c.shares[byId] ?? 0);
+  if (wants && can) return 'buy';
+  if (pricePerShare >= sellsFrom(w, c)) return 'sell';
+  return wants ? 'noMoney' : 'tooLow';
+}
+
+/** What has come of a price: one of the two has bought from the other, or they have said no, and why; or who named it has not the money any more (`youShort`), or there is nothing left to choose, for nobody answered in time, somebody has no more shares, or the holders agree again. */
+type BuyoutEnd = 'bought' | 'sold' | BuyoutNo | 'youShort' | 'late' | 'left' | 'agreed';
+
+/** Tells the player what has come of a price that they have named, or that was named to them; `bought` and `sold` are said of who was asked. */
+function tellBuyout(w: World, c: Company, { byId, toId, pricePerShare }: NonNullable<Holding['buyout']>, how: BuyoutEnd, shares = 0): void {
+  if (byId !== w.playerId && toId !== w.playerId) return;
+  addNews(w, {
+    kind: 'buyoutNamed', companyId: c.id, personId: null,
+    data: { how, mine: byId === w.playerId ? 1 : 0, pricePerShare, otherId: byId === w.playerId ? toId : byId, ...(shares > 0 && { shares }) },
+  }, true);
+}
+
+/** Nothing has come of it: from today others may be named, once some months have gone by. */
+function drop(w: World, c: HoldingCompany, how: BuyoutEnd): void {
+  const { buyout } = c.holding;
+  c.holding.buyout = null;
+  c.holding.lastBuyout = w.day;
+  tellBuyout(w, c, buyout!, how);
 }
 
 /** One of the two has all that the other had, at the price named; false, and nothing is done, if who is to pay has not the money. */
@@ -297,15 +325,19 @@ function answerBuyout(w: World, playerId: Id, holdingId: Id, how: 'buy' | 'sell'
   return carryOutBuyout(w, c, how) ? OK : refuse(how === 'buy' ? 'insufficientCash' : 'buyerShort');
 }
 
-/** Whether the price named still stands: both have shares and are alive, nobody decides yet, and it has not waited too long. */
-function stands(w: World, c: HoldingCompany): boolean {
+/** Why the price named stands no more: one of the two has no shares or is dead, somebody decides again, or it has waited too long; null if it stands. */
+function whyGone(w: World, c: HoldingCompany): 'left' | 'agreed' | 'late' | null {
   const { byId, toId, until } = c.holding.buyout!;
-  return c.holding.blockedSince !== null && w.day < until && [byId, toId].every((id) => (c.shares[id] ?? 0) > 0 && (w.persons[id]?.deathDay ?? null) === null);
+  if (![byId, toId].every((id) => (c.shares[id] ?? 0) > 0 && (w.persons[id]?.deathDay ?? null) === null)) return 'left';
+  return c.holding.blockedSince === null ? 'agreed' : w.day < until ? null : 'late';
 }
 
 /** After each command and each day: a price named by who has no more shares, or to them, is no more. */
 export function tidyPartners(w: World): void {
-  for (const c of holdingsById(w)) if (c.holding.buyout !== null && !stands(w, c)) c.holding.buyout = null;
+  for (const c of holdingsById(w)) {
+    const why = c.holding.buyout === null ? null : whyGone(w, c);
+    if (why !== null) drop(w, c, why);
+  }
 }
 
 /** The day on which whoever is run by the game answers a price: some days after it was named, and before it is over. */
@@ -320,8 +352,11 @@ export function stepPartnersDay(w: World): void {
   tidyPartners(w);
   for (const c of holdingsById(w)) {
     if (c.holding.buyout === null || c.holding.buyout.toId === w.playerId || w.day < answerDay(w, c)) continue;
-    const how = answerFor(w, c);
-    if (how === null || !carryOutBuyout(w, c, how)) c.holding.buyout = null;
+    const { buyout } = c.holding, how = answerFor(w, c), sold = c.shares[how === 'buy' ? buyout.byId : buyout.toId] ?? 0;
+    // If it is who named it that has not the money any more, it is as if they had never been answered.
+    if (how !== 'buy' && how !== 'sell') drop(w, c, how);
+    else if (carryOutBuyout(w, c, how)) tellBuyout(w, c, buyout, how === 'buy' ? 'bought' : 'sold', sold);
+    else drop(w, c, buyout.byId === w.playerId ? 'youShort' : 'left');
   }
 }
 

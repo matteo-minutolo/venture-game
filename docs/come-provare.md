@@ -20,7 +20,7 @@ I numeri con l'asterisco (*) possono cambiare con la taratura.
 2. **Il motivo più forte sono le tasse quando vendi.** Una holding paga l'1,2%* sul guadagno, tu il 26%*. Ma solo se ha almeno il 10%* di quell'azienda, e da almeno un anno*.
 3. **Con una o due aziende piccole aspetta.** Crearla costa € 5.000*, poi € 20.000 l'anno* più € 8.000* per ogni azienda, anche quando non guadagni niente.
 
-Ti serve un'azienda cresciuta un po': quelle che sono ancora un'idea restano in mano tua.
+Ti serve un'azienda arrivata alla fase **Prima crescita**. Una che hai fondato tu e che è ancora in **Idea** o in **Avvio** non può entrarci: ci vogliono di solito alcuni anni. Accanto leggi «non ancora».
 
 ### 2. Crea la prima
 
@@ -53,7 +53,10 @@ Sei sulla **mappa del gruppo**: chi possiede che cosa, chi comanda, e quanto è 
 
 - **Scioglila**: la holding finisce, e quello che ha va a chi la possiede. Se sta sotto un'altra, va a quella sopra.
 - **Unisci due holding**: una entra nell'altra. Vale fra due che non stanno una sopra l'altra.
+- **Fai un prezzo**: solo quando i soci litigano. Dici quanto vale un'azione, e l'altro compra le tue quote, ti vende le sue o dice di no. Il gioco si ferma e ti dice com'è finita.
 - **Esci con un ramo**: restituisci quote della holding e prendi in mano tua un'azienda che c'è sotto. Serve se hai dei soci.
+
+**Attento ai suoi soldi.** Quando bastano per meno di sei mesi il gioco si ferma e te lo dice. Sulla pagina della holding leggi che cosa puoi fare, e da che giorno sarebbe costretta a vendere.
 
 **Attento alla borsa.** Se porti in borsa una holding, un quarto* va a chi compra. E finché possiede aziende non quotate non la puoi più sciogliere.
 

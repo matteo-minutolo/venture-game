@@ -20,7 +20,7 @@ export function FirstHolding({ terms, rows }: { terms: HoldingTermsView; rows: P
       <div className="first-words">
         <h2>{t.title}</h2>
         <p className="first-lead">{t.lead}</p>
-        <WhyHolding terms={terms} companies={may.length} />
+        <WhyHolding terms={terms} companies={terms.companies.filter(({ isHolding }) => !isHolding).length} />
         {may.length === 0 && rows.length > 0 && <p className="quiet">{t.noneYet}</p>}
         <Link to="foundHolding" className="primary">{t.go}</Link>
       </div>

@@ -14,6 +14,7 @@ export const groupPage = {
     stranger: 'È il gruppo di {name}. Tu non ne hai niente.',
     strangerNobody: 'In questo gruppo non comanda nessuno da solo. Tu non ne hai niente.',
     born: 'Benvenuta, {name}! Da oggi le tue aziende hanno una casa sola, e la chiave ce l’hai tu.',
+    bornEmpty: 'Benvenuta, {name}! Per ora ha solo i suoi soldi: puoi usarli per comprare, o metterci le tue aziende.',
     bornUnder: 'Benvenuta, {name}! Sta sotto {over}, e comandi sempre tu.',
     empty: 'Di tuo qui dentro ci sono circa {mine}. Ancora nessuna azienda.',
     cost: '{holdings} e {companies}. Costano {cost} l’anno.',
@@ -51,7 +52,7 @@ export const groupPage = {
     /** What the player has in person, out of any holding. */
     loose: 'In mano tua, fuori dalle holding',
     looseMore: 'Tutte nel portafoglio',
-    put: 'Metti in una holding', toGroup: 'Vedi il gruppo', putIn: 'Metti dentro', putOne: 'Metti dentro {name}',
+    put: 'Metti in una holding', toGroup: 'Vedi il gruppo', putIn: 'Metti dentro', putOne: 'Metti dentro {name}', notYet: 'non ancora',
   },
 
   /** Of the one that is looked at. */
@@ -79,6 +80,17 @@ export const groupPage = {
   },
 
   /** Where there is no holding yet, and at the head of founding one. */
+  /** Of one with money for less than six months: in the notice, in the news and on its page. */
+  red: {
+    little: '{company} ha soldi per meno di sei mesi.', below: 'La cassa di {company} è sotto zero.',
+    sells: 'Se non ne arrivano altri, il {date} dovrà vendere una parte di quello che possiede: a metà di quello che vale, se non è in borsa.',
+    fails: 'Non possiede niente da vendere: se non ne arrivano altri, il {date} fallisce.',
+    onPage: 'Sulla sua pagina leggi che cosa puoi fare.',
+    title: 'I suoi soldi stanno finendo', year: 'Con altri {amount} va avanti un anno.',
+    ways: 'Che cosa puoi fare', dividend: 'Falle arrivare un dividendo da {names}.', noDividend: 'Un dividendo da un’azienda che c’è sotto: oggi nessuna può pagarlo.',
+    sell: 'Vendi con calma una parte di quello che possiede: a prezzo pieno, e non a metà.', dissolve: 'Se non ti serve più, scioglila.', dissolveGo: 'Scioglila',
+  },
+
   first: {
     title: 'La tua prima holding',
     lead: 'Una holding è una società che non vende niente: possiede altre aziende. È il modo di tenerle tutte sotto un solo nome, il tuo.',
@@ -96,7 +108,7 @@ export const groupPage = {
     one: 'un’azienda', many: '{n} aziende',
     toYou: 'E non fa risparmiare sui soldi che vuoi spendere tu: quando escono dalla holding per arrivare a te, paghi {high} come sempre.',
     go: 'Crea la tua prima holding',
-    noneYet: 'Per cominciare serve un’azienda cresciuta un po’: quelle che sono ancora un’idea restano in mano tua.',
+    noneYet: 'Per cominciare serve un’azienda arrivata alla fase «Prima crescita»: fino ad allora restano in mano tua.',
     noName: 'Il nome lo scegli tu',
   },
   create: 'Crea una holding',
@@ -201,7 +213,7 @@ export const groupPage = {
     blocked: 'I soci non sono d’accordo dal {date}. Finché dura, questa holding non vota nelle sue aziende, non compra, non vende e non paga dividendi.',
     headless: 'Oggi per questa holding non decide nessuno: nessun socio ha più di metà delle quote, e chi la guida non è stato scelto da loro. Si sblocca quando i soci votano chi deve guidarla.',
     ways: 'Si esce in quattro modi: convincere un altro socio, vendere una parte, prendersi un ramo, oppure fare un prezzo e lasciar scegliere l’altro.',
-    asked: 'Hai offerto {price} per azione a {name}. Entro il {date} sceglie: o compra le tue quote, o ti vende le sue.',
+    asked: 'Hai offerto {price} per azione a {name}. Entro il {date} risponde: compra le tue quote, ti vende le sue, oppure dice di no. Te lo diciamo appena succede.',
     answers: '{name} ha fatto un prezzo: {price} per azione. Scegli tu, entro il {date}: comprare le sue quote o vendere le tue.',
     between: '{by} ha fatto un prezzo a {to}: {price} per azione. Risponde entro il {date}.',
     buy: 'Compra le sue', sell: 'Vendi le tue',
@@ -226,6 +238,7 @@ export const groupPage = {
     },
     dividend: {
       lead: 'Una holding può dare ai soci i soldi che ha in cassa, tolti quelli che le servono per le spese dei prossimi mesi.',
+      lastsSix: 'Restano i soldi per sei mesi di spese. Poi dovrà arrivarne altri.',
       confirmAlone: 'Paghi questo dividendo?',
       part: 'Quanto distribuire', parts: { '0.25': 'Un quarto', '0.5': 'Metà', '1': 'Tutto' }, partInText: { '0.25': 'un quarto di quello che può dare', '0.5': 'metà di quello che può dare', '1': 'tutto quello che può dare' },
       total: 'Ai soci, in tutto', toMe: 'A te, prima delle tasse', tax: 'Tasse che paghi tu', net: 'Nelle tue tasche', toHolding: 'A {name}, tolte le tasse', keeps: 'Resta in cassa',
@@ -266,7 +279,7 @@ export const groupPage = {
     dissolve: { title: 'Vuoi sciogliere {name}?', text: '{name} smette di esistere. Le aziende e i soldi che ha vanno ai suoi soci, a ognuno la sua parte.' },
     branch: { title: 'Con quale ramo esci da {name}?', text: 'Restituisci quote della holding e ricevi quote di quello che scegli, per lo stesso valore.', which: 'Quale ramo', back: 'Quante quote restituisci' },
     join: { title: 'Chi inviti in {name}?', text: 'Porta le sue quote di un’azienda, e riceve quote della holding per lo stesso valore. Ti risponde subito: conta quello che pensa di te, e fino alla fine del trimestre non cambia idea.', who: 'Chi', option: '{person}: {part} di {company}', relative: 'Parenti', others: 'Soci delle tue aziende', none: 'Oggi non c’è nessuno da invitare: servono parenti con quote loro, o altri soci nelle aziende del gruppo.' },
-    buyout: { title: 'Che prezzo fai in {name}?', text: 'Scrivi quanto vale per te un’azione. L’altro socio sceglie: o compra le tue a quel prezzo, o ti vende le sue. Se il prezzo è giusto, a te va bene in tutti e due i casi.', price: 'Prezzo di un’azione', ready: 'Devi poter pagare: servirebbero {total}.', done: 'Hai fatto il prezzo: ora tocca all’altro socio.' },
+    buyout: { title: 'Che prezzo fai in {name}?', text: 'Scrivi quanto vale per te un’azione. Se l’altro socio lo trova basso e ha i soldi, compra le tue quote. Altrimenti ti vende le sue, ma solo da {least} per azione in su. Sotto dice di no, e per tre mesi non si fa un altro prezzo.', price: 'Prezzo di un’azione', ready: 'Se vende, paghi {total}.', tooMuch: 'Per comprare le sue quote a questo prezzo ti servirebbero {total}, e hai {cash}.', done: 'Hai fatto il prezzo: ora tocca all’altro socio.' },
     shares: 'Quante quote', allShares: 'Tutte',
     unit: '{part} di {name}',
 
@@ -308,7 +321,7 @@ export const groupPage = {
     refusals: {
       circle: '{company} possiede già una parte di {owner}, anche attraverso altre società: così {owner} finirebbe per possedere sé stessa.',
       tooManyLevels: 'Sotto {owner} ci sarebbero troppe holding una sopra l’altra: se ne possono avere al massimo {most}.',
-      stillAnIdea: '{company} è ancora un’idea: finché non cresce la può possedere solo una persona o un investitore.',
+      stillAnIdea: '{company} è ancora troppo giovane: può entrare in una holding quando arriva alla fase «Prima crescita».',
       worksItself: '{owner} è un’azienda che lavora, e non può possedere {company}, che è una holding.',
       hasPrivate: '{owner} è in borsa: {company} non è quotata, e non può finire ai suoi azionisti.',
       alreadyOpen: 'I soci di {owner} stanno già votando un altro cambiamento: aspetta che abbiano finito.',
@@ -322,7 +335,7 @@ export const groupPage = {
   },
 
   /** Among what waits for a decision. */
-  waits: { title: 'Un socio ha fatto un prezzo', text: '{name} ha fatto un prezzo: {price} per azione. Scegli tu se comprare le sue quote o vendere le tue.', until: 'Rispondi entro il {date}, {left}.', go: 'Rispondi' },
+  waits: { title: 'Un socio ha fatto un prezzo', text: '{name} ha fatto un prezzo: {price} per azione. Scegli tu se comprare le sue quote o vendere le tue.', until: 'Rispondi entro il {date}, {left}.', go: 'Rispondi', answered: 'La risposta al prezzo.', look: 'Vedi la holding' },
 
   /** Why a holding pays that much on what it gains by selling. */
   saleTax: {

@@ -1638,6 +1638,10 @@ export interface HoldingView {
   buyout: { by: HolderRef; to: HolderRef; pricePerShare: Cents; untilIso: string; mine: 'asked' | 'answers' | null; /** How many each has. */ sharesBy: number; sharesTo: number } | null;
   /** On what terms they may put more money of their own in it; null for who has none of it. */
   addMoney: AddMoneyTerms | null;
+  /** It has money for a few months only, for who has to think of it: on that day it has to sell, or fails (`sells`). What it lacks to last a year, and which of its companies the player may have pay a dividend today. */
+  red: { owed: Cents; forYear: Cents; sells: boolean; dayIso: string; dividendFrom: { companyId: Id; name: string }[] } | null;
+  /** From which price for a share up whoever is asked in a quarrel, and will not or cannot buy, sells. */
+  sellsFrom: Cents;
   /** The holdings that have a part of it; and those with which it may be made one: not itself, nor any that is above it or under it. */
   over: { holdingId: Id; name: string }[];
   mergeWith: { holdingId: Id; name: string }[];

@@ -4,17 +4,19 @@ import { act, cleanup, fireEvent, render, screen, within } from '@testing-librar
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { HOLDING_BLOCKS } from '../../src/engine/types';
 import type { Command } from '../../src/engine/types';
-import type { ActingView, GroupPreview, HoldingTermsView, PayOutView } from '../../src/engine/viewTypes';
+import type { ActingView, GroupPreview, HoldingTermsView, NewsView, PayOutView } from '../../src/engine/viewTypes';
+import { holdingTold } from '../../src/i18n/group';
 import { groupPage } from '../../src/i18n/groupPage';
 import { it as words } from '../../src/i18n/it';
 import { App } from '../../src/ui/App';
 import { refusalText } from '../../src/ui/components/group/ChangePreview';
+import { NewsLine } from '../../src/ui/components/NewsLine';
 import { dealDayText } from '../../src/ui/components/group/dealDay';
 import { figureOf, partText } from '../../src/ui/components/group/knots';
 import { useStore } from '../../src/ui/store';
 import type { Params, Screen } from '../../src/ui/store';
 import { FOUNDING } from './samples/founding';
-import { FakeWorker, HEADER, RULES, character, companyView, giveSize, motion, position } from './helpers';
+import { FakeWorker, HEADER, RULES, character, companyView, giveSize, motion, news, position } from './helpers';
 import { GROUP_BLOCKED, GROUP_OF_A_FRIEND, GROUP_PREVIEW, GROUP_REFUSED, HOLDING, HOLDING_BLOCKED, HOLDING_TERMS, LARGE_GROUP, OWNERS, SMALL_GROUP, VIA } from './samples/group';
 
 const initial = useStore.getState();
@@ -152,7 +154,7 @@ describe('the map of the group', () => {
     await play();
     const page = plain(screen.getByTestId('first-holding'));
     expect(page).toContain('sul guadagno paga l’1,2% di tasse. Tu da solo paghi il 26%. Vale se ne ha almeno il 10%, e da almeno un anno.');
-    expect(page).toContain('Con 2 aziende si ripaga solo se vendite e dividendi ti danno più di circa € 150 mila l’anno.');
+    expect(page).toContain('Con 3 aziende si ripaga solo se vendite e dividendi ti danno più di circa € 180 mila l’anno.');
     expect(page).toContain('Crearla costa € 5.000. Poi costa € 20.000 l’anno, più € 8.000 per ogni azienda');
     expect(within(screen.getByTestId('holding-picture')).getAllByRole('listitem').map((el) => el.textContent)).toEqual(['Alfa Tessuti100%', 'Beta Energia60%']);
     await click(screen.getByRole('link', { name: 'Crea la tua prima holding' }));
@@ -170,7 +172,7 @@ describe('founding a holding', () => {
     await click(button('Scegli che cosa metterci'));
     // Whatever may go in is in already, and what may not says why.
     expect(screen.getAllByRole('checkbox').map((el) => (el as HTMLInputElement).checked)).toEqual([true, true]);
-    expect(document.body.textContent).toContain('Corvo Software È ancora un’idea');
+    expect(document.body.textContent).toContain('Corvo Software È ancora troppo giovane: può entrare in una holding quando arriva alla fase «Prima crescita»');
     await click(screen.getByRole('checkbox', { name: /Beta Energia/ }));
     expect(within(screen.getByTestId('holding-picture')).getAllByRole('listitem')).toHaveLength(1);
     await click(button('Guarda com’è'));
@@ -308,6 +310,101 @@ describe('what a holding pays, and going public', () => {
       expect(said).toContain(staysMine ? 'Chi comandaSempre tu' : 'Attenzione: non avrai più la maggioranza.');
       cleanup();
     }
+  });
+});
+
+describe('a holding short of money', () => {
+  const red = { owed: 0, forYear: 20_000_00, sells: true, dayIso: '2041-09-01', dividendFrom: [{ companyId: 20, name: 'Alfa Tessuti' }] };
+
+  test('says on its page from which day it sells, and what can be done before', async () => {
+    FakeWorker.answers.company = holdingPage({ ...HOLDING, red });
+    const w = await play('company', { companyId: TOP });
+    const said = plain(screen.getByTestId('holding-short'));
+    expect(said).toContain('Bruni Holding ha soldi per meno di sei mesi. Se non ne arrivano altri, il 1 set 2041 dovrà vendere una parte di quello che possiede');
+    expect(said).toContain('Con altri € 20.000 va avanti un anno.');
+    expect(said).toContain('Falle arrivare un dividendo da Alfa Tessuti.');
+    // Once only on the page.
+    expect(screen.getAllByRole('button', { name: 'Metti altri soldi tuoi' })).toHaveLength(1);
+    await click(button('Scioglila'));
+    await settle();
+    await click(confirm());
+    expect(commands(w)).toEqual([{ c: 'dissolveHolding', holdingId: TOP }]);
+  });
+
+  test('says of an empty one that it fails', async () => {
+    FakeWorker.answers.company = holdingPage({ ...HOLDING, owned: [], red: { ...red, sells: false, dividendFrom: [] } });
+    await play('company', { companyId: TOP });
+    const said = plain(screen.getByTestId('holding-short'));
+    expect(said).toContain('se non ne arrivano altri, il 1 set 2041 fallisce');
+    expect(said).not.toContain('dividendo');
+  });
+});
+
+describe('a price between partners', () => {
+  const rows = (data: NewsView['data']) => [news('buyoutNamed', { id: 77, companyId: TOP, companyName: 'Bruni Holding', data: { pricePerShare: 60_00, otherId: 9, otherName: 'Ugo Prati', otherKind: 'person', ...data } })];
+  const tell = (w: FakeWorker, data: NewsView['data']) => act(async () => w.onmessage?.({ data: { t: 'tick', header: FakeWorker.header, autoPaused: true, notices: [{ kind: 'buyout', rows: rows(data) }] } }));
+
+  test('is told in large, whatever came of it, and time stands still', async () => {
+    const w = await play();
+    await tell(w, { how: 'noMoney', mine: 1 });
+    expect(plain(screen.getByTestId('buyout-notice'))).toContain('Ugo Prati dice di no al tuo prezzo per Bruni Holding. Non ha i soldi per comprare, e il prezzo è troppo basso per vendere.');
+    expect(useStore.getState().workNews.every(({ stopped }) => stopped)).toBe(true);
+    await tell(w, { how: 'bought', mine: 1, shares: 5_000 });
+    expect(screen.getAllByTestId('buyout-notice')).toHaveLength(1);
+    expect(plain(screen.getByTestId('buyout-notice'))).toContain('Ugo Prati ha comprato le tue quote di Bruni Holding al prezzo che avevi fatto: € 60 per azione.');
+    await click(screen.getByRole('link', { name: 'Vedi la holding' }));
+    expect([useStore.getState().screen, screen.queryByTestId('buyout-notice')]).toEqual(['company', null]);
+  });
+
+  test('has words for whatever comes of it', () => {
+    for (const how of Object.keys(holdingTold.buyout)) {
+      const { container } = render(<NewsLine news={rows({ how, mine: 1 })[0]!} />);
+      if (how !== 'lateYours') expect(container.textContent, how).toMatch(/Ugo Prati/);
+      cleanup();
+    }
+    const { container } = render(<NewsLine news={rows({ how: 'late', mine: 0 })[0]!} />);
+    expect(container.textContent).toContain('Non hai risposto in tempo');
+  });
+
+  test('is named knowing from how much the other sells, and what it takes to pay', async () => {
+    FakeWorker.answers.company = holdingPage({ ...HOLDING, isAlone: false, deeds: { ...HOLDING.deeds, branch: null, buyout: null }, sellsFrom: 129_98 });
+    await play('company', { companyId: TOP });
+    await click(button(/^Fai un prezzo/));
+    expect(plain(dialog())).toContain('ti vende le sue, ma solo da € 129,98 per azione in su');
+    await type(within(dialog()).getByLabelText('Prezzo di un’azione'), '6000');
+    expect(plain(dialog())).toContain('ti servirebbero € 30.000.000, e hai € 260.000');
+  });
+});
+
+describe('what a real game has shown', () => {
+  test('of a company that may not go in it is said so on the map, and one born empty is not said to have any', async () => {
+    FakeWorker.answers.groups = [{ ...SMALL_GROUP, nodes: SMALL_GROUP.nodes.slice(0, 1), links: [] }];
+    FakeWorker.answers.portfolio = [{ companyId: 22, name: 'Corvo Software', sectorId: 'software', stage: 'seed', listed: false, shares: 100, stake: 0.5, cost: 0, value: { low: 1, high: 1, exact: true }, gainPct: { low: 0, high: 0, exact: true }, byIdea: true }];
+    useStore.setState({ justFounded: null });
+    render(<App />);
+    await act(() => useStore.getState().startGame('Prova', 7, ANNA));
+    useStore.setState({ justFounded: TOP });
+    await act(async () => useStore.getState().go('group'));
+    await settle();
+    expect(document.body.textContent).toContain('Benvenuta, Bruni Holding! Per ora ha solo i suoi soldi');
+    const loose = document.querySelector('.group-loose')!;
+    expect(loose.textContent).toContain('non ancora');
+    expect(loose.querySelector('[title]')!.getAttribute('title')).toContain('«Prima crescita»');
+    expect(loose.querySelector('button')).toBeNull();
+  });
+
+  test('one begun under a holding that is no more goes on top', async () => {
+    FakeWorker.answers.holdingTerms = { ...HOLDING_TERMS, mother: { id: TOP, name: 'Bruni Holding', isShared: false } };
+    await play('foundHolding', { companyId: TOP });
+    await type(screen.getByRole('textbox', { name: 'Nome' }), 'Bruni Tecnica');
+    FakeWorker.answers.holdingTerms = HOLDING_TERMS;
+    FakeWorker.answers.via = [];
+    await act(async () => useStore.getState().go('market'));
+    await act(async () => useStore.getState().go('foundHolding'));
+    await settle();
+    await click(button('Scegli che cosa metterci'));
+    expect(document.body.textContent).toContain('Le tue aziende');
+    expect(document.body.textContent).not.toMatch(/In\s+non c’è|Quello che c’è in/);
   });
 });
 

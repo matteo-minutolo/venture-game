@@ -150,9 +150,9 @@ function LookStep({ terms, draft, over, rate }: { terms: HoldingTermsView; draft
   );
 }
 
-interface StepsProps { base: HoldingTermsView; me: CharacterView | null; via: ViaOption[]; rate: number; found(command: FoundCommand): Promise<Founded> }
+interface StepsProps { base: HoldingTermsView; me: CharacterView | null; via: ViaOption[]; isViaKnown: boolean; rate: number; found(command: FoundCommand): Promise<Founded> }
 
-function Steps({ base, me, via, rate, found }: StepsProps) {
+function Steps({ base, me, via, isViaKnown, rate, found }: StepsProps) {
   const go = useStore((st) => st.go), tellDone = useStore((st) => st.tellDone), client = useStore((st) => st.client), run = useStore((st) => st.run);
   const seed = useStore((st) => st.marks?.seed);
   const { draft, change, forget } = useHoldingDraft();
@@ -160,6 +160,8 @@ function Steps({ base, me, via, rate, found }: StepsProps) {
   /** Asked for from the page of another, it goes under that one. */
   const wanted = useStore((st) => st.params.companyId);
   useEffect(() => { if (wanted !== undefined && draft.under !== wanted && via.some(({ holdingId }) => holdingId === wanted)) change({ under: wanted, shares: null }); }, [wanted, via.length]);
+  // The one it was to go under may be no more by the time they come back to it.
+  useEffect(() => { if (isViaKnown && draft.under !== null && !via.some(({ holdingId }) => holdingId === draft.under)) change({ under: null, shares: null }); }, [isViaKnown, via, draft.under]);
   const own = useSimQuery<HoldingTermsView | null>('holdingTerms', draft.under).answer;
   // Until it is known what there is in that one, nothing can be put in.
   const terms = (own?.args[0] ?? null) === draft.under && own?.value != null ? own.value : draft.under === null ? base : { ...base, companies: [], mother: { id: draft.under, name: via.find(({ holdingId }) => holdingId === draft.under)?.name ?? '', isShared: false } };
@@ -285,14 +287,14 @@ function Steps({ base, me, via, rate, found }: StepsProps) {
 export function FoundHolding({ found }: Pick<StepsProps, 'found'>) {
   const { answer, failed } = useSimQuery<HoldingTermsView | null>('holdingTerms');
   const me = useSimQuery<CharacterView | null>('character').answer?.value ?? null;
-  const via = useSimQuery<ViaOption[]>('via').answer?.value ?? [];
+  const viaAnswer = useSimQuery<ViaOption[]>('via').answer, via = viaAnswer?.value ?? [];
   const rules = useSimQuery<RulesView>('rules').answer?.value;
   useStillTime();
   const terms = answer?.value ?? null, least = terms === null ? 0 : terms.cost + terms.leastCapital;
   const isPoor = terms !== null && terms.cash < least;
   return (
     <div className="screen found" data-testid="found-holding">
-      {terms !== null && !isPoor && rules !== undefined ? <Steps base={terms} me={me} via={via} rate={rules.taxRate} found={found} /> : (
+      {terms !== null && !isPoor && rules !== undefined ? <Steps base={terms} me={me} via={via} isViaKnown={viaAnswer !== null} rate={rules.taxRate} found={found} /> : (
         <>
           <header className="found-head"><h1>{t.title}</h1><WhatToFound now="foundHolding" /></header>
           {(answer !== null || failed) && <p className="empty">{answer === null ? t.failed : isPoor ? fill(t.tooPoor, { amount: fmtMoney(least) }) : t.notHere}</p>}

@@ -34,7 +34,7 @@ const NEWS_KEYS: Record<NewsKind, { open: string[]; money: string[] }> = {
   motionResolved: { open: ['motionId', 'motion', 'outcome', 'body'], money: [] },
   death: { open: ['name'], money: [] },
   // The player's own doings, which nobody else reads about.
-  playerTrade: { open: ['side', 'shares', 'pricePerShare'], money: [] },
+  playerTrade: { open: ['side', 'shares', 'pricePerShare', 'viaId'], money: [] },
   playerForcedSale: { open: ['shares', 'amount', 'covers'], money: [] },
   pendingCancelled: { open: ['what', 'reason', 'amount', 'shares'], money: [] },
   playerAllotment: {
@@ -59,7 +59,7 @@ const NEWS_KEYS: Record<NewsKind, { open: string[]; money: string[] }> = {
   applicationAnswered: { open: ['kind', 'area', 'outcome', 'reason'], money: [] },
   postLost: { open: ['kind', 'area', 'how', 'why'], money: [] },
   capitalNotNeeded: { open: ['name'], money: ['targetAmount'] },
-  shortOfCash: { open: ['belowZero', 'delegated', 'founder', 'yourVote', 'nobody'], money: [] },
+  shortOfCash: { open: ['holding', 'until', 'belowZero', 'delegated', 'founder', 'yourVote', 'nobody'], money: [] },
   purchaseEnded: { open: ['targetId', 'target', 'outcome', 'reason'], money: [] },
   // Of any company, told as widely as the comment on `NewsKind` says.
   setbackOpened: { open: ['def'], money: [] },
@@ -87,7 +87,7 @@ const NEWS_KEYS: Record<NewsKind, { open: string[]; money: string[] }> = {
   holdingEnded: { open: ['name', 'how', 'intoId'], money: [] },
   groupChanged: { open: ['name', 'fromId', 'toId', 'what'], money: ['shares'] },
   holdingBlocked: { open: ['name', 'on'], money: [] },
-  buyoutNamed: { open: [], money: ['how', 'pricePerShare', 'otherId'] },
+  buyoutNamed: { open: [], money: ['how', 'pricePerShare', 'otherId', 'mine', 'shares'] },
   holdingDividend: { open: [], money: ['gross', 'tax', 'net', 'fromId'] },
   playerYear: { open: ['year', 'net', 'tax', 'bought', 'sold', 'forced'], money: [] },
 };
@@ -269,7 +269,8 @@ export function companyNews(w: World, obs: Id, companyId: Id): NewsView[] {
   const told = isTold(w, obs);
   for (let i = w.news.length - 1; i >= 0 && found.length < COMPANY_NEWS; i--) {
     const n = w.news[i]!;
-    if (n.companyId === companyId && !OF_LIFE.includes(n.kind) && told(n)) found.push(newsItem(w, obs, n));
+    // Also what a holding has bought and sold: it is of the company that changed hands, and of the holding too.
+    if ((n.companyId === companyId || n.data.viaId === companyId) && !OF_LIFE.includes(n.kind) && told(n)) found.push(newsItem(w, obs, n));
   }
   return found;
 }

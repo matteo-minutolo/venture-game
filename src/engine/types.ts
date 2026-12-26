@@ -107,6 +107,7 @@ export interface Person {
 /** Ids that may be of nobody the world remembers: whoever reads them shows what there is. */
 export interface Kin {
   parents: Id[];
+  /** Everybody they have ever been married to, in order; who they are married to today is not said here. */
   partners: Id[];
   children: Id[];
 }

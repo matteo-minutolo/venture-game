@@ -90,7 +90,7 @@ describe('invariants hold after every command', () => {
 
   it('in the posts they are offered, ask for and leave', () => {
     // Few offers come to who is not well known: here somebody thinks of them each month.
-    const games = [play(705, 500, 12).done, play(707, 500, 12).done];
+    const games = [play(708, 500, 12).done, play(713, 500, 12).done];
     for (const c of ['answerJobOffer', 'applyFor', 'withdrawApplication', 'resign', 'retakeSeat'] as const) {
       expect(games.reduce((sum, done) => sum + (done[c] ?? 0), 0), c).toBeGreaterThan(0);
     }

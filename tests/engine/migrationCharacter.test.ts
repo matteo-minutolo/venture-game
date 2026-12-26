@@ -149,6 +149,36 @@ describe('what a save may hold of a character', () => {
     expect(raw.past[id]).toHaveLength(11);
   });
 
+  it('of the dead, writes what few of them have in a record at the end of the row, and refuses what it does not know', () => {
+    const w = structuredClone(good);
+    const { id } = mkPerson(w, { deathDay: w.day, look: LOOK });
+    rememberDeath(w, id, null, ['famous']);
+    gone(w, id);
+    const raw = JSON.parse(serialize(w));
+    expect(raw.past[id]).toHaveLength(12);
+    expect(raw.past[id].at(-1)).toEqual({ look: LOOK });
+    expect(JSON.stringify(deserialize(JSON.stringify(raw)))).toBe(JSON.stringify(w));
+    w.past[id]!.childIds = [w.playerId!];
+    const longer = JSON.parse(serialize(w));
+    expect(longer.past[id]).toHaveLength(15);
+    expect(JSON.stringify(deserialize(JSON.stringify(longer)))).toBe(JSON.stringify(w));
+    for (const extra of [{}, { look: LOOK, more: 1 }, [LOOK], 'x']) {
+      raw.past[id][11] = extra;
+      expect(() => deserialize(JSON.stringify(raw)), JSON.stringify(extra)).toThrow(SaveError);
+    }
+  });
+
+  it('opens with a course that should have ended already, whoever forgot to close it; and nobody dead studies', () => {
+    const w = structuredClone(good);
+    Object.assign(me(w).study!, { from: w.day - 100, until: w.day - 10 });
+    expect(problemsInSave(w)).toEqual([]);
+    expect(() => deserialize(serialize(w))).not.toThrow();
+    w.persons[parent]!.study = { ...me(w).study! };
+    w.persons[parent]!.deathDay = w.day;
+    buryDead(w, parent);
+    expect(w.persons[parent]).not.toHaveProperty('study');
+  });
+
   it.each<[string, (w: World) => void, string]>([
     ['traits that are a word', (w) => (me(w).traits = 'leale' as any), 'traits: not a list'],
     ['a trait there is not', (w) => (me(w).traits![0] = 'niente'), 'traits: no such trait'],
@@ -170,7 +200,7 @@ describe('what a save may hold of a character', () => {
     ['a course of two things', (w) => (me(w).study!.sectorId = 'software'), 'study: of neither'],
     ['a course in a sector there is not', (w) => Object.assign(me(w).study!, { courseId: 'settore', ability: null, sectorId: 'magia' }), 'study.sectorId'],
     ['a course begun tomorrow', (w) => (me(w).study!.from = w.day + 1), 'study.from'],
-    ['a course over yesterday', (w) => (me(w).study!.until = w.day - 1), 'study.until'],
+    ['a course over before it began', (w) => (me(w).study!.until = w.day - 1), 'study.until'],
     ['a course that lasts for years', (w) => (me(w).study!.until = w.day + 2_000), 'study.until'],
     ['studies of a day to come', (w) => (me(w).studied![0]!.day = w.day + 1), 'studied.0.day'],
     ['studies that are no list', (w) => (me(w).studied = {} as any), 'studied: not a list'],

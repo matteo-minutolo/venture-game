@@ -1685,6 +1685,8 @@ export interface GroupPreview {
   /** What comes to the player in cash, or goes if below zero, before tax and fees. */
   cash: Cents;
   fees: Cents;
+  /** To close one below zero that nobody above can pay for: what the player puts in the holding right above first. To be sent back with the command. */
+  topUp: { holdingId: Id; name: string; amount: Cents } | null;
   /** Due now, by the player and their holdings. */
   tax: Cents;
   /** Tax put off, which stays on the shares. */

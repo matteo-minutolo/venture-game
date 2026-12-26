@@ -44,7 +44,7 @@ import {
 } from './playerBooks';
 import { hash01 } from './rng';
 import { askSeat, commit, commitBlock, withdraw } from './rounds';
-import { dealWithin, isWithin } from './through';
+import { dealWithin, isWithin, newSharesBlock } from './through';
 import { ESCROW, WORLD } from './types';
 import type {
   BuyOffer, Cents, Command, CommandResult, Company, Day, ErrorCode, Id, InvestorProfile,
@@ -159,7 +159,7 @@ const via = ({ id, holder }: Actor): { via?: Id } => (holder === id ? {} : { via
 /** Whether what the player has asked for through that holding may still go on: they decide for it, and its holders agree. */
 const stillActs = (w: World, player: Id, holding: Id | undefined): boolean => holding === undefined || isTheirs(w, player, holding);
 
-export function subscribeRound(w: World, { holder, asks }: Actor, roundId: Id, amount: Cents, wantsSeat: boolean): CommandResult {
+export function subscribeRound(w: World, { id: player, holder, asks }: Actor, roundId: Id, amount: Cents, wantsSeat: boolean): CommandResult {
   if (!isPositiveInteger(amount)) return refuse('invalidAmount');
   const round = w.rounds[roundId];
   if (round === undefined) return refuse('notFound');
@@ -175,7 +175,7 @@ export function subscribeRound(w: World, { holder, asks }: Actor, roundId: Id, a
   if (round.status === 'open' && amount <= balance(w, holder) + before && amount > round.targetAmount) {
     return refuse('invalidAmount');
   }
-  const block = commitBlock(w, roundId, holder, amount);
+  const block = commitBlock(w, roundId, holder, amount) ?? newSharesBlock(w, player, holder, round);
   if (block !== null) return refuse(block);
   if (asks) return OK;
   commit(w, roundId, holder, amount);

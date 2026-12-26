@@ -244,6 +244,15 @@ describe('changing the group', () => {
     expect(document.body.textContent).toContain('Ora votano i soci di Bruni Holding.');
   });
 
+  test('says what is to be paid first to close one below zero, and sends it back', async () => {
+    FakeWorker.answers.groupPreview = { ...GROUP_PREVIEW, topUp: { holdingId: TOP + 1, name: 'Bruni Moda', amount: 12_000_00 } } satisfies GroupPreview;
+    const w = await play('company', { companyId: TOP });
+    await click(button(/^Scioglila/));
+    expect(plain(dialog())).toContain('metti tu € 12.000 nella sua cassa.');
+    await click(confirm());
+    expect(commands(w)).toEqual([{ c: 'dissolveHolding', holdingId: TOP, topUp: 12_000_00 }]);
+  });
+
   test('does nothing that cannot be done, and says which link forbids it', async () => {
     FakeWorker.answers.groupPreview = GROUP_REFUSED;
     await play('company', { companyId: TOP });

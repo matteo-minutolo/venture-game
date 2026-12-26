@@ -52,7 +52,7 @@ export function ChangePreview({ preview, aboutId, mineOutside, names, ends = nul
   /** What is said of it afterwards, if it ends. */
   ends?: string | null;
 }) {
-  const { refusal, before, after, fees, tax, taxPutOff, cash, asks, worthBefore, worthAfter, newShares } = preview;
+  const { refusal, before, after, fees, tax, taxPutOff, cash, topUp, asks, worthBefore, worthAfter, newShares } = preview;
   if (refusal !== null || after === null) {
     return <p className="change-refused" role="alert" data-testid="change-refused"><strong>{t.cannot}</strong> {refusal === null ? it.common.failed : refusalText(refusal, names)}</p>;
   }
@@ -88,6 +88,7 @@ export function ChangePreview({ preview, aboutId, mineOutside, names, ends = nul
         {cash !== 0 && <Fact label={cash > 0 ? t.cashIn : t.cashOut}><span className="num">{fmtExactMoney(Math.abs(cash))}</span></Fact>}
         {(newShares ?? 0) > 0 && <Fact label={t.newShares}><span className="num">{fmtNumber(newShares!)}</span></Fact>}
       </dl>
+      {topUp !== null && <p className="change-topup">{fill(t.topUp, { company: names.company, name: topUp.name, amount: fmtExactMoney(topUp.amount) })}</p>}
       {tax > 0 && cash > 0 && <p className="quiet">{t.taxWhy}</p>}
       <div className="change-asks">
         {asks.length === 0 ? <p className="gain">{t.asksNobody}</p> : asks.map(({ holdingId, name, rule }) => <p key={holdingId}>{fill(t.asks[rule], { name })}</p>)}

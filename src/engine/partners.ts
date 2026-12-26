@@ -2,7 +2,7 @@
  * Whoever is in a holding with others: relatives who put what they have in it, investors, the market; what they want of it, and what happens when they disagree. Nothing here
  * draws from the generator of the world: whoever plays with no holdings sees nothing move.
  */
-import { byVoice, voiceOf } from './blocs';
+import { byVoice, decidedBy, voiceOf } from './blocs';
 import { controllerOf, syncBoard } from './board';
 import { opinionOf, tiltOf } from './bonds';
 import { onProceeds, onPurchase } from './books';
@@ -16,15 +16,16 @@ import { discountOf, holdingsById, isHolding, ownsPartOf, throughValue } from '.
 import { mayTrade } from './inside';
 import { aiEstimateValue, distributeExit } from './investors';
 import { isInHand, isMinor } from './kin';
+import { throughEstimate } from './knowledge';
 import { GROUP_DRAW } from './kinIds';
 import { balance, transfer } from './ledger';
 import { addNews, concernsPlayer } from './news';
 import { cancelListing } from './pending';
 import { rejectedLately } from './proposals';
-import { publicWorth } from './fairPrice';
-import { chargeBlock, newContribution, proposeChange, termsToday } from './reshape';
+import { FAIR_WITHIN, publicWorth } from './fairPrice';
+import { chargeBlock, newContribution, newDissolution, proposeChange, termsToday } from './reshape';
 import { hash01 } from './rng';
-import { PUBLIC } from './types';
+import { PUBLIC, RESHAPES } from './types';
 import type { Cents, CommandResult, Company, Day, ErrorCode, Holding, Id, ListBlock, PartnerCommand, Reshape, World } from './types';
 import { companyOf } from './util';
 import { marketValue } from './valuation';
@@ -82,11 +83,11 @@ export function askingBlock(w: World, playerId: Id, { holdingId, personId, compa
 const changeOfJoin = ({ personId, ...cmd }: Join): Reshape => newContribution({ ...cmd, fromId: personId });
 
 /** What it would come to if they said yes, which it does not tell (groupPreview.ts). */
-export function joinTerms(w: World, playerId: Id, cmd: Join): { block: ErrorCode } | { block: null; change: Reshape; newShares: number } {
+export function joinTerms(w: World, playerId: Id, cmd: Join): { block: ErrorCode } | { block: null; change: Reshape; newShares: number; cash: Cents } {
   const block = askingBlock(w, playerId, cmd);
   if (block !== null) return { block };
   const change = changeOfJoin(cmd), terms = termsToday(w, change);
-  return terms.ok ? { block: null, change, newShares: terms.newShares } : { block: terms.error };
+  return terms.ok ? { block: null, change, newShares: terms.newShares, cash: 0 } : { block: terms.error };
 }
 
 function askToJoin(w: World, playerId: Id, cmd: Join): CommandResult {
@@ -96,6 +97,46 @@ function askToJoin(w: World, playerId: Id, cmd: Join): CommandResult {
   const holding = companyOf(w, holdingId);
   const result = proposeChange(w, playerId, changeOfJoin(cmd), (today) => (today !== newShares ? 'termsChanged' : wouldBringIn(w, personId, holding, companyId, shares, newShares) ? null : 'wontJoin'));
   return result === null ? OK : refuse(result);
+}
+
+// ---- What a change would leave them
+
+/** The part of what they have in the holding that a partner lets go for the sake of the rest: beyond it they say no, whatever everybody thinks the two sides are worth. */
+const MOST_LOSS = 0.05;
+
+/**
+ * Whether a change of the group leaves a holder about as well off, by what they think themself of what goes and of what comes; and with their half of the votes, if they have it: no
+ * price is fair for that. Whether the terms are even by what everybody can tell is asked apart (governance.ts).
+ */
+export function seesNoLoss(w: World, c: Company, { what, companyId, otherId, shares, newShares, fromId = 0, cash = 0 }: Reshape, holderId: Id): boolean {
+  const thinks = (id: Id, n?: number): number => {
+    const one = w.companies[id];
+    if (one === undefined || one.sharesOutstanding === 0) return 0;
+    const whole = isHolding(one) ? throughBy(w, holderId, one) * one.sharesOutstanding : aiEstimateValue(w, holderId, id);
+    return n === undefined ? whole : (whole * n) / one.sharesOutstanding;
+  };
+  const theirs = decidedBy(w, c, holderId), had = theirs / c.sharesOutstanding, before = thinks(c.id);
+  /** With that part of something worth that. */
+  const isAsGood = (has: number, worth: number) => !(had >= 0.5 && has < 0.5) && has * worth >= had * before * (1 - MOST_LOSS);
+  switch (RESHAPES[what]) {
+    case 'contribute': {
+      const brought = thinks(companyId, shares);
+      if (fromId !== c.id) return isAsGood(theirs / (c.sharesOutstanding + newShares), before + brought);
+      const into = w.companies[otherId];
+      return into === undefined || isAsGood(had, before - brought + (newShares / (into.sharesOutstanding + newShares)) * (thinks(otherId) + brought));
+    }
+    case 'branch':
+      return isAsGood(theirs / Math.max(1, c.sharesOutstanding - shares), before - thinks(companyId, newShares) - cash);
+    case 'merge': {
+      const [from, into] = [w.companies[companyId], w.companies[otherId]];
+      // Where one has a part of the other it is not so easily said: what everybody can tell will do.
+      if (from === undefined || into === undefined || (from.shares[otherId] ?? 0) > 0 || (into.shares[companyId] ?? 0) > 0) return true;
+      const all = into.sharesOutstanding + newShares;
+      return isAsGood(c === from ? (had * newShares) / all : theirs / all, thinks(companyId) + thinks(otherId));
+    }
+    default:
+      return true;
+  }
 }
 
 // ---- What they think of who leads it
@@ -294,7 +335,7 @@ export function carryOutPartner(w: World, playerId: Id, cmd: PartnerCommand): Co
 /** For how long two who disagree wait before one of them names a price. */
 const QUARREL_DAYS = 90;
 
-/** Each quarter: dividends that go up a level; who has waited too long for one asks for another leader; and of two who disagree one, run by the game, names a price. */
+/** Each quarter: dividends that go up a level; who has waited too long for one asks for another leader; and of two who disagree one, run by the game, names a price, or asks to divide all of it. */
 export function stepHoldingsQuarter(w: World): void {
   stepHoldingDividends(w);
   for (const c of holdingsById(w)) {
@@ -304,9 +345,20 @@ export function stepHoldingsQuarter(w: World): void {
     const byId = largestOf(w, c);
     const toId = byId === null ? null : otherHalf(w, c, byId);
     if (byId === null || toId === null) continue;
+    // Whoever names a price for what they know little of gives the other the choice of the better side: they would rather have each their part of it.
+    if (!knowsWell(w, byId, c)) {
+      proposeChange(w, byId, newDissolution(c.id, byId));
+      continue;
+    }
     const price = Math.floor(throughBy(w, byId, c));
     if (namingBlock(w, c, byId, toId, price) === null) name(w, c, byId, toId, price);
   }
+}
+
+/** Whether what they can tell of it is as little apart as a fair price may be. */
+function knowsWell(w: World, holderId: Id, c: Company): boolean {
+  const { low, high } = throughEstimate(w, holderId, c);
+  return low > 0 && high <= low * (1 + 2 * FAIR_WITHIN);
 }
 
 /** Who has most of a holding of those run by the game: a person or a fund. */
@@ -371,8 +423,8 @@ function viewOf(w: World, c: Company): number {
   return node(from) + (node(from + 1) - node(from)) * smooth;
 }
 
-/** By how many of the steps of that opinion (`stockMarket.view.sd`) the price goes up or down with it. */
-const VIEW_SWING = 2.5;
+/** By how many of the steps of that opinion (`stockMarket.view.sd`) the price goes up or down with it: so few that it does not pay to wait for the one and for the other. */
+const VIEW_SWING = 1;
 
 /**
  * Each day, after the prices of the companies that work: that of each listed holding goes towards what it goes for, what is under it less the discount, a little more or less by the

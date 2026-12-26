@@ -22,7 +22,7 @@ import { proposeMotion, voteOnMotion } from './proposals';
 import { chargeBlock, dealtLately, isAllTheirs, noteDealt, spareOf } from './reshape';
 import { isRaising } from './rounds';
 import { PUBLIC, WORLD } from './types';
-import type { Cents, Command, CommandResult, Company, ErrorCode, Id, Motion, RelatedDeal, World } from './types';
+import type { Cents, Command, CommandResult, Company, ErrorCode, Id, Motion, RelatedDeal, Round, World } from './types';
 import { companyOf } from './util';
 
 /** The commands that may be done through a holding: those with a `via`, but for `contribute`, which reshape.ts answers. */
@@ -102,8 +102,20 @@ const isAsking = (w: World, holdingId: Id): boolean =>
 const isTheirSide = (w: World, playerId: Id, otherId: Id): boolean => otherId !== WORLD && otherId !== PUBLIC && isSideOf(w, playerId, otherId);
 
 /**
+ * Why the player, or a holding of theirs (`holderId`), may not buy new shares of a company for which they decide too, at the price of that round; null if they may. Within a group,
+ * where others are in the one or in the other, new shares are sold as those there are: at the middle of what everybody can tell (R211).
+ */
+export function newSharesBlock(w: World, playerId: Id, holderId: Id, { companyId, pricePerShare }: Round): 'unfairPrice' | null {
+  const c = companyOf(w, companyId);
+  if (!isHoldingId(holderId) && !isHoldingId(companyId)) return null;
+  if (!isTheirSide(w, playerId, companyId) || isEvenPrice(w, c, pricePerShare)) return null;
+  const isAlone = isAllTheirs(w, playerId, companyId) && (holderId === playerId || isAllTheirs(w, playerId, holderId));
+  return isAlone ? null : 'unfairPrice';
+}
+
+/**
  * Whether the price is one for that side: to a relative it pays, and from one it takes, what everybody finds fair, or it would be a way to take its money out without the tax there
- * is on it. Of a listed company the market makes the price, and of new shares the round.
+ * is on it. Of a listed company the market makes the price, and of new shares `newSharesBlock` answers.
  */
 const isEvenWith = (w: World, playerId: Id, otherId: Id, { companyId, fromId, pricePerShare }: RelatedDeal): boolean => {
   const c = w.companies[companyId];

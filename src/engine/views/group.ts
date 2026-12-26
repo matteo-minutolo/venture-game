@@ -268,10 +268,10 @@ const CHANGES: readonly Command['c'][] = ['foundHolding', 'contribute', 'handUp'
 export function groupPreviewView(w: World, obs: Id, cmd: Command): GroupPreview | null {
   const state = stateOf(w, obs);
   if (state === null || state.gameOver || !CHANGES.includes(cmd.c)) return null;
-  const { block, newShares, cash, fees, tax, taxPutOff, asks, after } = previewOf(w, obs, cmd as GroupChange);
+  const { block, newShares, cash, fees, topUp, tax, taxPutOff, asks, after } = previewOf(w, obs, cmd as GroupChange);
   const worthBefore = worthOfAll(w, obs);
   return {
-    refusal: block, before: groupsView(w, obs), after: after === null ? null : groupsView(after, obs), newShares: after === null ? null : newShares, cash, fees, tax, taxPutOff,
+    refusal: block, before: groupsView(w, obs), after: after === null ? null : groupsView(after, obs), newShares: after === null ? null : newShares, cash, fees, topUp: topUp && { ...topUp, name: companyOf(w, topUp.holdingId).name }, tax, taxPutOff,
     worthBefore, worthAfter: after === null ? worthBefore : worthOfAll(after, obs), asks: asks.map(({ holdingId, rule }) => ({ holdingId, name: companyOf(w, holdingId).name, rule })),
   };
 }

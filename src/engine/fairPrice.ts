@@ -20,3 +20,6 @@ export function isEvenPrice(w: World, c: Company, pricePerShare: Cents): boolean
   const middleOne = publicWorth(w, c) / c.sharesOutstanding;
   return Math.abs(pricePerShare - middleOne) <= Math.max(1, FAIR_WITHIN * middleOne);
 }
+
+/** The most that is still a fair price for a share of it: what who commands pays for new shares of a holding of theirs, so that nobody else in it has less. */
+export const dearestEven = (w: World, c: Company): Cents => Math.max(1, Math.floor(((1 + FAIR_WITHIN) * publicWorth(w, c)) / Math.max(1, c.sharesOutstanding)));

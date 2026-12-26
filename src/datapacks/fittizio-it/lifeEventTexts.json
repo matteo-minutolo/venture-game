@@ -312,7 +312,7 @@
     "options": [
       {
         "label": "Ascolta tutti e due, e non dire la tua",
-        "good": "Dopo un po’ si stancano di litigare. Nessuno ti ringrazia, nessuno ti accusa.",
+        "good": "Dopo un po’ si stancano di litigare. Da te, dice {nome}, sperava in una parola di più.",
         "bad": "{nome} racconta che, nel momento difficile, da te sono arrivati solo sospiri."
       },
       {
@@ -538,7 +538,7 @@
   },
   "manoTesa": {
     "title": "Una mano tesa",
-    "situation": "Fra te e {nome} non corre buon sangue. Oggi ti ferma per strada, dice che è {stanco|stanca} di questa guerra e ti tende la mano. Non chiede scusa, ma la mano resta lì.",
+    "situation": "Fra te e {nome} non corre buon sangue. Un giorno ti ferma per strada, dice che è {stanco|stanca} di questa guerra e ti tende la mano. Di chi ha cominciato non parla, ma la mano resta lì.",
     "options": [
       {
         "label": "Rispondi con gentilezza, e prendi tempo",
@@ -551,7 +551,7 @@
         "bad": "Con {nome} la rivalità finisce qui. C’è chi racconta che hai ceduto tu."
       },
       {
-        "label": "Chiedi prima delle scuse, davanti a tutti",
+        "label": "Accetta, se lo ripete davanti a tutti",
         "good": "{nome} ci pensa a lungo, poi lo fa. La rivalità finisce qui, e ne esci a testa alta.",
         "bad": "{nome} scoppia a ridere e se ne va. Di mani tese, per un pezzo, non se ne vedranno."
       }
@@ -573,7 +573,7 @@
       },
       {
         "label": "Chiedi a {battesimo} che cosa ha contro di te",
-        "good": "Viene fuori un vecchio malinteso. Non è ancora la pace, ma il veleno è finito.",
+        "good": "Vi dite tutto, anche il peggio. Non è ancora la pace, ma il veleno è finito.",
         "bad": "{nome} ti elenca dodici ragioni, in ordine di importanza."
       },
       {
@@ -849,7 +849,7 @@
     "options": [
       {
         "label": "Prometti di passare presto",
-        "good": "Non si arrabbia nessuno. Ma il posto resta apparecchiato, e vuoto.",
+        "good": "Al telefono sospira, poi parla d’altro. Il posto resta apparecchiato, e vuoto.",
         "bad": "«Presto» l’avevi detto anche l’ultima volta. {Tuo padre|Tua madre} se lo ricorda."
       },
       {
@@ -1790,7 +1790,7 @@
   },
   "cosaDettaSottovoce": {
     "title": "Una cosa detta sottovoce",
-    "situation": "{nome} ti ha confidato che sta pensando di lasciare tutto e ricominciare altrove. Fra due settimane c’è una cena, e lo sai già: chiederanno a te se ne sai qualcosa.",
+    "situation": "{nome} ti ha confidato che sta pensando di lasciare tutto e ricominciare altrove. Fra due settimane c’è una cena senza {lui|lei}, e lo sai già: chiederanno a te se ne sai qualcosa.",
     "options": [
       {
         "label": "Di’ che non ne sai niente",
@@ -1799,7 +1799,7 @@
       },
       {
         "label": "Cambia discorso, con una storia delle tue",
-        "good": "Ridono tutti, e la domanda la dimenticano. {nome} ti stringe il braccio, all’uscita.",
+        "good": "Ridono tutti, e la domanda la dimenticano. Il giorno dopo {nome} ti scrive una parola sola: «Grazie».",
         "bad": "La storia finisce, e la domanda è ancora lì. Del tuo imbarazzo, {nome} viene a sapere tutto."
       },
       {
@@ -2056,7 +2056,7 @@
       },
       {
         "label": "Invita {battesimo} a pranzo",
-        "good": "Di {azienda} non parlate mai. Con {nome}, finora, c’erano state solo firme.",
+        "good": "Di {azienda} non parlate mai. Come assemblea, dice {nome}, è la migliore dell’anno.",
         "bad": "{nome} parla solo della sua macchina nuova. Il pranzo, però, era buono per tutti e due."
       }
     ]

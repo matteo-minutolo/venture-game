@@ -73,11 +73,17 @@ describe('what a choice in the life of the player surely does', () => {
         // Where it can only fall it is said that it does, and not that people talk: at times it falls because one keeps quiet.
         const falls = ways.every((effects) => effects.reduce((sum, e) => (e.k === 'fame' ? sum + e.delta : sum), 0) < 0);
         expect([stakes.includes('fame'), stakes.includes('talk') && falls], `${def.id} ${option}`).toEqual([falls, false]);
+        // A rivalry lasts for years: where it only may come it is said that it may.
+        const rivals = ways.map((effects) => effects.some((e) => e.k === 'tie' && e.tie === 'rival'));
+        expect([stakes.includes('rival'), stakes.includes('mayRival')], `${def.id} ${option}`).toEqual([rivals.every(Boolean), rivals.includes(true) && rivals.includes(false)]);
         if (stakes.includes('esteem')) expect(ways.every((effects) => effects.some((e) => e.k === 'opinion' && e.delta < 0)), `${def.id} ${option}`).toBe(true);
         told += stakes.length;
       }
     }
     expect(told).toBeGreaterThan(40);
+    const article = { id: 1, defId: 'articoloScomodo', personId: one!, companyId: null, openedDay: w.day, deadlineDay: w.day + 14, cash: 80_000_00 };
+    w.player!.lifeCards = { 1: article };
+    expect(lifeCardViews(w, me)[0]!.options.map(({ stakes }) => stakes.includes('mayRival'))).toEqual([false, false, true]);
     const secret = w.pack.lifeEvents.find(({ id }) => id === 'segretoRaccontato')!;
     w.player!.lifeCards = { 1: { id: 1, defId: secret.id, personId: one!, companyId: null, openedDay: w.day, deadlineDay: w.day + 14, cash: 80_000_00 } };
     expect(lifeCardViews(w, me)[0]!.options.find(({ option }) => option === 2)!.stakes).toEqual(expect.arrayContaining(['ends', 'trait']));

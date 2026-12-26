@@ -38,6 +38,8 @@ export const LIFE_WHO: readonly LifeWho[] = [
 export type LifeNeed =
   /** Of the player: they lead a company (`{azienda}` is that one), with at least two executives; they have a post, or none; they live on the least there is, and could not live better for long; they are not rich; they have shares of some company. */
   | 'leads' | 'team' | 'post' | 'noPost' | 'livesSimply' | 'notRich' | 'holds'
+  /** They have a post that is their work, at the head of a company or of an area of one, and not only a seat; they have shares of some company that they do not lead. */
+  | 'works' | 'holdsOthers'
   /** They have a rival; no mentor; no pupil; fewer than the traits a life can give; hardly any attention left. */
   | 'rival' | 'noMentor' | 'noPupil' | 'roomForTrait' | 'tired'
   /** Of the other: they have no post, and are of an age to want one; they are worth less than the player, by what everybody can tell; the player has known them for two years. */
@@ -49,10 +51,10 @@ export type LifeNeed =
    * way of life costs, and are worth little); that they are at the head of no grown company; that finance is not their trade.
    */
   | 'theyCouldNeed' | 'theyAreNoHead' | 'theyAreNewToFinance'
-  /** Of the company in common: at least one more person has shares of it. */
-  | 'thirdPartner';
+  /** Of the company in common: at least one more person has shares of it; of the one that the player leads, that it is more than an idea, and has somebody to sell to. */
+  | 'thirdPartner' | 'hasCustomers';
 export const LIFE_NEEDS: readonly LifeNeed[] = [
-  'leads', 'team', 'post', 'noPost', 'livesSimply', 'notRich', 'holds', 'rival', 'noMentor', 'noPupil', 'roomForTrait', 'tired', 'theyAreIdle', 'theyArePoorer', 'knownForYears', 'neverTalked', 'theyCouldNeed', 'theyAreNoHead', 'theyAreNewToFinance', 'thirdPartner',
+  'leads', 'team', 'post', 'noPost', 'livesSimply', 'notRich', 'holds', 'works', 'holdsOthers', 'rival', 'noMentor', 'noPupil', 'roomForTrait', 'tired', 'theyAreIdle', 'theyArePoorer', 'knownForYears', 'neverTalked', 'theyCouldNeed', 'theyAreNoHead', 'theyAreNewToFinance', 'thirdPartner', 'hasCustomers',
 ];
 
 /** A sum by how much it weighs on the player: a present; a holiday; what one thinks over for a week. */
@@ -231,6 +233,7 @@ function problemsOf(def: LifeCardDef): string[] {
   if (def.options.filter(({ trait }) => trait === undefined).length < 2) problems.push('options: fewer than two for who has no trait');
   if (def.who.length === 0 && (def.opinion !== undefined || def.theirAge !== undefined || def.theirFame !== undefined || def.needs.some((need) => need.startsWith('they') || need === 'knownForYears' || need === 'neverTalked'))) problems.push('who: asks something of nobody');
   if (has(def, 'thirdPartner') && !isOnly(def, 'partner', 'heir')) problems.push('needs: a third partner where there are not two');
+  if (has(def, 'hasCustomers') && !has(def, 'leads')) problems.push('needs: customers of a company that nobody leads');
   if (def.who.some((one) => WITH_COMPANY.includes(one)) && !isOnly(def, ...WITH_COMPANY)) problems.push('who: a company in common with some of them only');
   return problems;
 }

@@ -1,6 +1,7 @@
 /** The card of a person and the faces of many: put together from what everybody can see, and nothing kept for it. */
 import { describe, expect, it } from 'vitest';
 import { dayFromIso } from '../../src/engine/calendar';
+import { setTie } from '../../src/engine/bonds';
 import { resignChair, setChair } from '../../src/engine/board';
 import { issueShares, transferShares } from '../../src/engine/captable';
 import { postOf } from '../../src/engine/careers';
@@ -374,6 +375,17 @@ describe('the life of a person', () => {
       expect(life.map(({ year, kind, name }) => [year, kind, name])).toEqual([[2027, 'founded', 'Beta'], [2027, 'foundedLed', 'Alfa'], [2028, 'studied', null], [2029, 'trait', null]]);
       expect(life[2]!.course).toEqual({ courseId: 'serale', ability: 'finance', sectorId: null });
       expect(life[3]!.trait).toBe('temprato');
+    });
+
+    it('tells a rivalry from its beginning to the peace, and not that it was over because somebody died', () => {
+      const { w, player } = start();
+      const [ada, ugo] = [mkPerson(w), mkPerson(w)];
+      for (const { id } of [ada, ugo]) expect(setTie(w, id, 'rival', 'card')).toBe(true);
+      w.day = dayFromIso('2030-02-01');
+      expect(setTie(w, ada.id, 'friend', 'card')).toBe(true);
+      expect(setTie(w, ugo.id, null, 'died')).toBe(true);
+      const life = personView(w, player, player)!.life.slice(1);
+      expect(life.map(({ year, kind, personId }) => [year, kind, personId])).toEqual([[2027, 'rival', ada.id], [2027, 'rival', ugo.id], [2030, 'peace', ada.id], [2030, 'friend', ada.id]]);
     });
 
     it('tells what they closed, what failed, and what came to the market with them', () => {

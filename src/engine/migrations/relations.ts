@@ -1524,8 +1524,9 @@ export const LIFE_EVENTS_FOR_OLD_GAMES: readonly unknown[] = [
   {
     id: 'capitoloSuDiTe',
     theme: 'leisure',
-    who: ['friend', 'contact', 'formerColleague'],
+    who: ['friend', 'oldContact', 'formerColleague'],
     age: [45, 120],
+    opinion: [0, 100],
     theirAge: [55, 120],
     needs: [],
     weight: 1,
@@ -1754,7 +1755,7 @@ export const LIFE_EVENTS_FOR_OLD_GAMES: readonly unknown[] = [
     theme: 'rivals',
     who: ['contact'],
     age: [22, 90],
-    opinion: [0, 20],
+    opinion: [10, 20],
     theirAge: [25, 65],
     needs: [],
     weight: 1,
@@ -1825,7 +1826,7 @@ export const LIFE_EVENTS_FOR_OLD_GAMES: readonly unknown[] = [
     theme: 'work',
     who: [],
     age: [22, 120],
-    needs: ['post'],
+    needs: ['works'],
     weight: 1,
     prudent: 0,
     options: [
@@ -1844,7 +1845,7 @@ export const LIFE_EVENTS_FOR_OLD_GAMES: readonly unknown[] = [
     theme: 'work',
     who: [],
     age: [22, 120],
-    needs: ['post'],
+    needs: ['works'],
     weight: 1,
     prudent: 0,
     options: [
@@ -1891,7 +1892,7 @@ export const LIFE_EVENTS_FOR_OLD_GAMES: readonly unknown[] = [
     theme: 'work',
     who: [],
     age: [22, 120],
-    needs: ['leads'],
+    needs: ['leads', 'hasCustomers'],
     weight: 1,
     prudent: 0,
     options: [
@@ -1998,7 +1999,7 @@ export const LIFE_EVENTS_FOR_OLD_GAMES: readonly unknown[] = [
     theme: 'money',
     who: [],
     age: [22, 120],
-    needs: ['holds'],
+    needs: ['holdsOthers'],
     weight: 1,
     prudent: 0,
     options: [

@@ -63,9 +63,9 @@ const LIVES = {
   'at 27, without a post': { age: 27, fame: 1, who: ['contact', 'oldContact', 'friend', 'parent', 'mentorToBe'], opinions: [-35, 70], has: [...NEW, 'knownForYears'] },
   /** A game begun before parents were there. */
   'at 27, with no parents': { age: 27, fame: 1, who: ['contact', 'oldContact', 'friend', 'mentorToBe'], opinions: [-35, 70], has: [...NEW, 'knownForYears'] },
-  'in a first job, at 30': { age: 30, fame: 1.5, who: ['contact', 'oldContact', 'friend', 'parent', 'boss', 'colleague', 'mentorToBe'], opinions: [-35, 70], has: [...KNOWN, 'post', 'livesSimply', 'noMentor', 'noPupil'] },
+  'in a first job, at 30': { age: 30, fame: 1.5, who: ['contact', 'oldContact', 'friend', 'parent', 'boss', 'colleague', 'mentorToBe'], opinions: [-35, 70], has: [...KNOWN, 'post', 'works', 'livesSimply', 'noMentor', 'noPupil'] },
   'the leader of a company, at 45': {
-    age: 45, fame: 2.5, opinions: [-60, 80], has: [...KNOWN, 'post', 'leads', 'team', 'rival', 'noPupil', 'tired'],
+    age: 45, fame: 2.5, opinions: [-60, 80], has: [...KNOWN, 'post', 'works', 'leads', 'hasCustomers', 'team', 'rival', 'noPupil', 'tired'],
     who: ['contact', 'oldContact', 'friend', 'rival', 'mentor', 'parent', 'employee', 'director', 'investor', 'partner', 'formerColleague', 'pupilToBe'],
   },
   /** With no post and no parents left, but shares, seats and memories. */

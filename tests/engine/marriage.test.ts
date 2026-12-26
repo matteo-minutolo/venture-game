@@ -173,8 +173,9 @@ describe('meeting somebody', () => {
 
 describe('courting', () => {
   /** Months until they would say yes, doing that each month. */
-  function monthsWith(seed: number, gestures: ('evening' | 'trip' | 'present' | 'relatives')[]): number {
+  function monthsWith(seed: number, gestures: ('evening' | 'trip' | 'present' | 'relatives')[], mine: string): number {
     const w = withPlayer('medium', { world: mkWorld(seed) });
+    w.persons[w.playerId!]!.traits = [mine];
     transfer(w, WORLD, w.playerId!, 1_000_000_00, 'seed');
     meetNew(w);
     for (let month = 0; month < 60; month++) {
@@ -187,13 +188,14 @@ describe('courting', () => {
   }
 
   it('takes from nine months to three years, for who does something each month; and comes to nothing for who does nothing', () => {
-    for (const seed of [1, 2, 3]) {
+    // For who is easy to like, for most, and for who is not.
+    for (const [seed, mine] of [[1, 'carismatico'], [2, 'metodico'], [3, 'schivo']] as const) {
       for (const gestures of [['evening'], ['evening', 'relatives'], ['trip', 'evening']] as const) {
-        const months = monthsWith(seed, [...gestures]);
+        const months = monthsWith(seed, [...gestures], mine);
         expect(months, gestures.join()).toBeGreaterThanOrEqual(9);
         expect(months, gestures.join()).toBeLessThanOrEqual(36);
       }
-      expect(monthsWith(seed, [])).toBe(Infinity);
+      expect(monthsWith(seed, [], mine)).toBe(Infinity);
     }
   }, 30_000);
 

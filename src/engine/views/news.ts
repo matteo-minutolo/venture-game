@@ -188,7 +188,7 @@ function changesOf({ data: { changed } }: News): LifeChange[] {
   if (typeof changed !== 'string') return [];
   return changed.split(',').flatMap((one): LifeChange[] => {
     const [what, first, second] = one.split(':');
-    if (what === 'esteem' || what === 'fame') return [{ what, by: Number(first) }];
+    if (what === 'esteem' || what === 'fame' || what === 'close') return [{ what, by: Number(first) }];
     if (what === 'learn') return [{ what, ability: first as Ability, by: Number(second) }];
     return what === 'trait' ? [{ what, trait: first! }] : [];
   });

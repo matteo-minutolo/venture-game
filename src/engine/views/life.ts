@@ -29,10 +29,10 @@ function stakesOf(w: World, card: LifeCard, option: number): LifeStake[] {
   const ends: (readonly LifeEffect[])[] = isLoan ? [always] : [[...always, ...good], ...(base < 1 ? [[...always, ...bad]] : [])];
   const surely = (holds: (effects: readonly LifeEffect[]) => boolean) => ends.every(holds);
   const makesRival = (effects: readonly LifeEffect[]) => effects.some((one) => one.k === 'tie' && one.tie === 'rival');
-  const sum = (effects: readonly LifeEffect[], k: 'opinion' | 'fame') => effects.reduce((total, e) => (e.k === k ? total + e.delta : total), 0);
+  const sum = (effects: readonly LifeEffect[], k: 'opinion' | 'warmth' | 'fame') => effects.reduce((total, e) => (e.k === k ? total + e.delta : total), 0);
   const tie = card.personId === null ? undefined : tieWith(w, card.personId)?.tie;
   const all: [LifeStake, boolean][] = [
-    ['esteem', card.personId !== null && surely((e) => sum(e, 'opinion') < 0)],
+    ['esteem', card.personId !== null && surely((e) => sum(e, 'opinion') + sum(e, 'warmth') < 0)],
     ['ends', tie !== undefined && tie !== 'rival' && surely((e) => e.some((one) => one.k === 'tie' && one.tie === null))],
     ['rival', tie !== 'rival' && surely(makesRival)],
     // Only likely, but it lasts for years: who may come to it is told, as of what is certain.

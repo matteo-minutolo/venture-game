@@ -1,5 +1,5 @@
 /**
- * The cards of the family, not in the game yet: nothing in them that is not true of whom they are about, no choice that is always right and none that pays; and of
+ * The cards of the family: nothing in them that is not true of whom they are about, no choice that is always right and none that pays; and of
  * who is not of age nothing but home and school.
  */
 import { describe, expect, it } from 'vitest';
@@ -12,7 +12,7 @@ import { FAMILY_WHO, hasCompany, isOfFamily, lifeProblems, loadLifeCards, loadLi
 import type { LifeCardDef, LifeCardTexts, LifeEffect } from '../../src/engine/lifeCatalogue';
 import { subjectsOf } from '../../src/engine/lifeFits';
 import { withNames } from '../../src/i18n/lifeEvents';
-import { withPlayer } from './helpers';
+import { smallWorld, withPlayer } from './helpers';
 import { BADLY_WRITTEN, EVEN, bestForSomebody, effectsOf, fameIn, learntIn, mean, openIn, valueOf, worth } from './lifeChoices';
 
 const cards = loadLifeCards(rawCards);
@@ -33,14 +33,13 @@ describe('the cards of the family', () => {
     for (const kind of FAMILY_WHO) expect(about(kind).length, kind).toBeGreaterThanOrEqual(1);
   });
 
-  it('are in no way mixed with those of the game, where there is no family yet to bring them', () => {
+  it('come after those of the game, each once, and to nobody who has no family', () => {
     const { lifeEvents } = loadDataPack(rawFittizioIt);
-    expect(cards.filter(({ id }) => lifeEvents.some((def) => def.id === id))).toEqual([]);
-    expect(lifeEvents.filter(isOfFamily)).toEqual([]);
-    const w = withPlayer('medium');
-    // The roof of a parent asks for nothing new.
-    expect(cards.filter((def) => !isOfFamily(def)).map(({ id }) => id)).toEqual(['tettoCheGocciola']);
-    expect(cards.filter((def) => isOfFamily(def) && subjectsOf(w, def).length > 0)).toEqual([]);
+    expect(lifeEvents.slice(-cards.length)).toEqual(cards);
+    expect(lifeEvents.slice(0, -cards.length).filter((def) => isOfFamily(def) || def.theme === 'family')).toEqual([]);
+    const w = withPlayer('medium', { world: smallWorld(774, 0.03) });
+    // The roof of a parent is of anybody who has one.
+    expect(cards.filter((def) => subjectsOf(w, def).length > 0).map(({ id }) => id)).toEqual(['tettoCheGocciola']);
   });
 
   it('ask for nothing that the pack does not have', () => {

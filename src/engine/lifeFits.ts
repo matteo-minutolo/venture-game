@@ -7,10 +7,12 @@ import { isFamilyFriend, seenOpinion, tieWith } from './bonds';
 import { yearsBetween } from './calendar';
 import { companiesOf, holdersOf } from './captable';
 import { fameOf, fameStars } from './fame';
+import { isMinor, isTold, kinOf, minorsOf, relationOf, relativesOf, spouseOf } from './kin';
 import { abilityView, estimate, publicNetWorth } from './knowledge';
 import { balance } from './ledger';
-import { OLDEST, WITH_COMPANY, isOfFamily } from './lifeCatalogue';
+import { OLDEST, WITH_COMPANY } from './lifeCatalogue';
 import type { LifeCardDef, LifeNeed, LifeWho } from './lifeCatalogue';
+import { closenessOf } from './marriage';
 import { EXEC_AREAS, operativePayM, salaryFor } from './pay';
 import { ADULT_AGE, age } from './people';
 import { seatFeeM } from './jobs';
@@ -33,6 +35,10 @@ const SIMPLY_YEARS = 2, SIMPLY_PAY = 1.5;
 const RICH_YEARS = 15;
 /** From so many stars of finance somebody goes to no evening course of it. */
 const FINANCE_STARS = 3.5;
+/** From this age on a child has something to say of their brothers and sisters. */
+const TALKS_FROM = 4;
+/** How far a relative may be, by steps, to want something of the family for themself. */
+const KIN_STEPS = 4;
 /** A mentor is at least as old as the player, or as this. */
 const MENTOR_AGE = 45;
 
@@ -63,10 +69,23 @@ function once<K, T>(what: string, key: K, work: () => T): T {
   return answer;
 }
 
-/** Whether a card may be about them, or bring them: alive, of age, not the player, and not somebody with a real name, of whom nothing is invented. */
+/** Whether a card may be about them, or bring them: alive, of age but for a child of the player's, not the player, and not somebody with a real name, of whom nothing is invented. */
 const isFit = (w: World, id: Id): boolean => once('fit', id, () => {
   const person = w.persons[id];
-  return person !== undefined && person.deathDay === null && id !== w.playerId && age(w, person) >= ADULT_AGE && !(w.identities?.personIds.includes(id) ?? false);
+  return person !== undefined && person.deathDay === null && id !== w.playerId && (age(w, person) >= ADULT_AGE || isMinorOfTheirs(w, id)) && !(w.identities?.personIds.includes(id) ?? false);
+});
+
+/** A child of the player's who is not of age: the only minor a card may be about, and only one that says so (`LifeWho`). */
+const isMinorOfTheirs = (w: World, id: Id): boolean => kinOf(w, w.playerId!).children.includes(id) && isMinor(w, id);
+
+/**
+ * Whether they are of the family of the player by anything but having brought them up, were or are married to them, or are courted: what is said of somebody one has met, works with or is
+ * a friend of would not be true of them. Parents may be in both.
+ */
+const isOfTheirs = (w: World, id: Id): boolean => once('theirs', id, () => {
+  if (w.player!.courtship?.withId === id) return true;
+  const relation = relationOf(w, w.playerId!, id);
+  return relation !== null && relation !== 'parent';
 });
 
 /** What they think of the player, as far as the player may know it: a card that comes must not tell a trait they have not discovered (R178). */
@@ -131,6 +150,22 @@ const isContact = (w: World, id: Id): boolean => isMet(w, id) && tieOf(w, id) ==
 /** Whether that person is of that kind to the player; what one can teach the other is looked at when a card comes, and not again. */
 function isKind(w: World, who: LifeWho, id: Id, companyId: Id | null): boolean {
   const player = w.playerId!;
+  switch (who) {
+    case 'courted':
+      return w.player!.courtship?.withId === id;
+    case 'spouse':
+      return spouseOf(w, player) === id;
+    case 'child':
+      return isMinorOfTheirs(w, id);
+    case 'grownChild':
+      return relationOf(w, player, id) === 'child' && !isMinor(w, id);
+    case 'childInLaw':
+    case 'grandchild':
+      return relationOf(w, player, id) === who && !isMinor(w, id);
+    default:
+      if (isOfTheirs(w, id)) return false;
+      break;
+  }
   const c = companyId === null ? undefined : w.companies[companyId];
   switch (who) {
     case 'friend':
@@ -169,8 +204,6 @@ function isKind(w: World, who: LifeWho, id: Id, companyId: Id | null): boolean {
       return !c.listed && (c.shares[player] ?? 0) > 0 && (c.shares[id] ?? 0) > 0;
     case 'heir':
       return !c.listed && (c.shares[player] ?? 0) > 0 && (c.shares[id] ?? 0) > 0 && hasInherited(w, id, c.id);
-    default:
-      return false;
   }
 }
 
@@ -181,7 +214,19 @@ const contactsOf = (w: World): Subject[] => once('contacts', null, () => metBy(w
 /** Where people of that kind are to be looked for. */
 function lookFor(w: World, who: LifeWho): Subject[] {
   const inThem = (companies: Company[], people: (c: Company) => Id[]) => companies.flatMap((c) => people(c).map((personId) => ({ personId, companyId: c.id })));
+  const all = (ids: readonly (Id | null | undefined)[]) => ids.flatMap((personId) => (personId == null ? [] : [{ personId, companyId: null }]));
   switch (who) {
+    case 'courted':
+      return all([w.player!.courtship?.withId]);
+    case 'spouse':
+      return all([spouseOf(w, w.playerId!)]);
+    case 'child':
+      return all(minorsOf(w));
+    case 'grownChild':
+      return all(kinOf(w, w.playerId!).children);
+    case 'childInLaw':
+    case 'grandchild':
+      return all(relativesOf(w, w.playerId!, 2));
     case 'employee':
       return inThem(ledBy(w), execsOf);
     case 'colleague':
@@ -277,6 +322,10 @@ function isTrueOfPlayer(w: World, need: LifeNeed): boolean {
       return !hasTie(w, 'mentor');
     case 'noPupil':
       return !hasTie(w, 'pupil');
+    case 'wed':
+      return spouseOf(w, player) !== null;
+    case 'courts':
+      return w.player!.courtship !== null;
     case 'tired':
       return attentionOf(w, player) >= TIRED * w.pack.params.team.attentionLimit;
     default:
@@ -292,6 +341,9 @@ const talkedTo = (w: World): Set<Id> => once('talked', null, () => new Set([
   ...Object.keys(w.player!.lifeLast).flatMap((key) => (key.includes(':') ? [Number(key.slice(key.indexOf(':') + 1))] : [])),
   ...Object.entries(w.bonds).flatMap(([id, bonds]) => (bonds.some(({ to, notes }) => to === w.playerId && notes.some(([kind]) => kind === 'timeTogether' || kind === 'event')) ? [Number(id)] : [])),
 ]));
+
+/** Whether a child who is not of age lives with the player: not who is at a school abroad. */
+const livesHere = (w: World, id: Id): boolean => isMinor(w, id) && w.persons[id]!.upbringing?.school !== 'abroad';
 
 /** Of whom, or of which company, the card is about; true for a need that is not about them. */
 function isTrueOf(w: World, need: LifeNeed, { personId, companyId }: Subject): boolean {
@@ -315,6 +367,16 @@ function isTrueOf(w: World, need: LifeNeed, { personId, companyId }: Subject): b
       return isMet(w, personId!) && yearsBetween(w.player!.met[personId!]!, w.day) >= w.pack.params.bonds.ties.friendYears;
     case 'neverTalked':
       return !talkedTo(w).has(personId!);
+    case 'otherKin':
+      return relativesOf(w, w.playerId!, KIN_STEPS).some((id) => id !== personId && id !== spouseOf(w, w.playerId!) && w.persons[id]?.deathDay === null && !isMinor(w, id) && isTold(w, id));
+    case 'theyLiveHere':
+      return livesHere(w, personId!);
+    case 'twoAtHome':
+      return minorsOf(w).some((id) => id !== personId && livesHere(w, id) && yearsOf(w, id) >= TALKS_FROM);
+    case 'theyAreNotWed':
+      return spouseOf(w, personId!) === null;
+    case 'theyWorkForMe':
+      return c !== undefined && execsOf(c).includes(personId!);
     case 'hasCustomers':
       return c !== undefined && c.stage !== 'idea';
     case 'thirdPartner':
@@ -337,14 +399,29 @@ const yearsOf = (w: World, id: Id): number => once('years', id, () => Math.min(O
 const starsOf = (w: World, id: Id): number => once('fame', id, () => fameStars(fameOf(w, id)));
 const isWithin = (x: number, range: readonly [number, number] | undefined) => range === undefined || (x >= range[0] && x <= range[1]);
 
+/** How the player and who they court or are married to are, and what either of the two is ill with, where the card says something of it; and of the couple and of a child, that neither is seriously ill where it does not. */
+function isWell(w: World, { who, myCondition, theirCondition }: LifeCardDef, personId: Id | null): boolean {
+  const has = (id: Id | null, some: LifeCardDef['myCondition']) => (id === null ? [] : w.persons[id]?.ills ?? []).some((ill) => (some ?? SERIOUS).includes(ill.id));
+  if (myCondition !== undefined && !has(w.playerId, myCondition)) return false;
+  if (theirCondition !== undefined) return has(personId, theirCondition);
+  if (!who.some((one) => AT_HOME.includes(one))) return true;
+  return !has(personId, undefined) && (myCondition !== undefined || !has(w.playerId, undefined));
+}
+const SERIOUS: NonNullable<LifeCardDef['myCondition']> = ['serious', 'lastStretch'];
+const AT_HOME: readonly LifeWho[] = ['courted', 'spouse', 'child'];
+
+/** How close the two are, in a word: what the player knows of it. */
+const isAsClose = (w: World, { closeness }: LifeCardDef): boolean => {
+  const warmth = w.player!.courtship?.warmth ?? w.persons[w.playerId!]!.wed?.warmth;
+  return closeness === undefined || (warmth !== undefined && closeness.includes(closenessOf(w, warmth)));
+};
+
 /** Whom, and which company, the card may be about today; empty if it may not come. One that is about nobody has a single entry, of nobody. */
 export function subjectsOf(w: World, def: LifeCardDef): Subject[] {
-  // The world does not keep yet what they ask of a family.
-  if (isOfFamily(def)) return [];
   const player = w.playerId!;
   if (!isWithin(yearsOf(w, player), def.age) || starsOf(w, player) < (def.fame ?? 1)) return [];
-  if (!def.needs.every((need) => isTrueOfPlayer(w, need)) || !givesWhatItMay(w, def)) return [];
-  const isRight = ({ personId, years, stars, thinks }: Someone, who: LifeWho) => isWithin(years, def.theirAge) && isWithin(stars, def.theirFame)
+  if (!def.needs.every((need) => isTrueOfPlayer(w, need)) || !givesWhatItMay(w, def) || !isAsClose(w, def)) return [];
+  const isRight = ({ personId, years, stars, thinks }: Someone, who: LifeWho) => isWithin(years, def.theirAge) && isWithin(years, def.childAge) && isWell(w, def, personId) && isWithin(stars, def.theirFame)
     && isWithin(thinks, def.opinion) && mayTeach(w, who, personId);
   const people: Subject[] = def.who.length === 0 ? [{ personId: null, companyId: null }]
     : def.who.flatMap((who) => peopleOf(w, who).filter((one) => isRight(one, who)));
@@ -360,7 +437,7 @@ const PASSING: readonly LifeNeed[] = ['tired', 'theyArePoorer', 'theyCouldNeed',
 
 /** Whether an open card still says the truth: they are to the player what they were, where they were, and it may still give what it promises. */
 export function isStillTrue(w: World, def: LifeCardDef, { personId, companyId }: Subject): boolean {
-  return (personId === null || def.who.some((who) => isKind(w, who, personId, companyId))) && givesWhatItMay(w, def)
+  return (personId === null || def.who.some((who) => isKind(w, who, personId, companyId))) && givesWhatItMay(w, def) && isWell(w, def, personId)
     && def.needs.every((need) => PASSING.includes(need) || (isTrueOfPlayer(w, need) && isTrueOf(w, need, { personId, companyId })));
 }
 

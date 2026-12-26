@@ -19,7 +19,8 @@ import { WORLD } from '../../src/engine/types';
 import type { Company, Id, World } from '../../src/engine/types';
 import { PLAYER, smallWorld, withPlayer } from './helpers';
 
-const { lifeEvents: cards } = loadDataPack(rawFittizioIt);
+/** Those of a family have rules of their own (familyLife.test.ts): here nobody has one. */
+const cards = loadDataPack(rawFittizioIt).lifeEvents.filter(({ theme }) => theme !== 'family');
 
 /** What everybody can tell of somebody. */
 interface Seen { age: number; heads: Company[]; pay: number; worth: number; posts: number; finance: boolean; fame: number; opinion: number }
@@ -194,7 +195,7 @@ describe.each(WORLDS)('world %i, a %s start, after %i years, at %i', (seed, star
     const player = { age: age(w, w.persons[me]!), cash, pay: operativePayM(w, me), posts: rolesOf(w, me).length,
       works: rolesOf(w, me).some(({ kind }) => kind === 'ceo' || kind === 'cLevel'), ledIds: w.companyIds.filter((id) => w.companies[id]!.ceoId === me), heldIds: w.companyIds.filter((id) => (w.companies[id]!.shares[me] ?? 0) > 0) };
     let looked = 0;
-    for (const def of w.pack.lifeEvents) {
+    for (const def of w.pack.lifeEvents.filter(({ theme }) => theme !== 'family')) {
       for (const { personId, companyId } of subjectsOf(w, def)) {
         looked += 1;
         const them = personId === null ? null : seenOf(w, personId);

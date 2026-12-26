@@ -36,6 +36,8 @@ const SEX = 0, AGE = 1, FIRST = 3, LAST = 4, FACE = 5, TRAIT = 7, RANK = 20, ASK
 const STARS_ABOVE = 1.5;
 /** How many traits are seen at once; and those of who one has married, which are all of them. */
 const AT_FIRST_SIGHT = 1, ALL = 99;
+/** What two characters that go together as well as they can add to what the two do, or take away if they go as badly. */
+const AFFINITY_PART = 1 / 6;
 /** How likely the other is to ask, each month in which they would say yes. */
 const ASKS_CHANCE = 0.15;
 /** What is taken from how close they are if a proposal is left without an answer. */
@@ -191,8 +193,8 @@ function court(w: World, me: Id, { gesture, cost }: Extract<MarriageCommand, { c
   transfer(w, me, WORLD, cost, 'life');
   if (attention > 0) w.player!.lifeBusy.push({ points: attention, until: addMonths(w.day, 1), defId: null, personId: other.id });
   other.kept.lately = [...lately, w.day];
-  // Who gets on well makes more of the same evening: by a third at the most, one way or the other.
-  warm(w, warmth * (1 + seenAffinity(w, other.id) / (3 * Math.max(1, w.pack.params.bonds.affinity))));
+  // Who gets on well makes more of the same evening, and who does not less.
+  warm(w, warmth * (1 + AFFINITY_PART * seenAffinity(w, other.id) / Math.max(1, w.pack.params.bonds.affinity)));
   return DONE;
 }
 
@@ -366,7 +368,7 @@ function stepWedding(w: World, me: Id): void {
   if (wed?.warmth === undefined) return;
   const { warmth: { yes, fadeM }, cold } = w.pack.params.marriage;
   const isNeglected = attentionOf(w, me) > w.pack.params.team.attentionLimit;
-  const home = (cold.below + yes) / 2 + seenAffinity(w, wed.to);
+  const home = (cold.below + yes) / 2 + seenAffinity(w, wed.to) / 2;
   if (isNeglected) warm(w, -fadeM);
   // It holds by itself, but does not mend by itself once they think of leaving.
   else if (wed.warmth >= cold.below) warm(w, Math.sign(Math.round(home) - wed.warmth) * HOME_M);

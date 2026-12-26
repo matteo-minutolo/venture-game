@@ -3,7 +3,7 @@
  * and what a child is good at are words, an illness says what is felt and never how it ends. What may be asked, and on what terms, is for the module that answers it.
  */
 import { addMonths, isoFromDay, nextQuarterStart, quarterStart, ymd } from '../calendar';
-import { adoptable, childBlock } from '../children';
+import { adoptable, adoptionBlock, childBlock } from '../children';
 import { familyAsks, familyGoesOn, livingCosts } from '../household';
 import { householdOf, isMinor, kinOf, relationOf, spouseOf } from '../kin';
 import { balance } from '../ledger';
@@ -116,10 +116,9 @@ export function partnersView(w: World, obs: Id, place: MeetingPlace, sex: 'm' | 
 export function adoptionView(w: World, obs: Id): AdoptionView {
   const { y: year } = ymd(w.day);
   if (!isPlaying(w, obs)) return { year, block: null, offers: [] };
-  const isFull = kinOf(w, obs).children.filter((id) => isMinor(w, id)).length >= w.pack.params.children.most;
   const offers = adoptable(w).map((offer) => ({ ...offer, age: age(w, { birthDay: offer.birthDay, deathDay: null }) }));
   const isShort = offers.length > 0 && offers.every(({ cost }) => cost > Math.max(0, balance(w, obs)));
-  return { year, block: isFull ? 'enoughChildren' : isShort ? 'insufficientCash' : null, offers };
+  return { year, block: adoptionBlock(w) ?? (isShort ? 'insufficientCash' : null), offers };
 }
 
 export function placesView(w: World, obs: Id, personId: Id): PlacesView | null {

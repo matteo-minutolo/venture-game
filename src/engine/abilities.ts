@@ -13,7 +13,7 @@ import type { ByAge, Params } from './datapack';
 import { hash01 } from './rng';
 import { inStars, movedBy, noted } from './marks';
 import type { TraitMark } from './marks';
-import { addedTo, leverOf, makesAbilities, pullOf, traitMoments } from './traits';
+import { addedTo, countsTraits, leverOf, makesAbilities, pullOf, traitMoments } from './traits';
 import { ABILITIES, SCHOOL_LEVELS } from './types';
 import type { Ability, Day, ExecArea, Id, Person, Schooling, TraitId, World } from './types';
 
@@ -49,8 +49,11 @@ function below(x: number): number {
   return x > 0 ? 1 - tail : tail;
 }
 
-/** What a whole family has in common; nothing for the player, who starts the same in every world. */
-const familyPart = (w: World, person: Person) => (person.isPlayer ? 0 : normalOf(w, person.familyId, ORIGIN_DRAW, FAMILY));
+/**
+ * What a whole family has in common; nothing for the player, who starts the same in every world. Of who was born in a family of the game it is their own: what they have from
+ * their parents is in their gifts, and who has more of those gets further in their studies too.
+ */
+const familyPart = (w: World, person: Person) => (person.isPlayer ? 0 : normalOf(w, person.gifts === undefined ? person.familyId : person.id, ORIGIN_DRAW, FAMILY));
 
 /** How far somebody went in their studies and in what: further, on average, in a gifted family. */
 function drawnSchooling(w: World, person: Person): Schooling {
@@ -75,9 +78,13 @@ function inclinationOf(w: World, person: Person, drawn: Schooling): Ability {
 
 function originOfPerson(w: World, person: Person): Origin {
   const drawn = drawnSchooling(w, person);
-  const { level, field } = person.schooling ?? drawn;
+  // Who is still brought up has got no further than school: how far they go is for the player to choose, and nothing of it is known before.
+  const { level, field } = person.schooling ?? (person.upbringing === undefined ? drawn : { level: 'diploma', field: drawn.field });
   return { level, field, inclination: makesAbilities(w, person) ? null : inclinationOf(w, person, drawn) };
 }
+
+/** What somebody would study, and how far, if left to themself; whatever they have done instead. */
+export const ownStudies = (w: World, personId: Id): Schooling => drawnSchooling(w, w.persons[personId]!);
 
 /** Null in a game where abilities do not grow, and for nobody. */
 export function originOf(w: World, personId: Id): Origin | null {
@@ -122,8 +129,10 @@ function bornWith(w: World, person: Person, origin: Origin, index: number): numb
   const ability = ABILITIES[index]!;
   const common = birth.mean + schoolPart(abilities, origin, ability) + birth.sdFamily * familyPart(w, person);
   const own = person.isPlayer ? player.talent : 0;
-  // What they were born with is written: it has what comes from their parents in it, and what is only theirs.
-  if (person.gifts !== undefined) return withinRange(abilities, person.gifts[index]! + schoolPart(abilities, origin, ability) + addedTo(w, person, index));
+  // What they were born with is written: it has what comes from their parents in it, and what is only theirs. Traits as for anybody else: where they move nobody's abilities, not theirs either.
+  if (person.gifts !== undefined) {
+    return withinRange(abilities, person.gifts[index]! + schoolPart(abilities, origin, ability) + (makesAbilities(w, person) ? addedTo(w, person, index) : 0));
+  }
   if (!makesAbilities(w, person)) {
     const drawn = person.isPlayer ? 0 : birth.sdEach * normalOf(w, person.id, ABILITY_DRAW, index);
     return withinRange(abilities, common + own + drawn + (ability === origin.inclination ? birth.inclination : 0));
@@ -132,8 +141,48 @@ function bornWith(w: World, person: Person, origin: Origin, index: number): numb
   return withinRange(abilities, common + own + drawn + addedTo(w, person, index));
 }
 
+/** What people are born with on average for each ability, before what studies and traits add. */
+export function averageGifts(w: World): number[] {
+  const { mean, inclination } = w.pack.params.abilities.birth;
+  // Whatever somebody has a gift for, it is one of the five.
+  const common = mean + inclination / ABILITIES.length;
+  const { mean: byTraits } = traitMoments(w);
+  return ABILITIES.map((_, index) => common - (countsTraits(w) ? byTraits[index]! : 0));
+}
+
+/** What somebody was born with for each ability, before what studies and traits add: hidden, and never what they have become. The average for nobody, and where abilities do not grow. */
+export function giftsOf(w: World, person: Person | undefined): number[] {
+  if (person?.gifts !== undefined) return [...person.gifts];
+  if (person === undefined || person.flat !== undefined) return averageGifts(w);
+  const { birth, player } = w.pack.params.abilities;
+  const common = birth.mean + birth.sdFamily * familyPart(w, person);
+  // Of the player what everybody of theirs begins with, whatever they have chosen to be.
+  if (person.isPlayer) return ABILITIES.map(() => common + player.talent);
+  const origin = originOfPerson(w, person);
+  return ABILITIES.map((ability, index) => common + (makesAbilities(w, person) ? traitPart(w, person, origin, index)
+    : birth.sdEach * normalOf(w, person.id, ABILITY_DRAW, index) + (ability === origin.inclination ? birth.inclination : 0)));
+}
+
+/**
+ * What the child of those two is born with, whoever `id` is about to be: the average of the world; a part of what the parents were born with above or below it, within
+ * `ChildParams.mostEdge` either way together with what a trait of theirs may give (`byTrait`, see `inheritedPull`); and what is only theirs, as if they were of a family of their
+ * own, a little nearer to the average, so that people stay as far apart as they are. Null for who is not known: they were like anybody.
+ */
+export function giftsAtBirth(w: World, id: Id, parents: readonly [number[] | null, number[] | null], byTrait: readonly number[]): number[] {
+  const { edge, mostEdge } = w.pack.params.children;
+  const average = averageGifts(w);
+  const alone = giftsOf(w, { id, familyId: id, isPlayer: false } as Person);
+  const narrowed = Math.sqrt(1 - edge ** 2 / 2);
+  const [least, most] = w.pack.params.abilities.birth.range;
+  return average.map((usual, k) => {
+    const ahead = edge * parents.reduce((sum, gifts) => sum + (gifts === null ? 0 : gifts[k]! - usual) / 2, 0);
+    const held = Math.min(mostEdge, Math.max(-mostEdge, ahead + byTrait[k]!)) - byTrait[k]!;
+    return inTenThousandths(Math.min(most, Math.max(least, usual + held + narrowed * (alone[k]! - usual))));
+  });
+}
+
 /** The value of a table at an age, by straight lines. */
-function atAge(points: ByAge, age: number): number {
+export function atAge(points: ByAge, age: number): number {
   const next = points.findIndex(([from]) => from > age);
   if (next === 0) return points[0]![1];
   if (next === -1) return points.at(-1)![1];
@@ -212,15 +261,22 @@ export function bornPotential(w: World, personId: Id): number[] {
 
 const inTenThousandths = (x: number) => Math.round(x * 10_000) / 10_000;
 
+/** What somebody has had while they grew up: the part of what they had still to learn that they learnt early (`upbringing.schools`), and what a teacher has added to one ability. */
+export interface Learnt { ahead: number; taught: { ability: Ability; adds: number } | null }
+
 /**
  * Writes down what so far was worked out: from the first post, or the first success. Once;
- * and never for somebody of a game where abilities do not grow.
+ * and never for somebody of a game where abilities do not grow. How they have grown up counts for what they can do, never for how far they may go.
  */
-export function startCareer(w: World, personId: Id): void {
+export function startCareer(w: World, personId: Id, learnt: Learnt = { ahead: 0, taught: null }): void {
   const person = w.persons[personId];
   if (person === undefined || person.flat !== undefined || person.abilities !== undefined) return;
   const origin = originOfPerson(w, person);
-  const all = ABILITIES.map((_, index) => withoutCareer(w, person, index, origin));
+  const all = ABILITIES.map((ability, index) => {
+    const { now, max } = withoutCareer(w, person, index, origin);
+    const adds = learnt.taught?.ability === ability ? learnt.taught.adds : 0;
+    return { now: Math.min(max, now + (max - now) * learnt.ahead + adds), max };
+  });
   setExtra(person, 'abilities', [...all.map(({ now }) => now), ...all.map(({ max }) => max)].map(inTenThousandths));
 }
 

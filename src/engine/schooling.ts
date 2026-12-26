@@ -1,6 +1,12 @@
 /** How the children of the player grow up: school, who teaches them, what they study once they are of age. STUBS of Task 5. */
-import type { Cents, CommandResult, Id, SchoolingCommand, World } from './types';
+import { addMonths } from './calendar';
+import type { Cents, CommandResult, Day, Id, SchoolingCommand, Upbringing, World } from './types';
 import type { MentorOffer, SchoolOffer, StudiesOffer } from './viewTypes';
+
+/** How a child of the player born that day begins to be brought up. STUB of Task 5. */
+export function broughtUpFrom(w: World, birthDay: Day): Upbringing {
+  return { school: 'state', since: addMonths(birthDay, 12 * w.pack.params.upbringing.ages[0]!), mentorId: null, years: [0, 0, 0] };
+}
 
 /** The schools that child may go to now, dearest last; none for who is of no age for one. STUB of Task 5. */
 export function schoolOffers(w: World, childId: Id): SchoolOffer[] {

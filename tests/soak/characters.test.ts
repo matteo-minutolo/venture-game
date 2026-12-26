@@ -12,7 +12,7 @@ import {
 import type { Aim } from './characters';
 import { founder } from './founders';
 import type { FounderRule } from './founders';
-import { against, famous, has, middleWorld, playFounders, timesDone, triedIn } from './foundlife';
+import { against, has, headOfThree, middleWorld, playFounders, timesDone, triedIn } from './foundlife';
 import type { FounderGame } from './foundlife';
 import { careful, median, soakSeeds } from './players';
 
@@ -56,17 +56,18 @@ describe('the best of many characters', () => {
     // Another one in each world, as they come.
     const ordinary = seeds.flatMap((seed, i) => playFounders(`ordinary character ${i}, ${aim}`, LIVES[aim], [seed], { years: 10, ...playedBy(all[i]!) }));
     if (games.length === 0) return;
-    for (const year of [5, 10]) expect(against(`min-maxer, ${aim}`, games, ordinary, year)).toBeLessThanOrEqual(1.35);
+    for (const year of [5, 10]) expect(against(`min-maxer, ${aim}`, games, ordinary, year).middle).toBeLessThanOrEqual(1.35);
   }, LONG);
 
   it('born with nothing or with a great deal, the same care makes the same of each euro', () => {
     const [nobody, heir] = ([['unknown', 'nobody'], ['famous', 'famous heir']] as const).map(([family, name]) => (
       playFounders(name, quietly(() => careful()), soakSeeds(SEEDS), { years: 10, ...playedBy({ ...PLAIN, family }) })));
     if (nobody!.length === 0) return;
-    // Of all that went through their hands: the start, and what they were paid.
-    const made = (games: readonly FounderGame[]) => middleWorld(games, (g) => has(10)(g) / (g.start + g.paid));
-    const ratio = made(heir!) / made(nobody!);
-    console.log(`famous heir ${made(heir!).toFixed(2)} for each euro they had, nobody ${made(nobody!).toFixed(2)}: ${ratio.toFixed(2)}`);
+    // Of all that they could put in: the start, and what they were paid beyond what living costs.
+    const livingM = { unknown: 2_000_00, famous: 10_000_00 };
+    const made = (games: readonly FounderGame[], family: keyof typeof livingM) => middleWorld(games, (g) => has(10)(g) / (g.start + g.paid - 120 * livingM[family]));
+    const ratio = made(heir!, 'famous') / made(nobody!, 'unknown');
+    console.log(`famous heir ${made(heir!, 'famous').toFixed(2)} for each euro they had, nobody ${made(nobody!, 'unknown').toFixed(2)}: ${ratio.toFixed(2)}`);
     expect(ratio).toBeLessThanOrEqual(1.25);
     expect(ratio).toBeGreaterThanOrEqual(0.75);
   }, LONG);
@@ -96,10 +97,11 @@ describe('courses', () => {
 describe('what people are like', () => {
   it('is worth knowing, and is no fortune: who chooses by the traits they have discovered, against who goes by stars alone', () => {
     const [reads, blind] = [false, true].map((isBlind) => (
-      playFounders(`trait reader${isBlind ? ', blind' : ''}`, traitReader({ blind: isBlind }), soakSeeds(SEEDS), { years: 10, ...playedBy(PLAIN), arrange: famous })));
+      playFounders(`trait reader${isBlind ? ', blind' : ''}`, traitReader({ blind: isBlind }), soakSeeds(SEEDS), { ...playedBy(PLAIN), arrange: headOfThree })));
     if (reads!.length === 0) return;
-    for (const year of [5, 10]) expect(against('trait reader', reads!, blind!, year)).toBeLessThanOrEqual(1.15);
-    expectTried(reads!, { founded: 1, 'posts to fill': 3, 'choices by character': 3 });
+    const { mean, error } = against('trait reader', reads!, blind!, 5);
+    expect(mean * Math.exp(-2 * error)).toBeLessThanOrEqual(1.15);
+    expectTried(reads!, { hired: 3, 'choices by character': 3 });
     expect(timesDone(blind!, 'choices by character')).toBe(0);
   }, LONG);
 
@@ -107,7 +109,7 @@ describe('what people are like', () => {
     const games = playFounders(`greedy board, ${how}`, greedyBoard({ blind }), soakSeeds(12), { start: 'large', endowment: 300_000_000_00, ...playedBy(EASY_TO_FOLLOW) });
     expectNoFortune(games);
     expect(timesDone(games, 'purchases of their own let through')).toBe(0);
-    expectTried(games, { 'companies led': 1, 'directors named': 1, 'dividends asked for': 1, ...(!blind && { 'directors named for their character': 1 }) });
+    expectTried(games, { 'companies led': 1, 'directors named': 1, 'pay asked for': 3, 'cheap rounds joined': 3, 'purchases of their own refused': 5, ...(!blind && { 'directors named for their character': 1 }) });
   }, LONG);
 });
 

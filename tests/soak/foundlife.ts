@@ -8,12 +8,17 @@
  */
 import { characterView, checkInvariants, headerView, holdersOf, isKin, portfolioView } from '../../src/engine';
 import { abilityOf } from '../../src/engine/abilities';
+import { syncBoard } from '../../src/engine/board';
+import { issueShares } from '../../src/engine/captable';
 import { fameOf } from '../../src/engine/fame';
 import { fadeOf } from '../../src/engine/ideaWorth';
 import { newId, transfer } from '../../src/engine/ledger';
 import { createPerson } from '../../src/engine/people';
-import { playerEscrow } from '../../src/engine/playerBooks';
+import { onPlayerPurchase, playerEscrow } from '../../src/engine/playerBooks';
+import { hash01 } from '../../src/engine/rng';
+import { appointCeo } from '../../src/engine/team';
 import { ABILITIES, WORLD } from '../../src/engine/types';
+import { trueValuation } from '../../src/engine/valuation';
 import type { Cents, Id, Stage, Tombstone, World } from '../../src/engine';
 import type { FounderRule } from './founders';
 import { middle } from './board';
@@ -235,6 +240,26 @@ export const able: Arrange = (w, me) => {
   w.persons[me]!.abilities = [...ABILITIES.map(() => 0.68), ...ABILITIES.map(() => 0.75)];
 };
 
+/** How many companies they are put at the head of, their part of each, and what these are worth at least and at most. */
+const HEADED = 3, HEAD_PART = 0.3, HEADED_WORTH: readonly [number, number] = [1_000_000_00, 40_000_000_00];
+
+/**
+ * Puts them at the head of three growing companies of others, with a part of each: what they are like as a leader shows there from the first day,
+ * while hardly anybody comes to lead one by themself in ten years, and most of those who found one lose it. There is time for three.
+ */
+export const headOfThree: Arrange = (w, me) => {
+  w.pack.params.team.attentionLimit *= HEADED;
+  const all = Object.values(w.companies).filter((c) => !c.listed && c.stage === 'growth' && trueValuation(w, c) >= HEADED_WORTH[0] && trueValuation(w, c) <= HEADED_WORTH[1]);
+  const drawn = all.map((c) => ({ c, u: hash01(w.seed, c.id, 717) })).sort((a, b) => a.u - b.u).slice(0, HEADED);
+  for (const { c } of drawn) {
+    const worth = trueValuation(w, c);
+    issueShares(w, c.id, me, Math.round((c.sharesOutstanding * HEAD_PART) / (1 - HEAD_PART)));
+    onPlayerPurchase(w, me, c.id, Math.round(HEAD_PART * worth));
+    appointCeo(w, c, me, 'founded');
+    syncBoard(w, c);
+  }
+};
+
 const RELATIVES = 80, FAMILY_FUNDS = 5;
 
 /** Gives them a large family, with money and an eye for ideas, and funds of the family: if they were let buy, some would. */
@@ -358,11 +383,33 @@ const EUROS = 100;
 export const has = (year: number) => ({ years }: FounderGame) => years[year - 1]!.inHand + years[year - 1]!.grown;
 export const middleWorld = (games: readonly FounderGame[], of: (g: FounderGame) => number) => (games.length === 0 ? NaN : median(games.map(of)));
 
-/** What the first have, against the second, in the middle world after that year. Told with the shares of ideas beside. */
-export function against(name: string, some: readonly FounderGame[], others: readonly FounderGame[], year: number): number {
-  const ratio = middleWorld(some, has(year)) / middleWorld(others, has(year));
-  const paper = (games: readonly FounderGame[]) => middleWorld(games, ({ years }) => years[year - 1]!.onPaper) / EUROS / 1_000;
-  console.log(`${name}, after ${year} years: ${ratio.toFixed(2)} times the others (thousands of euros ${(middleWorld(some, has(year)) / EUROS / 1_000).toFixed(0)} against`
-    + ` ${(middleWorld(others, has(year)) / EUROS / 1_000).toFixed(0)}; on paper besides ${paper(some).toFixed(0)} against ${paper(others).toFixed(0)})`);
-  return ratio;
+/** What is left to who has lost everything, for a ratio to make sense: a hundredth of the start. */
+const LEAST_LEFT = 0.01;
+
+export interface Paired {
+  /** What they have against the others, in the middle world. */
+  middle: number;
+  /** The same world by world, on average (geometric), and how far that average may be from the truth: one standard error, as a part. */
+  mean: number;
+  error: number;
+  /** Worlds in which both came to the same cent: what tells them apart has made no difference there. */
+  same: number;
+}
+
+/** What the first have after that year against the second, in the same worlds. Told with the shares of ideas beside. */
+export function against(name: string, some: readonly FounderGame[], others: readonly FounderGame[], year: number): Paired {
+  if (some.length === 0) return { middle: NaN, mean: NaN, error: NaN, same: 0 };
+  const left = (g: FounderGame) => Math.max(LEAST_LEFT * g.start, has(year)(g));
+  const logs = some.map((g, i) => Math.log(left(g) / left(others[i]!)));
+  const average = logs.reduce((sum, x) => sum + x, 0) / logs.length;
+  const spread = Math.sqrt(logs.reduce((sum, x) => sum + (x - average) ** 2, 0) / Math.max(1, logs.length - 1));
+  const result = {
+    middle: middleWorld(some, has(year)) / middleWorld(others, has(year)), mean: Math.exp(average), error: spread / Math.sqrt(logs.length),
+    same: logs.filter((x) => Math.abs(x) < 1e-9).length,
+  };
+  const thousands = (games: readonly FounderGame[], of: (g: FounderGame) => number) => (middleWorld(games, of) / EUROS / 1_000).toFixed(0);
+  const paper = ({ years }: FounderGame) => years[year - 1]!.onPaper;
+  console.log(`${name}, after ${year} years, against the others: ${result.middle.toFixed(2)} times in the middle world, ${result.mean.toFixed(2)} world by world (give or take ${result.error.toFixed(2)}),`
+    + ` the same in ${result.same} of ${logs.length}; thousands of euros ${thousands(some, has(year))} against ${thousands(others, has(year))}, on paper besides ${thousands(some, paper)} against ${thousands(others, paper)}`);
+  return result;
 }

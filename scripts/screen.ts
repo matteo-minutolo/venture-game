@@ -25,7 +25,7 @@ import { growthFollower, lagTrader, newsTrader, passageTrader, signsBuyer, value
 import { doublings } from '../tests/soak/doublings';
 import { boardRaider, courseController, fameFollower, managementFollower, saleFollower, seatBuyer, seatToggler } from '../tests/soak/board';
 import { chairPlayer, insider, insiderBlind, insiderTrader, potentialFarmer } from '../tests/soak/career';
-import { contactUser, courseFarmer, EASY_TO_FOLLOW, gallery, greedyBoard, leaver, PLAIN, playedBy, quietly, traitReader, worker } from '../tests/soak/characters';
+import { contactUser, courseFarmer, EASY_TO_FOLLOW, gallery, greedyBoard, leader, leaver, PLAIN, playedBy, quietly, traitReader, worker } from '../tests/soak/characters';
 import { eventRaider } from '../tests/soak/events';
 import { playFlipper, TACTICS } from '../tests/soak/flipper';
 import {
@@ -33,7 +33,7 @@ import {
 } from '../tests/soak/founders';
 import type { Choice } from '../tests/soak/characters';
 import type { FounderRule } from '../tests/soak/founders';
-import { famous, playFounder, wellConnected } from '../tests/soak/foundlife';
+import { famous, headOfThree, playFounder, wellConnected } from '../tests/soak/foundlife';
 import { careful, CAREFUL, median, playGame, STRATEGIES } from '../tests/soak/players';
 import type { StrategyName } from '../tests/soak/players';
 import { prelisting } from '../tests/soak/prelisting';
@@ -69,8 +69,8 @@ const founding = (rule: FounderRule, options: Omit<Parameters<typeof playFounder
 };
 
 /** A life of ten years or twenty by that character: millions of euros in all, and beside them all that explains it. */
-const life = (rule: FounderRule, choice: Choice): Play => (seed, years) => {
-  const { years: ends, start, bankrupt, able, raises, paid, fame, did, stories } = playFounder(rule, { seed, years, ...playedBy(choice) });
+const life = (rule: FounderRule, choice: Choice, arrange?: Parameters<typeof playFounder>[1]['arrange']): Play => (seed, years) => {
+  const { years: ends, start, bankrupt, able, raises, paid, fame, did, stories } = playFounder(rule, { seed, years, ...playedBy(choice), ...(arrange !== undefined && { arrange }) });
   const shown = shownYears(years);
   return {
     times: shown.map((y) => ends[y - 1]!).map(({ inHand, onPaper, grown }) => (inHand + onPaper + grown) / 100_000_000), bankrupt,
@@ -82,7 +82,7 @@ const life = (rule: FounderRule, choice: Choice): Play => (seed, years) => {
 };
 /** What somebody does with their life: a sensible one and one who leaves things alone, for who founds and for who does not. */
 const LIVES: Record<string, FounderRule> = {
-  worker, investor: quietly(() => careful()), idle: quietly(STRATEGIES.idle), founder: founder({ capital: 'most' }), aloneLeads: leavesAlone({ lead: 'me' }), aloneHires: leavesAlone({ lead: 'best' }),
+  leader: leader(), worker, investor: quietly(() => careful()), idle: quietly(STRATEGIES.idle), founder: founder({ capital: 'most' }), aloneLeads: leavesAlone({ lead: 'me' }), aloneHires: leavesAlone({ lead: 'best' }),
 };
 const GALLERY = gallery();
 
@@ -186,14 +186,14 @@ const PLAYS: Record<string, Play> = {
   courseFarmer: founding(courseFarmer(worker), playedBy(PLAIN)),
   courseLeaver: founding(leaver(worker), playedBy(PLAIN)),
   noCourses: founding(worker, playedBy(PLAIN)),
-  traitReader: founding(traitReader({ blind: false }), { ...playedBy(PLAIN), arrange: famous }, true),
-  traitBlind: founding(traitReader({ blind: true }), { ...playedBy(PLAIN), arrange: famous }, true),
+  traitReader: founding(traitReader({ blind: false }), { ...playedBy(PLAIN), arrange: headOfThree }, true),
+  traitBlind: founding(traitReader({ blind: true }), { ...playedBy(PLAIN), arrange: headOfThree }, true),
   greedyBoard: founding(greedyBoard({ blind: false }), { ...playedBy(EASY_TO_FOLLOW), endowment: 300_000_000_00 }),
   greedyBlind: founding(greedyBoard({ blind: true }), { ...playedBy(EASY_TO_FOLLOW), endowment: 300_000_000_00 }),
   contactUser: founding(contactUser({ asStrangers: false }), playedBy({ ...PLAIN, family: 'famous' })),
   strangerUser: founding(contactUser({ asStrangers: true }), playedBy({ ...PLAIN, family: 'famous' })),
   ...Object.fromEntries(Object.entries(LIVES).flatMap(([name, rule]) => [
-    ...Object.entries(GALLERY).map(([who, choice]) => [`${name}_${who}`, life(rule, choice)]),
+    ...Object.entries(GALLERY).map(([who, choice]) => [`${name}_${who}`, life(rule, choice, name === 'leader' ? headOfThree : undefined)]),
     ...['plain', 'age18', 'age40', 'age60'].map((who) => [`${name}_${who}_courses`, life(courseFarmer(rule), GALLERY[who]!)]),
   ])),
 };
@@ -208,7 +208,7 @@ const SETS: Record<string, string> = {
   creation: Object.keys(LIVES).flatMap((name) => Object.keys(GALLERY).filter((who) => !who.startsWith('trait_') && !who.startsWith('best')).map((who) => `${name}_${who}`)).join(),
   courses: Object.keys(LIVES).flatMap((name) => ['plain', 'age18', 'age40', 'age60'].map((who) => `${name}_${who}_courses`)).join(),
   bests: Object.keys(LIVES).flatMap((name) => Object.keys(GALLERY).filter((who) => who.startsWith('best')).map((who) => `${name}_${who}`)).join(),
-  traits: ['worker', 'founder'].flatMap((name) => Object.keys(GALLERY).filter((who) => who === 'plain' || who.startsWith('trait_')).map((who) => `${name}_${who}`)).join(),
+  traits: ['leader', 'investor'].flatMap((name) => Object.keys(GALLERY).filter((who) => who === 'plain' || who.startsWith('trait_')).map((who) => `${name}_${who}`)).join(),
   choice: 'careful,outsider,momentum,sectorReader,contrarian,stars,random',
 };
 

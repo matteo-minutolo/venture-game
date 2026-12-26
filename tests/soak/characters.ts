@@ -16,11 +16,10 @@ import { rawFittizioIt } from '../../src/datapacks/fittizio-it';
 import { bornLook } from '../../src/engine/looks';
 import { buy, center, middle, sell, spare, voteAll } from './board';
 import type { Rule } from './board';
-import { founder } from './founders';
 import type { FounderRule, Tell } from './founders';
 import { careful } from './players';
 import type { GameOptions } from './players';
-import { answerCards, bestLooking, conquest, done, liveSparingly, oneJob, privateOnes, safest, together } from './work';
+import { answerCards, bestLooking, conquest, done, hireTheBest, liveSparingly, oneJob, privateOnes, safest, together } from './work';
 import type { Picks } from './work';
 
 // ---- Characters
@@ -150,6 +149,22 @@ export const worker: FounderRule = (tell) => together(
   oneJob({ onExec: () => tell.done('posts as an executive'), onLead: () => tell.done('companies led') }), () => careful(),
 );
 
+/** Runs the companies they are the head of with sense and gives them away to nobody; whom they hire is for `pick`. */
+export const leader = (pick?: Picks): FounderRule => (tell) => () => (w, me) => {
+  voteAll(w, me, ['replaceCeo', 'acquisition', 'seekSale', 'liquidation']);
+  answerCards(w, me, safest);
+  for (const { companyId, kind } of careerView(w, me)!.posts) {
+    if (kind !== 'ceo') continue;
+    const view = companyView(w, me, companyId);
+    if (view.delegation!.hiring) done(w, { c: 'setDelegation', companyId, what: 'hiring', on: false });
+    const free = () => EXEC_AREAS.filter((area) => companyView(w, me, companyId).governance!.execs[area] === null).length;
+    const before = free();
+    if (before === 0) continue;
+    hireTheBest(w, me, view, pick);
+    for (let n = free(); n < before; n++) tell.done('hired');
+  }
+};
+
 // ---- Courses
 
 /** The part of the way that a course closes for each euro: what its page says of it, and what is left of it this time. */
@@ -218,7 +233,7 @@ const said = (traits: readonly TraitId[] = [], good: TraitId[], bad: TraitId[]) 
 const traitsKnownOf = (w: World, me: Id, id: Id): readonly TraitId[] => personView(w, me, id)?.traits ?? [];
 
 /**
- * Founds a company and leads it with sense, as `founder`, and chooses who works there, whom to keep and from whom to buy back shares.
+ * Runs companies as `leader`, and chooses who works there, whom to keep and from whom to buy more shares.
  * With `blind`, by stars alone; or else also by the traits they have discovered: `choices by character` counts those that would have been others.
  */
 export const traitReader = (what: { blind: boolean }): FounderRule => (tell) => (seed, startCash) => {
@@ -231,7 +246,7 @@ export const traitReader = (what: { blind: boolean }): FounderRule => (tell) => 
     if (chosen !== plain) tell.done('choices by character');
     return chosen;
   };
-  const live = founder({ capital: 'most', pick })(tell)(seed, startCash);
+  const live = leader(pick)(tell)(seed, startCash);
   return (w, me, week) => {
     live(w, me, week);
     if (what.blind || week % 13 !== 0) return;

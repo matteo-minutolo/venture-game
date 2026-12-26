@@ -24,8 +24,9 @@ const WEIGHT: Record<Role['kind'], number> = { ceo: 4, chair: 3, cLevel: 2, dire
 /** Leading a small company comes before sitting on the board of a large one. */
 const weightOf = ({ kind, major }: PastPost) => 2 * WEIGHT[kind] + (major && (kind === 'ceo' || kind === 'chair') ? 4 : major ? 1 : 0);
 
-export function postOf({ kind, area, sinceDay }: Role, c: Company, to: Day): PastPost {
-  return { companyId: c.id, companyName: c.name, kind, area, from: sinceDay, to, major: isMajor(c) };
+export function postOf({ personId, kind, area, sinceDay }: Role, c: Company, to: Day): PastPost {
+  const chairSince = kind === 'chair' && c.board?.chairId === personId ? c.board.chairSinceDay : null;
+  return { companyId: c.id, companyName: c.name, kind, area, from: sinceDay, to, major: isMajor(c), ...(chairSince !== null && { chairSince }) };
 }
 
 /** The most important first, the latest first among equals, never more than `MAX_POSTS`. */

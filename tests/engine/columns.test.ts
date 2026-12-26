@@ -52,7 +52,7 @@ describe('a save', () => {
     ['a person not written whole', (raw) => (Object.values(raw.persons) as unknown[][]).find((row) => row.length === 12)!.pop()],
     ['a family not written whole', (raw) => (Object.values(raw.families) as unknown[][])[0]!.pop()],
     ['a family of nobody knows whom', (raw) => ((Object.values(raw.families) as unknown[][])[0]![1] = 'tutti')],
-    ['a dead person not written whole', (raw) => (Object.values(raw.past) as unknown[][])[0]!.pop()],
+    ['a dead person not written whole', (raw) => (Object.values(raw.past) as unknown[][])[0]!.shift()],
   ])('is refused with %s', (_, damage) => {
     const raw = JSON.parse(text);
     damage(raw, w.companyIds.find((id) => w.companies[id]!.history.length > 10)!);

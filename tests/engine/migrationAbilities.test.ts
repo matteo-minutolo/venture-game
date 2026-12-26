@@ -205,7 +205,7 @@ it('writes whatever a person has, and reads it back in the same order', () => {
   const id = addPlayer(w, PLAYER);
   setExtra(w.persons[id]!, 'raises', { n: 1, day: w.day });
   // The most and the least there can be, for who has nothing else to say.
-  const idle = Object.values(w.persons).find((p) => p.abilities === undefined)!;
+  const idle = Object.values(w.persons).find((p) => p.abilities === undefined && p.deeds === undefined)!;
   idle.abilities = [0, 0.0001, 0.29, 0.57, 0.9999, 1, 1, 1, 1, 1];
   const { traits, kin, origin } = w.persons[id]!;
   const { persons } = JSON.parse(serialize(w));

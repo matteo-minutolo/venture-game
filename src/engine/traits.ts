@@ -129,7 +129,7 @@ interface Character {
 }
 
 /** Twice as many people as there are in the largest world. */
-const MOST_KEPT = 50_000;
+const MOST_KEPT = 600_000;
 
 /** Those of the world asked about last, by id: a month asks for them by the hundred thousand. */
 let characters: { of: World; byId: Map<Id, Character> } | null = null;

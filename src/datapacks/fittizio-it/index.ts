@@ -5,6 +5,8 @@
 import character from './creation.json';
 import { relationsAndFamilies } from './families';
 import founder from './founder.json';
+import familyEvents from './familyEvents.json';
+import familyEventTexts from './familyEventTexts.json';
 import lifeEvents from './lifeEvents.json';
 import lifeEventTexts from './lifeEventTexts.json';
 import names from './names.json';
@@ -29,7 +31,7 @@ export const rawFittizioItSetbackTexts: unknown = setbackTexts;
 export const rawFittizioItTraitTexts: unknown = traitTexts;
 
 /** What the life events say: `loadLifeCardTexts` (engine) checks them. */
-export const rawFittizioItLifeEventTexts: unknown = lifeEventTexts;
+export const rawFittizioItLifeEventTexts: unknown = { ...lifeEventTexts, ...familyEventTexts };
 
 export const rawFittizioIt = {
   id: 'fittizio-it',
@@ -41,5 +43,6 @@ export const rawFittizioIt = {
   params: { ...params, founder, traits: traits.params, creation: character.creation, study: character.study, ...relationsAndFamilies },
   setbacks,
   traits: traits.catalogue,
-  lifeEvents,
+  // Those of a family after the others: which of them comes is drawn by its place.
+  lifeEvents: [...lifeEvents, ...familyEvents],
 };

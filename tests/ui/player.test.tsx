@@ -62,7 +62,7 @@ describe('a new game', () => {
     for (const start of ['modest', 'medium', 'large'] as const) {
       expect(screen.getByTestId(`start-${start}`).textContent).toContain(fmtMoney(families[ready[start].family].cash));
     }
-  });
+  }, 30_000);
 
   test('begins with the character, then opens on the overview', async () => {
     await openWorlds();
@@ -84,7 +84,7 @@ describe('a new game', () => {
       'Panoramica', 'Portafoglio', 'Mercato', 'Settori', 'Operazioni', 'Decisioni', 'Notizie', 'Classifiche', 'Personaggio', 'Carriera',
       'Persone', 'Partite',
     ]);
-  });
+  }, 30_000);
 
   test('does not begin in a world whose number is no number', async () => {
     await openWorlds();

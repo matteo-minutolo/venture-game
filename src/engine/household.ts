@@ -16,7 +16,7 @@ import { carryOutPlacing } from './placing';
 import { letGoOfFar, stepRelativesMonth } from './relatives';
 import { asksStudies, carryOutSchooling, schoolingCostM, stepSchoolingMonth } from './schooling';
 import { countIn } from './traits';
-import type { Cents, CommandResult, Day, FamilyCommand, FamilyNews, Id, PlayerState, World } from './types';
+import type { Cents, CommandResult, Day, FamilyCommand, FamilyNews, Id, PlayerState, Wedding, World } from './types';
 import { addWorkNews } from './workIds';
 
 /** Whether the family of the player goes on: not once the game is over, nor where characters do not count yet. */
@@ -172,14 +172,14 @@ export function endWedding(w: World, id: Id, how: 'parted' | 'died'): void {
   if (w.player != null && (id === w.playerId || other.id === w.playerId)) delete w.player.wantsChild;
 }
 
-/** The two are married from today: each has the other, and says so for ever; `jointWorth` and `warmth` only of the player's. */
-export function beginWedding(w: World, a: Id, b: Id, mine: { jointWorth?: Cents; warmth?: number } = {}): void {
+/** The two are married from today: each has the other, and says so for ever; `mine` only of the player's. */
+export function beginWedding(w: World, a: Id, b: Id, mine: Pick<Wedding, 'jointWorth' | 'theirWorth' | 'warmth' | 'lately'> = {}): void {
   for (const [id, to] of [[a, b], [b, a]] as const) {
     const person = w.persons[id]!;
     const { parents, partners, children, former = [] } = kinOf(w, id);
     const others = former.filter((one) => one !== to);
     setExtra(person, 'kin', { parents, partners: partners.includes(to) ? partners : [...partners, to], children, ...(others.length > 0 && { former: others }) });
-    setExtra(person, 'wed', { to, day: w.day, ...(id === w.playerId && { ...mine, lately: [] }) });
+    setExtra(person, 'wed', { to, day: w.day, ...(id === w.playerId && { lately: [], ...mine }) });
   }
 }
 
@@ -267,7 +267,7 @@ export function checkFamily(w: World, report: (problem: string) => void): void {
       if (!kinOf(w, id).partners.includes(wed.to)) report(`person ${id} is married to ${wed.to}, who is not among their partners`);
       if (isMinor(w, id)) report(`person ${id} is married and not of age`);
       if (id < wed.to && isCloseKin(w, id, wed.to)) report(`persons ${id} and ${wed.to} are married, and close relatives`);
-      if (id !== playerId && (wed.warmth !== undefined || wed.jointWorth !== undefined || wed.lately !== undefined || wed.coldSince !== undefined)) report(`person ${id} keeps of their marriage what only the player does`);
+      if (id !== playerId && (wed.warmth !== undefined || wed.jointWorth !== undefined || wed.theirWorth !== undefined || wed.lately !== undefined || wed.coldSince !== undefined)) report(`person ${id} keeps of their marriage what only the player does`);
     }
     if (upbringing !== undefined) {
       if (!isMinor(w, id) && upbringing.studies === undefined && upbringing.asks === undefined) report(`person ${id} is brought up at an age that is not for it`);

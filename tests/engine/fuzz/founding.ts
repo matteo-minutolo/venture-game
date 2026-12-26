@@ -28,7 +28,7 @@ export function moves(w: World, run: (cmd: Command) => void, u: (...key: number[
     if (u(id, 814) < 0.03) run({ c: 'addOwnMoney', companyId: id, amount: Math.floor(u(id, 815) * 100_000_00) });
     const closing = closingOf(w, player, c);
     // All theirs only until somebody is hired or comes in: more often then, or it would hardly happen.
-    if (u(id, 813) >= (closing === 'now' ? 0.05 : 0.006)) continue;
+    if (u(id, 813) >= (closing === 'now' ? 0.25 : 0.006)) continue;
     if (closing === 'vote') run({ c: 'proposeMotion', companyId: id, kind: 'liquidation' });
     else run({ c: 'closeCompany', companyId: id });
   }

@@ -93,7 +93,7 @@ function wealthOf(w: World, obs: Id, person: Person | Past): Pick<PersonView, 'w
 }
 
 /** In which order things of one day are told. */
-const IN_A_DAY: LifeKind[] = ['born', 'founded', 'foundedLed', 'bought', 'ceo', 'led', 'chair', 'director', 'exec', 'listed', 'fame', 'friend', 'rival', 'mentor', 'pupil', 'event', 'wed', 'child', 'parted', 'ill', 'sold', 'soldOut', 'takenOver', 'bankrupt', 'closed', 'left', 'leftSeat', 'studied', 'trait', 'died'];
+const IN_A_DAY: LifeKind[] = ['born', 'founded', 'foundedLed', 'bought', 'ceo', 'led', 'chair', 'director', 'exec', 'listed', 'fame', 'peace', 'friend', 'rival', 'mentor', 'pupil', 'event', 'wed', 'child', 'parted', 'ill', 'sold', 'soldOut', 'takenOver', 'bankrupt', 'closed', 'left', 'leftSeat', 'studied', 'trait', 'died'];
 
 interface Fact extends Pick<LifeLine, 'n' | 'post' | 'course' | 'trait' | 'cardId'> { day: Day; kind: LifeKind; companyId?: Id; name?: string; personId?: Id }
 
@@ -195,6 +195,8 @@ function ofThePlayer(w: World, person: Person | Past): Fact[] {
   for (const { day, kind, companyId, personId, data, concernsPlayer } of w.news) {
     // As with the rest, that it is over later does not take it back.
     if (kind === 'tieChanged' && data.how === 'made' && personId !== null) facts.push({ day, kind: data.tie as Tie, personId, name: personName(w, personId) ?? undefined });
+    // Of who has died it is no peace.
+    if (kind === 'tieChanged' && data.how === 'ended' && data.tie === 'rival' && data.why !== 'died' && personId !== null) facts.push({ day, kind: 'peace', personId, name: personName(w, personId) ?? undefined });
     if (kind === 'traitGained' && personId === id) facts.push({ day, kind: 'trait', trait: String(data.trait) });
     if (kind === 'lifeSettled' && lifeDefOf(w, { defId: String(data.def) })?.once === true) facts.push({ day, kind: 'event', cardId: String(data.def) });
     if (!concernsPlayer || companyId === null) continue;

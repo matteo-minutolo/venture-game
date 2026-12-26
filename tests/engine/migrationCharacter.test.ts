@@ -13,6 +13,7 @@ import { checkInvariants } from '../../src/engine/invariants';
 import { bornLook, lookOf } from '../../src/engine/looks';
 import { prunePeople, rememberDeath } from '../../src/engine/memory';
 import { CHARACTER_FOR_OLD_GAMES, TRAIT_CHOICES_FOR_OLD_GAMES } from '../../src/engine/migrations/character';
+import { FAMILY_CARDS_FOR_OLD_GAMES } from '../../src/engine/migrations/family';
 import { LIFE_EVENTS_FOR_OLD_GAMES, RELATIONS_FOR_OLD_GAMES } from '../../src/engine/migrations/relations';
 import { addPlayer } from '../../src/engine/player';
 import { deserialize, problemsInSave, SAVE_VERSION, SaveError, serialize } from '../../src/engine/save';
@@ -85,7 +86,7 @@ describe(V10, () => {
     expect(JSON.parse(JSON.stringify({ ...w, pack: null, version: null, player: null }, withoutLives))).toEqual({ ...others, pack: null, version: null, player: null, bonds: {}, dynasty: w.dynasty });
     expect(w.player).toEqual({ ...player, knownTraits: {}, ...NO_LIFE });
     const { catalogue: traits, ...numbers } = CHARACTER_FOR_OLD_GAMES;
-    expect(w.pack).toEqual({ ...pack, params: withFamilies({ ...params, ...numbers, ...RELATIONS_FOR_OLD_GAMES }), setbacks: withTraitChoices(pack.setbacks), traits, lifeEvents: LIFE_EVENTS_FOR_OLD_GAMES });
+    expect(w.pack).toEqual({ ...pack, params: withFamilies({ ...params, ...numbers, ...RELATIONS_FOR_OLD_GAMES }), setbacks: withTraitChoices(pack.setbacks), traits, lifeEvents: [...LIFE_EVENTS_FOR_OLD_GAMES, ...FAMILY_CARDS_FOR_OLD_GAMES] });
     expect(Object.values(w.player!.founded!).map(({ id }) => w.companies[id]?.ceoId === w.playerId)).toEqual([true, false, false]);
   });
 

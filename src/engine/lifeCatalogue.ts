@@ -35,16 +35,24 @@ export type LifeWho =
   /** A relative of the player with a part of such a holding, which is `{azienda}`; not who they are married to or court. */
   | 'groupKin'
   /**
+   * Of what somebody has left, and of age: another who has received a part of what the player has inherited, and who had in the will so much less than their part that they hold it against
+   * the player, neither of them somebody the player is married to or courts; who was played before the player, and has retired; a relative in a pact that the player leads, on the company or
+   * holding which is `{azienda}`. Nobody is any of these before 4C.
+   */
+  | 'coHeir' | 'slighted' | 'retired' | 'pactKin'
+  /**
    * Of the family of the player, by birth, adoption or marriage: who they court, or are married to; a child of theirs who is not of age, the only
    * minor a card may be about; and, of age, a child, who has married one, a grandchild.
    */
   | 'courted' | 'spouse' | 'child' | 'grownChild' | 'childInLaw' | 'grandchild';
-export const WITH_COMPANY: readonly LifeWho[] = ['employee', 'colleague', 'boss', 'director', 'investor', 'partner', 'heir', 'groupPartner', 'groupLeader', 'groupKin'];
+export const WITH_COMPANY: readonly LifeWho[] = ['employee', 'colleague', 'boss', 'director', 'investor', 'partner', 'heir', 'groupPartner', 'groupLeader', 'groupKin', 'pactKin'];
 /** Those of who has a group. */
 export const GROUP_WHO: readonly LifeWho[] = ['groupPartner', 'groupLeader', 'groupKin'];
+/** Those there are when one leaves something to another. */
+export const ESTATE_WHO: readonly LifeWho[] = ['coHeir', 'slighted', 'retired', 'pactKin'];
 export const FAMILY_WHO: readonly LifeWho[] = ['courted', 'spouse', 'child', 'grownChild', 'childInLaw', 'grandchild'];
 export const LIFE_WHO: readonly LifeWho[] = [
-  'friend', 'rival', 'mentor', 'pupil', 'contact', 'oldContact', 'mentorToBe', 'pupilToBe', 'parent', 'formerColleague', ...WITH_COMPANY, ...FAMILY_WHO,
+  'friend', 'rival', 'mentor', 'pupil', 'contact', 'oldContact', 'mentorToBe', 'pupilToBe', 'parent', 'formerColleague', ...WITH_COMPANY, ...FAMILY_WHO, 'coHeir', 'slighted', 'retired',
 ];
 
 /** What must be true besides, so that the card says nothing false. */
@@ -81,14 +89,21 @@ export type LifeNeed =
    * Of the player: they decide for a holding that is under another of theirs, and has been there for years. Of the company in common: it is under two such holdings, one above the other. Of who the
    * card is about: they are a child of the player's, and another child leads another company of the group; another relative has a part of the same holding.
    */
-  | 'holdingInLine' | 'underTwoHoldings' | 'childrenLead' | 'kinTogether';
+  | 'holdingInLine' | 'underTwoHoldings' | 'childrenLead' | 'kinTogether'
+  /**
+   * Of the player: they have written no will; they have; who was played before them has died, less than a year ago. Of a child of theirs: the player has given something to another relative in
+   * these years, and nothing to them. Of the company the player leads, `{azienda}`: who was played before them led it, until the player came to be who is played. None is true before 4C.
+   */
+  | 'noWill' | 'hasWill' | 'afterADeath' | 'gaveToAnother' | 'ledByTheLast';
 /** Those of them that the family alone answers. */
 export const FAMILY_NEEDS: readonly LifeNeed[] = ['wed', 'courts', 'otherKin', 'theyLiveHere', 'twoAtHome', 'theyAreNotWed', 'theyWorkForMe'];
 /** And those that the group of the player does. */
 export const GROUP_NEEDS: readonly LifeNeed[] = ['group', 'groupUnpaid', 'namedPrice', 'otherLeader', 'holdingInLine', 'underTwoHoldings', 'childrenLead', 'kinTogether'];
+/** And those that wills, gifts and heirs do. */
+export const ESTATE_NEEDS: readonly LifeNeed[] = ['noWill', 'hasWill', 'afterADeath', 'gaveToAnother', 'ledByTheLast'];
 export const LIFE_NEEDS: readonly LifeNeed[] = [
   'leads', 'team', 'post', 'noPost', 'livesSimply', 'notRich', 'holds', 'works', 'holdsOthers', 'rival', 'noMentor', 'noPupil', 'roomForTrait', 'tired', 'theyAreIdle', 'theyArePoorer', 'knownForYears', 'neverTalked', 'theyCouldNeed', 'theyAreNoHead', 'theyAreNewToFinance', 'thirdPartner', 'hasCustomers',
-  ...FAMILY_NEEDS, ...GROUP_NEEDS,
+  ...FAMILY_NEEDS, ...GROUP_NEEDS, ...ESTATE_NEEDS,
 ];
 
 /** A sum by how much it weighs on the player: a present; a holiday; what one thinks over for a week. */
@@ -303,6 +318,10 @@ function problemsOf(def: LifeCardDef): string[] {
   if (def.who.includes('child') && (def.theirAge !== undefined || def.theirFame !== undefined)) problems.push('who: asks of a child what is of the grown');
   if ((def.closeness !== undefined && !isCouple(def)) || (def.theirCondition !== undefined && !isOnly(def, 'spouse', 'child'))) problems.push('who: asks of them what is known only of who lives with the player');
   if ((has(def, 'theyLiveHere') || has(def, 'twoAtHome')) && !isOnly(def, 'child')) problems.push('needs: a child at home, about nobody who is one');
+  if (has(def, 'gaveToAnother') && !isOnly(def, 'grownChild')) problems.push('needs: what was given to others, of who is no child of the player');
+  if (has(def, 'ledByTheLast') && !has(def, 'leads')) problems.push('needs: who led before the player, who leads nothing');
+  if (def.who.some((one) => one === 'coHeir' || one === 'slighted') && !has(def, 'afterADeath')) problems.push('who: another heir, where nobody has died');
+  if (has(def, 'noWill') && has(def, 'hasWill')) problems.push('needs: a will, and none');
   if (has(def, 'theyWorkForMe') && !has(def, 'leads')) problems.push('needs: somebody who works for the player, who leads nothing');
   return problems;
 }
@@ -313,6 +332,9 @@ export const isOfFamily = ({ who, needs, myCondition, options }: LifeCardDef): b
 
 /** Whether it comes only to who has a holding. */
 export const isOfGroup = ({ who, needs }: Pick<LifeCardDef, 'who' | 'needs'>): boolean => who.some((one) => GROUP_WHO.includes(one)) || needs.some((need) => GROUP_NEEDS.includes(need));
+
+/** Whether it is about what somebody leaves to who comes after them. */
+export const isOfEstate = ({ who, needs }: Pick<LifeCardDef, 'who' | 'needs'>): boolean => who.some((one) => ESTATE_WHO.includes(one)) || needs.some((need) => ESTATE_NEEDS.includes(need));
 
 /** Whether `{azienda}` stands for a company. */
 export const hasCompany = (def: Pick<LifeCardDef, 'who' | 'needs'>): boolean => isOnly(def, ...WITH_COMPANY) || def.needs.includes('leads');

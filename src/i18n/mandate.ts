@@ -261,6 +261,8 @@ export const setback = {
   /** For a card without words of its own. */
   unknown: { title: 'Un imprevisto', situation: 'È successo qualcosa a {company}, e serve una tua decisione.', option: 'Scelta {n}' },
   options: 'Che cosa puoi fare',
+  /** Beside a choice that only who has a certain trait may take. */
+  byTrait: 'Puoi farlo perché sei {trait}',
   risk,
   riskHelp: 'È una stima: conta la tua capacità in {area}, chi lavora con te in quell’area e quanti incarichi segui. L’esito non è mai sicuro.',
   /** What an option takes however it ends. */

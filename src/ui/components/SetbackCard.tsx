@@ -1,17 +1,19 @@
 /** What has happened in a company and waits for the player alone: a choice, not a vote; and how the last ones went. */
 import { useEffect, useId, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
-import type { Id } from '../../engine/types';
-import type { ChallengeView, CompanyView, DecisionsView, NewsView, SetbackView, SureCost } from '../../engine/viewTypes';
+import type { Id, TraitId } from '../../engine/types';
+import type { ChallengeView, CharacterView, CompanyView, DecisionsView, NewsView, SetbackView, SureCost } from '../../engine/viewTypes';
 import { fmtDate, fmtNumber, fmtPay } from '../../i18n/format';
 import { fill, it } from '../../i18n/it';
 import { areaInText, challenge as c, setback as t } from '../../i18n/mandate';
 import { setbackText } from '../../i18n/setbacks';
+import { traitText } from '../../i18n/traits';
 import { useStore } from '../store';
 import { useSimQuery } from '../useSimQuery';
 import { MarkedLink } from './CompanyMark';
 import { ProposalButton } from './ConfirmDialog';
 import type { Proposal } from './ConfirmDialog';
+import { TraitMark } from './creation/marks';
 import { Panel } from './Panel';
 import { daysLeft } from './RoundTerms';
 import './setbackCard.css';
@@ -69,6 +71,18 @@ function Head({ tag, help, title, company }: { tag: string; help?: string; title
   );
 }
 
+/** Beside a choice that is there only for who has that trait: its mark, and that it is theirs. */
+function ByTrait({ trait, id }: { trait: TraitId; id: string }) {
+  // The word for a trait changes with who has it.
+  const me = useSimQuery<CharacterView | null>('character').answer?.value;
+  const name = me ? traitText(trait, me.sex)?.name : undefined;
+  return (
+    <span className="setback-trait" id={id} data-testid="setback-trait">
+      <TraitMark id={trait} size={18} /> {name !== undefined && fill(t.byTrait, { trait: name })}
+    </span>
+  );
+}
+
 interface CardProps {
   card: SetbackView;
   showCompany: boolean;
@@ -97,8 +111,11 @@ function SetbackCard({ card, showCompany, onAnswered }: CardProps) {
       <ol className="setback-options" aria-label={t.options}>
         {/* As they come: the order says nothing of them, and `option` is the number to answer with. */}
         {options.map((one) => (
-          <li key={one.option}>
-            <span className="setback-option">{labelOf(one.option)}</span>
+          <li key={one.option} className={one.trait === undefined ? undefined : 'by-trait'}>
+            <span className="setback-option">
+              {labelOf(one.option)}
+              {one.trait !== undefined && <ByTrait trait={one.trait} id={`${id}-${one.option}-trait`} />}
+            </span>
             <span className="setback-signs" id={`${id}-${one.option}-signs`}>
               <span className={`setback-risk risk-${one.risk} helped`} title={fill(t.riskHelp, { area: areaInText[area] })}>
                 {t.risk[one.risk]}
@@ -109,7 +126,7 @@ function SetbackCard({ card, showCompany, onAnswered }: CardProps) {
             <ProposalButton
               label={t.choose}
               name={fill(t.chooseName, { option: labelOf(one.option) })}
-              describedBy={`${id}-${one.option}-signs`}
+              describedBy={`${one.trait === undefined ? '' : `${id}-${one.option}-trait `}${id}-${one.option}-signs`}
               proposal={proposalOf(one)}
               onDone={onAnswered}
             />

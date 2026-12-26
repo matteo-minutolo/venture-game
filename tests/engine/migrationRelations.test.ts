@@ -21,10 +21,10 @@ const names = readdirSync(folder).filter((name) => /^v\d+-/.test(name)).sort();
 const textOf = (name: string) => gunzipSync(readFileSync(new URL(name, folder))).toString('utf8');
 
 /**
- * Made with `scripts/make-old-save.ts … character` by the engine of version 11, f9124a2, not published yet: its player has made their own character, has
+ * Made with `scripts/make-old-save.ts … character` by the engine of version 11, as published (5f1c9a2): its player has made their own character, has
  * known two people of the family for years, follows a course after another, leads a company of theirs and has been changed by a failure.
  */
-const V11 = 'v11-f9124a2.vgsave';
+const V11 = 'v11-5f1c9a2.vgsave';
 
 /* eslint-disable @typescript-eslint/no-explicit-any -- old saves have no type */
 describe.each(names)('%s', (name) => {
@@ -67,7 +67,7 @@ describe(V11, () => {
     for (const id of w.persons[w.playerId!]!.kin!.parents) delete w.player!.met[id];
   };
 
-  /** What the engine of version 11 makes of its own save, with a player who works, founds and studies: taken with f9124a2, with no reload and with one every 97 days. */
+  /** What the engine of version 11 makes of its own save, with a player who works, founds and studies: taken with 5f1c9a2, with no reload and with one every 97 days. */
   const EXPECTED = 'f6060286e125727dff536c99ce57c9175c65384d00ef80d38fb2af5d3815ad8f';
 
   /** The save opened in a world where what the player does is kept in mind by nobody and moves nothing: all the rest is to be as it was. */

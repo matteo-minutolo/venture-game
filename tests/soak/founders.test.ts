@@ -166,13 +166,18 @@ it.each([['founds', 'modest'], ['leads', 'large']] as const)('who asks for capit
   expect(games.filter(({ inRed }) => inRed > 0).length).toBeGreaterThan(games.length / 2);
 }, LONG);
 
+/** Fame goes from 0 to 1, as stars from one to five. */
+const TWO_STARS = 0.25;
+
 it.each(WHO)('who pays themself all they can and lets the company fail makes no fortune and is thought less of (%s)', (who, arrange) => {
   const games = playFounders(`own payer, ${who}`, ownPayer, soakSeeds(SEEDS), { arrange });
   expectNoFortune(games, 'fromIdeas');
   // Where it has failed: with the money of others some of these companies grow all the same.
   const failed = games.filter(({ stories }) => stories.some(({ fate }) => fate === 'bankrupt'));
   if (arrange === undefined) expect(failed.length).toBeGreaterThan(games.length / 2);
-  expect(Math.max(-1, ...failed.map(({ fame }) => fame.last - fame.first))).toBeLessThan(0);
+  // Somebody unknown has no fame to lose since characters are created: they begin at the least there is, and stay below two stars.
+  if (arrange === undefined) expect(Math.max(0, ...failed.map(({ fame }) => fame.last))).toBeLessThan(TWO_STARS);
+  else expect(Math.max(-1, ...failed.map(({ fame }) => fame.last - fame.first))).toBeLessThan(0);
   expectTried(games, { founded: 1 });
   if (arrange !== undefined) expectRaised(games, { 'pay asked for': 1 });
 }, LONG);

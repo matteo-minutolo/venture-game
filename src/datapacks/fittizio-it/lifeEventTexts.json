@@ -1641,5 +1641,130 @@
         "bad": "Arrivano in tre. La fotografia nuova, però, viene meglio di quella vecchia."
       }
     ]
+  },
+  "libroInRitardo": {
+    "title": "Un libro in ritardo di molti anni",
+    "situation": "Riordinando la casa trovi un libro della biblioteca. Andava restituito molti anni fa. Sulla prima pagina c’è ancora la data, e qualcuno ci ha disegnato accanto un orologio.",
+    "options": [
+      {
+        "label": "Rimettilo dov’era",
+        "good": "Nessuno lo cerca. Tu, però, adesso sai dov’è.",
+        "bad": "Lo vedi ogni volta che passi. E ti sembra che lui veda te."
+      },
+      {
+        "label": "Riportalo, e paga la multa",
+        "good": "Lo mettono in vetrina, con la data bene in vista. Con la multa comprano i dolci per tutti.",
+        "bad": "Ti fanno compilare tre moduli. Le multe le avevano abolite da un pezzo, ma ormai avevi pagato."
+      },
+      {
+        "label": "Leggilo, finalmente, e poi riportalo",
+        "good": "È vecchio, e su una cosa aveva ragione prima di tutti. Te la segni.",
+        "bad": "Capisci perché, allora, non l’avevi finito."
+      }
+    ]
+  },
+  "bancoAlMercatino": {
+    "title": "Una cantina in cui non si entra più",
+    "situation": "In cantina non si entra più. Nella tua zona si prepara un mercatino, e ti propongono un banco: quello che non usi tu, dicono, a qualcuno serve.",
+    "options": [
+      {
+        "label": "Richiudi la porta della cantina",
+        "good": "La porta si chiude al terzo tentativo. Per quest’anno basta così.",
+        "bad": "La porta si chiude, e dietro cade qualcosa. Per giorni ti chiedi che cosa."
+      },
+      {
+        "label": "Prendi il banco, e tratta sui prezzi",
+        "good": "Vendi tutto, anche una sedia che volevi tenere. Trattare, in fondo, è ascoltare.",
+        "bad": "Torni a casa con più cose di quelle che avevi portato."
+      },
+      {
+        "label": "Regala tutto a chi passa",
+        "good": "La sera la cantina è vuota, e ti saluta anche chi non ti aveva mai salutato.",
+        "bad": "Prendono le cose belle. Quelle brutte te le riportano davanti alla porta."
+      }
+    ]
+  },
+  "unOraAllaRadio": {
+    "title": "Un’ora alla radio della zona",
+    "situation": "Una piccola radio ti offre un’ora di conversazione. Ascoltano in pochi, ti avvisano subito. Ma quei pochi, poi, telefonano.",
+    "options": [
+      {
+        "label": "Ringrazia, e resta fra chi ascolta",
+        "good": "Al tuo posto parlano di api, per un’ora. È bellissimo.",
+        "bad": "Al tuo posto non parla nessuno. Per un’ora va in onda un valzer, e spiegano perché."
+      },
+      {
+        "label": "Racconta quello che sai fare",
+        "good": "La voce ti viene calma, e i pochi che ascoltano lo dicono a molti.",
+        "bad": "Dici tre volte la stessa frase, e la terza la dicono insieme a te dalla regia."
+      },
+      {
+        "label": "Rispondi solo alle telefonate",
+        "good": "Chiama una signora che ha ragione su tutto. Prendi appunti in diretta.",
+        "bad": "Telefona una persona sola, quattro volte. Vuole sapere del parcheggio."
+      }
+    ]
+  },
+  "trombaAlPianoDiSopra": {
+    "title": "Una tromba al piano di sopra",
+    "situation": "Al piano di sopra qualcuno impara a suonare la tromba. La canzone è una sola, e si ferma sempre alla stessa nota. Quella sbagliata.",
+    "options": [
+      {
+        "label": "Aspetta che impari",
+        "good": "Dopo un mese la nota arriva, ed è giusta. Dal tuo piano parte un applauso.",
+        "bad": "Dopo un mese cambia la canzone. La nota, no."
+      },
+      {
+        "label": "Sali, e mettetevi d’accordo sugli orari",
+        "good": "Un’ora al giorno, e mai dopo cena. Gli accordi che reggono, impari, convengono a tutti e due.",
+        "bad": "L’accordo regge due giorni. Poi, dal piano di sopra, si sente anche un tamburo."
+      },
+      {
+        "label": "Offri un mese di lezioni",
+        "good": "Al saggio hai un posto in prima fila. Accanto conosci una persona che dirige un pezzo di un’azienda.",
+        "bad": "Con le lezioni la tromba migliora. Anche il volume."
+      }
+    ]
+  },
+  "tavolaInStrada": {
+    "title": "Una tavola lunga quanto la strada",
+    "situation": "Per una sera la tua strada chiude alle auto, e si mangia tutti insieme. Manca chi cucini il primo piatto. Qualcuno ha fatto il tuo nome.",
+    "options": [
+      {
+        "label": "Porta una bottiglia, e siediti",
+        "good": "Si mangia benissimo, e non è merito tuo. La bottiglia, però, piace.",
+        "bad": "Il primo piatto arriva dopo il dolce. Ogni tanto qualcuno guarda te."
+      },
+      {
+        "label": "Cucina per tutta la strada",
+        "good": "Non avanza niente. Ti chiedono la ricetta, e ti fermano per strada fino all’estate dopo.",
+        "bad": "Il sale finisce due volte nella stessa pentola. Se ne parlerà anche l’anno prossimo."
+      },
+      {
+        "label": "Metti d’accordo chi cucina",
+        "good": "Sei pentole, tre cuochi, un solo fornello grande. Il segreto, impari, è chi comincia per primo.",
+        "bad": "Tre cuochi, sei opinioni. Si mangia a mezzanotte, ma si mangia."
+      }
+    ]
+  },
+  "trenoSbagliato": {
+    "title": "Un treno nella direzione sbagliata",
+    "situation": "Il treno è quello sbagliato, e te ne accorgi quando è già partito. La prima fermata è un paese mai sentito nominare. Per tornare indietro ci vogliono quattro ore.",
+    "options": [
+      {
+        "label": "Aspetta in stazione",
+        "good": "Quattro ore, un panino e un gatto. Si poteva stare peggio.",
+        "bad": "Il treno per tornare è in ritardo. Il gatto lo sapeva, e se n’era già andato."
+      },
+      {
+        "label": "Vai a vedere il paese",
+        "good": "In una bottega riparano quello che altrove si butta. Resti a guardare, e ti viene un’idea.",
+        "bad": "Il paese è chiuso. Tutto, anche la fontana."
+      },
+      {
+        "label": "Chiama un’auto, e torna subito",
+        "good": "Chi guida sa tutto del paese, e te lo racconta per intero. Arrivi a casa in tempo per la cena."
+      }
+    ]
   }
 }

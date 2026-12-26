@@ -464,9 +464,9 @@ function lifeDamage(w: World, problems: string[]): void {
     if (!isRecord(record)) problems.push(`player.${name}: not a record`);
     else for (const [key, one] of Object.entries(record)) if (!isRecord(one) || !isSound(key, one)) problems.push(`player.${name}.${key}: not whole`);
   };
-  each('lifeCards', lifeCards, (key, { id, defId, personId, companyId, openedDay, deadlineDay, cash }) => isOwn(key, id) && defOf(defId) !== undefined && isId(companyId)
+  each('lifeCards', lifeCards, (key, { id, defId, personId, companyId, openedDay, deadlineDay, cash, theirM }) => isOwn(key, id) && defOf(defId) !== undefined && isId(companyId)
     // With nobody to name, the words of one about somebody would have a gap.
-    && isId(personId) && (personId === null) === (defOf(defId)!.who.length === 0) && isPastDay(openedDay, w.day) && Number.isSafeInteger(deadlineDay) && (deadlineDay as number) >= (openedDay as number) && (deadlineDay as number) <= (openedDay as number) + w.pack.params.lifeEvents.answerDays && isMoney(cash));
+    && isId(personId) && (personId === null) === (defOf(defId)!.who.length === 0) && isPastDay(openedDay, w.day) && Number.isSafeInteger(deadlineDay) && (deadlineDay as number) >= (openedDay as number) && (deadlineDay as number) <= (openedDay as number) + w.pack.params.lifeEvents.answerDays && isMoney(cash) && (theirM === undefined || isMoney(theirM)));
   each('lifeLoans', lifeLoans, (key, { id, defId, option, personId, companyId, sum, openedDay, endDay }) => {
     const loan = defOf(defId)?.options[option as number]?.always.find((effect) => effect.k === 'loan');
     return isOwn(key, id) && loan !== undefined && isId(personId) && (personId === null) === (defOf(defId)!.who.length === 0) && isId(companyId) && isMoney(sum) && isPastDay(openedDay, w.day)

@@ -11,11 +11,12 @@ import { abilityView, estimate, publicNetWorth } from './knowledge';
 import { balance } from './ledger';
 import { OLDEST, WITH_COMPANY } from './lifeCatalogue';
 import type { LifeCardDef, LifeNeed, LifeWho } from './lifeCatalogue';
-import { EXEC_AREAS } from './pay';
+import { EXEC_AREAS, operativePayM, salaryFor } from './pay';
 import { ADULT_AGE, age } from './people';
+import { seatFeeM } from './jobs';
 import { attentionOf, directorsOf, rolesOf } from './roles';
 import { ABILITIES } from './types';
-import type { Ability, Company, Day, Id, Tie, TraitId, World } from './types';
+import type { Ability, Cents, Company, Day, Id, Tie, TraitId, World } from './types';
 
 /** Whom and which company a card is about. */
 export interface Subject { personId: Id | null; companyId: Id | null }
@@ -26,8 +27,14 @@ const OLD_YEARS = 5, HEIR_YEARS = 2;
 const TOGETHER_DAYS = 180;
 /** From this part of the limit of attention on, hardly any is left. */
 const TIRED = 0.9;
-/** Whoever could pay a better way of life for so many years lives simply because they like to, and shares no rent. */
-const SIMPLY_YEARS = 2;
+/** Whoever could pay a better way of life for so many years lives simply because they like to, and shares no rent; and nor does who is paid so many times what it costs. */
+const SIMPLY_YEARS = 2, SIMPLY_PAY = 1.5;
+/** Whoever could pay the best way of life for so many years is rich. */
+const RICH_YEARS = 15;
+/** From so many stars of finance somebody goes to no evening course of it. */
+const FINANCE_STARS = 3.5;
+/** A mentor is at least as old as the player, or as this. */
+const MENTOR_AGE = 45;
 
 /** Whether a card may be about them, or bring them: alive, of age, not the player, and not somebody with a real name, of whom nothing is invented. */
 function isFit(w: World, id: Id): boolean {
@@ -160,10 +167,38 @@ function lookFor(w: World, who: LifeWho): Subject[] {
   }
 }
 
+/** The companies that everybody would call grown: who leads or chairs one is somebody. */
+const isGrown = ({ stage, listed }: Company): boolean => listed || stage === 'growth' || stage === 'mature';
+
+/** Whether they lead or chair one of those. */
+const isHead = (w: World, id: Id): boolean => rolesOf(w, id).some(({ kind, companyId }) => (kind === 'ceo' || kind === 'chair') && w.companies[companyId] !== undefined && isGrown(w.companies[companyId]!));
+
+/** What their posts are known to pay them a month, or what the usual way of life costs if that is more: nobody lives on nothing. */
+export function theirMonth(w: World, id: Id): Cents {
+  const pay = rolesOf(w, id).reduce((sum, { kind, area, companyId }) => {
+    const c = w.companies[companyId];
+    if (c === undefined) return sum;
+    return sum + (kind === 'ceo' ? salaryFor(w, c, id, 'ceo') : kind === 'cLevel' ? salaryFor(w, c, id, area!) : seatFeeM(w, c, id));
+  }, 0);
+  return Math.max(w.pack.params.lifestyles[1], pay);
+}
+
+/** What they are worth for all the player can tell; `atHand`: without their shares of young companies, which nobody can live on. */
+const worthOf = (w: World, id: Id, atHand = false) => publicNetWorth(w, id, (companyId) => {
+  const c = w.companies[companyId]!;
+  return atHand && !isGrown(c) && c.stage !== 'decline' ? { low: 0, high: 0, exact: false } : estimate(w, w.playerId!, c, 'valuation');
+}).value;
+
+/** Whether they could be short of money, by their posts and by what they are worth. */
+function couldNeed(w: World, id: Id): boolean {
+  const month = theirMonth(w, id);
+  return !isHead(w, id) && month <= w.pack.params.lifestyles[2] && worthOf(w, id, true).high < w.pack.params.lifeEvents.asked.worthMonths * month;
+}
+
 /** Whether one has something to teach the other, for the two kinds that say so. */
 function mayTeach(w: World, who: LifeWho, id: Id): boolean {
   const player = w.playerId!;
-  if (who === 'mentorToBe') return lessonBetween(w, id, player) !== null;
+  if (who === 'mentorToBe') return age(w, w.persons[id]!) >= Math.min(MENTOR_AGE, age(w, w.persons[player]!)) && lessonBetween(w, id, player) !== null;
   if (who !== 'pupilToBe') return true;
   return yearsBetween(w.persons[player]!.birthDay, w.persons[id]!.birthDay) >= w.pack.params.bonds.ties.pupilYears && lessonBetween(w, player, id) !== null;
 }
@@ -177,7 +212,10 @@ function isTrueOfPlayer(w: World, need: LifeNeed): boolean {
     case 'noPost':
       return rolesOf(w, player).length === 0;
     case 'livesSimply':
-      return w.player!.lifestyle === 0 && balance(w, player) < 12 * SIMPLY_YEARS * w.pack.params.lifestyles[1];
+      return w.player!.lifestyle === 0 && balance(w, player) < 12 * SIMPLY_YEARS * w.pack.params.lifestyles[1]
+        && operativePayM(w, player) <= SIMPLY_PAY * w.pack.params.lifestyles[1];
+    case 'notRich':
+      return balance(w, player) < 12 * RICH_YEARS * w.pack.params.lifestyles[2];
     case 'rival':
       return hasTie(w, 'rival');
     case 'noMentor':
@@ -191,11 +229,8 @@ function isTrueOfPlayer(w: World, need: LifeNeed): boolean {
   }
 }
 
-/** Whether they are worth less than the player by what everybody can tell, whichever end of it is true. */
-function isPoorer(w: World, id: Id): boolean {
-  const worth = (personId: Id) => publicNetWorth(w, personId, (companyId) => estimate(w, w.playerId!, w.companies[companyId]!, 'valuation')).value;
-  return worth(id).high < worth(w.playerId!).low;
-}
+/** Whether they have less to live on than the player by what everybody can tell, whichever end of it is true. */
+const isPoorer = (w: World, id: Id): boolean => worthOf(w, id, true).high < worthOf(w, w.playerId!, true).low;
 
 /** Of whom, or of which company, the card is about; true for a need that is not about them. */
 function isTrueOf(w: World, need: LifeNeed, { personId, companyId }: Subject): boolean {
@@ -209,6 +244,12 @@ function isTrueOf(w: World, need: LifeNeed, { personId, companyId }: Subject): b
       return rolesOf(w, personId!).length === 0 && age(w, w.persons[personId!]!) < w.pack.params.team.retireAge;
     case 'theyArePoorer':
       return isPoorer(w, personId!);
+    case 'theyCouldNeed':
+      return couldNeed(w, personId!);
+    case 'theyAreNoHead':
+      return !isHead(w, personId!);
+    case 'theyAreNewToFinance':
+      return seen(w, personId!, 'finance') < FINANCE_STARS && !rolesOf(w, personId!).some(({ area }) => area === 'finance');
     case 'knownForYears':
       return isMet(w, personId!) && yearsBetween(w.player!.met[personId!]!, w.day) >= w.pack.params.bonds.ties.friendYears;
     case 'thirdPartner':
@@ -235,7 +276,7 @@ export function subjectsOf(w: World, def: LifeCardDef): Subject[] {
   const player = w.playerId!;
   if (!isWithin(yearsOf(w, player), def.age) || fameStars(fameOf(w, player)) < (def.fame ?? 1)) return [];
   if (!def.needs.every((need) => isTrueOfPlayer(w, need)) || !givesWhatItMay(w, def)) return [];
-  const isRight = ({ personId }: Subject, who: LifeWho) => isFit(w, personId!) && isWithin(yearsOf(w, personId!), def.theirAge)
+  const isRight = ({ personId }: Subject, who: LifeWho) => isFit(w, personId!) && isWithin(yearsOf(w, personId!), def.theirAge) && isWithin(fameStars(fameOf(w, personId!)), def.theirFame)
     && (def.opinion === undefined || isWithin(thinksOf(w, personId!), def.opinion)) && mayTeach(w, who, personId!);
   const people = def.who.length === 0 ? [{ personId: null, companyId: null }]
     : def.who.flatMap((who) => lookFor(w, who).filter((one) => isKind(w, who, one.personId!, one.companyId) && isRight(one, who)));
@@ -247,7 +288,7 @@ export function subjectsOf(w: World, def: LifeCardDef): Subject[] {
 }
 
 /** What changes from a day to the next, and makes no card false. */
-const PASSING: readonly LifeNeed[] = ['tired', 'theyArePoorer', 'livesSimply', 'knownForYears'];
+const PASSING: readonly LifeNeed[] = ['tired', 'theyArePoorer', 'theyCouldNeed', 'theyAreNewToFinance', 'livesSimply', 'notRich', 'knownForYears'];
 
 /** Whether an open card still says the truth: they are to the player what they were, where they were, and it may still give what it promises. */
 export function isStillTrue(w: World, def: LifeCardDef, { personId, companyId }: Subject): boolean {

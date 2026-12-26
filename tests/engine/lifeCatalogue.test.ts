@@ -55,8 +55,8 @@ interface Life { age: number; fame: number; who: LifeWho[]; opinions: [number, n
 const fits = (def: LifeCardDef, { age, fame, who, opinions, has }: Life) =>
   age >= def.age[0] && age <= def.age[1] && fame >= (def.fame ?? 1) && (def.who.length === 0 || def.who.some((one) => who.includes(one)))
   && (def.opinion === undefined || (def.opinion[0] <= opinions[1] && def.opinion[1] >= opinions[0])) && def.needs.every((need) => has.includes(need));
-const NEW: LifeNeed[] = ['noPost', 'livesSimply', 'noMentor', 'noPupil', 'roomForTrait'];
-const KNOWN: LifeNeed[] = ['theyAreIdle', 'theyArePoorer', 'knownForYears', 'roomForTrait'];
+const NEW: LifeNeed[] = ['theyCouldNeed', 'theyAreNoHead', 'theyAreNewToFinance', 'notRich', 'noPost', 'livesSimply', 'noMentor', 'noPupil', 'roomForTrait'];
+const KNOWN: LifeNeed[] = ['theyCouldNeed', 'theyAreNoHead', 'theyAreNewToFinance', 'theyAreIdle', 'theyArePoorer', 'knownForYears', 'roomForTrait'];
 const LIVES = {
   /** No friend yet, nobody who cannot stand them: whoever the family knows, a parent, and somebody better who likes them. */
   'the first day, at 22': { age: 22, fame: 1, who: ['contact', 'oldContact', 'parent', 'mentorToBe'], opinions: [-15, 40], has: NEW },
@@ -83,10 +83,10 @@ const LIVES = {
 const ENOUGH = 28, AT_LEAST = 24;
 
 describe('the catalogue', () => {
-  it('has seventy-four cards, the forty-eight of the plan, twelve for the first years and fourteen for who is over fifty', () => {
-    expect(cards).toHaveLength(74);
+  it('has eighty cards: the forty-eight of the plan, twelve for the first years and twenty for the later ones', () => {
+    expect(cards).toHaveLength(80);
     const shares = Object.fromEntries(LIFE_THEMES.map((theme) => [theme, cards.filter((def) => def.theme === theme).length]));
-    expect(shares).toEqual({ friends: 17, work: 13, rivals: 8, teachers: 8, home: 12, money: 7, leisure: 9 });
+    expect(shares).toEqual({ friends: 18, work: 14, rivals: 8, teachers: 8, home: 13, money: 8, leisure: 11 });
   });
 
   it('has a card for each kind of person, and no kind takes it all', () => {

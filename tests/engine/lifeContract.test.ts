@@ -243,9 +243,9 @@ describe('what the views say', () => {
     expect(view!.options.map(({ option }) => option).sort()).toEqual(open);
     const lends = view!.options.filter(({ money }) => money?.how === 'lend');
     expect(lends.length).toBeGreaterThan(0);
-    for (const { money } of lends) expect(money).toMatchObject({ amount: life.sumOf(w, w.player!.lifeCards[card]!, 'large'), months: expect.any(Number) });
-    // Four parts in a hundred of what they had that day, in round figures.
-    expect(life.sumOf(w, w.player!.lifeCards[card]!, 'large')).toBe(3_200_00);
+    for (const { money } of lends) expect(money).toMatchObject({ amount: 8_000_00, months: expect.any(Number) });
+    // Some months of what the friend lives on, and no more than a tenth of what the player had that day.
+    expect(life.amountOf(w, { ...w.player!.lifeCards[card]!, cash: 900_000_00 }, { sum: 'large', asked: true })).toBe(20_000_00);
     expect(headerView(w, me)).toMatchObject({ pendingLifeIds: [card], pendingDecisions: 1 });
     // A trait opens another option to who has it.
     const [trait] = def.options.flatMap((one) => one.trait ?? []);
@@ -310,10 +310,10 @@ describe('the pack', () => {
     return loadDataPack(raw);
   };
 
-  it('has seventy-four cards, with words for each, and the numbers of relations and of life', () => {
+  it('has eighty cards, with words for each, and the numbers of relations and of life', () => {
     const { lifeEvents, params } = loadDataPack(rawFittizioIt);
-    expect(lifeEvents).toHaveLength(74);
-    expect(Object.keys(loadLifeCardTexts(rawFittizioItLifeEventTexts, lifeEvents))).toHaveLength(74);
+    expect(lifeEvents).toHaveLength(80);
+    expect(Object.keys(loadLifeCardTexts(rawFittizioItLifeEventTexts, lifeEvents))).toHaveLength(80);
     expect(params.bonds.ties).toMatchObject({ friendFrom: 60, rivalAt: -50 });
     expect(params.lifeEvents).toMatchObject({ restDays: 45, firstDays: 90, againYears: 8 });
   });

@@ -1154,9 +1154,9 @@ export const GESTURE_KINDS: readonly GestureKind[] = ['time', 'peace', 'mentor',
 
 /**
  * Something that has happened in the life of the player and asks for a choice. `cash`: what they had at hand that day, of which the
- * sums of its options are parts (`sumOf`): what is shown is what is paid.
+ * sums of its options are parts (`amountOf`): what is shown is what is paid. `theirM`: of a card in which somebody asks for money, what they earned or lived on a month.
  */
-export interface LifeCard { id: Id; defId: string; personId: Id | null; companyId: Id | null; openedDay: Day; deadlineDay: Day; cash: Cents }
+export interface LifeCard { id: Id; defId: string; personId: Id | null; companyId: Id | null; openedDay: Day; deadlineDay: Day; cash: Cents; theirM?: Cents }
 
 /** Money the player has lent by a choice, until `endDay`: `option` is that of the card, by its place in the pack, which says how much comes back. Of nobody the world knows if `personId` is null. */
 export interface LifeLoan { id: Id; defId: string; option: number; personId: Id | null; companyId: Id | null; sum: Cents; openedDay: Day; endDay: Day }

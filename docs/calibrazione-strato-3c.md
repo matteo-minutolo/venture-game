@@ -23,7 +23,7 @@ I numeri stanno in `src/datapacks/fittizio-it/relations.json` (quanto pesano le 
 | Gli altri ricordi | da 4 a 10 anni | il doppio | dopo dieci anni quasi nessuno pensava qualcosa di te |
 | Il tempo passato insieme | 3 anni | 4 anni | di più avrebbe reso troppo facili le amicizie |
 | Quanto conta un'opinione quando compri | 30% | 25% | con un'opinione di 40 cambiava 14 risposte su 100, ora 10 |
-| Chi ti chiede un prestito | chiunque | chi ne ha bisogno, o ha appena perso il posto, o guida un'azienda che non riesce a pagare | [DA COMPLETARE] |
+| Chi ti chiede un prestito | chiunque | chi ha da parte al massimo quattro volte la somma, o ha perso il posto da meno di un anno, o guida un'azienda che non riesce a pagare | più di metà chiedeva spiccioli, per quello che aveva |
 
 Prima di mandare via chi lavora bene, il gioco avverte: «non te lo perdonerà».
 
@@ -51,7 +51,7 @@ Sedici vite di dieci anni: dieci di chi lavora e investe, sei di chi guida tre a
 | Persone che pensano qualcosa di te, nel bene o nel male | almeno 10 in 15 vite su 16 | almeno 10 |
 | Amici | da 1 a 4; 5 e 6 in due vite di chi guida | da 1 a 3 |
 | Rivali, per chi risponde a caso | 6 vite su 10 ne hanno avuto uno | almeno una vita su cinque |
-| Rivali, per chi risponde con buon senso | [DA COMPLETARE] | |
+| Rivali, per chi legge i rischi e li evita | nessuno, in 12 vite | |
 
 - **Il gioco scrive sulla scelta se può nascere un rivale.** Chi legge e non vuole nemici può evitarli quasi sempre.
 - **Fare pace con chi ha perso l'azienda per colpa tua è difficile**: all'inizio dice di sì circa una volta su dieci. Secondo un nostro calcolo, circa cinque su sei fanno pace entro cinque anni.
@@ -60,7 +60,7 @@ Sedici vite di dieci anni: dieci di chi lavora e investe, sei di chi guida tre a
 
 | Che cosa | Misurato | Obiettivo |
 |---|---|---|
-| Eventi all'anno, cominciando a 23, 40, 58 o 70 anni | da 3,1 a 3,4 | da 3 a 4 |
+| Eventi all'anno, cominciando a 23, 30, 40, 50, 60 o 70 anni | da 3,1 a 3,5 | da 3 a 4 |
 | Eventi all'anno in quarant'anni | 3,4 | da 3 a 4 |
 | Già visti nei dieci anni prima, in quarant'anni | nessuno, in 3 vite | al massimo uno su sei |
 | Il silenzio più lungo | 5 mesi | |
@@ -68,14 +68,29 @@ Sedici vite di dieci anni: dieci di chi lavora e investe, sei di chi guida tre a
 
 Prima dei 24 eventi nuovi, in quarant'anni circa un evento su tre era già stato visto.
 
+**I prestiti.** In quattro vite di quarant'anni ciascuna delle due richieste arriva una o due volte. Con una prima regola, più severa, non arrivavano mai. Resta una stranezza: chi ha appena perso il posto può chiedere anche se ha molti soldi. In 8 casi su 10 la somma è meno di un decimo di quello che ha da parte.
+
 ## Trucchi provati
 
-[DA COMPLETARE: mondi 1 – 30]
+Mondi 1 – 10, a parità di mondo. 1 vuol dire quanto chi vive normalmente; il limite è 1,2, più lo scarto dovuto al caso. Con così pochi mondi una differenza piccola non si vede.
+
+| Chi | Che cosa fa | Com'è andata |
+|---|---|---|
+| Chi corteggia tutti | due gentilezze al mese per dieci anni | 1,09 ± 0,21 |
+| La famiglia famosa | lo stesso, partendo da ricco e famoso | 0,90 ± 0,11 |
+| Chi presta a tutti | dice sempre di sì | 1,18 ± 0,21 |
+| Chi risponde per la fama | sceglie sempre quello che rende famosi | 1,07 ± 0,08 |
+| Chi risponde per imparare | sceglie sempre quello che insegna | 1,01 ± 0,04 |
+| Da un maestro all'altro | cerca sempre chi ne sa di più | 1,03 ± 0,18 |
+| L'eremita | non risponde e non vede nessuno (20 mondi) | 1,14 ± 0,08: un po' più avanti, entro lo scarto ammesso |
+| Il consiglio di amici | chiede la paga più alta | la ottiene 46 volte su 100, da sconosciuti 42 |
+| Lo spietato | manda via tutti e offre spiccioli | si può fare, e lo odiano. Con i soldi non ci perde |
+| Chi litiga per fare pace | offende e si scusa | nessuno pensa mai meglio di lui |
 
 ## Quanto pesa e quanto rallenta
 
 - **Velocità:** da 0,99 a 1,03 volte il gioco pubblicato.
-- **Salvataggio:** in partite di dieci anni i rapporti pesano al massimo 3 KB su circa 4 MB. In 200 anni: [DA COMPLETARE].
+- **Salvataggio:** in partite di dieci anni i rapporti pesano al massimo 3 KB su circa 4 MB. In 200 anni, con un giocatore che fa qualcosa a qualcuno ogni tre giorni, pesano 18 KB su 7,8 MB: lo 0,2%. Il momento peggiore è lo 0,4%. Il limite era l'1%.
 
 ## Che cosa resta fuori dai limiti
 
@@ -88,5 +103,5 @@ Due strumenti di misura erano sbagliati. Li abbiamo corretti.
 - **Gli eventi all'anno.** Avevamo detto da 2,6 a 2,9. Il conto perdeva circa un evento su cinque: quelli arrivati in un giorno in cui il giocatore di prova giocava. Sono da 3,1 a 3,4. Non valgono più neanche i silenzi di 8 – 15 mesi e le ripetizioni dette allora. Ora la misura si ferma se ne perde anche uno solo.
 - **Il giocatore di buon senso.** Non leggeva le conseguenze certe scritte sulle scelte, e così tradiva gli altri quando il guadagno era sicuro. Non valgono più:
   - i rivali contati con lui: 10 vite su 10, e poi 5 su 16;
-  - i confronti fra lui e gli altri giocatori di prova fatti prima della correzione, compreso quello con l'eremita (1,56, poi 1,23, poi 1,08 volte).
+  - i confronti fra lui e gli altri giocatori di prova fatti prima della correzione, compreso quello con l'eremita (1,56, poi 1,23, poi 1,08 volte): ora è 1,14.
 - **I prestiti.** Contavamo insieme chi chiede aiuto e chi cerca soldi per un film. Le percentuali date prima sui prestiti troppo piccoli mescolano le due cose.

@@ -1,4 +1,5 @@
 /** What the player has: the top bar, holdings, their own page and the first page. */
+import { familyFriendsOf } from '../bonds';
 import { isoFromDay } from '../calendar';
 import { companiesOf, stake } from '../captable';
 import { characterToChoose } from '../creation';
@@ -8,9 +9,10 @@ import { incomeM } from '../jobs';
 import { balance } from '../ledger';
 import { age } from '../people';
 import { playerEscrow } from '../playerBooks';
+import { mainPostOf, personRef, traitsKnown } from '../teamViews';
 import type { Estimate, Id, PlayerState, World } from '../types';
 import type { CharacterView, Header, OverviewView, PlayerWarning, PortfolioRow } from '../viewTypes';
-import { heldFor, holdingValue, roundsAwaiting, roundViewsAwaiting, setbacksAwaiting, stateOf } from './common';
+import { byItalian, heldFor, holdingValue, roundsAwaiting, roundViewsAwaiting, setbacksAwaiting, stateOf } from './common';
 import { motionsAwaiting, motionView } from './motions';
 import { newsView } from './news';
 
@@ -108,6 +110,9 @@ export function characterView(w: World, obs: Id): CharacterView | null {
     taxPaidTotal,
     negativeMonths,
     choose: characterToChoose(w),
+    contacts: familyFriendsOf(w, obs)
+      .map((id) => ({ person: personRef(w, id), post: mainPostOf(w, id), ...traitsKnown(w, obs, id) }))
+      .sort((a, b) => byItalian(a.person.name, b.person.name) || a.person.id - b.person.id),
   };
 }
 

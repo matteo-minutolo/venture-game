@@ -9,6 +9,7 @@ import { describe, expect, it } from 'vitest';
 import { resignSeat, seatsOf, setChair, syncBoard } from '../../src/engine/board';
 import { dayFromIso, isoFromDay } from '../../src/engine/calendar';
 import { issueShares } from '../../src/engine/captable';
+import { setExtra } from '../../src/engine/columns';
 import { deferItem, isBoardVoting, openMotion, pendingMotions } from '../../src/engine/governance';
 import { checkInvariants } from '../../src/engine/invariants';
 import { abilityView, accessOf, stars } from '../../src/engine/knowledge';
@@ -17,6 +18,7 @@ import { hash01 } from '../../src/engine/rng';
 import { addRole } from '../../src/engine/roles';
 import { riskWord } from '../../src/engine/setbacks';
 import { appointCeo } from '../../src/engine/team';
+import { discover } from '../../src/engine/traits';
 import { ABILITIES, WORLD } from '../../src/engine/types';
 import type { Command, Company, Id, MotionKind, World } from '../../src/engine/types';
 import { companyView, decisionsView } from '../../src/engine/views';
@@ -323,6 +325,38 @@ describe('a board that has something on its table, seen by a shareholder who doe
     expect(seen![first]).toContain('"pendingDecisions":1');
     expect(plain![first]).toContain('"pendingDecisions":0');
   });
+});
+
+describe('the traits of others', () => {
+  /** What they have after the first, which may be known; in the second world the opposite of each, and in the third fewer. */
+  const HIDDEN = [['temerario', 'avido', 'istintivo'], ['prudente', 'generoso', 'studioso'], ['temerario']];
+  /** Everybody but the player has those traits, of which the player knows so many. */
+  const withTraits = (hidden: string[], known: 0 | 1, part: number, options: Parameters<typeof world>[2]) => {
+    const setup = world(part, null, options);
+    for (const person of Object.values(setup.w.persons)) {
+      // The player has none of those: their own are in the answers.
+      setExtra(person, 'traits', person.id === setup.player ? ['schietto', 'pragmatico'] : ['leale', ...hidden]);
+      discover(setup.w, person.id, known);
+    }
+    return setup;
+  };
+
+  for (const [who, part, options] of [
+    ['holds shares', 0.02, {}], ['sits on the board', 0.4, {}], ['sits on the board of a listed company', 0.4, { listed: true }],
+    ['leads it', 0.02, { leads: true }], ['leads it and sits there', 0.4, { leads: true }],
+  ] as const) {
+    it(`are in no answer to a player who ${who}, to any question or command, until they are discovered`, { timeout: 120_000 }, () => {
+      for (const known of [0, 1] as const) {
+        const [plain, ...others] = HIDDEN.map((hidden) => heard(withTraits(hidden, known, part, options)));
+        for (const other of others) {
+          expect(other.length).toBe(plain!.length);
+          other.forEach((m, i) => expect(m, `${known} known: message ${i}`).toBe(plain![i]));
+        }
+        expect(plain!.join().includes('"leale"')).toBe(known === 1);
+        for (const id of HIDDEN.flat()) expect(plain!.join()).not.toContain(`"${id}"`);
+      }
+    });
+  }
 });
 
 describe('what is hidden of people and of a company', () => {

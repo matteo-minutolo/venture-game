@@ -3,8 +3,8 @@ import type { CandidateView, CharacterView, PersonView, SeatView } from '../../.
 import { character, personView, seat } from '../helpers';
 import { CANDIDATES } from './career';
 
-/** Lia Sala, of whom one trait is known and there is more. */
-export const PERSON_WITH_TRAITS: PersonView = personView({ traits: ['analitico'], moreTraits: true });
+/** Lia Sala, of whom one trait is known and there is more; she has known the family of the player for years. */
+export const PERSON_WITH_TRAITS: PersonView = personView({ traits: ['analitico'], moreTraits: true, familyFriend: true });
 
 /** The player: every trait, one that life has given, and where they come from. */
 export const MYSELF_WITH_ORIGIN: PersonView = personView({
@@ -18,6 +18,14 @@ export const MYSELF_WITH_ORIGIN: PersonView = personView({
 
 export const CANDIDATE_WITH_TRAITS: CandidateView = { ...CANDIDATES[0]!, traits: ['ambizioso', 'schietto'] };
 export const SEAT_WITH_TRAITS: SeatView = seat(310, 'Dora Lai', { traits: ['prudente'] });
+
+/** The player's page, with two who have known their family for years: of one a trait is known, and the other has no post now. */
+export const CHARACTER_WITH_CONTACTS: CharacterView = character({
+  contacts: [
+    { person: { id: 501, name: 'Nora Galli', fameStars: 2.5 }, post: { kind: 'cLevel', companyId: 50, companyName: 'Delta' }, traits: ['leale'] },
+    { person: { id: 502, name: 'Piero Zanon', fameStars: 1.5 }, post: null },
+  ],
+});
 
 /** In a game begun before characters: the choice that waits, for as long as they like. */
 export const CHARACTER_TO_CHOOSE: CharacterView = character({

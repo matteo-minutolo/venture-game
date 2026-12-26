@@ -8,14 +8,16 @@ import { transfer } from '../../src/engine/ledger';
 import { applyCommand } from '../../src/engine/player';
 import { deserialize, serialize } from '../../src/engine/save';
 import { openRound } from '../../src/engine/rounds';
+import { stepStudyDay } from '../../src/engine/study';
 import { appointCeo } from '../../src/engine/team';
 import { advanceDay } from '../../src/engine/tick';
+import { gainTrait } from '../../src/engine/traits';
 import { WORLD } from '../../src/engine/types';
 import type { Company, MotionKind, World } from '../../src/engine/types';
 import { dealsView, decisionsView, headerView, overviewView } from '../../src/engine/views';
 import { careerView } from '../../src/engine/views/career';
 import { addWorkNews, newWorkId } from '../../src/engine/workIds';
-import { alertsOf } from '../../src/worker/alerts';
+import { alertsOf, workAfterCommand, workToday } from '../../src/worker/alerts';
 import { createSimHandler } from '../../src/worker/handler';
 import type { FromWorker } from '../../src/worker/protocol';
 import { asUnknown, FERMO, mkBoard, mkCompany, mkPerson, mkTeam, smallWorld, withoutTeams, withPlayer } from './helpers';
@@ -530,5 +532,35 @@ describe('the working life of the player', () => {
       advanceDay(watched);
       expect(alertsOf(watched)).toEqual({ stops: false, notices: [] });
     }
+  });
+});
+
+describe('what has changed the player', () => {
+  it('a trait that life has given them is told that day, once, with why, and time goes on; not one of somebody else', () => {
+    const w = withPlayer('medium');
+    const { id } = mkPerson(w);
+    expect(gainTrait(w, id, 'temprato', 'failure')).toBe(true);
+    expect(alertsOf(w)).toEqual({ stops: false, notices: [] });
+    const before = workToday(w);
+    expect(gainTrait(w, w.playerId!, 'temprato', 'failure')).toBe(true);
+    const told = [{ kind: 'traitGained', trait: 'temprato', why: 'failure' }];
+    expect(alertsOf(w)).toEqual({ stops: false, notices: told });
+    // And if something they do brings it about, right after that.
+    expect(workAfterCommand(w, before)).toEqual(told);
+    expect(workAfterCommand(w, workToday(w))).toEqual([]);
+    w.day += 1;
+    expect(alertsOf(w).notices).toEqual([]);
+  });
+
+  it('a course they have finished is told that day, and not one they have left', () => {
+    const w = withPlayer('medium');
+    const me = w.persons[w.playerId!]!;
+    const study = { courseId: 'breve', ability: 'finance', sectorId: null, from: w.day, until: w.day + 90 } as const;
+    me.study = { ...study };
+    expect(applyCommand(w, { c: 'leaveCourse' })).toEqual(OK);
+    expect(alertsOf(w).notices).toEqual([]);
+    me.study = { ...study, until: w.day };
+    stepStudyDay(w);
+    expect(alertsOf(w)).toMatchObject({ stops: false, notices: [{ kind: 'courseEnded', course: { courseId: 'breve', ability: 'finance', outcome: 'finished' } }] });
   });
 });

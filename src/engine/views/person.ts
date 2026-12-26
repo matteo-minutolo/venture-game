@@ -4,6 +4,7 @@
  * other reasons, and what cannot be known is left out, never guessed.
  */
 import { dayFromIso, ymd } from '../calendar';
+import { isFamilyFriend } from '../bonds';
 import { companiesOf, stake } from '../captable';
 import { eachOnce, isNoted } from '../careers';
 import { fameStars } from '../fame';
@@ -39,6 +40,7 @@ export function personView(w: World, obs: Id, id: Id): PersonView | null {
   return {
     ...facts, family: familyOf(w, person), owns: ownsOf(w, person), ...wealthOf(w, obs, person), life: lifeOf(w, obs, person),
     traits: known, moreTraits: more, origin: originOf(w, person),
+    ...(obs === w.playerId && isFamilyFriend(w, id, obs) && { familyFriend: true as const }),
   };
 }
 

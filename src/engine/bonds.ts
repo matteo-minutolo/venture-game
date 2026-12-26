@@ -54,6 +54,13 @@ export function note(w: World, from: Id, to: Id, kind: NoteKind, companyId?: Id)
   notes.push([kind, w.day, WEIGHTS[kind], companyId ?? null] satisfies Note);
 }
 
+/** Who has known the family of that person for years, by ascending id: the only thing of what others keep in mind that they are told. */
+export const familyFriendsOf = (w: World, personId: Id): Id[] =>
+  Object.keys(w.bonds).map(Number).filter((from) => isFamilyFriend(w, from, personId));
+
+export const isFamilyFriend = (w: World, from: Id, to: Id): boolean =>
+  w.bonds[from]?.some((bond) => bond.to === to && bond.notes.some(([kind]) => kind === 'familyFriend')) ?? false;
+
 /** Somebody has died, or is no longer in the world: nobody keeps them in mind, nor do they anybody, and what the player had discovered of them goes. */
 export function closeBondsOf(w: World, personId: Id): void {
   delete w.bonds[personId];

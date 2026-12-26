@@ -110,6 +110,7 @@ export function careerView(w: World, obs: Id): CareerView | null {
   if (state === null || me === null) return null;
   const ranking = fameRankingView(w, obs, 0);
   const offers = offerViews(w, obs, state);
+  const { studied = [], raises } = w.persons[obs]!;
   return {
     me: { id: obs, name: me.name },
     posts: rolesOf(w, obs).flatMap((role) => {
@@ -132,6 +133,10 @@ export function careerView(w: World, obs: Id): CareerView | null {
       .map(({ day, fame, abilities }) => ({ dateIso: isoFromDay(day), fameStars: fameStars(fame), abilities: abilities.map(fameStars) })),
     schooling: me.schooling,
     study: studyView(w, obs),
+    studied: studied
+      .map(({ courseId, ability, sectorId, day }) => ({ courseId, ability, sectorId, dateIso: isoFromDay(day) }))
+      .reverse(),
+    raised: raises === undefined ? null : { times: raises.n, lastIso: isoFromDay(raises.day) },
     pastPosts: me.pastRoles,
     offers,
     ledOnlyNewborn: hasLedOnlyNewborn(w, obs),

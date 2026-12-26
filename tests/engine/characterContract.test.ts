@@ -1,6 +1,8 @@
 /** What the rules of the character, the views and the screens have agreed on, whoever builds each of them. */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { rawFittizioIt, rawFittizioItTraitTexts } from '../../src/datapacks/fittizio-it';
+import { closeBondsOf, note } from '../../src/engine/bonds';
+import { dayFromIso } from '../../src/engine/calendar';
 import * as creation from '../../src/engine/creation';
 import { loadDataPack, loadTraitTexts } from '../../src/engine/datapack';
 import { applyCommand } from '../../src/engine/player';
@@ -8,13 +10,14 @@ import { attentionOf } from '../../src/engine/roles';
 import * as study from '../../src/engine/study';
 import { advanceDay } from '../../src/engine/tick';
 import * as traits from '../../src/engine/traits';
+import { WORLD } from '../../src/engine/types';
 import type { CharacterCommand, StudyCommand } from '../../src/engine/types';
-import { characterView, personView, rulesView } from '../../src/engine/views';
+import { characterView, companyView, personView, rulesView } from '../../src/engine/views';
 import { careerView } from '../../src/engine/views/career';
 import { traitText } from '../../src/i18n/traits';
 import { createSimHandler } from '../../src/worker/handler';
 import { previewOf, problemsOf, READY, TRAITS } from '../../src/worker/starts';
-import { asBeforeCharacters, LOOK, mkPerson, PLAYER, withPlayer } from './helpers';
+import { asBeforeCharacters, LOOK, mkCompany, mkPerson, mkTeam, PLAYER, smallWorld, withPlayer } from './helpers';
 
 vi.mock('../../src/engine/creation', { spy: true });
 vi.mock('../../src/engine/study', { spy: true });
@@ -118,6 +121,81 @@ describe('what the views say of a character', () => {
     expect(careerView(w, me)!.study).toBeNull();
     w.persons[me]!.study = { courseId: 'breve', ability: 'finance', sectorId: null, from: w.day, until: w.day + 90 };
     expect(careerView(w, me)!.study).toMatchObject({ courseId: 'breve', ability: 'finance', sectorId: null, attention: 10 });
+  });
+});
+
+describe('what else is told of the player', () => {
+  it('the courses they have finished, the latest first', () => {
+    const w = withPlayer('medium');
+    const me = w.playerId!;
+    expect(careerView(w, me)!.studied).toEqual([]);
+    const day = dayFromIso('2027-03-04');
+    w.persons[me]!.studied = [
+      { courseId: 'breve', ability: 'lead', sectorId: null, day: day - 1 }, { courseId: 'settore', ability: null, sectorId: 'software', day },
+    ];
+    expect(careerView(w, me)!.studied).toEqual([
+      { courseId: 'settore', ability: null, sectorId: 'software', dateIso: '2027-03-04' }, { courseId: 'breve', ability: 'lead', sectorId: null, dateIso: '2027-03-03' },
+    ]);
+  });
+
+  it('who has known their family for years, by name, on their page and on the card of each; nobody else that thinks something of them', () => {
+    const w = withPlayer('medium');
+    const me = w.playerId!;
+    const friend = (firstName: string, lastName: string) => {
+      const { id } = mkPerson(w, { firstName, lastName });
+      note(w, id, me, 'familyFriend');
+      return id;
+    };
+    const [zeta, alfa, gone] = [friend('Zoe', 'Zeta'), friend('Alda', 'Alfa'), friend('Bea', 'Beta')];
+    note(w, alfa, me, 'votedAgainst');
+    const colleague = mkPerson(w).id;
+    note(w, colleague, me, 'dismissed');
+    // The player keeps them in mind, not the other way round.
+    const stranger = mkPerson(w).id;
+    note(w, me, stranger, 'familyFriend');
+    const c = mkCompany(w, { ceoId: zeta });
+    vi.mocked(traits.traitsSeen).mockImplementation((_w, obs, id) => ({ known: obs === me && id === alfa ? ['leale'] : [], more: true }));
+    const { contacts } = characterView(w, me)!;
+    expect(contacts.map(({ person }) => person.name)).toEqual(['Alda Alfa', 'Bea Beta', 'Zoe Zeta']);
+    expect(contacts[0]).toEqual({ person: { id: alfa, name: 'Alda Alfa', fameStars: expect.any(Number) }, post: null, traits: ['leale'] });
+    expect(contacts[2]).toMatchObject({ post: { kind: 'ceo', companyId: c.id, companyName: c.name } });
+    expect(contacts[2]).not.toHaveProperty('traits');
+    expect([zeta, alfa, gone, colleague, stranger, me].map((id) => personView(w, me, id)!.familyFriend)).toEqual([true, true, true, undefined, undefined, undefined]);
+    expect(personView(w, WORLD, zeta)).not.toHaveProperty('familyFriend');
+    // Nothing of what they think is told anywhere.
+    expect(JSON.stringify([contacts, personView(w, me, alfa), personView(w, me, colleague)])).not.toMatch(/notes|votedAgainst|dismissed/);
+    w.persons[gone]!.deathDay = w.day;
+    closeBondsOf(w, gone);
+    expect(characterView(w, me)!.contacts).toHaveLength(2);
+    expect(personView(w, me, gone)).not.toHaveProperty('familyFriend');
+  });
+
+  it('the contacts of the family they were born in, from the first day', () => {
+    const w = withPlayer('large', { world: smallWorld(5, 0.2) });
+    const me = w.playerId!;
+    const { contacts } = characterView(w, me)!;
+    expect(contacts.length).toBeGreaterThan(0);
+    expect(contacts.map(({ person }) => person.id).sort((a, b) => a - b)).toEqual(Object.keys(w.bonds).map(Number));
+    for (const { post } of contacts) expect(post).not.toBeNull();
+  });
+
+  it('the traits they have discovered of who leads a company and of its executives', () => {
+    const w = withPlayer('medium');
+    const c = mkCompany(w, { ceoId: mkPerson(w).id });
+    const [exec] = mkTeam(w, c);
+    vi.mocked(traits.traitsSeen).mockImplementation((_w, _obs, id) => ({ known: id === exec!.id ? ['leale'] : [], more: true }));
+    const { ceo, execs } = companyView(w, w.playerId!, c.id)!.governance!;
+    expect(execs.finance!.traits).toEqual(['leale']);
+    for (const other of [ceo, execs.product]) expect(other).not.toHaveProperty('traits');
+  });
+
+  it('how many times in a life how far they may go can be raised, how long after the last, and how many are gone', () => {
+    const w = withPlayer('medium');
+    const me = w.playerId!;
+    expect(rulesView(w).raises).toEqual({ most: 3, restYears: 5 });
+    expect(careerView(w, me)!.raised).toBeNull();
+    w.persons[me]!.raises = { n: 2, day: dayFromIso('2027-01-01') };
+    expect(careerView(w, me)!.raised).toEqual({ times: 2, lastIso: '2027-01-01' });
   });
 });
 

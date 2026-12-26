@@ -13,6 +13,7 @@ import type { AnswerAlert, ExecLetAlert, FailedAlert, OfferAlert, PostAlert, Pur
 
 
 type PostLostAlert = Extract<TickNotice, { kind: 'postLost' }>['posts'][number];
+type TraitGained = Extract<TickNotice, { kind: 'traitGained' }>;
 type CompanyAlert = Extract<TickNotice, { kind: 'shortOfCash' }>['companies'][number];
 
 const alertOf = (w: World, { id, companyId, closesDay }: Round): RoundAlert => ({
@@ -79,6 +80,7 @@ interface Work {
   people: ExecLetAlert[];
   purchases: PurchaseAlert[];
   courses: CourseEnd[];
+  traits: TraitGained[];
   /** See `focusOfPlayer`. */
   focus: number;
 }
@@ -95,7 +97,7 @@ function inRed(w: World, companyId: Id): Pick<CompanyAlert, 'red'> {
  * left by choice, which is no news to them.
  */
 export function workToday(w: World): Work {
-  const work: Work = { offers: [], setbacks: [], posts: [], answers: [], companies: [], failed: [], people: [], purchases: [], courses: [], focus: focusOfPlayer(w) };
+  const work: Work = { offers: [], setbacks: [], posts: [], answers: [], companies: [], failed: [], people: [], purchases: [], courses: [], traits: [], focus: focusOfPlayer(w) };
   const { player, day } = w;
   if (!player) return work;
   for (const { id, companyId, kind, area, openedDay } of Object.values(player.jobOffers)) {
@@ -108,6 +110,7 @@ export function workToday(w: World): Work {
     const { kind, companyId, data } = w.news[i]!;
     // One they have left is no news to them.
     if (kind === 'courseEnded' && data.outcome === 'finished') work.courses.unshift({ ...data } as unknown as CourseEnd);
+    if (kind === 'traitGained') work.traits.unshift({ kind, trait: String(data.trait), why: data.why as TraitGained['why'] });
     if (companyId === null) continue;
     const company = { companyId, companyName: nameOf(w, companyId) };
     const post = { ...company, post: data.kind as PostAlert['post'], area: (data.area ?? null) as PostAlert['area'] };
@@ -143,7 +146,7 @@ export function workToday(w: World): Work {
 
 /** The overload is told once, on the day they come to have too much to do, and not each time it gets worse. */
 function workNotices(
-  w: World, { offers, setbacks, posts, answers, companies, failed, people, purchases, courses, focus }: Work, focusBefore: number,
+  w: World, { offers, setbacks, posts, answers, companies, failed, people, purchases, courses, traits, focus }: Work, focusBefore: number,
 ): TickNotice[] {
   const notices: TickNotice[] = [];
   if (offers.length > 0) notices.push({ kind: 'jobOffer', offers, stops: pausesForOffers(w) });
@@ -155,6 +158,7 @@ function workNotices(
   if (people.length > 0) notices.push({ kind: 'execLet', people });
   if (purchases.length > 0) notices.push({ kind: 'purchaseEnded', purchases });
   for (const course of courses) notices.push({ kind: 'courseEnded', course });
+  notices.push(...traits);
   if (focusBefore === 1 && focus < 1) notices.push({ kind: 'overload', focus });
   return notices;
 }
@@ -170,7 +174,7 @@ export function workAfterCommand(w: World, before: Work): TickNotice[] {
     offers: fresh(now.offers, before.offers), setbacks: fresh(now.setbacks, before.setbacks), posts: fresh(now.posts, before.posts),
     answers: fresh(now.answers, before.answers), companies: fresh(now.companies, before.companies),
     failed: fresh(now.failed, before.failed), people: fresh(now.people, before.people), purchases: fresh(now.purchases, before.purchases),
-    courses: fresh(now.courses, before.courses), focus: now.focus,
+    courses: fresh(now.courses, before.courses), traits: fresh(now.traits, before.traits), focus: now.focus,
   }, before.focus);
 }
 

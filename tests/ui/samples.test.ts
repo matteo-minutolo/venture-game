@@ -32,7 +32,7 @@ import { FACES, PERSON } from './samples/person';
 import { PREVIEW, PROBLEMS, SETUP } from './samples/creation';
 import { CHALLENGE, SETBACK_LATE } from './samples/setbacks';
 import { CAREER_STUDYING, COURSES } from './samples/study';
-import { CHARACTER_TO_CHOOSE, MYSELF_WITH_ORIGIN, PERSON_WITH_TRAITS } from './samples/traits';
+import { CHARACTER_TO_CHOOSE, CHARACTER_WITH_CONTACTS, MYSELF_WITH_ORIGIN, PERSON_WITH_TRAITS } from './samples/traits';
 
 /** Whose keys depend on what they tell of, by their type. */
 const FREE = ['summary', 'data', 'reserve'];
@@ -234,9 +234,15 @@ describe('the samples of the interface are like the answers of the game', () => 
     expect(mother!.family.relatives).toContainEqual(expect.objectContaining({ id: w.playerId, tie: 'child' }));
     expect(differences({ ...MYSELF_WITH_ORIGIN, family: null }, { ...me, family: null })).toEqual([]);
     expect(differences(PERSON_WITH_TRAITS, mother)).toEqual([]);
-    const { study } = ask<CareerView>('career');
+    const { study, studied } = ask<CareerView>('career');
     expect(study).not.toBeNull();
     expect(differences(CAREER_STUDYING.study, study)).toEqual([]);
+    expect(studied.length).toBeGreaterThan(0);
+    expect(differences(CAREER_STUDYING.studied, studied)).toEqual([]);
+    const { contacts } = ask<CharacterView>('character');
+    expect(contacts.length).toBeGreaterThan(0);
+    expect(contacts.every((one) => one.traits !== undefined)).toBe(true);
+    expect(differences(CHARACTER_WITH_CONTACTS.contacts, contacts)).toEqual([]);
     expect(differences(COURSES, ask<CourseOffer[]>('courses'))).toEqual([]);
   });
 

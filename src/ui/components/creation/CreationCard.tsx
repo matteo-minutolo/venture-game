@@ -67,7 +67,7 @@ export function CreationCard({ choice, preview, before }: Props) {
         </ul>
         <div className="card-who">
           <p className={`card-name${size}`} data-testid="card-name">{name === '' ? t.noName : name}</p>
-          <p>{[fill(creation.who.years, { n: String(age) }), PLACES[place], creation.families[family]].filter(Boolean).join(' · ')}</p>
+          <p>{[fill(creation.who.years, { n: String(age) }), PLACES[place], creation.ofFamily[family]].filter(Boolean).join(' · ')}</p>
           <p className="quiet">{studiesText(schooling)}</p>
         </div>
       </div>

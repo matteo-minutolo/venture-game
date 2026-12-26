@@ -76,7 +76,7 @@ describe('the card of a person', () => {
     const said = () => within(part('person-relatives')).getAllByRole('listitem').map((li) => li.textContent);
     expect(said().map((x) => x!.includes('non è più in vita'))).toEqual([false, false, true]);
     cleanup();
-    const many = Array.from({ length: 30 }, (_, i) => ({ id: 2000 + i, name: `Zeno Corsanti ${i}`, tie: 'relative' as const }));
+    const many = Array.from({ length: 30 }, (_, i) => ({ id: 2000 + i, name: `Zeno Corsanti ${i}`, sex: 'm' as const, tie: 'relative' as const }));
     show({ ...TYCOON, family: { ...TYCOON.family, relatives: many } });
     expect(said()).toHaveLength(8);
     fireEvent.click(within(part('person-relatives')).getByRole('button', { name: 'Mostra gli altri 22' }));

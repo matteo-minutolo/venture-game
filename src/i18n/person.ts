@@ -10,6 +10,9 @@ const life: Record<LifeKind, string> = {
   director: 'Entra nel consiglio di {name}',
   exec: 'Entra fra i dirigenti di {name}',
   founded: 'Fonda {name}',
+  foundedLed: 'Fonda {name}, e la guida',
+  studied: 'Finisce un corso: {name}',
+  trait: 'Il suo carattere cambia: {name}',
   left: 'Lascia l’incarico in {name}',
   leftSeat: 'Lascia il consiglio di {name}',
   listed: 'Porta in borsa {name}',
@@ -31,6 +34,9 @@ const myLife: Record<LifeKind, string> = {
   director: 'Entri nel consiglio di {name}',
   exec: 'Entri fra i dirigenti di {name}',
   founded: 'Fondi {name}',
+  foundedLed: 'Fondi {name}, e la guidi tu',
+  studied: 'Finisci un corso: {name}',
+  trait: 'Il tuo carattere cambia: ora sei anche {name}',
   left: 'Lasci l’incarico in {name}',
   leftSeat: 'Lasci il consiglio di {name}',
   listed: '{name} entra in borsa',
@@ -43,6 +49,10 @@ const myLife: Record<LifeKind, string> = {
   fame: 'La tua fama arriva a {n}',
   died: 'Muori a {n} anni',
 };
+
+/** Of a post they have left, where it is known which. */
+const leftPost = { ceo: 'Lascia la guida di {name}', cLevel: 'Lascia il posto di dirigente in {name}' };
+const myLeftPost = { ceo: 'Lasci la guida di {name}', cLevel: 'Lasci il posto di dirigente in {name}' };
 
 export const personCard = {
   mine: 'La tua scheda',
@@ -89,7 +99,11 @@ export const personCard = {
   relatives: 'Parenti',
   noRelatives: 'Non si conoscono suoi parenti.',
   noRelativesMine: 'Non hai parenti conosciuti.',
-  tie: { parent: 'genitore', partner: 'coniuge', child: 'figlio o figlia', relative: 'stessa famiglia' },
+  /** By who the relative is. */
+  tie: {
+    m: { parent: 'padre', partner: 'marito', child: 'figlio', relative: 'stessa famiglia' },
+    f: { parent: 'madre', partner: 'moglie', child: 'figlia', relative: 'stessa famiglia' },
+  },
   dead: 'non è più in vita',
   moreRelatives: 'Mostra gli altri {n}',
   star: '1 stella',
@@ -118,6 +132,8 @@ export const personCard = {
   lifeTitleMine: 'La tua vita, anno per anno',
   life,
   myLife,
+  leftPost,
+  myLeftPost,
   /** A company of which not even the name is left. */
   forgotten: 'un’azienda di cui non resta il nome',
   /** What is told of the others, and what is not. */

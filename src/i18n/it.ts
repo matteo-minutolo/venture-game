@@ -9,6 +9,7 @@ import type {
 } from '../engine/types';
 import { career } from './career';
 import { chair } from './chair';
+import { estateBlocks, estatePlain, estateTags } from './estate';
 import { holdingBlocks, holdingNews, holdingTags } from './group';
 
 const stage: Record<Stage, string> = {
@@ -158,6 +159,7 @@ const newsTag: Record<NewsKind, string> = {
   relativeDied: 'Lutto',
   studiesOver: 'Famiglia',
   ...holdingTags,
+  ...estateTags,
 };
 
 /** `withAmount` is used only when the amount is known. */
@@ -243,6 +245,7 @@ const newsText: Record<NewsKind, { plain: string; withAmount?: string }> = {
   relativeDied: { plain: 'Hai perso un parente.' },
   studiesOver: { plain: 'Un parente ha finito gli studi.' },
   ...holdingNews,
+  ...estatePlain,
 };
 
 const column: Record<Exclude<CompanySort['by'], 'myStake'>, string> = {
@@ -530,6 +533,7 @@ const errors: Record<
   stillStudies: 'Prima deve finire gli studi.',
   tooGood: 'È troppo in gamba per questa azienda: non verrebbe, nemmeno per te.',
   ...holdingBlocks,
+  ...estateBlocks,
   tooManyGames: 'Hai già 10 partite, il massimo. Elimina una partita per fare posto a un’altra.',
   openElsewhere: 'Questa partita è già aperta in un’altra scheda. Continua da lì, oppure chiudi quella scheda e riprova.',
 };

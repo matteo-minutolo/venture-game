@@ -152,6 +152,8 @@ export type TickNotice =
   | { kind: 'lifeNews'; rows: NewsView[] }
   /** Something of their family has come up today and waits for their choice; `stops`: as for `life`. What else has happened there is in `lifeNews`. */
   | { kind: 'family'; asks: FamilyAskView[]; stops: boolean }
+  /** Who was played has died today: time stops, whatever has been chosen, until it is said as whom to go on (`Header.choosing`, query `passing`). */
+  | { kind: 'passing' }
   | { kind: 'postLost'; posts: (PostAlert & { how: LeaveHow; why: LostWhy | null })[] }
   | { kind: 'applicationAnswered'; answers: AnswerAlert[] }
   | { kind: 'overload'; focus: number }

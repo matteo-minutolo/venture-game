@@ -53,13 +53,13 @@ export const FAMILY: FamilyView = {
       { condition: 'serious', sinceIso: '2041-05-01', attention: 15, care: { level: 1, costsM: [0, 3_000_00, 15_000_00], buys: 'time', attention: [20, 15, 10] }, rest: { upTo: 40, isResting: false } },
     ] },
   ],
-  costs: { own: 4_000_00, spouse: 1_600_00, children: 2_700_00, schools: 1_000_00, care: 3_000_00, total: 12_300_00 },
+  costs: { own: 4_000_00, spouse: 1_600_00, children: 2_700_00, schools: 1_000_00, care: 3_000_00, house: 0, total: 12_300_00 },
   asks: FAMILY_ASKS,
 };
 
 /** Alone, and courting somebody who has just proposed. */
 export const FAMILY_COURTING: FamilyView = {
-  ...FAMILY, spouse: null, children: [], child: { wants: false, block: 'notWed' }, health: [], costs: { own: 4_000_00, spouse: 0, children: 0, schools: 0, care: 0, total: 4_000_00 },
+  ...FAMILY, spouse: null, children: [], child: { wants: false, block: 'notWed' }, health: [], costs: { own: 4_000_00, spouse: 0, children: 0, schools: 0, care: 0, house: 0, total: 4_000_00 },
   courtship: { person: BRUNO, age: 33, sinceIso: '2030-02-10', closeness: 'inLove', gestures: GESTURES, hasProposed: true, wedding: { cost: 25_000_00, answer: 'yes', block: null } },
   asks: [{ kind: 'proposal', person: BRUNO, sinceIso: '2030-12-01', untilIso: '2031-12-01' }],
 };

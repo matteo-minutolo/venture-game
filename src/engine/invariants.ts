@@ -12,6 +12,7 @@ import { balance, totalCash } from './ledger';
 import { isHoldingId } from './holdingIds';
 import { checkHoldings } from './holdings';
 import { checkFamily } from './household';
+import { checkLegacy } from './legacy';
 import { KIN_FROM } from './kinIds';
 import { checkLife } from './lifeEvents';
 import { MAX_NET_WORTH_POINTS } from './player';
@@ -118,7 +119,7 @@ function checkFamilies(w: World, report: Report): void {
 /** The dead who are remembered are nobody among the living, and have a family still. */
 function checkMemory(w: World, report: Report): void {
   for (const p of Object.values(w.past)) {
-    if (w.persons[p.id] !== undefined) report(`person ${p.id} is both remembered and there`);
+    if (w.persons[p.id] !== undefined && p.id !== w.passing?.deadId && !(w.dynasty?.ended !== undefined && p.id === w.playerId)) report(`person ${p.id} is both remembered and there`);
     if (w.families[p.familyId] === undefined) report(`person ${p.id} is remembered without their family`);
     if (!(p.birthDay <= p.deathDay && p.deathDay <= w.day)) report(`person ${p.id} lived from ${p.birthDay} to ${p.deathDay}`);
     if (!(p.fame >= 0 && p.fame <= 1)) report(`person ${p.id}: fame is ${p.fame}`);
@@ -333,7 +334,8 @@ function checkRounds(w: World, report: Report): void {
 function checkPlayer(w: World, report: Report): void {
   const { player, playerId } = w;
   if (player === null) return;
-  if (playerId === null || !isAlive(w, playerId)) {
+  // Dead and still played: today only, until it is said as whom they go on; and for good, with nobody left.
+  if (playerId === null || (!isAlive(w, playerId) && w.passing?.deadId !== playerId && w.dynasty?.ended === undefined)) {
     report(`the player ${playerId} is not a living person`);
     return;
   }
@@ -585,6 +587,7 @@ export function checkInvariants(w: World): string[] {
   checkBonds(w, report);
   checkLife(w, report);
   checkFamily(w, report);
+  checkLegacy(w, report);
   checkHoldings(w, report);
   // Those of holdings are above all the others.
   checkIds(report, 'companyIds', [...w.companyIds, ...w.holdingIds], w.companies);

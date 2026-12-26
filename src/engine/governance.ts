@@ -1050,6 +1050,14 @@ export function namesFormerCeo(c: Company, m: Motion): boolean {
   return ABOUT_CEO.includes(m.kind) && m.payload.ceoId !== undefined && m.payload.ceoId !== c.ceoId;
 }
 
+/**
+ * Of who is played no more, dead or retired: nobody waits for the answers they had asked boards for (`asked`), nor knows what they did (`playerKnows`, `playerSaw`); deals of theirs with a holding, changes of
+ * a group they had asked for and their candidacies come to nothing. What they had voted stands: see heirVotes.ts. STUB of Task 17.
+ */
+export function closeMotionsOf(w: World, personId: Id): void {
+  void [w, personId];
+}
+
 /** Cancels those of the company's motions still awaiting an outcome that have lost their object. */
 export function voidLapsed(w: World, c: Company, why: VoidWhy, hasLapsed: (m: Motion) => boolean): boolean {
   const lapsed = pendingMotions(w, c.id).filter(hasLapsed);

@@ -48,6 +48,12 @@ const MIN_STARS_HALF_WIDTH = 0.5;
 /** The centre of a star range strays at most its half-width minus this, so the truth stays in. */
 const STARS_MARGIN = 0.25;
 
+/**
+ * Whose errors of judgement are drawn: whoever is played goes on seeing as the first of the dynasty did. With eyes of their own a second range of the same figure would come with each of them, and two ranges
+ * tell more than one.
+ */
+const eyesOf = (w: World, id: Id): Id => (id === w.playerId ? w.dynasty?.founderId ?? id : id);
+
 /** Whether a post in the company lets the observer see it from inside, from the first day to the last. */
 function seesByPost(w: World, observerId: Id, companyId: Id): boolean {
   return (w.pack.params.knowledge.postsSeeWithin === 'all' || observerId === w.playerId) && holdsPost(w, observerId, companyId);
@@ -122,7 +128,7 @@ function blurred(
   const truth = known ?? truthOf(w, c, f);
   if (truth === 0) return { low: 0, high: 0, exact: false };
 
-  const draw = hash01(w.seed, observerId, c.id, FIELD_INDEX[f], quarterIndex(w.day), level);
+  const draw = hash01(w.seed, eyesOf(w, observerId), c.id, FIELD_INDEX[f], quarterIndex(w.day), level);
   const u = 2 * draw - 1;
   const spread = 1 + error;
   const centre = Math.abs(truth) * spread ** (CENTRE_REACH * u);
@@ -443,7 +449,7 @@ export function abilityStars(w: World, observerId: Id, personId: Id, ability: Ab
   const index = PERSON_INDEX[isFlat(w, personId) ? 'lead' : ability];
   // An opinion lasts: drawn again from time to time, it would give the truth away
   // to whoever remembers, and prices that follow it would jump for no reason.
-  const u = 2 * hash01(w.seed, eyes, personId, index, level) - 1;
+  const u = 2 * hash01(w.seed, eyesOf(w, eyes), personId, index, level) - 1;
   return starRange(now, u, starsHalfWidth(w, level));
 }
 
@@ -465,7 +471,7 @@ export function potentialStars(w: World, observerId: Id, personId: Id, ability: 
   const { level, eyes } = isPlayerThemself(w, observerId, personId)
     ? { level: LEVEL.holder, eyes: observerId }
     : lookAt(w, observerId, personId);
-  const u = 2 * hash01(w.seed, eyes, personId, POTENTIAL_INDEX[ability], level) - 1;
+  const u = 2 * hash01(w.seed, eyesOf(w, eyes), personId, POTENTIAL_INDEX[ability], level) - 1;
   const half = starsHalfWidth(w, level) + w.pack.params.knowledge.potentialExtraHalfWidth;
   return starRange(abilityOf(w, personId, ability).max, u, half);
 }
@@ -516,7 +522,7 @@ export function stars(
   const level = sightOf(w, observerId, c.id);
   // As for a person: one public opinion for the player outside, and one that lasts.
   const eyes = level === LEVEL.outsider && observerId === w.playerId ? WORLD : observerId;
-  const u = 2 * hash01(w.seed, eyes, c.id, QUALITY_INDEX, c.id, level) - 1;
+  const u = 2 * hash01(w.seed, eyesOf(w, eyes), c.id, QUALITY_INDEX, c.id, level) - 1;
   return starRange(c.quality, u, starsHalfWidth(w, level));
 }
 

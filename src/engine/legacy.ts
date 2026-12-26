@@ -1,0 +1,168 @@
+/**
+ * What people leave to who comes after them, as one thing: the only door by which the rest of the engine reaches it. Who answers each command, when its modules are stepped, who closes what somebody's
+ * death, the end of a company or the end of the game leaves open, whom it keeps from being forgotten, what is told, and what must always hold. What each part does is in will.ts, gifts.ts, estate.ts,
+ * estateTax.ts, pacts.ts, heirVotes.ts, succession.ts, arrivals.ts and dynastyStory.ts; what becomes of every field there is on the day of a passage, in passage.ts.
+ */
+import { carryOutArrival, stepArrivalsMonth } from './arrivals';
+import { stepTaxDueMonth } from './estateTax';
+import { carryOutGift, stepGiftsMonth } from './gifts';
+import { familyGoesOn } from './household';
+import { carryOutPact, endPactsOn, leavePactsOf, stepPactsMonth, tidyPacts } from './pacts';
+import { carryOutPassage } from './succession';
+import type { Command, CommandResult, EstateCommand, EstateNews, Id, World } from './types';
+import { carryOutWill } from './will';
+import { addWorkNews } from './workIds';
+
+// ---- What the player asks
+
+/** What may be asked while somebody has died and it is not said who goes on: that alone (see commands.ts). */
+export const isChoosing = (w: World): boolean => w.passing !== null;
+export const mayWhileChoosing = (cmd: Command): boolean => cmd.c === 'chooseHeir';
+
+export function carryOutEstate(w: World, playerId: Id, cmd: EstateCommand): CommandResult {
+  // In a game begun before characters nothing of the family counts until there is one (R160).
+  if (!familyGoesOn(w)) return { ok: false, error: 'notAllowed' };
+  switch (cmd.c) {
+    case 'writeWill':
+      return carryOutWill(w, playerId, cmd);
+    case 'give':
+      return carryOutGift(w, playerId, cmd);
+    case 'offerPact':
+    case 'leavePact':
+      return carryOutPact(w, playerId, cmd);
+    case 'recogniseHeirs':
+      return carryOutArrival(w, playerId, cmd);
+    default:
+      return carryOutPassage(w, playerId, cmd);
+  }
+}
+
+// ---- When it is stepped
+
+/** Each first of the month, after the family and before anybody who has died today is buried: what is due, what is given back, who leaves a pact, and the years that are certain in an old game. */
+export function stepLegacyMonth(w: World): void {
+  stepTaxDueMonth(w);
+  stepGiftsMonth(w);
+  stepPactsMonth(w);
+  stepArrivalsMonth(w);
+}
+
+// ---- What is told
+
+/** What each entry says besides whom and which company it is about; `cash` in cents, `companies` of how many there are shares. */
+export interface EstateTold {
+  willWritten: { how: 'first' | 'changed' };
+  willMended: Record<string, never>;
+  giftMade: { cash?: number; companies?: number; tax?: number };
+  giftAnswers: { cash?: number; companies?: number };
+  headDied: { age: number };
+  headRetired: { age: number };
+  /** Nothing of the two: they owed more than they had. */
+  inherited: { cash?: number; companies?: number };
+  slighted: Record<string, never>;
+  reconciled: Record<string, never>;
+  /** With one, `companyId` says where. */
+  seatsPassed: { n: number };
+  leaderless: Record<string, never>;
+  affairsClosed: { sum?: number };
+  promiseCut: Record<string, never>;
+  contactsPassed: { n: number };
+  /** `n`: in how many parts, if more than one, and then what the first is. */
+  estateTax: { tax: number; n?: number; part?: number };
+  taxPart: { part: number; left: number };
+  taxOver: Record<string, never>;
+  taxSale: { sum: number };
+  pactMade: Record<string, never>;
+  pactRenewed: { n: number };
+  pactLeft: { why: PactLeft };
+  /** `personId` null if it is the player. */
+  pactLed: Record<string, never>;
+  pactOver: Record<string, never>;
+  /** An ISO date, which the interface writes as people do. */
+  yearsAhead: { date: string };
+  descendantsCame: { n: number; names: string };
+  dynastyEnded: Record<string, never>;
+}
+export type PactLeft = 'chose' | 'esteem' | 'sold' | 'parted' | 'died';
+
+/** Tells the player something of what is left, or was: takes no id of the world. */
+export function tellEstate<K extends EstateNews>(w: World, kind: K, { personId = null, companyId = null }: { personId?: Id | null; companyId?: Id | null }, data: EstateTold[K]): void {
+  addWorkNews(w, { kind, companyId, personId, data: { ...(data as Record<string, string | number>) } }, true);
+}
+
+// ---- Who closes what is open
+
+/** Of who has died, once their estate is settled (see `buryDead`): their will has been carried out, and their pacts go on without them. What they still owed of a tax has passed with the estate (estateTax.ts). */
+export function closeLegacyOf(w: World, personId: Id): void {
+  delete w.wills[personId];
+  leavePactsOf(w, personId, 'died');
+}
+
+/** Of a company that is no more: its pacts. A will may go on naming it: that line counts for nothing. */
+export const closeLegacyOn = (w: World, companyId: Id): void => endPactsOn(w, companyId);
+
+/** After each command and each day: nobody without shares is in a pact; and once the game is over nobody writes, owes or agrees anything any more. */
+export function tidyLegacy(w: World): void {
+  tidyPacts(w);
+  if (w.player?.gameOver !== true) return;
+  if (Object.keys(w.wills).length > 0) w.wills = {};
+  if (Object.keys(w.pacts).length > 0) w.pacts = {};
+  if (w.gifts.length > 0) w.gifts = [];
+  if (w.taxDue.length > 0) w.taxDue = [];
+}
+
+/** Whom what is open names: they must not be forgotten while it is (see memory.ts). Not those of an old gift, of which the sum alone counts. */
+export function namedByLegacy(w: World): Id[] {
+  return [
+    ...Object.values(w.wills).flatMap(({ heirId, shares, cash, rest }) => [heirId ?? [], ...[...Object.values(shares), cash, rest].flat().map(([to]) => to)].flat()),
+    ...w.taxDue.flatMap(({ personId, fromId }) => [personId, fromId]), ...Object.values(w.pacts).flatMap(({ memberIds }) => memberIds),
+    ...(w.passing === null ? [] : [w.passing.deadId, ...w.passing.playable, ...w.passing.parts.map(({ personId }) => personId)]),
+  ];
+}
+
+// ---- What must hold
+
+/** Wills whole and of the living; the tax owed by who is alive; pacts of two at least, each with shares, and one for each in a company; who has died and is to be succeeded still there, and only until tomorrow. */
+export function checkLegacy(w: World, report: (problem: string) => void): void {
+  const isThere = (id: Id) => w.persons[id]?.deathDay === null;
+  const { passing, dynasty, playerId } = w;
+  for (const [key, { shares, cash, rest }] of Object.entries(w.wills)) {
+    if (!isThere(Number(key)) && passing?.deadId !== Number(key)) report(`will of ${key}: dead or missing`);
+    for (const parts of [...Object.values(shares), cash, rest]) {
+      if (parts.length > 0 && parts.reduce((sum, [, part]) => sum + part, 0) !== WHOLE) report(`will of ${key}: parts that do not come to the whole`);
+      if (new Set(parts.map(([to]) => to)).size < parts.length || parts.some(([to]) => to === Number(key))) report(`will of ${key}: somebody twice, or themself`);
+    }
+  }
+  w.gifts.forEach(({ from, to, day }, i) => {
+    if (from === to) report(`gift ${i}: from ${from} to themself`);
+    if (i > 0 && day < w.gifts[i - 1]!.day) report(`gift ${i}: before the one it follows`);
+  });
+  for (const { personId, left, parts } of w.taxDue) {
+    if (!isThere(personId)) report(`tax due of ${personId}: dead or missing`);
+    if (left <= 0 || parts > w.pack.params.estate.tax.years) report(`tax due of ${personId}: ${left} in ${parts} parts`);
+  }
+  const agreed = new Set<string>();
+  for (const [key, { id, companyId, leadId, memberIds, since, until }] of Object.entries(w.pacts)) {
+    if (id !== Number(key) || w.nextWorkId <= id) report(`pact ${key}: with another id, or one still to come`);
+    if (memberIds.length < 2 || !memberIds.includes(leadId) || memberIds.some((one, i) => i > 0 && one <= memberIds[i - 1]!)) report(`pact ${key}: of ${memberIds.length}, led by ${leadId}`);
+    if (until <= since) report(`pact ${key}: until ${until}, since ${since}`);
+    for (const personId of memberIds) {
+      if (!isThere(personId) || (w.companies[companyId]?.shares[personId] ?? 0) === 0) report(`pact ${key}: ${personId} has no shares of company ${companyId}, or is no more`);
+      if (agreed.has(`${personId}:${companyId}`)) report(`pact ${key}: ${personId} is in another on company ${companyId}`);
+      agreed.add(`${personId}:${companyId}`);
+    }
+  }
+  for (const key in w.persons) {
+    const { id, basis, deathDay } = w.persons[key]!;
+    if (basis === undefined) continue;
+    if (id === playerId || deathDay !== null) report(`person ${id} keeps what their shares had cost: the player, or dead`);
+    for (const companyId in basis) if ((w.companies[Number(companyId)]?.shares[id] ?? 0) === 0) report(`person ${id}: what shares of company ${companyId} had cost, and none`);
+  }
+  if (passing !== null) {
+    if (passing.deadId !== playerId || w.persons[passing.deadId]?.deathDay !== passing.day || passing.day !== w.day || w.player?.gameOver !== false) report(`a choice is waited for of who goes on after ${passing.deadId}`);
+    if (passing.playable.length === 0 || !passing.playable.every(isThere)) report('nobody to go on as, or somebody dead or missing');
+  }
+  if (dynasty?.ended !== undefined && (w.player?.gameOver !== true || isThere(playerId!))) report('the dynasty has ended, and somebody is played');
+}
+/** The parts of a will are thousandths. */
+export const WHOLE = 1000;

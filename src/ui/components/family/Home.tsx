@@ -25,7 +25,7 @@ type Chosen = Id | 'meet' | 'wish';
 interface Frame { key: Chosen; name: string; what: string; age: number; asks: boolean }
 
 function Costs({ costs }: { costs: FamilyView['costs'] }) {
-  const c = t.costs, parts = (['own', 'spouse', 'children', 'schools', 'care'] as const).filter((part) => part === 'own' || costs[part] > 0);
+  const c = t.costs, parts = (['own', 'spouse', 'children', 'schools', 'care', 'house'] as const).filter((part) => part === 'own' || costs[part] > 0);
   return (
     <section className="family-part" data-testid="family-costs">
       <h3>{c.title}</h3>

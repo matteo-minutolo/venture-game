@@ -8,7 +8,7 @@ import { hasPartOf } from '../news';
 import { personName, whoIs } from '../people';
 import { holdsPost } from '../roles';
 import { courseCounts } from '../teamViews';
-import { FAMILY_NEWS, HOLDING_NEWS } from '../types';
+import { ESTATE_NEWS, FAMILY_NEWS, HOLDING_NEWS } from '../types';
 import type { Ability, Company, Day, Id, Lean, News, NewsKind, World } from '../types';
 import type { HolderRef, LeanView, LifeChange, NewsView, LifePerson, MarkView } from '../viewTypes';
 import { acquirerOf, holderOf } from './common';
@@ -89,6 +89,33 @@ const NEWS_KEYS: Record<NewsKind, { open: string[]; money: string[] }> = {
   holdingBlocked: { open: ['name', 'on'], money: [] },
   buyoutNamed: { open: [], money: ['how', 'pricePerShare', 'otherId'] },
   holdingDividend: { open: [], money: ['gross', 'tax', 'net', 'fromId'] },
+  // Of what somebody leaves: what each has is in `EstateTold` (legacy.ts), and all of it is of the player.
+  willWritten: { open: ['how'], money: [] },
+  willMended: { open: [], money: [] },
+  giftMade: { open: ['cash', 'companies', 'tax'], money: [] },
+  giftAnswers: { open: ['cash', 'companies'], money: [] },
+  headDied: { open: ['age'], money: [] },
+  headRetired: { open: ['age'], money: [] },
+  inherited: { open: ['cash', 'companies'], money: [] },
+  slighted: { open: [], money: [] },
+  reconciled: { open: [], money: [] },
+  seatsPassed: { open: ['n'], money: [] },
+  leaderless: { open: [], money: [] },
+  affairsClosed: { open: ['sum'], money: [] },
+  promiseCut: { open: [], money: [] },
+  contactsPassed: { open: ['n'], money: [] },
+  estateTax: { open: ['tax', 'n', 'part'], money: [] },
+  taxPart: { open: ['part', 'left'], money: [] },
+  taxOver: { open: [], money: [] },
+  taxSale: { open: ['sum'], money: [] },
+  pactMade: { open: [], money: [] },
+  pactRenewed: { open: ['n'], money: [] },
+  pactLeft: { open: ['why'], money: [] },
+  pactLed: { open: [], money: [] },
+  pactOver: { open: [], money: [] },
+  yearsAhead: { open: ['date'], money: [] },
+  descendantsCame: { open: ['n', 'names'], money: [] },
+  dynastyEnded: { open: [], money: [] },
   playerYear: { open: ['year', 'net', 'tax', 'bought', 'sold', 'forced'], money: [] },
 };
 
@@ -157,7 +184,7 @@ function hearsOfSetback(w: World, obs: Id, n: News): boolean {
 }
 
 /** Of the life of the player: told to them alone, and not on the page of a company, though it may be about one. */
-const OF_LIFE: readonly NewsKind[] = ['lifeSettled', 'lifeClosed', 'loanEnded', 'tieChanged', 'approached', ...FAMILY_NEWS];
+const OF_LIFE: readonly NewsKind[] = ['lifeSettled', 'lifeClosed', 'loanEnded', 'tieChanged', 'approached', ...FAMILY_NEWS, ...ESTATE_NEWS];
 
 /**
  * Whether an entry of the log is told to the observer at all. Not a change of course in a game

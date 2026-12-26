@@ -10,6 +10,8 @@ import { THRESHOLDS } from './governance';
 import { identityProblems } from './identities';
 import { REST_DAYS } from './jobs';
 import { MOST_OF_PLAYER, PARTS } from './deeds';
+import { WHOLE } from './legacy';
+import { MOST_HEIRS } from './will';
 import { HOLDING_FROM, HOLDING_TO, isHoldingId } from './holdingIds';
 import { isKinId, KIN_FROM, KIN_TO } from './kinIds';
 import { TRAIT_WHATS } from './marks';
@@ -371,6 +373,7 @@ function characterDamage(what: string, person: Record<string, unknown>, w: World
     if (defs.some((def) => def?.opposite && defs.some((other) => other?.id === def.opposite))) problems.push(`${what}.traits: opposites`);
   }
   if (kin !== undefined) {
+    if (isRecord(kin) && kin.from !== undefined && (!Number.isSafeInteger(kin.from) || kin.from === person.id)) problems.push(`${what}.kin.from: not somebody else`);
     for (const [list, most] of [['parents', 2], ['partners', Infinity], ['children', Infinity]] as const) {
       const ids = isRecord(kin) ? kin[list] : undefined;
       const areOthers = Array.isArray(ids) && ids.length <= most && new Set(ids).size === ids.length
@@ -658,6 +661,54 @@ function holdingDamage(w: World, problems: string[]): void {
   }
 }
 
+/** Whether they are whole lists of parts; that they come to the whole is for `checkLegacy`. */
+const areBequests = (x: unknown): boolean => Array.isArray(x) && x.length <= MOST_HEIRS
+  && x.every((one: unknown) => Array.isArray(one) && one.length === 2 && Number.isSafeInteger(one[0]) && Number.isSafeInteger(one[1]) && one[1] > 0 && one[1] <= WHOLE);
+/** A year or two beyond the time for which each is kept, for whoever is a month late. */
+const LATE_DAYS = 2 * 366;
+
+/** Wills, gifts, taxes still to be paid, pacts, and who is to be gone on as. That those they name are there, or may be missing, is for `checkLegacy`. */
+function legacyDamage(w: World, problems: string[]): void {
+  const { tax, gifts: { countYears }, pact } = w.pack.params.estate;
+  const isId = (x: unknown) => Number.isSafeInteger(x) && (x as number) > 0;
+  const isSoon = (x: unknown, years: number) => Number.isSafeInteger(x) && (x as number) <= w.day + years * 366 + LATE_DAYS;
+  for (const [key, will] of Object.entries<unknown>(w.wills)) {
+    const { day, heirId, shares, cash, rest } = isRecord(will) ? will : {};
+    const isWhole = Number.isSafeInteger(Number(key)) && isPastDay(day, w.day) && (heirId === null || isId(heirId)) && areBequests(cash) && areBequests(rest)
+      && isRecord(shares) && Object.entries(shares).every(([id, parts]) => isId(Number(id)) && areBequests(parts));
+    if (!isWhole) problems.push(`wills.${key}: not a will`);
+  }
+  w.gifts.forEach((gift: unknown, i) => {
+    const { from, to, day, companyId, shares, value, tax: paid } = isRecord(gift) ? gift : {};
+    const isWhole = isId(from) && isId(to) && isPastDay(day, w.day) && (day as number) >= w.day - countYears * 366 - LATE_DAYS && isAmount(shares) && (companyId === null ? shares === 0 : isId(companyId)) && isAmount(value) && isAmount(paid);
+    if (!isWhole) problems.push(`gifts.${i}: not a gift of the last years`);
+  });
+  w.taxDue.forEach((due: unknown, i) => {
+    const { personId, fromId, left, parts, nextDay } = isRecord(due) ? due : {};
+    if (!(isId(personId) && isId(fromId) && isAmount(left) && isAmount(parts) && (parts as number) >= 1 && isSoon(nextDay, tax.years))) problems.push(`taxDue.${i}: not a tax in so many parts`);
+  });
+  for (const [key, one] of Object.entries<unknown>(w.pacts)) {
+    const { id, companyId, leadId, memberIds, since, until } = isRecord(one) ? one : {};
+    const isWhole = isId(id) && isId(companyId) && isId(leadId) && Array.isArray(memberIds) && memberIds.every(isId) && isPastDay(since, w.day) && isSoon(until, pact.years);
+    if (!isWhole) problems.push(`pacts.${key}: not a pact`);
+  }
+  for (const [key, person] of Object.entries<unknown>(w.persons)) {
+    const basis = isRecord(person) ? person.basis : undefined;
+    if (basis !== undefined && !(isRecord(basis) && Object.entries(basis).every(([id, cost]) => isId(Number(id)) && isAmount(cost)))) problems.push(`persons.${key}.basis: not what shares had cost`);
+  }
+  const { ended, grace }: { ended?: unknown; grace?: unknown } = w.dynasty ?? {};
+  if (ended !== undefined && !isPastDay(ended, w.day)) problems.push('dynasty.ended: not a day up to today');
+  if (grace !== undefined) {
+    const { until, came, ...more } = isRecord(grace) ? grace : { until: null };
+    if ((until !== undefined && !isSoon(until, w.pack.params.estate.grace.years)) || (came !== undefined && came !== true) || Object.keys(more).length > 0) problems.push('dynasty.grace: not years that are certain');
+  }
+  if (w.passing === null) return;
+  const { deadId, day, parts, playable }: Record<'deadId' | 'day' | 'parts' | 'playable', unknown> = w.passing;
+  const isPartOf = (part: unknown) => isRecord(part) && isId(part.personId) && isAmount(part.cash) && isAmount(part.value) && isAmount(part.tax)
+    && Array.isArray(part.shares) && part.shares.every((one: unknown) => Array.isArray(one) && one.length === 2 && isId(one[0]) && isAmount(one[1]));
+  if (!(isId(deadId) && Number.isSafeInteger(day) && Array.isArray(parts) && parts.every(isPartOf) && Array.isArray(playable) && playable.every(isId))) problems.push('passing: not somebody to be succeeded');
+}
+
 /** More than any player can have at once: points of one thing, how many of them, and for how long. */
 const MOST_POINTS = 100, MOST_BUSY = 60, MOST_BUSY_DAYS = 2 * 366;
 
@@ -713,7 +764,8 @@ export function damageIn(w: World): string[] {
     if ((past.fame as number) < 0 || (past.fame as number) > 1) problems.push(`past.${key}.fame: not a part of 1`);
     postsDamage(`past.${key}.posts`, past.posts, w.day, problems, numbers);
     deedsDamage(`past.${key}`, past.deeds, w.day, problems);
-    studiedDamage(`past.${key}`, past.studied, w, problems);
+    characterDamage(`past.${key}`, past, w, problems);
+    if (past.fromId !== undefined && !Number.isSafeInteger(past.fromId)) problems.push(`past.${key}.fromId: not a person`);
     if (past.formerIds !== undefined && !(Array.isArray(past.formerIds) && past.formerIds.every((id) => Number.isSafeInteger(id)))) problems.push(`past.${key}.formerIds: not a list of people`);
   }
   for (const [key, posts] of Object.entries<unknown>(w.careers)) postsDamage(`careers.${key}`, posts, w.day, problems, numbers);
@@ -723,6 +775,7 @@ export function damageIn(w: World): string[] {
   lifeDamage(w, problems);
   familyDamage(w, problems);
   holdingDamage(w, problems);
+  legacyDamage(w, problems);
   for (const list of ['met', 'everHeld', 'received'] as const) {
     if (w.player === null) continue;
     if (!isRecord(w.player[list])) problems.push(`player.${list}: not a record`);

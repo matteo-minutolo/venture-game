@@ -239,7 +239,7 @@ export function alertsOf(w: World, focusBefore = focusOfPlayer(w)): { stops: boo
   const opened = waiting.filter((r) => r.openedDay === w.day);
   const closing = waiting.filter((r) => r.openedDay !== w.day && r.closesDay - w.day === REMINDER_DAYS);
 
-  const notices: TickNotice[] = [];
+  const notices: TickNotice[] = w.passing === null ? [] : [{ kind: 'passing' }];
   if (hasDecision) notices.push({ kind: 'decision' });
   for (const [stage, rounds] of [['opened', opened], ['closing', closing]] as const) {
     if (rounds.length > 0) notices.push({ kind: 'round', stage, rounds: rounds.map((r) => alertOf(w, r)) });
@@ -255,7 +255,7 @@ export function alertsOf(w: World, focusBefore = focusOfPlayer(w)): { stops: boo
   if (seats.length > 0) notices.push({ kind: 'seat', changes: seats });
   notices.push(...work);
   const asks = bids.length > 0 || work.some(stopsTime);
-  const stops = hasDecision || opened.some((r) => counts(r.companyId)) || (autoPauseOnDecision && asks)
+  const stops = w.passing !== null || hasDecision || opened.some((r) => counts(r.companyId)) || (autoPauseOnDecision && asks)
     || work.some((n) => (n.kind === 'jobOffer' || n.kind === 'life' || n.kind === 'family') && n.stops);
   return { stops, notices };
 }

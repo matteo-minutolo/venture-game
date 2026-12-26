@@ -15,6 +15,7 @@ import { bornLook } from '../../src/engine/looks';
 import { beginWedding, endWedding } from '../../src/engine/household';
 import { kinOf } from '../../src/engine/kin';
 import { FAMILIES_FOR_OLD_GAMES, NOTES_OF_FAMILIES } from '../../src/engine/migrations/family';
+import { ESTATES_FOR_OLD_GAMES, NOTES_OF_ESTATES } from '../../src/engine/migrations/estate';
 import { HOLDINGS_FOR_OLD_GAMES } from '../../src/engine/migrations/holding';
 import { bringKin } from '../../src/engine/people';
 import type { NewKin } from '../../src/engine/people';
@@ -30,6 +31,8 @@ import { newWorkId } from '../../src/engine/workIds';
 import { createWorld } from '../../src/engine/worldgen';
 import { transfer } from '../../src/engine/ledger';
 import { bornHolding } from '../../src/engine/lifecycle';
+import { rememberThoseWhoDied } from '../../src/engine/memory';
+import { buryDead } from '../../src/engine/tick';
 import { ABILITIES, PUBLIC, WORLD } from '../../src/engine/types';
 import type {
   Company, ExecArea, Fund, Holding, Id, InvestorProfile, Motion, Person, PlayerSetup, Round, World,
@@ -88,6 +91,11 @@ export function mkWorld(seed: number): World {
     dynasty: null,
     holdingIds: [],
     nextHoldingId: HOLDING_FROM,
+    wills: {},
+    gifts: [],
+    taxDue: [],
+    pacts: {},
+    passing: null,
   };
 }
 
@@ -149,6 +157,8 @@ export function asUnknown(w: World): World {
 
 /** What a world has of holdings that has never had any. */
 export const NO_HOLDINGS = { holdingIds: [], nextHoldingId: HOLDING_FROM };
+/** Of what people leave, what a world has where nobody has thought of it. */
+export const NO_LEGACY = { wills: {}, gifts: [], taxDue: [], pacts: {}, passing: null };
 
 /** Inserts a minimal valid company, with no shares issued, and returns it; whoever leads it, if a person already there, has the post. */
 export function mkCompany(w: World, overrides: Partial<Company> = {}): Company {
@@ -463,11 +473,13 @@ export function addCharacter(w: World): { parent: Id } {
 /** What a player has of all that before anything has happened. */
 export const NO_LIFE = { lifeCards: {}, lifeLast: {}, favours: {}, lifeLoans: {}, lifeBusy: [], courtship: null };
 
-/** The parameters of an old game with those of families, as version 13 gives them (see migrations/family.ts). */
-export const withFamilies = <P extends { bonds: { weights: object; years: object } }>(params: P) => ({
-  ...params, ...FAMILIES_FOR_OLD_GAMES, holding: HOLDINGS_FOR_OLD_GAMES,
-  bonds: { ...params.bonds, weights: { ...params.bonds.weights, ...NOTES_OF_FAMILIES.weights }, years: { ...params.bonds.years, ...NOTES_OF_FAMILIES.years } },
-});
+type WithNotes = { bonds: { weights: object; years: object } };
+const noted = <P extends WithNotes>({ bonds }: P, { weights, years }: P['bonds']) => ({ ...bonds, weights: { ...bonds.weights, ...weights }, years: { ...bonds.years, ...years } });
+
+/** The parameters of an old game with those of what people leave, as version 15 gives them (see migrations/estate.ts). */
+export const withEstates = <P extends WithNotes>(params: P) => ({ ...params, estate: ESTATES_FOR_OLD_GAMES, bonds: noted(params, NOTES_OF_ESTATES) });
+/** The same with those of families and of holdings too, as versions 13 and 14 give them (see migrations/family.ts). */
+export const withFamilies = <P extends WithNotes>(params: P) => withEstates({ ...params, ...FAMILIES_FOR_OLD_GAMES, holding: HOLDINGS_FOR_OLD_GAMES, bonds: noted(params, NOTES_OF_FAMILIES) });
 
 /**
  * The player has a family: somebody they have married, who has come into the world for it, and with whom they want another child; a daughter of eight at school, taught by
@@ -495,6 +507,40 @@ export function addFamily(w: World): { spouse: Id; former: Id; daughter: Id; son
   setExtra(me, 'ills', [{ id: 'ailment', since: w.day - 100, until: null, care: 0 }]);
   Object.assign(w.player!, { wantsChild: w.day - 50, parted: { [former]: w.day - 700 }, strain: { inARow: 2, inAll: 9 } });
   return { spouse, former, daughter, son };
+}
+
+/**
+ * With a family like that, one of everything that somebody leaves or agrees: a will of the player's; a gift to the son, of shares, and one of cash; a tax he still owes on what his grandfather left (in a game that knows of none, on what somebody did); and a pact
+ * between him and the player on the company of which both have shares.
+ */
+export function addLegacy(w: World): ReturnType<typeof addFamily> & { companyId: Id; pact: Id } {
+  const me = w.playerId!, family = addFamily(w), { son, daughter, spouse } = family;
+  const [grandfather] = kinOf(w, me).parents;
+  const c = w.companies[w.companyIds.find((id) => w.companies[id]!.listed && w.companies[id]!.sharesOutstanding > 5_000)!]!;
+  for (const [holderId, shares] of [[me, 300], [son, 200]] as const) transferShares(w, c.id, holdersOf(w, c.id).find((one) => one.holderId !== me)!.holderId, holderId, shares);
+  onPlayerPurchase(w, me, c.id, 3_000_00);
+  setExtra(w.persons[son]!, 'basis', { [c.id]: 1_500_00 });
+  w.wills[me] = { day: w.day - 40, heirId: daughter, shares: { [c.id]: [[daughter, 600], [son, 400]] }, cash: [[spouse, 1000]], rest: [] };
+  w.gifts.push({ from: me, to: son, day: w.day - 400, companyId: c.id, shares: 200, value: 2_000_00, tax: 200_00 }, { from: me, to: son, day: w.day - 30, companyId: null, shares: 0, value: 5_000_00, tax: 0 });
+  w.taxDue.push({ personId: son, fromId: grandfather ?? me, left: 30_000_00, parts: 3, nextDay: w.day + 100 });
+  const pact = newWorkId(w);
+  w.pacts[pact] = { id: pact, companyId: c.id, leadId: me, memberIds: [me, son].sort((a, b) => a - b), since: w.day - 200, until: w.day + 1_600 };
+  refreshAttention(w);
+  return { ...family, companyId: c.id, pact };
+}
+
+/** The player has died today, and it waits to be said as whom to go on: the son has had all there was. As tick.ts leaves it, but for what succession.ts will do. */
+export function addPassing(w: World): ReturnType<typeof addLegacy> {
+  const scene = addLegacy(w), { son, daughter } = scene;
+  const me = w.playerId!, player = w.player!;
+  const cash = w.cash[me]!, shares = (w.holdings[me] ?? []).map((id): [Id, number] => [id, w.companies[id]!.shares[me]!]);
+  w.persons[me]!.deathDay = w.day;
+  rememberThoseWhoDied(w, [me]);
+  buryDead(w, me);
+  Object.assign(player, { costBasis: {}, costDay: {}, received: {}, insiderSince: {}, listings: {}, offers: {}, bids: {} });
+  w.passing = { deadId: me, day: w.day, parts: [{ personId: son, cash, shares, value: cash + 3_000_00, tax: 0 }], playable: [son, daughter] };
+  refreshAttention(w);
+  return scene;
 }
 
 /**

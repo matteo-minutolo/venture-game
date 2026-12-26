@@ -10,6 +10,8 @@ import { bondParamsSchema, lifeCardsSchema, lifeParamsSchema, lifeProblems } fro
 import type { BondParams, LifeCardDef, LifeParams } from './lifeCatalogue';
 import { familyLifeSchemas } from './familyPack';
 import type { FamilyLifeParams } from './familyPack';
+import { estateSchema } from './estatePack';
+import type { EstateParams } from './estatePack';
 import { holdingSchema } from './holdingPack';
 import type { HoldingParams } from './holdingPack';
 import { DataPackError } from './packError';
@@ -970,6 +972,7 @@ export interface Params {
   placing: FamilyLifeParams['placing'];
   health: FamilyLifeParams['health'];
   holding: HoldingParams;
+  estate: EstateParams;
 }
 
 export interface DataPack {
@@ -1571,6 +1574,7 @@ const paramsSchema: z.ZodType<Params> = z.strictObject({
   lifeEvents: lifeParamsSchema,
   ...familyLifeSchemas,
   holding: holdingSchema,
+  estate: estateSchema,
 });
 
 const packSchema: z.ZodType<DataPack> = z.strictObject({

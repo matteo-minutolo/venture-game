@@ -14,11 +14,11 @@ import { courseOffers } from '../engine/study';
 import { advanceDay } from '../engine/tick';
 import { foretelling } from '../engine/traits';
 import { WORLD } from '../engine/types';
-import type { Cents, Command, ExecArea, Id, MeetingPlace, NewsKind, PostRef, World } from '../engine/types';
+import type { Cents, Command, ExecArea, Id, MeetingPlace, NewsKind, PostRef, Will, World } from '../engine/types';
 import type { BoardPreviewChange, CompanyFilter, CompanySort, OpenPostFilter, PeopleGroup, PeopleSort } from '../engine/viewTypes';
 import {
-  actingView, adoptionView, boardPreviewView, characterView, companiesView, companyView, dealsView, decisionsView, facesView, fameRankingView, familyView, foundingView, groupPreviewView, groupsView, groupView, headerView, holdingTermsView, joinersView,
-  identitiesView, leadersView, marksView, newsView, overviewView, partnersView, payOutView, peopleView, personView, placesView, portfolioView, purchaseTargetsView, rankingsView, rulesView, sectorsView, treeView, viaView,
+  actingView, adoptionView, boardPreviewView, characterView, companiesView, companyView, dealsView, decisionsView, estateView, facesView, fameRankingView, familyView, foundingView, giftView, groupPreviewView, groupsView, groupView, headerView, holdingTermsView, joinersView,
+  identitiesView, leadersView, marksView, newsView, overviewView, pactView, partnersView, passingView, payOutView, peopleView, personView, placesView, portfolioView, purchaseTargetsView, rankingsView, rulesView, sectorsView, storyView, treeView, viaView,
 } from '../engine/views';
 import { candidatesView, careerView, jobPreviewView, openPostsView } from '../engine/views/career';
 import { createWorld } from '../engine/worldgen';
@@ -98,6 +98,11 @@ const QUERIES: Record<string, Query> = {
   holdingTerms: (w, obs, [underId]) => holdingTermsView(w, obs, (underId ?? null) as Id | null),
   payOut: (w, obs, [holdingId, payout]) => payOutView(w, obs, holdingId as Id, payout as number),
   via: (w, obs) => viaView(w, obs),
+  estate: (w, obs, [will]) => estateView(w, obs, will as Omit<Will, 'day'> | null | undefined),
+  gift: (w, obs, [to, companyId, amount]) => giftView(w, obs, to as Id, companyId as Id | null, amount as number),
+  pact: (w, obs, [companyId]) => pactView(w, obs, companyId as Id),
+  passing: (w, obs) => passingView(w, obs),
+  story: (w, obs) => storyView(w, obs),
   leaders: (w, obs, [sectorId]) => leadersView(w, obs, sectorId as string),
   moneyMonths: (w, _obs, [sectorId, capital, payM]) => monthsOfMoney(w, sectorId as string, capital as Cents, payM as Cents | null),
   nameProblem: (w, _obs, [name]) => nameProblem(w, name as string),

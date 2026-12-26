@@ -60,6 +60,7 @@ export function headerView(w: World, obs: Id): Header {
     pendingLifeIds,
     pendingFamily,
     gameOver: w.player?.gameOver ?? false,
+    ...(w.passing !== null && { choosing: true as const }),
     ...(hasNewRules(w) && { newRules: true as const }),
   };
   // The observer of a world without a player owns nothing.

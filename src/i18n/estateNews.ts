@@ -1,27 +1,14 @@
 /**
- * What the news says of what one leaves to who comes after them: wills, gifts, the tax, pacts among relatives, and the day the game goes on as somebody else. Not in the game yet: 4C
- * writes these entries, and may call them otherwise. Death in one sober line, never its cause; and never when anybody will die.
+ * What the news says of what one leaves to who comes after them: wills, gifts, the tax, pacts among relatives, and the day the game goes on as somebody else. What each entry has is
+ * `EstateTold` (legacy.ts); nobody asks for these lines yet (Task 19). Death in one sober line, never its cause; and never when anybody will die.
  *
  * In a line `{name}` is whom it is about, and `{him|her}` goes by their sex; the player is spoken to, and what is said of them holds for anybody.
  */
 import { fmtMoney } from './format';
+import type { EstateNews as EstateNewsOfTypes } from '../engine/types';
 import { fill } from './it';
 
-export type EstateNewsKind =
-  /** Of the player's own will; and of one that was carried out though something in it was no more. */
-  | 'willWritten' | 'willMended'
-  /** From the player to a relative; or asked back by who the giver owes. */
-  | 'giftMade' | 'giftAnswers'
-  /** Who was played has died, or has retired; what the player has had from them, or from another relative; who among the relatives holds it against the player, or no more. */
-  | 'headDied' | 'headRetired' | 'inherited' | 'slighted' | 'reconciled'
-  /** What goes with it: seats, a company left without who led it, what waited for an answer, shares promised, contacts. */
-  | 'seatsPassed' | 'leaderless' | 'affairsClosed' | 'promiseCut' | 'contactsPassed'
-  /** The tax on it: paid, or in parts; one of them; the last; shares sold for it. */
-  | 'estateTax' | 'taxPart' | 'taxOver' | 'taxSale'
-  /** A pact, `{company}`: begun, gone on for as long again, joined or left by somebody, led by another, ended. */
-  | 'pactMade' | 'pactRenewed' | 'pactLeft' | 'pactLed' | 'pactOver'
-  /** Of an old game: the years that are certain, and who has come; and that there is nobody left. */
-  | 'yearsAhead' | 'descendantsCame' | 'dynastyEnded';
+export type EstateNewsKind = EstateNewsOfTypes;
 
 export interface EstateNews {
   kind: EstateNewsKind;

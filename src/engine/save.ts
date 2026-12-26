@@ -19,6 +19,7 @@ import { isLook } from './looks';
 import { toFiveAbilities } from './migrations/abilities';
 import { toCharacters } from './migrations/character';
 import { toFamilies } from './migrations/family';
+import { toEstates } from './migrations/estate';
 import { toHoldings } from './migrations/holding';
 import { toRelations } from './migrations/relations';
 import { toFounding } from './migrations/founding';
@@ -251,6 +252,11 @@ export const migrations: Record<number, (raw: any) => any> = {
    * have (see `migrations/holding.ts`).
    */
   13: toHoldings,
+  /**
+   * 15: who is played may die, and the game goes on as somebody of their family, who has what the rules and the will say. In a game begun before, only what the player and their relatives leave follows
+   * the new rules, and who plays somebody already old has some years for sure (see `migrations/estate.ts`).
+   */
+  14: toEstates,
 };
 
 /**
@@ -387,6 +393,11 @@ const SHAPE: Record<Exclude<keyof World, 'identities'>, Kind> = {
   dynasty: 'recordOrNull',
   holdingIds: 'array',
   nextHoldingId: 'integer',
+  wills: 'record',
+  gifts: 'array',
+  taxDue: 'array',
+  pacts: 'record',
+  passing: 'recordOrNull',
 };
 
 const IS: Record<Kind, (x: unknown) => boolean> = {

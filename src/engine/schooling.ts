@@ -258,3 +258,11 @@ export function schoolingCostM(w: World): Cents {
     return sum + Math.round(w.pack.params.upbringing.schools[one.upbringing.school].costY / 12);
   }, 0);
 }
+
+/**
+ * Who is played has changed: whoever the one before brought up, and is not of age or still studies, goes on being so at the expense of who is played now, who is asked about them; and a minor who is played goes to
+ * school by themself. Asked by all that says "child of the player" here and in household.ts (`broughtUp`). STUB of Task 16.
+ */
+export function takeInCharge(w: World, beforeId: Id): void {
+  void [w, beforeId];
+}

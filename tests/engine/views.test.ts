@@ -13,8 +13,8 @@ import { applyCommand } from '../../src/engine/player';
 import { openRound } from '../../src/engine/rounds';
 import { advanceDays } from '../../src/engine/tick';
 import { PUBLIC, WORLD } from '../../src/engine/types';
-import { FAMILY_NEWS } from '../../src/engine/types';
-import type { Id, MonthPoint, NewsKind, World } from '../../src/engine/types';
+import { ESTATE_NEWS, FAMILY_NEWS } from '../../src/engine/types';
+import type { Id, MonthPoint, EstateNews, NewsKind, World } from '../../src/engine/types';
 import { trueValuation } from '../../src/engine/valuation';
 import {
   characterView, companiesView, companyView, dealsView, headerView, newsView, overviewView,
@@ -459,7 +459,7 @@ describe('views', () => {
       // Of the life of the player: nobody else is told that it is there.
       lifeSettled: [], lifeClosed: [], loanEnded: [], tieChanged: [], approached: [],
       courtshipEnded: [], proposalReceived: [], married: [], parted: [], marriageCold: [], childCame: [], cameOfAge: [], healthChanged: [], relativeDied: [], studiesOver: [],
-      holdingFounded: ['name'], holdingEnded: ['name', 'how'], groupChanged: ['name', 'what'], holdingBlocked: ['name'], buyoutNamed: [], holdingDividend: [],
+      holdingFounded: ['name'], holdingEnded: ['name', 'how'], groupChanged: ['name', 'what'], holdingBlocked: ['name'], buyoutNamed: [], holdingDividend: [], ...(Object.fromEntries(ESTATE_NEWS.map((kind) => [kind, []])) as unknown as Record<EstateNews, string[]>),
     };
     const KEYS = [
       'name', 'roundId', 'label', 'targetAmount', 'raised', 'total', 'perShare', 'price',
@@ -477,7 +477,7 @@ describe('views', () => {
       const expected = PUBLIC_KEYS[kind] ?? [];
       // Only who holds shares or works there hears that something has happened.
       const obs = kind === 'setbackOpened' ? priv.ceoId : outsider;
-      if (['lifeSettled', 'lifeClosed', 'loanEnded', 'tieChanged', 'approached', ...FAMILY_NEWS].includes(kind)) {
+      if (['lifeSettled', 'lifeClosed', 'loanEnded', 'tieChanged', 'approached', ...FAMILY_NEWS, ...ESTATE_NEWS].includes(kind)) {
         for (const { rows } of [newsView(w, obs, 0, 1, false), { rows: companyView(w, obs, priv.id).news }]) expect(rows[0]!.kind, kind).not.toBe(kind);
         continue;
       }

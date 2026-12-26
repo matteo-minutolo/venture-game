@@ -16,11 +16,13 @@ import { isKinId } from './kinIds';
 import { estimate, publicNetWorth } from './knowledge';
 import { balance, transfer } from './ledger';
 import { dropTombstone } from './lifecycle';
+import { namedByLegacy } from './legacy';
 import { forgetLifeOf, namedByLife } from './lifeEvents';
 import { foldPlayerNews } from './news';
 import { ESTATE_FOR_AN_HEIR } from './people';
 import { forgetDistant } from './relatives';
 import { rolesOf } from './roles';
+import { hasBeenPlayed } from './succession';
 import { WORLD } from './types';
 import type { Day, Estimate, Id, News, Past, PastPost, Tombstone, World } from './types';
 
@@ -51,7 +53,7 @@ export function reasonsToRemember(w: World, personId: Id): Why[] {
   const person = w.persons[personId];
   if (person === undefined) return [];
   const why: Why[] = [];
-  if (personId === w.playerId) why.push('player');
+  if (personId === w.playerId || hasBeenPlayed(w, personId)) why.push('player');
   else if (isTold(w, personId)) why.push('kin');
   if (w.player?.met[personId] !== undefined) why.push('met');
   if (postsUntilToday(w, personId).some(({ kind, major }) => major && (kind === 'ceo' || kind === 'chair'))) why.push('leader');
@@ -71,7 +73,9 @@ function postsUntilToday(w: World, personId: Id): PastPost[] {
 
 /** Writes the short record of somebody who has died; to be called while they still hold what they held. */
 export function rememberDeath(w: World, personId: Id, wealth: Wealth, why: Why[], posts = postsUntilToday(w, personId)): Past {
-  const { id, firstName, lastName, sex, birthDay, deathDay, familyId, repIndustry, look, kin, deeds, studied } = w.persons[personId]!;
+  const { id, firstName, lastName, sex, birthDay, deathDay, familyId, repIndustry, look, kin, deeds, studied, traits, origin } = w.persons[personId]!;
+  // What they were like is told of who has been played, and is a secret of the others.
+  const isOurs = hasBeenPlayed(w, personId);
   if (deathDay === null) throw new Error(`person ${personId} is alive`);
   const past: Past = {
     id, firstName, lastName, sex, birthDay, deathDay, familyId,
@@ -82,6 +86,9 @@ export function rememberDeath(w: World, personId: Id, wealth: Wealth, why: Why[]
     ...(deeds !== undefined && { deeds }),
     ...(studied !== undefined && { studied }),
     ...(kin?.former !== undefined && { formerIds: [...kin.former] }),
+    ...(kin?.from !== undefined && { fromId: kin.from }),
+    ...(isOurs && traits !== undefined && { traits: [...traits] }),
+    ...(isOurs && origin !== undefined && { origin }),
   };
   w.past[id] = past;
   return past;
@@ -166,7 +173,7 @@ function namedPeople(w: World): Set<Id> {
   }
   for (const { sellerId } of Object.values(w.player?.offers ?? {})) name(sellerId);
   for (const { buyerId } of Object.values(w.player?.bids ?? {})) name(buyerId);
-  for (const id of [...namedByLife(w).people, ...namedByFamily(w)]) named.add(id);
+  for (const id of [...namedByLife(w).people, ...namedByFamily(w), ...namedByLegacy(w)]) named.add(id);
   return named;
 }
 

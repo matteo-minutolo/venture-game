@@ -7,6 +7,7 @@
 import { isNoted } from './careers';
 import { noteDeed } from './deeds';
 import { foundedOf, keepNothing, movePaid, trimPool } from './founded';
+import { trimBasis } from './gifts';
 import { isHoldingId } from './holdingIds';
 import { mayOwn } from './holdings';
 import type { Company, Id, World } from './types';
@@ -80,6 +81,7 @@ export function transferShares(w: World, companyId: Id, from: Id, to: Id, n: num
   company.shares[to] = heldByTo + n;
   if (goOn) w.heldSince[`${to}:${companyId}`] = company.foundedDay;
   movePaid(w, companyId, from, to, n);
+  trimBasis(w, from, companyId, held, n);
   if (from === w.playerId) trimPool(w, companyId, held - n);
 }
 
@@ -116,6 +118,7 @@ export function returnShares(w: World, companyId: Id, holderId: Id, n: number): 
   } else company.shares[holderId] = held - n;
   company.sharesOutstanding -= n;
   movePaid(w, companyId, holderId, null, n);
+  trimBasis(w, holderId, companyId, held, n);
   if (holderId === w.playerId) trimPool(w, companyId, held - n);
 }
 
@@ -124,6 +127,7 @@ export function cancelAllShares(w: World, companyId: Id): void {
   const company = companyOf(w, companyId);
   for (const holderId of Object.keys(company.shares)) {
     removeFromIndex(w, Number(holderId), companyId);
+    trimBasis(w, Number(holderId), companyId, 1, 1);
   }
   company.shares = {};
   company.sharesOutstanding = 0;

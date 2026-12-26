@@ -14,7 +14,7 @@ export type Day = number;
 export type Cents = number;
 
 /** The version of a saved world: raised when its shape changes, with a step for the saves of before (see save.ts). */
-export const SAVE_VERSION = 14;
+export const SAVE_VERSION = 15;
 
 /** Special accounts; the first free id is 10. */
 export const WORLD = 0, PUBLIC = 1, ESCROW = 2;
@@ -119,6 +119,11 @@ export interface Person {
   ills?: Ill[];
   /** Of a relative the player has put in a post too high for them: until when they learn faster there (kept by placing.ts). */
   placed?: { companyId: Id; until: Day };
+  /**
+   * Of a relative of who is played, by company: what the shares they were given, or have inherited, had cost whoever had them before. The gain is taxed the day they sell, as it would have been.
+   * Of nobody else; who is played has all of it in `PlayerState.costBasis` (kept by gifts.ts).
+   */
+  basis?: Record<Id, Cents>;
 }
 
 /** Of a marriage; what follows `day` only of that of the player. */
@@ -192,6 +197,8 @@ export interface Kin {
   children: Id[];
   /** Of the partners, those they have separated from and not married again; absent for none. */
   former?: Id[];
+  /** Of who was found to come from somebody very old, in a game begun before (`Dynasty.grace`): from whom, several steps up, with nobody known in between. */
+  from?: Id;
 }
 
 /**
@@ -281,8 +288,12 @@ export interface Past {
   deeds?: Deed[];
   /** The courses they had finished: of whom the player was, and of nobody else (R181). */
   studied?: StudyDone[];
-  /** `Kin.former`. */
+  /** `Kin.former`, and `Kin.from`. */
   formerIds?: Id[];
+  fromId?: Id;
+  /** What they were like and what they came from: of who has been played, and of nobody else, for the story of the dynasty. */
+  traits?: TraitId[];
+  origin?: CharacterOrigin;
 }
 
 export type Tie = 'friend' | 'rival' | 'mentor' | 'pupil';
@@ -308,11 +319,14 @@ export type NoteKind =
   /** Of who is of a family: the other has married one of theirs, or has left them; has gone against what they wanted for their life, or helped it. */
   | 'marriedIn' | 'left' | 'wishDenied' | 'wishHelped'
   /** Of who works in a company: the other has put a relative above them who was not up to it. */
-  | 'passedOver';
+  | 'passedOver'
+  /** Of who is among the heirs of somebody: the other has had much more than they have; and of who knew somebody well, that the other comes after them. */
+  | 'slighted' | 'heirOf';
 
 export const NOTE_KINDS: readonly NoteKind[] = [
   'familyFriend', 'votedWith', 'votedAgainst', 'savedCompany', 'hired', 'dismissed', 'gaveShares', 'fairDeal', 'hardDeal', 'pushedOut', 'madeRich', 'lostMoney',
   'keptWord', 'brokeWord', 'timeTogether', 'madePeace', 'event', 'marriedIn', 'left', 'wishDenied', 'wishHelped', 'passedOver',
+  'slighted', 'heirOf',
 ];
 
 /**
@@ -889,6 +903,8 @@ export type NewsKind =
   | FamilyNews
   /** Of a holding: see `HoldingNews`. */
   | HoldingNews
+  /** Of what somebody leaves: see `EstateNews`. */
+  | EstateNews
   /** Of the player alone: a course finished or left, which passes (`studied` keeps it); and a trait that life has given them, which marks it. */
   | 'courseEnded' | 'traitGained';
 
@@ -909,6 +925,21 @@ export const FAMILY_NEWS: readonly FamilyNews[] = [
  */
 export type HoldingNews = 'holdingFounded' | 'holdingEnded' | 'groupChanged' | 'holdingBlocked' | 'buyoutNamed' | 'holdingDividend';
 export const HOLDING_NEWS: readonly HoldingNews[] = ['holdingFounded', 'holdingEnded', 'groupChanged', 'holdingBlocked', 'buyoutNamed', 'holdingDividend'];
+
+/**
+ * Of what one leaves, and told to the player alone; `personId` is whom it is about, `companyId` the company. Written by estateNews.ts (`tellEstate`), which says what each has: a will written, or
+ * mended as it was carried out; a gift made, or asked back for debts; who was played has died or retired, and what the player has had; who holds it against them, and no more; what goes with it
+ * (seats, companies left without who led them, what waited for an answer, shares promised, contacts); the tax; pacts; and, of old games, the years that are certain, who has come, and the end.
+ */
+export type EstateNews =
+  | 'willWritten' | 'willMended' | 'giftMade' | 'giftAnswers' | 'headDied' | 'headRetired' | 'inherited' | 'slighted' | 'reconciled'
+  | 'seatsPassed' | 'leaderless' | 'affairsClosed' | 'promiseCut' | 'contactsPassed' | 'estateTax' | 'taxPart' | 'taxOver' | 'taxSale'
+  | 'pactMade' | 'pactRenewed' | 'pactLeft' | 'pactLed' | 'pactOver' | 'yearsAhead' | 'descendantsCame' | 'dynastyEnded';
+export const ESTATE_NEWS: readonly EstateNews[] = [
+  'willWritten', 'willMended', 'giftMade', 'giftAnswers', 'headDied', 'headRetired', 'inherited', 'slighted', 'reconciled',
+  'seatsPassed', 'leaderless', 'affairsClosed', 'promiseCut', 'contactsPassed', 'estateTax', 'taxPart', 'taxOver', 'taxSale',
+  'pactMade', 'pactRenewed', 'pactLeft', 'pactLed', 'pactOver', 'yearsAhead', 'descendantsCame', 'dynastyEnded',
+];
 
 /** An entry of the event log (kept by news.ts). */
 export interface News {
@@ -1181,8 +1212,80 @@ export interface Dynasty {
   founderId: Id;
   /** Next id for who comes into the world for the family: a range of its own, which takes none of the world's (see kinIds.ts). */
   nextKinId: Id;
-  /** Who has been played, the first first; the last is who is played now. */
+  /** Who has been played, the first first; the last is who is played now, or was until the day it ended. */
   heads: Head[];
+  /** There was nobody left to go on as: the last of them is dead, the game is over, and the world goes on for who watches. */
+  ended?: Day;
+  /**
+   * Of a game begun before anybody played could die, with somebody already old: until that day, not included, they do not (said from the month in which their family begins to count, see
+   * `familyGoesOn`); and descendants of theirs may be found, once: `came` if they have been. Gone with the first of those played who dies or retires (kept by arrivals.ts).
+   */
+  grace?: { until?: Day; came?: true };
+}
+
+/** To whom, and which part of the whole, in thousandths. */
+export type Bequest = [to: Id, part: number];
+
+/** What somebody wants done with what they leave (kept by will.ts). Whoever, or whatever, is no more by then is left out: that part goes as if there were no will. */
+export interface Will {
+  /** When it was written. */
+  day: Day;
+  /** Who is offered first, of those to go on as; and has what no whole number of shares can divide. */
+  heirId: Id | null;
+  /** By company, or holding; the parts of each come to 1000. */
+  shares: Record<Id, Bequest[]>;
+  cash: Bequest[];
+  /** All that is not named above, and what will be bought after it was written; empty: as if there were no will. */
+  rest: Bequest[];
+}
+
+/** Shares, or cash if there is no company, given by who is played to a relative; those of a day to the same person are one (kept by gifts.ts). */
+export interface Gift {
+  from: Id;
+  to: Id;
+  day: Day;
+  companyId: Id | null;
+  /** 0 for cash. */
+  shares: number;
+  /** What they were worth for the tax, on that day; and the tax that was paid. */
+  value: Cents;
+  tax: Cents;
+}
+
+/** What is still to be paid of the tax on what somebody has inherited, once a year in equal parts (kept by estateTax.ts). */
+export interface TaxDue { personId: Id; fromId: Id; left: Cents; parts: number; nextDay: Day }
+
+/** Relatives with shares of a company, or of a holding, who all vote as one of them says (kept by pacts.ts). */
+export interface Pact {
+  /** Of `World.nextWorkId`. */
+  id: Id;
+  companyId: Id;
+  leadId: Id;
+  /** Ascending, who leads it included; two at least. */
+  memberIds: Id[];
+  since: Day;
+  /** Then it goes on for as long again. */
+  until: Day;
+}
+
+/** What one of the heirs has had. */
+export interface EstatePart {
+  personId: Id;
+  /** Before the tax. */
+  cash: Cents;
+  shares: [companyId: Id, shares: number][];
+  /** What all of it was worth for the tax, and the tax. */
+  value: Cents;
+  tax: Cents;
+}
+
+/** Who was played has died today, and what they had is divided: the player says as whom they go on. Gone when they have, or when the next day begins, as the first of `playable` (kept by succession.ts). */
+export interface Passing {
+  deadId: Id;
+  day: Day;
+  parts: EstatePart[];
+  /** Who may be chosen, in the order in which they are offered: never empty, for with nobody the dynasty has ended. */
+  playable: Id[];
 }
 
 export interface Head {
@@ -1270,6 +1373,15 @@ export interface World {
   /** The holdings among `companies`, ascending; and the id of the next, from a range of their own (see holdings.ts). */
   holdingIds: Id[];
   nextHoldingId: Id;
+  /** By who has written it, and is alive. */
+  wills: Record<Id, Will>;
+  /** Oldest first, those of the years in which they still count (`EstateParams.gifts`). */
+  gifts: Gift[];
+  /** By day, then person. */
+  taxDue: TaxDue[];
+  pacts: Record<Id, Pact>;
+  /** Null but for the hours between the death of who was played and the choice of who goes on. */
+  passing: Passing | null;
   /** Who is real, in a world begun with a file of real names; absent in all the others. */
   identities?: Identities;
 }
@@ -1528,6 +1640,29 @@ export const HOLDING_BLOCKS: readonly HoldingBlock[] = [
 export type HoldingDeed = 'contribute' | 'handUp' | 'merge' | 'dissolve' | 'branch' | 'buyout' | 'list';
 export const HOLDING_DEEDS: readonly HoldingDeed[] = ['contribute', 'handUp', 'merge', 'dissolve', 'branch', 'buyout', 'list'];
 
+/** What the player decides of what they leave, and with whom they vote; and as whom they go on (see estate.ts, which says who answers each). */
+export type EstateCommand = WillCommand | GiftCommand | PactCommand | PassageCommand;
+
+/** The will, whole each time; null for none (answered by will.ts). */
+export type WillCommand = { c: 'writeWill'; will: Omit<Will, 'day'> | null };
+/** So many shares of the company, or so many cents if it is null, to a relative; `tax`: as they were shown (answered by gifts.ts). */
+export type GiftCommand = { c: 'give'; to: Id; companyId: Id | null; amount: number; tax: Cents };
+/** A pact on the company with those relatives, led by the player: whoever does not want to is told apart by `EstateBlock`; and the way out of one, or the end of one they lead (answered by pacts.ts). */
+export type PactCommand = { c: 'offerPact'; companyId: Id; memberIds: Id[] } | { c: 'leavePact'; pactId: Id };
+/** To leave everything, alive, to an heir who is of age, and go on as them; `tax`: as they were shown. As whom to go on after a death. Who comes from somebody very old, in a game begun before (answered by succession.ts, and the last by arrivals.ts). */
+export type PassageCommand =
+  | { c: 'retire'; heirId: Id; tax: Cents }
+  | { c: 'chooseHeir'; personId: Id }
+  | { c: 'recogniseHeirs'; names: { firstName: string; sex: 'm' | 'f' }[] };
+
+/**
+ * Why not. Who is played is not of age for it; somebody has died, and first it is to be said as whom to go on; the other is no relative to whom something may be left, or nobody to go on as; the parts of
+ * a will do not come to the whole; as many gifts have been made this year as there may be; it is too early to retire; there is a pact already for one of them, or one of them does not
+ * want it; no descendants are to be found.
+ */
+export type EstateBlock = 'notOfAge' | 'mustChoose' | 'notAnHeir' | 'willParts' | 'enoughGifts' | 'notOldEnough' | 'hasPact' | 'wontAgree' | 'nobodyToFind';
+export const ESTATE_BLOCKS: readonly EstateBlock[] = ['notOfAge', 'mustChoose', 'notAnHeir', 'willParts', 'enoughGifts', 'notOldEnough', 'hasPact', 'wontAgree', 'nobodyToFind'];
+
 /** Once, in a game begun before characters: a face and some traits, which change nothing of what they can do (answered by creation.ts). */
 export type CharacterCommand = { c: 'chooseCharacter'; look: Look; traits: TraitId[] };
 
@@ -1564,6 +1699,7 @@ export type Command =
   | GestureCommand
   | FamilyCommand
   | HoldingCommand
+  | EstateCommand
   /** Whether time stops for what happens in their life, their family included. */
   | { c: 'setLifePause'; on: boolean }
   | { c: 'setAutoPause'; on: boolean }
@@ -1602,6 +1738,7 @@ export type ErrorCode =
   | GestureBlock
   | FamilyBlock
   | HoldingBlock
+  | EstateBlock
   | AddMoneyBlock
   | PowerBlock;
 

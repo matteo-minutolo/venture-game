@@ -578,6 +578,14 @@ export function sitsThemself(w: World, c: Company, holderId: Id, isSeated: (pers
 }
 
 /**
+ * A right to a seat that the dead had won in a round is of who has had most of those shares, if they are enough for it to stand. To be asked once the shares have moved and before the board follows them, or it
+ * would be no more. STUB of Task 17: it is lost with who had it, as it always was.
+ */
+export function passRightsOf(w: World, c: Company, deadId: Id): void {
+  void [w, c, deadId];
+}
+
+/**
  * Brings the board in line with the cap table: its size, the seats that are somebody's
  * by right, and how many are left for independents. With `direct`, as when a world is
  * made, the vacant seats and the chair are filled without a vote; otherwise they wait

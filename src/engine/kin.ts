@@ -10,7 +10,7 @@ export function kinOf(w: World, id: Id): Kin {
   const person = w.persons[id];
   if (person !== undefined) return person.kin ?? { parents: [], partners: [], children: [] };
   const past = w.past[id];
-  return { parents: past?.parentIds ?? [], partners: past?.spouseIds ?? [], children: past?.childIds ?? [], ...(past?.formerIds !== undefined && { former: past.formerIds }) };
+  return { parents: past?.parentIds ?? [], partners: past?.spouseIds ?? [], children: past?.childIds ?? [], ...(past?.formerIds !== undefined && { former: past.formerIds }), ...(past?.fromId !== undefined && { from: past.fromId }) };
 }
 
 /** Whom they are married to today; null for nobody. */
@@ -22,10 +22,17 @@ const lastingPartners = (w: World, id: Id): Id[] => {
   return partners.filter((other) => !former.includes(other) && kinOf(w, other).former?.includes(id) !== true);
 };
 
+/** How many steps up somebody is counted from whom they were found to come from (`Kin.from`): further than a grandchild, and nobody knows how much. */
+const FAR_STEPS = 3;
+
 /** Those somebody comes from, themself included, with how many steps up they are; as far as the world remembers. */
 function ancestorsOf(w: World, id: Id): Map<Id, number> {
   const found = new Map([[id, 0]]);
-  for (const [one, steps] of found) for (const parent of kinOf(w, one).parents) if (!found.has(parent)) found.set(parent, steps + 1);
+  for (const [one, steps] of found) {
+    const { parents, from } = kinOf(w, one);
+    for (const parent of parents) if (!found.has(parent)) found.set(parent, steps + 1);
+    if (from !== undefined && !found.has(from)) found.set(from, steps + FAR_STEPS);
+  }
   return found;
 }
 
@@ -61,7 +68,7 @@ const NAMES: Record<Path['by'], Partial<Record<string, Relation>>> = {
 };
 
 /** Whether anything is written of who their relatives are: of almost nobody in the world, and nothing else needs to be asked of the others. */
-const hasKin = (w: World, id: Id): boolean => (w.persons[id] !== undefined ? w.persons[id].kin !== undefined : w.past[id] !== undefined && [w.past[id].parentIds, w.past[id].spouseIds, w.past[id].childIds].some((ids) => ids.length > 0));
+const hasKin = (w: World, id: Id): boolean => (w.persons[id] !== undefined ? w.persons[id].kin !== undefined : w.past[id] !== undefined && (w.past[id].fromId !== undefined || [w.past[id].parentIds, w.past[id].spouseIds, w.past[id].childIds].some((ids) => ids.length > 0)));
 const familyOf = (w: World, id: Id): Id | undefined => (w.persons[id] ?? w.past[id])?.familyId;
 
 /** What `other` is to `id`, alive or remembered; null for a stranger, and for themself. Of who has the same family and no more is written, a `relative`. */
@@ -138,7 +145,9 @@ export const spendsAsPlayer = (w: World, id: Id): boolean =>
 /** Whether they have the family of the player, the player included: only of these the year asks a draw of their own and not one of the world (`stepPeopleYear`), whoever else has come to be a relative. */
 export const sharesFamily = (w: World, id: Id): boolean => {
   const player = w.playerId === null ? undefined : w.persons[w.playerId];
-  return player !== undefined && w.persons[id]?.familyId === player.familyId;
+  const familyId = w.persons[id]?.familyId;
+  // That of who began the dynasty too: who takes a draw of the world must not change with who is played.
+  return player !== undefined && (familyId === player.familyId || (w.dynasty !== null && familyId === w.dynasty.familyId));
 };
 
 /** The line of the player: those they come from, those who come from them, and who has been played before; and all who are one step from any of these. Alive or remembered. */

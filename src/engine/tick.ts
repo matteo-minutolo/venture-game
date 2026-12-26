@@ -4,13 +4,13 @@
  */
 import { stepAbilitiesYear } from './abilities';
 import { decidedBy } from './blocs';
-import { followRound, removeIndependent, seatIndependent, setChair, syncBoard } from './board';
+import { followRound, passRightsOf, removeIndependent, seatIndependent, setChair, syncBoard } from './board';
 import { isMonthStart, isQuarterStart, isYearStart } from './calendar';
 import { companiesOf } from './captable';
 import { stepFameYear } from './fame';
 import { stepCompanyMonth } from './financials';
 import { splitGrown, stepFoundingDay } from './founding';
-import { awaitAgain, closingHolds, isBoardVoting, keepsHead, namesFormerCeo, refreshAttention, sideOf, stepMotionsDay, voidMotion } from './governance';
+import { awaitAgain, closeMotionsOf, closingHolds, isBoardVoting, keepsHead, namesFormerCeo, refreshAttention, sideOf, stepMotionsDay, voidMotion } from './governance';
 import { fillHole } from './holdingMoney';
 import { stepFundsYear } from './investors';
 import {
@@ -44,7 +44,10 @@ import { closeJobsOf, handOver, stepJobsDay, stepJobsMonth, succession } from '.
 import { stepDiscovery } from './discovery';
 import { noteChange } from './remembered';
 import { closeStudyOf, stepStudyDay } from './study';
+import { sayAgain, saidByDead } from './heirVotes';
+import { closeLegacyOf, stepLegacyMonth } from './legacy';
 import { closeLifeOf, stepLifeDay } from './lifeEvents';
+import { closeAffairs, goOnAsFirst, isHeadDead, openPassing } from './succession';
 import { closeSetbacksOf, stepSetbacksDay, stepSetbacksMonth } from './setbacks';
 import { stepRedDay } from './red';
 import { hasOpenRound, isRoundOpen, maybeProposeRound, openDecidedRound, stepRoundsDay } from './rounds';
@@ -54,7 +57,7 @@ import {
 import { rolesOf, seatOf, stepExperienceYear } from './roles';
 import { stepSuccessYear } from './success';
 import { COURSES } from './types';
-import type { Company, Id, Motion, News, World } from './types';
+import type { Company, EstatePart, Id, Motion, News, World } from './types';
 import { insertAscending } from './util';
 
 /** Days for which a company stays up for sale after its shareholders decide so. */
@@ -354,18 +357,24 @@ function stepMonth(w: World): void {
   stepPlayerMonth(w);
   stepJobsMonth(w);
   stepSetbacksMonth(w);
-  buryToday(w, stepFamilyMonth(w));
+  const died = stepFamilyMonth(w);
+  stepLegacyMonth(w);
+  // Of who is played the day goes on to its end first (see `passHead`).
+  buryToday(w, died.filter((id) => id !== w.playerId));
 }
 
 /**
  * What somebody who has just died leaves: money and shares to the heir, every post to
  * somebody else. The boards of the companies they held shares of or sat in follow at
- * once: the seats that were theirs by right are the heir's.
+ * once: the seats that were theirs by right are the heir's, and what they had said in a vote still open goes on being said. Returns what each has had, if it was divided.
  */
-export function buryDead(w: World, personId: Id): void {
+export function buryDead(w: World, personId: Id): EstatePart[] {
   const concerned = new Set(companiesOf(w, personId));
   for (const role of rolesOf(w, personId)) concerned.add(role.companyId);
-  settleDeath(w, personId);
+  const said = saidByDead(w, personId);
+  const parts = settleDeath(w, personId);
+  // Before any board follows the shares: a right that nobody has any more is gone for good.
+  for (const id of concerned) if (w.companies[id] !== undefined) passRightsOf(w, w.companies[id], personId);
   leaveAllPosts(w, personId, 'died');
   closeJobsOf(w, { personId });
   closeSetbacksOf(w, { personId });
@@ -373,10 +382,25 @@ export function buryDead(w: World, personId: Id): void {
   closeBondsOf(w, personId);
   closeStudyOf(w, personId);
   closeFamilyOf(w, personId);
+  closeLegacyOf(w, personId);
   for (const id of [...concerned].sort((a, b) => a - b)) {
     const company = w.companies[id];
     if (company !== undefined) syncBoard(w, company);
   }
+  sayAgain(w, said, parts);
+  return parts;
+}
+
+/**
+ * Who is played has died today. All that the day brings has happened: only now is what they had divided, and it is asked as whom to go on. They are let go when that is said (`passOn`, succession.ts); until then
+ * they are still there, for the pages of the player to have somebody.
+ */
+function passHead(w: World): void {
+  const deadId = w.playerId!;
+  rememberThoseWhoDied(w, [deadId]);
+  closeAffairs(w, deadId);
+  closeMotionsOf(w, deadId);
+  openPassing(w, deadId, buryDead(w, deadId));
 }
 
 /** Whoever has died on a day that is not that of the others: remembered, buried and let go at once, as on each 1 January. */
@@ -425,6 +449,7 @@ function thawBoards(w: World, before: Set<Id>): void {
 
 /** Moves the world to the next day. */
 export function advanceDay(w: World): void {
+  if (w.passing !== null) goOnAsFirst(w);
   w.day += 1;
   // The boards with an item being voted, or decided and not carried out, when the day began.
   const voting = new Set<Id>();
@@ -446,6 +471,8 @@ export function advanceDay(w: World): void {
   stepDiscovery(w);
   if (isMonthStart(w.day)) stepTies(w);
   stepLifeDay(w);
+  // The last thing that happens: what follows puts in order what a death has left, as every day.
+  if (isHeadDead(w)) passHead(w);
   thawBoards(w, voting);
   tidyWork(w);
   stepRedDay(w);

@@ -15,6 +15,7 @@ import { carryOutMarriage, spouseCostM, stepMarriageMonth } from './marriage';
 import { carryOutPlacing } from './placing';
 import { letGoOfFar, stepRelativesMonth } from './relatives';
 import { asksStudies, carryOutSchooling, schoolingCostM, stepSchoolingMonth } from './schooling';
+import { houseCostM } from './succession';
 import { countIn } from './traits';
 import type { Cents, CommandResult, Day, FamilyCommand, FamilyNews, Id, PlayerState, Wedding, World } from './types';
 import { addWorkNews } from './workIds';
@@ -71,10 +72,10 @@ export function stepFamilyYear(w: World): void {
 // ---- What it costs
 
 /** What the family of the player costs them a month, part by part; the way of life is the player's own. */
-export function livingCosts(w: World): { own: Cents; spouse: Cents; children: Cents; schools: Cents; care: Cents } {
+export function livingCosts(w: World): { own: Cents; spouse: Cents; children: Cents; schools: Cents; care: Cents; house: Cents } {
   const own = w.player == null ? 0 : w.pack.params.lifestyles[w.player.lifestyle];
-  if (!familyGoesOn(w)) return { own, spouse: 0, children: 0, schools: 0, care: 0 };
-  return { own, spouse: spouseCostM(w), children: childrenCostM(w), schools: schoolingCostM(w), care: careCostM(w) };
+  if (!familyGoesOn(w)) return { own, spouse: 0, children: 0, schools: 0, care: 0, house: 0 };
+  return { own, spouse: spouseCostM(w), children: childrenCostM(w), schools: schoolingCostM(w), care: careCostM(w), house: houseCostM(w) };
 }
 
 /** What the player spends a month to live, all together: whoever takes it, foresees it or shows it asks here. */
@@ -251,7 +252,8 @@ export function checkFamily(w: World, report: (problem: string) => void): void {
   if ((dynasty === null) !== (w.player == null)) report(dynasty === null ? 'there is a player, and no dynasty' : 'there is a dynasty, and no player');
   if (dynasty !== null) {
     const last = dynasty.heads.at(-1);
-    if (last?.personId !== playerId || last.to !== null) report(`the head of the dynasty is ${last?.personId}, and the player is ${playerId}`);
+    // Until somebody goes on after who has died today, they are still the last.
+    if (last?.personId !== playerId || (last.to !== null) !== (dynasty.ended !== undefined)) report(`the head of the dynasty is ${last?.personId}, and the player is ${playerId}`);
     if (dynasty.heads[0]?.personId !== dynasty.founderId) report('the dynasty was not founded by its first head');
     if (dynasty.heads.slice(0, -1).some(({ to }) => to === null)) report('two heads of the dynasty at once');
     if (w.families[dynasty.familyId] === undefined) report(`the dynasty is of family ${dynasty.familyId}, which is not there`);

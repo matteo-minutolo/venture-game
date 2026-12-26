@@ -3,6 +3,8 @@ import { averageAbility } from './abilities';
 import { addMonths, yearsBetween } from './calendar';
 import { companiesOf, transferShares } from './captable';
 import { setExtra } from './columns';
+import { divide, settleEstate } from './estate';
+import { estateRules } from './estateTax';
 import { initialFame } from './fame';
 import { freeFirstName } from './identities';
 import { balance, newId, transfer } from './ledger';
@@ -14,7 +16,7 @@ import { ramp } from './longRun';
 import { chance, hash01, pick, randInt, randNormal } from './rng';
 import { withdrawAll } from './rounds';
 import { WORLD } from './types';
-import type { Cents, Day, Family, Id, Past, Person, Relation, World } from './types';
+import type { Cents, Day, EstatePart, Family, Id, Past, Person, Relation, World } from './types';
 
 export const ADULT_AGE = 18;
 /** [youngest, oldest] age of a newly created person, and of a newly created heir. */
@@ -252,9 +254,10 @@ function passInvestorProfile(w: World, dead: Person, heir: Person): void {
 /**
  * Passes everything a dead person holds to an heir, or, where the line ends, their
  * savings to the world: there is nothing else then. The posts they held are not
- * touched here: the caller then calls `leaveAllPosts` (team.ts) for them.
+ * touched here: the caller then calls `leaveAllPosts` (team.ts) for them. Of who is under the rules of estates (`estateRules`) it is divided and taxed instead, by estate.ts; returns
+ * what each has had of it, and nothing of the others.
  */
-export function settleDeath(w: World, personId: Id): void {
+export function settleDeath(w: World, personId: Id): EstatePart[] {
   const dead = w.persons[personId];
   if (dead === undefined) throw new Error(`unknown person ${personId}`);
   if (dead.deathDay === null) throw new Error(`person ${personId} is alive`);
@@ -264,13 +267,14 @@ export function settleDeath(w: World, personId: Id): void {
   // The dead subscribe to nothing: what they had in escrow is inherited as cash.
   withdrawAll(w, dead.id);
   payLoansOf(w, dead.id);
+  if (estateRules(w, dead) !== null) return settleEstate(w, dead.id, divide(w, dead.id));
   const heir = heirOf(w, dead);
   if (heir === null) {
     const left = balance(w, dead.id);
     // Only the player can owe money.
     if (left >= 0) transfer(w, dead.id, WORLD, left, 'inheritance');
     else transfer(w, WORLD, dead.id, -left, 'inheritance');
-    return;
+    return [];
   }
   passInvestorProfile(w, dead, heir);
   const cash = balance(w, dead.id);
@@ -279,6 +283,7 @@ export function settleDeath(w: World, personId: Id): void {
   for (const companyId of companiesOf(w, dead.id)) {
     transferShares(w, companyId, dead.id, heir.id, w.companies[companyId]!.shares[dead.id]!);
   }
+  return [];
 }
 
 // What a person is worth is worked out with the rankings; kept here for those who ask people.ts for it.

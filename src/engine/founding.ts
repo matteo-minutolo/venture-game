@@ -120,7 +120,8 @@ export function ideaQuality(w: World, playerId: Id, sectorId: string): number {
   const quality = mean
     + byAbility * (can * focusOf(w, playerId) - averageAbility(w))
     + perSectorYear * years
-    + luck * (2 * hash01(w.seed, playerId, LUCK_DRAW, period) - 1)
+    // Of the dynasty, and not of who is played now: a new head has no new luck.
+    + luck * (2 * hash01(w.seed, w.dynasty?.founderId ?? playerId, LUCK_DRAW, period) - 1)
     - perYoung * young;
   return Math.min(most, Math.max(least, quality));
 }

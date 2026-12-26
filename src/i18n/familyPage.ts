@@ -200,7 +200,7 @@ export const familyPage = {
 
   // What it costs
   costs: {
-    title: 'Le spese di casa', lead: 'Ogni mese', own: 'Il tuo tenore di vita', spouse: 'La vita in due', children: 'I figli', schools: 'Le scuole', care: 'Le cure', total: 'In tutto', month: '{sum} al mese',
+    title: 'Le spese di casa', lead: 'Ogni mese', own: 'Il tuo tenore di vita', spouse: 'La vita in due', children: 'I figli', schools: 'Le scuole', care: 'Le cure', house: 'La casa di famiglia', total: 'In tutto', month: '{sum} al mese',
     change: 'Cambia tenore di vita',
   },
 

@@ -18,10 +18,10 @@ import type { PriceByAmount } from './roundPrice';
 import type { RiskWord } from './setbacks';
 import type { CourseEnd, CourseOffer } from './study';
 import type {
-  Ability, Access, Bloc, BoardBlocs, BoardSketch, Care, Cents, ConditionId, Course, CourseBlock, CourtGesture, Day, Delegation, ErrorCode, Estimate, ExecArea, FamilyBlock, FamilyKind, HoldingDeed,
+  Ability, Access, Bloc, BoardBlocs, BoardSketch, Care, Cents, ConditionId, Course, CourseBlock, CourtGesture, Day, Delegation, ErrorCode, EstateBlock, Estimate, ExecArea, FamilyBlock, FamilyKind, Head, HoldingDeed,
   Id, JobOffer, Motion, MotionBody, MotionKind, NewsKind, NoteKind, PartnerCommand, PostRef, Power, PowerBlock, ProposableKind, ProposalBlock, RefusalWhy,
   Relation, ReshapeCommand, RoleKind, Round, SavedShape, SchoolId, SchoolLevel, Schooling, SeatKind, SectorPhase, Stage, StandingBlock, StoryKind, Tie, Tombstone, TradingBlock, TraitId,
-  Trend, VoidWhy,
+  Trend, VoidWhy, Will,
 } from './types';
 
 export type { InsidePicture } from './inside';
@@ -48,6 +48,8 @@ export interface Header {
   /** How many things of their family wait for one: they are in `pendingDecisions` too. */
   pendingFamily: number;
   gameOver: boolean;
+  /** Who was played has died, and it waits for the player to say as whom they go on: nothing else may be asked. */
+  choosing?: true;
   /**
    * In the month in which the rules that keep the economy within bounds begin to come into a
    * game begun without them (see longRun.ts): on opening an old one, or later, in its
@@ -1545,7 +1547,7 @@ export interface FamilyView {
   /** The player's own health, and that of who lives with them where it is known. */
   health: { person: LifePerson; conditions: ConditionView[] }[];
   /** What living costs a month, part by part. */
-  costs: { own: Cents; spouse: Cents; children: Cents; schools: Cents; care: Cents; total: Cents };
+  costs: { own: Cents; spouse: Cents; children: Cents; schools: Cents; care: Cents; house: Cents; total: Cents };
   asks: FamilyAskView[];
 }
 
@@ -1733,4 +1735,95 @@ export interface GroupPreview {
   opened: { holdingId: Id; name: string; hasBoard: boolean }[];
   /** The holdings whose others must say yes besides the player, in the order in which they are asked. `both`: two thirds of all, and more than half of those that are not who decides. */
   asks: { holdingId: Id; name: string; rule: 'twoThirds' | 'both' }[];
+}
+
+// ---- What one leaves (views/estate.ts)
+
+/** A company by its name, which may be of one that is no more. */
+export interface CompanyRef { id: Id; name: string }
+
+/** What one of the heirs would have today. `part`: of all there is, before the tax, 0..1. */
+export interface HeirView {
+  person: LifePerson;
+  relation: Relation;
+  /** Not of age: they would own, and somebody they send would sit. */
+  isMinor: boolean;
+  part: number;
+  value: Cents;
+  tax: Cents;
+  cash: Cents;
+  shares: (CompanyRef & { shares: number; part: number })[];
+  /** How they would take it, by what the player can tell of them: as much as the others, less, or so much less that they would hold it against who has more. */
+  takes: 'well' | 'less' | 'badly';
+}
+/** Who decides in a company, or a holding, of which the player has shares: now, and once these are divided; `isMine`: by the shares of the heir who is offered first. Null for nobody: a holding would be blocked. */
+export interface RuleAfter { company: CompanyRef; isHolding: boolean; now: HolderRef | null; after: HolderRef | null; isMine: boolean }
+
+/** What the player leaves, if it were today: with the will there is, or with the one that is being written (query `estate` [will], null for none, nothing for that of today). */
+export interface EstateView {
+  total: Cents;
+  /** Of the whole; in how many years, if not at once; and what goes untaxed. */
+  tax: Cents;
+  taxYears: number;
+  untaxed: Cents;
+  /** The first is who is offered first to go on as. Empty: the dynasty would end. */
+  heirs: HeirView[];
+  rules: RuleAfter[];
+  /** Whom something may be left to, or given, the nearest first; who may be the heir is among them. */
+  relatives: { person: LifePerson; relation: Relation; age: number }[];
+  /** That of today; null for none. */
+  will: (Omit<Will, 'day'> & { writtenIso: string }) | null;
+  /** Why the will as asked could not be written; null if it could. */
+  block: EstateBlock | null;
+  retirement: { block: EstateBlock | null; fromAge: number; keeps: Cents };
+  gifts: { left: number; made: { to: LifePerson | null; iso: string; company: CompanyRef | null; value: Cents; tax: Cents }[] };
+  due: { left: Cents; parts: number; nextIso: string } | null;
+  pacts: PactView[];
+  /** Whether descendants may be found, how many and of what ages: of an old game, until they have been. */
+  arrivals: { most: number; ages: [number, number] } | null;
+}
+/** What a gift would cost, or why it may not be made (query `gift` [to, companyId, amount]). */
+export interface GiftTerms { value: Cents; tax: Cents; block: ErrorCode | null }
+
+export interface PactView {
+  id: Id;
+  company: CompanyRef;
+  lead: LifePerson;
+  members: (LifePerson & { part: number })[];
+  sinceIso: string;
+  untilIso: string;
+  /** What part of the votes they have together, 0..1. */
+  part: number;
+}
+/** Who could be in a pact on the company with the player, and whether they would (query `pact` [companyId]). */
+export interface PactOffer { person: LifePerson; relation: Relation; part: number; block: EstateBlock | null }
+
+/** Who was played has died today: what each has had, and as whom the player may go on, who is offered first at the top. */
+export interface PassingView {
+  dead: LifePerson;
+  bornIso: string;
+  dayIso: string;
+  age: number;
+  /** How long they were played, in whole years. */
+  years: number;
+  parts: { person: LifePerson; cash: Cents; shares: (CompanyRef & { shares: number })[]; value: Cents; tax: Cents }[];
+  choices: { person: LifePerson; relation: Relation; age: number; isMinor: boolean }[];
+}
+
+export interface StoryView {
+  family: string;
+  /** The day there was nobody left; null while it goes on. */
+  endedIso: string | null;
+  /** The first of them first; null of what nobody wrote down. */
+  chapters: {
+    person: LifePerson;
+    why: Head['why'];
+    fromIso: string;
+    toIso: string | null;
+    age: { from: number; to: number };
+    worth: { first: Cents | null; last: Cents | null };
+    founded: CompanyRef[];
+    led: CompanyRef[];
+    lost: CompanyRef[];
+  }[];
 }

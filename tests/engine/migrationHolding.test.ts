@@ -15,11 +15,12 @@ import { HOLDING_CARDS_FOR_OLD_GAMES, HOLDINGS_FOR_OLD_GAMES } from '../../src/e
 import { deserialize, problemsInSave, SAVE_VERSION, SaveError, serialize } from '../../src/engine/save';
 import { advanceDays } from '../../src/engine/tick';
 import type { World } from '../../src/engine/types';
-import { addGroups, mkHolding, NO_HOLDINGS, smallWorld, withPlayer } from './helpers';
+import { addGroups, mkHolding, NO_HOLDINGS, NO_LEGACY, smallWorld, withEstates, withPlayer } from './helpers';
 import { familyMovesOf, fingerprintOf13, playOn } from './playOn';
 
 const folder = new URL('../fixtures/', import.meta.url);
-const names = readdirSync(folder).filter((name) => /^v\d+-/.test(name)).sort();
+/** From version 14 on they may have holdings: see migrationEstate.test.ts. */
+const names = readdirSync(folder).filter((name) => /^v\d+-/.test(name) && Number(name.slice(1).split('-')[0]) < 14).sort();
 const textOf = (name: string) => gunzipSync(readFileSync(new URL(name, folder))).toString('utf8');
 
 /**
@@ -55,9 +56,9 @@ describe(V13, () => {
     const w = deserialize(textOf(V13));
     const { pack: { params, ...pack }, version, ...others } = before;
     expect(version).toBe(13);
-    expect(Object.keys(w)).toEqual([...Object.keys(before), 'holdingIds', 'nextHoldingId']);
-    expect({ ...w, pack: null, version: null }).toEqual({ ...others, pack: null, version: null, ...NO_HOLDINGS });
-    expect(w.pack).toEqual({ ...pack, params: { ...params, holding: HOLDINGS_FOR_OLD_GAMES }, lifeEvents: [...pack.lifeEvents, ...HOLDING_CARDS_FOR_OLD_GAMES] });
+    expect(Object.keys(w)).toEqual([...Object.keys(before), 'holdingIds', 'nextHoldingId', ...Object.keys(NO_LEGACY)]);
+    expect({ ...w, pack: null, version: null }).toEqual({ ...others, pack: null, version: null, ...NO_HOLDINGS, ...NO_LEGACY });
+    expect(w.pack).toEqual({ ...pack, params: withEstates({ ...params, holding: HOLDINGS_FOR_OLD_GAMES }), lifeEvents: [...pack.lifeEvents, ...HOLDING_CARDS_FOR_OLD_GAMES] });
   });
 
   /** What the engine of version 13 (3af2446) makes of its own save, with a player who works, founds, studies and has a family: with no reload and with one every 97 days. */

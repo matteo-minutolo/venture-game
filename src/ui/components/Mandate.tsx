@@ -254,7 +254,7 @@ function Desk({ view, row, title, lead, commands, children }: Omit<Props, 'teamC
 
 function LeaderDesk({ view, row, teamCounts, hireMonths }: Props) {
   const board = view.governance?.board ?? null;
-  if (view.holding !== undefined) return <Desk view={view} row={row} title={h.title} lead={board === null ? h.lead : h.leadWithBoard} commands={IN_HOLDINGS.filter((power) => power !== 'ownPay' || board !== null)} />;
+  if (view.holding !== undefined) return <Desk view={view} row={row} title={h.title} lead={!view.holding.isMine ? h.leadNobody : board === null ? h.lead : h.leadWithBoard} commands={IN_HOLDINGS.filter((power) => power !== 'ownPay' || board !== null)} />;
   const lead = board === null ? t.leadAlone : board.seats.length > 0 ? t.leadWithBoard : t.leadEmptyBoard;
   return (
     <Desk view={view} row={row} title={t.title} lead={lead} commands={COMMANDS.filter((power) => teamCounts || power !== 'course')}>

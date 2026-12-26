@@ -397,22 +397,19 @@ dd .rule-stuck,
 
 .group-loose li {
   display: flex;
-  justify-content: space-between;
   gap: 8px;
   line-height: 24px;
 }
 
-.group-loose div {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  margin-top: 6px;
+.group-loose li a {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-.group-loose .control {
-  display: inline-flex;
-  align-items: center;
-  text-decoration: none;
+.group-loose .plain {
+  font-size: 12px;
 }
 
 /* The one that is looked at */
@@ -1098,4 +1095,9 @@ dd .rule-stuck,
   width: 100%;
   margin-top: 8px;
   text-align: center;
+}
+
+/* Between narrow boxes the name needs the room: how much it is, its page says. */
+.dense .group-loose .num {
+  display: none;
 }

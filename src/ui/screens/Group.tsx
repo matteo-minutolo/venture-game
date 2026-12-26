@@ -81,19 +81,19 @@ function useRoom() {
 
 const LOOSE_MOST = 5;
 /** What the player has in person, out of any holding: the first of these, and what there is to be done about it. */
-function Loose({ rows }: { rows: PortfolioRow[] }) {
+function Loose({ rows, onMove }: { rows: PortfolioRow[]; onMove(row: PortfolioRow): void }) {
   return (
     <>
       <h3>{t.map.loose}</h3>
       <ul>
-        {rows.slice(0, LOOSE_MOST).map(({ companyId, name, stake }) => (
-          <li key={companyId}><Link to="company" params={{ companyId }}>{name}</Link><span className="num">{partText(stake)}</span></li>
+        {rows.slice(0, LOOSE_MOST).map((row) => (
+          <li key={row.companyId}>
+            <Link to="company" params={{ companyId: row.companyId }}>{row.name}</Link><span className="num">{partText(row.stake)}</span>
+            <button type="button" className="plain" aria-label={fill(t.map.putOne, { name: row.name })} onClick={() => onMove(row)}>{t.map.putIn}</button>
+          </li>
         ))}
       </ul>
-      <div>
-        <Link to="foundHolding" className="control small">{t.map.put}</Link>
-        {rows.length > LOOSE_MOST && <Link to="portfolio">{t.map.looseMore}</Link>}
-      </div>
+      {rows.length > LOOSE_MOST && <Link to="portfolio">{t.map.looseMore}</Link>}
     </>
   );
 }
@@ -143,7 +143,7 @@ function OneGroup({ shown, how, at, loose }: { shown: Shown; how: How; at: Id | 
         <div className={isBeside ? 'group-body beside' : 'group-body'}>
           <GroupMap
             roots={roots} view={view} meId={meId} lens={lens} room={forMap} here={start} onHere={setHere} onOpen={onOpen} bornId={born} onMove={shown.isMine ? onMove : undefined}
-            loose={shown.isMine && loose.length > 0 ? { height: 76 + 24 * Math.min(LOOSE_MOST, loose.length), content: <Loose rows={loose} /> } : null}
+            loose={shown.isMine && loose.length > 0 ? { height: 56 + 24 * Math.min(LOOSE_MOST, loose.length), content: <Loose rows={loose} onMove={({ companyId, name }) => open({ kind: 'move', companyId, name, fromId: null, fromName: '' })} /> } : null}
           />
           {chosen !== undefined && <KnotDetail view={view} node={chosen} meId={chosen.mine > 0 ? meId : null} isBeside={isBeside}>
             {shown.isMine && owner !== undefined && <button type="button" className="control" onClick={() => open({ kind: 'move', companyId: chosen.id, name: chosen.name, fromId: owner.id, fromName: owner.name })}>{t.knot.move}</button>}

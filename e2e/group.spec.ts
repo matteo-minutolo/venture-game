@@ -31,6 +31,7 @@ for (const size of [{ width: 1280, height: 720 }, { width: 1920, height: 1080 }]
     await expect(page.getByText('Benvenuta, Bruni Holding!')).toBeVisible();
     await expect(page.locator('.box-line')).toHaveCount(4);
     await expect(page.locator('.group-loose')).toContainText('In mano tua, fuori dalle holding');
+    await expect(page.locator('.group-loose').getByRole('button')).toHaveCount(1);
     await expect(page.getByRole('main')).not.toContainText(/[{}]|undefined|NaN/);
     expect(errors).toEqual([]);
   });

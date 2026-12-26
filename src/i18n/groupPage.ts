@@ -50,7 +50,7 @@ export const groupPage = {
     /** What the player has in person, out of any holding. */
     loose: 'In mano tua, fuori dalle holding',
     looseMore: 'Tutte nel portafoglio',
-    put: 'Metti in una holding',
+    put: 'Metti in una holding', putIn: 'Metti dentro', putOne: 'Metti dentro {name}',
   },
 
   /** Of the one that is looked at. */
@@ -203,6 +203,7 @@ export const groupPage = {
   desk: {
     title: 'Guidi questa holding',
     lead: 'Non c’è un consiglio: decidi tu, e vale da subito.',
+    leadNobody: 'La guidi, ma oggi non decidi tu: prima devono mettersi d’accordo i soci.',
     leadWithBoard: 'Per capitale, dividendo e compenso chiedi al consiglio.',
     titles: { round: 'Fai entrare nuovi soci', dividend: 'Dividendo', seekSale: 'Vendi tutta la holding', listing: 'Portala in borsa' },
     why: {

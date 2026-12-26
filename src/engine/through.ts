@@ -8,7 +8,7 @@ import { syncBoard } from './board';
 import { booksOf, onProceeds, onPurchase } from './books';
 import { transferShares } from './captable';
 import { FAIR_WITHIN, isEvenPrice, publicWorth } from './fairPrice';
-import { isDecidingExit, openMotion, pendingMotions } from './governance';
+import { isDecidingExit, isSideOf, openMotion, pendingMotions } from './governance';
 import { isHoldingId } from './holdingIds';
 import { mayOwn } from './holdings';
 import { isByIdea } from './ideaWorth';
@@ -21,7 +21,6 @@ import { playerOf, saleBlock } from './playerBooks';
 import { proposeMotion, voteOnMotion } from './proposals';
 import { chargeBlock, dealtLately, isAllTheirs, noteDealt, spareOf } from './reshape';
 import { isRaising } from './rounds';
-import { isInOwnHands } from './success';
 import { PUBLIC, WORLD } from './types';
 import type { Cents, Command, CommandResult, Company, ErrorCode, Id, Motion, RelatedDeal, World } from './types';
 import { companyOf } from './util';
@@ -99,8 +98,8 @@ function perform(w: World, actor: Actor, cmd: Trade): CommandResult {
 const isAsking = (w: World, holdingId: Id): boolean =>
   pendingMotions(w, holdingId).some(({ kind, status }) => (kind === 'related' || kind === 'reshape') && status !== 'rejected');
 
-/** Whether whoever is on the other side of a deal is on the player's: a relative, a company or a fund in their hands. Nobody is, of the public, or of who is still to come. */
-const isTheirSide = (w: World, playerId: Id, otherId: Id): boolean => otherId !== WORLD && otherId !== PUBLIC && isInOwnHands(w, playerId, otherId);
+/** Whether whoever is on the other side of a deal is on the player's: a relative, or a company or a fund that they or these decide for (`isSideOf`). Nobody is, of the public, or of who is still to come. */
+const isTheirSide = (w: World, playerId: Id, otherId: Id): boolean => otherId !== WORLD && otherId !== PUBLIC && isSideOf(w, playerId, otherId);
 
 /**
  * Whether the price is one for that side: to a relative it pays, and from one it takes, what everybody finds fair, or it would be a way to take its money out without the tax there

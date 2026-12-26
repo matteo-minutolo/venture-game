@@ -122,6 +122,11 @@ describe('a world without a player', () => {
     delete (w as Partial<World>).stories;
     // The numbers of who founds came later still, and nothing in the world reads them unless the player founds.
     delete (w.pack.params as Partial<World['pack']['params']>).founder;
+    // Nor does the world read yet what came with characters, and nobody in it has anything in mind of anybody.
+    expect(w.bonds).toEqual({});
+    delete (w as Partial<World>).bonds;
+    delete (w.pack as Partial<World['pack']>).traits;
+    for (const part of ['traits', 'creation', 'study'] as const) delete (w.pack.params as Partial<World['pack']['params']>)[part];
     expect(createHash('sha256').update(JSON.stringify(w)).digest('hex')).toBe(hash);
   });
 });
@@ -142,7 +147,7 @@ describe('addPlayer', () => {
       lifestyle: 0, salaryM: 2_500_00, costBasis: {}, costDay: {}, lossCarry: 0, taxPaidTotal: 0,
       negativeMonths: 0, gameOver: false, listings: {}, offers: {}, bids: {}, insiderSince: {}, met: {}, everHeld: {}, received: {},
       netWorthHistory: [], longWorth: [], careerHistory: [],
-      jobOffers: {}, applications: {}, delegated: {},
+      jobOffers: {}, applications: {}, delegated: {}, knownTraits: {},
     });
     // The story of the world does not depend on who is playing.
     expect(w.rng).toEqual(rng);

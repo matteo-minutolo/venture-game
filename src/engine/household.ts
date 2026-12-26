@@ -123,6 +123,8 @@ export type FamilyTold = {
   /** `personId` is the child, `otherId` the other parent of a child of the player's, if there is one, or the relative whose child it is. */
   childCame: { how: 'born' | 'adopted' | 'relative' };
   cameOfAge: Record<string, never>;
+  /** Of who has studied after coming of age, and has finished. */
+  studiesOver: Record<string, never>;
   /** `condition` is one of `CONDITIONS`; `mine`: of the player. */
   healthChanged: { condition: string; how: 'began' | 'over'; mine?: 1 };
   /** What they were to the player (`Relation`), and at what age. */

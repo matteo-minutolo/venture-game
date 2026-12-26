@@ -1463,8 +1463,8 @@ export interface ChildOffer { index: number; firstName: string; sex: 'm' | 'f'; 
 export interface AdoptionView { year: number; block: FamilyBlock | 'insufficientCash' | null; offers: (ChildOffer & { age: number })[] }
 
 export interface SchoolOffer { school: SchoolId; costY: Cents }
-/** `years` from the day they are of age; `cost` is all of it, paid at once. */
-export interface StudiesOffer { level: SchoolLevel; field: Ability; years: number; cost: Cents }
+/** `years` from the day they are of age; `cost` is all of it, paid at once. `isWished`: it is what they would like to study, and they are glad of it; of any other they are not. */
+export interface StudiesOffer { level: SchoolLevel; field: Ability; years: number; cost: Cents; isWished?: true }
 export interface MentorOffer { mentorId: Id; ability: Ability }
 
 /** What a parent can tell of a child: words, until they are old enough for stars. The ids of the words are in the interface (src/i18n/family.ts). */
@@ -1503,8 +1503,9 @@ export interface ConditionView {
 }
 
 /** A post the player may put a grown relative in. `isEarly`: it is too high for them yet, with what that brings. */
-export interface PlaceOffer { post: PostRef; payM: Cents; isEarly: boolean; /** The decision is not theirs alone: the shareholders vote it. */ isVoted: boolean }
-export interface PlacesView { person: LifePerson; block: FamilyBlock | null; offers: (PlaceOffer & { companyName: string })[] }
+export interface PlaceOffer { post: PostRef; payM: Cents; isEarly: boolean; /** The decision is not theirs alone: the shareholders vote it. */ isVoted: boolean; /** They wished for another life, and will hold it against the player. */ isUnwanted?: true }
+/** `tooGoodFor`: the companies that have a post the player could name them for, and for which they are too good to come, as anybody would be: the page says so. */
+export interface PlacesView { person: LifePerson; block: FamilyBlock | null; offers: (PlaceOffer & { companyName: string })[]; tooGoodFor: { companyId: Id; companyName: string }[] }
 
 export interface FamilyAskView { kind: FamilyAskKind; person: LifePerson; sinceIso: string; untilIso: string }
 

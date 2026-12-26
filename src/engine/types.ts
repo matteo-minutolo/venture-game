@@ -815,12 +815,12 @@ export type NewsKind =
 
 /**
  * Somebody the player was courting is no more so; has asked them to marry; a wedding; an end to a marriage; that the other thinks of leaving; a child born or adopted;
- * one come of age; what a relative feels, or feels no more; a relative who has died.
+ * one come of age; what a relative feels, or feels no more; a relative who has died; one who has finished studying.
  */
 export type FamilyNews =
-  | 'courtshipEnded' | 'proposalReceived' | 'married' | 'parted' | 'marriageCold' | 'childCame' | 'cameOfAge' | 'healthChanged' | 'relativeDied';
+  | 'courtshipEnded' | 'proposalReceived' | 'married' | 'parted' | 'marriageCold' | 'childCame' | 'cameOfAge' | 'healthChanged' | 'relativeDied' | 'studiesOver';
 export const FAMILY_NEWS: readonly FamilyNews[] = [
-  'courtshipEnded', 'proposalReceived', 'married', 'parted', 'marriageCold', 'childCame', 'cameOfAge', 'healthChanged', 'relativeDied',
+  'courtshipEnded', 'proposalReceived', 'married', 'parted', 'marriageCold', 'childCame', 'cameOfAge', 'healthChanged', 'relativeDied', 'studiesOver',
 ];
 
 /** An entry of the event log (kept by news.ts). */
@@ -1379,12 +1379,12 @@ export type FamilyCommand = MarriageCommand | ChildCommand | SchoolingCommand | 
 /**
  * Why the player may not do that now. Of a wedding, or before it: one of the two is married already; they are too close relatives; they are courting nobody, or somebody already; the other
  * does not feel like it yet; they separated too little ago. Of children: they are not married to somebody they could have them with; they have as many as there may be. Of a relative: they are
- * not of age; they are none, or not one the player decides for; they already have what is asked for them.
+ * not of age; they still study; they are none, or not one the player decides for; they already have what is asked for them.
  */
 export type FamilyBlock =
-  | 'alreadyWed' | 'closeKin' | 'courtsNobody' | 'courtsAlready' | 'notYet' | 'partedLately' | 'notWed' | 'onlyAdoption' | 'enoughChildren' | 'underAge' | 'notYours' | 'alreadySo';
+  | 'alreadyWed' | 'closeKin' | 'courtsNobody' | 'courtsAlready' | 'notYet' | 'partedLately' | 'notWed' | 'onlyAdoption' | 'enoughChildren' | 'underAge' | 'notYours' | 'alreadySo' | 'stillStudies' | 'tooGood';
 export const FAMILY_BLOCKS: readonly FamilyBlock[] = [
-  'alreadyWed', 'closeKin', 'courtsNobody', 'courtsAlready', 'notYet', 'partedLately', 'notWed', 'onlyAdoption', 'enoughChildren', 'underAge', 'notYours', 'alreadySo',
+  'alreadyWed', 'closeKin', 'courtsNobody', 'courtsAlready', 'notYet', 'partedLately', 'notWed', 'onlyAdoption', 'enoughChildren', 'underAge', 'notYours', 'alreadySo', 'stillStudies', 'tooGood',
 ];
 
 /** Once, in a game begun before characters: a face and some traits, which change nothing of what they can do (answered by creation.ts). */

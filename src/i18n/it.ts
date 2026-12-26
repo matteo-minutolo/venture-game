@@ -151,6 +151,7 @@ const newsTag: Record<NewsKind, string> = {
   cameOfAge: 'Famiglia',
   healthChanged: 'Salute',
   relativeDied: 'Lutto',
+  studiesOver: 'Famiglia',
 };
 
 /** `withAmount` is used only when the amount is known. */
@@ -234,6 +235,7 @@ const newsText: Record<NewsKind, { plain: string; withAmount?: string }> = {
   cameOfAge: { plain: 'In famiglia qualcuno ha diciotto anni.' },
   healthChanged: { plain: 'In famiglia è cambiata la salute di qualcuno.' },
   relativeDied: { plain: 'Hai perso un parente.' },
+  studiesOver: { plain: 'Un parente ha finito gli studi.' },
 };
 
 const column: Record<Exclude<CompanySort['by'], 'myStake'>, string> = {
@@ -518,6 +520,8 @@ const errors: Record<
   underAge: 'Non ha ancora diciotto anni.',
   notYours: 'Questa scelta non spetta a te.',
   alreadySo: 'È già così.',
+  stillStudies: 'Prima deve finire gli studi.',
+  tooGood: 'È troppo in gamba per questa azienda: non verrebbe, nemmeno per te.',
   tooManyGames: 'Hai già 10 partite, il massimo. Elimina una partita per fare posto a un’altra.',
   openElsewhere: 'Questa partita è già aperta in un’altra scheda. Continua da lì, oppure chiudi quella scheda e riprova.',
 };

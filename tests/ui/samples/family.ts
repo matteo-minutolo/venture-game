@@ -81,6 +81,7 @@ export const PLACES: PlacesView = {
     { post: { companyId: 20, kind: 'cLevel', area: 'finance' }, payM: 5_200_00, isEarly: false, isVoted: false, companyName: 'Alfa' },
     { post: { companyId: 20, kind: 'ceo', area: null }, payM: 8_000_00, isEarly: true, isVoted: true, companyName: 'Alfa' },
   ],
+  tooGoodFor: [{ companyId: 21, companyName: 'Beta' }],
 };
 
 const node = (who: LifePerson, relation: TreeNode['relation'], generation: number, more: Partial<TreeNode> = {}): TreeNode => ({
@@ -110,5 +111,5 @@ export const FAMILY_TOLD: NewsView[] = [
   line(-24, 'marriageCold', BRUNO), line(-25, 'parted', BRUNO, { by: 'player', paid: 60_000_00, shares: 2 }), line(-26, 'parted', BRUNO, { by: 'them', shares: 1 }), line(-27, 'parted', BRUNO, { by: 'player' }),
   line(-28, 'parted', LEO, { by: 'relative', otherId: 9, other: 'Ada Neri' }), line(-29, 'parted', NINA, { by: 'relative' }),
   line(-30, 'childCame', NINA, { how: 'born', otherId: BRUNO.id, other: 'Bruno Costa' }), line(-31, 'childCame', LEO, { how: 'adopted' }), line(-32, 'childCame', ZOE, { how: 'relative', otherId: LEO.id, other: 'Leo Bruni' }),
-  line(-33, 'cameOfAge', LEO), line(-34, 'relativeDied', MOTHER, { relation: 'parent', age: 84 }), line(-35, 'relativeDied', FATHER, { relation: 'boh', age: 84 }), ...health,
+  line(-33, 'cameOfAge', LEO), line(-36, 'studiesOver', LEO), line(-34, 'relativeDied', MOTHER, { relation: 'parent', age: 84 }), line(-35, 'relativeDied', FATHER, { relation: 'boh', age: 84 }), ...health,
 ];

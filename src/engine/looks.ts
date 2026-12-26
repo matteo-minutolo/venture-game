@@ -106,7 +106,9 @@ export function withGene(look: Look, id: GeneId, step: number): Look {
 
 /** Which draw of `hash01` faces take, after the id. */
 const FACE_DRAW = 30;
-const OWN = 0, INHERITED = 1, SEED = 2;
+const OWN = 0, INHERITED = 1, SEED = 2, MIXED = 3, NOISE = 4;
+/** How often a child is a step further than what their two parents make, one way or the other. */
+const A_STEP_OFF = 0.3;
 
 function stepOf({ steps, usual }: Gene, u: number): number {
   if (usual === undefined) return Math.floor(u * steps);
@@ -128,6 +130,25 @@ export function bornLook(seed: number, familyId: Id, personId: Id, generator = F
     const u = hash01(seed, personId, FACE_DRAW, i, OWN);
     if (inherits) return family;
     return gene.id === 'skin' ? Math.min(gene.steps - 1, Math.max(0, family + (u < 0.5 ? -1 : 1))) : stepOf(gene, u);
+  }).map(asDigit).join('');
+}
+
+/**
+ * The face of a child of those two: of each gene somewhere between theirs, now and then a step beside it; where there is no middle, that of one of the two. What no gene
+ * says is their own. Nothing is saved of where it comes from.
+ */
+export function mixLooks(seed: number, one: Look, other: Look, childId: Id, genes: readonly Gene[] = GENES): Look {
+  const [a, b] = [readLook(one, genes), readLook(other, genes)];
+  const generator = Math.max(a.generator, b.generator, FACE_GENERATOR);
+  const own = Math.floor(hash01(seed, childId, FACE_DRAW, 0, SEED) * 36 ** SEED_LENGTH).toString(36).padStart(SEED_LENGTH, '0');
+  return asDigit(generator) + own + genes.slice(0, known(genes, generator)).map((gene, i) => {
+    const [x, y] = [a.genes[i]!, b.genes[i]!];
+    const u = hash01(seed, childId, FACE_DRAW, i, MIXED);
+    if (gene.list === true) return u < 0.5 ? x : y;
+    const noise = hash01(seed, childId, FACE_DRAW, i, NOISE);
+    const off = noise < A_STEP_OFF / 2 ? -1 : noise < A_STEP_OFF ? 1 : 0;
+    const between = Math.min(x, y) + Math.floor(u * (Math.abs(x - y) + 1));
+    return Math.min(gene.steps - 1, Math.max(0, between + off));
   }).map(asDigit).join('');
 }
 

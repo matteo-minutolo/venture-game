@@ -12,6 +12,7 @@ import { LEVERS } from './characterPack';
 import type { Lever, TraitDef } from './characterPack';
 import { setExtra } from './columns';
 import { fameOf, fameStars } from './fame';
+import { GIFT_DRAW } from './kinIds';
 import { hash01 } from './rng';
 import { ABILITIES, WORLD } from './types';
 import type { Ability, Id, Person, TraitId, World } from './types';
@@ -96,6 +97,9 @@ function pullsOf({ byId }: Pick<Catalogue, 'byId'>, traits: readonly TraitId[]):
 
 const catalogueIn = (w: World) => catalogueOf(w.pack.traits, w.pack.params.traits.howMany);
 const countForAbilities = (w: World) => w.pack.params.traits.reach === 'world';
+
+/** Whether abilities come from traits at all: not in a game begun before them. */
+export const countsTraits = countForAbilities;
 
 /** Whether abilities come from the traits of that person: not in a game begun before traits, nor of a player who has chosen none. */
 export function makesAbilities(w: World, person: Person): boolean {
@@ -364,4 +368,76 @@ export function gainTrait(w: World, personId: Id, id: TraitId, why: GainWhy): bo
   setExtra(person, 'traits', [...had, id]);
   if (person.isPlayer) addWorkNews(w, { kind: 'traitGained', companyId: null, personId, data: { trait: id, why } });
   return true;
+}
+
+// ---- Of who is born in a family
+
+/** Which draw of a child is which. */
+const WHOSE = 0, WHICH = 1, OWN_PAIR = 2, OWN_SIDE = 3, FIRST = 4, FORMS = 5, FORMED_PAIR = 6, FORMED_SIDE = 7;
+
+/** The pairs that are drawn from in this game (see `characterOf`). */
+const drawnFrom = (w: World): readonly Pair[] => (countForAbilities(w) ? catalogueIn(w).pairs : catalogueIn(w).withLevers);
+/** Those of somebody that they were born with or chose: what life has given goes to no child. */
+const ownTraits = (w: World, personId: Id): TraitId[] => traitsOf(w, personId).filter((id) => drawnFrom(w).some((pair) => pair.some((def) => def.id === id)));
+
+/**
+ * The two traits that a child is born with, in the order in which others discover them: one from one of the parents, one of their own. Of a parent who is
+ * not known, or has none, it is as of anybody.
+ */
+export function inheritTraits(w: World, childId: Id, parents: readonly Id[]): TraitId[] {
+  const u = (which: number) => hash01(w.seed, childId, GIFT_DRAW, which);
+  const pairs = drawnFrom(w);
+  const take = (from: readonly Pair[], pair: number, side: number): TraitId | undefined => from[Math.floor(u(pair) * from.length)]?.[u(side) < 0.5 ? 0 : 1].id;
+  const parent = parents[Math.floor(u(WHOSE) * 2)];
+  const theirs = parent === undefined ? [] : ownTraits(w, parent);
+  const inherited = theirs[Math.floor(u(WHICH) * theirs.length)] ?? take(pairs, FORMED_PAIR, FORMED_SIDE);
+  const own = take(pairs.filter((pair) => pair.every((def) => def.id !== inherited)), OWN_PAIR, OWN_SIDE);
+  return (u(FIRST) < 0.5 ? [inherited, own] : [own, inherited]).filter((id) => id !== undefined);
+}
+
+/** What the trait that a child has from their parents adds to each ability on average, above what one of anybody would. */
+export function inheritedPull(w: World, parents: readonly Id[]): number[] {
+  const pairs = drawnFrom(w);
+  return ABILITIES.map((_, k) => {
+    if (!countForAbilities(w) || pairs.length === 0) return 0;
+    const usual = pairs.reduce((sum, [a, b]) => sum + (pull(a, k) + pull(b, k)) / 2, 0) / pairs.length;
+    return parents.reduce((sum, id) => {
+      const theirs = ownTraits(w, id);
+      return theirs.length === 0 ? sum : sum + (pullOf(w.pack.traits, theirs, k) / theirs.length - usual) / 2;
+    }, 0);
+  });
+}
+
+/** The most traits that somebody may have who has chosen them, or has come to have them while growing up. */
+const mostGrownInto = (w: World): number => w.pack.params.creation.traits[1];
+
+/**
+ * A trait forms in somebody who is growing up: written after those they have. Not one that only life gives, nor the opposite of what they are, nor more than anybody may
+ * choose. Whether it did.
+ */
+export function growInto(w: World, personId: Id, id: TraitId): boolean {
+  const person = w.persons[personId];
+  const def = catalogueIn(w).byId.get(id);
+  if (person === undefined || person.deathDay !== null || def === undefined || def.opposite === null) return false;
+  const had = traitsOf(w, personId);
+  if (had.includes(id) || had.includes(def.opposite) || ownTraits(w, personId).length >= mostGrownInto(w)) return false;
+  // Of who has a career abilities are written: they change by it once, as with what life gives.
+  if (person.abilities !== undefined && countForAbilities(w)) shiftAbilities(w, personId, ABILITIES.map((_, index) => pull(def, index)));
+  setExtra(person, 'traits', [...had, id]);
+  return true;
+}
+
+/**
+ * The trait that forms in them at that age, if any does: as likely of any pair they have none of; of the two in it, more easily that of whoever is `near` them, once for each.
+ * What comes of it is `growInto`.
+ */
+export function traitThatForms(w: World, childId: Id, at: number, chance: number, near: readonly Id[]): TraitId | null {
+  const u = (which: number) => hash01(w.seed, childId, GIFT_DRAW, which, at);
+  if (u(FORMS) >= chance) return null;
+  const had = traitsOf(w, childId);
+  const free = drawnFrom(w).filter((pair) => pair.every((def) => !had.includes(def.id)));
+  const pair = free[Math.floor(u(FORMED_PAIR) * free.length)];
+  if (pair === undefined) return null;
+  const [one, other] = pair.map((def) => 1 + near.filter((id) => traitsOf(w, id).includes(def.id)).length) as [number, number];
+  return pair[u(FORMED_SIDE) * (one + other) < one ? 0 : 1].id;
 }

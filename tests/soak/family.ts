@@ -264,8 +264,8 @@ export const divorcer = (what: { weeks: number }): HomeRule => (count) => (seed,
     const spouse = familyView(w, me)?.spouse ?? null;
     married = spouse === null ? 0 : married + 1;
     if (spouse !== null && married > what.weeks) {
-      const { settlement, shares } = spouse.separation;
-      if (done(w, { c: 'separate', settlement, shares: shares.map(({ companyId }) => companyId) })) count('separations');
+      const { settlement, cash, shares } = spouse.separation;
+      if (done(w, { c: 'separate', settlement, cash, shares: shares.map(({ companyId }) => companyId) })) count('separations');
       return;
     }
     live(w, me, week);

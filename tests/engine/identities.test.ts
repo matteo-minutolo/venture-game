@@ -38,6 +38,8 @@ function pack({ fewNames = false } = {}): DataPack {
     p.names.companyPrefix = p.names.companyPrefix.slice(0, 12);
     p.names.companySuffix = p.names.companySuffix.slice(0, 12);
   }
+  // Nobody with a real name is ever in what life brings to the player, which is then about others: of the player alone, and left out here.
+  p.params.lifeEvents.perYear = 0;
   return p;
 }
 const small = (fewNames = false) => createWorld(pack({ fewNames }), { seed: 11, scale: 0.15 });

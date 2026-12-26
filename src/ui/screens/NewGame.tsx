@@ -14,6 +14,7 @@ import { useLibrary } from '../library';
 import { usePacks } from '../packs';
 import { refusalOf } from '../refusals';
 import { useStore } from '../store';
+import { characterKeeps, newGameKeeps } from '../tabKeeps';
 
 const t = it.newGame;
 const MAX_RANDOM_SEED = 1_000_000;
@@ -76,7 +77,7 @@ export function NewGame() {
   const go = useStore((s) => s.go);
   const hasGames = useLibrary((s) => (s.games?.length ?? 0) > 0);
   const Creation = useCreation();
-  const [fields, setFields] = useState<WorldFields>(() => ({ name: t.defaultName, seed: randomSeed(), mode: 'play' }));
+  const [fields, setFields] = useState<WorldFields>(() => newGameKeeps.get() ?? { name: t.defaultName, seed: randomSeed(), mode: 'play' });
   const [isStarting, setStarting] = useState(false);
   const [step, setStep] = useState<'world' | 'character'>('world');
   const [kept] = useState<Kept>(() => ({ draft: null }));
@@ -93,6 +94,8 @@ export function NewGame() {
     setFailure(null);
     try {
       await startGame(fields.name.trim() || t.defaultName, Number(fields.seed), player, world?.id);
+      newGameKeeps.drop();
+      characterKeeps.drop();
     } catch (error) {
       if (error instanceof PackError) shelf.refresh();
       if (error instanceof PackError) setFailure(error.code === 'missing' ? it.worlds.gone : packProblem(error));
@@ -119,11 +122,18 @@ export function NewGame() {
           onNext={() => {
             setFailure(null);
             if (isWatching) void start(null);
-            else setStep('character');
+            else {
+              newGameKeeps.put(fields);
+              setStep('character');
+            }
           }}
           onLeave={hasGames ? () => go('title') : undefined}
         >
-          <AboutTheWorld fields={fields} disabled={isStarting} onChange={(part) => setFields({ ...fields, ...part })} />
+          <AboutTheWorld fields={fields} disabled={isStarting} onChange={(part) => {
+            const now = { ...fields, ...part };
+            newGameKeeps.put(now);
+            setFields(now);
+          }} />
           {failure !== null && <p className="help error" role="alert">{failure}</p>}
         </WorldChoice>
       </Opening>

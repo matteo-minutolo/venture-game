@@ -588,6 +588,8 @@ export interface Motion {
    * pending it still keeps them from trading, as it does who has stayed. Absent otherwise.
    */
   playerSaw?: true;
+  /** On what the player asked for: how many of the votes each of their traits has moved, for it above zero and against it below. Absent if none. */
+  swayed?: Record<TraitId, number>;
   /** On what the player asked for, or on the player: who has voted otherwise than they would have, for what they think of them. Absent if nobody. */
   leans?: Lean[];
 }
@@ -956,6 +958,11 @@ export interface PlayerState {
   lifeLoans: Record<Id, LifeLoan>;
   /** What life takes of their attention, the oldest first. */
   lifeBusy: LifeBusy[];
+  /**
+   * What the traits of the player have moved this year and the last in which they did, by `trait.what.way` (see marks.ts, in its units). Absent
+   * until one has.
+   */
+  traitYears?: { year: number; personId: Id; sums: Record<string, number> }[];
 }
 
 /** A larger world would take minutes for a day; those of the game are of 1, and the tests go up to 25. */

@@ -162,6 +162,8 @@ describe('the samples of the interface are like the answers of the game', () => 
   function leading() {
     const s = chairing();
     const { w, c, player } = s;
+    // Of its own accord the world may have offered them a post by now, that one included.
+    w.player!.jobOffers = {};
     appointCeo(w, c, player, 'dismissed');
     c.challenge = { sinceDay: w.day - 30, fallsOn: w.day + 400, endsOn: w.day + 900, keep: 0.5, fallen: false, answer: 0 };
     const def = w.pack.setbacks.find(({ needs }) => needs.length === 0)!;
@@ -239,7 +241,10 @@ describe('the samples of the interface are like the answers of the game', () => 
     expect(me!.traits.length).toBeGreaterThan(0);
     expect(me!.family.relatives).toContainEqual(expect.objectContaining({ id: parent, tie: 'parent' }));
     expect(mother!.family.relatives).toContainEqual(expect.objectContaining({ id: w.playerId, tie: 'child' }));
-    expect(differences({ ...MYSELF_WITH_ORIGIN, family: null }, { ...me, family: null })).toEqual([]);
+    expect(differences({ ...MYSELF_WITH_ORIGIN, family: null, life: null }, { ...me, family: null })).toEqual([]);
+    // Each line of a life has what its kind needs.
+    const lesson = (view: PersonView) => view.life.find(({ kind }) => kind === 'studied');
+    expect(differences(lesson(MYSELF_WITH_ORIGIN), lesson(me!))).toEqual([]);
     expect(differences(PERSON_WITH_TRAITS, mother)).toEqual([]);
     const { study, studied } = ask<CareerView>('career');
     expect(study).not.toBeNull();

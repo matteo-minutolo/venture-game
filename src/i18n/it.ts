@@ -749,6 +749,7 @@ const person = {
   attentionHelp: 'Ogni incarico prende attenzione: guidare un’azienda ne prende molta, sedere in un consiglio poca.',
   since: 'dal {date}',
   overLimit: 'Oltre il limite: rende meno in ogni incarico operativo.',
+  overLimitMine: 'Oltre il limite: rendi meno in ogni incarico operativo.',
   overLimitRule: 'Oltre il limite una persona rende meno in ogni incarico operativo.',
   wealth: 'Patrimonio alla morte',
   wealthHelp: 'Quello che diceva la classifica delle persone più ricche nel giorno della sua morte. Di chi non era tra le prime cento non è noto.',

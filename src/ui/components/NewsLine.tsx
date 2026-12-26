@@ -17,6 +17,7 @@ import { NewsFace, NewsMark } from './CompanyMark';
 import { Link } from './Link';
 import { PersonLink, PersonNames } from './PersonLink';
 import { roleInText } from './RoleList';
+import { TraitHint, TraitSaid } from './person/TraitSaid';
 import { cashText, failedText, lostText, purchaseText, purchaseWhy } from '../workWords';
 
 /** The amount that sums up the event, if it is known. */
@@ -230,21 +231,25 @@ function LifeLine({ news }: { news: NewsView }) {
 const OF_LIFE: readonly NewsView['kind'][] = ['lifeSettled', 'lifeClosed', 'loanEnded', 'tieChanged', 'approached'];
 const hasWords = (news: NewsView) => OF_LIFE.includes(news.kind) && (lifeNewsText(news) ?? tieText(news) ?? approachText(news)) !== null;
 
-/** An event told in a sentence, with links to the companies in it. */
-export function NewsLine({ news }: { news: NewsView }) {
-  return hasWords(news) ? <LifeLine news={news} /> : <PlainLine news={news} />;
+/** An event told in a sentence, with links to the companies in it. `isBrief`: on one line, where there is no room for what the character of the player had to do with it. */
+export function NewsLine({ news, isBrief = false }: { news: NewsView; isBrief?: boolean }) {
+  return hasWords(news) ? <LifeLine news={news} /> : <PlainLine news={news} isBrief={isBrief} />;
 }
 
-function PlainLine({ news }: { news: NewsView }) {
+function PlainLine({ news, isBrief }: { news: NewsView; isBrief: boolean }) {
   // Splitting on a group keeps it: odd parts are the words in braces.
   const names = { company: news.companyName ?? '', person: String(news.personName ?? news.data.name ?? '') };
   const parts = withAd(templateOf(news), names).split(/\{(\w+)\}/);
+  // Of what was asked for and did not come, the other side said no.
+  const around = { isRefusal: news.kind === 'pendingCancelled', ...(news.kind === 'setbackSettled' && { ended: news.data.result === 'good' ? 'good' as const : 'bad' as const }) };
+  const said = { marks: news.marks, which: news.id, around };
   return (
     <span className="news-line">
       {headOf(news, parts) ?? <NewsMark id={news.companyId} name={news.companyName} />}
       {parts.map((part, i) => (
         <Fragment key={i}>{i % 2 === 1 ? wordOf(news, part) : part}</Fragment>
       ))}
+      {isBrief ? <TraitHint {...said} /> : <TraitSaid {...said} />}
     </span>
   );
 }

@@ -6,7 +6,7 @@
  */
 import { meet } from './careers';
 import { fameOf, fameStars } from './fame';
-import { countIn, leverAmong, leverOf, matchOf, traitsOf, traitsSeen } from './traits';
+import { countIn, countedOf, foretelling, leverAmong, leverOf, matchOf, traitsOf } from './traits';
 import type { Ability, Bond, Company, Day, Id, Note, NoteKind, Tie, TraitId, World } from './types';
 import { addWorkNews } from './workIds';
 
@@ -37,8 +37,8 @@ const minds = (w: World, theirs: readonly TraitId[], others: readonly TraitId[])
 const leftOf = (w: World, [kind, day, weight]: Note, { lasting }: Minds): number =>
   weight * Math.max(0, 1 - (w.day - day) / (w.pack.params.bonds.years[kind] * DAYS_A_YEAR * lasting));
 
-/** Everything they are, whether the player has discovered it or not. */
-const mindsOf = (w: World, from: Id, to: Id): Minds => minds(w, traitsOf(w, from), traitsOf(w, to));
+/** All that they are, whether the player has discovered it or not; but where something is foretold to the player only what they know (`foretelling`). */
+const mindsOf = (w: World, from: Id, to: Id): Minds => minds(w, countedOf(w, from), countedOf(w, to));
 
 /** What is written, and what is forgotten, never depends on what they are like: it is shown, and would tell what the player has not discovered. */
 const plainMinds = (w: World, to: Id): Minds => minds(w, [], to === w.playerId ? traitsOf(w, to) : []);
@@ -205,29 +205,22 @@ export const opinionOf = (w: World, from: Id, to: Id): number =>
 export function seenOpinion(w: World, personId: Id): Opinion | null {
   if (!haveMet(w, personId)) return null;
   const me = w.playerId!;
-  return opinionWith(w, personId, me, minds(w, traitsSeen(w, me, personId).known, traitsOf(w, me)));
+  return foretelling(me, () => opinionWith(w, personId, me, mindsOf(w, personId, me)));
 }
 
-/** How inclinations count now: all of them; as far as the player can tell (`foreseen`); or not at all (`unmoved`). */
-let counted: 'whole' | 'seen' | 'none' = 'whole';
+/** Whether what others think of the player counts for nothing now: see `unmoved`. */
+let isUnmoved = false;
 
-function counting<T>(how: typeof counted, work: () => T): T {
-  const before = counted;
-  counted = before === 'none' ? before : how;
+/** Works something out as if nobody were inclined towards the player one way or the other: what that has moved is the difference (sways.ts). */
+export function unmoved<T>(work: () => T): T {
+  const before = isUnmoved;
+  isUnmoved = true;
   try {
     return work();
   } finally {
-    counted = before;
+    isUnmoved = before;
   }
 }
-
-/**
- * Works something out as the player can expect it: whatever tells beforehand what others will do, who would come and for how much, counts of an opinion only what
- * they can see of it (R178). What then happens may be otherwise.
- */
-export const foreseen = <T>(work: () => T): T => counting('seen', work);
-/** Works something out as if nobody were inclined towards the player one way or the other: what that has moved is the difference (sways.ts). */
-export const unmoved = <T>(work: () => T): T => counting('none', work);
 
 /** The two parts of the inclination of somebody towards the player, already weighed one against the other. */
 function tiltWith(w: World, holderId: Id, thinks: number): { opinion: number; awe: number } {
@@ -247,8 +240,8 @@ export const seenTilt = (w: World, holderId: Id): { opinion: number; awe: number
  */
 export function tiltOf(w: World, holderId: Id, towards: Id): number {
   const { playerId } = w;
-  if (playerId === null || towards !== playerId || holderId === playerId || counted === 'none' || !countIn(w)) return 0;
-  const { opinion, awe } = counted === 'seen' ? seenTilt(w, holderId) : tiltWith(w, holderId, opinionOf(w, holderId, playerId));
+  if (playerId === null || towards !== playerId || holderId === playerId || isUnmoved || !countIn(w)) return 0;
+  const { opinion, awe } = tiltWith(w, holderId, opinionOf(w, holderId, playerId));
   return opinion + awe;
 }
 
@@ -256,7 +249,7 @@ export function tiltOf(w: World, holderId: Id, towards: Id): number {
 export const isPlayersTeam = (w: World, c: Company): boolean => w.playerId !== null && (c.ceoId === w.playerId || w.player?.founded?.[c.id] !== undefined);
 
 /** How inclined somebody is to work for the player, -1..1, as far as the player can tell: who would come, and for how much, is told beforehand. */
-export const likingSeen = (w: World, personId: Id): number => (w.playerId === null ? 0 : foreseen(() => tiltOf(w, personId, w.playerId!)));
+export const likingSeen = (w: World, personId: Id): number => (w.playerId === null ? 0 : foretelling(w.playerId, () => tiltOf(w, personId, w.playerId!)));
 
 /**
  * What that inclination adds to one of the things it moves (`BondParams.moves`), in the company. Towards anybody but the player nobody's opinion is kept: there who is

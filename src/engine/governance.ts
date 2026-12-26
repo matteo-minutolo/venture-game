@@ -700,14 +700,13 @@ function waitsFor(w: World, c: Company, voterId: Id, isForPlayer: boolean): numb
 }
 
 /**
- * Whether the company has money for so few months that somebody would have it look for more: the careful sooner, the bold later; and
- * sooner if whoever asks for it is easy to follow.
+ * Whether the company has money for so few months that somebody would have it look for more: the careful sooner, and anybody sooner if whoever
+ * asks for it is easy to follow. Never later than most would, be they as bold, or who asks as hard to follow, as can be: by then the game
+ * itself says that the money is about to end, and a no would be against a clear interest.
  */
 export function needsMoney(w: World, c: Company, voterId: Id, askedBy: Id | null | undefined): boolean {
-  const readiness = readinessFor(w, voterId, askedBy, c.id);
-  // Nobody has a company run out of money because they do not like the player.
-  const tilt = (askedBy === w.playerId ? Math.max(0, readiness) : readiness) - leverOf(w, voterId, 'risk', c.id, askedBy != null && askedBy === w.playerId);
-  return monthsOfCash(w, c) < w.pack.params.roundRunwayTriggerMonths * (1 + tilt);
+  const tilt = readinessFor(w, voterId, askedBy, c.id) - leverOf(w, voterId, 'risk', c.id, askedBy != null && askedBy === w.playerId);
+  return monthsOfCash(w, c) < w.pack.params.roundRunwayTriggerMonths * (1 + Math.max(0, tilt));
 }
 
 /**
@@ -827,9 +826,8 @@ export function stepMotionsDay(
   boards?: Set<Id>,
 ): Motion[] {
   const resolved: Motion[] = [];
-  for (const id of w.motionIds) {
+  for (const id of awaitingOutcome(w)) {
     const m = w.motions[id]!;
-    if (m.reported || m.status === 'void') continue;
     if (boards !== undefined && m.body === 'board' && votingBegun(w, m)) boards.add(m.companyId);
     const company = companyOf(w, m.companyId);
     if (m.status === 'open' && m.body === 'board' && !hasDirectors(company)) {
@@ -855,6 +853,32 @@ export function stepMotionsDay(
   }
   forgetOldMotions(w);
   return resolved;
+}
+
+/** The motions still awaiting an outcome, kept beside the world and never saved: most of a year's have had theirs, and are asked about every day no more. */
+interface Awaiting { motions: World['motions']; lastId: Id; ids: Id[] }
+
+const awaiting = new WeakMap<World, Awaiting>();
+
+const isAwaiting = (m: Motion | undefined): boolean => m !== undefined && !m.reported && m.status !== 'void';
+
+/** Those motions, by ascending id. */
+function awaitingOutcome(w: World): readonly Id[] {
+  let known = awaiting.get(w);
+  if (known?.motions !== w.motions) awaiting.set(w, known = { motions: w.motions, lastId: 0, ids: [] });
+  // New ones are added last: ids ascend.
+  let from = w.motionIds.length;
+  while (from > 0 && w.motionIds[from - 1]! > known.lastId) from--;
+  known.ids = [...known.ids, ...w.motionIds.slice(from)].filter((id) => isAwaiting(w.motions[id]));
+  known.lastId = w.motionIds.at(-1) ?? known.lastId;
+  return known.ids;
+}
+
+/** Has the outcome of a motion already told come up again the next day, as if it had not been. */
+export function awaitAgain(w: World, m: Motion): void {
+  m.reported = false;
+  const known = awaiting.get(w);
+  if (known?.motions === w.motions && m.id <= known.lastId && !known.ids.includes(m.id)) known.ids = [...known.ids, m.id].sort((a, b) => a - b);
 }
 
 /** Whether the motion is about a CEO, to remove them or to pay them, who no longer leads the company. */

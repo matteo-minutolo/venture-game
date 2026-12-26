@@ -54,7 +54,7 @@ export interface TraitParams {
   howMany: [number, number, number];
   /** How often one of them comes from the few that run in the family, and how many those are. */
   family: { chance: number; pool: number };
-  /** The most each lever moves what it is about: see the table of who reads it. */
+  /** How far each trait moves what a lever is about; two that pull the same one count both. */
   levers: Record<Lever, number>;
   /** How many traits life may give to one person. */
   gainsMost: number;

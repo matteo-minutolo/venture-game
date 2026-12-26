@@ -35,9 +35,11 @@ I numeri con l'asterisco (*) sono provvisori: possono cambiare dopo la taratura.
 ### Il carattere
 
 - **Ognuno ha da due a quattro tratti**, mai due opposti. Ci sono 14 coppie, per esempio Prudente e Temerario.
-- **Un tratto fa una di queste due cose**: sposta le capacità, al massimo di mezza stella*, oppure cambia un comportamento. Per esempio quanto cresce un'azienda giovane, quanto resta una squadra, quanto si ottiene trattando un prezzo.
+- **Un tratto può spostare le capacità**, al massimo di mezza stella*, **cambiare un comportamento, o fare tutte e due le cose.** Per esempio quanto cresce un'azienda giovane, quanto resta una squadra, quanto si ottiene trattando un prezzo.
+- **Il tuo carattere apre scelte che altri non avrebbero.** Quando in un'azienda succede un imprevisto, a volte trovi una scelta in più, perché hai un certo tratto. Ne vedi al massimo una alla volta. Non è migliore delle altre: ha il suo prezzo e il suo rischio. Con tre o quattro tratti ne incontri circa una all'anno*, se guidi un'azienda.
 - **Gli altri non ti dicono tutto.** Di chi lavora con te scopri subito un tratto, poi uno in più ogni anno*. Di chi verrebbe a lavorare nella tua azienda, uno. Di chi ha almeno tre stelle e mezza* di fama il primo lo conoscono tutti. Quello che hai scoperto resta.
 - **Il carattere non tocca direttamente il prezzo di un'azienda.** Può cambiare come va, e il prezzo segue. E nessuno vota contro un suo interesse evidente solo per carattere.
+- **Il gioco dice quando il tuo carattere ha contato**, e solo allora: se senza quel tratto sarebbe andata allo stesso modo, non leggi niente. Una riga sola per volta, con il disegno del tratto. In *Carriera* trovi il riassunto dell'anno, al massimo tre cose.
 - **Il carattere può cambiare, ma di rado**: al massimo due volte in una vita*. Per ora succede in un solo modo: guidare per almeno un anno un'azienda che fallisce, quando non è più un'idea o ai primi passi. Diventi Temprato.
 
 ### I corsi
@@ -51,6 +53,7 @@ I numeri con l'asterisco (*) sono provvisori: possono cambiare dopo la taratura.
 | Coach personale (solo Guida) | 6 mesi | € 60.000 | 10 |
 | Scuola di settore | 4 mesi | € 8.000 | 15 |
 
+- **Prima di pagare leggi quanto insegnerebbe a te**: circa mezza stella o più, meno di mezza, o pochissimo. Più sei vicino al tuo limite, meno impari. Se il tuo carattere cambia la lezione, la pagina lo dice.
 - **Impari solo se finisci.** Se lasci prima, perdi soldi e lezione. Se ne segue uno alla volta.
 - **Lo stesso corso sulla stessa materia vale tutto la prima volta, metà la seconda, niente dopo.** Dai 60 anni* insegna la metà.
 - **Master e laurea serale possono spostare il tuo limite**, fino a 40 anni*. Usano uno dei tre miglioramenti* che si possono avere in una vita, e per cinque anni* non ne arrivano altri, nemmeno da un successo. La pagina lo dice prima.

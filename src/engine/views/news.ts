@@ -1,12 +1,13 @@
 /** What is told of the log: which details, and to whom. */
 import { isoFromDay } from '../calendar';
 import { holdersOf, isFounder } from '../captable';
+import { isOfPerson, readMarks } from '../marks';
+import type { Mark } from '../marks';
 import { personName, whoIs } from '../people';
 import { holdsPost } from '../roles';
 import { courseCounts } from '../teamViews';
-import { readSways } from '../sways';
 import type { Company, Id, Lean, News, NewsKind, World } from '../types';
-import type { LeanView, NewsView, PersonName, LifePerson, SwayView } from '../viewTypes';
+import type { LeanView, NewsView, PersonName, LifePerson, MarkView } from '../viewTypes';
 import { acquirerOf } from './common';
 
 /** News shown on the page of a company. */
@@ -160,12 +161,16 @@ export const leanViews = (w: World, leans: readonly Lean[]): LeanView[] => leans
   return named === undefined ? [] : [{ who: { id: who, name: named, isPerson: name !== null }, way, why }];
 });
 
+/** Marks as the pages read them: of the character of the player as they are, of what somebody thinks of them with their name. */
+export const markViews = (w: World, marks: readonly Mark[]): MarkView[] =>
+  marks.flatMap((mark): MarkView[] => (isOfPerson(mark) ? leanViews(w, [mark]).map((view) => ({ ...view, what: mark.what })) : [mark]));
+
 /** One entry, as the observer reads it; whether they do is for `newsView`. */
 export function newsItem(w: World, obs: Id, n: News): NewsView {
   const id = n.companyId;
   const company = id === null ? undefined : (w.companies[id] ?? w.tombstones[id]);
-  // Told to the player alone.
-  const sways = obs !== w.playerId ? [] : readSways(n).flatMap(({ what, ...lean }) => leanViews(w, [lean]).map((view): SwayView => ({ what, ...view })));
+  // About the player's own character, and what others think of them: nobody else reads of it.
+  const marks = obs === w.playerId ? markViews(w, readMarks(n)) : [];
   return {
     id: n.id,
     dateIso: isoFromDay(n.day),
@@ -181,7 +186,7 @@ export function newsItem(w: World, obs: Id, n: News): NewsView {
     data: newsDetails(w, obs, n),
     ...(OF_LIFE.includes(n.kind) && { about: n.personId === null ? null : lifePerson(w, n.personId) }),
     concernsPlayer: n.concernsPlayer,
-    ...(sways.length > 0 && { sways }),
+    ...(marks.length > 0 && { marks }),
   };
 }
 

@@ -298,13 +298,13 @@ describe('what traits do to abilities, in place of a gift nobody could see', () 
 describe('how much a lever moves', () => {
   const { levers } = pack.params.traits;
 
-  it('as the pack says, one way or the other, and never more than once', () => {
+  it('as the pack says, one way or the other, once for each trait that does', () => {
     const w = mkWorld(730);
     const of = (traits: string[], lever: Lever) => leverOf(w, mkPerson(w, { traits }).id, lever, null);
     expect(of(['temerario'], 'risk')).toBe(levers.risk);
     expect(of(['prudente'], 'risk')).toBe(-levers.risk);
     expect(of(['prudente'], 'greed')).toBe(0);
-    expect(of(['visionario', 'generoso'], 'costs')).toBe(levers.costs);
+    expect(of(['visionario', 'generoso'], 'costs')).toBe(2 * levers.costs);
     expect(of(['visionario', 'avido'], 'costs')).toBe(0);
   });
 

@@ -64,7 +64,7 @@ function familyOf(w: World, person: Person | Past): PersonView['family'] {
   const relatives = [...living.filter((other) => other.deathDay === null), ...Object.values(w.past).filter((other) => other.familyId === familyId)]
     .filter((other) => other.id !== person.id && realNameOf(w, other) !== 'whole')
     .map((other) => ({
-      id: other.id, name: `${other.firstName} ${other.lastName}`, tie: tieTo(other.id), ...(other.deathDay !== null && { isDead: true as const }),
+      id: other.id, name: `${other.firstName} ${other.lastName}`, sex: other.sex, tie: tieTo(other.id), ...(other.deathDay !== null && { isDead: true as const }),
     }));
   relatives.sort((a, b) => Number('isDead' in a) - Number('isDead' in b) || byItalian(a.name, b.name) || a.id - b.id);
   return { id: familyId, name, relatives };
@@ -92,9 +92,9 @@ function wealthOf(w: World, obs: Id, person: Person | Past): Pick<PersonView, 'w
 }
 
 /** In which order things of one day are told. */
-const IN_A_DAY: LifeKind[] = ['born', 'founded', 'bought', 'ceo', 'led', 'chair', 'director', 'exec', 'listed', 'fame', 'friend', 'rival', 'mentor', 'pupil', 'sold', 'soldOut', 'takenOver', 'bankrupt', 'closed', 'left', 'leftSeat', 'died'];
+const IN_A_DAY: LifeKind[] = ['born', 'founded', 'foundedLed', 'bought', 'ceo', 'led', 'chair', 'director', 'exec', 'listed', 'fame', 'friend', 'rival', 'mentor', 'pupil', 'sold', 'soldOut', 'takenOver', 'bankrupt', 'closed', 'left', 'leftSeat', 'studied', 'trait', 'died'];
 
-interface Fact { day: Day; kind: LifeKind; companyId?: Id; name?: string; n?: number; personId?: Id }
+interface Fact extends Pick<LifeLine, 'n' | 'post' | 'course' | 'trait'> { day: Day; kind: LifeKind; companyId?: Id; name?: string; personId?: Id }
 
 /** A time at the head of a company or among its executives; `to` is null while it lasts. */
 type Stretch = Pick<PastPost, 'companyId' | 'companyName' | 'kind' | 'area' | 'from'> & { to: Day | null };
@@ -150,7 +150,8 @@ function ofWork(w: World, person: Person | Past): Fact[] {
       || posts.some((other) => other.companyId === companyId && other.from <= to && (other.to === null || other.to > to));
     if (goesOn) return [came];
     const end = w.tombstones[companyId];
-    return [came, { day: to, kind: end?.fate === 'bankrupt' && end.endedDay === to ? 'bankrupt' : 'left', companyId, name }];
+    const hasFailed = end?.fate === 'bankrupt' && end.endedDay === to;
+    return [came, { day: to, companyId, name, ...(hasFailed ? { kind: 'bankrupt' } : { kind: 'left', post: kind === 'ceo' ? 'ceo' : 'cLevel' }) }];
   });
 }
 
@@ -171,7 +172,8 @@ function ofThePlayer(w: World, person: Person | Past): Fact[] {
   const { deeds = [] } = person;
   // Of a small company they never held only this keeps the name.
   const nameOf = (companyId: Id) => nameIn(w, companyId) ?? deeds.find(([, , id, name]) => id === companyId && name !== undefined)?.[3];
-  const facts: Fact[] = Object.values(founded).map((company) => ({ day: company.day, kind: 'founded', companyId: company.id, name: nameOf(company.id) }));
+  const facts: Fact[] = Object.values(founded).map(({ id: companyId, day, lead }) =>
+    ({ day, kind: lead === undefined ? 'foundedLed' : 'founded', companyId, name: nameOf(companyId) }));
   const bought = new Set<Id>(facts.map(({ companyId }) => companyId!));
   const sold = new Set<Id>();
   /** The area is null where only the day was written. */
@@ -188,9 +190,11 @@ function ofThePlayer(w: World, person: Person | Past): Fact[] {
     facts.push({ day, kind: 'exec', companyId, name });
     hirings.push({ day, companyId, area });
   }
+  for (const { day, courseId, ability, sectorId } of 'studied' in person ? person.studied ?? [] : []) facts.push({ day, kind: 'studied', course: { courseId, ability, sectorId } });
   for (const { day, kind, companyId, personId, data, concernsPlayer } of w.news) {
     // As with the rest, that it is over later does not take it back.
     if (kind === 'tieChanged' && data.how === 'made' && personId !== null) facts.push({ day, kind: data.tie as Tie, personId, name: personName(w, personId) ?? undefined });
+    if (kind === 'traitGained' && personId === id) facts.push({ day, kind: 'trait', trait: String(data.trait) });
     if (!concernsPlayer || companyId === null) continue;
     const tell = (told: LifeKind, on = day) =>
       facts.push({ day: on, kind: told, companyId, name: nameOf(companyId) ?? (typeof data.name === 'string' ? data.name : undefined) });
@@ -228,7 +232,11 @@ function ofThePlayer(w: World, person: Person | Past): Fact[] {
       if (others.length === hirings.length) continue;
       hirings = others;
     }
-    if (kind === 'postLost') tell(ENDED_WITH[data.why as LostWhy] ?? (data.kind === 'director' || data.kind === 'chair' ? 'leftSeat' : 'left'));
+    if (kind === 'postLost') {
+      tell(ENDED_WITH[data.why as LostWhy] ?? (data.kind === 'director' || data.kind === 'chair' ? 'leftSeat' : 'left'));
+      const told = facts.at(-1)!;
+      if (told.kind === 'left' && (data.kind === 'ceo' || data.kind === 'cLevel')) told.post = data.kind;
+    }
   }
   // Whatever they sold of a company that ended in that year, they sold before.
   for (const sale of facts) {
@@ -262,9 +270,10 @@ function lifeOf(w: World, obs: Id, person: Person | Past): LifeLine[] {
       return (from === null || day >= from) && !seen.has(key) && seen.add(key);
     })
     .sort((a, b) => a.day - b.day || IN_A_DAY.indexOf(a.kind) - IN_A_DAY.indexOf(b.kind) || (a.companyId ?? 0) - (b.companyId ?? 0))
-    .map(({ day, kind, companyId = null, name = null, n, personId }) => ({
+    .map(({ day, kind, companyId = null, name = null, n, post, course, trait, personId }) => ({
       year: ymd(day).y, kind,
       companyId: companyId !== null && (w.companies[companyId] !== undefined || w.tombstones[companyId] !== undefined) ? companyId : null,
-      name, ...(n !== undefined && { n }), ...(personId !== undefined && whoIs(w, personId) !== null && { personId }),
+      name, ...(n !== undefined && { n }), ...(post !== undefined && { post }), ...(course !== undefined && { course }), ...(trait !== undefined && { trait }),
+      ...(personId !== undefined && whoIs(w, personId) !== null && { personId }),
     }));
 }

@@ -5,6 +5,7 @@
  * everybody knows of the sector), and is worked out by the rules of the game.
  */
 import { averageAbility } from './abilities';
+import { growthPush, productPush, withTeam } from './atWork';
 import { nextQuarterStart, quarterStart } from './calendar';
 import { boundUntil, isNoted } from './careers';
 import { sectorPush } from './cycles';
@@ -20,6 +21,7 @@ import { EXEC_AREAS } from './pay';
 import { focusOf, holdsPost, rolesOf, seatOf } from './roles';
 import { proRataOf } from './rounds';
 import { hasSettledSince, openCardOf } from './setbacks';
+import { foretelling } from './traits';
 import { WORLD } from './types';
 import type { Ability, Cents, Company, Day, ExecArea, Id, RoleKind, Round, TradingBlock, World } from './types';
 import { companyOf } from './util';
@@ -68,23 +70,24 @@ export function workSeen(w: World, observerId: Id, personId: Id, ability: Abilit
   return worth(middle(abilityStars(w, observerId, personId, ability))) * focusOf(w, personId);
 }
 
-/** How well the company is led, or one of its areas, as the observer can tell: `leadSkill` and `areaSkill` on what is seen. */
+/** How well the company is led, or one of its areas, as the observer can tell: `leadSkill` and `areaSkill` on what is seen, and on what they know of who leads it. */
 export function skillSeen(w: World, observerId: Id, c: Company, area: Ability): number {
   if (area === 'lead') return workSeen(w, observerId, c.ceoId, area);
   const exec = c.execs[area];
-  if (exec !== null) return workSeen(w, observerId, exec.personId, area);
-  return w.pack.params.team.vacantEffect * workSeen(w, observerId, c.ceoId, area);
+  const work = exec !== null ? workSeen(w, observerId, exec.personId, area) : w.pack.params.team.vacantEffect * workSeen(w, observerId, c.ceoId, area);
+  return foretelling(observerId, () => withTeam(w, c, area, work));
 }
 
 function seenBy(w: World, obs: Id, c: Company): Seen {
   const { chairFameWeight } = w.pack.params.team.effects;
   const areas = Object.fromEntries(EXEC_AREAS.map((area) => [area, skillSeen(w, obs, c, area)])) as Record<ExecArea, number>;
+  areas.product += foretelling(obs, () => productPush(w, c));
   // Fame is public by half stars, not to the last decimal.
   const known = (personId: Id) => worth(fameStars(fameOf(w, personId)));
   const chair = c.board?.chairId ?? c.ceoId;
   return {
     quality: worth(middle(stars(w, obs, c, 'quality'))),
-    lead: skillSeen(w, obs, c, 'lead'),
+    lead: skillSeen(w, obs, c, 'lead') + foretelling(obs, () => growthPush(w, c)),
     fame: (1 - chairFameWeight) * known(c.ceoId) + chairFameWeight * known(chair),
     areas,
   };

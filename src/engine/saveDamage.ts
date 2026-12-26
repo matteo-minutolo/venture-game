@@ -10,6 +10,7 @@ import { THRESHOLDS } from './governance';
 import { identityProblems } from './identities';
 import { REST_DAYS } from './jobs';
 import { MOST_OF_PLAYER, PARTS } from './deeds';
+import { TRAIT_WHATS } from './marks';
 import { ABILITIES, DEED_KINDS, FAMILY_KINDS, NOTE_KINDS, SCHOOL_LEVELS, TIES } from './types';
 import type { DeedKind, LeaveHow, Motion, RefusalWhy, RoleKind, RoundOver, VoidWhy, World } from './types';
 
@@ -291,8 +292,9 @@ function motionDamage(
   problems: string[],
   numbers: (what: string, record: unknown, fields: string[]) => void,
 ): void {
-  const { body, deferredOnce, backers, votes, status, kind, payload, voidWhy, asked, playerKnows, playerSaw, leans } = motion;
+  const { body, deferredOnce, backers, votes, status, kind, payload, voidWhy, asked, playerKnows, playerSaw, swayed, leans } = motion;
   if (leans !== undefined && !(Array.isArray(leans) && leans.length > 0 && leans.every(isLean))) problems.push(`${what}.leans: not who was inclined, and which way`);
+  if (swayed !== undefined && !(isRecord(swayed) && Object.values(swayed).every((n) => Number.isSafeInteger(n)))) problems.push(`${what}.swayed: not votes by trait`);
   if (playerKnows !== undefined && playerKnows !== true) problems.push(`${what}.playerKnows: not true`);
   if (playerSaw !== undefined && playerSaw !== true) problems.push(`${what}.playerSaw: not true`);
   if (asked !== undefined) {
@@ -453,6 +455,24 @@ function bondDamage(w: World, problems: string[]): void {
   const most = w.pack.params.creation.traits[1] + w.pack.params.traits.gainsMost;
   for (const [key, n] of Object.entries(isRecord(knownTraits) ? knownTraits : {})) {
     if (!Number.isSafeInteger(n) || (n as number) < 1 || (n as number) > most) problems.push(`player.knownTraits.${key}: not a number of traits`);
+  }
+  const { traitYears }: { traitYears?: unknown } = w.player;
+  if (traitYears === undefined) return;
+  if (!Array.isArray(traitYears) || traitYears.length === 0 || traitYears.length > 2) problems.push('player.traitYears: not one or two years');
+  else traitYears.forEach((entry: unknown, i) => traitYearDamage(w, `player.traitYears.${i}`, entry, problems));
+}
+
+/** What the traits of the player have moved in a year: how much, above zero, by `trait.what.way`. */
+function traitYearDamage(w: World, what: string, entry: unknown, problems: string[]): void {
+  const { year, personId, sums } = isRecord(entry) ? entry : {};
+  if (!Number.isSafeInteger(year) || (year as number) > ymd(w.day).y) problems.push(`${what}.year: not a year up to this one`);
+  if (!Number.isSafeInteger(personId)) problems.push(`${what}.personId: not a person`);
+  if (!isRecord(sums)) problems.push(`${what}.sums: not a record`);
+  for (const [key, amount] of Object.entries(isRecord(sums) ? sums : {})) {
+    const [trait, moved, way, ...more] = key.split('.');
+    const isKnown = w.pack.traits.some(({ id }) => id === trait) && (TRAIT_WHATS as readonly unknown[]).concat('setbackCents').includes(moved)
+      && (way === 'helped' || way === 'hurt') && more.length === 0;
+    if (!isKnown || !Number.isSafeInteger(amount) || (amount as number) <= 0) problems.push(`${what}.sums.${key}: not what a trait has moved`);
   }
 }
 

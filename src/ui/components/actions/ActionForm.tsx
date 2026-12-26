@@ -22,8 +22,10 @@ export interface ActionProps {
 }
 
 /** An operation under way here: the latest, with a link to the list of the others so that the form stays in view. */
-export function Pending({ text, fresh, others, tab, proposal, isHeld = false, onDone }: {
+export function Pending({ text, more, fresh, others, tab, proposal, isHeld = false, onDone }: {
   text: string;
+  /** Under it. */
+  more?: ReactNode;
   fresh: string | null;
   others: number;
   /** Where the others are listed. */
@@ -38,6 +40,7 @@ export function Pending({ text, fresh, others, tab, proposal, isHeld = false, on
   return (
     <div className={fresh === null ? 'pending-item' : 'pending-item fresh'}>
       <p role={fresh === null ? undefined : 'status'}>{fresh ?? text}</p>
+      {more}
       <div>
         <ProposalButton label={it.common.withdraw} className="plain" disabled={isHeld} proposal={proposal} onDone={onDone} />
         {others > 0 && (

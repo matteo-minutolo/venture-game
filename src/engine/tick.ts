@@ -9,7 +9,7 @@ import { companiesOf } from './captable';
 import { stepFameYear } from './fame';
 import { stepCompanyMonth } from './financials';
 import { splitGrown, stepFoundingDay } from './founding';
-import { closingHolds, isBoardVoting, namesFormerCeo, refreshAttention, sideOf, stepMotionsDay, voidMotion } from './governance';
+import { awaitAgain, closingHolds, isBoardVoting, namesFormerCeo, refreshAttention, sideOf, stepMotionsDay, voidMotion } from './governance';
 import { stepFundsYear } from './investors';
 import {
   dividendDue, endCompany, maybeProposeDividend, payDividend, stepDistressMonth, stepFoundingMonth,
@@ -23,7 +23,8 @@ import { noteAsked, noteOver } from './mandate';
 import { stepBoardsQuarter, voteOfAnyone } from './meetings';
 import { tidyMemory, rememberThoseWhoDied } from './memory';
 import { putOffer, settleOffer, stepAcquisitionsMonth } from './mna';
-import { leanOf, swaysIn } from './sways';
+import { leanOf, MOST_LEANS } from './sways';
+import { movedBy, noted, written } from './marks';
 import { addNews } from './news';
 import { cancelPendingOn } from './pending';
 import { settleDeath, stepPeopleYear, stepSpendingYear } from './people';
@@ -152,13 +153,13 @@ function applyMotion(w: World, m: Motion, later: Motion[]): boolean {
       break;
     }
     case 'appointIndependent':
-      if (isBoardVoting(w, company)) hold(company, m);
+      if (isBoardVoting(w, company)) hold(w, company, m);
       // The seat may have gone meanwhile, or the person can no longer take it.
       else if (!seatIndependent(w, company, m.payload.personId!)) voidMotion(w, m, 'candidateGone');
       else noteChange(w, m, company, m.payload.personId!, 'comes');
       break;
     case 'revokeIndependent':
-      if (isBoardVoting(w, company)) hold(company, m);
+      if (isBoardVoting(w, company)) hold(w, company, m);
       // Whoever has left the board since was removed by nobody.
       else if (!removeIndependent(w, company, m.payload.personId!)) voidMotion(w, m, 'candidateGone');
       else noteChange(w, m, company, m.payload.personId!, 'goes');
@@ -174,8 +175,8 @@ function applyMotion(w: World, m: Motion, later: Motion[]): boolean {
  * among those awaiting an outcome, passed and not yet carried out, and comes up again
  * each day until the board has stopped voting.
  */
-function hold(company: Company, m: Motion): void {
-  m.reported = false;
+function hold(w: World, company: Company, m: Motion): void {
+  awaitAgain(w, m);
   insertAscending(company.pendingMotionIds, m.id);
 }
 
@@ -217,15 +218,20 @@ function applyMotions(w: World, resolved: Motion[]): void {
   });
 }
 
-/** How whoever is run by the game votes; on what the player asks for, or on them, it is noted if it comes from what the voter thinks of them. */
-function voteAndLean(w: World, m: Motion, voterId: Id): 'yes' | 'no' | null {
+/**
+ * How whoever is run by the game votes; on what the player asks for, or on them, it is noted if some trait of theirs has made them vote so, or what the voter
+ * thinks of them.
+ */
+function voteAndSway(w: World, m: Motion, voterId: Id): 'yes' | 'no' | null {
   const vote = voteOfAnyone(w, m, voterId);
   const c = w.companies[m.companyId];
   const side = vote === null || c === undefined ? 0 : sideOf(w, c, m);
   if (side === 0) return vote;
+  const saysYes = () => (voteOfAnyone(w, m, voterId) === 'yes' ? 1 : 0);
+  if (m.proposerId === w.playerId) for (const { trait, by } of movedBy(w, saysYes)) (m.swayed ??= {})[trait] = (m.swayed[trait] ?? 0) + by;
   const who = m.body === 'board' ? seatOf(c!, voterId)?.holderId ?? voterId : voterId;
   if (m.leans?.some((lean) => lean.who === who)) return vote;
-  const lean = leanOf(w, who, () => (voteOfAnyone(w, m, voterId) === 'yes' ? side : 0));
+  const lean = leanOf(w, who, () => side * saysYes());
   if (lean !== null) (m.leans ??= []).push(lean);
   return vote;
 }
@@ -242,8 +248,9 @@ function reportMotion(w: World, m: Motion): News | null {
   const sits = (company.board?.seats ?? []).some((seat) => seat.personId === player || seat.holderId === player);
   if (!holds && !sits) return null;
   // How each director has voted is for who sits with them.
-  const sways = m.body === 'board' && !sits ? [] : (m.leans ?? []).map((lean) => ({ what: 'vote' as const, ...lean }));
-  const data = { motionId: m.id, motion: m.kind, outcome: m.status, body: m.body, ...swaysIn(sways) };
+  const leans = m.body === 'board' && !sits ? [] : (m.leans ?? []).slice(-MOST_LEANS).map((lean) => ({ what: 'vote' as const, ...lean }));
+  const marks = noted(w, 'vote', Object.entries(m.swayed ?? {}).map(([trait, by]) => ({ trait, by })));
+  const data = { motionId: m.id, motion: m.kind, outcome: m.status, body: m.body, ...written([...marks, ...leans]) };
   addNews(w, { kind: 'motionResolved', companyId: m.companyId, personId: null, data }, true);
   return w.news[w.news.length - 1]!;
 }
@@ -272,7 +279,7 @@ function stepDay(w: World, boards: Set<Id>): void {
   stepPricesDay(w);
   // Before anybody leaves a post today, and after the prices: what people learn moves none.
   if (isYearStart(w.day)) stepExperienceYear(w);
-  const resolved = stepMotionsDay(w, (m, voterId) => voteAndLean(w, m, voterId), boards);
+  const resolved = stepMotionsDay(w, (m, voterId) => voteAndSway(w, m, voterId), boards);
   // Before any outcome, which may leave the player without shares.
   const told: [Motion, News][] = [];
   for (const motion of resolved) {

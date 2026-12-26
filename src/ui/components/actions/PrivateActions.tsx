@@ -9,6 +9,7 @@ import { saleFigures, valuePerShare } from '../../deals';
 import { AmountInput } from '../AmountInput';
 import type { Proposal } from '../ConfirmDialog';
 import { EstimateText } from '../EstimateText';
+import { TraitSaid } from '../person/TraitSaid';
 import { costFacts, dividendFact, gainFacts, lockedText } from '../SaleFacts';
 import { ActionForm, Pending, rateText } from './ActionForm';
 import type { ActionProps } from './ActionForm';
@@ -116,6 +117,7 @@ export function OfferAction({ view, row, position, rules, fresh, onDone }: Actio
           key={latest.id}
           text={latestText}
           fresh={fresh && fill(t.justStarted, { text: latestText })}
+          more={<TraitSaid marks={latest.marks} which={latest.id} />}
           others={offers.length - 1}
           tab="offers"
           proposal={withdrawOffer(latest, cash)}

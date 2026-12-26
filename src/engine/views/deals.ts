@@ -1,11 +1,13 @@
 /** What the player has going on: offers, bids, shares for sale, and every open round. */
 import { isoFromDay } from '../calendar';
 import { estimate } from '../knowledge';
+import { marksOfBid } from '../marks';
 import { sharesForSale } from '../pending';
 import type { Bid, Id, PlayerState, World } from '../types';
 import { companyOf } from '../util';
 import type { BidView, DealsView } from '../viewTypes';
 import { heldFor, holderOf, listingView, offerView, roundView, stateOf } from './common';
+import { markViews } from './news';
 
 function bidView(w: World, obs: Id, state: PlayerState, b: Bid): BidView {
   const company = companyOf(w, b.companyId);
@@ -16,6 +18,7 @@ function bidView(w: World, obs: Id, state: PlayerState, b: Bid): BidView {
   const held = company.shares[obs] ?? 0;
   const holding = heldFor(w, obs, state, company.id);
   const buyer = holderOf(w, b.buyerId);
+  const marks = markViews(w, marksOfBid(w, b.id));
   return {
     id: b.id,
     companyId: b.companyId,
@@ -35,6 +38,7 @@ function bidView(w: World, obs: Id, state: PlayerState, b: Bid): BidView {
     verdict: price < perShare.low ? 'below' : price > perShare.high ? 'above' : 'within',
     expiresIso: isoFromDay(b.expiresDay),
     daysLeft: Math.max(0, b.expiresDay - w.day),
+    ...(marks.length > 0 && { marks }),
   };
 }
 

@@ -24,7 +24,7 @@ import { salaryFor } from './pay';
 import { openProposal, proposalBlock, recentRejections } from './proposals';
 import type { RecentRejections } from './proposals';
 import { hasDirectors, seatOf } from './roles';
-import { mayChangeCourse, wantedCourse } from './team';
+import { mayChangeCourse, timesUsual, wantedCourse } from './team';
 import { leverOf } from './traits';
 import { COURSES, PUBLIC, WORLD } from './types';
 import type { Company, Id, Motion, MotionKind, World } from './types';
@@ -179,7 +179,7 @@ function kindsPending(w: World, c: Company): Set<MotionKind> {
 function ceoIsFailing(w: World, c: Company): boolean {
   const eyes = c.board?.chairId ?? WORLD;
   // A Chair who finds it hard to send people away gives them longer, one who does not less.
-  if (w.persons[c.ceoId] === undefined || w.day - c.ceoSinceDay < CEO_TRIAL_DAYS * (1 + leverOf(w, eyes, 'loyalty', c.id))) return false;
+  if (w.persons[c.ceoId] === undefined || w.day - c.ceoSinceDay < CEO_TRIAL_DAYS * timesUsual(1 + leverOf(w, eyes, 'loyalty', c.id))) return false;
   if (mid(abilityStars(w, eyes, c.ceoId, 'lead')) >= w.pack.params.team.board.poorCeoStars) return false;
   return isInTrouble(w, c);
 }

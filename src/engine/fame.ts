@@ -7,6 +7,8 @@
 import { abilityOf } from './abilities';
 import { hash01 } from './rng';
 import { richestPersons } from './rankings';
+import { inStars, movedBy, noted } from './marks';
+import type { TraitMark } from './marks';
 import { leverOf } from './traits';
 import { ABILITIES } from './types';
 import type { Company, Id, World } from './types';
@@ -68,11 +70,15 @@ export function fameChange(w: World, personId: Id, delta: number): number {
 
 const moved = (w: World, fame: number, delta: number) => (delta > 0 ? gained(w, fame, delta) : Math.max(0, fame + delta));
 
-/** Changes the fame of a living person by something that has happened to them. */
-export function bumpFame(w: World, personId: Id, delta: number): void {
+/** Changes the fame of a living person by something that has happened to them; of the player, says which of their traits have made more or less of it. */
+export function bumpFame(w: World, personId: Id, delta: number): TraitMark[] {
   const person = w.persons[personId];
-  if (person === undefined || person.deathDay !== null) return;
-  person.repIndustry = moved(w, person.repIndustry, delta * (1 + leverOf(w, personId, delta > 0 ? 'fameUp' : 'fameDown', null)));
+  if (person === undefined || person.deathDay !== null) return [];
+  const before = person.repIndustry;
+  const after = () => moved(w, before, delta * (1 + leverOf(w, personId, delta > 0 ? 'fameUp' : 'fameDown', null)));
+  const marks = personId === w.playerId ? noted(w, 'fame', movedBy(w, () => inStars(after()))) : [];
+  person.repIndustry = after();
+  return marks;
 }
 
 /** Lead fame of a company, 0..1: mostly its CEO's, partly its Chair's (the CEO again without a Chair). */
@@ -88,21 +94,22 @@ export type FameEvent = 'ipo' | 'soldWell' | 'bankrupt' | 'liquidated';
 /**
  * What happens to a company is the doing of those at its top: all of it the CEO's,
  * part of it the Chair's and each executive's. Whoever holds two of those posts
- * counts once, for the higher one.
+ * counts once, for the higher one. Of the player it says which of their traits have told on it.
  */
-export function onCompanyEvent(w: World, c: Company, event: FameEvent): void {
+export function onCompanyEvent(w: World, c: Company, event: FameEvent): TraitMark[] {
   const { events, chairShare, execShare } = w.pack.params.fame;
   const change = events[event];
   const counted = [c.ceoId];
-  bumpFame(w, c.ceoId, change);
+  const marks = bumpFame(w, c.ceoId, change);
   const also = (personId: Id, share: number): void => {
     if (counted.includes(personId)) return;
     counted.push(personId);
-    bumpFame(w, personId, share * change);
+    marks.push(...bumpFame(w, personId, share * change));
   };
   const chairId = c.board?.chairId ?? null;
   if (chairId !== null) also(chairId, chairShare);
   for (const exec of Object.values(c.execs)) if (exec !== null) also(exec.personId, execShare);
+  return marks;
 }
 
 /** What a year at the head of the company brings its CEO, once they have led it for a year. */

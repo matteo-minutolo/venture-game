@@ -28,3 +28,22 @@ export function useTraitsReach(): RulesView['traits'] | null {
 
 /** Whether people keep in mind what the player does: not in a game begun before characters, until they have chosen one (R160). */
 export const useRelationsCount = (): boolean => useSimQuery<CharacterView | null>('character').answer?.value?.choose === null;
+const askedWho = new WeakSet<SimClient>();
+
+async function askWho(client: SimClient): Promise<void> {
+  if (askedWho.has(client)) return;
+  askedWho.add(client);
+  const me = await client.query<CharacterView | null | undefined>('character').catch(() => null);
+  if (me && useStore.getState().client === client) useStore.setState({ mySex: me.sex });
+  else askedWho.delete(client);
+}
+
+/** Of the player, for the words that change with it: asked for once in each game, by the first that says any. Null until it is known. */
+export function useMySex(): 'm' | 'f' | null {
+  const client = useStore((s) => s.client);
+  const sex = useStore((s) => s.mySex);
+  useEffect(() => {
+    if (client !== null && sex === null) void askWho(client);
+  }, [client, sex]);
+  return sex;
+}

@@ -14,7 +14,8 @@ import { hash01 } from '../../src/engine/rng';
 import { openRound } from '../../src/engine/rounds';
 import { damageIn } from '../../src/engine/saveDamage';
 import { deserialize, serialize } from '../../src/engine/save';
-import { leanOf, readSways } from '../../src/engine/sways';
+import { readMarks } from '../../src/engine/marks';
+import { leanOf } from '../../src/engine/sways';
 import { appeal, appointCeo, candidatesFor, hireExec, stepTeamMonth } from '../../src/engine/team';
 import { advanceDays } from '../../src/engine/tick';
 import { WORLD } from '../../src/engine/types';
@@ -116,9 +117,9 @@ describe('a vote', () => {
       const mark = { who: { id: holder }, way: 'helped', why: 'opinion' };
       expect(motionView(w, me, m).leans).toMatchObject([mark]);
       const [told] = newsView(w, me, 0, 10, true, ['motionResolved']).rows;
-      expect(told!.sways).toMatchObject([{ what: 'vote', ...mark }]);
-      expect(told!.data).not.toHaveProperty('sways');
-      expect(newsView(w, WORLD, 0, 10, false, ['motionResolved']).rows.every((row) => row.sways === undefined)).toBe(true);
+      expect(told!.marks).toMatchObject([{ what: 'vote', ...mark }]);
+      expect(told!.data).not.toHaveProperty('marks');
+      expect(newsView(w, WORLD, 0, 10, false, ['motionResolved']).rows.every((row) => row.marks === undefined)).toBe(true);
       expect(deserialize(serialize(w)).motions[m.id]).toEqual(m);
       m.leans![0]!.why = 'x' as never;
       expect(damageIn(w).join()).toContain('.leans');
@@ -186,7 +187,7 @@ describe('a price', () => {
         Object.values(w.player!.offers)[0]!.decidesDay = w.day;
         stepPlayerDay(w);
         const entry = w.news.at(-1)!;
-        if (c.shares[me] !== undefined) return { part, sways: readSways(entry) };
+        if (c.shares[me] !== undefined) return { part, marks: readMarks(entry) };
       }
     };
     const [fond, hostile, none] = three(asked);
@@ -194,8 +195,8 @@ describe('a price', () => {
     expect(none.part - 1).toBeLessThan(max);
     expect((fond.part - 1) / (none.part - 1)).toBeCloseTo(1 - 0.5 * 0.7, 1);
     expect((hostile.part - 1) / (none.part - 1)).toBeCloseTo(1 + 0.5 * 0.7, 1);
-    expect(fond.sways).toMatchObject([{ what: 'price', way: 'helped', why: 'opinion' }]);
-    expect([none.sways, hostile.sways]).toEqual([[], []]);
+    expect(fond.marks).toMatchObject([{ what: 'price', way: 'helped', why: 'opinion' }]);
+    expect([none.marks, hostile.marks]).toEqual([[], []]);
   });
 });
 
@@ -232,7 +233,7 @@ describe('who works for the player', () => {
       const { w, me, c, id } = led(100, 0.5, [], reach);
       if (!candidatesFor(w, c, 'finance', me).includes(id)) continue;
       hireExec(w, c, 'finance', id, false);
-      came += readSways([...w.news].reverse().find(({ kind }) => kind === 'execHired')!).length;
+      came += readMarks([...w.news].reverse().find(({ kind }) => kind === 'execHired')!).length;
     }
     expect(came).toBeGreaterThan(3);
     expect(came).toBeLessThan(8);
@@ -251,10 +252,10 @@ describe('who works for the player', () => {
       const left = w.news.find(({ kind, personId }) => kind === 'execLeft' && personId === who);
       if (left === undefined) continue;
       went += 1;
-      const [sway] = readSways(left);
+      const [sway] = readMarks(left);
       if (sway !== undefined) {
         noted += 1;
-        expect(sway).toEqual({ what: 'goes', who, way: 'hurt', why: 'opinion' });
+        expect(sway).toEqual({ what: 'team', who, way: 'hurt', why: 'opinion' });
       }
     }
     // About one in seven of those who go: a quarter more by the most that anybody can be against the player.
@@ -289,10 +290,10 @@ it('an answer to who asks for a post leans on what who leads the company thinks 
       stepJobsDay(w);
       const entry = [...w.news].reverse().find(({ kind }) => kind === 'applicationAnswered')!;
       yes += entry.data.outcome === 'accepted' ? 1 : 0;
-      const [sway] = readSways(entry);
+      const [sway] = readMarks(entry);
       if (sway === undefined) continue;
       told += 1;
-      expect(sway).toEqual({ what: 'answer', who: boss, way: entry.data.outcome === 'accepted' ? 'helped' : 'hurt', why: 'opinion' });
+      expect(sway).toEqual({ what: 'post', who: boss, way: entry.data.outcome === 'accepted' ? 'helped' : 'hurt', why: 'opinion' });
     }
     return { yes, told };
   };

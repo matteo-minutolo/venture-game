@@ -16,16 +16,28 @@ const DISLIKED = 'Nelle aziende che guidi la squadra resta un po’ meno, e gli 
 const mine: Record<TraitId, Mine> = {
   visionario: { good: 'Le aziende giovani che guidi crescono più in fretta.', bad: 'Le aziende che guidi spendono di più.' },
   metodico: { good: 'Le aziende che guidi spendono meno.', bad: 'Le aziende giovani che guidi crescono più piano.' },
-  prudente: { good: 'Sei più forte in Finanza.', bad: 'Sei più debole in Commerciale.' },
-  temerario: { good: 'Sei più forte in Commerciale.', bad: 'Sei più debole in Finanza.' },
+  prudente: {
+    good: 'Quando un imprevisto va male perdi meno, e sei più forte in Finanza.', bad: 'Quando un imprevisto va bene guadagni meno, e sei più debole in Commerciale.',
+    old: { good: 'Quando un imprevisto va male perdi meno.', bad: 'Quando un imprevisto va bene guadagni meno.' },
+  },
+  temerario: {
+    good: 'Quando un imprevisto va bene guadagni di più, e sei più forte in Commerciale.', bad: 'Quando un imprevisto va male perdi di più, e sei più debole in Finanza.',
+    old: { good: 'Quando un imprevisto va bene guadagni di più.', bad: 'Quando un imprevisto va male perdi di più.' },
+  },
   carismatico: { good: 'La tua fama cresce più in fretta.', bad: 'I tuoi insuccessi fanno rumore, e la fama ne risente di più.' },
   schivo: { good: 'I tuoi insuccessi pesano poco sulla fama.', bad: 'La tua fama cresce più piano.' },
   studioso: { good: 'Impari più in fretta.', bad: 'Quando tratti un prezzo, ottieni di meno.' },
   istintivo: { good: 'Quando tratti un prezzo, ottieni di più.', bad: 'Impari più piano.' },
   leale: { good: STAY, bad: 'Sei più debole in Commerciale.', old: { bad: 'Ti pesa mandare via chi non rende.' } },
   spregiudicato: { good: 'Sei più forte in Commerciale.', bad: GO, old: { good: 'Non ti pesa mandare via chi non rende.' } },
-  paziente: { good: 'Sei più forte in Operazioni.', bad: 'Sei più debole in Prodotto.' },
-  impaziente: { good: 'Sei più forte in Prodotto.', bad: 'Sei più debole in Operazioni.' },
+  paziente: {
+    good: 'Quando tratti un prezzo ottieni un po’ di più, e sei più forte in Operazioni.', bad: 'Aspetti di più le risposte e ricevi meno offerte per le tue azioni, e sei più debole in Prodotto.',
+    old: { good: 'Quando tratti un prezzo ottieni un po’ di più.', bad: 'Aspetti di più le risposte e ricevi meno offerte per le tue azioni.' },
+  },
+  impaziente: {
+    good: 'Hai risposte più in fretta e ricevi più offerte per le tue azioni, e sei più forte in Prodotto.', bad: 'Quando tratti un prezzo ottieni un po’ di meno, e sei più debole in Operazioni.',
+    old: { good: 'Hai risposte più in fretta e ricevi più offerte per le tue azioni.', bad: 'Quando tratti un prezzo ottieni un po’ di meno.' },
+  },
   generoso: { good: LIKED, bad: 'Le aziende che guidi spendono di più.' },
   avido: { good: 'Le aziende che guidi spendono meno.', bad: DISLIKED },
   diplomatico: {

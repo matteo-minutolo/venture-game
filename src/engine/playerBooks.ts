@@ -248,11 +248,11 @@ function reportDividend(w: World, companyId: Id, gross: Cents, tax: Cents): void
 export const maySellTo = (w: World, c: Company, buyerId: Id): boolean =>
   !isByIdea(w, c) || !isInOwnHands(w, w.playerId!, buyerId);
 
-/** Moves private shares of the player to a buyer who has the cash, and to whom they may sell (`maySellTo`). */
 /** The part of what is left to agree on in a deal that goes to the player: by how well they bargain, and by how long they are ready to wait. */
 export const dealsOf = (w: World, playerId: Id, companyId: Id): number =>
   leverOf(w, playerId, 'bargain', companyId, true) + leverOf(w, playerId, 'patience', companyId, true);
 
+/** Moves private shares of the player to a buyer who has the cash, and to whom they may sell (`maySellTo`). */
 export function sellPrivate(
   w: World,
   companyId: Id,

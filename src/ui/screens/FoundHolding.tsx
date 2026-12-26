@@ -138,7 +138,7 @@ function LookStep({ terms, draft, over, rate }: { terms: HoldingTermsView; draft
           <Fact label={t.capitalIn}><span className="num">{fmtExactMoney(draft.capital ?? 0)}</span></Fact>
           <Fact label={t.each}><span className="num">{fmtExactMoney(terms.costY + terms.perCompanyY * inside.length)}</span></Fact>
           <Fact label={t.tax}><strong className="gain">{t.noTax}</strong></Fact>
-          {later >= 100 && <Fact label={t.later}><span className="num">{fill(groupPage.about, { amount: fmtMoney(Math.round(later)) })}</span></Fact>}
+          {later >= 100 && <Fact label={t.later}><span className="num">{fill(groupPage.about, { amount: aboutMoney(Math.round(later)) })}</span></Fact>}
         </dl>
         {later >= 100 && <p className="quiet">{t.laterHelp}</p>}
       </section>

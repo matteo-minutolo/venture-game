@@ -867,7 +867,6 @@ dd .rule-stuck,
 }
 
 .where {
-  max-width: 420px;
   margin-bottom: 14px;
 }
 
@@ -1135,9 +1134,9 @@ dd .rule-stuck,
   padding: 2px 0;
 }
 
-.where select {
+.choice.where select {
   flex: none;
-  width: 190px;
+  width: 200px;
 }
 
 .first-words h3 {

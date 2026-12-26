@@ -1638,7 +1638,7 @@ export interface HoldingView {
   buyout: { by: HolderRef; to: HolderRef; pricePerShare: Cents; untilIso: string; mine: 'asked' | 'answers' | null; /** How many each has. */ sharesBy: number; sharesTo: number } | null;
   /** On what terms they may put more money of their own in it; null for who has none of it. */
   addMoney: AddMoneyTerms | null;
-  /** The holdings that have a part of it; and those with which it may be made one: not itself, nor any that is above it. */
+  /** The holdings that have a part of it; and those with which it may be made one: not itself, nor any that is above it or under it. */
   over: { holdingId: Id; name: string }[];
   mergeWith: { holdingId: Id; name: string }[];
   /** What going public would do: the part of it that would go to the market, what part of its money would be the player's before and after, and whether they would still decide. Null if it is listed. */

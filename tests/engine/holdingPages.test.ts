@@ -137,12 +137,12 @@ describe('what is said beforehand', () => {
     expect([saleRate(w, top, ids[0]!), taxNow(ids[0]!).why]).toEqual([0.012, 'lasting']);
   });
 
-  it('of uniting two never names one that is above, and names the one above for dissolving', () => {
+  it('of uniting two never names one that is above or under it, and names the one above for dissolving', () => {
     const { w, me, ids, found } = start(), top = found('Bruni Holding', ids), sub = found('Bruni Tecnica', [], top), other = found('Bruni Casa', []);
     const page = (id: Id) => companyView(w, me, id).holding!;
     expect(page(sub).mergeWith.map(({ holdingId }) => holdingId)).toEqual([other]);
     expect(page(sub).over).toEqual([{ holdingId: top, name: 'Bruni Holding' }]);
-    expect(page(top).mergeWith.map(({ holdingId }) => holdingId).sort()).toEqual([sub, other].sort());
+    expect(page(top).mergeWith.map(({ holdingId }) => holdingId)).toEqual([other]);
   });
 });
 

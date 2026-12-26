@@ -191,7 +191,7 @@ export function holdingView(w: World, obs: Id, c: Company): HoldingView | null {
     },
     addMoney: (c.shares[obs] ?? 0) > 0 && obs === w.playerId ? addMoneyTerms(w, obs, c) : null,
     over: Object.keys(c.shares).map(Number).filter(isHoldingId).map((holdingId) => ({ holdingId, name: companyOf(w, holdingId).name })),
-    mergeWith: holdingsById(w).filter(({ id }) => id !== c.id && chargeBlock(w, obs, id) === null && !ownsPartOf(w, id, c.id)).map(({ id, name }) => ({ holdingId: id, name })),
+    mergeWith: holdingsById(w).filter(({ id }) => id !== c.id && chargeBlock(w, obs, id) === null && !ownsPartOf(w, id, c.id) && !ownsPartOf(w, c.id, id)).map(({ id, name }) => ({ holdingId: id, name })),
     ifListed: c.listed ? null : ifListedView(w, obs, c),
     deeds: Object.fromEntries(HOLDING_DEEDS.map((deed) => [deed, deedBlock(w, obs, c, deed)])) as HoldingView['deeds'],
   };

@@ -177,7 +177,7 @@ describe('founding a holding', () => {
     const page = plain(screen.getByTestId('found-holding'));
     expect(page).toContain('Ogni anno€ 28.000');
     expect(page).toContain('Tasse adessoNiente');
-    expect(page).toContain('Tasse rimandatecirca € 156.000');
+    expect(page).toContain('Tasse rimandatecirca € 156 mila');
     expect(page).toContain('Non devi chiedere niente a nessuno.');
     await click(button('Crea Bruni Holding'));
     expect(commands(w)).toEqual([{ c: 'foundHolding', name: 'Bruni Holding', capital: 56_000_00, shares: [[20, 10_000]], logo: null }]);

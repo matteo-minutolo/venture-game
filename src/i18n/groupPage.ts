@@ -250,7 +250,7 @@ export const groupPage = {
       contribute: { name: 'Metti dentro un’azienda', what: 'Le tue quote entrano nella holding, e tu ricevi quote sue. Niente tasse adesso.', go: 'Scegli quale' },
       sub: { name: 'Crea una sotto-holding', what: 'Una holding sotto questa, per tenere insieme le aziende dello stesso tipo.', go: 'Crea' },
       handUp: { name: 'Dai ai soci un’azienda', what: 'Esce dalla holding e va ai suoi soci, a ognuno la sua parte.', go: 'Scegli quale' },
-      merge: { name: 'Unisci due holding', none: 'Serve un’altra holding tua, che non stia sopra questa.', noneUnder: 'Serve un’altra holding tua. Per farla rientrare in {over}, che le sta sopra, usa «Scioglila».', what: 'Questa finisce dentro un’altra delle tue: un livello in meno, e un costo in meno.', go: 'Scegli con quale' },
+      merge: { name: 'Unisci due holding', none: 'Serve un’altra holding tua, che non stia né sopra né sotto questa.', noneUnder: 'Serve un’altra holding tua. Per farla rientrare in {over}, che le sta sopra, usa «Scioglila».', what: 'Questa finisce dentro un’altra delle tue: un livello in meno, e un costo in meno.', go: 'Scegli con quale' },
       join: { name: 'Invita un socio', what: 'Un parente, o chi ha già quote delle tue aziende, può portarle qui dentro.', go: 'Scegli chi' },
       branch: { name: 'Esci con un ramo', what: 'Restituisci quote della holding e prendi un’azienda che c’è sotto.', go: 'Scegli quale' },
       buyout: { name: 'Fai un prezzo', open: 'C’è già un prezzo che aspetta una risposta.', what: 'Tu dici quanto vale un’azione, l’altro socio sceglie se comprare o vendere.', go: 'Fai il prezzo' },

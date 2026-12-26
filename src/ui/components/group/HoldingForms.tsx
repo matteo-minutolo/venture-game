@@ -1,7 +1,7 @@
 /** What who leads a holding asks for and no other company does the same way: a dividend out of what it has in cash, and going public. */
 import { useState } from 'react';
 import type { CompanyRow, HoldingView, PayOutView } from '../../../engine/viewTypes';
-import { fmtExactMoney, fmtNumber, withArticle } from '../../../i18n/format';
+import { fmtPay, fmtNumber, withArticle } from '../../../i18n/format';
 import { groupPage } from '../../../i18n/groupPage';
 import { fill, it } from '../../../i18n/it';
 import { mandate } from '../../../i18n/mandate';
@@ -24,18 +24,18 @@ export function HoldingDividendForm({ view, row, done, onDone }: FormProps) {
   const { answer } = useSimQuery<PayOutView | null>('payOut', row.id, Number(payout));
   const isKnown = answer !== null && answer.args[1] === Number(payout), pays = isKnown ? answer.value : null;
   const facts = pays === null ? [] : [
-    { label: d.total, value: fmtExactMoney(pays.total) },
+    { label: d.total, value: fmtPay(pays.total) },
     ...pays.to.flatMap(({ name, isMe, gross, tax, net }) => (isMe
-      ? [...(gross === pays.total ? [] : [{ label: d.toMe, value: fmtExactMoney(gross) }]), { label: d.tax, value: tax === 0 ? it.action.noTax : fmtExactMoney(tax) }, { label: d.net, value: fmtExactMoney(net) }]
-      : [{ label: fill(d.toHolding, { name }), value: fmtExactMoney(net) }])),
-    { label: d.keeps, value: fmtExactMoney(pays.keeps) },
+      ? [...(gross === pays.total ? [] : [{ label: d.toMe, value: fmtPay(gross) }]), { label: d.tax, value: tax === 0 ? it.action.noTax : fmtPay(tax) }, { label: d.net, value: fmtPay(net) }]
+      : [{ label: fill(d.toHolding, { name }), value: fmtPay(net) }])),
+    { label: d.keeps, value: fmtPay(pays.keeps) },
   ];
   const isAsked = (view.deciders?.dividend ?? 'leader') !== 'leader', note = isAsked ? d.asked : undefined;
   return (
     <ActionForm
       submit={mandate.dividend.submit} onDone={onDone} note={note}
       proposal={pays === null ? null : {
-        title: isAsked ? mandate.dividend.confirm : d.confirmAlone, text: fill(d.text, { company: row.name, part: d.partInText[payout], total: fmtExactMoney(pays.total) }), facts, ...(note !== undefined && { note }),
+        title: isAsked ? mandate.dividend.confirm : d.confirmAlone, text: fill(d.text, { company: row.name, part: d.partInText[payout], total: fmtPay(pays.total) }), facts, ...(note !== undefined && { note }),
         command: { c: 'askDividend', companyId: row.id, payout: Number(payout) }, refusals: { ...mandate.block, ...mandate.blockOf.dividend, outOfRange: d.nothing }, done,
       }}
     >

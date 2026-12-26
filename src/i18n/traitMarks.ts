@@ -127,11 +127,11 @@ export const traitYear = {
   lead: 'Le cose in cui ha contato di più.',
 };
 
-/** What it has come to in a year: one thing and more than one. {n} is a number, {amount} money. */
+/** What it has come to in a year: one thing and more than one. {n} is a number, {amount} money. Of setbacks: that a choice was theirs alone. */
 const inAYear: Record<TraitWhat, Record<Way, { one: string; many?: string; little?: string }>> = {
   setback: {
-    helped: { one: 'Un imprevisto è finito meglio.', many: '{n} imprevisti sono finiti meglio.' },
-    hurt: { one: 'Un imprevisto è finito peggio.', many: '{n} imprevisti sono finiti peggio.' },
+    helped: { one: 'In un imprevisto hai fatto a modo tuo, ed è andata bene.', many: 'In {n} imprevisti hai fatto a modo tuo, ed è andata bene.' },
+    hurt: { one: 'In un imprevisto hai fatto a modo tuo, ed è andata male.', many: 'In {n} imprevisti hai fatto a modo tuo, ed è andata male.' },
   },
   price: { helped: { one: 'Trattando hai ottenuto circa {amount} in più.' }, hurt: { one: 'Trattando hai ottenuto circa {amount} in meno.' } },
   wait: {
@@ -186,5 +186,6 @@ export function yearText({ trait, what, way, amount, cents }: TraitLine): string
   if (what === 'costs' || what === 'price' || what === 'sales') return fill(one, { amount: about(amount) });
   if (little !== undefined) return amount < ENOUGH_STARS ? little : fill(one, { n: (Math.round(amount / 10) / 10).toFixed(1).replace('.', ',') });
   const text = amount === 1 || many === undefined ? one : fill(many, { n: fmtNumber(amount) });
-  return cents === undefined ? text : `${text} ${fill(worth[way], { amount: about(cents) })}`;
+  // What it comes to belongs to «di più» and «di meno», which end the sentence.
+  return cents === undefined ? text : setbacksOf[trait] !== undefined ? `${text.slice(0, -1)}, circa ${about(cents)}.` : `${text} ${fill(worth[way], { amount: about(cents) })}`;
 }

@@ -17,7 +17,7 @@ export function TraitSaid({ marks, which, around }: { marks: readonly Moved[] | 
 function Line({ mark, which, around }: { mark: Moved; which: number; around: Around | undefined }) {
   const sex = useMySex();
   return sex === null ? null : (
-    <span className={`trait-said ${mark.way}${mark.size === 'much' ? ' much' : ''}`} data-testid="trait-said">
+    <span className={`trait-said${mark.size === 'much' ? ' much' : ''}`} data-testid="trait-said">
       <TraitMark id={mark.trait} size={16} /> <span>{markText(mark, sex, which, around)}</span>
     </span>
   );
@@ -44,10 +44,15 @@ export function TraitYear({ year }: { year: CareerView['traitYear'] }) {
     <Panel title={year.isOver ? fill(t.titleOver, { year: String(year.year) }) : t.title} testId="trait-year">
       <p className="quiet">{t.lead}</p>
       <ul className="trait-year">
-        {year.lines.map((line) => (
-          <li key={`${line.trait} ${line.what} ${line.way}`} className={line.way}>
-            <TraitMark id={line.trait} size={26} />
-            <span><strong>{traitText(line.trait, sex)?.name}</strong> {yearText(line)}</span>
+        {[...new Set(year.lines.map(({ trait }) => trait))].map((trait) => (
+          <li key={trait}>
+            <TraitMark id={trait} size={26} />
+            <div>
+              <strong>{traitText(trait, sex)?.name}</strong>
+              {year.lines.filter((line) => line.trait === trait).map((line) => (
+                <p key={`${line.what} ${line.way}`} className={line.way === 'helped' ? 'for-good' : 'for-bad'}>{yearText(line)}</p>
+              ))}
+            </div>
           </li>
         ))}
       </ul>

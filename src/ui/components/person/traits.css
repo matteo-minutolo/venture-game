@@ -213,11 +213,20 @@
 
 .trait-year .trait-mark {
   flex: none;
-  color: var(--good);
+  color: var(--brass);
 }
 
-.trait-year .hurt .trait-mark {
-  color: var(--bad);
+.trait-year p {
+  padding-left: 9px;
+  border-left: 2px solid var(--good);
+}
+
+.trait-year p + p {
+  margin-top: 5px;
+}
+
+.trait-year .for-bad {
+  border-color: var(--bad);
 }
 
 .trait-hint {

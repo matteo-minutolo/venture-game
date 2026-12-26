@@ -75,6 +75,7 @@ describe('the words of what a trait has moved', () => {
         for (const amount of [1, 3, 40, 1_234_500]) expect(yearText({ trait: 'avido', what, way, amount }), `${what} ${way}`).toMatch(/^[A-ZÈ\d][^{}]+\.$/);
       }
     }
+    expect(yearText({ trait: 'generoso', what: 'setback', way: 'hurt', amount: 1 })).toBe('In un imprevisto hai fatto a modo tuo, ed è andata male.');
     expect(yearText({ trait: 'leale', what: 'team', way: 'helped', amount: 1 })).toContain('Una persona');
     expect(yearText({ trait: 'schivo', what: 'fame', way: 'helped', amount: 4 })).toBe('La tua fama è un po’ più alta.');
     expect(yearText({ trait: 'schivo', what: 'fame', way: 'helped', amount: 32 })).toContain('circa 0,3 stelle');
@@ -126,8 +127,8 @@ describe('on the page', () => {
       if (traitYear === null) expect(box).toBeNull();
       else {
         expect(plain(box!.textContent)).toContain('Il tuo carattere nel 2029');
-        expect(plain(box!.textContent)).toContain('Metodico Le aziende che guidi hanno speso circa € 14.000 in meno.');
-        expect(plain(box!.textContent)).toContain('Temerario Un imprevisto andato male è costato di più. È costato circa € 20.000.');
+        expect(plain(box!.textContent)).toContain('MetodicoLe aziende che guidi hanno speso circa € 14.000 in meno.');
+        expect(plain(box!.textContent)).toContain('TemerarioUn imprevisto andato male è costato di più, circa € 20.000.');
       }
       cleanup();
       useStore.setState(initial, true);

@@ -487,11 +487,13 @@ export type KinTie = 'parent' | 'partner' | 'child' | 'relative';
 
 /**
  * What happened in a life. Of the others only what everybody could see and the world will remember for as long as it remembers them:
- * `born`, `ceo`, `exec`, `left`, `bankrupt`, `died`. The rest is of the player alone, and told to nobody else. `bought` and `sold` are
- * the first purchase and the first sale of a company, `takenOver` and `closed` how one that concerned them ended.
+ * `born`, `founded`, `ceo`, `led`, `chair`, `exec`, `listed`, `left`, `bankrupt`, `died`. The rest is of the player alone, and told to nobody else.
+ * `led` is the first company, a small one, that somebody led who had founded none: which it was is never told. `listed`: a company they led;
+ * of the player, any that concerned them. `bought` and `sold` are the first purchase and the first sale of a company, `soldOut` the first time they were left
+ * with none, `takenOver` and `closed` how one that concerned them ended.
  */
 export type LifeKind =
-  | 'born' | 'ceo' | 'chair' | 'director' | 'exec' | 'founded' | 'left' | 'leftSeat' | 'listed' | 'sold' | 'bought' | 'takenOver' | 'closed'
+  | 'born' | 'ceo' | 'led' | 'chair' | 'director' | 'exec' | 'founded' | 'left' | 'leftSeat' | 'listed' | 'sold' | 'soldOut' | 'bought' | 'takenOver' | 'closed'
   | 'bankrupt' | 'fame' | 'died';
 
 /** A fact of a life. The oldest first; once told it stays as it is. */

@@ -4,7 +4,7 @@ import { fmtMoney } from '../../../i18n/format';
 import { fill, it } from '../../../i18n/it';
 import { AGE, NAME_LENGTH, PLACES, previewOf, START_OPTIONS } from '../../../worker/starts';
 import { Segmented } from '../Segmented';
-import { isReady, randomName, readyAt, setupOf } from './draft';
+import { isReady, proposed, randomName, readyAt, setupOf } from './draft';
 import type { Choice, Choose, Draft } from './draft';
 import { FaceEditor } from './FaceEditor';
 import { TraitMark } from './marks';
@@ -85,7 +85,7 @@ export function WhoStep({ draft, choose, onPage }: Props) {
           <output className="num" aria-hidden="true">{age}</output>
         </label>
       </div>
-      <FaceEditor draft={draft} choose={choose} onPage={onPage} />
+      <FaceEditor look={choice.look} sex={sex} age={age} faces={proposed(draft.faces, draft.page)} page={draft.page} choose={choose} onPage={onPage} />
     </>
   );
 }

@@ -63,7 +63,7 @@ export function PersonPage({ id }: { id: Id }) {
       {person === undefined && failed && <p className="empty">{it.common.failed}</p>}
       {person === null && <p className="empty">{t.unknown}</p>}
       {person && (
-        <PersonCard key={id} person={person} note={rules?.stillAbilities === true ? it.career.still : undefined}>
+        <PersonCard key={id} person={person} reach={rules?.traits} note={rules?.stillAbilities === true ? it.career.still : undefined}>
           <WhatCounts person={person} rules={rules} />
         </PersonCard>
       )}

@@ -29,7 +29,7 @@ import { contactUser, courseFarmer, EASY_TO_FOLLOW, gallery, greedyBoard, leader
 import { eventRaider } from '../tests/soak/events';
 import { playFlipper, TACTICS } from '../tests/soak/flipper';
 import {
-  buyBackAndClose, flipFounder, founder, founderInvestor, hastyFounder, ideaSeller, ideaShopper, leavesAlone, ownMoneyAdder, ownPayer, poolPlayer, raiseAndClose, relativesSeller, resumeFounder, selfBuyer, serialFounder,
+  buyBackAndClose, flipFounder, founder, founderInvestor, handsOff, hastyFounder, ideaSeller, ideaShopper, ownMoneyAdder, ownPayer, poolPlayer, raiseAndClose, relativesSeller, resumeFounder, selfBuyer, serialFounder,
 } from '../tests/soak/founders';
 import type { Choice } from '../tests/soak/characters';
 import type { FounderRule } from '../tests/soak/founders';
@@ -82,7 +82,7 @@ const life = (rule: FounderRule, choice: Choice, arrange?: Parameters<typeof pla
 };
 /** What somebody does with their life: a sensible one and one who leaves things alone, for who founds and for who does not. */
 const LIVES: Record<string, FounderRule> = {
-  leader: leader(), worker, investor: quietly(() => careful()), idle: quietly(STRATEGIES.idle), founder: founder({ capital: 'most' }), aloneLeads: leavesAlone({ lead: 'me' }), aloneHires: leavesAlone({ lead: 'best' }),
+  leader: leader(), worker, investor: quietly(() => careful()), idle: quietly(STRATEGIES.idle), founder: founder({ capital: 'most' }), alone: handsOff({ capital: 'most' }),
 };
 const GALLERY = gallery();
 
@@ -181,6 +181,7 @@ const PLAYS: Record<string, Play> = {
   resumeNone: founding(resumeFounder({ stays: false, founds: false })),
   founderLeast: founding(founder({ capital: 'least' }), {}, true),
   founderMost: founding(founder({ capital: 'most' }), { start: 'medium' }, true),
+  handsOff: founding(handsOff({ capital: 'least' }), {}, true),
   hastyFounder: founding(hastyFounder({ capital: 'least' }), {}, true),
   founderInvestor: founding(founderInvestor, { start: 'medium' }, true),
   courseFarmer: founding(courseFarmer(worker), playedBy(PLAIN)),
@@ -203,7 +204,7 @@ const SETS: Record<string, string> = {
   board: 'replaceCeo,dividend,boardCeo,boardDividend,boardCourse,followCeo,followChair,followCourse,famousPrivate,famousListed,saleFollower,courseControl,controlStrip,seatBuyer,seatToggler',
   listed: 'passageBefore,passageAfter,passageSettled,valueWeekly,valueQuarterly,newsTrader,lagPricesPhase,lagPrices,lagProfitsPhase,index',
   career: 'chair180,chair730,farmer,insiderTrader,insider,insiderBlind,boardCeo,payAndFail,payAndLeave,postCollector,cheapRound,fairRound,cheapResigner,selfDealer,cardSeller,cardResigner,cardListed,cardNews,giantSaver,jobHopper,jobYear,offerTrader,seatSwitcher,farmerAtWork,oneJob',
-  founder: 'flipFounder,flipFounderBig,serialFounder,serialChooses,serialRaises,serialFamous,ideaSeller,relatives,ideaShopper,raiseAndClose,buyBackAndClose,ownMoneyAdder,ownPayer,selfBuyer,poolPlayer,resumeDay,resumeStays,resumeNone,founderLeast,founderMost,hastyFounder,founderInvestor',
+  founder: 'flipFounder,flipFounderBig,serialFounder,serialChooses,serialRaises,serialFamous,ideaSeller,relatives,ideaShopper,raiseAndClose,buyBackAndClose,ownMoneyAdder,ownPayer,selfBuyer,poolPlayer,resumeDay,resumeStays,resumeNone,founderLeast,founderMost,handsOff,hastyFounder,founderInvestor',
   character: 'courseFarmer,courseLeaver,noCourses,traitReader,traitBlind,greedyBoard,greedyBlind,contactUser,strangerUser',
   creation: Object.keys(LIVES).flatMap((name) => Object.keys(GALLERY).filter((who) => !who.startsWith('trait_') && !who.startsWith('best')).map((who) => `${name}_${who}`)).join(),
   courses: Object.keys(LIVES).flatMap((name) => ['plain', 'age18', 'age40', 'age60'].map((who) => `${name}_${who}_courses`)).join(),

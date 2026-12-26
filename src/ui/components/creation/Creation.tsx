@@ -38,7 +38,7 @@ export function Creation({ kept, world, isStarting, failure, onStart }: Props) {
   const { now: choice, step } = draft;
   const preview = previewOf(setupOf(choice));
   /** As they were when the step was opened: what has changed since is marked. */
-  const [before, setBefore] = useState(preview);
+  const [before, setBefore] = useState(choice);
   const problems = problemsIn(choice);
   const [isTold, setTold] = useState(false);
   const said = problems.find((problem) => isTold || !isUnderWay(problem)) ?? null;
@@ -58,7 +58,7 @@ export function Creation({ kept, world, isStarting, failure, onStart }: Props) {
 
   const open = (to: Step) => {
     setTold(false);
-    setBefore(preview);
+    setBefore(choice);
     set({ step: to });
   };
   const begin = () => {
@@ -99,7 +99,7 @@ export function Creation({ kept, world, isStarting, failure, onStart }: Props) {
           {step === 0 && <WhoStep draft={draft} choose={choose} onPage={(page) => set({ page })} />}
           {step === 1 && <FamilyStep choice={choice} choose={choose} />}
           {step === 2 && <SchoolStep choice={choice} choose={choose} />}
-          {step === 3 && <TraitStep choice={choice} choose={choose} />}
+          {step === 3 && <TraitStep traits={choice.traits} sex={choice.sex} choose={choose} />}
           {step === 4 && <SummaryStep choice={choice} preview={preview} onGo={open} />}
         </div>
         {(said !== null || failure !== null) && (

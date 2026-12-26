@@ -5,6 +5,7 @@ import type { Ability, RoleKind } from '../../../engine/types';
 import type { PersonView } from '../../../engine/viewTypes';
 import { fmtDate, fmtNumber, fmtStake } from '../../../i18n/format';
 import { fill, it } from '../../../i18n/it';
+import { creation } from '../../../i18n/creation';
 import { personCard as t } from '../../../i18n/person';
 import { schoolingText } from '../../schooling';
 import { Abilities } from '../Abilities';
@@ -18,6 +19,7 @@ import { PastRoles, roleText } from '../RoleList';
 import { FamilyMark } from './FamilyMark';
 import { Life } from './Life';
 import { PersonFace } from './Portrait';
+import { TraitsPanel } from './Traits';
 import { outfitOf } from './view';
 import './person.css';
 
@@ -47,6 +49,7 @@ function Head({ person }: { person: PersonView }) {
         <h1>{name}</h1>
         <p className="person-tags">
           {isPlayer && <span className="tag tag-mine">{p.me}</span>}
+          {person.familyFriend === true && <span className="tag" title={t.familyFriendHelp}>{t.familyFriend}</span>}
           {!isDead ? (
             <span className="num">{fill(p.age, { n: fmtNumber(person.age) })}</span>
           ) : (
@@ -77,6 +80,13 @@ function Head({ person }: { person: PersonView }) {
             <span data-testid="person-wealth">{wealth === null ? t.wealthUnknown : <EstimateText value={wealth} />}</span>
           </Fact>
         </dl>
+        {person.origin !== null && (
+          <p className="person-origin" data-testid="person-origin">
+            {fill(person.origin.trade === null ? t.origin : t.originTrade, {
+              place: person.origin.place, family: creation.families[person.origin.family].toLocaleLowerCase('it'), trade: person.origin.trade === null ? '' : it.career.ability[person.origin.trade],
+            })}
+          </p>
+        )}
         <RealPersonNote realName={person.realName} />
       </div>
     </header>
@@ -161,13 +171,15 @@ function Relatives({ person: { family, isPlayer } }: { person: PersonView }) {
 
 interface Props {
   person: PersonView;
+  /** Where traits count in this game. */
+  reach?: 'world' | 'player';
   /** What else there is to say under the abilities. */
   note?: string;
   /** After all the rest. */
   children?: ReactNode;
 }
 
-export function PersonCard({ person, note, children }: Props) {
+export function PersonCard({ person, reach = 'world', note, children }: Props) {
   const { abilities, isPlayer, alive } = person;
   return (
     <div className="person-card" data-testid="person-page">
@@ -181,6 +193,7 @@ export function PersonCard({ person, note, children }: Props) {
         </div>
         <div>
           <Relatives person={person} />
+          {alive && (isPlayer || person.realName !== 'whole') && <TraitsPanel person={person} reach={reach} />}
           {abilities.length > 0 && (
             <Abilities
               views={abilities} first={askedFor(person)} mark={isPlayer ? it.career.forMyPost : it.career.forPost} isMine={isPlayer} note={note}

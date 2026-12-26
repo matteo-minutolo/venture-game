@@ -6,6 +6,7 @@ import { fill } from '../../../i18n/it';
 import { AttentionChange, salaryText } from '../JobOffers';
 import { Link } from '../Link';
 import { PersonFace } from '../person/Portrait';
+import { TraitBadges } from '../person/Traits';
 import { Stars } from '../Stars';
 import '../../screens/career.css';
 import { fmtPermille, isAccepted } from './draft';
@@ -32,7 +33,7 @@ function Choice({ id, name, face, about, isChosen, onChoose, children }: {
   );
 }
 
-function Person({ leader: { person, age, ability, payM, sharesPermille }, isChosen, onChoose }: {
+function Person({ leader: { person, age, ability, payM, sharesPermille, traits }, isChosen, onChoose }: {
   leader: LeaderView; isChosen: boolean; onChoose(): void;
 }) {
   return (
@@ -45,6 +46,7 @@ function Person({ leader: { person, age, ability, payM, sharesPermille }, isChos
           <>
             {fill(t.age, { n: String(age) })}{' · '}
             <Link to="person" params={{ personId: person.id }} label={fill(t.cardOf, { name: person.name })}>{t.card}</Link>
+            <TraitBadges id={person.id} traits={traits} />
           </>
         )}
         isChosen={isChosen}

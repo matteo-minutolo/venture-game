@@ -63,3 +63,11 @@ describe('calendar', () => {
     expect(later('2027-05-31', 0)).toBe('2027-05-31');
   });
 });
+
+it('says of every day of eight centuries what a date does', () => {
+  for (let day = -150_000; day <= 150_000; day++) {
+    const date = new Date(Date.UTC(2000, 0, 1) + day * 86_400_000);
+    const { y, m, d } = ymd(day);
+    if (y !== date.getUTCFullYear() || m !== date.getUTCMonth() + 1 || d !== date.getUTCDate()) throw new Error(`day ${day}: ${y}-${m}-${d}`);
+  }
+});

@@ -524,8 +524,8 @@ export interface Results {
 const FIRST_SEED = Number(process.env.SOAK_FIRST_SEED ?? 1);
 export const soakSeeds = (n: number) => Array.from({ length: n }, (_, i) => FIRST_SEED + i);
 
-/** How many times a rule did what its test is about: its games may be played by other processes. */
-export interface Tally { n: number }
+/** How many times a rule did what its test is about, and asked for it: its games may be played by other processes. */
+export interface Tally { n: number; asked?: number }
 
 /** Plays 20 years, unless told otherwise, by the rule in the world of each seed, and prints the results. */
 export function playSeeds(
@@ -537,18 +537,20 @@ export function playSeeds(
   const who = typeof rule === 'string' ? rule : `${now.file()} > "${name}"`;
   for (const seed of seeds) {
     const played = game(`${who}, ${start} start + ${endowment}, ${years} years${enters > 0 ? `, entering after ${enters}` : ''}, seed ${seed}`, () => {
-      const before = tally.n;
+      const before = { n: tally.n, asked: tally.asked ?? 0 };
       const { world, ends } = playGame(rule, { seed, start, years, enters, endowment });
       const problems = checkInvariants(world);
       if (problems.length > 0) throw new Error(problems.join('\n'));
-      const times = tally.n - before;
-      tally.n = before;
+      const times = tally.n - before.n;
+      const asked = (tally.asked ?? 0) - before.asked;
+      Object.assign(tally, before);
       const cash = world.pack.params.starts[start].cash + endowment;
       return {
         after: ([2, 5, 10, 20] as const).filter((year) => year <= years).map((year) => [year, ends[year - 1]!.worth / cash] as const),
         bankrupt: ends.at(-1)!.bankrupt,
         bought: world.news.filter((n) => n.kind === 'playerTrade' && n.data.side === 'buy').length,
         times,
+        asked,
       };
     });
     if (played === undefined) continue;
@@ -556,6 +558,7 @@ export function playSeeds(
     if (played.bankrupt) result.bankrupt += 1;
     result.bought.push(played.bought);
     tally.n += played.times;
+    tally.asked = (tally.asked ?? 0) + played.asked;
   }
   for (const [year, xs] of Object.entries(result.after)) {
     if (xs.length === 0) continue;

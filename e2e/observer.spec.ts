@@ -163,6 +163,7 @@ test('when the simulation breaks, time stops for good and the player can start a
   await notice.getByRole('button', { name: 'Nuova partita' }).click();
   await page.getByRole('button', { name: 'Osserva soltanto' }).click();
   await page.getByRole('button', { name: 'Inizia' }).click();
-  await expect(page.getByTestId('date')).toHaveText('1 gen 2027');
+  // A whole world is made, as at the beginning.
+  await expect(page.getByTestId('date')).toHaveText('1 gen 2027', { timeout: 30_000 });
   await expect(notice).toHaveCount(0);
 });

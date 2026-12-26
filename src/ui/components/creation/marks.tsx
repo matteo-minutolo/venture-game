@@ -1,5 +1,6 @@
 /** The small drawings of the creation: a mark for each trait, a house for each family, a sign for each school. Ours, in one line of brass. */
 import type { FamilyKind, SchoolLevel, TraitId } from '../../../engine/types';
+import '../person/traits.css';
 
 /** On a square of 24. */
 const TRAIT_MARKS: Record<TraitId, string> = {

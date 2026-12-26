@@ -339,7 +339,8 @@ export function traitsSeen(w: World, observerId: Id, personId: Id): { known: Tra
   const all = traitsOf(w, personId);
   if (observerId === personId) return { known: all, more: false };
   // Nobody can tell yet what somebody so small is like.
-  if (w.day - w.persons[personId]!.birthDay < SHOWS_FROM * 365.2425) return { known: [], more: false };
+  const born = w.persons[personId]?.birthDay;
+  if (born !== undefined && w.day - born < SHOWS_FROM * 365.2425) return { known: [], more: false };
   // As long as they count for nothing there is nothing to tell.
   if (!countIn(w)) return { known: [], more: false };
   const isFamous = all.length > 0 && fameStars(fameOf(w, personId)) >= w.pack.params.traits.seen.fameStars;

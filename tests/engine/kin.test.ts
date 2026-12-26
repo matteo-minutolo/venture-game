@@ -249,7 +249,8 @@ describe('the world does not move', () => {
 
 describe('relatives live by themselves', () => {
   /** Three hundred years of nothing but the family. */
-  const w = withPlayer('medium', { world: quietWorld(12) });
+  // One of the worlds in which it does not nearly die out: from twenty to nearly two hundred are born to it, by chance, whatever the rules of birth.
+  const w = withPlayer('medium', { world: quietWorld(13) });
   const me = w.playerId!;
   const living: number[] = [];
   const told: number[] = [];

@@ -11,7 +11,8 @@ import { dayFromIso } from '../src/engine/calendar';
 import { setExtra } from '../src/engine/columns';
 import { ABILITIES, COURSES } from '../src/engine/types';
 import { EXEC_AREAS } from '../src/engine/pay';
-import { note, setTie } from '../src/engine/bonds';
+import { note, setTie, tieWith } from '../src/engine/bonds';
+import { gesturesFor } from '../src/engine/gestures';
 import { meet } from '../src/engine/careers';
 import { discover } from '../src/engine/traits';
 import { addWorkNews, newWorkId } from '../src/engine/workIds';
@@ -147,6 +148,16 @@ const highPrice = (w: World, player: Id, c: Company) =>
 function knowing(w: World): World {
   for (const id of Object.keys(w.persons)) discover(w, Number(id), 2);
   return w;
+}
+
+/** That person is a hundred and four, an age that nobody passes, has met the player, thinks well of them and is good at all there is. */
+function teach(w: World, player: Id, id: Id): void {
+  const person = w.persons[id]!;
+  person.birthDay = w.day - Math.round(104.5 * 365.25);
+  person.abilities = [...ABILITIES.map(() => 0.95), ...ABILITIES.map(() => 0.96)];
+  meet(w, id);
+  note(w, id, player, 'savedCompany');
+  note(w, id, player, 'madeRich');
 }
 
 /** Whoever leads a company, with friends, a rival, a mentor and a pupil, and that card to answer. */
@@ -531,6 +542,45 @@ export const WORLDS: Record<string, () => World> = {
   },
   lifeRival() {
     return withLife('luttoDelRivale', 'rival');
+  },
+  /** A seat on a board that is to vote on its CEO, as the player asks: one of the directors has something to thank them for, and would vote no otherwise. */
+  friendVotes() {
+    const { w, player } = firstDay();
+    neverStop(w);
+    // Few votes are so close: it was found by trying them all. If the numbers of the world change, another is to be found (the test says so).
+    const c = w.companies[1059]!;
+    let wanted = Math.ceil(c.sharesOutstanding * 0.35);
+    for (const { holderId, shares } of holdersOf(w, c.id)) {
+      const gives = Math.min(wanted, Math.floor(shares * 0.6));
+      if (gives > 0) transferShares(w, c.id, holderId, player, gives);
+      wanted -= gives;
+    }
+    syncBoard(w, c);
+    const people = holdersOf(w, c.id).map(({ holderId }) => holderId).filter((id) => id !== player && w.persons[id] !== undefined);
+    people.forEach((id, i) => {
+      for (const kind of i % 2 === 0 ? (['savedCompany', 'hired', 'madeRich'] as const) : (['pushedOut', 'lostMoney'] as const)) note(w, id, player, kind, c.id);
+    });
+    openMotion(w, c.id, 'replaceCeo', player);
+    return w;
+  },
+  /** Somebody of a hundred and four, who thinks well of the player and knows far more than they do: they say yes today, and will not see another January. */
+  lifeMentor() {
+    const { w, player } = firstDay();
+    neverStop(w);
+    applyCommand(w, { c: 'setLifePause', on: false });
+    w.pack.params.lifeEvents.perYear = 0;
+    w.persons[player]!.abilities = [...ABILITIES.map(() => 0.1), ...ABILITIES.map(() => 0.9)];
+    const wise = Object.keys(w.persons).map(Number).find((id) => {
+      if (id === player || w.persons[id]!.deathDay !== null) return false;
+      const copy = structuredClone(w);
+      teach(copy, player, id);
+      const lesson = gesturesFor(copy, id).find(({ how, block }) => how === 'mentor' && block === null);
+      if (lesson === undefined) return false;
+      const { how, ability, via, cost } = lesson;
+      return applyCommand(copy, { c: 'approach', personId: id, how, ability, via, cost }).ok && tieWith(copy, id)?.tie === 'mentor';
+    })!;
+    teach(w, player, wise);
+    return w;
   },
   /** The same people, and nothing that waits: it is still to come, as often as may be. */
   lifeToCome() {

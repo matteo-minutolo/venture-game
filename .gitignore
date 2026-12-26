@@ -5,3 +5,6 @@ test-results
 playwright-report
 *.tsbuildinfo
 prove-out
+prove-list
+prove-plan
+prove-earlier-*

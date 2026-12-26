@@ -241,7 +241,7 @@ function PlainLine({ news, isBrief }: { news: NewsView; isBrief: boolean }) {
   const names = { company: news.companyName ?? '', person: String(news.personName ?? news.data.name ?? '') };
   const parts = withAd(templateOf(news), names).split(/\{(\w+)\}/);
   // Of what was asked for and did not come, the other side said no.
-  const around = { isRefusal: news.kind === 'pendingCancelled', ...(news.kind === 'setbackSettled' && { ended: news.data.result === 'good' ? 'good' as const : 'bad' as const }) };
+  const around = { isRefusal: news.kind === 'pendingCancelled', isBid: news.kind === 'bidReceived', ...(news.kind === 'setbackSettled' && { ended: news.data.result === 'good' ? 'good' as const : 'bad' as const }) };
   const said = { marks: news.marks, which: news.id, around };
   return (
     <span className="news-line">

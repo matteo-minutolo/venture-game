@@ -19,14 +19,11 @@ import { addNews } from './news';
 import { cancelBid } from './pending';
 import { buyersPart, dealsOf, lockedShares, playerOf, saleBlock, sellPrivate } from './playerBooks';
 import { hash01, pick, rand } from './rng';
-import { swayOf } from './sways';
+import { swayOf, WORTH_TELLING } from './sways';
 import { leverOf } from './traits';
 import { WORLD } from './types';
 import type { Bid, Cents, Company, ErrorCode, Id, InvestorProfile, PlayerState, World } from './types';
 import { companyOf } from './util';
-
-/** The least part of the price that is worth telling, if it comes from what the buyer thinks of the player. */
-const WORTH_TELLING = 0.02;
 
 /** What everybody sees of the company and of its CEO, in stars above the average. */
 function publicStarsAbove(w: World, c: Company): number {
@@ -88,7 +85,7 @@ function maybeBid(w: World, player: Id, state: PlayerState, c: Company): void {
   // Nor less where they would go no higher: that would say what they think.
   const counted = new Set(movedBy(w, partPaid).map(({ trait }) => trait));
   const better = movedBy(w, () => ((dealsOf(w, player, c.id) * (high - low)) / ((low + high) / 2)) * shares * pricePerShare).filter(({ trait }) => counted.has(trait));
-  attach(w, 'bidReceived', c.id, [...marksOf(w, 'offers', came), ...priceMarks(w, better), ...swayOf(w, 'price', buyerId, partPaid, WORTH_TELLING)]);
+  attach(w, 'bidReceived', c.id, [...marksOf(w, 'offers', came), ...priceMarks(w, better), ...swayOf(w, 'price', buyerId, partPaid, { least: WORTH_TELLING })]);
 }
 
 /** Tells the player of a bid, if it is for any shares; whether it is. */

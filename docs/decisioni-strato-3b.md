@@ -30,7 +30,7 @@ I numeri con l'asterisco (*) sono provvisori: possono cambiare dopo la taratura.
 - **Gli imprenditori locali ti insegnano un mestiere**: un quarto di stella* in più in una capacità.
 - **Per la laurea servono 23 anni*, per la scuola d'eccellenza 25* e € 100.000*.** Se poi abbassi l'età, il gioco dice che cosa non è più possibile e come rimediare.
 - **I tuoi genitori esistono**, con un volto e una scheda. Non hanno soldi da darti: quelli di famiglia sono già il tuo capitale. Se a causa della tua età avrebbero 85 anni o più, sono già morti e il gioco li ricorda.
-- **I conoscenti di famiglia per ora non ti aiutano.** Sai chi sono, dove lavorano e un tratto del loro carattere. Conteranno con la prossima consegna.
+- **I conoscenti di famiglia**: sai chi sono, dove lavorano e un tratto del loro carattere. Contano con la consegna «Rapporti»: vedi `docs/decisioni-strato-3c.md`.
 
 ### Il carattere
 

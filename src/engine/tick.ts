@@ -231,7 +231,7 @@ function voteAndSway(w: World, m: Motion, voterId: Id): 'yes' | 'no' | null {
   if (m.proposerId === w.playerId) for (const { trait, by } of movedBy(w, saysYes)) (m.swayed ??= {})[trait] = (m.swayed[trait] ?? 0) + by;
   const who = m.body === 'board' ? seatOf(c!, voterId)?.holderId ?? voterId : voterId;
   if (m.leans?.some((lean) => lean.who === who)) return vote;
-  const lean = leanOf(w, who, () => side * saysYes());
+  const lean = leanOf(w, who, () => side * saysYes(), { byAwe: m.kind !== 'replaceCeo' });
   if (lean !== null) (m.leans ??= []).push(lean);
   return vote;
 }

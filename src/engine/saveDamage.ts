@@ -282,10 +282,11 @@ function postsDamage(
 const MOTION_STATES: readonly Motion['status'][] = ['open', 'passed', 'rejected', 'void'];
 const VOID_REASONS: readonly VoidWhy[] = ['companyEnded', 'ceoChanged', 'candidateGone', 'boardEmpty', 'notNeeded', 'raising', 'cashChanged'];
 
-/** Which body votes a motion, from when, and what a Chair and the directors may have done to it. */
+/** That somebody was inclined towards the player, or against them. */
 const isLean = (lean: unknown): boolean => isRecord(lean) && Number.isSafeInteger(lean.who)
   && ((lean.way === 'helped' && (lean.why === 'opinion' || lean.why === 'awe')) || (lean.way === 'hurt' && lean.why === 'opinion'));
 
+/** Which body votes a motion, from when, and what a Chair and the directors may have done to it. */
 function motionDamage(
   what: string,
   motion: Record<string, unknown>,

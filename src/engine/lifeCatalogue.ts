@@ -335,7 +335,12 @@ export interface BondParams {
    * What a tilt of 1 moves, one entry for each place that reads it: the threshold of a vote and a judgment in stars; the premium of a
    * seller; how far away people come from to work, and what they ask; offers and answers, in stars; the chance to join a round; that of resigning.
    */
-  moves: { vote: number; judgment: number; premium: number; reach: number; pay: number; offers: number; rounds: number; resign: number };
+  moves: {
+    vote: number; judgment: number;
+    /** In stars, what an opinion alone, and no awe, moves of who is to lead a company: while it is well, and in trouble. */
+    lead: [number, number];
+    premium: number; reach: number; pay: number; offers: number; rounds: number; resign: number;
+  };
   gestures: {
     aMonth: number;
     /** Months before the same person may be asked again. */
@@ -382,7 +387,7 @@ export const bondParamsSchema: z.ZodType<BondParams> = z.strictObject({
     mentorFrom: z.int().min(0).max(100), mentorStars: positive, mentorHelp: fraction, pupilYears: whole,
   }),
   tilt: z.strictObject({ opinion: fraction, awe: fraction, aweStars: positive }).refine(({ opinion, awe }) => Math.abs(opinion + awe - 1) < 1e-9, { error: 'do not add up to 1' }),
-  moves: z.strictObject({ vote: fraction, judgment: positive, premium: fraction, reach: fraction, pay: fraction, offers: positive, rounds: fraction, resign: fraction }),
+  moves: z.strictObject({ vote: fraction, judgment: positive, lead: z.tuple([z.number().nonnegative(), z.number().nonnegative()]), premium: fraction, reach: fraction, pay: fraction, offers: positive, rounds: fraction, resign: fraction }),
   gestures: z.strictObject({
     aMonth: whole, restMonths: whole,
     each: eachOf(GESTURE_KINDS, z.strictObject({ cost: z.tuple([cents, cents, cents]), attention: z.int().nonnegative(), months: whole })),

@@ -78,3 +78,48 @@ test('whom the player knows, what a friend thinks and why, and what they answer'
   await expect(page.getByRole('button', { name: /^Amici/ })).toHaveAttribute('aria-pressed', 'true');
   expect(errors).toEqual([]);
 });
+
+test('somebody says yes to teaching the player, and is mourned when they die', async ({ page }) => {
+  test.setTimeout(180_000);
+  const errors = watchErrors(page);
+  await openWorld(page, 'lifeMentor');
+  await go(page, /^Persone/);
+  // Who thinks best of the player comes first.
+  await page.getByTestId('known-person').first().getByRole('link').click();
+  const panel = page.getByTestId('person-opinion');
+  await panel.getByRole('button', { name: /^Chiedi: Chiedi di insegnarti/ }).first().click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Conferma' }).click();
+  await expect(panel.getByRole('status')).toContainText('accetta di insegnarti');
+  await expect(panel).toContainText('Ti insegna ');
+  await go(page, /^Persone/);
+  await page.getByRole('button', { name: 'Mentore e allievi 1' }).click();
+  await expect(page.getByTestId('known-person')).toHaveCount(1);
+  await runTill(page, async () => /2028/.test((await page.getByTestId('date').textContent())!), '4', 120_000);
+  await expect(page.getByRole('button', { name: 'Mentore e allievi 0' })).toBeVisible();
+  await go(page, /^Panoramica/);
+  await expect(page.locator('.news-line').filter({ hasText: /^Hai perso .+, che ti faceva da mentore\.$/ })).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+for (const size of [{ width: 1280, height: 720 }, { width: 1920, height: 1080 }]) {
+  test(`who has something to thank the player for may vote with them, and it is said when they do, at ${size.width} by ${size.height}`, async ({ page }) => {
+    test.setTimeout(120_000);
+    const errors = watchErrors(page);
+    await page.setViewportSize(size);
+    await openWorld(page, 'friendVotes');
+    await go(page, /^Decisioni/);
+    const before = page.getByTestId('leanings');
+    await expect(before).toContainText('Carla Caprioli potrebbe votare a tuo favore: ');
+    await expect(before).toContainText('Non è una promessa');
+    const recent = page.getByTestId('recent-motion');
+    await runTill(page, async () => (await recent.count()) > 0, '2');
+    await expect(recent.getByTestId('person-said')).toContainText('Carla Caprioli ha votato a tuo favore: ');
+    await expect(before).toHaveCount(0);
+    await go(page, /^Panoramica/);
+    await expect(page.getByTestId('person-said').first()).toContainText('Carla Caprioli ha votato a tuo favore: ');
+    // Why, where all of it is said.
+    await page.getByTestId('person-said').first().getByRole('link').click();
+    await expect(page.getByTestId('person-opinion')).toContainText('Hai messo soldi nella sua azienda quando servivano');
+    expect(errors).toEqual([]);
+  });
+}

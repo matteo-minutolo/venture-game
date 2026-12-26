@@ -36,15 +36,42 @@ const FINANCE_STARS = 3.5;
 /** A mentor is at least as old as the player, or as this. */
 const MENTOR_AGE = 45;
 
-/** Whether a card may be about them, or bring them: alive, of age, not the player, and not somebody with a real name, of whom nothing is invented. */
-function isFit(w: World, id: Id): boolean {
-  const person = w.persons[id];
-  return person !== undefined && person.deathDay === null && id !== w.playerId && age(w, person) >= ADULT_AGE && !(w.identities?.personIds.includes(id) ?? false);
+/** What has been worked out in this look at the world, by what it is and then by whom: null outside of one (see `inOneLook`). */
+let found: Map<string, Map<unknown, unknown>> | null = null;
+
+/**
+ * Asks of every card whom it may be about without working anything out twice: the same few things are asked of everybody the player has ever met, for as many
+ * cards as there are. Nothing of the world may change meanwhile, and nothing is remembered afterwards.
+ */
+export function inOneLook<T>(work: () => T): T {
+  const before = found;
+  found = new Map();
+  try {
+    return work();
+  } finally {
+    found = before;
+  }
 }
 
+function once<K, T>(what: string, key: K, work: () => T): T {
+  if (found === null) return work();
+  let known = found.get(what);
+  if (known === undefined) found.set(what, (known = new Map()));
+  if (known.has(key)) return known.get(key) as T;
+  const answer = work();
+  known.set(key, answer);
+  return answer;
+}
+
+/** Whether a card may be about them, or bring them: alive, of age, not the player, and not somebody with a real name, of whom nothing is invented. */
+const isFit = (w: World, id: Id): boolean => once('fit', id, () => {
+  const person = w.persons[id];
+  return person !== undefined && person.deathDay === null && id !== w.playerId && age(w, person) >= ADULT_AGE && !(w.identities?.personIds.includes(id) ?? false);
+});
+
 /** What they think of the player, as far as the player may know it: a card that comes must not tell a trait they have not discovered (R178). */
-export const thinksOf = (w: World, id: Id): number => seenOpinion(w, id)?.value ?? 0;
-const tieOf = (w: World, id: Id): Tie | null => tieWith(w, id)?.tie ?? null;
+export const thinksOf = (w: World, id: Id): number => once('thinks', id, () => seenOpinion(w, id)?.value ?? 0);
+const tieOf = (w: World, id: Id): Tie | null => once('tie', id, () => tieWith(w, id)?.tie ?? null);
 const hasTie = (w: World, tie: Tie): boolean => Object.keys(w.bonds).some((id) => tieOf(w, Number(id)) === tie);
 const parentsOf = (w: World): Id[] => w.persons[w.playerId!]!.kin?.parents ?? [];
 const execsOf = (c: Company): Id[] => EXEC_AREAS.flatMap((area) => c.execs[area]?.personId ?? []);
@@ -68,8 +95,10 @@ const workOf = (w: World, id: Id): { companyId: Id; from: Day; to: Day; now: boo
 
 /** Whether they have led a company, or areas of one, together with the player, long enough, and do no more. */
 function hasWorkedWith(w: World, id: Id): boolean {
+  const mines = once('work', null, () => workOf(w, w.playerId!));
+  if (mines.length === 0) return false;
   const theirs = workOf(w, id);
-  const pairs = theirs.length === 0 ? [] : workOf(w, w.playerId!).flatMap((mine) => theirs.filter(({ companyId }) => companyId === mine.companyId).map((one) => [mine, one] as const));
+  const pairs = theirs.length === 0 ? [] : mines.flatMap((mine) => theirs.filter(({ companyId }) => companyId === mine.companyId).map((one) => [mine, one] as const));
   return !pairs.some(([mine, one]) => mine.now && one.now) && pairs.some(([mine, one]) => Math.min(mine.to, one.to) - Math.max(mine.from, one.from) >= TOGETHER_DAYS);
 }
 
@@ -85,11 +114,11 @@ function hasInherited(w: World, id: Id, companyId: Id): boolean {
 const seen = (w: World, id: Id, ability: Ability): number => abilityView(w, w.playerId!, id, ability).at;
 
 /** In which ability `teacher` is furthest above `pupil` for all the player can tell, if by as many stars as a mentor has to be; null if in none. */
-export function lessonBetween(w: World, teacher: Id, pupil: Id): Ability | null {
+export const lessonBetween = (w: World, teacher: Id, pupil: Id): Ability | null => once(teacher === w.playerId ? 'learns' : 'teaches', teacher === w.playerId ? pupil : teacher, () => {
   const gap = (ability: Ability) => seen(w, teacher, ability) - seen(w, pupil, ability);
   const best = ABILITIES.reduce((most, one) => (gap(one) > gap(most) ? one : most));
   return gap(best) >= w.pack.params.bonds.ties.mentorStars ? best : null;
-}
+});
 
 /** What they are best at, for all the player can tell; what they teach the player, if they do. */
 export const bestOf = (w: World, id: Id): Ability =>
@@ -143,6 +172,10 @@ function isKind(w: World, who: LifeWho, id: Id, companyId: Id | null): boolean {
   }
 }
 
+/** Everybody the player has met of whom a card may tell; and of them those they know, and no more (`isContact`). */
+const metBy = (w: World): Subject[] => once('met', null, () => Object.keys(w.player!.met).map((id) => ({ personId: Number(id), companyId: null })).filter(({ personId }) => isFit(w, personId)));
+const contactsOf = (w: World): Subject[] => once('contacts', null, () => metBy(w).filter(({ personId }) => isContact(w, personId!)));
+
 /** Where people of that kind are to be looked for. */
 function lookFor(w: World, who: LifeWho): Subject[] {
   const inThem = (companies: Company[], people: (c: Company) => Id[]) => companies.flatMap((c) => people(c).map((personId) => ({ personId, companyId: c.id })));
@@ -162,10 +195,24 @@ function lookFor(w: World, who: LifeWho): Subject[] {
       return inThem(companiesOf(w, w.playerId!).map((id) => w.companies[id]!), (c) => (c.listed ? [] : peopleWithShares(w, c)));
     case 'parent':
       return parentsOf(w).map((personId) => ({ personId, companyId: null }));
+    case 'contact':
+    case 'oldContact':
+    case 'mentorToBe':
+    case 'pupilToBe':
+      return contactsOf(w);
     default:
-      return Object.keys(w.player!.met).map((id) => ({ personId: Number(id), companyId: null }));
+      return metBy(w);
   }
 }
+
+/** Somebody a card may be about, with what every card asks of them. */
+interface Someone extends Subject { personId: Id; years: number; stars: number; thinks: number }
+
+/** Those of that kind whom a card may be about today. */
+const peopleOf = (w: World, who: LifeWho): Someone[] => once('of', who, () => lookFor(w, who).flatMap(({ personId, companyId }) => {
+  if (personId === null || !isFit(w, personId) || !isKind(w, who, personId, companyId)) return [];
+  return [{ personId, companyId, years: yearsOf(w, personId), stars: starsOf(w, personId), thinks: thinksOf(w, personId) }];
+}));
 
 /** The companies that everybody would call grown: who leads or chairs one is somebody. */
 const isGrown = ({ stage, listed }: Company): boolean => listed || stage === 'growth' || stage === 'mature';
@@ -190,10 +237,10 @@ const worthOf = (w: World, id: Id, atHand = false) => publicNetWorth(w, id, (com
 }).value;
 
 /** Whether they could be short of money, by their posts and by what they are worth. */
-function couldNeed(w: World, id: Id): boolean {
+const couldNeed = (w: World, id: Id): boolean => once('needs', id, () => {
   const month = theirMonth(w, id);
   return !isHead(w, id) && month <= w.pack.params.lifestyles[2] && worthOf(w, id, true).high < w.pack.params.lifeEvents.asked.worthMonths * month;
-}
+});
 
 /** Whether one has something to teach the other, for the two kinds that say so. */
 function mayTeach(w: World, who: LifeWho, id: Id): boolean {
@@ -230,7 +277,7 @@ function isTrueOfPlayer(w: World, need: LifeNeed): boolean {
 }
 
 /** Whether they have less to live on than the player by what everybody can tell, whichever end of it is true. */
-const isPoorer = (w: World, id: Id): boolean => worthOf(w, id, true).high < worthOf(w, w.playerId!, true).low;
+const isPoorer = (w: World, id: Id): boolean => once('poorer', id, () => worthOf(w, id, true).high < once('mine', null, () => worthOf(w, w.playerId!, true).low));
 
 /** Of whom, or of which company, the card is about; true for a need that is not about them. */
 function isTrueOf(w: World, need: LifeNeed, { personId, companyId }: Subject): boolean {
@@ -268,18 +315,19 @@ const givesWhatItMay = (w: World, { options }: LifeCardDef): boolean =>
   options.every(({ always, good, bad }) => [...always, ...good, ...bad].every((e) => e.k !== 'trait' || mayGain(w, e.trait)));
 
 /** Their age, as far as a card tells it. */
-const yearsOf = (w: World, id: Id): number => Math.min(OLDEST, age(w, w.persons[id]!));
+const yearsOf = (w: World, id: Id): number => once('years', id, () => Math.min(OLDEST, age(w, w.persons[id]!)));
+const starsOf = (w: World, id: Id): number => once('fame', id, () => fameStars(fameOf(w, id)));
 const isWithin = (x: number, range: readonly [number, number] | undefined) => range === undefined || (x >= range[0] && x <= range[1]);
 
 /** Whom, and which company, the card may be about today; empty if it may not come. One that is about nobody has a single entry, of nobody. */
 export function subjectsOf(w: World, def: LifeCardDef): Subject[] {
   const player = w.playerId!;
-  if (!isWithin(yearsOf(w, player), def.age) || fameStars(fameOf(w, player)) < (def.fame ?? 1)) return [];
+  if (!isWithin(yearsOf(w, player), def.age) || starsOf(w, player) < (def.fame ?? 1)) return [];
   if (!def.needs.every((need) => isTrueOfPlayer(w, need)) || !givesWhatItMay(w, def)) return [];
-  const isRight = ({ personId }: Subject, who: LifeWho) => isFit(w, personId!) && isWithin(yearsOf(w, personId!), def.theirAge) && isWithin(fameStars(fameOf(w, personId!)), def.theirFame)
-    && (def.opinion === undefined || isWithin(thinksOf(w, personId!), def.opinion)) && mayTeach(w, who, personId!);
-  const people = def.who.length === 0 ? [{ personId: null, companyId: null }]
-    : def.who.flatMap((who) => lookFor(w, who).filter((one) => isKind(w, who, one.personId!, one.companyId) && isRight(one, who)));
+  const isRight = ({ personId, years, stars, thinks }: Someone, who: LifeWho) => isWithin(years, def.theirAge) && isWithin(stars, def.theirFame)
+    && isWithin(thinks, def.opinion) && mayTeach(w, who, personId);
+  const people: Subject[] = def.who.length === 0 ? [{ personId: null, companyId: null }]
+    : def.who.flatMap((who) => peopleOf(w, who).filter((one) => isRight(one, who)));
   // Of a company that the player leads, unless there is one in common already.
   const all = def.needs.includes('leads') && !def.who.some((who) => WITH_COMPANY.includes(who))
     ? people.flatMap(({ personId }) => ledBy(w).map(({ id: companyId }) => ({ personId, companyId })))
@@ -297,8 +345,8 @@ export function isStillTrue(w: World, def: LifeCardDef, { personId, companyId }:
 }
 
 /** Whom the player has never met, of those who lead a company, invest by profession, or direct an area of a company; each once, ascending. */
-export function strangers(w: World, who: 'leader' | 'investor' | 'executive'): Id[] {
+export const strangers = (w: World, who: 'leader' | 'investor' | 'executive'): Id[] => once('strangers', who, () => {
   const all = who === 'investor' ? Object.keys(w.investorProfiles).map(Number)
     : w.companyIds.flatMap((id) => (who === 'leader' ? [w.companies[id]!.ceoId] : execsOf(w.companies[id]!)));
   return [...new Set(all)].filter((id) => isFit(w, id) && !isMet(w, id) && !parentsOf(w).includes(id)).sort((a, b) => a - b);
-}
+});

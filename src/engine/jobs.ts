@@ -15,7 +15,7 @@ import { daysWorked, isNewborn, seatBackFrom } from './careers';
 import { leftSoon, stepDown } from './chair';
 import { fameOf, fameStars } from './fame';
 import { runwayMonths } from './financials';
-import { openMotion, pendingMotions } from './governance';
+import { isInTrouble, openMotion, pendingMotions } from './governance';
 import { abilityStars, estimate, eyesOn } from './knowledge';
 import { EXEC_AREAS, operativePayM, salaryFor } from './pay';
 import { giveBackShares, playerOf, postData, reportPostLost, taxOn, tellOfWork, unvested } from './playerBooks';
@@ -23,7 +23,7 @@ import { hash01 } from './rng';
 import { swayOf } from './sways';
 import { written } from './marks';
 import type { Mark } from './marks';
-import { tiltOf } from './bonds';
+import { likingOf, tiltOf } from './bonds';
 import { attentionCost, attentionOf, focusOf, holdsPost, rolesOf, seatOf, weighsOn } from './roles';
 import {
   appointCeo, candidatesFor, chooserOf, giveShares, hireExec, inCrisis, partOffered, postsToFill, standingFor, vacate, withinReach,
@@ -146,10 +146,12 @@ function worthOf(w: World, eyes: Id, personId: Id, post: ExecArea | 'ceo' | 'dir
  * than anybody can is worth less to whoever would hire them.
  */
 function isPreferred(w: World, c: Company, playerId: Id, ref: PostRef): boolean {
-  const liking = w.pack.params.bonds.moves.offers * tiltOf(w, whoTakes(w, c, ref), playerId);
   const post = nameOf(ref);
   const chooser = post === 'ceo' ? chooserOf(w, c) : post === 'director' ? WORLD : c.ceoId;
   const theirs = worthOf(w, holdsPost(w, playerId, c.id) ? chooser : WORLD, playerId, post, jobPreview(w, playerId, ref).focusAfter);
+  const { offers, lead } = w.pack.params.bonds.moves;
+  // Who is to lead is not chosen for a name, and little out of friendship (R183).
+  const liking = post === 'ceo' ? lead[isInTrouble(w, c) ? 1 : 0] * likingOf(w, whoTakes(w, c, ref)) : offers * tiltOf(w, whoTakes(w, c, ref), playerId);
   return candidatesFor(w, c, post, chooser).every((id) => theirs + liking >= worthOf(w, chooser, id, post));
 }
 
@@ -158,7 +160,7 @@ const whoTakes = (w: World, c: Company, { kind }: PostRef): Id => (kind === 'ceo
 
 /** Whether what they think of the player is why the company takes them, or does not. */
 const jobSways = (w: World, c: Company, playerId: Id, ref: PostRef): Mark[] =>
-  swayOf(w, 'post', whoTakes(w, c, ref), () => (isPreferred(w, c, playerId, ref) ? 1 : 0));
+  swayOf(w, 'post', whoTakes(w, c, ref), () => (isPreferred(w, c, playerId, ref) ? 1 : 0), { byAwe: ref.kind !== 'ceo' });
 
 /** How many offers a year reach the player, for how well known they are; 0 if this world makes none. */
 function offersAYear(w: World, playerId: Id): number {

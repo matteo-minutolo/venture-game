@@ -4,7 +4,7 @@
  * and resolution; outcomes are not applied here: the daily tick does that with the
  * motions returned by `stepMotionsDay`. Everybody, the player included, votes the same way.
  */
-import { leansTowards, tiltOf } from './bonds';
+import { leansTowards, likingOf, tiltOf } from './bonds';
 import { monthsOfCash } from './founding';
 import { nextQuarterStart, yearsBetween } from './calendar';
 import { companiesOf, holdersOf, isFounder, stake } from './captable';
@@ -12,7 +12,7 @@ import { fameOf } from './fame';
 import { foundedOf, paidBy } from './founded';
 import { isByIdea } from './ideaWorth';
 import { aiEstimateValue } from './investors';
-import { growthTrend, stars } from './knowledge';
+import { averagePersonStars, growthTrend, stars } from './knowledge';
 import { balance, newId } from './ledger';
 import { playerOf } from './playerBooks';
 import { isPlayersCare } from './red';
@@ -754,6 +754,21 @@ export function favourOf(w: World, c: Company, m: Judged, voterId: Id): number {
   return side === 0 ? 0 : side * tiltOf(w, voterId, w.playerId!);
 }
 
+/**
+ * On who is to lead a company, what the voter thinks of the player counts for much less, in stars, and awe for nothing: least of all while it is well (R183). And nobody
+ * sends away who does well, a leader they hold no worse than most of a company that is not in trouble, to please a friend or to spite the player.
+ */
+export function leadFavour(w: World, c: Company, m: Judged, voterId: Id): number {
+  const side = sideOf(w, c, m);
+  if (side === 0) return 0;
+  const [well, inTrouble] = w.pack.params.bonds.moves.lead;
+  const isWell = !isInTrouble(w, c);
+  const favour = side * likingOf(w, voterId) * (isWell ? well : inTrouble);
+  if (favour <= 0 || !isWell) return favour;
+  const { low, high } = stars(w, voterId, c, 'ceo');
+  return (low + high) / 2 >= averagePersonStars(w) ? 0 : favour;
+}
+
 /** The same in fame, which goes from 0 to 1 where there are four stars from one to five. */
 export const fameFavour = (w: World, c: Company, m: Judged, voterId: Id): number => w.pack.params.bonds.moves.judgment * favourOf(w, c, m, voterId) / 4;
 
@@ -786,7 +801,7 @@ export function holderFavours(w: World, c: Company, m: Judged, holderId: Id): bo
       // Nobody votes their own removal, as a shareholder or on the board, whatever they think of themself.
       if (holderId === c.ceoId) return false;
       const { low, high } = stars(w, holderId, c, 'ceo');
-      return (low + high) / 2 - w.pack.params.bonds.moves.judgment * favourOf(w, c, m, holderId) < poorCeoStars && poorIsEnough(w, c);
+      return (low + high) / 2 - leadFavour(w, c, m, holderId) < poorCeoStars && poorIsEnough(w, c);
     }
     case 'liquidation':
       return c.stage === 'decline' && annualProfit(c) < 0;

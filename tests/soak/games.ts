@@ -6,12 +6,13 @@
  *
  * `SOAK_GAMES` is a folder and `SOAK_GAMES_STEP` one of three steps:
  *   list     writes down which games are asked for, and plays none;
- *   play     plays those named in `mine.json`, each once however many processes share them;
- *   collect  takes them from the folder, and plays only what is missing.
+ *   play     plays those named in `mine.json`, each once however many processes share them, but for those that would end after
+ *            `SOAK_GAMES_UNTIL` (milliseconds of the clock), by the seconds that `mine.json` says each takes;
+ *   collect  takes them from the folder, and plays only what is missing, or, with `SOAK_GAMES_MISSING=leave`, says that it is.
  * In the first two, tests go wrong for want of results, and nobody looks at how they end.
  */
 import { createHash } from 'node:crypto';
-import { appendFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { appendFileSync, existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { deserialize, serialize } from 'node:v8';
 
@@ -34,10 +35,16 @@ interface Played {
   seconds: number;
 }
 
+/** A game that no machine gave back, and the test that asked for it; `isLeft`: it was not played at the end either, and the test says nothing. */
+export interface Missing { key: string; file: string; test?: string; isLeft: boolean }
+
 const folder = process.env.SOAK_GAMES;
 const step = process.env.SOAK_GAMES_STEP;
 export const gameFile = (key: string) => `${createHash('sha256').update(key).digest('hex').slice(0, 24)}.game`;
-const mine = step === 'play' ? new Set(JSON.parse(readFileSync(join(folder!, 'mine.json'), 'utf8')) as string[]) : null;
+/** Of this machine, with the seconds each is thought to take. */
+const mine = step === 'play' ? new Map(JSON.parse(readFileSync(join(folder!, 'mine.json'), 'utf8')) as [string, number][]) : null;
+const until = Number(process.env.SOAK_GAMES_UNTIL ?? Infinity);
+const fits = (key: string) => Date.now() + 1000 * mine!.get(key)! <= until;
 
 /** Comparisons made since the test began: filled by checks.ts, only while results are gathered. */
 export const checks: Check[] = [];
@@ -73,7 +80,10 @@ function playAndKeep(key: string, play: () => unknown): void {
     console.log = log;
   }
   const played: Played = { key, value, error, printed, checks: checks.splice(from), seconds: (performance.now() - start) / 1000 };
-  writeFileSync(join(folder!, gameFile(key)), serialize(played));
+  // Whole or not at all: the machine may be stopped in this moment.
+  const file = join(folder!, gameFile(key));
+  writeFileSync(`${file}.part`, serialize(played));
+  renameSync(`${file}.part`, file);
 }
 
 /** Plays a game, or takes it from who played it; undefined only in the steps whose results nobody looks at. */
@@ -85,11 +95,13 @@ export function game<T>(key: string, play: () => T): T | undefined {
   }
   const file = join(folder, gameFile(key));
   if (step === 'play') {
-    if (mine!.has(key) && claimed(key)) playAndKeep(key, play);
+    if (mine!.has(key) && fits(key) && claimed(key)) playAndKeep(key, play);
     return undefined;
   }
   if (!existsSync(file)) {
-    appendFileSync(join(folder, 'missing.txt'), `${key}\n`);
+    const isLeft = process.env.SOAK_GAMES_MISSING === 'leave';
+    appendFileSync(join(folder, 'missing.txt'), `${JSON.stringify({ key, file: now.file(), test: now.test(), isLeft } satisfies Missing)}\n`);
+    if (isLeft) throw new Error(`not played yet: ${key}`);
     return play();
   }
   const played = deserialize(readFileSync(file)) as Played;

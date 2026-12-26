@@ -8,10 +8,10 @@ import { traitText } from './traits';
 /** `old`: in a game begun before traits, where abilities do not come from them. */
 interface Mine { good: string; bad: string; old?: { good?: string; bad?: string } }
 
-/** What being easy or hard to follow does, and what keeping people or not does, to whoever leads and asks: said in the same words of every trait that does it. */
+/** What being easy to like or not does (it moves what others think of the player, and that the rest), and what keeping people or not does to whoever leads: said in the same words of every trait that does it. */
 const STAY = 'Nelle aziende che guidi la squadra resta a lungo.', GO = 'Nelle aziende che guidi la squadra si scioglie più in fretta.';
-const LIKED = 'Nelle aziende che guidi la squadra resta un po’ di più, e gli altri soci ti dicono sì più volentieri.';
-const DISLIKED = 'Nelle aziende che guidi la squadra resta un po’ meno, e gli altri soci ti dicono sì meno volentieri.';
+const LIKED = 'Chi ti conosce pensa di te un po’ meglio: per questo resta di più, e ti dice sì più volentieri.';
+const DISLIKED = 'Chi ti conosce pensa di te un po’ peggio: per questo resta di meno, e ti dice sì meno volentieri.';
 
 const mine: Record<TraitId, Mine> = {
   visionario: { good: 'Le aziende giovani che guidi crescono più in fretta.', bad: 'Le aziende che guidi spendono di più.' },
@@ -28,8 +28,15 @@ const mine: Record<TraitId, Mine> = {
   schivo: { good: 'I tuoi insuccessi pesano poco sulla fama.', bad: 'La tua fama cresce più piano.' },
   studioso: { good: 'Impari più in fretta.', bad: 'Quando tratti un prezzo, ottieni di meno.' },
   istintivo: { good: 'Quando tratti un prezzo, ottieni di più.', bad: 'Impari più piano.' },
-  leale: { good: STAY, bad: 'Sei più debole in Commerciale.', old: { bad: 'Ti pesa mandare via chi non rende.' } },
-  spregiudicato: { good: 'Sei più forte in Commerciale.', bad: GO, old: { good: 'Non ti pesa mandare via chi non rende.' } },
+  // What they do is kept in mind for longer, or for less, whether it was good or bad: one half on each side.
+  leale: {
+    good: 'Nelle aziende che guidi la squadra resta a lungo, e il bene che fai si ricorda più a lungo.', bad: 'Sei più debole in Commerciale, e anche i torti che fai si ricordano più a lungo.',
+    old: { bad: 'Anche i torti che fai si ricordano più a lungo.' },
+  },
+  spregiudicato: {
+    good: 'Sei più forte in Commerciale, e i torti che fai si dimenticano prima.', bad: 'Nelle aziende che guidi la squadra si scioglie più in fretta, e anche il bene che fai si dimentica prima.',
+    old: { good: 'I torti che fai si dimenticano prima.' },
+  },
   paziente: {
     good: 'Quando tratti un prezzo ottieni un po’ di più, e sei più forte in Operazioni.', bad: 'Aspetti di più le risposte e ricevi meno offerte per le tue azioni, e sei più debole in Prodotto.',
     old: { good: 'Quando tratti un prezzo ottieni un po’ di più.', bad: 'Aspetti di più le risposte e ricevi meno offerte per le tue azioni.' },
@@ -41,11 +48,11 @@ const mine: Record<TraitId, Mine> = {
   generoso: { good: LIKED, bad: 'Le aziende che guidi spendono di più.' },
   avido: { good: 'Le aziende che guidi spendono meno.', bad: DISLIKED },
   diplomatico: {
-    good: 'Sei più forte in Commerciale, e gli altri soci ti dicono sì più volentieri.', bad: 'Sei più debole in Guida.',
+    good: 'Sei più forte in Commerciale, e chi ti conosce pensa di te un po’ meglio.', bad: 'Sei più debole in Guida.',
     old: { good: LIKED, bad: 'Fatichi a farti rispettare.' },
   },
   schietto: {
-    good: 'Sei più forte in Guida.', bad: 'Sei più debole in Commerciale, e gli altri soci ti dicono sì meno volentieri.',
+    good: 'Sei più forte in Guida.', bad: 'Sei più debole in Commerciale, e chi ti conosce pensa di te un po’ peggio.',
     old: { good: 'Dici sempre quello che pensi.', bad: DISLIKED },
   },
   ambizioso: { good: 'Sei più forte in Guida.', bad: GO, old: { good: 'Punti sempre più in alto.' } },
@@ -96,8 +103,8 @@ const forYou: Record<TraitId, string> = {
   schivo: 'Se qualcosa va storto la sua fama ne esce quasi intera. Ma per diventare un nome noto ci mette molto.',
   studioso: 'Se tratti un prezzo con chi è così, parti un po’ avvantaggiato.',
   istintivo: 'Se tratti un prezzo con chi è così, parti un po’ svantaggiato.',
-  leale: 'Se lavora per una tua azienda, è più difficile che se ne vada. Se la guida, anche la squadra resta.',
-  spregiudicato: 'Se lavora per una tua azienda, se ne va più facilmente di altri. Se la guida, la squadra dura meno.',
+  leale: 'Se lavora per una tua azienda, è più difficile che se ne vada. Se la guida, anche la squadra resta. E ricorda a lungo quello che fai, nel bene e nel male.',
+  spregiudicato: 'Se lavora per una tua azienda, se ne va più facilmente di altri. Se la guida, la squadra dura meno. E dimentica presto quello che fai, nel bene e nel male.',
   paziente: 'Quando vota su un prezzo, preferisce aspettare che sia buono.',
   impaziente: 'Quando vota su un prezzo, dice sì prima di altri. Ma a te non vende per meno di quanto crede giusto.',
   generoso: 'Alla guida di una tua azienda spende di più, ma la squadra resta un po’ più a lungo.',

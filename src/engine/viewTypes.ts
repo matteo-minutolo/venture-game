@@ -798,7 +798,13 @@ export interface NewsView {
 
 /** Somebody as the words of a life card need them. */
 /** Somebody whose liking for the player, or awe of them, counts: a person, a fund or a company. `helped`: in favour of the player. */
-export interface LeanView { who: { id: Id; name: string; isPerson: boolean }; way: 'helped' | 'hurt'; why: 'opinion' | 'awe' }
+export interface LeanView {
+  /** `sex` of a person alone, as the words need it. */
+  who: { id: Id; name: string; isPerson: boolean; sex?: 'm' | 'f' };
+  way: 'helped' | 'hurt'; why: 'opinion' | 'awe';
+  /** The weightiest of what they have in mind that pulls that way, as far as the player may know; absent if there is none left, for awe, and for a fund or a company. */
+  reason?: OpinionView['reasons'][number]['kind'];
+}
 
 /** What has really counted, by a trait of the player or by what somebody thinks of them (see marks.ts): `'who' in mark` tells the two apart. */
 export type MarkView = TraitMark | (LeanView & Pick<PersonMark, 'what'>);

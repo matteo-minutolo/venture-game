@@ -245,6 +245,9 @@ export function tiltOf(w: World, holderId: Id, towards: Id): number {
   return opinion + awe;
 }
 
+/** What somebody thinks of the player as a part of the most, -1..1, with no awe; 0 for a fund or a company. Counts and is told as `tiltOf` is. */
+export const likingOf = (w: World, personId: Id): number => (w.playerId === null || isUnmoved ? 0 : opinionOf(w, personId, w.playerId) / MOST_WEIGHT);
+
 /** Whether who comes to work there comes to the player: they lead the company, or founded it. */
 export const isPlayersTeam = (w: World, c: Company): boolean => w.playerId !== null && (c.ceoId === w.playerId || w.player?.founded?.[c.id] !== undefined);
 
@@ -356,9 +359,10 @@ export function closeBondsOf(w: World, personId: Id): void {
   delete w.player?.knownTraits[personId];
   for (const key in w.bonds) {
     const from = Number(key);
+    if (!w.bonds[from]!.some(({ to }) => to === personId)) continue;
     const left = w.bonds[from]!.filter(({ to }) => to !== personId);
     if (left.length === 0) delete w.bonds[from];
-    else if (left.length < w.bonds[from]!.length) w.bonds[from] = left;
+    else w.bonds[from] = left;
   }
 }
 

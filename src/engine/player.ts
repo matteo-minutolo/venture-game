@@ -29,7 +29,7 @@ import type { TraitMark } from './marks';
 import { addNews } from './news';
 import { wasPaidToday } from './pay';
 import { cancelListing, cancelOffer } from './pending';
-import { swayOf } from './sways';
+import { swayOf, WORTH_TELLING } from './sways';
 import { tiltOf } from './bonds';
 import { createPerson } from './people';
 import {
@@ -279,14 +279,18 @@ function sellerAccepts(w: World, offer: BuyOffer): boolean {
   // Whoever has paid for shares of an idea does not give them back to its founder for less: the money they brought is still there.
   const had = isByIdea(w, company) ? paidBy(w, companyId, sellerId) : null;
   if (had !== null && pricePerShare * had.shares < had.paid) return false;
+  const estimated = aiEstimateValue(w, sellerId, companyId) / company.sharesOutstanding;
+  return pricePerShare >= estimated * (1 + askedOnTop(w, offer));
+}
+
+/** What the seller wants on top of what they think the shares are worth, as a part of it. */
+function askedOnTop(w: World, { companyId, sellerId }: BuyOffer): number {
   const { min, max } = SELLER_PREMIUM;
   // Whoever deals better gets a part of it for themself, the seller or the player, and so does the player who takes their time; never below what the seller thinks the shares are worth.
   const dealt = leverOf(w, sellerId, 'bargain', companyId, true) - (w.playerId === null ? 0 : dealsOf(w, w.playerId, companyId));
   const usual = Math.max(0, min + (max - min) * (hash01(w.seed, sellerId, PREMIUM_SALT) + dealt));
   // For who thinks well of the player as little as half of it will do, who does not wants up to half as much again.
-  const premium = usual * (1 - (w.playerId === null ? 0 : w.pack.params.bonds.moves.premium * tiltOf(w, sellerId, w.playerId)));
-  const estimated = aiEstimateValue(w, sellerId, companyId) / company.sharesOutstanding;
-  return pricePerShare >= estimated * (1 + premium);
+  return usual * (1 - (w.playerId === null ? 0 : w.pack.params.bonds.moves.premium * tiltOf(w, sellerId, w.playerId)));
 }
 
 function resolveOffer(
@@ -302,13 +306,14 @@ function resolveOffer(
   const { id, companyId, sellerId, shares, pricePerShare } = offer;
   const accepts = sellerAccepts(w, offer);
   const marks = dealMarks(w, player, offer);
-  const sways = swayOf(w, 'price', sellerId, () => (sellerAccepts(w, offer) ? 1 : 0));
+  // That they ask for more, or less, of the player than of others: not that it decided, which would tell how much they think the shares are worth.
+  const sways = swayOf(w, 'price', sellerId, () => -askedOnTop(w, offer), { least: WORTH_TELLING });
   const company = companyOf(w, companyId);
   const estimate = aiEstimateValue(w, sellerId, companyId) / company.sharesOutstanding;
   noteDeal(w, company, sellerId, { shares, had: company.shares[sellerId] ?? 0, pricePerShare, estimate }, 'buys', accepts);
   if (!accepts) {
     cancelOffer(w, offer, 'refused');
-    attach(w, 'pendingCancelled', companyId, [...marks, ...sways]);
+    attach(w, 'pendingCancelled', companyId, [...marks, ...sways.filter(({ way }) => way === 'hurt')]);
     return;
   }
   const amount = shares * pricePerShare;
@@ -384,8 +389,7 @@ function sellListings(w: World, { id: player, state }: { id: Id; state: PlayerSt
     delete state.listings[id];
     const estimate = aiEstimateValue(w, buyer.holderId, companyId) / company.sharesOutstanding;
     noteDeal(w, company, buyer.holderId, { shares, had: (company.shares[buyer.holderId] ?? 0) + shares, pricePerShare, estimate }, 'sells', true);
-    // Before the shares are theirs, which would let them see more of the company.
-    const sways = swayOf(w, 'price', buyer.holderId, () => (pays(buyer.holderId) ? 1 : 0));
+    const sways = swayOf(w, 'price', buyer.holderId, () => buyersPart(w, player, buyer.holderId, listingBuyerDiscount), { least: WORTH_TELLING });
     sellPrivate(w, companyId, buyer.holderId, shares, pricePerShare);
     reportTrade(w, companyId, 'sell', shares, pricePerShare);
     if (!isByIdea(w, company)) attach(w, 'playerTrade', companyId, sways);

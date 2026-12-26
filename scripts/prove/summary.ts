@@ -1,11 +1,16 @@
 /** The page that is read at the end of a run, in Italian: it is for the owner too. */
-import type { Check } from '../../tests/soak/games';
+import type { Check, Missing } from '../../tests/soak/games';
 import { median } from '../../tests/soak/players';
 import type { Done, MachineReport } from './machine';
 import type { Request } from './request';
 import type { Listed, Outcome } from './run';
+import type { Item } from './share';
 
-export interface TestResult { file: string; test: string; passed: boolean; error: string | null; checks: Check[] }
+export interface TestResult {
+  file: string; test: string; passed: boolean; error: string | null; checks: Check[];
+  /** Of its games, those that nobody has played yet: until then it cannot be judged. */
+  lacks: number;
+}
 export interface Results {
   request: Request;
   tests: TestResult[];
@@ -13,6 +18,11 @@ export interface Results {
   missing: string[];
   screens: Listed[];
   machines: MachineReport[];
+  /** What the runs of before had done, when this one goes on from them; their games are among the others. */
+  earlier: Done[];
+  /** What nobody has played: there was no time, or a machine was lost. */
+  left: Item[];
+  branch: string;
   /** Seconds taken by each game of the suite, the longest first. */
   longest: [string, number][];
   /** Machines that were asked for. */
@@ -62,24 +72,31 @@ const checkRow = ({ check, times, failed }: ReturnType<typeof worstOf>[number]) 
 ];
 const HEAD = ['passa', 'controllo', 'misurato', 'limite', 'margine'];
 
+const doneOf = ({ machines, earlier }: Results): Done[] => [...earlier, ...machines.flatMap((m) => m.done)];
+
 function soakLines({ tests, missing }: Results): string[] {
-  const bad = tests.filter(({ passed }) => !passed);
+  // A number already over its limit says no, whatever is still missing.
+  const isBad = ({ passed, lacks, checks }: TestResult) => !passed && (lacks === 0 || checks.some(({ pass }) => !pass));
+  const bad = tests.filter(isBad);
+  const unjudged = tests.filter((test) => test.lacks > 0 && !isBad(test));
+  const good = tests.length - bad.length - unjudged.length;
   const near = tests.flatMap(({ file, test, checks }) => (
     worstOf(checks).filter(({ check }) => check.pass && marginOf(check) < NEAR).map((worst) => ({ where: `${file}: ${test}`, worst }))
   )).sort((a, b) => marginOf(a.worst.check) - marginOf(b.worst.check));
   return [
-    `## Prova lunga: ${bad.length === 0 ? 'passa tutta' : `${bad.length} prove NON passano`} (${tests.length - bad.length} su ${tests.length})`, '',
+    `## Prova lunga: ${bad.length > 0 ? `${bad.length} prove NON passano` : unjudged.length > 0 ? 'passa quello che si è potuto giudicare' : 'passa tutta'} (${good} su ${tests.length}${unjudged.length > 0 ? `, ${unjudged.length} non giudicate` : ''})`, '',
     ...bad.flatMap(({ file, test, error, checks }) => [
       `- **NO** ${file}: ${test}`,
       ...worstOf(checks).filter(({ failed }) => failed > 0).map((worst) => `  - ${checkRow(worst).slice(1).join(' | ')}`),
       ...(checks.some(({ pass }) => !pass) ? [] : [`  - ${(error ?? 'senza messaggio').split('\n')[0]}`]),
     ]),
+    ...unjudged.map(({ file, test }) => `- **non giudicata** ${file}: ${test}: le mancano partite`),
     ...(missing.length === 0 ? [] : ['', `${missing.length} partite non sono tornate dalle macchine e sono state rigiocate alla fine: ${missing.join('; ')}`]),
     '', `### Passano, ma a meno di ${100 * NEAR}% dal limite: ${near.length}`, '',
     ...(near.length === 0 ? [] : table(['prova', ...HEAD.slice(1)], near.map(({ where, worst }) => [where, ...checkRow(worst).slice(1)]))),
     '', '### Tutti i controlli', '',
-    ...tests.flatMap(({ file, test, passed, checks }) => [
-      `**${passed ? 'sì' : 'NO'}** — ${file}: ${test}`, '',
+    ...tests.flatMap(({ file, test, passed, checks, lacks }) => [
+      `**${passed ? 'sì' : lacks > 0 && checks.every(({ pass }) => pass) ? 'non giudicata' : 'NO'}** — ${file}: ${test}`, '',
       ...(checks.length === 0 ? ['(nessun numero confrontato con un limite)'] : table(HEAD, worstOf(checks).map(checkRow))), '',
     ]),
   ];
@@ -89,9 +106,10 @@ const spread = (xs: number[]) => (
   xs.length === 0 ? 'manca' : xs.length === 1 ? short(xs[0]!) : `${short(median(xs))} (${short(Math.min(...xs))} – ${short(Math.max(...xs))})`
 );
 
-function screenLines({ request, screens, machines }: Results): string[] {
+function screenLines(r: Results): string[] {
+  const { request, screens } = r;
   const variants = Object.keys(request.variants);
-  const done = machines.flatMap((m) => m.done);
+  const done = doneOf(r);
   const outcome = (screen: number, variant: string, play: string, seed: number) => done.find(({ task }) => (
     task.kind === 'screen' && task.screen === screen && task.variant === variant && task.play === play && task.seed === seed
   ))?.result as Outcome | undefined;
@@ -123,11 +141,12 @@ function numbersIn(tree: unknown, path = ''): [string, number][] {
   return Object.entries(tree).flatMap(([key, value]) => numbersIn(value, path === '' ? key : `${path}.${key}`));
 }
 
-function worldLines({ request, machines }: Results): string[] {
+function worldLines(r: Results): string[] {
+  const { request } = r;
   if (request.worlds === undefined) return [];
   const variants = Object.keys(request.variants);
   const { seeds, years } = request.worlds;
-  const worlds = machines.flatMap((m) => m.done).filter(({ task, result }) => task.kind === 'world' && result !== undefined);
+  const worlds = doneOf(r).filter(({ task, result }) => task.kind === 'world' && result !== undefined);
   const figures = variants.map((variant) => groupBy(
     worlds.filter(({ task }) => task.variant === variant).flatMap(({ result }) => numbersIn(result)), ([path]) => path,
   ));
@@ -140,11 +159,28 @@ function worldLines({ request, machines }: Results): string[] {
   ];
 }
 
-const failedTasks = ({ machines }: Results): Done[] => machines.flatMap((m) => m.done).filter(({ error }) => error !== undefined);
+const failedTasks = (r: Results): Done[] => doneOf(r).filter(({ error }) => error !== undefined);
 
 export const isGood = (r: Results): boolean => (
-  r.tests.every(({ passed }) => passed) && failedTasks(r).length === 0 && r.machines.length === r.asked
+  r.tests.every(({ passed }) => passed) && failedTasks(r).length === 0 && r.left.length === 0
 );
+
+/** How many of its games a test still waits for. Those asked for before all the tests of a file are of every one of them. */
+export const lacksOf = (missing: readonly Missing[], file: string, test: string): number => (
+  missing.filter((one) => one.file === file && (!one.test || one.test.replaceAll(' > ', ' ') === test)).length
+);
+
+/** Plainly, before anything else, when it is not all there. */
+function leftLines({ left, branch }: Results): string[] {
+  if (left.length === 0) return [];
+  const hours = left.reduce((sum, { seconds }) => sum + seconds, 0) / 3600;
+  const names = left.map((item) => ('key' in item ? item.key : JSON.stringify(item.task)));
+  return [
+    '', `**RISULTATI PARZIALI: ${left.length} partite o mondi non sono stati giocati (circa ${hours.toFixed(1)} ore di un processore).** Non vuol dire che vadano male: non c'è stato il tempo, o si è persa una macchina. Quello che segue vale per il resto.`,
+    `Per giocare solo quelli: \`npx tsx scripts/prove.ts ${branch.replace(/^prove\//, '')} --riprendi\``,
+    ...names.slice(0, 10).map((name) => `- manca ${name}`), ...(names.length > 10 ? [`- e altri ${names.length - 10}`] : []), '',
+  ];
+}
 
 export function summaryOf(r: Results): string {
   const { request, tests, machines, asked, longest } = r;
@@ -154,7 +190,9 @@ export function summaryOf(r: Results): string {
     `# Prove in parallelo${request.finale ? ' — PROVA FINALE' : ''}`, '',
     ...(request.soak === undefined ? [] : [`Prova lunga dal mondo ${request.soak.firstSeed}${request.soak.files ? `, solo ${request.soak.files.join(', ')}` : ''}.`]),
     `Macchine: ${machines.length} di ${asked}, la più lunga ${Math.round(Math.max(0, ...machines.map((m) => m.seconds)))} s, in tutto ${(cores / 3600).toFixed(1)} ore di un processore; Node ${[...new Set(machines.map((m) => m.node))].join(', ')}.`,
-    ...(machines.length === asked ? [] : ['', `**MANCANO i risultati di ${asked - machines.length} macchine.**`]),
+    ...(machines.length === asked ? [] : ['', `**${asked - machines.length} macchine si sono perse per strada.**`]),
+    ...(request.resume.length === 0 ? [] : [`Riprende da: ${request.resume.join(', ')}.`]),
+    ...leftLines(r),
     ...(errors.length === 0 ? [] : ['', `**${errors.length} partite o mondi non sono riusciti:**`, ...errors.map(({ task, error }) => `- ${JSON.stringify(task)}: ${error!.trim().split('\n').reverse().find((line) => /Error/.test(line)) ?? error!.slice(0, 200)}`)]),
     ...(longest.length === 0 ? [] : [`Le partite più lunghe: ${longest.slice(0, 5).map(([key, seconds]) => `${key} (${Math.round(seconds)} s)`).join('; ')}.`]),
     '',

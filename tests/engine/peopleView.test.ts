@@ -9,6 +9,7 @@ import { applyCommand } from '../../src/engine/player';
 import { advanceDay } from '../../src/engine/tick';
 import type { Id, TraitId, World } from '../../src/engine/types';
 import { peopleView, personView } from '../../src/engine/views';
+import { leanViews } from '../../src/engine/views/news';
 import type { PeopleGroup, PeopleSort } from '../../src/engine/viewTypes';
 import { asBeforeCharacters, mkPerson, smallWorld, withPlayer } from './helpers';
 
@@ -23,6 +24,34 @@ function playing() {
   for (const id of people) meet(w, id);
   return { w, me: w.playerId!, people };
 }
+
+describe('why somebody was led by what they think of the player', () => {
+  const whyOf = (w: World, who: Id, way: 'helped' | 'hurt', day?: number) => leanViews(w, [{ who, way, why: 'opinion' }], day)[0]!.reason;
+
+  it('is the weightiest of what pulls that way, and nothing that came later', () => {
+    const { w, me, people: [one] } = playing();
+    for (const id of [me, one!]) w.persons[id]!.traits = [];
+    note(w, one!, me, 'votedAgainst');
+    note(w, one!, me, 'fairDeal');
+    const then = w.day;
+    w.day += 30;
+    note(w, one!, me, 'savedCompany');
+    expect([whyOf(w, one!, 'helped'), whyOf(w, one!, 'hurt')]).toEqual(['savedCompany', 'votedAgainst']);
+    expect(whyOf(w, one!, 'helped', then)).toBe('fairDeal');
+    expect(leanViews(w, [{ who: one!, way: 'helped', why: 'awe' }])[0]).not.toHaveProperty('reason');
+  });
+
+  it('never is their character while the player has not discovered it', () => {
+    const { w, me, people: [one] } = playing();
+    w.persons[me]!.traits = ['leale', 'paziente'];
+    w.persons[one!]!.traits = ['spregiudicato', 'impaziente'];
+    w.persons[one!]!.repIndustry = w.persons[one!]!.repPublic = 0;
+    w.player!.knownTraits = {};
+    expect(whyOf(w, one!, 'hurt')).toBeUndefined();
+    w.player!.knownTraits = { [one!]: 2 };
+    expect(whyOf(w, one!, 'hurt')).toBe('character');
+  });
+});
 
 describe('what the news tell of relations', () => {
   it('is at most three lines a month, and every tie made is in the story of the player', { timeout: 120_000 }, () => {

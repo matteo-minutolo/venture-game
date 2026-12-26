@@ -8,11 +8,55 @@ Una partita cominciata prima tiene i numeri di allora.
 Fondare è un rischio vero: nelle prove uno sconosciuto che comincia con il minimo perde quasi sempre l'azienda entro cinque anni.
 Con più soldi e scelte sensate se ne salvano circa quattro su dieci; a chi è già famoso va bene circa tre volte su quattro.
 
-## Novità da provare per prima: crea chi sei
+## Novità da provare per prima: le persone si ricordano di te
 
-Ora scegli **chi sei**: volto, famiglia, studi e carattere. Anche gli altri hanno un carattere, che scopri frequentandoli, e da adulto puoi seguire dei corsi.
+Ora ognuno **si fa un'idea di te**, e se la ricorda. Hai amici, rivali, maestri. E ogni tanto **ti succede qualcosa** che non riguarda gli affari.
 
 I numeri con l'asterisco (*) sono provvisori: possono cambiare dopo la taratura.
+
+### 1. Guarda chi conosci
+
+1. Comincia una partita nuova. Fra le famiglie scegli **Famosa** o **Imprenditori locali**: hai già dei conoscenti.
+2. Apri **Persone**, nel menu. Accanto a ognuno leggi un numero, da −100 a 100, e il motivo più importante.
+3. Premi un nome. In **Che cosa pensa di te** ci sono tutti i motivi, uno per uno: sommati danno quel numero.
+
+### 2. Chiedi qualcosa
+
+1. Sulla scheda di chi conosci, sotto **Che cosa puoi fare**, premi **Chiedi** accanto a «Passate del tempo insieme». Prima leggi quanto costa e che cosa è probabile che risponda.
+2. Se dice no, non spendi niente. Ma alla stessa persona non puoi chiedere altro per sei mesi*.
+3. Cerca qualcuno più bravo di te che pensi bene di te*, e chiedigli di insegnarti.
+4. Apri la scheda di una persona famosa che non conosci. Se qualcuno può presentarvi, lo leggi lì.
+
+### 3. Aspetta che ti succeda qualcosa
+
+1. Fai passare il tempo. Il primo evento arriva dopo almeno tre mesi*, poi ne arrivano alcuni ogni anno*. Il gioco si ferma e te lo dice.
+2. Apri **Decisioni**. In alto c'è il volto di chi ti riguarda, quello che è successo e che cosa puoi fare. Di ogni scelta leggi il prezzo e quanto è rischiosa.
+3. Hai 14 giorni*. Se non rispondi, si fa la scelta scritta in fondo.
+4. Non vuoi che il gioco si fermi? Togli la spunta a **Metti in pausa per gli eventi della tua vita**.
+
+### 4. Fatti un amico, e un nemico
+
+1. Se guidi un'azienda, prova a mandare via un dirigente: prima di confermare leggi chi se la prenderà con te.
+2. Metti soldi in un'azienda che sta per finirli: chi la guida se lo ricorderà.
+3. Poi proponi qualcosa in un consiglio dove siede uno di loro. Prima del voto leggi chi potrebbe decidere anche pensando a te. Dopo, se è successo davvero, leggi chi e perché.
+
+### 5. In una partita già iniziata
+
+Finché non dai un volto e un carattere al tuo personaggio, nessuno si fa un'idea di te e non ti succede niente. La pagina **Persone** te lo ricorda e ti porta dove sceglierlo.
+
+Dimmi soprattutto:
+
+- capisci perché una persona pensa bene o male di te?
+- di tre persone sapresti dire perché si comportano così?
+- gli eventi ti fanno venire voglia di leggerli, o li salti? Sono troppi o troppo pochi?
+- fra le scelte di un evento sei indeciso, o una è sempre la migliore?
+- i volti: ti sembrano giusti per quello che succede?
+
+Scelte fatte al posto tuo e cose da sapere: `docs/decisioni-strato-3c.md`.
+
+## Crea chi sei
+
+Scegli **chi sei**: volto, famiglia, studi e carattere. Anche gli altri hanno un carattere, che scopri frequentandoli, e da adulto puoi seguire dei corsi.
 
 ### 1. Crea il tuo personaggio
 
@@ -31,7 +75,7 @@ La scheda a destra cambia a ogni scelta. Una freccia segna che cosa è cambiato 
 
 1. Apri *Personaggio* e premi **La tua scheda**. Trovi il volto che hai scelto, i tuoi genitori, che ti somigliano, e il tuo carattere. Premi un tratto per leggere che cosa fa.
    Mentre giochi, il gioco ti dice quando il tuo carattere ha contato davvero: una riga con il disegno del tratto, per esempio sotto **Com'è andata** o in *Notizie*. In *Carriera*, **Il tuo carattere quest'anno** riassume le cose in cui ha contato di più. Se non leggi niente, non ha cambiato niente.
-2. In *Personaggio* ci sono anche **I conoscenti di famiglia**, se la tua famiglia ne ha. Di ognuno conosci già un tratto. Per ora non fanno altro: conteranno con la prossima consegna.
+2. In *Personaggio* ci sono anche **I conoscenti di famiglia**, se la tua famiglia ne ha. Di ognuno conosci già un tratto, e di solito partono con una buona opinione di te.
 
 ### 3. Scopri il carattere degli altri
 
@@ -174,11 +218,12 @@ Il gioco si ferma da solo in questi casi:
 - quando in un'azienda c'è un imprevisto da decidere, o quando perdi un incarico;
 - quando un'azienda dice sì alla tua candidatura;
 - quando un'azienda che guidi, o che hai fondato, ha soldi per meno di sei mesi;
-- quando ricevi un'offerta di lavoro, se non hai nessun incarico (anche un posto in consiglio è un incarico).
+- quando ricevi un'offerta di lavoro, se non hai nessun incarico (anche un posto in consiglio è un incarico);
+- quando ti succede qualcosa nella vita e devi scegliere che cosa fare.
 
 Se i motivi sono più di uno, li leggi in una riga sola.
 
-In *Decisioni* ci sono due caselle: una per le offerte di lavoro, una per tutto il resto. Quella delle offerte puoi accenderla anche se hai già un incarico. Puoi anche scegliere da quale quota fermarti: «sempre», «con almeno l'1%», «con almeno il 10%».
+In *Decisioni* ci sono tre caselle: una per le offerte di lavoro, una per gli eventi della tua vita, una per tutto il resto. Quella delle offerte puoi accenderla anche se hai già un incarico. Puoi anche scegliere da quale quota fermarti: «sempre», «con almeno l'1%», «con almeno il 10%».
 
 ## Le schermate
 
@@ -187,11 +232,12 @@ In *Decisioni* ci sono due caselle: una per le offerte di lavoro, una per tutto 
 - **Mercato**: tutte le aziende. Ogni scheda ha la sezione **Governo**: rotta, amministratore, dirigenti e consiglio. Prova i filtri per settore, «Momento» (come va il settore), «Andamento» (come va il fatturato) e «In borsa», ordina premendo il titolo di una colonna, apri una scheda. Poi confronta un'azienda in borsa con una che non lo è. Ogni scheda comincia con il **Profilo**: di che cosa si occupa l'azienda, dove e quando è nata, chi l'ha fondata, a che punto è oggi, e sotto la sua **Storia** (aumenti di capitale, cambi di amministratore, quotazione, acquisizioni, anni in cui ha raddoppiato il fatturato). Il Profilo si chiude e si riapre con la freccia accanto al titolo: resta come lo lasci, per tutte le aziende e anche la prossima volta che apri il gioco.
 - **Settori**: come va ogni settore (boom, buon momento, normale, rallentamento, crisi), da quando, e una linea con l'andamento degli ultimi dieci anni. La linea riassume affari e fiducia degli investitori: non è il valore delle aziende. Premi un settore per vedere le sue aziende.
 - **Operazioni**: gli aumenti di capitale aperti, le offerte ricevute per le tue azioni e ciò che hai in sospeso. Un numero accanto al nome dice quante offerte aspettano risposta. Ogni offerta ricevuta mostra quanto avevi pagato quelle azioni (in media per azione e in tutto), quanto ti offrono, il guadagno o la perdita in euro e in percentuale, il rendimento annuo, le imposte e quante azioni ti resterebbero. I dividendi che quelle azioni ti hanno già pagato sono mostrati a parte: non fanno parte del guadagno, si aggiungono. Gli stessi conti compaiono ogni volta che stai per vendere.
-- **Decisioni**: le riunioni dei consigli in cui siedi, le votazioni dei soci che ti aspettano, ciò che hai chiesto a un consiglio, gli imprevisti da affrontare e le decisioni appena concluse.
+- **Decisioni**: gli eventi della tua vita, le riunioni dei consigli in cui siedi, le votazioni dei soci che ti aspettano, ciò che hai chiesto a un consiglio, gli imprevisti da affrontare e le decisioni appena concluse.
 - **Notizie**: che cosa succede nel mondo. Filtra «Fallimenti e chiusure» per vedere quante aziende spariscono, «Crescita» per vedere chi raddoppia il fatturato in un anno, «Settori» per sapere quando un settore cambia momento.
 - **Classifiche**: le persone più ricche, le più famose e le aziende più grandi.
 - **Personaggio**: i tuoi conti, il tenore di vita, che decide quanto spendi ogni mese, e i conoscenti di famiglia.
-- **Carriera**: il pulsante per fondare un'azienda, le offerte di lavoro, le candidature, i tuoi incarichi e quanto ti pagano, l'attenzione che usano, le tue capacità, i corsi che puoi seguire, la tua fama e come sono cambiate negli anni.
+- **Carriera**: il pulsante per fondare un'azienda, le offerte di lavoro, le candidature, i tuoi incarichi e quanto ti pagano, l'attenzione che usano, i soldi che hai prestato, le tue capacità, i corsi che puoi seguire, la tua fama e come sono cambiate negli anni.
+- **Persone**: chi conosci, che cosa pensa di te e perché. Puoi vedere solo gli amici, i rivali, chi ti insegna, i colleghi, i conoscenti di famiglia o i parenti.
 - **Partite**: salvare, caricare, esportare, importare.
 
 ## Investire

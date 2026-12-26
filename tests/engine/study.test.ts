@@ -1,8 +1,10 @@
 /** Courses for adults: what they cost, what they leave, and how they end. */
 import { describe, expect, it } from 'vitest';
+import { rawFittizioIt } from '../../src/datapacks/fittizio-it';
 import { abilityOf } from '../../src/engine/abilities';
 import { addMonths, dayFromIso } from '../../src/engine/calendar';
 import { setExtra } from '../../src/engine/columns';
+import { loadDataPack } from '../../src/engine/datapack';
 import { sectorYears } from '../../src/engine/founding';
 import { checkInvariants } from '../../src/engine/invariants';
 import { settleShortfall } from '../../src/engine/insolvency';
@@ -19,6 +21,9 @@ import { alertsOf } from '../../src/worker/alerts';
 import { mkCompany, mkPerson, mkWorld, smallWorld, withPlayer } from './helpers';
 
 const OK = { ok: true };
+/** The numbers of each course are tuned: only what comes of them is written here. */
+const { courses: COURSES } = loadDataPack(rawFittizioIt).params.study;
+const numbersOf = (courseId: string) => COURSES.find(({ id }) => id === courseId)!;
 const refused = (error: string) => ({ ok: false, error });
 
 /** A player who lacks no money and spends none on living, in a world of nobody else. */
@@ -69,7 +74,7 @@ describe('the courses on offer', () => {
       (teaches === 'sector' ? w.pack.sectors.map((sector) => [id, null, sector.id]) : ABILITIES.filter((a) => teaches.includes(a)).map((a) => [id, a, null]))));
     expect(offers.filter(({ courseId }) => courseId === 'coach').map(({ ability }) => ability)).toEqual(['lead']);
     expect(find(w, 'breve')).toEqual({
-      courseId: 'breve', ability: 'finance', sectorId: null, cost: 3_000_00, months: 3, attention: 10, after: 10, focus: 1, focusAfter: 1,
+      courseId: 'breve', ability: 'finance', sectorId: null, cost: 3_000_00, months: 3, attention: numbersOf('breve').attention, after: numbersOf('breve').attention, focus: 1, focusAfter: 1,
       part: 1, gives: 'little', nearLimit: false, raises: false, level: null, block: null,
     });
   });
@@ -94,11 +99,12 @@ describe('the courses on offer', () => {
     const w = rich();
     mkCompany(w, { ceoId: w.playerId! });
     const offer = offerOf(w, 'master');
-    expect(offer).toMatchObject({ attention: 25, after: 125, focus: 1, focusAfter: 0.8 });
+    const { attention } = numbersOf('master');
+    expect(offer).toMatchObject({ attention, after: 100 + attention, focus: 1, focusAfter: 100 / (100 + attention) });
     expect(start(w, 'master')).toEqual(OK);
     expect([attentionOf(w, w.playerId!), focusOf(w, w.playerId!)]).toEqual([offer.after, offer.focusAfter]);
     // Whoever left it for another would have the attention of the other alone.
-    expect(find(w, 'breve')).toMatchObject({ after: 110, focus: 0.8, block: 'alreadyStudying' });
+    expect(find(w, 'breve')).toMatchObject({ after: 100 + numbersOf('breve').attention, focus: offer.focusAfter, block: 'alreadyStudying' });
     finish(w);
     expect([attentionOf(w, w.playerId!), focusOf(w, w.playerId!)]).toEqual([100, 1]);
   });
@@ -119,7 +125,7 @@ describe('starting a course', () => {
     expect(had - balance(w, w.playerId!)).toBe(15_000_00);
     expect(totalCash(w)).toBe(all);
     expect(studyOf(w, w.playerId!)).toEqual({
-      courseId: 'specializzazione', ability: 'finance', sectorId: null, from: w.day, until: addMonths(w.day, 9), attention: 15, cost: 15_000_00,
+      courseId: 'specializzazione', ability: 'finance', sectorId: null, from: w.day, until: addMonths(w.day, 9), attention: numbersOf('specializzazione').attention, cost: 15_000_00,
     });
     expect(checkInvariants(w)).toEqual([]);
   });
@@ -166,7 +172,7 @@ describe('the lesson', () => {
     const atStart = can(w, 'finance');
     const before = finish(w);
     expect(before.finance.now).toBeGreaterThanOrEqual(atStart.now);
-    expect(closed(w, 'finance', before.finance)).toBeCloseTo(0.2, 2);
+    expect(closed(w, 'finance', before.finance)).toBeCloseTo(numbersOf('master').lesson, 2);
     for (const ability of ABILITIES) if (ability !== 'finance') expect(can(w, ability)).toEqual(before[ability]);
     expect(me(w).studied).toEqual([{ courseId: 'master', ability: 'finance', sectorId: null, day: w.day }]);
     const stars = (x: number) => Math.round((1 + 4 * x) * 2) / 2;
@@ -179,6 +185,8 @@ describe('the lesson', () => {
 
   it('is whole the first time, half the second, and then there is nothing to learn; about something else it is whole again', () => {
     const w = rich();
+    // How many times one course teaches is a number that is tuned: here twice.
+    w.pack.params.study.parts = [1, 0.5];
     w.pack.params.study.courses[0]!.lesson = 0.4;
     const parts = [1, 2].map(() => closed(w, 'finance', follow(w, 'breve').finance));
     expect(parts[0]).toBeCloseTo(0.4, 2);
@@ -201,6 +209,7 @@ describe('the lesson', () => {
 
   it('of a sector is a year there to who founds, half the second time', () => {
     const w = rich();
+    w.pack.params.study.parts = [1, 0.5];
     const [one, other] = w.pack.sectors.map(({ id }) => id) as [string, string];
     const years = () => [sectorYears(w, w.playerId!, one), sectorYears(w, w.playerId!, other)];
     start(w, 'settore', one);
@@ -278,6 +287,7 @@ describe('how far somebody may go', () => {
 
   it('grows by half as much the second time', () => {
     const w = rich({ age: 20 });
+    w.pack.params.study.parts = [1, 0.5];
     follow(w, 'master');
     setExtra(me(w), 'raises', undefined);
     const { max } = follow(w, 'master').finance;
@@ -420,9 +430,10 @@ describe('the attention a course has taken', () => {
 
   it('makes a year at work teach less, for as long as it lasted, whether or not it is over', () => {
     const whole = year(null);
-    // Three months of twelve at 100 points of 110; two of twelve; all the year at 100 of 125.
-    expect(year('2027-02-01') / whole).toBeCloseTo(1 - (89 / 365) * (1 - 100 / 110), 2);
-    expect(year('2027-11-01') / whole).toBeCloseTo(1 - (61 / 365) * (1 - 100 / 110), 2);
-    expect(year('2027-01-01', 'master') / whole).toBeCloseTo(0.8, 2);
+    const focus = (courseId: string) => 100 / (100 + numbersOf(courseId).attention);
+    // Three months of twelve with less than all their attention; two of twelve; all the year.
+    expect(year('2027-02-01') / whole).toBeCloseTo(1 - (89 / 365) * (1 - focus('breve')), 2);
+    expect(year('2027-11-01') / whole).toBeCloseTo(1 - (61 / 365) * (1 - focus('breve')), 2);
+    expect(year('2027-01-01', 'master') / whole).toBeCloseTo(focus('master'), 2);
   });
 });

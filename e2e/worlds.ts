@@ -13,6 +13,7 @@ import { ABILITIES, COURSES } from '../src/engine/types';
 import { EXEC_AREAS } from '../src/engine/pay';
 import { note, setTie, tieWith } from '../src/engine/bonds';
 import { gesturesFor } from '../src/engine/gestures';
+import { isFounder } from '../src/engine/captable';
 import { meet } from '../src/engine/careers';
 import { discover } from '../src/engine/traits';
 import { addWorkNews, newWorkId } from '../src/engine/workIds';
@@ -87,7 +88,7 @@ function richFund(w: World): Id {
 }
 
 /** Three fifths of a company, and with them the majority of the seats on its board. */
-function seatedWithMost(): { w: World; player: Id; c: Company } {
+function seatedWithMost(isWanted: (w: World, c: Company) => boolean = () => true): { w: World; player: Id; c: Company } {
   const { w, player, privates } = firstDay();
   w.pack.params.model.bids = { ...w.pack.params.model.bids, perYear: 0 };
   // Everybody is asked, not the few of each month: there is always somebody to propose.
@@ -99,7 +100,7 @@ function seatedWithMost(): { w: World; player: Id; c: Company } {
   };
   // One that still has all its five heads afterwards: it is tried in a copy of the world.
   const c = privates.find((x) => {
-    if (!isSolid(w, x) || x.board?.size !== 5 || holdersOf(w, x.id).length <= 5) return false;
+    if (!isSolid(w, x) || x.board?.size !== 5 || holdersOf(w, x.id).length <= 5 || !isWanted(w, x)) return false;
     const copy = structuredClone(w);
     take(copy, copy.companies[x.id]!);
     return copy.companies[x.id]!.board!.seats.length === 5;
@@ -257,8 +258,9 @@ export const WORLDS: Record<string, () => World> = {
   /** 20% of a company whose board, where the player sits, has just approved a capital increase: the round opens tomorrow. */
   approved() {
     const { w, player, privates } = firstDay();
-    // Nobody bids for the player's shares meanwhile: only the round stops time here.
+    // Nobody bids for the player's shares or offers them a post meanwhile: only the round stops time here.
     w.pack.params.model.bids = { ...w.pack.params.model.bids, perYear: 0 };
+    w.pack.params.jobs.offersPerYear = 0;
     const c = privates.find((x) => isSolid(w, x) && holdersOf(w, x.id).length > 5 && give(w, player, x, 0.2))!;
     const { id } = openMotion(w, c.id, 'capitalIncrease', null, { targetAmount: 2_000_000_00 });
     for (const { voterId } of votersOf(w, w.motions[id]!)) {
@@ -548,7 +550,7 @@ export const WORLDS: Record<string, () => World> = {
     const { w, player } = firstDay();
     neverStop(w);
     // Few votes are so close: it was found by trying them all. If the numbers of the world change, another is to be found (the test says so).
-    const c = w.companies[1749]!;
+    const c = w.companies[1577]!;
     let wanted = Math.ceil(c.sharesOutstanding * 0.35);
     for (const { holderId, shares } of holdersOf(w, c.id)) {
       const gives = Math.min(wanted, Math.floor(shares * 0.6));
@@ -561,6 +563,12 @@ export const WORLDS: Record<string, () => World> = {
       for (const kind of i % 2 === 0 ? (['savedCompany', 'hired', 'madeRich'] as const) : (['pushedOut', 'lostMoney'] as const)) note(w, id, player, kind, c.id);
     });
     openMotion(w, c.id, 'replaceCeo', player);
+    return w;
+  },
+  /** With most of the shares, and so of the votes, of a company that its founder still leads. */
+  founderLeads() {
+    const { w } = seatedWithMost((world, c) => isFounder(world, c, c.ceoId));
+    neverStop(w);
     return w;
   },
   /** Somebody of a hundred and four, who thinks well of the player and knows far more than they do: they say yes today, and will not see another January. */

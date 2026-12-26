@@ -109,15 +109,14 @@ for (const size of [{ width: 1280, height: 720 }, { width: 1920, height: 1080 }]
     await openWorld(page, 'friendVotes');
     await go(page, /^Decisioni/);
     const before = page.getByTestId('leanings');
-    await expect(before).toContainText('Severino Drago potrebbe votare a tuo favore: ');
-    await expect(before).toContainText('Anselmo Battaglia potrebbe votare contro di te: ');
+    await expect(before).toContainText('Daria Mariani potrebbe votare a tuo favore: ');
     await expect(before).toContainText('Non è una promessa');
     const recent = page.getByTestId('recent-motion');
     await runTill(page, async () => (await recent.count()) > 0, '2');
-    await expect(recent.getByTestId('person-said')).toContainText('Severino Drago ha votato a tuo favore: ');
+    await expect(recent.getByTestId('person-said')).toContainText('Daria Mariani ha votato a tuo favore: ');
     await expect(before).toHaveCount(0);
     await go(page, /^Panoramica/);
-    await expect(page.getByTestId('person-said').first()).toContainText('Severino Drago ha votato a tuo favore: ');
+    await expect(page.getByTestId('person-said').first()).toContainText('Daria Mariani ha votato a tuo favore: ');
     // Why, where all of it is said.
     await page.getByTestId('person-said').first().getByRole('link').click();
     await expect(page.getByTestId('person-opinion')).toContainText('Hai messo soldi nella sua azienda quando servivano');
@@ -128,11 +127,13 @@ for (const size of [{ width: 1280, height: 720 }, { width: 1920, height: 1080 }]
 test('who loses their company to the player becomes a rival, and peace is made in the end', async ({ page }) => {
   test.setTimeout(240_000);
   const errors = watchErrors(page);
-  await openWorld(page, 'control');
+  await openWorld(page, 'founderLeads');
   await openMine(page);
   await page.locator('#propose-replaceCeo').getByRole('button').click();
   const dialog = page.getByRole('dialog');
-  await expect(dialog).toContainText('Se passa, Rinaldo Magni se la prenderà con te.');
+  await expect(dialog).toContainText(' se la prenderà con te.');
+  // Who it is changes with the numbers of the world.
+  const name = /Se passa, (.+?) se la prenderà con te/.exec((await dialog.textContent())!)![1]!;
   await dialog.getByRole('button', { name: 'Conferma' }).click();
   await go(page, /^Decisioni/);
   const vote = page.locator('[data-testid="motion-card"][data-kind="replaceCeo"]').getByRole('button', { name: 'Favorevole' });
@@ -142,7 +143,7 @@ test('who loses their company to the player becomes a rival, and peace is made i
   await runTill(page, async () => (await page.getByRole('button', { name: 'Rivali 1' }).count()) > 0, '2');
   await page.getByRole('button', { name: 'Rivali 1' }).click();
   await expect(page.getByTestId('known-person')).toHaveCount(1);
-  await page.getByTestId('known-person').getByRole('link').click();
+  await page.getByTestId('known-person').getByRole('link', { name }).click();
   const panel = page.getByTestId('person-opinion');
   await expect(panel).toContainText('Non ti sopporta');
   await expect(panel).toContainText('Per causa tua ha perso la sua azienda');
@@ -160,7 +161,7 @@ test('who loses their company to the player becomes a rival, and peace is made i
   }, '3', 180_000);
   await expect(panel).toContainText('Avete fatto pace');
   await go(page, /^Panoramica/);
-  await expect(page.locator('.news-line').filter({ hasText: 'La rivalità con Rinaldo Magni è finita.' })).toBeVisible();
+  await expect(page.locator('.news-line').filter({ hasText: `La rivalità con ${name} è finita.` })).toBeVisible();
   expect(errors).toEqual([]);
 });
 

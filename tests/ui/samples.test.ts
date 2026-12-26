@@ -320,7 +320,7 @@ describe('the samples of the interface are like the answers of the game', () => 
     for (const news of FAMILY_TOLD) expect(familyNewsText(news), JSON.stringify(news.data)).toMatch(/^[A-ZÈ][^{}]*[.…]$/);
     expect(new Set(FAMILY_TOLD.map(familyNewsText)).size).toBeGreaterThan(FAMILY_TOLD.length - 12);
     for (const { kind } of FAMILY_ASKS) expect(asks[kind]).toContain('{name}');
-    expect(familyNewsText(FAMILY_TOLD.find(({ data }) => data.paid !== undefined)!)).toBe('Tu e Bruno Costa vi siete separati. Con la separazione passano a lui € 60.000 e le quote di 2 aziende.');
+    expect(familyNewsText(FAMILY_TOLD.find(({ data }) => data.paid !== undefined)!)!.replaceAll('\u00a0', ' ')).toBe('Tu e Bruno Costa vi siete separati. Con la separazione passano a lui € 60.000 e le quote di 2 aziende.');
   });
 
   it('what somebody thinks of the player, and what may be asked of them', () => {

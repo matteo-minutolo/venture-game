@@ -247,7 +247,7 @@ describe('views', () => {
     ignoreReputation(w);
     expect(headerView(w, WORLD)).toEqual({
       dateIso: '2027-05-15', day: w.day, cash: 0, netWorth: { low: 0, high: 0, exact: true },
-      pendingDecisions: 0, pendingRoundIds: [], pendingBidIds: [], pendingOfferIds: [], pendingSetbackIds: [], pendingLifeIds: [], gameOver: false,
+      pendingDecisions: 0, pendingRoundIds: [], pendingBidIds: [], pendingOfferIds: [], pendingSetbackIds: [], pendingLifeIds: [], pendingFamily: 0, gameOver: false,
     });
     const h = headerView(w, holder);
     expect(h.netWorth.exact).toBe(false);

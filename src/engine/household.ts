@@ -261,9 +261,10 @@ export function checkFamily(w: World, report: (problem: string) => void): void {
       if (upbringing.mentorId !== null && (!isThere(upbringing.mentorId) || upbringing.mentorId === id)) report(`person ${id} is taught by ${upbringing.mentorId}: themself, or dead or missing`);
     }
   }
-  if (w.player == null) return;
+  const me = playerId === null ? undefined : w.persons[playerId];
+  if (w.player == null || me === undefined) return;
   const { courtship, wantsChild, gameOver } = w.player;
-  const { wed } = w.persons[playerId!]!;
+  const { wed } = me;
   if (courtship !== null) {
     const { withId } = courtship;
     if (gameOver) report('the game is over, and the player is courting');

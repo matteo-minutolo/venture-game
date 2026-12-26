@@ -21,7 +21,7 @@ import { addPlayer } from '../../src/engine/player';
 import { deserialize, problemsInSave, SAVE_VERSION, SaveError, serialize } from '../../src/engine/save';
 import { advanceDays } from '../../src/engine/tick';
 import type { FoundedCompany, World } from '../../src/engine/types';
-import { addFounded, PLAYER, smallWorld } from './helpers';
+import { addFounded, PLAYER, smallWorld, withTraitChoices } from './helpers';
 import { fingerprintOf9, playOn, workMovesOf, withoutLives } from './playOn';
 
 const folder = new URL('../fixtures/', import.meta.url);
@@ -96,7 +96,7 @@ describe(V9, () => {
     expect(JSON.parse(JSON.stringify({ ...w, pack: null, version: null, player: null }, withoutLives))).toEqual({ ...others, pack: null, version: null, player: null, bonds: {} });
     expect(w.player).toEqual({ ...player, knownTraits: {} });
     const { catalogue: traits, ...character } = CHARACTER_FOR_OLD_GAMES;
-    expect(w.pack).toEqual({ ...pack, params: { ...params, founder: FOUNDER_FOR_OLD_GAMES, ...character }, traits });
+    expect(w.pack).toEqual({ ...pack, params: { ...params, founder: FOUNDER_FOR_OLD_GAMES, ...character }, setbacks: withTraitChoices(pack.setbacks), traits });
     const me = w.playerId!;
     const [job] = w.roles[me]!;
     expect(job).toMatchObject({ kind: 'cLevel' });

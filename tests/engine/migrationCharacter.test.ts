@@ -19,7 +19,7 @@ import { advanceDays, buryDead } from '../../src/engine/tick';
 import type { Person, World } from '../../src/engine/types';
 import { personView } from '../../src/engine/views';
 import { createWorld } from '../../src/engine/worldgen';
-import { addCharacter, LOOK, mkPerson, PLAYER, smallWorld, withPlayer } from './helpers';
+import { addCharacter, LOOK, mkPerson, PLAYER, smallWorld, withPlayer, withTraitChoices } from './helpers';
 import { fingerprintOf10, founderMovesOf, playOn, withoutLives } from './playOn';
 
 const folder = new URL('../fixtures/', import.meta.url);
@@ -84,8 +84,7 @@ describe(V10, () => {
     expect(JSON.parse(JSON.stringify({ ...w, pack: null, version: null, player: null }, withoutLives))).toEqual({ ...others, pack: null, version: null, player: null, bonds: {} });
     expect(w.player).toEqual({ ...player, knownTraits: {} });
     const { catalogue: traits, ...numbers } = CHARACTER_FOR_OLD_GAMES;
-    const setbacks = pack.setbacks.map((def: any) => ({ ...def, options: [...def.options, ...(TRAIT_CHOICES_FOR_OLD_GAMES[def.id] ?? [])] }));
-    expect(w.pack).toEqual({ ...pack, params: { ...params, ...numbers }, setbacks, traits });
+    expect(w.pack).toEqual({ ...pack, params: { ...params, ...numbers }, setbacks: withTraitChoices(pack.setbacks), traits });
     expect(Object.values(w.player!.founded!).map(({ id }) => w.companies[id]?.ceoId === w.playerId)).toEqual([true, false, false]);
   });
 

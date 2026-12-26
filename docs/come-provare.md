@@ -130,7 +130,7 @@ Puoi lavorare in un'azienda, guidarla e decidere che cosa fare quando succede un
 1. **Candidati a un posto.** *Carriera* → **Cerca un incarico** → **Vedi chi cerca qualcuno** → **Candidati**. La risposta arriva in una, due o tre settimane. All'inizio i no sono normali: comincia dalle «Piccole». Dopo un no aspetti circa un anno per riprovare lì.
 2. **Rispondi a un'offerta.** Arrivano da sole, più spesso a chi è famoso, e valgono 14 giorni. Se rifiuti o non rispondi, quell'azienda non ti cerca più per un anno. Leggi se l'azienda sembra avere pochi soldi: se chiude, perdi il posto.
 3. **Guida un'azienda.** In **La tua guida** assumi, chiedi una nuova rotta o nuovo capitale. Accanto a ogni pulsante leggi chi decide: tu, il consiglio o i soci. Se è spento, leggi perché.
-4. **Affronta un imprevisto.** Ne arrivano alcuni ogni anno. In *Decisioni* leggi quanto costa ogni scelta e quanto è rischiosa. Se non rispondi entro 14 giorni si fa la scelta più prudente, e l'azienda perde un po' di vendite.
+4. **Affronta un imprevisto.** Ne arrivano alcuni ogni anno. In *Decisioni* leggi quanto costa ogni scelta e quanto è rischiosa. A volte ce n'è una in più, che puoi fare solo tu: accanto leggi quale tuo tratto la apre. Se non rispondi entro 14 giorni si fa la scelta più prudente, e l'azienda perde un po' di vendite.
 
 Guidare un'azienda prende 60 punti di attenzione, un posto da dirigente 50, e il limite è 100: oltre, rendi meno. Per lasciare un posto c'è **Dimettiti**, in *Carriera*.
 

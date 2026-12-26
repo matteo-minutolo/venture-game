@@ -4,6 +4,7 @@ import type { Command, World } from '../../../src/engine/types';
 export function moves(w: World, run: (cmd: Command) => void, u: (...key: number[]) => number): void {
   const pick = (n: number, ...key: number[]) => Math.floor(n * u(...key));
   for (const { id, companyId, def } of Object.values(w.setbacks)) {
+    // Those that ask for a trait too, which is refused to who has it not.
     const options = w.pack.setbacks.find((one) => one.id === def)!.options.length;
     if (u(companyId, 71) < 0.08) run({ c: 'answerSetback', setbackId: id, option: pick(options, companyId, 72) });
   }

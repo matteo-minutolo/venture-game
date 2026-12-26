@@ -8,6 +8,7 @@ import type { TraitMark, TraitWhat } from '../../src/engine/viewTypes';
 import { markText, yearText } from '../../src/i18n/traitMarks';
 import { traitText } from '../../src/i18n/traits';
 import { NewsLine } from '../../src/ui/components/NewsLine';
+import { Notices } from '../../src/ui/components/Notices';
 import { Career } from '../../src/ui/screens/Career';
 import { useStore } from '../../src/ui/store';
 import { TRAITS } from '../../src/worker/starts';
@@ -81,6 +82,24 @@ describe('on the page', () => {
     expect(plain(screen.getByTestId('trait-said').textContent)).toMatch(/Temeraria.*È costato circa € 20\.000\./);
   });
 
+  test('in the long list of the news, where each has one line, there is the mark alone, and it says the same to who asks', async () => {
+    const { asked } = fakeClient();
+    render(<NewsLine isBrief news={{ ...settled, marks: [{ trait: 'temerario', way: 'hurt', what: 'setback', size: 'some' }] }} />);
+    await answerAll(asked, { character: character({ sex: 'm' }), rules: RULES });
+    expect(screen.queryByTestId('trait-said')).toBeNull();
+    expect(screen.getByRole('img', { name: /Temerario/ })).toBeTruthy();
+  });
+
+  test('that a company has failed says what it has done to their fame', async () => {
+    const { asked } = fakeClient();
+    useStore.setState({ workNews: [{
+      key: 'failed 20', at: 0, stopped: false, kind: 'failed', companyId: 20, companyName: 'Alfa', founded: true, lost: 0, marks: [{ trait: 'schivo', way: 'helped', what: 'fame', size: 'some' }],
+    }] });
+    render(<Notices />);
+    await answerAll(asked, { character: character({ sex: 'm' }), rules: RULES });
+    expect(screen.getByTestId('work-notice').textContent).toContain('Schivo');
+  });
+
   test('where nothing has counted nobody asks who plays', async () => {
     const { asked } = fakeClient();
     render(<NewsLine news={settled} />);
@@ -98,7 +117,7 @@ describe('on the page', () => {
       else {
         expect(plain(box!.textContent)).toContain('Il tuo carattere nel 2029');
         expect(plain(box!.textContent)).toContain('Metodico Le aziende che guidi hanno speso circa € 14.000 in meno.');
-        expect(plain(box!.textContent)).toContain('Temerario Un imprevisto è andato peggio di come poteva andare. È costato circa € 20.000.');
+        expect(plain(box!.textContent)).toContain('Temerario Un imprevisto andato male è costato di più. È costato circa € 20.000.');
       }
       cleanup();
       useStore.setState(initial, true);

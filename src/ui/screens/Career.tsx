@@ -185,8 +185,8 @@ export function Career() {
             <CareerHistory history={career.history} grows={!isStill} />
           </div>
           <div>
-            <Posts career={career} onDone={setDone} />
             <TraitYear year={career.traitYear} />
+            <Posts career={career} onDone={setDone} />
             <Applications applications={career.applications} onDone={setDone} />
             <PastRoles roles={career.pastPosts} testId="career-past" />
           </div>

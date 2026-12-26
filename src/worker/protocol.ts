@@ -111,6 +111,8 @@ export interface FailedAlert {
   companyName: string;
   founded: boolean;
   lost: Cents;
+  /** What the character of the player had to do with what they lost of their fame. */
+  marks?: TraitMark[];
 }
 
 /**

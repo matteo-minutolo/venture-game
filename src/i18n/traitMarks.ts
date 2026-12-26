@@ -116,8 +116,8 @@ export const traitYear = {
 /** What it has come to in a year: one thing and more than one. {n} is a number, {amount} money. */
 const inAYear: Record<TraitWhat, Record<Way, { one: string; many?: string; little?: string }>> = {
   setback: {
-    helped: { one: 'Un imprevisto è andato meglio di come poteva andare.', many: '{n} imprevisti sono andati meglio di come potevano andare.' },
-    hurt: { one: 'Un imprevisto è andato peggio di come poteva andare.', many: '{n} imprevisti sono andati peggio di come potevano andare.' },
+    helped: { one: 'Un imprevisto è finito meglio.', many: '{n} imprevisti sono finiti meglio.' },
+    hurt: { one: 'Un imprevisto è finito peggio.', many: '{n} imprevisti sono finiti peggio.' },
   },
   price: { helped: { one: 'Trattando hai ottenuto circa {amount} in più.' }, hurt: { one: 'Trattando hai ottenuto circa {amount} in meno.' } },
   wait: {
@@ -152,11 +152,23 @@ const inAYear: Record<TraitWhat, Record<Way, { one: string; many?: string; littl
   },
 };
 
+/** Who is bold has more of what goes well and of what does not, who is careful less of both: which of the two it was comes from the trait. */
+const setbacksOf: Partial<Record<TraitId, Record<Way, { one: string; many: string }>>> = {
+  temerario: {
+    helped: { one: 'Un imprevisto andato bene ha reso di più.', many: '{n} imprevisti andati bene hanno reso di più.' },
+    hurt: { one: 'Un imprevisto andato male è costato di più.', many: '{n} imprevisti andati male sono costati di più.' },
+  },
+  prudente: {
+    helped: { one: 'Un imprevisto andato male è costato di meno.', many: '{n} imprevisti andati male sono costati di meno.' },
+    hurt: { one: 'Un imprevisto andato bene ha reso di meno.', many: '{n} imprevisti andati bene hanno reso di meno.' },
+  },
+};
+
 /** Hundredths of a star, from which a figure says more than «un po’». */
 const ENOUGH_STARS = 15;
 
-export function yearText({ what, way, amount, cents }: TraitLine): string {
-  const { one, many, little } = inAYear[what][way];
+export function yearText({ trait, what, way, amount, cents }: TraitLine): string {
+  const { one, many, little }: { one: string; many?: string; little?: string } = (what === 'setback' ? setbacksOf[trait] : undefined)?.[way] ?? inAYear[what][way];
   if (what === 'costs' || what === 'price' || what === 'sales') return fill(one, { amount: about(amount) });
   if (little !== undefined) return amount < ENOUGH_STARS ? little : fill(one, { n: (Math.round(amount / 10) / 10).toFixed(1).replace('.', ',') });
   const text = amount === 1 || many === undefined ? one : fill(many, { n: fmtNumber(amount) });

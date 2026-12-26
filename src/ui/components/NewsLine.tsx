@@ -15,7 +15,7 @@ import { NewsFace, NewsMark } from './CompanyMark';
 import { Link } from './Link';
 import { PersonLink, PersonNames } from './PersonLink';
 import { roleInText } from './RoleList';
-import { TraitSaid } from './person/TraitSaid';
+import { TraitHint, TraitSaid } from './person/TraitSaid';
 import { cashText, failedText, lostText, purchaseText, purchaseWhy } from '../workWords';
 
 /** The amount that sums up the event, if it is known. */
@@ -209,8 +209,8 @@ function headOf({ personId, personName, kind, data }: NewsView, parts: readonly 
   return <NewsFace id={personId} name={personName} dead={kind === 'death' || data.how === 'died'} />;
 }
 
-/** An event told in a sentence, with links to the companies in it. */
-export function NewsLine({ news }: { news: NewsView }) {
+/** An event told in a sentence, with links to the companies in it. `isBrief`: on one line, where there is no room for what the character of the player had to do with it. */
+export function NewsLine({ news, isBrief = false }: { news: NewsView; isBrief?: boolean }) {
   // Splitting on a group keeps it: odd parts are the words in braces.
   const names = { company: news.companyName ?? '', person: String(news.personName ?? news.data.name ?? '') };
   const parts = withAd(templateOf(news), names).split(/\{(\w+)\}/);
@@ -221,7 +221,8 @@ export function NewsLine({ news }: { news: NewsView }) {
         <Fragment key={i}>{i % 2 === 1 ? wordOf(news, part) : part}</Fragment>
       ))}
       {/* What was asked for, and did not come: the other side said no. */}
-      <TraitSaid marks={news.marks} which={news.id} isRefusal={news.kind === 'pendingCancelled'} />
+      {isBrief ? <TraitHint marks={news.marks} which={news.id} isRefusal={news.kind === 'pendingCancelled'} />
+        : <TraitSaid marks={news.marks} which={news.id} isRefusal={news.kind === 'pendingCancelled'} />}
     </span>
   );
 }

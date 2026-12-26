@@ -285,6 +285,7 @@ function WorkNotices({ isTogether }: { isTogether: boolean }) {
         {one.kind !== 'overload' && <CompanyMark id={one.companyId} name={one.companyName} size="text" />}
         {workText(one)}
         {one.stopped && <Stopped />}
+        {one.kind === 'failed' && <TraitSaid marks={one.marks} which={one.companyId} />}
       </p>
       {one.kind === 'shortOfCash' || one.kind === 'failed' || one.kind === 'execLet' || one.kind === 'purchase' || (one.kind === 'answer' && one.outcome === 'accepted') ? (
         <Link to="company" params={{ companyId: one.companyId }} className="control">

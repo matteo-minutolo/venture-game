@@ -23,16 +23,16 @@ function Line({ mark, which, isRefusal }: { mark: Moved; which: number; isRefusa
 }
 
 /** The same where there is room for the mark alone: the words come to who asks. */
-export function TraitHint({ marks, which }: { marks: readonly Moved[] | undefined; which: number }) {
+export function TraitHint({ marks, which, isRefusal }: { marks: readonly Moved[] | undefined; which: number; isRefusal?: boolean }) {
   const [first] = marks ?? [];
-  return first === undefined ? null : <Hint mark={first} which={which} />;
+  return first === undefined ? null : <Hint mark={first} which={which} isRefusal={isRefusal} />;
 }
 
-function Hint({ mark, which }: { mark: Moved; which: number }) {
+function Hint({ mark, which, isRefusal }: { mark: Moved; which: number; isRefusal: boolean | undefined }) {
   const sex = useMySex();
   if (sex === null) return null;
-  const text = markText(mark, sex, which);
-  return <span className="trait-hint" role="img" aria-label={text} title={text}><TraitMark id={mark.trait} size={15} /></span>;
+  const text = markText(mark, sex, which, isRefusal);
+  return <span className="trait-hint" data-testid="trait-hint" role="img" aria-label={text} title={text}><TraitMark id={mark.trait} size={15} /></span>;
 }
 
 /** What their character has done in the year: a few lines, the strongest first; nothing in a year in which it did nothing. */

@@ -6,10 +6,10 @@ import { asksPlayer } from '../engine/governance';
 import { redView } from '../engine/views/red';
 import { readMarks } from '../engine/marks';
 import { focusOf, pausesForOffers } from '../engine/roles';
-import type { Id, Round, World } from '../engine/types';
+import type { Id, News, Round, World } from '../engine/types';
 import { companyOf } from '../engine/util';
 import { REMINDER_DAYS, roundsAwaiting, setbacksAwaiting } from '../engine/views';
-import type { CourseEnd } from '../engine/viewTypes';
+import type { CourseEnd, TraitMark } from '../engine/viewTypes';
 import type { AnswerAlert, CourseAlert, ExecLetAlert, FailedAlert, OfferAlert, PostAlert, PurchaseAlert, RoundAlert, SeatAlert, SetbackAlert, TickNotice } from './protocol';
 
 
@@ -86,6 +86,12 @@ interface Work {
   focus: number;
 }
 
+/** What the character of the player had to do with it, if anything. */
+function marksOf(entry: News): { marks?: TraitMark[] } {
+  const marks = readMarks(entry);
+  return marks.length === 0 ? {} : { marks };
+}
+
 /** How far below zero its cash is, and when it fails; nothing if it is back above, or no more. */
 function inRed(w: World, companyId: Id): Pick<CompanyAlert, 'red'> {
   const c = w.companies[companyId];
@@ -111,9 +117,9 @@ export function workToday(w: World): Work {
     const { kind, companyId, data } = w.news[i]!;
     // One they have left is no news to them.
     if (kind === 'courseEnded' && data.outcome === 'finished') {
-      const { marks: _, ...end } = data;
-      const marks = readMarks(w.news[i]!);
-      work.courses.unshift({ ...(end as unknown as CourseEnd), ...(marks.length > 0 && { marks }) });
+      const end = { ...data };
+      delete end.marks;
+      work.courses.unshift({ ...(end as unknown as CourseEnd), ...marksOf(w.news[i]!) });
     }
     if (kind === 'traitGained') work.traits.unshift({ kind, trait: String(data.trait), why: data.why as TraitGained['why'] });
     if (companyId === null) continue;
@@ -128,7 +134,7 @@ export function workToday(w: World): Work {
     if (kind === 'execLeft' && data.yours === 1) {
       work.people.unshift({ ...company, personName: String(data.name), area: data.area as ExecLetAlert['area'], how: data.how as ExecLetAlert['how'] });
     }
-    if (kind === 'bankrupt' && data.mine !== undefined) work.failed.unshift({ ...company, founded: data.mine === 'founded', lost: Number(data.lost ?? 0) });
+    if (kind === 'bankrupt' && data.mine !== undefined) work.failed.unshift({ ...company, founded: data.mine === 'founded', lost: Number(data.lost ?? 0), ...marksOf(w.news[i]!) });
     if (kind === 'purchaseEnded') {
       work.purchases.unshift({
         ...company, targetId: Number(data.targetId), targetName: String(data.target),

@@ -46,7 +46,7 @@ export function position(change: Partial<PositionView> = {}): PositionView {
 /** On who should lead Alfa, open for the whole 14 days, for a player with 20%. */
 export function motion(change: Partial<MotionView> = {}): MotionView {
   return {
-    id: 9, companyId: 20, companyName: 'Alfa', kind: 'replaceCeo', proposer: null, deadlineIso: '2027-01-15',
+    id: 9, companyId: 20, companyName: 'Alfa', kind: 'replaceCeo', proposer: null, proposerId: null, deadlineIso: '2027-01-15',
     daysLeft: 14, resolvedIso: null, threshold: 'simple', myStake: 0.2, myVote: null, myVoteDecides: null,
     decidedWithoutMe: null, waitsForMe: true,
     yesShare: 0, noShare: 0, summary: { ceoName: 'Ugo Riva', ceoStarsLow: 2, ceoStarsHigh: 4 }, status: 'open',
@@ -163,7 +163,7 @@ export function fameRow(rank: number, change: Partial<FameRow> = {}): FameRow {
 
 export function character(change: Partial<CharacterView> = {}): CharacterView {
   return {
-    name: 'Anna Bruni', age: 35, sex: 'f', cash: 100_000_00,
+    id: 1, name: 'Anna Bruni', age: 35, sex: 'f', cash: 100_000_00,
     netWorth: { low: 100_000_00, high: 100_000_00, exact: true }, lifestyle: 1, salaryM: 0,
     livingM: 4_000_00, lossCarry: 0, taxPaidTotal: 0, negativeMonths: 0, ...change,
   };
@@ -180,6 +180,7 @@ export function fakeClient(answers: CommandResult[] = []) {
   const speeds: Speed[] = [];
   const client = {
     setSpeed: (speed: Speed) => void speeds.push(speed),
+    close: () => undefined,
     command: (cmd: Command) => {
       commands.push(cmd);
       return Promise.resolve(answers[commands.length - 1] ?? { ok: true });

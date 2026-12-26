@@ -9,7 +9,7 @@ import type { Column } from '../components/DataTable';
 import { EstimateText } from '../components/EstimateText';
 import { Fame } from '../components/Governance';
 import { Link } from '../components/Link';
-import { PersonLink } from '../components/PersonLink';
+import { FacedLink } from '../components/PersonLink';
 import { Segmented } from '../components/Segmented';
 import { useStore } from '../store';
 import { useRememberedFlag } from '../useRemembered';
@@ -37,7 +37,7 @@ function columnsOf(kind: 'persons' | 'companies'): Column<RankRow, never>[] {
           <MarkedLink id={r.id} name={r.name} className="company-link" narrow />
         ) : (
           <>
-            <PersonLink id={r.id} name={r.name} />
+            <FacedLink id={r.id} name={r.name} />
             {r.isPlayer && <span className="tag tag-mine">{it.rankings.me}</span>}
           </>
         ),
@@ -119,7 +119,7 @@ const FAME_COLUMNS: Column<FameRow, never>[] = [
     cell: (r) => (
       <span className="fame-who">
         <span>
-          <PersonLink id={r.id} name={r.name} />
+          <FacedLink id={r.id} name={r.name} />
           {r.isPlayer && <span className="tag tag-mine">{it.rankings.me}</span>}
         </span>
         <span className="quiet">

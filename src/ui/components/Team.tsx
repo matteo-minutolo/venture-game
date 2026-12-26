@@ -10,7 +10,7 @@ import { useSimQuery } from '../useSimQuery';
 import { PostNow } from './Candidates';
 import { ProposalButton } from './ConfirmDialog';
 import type { Proposal } from './ConfirmDialog';
-import { PersonLink } from './PersonLink';
+import { FacedLink } from './PersonLink';
 import { Stars } from './Stars';
 
 const t = mandate.team;
@@ -72,7 +72,7 @@ function Candidates({ company, area, onDone }: { company: CompanyRow; area: Exec
             return (
               <tr key={person.id}>
                 <th scope="row">
-                  <PersonLink id={person.id} name={person.name} />
+                  <FacedLink id={person.id} name={person.name} />
                   <span className="quiet"><PostNow post={post} /></span>
                 </th>
                 <td className="num">{fmtNumber(age)}</td>
@@ -144,7 +144,7 @@ export function Team({ view, row, hireBlock, dismissBlock, onDone, children }: P
                 ) : (
                   <>
                     <span className="mandate-holder">
-                      <PersonLink id={exec.person.id} name={exec.person.name} />
+                      <FacedLink id={exec.person.id} name={exec.person.name} />
                       <Stars {...exec.ability} />
                       {exec.salaryM !== null && <span className="quiet num mandate-pay">{fill(t.pay, { amount: fmtPay(exec.salaryM) })}</span>}
                     </span>

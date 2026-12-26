@@ -35,6 +35,7 @@ const myLife: Record<LifeKind, string> = {
 };
 
 export const personCard = {
+  mine: 'La tua scheda',
   family: 'Famiglia {name}',
   relatives: 'Parenti',
   noRelatives: 'Non si conoscono suoi parenti.',

@@ -11,9 +11,11 @@ import { saleFigures } from '../deals';
 import { BidActions } from './actions/BidActions';
 import { MarkedLink } from './CompanyMark';
 import { Fact } from './Panel';
+import { HolderName } from './PersonLink';
 import { daysLeft } from './RoundTerms';
 import { costFacts, dividendFact, gainFacts, heldFact, taxText } from './SaleFacts';
 import type { SaleFact } from './SaleFacts';
+import { Sentence } from './Sentence';
 import { VerdictTag } from './Tags';
 
 const t = it.deals.bid;
@@ -55,7 +57,9 @@ export function BidCard({ bid, rules }: { bid: BidView; rules: RulesView | undef
         <h3>
           <MarkedLink id={bid.companyId} name={bid.companyName} className="company-link" />
         </h3>
-        <p>{fill(bid.shares >= bid.held ? t.asksAll : t.asks, words)}</p>
+        <p>
+          <Sentence template={bid.shares >= bid.held ? t.asksAll : t.asks} words={{ ...words, name: <HolderName id={bid.buyerId} name={bid.buyerName} kind={bid.buyerKind} /> }} />
+        </p>
         <span className="quiet num bid-expires" title={fmtDate(bid.expiresIso)}>
           {fill(t.expires, { days: daysLeft(bid.daysLeft) })}
         </span>

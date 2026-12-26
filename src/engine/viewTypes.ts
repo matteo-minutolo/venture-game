@@ -147,8 +147,8 @@ export interface CompanyView {
   /** Holders and listed companies only. The valuation is null for the months in which a listed company had no price. */
   history: { dateIso: string; revenue: Cents; profit: Cents; valuation: Cents | null }[] | null;
   holders: { holderId: Id; name: string; kind: string; stake: number }[];
-  /** Names of the persons who have held shares since it was founded, largest holding first. */
-  founders: string[];
+  /** The persons who have held shares since it was founded, largest holding first. */
+  founders: PersonName[];
   openRound: RoundView | null;
   openMotions: MotionView[];
   /** What its board has on the agenda in the matters of the observer's post, where they have no vote; none of `asked`. */
@@ -305,10 +305,14 @@ export interface ChallengeAnswer {
   outlook: 'poor' | 'good' | 'nearSure';
 }
 
-/** A person as a name to show and to follow, with their fame, which is public. */
-export interface PersonRef {
+/** A person as a name to show and to follow. */
+export interface PersonName {
   id: Id;
   name: string;
+}
+
+/** With their fame, which is public. */
+export interface PersonRef extends PersonName {
   /** 1 to 5 by halves, the same for everybody. */
   fameStars: number;
 }
@@ -716,7 +720,7 @@ export interface NewsView {
   personId: Id | null;
   personName: string | null;
   /** Of a company just born, those who still hold it. */
-  founders: string[];
+  founders: PersonName[];
   /** Of an acquisition. */
   acquirer: AcquirerView | null;
   data: Record<string, number | string>;
@@ -729,6 +733,8 @@ export interface OfferView {
   companyName: string;
   sellerId: Id;
   sellerName: string;
+  /** As the `kind` of a holder. */
+  sellerKind: string;
   shares: number;
   pricePerShare: Cents;
   decidesIso: string;
@@ -754,6 +760,8 @@ export interface BidView {
   companyName: string;
   buyerId: Id;
   buyerName: string;
+  /** As the `kind` of a holder. */
+  buyerKind: string;
   /** The most the buyer takes. */
   shares: number;
   /** How many of them the player can sell now: those they hold, have not put up for sale and may sell (`locked`). */
@@ -813,6 +821,7 @@ export interface DealsView {
 }
 
 export interface CharacterView {
+  id: Id;
   name: string;
   age: number;
   sex: 'm' | 'f';
@@ -875,6 +884,8 @@ export interface MotionView {
   kind: MotionKind;
   /** Null when the company itself proposes. */
   proposer: string | null;
+  /** Of a person, to follow to their card. */
+  proposerId: Id | null;
   deadlineIso: string;
   /** 0 once closed. */
   daysLeft: number;
@@ -941,6 +952,8 @@ export interface MotionView {
 
 /** The working life of the player, as the player reads it. */
 export interface CareerView {
+  /** The player. */
+  me: PersonName;
   posts: {
     companyId: Id; companyName: string; kind: RoleKind; area: ExecArea | null; sinceIso: string; attention: number; payM: Cents;
     /** What leaving it today would cost them; null for shares, which are not a post. */

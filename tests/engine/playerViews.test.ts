@@ -50,7 +50,7 @@ describe('founders', () => {
     w.news.push({ id: 999, day: w.day, kind: 'founded', companyId: c.id, personId: null, data: { name: c.name }, concernsPlayer: false });
     w.day += 1;
     transferShares(w, c.id, bob, cid, 50);
-    const names = [`Bea Surname ${bob}`, `Ada Surname ${ann}`];
+    const names = [{ id: bob, name: `Bea Surname ${bob}` }, { id: ann, name: `Ada Surname ${ann}` }];
     expect(companyView(w, w.playerId!, c.id).founders).toEqual(names);
     expect(newsView(w, w.playerId!, 0, 1, false).rows[0]!.founders).toEqual(names);
     transferShares(w, c.id, bob, cid, 150);

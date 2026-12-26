@@ -15,7 +15,7 @@ function Fact({ line: { kind, companyId, name, n }, isMine }: { line: LifeLine; 
   return (
     <>
       {before}
-      {name === null ? t.forgotten : companyId === null ? name : <Link to="company" params={{ companyId }} className="company-link">{name}</Link>}
+      {name === null ? t.forgotten : companyId === null ? name : <Link to="company" params={{ companyId }}>{name}</Link>}
       {after}
     </>
   );

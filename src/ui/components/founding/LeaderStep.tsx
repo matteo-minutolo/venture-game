@@ -5,6 +5,7 @@ import { founding } from '../../../i18n/founding';
 import { fill } from '../../../i18n/it';
 import { AttentionChange, salaryText } from '../JobOffers';
 import { Link } from '../Link';
+import { PersonFace } from '../person/Portrait';
 import { Stars } from '../Stars';
 import '../../screens/career.css';
 import { fmtPermille, isAccepted } from './draft';
@@ -13,15 +14,16 @@ import type { Draft } from './draft';
 const t = founding.leader;
 
 /** Its name is what is read out; the rest describes it. */
-function Choice({ id, name, about, isChosen, onChoose, children }: {
-  id: string; name: string; about: ReactNode; isChosen: boolean; onChoose(): void; children: ReactNode;
+function Choice({ id, name, face, about, isChosen, onChoose, children }: {
+  id: string; name: string; face?: ReactNode; about: ReactNode; isChosen: boolean; onChoose(): void; children: ReactNode;
 }) {
   return (
     <label className={isChosen ? 'found-card found-leader chosen' : 'found-card found-leader'}>
       <input
         type="radio" name="found-leader" aria-labelledby={`${id}-name`} aria-describedby={`${id}-more ${id}-stars ${id}-asks`} checked={isChosen} onChange={onChoose}
       />
-      <div id={`${id}-more`}>
+      <div id={`${id}-more`} className={face === undefined ? undefined : 'beside-face'}>
+        {face}
         <strong id={`${id}-name`}>{name}</strong>
         <span className="quiet num">{about}</span>
       </div>
@@ -38,6 +40,7 @@ function Person({ leader: { person, age, ability, payM, sharesPermille }, isChos
       <Choice
         id={`leader-${person.id}`}
         name={person.name}
+        face={<PersonFace id={person.id} name={person.name} size="card" />}
         about={(
           <>
             {fill(t.age, { n: String(age) })}{' · '}

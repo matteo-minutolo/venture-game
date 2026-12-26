@@ -15,6 +15,7 @@ import { MarkedLink } from './CompanyMark';
 import { Link } from './Link';
 import { Money } from './Money';
 import { Fact } from './Panel';
+import { PersonFace } from './person/Portrait';
 import { PersonLink } from './PersonLink';
 import { daysLeft } from './RoundTerms';
 import { costFacts, dividendFact, gainFacts } from './SaleFacts';
@@ -284,6 +285,7 @@ function HeadsSoFar({ motion }: { motion: MotionView }) {
         <ul className="directors" aria-label={t.directors}>
           {boardVotes.map(({ person, vote, isChair, mine }, i) => (
             <li key={`${person.id} ${i}`} className={mine ? 'mine' : undefined}>
+              <PersonFace id={person.id} name={person.name} size="row" />
               <span className="director-who">
                 <PersonLink id={person.id} name={person.name} />
                 {(isChair || mine) && (
@@ -346,7 +348,7 @@ interface Props {
 }
 
 export function MotionCard({ motion, holding, showCompany, onVote }: Props) {
-  const { id, kind, myVote, myVoteDecides, decidedWithoutMe, proposer, body, waitsForMeeting } = motion;
+  const { id, kind, myVote, myVoteDecides, decidedWithoutMe, proposer, proposerId, body, waitsForMeeting } = motion;
   const isBoard = body === 'board';
   const toVote = motion.waitsForMe ? t.waits : t.mayClose;
   const deadline = myVote === null ? toVote : t.deadline;
@@ -392,7 +394,9 @@ export function MotionCard({ motion, holding, showCompany, onVote }: Props) {
           {kind === 'dividend' && holding?.listed && t.dividendListed}
         </p>
         <p className="quiet motion-rules">
-          {proposer === null ? t.byCompany : fill(t.by, { name: proposer })}. {t[motion.threshold]}{kind === 'liquidation' && proposer !== null && ` ${motion.closeAsks === undefined ? t.othersToo : founding.closingAsks[motion.closeAsks]}`}
+          {proposer === null ? t.byCompany : (
+            <Sentence template={t.by} words={{ name: proposerId === null ? proposer : <PersonLink id={proposerId} name={proposer} /> }} />
+          )}. {t[motion.threshold]}{kind === 'liquidation' && proposer !== null && ` ${motion.closeAsks === undefined ? t.othersToo : founding.closingAsks[motion.closeAsks]}`}
         </p>
       </div>
       <div className="ballot">

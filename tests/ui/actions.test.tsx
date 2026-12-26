@@ -267,7 +267,7 @@ describe('private shares', () => {
   });
 
   const offer = {
-    id: 9, companyId: 20, companyName: 'Alfa', sellerId: 31, sellerName: 'Anna Bruni', shares: 100,
+    id: 9, companyId: 20, companyName: 'Alfa', sellerId: 31, sellerName: 'Anna Bruni', sellerKind: 'person', shares: 100,
     pricePerShare: 5_00, decidesIso: '2027-01-08',
   };
 
@@ -288,7 +288,7 @@ describe('private shares', () => {
   test('what was just done is told of that operation only, with its figures', async () => {
     const at = (offers: OfferView[]) => (
       { openRound: null, position: position({ sellers, offers }) });
-    const newest = { ...offer, id: 12, sellerId: 32, sellerName: 'Fondo Uno', shares: 200, pricePerShare: 9_00 };
+    const newest = { ...offer, id: 12, sellerId: 32, sellerName: 'Fondo Uno', sellerKind: 'fund', shares: 200, pricePerShare: 9_00 };
     const { become, commands } = await openPage(at([offer]));
     fireEvent.change(screen.getByLabelText('A chi'), { target: { value: '32' } });
     write('Numero di azioni', '200');
@@ -502,7 +502,7 @@ describe('while the shareholders decide on a sale or a listing', () => {
 
   test('an offer or a listing still open stays in sight, and can be withdrawn', async () => {
     const offer: OfferView = {
-      id: 31, companyId: 20, companyName: 'Alfa', sellerId: 7, sellerName: 'Ugo Riva', shares: 100,
+      id: 31, companyId: 20, companyName: 'Alfa', sellerId: 7, sellerName: 'Ugo Riva', sellerKind: 'person', shares: 100,
       pricePerShare: 5_00, decidesIso: '2027-01-08',
     };
     const listing = {

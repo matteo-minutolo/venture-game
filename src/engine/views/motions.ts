@@ -240,13 +240,15 @@ export function motionView(w: World, obs: Id, m: Motion): MotionView {
   const closedDay = m.result?.day ?? w.day;
   const closeAsks = m.kind === 'liquidation' && isOpen && company !== undefined ? closingAsks(w, obs, company) : null;
   const payers = closeAsks === 'payers' ? payersOf(w, obs, company!) : undefined;
+  const proposer = m.proposerId === null || !counted ? null : holderOf(w, m.proposerId);
   const [fromDay, untilDay] = counted ? [m.votingFromDay, m.deadlineDay] : [closedDay, closedDay];
   return {
     id: m.id,
     companyId: m.companyId,
     companyName: company?.name ?? w.tombstones[m.companyId]!.name,
     kind: m.kind,
-    proposer: m.proposerId === null || !counted ? null : holderOf(w, m.proposerId).name,
+    proposer: proposer?.name ?? null,
+    proposerId: proposer?.kind === 'person' ? m.proposerId : null,
     deadlineIso: isoFromDay(untilDay),
     daysLeft: isOpen ? untilDay - w.day : 0,
     resolvedIso: m.result === undefined ? null : isoFromDay(m.result.day),

@@ -102,6 +102,7 @@ export function careerView(w: World, obs: Id): CareerView | null {
   const ranking = fameRankingView(w, obs, 0);
   const offers = offerViews(w, obs, state);
   return {
+    me: { id: obs, name: me.name },
     posts: rolesOf(w, obs).flatMap((role) => {
       const company = w.companies[role.companyId];
       return company === undefined ? [] : [{

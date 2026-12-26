@@ -10,7 +10,7 @@ import { ProposalButton } from './ConfirmDialog';
 import type { Proposal } from './ConfirmDialog';
 import { Fame } from './Governance';
 import { Fact } from './Panel';
-import { PersonLink } from './PersonLink';
+import { FacedLink } from './PersonLink';
 import { roleText } from './RoleList';
 import { Stars } from './Stars';
 
@@ -59,7 +59,7 @@ function List({ company, opening, onDone }: { company: CompanyRow; opening: Open
         return (
           <li key={person.id}>
             <div className="candidate-who">
-              <PersonLink id={person.id} name={person.name} />
+              <FacedLink id={person.id} name={person.name} />
               <span className="quiet num">
                 {fill(it.company.age, { n: String(age) })}, <PostNow post={candidate.post} />
               </span>

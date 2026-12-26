@@ -1,7 +1,8 @@
 /** Sample people, on which the interface is built before the engine can answer: see ../samples.test.ts. */
+import { dayFromIso } from '../../../src/engine/calendar';
 import { bornLook } from '../../../src/engine/looks';
 import type { AbilityView, PersonView } from '../../../src/engine/viewTypes';
-import type { FaceFacts, Faces } from '../../../src/ui/components/person/view';
+import type { KnownFace } from '../../../src/ui/store';
 import { ability, personView } from '../helpers';
 
 /** Seen from outside: good at finance, and still able to go far. */
@@ -112,9 +113,12 @@ export const NAMES_AT_THE_LIMIT = card({
   life: [{ year: 2030, kind: 'ceo', companyId: 70, name: LONG }],
 });
 
-const face = (id: number, familyId: number, sex: 'm' | 'f', age: number): [number, FaceFacts] => [id, { look: bornLook(16, familyId, id), sex, age }];
+const born = (year: number) => dayFromIso(`${year}-01-01`);
+const face = (id: number, familyId: number, sex: 'm' | 'f', year: number, diedIso?: string): [number, KnownFace] =>
+  [id, { look: bornLook(16, familyId, id), sex, birthDay: born(year), deathDay: diedIso === undefined ? null : dayFromIso(diedIso) }];
 /** The faces of all of them, as the game would give them. */
-export const FACES: Faces = new Map([
-  face(401, 22, 'f', 80), face(402, 22, 'm', 52), face(403, 22, 'f', 47), face(404, 22, 'm', 76), face(501, 61, 'f', 24), face(601, 90, 'm', 77), face(602, 90, 'f', 45),
-  face(801, 33, 'm', 34), face(901, 48, 'm', 61), face(902, 48, 'f', 66), [701, { look: null, sex: 'm', age: 58 }],
+export const FACES: ReadonlyMap<number, KnownFace> = new Map([
+  face(401, 22, 'f', 1956), face(402, 22, 'm', 1984), face(403, 22, 'f', 1989), face(404, 22, 'm', 1950, '2030-05-01'), face(501, 61, 'f', 2011),
+  face(601, 90, 'm', 1951, '2028-11-03'), face(602, 90, 'f', 1990), face(801, 33, 'm', 2001), face(901, 48, 'm', 1974), face(902, 48, 'f', 1970),
+  [701, { look: null, sex: 'm', birthDay: born(1977), deathDay: null }],
 ]);

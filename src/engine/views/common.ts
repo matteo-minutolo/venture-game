@@ -147,12 +147,14 @@ export function roundView(w: World, obs: Id, c: Company): RoundView | null {
 }
 
 export function offerView(w: World, o: BuyOffer): OfferView {
+  const seller = holderOf(w, o.sellerId);
   return {
     id: o.id,
     companyId: o.companyId,
     companyName: companyOf(w, o.companyId).name,
     sellerId: o.sellerId,
-    sellerName: holderOf(w, o.sellerId).name,
+    sellerName: seller.name,
+    sellerKind: seller.kind,
     shares: o.shares,
     pricePerShare: o.pricePerShare,
     decidesIso: isoFromDay(o.decidesDay),

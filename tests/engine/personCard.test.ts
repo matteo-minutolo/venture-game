@@ -204,7 +204,7 @@ describe('the life of a person', () => {
     const founder = mkPerson(w);
     const c = mkCompany(w, { name: 'Alfa', ceoId: founder.id, foundedDay: w.day });
     issueShares(w, c.id, founder.id, 1_000);
-    expect(companyView(w, WORLD, c.id)!.founders).toEqual([cardOf(w, founder.id).name]);
+    expect(companyView(w, WORLD, c.id)!.founders).toEqual([{ id: founder.id, name: cardOf(w, founder.id).name }]);
     expect(told(w, founder.id)).toContain('2027 founded Alfa');
     w.day += 400;
     const heir = mkPerson(w);

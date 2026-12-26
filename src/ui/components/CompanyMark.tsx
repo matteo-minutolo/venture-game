@@ -8,6 +8,7 @@ import { useLogo } from '../packs';
 import { useStore } from '../store';
 import type { Params } from '../store';
 import { Link } from './Link';
+import { PersonFace } from './person/Portrait';
 import { useGeneratedMark } from './useGeneratedMark';
 
 const initialsOf = (name: string) =>
@@ -104,6 +105,11 @@ function NoMark() {
 export function NewsMark({ id, name }: { id: Id | null; name: string | null }) {
   if (id === null) return <NoMark />;
   return name === null ? null : <CompanyMark id={id} name={name} size="text" />;
+}
+
+/** The face of the person a piece of news begins with, in as much room. */
+export function NewsFace({ id, name, dead }: { id: Id; name: string; dead: boolean }) {
+  return <span className={useRoom('text')}><PersonFace id={id} name={name} size="row" dead={dead} /></span>;
 }
 
 /** The name of a company with its mark, as lists show it: it opens its page. */

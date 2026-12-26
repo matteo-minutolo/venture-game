@@ -1,12 +1,6 @@
-/** What the card of a person adds to what the game tells of them: how their face is drawn. */
-import type { Look } from '../../../engine/looks';
-import type { Id } from '../../../engine/types';
+/** How the face at the head of a card is dressed. */
 import type { PersonView } from '../../../engine/viewTypes';
 import type { Dress, Means } from '../../../faces/sizes';
-
-/** What it takes to draw a face; `look` is null for who has the name of a real person: the game does not invent their face. */
-export interface FaceFacts { look: Look | null; sex: 'm' | 'f'; age: number }
-export type Faces = ReadonlyMap<Id, FaceFacts>;
 
 const [MODEST, RICH] = [300_000_00, 20_000_000_00];
 

@@ -94,6 +94,7 @@ export function characterView(w: World, obs: Id): CharacterView | null {
   const { net, generic } = incomeM(w, obs);
   const { lifestyle, lossCarry, taxPaidTotal, negativeMonths } = state;
   return {
+    id: obs,
     name: `${person.firstName} ${person.lastName}`,
     age: age(w, person),
     sex: person.sex,

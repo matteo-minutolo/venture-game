@@ -1,15 +1,23 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
-import { afterEach, describe, expect, test } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, test } from 'vitest';
 import type { PersonView } from '../../src/engine/viewTypes';
 import { personCard } from '../../src/i18n/person';
 import { PersonCard } from '../../src/ui/components/person/PersonCard';
+import { useFaceDrawer } from '../../src/ui/components/person/Portrait';
+import { useStore } from '../../src/ui/store';
 import { hueOf, initialsOf } from '../../src/ui/components/person/familyLook';
 import { outfitOf } from '../../src/ui/components/person/view';
 import { FACES, FOUNDER_REMEMBERED, MYSELF, NAMES_AT_THE_LIMIT, REAL_NAME, TYCOON, UNKNOWN } from './samples/person';
 
-afterEach(cleanup);
-const show = (person: PersonView, faces = FACES) => render(<PersonCard person={person} faces={faces} />).container;
+const initial = useStore.getState();
+beforeAll(useFaceDrawer.load);
+beforeEach(() => useStore.setState({ faces: FACES }));
+afterEach(() => {
+  cleanup();
+  useStore.setState(initial, true);
+});
+const show = (person: PersonView) => render(<PersonCard person={person} />).container;
 const part = (id: string) => screen.getByTestId(id);
 
 describe('the card of a person', () => {
@@ -98,7 +106,8 @@ describe('the card of a person', () => {
   });
 
   test('keeps the place of a face that has not come yet, and leaves nothing unsaid', () => {
-    const card = show(TYCOON, new Map());
+    useStore.setState({ faces: new Map() });
+    const card = show(TYCOON);
     expect(card.querySelectorAll('.portrait')).toHaveLength(4);
     expect(card.querySelector('svg.face')).toBeNull();
     for (const person of [TYCOON, UNKNOWN, FOUNDER_REMEMBERED, REAL_NAME, MYSELF, NAMES_AT_THE_LIMIT]) {

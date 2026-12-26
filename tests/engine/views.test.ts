@@ -122,7 +122,7 @@ describe('views', () => {
     });
     expect(v.openRound).not.toHaveProperty('commitments');
     expect(v.openMotions).toEqual([{
-      id: motion.id, companyId: priv.id, companyName: 'Alfa', kind: 'dividend', proposer: null,
+      id: motion.id, companyId: priv.id, companyName: 'Alfa', kind: 'dividend', proposer: null, proposerId: null,
       deadlineIso: isoFromDay(motion.deadlineDay), daysLeft: motion.deadlineDay - w.day,
       resolvedIso: null, threshold: 'simple', myStake: 1, myVote: null, myVoteDecides: 'both',
       decidedWithoutMe: null, waitsForMe: false,
@@ -610,7 +610,7 @@ describe('the views of the player', () => {
     const { w, player } = played();
     Object.assign(w.player!, { lossCarry: 7, taxPaidTotal: 8, negativeMonths: 1 });
     expect(characterView(w, player)).toEqual({
-      name: 'Anna Bruni', age: 35, sex: 'f', cash: 5_000_000_00, netWorth: headerView(w, player).netWorth,
+      id: player, name: 'Anna Bruni', age: 35, sex: 'f', cash: 5_000_000_00, netWorth: headerView(w, player).netWorth,
       lifestyle: 2, salaryM: 0, livingM: 10_000_00, lossCarry: 7, taxPaidTotal: 8, negativeMonths: 1,
     });
     expect(characterView(w, WORLD)).toBeNull();

@@ -97,7 +97,7 @@ function liveProfile(w: World, obs: Id, c: Company, content: ProfileContent): Pr
     ...lasting(w, c, content, w.day),
     status: 'live',
     starting: c.stage === 'idea' || !sells || (size === 'tiny' && lineOf(w, c, content)?.heavy === true),
-    founders: foundersOf(w, c),
+    founders: foundersOf(w, c).map(({ name }) => name),
     stage: c.stage,
     listed: c.listed,
     listedYear: c.listed && listing !== undefined ? yearOf(listing.day) : null,

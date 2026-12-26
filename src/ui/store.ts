@@ -1,7 +1,8 @@
 /** The state of the interface: the running game, the time controls and the screen on show. */
 import { create } from 'zustand';
 import type { CharacterView, CompanyFilter, CompanySort, Header, IdentitiesView, MarksView } from '../engine/viewTypes';
-import type { Command, Id, LeaveHow, LostWhy, PlayerSetup, SavedShape, World } from '../engine/types';
+import type { Command, Day, Id, LeaveHow, LostWhy, PlayerSetup, SavedShape, World } from '../engine/types';
+import type { Look } from '../engine/looks';
 import type { WorldSource } from '../engine/worldSource';
 import { readWorld } from '../storage/packs';
 import { PackError } from '../storage/realPack';
@@ -131,6 +132,9 @@ export interface Marks {
   upTo: Id;
 }
 
+/** What a face is drawn from; no look for who has the name of a real person. */
+export interface KnownFace { look: Look | null; sex: 'm' | 'f'; birthDay: Day; deathDay: Day | null }
+
 interface State {
   client: SimClient | null;
   gameName: string;
@@ -159,6 +163,8 @@ interface State {
   identities: IdentitiesView | null;
   /** Null until known, together with `identities`: who has a real name must not be taken for one who has not. */
   marks: Marks | null;
+  /** Of the people shown so far: see faces.ts. */
+  faces: ReadonlyMap<Id, KnownFace>;
   /** False when only watching. */
   hasPlayer: boolean;
   /** Null until the world exists. */
@@ -274,7 +280,7 @@ const FIRST_NEWS: NewsState = { group: 'all', scroll: AT_TOP };
 
 /** What changes from one game to the next. */
 const NO_GAME = {
-  client: null, gameName: '', identities: null, marks: null, hasPlayer: false, header: null, speed: 0, lastSpeed: 7, hasRun: false,
+  client: null, gameName: '', identities: null, marks: null, faces: new Map() as ReadonlyMap<Id, KnownFace>, hasPlayer: false, header: null, speed: 0, lastSpeed: 7, hasRun: false,
   stoppedToDecide: false, stoppedForRound: false, roundNews: [], stoppedForBid: false, bidNews: [], seatNews: [],
   stoppedForWork: false, offerNews: [], setbackNews: [], workNews: [], rulesNews: false,
   crash: null,

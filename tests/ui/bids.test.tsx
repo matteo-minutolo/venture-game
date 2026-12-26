@@ -23,7 +23,7 @@ const WAITING = { ...HEADER, day: 1, pendingBidIds: [7, 8] };
  */
 function bid(change: Partial<BidView> = {}): BidView {
   return {
-    id: 7, companyId: 20, companyName: 'Alfa', buyerId: 30, buyerName: 'Fondo Uno', shares: 1_000, free: 1_000,
+    id: 7, companyId: 20, companyName: 'Alfa', buyerId: 30, buyerName: 'Fondo Uno', buyerKind: 'fund', shares: 1_000, free: 1_000,
     held: 4_000, cost: 40_000_00, lossCarry: 0, heldSinceIso: '2025-01-01', heldDays: 730, dividends: 0, costDays: 730, locked: null,
     sharesOutstanding: 40_000, pricePerShare: 12_00,
     estimate: { low: 9_00, high: 11_00, exact: false }, verdict: 'above', expiresIso: '2027-01-15', daysLeft: 14,

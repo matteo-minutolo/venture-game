@@ -15,12 +15,14 @@ function bidView(w: World, obs: Id, state: PlayerState, b: Bid): BidView {
   const { pricePerShare: price } = b;
   const held = company.shares[obs] ?? 0;
   const holding = heldFor(w, obs, state, company.id);
+  const buyer = holderOf(w, b.buyerId);
   return {
     id: b.id,
     companyId: b.companyId,
     companyName: company.name,
     buyerId: b.buyerId,
-    buyerName: holderOf(w, b.buyerId).name,
+    buyerName: buyer.name,
+    buyerKind: buyer.kind,
     shares: b.shares,
     free: Math.max(0, Math.min(b.shares, held - sharesForSale(w, company.id) - (holding.locked?.shares ?? 0))),
     held,

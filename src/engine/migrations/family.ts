@@ -58,7 +58,10 @@ export const FAMILIES_FOR_OLD_GAMES = {
       serious: { attention: 20, fromAge: 18, perYear: 0.01, months: [4, 18], most: 1 },
       lastStretch: { attention: 40, fromAge: 18, perYear: 0, months: [2, 6], most: 1 },
     },
-    care: [{ costM: 0, last: 1 }, { costM: 300000, last: 0.9 }, { costM: 1500000, last: 0.82 }],
+    care: [
+      { costM: 0, last: 1, quicker: 0, eases: 0 }, { costM: 300000, last: 0.9, quicker: 0.4, eases: 0.25 }, { costM: 1500000, last: 0.82, quicker: 0.8, eases: 0.5 },
+    ],
+    rest: { upTo: 40, quicker: 0.2 },
     strain: { months: 12, most: 0.15 },
   },
 };

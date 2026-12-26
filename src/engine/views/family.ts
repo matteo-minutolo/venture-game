@@ -4,6 +4,7 @@
  */
 import { addMonths, isoFromDay, nextQuarterStart, quarterStart, ymd } from '../calendar';
 import { adoptable, childBlock } from '../children';
+import { attentionTaken, isResting } from '../health';
 import { familyAsks, familyGoesOn, livingCosts } from '../household';
 import { householdOf, isMinor, kinOf, relationOf, relativesOf, spouseOf } from '../kin';
 import { balance } from '../ledger';
@@ -12,7 +13,7 @@ import { age, whoIs } from '../people';
 import { placesFor } from '../placing';
 import { mentorOffers, schoolOffers, studiesOffers } from '../schooling';
 import { realNameOf } from '../teamViews';
-import type { CourtGesture, Id, Ill, MeetingPlace, World } from '../types';
+import type { Care, CourtGesture, Id, Ill, MeetingPlace, World } from '../types';
 import { COURT_GESTURES } from '../types';
 import type {
   AdoptionView, ChildView, ConditionView, CourtGestureView, CourtshipView, CoupleView, FamilyAskView, FamilyView, PartnersView, PlacesView, SpouseView, TreeNode, TreeView,
@@ -75,11 +76,16 @@ function childView(w: World, me: Id, id: Id): ChildView {
 const ILL_STEPS = 2;
 
 function conditionView(w: World, { id: condition, since, care }: Ill, isMine: boolean, isHome: boolean): ConditionView {
-  const { conditions, care: levels } = w.pack.params.health;
+  const { care: levels, rest } = w.pack.params.health;
+  const isSerious = condition === 'serious';
+  const byLevel = <T>(of: (level: Care) => T): [T, T, T] => [of(0), of(1), of(2)];
   return {
-    condition, sinceIso: isoFromDay(since), attention: isMine ? conditions[condition].attention : 0,
+    condition, sinceIso: isoFromDay(since), attention: isMine ? attentionTaken(w, { id: condition, care }) : 0,
     // Who lives apart sees to it by themself.
-    care: isHome && (condition === 'serious' || condition === 'lastStretch') ? { level: care, costsM: [levels[0].costM, levels[1].costM, levels[2].costM] } : null,
+    care: isHome && isSerious ? {
+      level: care, costsM: byLevel((level) => levels[level].costM), buys: isMine ? 'time' : 'odds', attention: isMine ? byLevel((level) => attentionTaken(w, { id: condition, care: level })) : null,
+    } : null,
+    rest: isMine && isSerious ? { upTo: rest.upTo, isResting: isResting(w) } : null,
   };
 }
 

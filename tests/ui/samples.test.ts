@@ -15,7 +15,7 @@ import { appointCeo } from '../../src/engine/team';
 import { advanceDay, buryDead } from '../../src/engine/tick';
 import type { World } from '../../src/engine/types';
 import type {
-  AdoptionView, CandidateView, CareerView, CharacterView, CompanyView, CourseOffer, DecisionsView, FacesView, FamilyView, FoundingView, LeaderView, MarksView, MoneyMonthsView, NewsView, OpenPostView, PartnersView, PeopleView, PersonView, PlacesView, TreeView,
+  ActingView, AdoptionView, CandidateView, CareerView, CharacterView, CompanyView, CourseOffer, DecisionsView, FacesView, FamilyView, FoundingView, GroupPreview, GroupView, JoinerView, LeaderView, MarksView, MoneyMonthsView, NewsView, OpenPostView, PartnersView, PeopleView, PersonView, PlacesView, TreeView,
 } from '../../src/engine/viewTypes';
 import { newWorkId } from '../../src/engine/workIds';
 import { createWorld } from '../../src/engine/worldgen';
@@ -27,7 +27,7 @@ import { nameOf } from '../../src/ui/components/family/words';
 import { gestures, reasonText, tieText } from '../../src/i18n/relations';
 import { createSimHandler } from '../../src/worker/handler';
 import { FAMILIES, previewOf, problemsOf } from '../../src/worker/starts';
-import { addCharacter, addFamily, addFounded, addLife, asBeforeCharacters, mkPerson, smallWorld, withPlayer } from '../engine/helpers';
+import { addGroups, addCharacter, addFamily, addFounded, addLife, asBeforeCharacters, mkPerson, smallWorld, withPlayer } from '../engine/helpers';
 import { CANDIDATES, CAREER } from './samples/career';
 import { COMPANY_BLOCKED, COMPANY_FROM_INSIDE } from './samples/company';
 import { COMPANY_FOUNDED, MARKS_WITH_LOGOS } from './samples/founded';
@@ -36,7 +36,7 @@ import { CAREER_WITH_OFFERS, OPEN_POSTS, POST_PREVIEW } from './samples/jobs';
 import { COMPANY_ANSWERING } from './samples/mandate';
 import { CAREER_WITH_LOANS, LIFE_CARD, LIFE_CARD_LATE, LIFE_NEWS, TIE_NEWS } from './samples/life';
 import {
-  HOLDING, HOLDING_BLOCKED, HOLDING_OF_OTHERS, HOLDING_TERMS, LARGE_GROUP, OWNERS, GROUP_PREVIEW, GROUP_REFUSED, SMALL_GROUP, VIA,
+  GROUP_BLOCKED, GROUP_OF_A_FRIEND, HOLDING, HOLDING_BLOCKED, HOLDING_OF_OTHERS, HOLDING_TERMS, LARGE_GROUP, OWNERS, GROUP_PREVIEW, GROUP_REFUSED, SMALL_GROUP, VIA,
 } from './samples/group';
 import { HOLDING_DEEDS } from '../../src/engine/types';
 import { ADOPTION, FAMILY, FAMILY_ALONE, FAMILY_ASKS, FAMILY_COURTING, FAMILY_TOLD, PARTNERS, PLACES, TREE } from './samples/family';
@@ -346,6 +346,29 @@ describe('the samples of the interface are like the answers of the game', () => 
     for (const block of blocks) if (block !== null) expect(words.errors[block]).toBeTruthy();
     expect([GROUP_PREVIEW.after, GROUP_REFUSED.after]).toEqual([[SMALL_GROUP], null]);
     expect([VIA.length, OWNERS.reduce((sum, { part }) => sum + part, 0)]).toEqual([2, expect.closeTo(0.4805, 12)]);
+  });
+
+  it('groups: the samples have the shape of what the engine answers', () => {
+    const w = withPlayer('large', { world: smallWorld(5, 0.1) });
+    const { line, halved, small } = addGroups(w);
+    const { ask } = asking(w);
+    for (const sample of [LARGE_GROUP, SMALL_GROUP, GROUP_OF_A_FRIEND, GROUP_BLOCKED]) {
+      for (const group of [...ask<GroupView[]>('groups'), ask<GroupView>('group', small)]) expect(differences(sample, group)).toEqual([]);
+    }
+    for (const id of [line[0], line[1], halved, small]) {
+      const { holding, owners = [] } = ask<CompanyView>('company', id);
+      for (const sample of [HOLDING, HOLDING_BLOCKED, HOLDING_OF_OTHERS]) expect(differences(sample, holding)).toEqual([]);
+      expect(differences(OWNERS, owners)).toEqual([]);
+    }
+    expect(differences(VIA, ask('via'))).toEqual([]);
+    expect(differences(HOLDING_TERMS, ask('holdingTerms'))).toEqual([]);
+    const dissolve = ask<GroupPreview>('groupPreview', { c: 'dissolveHolding', holdingId: line[0] });
+    for (const sample of [GROUP_PREVIEW, GROUP_REFUSED]) expect(differences(sample, dissolve)).toEqual([]);
+    const { shares } = w.companies[line[4]!]!;
+    const companyId = ask<GroupView>('group', line[4]).links.find(({ ownerId }) => ownerId === line[4])!.companyId;
+    expect(ask<ActingView>('acting', companyId, line[4])).toMatchObject({ via: { holdingId: line[4] }, position: { shares: w.companies[companyId]!.shares[line[4]!] } });
+    expect(Object.keys(shares).length).toBeGreaterThan(0);
+    for (const joiner of ask<JoinerView[]>('joiners', line[0])) expect(w.companies[joiner.companyId]!.shares[joiner.person.id]).toBe(joiner.shares);
   });
 
   it('what is told of the family, and what waits there for a choice', () => {

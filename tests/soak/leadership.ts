@@ -68,10 +68,9 @@ export function lab(seed: number, scale = 0.35): Lab {
   };
 }
 
-/** Every set of so many traits with no opposites, by what its traits are worth one by one: the best first. */
-export function setsOf(howMany: number, all: readonly (readonly [TraitId, TraitId])[], worth: Record<TraitId, number>): TraitId[][] {
+/** Every set of so many traits with no opposites. */
+export function setsOf(howMany: number, all: readonly (readonly [TraitId, TraitId])[]): TraitId[][] {
   const grow = (from: number, left: number): TraitId[][] => (
     left === 0 ? [[]] : all.slice(from).flatMap((pair, i) => pair.flatMap((id) => grow(from + i + 1, left - 1).map((rest) => [id, ...rest]))));
-  const value = (set: readonly TraitId[]) => set.reduce((sum, id) => sum + Math.log(worth[id]!), 0);
-  return grow(0, howMany).map((set) => ({ set, value: value(set) })).sort((a, b) => b.value - a.value).map(({ set }) => set);
+  return grow(0, howMany);
 }

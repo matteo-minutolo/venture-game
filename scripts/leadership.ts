@@ -42,6 +42,8 @@ for (const id of pairs.flat()) {
   show(id, got);
 }
 for (const id of ['perfezionista', 'pragmatico']) show(`${id}, who looks after the product`, measure([], [id]));
-const sets = setsOf(4, pairs, worth);
+// By what their traits are worth one by one, the best first.
+const value = (set: readonly string[]) => set.reduce((sum, id) => sum + Math.log(worth[id]!), 0);
+const sets = setsOf(4, pairs).map((set) => ({ set, all: value(set) })).sort((a, b) => b.all - a.all).map(({ set }) => set);
 const n = Number(values.sets);
 for (const set of [...sets.slice(0, n), ...sets.slice(-n)]) show(set.join('+'), measure(set));

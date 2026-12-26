@@ -142,8 +142,8 @@ describe('what a person owns and is worth', () => {
       advanceDays(two, 30);
       const shown = new Set(rankingsView(two, two.playerId!, 'persons', TABLE_LENGTH).rows.map(({ id }) => id));
       const hidden = Object.keys(two.persons).map(Number).filter((id) => id !== two.playerId && !shown.has(id));
-      // Nobody of them comes into the table.
-      if (isRicher) for (const id of hidden) transfer(two, WORLD, id, 1_000_00, 'seed');
+      // So little that nobody of them comes into the table.
+      if (isRicher) for (const id of hidden) transfer(two, WORLD, id, 100_00, 'seed');
       // What a private company pays is for its shareholders.
       if (isRicher) for (const { listed, execs } of Object.values(two.companies)) if (!listed) for (const exec of Object.values(execs)) if (exec !== null) exec.salaryM *= 2;
       return hidden.map((id) => cardOf(two, id, two.playerId!));

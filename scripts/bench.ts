@@ -8,7 +8,7 @@ const DIR = '/tmp/hidden';
 const cpu = () => { const { user, system } = process.cpuUsage(); return (user + system) / 1000; };
 const [what, file] = process.argv.slice(2);
 if (what === 'make') {
-  const [, , , , seed, scale] = process.argv;
+  const [, , , seed, scale] = process.argv;
   const w = createWorld(loadDataPack(rawFittizioIt), { seed: Number(seed), scale: Number(scale) });
   addPlayer(w, { firstName: 'Anna', lastName: 'Bruni', sex: 'f', age: 35, start: 'large' });
   const text = serialize(w);

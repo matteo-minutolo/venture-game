@@ -11,7 +11,7 @@ import { balance } from '../ledger';
 import { abilityView } from '../knowledge';
 import { closenessOf, partnersFor, separationTerms, weddingTerms } from '../marriage';
 import { age, whoIs } from '../people';
-import { placesFor, placingBlock } from '../placing';
+import { lookForPlaces, placingBlock } from '../placing';
 import { canBeTold, mentorOffers, schoolOffers, studiesOffers, wishOf } from '../schooling';
 import { realNameOf } from '../teamViews';
 import { traitsSeen } from '../traits';
@@ -143,7 +143,11 @@ export function placesView(w: World, obs: Id, personId: Id): PlacesView | null {
   const person = lifePerson(w, personId);
   if (!isPlaying(w, obs) || person === null || w.persons[personId] === undefined || personId === obs) return null;
   const block = placingBlock(w, personId);
-  return { person, block, offers: block !== null ? [] : placesFor(w, personId).map((offer) => ({ ...offer, companyName: w.companies[offer.post.companyId]?.name ?? '' })) };
+  const nameOf = (id: Id) => w.companies[id]?.name ?? '';
+  const { offers, tooGoodFor } = lookForPlaces(w, personId);
+  return {
+    person, block, offers: offers.map((offer) => ({ ...offer, companyName: nameOf(offer.post.companyId) })), tooGoodFor: tooGoodFor.map((companyId) => ({ companyId, companyName: nameOf(companyId) })),
+  };
 }
 
 /** The most generations that are given at once, up and down together. */

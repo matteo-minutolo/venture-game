@@ -3,7 +3,7 @@ import { useId, useState } from 'react';
 import type { Ability } from '../../../engine/types';
 import type { ChildView, FamilyAskView, PlacesView } from '../../../engine/viewTypes';
 import { familyPage } from '../../../i18n/familyPage';
-import { fmtDate, fmtExactMoney, fmtNumber, fmtPay } from '../../../i18n/format';
+import { fmtDate, fmtExactMoney, fmtNames, fmtNumber, fmtPay } from '../../../i18n/format';
 import { fill, it } from '../../../i18n/it';
 import { degreeText } from '../../studyWords';
 import { useSimQuery } from '../../useSimQuery';
@@ -177,11 +177,12 @@ function Mentor({ child: { person, upbringing }, say }: Props) {
 export function Work({ personId, say }: { personId: number; say: Say }) {
   const view = useSimQuery<PlacesView | null>('places', personId).answer?.value, w = t.work;
   if (view == null || view.block !== null) return null;
-  const { person, offers } = view;
+  const { person, offers, tooGoodFor } = view;
   return (
     <section className="family-part" data-testid="family-work">
       <h3>{w.title}</h3>
-      <p className="quiet">{offers.length === 0 ? w.none : w.lead}</p>
+      {(offers.length > 0 || tooGoodFor.length === 0) && <p className="quiet">{offers.length === 0 ? w.none : w.lead}</p>}
+      {tooGoodFor.length > 0 && <p>{fill(w.tooGood, { name: person.firstName, companies: fmtNames(tooGoodFor.map(({ companyName }) => companyName)) })}</p>}
       <ul className="family-lines">
         {offers.map(({ post, payM, isEarly, isVoted, isUnwanted, companyName }) => {
           const role = post.area === null ? it.roleKind[post.kind] : `${it.roleKind[post.kind]}, ${lower(it.career.ability[post.area])}`;

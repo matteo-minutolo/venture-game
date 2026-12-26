@@ -1384,9 +1384,9 @@ export type FamilyCommand = MarriageCommand | ChildCommand | SchoolingCommand | 
  * not of age; they still study; they are none, or not one the player decides for; they already have what is asked for them.
  */
 export type FamilyBlock =
-  | 'alreadyWed' | 'closeKin' | 'courtsNobody' | 'courtsAlready' | 'notYet' | 'partedLately' | 'notWed' | 'onlyAdoption' | 'enoughChildren' | 'underAge' | 'notYours' | 'alreadySo' | 'stillStudies';
+  | 'alreadyWed' | 'closeKin' | 'courtsNobody' | 'courtsAlready' | 'notYet' | 'partedLately' | 'notWed' | 'onlyAdoption' | 'enoughChildren' | 'underAge' | 'notYours' | 'alreadySo' | 'stillStudies' | 'tooGood';
 export const FAMILY_BLOCKS: readonly FamilyBlock[] = [
-  'alreadyWed', 'closeKin', 'courtsNobody', 'courtsAlready', 'notYet', 'partedLately', 'notWed', 'onlyAdoption', 'enoughChildren', 'underAge', 'notYours', 'alreadySo', 'stillStudies',
+  'alreadyWed', 'closeKin', 'courtsNobody', 'courtsAlready', 'notYet', 'partedLately', 'notWed', 'onlyAdoption', 'enoughChildren', 'underAge', 'notYours', 'alreadySo', 'stillStudies', 'tooGood',
 ];
 
 /** Once, in a game begun before characters: a face and some traits, which change nothing of what they can do (answered by creation.ts). */

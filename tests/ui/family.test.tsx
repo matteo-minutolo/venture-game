@@ -191,6 +191,7 @@ describe('the home', () => {
     const w = await play();
     await click(tab(/^Leo/));
     expect(screen.getByTestId('family-work').textContent).toContain('È presto per questo posto');
+    expect(screen.getByTestId('family-work').textContent).toContain('Leo è troppo in gamba per Beta: non accetterebbe, nemmeno da te.');
     await doIt(/^Dai questo incarico: Amministratore delegato/);
     expect(commands(w)).toEqual<Command[]>([{ c: 'putToWork', personId: LEO.id, post: { companyId: 20, kind: 'ceo', area: null }, payM: 8_000_00 }]);
   });

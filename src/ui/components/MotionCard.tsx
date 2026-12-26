@@ -229,7 +229,9 @@ function Terms({ motion, holding }: { motion: MotionView; holding: PortfolioRow 
           </Fact>
           {motion.payers?.map(({ holderId, name, paid, back }) => (
             <Fact key={holderId} label={name}>
-              <Sentence template={founding.payerBack} words={{ paid: <Money value={paid} />, back: <EstimateText value={roughly(back.low, back.high)} /> }} />
+              <span className="payer">
+                <Sentence template={founding.payerBack} words={{ paid: <Money value={paid} />, back: <EstimateText value={roughly(back.low, back.high)} /> }} />
+              </span>
             </Fact>
           ))}
         </dl>

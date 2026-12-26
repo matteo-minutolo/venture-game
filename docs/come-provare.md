@@ -19,7 +19,7 @@ Comincia una **partita nuova**, a 35 anni, con la partenza **media**.
 2. **Settore e nome.** Scrivi un nome: ti dice subito se è libero. Scegli il settore: su ogni riquadro leggi quanto serve almeno. Premi **Avanti: il logo**.
 3. **Logo.** Vedi otto proposte. Scegline una, chiedi **Altre proposte**, oppure fallo tu (prova 2). Premi **Avanti: chi la guida**.
 4. **Chi la guida.** Scegli **Tu**. Leggi quanta attenzione prende: all'inizio tutta, perché copri anche i posti vuoti. Finché è solo un'idea, l'azienda non ti paga. Premi **Avanti: i soldi**.
-5. **Soldi e quote.** Scrivi quanto ci metti. Sotto leggi per quanto tempo bastano. Metti almeno **€ 100.000**: con il minimo si resta presto senza. Tieni da parte un po' di quote per i dirigenti.
+5. **Soldi e quote.** Scrivi quanto ci metti. Sotto leggi per quanto tempo bastano senza vendite. Metti almeno **€ 100.000**: con il minimo si resta presto senza. Tieni da parte un po' di quote per i dirigenti.
 6. A destra vedi la scheda della tua azienda che si riempie. Premi **Fonda**, con il nome accanto.
 
 Sei sulla pagina della tua azienda. Solo ora scopri quanto è buona l'idea, in stelle. In alto trovi **La tua guida**, più sotto **La tua azienda**.
@@ -32,10 +32,10 @@ Sei sulla pagina della tua azienda. Solo ora scopri quanto è buona l'idea, in s
 
 ### 3. Falla vivere
 
-- **Assumi un dirigente**: in **La tua guida** premi **Scegli chi assumere**. Se hai tenuto da parte delle quote, una parte va a chi arriva.
-- **Chiedi capitale agli investitori.** Ti ascoltano quando all'azienda restano soldi per meno di sei mesi, e mai nel primo mese. In **La tua guida** premi **Chiedi capitale**, scrivi quanto vuoi raccogliere e il prezzo: sotto leggi tra quali cifre deve stare. Dopo circa due mesi vedi com'è finita. Il prezzo e la voglia di entrare dipendono dall'idea e dal momento del settore: spesso non viene nessuno, e la pagina lo dice. Puoi riprovare più avanti. [DA COMPLETARE DOPO LA TARATURA: quanto spesso gli investitori dicono di sì.]
-- **Metti altri soldi tuoi**: il pulsante è in **La tua azienda**. Scrivi l'importo e leggi quanti mesi compra e quanta parte avrai dopo. Si può finché hai più di metà dell'azienda e l'azienda è ancora piccola. Quando i soldi bastano per meno di sei mesi il gioco si ferma e te lo ricorda.
-- **Vendi una parte delle tue azioni**: nel riquadro **Investi** premi **Vendi azioni**, scrivi quante e a che prezzo, poi **Metti in vendita**. Puoi farlo dal primo giorno, ma all'inizio chi compra guarda soprattutto all'idea.
+- **Assumi un dirigente**: in **La tua guida** premi **Scegli chi assumere**. L'azienda deve avere in cassa soldi per nove mesi: con € 100.000 di solito ci riesci solo appena fondata, dopo il primo mese servono altri soldi. Se hai tenuto da parte delle quote, una parte va a chi arriva: sono tue, quindi scende solo la tua. Con il primo altro socio nasce un consiglio, e da quel giorno rotta e capitale li decide il consiglio.
+- **Chiedi capitale agli investitori.** Ti ascoltano quando all'azienda restano soldi per meno di nove mesi, e mai nel primo mese. In **La tua guida** premi **Chiedi capitale** e scrivi quanto vuoi raccogliere. Accanto leggi tra quali cifre devono stare importo e prezzo; se il prezzo possibile è uno solo, lo trovi già scritto. Quando l'azienda è cresciuta trovi già scritti l'importo che chiederebbe da sola e un prezzo vicino alla tua stima; se poi l'aumento fallisce, il messaggio dice se può aver pesato la cifra o il prezzo. Prima di confermare leggi quanta parte dell'azienda va a chi investe, e se perdi la maggioranza. Dopo circa due mesi vedi com'è finita. Il prezzo e la voglia di entrare dipendono dall'idea e dal momento del settore: spesso non viene nessuno, e la pagina lo dice. Puoi riprovare più avanti. Se preferisci non pensarci, spunta **Lascia che l'azienda chieda capitale da sola**: quando i soldi stanno per finire apre lei un voto, e tu voti nella stessa pagina o in *Decisioni*. Nelle aziende che fondi e guidi la casella nasce spenta. [DA COMPLETARE DOPO LA TARATURA: quanto spesso gli investitori dicono di sì.]
+- **Metti altri soldi tuoi**: il pulsante è in **La tua azienda**. Scrivi l'importo e leggi quanti mesi compra e quanta parte avrai dopo. Si può finché hai più di metà dell'azienda e l'azienda è ancora piccola. Quando i soldi bastano per meno di sei mesi il gioco si ferma e te lo ricorda. Si ferma anche se la cassa va sotto zero: leggi quanto serve, contando anche le spese del mese, entro quando, e il giorno in cui l'azienda fallirebbe. Un voto su un aumento di capitale può rimandare quel giorno, ma una volta sola: dopo sei mesi sotto zero fallisce comunque. Se il voto dice di no, passano tre mesi prima di poter chiedere ancora.
+- **Vendi una parte delle tue azioni**: nel riquadro **Investi** premi **Vendi azioni**, scrivi quante e a che prezzo, poi **Metti in vendita**. Se l'azienda è tutta tua il modulo è già aperto. Puoi farlo dal primo giorno, ma all'inizio chi compra guarda soprattutto all'idea. Dopo un imprevisto le vendite restano ferme fino ai conti del trimestre: la pagina ti dice da quando si riparte.
 
 ### 4. Affidala a un altro
 
@@ -43,8 +43,8 @@ Fonda una seconda azienda e al terzo passo scegli una persona invece di «Tu». 
 
 ### 5. Chiudila
 
-- **Se è tutta tua**, in **La tua azienda** premi **Chiudi l'azienda**. I soldi rimasti tornano a te.
-- **Se ci sono altri soci**, sotto **Proponi** scegli **Liquidazione** e poi vota «Favorevole». Chi ha ricevuto le azioni in regalo non può impedirtelo. Chi le ha comprate dice di sì se riprende quanto ha pagato, o se i soldi stanno per finire. Se passa, l'azienda chiude il giorno dopo.
+- **Se è tutta tua**, in **La tua azienda** premi **Chiudi l'azienda**. Prima di confermare leggi quanti soldi tornano a te.
+- **Se ci sono altri soci**, sotto **Proponi** scegli **Liquidazione** e poi vota «Favorevole». Chi ha ricevuto le azioni in regalo non può impedirtelo. Chi le ha comprate dice di sì se riprende quanto ha pagato, o se i soldi stanno per finire: nella scheda del voto leggi quanto ha pagato ognuno e quanto riavrebbe. Se passa, l'azienda chiude il giorno dopo. Finché c'è un aumento di capitale in corso non si può chiudere: la pagina lo dice.
 
 Dimmi soprattutto:
 

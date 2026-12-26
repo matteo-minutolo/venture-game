@@ -4,7 +4,7 @@
  */
 import type { CompanySort, SizeClass } from '../engine/viewTypes';
 import type {
-  Course, ErrorCode, ExecArea, MotionKind, NewsKind, PlayerSetup, ProposableKind, ProposalBlock, RoleKind, Round,
+  Course, ErrorCode, ExecArea, MotionKind, NewsKind, NotOpened, RoundOver, PlayerSetup, ProposableKind, ProposalBlock, RoleKind, Round,
   SeatKind, Stage, Tombstone, SectorPhase, Trend,
 } from '../engine/types';
 import { career } from './career';
@@ -196,7 +196,7 @@ const newsText: Record<NewsKind, { plain: string; withAmount?: string }> = {
   jobOfferClosed: { plain: 'L’offerta di lavoro di {company} non è più valida.' },
   applicationAnswered: { plain: '{company} risponde alla tua candidatura.' },
   postLost: { plain: 'Non hai più il tuo incarico in {company}.' },
-  shortOfCash: { plain: '{company} ha soldi per meno di sei mesi, e hai deciso tu che non cerca capitale da sola.' },
+  shortOfCash: { plain: '{company} ha soldi per meno di sei mesi, e non cercherà capitale da sola.' },
   purchaseEnded: { plain: '{company} ha chiuso la trattativa per comprare {target}.' },
   setbackOpened: { plain: 'Un imprevisto in {company}.' },
   setbackSettled: { plain: 'Si chiude un imprevisto in {company}.' },
@@ -413,11 +413,11 @@ const errors: Record<
   noCash: 'L’azienda non ha abbastanza soldi per farlo.',
   closing: 'I soci stanno votando se chiudere l’azienda: prima si aspetta la loro risposta.',
   raising: 'C’è un aumento di capitale in corso: finché non finisce, l’azienda non si può chiudere.',
-  hireMonths: 'Per assumere servono soldi per nove mesi di spese.',
+  hireMonths: 'Per assumere servono in cassa più mesi di spese di quanti ce ne sono ora.',
   idea: 'È ancora un’idea: nessuno compra un’azienda intera così presto.',
   noProfit: 'L’azienda non ha un utile da distribuire.',
   conflict: 'Non puoi decidere per l’azienda un affare che riguarda te.',
-  moneyLasts: 'L’azienda ha ancora soldi per almeno sei mesi: gli investitori ti ascolteranno quando ne resteranno meno di sei.',
+  moneyLasts: 'L’azienda ha ancora abbastanza soldi: gli investitori ti ascolteranno quando staranno per finire.',
   notReady: 'L’azienda non ha ancora quello che serve per farlo.',
   outOfRange: 'Questa cifra è fuori dai limiti permessi.',
   inDecline: 'L’azienda è in calo: per ora non può farlo.',
@@ -1255,7 +1255,7 @@ export const it = {
       gain: 'Rendimento', status: 'Situazione', each: 'Per azione',
     },
     eachHelp: 'Quanto hai pagato in media ogni azione, commissioni di borsa comprese.',
-    empty: 'Non possiedi ancora partecipazioni.',
+    empty: 'Adesso non hai partecipazioni.',
     emptyHelp: 'Quando un aumento di capitale si chiude, o compri azioni in borsa o da un socio, le trovi qui. Se fondi un’azienda, trovi qui anche quella.',
     toDeals: 'Guarda gli aumenti di capitale aperti',
     note: 'Il valore delle aziende non quotate è una stima. Per incassarlo devi trovare chi compra.',
@@ -1406,6 +1406,7 @@ export const it = {
       setback: { one: 'un imprevisto in {company}', many: '{n} imprevisti' },
       lost: { one: 'un incarico perso in {company}', many: '{n} incarichi persi' },
       hired: { one: 'un sì da {company}', many: '{n} sì alle tue candidature' },
+      failed: { one: '{company} è fallita', many: '{n} tue aziende fallite' },
       cash: { one: '{company} con pochi soldi', many: '{n} aziende con pochi soldi' },
     },
     /** To the companies they hold: where one short of cash is found. */
@@ -1850,6 +1851,22 @@ export const it = {
     courseChanged: '{company} cambia rotta: ora punta {course}.',
     /** About the work of the player; `{role}` is a post. */
     jobOffered: '{company} ti offre un incarico: {role}.',
+    /** Of a company that was all theirs. */
+    closedByYou: 'Hai chiuso {company}: quello che restava in cassa è tornato a te.',
+    /** After a round that found too little, of what the player had asked for. */
+    roundOver: {
+      amount: 'Può aver pesato la cifra: era più di quanto un’azienda così chiede di solito.',
+      price: 'Può aver pesato il prezzo: era sopra la tua stima.',
+      both: 'Possono aver pesato sia la cifra, più di quanto un’azienda così chiede di solito, sia il prezzo, sopra la tua stima.',
+    } satisfies Record<RoundOver, string>,
+    /** New capital that was decided on and never opened, by why. */
+    notOpened: {
+      nobody: '{company} voleva raccogliere nuovo capitale, ma oggi nessun investitore ne metterebbe: potrà riprovare fra tre mesi.',
+      less: '{company} non apre l’aumento di capitale: oggi gli investitori metterebbero meno di quanto era stato deciso. Puoi chiederne subito uno più piccolo.',
+      closing: '{company} non apre l’aumento di capitale: i soci stanno votando se chiudere l’azienda.',
+      price: '{company} non apre l’aumento di capitale: oggi gli investitori non pagherebbero più il prezzo deciso. Puoi chiederlo subito a un altro prezzo.',
+      shares: '{company} non apre l’aumento di capitale: nel frattempo il numero delle azioni è cambiato, e chi investe avrebbe avuto una parte diversa. Puoi chiederlo di nuovo.',
+    } satisfies Record<NotOpened, string>,
     shortOfCashAlone: '{company} ha soldi per meno di sei mesi: cercherà capitale da sola.',
     /** How a purchase ended that the player had asked for or knew of, by who and why. */
     purchase: {

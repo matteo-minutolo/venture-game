@@ -17,8 +17,12 @@ export interface AnyEngine {
 const ADDED_TO_WORLD = ['nextWorkId', 'setbacks'];
 const ADDED_TO_PLAYER = ['jobOffers', 'applications', 'delegated'];
 
-/** Everything there is in the world but its data pack and the number of its version. */
-export const fingerprintOf9 = (w: World): string => createHash('sha256').update(JSON.stringify({ ...w, pack: null, version: 0 })).digest('hex');
+/** Everything there is in the world but its data pack, the number of its version, and what is noted since of the posts of the player. */
+export function fingerprintOf9(w: World): string {
+  const player = { ...w.player! };
+  delete player.worked;
+  return createHash('sha256').update(JSON.stringify({ ...w, pack: null, version: 0, player })).digest('hex');
+}
 
 /** The same, for a world to be compared with one of version 8. */
 export function fingerprintOf8(w: World): string {

@@ -68,20 +68,45 @@ const NOTHING: Draft = {
 /** One for each game: to look at a person or a sector, the player leaves the page and comes back. */
 const kept = new WeakMap<SimClient, Draft>();
 
+/** The same through a reload of the page, for as long as the tab is open: one game's at a time. */
+const STORED = 'founding-draft';
+const VERSION = 1;
+
+function store(gameId: string | null, draft: Draft | null): void {
+  try {
+    if (draft === null) sessionStorage.removeItem(STORED);
+    else if (gameId !== null) sessionStorage.setItem(STORED, JSON.stringify({ version: VERSION, gameId, draft }));
+  } catch {
+    // The browser keeps nothing: it is still there until the page is left.
+  }
+}
+
+function stored(gameId: string | null): Draft | null {
+  try {
+    const found = JSON.parse(sessionStorage.getItem(STORED) ?? 'null') as { version: number; gameId: string; draft: Draft } | null;
+    return found !== null && found.version === VERSION && gameId !== null && found.gameId === gameId ? { ...NOTHING, ...found.draft } : null;
+  } catch {
+    return null;
+  }
+}
+
 export function useDraft() {
   const client = useStore((s) => s.client);
-  const [draft, setDraft] = useState(() => (client === null ? undefined : kept.get(client)) ?? NOTHING);
+  const gameId = useStore((s) => s.gameId);
+  const [draft, setDraft] = useState(() => (client === null ? undefined : kept.get(client)) ?? stored(gameId) ?? NOTHING);
   return {
     draft,
     change(part: Partial<Draft>) {
       setDraft((before) => {
         const after = { ...before, ...part };
         if (client !== null) kept.set(client, after);
+        store(gameId, after);
         return after;
       });
     },
     forget() {
       if (client !== null) kept.delete(client);
+      store(gameId, null);
     },
   };
 }

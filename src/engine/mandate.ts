@@ -4,9 +4,10 @@
  * Whoever leads a company with no board decides alone; where a board sits, it votes on what they
  * ask for, and never the player on a deal with themself (`isConflicted`).
  */
+import { monthsOfCash } from './founding';
 import { hasInterestIn, isClosing, isDecidingExit, noteDecision, openMotion, pendingMotions } from './governance';
-import { runwayMonths } from './financials';
 import { foundedOf, founderLock } from './founded';
+import { estimate, eyesOn } from './knowledge';
 import { isByIdea } from './ideaWorth';
 import { aiEstimateValue } from './investors';
 import { heldForOffer } from './jobs';
@@ -18,13 +19,13 @@ import { EXEC_AREAS, salaryFor } from './pay';
 import { cancelPendingOn } from './pending';
 import { askCourse, courseRefusal, hadDividendLately, rejectedLately } from './proposals';
 import { hasDirectors, seatOf } from './roles';
-import { askCostsM, failedLately, hasOpenRound, ideaRound, isBelievedIn, isRaising, leastTarget, moneyLasts, openDecidedRound } from './rounds';
+import { askCostsM, failedLately, hasOpenRound, ideaRound, isBelievedIn, isRaising, leastTarget, moneyLasts, openDecidedRound, usualTarget } from './rounds';
 import { priceLimits } from './roundPrice';
 import type { PriceByAmount } from './roundPrice';
 import { candidatesFor, hireExec, mayChangeCourse, setCourse, vacate } from './team';
 import { COURSES } from './types';
 import type {
-  News, Cents, CommandResult, Company, Course, Day, Delegation, ErrorCode, ExecArea, Id, MandateCommand, MotionKind, Power, PowerBlock, Round, World,
+  News, Cents, CommandResult, Company, Course, Day, Delegation, ErrorCode, ExecArea, Id, MandateCommand, MotionKind, Power, PowerBlock, Round, RoundOver, World,
 } from './types';
 import { annualProfit } from './valuation';
 import { addWorkNews } from './workIds';
@@ -85,7 +86,7 @@ function blockOfDay(w: World, c: Company, personId: Id, power: Power, area?: Exe
       const empty = areas.filter((one) => c.execs[one] === null);
       if (empty.length === 0) return 'notReady';
       if (empty.every((one) => heldForOffer(w, c, one))) return 'pending';
-      return annualProfit(c) > 0 || runwayMonths(w, c) >= w.pack.params.team.hireMinRunwayMonths ? null : 'hireMonths';
+      return annualProfit(c) > 0 || monthsOfCash(w, c) >= w.pack.params.team.hireMinRunwayMonths ? null : 'hireMonths';
     }
     case 'dismiss':
       return areas.some((one) => c.execs[one] !== null) ? null : 'notReady';
@@ -221,7 +222,7 @@ function toldToFounder(w: World, c: Company): News['data'] {
  * is being decided.
  */
 export function warnOfCash(w: World, c: Company): void {
-  const isShort = runwayMonths(w, c) < URGENT_RUNWAY_MONTHS;
+  const isShort = monthsOfCash(w, c) < URGENT_RUNWAY_MONTHS;
   const founded = foundedOf(w, c.id);
   if (founded !== null && !isShort) delete founded.toldOfCash;
   const asFounder = isFollowedByFounder(w, c);
@@ -275,7 +276,8 @@ function hire(w: World, player: Id, c: Company, area: ExecArea, personId: Id): C
   if (block !== null) return refuse(block);
   // Among those who would come this month: the others have not said why they would not.
   if (!candidatesFor(w, c, area, player).includes(personId)) return refuse('notAllowed');
-  hireExec(w, c, area, personId);
+  const exec = hireExec(w, c, area, personId);
+  if (c.ceoId === player) exec.chosen = true;
   return OK;
 }
 
@@ -326,6 +328,23 @@ export function noteAsked(w: World, c: Company, round: Round, personId: Id, aske
   if (wasBelow || !hasStayedSince(c, personId, askedDay) || isBelow(w, personId, c, round.pricePerShare)) round.askedBelow = personId;
 }
 
+/** The values of `payload.over`, which holds numbers alone: 1 and so on. */
+const OVERS: readonly RoundOver[] = ['amount', 'price', 'both'];
+
+/** What of a round goes beyond the usual, by what who asks for it knows (`Round.over`); null of an idea, whose price and amount are what investors would give. */
+function overOf(w: World, personId: Id, c: Company, targetAmount: Cents, pricePerShare: Cents): RoundOver | null {
+  if (isByIdea(w, c)) return null;
+  const isMuch = targetAmount > usualTarget(w, c);
+  const isDear = pricePerShare * c.sharesOutstanding > estimate(w, eyesOn(w, personId, c), c, 'valuation').high;
+  return isMuch && isDear ? 'both' : isMuch ? 'amount' : isDear ? 'price' : null;
+}
+
+/** Notes on a round just opened what the motion that asked for it said (`payload.over`). */
+export function noteOver(round: Round, over: number | undefined): void {
+  const what = over === undefined ? undefined : OVERS[over - 1];
+  if (what !== undefined) round.over = what;
+}
+
 function askForRound(w: World, player: Id, c: Company, targetAmount: Cents, pricePerShare: Cents): CommandResult {
   const block = powerBlock(w, player, c.id, 'round');
   if (block !== null) return refuse(block);
@@ -334,10 +353,14 @@ function askForRound(w: World, player: Id, c: Company, targetAmount: Cents, pric
   const price = priceLimits({ minPrice, maxPrice, ...(byAmount && { byAmount }) }, targetAmount);
   if (!isWithin(pricePerShare, price) || !isWithin(targetAmount, target) || targetAmount < pricePerShare) return refuse('outOfRange');
   const wasBelow = isBelow(w, player, c, pricePerShare);
-  const payload = { targetAmount, pricePerShare, askedBy: player, ...(wasBelow && { wasBelow: 1 }), ...(isByIdea(w, c) && { ofShares: c.sharesOutstanding }) };
-  if (!isPutToOthers(w, c, player, 'capitalIncrease', payload, runwayMonths(w, c) < URGENT_RUNWAY_MONTHS)) {
+  const over = overOf(w, player, c, targetAmount, pricePerShare);
+  const payload = { targetAmount, pricePerShare, askedBy: player, ...(over !== null && { over: OVERS.indexOf(over) + 1 }), ...(wasBelow && { wasBelow: 1 }), ...(isByIdea(w, c) && { ofShares: c.sharesOutstanding, ...(byAmount && { counted: byAmount.before }) }) };
+  if (!isPutToOthers(w, c, player, 'capitalIncrease', payload, monthsOfCash(w, c) < URGENT_RUNWAY_MONTHS)) {
     const round = openDecidedRound(w, c, targetAmount, pricePerShare);
-    if (round !== null) noteAsked(w, c, round, player, w.day, wasBelow);
+    if (round !== null) {
+      noteAsked(w, c, round, player, w.day, wasBelow);
+      noteOver(round, payload.over);
+    }
   }
   return OK;
 }

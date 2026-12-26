@@ -1,8 +1,9 @@
 /** More money of the founder's own in a company that is still small: how much, how long it lasts, and the part they then have. */
 import { useState } from 'react';
-import type { Cents } from '../../engine/types';
+import { monthsAdded } from '../../engine/moneyAhead';
+import type { Cents, Id } from '../../engine/types';
 import type { CompanyView, FoundedView } from '../../engine/viewTypes';
-import { fmtExactMoney, fmtNumber, fmtStake } from '../../i18n/format';
+import { fmtDate, fmtExactMoney, fmtNumber, fmtStake } from '../../i18n/format';
 import { founding } from '../../i18n/founding';
 import { fill } from '../../i18n/it';
 import { ActionForm } from './actions/ActionForm';
@@ -11,21 +12,26 @@ import type { Proposal } from './ConfirmDialog';
 import { lastsText } from './founding/draft';
 
 const t = founding.addMoney;
-/** Months after which how many more they are says nothing. */
-const MONTHS_MOST = 60;
+type Terms = NonNullable<FoundedView['addMoney']>;
 
-/** How long an amount pays for what is lost each month; null if nothing is. */
-const timeOf = (amount: Cents, burnM: Cents): string | null => {
-  if (burnM <= 0) return null;
-  const months = Math.floor(amount / burnM);
-  return lastsText({ months: Math.min(months, MONTHS_MOST), orMore: months >= MONTHS_MOST });
-};
+/** How much longer that amount makes it last, once it has paid what is owed; null if nothing is lost, or it does not reach so far. */
+function timeOf(terms: Terms, amount: Cents): string | null {
+  const added = monthsAdded(terms, amount);
+  return added === null ? null : lastsText(added);
+}
 
-export function AddMoney({ view, terms: { pricePerShare, burnM, block } }: { view: CompanyView; terms: NonNullable<FoundedView['addMoney']> }) {
+export function AddMoney({ view, terms }: { view: CompanyView; terms: Terms }) {
+  const { pricePerShare, block } = terms;
   const [isOpen, setOpen] = useState(false);
   const [amount, setAmount] = useState<Cents | null>(null);
   const [done, setDone] = useState<string | null>(null);
-  const { row, position, sharesOutstanding } = view;
+  /** The vote on new capital that was open when they put money in: with enough of it, it is withdrawn. */
+  const [asked, setAsked] = useState<Id | null>(null);
+  const { row, position, sharesOutstanding, red } = view;
+  /** Less than that leaves it below zero when the month closes, and it fails all the same. */
+  const missing = red?.needs?.total ?? 0;
+  const capitalVote = view.openMotions.find(({ kind }) => kind === 'capitalIncrease');
+  const isWithdrawn = asked !== null && capitalVote?.id !== asked;
   if (row === null || position === null) return null;
   if (block !== null) return <p className="quiet">{t.block[block]}</p>;
 
@@ -34,7 +40,7 @@ export function AddMoney({ view, terms: { pricePerShare, burnM, block } }: { vie
     // The cents that do not make a share are not taken.
     const taken = shares * pricePerShare;
     const [now, after] = [position.shares / sharesOutstanding, (position.shares + shares) / (sharesOutstanding + shares)];
-    const time = timeOf(taken, burnM);
+    const time = taken < missing ? null : timeOf(terms, taken);
     const words = { company: row.name, amount: fmtExactMoney(taken) };
     return {
       title: t.confirm,
@@ -45,7 +51,7 @@ export function AddMoney({ view, terms: { pricePerShare, burnM, block } }: { vie
         ...(time === null ? [] : [{ label: t.lasts, value: time }]),
         { label: t.cashAfter, value: fmtExactMoney(position.cash - taken) },
       ],
-      note: t.risk,
+      note: red !== undefined && taken < missing ? `${fill(founding.red.stillFails, { date: fmtDate(red.failsIso) })} ${t.risk}` : t.risk,
       command: { c: 'addOwnMoney', companyId: row.id, amount: asked },
       quiet: true,
       done: fill(t.done, words),
@@ -66,7 +72,7 @@ export function AddMoney({ view, terms: { pricePerShare, burnM, block } }: { vie
           {t.open}
         </button>
       </div>
-      {done !== null && <p role="status" className="gain">{done}</p>}
+      {done !== null && <p role="status" className="gain">{done}{isWithdrawn && ` ${t.withdrawn}`}</p>}
       {isOpen && (
         <ActionForm
           submit={t.submit}
@@ -75,6 +81,7 @@ export function AddMoney({ view, terms: { pricePerShare, burnM, block } }: { vie
             setOpen(false);
             setAmount(null);
             setDone(text);
+            setAsked(capitalVote?.id ?? null);
           }}
         >
           <AmountInput
@@ -83,8 +90,11 @@ export function AddMoney({ view, terms: { pricePerShare, burnM, block } }: { vie
             available={position.cash}
             check={(value) => (value < pricePerShare ? fill(t.tooLittle, { amount: fmtExactMoney(pricePerShare) }) : null)}
             echo={(value) => {
-              const time = timeOf(value, burnM);
-              return time === null ? fmtExactMoney(value) : fill(t.echo, { amount: fmtExactMoney(value), time });
+              const time = timeOf(terms, value);
+              const words = { amount: fmtExactMoney(value), missing: fmtExactMoney(missing) };
+              if (red !== undefined && value < missing) return fill(founding.red.notEnough, { ...words, fails: fmtDate(red.failsIso), date: fmtDate(red.dueIso) });
+              if (time === null) return words.amount;
+              return fill((red?.needs?.owed ?? 0) > 0 ? founding.red.justBack : t.echo, { ...words, time });
             }}
             onValid={setAmount}
           />

@@ -13,7 +13,7 @@ Che cosa provare è in `docs/come-provare.md`.
 
 ### Fondare
 
-- **Servono almeno 25.000 € per il software, di più in altri settori.** L'importo è scritto sul riquadro del settore. Il 5% va in spese e non torna.
+- **Servono almeno 45.000 € per il software, fino a 55.000 € in altri settori.** L'importo è scritto sul riquadro del settore. Il 5% va in spese e non torna.
 - **Quanto è buona l'idea lo scopri solo dopo.** Contano le tue capacità, gli anni passati in quel settore e la fortuna. Prima di fondare nessuna schermata te lo dice.
 - **Il primo giorno leggi già una stima in stelle**: quasi sicura se la guidi tu, più incerta se la affidi. È la regola che vale per chiunque abbia un incarico.
 - **Ricaricare la partita, o fondare tante aziende di fila, non porta idee migliori**: la fortuna è la stessa per tutte le idee di due anni. [D4]
@@ -24,13 +24,18 @@ Che cosa provare è in `docs/come-provare.md`.
 
 - **Finché hai più di metà dell'azienda puoi sempre mettere altri soldi tuoi**, con **Metti altri soldi tuoi**, finché è piccola. Ricevi azioni nuove, quindi la tua parte sale. [R143]
 - **Gli investitori entrano solo se l'idea convince.** Se oggi non verrebbe nessuno, la pagina lo dice prima che tu chieda. Nel primo mese non viene mai nessuno: si aspetta.
-- **Finché l'azienda ha soldi per sei mesi o più, gli investitori non ti ascoltano.** Poi mettono quello che manca, contando la cassa che c'è. Così non si accumulano soldi che non servono. [R151]
+- **Finché l'azienda ha soldi per nove mesi o più, gli investitori non ti ascoltano.** Poi mettono quello che manca, contando la cassa che c'è. Così non si accumulano soldi che non servono. [R151]
 - **Il tempo si ferma se l'azienda ha soldi per meno di sei mesi**, anche quando la guida un altro. In quel caso te lo dice una volta, ogni volta che ci arriva. [R145]
-- **Se nessuno mette altri soldi, l'azienda fallisce** e perdi quello che ci hai messo.
+- **Il prezzo di un aumento è quello che confermi.** Se il giorno dopo nessuno pagherebbe più quel prezzo, l'aumento non si apre e le notizie dicono perché. Non si apre mai a un prezzo più basso. [R154]
+- **La scheda del voto dice che cosa perdi**: il prezzo, la parte che va a chi investe, la tua parte dopo, e se non hai più la maggioranza. [R154]
+- **Un'azienda che fondi non chiede capitale da sola** finché non lo decidi tu, con la casella sotto **Chiedi capitale**. [R154]
+- **Quando la cassa va sotto zero il tempo si ferma.** L'avviso dice quanto serve per restare sopra zero anche dopo le spese del mese, entro quando, e in che giorno l'azienda fallisce. Se metti di meno, fallisce lo stesso. [R154]
+- **Un voto può rimandare il fallimento una volta sola**: dopo sei mesi sotto zero fallisce comunque. Se il voto dice di no, passano tre mesi prima di poter chiedere ancora capitale. Vale per le aziende che guidi, che hai fondato o di cui hai più di un terzo. [R157]
+- **Se nessuno mette altri soldi, l'azienda fallisce**: il tempo si ferma e leggi quanto hai perso. Vale anche se la guida un altro. [R154]
 
 ### Chi comanda
 
-- **Con più di metà delle azioni nessuno può toglierti la guida.** Se scendi sotto, gli altri soci possono mettere un altro al tuo posto. Può bastare il primo aumento di capitale.
+- **Con più di metà delle azioni nessuno può toglierti la guida.** Se scendi sotto, gli altri soci possono mettere un altro al tuo posto. Un aumento vende al massimo il 20%: se non compri mai, può succedere al terzo o al quarto.
 - **Guidare un'azienda appena nata non ti fa ancora trovare lavoro altrove.** Conta quando l'azienda è cresciuta. *Carriera* lo dice. [R141]
 
 ### Chiudere
@@ -39,6 +44,7 @@ Che cosa provare è in `docs/come-provare.md`.
 - **Se ci sono altri soci serve un voto.** Vale per tutte le aziende, anche per quelle che non hai fondato: oltre ai due terzi dei voti serve il sì di chi ha più di metà delle azioni degli altri. I tuoi parenti e le tue altre aziende non contano come «altri». [D5]
 - **Nelle aziende che hai fondato conta solo chi ha pagato le sue azioni.** Le quote regalate a chi guida o ai dirigenti votano, ma non ti bloccano. [R144]
 - **Gli investitori dicono di sì in due casi**: se riprendono almeno quanto hanno pagato, o se i soldi rimasti bastano per meno di tre mesi. In ogni caso dicono di no se tu ti riprendi più di quanto ci hai messo. [R144]
+- **Non si chiude un'azienda mentre raccoglie capitale**, e non si raccoglie capitale mentre si vota se chiuderla. Altrimenti chi ha appena pagato vedrebbe i suoi soldi divisi fra tutti. [R156]
 - **Se un aumento costa meno della tua stima, puoi comprare solo la tua parte.** Vale per te, i tuoi parenti e le tue altre aziende. Così la parte degli altri non scende a poco prezzo. [R147]
 - **Chi ha pagato in un aumento non ti rivende le azioni a meno**, finché l'azienda è piccola. La finestra di acquisto te lo dice prima. [R144]
 
@@ -63,7 +69,7 @@ Che cosa provare è in `docs/come-provare.md`.
 - **Le quote per i dirigenti escono dalle tue**, non da quelle degli investitori. Restano tue finché non assumi. Se è sbagliata: assumere ti costa un po' troppo. [D9]
 - **Parenti e tue altre aziende non possono comprare la tua idea.** Altrimenti potresti venderla a te stesso con i soldi degli investitori. Se è sbagliata: non puoi aiutare un'idea con un'altra tua azienda. [R133]
 - **Nessuno compra per intero un'azienda che è ancora un'idea.** Se è sbagliata: manca un modo di uscire presto. [R132]
-- **Un aumento vende al massimo il 30% di un'azienda ancora piccola.** Se è sbagliata: raccogli poco alla volta. [R132]
+- **Un aumento vende al massimo il 20% di un'azienda ancora piccola.** Se è sbagliata: raccogli poco alla volta. [R132]
 - **Ogni investitore interessato si fa avanti al massimo una volta l'anno.** Se è sbagliata: vendere richiede troppa pazienza.
 - **Lasciare indietro tante aziende piccole abbassa la fiducia nelle tue idee** per cinque anni. Se è sbagliata: chi ha avuto sfortuna fatica troppo a ricominciare. [R132]
 - **Il pubblico della borsa conta tra gli «altri» solo quando sei tu a proporre di chiudere.** Se è sbagliata: il mondo chiude troppe o troppo poche aziende.

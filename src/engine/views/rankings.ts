@@ -85,6 +85,7 @@ export function rulesView(w: World): RulesView {
     ...(!abilities.grows && { stillAbilities: true as const }),
     fameGetsHarder: fame.gainAtTop < 1,
     fameSalesY: [...team.effects.fameSalesY],
+    hireMonths: team.hireMinRunwayMonths,
   };
 }
 

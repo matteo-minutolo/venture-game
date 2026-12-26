@@ -260,10 +260,8 @@ export function askersOf(w: World, c: Company, investors: readonly InvestorProfi
 /** New capital that investors would put in a company the player founded. */
 export interface FirstMoney {
   target: Cents;
-  /** What the company counts for in it before that money comes in. It may be more than somebody pays for shares of the player's: this money stays in the company. */
+  /** What the company counts for in it before that money comes in, the same however much is asked for. It may be more than somebody pays for shares of the player's: this money stays in the company. */
   before: Cents;
-  /** The same however little is asked for. */
-  worth: Cents;
 }
 
 /** Whether investors would come today, by how good the idea looks: the same answer for half a year, and for all that the player has founded, so that asking again does not change it. */
@@ -278,7 +276,7 @@ export function hasBackers(w: World, c: Company): boolean {
 
 /**
  * The most that a company valued for its idea can raise today, or null if nobody would: the better the idea looks, the more
- * months of its costs. Its price is such that the new shares are never more than `rounds.partMost` of it, so that who
+ * months of its costs. Its price is such that all of those months would take `rounds.partMost` of it, and less money less: who
  * founded it still holds it. What is in the till is taken off, so that rounds do not pile up. `wanted` is what it would ask for, `usual`
  * what it would be worth, by the rules of all, and `costsM` what it spends a month, as investors count it (`askCostsM` in rounds.ts).
  */
@@ -290,8 +288,7 @@ export function firstMoney(w: World, c: Company, wanted: Cents, usual: number, c
   const spends = between(atStars(months, stars), w.pack.params.roundTargetMonths, fade) * costsM;
   const target = Math.round(Math.min(wanted, spends - Math.max(0, balance(w, c.id))));
   if (target < 4 * w.pack.params.minTicketFloor) return null;
-  const worth = foundedValue(w, c, usual);
-  return { target, worth, before: Math.max(worth, Math.ceil(target * (1 - partMost) / partMost)) };
+  return { target, before: Math.max(foundedValue(w, c, usual), Math.ceil(spends * (1 - partMost) / partMost)) };
 }
 
 export interface Interest {

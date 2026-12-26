@@ -125,7 +125,7 @@ export const HOLDING_TERMS: HoldingTermsView = {
 /** A second company goes into the holding, and nobody has to be asked. */
 export const GROUP_PREVIEW: GroupPreview = {
   refusal: null, before: [{ ...SMALL_GROUP, nodes: SMALL_GROUP.nodes.filter(({ id }) => id !== 21), links: SMALL_GROUP.links.filter(({ companyId }) => companyId !== 21) }], after: [SMALL_GROUP],
-  newShares: 2_667, fees: 0, tax: 0, taxPutOff: 10_400_00, worthBefore: about(1_340_000_00), worthAfter: about(1_340_000_00), cash: 0, asks: [],
+  newShares: 2_667, fees: 0, tax: 0, taxPutOff: 10_400_00, worthBefore: about(1_340_000_00), worthAfter: about(1_340_000_00), cash: 0, topUp: null, asks: [],
 };
 /** It would own itself. */
 export const GROUP_REFUSED: GroupPreview = { ...GROUP_PREVIEW, refusal: 'circle', after: null, newShares: null, taxPutOff: 0, worthAfter: GROUP_PREVIEW.worthBefore };

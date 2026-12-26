@@ -1690,10 +1690,14 @@ export interface GroupPreview {
   /** What comes to the player in cash, or goes if below zero, before tax and fees. */
   cash: Cents;
   fees: Cents;
+  /** To close one below zero that nobody above can pay for: what the player puts in the holding right above first. To be sent back with the command. */
+  topUp: { holdingId: Id; name: string; amount: Cents } | null;
   /** Due now, by the player and their holdings. */
   tax: Cents;
   /** Tax put off, which stays on the shares. */
   taxPutOff: Cents;
+  /** As in `MotionView`: from when it could be carried out, if not on every day until the vote is over. Also where it may not be asked for today. Absent if there is nothing to say. */
+  dealDay?: NonNullable<MotionView['dealDay']>;
   worthBefore: Estimate;
   worthAfter: Estimate;
   /** The holdings whose others must say yes besides the player, in the order in which they are asked. `both`: two thirds of all, and more than half of those that are not who decides. */

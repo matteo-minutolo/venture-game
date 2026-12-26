@@ -1927,6 +1927,7 @@ export const it = {
       },
     },
     motionPassed: 'Votazione conclusa: approvata. {company}, {motion}.',
+    motionWaits: 'Votazione conclusa: approvata, ma si applica il primo giorno in cui quelle azioni si possono scambiare. {company}, {motion}.',
     motionRejected: 'Votazione conclusa: respinta. {company}, {motion}.',
     motionVoid: 'Decade il voto dei soci di {company}: {motion}.',
     motionVoidBoard: 'Decade la decisione del consiglio di {company}: {motion}.',

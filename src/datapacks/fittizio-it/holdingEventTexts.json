@@ -4,22 +4,22 @@
   "situation": "{battesimo} ha quote di {azienda} da un pezzo, e non ha mai visto un dividendo. Te lo dice con un sorriso, e intanto ti mostra un foglio dove ha contato gli anni.",
   "options": [
    {
-    "label": "Digli che ci penserai",
+    "label": "{Digli|Dille} che ci penserai",
     "good": "{battesimo} piega il foglio e se lo rimette in tasca. Per ora.",
     "bad": "{battesimo} lascia il foglio sul tuo tavolo, e se ne va senza salutare."
    },
    {
-    "label": "Mostragli dove vanno i soldi",
+    "label": "{Mostragli|Mostrale} dove vanno i soldi",
     "good": "Dopo un’ora di conti {battesimo} annuisce. Il foglio, stavolta, lo riempite insieme.",
     "bad": "{battesimo} capisce tutto, e resta della sua idea."
    },
    {
-    "label": "Portalo a vedere le aziende, una per una",
+    "label": "{Portalo|Portala} a vedere le aziende, una per una",
     "good": "{battesimo} fa domande a tutti. In macchina, al ritorno, parla di quello che avete, e non di quello che manca.",
     "bad": "Il giro è lungo e {battesimo} guarda spesso l’orologio. Però ringrazia."
    },
    {
-    "label": "Raccontagli come sarà fra dieci anni",
+    "label": "{Raccontagli|Raccontale} come sarà fra dieci anni",
     "good": "{battesimo} ti ascolta fino in fondo. Poi chiede se può raccontarlo anche a casa sua.",
     "bad": "{battesimo} dice che fra dieci anni ne riparlerete, allora."
    }
@@ -31,7 +31,7 @@
   "options": [
    {
     "label": "Ascolta, e non promettere niente",
-    "good": "Parlate a lungo, e alla fine la voglia di uscire è un po’ più piccola.",
+    "good": "Parlate fino a tardi. Sulla porta {battesimo} si volta a guardare la targa, e per ora la lascia dov’è.",
     "bad": "{battesimo} si aspettava un consiglio, e resta con la domanda."
    },
    {
@@ -53,7 +53,7 @@
    {
     "label": "Cambia discorso anche tu",
     "good": "Il dolce, in effetti, era molto buono.",
-    "bad": "{battesimo} capisce che la domanda ti ha dato fastidio, e si chiude."
+    "bad": "{battesimo} capisce che hai capito, e per il resto della cena parla soltanto con l’altro lato del tavolo."
    },
    {
     "label": "Di’ che per ora non si vende",
@@ -150,7 +150,7 @@
     "bad": "{battesimo} sente soltanto il no."
    },
    {
-    "label": "Fagli passare qualche giorno con te",
+    "label": "{Fagli|Falle} passare qualche giorno con te",
     "good": "{battesimo} prende appunti su tutto. Alla fine non vuole più la scrivania: vuole capire.",
     "bad": "Il secondo giorno {battesimo} si annoia, il terzo arriva tardi. Almeno ora lo sapete."
    }
@@ -162,7 +162,7 @@
   "options": [
    {
     "label": "Rimanda all’anno prossimo",
-    "good": "L’anno prossimo sembra lontano, e {battesimo} sorride.",
+    "good": "{battesimo} lo segna sull’agenda nuova, che è ancora tutta vuota.",
     "bad": "{battesimo} lo aveva già detto agli altri."
    },
    {
@@ -174,6 +174,189 @@
     "label": "Due giorni insieme, fuori città",
     "good": "La seconda sera cantano. Per mesi, al telefono, si sente che si conoscono.",
     "bad": "Piove, e la sala ha una finestra sola. {battesimo} fa finta di divertirsi."
+   }
+  ]
+ },
+ "dividendoATavola": {
+  "title": "Perché a me non arriva niente",
+  "situation": "{battesimo} è di famiglia e ha quote di {azienda}. A tavola, davanti a tutti, chiede perché di quelle quote non ha mai visto un euro. Qualcuno smette di masticare.",
+  "options": [
+   {
+    "label": "Cambia argomento, e passa il pane",
+    "good": "Il pane fa il giro del tavolo, e la domanda con lui. Per questa volta.",
+    "bad": "{battesimo} prende il pane, lo posa, e ripete la domanda più forte."
+   },
+   {
+    "label": "Rispondi lì, davanti a tutti",
+    "good": "Spieghi dove sono finiti quei soldi con due bicchieri e una saliera. Alla fine annuisce perfino chi non ha quote.",
+    "bad": "Al terzo bicchiere che sposti {battesimo} ti interrompe: voleva un sì o un no."
+   },
+   {
+    "label": "Parlatene in ufficio, con i conti davanti",
+    "good": "In ufficio la voce si abbassa. {battesimo} legge tutto, anche le note in piccolo, e ti ringrazia.",
+    "bad": "{battesimo} viene, legge la prima pagina e dice che a tavola si capiva meglio."
+   },
+   {
+    "label": "Di’ chiaro che quei soldi servono altrove",
+    "good": "{battesimo} ci pensa su. Poi dice che è la prima risposta seria che riceve.",
+    "bad": "La verità piace a tutti, meno che a {battesimo}. Il caffè si beve in silenzio."
+   }
+  ]
+ },
+ "dueFigliDueUffici": {
+  "title": "Due figli, due uffici e un telefono",
+  "situation": "{battesimo} guida {azienda}. Un’altra azienda del gruppo la guida un altro dei tuoi figli. Ognuno ti racconta quanto è più difficile il mestiere suo: di solito al telefono, e di solito tardi.",
+  "options": [
+   {
+    "label": "Ascolta, e non fare paragoni",
+    "good": "Dici le stesse parole a tutti e due. Quando se ne accorgono, ridono.",
+    "bad": "{battesimo} scopre che le stesse parole le hai dette anche dall’altra parte, e ci resta male."
+   },
+   {
+    "label": "Una settimana ciascuno nell’ufficio dell’altro",
+    "good": "Tornano con le occhiaie, e con molto più rispetto. {battesimo} riporta anche una buona idea.",
+    "bad": "Una settimana basta a ognuno per preferire il proprio disordine."
+   },
+   {
+    "label": "Fai sapere a {battesimo} che cosa ha fatto bene",
+    "good": "{battesimo} fa finta di niente, ma il biglietto con le tue parole lo ha messo da parte.",
+    "bad": "{battesimo} ti chiede se è la stessa frase che hai usato in famiglia. Lo è."
+   }
+  ]
+ },
+ "holdingDimenticata": {
+  "title": "A che cosa serviva, questa?",
+  "situation": "Una delle tue holding sta sotto un’altra, e nessuno ricorda più perché. Nella cartella ci sono lo statuto, una foto di gruppo e un appunto che dice soltanto: poi ti spiego.",
+  "options": [
+   {
+    "label": "Rimetti la cartella al suo posto",
+    "good": "La cartella torna nell’armadio. Se serviva a qualcosa, continua a servire.",
+    "bad": "La domanda gira per gli uffici, e ognuno ha la sua risposta. Fuori, qualcuno ne ride."
+   },
+   {
+    "label": "Passaci un pomeriggio, da cima a fondo",
+    "good": "Dopo tre ore lo capisci: una ragione c’era, ed era anche buona. Stavolta la scrivi per intero.",
+    "bad": "Dopo tre ore hai capito tutto, meno il perché."
+   },
+   {
+    "label": "Fatti aiutare da chi lo fa di mestiere",
+    "good": "Trovano la ragione in un’ora. Il resto della giornata lo passano a dirti quanto era ingegnosa.",
+    "bad": "Ti consegnano un fascicolo più alto della cartella. L’ultima riga dice: da approfondire."
+   }
+  ]
+ },
+ "lunghezzaDellAtto": {
+  "title": "Il notaio legge tutto, parola per parola",
+  "situation": "Il notaio legge ad alta voce un atto del tuo gruppo, dalla prima riga all’ultima, perché così si fa. Siete a metà. Qualcuno ha gli occhi chiusi, e giura che sta ascoltando.",
+  "options": [
+   {
+    "label": "Resta immobile fino alla firma",
+    "good": "Alla fine vi stringete la mano con un certo sollievo.",
+    "bad": "Ti si addormenta una gamba, e ti alzi storcendo la bocca. In sala pensano che l’atto non ti piaccia."
+   },
+   {
+    "label": "Segui con il dito, e fai domande",
+    "good": "Alla quarta domanda il notaio si illumina: non gli capita spesso.",
+    "bad": "Per chiarezza il notaio ricomincia la pagina da capo. Dietro di te si sente un sospiro."
+   },
+   {
+    "label": "Offri il pranzo a tutti, appena è finita",
+    "good": "Si festeggia una firma come se fosse un matrimonio. Il notaio racconta barzellette, e fanno ridere.",
+    "bad": "A tavola il notaio riprende il discorso dal punto preciso in cui lo aveva lasciato."
+   }
+  ]
+ },
+ "treRiunioniUguali": {
+  "title": "Tre riunioni per dire la stessa cosa",
+  "situation": "{battesimo} guida {azienda}, che sta sotto una holding, che sta sotto un’altra holding. Così racconta come va in tre riunioni diverse. In tutte, dall’altra parte del tavolo, ci sei tu.",
+  "options": [
+   {
+    "label": "Lascia tutto com’è, le regole sono regole",
+    "good": "{battesimo} sospira, e si presenta con tre copie di tutto.",
+    "bad": "{battesimo} ti manda tre volte la stessa lettera. Alla terza si sente il tono."
+   },
+   {
+    "label": "Una riunione sola, e un verbale lungo",
+    "good": "Una mattina, un caffè. {battesimo} ritrova due giorni interi, e non sa che cosa farne.",
+    "bad": "La riunione è una, ma dura come tre."
+   },
+   {
+    "label": "Vai tu da {battesimo}, una volta al mese",
+    "good": "Arrivi, ascolti, ti siedi accanto a chi lavora. {battesimo} smette di contare le riunioni.",
+    "bad": "Arrivi nel giorno sbagliato, e nessuno ha preparato niente. Il caffè, però, è buono."
+   },
+   {
+    "label": "Disegna su un foglio chi risponde a chi",
+    "good": "Il foglio finisce appeso in tre uffici. Per la prima volta dice dappertutto la stessa cosa.",
+    "bad": "Le frecce si incrociano, e al centro c’è un nodo. Il nodo sei tu."
+   }
+  ]
+ },
+ "pranzoInSeduta": {
+  "title": "Il pranzo che diventò un’assemblea",
+  "situation": "Pranzo di famiglia. {battesimo}, che ha quote di {azienda}, chiede per scherzo chi presiede. Chiede la parola anche un altro parente, che di quote ne ha pure. Scherza, ma si alza in piedi.",
+  "options": [
+   {
+    "label": "Continua a mangiare",
+    "good": "La seduta si scioglie all’arrivo del dolce, per mancanza di attenzione.",
+    "bad": "{battesimo} mette ai voti il tuo silenzio, e perdi."
+   },
+   {
+    "label": "Dirigi tu: parla chi alza la forchetta",
+    "good": "Si discute di tutto, anche del sale nella pasta. {battesimo} propone di rifarlo.",
+    "bad": "Nessuno rispetta la forchetta, {battesimo} meno di tutti."
+   },
+   {
+    "label": "Vedetevi sul serio, con un ordine del giorno",
+    "good": "Vengono tutti, e in orario. {battesimo} prende appunti, e la volta dopo a tavola si parla d’altro.",
+    "bad": "Vengono in pochi, e uno ha sbagliato giorno. {battesimo}, almeno, ne ride."
+   },
+   {
+    "label": "Brinda a chi non ha niente da dire",
+    "good": "Ridono tutti, e la parola passa al vino.",
+    "bad": "Ridono tutti, meno {battesimo}, che qualcosa da dire lo aveva."
+   }
+  ]
+ },
+ "prontoChiSiamo": {
+  "title": "Un telefono per tutte le aziende",
+  "situation": "All’ingresso c’è un telefono solo, e chi risponde deve indovinare quale delle tue aziende stanno cercando. Da qualche tempo dice soltanto: pronto, chi siamo?",
+  "options": [
+   {
+    "label": "Lascia che indovini",
+    "good": "Dopo un po’ riconosce le voci, e non sbaglia quasi più.",
+    "bad": "A un cliente importante rispondono con il nome di un’altra tua azienda. Lui lo racconta, e lo racconta bene."
+   },
+   {
+    "label": "Un telefono per ognuna, di colori diversi",
+    "good": "Il bancone sembra una festa. Chi chiama trova subito chi cerca, e se lo ricorda.",
+    "bad": "Suonano tutti insieme, e vince sempre quello rosso."
+   },
+   {
+    "label": "Per una mattina rispondi tu",
+    "good": "In una mattina impari che cosa vogliono i clienti, e che quasi tutti cercano la porta accanto.",
+    "bad": "Passi la mattina a dire di richiamare. Fra una chiamata e l’altra, qualcosa lo impari."
+   }
+  ]
+ },
+ "manoAlzata": {
+  "title": "Una mano alzata in fondo alla sala",
+  "situation": "{battesimo} ha quote di {azienda}, viene a tutte le riunioni e non dice mai una parola. Stavolta, quando la seduta è finita e i cappotti sono già addosso, alza la mano.",
+  "options": [
+   {
+    "label": "Fai finta di non averla vista",
+    "good": "{battesimo} guarda la propria mano, come se fosse di qualcun altro, e la abbassa.",
+    "bad": "La mano resta alzata finché non si spengono le luci."
+   },
+   {
+    "label": "Rimettetevi tutti a sedere",
+    "good": "{battesimo} dice una cosa sola, ed era quella che mancava.",
+    "bad": "{battesimo} voleva sapere se avevate visto i suoi occhiali."
+   },
+   {
+    "label": "Accompagna {battesimo} a casa, e fai parlare la strada",
+    "good": "In macchina parla per un’ora. Ti dice di te cose che nessuno ti aveva detto.",
+    "bad": "In macchina parla del traffico. È la conversazione più lunga che avete mai avuto."
    }
   ]
  }

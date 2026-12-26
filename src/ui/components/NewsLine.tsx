@@ -125,6 +125,7 @@ function templateOf(n: NewsView): string {
   if (n.kind === 'acquired' && n.acquirer === null) return it.news.acquiredByUnknown;
   if (n.kind === 'motionResolved') {
     if (n.data.outcome === 'passed') return it.news.motionPassed;
+    if (n.data.outcome === 'waits') return it.news.motionWaits;
     if (n.data.outcome === 'rejected') return it.news.motionRejected;
     if (n.data.outcome === 'void') return n.data.body === 'board' ? it.news.motionVoidBoard : it.news.motionVoid;
   }

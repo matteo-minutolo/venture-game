@@ -12,6 +12,7 @@ import { useStore } from '../store';
 import { ProposalButton } from './ConfirmDialog';
 import type { Proposal } from './ConfirmDialog';
 import { EstimateText } from './EstimateText';
+import { dealDayText } from './group/dealDay';
 import { MarkedLink } from './CompanyMark';
 import { Link } from './Link';
 import { Money } from './Money';
@@ -425,6 +426,7 @@ export function MotionCard({ motion, holding, showCompany, onVote }: Props) {
           ) : text.then}{' '}
           {kind === 'dividend' && holding?.listed && t.dividendListed}
         </p>
+        {motion.dealDay !== undefined && <p className="deal-day">{dealDayText(motion.dealDay, true)}</p>}
         <LeansSaid leans={motion.leans} which={id} />
         <Leanings leanings={motion.leanings} which={id} />
         <p className="quiet motion-rules">

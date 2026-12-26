@@ -39,8 +39,8 @@ interface FrameProps {
 }
 
 /** The terms of a command are those of the preview: whoever confirms has read them. */
-const withTerms = (command: GroupChangeCommand, { newShares }: GroupPreview): GroupChangeCommand =>
-  (command.c === 'contribute' || command.c === 'askToJoin' ? { ...command, newShares: newShares ?? 0 } : command);
+const withTerms = (command: GroupChangeCommand, { newShares, topUp }: GroupPreview): GroupChangeCommand =>
+  (command.c === 'contribute' || command.c === 'askToJoin' ? { ...command, newShares: newShares ?? 0 } : command.c === 'dissolveHolding' && topUp !== null ? { ...command, topUp: topUp.amount } : command);
 
 function Frame({ title, text, command, about, ends, children, onClose }: FrameProps) {
   const run = useStore((s) => s.run);

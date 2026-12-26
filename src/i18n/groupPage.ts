@@ -250,6 +250,7 @@ export const groupPage = {
     later: 'Tasse rimandate', laterHelp: 'Quello che pagheresti se vendessi oggi: resta legato alle quote, e lo paghi solo se un giorno vendi.',
     cashIn: 'Soldi che ricevi', cashOut: 'Soldi che metti',
     newShares: 'Quote nuove', 
+    topUp: '{company} è sotto zero, e i suoi debiti vanno pagati prima di chiuderla. {name} non ha abbastanza soldi: metti tu {amount} nella sua cassa.',
     asksNobody: 'Non devi chiedere niente a nessuno: si fa subito.',
     asks: { twoThirds: 'Devono dire di sì i soci di {name}: servono due terzi dei voti.', both: 'Devono dire di sì i soci di {name}: servono due terzi dei voti, e il sì degli altri soci oltre al tuo.' },
     asksThen: 'Se dicono di sì, si fa quel giorno alle condizioni che vedi, o quasi.',

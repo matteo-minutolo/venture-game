@@ -102,7 +102,7 @@ export const TASTES: Record<Aim, Taste> = {
     likes: ['studioso', 'delegante', 'carismatico', 'pragmatico', 'instancabile'], dislikes: ['istintivo', 'accentratore', 'schivo', 'generoso'],
   },
   // What an investor can do hardly counts: the money does, and how they bargain.
-  investor: { abilities: { finance: 0.5 }, perMillion: 2, likes: ['istintivo', 'negoziatore'], dislikes: ['studioso', 'accomodante'] },
+  investor: { abilities: { finance: 0.5 }, perMillion: 2, likes: ['istintivo', 'negoziatore', 'paziente'], dislikes: ['studioso', 'accomodante'] },
 };
 
 /** How much that character pleases who aims at that: by the card, and by the words of each trait. */

@@ -1,13 +1,17 @@
 /** Studying as an adult: the course being followed, those finished, and which may be started, with what each asks and gives. */
 import { useState } from 'react';
-import type { CareerView, CourseOffer, RulesView } from '../../engine/viewTypes';
+import type { TraitId } from '../../engine/types';
+import type { CareerView, CourseOffer, PersonView, RulesView } from '../../engine/viewTypes';
 import { fmtDate, fmtExactMoney, fmtMoney, fmtNumber } from '../../i18n/format';
 import { fill, it } from '../../i18n/it';
+import { traitText } from '../../i18n/traits';
 import { courseText, MAY_RAISE, study as t } from '../../i18n/study';
 import { aboutText, courseName, degreeText } from '../studyWords';
+import { useMySex } from '../reach';
 import { useSimQuery } from '../useSimQuery';
 import { ProposalButton } from './ConfirmDialog';
 import type { Proposal } from './ConfirmDialog';
+import { TraitMark } from './creation/marks';
 import { AttentionChange } from './JobOffers';
 import { Panel } from './Panel';
 import { Stars } from './Stars';
@@ -40,7 +44,23 @@ function Following({ study, todayIso, onDone }: { study: NonNullable<CareerView[
   );
 }
 
+/** Why the course teaches less than it might: they have done it before, or it is late in life. Null if it does not. */
+function whyLess({ part }: CourseOffer, isAgain: boolean): string | null {
+  const { again, late, both } = t.lesson;
+  return part >= 1 ? null : !isAgain ? late : part >= 0.5 ? again : both;
+}
+
+/** Of a trait that changes how fast they learn. */
+const LEARNS: Partial<Record<TraitId, 'quick' | 'slow'>> = { studioso: 'quick', ispirato: 'quick', istintivo: 'slow' };
+
+/** What it would leave this person, today; null for a course about a sector, which says it by itself. */
+function lessonText({ gives, nearLimit }: CourseOffer): string | null {
+  const { half, less, little, nearLimit: near } = t.lesson;
+  return gives === null ? null : gives === 'half' ? half : gives === 'less' ? less : nearLimit ? near : little;
+}
+
 function enrolling(offer: CourseOffer): Proposal {
+  const lesson = lessonText(offer);
   const { courseId, ability, sectorId, cost, months, attention, part, raises } = offer;
   const name = courseName(courseId);
   return {
@@ -50,6 +70,7 @@ function enrolling(offer: CourseOffer): Proposal {
       { label: t.cost, value: fmtExactMoney(cost) }, { label: t.lasts, value: fill(t.months, { n: fmtNumber(months) }) },
       { label: t.attention, value: `+${fmtNumber(attention)}` },
     ],
+    ...(lesson !== null && { note: lesson }),
     // The terms seen: if they are others by now, the game says so and nothing is done.
     command: { c: 'startCourse', courseId, ability, sectorId, cost, part, raises },
     refusals: { termsChanged: t.changed, ...t.block },
@@ -57,17 +78,14 @@ function enrolling(offer: CourseOffer): Proposal {
   };
 }
 
-/** How much of the course they would learn, and why less: they have done it before, or it is late in life. */
-function lessonText({ part }: CourseOffer, isAgain: boolean): string {
-  const { whole, again, late, both } = t.lesson;
-  return part >= 1 ? whole : !isAgain ? late : part >= 0.5 ? again : both;
-}
-
 function Offer({ offer, career, rules, onDone }: { offer: CourseOffer; career: CareerView; rules: RulesView | undefined; onDone(done: string): void }) {
   const { courseId, ability, sectorId, attention, after, focus, focusAfter, part, raises, level, block } = offer;
   const now = career.abilities.find((view) => view.ability === ability);
   const isAgain = career.studied.some((done) => done.courseId === courseId && done.ability === ability && done.sectorId === sectorId);
   const limits = rules?.raises;
+  const [lesson, less] = [lessonText(offer), whyLess(offer, isAgain)];
+  const sex = useMySex();
+  const learner = useSimQuery<PersonView | null>('person', career.me.id).answer?.value?.traits.find((id) => LEARNS[id] !== undefined);
   const words = limits === undefined ? null : { most: fmtNumber(limits.most), years: fmtNumber(limits.restYears) };
   return (
     <div className="study-offer" data-testid="study-offer">
@@ -75,7 +93,11 @@ function Offer({ offer, career, rules, onDone }: { offer: CourseOffer; career: C
         <p className="study-today"><span>{fill(t.today, { ability: it.career.ability[now.ability] })}</span> <Stars at={now.at} upTo={now.upTo} /></p>
       )}
       <ul className="study-says">
-        {part > 0 && <li>{lessonText(offer, isAgain)}</li>}
+        {lesson !== null && <li className={offer.gives === 'little' ? 'loss' : undefined}><strong>{lesson}</strong></li>}
+        {part > 0 && less !== null && <li>{less}</li>}
+        {lesson !== null && learner !== undefined && (
+          <li className="study-learner"><TraitMark id={learner} size={16} /> {fill(t.lesson[LEARNS[learner]!], { name: traitText(learner, sex ?? 'm')?.name ?? '' })}</li>
+        )}
         {part > 0 && words !== null && MAY_RAISE.includes(courseId) && (
           <li>
             {fill(raises ? t.raises : t.noRaise, words)}{' '}

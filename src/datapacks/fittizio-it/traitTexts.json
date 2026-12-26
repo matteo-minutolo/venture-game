@@ -44,26 +44,26 @@
   "leale": {
     "name": { "m": "Leale", "f": "Leale" },
     "good": "Resta a lungo dove lavora, e la sua squadra resta a lungo.",
-    "bad": "È più debole in Commerciale, e se non sei tu fatica a mandare via chi non rende.",
+    "bad": "È più debole in Commerciale, e fatica a mandare via chi non rende.",
     "old": { "good": "Resta a lungo dove lavora, e la sua squadra resta a lungo.", "bad": "Fatica a mandare via chi non rende." }
   },
   "spregiudicato": {
     "name": { "m": "Spregiudicato", "f": "Spregiudicata" },
-    "good": "È più forte in Commerciale, e se non sei tu manda via subito chi non rende.",
+    "good": "È più forte in Commerciale, e manda via subito chi non rende.",
     "bad": "Se ne va appena trova di meglio, e la sua squadra si scioglie presto.",
     "old": { "good": "Manda via subito chi non rende.", "bad": "Se ne va appena trova di meglio, e la sua squadra si scioglie presto." }
   },
   "paziente": {
     "name": { "m": "Paziente", "f": "Paziente" },
-    "good": "Tratta con calma e ottiene prezzi un po’ migliori, ed è più forte in Operazioni.",
-    "bad": "Aspetta di più le risposte e riceve meno offerte, ed è più debole in Prodotto.",
-    "old": { "good": "Tratta con calma e ottiene prezzi un po’ migliori.", "bad": "Aspetta di più le risposte e riceve meno offerte." }
+    "good": "Quando vota su un prezzo sa aspettare quello buono, ed è più forte in Operazioni.",
+    "bad": "Aspettando può perdere un’occasione, ed è più debole in Prodotto.",
+    "old": { "good": "Quando vota su un prezzo sa aspettare quello buono.", "bad": "Aspettando può perdere un’occasione." }
   },
   "impaziente": {
     "name": { "m": "Impaziente", "f": "Impaziente" },
-    "good": "Ha risposte più in fretta e riceve più offerte, ed è più forte in Prodotto.",
-    "bad": "Ha fretta e ottiene prezzi un po’ peggiori, ed è più debole in Operazioni.",
-    "old": { "good": "Ha risposte più in fretta e riceve più offerte.", "bad": "Ha fretta e ottiene prezzi un po’ peggiori." }
+    "good": "Non lascia passare un’occasione, ed è più forte in Prodotto.",
+    "bad": "Quando vota su un prezzo si accontenta di uno un po’ più basso, ed è più debole in Operazioni.",
+    "old": { "good": "Non lascia passare un’occasione.", "bad": "Quando vota su un prezzo si accontenta di uno un po’ più basso." }
   },
   "generoso": {
     "name": { "m": "Generoso", "f": "Generosa" },
@@ -73,7 +73,7 @@
   "avido": {
     "name": { "m": "Avido", "f": "Avida" },
     "good": "Le aziende che guida spendono meno.",
-    "bad": "Chiede di più per sé, la sua squadra resta un po’ meno, e se sei tu gli altri soci dicono sì meno volentieri."
+    "bad": "Chiede di più per sé, e la sua squadra resta un po’ meno."
   },
   "diplomatico": {
     "name": { "m": "Diplomatico", "f": "Diplomatica" },
@@ -102,11 +102,11 @@
   "instancabile": {
     "name": { "m": "Instancabile", "f": "Instancabile" },
     "good": "Regge meglio tanti incarichi insieme.",
-    "bad": "Trascura le persone: la sua squadra resta un po’ meno, e se sei tu gli altri soci dicono sì meno volentieri."
+    "bad": "Trascura le persone: la sua squadra resta un po’ meno."
   },
   "conviviale": {
     "name": { "m": "Conviviale", "f": "Conviviale" },
-    "good": "Fa amicizia: la sua squadra resta un po’ di più, e se sei tu gli altri soci dicono sì più volentieri.",
+    "good": "Fa amicizia: la sua squadra resta un po’ di più.",
     "bad": "Regge peggio tanti incarichi insieme."
   },
   "perfezionista": {
@@ -122,11 +122,11 @@
   "negoziatore": {
     "name": { "m": "Negoziatore", "f": "Negoziatrice" },
     "good": "Quando tratta un prezzo, ottiene di più.",
-    "bad": "La sua squadra resta un po’ meno a lungo, e se sei tu gli altri soci dicono sì meno volentieri."
+    "bad": "La sua squadra resta un po’ meno a lungo."
   },
   "accomodante": {
     "name": { "m": "Accomodante", "f": "Accomodante" },
-    "good": "Mette le persone a loro agio: la sua squadra resta un po’ di più, e se sei tu gli altri soci dicono sì più volentieri.",
+    "good": "Mette le persone a loro agio: la sua squadra resta un po’ di più.",
     "bad": "Quando tratta un prezzo, ottiene di meno."
   },
   "accentratore": {

@@ -30,6 +30,7 @@ La scheda a destra cambia a ogni scelta. Una freccia segna che cosa è cambiato 
 ### 2. Guarda che cosa ne è uscito
 
 1. Apri *Personaggio* e premi **La tua scheda**. Trovi il volto che hai scelto, i tuoi genitori, che ti somigliano, e il tuo carattere. Premi un tratto per leggere che cosa fa.
+   Mentre giochi, il gioco ti dice quando il tuo carattere ha contato davvero: una riga con il disegno del tratto, per esempio sotto **Com'è andata** o in *Notizie*. In *Carriera*, **Il tuo carattere quest'anno** riassume le cose in cui ha contato di più. Se non leggi niente, non ha cambiato niente.
 2. In *Personaggio* ci sono anche **I conoscenti di famiglia**, se la tua famiglia ne ha. Di ognuno conosci già un tratto. Per ora non fanno altro: conteranno con la prossima consegna.
 
 ### 3. Scopri il carattere degli altri
@@ -41,7 +42,7 @@ La scheda a destra cambia a ogni scelta. Una freccia segna che cosa è cambiato 
 ### 4. Segui un corso
 
 1. Apri *Carriera*, scendi a **Studi da adulto** e premi **Vedi i corsi**.
-2. Scegli un corso e una materia. Leggi quanto costa, quanto dura, quanta attenzione prende e quanto ti insegna.
+2. Scegli un corso e una materia. Leggi quanto costa, quanto dura, quanta attenzione prende e quanto insegnerebbe a te, oggi. Se sei quasi al tuo limite, la pagina dice che impareresti pochissimo.
 3. Premi **Iscriviti**. Il corso breve dura tre mesi*: fallo passare e leggi l'avviso alla fine. Un corso breve spesso muove meno di mezza stella: è normale.
 
 ### 5. In una partita già iniziata
@@ -53,6 +54,7 @@ Dimmi soprattutto:
 - creare il personaggio è divertente, o c'è troppo da leggere?
 - il volto ti somiglia abbastanza, se ci provi?
 - fra due tratti opposti sei indeciso, o uno è sempre meglio?
+- mentre giochi senti che carattere hai? Le righe sul tuo carattere sono giuste, o si ripetono?
 - quando scopri il carattere di qualcuno, cambi idea su di lui?
 - un corso vale i soldi che costa?
 
@@ -130,7 +132,7 @@ Puoi lavorare in un'azienda, guidarla e decidere che cosa fare quando succede un
 1. **Candidati a un posto.** *Carriera* → **Cerca un incarico** → **Vedi chi cerca qualcuno** → **Candidati**. La risposta arriva in una, due o tre settimane. All'inizio i no sono normali: comincia dalle «Piccole». Dopo un no aspetti circa un anno per riprovare lì.
 2. **Rispondi a un'offerta.** Arrivano da sole, più spesso a chi è famoso, e valgono 14 giorni. Se rifiuti o non rispondi, quell'azienda non ti cerca più per un anno. Leggi se l'azienda sembra avere pochi soldi: se chiude, perdi il posto.
 3. **Guida un'azienda.** In **La tua guida** assumi, chiedi una nuova rotta o nuovo capitale. Accanto a ogni pulsante leggi chi decide: tu, il consiglio o i soci. Se è spento, leggi perché.
-4. **Affronta un imprevisto.** Ne arrivano alcuni ogni anno. In *Decisioni* leggi quanto costa ogni scelta e quanto è rischiosa. Se non rispondi entro 14 giorni si fa la scelta più prudente, e l'azienda perde un po' di vendite.
+4. **Affronta un imprevisto.** Ne arrivano alcuni ogni anno. In *Decisioni* leggi quanto costa ogni scelta e quanto è rischiosa. A volte ce n'è una in più, che puoi fare solo tu: accanto leggi quale tuo tratto la apre. Se non rispondi entro 14 giorni si fa la scelta più prudente, e l'azienda perde un po' di vendite.
 
 Guidare un'azienda prende 60 punti di attenzione, un posto da dirigente 50, e il limite è 100: oltre, rendi meno. Per lasciare un posto c'è **Dimettiti**, in *Carriera*.
 

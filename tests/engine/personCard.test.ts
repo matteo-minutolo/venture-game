@@ -15,6 +15,7 @@ import { addRole } from '../../src/engine/roles';
 import { deserialize, serialize } from '../../src/engine/save';
 import { recordStory } from '../../src/engine/story';
 import { hireExec } from '../../src/engine/team';
+import { gainTrait } from '../../src/engine/traits';
 import { advanceDays } from '../../src/engine/tick';
 import { WORLD } from '../../src/engine/types';
 import type { Company, Id, NewsKind, PastPost, Person, World } from '../../src/engine/types';
@@ -74,7 +75,7 @@ describe('the family on a card', () => {
     expect(cardOf(w, me.id).family).toEqual({
       id: 5, name: 'Sala',
       relatives: [
-        { id: adele.id, name: 'Adele Sala', tie: 'relative' }, { id: zoe.id, name: 'Zoe Sala', tie: 'relative' }, { id: old.id, name: 'Ugo Sala', tie: 'relative', isDead: true },
+        { id: adele.id, name: 'Adele Sala', sex: 'f', tie: 'relative' }, { id: zoe.id, name: 'Zoe Sala', sex: 'f', tie: 'relative' }, { id: old.id, name: 'Ugo Sala', sex: 'f', tie: 'relative', isDead: true },
       ],
     });
     // The dead have theirs too.
@@ -273,7 +274,7 @@ describe('the life of a person', () => {
     w.tombstones[beta.id] = { id: beta.id, name: 'Beta', sectorId: beta.sectorId, foundedDay: 0, endedDay: dayFromIso('2004-01-01'), fate: 'bankrupt' };
     expect(told(w, person.id)).toEqual(['1985 born', '2001 ceo Beta', '2004 bankrupt Beta']);
     dropTombstone(w, beta.id);
-    expect(cardOf(w, person.id).life.at(-1)).toEqual({ year: 2004, kind: 'left', companyId: null, name: 'Beta' });
+    expect(cardOf(w, person.id).life.at(-1)).toEqual({ year: 2004, kind: 'left', companyId: null, name: 'Beta', post: 'ceo' });
   });
 
   it('says since when somebody chaired a board, once it is over, only where it was written down: the post has the day of their seat', () => {
@@ -354,11 +355,25 @@ describe('the life of a person', () => {
       w.player!.founded = { [alfa.id]: { id: alfa.id, day: w.day, sectorId: alfa.sectorId, paidIn: 1, own: 1, taken: 0, worked: 0 } };
       on(w, '2027-06-01', 'playerTrade', alfa, { side: 'buy', shares: 10, pricePerShare: 1 });
       on(w, '2027-09-01', 'playerTrade', alfa, { side: 'sell', shares: 10, pricePerShare: 1 });
-      const before = ['2027 founded Alfa', '2027 sold Alfa'];
+      const before = ['2027 foundedLed Alfa', '2027 sold Alfa'];
       expect(mine(w).slice(1)).toEqual(before);
       w.day = dayFromIso('2029-03-01');
       endCompany(w, alfa.id, 'acquired', beta.id);
       expect(mine(w).slice(1)).toEqual([...before, '2029 takenOver Alfa']);
+    });
+
+    it('tells whether they led what they founded, the courses they have finished, and what life has made of them', () => {
+      const { w, player, alfa, beta } = start();
+      const one = { day: w.day, sectorId: alfa.sectorId, paidIn: 1, own: 1, taken: 0, worked: 0 };
+      w.player!.founded = { [alfa.id]: { ...one, id: alfa.id }, [beta.id]: { ...one, id: beta.id, lead: { personId: beta.ceoId, payM: 1 } } };
+      const me = w.persons[player]!;
+      me.studied = [{ courseId: 'serale', ability: 'finance', sectorId: null, day: dayFromIso('2028-02-01') }];
+      w.day = dayFromIso('2029-02-01');
+      expect(gainTrait(w, player, 'temprato', 'failure')).toBe(true);
+      const life = personView(w, player, player)!.life.slice(1);
+      expect(life.map(({ year, kind, name }) => [year, kind, name])).toEqual([[2027, 'founded', 'Beta'], [2027, 'foundedLed', 'Alfa'], [2028, 'studied', null], [2029, 'trait', null]]);
+      expect(life[2]!.course).toEqual({ courseId: 'serale', ability: 'finance', sectorId: null });
+      expect(life[3]!.trait).toBe('temprato');
     });
 
     it('tells what they closed, what failed, and what came to the market with them', () => {

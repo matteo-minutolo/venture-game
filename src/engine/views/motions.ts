@@ -376,6 +376,7 @@ function setbackViews(w: World, obs: Id): SetbackView[] {
         executive: subject === null ? null : personRef(w, subject.personId),
         options: shownOrder(w, card).map((option) => ({
           option, risk: riskWord(w, obs, c, def, option), cost: sureCostOf(w, c, card, option),
+          ...(def.options[option]!.trait !== undefined && { trait: def.options[option]!.trait }),
         })),
         prudent: def.prudent,
       }];

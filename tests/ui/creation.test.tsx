@@ -23,7 +23,10 @@ beforeEach(() => {
   vi.mocked(starts.previewOf).mockImplementation(samplePreview);
   vi.mocked(starts.problemsOf).mockImplementation(sampleProblems);
 });
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  sessionStorage.clear();
+});
 
 const t = creation.steps;
 const button = (name: string | RegExp) => screen.getByRole<HTMLButtonElement>('button', { name });
@@ -68,7 +71,7 @@ describe('for who is in a hurry', () => {
     const before = now();
     pick('start-large');
     expect(now()).toMatchObject({ firstName: 'Ada', look: before.look, age: before.age, family: 'famous', traits: READY.large.traits, start: 'large' });
-    expect(card()).toContain('Famosa');
+    expect(card()).toContain('Famiglia famosa');
     expect(card()).toContain('Facile');
     // Changed by hand it is a ready start no more.
     goTo(2);
@@ -123,6 +126,18 @@ describe('the five steps', () => {
         traits: ['metodico', 'creativo'],
       },
     });
+  });
+
+  test('come back as they were after the page is loaded again', () => {
+    const { page } = open();
+    write('Nome', 'Ada');
+    goTo(4);
+    page.unmount();
+    // Nothing is left in memory.
+    open();
+    expect(title()).toBe(t.titles[3]);
+    goTo(1);
+    expect(field('Nome').value).toBe('Ada');
   });
 
   test('come back as they were after choosing another world', () => {

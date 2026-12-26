@@ -9,7 +9,7 @@ import { companiesOf } from './captable';
 import { stepFameYear } from './fame';
 import { stepCompanyMonth } from './financials';
 import { splitGrown, stepFoundingDay } from './founding';
-import { closingHolds, isBoardVoting, namesFormerCeo, refreshAttention, stepMotionsDay, voidMotion } from './governance';
+import { awaitAgain, closingHolds, isBoardVoting, namesFormerCeo, refreshAttention, stepMotionsDay, voidMotion } from './governance';
 import { stepFundsYear } from './investors';
 import {
   dividendDue, endCompany, maybeProposeDividend, payDividend, stepDistressMonth, stepFoundingMonth,
@@ -148,12 +148,12 @@ function applyMotion(w: World, m: Motion, later: Motion[]): boolean {
       break;
     }
     case 'appointIndependent':
-      if (isBoardVoting(w, company)) hold(company, m);
+      if (isBoardVoting(w, company)) hold(w, company, m);
       // The seat may have gone meanwhile, or the person can no longer take it.
       else if (!seatIndependent(w, company, m.payload.personId!)) voidMotion(w, m, 'candidateGone');
       break;
     case 'revokeIndependent':
-      if (isBoardVoting(w, company)) hold(company, m);
+      if (isBoardVoting(w, company)) hold(w, company, m);
       // Whoever has left the board since was removed by nobody.
       else if (!removeIndependent(w, company, m.payload.personId!)) voidMotion(w, m, 'candidateGone');
       break;
@@ -168,8 +168,8 @@ function applyMotion(w: World, m: Motion, later: Motion[]): boolean {
  * among those awaiting an outcome, passed and not yet carried out, and comes up again
  * each day until the board has stopped voting.
  */
-function hold(company: Company, m: Motion): void {
-  m.reported = false;
+function hold(w: World, company: Company, m: Motion): void {
+  awaitAgain(w, m);
   insertAscending(company.pendingMotionIds, m.id);
 }
 

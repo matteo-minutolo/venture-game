@@ -52,6 +52,20 @@
   grid-area: 1 / 2 / span 2;
 }
 
+/* Only for who is like that: the mark of the trait, in the brass of the character. */
+.setback-options > .by-trait {
+  box-shadow: inset 2px 0 var(--brass);
+}
+
+.setback-trait {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 3px;
+  color: var(--brass);
+  font-size: 13px;
+}
+
 .setback-signs {
   display: flex;
   flex-wrap: wrap;

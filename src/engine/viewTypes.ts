@@ -467,7 +467,7 @@ export interface PersonView {
    */
   pastRoles: { companyId: Id | null; companyName: string; kind: RoleKind; area: ExecArea | null; fromIso: string | null; toIso: string }[];
   /** Whom they come from. None of their relatives are told of who has the name of a real person, nor are they told as anybody's: the game invents no kin for them. */
-  family: { id: Id; name: string; relatives: { id: Id; name: string; tie: KinTie; isDead?: true }[] };
+  family: { id: Id; name: string; relatives: { id: Id; name: string; sex: 'm' | 'f'; tie: KinTie; isDead?: true }[] };
   /** Their parts of live companies, as the page of each company tells them; the largest first, none for the dead. */
   owns: { companyId: Id; companyName: string; stake: Estimate | number }[];
   /** Of who is in the league table, what it says; of the others only what their shares are worth (`wealthOf`), null if they have none; the player's own as they know it. Null for the dead. */
@@ -496,7 +496,9 @@ export type KinTie = 'parent' | 'partner' | 'child' | 'relative';
  */
 export type LifeKind =
   | 'born' | 'ceo' | 'led' | 'chair' | 'director' | 'exec' | 'founded' | 'left' | 'leftSeat' | 'listed' | 'sold' | 'soldOut' | 'bought' | 'takenOver' | 'closed'
-  | 'bankrupt' | 'fame' | 'died';
+  | 'bankrupt' | 'fame' | 'died'
+  /** Of the player alone: they founded it and led it from the first day; a course finished; a trait that life has given. */
+  | 'foundedLed' | 'studied' | 'trait';
 
 /** A fact of a life. The oldest first; once told it stays as it is. */
 export interface LifeLine {
@@ -508,6 +510,10 @@ export interface LifeLine {
   name: string | null;
   /** The age of who dies, or the stars of fame. */
   n?: number;
+  /** Of `left`: which post, where it is known. */
+  post?: 'ceo' | 'cLevel';
+  course?: { courseId: string; ability: Ability | null; sectorId: string | null };
+  trait?: TraitId;
 }
 
 /**
@@ -1190,6 +1196,8 @@ export interface SetbackView {
 
 export interface SetbackOptionView {
   option: number;
+  /** The trait of the player that opens it to them; left out for a choice that everybody would have. */
+  trait?: TraitId;
   risk: RiskWord;
   cost: SureCost;
 }

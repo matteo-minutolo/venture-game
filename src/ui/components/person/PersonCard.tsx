@@ -102,7 +102,7 @@ function Posts({ person: { roles, isPlayer, attention, attentionLimit } }: { per
   );
   return (
     <Panel title={p.roles} side={side} testId="person-roles">
-      {isOver && <p className="person-over" role="note">{p.overLimit}</p>}
+      {isOver && <p className="person-over" role="note">{isPlayer ? p.overLimitMine : p.overLimit}</p>}
       {roles.length === 0 ? <p className="quiet">{isPlayer ? p.noRolesMine : p.noRoles}</p> : (
         <ul className="person-roles">
           {roles.map((role) => (
@@ -153,12 +153,12 @@ function Relatives({ person: { family, isPlayer } }: { person: PersonView }) {
     <Panel title={t.relatives} testId="person-relatives">
       {family.relatives.length === 0 ? <p className="quiet">{isPlayer ? t.noRelativesMine : t.noRelatives}</p> : (
         <ul className="person-relatives">
-          {shown.map(({ id, name, tie, isDead = false }) => (
+          {shown.map(({ id, name, sex, tie, isDead = false }) => (
             <li key={id}>
               <PersonFace id={id} name={name} size="card" dead={isDead} />
               <span className="person-relative">
                 <PersonLink id={id} name={name} />
-                <span className="quiet">{t.tie[tie]}{isDead && `, ${t.dead}`}</span>
+                <span className="quiet">{t.tie[sex][tie]}{isDead && `, ${t.dead}`}</span>
               </span>
             </li>
           ))}
@@ -189,7 +189,7 @@ export function PersonCard({ person, reach = 'world', note, children }: Props) {
           {alive && <Posts person={person} />}
           {alive && <Owned person={person} />}
           <PastRoles roles={person.pastRoles} testId="person-past-roles" />
-          <Life lines={person.life} isMine={isPlayer} toldFrom={person.toldFrom} />
+          <Life id={person.id} lines={person.life} isMine={isPlayer} toldFrom={person.toldFrom} />
         </div>
         <div>
           <Relatives person={person} />

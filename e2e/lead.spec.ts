@@ -87,6 +87,25 @@ test('three companies at once, and what a fourth would take, before saying yes a
   expect(errors).toEqual([]);
 });
 
+test('who has a certain trait may do something that others may not: the choice says why, and how it went', async ({ page }) => {
+  const errors = watchErrors(page);
+  await openWorld(page, 'setbackByTrait');
+  await page.getByRole('link', { name: /^Decisioni/ }).first().click();
+  const mark = page.getByTestId('setback-trait');
+  await expect(mark).toHaveText('Puoi farlo perché sei Spregiudicata');
+  await expect(mark.locator('svg')).toBeVisible();
+  const choice = page.getByTestId('setback-card').getByRole('button', { name: 'Scegli: Fagli capire che senza di voi resterebbe a mani vuote' });
+  for (const size of [{ width: 1280, height: 720 }, { width: 1920, height: 1080 }]) {
+    await page.setViewportSize(size);
+    await mark.scrollIntoViewIfNeeded();
+    await expect(choice).toBeInViewport({ ratio: 1 });
+    await isSound(page);
+  }
+  await confirmAtEverySize(page, choice);
+  await expect(page.getByTestId('setback-outcomes')).toContainText('Hai scelto: «Fagli capire che senza di voi resterebbe a mani vuote»');
+  expect(errors).toEqual([]);
+});
+
 test('a setback left without an answer ends by the prudent choice, and the page says so', async ({ page }) => {
   test.setTimeout(90_000);
   const errors = watchErrors(page);

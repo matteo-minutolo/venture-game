@@ -71,7 +71,38 @@ Che cosa provare è in `docs/come-provare.md`.
 
 ### Che cosa hanno detto le prove
 
-[DA COMPLETARE DOPO LA TARATURA: quanto rende fondare, quante aziende fondate sopravvivono, che cosa rendono i trucchi, i controlli mancati.]
+Ho fatto giocare al computer 30 partite per ogni caso, 20 per lo sconosciuto con partenza media. Tre o quattro aziende in più o in meno possono essere un caso.
+
+**Quante aziende fondate vanno bene.** Dopo cinque anni sono ancora aperte, o vendute guadagnandoci:
+
+| Chi fonda | Con scelte sensate | Lasciando fare all'azienda |
+| --- | --- | --- |
+| Sconosciuto, con il minimo | 7% | 7% |
+| Sconosciuto, partenza media | 40% | 5% |
+| Bravo | 43% | 40% |
+| Famoso | 77% | 70% |
+
+**Quanto rende.** È il patrimonio dopo cinque anni rispetto all'inizio, nella partita di mezzo. I casi non partono con gli stessi soldi: il confronto è solo indicativo.
+
+| Che cosa si fa | Patrimonio dopo cinque anni |
+| --- | --- |
+| Fondare da sconosciuto, con il minimo | 0,6 volte |
+| Fondare da sconosciuto, partenza media | 0,2 volte |
+| Fondare da bravo | 0,7 volte, ma in altre prove 4,7: è una cifra poco sicura |
+| Fondare da famoso | più di 20 volte, quasi tutto sulla carta: i soldi in mano sono circa 0,6 volte |
+| Lavorare senza investire | 2,2 volte |
+| Investire con prudenza | 1,3 volte |
+
+**Gli investitori.** Uno adatto dice di sì mai con un'idea da una stella, 15 volte su 100 con due, 55 con tre, 70 con quattro, 80 con cinque.
+
+**I trucchi.** Con aziende fondate che non crescono, nel caso peggiore si arriva a 1,46 volte i soldi messi: il limite che mi ero dato è 1,5.
+
+**I controlli.** Ne passano 148 su 155. Quelli mancati che contano di più:
+
+- **Fondare solo per farsi offrire altri posti da guidare** rende 1,62 volte in due anni, sopra il limite di 1,5. Sono tutti stipendi. A cinque anni è nei limiti.
+- **Fondare tante idee e tenere la migliore** ne dà una un po' migliore del voluto. Chi lo fa però resta con meno soldi di quando ha cominciato.
+- **Comprare e vendere in borsa le azioni di un'azienda di cui si è consiglieri** è stato provato 47 volte invece di 90. I guadagni sono nei limiti.
+- **Proporre di chiudere un'azienda appena comprata** non è stato misurato, per un errore della prova.
 
 ## Decisioni prese al posto tuo
 
@@ -89,7 +120,7 @@ Che cosa provare è in `docs/come-provare.md`.
 
 ## Una domanda per te
 
-- **Quanto deve rendere fondare, rispetto a investire e a lavorare?** Per ora non c'è un tuo obiettivo. Ti porto le misure. [DA COMPLETARE DOPO LA TARATURA]
+- **Quanto deve rendere fondare, rispetto a investire e a lavorare?** Oggi, nella partita di mezzo, a chi non è famoso rende meno che lavorare: chi fonda da sconosciuto di solito ci perde. Chi è famoso può arricchirsi molto, ma quasi solo sulla carta. Ti va bene così, o fondare deve premiare di più chi parte da zero?
 
 ## Difetti minori lasciati aperti
 

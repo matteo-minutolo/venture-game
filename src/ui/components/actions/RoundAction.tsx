@@ -29,7 +29,7 @@ export function withdrawSubscription(round: RoundView, cash: Cents): Proposal {
       { label: t.backToCash, value: amount },
       { label: t.cashAfter, value: fmtExactMoney(cash + round.myCommitment) },
     ],
-    command: { c: 'cancelSubscription', roundId: round.id },
+    command: { c: 'cancelSubscription', roundId: round.id, ...(round.via !== undefined && { via: round.via.id }) },
     done: fill(t.doneWithdraw, { amount }),
   };
 }

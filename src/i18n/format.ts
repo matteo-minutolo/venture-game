@@ -60,6 +60,13 @@ export function fmtMoney(c: Cents): string {
   return `${sign(c)}${EUR}${digits(c / EURO, decimals)}`;
 }
 
+/** An amount in as few letters as say it, without the currency, where the head of the column has it: 4,3 mln. */
+export function fmtShortMoney(c: Cents): string {
+  const unit = unitOf(c) ?? ONE, size = Math.abs(c) / unit.size;
+  const text = digits(size, unit === THOUSAND || unit === ONE || size >= 99.95 ? 0 : 1);
+  return `${sign(c)}${text}${unit === ONE ? '' : `${NBSP}${unit.name}`}`;
+}
+
 /** To the cent, whatever the size: for amounts the player is about to agree to. */
 export function fmtExactMoney(c: Cents): string {
   return `${sign(c)}${EUR}${digits(c / EURO, c % EURO === 0 ? 0 : 2)}`;

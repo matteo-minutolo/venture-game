@@ -18,8 +18,8 @@ import { askersOf, isByIdea, putIn } from './ideaWorth';
 import type { Asker } from './ideaWorth';
 import { matchingInvestors } from './investors';
 import type { JobPreview } from './jobs';
+import { decidedBy, voiceOf } from './blocs';
 import { abilityStars, estimate, eyesOn, middle, nameTarget, usualEstimate } from './knowledge';
-import { decidedBy } from './blocs';
 import { onMoneyIn, onPurchase } from './books';
 import { dearestEven } from './fairPrice';
 import { balance, transfer } from './ledger';
@@ -320,6 +320,7 @@ export function closingOf(w: World, playerId: Id, c: Company): 'now' | 'vote' | 
 
 /** Whether the player may change the logo of the company: they founded it, and lead it or hold more than half. */
 export function mayChangeLogo(w: World, playerId: Id, c: Company): boolean {
+  if (isHolding(c)) return voiceOf(w, c.id) === playerId;
   return foundedOf(w, c.id) !== null && (c.ceoId === playerId || 2 * (c.shares[playerId] ?? 0) > c.sharesOutstanding);
 }
 
@@ -400,9 +401,10 @@ function close(w: World, playerId: Id, c: Company): CommandResult {
 function changeLogo(w: World, playerId: Id, c: Company, logo: SavedShape | null): CommandResult {
   if (!mayChangeLogo(w, playerId, c)) return refuse('notAllowed');
   if (logo !== null && !isLogoShape(logo)) return refuse('invalidLogo');
-  const founded = foundedOf(w, c.id)!;
-  if (logo === null) delete founded.logo;
-  else founded.logo = structuredClone(logo);
+  // A holding keeps its own: it is of no founder (R127).
+  const owner = c.holding ?? foundedOf(w, c.id)!;
+  if (logo === null) delete owner.logo;
+  else owner.logo = structuredClone(logo);
   return { ok: true };
 }
 

@@ -33,7 +33,7 @@ export type { Refusal } from './refusals';
 
 export type Screen =
   | 'title' | 'newGame' | 'overview' | 'portfolio' | 'market' | 'company' | 'deals' | 'decisions'
-  | 'news' | 'sectors' | 'rankings' | 'character' | 'career' | 'found' | 'games' | 'person' | 'people' | 'family';
+  | 'news' | 'sectors' | 'rankings' | 'character' | 'career' | 'found' | 'games' | 'person' | 'people' | 'family' | 'group' | 'foundHolding';
 
 /** What the list of operations can show. */
 export type DealsTab = 'rounds' | 'subscriptions' | 'offers' | 'received' | 'listings';
@@ -72,7 +72,7 @@ export interface NewsState {
 export interface PeopleState { group: PeopleGroup; sort: PeopleSort; scroll: KeptScroll }
 
 /** Where each of the league tables was left. */
-export interface RankingsState { persons: KeptScroll; companies: KeptScroll; fame: KeptScroll }
+export interface RankingsState { persons: KeptScroll; companies: KeptScroll; groups: KeptScroll; fame: KeptScroll }
 
 /** A round the player is told about, until they react or can no longer subscribe. */
 export interface RoundNews extends RoundAlert {
@@ -139,7 +139,7 @@ export type Done =
   | { kind: 'done'; text: string };
 
 /** What founds a company, and how that went. */
-export type FoundCommand = Extract<Command, { c: 'foundCompany' }>;
+export type FoundCommand = Extract<Command, { c: 'foundCompany' | 'foundHolding' }>;
 export type Founded = { companyId: Id } | { refusal: Refusal };
 
 /** What draws the marks of the companies of the running game. */
@@ -313,7 +313,7 @@ const FIRST_MARKET: MarketState = {
 
 const FIRST_NEWS: NewsState = { group: 'all', scroll: AT_TOP };
 const FIRST_PEOPLE: PeopleState = { group: 'all', sort: 'opinion', scroll: AT_TOP };
-const FIRST_RANKINGS: RankingsState = { persons: AT_TOP, companies: AT_TOP, fame: AT_TOP };
+const FIRST_RANKINGS: RankingsState = { persons: AT_TOP, companies: AT_TOP, groups: AT_TOP, fame: AT_TOP };
 
 /** What changes from one game to the next. */
 const NO_GAME = {
@@ -354,6 +354,8 @@ const PATHS: Record<Screen, string> = {
   person: 'persona',
   people: 'persone',
   family: 'famiglia',
+  group: 'gruppo',
+  foundHolding: 'fonda-holding',
 };
 
 /** The address of a screen. Only for show: after a reload the player starts from the list of games. */

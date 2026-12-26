@@ -45,10 +45,10 @@ const marksIn = (w: World, kind: string): TraitMark[] | undefined => newsView(w,
 const settledIn = (w: World) => w.news.filter(({ kind }) => kind === 'setbackSettled').at(-1)!;
 
 describe('a setback', () => {
-  const settled = (traits: string[], bad: boolean, effects: object[]) => {
+  const settled = (traits: string[], bad: boolean, effects: object[], option: object = {}) => {
     const { w, c } = leading(traits);
     Object.assign(w.pack.params.setbacks, { byAbility: 0, byArea: 0, range: [0, 1] });
-    w.pack.setbacks = [{ id: 'prova', area: 'lead', stages: ['growth'], needs: [], weight: 1, prudent: 0, options: [{ base: 0.5, always: [], good: effects, bad: effects }] }] as never;
+    w.pack.setbacks = [{ id: 'prova', area: 'lead', stages: ['growth'], needs: [], weight: 1, prudent: 0, options: [{ base: 0.5, always: [], good: effects, bad: effects, ...option }] }] as never;
     for (let day = 0; day < 90; day++) {
       const copy = structuredClone(w);
       copy.day += day;
@@ -89,6 +89,18 @@ describe('a setback', () => {
         expect(marks).toEqual([{ trait, what: 'setback', way: by > 0 ? 'helped' : 'hurt', size: expect.any(String), cents: Math.abs(by) }]);
         expect(traitYearOf(copy, copy.playerId!)?.lines[0]).toMatchObject({ trait, what: 'setback', amount: 1, cents: Math.abs(by) });
       }
+    }
+  });
+
+  it('names the trait that has opened the choice they took, once, by how it ended', () => {
+    const own = (traits: string[], bad: boolean, option: object) => settled(traits, bad, cost, option).marks;
+    for (const bad of [true, false]) {
+      const way = bad ? 'hurt' : 'helped';
+      expect(own(['metodico'], bad, { trait: 'metodico' })).toEqual([{ trait: 'metodico', what: 'setback', way, size: 'some' }]);
+      // What it also does to the outcome is not told a second time, nor the other way round.
+      const marks = own(['prudente', 'metodico'], bad, { trait: 'prudente', good: [], bad: cost });
+      expect(marks).toMatchObject([{ trait: 'prudente', what: 'setback', way }]);
+      if (bad) expect(marks![0]).not.toHaveProperty('cents');
     }
   });
 

@@ -17,6 +17,7 @@ import { onPlayerProceeds } from './playerBooks';
 import { chance, pick, randInt, randNormal } from './rng';
 import { addRole, clearCompanyRoles, rolesOf } from './roles';
 import { tellOfferLost } from './purchases';
+import { mineIs } from './red';
 import { isRaising, voidRoundsOf } from './rounds';
 import { closeSetbacksOf } from './setbacks';
 import { forgetStory, recordStory } from './story';
@@ -323,8 +324,9 @@ export function payDividend(w: World, companyId: Id, total: Cents): Cents {
   return perShare;
 }
 
-/** Leaves the company's balance at exactly zero: to the holders, or written off. */
-function settleCash(w: World, companyId: Id): void {
+/** Leaves the company's balance at exactly zero: to the holders, or written off. Says how much of it went to the player. */
+function settleCash(w: World, companyId: Id): Cents {
+  let back = 0;
   const cash = balance(w, companyId);
   if (cash < 0) transfer(w, WORLD, companyId, -cash, 'liquidation');
   const toShare = Math.max(0, cash);
@@ -333,10 +335,13 @@ function settleCash(w: World, companyId: Id): void {
     const part = mulDiv(toShare, shares, sharesOutstanding).quotient;
     transfer(w, companyId, holderId, part, 'liquidation');
     // With nothing to share, what the player paid is lost.
-    if (holderId === w.playerId) onPlayerProceeds(w, companyId, 'liquidation', part, shares);
+    if (holderId !== w.playerId) continue;
+    back = part;
+    onPlayerProceeds(w, companyId, 'liquidation', part, shares);
   }
   transfer(w, companyId, WORLD, balance(w, companyId), 'liquidation');
   delete w.cash[companyId];
+  return back;
 }
 
 /** Removes a company for good, settling everything tied to it; only a tombstone stays. */
@@ -349,7 +354,10 @@ export function endCompany(
   const company = companyOf(w, companyId);
   const { name, sectorId, foundedDay } = company;
   // Asked now: the shares are about to be cancelled.
-  const aboutPlayer = concernsPlayer(w, companyId, null);
+  const mine = mineIs(w, company);
+  const aboutPlayer = concernsPlayer(w, companyId, null) || mine !== null;
+  const paid = w.player?.costBasis[companyId] ?? 0;
+  const isAlone = w.playerId !== null && company.shares[w.playerId] === company.sharesOutstanding;
 
   // While the company still says who was at its top.
   if (fate === 'bankrupt' || fate === 'liquidated') onCompanyEvent(w, company, fate);
@@ -360,7 +368,7 @@ export function endCompany(
   tellOfferLost(w, companyId);
   voidMotionsOf(w, companyId);
   voidRoundsOf(w, companyId);
-  settleCash(w, companyId);
+  const back = settleCash(w, companyId);
   cancelAllShares(w, companyId);
   keepNothing(w, companyId);
   clearCompanyRoles(w, company);
@@ -383,6 +391,8 @@ export function endCompany(
   countName(w, drawnNameOf(w, company), -1);
   const data: Record<string, number | string> = { name };
   if (acquirerId !== undefined) data.acquirerId = acquirerId;
+  if (mine !== null && fate === 'bankrupt') Object.assign(data, { mine, lost: paid });
+  if (mine !== null && fate === 'liquidated') Object.assign(data, { mine, paid, back, ...(isAlone && { alone: 1 }) });
   addNews(w, { kind: fate, companyId, personId: null, data }, aboutPlayer);
 }
 

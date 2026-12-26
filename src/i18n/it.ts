@@ -126,6 +126,7 @@ const newsTag: Record<NewsKind, string> = {
   challenged: 'Concorrenza',
   overtaken: 'Concorrenza',
   heldOff: 'Concorrenza',
+  capitalNotNeeded: 'Aumento ritirato',
   jobOffered: 'Lavoro',
   jobOfferClosed: 'Lavoro',
   applicationAnswered: 'Lavoro',
@@ -184,6 +185,10 @@ const newsText: Record<NewsKind, { plain: string; withAmount?: string }> = {
   seatChanged: { plain: 'Cambiano i tuoi posti nel consiglio di {company}.' },
   challenged: { plain: 'Qualcosa di nuovo attira i clienti di {company}: entro un paio d’anni rischia di essere superata. Il suo valore ne tiene già conto.' },
   overtaken: { plain: '{company} è stata superata: il suo prodotto non è più il migliore e per qualche anno perderà clienti.' },
+  capitalNotNeeded: {
+    plain: '{company} ha di nuovo abbastanza soldi: la richiesta di nuovo capitale è ritirata.',
+    withAmount: '{company} ha di nuovo abbastanza soldi: la richiesta di {amount} è ritirata.',
+  },
   heldOff: { plain: '{company} ha tenuto testa ai concorrenti nuovi: resta dov’era.' },
   split: { plain: '{company} divide le sue azioni: ognuna di quelle che avevi ora sono {ratio}, e ognuna vale in proporzione di meno. Quello che possiedi non cambia.' },
   playerYear: { plain: 'Il tuo {year} in {company}.' },
@@ -406,6 +411,8 @@ const errors: Record<
   pending: 'C’è già una richiesta di questo tipo che aspetta risposta.',
   cooldown: 'È passato troppo poco tempo dall’ultima volta: riprova più avanti.',
   noCash: 'L’azienda non ha abbastanza soldi per farlo.',
+  hireMonths: 'Per assumere servono soldi per nove mesi di spese.',
+  idea: 'È ancora un’idea: nessuno compra un’azienda intera così presto.',
   noProfit: 'L’azienda non ha un utile da distribuire.',
   conflict: 'Non puoi decidere per l’azienda un affare che riguarda te.',
   moneyLasts: 'L’azienda ha ancora soldi per almeno sei mesi: gli investitori ti ascolteranno quando ne resteranno meno di sei.',
@@ -528,6 +535,7 @@ const proposalBlock: Record<Exclude<ProposalBlock, 'cooldown' | 'cashBelowReserv
   alreadyOpen: 'Una votazione di questo tipo è già in corso, o è appena stata approvata.',
   alreadyAsked: 'Lo hai già chiesto al consiglio: aspetta la sua decisione.',
   noProfit: 'Non c’è un utile da distribuire.',
+  idea: 'È ancora un’idea: nessuno compra un’azienda intera così presto.',
   dealPending: 'Prima deve chiudersi la vendita, la quotazione o l’aumento di capitale in corso.',
 };
 
@@ -1529,6 +1537,7 @@ export const it = {
       companyEnded: 'La votazione non conta più: l’azienda è stata venduta o chiusa prima che la decisione avesse effetto.',
       ceoChanged: 'La votazione non conta più: l’amministratore delegato di cui si votava ha lasciato l’incarico prima della decisione.',
       candidateGone: 'La votazione non conta più: la persona proposta non può più prendere quel posto.',
+      notNeeded: 'La votazione non conta più: l’azienda ha di nuovo abbastanza soldi.',
       boardEmpty: 'La votazione non conta più: in consiglio non siede più nessuno.',
     },
     closedOn: 'Chiusa il {date}',

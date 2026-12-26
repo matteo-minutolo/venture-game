@@ -219,7 +219,7 @@ describe('what a founder reads on the page', () => {
   });
 
   test.each([['notMajority', 'solo quando hai più di metà'], ['voteOpen', 'I soci stanno votando']] as const)('or why they cannot: %s', async (block, words) => {
-    await open({ ...own, founded: { ...own.founded!, addMoney: { pricePerShare: 30, burnM: 0, block } } });
+    await open({ ...own, founded: { ...own.founded!, addMoney: { pricePerShare: 30, burnM: 0, costsAhead: [], cash: 0, block } } });
     expect(screen.getByTestId('founder-desk').textContent).toContain(words);
     expect(screen.queryByRole('button', { name: 'Metti altri soldi tuoi' })).toBeNull();
   });

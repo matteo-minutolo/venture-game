@@ -190,6 +190,8 @@ describe('the money of a company that somebody else leads for its founder', () =
   it('who leads it is told as before, once a quarter, and that the vote is theirs', () => {
     const { w, c, told } = led(5);
     appointCeo(w, c, me(w), 'dismissed');
+    // They have let it ask for capital by itself.
+    w.player!.delegated = {};
     warnOfCash(w, c);
     w.day += 30;
     warnOfCash(w, c);

@@ -303,7 +303,7 @@ describe('who asks', () => {
     expect(some.length).toBeGreaterThan(3);
     expect(many.length).toBeGreaterThan(some.length);
     expect(many[0]!.amountMost).toBeGreaterThan(10 * idea(w).askerMost);
-    expect(interest(w, c)).toEqual({ idea: 'grown', expected: 'many', why: null });
+    expect(interest(w, c)).toEqual({ idea: 'grown', expected: 'many', why: 'notYet' });
   });
 
   it('give the founder back what they put in and one gain, all their small companies together, whichever is sold first', () => {
@@ -333,10 +333,11 @@ describe('who asks', () => {
     w.day = dayFromIso('2030-01-01');
     expect(interest(w, founded(w, POOR))).toEqual({ idea: 'weak', expected: 'nobody', why: 'idea' });
     const great = founded(w, GREAT);
-    expect(interest(w, great)).toEqual({ idea: 'strong', expected: 'many', why: null });
+    expect(interest(w, great)).toEqual({ idea: 'strong', expected: 'many', why: 'notYet' });
     expect(interestIn(w, great, [])).toEqual({ idea: 'strong', expected: 'nobody', why: 'sector' });
     for (const { holderId } of ask(w, great)) noteBuyer(w, great, holderId, 10);
-    expect(interest(w, great)).toEqual({ idea: 'strong', expected: 'many', why: 'served' });
+    // Not that those of this year have all come.
+    expect(interest(w, great)).toEqual({ idea: 'strong', expected: 'many', why: 'notYet' });
     const nobody = () => { const v = crowd(); idea(v).askersPerYear = [0, 0, 0, 0, 0]; return v; };
     const known = nobody();
     known.persons[me(known)]!.repIndustry = 0;

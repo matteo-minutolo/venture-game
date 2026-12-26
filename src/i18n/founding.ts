@@ -26,8 +26,7 @@ export const founding = {
     sector: 'In questo settore nessuno cerca aziende così giovani.',
     moment: 'Adesso il settore non aiuta.',
     taken: 'Chi compra vuole che chi ha fondato resti dentro: dalle tue quote hai già ripreso abbastanza.',
-    served: 'Chi era interessato quest’anno ha già comprato.',
-    chance: 'Quest’anno però non si è fatto avanti nessuno.',
+    notYet: 'Finora non si è fatto avanti nessuno.',
   },
   closing: 'Per chiudere serve anche il sì della maggioranza degli altri soci.',
   /** The same of a company the player founded. */

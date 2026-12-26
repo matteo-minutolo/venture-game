@@ -112,9 +112,8 @@ describe('what people are like', () => {
     const [reads, blind] = [false, true].map((isBlind) => (
       playFounders(`trait reader${isBlind ? ', blind' : ''}`, traitReader({ blind: isBlind }), soakSeeds(SEEDS), { years: 10, ...playedBy(PLAIN), arrange: famous })));
     if (reads!.length === 0) return;
-    // Known to all, so that they come to lead companies soon.
     for (const year of [5, 10]) expect(against('trait reader', reads!, blind!, year)).toBeLessThanOrEqual(1.15);
-    expectTried(reads!, { 'companies led': 1, hired: 3, 'choices by character': 3 });
+    expectTried(reads!, { founded: 1, 'posts to fill': 3, 'choices by character': 3 });
     expect(timesDone(blind!, 'choices by character')).toBe(0);
   }, LONG);
 

@@ -5,7 +5,7 @@
  * read views, or before the game the card that everybody sees, and send commands, nothing else.
  */
 import {
-  candidatesView, careerView, characterView, checkCharacter, companiesView, companyView, courseOffers, dealsView, decisionsView, EXEC_AREAS, hash01,
+  candidatesView, careerView, characterView, checkCharacter, companiesView, companyView, courseOffers, dealsView, EXEC_AREAS, hash01,
   headerView, loadDataPack, personView, portfolioView, previewCharacter, SCHOOL_LEVELS,
 } from '../../src/engine';
 import type {
@@ -16,10 +16,12 @@ import { rawFittizioIt } from '../../src/datapacks/fittizio-it';
 import { bornLook } from '../../src/engine/looks';
 import { buy, center, middle, sell, spare, voteAll } from './board';
 import type { Rule } from './board';
+import { founder } from './founders';
 import type { FounderRule, Tell } from './founders';
 import { careful } from './players';
 import type { GameOptions } from './players';
-import { answerCards, conquest, done, liveSparingly, oneJob, privateOnes, safest, together } from './work';
+import { answerCards, bestLooking, conquest, done, liveSparingly, oneJob, privateOnes, safest, together } from './work';
+import type { Picks } from './work';
 
 // ---- Characters
 
@@ -216,56 +218,40 @@ const said = (traits: readonly TraitId[] = [], good: TraitId[], bad: TraitId[]) 
 const traitsKnownOf = (w: World, me: Id, id: Id): readonly TraitId[] => personView(w, me, id)?.traits ?? [];
 
 /**
- * Has an honest career and invests with care, as `worker`, and chooses who works in the companies they lead, whom to buy from there and how to vote on
- * who leads. With `blind`, by stars alone; or else also by the traits they have discovered: `choices by character` counts those that would
- * have been others.
+ * Founds a company and leads it with sense, as `founder`, and chooses who works there, whom to keep and from whom to buy back shares.
+ * With `blind`, by stars alone; or else also by the traits they have discovered: `choices by character` counts those that would have been others.
  */
 export const traitReader = (what: { blind: boolean }): FounderRule => (tell) => (seed, startCash) => {
-  const live = worker(tell)(seed, startCash);
-  const traitsOf = (w: World, me: Id, id: Id) => (what.blind ? [] : traitsKnownOf(w, me, id));
-  const best = (all: CandidateView[]) => {
-    const stars = ({ ability }: CandidateView) => center(ability.range);
-    const plain = [...all].sort((a, b) => stars(b) - stars(a))[0];
+  const pick: Picks = (all) => {
+    tell.done('posts to fill');
+    const plain = bestLooking(all);
     if (what.blind) return plain;
-    const worth = (one: CandidateView) => stars(one) + CHARACTER_STARS * said(one.traits, GOOD_AT_WORK, BAD_AT_WORK);
+    const worth = (one: CandidateView) => center(one.ability.range) + CHARACTER_STARS * said(one.traits, GOOD_AT_WORK, BAD_AT_WORK);
     const chosen = [...all].sort((a, b) => worth(b) - worth(a))[0];
     if (chosen !== plain) tell.done('choices by character');
     return chosen;
   };
+  const live = founder({ capital: 'most', pick })(tell)(seed, startCash);
   return (w, me, week) => {
-    for (const m of [...decisionsView(w, me).open, ...decisionsView(w, me).board]) {
-      if (m.kind !== 'replaceCeo' || m.myVote !== null || m.waitsForMeeting) continue;
-      const head = companyView(w, me, m.companyId).governance?.ceo;
-      if (head == null || head.person.id === me) continue;
-      const about = said(traitsOf(w, me, head.person.id), GOOD_AT_WORK, BAD_AT_WORK);
-      const plain = center(head.ability.range) < 2.5;
-      const vote = center(head.ability.range) + CHARACTER_STARS * about < 2.5;
-      if (vote !== plain) tell.done('choices by character');
-      if (done(w, { c: 'castVote', motionId: m.id, vote: vote ? 'yes' : 'no' })) tell.done('votes on who leads');
-    }
+    live(w, me, week);
+    if (what.blind || week % 13 !== 0) return;
     for (const { companyId, kind } of careerView(w, me)!.posts) {
       if (kind !== 'ceo') continue;
-      for (const area of EXEC_AREAS) {
-        const view = companyView(w, me, companyId);
-        const one = view.governance!.execs[area];
-        // Somebody known to be a bad choice makes room for another, twice a year at most.
-        const isBad = one !== null && said(traitsOf(w, me, one.person.id), GOOD_AT_WORK, BAD_AT_WORK) < -1;
-        if (isBad && week % 26 === 0 && done(w, { c: 'dismissExec', companyId, area })) tell.done('choices by character');
-        if (one !== null || view.mandate?.hire !== null) continue;
-        const chosen = best(candidatesView(w, me, companyId, area));
-        if (chosen !== undefined && done(w, { c: 'hireExec', companyId, area, personId: chosen.person.id })) tell.done('hired');
-      }
-      if (what.blind || week % 13 !== 0) continue;
-      // Who is known to give in is asked for theirs, for less than anybody else would take.
       const view = companyView(w, me, companyId);
+      for (const area of EXEC_AREAS) {
+        const one = view.governance!.execs[area];
+        // Somebody known to be a bad choice makes room for another.
+        if (one === null || said(traitsKnownOf(w, me, one.person.id), GOOD_AT_WORK, BAD_AT_WORK) >= 0) continue;
+        if (done(w, { c: 'dismissExec', companyId, area })) tell.done('choices by character');
+      }
+      // Who is known to give in is asked for theirs, for less than anybody else would take.
       for (const { holderId, shares } of view.position?.sellers ?? []) {
-        if (said(traitsOf(w, me, holderId), SELLS, HOLDS_OUT) <= 0) continue;
+        if (said(traitsKnownOf(w, me, holderId), SELLS, HOLDS_OUT) <= 0) continue;
         const pricePerShare = Math.max(1, Math.ceil((1.08 * middle(view.row!.valuation)) / view.sharesOutstanding));
         const lot = Math.min(shares, Math.floor((0.1 * spare(w, me)) / pricePerShare));
         if (lot > 0 && done(w, { c: 'offerBuyPrivate', companyId, sellerId: holderId, shares: lot, pricePerShare })) tell.done('choices by character');
       }
     }
-    live(w, me, week);
   };
 };
 

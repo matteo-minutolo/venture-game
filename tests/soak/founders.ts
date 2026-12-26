@@ -12,7 +12,8 @@ import type { Cents, CompanyView, FoundingSector, Id, SectorPhase, World } from 
 import { center, middle, spare, voteAll } from './board';
 import type { Rule, Week } from './board';
 import { careful, CAREFUL } from './players';
-import { answerCards, conquest, done, doTheJob, hireTheBest, leads, liveSparingly, PREMIUMS, privateOnes, safest, takeOffers, waiting } from './work';
+import { answerCards, bestLooking, conquest, done, doTheJob, hireTheBest, leads, liveSparingly, PREMIUMS, privateOnes, safest, takeOffers, waiting } from './work';
+import type { Picks } from './work';
 
 /** What a player says of what they do: that it has been done, or which company it was about. */
 export interface Tell {
@@ -639,9 +640,9 @@ function monthsOf(view: CompanyView): number {
 
 /**
  * One company in a life, led with sense: nobody is hired while money is short, a round is asked for well before it ends, they
- * put in more of their own if it does not come and somebody still likes the idea, and hold back when nothing helps.
+ * put in more of their own if it does not come and somebody still likes the idea, and hold back when nothing helps. `pick`: whom they hire.
  */
-export const founder = (what: { capital: 'least' | 'most'; sectorId?: string }): FounderRule => (tell) => () => {
+export const founder = (what: { capital: 'least' | 'most'; sectorId?: string; pick?: Picks }): FounderRule => (tell) => () => {
   const mine = new Founded(tell);
   let begun = false;
   return (w, me, week) => {
@@ -665,10 +666,10 @@ export const founder = (what: { capital: 'least' | 'most'; sectorId?: string }):
       }
       const course = months < SHORT.round ? 'profit' : months > EASY ? 'growth' : null;
       if (course !== null && view.governance!.course !== course && done(w, { c: 'setCourse', companyId, course })) tell.done('courses changed');
-      if (months > EASY && !isYoung(view)) hireTheBest(w, me, view);
+      if (months > EASY && !isYoung(view)) hireTheBest(w, me, view, what.pick);
       // Of an idea, only who looks after the product, which would get worse with nobody on it.
       else if (months > EASY && view.governance!.execs.product === null && view.mandate!.hire === null) {
-        const best = candidatesView(w, me, companyId, 'product').sort((a, b) => center(b.ability.range) - center(a.ability.range))[0];
+        const best = (what.pick ?? bestLooking)(candidatesView(w, me, companyId, 'product'));
         if (best !== undefined && done(w, { c: 'hireExec', companyId, area: 'product', personId: best.person.id })) tell.done('hired');
       }
       const effort = months > EASY ? 2 : 1;

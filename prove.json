@@ -1,0 +1,2 @@
+{ "soak": { "firstSeed": 1, "files": ["family"] }, "variants": { "com'e": [], "senza-legame": ["bonds.kin={\"child\":0,\"parent\":0,\"spouse\":0}"], "senza-malumore": ["placing.leave=1"] },
+  "screens": [{ "plays": ["payrollFamily", "leaderWithFamily", "dowry"], "seeds": [1,2,3,4,5,6,7,8,9,10,11,12], "years": 5 }] }

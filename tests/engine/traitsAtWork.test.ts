@@ -323,6 +323,26 @@ describe('in a deal with the player', () => {
     }
     throw new Error('never sold');
   };
+  it('a player who takes their time gets a slightly better price, and waits longer for an answer', () => {
+    bothWays(three('impaziente', 'paziente', (traits) => sellsAt(NOBODY, traits)), 0.2 * levers.patience, 1.9);
+    const waits = (traits: string[]) => {
+      const w = withPlayer('large');
+      w.persons[w.playerId!]!.traits = traits;
+      const { c, boss } = ledBy(NOBODY, { stage: 'mature' }, w);
+      return Array.from({ length: 200 }, () => {
+        expect(applyCommand(w, { c: 'offerBuyPrivate', companyId: c.id, sellerId: boss.id, shares: 1, pricePerShare: 1 })).toEqual({ ok: true });
+        const [offer] = Object.values(w.player!.offers);
+        delete w.player!.offers[offer!.id];
+        return offer!.decidesDay - offer!.openedDay;
+      });
+    };
+    const mean = (all: number[]) => all.reduce((a, b) => a + b, 0) / all.length;
+    const [patient, hasty, plain] = [waits(['paziente']), waits(['impaziente']), waits(NOBODY)];
+    expect(mean(patient)).toBeGreaterThan(mean(plain) + 1);
+    expect(mean(hasty)).toBeLessThan(mean(plain) - 1);
+    for (const days of [...patient, ...hasty, ...plain]) expect(days >= 3 && days <= 10).toBe(true);
+  });
+
   it('who bargains better gets a better price: the seller, or the player', () => {
     // A quarter of the band of what sellers want on top, which is a fifth of the price wide.
     const by = 0.2 * levers.bargain;
@@ -386,6 +406,44 @@ describe('in themselves', () => {
     expect(tireless.said).toEqual(plain.said);
     expect(social.work).toBeLessThan(plain.work);
     expect(tireless.work).toBeGreaterThan(plain.work);
+  });
+});
+
+describe('when something happens in the company they lead', () => {
+  const chance = 0.6;
+  /** How the sales of the months to come move, if it ends well and if it does not, for a player like that. */
+  const ends = (traits: string[]) => [true, false].map((well) => {
+    const w = withPlayer('large');
+    w.persons[w.playerId!]!.traits = traits;
+    // Neither who they are nor how the area goes counts: only the odds of the card.
+    Object.assign(w.pack.params.setbacks, { byAbility: 0, byArea: 0, range: [0, 1] });
+    const { c } = ledBy(NOBODY, { stage: 'growth' }, w);
+    appointCeo(w, c, w.playerId!, 'retired');
+    w.pack.setbacks = [{
+      id: 'prova', area: 'lead', stages: ['growth'], needs: [], weight: 1, prudent: 0,
+      options: [{ base: chance, always: [], good: [{ k: 'growth', monthly: 0.02, months: 6 }], bad: [{ k: 'growth', monthly: -0.03, months: 6 }, { k: 'execLeaves' }] }],
+    }] as never;
+    for (let day = w.day; ; day++) {
+      if (day > w.day + 500) throw new Error('it never ends so');
+      const copy = structuredClone(w);
+      copy.setbacks[1] = { id: 1, companyId: c.id, def: 'prova', openedDay: day, deadlineDay: day + 14 };
+      copy.day = day;
+      expect(applyCommand(copy, { c: 'answerSetback', setbackId: 1, option: 0 })).toEqual({ ok: true });
+      const moved = (copy.companies[c.id]!.effects ?? []).reduce((sum, { growthM = 0 }) => sum + growthM, 0);
+      if (moved > 0 === well) return moved;
+    }
+  }) as [number, number];
+
+  it('the bold gain more and lose more, the careful less of both, and on average it is the same', () => {
+    const [bold, careful, plain] = [ends(['temerario']), ends(['prudente']), ends(NOBODY)];
+    expect(plain).toEqual([0.02, -0.03]);
+    const mean = ([good, bad]: [number, number]) => chance * good + (1 - chance) * bad;
+    const apart = 0.05 * levers.risk;
+    expect(bold[0]).toBeCloseTo(0.02 + (1 - chance) * apart, 9);
+    expect(bold[1]).toBeCloseTo(-0.03 - chance * apart, 9);
+    expect(careful[0]).toBeCloseTo(0.02 - (1 - chance) * apart, 9);
+    expect(careful[1]).toBeCloseTo(-0.03 + chance * apart, 9);
+    for (const one of [bold, careful]) expect(mean(one)).toBeCloseTo(mean(plain), 9);
   });
 });
 

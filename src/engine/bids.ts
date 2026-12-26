@@ -16,7 +16,7 @@ import { starsAbove } from './knowledge';
 import { balance, newId } from './ledger';
 import { addNews } from './news';
 import { cancelBid } from './pending';
-import { lockedShares, playerOf, saleBlock, sellPrivate } from './playerBooks';
+import { dealsOf, lockedShares, playerOf, saleBlock, sellPrivate } from './playerBooks';
 import { chance, hash01, pick, rand } from './rng';
 import { leverOf } from './traits';
 import { WORLD } from './types';
@@ -52,13 +52,14 @@ const sellable = (w: World, player: Id, c: Company) => (c.shares[player] ?? 0) -
  * from its true value; the size is a ticket of theirs, as for a funding round.
  */
 function maybeBid(w: World, player: Id, state: PlayerState, c: Company): void {
-  if (!chance(w, monthlyChance(w, c))) return;
+  // Fewer come to who takes their time, more to who is quick to sell.
+  if (!chance(w, monthlyChance(w, c) * (1 - leverOf(w, player, 'patience', c.id, true)))) return;
   const bidders = possibleBidders(w, player, c);
   if (bidders.length === 0) return;
   const { price: [low, high] } = w.pack.params.model.bids;
   const { holderId: buyerId, ticketMin, ticketMax } = pick(w, bidders);
   // Whoever deals better gets a part of the band for themself; nobody pays more than they think the shares go for.
-  const dealt = leverOf(w, player, 'bargain', c.id, true) - leverOf(w, buyerId, 'bargain', c.id, true);
+  const dealt = dealsOf(w, player, c.id) - leverOf(w, buyerId, 'bargain', c.id, true);
   const part = Math.min(1, low + (rand(w) + dealt) * (high - low));
   const size = rand(w);
   const going = aiEstimateValue(w, buyerId, c.id) / c.sharesOutstanding;

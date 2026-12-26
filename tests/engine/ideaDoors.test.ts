@@ -35,6 +35,8 @@ const kept = (w: World, c: Company): FoundedCompany => w.player!.founded![c.id]!
 function game(): World {
   const w = withPlayer('large');
   founderRules(w).idea.opinionError = 0;
+  // Investors always come for an idea they like, whatever the half-year.
+  founderRules(w).idea.rounds.chance = [0, 1, 1, 1, 1];
   const p = w.persons[me(w)]!;
   p.abilities = Array.from({ length: 10 }, () => w.pack.params.abilities.centre);
   p.repIndustry = w.pack.params.fame.centre;
@@ -88,7 +90,7 @@ describe('no door pays the floor for an idea', () => {
     const { w, c } = scene();
     const { price, target } = roundTerms(w, me(w), c);
     // What such money must count the company for, so as not to take too much of it: the money stays there, and adds to the worth no more than itself (below).
-    const { partMost } = founderRules(w).idea.rounds;
+    const partMost = founderRules(w).idea.rounds.partMost[4]!;
     expect(price[1] * c.sharesOutstanding).toBeLessThanOrEqual(Math.ceil((target[1] + balance(w, c.id)) * (1 - partMost) / partMost) + c.sharesOutstanding);
     expect(price[1] * c.sharesOutstanding).toBeLessThan(floor(w, c));
     expect(price[0]).toBeLessThanOrEqual(price[1]);

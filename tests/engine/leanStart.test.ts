@@ -1,8 +1,9 @@
 /** An idea led by who founded it spends less, until others put money in it, it is an idea no more, or somebody else leads it (R152). */
 import { describe, expect, it } from 'vitest';
-import { addMonths } from '../../src/engine/calendar';
-import { stepCompanyMonth } from '../../src/engine/financials';
-import { founderRules, ideaCostsM, leadersFor, monthsOfMoney } from '../../src/engine/founding';
+import { addMonths, monthsBetween } from '../../src/engine/calendar';
+import { monthlyBurn, runwayMonths, stepCompanyMonth } from '../../src/engine/financials';
+import { founderRules, ideaCostsM, leadersFor, monthsOfCash, monthsOfMoney } from '../../src/engine/founding';
+import { insidePicture } from '../../src/engine/inside';
 import { checkInvariants } from '../../src/engine/invariants';
 import { balance, transfer } from '../../src/engine/ledger';
 import { applyCommand } from '../../src/engine/player';
@@ -87,6 +88,23 @@ describe('an idea led by who founded it', () => {
     expect(moneyLasts(lean.w, lean.c)).toBe(months);
     expect(months).toBeLessThan(Math.floor(balance(lean.w, lean.c.id) / spent));
     expect(target(lean, 20_000_00)).toBeCloseTo(target(full, 20_000_00), 1);
+  });
+
+  it('its picture from inside says that money is short by the months that the page tells, not by what it spends today', () => {
+    const { w, c } = found();
+    // It is about to begin to sell, and to spend more.
+    while (monthsBetween(c.foundedDay, w.day) < w.pack.params.model.stageGates.seed.minAgeMonths - 1) month({ w, c });
+    expect(c.stage).toBe('idea');
+    const till = (cash: number) => {
+      const now = balance(w, c.id);
+      if (now > cash) transfer(w, c.id, WORLD, now - cash, 'costs');
+      else transfer(w, WORLD, c.id, cash - now, 'investment');
+      return insidePicture(w, me(w), c)!.brake;
+    };
+    const burn = Math.round(monthlyBurn(c));
+    expect(till(7 * burn)).toBe('cash');
+    expect([monthsOfCash(w, c) < 6, runwayMonths(w, c) < 6]).toEqual([true, false]);
+    expect(till(60 * burn)).not.toBe('cash');
   });
 
   it('what is paid to those at the top is no part of the saving, and hiring brings no more', () => {

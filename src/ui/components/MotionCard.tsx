@@ -416,7 +416,8 @@ export function MotionCard({ motion, holding, showCompany, onVote }: Props) {
             {decidedWithoutMe !== null && (
               <p className="decides">{(isBoard ? t.decidedWithoutMeBoard : t.decidedWithoutMe)[decidedWithoutMe]}</p>
             )}
-            <p className="quiet">{myVote === null ? t.notYet : t.canChange}</p>
+            {/* Alone, it has been said above. */}
+            {!(myVote === null && !isBoard && motion.myStake === 1) && <p className="quiet">{myVote === null ? t.notYet : t.canChange}</p>}
             <p className="quiet num">
               {fill(deadline, { date: fmtDate(motion.deadlineIso), left: daysLeft(motion.daysLeft) })}
             </p>

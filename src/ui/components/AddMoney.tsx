@@ -62,7 +62,7 @@ export function AddMoney({ view, terms }: { view: CompanyView; terms: Terms }) {
       <div className="founder-close">
         <p className="quiet">{t.lead}</p>
         <button
-          type="button" className="control" aria-expanded={isOpen}
+          id="add-money" type="button" className="control" aria-expanded={isOpen}
           onClick={() => {
             setOpen(!isOpen);
             setAmount(null);

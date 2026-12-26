@@ -1,5 +1,5 @@
 /** What the player is told while they look at something else: it covers nothing they need and asks for no answer. */
-import { fmtDate, fmtNames, fmtNumber, fmtPctWithArticle } from '../../i18n/format';
+import { fmtDate, fmtExactMoney, fmtNames, fmtNumber, fmtPctWithArticle } from '../../i18n/format';
 import { fill, it } from '../../i18n/it';
 import { useStore } from '../store';
 import type { RoundNews, Screen, WorkNews } from '../store';
@@ -144,15 +144,19 @@ function useReasons(opened: RoundNews[]): Reason[] {
   const lost = workNews.flatMap((n) => (n.kind === 'postLost' && n.stopped ? [n] : []));
   const hired = workNews.flatMap((n) => (n.kind === 'answer' && n.stopped ? [n] : []));
   const failed = workNews.flatMap((n) => (n.kind === 'failed' && n.stopped ? [n] : []));
+  const sum = failed.reduce((total, n) => total + n.lost, 0);
   const cash = workNews.flatMap((n) => (n.kind === 'shortOfCash' && n.stopped ? [n] : []));
+  const red = cash.filter((n) => n.red !== undefined);
+  const short = cash.filter((n) => n.red === undefined);
   return [
     ...(stoppedToDecide ? [{ text: reasons.decision, notices: 1, to: 'decisions' as const }] : []),
     ...(stoppedForWork ? about(reasons.setback, setbackNews, 'decisions') : []),
     ...(stoppedForRound ? about(reasons.round, opened, 'decisions') : []),
     ...(stoppedForWork ? about(reasons.lost, lost, 'career', lost.length) : []),
     ...(stoppedForWork ? about(reasons.hired, hired, 'career', hired.length) : []),
-    ...(stoppedForWork ? about(reasons.failed, failed, 'portfolio', failed.length) : []),
-    ...(stoppedForWork ? about(reasons.cash, cash, 'portfolio', cash.length) : []),
+    ...(stoppedForWork ? about(reasons.failed, failed, 'portfolio', failed.length).map((r) => (sum > 0 ? { ...r, text: r.text + fill(reasons.sumLost, { amount: fmtExactMoney(sum) }) } : r)) : []),
+    ...(stoppedForWork ? about(reasons.red, red, 'portfolio', red.length) : []),
+    ...(stoppedForWork ? about(reasons.cash, short, 'portfolio', short.length) : []),
     ...(stoppedForWork ? about(reasons.offer, offerNews.filter((offer) => offer.stopped), 'career') : []),
     ...(stoppedForBid ? about(reasons.bid, bidNews, 'deals') : []),
   ];

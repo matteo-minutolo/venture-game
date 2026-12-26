@@ -83,17 +83,17 @@ const LIVES = {
 const ENOUGH = 28, AT_LEAST = 24;
 
 describe('the catalogue', () => {
-  it('has eighty cards: the forty-eight of the plan, twelve for the first years and twenty for the later ones', () => {
-    expect(cards).toHaveLength(80);
+  it('has a hundred and four cards: the forty-eight of the plan, twelve for the first years, twenty for the later ones and twenty-four for the middle', () => {
+    expect(cards).toHaveLength(104);
     const shares = Object.fromEntries(LIFE_THEMES.map((theme) => [theme, cards.filter((def) => def.theme === theme).length]));
-    expect(shares).toEqual({ friends: 18, work: 14, rivals: 8, teachers: 8, home: 13, money: 8, leisure: 11 });
+    expect(shares).toEqual({ friends: 21, work: 23, rivals: 11, teachers: 8, home: 15, money: 11, leisure: 15 });
   });
 
   it('has a card for each kind of person, and no kind takes it all', () => {
     for (const who of LIFE_WHO) {
       const about = cards.filter((def) => def.who.includes(who)).length;
       expect(about, who).toBeGreaterThanOrEqual(1);
-      expect(about, who).toBeLessThanOrEqual(18);
+      expect(about, who).toBeLessThanOrEqual(24);
     }
   });
 
@@ -168,6 +168,8 @@ describe('the catalogue', () => {
     ['that spends the money of who does not answer', (raw) => raw[0]!.options[raw[0]!.prudent]!.always.push({ k: 'money', sum: 'small' }), 'does not answer'],
     ['that gives back what was not lent', (raw) => raw[0]!.options[1]!.good.push({ k: 'back', part: 1 }), 'loan'],
     ['that makes a friend of anybody', (raw) => raw[0]!.options[1]!.always.push({ k: 'tie', tie: 'mentor' }), 'mentor'],
+    ['that betrays somebody, who goes on as before', (raw) => raw[0]!.options[1]!.always.push({ k: 'opinion', delta: -60 }), 'makes no rival'],
+    ['that makes a rival of who may still like the player', (raw) => raw.find(({ id }) => id === 'quadroConteso')!.opinion = [-30, 60], 'rules of ties'],
     ['that gives a trait to who has no room', (raw) => raw[0]!.options[1]!.always.push({ k: 'trait', trait: 'ispirato' }), 'trait'],
     ['with one option for who has no trait', (raw) => raw[0]!.options.forEach((option, i) => i > 0 && (option.trait = 'leale')), 'fewer than two'],
     ['about nobody, who changes opinion', (raw) => raw.find(({ who }) => who.length === 0)!.options[0]!.always.push({ k: 'opinion', delta: 5 }), 'nobody'],

@@ -36,8 +36,8 @@ export const LIFE_WHO: readonly LifeWho[] = [
 
 /** What must be true besides, so that the card says nothing false. */
 export type LifeNeed =
-  /** Of the player: they lead a company (`{azienda}` is that one), with at least two executives; they have a post, or none; they live on the least there is, and could not live better for long; they are not rich. */
-  | 'leads' | 'team' | 'post' | 'noPost' | 'livesSimply' | 'notRich'
+  /** Of the player: they lead a company (`{azienda}` is that one), with at least two executives; they have a post, or none; they live on the least there is, and could not live better for long; they are not rich; they have shares of some company. */
+  | 'leads' | 'team' | 'post' | 'noPost' | 'livesSimply' | 'notRich' | 'holds'
   /** They have a rival; no mentor; no pupil; fewer than the traits a life can give; hardly any attention left. */
   | 'rival' | 'noMentor' | 'noPupil' | 'roomForTrait' | 'tired'
   /** Of the other: they have no post, and are of an age to want one; they are worth less than the player, by what everybody can tell; the player has known them for two years. */
@@ -52,7 +52,7 @@ export type LifeNeed =
   /** Of the company in common: at least one more person has shares of it. */
   | 'thirdPartner';
 export const LIFE_NEEDS: readonly LifeNeed[] = [
-  'leads', 'team', 'post', 'noPost', 'livesSimply', 'notRich', 'rival', 'noMentor', 'noPupil', 'roomForTrait', 'tired', 'theyAreIdle', 'theyArePoorer', 'knownForYears', 'neverTalked', 'theyCouldNeed', 'theyAreNoHead', 'theyAreNewToFinance', 'thirdPartner',
+  'leads', 'team', 'post', 'noPost', 'livesSimply', 'notRich', 'holds', 'rival', 'noMentor', 'noPupil', 'roomForTrait', 'tired', 'theyAreIdle', 'theyArePoorer', 'knownForYears', 'neverTalked', 'theyCouldNeed', 'theyAreNoHead', 'theyAreNewToFinance', 'thirdPartner',
 ];
 
 /** A sum by how much it weighs on the player: a present; a holiday; what one thinks over for a week. */
@@ -135,7 +135,7 @@ export type LifeCardTexts = Record<string, {
 export const OLDEST = 120;
 
 /** No effect is larger than this. */
-export const LIFE_BOUNDS = { opinion: 25, fame: 0.015, points: 20, months: 6, loanMonths: 24, learn: 0.04 } as const;
+export const LIFE_BOUNDS = { opinion: 25, betrayal: 80, fame: 0.015, points: 20, months: 6, loanMonths: 24, learn: 0.04 } as const;
 
 const text = z.string().min(1);
 const upTo = (most: number) => z.number().min(-most).max(most).refine((x) => x !== 0, { error: 'does nothing' });
@@ -146,7 +146,7 @@ const money = {
   asked: z.literal(true).optional(),
 };
 const effect: z.ZodType<LifeEffect> = z.discriminatedUnion('k', [
-  z.strictObject({ k: z.literal('opinion'), delta: z.int().min(-LIFE_BOUNDS.opinion).max(LIFE_BOUNDS.opinion).refine((x) => x !== 0, { error: 'does nothing' }) }),
+  z.strictObject({ k: z.literal('opinion'), delta: z.int().min(-LIFE_BOUNDS.betrayal).max(LIFE_BOUNDS.opinion).refine((x) => x !== 0, { error: 'does nothing' }) }),
   z.strictObject({ k: z.literal('money'), ...money }),
   z.strictObject({ k: z.literal('loan'), ...money, months: z.int().min(1).max(LIFE_BOUNDS.loanMonths) }),
   z.strictObject({ k: z.literal('back'), part: z.number().min(0).max(1) }),
@@ -192,7 +192,10 @@ const FRIEND_FROM = 60, RIVAL_AT = -50;
 function problemsOfOption(def: LifeCardDef, option: LifeOption, isPrudent: boolean): string[] {
   const problems: string[] = [];
   const all = effectsOf(option);
-  const given = option.always.reduce((total, e) => (e.k === 'opinion' ? total + e.delta : total), 0);
+  const given = (effects: LifeEffect[]) => effects.reduce((total, e) => (e.k === 'opinion' ? total + e.delta : total), 0);
+  const isBetrayal = (e: LifeEffect) => e.k === 'opinion' && e.delta < -LIFE_BOUNDS.opinion;
+  const ends = [option.good, ...(option.base < 1 ? [option.bad] : [])].map((end) => [...option.always, ...end]);
+  if (ends.some((end) => end.some(isBetrayal) && !end.some((e) => e.k === 'tie' && e.tie === 'rival'))) problems.push('takes away as much as a betrayal does, and makes no rival');
   if (isPrudent && (option.trait !== undefined || all.some(({ k }) => k === 'money' || k === 'loan' || k === 'tie' || k === 'trait'))) {
     problems.push('is taken for who does not answer, and spends their money, changes a tie or asks for a trait');
   }
@@ -209,9 +212,10 @@ function problemsOfOption(def: LifeCardDef, option: LifeOption, isPrudent: boole
     if (e.k === 'trait' && !has(def, 'roomForTrait')) problems.push('gives a trait to who may have no more');
     if (e.k !== 'tie') continue;
     const [least, most] = def.opinion ?? [-100, 100];
+    const sums = ends.filter((end) => end.includes(e)).map(given);
     const isTrue = {
-      friend: isOnly(def, 'contact') && has(def, 'knownForYears') && least + given >= FRIEND_FROM,
-      rival: isOnly(def, 'contact') && most + given <= RIVAL_AT,
+      friend: isOnly(def, 'contact') && has(def, 'knownForYears') && least + Math.min(...sums) >= FRIEND_FROM,
+      rival: isOnly(def, 'contact') && most + Math.max(...sums) <= RIVAL_AT,
       mentor: isOnly(def, 'mentorToBe') && has(def, 'noMentor'),
       pupil: isOnly(def, 'pupilToBe') && has(def, 'noPupil'),
       none: isOnly(def, 'friend', 'rival', 'mentor', 'pupil'),

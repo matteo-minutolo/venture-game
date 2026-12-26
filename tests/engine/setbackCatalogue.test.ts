@@ -114,25 +114,38 @@ describe('the catalogue', () => {
 
 describe('the choices of a character', () => {
   const withOne = setbacks.filter((def) => forFew(def).length > 0);
-  const opposite = new Map(pack.traits.map(({ id, opposite: other }) => [id, other]));
 
-  it('are in about half of the setbacks, and there is one for every trait', () => {
-    expect(withOne.length).toBeGreaterThanOrEqual(16);
-    expect(withOne.length).toBeLessThanOrEqual(20);
-    expect(new Set(withOne.flatMap(forFew).map(({ trait }) => trait))).toEqual(new Set(pack.traits.map(({ id }) => id)));
+  it('are in all the setbacks where a character would act differently, and there are some for every trait', () => {
+    expect(withOne.length).toBeGreaterThanOrEqual(32);
+    const times = (trait: string) => withOne.filter((def) => forFew(def).some((option) => option.trait === trait)).length;
+    // Those that only life gives are had by few, and late.
+    for (const { id, opposite: other } of pack.traits) expect(times(id), id).toBeGreaterThanOrEqual(other === null ? 1 : 3);
   });
 
-  it('are some for who begins and some for who leads a large company, and most of them ask nothing of the company', () => {
-    const count = (stage: Stage) => withOne.filter(({ stages }) => stages.includes(stage)).length;
-    for (const stage of STAGES) expect(count(stage), stage).toBeGreaterThanOrEqual(6);
-    expect(withOne.filter(({ needs }) => needs.length > 0).length).toBeLessThanOrEqual(3);
-  });
-
-  it('are never two for the same person: of two in a setback each is for the opposite of the other', () => {
+  it('are two or three in a setback, each for another trait', () => {
     for (const def of withOne) {
-      const [one, other, ...more] = forFew(def).map(({ trait }) => trait!);
-      expect(more, def.id).toEqual([]);
-      if (other !== undefined) expect(opposite.get(one!), def.id).toBe(other);
+      const some = forFew(def).map(({ trait }) => trait);
+      expect(some.length, def.id).toBeGreaterThanOrEqual(2);
+      expect(some.length, def.id).toBeLessThanOrEqual(3);
+    }
+  });
+
+  /** How likely somebody with so many traits, all as likely, is to have one of those: from the pairs of opposites, of which nobody has both. */
+  function oneOf(traits: readonly string[], howMany: number): number {
+    const pairs = pack.traits.filter(({ id, opposite: other }) => other !== null && id < other).map(({ id, opposite: other }) => [id, other!]);
+    // ways[n]: of taking n pairs with none of those traits, each side of a pair being half of the times.
+    const count = (part: (pair: string[]) => number) => pairs.reduce((ways, pair) => ways.map((x, n) => x + (n > 0 ? ways[n - 1]! * part(pair) : 0)), [1, 0, 0, 0, 0]);
+    return 1 - count((pair) => pair.filter((id) => !traits.includes(id)).length / 2)[howMany]! / count(() => 1)[howMany]!;
+  }
+
+  it('are met about once a year by who leads a company, whatever its stage', () => {
+    for (const stage of STAGES) {
+      const defs = fitting(stage);
+      const weights = defs.reduce((sum, { weight }) => sum + weight, 0);
+      const aYear = (howMany: number) => pack.params.setbacks.perYear
+        * defs.reduce((sum, def) => sum + def.weight * oneOf(forFew(def).map(({ trait }) => trait!), howMany), 0) / weights;
+      expect((aYear(3) + aYear(4)) / 2, stage).toBeGreaterThan(0.8);
+      expect((aYear(3) + aYear(4)) / 2, stage).toBeLessThan(1.2);
     }
   });
 
@@ -160,10 +173,8 @@ describe('the choices of a character', () => {
       expect(bestFor([...others, option])).toEqual([...others, option].map((_option, i) => i));
     });
 
-  it('neither send anybody away nor look for a buyer', () => {
-    for (const { always, good, bad } of withOne.flatMap(forFew)) {
-      for (const { k } of [...always, ...good, ...bad]) expect(['execLeaves', 'execPay', 'seekSale']).not.toContain(k);
-    }
+  it('never look for a buyer: that is for the shareholders to say', () => {
+    for (const { always, good, bad } of withOne.flatMap(forFew)) for (const { k } of [...always, ...good, ...bad]) expect(k).not.toBe('seekSale');
   });
 });
 

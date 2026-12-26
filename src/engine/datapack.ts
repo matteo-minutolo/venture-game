@@ -573,7 +573,10 @@ export interface SetbackDef {
   needs: SetbackNeed[];
   /** How often it comes, relative to the others that fit. */
   weight: number;
-  /** Those for everybody, then those only for who has a certain trait: at most one for each trait. */
+  /**
+   * Those for everybody, then those only for who has a certain trait: at most one for each trait, from the one that says most of who takes it,
+   * for a player with more of these traits is shown the first alone.
+   */
   options: SetbackOption[];
   /** Which option is taken for who does not answer, from 0. */
   prudent: number;

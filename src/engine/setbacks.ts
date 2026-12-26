@@ -66,9 +66,16 @@ function playerDecides(w: World, c: Company, { area }: SetbackDef): boolean {
   return playerLeads(w, c) || (isPlaying(w) && area !== 'lead' && c.execs[area]?.personId === w.playerId);
 }
 
-/** Whether that person may take the option. Of those that ask for a trait none is for who the game decides for: the player alone is asked. */
-const isOpenTo = (w: World, personId: Id, { trait }: SetbackOption): boolean =>
-  trait === undefined || (personId === w.playerId && traitsOf(w, personId).includes(trait));
+/**
+ * Whether that person may take the option. Of those that ask for a trait one at most: the first whose trait they have, for the definition
+ * goes from the one that says most of who takes it. And none for who the game decides for: the player alone is asked.
+ */
+function isOpenTo(w: World, personId: Id, { options }: SetbackDef, option: SetbackOption): boolean {
+  if (option.trait === undefined) return true;
+  if (personId !== w.playerId) return false;
+  const theirs = traitsOf(w, personId);
+  return options.find(({ trait }) => trait !== undefined && theirs.includes(trait)) === option;
+}
 
 const deciderOf = (w: World, c: Company, def: SetbackDef): Id => (playerDecides(w, c, def) ? w.playerId! : c.ceoId);
 
@@ -259,7 +266,7 @@ const worthOfAll = (effects: SetbackEffect[]) => effects.reduce((sum, effect) =>
 function choiceOfCeo(w: World, c: Company, def: SetbackDef): number {
   if (isShortOfCash(w, c)) return def.prudent;
   const expected = def.options.map((option, i) => {
-    if (!isOpenTo(w, c.ceoId, option)) return -Infinity;
+    if (!isOpenTo(w, c.ceoId, def, option)) return -Infinity;
     const { always, good, bad } = option;
     const chance = chanceSeen(w, c.ceoId, c, def, i, c.ceoId);
     return worthOfAll(always) + chance * worthOfAll(good) + (1 - chance) * worthOfAll(bad);
@@ -431,7 +438,8 @@ export function openCardOf(w: World, personId: Id, c: Company): Setback | null {
  */
 export function shownOrder(w: World, card: Setback): number[] {
   const draw = (option: number) => hash01(w.seed, card.companyId, SETBACK_DRAW, SHOWN, card.openedDay, option);
-  return defOf(w, card)!.options.flatMap((option, i) => (isOpenTo(w, w.playerId!, option) ? [i] : [])).sort((a, b) => draw(a) - draw(b));
+  const def = defOf(w, card)!;
+  return def.options.flatMap((option, i) => (isOpenTo(w, w.playerId!, def, option) ? [i] : [])).sort((a, b) => draw(a) - draw(b));
 }
 
 /**
@@ -577,7 +585,7 @@ export function carryOutSetback(w: World, playerId: Id, cmd: SetbackCommand): Co
     if (card === undefined) return refuse('notFound');
     const [c, def] = [w.companies[card.companyId]!, defOf(w, card)!];
     const option = Number.isInteger(cmd.option) ? def.options[cmd.option] : undefined;
-    if (!playerDecides(w, c, def) || option === undefined || !isOpenTo(w, playerId, option)) return refuse('notAllowed');
+    if (!playerDecides(w, c, def) || option === undefined || !isOpenTo(w, playerId, def, option)) return refuse('notAllowed');
     delete w.setbacks[card.id];
     // Whoever left another post there meanwhile has chosen all the same: it binds them no more.
     for (const post of w.careers[playerId] ?? []) if (post.card?.id === card.id) delete post.card;

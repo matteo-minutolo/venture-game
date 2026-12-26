@@ -56,6 +56,16 @@ describe('a choice for who has a certain trait', () => {
     for (const traits of [['schivo', 'avido'], undefined]) expect(shown(dealt(traits)).map(({ option }) => option).sort()).toEqual([0, 1]);
   });
 
+  it('is one alone, the first of those they could take, and the others are refused as if there were none', () => {
+    const game = dealt(['schivo', 'visionario', 'avido']);
+    const { w, card } = game;
+    // The definition goes from the choice that says most of who takes it.
+    w.pack.setbacks[0]!.options.push({ trait: 'schivo', base: 0.9, always: [], good: [], bad: [] }, { trait: 'avido', base: 0.9, always: [], good: [], bad: [] });
+    expect(shown(game).map(({ option }) => option).sort()).toEqual([0, 1, 2]);
+    for (const option of [4, 5]) expect(answer(w, card, option)).toEqual({ ok: false, error: 'notAllowed' });
+    expect(answer(w, card, 2)).toEqual({ ok: true });
+  });
+
   it('leaves the others in the order in which they would be without it', () => {
     for (let day = 0; day < 30; day++) {
       const [some, none] = [dealt(['visionario', 'schivo']), dealt(['schivo', 'avido'])].map(({ w, card }) => shownOrder(w, { ...card, openedDay: card.openedDay + day }));

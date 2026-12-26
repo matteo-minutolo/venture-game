@@ -180,6 +180,17 @@ describe('closing', () => {
     expect(applyCommand(alone, { c: 'closeCompany', companyId: all.id })).toEqual({ ok: false, error: 'raising' });
   });
 
+  it('is not asked for while a listing is being decided, and may be while a buyer’s offer is', () => {
+    const asked = (kind: 'ipo' | 'acquisition') => {
+      const { w, c } = funded();
+      w.day += 1;
+      openMotion(w, c.id, kind, null, kind === 'ipo' ? {} : { acquirerId: mkFund(w).id, pricePerShare: 1 });
+      return proposalBlock(w, c.id, me(w), 'liquidation');
+    };
+    expect(asked('ipo')).toBe('dealPending');
+    expect(asked('acquisition')).toBeNull();
+  });
+
   it('and while it is being voted on nobody asks for capital, nor does a round decided before open', () => {
     const { w, c } = funded();
     w.day += 1;

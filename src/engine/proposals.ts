@@ -4,7 +4,7 @@
  * is an item the board discusses at its next meeting.
  */
 import { nextQuarterStart } from './calendar';
-import { castVote, canPropose, isConflicted, isDecidingExit, knowsItem, openMotion, pendingMotions, weightOf } from './governance';
+import { castVote, canPropose, isConflicted, isDecidingExit, isDecidingListing, knowsItem, openMotion, pendingMotions, weightOf } from './governance';
 import { founderLock } from './founded';
 import { dividendOf, dividendPerShare, dividendReserve } from './lifecycle';
 import { balance } from './ledger';
@@ -199,8 +199,9 @@ function blockOfKind(
     if (profitToShare(company) < company.sharesOutstanding) return 'noProfit';
     if (proposedDividend(w, company) === 0) return 'cashBelowReserve';
   }
-  // New money, or who buys the company, would change what is to be shared out.
-  if ((kind === 'dividend' || kind === 'liquidation') && (isDecidingExit(w, companyId) || isSeenRaising(w, companyId, holderId))) return 'dealPending';
+  // New money would change what is to be shared out, and so would the public's; a dividend also what a buyer has offered for.
+  if (kind === 'dividend' && (isDecidingExit(w, companyId) || isSeenRaising(w, companyId, holderId))) return 'dealPending';
+  if (kind === 'liquidation' && (isDecidingListing(w, companyId) || isSeenRaising(w, companyId, holderId))) return 'dealPending';
   return null;
 }
 

@@ -13,7 +13,7 @@ import { layGroup } from '../../src/engine/groups';
 import { deserialize, serialize } from '../../src/engine/save';
 import { advanceDay } from '../../src/engine/tick';
 import type { Id, World } from '../../src/engine/types';
-import { holdingsIn } from '../../src/engine/voices';
+import { hasPartBeneath, holdingsIn } from '../../src/engine/voices';
 import { addWorldGroups } from '../soak/groups';
 import { addGroups, mkCompany, mkHolding, mkPerson, smallWorld, withPlayer } from './helpers';
 
@@ -26,6 +26,8 @@ function check(w: World): void {
     if (voice !== null) by.set(voice, [...(by.get(voice) ?? []), id]);
   }
   for (const id of [w.playerId!, ...by.keys()]) expect(holdingsDecidedBy(w, id)).toEqual(by.get(id) ?? []);
+  // Of the player alone, so that what is kept is what was kept the day before, and not made anew.
+  for (const c of Object.values(w.companies)) expect(hasPartBeneath(w, w.playerId!, c.id), `${c.id}`).toBe(moneyPart(w, w.playerId!, c.id) > 0);
 }
 
 it('what is kept beside the world is right after every day, end, sale and reload', () => {
@@ -144,4 +146,5 @@ it('who has a part of a company, by whatever way, is who some of its money would
   for (let day = 0; day < 40; day++) advanceDay(w);
   const people = [w.playerId!, ...w.holdingIds.map((id) => w.companies[id]!.ceoId), ...w.holdingIds];
   for (const c of Object.values(w.companies)) for (const id of people) if (id !== c.id) expect(ownsPartOf(w, id, c.id), `${id} of ${c.id}`).toBe(moneyPart(w, id, c.id) > 0);
+  for (const id of people) for (const c of Object.values(w.companies)) if (id !== c.id) expect(hasPartBeneath(w, id, c.id), `${id} of ${c.id}`).toBe(moneyPart(w, id, c.id) > 0);
 });

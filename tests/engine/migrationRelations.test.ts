@@ -57,11 +57,14 @@ describe(V11, () => {
     expect(Object.keys(w.bonds).length).toBeGreaterThan(0);
   });
 
+  /** Life brings something to this player from now on, and it is theirs to feel (`lifeEvents.test.ts` holds the rest of the world still): with nothing of it, all is as it was. */
+  const withQuietLife = (w: World) => void (w.pack.params.lifeEvents.perYear = 0);
+
   /** What the engine of version 11 makes of its own save, with a player who works, founds and studies: taken with 217d397, with no reload and with one every 97 days. */
   const EXPECTED = '8d2fa993bfa891126f2136d8fd0823f83dd51af8369e29f7202e715a8f8a1d49';
 
   it.each([null, 97])('goes on for 800 days as with its own engine, opened again every so many days: %s', (reloadEvery) => {
-    const { w, answers } = playOn({ deserialize, serialize, advanceDays, applyCommand }, textOf(V11), 800, reloadEvery, undefined, characterMovesOf);
+    const { w, answers } = playOn({ deserialize, serialize, advanceDays, applyCommand }, textOf(V11), 800, reloadEvery, withQuietLife, characterMovesOf);
     expect(checkInvariants(w)).toEqual([]);
     expect(fingerprintOf11(w)).toBe(EXPECTED);
     expect(answers).toMatchObject({ 'leaveCourse ok': 1, 'startCourse ok': 1, 'answerJobOffer ok': 3, 'answerSetback ok': 1 });
@@ -92,6 +95,9 @@ describe('what a save may hold of a life', () => {
     ['a card under the id of another', (w) => (cardOf(w).id = 1), 'lifeCards'],
     ['a card there is not', (w) => (cardOf(w).defId = 'boh'), 'lifeCards'],
     ['a card about nobody that is a person', (w) => (cardOf(w).personId = 'x'), 'lifeCards'],
+    ['a card about somebody that says of nobody', (w) => (cardOf(w).personId = null), 'lifeCards'],
+    ['a loan to somebody that says to nobody', (w) => (loanOf(w).personId = null), 'lifeLoans'],
+    ['a life that begins tomorrow', (w) => (w.player!.lifeSince = w.day + 1), 'lifeSince'],
     ['a card about who is not there', (w) => (cardOf(w).personId = 99_999), 'life card'],
     ['a card about a company that is not there', (w) => (cardOf(w).companyId = 99_999), 'life card'],
     ['a card of tomorrow', (w) => (cardOf(w).openedDay = w.day + 1), 'lifeCards'],

@@ -1,19 +1,27 @@
 /**
  * What happens in the life of the player and asks for a choice: when it comes, how it ends, what it leaves behind for some months, and who
  * closes it when somebody, a company or the game is no more. The cards are in the data pack (`LifeCardDef`, lifeCatalogue.ts), their words in the interface.
- * What comes, about whom, and how each choice ends are worked out from the seed and the day (draw 33 of the player's id): they take
- * neither a random number nor an id of the world. In a game begun before characters nothing comes until the player has chosen one.
+ * What comes, about whom, and how each choice ends are worked out from the seed and the day it comes (draw 33 of the player's id): they take
+ * neither a random number nor an id of the world, and are the same after a reload. Who may be in a card is in lifeFits.ts. In a game begun before characters nothing comes until the player has chosen one.
  */
-/* eslint-disable @typescript-eslint/no-unused-vars -- until the stubs have their rules */
+import { learn } from './abilities';
+import { note, setTie } from './bonds';
+import { addMonths, ymd } from './calendar';
+import { meet } from './careers';
+import { bumpFame } from './fame';
 import type { Gone } from './jobs';
 import { balance, transfer } from './ledger';
-import type { LifeCardDef, LifeSum } from './lifeCatalogue';
+import type { LifeCardDef, LifeEffect, LifeSum } from './lifeCatalogue';
+import { bestOf, isStillTrue, lessonBetween, strangers, subjectsOf, thinksOf } from './lifeFits';
+import type { Subject } from './lifeFits';
+import { DAYS_PER_MONTH } from './longRun';
+import { personName } from './people';
 import { hash01 } from './rng';
 import type { RiskWord } from './setbacks';
-import { countIn } from './traits';
+import { countIn, gainTrait } from './traits';
 import { WORLD } from './types';
-import type { Cents, CommandResult, Day, Id, LifeCard, LifeCommand, LifeLoan, NewsKind, PlayerState, World } from './types';
-import { addWorkNews } from './workIds';
+import type { Cents, CommandResult, Day, ErrorCode, Id, LifeCard, LifeCommand, LifeLoan, NewsKind, PlayerState, World } from './types';
+import { addWorkNews, newWorkId } from './workIds';
 
 /** Who has chosen: the player, or nobody in time. In the news. */
 export type LifeSettledBy = 'player' | 'silence';
@@ -21,11 +29,13 @@ export type LifeSettledBy = 'player' | 'silence';
 export type LifeEnd = 'died' | 'companyEnded' | 'changed';
 /** Why money lent is over: its months are; or who had it has died, and the estate gives back what it can. */
 export type LoanEnd = 'over' | 'died';
+export type LoanResult = 'good' | 'bad' | 'short';
+
+const refuse = (error: ErrorCode): CommandResult => ({ ok: false, error });
 
 const LIFE_DRAW = 33;
 /** Which draw is which. */
-const SHOWN = 0;
-const DAYS_A_MONTH = 365.2425 / 12;
+const SHOWN = 0, WAIT = 1, DAY = 2, WHICH = 3, WHOM = 4, OUTCOME = 5, MET = 6, RETURN = 7, SPARED = 8;
 
 /** Whether life brings anything to the player, and what they do is kept in mind: not once the game is over, nor where characters do not count yet. */
 export const lifeGoesOn = (w: World): boolean => w.player != null && !w.player.gameOver && countIn(w);
@@ -60,29 +70,222 @@ export function moneyOf(w: World, card: LifeCard, option: number): { how: 'spend
   return null;
 }
 
-/** How that option is likely to end, in a word; `sure` where it can end in one way alone. STUB of Task 17: the rest is open. */
+/** How that option is likely to end, in a word; `sure` where it can end in one way alone. The chance itself is told to nobody. */
 export function lifeRisk(w: World, card: LifeCard, option: number): RiskWord | 'sure' {
-  return lifeDefOf(w, card)?.options[option]?.base === 1 ? 'sure' : 'open';
+  const base = lifeDefOf(w, card)?.options[option]?.base ?? 1;
+  const [open, likely] = w.pack.params.setbacks.words;
+  return base === 1 ? 'sure' : base >= likely ? 'likely' : base >= open ? 'open' : 'risky';
 }
 
-// ---- When it comes, and how it ends
+// ---- When it comes
 
-/** On the first of each month: whether something happens, and to whom (`w.player.lifeCards`, `lifeLast`). STUB of Task 17: nothing. */
-export function stepLifeMonth(_w: World): void {}
+/** The days of a month among which that of life is drawn: they are in every month. */
+const DAYS_TO_DRAW = 28;
+/** The same theme twice in a row, and the same person, come so much less often than they would. */
+const AGAIN = 0.2;
+/** A card may take up to this part longer than its years to come again: or all of them would, once each has come, in the order of the first time. */
+const SPREAD = 0.1;
+/** With fewer that fit than these it is not each time that one comes: sooner less often than all of them at once, and then nothing for years. */
+const ENOUGH = 4;
+
+const drawFor = (w: World, ...which: number[]): number => hash01(w.seed, w.playerId!, LIFE_DRAW, ...which);
+
+/** The day the last card came, and what is remembered of it: which it was, and whom it was about. */
+function lastOf(w: World): { day: Day; keys: string[] } | null {
+  const all = Object.entries(w.player!.lifeLast);
+  if (all.length === 0) return null;
+  const day = Math.max(...all.map(([, when]) => when));
+  return { day, keys: all.flatMap(([key, when]) => (when === day ? [key] : [])) };
+}
+
+/**
+ * The first day on which something may come: at the beginning some time after life has started to bring anything, then some time after the last
+ * thing, now more and now less, so that a year has as many as the pack says; Infinity where nothing ever comes.
+ */
+export function restsUntil(w: World): Day {
+  const { restDays, firstDays, perYear } = w.pack.params.lifeEvents;
+  if (w.player?.lifeSince === undefined || perYear <= 0) return Infinity;
+  const last = lastOf(w)?.day;
+  // From then to the day of the month on which it comes there is another half month, on average.
+  const spare = Math.max(0, 2 * (12 * DAYS_PER_MONTH / perYear - restDays - DAYS_PER_MONTH / 2));
+  const more = Math.floor(spare * drawFor(w, WAIT, last ?? 0));
+  return last === undefined ? w.player.lifeSince + firstDays + Math.floor(more / 2) : last + restDays + more;
+}
+
+/** One of them, each as likely as its weight says: the same whatever others there are, but for one that comes before it. */
+function drawOne<T>(all: readonly T[], weightOf: (one: T) => number, u: (one: T) => number): T | undefined {
+  let first: { one: T; at: number } | undefined;
+  for (const one of all) {
+    const at = -Math.log(1 - u(one)) / weightOf(one);
+    if (first === undefined || at < first.at) first = { one, at };
+  }
+  return first?.one;
+}
+
+/** The most money that any of its options may take. */
+const mostOf = (w: World, def: LifeCardDef, cash: Cents): Cents =>
+  Math.max(0, ...def.options.flatMap(({ always }) => always.flatMap((e) => (e.k === 'money' || e.k === 'loan' ? [sumOf(w, { cash }, e.sum)] : []))));
+
+/** Whether the card may come again, and not be too dear, whoever it is about. */
+function mayCome(w: World, def: LifeCardDef, cash: Cents): boolean {
+  const { againYears, payTimes } = w.pack.params.lifeEvents;
+  const last = w.player!.lifeLast[def.id];
+  if (last !== undefined) {
+    if (def.once === true) return false;
+    const years = againYears * (1 + SPREAD * drawFor(w, RETURN, last, w.pack.lifeEvents.indexOf(def)));
+    if (w.day < addMonths(last, Math.ceil(12 * years))) return false;
+  }
+  const most = mostOf(w, def, cash);
+  if (most > 0 && cash < payTimes * most) return false;
+  return def.options.every(({ always, good, bad }) => [...always, ...good, ...bad].every((e) => e.k !== 'meets' || strangers(w, e.who).length > 0));
+}
+
+/** Something happens to the player today, if there is anything that fits their life: never the same twice about the same person. */
+function openCard(w: World): void {
+  const player = w.player!;
+  const cash = Math.max(0, balance(w, w.playerId!));
+  const last = lastOf(w);
+  const isLast = (key: string) => last?.keys.includes(key) ?? false;
+  const lastTheme = w.pack.lifeEvents.find(({ id }) => isLast(id))?.theme;
+  const about = (personId: Id | null) => personId !== null && (last?.keys.some((key) => key.endsWith(`:${personId}`)) ?? false);
+  const fitting = w.pack.lifeEvents.flatMap((def, i) => {
+    if (!mayCome(w, def, cash)) return [];
+    const subjects = subjectsOf(w, def).filter(({ personId }) => personId === null || player.lifeLast[`${def.id}:${personId}`] === undefined);
+    return subjects.length === 0 ? [] : [{ def, i, subjects }];
+  });
+  if (drawFor(w, SPARED, w.day) >= fitting.length / ENOUGH) return;
+  const chosen = drawOne(fitting, ({ def }) => def.weight * (def.theme === lastTheme ? AGAIN : 1), ({ i }) => drawFor(w, WHICH, w.day, i));
+  if (chosen === undefined) return;
+  const { def, subjects } = chosen;
+  // Those who feel more about the player, one way or the other, are more of their life than somebody they met once.
+  const weigh = ({ personId }: Subject) => (personId === null ? 1 : (1 + Math.abs(thinksOf(w, personId)) / 10) ** 2 * (about(personId) ? AGAIN : 1));
+  const { personId, companyId } = drawOne(subjects, weigh, (one) => drawFor(w, WHOM, w.day, one.personId ?? 0, one.companyId ?? 0))!;
+  const id = newWorkId(w);
+  player.lifeCards[id] = { id, defId: def.id, personId, companyId, openedDay: w.day, deadlineDay: w.day + w.pack.params.lifeEvents.answerDays, cash };
+  player.lifeLast[def.id] = w.day;
+  if (personId !== null) player.lifeLast[`${def.id}:${personId}`] = w.day;
+}
+
+/** Whether today is the day of this month on which something may happen: another one each month, so that nobody can tell. */
+function isDayOfLife(w: World): boolean {
+  const { y, m, d } = ymd(w.day);
+  return d === 1 + Math.floor(DAYS_TO_DRAW * drawFor(w, DAY, 12 * y + m));
+}
 
 /**
  * At the end of each day: what took the attention of the player until today is over; a card that nobody has answered in time is settled by the
- * prudent option, and money lent until today comes back as far as it does (`loanEnded`). STUB of Task 17: only the first.
+ * prudent option; money lent until today comes back as far as it does; and something new may happen.
  */
 export function stepLifeDay(w: World): void {
   // A world may be made without even saying that nobody plays in it.
-  if (w.player == null || w.player.lifeBusy.length === 0) return;
-  w.player.lifeBusy = w.player.lifeBusy.filter(({ until }) => until > w.day);
+  if (w.player == null) return;
+  const { player } = w;
+  if (player.lifeBusy.length > 0) player.lifeBusy = player.lifeBusy.filter(({ until }) => until > w.day);
+  if (!lifeGoesOn(w)) return;
+  player.lifeSince ??= w.day;
+  for (const loan of Object.values(player.lifeLoans)) if (loan.endDay <= w.day) settleLoan(w, loan);
+  for (const card of openLifeCards(w)) if (card.deadlineDay <= w.day) settle(w, card, lifeDefOf(w, card)!.prudent, 'silence');
+  if (isDayOfLife(w) && w.day >= restsUntil(w) && openLifeCards(w).length === 0) openCard(w);
 }
 
-/** The choice of the player. STUB of Task 17: refuses. */
-export function answerLife(_w: World, _playerId: Id, _cmd: LifeCommand): CommandResult {
-  return { ok: false, error: 'notAllowed' };
+// ---- How it ends
+
+/** Whether a choice about a card that came on that day ends well: neither when it is answered nor what was done since makes another draw of it. */
+const endsWell = (w: World, cameOn: Day, option: number, base: number): boolean => drawFor(w, OUTCOME, cameOn, option) < base;
+
+/** Whom the player gets to know by a choice, from today; null if it brings nobody. */
+function meetSomebody(w: World, effects: readonly LifeEffect[]): Id | null {
+  const effect = effects.find(({ k }) => k === 'meets');
+  if (effect?.k !== 'meets') return null;
+  const metId = drawOne(strangers(w, effect.who), () => 1, (id) => drawFor(w, MET, w.day, id)) ?? null;
+  if (metId !== null) meet(w, metId);
+  return metId;
+}
+
+/** Everything a choice does, at once, but the money it takes and whom it brings. */
+function takeEffect(w: World, { defId, personId, companyId }: Pick<LifeCard, 'defId' | 'personId' | 'companyId'>, effects: readonly LifeEffect[]): void {
+  const player = w.playerId!;
+  // One thing has happened, and one thing is kept in mind.
+  const weight = effects.reduce((sum, e) => (e.k === 'opinion' ? sum + e.delta : sum), 0);
+  if (personId !== null && weight !== 0) note(w, personId, player, 'event', companyId ?? undefined, { weight, cardId: defId });
+  for (const effect of effects) {
+    switch (effect.k) {
+      case 'fame':
+        bumpFame(w, player, effect.delta);
+        break;
+      case 'attention':
+        w.player!.lifeBusy.push({ points: effect.points, until: addMonths(w.day, effect.months), defId, personId });
+        break;
+      case 'tie': {
+        const lesson = effect.tie === 'mentor' ? lessonBetween(w, personId!, player) ?? bestOf(w, personId!)
+          : effect.tie === 'pupil' ? lessonBetween(w, player, personId!) ?? bestOf(w, player) : undefined;
+        setTie(w, personId!, effect.tie, 'card', lesson);
+        break;
+      }
+      case 'trait':
+        gainTrait(w, player, effect.trait, effect.trait === 'disilluso' ? 'betrayal' : 'teacher');
+        break;
+      case 'learn':
+        learn(w, player, effect.ability === 'theirs' ? bestOf(w, personId!) : effect.ability, effect.part);
+        break;
+      default:
+        // The money of the choice, and whom it brings: before anything is told.
+        break;
+    }
+  }
+}
+
+/** Carries out that choice about a card, and tells how it ended; of money lent, that it is lent: the rest when it is due. */
+function settle(w: World, card: LifeCard, option: number, by: LifeSettledBy): void {
+  const player = w.player!;
+  const { always, good, bad, base } = lifeDefOf(w, card)!.options[option]!;
+  const { defId, personId, companyId, openedDay } = card;
+  const money = moneyOf(w, card, option);
+  delete player.lifeCards[card.id];
+  if (money?.how === 'lend') {
+    transfer(w, w.playerId!, personId ?? WORLD, money.amount, 'loan');
+    const id = newWorkId(w);
+    player.lifeLoans[id] = { id, defId, option, personId, companyId, sum: money.amount, openedDay: w.day, endDay: addMonths(w.day, money.months!) };
+    tell(w, 'lifeSettled', card, { option, result: 'lent', by, lent: money.amount });
+    takeEffect(w, card, always);
+    return;
+  }
+  if (money !== null) transfer(w, w.playerId!, WORLD, money.amount, 'life');
+  // There may be nobody left to meet since it came.
+  const isGood = endsWell(w, openedDay, option, base) && good.every((e) => e.k !== 'meets' || strangers(w, e.who).length > 0);
+  const effects = [...always, ...(isGood ? good : bad)];
+  const metId = meetSomebody(w, effects);
+  // What happened first, then what it has made of them (a tie, a trait), which has news of its own.
+  tell(w, 'lifeSettled', card, {
+    option, result: isGood ? 'good' : 'bad', by, ...(money !== null && { spent: money.amount }), ...(metId !== null && { metId, met: personName(w, metId) ?? '' }),
+  });
+  takeEffect(w, card, effects);
+}
+
+/**
+ * The months of a loan are over: as much of it comes back as the choice says, by the day the card came, and never more than they have. Who gives back
+ * less than would have come is thought of as who has not kept their word, and the player is told how much it is.
+ */
+function settleLoan(w: World, loan: LifeLoan): void {
+  const { good, bad, base } = lifeDefOf(w, loan)!.options[loan.option]!;
+  // A card comes again only years after its loans are over.
+  const isGood = endsWell(w, w.player!.lifeLast[loan.defId] ?? loan.openedDay, loan.option, base);
+  const partOf = (effects: readonly LifeEffect[]) => effects.reduce((part, e) => (e.k === 'back' ? e.part : part), 0);
+  const due = Math.round(partOf(isGood ? good : bad) * loan.sum);
+  const back = loan.personId === null ? due : Math.max(0, Math.min(due, balance(w, loan.personId)));
+  const isShort = back < due;
+  endLoan(w, loan, back, 'over', isShort ? 'short' : isGood ? 'good' : 'bad');
+  takeEffect(w, loan, isGood && !isShort ? good : bad);
+}
+
+/** The choice of the player: one of the options they are shown, on a card that is open, with the money for it. */
+export function answerLife(w: World, _playerId: Id, { cardId, option }: LifeCommand): CommandResult {
+  const card = w.player!.lifeCards[cardId];
+  if (card === undefined) return refuse('notFound');
+  if (!openOptions(w, card).includes(option)) return refuse('notAllowed');
+  if ((moneyOf(w, card, option)?.amount ?? 0) > balance(w, w.playerId!)) return refuse('insufficientCash');
+  settle(w, card, option, 'player');
+  return { ok: true };
 }
 
 /** The points that life takes of the attention of that person: `attentionOf` (roles.ts) counts them with those of the posts. */
@@ -101,8 +304,8 @@ export function closeCard(w: World, card: LifeCard, why: LifeEnd): void {
   tell(w, 'lifeClosed', card, { why });
 }
 
-/** Money lent is over: that much of it comes back, from who had it or from nobody the world knows, and the player is told; `result` is how it ended, when its months are over. */
-export function endLoan(w: World, loan: LifeLoan, back: Cents, why: LoanEnd, result?: 'good' | 'bad'): void {
+/** Money lent is over: that much of it comes back, from who had it or from nobody the world knows, and the player is told; `result` is how it ended, when its months are over: `short` if they did not have what was to come back. */
+export function endLoan(w: World, loan: LifeLoan, back: Cents, why: LoanEnd, result?: LoanResult): void {
   delete w.player!.lifeLoans[loan.id];
   if (back > 0) transfer(w, loan.personId ?? WORLD, w.playerId!, back, 'loan');
   tell(w, 'loanEnded', loan, { option: loan.option, sum: loan.sum, back, why, ...(result !== undefined && { result }) });
@@ -141,7 +344,7 @@ const closeAll = (player: PlayerState): void => void Object.assign(player, { lif
 
 /**
  * After each command and each day. Once the game is over nothing waits any more. Otherwise takes back a card whose words are no longer true (they no longer
- * work together, they have found a post); and forgets what they asked long ago. STUB of Task 17: not the cards.
+ * work together, they have found a post); and forgets what they asked long ago.
  */
 export function tidyLife(w: World): void {
   const { player } = w;
@@ -150,7 +353,8 @@ export function tidyLife(w: World): void {
     closeAll(player);
     return;
   }
-  const rest = w.pack.params.bonds.gestures.restMonths * DAYS_A_MONTH;
+  for (const card of openLifeCards(w)) if (!isStillTrue(w, lifeDefOf(w, card)!, card)) closeCard(w, card, 'changed');
+  const rest = w.pack.params.bonds.gestures.restMonths * DAYS_PER_MONTH;
   for (const key in player.favours) if (w.day - player.favours[Number(key)]! > rest) delete player.favours[Number(key)];
 }
 
@@ -177,10 +381,4 @@ export function checkLife(w: World, report: (problem: string) => void): void {
   }
   for (const { id, personId } of Object.values(lifeLoans)) if (!isOther(personId)) report(`loan ${id} is to person ${personId}: the player, or dead or missing`);
   for (const key in favours) if (!isOther(Number(key))) report(`the player asked something of ${key}: themself, or dead or missing`);
-}
-
-/** The first day on which something may come: some time after the last thing that came, and after the game began. */
-export function restsUntil(w: World): Day {
-  const { restDays, firstDays } = w.pack.params.lifeEvents;
-  return Math.max(w.startDay + firstDays, ...Object.values(w.player?.lifeLast ?? {}).map((day) => day + restDays));
 }

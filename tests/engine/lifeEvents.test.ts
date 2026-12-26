@@ -1,0 +1,508 @@
+/** What life brings the player, when, about whom, and what comes of each choice: `lifeEvents.ts` and `lifeFits.ts`. The cards themselves are in lifeCatalogue.test.ts. */
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { abilityOf } from '../../src/engine/abilities';
+import * as bonds from '../../src/engine/bonds';
+import { isMonthStart, yearsBetween } from '../../src/engine/calendar';
+import { issueShares } from '../../src/engine/captable';
+import { setExtra } from '../../src/engine/columns';
+import { fameOf } from '../../src/engine/fame';
+import { checkInvariants } from '../../src/engine/invariants';
+import { abilityView } from '../../src/engine/knowledge';
+import { balance, totalCash, transfer } from '../../src/engine/ledger';
+import type { LifeCardDef, LifeWho } from '../../src/engine/lifeCatalogue';
+import { lifeAttention, lifeRisk, moneyOf, openLifeCards, openOptions, stepLifeDay, sumOf, tidyLife } from '../../src/engine/lifeEvents';
+import { isStillTrue, lessonBetween, strangers, subjectsOf } from '../../src/engine/lifeFits';
+import { applyCommand } from '../../src/engine/player';
+import { addRole, attentionOf, removeRole } from '../../src/engine/roles';
+import { deserialize, problemsInSave, serialize } from '../../src/engine/save';
+import { advanceDay, advanceDays, buryDead } from '../../src/engine/tick';
+import { WORLD } from '../../src/engine/types';
+import type { Company, Id, LifeCard, World } from '../../src/engine/types';
+import { newsView } from '../../src/engine/views';
+import { newWorkId } from '../../src/engine/workIds';
+import { loanEndText, lifeNewsText } from '../../src/i18n/lifeEvents';
+import { asBeforeCharacters, mkBoard, mkCompany, mkPerson, mkTeam, setSkill, smallWorld, withPlayer } from './helpers';
+
+vi.mock('../../src/engine/bonds', { spy: true });
+
+/** What somebody thinks of the player, for these tests: the sum of what they keep in mind, as it was the day it happened. */
+const byNotes = (w: World, from: Id, to: Id) =>
+  Math.max(-100, Math.min(100, w.bonds[from]?.find((bond) => bond.to === to)?.notes.reduce((sum, [, , weight]) => sum + weight, 0) ?? 0));
+beforeEach(() => void vi.mocked(bonds.opinionOf).mockReset().mockImplementation(byNotes));
+
+const defOf = (w: World, id: string): LifeCardDef => w.pack.lifeEvents.find((def) => def.id === id)!;
+/** That card, open since today. */
+function open(w: World, defId: string, personId: Id | null, companyId: Id | null = null): LifeCard {
+  const id = newWorkId(w);
+  const card = { id, defId, personId, companyId, openedDay: w.day, deadlineDay: w.day + 14, cash: balance(w, w.playerId!) };
+  w.player!.lifeCards[id] = card;
+  w.player!.lifeLast[defId] = w.day;
+  return card;
+}
+const told = (w: World, kind: string) => w.news.filter((n) => n.kind === kind);
+/** Somebody the player has met today, and who thinks that of them. */
+function known(w: World, opinion = 0, over: Parameters<typeof mkPerson>[1] = {}): Id {
+  const { id } = mkPerson(w, over);
+  w.player!.met[id] = w.day;
+  if (opinion !== 0) bonds.note(w, id, w.playerId!, 'event', undefined, { weight: opinion, cardId: 'nuovaAmicizia' });
+  return id;
+}
+/** Makes every choice end well, or badly. */
+const always = (w: World, ending: 'good' | 'bad') => {
+  for (const def of w.pack.lifeEvents) for (const option of def.options) if (option.base < 1) option.base = ending === 'good' ? 0.999999 : 1e-9;
+};
+
+describe('when something comes', () => {
+  /** What came in so many years, to a player who never answers, or answers the first they are shown the day after. */
+  function live(w: World, years: number, answers: boolean): LifeCard[] {
+    const came: LifeCard[] = [];
+    for (let n = 0; n < years * 365; n++) {
+      advanceDay(w);
+      const cards = openLifeCards(w);
+      expect(cards.length).toBeLessThanOrEqual(1);
+      for (const card of cards) {
+        if (card.openedDay === w.day) came.push({ ...card });
+        else if (answers) expect(applyCommand(w, { c: 'answerLife', cardId: card.id, option: openOptions(w, card).at(-1)! }).ok || balance(w, w.playerId!) < 0).toBe(true);
+      }
+    }
+    return came;
+  }
+
+  it('comes three or four times a year, never close together nor in the first days, and not on the day of the accounts', () => {
+    const w = withPlayer('medium', { world: smallWorld(770, 0.03), age: 30 });
+    // Somebody with people around them: who knows nobody has fewer things happen to them.
+    for (const opinion of [-60, -40, -15, 0, 5, 10, 20, 20, 35, 50, 60, 70]) {
+      const id = known(w, opinion, { birthDay: w.day - 32 * 366, repIndustry: 0.2 });
+      if (opinion === -60 || opinion >= 60) bonds.setTie(w, id, opinion < 0 ? 'rival' : 'friend', 'card');
+    }
+    const start = w.day;
+    const came = live(w, 16, true);
+    expect(came.length / 16).toBeGreaterThan(2.8);
+    expect(came.length / 16).toBeLessThan(4);
+    expect(came[0]!.openedDay - start).toBeGreaterThanOrEqual(90);
+    came.slice(1).forEach(({ openedDay }, i) => expect(openedDay - came[i]!.openedDay).toBeGreaterThanOrEqual(45));
+    expect(came.filter(({ openedDay }) => isMonthStart(openedDay)).length).toBeLessThan(came.length / 5);
+    // None again within eight years, nor ever about the same person.
+    came.forEach((card, i) => {
+      const before = came.slice(0, i).filter(({ defId }) => defId === card.defId);
+      if (defOf(w, card.defId).once) expect(before).toEqual([]);
+      for (const { openedDay, personId } of before) {
+        expect(yearsBetween(openedDay, card.openedDay)).toBeGreaterThanOrEqual(8);
+        if (personId !== null) expect(personId).not.toBe(card.personId);
+      }
+    });
+    expect(new Set(came.map(({ defId }) => defId)).size).toBeGreaterThan(20);
+    expect(checkInvariants(w)).toEqual([]);
+    expect(problemsInSave(w)).toEqual([]);
+  }, 120_000);
+
+  it('is the same after a reload, whenever it is: what comes, about whom and how it ends', () => {
+    const w = withPlayer('medium', { world: smallWorld(771, 0.02) });
+    let again = deserialize(serialize(w));
+    for (let n = 1; n <= 900; n++) {
+      for (const one of [w, again]) {
+        for (const card of openLifeCards(one)) if (one.day - card.openedDay === 3) applyCommand(one, { c: 'answerLife', cardId: card.id, option: openOptions(one, card)[0]! });
+        advanceDay(one);
+      }
+      if (n % 7 === 0) again = deserialize(serialize(again));
+    }
+    expect(told(w, 'lifeSettled').length).toBeGreaterThan(5);
+    expect(serialize(again)).toBe(serialize(w));
+  }, 60_000);
+
+  it('moves nothing in the rest of the world as long as the player does nothing, and spends none of their money', () => {
+    const [none, some] = [0, 3.5].map((perYear) => {
+      const w = withPlayer('medium', { world: smallWorld(772, 0.04) });
+      w.pack.params.lifeEvents.perYear = perYear;
+      advanceDays(w, 4 * 365);
+      return w;
+    }) as [World, World];
+    expect(told(none, 'lifeSettled')).toEqual([]);
+    expect(told(some, 'lifeSettled').length).toBeGreaterThan(8);
+    // All but who the player is and what is kept in mind of them, and by whom: also by their parents.
+    const rest = ({ persons, player, playerId, ...w }: World) =>
+      JSON.stringify({ ...w, bonds: null, news: null, playerNewsCount: 0, nextWorkId: 0, pack: null, persons: Object.values(persons).filter(({ id }) => id !== playerId), worth: player!.netWorthHistory, met: Object.keys(player!.met).filter((id) => !persons[playerId!]!.kin!.parents.includes(Number(id))) });
+    expect(rest(some) === rest(none)).toBe(true);
+  }, 60_000);
+
+  it('brings nothing in a game begun before characters; and once the player has chosen one, not at once', () => {
+    const w = asBeforeCharacters(withPlayer('medium', { world: smallWorld(773, 0.02) }));
+    advanceDays(w, 500);
+    expect(w.player).toMatchObject({ lifeCards: {}, lifeLast: {} });
+    expect(w.player).not.toHaveProperty('lifeSince');
+    setExtra(w.persons[w.playerId!]!, 'traits', ['schivo', 'avido']);
+    const chosen = w.day;
+    while (Object.keys(w.player!.lifeLast).length === 0) advanceDay(w);
+    expect(w.day - chosen).toBeGreaterThanOrEqual(90);
+    expect(w.day - chosen).toBeLessThan(260);
+  }, 60_000);
+
+  it('asks for money only of who could spend it three times over', () => {
+    const w = withPlayer('modest', { world: smallWorld(774, 0.02), age: 25 });
+    transfer(w, w.playerId!, WORLD, balance(w, w.playerId!) - 100_00, 'living');
+    w.player!.salaryM = 0;
+    w.pack.params.lifestyles = [0, 0, 0];
+    for (const card of live(w, 6, true)) for (const { always } of defOf(w, card.defId).options) expect(always.some(({ k }) => k === 'money' || k === 'loan')).toBe(false);
+  }, 60_000);
+});
+
+describe('whom it may be about', () => {
+  function scene() {
+    const w = withPlayer('medium', { age: 45 });
+    const me = w.playerId!;
+    setSkill(w.persons[me]!, 0.5);
+    return { w, me };
+  }
+  /** Who may be in a card of that kind, and where. */
+  const who = (w: World, kind: LifeWho, over: Partial<LifeCardDef> = {}) =>
+    subjectsOf(w, { ...defOf(w, 'compagniDiScuola'), age: [18, 120], who: [kind], ...over }).map(({ personId, companyId }) => [personId, companyId]);
+
+  it('those they have met, by what they are to them; an old acquaintance after five years, or if they knew the family', () => {
+    const { w, me } = scene();
+    const [ada, ugo, ivo] = [known(w), known(w), known(w)];
+    mkPerson(w);
+    bonds.setTie(w, ugo, 'friend', 'card');
+    bonds.setTie(w, ivo, 'rival', 'card');
+    expect([who(w, 'contact'), who(w, 'friend'), who(w, 'rival'), who(w, 'oldContact')]).toEqual([[[ada, null]], [[ugo, null]], [[ivo, null]], []]);
+    const lia = known(w);
+    bonds.note(w, lia, me, 'familyFriend');
+    expect(who(w, 'oldContact')).toEqual([[lia, null]]);
+    w.player!.met[ada] = w.day - 6 * 366;
+    expect(who(w, 'oldContact')).toEqual([[ada, null], [lia, null]]);
+    // Their parents are no acquaintances of theirs.
+    const parents = w.persons[me]!.kin!.parents;
+    expect(who(w, 'parent').map(([id]) => id)).toEqual(parents.filter((id) => w.persons[id] !== undefined));
+    for (const id of parents) w.player!.met[id] = w.day;
+    expect(who(w, 'contact')).toEqual([[ada, null], [lia, null]]);
+    // By what they think, and by how old they are.
+    expect(who(w, 'friend', { opinion: [1, 100] })).toEqual([]);
+    expect(who(w, 'friend', { theirAge: [18, 20] })).toEqual([]);
+  });
+
+  it('who has something to teach, or to learn: by what the player can see, and never by what is hidden', () => {
+    const { w, me } = scene();
+    const [good, same, young] = [known(w, 0, { skill: 0.95 }), known(w), known(w, 0, { skill: 0.05, birthDay: w.persons[me]!.birthDay + 15 * 366 })];
+    known(w, 0, { skill: 0.05 });
+    expect([who(w, 'mentorToBe'), who(w, 'pupilToBe')]).toEqual([[[good, null]], [[young, null]]]);
+    expect(lessonBetween(w, same, me)).toBeNull();
+    // The truth may move as long as what is seen of it does not.
+    const seen = () => JSON.stringify(abilityView(w, me, good, 'lead'));
+    const before = seen();
+    for (const skill of [0.9, 0.93, 0.97, 1]) {
+      setSkill(w.persons[good]!, skill);
+      if (seen() === before) expect(lessonBetween(w, good, me)).not.toBeNull();
+    }
+  });
+
+  it('those of a company, with the company they have in common', () => {
+    const { w, me } = scene();
+    const led: Company = mkCompany(w, { ceoId: me, stage: 'growth' });
+    const team = mkTeam(w, led).map(({ id }) => id);
+    const [investor, boss, mate, sitter, partner] = [mkPerson(w).id, mkPerson(w).id, mkPerson(w).id, mkPerson(w).id, mkPerson(w).id];
+    issueShares(w, led.id, investor, 100);
+    const other = mkCompany(w, { ceoId: boss, stage: 'growth' });
+    for (const [area, id] of [['finance', me], ['product', mate]] as const) {
+      other.execs[area] = { personId: id, sinceDay: w.day, salaryM: 0 };
+      addRole(w, { personId: id, companyId: other.id, kind: 'cLevel', area, sinceDay: w.day });
+    }
+    const third = mkCompany(w, { ceoId: mkPerson(w).id });
+    mkBoard(w, third, [me, sitter]);
+    const owned = mkCompany(w, { ceoId: mkPerson(w).id });
+    issueShares(w, owned.id, me, 50);
+    issueShares(w, owned.id, partner, 50);
+    expect(who(w, 'employee').sort()).toEqual(team.map((id) => [id, led.id]).sort());
+    expect([who(w, 'investor'), who(w, 'boss'), who(w, 'colleague'), who(w, 'director'), who(w, 'partner')])
+      .toEqual([[[investor, led.id]], [[boss, other.id]], [[mate, other.id]], [[sitter, third.id]], [[partner, owned.id]]]);
+    // Two of them alone have no third to fall out with; and what everybody may buy makes no partners.
+    expect(who(w, 'partner', { needs: ['thirdPartner'] })).toEqual([]);
+    owned.listed = true;
+    expect(who(w, 'partner')).toEqual([]);
+    // A card about an acquaintance in a company of the player's.
+    const ada = known(w);
+    expect(who(w, 'contact', { needs: ['leads', 'team'] }).filter(([id]) => id === ada)).toEqual([[ada, led.id]]);
+    // Who left is no longer of theirs; those who worked with them long enough are remembered.
+    other.stage = 'mature';
+    w.day += 400;
+    removeRole(w, mate, other.id, 'cLevel', 'product');
+    other.execs.product = null;
+    w.player!.met[mate] = w.day;
+    expect(who(w, 'colleague')).toEqual([]);
+    expect(who(w, 'formerColleague')).toEqual([[mate, null]]);
+    expect(isStillTrue(w, defOf(w, 'meritoConteso'), { personId: mate, companyId: other.id })).toBe(false);
+  });
+
+  it('who has just inherited shares of a company of theirs', () => {
+    const { w, me } = scene();
+    const c = mkCompany(w, { ceoId: mkPerson(w).id });
+    const old = mkPerson(w, { familyId: 900 });
+    const heir = mkPerson(w, { familyId: 900 });
+    for (const id of [me, old.id]) issueShares(w, c.id, id, 50);
+    w.player!.met[old.id] = w.day;
+    expect(who(w, 'heir')).toEqual([]);
+    w.day += 10;
+    old.deathDay = w.day;
+    w.past[old.id] = { ...old, deathDay: w.day, parentIds: [], spouseIds: [], childIds: [], posts: [], wealth: null, fame: 0, why: ['met'] };
+    buryDead(w, old.id);
+    expect(who(w, 'heir')).toEqual([[heir.id, c.id]]);
+    w.day += 3 * 366;
+    expect(who(w, 'heir')).toEqual([]);
+  });
+
+  it('nobody with a real name, nor anybody met by a card', () => {
+    const { w } = scene();
+    const [ada, boss] = [known(w), mkPerson(w).id];
+    mkCompany(w, { ceoId: boss });
+    expect([who(w, 'contact'), strangers(w, 'leader')]).toEqual([[[ada, null]], [boss]]);
+    w.identities = { personIds: [ada, boss], familyIds: [], drawnNames: {}, taken: { companies: [], people: [] } } as never;
+    expect([who(w, 'contact'), strangers(w, 'leader')]).toEqual([[], []]);
+  });
+
+  it('is not somebody rich who asks for money, nor somebody retired who looks for work; and the player lives simply because they must', () => {
+    const { w, me } = scene();
+    const [poor, rich] = [known(w), known(w)];
+    transfer(w, WORLD, rich, 10 * balance(w, me), 'seed');
+    expect(who(w, 'contact', { needs: ['theyArePoorer'] })).toEqual([[poor, null]]);
+    w.persons[rich]!.birthDay = w.day - 80 * 366;
+    expect(who(w, 'contact', { needs: ['theyAreIdle'] })).toEqual([[poor, null]]);
+    w.player!.lifestyle = 0;
+    expect(who(w, 'contact', { needs: ['livesSimply'] })).toEqual([]);
+    transfer(w, me, WORLD, balance(w, me) - 1_000_00, 'living');
+    expect(who(w, 'contact', { needs: ['livesSimply'] })).toHaveLength(2);
+  });
+});
+
+describe('a choice', () => {
+  const scene = (ending: 'good' | 'bad') => {
+    const w = withPlayer('medium', { world: smallWorld(775, 0.02) });
+    always(w, ending);
+    const person = known(w, 40, { lastName: 'Riva' });
+    return { w, me: w.playerId!, person };
+  };
+  const answer = (w: World, card: LifeCard, option: number) => applyCommand(w, { c: 'answerLife', cardId: card.id, option });
+
+  it('is one of those shown, on a card that is there, with the money for it', () => {
+    const { w, me, person } = scene('good');
+    w.persons[me]!.traits = ['schivo'];
+    const card = open(w, 'corsoSerale', person);
+    const before = serialize(w);
+    expect(applyCommand(w, { c: 'answerLife', cardId: 99, option: 0 })).toEqual({ ok: false, error: 'notFound' });
+    for (const option of [3, 4, -1, 0.5, 'x' as never]) expect(answer(w, card, option)).toEqual({ ok: false, error: 'notAllowed' });
+    expect(serialize(w)).toBe(before);
+    transfer(w, me, WORLD, balance(w, me), 'living');
+    expect(answer(w, card, 1)).toEqual({ ok: false, error: 'insufficientCash' });
+    expect(answer(w, card, 2)).toEqual({ ok: true });
+    expect(w.player!.lifeCards).toEqual({});
+  });
+
+  it('does what it says, and is told: money, time, what they think, what is learnt', () => {
+    const { w, me, person } = scene('good');
+    const card = open(w, 'corsoSerale', person);
+    const money = moneyOf(w, card, 1)!;
+    const [cash, finance] = [balance(w, me), abilityOf(w, me, 'finance').now];
+    answer(w, card, 1);
+    expect(cash - balance(w, me)).toBe(money.amount);
+    expect(money.amount).toBe(sumOf(w, card, 'medium'));
+    expect(lifeAttention(w, me)).toBe(10);
+    expect(abilityOf(w, me, 'finance').now).toBeGreaterThan(finance);
+    expect(w.bonds[person]![0]!.notes.at(-1)).toEqual(['event', w.day, 10, null, 'corsoSerale']);
+    expect(told(w, 'lifeSettled').at(-1)).toMatchObject({ personId: person, data: { def: 'corsoSerale', option: 1, result: 'good', by: 'player', spent: money.amount } });
+    expect(lifeNewsText(newsView(w, me, 0, 1, true, ['lifeSettled']).rows[0]!)).toContain('Arrivate in fondo insieme');
+    // Three months later their time is theirs again.
+    advanceDays(w, 93);
+    expect(w.player!.lifeBusy).toEqual([]);
+  });
+
+  it('makes them known, and brings somebody new; badly if there is nobody left to meet', () => {
+    const { w, me } = scene('good');
+    const met = Object.keys(w.player!.met).length;
+    answer(w, open(w, 'compagniDiScuola', null), 1);
+    expect(Object.keys(w.player!.met)).toHaveLength(met + 1);
+    const { metId, met: name } = told(w, 'lifeSettled').at(-1)!.data;
+    expect(name).toBe(`${w.persons[Number(metId)]!.firstName} ${w.persons[Number(metId)]!.lastName}`);
+    expect(w.companyIds.some((id) => w.companies[id]!.ceoId === metId)).toBe(true);
+    const fame = fameOf(w, me);
+    answer(w, open(w, 'compagniDiScuola', null), 2);
+    expect(fameOf(w, me)).toBeGreaterThan(fame);
+    for (const id of strangers(w, 'leader')) w.player!.met[id] = w.day;
+    answer(w, open(w, 'compagniDiScuola', null), 1);
+    expect(told(w, 'lifeSettled').at(-1)!.data).toMatchObject({ result: 'bad' });
+    expect(told(w, 'lifeSettled').at(-1)!.data).not.toHaveProperty('metId');
+  });
+
+  it('makes a mentor, who teaches what they do better; ends a friendship and leaves a mark', () => {
+    const { w, me } = scene('good');
+    setSkill(w.persons[me]!, 0.3);
+    const wise = known(w, 40);
+    w.persons[wise]!.abilities = [0.3, 0.98, 0.3, 0.3, 0.3, 1, 1, 1, 1, 1];
+    answer(w, open(w, 'maestroPropone', wise), 1);
+    expect(bonds.tieWith(w, wise)).toEqual({ tie: 'mentor', since: w.day, teaches: 'finance' });
+    const friend = known(w, 70);
+    bonds.setTie(w, friend, 'friend', 'card');
+    const traits = w.persons[me]!.traits!.length;
+    answer(w, open(w, 'segretoRaccontato', friend), 2);
+    expect(bonds.tieWith(w, friend)).toBeNull();
+    expect(w.persons[me]!.traits).toHaveLength(traits + 1);
+    expect(told(w, 'traitGained').at(-1)!.data).toEqual({ trait: 'disilluso', why: 'betrayal' });
+    expect(checkInvariants(w)).toEqual([]);
+    expect(problemsInSave(w)).toEqual([]);
+  });
+
+  it('is the prudent one for who says nothing in two weeks, whatever a wait may change', () => {
+    const { w, me, person } = scene('good');
+    open(w, 'corsoSerale', person);
+    const cash = balance(w, me);
+    for (let n = 1; n < 14; n++) {
+      w.day++;
+      stepLifeDay(w);
+    }
+    expect(openLifeCards(w)).toHaveLength(1);
+    w.day++;
+    stepLifeDay(w);
+    expect(openLifeCards(w)).toEqual([]);
+    expect(told(w, 'lifeSettled').at(-1)!.data).toMatchObject({ option: 0, by: 'silence' });
+    expect(balance(w, me)).toBe(cash);
+  });
+
+  it('ends the same whenever it is made: waiting or opening the game again finds no better day', () => {
+    const w = withPlayer('medium', { world: smallWorld(776, 0.02) });
+    const person = known(w, 40);
+    const card = open(w, 'corsoSerale', person);
+    const ends = [0, 1, 5, 13].map((wait) => {
+      const other = structuredClone(w);
+      other.day += wait;
+      answer(other, card, 1);
+      return told(other, 'lifeSettled').at(-1)!.data.result;
+    });
+    expect(new Set(ends).size).toBe(1);
+  });
+
+  it('is told in a word, never in a number: how likely it is to end well', () => {
+    const { w, person } = scene('good');
+    const card = open(w, 'corsoSerale', person);
+    const { options } = defOf(w, 'corsoSerale');
+    expect([0.3, 0.5, 0.7, 1].map((base) => {
+      options[1]!.base = base;
+      return lifeRisk(w, card, 1);
+    })).toEqual(['risky', 'open', 'likely', 'sure']);
+  });
+});
+
+describe('money lent', () => {
+  function lent(ending: 'good' | 'bad') {
+    const w = withPlayer('medium', { world: smallWorld(777, 0.02) });
+    w.pack.params.lifeEvents.perYear = 0;
+    always(w, ending);
+    const me = w.playerId!;
+    const friend = known(w, 70, { lastName: 'Riva' });
+    bonds.setTie(w, friend, 'friend', 'card');
+    const cash = balance(w, me);
+    const card = open(w, 'prestitoAmico', friend);
+    applyCommand(w, { c: 'answerLife', cardId: card.id, option: 1 });
+    const [loan] = Object.values(w.player!.lifeLoans);
+    return { w, me, friend, cash, loan: loan! };
+  }
+  /** The day it is due, and nothing else in between. */
+  const due = (w: World, day: number) => {
+    w.day = day;
+    stepLifeDay(w);
+  };
+
+  it('goes to who asked, and what comes back depends on the choice, a year later', () => {
+    for (const [ending, part, words] of [['good', 1, 'ti restituisce tutto'], ['bad', 0.3, 'restituisce una parte']] as const) {
+      const { w, me, friend, cash, loan } = lent(ending);
+      expect(cash - balance(w, me)).toBe(loan.sum);
+      expect(balance(w, friend)).toBe(loan.sum);
+      expect(told(w, 'lifeSettled').at(-1)!.data).toMatchObject({ result: 'lent', lent: loan.sum });
+      expect(yearsBetween(loan.openedDay, loan.endDay)).toBe(1);
+      due(w, loan.endDay - 1);
+      expect(w.player!.lifeLoans).not.toEqual({});
+      due(w, loan.endDay);
+      expect(w.player!.lifeLoans).toEqual({});
+      expect(cash - balance(w, me)).toBe(loan.sum - Math.round(part * loan.sum));
+      expect(loanEndText(newsView(w, me, 0, 1, true, ['loanEnded']).rows[0]!)).toContain(words);
+      expect(totalCash(w)).toBe(0);
+    }
+  });
+
+  it('comes back as far as they have it: never do they go below zero, and the player is told how much it is', () => {
+    for (const left of [120_00, 0]) {
+      const { w, me, friend, loan } = lent('good');
+      transfer(w, friend, WORLD, balance(w, friend) - left, 'living');
+      const before = balance(w, me);
+      due(w, loan.endDay);
+      expect([balance(w, friend), balance(w, me) - before]).toEqual([0, left]);
+      expect(told(w, 'loanEnded').at(-1)!.data).toMatchObject({ result: 'short', back: left, sum: loan.sum });
+      expect(loanEndText(newsView(w, me, 0, 1, true, ['loanEnded']).rows[0]!)).toMatch(left > 0 ? /120.*di più non ha/ : /non ha più niente/);
+      expect(checkInvariants(w)).toEqual([]);
+    }
+  });
+
+  it('ends as the day of the card says, and not as that of the answer', () => {
+    const w = withPlayer('medium', { world: smallWorld(778, 0.02) });
+    const friend = known(w, 70);
+    bonds.setTie(w, friend, 'friend', 'card');
+    const card = open(w, 'prestitoAmico', friend);
+    const ends = [0, 2, 9, 13].map((wait) => {
+      const other = structuredClone(w);
+      other.day += wait;
+      applyCommand(other, { c: 'answerLife', cardId: card.id, option: 1 });
+      due(other, Object.values(other.player!.lifeLoans)[0]!.endDay);
+      return told(other, 'loanEnded').at(-1)!.data.result;
+    });
+    expect(new Set(ends).size).toBe(1);
+  });
+});
+
+describe('what is open', () => {
+  it('is taken back when it is no longer true, and the player is told', () => {
+    const w = withPlayer('medium', { world: smallWorld(779, 0.02) });
+    const c = mkCompany(w, { ceoId: w.playerId!, stage: 'growth' });
+    const [first] = mkTeam(w, c);
+    const card = open(w, 'orariLeggeri', first!.id, c.id);
+    tidyLife(w);
+    expect(openLifeCards(w)).toEqual([card]);
+    removeRole(w, first!.id, c.id, 'cLevel', 'finance');
+    c.execs.finance = null;
+    tidyLife(w);
+    expect(openLifeCards(w)).toEqual([]);
+    expect(told(w, 'lifeClosed').at(-1)).toMatchObject({ personId: first!.id, data: { why: 'changed' } });
+    expect(w.bonds[first!.id]).toBeUndefined();
+  });
+
+  it('is not taken back for what passes: what they think, what they have, how busy the player is', () => {
+    const w = withPlayer('medium', { world: smallWorld(780, 0.02) });
+    const friend = known(w, 70);
+    bonds.setTie(w, friend, 'friend', 'card');
+    open(w, 'prestitoAmico', friend);
+    transfer(w, WORLD, friend, 1e12, 'seed');
+    bonds.note(w, friend, w.playerId!, 'dismissed');
+    tidyLife(w);
+    expect(openLifeCards(w)).toHaveLength(1);
+  });
+
+  it('weighs on what the player does while it lasts, and says nothing of the whole year in what they learn from it', () => {
+    const w = withPlayer('medium');
+    const me = w.playerId!;
+    mkCompany(w, { ceoId: me, stage: 'growth' });
+    const plain = structuredClone(w);
+    w.player!.lifeBusy = [{ points: 20, until: w.day + 900, defId: 'corsoSerale', personId: null }];
+    expect(attentionOf(w, me)).toBe(attentionOf(plain, me) + 20);
+    for (const one of [w, plain]) {
+      one.pack.params.lifeEvents.perYear = 0;
+      advanceDays(one, 366);
+    }
+    expect(abilityOf(w, me, 'lead').now).toBe(abilityOf(plain, me, 'lead').now);
+  });
+});
+
+it('gives no more for answering everything for one thing alone, over ten years', () => {
+  // The most fame and the most learning that the cards may bring, if all of them came: with four a year it is less.
+  const { pack } = withPlayer('medium');
+  const mean = (def: LifeCardDef, what: 'fame' | 'learn') => Math.max(...def.options.map(({ base, always: sure, good, bad }) => {
+    const sum = (effects: typeof sure) => effects.reduce((total, e) => total + (e.k === 'fame' && what === 'fame' ? e.delta : e.k === 'learn' && what === 'learn' ? e.part : 0), 0);
+    return sum(sure) + base * sum(good) + (1 - base) * sum(bad);
+  }));
+  const forty = (what: 'fame' | 'learn') => pack.lifeEvents.map((def) => mean(def, what)).sort((a, b) => b - a).slice(0, 40).reduce((a, b) => a + b, 0);
+  expect(forty('fame')).toBeLessThan(0.125);
+  expect(forty('learn')).toBeLessThan(0.2);
+});

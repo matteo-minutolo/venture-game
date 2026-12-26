@@ -18,7 +18,7 @@ const ADDED: Record<number, { world: string[]; player: string[] }> = {
   9: { world: ['nextWorkId', 'setbacks'], player: ['jobOffers', 'applications', 'delegated'] },
   10: { world: [], player: ['worked'] },
   11: { world: ['bonds'], player: ['knownTraits'] },
-  12: { world: [], player: ['lifeCards', 'lifeLast', 'favours', 'lifeLoans', 'lifeBusy'] },
+  12: { world: [], player: ['lifeCards', 'lifeSince', 'lifeLast', 'favours', 'lifeLoans', 'lifeBusy'] },
 };
 
 /**

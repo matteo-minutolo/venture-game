@@ -463,11 +463,12 @@ function lifeDamage(w: World, problems: string[]): void {
     if (!isRecord(record)) problems.push(`player.${name}: not a record`);
     else for (const [key, one] of Object.entries(record)) if (!isRecord(one) || !isSound(key, one)) problems.push(`player.${name}.${key}: not whole`);
   };
-  each('lifeCards', lifeCards, (key, { id, defId, personId, companyId, openedDay, deadlineDay, cash }) => isOwn(key, id) && defOf(defId) !== undefined && isId(personId) && isId(companyId)
-    && isPastDay(openedDay, w.day) && Number.isSafeInteger(deadlineDay) && (deadlineDay as number) >= (openedDay as number) && (deadlineDay as number) <= (openedDay as number) + w.pack.params.lifeEvents.answerDays && isMoney(cash));
+  each('lifeCards', lifeCards, (key, { id, defId, personId, companyId, openedDay, deadlineDay, cash }) => isOwn(key, id) && defOf(defId) !== undefined && isId(companyId)
+    // With nobody to name, the words of one about somebody would have a gap.
+    && isId(personId) && (personId === null) === (defOf(defId)!.who.length === 0) && isPastDay(openedDay, w.day) && Number.isSafeInteger(deadlineDay) && (deadlineDay as number) >= (openedDay as number) && (deadlineDay as number) <= (openedDay as number) + w.pack.params.lifeEvents.answerDays && isMoney(cash));
   each('lifeLoans', lifeLoans, (key, { id, defId, option, personId, companyId, sum, openedDay, endDay }) => {
     const loan = defOf(defId)?.options[option as number]?.always.find((effect) => effect.k === 'loan');
-    return isOwn(key, id) && loan !== undefined && isId(personId) && isId(companyId) && isMoney(sum) && isPastDay(openedDay, w.day)
+    return isOwn(key, id) && loan !== undefined && isId(personId) && (personId === null) === (defOf(defId)!.who.length === 0) && isId(companyId) && isMoney(sum) && isPastDay(openedDay, w.day)
       && Number.isSafeInteger(endDay) && (endDay as number) >= (openedDay as number) && (endDay as number) <= (openedDay as number) + loan.months * MONTH_DAYS;
   });
   for (const [name, record] of [['lifeLast', lifeLast], ['favours', favours]] as const) {
@@ -480,6 +481,8 @@ function lifeDamage(w: World, problems: string[]): void {
       if (!isKey || !isPastDay(day, w.day)) problems.push(`player.${name}.${key}: not a day up to today`);
     }
   }
+  const { lifeSince }: { lifeSince?: unknown } = w.player;
+  if (lifeSince !== undefined && !isPastDay(lifeSince, w.day)) problems.push('player.lifeSince: not a day up to today');
   const isBusy = (one: unknown) => isRecord(one) && Number.isSafeInteger(one.points) && (one.points as number) >= 0 && (one.points as number) <= MOST_POINTS && Number.isSafeInteger(one.until)
     && (one.until as number) <= w.day + MOST_BUSY_DAYS && (one.defId === null || defOf(one.defId) !== undefined) && isId(one.personId);
   if (!Array.isArray(lifeBusy) || lifeBusy.length > MOST_BUSY || !lifeBusy.every(isBusy)) problems.push('player.lifeBusy: not a list of what takes their time');

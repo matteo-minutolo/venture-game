@@ -11,7 +11,7 @@ import { withdrawAll } from './rounds';
 import { WORLD } from './types';
 import type { Cents, Family, Id, Past, Person, World } from './types';
 
-const ADULT_AGE = 18;
+export const ADULT_AGE = 18;
 /** [youngest, oldest] age of a newly created person, and of a newly created heir. */
 const NEW_ADULT_AGE = [22, 70] as const;
 const NEW_HEIR_AGE = [25, 45] as const;

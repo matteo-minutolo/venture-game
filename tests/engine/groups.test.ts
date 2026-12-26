@@ -10,6 +10,8 @@ import { isHolding, levelsUnder, topHoldings } from '../../src/engine/holdings';
 import { checkInvariants } from '../../src/engine/invariants';
 import { transfer } from '../../src/engine/ledger';
 import { executeAcquisition, stepAcquisitionsMonth } from '../../src/engine/mna';
+import { stepHoldingsQuarter } from '../../src/engine/partners';
+import { addPlayer } from '../../src/engine/player';
 import { realNameOf } from '../../src/engine/teamViews';
 import { deserialize, serialize } from '../../src/engine/save';
 import { advanceDays } from '../../src/engine/tick';
@@ -17,7 +19,7 @@ import { PUBLIC, WORLD } from '../../src/engine/types';
 import type { Id, World } from '../../src/engine/types';
 import { createWorld } from '../../src/engine/worldgen';
 import type { RealWorld } from '../../src/engine/worldSource';
-import { mkCompany, mkPerson, mkWorld, withPlayer } from './helpers';
+import { mkCompany, mkPerson, mkWorld, PLAYER, withPlayer } from './helpers';
 
 type Groups = World['pack']['params']['holding']['groups'];
 
@@ -47,7 +49,7 @@ describe('on the first day', () => {
       expect(w.holdingIds.length).toBeGreaterThan(2);
       expect(hands(w)).toEqual(hands(plain));
       expect([w.rng, w.nextId, w.companyIds, w.news]).toEqual([plain.rng, plain.nextId, plain.companyIds, plain.news]);
-      const founders = (one: World) => one.companyIds.map((id) => Object.keys(one.persons).map(Number).filter((personId) => isFounder(one, one.companies[id]!, personId)));
+      const founders = (one: World) => one.companyIds.map((id) => Object.keys(blocOf(one, one.companies[id]!)).map(Number).filter((personId) => isFounder(one, one.companies[id]!, personId)));
       expect(founders(w)).toEqual(founders(plain));
       sound(w);
     }
@@ -112,7 +114,7 @@ function estate(sectors: string[], say: Partial<Groups> = {}, listed = 0) {
   transfer(w, WORLD, owner, 500_000_000_00, 'seed');
   const others = sectors.map((_, i) => mkPerson(w, { familyId: 910 + i }).id);
   const works = sectors.map((sectorId, i) => {
-    const c = mkCompany(w, { stage: 'mature', sectorId, ceoId: mkPerson(w, { familyId: 920 + i }).id, foundedDay: w.day - 9_000, revenueM: 10_000_000_00, listed: i < listed, price: i < listed ? 100_00 : null });
+    const c = mkCompany(w, { stage: 'mature', sectorId, ceoId: mkPerson(w, { familyId: 920 + i }).id, foundedDay: w.day - 9_000, revenueM: 10_000_000_00, listed: i < listed, price: i < listed ? 100_000_00 : null });
     issueShares(w, c.id, owner, 6_000);
     issueShares(w, c.id, others[i]!, 3_000);
     if (i < listed) issueShares(w, c.id, PUBLIC, 1_000);
@@ -216,6 +218,34 @@ describe('in the years after', () => {
     expect(voiceOf(w, h.id)).toBeNull();
   });
 
+  it('of three nobody has more than half: who leads it decides, until the others are against them', () => {
+    const { w, owner, others: [other], works: [work] } = estate(['software'], { pact: 1 });
+    const c = w.companies[work!]!, third = mkPerson(w, { familyId: 930 }).id;
+    transferShares(w, c.id, owner, third, 1_500);
+    issueShares(w, c.id, PUBLIC, 1_000);
+    transferShares(w, c.id, owner, PUBLIC, 2_100);
+    Object.assign(c, { listed: true, price: 100_000_00 });
+    syncBoard(w, c);
+    transferShares(w, c.id, other!, PUBLIC, 700);
+    syncBoard(w, c);
+    stepGroupsYear(w);
+    const h = w.companies[w.holdingIds[0]!]!;
+    expect(Object.keys(h.shares)).toHaveLength(3);
+    expect(controllerOf(h.shares, h.sharesOutstanding)).toBeNull();
+    expect([voiceOf(w, h.id), c.shares[h.id]]).toEqual([owner, 6_200]);
+    sound(w);
+    // Three years with nothing paid.
+    h.holding!.lastPaidOut = null;
+    h.foundedDay -= 4 * 365;
+    for (const id of [other!, third]) w.heldSince[`${id}:${h.id}`] = w.day - 4 * 365;
+    stepHoldingsQuarter(w);
+    const asked = h.pendingMotionIds.map((id) => w.motions[id]!).find(({ kind }) => kind === 'replaceCeo')!;
+    expect(asked.proposerId).toBe(other);
+    for (let day = 0; day < 40 && h.ceoId === owner; day++) advanceDays(w, 1);
+    expect(h.ceoId).not.toBe(owner);
+    expect(voiceOf(w, h.id)).toBe(h.ceoId);
+  });
+
   it('one with nothing left under it is closed', () => {
     const { w, owner, works } = estate(['software']);
     const [h] = lay(w, owner, works) as [Id];
@@ -250,6 +280,19 @@ describe('in the years after', () => {
     stepAcquisitionsMonth(w);
     expect(w.motionIds.slice(asked).map((id) => w.motions[id]!).filter(({ payload }) => payload.acquirerId === h)).toEqual([]);
   });
+
+  it('weigh little: of those in which the player has no part only the last year is told month by month', () => {
+    const w = born(6, 0.12, 'world', { chance: 1 });
+    advanceDays(w, 900);
+    const all = w.holdingIds.map((id) => w.companies[id]!);
+    expect(all.every(({ history }) => history.length >= 12 && history.length <= 13)).toBe(true);
+    expect(JSON.stringify(all).length / serialize(w).length).toBeLessThan(0.01);
+    const [mine] = all;
+    addPlayer(w, PLAYER);
+    issueShares(w, mine!.id, w.playerId!, 1);
+    advanceDays(w, 400);
+    expect(mine!.history.length).toBeGreaterThan(20);
+  }, 60_000);
 
   it('a world lives on with them, with no word out of place, and the same twice over', () => {
     const run = (every: number | null) => {

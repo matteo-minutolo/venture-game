@@ -1,4 +1,5 @@
 /** The month of a holding: what it costs, whom it pays, how large it is, and its accounts. Apart from holdings.ts, which valuation.ts loads and must not depend on all this. */
+import { decidedBy } from './blocs';
 import { followShares } from './board';
 import { companiesOf } from './captable';
 import { HISTORY_MONTHS } from './financials';
@@ -8,7 +9,7 @@ import { balance, transfer } from './ledger';
 import { endCompany } from './lifecycle';
 import { keepsPay } from './mandate';
 import { payTeamMonth, salaryFor, teamPayM } from './pay';
-import { hasDirectors } from './roles';
+import { hasDirectors, seatOf } from './roles';
 import { isSpared } from './rounds';
 import { WORLD } from './types';
 import type { Cents, Company, Holding, Id, Stage, World } from './types';
@@ -28,6 +29,13 @@ function sizeOf(w: World, c: Company, valueOf: Values): Stage {
   return reaches(growth, ['growth', 'mature']) ? 'growth' : 'early';
 }
 
+/** The months told of those in which the player has no part: what is asked of any, the profit of a year and what it was worth a year ago; older ones are told year by year. */
+const YEAR_OF_OTHERS = 13;
+
+/** How many months of its accounts are kept: the groups of the world would weigh ten times as much with all of them. */
+const monthsKept = (w: World, c: Company): number =>
+  (w.playerId !== null && (c.ceoId === w.playerId || seatOf(c, w.playerId) !== null || decidedBy(w, c, w.playerId) > 0) ? HISTORY_MONTHS : YEAR_OF_OTHERS);
+
 function stepMonth(w: World, c: Company & { holding: Holding }, valueOf: Values): void {
   c.stage = sizeOf(w, c, valueOf);
   // As for any company, but that one holding alone pays them: also where a board had granted it before they came to another.
@@ -44,7 +52,8 @@ function stepMonth(w: World, c: Company & { holding: Holding }, valueOf: Values)
   c.holding.earnedM = 0;
   const cash = balance(w, c.id);
   c.history.push({ day: w.day, revenue: earnedM, profit: earnedM - c.costsM, cash, valuation: c.listed ? marketValue(w, c) : priceOfHolding(w, c, valueOf) });
-  if (c.history.length > HISTORY_MONTHS) c.history.splice(0, c.history.length - HISTORY_MONTHS);
+  const kept = monthsKept(w, c);
+  if (c.history.length > kept) c.history.splice(0, c.history.length - kept);
   noteYear(c);
   c.distressMonths = cash < 0 ? c.distressMonths + 1 : 0;
   // Only one with nothing left to sell is wound up: nobody is rid of what it owes and keeps what it has.

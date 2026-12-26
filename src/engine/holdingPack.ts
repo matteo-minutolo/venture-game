@@ -33,7 +33,7 @@ export interface HoldingParams {
   /**
    * Of the groups of the world, where `reach` is `world`: the most holdings there are at full scale; the chance that who has large companies has them through one when a game begins, and that it
    * has a second level; what is put in it, as so many years of its costs, and at most that part of what its owner has; and, each year, the chance that one is founded, a branch put up
-   * for sale, one listed if it may be, or changed, and for each large company of two who have most of it together, that they put it in a holding of both (`pact`).
+   * for sale, one listed if it may be, or changed, and for each large company of two or three who have most of it together, that they put it in one holding of theirs (`pact`).
    */
   groups: { most: number; chance: number; second: number; years: number; partOfCash: number; found: number; branch: number; list: number; reshape: number; pact: number };
 }

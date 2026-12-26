@@ -508,7 +508,7 @@ export function changeTerms(w: World, playerId: Id, cmd: ReshapeCommand): { bloc
 /** The holdings whose others would be asked for that change, in order. */
 export const holdingsAsked = (w: World, playerId: Id, d: Reshape): Id[] => stillToAsk(w, playerId, d).map(({ id }) => id);
 
-/** Does the change as if whoever must agree had: only on a copy of the world that is to be thrown away. */
+/** Does the change as if whoever must agree had: on a copy of the world that is to be thrown away, or for who has agreed on it among themselves (groups.ts). */
 export function changeAtOnce(copy: World, playerId: Id, d: Reshape | Founding, newShares: number, cash: Cents): void {
   if ('c' in d) found(copy, playerId, d);
   else doIt(copy, playerId, { ...d, cash }, newShares);

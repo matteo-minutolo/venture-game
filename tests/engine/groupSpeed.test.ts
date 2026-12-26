@@ -56,9 +56,11 @@ it('what is kept beside the world is right after every day, end, sale and reload
 
 it('groups of the world are laid with nothing sold, bought or taxed, and go on', () => {
   const w = withPlayer('large', { world: smallWorld(872, 0.2) });
+  // Besides those that the world has made by itself.
+  const own = w.holdingIds.length;
   const tops = addWorldGroups(w, 3, 4);
   expect(tops).toHaveLength(3);
-  expect(w.holdingIds).toHaveLength(12);
+  expect(w.holdingIds).toHaveLength(own + 12);
   expect(checkInvariants(w)).toEqual([]);
   for (const id of tops) expect([voiceOf(w, id), w.companies[id]!.holding!.taxPaid]).toEqual([w.companies[id]!.ceoId, 0]);
   for (let day = 0; day < 100; day++) advanceDay(w);

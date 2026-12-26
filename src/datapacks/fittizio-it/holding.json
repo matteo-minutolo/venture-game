@@ -12,5 +12,5 @@
   "boardPart": 0.2,
   "listing": { "years": 3, "companies": 2, "least": 10000000000, "float": 0.25, "inLine": 2, "yearsApart": 2 },
   "buyout": { "answerDays": 30, "everyDays": 365 },
-  "groups": { "most": 30, "chance": 0.5, "second": 0.25, "years": 5, "partOfCash": 0.1, "found": 0.1, "branch": 0.04, "list": 0.1, "reshape": 0.1, "pact": 0.01 }
+  "groups": { "most": 30, "chance": 0.5, "second": 0.25, "years": 5, "partOfCash": 0.1, "found": 0.1, "branch": 0.04, "list": 0.1, "reshape": 0.1, "pact": 0.02 }
 }

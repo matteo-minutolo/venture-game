@@ -145,8 +145,8 @@ function eligibleAcquirers(w: World, buyers: Buyers, target: Company, pricePerSh
       affordable(f.id)
     );
   });
-  // As a fund that buys whole, but in the sectors where it is already, and with what it can spare; what it buys lives on under it.
-  const groups = !isBuyer(target) ? [] : buyers.groups(target.sectorId).filter((buyer) => {
+  // As a fund that buys whole, but in the sectors where it is already, one that sells already, and with what it can spare; what it buys lives on under it.
+  const groups = target.stage === 'seed' ? [] : buyers.groups(target.sectorId).filter((buyer) => {
     const { company } = buyer, cost = sharesToBuy(target, company.id) * pricePerShare;
     if (!canBeAcquiredBy(w, target, company.id) || !affordable(company.id) || cost > mostToPayOut(w, company)) return false;
     buyer.value ??= throughValue(w, company.id, (one) => valueOf(w, one));

@@ -275,6 +275,45 @@ describe('a vote that passes while the shares may not be traded waits for the fi
     void h;
   });
 
+  it('so does the vote that closes a holding which has such shares: they are handed to its holders only when they may be traded (R216)', () => {
+    const { w, me, c, h } = voted();
+    for (const id of pendingMotions(w, h).map((one) => one.id)) {
+      w.motions[id]!.status = 'rejected';
+      w.motions[id]!.reported = true;
+    }
+    w.companies[h]!.pendingMotionIds = [];
+    issueShares(w, c.id, h, 10_000);
+    syncBoards(w);
+    refreshAttention(w);
+    expect(applyCommand(w, { c: 'proposeMotion', companyId: h, kind: 'liquidation' })).toEqual(OK);
+    const m = pendingMotions(w, h).find(({ kind }) => kind === 'liquidation')!;
+    const [last, first] = [quarterStart(w.day) + 29, nextQuarterStart(w.day)].map(isoFromDay);
+    expect(motionView(w, me, m).dealDay).toEqual({ fromIso: first, fromIs: 'earliest', lastIso: last, untilIso: null });
+    passOn(w, m, 40);
+    expect([m.status, m.reported, m.waitsSince, w.companies[h] !== undefined]).toEqual(['passed', false, w.day, true]);
+    const next = nextQuarterStart(w.day), had = all(w, me, c.id);
+    while (w.day < next - 1) advanceDay(w);
+    expect([w.companies[h] !== undefined, all(w, me, c.id)]).toEqual([true, had]);
+    advanceDay(w);
+    expect([w.companies[h], all(w, me, c.id)]).toEqual([undefined, had + 7_000]);
+    sound(w);
+  });
+
+  it('one that has none of them, or is all theirs, is closed the same day', () => {
+    for (const others of [0, 300_000]) {
+      const { w, me } = start();
+      const c = mkCompany(w, { stage: 'mature', listed: true, price: 10_00, ceoId: others === 0 ? me : mkPerson(w).id, foundedDay: w.day - 5_000 });
+      issueShares(w, c.id, PUBLIC, 1_000_000);
+      const h = mkHolding(w, { ceoId: me, holders: [[me, 700_000], ...(others > 0 ? [[mkPerson(w).id, others] as [Id, number]] : [])], cash: 1_000_00 }).id;
+      issueShares(w, c.id, h, 1_000);
+      w.day = quarterStart(w.day) + 60;
+      syncBoards(w);
+      const m = openMotion(w, h, 'liquidation', me);
+      passOn(w, m, 61);
+      expect(w.companies[h], `${others}`).toBeUndefined();
+    }
+  });
+
   it('a deal through the holding on the market waits too', () => {
     const { w, me } = start();
     w.pack.params.listedDailyVolumeCap = 1;

@@ -4,7 +4,7 @@
  */
 import { byVoice, decidedBy, voiceOf } from './blocs';
 import { controllerOf, syncBoard } from './board';
-import { opinionOf, tiltOf } from './bonds';
+import { opinionAtQuarter, opinionOf } from './bonds';
 import { onProceeds, onPurchase } from './books';
 import { quarterStart, yearsBetween } from './calendar';
 import { companiesOf, stake, transferShares } from './captable';
@@ -44,24 +44,24 @@ const throughBy = (w: World, holderId: Id, c: Company): number => throughValue(w
 
 // ---- Relatives, and whoever has a part of a company of the group
 
-/** How far who is asked trusts that the discount is not a loss, before what they think of the player: a relative more than anybody else. */
-const TRUST = { relative: 0.8, other: 0.4 };
+/** How far who is asked trusts that the discount is not a loss, before what they think of the player: a relative more than anybody else; and how much more, or less, by that. */
+const TRUST = { relative: 0.8, other: 0.4, byOpinion: 0.7 };
 /** The part of what they give that who thinks as well as can be of the player would leave them, and who thinks as badly would want on top. */
 const FAVOUR = 0.1;
 
 /**
- * Whether somebody would put those shares of theirs in the holding for so many of its own. They count what they give for what it is to them; and what they get for something
- * between what they could sell it for and what there is under it, the nearer to this the more they trust the player. Whoever leads a company and has more than half of it stays
- * on their own.
+ * Whether somebody would put those shares of theirs in the holding for so many of its own. They count both by what everybody can tell (`publicWorth`), and never by what they know:
+ * their answers would give it away (R216). What they get they count for something between what they could sell it for and what there is under it, the nearer to this the more they
+ * trust the player: by what they thought of them when the quarter began, so that the same is answered all the quarter. Whoever leads a company and has more than half of it stays on
+ * their own.
  */
 export function wouldBringIn(w: World, personId: Id, holding: Company, companyId: Id, shares: number, newShares: number): boolean {
   const c = companyOf(w, companyId);
   if (c.ceoId === personId && 2 * (c.shares[personId] ?? 0) > c.sharesOutstanding) return false;
-  const tilt = w.playerId === null ? 0 : tiltOf(w, personId, w.playerId);
-  const trust = clamp((isInHand(w, personId) ? TRUST.relative : TRUST.other) + tilt, 0, 1);
-  const [price, through] = [aiEstimateValue(w, personId, holding.id) / holding.sharesOutstanding, throughBy(w, personId, holding)];
-  const gives = (aiEstimateValue(w, personId, companyId) / c.sharesOutstanding) * shares;
-  return newShares * (price + trust * Math.max(0, through - price)) >= gives * (1 - FAVOUR * tilt);
+  const liking = opinionAtQuarter(w, personId) / 100;
+  const trust = clamp((isInHand(w, personId) ? TRUST.relative : TRUST.other) + TRUST.byOpinion * liking, 0, 1);
+  const gets = ((publicWorth(w, holding) * newShares) / holding.sharesOutstanding) * (1 - discountOf(w, holding) * (1 - trust));
+  return gets >= ((publicWorth(w, c) * shares) / c.sharesOutstanding) * (1 - FAVOUR * liking);
 }
 
 type Join = Extract<PartnerCommand, { c: 'askToJoin' }>;

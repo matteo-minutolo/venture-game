@@ -531,6 +531,16 @@ function waitFor(w: World, m: Motion): boolean {
   return w.day - m.waitsSince < WAIT_DAYS || lapse(w, m, 'notInTime');
 }
 
+/** Who may keep a holding from being closed today by a vote of its holders (`liquidation`): the shares it has are handed to them as when it is dissolved (R216). */
+export const barOfClosing = (w: World, { companyId, proposerId }: Pick<Motion, 'companyId' | 'proposerId'>): Bar | null =>
+  barOfChange(w, newDissolution(companyId, proposerId ?? w.companies[companyId]?.ceoId ?? 0));
+
+/** Whether the vote that closes a holding has to wait for the day on which those shares may be traded, or has waited too long and counts for nothing; null if neither. */
+export function closingWaits(w: World, m: Motion): 'waits' | 'lapsed' | null {
+  if (!isBarred(w, barOfClosing(w, m))) return null;
+  return waitFor(w, m) ? 'waits' : 'lapsed';
+}
+
 /**
  * Carries out a change of the group (`Reshape`) or a deal of the holding (`RelatedDeal`) that has passed, if it still can be: every condition is asked again, and what they agreed
  * to give is the most that is given. Otherwise nothing of it is done, and the vote counts for nothing. True if it has to wait, for who deals may not trade today what would change

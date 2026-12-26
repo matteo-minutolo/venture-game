@@ -42,6 +42,45 @@ const myLife: Record<LifeKind, string> = {
 
 export const personCard = {
   mine: 'La tua scheda',
+  /** The character: of others only what has been discovered. */
+  traits: {
+    title: 'Carattere',
+    titleMine: 'Il tuo carattere',
+    /** What to expect from them. */
+    forYou: 'Per te',
+    unknown: 'Non lo conosci ancora abbastanza: il carattere di una persona si scopre frequentandola.',
+    more: 'C’è altro da scoprire: il carattere di una persona si conosce frequentandola.',
+    how: 'Un tratto si scopre lavorando un anno nella stessa azienda o nello stesso consiglio. Di chi è famoso il primo lo conoscono tutti.',
+    /** In a game begun before traits. */
+    oldGame: 'In questa partita il carattere conta solo in ciò che riguarda te e le aziende che guidi. Non cambia quello che le persone sanno fare.',
+    none: 'Non hai ancora scelto il tuo carattere.',
+  },
+  origin: 'Vieni da: {place}. Famiglia: {family}.',
+  originTrade: 'Vieni da: {place}. Famiglia: {family}. Mestiere imparato in casa: {trade}.',
+  familyFriend: 'Conoscente di famiglia',
+  familyFriendHelp: 'Conosce la tua famiglia da anni.',
+  contacts: {
+    title: 'I conoscenti di famiglia',
+    lead: 'Conoscono la tua famiglia da anni e lavorano ai vertici di qualche azienda. Di ognuno conosci già un tratto del carattere.',
+  },
+  /** For who began a game before characters. */
+  choose: {
+    title: 'Dai un volto e un carattere al tuo personaggio',
+    lead: 'Questa partita è cominciata prima che le persone avessero un carattere. Puoi scegliere il tuo adesso, o quando vuoi, o mai: la partita va avanti lo stesso.',
+    still: 'Quello che sai fare e il mondo restano come sono: il carattere conta solo in ciò che fai tu, da oggi in poi.',
+    open: 'Scegli volto e carattere',
+    close: 'Non adesso',
+    face: 'Il tuo volto',
+    traits: 'Il tuo carattere',
+    confirm: 'Vuoi essere così?',
+    text: 'Si sceglie una volta sola: poi volto e carattere non si cambiano più.',
+    missing: 'Scegli almeno {least} tratti.',
+    act: 'Conferma volto e carattere',
+    done: 'Ora il tuo personaggio ha un volto e un carattere.',
+    short: 'Il tuo personaggio può avere un volto e un carattere.',
+    toCharacter: 'Vai al personaggio',
+    hide: 'Non mostrarlo più',
+  },
   family: 'Famiglia {name}',
   relatives: 'Parenti',
   noRelatives: 'Non si conoscono suoi parenti.',

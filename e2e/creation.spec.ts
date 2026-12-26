@@ -47,7 +47,11 @@ test('the large face follows every choice, and the game begins with it', async (
   const changes = [
     () => page.getByLabel('Età').fill('62'),
     () => page.getByRole('radio', { name: 'Volto 3', exact: true }).check({ force: true }),
-    () => page.getByRole('slider', { name: 'Mascella' }).press('Home').then(() => page.getByRole('slider', { name: 'Mascella' }).press('End')),
+    // To the other end from where it happens to be.
+    async () => {
+      const jaw = page.getByRole('slider', { name: 'Mascella' });
+      await jaw.press(Number(await jaw.inputValue()) > 3 ? 'Home' : 'End');
+    },
   ];
   for (const change of changes) {
     const before = await pictureOf(page);

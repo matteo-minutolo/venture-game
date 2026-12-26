@@ -202,7 +202,7 @@ const newsText: Record<NewsKind, { plain: string; withAmount?: string }> = {
   purchaseEnded: { plain: '{company} ha chiuso la trattativa per comprare {target}.' },
   setbackOpened: { plain: 'Un imprevisto in {company}.' },
   setbackSettled: { plain: 'Si chiude un imprevisto in {company}.' },
-  courseEnded: { plain: 'Non segui più il tuo corso.' },
+  courseEnded: { plain: 'Il tuo corso è finito.' },
   traitGained: { plain: 'Quello che hai vissuto ti ha cambiato il carattere.' },
 };
 
@@ -1811,6 +1811,11 @@ export const it = {
       forced: 'vendite forzate per {forced}',
     },
     dividendReceived: 'Ricevi da {company} {net} di dividendi, tolte le imposte.',
+    traitGained: {
+      plain: 'Quello che hai vissuto ti ha cambiato il carattere.',
+      told: 'Il tuo carattere è cambiato {why}: ora sei anche {name}. {good} {bad}',
+      inNews: 'Il tuo carattere è cambiato {traitWhy}: ora sei anche {trait}.',
+    },
     bidReceived: 'Un investitore offre {price} per azione per {shares} di {company} che possiedi.',
     cancelled: {
       offer: {

@@ -7,8 +7,6 @@ import { cutOf } from '../../../faces/hairdo';
 import { hairColour, hex, irisColour, SKINS } from '../../../faces/palette';
 import { creation } from '../../../i18n/creation';
 import { fill } from '../../../i18n/it';
-import { proposed } from './draft';
-import type { Choice, Choose, Draft } from './draft';
 import { LivePortrait } from './LivePortrait';
 import { Pick } from './Pick';
 
@@ -39,8 +37,10 @@ function useStill<T>(value: T): T {
   return still;
 }
 
-interface Face { look: Look; sex: Choice['sex']; age: number }
-interface GeneProps extends Face { id: GeneId; choose: Choose }
+interface Face { look: Look; sex: 'm' | 'f'; age: number }
+/** `what` names what is moved: see `changed` (draft.ts). */
+type ChooseLook = (part: { look: Look }, what?: string) => void;
+interface GeneProps extends Face { id: GeneId; choose: ChooseLook }
 
 function Scale({ id, look, choose }: GeneProps) {
   const [name, least, most] = t.genes[id];
@@ -112,14 +112,20 @@ function Shown({ id, look, sex, age, choose }: GeneProps) {
   );
 }
 
-export function FaceEditor({ draft, choose, onPage }: { draft: Draft; choose: Choose; onPage(page: number): void }) {
-  const { look, sex } = draft.now;
-  const age = useStill(draft.now.age);
+interface Props extends Face {
+  /** Those proposed now, and which page of them it is. */
+  faces: readonly Look[];
+  page: number;
+  choose: ChooseLook;
+  onPage(page: number): void;
+}
+
+export function FaceEditor({ look, sex, age: today, faces, page, choose, onPage }: Props) {
+  const age = useStill(today);
   // The small faces are drawn after the large one.
   const later = useDeferredValue(look);
   const [group, setGroup] = useState<Group>('shape');
   const open: Group = group === 'beard' && sex === 'f' ? 'hair' : group;
-  const faces = proposed(draft.faces, draft.page);
   const controlOf = (id: GeneId) => {
     const props = { id, look, sex, age, choose };
     if (id === 'style' || id === 'beard') return <Shown key={id} {...props} look={later} />;
@@ -129,13 +135,13 @@ export function FaceEditor({ draft, choose, onPage }: { draft: Draft; choose: Ch
     <section className="face-editor" aria-labelledby="face-title">
       <div className="faces-head">
         <h3 id="face-title">{t.title}</h3>
-        <button type="button" className="control small" disabled={draft.page === 0} onClick={() => onPage(draft.page - 1)}>{t.before}</button>
-        <button type="button" className="control small" onClick={() => onPage(draft.page + 1)}>{t.others}</button>
+        <button type="button" className="control small" disabled={page === 0} onClick={() => onPage(page - 1)}>{t.before}</button>
+        <button type="button" className="control small" onClick={() => onPage(page + 1)}>{t.others}</button>
       </div>
       <div className="proposed" role="radiogroup" aria-labelledby="face-title">
         {faces.map((face, i) => (
           <Pick
-            key={face} name="face" className="small-face" label={fill(t.proposal, { n: String(draft.page * faces.length + i + 1) })} checked={face === look}
+            key={face} name="face" className="small-face" label={fill(t.proposal, { n: String(page * faces.length + i + 1) })} checked={face === look}
             onChoose={() => choose({ look: face })}
           >
             <LivePortrait look={face} sex={sex} age={age} size="card" />

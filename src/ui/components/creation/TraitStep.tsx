@@ -1,25 +1,34 @@
-/** The fourth step: two to four traits, one of each pair of opposites at most; what each gives and what it costs weigh the same on the page. */
+/** The traits by pairs of opposites, of which one at most is taken; what each gives and what it costs weigh the same on the page. */
 import type { TraitId } from '../../../engine/types';
 import { creation } from '../../../i18n/creation';
 import { fill, it } from '../../../i18n/it';
-import { traitText } from '../../../i18n/traits';
+import { myTraitText } from '../../../i18n/myTraits';
 import { abilitiesOf, MOST_TRAITS, PAIRS, withTrait } from './draft';
-import type { Choice, Choose } from './draft';
 import { TraitMark } from './marks';
 
 const t = creation.traits;
 
-function Trait({ id, choice: { traits, sex }, choose }: { id: TraitId; choice: Choice; choose: Choose }) {
-  const words = traitText(id, sex);
+interface Props {
+  traits: readonly TraitId[];
+  sex: 'm' | 'f';
+  choose(part: { traits: TraitId[] }): void;
+  /** In a game begun before characters there are fewer, and none changes what one can do (`reach`). */
+  pairs?: readonly (readonly [TraitId, TraitId])[];
+  most?: number;
+  reach?: 'world' | 'player';
+}
+
+function Trait({ id, traits, sex, choose, most = MOST_TRAITS, reach = 'world' }: Omit<Props, 'pairs'> & { id: TraitId }) {
+  const words = myTraitText(id, sex, reach);
   if (words === null) return null;
-  const isChosen = traits.includes(id), next = withTrait(traits, id);
+  const isChosen = traits.includes(id), next = withTrait(traits, id, most);
   return (
-    <label className={`pick trait${isChosen ? ' chosen' : ''}${next === null ? ' out-of-reach' : ''}`} title={next === null ? fill(t.full, { most: String(MOST_TRAITS) }) : undefined}>
+    <label className={`pick trait${isChosen ? ' chosen' : ''}${next === null ? ' out-of-reach' : ''}`} title={next === null ? fill(t.full, { most: String(most) }) : undefined}>
       <input type="checkbox" checked={isChosen} disabled={next === null} aria-label={words.name} aria-describedby={`trait-${id}`} onChange={() => next !== null && choose({ traits: next })} />
       <TraitMark id={id} size={30} />
       <span className="trait-name">
         <strong>{words.name}</strong>
-        {abilitiesOf(id).map(({ ability, isMore }) => {
+        {reach === 'world' && abilitiesOf(id).map(({ ability, isMore }) => {
           const name = it.career.ability[ability];
           return (
             <span key={ability} className={isMore ? 'trait-ability gain' : 'trait-ability loss'} title={fill(isMore ? t.more : t.less, { ability: name })}>
@@ -36,16 +45,16 @@ function Trait({ id, choice: { traits, sex }, choose }: { id: TraitId; choice: C
   );
 }
 
-export function TraitStep({ choice, choose }: { choice: Choice; choose: Choose }) {
-  const { traits, sex } = choice;
-  const isFull = traits.length >= MOST_TRAITS;
+export function TraitStep({ pairs = PAIRS, ...props }: Props) {
+  const { traits, sex, choose, most = MOST_TRAITS } = props;
+  const isFull = traits.length >= most;
   return (
     <>
       <div className="trait-slots">
         <ul aria-label={t.chosen}>
-          {Array.from({ length: MOST_TRAITS }, (_, i) => {
+          {Array.from({ length: most }, (_, i) => {
             const id = traits[i];
-            const name = id === undefined ? '' : traitText(id, sex)?.name ?? id;
+            const name = id === undefined ? '' : myTraitText(id, sex)?.name ?? id;
             return id === undefined ? <li key={i} className="trait-free">{t.slot}</li> : (
               <li key={id}>
                 <button type="button" aria-label={fill(t.remove, { name })} title={fill(t.remove, { name })} onClick={() => choose({ traits: traits.filter((one) => one !== id) })}>
@@ -55,14 +64,14 @@ export function TraitStep({ choice, choose }: { choice: Choice; choose: Choose }
             );
           })}
         </ul>
-        <p className="quiet" role="status">{isFull ? fill(t.full, { most: String(MOST_TRAITS) }) : fill(t.count, { n: String(traits.length), most: String(MOST_TRAITS) })}</p>
+        <p className="quiet" role="status">{isFull ? fill(t.full, { most: String(most) }) : fill(t.count, { n: String(traits.length), most: String(most) })}</p>
       </div>
       <div className="trait-pairs" role="group" aria-label={t.label}>
-        {PAIRS.map(([one, other]) => (
+        {pairs.map(([one, other]) => (
           <div key={one} className="trait-pair">
-            <Trait id={one} choice={choice} choose={choose} />
+            <Trait id={one} {...props} />
             <span className="trait-or" aria-hidden="true">{t.or}</span>
-            <Trait id={other} choice={choice} choose={choose} />
+            <Trait id={other} {...props} />
           </div>
         ))}
       </div>

@@ -1,8 +1,14 @@
 /** What the player is told while they look at something else: it covers nothing they need and asks for no answer. */
+import type { CharacterView } from '../../engine/viewTypes';
 import { fmtDate, fmtExactMoney, fmtNames, fmtNumber, fmtPctWithArticle } from '../../i18n/format';
 import { fill, it } from '../../i18n/it';
+import { personCard } from '../../i18n/person';
+import { useTraitsReach } from '../reach';
 import { useStore } from '../store';
 import type { RoundNews, Screen, WorkNews } from '../store';
+import { courseEndText } from '../studyWords';
+import { traitGainedText } from '../traitWords';
+import { useSimQuery } from '../useSimQuery';
 import { CompanyMark } from './CompanyMark';
 import { takenBy } from './JobOffers';
 import { Link } from './Link';
@@ -250,7 +256,9 @@ function SetbackNotice() {
   );
 }
 
-function workText(news: WorkNews): string {
+type AboutPosts = Exclude<WorkNews, { kind: 'course' | 'trait' }>;
+
+function workText(news: AboutPosts): string {
   const { answered, execLet, overload, shortOfCash, shortOfCashAlone } = jobs.notice;
   if (news.kind === 'overload') return fill(overload, { part: fmtPctWithArticle(news.focus) });
   const company = news.companyName;
@@ -270,7 +278,7 @@ function WorkNotices({ isTogether }: { isTogether: boolean }) {
   const news = isTogether ? all.filter((n) => !n.stopped) : all;
   const dismiss = useStore((s) => s.dismissWork);
   const isThere = useStore((s) => s.screen === 'career');
-  return news.map((one) => (
+  return news.map((one) => (one.kind === 'course' || one.kind === 'trait' ? <LifeNotice key={one.key} news={one} /> : (
     <div className="notice" data-testid="work-notice" key={one.key}>
       <p>
         {one.kind !== 'overload' && <CompanyMark id={one.companyId} name={one.companyName} size="text" />}
@@ -290,7 +298,28 @@ function WorkNotices({ isTogether }: { isTogether: boolean }) {
         {t.close}
       </button>
     </div>
-  ));
+  )));
+}
+
+/** Tells of a course just finished, and of a trait that life has given them. */
+function LifeNotice({ news }: { news: Extract<WorkNews, { kind: 'course' | 'trait' }> }) {
+  const dismiss = useStore((s) => s.dismissWork);
+  const isThere = useStore((s) => s.screen === 'career');
+  // The word for a trait changes with who has it.
+  const me = useSimQuery<CharacterView | null>('character').answer?.value;
+  const reach = useTraitsReach() ?? 'world';
+  if (news.kind === 'trait' && !me) return null;
+  return (
+    <div className="notice" data-testid="work-notice">
+      <p>{news.kind === 'course' ? courseEndText(news.end) : traitGainedText(news.trait, news.why, me!.sex, reach)}</p>
+      {news.kind === 'trait' ? (
+        <Link to="person" params={{ personId: me!.id }} className="control" onFollow={() => dismiss(news.key)}>{personCard.mine}</Link>
+      ) : !isThere && (
+        <Link to="career" className="control">{jobs.toCareer}</Link>
+      )}
+      <button type="button" className="plain" onClick={() => dismiss(news.key)}>{t.close}</button>
+    </div>
+  );
 }
 
 /** Tells whoever opens a game begun before them of the rules that come into it, once. */

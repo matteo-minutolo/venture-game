@@ -15,7 +15,9 @@ import { Fact, Panel } from '../components/Panel';
 import { FacedLink } from '../components/PersonLink';
 import { PastRoles, roleText } from '../components/RoleList';
 import { Said } from '../components/Said';
+import { Studies } from '../components/Studies';
 import { schoolingText } from '../schooling';
+import { useStore } from '../store';
 import { tradesOnceLeft } from '../tradesOnceLeft';
 import { useSaidToday } from '../useSaidToday';
 import { useSimQuery } from '../useSimQuery';
@@ -28,7 +30,7 @@ type Post = CareerView['posts'][number];
 const isOperative = ({ kind }: Post) => kind === 'ceo' || kind === 'cLevel';
 
 /** How much of what a person can follow is taken: each post its own piece, and the limit marked once it is passed. */
-function Attention({ posts, attention, attentionLimit, focus }: CareerView) {
+function Attention({ posts, study, attention, attentionLimit, focus }: CareerView) {
   const isOver = attention > attentionLimit;
   const whole = Math.max(attention, attentionLimit, 1);
   return (
@@ -40,6 +42,7 @@ function Attention({ posts, attention, attentionLimit, focus }: CareerView) {
         </strong>
       </p>
       <div className="attention-bar" aria-hidden="true">
+        {study !== null && <i className={isOver ? 'studying over' : 'studying'} style={{ width: `${(study.attention / whole) * 100}%` }} />}
         {posts.map((post) => (
           <i
             key={`${post.companyId} ${post.kind} ${post.area}`}
@@ -144,7 +147,9 @@ export function Career() {
   const { answer, failed } = useSimQuery<CareerView | null>('career');
   const career = answer?.value;
   const [done, setDone] = useSaidToday();
-  const isStill = useSimQuery<RulesView>('rules').answer?.value.stillAbilities === true;
+  const rules = useSimQuery<RulesView>('rules').answer?.value;
+  const isStill = rules?.stillAbilities === true;
+  const todayIso = useStore((s) => s.header?.dateIso ?? null);
   return (
     <section className="screen page">
       <header className="company-head" data-testid="career-head">
@@ -175,6 +180,7 @@ export function Career() {
           <div>
             <JobSearch career={career} onDone={setDone} />
             <Abilities views={career.abilities} isMine note={isStill ? t.still : undefined} />
+            <Studies career={career} rules={rules} todayIso={todayIso} onDone={setDone} />
             <CareerHistory history={career.history} grows={!isStill} />
           </div>
           <div>

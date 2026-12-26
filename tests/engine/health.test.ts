@@ -37,7 +37,7 @@ function lives(w: World, howMany: number, care: Care = 0): Life[] {
   for (let n = 0; n < howMany; n++) {
     w.day = start;
     const id = born(w, 30);
-    beginWedding(w, me, id, { jointWorth: 0, warmth: 50 });
+    beginWedding(w, me, id, { ownWorth: 0, warmth: 50 });
     let serious = 0;
     let dead = false;
     while (!dead) {
@@ -124,7 +124,7 @@ describe('how it ends', () => {
     for (let n = 0; n < 120; n++) {
       w2.day = start;
       const id = born(w2, 72);
-      beginWedding(w2, me, id, { jointWorth: 0, warmth: 50 });
+      beginWedding(w2, me, id, { ownWorth: 0, warmth: 50 });
       let since: Day | undefined;
       for (let dead = false; !dead;) {
         w2.day = addMonths(w2.day, 1);
@@ -157,7 +157,7 @@ describe('how it ends', () => {
       for (let n = 0; n < 400; n++) {
         w2.day = start;
         const id = born(w2, 78);
-        beginWedding(w2, me, id, { jointWorth: 0, warmth: 50 });
+        beginWedding(w2, me, id, { ownWorth: 0, warmth: 50 });
         setExtra(w2.persons[id]!, 'ills', [{ id: 'serious', since: w2.day, until: addMonths(w2.day, 12), care: 0 }]);
         // As if a month to come, four after that, had fallen on them.
         for (let month = 1; month <= 12; month++) {
@@ -229,7 +229,7 @@ describe('what is felt meanwhile', () => {
   const withIllSpouse = () => {
     const w = quietWorld(35);
     const spouse = born(w, 50);
-    beginWedding(w, w.playerId!, spouse, { jointWorth: 0, warmth: 50 });
+    beginWedding(w, w.playerId!, spouse, { ownWorth: 0, warmth: 50 });
     setExtra(w.persons[spouse]!, 'ills', [{ id: 'serious', since: w.day, until: addMonths(w.day, 8), care: 0 }]);
     return { w, spouse, me: w.playerId! };
   };
@@ -367,7 +367,7 @@ describe('the rest', () => {
       const old = Object.values(w.persons).filter((p) => p.kin === undefined && w.roles[p.id] === undefined && w.holdings[p.id] === undefined && w.investorProfiles[p.id] === undefined && !w.talent.includes(p.id));
       const { id } = old[0]!;
       w.persons[id]!.birthDay = w.day - 95 * 366;
-      if (isWed) beginWedding(w, w.playerId!, id, { jointWorth: 0, warmth: 60 });
+      if (isWed) beginWedding(w, w.playerId!, id, { ownWorth: 0, warmth: 60 });
       expect(ownsDeath(w, id)).toBe(isWed);
       // Until the first 1 January on which one of the two is no more there.
       advanceDays(w, 366);
@@ -379,7 +379,7 @@ describe('the rest', () => {
 
   it('is the same after a reload at each step', () => {
     const start = quietWorld(36);
-    beginWedding(start, start.playerId!, born(start, 93), { jointWorth: 0, warmth: 50 });
+    beginWedding(start, start.playerId!, born(start, 93), { ownWorth: 0, warmth: 50 });
     let again = structuredClone(start);
     for (let i = 0; i < 90; i++) {
       advanceDays(start, 31);

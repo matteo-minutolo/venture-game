@@ -205,7 +205,7 @@ function atHome(): World {
   const me = w.persons[player]!, { familyId, lastName } = me;
   const daysAgo = (years: number) => w.day - Math.round(years * 365.2425);
   const spouse = bringKin(w, { firstName: 'Elio', lastName: 'Neri', sex: 'm', birthDay: daysAgo(38.9), familyId: null }).id;
-  beginWedding(w, player, spouse, { jointWorth: 0, warmth: 55 });
+  beginWedding(w, player, spouse, { ownWorth: 0, warmth: 55 });
   me.wed!.day = daysAgo(9);
   w.persons[spouse]!.wed!.day = daysAgo(9);
   const born = (firstName: string, sex: 'm' | 'f', years: number, parents: Id[]) => {

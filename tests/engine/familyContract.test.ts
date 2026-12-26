@@ -377,6 +377,6 @@ describe('what waits for a choice, and what is told', () => {
     expect(familyView(w, spouse)).toBeNull();
     // How close they are, and how an illness ends, is in no answer.
     const answers = JSON.stringify([familyView(w, me), treeView(w, me, me, 4), personView(w, me, spouse), headerView(w, me)]);
-    expect(answers).not.toMatch(/warmth|until"|gifts|jointWorth/);
+    expect(answers).not.toMatch(/warmth|until"|gifts|ownWorth/);
   });
 });

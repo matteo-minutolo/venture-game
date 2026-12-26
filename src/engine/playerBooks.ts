@@ -138,9 +138,11 @@ export function giveAway(w: World, companyId: Id, to: Id, shares: number): void 
   withdrawListings(w, companyId, left);
 }
 
-/** How many shares of the company may go to somebody by right, sale or no sale: all but those that may still have to be given back, and those promised to who leads it. */
-export const mayHandOver = (w: World, c: Company): number =>
-  Math.max(0, (c.shares[w.playerId!] ?? 0) - inAll(unvested(w, c)) - (foundedOf(w, c.id)?.lead?.sharesDue ?? 0));
+/** How many shares of the company are wholly the player's: all but those that may still have to be given back. Those promised to who leads it are theirs until they are given. */
+export const whollyTheirs = (w: World, c: Company): number => Math.max(0, (c.shares[w.playerId!] ?? 0) - inAll(unvested(w, c)));
+
+/** How many of them may go to somebody by right, sale or no sale: not those they have promised. */
+export const mayHandOver = (w: World, c: Company): number => Math.max(0, whollyTheirs(w, c) - (foundedOf(w, c.id)?.lead?.sharesDue ?? 0));
 
 /**
  * That many shares go to somebody by right, and nobody pays for them: no gain, no tax and no loss. What they had cost goes with them, so that those the player

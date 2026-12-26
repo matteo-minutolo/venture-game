@@ -3,21 +3,22 @@ import { describe, expect, it } from 'vitest';
 import { rawFittizioIt } from '../../src/datapacks/fittizio-it';
 import { seenAffinity, tieWith } from '../../src/engine/bonds';
 import { addMonths, quarterStart, yearsBetween } from '../../src/engine/calendar';
-import { issueShares } from '../../src/engine/captable';
+import { issueShares, transferShares } from '../../src/engine/captable';
 import { loadDataPack } from '../../src/engine/datapack';
-import { beginWedding, livingCosts } from '../../src/engine/household';
+import { beginWedding, endWedding, livingCosts } from '../../src/engine/household';
 import { checkInvariants } from '../../src/engine/invariants';
-import { spouseOf } from '../../src/engine/kin';
+import { isInHand, spouseOf } from '../../src/engine/kin';
 import { KIN_FROM, isKinId } from '../../src/engine/kinIds';
-import { estimate, publicNetWorth } from '../../src/engine/knowledge';
+import { estimate, middle, publicNetWorth, publicStakes } from '../../src/engine/knowledge';
 import { balance, totalCash, transfer } from '../../src/engine/ledger';
 import { closenessOf, partnersFor, separationTerms, warm, weddingTerms } from '../../src/engine/marriage';
 import { applyCommand } from '../../src/engine/player';
+import { playerEscrow } from '../../src/engine/playerBooks';
 import { deserialize, problemsInSave, serialize } from '../../src/engine/save';
 import { advanceDay, advanceDays } from '../../src/engine/tick';
 import { MEETING_PLACES, WORLD } from '../../src/engine/types';
 import type { Company, Id, World } from '../../src/engine/types';
-import { familyView, newsView, partnersView } from '../../src/engine/views';
+import { familyView, foundingView, newsView, partnersView } from '../../src/engine/views';
 import { mkCompany as emptyCompany, mkPerson, mkWorld, smallWorld, withPlayer } from './helpers';
 
 const params = loadDataPack(rawFittizioIt).params;
@@ -409,7 +410,7 @@ describe('a separation', () => {
   };
   const passed = ({ w, spouse, c }: { w: World; spouse: Id; c: Company }) => [balance(w, spouse), c.shares[spouse] ?? 0];
 
-  it('gives a quarter of what the two have grown by, to the cent; and nothing if they have not', () => {
+  it('gives a quarter of what the player has grown by, to the cent; and nothing if they have not', () => {
     const s = wed();
     expect(separationTerms(s.w)).toMatchObject({ grown: 0, settlement: 0, cash: 0, shares: [] });
     transfer(s.w, WORLD, s.me, 400_000_03, 'seed');
@@ -457,7 +458,7 @@ describe('a separation', () => {
 
   it('never more than half of what the player has, and nothing of who has less than nothing', () => {
     const { w, me } = wed();
-    w.persons[me]!.wed!.jointWorth = -100_000_000_00;
+    w.persons[me]!.wed!.ownWorth = -100_000_000_00;
     const { settlement, grown } = separationTerms(w)!;
     expect(grown).toBeGreaterThan(100_000_000_00);
     expect(settlement).toBeLessThan(balance(w, me) + 1_000_000_00);
@@ -467,7 +468,25 @@ describe('a separation', () => {
     sound(w);
   });
 
-  it('what the other has grown by alone is theirs already: who marries the richest neither gains nor pays for it', () => {
+  it('what the other has, buys, sells or grows by does not enter, one way or the other (R199)', () => {
+    const { w, me, spouse, c } = wed();
+    transfer(w, WORLD, me, 8_000_000_00, 'seed');
+    const terms = separationTerms(w)!;
+    expect(terms.settlement).toBe(2_000_000_00);
+    const other = mkCompany(w, { name: 'Beta' });
+    const holder = mkPerson(w).id;
+    issueShares(w, other.id, holder, 1_000_000);
+    transfer(w, WORLD, other.id, 500_000_000_00, 'seed');
+    expect(separationTerms(w)).toEqual(terms);
+    // They buy half of it, and it doubles.
+    transferShares(w, other.id, holder, spouse, 500_000);
+    transfer(w, WORLD, other.id, 500_000_000_00, 'seed');
+    transfer(w, WORLD, spouse, 70_000_000_00, 'seed');
+    expect(separationTerms(w)).toEqual(terms);
+    expect(c.shares[me]).toBe(400_000);
+  });
+
+  it('of the richest in love, who leaves with nothing of theirs to the player and nothing of the player\'s if they have not grown', () => {
     const { w, me } = alone();
     const c = mkCompany(w, { name: 'Alfa' });
     const rich = mkPerson(w, { birthDay: w.persons[me]!.birthDay }).id;
@@ -475,9 +494,7 @@ describe('a separation', () => {
     transfer(w, WORLD, c.id, 5_000_000_00, 'seed');
     wedNow(w, rich);
     transfer(w, WORLD, c.id, 90_000_000_00, 'seed');
-    const terms = separationTerms(w)!;
-    expect(terms.grown).toBeGreaterThan(10_000_000_00);
-    expect(terms.settlement).toBe(0);
+    expect(separationTerms(w)).toMatchObject({ grown: 0, settlement: 0 });
     const cash = balance(w, me);
     expect(part(w)).toEqual(OK);
     expect(balance(w, me)).toBe(cash);
@@ -489,7 +506,9 @@ describe('a separation', () => {
     transfer(w, WORLD, me, 400_000_00, 'seed');
     const { settlement } = separationTerms(w)!;
     expect(applyCommand(w, { c: 'separate', settlement: Math.floor(settlement / 2), shares: [] })).toEqual({ ok: false, error: 'termsChanged' });
-    expect(applyCommand(w, { c: 'separate', settlement: Math.floor(settlement / 1.02), shares: [] })).toEqual(OK);
+    // Nor if what was to go in shares goes in cash.
+    expect(applyCommand(w, { c: 'separate', settlement, cash: 0, shares: [] })).toEqual({ ok: false, error: 'termsChanged' });
+    expect(applyCommand(w, { c: 'separate', settlement: Math.floor(settlement / 1.02), cash: Math.floor(settlement / 1.02), shares: [] })).toEqual(OK);
     expect(applyCommand(w, { c: 'separate', settlement, shares: [] })).toEqual({ ok: false, error: 'notWed' });
   });
 
@@ -509,17 +528,193 @@ describe('a separation', () => {
       const moved = Math.round(Math.sin(i * 7) * 3_000_000_00);
       transfer(w, moved > 0 ? WORLD : me, moved > 0 ? me : WORLD, Math.abs(moved), 'seed');
       if (i % 3 === 0) transfer(w, WORLD, spouse, 9_000_000_00, 'seed');
+      // Now and then nearly all of it is promised to somebody that day, and called off once they are parted.
+      const isHidden = i % 4 === 0;
+      const amount = Math.floor(balance(w, me) * 0.98);
+      if (isHidden) expect(applyCommand(w, { c: 'offerBuyPrivate', companyId: c.id, sellerId: Object.keys(c.shares).map(Number).find((id) => id !== me)!, shares: 100, pricePerShare: Math.floor(amount / 100) })).toEqual(OK);
       const theirs = balance(w, spouse);
       expect(part(w, i % 2 === 0 ? [c.id] : [])).toEqual(OK);
-      expect(balance(w, me)).toBeLessThanOrEqual(before[0] + moved - marriage.wedding[w.player!.lifestyle]);
-      expect(c.shares[me] ?? 0).toBeLessThanOrEqual(before[1]);
-      expect(balance(w, spouse)).toBeGreaterThanOrEqual(theirs);
-      given += balance(w, spouse) - theirs;
+      for (const id in w.player!.offers) expect(applyCommand(w, { c: 'cancelOffer', offerId: Number(id) })).toEqual(OK);
+      // Exactly what is due, whatever they have done with it.
+      const due = Math.floor(Math.max(0, moved) / 4);
+      expect(balance(w, me)).toBe(before[0] + moved - marriage.wedding[w.player!.lifestyle] - due);
+      expect(c.shares[me] ?? 0).toBe(before[1]);
+      expect(balance(w, spouse) - theirs).toBe(due);
+      given += due;
     }
     expect(given).toBeGreaterThan(0);
     expect(totalCash(w)).toBe(0);
     expect(checkInvariants(w)).toEqual([]);
   }, 60_000);
+});
+
+describe('money that has left the player and may come back', () => {
+  const GROWN = 8_000_000_00, DUE = GROWN / 4;
+  /** In a whole world, with eight million more than on the day of the wedding. */
+  const scene = () => {
+    const w = withPlayer('large', { world: smallWorld(772, 0.04) });
+    const me = w.playerId!;
+    advanceDays(w, 40);
+    const spouse = wedNow(w);
+    transfer(w, WORLD, me, GROWN, 'seed');
+    return { w, me, spouse };
+  };
+  type Scene = ReturnType<typeof scene>;
+  /** Shares of any private company, from who has most of them, for so much of what the player has. */
+  const bidFor = ({ w, me }: Scene, part: number) => {
+    const stop = Math.ceil(balance(w, me) * (1 - part)) + 1_000_00;
+    for (const id of w.companyIds) {
+      const c = w.companies[id]!;
+      if (c.listed || c.sharesOutstanding === 0) continue;
+      const [sellerId, held] = Object.entries(c.shares).map(([holder, n]) => [Number(holder), n] as const).filter(([holder]) => w.persons[holder] !== undefined && holder !== me).sort((a, b) => b[1] - a[1])[0] ?? [];
+      if (sellerId === undefined) continue;
+      const shares = Math.max(1, Math.floor(held! / 20));
+      const pricePerShare = Math.floor(Math.min(balance(w, me) - stop + 1_000_00, 3_000_000_00) / shares);
+      if (pricePerShare > 0) applyCommand(w, { c: 'offerBuyPrivate', companyId: id, sellerId, shares, pricePerShare });
+      if (balance(w, me) <= stop) return;
+    }
+  };
+  const roundsOf = (w: World) => w.roundIds.filter((id) => w.rounds[id]!.status === 'open');
+  const undoAll = ({ w }: Scene) => {
+    for (const id in w.player!.offers) expect(applyCommand(w, { c: 'cancelOffer', offerId: Number(id) })).toEqual(OK);
+    for (const id of roundsOf(w)) applyCommand(w, { c: 'cancelSubscription', roundId: id });
+  };
+  /** What the other has had, in money and shares at what the player can tell. */
+  const had = ({ w, spouse }: Scene) => balance(w, spouse) + Math.round(middle(publicStakes(w, spouse, (id) => estimate(w, w.playerId!, w.companies[id]!, 'valuation'))));
+
+  it('offered for shares: it counts, and is taken back first, with a line for each', () => {
+    const s = scene();
+    const before = balance(s.w, s.me);
+    bidFor(s, 1);
+    const [cash, offers] = [balance(s.w, s.me), Object.keys(s.w.player!.offers).length];
+    expect(offers).toBeGreaterThan(2);
+    expect(cash).toBeLessThan(DUE / 2);
+    expect(separationTerms(s.w)).toMatchObject({ settlement: DUE, cash: DUE, shares: [] });
+    expect(separationTerms(s.w)!.released).toBeGreaterThan(DUE - cash);
+    expect(part(s.w)).toEqual(OK);
+    expect(had(s)).toBe(DUE);
+    const withdrawn = news(s.w, 'pendingCancelled');
+    expect(withdrawn.length).toBe(offers - Object.keys(s.w.player!.offers).length);
+    expect(withdrawn[0]).toMatchObject({ what: 'offer', reason: 'separation' });
+    sound(s.w);
+    // Whatever they call off afterwards, they are left with three quarters of it.
+    const all = balance(s.w, s.me) + playerEscrow(s.w);
+    undoAll(s);
+    expect(balance(s.w, s.me)).toBe(all);
+    expect(all + DUE).toBe(before);
+    sound(s.w);
+  });
+
+  it('no more of it is taken back than is needed', () => {
+    const s = scene();
+    bidFor(s, 0.5);
+    const offers = Object.keys(s.w.player!.offers).length;
+    expect(separationTerms(s.w)!.released).toBeUndefined();
+    expect(part(s.w)).toEqual(OK);
+    expect(Object.keys(s.w.player!.offers)).toHaveLength(offers);
+    expect(had(s)).toBe(DUE);
+  });
+
+  it('promised to a round: the same', () => {
+    const s = scene();
+    for (let i = 0; i < 700 && roundsOf(s.w).length === 0; i++) { advanceDay(s.w); s.w.persons[s.me]!.wed!.warmth = 60; }
+    const [roundId] = roundsOf(s.w);
+    const round = s.w.rounds[roundId!]!;
+    round.targetAmount = Math.max(round.targetAmount, 20 * GROWN);
+    const cash = balance(s.w, s.me);
+    s.w.persons[s.me]!.wed!.ownWorth = cash - GROWN;
+    expect(applyCommand(s.w, { c: 'subscribeRound', roundId: roundId!, amount: cash })).toEqual(OK);
+    expect(separationTerms(s.w)).toMatchObject({ grown: GROWN, settlement: DUE, cash: DUE, released: cash });
+    expect(part(s.w)).toEqual(OK);
+    expect(round.commitments[s.me]).toBeUndefined();
+    expect(news(s.w, 'pendingCancelled').at(-1)).toMatchObject({ what: 'subscription', reason: 'separation' });
+    expect(balance(s.w, s.me)).toBe(cash - DUE);
+    sound(s.w);
+  }, 60_000);
+
+  it('lent: it counts too, and comes back to somebody who has already given its part', () => {
+    const s = scene();
+    const friend = bring(s.w);
+    const card = { id: 1, defId: 'prestitoAmico', personId: friend, companyId: null, openedDay: s.w.day, deadlineDay: s.w.day + 14, cash: balance(s.w, s.me), theirM: 900_000_00 };
+    s.w.player!.lifeCards = { 1: card };
+    s.w.player!.lifeLast = { prestitoAmico: s.w.day };
+    const option = s.w.pack.lifeEvents.find(({ id }) => id === 'prestitoAmico')!.options.findIndex(({ always }) => always.some(({ k }) => k === 'loan'));
+    expect(applyCommand(s.w, { c: 'answerLife', cardId: 1, option })).toEqual(OK);
+    expect(Object.values(s.w.player!.lifeLoans)[0]!.sum).toBeGreaterThan(100_000_00);
+    expect(separationTerms(s.w)).toMatchObject({ grown: GROWN, settlement: DUE });
+    expect(part(s.w)).toEqual(OK);
+    expect(had(s)).toBe(DUE);
+    sound(s.w);
+  });
+
+  it('put in a company of their own, closed the day after: it counts for what it is worth, and no less than what is in its till', () => {
+    const s = scene();
+    const { id: sectorId } = foundingView(s.w, s.me)!.sectors[0]!;
+    const capital = balance(s.w, s.me) - 200_000_00;
+    expect(applyCommand(s.w, { c: 'foundCompany', sectorId, name: 'Bottega', capital, lead: null, poolPermille: 0, logo: null })).toMatchObject(OK);
+    const before = separationTerms(s.w)!;
+    // But for what it takes to found one.
+    expect(before.grown).toBeGreaterThan(0.9 * GROWN);
+    // The same if it is put in later.
+    const later = scene();
+    const founded = applyCommand(later.w, { c: 'foundCompany', sectorId, name: 'Bottega', capital: 200_000_00, lead: null, poolPermille: 0, logo: null });
+    const companyId = (founded as { companyId: Id }).companyId;
+    advanceDays(later.w, 3);
+    expect(applyCommand(later.w, { c: 'addOwnMoney', companyId, amount: balance(later.w, later.me) - 50_000_00 })).toMatchObject(OK);
+    expect(separationTerms(later.w)!.grown).toBeGreaterThan(0.9 * GROWN);
+    expect(part(later.w)).toEqual(OK);
+    expect(had(later)).toBeGreaterThan(0.85 * DUE);
+    sound(later.w);
+    expect(part(s.w)).toEqual(OK);
+    expect(had(s)).toBeGreaterThan(0.9 * DUE);
+    sound(s.w);
+  });
+
+  it('shares put up for sale go all the same, and are for sale no more', () => {
+    const s = scene();
+    const c = s.w.companyIds.map((id) => s.w.companies[id]!).find((one) => !one.listed && one.board !== null)!;
+    const [holder, held] = Object.entries(c.shares).map(([id, n]) => [Number(id), n] as const).sort((a, b) => b[1] - a[1])[0]!;
+    transferShares(s.w, c.id, holder, s.me, Math.floor(held / 2));
+    s.w.player!.everHeld[c.id] = s.w.day;
+    transfer(s.w, s.me, WORLD, balance(s.w, s.me), 'seed');
+    s.w.persons[s.me]!.wed!.ownWorth = 0;
+    const mine = c.shares[s.me]!;
+    expect(applyCommand(s.w, { c: 'listForSale', companyId: c.id, shares: mine, pricePerShare: 1_000_00 })).toEqual(OK);
+    const terms = separationTerms(s.w)!;
+    expect(terms.shares).toHaveLength(1);
+    expect(part(s.w)).toEqual(OK);
+    expect(c.shares[s.spouse]).toBe(terms.shares[0]!.shares);
+    expect(Object.values(s.w.player!.listings)).toEqual([]);
+  });
+
+  it('when it is the other who leaves it is the same', () => {
+    const s = scene();
+    Object.assign(s.w.persons[s.me]!.wed!, { warmth: 0, coldSince: addMonths(s.w.day, -13) });
+    let owed = 0;
+    // They leave on the first of a month: tomorrow, when nobody has answered yet.
+    while (new Date((s.w.day + 1) * 86_400_000).getUTCDate() !== 1) {
+      advanceDay(s.w);
+    }
+    bidFor(s, 1);
+    while (spouseOf(s.w, s.me) !== null) {
+      owed = separationTerms(s.w)!.settlement;
+      advanceDay(s.w);
+    }
+    expect(owed).toBeGreaterThan(DUE / 4);
+    expect(had(s)).toBeGreaterThan(0.97 * owed);
+    expect(news(s.w, 'parted')).toMatchObject([{ by: 'them' }]);
+  });
+
+  it('who the player has married, and their family in the world, are no strangers in a deal, for ever', () => {
+    const { w, me } = playing();
+    const [family] = Object.values(w.families).filter(({ memberIds }) => memberIds.length > 1 && !memberIds.includes(me));
+    const [loved, relative] = family!.memberIds.filter((id) => w.persons[id]?.deathDay === null) as [Id, Id];
+    expect([isInHand(w, loved), isInHand(w, relative)]).toEqual([false, false]);
+    beginWedding(w, me, loved, { ownWorth: 0, warmth: 50 });
+    expect([isInHand(w, loved), isInHand(w, relative)]).toEqual([true, true]);
+    endWedding(w, me, 'parted');
+    expect([isInHand(w, loved), isInHand(w, relative)]).toEqual([true, true]);
+  });
 });
 
 /** Somebody of the age of the player, whom they have just met. */

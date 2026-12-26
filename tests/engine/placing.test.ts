@@ -43,7 +43,7 @@ function scene({ good = 0.2, leads = true, part = 1, change = {} }: { good?: num
   w.talent.push(...rest);
   if (leads) appointCeo(w, c, me, 'retired');
   const spouse = bringKin(w, { firstName: 'Bruno', lastName: 'Costa', sex: 'm', birthDay: w.day - 16_000, familyId: null, traits: [] }).id;
-  beginWedding(w, me, spouse, { jointWorth: 0, warmth: 90 });
+  beginWedding(w, me, spouse, { ownWorth: 0, warmth: 90 });
   const son = bearChild(w, [me, spouse], w.day - Math.ceil(24 * YEAR));
   setExtra(w.persons[son]!, 'traits', []);
   setExtra(w.persons[son]!, 'abilities', Array(10).fill(0).map((_, i) => (i < 5 ? good : 0.6)));

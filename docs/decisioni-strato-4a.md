@@ -32,7 +32,7 @@ I numeri con l'asterisco (*) sono provvisori: possono cambiare dopo la taratura.
 - **Un matrimonio regge da solo.** Si raffredda se per anni hai troppo da fare. Prima di lasciarti l'altra persona te lo dice, e hai un anno di tempo*.
 - **Se vi separate, all'altra persona va un quarto di quello che hai in più rispetto al giorno delle nozze***, e mai più della metà di quello che hai. Prima denaro, poi quote: decidi tu quali per prime.
 - **Tutto è scritto prima di confermare.**
-- **Contano anche i soldi promessi e quelli prestati.** Metterli da parte la settimana prima non serve.
+- **Contano anche i soldi promessi in offerte e aumenti di capitale, e quelli prestati.** Metterli da parte la settimana prima non serve. Se quelli che hai in mano non bastano, prima tornano indietro quelli promessi, e solo dopo vanno le quote. Un prestito resta a chi l'ha avuto.
 
 ### I figli
 

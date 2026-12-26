@@ -399,6 +399,7 @@
 
 .family-days > div > section {
   flex: 1 1 320px;
+  max-width: 720px;
   min-width: 0;
   padding: 14px 18px 16px;
   background: var(--panel);

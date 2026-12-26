@@ -1883,10 +1883,12 @@ export const it = {
           'Il socio rifiuta la tua offerta per {company}: ti tornano {amount}. Di solito è perché il prezzo era troppo basso per lui, oppure perché è un fondatore e gli sarebbe rimasto meno del 10% dell’azienda.',
         company: 'La tua offerta per {company} non è più possibile: ti tornano {amount}.',
         outOfCash: 'Eri in rosso: la tua offerta per {company} è ritirata e ti tornano {amount}.',
+        separation: 'Con la separazione i soldi in mano non bastavano: la tua offerta per {company} è ritirata e ti tornano {amount}.',
       },
       subscription: {
         company: 'La tua sottoscrizione all’aumento di capitale di {company} è annullata: ti tornano {amount}.',
         outOfCash: 'Eri in rosso: la tua sottoscrizione in {company} è ritirata e ti tornano {amount}.',
+        separation: 'Con la separazione i soldi in mano non bastavano: la tua sottoscrizione in {company} è ritirata e ti tornano {amount}.',
       },
       listing: {
         company: 'La messa in vendita di {shares} di {company} non è più possibile ed è annullata.',

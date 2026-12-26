@@ -472,7 +472,7 @@ export function addFamily(w: World): { spouse: Id; former: Id; daughter: Id; son
   const spouse = bring('Bruno', 'Costa', 'm', 41, { look: bornLook(1, 2, 3), traits: ['leale'] });
   beginWedding(w, me.id, former);
   endWedding(w, me.id, 'parted');
-  beginWedding(w, me.id, spouse, { jointWorth: 90_000_00, warmth: 62 });
+  beginWedding(w, me.id, spouse, { ownWorth: 90_000_00, warmth: 62 });
   const child = (firstName: string, sex: 'm' | 'f', age: number, other: Id) => {
     const id = bring(firstName, me.lastName, sex, age, { familyId: me.familyId, gifts: [0.5, 0.55, 0.45, 0.5, 0.6], traits: ['prudente'], kin: { parents: [me.id, other], partners: [], children: [] } });
     for (const parent of [me.id, other]) setExtra(w.persons[parent]!, 'kin', { ...kinOf(w, parent), children: [...kinOf(w, parent).children, id] });

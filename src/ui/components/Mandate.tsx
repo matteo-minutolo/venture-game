@@ -47,8 +47,9 @@ const onTheTable = (view: CompanyView, power: Power): Pick<AgendaView, 'motionId
 ];
 
 /** Why something cannot be done now, in words; null if it can. */
-export function whyNot(view: CompanyView, power: Power): string | null {
+export function whyNot(view: CompanyView, power: Power, hireMonths?: number): string | null {
   const block = view.mandate?.[power] ?? null;
+  if (block === 'hireMonths' && hireMonths !== undefined) return fill(t.team.needsMonths, { time: fmtMonths(hireMonths) });
   if (power === 'listing' && block === 'notReady' && view.row?.listed === true) return t.alreadyListed;
   // What it waits for is their own vote.
   const isToVote = view.openMotions.some(({ kind, status, waitsForMeeting, myVote }) => kind === 'capitalIncrease' && status === 'open' && !waitsForMeeting && myVote === null);
@@ -196,10 +197,12 @@ interface Props {
   row: CompanyRow;
   /** False in a game begun before teams, where the course changes nothing: nothing is then said of it. */
   teamCounts: boolean;
+  /** Months of expenses it must have in cash to hire; not known until the rules are. */
+  hireMonths: number | undefined;
 }
 
 /** `commands`: those that are theirs, for their post. */
-function Desk({ view, row, title, lead, commands, children }: Omit<Props, 'teamCounts'> & {
+function Desk({ view, row, title, lead, commands, children }: Omit<Props, 'teamCounts' | 'hireMonths'> & {
   title: string;
   lead: string;
   commands: Command[];
@@ -235,13 +238,13 @@ function Desk({ view, row, title, lead, commands, children }: Omit<Props, 'teamC
   );
 }
 
-function LeaderDesk({ view, row, teamCounts }: Props) {
+function LeaderDesk({ view, row, teamCounts, hireMonths }: Props) {
   const board = view.governance?.board ?? null;
   const lead = board === null ? t.leadAlone : board.seats.length > 0 ? t.leadWithBoard : t.leadEmptyBoard;
   return (
     <Desk view={view} row={row} title={t.title} lead={lead} commands={COMMANDS.filter((power) => teamCounts || power !== 'course')}>
       {(say) => (
-        <Team view={view} row={row} hireBlock={whyNot(view, 'hire')} dismissBlock={whyNot(view, 'dismiss')} onDone={say}>
+        <Team view={view} row={row} hireBlock={whyNot(view, 'hire', hireMonths)} dismissBlock={whyNot(view, 'dismiss')} onDone={say}>
           <Alone view={view} companyId={row.id} what="hiring" />
         </Team>
       )}

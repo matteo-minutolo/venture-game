@@ -631,6 +631,8 @@ export interface RulesView {
   fameGetsHarder: boolean;
   /** Sales a young company makes more in a year for being led by somebody of 1 to 5 stars of fame, against one star. */
   fameSalesY: number[];
+  /** Months of expenses a company must have in its cash to hire an executive. */
+  hireMonths: number;
 }
 
 /** `TradingBlock` as the interface has it. */

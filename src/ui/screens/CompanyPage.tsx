@@ -283,7 +283,7 @@ function LiveCompany({ row, view }: { row: CompanyRow; view: CompanyView }) {
           {showsCompany && <Profile id={row.id} />}
           {showsLead && (
             <>
-              {works && <Mandate view={view} row={row} teamCounts={rules?.teamCounts ?? true} />}
+              {works && <Mandate view={view} row={row} teamCounts={rules?.teamCounts ?? true} hireMonths={rules?.hireMonths} />}
               {board !== null && <ChairDesk view={view} row={row} board={board} />}
               <OpenMotions title={it.chair.waiting} testId="waiting-motions" motions={canWait} />
               {view.inside !== null && <InsidePicture picture={view.inside} />}

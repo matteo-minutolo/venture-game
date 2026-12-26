@@ -193,6 +193,11 @@ describe('the team', () => {
     clean();
   });
 
+  test('to hire it takes the months of expenses that the rules of the game say', async () => {
+    await page({ ...LED, mandate: { ...free, hire: 'hireMonths' } }, [], { rules: { ...RULES, hireMonths: 7 } });
+    expect(screen.getByTestId('mandate').textContent).toContain('Per assumere servono in cassa soldi per 7 mesi di spese, e ora bastano per meno.');
+  });
+
   test('says when nobody would come, and why nobody can be hired', async () => {
     const { asked } = await page(LED);
     press('Scegli chi assumere: Prodotto');
@@ -303,7 +308,7 @@ describe('what they ask for', () => {
   });
 
   test('capital already being voted on: it says where to vote', async () => {
-    const vote = { ...ITEM_FOR_CHAIR, kind: 'capitalIncrease' as const, body: 'assembly' as const, status: 'open' as const };
+    const vote = { ...ITEM_FOR_CHAIR, kind: 'capitalIncrease' as const, body: 'assembly' as const, status: 'open' as const, waitsForMeeting: false };
     await page({ ...LED, mandate: { ...LED.mandate!, round: 'pending' }, openMotions: [vote] });
     expect(button('Chiedi capitale').closest('li')!.textContent).toContain('lo trovi in questa pagina');
   });

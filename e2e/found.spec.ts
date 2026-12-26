@@ -198,7 +198,7 @@ for (const [file, isPoor] of [
       await expect(page.getByTestId('found-company')).toContainText('Con i soldi che hai non puoi ancora fondare un’azienda');
     } else {
       await beginCompany(page, 'Carriera', 'Verde Oro');
-      await finishCompany(page, 'Verde Oro', { euros: 30_000 });
+      await finishCompany(page, 'Verde Oro', { euros: 60_000 });
       const day = await page.getByTestId('date').textContent();
       await runTill(page, async () => (await page.getByTestId('date').textContent()) !== day, '1');
     }

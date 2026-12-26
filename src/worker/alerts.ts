@@ -7,6 +7,7 @@ import { focusOf, pausesForOffers } from '../engine/roles';
 import type { Id, Round, World } from '../engine/types';
 import { companyOf } from '../engine/util';
 import { REMINDER_DAYS, roundsAwaiting, setbacksAwaiting } from '../engine/views';
+import type { CourseEnd } from '../engine/viewTypes';
 import type { AnswerAlert, OfferAlert, PostAlert, PurchaseAlert, RoundAlert, SeatAlert, SetbackAlert, TickNotice } from './protocol';
 
 
@@ -74,6 +75,7 @@ interface Work {
   answers: AnswerAlert[];
   companies: CompanyAlert[];
   purchases: PurchaseAlert[];
+  courses: CourseEnd[];
   /** See `focusOfPlayer`. */
   focus: number;
 }
@@ -83,7 +85,7 @@ interface Work {
  * left by choice, which is no news to them.
  */
 export function workToday(w: World): Work {
-  const work: Work = { offers: [], setbacks: [], posts: [], answers: [], companies: [], purchases: [], focus: focusOfPlayer(w) };
+  const work: Work = { offers: [], setbacks: [], posts: [], answers: [], companies: [], purchases: [], courses: [], focus: focusOfPlayer(w) };
   const { player, day } = w;
   if (!player) return work;
   for (const { id, companyId, kind, area, openedDay } of Object.values(player.jobOffers)) {
@@ -94,6 +96,8 @@ export function workToday(w: World): Work {
   }
   for (let i = w.news.length - 1; i >= 0 && w.news[i]!.day === day; i--) {
     const { kind, companyId, data } = w.news[i]!;
+    // One they have left is no news to them.
+    if (kind === 'courseEnded' && data.outcome === 'finished') work.courses.unshift({ ...data } as unknown as CourseEnd);
     if (companyId === null) continue;
     const company = { companyId, companyName: nameOf(w, companyId) };
     const post = { ...company, post: data.kind as PostAlert['post'], area: (data.area ?? null) as PostAlert['area'] };
@@ -121,7 +125,7 @@ export function workToday(w: World): Work {
 
 /** The overload is told once, on the day they come to have too much to do, and not each time it gets worse. */
 function workNotices(
-  w: World, { offers, setbacks, posts, answers, companies, purchases, focus }: Work, focusBefore: number,
+  w: World, { offers, setbacks, posts, answers, companies, purchases, courses, focus }: Work, focusBefore: number,
 ): TickNotice[] {
   const notices: TickNotice[] = [];
   if (offers.length > 0) notices.push({ kind: 'jobOffer', offers, stops: pausesForOffers(w) });
@@ -130,6 +134,7 @@ function workNotices(
   if (answers.length > 0) notices.push({ kind: 'applicationAnswered', answers });
   if (companies.length > 0) notices.push({ kind: 'shortOfCash', companies });
   if (purchases.length > 0) notices.push({ kind: 'purchaseEnded', purchases });
+  for (const course of courses) notices.push({ kind: 'courseEnded', course });
   if (focusBefore === 1 && focus < 1) notices.push({ kind: 'overload', focus });
   return notices;
 }
@@ -144,7 +149,7 @@ export function workAfterCommand(w: World, before: Work): TickNotice[] {
   return workNotices(w, {
     offers: fresh(now.offers, before.offers), setbacks: fresh(now.setbacks, before.setbacks), posts: fresh(now.posts, before.posts),
     answers: fresh(now.answers, before.answers), companies: fresh(now.companies, before.companies),
-    purchases: fresh(now.purchases, before.purchases), focus: now.focus,
+    purchases: fresh(now.purchases, before.purchases), courses: fresh(now.courses, before.courses), focus: now.focus,
   }, before.focus);
 }
 

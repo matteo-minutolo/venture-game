@@ -58,7 +58,7 @@ export function Wedding({ courtship: { person, wedding: { cost, answer, block },
         <ProposalButton
           label={hasProposed ? w.accept : fill(w.ask, { name })} className="primary" disabled={block !== null || answer !== 'yes'} onDone={say}
           proposal={{
-            title: w.title, text: fill(w.text, { name: nameOf(person) }), note: w.note, facts: [{ label: w.cost, value: fmtExactMoney(cost) }], command: { c: 'marry', cost },
+            title: w.title, text: fill(w.text, { name: nameOf(person) }), note: fill(w.note, { name }), facts: [{ label: w.cost, value: fmtExactMoney(cost) }], command: { c: 'marry', cost },
             quiet: true, refusals: { notYet: w.refused }, done: fill(w.done, { name }),
           }}
         />
@@ -82,10 +82,10 @@ function PartDialog({ spouse: { person, separation }, onCancel, onDone }: { spou
       title={fill(p.title, { name })} text={fill(p.text, { name: nameOf(person) })} note={fill(p.note, { name })} action={p.open}
       facts={[
         { label: p.grown, value: fmtMoney(separation.grown) }, { label: fill(p.settlement, { name }), value: fmtMoney(separation.settlement) },
-        ...(separation.settlement > 0 ? [{ label: p.cash, value: fmtMoney(separation.cash) }] : []), ...(inShares > 0 ? [{ label: p.shares, value: fmtMoney(inShares) }] : []),
+        ...(separation.settlement > 0 ? [{ label: p.cash, value: fmtMoney(separation.cash) }] : []), ...(separation.released !== undefined ? [{ label: p.released, value: fmtMoney(separation.released) }] : []), ...(inShares > 0 ? [{ label: p.shares, value: fmtMoney(inShares) }] : []),
       ]}
       act={async () => {
-        const refusal = await run({ c: 'separate', settlement: separation.settlement, shares: order }, { quiet: true });
+        const refusal = await run({ c: 'separate', settlement: separation.settlement, cash: separation.cash, shares: order }, { quiet: true });
         return refusal && it.errors[refusal];
       }}
       onCancel={onCancel} onDone={() => onDone(fill(p.done, { name }))}

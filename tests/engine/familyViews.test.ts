@@ -29,7 +29,7 @@ const born = (w: World, firstName: string, sex: 'm' | 'f', years: number, parent
 function family(seed = 771): Family {
   const w = withPlayer('large', { world: smallWorld(seed, 0.03) }), me = w.playerId!;
   const spouse = person(w, 'Elio', 'm', 41, [], 'Neri');
-  beginWedding(w, me, spouse, { jointWorth: 0, warmth: 60 });
+  beginWedding(w, me, spouse, { ownWorth: 0, warmth: 60 });
   const [mother, father] = kinOf(w, me).parents as [Id, Id];
   const girl = born(w, 'Nina', 'f', 11, [me, spouse]), boy = born(w, 'Leo', 'm', 16, [me, spouse]);
   return { w, me, spouse, girl, boy, mother, father };

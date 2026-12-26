@@ -142,14 +142,16 @@ describe('the home', () => {
 
   test('says what a separation takes before it is done, and lets the shares be put in order', async () => {
     const share = (companyId: number, companyName: string) => ({ companyId, companyName, shares: 10, value: 20_000_00 });
-    FakeWorker.answers.family = { ...quiet(FAMILY), spouse: { ...FAMILY.spouse!, separation: { ...FAMILY.spouse!.separation, shares: [share(20, 'Alfa'), share(21, 'Beta')] } } };
+    FakeWorker.answers.family = { ...quiet(FAMILY), spouse: { ...FAMILY.spouse!, separation: { ...FAMILY.spouse!.separation, released: 15_000_00, shares: [share(20, 'Alfa'), share(21, 'Beta')] } } };
     const w = await play();
     await click(button('Separarsi'));
     const dialog = within(screen.getByRole('dialog'));
     expect(screen.getByRole('dialog').textContent).toMatch(/In denaro€\s60\.000/);
+    // Money that was promised to others comes back first: said before, too.
+    expect(screen.getByRole('dialog').textContent).toMatch(/Ripresi prima da offerte e aumenti di capitale€\s15\.000/);
     await click(dialog.getByRole('button', { name: 'Dai per prime le quote di Beta' }));
     await click(dialog.getByRole('button', { name: 'Separarsi' }));
-    expect(commands(w)).toEqual<Command[]>([{ c: 'separate', settlement: 100_000_00, shares: [21, 20] }]);
+    expect(commands(w)).toEqual<Command[]>([{ c: 'separate', settlement: 100_000_00, cash: 60_000_00, shares: [21, 20] }]);
   });
 
   test('of who has asked to marry, one says yes; and one may stop', async () => {

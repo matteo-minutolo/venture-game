@@ -173,7 +173,7 @@ export function endWedding(w: World, id: Id, how: 'parted' | 'died'): void {
 }
 
 /** The two are married from today: each has the other, and says so for ever; `mine` only of the player's. */
-export function beginWedding(w: World, a: Id, b: Id, mine: Pick<Wedding, 'jointWorth' | 'theirWorth' | 'warmth' | 'lately'> = {}): void {
+export function beginWedding(w: World, a: Id, b: Id, mine: Pick<Wedding, 'ownWorth' | 'warmth' | 'lately'> = {}): void {
   for (const [id, to] of [[a, b], [b, a]] as const) {
     const person = w.persons[id]!;
     const { parents, partners, children, former = [] } = kinOf(w, id);
@@ -267,7 +267,7 @@ export function checkFamily(w: World, report: (problem: string) => void): void {
       if (!kinOf(w, id).partners.includes(wed.to)) report(`person ${id} is married to ${wed.to}, who is not among their partners`);
       if (isMinor(w, id)) report(`person ${id} is married and not of age`);
       if (id < wed.to && isCloseKin(w, id, wed.to)) report(`persons ${id} and ${wed.to} are married, and close relatives`);
-      if (id !== playerId && (wed.warmth !== undefined || wed.jointWorth !== undefined || wed.theirWorth !== undefined || wed.lately !== undefined || wed.coldSince !== undefined)) report(`person ${id} keeps of their marriage what only the player does`);
+      if (id !== playerId && (wed.warmth !== undefined || wed.ownWorth !== undefined || wed.lately !== undefined || wed.coldSince !== undefined)) report(`person ${id} keeps of their marriage what only the player does`);
     }
     if (upbringing !== undefined) {
       if (!isMinor(w, id) && upbringing.studies === undefined && upbringing.asks === undefined) report(`person ${id} is brought up at an age that is not for it`);

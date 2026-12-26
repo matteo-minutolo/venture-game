@@ -434,11 +434,10 @@ function kinDamage(what: string, person: Record<string, unknown>, w: World, prob
   if (gifts !== undefined && !areParts(gifts, ABILITIES.length)) problems.push(`${what}.gifts: not ${ABILITIES.length} parts of 1`);
   if (adopted !== undefined && adopted !== true) problems.push(`${what}.adopted: not true`);
   if (wed !== undefined) {
-    const { to, day, jointWorth, theirWorth, warmth, lately, coldSince } = isRecord(wed) ? wed : {};
+    const { to, day, ownWorth, warmth, lately, coldSince } = isRecord(wed) ? wed : {};
     if (!Number.isSafeInteger(to) || to === person.id) problems.push(`${what}.wed.to: not somebody else`);
     if (!isPastDay(day, w.day)) problems.push(`${what}.wed.day: not a day up to today`);
-    if (jointWorth !== undefined && !Number.isSafeInteger(jointWorth)) problems.push(`${what}.wed.jointWorth: not a sum of money`);
-    if (theirWorth !== undefined && !Number.isSafeInteger(theirWorth)) problems.push(`${what}.wed.theirWorth: not a sum of money`);
+    if (ownWorth !== undefined && !Number.isSafeInteger(ownWorth)) problems.push(`${what}.wed.ownWorth: not a sum of money`);
     if (warmth !== undefined && !isWarmth(warmth)) problems.push(`${what}.wed.warmth: not from 0 to 100`);
     if (lately !== undefined && !areLately(lately, w)) problems.push(`${what}.wed.lately: not the days of a month`);
     if (coldSince !== undefined && !isPastDay(coldSince, w.day)) problems.push(`${what}.wed.coldSince: not a day up to today`);

@@ -125,10 +125,8 @@ export interface Person {
 export interface Wedding {
   to: Id;
   day: Day;
-  /** What the two were worth that day together, for all the player could tell: what grows from there is what a separation divides. */
-  jointWorth?: Cents;
-  /** The part of it that was of the other: what they grow by themselves is theirs already. */
-  theirWorth?: Cents;
+  /** What the player was worth that day, for all they could tell, promised and lent money too: a quarter of what they have grown by from there is what a separation gives away. */
+  ownWorth?: Cents;
   /** 0..100, hidden: how close they are. */
   warmth?: number;
   /** The days, of this month and no older, on which the player has done something for the two of them. */
@@ -1354,8 +1352,8 @@ export type MarriageCommand =
   | { c: 'endCourtship' }
   /** Asks who they court, or says yes to who has asked. */
   | { c: 'marry'; cost: Cents }
-  /** `shares`: of which companies, first to last, the shares go to the other if the cash is not enough. */
-  | { c: 'separate'; settlement: Cents; shares: Id[] };
+  /** `shares`: of which companies, first to last, the shares go to the other if the cash is not enough. `cash`: how much of it they were told goes in cash. */
+  | { c: 'separate'; settlement: Cents; cash?: Cents; shares: Id[] };
 
 /** About the children of the player (answered by children.ts). */
 export type ChildCommand =

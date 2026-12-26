@@ -65,7 +65,7 @@ function couple(opts: { world?: World; fertile?: boolean; sex?: 'm' | 'f'; age?:
   const w = withPlayer('medium', { world: opts.world ?? smallWorld(771, 0.02) });
   if (opts.fertile !== false) w.pack.params.children.chance = [[18, 1], [44, 1], [45, 0]];
   const spouse = bringKin(w, { firstName: 'Bruno', lastName: 'Costa', sex: opts.sex ?? 'm', birthDay: w.day - Math.ceil((opts.age ?? 36) * YEAR), familyId: null, look: bornLook(1, 2, 3), traits: ['leale', 'creativo'] }).id;
-  beginWedding(w, w.playerId!, spouse, { jointWorth: 0, warmth: 90 });
+  beginWedding(w, w.playerId!, spouse, { ownWorth: 0, warmth: 90 });
   return { w, me: w.playerId!, spouse };
 }
 
@@ -341,7 +341,7 @@ describe('who may have a child, and when', () => {
       const me = w.playerId!;
       if (rich) w.persons[me]!.repIndustry = 0.9;
       const spouse = bringKin(w, { firstName: 'Bruno', lastName: 'Costa', sex: 'm', birthDay: w.day - 14_000, familyId: null }).id;
-      beginWedding(w, me, spouse, { jointWorth: 0, warmth: 90 });
+      beginWedding(w, me, spouse, { ownWorth: 0, warmth: 90 });
       const start = w.day;
       let born = 0;
       const n = 1_500;
@@ -575,7 +575,7 @@ describe('a family is nobody else\'s business', () => {
       w.pack.params.children.chance = [[18, 1], [44, 1], [45, 0]];
       // What living costs is the only thing that tells the two apart.
       w.pack.params.children.livingM = [0, 0, 0];
-      if (hasFamily) beginWedding(w, w.playerId!, bringKin(w, { firstName: 'Bruno', lastName: 'Costa', sex: 'm', birthDay: w.day - 14_000, familyId: null }).id, { jointWorth: 0, warmth: 90 });
+      if (hasFamily) beginWedding(w, w.playerId!, bringKin(w, { firstName: 'Bruno', lastName: 'Costa', sex: 'm', birthDay: w.day - 14_000, familyId: null }).id, { ownWorth: 0, warmth: 90 });
       for (let day = 0; day < 850; day++) {
         if (hasFamily && w.player!.wantsChild === undefined) applyCommand(w, { c: 'tryForChild', on: true });
         advanceDay(w);

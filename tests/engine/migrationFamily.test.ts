@@ -168,7 +168,7 @@ describe('what a save may hold of a family', () => {
     ['a marriage with a child of theirs', (w) => { me(w).wed.to = son; of(w, son).wed = { to: w.playerId, day: me(w).wed.day }; }, 'close relatives'],
     ['a warmth of more than all', (w) => (me(w).wed.warmth = 101), 'wed.warmth'],
     ['a warmth that somebody else keeps', (w) => (of(w, spouse).wed.warmth = 5), 'only the player'],
-    ['half a cent of worth', (w) => (me(w).wed.jointWorth = 0.5), 'wed.jointWorth'],
+    ['half a cent of worth', (w) => (me(w).wed.ownWorth = 0.5), 'wed.ownWorth'],
     ['evenings that are no days', (w) => (me(w).wed.lately = ['x']), 'wed.lately'],
     ['a cold that comes tomorrow', (w) => (me(w).wed.coldSince = w.day + 1), 'wed.coldSince'],
     ['former partners who never were', (w) => (me(w).kin.former = [daughter]), 'kin.former'],

@@ -46,7 +46,7 @@ function clan() {
   beginWedding(w, me, former);
   const first = born(w, 36, [me, former]);
   endWedding(w, me, 'parted');
-  beginWedding(w, me, spouse, { jointWorth: 0, warmth: 50 });
+  beginWedding(w, me, spouse, { ownWorth: 0, warmth: 50 });
   const second = born(w, 30, [me, spouse], 'm');
   const sonInLaw = born(w, 38, [], 'm'), daughterInLaw = born(w, 29);
   beginWedding(w, first, sonInLaw);
@@ -234,7 +234,7 @@ describe('the world does not move', () => {
       const w = withPlayer('medium', { world: smallWorld(772, 0.03) });
       const idle = Object.values(w.persons).find((p) => p.id !== w.playerId && p.kin === undefined && w.roles[p.id] === undefined && w.holdings[p.id] === undefined
         && w.investorProfiles[p.id] === undefined && !w.talent.includes(p.id))!.id;
-      if (isWed) beginWedding(w, w.playerId!, idle, { jointWorth: 0, warmth: 60 });
+      if (isWed) beginWedding(w, w.playerId!, idle, { ownWorth: 0, warmth: 60 });
       const died: Id[] = [];
       for (let i = 0; i < 366; i++) {
         const before = Object.keys(w.persons);

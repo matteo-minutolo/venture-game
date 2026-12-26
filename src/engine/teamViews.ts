@@ -92,6 +92,7 @@ export function governanceView(w: World, obs: Id, c: Company): GovernanceView {
   const isMine = (seat: Seat) => seat.personId === obs || seat.holderId === obs;
   const seatOf = (seat: Seat): SeatView => {
     const { personId, holderId } = seat;
+    const person = w.persons[personId];
     const sitsForSomebody = holderId !== null && holderId !== personId;
     return {
       person: personRef(w, personId),
@@ -101,7 +102,7 @@ export function governanceView(w: World, obs: Id, c: Company): GovernanceView {
       isChair: c.board?.chairId === personId,
       isMe: personId === obs,
       mine: isMine(seat),
-      sinceIso: isoFromDay(seat.sinceDay),
+      sinceIso: person === undefined ? isoFromDay(seat.sinceDay) : isoFor(w, person, seat.sinceDay),
     };
   };
   const { board } = c;

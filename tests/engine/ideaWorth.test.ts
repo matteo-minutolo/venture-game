@@ -376,15 +376,21 @@ describe('the first money of others', () => {
   });
 
   it('sells no more of the company than the most there may be, whatever the idea', () => {
-    for (const quality of [FAIR, GOOD, GREAT]) {
-      for (const x of over(quality)) if (x !== null) expect(x.target / (x.target + x.before)).toBeLessThanOrEqual(idea(game()).rounds.partMost);
+    const { partMost } = idea(game()).rounds;
+    for (const [star, quality] of [[2, FAIR], [3, GOOD], [4, GREAT]] as const) {
+      for (const x of over(quality)) if (x !== null) {
+        expect(x.partMost).toBe(partMost[star]);
+        expect(x.target / (x.target + x.before)).toBeLessThanOrEqual(partMost[star]!);
+      }
     }
   });
 
   it('counts the company for the same however much is asked for, so that less money takes less of it', () => {
     const w = game();
+    idea(w).rounds.chance = [1, 1, 1, 1, 1];
     const c = founded(w, GREAT);
-    const { months, partMost } = idea(w).rounds;
+    const { months, partMost: parts } = idea(w).rounds;
+    const partMost = parts[4]!;
     const need = 12_000_00 * months[4]!;
     const [all, third, little] = [need, need / 3, 20_000_00].map((wanted) => firstMoney(w, c, wanted, 1_000_000_00)!);
     expect([third!.before, little!.before]).toEqual([all!.before, all!.before]);
@@ -396,6 +402,7 @@ describe('the first money of others', () => {
 
   it('never sells shares below what a buyer would pay the founder for theirs', () => {
     const w = game();
+    idea(w).rounds.chance = [1, 1, 1, 1, 1];
     const c = founded(w, GREAT, 2_000_00, { costsM: 2_000_00 });
     const x = firstMoney(w, c, 20_000_00, 1_000_000_00)!;
     expect(x.before).toBeGreaterThanOrEqual(worth(w, c));

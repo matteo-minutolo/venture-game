@@ -188,10 +188,13 @@ const besides = (act: (tell: Tell) => (w: World, me: Id, week: number) => void, 
 /** Never answers, and asks nothing of anybody. */
 export const hermit: FounderRule = hearing(working);
 
-/** Answers with sense, sees now and then those who think well of them, takes a teacher if there is one, and makes peace. */
+/**
+ * Answers with sense, sees now and then those who think well of them, takes a teacher if there is one, and makes peace. Not in the first weeks, when they are
+ * looking for work: an evening with somebody takes a little attention for a month, and who has already found one post loses the second for it, which nobody tells them.
+ */
 export const sensible: FounderRule = besides((tell) => (w, me, week) => {
   answerLife(w, me, sensibly, tell);
-  if (week % 13 !== 0) return;
+  if (week % 13 !== 12) return;
   spendTime(w, me, known(w, me).map(({ person }) => person.id), tell, 1);
   findTeacher(w, me, tell);
   makePeace(w, me, tell);

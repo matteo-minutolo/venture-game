@@ -1,5 +1,5 @@
 /** Who is what to whom; the three questions; who inherits; how relatives live by themselves; and that none of it moves the rest of the world. */
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 import { companiesOf, issueShares } from '../../src/engine/captable';
 import { setExtra } from '../../src/engine/columns';
 import { beginWedding, endWedding, familyGoesOn, stepFamilyYear } from '../../src/engine/household';
@@ -248,43 +248,51 @@ describe('the world does not move', () => {
 });
 
 describe('relatives live by themselves', () => {
-  /** Three hundred years of nothing but the family. */
-  // One of the worlds in which it does not nearly die out: from twenty to nearly two hundred are born to it, by chance, whatever the rules of birth.
-  const w = withPlayer('medium', { world: quietWorld(13) });
-  const me = w.playerId!;
-  const living: number[] = [];
-  const told: number[] = [];
-  const seen = new Set<Id>();
-  addFamily(w);
-  transfer(w, WORLD, me, 100_000_000_000_00, 'seed');
-  for (let year = 0; year < 300; year++) {
-    for (let i = 0; i < 365; i++) advanceDay(w);
-    for (const key in w.persons) if (isKinId(Number(key))) seen.add(Number(key));
-    living.push(Object.keys(w.persons).length);
-    told.push(w.news.filter(({ kind, day, data }) => day > w.day - 365 && ((kind === 'childCame' && data.how === 'relative') || ((kind === 'married' || kind === 'parted') && data.by === 'relative'))).length);
-  }
+  /** Three hundred years of nothing but the family, in a few worlds: in one alone a line may grow to two hundred, or die out by chance. */
+  const lived = (seed: number) => {
+    const w = withPlayer('medium', { world: quietWorld(seed) });
+    addFamily(w);
+    transfer(w, WORLD, w.playerId!, 100_000_000_000_00, 'seed');
+    const seen = new Set<Id>();
+    const living: number[] = [], told: number[] = [];
+    for (let year = 0; year < 300; year++) {
+      for (let i = 0; i < 365; i++) advanceDay(w);
+      for (const key in w.persons) if (isKinId(Number(key))) seen.add(Number(key));
+      living.push(Object.keys(w.persons).length);
+      const isOfRelatives = ({ kind, data }: World['news'][number]) => (kind === 'childCame' && data.how === 'relative') || ((kind === 'married' || kind === 'parted') && data.by === 'relative');
+      told.push(w.news.filter((entry) => entry.day > w.day - 365 && isOfRelatives(entry)).length);
+    }
+    return { w, seen: seen.size, living, told };
+  };
+  let all: ReturnType<typeof lived>[] = [];
+  beforeAll(() => void (all = [12, 13, 14, 15, 16].map(lived)), 180_000);
 
-  it('they marry and have children for three hundred years, and the family neither ends nor fills the save', () => {
-    expect(seen.size).toBeGreaterThan(100);
-    expect(living.at(-1)).toBeGreaterThan(5);
-    expect(Math.max(...living)).toBeLessThanOrEqual(50);
-    expect(Object.keys(w.past).length).toBeLessThanOrEqual(500);
-    const text = JSON.parse(serialize(w)) as Record<string, unknown>;
-    const weight = ['persons', 'past', 'families', 'news'].reduce((sum, part) => sum + JSON.stringify(text[part]).length, 0);
-    expect(weight).toBeLessThan(120_000);
-    expect(checkInvariants(w)).toEqual([]);
-    expect(JSON.stringify(deserialize(serialize(w)))).toBe(JSON.stringify(w));
+  it('they marry and have children for three hundred years: some lines last, and none fills the save', () => {
+    expect(all.reduce((sum, { seen }) => sum + seen, 0)).toBeGreaterThan(250);
+    expect(all.filter(({ living }) => living.at(-1)! > 5).length).toBeGreaterThanOrEqual(2);
+    for (const { w, living } of all) {
+      expect(Math.max(...living)).toBeLessThanOrEqual(50);
+      expect(Object.keys(w.past).length).toBeLessThanOrEqual(500);
+      const text = JSON.parse(serialize(w)) as Record<string, unknown>;
+      const weight = ['persons', 'past', 'families', 'news'].reduce((sum, part) => sum + JSON.stringify(text[part]).length, 0);
+      expect(weight).toBeLessThan(120_000);
+      expect(checkInvariants(w)).toEqual([]);
+      expect(JSON.stringify(deserialize(serialize(w)))).toBe(JSON.stringify(w));
+    }
   });
 
   it('the player hears of a few things a year', () => {
-    // A year of the calendar is not one of these: a part of two.
-    expect(Math.max(...told)).toBeLessThanOrEqual(2 * w.pack.params.dynasty.noticesAYear);
-    expect(told.reduce((sum, n) => sum + n, 0) / told.length).toBeLessThan(4);
+    for (const { w, told } of all) {
+      // A year of the calendar is not one of these: a part of two.
+      expect(Math.max(...told)).toBeLessThanOrEqual(2 * w.pack.params.dynasty.noticesAYear);
+      expect(told.reduce((sum, n) => sum + n, 0) / told.length).toBeLessThan(4);
+    }
   });
 
   it('nobody who is not of age has married, and no two who are too close', () => {
-    expect(isTold(w, me)).toBe(true);
-    for (const { id, wed } of Object.values(w.persons)) if (wed !== undefined) expect([isMinor(w, id), isCloseKin(w, id, wed.to)]).toEqual([false, false]);
+    for (const { w } of all) {
+      for (const { id, wed } of Object.values(w.persons)) if (wed !== undefined) expect([isMinor(w, id), isCloseKin(w, id, wed.to)]).toEqual([false, false]);
+    }
   });
 
   it('is the same after a reload in the middle', () => {

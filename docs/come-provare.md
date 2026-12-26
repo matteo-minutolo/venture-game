@@ -12,7 +12,7 @@ Con più soldi e scelte sensate se ne salvano circa quattro su dieci; a chi è g
 
 Ora puoi **conoscere qualcuno, sposarti, avere dei figli o adottarli, e vederli crescere**. Trovi tutto in *Famiglia*, nel menu.
 
-I numeri con l'asterisco (*) sono provvisori: possono cambiare dopo la taratura.
+I numeri con l'asterisco (*) sono quelli scelti con la taratura: possono cambiare ancora nelle prossime consegne.
 
 ### 1. Conosci qualcuno
 

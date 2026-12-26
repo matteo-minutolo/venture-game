@@ -5,7 +5,7 @@
 Qui trovi che cosa è bene sapere prima di provare, le scelte fatte al posto tuo e i difetti rimasti. Ogni scelta si può cambiare: basta chiederlo.
 Che cosa provare è in `docs/come-provare.md`.
 
-I numeri con l'asterisco (*) sono provvisori: possono cambiare dopo la taratura.
+I numeri con l'asterisco (*) sono quelli scelti con la taratura: possono cambiare ancora nelle prossime consegne.
 
 ## Quello che hai deciso tu
 
@@ -102,12 +102,12 @@ I numeri con l'asterisco (*) sono provvisori: possono cambiare dopo la taratura.
 - **Un figlio messo troppo presto alla guida** impara di più e vende meno di chi avresti trovato tu, in almeno 40 prove su 50.
 - **Ricaricare la partita non cambia niente**: né chi incontri, né chi nasce, né chi si ammala.
 
-- **Chi vuole tre figli li ha**, in tutte e 20 le partite provate. In 7 almeno uno è arrivato con l'adozione.
+- **Chi vuole tre figli li ha**, in tutte e 80 le partite provate. A volte uno arriva con l'adozione, quando gli anni sono passati.
 - **Ci si sposa dopo nove mesi** se vi vedete due volte al mese, più tardi se vi vedete meno.
 - **Una famiglia costa, ma non rovina.** Con un lavoro e tre figli, dopo vent'anni hai un quinto in meno di chi è rimasto solo. Prima della taratura 2 investitori su 20 fallivano.
-- **Una famiglia lasciata a se stessa dura.** Dopo trecento anni c'è ancora qualcuno di grande in 19 mondi su 20. Quando restano pochi giovani si sposano e hanno figli più facilmente.
-- **Riempire un'azienda di parenti non conviene**: dopo cinque anni hai la metà di chi assume i migliori.
-- [CONTROLLI MANCATI NELLA PROVA FINALE]
+- **Una famiglia lasciata a se stessa dura.** Dopo trecento anni c'è ancora qualcuno di grande in 39 mondi su 40. Quando restano pochi giovani si sposano e hanno figli più facilmente.
+- **Riempire un'azienda di parenti non conviene**: dopo cinque anni hai fra la metà e due terzi di chi assume i migliori.
+- **Prova finale: 198 controlli superati su 210**, tutti e 10 quelli sulla famiglia. Dei 12 mancati, 3 sono fuori di più del 20%: uno era un errore del nostro conto, gli altri due riguardano chi fonda un'azienda e chi siede in un consiglio.
 
 Misure e trucchi provati sono in `docs/calibrazione-strato-4a.md`.
 

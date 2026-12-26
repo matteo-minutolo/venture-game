@@ -1,303 +1,376 @@
 [
-  {"id": "amicoCercaLavoro", "theme": "friends", "who": "friend", "age": [18, 120], "needs": ["theyAreIdle", "leads"], "weight": 1, "prudent": 0,
+  {"id": "amicoCercaLavoro", "theme": "friends", "who": ["friend"], "age": [18, 120], "needs": ["theyAreIdle", "leads"], "weight": 1, "prudent": 0,
     "options": [
       {"base": 0.65, "always": [{"k": "opinion", "delta": -6}], "good": [], "bad": [{"k": "opinion", "delta": -8}]},
       {"base": 0.6, "always": [{"k": "opinion", "delta": 8}, {"k": "attention", "points": 4, "months": 2}], "good": [{"k": "opinion", "delta": 6}], "bad": [{"k": "fame", "delta": -0.005}]},
       {"base": 0.7, "always": [{"k": "opinion", "delta": 12}, {"k": "attention", "points": 9, "months": 2}], "good": [{"k": "opinion", "delta": 6}], "bad": []},
       {"trait": "schietto", "base": 0.6, "always": [], "good": [{"k": "opinion", "delta": 16}], "bad": [{"k": "opinion", "delta": -14}]}
     ]},
-  {"id": "matrimonioLontano", "theme": "friends", "who": "friend", "age": [18, 120], "needs": ["post"], "weight": 1, "prudent": 0,
+  {"id": "matrimonioLontano", "theme": "friends", "who": ["friend", "contact", "formerColleague"], "age": [18, 120], "opinion": [30, 100], "needs": [], "weight": 1, "prudent": 0,
     "options": [
       {"base": 0.7, "always": [{"k": "opinion", "delta": -5}], "good": [], "bad": [{"k": "opinion", "delta": -7}]},
       {"base": 0.65, "always": [{"k": "money", "sum": "small"}, {"k": "opinion", "delta": 2}], "good": [{"k": "opinion", "delta": 6}], "bad": [{"k": "opinion", "delta": -5}]},
       {"base": 0.6, "always": [{"k": "money", "sum": "small"}, {"k": "attention", "points": 12, "months": 1}, {"k": "opinion", "delta": 14}], "good": [{"k": "meets", "who": "leader"}], "bad": [{"k": "opinion", "delta": -6}]}
     ]},
-  {"id": "compagniDiScuola", "theme": "friends", "who": null, "age": [30, 65], "needs": [], "weight": 1, "prudent": 0,
+  {"id": "compagniDiScuola", "theme": "friends", "who": [], "age": [20, 80], "needs": [], "weight": 1, "prudent": 0,
     "options": [
       {"base": 0.6, "always": [], "good": [], "bad": [{"k": "fame", "delta": -0.003}]},
       {"base": 0.55, "always": [{"k": "attention", "points": 4, "months": 1}], "good": [{"k": "meets", "who": "leader"}], "bad": []},
       {"base": 0.6, "always": [{"k": "money", "sum": "medium"}], "good": [{"k": "fame", "delta": 0.006}], "bad": [{"k": "fame", "delta": -0.002}]}
     ]},
-  {"id": "libroDiUnAmico", "theme": "friends", "who": "friend", "age": [18, 120], "needs": [], "weight": 1, "prudent": 0,
+  {"id": "romanzoDaLeggere", "theme": "friends", "who": ["friend", "contact", "formerColleague"], "age": [18, 120], "opinion": [0, 100], "needs": [], "weight": 1, "prudent": 0,
     "options": [
       {"base": 0.6, "always": [], "good": [{"k": "opinion", "delta": 4}], "bad": [{"k": "opinion", "delta": -8}]},
       {"base": 0.6, "always": [{"k": "attention", "points": 2, "months": 1}], "good": [{"k": "opinion", "delta": 18}], "bad": [{"k": "opinion", "delta": -12}]},
       {"base": 0.45, "always": [{"k": "opinion", "delta": 4}], "good": [{"k": "opinion", "delta": 6}, {"k": "fame", "delta": 0.003}], "bad": [{"k": "fame", "delta": -0.006}]},
       {"trait": "creativo", "base": 0.65, "always": [{"k": "attention", "points": 3, "months": 1}], "good": [{"k": "opinion", "delta": 18}], "bad": [{"k": "opinion", "delta": -14}]}
     ]},
-  {"id": "segretoRaccontato", "theme": "friends", "who": "friend", "age": [18, 120], "needs": ["roomForTrait"], "weight": 1, "prudent": 0,
+  {"id": "segretoRaccontato", "theme": "friends", "who": ["friend"], "age": [18, 120], "needs": ["roomForTrait"], "weight": 1, "prudent": 0,
     "options": [
       {"base": 0.6, "always": [], "good": [], "bad": [{"k": "fame", "delta": -0.004}]},
       {"base": 0.55, "always": [{"k": "attention", "points": 2, "months": 1}], "good": [{"k": "opinion", "delta": 12}], "bad": [{"k": "opinion", "delta": -12}]},
       {"base": 1, "always": [{"k": "opinion", "delta": -25}, {"k": "tie", "tie": null}, {"k": "trait", "trait": "disilluso"}], "good": [], "bad": []}
     ]},
-  {"id": "bruttoPeriodo", "theme": "friends", "who": "friend", "age": [18, 120], "needs": [], "weight": 1, "prudent": 0,
+  {"id": "bruttoPeriodo", "theme": "friends", "who": ["friend", "contact"], "age": [18, 120], "opinion": [35, 100], "needs": [], "weight": 1, "prudent": 0,
     "options": [
       {"base": 0.6, "always": [{"k": "opinion", "delta": -2}], "good": [{"k": "opinion", "delta": 5}], "bad": [{"k": "opinion", "delta": -8}]},
       {"base": 0.7, "always": [{"k": "attention", "points": 16, "months": 1}, {"k": "opinion", "delta": 18}], "good": [], "bad": [{"k": "opinion", "delta": -5}]},
       {"base": 0.6, "always": [{"k": "attention", "points": 2, "months": 1}], "good": [{"k": "opinion", "delta": 12}], "bad": [{"k": "opinion", "delta": -8}]},
       {"trait": "conviviale", "base": 0.75, "always": [{"k": "money", "sum": "small"}, {"k": "attention", "points": 2, "months": 1}], "good": [{"k": "opinion", "delta": 14}], "bad": [{"k": "opinion", "delta": -5}]}
     ]},
-  {"id": "incontroInTreno", "theme": "friends", "who": "oldContact", "age": [18, 120], "needs": ["post"], "weight": 1, "prudent": 0,
+  {"id": "incontroInTreno", "theme": "friends", "who": ["contact"], "age": [18, 120], "needs": [], "weight": 1, "prudent": 0,
     "options": [
       {"base": 0.75, "always": [{"k": "opinion", "delta": -2}], "good": [], "bad": [{"k": "opinion", "delta": -6}]},
       {"base": 0.65, "always": [{"k": "attention", "points": 4, "months": 1}], "good": [{"k": "opinion", "delta": 14}], "bad": [{"k": "opinion", "delta": 3}]},
       {"base": 0.5, "always": [], "good": [{"k": "opinion", "delta": 6}, {"k": "meets", "who": "investor"}], "bad": [{"k": "opinion", "delta": -2}, {"k": "fame", "delta": -0.005}]}
     ]},
-  {"id": "nuovaAmicizia", "theme": "friends", "who": "contact", "age": [18, 120], "opinion": [45, 100], "needs": ["knownForYears"], "weight": 1.5, "prudent": 0,
+  {"id": "nuovaAmicizia", "theme": "friends", "who": ["contact"], "age": [18, 120], "opinion": [45, 100], "needs": ["knownForYears"], "weight": 1.5, "prudent": 0,
     "options": [
       {"base": 0.7, "always": [{"k": "opinion", "delta": -4}], "good": [], "bad": [{"k": "opinion", "delta": -5}]},
       {"base": 1, "always": [{"k": "attention", "points": 10, "months": 1}, {"k": "opinion", "delta": 18}, {"k": "tie", "tie": "friend"}], "good": [], "bad": []},
       {"base": 0.6, "always": [{"k": "attention", "points": 1, "months": 1}, {"k": "opinion", "delta": 6}], "good": [{"k": "opinion", "delta": 4}], "bad": [{"k": "opinion", "delta": -8}]}
     ]},
-  {"id": "festaConIlRivale", "theme": "friends", "who": "friend", "age": [18, 120], "needs": ["rival"], "weight": 1, "prudent": 0,
+  {"id": "festaConIlRivale", "theme": "friends", "who": ["friend"], "age": [18, 120], "needs": ["rival"], "weight": 1, "prudent": 0,
     "options": [
       {"base": 0.7, "always": [{"k": "opinion", "delta": -4}], "good": [], "bad": [{"k": "opinion", "delta": -7}]},
       {"base": 0.6, "always": [{"k": "attention", "points": 3, "months": 1}, {"k": "opinion", "delta": 6}], "good": [{"k": "opinion", "delta": 8}, {"k": "fame", "delta": 0.003}], "bad": [{"k": "fame", "delta": -0.005}]},
       {"base": 0.75, "always": [{"k": "money", "sum": "small"}, {"k": "opinion", "delta": 6}], "good": [{"k": "opinion", "delta": 5}], "bad": [{"k": "opinion", "delta": -9}]}
     ]},
-  {"id": "candidaturaDiUnAmico", "theme": "friends", "who": "friend", "age": [18, 120], "needs": ["post"], "weight": 1, "prudent": 0,
+  {"id": "candidaturaDaSostenere", "theme": "friends", "who": ["friend", "contact"], "age": [18, 120], "opinion": [15, 100], "needs": [], "weight": 1, "prudent": 0,
     "options": [
       {"base": 0.7, "always": [{"k": "opinion", "delta": -6}], "good": [], "bad": [{"k": "opinion", "delta": -7}]},
       {"base": 0.5, "always": [{"k": "opinion", "delta": 14}], "good": [{"k": "fame", "delta": 0.007}], "bad": [{"k": "fame", "delta": -0.008}]},
       {"base": 0.7, "always": [{"k": "attention", "points": 6, "months": 1}, {"k": "opinion", "delta": 8}], "good": [{"k": "opinion", "delta": 4}], "bad": [{"k": "fame", "delta": -0.003}]}
     ]},
-  {"id": "litigioTraSoci", "theme": "work", "who": "partner", "age": [18, 120], "needs": ["thirdPartner"], "weight": 1, "prudent": 0,
+  {"id": "autoPrestata", "theme": "friends", "who": ["friend", "contact"], "age": [18, 40], "opinion": [10, 100], "needs": [], "weight": 1, "prudent": 0,
+    "options": [
+      {"base": 0.65, "always": [], "good": [], "bad": [{"k": "opinion", "delta": -9}]},
+      {"base": 0.7, "always": [{"k": "money", "sum": "small"}, {"k": "opinion", "delta": 4}], "good": [{"k": "opinion", "delta": 6}], "bad": [{"k": "opinion", "delta": -5}]},
+      {"base": 0.55, "always": [{"k": "attention", "points": 1, "months": 1}], "good": [{"k": "opinion", "delta": 12}], "bad": [{"k": "opinion", "delta": -8}]}
+    ]},
+  {"id": "traslocoAlTerzoPiano", "theme": "friends", "who": ["friend", "contact"], "age": [18, 40], "opinion": [10, 100], "needs": [], "weight": 1, "prudent": 0,
+    "options": [
+      {"base": 0.65, "always": [{"k": "opinion", "delta": -4}], "good": [], "bad": [{"k": "opinion", "delta": -6}]},
+      {"base": 0.65, "always": [{"k": "attention", "points": 4, "months": 1}, {"k": "opinion", "delta": 11}], "good": [{"k": "opinion", "delta": 5}], "bad": [{"k": "attention", "points": 6, "months": 1}]},
+      {"base": 0.7, "always": [{"k": "money", "sum": "small"}, {"k": "opinion", "delta": 7}], "good": [{"k": "opinion", "delta": 6}], "bad": [{"k": "opinion", "delta": -7}]}
+    ]},
+  {"id": "solaAndata", "theme": "friends", "who": [], "age": [18, 32], "needs": [], "weight": 1, "prudent": 0,
+    "options": [
+      {"base": 0.6, "always": [], "good": [], "bad": [{"k": "attention", "points": 3, "months": 1}]},
+      {"base": 0.6, "always": [{"k": "attention", "points": 4, "months": 1}], "good": [{"k": "meets", "who": "leader"}], "bad": []},
+      {"base": 0.6, "always": [{"k": "money", "sum": "medium"}, {"k": "attention", "points": 8, "months": 1}], "good": [{"k": "learn", "ability": "product", "part": 0.025}], "bad": [{"k": "learn", "ability": "product", "part": 0.008}]}
+    ]},
+  {"id": "signoreDiSotto", "theme": "friends", "who": [], "age": [18, 40], "needs": [], "weight": 1, "prudent": 0,
+    "options": [
+      {"base": 0.6, "always": [{"k": "attention", "points": 1, "months": 1}], "good": [], "bad": [{"k": "attention", "points": 3, "months": 1}]},
+      {"base": 0.65, "always": [{"k": "attention", "points": 4, "months": 2}], "good": [{"k": "learn", "ability": "finance", "part": 0.018}], "bad": [{"k": "learn", "ability": "finance", "part": 0.005}]},
+      {"base": 0.6, "always": [{"k": "attention", "points": 6, "months": 3}], "good": [{"k": "learn", "ability": "finance", "part": 0.018}, {"k": "meets", "who": "investor"}], "bad": []}
+    ]},
+  {"id": "litigioTraSoci", "theme": "work", "who": ["partner"], "age": [18, 120], "needs": ["thirdPartner"], "weight": 1, "prudent": 0,
     "options": [
       {"base": 0.65, "always": [{"k": "opinion", "delta": -3}], "good": [], "bad": [{"k": "opinion", "delta": -8}]},
       {"base": 0.55, "always": [{"k": "attention", "points": 8, "months": 1}], "good": [{"k": "opinion", "delta": 16}, {"k": "fame", "delta": 0.004}], "bad": [{"k": "opinion", "delta": -8}]},
       {"base": 0.5, "always": [{"k": "opinion", "delta": 12}], "good": [], "bad": [{"k": "fame", "delta": -0.008}]},
       {"trait": "diplomatico", "base": 0.8, "always": [{"k": "attention", "points": 7, "months": 2}], "good": [{"k": "opinion", "delta": 16}], "bad": [{"k": "opinion", "delta": -4}]}
     ]},
-  {"id": "cenaSegreta", "theme": "work", "who": "employee", "age": [18, 120], "needs": [], "weight": 1, "prudent": 0,
+  {"id": "cenaSegreta", "theme": "work", "who": ["employee"], "age": [18, 120], "needs": [], "weight": 1, "prudent": 0,
     "options": [
       {"base": 0.6, "always": [], "good": [], "bad": [{"k": "opinion", "delta": -8}]},
       {"base": 0.6, "always": [], "good": [{"k": "opinion", "delta": 10}], "bad": [{"k": "opinion", "delta": -12}]},
       {"base": 0.6, "always": [{"k": "money", "sum": "small"}, {"k": "attention", "points": 4, "months": 1}, {"k": "opinion", "delta": 8}], "good": [{"k": "opinion", "delta": 6}], "bad": [{"k": "opinion", "delta": -8}]},
       {"trait": "leale", "base": 0.7, "always": [{"k": "attention", "points": 2, "months": 1}], "good": [{"k": "opinion", "delta": 14}], "bad": [{"k": "opinion", "delta": -6}]}
     ]},
-  {"id": "meritoConteso", "theme": "work", "who": "colleague", "age": [18, 50], "needs": [], "weight": 1, "prudent": 0,
+  {"id": "meritoConteso", "theme": "work", "who": ["colleague"], "age": [18, 50], "needs": [], "weight": 1, "prudent": 0,
     "options": [
       {"base": 0.6, "always": [{"k": "fame", "delta": -0.003}], "good": [{"k": "opinion", "delta": 5}], "bad": [{"k": "fame", "delta": -0.003}]},
       {"base": 0.65, "always": [{"k": "opinion", "delta": -10}], "good": [{"k": "fame", "delta": 0.006}], "bad": [{"k": "fame", "delta": -0.003}]},
       {"base": 0.55, "always": [{"k": "attention", "points": 2, "months": 1}], "good": [{"k": "opinion", "delta": 6}, {"k": "fame", "delta": 0.003}], "bad": [{"k": "opinion", "delta": -6}, {"k": "fame", "delta": -0.002}]},
       {"trait": "ambizioso", "base": 0.6, "always": [{"k": "attention", "points": 10, "months": 2}], "good": [{"k": "fame", "delta": 0.009}], "bad": [{"k": "opinion", "delta": -6}]}
     ]},
-  {"id": "orariLeggeri", "theme": "work", "who": "employee", "age": [18, 120], "needs": [], "weight": 1, "prudent": 0,
+  {"id": "orariLeggeri", "theme": "work", "who": ["employee"], "age": [18, 120], "needs": [], "weight": 1, "prudent": 0,
     "options": [
       {"base": 0.6, "always": [{"k": "attention", "points": 6, "months": 2}], "good": [{"k": "opinion", "delta": 5}], "bad": [{"k": "opinion", "delta": -8}]},
       {"base": 0.65, "always": [{"k": "attention", "points": 12, "months": 3}, {"k": "opinion", "delta": 18}], "good": [{"k": "fame", "delta": 0.003}], "bad": [{"k": "attention", "points": 6, "months": 2}]},
       {"base": 0.6, "always": [{"k": "opinion", "delta": -14}], "good": [], "bad": [{"k": "fame", "delta": -0.004}]}
     ]},
-  {"id": "pranzoPrimaDelConsiglio", "theme": "work", "who": "director", "age": [18, 120], "needs": [], "weight": 1, "prudent": 0,
+  {"id": "pranzoPrimaDelConsiglio", "theme": "work", "who": ["director"], "age": [18, 120], "needs": [], "weight": 1, "prudent": 0,
     "options": [
       {"base": 0.7, "always": [{"k": "opinion", "delta": -3}], "good": [], "bad": [{"k": "opinion", "delta": -6}]},
       {"base": 0.6, "always": [], "good": [{"k": "opinion", "delta": 12}], "bad": [{"k": "opinion", "delta": -4}, {"k": "fame", "delta": -0.005}]},
       {"base": 0.6, "always": [{"k": "attention", "points": 4, "months": 1}], "good": [{"k": "opinion", "delta": 4}, {"k": "learn", "ability": "lead", "part": 0.01}], "bad": [{"k": "opinion", "delta": -4}]},
       {"trait": "negoziatore", "base": 0.65, "always": [], "good": [{"k": "opinion", "delta": 3}, {"k": "learn", "ability": "lead", "part": 0.012}], "bad": [{"k": "opinion", "delta": -12}]}
     ]},
-  {"id": "investitoreTrascurato", "theme": "work", "who": "investor", "age": [18, 120], "needs": [], "weight": 1, "prudent": 0,
+  {"id": "investitoreTrascurato", "theme": "work", "who": ["investor"], "age": [18, 120], "needs": [], "weight": 1, "prudent": 0,
     "options": [
       {"base": 0.55, "always": [], "good": [{"k": "opinion", "delta": 3}], "bad": [{"k": "opinion", "delta": -9}]},
       {"base": 0.7, "always": [{"k": "attention", "points": 4, "months": 6}, {"k": "opinion", "delta": 12}], "good": [{"k": "opinion", "delta": 5}], "bad": []},
       {"base": 0.55, "always": [{"k": "opinion", "delta": -4}], "good": [{"k": "opinion", "delta": 12}], "bad": [{"k": "opinion", "delta": -8}]}
     ]},
-  {"id": "erroreDelCapo", "theme": "work", "who": "boss", "age": [18, 55], "needs": [], "weight": 1, "prudent": 0,
+  {"id": "erroreDelCapo", "theme": "work", "who": ["boss"], "age": [18, 55], "needs": [], "weight": 1, "prudent": 0,
     "options": [
       {"base": 0.7, "always": [{"k": "opinion", "delta": -3}], "good": [], "bad": [{"k": "opinion", "delta": -2}, {"k": "fame", "delta": -0.002}]},
       {"base": 0.55, "always": [{"k": "opinion", "delta": 14}], "good": [], "bad": [{"k": "fame", "delta": -0.012}]},
       {"base": 0.5, "always": [{"k": "opinion", "delta": -5}], "good": [{"k": "opinion", "delta": 18}, {"k": "fame", "delta": 0.003}], "bad": [{"k": "opinion", "delta": -10}]}
     ]},
-  {"id": "referenza", "theme": "work", "who": "formerColleague", "age": [18, 120], "needs": [], "weight": 1, "prudent": 0,
+  {"id": "referenza", "theme": "work", "who": ["formerColleague"], "age": [18, 120], "needs": [], "weight": 1, "prudent": 0,
     "options": [
       {"base": 0.7, "always": [{"k": "opinion", "delta": -3}], "good": [], "bad": [{"k": "opinion", "delta": -8}]},
       {"base": 0.6, "always": [{"k": "opinion", "delta": 10}], "good": [], "bad": [{"k": "fame", "delta": -0.006}]},
       {"base": 0.55, "always": [], "good": [{"k": "opinion", "delta": 5}, {"k": "fame", "delta": 0.005}], "bad": [{"k": "opinion", "delta": -14}]}
     ]},
-  {"id": "manoTesa", "theme": "rivals", "who": "rival", "age": [18, 120], "needs": [], "weight": 1.5, "prudent": 0,
+  {"id": "treSabatiAlMercato", "theme": "work", "who": [], "age": [18, 32], "needs": ["noPost", "livesSimply"], "weight": 1, "prudent": 0,
+    "options": [
+      {"base": 0.6, "always": [], "good": [], "bad": [{"k": "attention", "points": 2, "months": 1}]},
+      {"base": 0.7, "always": [{"k": "attention", "points": 6, "months": 1}], "good": [{"k": "learn", "ability": "operations", "part": 0.012}], "bad": []},
+      {"base": 0.5, "always": [{"k": "attention", "points": 6, "months": 1}], "good": [{"k": "learn", "ability": "commercial", "part": 0.02}], "bad": [{"k": "attention", "points": 4, "months": 1}]}
+    ]},
+  {"id": "barDellEstate", "theme": "work", "who": [], "age": [18, 32], "needs": ["noPost", "livesSimply"], "weight": 1, "prudent": 0,
+    "options": [
+      {"base": 0.65, "always": [], "good": [], "bad": [{"k": "fame", "delta": -0.002}]},
+      {"base": 0.7, "always": [{"k": "attention", "points": 6, "months": 1}], "good": [{"k": "learn", "ability": "operations", "part": 0.012}], "bad": []},
+      {"base": 0.5, "always": [{"k": "attention", "points": 8, "months": 1}], "good": [{"k": "learn", "ability": "lead", "part": 0.022}], "bad": [{"k": "attention", "points": 4, "months": 1}]}
+    ]},
+  {"id": "manoTesa", "theme": "rivals", "who": ["rival"], "age": [18, 120], "needs": [], "weight": 1.5, "prudent": 0,
     "options": [
       {"base": 0.7, "always": [{"k": "opinion", "delta": -2}], "good": [], "bad": [{"k": "opinion", "delta": -7}]},
       {"base": 0.6, "always": [{"k": "opinion", "delta": 20}, {"k": "tie", "tie": null}], "good": [], "bad": [{"k": "fame", "delta": -0.006}]},
       {"base": 0.4, "always": [], "good": [{"k": "opinion", "delta": 16}, {"k": "tie", "tie": null}, {"k": "fame", "delta": 0.008}], "bad": [{"k": "opinion", "delta": -14}]}
     ]},
-  {"id": "battutaAlConvegno", "theme": "rivals", "who": "rival", "age": [18, 120], "needs": ["post"], "weight": 1, "prudent": 0,
+  {"id": "battutaAlConvegno", "theme": "rivals", "who": ["rival"], "age": [18, 120], "needs": [], "weight": 1, "prudent": 0,
     "options": [
       {"base": 0.65, "always": [{"k": "fame", "delta": -0.002}], "good": [], "bad": [{"k": "fame", "delta": -0.003}]},
       {"base": 0.55, "always": [{"k": "opinion", "delta": -5}], "good": [{"k": "fame", "delta": 0.009}], "bad": [{"k": "fame", "delta": -0.006}]},
       {"base": 0.45, "always": [{"k": "attention", "points": 3, "months": 1}], "good": [{"k": "opinion", "delta": 16}], "bad": [{"k": "opinion", "delta": -6}]},
       {"trait": "carismatico", "base": 0.6, "always": [], "good": [{"k": "fame", "delta": 0.011}], "bad": [{"k": "fame", "delta": -0.013}]}
     ]},
-  {"id": "cartePerse", "theme": "rivals", "who": "rival", "age": [18, 120], "needs": [], "weight": 1, "prudent": 0,
+  {"id": "cartePerse", "theme": "rivals", "who": ["rival"], "age": [18, 120], "needs": [], "weight": 1, "prudent": 0,
     "options": [
       {"base": 0.7, "always": [], "good": [], "bad": [{"k": "opinion", "delta": -9}]},
       {"base": 0.6, "always": [{"k": "attention", "points": 2, "months": 1}, {"k": "opinion", "delta": 12}], "good": [{"k": "opinion", "delta": 8}], "bad": [{"k": "fame", "delta": -0.003}]},
       {"base": 0.55, "always": [{"k": "opinion", "delta": -4}], "good": [{"k": "fame", "delta": 0.009}], "bad": [{"k": "fame", "delta": -0.007}]}
     ]},
-  {"id": "vecchiaOffesa", "theme": "rivals", "who": "oldContact", "age": [35, 120], "opinion": [-60, -10], "needs": [], "weight": 1, "prudent": 0,
+  {"id": "vecchiaOffesa", "theme": "rivals", "who": ["oldContact"], "age": [35, 120], "opinion": [-60, -10], "needs": [], "weight": 1, "prudent": 0,
     "options": [
       {"base": 0.65, "always": [], "good": [], "bad": [{"k": "opinion", "delta": -3}, {"k": "fame", "delta": -0.004}]},
       {"base": 0.6, "always": [{"k": "opinion", "delta": 14}], "good": [{"k": "opinion", "delta": 6}], "bad": [{"k": "fame", "delta": -0.008}]},
       {"base": 0.5, "always": [{"k": "attention", "points": 2, "months": 1}], "good": [{"k": "opinion", "delta": 24}], "bad": [{"k": "opinion", "delta": -12}]}
     ]},
-  {"id": "oTeOMe", "theme": "rivals", "who": "contact", "age": [18, 120], "opinion": [-49, -30], "needs": [], "weight": 1, "prudent": 0,
+  {"id": "oTeOMe", "theme": "rivals", "who": ["contact"], "age": [18, 120], "opinion": [-49, -30], "needs": [], "weight": 1, "prudent": 0,
     "options": [
       {"base": 0.65, "always": [{"k": "fame", "delta": -0.002}], "good": [], "bad": [{"k": "opinion", "delta": -6}]},
       {"base": 0.5, "always": [{"k": "money", "sum": "small"}, {"k": "attention", "points": 3, "months": 1}], "good": [{"k": "opinion", "delta": 18}], "bad": [{"k": "opinion", "delta": -6}]},
       {"base": 0.55, "always": [{"k": "opinion", "delta": -22}, {"k": "tie", "tie": "rival"}], "good": [{"k": "fame", "delta": 0.009}], "bad": [{"k": "fame", "delta": -0.005}]},
       {"trait": "appagato", "base": 0.7, "always": [], "good": [{"k": "opinion", "delta": 10}], "bad": [{"k": "opinion", "delta": -8}, {"k": "fame", "delta": -0.002}]}
     ]},
-  {"id": "caffeSospetti", "theme": "rivals", "who": "rival", "age": [18, 120], "needs": ["leads", "team"], "weight": 1, "prudent": 0,
+  {"id": "caffeSospetti", "theme": "rivals", "who": ["rival"], "age": [18, 120], "needs": ["leads", "team"], "weight": 1, "prudent": 0,
     "options": [
       {"base": 0.65, "always": [{"k": "attention", "points": 3, "months": 2}], "good": [], "bad": [{"k": "fame", "delta": -0.003}]},
       {"base": 0.65, "always": [{"k": "attention", "points": 6, "months": 1}], "good": [{"k": "learn", "ability": "lead", "part": 0.012}], "bad": [{"k": "attention", "points": 4, "months": 2}]},
       {"base": 0.5, "always": [{"k": "opinion", "delta": -8}], "good": [{"k": "fame", "delta": 0.006}], "bad": [{"k": "fame", "delta": -0.005}]},
       {"trait": "spregiudicato", "base": 0.6, "always": [{"k": "money", "sum": "small"}, {"k": "opinion", "delta": -10}], "good": [{"k": "meets", "who": "executive"}, {"k": "fame", "delta": 0.004}], "bad": [{"k": "fame", "delta": -0.006}]}
     ]},
-  {"id": "luttoDelRivale", "theme": "rivals", "who": "rival", "age": [18, 120], "needs": [], "weight": 1, "prudent": 0,
+  {"id": "luttoDelRivale", "theme": "rivals", "who": ["rival"], "age": [18, 120], "needs": [], "weight": 1, "prudent": 0,
     "options": [
       {"base": 0.7, "always": [], "good": [], "bad": [{"k": "opinion", "delta": -6}]},
       {"base": 0.6, "always": [], "good": [{"k": "opinion", "delta": 12}], "bad": [{"k": "opinion", "delta": -9}]},
       {"base": 0.5, "always": [{"k": "attention", "points": 4, "months": 1}], "good": [{"k": "opinion", "delta": 24}, {"k": "tie", "tie": null}], "bad": [{"k": "opinion", "delta": -14}]}
     ]},
-  {"id": "maestroPropone", "theme": "teachers", "who": "mentorToBe", "age": [18, 50], "opinion": [30, 100], "needs": ["noMentor"], "weight": 1.5, "prudent": 0,
+  {"id": "maestroPropone", "theme": "teachers", "who": ["mentorToBe"], "age": [18, 50], "opinion": [30, 100], "needs": ["noMentor"], "weight": 1.5, "prudent": 0,
     "options": [
       {"base": 0.75, "always": [{"k": "opinion", "delta": -4}], "good": [], "bad": [{"k": "opinion", "delta": -7}]},
       {"base": 1, "always": [{"k": "attention", "points": 6, "months": 6}, {"k": "opinion", "delta": 8}, {"k": "tie", "tie": "mentor"}], "good": [], "bad": []},
       {"base": 0.6, "always": [{"k": "attention", "points": 2, "months": 2}], "good": [{"k": "learn", "ability": "theirs", "part": 0.01}], "bad": [{"k": "opinion", "delta": -6}]}
     ]},
-  {"id": "maestroInOspedale", "theme": "teachers", "who": "mentor", "age": [18, 120], "needs": [], "weight": 0.7, "prudent": 0,
+  {"id": "maestroInOspedale", "theme": "teachers", "who": ["mentor"], "age": [18, 120], "needs": [], "weight": 0.7, "prudent": 0,
     "options": [
       {"base": 0.7, "always": [{"k": "opinion", "delta": -3}], "good": [], "bad": [{"k": "opinion", "delta": -9}]},
       {"base": 0.6, "always": [{"k": "attention", "points": 9, "months": 1}, {"k": "opinion", "delta": 14}], "good": [{"k": "learn", "ability": "theirs", "part": 0.015}], "bad": []},
       {"base": 0.6, "always": [{"k": "attention", "points": 16, "months": 2}, {"k": "opinion", "delta": 12}], "good": [{"k": "fame", "delta": 0.008}], "bad": [{"k": "fame", "delta": -0.004}]}
     ]},
-  {"id": "maestroSbaglia", "theme": "teachers", "who": "mentor", "age": [18, 120], "needs": [], "weight": 1, "prudent": 0,
+  {"id": "maestroSbaglia", "theme": "teachers", "who": ["mentor"], "age": [18, 120], "needs": [], "weight": 1, "prudent": 0,
     "options": [
       {"base": 0.65, "always": [{"k": "opinion", "delta": -3}], "good": [], "bad": [{"k": "opinion", "delta": -8}]},
       {"base": 0.55, "always": [], "good": [{"k": "opinion", "delta": 12}, {"k": "learn", "ability": "theirs", "part": 0.01}], "bad": [{"k": "opinion", "delta": -14}]},
       {"base": 0.5, "always": [{"k": "opinion", "delta": 8}], "good": [{"k": "learn", "ability": "theirs", "part": 0.008}], "bad": [{"k": "fame", "delta": -0.006}]}
     ]},
-  {"id": "stanzaDegliInizi", "theme": "teachers", "who": "mentor", "age": [18, 120], "opinion": [50, 100], "needs": ["roomForTrait"], "weight": 1, "prudent": 0,
+  {"id": "stanzaDegliInizi", "theme": "teachers", "who": ["mentor"], "age": [18, 120], "opinion": [50, 100], "needs": ["roomForTrait"], "weight": 1, "prudent": 0,
     "options": [
       {"base": 0.65, "always": [], "good": [{"k": "opinion", "delta": 3}], "bad": [{"k": "opinion", "delta": -7}]},
       {"base": 1, "always": [{"k": "attention", "points": 12, "months": 5}, {"k": "opinion", "delta": 8}, {"k": "trait", "trait": "ispirato"}], "good": [], "bad": []},
       {"base": 0.65, "always": [{"k": "attention", "points": 3, "months": 1}, {"k": "opinion", "delta": 4}], "good": [{"k": "learn", "ability": "theirs", "part": 0.012}], "bad": []}
     ]},
-  {"id": "giovanePromettente", "theme": "teachers", "who": "pupilToBe", "age": [40, 120], "opinion": [10, 100], "needs": ["noPupil"], "weight": 1.5, "prudent": 0,
+  {"id": "giovanePromettente", "theme": "teachers", "who": ["pupilToBe"], "age": [40, 120], "opinion": [10, 100], "needs": ["noPupil"], "weight": 1.5, "prudent": 0,
     "options": [
       {"base": 0.7, "always": [{"k": "opinion", "delta": -5}], "good": [], "bad": [{"k": "opinion", "delta": -6}]},
       {"base": 0.6, "always": [{"k": "attention", "points": 6, "months": 6}, {"k": "opinion", "delta": 18}, {"k": "tie", "tie": "pupil"}], "good": [{"k": "fame", "delta": 0.004}], "bad": []},
       {"base": 0.6, "always": [{"k": "attention", "points": 2, "months": 3}], "good": [{"k": "opinion", "delta": 9}, {"k": "learn", "ability": "lead", "part": 0.006}], "bad": [{"k": "opinion", "delta": -6}]}
     ]},
-  {"id": "allievoContraddice", "theme": "teachers", "who": "pupil", "age": [40, 120], "needs": [], "weight": 1, "prudent": 0,
+  {"id": "allievoContraddice", "theme": "teachers", "who": ["pupil"], "age": [40, 120], "needs": [], "weight": 1, "prudent": 0,
     "options": [
       {"base": 0.65, "always": [{"k": "fame", "delta": -0.002}], "good": [{"k": "opinion", "delta": 3}], "bad": [{"k": "opinion", "delta": -6}]},
       {"base": 0.55, "always": [], "good": [{"k": "fame", "delta": 0.008}], "bad": [{"k": "opinion", "delta": -8}, {"k": "fame", "delta": -0.006}]},
       {"base": 0.5, "always": [{"k": "opinion", "delta": 14}], "good": [{"k": "fame", "delta": 0.004}], "bad": [{"k": "fame", "delta": -0.007}]}
     ]},
-  {"id": "pranzoDellaDomenica", "theme": "home", "who": "parent", "age": [18, 120], "needs": [], "weight": 1, "prudent": 0,
+  {"id": "temaSulFuturo", "theme": "teachers", "who": [], "age": [20, 40], "needs": [], "weight": 1, "prudent": 0,
+    "options": [
+      {"base": 0.6, "always": [], "good": [], "bad": [{"k": "attention", "points": 2, "months": 1}]},
+      {"base": 0.6, "always": [{"k": "attention", "points": 2, "months": 1}], "good": [{"k": "learn", "ability": "lead", "part": 0.009}], "bad": []},
+      {"base": 0.55, "always": [{"k": "attention", "points": 6, "months": 2}], "good": [{"k": "learn", "ability": "product", "part": 0.022}], "bad": []}
+    ]},
+  {"id": "pranzoDellaDomenica", "theme": "home", "who": ["parent"], "age": [18, 120], "needs": [], "weight": 1, "prudent": 0,
     "options": [
       {"base": 0.6, "always": [{"k": "opinion", "delta": -4}], "good": [], "bad": [{"k": "opinion", "delta": -7}]},
       {"base": 1, "always": [{"k": "attention", "points": 6, "months": 4}, {"k": "opinion", "delta": 18}], "good": [], "bad": []},
       {"base": 0.6, "always": [{"k": "money", "sum": "medium"}, {"k": "opinion", "delta": 8}], "good": [{"k": "opinion", "delta": 6}], "bad": [{"k": "opinion", "delta": -6}]}
     ]},
-  {"id": "operazioneInFamiglia", "theme": "home", "who": "parent", "age": [25, 120], "needs": [], "weight": 0.8, "prudent": 0,
+  {"id": "operazioneInFamiglia", "theme": "home", "who": ["parent"], "age": [18, 120], "needs": [], "weight": 0.8, "prudent": 0,
     "options": [
       {"base": 0.65, "always": [{"k": "opinion", "delta": -4}], "good": [], "bad": [{"k": "opinion", "delta": -9}]},
       {"base": 1, "always": [{"k": "attention", "points": 16, "months": 1}, {"k": "opinion", "delta": 18}], "good": [], "bad": []},
       {"base": 0.65, "always": [{"k": "money", "sum": "medium"}, {"k": "opinion", "delta": 6}], "good": [{"k": "opinion", "delta": 6}], "bad": [{"k": "opinion", "delta": -8}]}
     ]},
-  {"id": "casaDellInfanzia", "theme": "home", "who": "parent", "age": [35, 120], "needs": [], "weight": 1, "prudent": 0,
+  {"id": "casaDellInfanzia", "theme": "home", "who": ["parent"], "age": [20, 120], "needs": [], "weight": 1, "prudent": 0,
     "options": [
       {"base": 0.6, "always": [{"k": "opinion", "delta": -3}], "good": [], "bad": [{"k": "opinion", "delta": -7}]},
       {"base": 1, "always": [{"k": "attention", "points": 7, "months": 3}, {"k": "opinion", "delta": 16}], "good": [], "bad": []},
       {"base": 0.65, "always": [{"k": "money", "sum": "medium"}, {"k": "opinion", "delta": 8}], "good": [{"k": "opinion", "delta": 4}], "bad": [{"k": "opinion", "delta": -9}]}
     ]},
-  {"id": "ideaPerLAzienda", "theme": "home", "who": "parent", "age": [18, 120], "needs": ["leads"], "weight": 1, "prudent": 0,
+  {"id": "ideaPerLAzienda", "theme": "home", "who": ["parent"], "age": [18, 120], "needs": ["leads"], "weight": 1, "prudent": 0,
     "options": [
       {"base": 0.6, "always": [{"k": "opinion", "delta": -2}], "good": [], "bad": [{"k": "opinion", "delta": -7}]},
       {"base": 0.5, "always": [{"k": "opinion", "delta": -4}], "good": [{"k": "opinion", "delta": 12}], "bad": [{"k": "opinion", "delta": -8}]},
       {"base": 0.65, "always": [{"k": "attention", "points": 5, "months": 1}, {"k": "opinion", "delta": 13}], "good": [], "bad": [{"k": "fame", "delta": -0.003}]}
     ]},
-  {"id": "lavoriTroppo", "theme": "home", "who": "parent", "age": [18, 120], "needs": ["tired"], "weight": 1, "prudent": 0,
+  {"id": "lavoriTroppo", "theme": "home", "who": ["parent"], "age": [18, 120], "needs": ["tired"], "weight": 1, "prudent": 0,
     "options": [
       {"base": 0.6, "always": [{"k": "opinion", "delta": -4}], "good": [], "bad": [{"k": "opinion", "delta": -7}]},
       {"base": 1, "always": [{"k": "attention", "points": 14, "months": 1}, {"k": "opinion", "delta": 17}], "good": [], "bad": []},
       {"base": 0.65, "always": [{"k": "fame", "delta": -0.004}, {"k": "opinion", "delta": 10}], "good": [{"k": "opinion", "delta": 4}], "bad": [{"k": "opinion", "delta": -4}]}
     ]},
-  {"id": "postoSicuro", "theme": "home", "who": "parent", "age": [18, 35], "needs": ["noPost"], "weight": 1, "prudent": 0,
+  {"id": "postoSicuro", "theme": "home", "who": ["parent"], "age": [18, 35], "needs": ["noPost"], "weight": 1, "prudent": 0,
     "options": [
       {"base": 0.6, "always": [{"k": "opinion", "delta": -5}], "good": [{"k": "opinion", "delta": 4}], "bad": [{"k": "opinion", "delta": -7}]},
       {"base": 0.55, "always": [{"k": "attention", "points": 4, "months": 1}, {"k": "opinion", "delta": 8}], "good": [{"k": "meets", "who": "leader"}], "bad": [{"k": "opinion", "delta": -6}]},
       {"base": 0.55, "always": [{"k": "attention", "points": 2, "months": 1}], "good": [{"k": "opinion", "delta": 14}], "bad": [{"k": "opinion", "delta": -10}]}
     ]},
-  {"id": "teatroDellaZona", "theme": "home", "who": null, "age": [30, 120], "fame": 2, "needs": [], "weight": 1, "prudent": 0,
+  {"id": "teatroDellaZona", "theme": "home", "who": [], "age": [20, 120], "needs": [], "weight": 1, "prudent": 0,
     "options": [
       {"base": 0.6, "always": [], "good": [], "bad": [{"k": "fame", "delta": -0.004}]},
       {"base": 0.65, "always": [{"k": "money", "sum": "medium"}], "good": [{"k": "fame", "delta": 0.007}], "bad": []},
       {"base": 0.55, "always": [{"k": "attention", "points": 8, "months": 3}], "good": [{"k": "fame", "delta": 0.006}, {"k": "meets", "who": "investor"}], "bad": []},
       {"trait": "visionario", "base": 0.5, "always": [{"k": "money", "sum": "small"}, {"k": "attention", "points": 5, "months": 2}], "good": [{"k": "fame", "delta": 0.015}], "bad": [{"k": "fame", "delta": -0.006}]}
     ]},
-  {"id": "prestitoAmico", "theme": "money", "who": "friend", "age": [18, 120], "needs": ["theyArePoorer"], "weight": 1, "prudent": 0,
+  {"id": "primoAffitto", "theme": "home", "who": [], "age": [18, 32], "needs": ["livesSimply"], "weight": 1, "prudent": 0,
+    "options": [
+      {"base": 0.6, "always": [{"k": "attention", "points": 3, "months": 1}], "good": [], "bad": [{"k": "attention", "points": 3, "months": 1}]},
+      {"base": 0.6, "always": [{"k": "money", "sum": "small"}], "good": [], "bad": [{"k": "attention", "points": 4, "months": 2}]},
+      {"base": 0.5, "always": [{"k": "attention", "points": 2, "months": 1}], "good": [{"k": "learn", "ability": "commercial", "part": 0.012}], "bad": [{"k": "attention", "points": 6, "months": 1}]}
+    ]},
+  {"id": "piattiNelLavello", "theme": "home", "who": [], "age": [18, 32], "needs": ["livesSimply"], "weight": 1, "prudent": 0,
+    "options": [
+      {"base": 0.6, "always": [{"k": "attention", "points": 2, "months": 2}], "good": [], "bad": [{"k": "attention", "points": 2, "months": 2}]},
+      {"base": 0.55, "always": [], "good": [{"k": "learn", "ability": "lead", "part": 0.008}], "bad": [{"k": "attention", "points": 6, "months": 2}]},
+      {"base": 0.55, "always": [{"k": "money", "sum": "small"}, {"k": "attention", "points": 2, "months": 1}], "good": [{"k": "meets", "who": "executive"}], "bad": []}
+    ]},
+  {"id": "tuttoBene", "theme": "home", "who": ["parent"], "age": [18, 32], "needs": ["noPost"], "weight": 1, "prudent": 0,
+    "options": [
+      {"base": 0.6, "always": [{"k": "opinion", "delta": -2}], "good": [], "bad": [{"k": "opinion", "delta": -7}]},
+      {"base": 0.6, "always": [], "good": [{"k": "opinion", "delta": 14}], "bad": [{"k": "opinion", "delta": -4}, {"k": "attention", "points": 5, "months": 1}]},
+      {"base": 1, "always": [{"k": "attention", "points": 9, "months": 1}, {"k": "opinion", "delta": 14}], "good": [], "bad": []}
+    ]},
+  {"id": "prestitoAmico", "theme": "money", "who": ["friend"], "age": [18, 120], "needs": ["theyArePoorer"], "weight": 1, "prudent": 0,
     "options": [
       {"base": 0.6, "always": [{"k": "opinion", "delta": -9}], "good": [{"k": "opinion", "delta": 4}], "bad": [{"k": "opinion", "delta": -5}]},
       {"base": 0.6, "always": [{"k": "loan", "sum": "large", "months": 12}, {"k": "opinion", "delta": 14}], "good": [{"k": "back", "part": 1}, {"k": "opinion", "delta": 5}], "bad": [{"k": "back", "part": 0.3}, {"k": "opinion", "delta": -6}]},
       {"base": 0.9, "always": [{"k": "loan", "sum": "large", "months": 12}, {"k": "opinion", "delta": 5}], "good": [{"k": "back", "part": 1}], "bad": [{"k": "back", "part": 0.7}, {"k": "opinion", "delta": -9}]},
       {"trait": "generoso", "base": 0.75, "always": [{"k": "money", "sum": "medium"}, {"k": "opinion", "delta": 15}], "good": [], "bad": [{"k": "opinion", "delta": -7}]}
     ]},
-  {"id": "vecchioDebito", "theme": "money", "who": "oldContact", "age": [30, 120], "needs": [], "weight": 1, "prudent": 0,
+  {"id": "vecchioDebito", "theme": "money", "who": ["oldContact"], "age": [22, 120], "needs": [], "weight": 1, "prudent": 0,
     "options": [
       {"base": 0.55, "always": [{"k": "opinion", "delta": -3}], "good": [], "bad": [{"k": "opinion", "delta": -8}]},
       {"base": 0.7, "always": [{"k": "money", "sum": "small"}, {"k": "opinion", "delta": 5}], "good": [{"k": "opinion", "delta": 6}], "bad": [{"k": "fame", "delta": -0.002}]},
       {"base": 0.5, "always": [], "good": [{"k": "opinion", "delta": 12}], "bad": [{"k": "opinion", "delta": -13}]},
       {"trait": "metodico", "base": 0.8, "always": [{"k": "attention", "points": 3, "months": 1}], "good": [{"k": "opinion", "delta": 10}, {"k": "fame", "delta": 0.002}], "bad": [{"k": "opinion", "delta": -6}]}
     ]},
-  {"id": "garanziaInBanca", "theme": "money", "who": "formerColleague", "age": [18, 120], "needs": ["theyArePoorer"], "weight": 1, "prudent": 0,
+  {"id": "garanziaInBanca", "theme": "money", "who": ["formerColleague"], "age": [18, 120], "needs": ["theyArePoorer"], "weight": 1, "prudent": 0,
     "options": [
       {"base": 0.7, "always": [{"k": "opinion", "delta": -6}], "good": [{"k": "opinion", "delta": 2}], "bad": [{"k": "opinion", "delta": -6}]},
       {"base": 0.7, "always": [{"k": "loan", "sum": "medium", "months": 12}, {"k": "opinion", "delta": 16}], "good": [{"k": "back", "part": 1}, {"k": "opinion", "delta": 4}], "bad": [{"k": "back", "part": 0}, {"k": "opinion", "delta": -12}]},
       {"base": 0.5, "always": [{"k": "attention", "points": 4, "months": 1}, {"k": "opinion", "delta": 4}], "good": [{"k": "opinion", "delta": 8}], "bad": [{"k": "opinion", "delta": -6}]},
       {"trait": "prudente", "base": 0.95, "always": [{"k": "loan", "sum": "medium", "months": 12}, {"k": "attention", "points": 2, "months": 1}, {"k": "opinion", "delta": 10}], "good": [{"k": "back", "part": 1}], "bad": [{"k": "back", "part": 0}, {"k": "opinion", "delta": -8}]}
     ]},
-  {"id": "piccoloFilm", "theme": "money", "who": "contact", "age": [20, 120], "needs": [], "weight": 1, "prudent": 0,
+  {"id": "piccoloFilm", "theme": "money", "who": ["contact"], "age": [20, 120], "needs": [], "weight": 1, "prudent": 0,
     "options": [
       {"base": 0.75, "always": [{"k": "opinion", "delta": -2}], "good": [], "bad": [{"k": "opinion", "delta": -6}]},
       {"base": 0.4, "always": [{"k": "loan", "sum": "small", "months": 18}, {"k": "opinion", "delta": 9}], "good": [{"k": "back", "part": 1}, {"k": "fame", "delta": 0.002}], "bad": [{"k": "back", "part": 0.2}]},
       {"base": 0.4, "always": [{"k": "loan", "sum": "large", "months": 18}, {"k": "attention", "points": 5, "months": 3}, {"k": "opinion", "delta": 14}], "good": [{"k": "back", "part": 1}, {"k": "fame", "delta": 0.012}], "bad": [{"k": "back", "part": 0.2}]}
     ]},
-  {"id": "quoteEreditate", "theme": "money", "who": "heir", "age": [18, 120], "needs": [], "weight": 1, "prudent": 0,
+  {"id": "quoteEreditate", "theme": "money", "who": ["heir"], "age": [18, 120], "needs": [], "weight": 1, "prudent": 0,
     "options": [
       {"base": 0.7, "always": [{"k": "opinion", "delta": -2}], "good": [{"k": "opinion", "delta": 4}], "bad": [{"k": "opinion", "delta": -7}]},
       {"base": 0.65, "always": [{"k": "attention", "points": 5, "months": 1}, {"k": "opinion", "delta": 8}], "good": [{"k": "opinion", "delta": 6}], "bad": [{"k": "opinion", "delta": -14}]},
       {"base": 0.5, "always": [], "good": [{"k": "opinion", "delta": 12}], "bad": [{"k": "opinion", "delta": -10}, {"k": "fame", "delta": -0.004}]}
     ]},
-  {"id": "giovediSera", "theme": "leisure", "who": "contact", "age": [18, 120], "opinion": [0, 100], "needs": [], "weight": 1, "prudent": 0,
+  {"id": "bollettaSbagliata", "theme": "money", "who": [], "age": [18, 40], "needs": ["livesSimply"], "weight": 1, "prudent": 0,
+    "options": [
+      {"base": 0.6, "always": [{"k": "attention", "points": 3, "months": 1}], "good": [], "bad": [{"k": "attention", "points": 5, "months": 1}]},
+      {"base": 1, "always": [{"k": "money", "sum": "small"}], "good": [], "bad": []},
+      {"base": 0.6, "always": [{"k": "attention", "points": 9, "months": 1}], "good": [{"k": "learn", "ability": "finance", "part": 0.011}], "bad": []}
+    ]},
+  {"id": "giovediSera", "theme": "leisure", "who": ["contact"], "age": [18, 120], "opinion": [0, 100], "needs": [], "weight": 1, "prudent": 0,
     "options": [
       {"base": 0.7, "always": [{"k": "opinion", "delta": -3}], "good": [], "bad": [{"k": "opinion", "delta": -6}]},
       {"base": 0.6, "always": [{"k": "attention", "points": 6, "months": 5}, {"k": "opinion", "delta": 15}], "good": [{"k": "meets", "who": "leader"}], "bad": []},
       {"base": 0.6, "always": [{"k": "attention", "points": 2, "months": 2}, {"k": "opinion", "delta": 5}], "good": [{"k": "opinion", "delta": 4}], "bad": [{"k": "opinion", "delta": -8}]}
     ]},
-  {"id": "corsoSerale", "theme": "leisure", "who": "friend", "age": [18, 45], "needs": [], "weight": 1, "prudent": 0,
+  {"id": "corsoSerale", "theme": "leisure", "who": ["friend", "contact"], "age": [18, 45], "opinion": [10, 100], "needs": [], "weight": 1, "prudent": 0,
     "options": [
       {"base": 0.65, "always": [{"k": "opinion", "delta": -3}], "good": [], "bad": [{"k": "opinion", "delta": -6}]},
       {"base": 0.7, "always": [{"k": "money", "sum": "medium"}, {"k": "attention", "points": 10, "months": 3}, {"k": "opinion", "delta": 10}], "good": [{"k": "learn", "ability": "finance", "part": 0.03}], "bad": [{"k": "learn", "ability": "finance", "part": 0.012}]},
       {"base": 0.5, "always": [{"k": "opinion", "delta": -2}], "good": [{"k": "learn", "ability": "finance", "part": 0.008}], "bad": [{"k": "opinion", "delta": -7}]},
       {"trait": "studioso", "base": 0.7, "always": [{"k": "money", "sum": "medium"}, {"k": "attention", "points": 16, "months": 3}, {"k": "opinion", "delta": 16}], "good": [{"k": "learn", "ability": "finance", "part": 0.03}], "bad": [{"k": "learn", "ability": "finance", "part": 0.015}]}
     ]},
-  {"id": "lezioneInUniversita", "theme": "leisure", "who": null, "age": [28, 120], "fame": 2.5, "needs": ["post"], "weight": 1, "prudent": 0,
+  {"id": "lezioneInUniversita", "theme": "leisure", "who": [], "age": [28, 120], "fame": 2.5, "needs": [], "weight": 1, "prudent": 0,
     "options": [
       {"base": 0.65, "always": [], "good": [], "bad": [{"k": "fame", "delta": -0.003}]},
       {"base": 0.6, "always": [{"k": "attention", "points": 4, "months": 1}], "good": [{"k": "fame", "delta": 0.006}], "bad": [{"k": "fame", "delta": -0.003}]},
       {"base": 0.65, "always": [{"k": "attention", "points": 10, "months": 3}], "good": [{"k": "fame", "delta": 0.004}, {"k": "learn", "ability": "lead", "part": 0.015}], "bad": [{"k": "learn", "ability": "lead", "part": 0.006}]},
       {"trait": "schietto", "base": 0.6, "always": [{"k": "attention", "points": 4, "months": 1}], "good": [{"k": "fame", "delta": 0.011}], "bad": [{"k": "fame", "delta": -0.009}]}
     ]},
-  {"id": "memorie", "theme": "leisure", "who": null, "age": [60, 120], "fame": 3, "needs": [], "weight": 1, "prudent": 0,
+  {"id": "memorie", "theme": "leisure", "who": [], "age": [60, 120], "fame": 3, "needs": [], "weight": 1, "prudent": 0,
     "options": [
       {"base": 0.7, "always": [], "good": [], "bad": [{"k": "fame", "delta": -0.002}]},
       {"base": 0.6, "always": [{"k": "attention", "points": 10, "months": 5}], "good": [{"k": "fame", "delta": 0.013}], "bad": [{"k": "fame", "delta": -0.006}]},
       {"base": 0.55, "always": [{"k": "money", "sum": "medium"}], "good": [{"k": "fame", "delta": 0.006}], "bad": [{"k": "fame", "delta": -0.003}]}
     ]},
-  {"id": "viaggioRimandato", "theme": "leisure", "who": "friend", "age": [40, 120], "needs": ["post"], "weight": 1, "prudent": 0,
+  {"id": "cinqueMinuti", "theme": "leisure", "who": [], "age": [18, 40], "needs": [], "weight": 1, "prudent": 0,
+    "options": [
+      {"base": 0.6, "always": [], "good": [], "bad": [{"k": "attention", "points": 2, "months": 1}]},
+      {"base": 0.65, "always": [{"k": "attention", "points": 2, "months": 1}], "good": [{"k": "learn", "ability": "product", "part": 0.009}], "bad": []},
+      {"base": 0.55, "always": [{"k": "attention", "points": 5, "months": 1}], "good": [{"k": "fame", "delta": 0.003}, {"k": "meets", "who": "investor"}], "bad": [{"k": "fame", "delta": -0.003}]},
+      {"trait": "istintivo", "base": 0.55, "always": [], "good": [{"k": "fame", "delta": 0.008}], "bad": [{"k": "fame", "delta": -0.007}]}
+    ]},
+  {"id": "viaggioRimandato", "theme": "leisure", "who": ["friend"], "age": [22, 120], "needs": [], "weight": 1, "prudent": 0,
     "options": [
       {"base": 0.6, "always": [{"k": "opinion", "delta": -7}], "good": [{"k": "opinion", "delta": 3}], "bad": [{"k": "opinion", "delta": -7}]},
       {"base": 1, "always": [{"k": "money", "sum": "medium"}, {"k": "attention", "points": 18, "months": 1}, {"k": "opinion", "delta": 20}], "good": [], "bad": []},

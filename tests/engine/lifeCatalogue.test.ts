@@ -50,51 +50,65 @@ const mean = ({ base, always, good, bad }: LifeOption, of: (effects: LifeEffect[
 const fameIn = (effects: LifeEffect[]) => effects.reduce((total, e) => (e.k === 'fame' ? total + e.delta : total), 0);
 const learntIn = (effects: LifeEffect[]) => effects.reduce((total, e) => (e.k === 'learn' ? total + e.part : total), 0);
 
-/** Somebody's life: who is in it, and what is true of them. A card fits if nothing it asks is missing. */
-interface Life { age: number; fame: number; who: LifeWho[]; has: LifeNeed[] }
-const fits = (def: LifeCardDef, { age, fame, who, has }: Life) =>
-  age >= def.age[0] && age <= def.age[1] && fame >= (def.fame ?? 1) && (def.who === null || who.includes(def.who)) && def.needs.every((need) => has.includes(need));
-const ALWAYS_LIKELY: LifeNeed[] = ['theyAreIdle', 'theyArePoorer', 'knownForYears', 'roomForTrait'];
-const LIVES: Record<string, Life> = {
-  'at the start': { age: 24, fame: 1, who: ['contact', 'parent', 'mentorToBe'], has: ['noPost', 'noMentor', 'noPupil', 'knownForYears'] },
-  'in a first job': { age: 30, fame: 1.5, who: ['contact', 'oldContact', 'friend', 'parent', 'boss', 'colleague', 'mentorToBe'], has: [...ALWAYS_LIKELY, 'post', 'noMentor', 'noPupil'] },
-  'in the middle of a career': {
-    age: 45, fame: 2.5, has: [...ALWAYS_LIKELY, 'post', 'leads', 'team', 'rival', 'noPupil', 'tired'],
+/** Somebody's life: who is in it, what those they know think of them, from the worst to the best, and what is true of them. A card fits if nothing it asks is missing. */
+interface Life { age: number; fame: number; who: LifeWho[]; opinions: [number, number]; has: LifeNeed[] }
+const fits = (def: LifeCardDef, { age, fame, who, opinions, has }: Life) =>
+  age >= def.age[0] && age <= def.age[1] && fame >= (def.fame ?? 1) && (def.who.length === 0 || def.who.some((one) => who.includes(one)))
+  && (def.opinion === undefined || (def.opinion[0] <= opinions[1] && def.opinion[1] >= opinions[0])) && def.needs.every((need) => has.includes(need));
+const NEW: LifeNeed[] = ['noPost', 'livesSimply', 'noMentor', 'noPupil', 'roomForTrait'];
+const KNOWN: LifeNeed[] = ['theyAreIdle', 'theyArePoorer', 'knownForYears', 'roomForTrait'];
+const LIVES = {
+  /** No friend yet, nobody who cannot stand them: whoever the family knows, a parent, and somebody better who likes them. */
+  'the first day, at 22': { age: 22, fame: 1, who: ['contact', 'oldContact', 'parent', 'mentorToBe'], opinions: [-15, 40], has: NEW },
+  'at 27, without a post': { age: 27, fame: 1, who: ['contact', 'oldContact', 'friend', 'parent', 'mentorToBe'], opinions: [-35, 70], has: [...NEW, 'knownForYears'] },
+  /** A game begun before parents were there. */
+  'at 27, with no parents': { age: 27, fame: 1, who: ['contact', 'oldContact', 'friend', 'mentorToBe'], opinions: [-35, 70], has: [...NEW, 'knownForYears'] },
+  'in a first job, at 30': { age: 30, fame: 1.5, who: ['contact', 'oldContact', 'friend', 'parent', 'boss', 'colleague', 'mentorToBe'], opinions: [-35, 70], has: [...KNOWN, 'post', 'livesSimply', 'noMentor', 'noPupil'] },
+  'the leader of a company, at 45': {
+    age: 45, fame: 2.5, opinions: [-60, 80], has: [...KNOWN, 'post', 'leads', 'team', 'rival', 'noPupil', 'tired'],
     who: ['contact', 'oldContact', 'friend', 'rival', 'mentor', 'parent', 'employee', 'director', 'investor', 'partner', 'formerColleague', 'pupilToBe'],
   },
-  'late, with no parents left': {
-    age: 70, fame: 3.5, has: [...ALWAYS_LIKELY, 'post', 'leads', 'team', 'rival', 'noMentor'],
-    who: ['contact', 'oldContact', 'friend', 'rival', 'employee', 'director', 'investor', 'partner', 'heir', 'formerColleague', 'pupil'],
+  /** With no post and no parents left, but shares, seats and memories. */
+  'old and rich, at 72': {
+    age: 72, fame: 3.5, opinions: [-60, 80], has: [...KNOWN, 'noPost', 'rival', 'noMentor', 'thirdPartner'],
+    who: ['contact', 'oldContact', 'friend', 'rival', 'partner', 'heir', 'formerColleague', 'pupil'],
   },
-  'of an investor who works nowhere': { age: 45, fame: 2, who: ['contact', 'oldContact', 'friend', 'parent', 'partner', 'formerColleague', 'pupilToBe'], has: [...ALWAYS_LIKELY, 'noPost', 'noPupil', 'thirdPartner'] },
-};
+} satisfies Record<string, Life>;
+/** None again within eight years: at three and a half a year, and at three. */
+const ENOUGH = 28, AT_LEAST = 24;
 
 describe('the catalogue', () => {
-  it('has forty-eight cards, shared out as the plan says', () => {
-    expect(cards).toHaveLength(48);
+  it('has sixty cards, the forty-eight of the plan and twelve for the first years', () => {
+    expect(cards).toHaveLength(60);
     const shares = Object.fromEntries(LIFE_THEMES.map((theme) => [theme, cards.filter((def) => def.theme === theme).length]));
-    expect(shares).toEqual({ friends: 10, work: 8, rivals: 7, teachers: 6, home: 7, money: 5, leisure: 5 });
+    expect(shares).toEqual({ friends: 14, work: 10, rivals: 7, teachers: 7, home: 10, money: 6, leisure: 6 });
   });
 
-  it('has a card for each kind of person, and none kind takes it all', () => {
+  it('has a card for each kind of person, and no kind takes it all', () => {
     for (const who of LIFE_WHO) {
-      const about = cards.filter((def) => def.who === who).length;
+      const about = cards.filter((def) => def.who.includes(who)).length;
       expect(about, who).toBeGreaterThanOrEqual(1);
       expect(about, who).toBeLessThanOrEqual(12);
     }
   });
 
-  it('has enough for every part of a life, at four a year and none again within eight', () => {
-    const many = Object.fromEntries(Object.entries(LIVES).map(([name, life]) => [name, cards.filter((def) => fits(def, life)).length]));
-    expect(many['at the start']).toBeGreaterThanOrEqual(5);
-    expect(many['in a first job']).toBeGreaterThanOrEqual(18);
-    expect(many['in the middle of a career']).toBeGreaterThanOrEqual(32);
-    expect(many['late, with no parents left']).toBeGreaterThanOrEqual(28);
-    expect(many['of an investor who works nowhere']).toBeGreaterThanOrEqual(14);
+  it.each(Object.entries(LIVES))('has enough for %s: three or four a year, and none again within eight', (name, life) => {
+    // Without parents there is a card less: still more than three a year.
+    expect(cards.filter((def) => fits(def, life)).length).toBeGreaterThanOrEqual(name === 'at 27, with no parents' ? AT_LEAST : ENOUGH);
+  });
+
+  it.each([22, 24, 26, 28, 30])('has as many for a beginner who is still at the start at %i', (age) => {
+    expect(cards.filter((def) => fits(def, { ...LIVES['the first day, at 22'], age })).length).toBeGreaterThanOrEqual(ENOUGH);
+  });
+
+  it('has enough for the first four years of a beginner who knows nobody but a parent, and lets them meet people', () => {
+    const alone = cards.filter((def) => fits(def, { ...LIVES['the first day, at 22'], who: ['parent'] }));
+    expect(alone.length).toBeGreaterThanOrEqual(4 * 4);
+    expect(alone.filter(({ options }) => options.some((option) => effectsOf(option).some(({ k }) => k === 'meets'))).length).toBeGreaterThanOrEqual(5);
   });
 
   it('can bring each card to somebody', () => {
-    const everything: Life = { age: 0, fame: 5, who: [...LIFE_WHO], has: cards.flatMap(({ needs }) => needs) };
+    const everything: Life = { age: 0, fame: 5, who: [...LIFE_WHO], opinions: [-100, 100], has: cards.flatMap(({ needs }) => needs) };
     for (const def of cards) {
       expect([18, 30, 45, 62].some((age) => fits(def, { ...everything, age })), def.id).toBe(true);
       expect(def.needs.includes('post') && def.needs.includes('noPost'), def.id).toBe(false);
@@ -151,7 +165,8 @@ describe('the catalogue', () => {
     ['that makes a friend of anybody', (raw) => raw[0]!.options[1]!.always.push({ k: 'tie', tie: 'mentor' }), 'mentor'],
     ['that gives a trait to who has no room', (raw) => raw[0]!.options[1]!.always.push({ k: 'trait', trait: 'ispirato' }), 'trait'],
     ['with one option for who has no trait', (raw) => raw[0]!.options.forEach((option, i) => i > 0 && (option.trait = 'leale')), 'fewer than two'],
-    ['about nobody, who changes opinion', (raw) => raw.find(({ who }) => who === null)!.options[0]!.always.push({ k: 'opinion', delta: 5 }), 'nobody'],
+    ['about nobody, who changes opinion', (raw) => raw.find(({ who }) => who.length === 0)!.options[0]!.always.push({ k: 'opinion', delta: 5 }), 'nobody'],
+    ['about people who have a company in common and others who have none', (raw) => (raw[0]!.who = ['friend', 'partner']), 'some of them only'],
     ['with a prudent option there is not', (raw) => (raw[0]!.prudent = 9), 'none of its options'],
   ])('refuses a card %s', (_, damage, named) => {
     const raw = structuredClone(rawCards) as LifeCardDef[];
@@ -169,7 +184,7 @@ describe('the words', () => {
   const linesOf = ({ title, situation, options }: LifeCardTexts[string]) =>
     [title, situation, ...options.flatMap(({ label, now, good, bad }) => [label, good, ...(now === undefined ? [] : [now]), ...(bad === undefined ? [] : [bad])])];
   const everyLine = Object.values(texts).flatMap(linesOf);
-  const said = (def: LifeCardDef, person: typeof HIM | typeof HER) => lifeCardText(def.id, { person: def.who === null ? null : person, company: hasCompany(def) ? COMPANY : null })!;
+  const said = (def: LifeCardDef, person: typeof HIM | typeof HER) => lifeCardText(def.id, { person: def.who.length === 0 ? null : person, company: hasCompany(def) ? COMPANY : null })!;
 
   it('are short even with the longest names', () => {
     for (const def of cards) for (const person of [HIM, HER]) {
@@ -204,7 +219,7 @@ describe('the words', () => {
     const [of, to] = ['orariLeggeri', 'battutaAlConvegno'].map((id) => cards.find((def) => def.id === id)!);
     expect(said(to!, HER).options[2]!.label).toBe('Chiedi ad Alessandra che cosa ha contro di te');
     const HELEN = { ...HER, firstName: 'Elena', lastName: 'Riva' };
-    expect(JSON.stringify(cards.filter(({ who }) => who !== null).map((def) => said(def, HELEN)))).not.toMatch(/[^\p{L}]e Elena/iu);
+    expect(JSON.stringify(cards.filter(({ who }) => who.length > 0).map((def) => said(def, HELEN)))).not.toMatch(/[^\p{L}]e Elena/iu);
     expect(said(of!, HELEN).options[2]!.good).toMatch(/^Elena Riva non discute/);
   });
 

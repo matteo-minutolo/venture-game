@@ -26,8 +26,8 @@
     ]
   },
   "matrimonioLontano": {
-    "title": "Un matrimonio nella settimana sbagliata",
-    "situation": "{nome} ti invita al matrimonio di una persona di famiglia, dall’altra parte del Paese. Cade proprio nella settimana in cui hai più da fare. Dice che averti lì sarebbe importante.",
+    "title": "Un matrimonio dall’altra parte del Paese",
+    "situation": "{nome} ti invita al matrimonio di una persona di famiglia. Fra andata e ritorno se ne va mezza settimana, e degli invitati conosci soltanto {lui|lei}. Dice che averti lì sarebbe importante.",
     "options": [
       {
         "label": "Rispondi con affetto che non riesci ad andare",
@@ -57,7 +57,7 @@
       },
       {
         "label": "Vai, e ascolta più di quanto parli",
-        "good": "Chi sedeva all’ultimo banco oggi guida un’azienda. Vi scambiate i numeri, e questa volta li userete.",
+        "good": "Chi sedeva all’ultimo banco ti presenta una persona che guida un’azienda. Vi scambiate i numeri.",
         "bad": "Ascolti due ore di traffico e di lavori in casa. Il dolce, però, era buono."
       },
       {
@@ -67,8 +67,8 @@
       }
     ]
   },
-  "libroDiUnAmico": {
-    "title": "Un romanzo scritto da chi conosci bene",
+  "romanzoDaLeggere": {
+    "title": "Un romanzo da leggere, e un parere da dare",
     "situation": "{nome} ha scritto un romanzo e vuole il tuo parere sincero. L’hai letto in tre sere. La storia c’è, ma fino a metà si fa fatica a restare svegli.",
     "options": [
       {
@@ -84,7 +84,7 @@
       {
         "label": "Fallo leggere a chi pubblica libri",
         "good": "La casa editrice non promette niente, ma vuole leggere anche il prossimo. {nome} non sta nella pelle.",
-        "bad": "Dalla casa editrice ti chiedono, con garbo, di non mandare più libri di amici."
+        "bad": "Dalla casa editrice ti chiedono, con garbo, di non mandare più romanzi di nessuno."
       },
       {
         "label": "Proponi un finale tutto diverso",
@@ -141,20 +141,20 @@
   },
   "incontroInTreno": {
     "title": "Tre ore nello stesso vagone",
-    "situation": "In treno trovi posto accanto a {nome}. Vi conoscete da anni, ma non avete mai parlato davvero. Il viaggio è lungo, e tu hai delle carte da leggere.",
+    "situation": "In treno trovi posto accanto a {nome}. Vi conoscete, ma non avete mai parlato davvero. Il viaggio è lungo, e tu hai un libro da finire.",
     "options": [
       {
-        "label": "Saluta, e torna alle tue carte",
-        "good": "Vi salutate all’arrivo con un sorriso. Le carte, almeno, le hai lette tutte.",
+        "label": "Saluta, e torna al tuo libro",
+        "good": "Vi salutate all’arrivo con un sorriso. Il libro, almeno, l’hai finito.",
         "bad": "{nome} prende il tuo silenzio per superbia."
       },
       {
-        "label": "Metti via le carte, e fai domande",
+        "label": "Metti via il libro, e fai domande",
         "good": "{nome} racconta cose che non dice quasi mai. Quando scendete, finalmente vi conoscete.",
         "bad": "{nome} parla tre ore della sua cucina nuova. Sai tutto delle maniglie."
       },
       {
-        "label": "Racconta a che cosa stai lavorando",
+        "label": "Racconta che progetti hai in mente",
         "good": "{nome} ascolta, poi ti fa conoscere una persona che investe.",
         "bad": "Il vagone era pieno. Il giorno dopo, quello che hai detto lo sanno in troppi."
       }
@@ -201,9 +201,9 @@
       }
     ]
   },
-  "candidaturaDiUnAmico": {
+  "candidaturaDaSostenere": {
     "title": "Una candidatura da sostenere",
-    "situation": "{nome} si candida a guidare un’associazione di imprenditori della zona, e ti chiede di sostenere la sua candidatura. Si vota fra un mese. Dall’altra parte c’è un nome più conosciuto.",
+    "situation": "{nome} si candida a guidare l’associazione che organizza le feste e le fiere della zona, e chiede il tuo sostegno. Si vota fra un mese. Dall’altra parte c’è un nome più conosciuto.",
     "options": [
       {
         "label": "Resta fuori dalla gara, e dillo subito",
@@ -219,6 +219,90 @@
         "label": "Dai una mano, ma senza comparire",
         "good": "Telefonate, idee, una buona frase per il discorso. {nome} sa da dove viene.",
         "bad": "Qualcuno scopre che i discorsi li scrivevi tu, e ci ricama sopra."
+      }
+    ]
+  },
+  "autoPrestata": {
+    "title": "Un’auto prestata, e un graffio",
+    "situation": "Per una giornata importante {nome} ti ha prestato l’auto. La riporti con il serbatoio pieno e un graffio lungo un dito. {battesimo} non se n’è {accorto|accorta}.",
+    "options": [
+      {
+        "label": "Non dire niente, e aspetta",
+        "good": "Passa il tempo. Il graffio lo vedi soltanto tu, ogni volta.",
+        "bad": "{nome} lo trova lavando l’auto. Del graffio non {gli|le} importa, del silenzio sì."
+      },
+      {
+        "label": "Dillo subito, e paga la riparazione",
+        "good": "{nome} dice che non serviva, ma si vede che {gli|le} fa piacere.",
+        "bad": "{nome} ringrazia. Le chiavi, intanto, se le rimette in tasca."
+      },
+      {
+        "label": "Dillo subito, ma senza parlare di soldi",
+        "good": "{nome} guarda il graffio e ride. Quello accanto, più lungo, l’aveva fatto {lui|lei}.",
+        "bad": "{nome} dice che non fa niente. Ma lo dice guardando il graffio, non te."
+      }
+    ]
+  },
+  "traslocoAlTerzoPiano": {
+    "title": "Un pianoforte e tre rampe di scale",
+    "situation": "{nome} trasloca sabato, al terzo piano senza ascensore. Cerca braccia, e le tue sono le prime che {gli|le} sono venute in mente. C’è anche un pianoforte.",
+    "options": [
+      {
+        "label": "Rispondi che sabato non puoi",
+        "good": "{nome} trova altre braccia. Del pianoforte si parlerà per anni.",
+        "bad": "{nome} ci mette tutto il giorno e mezza notte. Te lo racconta, gradino per gradino."
+      },
+      {
+        "label": "Vai, e prendi un angolo del pianoforte",
+        "good": "Arriva su intero, stonato come prima. {nome} ordina la cena per tutti, e la porzione più grande è la tua.",
+        "bad": "Il pianoforte arriva su intero. La tua schiena si lamenta per due settimane."
+      },
+      {
+        "label": "Paga due traslocatori per un’ora",
+        "good": "In un’ora è tutto su. {nome} ti guarda come se la ruota l’avessi inventata tu.",
+        "bad": "{nome} ringrazia. Ma sognava una giornata fra amici, non un furgone."
+      }
+    ]
+  },
+  "solaAndata": {
+    "title": "Un biglietto di sola andata",
+    "situation": "L’amicizia più vecchia che hai parte per l’estero, con un biglietto di sola andata. Domani c’è la cena di saluto. Mezzo per scherzo, ti ha chiesto di partire anche tu.",
+    "options": [
+      {
+        "label": "Manda un messaggio lungo, e non andare",
+        "good": "La risposta arriva dall’aeroporto, ed è ancora più lunga.",
+        "bad": "La risposta non arriva. Per settimane guardi il telefono più del necessario."
+      },
+      {
+        "label": "Vai alla cena, e poi fino all’aeroporto",
+        "good": "Vi salutate davanti ai controlli. Fra chi è venuto a salutare conosci una persona che guida un’azienda.",
+        "bad": "Vi salutate davanti ai controlli. L’ultimo treno per tornare lo guardi partire."
+      },
+      {
+        "label": "Parti anche tu, ma solo per due settimane",
+        "good": "Dormi sul pavimento e cammini tutto il giorno. Torni con tre idee che da queste parti non ha ancora nessuno.",
+        "bad": "Piove per due settimane. Ma cavartela in un’altra lingua, quello lo impari."
+      }
+    ]
+  },
+  "signoreDiSotto": {
+    "title": "Il signore del piano di sotto",
+    "situation": "Il signore anziano del piano di sotto ha un computer nuovo, e nessuno che glielo spieghi. Ha bussato tre volte in una settimana. Dice che per trent’anni ha tenuto i conti di una fabbrica.",
+    "options": [
+      {
+        "label": "Spiega l’essenziale, sulla porta",
+        "good": "Gli basta. Qualche sera lo senti ridere, in collegamento con qualcuno.",
+        "bad": "Il giorno dopo bussa di nuovo. E anche quello dopo."
+      },
+      {
+        "label": "Proponi uno scambio: computer contro conti",
+        "good": "Lui impara a mandare fotografie, tu a leggere un bilancio. A te è andata meglio.",
+        "bad": "I suoi conti sono in una moneta che non c’è più. Il metodo, invece, funziona ancora."
+      },
+      {
+        "label": "Vai ogni sera, e resta a cena",
+        "good": "Cucina benissimo. E una sera, alla sua tavola, conosci una persona che di mestiere investe.",
+        "bad": "Cucina benissimo, e racconta sempre la stessa storia. Ormai la sai meglio di lui."
       }
     ]
   },
@@ -407,6 +491,48 @@
         "label": "Racconta tutto, nel bene e nel male",
         "good": "Il ritratto è onesto. {nome} ci si riconosce, e chi ascoltava si fida di te.",
         "bad": "Di tutto il discorso resta solo il male, e a {nome} arriva quello."
+      }
+    ]
+  },
+  "treSabatiAlMercato": {
+    "title": "Tre sabati al mercato",
+    "situation": "Un banco del mercato cerca una mano per tre sabati. Si comincia alle cinque del mattino, e la paga è una cassetta di frutta. Chi lo gestisce vende da una vita, e si vede.",
+    "options": [
+      {
+        "label": "Ringrazia, e il sabato dormi",
+        "good": "Dormi fino a tardi. Non hai imparato niente, ma che bel sabato.",
+        "bad": "Alle cinque ti svegli lo stesso, e resti a guardare il soffitto."
+      },
+      {
+        "label": "Accetta, e scarica le cassette",
+        "good": "Impari a muoverti presto e a non sprecare niente. E la frutta è ottima.",
+        "bad": "Impari che le cinque del mattino esistono. La schiena te lo ricorda fino a mercoledì."
+      },
+      {
+        "label": "Accetta, ma chiedi di vendere",
+        "good": "Dopo due ore chiami i clienti per nome. Il terzo sabato, il banco lo tieni tu.",
+        "bad": "Dai due volte il resto sbagliato. Con gentilezza, ti rimettono alle cassette."
+      }
+    ]
+  },
+  "barDellEstate": {
+    "title": "Il bar del tuo primo lavoro",
+    "situation": "Il bar dove hai lavorato per un’estate ti chiama: c’è la festa della zona, e manca una persona per tutto il fine settimana. In cambio offrono cene, non soldi.",
+    "options": [
+      {
+        "label": "Rispondi che ormai fai altro",
+        "good": "«Buon segno», ti dicono. La festa va bene lo stesso.",
+        "bad": "«Capisco», ti dicono. Nella zona si racconta che adesso certe cose non le fai più."
+      },
+      {
+        "label": "Vai, e stai dietro al banco",
+        "good": "Trecento caffè, e nessun cliente se ne va senza sorridere. Le mani si ricordano di tutto.",
+        "bad": "Trecento caffè, e troppe tazze rotte. Torna quando vuoi, ti dicono: a bere il caffè."
+      },
+      {
+        "label": "Vai, ma chiedi di organizzare tu",
+        "good": "Tre turni, due file, una cassa sola. La domenica sera ti chiedono dove hai imparato.",
+        "bad": "Sulla carta i turni erano perfetti. Sulla carta, però, non pioveva."
       }
     ]
   },
@@ -696,6 +822,27 @@
       }
     ]
   },
+  "temaSulFuturo": {
+    "title": "Un’insegnante che si ricorda di te",
+    "situation": "Per strada incontri una tua insegnante di tanto tempo fa. Si ricorda tutto: il banco, le scuse, il tema sul futuro. Ti chiede se poi l’hai fatto, quello che avevi scritto.",
+    "options": [
+      {
+        "label": "Rispondi che ci stai arrivando",
+        "good": "Lei sorride. «Allora non fermarti a chiacchierare», dice.",
+        "bad": "Ci pensi per tutta la notte. Quel tema non ricordavi nemmeno di averlo scritto."
+      },
+      {
+        "label": "Offri un caffè, e chiedi degli altri",
+        "good": "Ti racconta chi ce l’ha fatta e chi no. La differenza, dice, è quasi sempre una: finire le cose.",
+        "bad": "Ti racconta di tutti, uno per uno. Di te ricorda soprattutto le assenze."
+      },
+      {
+        "label": "Chiedi di rileggere quel tema",
+        "good": "L’aveva conservato davvero. Fra molte sciocchezze c’è un’idea che regge ancora.",
+        "bad": "L’aveva conservato davvero. Era più bello ricordarlo."
+      }
+    ]
+  },
   "pranzoDellaDomenica": {
     "title": "La sedia vuota della domenica",
     "situation": "{Tuo padre|Tua madre} dice, ridendo, che ormai ti conosce più per telefono che di persona. Ride, ma ha apparecchiato anche per te.",
@@ -737,7 +884,7 @@
     ]
   },
   "casaDellInfanzia": {
-    "title": "La casa dove abitavi è troppo grande",
+    "title": "La casa della tua infanzia è troppo grande",
     "situation": "{Tuo padre|Tua madre} vuole lasciare la casa della tua infanzia per una più piccola e comoda. C’è una vita intera da mettere via. Sul tavolo ci sono già tre scatole, vuote.",
     "options": [
       {
@@ -820,7 +967,7 @@
   },
   "teatroDellaZona": {
     "title": "Il teatro sta per chiudere",
-    "situation": "Il piccolo teatro della tua zona ha finito i soldi, e sta per chiudere. Qualche volta ci andavi anche tu. Chiedono aiuto a chi ha un nome che si conosce.",
+    "situation": "Il piccolo teatro della tua zona ha finito i soldi, e sta per chiudere. Qualche volta ci andavi anche tu. Chiedono aiuto a chiunque possa darlo.",
     "options": [
       {
         "label": "Rispondi che questa volta non puoi",
@@ -841,6 +988,68 @@
         "label": "Proponi uno spettacolo che nessuno ha mai visto",
         "good": "C’è la fila fino in piazza, e se ne parla anche lontano da qui.",
         "bad": "Nessuno l’aveva mai visto, e dopo la prima sera si capisce perché."
+      }
+    ]
+  },
+  "primoAffitto": {
+    "title": "Una casa in affitto, con una macchia",
+    "situation": "Hai trovato una casa in affitto. È piccola, al quinto piano, e in bagno c’è una macchia che il proprietario chiama «colore». Altre tre persone aspettano di vederla.",
+    "options": [
+      {
+        "label": "Prendi tempo, e guardane altre",
+        "good": "Dopo altre dodici scale ne trovi una senza macchie. È solo un po’ più lontana.",
+        "bad": "Quando richiami, la casa è già di qualcun altro. Si ricomincia dagli annunci."
+      },
+      {
+        "label": "Prendi la casa così com’è",
+        "good": "Una mano di bianco, e la macchia sparisce. Dalla finestra, sporgendosi, si vede il fiume.",
+        "bad": "La macchia torna ogni lunedì, e passi le serate con il pennello in mano."
+      },
+      {
+        "label": "Tratta: prima i lavori, poi la firma",
+        "good": "I lavori li fanno davvero. E tu impari che il primo no, di solito, è solo un inizio.",
+        "bad": "Il proprietario ascolta fino in fondo, poi dà le chiavi a chi non ha chiesto niente."
+      }
+    ]
+  },
+  "piattiNelLavello": {
+    "title": "In due sotto lo stesso tetto",
+    "situation": "Per spendere meno, dividi la casa. I piatti nel lavello sono arrivati al rubinetto, e non li hai sporcati tu. Ogni mattina, però, trovi il caffè già pronto.",
+    "options": [
+      {
+        "label": "Lava tutto tu, senza dire niente",
+        "good": "Una mattina trovi il lavello vuoto e un biglietto: «Messaggio ricevuto».",
+        "bad": "Dopo due giorni i piatti sono di nuovo lì. Ormai si pensa che lavare ti piaccia."
+      },
+      {
+        "label": "Proponi dei turni, e appendili al frigorifero",
+        "good": "I turni reggono. Far andare d’accordo due persone e una cucina è già un mestiere.",
+        "bad": "I turni durano una settimana. Poi compaiono le prime correzioni, a penna."
+      },
+      {
+        "label": "Invita a cena il palazzo, e poi si lava insieme",
+        "good": "Si mangia anche sulle scale. E conosci una persona che lavora in un’azienda, in un posto importante.",
+        "bad": "Vengono in venti, e lasciano i piatti di venti. Adesso, almeno, per le scale ti salutano."
+      }
+    ]
+  },
+  "tuttoBene": {
+    "title": "Tre domande al telefono",
+    "situation": "{Tuo padre|Tua madre} chiama per sapere se mangi, se dormi e se hai pensato a che cosa farai. In quest’ordine. Dal tono si capisce che la domanda vera è l’ultima.",
+    "options": [
+      {
+        "label": "Di’ che va tutto benissimo",
+        "good": "Non ci crede, ma fa finta. È una forma di affetto.",
+        "bad": "Non ci crede. Il giorno dopo arriva un pacco: sei barattoli di sugo e un ritaglio di giornale."
+      },
+      {
+        "label": "Racconta anche quello che non va",
+        "good": "Segue un silenzio, poi una storia: anche {lui|lei}, alla tua età, non sapeva da che parte andare.",
+        "bad": "Adesso le telefonate sono due al giorno, e le domande sei."
+      },
+      {
+        "label": "Vai a casa per qualche giorno",
+        "good": "Sistemi la cantina, dormi nel letto di una volta e riparti con una borsa piena di cose da mangiare."
       }
     ]
   },
@@ -970,6 +1179,26 @@
       }
     ]
   },
+  "bollettaSbagliata": {
+    "title": "Una bolletta tre volte più alta",
+    "situation": "Arriva una bolletta tre volte più alta del solito. Forse è un errore, forse è stato l’inverno. Al telefono una voce registrata ti prega di restare in linea.",
+    "options": [
+      {
+        "label": "Resta in linea finché risponde qualcuno",
+        "good": "Era un errore. Si scusano, e ti fanno riascoltare la musica.",
+        "bad": "Cade la linea. Si ricomincia dal principio, tre giorni di fila."
+      },
+      {
+        "label": "Paga, e chiudi la busta",
+        "good": "Paghi. Per una sera si cena con pane e olio, ma dormi benissimo."
+      },
+      {
+        "label": "Studia la bolletta, riga per riga",
+        "good": "L’errore c’è, e lo trovi tu. Intanto hai capito un foglio che quasi nessuno legge.",
+        "bad": "Errori non ce ne sono. Era proprio l’inverno."
+      }
+    ]
+  },
   "giovediSera": {
     "title": "Un posto libero il giovedì sera",
     "situation": "{nome} suona con un piccolo gruppo, ogni giovedì. Adesso manca qualcuno, e si ricorda che una volta suonavi anche tu. Male, ma suonavi.",
@@ -1019,7 +1248,7 @@
   },
   "lezioneInUniversita": {
     "title": "Dall’altra parte della cattedra",
-    "situation": "Un’università ti invita a raccontare agli studenti che cosa fai. L’aula è grande, e il compenso è un pranzo in mensa. Le domande, avvisano, non sono gentili.",
+    "situation": "Un’università ti invita a raccontare agli studenti la tua esperienza. L’aula è grande, e il compenso è un pranzo in mensa. Le domande, avvisano, non sono gentili.",
     "options": [
       {
         "label": "Ringrazia, e rimanda all’anno prossimo",
@@ -1033,7 +1262,7 @@
       },
       {
         "label": "Offri un corso intero, gratis",
-        "good": "Per spiegare quello che fai devi capirlo davvero. Alla fine il corso serve soprattutto a te.",
+        "good": "Per spiegare quello che sai devi capirlo davvero. Alla fine il corso serve soprattutto a te.",
         "bad": "A metà corso l’aula è mezza vuota. Chi è rimasto, però, ti ha fatto pensare."
       },
       {
@@ -1061,6 +1290,32 @@
         "label": "Fai scrivere il libro a chi lo fa di mestiere",
         "good": "Il libro si legge bene. In certe pagine sembri perfino una persona simpatica.",
         "bad": "Il libro è corretto, elegante, e non sembra parlare di te."
+      }
+    ]
+  },
+  "cinqueMinuti": {
+    "title": "Cinque minuti per raccontare un’idea",
+    "situation": "Una sera al mese, nella biblioteca della zona, chi ha un’idea la racconta in cinque minuti. È rimasto un posto. Fra il pubblico, dicono, c’è sempre qualcuno che ascolta davvero.",
+    "options": [
+      {
+        "label": "Lascia il posto a qualcun altro",
+        "good": "Il posto va a un’idea sui parcheggi. Non è niente male, dicono.",
+        "bad": "Per un mese ripensi a quello che avresti detto. Era anche buono."
+      },
+      {
+        "label": "Vai, e ascolta gli altri",
+        "good": "Sette idee in un’ora. Da una, sbagliata, impari più che da tutte le altre.",
+        "bad": "Sette idee in un’ora, e sei parlano di consegne a domicilio."
+      },
+      {
+        "label": "Prendi quel posto, e preparati bene",
+        "good": "La voce trema per un minuto, poi va da sola. Alla fine conosci una persona che investe.",
+        "bad": "A metà perdi il filo. Gli applausi arrivano lo stesso, ed è quasi peggio."
+      },
+      {
+        "label": "Prendi quel posto, e parla senza appunti",
+        "good": "Parli come a tavola, e ridono quando vuoi tu. Il giorno dopo ti salutano in tre, per strada.",
+        "bad": "Improvvisi, e si sente. I cinque minuti sembrano venti."
       }
     ]
   },

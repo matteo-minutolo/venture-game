@@ -13,7 +13,7 @@ export const LIFE_THEMES: readonly LifeTheme[] = ['friends', 'work', 'rivals', '
 
 /** Whom a card is about: somebody alive, never with a real name. */
 export type LifeWho =
-  /** By their tie with the player; `contact` is somebody they have met without any, `oldContact` one they met five years ago or more. */
+  /** By their tie with the player; `contact` is somebody they have met without any, `oldContact` one they met five years ago or more, or who knew their family before the game began. */
   | 'friend' | 'rival' | 'mentor' | 'pupil' | 'contact' | 'oldContact'
   /** Who may become so by the rules of ties: a star above in some ability; or younger by ten years, and below the player in some. */
   | 'mentorToBe' | 'pupilToBe'
@@ -35,8 +35,8 @@ export const LIFE_WHO: readonly LifeWho[] = [
 
 /** What must be true besides, so that the card says nothing false. */
 export type LifeNeed =
-  /** Of the player: they lead a company (`{azienda}` is that one), with at least two executives; they have a post, or none. */
-  | 'leads' | 'team' | 'post' | 'noPost'
+  /** Of the player: they lead a company (`{azienda}` is that one), with at least two executives; they have a post, or none; they live on the least there is. */
+  | 'leads' | 'team' | 'post' | 'noPost' | 'livesSimply'
   /** They have a rival; no mentor; no pupil; fewer than the traits a life can give; hardly any attention left. */
   | 'rival' | 'noMentor' | 'noPupil' | 'roomForTrait' | 'tired'
   /** Of the other: they have no post; less money at hand than the player; the player has known them for two years. */
@@ -44,7 +44,7 @@ export type LifeNeed =
   /** Of the company in common: at least one more person has shares of it. */
   | 'thirdPartner';
 export const LIFE_NEEDS: readonly LifeNeed[] = [
-  'leads', 'team', 'post', 'noPost', 'rival', 'noMentor', 'noPupil', 'roomForTrait', 'tired', 'theyAreIdle', 'theyArePoorer', 'knownForYears', 'thirdPartner',
+  'leads', 'team', 'post', 'noPost', 'livesSimply', 'rival', 'noMentor', 'noPupil', 'roomForTrait', 'tired', 'theyAreIdle', 'theyArePoorer', 'knownForYears', 'thirdPartner',
 ];
 
 /** The traits an option may ask for, by the ids of the catalogue of traits. */
@@ -91,8 +91,8 @@ export interface LifeOption {
 export interface LifeCardDef {
   id: string;
   theme: LifeTheme;
-  /** Null for a card about nobody the world knows. */
-  who: LifeWho | null;
+  /** Somebody of any of these kinds; empty for a card about nobody the world knows. With a company in common, all of them have one. */
+  who: LifeWho[];
   /** The player's age, both ends included. */
   age: [number, number];
   /** Of who it is about, what they think of the player. */
@@ -141,7 +141,7 @@ const ordered = ([least, most]: [number, number]) => least <= most;
 const cardSchema: z.ZodType<LifeCardDef> = z.strictObject({
   id: text,
   theme: z.enum(LIFE_THEMES),
-  who: z.enum(LIFE_WHO).nullable(),
+  who: z.array(z.enum(LIFE_WHO)),
   age: z.tuple([z.int().min(18), z.int().max(120)]).refine(ordered, { error: 'range minimum is above its maximum' }),
   opinion: z.tuple([z.int().min(-100), z.int().max(100)]).refine(ordered, { error: 'range minimum is above its maximum' }).optional(),
   fame: z.number().min(1).max(5).optional(),
@@ -160,6 +160,8 @@ const cardSchema: z.ZodType<LifeCardDef> = z.strictObject({
 const effectsOf = ({ always, good, bad }: LifeOption): LifeEffect[] => [...always, ...good, ...bad];
 const loanOf = ({ always }: LifeOption) => always.find((e) => e.k === 'loan');
 const has = (def: LifeCardDef, need: LifeNeed) => def.needs.includes(need);
+/** Whether it is about somebody, and of these kinds alone. */
+const isOnly = ({ who }: Pick<LifeCardDef, 'who'>, ...kinds: LifeWho[]) => who.length > 0 && who.every((one) => kinds.includes(one));
 
 /** An opinion from which a friend is one, and at which a rival is: the rules of ties. */
 const FRIEND_FROM = 60, RIVAL_AT = -50;
@@ -179,17 +181,17 @@ function problemsOfOption(def: LifeCardDef, option: LifeOption, isPrudent: boole
   if (backs[0]!.length > 0 || backs[1]!.length !== (lends ? 1 : 0) || backs[2]!.length !== (lends && option.base < 1 ? 1 : 0)) {
     problems.push('does not say once for each end how much of a loan comes back');
   }
-  if (def.who === null && all.some((e) => e.k === 'opinion' || e.k === 'tie' || (e.k === 'learn' && e.ability === 'theirs'))) problems.push('does something to nobody');
+  if (def.who.length === 0 && all.some((e) => e.k === 'opinion' || e.k === 'tie' || (e.k === 'learn' && e.ability === 'theirs'))) problems.push('does something to nobody');
   for (const e of all) {
     if (e.k === 'trait' && !has(def, 'roomForTrait')) problems.push('gives a trait to who may have no more');
     if (e.k !== 'tie') continue;
     const [least, most] = def.opinion ?? [-100, 100];
     const isTrue = {
-      friend: def.who === 'contact' && has(def, 'knownForYears') && least + given >= FRIEND_FROM,
-      rival: def.who === 'contact' && most + given <= RIVAL_AT,
-      mentor: def.who === 'mentorToBe' && has(def, 'noMentor'),
-      pupil: def.who === 'pupilToBe' && has(def, 'noPupil'),
-      none: def.who === 'friend' || def.who === 'rival' || def.who === 'mentor' || def.who === 'pupil',
+      friend: isOnly(def, 'contact') && has(def, 'knownForYears') && least + given >= FRIEND_FROM,
+      rival: isOnly(def, 'contact') && most + given <= RIVAL_AT,
+      mentor: isOnly(def, 'mentorToBe') && has(def, 'noMentor'),
+      pupil: isOnly(def, 'pupilToBe') && has(def, 'noPupil'),
+      none: isOnly(def, 'friend', 'rival', 'mentor', 'pupil'),
     }[e.tie ?? 'none'];
     if (!isTrue) problems.push(`makes a tie (${e.tie ?? 'none'}) that the rules of ties would not have`);
   }
@@ -200,14 +202,14 @@ function problemsOf(def: LifeCardDef): string[] {
   const problems = def.options.flatMap((option, i) => problemsOfOption(def, option, i === def.prudent).map((problem) => `options.${i}: ${problem}`));
   if (def.options[def.prudent] === undefined) problems.push('prudent: none of its options');
   if (def.options.filter(({ trait }) => trait === undefined).length < 2) problems.push('options: fewer than two for who has no trait');
-  if (def.who === null && (def.opinion !== undefined || def.needs.some((need) => need.startsWith('they') || need === 'knownForYears'))) problems.push('who: asks something of nobody');
-  if (has(def, 'thirdPartner') && !(def.who === 'partner' || def.who === 'heir')) problems.push('needs: a third partner where there are not two');
+  if (def.who.length === 0 && (def.opinion !== undefined || def.needs.some((need) => need.startsWith('they') || need === 'knownForYears'))) problems.push('who: asks something of nobody');
+  if (has(def, 'thirdPartner') && !isOnly(def, 'partner', 'heir')) problems.push('needs: a third partner where there are not two');
+  if (def.who.some((one) => WITH_COMPANY.includes(one)) && !isOnly(def, ...WITH_COMPANY)) problems.push('who: a company in common with some of them only');
   return problems;
 }
 
 /** Whether `{azienda}` stands for a company. */
-export const hasCompany = ({ who, needs }: Pick<LifeCardDef, 'who' | 'needs'>): boolean =>
-  (who !== null && WITH_COMPANY.includes(who)) || needs.includes('leads');
+export const hasCompany = (def: Pick<LifeCardDef, 'who' | 'needs'>): boolean => isOnly(def, ...WITH_COMPANY) || def.needs.includes('leads');
 
 const issuesOf = (what: string, error: z.ZodError | undefined): string[] =>
   (error?.issues ?? []).map(({ path, message }) => `${what}.${path.join('.') || '(root)'}: ${message}`);
@@ -254,11 +256,11 @@ export function loadLifeCardTexts(raw: unknown, cards: readonly LifeCardDef[]): 
         if ((option.bad === undefined) !== (it.base === 1)) report(`options.${i}: ends badly in words or in fact, and not in both`);
         if ((option.now === undefined) !== (loanOf(it) === undefined)) report(`options.${i}: something to say the day of a loan, without one, or nothing with one`);
       });
-      const known = [...(def.who === null ? [] : ['nome', 'battesimo']), ...(hasCompany(def) ? ['azienda'] : [])];
+      const known = [...(def.who.length === 0 ? [] : ['nome', 'battesimo']), ...(hasCompany(def) ? ['azienda'] : [])];
       const lines = [words.title, words.situation, ...words.options.flatMap(({ label, now = '', good, bad = '' }) => [label, now, good, bad])];
       for (const line of lines) {
         for (const [whole, inside] of line.matchAll(FILL_INS)) {
-          const isBySex = def.who !== null && /^[^|]+\|[^|]+$/.test(inside!);
+          const isBySex = def.who.length > 0 && /^[^|]+\|[^|]+$/.test(inside!);
           if (!isBySex && !known.includes(inside!)) report(`nobody knows what to fill in here: ${whole}`);
         }
       }

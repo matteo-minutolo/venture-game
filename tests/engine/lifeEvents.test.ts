@@ -248,6 +248,18 @@ describe('whom it may be about', () => {
     expect(who(w, 'heir')).toEqual([]);
   });
 
+  it('the player at any age: whoever is older than a card can tell is as old as the oldest', () => {
+    const { w, me } = scene();
+    known(w);
+    const fitting = (years: number) => {
+      w.persons[me]!.birthDay = w.day - Math.ceil(years * 365.25);
+      return w.pack.lifeEvents.filter((def) => subjectsOf(w, def).length > 0).map(({ id }) => id);
+    };
+    const oldest = fitting(119);
+    expect(oldest.length).toBeGreaterThan(10);
+    expect([fitting(130), fitting(300)]).toEqual([oldest, oldest]);
+  });
+
   it('nobody with a real name, nor anybody met by a card', () => {
     const { w } = scene();
     const [ada, boss] = [known(w), mkPerson(w).id];
@@ -496,13 +508,17 @@ describe('what is open', () => {
 });
 
 it('gives no more for answering everything for one thing alone, over ten years', () => {
-  // The most fame and the most learning that the cards may bring, if all of them came: with four a year it is less.
+  // The most fame and the most learning that the cards may bring to whoever takes always what gives most of it.
   const { pack } = withPlayer('medium');
   const mean = (def: LifeCardDef, what: 'fame' | 'learn') => Math.max(...def.options.map(({ base, always: sure, good, bad }) => {
     const sum = (effects: typeof sure) => effects.reduce((total, e) => total + (e.k === 'fame' && what === 'fame' ? e.delta : e.k === 'learn' && what === 'learn' ? e.part : 0), 0);
     return sum(sure) + base * sum(good) + (1 - base) * sum(bad);
   }));
-  const forty = (what: 'fame' | 'learn') => pack.lifeEvents.map((def) => mean(def, what)).sort((a, b) => b - a).slice(0, 40).reduce((a, b) => a + b, 0);
-  expect(forty('fame')).toBeLessThan(0.125);
-  expect(forty('learn')).toBeLessThan(0.2);
+  // Forty is more than come in ten years; none of them is for an age that those years do not reach.
+  const forty = (what: 'fame' | 'learn', from: number) => pack.lifeEvents.filter(({ age: [least, most] }) => least <= from + 10 && most >= from)
+    .map((def) => mean(def, what)).sort((a, b) => b - a).slice(0, 40).reduce((a, b) => a + b, 0);
+  for (let from = 18; from <= 110; from += 4) {
+    expect(forty('fame', from), `from ${from}`).toBeLessThan(0.125);
+    expect(forty('learn', from), `from ${from}`).toBeLessThan(0.2);
+  }
 });

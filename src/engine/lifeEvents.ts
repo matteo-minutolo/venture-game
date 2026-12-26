@@ -35,7 +35,7 @@ const refuse = (error: ErrorCode): CommandResult => ({ ok: false, error });
 
 const LIFE_DRAW = 33;
 /** Which draw is which. */
-const SHOWN = 0, WAIT = 1, DAY = 2, WHICH = 3, WHOM = 4, OUTCOME = 5, MET = 6, RETURN = 7, SPARED = 8;
+const SHOWN = 0, WAIT = 1, DAY = 2, WHICH = 3, WHOM = 4, OUTCOME = 5, MET = 6, RETURN = 7, PACE = 8;
 
 /** Whether life brings anything to the player, and what they do is kept in mind: not once the game is over, nor where characters do not count yet. */
 export const lifeGoesOn = (w: World): boolean => w.player != null && !w.player.gameOver && countIn(w);
@@ -85,8 +85,8 @@ const DAYS_TO_DRAW = 28;
 const AGAIN = 0.2;
 /** A card may take up to this part longer than its years to come again: or all of them would, once each has come, in the order of the first time. */
 const SPREAD = 0.1;
-/** With fewer that fit than these it is not each time that one comes: sooner less often than all of them at once, and then nothing for years. */
-const ENOUGH = 4;
+/** How much sooner or later than evenly they come, as a part of the time between two, where those that fit a life are too few for a full pace. */
+const UNEVEN = 0.35;
 
 const drawFor = (w: World, ...which: number[]): number => hash01(w.seed, w.playerId!, LIFE_DRAW, ...which);
 
@@ -126,18 +126,33 @@ function drawOne<T>(all: readonly T[], weightOf: (one: T) => number, u: (one: T)
 const mostOf = (w: World, def: LifeCardDef, cash: Cents): Cents =>
   Math.max(0, ...def.options.flatMap(({ always }) => always.flatMap((e) => (e.k === 'money' || e.k === 'loan' ? [sumOf(w, { cash }, e.sum)] : []))));
 
-/** Whether the card may come again, and not be too dear, whoever it is about. */
-function mayCome(w: World, def: LifeCardDef, cash: Cents): boolean {
-  const { againYears, payTimes } = w.pack.params.lifeEvents;
+/** Whether it has been long enough since the card last came, whoever it was about. */
+function hasRested(w: World, def: LifeCardDef): boolean {
   const last = w.player!.lifeLast[def.id];
-  if (last !== undefined) {
-    if (def.once === true) return false;
-    const years = againYears * (1 + SPREAD * drawFor(w, RETURN, last, w.pack.lifeEvents.indexOf(def)));
-    if (w.day < addMonths(last, Math.ceil(12 * years))) return false;
-  }
+  if (last === undefined) return true;
+  const years = w.pack.params.lifeEvents.againYears * (1 + SPREAD * drawFor(w, RETURN, last, w.pack.lifeEvents.indexOf(def)));
+  return w.day >= addMonths(last, Math.ceil(12 * years));
+}
+
+/** Whether the card belongs to the life they lead today, now or once it has rested: not too dear, not one that comes once and has come, and bringing only who there is. */
+function mayCome(w: World, def: LifeCardDef, cash: Cents): boolean {
+  const { payTimes } = w.pack.params.lifeEvents;
+  if (def.once === true && w.player!.lifeLast[def.id] !== undefined) return false;
   const most = mostOf(w, def, cash);
   if (most > 0 && cash < payTimes * most) return false;
   return def.options.every(({ always, good, bad }) => [...always, ...good, ...bad].every((e) => e.k !== 'meets' || strangers(w, e.who).length > 0));
+}
+
+/**
+ * Whether it is too soon after the last one for a life that so many cards fit: each rests for years, and if they came as fast as they may they would soon all
+ * have come, and then nothing would for a long time. So the few are spread over those years; where there are enough it is never too soon.
+ */
+function isTooSoon(w: World, howMany: number): boolean {
+  const { againYears, perYear } = w.pack.params.lifeEvents;
+  const last = lastOf(w)?.day;
+  const apart = 12 * DAYS_PER_MONTH * againYears * (1 + SPREAD / 2) / howMany;
+  if (last === undefined || apart <= 12 * DAYS_PER_MONTH / perYear) return false;
+  return w.day - last < apart * (1 + UNEVEN * (2 * drawFor(w, PACE, last) - 1)) - DAYS_PER_MONTH / 2;
 }
 
 /** Something happens to the player today, if there is anything that fits their life: never the same twice about the same person. */
@@ -148,12 +163,13 @@ function openCard(w: World): void {
   const isLast = (key: string) => last?.keys.includes(key) ?? false;
   const lastTheme = w.pack.lifeEvents.find(({ id }) => isLast(id))?.theme;
   const about = (personId: Id | null) => personId !== null && (last?.keys.some((key) => key.endsWith(`:${personId}`)) ?? false);
-  const fitting = w.pack.lifeEvents.flatMap((def, i) => {
+  const ofThisLife = w.pack.lifeEvents.flatMap((def, i) => {
     if (!mayCome(w, def, cash)) return [];
     const subjects = subjectsOf(w, def).filter(({ personId }) => personId === null || player.lifeLast[`${def.id}:${personId}`] === undefined);
     return subjects.length === 0 ? [] : [{ def, i, subjects }];
   });
-  if (drawFor(w, SPARED, w.day) >= fitting.length / ENOUGH) return;
+  if (isTooSoon(w, ofThisLife.length)) return;
+  const fitting = ofThisLife.filter(({ def }) => hasRested(w, def));
   const chosen = drawOne(fitting, ({ def }) => def.weight * (def.theme === lastTheme ? AGAIN : 1), ({ i }) => drawFor(w, WHICH, w.day, i));
   if (chosen === undefined) return;
   const { def, subjects } = chosen;

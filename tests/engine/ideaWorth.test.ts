@@ -381,12 +381,24 @@ describe('the first money of others', () => {
     }
   });
 
+  it('counts the company for the same however much is asked for, so that less money takes less of it', () => {
+    const w = game();
+    const c = founded(w, GREAT);
+    const { months, partMost } = idea(w).rounds;
+    const need = 12_000_00 * months[4]!;
+    const [all, third, little] = [need, need / 3, 20_000_00].map((wanted) => firstMoney(w, c, wanted, 1_000_000_00)!);
+    expect([third!.before, little!.before]).toEqual([all!.before, all!.before]);
+    expect(all!.before).toBeCloseTo((need * (1 - partMost)) / partMost, -2);
+    const part = ({ target, before }: { target: number; before: number }) => target / (target + before);
+    expect(part(third!)).toBeLessThan(0.4 * partMost);
+    expect(part(little!)).toBeLessThan(0.12 * partMost);
+  });
+
   it('never sells shares below what a buyer would pay the founder for theirs', () => {
     const w = game();
     const c = founded(w, GREAT, 2_000_00, { costsM: 2_000_00 });
-    // So little that the most that may be sold does not decide the price.
     const x = firstMoney(w, c, 20_000_00, 1_000_000_00)!;
-    expect(x.before).toBe(worth(w, c));
+    expect(x.before).toBeGreaterThanOrEqual(worth(w, c));
     expect(offeredValue(w, c, mkPerson(w).id, 1e12)).toBeLessThan(x.before);
   });
 

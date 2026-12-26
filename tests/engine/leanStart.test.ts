@@ -10,6 +10,7 @@ import { askCostsM, commit, maybeProposeRound, moneyLasts, openRound, usualCosts
 import { deserialize, serialize } from '../../src/engine/save';
 import { appointCeo } from '../../src/engine/team';
 import { WORLD } from '../../src/engine/types';
+import { monthsPaid } from '../../src/engine/moneyAhead';
 import type { Company, FoundedCompany, World } from '../../src/engine/types';
 import { foundedView, foundingView } from '../../src/engine/views/founding';
 import { closeNow, mkPerson, smallWorld, withPlayer } from './helpers';
@@ -69,7 +70,7 @@ describe('an idea led by who founded it', () => {
     expect(spent / sector.leanCostsM).toBeCloseTo(1, 1);
   });
 
-  it('asks investors for what it will spend once their money is in, and counts the months left at what it spends today', () => {
+  it('asks investors for what it will spend once their money is in, and counts the months left as before it was founded', () => {
     const [lean, full] = [found(), found(true, 1)];
     const [spent] = [month(lean), month(full)];
     expect(usualCostsM(lean.w, lean.c)).toBe(usualCostsM(full.w, full.c));
@@ -81,8 +82,10 @@ describe('an idea led by who founded it', () => {
       transfer(w, c.id, WORLD, balance(w, c.id) - cash, 'costs');
       return maybeProposeRound(w, c)!.payload.targetAmount! / askCostsM(full.w, full.c);
     };
-    // Six months at full costs are more than six at today's.
-    expect(moneyLasts(lean.w, lean.c)).toBeCloseTo(balance(lean.w, lean.c.id) / spent);
+    // For fewer months than at what it spends today: it will spend more. For as many as wherever its months are told.
+    const { months } = monthsPaid(foundedView(lean.w, me(lean.w), lean.c)!.addMoney!.costsAhead, balance(lean.w, lean.c.id));
+    expect(moneyLasts(lean.w, lean.c)).toBe(months);
+    expect(months).toBeLessThan(Math.floor(balance(lean.w, lean.c.id) / spent));
     expect(target(lean, 20_000_00)).toBeCloseTo(target(full, 20_000_00), 1);
   });
 

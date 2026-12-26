@@ -8,7 +8,7 @@ import { focusOf, pausesForOffers } from '../engine/roles';
 import type { Id, Round, World } from '../engine/types';
 import { companyOf } from '../engine/util';
 import { REMINDER_DAYS, roundsAwaiting, setbacksAwaiting } from '../engine/views';
-import type { AnswerAlert, FailedAlert, OfferAlert, PostAlert, PurchaseAlert, RoundAlert, SeatAlert, SetbackAlert, TickNotice } from './protocol';
+import type { AnswerAlert, ExecLetAlert, FailedAlert, OfferAlert, PostAlert, PurchaseAlert, RoundAlert, SeatAlert, SetbackAlert, TickNotice } from './protocol';
 
 
 type PostLostAlert = Extract<TickNotice, { kind: 'postLost' }>['posts'][number];
@@ -75,6 +75,7 @@ interface Work {
   answers: AnswerAlert[];
   companies: CompanyAlert[];
   failed: FailedAlert[];
+  people: ExecLetAlert[];
   purchases: PurchaseAlert[];
   /** See `focusOfPlayer`. */
   focus: number;
@@ -92,7 +93,7 @@ function inRed(w: World, companyId: Id): Pick<CompanyAlert, 'red'> {
  * left by choice, which is no news to them.
  */
 export function workToday(w: World): Work {
-  const work: Work = { offers: [], setbacks: [], posts: [], answers: [], companies: [], failed: [], purchases: [], focus: focusOfPlayer(w) };
+  const work: Work = { offers: [], setbacks: [], posts: [], answers: [], companies: [], failed: [], people: [], purchases: [], focus: focusOfPlayer(w) };
   const { player, day } = w;
   if (!player) return work;
   for (const { id, companyId, kind, area, openedDay } of Object.values(player.jobOffers)) {
@@ -112,6 +113,9 @@ export function workToday(w: World): Work {
       ...(data.founder === 1 && { founder: true as const }), ...(data.yourVote === 1 && { yourVote: true as const }),
       ...(data.nobody === 1 && { nobody: true as const }),
     });
+    if (kind === 'execLeft' && data.yours === 1) {
+      work.people.unshift({ ...company, personName: String(data.name), area: data.area as ExecLetAlert['area'], how: data.how as ExecLetAlert['how'] });
+    }
     if (kind === 'bankrupt' && data.mine !== undefined) work.failed.unshift({ ...company, founded: data.mine === 'founded', lost: Number(data.lost ?? 0) });
     if (kind === 'purchaseEnded') {
       work.purchases.unshift({
@@ -135,7 +139,7 @@ export function workToday(w: World): Work {
 
 /** The overload is told once, on the day they come to have too much to do, and not each time it gets worse. */
 function workNotices(
-  w: World, { offers, setbacks, posts, answers, companies, failed, purchases, focus }: Work, focusBefore: number,
+  w: World, { offers, setbacks, posts, answers, companies, failed, people, purchases, focus }: Work, focusBefore: number,
 ): TickNotice[] {
   const notices: TickNotice[] = [];
   if (offers.length > 0) notices.push({ kind: 'jobOffer', offers, stops: pausesForOffers(w) });
@@ -144,6 +148,7 @@ function workNotices(
   if (answers.length > 0) notices.push({ kind: 'applicationAnswered', answers });
   if (companies.length > 0) notices.push({ kind: 'shortOfCash', companies });
   if (failed.length > 0) notices.push({ kind: 'failed', companies: failed });
+  if (people.length > 0) notices.push({ kind: 'execLet', people });
   if (purchases.length > 0) notices.push({ kind: 'purchaseEnded', purchases });
   if (focusBefore === 1 && focus < 1) notices.push({ kind: 'overload', focus });
   return notices;
@@ -159,7 +164,7 @@ export function workAfterCommand(w: World, before: Work): TickNotice[] {
   return workNotices(w, {
     offers: fresh(now.offers, before.offers), setbacks: fresh(now.setbacks, before.setbacks), posts: fresh(now.posts, before.posts),
     answers: fresh(now.answers, before.answers), companies: fresh(now.companies, before.companies),
-    failed: fresh(now.failed, before.failed), purchases: fresh(now.purchases, before.purchases), focus: now.focus,
+    failed: fresh(now.failed, before.failed), people: fresh(now.people, before.people), purchases: fresh(now.purchases, before.purchases), focus: now.focus,
   }, before.focus);
 }
 

@@ -251,11 +251,12 @@ function SetbackNotice() {
 }
 
 function workText(news: WorkNews): string {
-  const { answered, overload, shortOfCash, shortOfCashAlone } = jobs.notice;
+  const { answered, execLet, overload, shortOfCash, shortOfCashAlone } = jobs.notice;
   if (news.kind === 'overload') return fill(overload, { part: fmtPctWithArticle(news.focus) });
   const company = news.companyName;
   if (news.kind === 'shortOfCash') return fill(cashText(news, { alone: shortOfCashAlone, notAlone: shortOfCash }), { company });
   if (news.kind === 'failed') return fill(failedText(news), { company });
+  if (news.kind === 'execLet') return `${fill(execLet[news.how], { company, person: news.personName, area: it.news.area[news.area] })} ${execLet.keep}`;
   if (news.kind === 'purchase') return fill(purchaseText(news.outcome), { company, target: news.targetName, why: purchaseWhy(news.why) });
   const role = roleInText({ kind: news.post, area: news.area });
   if (news.kind === 'postLost') return fill(lostText(news.how, news.why), { company, role });
@@ -276,7 +277,7 @@ function WorkNotices({ isTogether }: { isTogether: boolean }) {
         {workText(one)}
         {one.stopped && <Stopped />}
       </p>
-      {one.kind === 'shortOfCash' || one.kind === 'failed' || one.kind === 'purchase' || (one.kind === 'answer' && one.outcome === 'accepted') ? (
+      {one.kind === 'shortOfCash' || one.kind === 'failed' || one.kind === 'execLet' || one.kind === 'purchase' || (one.kind === 'answer' && one.outcome === 'accepted') ? (
         <Link to="company" params={{ companyId: one.companyId }} className="control">
           {t.seatNotice.toCompany}
         </Link>

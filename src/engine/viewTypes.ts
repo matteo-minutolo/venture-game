@@ -222,7 +222,7 @@ export interface RedView {
 export interface FoundedView {
   /** How they may close it: `now` with `closeCompany`, `vote` by asking the shareholders for `liquidation`; null if they may not. */
   close: 'now' | 'vote' | null;
-  /** Why not, if it is because new capital is being raised or decided on. */
+  /** Why not, if it is because a round is open: a vote on one is none. */
   closeBlock?: 'raising';
   mayChangeLogo: boolean;
   /** While it is judged for its idea: in all the player owns it counts for what that makes it worth, and the page says so. Absent otherwise. */
@@ -942,6 +942,8 @@ export interface CareerView {
   offers: JobOfferView[];
   /** All they have ever led are companies of their own that have not grown: why nobody offers them the lead of another. */
   ledOnlyNewborn: boolean;
+  /** They have not led a company, or an area of one, for a year in all: nobody comes to offer them the lead of theirs. */
+  offeredNoLead: boolean;
   /** What they have asked for and what they were told, the latest first. */
   applications: ApplicationView[];
   /**

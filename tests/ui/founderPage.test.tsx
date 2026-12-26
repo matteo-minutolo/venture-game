@@ -279,7 +279,7 @@ describe('what a founder reads on the page', () => {
     expect(screen.getByRole('dialog').textContent).not.toContain('non avresti più la metà');
   });
 
-  test.each([[14, 'I soldi bastano ancora per almeno 14 mesi: gli investitori ti ascolteranno quando basteranno per meno di 6 mesi.'], [null, 'per ora non perde soldi']])('while its money lasts, investors do not listen: %s', async (months, words) => {
+  test.each([[14, 'I soldi bastano ancora per circa 14 mesi: gli investitori ti ascolteranno quando basteranno per meno di 6 mesi.'], [null, 'per ora non perde soldi']])('while its money lasts, investors do not listen: %s', async (months, words) => {
     await open({ ...own, mandate: { ...own.mandate!, round: 'moneyLasts' }, roundTerms: { ...own.roundTerms!, moneyLasts: { months, below: 6 } } });
     expect(screen.getByTestId('mandate').textContent!.replaceAll('\u00a0', ' ')).toContain(words);
   });

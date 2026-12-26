@@ -31,15 +31,13 @@ import { tidyWork } from './commands';
 import { closeJobsOf, stepJobsDay, stepJobsMonth, succession } from './jobs';
 import { closeSetbacksOf, stepSetbacksDay, stepSetbacksMonth } from './setbacks';
 import { stepRedDay } from './red';
-import { isSeenRaising } from './proposals';
-import { hasOpenRound, maybeProposeRound, openDecidedRound, stepRoundsDay } from './rounds';
+import { hasOpenRound, isRoundOpen, maybeProposeRound, openDecidedRound, stepRoundsDay } from './rounds';
 import {
   appointCeo, leaveAllPosts, mayChangeCourse, refillTalent, setCourse, stepCoursesQuarter, stepTeamMonth, wouldLead,
 } from './team';
 import { rolesOf, stepExperienceYear } from './roles';
 import { stepSuccessYear } from './success';
 import { COURSES } from './types';
-import { WORLD } from './types';
 import type { Company, Id, Motion, News, World } from './types';
 import { insertAscending } from './util';
 
@@ -70,8 +68,8 @@ function applyMotion(w: World, m: Motion, later: Motion[]): boolean {
   switch (m.kind) {
     case 'capitalIncrease':
       if (!hasOpenRound(w, company.id)) {
-        const { targetAmount, pricePerShare, askedBy, wasBelow, ofShares, over } = m.payload;
-        const round = openDecidedRound(w, company, targetAmount!, pricePerShare, ofShares);
+        const { targetAmount, pricePerShare, askedBy, wasBelow, ofShares, counted, over } = m.payload;
+        const round = openDecidedRound(w, company, targetAmount!, pricePerShare, ofShares, counted);
         if (round !== null && askedBy !== undefined) noteAsked(w, company, round, askedBy, m.openedDay, wasBelow === 1);
         if (round !== null) noteOver(round, over);
       }
@@ -102,7 +100,7 @@ function applyMotion(w: World, m: Motion, later: Motion[]): boolean {
       break;
     case 'liquidation':
       // The till they agreed to share is not to be filled by others in the meantime.
-      if (hasOpenRound(w, company.id) || isSeenRaising(w, company.id, m.proposerId ?? WORLD)) {
+      if (isRoundOpen(w, company.id)) {
         voidMotion(w, m, 'raising');
         break;
       }

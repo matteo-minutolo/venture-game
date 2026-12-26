@@ -154,6 +154,8 @@ export interface Exec {
   personId: Id;
   sinceDay: Day;
   salaryM: Cents;
+  /** The player, who led the company, chose them. */
+  chosen?: true;
 }
 
 /** A seat on a board, and who sits there. */
@@ -709,6 +711,8 @@ export type SavedShape = [version: number, style: string, width: number, colours
 
 /** A company founded by the player, alive or not, and all that is kept of it for that reason (see founding.ts). */
 export interface FoundedCompany {
+  /** What founding it cost, gone at once and no part of what the shares were paid. Absent in games of before. */
+  cost?: Cents;
   id: Id;
   day: Day;
   sectorId: string;
@@ -748,6 +752,11 @@ export interface FoundedCompany {
 
 /** What only the player has; their cash and shares are kept like everyone's. */
 export interface PlayerState {
+  /**
+   * The stretches of days in which they led a company, or an area of one, in posts that have ended: in order, and apart. Not of their own
+   * that have not grown. Absent if there are none, and in games of before until a post ends: their career says it (`daysWorked`).
+   */
+  worked?: [Day, Day][];
   /** Index into `Params.lifestyles`. */
   lifestyle: 0 | 1 | 2;
   salaryM: Cents;

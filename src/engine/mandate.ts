@@ -4,8 +4,8 @@
  * Whoever leads a company with no board decides alone; where a board sits, it votes on what they
  * ask for, and never the player on a deal with themself (`isConflicted`).
  */
+import { monthsOfCash } from './founding';
 import { hasInterestIn, isClosing, isDecidingExit, noteDecision, openMotion, pendingMotions } from './governance';
-import { runwayMonths } from './financials';
 import { foundedOf, founderLock } from './founded';
 import { estimate, eyesOn } from './knowledge';
 import { isByIdea } from './ideaWorth';
@@ -86,7 +86,7 @@ function blockOfDay(w: World, c: Company, personId: Id, power: Power, area?: Exe
       const empty = areas.filter((one) => c.execs[one] === null);
       if (empty.length === 0) return 'notReady';
       if (empty.every((one) => heldForOffer(w, c, one))) return 'pending';
-      return annualProfit(c) > 0 || runwayMonths(w, c) >= w.pack.params.team.hireMinRunwayMonths ? null : 'hireMonths';
+      return annualProfit(c) > 0 || monthsOfCash(w, c) >= w.pack.params.team.hireMinRunwayMonths ? null : 'hireMonths';
     }
     case 'dismiss':
       return areas.some((one) => c.execs[one] !== null) ? null : 'notReady';
@@ -222,7 +222,7 @@ function toldToFounder(w: World, c: Company): News['data'] {
  * is being decided.
  */
 export function warnOfCash(w: World, c: Company): void {
-  const isShort = runwayMonths(w, c) < URGENT_RUNWAY_MONTHS;
+  const isShort = monthsOfCash(w, c) < URGENT_RUNWAY_MONTHS;
   const founded = foundedOf(w, c.id);
   if (founded !== null && !isShort) delete founded.toldOfCash;
   const asFounder = isFollowedByFounder(w, c);
@@ -276,7 +276,8 @@ function hire(w: World, player: Id, c: Company, area: ExecArea, personId: Id): C
   if (block !== null) return refuse(block);
   // Among those who would come this month: the others have not said why they would not.
   if (!candidatesFor(w, c, area, player).includes(personId)) return refuse('notAllowed');
-  hireExec(w, c, area, personId);
+  const exec = hireExec(w, c, area, personId);
+  if (c.ceoId === player) exec.chosen = true;
   return OK;
 }
 
@@ -353,8 +354,8 @@ function askForRound(w: World, player: Id, c: Company, targetAmount: Cents, pric
   if (!isWithin(pricePerShare, price) || !isWithin(targetAmount, target) || targetAmount < pricePerShare) return refuse('outOfRange');
   const wasBelow = isBelow(w, player, c, pricePerShare);
   const over = overOf(w, player, c, targetAmount, pricePerShare);
-  const payload = { targetAmount, pricePerShare, askedBy: player, ...(over !== null && { over: OVERS.indexOf(over) + 1 }), ...(wasBelow && { wasBelow: 1 }), ...(isByIdea(w, c) && { ofShares: c.sharesOutstanding }) };
-  if (!isPutToOthers(w, c, player, 'capitalIncrease', payload, runwayMonths(w, c) < URGENT_RUNWAY_MONTHS)) {
+  const payload = { targetAmount, pricePerShare, askedBy: player, ...(over !== null && { over: OVERS.indexOf(over) + 1 }), ...(wasBelow && { wasBelow: 1 }), ...(isByIdea(w, c) && { ofShares: c.sharesOutstanding, ...(byAmount && { counted: byAmount.before }) }) };
+  if (!isPutToOthers(w, c, player, 'capitalIncrease', payload, monthsOfCash(w, c) < URGENT_RUNWAY_MONTHS)) {
     const round = openDecidedRound(w, c, targetAmount, pricePerShare);
     if (round !== null) {
       noteAsked(w, c, round, player, w.day, wasBelow);

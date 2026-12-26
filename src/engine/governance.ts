@@ -4,9 +4,9 @@
  * and resolution; outcomes are not applied here: the daily tick does that with the
  * motions returned by `stepMotionsDay`. Everybody, the player included, votes the same way.
  */
+import { monthsOfCash } from './founding';
 import { nextQuarterStart, yearsBetween } from './calendar';
 import { companiesOf, holdersOf, isFounder, stake } from './captable';
-import { runwayMonths } from './financials';
 import { fameOf } from './fame';
 import { foundedOf, paidBy } from './founded';
 import { isByIdea } from './ideaWorth';
@@ -635,7 +635,7 @@ function acceptsClosing(w: World, c: Company, holderId: Id): boolean {
   const { own, taken } = foundedOf(w, c.id)!;
   const partOf = (id: Id) => (Math.max(0, balance(w, c.id)) * (c.shares[id] ?? 0)) / c.sharesOutstanding;
   if (partOf(w.playerId!) > own - taken) return false;
-  return partOf(holderId) >= paidBy(w, c.id, holderId)!.paid || runwayMonths(w, c) < LAST_MONTHS;
+  return partOf(holderId) >= paidBy(w, c.id, holderId)!.paid || monthsOfCash(w, c) < LAST_MONTHS;
 }
 
 /**
@@ -700,7 +700,7 @@ export function holderFavours(w: World, c: Company, m: Pick<Motion, 'kind' | 'pa
       return offer >= aiEstimateValue(w, holderId, c.id) * (1 + attachment);
     }
     case 'capitalIncrease': {
-      const needsMoney = runwayMonths(w, c) < w.pack.params.roundRunwayTriggerMonths;
+      const needsMoney = monthsOfCash(w, c) < w.pack.params.roundRunwayTriggerMonths;
       return needsMoney && isFairPrice(w, c, m, holderId) && !(stake(w, c.id, holderId) > 0.5 && annualProfit(c) > 0);
     }
     case 'ipo':

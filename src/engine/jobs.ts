@@ -11,11 +11,10 @@
 import { abilityFor } from './abilities';
 import { chairCandidate, syncBoard, takeBackSeat } from './board';
 import { isQuarterStart, ymd } from './calendar';
-import { seatBackFrom } from './careers';
+import { daysWorked, isNewborn, seatBackFrom } from './careers';
 import { leftSoon, stepDown } from './chair';
 import { fameOf, fameStars } from './fame';
 import { runwayMonths } from './financials';
-import { foundedOf } from './founded';
 import { openMotion, pendingMotions } from './governance';
 import { abilityStars, estimate, eyesOn } from './knowledge';
 import { EXEC_AREAS, operativePayM, salaryFor } from './pay';
@@ -115,17 +114,11 @@ const workedAt = (w: World, playerId: Id): Id[] => [
   ...w.news.filter(({ kind, data }) => kind === 'postLost' && isOperative(data.kind)).map(({ companyId }) => companyId!),
 ];
 
-/** Whether it is, or was to its end, an idea or a seed of the player's own: anybody can name themselves the head of one, for a day. */
-function isNewborn(w: World, companyId: Id): boolean {
-  const founded = foundedOf(w, companyId);
-  return founded !== null && founded.grown !== true;
-}
+/** Days for which somebody must have led a company, or an area of one, for others to come and offer them the lead of theirs. */
+const WORKED_DAYS = 365;
 
-/**
- * Whether the player leads or has led a company, or an area of one: nobody comes to offer a whole company to who never has. One
- * they founded counts from when it has grown.
- */
-const hasWorked = (w: World, playerId: Id): boolean => workedAt(w, playerId).some((companyId) => !isNewborn(w, companyId));
+/** Whether others may come and offer the player the lead of their company: a month at the head of one that then failed is not enough. */
+export const hasWorked = (w: World): boolean => daysWorked(w) >= WORKED_DAYS;
 
 /** Whether all that the player has ever led are companies of their own that have not grown: why nobody offers them the lead of another. */
 export function hasLedOnlyNewborn(w: World, playerId: Id): boolean {
@@ -433,7 +426,7 @@ export function moneySeen(w: World, observerId: Id, c: Company, offered: JobOffe
 
 /**
  * Whether the company thinks of the player now that its head is going: always, if they work there;
- * otherwise, if they have worked at the top of a company, only a sound one, and only now and then, so
+ * otherwise, if they have worked at the top of a company for a year, only a sound one, and only now and then, so
  * that a large world does not offer them a company a week.
  */
 function thinksOfPlayer(w: World, c: Company, player: Player): boolean {
@@ -442,7 +435,7 @@ function thinksOfPlayer(w: World, c: Company, player: Player): boolean {
   if (worksIn(w, player.id, c)) return true;
   if (!isSound(w, c)) return false;
   if (hash01(w.seed, c.id, DRAW.head, w.day) >= (w.pack.params.jobs.leadsOffered * aYear) / w.companyIds.length) return false;
-  return hasWorked(w, player.id) && standingFor(w, player.id, 'ceo') <= withinReach(w, c);
+  return hasWorked(w) && standingFor(w, player.id, 'ceo') <= withinReach(w, c);
 }
 
 /**

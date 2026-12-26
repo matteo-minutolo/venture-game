@@ -25,7 +25,7 @@ I numeri con l'asterisco (*) sono provvisori: possono cambiare dopo la taratura.
 - **Ci si sposa dopo almeno nove mesi***. Puoi chiederlo tu, o te lo chiede l'altra persona.
 - **La festa costa in base a come vivi**: € 5.000, € 25.000 o € 120.000*.
 - **Ognuno tiene quello che ha.** Sposarti non ti dà né soldi né quote.
-- **Chi vive con te e non ha uno stipendio** aumenta le tue spese di quattro decimi*.
+- **Chi vive con te e non ha uno stipendio** aumenta le tue spese di un quinto*.
 
 ### Se va male
 
@@ -39,7 +39,7 @@ I numeri con l'asterisco (*) sono provvisori: possono cambiare dopo la taratura.
 - **Un figlio può nascere se siete sposati**, non prima di nove mesi da quando lo decidete. Può volerci di più, e dipende dall'età della madre.
 - **Adottare si può sempre, anche da soli.** Ogni anno tre bambini, da pochi mesi a 8 anni*, cercano una famiglia. Costa € 6.000*.
 - **Puoi avere fino a sei figli***, contando anche quelli grandi.
-- **Un bambino costa ogni mese** € 400, € 900 o € 2.500*, in base a come vivi, più la scuola.
+- **Un bambino costa ogni mese** € 200, € 450 o € 1.250*, in base a come vivi, più la scuola.
 - **Somigliano ai genitori** nel volto, nel carattere e un poco nel talento. Chi arriva con l'adozione ha un volto e talenti tutti suoi.
 - **Hanno il volto della loro età**, e li vedi crescere anno per anno.
 - **Fino a 14 anni non sai in che cosa sono bravi**: vedi solo che cosa piace loro. Poi leggi delle stelle, all'inizio poco precise.

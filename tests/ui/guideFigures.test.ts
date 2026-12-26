@@ -50,7 +50,7 @@ describe('the figures of the family, in the guide and in the decisions', () => {
     expect(said).toContain(`Ci si sposa dopo almeno ${WORDS[marriage.warmth.leastMonths]} mesi*`);
     expect(said).toContain(`${three(marriage.wedding)}*`);
     expect(said).toContain(`Al massimo ${WORDS[marriage.gesturesAMonth]} occasioni al mese*`);
-    expect([marriage.settlement.part, marriage.settlement.most, marriage.spouseLiving, marriage.cold.months]).toEqual([0.25, 0.5, 0.4, 12]);
+    expect([marriage.settlement.part, marriage.settlement.most, marriage.spouseLiving, marriage.cold.months]).toEqual([0.25, 0.5, 0.2, 12]);
   });
 
   test('children, and adoption', () => {

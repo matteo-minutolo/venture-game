@@ -557,9 +557,9 @@ describe('growing up', () => {
     bearChild(w, [me, spouse], w.day - Math.ceil(17.9 * YEAR));
     bearChild(w, [me, spouse], w.day - Math.ceil(18.1 * YEAR));
     w.player!.lifestyle = 0;
-    expect(childrenCostM(w)).toBe(800_00);
+    expect(childrenCostM(w)).toBe(400_00);
     w.player!.lifestyle = 2;
-    expect(childrenCostM(w)).toBe(5_000_00);
+    expect(childrenCostM(w)).toBe(2_500_00);
     w.playerId = null;
     expect(childrenCostM(w)).toBe(0);
   });

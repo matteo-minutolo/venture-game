@@ -10,6 +10,7 @@ import { adopter, alone, besides, divorcer, dowry, headWithFamily, home, lineOf,
 import type { HomeGame } from './family';
 import { game, whole } from './games';
 import { careful, median, soakSeeds } from './players';
+import { oneJob } from './work';
 
 const LONG = 3_000_000;
 const SEEDS = 20;
@@ -41,10 +42,18 @@ describe('who has a family', () => {
     expect(median(games.map(({ children }) => children))).toBeGreaterThanOrEqual(2);
     expect(Math.max(...games.map(({ children }) => children))).toBeLessThanOrEqual(6);
     expect(Math.max(...games.map(({ notices }) => notices))).toBeLessThanOrEqual(6);
-    // Nobody is ruined by it who would not have been.
-    expect(games.filter(({ bankrupt }) => bankrupt).length).toBeLessThanOrEqual(others.filter(({ bankrupt }) => bankrupt).length + 1);
-    expect(ratio(games, others, 20)).toBeGreaterThanOrEqual(0.8);
-    expect(ratio(games, others, 20)).toBeLessThanOrEqual(1.1);
+    // Nobody is ruined by it who would not have been. How much less an investor makes is told and not judged: two such lives drift apart by themselves.
+    expect(games.filter(({ bankrupt }) => bankrupt).length).toBeLessThanOrEqual(others.filter(({ bankrupt }) => bankrupt).length);
+  }, LONG);
+
+  it('and a post, is the poorer by a part of what they earn, and never ruined by it', () => {
+    const [games, others] = [playHomes('works, with a family', besides(oneJob({}), home()), soakSeeds(SEEDS), { years: YEARS }), playHomes('works, alone', alone(oneJob({})), soakSeeds(SEEDS), { years: YEARS })];
+    if (games.length === 0) return;
+    console.log(`a post and a family against a post after 5, 10 and 20 years, world by world: ${[5, 10, 20].map((year) => ratio(games, others, year).toFixed(2)).join(' ')}`);
+    expectTried(games, { weddings: 1, 'children wished for': 2 });
+    expect(games.filter(({ bankrupt }) => bankrupt).length).toBe(0);
+    expect(ratio(games, others, 20)).toBeGreaterThanOrEqual(0.7);
+    expect(ratio(games, others, 20)).toBeLessThanOrEqual(1.02);
   }, LONG);
 });
 

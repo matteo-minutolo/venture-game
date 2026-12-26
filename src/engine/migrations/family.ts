@@ -28,7 +28,7 @@ export const FAMILIES_FOR_OLD_GAMES = {
     cold: { below: 15, months: 12 },
     settlement: { part: 0.25, most: 0.5 },
     againYears: 6,
-    spouseLiving: 0.4,
+    spouseLiving: 0.2,
   },
   children: {
     chance: [[18, 0.5], [30, 0.5], [38, 0.3], [45, 0]],
@@ -39,12 +39,12 @@ export const FAMILIES_FOR_OLD_GAMES = {
     edge: 0.5,
     mostEdge: 0.125,
     traits: [{ at: 8, chance: 1 }, { at: 16, chance: 0.5 }],
-    livingM: [40000, 90000, 250000],
+    livingM: [20000, 45000, 125000],
   },
   upbringing: {
     ages: [6, 11, 14],
     answerDays: 30,
-    schools: { state: { costY: 0, ahead: 0 }, private: { costY: 1200000, ahead: 0.06 }, abroad: { costY: 4500000, ahead: 0.1 } },
+    schools: { state: { costY: 0, ahead: 0 }, private: { costY: 1200000, ahead: 0.12 }, abroad: { costY: 4500000, ahead: 0.2 } },
     mentor: { fromAge: 14, opinion: 20, stars: 3.5, adds: 0.04 },
   },
   placing: { tooHighBy: 1, years: 2, lesson: 1.5, leave: 1.5 },

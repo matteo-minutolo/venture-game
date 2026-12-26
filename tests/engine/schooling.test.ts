@@ -224,8 +224,8 @@ describe('what it does', () => {
     ABILITIES.forEach((ability, k) => {
       expect([priv![k]!.max, abroad![k]!.max], ability).toEqual([state![k]!.max, state![k]!.max]);
       const missing = state![k]!.max - state![k]!.now;
-      expect(priv![k]!.now - state![k]!.now, ability).toBeCloseTo(0.06 * missing, 3);
-      expect(abroad![k]!.now - state![k]!.now, ability).toBeCloseTo(0.1 * missing, 3);
+      expect(priv![k]!.now - state![k]!.now, ability).toBeCloseTo(0.12 * missing, 3);
+      expect(abroad![k]!.now - state![k]!.now, ability).toBeCloseTo(0.2 * missing, 3);
     });
   });
 

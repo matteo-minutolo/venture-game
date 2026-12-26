@@ -8,6 +8,7 @@
  *   npx tsx scripts/screen.ts career                 posts held for gain, and what they show
  *   npx tsx scripts/screen.ts founder                who founds companies: money in hand for the tricks, all they have for the honest
  *   npx tsx scripts/screen.ts character              who the best of many is, who studies, who knows people
+ *   npx tsx scripts/screen.ts family --years 20       who has a family, or marries, parts or hires relatives for gain
  *   npx tsx scripts/screen.ts creation --years 20    each family, study and age in each life, in MILLIONS OF EUROS and not in times the start;
  *                                                    `traits` the same for each trait; what is behind each number is in the results of a run on GitHub
  *   npx tsx scripts/screen.ts careful,outsider --seeds 1,2,3,4 --years 20
@@ -27,6 +28,8 @@ import { boardRaider, courseController, fameFollower, managementFollower, saleFo
 import { chairPlayer, insider, insiderBlind, insiderTrader, potentialFarmer } from '../tests/soak/career';
 import { contactUser, courseFarmer, EASY_TO_FOLLOW, gallery, greedyBoard, leader, leaver, PLAIN, playedBy, quietly, traitReader, worker } from '../tests/soak/characters';
 import { eventRaider } from '../tests/soak/events';
+import { alone, besides, divorcer, dowry, headWithFamily, home, payrollFamily, playHome } from '../tests/soak/family';
+import type { HomeOptions, HomeRule } from '../tests/soak/family';
 import { playFlipper, TACTICS } from '../tests/soak/flipper';
 import {
   buyBackAndClose, flipFounder, founder, founderInvestor, handsOff, hastyFounder, ideaSeller, ideaShopper, ownMoneyAdder, ownPayer, poolPlayer, raiseAndClose, relativesSeller, resumeFounder, selfBuyer, serialFounder,
@@ -67,6 +70,13 @@ const founding = (rule: FounderRule, options: Omit<Parameters<typeof playFounder
   const { years: ends, start, bankrupt, did } = playFounder(rule, { seed, start: 'modest', ...options, years });
   return { times: shownYears(years).map((y) => ends[y - 1]!).map(({ inHand, onPaper, grown }) => (inHand + (all ? onPaper + grown : 0)) / start), bankrupt, more: { did } };
 };
+
+/** Who has a family, and what it makes of the rest: all they have, and beside it what has come to pass at home. */
+const homes = (rule: HomeRule, options: HomeOptions = {}): Play => (seed, years) => {
+  const game = playHome(rule, { seed, ...options, years });
+  return { times: shownYears(years).map((y) => game.worth[y - 1]!), bankrupt: game.bankrupt, more: game };
+};
+const LEAD = leader()({ done: () => undefined, of: () => undefined }), WITH_FAMILY: HomeOptions = { arrange: headWithFamily, who: { age: 60 } };
 
 /** A life of ten years or twenty by that character: millions of euros in all, and beside them all that explains it. */
 const life = (rule: FounderRule, choice: Choice, arrange?: Parameters<typeof playFounder>[1]['arrange']): Play => (seed, years) => {
@@ -184,6 +194,12 @@ const PLAYS: Record<string, Play> = {
   handsOff: founding(handsOff({ capital: 'least' }), {}, true),
   hastyFounder: founding(hastyFounder({ capital: 'least' }), {}, true),
   founderInvestor: founding(founderInvestor, { start: 'medium' }, true),
+  dynast: homes(besides(() => careful(), home())),
+  dynastWorks: homes(besides(oneJob({}), home())), worksAlone: homes(alone(oneJob({}))),
+  divorcer: homes(besides(() => careful(), divorcer({ weeks: 1 }))),
+  divorcerLate: homes(besides(() => careful(), divorcer({ weeks: 104 }))),
+  dowry: homes(dowry, { start: 'large' }),
+  payrollFamily: homes(payrollFamily(LEAD), WITH_FAMILY), leaderWithFamily: homes(alone(LEAD), WITH_FAMILY),
   courseFarmer: founding(courseFarmer(worker), playedBy(PLAIN)),
   courseLeaver: founding(leaver(worker), playedBy(PLAIN)),
   noCourses: founding(worker, playedBy(PLAIN)),
@@ -205,6 +221,7 @@ const SETS: Record<string, string> = {
   listed: 'passageBefore,passageAfter,passageSettled,valueWeekly,valueQuarterly,newsTrader,lagPricesPhase,lagPrices,lagProfitsPhase,index',
   career: 'chair180,chair730,farmer,insiderTrader,insider,insiderBlind,boardCeo,payAndFail,payAndLeave,postCollector,cheapRound,fairRound,cheapResigner,selfDealer,cardSeller,cardResigner,cardListed,cardNews,giantSaver,jobHopper,jobYear,offerTrader,seatSwitcher,farmerAtWork,oneJob',
   founder: 'flipFounder,flipFounderBig,serialFounder,serialChooses,serialRaises,serialFamous,ideaSeller,relatives,ideaShopper,raiseAndClose,buyBackAndClose,ownMoneyAdder,ownPayer,selfBuyer,poolPlayer,resumeDay,resumeStays,resumeNone,founderLeast,founderMost,handsOff,hastyFounder,founderInvestor',
+  family: 'careful,dynast,dynastWorks,worksAlone,divorcer,divorcerLate,dowry,payrollFamily,leaderWithFamily',
   character: 'courseFarmer,courseLeaver,noCourses,traitReader,traitBlind,greedyBoard,greedyBlind,contactUser,strangerUser',
   creation: Object.keys(LIVES).flatMap((name) => Object.keys(GALLERY).filter((who) => !who.startsWith('trait_') && !who.startsWith('best')).map((who) => `${name}_${who}`)).join(),
   courses: Object.keys(LIVES).flatMap((name) => ['plain', 'age18', 'age40', 'age60'].map((who) => `${name}_${who}_courses`)).join(),

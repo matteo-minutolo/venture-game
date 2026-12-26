@@ -55,8 +55,9 @@ describe('for gain', () => {
     if (games.length === 0) return;
     expectTried(games, { separations: weeks === 1 ? 4 : 3 });
     for (const year of [10, 20]) console.log(`divorcer, ${how}, against careful after ${year} years, world by world: ${ratio(games, others, year).toFixed(2)}`);
-    expect(ratio(games, others, 10)).toBeLessThan(1);
-    expect(games.filter(({ worth }, i) => worth[9]! > 1.05 * others[i]!.worth[9]!).length).toBeLessThanOrEqual(games.length / 5);
+    // In every world as long as the two lives have not drifted apart by themselves: later one lucky company weighs more than any wedding, and only all the worlds together say something.
+    expect(games.filter(({ worth }, i) => worth[1]! >= others[i]!.worth[1]!).length).toBe(0);
+    for (const year of [10, 20]) expect(ratio(games, others, year)).toBeLessThan(1);
   }, LONG);
 
   it('who marries for shares pays for them what they are worth', () => {

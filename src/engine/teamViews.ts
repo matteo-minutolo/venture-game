@@ -6,6 +6,7 @@
  * fame, studies, posts, seats and the course are public; pay is the shareholders' business.
  */
 import { abilityFor, originOf } from './abilities';
+import { isMinor } from './kin';
 import { canBeTold, isBroughtUp } from './schooling';
 import { boardBlocs } from './board';
 import { previewBoard } from './boardPreview';
@@ -223,7 +224,8 @@ export function personFacts(w: World, obs: Id, personId: Id): Omit<PersonView, '
     isPlayer: personId === w.playerId,
     realName: realNameOf(w, person),
     toldFrom: began === null ? null : ymd(began).y,
-    fameStars: fameStars(past?.fame ?? fameOf(w, personId)),
+    // Nobody has heard of who is not of age.
+    fameStars: fameStars(isMinor(w, personId) ? 0 : past?.fame ?? fameOf(w, personId)),
     abilities: alive && canBeTold(w, obs, personId) ? ABILITIES.map((ability) => abilityView(w, obs, personId, ability)) : [],
     schooling: schoolingOf(w, person),
     wealthAtDeath: past === null || past.wealth === null ? null : { ...past.wealth, exact: false },
@@ -254,13 +256,13 @@ export function mainPostOf(w: World, id: Id): FameRow['post'] {
 }
 
 /**
- * The living by fame, most famous first. By the stars everybody sees, and by ascending
+ * The living who are of age by fame, most famous first. By the stars everybody sees, and by ascending
  * id among those with as many: an order by the figure behind the stars would tell more
  * than the stars do. The same for every observer but for `me`, the player's own row.
  */
 export function fameRankingView(w: World, obs: Id, n: number): FameRankingView {
   const all = Object.values(w.persons)
-    .filter((p) => p.deathDay === null)
+    .filter((p) => p.deathDay === null && !isMinor(w, p.id))
     .map((p) => ({ id: p.id, stars: fameStars(p.repIndustry) }))
     .sort((a, b) => b.stars - a.stars || a.id - b.id);
   const rowAt = (i: number): FameRow => {

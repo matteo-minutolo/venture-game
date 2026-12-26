@@ -429,6 +429,8 @@ export const WORLDS: Record<string, () => World> = {
   career() {
     const w = createWorld(loadDataPack(rawFittizioIt), { seed: SEED, scale: 0.1 });
     const player = addPlayer(w, { ...PLAYER, start: 'large' });
+    // Nothing of their life takes their time beside the post.
+    w.pack.params.lifeEvents.perYear = 0;
     advanceDays(w, dayFromIso('2032-01-01') - w.day);
     const c = w.companyIds.map((id) => w.companies[id]!)
       .find((x) => !x.listed && x.board !== null && x.pendingMotionIds.length === 0 && holdersOf(w, x.id).length > 1)!;
@@ -670,7 +672,8 @@ export const WORLDS: Record<string, () => World> = {
 export async function open(name: string): Promise<void> {
   const w = WORLDS[name]!();
   // What happens in their life stops time on days of its own: only where it is what is looked at.
-  if (!name.startsWith('life')) applyCommand(w, { c: 'setLifePause', on: false });
+  // Written, not asked for: after a command the player has already looked at who would come to work for them.
+  if (!name.startsWith('life')) w.settings.pauseOnLife = false;
   const problems = checkInvariants(w);
   if (problems.length > 0) throw new Error(problems.join('\n'));
   await useStore.getState().loadGame(name, w);

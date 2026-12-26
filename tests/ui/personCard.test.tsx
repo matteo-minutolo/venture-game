@@ -80,10 +80,10 @@ describe('the card of a person', () => {
     for (const text of [
       'Entri fra i dirigenti di Bottega Nivale', 'Lasci il consiglio di Bottega Nivale', 'Compri le prime quote di Corsanti Tessuti', 'Vendi le ultime quote di Corsanti Tessuti',
       'Quadrivio entra in borsa', 'La tua fama arriva a 4 stelle', 'Quadrivio viene venduta', 'Seconda Bottega chiude',
-      'Nasce l’amicizia con Lia Sala', 'Comincia la rivalità con Bice Sala', 'Impari il mestiere da Elio Neri', 'Insegni il mestiere a Gino Riva',
+      '«Una scuola vuole il tuo nome»', 'Nasce l’amicizia con Lia Sala', 'Comincia la rivalità con Bice Sala', 'Impari il mestiere da Elio Neri', 'Insegni il mestiere a Gino Riva',
     ]) expect(times(text), text).toBe(1);
     const kinds = new Set([...WHOLE_LIFE.life, ...MY_WHOLE_LIFE.life].map(({ kind }) => kind));
-    expect(kinds.size).toBe(22);
+    expect(kinds.size).toBe(23);
     // Of who is not even remembered only the name is told.
     expect(within(part('person-story')).getByRole('link', { name: 'Lia Sala' }).getAttribute('href')).toBe('#/persona/301');
     expect(within(part('person-story')).queryByRole('link', { name: 'Gino Riva' })).toBeNull();

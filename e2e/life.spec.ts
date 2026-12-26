@@ -1,7 +1,7 @@
 /** What happens in the life of the player: a card answered, one left alone, whether it stops time; whom they know, and something asked of a friend. */
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
-import { openWorld, runTill, watchErrors } from './helpers';
+import { openMine, openWorld, runTill, watchErrors } from './helpers';
 
 const go = (page: Page, name: RegExp) => page.getByRole('navigation').getByRole('link', { name }).click();
 const card = (page: Page) => page.getByTestId('life-card');
@@ -123,3 +123,64 @@ for (const size of [{ width: 1280, height: 720 }, { width: 1920, height: 1080 }]
     expect(errors).toEqual([]);
   });
 }
+
+test('who loses their company to the player becomes a rival, and peace is made in the end', async ({ page }) => {
+  test.setTimeout(240_000);
+  const errors = watchErrors(page);
+  await openWorld(page, 'founderLeads');
+  await openMine(page);
+  await page.locator('#propose-replaceCeo').getByRole('button').click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog).toContainText(' se la prenderà con te.');
+  // Who it is changes with the numbers of the world.
+  const name = /Se passa, (.+?) se la prenderà con te/.exec((await dialog.textContent())!)![1]!;
+  await dialog.getByRole('button', { name: 'Conferma' }).click();
+  await go(page, /^Decisioni/);
+  const vote = page.locator('[data-testid="motion-card"][data-kind="replaceCeo"]').getByRole('button', { name: 'Favorevole' });
+  await runTill(page, async () => vote.isEnabled({ timeout: 100 }).catch(() => false), '2');
+  await vote.click();
+  await go(page, /^Persone/);
+  await runTill(page, async () => (await page.getByRole('button', { name: 'Rivali 1' }).count()) > 0, '2');
+  await page.getByRole('button', { name: 'Rivali 1' }).click();
+  await expect(page.getByTestId('known-person')).toHaveCount(1);
+  await page.getByTestId('known-person').getByRole('link', { name }).click();
+  const panel = page.getByTestId('person-opinion');
+  await expect(panel).toContainText('Non ti sopporta');
+  await expect(panel).toContainText('Per causa tua ha perso la sua azienda');
+  // As many times as it takes: each no closes them for some months, and the page says until when.
+  const ask = panel.getByRole('button', { name: 'Chiedi: Proponi di fare pace' });
+  await runTill(page, async () => {
+    if ((await panel.locator('.tie-rival').count()) === 0) return true;
+    if ((await ask.count()) > 0) {
+      await ask.click();
+      await dialog.getByRole('button', { name: 'Conferma' }).click();
+      await expect(panel.getByRole('status')).toContainText(/fare pace|fatto pace/);
+      await expect(panel).toContainText(/Potrai chiedere di nuovo dal \d+ \p{L}+ \d{4}/u);
+    }
+    return (await panel.locator('.tie-rival').count()) === 0;
+  }, '3', 180_000);
+  await expect(panel).toContainText('Avete fatto pace');
+  await go(page, /^Panoramica/);
+  await expect(page.locator('.news-line').filter({ hasText: `La rivalità con ${name} è finita.` })).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test('money lent to a friend is told of when its months are over, with what it has changed between the two', async ({ page }) => {
+  test.setTimeout(180_000);
+  const errors = watchErrors(page);
+  await openWorld(page, 'life');
+  await go(page, /^Decisioni/);
+  await card(page).getByRole('button', { name: 'Presta la somma, sulla parola' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Conferma' }).click();
+  await expect(page.locator('.life-new')).toBeVisible();
+  await go(page, /^Carriera/);
+  const loans = page.getByTestId('career-loans').getByRole('listitem');
+  await expect(loans).toHaveCount(2);
+  // The one of the ready-made world is over first, then this one.
+  await runTill(page, async () => (await loans.count()) === 0, '3', 120_000);
+  await go(page, /^Decisioni/);
+  const over = page.getByTestId('life-ends').getByRole('listitem').filter({ hasText: /restituisce|perduti/ }).first();
+  await expect(over).toContainText('Piero Bruno');
+  await expect(over.getByTestId('life-changes')).toContainText(/Piero Bruno pensa .*(meglio|peggio) di te\./);
+  expect(errors).toEqual([]);
+});

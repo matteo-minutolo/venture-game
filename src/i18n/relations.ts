@@ -35,7 +35,7 @@ export const owes = {
 
 /** What takes the attention of the player in their life. */
 export const busy = {
-  card: '{points} punti fino al {date}: «{title}».', person: '{points} punti fino al {date}: {name}.', plain: '{points} punti fino al {date}: la tua vita.',
+  card: '{points} fino al {date}: «{title}».', person: '{points} fino al {date}: {name}.', plain: '{points} fino al {date}: la tua vita.',
 };
 
 export const groups: Record<PeopleGroup, string> = {
@@ -95,10 +95,15 @@ export const opinion = {
   likely: { likely: 'Probabile sì', open: 'Può dire di no', risky: 'Probabile no' },
   likelyHelp: 'È una stima: conta che cosa pensa di te.',
   /** A no costs nothing. */
-  cost: 'Se dice sì spendi {sum} e ti prende {points} punti di attenzione, {months}.',
-  attention: 'Se dice sì ti prende {points} punti di attenzione, {months}.',
+  cost: 'Se dice sì spendi {sum} e ti prende {points} di attenzione, {months}.',
+  attention: 'Se dice sì ti prende {points} di attenzione, {months}.',
   oneMonth: 'per un mese', months: 'per {n} mesi',
   nothingToTeach: 'Non ha niente da insegnarti.',
+  /** Under what may be asked, once for all of it. */
+  askedLately: 'Hai già chiesto qualcosa a {name}. Potrai chiedere di nuovo dal {date}.',
+  /** `{n}` with its sign, as the number at the top. */
+  needs: 'Di solito dice sì solo chi pensa di te almeno {n}.',
+  gives: 'Con un mentore impari di più in quella materia.',
   mentor: 'Chiedi di insegnarti {ability}',
   via: 'Fatti presentare da {via}',
   confirm: '{what}?',
@@ -114,7 +119,8 @@ export const people = {
   lead: 'Le persone che conosci, che cosa pensano di te e perché.',
   group: 'Quali persone', sort: 'In ordine',
   sorts: { opinion: 'Chi pensa meglio di te', name: 'Nome', known: 'Da quanto vi conoscete' } satisfies Record<PeopleSort, string>,
-  columns: { person: 'Persona', tie: 'Rapporto', opinion: 'Pensa di te', reason: 'Perché', met: 'Vi conoscete dal' },
+  columns: { person: 'Persona', tie: 'Rapporto', opinion: 'Pensa di te', reason: 'Perché', met: 'Vi conoscete' },
+  metFrom: 'dal {date}', metBefore: 'da anni',
   noPost: 'Senza incarico', postAt: '{role} di {company}',
   noReason: 'Non è ancora successo niente fra voi',
   empty: {

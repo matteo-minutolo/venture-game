@@ -13,6 +13,7 @@ import { ABILITIES, COURSES } from '../src/engine/types';
 import { EXEC_AREAS } from '../src/engine/pay';
 import { note, setTie, tieWith } from '../src/engine/bonds';
 import { gesturesFor } from '../src/engine/gestures';
+import { isFounder } from '../src/engine/captable';
 import { meet } from '../src/engine/careers';
 import { discover } from '../src/engine/traits';
 import { addWorkNews, newWorkId } from '../src/engine/workIds';
@@ -87,7 +88,7 @@ function richFund(w: World): Id {
 }
 
 /** Three fifths of a company, and with them the majority of the seats on its board. */
-function seatedWithMost(): { w: World; player: Id; c: Company } {
+function seatedWithMost(isWanted: (w: World, c: Company) => boolean = () => true): { w: World; player: Id; c: Company } {
   const { w, player, privates } = firstDay();
   w.pack.params.model.bids = { ...w.pack.params.model.bids, perYear: 0 };
   // Everybody is asked, not the few of each month: there is always somebody to propose.
@@ -99,7 +100,7 @@ function seatedWithMost(): { w: World; player: Id; c: Company } {
   };
   // One that still has all its five heads afterwards: it is tried in a copy of the world.
   const c = privates.find((x) => {
-    if (!isSolid(w, x) || x.board?.size !== 5 || holdersOf(w, x.id).length <= 5) return false;
+    if (!isSolid(w, x) || x.board?.size !== 5 || holdersOf(w, x.id).length <= 5 || !isWanted(w, x)) return false;
     const copy = structuredClone(w);
     take(copy, copy.companies[x.id]!);
     return copy.companies[x.id]!.board!.seats.length === 5;
@@ -546,7 +547,7 @@ export const WORLDS: Record<string, () => World> = {
   lifeRival() {
     return withLife('luttoDelRivale', 'rival');
   },
-  /** A seat on the board of a company in trouble, that is to vote on its CEO, as the player asks: one of the directors has something to thank them for, and would vote no otherwise. */
+  /** A seat on a board that is to vote on its CEO, as the player asks: one of the directors has something to thank them for, and would vote no otherwise. */
   friendVotes() {
     const { w, player } = firstDay();
     neverStop(w);
@@ -564,6 +565,12 @@ export const WORLDS: Record<string, () => World> = {
       for (const kind of i % 2 === 0 ? (['savedCompany', 'hired', 'madeRich'] as const) : (['pushedOut', 'lostMoney'] as const)) note(w, id, player, kind, c.id);
     });
     openMotion(w, c.id, 'replaceCeo', player);
+    return w;
+  },
+  /** With most of the shares, and so of the votes, of a company that its founder still leads. */
+  founderLeads() {
+    const { w } = seatedWithMost((world, c) => isFounder(world, c, c.ceoId));
+    neverStop(w);
     return w;
   },
   /** Somebody of a hundred and four, who thinks well of the player and knows far more than they do: they say yes today, and will not see another January. */

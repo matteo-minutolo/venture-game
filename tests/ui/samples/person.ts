@@ -129,6 +129,7 @@ export const MY_WHOLE_LIFE = card({
     { year: 2031, kind: 'director', companyId: 20, name: 'Corsanti Tessuti' }, { year: 2033, kind: 'founded', companyId: 60, name: 'Quadrivio' },
     { year: 2036, kind: 'sold', companyId: 20, name: 'Corsanti Tessuti' }, { year: 2037, kind: 'soldOut', companyId: 20, name: 'Corsanti Tessuti' },
     { year: 2041, kind: 'listed', companyId: 60, name: 'Quadrivio' }, { year: 2044, kind: 'fame', companyId: null, name: null, n: 4 },
+    { year: 2044, kind: 'event', companyId: null, name: null, cardId: 'scuolaConIlTuoNome' },
     { year: 2045, kind: 'friend', companyId: null, name: 'Lia Sala', personId: 301 }, { year: 2046, kind: 'rival', companyId: null, name: 'Bice Sala', personId: 303 },
     { year: 2047, kind: 'mentor', companyId: null, name: 'Elio Neri', personId: 302 }, { year: 2048, kind: 'pupil', companyId: null, name: 'Gino Riva' },
     { year: 2050, kind: 'takenOver', companyId: 60, name: 'Quadrivio' }, { year: 2055, kind: 'closed', companyId: null, name: 'Seconda Bottega' },

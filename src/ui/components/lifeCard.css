@@ -207,6 +207,44 @@
   }
 }
 
+/* What it surely does besides. */
+.life-stakes {
+  flex-basis: 100%;
+  color: var(--weak);
+}
+
+.life-met {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.life-changes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 18px;
+  margin: 6px 0;
+}
+
+.life-change {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.life-change .trait-mark {
+  flex: none;
+  color: var(--brass);
+}
+
+.change-up .trait-mark path {
+  stroke: var(--good);
+}
+
+.change-down .trait-mark path {
+  stroke: var(--bad);
+}
+
 /* What came of it. */
 .life-afters {
   display: grid;
@@ -279,4 +317,30 @@
   .life-new .life-said {
     font-size: 34px;
   }
+}
+
+.life-new .life-changes {
+  gap: 6px 24px;
+  margin: 12px 0;
+  font-size: 16px;
+}
+
+.life-new .life-met {
+  font-size: 18px;
+}
+
+.life-new .life-met .portrait {
+  width: 32px;
+  height: 32px;
+}
+
+/* In a line of the news it goes with the words. */
+.news-line .life-met {
+  gap: 5px;
+  vertical-align: bottom;
+}
+
+.news-line .life-met .portrait {
+  width: 20px;
+  height: 20px;
 }

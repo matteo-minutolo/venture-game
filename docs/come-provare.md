@@ -23,21 +23,22 @@ I numeri con l'asterisco (*) sono provvisori: possono cambiare dopo la taratura.
 ### 2. Chiedi qualcosa
 
 1. Sulla scheda di chi conosci, sotto **Che cosa puoi fare**, premi **Chiedi** accanto a «Passate del tempo insieme». Prima leggi quanto costa e che cosa è probabile che risponda.
-2. Se dice no, non spendi niente. Ma alla stessa persona non puoi chiedere altro per sei mesi*.
-3. Cerca qualcuno più bravo di te che pensi bene di te*, e chiedigli di insegnarti.
+2. Se dice no, non spendi niente. Ma alla stessa persona non puoi chiedere altro per sei mesi*: la scheda dice da che giorno. **Insisti**: il primo amico arriva di solito dopo due o tre anni.
+3. Cerca qualcuno più bravo di te che pensi di te almeno +30*, e chiedigli di insegnarti.
 4. Apri la scheda di una persona famosa che non conosci. Se qualcuno può presentarvi, lo leggi lì.
 
 ### 3. Aspetta che ti succeda qualcosa
 
 1. Fai passare il tempo. Il primo evento arriva dopo almeno tre mesi*, poi ne arrivano alcuni ogni anno*. Il gioco si ferma e te lo dice.
-2. Apri **Decisioni**. In alto c'è il volto di chi ti riguarda, quello che è successo e che cosa puoi fare. Di ogni scelta leggi il prezzo e quanto è rischiosa.
+2. Apri **Decisioni**. In alto c'è il volto di chi ti riguarda, quello che è successo e che cosa puoi fare. Di ogni scelta leggi il prezzo, quanto è rischiosa e che cosa cambia di sicuro. Dopo leggi che cosa è cambiato davvero.
 3. Hai 14 giorni*. Se non rispondi, si fa la scelta scritta in fondo.
 4. Non vuoi che il gioco si fermi? Togli la spunta a **Metti in pausa per gli eventi della tua vita**.
 
 ### 4. Fatti un amico, e un nemico
 
 1. Se guidi un'azienda, prova a mandare via un dirigente: prima di confermare leggi chi se la prenderà con te.
-2. Metti soldi in un'azienda che sta per finirli: chi la guida se lo ricorderà.
+2. Assumi un dirigente al suo posto: nella sua scheda leggi subito che cosa pensa di te e perché.
+   Se la ricorda anche chi salvi: metti soldi in un'azienda con la cassa già sotto zero, almeno quanto spende in un mese.
 3. Poi proponi qualcosa in un consiglio dove siede uno di loro. Prima del voto leggi chi potrebbe decidere anche pensando a te. Dopo, se è successo davvero, leggi chi e perché.
 
 ### 5. In una partita già iniziata

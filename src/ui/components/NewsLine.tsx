@@ -14,6 +14,7 @@ import { gainWhy, traitText } from '../../i18n/traits';
 import { useFace } from '../faces';
 import { courseEndText } from '../studyWords';
 import { NewsFace, NewsMark } from './CompanyMark';
+import { Met } from './LifeEnds';
 import { Link } from './Link';
 import { PersonLink, PersonNames } from './PersonLink';
 import { roleInText } from './RoleList';
@@ -225,6 +226,7 @@ function LifeLine({ news }: { news: NewsView }) {
       {name === null ? <NewsMark id={null} name={null} /> : <NewsFace id={about!.id} name={name} dead={data.why === 'died'} />}
       {title !== undefined && <strong>{/[.?!]$/.test(title) ? title : `${title}.`} </strong>}
       {at < 0 ? said : <>{said.slice(0, at)}<PersonLink id={about!.id} name={name!} />{said.slice(at + name!.length)}</>}
+      {news.met !== undefined && <> <Met met={news.met} /></>}
     </span>
   );
 }

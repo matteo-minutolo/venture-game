@@ -2,7 +2,7 @@
 import type { CharacterView } from '../../engine/viewTypes';
 import { fmtDate, fmtExactMoney, fmtNames, fmtNumber, fmtPctWithArticle } from '../../i18n/format';
 import { fill, it } from '../../i18n/it';
-import { lifeCardText } from '../../i18n/lifeEvents';
+import { lifeCard, lifeCardText } from '../../i18n/lifeEvents';
 import { personCard } from '../../i18n/person';
 import { useTraitsReach } from '../reach';
 import { useStore } from '../store';
@@ -295,7 +295,7 @@ function ToldNotice({ news }: { news: Extract<WorkNews, { kind: 'told' }> }) {
   const dismiss = useStore((s) => s.dismissWork);
   return (
     <div className="notice" data-testid="work-notice">
-      <p><NewsLine news={news.news} /></p>
+      <p><NewsLine news={news.news} />{news.news.data.by === 'silence' && <span className="quiet"> {lifeCard.noAnswer}</span>}</p>
       <button type="button" className="plain" onClick={() => dismiss(news.key)}>{t.close}</button>
     </div>
   );

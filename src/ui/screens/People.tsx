@@ -61,7 +61,7 @@ const COLUMNS: Column<Row, never>[] = [
   { id: 'tie', title: t.columns.tie, width: '96px', cell: (row) => <TieOf row={row} /> },
   { id: 'opinion', title: t.columns.opinion, width: '150px', cell: ({ opinion }) => <Opinion value={opinion} /> },
   { id: 'reason', title: t.columns.reason, width: 'minmax(200px, 1.1fr)', cell: (row) => <Why row={row} /> },
-  { id: 'met', title: t.columns.met, width: '124px', cell: ({ metIso }) => <span className="num quiet">{fmtDate(metIso)}</span> },
+  { id: 'met', title: t.columns.met, width: '124px', cell: ({ metIso }) => <span className="num quiet">{metIso === null ? t.metBefore : fill(t.metFrom, { date: fmtDate(metIso) })}</span> },
 ];
 
 const GROUPS = Object.keys(groups) as PeopleGroup[];

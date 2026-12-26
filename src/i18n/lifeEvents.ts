@@ -2,9 +2,9 @@
 import texts from '../datapacks/fittizio-it/lifeEventTexts.json';
 import type { LifeCardTexts, LifeTheme } from '../engine/lifeCatalogue';
 import type { LifeEnd } from '../engine/lifeEvents';
-import type { NewsView } from '../engine/viewTypes';
-import { fmtMoney } from './format';
-import { fill } from './it';
+import type { LifeChange, LifeStake, NewsView } from '../engine/viewTypes';
+import { fmtMoney, fmtNumber } from './format';
+import { fill, it } from './it';
 
 /** Checked with the cards they belong to (see `loadLifeCardTexts`). */
 const words: LifeCardTexts = texts;
@@ -99,13 +99,21 @@ export const lifeCard = {
   risk: { sure: 'Esito sicuro', likely: 'Buon esito probabile', open: 'Esito incerto', risky: 'Rischioso' },
   riskHelp: 'È una stima: può andare diversamente.',
   price: {
-    none: 'Non costa niente.',
+    /** It may still cost something else: that is said beside it. */
+    none: 'Né soldi né tempo.',
     spend: 'Spendi {sum}.',
     lendOne: 'Presti {sum} per un mese.',
     lend: 'Presti {sum} per {n} mesi.',
-    attentionOne: 'Ti prende {points} punti di attenzione per un mese.',
-    attention: 'Ti prende {points} punti di attenzione per {n} mesi.',
+    attentionOne: 'Ti prende {points} di attenzione per un mese.',
+    attention: 'Ti prende {points} di attenzione per {n} mesi.',
   },
+  /** What it surely does besides, however it ends: that it does, never how much. */
+  stakes: {
+    esteem: 'Ci resterà male.', ends: 'Fra voi finirà qui.', rival: 'Diventerete rivali.', talk: 'Se ne parlerà in giro.', trait: 'Ti cambierà il carattere, per sempre.',
+  } satisfies Record<LifeStake, string>,
+  /** Whom it has brought. */
+  met: 'Hai conosciuto {name}.',
+  changed: 'Che cosa è cambiato',
   lendHelp: 'I soldi prestati potrebbero non tornare, o tornare solo in parte.',
   noCash: 'Non hai abbastanza soldi.',
   byTrait: 'Puoi farlo per il tuo carattere: {trait}.',
@@ -116,5 +124,22 @@ export const lifeCard = {
   gone: 'Questa scelta non aspetta più una risposta.',
   done: 'Hai scelto.',
   after: 'Com’è andata',
+  /** Before how it ended, in a notice: they had not answered. */
+  noAnswer: 'Non hai risposto in tempo.',
   chosen: { player: 'Hai scelto: «{option}».', silence: 'Non hai risposto: «{option}».' },
 };
+
+/** «un punto», «4 punti»: of attention. */
+export const pointsText = (n: number): string => (n === 1 ? 'un punto' : `${fmtNumber(n)} punti`);
+
+/** From how much on it is more than a little, and a lot: points of opinion; hundredths of a star, which may be too few to be seen in the stars. */
+const HOW_MUCH = { esteem: [6, 15], fame: [5, 20], learn: [5, 20] } as const;
+/** What has changed, in a sentence: `name` is that of whom it is about, or what the trait is called. */
+export function changeText(change: LifeChange, name: string): string {
+  if (change.what === 'trait') return `Il tuo carattere è cambiato: ora sei anche ${name}.`;
+  const { what, by } = change, [some, much] = HOW_MUCH[what], size = Math.abs(by);
+  const how = size < some ? 'un po’ ' : size >= much ? 'molto ' : '';
+  if (what === 'esteem') return `${name} pensa ${how}${by > 0 ? 'meglio' : 'peggio'} di te.`;
+  if (what === 'learn') return `${by > 0 ? 'Migliori' : 'Peggiori'} ${how}in ${it.career.ability[change.ability]}.`;
+  return `La tua fama ${by > 0 ? 'sale' : 'scende'} ${how}`.trimEnd() + '.';
+}

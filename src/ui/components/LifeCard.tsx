@@ -4,13 +4,14 @@ import type { Id } from '../../engine/types';
 import type { CharacterView, LifeCardView, LifeOptionView, LifePerson, NewsView, PersonView } from '../../engine/viewTypes';
 import { fmtDate, fmtExactMoney, fmtNumber } from '../../i18n/format';
 import { fill } from '../../i18n/it';
-import { lifeCard as t, lifeCardText, lifeNewsText } from '../../i18n/lifeEvents';
+import { lifeCard as t, lifeCardText, lifeNewsText, pointsText } from '../../i18n/lifeEvents';
 import { myTraitText } from '../../i18n/myTraits';
 import { tieWord } from '../../i18n/relations';
 import { useTraitsReach } from '../reach';
 import { useStore } from '../store';
 import { useSimQuery } from '../useSimQuery';
 import { MarkedLink } from './CompanyMark';
+import { Changes, Met } from './LifeEnds';
 import { ConfirmDialog } from './ConfirmDialog';
 import type { Proposal } from './ConfirmDialog';
 import { TraitMark } from './creation/marks';
@@ -24,6 +25,8 @@ import './lifeCard.css';
 const TOLD_DAYS = 60;
 const DAY_MS = 86_400_000;
 const ENDS = 4;
+/** For so many days what came of a choice just made is told large, unless something else waits. */
+const LARGE_DAYS = 7;
 
 const nameOf = ({ firstName, lastName }: LifePerson) => `${firstName} ${lastName}`;
 
@@ -51,7 +54,7 @@ export function priceText({ money, attention }: Pick<LifeOptionView, 'money' | '
     const months = money.months ?? 0;
     parts.push(fill(money.how === 'spend' ? spend : months === 1 ? lendOne : lend, { sum: fmtExactMoney(money.amount), n: fmtNumber(months) }));
   }
-  if (attention !== null) parts.push(fill(attention.months === 1 ? attentionOne : many, { points: fmtNumber(attention.points), n: fmtNumber(attention.months) }));
+  if (attention !== null) parts.push(fill(attention.months === 1 ? attentionOne : many, { points: pointsText(attention.points), n: fmtNumber(attention.months) }));
   return parts.length === 0 ? none : parts.join(' ');
 }
 
@@ -108,7 +111,7 @@ function Option({ one, label, cardId, onAnswered }: { one: LifeOptionView; label
     title: t.confirm,
     text: `${label}.`,
     facts: [],
-    note: [`${t.risk[one.risk]}.`, priceText(one), ...(one.money?.how === 'lend' ? [t.lendHelp] : []), t.confirmNote].join(' '),
+    note: [`${t.risk[one.risk]}.`, priceText(one), ...(one.money?.how === 'lend' ? [t.lendHelp] : []), ...one.stakes.map((stake) => t.stakes[stake]), t.confirmNote].join(' '),
     command: { c: 'answerLife', cardId, option: one.option },
     quiet: true,
     refusals: { notFound: t.gone, notAllowed: t.gone },
@@ -124,6 +127,7 @@ function Option({ one, label, cardId, onAnswered }: { one: LifeOptionView; label
         <span className="life-signs" id={`${id}-signs`}>
           <span className={`setback-risk risk-${one.risk}`} title={one.risk === 'sure' ? undefined : t.riskHelp}>{t.risk[one.risk]}</span>
           <span className="num life-price">{priceText(one)}</span>
+          {one.stakes.length > 0 && <span className="life-stakes">{one.stakes.map((stake) => t.stakes[stake]).join(' ')}</span>}
           {one.trait !== null && <ByTrait trait={one.trait} />}
           {one.block !== null && <span className="life-block">{t.noCash}</span>}
         </span>
@@ -189,6 +193,8 @@ function After({ news, isNew }: { news: NewsView; isNew: boolean }) {
             <strong>{words?.title}</strong> <span className="quiet num">{fmtDate(news.dateIso)}</span>
           </p>
           <p className="life-said">{lifeNewsText(news)}</p>
+          {news.met !== undefined && <p><Met met={news.met} /></p>}
+          {news.changed !== undefined && <Changes changed={news.changed} name={about == null ? null : nameOf(about)} />}
           {option !== undefined && <p className="quiet">{fill(t.chosen[data.by === 'silence' ? 'silence' : 'player'], { option: option.label })}</p>}
         </div>
       </div>
@@ -204,7 +210,8 @@ export function LifeCards({ cards }: { cards: LifeCardView[] }) {
   const [answered, setAnswered] = useState<{ def: string; personId: Id | null; known: Id[] } | null>(null);
   const ended = (answer?.value?.rows ?? []).filter((n) =>
     today !== undefined && Date.parse(today) - Date.parse(n.dateIso) <= TOLD_DAYS * DAY_MS && lifeNewsText(n) !== null);
-  const isNew = (n: NewsView) => answered !== null && n.kind === 'lifeSettled' && n.data.def === answered.def
+  const daysSince = (n: NewsView) => (Date.parse(today ?? n.dateIso) - Date.parse(n.dateIso)) / DAY_MS;
+  const isNew = (n: NewsView) => answered !== null && cards.length === 0 && daysSince(n) <= LARGE_DAYS && n.kind === 'lifeSettled' && n.data.def === answered.def
     && (n.about?.id ?? null) === answered.personId && !answered.known.includes(n.id);
   if (cards.length === 0 && ended.length === 0) return null;
   const fresh = ended.filter(isNew), older = ended.filter((n) => !isNew(n)).slice(0, ENDS);

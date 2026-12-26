@@ -4,7 +4,7 @@ import type { Id } from '../../../engine/types';
 import type { GestureView, NewsView, OpinionView, PersonView } from '../../../engine/viewTypes';
 import { fmtDate, fmtExactMoney, fmtNumber } from '../../../i18n/format';
 import { fill, it } from '../../../i18n/it';
-import { lifeCardText } from '../../../i18n/lifeEvents';
+import { lifeCardText, pointsText } from '../../../i18n/lifeEvents';
 import { approachText, gestures, opinion as t, owes, reasonText, tieWord } from '../../../i18n/relations';
 import { useFace } from '../../faces';
 import { useSimQuery } from '../../useSimQuery';
@@ -46,7 +46,8 @@ function Reasons({ person: { id, name }, reasons }: { person: PersonView; reason
           <span className={`num opinion-weight opinion-${sideOf(reason.value)}`}>{signed(reason.value)}</span>
           <span>
             {textOf(reason)}
-            {(reason.companyName !== null || reason.dateIso !== null) && (
+            {/* Since years before the game: the day it began would deny it. */}
+            {reason.kind !== 'familyFriend' && (reason.companyName !== null || reason.dateIso !== null) && (
               <span className="quiet num"> {[reason.companyName, reason.dateIso === null ? null : fmtDate(reason.dateIso)].filter((x) => x !== null).join(', ')}</span>
             )}
           </span>
@@ -62,7 +63,7 @@ const askOf = ({ how, ability, via }: GestureView): string =>
 
 function priceOf({ cost, attention, months }: GestureView): string {
   const howLong = months === 1 ? t.oneMonth : fill(t.months, { n: fmtNumber(months) });
-  return fill(cost > 0 ? t.cost : t.attention, { sum: fmtExactMoney(cost), points: fmtNumber(attention), months: howLong });
+  return fill(cost > 0 ? t.cost : t.attention, { sum: fmtExactMoney(cost), points: pointsText(attention), months: howLong });
 }
 
 function Gestures({ person: { id, name, gestures: all } }: { person: PersonView }) {
@@ -71,10 +72,15 @@ function Gestures({ person: { id, name, gestures: all } }: { person: PersonView 
   const [known, setKnown] = useState<Id[] | null>(null);
   const answer = known === null ? undefined : news.find((n) => n.personId === id && !known.includes(n.id));
   const said = answer === undefined ? null : approachText(answer);
+  /** Said once, and not of each thing that may be asked. */
+  const again = all.find(({ againIso }) => againIso !== undefined);
+  const lesson = all.find(({ how, ability }) => how === 'mentor' && ability !== null);
   return (
     <div className="gestures" data-testid="person-gestures">
       <h3>{t.can}</h3>
       {said !== null && <Said text={said} isRefusal={answer?.data.result === 'no'} />}
+      {again !== undefined && <p className="quiet">{fill(t.askedLately, { name: again.via?.name ?? name, date: fmtDate(again.againIso!) })}</p>}
+      {lesson !== undefined && <p className="quiet">{t.gives}{lesson.needs !== undefined && ` ${fill(t.needs, { n: signed(lesson.needs) })}`}</p>}
       <ul>
         {all.map((one) => {
           const what = askOf(one);
@@ -87,7 +93,7 @@ function Gestures({ person: { id, name, gestures: all } }: { person: PersonView 
                     <span className={`setback-risk risk-${one.likely}`} title={t.likelyHelp}>{t.likely[one.likely]}</span>
                     <span className="quiet num">{priceOf(one)}</span>
                   </span>
-                ) : <span className="gesture-signs quiet">{one.block === 'nothingToTeach' && one.ability === null ? t.nothingToTeach : it.errors[one.block]}</span>}
+                ) : one.block !== 'askedLately' && <span className="gesture-signs quiet">{one.block === 'nothingToTeach' && one.ability === null ? t.nothingToTeach : it.errors[one.block]}</span>}
               </div>
               {one.block === null && (
                 <ProposalButton

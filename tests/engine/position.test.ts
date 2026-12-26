@@ -30,7 +30,7 @@ it('tells the player who may sell private shares, and what is already under way'
   expect(sharesOutstanding).toBe(1_000_000);
   // Not the company among the holders, which cannot answer an offer, nor the player.
   expect(position!.sellers).toEqual([
-    { holderId: seller, name: `Name Surname ${seller}`, shares: 600_000 },
+    { holderId: seller, name: `Name Surname ${seller}`, shares: 600_000, isPerson: true },
   ]);
   expect(position).toMatchObject({
     cash: 5_000_000_00 - 90_00, shares: 100_000, forSale: 70, buyableToday: 0, sellableToday: 0,

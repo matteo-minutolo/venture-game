@@ -25,13 +25,27 @@ const said: Partial<Record<TraitWhat, Record<TraitId, Lines>>> = {
     },
   },
   price: {
-    negoziatore: { helped: ['Hai tirato sul prezzo, da {name}, e ha funzionato.', 'Da {name} non hai mollato fino all’ultimo euro.'] },
+    negoziatore: { helped: ['Hai tirato sul prezzo, da {name}, e ha funzionato.', 'Da {name} non hai mollato fino all’ultimo euro.'], hurt: ['Stavolta, da {name}, hai tirato troppo la corda.'] },
     istintivo: { helped: ['Hai capito al volo quanto potevi chiedere: da {name}.', 'Hai trattato a naso, da {name}, e ci hai preso.'] },
     disilluso: { helped: ['Non ti incanta più nessuno: da {name} hai trattato meglio.'] },
     paziente: { helped: ['Da {name} hai aspettato il prezzo giusto.', 'Non avevi fretta, da {name}, e si è visto nel prezzo.'] },
-    accomodante: { hurt: ['Da {name} hai lasciato qualcosa sul tavolo.', 'Non ti piace tirare sul prezzo: da {name} hai ottenuto di meno.'] },
+    accomodante: {
+      hurt: ['Da {name} hai lasciato qualcosa sul tavolo.', 'Non ti piace tirare sul prezzo: da {name} hai ottenuto di meno.'],
+      helped: ['Trattare con chi è {name} è un piacere, e stavolta ti è convenuto.'],
+    },
     studioso: { hurt: ['Sui libri non si impara a trattare: da {name} hai ottenuto di meno.', 'Avevi tutti i numeri, da {name}, ma non la battuta pronta: il prezzo ne ha risentito.'] },
     impaziente: { hurt: ['Volevi chiudere in fretta, da {name}: il prezzo ne ha risentito.', 'La fretta si paga: da {name} hai ottenuto di meno.'] },
+    generoso: { helped: ['Da {name} ti fai voler bene, e nel prezzo si è visto.'] },
+    conviviale: { helped: ['Da {name} l’accordo lo hai trovato a tavola: il prezzo ne ha guadagnato.'] },
+    diplomatico: { helped: ['Hai trovato le parole giuste, da {name}: il prezzo ne ha guadagnato.'] },
+    avido: { hurt: ['Si vedeva che pensavi solo ai soldi, da {name}: non ti sono venuti incontro.'] },
+    instancabile: { hurt: ['Da {name} non hai perso tempo in chiacchiere, e non ti sono venuti incontro.'] },
+    schietto: { hurt: ['Da {name} hai detto una parola di troppo: il prezzo ne ha risentito.'] },
+    leale: { helped: ['Il bene fatto da chi è {name} non si dimentica: il prezzo ne ha guadagnato.'], hurt: ['Da {name} lasci il segno, anche quando fai un torto: il prezzo ne ha risentito.'] },
+    spregiudicato: {
+      helped: ['Di chi è {name} si dimenticano presto anche i torti: il prezzo ne ha guadagnato.'],
+      hurt: ['Di chi è {name} si dimentica presto anche il bene: il prezzo ne ha risentito.'],
+    },
   },
   wait: {
     impaziente: { helped: ['Hai messo fretta a tutti, da {name}: la risposta arriva prima.'] },
@@ -42,14 +56,14 @@ const said: Partial<Record<TraitWhat, Record<TraitId, Lines>>> = {
     paziente: { hurt: ['Si sa che non hai fretta, da {name}: qualcuno non si è nemmeno fatto avanti.'] },
   },
   team: {
-    leale: { helped: ['Da {name} non lasci indietro nessuno, e chi lavora con te resta.'] },
+    leale: { helped: ['Da {name} non lasci indietro nessuno, e chi lavora con te resta.'], hurt: ['Da {name} lasci il segno, anche quando fai un torto: c’è chi non lo ha dimenticato.'] },
     appagato: { helped: ['Con te si lavora in pace, da {name}, e chi c’è resta.'] },
     generoso: { helped: ['Da {name} ti fai voler bene, e chi lavora con te resta.'] },
     conviviale: { helped: ['Con te si sta bene, da {name}, e chi c’è resta.'] },
     accomodante: { helped: ['Metti tutti a loro agio, da {name}, e chi c’è resta.'] },
     diplomatico: { helped: ['Hai trovato le parole giuste, da {name}, e chi c’è resta.'] },
     ambizioso: { hurt: ['Corri sempre verso qualcosa di più grande, da {name}: non tutti ti stanno dietro.'] },
-    spregiudicato: { hurt: ['Con chi è {name} nessuno si sente al sicuro: con un altro capo forse restava.'] },
+    spregiudicato: { hurt: ['Con chi è {name} nessuno si sente al sicuro: con un altro capo forse restava.'], helped: ['Di chi è {name} si dimenticano presto anche i torti, e chi c’è resta.'] },
     avido: { hurt: ['Da {name} hai pensato prima ai conti che alle persone.'] },
     instancabile: { hurt: ['Il tuo ritmo da {name} non è per tutti.'] },
     negoziatore: { hurt: ['Da {name} tratti anche con chi lavora per te: alla lunga stanca.'] },
@@ -64,6 +78,14 @@ const said: Partial<Record<TraitWhat, Record<TraitId, Lines>>> = {
     avido: { hurt: ['Hanno pensato che lo facessi per te: da {name} hai perso dei voti.'] },
     instancabile: { hurt: ['Da {name} non hai trovato il tempo di parlare con tutti: qualcuno ti ha votato contro.'] },
     negoziatore: { hurt: ['Da {name} hai tirato troppo la corda: qualcuno ti ha votato contro.'] },
+    leale: {
+      helped: ['Il bene fatto da chi è {name} non si dimentica: qualcuno ha votato con te per questo.'],
+      hurt: ['Da {name} lasci il segno, anche quando fai un torto: qualcuno ti ha votato contro.'],
+    },
+    spregiudicato: {
+      helped: ['Di chi è {name} si dimenticano presto anche i torti: qualcuno ha votato con te.'],
+      hurt: ['Di chi è {name} si dimentica presto anche il bene: qualcuno ti ha votato contro.'],
+    },
   },
   fame: {
     carismatico: {

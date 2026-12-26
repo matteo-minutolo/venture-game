@@ -3,6 +3,7 @@
  * `previewCharacter` and `addPlayer` (player.ts) are one rule: what is shown before is what there is after. Nothing here
  * knows of a world, nor of luck: the same choices give the same character in every game.
  */
+import { meetParents } from './family';
 import { chosenAbilities } from './abilities';
 import type { Abilities } from './abilities';
 import { chosenTraitsProblem } from './characterPack';
@@ -170,5 +171,6 @@ export function chooseCharacter(w: World, playerId: Id, { look, traits }: Charac
   if (!isSound) return { ok: false, error: 'invalidCharacter' };
   setExtra(me, 'look', look);
   setExtra(me, 'traits', [...w.pack.traits.filter(({ id }) => traits.includes(id)).map(({ id }) => id), ...givenByLife(w, me.traits ?? [])]);
+  meetParents(w);
   return { ok: true };
 }

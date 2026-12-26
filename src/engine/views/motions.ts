@@ -1,9 +1,10 @@
 /** The votes: what each item says to the observer, which wait for them, and what they may propose. */
+import { seenTilt } from '../bonds';
 import { isoFromDay, nextQuarterStart } from '../calendar';
 import { companiesOf, stake } from '../captable';
 import { deferralOf } from '../chair';
 import {
-  asksPlayer, awaitsPlayer, companiesWithAVote, countVotes, decisiveVote, isAskedByMost, isBoardVoting, knowsItem, namesFormerCeo,
+  isInTrouble, sideOf, votersOf, asksPlayer, awaitsPlayer, companiesWithAVote, countVotes, decisiveVote, isAskedByMost, isBoardVoting, knowsItem, namesFormerCeo,
   outcomeWithout, pendingMotions, THRESHOLDS, weightOf,
 } from '../governance';
 import { foundedOf } from '../founded';
@@ -12,13 +13,15 @@ import { accessOf, estimate, isInside, stars } from '../knowledge';
 import { dividendDue, dividendPerShare } from '../lifecycle';
 import { personName } from '../people';
 import { askedOf, dividendShortfall, PROPOSABLE_KINDS, proposalBlock } from '../proposals';
-import { pausesForOffers, rolesOf } from '../roles';
+import { pausesForOffers, rolesOf, seatOf } from '../roles';
 import { defOf, riskWord, shownOrder, subjectOf, sureCostOf } from '../setbacks';
 import { personRef } from '../teamViews';
-import { COURSES } from '../types';
+import { COURSES, PUBLIC } from '../types';
 import type { Company, Id, Motion, ProposableKind, World } from '../types';
 import type { AgendaView, AskedView, ChallengeView, CompanyView, DecisionsView, MotionView, ProposalOption, SetbackView } from '../viewTypes';
 import { acquirerOf, holderOf, roundViewsAwaiting, setbacksAwaiting, stateOf } from './common';
+import { lifeCardViews } from './life';
+import { leanViews } from './news';
 import { closingAsks } from './founding';
 import { challengeAnswerOf } from './mandate';
 
@@ -218,6 +221,30 @@ function isHeldForBoardVote(w: World, m: Motion): boolean {
     && company !== undefined && company.pendingMotionIds.includes(m.id) && isBoardVoting(w, company);
 }
 
+/** How inclined somebody has to be, as far as the player can tell, to be worth telling before they vote; and how many are told. */
+const LIKELY = 0.1, MOST_TOLD = 5;
+
+/** Of what the player asks for or is about: who is likely to be led by what they think of the player, and who has been. */
+function leaningViews(w: World, obs: Id, m: Motion, counted: boolean): Pick<MotionView, 'leanings' | 'leans'> {
+  const c = w.companies[m.companyId];
+  if (obs !== w.playerId || !counted) return {};
+  const leans = leanViews(w, m.leans ?? [], m.result?.day);
+  const told = leans.length === 0 ? {} : { leans };
+  if (m.status !== 'open' || c === undefined || sideOf(w, c, m) === 0) return told;
+  const waiting = votersOf(w, m).filter(({ voterId }) => m.votes[voterId] === undefined)
+    .map(({ voterId }) => (m.body === 'board' ? seatOf(c, voterId)?.holderId ?? voterId : voterId));
+  // Of a company that is well nobody is told to be ready to change its head for that: they hardly are (see `leadFavour`).
+  const isSafe = m.kind === 'replaceCeo' && !isInTrouble(w, c);
+  const inclined = [...new Set(waiting)].filter((who) => who !== obs && who !== PUBLIC).flatMap((who) => {
+    const { opinion, awe } = m.kind === 'replaceCeo' ? { opinion: seenTilt(w, who).opinion, awe: 0 } : seenTilt(w, who);
+    const by = opinion + awe;
+    if (Math.abs(by) < LIKELY || (isSafe && sideOf(w, c, m) * by > 0)) return [];
+    return [{ by, who, way: by > 0 ? 'helped' as const : 'hurt' as const, why: by < 0 || opinion >= awe ? 'opinion' as const : 'awe' as const }];
+  }).sort((a, b) => Math.abs(b.by) - Math.abs(a.by) || a.who - b.who).slice(0, MOST_TOLD);
+  const leanings = leanViews(w, inclined);
+  return { ...told, ...(leanings.length > 0 && { leanings }) };
+}
+
 /**
  * A vote as the observer may see it: one of the shareholders for holders, or former
  * ones; an item of a board in full only for who has a seat there, their own or held
@@ -275,6 +302,7 @@ export function motionView(w: World, obs: Id, m: Motion): MotionView {
     seats: inRoom ? outstanding : null,
     heads: inRoom ? { yes, no } : null,
     myVotes: isBoard ? myPart : 0,
+    ...leaningViews(w, obs, m, counted),
     boardVotes: inRoom && isOpen
       ? seats.map(({ personId, holderId }) => ({
           person: personRef(w, personId),
@@ -402,8 +430,8 @@ function challengeViews(w: World, obs: Id): ChallengeView[] {
  * companies about to be overtaken that wait for them.
  */
 export function decisionsView(w: World, obs: Id): DecisionsView {
-  const settings = { ...w.settings, pauseOnOffers: pausesForOffers(w) };
-  if (stateOf(w, obs) === null) return { open: [], board: [], asked: [], agenda: [], recent: [], rounds: [], setbacks: [], challenges: [], ...settings };
+  const settings = { ...w.settings, pauseOnOffers: pausesForOffers(w), pauseOnLife: w.settings.pauseOnLife ?? true };
+  if (stateOf(w, obs) === null) return { open: [], board: [], asked: [], agenda: [], recent: [], rounds: [], setbacks: [], challenges: [], life: [], ...settings };
   const mine = openMotionsOf(w, obs);
   const open = mine.filter((m) => m.body === 'assembly')
     .sort((a, b) => a.deadlineDay - b.deadlineDay || a.id - b.id);
@@ -425,6 +453,6 @@ export function decisionsView(w: World, obs: Id): DecisionsView {
     open: open.map(view), board: board.map(view), asked: askedViews(w, obs, companiesOf(w, obs)),
     agenda: agendaViews(w, obs, [...new Set(rolesOf(w, obs).map(({ companyId }) => companyId))]),
     recent: recent.map(view), rounds: roundViewsAwaiting(w, obs),
-    setbacks: setbackViews(w, obs), challenges: challengeViews(w, obs), ...settings,
+    setbacks: setbackViews(w, obs), challenges: challengeViews(w, obs), life: lifeCardViews(w, obs), ...settings,
   };
 }

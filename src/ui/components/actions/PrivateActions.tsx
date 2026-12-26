@@ -5,6 +5,7 @@ import type { CompanyView, ListingView, OfferView } from '../../../engine/viewTy
 import { fmtDate, fmtExactMoney, fmtShares, fmtStake } from '../../../i18n/format';
 import { founding } from '../../../i18n/founding';
 import { fill, it } from '../../../i18n/it';
+import { useRelationsCount } from '../../reach';
 import { saleFigures, valuePerShare } from '../../deals';
 import { AmountInput } from '../AmountInput';
 import type { Proposal } from '../ConfirmDialog';
@@ -58,6 +59,9 @@ function Frozen() {
   return <p className="action-note">{t.frozen}</p>;
 }
 
+/** Under this part of the least that the player thinks they are worth, an offer may be taken badly. */
+const LOW = 0.7;
+
 /** Asks a shareholder to sell. */
 export function OfferAction({ view, row, position, rules, fresh, onDone }: ActionProps) {
   const { sellers, offers, cash } = position;
@@ -67,6 +71,7 @@ export function OfferAction({ view, row, position, rules, fresh, onDone }: Actio
   const [lost, setLost] = useState<string | null>(null);
   const [shares, setShares] = useState<number | null>(null);
   const [price, setPrice] = useState<Cents | null>(null);
+  const relationsCount = useRelationsCount();
   const free = sellers.filter((s) => !isBusy(s.holderId));
   // Who was chosen may have sold everything meanwhile: the offer must not go to someone else.
   const current = free.find((s) => s.holderId === seller?.holderId) ?? null;
@@ -83,6 +88,8 @@ export function OfferAction({ view, row, position, rules, fresh, onDone }: Actio
   let proposal: Proposal | null = null;
   if (seller !== null && shares !== null && price !== null) {
     const total = fmtExactMoney(shares * price);
+    // By what the player thinks they are worth: what the other thinks nobody tells them.
+    const isLow = relationsCount && current?.isPerson === true && price < LOW * row.valuation.low / view.sharesOutstanding;
     proposal = {
       title: t.confirmOffer,
       text: fill(t.confirmOfferText, {
@@ -93,7 +100,7 @@ export function OfferAction({ view, row, position, rules, fresh, onDone }: Actio
         { label: t.stakeIfYes, value: stakeOf(position.shares + shares) },
         { label: t.cashAfter, value: fmtExactMoney(cash - shares * price) },
       ],
-      note: t.offerHint,
+      note: isLow ? `${t.offerHint} ${fill(t.lowOffer, { name: seller.name })}` : t.offerHint,
       command: {
         c: 'offerBuyPrivate', companyId: row.id, sellerId: seller.holderId, shares, pricePerShare: price,
       },

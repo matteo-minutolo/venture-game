@@ -11,8 +11,12 @@ import { dayFromIso } from '../src/engine/calendar';
 import { setExtra } from '../src/engine/columns';
 import { ABILITIES, COURSES } from '../src/engine/types';
 import { EXEC_AREAS } from '../src/engine/pay';
+import { note, setTie, tieWith } from '../src/engine/bonds';
+import { gesturesFor } from '../src/engine/gestures';
+import { isFounder } from '../src/engine/captable';
+import { meet } from '../src/engine/careers';
 import { discover } from '../src/engine/traits';
-import { newWorkId } from '../src/engine/workIds';
+import { addWorkNews, newWorkId } from '../src/engine/workIds';
 import { onPlayerPurchase } from '../src/engine/playerBooks';
 import { appointCeo, vacate } from '../src/engine/team';
 import type { Company, Id, MotionKind, World } from '../src/engine';
@@ -84,7 +88,7 @@ function richFund(w: World): Id {
 }
 
 /** Three fifths of a company, and with them the majority of the seats on its board. */
-function seatedWithMost(): { w: World; player: Id; c: Company } {
+function seatedWithMost(isWanted: (w: World, c: Company) => boolean = () => true): { w: World; player: Id; c: Company } {
   const { w, player, privates } = firstDay();
   w.pack.params.model.bids = { ...w.pack.params.model.bids, perYear: 0 };
   // Everybody is asked, not the few of each month: there is always somebody to propose.
@@ -96,7 +100,7 @@ function seatedWithMost(): { w: World; player: Id; c: Company } {
   };
   // One that still has all its five heads afterwards: it is tried in a copy of the world.
   const c = privates.find((x) => {
-    if (!isSolid(w, x) || x.board?.size !== 5 || holdersOf(w, x.id).length <= 5) return false;
+    if (!isSolid(w, x) || x.board?.size !== 5 || holdersOf(w, x.id).length <= 5 || !isWanted(w, x)) return false;
     const copy = structuredClone(w);
     take(copy, copy.companies[x.id]!);
     return copy.companies[x.id]!.board!.seats.length === 5;
@@ -144,6 +148,48 @@ const highPrice = (w: World, player: Id, c: Company) =>
 
 function knowing(w: World): World {
   for (const id of Object.keys(w.persons)) discover(w, Number(id), 2);
+  return w;
+}
+
+/** That person is a hundred and four, an age that nobody passes, has met the player, thinks well of them and is good at all there is. */
+function teach(w: World, player: Id, id: Id): void {
+  const person = w.persons[id]!;
+  person.birthDay = w.day - Math.round(104.5 * 365.25);
+  person.abilities = [...ABILITIES.map(() => 0.95), ...ABILITIES.map(() => 0.96)];
+  meet(w, id);
+  note(w, id, player, 'savedCompany');
+  note(w, id, player, 'madeRich');
+}
+
+/** Whoever leads a company, with friends, a rival, a mentor and a pupil, and that card to answer. */
+function withLife(defId: string, about: 'friend' | 'rival' | null): World {
+  const { w, player, c } = leading();
+  w.persons[player]!.traits = ['generoso', 'schietto'];
+  const me = w.player!;
+  const [friend, rival, mentor, pupil, other, ...more] = w.companyIds.map((id) => w.companies[id]!.ceoId)
+    .filter((id): id is Id => id !== null && id !== player && w.persons[id]?.deathDay === null).filter((id, i, all) => all.indexOf(id) === i) as [Id, Id, Id, Id, Id, ...Id[]];
+  for (const id of [other, ...more.slice(0, 40)]) meet(w, id);
+  note(w, friend, player, 'savedCompany', c.id);
+  note(w, friend, player, 'timeTogether');
+  note(w, rival, player, 'pushedOut', c.id);
+  note(w, rival, player, 'votedAgainst', c.id);
+  note(w, mentor, player, 'fairDeal', c.id);
+  note(w, pupil, player, 'hired', c.id);
+  note(w, other, player, 'hardDeal', c.id);
+  setTie(w, friend, 'friend', 'card');
+  setTie(w, rival, 'rival', 'card');
+  setTie(w, mentor, 'mentor', 'card', 'finance');
+  setTie(w, pupil, 'pupil', 'card', 'lead');
+  const card = (defId: string, personId: Id | null, days: number) => {
+    const id = newWorkId(w);
+    me.lifeCards[id] = { id, defId, personId, companyId: null, openedDay: w.day, deadlineDay: w.day + days, cash: 80_000_00 };
+  };
+  card(defId, about === null ? null : about === 'friend' ? friend : rival, 14);
+  addWorkNews(w, { kind: 'lifeSettled', companyId: null, personId: mentor, data: { def: 'maestroInOspedale', option: 1, result: 'good', by: 'player' } }, true);
+  addWorkNews(w, { kind: 'lifeSettled', companyId: null, personId: null, data: { def: 'solaAndata', option: 0, result: 'bad', by: 'silence' } }, true);
+  const loan = newWorkId(w);
+  me.lifeLoans[loan] = { id: loan, defId: 'prestitoAmico', option: 1, personId: friend, companyId: null, sum: 3_200_00, openedDay: w.day, endDay: w.day + 300 };
+  me.lifeBusy = [{ points: 5, until: w.day + 25, defId: null, personId: friend }];
   return w;
 }
 
@@ -384,6 +430,8 @@ export const WORLDS: Record<string, () => World> = {
   career() {
     const w = createWorld(loadDataPack(rawFittizioIt), { seed: SEED, scale: 0.1 });
     const player = addPlayer(w, { ...PLAYER, start: 'large' });
+    // Nothing of their life takes their time beside the post.
+    w.pack.params.lifeEvents.perYear = 0;
     advanceDays(w, dayFromIso('2032-01-01') - w.day);
     const c = w.companyIds.map((id) => w.companies[id]!)
       .find((x) => !x.listed && x.board !== null && x.pendingMotionIds.length === 0 && holdersOf(w, x.id).length > 1)!;
@@ -488,6 +536,70 @@ export const WORLDS: Record<string, () => World> = {
   /** The same, for somebody unscrupulous: they have a choice more. */
   setbackByTrait: () => facing('spregiudicato'),
 
+  /** With a life of their own: friends, a rival, a mentor and a pupil; something that waits for a choice, two that have ended, and money lent. */
+  life() {
+    return withLife('prestitoAmico', 'friend');
+  },
+  /** The same with something about nobody else, and with something about who cannot stand them. */
+  lifeAlone() {
+    return withLife('compagniDiScuola', null);
+  },
+  lifeRival() {
+    return withLife('luttoDelRivale', 'rival');
+  },
+  /** A seat on a board that is to vote on its CEO, as the player asks: one of the directors has something to thank them for, and would vote no otherwise. */
+  friendVotes() {
+    const { w, player } = firstDay();
+    neverStop(w);
+    // Few votes are so close: it was found by trying them all. If the numbers of the world change, another is to be found (the test says so).
+    const c = w.companies[1577]!;
+    let wanted = Math.ceil(c.sharesOutstanding * 0.35);
+    for (const { holderId, shares } of holdersOf(w, c.id)) {
+      const gives = Math.min(wanted, Math.floor(shares * 0.6));
+      if (gives > 0) transferShares(w, c.id, holderId, player, gives);
+      wanted -= gives;
+    }
+    syncBoard(w, c);
+    const people = holdersOf(w, c.id).map(({ holderId }) => holderId).filter((id) => id !== player && w.persons[id] !== undefined);
+    people.forEach((id, i) => {
+      for (const kind of i % 2 === 0 ? (['savedCompany', 'hired', 'madeRich'] as const) : (['pushedOut', 'lostMoney'] as const)) note(w, id, player, kind, c.id);
+    });
+    openMotion(w, c.id, 'replaceCeo', player);
+    return w;
+  },
+  /** With most of the shares, and so of the votes, of a company that its founder still leads. */
+  founderLeads() {
+    const { w } = seatedWithMost((world, c) => isFounder(world, c, c.ceoId));
+    neverStop(w);
+    return w;
+  },
+  /** Somebody of a hundred and four, who thinks well of the player and knows far more than they do: they say yes today, and will not see another January. */
+  lifeMentor() {
+    const { w, player } = firstDay();
+    neverStop(w);
+    applyCommand(w, { c: 'setLifePause', on: false });
+    w.pack.params.lifeEvents.perYear = 0;
+    w.persons[player]!.abilities = [...ABILITIES.map(() => 0.1), ...ABILITIES.map(() => 0.9)];
+    const wise = Object.keys(w.persons).map(Number).find((id) => {
+      if (id === player || w.persons[id]!.deathDay !== null) return false;
+      const copy = structuredClone(w);
+      teach(copy, player, id);
+      const lesson = gesturesFor(copy, id).find(({ how, block }) => how === 'mentor' && block === null);
+      if (lesson === undefined) return false;
+      const { how, ability, via, cost } = lesson;
+      return applyCommand(copy, { c: 'approach', personId: id, how, ability, via, cost }).ok && tieWith(copy, id)?.tie === 'mentor';
+    })!;
+    teach(w, player, wise);
+    return w;
+  },
+  /** The same people, and nothing that waits: it is still to come, as often as may be. */
+  lifeToCome() {
+    const w = withLife('prestitoAmico', 'friend');
+    w.player!.lifeCards = {};
+    w.pack.params.lifeEvents.perYear = 12;
+    return w;
+  },
+
   /** Without a post, and offered to look after the finance of a company where nobody does. */
   offer() {
     const { w, player, privates } = firstDay();
@@ -566,6 +678,9 @@ export const WORLDS: Record<string, () => World> = {
 
 export async function open(name: string): Promise<void> {
   const w = WORLDS[name]!();
+  // What happens in their life stops time on days of its own: only where it is what is looked at.
+  // Written, not asked for: after a command the player has already looked at who would come to work for them.
+  if (!name.startsWith('life')) w.settings.pauseOnLife = false;
   const problems = checkInvariants(w);
   if (problems.length > 0) throw new Error(problems.join('\n'));
   await useStore.getState().loadGame(name, w);

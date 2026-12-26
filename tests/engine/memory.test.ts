@@ -41,6 +41,9 @@ function company(w: World, overrides: Partial<Company> = {}): { c: Company; ceo:
   return { c, ceo };
 }
 
+/** Whom the player has met, but for their parents, who are met from the first day. */
+const metBesides = (w: World): Id[] => Object.keys(w.player!.met).map(Number).filter((id) => !(w.persons[w.playerId!]!.kin?.parents.includes(id) ?? false));
+
 describe('an estate', () => {
   it('ends the line where there is next to nothing to leave, and the money stays in the world', () => {
     const w = mkWorld(3);
@@ -125,7 +128,7 @@ describe('who is remembered', () => {
     const buyer = createPerson(w).id;
     give(w, buyer, 1_000_00);
     sellPrivate(w, held.c.id, buyer, 10, 1_00);
-    expect(Object.keys(w.player!.met).map(Number)).toEqual([held.ceo, next, buyer]);
+    expect(metBesides(w)).toEqual([held.ceo, next, buyer]);
     const gone = [held.ceo, next, buyer, other.ceo];
     w.stories = {};
     w.news = [];
@@ -135,7 +138,7 @@ describe('who is remembered', () => {
     // Their posts in a company of the player's are told, small as it is.
     expect(w.past[held.ceo]!.posts).toMatchObject([{ companyId: held.c.id, major: false }]);
     // Whoever came after them is met in turn.
-    expect(Object.keys(w.player!.met).map(Number)).toEqual([held.c.ceoId]);
+    expect(metBesides(w)).toEqual([held.c.ceoId]);
     expect(checkInvariants(w)).toEqual([]);
   });
 
@@ -311,6 +314,8 @@ describe('a world that lives on', () => {
     // Above the ids given by hand to the news.
     w.nextId = 20_000;
     const opened = deserialize(asBefore(w));
+    // And their parents, whom this player has and one of that time had not.
+    for (const id of opened.persons[opened.playerId!]!.kin!.parents) delete opened.player!.met[id];
     expect(opened.player!.met).toEqual({ [exec!]: start + 200, [taken!]: start + 405, [during!]: start + 100, [sold.ceo]: start + 350 });
     die(opened, exec!, during!);
     expect([opened.past[exec!]!.why, opened.past[during!]!.why]).toEqual([['met'], ['met']]);

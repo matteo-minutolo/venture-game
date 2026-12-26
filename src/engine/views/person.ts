@@ -9,14 +9,16 @@ import { companiesOf, isFounder, stake } from '../captable';
 import { eachOnce, isNoted } from '../careers';
 import { fameStars } from '../fame';
 import { publicStakes } from '../knowledge';
+import { lifeDefOf } from '../lifeEvents';
 import { lookOf } from '../looks';
-import { age, whoIs } from '../people';
+import { age, personName, whoIs } from '../people';
 import { rolesOf } from '../roles';
 import { traitsSeen } from '../traits';
 import { beganFor, personFacts, realNameOf } from '../teamViews';
-import type { Day, Id, LostWhy, Past, PastPost, Person, World } from '../types';
+import type { Day, Id, LostWhy, Past, PastPost, Person, Tie, World } from '../types';
 import type { FacesView, KinTie, LifeKind, LifeLine, PersonView } from '../viewTypes';
 import { byItalian, publicValue } from './common';
+import { gestureViews, loanViews, opinionView } from './life';
 import { knownNetWorth } from './player';
 import { rowInTable } from './rankings';
 
@@ -36,11 +38,13 @@ export function personView(w: World, obs: Id, id: Id): PersonView | null {
   const facts = personFacts(w, obs, id);
   if (person === null || facts === null) return null;
   const isTold = person.deathDay === null && realNameOf(w, person) !== 'whole';
+  const owes = loanViews(w, obs, id);
   const { known, more } = isTold ? traitsSeen(w, obs, id) : { known: [], more: false };
   return {
     ...facts, family: familyOf(w, person), owns: ownsOf(w, person), ...wealthOf(w, obs, person), life: lifeOf(w, obs, person),
     traits: known, moreTraits: more, origin: originOf(w, person),
     ...(obs === w.playerId && isFamilyFriend(w, id, obs) && { familyFriend: true as const }),
+    opinion: opinionView(w, obs, id), gestures: gestureViews(w, obs, id), ...(owes.length > 0 && { owes }),
   };
 }
 
@@ -89,9 +93,9 @@ function wealthOf(w: World, obs: Id, person: Person | Past): Pick<PersonView, 'w
 }
 
 /** In which order things of one day are told. */
-const IN_A_DAY: LifeKind[] = ['born', 'founded', 'foundedLed', 'bought', 'ceo', 'led', 'chair', 'director', 'exec', 'listed', 'fame', 'sold', 'soldOut', 'takenOver', 'bankrupt', 'closed', 'left', 'leftSeat', 'studied', 'trait', 'died'];
+const IN_A_DAY: LifeKind[] = ['born', 'founded', 'foundedLed', 'bought', 'ceo', 'led', 'chair', 'director', 'exec', 'listed', 'fame', 'peace', 'friend', 'rival', 'mentor', 'pupil', 'event', 'sold', 'soldOut', 'takenOver', 'bankrupt', 'closed', 'left', 'leftSeat', 'studied', 'trait', 'died'];
 
-interface Fact extends Pick<LifeLine, 'n' | 'post' | 'course' | 'trait'> { day: Day; kind: LifeKind; companyId?: Id; name?: string }
+interface Fact extends Pick<LifeLine, 'n' | 'post' | 'course' | 'trait' | 'cardId'> { day: Day; kind: LifeKind; companyId?: Id; name?: string; personId?: Id }
 
 /** A time at the head of a company or among its executives; `to` is null while it lasts. */
 type Stretch = Pick<PastPost, 'companyId' | 'companyName' | 'kind' | 'area' | 'from'> & { to: Day | null };
@@ -189,7 +193,12 @@ function ofThePlayer(w: World, person: Person | Past): Fact[] {
   }
   for (const { day, courseId, ability, sectorId } of 'studied' in person ? person.studied ?? [] : []) facts.push({ day, kind: 'studied', course: { courseId, ability, sectorId } });
   for (const { day, kind, companyId, personId, data, concernsPlayer } of w.news) {
+    // As with the rest, that it is over later does not take it back.
+    if (kind === 'tieChanged' && data.how === 'made' && personId !== null) facts.push({ day, kind: data.tie as Tie, personId, name: personName(w, personId) ?? undefined });
+    // Of who has died it is no peace.
+    if (kind === 'tieChanged' && data.how === 'ended' && data.tie === 'rival' && data.why !== 'died' && personId !== null) facts.push({ day, kind: 'peace', personId, name: personName(w, personId) ?? undefined });
     if (kind === 'traitGained' && personId === id) facts.push({ day, kind: 'trait', trait: String(data.trait) });
+    if (kind === 'lifeSettled' && lifeDefOf(w, { defId: String(data.def) })?.once === true) facts.push({ day, kind: 'event', cardId: String(data.def) });
     if (!concernsPlayer || companyId === null) continue;
     const tell = (told: LifeKind, on = day) =>
       facts.push({ day: on, kind: told, companyId, name: nameOf(companyId) ?? (typeof data.name === 'string' ? data.name : undefined) });
@@ -259,15 +268,16 @@ function lifeOf(w: World, obs: Id, person: Person | Past): LifeLine[] {
   ];
   const seen = new Set<string>();
   return facts
-    .filter(({ day, kind, companyId }) => {
-      const key = [day, kind, companyId].join();
+    .filter(({ day, kind, companyId, personId, cardId }) => {
+      const key = [day, kind, companyId, personId, cardId].join();
       // A company they led and held shares of fails once.
       return (from === null || day >= from) && !seen.has(key) && seen.add(key);
     })
     .sort((a, b) => a.day - b.day || IN_A_DAY.indexOf(a.kind) - IN_A_DAY.indexOf(b.kind) || (a.companyId ?? 0) - (b.companyId ?? 0))
-    .map(({ day, kind, companyId = null, name = null, n, post, course, trait }) => ({
+    .map(({ day, kind, companyId = null, name = null, n, post, course, trait, personId, cardId }) => ({
       year: ymd(day).y, kind,
       companyId: companyId !== null && (w.companies[companyId] !== undefined || w.tombstones[companyId] !== undefined) ? companyId : null,
-      name, ...(n !== undefined && { n }), ...(post !== undefined && { post }), ...(course !== undefined && { course }), ...(trait !== undefined && { trait }),
+      name, ...(n !== undefined && { n }), ...(post !== undefined && { post }), ...(course !== undefined && { course }), ...(trait !== undefined && { trait }), ...(cardId !== undefined && { cardId }),
+      ...(personId !== undefined && whoIs(w, personId) !== null && { personId }),
     }));
 }

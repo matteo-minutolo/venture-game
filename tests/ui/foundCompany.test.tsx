@@ -484,7 +484,7 @@ describe('what it says', () => {
     await game.pick('Tu');
     await game.press('Avanti: i soldi');
     await invest(game, '100.000');
-    expect(text()).toContain('Avrai troppi incarichi: in ognuno renderai solo il 63% di quanto rendi oggi.');
+    expect(text()).toContain('Avrai troppo da fare: renderai solo il 63% di quanto rendi oggi.');
   });
 
   test('there may be nobody who would lead it', async () => {

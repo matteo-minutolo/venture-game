@@ -80,7 +80,7 @@ describe('the words', () => {
   /** What the words name for each thing that a trait of the player moves. */
   const NAMED: Partial<Record<Lever, RegExp>> = {
     risk: /imprevisto/, patience: /risposte|prezzo/, bargain: /prezzo/, learning: /[Ii]mpari/, fameUp: /fama/, fameDown: /fama/, youngGrowth: /aziende giovani/,
-    costs: /spendono/, product: /prodotto/, team: /squadra|vuoti|manca/, attention: /incarichi/, loyalty: /squadra/, warmth: /soci|squadra/,
+    costs: /spendono/, product: /prodotto/, team: /squadra|vuoti|manca/, attention: /incarichi/, loyalty: /squadra/, warmth: /pensa di te/, fade: /ricord|dimentic/,
   };
 
   test('to the player tell everything that the trait moves, in new games and in those begun before traits', () => {

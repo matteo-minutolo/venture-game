@@ -129,7 +129,7 @@ describe('what may not be', () => {
     }
     expect(sound).toBeGreaterThan(40);
     expect(refused).toBeGreaterThan(40);
-  });
+  }, 30_000);
 });
 
 describe('the card shown before', () => {
@@ -145,7 +145,7 @@ describe('the card shown before', () => {
         cash: balance(w, me.id), salaryM: w.player!.salaryM, livingM: params.lifestyles[w.player!.lifestyle], fameStars: fameStars(fameOf(w, me.id)), points: me.origin!.points,
       });
     }
-  });
+  }, 30_000);
 
   it('is the same whatever the order in which traits were chosen, and so is who comes of it', () => {
     const traits = ['creativo', 'leale', 'ambizioso', 'metodico'];

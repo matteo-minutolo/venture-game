@@ -3,6 +3,7 @@
  * and dismisses them, because the month of a company (financials.ts) pays them among
  * its costs and must not depend on how they come and go.
  */
+import { isPlayersTeam, likingSeen } from './bonds';
 import { abilityFor } from './abilities';
 import { seatFeeM } from './jobs';
 import { abilityStars, averagePersonStars } from './knowledge';
@@ -29,7 +30,8 @@ export function salaryFor(w: World, c: Company, personId: Id, post: ExecArea | '
   const base = (post === 'ceo' ? ceoPayM : execSalaryM)[c.stage];
   const { low, high } = abilityStars(w, WORLD, personId, abilityFor(post));
   const usual = base * (1 + salaryPerStar * ((low + high) / 2 - averagePersonStars(w)));
-  return Math.max(0, Math.round(usual * (1 + publicLever(w, personId, 'greed', c.id))));
+  const liking = post === 'ceo' || !isPlayersTeam(w, c) ? 0 : w.pack.params.bonds.moves.pay * likingSeen(w, personId);
+  return Math.max(0, Math.round(usual * (1 + publicLever(w, personId, 'greed', c.id)) * (1 - liking)));
 }
 
 /** What the operative posts of the person pay a month, before tax, all together. */

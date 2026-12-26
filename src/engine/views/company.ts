@@ -81,7 +81,7 @@ function positionView(w: World, obs: Id, c: Company): PositionView | null {
       ? []
       : holdersOf(w, c.id)
           .filter(({ holderId }) => canSell(holderId))
-          .map((h) => ({ holderId: h.holderId, name: holderOf(w, h.holderId).name, shares: h.shares })),
+          .map((h) => ({ holderId: h.holderId, name: holderOf(w, h.holderId).name, shares: h.shares, ...(w.persons[h.holderId] !== undefined && { isPerson: true }) })),
     offers: Object.values(state.offers).filter(isHere).map((o) => offerView(w, o)),
     listings: Object.values(state.listings).filter(isHere).map((l) => listingView(w, obs, l)),
   };

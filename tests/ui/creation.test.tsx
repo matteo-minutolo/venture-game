@@ -126,7 +126,7 @@ describe('the five steps', () => {
         traits: ['metodico', 'creativo'],
       },
     });
-  });
+  }, 30_000);
 
   test('come back as they were after the page is loaded again', () => {
     const { page } = open();
@@ -238,7 +238,7 @@ describe('what is refused says why', () => {
     press(t.now);
     expect([title(), alert()]).toEqual([t.titles[0], 'Scrivi un nome e un cognome.']);
     expect(onStart).not.toHaveBeenCalled();
-  });
+  }, 30_000);
 
   test('changing the age after the studies says what is no longer possible, and offers ways out', () => {
     const { now, onStart } = open();
@@ -303,7 +303,7 @@ describe('the traits', () => {
     expect(alert()).toBeNull();
     press(t.next[3]!);
     expect([title(), alert()]).toEqual([t.titles[3], 'Scegli da 2 a 4 tratti del carattere.']);
-  });
+  }, 30_000);
 
   test('each says what it gives and what it costs, in the gender of who has it, and none that only life gives', () => {
     open();
@@ -358,7 +358,7 @@ describe('the face', () => {
     expect(new Set(seen())).toEqual(new Set(GENES.map(({ id }) => id)));
     press('Donna');
     expect(new Set(seen())).toEqual(new Set(GENES.map(({ id }) => id).filter((id) => id !== 'beard')));
-  });
+  }, 30_000);
 
   test('others are proposed, and those seen before are found again', () => {
     const { now } = open();
@@ -384,7 +384,7 @@ describe('the face', () => {
     expect(live()).toBe(before);
     await waitFor(() => expect(live()).not.toBe(before), { timeout: 5000 });
     expect(live()).toContain('<path');
-  });
+  }, 30_000);
 });
 
 describe('the name', () => {

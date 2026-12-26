@@ -3,6 +3,7 @@
  * modules that sell shares to the player or pay them call in here, so that
  * player.ts can build on those modules without a cycle.
  */
+import { note, tiltOf } from './bonds';
 import { founderLock, foundedOf, notePaid } from './founded';
 import { returnShares, transferShares } from './captable';
 import { meet, meetThoseOf } from './careers';
@@ -70,6 +71,13 @@ export function unvested(w: World, c: Company): Company['grants'] {
 }
 
 /**
+ * The part of what somebody thinks shares go for that they pay the player, `usual` for anybody: what they keep for themself is as little as half for who
+ * thinks well of the player, and up to half as much again for who does not. Never more than they think the shares go for.
+ */
+export const buyersPart = (w: World, player: Id, buyerId: Id, usual: number): number =>
+  1 - Math.max(0, 1 - usual) * (1 - w.pack.params.bonds.moves.premium * tiltOf(w, buyerId, player));
+
+/**
  * The shares of the company that the player may not sell or offer yet, because they founded it, which holds for all
  * of theirs, or because they came with a post, also if they have lost it since; and the first day on which all of them are free; null if there are none. They
  * follow those of everybody when the whole company is sold, or listed.
@@ -121,6 +129,7 @@ export function giveAway(w: World, companyId: Id, to: Id, shares: number): void 
   const { id, state } = playerOf(w)!;
   const left = companyOf(w, companyId).shares[id]! - shares;
   transferShares(w, companyId, id, to, shares);
+  note(w, to, id, 'gaveShares', companyId);
   if (left === 0) {
     delete state.costBasis[companyId];
     delete state.costDay[companyId];

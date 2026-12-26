@@ -7,6 +7,7 @@
 import { learn, startCareer } from './abilities';
 import { dayFromIso, ymd } from './calendar';
 import { meet, meetThoseOf, noteCareer } from './careers';
+import { lifeAttention } from './lifeEvents';
 import { studyAttention, studyDays } from './study';
 import { leverOf } from './traits';
 import { ABILITIES } from './types';
@@ -202,9 +203,11 @@ function taughtBy(lessons: readonly Lesson[], w: World, ability: Ability, from: 
 /** What their posts have been worth to them on average since `from`, with those they hold today: less on the days they followed a course. */
 function focusSince(w: World, personId: Id, from: Day): number {
   const spans = studyDays(w, personId, from);
-  if (spans.length === 0) return focusOf(w, personId);
-  const others = attentionOf(w, personId) - studyAttention(w, personId);
   const { attentionLimit } = w.pack.params.team;
+  // Of what life takes for a month or two only today's is known: it weighs on what they do, and would say nothing of their year.
+  const life = lifeAttention(w, personId);
+  if (spans.length === 0) return life === 0 ? focusOf(w, personId) : Math.min(1, attentionLimit / (attentionOf(w, personId) - life));
+  const others = attentionOf(w, personId) - studyAttention(w, personId) - life;
   const lost = spans.reduce((sum, { days, attention }) => sum + days * (Math.min(1, attentionLimit / others) - Math.min(1, attentionLimit / (others + attention))), 0);
   return Math.min(1, attentionLimit / others) - lost / (w.day - from);
 }
@@ -264,9 +267,9 @@ export function weighsOn(w: World, personId: Id, points: number): number {
   return personId === w.playerId ? Math.round(points * (1 + leverOf(w, personId, 'attention', null))) : points;
 }
 
-/** The points of all their posts, and of the course they follow. */
+/** The points of all their posts, of the course they follow, and of what life takes of them. */
 export function attentionOf(w: World, personId: Id): number {
-  return rolesOf(w, personId).reduce((points, role) => points + attentionCost(w, role), studyAttention(w, personId));
+  return rolesOf(w, personId).reduce((points, role) => points + attentionCost(w, role), studyAttention(w, personId) + lifeAttention(w, personId));
 }
 
 /** What the operative posts of the person are worth, 0..1: less beyond the limit, in proportion. */

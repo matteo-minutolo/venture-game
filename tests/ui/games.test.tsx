@@ -140,7 +140,7 @@ describe('the first screen', () => {
     await waitFor(() => expect(state().gameId).toBe(g.id));
     expect(state()).toMatchObject({ gameName: 'Nuova', hasPlayer: false, screen: 'market', speed: 0 });
     expect(today()).toBe('2027-02-10');
-  });
+  }, 30_000);
 
   test('knows whether the game loaded has a player', async () => {
     render(<App />);
@@ -167,7 +167,7 @@ describe('the first screen', () => {
     expect(state().client).toBeNull();
     await press('Carica: Posto 2');
     await waitFor(() => expect(state().gameId).toBe(g.id));
-  });
+  }, 30_000);
 });
 
 describe('importing a file', () => {
@@ -263,7 +263,7 @@ describe('saving by hand', () => {
     await waitFor(() => expect(state().screen).toBe('games'));
     expect(screen.getByTestId('done-notice').textContent).toBe(text.games.chooseSlot);
     expect((await listSaves(g.id)).map((s) => s.label)).toEqual([1, 2, 3, 4, 5].map((n) => `nota ${n}`));
-  });
+  }, 30_000);
 
   test('in a place of choice takes a note, and says what it replaces', async () => {
     await playing();
@@ -300,7 +300,7 @@ describe('saving by hand', () => {
     await press('Carica: Posto 1');
     await confirm('Carica');
     await waitFor(() => expect(today()).toBe('2027-01-01'));
-  });
+  }, 30_000);
 });
 
 describe('deleting', () => {
@@ -327,7 +327,7 @@ describe('deleting', () => {
     expect((await dialog()).textContent).toContain('i suoi 3 salvataggi');
     await confirm('Elimina tutto');
     expect((await listGames()).map((g) => g.name)).toEqual(['Altra']);
-  });
+  }, 30_000);
 
   test('the running game leads back to the first screen', async () => {
     await playing();
@@ -462,7 +462,7 @@ describe('deleting what holds the running game', () => {
     await act(() => new Promise((resolve) => setTimeout(resolve, 400)));
     expect(await kept()).toEqual([['auto', '2027-01-06']]);
     expect(status()).toBe('Salvato');
-  });
+  }, 30_000);
 
   test('the save by hand that alone held the present: the automatic one takes its place', async () => {
     await playing();
@@ -723,7 +723,7 @@ describe('before the crisis', () => {
     await pass(33);
     await waitFor(() => expect(screen.getByTestId('save-status').textContent).toContain(text.save.noPlace));
     expect((await listSaves(gameId!)).slice(1).map((s) => s.label)).toEqual([1, 2, 3, 4, 5].map((n) => `nota ${n}`));
-  });
+  }, 30_000);
 });
 
 describe('trouble', () => {

@@ -5,7 +5,7 @@
  */
 import { ymd } from './calendar';
 import { hasLevers, settingAside, traitsOf } from './traits';
-import type { Cents, Id, News, NewsKind, TraitId, World } from './types';
+import type { Cents, Id, Lean, News, NewsKind, TraitId, World } from './types';
 
 /**
  * What a trait has moved: the outcome of a setback; the price of a deal, or whether there was one; how long a seller takes to answer; how
@@ -24,6 +24,16 @@ export interface TraitMark {
   /** About how much money, only where it is money. */
   cents?: Cents;
 }
+
+/**
+ * The same of what somebody thinks of the player, or of their awe of them (sways.ts finds it): a vote; the price of a deal, or whether there was one; whether
+ * they come to work for the player, or go; a post for the player, offered or asked for.
+ */
+export interface PersonMark extends Lean { what: 'vote' | 'price' | 'team' | 'post' }
+
+/** What has really counted, of the character of the player and of what others think of them: told in the same way and in the same place. */
+export type Mark = TraitMark | PersonMark;
+export const isOfPerson = <T extends { what: string }>(mark: T): mark is Extract<T, { who: unknown }> => 'who' in mark;
 
 /** One line of what the character of the player has done in a year (`CareerView.traitYear`). */
 export interface TraitLine {
@@ -131,23 +141,33 @@ export function priceMarks(w: World, moved: readonly Moved[]): TraitMark[] {
   return marksOf(w, 'price', moved, ({ by }) => Math.round(Math.abs(by)));
 }
 
+/** Before the id of a person, where a trait would have its name. */
+const OF_PERSON = '@';
+
 /** Marks as an entry of the log keeps them, which has only numbers and words; nothing for none. */
-export function written(marks: readonly TraitMark[]): { marks?: string } {
+export function written(marks: readonly Mark[]): { marks?: string } {
   if (marks.length === 0) return {};
-  return { marks: marks.map(({ trait, way, what, size, cents }) => [trait, way, what, size, ...(cents === undefined ? [] : [cents])].join(' ')).join(',') };
+  return {
+    marks: marks.map((mark) => {
+      if (isOfPerson(mark)) return [OF_PERSON + mark.who, mark.way, mark.what, mark.why].join(' ');
+      const { trait, way, what, size, cents } = mark;
+      return [trait, way, what, size, ...(cents === undefined ? [] : [cents])].join(' ');
+    }).join(','),
+  };
 }
 
 /** Those an entry of the log has, if any. */
-export function readMarks({ data: { marks } }: Pick<News, 'data'>): TraitMark[] {
+export function readMarks({ data: { marks } }: Pick<News, 'data'>): Mark[] {
   if (typeof marks !== 'string' || marks === '') return [];
   return marks.split(',').map((mark) => {
     const [trait, way, what, size, cents] = mark.split(' ');
+    if (trait!.startsWith(OF_PERSON)) return { who: Number(trait!.slice(OF_PERSON.length)), way, what, why: size } as PersonMark;
     return { trait, way, what, size, ...(cents !== undefined && { cents: Number(cents) }) } as TraitMark;
   });
 }
 
 /** Puts them beside what was told today of that company, if the player was told. */
-export function attach(w: World, kind: NewsKind, companyId: Id, marks: readonly TraitMark[]): void {
+export function attach(w: World, kind: NewsKind, companyId: Id, marks: readonly Mark[]): void {
   if (marks.length === 0) return;
   for (let i = w.news.length - 1; i >= 0 && w.news[i]!.day === w.day; i--) {
     const entry = w.news[i]!;
@@ -158,7 +178,7 @@ export function attach(w: World, kind: NewsKind, companyId: Id, marks: readonly 
 }
 
 /** What an entry about a bid said of it. */
-export function marksOfBid(w: World, bidId: Id): TraitMark[] {
+export function marksOfBid(w: World, bidId: Id): Mark[] {
   for (let i = w.news.length - 1; i >= 0; i--) {
     const entry = w.news[i]!;
     if (entry.kind === 'bidReceived' && entry.data.bidId === bidId) return readMarks(entry);

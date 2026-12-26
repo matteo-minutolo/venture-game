@@ -7,11 +7,14 @@ import type { CourseEnd, NewsView } from '../../engine/viewTypes';
 import { fmtMoney, fmtNumber, fmtShares } from '../../i18n/format';
 import { founding } from '../../i18n/founding';
 import { it, withAd } from '../../i18n/it';
+import { lifeCardText, lifeNewsText } from '../../i18n/lifeEvents';
+import { approachText, tieText } from '../../i18n/relations';
 import { setbackText } from '../../i18n/setbacks';
 import { gainWhy, traitText } from '../../i18n/traits';
 import { useFace } from '../faces';
 import { courseEndText } from '../studyWords';
 import { NewsFace, NewsMark } from './CompanyMark';
+import { Met } from './LifeEnds';
 import { Link } from './Link';
 import { PersonLink, PersonNames } from './PersonLink';
 import { roleInText } from './RoleList';
@@ -209,13 +212,38 @@ function headOf({ personId, personName, kind, data }: NewsView, parts: readonly 
   return <NewsFace id={personId} name={personName} dead={kind === 'death' || data.how === 'died'} />;
 }
 
+/** What is about the life of the player, whole in the words of its card or of a relation; null for the rest, and for what has no words left. */
+function LifeLine({ news }: { news: NewsView }) {
+  const { about, data, kind, companyName } = news;
+  const said = lifeNewsText(news) ?? tieText(news) ?? approachText(news);
+  if (said === null) return null;
+  // What came of a choice says little without what it was about; the others name it by themselves.
+  const title = kind === 'lifeSettled' || kind === 'loanEnded' ? lifeCardText(String(data.def), { person: about ?? null, company: companyName })?.title : undefined;
+  const name = about == null ? null : `${about.firstName} ${about.lastName}`;
+  const at = name === null ? -1 : said.indexOf(name);
+  return (
+    <span className="news-line">
+      {name === null ? <NewsMark id={null} name={null} /> : <NewsFace id={about!.id} name={name} dead={data.why === 'died'} />}
+      {title !== undefined && <strong>{/[.?!]$/.test(title) ? title : `${title}.`} </strong>}
+      {at < 0 ? said : <>{said.slice(0, at)}<PersonLink id={about!.id} name={name!} />{said.slice(at + name!.length)}</>}
+      {news.met !== undefined && <> <Met met={news.met} /></>}
+    </span>
+  );
+}
+const OF_LIFE: readonly NewsView['kind'][] = ['lifeSettled', 'lifeClosed', 'loanEnded', 'tieChanged', 'approached'];
+const hasWords = (news: NewsView) => OF_LIFE.includes(news.kind) && (lifeNewsText(news) ?? tieText(news) ?? approachText(news)) !== null;
+
 /** An event told in a sentence, with links to the companies in it. `isBrief`: on one line, where there is no room for what the character of the player had to do with it. */
 export function NewsLine({ news, isBrief = false }: { news: NewsView; isBrief?: boolean }) {
+  return hasWords(news) ? <LifeLine news={news} /> : <PlainLine news={news} isBrief={isBrief} />;
+}
+
+function PlainLine({ news, isBrief }: { news: NewsView; isBrief: boolean }) {
   // Splitting on a group keeps it: odd parts are the words in braces.
   const names = { company: news.companyName ?? '', person: String(news.personName ?? news.data.name ?? '') };
   const parts = withAd(templateOf(news), names).split(/\{(\w+)\}/);
   // Of what was asked for and did not come, the other side said no.
-  const around = { isRefusal: news.kind === 'pendingCancelled', ...(news.kind === 'setbackSettled' && { ended: news.data.result === 'good' ? 'good' as const : 'bad' as const }) };
+  const around = { isRefusal: news.kind === 'pendingCancelled', isBid: news.kind === 'bidReceived', ...(news.kind === 'setbackSettled' && { ended: news.data.result === 'good' ? 'good' as const : 'bad' as const }) };
   const said = { marks: news.marks, which: news.id, around };
   return (
     <span className="news-line">

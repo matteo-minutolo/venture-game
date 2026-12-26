@@ -2002,6 +2002,10 @@ kbd {
   border-left: 3px solid var(--good);
 }
 
+.done-no {
+  border-left-color: var(--line-strong);
+}
+
 .veil {
   position: fixed;
   z-index: 10;
@@ -2401,6 +2405,21 @@ a.bell {
 /* Above the pinned place of the player. */
 .notice-place.on-rankings {
   bottom: 60px;
+}
+
+/* Where there is something to read and to choose they stand under it, and cover nothing. */
+.notice-place.on-decisions,
+.notice-place.on-career {
+  position: static;
+  flex: none;
+  max-height: 40%;
+  margin: 0 var(--gutter);
+  overflow-y: auto;
+}
+
+.notice-place.on-decisions:not(:empty),
+.notice-place.on-career:not(:empty) {
+  padding: 10px 0;
 }
 
 /* Beside what the player can do there, not over it. */

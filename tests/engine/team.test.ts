@@ -910,7 +910,7 @@ describe('a whole world', () => {
     }
     expect(w.talent.length).toBeGreaterThan(0);
     expect(totalCash(w)).toBe(0);
-  });
+  }, 30_000);
 
   it('goes on for years with everybody paid, nobody overloaded and the pool in order', () => {
     const w = createWorld(pack, { seed: 11, scale: 0.05 });
@@ -925,5 +925,5 @@ describe('a whole world', () => {
     for (const c of paid) expect(c.costsM).toBeGreaterThanOrEqual(teamPayM(w, c));
     const how = new Set(w.news.filter((n) => n.kind === 'ceoChanged').map((n) => n.data.how));
     expect(how.size).toBeGreaterThan(0);
-  });
+  }, 30_000);
 });

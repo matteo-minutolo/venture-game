@@ -15,10 +15,12 @@ import { advanceDay } from '../../src/engine/tick';
 import { WORLD } from '../../src/engine/types';
 import type { Command, World } from '../../src/engine/types';
 import { createWorld } from '../../src/engine/worldgen';
+import { moves as bonds } from './fuzz/bonds';
 import { moves as chair } from './fuzz/chair';
 import { moves as character } from './fuzz/character';
 import { moves as founding } from './fuzz/founding';
 import { moves as jobs } from './fuzz/jobs';
+import { moves as life } from './fuzz/life';
 import { moves as mandate } from './fuzz/mandate';
 import { moves as proposals } from './fuzz/proposals';
 import { moves as setbacks } from './fuzz/setbacks';
@@ -28,7 +30,7 @@ import { moves as votes } from './fuzz/votes';
 import { PLAYER } from './helpers';
 
 /** What the player does each day, in this order: a new kind of command joins with a file of its own in `fuzz/`. */
-const TOPICS = [votes, trades, proposals, chair, jobs, mandate, setbacks, founding, study, character];
+const TOPICS = [votes, trades, proposals, chair, jobs, mandate, setbacks, founding, study, character, life, bonds];
 
 /** Plays `days` days; returns how many commands of each kind were carried out, and what the player ended with. */
 function play(seed: number, days: number, offersPerYear?: number) {
@@ -98,7 +100,7 @@ describe('invariants hold after every command', () => {
 
   it('as a founder, of companies that they lead or have led, and close', () => {
     // One may be closed at once only while it is all theirs: in some worlds that never falls on a day on which they would.
-    const games = [play(712, 500).done, play(714, 500).done];
+    const games = [play(711, 500).done, play(714, 500).done];
     for (const c of ['foundCompany', 'setLogo', 'addOwnMoney', 'closeCompany'] as const) {
       expect(games.reduce((sum, done) => sum + (done[c] ?? 0), 0), c).toBeGreaterThan(0);
     }

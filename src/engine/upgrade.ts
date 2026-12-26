@@ -4,8 +4,10 @@
  * decided by rules that live on (who sits on a board, who is open to a post, who is remembered).
  */
 import { syncBoards } from './board';
+import { meetParents } from './family';
 import { recallThePast, tidyMemory } from './memory';
 import { refillTalent } from './team';
+import { countIn } from './traits';
 import type { World } from './types';
 
 /** The first version whose worlds were born with teams. */
@@ -14,6 +16,8 @@ export const TEAM_VERSION = 6;
 export const CONTROL_VERSION = 7;
 /** The first version that keeps only the people who matter. */
 export const MEMORY_VERSION = 7;
+/** From here on people have an opinion of the player, their parents first of all: they count as met. */
+const RELATIONS_VERSION = 12;
 
 /**
  * Called once on loading, after the migrations and before the invariants, for a save
@@ -29,6 +33,7 @@ export function upgradeLoaded(w: World, fromVersion: number): void {
     recallThePast(w);
     tidyMemory(w);
   }
+  if (fromVersion < RELATIONS_VERSION && countIn(w)) meetParents(w);
 }
 
 function bringTeams(w: World): void {

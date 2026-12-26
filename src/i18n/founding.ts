@@ -264,7 +264,7 @@ export const founding = {
     loseAll: 'Se l’azienda resta senza soldi, perdi tutti i {amount} che ci metti.',
     fees: '{amount} di spese non tornano comunque.',
     pays: 'L’azienda paga {amount} al mese a {leader}.',
-    tired: 'Avrai troppi incarichi: in ognuno renderai solo {part} di quanto rendi oggi.',
+    tired: 'Avrai troppo da fare: renderai solo {part} di quanto rendi oggi.',
     salary: 'Perdi il tuo stipendio base di {amount} al mese.',
     control: 'Se cedi metà delle quote o più, gli altri soci possono mettere qualcun altro a guidarla.',
   },

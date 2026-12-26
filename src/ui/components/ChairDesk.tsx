@@ -7,6 +7,8 @@ import { fill, it } from '../../i18n/it';
 import { useStore } from '../store';
 import { tradesOnceLeft } from '../tradesOnceLeft';
 import { useSaidToday } from '../useSaidToday';
+import { willMindIfPassed } from '../../i18n/relations';
+import { useRelationsCount } from '../reach';
 import { useSimQuery } from '../useSimQuery';
 import { Agenda, boardItems } from './Agenda';
 import { Candidates } from './Candidates';
@@ -95,7 +97,7 @@ function BackDialog({ row, onDone, onCancel }: { row: CompanyRow; onDone(done: s
 }
 
 /** They put themself forward to lead it: says first what it takes, as for any post. */
-function MyselfButton({ row, playerId, onDone }: { row: CompanyRow; playerId: Id; onDone(done: string): void }) {
+function MyselfButton({ row, playerId, outgoing, onDone }: { row: CompanyRow; playerId: Id; outgoing: string | null; onDone(done: string): void }) {
   const [asking, setAsking] = useState(false);
   return (
     <>
@@ -106,6 +108,7 @@ function MyselfButton({ row, playerId, onDone }: { row: CompanyRow; playerId: Id
         <MyselfDialog
           row={row}
           playerId={playerId}
+          outgoing={outgoing}
           onCancel={() => setAsking(false)}
           onDone={() => {
             setAsking(false);
@@ -117,7 +120,8 @@ function MyselfButton({ row, playerId, onDone }: { row: CompanyRow; playerId: Id
   );
 }
 
-function MyselfDialog({ row, playerId, onDone, onCancel }: { row: CompanyRow; playerId: Id; onDone(): void; onCancel(): void }) {
+function MyselfDialog({ row, playerId, outgoing, onDone, onCancel }: { row: CompanyRow; playerId: Id; outgoing: string | null; onDone(): void; onCancel(): void }) {
+  const relationsCount = useRelationsCount();
   const run = useStore((s) => s.run);
   const preview = useSimQuery<PostPreviewView | null>('jobPreview', { companyId: row.id, kind: 'ceo', area: null });
   const career = useSimQuery<CareerView | null>('career');
@@ -130,7 +134,7 @@ function MyselfDialog({ row, playerId, onDone, onCancel }: { row: CompanyRow; pl
     return why && (why === 'alreadyOpen' ? t.candidate.waiting : why === 'notAllowed' ? refused : it.errors[why]);
   };
   return (
-    <Dialog title={confirm} text={fill(text, { company: row.name })} note={pay} act={act} onDone={onDone} onCancel={onCancel}>
+    <Dialog title={confirm} text={fill(text, { company: row.name })} note={outgoing !== null && relationsCount ? `${pay} ${fill(willMindIfPassed, { name: outgoing })}` : pay} act={act} onDone={onDone} onCancel={onCancel}>
       {change !== null && now !== undefined && <AttentionChange preview={change} now={now} />}
       {change !== null && change.salaryLost > 0 && <p className="dialog-line">{fill(t.ceo.me.salary, { amount: fmtPay(change.salaryLost) })}</p>}
     </Dialog>
@@ -190,6 +194,7 @@ export function ChairDesk({ view, row, board }: Props) {
     );
   }
   const { isChair } = me;
+  const outgoing = isLeader(view) ? null : view.governance?.ceo?.person.name ?? null;
   const reason = view.governance?.standing?.reason ?? null;
   const block = reason === null ? null : it.career.standing[reason];
   return (
@@ -204,11 +209,11 @@ export function ChairDesk({ view, row, board }: Props) {
       )}
       {/* Who leads it does not look for somebody in their own place: to go, they resign. */}
       {!isLeader(view) && (
-        <Candidates company={row} opening="ceo" block={successorBlock(view)} onDone={setDone}>
-          <MyselfButton row={row} playerId={me.person.id} onDone={setDone} />
+        <Candidates company={row} opening="ceo" outgoing={outgoing} block={successorBlock(view)} onDone={setDone}>
+          <MyselfButton row={row} outgoing={outgoing} playerId={me.person.id} onDone={setDone} />
         </Candidates>
       )}
-      {isChair && board.blocs.vacant > 0 && <Candidates company={row} opening="director" block={null} onDone={setDone} />}
+      {isChair && board.blocs.vacant > 0 && <Candidates company={row} opening="director" outgoing={null} block={null} onDone={setDone} />}
       <section className="desk-row">
         <div>
           <h3>{t.post.title}</h3>

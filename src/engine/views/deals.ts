@@ -7,6 +7,7 @@ import type { Bid, Id, PlayerState, World } from '../types';
 import { companyOf } from '../util';
 import type { BidView, DealsView } from '../viewTypes';
 import { heldFor, holderOf, listingView, offerView, roundView, stateOf } from './common';
+import { markViews } from './news';
 
 function bidView(w: World, obs: Id, state: PlayerState, b: Bid): BidView {
   const company = companyOf(w, b.companyId);
@@ -17,7 +18,7 @@ function bidView(w: World, obs: Id, state: PlayerState, b: Bid): BidView {
   const held = company.shares[obs] ?? 0;
   const holding = heldFor(w, obs, state, company.id);
   const buyer = holderOf(w, b.buyerId);
-  const marks = marksOfBid(w, b.id);
+  const marks = markViews(w, marksOfBid(w, b.id));
   return {
     id: b.id,
     companyId: b.companyId,

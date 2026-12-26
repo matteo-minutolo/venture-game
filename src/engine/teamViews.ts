@@ -20,6 +20,7 @@ import { EXEC_AREAS } from './pay';
 import { age, personName, whoIs } from './people';
 import { courseBlock, successorBlock } from './proposals';
 import { attentionOf, holdsPost, rolesOf, seatOf } from './roles';
+import { doesPoorly } from './team';
 import { traitsSeen } from './traits';
 import { ABILITIES, COURSES } from './types';
 import type { Bloc, Company, Course, Day, ExecArea, Id, Person, ProposalBlock, Role, Seat, TraitId, World } from './types';
@@ -83,6 +84,8 @@ export function governanceView(w: World, obs: Id, c: Company): GovernanceView {
       sinceIso: isoFor(w, person, sinceDay),
       salaryM: seesPay ? salaryM : null,
       ...traitsKnown(w, obs, personId),
+      // What who leads can tell of them decides it: nothing is said that the stars do not show.
+      ...(post !== 'ceo' && obs === c.ceoId && !doesPoorly(w, c, personId, post) && { noCause: true as const }),
     };
   };
   const execs = Object.fromEntries(EXEC_AREAS.map((area) => {
@@ -206,7 +209,7 @@ export function heldSince(w: World, { personId, companyId, kind, sinceDay }: Rol
  * attention they take are the same for everybody; abilities are estimates as far as
  * the observer can tell, exact only for the player looking at themself.
  */
-export function personFacts(w: World, obs: Id, personId: Id): Omit<PersonView, 'family' | 'owns' | 'wealth' | 'wealthOf' | 'life' | 'traits' | 'moreTraits' | 'origin'> | null {
+export function personFacts(w: World, obs: Id, personId: Id): Omit<PersonView, 'family' | 'owns' | 'wealth' | 'wealthOf' | 'life' | 'traits' | 'moreTraits' | 'origin' | 'opinion' | 'gestures'> | null {
   const person = whoIs(w, personId);
   if (person === null) return null;
   const past = w.persons[personId] === undefined ? w.past[personId]! : null;

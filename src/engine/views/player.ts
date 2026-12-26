@@ -13,6 +13,7 @@ import { mainPostOf, personRef, traitsKnown } from '../teamViews';
 import type { Estimate, Id, PlayerState, World } from '../types';
 import type { CharacterView, Header, OverviewView, PlayerWarning, PortfolioRow } from '../viewTypes';
 import { byItalian, heldFor, holdingValue, roundsAwaiting, roundViewsAwaiting, setbacksAwaiting, stateOf } from './common';
+import { lifeAwaiting } from './life';
 import { motionsAwaiting, motionView } from './motions';
 import { newsView } from './news';
 
@@ -43,14 +44,16 @@ export function headerView(w: World, obs: Id): Header {
   const pendingRoundIds = roundsAwaiting(w, obs).map((r) => r.id);
   const pendingOfferIds = Object.values(stateOf(w, obs)?.jobOffers ?? {}).map(({ id }) => id);
   const pendingSetbackIds = setbacksAwaiting(w, obs).map(({ id }) => id);
+  const pendingLifeIds = lifeAwaiting(w, obs).map(({ id }) => id);
   const today = {
     dateIso: isoFromDay(w.day),
     day: w.day,
-    pendingDecisions: motionsAwaiting(w, obs).length + pendingRoundIds.length + pendingOfferIds.length + pendingSetbackIds.length,
+    pendingDecisions: motionsAwaiting(w, obs).length + pendingRoundIds.length + pendingOfferIds.length + pendingSetbackIds.length + pendingLifeIds.length,
     pendingRoundIds,
     pendingBidIds: obs === w.playerId ? [...w.attention.bidIds] : [],
     pendingOfferIds,
     pendingSetbackIds,
+    pendingLifeIds,
     gameOver: w.player?.gameOver ?? false,
     ...(hasNewRules(w) && { newRules: true as const }),
   };

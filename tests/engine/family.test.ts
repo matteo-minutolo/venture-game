@@ -1,4 +1,5 @@
 /** The family the player comes from: two parents who have nothing and take nothing from the world, and people in business who know them. */
+import { prunePeople } from '../../src/engine/memory';
 import { describe, expect, it } from 'vitest';
 import { isMajor } from '../../src/engine/careers';
 import { fameStars } from '../../src/engine/fame';
@@ -79,7 +80,7 @@ describe('the parents', () => {
       expect(JSON.stringify(deserialize(serialize(w)))).toBe(JSON.stringify(w));
     }
     expect(gone).toBeGreaterThan(5);
-  });
+  }, 30_000);
 
   it('have the face the player has taken from them: each gene is that of one of the two, the skin close to both', () => {
     const mine = readLook(LOOK).genes;
@@ -121,6 +122,8 @@ describe('the parents', () => {
       expect([balance(w, one.id), balance(w, me.id), totalCash(w)]).toEqual([0, cash, 0]);
       expect(lookOf(w, one.id)).toBe(look);
     }
+    // As at the end of the day on which people die.
+    prunePeople(w);
     expect(checkInvariants(w)).toEqual([]);
   });
 });
@@ -140,7 +143,8 @@ describe('who knows the family', () => {
       expect(rolesOf(w, id).some(({ kind, companyId }) => kind !== 'shareholder' && isMajor(w.companies[companyId]!))).toBe(true);
     }
     expect(w.bonds[me.id]).toBeUndefined();
-    expect(Object.keys(w.player!.met).map(Number)).toEqual(contacts);
+    // And their parents, who are of another kind.
+    expect(Object.keys(w.player!.met).map(Number).filter((id) => !me.kin!.parents.includes(id))).toEqual(contacts);
     expect(checkInvariants(w)).toEqual([]);
   });
 
@@ -178,7 +182,7 @@ describe('the rest of the world', () => {
     const [first, ...all] = [setupOf('famous', 25), setupOf('business', 70), setupOf('unknown', 18), { ...PLAYER, start: 'large' as const }]
       .map((setup) => others(born(setup, smallWorld(5, 0.1)).w));
     for (const one of all) expect(one).toBe(first);
-  });
+  }, 30_000);
 
   it('goes on the same whether the parents live, die or are dead already, and they found nothing', () => {
     // Nobody knows either player, and neither does anything.

@@ -14,11 +14,12 @@ import type { Asker } from './ideaWorth';
 import { aiEstimateValue, matchingInvestors } from './investors';
 import { starsAbove } from './knowledge';
 import { balance, newId } from './ledger';
-import { attach, count, marksOf, marksOfBid, movedBy, priceMarks } from './marks';
+import { attach, count, isOfPerson, marksOf, marksOfBid, movedBy, priceMarks } from './marks';
 import { addNews } from './news';
 import { cancelBid } from './pending';
-import { dealsOf, lockedShares, playerOf, saleBlock, sellPrivate } from './playerBooks';
+import { buyersPart, dealsOf, lockedShares, playerOf, saleBlock, sellPrivate } from './playerBooks';
 import { hash01, pick, rand } from './rng';
+import { swayOf, WORTH_TELLING } from './sways';
 import { leverOf } from './traits';
 import { WORLD } from './types';
 import type { Bid, Cents, Company, ErrorCode, Id, InvestorProfile, PlayerState, World } from './types';
@@ -69,7 +70,7 @@ function maybeBid(w: World, player: Id, state: PlayerState, c: Company): void {
   const { holderId: buyerId, ticketMin, ticketMax } = pick(w, bidders);
   // Whoever deals better gets a part of the band for themself; nobody pays more than they think the shares go for.
   const [draw, theirs] = [rand(w), leverOf(w, buyerId, 'bargain', c.id, true)];
-  const partPaid = () => Math.min(1, low + (draw + dealsOf(w, player, c.id) - theirs) * (high - low));
+  const partPaid = () => buyersPart(w, player, buyerId, Math.min(1, low + (draw + dealsOf(w, player, c.id) - theirs) * (high - low)));
   const part = partPaid();
   const size = rand(w);
   const going = aiEstimateValue(w, buyerId, c.id) / c.sharesOutstanding;
@@ -84,7 +85,7 @@ function maybeBid(w: World, player: Id, state: PlayerState, c: Company): void {
   // Nor less where they would go no higher: that would say what they think.
   const counted = new Set(movedBy(w, partPaid).map(({ trait }) => trait));
   const better = movedBy(w, () => ((dealsOf(w, player, c.id) * (high - low)) / ((low + high) / 2)) * shares * pricePerShare).filter(({ trait }) => counted.has(trait));
-  attach(w, 'bidReceived', c.id, [...marksOf(w, 'offers', came), ...priceMarks(w, better)]);
+  attach(w, 'bidReceived', c.id, [...marksOf(w, 'offers', came), ...priceMarks(w, better), ...swayOf(w, 'price', buyerId, partPaid, { least: WORTH_TELLING })]);
 }
 
 /** Tells the player of a bid, if it is for any shares; whether it is. */
@@ -170,12 +171,13 @@ export function acceptBid(w: World, bidId: Id, shares: number): ErrorCode | null
   if (shares * bid.pricePerShare > balance(w, bid.buyerId)) return 'buyerShort';
   if (isByIdea(w, c) && shares * bid.pricePerShare > (askerOf(w, c, bid.buyerId)?.amountMost ?? 0)) return 'buyerShort';
   // Of what they said of the bid, the part for the shares that are sold.
-  const marks = marksOfBid(w, bidId).filter(({ what }) => what === 'price').map((mark) => ({ ...mark, cents: Math.round(((mark.cents ?? 0) * shares) / bid.shares) }));
+  const said = marksOfBid(w, bidId).filter(({ what }) => what === 'price');
+  const marks = said.flatMap((mark) => (isOfPerson(mark) ? [] : [{ ...mark, cents: Math.round(((mark.cents ?? 0) * shares) / bid.shares) }]));
   delete state.bids[bidId];
   sellPrivate(w, c.id, bid.buyerId, shares, bid.pricePerShare);
   const data = { side: 'sell', shares, pricePerShare: bid.pricePerShare };
   addNews(w, { kind: 'playerTrade', companyId: c.id, personId: null, data }, true);
-  attach(w, 'playerTrade', c.id, marks);
+  attach(w, 'playerTrade', c.id, [...marks, ...said.filter(isOfPerson)]);
   count(w, 'price', marks.map(({ trait, way, cents }) => ({ trait, by: way === 'helped' ? cents : -cents })));
   // A seat follows the stake at once.
   syncBoard(w, c);

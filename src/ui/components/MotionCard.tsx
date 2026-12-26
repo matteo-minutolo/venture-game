@@ -16,6 +16,7 @@ import { Link } from './Link';
 import { Money } from './Money';
 import { Fact } from './Panel';
 import { PersonFace } from './person/Portrait';
+import { Leanings, LeansSaid } from './person/PersonSaid';
 import { PersonLink } from './PersonLink';
 import { daysLeft } from './RoundTerms';
 import { costFacts, dividendFact, gainFacts } from './SaleFacts';
@@ -401,6 +402,8 @@ export function MotionCard({ motion, holding, showCompany, onVote }: Props) {
           ) : text.then}{' '}
           {kind === 'dividend' && holding?.listed && t.dividendListed}
         </p>
+        <LeansSaid leans={motion.leans} which={id} />
+        <Leanings leanings={motion.leanings} which={id} />
         <p className="quiet motion-rules">
           {proposer === null ? t.byCompany : (
             <Sentence template={t.by} words={{ name: proposerId === null ? proposer : <PersonLink id={proposerId} name={proposer} /> }} />

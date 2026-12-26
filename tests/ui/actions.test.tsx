@@ -3,11 +3,11 @@ import { act, cleanup, fireEvent, render, screen, within } from '@testing-librar
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { dayFromIso } from '../../src/engine/calendar';
 import type { CommandResult, ErrorCode } from '../../src/engine/types';
-import type { CompanyView, OfferView, PositionView } from '../../src/engine/viewTypes';
+import type { CharacterView, CompanyView, OfferView, PositionView } from '../../src/engine/viewTypes';
 import { it as text } from '../../src/i18n/it';
 import { CompanyPage } from '../../src/ui/screens/CompanyPage';
 import { useStore } from '../../src/ui/store';
-import { RULES, companyView, fakeClient, position, round } from './helpers';
+import { RULES, character, companyView, fakeClient, position, round } from './helpers';
 
 const initial = useStore.getState();
 afterEach(() => {
@@ -18,12 +18,12 @@ afterEach(() => {
 type Changes = Partial<CompanyView> & { position?: PositionView | null };
 
 /** The page of a company whose view can be changed as if days had passed. */
-async function openPage(first: Changes, answers: CommandResult[] = [], rules = RULES) {
+async function openPage(first: Changes, answers: CommandResult[] = [], rules = RULES, me?: CharacterView) {
   const fake = fakeClient(answers);
   let view = companyView(first);
   const settle = async () => {
     await act(async () => {
-      for (const q of fake.asked.splice(0)) q.answer(q.q === 'rules' ? rules : view);
+      for (const q of fake.asked.splice(0)) q.answer(q.q === 'rules' ? rules : q.q === 'character' && me !== undefined ? me : view);
     });
   };
   const { container } = render(<CompanyPage id={20} />);
@@ -498,6 +498,24 @@ describe('while the shareholders decide on a sale or a listing', () => {
     await page.become({ position: held });
     expect(panel()).not.toContain(NOTICE);
     expect(button('Fai l’offerta')).toBeTruthy();
+  });
+
+  test('an offer far below what the player thinks says that a person may take it badly, where people keep things in mind', async () => {
+    const sellers = [{ holderId: 7, name: 'Ugo Riva', shares: 500, isPerson: true }, { holderId: 8, name: 'Fondo Arno', shares: 500 }];
+    // [who, how much of the least they are thought to be worth, whether the character has been chosen, whether it is said]
+    for (const [who, part, choose, isSaid] of [[7, 0.5, null, true], [7, 0.9, null, false], [8, 0.5, null, false], [7, 0.5, { least: 2, most: 3 }, false]] as const) {
+      const view = companyView({ position: { ...held, sellers } });
+      const low = view.row!.valuation.low / view.sharesOutstanding / 100;
+      const page = await openPage({ position: { ...held, sellers } }, [], RULES, character({ choose: choose as never }));
+      press('Offri a un socio');
+      await page.settle();
+      fireEvent.change(screen.getByLabelText('A chi'), { target: { value: String(who) } });
+      write('Numero di azioni', '100');
+      write('Prezzo per azione', (low * part).toFixed(2).replace('.', ','));
+      press('Fai l’offerta');
+      expect(dialog().textContent!.includes('potrebbe prendersela'), `${who} ${part}`).toBe(isSaid);
+      cleanup();
+    }
   });
 
   test('an offer or a listing still open stays in sight, and can be withdrawn', async () => {

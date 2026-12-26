@@ -136,7 +136,7 @@ function leaves(w: World, personId: Id, course: CourseDef, ability: Ability | nu
   const nearLimit = (max - now) * STARS < NEAR;
   if (part === 0) return { gives: null, nearLimit };
   const further = raises ? raisedTo(w, max, shareOf(w, course, part)) : max;
-  const stars = (taught(w, personId, { now, max: further }, part * course.lesson) - now) * STARS;
+  const stars = (taught(w, personId, ability, { now, max: further }, part * course.lesson) - now) * STARS;
   return { gives: stars >= HALF ? 'half' : stars < LITTLE ? 'little' : 'less', nearLimit };
 }
 

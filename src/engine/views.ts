@@ -21,3 +21,4 @@ export { foundersOf, newsView } from './views/news';
 export { facesView, personView } from './views/person';
 export { characterView, headerView, overviewView, portfolioView } from './views/player';
 export { identitiesView, rankingsView, rulesView, sectorsView } from './views/rankings';
+export { lifeAwaiting, peopleView } from './views/life';

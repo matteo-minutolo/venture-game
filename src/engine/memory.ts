@@ -12,6 +12,7 @@ import { tidyIdentities } from './identities';
 import { estimate, publicNetWorth } from './knowledge';
 import { balance, transfer } from './ledger';
 import { dropTombstone } from './lifecycle';
+import { forgetLifeOf, namedByLife } from './lifeEvents';
 import { foldPlayerNews } from './news';
 import { ESTATE_FOR_AN_HEIR, isKin } from './people';
 import { rolesOf } from './roles';
@@ -154,7 +155,16 @@ function namedPeople(w: World): Set<Id> {
   }
   for (const { sellerId } of Object.values(w.player?.offers ?? {})) name(sellerId);
   for (const { buyerId } of Object.values(w.player?.bids ?? {})) name(buyerId);
+  for (const id of namedByLife(w).people) named.add(id);
   return named;
+}
+
+/** Of the dead remembered only for having met the player, and named by nothing, stay as many as those alive who may have them in mind (`BondParams.people`): the last to die. */
+function forgetPassersby(w: World, named: ReadonlySet<Id>): void {
+  const passersby = Object.values(w.past).filter(({ id, why }) => why.length === 1 && why[0] === 'met' && !named.has(id));
+  const tooMany = passersby.length - w.pack.params.bonds.people;
+  if (tooMany <= 0) return;
+  for (const { id } of passersby.sort((a, b) => a.deathDay - b.deathDay || a.id - b.id).slice(0, tooMany)) delete w.past[id];
 }
 
 /** Takes somebody out of the world: their name in the family, their account, what was noted of them. */
@@ -167,6 +177,7 @@ function forget(w: World, personId: Id): void {
   delete w.careers[personId];
   delete w.player?.met[personId];
   closeBondsOf(w, personId);
+  forgetLifeOf(w, personId);
   const family = w.families[familyId];
   if (family !== undefined && family.memberIds.includes(personId)) {
     family.memberIds = family.memberIds.filter((id) => id !== personId);
@@ -201,6 +212,7 @@ function namedCompanies(w: World): Set<Id> {
     for (const mentioned of [companyId, payload.acquirerId, payload.targetId]) name(mentioned);
   }
   for (const id of w.roundIds) name(w.rounds[id]!.companyId);
+  for (const id of namedByLife(w).companies) named.add(id);
   return named;
 }
 
@@ -275,6 +287,7 @@ export function prunePeople(w: World): void {
     const id = Number(key);
     if (w.past[id]!.why.length === 0 && !named.has(id)) delete w.past[id];
   }
+  forgetPassersby(w, named);
   pruneFamilies(w);
   tidyIdentities(w);
 }

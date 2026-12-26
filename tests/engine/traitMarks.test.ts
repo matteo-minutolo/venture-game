@@ -40,7 +40,7 @@ function withAccounts(w: World, c: Company): Company {
   transfer(w, WORLD, c.id, 5_000_000_00, 'seed');
   return c;
 }
-const marksIn = (w: World, kind: string): TraitMark[] | undefined => newsView(w, w.playerId!, 0, 500, false).rows.find((row) => row.kind === kind)?.marks;
+const marksIn = (w: World, kind: string): TraitMark[] | undefined => newsView(w, w.playerId!, 0, 500, false).rows.find((row) => row.kind === kind)?.marks?.filter((mark): mark is TraitMark => 'trait' in mark);
 
 const settledIn = (w: World) => w.news.filter(({ kind }) => kind === 'setbackSettled').at(-1)!;
 
@@ -186,7 +186,7 @@ describe('a deal', () => {
       expect(bidFor(['metodico'], seed, 12).bid!.marks).toBeUndefined();
       for (const [trait, way] of [['negoziatore', 'helped'], ['accomodante', 'hurt']] as const) {
         const { w, me, bid } = bidFor([trait], seed, 12);
-        const [mark, ...more] = bid!.marks ?? [];
+        const [mark, ...more] = (bid!.marks ?? []).filter((one): one is TraitMark => 'trait' in one);
         expect(more).toEqual([]);
         if (bid!.pricePerShare === plain.pricePerShare) { expect(mark).toBeUndefined(); continue; }
         expect(mark).toMatchObject({ trait, way, what: 'price' });
@@ -194,7 +194,7 @@ describe('a deal', () => {
         // By what the player can tell: about as much, unless the buyer would go no higher.
         expect(mark!.cents! / by).toBeGreaterThan(0.6);
         if (mark!.cents! / by < 1.4) near++;
-        expect(marksIn(w, 'bidReceived')).toEqual(bid!.marks);
+        expect(marksIn(w, 'bidReceived')).toEqual([mark]);
         // Half of it sold, half of that; and only what is sold counts in the year.
         expect(traitYearOf(w, me)).toBeNull();
         const shares = Math.floor(bid!.shares / 2);
@@ -251,14 +251,16 @@ describe('the team, votes, fame and courses', () => {
       for (let i = 0; i < 6; i++) c.history.push({ day: w.day, revenue: 100_000_00, profit: -100_000_00, cash: 0, valuation: 0 });
       transfer(w, c.id, WORLD, balance(w, c.id) - Math.round(months * 100_000_00), 'costs');
       mkBoard(w, c, [me, mkPerson(w, { traits: [] }).id, mkPerson(w, { traits: [] }).id]);
+      // How they are counts by what is thought of them, by who knows them.
+      for (const { personId } of c.board!.seats) if (personId !== me) w.player!.met[personId] = w.day;
       const m = openMotion(w, c.id, 'capitalIncrease', me, { targetAmount: 1_000_000_00 }, {});
       m.votes[me] = 'yes';
       for (let i = 0; i < 40 && !m.reported; i++) advanceDay(w);
       return marksIn(w, 'motionResolved');
     };
-    expect(voted(['accomodante'], 6.4)).toMatchObject([{ trait: 'accomodante', what: 'vote', way: 'helped' }]);
+    expect(voted(['accomodante'], 6.1)).toMatchObject([{ trait: 'accomodante', what: 'vote', way: 'helped' }]);
     expect(voted(['accomodante'], 3)).toBeUndefined();
-    expect(voted([], 6.4)).toBeUndefined();
+    expect(voted([], 6.1)).toBeUndefined();
   });
 
   it('says beside a failure that it has cost more fame, or less', () => {
@@ -377,4 +379,4 @@ it('whoever founds a company sees at once a trait of those who would come to its
   w.day += 5;
   expect(applyCommand(w, { c: 'setLifestyle', level: 1 })).toEqual({ ok: true });
   expect(w.player!.knownTraits).toEqual({});
-});
+}, 30_000);

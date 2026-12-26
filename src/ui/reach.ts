@@ -3,6 +3,7 @@ import { useEffect } from 'react';
 import type { CharacterView, RulesView } from '../engine/viewTypes';
 import type { SimClient } from '../worker/client';
 import { useStore } from './store';
+import { useSimQuery } from './useSimQuery';
 
 const asked = new WeakSet<SimClient>();
 
@@ -25,6 +26,8 @@ export function useTraitsReach(): RulesView['traits'] | null {
   return reach;
 }
 
+/** Whether people keep in mind what the player does: not in a game begun before characters, until they have chosen one (R160). */
+export const useRelationsCount = (): boolean => useSimQuery<CharacterView | null>('character').answer?.value?.choose === null;
 const askedWho = new WeakSet<SimClient>();
 
 async function askWho(client: SimClient): Promise<void> {

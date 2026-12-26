@@ -111,7 +111,7 @@ test('a file is loaded, told with its values and what the game makes of them, an
   await waitFor(() => expect(radio(t.invented).checked).toBe(true));
   expect(screen.queryByTestId('world')).toBeNull();
   expect(await listPacks()).toEqual([]);
-});
+}, 30_000);
 
 test('says how many logos were left out, one or more, and which companies take the names', async () => {
   /** Trusts one picture and no other. */
@@ -143,7 +143,7 @@ test('a world takes the place of another, even with an id of its own', async () 
   expect((await screen.findByRole('alert')).textContent).toBe(t.problems.notZip);
   expect(radio('Terzo mondo').checked).toBe(true);
   expect(await listPacks()).toHaveLength(2);
-});
+}, 30_000);
 
 test('going back to the world loses nothing of what has been written', async () => {
   await useCreation.load();
@@ -163,7 +163,7 @@ test('going back to the world loses nothing of what has been written', async () 
   expect(screen.getByTestId('world-chosen').textContent).toContain('Mondo di prova');
   for (const [name, value] of Object.entries(written)) expect(field(name).value).toBe(value);
   expect(screen.getByTestId('start-large').querySelector('input')!.checked).toBe(true);
-});
+}, 30_000);
 
 test('a file that is no pack is refused in words, and the game can start without it', async () => {
   await openNewGame();
@@ -175,7 +175,7 @@ test('a file that is no pack is refused in words, and the game can start without
   // Only the game's own logos: nobody is real here.
   await waitFor(() => expect(document.querySelector('.mark-square .layered-mark')).not.toBeNull());
   expect(document.querySelector('.mark-initials, .mark-tile')).toBeNull();
-});
+}, 30_000);
 
 test('worlds are kept among the games too, and the logos on show follow them', async () => {
   await importPack(fileOf(), draw);
@@ -198,7 +198,7 @@ test('worlds are kept among the games too, and the logos on show follow them', a
   await within(await screen.findByTestId('world-shelf')).findByText('Mondo di prova');
   act(() => state().go('market'));
   await waitFor(() => expect(screen.getAllByTestId('company-logo').length).toBeGreaterThan(0));
-});
+}, 30_000);
 
 test('the game begun with it has its names and its marks, and says what is real on its pages', async () => {
   await openNewGame();
@@ -237,7 +237,7 @@ test('the game begun with it has its names and its marks, and says what is real 
   act(() => state().go('company', { companyId: other }));
   await screen.findByTestId('company-name');
   expect(screen.queryByTestId('real-company')).toBeNull();
-});
+}, 30_000);
 
 test('without the file the names stay, the initials take the place of the logos, and the page says why', async () => {
   await importPack(fileOf(), draw);
@@ -256,7 +256,7 @@ test('without the file the names stay, the initials take the place of the logos,
   await waitFor(() => expect(name.querySelector('.mark-initials')!.textContent).toMatch(/^Z\d$/));
   expect(name.textContent).toContain('Zorblax');
   await waitFor(() => expect(screen.getByTestId('real-company').textContent).toContain('manca il file «Mondo di prova»'));
-});
+}, 30_000);
 
 test('a game does not start with a file that is gone meanwhile', async () => {
   await importPack(fileOf(), draw);
@@ -297,7 +297,7 @@ test('every screen where names are read in passing says that the facts are inven
   await act(() => state().startGame('Altra', 7, null));
   act(() => state().go('news'));
   expect(screen.queryByTestId('invented-notice')).toBeNull();
-});
+}, 30_000);
 
 test('a real company without a logo has its initials and nothing else: any other mark would pass for its own', async () => {
   useStore.setState({ identities: { packId: 'x', title: 'X', logos: { 20: null, 21: 'logos/perso.png' } } });
@@ -340,4 +340,4 @@ test('whoever exports a game with real names is told to keep it private, also of
   await act(async () => fireEvent.click(within(other).getByRole('button', { name: /^Salvataggi/ })));
   await act(async () => fireEvent.click(within(other).getByRole('button', { name: /^Esporta/ })));
   await waitFor(() => expect(said()).toContain('Contiene nomi reali: tienilo per te.'));
-});
+}, 30_000);

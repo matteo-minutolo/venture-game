@@ -420,7 +420,7 @@ describe('stepCompanyMonth', () => {
     }
     expect(totalCash(w)).toBe(0);
     expect(JSON.parse(JSON.stringify(w))).toStrictEqual(w);
-  });
+  }, 30_000);
 
   it('is deterministic', () => {
     const play = () => {

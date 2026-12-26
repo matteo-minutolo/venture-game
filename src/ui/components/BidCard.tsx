@@ -65,7 +65,7 @@ export function BidCard({ bid, rules }: { bid: BidView; rules: RulesView | undef
           {fill(t.expires, { days: daysLeft(bid.daysLeft) })}
         </span>
       </header>
-      <TraitSaid marks={bid.marks} which={bid.id} />
+      <TraitSaid marks={bid.marks} which={bid.id} around={{ isBid: true }} />
       <div className="bid-figures">
         <Facts title={t.paid} facts={[...costFacts(figures), ...heldFact(bid.heldDays, bid.heldSinceIso)]} />
         <Facts

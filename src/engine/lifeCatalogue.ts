@@ -1,0 +1,417 @@
+/**
+ * The life cards: what happens between the player and the people they know, and asks for a choice.
+ * Here is only what a card may be, and the check of a catalogue and of its words; when one comes, to
+ * whom and what it does is for the machinery (`lifeEvents.ts`), which reads nothing else.
+ */
+import { z } from 'zod';
+import type { TraitDef } from './characterPack';
+import { DataPackError } from './packError';
+import { ABILITIES, GESTURE_KINDS, NOTE_KINDS } from './types';
+import type { Ability, Cents, GestureKind, NoteKind, TraitId } from './types';
+
+export type LifeTheme = 'friends' | 'work' | 'rivals' | 'teachers' | 'home' | 'money' | 'leisure';
+export const LIFE_THEMES: readonly LifeTheme[] = ['friends', 'work', 'rivals', 'teachers', 'home', 'money', 'leisure'];
+
+/** Whom a card is about: somebody alive, never with a real name. */
+export type LifeWho =
+  /** By their tie with the player; `contact` is somebody they have met without any, `oldContact` one they met five years ago or more, or who knew their family before the game began. */
+  | 'friend' | 'rival' | 'mentor' | 'pupil' | 'contact' | 'oldContact'
+  /** Who may become so by the rules of ties: a star above in some ability; or younger by ten years, and below the player in some. */
+  | 'mentorToBe' | 'pupilToBe'
+  /** Of the player's kin, and living. */
+  | 'parent'
+  /** Who worked in a company where the player did too, in the same years, and does no more. */
+  | 'formerColleague'
+  /**
+   * With a company in common, `{azienda}`: an executive where the player leads; another post where the player has one
+   * and does not lead; who leads it where the player is an executive; who sits on a board with the player; a person with
+   * shares where the player leads; one with shares of a private company of which the player has some too, and the same of
+   * the family of a dead shareholder or leader of it, from whom they come.
+   */
+  | 'employee' | 'colleague' | 'boss' | 'director' | 'investor' | 'partner' | 'heir';
+export const WITH_COMPANY: readonly LifeWho[] = ['employee', 'colleague', 'boss', 'director', 'investor', 'partner', 'heir'];
+export const LIFE_WHO: readonly LifeWho[] = [
+  'friend', 'rival', 'mentor', 'pupil', 'contact', 'oldContact', 'mentorToBe', 'pupilToBe', 'parent', 'formerColleague', ...WITH_COMPANY,
+];
+
+/** What must be true besides, so that the card says nothing false. */
+export type LifeNeed =
+  /** Of the player: they lead a company (`{azienda}` is that one), with at least two executives; they have a post, or none; they live on the least there is, and could not live better for long; they are not rich; they have shares of some company. */
+  | 'leads' | 'team' | 'post' | 'noPost' | 'livesSimply' | 'notRich' | 'holds'
+  /** They have a post that is their work, at the head of a company or of an area of one, and not only a seat; they have shares of some company that they do not lead. */
+  | 'works' | 'holdsOthers'
+  /** They have a rival; no mentor; no pupil; fewer than the traits a life can give; hardly any attention left. */
+  | 'rival' | 'noMentor' | 'noPupil' | 'roomForTrait' | 'tired'
+  /** Of the other: they have no post, and are of an age to want one; they are worth less than the player, by what everybody can tell; the player has known them for two years. */
+  | 'theyAreIdle' | 'theyArePoorer' | 'knownForYears'
+  /** Of the other: no event of the player's life has been about them, and they have never spent time together. */
+  | 'neverTalked'
+  /**
+   * Of the other, by what everybody can tell: that they could be short of money (they lead no company but a young one or one in decline, are paid no more than a good
+   * way of life costs, and are worth little); the same, or that they have just lost their post or lead a company that cannot pay its way, whatever they hold; that they
+   * are at the head of no grown company; that finance is not their trade.
+   */
+  | 'theyCouldNeed' | 'theyMayBorrow' | 'theyAreNoHead' | 'theyAreNewToFinance'
+  /** Of the company in common: at least one more person has shares of it; of the one that the player leads, that it is more than an idea, and has somebody to sell to. */
+  | 'thirdPartner' | 'hasCustomers';
+export const LIFE_NEEDS: readonly LifeNeed[] = [
+  'leads', 'team', 'post', 'noPost', 'livesSimply', 'notRich', 'holds', 'works', 'holdsOthers', 'rival', 'noMentor', 'noPupil', 'roomForTrait', 'tired', 'theyAreIdle', 'theyArePoorer', 'knownForYears', 'neverTalked', 'theyCouldNeed', 'theyMayBorrow', 'theyAreNoHead', 'theyAreNewToFinance', 'thirdPartner', 'hasCustomers',
+];
+
+/** A sum by how much it weighs on the player: a present; a holiday; what one thinks over for a week. */
+export type LifeSum = 'small' | 'medium' | 'large';
+
+/**
+ * How much money, beyond how it weighs. `price`: what the thing may cost, the least and the most, for who has little and for who has much. `asked`: what
+ * who the card is about asks for themself, by some months of what they earn or live on, as far as the player has it (`LifeParams.asked`). With neither, what the pack says of the size.
+ */
+export interface LifeMoney { sum: LifeSum; price?: [Cents, Cents]; asked?: true }
+
+export type LifeEffect =
+  /** Added to what they think of the player, as a note that fades like the others. */
+  | { k: 'opinion'; delta: number }
+  /** Spent, whatever comes of it. */
+  | ({ k: 'money' } & LifeMoney)
+  /** Given now, and back only as far as `back` says when the months are over: never more than was given. */
+  | ({ k: 'loan'; months: number } & LifeMoney)
+  | { k: 'back'; part: number }
+  | { k: 'fame'; delta: number }
+  /** Points of attention taken for so many months. */
+  | { k: 'attention'; points: number; months: number }
+  /** What they become to the player; null ends the tie there is. */
+  | { k: 'tie'; tie: 'friend' | 'rival' | 'mentor' | 'pupil' | null }
+  /** Those that only life gives, but for the one of bankruptcies. */
+  | { k: 'trait'; trait: 'disilluso' | 'ispirato' }
+  /** The player gets to know somebody new. */
+  | { k: 'meets'; who: 'leader' | 'investor' | 'executive' }
+  /** This part of the distance from what the player may reach, closed; `theirs`: in what the other teaches the player, or else is best at, for all the player can tell. */
+  | { k: 'learn'; ability: Ability | 'theirs'; part: number };
+
+export interface LifeOption {
+  /** Seen only by a player with this trait. */
+  trait?: TraitId;
+  /** The chance that it ends well, hidden; 1 for what can end in one way alone. */
+  base: number;
+  always: LifeEffect[];
+  good: LifeEffect[];
+  bad: LifeEffect[];
+}
+
+export interface LifeCardDef {
+  id: string;
+  theme: LifeTheme;
+  /** Somebody of any of these kinds; empty for a card about nobody the world knows. With a company in common, all of them have one. */
+  who: LifeWho[];
+  /** The player's age, both ends included; `OLDEST` at the end is for who is older still, too. */
+  age: [number, number];
+  /** Of who it is about, what they think of the player. */
+  opinion?: [number, number];
+  /** Of who it is about, how old they are, where what it tells asks for it; anybody of age without. */
+  theirAge?: [number, number];
+  /** And how many stars of fame they have. */
+  theirFame?: [number, number];
+  /** The fewest stars of fame of the player. */
+  fame?: number;
+  needs: LifeNeed[];
+  /** What it tells happens once in a life: not even years later does it come again, whoever it would be about. */
+  once?: true;
+  /** How often it comes, relative to the others that fit. */
+  weight: number;
+  options: LifeOption[];
+  /** Which option is taken for who does not answer, from 0. */
+  prudent: number;
+}
+
+/**
+ * The words of the cards, by id, apart from the world. `{nome}` is the full name of who it is about, `{battesimo}` the
+ * first one, `{azienda}` the company; `{o|a}` takes the one or the other as they are a man or a woman. The player is
+ * always spoken to so that it is the same for both.
+ */
+export type LifeCardTexts = Record<string, {
+  title: string;
+  situation: string;
+  /** In the order of `LifeCardDef.options`. `now`: of a loan, what is said the day it is given; the rest when it is over. `bad` is not there where it cannot be. */
+  options: { label: string; now?: string; good: string; bad?: string }[];
+}>;
+
+/** The oldest that a card tells apart: whoever has lived longer is as old as this for it, for nobody knows yet how long a player lives. */
+export const OLDEST = 120;
+
+/** No effect is larger than this. */
+export const LIFE_BOUNDS = { opinion: 25, betrayal: 80, fame: 0.015, points: 20, months: 6, loanMonths: 24, learn: 0.04 } as const;
+
+const text = z.string().min(1);
+const upTo = (most: number) => z.number().min(-most).max(most).refine((x) => x !== 0, { error: 'does nothing' });
+const ordered = ([least, most]: [number, number]) => least <= most;
+const money = {
+  sum: z.enum(['small', 'medium', 'large']),
+  price: z.tuple([z.int().positive(), z.int().positive()]).refine(ordered, { error: 'costs more at the least than at the most' }).optional(),
+  asked: z.literal(true).optional(),
+};
+const effect: z.ZodType<LifeEffect> = z.discriminatedUnion('k', [
+  z.strictObject({ k: z.literal('opinion'), delta: z.int().min(-LIFE_BOUNDS.betrayal).max(LIFE_BOUNDS.opinion).refine((x) => x !== 0, { error: 'does nothing' }) }),
+  z.strictObject({ k: z.literal('money'), ...money }),
+  z.strictObject({ k: z.literal('loan'), ...money, months: z.int().min(1).max(LIFE_BOUNDS.loanMonths) }),
+  z.strictObject({ k: z.literal('back'), part: z.number().min(0).max(1) }),
+  z.strictObject({ k: z.literal('fame'), delta: upTo(LIFE_BOUNDS.fame) }),
+  z.strictObject({ k: z.literal('attention'), points: z.int().min(1).max(LIFE_BOUNDS.points), months: z.int().min(1).max(LIFE_BOUNDS.months) }),
+  z.strictObject({ k: z.literal('tie'), tie: z.enum(['friend', 'rival', 'mentor', 'pupil']).nullable() }),
+  z.strictObject({ k: z.literal('trait'), trait: z.enum(['disilluso', 'ispirato']) }),
+  z.strictObject({ k: z.literal('meets'), who: z.enum(['leader', 'investor', 'executive']) }),
+  z.strictObject({ k: z.literal('learn'), ability: z.enum([...ABILITIES, 'theirs']), part: z.number().positive().max(LIFE_BOUNDS.learn) }),
+]);
+const cardSchema: z.ZodType<LifeCardDef> = z.strictObject({
+  id: text,
+  theme: z.enum(LIFE_THEMES),
+  who: z.array(z.enum(LIFE_WHO)),
+  age: z.tuple([z.int().min(18), z.int().max(OLDEST)]).refine(ordered, { error: 'range minimum is above its maximum' }),
+  opinion: z.tuple([z.int().min(-100), z.int().max(100)]).refine(ordered, { error: 'range minimum is above its maximum' }).optional(),
+  theirAge: z.tuple([z.int().min(18), z.int().max(OLDEST)]).refine(ordered, { error: 'range minimum is above its maximum' }).optional(),
+  theirFame: z.tuple([z.number().min(1).max(5), z.number().min(1).max(5)]).refine(ordered, { error: 'range minimum is above its maximum' }).optional(),
+  fame: z.number().min(1).max(5).optional(),
+  needs: z.array(z.enum(LIFE_NEEDS)),
+  once: z.literal(true).optional(),
+  weight: z.number().positive(),
+  options: z.array(z.strictObject({
+    trait: text.optional(),
+    base: z.number().gt(0).max(1),
+    always: z.array(effect),
+    good: z.array(effect),
+    bad: z.array(effect),
+  })).min(2).max(4),
+  prudent: z.int().nonnegative(),
+});
+
+const effectsOf = ({ always, good, bad }: LifeOption): LifeEffect[] => [...always, ...good, ...bad];
+const loanOf = ({ always }: LifeOption) => always.find((e) => e.k === 'loan');
+const has = (def: LifeCardDef, need: LifeNeed) => def.needs.includes(need);
+/** Whether it is about somebody, and of these kinds alone. */
+const isOnly = ({ who }: Pick<LifeCardDef, 'who'>, ...kinds: LifeWho[]) => who.length > 0 && who.every((one) => kinds.includes(one));
+
+/** An opinion from which a friend is one, and at which a rival is: the rules of ties. */
+const FRIEND_FROM = 60, RIVAL_AT = -50;
+
+/** What the card says of a tie or of a trait would not be true, or there would be nobody to say it of. */
+function problemsOfOption(def: LifeCardDef, option: LifeOption, isPrudent: boolean): string[] {
+  const problems: string[] = [];
+  const all = effectsOf(option);
+  const given = (effects: LifeEffect[]) => effects.reduce((total, e) => (e.k === 'opinion' ? total + e.delta : total), 0);
+  const isBetrayal = (e: LifeEffect) => e.k === 'opinion' && e.delta < -LIFE_BOUNDS.opinion;
+  const ends = [option.good, ...(option.base < 1 ? [option.bad] : [])].map((end) => [...option.always, ...end]);
+  if (ends.some((end) => end.some(isBetrayal) && !end.some((e) => e.k === 'tie' && e.tie === 'rival'))) problems.push('takes away as much as a betrayal does, and makes no rival');
+  if (isPrudent && (option.trait !== undefined || all.some(({ k }) => k === 'money' || k === 'loan' || k === 'tie' || k === 'trait'))) {
+    problems.push('is taken for who does not answer, and spends their money, changes a tie or asks for a trait');
+  }
+  if (option.base === 1 && option.bad.length > 0) problems.push('can only end well, and says what happens if it does not');
+  const backs = [option.always, option.good, option.bad].map((effects) => effects.flatMap((e) => (e.k === 'back' ? [e.part] : [])));
+  const lends = loanOf(option) !== undefined;
+  if (option.always.filter(({ k }) => k === 'loan').length > 1 || [...option.good, ...option.bad].some(({ k }) => k === 'loan')) problems.push('lends more than once, or only at the end');
+  if (backs[0]!.length > 0 || backs[1]!.length !== (lends ? 1 : 0) || backs[2]!.length !== (lends && option.base < 1 ? 1 : 0)) {
+    problems.push('does not say once for each end how much of a loan comes back');
+  }
+  if (def.who.length === 0 && all.some((e) => e.k === 'opinion' || e.k === 'tie' || (e.k === 'learn' && e.ability === 'theirs'))) problems.push('does something to nobody');
+  for (const e of all) {
+    if ((e.k === 'money' || e.k === 'loan') && e.asked === true && (def.who.length === 0 || e.price !== undefined)) problems.push('gives what is asked to nobody, or at the price of a thing');
+    if (e.k === 'trait' && !has(def, 'roomForTrait')) problems.push('gives a trait to who may have no more');
+    if (e.k !== 'tie') continue;
+    const [least, most] = def.opinion ?? [-100, 100];
+    const sums = ends.filter((end) => end.includes(e)).map(given);
+    const isTrue = {
+      friend: isOnly(def, 'contact') && has(def, 'knownForYears') && least + Math.min(...sums) >= FRIEND_FROM,
+      rival: isOnly(def, 'contact') && most + Math.max(...sums) <= RIVAL_AT,
+      mentor: isOnly(def, 'mentorToBe') && has(def, 'noMentor'),
+      pupil: isOnly(def, 'pupilToBe') && has(def, 'noPupil'),
+      none: isOnly(def, 'friend', 'rival', 'mentor', 'pupil'),
+    }[e.tie ?? 'none'];
+    if (!isTrue) problems.push(`makes a tie (${e.tie ?? 'none'}) that the rules of ties would not have`);
+  }
+  return problems;
+}
+
+function problemsOf(def: LifeCardDef): string[] {
+  const problems = def.options.flatMap((option, i) => problemsOfOption(def, option, i === def.prudent).map((problem) => `options.${i}: ${problem}`));
+  if (def.options[def.prudent] === undefined) problems.push('prudent: none of its options');
+  if (def.options.filter(({ trait }) => trait === undefined).length < 2) problems.push('options: fewer than two for who has no trait');
+  if (def.who.length === 0 && (def.opinion !== undefined || def.theirAge !== undefined || def.theirFame !== undefined || def.needs.some((need) => need.startsWith('they') || need === 'knownForYears' || need === 'neverTalked'))) problems.push('who: asks something of nobody');
+  if (has(def, 'thirdPartner') && !isOnly(def, 'partner', 'heir')) problems.push('needs: a third partner where there are not two');
+  if (has(def, 'hasCustomers') && !has(def, 'leads')) problems.push('needs: customers of a company that nobody leads');
+  if (def.who.some((one) => WITH_COMPANY.includes(one)) && !isOnly(def, ...WITH_COMPANY)) problems.push('who: a company in common with some of them only');
+  return problems;
+}
+
+/** Whether `{azienda}` stands for a company. */
+export const hasCompany = (def: Pick<LifeCardDef, 'who' | 'needs'>): boolean => isOnly(def, ...WITH_COMPANY) || def.needs.includes('leads');
+
+const issuesOf = (what: string, error: z.ZodError | undefined): string[] =>
+  (error?.issues ?? []).map(({ path, message }) => `${what}.${path.join('.') || '(root)'}: ${message}`);
+
+/** The cards one by one; what they say of each other and of the rest of the pack is for `lifeProblems`. */
+export const lifeCardsSchema = z.array(cardSchema);
+
+const problemsOfAll = (cards: readonly LifeCardDef[]): string[] => cards.flatMap((def, i) => [
+  ...problemsOf(def).map((problem) => `lifeEvents.${def.id}.${problem}`),
+  ...(cards.findIndex(({ id }) => id === def.id) !== i ? [`lifeEvents.${def.id}: two cards have the same id`] : []),
+]);
+
+/** What in the cards of a pack would not be true, or asks for what the pack does not have. */
+export function lifeProblems({ lifeEvents, traits, params: { bonds: { ties } } }: {
+  lifeEvents: readonly LifeCardDef[]; traits: readonly TraitDef[]; params: { bonds: BondParams };
+}): string[] {
+  const isThere = (id: TraitId, fromLife: boolean) => traits.some((def) => def.id === id && (def.opposite === null) === fromLife);
+  return [
+    ...problemsOfAll(lifeEvents),
+    ...lifeEvents.flatMap(({ id, options }) => options.flatMap((option, i) => [
+      ...(option.trait !== undefined && !isThere(option.trait, false) ? [`lifeEvents.${id}.options.${i}: asks for a trait nobody has`] : []),
+      ...effectsOf(option).flatMap((e) => (e.k === 'trait' && !isThere(e.trait, true) ? [`lifeEvents.${id}.options.${i}: gives a trait that life does not`] : [])),
+    ])),
+    ...(ties.friendFrom !== FRIEND_FROM || ties.rivalAt !== RIVAL_AT ? [`params.bonds.ties: the cards are written for friends from ${FRIEND_FROM} and rivals at ${RIVAL_AT}`] : []),
+  ];
+}
+
+/** Validates the cards of a pack alone; throws `DataPackError` listing every problem. */
+export function loadLifeCards(raw: unknown): LifeCardDef[] {
+  const result = lifeCardsSchema.safeParse(raw);
+  const cards = result.data ?? [];
+  const problems = [...issuesOf('lifeEvents', result.error), ...problemsOfAll(cards)];
+  if (problems.length > 0) throw new DataPackError(problems);
+  return cards;
+}
+
+const textsSchema: z.ZodType<LifeCardTexts> = z.record(text, z.strictObject({
+  title: text,
+  situation: text,
+  options: z.array(z.strictObject({ label: text, now: text.optional(), good: text, bad: text.optional() })),
+}));
+
+/** What is to be filled in, in braces. */
+export const FILL_INS = /\{([^{}]*)\}/g;
+
+/** Validates the words of the cards; throws `DataPackError` listing every problem. */
+export function loadLifeCardTexts(raw: unknown, cards: readonly LifeCardDef[]): LifeCardTexts {
+  const result = textsSchema.safeParse(raw);
+  const problems = issuesOf('lifeEventTexts', result.error);
+  const texts = result.data ?? {};
+  if (result.success) {
+    for (const def of cards) {
+      const words = texts[def.id];
+      const report = (problem: string) => problems.push(`lifeEventTexts.${def.id}: ${problem}`);
+      if (words === undefined) {
+        report('nothing for this card');
+        continue;
+      }
+      if (words.options.length !== def.options.length) report(`${words.options.length} options, and there are ${def.options.length}`);
+      words.options.forEach((option, i) => {
+        const it = def.options[i];
+        if (it === undefined) return;
+        if ((option.bad === undefined) !== (it.base === 1)) report(`options.${i}: ends badly in words or in fact, and not in both`);
+        if ((option.now === undefined) !== (loanOf(it) === undefined)) report(`options.${i}: something to say the day of a loan, without one, or nothing with one`);
+      });
+      const known = [...(def.who.length === 0 ? [] : ['nome', 'battesimo']), ...(hasCompany(def) ? ['azienda'] : [])];
+      const lines = [words.title, words.situation, ...words.options.flatMap(({ label, now = '', good, bad = '' }) => [label, now, good, bad])];
+      for (const line of lines) {
+        for (const [whole, inside] of line.matchAll(FILL_INS)) {
+          const isBySex = def.who.length > 0 && /^[^|]+\|[^|]+$/.test(inside!);
+          if (!isBySex && !known.includes(inside!)) report(`nobody knows what to fill in here: ${whole}`);
+        }
+      }
+    }
+    for (const id in texts) if (!cards.some((def) => def.id === id)) problems.push(`lifeEventTexts.${id}: no such card`);
+  }
+  if (problems.length > 0) throw new DataPackError(problems);
+  return texts;
+}
+
+/** The numbers of what people keep in mind of each other, and of what comes of it (see bonds.ts). */
+export interface BondParams {
+  /** What each kind of note counts for on the day, from -100 to 100; and in how many years it fades to nothing, in a straight line. */
+  weights: Record<NoteKind, number>;
+  years: Record<NoteKind, number>;
+  /** What the same kind from the same person counts the second time, as a part of the one before; and so on. */
+  again: number;
+  /** The most that two characters make people like each other, or not. */
+  affinity: number;
+  /** How many people at most keep the player in mind, and they them. */
+  people: number;
+  ties: {
+    friendFrom: number; friendYears: number; rivalAt: number;
+    /** What a mentor has to think of the player, and how many stars they are above them in what they teach; what is added to what the player learns there, as a part of it. */
+    mentorFrom: number; mentorStars: number; mentorHelp: number;
+    /** How many years younger a pupil is. */
+    pupilYears: number;
+  };
+  /** How much an opinion and awe count in `tiltOf`, together 1; and how many stars of fame above somebody give all of it. */
+  tilt: { opinion: number; awe: number; aweStars: number };
+  /**
+   * What a tilt of 1 moves, one entry for each place that reads it: the threshold of a vote and a judgment in stars; the premium of a
+   * seller; how far away people come from to work, and what they ask; offers and answers, in stars; the chance to join a round; that of resigning.
+   */
+  moves: {
+    vote: number; judgment: number;
+    /** In stars, what an opinion alone, and no awe, moves of who is to lead a company: while it is well, and in trouble. */
+    lead: [number, number];
+    premium: number; reach: number; pay: number; offers: number; rounds: number; resign: number;
+  };
+  gestures: {
+    aMonth: number;
+    /** Months before the same person may be asked again. */
+    restMonths: number;
+    /** Cost by way of life, points of attention, and for how many months. */
+    each: Record<GestureKind, { cost: [Cents, Cents, Cents]; attention: number; months: number }>;
+  };
+}
+
+/** How often life brings something, and what it costs (see lifeEvents.ts). */
+export interface LifeParams {
+  perYear: number;
+  /** Days between a card and the next, before the first of a game, and to answer. */
+  restDays: number;
+  firstDays: number;
+  answerDays: number;
+  /** Years before the same card may come again; and never twice about the same person. */
+  againYears: number;
+  /** A card that may cost money comes only to who has this many times as much. */
+  payTimes: number;
+  /** The part of the money the player had at hand when the card came, within limits. */
+  sums: Record<LifeSum, { part: number; least: Cents; most: Cents }>;
+  /**
+   * What somebody asks for themself: so many months of what they earn, or of the usual way of life if that is more, and never more than this part of what the player
+   * has. With less than `leastMonths` of it to give nobody asks. Whoever is worth more than `worthMonths` of it is not short of money. A loan is asked only by who has at hand so little that it is at
+   * least `loanPart` of it, or by who has just lost their post or leads a company that cannot pay its way: the others would not need it.
+   */
+  asked: Record<LifeSum, { months: number; part: number }> & { leastMonths: number; loanPart: number; worthMonths: number };
+}
+
+const fraction = z.number().min(0).max(1);
+const positive = z.number().positive();
+const whole = z.int().positive();
+const cents = z.int().nonnegative();
+const eachOf = <K extends string, T extends z.ZodType>(keys: readonly K[], of: T) => z.record(z.enum(keys), of);
+
+export const bondParamsSchema: z.ZodType<BondParams> = z.strictObject({
+  weights: eachOf(NOTE_KINDS, z.int().min(-100).max(100)),
+  years: eachOf(NOTE_KINDS, positive),
+  again: fraction,
+  affinity: z.int().min(0).max(100),
+  people: whole,
+  ties: z.strictObject({
+    friendFrom: z.int().min(1).max(100), friendYears: z.number().nonnegative(), rivalAt: z.int().min(-100).max(-1),
+    mentorFrom: z.int().min(0).max(100), mentorStars: positive, mentorHelp: fraction, pupilYears: whole,
+  }),
+  tilt: z.strictObject({ opinion: fraction, awe: fraction, aweStars: positive }).refine(({ opinion, awe }) => Math.abs(opinion + awe - 1) < 1e-9, { error: 'do not add up to 1' }),
+  moves: z.strictObject({ vote: fraction, judgment: positive, lead: z.tuple([z.number().nonnegative(), z.number().nonnegative()]), premium: fraction, reach: fraction, pay: fraction, offers: positive, rounds: fraction, resign: fraction }),
+  gestures: z.strictObject({
+    aMonth: whole, restMonths: whole,
+    each: eachOf(GESTURE_KINDS, z.strictObject({ cost: z.tuple([cents, cents, cents]), attention: z.int().nonnegative(), months: whole })),
+  }),
+});
+
+const sumSchema = z.strictObject({ part: fraction, least: cents, most: cents }).refine(({ least, most }) => least <= most, { error: 'the least is above the most' });
+const askedSchema = z.strictObject({ months: positive, part: fraction });
+export const lifeParamsSchema: z.ZodType<LifeParams> = z.strictObject({
+  perYear: z.number().min(0).max(12), restDays: whole, firstDays: cents, answerDays: whole, againYears: positive, payTimes: positive,
+  sums: z.strictObject({ small: sumSchema, medium: sumSchema, large: sumSchema })
+    .refine(({ small, medium, large }) => small.part <= medium.part && medium.part <= large.part && small.least <= medium.least && medium.least <= large.least
+      && small.most <= medium.most && medium.most <= large.most, { error: 'a larger sum is smaller' }),
+  asked: z.strictObject({ small: askedSchema, medium: askedSchema, large: askedSchema, leastMonths: positive, loanPart: z.number().nonnegative(), worthMonths: positive })
+    .refine(({ small, medium, large }) => small.months <= medium.months && medium.months <= large.months && small.part <= medium.part && medium.part <= large.part, { error: 'a larger sum is smaller' }),
+});

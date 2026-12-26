@@ -137,6 +137,11 @@ const newsTag: Record<NewsKind, string> = {
   setbackSettled: 'Imprevisto',
   courseEnded: 'Studi',
   traitGained: 'Carattere',
+  lifeSettled: 'La tua vita',
+  lifeClosed: 'La tua vita',
+  loanEnded: 'Prestito',
+  tieChanged: 'Persone',
+  approached: 'Persone',
 };
 
 /** `withAmount` is used only when the amount is known. */
@@ -204,6 +209,12 @@ const newsText: Record<NewsKind, { plain: string; withAmount?: string }> = {
   setbackSettled: { plain: 'Si chiude un imprevisto in {company}.' },
   courseEnded: { plain: 'Il tuo corso è finito.' },
   traitGained: { plain: 'Quello che hai vissuto ti ha cambiato il carattere.' },
+  // Said whole by `lifeNewsText` and `tieText`: these are for what has no words here.
+  lifeSettled: { plain: 'Hai fatto una scelta nella tua vita.' },
+  lifeClosed: { plain: 'Non c’è più niente da decidere.' },
+  loanEnded: { plain: 'Un prestito che avevi fatto è finito.' },
+  tieChanged: { plain: 'È cambiato il rapporto con una persona che conosci.' },
+  approached: { plain: 'Hai chiesto qualcosa a una persona che conosci.' },
 };
 
 const column: Record<Exclude<CompanySort['by'], 'myStake'>, string> = {
@@ -470,6 +481,12 @@ const errors: Record<
   alreadyStudying: 'Segui già un corso: finiscilo o lascialo, poi ne scegli un altro.',
   nothingToLearn: 'Hai già seguito questo corso tutte le volte che serviva: non ti insegnerebbe più niente.',
   levelReached: 'Hai già un titolo di studio così alto: questo corso non ti serve.',
+  askedLately: 'Hai già chiesto qualcosa a questa persona negli ultimi mesi: lascia passare un po’ di tempo.',
+  enoughThisMonth: 'Questo mese hai già dedicato abbastanza tempo alle persone: riprova dal mese prossimo.',
+  hasMentor: 'Hai già un mentore: se ne ha uno alla volta.',
+  noQuarrel: 'Non c’è nessuna lite da chiudere con questa persona.',
+  nothingToTeach: 'In questo campo non ha niente da insegnarti.',
+  noWay: 'Nessuno di quelli che conosci può presentarti, oppure vi conoscete già.',
   tooManyGames: 'Hai già 10 partite, il massimo. Elimina una partita per fare posto a un’altra.',
   openElsewhere: 'Questa partita è già aperta in un’altra scheda. Continua da lì, oppure chiudi quella scheda e riprova.',
 };
@@ -715,7 +732,7 @@ const person = {
   life: '{born} – {died}, {n} anni',
   fame: 'Fama',
   fameHelp:
-    'La fama è pubblica e uguale per tutti. Nasce dai risultati: la alzano le aziende portate a crescere, vendute bene o quotate; la abbassano fallimenti e rimozioni.',
+    'La fama è pubblica e uguale per tutti. Nasce dai risultati: la alzano le aziende portate a crescere, vendute bene o quotate; la abbassano fallimenti e rimozioni. La tua la muovono, di poco, anche gli eventi della tua vita.',
   fameCounts:
     'A un’azienda guidata o presieduta da una persona famosa la fama porta clienti, investitori meglio disposti e dirigenti migliori.',
   /** The owner's table: sales in a year against a leader of one star. */
@@ -910,6 +927,7 @@ export const it = {
     decisions: 'Decisioni',
     character: 'Personaggio',
     career: 'Carriera',
+    people: 'Persone',
     market: 'Mercato',
     news: 'Notizie',
     sectors: 'Settori',
@@ -1137,6 +1155,8 @@ export const it = {
       'I soldi restano da parte finché il socio risponde, dopo qualche giorno. Può rifiutare.',
     offerHint:
       'Di solito un socio vende solo a un prezzo più alto di quanto pensa che valgano le sue azioni. Un fondatore tiene sempre almeno il 10% dell’azienda: oltre non vende, a nessun prezzo.',
+    /** Of a price far below what the player thinks the shares are worth: what the other thinks is not known. */
+    lowOffer: 'Offri molto meno di quanto stimi tu: {name} potrebbe prendersela.',
     offer: 'Fai l’offerta',
     confirmOffer: 'Confermi l’offerta?',
     confirmOfferText:
@@ -1360,9 +1380,10 @@ export const it = {
   },
   decisions: {
     title: 'Decisioni',
-    lead: 'Imprevisti, votazioni e aumenti di capitale nelle aziende dove hai una quota o un incarico.',
+    lead: 'Gli eventi della tua vita, e imprevisti, votazioni e aumenti di capitale nelle aziende dove hai una quota o un incarico.',
     autoPause: 'Metti in pausa per decisioni, aumenti di capitale e imprevisti',
     pauseOnOffers: 'Metti in pausa per le offerte di lavoro',
+    pauseOnLife: 'Metti in pausa per gli eventi della tua vita',
     pauseOnOffersHelp: 'Finché non scegli tu, è acceso solo quando non hai nessun incarico.',
     threshold: 'Fermati',
     /** By the least stake for which time stops. */
@@ -1413,6 +1434,7 @@ export const it = {
       round: { one: 'un aumento di capitale in {company}', many: '{n} aumenti di capitale' },
       bid: { one: 'un’offerta per le tue azioni di {company}', many: '{n} offerte per le tue azioni' },
       offer: { one: 'un’offerta di lavoro da {company}', many: '{n} offerte di lavoro' },
+      life: { one: 'qualcosa nella tua vita', many: '{n} cose nella tua vita' },
       setback: { one: 'un imprevisto in {company}', many: '{n} imprevisti' },
       lost: { one: 'un incarico perso in {company}', many: '{n} incarichi persi' },
       hired: { one: 'un sì da {company}', many: '{n} sì alle tue candidature' },

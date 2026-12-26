@@ -9,7 +9,7 @@ import { companiesOf } from './captable';
 import { stepFameYear } from './fame';
 import { stepCompanyMonth } from './financials';
 import { splitGrown, stepFoundingDay } from './founding';
-import { awaitAgain, closingHolds, isBoardVoting, namesFormerCeo, refreshAttention, stepMotionsDay, voidMotion } from './governance';
+import { awaitAgain, closingHolds, isBoardVoting, namesFormerCeo, refreshAttention, sideOf, stepMotionsDay, voidMotion } from './governance';
 import { stepFundsYear } from './investors';
 import {
   dividendDue, endCompany, maybeProposeDividend, payDividend, stepDistressMonth, stepFoundingMonth,
@@ -23,6 +23,7 @@ import { noteAsked, noteOver } from './mandate';
 import { stepBoardsQuarter, voteOfAnyone } from './meetings';
 import { tidyMemory, rememberThoseWhoDied } from './memory';
 import { putOffer, settleOffer, stepAcquisitionsMonth } from './mna';
+import { leanOf, MOST_LEANS } from './sways';
 import { movedBy, noted, written } from './marks';
 import { addNews } from './news';
 import { cancelPendingOn } from './pending';
@@ -30,16 +31,19 @@ import { settleDeath, stepPeopleYear, stepSpendingYear } from './people';
 import { stepPlayerDay, stepPlayerMonth } from './player';
 import { tidyWork } from './commands';
 import { closeBondsOf } from './bonds';
+import { stepTies } from './gestures';
 import { closeJobsOf, stepJobsDay, stepJobsMonth, succession } from './jobs';
 import { stepDiscovery } from './discovery';
+import { noteChange } from './remembered';
 import { closeStudyOf, stepStudyDay } from './study';
+import { closeLifeOf, stepLifeDay } from './lifeEvents';
 import { closeSetbacksOf, stepSetbacksDay, stepSetbacksMonth } from './setbacks';
 import { stepRedDay } from './red';
 import { hasOpenRound, isRoundOpen, maybeProposeRound, openDecidedRound, stepRoundsDay } from './rounds';
 import {
   appointCeo, leaveAllPosts, mayChangeCourse, refillTalent, setCourse, stepCoursesQuarter, stepTeamMonth, wouldLead,
 } from './team';
-import { rolesOf, stepExperienceYear } from './roles';
+import { rolesOf, seatOf, stepExperienceYear } from './roles';
 import { stepSuccessYear } from './success';
 import { COURSES } from './types';
 import type { Company, Id, Motion, News, World } from './types';
@@ -100,6 +104,7 @@ function applyMotion(w: World, m: Motion, later: Motion[]): boolean {
         // With nobody named, the player may be asked first: until they answer, whoever leads the company stays.
         if (named === null && succession(w, company, 'dismissed')) break;
         appointCeo(w, company, comes ? named : null, 'dismissed', comes ? null : named);
+        if (comes) noteChange(w, m, company, named, 'comes');
       }
       break;
     case 'liquidation':
@@ -151,11 +156,13 @@ function applyMotion(w: World, m: Motion, later: Motion[]): boolean {
       if (isBoardVoting(w, company)) hold(w, company, m);
       // The seat may have gone meanwhile, or the person can no longer take it.
       else if (!seatIndependent(w, company, m.payload.personId!)) voidMotion(w, m, 'candidateGone');
+      else noteChange(w, m, company, m.payload.personId!, 'comes');
       break;
     case 'revokeIndependent':
       if (isBoardVoting(w, company)) hold(w, company, m);
       // Whoever has left the board since was removed by nobody.
       else if (!removeIndependent(w, company, m.payload.personId!)) voidMotion(w, m, 'candidateGone');
+      else noteChange(w, m, company, m.payload.personId!, 'goes');
       break;
   }
   return false;
@@ -211,11 +218,21 @@ function applyMotions(w: World, resolved: Motion[]): void {
   });
 }
 
-/** How whoever is run by the game votes; on what the player has asked for it is noted if some trait of theirs has made them vote so. */
+/**
+ * How whoever is run by the game votes; on what the player asks for, or on them, it is noted if some trait of theirs has made them vote so, or what the voter
+ * thinks of them.
+ */
 function voteAndSway(w: World, m: Motion, voterId: Id): 'yes' | 'no' | null {
   const vote = voteOfAnyone(w, m, voterId);
-  if (vote === null || m.proposerId === null || m.proposerId !== w.playerId) return vote;
-  for (const { trait, by } of movedBy(w, () => (voteOfAnyone(w, m, voterId) === 'yes' ? 1 : 0))) (m.swayed ??= {})[trait] = (m.swayed[trait] ?? 0) + by;
+  const c = w.companies[m.companyId];
+  const side = vote === null || c === undefined ? 0 : sideOf(w, c, m);
+  if (side === 0) return vote;
+  const saysYes = () => (voteOfAnyone(w, m, voterId) === 'yes' ? 1 : 0);
+  if (m.proposerId === w.playerId) for (const { trait, by } of movedBy(w, saysYes)) (m.swayed ??= {})[trait] = (m.swayed[trait] ?? 0) + by;
+  const who = m.body === 'board' ? seatOf(c!, voterId)?.holderId ?? voterId : voterId;
+  if (m.leans?.some((lean) => lean.who === who)) return vote;
+  const lean = leanOf(w, who, () => side * saysYes(), { byAwe: m.kind !== 'replaceCeo' });
+  if (lean !== null) (m.leans ??= []).push(lean);
   return vote;
 }
 
@@ -230,8 +247,10 @@ function reportMotion(w: World, m: Motion): News | null {
   const holds = (company.shares[player] ?? 0) > 0;
   const sits = (company.board?.seats ?? []).some((seat) => seat.personId === player || seat.holderId === player);
   if (!holds && !sits) return null;
+  // How each director has voted is for who sits with them.
+  const leans = m.body === 'board' && !sits ? [] : (m.leans ?? []).slice(-MOST_LEANS).map((lean) => ({ what: 'vote' as const, ...lean }));
   const marks = noted(w, 'vote', Object.entries(m.swayed ?? {}).map(([trait, by]) => ({ trait, by })));
-  const data = { motionId: m.id, motion: m.kind, outcome: m.status, body: m.body, ...written(marks) };
+  const data = { motionId: m.id, motion: m.kind, outcome: m.status, body: m.body, ...written([...marks, ...leans]) };
   addNews(w, { kind: 'motionResolved', companyId: m.companyId, personId: null, data }, true);
   return w.news[w.news.length - 1]!;
 }
@@ -312,6 +331,7 @@ export function buryDead(w: World, personId: Id): void {
   leaveAllPosts(w, personId, 'died');
   closeJobsOf(w, { personId });
   closeSetbacksOf(w, { personId });
+  closeLifeOf(w, { personId });
   closeBondsOf(w, personId);
   closeStudyOf(w, personId);
   for (const id of [...concerned].sort((a, b) => a - b)) {
@@ -374,6 +394,8 @@ export function advanceDay(w: World): void {
   // After the month: a course weighs on as many as it lasts.
   stepStudyDay(w);
   stepDiscovery(w);
+  if (isMonthStart(w.day)) stepTies(w);
+  stepLifeDay(w);
   thawBoards(w, voting);
   tidyWork(w);
   stepRedDay(w);

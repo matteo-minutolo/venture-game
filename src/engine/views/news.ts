@@ -1,12 +1,14 @@
 /** What is told of the log: which details, and to whom. */
+import { seenOpinion } from '../bonds';
 import { isoFromDay } from '../calendar';
 import { holdersOf, isFounder } from '../captable';
-import { readMarks } from '../marks';
+import { isOfPerson, readMarks } from '../marks';
+import type { Mark } from '../marks';
 import { personName, whoIs } from '../people';
 import { holdsPost } from '../roles';
 import { courseCounts } from '../teamViews';
-import type { Company, Id, News, NewsKind, World } from '../types';
-import type { NewsView, PersonName } from '../viewTypes';
+import type { Ability, Company, Day, Id, Lean, News, NewsKind, World } from '../types';
+import type { LeanView, LifeChange, NewsView, PersonName, LifePerson, MarkView } from '../viewTypes';
 import { acquirerOf } from './common';
 
 /** News shown on the page of a company. */
@@ -62,6 +64,11 @@ const NEWS_KEYS: Record<NewsKind, { open: string[]; money: string[] }> = {
   setbackSettled: { open: ['def', 'option', 'result', 'by'], money: [] },
   courseEnded: { open: ['courseId', 'ability', 'sectorId', 'outcome', 'before', 'after', 'upTo', 'level'], money: [] },
   traitGained: { open: ['trait', 'why'], money: [] },
+  lifeSettled: { open: ['def', 'option', 'result', 'by', 'spent', 'lent', 'metId', 'met', 'changed'], money: [] },
+  lifeClosed: { open: ['def', 'why'], money: [] },
+  loanEnded: { open: ['def', 'option', 'sum', 'back', 'why', 'result', 'changed'], money: [] },
+  tieChanged: { open: ['tie', 'how', 'why'], money: [] },
+  approached: { open: ['ask', 'result', 'ability', 'spent', 'viaId', 'via'], money: [] },
   playerYear: { open: ['year', 'net', 'tax', 'bought', 'sold', 'forced'], money: [] },
 };
 
@@ -119,6 +126,9 @@ function hearsOfSetback(w: World, obs: Id, n: News): boolean {
   return n.kind === 'setbackSettled' && (!n.concernsPlayer || company?.listed === true);
 }
 
+/** Of the life of the player: told to them alone, and not on the page of a company, though it may be about one. */
+const OF_LIFE: readonly NewsKind[] = ['lifeSettled', 'lifeClosed', 'loanEnded', 'tieChanged', 'approached'];
+
 /**
  * Whether an entry of the log is told to the observer at all. Not a change of course in a game
  * where the course changes nothing (one begun before courses): it would be news of nothing.
@@ -126,9 +136,16 @@ function hearsOfSetback(w: World, obs: Id, n: News): boolean {
 function isTold(w: World, obs: Id): (n: News) => boolean {
   const course = courseCounts(w);
   return (n) => {
+    if (OF_LIFE.includes(n.kind)) return n.concernsPlayer && obs === w.playerId;
     if (n.kind === 'setbackOpened' || n.kind === 'setbackSettled') return hearsOfSetback(w, obs, n);
     return course || n.kind !== 'courseChanged';
   };
+}
+
+/** Whom a life card or a loan is about, as its words need them; null for nobody, and for who is not even remembered. */
+export function lifePerson(w: World, id: Id): LifePerson | null {
+  const person = whoIs(w, id);
+  return person === null ? null : { id, firstName: person.firstName, lastName: person.lastName, sex: person.sex };
 }
 
 /** The persons who have been there since the beginning. */
@@ -138,11 +155,41 @@ export function foundersOf(w: World, c: Company): PersonName[] {
     .map(({ holderId: id }) => ({ id, name: personName(w, id)! }));
 }
 
-function newsItem(w: World, obs: Id, n: News): NewsView {
+/** Of what they think of the player what weighs most that way, of all that had happened by that day: as they see it now, for the log does not keep it. */
+const reasonOf = (w: World, { who, way, why }: Lean, day: Day): LeanView['reason'] => (why === 'awe' ? undefined
+  : seenOpinion(w, who)?.reasons.find(({ value, day: since }) => (value > 0) === (way === 'helped') && (since === null || since <= day))?.kind);
+
+/** With their names, and why; nobody the world no longer knows. `day`: when it was. */
+export const leanViews = (w: World, leans: readonly Lean[], day = w.day): LeanView[] => leans.flatMap((lean): LeanView[] => {
+  const { who, way, why } = lean, person = whoIs(w, who);
+  const name = person === null ? w.funds[who]?.name ?? w.companies[who]?.name : personName(w, who) ?? undefined;
+  if (name === undefined) return [];
+  const reason = person === null ? undefined : reasonOf(w, lean, day);
+  return [{ who: { id: who, name, isPerson: person !== null, ...(person !== null && { sex: person.sex }) }, way, why, ...(reason !== undefined && { reason }) }];
+});
+
+/** Marks as the pages read them: of the character of the player as they are, of what somebody thinks of them with their name. */
+export const markViews = (w: World, marks: readonly Mark[], day = w.day): MarkView[] =>
+  marks.flatMap((mark): MarkView[] => (isOfPerson(mark) ? leanViews(w, [mark], day).map((view) => ({ ...view, what: mark.what })) : [mark]));
+
+/** What an entry about the life of the player says it has changed (`changed`, lifeEvents.ts); nothing for one of an earlier version. */
+function changesOf({ data: { changed } }: News): LifeChange[] {
+  if (typeof changed !== 'string') return [];
+  return changed.split(',').flatMap((one): LifeChange[] => {
+    const [what, first, second] = one.split(':');
+    if (what === 'esteem' || what === 'fame') return [{ what, by: Number(first) }];
+    if (what === 'learn') return [{ what, ability: first as Ability, by: Number(second) }];
+    return what === 'trait' ? [{ what, trait: first! }] : [];
+  });
+}
+
+/** One entry, as the observer reads it; whether they do is for `newsView`. */
+export function newsItem(w: World, obs: Id, n: News): NewsView {
   const id = n.companyId;
   const company = id === null ? undefined : (w.companies[id] ?? w.tombstones[id]);
-  // The player's own character: nobody else reads of it.
-  const marks = obs === w.playerId ? readMarks(n) : [];
+  // About the player's own character, and what others think of them: nobody else reads of it.
+  const marks = obs === w.playerId ? markViews(w, readMarks(n), n.day) : [];
+  const changed = obs === w.playerId ? changesOf(n) : [];
   return {
     id: n.id,
     dateIso: isoFromDay(n.day),
@@ -156,6 +203,9 @@ function newsItem(w: World, obs: Id, n: News): NewsView {
       : [],
     acquirer: n.kind === 'acquired' ? acquirerOf(w, n.data.acquirerId) : null,
     data: newsDetails(w, obs, n),
+    ...(OF_LIFE.includes(n.kind) && { about: n.personId === null ? null : lifePerson(w, n.personId) }),
+    ...(typeof n.data.met === 'string' && n.data.met !== '' && { met: { id: whoIs(w, Number(n.data.metId)) === null ? null : Number(n.data.metId), name: n.data.met } }),
+    ...(changed.length > 0 && { changed }),
     concernsPlayer: n.concernsPlayer,
     ...(marks.length > 0 && { marks }),
   };
@@ -184,7 +234,7 @@ export function companyNews(w: World, obs: Id, companyId: Id): NewsView[] {
   const told = isTold(w, obs);
   for (let i = w.news.length - 1; i >= 0 && found.length < COMPANY_NEWS; i--) {
     const n = w.news[i]!;
-    if (n.companyId === companyId && told(n)) found.push(newsItem(w, obs, n));
+    if (n.companyId === companyId && !OF_LIFE.includes(n.kind) && told(n)) found.push(newsItem(w, obs, n));
   }
   return found;
 }

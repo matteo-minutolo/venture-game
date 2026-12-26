@@ -14,6 +14,7 @@ import { checkInvariants } from '../../src/engine/invariants';
 import { totalCash } from '../../src/engine/ledger';
 import { ABILITIES_FOR_OLD_GAMES, BOARD_FOR_OLD_GAMES, KNOWLEDGE_FOR_OLD_GAMES } from '../../src/engine/migrations/abilities';
 import { CHARACTER_FOR_OLD_GAMES } from '../../src/engine/migrations/character';
+import { LIFE_EVENTS_FOR_OLD_GAMES, RELATIONS_FOR_OLD_GAMES } from '../../src/engine/migrations/relations';
 import { FOUNDER_FOR_OLD_GAMES } from '../../src/engine/migrations/founding';
 import { JOBS_FOR_OLD_GAMES, LEFT_EARLY_FOR_OLD_GAMES, SETBACK_RULES_FOR_OLD_GAMES } from '../../src/engine/migrations/jobs';
 import {
@@ -42,8 +43,8 @@ function beforeTeams(name: string): any {
 }
 
 it('has a real save of every published version', () => {
-  expect(published.map((name) => JSON.parse(read(name)).version)).toEqual([1, 10, 2, 4, 5, 6, 7, 8, 9]);
-  expect(SAVE_VERSION).toBe(11);
+  expect(published.map((name) => JSON.parse(read(name)).version)).toEqual([1, 10, 11, 2, 4, 5, 6, 7, 8, 9]);
+  expect(SAVE_VERSION).toBe(12);
 });
 
 /** Companies of each real save whose CEO is not the one it was founded with. */
@@ -281,7 +282,7 @@ describe.each(fixtures)('%s', (name) => {
     const w = deserialize(read(name));
     expect(w.version).toBe(SAVE_VERSION);
     expect(checkInvariants(w)).toEqual([]);
-    const { team, fame, abilities, jobs, setbacks, founder, traits, creation, study, ...before } = w.pack.params;
+    const { team, fame, abilities, jobs, setbacks, founder, traits, creation, study, bonds, lifeEvents, ...before } = w.pack.params;
     expect(abilities).toEqual(ABILITIES_FOR_OLD_GAMES);
     // The day of opening is noted, for those already past the age of retirement (see below).
     expect(team).toEqual({
@@ -290,6 +291,8 @@ describe.each(fixtures)('%s', (name) => {
     expect(fame).toEqual({ ...FAME_FOR_OLD_GAMES, events: { ...FAME_FOR_OLD_GAMES.events, leftEarly: LEFT_EARLY_FOR_OLD_GAMES } });
     expect([jobs, setbacks, founder]).toEqual([JOBS_FOR_OLD_GAMES, SETBACK_RULES_FOR_OLD_GAMES, FOUNDER_FOR_OLD_GAMES]);
     expect({ traits, creation, study, catalogue: w.pack.traits }).toEqual(CHARACTER_FOR_OLD_GAMES);
+    expect({ bonds, lifeEvents }).toEqual(RELATIONS_FOR_OLD_GAMES);
+    expect(w.pack.lifeEvents).toEqual(LIFE_EVENTS_FOR_OLD_GAMES);
     // Model, knowledge and every other number it had: none has moved. One is written down
     // that was a rule of the engine until now: the reserve a dividend leaves (tested below).
     const had = beforeTeams(name).pack.params;

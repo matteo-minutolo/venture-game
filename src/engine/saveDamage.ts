@@ -2,7 +2,7 @@
  * What a save may hold that would show only while playing, or not at all: numbers that are not, words
  * nobody knows, lists that are none. `checkInvariants` then judges a world of the right shape.
  */
-import { MOST_NOTES, MOST_WEIGHT, NOTE_KINDS } from './bonds';
+import { MOST_NOTES, MOST_WEIGHT } from './bonds';
 import { ymd } from './calendar';
 import { EFFECT_BOUNDS } from './datapack';
 import type { AbilityParams } from './datapack';
@@ -11,7 +11,7 @@ import { identityProblems } from './identities';
 import { REST_DAYS } from './jobs';
 import { MOST_OF_PLAYER, PARTS } from './deeds';
 import { TRAIT_WHATS } from './marks';
-import { ABILITIES, DEED_KINDS, FAMILY_KINDS, SCHOOL_LEVELS, TIES } from './types';
+import { ABILITIES, DEED_KINDS, FAMILY_KINDS, NOTE_KINDS, SCHOOL_LEVELS, TIES } from './types';
 import type { DeedKind, LeaveHow, Motion, RefusalWhy, RoleKind, RoundOver, VoidWhy, World } from './types';
 
 export const isRecord = (x: unknown): x is Record<string, unknown> =>
@@ -282,6 +282,10 @@ function postsDamage(
 const MOTION_STATES: readonly Motion['status'][] = ['open', 'passed', 'rejected', 'void'];
 const VOID_REASONS: readonly VoidWhy[] = ['companyEnded', 'ceoChanged', 'candidateGone', 'boardEmpty', 'notNeeded', 'raising', 'cashChanged'];
 
+/** That somebody was inclined towards the player, or against them. */
+const isLean = (lean: unknown): boolean => isRecord(lean) && Number.isSafeInteger(lean.who)
+  && ((lean.way === 'helped' && (lean.why === 'opinion' || lean.why === 'awe')) || (lean.way === 'hurt' && lean.why === 'opinion'));
+
 /** Which body votes a motion, from when, and what a Chair and the directors may have done to it. */
 function motionDamage(
   what: string,
@@ -289,7 +293,8 @@ function motionDamage(
   problems: string[],
   numbers: (what: string, record: unknown, fields: string[]) => void,
 ): void {
-  const { body, deferredOnce, backers, votes, status, kind, payload, voidWhy, asked, playerKnows, playerSaw, swayed } = motion;
+  const { body, deferredOnce, backers, votes, status, kind, payload, voidWhy, asked, playerKnows, playerSaw, swayed, leans } = motion;
+  if (leans !== undefined && !(Array.isArray(leans) && leans.length > 0 && leans.every(isLean))) problems.push(`${what}.leans: not who was inclined, and which way`);
   if (swayed !== undefined && !(isRecord(swayed) && Object.values(swayed).every((n) => Number.isSafeInteger(n)))) problems.push(`${what}.swayed: not votes by trait`);
   if (playerKnows !== undefined && playerKnows !== true) problems.push(`${what}.playerKnows: not true`);
   if (playerSaw !== undefined && playerSaw !== true) problems.push(`${what}.playerSaw: not true`);
@@ -427,15 +432,18 @@ function bondDamage(w: World, problems: string[]): void {
     }
     bonds.forEach((bond: unknown, i) => {
       const what = `bonds.${key}.${i}`;
-      const { to, since, tie, tieSince, notes } = isRecord(bond) ? bond : {};
+      const { to, since, tie, tieSince, teaches, friendSince, notes } = isRecord(bond) ? bond : {};
       if (!Number.isSafeInteger(to)) problems.push(`${what}.to: not a person`);
       if (!isPastDay(since, w.day)) problems.push(`${what}.since: not a day up to today`);
       if (tie === undefined ? tieSince !== undefined : !(TIES as readonly unknown[]).includes(tie) || !isPastDay(tieSince, w.day)) problems.push(`${what}.tie: not a tie with its day`);
+      const isTaught = (tie === 'mentor' || tie === 'pupil') && (ABILITIES as readonly unknown[]).includes(teaches);
+      if (teaches !== undefined && !isTaught) problems.push(`${what}.teaches: not an ability that one teaches the other`);
+      if (friendSince !== undefined && !((tie === 'mentor' || tie === 'pupil') && isPastDay(friendSince, w.day))) problems.push(`${what}.friendSince: not a day of who teaches or learns`);
       if (!Array.isArray(notes) || notes.length > MOST_NOTES) problems.push(`${what}.notes: not a list of as many as are kept`);
       else {
         notes.forEach((entry: unknown, n) => {
-          const [kind, day, weight, companyId] = Array.isArray(entry) && entry.length === 4 ? entry as unknown[] : [];
-          const isSound = (NOTE_KINDS as unknown[]).includes(kind) && isPastDay(day, w.day) && Number.isSafeInteger(weight) && Math.abs(weight as number) <= MOST_WEIGHT
+          const [kind, day, weight, companyId] = Array.isArray(entry) && (entry.length === 4 || (entry.length === 5 && entry[0] === 'event' && typeof entry[4] === 'string')) ? entry as unknown[] : [];
+          const isSound = (NOTE_KINDS as readonly unknown[]).includes(kind) && isPastDay(day, w.day) && Number.isSafeInteger(weight) && Math.abs(weight as number) <= MOST_WEIGHT
             && (companyId === null || Number.isSafeInteger(companyId));
           if (!isSound) problems.push(`${what}.notes.${n}: not a note`);
         });
@@ -468,6 +476,46 @@ function traitYearDamage(w: World, what: string, entry: unknown, problems: strin
     if (!isKnown || !Number.isSafeInteger(amount) || (amount as number) <= 0) problems.push(`${what}.sums.${key}: not what a trait has moved`);
   }
 }
+
+/** What is open in the life of the player. That those it is about are there is for `checkLife`. */
+function lifeDamage(w: World, problems: string[]): void {
+  if (w.player === null) return;
+  const { lifeCards, lifeLast, favours, lifeLoans, lifeBusy }: Record<'lifeCards' | 'lifeLast' | 'favours' | 'lifeLoans' | 'lifeBusy', unknown> = w.player;
+  const isOwn = (key: string, id: unknown) => Number.isSafeInteger(id) && Number(key) === id;
+  const isId = (id: unknown) => id === null || Number.isSafeInteger(id);
+  const isMoney = (x: unknown) => Number.isSafeInteger(x) && (x as number) >= 0;
+  const defOf = (id: unknown) => w.pack.lifeEvents.find((def) => def.id === id);
+  const each = (name: string, record: unknown, isSound: (key: string, one: Record<string, unknown>) => boolean): void => {
+    if (!isRecord(record)) problems.push(`player.${name}: not a record`);
+    else for (const [key, one] of Object.entries(record)) if (!isRecord(one) || !isSound(key, one)) problems.push(`player.${name}.${key}: not whole`);
+  };
+  each('lifeCards', lifeCards, (key, { id, defId, personId, companyId, openedDay, deadlineDay, cash, theirM }) => isOwn(key, id) && defOf(defId) !== undefined && isId(companyId)
+    // With nobody to name, the words of one about somebody would have a gap.
+    && isId(personId) && (personId === null) === (defOf(defId)!.who.length === 0) && isPastDay(openedDay, w.day) && Number.isSafeInteger(deadlineDay) && (deadlineDay as number) >= (openedDay as number) && (deadlineDay as number) <= (openedDay as number) + w.pack.params.lifeEvents.answerDays && isMoney(cash) && (theirM === undefined || isMoney(theirM)));
+  each('lifeLoans', lifeLoans, (key, { id, defId, option, personId, companyId, sum, openedDay, endDay }) => {
+    const loan = defOf(defId)?.options[option as number]?.always.find((effect) => effect.k === 'loan');
+    return isOwn(key, id) && loan !== undefined && isId(personId) && (personId === null) === (defOf(defId)!.who.length === 0) && isId(companyId) && isMoney(sum) && isPastDay(openedDay, w.day)
+      && Number.isSafeInteger(endDay) && (endDay as number) >= (openedDay as number) && (endDay as number) <= (openedDay as number) + loan.months * MONTH_DAYS;
+  });
+  for (const [name, record] of [['lifeLast', lifeLast], ['favours', favours]] as const) {
+    if (!isRecord(record)) {
+      problems.push(`player.${name}: not a record`);
+      continue;
+    }
+    for (const [key, day] of Object.entries(record)) {
+      const isKey = name === 'favours' ? Number.isSafeInteger(Number(key)) : defOf(key.split(':')[0]) !== undefined && /^[^:]+(:\d+)?$/.test(key);
+      if (!isKey || !isPastDay(day, w.day)) problems.push(`player.${name}.${key}: not a day up to today`);
+    }
+  }
+  const { lifeSince }: { lifeSince?: unknown } = w.player;
+  if (lifeSince !== undefined && !isPastDay(lifeSince, w.day)) problems.push('player.lifeSince: not a day up to today');
+  const isBusy = (one: unknown) => isRecord(one) && Number.isSafeInteger(one.points) && (one.points as number) >= 0 && (one.points as number) <= MOST_POINTS && Number.isSafeInteger(one.until)
+    && (one.until as number) <= w.day + MOST_BUSY_DAYS && (one.defId === null || defOf(one.defId) !== undefined) && isId(one.personId);
+  if (!Array.isArray(lifeBusy) || lifeBusy.length > MOST_BUSY || !lifeBusy.every(isBusy)) problems.push('player.lifeBusy: not a list of what takes their time');
+}
+
+/** More than any player can have at once: points of one thing, how many of them, and for how long. */
+const MOST_POINTS = 100, MOST_BUSY = 60, MOST_BUSY_DAYS = 2 * 366;
 
 /**
  * Damage inside the fields that `checkInvariants` does not look for, and that
@@ -526,6 +574,7 @@ export function damageIn(w: World): string[] {
   workDamage(w, problems, numbers);
   foundingDamage(w, problems);
   bondDamage(w, problems);
+  lifeDamage(w, problems);
   for (const list of ['met', 'everHeld', 'received'] as const) {
     if (w.player === null) continue;
     if (!isRecord(w.player[list])) problems.push(`player.${list}: not a record`);

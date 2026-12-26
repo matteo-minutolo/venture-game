@@ -6,6 +6,7 @@
  * game begun before abilities were five each person has one value for all of them, for ever.
  */
 import { yearsBetween } from './calendar';
+import { mentorHelp } from './bonds';
 import { setExtra } from './columns';
 import type { TraitDef } from './characterPack';
 import type { ByAge, Params } from './datapack';
@@ -237,9 +238,9 @@ function growing(w: World, personId: Id): { person: Person; abilities: number[] 
   return person.abilities === undefined ? null : { person, abilities: person.abilities };
 }
 
-/** What somebody who can do `now` and may go as far as `max` can do after a lesson that closes that part of the distance: a little more, or less, of it by character. */
-export function taught(w: World, personId: Id, { now, max }: { now: number; max: number }, part: number): number {
-  const learned = Math.min(1, part * (1 + leverOf(w, personId, 'learning', null)));
+/** What somebody who can do `now` and may go as far as `max` can do after a lesson that closes that part of the distance: a little more, or less, of it by character, and more with a mentor. */
+export function taught(w: World, personId: Id, ability: Ability, { now, max }: { now: number; max: number }, part: number): number {
+  const learned = Math.min(1, part * (1 + leverOf(w, personId, 'learning', null) + mentorHelp(w, personId, ability)));
   return Math.min(max, downToTenThousandths(now + (max - now) * learned));
 }
 
@@ -254,8 +255,8 @@ export function learn(w: World, personId: Id, ability: Ability, part: number): T
   if (abilities === undefined) return [];
   const index = ABILITIES.indexOf(ability);
   const [now, max] = [abilities[index]!, abilities[ABILITIES.length + index]!];
-  const marks = personId === w.playerId ? noted(w, 'course', movedBy(w, () => inStars(taught(w, personId, { now, max }, part)))) : [];
-  abilities[index] = taught(w, personId, { now, max }, part);
+  const marks = personId === w.playerId ? noted(w, 'course', movedBy(w, () => inStars(taught(w, personId, ability, { now, max }, part)))) : [];
+  abilities[index] = taught(w, personId, ability, { now, max }, part);
   return marks;
 }
 

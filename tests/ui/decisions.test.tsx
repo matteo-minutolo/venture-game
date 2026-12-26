@@ -25,7 +25,7 @@ const HOLDING: PortfolioRow = {
 };
 
 function decisions(change: Partial<DecisionsView>): void {
-  FakeWorker.answers.decisions = { open: [], board: [], asked: [], recent: [], rounds: [], setbacks: [], challenges: [], agenda: [], autoPauseOnDecision: true, pauseThreshold: 0.01, pauseOnOffers: true, ...change };
+  FakeWorker.answers.decisions = { open: [], board: [], asked: [], recent: [], rounds: [], setbacks: [], challenges: [], life: [], agenda: [], autoPauseOnDecision: true, pauseThreshold: 0.01, pauseOnOffers: true, pauseOnLife: true, ...change };
 }
 
 beforeEach(() => {
@@ -293,7 +293,7 @@ test('the checkbox tells the game whether to stop for a decision', async () => {
 });
 
 test('offers of work have a choice of their own', async () => {
-  decisions({ autoPauseOnDecision: false, pauseOnOffers: true });
+  decisions({ autoPauseOnDecision: false, pauseOnOffers: true, pauseOnLife: true });
   const worker = await play('decisions');
   const box = screen.getByLabelText<HTMLInputElement>('Metti in pausa per le offerte di lavoro');
   expect(box.checked).toBe(true);

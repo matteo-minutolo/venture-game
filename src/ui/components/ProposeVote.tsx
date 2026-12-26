@@ -1,11 +1,14 @@
 /** Lets a shareholder with enough of a company ask the others to vote on something. */
 import { useId, useState } from 'react';
 import type { Id, ProposableKind } from '../../engine/types';
-import type { ClosingAsks, CompanyRow, CompanyView, MotionView, ProposalOption } from '../../engine/viewTypes';
+import type { CharacterView, ClosingAsks, CompanyRow, CompanyView, MotionView, ProposalOption } from '../../engine/viewTypes';
 import { fmtMoney, fmtMonths, fmtStake } from '../../i18n/format';
 import { founding } from '../../i18n/founding';
 import { fill, it } from '../../i18n/it';
+import { willMindIfPassed } from '../../i18n/relations';
+import { useRelationsCount } from '../reach';
 import { useSaidToday } from '../useSaidToday';
+import { useSimQuery } from '../useSimQuery';
 import { ProposalButton } from './ConfirmDialog';
 import type { Proposal } from './ConfirmDialog';
 import { Panel } from './Panel';
@@ -51,18 +54,21 @@ interface Asking {
   person: { id: Id; name: string } | null;
   /** Of a company they founded: who else must agree to close it. */
   closeAsks: ClosingAsks | undefined;
+  /** Who loses a place by it, and will hold it against the player. */
+  hurts: string | null;
 }
 
-function proposalOf({ row, kind, threshold, toBoard, person, closeAsks }: Asking): Proposal {
+function proposalOf({ row, kind, threshold, toBoard, person, closeAsks, hurts }: Asking): Proposal {
   const { what, toBoard: whatToBoard } = t.proposal[kind];
   const words = { company: row.name, person: person?.name ?? '' };
+  const minds = hurts === null ? '' : `${fill(willMindIfPassed, { name: hurts })} `;
   const command = { c: 'proposeMotion', companyId: row.id, kind, ...(person !== null && { personId: person.id }) } as const;
   if (toBoard) {
     return {
       title: t.confirmToBoard,
       text: fill(whatToBoard ?? what, words),
       facts: [],
-      note: t.confirmToBoardNote,
+      note: minds + t.confirmToBoardNote,
       command,
       // Nothing to vote on now: time goes on.
       quiet: true,
@@ -75,7 +81,7 @@ function proposalOf({ row, kind, threshold, toBoard, person, closeAsks }: Asking
     title: t.confirm,
     text: [fill(what, words), effect, t.confirmRules[threshold], kind === 'liquidation' && (closeAsks === undefined ? founding.closing : founding.closingAsks[closeAsks])].filter(Boolean).join(' '),
     facts: [],
-    note: t.confirmNote,
+    note: minds + t.confirmNote,
     command,
     refusals: { alreadyOpen: t.alreadyOpen },
     done: t.proposed,
@@ -92,6 +98,8 @@ interface Proposed {
 
 export function ProposeVote({ row, view }: { row: CompanyRow; view: CompanyView }) {
   const [done, setDone] = useState<Proposed | null>(null);
+  const relationsCount = useRelationsCount();
+  const playerId = useSimQuery<CharacterView | null>('character').answer?.value?.id;
   /** What they have just asked the board to discuss. */
   const [asked, setAsked] = useSaidToday();
   /** The independent director to remove. */
@@ -115,6 +123,10 @@ export function ProposeVote({ row, view }: { row: CompanyRow; view: CompanyView 
   const isHere = (kind: ProposableKind) =>
     (view.delegation === null || !ON_THE_DESK.includes(kind)) && !(kind === 'liquidation' && view.founded?.close === 'now');
   const said = asked ?? done?.text ?? null;
+  const ceo = view.governance?.ceo?.person ?? null;
+  /** Not the player themself. */
+  const whoLoses = (kind: ProposableKind) =>
+    (kind === 'replaceCeo' ? (ceo?.id === playerId ? null : ceo?.name) : kind === 'revokeIndependent' ? named?.name : null) ?? null;
   const stake = fmtStake(row.myStake);
   const lead = !view.canPropose ? t.belowThreshold : hasDirectors ? t.proposeLeadBoard : row.myStake === 1 ? t.proposeLeadAlone : t.proposeLead;
   return (
@@ -147,7 +159,7 @@ export function ProposeVote({ row, view }: { row: CompanyRow; view: CompanyView 
                 name={fill(t.proposeLabel, { name })}
                 describedBy={isTooSmall ? `${id}-lead` : why !== null || toBoard ? `${id}-${kind}` : undefined}
                 disabled={disabled}
-                proposal={proposalOf({ row, kind, threshold, toBoard, person: kind === 'revokeIndependent' ? named : null, closeAsks: view.founded?.closeAsks })}
+                proposal={proposalOf({ row, kind, threshold, toBoard, person: kind === 'revokeIndependent' ? named : null, closeAsks: view.founded?.closeAsks, hurts: relationsCount ? whoLoses(kind) : null })}
                 onDone={(text) => {
                   setAsked(toBoard ? text : null);
                   setDone(toBoard ? null : { text, kind, id: null });

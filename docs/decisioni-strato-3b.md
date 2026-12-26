@@ -31,7 +31,7 @@ Le misure dietro questi numeri sono in `docs/calibrazione-strato-3b.md`.
 - **Per la laurea servono 23 anni, per la scuola d'eccellenza 25 e € 150.000.** Se poi abbassi l'età, il gioco dice che cosa non è più possibile e come rimediare.
 - **Gli anni hanno un prezzo.** Più cominci tardi, più sai fare il primo giorno. Ma dopo i 35 anni hai sempre meno strada davanti; prima, un po' di più.
 - **I tuoi genitori esistono**, con un volto e una scheda. Non hanno soldi da darti: quelli di famiglia sono già il tuo capitale. Se a causa della tua età avrebbero 85 anni o più, sono già morti e il gioco li ricorda.
-- **I conoscenti di famiglia per ora non ti aiutano.** Sai chi sono, dove lavorano e un tratto del loro carattere. Conteranno con la prossima consegna.
+- **I conoscenti di famiglia**: sai chi sono, dove lavorano e un tratto del loro carattere. Contano con la consegna «Rapporti»: vedi `docs/decisioni-strato-3c.md`.
 
 ### Il carattere
 
@@ -41,7 +41,7 @@ Le misure dietro questi numeri sono in `docs/calibrazione-strato-3b.md`.
 - **Gli altri non ti dicono tutto.** Di chi lavora con te scopri subito un tratto, poi uno in più ogni anno. Di chi verrebbe a lavorare nella tua azienda, uno. Di chi ha almeno tre stelle e mezza di fama il primo lo conoscono tutti. Quello che hai scoperto resta.
 - **Il carattere non tocca direttamente il prezzo di un'azienda.** Può cambiare come va, e il prezzo segue. E nessuno vota contro un suo interesse evidente solo per carattere.
 - **Il gioco dice quando il tuo carattere ha contato**, e solo allora: se senza quel tratto sarebbe andata allo stesso modo, non leggi niente. Una riga sola per volta, con il disegno del tratto. In *Carriera* trovi il riassunto dell'anno, al massimo tre cose.
-- **Il carattere può cambiare, ma di rado**: al massimo due volte in una vita. Per ora succede in un solo modo: guidare per almeno un anno un'azienda che fallisce, quando non è più un'idea o ai primi passi. Diventi Temprato.
+- **Il carattere può cambiare, ma di rado**: al massimo due volte in una vita. Succede se guidi per almeno un anno un'azienda che fallisce, quando non è più un'idea o ai primi passi: diventi Temprato. E può succedere per qualcosa che ti capita nella vita: vedi `docs/decisioni-strato-3c.md`.
 
 ### I corsi
 
@@ -98,11 +98,9 @@ Le misure dietro questi numeri sono in `docs/calibrazione-strato-3b.md`.
 
 ## Difetti minori lasciati aperti
 
-- Per alcuni tratti un lato conta poco finché non arrivano i rapporti fra le persone.
 - Dopo i sessant'anni molti uomini hanno pochi tagli di capelli fra cui scegliere: la pagina lo dice.
 - Il nome di un tratto compare un attimo dopo il suo disegno.
 
 ## Rimandato
 
-- **Prossima consegna, «Rapporti»**: opinioni, amici, rivali, maestri, eventi di vita. Lì conteranno anche i conoscenti di famiglia.
 - **Strato 4**: matrimonio, figli, eredi, eredità, salute e morte del tuo personaggio.

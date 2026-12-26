@@ -135,6 +135,7 @@ function questions({ c, founder, fund, target, player }: ReturnType<typeof world
     ['portfolio', []], ['deals', []], ['decisions', []], ['character', []], ['overview', []], ['rules', []],
     ['person', [founder]], ['person', [player]], ['person', [c.board!.seats[0]!.personId]],
     ['faces', [[founder, player, ...c.board!.seats.map(({ personId }) => personId)]]],
+    ['people', ['all', 'opinion', 0, 400]], ['people', ['colleagues', 'name', 0, 400]],
     ['marks', [0]], ['founding', []], ['leaders', [c.sectorId]], ['nameProblem', [c.name]], ['moneyMonths', [c.sectorId, 100_000_00, 0]],
     ['fameRanking', [50]], ['career', []], ['openPosts', []], ['openPosts', ['director']],
     ...([['ceo', null], ['director', null], ['chair', null], ['cLevel', 'finance'], ['cLevel', 'product']] as const)
@@ -339,6 +340,8 @@ describe('the traits of others', () => {
       // The player has none of those: their own are in the answers.
       setExtra(person, 'traits', person.id === setup.player ? ['schietto', 'pragmatico'] : ['leale', ...hidden]);
       discover(setup.w, person.id, known);
+      // Of their parents they know everything from the first day: there is nothing hidden to compare.
+      if (setup.w.persons[setup.player]!.kin!.parents.includes(person.id)) { setExtra(person, 'traits', []); delete setup.w.player!.knownTraits[person.id]; }
     }
     return setup;
   };

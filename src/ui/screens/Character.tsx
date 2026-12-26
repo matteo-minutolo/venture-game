@@ -126,6 +126,7 @@ function ToChoose({ me, choose, onDone }: { me: CharacterView; choose: NonNullab
         <>
           <p>{words.lead}</p>
           <p className="quiet">{words.still}</p>
+          <p>{words.begins}</p>
           <p className="choose-open"><button type="button" className="control" disabled={Chooser === null} onClick={() => setOpen(true)}>{words.open}</button></p>
         </>
       )}

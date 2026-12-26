@@ -82,6 +82,28 @@
   background: var(--bad);
 }
 
+/* What life takes, beside work and studies. */
+.attention-bar .living:not(.over) {
+  background: var(--weak);
+}
+
+.career-busy {
+  color: var(--ink-soft);
+  font-size: 13px;
+}
+
+.career-loans li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 7px 0;
+}
+
+.career-loans li + li {
+  border-top: 1px solid var(--line);
+}
+
 /* The limit, once the bar is longer than it. */
 .attention-bar b {
   position: absolute;

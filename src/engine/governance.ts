@@ -4,6 +4,7 @@
  * and resolution; outcomes are not applied here: the daily tick does that with the
  * motions returned by `stepMotionsDay`. Everybody, the player included, votes the same way.
  */
+import { leansTowards, likingOf, tiltOf } from './bonds';
 import { monthsOfCash } from './founding';
 import { nextQuarterStart, yearsBetween } from './calendar';
 import { companiesOf, holdersOf, isFounder, stake } from './captable';
@@ -11,10 +12,11 @@ import { fameOf } from './fame';
 import { foundedOf, paidBy } from './founded';
 import { isByIdea } from './ideaWorth';
 import { aiEstimateValue } from './investors';
-import { growthTrend, stars } from './knowledge';
+import { averagePersonStars, growthTrend, stars } from './knowledge';
 import { balance, newId } from './ledger';
 import { playerOf } from './playerBooks';
 import { isPlayersCare } from './red';
+import { noteVote } from './remembered';
 import { directorsOf, hasDirectors, holdsPost, rolesOf, seatOf } from './roles';
 import { isInOwnHands } from './success';
 import { leverOf } from './traits';
@@ -363,6 +365,7 @@ function close(w: World, m: Motion, status: 'passed' | 'rejected'): void {
   if (status === 'rejected') noteRefusal(w, m);
   if (w.playerId === null || m.result !== undefined) return;
   m.result = { day: w.day, ...countVotes(w, m, w.playerId) };
+  noteVote(w, m);
 }
 
 /**
@@ -375,6 +378,7 @@ export function voidMotion(w: World, m: Motion, why: VoidWhy): void {
   if (why !== 'notNeeded') noteRefusal(w, m);
   if (w.playerId === null || m.result !== undefined) return;
   m.result = { day: w.day, ...countVotes(w, m, w.playerId) };
+  noteVote(w, m);
 }
 
 /** Whether the player can vote on the motion now, with their shares or their seat, and has not done so. */
@@ -701,16 +705,15 @@ function waitsFor(w: World, c: Company, voterId: Id, isForPlayer: boolean): numb
  * itself says that the money is about to end, and a no would be against a clear interest.
  */
 export function needsMoney(w: World, c: Company, voterId: Id, askedBy: Id | null | undefined): boolean {
-  const tilt = readinessFor(w, askedBy, c.id) - leverOf(w, voterId, 'risk', c.id, askedBy != null && askedBy === w.playerId);
+  const tilt = readinessFor(w, voterId, askedBy, c.id) - leverOf(w, voterId, 'risk', c.id, askedBy != null && askedBy === w.playerId);
   return monthsOfCash(w, c) < w.pack.params.roundRunwayTriggerMonths * (1 + Math.max(0, tilt));
 }
 
 /**
- * How much more readily the others follow that person in what they ask of the company, as a part of what would do for anybody: less for who
- * is hard to get on with. In place of what each of them thinks of the person, until they keep it in mind: 3C puts opinions here.
+ * How much more readily that voter follows somebody in what they ask of the company, as a part of what would do for anybody: less for who they do not think well of.
  */
-export function readinessFor(w: World, askedBy: Id | null | undefined, companyId: Id): number {
-  return askedBy == null ? 0 : leverOf(w, askedBy, 'warmth', companyId);
+export function readinessFor(w: World, voterId: Id, askedBy: Id | null | undefined, companyId: Id): number {
+  return askedBy == null ? 0 : leansTowards(w, voterId, askedBy, 'vote', companyId);
 }
 
 /** Whether a company would be bought for the player: they lead the buyer, have shares of it or have asked for it. */
@@ -722,7 +725,52 @@ function buysForPlayer(w: World, { payload: { acquirerId }, proposerId }: Judged
 }
 
 /** What is judged of a motion: not who has voted, nor when. Nobody has asked for it if it does not say who has. */
-type Judged = Pick<Motion, 'kind' | 'payload'> & Partial<Pick<Motion, 'proposerId'>>;
+type Judged = Pick<Motion, 'kind' | 'payload'> & Partial<Pick<Motion, 'proposerId' | 'asked'>>;
+
+/** Whether the player has put the item on the table, or asked for it when it was there already: a change of course only if for the same. */
+export function isPlayersWish({ proposerId, asked, payload }: Judged, player: Id): boolean {
+  return proposerId === player || (asked !== undefined && (asked.course === undefined || asked.course === payload.course));
+}
+
+/** Which way a yes goes for the player: 1 for what they ask, or what is in their favour, -1 for what is against them; 0 for what is not about them. */
+export function sideOf(w: World, c: Company, m: Judged): -1 | 0 | 1 {
+  const player = w.playerId;
+  if (player === null) return 0;
+  if (isPlayersWish(m, player)) return 1;
+  const { personId, successorId } = m.payload;
+  switch (m.kind) {
+    case 'replaceCeo': return successorId === player ? 1 : c.ceoId === player ? -1 : 0;
+    case 'electChair': return personId === player ? 1 : c.board?.chairId === player ? -1 : 0;
+    case 'appointIndependent': return personId === player ? 1 : 0;
+    case 'revokeIndependent': return personId === player ? -1 : 0;
+    case 'acquisition': return buysForPlayer(w, m) ? 1 : 0;
+    default: return 0;
+  }
+}
+
+/** How inclined that voter is to say yes for the sake of the player, -1..1: how they are inclined towards them, if the item is about them. It tips a judgment, and never goes against a clear interest. */
+export function favourOf(w: World, c: Company, m: Judged, voterId: Id): number {
+  const side = sideOf(w, c, m);
+  return side === 0 ? 0 : side * tiltOf(w, voterId, w.playerId!);
+}
+
+/**
+ * On who is to lead a company, what the voter thinks of the player counts for much less, in stars, and awe for nothing: least of all while it is well (R183). And nobody
+ * sends away who does well, a leader they hold no worse than most of a company that is not in trouble, to please a friend or to spite the player.
+ */
+export function leadFavour(w: World, c: Company, m: Judged, voterId: Id): number {
+  const side = sideOf(w, c, m);
+  if (side === 0) return 0;
+  const [well, inTrouble] = w.pack.params.bonds.moves.lead;
+  const isWell = !isInTrouble(w, c);
+  const favour = side * likingOf(w, voterId) * (isWell ? well : inTrouble);
+  if (favour <= 0 || !isWell) return favour;
+  const { low, high } = stars(w, voterId, c, 'ceo');
+  return (low + high) / 2 >= averagePersonStars(w) ? 0 : favour;
+}
+
+/** The same in fame, which goes from 0 to 1 where there are four stars from one to five. */
+export const fameFavour = (w: World, c: Company, m: Judged, voterId: Id): number => w.pack.params.bonds.moves.judgment * favourOf(w, c, m, voterId) / 4;
 
 /**
  * How a holder run by the game judges a motion, out of its own interest: as a
@@ -738,7 +786,10 @@ export function holderFavours(w: World, c: Company, m: Judged, holderId: Id): bo
       // A founder who still runs the company gives up more than money by selling. Not so who
       // leads it with shares that came with a post, or bought.
       const attachment = holderId === c.ceoId && isFounder(w, c, holderId) ? FOUNDER_CEO_PREMIUM : 0;
-      return offer >= aiEstimateValue(w, holderId, c.id) * (1 + attachment) * (1 + waitsFor(w, c, holderId, buysForPlayer(w, m)));
+      const asks = (1 + attachment) * (1 + waitsFor(w, c, holderId, buysForPlayer(w, m)));
+      // Whoever sells to the player is content with a little less, or wants a little more: never less than they think it is worth.
+      const least = buysForPlayer(w, m) ? Math.max(1, asks * (1 - w.pack.params.bonds.moves.vote * favourOf(w, c, m, holderId))) : asks;
+      return offer >= aiEstimateValue(w, holderId, c.id) * least;
     }
     case 'capitalIncrease': {
       return needsMoney(w, c, holderId, m.proposerId) && isFairPrice(w, c, m, holderId) && !(stake(w, c.id, holderId) > 0.5 && annualProfit(c) > 0);
@@ -750,7 +801,7 @@ export function holderFavours(w: World, c: Company, m: Judged, holderId: Id): bo
       // Nobody votes their own removal, as a shareholder or on the board, whatever they think of themself.
       if (holderId === c.ceoId) return false;
       const { low, high } = stars(w, holderId, c, 'ceo');
-      return (low + high) / 2 < poorCeoStars && poorIsEnough(w, c);
+      return (low + high) / 2 - leadFavour(w, c, m, holderId) < poorCeoStars && poorIsEnough(w, c);
     }
     case 'liquidation':
       return c.stage === 'decline' && annualProfit(c) < 0;
@@ -762,9 +813,9 @@ export function holderFavours(w: World, c: Company, m: Judged, holderId: Id): bo
     }
     // An independent director is worth the seat if known well enough.
     case 'appointIndependent':
-      return fameOf(w, m.payload.personId) >= independentMinFame;
+      return fameOf(w, m.payload.personId) + fameFavour(w, c, m, holderId) >= independentMinFame;
     case 'revokeIndependent':
-      return fameOf(w, m.payload.personId) < independentMinFame;
+      return fameOf(w, m.payload.personId) - fameFavour(w, c, m, holderId) < independentMinFame;
     // Matters of a board alone: its directors have rules of their own (meetings.ts).
     case 'course':
     case 'ceoPay':

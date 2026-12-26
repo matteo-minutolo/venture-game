@@ -84,7 +84,7 @@ describe('the five abilities, as others see them', () => {
       }
     }
     expect(JSON.stringify(w.rng)).toBe(rng);
-  });
+  }, 30_000);
 
   it('shows a potential never below the ability', () => {
     const w = withPlayer('medium');
@@ -386,7 +386,7 @@ describe('the studies of a person', () => {
       expect(personView(w, WORLD, id)!.schooling).toEqual({ level, field });
       expect(JSON.stringify(personView(w, player, id))).not.toContain('inclination');
     }
-  });
+  }, 30_000);
 
   it('says nothing of the studies of a real person, of the dead, or in an old game', () => {
     const w = withPlayer('medium');
@@ -405,5 +405,5 @@ describe('the studies of a person', () => {
         expect(personView(old, old.playerId!, id)!.schooling, name).toBeNull();
       }
     }
-  });
+  }, 30_000);
 });

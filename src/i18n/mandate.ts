@@ -120,7 +120,8 @@ export const mandate = {
     mayGiveShares: 'Un’azienda ancora giovane a volte dà anche qualche azione nuova a chi arriva: in quel caso la quota di tutti scende un po’.',
     /** In one they founded, with shares kept for this. */
     fromYours: 'Riceve anche una parte delle quote che hai messo da parte. Sono tue: scende solo la tua quota, non quella degli altri.',
-    startsBoard: 'Se riceve azioni non sei più l’unico socio, e nasce un consiglio: da quel giorno rotta e capitale li decide il consiglio, non valgono più da subito.',
+    startsBoard: 'Non sarai più l’unico socio, e nasce un consiglio: da quel giorno rotta e capitale li decide il consiglio, non più tu da solo.',
+    mayStartBoard: 'Se riceve azioni non sarai più l’unico socio, e nasce un consiglio: da quel giorno rotta e capitale li decide il consiglio, non più tu da solo.',
     gone: 'Adesso non si può: forse quella persona non è più disponibile, o il posto è stato preso.',
     done: '{name} lavora ora per l’azienda.',
   },
@@ -134,7 +135,7 @@ export const mandate = {
   },
   round: {
     /** In place of the reason, where the shareholders are voting on it already. */
-    toVote: 'I soci stanno già votando un aumento di capitale: trovi il voto in questa pagina e in Decisioni.',
+    toVote: 'Si sta già votando un aumento di capitale, e manca il tuo voto: lo trovi in questa pagina e in Decisioni.',
     title: 'Nuovo capitale',
     open: 'Chiedi capitale',
     lead: 'L’azienda crea nuove azioni e le vende a chi vuole investire. I soldi vanno in cassa, e la parte di chi non compra diventa più piccola.',

@@ -302,7 +302,7 @@ describe('what they ask for', () => {
   test('capital already being voted on: it says where to vote', async () => {
     const vote = { ...ITEM_FOR_CHAIR, kind: 'capitalIncrease' as const, body: 'assembly' as const, status: 'open' as const };
     await page({ ...LED, mandate: { ...LED.mandate!, round: 'pending' }, openMotions: [vote] });
-    expect(button('Chiedi capitale').closest('li')!.textContent).toContain('trovi il voto in questa pagina');
+    expect(button('Chiedi capitale').closest('li')!.textContent).toContain('lo trovi in questa pagina');
   });
 
   test('with cash for less than six months the board votes at once, and it is said before and after', async () => {

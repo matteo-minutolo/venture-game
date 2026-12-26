@@ -126,6 +126,8 @@ export function workToday(w: World): Work {
       work.answers.unshift({ ...post, outcome, why });
     }
   }
+  // Below zero says more than that little is left.
+  work.companies = work.companies.filter(({ companyId, red }) => red !== undefined || !work.companies.some((other) => other.companyId === companyId && other.red !== undefined));
   // That their company has failed says that the post is gone too.
   work.posts = work.posts.filter(({ companyId }) => !work.failed.some((failed) => failed.companyId === companyId));
   return work;

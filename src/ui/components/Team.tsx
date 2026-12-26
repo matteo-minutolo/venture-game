@@ -25,7 +25,7 @@ const MOST = 5;
 function sharesNote({ listed, stage }: CompanyRow, hire: FoundedView['hire'] | undefined): string | null {
   if (hire === undefined) return !listed && stage !== 'mature' && stage !== 'decline' ? tc.mayGiveShares : null;
   const shares = { pool: tc.fromYours, maybe: tc.mayGiveShares, nothing: null }[hire.gives];
-  return [shares, hire.startsBoard && tc.startsBoard].filter(Boolean).join(' ') || null;
+  return [shares, hire.startsBoard && (hire.gives === 'pool' ? tc.startsBoard : tc.mayStartBoard)].filter(Boolean).join(' ') || null;
 }
 
 function hiring(company: CompanyRow, area: ExecArea, { person, payM }: CandidateView, hire: FoundedView['hire'] | undefined): Proposal {

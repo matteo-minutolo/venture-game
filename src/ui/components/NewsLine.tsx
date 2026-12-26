@@ -41,6 +41,7 @@ function ownTemplateOf({ kind, data }: NewsView): string | undefined {
     return `${start} ${told.join(', ')}.`;
   }
   if (kind === 'bankrupt' && data.mine !== undefined) return failedText({ founded: data.mine === 'founded', lost: Number(data.lost ?? 0) });
+  if (kind === 'liquidated' && data.alone === 1) return it.news.closedByYou;
   // Not even opened, after it had been decided: nobody has been asked.
   if (kind === 'roundFailed' && data.why !== undefined) return (it.news.notOpened as Record<string, string>)[data.why as string];
   if (kind === 'shortOfCash' && data.belowZero === 1) return founding.shortOfCash.red;

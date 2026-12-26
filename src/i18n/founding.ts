@@ -92,6 +92,7 @@ export const founding = {
     /** While it has not closed its first month. */
     firstMonth: 'L’azienda è appena nata: per chiedere soldi agli investitori aspetta che passi il primo mese.',
     done: 'Fatto: {amount} sono nella cassa di {company}.',
+    withdrawn: 'I soldi ora bastano: la richiesta di nuovo capitale su cui si votava è ritirata.',
     block: {
       notMajority: 'Puoi mettere altri soldi tuoi solo quando hai più di metà dell’azienda.',
       hasGrown: 'L’azienda è cresciuta: ora i soldi si raccolgono con un aumento di capitale.',

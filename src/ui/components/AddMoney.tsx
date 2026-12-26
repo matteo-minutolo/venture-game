@@ -1,7 +1,7 @@
 /** More money of the founder's own in a company that is still small: how much, how long it lasts, and the part they then have. */
 import { useState } from 'react';
 import { monthsAdded } from '../../engine/moneyAhead';
-import type { Cents } from '../../engine/types';
+import type { Cents, Id } from '../../engine/types';
 import type { CompanyView, FoundedView } from '../../engine/viewTypes';
 import { fmtDate, fmtExactMoney, fmtNumber, fmtStake } from '../../i18n/format';
 import { founding } from '../../i18n/founding';
@@ -25,8 +25,12 @@ export function AddMoney({ view, terms }: { view: CompanyView; terms: Terms }) {
   const [isOpen, setOpen] = useState(false);
   const [amount, setAmount] = useState<Cents | null>(null);
   const [done, setDone] = useState<string | null>(null);
+  /** The vote on new capital that was open when they put money in: with enough of it, it is withdrawn. */
+  const [asked, setAsked] = useState<Id | null>(null);
   const { row, position, sharesOutstanding, red } = view;
   const missing = red?.missing ?? 0;
+  const capitalVote = view.openMotions.find(({ kind }) => kind === 'capitalIncrease');
+  const isWithdrawn = asked !== null && capitalVote?.id !== asked;
   if (row === null || position === null) return null;
   if (block !== null) return <p className="quiet">{t.block[block]}</p>;
 
@@ -67,7 +71,7 @@ export function AddMoney({ view, terms }: { view: CompanyView; terms: Terms }) {
           {t.open}
         </button>
       </div>
-      {done !== null && <p role="status" className="gain">{done}</p>}
+      {done !== null && <p role="status" className="gain">{done}{isWithdrawn && ` ${t.withdrawn}`}</p>}
       {isOpen && (
         <ActionForm
           submit={t.submit}
@@ -76,6 +80,7 @@ export function AddMoney({ view, terms }: { view: CompanyView; terms: Terms }) {
             setOpen(false);
             setAmount(null);
             setDone(text);
+            setAsked(capitalVote?.id ?? null);
           }}
         >
           <AmountInput

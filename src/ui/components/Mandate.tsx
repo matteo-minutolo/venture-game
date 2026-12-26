@@ -50,8 +50,10 @@ const onTheTable = (view: CompanyView, power: Power): Pick<AgendaView, 'motionId
 export function whyNot(view: CompanyView, power: Power): string | null {
   const block = view.mandate?.[power] ?? null;
   if (power === 'listing' && block === 'notReady' && view.row?.listed === true) return t.alreadyListed;
+  // What it waits for is their own vote.
+  const isToVote = view.openMotions.some(({ kind, status, waitsForMeeting, myVote }) => kind === 'capitalIncrease' && status === 'open' && !waitsForMeeting && myVote === null);
+  if (power === 'round' && block === 'pending' && isToVote) return t.round.toVote;
   if (block === 'pending' && onTheTable(view, power).length > 0) return t.onTable;
-  if (power === 'round' && block === 'pending' && view.openMotions.some(({ kind, status }) => kind === 'capitalIncrease' && status === 'open')) return t.round.toVote;
   if (power === 'round' && block === 'notReady' && view.founded?.byIdea && view.history?.length === 0) return founding.addMoney.firstMonth;
   const lasting = power === 'round' && block === 'moneyLasts' ? view.roundTerms?.moneyLasts : undefined;
   if (lasting !== undefined) {

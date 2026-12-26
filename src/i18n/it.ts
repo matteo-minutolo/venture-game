@@ -1847,6 +1847,8 @@ export const it = {
     courseChanged: '{company} cambia rotta: ora punta {course}.',
     /** About the work of the player; `{role}` is a post. */
     jobOffered: '{company} ti offre un incarico: {role}.',
+    /** Of a company that was all theirs. */
+    closedByYou: 'Hai chiuso {company}: quello che restava in cassa è tornato a te.',
     /** New capital that was decided on and never opened, by why. */
     notOpened: {
       nobody: '{company} voleva raccogliere nuovo capitale, ma oggi nessun investitore ne metterebbe: potrà riprovare fra tre mesi.',

@@ -1,0 +1,29 @@
+{
+  "minutes": 2,
+  "soak": {
+    "firstSeed": 1,
+    "files": [
+      "passages",
+      "boardSeats",
+      "longGame",
+      "team"
+    ]
+  },
+  "screens": [
+    {
+      "plays": [
+        "prices"
+      ],
+      "seeds": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "years": 5
+    }
+  ],
+  "resume": [
+    51918592549
+  ]
+}

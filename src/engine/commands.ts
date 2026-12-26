@@ -2,7 +2,7 @@
 import { acceptBid, refuseBid } from './bids';
 import { syncBoard } from './board';
 import { putInOrder, putItemOff, runForChair, stepDown } from './chair';
-import { carryOutGesture } from './gestures';
+import { carryOutGesture } from './bonds';
 import { chooseCharacter } from './creation';
 import { answerLife, tidyLife } from './lifeEvents';
 import { carryOutFounding } from './founding';

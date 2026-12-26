@@ -20,7 +20,6 @@ import { aiBoardVote } from '../../src/engine/meetings';
 import { salaryFor } from '../../src/engine/pay';
 import { applyCommand, stepPlayerDay } from '../../src/engine/player';
 import { attentionCost, attentionOf, focusOf } from '../../src/engine/roles';
-import { note } from '../../src/engine/bonds';
 import { appointCeo, dismissesAfterMonths, hireExec, quitChanceM, wantedCourse } from '../../src/engine/team';
 import { discover, leverOf, publicLever, traitsSeen } from '../../src/engine/traits';
 import { ABILITIES, WORLD } from '../../src/engine/types';
@@ -50,11 +49,6 @@ function upTo(more: () => boolean, step: () => void): void {
 
 /** What `measure` says with somebody who has the one, the other, and no trait at all. */
 const three = (one: string, other: string, measure: (traits: string[]) => number) => [measure([one]), measure([other]), measure(NOBODY)] as const;
-/** Somebody who thinks that of the player, from -100 to 100, for something that has happened between them. */
-function thinks(w: World, id: Id, opinion: number): Id {
-  if (opinion !== 0) note(w, id, w.playerId!, 'event', undefined, { weight: opinion, cardId: 'x' });
-  return id;
-}
 /** One way with the one and the other way with the other, by as much. */
 function bothWays([more, less, none]: readonly [number, number, number], by: number, digits = 9) {
   expect(more - none).toBeCloseTo(by, digits);
@@ -191,15 +185,14 @@ describe('in what they vote', () => {
     expect(impatient).toBeCloseTo(none, 9);
   });
 
-  describe('on what the player asks: the others follow more readily who they think well of', () => {
-    const played = () => { const w = withPlayer('large'); w.persons[w.playerId!]!.traits = NOBODY; return w; };
-    const { moves: { vote }, tilt } = params.bonds;
+  describe('on what the player asks: the others follow more readily who is easy to get on with', () => {
+    const playedBy = (traits: string[]) => { const w = withPlayer('large'); w.persons[w.playerId!]!.traits = traits; return w; };
 
     it('in new capital', () => {
-      const months = (opinion: number) => {
-        const w = played();
+      const months = (traits: string[]) => {
+        const w = playedBy(traits);
         const { c } = ledBy(NOBODY, {}, w);
-        const voter = thinks(w, mkPerson(w, { traits: NOBODY }).id, opinion);
+        const voter = mkPerson(w).id;
         issueShares(w, c.id, voter, 100);
         for (let i = 0; i < 6; i++) c.history.push({ day: w.day, revenue: 100_000_00, profit: -100_000_00, cash: 0, valuation: 0 });
         transfer(w, c.id, WORLD, balance(w, c.id), 'costs');
@@ -208,24 +201,24 @@ describe('in what they vote', () => {
         upTo(() => holderFavours(w, c, m, voter), () => { transfer(w, WORLD, c.id, 1_000_00, 'seed'); cash += 1_000_00; });
         return cash / 100_000_00;
       };
-      bothWays([months(100), months(-100), months(0)], params.roundRunwayTriggerMonths * vote * tilt.opinion, 1);
+      bothWays(three('accomodante', 'negoziatore', months), params.roundRunwayTriggerMonths * levers.warmth, 1);
     });
 
     it('in buying another company', () => {
       /** The most on top of what the player thinks the shares are worth, in thousandths, to which a director says yes. */
-      const premium = (opinion: number) => {
-        const w = played();
+      const premium = (traits: string[]) => {
+        const w = playedBy(traits);
         const { c } = ledBy(NOBODY, { stage: 'mature' }, w);
         transfer(w, WORLD, c.id, 1_000_000_000_00, 'seed');
         const { c: target } = ledBy(NOBODY, { stage: 'mature', costsM: 50_000_00 }, w);
-        const director = thinks(w, mkPerson(w, { traits: NOBODY }).id, opinion);
+        const director = mkPerson(w).id;
         mkBoard(w, c, [director, mkPerson(w).id, mkPerson(w).id]);
         let asked = 200;
         const vote = () => aiBoardVote(w, { id: 1, companyId: c.id, kind: 'acquire', payload: { targetId: target.id, premiumPermille: asked }, proposerId: w.playerId, votes: {}, backers: [] } as never, director);
         upTo(() => vote() === 'yes', () => { asked += 1; });
         return asked;
       };
-      const [warm, cold, plain] = [premium(100), premium(-100), premium(0)];
+      const [warm, cold, plain] = three('accomodante', 'negoziatore', premium);
       expect(plain).toBeGreaterThan(201);
       expect(cold).toBeLessThan(plain);
       expect(warm).toBeGreaterThan(plain);
@@ -295,21 +288,11 @@ describe('in what they are paid, and in who goes', () => {
     bothWays(three('ambizioso', 'appagato', own), 0.01 * levers.loyalty);
   });
 
-  it('and with a player they think well of, or who is easy to get on with (R170)', () => {
+  it('and with who is easy to work with', () => {
     const { quitYearly } = params.team;
-    const { moves: { resign }, tilt, affinity } = params.bonds;
-    const chance = (traits: string[], opinion = 0) => {
-      const w = withPlayer('large');
-      const { c } = ledBy(NOBODY, {}, w);
-      appointCeo(w, c, w.playerId!, 'retired');
-      w.persons[w.playerId!]!.traits = traits;
-      const exec = mkPerson(w, { traits: NOBODY }).id;
-      w.player!.met[exec] = w.day;
-      return quitChanceM(w, c, thinks(w, exec, opinion), quitYearly);
-    };
-    bothWays([chance(NOBODY, -100), chance(NOBODY, 100), chance(NOBODY)], (quitYearly / 12) * resign * tilt.opinion);
+    const chance = (traits: string[]) => { const { w, c } = ledBy(traits); return quitChanceM(w, c, mkPerson(w).id, quitYearly); };
     for (const [cold, warm] of [['negoziatore', 'accomodante'], ['instancabile', 'conviviale'], ['avido', 'generoso'], ['schietto', 'diplomatico']] as const) {
-      bothWays(three(cold, warm, chance), (quitYearly / 12) * resign * tilt.opinion * affinity / 100);
+      bothWays(three(cold, warm, chance), (quitYearly / 12) * levers.warmth);
     }
   });
 

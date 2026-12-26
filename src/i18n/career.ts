@@ -328,9 +328,6 @@ const jobs = {
     offers: 'Hai {n} nuove offerte di lavoro.',
     setback: 'Un imprevisto in {company} aspetta la tua decisione.',
     setbacks: '{n} imprevisti aspettano la tua decisione.',
-    /** Something in the life of the player, by the title of its card. */
-    card: 'Ti è successo qualcosa, e aspetta una tua risposta.',
-    cardNamed: 'Ti è successo qualcosa: «{title}».',
     lost,
     laidOff,
     answered: {

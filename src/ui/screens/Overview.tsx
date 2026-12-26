@@ -1,9 +1,8 @@
 import type {
-  CharacterView, DealsView, DecisionsView, LifeCardView, MotionView, OverviewView, PortfolioRow, RoundView, RulesView, SetbackView,
+  CharacterView, DealsView, DecisionsView, MotionView, OverviewView, PortfolioRow, RoundView, RulesView, SetbackView,
 } from '../../engine/viewTypes';
 import { fmtDate, fmtNumber } from '../../i18n/format';
 import { fill, it } from '../../i18n/it';
-import { lifeCard } from '../../i18n/lifeEvents';
 import { setback } from '../../i18n/mandate';
 import { personCard } from '../../i18n/person';
 import { CashWarning } from '../components/CashWarning';
@@ -14,8 +13,6 @@ import { Link } from '../components/Link';
 import { Money } from '../components/Money';
 import { NewsList } from '../components/NewsList';
 import { Fact, Panel } from '../components/Panel';
-import { byLifeDeadline, lifeTitle } from '../components/LifeCard';
-import { FacedLink } from '../components/PersonLink';
 import { bySetbackDeadline, setbackTitle } from '../components/SetbackCard';
 import { sumOf } from '../deals';
 import { useRememberedFlag } from '../useRemembered';
@@ -75,19 +72,11 @@ function Ongoing({ deals }: { deals: DealsView }) {
   );
 }
 
-/** What has happened in their life and in their companies and waits for the player, what the shareholders are voting and they have not voted yet, and the rounds they may subscribe to. */
-function Pending({ life, setbacks, motions, rounds }: { life: LifeCardView[]; setbacks: SetbackView[]; motions: MotionView[]; rounds: RoundView[] }) {
+/** Setbacks that wait for the player, what the shareholders are voting and they have not voted yet, and the rounds they may subscribe to. */
+function Pending({ setbacks, motions, rounds }: { setbacks: SetbackView[]; motions: MotionView[]; rounds: RoundView[] }) {
   return (
     <Panel title={t.pending} testId="pending">
       <ul className="ongoing votes-due">
-        {[...life].sort(byLifeDeadline).map((card) => (
-          <li key={card.id} data-testid="pending-life">
-            {card.person === null ? <span>{lifeCard.title}</span> : <FacedLink id={card.person.id} name={`${card.person.firstName} ${card.person.lastName}`} />}
-            <Link to="decisions">{setback.toAnswer}</Link>
-            <span>{lifeTitle(card)}</span>
-            <span className="quiet num">{fill(setback.answerBy, { date: fmtDate(card.deadlineIso) })}</span>
-          </li>
-        ))}
         {[...setbacks].sort(bySetbackDeadline).map((s) => (
           <li key={s.id}>
             <MarkedLink id={s.companyId} name={s.companyName} />
@@ -205,8 +194,8 @@ export function Overview() {
   const deals = useSimQuery<DealsView>('deals');
   const portfolio = useSimQuery<PortfolioRow[]>('portfolio');
   const rules = useSimQuery<RulesView>('rules');
-  // Only for these: the page does not wait for it.
-  const { setbacks = [], life = [] } = useSimQuery<DecisionsView>('decisions').answer?.value ?? {};
+  // Only for the setbacks: the page does not wait for it.
+  const setbacks = useSimQuery<DecisionsView>('decisions').answer?.value?.setbacks ?? [];
   const failed = [character, overview, deals, portfolio, rules].some((q) => q.failed);
 
   const me = character.answer?.value;
@@ -239,7 +228,7 @@ export function Overview() {
           </Panel>
         </div>
         <div>
-          {life.length + setbacks.length + pending.length + pendingRounds.length > 0 && <Pending life={life} setbacks={setbacks} motions={pending} rounds={pendingRounds} />}
+          {setbacks.length + pending.length + pendingRounds.length > 0 && <Pending setbacks={setbacks} motions={pending} rounds={pendingRounds} />}
           {isNew ? <Begin /> : <Ongoing deals={going} />}
         </div>
       </div>

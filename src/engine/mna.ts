@@ -15,7 +15,6 @@ import { addNews, concernsPlayer } from './news';
 import { cancelPendingOn } from './pending';
 import { onPlayerProceeds } from './playerBooks';
 import { lastPurchase, tellPurchase } from './purchases';
-import { noteGain } from './remembered';
 import { chance, rand } from './rng';
 import { isRaising, voidRoundsOf } from './rounds';
 import { recordStory } from './story';
@@ -361,7 +360,6 @@ export function executeAcquisition(
     transfer(w, acquirerId, holderId, proceeds, 'acquisition');
     if (w.funds[holderId] !== undefined) distributeExit(w, holderId, proceeds);
     if (holderId === w.playerId) onPlayerProceeds(w, targetId, 'acquisition', proceeds, shares, acquirerId);
-    else noteGain(w, target, holderId, proceeds);
   }
   // While the target still says who was at its top.
   if (soldWell) {

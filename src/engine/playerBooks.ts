@@ -3,7 +3,6 @@
  * modules that sell shares to the player or pay them call in here, so that
  * player.ts can build on those modules without a cycle.
  */
-import { note } from './bonds';
 import { founderLock, foundedOf, notePaid } from './founded';
 import { returnShares, transferShares } from './captable';
 import { meet, meetThoseOf } from './careers';
@@ -122,7 +121,6 @@ export function giveAway(w: World, companyId: Id, to: Id, shares: number): void 
   const { id, state } = playerOf(w)!;
   const left = companyOf(w, companyId).shares[id]! - shares;
   transferShares(w, companyId, id, to, shares);
-  note(w, to, id, 'gaveShares', companyId);
   if (left === 0) {
     delete state.costBasis[companyId];
     delete state.costDay[companyId];

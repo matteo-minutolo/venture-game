@@ -1,5 +1,5 @@
 /** The player goes towards people they have met: time, peace, a mentor, an introduction, now and then on terms that are not those. */
-import { gesturesFor } from '../../../src/engine/gestures';
+import { gesturesFor } from '../../../src/engine/bonds';
 import type { Command, World } from '../../../src/engine/types';
 
 export function moves(w: World, run: (cmd: Command) => void, u: (...key: number[]) => number): void {

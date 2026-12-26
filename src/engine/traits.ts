@@ -212,19 +212,6 @@ export function publicLever(w: World, personId: Id, lever: Lever, companyId: Id 
   return known.length === 0 ? 0 : pullsOf(catalogueIn(w), known)[lever] * w.pack.params.traits.levers[lever];
 }
 
-/** The same of a list of traits, whoever has them: of those of somebody that the player has discovered, say. Where traits count is for who asks (`countIn`). */
-export const leverAmong = (w: World, traits: readonly TraitId[], lever: Lever): number =>
-  (traits.length === 0 ? 0 : pullsOf(catalogueIn(w), traits)[lever] * w.pack.params.traits.levers[lever]);
-
-/** How many traits two lists have in common, less how many of one are the opposite of one of the other. */
-export function matchOf(w: World, some: readonly TraitId[], others: readonly TraitId[]): number {
-  const { byId } = catalogueIn(w);
-  return some.reduce((sum, id) => {
-    const opposite = byId.get(id)?.opposite ?? null;
-    return sum + (others.includes(id) ? 1 : 0) - (opposite !== null && others.includes(opposite) ? 1 : 0);
-  }, 0);
-}
-
 /** Whether the trait takes an ability of whoever has it further, or less far: there it must not count a second time as a lever. */
 export function movesAbility(w: World, personId: Id, lever: Lever, ability: Ability): boolean {
   const { byId } = catalogueIn(w);
@@ -236,10 +223,9 @@ export function movesAbility(w: World, personId: Id, lever: Lever, ability: Abil
 
 /**
  * The levers that both give a player something and cost them something. Not `greed`, for the player asks for what they want; nor `loyalty`
- * and `warmth`, which alone are only good or only bad: a pair with nothing else is no choice. `fade` is among them, for both the good and the bad
- * they have done are kept in mind for longer, or for less.
+ * and `warmth`, which alone are only good or only bad: a pair with nothing else is no choice. `fade` joins them when others keep in mind what is done to them (3C).
  */
-const FOR_PLAYER: readonly Lever[] = ['risk', 'patience', 'bargain', 'learning', 'fameUp', 'fameDown', 'youngGrowth', 'costs', 'product', 'team', 'attention', 'fade'];
+const FOR_PLAYER: readonly Lever[] = ['risk', 'patience', 'bargain', 'learning', 'fameUp', 'fameDown', 'youngGrowth', 'costs', 'product', 'team', 'attention'];
 
 /**
  * The pairs a player may choose from, in the order of the catalogue: in a game begun before traits, only those that would do something for

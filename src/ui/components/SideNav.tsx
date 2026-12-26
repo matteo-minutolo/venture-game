@@ -7,7 +7,7 @@ import { SaveStatus } from './SaveStatus';
 
 /** Screens to come later are left out, not shown as disabled. */
 const PLAYER_ENTRIES = [
-  'overview', 'portfolio', 'market', 'sectors', 'deals', 'decisions', 'news', 'rankings', 'character', 'career', 'people', 'games',
+  'overview', 'portfolio', 'market', 'sectors', 'deals', 'decisions', 'news', 'rankings', 'character', 'career', 'games',
 ] as const satisfies readonly Screen[];
 /** Who only watches has no affairs of their own. */
 const OBSERVER_ENTRIES = ['market', 'sectors', 'news', 'rankings', 'games'] as const satisfies readonly Screen[];
@@ -32,7 +32,7 @@ export function SideNav() {
             <Link
               to={entry}
               current={screen === entry}
-              className={(entry === 'market' && screen === 'company') || (entry === 'career' && screen === 'found') || (entry === 'people' && screen === 'person') ? 'within' : undefined}
+              className={(entry === 'market' && screen === 'company') || (entry === 'career' && screen === 'found') ? 'within' : undefined}
             >
               {it.nav[entry]}
               {/* The top bar says the same in words. */}

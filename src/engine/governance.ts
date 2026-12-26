@@ -4,7 +4,6 @@
  * and resolution; outcomes are not applied here: the daily tick does that with the
  * motions returned by `stepMotionsDay`. Everybody, the player included, votes the same way.
  */
-import { leansTowards } from './bonds';
 import { monthsOfCash } from './founding';
 import { nextQuarterStart, yearsBetween } from './calendar';
 import { companiesOf, holdersOf, isFounder, stake } from './captable';
@@ -16,7 +15,6 @@ import { growthTrend, stars } from './knowledge';
 import { balance, newId } from './ledger';
 import { playerOf } from './playerBooks';
 import { isPlayersCare } from './red';
-import { noteVote } from './remembered';
 import { directorsOf, hasDirectors, holdsPost, rolesOf, seatOf } from './roles';
 import { isInOwnHands } from './success';
 import { leverOf } from './traits';
@@ -365,7 +363,6 @@ function close(w: World, m: Motion, status: 'passed' | 'rejected'): void {
   if (status === 'rejected') noteRefusal(w, m);
   if (w.playerId === null || m.result !== undefined) return;
   m.result = { day: w.day, ...countVotes(w, m, w.playerId) };
-  noteVote(w, m);
 }
 
 /**
@@ -378,7 +375,6 @@ export function voidMotion(w: World, m: Motion, why: VoidWhy): void {
   if (why !== 'notNeeded') noteRefusal(w, m);
   if (w.playerId === null || m.result !== undefined) return;
   m.result = { day: w.day, ...countVotes(w, m, w.playerId) };
-  noteVote(w, m);
 }
 
 /** Whether the player can vote on the motion now, with their shares or their seat, and has not done so. */
@@ -704,15 +700,16 @@ function waitsFor(w: World, c: Company, voterId: Id, isForPlayer: boolean): numb
  * sooner if whoever asks for it is easy to follow.
  */
 export function needsMoney(w: World, c: Company, voterId: Id, askedBy: Id | null | undefined): boolean {
-  const tilt = readinessFor(w, voterId, askedBy, c.id) - leverOf(w, voterId, 'risk', c.id, askedBy != null && askedBy === w.playerId);
+  const tilt = readinessFor(w, askedBy, c.id) - leverOf(w, voterId, 'risk', c.id, askedBy != null && askedBy === w.playerId);
   return monthsOfCash(w, c) < w.pack.params.roundRunwayTriggerMonths * (1 + tilt);
 }
 
 /**
- * How much more readily that voter follows somebody in what they ask of the company, as a part of what would do for anybody: less for who they do not think well of.
+ * How much more readily the others follow that person in what they ask of the company, as a part of what would do for anybody: less for who
+ * is hard to get on with. In place of what each of them thinks of the person, until they keep it in mind: 3C puts opinions here.
  */
-export function readinessFor(w: World, voterId: Id, askedBy: Id | null | undefined, companyId: Id): number {
-  return askedBy == null ? 0 : leansTowards(w, voterId, askedBy, 'vote', companyId);
+export function readinessFor(w: World, askedBy: Id | null | undefined, companyId: Id): number {
+  return askedBy == null ? 0 : leverOf(w, askedBy, 'warmth', companyId);
 }
 
 /** Whether a company would be bought for the player: they lead the buyer, have shares of it or have asked for it. */

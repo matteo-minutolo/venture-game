@@ -18,7 +18,6 @@ import { Games, GamesAfterEnd, Title } from './screens/Games';
 import { NewGame } from './screens/NewGame';
 import { NewsScreen } from './screens/NewsScreen';
 import { Overview } from './screens/Overview';
-import { People } from './screens/People';
 import { PersonPage } from './screens/PersonPage';
 import { Portfolio } from './screens/Portfolio';
 import { Rankings } from './screens/Rankings';
@@ -83,8 +82,6 @@ function CurrentScreen() {
       return <Character />;
     case 'career':
       return <Career />;
-    case 'people':
-      return <People />;
     case 'found':
       return <Found />;
     case 'news':

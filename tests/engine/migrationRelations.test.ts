@@ -11,7 +11,6 @@ import { lifeGoesOn } from '../../src/engine/lifeEvents';
 import { LIFE_EVENTS_FOR_OLD_GAMES, RELATIONS_FOR_OLD_GAMES } from '../../src/engine/migrations/relations';
 import { deserialize, problemsInSave, SAVE_VERSION, SaveError, serialize } from '../../src/engine/save';
 import { advanceDays } from '../../src/engine/tick';
-import { NOTE_KINDS } from '../../src/engine/types';
 import type { World } from '../../src/engine/types';
 import { addLife, NO_LIFE, smallWorld, withPlayer } from './helpers';
 import { characterMovesOf, fingerprintOf11, playOn } from './playOn';
@@ -64,17 +63,8 @@ describe(V11, () => {
   /** What the engine of version 11 makes of its own save, with a player who works, founds and studies: taken with 217d397, with no reload and with one every 97 days. */
   const EXPECTED = '8d2fa993bfa891126f2136d8fd0823f83dd51af8369e29f7202e715a8f8a1d49';
 
-  /** The save opened in a world where what the player does is kept in mind by nobody and moves nothing: all the rest is to be as it was. */
-  const openedQuiet = (text: string): World => {
-    const w = deserialize(text);
-    const { weights, moves } = w.pack.params.bonds;
-    for (const kind of NOTE_KINDS) weights[kind] = 0;
-    Object.assign(moves, { vote: 0, resign: 0 });
-    return w;
-  };
-
-  it.each([null, 97])('but for what others think of the player, goes on for 800 days as with its own engine, opened again every so many days: %s', (reloadEvery) => {
-    const { w, answers } = playOn({ deserialize: openedQuiet, serialize, advanceDays, applyCommand }, textOf(V11), 800, reloadEvery, withQuietLife, characterMovesOf);
+  it.each([null, 97])('goes on for 800 days as with its own engine, opened again every so many days: %s', (reloadEvery) => {
+    const { w, answers } = playOn({ deserialize, serialize, advanceDays, applyCommand }, textOf(V11), 800, reloadEvery, withQuietLife, characterMovesOf);
     expect(checkInvariants(w)).toEqual([]);
     expect(fingerprintOf11(w)).toBe(EXPECTED);
     expect(answers).toMatchObject({ 'leaveCourse ok': 1, 'startCourse ok': 1, 'answerJobOffer ok': 3, 'answerSetback ok': 1 });
@@ -130,8 +120,6 @@ describe('what a save may hold of a life', () => {
     ['time taken by a card there is not', (w) => (w.player!.lifeBusy[0]!.defId = 'boh'), 'lifeBusy'],
     ['a friend who teaches', (w) => (bond(w).teaches = 'finance'), 'teaches'],
     ['a mentor who teaches nothing there is', (w) => Object.assign(bond(w), { tie: 'mentor', teaches: 'magia' }), 'teaches'],
-    ['a friend who is a friend besides', (w) => (bond(w).friendSince = w.day), 'friendSince'],
-    ['a mentor who will be a friend tomorrow', (w) => Object.assign(bond(w), { tie: 'mentor', friendSince: w.day + 1 }), 'friendSince'],
     ['a note of a card that is no event', (w) => (bond(w).notes[0][4] = 'nuovaAmicizia'), '.notes.0'],
     ['a note of a card that is a number', (w) => (bond(w).notes[1][4] = 7), '.notes.1'],
   ])('refuses %s', (_, damage, named) => {

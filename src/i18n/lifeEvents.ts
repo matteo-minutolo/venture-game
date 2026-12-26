@@ -1,6 +1,6 @@
 /** The words of the life cards, with the names of who and what they are about. */
 import texts from '../datapacks/fittizio-it/lifeEventTexts.json';
-import type { LifeCardTexts, LifeTheme } from '../engine/lifeCatalogue';
+import type { LifeCardTexts } from '../engine/lifeCatalogue';
 import type { LifeEnd } from '../engine/lifeEvents';
 import type { NewsView } from '../engine/viewTypes';
 import { fmtMoney } from './format';
@@ -85,36 +85,3 @@ export function lifeNewsText(news: NewsView): string | null {
   const one = words.options[Number(option)];
   return (result === 'lent' ? one?.now : result === 'bad' ? one?.bad : one?.good) ?? null;
 }
-
-/** The card itself: what is around its words. */
-export const lifeCard = {
-  title: 'La tua vita',
-  themes: { friends: 'Amici', work: 'Lavoro', rivals: 'Rivali', teachers: 'Chi insegna e chi impara', home: 'Casa', money: 'Soldi', leisure: 'Tempo libero' } satisfies Record<LifeTheme, string>,
-  /** Under the name of who it is about. */
-  parent: { m: 'tuo padre', f: 'tua madre' },
-  about: 'Riguarda te',
-  options: 'Che cosa puoi fare',
-  /** For a card without words of its own. */
-  unknown: { title: 'Una scelta da fare', situation: 'Ti è successo qualcosa, e aspetta una tua risposta.', option: 'Scelta {n}' },
-  risk: { sure: 'Esito sicuro', likely: 'Buon esito probabile', open: 'Esito incerto', risky: 'Rischioso' },
-  riskHelp: 'È una stima: può andare diversamente.',
-  price: {
-    none: 'Non costa niente.',
-    spend: 'Spendi {sum}.',
-    lendOne: 'Presti {sum} per un mese.',
-    lend: 'Presti {sum} per {n} mesi.',
-    attentionOne: 'Ti prende {points} punti di attenzione per un mese.',
-    attention: 'Ti prende {points} punti di attenzione per {n} mesi.',
-  },
-  lendHelp: 'I soldi prestati potrebbero non tornare, o tornare solo in parte.',
-  noCash: 'Non hai abbastanza soldi.',
-  byTrait: 'Puoi farlo per il tuo carattere: {trait}.',
-  deadline: 'Rispondi entro il {date}, {left}.',
-  silence: 'Se non rispondi: «{option}».',
-  confirm: 'Fai così?',
-  confirmNote: 'Non si può tornare indietro.',
-  gone: 'Questa scelta non aspetta più una risposta.',
-  done: 'Hai scelto.',
-  after: 'Com’è andata',
-  chosen: { player: 'Hai scelto: «{option}».', silence: 'Non hai risposto: «{option}».' },
-};

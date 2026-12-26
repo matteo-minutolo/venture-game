@@ -425,13 +425,12 @@ function bondDamage(w: World, problems: string[]): void {
     }
     bonds.forEach((bond: unknown, i) => {
       const what = `bonds.${key}.${i}`;
-      const { to, since, tie, tieSince, teaches, friendSince, notes } = isRecord(bond) ? bond : {};
+      const { to, since, tie, tieSince, teaches, notes } = isRecord(bond) ? bond : {};
       if (!Number.isSafeInteger(to)) problems.push(`${what}.to: not a person`);
       if (!isPastDay(since, w.day)) problems.push(`${what}.since: not a day up to today`);
       if (tie === undefined ? tieSince !== undefined : !(TIES as readonly unknown[]).includes(tie) || !isPastDay(tieSince, w.day)) problems.push(`${what}.tie: not a tie with its day`);
       const isTaught = (tie === 'mentor' || tie === 'pupil') && (ABILITIES as readonly unknown[]).includes(teaches);
       if (teaches !== undefined && !isTaught) problems.push(`${what}.teaches: not an ability that one teaches the other`);
-      if (friendSince !== undefined && !((tie === 'mentor' || tie === 'pupil') && isPastDay(friendSince, w.day))) problems.push(`${what}.friendSince: not a day of who teaches or learns`);
       if (!Array.isArray(notes) || notes.length > MOST_NOTES) problems.push(`${what}.notes: not a list of as many as are kept`);
       else {
         notes.forEach((entry: unknown, n) => {

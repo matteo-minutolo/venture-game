@@ -6,7 +6,6 @@
  * reaches prices only through the accounts and the slow opinions that follow.
  */
 import { abilityFor, abilityOf } from './abilities';
-import { leansTowards } from './bonds';
 import { isYearStart, monthsBetween, quarterStart, ymd } from './calendar';
 import { chairCandidate, leaveSeat, noteTable, syncBoard, wouldSit } from './board';
 import { companiesOf, holdersOf, isFounder, issueShares } from './captable';
@@ -21,7 +20,6 @@ import { addNews, concernsPlayer } from './news';
 import { EXEC_AREAS, salaryFor } from './pay';
 import { age, createPerson, personName } from './people';
 import { giveAway, onPlayerGrant, reportPostLost } from './playerBooks';
-import { noteStaff } from './remembered';
 import { chance, drawDistinct, hash01, rand, randInt } from './rng';
 import { addRole, attentionCost, attentionOf, canTake, hasDirectors, removeRole, rolesOf } from './roles';
 import { isRaising } from './rounds';
@@ -355,7 +353,6 @@ export function hireExec(w: World, c: Company, area: ExecArea, personId: Id, gra
   addRole(w, { personId, companyId: c.id, kind: 'cLevel', area, sinceDay: w.day });
   leaveTalent(w, personId);
   noteDeed(w, personId, 'hired', c);
-  noteStaff(w, c, personId, 'hired');
   if (grant && !giveFromPool(w, c, personId)) maybeGrant(w, c, personId);
   tellHolders(w, c, 'execHired', personId, { area });
   return exec;
@@ -412,7 +409,6 @@ export function vacate(w: World, c: Company, area: ExecArea, how: LeaveHow, byIt
   removeRole(w, personId, c.id, 'cLevel', area);
   if (how === 'dismissed') bumpFame(w, personId, events.dismissedExec);
   else if (how === 'resigned' && inCrisis(w, c)) bumpFame(w, personId, events.resignedInCrisis);
-  if (how === 'dismissed') noteStaff(w, c, personId, 'dismissed');
   const isYours = byItself && exec.chosen === true && c.ceoId === w.playerId;
   tellHolders(w, c, 'execLeft', personId, { area, how, ...(isYours && { yours: 1 }) });
   if (personId === w.playerId && how !== 'died') {
@@ -627,7 +623,8 @@ function retiresNow(w: World, personId: Id, newYear: boolean): boolean {
  * character, and by that of who leads it, whose team stays with them or does not: with the loyal, and with who is easy to work with.
  */
 export function quitChanceM(w: World, c: Company, personId: Id, yearly: number): number {
-  const forLeader = personId === c.ceoId ? 0 : leverOf(w, c.ceoId, 'loyalty', c.id) + leansTowards(w, personId, c.ceoId, 'resign', c.id);
+  // `warmth` stands in for what people think of who leads them, until they keep it in mind: 3C takes it from here and gives it to opinions.
+  const forLeader = personId === c.ceoId ? 0 : leverOf(w, c.ceoId, 'loyalty', c.id) + leverOf(w, c.ceoId, 'warmth', c.id);
   const stays = leverOf(w, personId, 'loyalty', c.id) + forLeader;
   return (yearly / 12) * (1 - stays);
 }
@@ -643,11 +640,11 @@ function stepLeaving(w: World, c: Company): boolean {
   const newYear = isYearStart(w.day);
   // People run by the game decide for themselves when to go; the player does for their own posts.
   const decides = (personId: Id) => personId !== w.playerId;
-  const { bonds: { moves: { resign } }, traits: { levers: { loyalty, warmth } } } = w.pack.params;
+  const { loyalty, warmth } = w.pack.params.traits.levers;
   /** Drawn first: only of the few who might go is it asked what they are like. */
   const quits = (personId: Id, yearly: number) => {
     const u = rand(w);
-    return u < (yearly / 12) * (1 + 2 * loyalty + Math.max(warmth, resign)) && u < quitChanceM(w, c, personId, yearly);
+    return u < (yearly / 12) * (1 + 2 * loyalty + warmth) && u < quitChanceM(w, c, personId, yearly);
   };
   const tooOld = (personId: Id) => age(w, w.persons[personId]!) >= t.retireAge && retiresNow(w, personId, newYear);
   const alone = hiresAlone(w, c);

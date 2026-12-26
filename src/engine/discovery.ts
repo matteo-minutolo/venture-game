@@ -11,7 +11,7 @@ import type { Day, Id, World } from './types';
 interface Beside { id: Id; since: Day }
 
 /** Those with whom the player works or sits, and since when they have been there together: those at the top of each company where they have a post. */
-export function besidePlayer(w: World, me: Id): Beside[] {
+function besidePlayer(w: World, me: Id): Beside[] {
   return rolesOf(w, me).filter(({ kind }) => kind !== 'shareholder').flatMap(({ companyId, sinceDay }): Beside[] => {
     const c = w.companies[companyId];
     if (c === undefined) return [];

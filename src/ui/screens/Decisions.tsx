@@ -7,7 +7,6 @@ import { fill, it } from '../../i18n/it';
 import { Agenda, boardItems, canOrder } from '../components/Agenda';
 import { CompanyMark, MarkedLink } from '../components/CompanyMark';
 import { DividendVotes } from '../components/DividendVotes';
-import { LifeCards } from '../components/LifeCard';
 import { Link } from '../components/Link';
 import { Acquirer } from '../components/MotionCard';
 import { OpenMotions } from '../components/OpenMotions';
@@ -185,7 +184,7 @@ function chairedAgendas(board: MotionView[]): [Id, MotionView[]][] {
 const THRESHOLDS = Object.entries(t.thresholds).map(([value, label]) => ({ value, label }));
 
 /** When time stops by itself. */
-function PauseSettings({ on, threshold, onOffers, onLife }: { on: boolean; threshold: number; onOffers: boolean; onLife: boolean }) {
+function PauseSettings({ on, threshold, onOffers }: { on: boolean; threshold: number; onOffers: boolean }) {
   const run = useStore((s) => s.run);
   return (
     <div className="pause-settings">
@@ -219,15 +218,6 @@ function PauseSettings({ on, threshold, onOffers, onLife }: { on: boolean; thres
         />
         {t.pauseOnOffers}
       </label>
-      <label className="check">
-        <input
-          type="checkbox"
-          checked={onLife}
-          onChange={(e) => void run({ c: 'setLifePause', on: e.target.checked })}
-          onClick={(e) => e.detail > 0 && e.currentTarget.blur()}
-        />
-        {t.pauseOnLife}
-      </label>
     </div>
   );
 }
@@ -238,7 +228,7 @@ export function Decisions() {
   if (answer === null) {
     return <section className="screen page">{failed && <p className="empty">{it.common.failed}</p>}</section>;
   }
-  const { open, board, asked, agenda, rounds, setbacks, challenges, life, autoPauseOnDecision, pauseThreshold, pauseOnOffers, pauseOnLife } = answer.value;
+  const { open, board, asked, agenda, rounds, setbacks, challenges, autoPauseOnDecision, pauseThreshold, pauseOnOffers } = answer.value;
   const recent = grouped(answer.value.recent);
   // A dividend the board has not met about yet cannot be voted: it is not among those voted together.
   const votable = [...board, ...open].filter((m) => !m.waitsForMeeting);
@@ -249,10 +239,9 @@ export function Decisions() {
           <h1>{t.title}</h1>
           <p className="quiet">{t.lead}</p>
         </div>
-        <PauseSettings on={autoPauseOnDecision} threshold={pauseThreshold} onOffers={pauseOnOffers} onLife={pauseOnLife} />
+        <PauseSettings on={autoPauseOnDecision} threshold={pauseThreshold} onOffers={pauseOnOffers} />
       </header>
-      {/* First what nobody else can answer, and that does not wait long: their life, then what happens in their companies. */}
-      <LifeCards cards={life} />
+      {/* First, for nobody else answers them, and they do not wait long. */}
       <Setbacks cards={setbacks}>{challenges.length > 0 && <Challenges challenges={challenges} />}</Setbacks>
       {rounds.length > 0 && <OpenRounds rounds={rounds} />}
       <DividendVotes motions={votable} />

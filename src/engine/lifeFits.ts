@@ -3,7 +3,7 @@
  * asked of the world as it is. Nothing is drawn or changed here (see lifeEvents.ts). What the player could not know decides nothing, for a card
  * that comes would tell it: how good and how rich somebody is are what the player can see of it.
  */
-import { isFamilyFriend, seenOpinion, tieWith } from './bonds';
+import { isFamilyFriend, opinionOf, tieWith } from './bonds';
 import { yearsBetween } from './calendar';
 import { companiesOf, holdersOf } from './captable';
 import { fameOf, fameStars } from './fame';
@@ -35,8 +35,8 @@ function isFit(w: World, id: Id): boolean {
   return person !== undefined && person.deathDay === null && id !== w.playerId && age(w, person) >= ADULT_AGE && !(w.identities?.personIds.includes(id) ?? false);
 }
 
-/** What they think of the player, as far as the player may know it: a card that comes must not tell a trait they have not discovered (R178). */
-export const thinksOf = (w: World, id: Id): number => seenOpinion(w, id)?.value ?? 0;
+/** What they think of the player, for all that is asked here. */
+export const thinksOf = (w: World, id: Id): number => opinionOf(w, id, w.playerId!);
 const tieOf = (w: World, id: Id): Tie | null => tieWith(w, id)?.tie ?? null;
 const hasTie = (w: World, tie: Tie): boolean => Object.keys(w.bonds).some((id) => tieOf(w, Number(id)) === tie);
 const parentsOf = (w: World): Id[] => w.persons[w.playerId!]!.kin?.parents ?? [];

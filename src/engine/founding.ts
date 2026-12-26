@@ -27,7 +27,6 @@ import { EXEC_AREAS } from './pay';
 import { cancelPendingOn } from './pending';
 import { giveAway, onPlayerPurchase } from './playerBooks';
 import { proposalBlock } from './proposals';
-import { noteRescue } from './remembered';
 import { hash01 } from './rng';
 import { hasOpenRound, isRoundOpen, openRoundPrice, withdrawNeedless } from './rounds';
 import { attentionOf, focusOf, rolesOf, weighsOn } from './roles';
@@ -446,7 +445,6 @@ function addMoney(w: World, playerId: Id, c: Company, amount: Cents): CommandRes
   transfer(w, playerId, c.id, paid, 'investment');
   onPlayerPurchase(w, playerId, c.id, paid);
   putIn(w, c.id, playerId, paid);
-  noteRescue(w, c, paid);
   issueShares(w, c.id, playerId, shares);
   withdrawNeedless(w, c);
   syncBoard(w, c);

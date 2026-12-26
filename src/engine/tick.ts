@@ -28,10 +28,9 @@ import { cancelPendingOn } from './pending';
 import { settleDeath, stepPeopleYear, stepSpendingYear } from './people';
 import { stepPlayerDay, stepPlayerMonth } from './player';
 import { tidyWork } from './commands';
-import { closeBondsOf, stepTies } from './bonds';
+import { closeBondsOf } from './bonds';
 import { closeJobsOf, stepJobsDay, stepJobsMonth, succession } from './jobs';
 import { stepDiscovery } from './discovery';
-import { noteChange } from './remembered';
 import { closeStudyOf, stepStudyDay } from './study';
 import { closeLifeOf, stepLifeDay } from './lifeEvents';
 import { closeSetbacksOf, stepSetbacksDay, stepSetbacksMonth } from './setbacks';
@@ -98,11 +97,9 @@ function applyMotion(w: World, m: Motion, later: Motion[]): boolean {
         const named = m.payload.successorId ?? null;
         const comes = named !== null && named !== company.ceoId
           && (named === w.playerId ? isInGame(w) : wouldLead(w, company, named));
-        noteChange(w, m, company, company.ceoId, 'goes');
         // With nobody named, the player may be asked first: until they answer, whoever leads the company stays.
         if (named === null && succession(w, company, 'dismissed')) break;
         appointCeo(w, company, comes ? named : null, 'dismissed', comes ? null : named);
-        if (comes) noteChange(w, m, company, named, 'comes');
       }
       break;
     case 'liquidation':
@@ -154,13 +151,11 @@ function applyMotion(w: World, m: Motion, later: Motion[]): boolean {
       if (isBoardVoting(w, company)) hold(company, m);
       // The seat may have gone meanwhile, or the person can no longer take it.
       else if (!seatIndependent(w, company, m.payload.personId!)) voidMotion(w, m, 'candidateGone');
-      else noteChange(w, m, company, m.payload.personId!, 'comes');
       break;
     case 'revokeIndependent':
       if (isBoardVoting(w, company)) hold(company, m);
       // Whoever has left the board since was removed by nobody.
       else if (!removeIndependent(w, company, m.payload.personId!)) voidMotion(w, m, 'candidateGone');
-      else noteChange(w, m, company, m.payload.personId!, 'goes');
       break;
   }
   return false;
@@ -371,7 +366,6 @@ export function advanceDay(w: World): void {
   // After the month: a course weighs on as many as it lasts.
   stepStudyDay(w);
   stepDiscovery(w);
-  if (isMonthStart(w.day)) stepTies(w);
   stepLifeDay(w);
   thawBoards(w, voting);
   tidyWork(w);

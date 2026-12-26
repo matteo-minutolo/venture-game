@@ -14,7 +14,6 @@ import { addNews, concernsPlayer } from './news';
 import { cancelPendingOn } from './pending';
 import { createPerson } from './people';
 import { onPlayerProceeds } from './playerBooks';
-import { noteFailure } from './remembered';
 import { chance, pick, randInt, randNormal } from './rng';
 import { addRole, clearCompanyRoles, rolesOf } from './roles';
 import { tellOfferLost } from './purchases';
@@ -377,7 +376,6 @@ export function endCompany(
   if (fate === 'bankrupt') {
     onBankruptcy(w, company);
     markFailure(w, company);
-    noteFailure(w, company);
   }
   closeJobsOf(w, { companyId, fate });
   closeSetbacksOf(w, { companyId });

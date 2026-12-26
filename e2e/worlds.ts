@@ -10,10 +10,8 @@ import {
 import { dayFromIso } from '../src/engine/calendar';
 import { ABILITIES, COURSES } from '../src/engine/types';
 import { EXEC_AREAS } from '../src/engine/pay';
-import { note, setTie } from '../src/engine/bonds';
-import { meet } from '../src/engine/careers';
 import { discover } from '../src/engine/traits';
-import { addWorkNews, newWorkId } from '../src/engine/workIds';
+import { newWorkId } from '../src/engine/workIds';
 import { onPlayerPurchase } from '../src/engine/playerBooks';
 import { appointCeo, vacate } from '../src/engine/team';
 import type { Company, Id, MotionKind, World } from '../src/engine';
@@ -145,38 +143,6 @@ const highPrice = (w: World, player: Id, c: Company) =>
 
 function knowing(w: World): World {
   for (const id of Object.keys(w.persons)) discover(w, Number(id), 2);
-  return w;
-}
-
-/** Whoever leads a company, with friends, a rival, a mentor and a pupil, and that card to answer. */
-function withLife(defId: string, about: 'friend' | 'rival' | null): World {
-  const { w, player, c } = leading();
-  w.persons[player]!.traits = ['generoso', 'schietto'];
-  const me = w.player!;
-  const [friend, rival, mentor, pupil, other, ...more] = w.companyIds.map((id) => w.companies[id]!.ceoId)
-    .filter((id): id is Id => id !== null && id !== player && w.persons[id]?.deathDay === null).filter((id, i, all) => all.indexOf(id) === i) as [Id, Id, Id, Id, Id, ...Id[]];
-  for (const id of [other, ...more.slice(0, 40)]) meet(w, id);
-  note(w, friend, player, 'savedCompany', c.id);
-  note(w, friend, player, 'timeTogether');
-  note(w, rival, player, 'pushedOut', c.id);
-  note(w, rival, player, 'votedAgainst', c.id);
-  note(w, mentor, player, 'fairDeal', c.id);
-  note(w, pupil, player, 'hired', c.id);
-  note(w, other, player, 'hardDeal', c.id);
-  setTie(w, friend, 'friend', 'card');
-  setTie(w, rival, 'rival', 'card');
-  setTie(w, mentor, 'mentor', 'card', 'finance');
-  setTie(w, pupil, 'pupil', 'card', 'lead');
-  const card = (defId: string, personId: Id | null, days: number) => {
-    const id = newWorkId(w);
-    me.lifeCards[id] = { id, defId, personId, companyId: null, openedDay: w.day, deadlineDay: w.day + days, cash: 80_000_00 };
-  };
-  card(defId, about === null ? null : about === 'friend' ? friend : rival, 14);
-  addWorkNews(w, { kind: 'lifeSettled', companyId: null, personId: mentor, data: { def: 'maestroInOspedale', option: 1, result: 'good', by: 'player' } }, true);
-  addWorkNews(w, { kind: 'lifeSettled', companyId: null, personId: null, data: { def: 'solaAndata', option: 0, result: 'bad', by: 'silence' } }, true);
-  const loan = newWorkId(w);
-  me.lifeLoans[loan] = { id: loan, defId: 'prestitoAmico', option: 1, personId: friend, companyId: null, sum: 3_200_00, openedDay: w.day, endDay: w.day + 300 };
-  me.lifeBusy = [{ points: 5, until: w.day + 25, defId: null, personId: friend }];
   return w;
 }
 
@@ -511,18 +477,6 @@ export const WORLDS: Record<string, () => World> = {
     const id = newWorkId(w);
     w.setbacks[id] = { id, companyId: c.id, def: def.id, openedDay: w.day, deadlineDay: w.day + w.pack.params.setbacks.days };
     return w;
-  },
-
-  /** With a life of their own: friends, a rival, a mentor and a pupil; something that waits for a choice, two that have ended, and money lent. */
-  life() {
-    return withLife('prestitoAmico', 'friend');
-  },
-  /** The same with something about nobody else, and with something about who cannot stand them. */
-  lifeAlone() {
-    return withLife('compagniDiScuola', null);
-  },
-  lifeRival() {
-    return withLife('luttoDelRivale', 'rival');
   },
 
   /** Without a post, and offered to look after the finance of a company where nobody does. */

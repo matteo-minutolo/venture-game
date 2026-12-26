@@ -1,9 +1,7 @@
 /** The working life of the player: their posts, what they can do, how famous they are, and how it all went. */
 import type { CareerView, ResignView, RulesView } from '../../engine/viewTypes';
-import { fmtDate, fmtExactMoney, fmtNumber, fmtPay, fmtPctWithArticle, fmtStars } from '../../i18n/format';
+import { fmtDate, fmtNumber, fmtPay, fmtPctWithArticle, fmtStars } from '../../i18n/format';
 import { fill, it } from '../../i18n/it';
-import { lifeCardText } from '../../i18n/lifeEvents';
-import { busy as busyWords, owes } from '../../i18n/relations';
 import { Abilities } from '../components/Abilities';
 import { Applications, JobSearch } from '../components/Applications';
 import { CareerHistory } from '../components/CareerHistory';
@@ -32,7 +30,7 @@ type Post = CareerView['posts'][number];
 const isOperative = ({ kind }: Post) => kind === 'ceo' || kind === 'cLevel';
 
 /** How much of what a person can follow is taken: each post its own piece, and the limit marked once it is passed. */
-function Attention({ posts, study, busy, attention, attentionLimit, focus }: CareerView) {
+function Attention({ posts, study, attention, attentionLimit, focus }: CareerView) {
   const isOver = attention > attentionLimit;
   const whole = Math.max(attention, attentionLimit, 1);
   return (
@@ -52,20 +50,8 @@ function Attention({ posts, study, busy, attention, attentionLimit, focus }: Car
             style={{ width: `${(post.attention / whole) * 100}%` }}
           />
         ))}
-        {busy.map(({ points, defId, untilIso }, i) => (
-          <i key={`${defId} ${untilIso} ${i}`} className={isOver ? 'living over' : 'living'} style={{ width: `${(points / whole) * 100}%` }} />
-        ))}
         {isOver && <b style={{ left: `${(attentionLimit / whole) * 100}%` }} />}
       </div>
-      {busy.length > 0 && (
-        <ul className="career-busy" data-testid="career-busy">
-          {busy.map(({ points, untilIso, defId, person }, i) => {
-            const title = defId === null ? null : lifeCardText(defId, { person, company: null })?.title ?? null;
-            const words = { points: fmtNumber(points), date: fmtDate(untilIso), title: title ?? '', name: person === null ? '' : `${person.firstName} ${person.lastName}` };
-            return <li key={i} className="num">{fill(title !== null ? busyWords.card : person !== null ? busyWords.person : busyWords.plain, words)}</li>;
-          })}
-        </ul>
-      )}
       {/* Without any post there is nothing to follow well. */}
       {attention > 0 && (
         <p className={isOver ? 'loss' : 'quiet'}>
@@ -122,27 +108,6 @@ function resignation(post: Post, resign: ResignView, posts: Post[]): Proposal {
     refusals: { noPost: gone, notFound: gone },
     done: fill(done, words),
   };
-}
-
-/** Money lent, with whom to. */
-function Loans({ loans }: Pick<CareerView, 'loans'>) {
-  if (loans.length === 0) return null;
-  return (
-    <Panel title={owes.title} testId="career-loans">
-      <ul className="career-loans">
-        {loans.map(({ person, sum, endIso, defId, option }, i) => {
-          const until = fill(owes.sum, { sum: fmtExactMoney(sum), date: fmtDate(endIso) });
-          return (
-            <li key={`${defId} ${option} ${endIso} ${i}`}>
-              {person === null ? <span>{lifeCardText(defId, { person: null, company: null })?.title ?? owes.somebody}</span> : <FacedLink id={person.id} name={`${person.firstName} ${person.lastName}`} />}
-              <span className="num">{until}</span>
-            </li>
-          );
-        })}
-      </ul>
-      <p className="quiet">{owes.help}</p>
-    </Panel>
-  );
 }
 
 function Posts({ career, onDone }: { career: CareerView; onDone(done: string): void }) {
@@ -220,7 +185,6 @@ export function Career() {
           </div>
           <div>
             <Posts career={career} onDone={setDone} />
-            <Loans loans={career.loans} />
             <Applications applications={career.applications} onDone={setDone} />
             <PastRoles roles={career.pastPosts} testId="career-past" />
           </div>

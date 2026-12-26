@@ -5,7 +5,12 @@
 
 /** A copy of `src/datapacks/fittizio-it/family.json` as it was when this step was released, but for `reach`: in a game begun before, only the family of the player follows these rules. */
 export const FAMILIES_FOR_OLD_GAMES = {
-  dynasty: { reach: 'player', living: 40, distantYears: 30, cardsAYear: 2, mourningDays: 30, noticesAYear: 6 },
+  dynasty: {
+    reach: 'player', living: 40, distantYears: 30, cardsAYear: 2, mourningDays: 30, noticesAYear: 6,
+    relatives: {
+      marryY: [[18, 0], [22, 0.05], [27, 0.13], [38, 0.06], [50, 0.015], [65, 0]], childY: [[18, 0.25], [30, 0.25], [38, 0.1], [45, 0]], most: 3, partY: 0.006, sameSex: 0.05, yearsApart: [-6, 8],
+    },
+  },
   marriage: {
     offers: 3,
     known: 1,

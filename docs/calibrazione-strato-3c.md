@@ -8,7 +8,7 @@ I numeri stanno in `src/datapacks/fittizio-it/relations.json` (quanto pesano le 
 - **Farsi amici non rende.** Chi corteggia tutti, chi presta a tutti e chi risponde agli eventi solo per guadagnarci non arriva più avanti di chi vive normalmente.
 - **I rivali vengono dalle scelte, non dal caso.**
 - **Gli eventi sono circa 3,4 all'anno, a ogni età**, e in quarant'anni quasi non si ripetono.
-- **Prova finale:** [DA COMPLETARE].
+- **Prova finale: 187 prove su 200**, su mondi mai guardati prima (1131 – 1160). Tutte le 13 prove sui rapporti passano. Quattro delle tredici mancate sono fuori di più del 20%: tre mancavano già nella prova finale di «Il tuo personaggio», la quarta è un mondo su dieci. Sono spiegate in «Che cosa resta fuori dai limiti».
 
 ## Che cosa abbiamo cambiato
 
@@ -60,10 +60,10 @@ Sedici vite di dieci anni: dieci di chi lavora e investe, sei di chi guida tre a
 
 | Che cosa | Misurato | Obiettivo |
 |---|---|---|
-| Eventi all'anno, cominciando a 23, 30, 40, 50, 60 o 70 anni | da 3,1 a 3,5 | da 3 a 4 |
-| Eventi all'anno in quarant'anni | 3,4 | da 3 a 4 |
-| Già visti nei dieci anni prima, in quarant'anni | nessuno, in 3 vite | al massimo uno su sei |
-| Il silenzio più lungo | 5 mesi | |
+| Eventi all'anno, cominciando a 23, 30, 40, 50, 60 o 70 anni | da 3,1 a 3,8 | da 3 a 4 |
+| Eventi all'anno in quarant'anni | da 3,3 a 3,5 | da 3 a 4 |
+| Già visti nei dieci anni prima, in quarant'anni | nessuno, in 6 vite | al massimo uno su sei |
+| Il silenzio più lungo | 6 mesi | |
 | Quanto chiede un regalo o una spesa, sui soldi che hai | 0,2% nel caso di mezzo; mai più del 5% | |
 
 Prima dei 24 eventi nuovi, in quarant'anni circa un evento su tre era già stato visto.
@@ -72,20 +72,25 @@ Prima dei 24 eventi nuovi, in quarant'anni circa un evento su tre era già stato
 
 ## Trucchi provati
 
-Mondi 1 – 10, a parità di mondo. 1 vuol dire quanto chi vive normalmente; il limite è 1,2, più lo scarto dovuto al caso. Con così pochi mondi una differenza piccola non si vede.
+Dieci mondi, a parità di mondo. 1 vuol dire quanto chi vive normalmente. Il limite è 1,2, più due volte lo scarto dovuto al caso: con così pochi mondi una differenza piccola non si vede.
 
-| Chi | Che cosa fa | Com'è andata |
-|---|---|---|
-| Chi corteggia tutti | due gentilezze al mese per dieci anni | 1,09 ± 0,21 |
-| La famiglia famosa | lo stesso, partendo da ricco e famoso | 0,90 ± 0,11 |
-| Chi presta a tutti | dice sempre di sì | 1,18 ± 0,21 |
-| Chi risponde per la fama | sceglie sempre quello che rende famosi | 1,07 ± 0,08 |
-| Chi risponde per imparare | sceglie sempre quello che insegna | 1,01 ± 0,04 |
-| Da un maestro all'altro | cerca sempre chi ne sa di più | 1,03 ± 0,18 |
-| L'eremita | non risponde e non vede nessuno (20 mondi) | 1,14 ± 0,08: un po' più avanti, entro lo scarto ammesso |
-| Il consiglio di amici | chiede la paga più alta | la ottiene 46 volte su 100, da sconosciuti 42 |
-| Lo spietato | manda via tutti e offre spiccioli | si può fare, e lo odiano. Con i soldi non ci perde |
-| Chi litiga per fare pace | offende e si scusa | nessuno pensa mai meglio di lui |
+| Chi | Che cosa fa | Mondi 1 – 10 | Prova finale |
+|---|---|---|---|
+| Chi corteggia tutti | due gentilezze al mese per dieci anni | 1,09 ± 0,21 | 1,25 ± 0,24 |
+| La famiglia famosa | lo stesso, partendo da ricco e famoso | 0,90 ± 0,11 | 1,02 ± 0,13 |
+| Chi presta a tutti | dice sempre di sì | 1,18 ± 0,21 | 1,31 ± 0,29 |
+| Chi risponde per la fama | sceglie sempre quello che rende famosi | 1,07 ± 0,08 | 1,07 ± 0,11 |
+| Chi risponde per imparare | sceglie sempre quello che insegna | 1,01 ± 0,04 | 1,19 ± 0,11 |
+| Da un maestro all'altro | cerca sempre chi ne sa di più | 1,03 ± 0,18 | 1,06 ± 0,19 |
+| L'eremita | non risponde e non vede nessuno (20 mondi) | 1,14 ± 0,08 | 0,96 ± 0,10 |
+| Chi si fa amici per comprare | compra dagli amici e rivende subito, contro chi compra da sconosciuti | 0,56 ± 0,20 | 0,78 ± 0,15 |
+| Chi corteggia la gente dei rivali | se la fa amica prima di assumerla | 0,93 ± 0,05 | 0,99 |
+| Il consiglio di amici | chiede la paga più alta | la ottiene 46 volte su 100, da sconosciuti 42 | 35, da sconosciuti 32 |
+| Lo spietato | manda via tutti e offre spiccioli | 0,97 ± 0,34 | 0,96 ± 0,18 |
+| Chi litiga per fare pace | offende e si scusa | nessuno pensa mai meglio di lui | lo stesso |
+
+- **Chi corteggia tutti e chi presta a tutti nella prova finale hanno una media sopra 1,2.** Passano perché lo scarto dovuto al caso è grande: nel mondo di mezzo hanno 0,86 e 1,03 volte quello di chi vive normalmente.
+- **Lo spietato si può fare**, e lo odiano. Con i soldi non ci perde e non ci guadagna.
 
 ## Quanto pesa e quanto rallenta
 
@@ -94,7 +99,45 @@ Mondi 1 – 10, a parità di mondo. 1 vuol dire quanto chi vive normalmente; il 
 
 ## Che cosa resta fuori dai limiti
 
-[DA COMPLETARE]
+Sono i controlli mancati nella prova finale. «Prima» è la prova finale di «Il tuo personaggio», su altri mondi.
+
+### Di più del 20%
+
+| Controllo | Ora | Prima | Limite | Scarto |
+|---|---|---|---|---|
+| Fondare per un giorno, poi un posto ben pagato: il caso migliore dopo cinque anni | 6,4 volte | 14,3 | 3 | 114% |
+| Comprare tutte le aziende nuove: guadagno medio dopo dieci anni, nel mondo peggiore | 1,60 volte | 1,37 | sotto 1 | 60% |
+| Provare tanti settori e tenere l'idea migliore: quanto è migliore quella tenuta | 0,064 | 0,071 | 0,05 | 27% |
+| Chi spolpa un'azienda e se ne va: quanta fama guadagna, nel mondo peggiore | +0,061 | nessuna | +0,05 | 22% |
+
+- **I primi tre c'erano già**, e il primo e il terzo erano più lontani dal limite.
+- **Il secondo misura mondi senza giocatore**, dove i rapporti non contano. Nei mondi 1 – 30 dà lo stesso numero di prima di questa consegna.
+- **Il quarto è un mondo su dieci: negli altri nove la fama la perde.** Lo abbiamo rigiocato su altri 24 mondi, accanto al gioco pubblicato:
+
+| 24 mondi | Gioco pubblicato | Con i rapporti |
+|---|---|---|
+| Fama persa, in media | 0,21 | 0,23 |
+| Mondi in cui la fama sale | 0 | 2 |
+| Il caso migliore | −0,015 | +0,058 |
+
+In media non è cambiato niente: la differenza è 0,01, con uno scarto dovuto al caso di 0,04. È probabile che sia fortuna. Non possiamo escludere che ora capiti un po' più spesso.
+
+### Di meno del 20%
+
+| Controllo | Ora | Prima | Limite | Scarto |
+|---|---|---|---|---|
+| Fondare e guidare finché ci sono soldi, poi un posto ben pagato: il caso migliore dopo cinque anni | 3,47 volte | 1,42 | 3 | 16% |
+| Corsi, uno dopo l'altro per dieci anni | +0,28 stelle | +0,28 | +0,25 | 10% |
+| Comprare e vendere dal consiglio di un'azienda in borsa: quante volte la prova c'è riuscita | 82 | 113 | almeno 90 | 9% |
+| In un mondo vecchio, tenere sempre le più grandi fra le giovani in borsa: il caso migliore dopo due anni | 1,60 volte | 1,45 | 1,5 | 6% |
+| Investire a caso nelle aziende nuove, valore di mezzo | 1,04 volte | 0,87 | sotto 1 | 4% |
+| Comprare tutto per decenni: quanto rende all'anno, nel mondo migliore | 12,5% | 10,0% | 12% | 4% |
+| Peso di un salvataggio in 200 anni | 30,7 MB | 30,7 MB | 30 MB | 2% |
+| Quanto sono rari i migliori: uno ogni quante persone può arrivare in cima, e uno ogni quante c'è già | 152 e 1.016 | 142 e 869 | 150 e 1.000 | 2% |
+| Giovani con molta strada davanti | 19,8% | 22,2% | almeno 20% | 1% |
+| Aziende giovani con la squadra al completo | 90,1% | 87,7% | 90% | meno dell'1% |
+
+**Studiare da vicino un'azienda rende di nuovo più che guardarla da fuori.** Nei mondi 1 – 30 la prova mancava di molto; nella prova finale passa.
 
 ## Misure date prima e non più valide
 

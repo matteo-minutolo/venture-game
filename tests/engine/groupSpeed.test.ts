@@ -119,7 +119,7 @@ describe('a group where all have a part of all', () => {
 describe('the cash of holdings', () => {
   it('is apart while a game is played, and with that of the others in a save', () => {
     const w = withPlayer('large'), me = w.playerId!;
-    const [top, under] = layGroup(w, me, [], { levels: 2, cash: 5_000_00 });
+    const [top, under] = layGroup(w, me, [[], []], { cash: 5_000_00 });
     expect(w.cash[top!]).toBeUndefined();
     expect([balance(w, top!), balance(w, under!), totalCash(w)]).toEqual([5_000_00, 5_000_00, 0]);
     const text = serialize(w), raw = JSON.parse(text) as Record<string, Record<string, number>>;
@@ -133,7 +133,7 @@ describe('the cash of holdings', () => {
 
   it('leaves nothing behind once there is no holding, and is refused among that of the others', () => {
     const w = withPlayer('large'), me = w.playerId!;
-    const [id] = layGroup(w, me, [], { levels: 1, cash: 5_000_00 });
+    const [id] = layGroup(w, me, [[]], { cash: 5_000_00 });
     endCompany(w, id!, 'liquidated');
     expect(w).not.toHaveProperty('holdingCash');
     expect(checkInvariants(w)).toEqual([]);

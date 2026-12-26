@@ -2,13 +2,14 @@
 import { describe, expect, it } from 'vitest';
 import { rawFittizioIt } from '../../src/datapacks/fittizio-it';
 import { blocOf, voiceOf } from '../../src/engine/blocs';
+import { addMonths, dayFromIso } from '../../src/engine/calendar';
 import { controllerOf, syncBoard } from '../../src/engine/board';
 import { companiesOf, holdersOf, isFounder, issueShares, transferShares } from '../../src/engine/captable';
 import { loadDataPack } from '../../src/engine/datapack';
-import { foundGroups, layGroup, stepGroupsYear } from '../../src/engine/groups';
+import { foundGroups, layGroup, stepGroupsMonth } from '../../src/engine/groups';
 import { isHolding, levelsUnder, topHoldings } from '../../src/engine/holdings';
 import { checkInvariants } from '../../src/engine/invariants';
-import { transfer } from '../../src/engine/ledger';
+import { balance, transfer } from '../../src/engine/ledger';
 import { executeAcquisition, stepAcquisitionsMonth } from '../../src/engine/mna';
 import { stepHoldingsQuarter } from '../../src/engine/partners';
 import { addPlayer } from '../../src/engine/player';
@@ -37,6 +38,8 @@ const hands = (w: World) => w.companyIds.map((id) => {
   const c = w.companies[id]!;
   return [c.name, c.ceoId, controllerOf(blocOf(w, c), c.sharesOutstanding), blocOf(w, c), c.board];
 });
+/** What a year brings, all at once. */
+const stepAll = (w: World) => stepGroupsMonth(w, () => true);
 const sound = (w: World) => {
   expect(checkInvariants(w)).toEqual([]);
   expect(serialize(deserialize(serialize(w)))).toBe(serialize(w));
@@ -45,7 +48,7 @@ const sound = (w: World) => {
 describe('on the first day', () => {
   it('the same companies are in the same hands, with the same boards, and nothing was drawn for it', () => {
     for (const seed of [3, 4]) {
-      const [w, plain] = [born(seed, 0.4), born(seed, 0.4, 'player')];
+      const [w, plain] = [born(seed, 0.4, 'world', { chance: 1 }), born(seed, 0.4, 'player')];
       expect(plain.holdingIds).toEqual([]);
       expect(w.holdingIds.length).toBeGreaterThan(2);
       expect(hands(w)).toEqual(hands(plain));
@@ -62,7 +65,7 @@ describe('on the first day', () => {
   it('they are few, one for each family, under who has a large company, named after them and led by them', () => {
     const w = born(3, 0.4, 'world', { chance: 1 });
     const { most } = w.pack.params.holding.groups;
-    expect(w.holdingIds.length).toBeLessThanOrEqual(Math.ceil(0.4 * most));
+    expect(w.holdingIds.length).toBeLessThanOrEqual(most);
     const families = topHoldings(w).map(({ ceoId }) => w.persons[ceoId]!.familyId);
     expect(new Set(families).size).toBe(families.length);
     const names = w.holdingIds.map((id) => w.companies[id]!.name);
@@ -100,7 +103,7 @@ describe('on the first day', () => {
     const w = born(5, 0.1, 'player', { chance: 1, found: 1 });
     const before = serialize(w);
     foundGroups(w);
-    stepGroupsYear(w);
+    stepAll(w);
     expect(serialize(w)).toBe(before);
     advanceDays(w, 800);
     expect(w.holdingIds).toEqual([]);
@@ -133,26 +136,26 @@ const lay = (w: World, owner: Id, ...levels: Id[][]) => layGroup(w, owner, level
 describe('in the years after', () => {
   it('whoever has come to have a large company founds one, by the road of the player, and pays for it', () => {
     const { w, owner, works } = estate(['software', 'moda'], { found: 1 });
-    const cash = w.cash[owner]!;
-    stepGroupsYear(w);
+    const cash = balance(w, owner);
+    stepAll(w);
     expect(w.holdingIds).toHaveLength(1);
     const h = w.companies[w.holdingIds[0]!]!;
     expect([h.ceoId, h.shares[owner] === h.sharesOutstanding, companiesOf(w, h.id)]).toEqual([owner, true, works]);
-    expect(cash - w.cash[owner]!).toBe(w.pack.params.holding.foundingCost + w.cash[h.id]!);
+    expect(cash - balance(w, owner)).toBe(w.pack.params.holding.foundingCost + balance(w, h.id));
     // It is no news of the player's.
     expect(w.news.filter(({ kind, concernsPlayer }) => kind === 'holdingFounded' && !concernsPlayer)).toHaveLength(1);
     // One for each family, and no more than there may be.
-    stepGroupsYear(w);
+    stepAll(w);
     expect(w.holdingIds).toHaveLength(1);
     sound(w);
     const full = estate(['software', 'moda'], { found: 1, most: 0 });
-    stepGroupsYear(full.w);
+    stepAll(full.w);
     expect(full.w.holdingIds).toEqual([]);
   });
 
   it('with a second level for those of one sector, now and then', () => {
     const { w, owner, works } = estate(['software', 'moda', 'moda'], { found: 1, second: 1 });
-    stepGroupsYear(w);
+    stepAll(w);
     expect(w.holdingIds).toHaveLength(2);
     const top = topHoldings(w)[0]!;
     expect([levelsUnder(w, top.id), voiceOf(w, top.id)]).toEqual([2, owner]);
@@ -162,6 +165,23 @@ describe('in the years after', () => {
     sound(w);
   });
 
+  it('each has one turn a year, in a month that is another the year after', () => {
+    const { w } = estate(['software', 'moda'], { found: 1, end: 1 });
+    w.day = dayFromIso('2031-01-01');
+    // Founded in the month of the owner; ended in that of the holding, and founded again.
+    const born: number[] = [], ended: number[] = [];
+    for (let month = 0; month < 36; month++) {
+      const [before] = w.holdingIds;
+      stepGroupsMonth(w);
+      const [after] = w.holdingIds;
+      if (before !== undefined && before !== after) ended.push(month);
+      if (after !== undefined && before !== after) born.push(month);
+      w.day = addMonths(w.day, 1);
+    }
+    expect([born.length, ended.length]).toEqual([3, 3]);
+    expect(born.every((month, i) => i === 0 || (month - born[i - 1]!) % 12 !== 0)).toBe(true);
+  });
+
   it('nobody of the player\'s does, nor the player', () => {
     const { w, works } = estate(['software', 'moda'], { found: 1 });
     for (const id of works) for (const { holderId, shares } of holdersOf(w, id)) transferShares(w, id, holderId, w.playerId!, shares);
@@ -169,7 +189,7 @@ describe('in the years after', () => {
     const mine = lay(w, w.playerId!, works)[0]!;
     Object.assign(w.pack.params.holding.groups, { branch: 1, list: 1, split: 1, fold: 1, end: 1, gift: 1, quarrel: 1 });
     const before = serialize(w);
-    stepGroupsYear(w);
+    stepAll(w);
     expect(serialize(w)).toBe(before);
     expect(voiceOf(w, mine)).toBe(w.playerId);
   });
@@ -177,7 +197,7 @@ describe('in the years after', () => {
   it('one with companies in several sectors puts those of one under a holding of their own', () => {
     const { w, owner, works } = estate(['software', 'moda', 'moda'], { split: 1 });
     const [top] = lay(w, owner, works) as [Id];
-    stepGroupsYear(w);
+    stepAll(w);
     expect(w.holdingIds).toHaveLength(2);
     const sub = w.holdingIds[1]!;
     expect(companiesOf(w, sub)).toEqual(works.slice(1));
@@ -190,7 +210,7 @@ describe('in the years after', () => {
   it('two of one person become one', () => {
     const { w, owner, works } = estate(['software', 'moda'], { fold: 1 });
     const [a, b] = works.map((id) => lay(w, owner, [id])[0]!) as [Id, Id];
-    stepGroupsYear(w);
+    stepAll(w);
     expect(w.holdingIds).toEqual([a]);
     expect(w.companies[b]).toBeUndefined();
     expect(companiesOf(w, a)).toEqual(works);
@@ -202,14 +222,14 @@ describe('in the years after', () => {
     const [top] = lay(listed.w, listed.owner, listed.works) as [Id];
     listed.w.companies[top]!.foundedDay -= 10 * 365;
     listed.w.macro.sentiment = 0.5;
-    stepGroupsYear(listed.w);
+    stepAll(listed.w);
     advanceDays(listed.w, 40);
     expect(listed.w.companies[top]!.listed).toBe(true);
     sound(listed.w);
 
     const selling = estate(['software', 'moda', 'media'], { branch: 1 });
     lay(selling.w, selling.owner, selling.works);
-    stepGroupsYear(selling.w);
+    stepAll(selling.w);
     advanceDays(selling.w, 40);
     expect(selling.works.filter((id) => selling.w.companies[id]!.seekingSaleUntil !== null)).toHaveLength(1);
   });
@@ -218,7 +238,7 @@ describe('in the years after', () => {
     const { w, owner, works } = estate(['software'], { split: 1 });
     lay(w, owner, works);
     for (let year = 0; year < 4; year++) {
-      stepGroupsYear(w);
+      stepAll(w);
       w.day += 365;
     }
     const top = topHoldings(w);
@@ -226,7 +246,7 @@ describe('in the years after', () => {
     expect(blocOf(w, w.companies[works[0]!]!)[owner]).toBe(6_000);
     Object.assign(w.pack.params.holding.groups, { split: 0, fold: 1 });
     for (let year = 0; year < 3; year++) {
-      stepGroupsYear(w);
+      stepAll(w);
       w.day += 365;
     }
     expect(w.holdingIds).toHaveLength(1);
@@ -237,7 +257,7 @@ describe('in the years after', () => {
   it('one ends, and what it had is its owner\'s again; a branch goes to the next generation', () => {
     const ended = estate(['software', 'moda'], { end: 1 });
     lay(ended.w, ended.owner, ended.works);
-    stepGroupsYear(ended.w);
+    stepAll(ended.w);
     expect(ended.w.holdingIds).toEqual([]);
     for (const id of ended.works) expect(ended.w.companies[id]!.shares[ended.owner]).toBe(6_000);
     sound(ended.w);
@@ -248,7 +268,7 @@ describe('in the years after', () => {
     mkPerson(w, { familyId: 901, birthDay: w.day - 48 * 365 });
     mkPerson(w, { familyId: 901, birthDay: w.day - 9 * 365 });
     const heir = mkPerson(w, { familyId: 901, birthDay: w.day - 25 * 365 }).id;
-    stepGroupsYear(w);
+    stepAll(w);
     expect(companiesOf(w, h)).toHaveLength(1);
     expect(companiesOf(w, heir)).toHaveLength(1);
     expect(w.companies[companiesOf(w, heir)[0]!]!.shares[heir]).toBe(6_000);
@@ -256,7 +276,7 @@ describe('in the years after', () => {
     // Of a head whose children the world has not heard of yet, one comes of age.
     const alone = estate(['software', 'moda'], { gift: 1 });
     lay(alone.w, alone.owner, alone.works);
-    stepGroupsYear(alone.w);
+    stepAll(alone.w);
     const child = alone.w.families[901]!.memberIds.find((id) => id !== alone.owner)!;
     expect(companiesOf(alone.w, child)).toHaveLength(1);
     sound(alone.w);
@@ -272,7 +292,7 @@ describe('in the years after', () => {
       if (!isFamous) transferShares(w, c.id, PUBLIC, mkPerson(w, { familyId: 941 }).id, 1_600);
       syncBoard(w, c);
       transfer(w, WORLD, other!, 500_000_000_00, 'seed');
-      stepGroupsYear(w);
+      stepAll(w);
       const h = w.companies[w.holdingIds[0]!]!;
       expect(h.shares).toEqual({ [owner]: 500_000, [other!]: 500_000 });
       // What the one had more of is still theirs, and counts with it.
@@ -280,7 +300,7 @@ describe('in the years after', () => {
       sound(w);
       w.pack.params.holding.groups.quarrel = 1;
       w.day += 400;
-      stepGroupsYear(w);
+      stepAll(w);
       for (let day = 0; day < 35 && h.holding!.blockedSince === null; day++) advanceDays(w, 1);
       expect(h.holding!.blockedSince).not.toBeNull();
       expect(voiceOf(w, h.id)).toBeNull();
@@ -299,9 +319,9 @@ describe('in the years after', () => {
     transferShares(w, c.id, owner, PUBLIC, 2_600);
     syncBoard(w, c);
     transfer(w, WORLD, other!, 500_000_000_00, 'seed');
-    stepGroupsYear(w);
+    stepAll(w);
     Object.assign(w.pack.params.holding.groups, { pact: 0, end: 1 });
-    stepGroupsYear(w);
+    stepAll(w);
     advanceDays(w, 40);
     expect(w.holdingIds).toEqual([]);
     expect([c.shares[owner], c.shares[other!]]).toEqual([3_400, 3_000]);
@@ -316,7 +336,7 @@ describe('in the years after', () => {
     syncBoard(w, c);
     transfer(w, WORLD, other!, 1_000_000_00, 'seed');
     expect(controllerOf(blocOf(w, c), c.sharesOutstanding)).toBeNull();
-    stepGroupsYear(w);
+    stepAll(w);
     const h = w.companies[w.holdingIds[0]!]!;
     expect(c.shares).toEqual({ [PUBLIC]: 3_900, [h.id]: 6_100 });
     expect(Object.keys(h.shares).map(Number).sort((a, b) => a - b)).toEqual([owner, other].sort((a, b) => a! - b!));
@@ -339,7 +359,7 @@ describe('in the years after', () => {
     syncBoard(w, c);
     transferShares(w, c.id, other!, PUBLIC, 700);
     syncBoard(w, c);
-    stepGroupsYear(w);
+    stepAll(w);
     const h = w.companies[w.holdingIds[0]!]!;
     expect(Object.keys(h.shares)).toHaveLength(3);
     expect(controllerOf(h.shares, h.sharesOutstanding)).toBeNull();
@@ -361,10 +381,10 @@ describe('in the years after', () => {
     const { w, owner, works } = estate(['software']);
     const [h] = lay(w, owner, works) as [Id];
     transferShares(w, works[0]!, h, owner, 6_000);
-    const cash = w.cash[owner]! + w.cash[h]!;
-    stepGroupsYear(w);
+    const cash = balance(w, owner) + balance(w, h);
+    stepAll(w);
     expect(w.holdingIds).toEqual([]);
-    expect(w.cash[owner]).toBe(cash);
+    expect(balance(w, owner)).toBe(cash);
     sound(w);
   });
 
@@ -393,7 +413,7 @@ describe('in the years after', () => {
   });
 
   it('weigh little: of those in which the player has no part only the last year is told month by month', () => {
-    const w = born(6, 0.12, 'world', { chance: 1 });
+    const w = born(6, 0.12, 'world', { chance: 1, end: 0, fold: 0 });
     advanceDays(w, 900);
     const all = w.holdingIds.map((id) => w.companies[id]!).filter(({ foundedDay }) => w.day - foundedDay > 400);
     expect(all.length).toBeGreaterThan(0);

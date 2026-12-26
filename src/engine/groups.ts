@@ -10,7 +10,7 @@ import { isByIdea } from './ideaWorth';
 import { isHoldingId } from './holdingIds';
 import { addNews } from './news';
 import { leaveTalent } from './team';
-import { yearsBetween } from './calendar';
+import { yearsBetween, ymd } from './calendar';
 import { isInHand, isMinor } from './kin';
 import { ADULT_AGE, createPerson } from './people';
 import { GROUP_DRAW } from './kinIds';
@@ -123,8 +123,8 @@ const familiesWithOne = (w: World): Set<Id> => new Set(topHoldings(w).flatMap(({
   return person === undefined ? [] : [person.familyId];
 }));
 
-/** How many more holdings the world may make, which is far more than it does: how many there are comes of how they are born and end. Those of the player's take nobody's place. */
-const roomIn = (w: World): number => Math.ceil(w.pack.params.holding.groups.most * w.scale) - w.holdingIds.filter((id) => w.playerId === null || voiceOf(w, id) !== w.playerId).length;
+/** How many more holdings the world may make, which is far more than it does at the size it is played: how many there are comes of how they are born and end. Those of the player's take nobody's place. */
+const roomIn = (w: World): number => w.pack.params.holding.groups.most - w.holdingIds.filter((id) => w.playerId === null || voiceOf(w, id) !== w.playerId).length;
 
 /** What somebody puts in a holding of theirs: some years of what it costs, but a small part of what they have; null if they have not enough to keep one. */
 function putIn(w: World, ownerId: Id, companies: number): Cents | null {
@@ -168,17 +168,17 @@ export function foundGroups(w: World): void {
   }
 }
 
-// ---- Each year
+// ---- Each month, a twelfth of them
 
 const isFree = (w: World, { id }: Company): boolean => !isRaising(w, id) && !isDecidingExit(w, id);
 
 /** Whoever has come to have as much founds one, by the road of the player: with their own money, and paying for it. */
-function foundNew(w: World, families: Set<Id>): void {
+function foundNew(w: World, families: Set<Id>, isTurnOf: (id: Id) => boolean): void {
   const { found: chance, second } = w.pack.params.holding.groups;
   for (const { ownerId, companies } of owners(w)) {
     const u = (n: number) => hash01(w.seed, GROUP_DRAW, EACH_YEAR, w.day, ownerId, n);
     const { familyId } = w.persons[ownerId]!;
-    if (u(FOR.found) >= chance || families.has(familyId)) continue;
+    if (!isTurnOf(ownerId) || u(FOR.found) >= chance || families.has(familyId)) continue;
     const capital = putIn(w, ownerId, companies.length);
     const free = companies.filter((c) => isFree(w, c));
     if (capital === null || free.length === 0 || roomIn(w) <= 0) continue;
@@ -214,10 +214,10 @@ function whoTogether(w: World, c: Company): { holderId: Id; shares: number }[] {
  * Two or three who have the most of a large company, and more than half of it only together, put what they have in one holding, led by who has more: from then on the company is
  * theirs, as long as they agree. Two who have nearly as much go halves; otherwise the first founds it and the others bring theirs in, at the same measure.
  */
-function makePacts(w: World, families: Set<Id>): void {
+function makePacts(w: World, families: Set<Id>, isTurnOf: (id: Id) => boolean): void {
   const { pact } = w.pack.params.holding.groups;
   for (const c of companiesById(w)) {
-    if (!isGrown(c) || hash01(w.seed, GROUP_DRAW, EACH_YEAR, w.day, c.id, FOR.pact) >= pact) continue;
+    if (!isGrown(c) || !isTurnOf(c.id) || hash01(w.seed, GROUP_DRAW, EACH_YEAR, w.day, c.id, FOR.pact) >= pact) continue;
     if (w.identities?.companies[c.id] !== undefined || isByIdea(w, c) || controllerOf(c.shares, c.sharesOutstanding) !== null || !isFree(w, c)) continue;
     const members = whoTogether(w, c), [first, second] = members, ids = members.map(({ holderId }) => holderId);
     if (first === undefined || second === undefined || roomIn(w) <= 0 || !ids.every((id) => mayHaveOne(w, id) && !families.has(w.persons[id]!.familyId))) continue;
@@ -367,7 +367,7 @@ function live(w: World, c: HoldingCompany, headId: Id): void {
     if (u(FOR.gift) < groups.gift && giveBranch(w, headId, c, u(FOR.which))) return;
   }
   // The market has room for few of them: each that is there makes the next less likely.
-  const appetite = () => groups.list / (1 + holdingsById(w).filter(({ listed }) => listed).length / w.scale) ** 2;
+  const appetite = () => groups.list / (1 + holdingsById(w).filter(({ listed }) => listed).length) ** 2;
   if (w.macro.sentiment > 0 && !c.listed && u(FOR.list) < groups.list && u(FOR.list) < appetite() && mayList(w, c) === null) {
     openMotion(w, c.id, 'ipo', null);
     return;
@@ -375,17 +375,26 @@ function live(w: World, c: HoldingCompany, headId: Id): void {
   if (u(FOR.branch) < groups.branch) sellBranch(w, headId, c, u(FOR.which));
 }
 
-/** Each year: some of who has come to have several large companies puts them in a holding; and those there are grow a level or lose one, sell, pass on or list what they have, quarrel, and end. */
-export function stepGroupsYear(w: World): void {
+/** The month of the year in which that owner, company or holding has its turn: another one each year, for what may be done depends on the days of the quarter. */
+const hasTurn = (w: World) => {
+  const { y, m } = ymd(w.day);
+  return (id: Id) => (id + y) % 12 === m - 1;
+};
+
+/**
+ * Each month, for a twelfth of them, so that no day of the year has all the work: some of who has come to have several large companies puts them in a holding; and those there are
+ * grow a level or lose one, sell, pass on or list what they have, quarrel, and end. The chances are those of a year.
+ */
+export function stepGroupsMonth(w: World, isTurnOf: (id: Id) => boolean = hasTurn(w)): void {
   // Not in the years before a game begins, when nobody knows yet who has a real name.
   if (w.pack.params.holding.reach !== 'world' || w.day <= w.startDay) return;
   for (const c of holdingsById(w)) {
-    if (w.companies[c.id] !== c) continue;
+    if (w.companies[c.id] !== c || !isTurnOf(c.id)) continue;
     const headId = voiceOf(w, c.id);
     // Nobody acts for the player or for theirs, nor where who decides is no person.
     if (headId !== null && mayHaveOne(w, headId)) live(w, c, headId);
   }
   const families = familiesWithOne(w);
-  foundNew(w, families);
-  makePacts(w, families);
+  foundNew(w, families, isTurnOf);
+  makePacts(w, families, isTurnOf);
 }

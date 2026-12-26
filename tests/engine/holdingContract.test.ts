@@ -101,11 +101,11 @@ describe('the commands', () => {
 describe('the hooks', () => {
   it('each day, month, quarter and year, once', () => {
     const w = withPlayer('large', { world: smallWorld(782, 0.03) });
-    const every = [partners.stepHoldingPricesDay, partners.stepPartnersDay, holdingMonth.stepHoldingsMonth, partners.stepHoldingsQuarter, groups.stepGroupsYear];
+    const every = [partners.stepHoldingPricesDay, partners.stepPartnersDay, holdingMonth.stepHoldingsMonth, partners.stepHoldingsQuarter, groups.stepGroupsMonth];
     vi.clearAllMocks();
     const calls = () => every.map((step) => vi.mocked(step).mock.calls.length);
     for (let day = 0; day < 366; day++) advanceDay(w);
-    expect(calls()).toEqual([366, 366, 12, 4, 1]);
+    expect(calls()).toEqual([366, 366, 12, 4, 12]);
   }, 60_000);
 
   it('groups are made when it is known who is real, and none in the warm-up', () => {
@@ -300,7 +300,7 @@ const LOOPS: Record<string, [times: number, what: string]> = {
   'challenges.ts': [1, 'works: a product that is overtaken'],
   'identities.ts': [1, 'every: two companies have never the same name'],
   'mna.ts': [4, 'works: buyers of a sector, and who is bought by chance; every holding: who buys as one of the world, and who is bought whole by a fund, as it is (`offerForHoldings`)'],
-  'groups.ts': [4, 'works for who may have a holding; every holding of the world, once a year'],
+  'groups.ts': [5, 'works for who may have a holding; every holding of the world, once a year'],
   'jobs.ts': [2, 'works: who offers the player a post'],
   'voices.ts': [1, 'every holding, once: which companies each has, kept from then on'],
   'util.ts': [2, 'works: the list itself'],

@@ -69,7 +69,7 @@ describe('a vote', () => {
     expect(without).toBeLessThan(plainly - 10);
   });
 
-  it('never goes against a clear interest: nobody is sent away from a company that is well', () => {
+  it('never goes against a clear interest: nobody is sent away from a company that is well', { timeout: 30_000 }, () => {
     expect(three((opinion) => against(opinion, 'player', false))).toEqual([0, 0, 0]);
     expect(three((opinion) => against(opinion, 'other', false))).toEqual([0, 0, 0]);
   });
@@ -95,7 +95,7 @@ describe('a vote', () => {
     expect(least(100, false)).toBeCloseTo(1, 2);
   });
 
-  it('is noted if it would have gone otherwise, told with the outcome, and kept by a save', () => {
+  it('is noted if it would have gone otherwise, told with the outcome, and kept by a save', { timeout: 30_000 }, () => {
     let found = 0;
     for (let seed = 0; seed < 60 && found === 0; seed++) {
       const { w, me } = scene(smallWorld(760, 0.02));

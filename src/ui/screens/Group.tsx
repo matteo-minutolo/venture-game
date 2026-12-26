@@ -5,6 +5,7 @@ import type { GroupView, HoldingTermsView, PortfolioRow, RulesView } from '../..
 import { fmtExactMoney, fmtNumber } from '../../i18n/format';
 import { groupPage as t } from '../../i18n/groupPage';
 import { fill, it } from '../../i18n/it';
+import { useChangeDialog } from '../components/group/ChangeDialog';
 import { FirstHolding } from '../components/group/FirstHolding';
 import { columnsOf, joinGroups } from '../components/group/groupLayout';
 import { GroupMap, idOfKey } from '../components/group/GroupMap';
@@ -107,8 +108,15 @@ function OneGroup({ shown, how, at, loose }: { shown: Shown; how: How; at: Id | 
   const isBeside = room - SIDE.width - SIDE.gap >= columns * SIDE.column;
   const forMap = isBeside ? room - SIDE.width - SIDE.gap : room;
   const onOpen = useCallback((companyId: Id) => go('company', { companyId }), [go]);
-  const [move, setMove] = useState<Move | null>(null);
-  void move;
+  const { open, dialog } = useChangeDialog();
+  const nameOf = useCallback((id: Id) => view.nodes.find((node) => node.id === id)?.name ?? '', [view]);
+  const onMove = useCallback(({ companyId, fromId, toId }: Move) => open({ kind: 'move', companyId, name: nameOf(companyId), fromId, fromName: nameOf(fromId), toId }), [open, nameOf]);
+  /** Out of whose hands what is looked at would go: of who has it in the line that is looked at, if the player decides there. */
+  const owner = useMemo(() => {
+    const over = view.links.filter(({ companyId }) => companyId === chosen?.id).map(({ ownerId }) => view.nodes.find(({ id }) => id === ownerId)!).filter(({ isMine, isHolding }) => isMine && isHolding);
+    const [kind, first] = (here ?? '').split('-');
+    return (kind === 'l' ? over.find(({ id }) => id === Number(first)) : undefined) ?? over[0];
+  }, [view, chosen, here]);
   const start = useMemo(() => {
     if (here !== null || at === undefined) return here;
     const link = view.links.find(({ companyId }) => companyId === at);
@@ -125,10 +133,14 @@ function OneGroup({ shown, how, at, loose }: { shown: Shown; how: How; at: Id | 
       {how === 'list' ? <GroupTable view={view} onOpen={onOpen} /> : (
         <div className={isBeside ? 'group-body beside' : 'group-body'}>
           <GroupMap
-            roots={roots} view={view} meId={meId} lens={lens} room={forMap} here={start} onHere={setHere} onOpen={onOpen} onMove={shown.isMine ? setMove : undefined}
+            roots={roots} view={view} meId={meId} lens={lens} room={forMap} here={start} onHere={setHere} onOpen={onOpen} onMove={shown.isMine ? onMove : undefined}
             loose={shown.isMine && loose.length > 0 ? { height: 76 + 24 * Math.min(LOOSE_MOST, loose.length), content: <Loose rows={loose} /> } : null}
           />
-          {chosen !== undefined && <KnotDetail view={view} node={chosen} meId={chosen.mine > 0 ? meId : null} isBeside={isBeside} />}
+          {chosen !== undefined && <KnotDetail view={view} node={chosen} meId={chosen.mine > 0 ? meId : null} isBeside={isBeside}>
+            {shown.isMine && owner !== undefined && <button type="button" className="control" onClick={() => open({ kind: 'move', companyId: chosen.id, name: chosen.name, fromId: owner.id, fromName: owner.name })}>{t.knot.move}</button>}
+            {shown.isMine && roots.includes(chosen.id) && roots.length > 1 && <button type="button" className="control" onClick={() => open({ kind: 'move', companyId: chosen.id, name: chosen.name, fromId: null, fromName: '' })}>{t.knot.move}</button>}
+          </KnotDetail>}
+          {dialog}
         </div>
       )}
     </>

@@ -15,6 +15,7 @@ import { age } from '../people';
 import { redView } from './red';
 import { hash01 } from '../rng';
 import { governanceView } from '../teamViews';
+import { isInOwnHands } from '../success';
 import { PUBLIC } from '../types';
 import type { Company, Id, World } from '../types';
 import type { ActingView, CompanyView, PositionView } from '../viewTypes';
@@ -86,7 +87,7 @@ function positionView(w: World, obs: Id, c: Company, via?: Id): PositionView | n
       ? []
       : holdersOf(w, c.id)
           .filter(({ holderId }) => canSell(holderId))
-          .map((h) => ({ holderId: h.holderId, name: holderOf(w, h.holderId).name, shares: h.shares, ...(w.persons[h.holderId] !== undefined && { isPerson: true }) })),
+          .map((h) => ({ holderId: h.holderId, name: holderOf(w, h.holderId).name, shares: h.shares, ...(w.persons[h.holderId] !== undefined && { isPerson: true }), ...(via !== undefined && isInOwnHands(w, obs, h.holderId) && { isNear: true as const }) })),
     offers: Object.values(state.offers).filter(isHere).map((o) => offerView(w, o)),
     listings: Object.values(state.listings).filter(isHere).map((l) => listingView(w, obs, l)),
   };

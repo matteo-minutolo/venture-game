@@ -1,3 +1,4 @@
+import { isHoldingId } from '../../engine/holdingIds';
 import { fmtNumber } from '../../i18n/format';
 import { familyPage } from '../../i18n/familyPage';
 import { it } from '../../i18n/it';
@@ -15,6 +16,7 @@ const OBSERVER_ENTRIES = ['market', 'sectors', 'news', 'rankings', 'games'] as c
 
 export function SideNav() {
   const screen = useStore((s) => s.screen);
+  const isHolding = useStore((s) => s.params.companyId !== undefined && isHoldingId(s.params.companyId));
   const gameName = useStore((s) => s.gameName);
   const hasPlayer = useStore((s) => s.hasPlayer);
   const offers = useStore((s) => s.header?.pendingOfferIds.length ?? 0);
@@ -34,7 +36,7 @@ export function SideNav() {
             <Link
               to={entry}
               current={screen === entry}
-              className={(entry === 'market' && screen === 'company') || (entry === 'career' && screen === 'found') || (entry === 'people' && screen === 'person') ? 'within' : undefined}
+              className={(entry === (isHolding ? 'group' : 'market') && screen === 'company') || (entry === 'group' && screen === 'foundHolding') || (entry === 'career' && screen === 'found') || (entry === 'people' && screen === 'person') ? 'within' : undefined}
             >
               {it.nav[entry]}
               {/* The top bar says the same in words. */}

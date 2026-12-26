@@ -1,7 +1,8 @@
 /** What several answers to the interface share: who a holder is, what a stake looks worth, the round a company has open. */
+import { companiesDecidedBy, waysOf } from '../blocs';
 import { booksOf } from '../books';
 import { isoFromDay, yearsBetween } from '../calendar';
-import { companiesOf, stake } from '../captable';
+import { stake } from '../captable';
 import { mostToSubscribe } from '../inside';
 import type { TradesOnceLeft } from '../inside';
 import { estimate, eyesOn, growthTrend, middle, worthEstimate } from '../knowledge';
@@ -51,18 +52,25 @@ function openRoundOf(w: World, c: Company): Round | null {
   return round?.status === 'open' ? round : null;
 }
 
+/** With whose shares the player is in the company: their own, or else those of the holding of theirs that has most. */
+function holderFor(w: World, obs: Id, companyId: Id): Id {
+  const ways = waysOf(w, companyOf(w, companyId), obs);
+  return ways.length === 0 || ways[0]!.holderId === obs ? obs : ways.reduce((best, way) => (way.shares > best.shares ? way : best)).holderId;
+}
+
 /**
- * Open rounds of the companies the player holds, to which they have not subscribed and
+ * Open rounds of the companies the player holds, by themself or through a holding, to which they have not subscribed and
  * may subscribe, soonest to close first; none for any other observer.
  */
 export function roundsAwaiting(w: World, obs: Id): Round[] {
   const state = stateOf(w, obs);
   if (state === null || state.gameOver) return [];
-  return companiesOf(w, obs)
+  return companiesDecidedBy(w, obs)
     .flatMap((id) => {
-      const round = openRoundOf(w, companyOf(w, id));
-      if (round === null || round.commitments[obs] !== undefined) return [];
-      const most = mostToSubscribe(w, round, obs) ?? (isCheapForFounder(w, round, obs) ? proRataOf(w, round, obs) : null);
+      const round = openRoundOf(w, companyOf(w, id)), ways = round === null ? [] : waysOf(w, companyOf(w, id), obs).map(({ holderId }) => holderId);
+      if (round === null || ways.some((one) => round.commitments[one] !== undefined)) return [];
+      const holder = holderFor(w, obs, id);
+      const most = mostToSubscribe(w, round, holder) ?? (isCheapForFounder(w, round, holder) ? proRataOf(w, round, holder) : null);
       // Kept from trading by a post, and with too few shares for the part that is theirs to buy one more.
       return most === null || most >= round.pricePerShare ? [round] : [];
     })
@@ -70,7 +78,7 @@ export function roundsAwaiting(w: World, obs: Id): Round[] {
 }
 
 export const roundViewsAwaiting = (w: World, obs: Id) =>
-  roundsAwaiting(w, obs).map((r) => roundView(w, obs, companyOf(w, r.companyId))!);
+  roundsAwaiting(w, obs).map((r) => roundView(w, obs, companyOf(w, r.companyId), holderFor(w, obs, r.companyId))!);
 
 /** The setbacks that wait for a choice of the player's, by ascending id; none for any other observer. */
 export function setbacksAwaiting(w: World, obs: Id): Setback[] {

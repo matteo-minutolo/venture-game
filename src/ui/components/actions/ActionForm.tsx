@@ -1,8 +1,10 @@
-import { useId, useState } from 'react';
+import { createContext, useContext, useId, useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
-import { fmtNumber } from '../../../i18n/format';
+import type { Cents, Command, Id } from '../../../engine/types';
+import { fmtExactMoney, fmtNumber } from '../../../i18n/format';
+import { groupPage } from '../../../i18n/groupPage';
 import { fill, it } from '../../../i18n/it';
-import type { CompanyRow, CompanyView, PositionView, RulesView } from '../../../engine/viewTypes';
+import type { CompanyRow, CompanyView, PositionView, RulesView, ViaOption } from '../../../engine/viewTypes';
 import { ConfirmDialog, ProposalButton } from '../ConfirmDialog';
 import type { Proposal } from '../ConfirmDialog';
 import { Link } from '../Link';
@@ -21,6 +23,39 @@ export interface ActionProps {
   onDone(done: string, started?: boolean): void;
 }
 
+/** The holding whose money and shares are used, for whatever is asked under it; null for the player's own. */
+export const Through = createContext<{ via: ViaOption; price: Cents | null; near: readonly Id[] } | null>(null);
+
+/** What a deal comes to, where its size decides whether the others in the holding are asked. */
+function sizeOf(command: Command, price: Cents | null): Cents {
+  switch (command.c) {
+    case 'subscribeRound': return command.amount;
+    case 'tradeListed': return command.shares * (price ?? 0);
+    case 'offerBuyPrivate':
+    case 'listForSale': return command.shares * command.pricePerShare;
+    default: return 0;
+  }
+}
+
+/** The same proposal, done with the money of the holding: whose cash it says it is, and whether the others in it must agree. */
+export function useThrough(proposal: Proposal): Proposal {
+  const through = useContext(Through);
+  if (through === null) return proposal;
+  const { via: { holdingId, name, boardFrom }, price, near } = through, { command, facts, note, board, done } = proposal;
+  // What is called off is known by its own number, but for what was put in a round.
+  const command2 = command.c === 'cancelOffer' || command.c === 'cancelListing' ? command : { ...command, via: holdingId } as Command;
+  const isAsked = boardFrom !== null && (sizeOf(command, price) > boardFrom || (command.c === 'offerBuyPrivate' && near.includes(command.sellerId)));
+  const words = { name, amount: boardFrom === null ? '' : fmtExactMoney(boardFrom) };
+  const { board: _, ...rest } = proposal;
+  return {
+    ...rest, command: command2, facts: facts.map((one) => (one.label === it.action.cashAfter ? { ...one, label: fill(groupPage.via.leftAfter, words) } : one)),
+    ...((note !== undefined || isAsked) && { note: [note, isAsked && fill(groupPage.via.asked, words)].filter(Boolean).join(' ') }),
+    // Of what the holding sells the player may have none themself.
+    ...(board !== undefined && board.change.sharesDelta >= 0 && { board }),
+    done: isAsked ? fill(groupPage.via.asked, words) : done, ...(isAsked && { quiet: true }),
+  };
+}
+
 /** An operation under way here: the latest, with a link to the list of the others so that the form stays in view. */
 export function Pending({ text, more, fresh, others, tab, proposal, isHeld = false, onDone }: {
   text: string;
@@ -36,13 +71,14 @@ export function Pending({ text, more, fresh, others, tab, proposal, isHeld = fal
   onDone(done: string): void;
 }) {
   const setDealsTab = useStore((s) => s.setDealsTab);
+  const through = useThrough(proposal);
   const { otherOne, otherMany } = it.action;
   return (
     <div className={fresh === null ? 'pending-item' : 'pending-item fresh'}>
       <p role={fresh === null ? undefined : 'status'}>{fresh ?? text}</p>
       {more}
       <div>
-        <ProposalButton label={it.common.withdraw} className="plain" disabled={isHeld} proposal={proposal} onDone={onDone} />
+        <ProposalButton label={it.common.withdraw} className="plain" disabled={isHeld} proposal={through} onDone={onDone} />
         {others > 0 && (
           <Link to="deals" onFollow={() => setDealsTab(tab)}>
             {others === 1 ? otherOne : fill(otherMany, { n: fmtNumber(others) })}
@@ -55,6 +91,11 @@ export function Pending({ text, more, fresh, others, tab, proposal, isHeld = fal
 
 export function rateText(taxRate: number): string {
   return `${fmtNumber(taxRate * 100)}%`;
+}
+
+function Confirm({ proposal, onCancel, onDone }: { proposal: Proposal; onCancel(): void; onDone(done: string): void }) {
+  const through = useThrough(proposal);
+  return <ConfirmDialog proposal={through} onCancel={onCancel} onDone={() => onDone(through.done)} />;
 }
 
 /** Fields, and a button that asks to confirm what they add up to: nothing, while they are incomplete. */
@@ -88,13 +129,7 @@ export function ActionForm({
           {note}
         </div>
       )}
-      {asking && proposal !== null && (
-        <ConfirmDialog
-          proposal={proposal}
-          onCancel={() => setAsking(false)}
-          onDone={() => onDone(proposal.done)}
-        />
-      )}
+      {asking && proposal !== null && <Confirm proposal={proposal} onCancel={() => setAsking(false)} onDone={onDone} />}
     </form>
   );
 }

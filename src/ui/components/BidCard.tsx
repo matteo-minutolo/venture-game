@@ -6,6 +6,7 @@ import type { BidView, RulesView } from '../../engine/viewTypes';
 import {
   fmtDate, fmtEstimateOfOffer, fmtExactMoney, fmtNumber, fmtPctWithArticle, fmtShares, fmtStake,
 } from '../../i18n/format';
+import { groupPage } from '../../i18n/groupPage';
 import { fill, it } from '../../i18n/it';
 import { saleFigures } from '../deals';
 import { BidActions } from './actions/BidActions';
@@ -61,6 +62,7 @@ export function BidCard({ bid, rules }: { bid: BidView; rules: RulesView | undef
         <p>
           <Sentence template={bid.shares >= bid.held ? t.asksAll : t.asks} words={{ ...words, name: <HolderName id={bid.buyerId} name={bid.buyerName} kind={bid.buyerKind} /> }} />
         </p>
+        {bid.via !== undefined && <p className="quiet">{fill(groupPage.via.bid, { name: bid.via.name })}</p>}
         <span className="quiet num bid-expires" title={fmtDate(bid.expiresIso)}>
           {fill(t.expires, { days: daysLeft(bid.daysLeft) })}
         </span>

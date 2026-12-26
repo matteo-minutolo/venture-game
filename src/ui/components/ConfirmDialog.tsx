@@ -64,6 +64,8 @@ interface DialogProps {
   action?: string;
   /** Says what is missing before it can be done. */
   disabled?: boolean;
+  /** It has more to show than a few lines. */
+  isWide?: boolean;
   /** Between the text and the buttons. */
   children?: ReactNode;
   /** Does it; returns why it was not done, or null. */
@@ -74,7 +76,7 @@ interface DialogProps {
 
 /** Asks before doing something, while time waits, and stays open if it could not be done. */
 export function Dialog({
-  title, text, facts = [], note, action = it.common.confirm, disabled = false, children, act, onDone, onCancel,
+  title, text, facts = [], note, action = it.common.confirm, disabled = false, isWide = false, children, act, onDone, onCancel,
 }: DialogProps) {
   const sending = useRef(false);
   const [busy, setBusy] = useState(false);
@@ -117,7 +119,7 @@ export function Dialog({
     >
       <div
         ref={box}
-        className="dialog"
+        className={isWide ? 'dialog wide' : 'dialog'}
         role="dialog"
         aria-modal="true"
         aria-labelledby={`${id}-title`}

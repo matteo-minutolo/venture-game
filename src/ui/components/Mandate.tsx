@@ -5,10 +5,11 @@
  */
 import { useEffect, useId, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
-import type { Delegation, MotionKind, Power } from '../../engine/types';
-import type { AgendaView, CareerView, CompanyRow, CompanyView } from '../../engine/viewTypes';
+import type { Delegation, MotionKind, Power, PowerBlock } from '../../engine/types';
+import type { AgendaView, CareerView, CompanyRow, CompanyView, HoldingView } from '../../engine/viewTypes';
 import { fmtMonths, fmtPay } from '../../i18n/format';
 import { founding } from '../../i18n/founding';
+import { groupPage } from '../../i18n/groupPage';
 import { fill, it } from '../../i18n/it';
 import { mandate as t } from '../../i18n/mandate';
 import { agendaTerms, agendaWhen } from '../agenda';
@@ -46,9 +47,21 @@ const onTheTable = (view: CompanyView, power: Power): Pick<AgendaView, 'motionId
     .map(({ id, summary, waitsForMeeting, votingFromIso }) => ({ motionId: id, summary, meetingIso: waitsForMeeting ? votingFromIso : null })),
 ];
 
+/** What there is for who leads a holding: it has no people, no course, and buys and sells from the pages of what it buys and sells. */
+const IN_HOLDINGS: Command[] = ['round', 'dividend', 'ownPay', 'seekSale', 'listing'];
+const h = groupPage.desk;
+/** The same reasons, of what sells nothing. */
+function holdingWhy(holding: HoldingView, power: Power, block: PowerBlock): string {
+  if (holding.blockedSinceIso !== null) return it.errors.groupBlocked;
+  if (power === 'listing' && holding.deeds.list !== null) return it.errors[holding.deeds.list];
+  const own: Partial<Record<PowerBlock, string>> = power === 'dividend' ? h.dividendWhy : {};
+  return own[block] ?? h.why[block as keyof typeof h.why] ?? t.blockOf[power]?.[block] ?? t.block[block];
+}
+
 /** Why something cannot be done now, in words; null if it can. */
 export function whyNot(view: CompanyView, power: Power, hireMonths?: number): string | null {
   const block = view.mandate?.[power] ?? null;
+  if (view.holding !== undefined && block !== null) return holdingWhy(view.holding, power, block);
   if (block === 'hireMonths' && hireMonths !== undefined) return fill(t.team.needsMonths, { time: fmtMonths(hireMonths) });
   if (power === 'listing' && block === 'notReady' && view.row?.listed === true) return t.alreadyListed;
   // What it waits for is their own vote.
@@ -158,7 +171,7 @@ function CommandRow({ power, isOpen, onToggle, onDone, view, row }: RowProps) {
     <li className={why === null ? undefined : 'off'}>
       <div className="desk-row">
         <div>
-          <h3>{t[power].title}</h3>
+          <h3>{view.holding !== undefined && power in h.titles ? h.titles[power as keyof typeof h.titles] : t[power].title}</h3>
           <p className="quiet" id={id}>
             {[now, why ?? who].filter(Boolean).join(' ')}
           </p>
@@ -188,7 +201,7 @@ function CommandRow({ power, isOpen, onToggle, onDone, view, row }: RowProps) {
           <Form view={view} row={row} done={isNow ? t.asked.boardNow : t.asked[decider]} onDone={onDone} />
         </div>
       )}
-      {power === 'round' && <Alone view={view} companyId={row.id} what="funding" />}
+      {power === 'round' && view.holding === undefined && <Alone view={view} companyId={row.id} what="funding" />}
     </li>
   );
 }
@@ -241,6 +254,7 @@ function Desk({ view, row, title, lead, commands, children }: Omit<Props, 'teamC
 
 function LeaderDesk({ view, row, teamCounts, hireMonths }: Props) {
   const board = view.governance?.board ?? null;
+  if (view.holding !== undefined) return <Desk view={view} row={row} title={h.title} lead={board === null ? h.lead : h.leadWithBoard} commands={IN_HOLDINGS.filter((power) => power !== 'ownPay' || board !== null)} />;
   const lead = board === null ? t.leadAlone : board.seats.length > 0 ? t.leadWithBoard : t.leadEmptyBoard;
   return (
     <Desk view={view} row={row} title={t.title} lead={lead} commands={COMMANDS.filter((power) => teamCounts || power !== 'course')}>

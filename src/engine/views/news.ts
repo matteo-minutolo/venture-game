@@ -4,13 +4,14 @@ import { isoFromDay } from '../calendar';
 import { holdersOf, isFounder } from '../captable';
 import { isOfPerson, readMarks } from '../marks';
 import type { Mark } from '../marks';
+import { hasPartOf } from '../news';
 import { personName, whoIs } from '../people';
 import { holdsPost } from '../roles';
 import { courseCounts } from '../teamViews';
-import { FAMILY_NEWS } from '../types';
+import { FAMILY_NEWS, HOLDING_NEWS } from '../types';
 import type { Ability, Company, Day, Id, Lean, News, NewsKind, World } from '../types';
 import type { LeanView, LifeChange, NewsView, PersonName, LifePerson, MarkView } from '../viewTypes';
-import { acquirerOf } from './common';
+import { acquirerOf, holderOf } from './common';
 
 /** News shown on the page of a company. */
 const COMPANY_NEWS = 10;
@@ -101,7 +102,9 @@ const PUBLIC_REASONS: readonly unknown[] = ['retired', 'died'];
  */
 function maySeeMoney(w: World, obs: Id, n: News): boolean {
   const company = n.companyId === null ? undefined : w.companies[n.companyId];
-  if (company !== undefined && (company.listed || (company.shares[obs] ?? 0) > 0)) return true;
+  if (company !== undefined && (company.listed || hasPartOf(w, obs, company.id))) return true;
+  // What a holding is paid by one of its companies, or names between its holders, is told to the player of what was theirs.
+  if ((HOLDING_NEWS as readonly NewsKind[]).includes(n.kind) && n.concernsPlayer && obs === w.playerId) return true;
   return n.kind === 'acquired' && n.concernsPlayer && obs === w.playerId;
 }
 
@@ -113,7 +116,7 @@ function maySeeMoney(w: World, obs: Id, n: News): boolean {
 function mayKnowWhy(w: World, obs: Id, n: News): boolean {
   if (PUBLIC_REASONS.includes(n.data.how)) return true;
   const company = n.companyId === null ? undefined : w.companies[n.companyId];
-  if (company !== undefined && (company.listed || (company.shares[obs] ?? 0) > 0)) return true;
+  if (company !== undefined && (company.listed || hasPartOf(w, obs, company.id))) return true;
   return n.concernsPlayer && obs === w.playerId;
 }
 
@@ -126,6 +129,14 @@ function newsDetails(w: World, obs: Id, n: News): News['data'] {
   const { open, money } = NEWS_KEYS[n.kind];
   const allowed = maySeeMoney(w, obs, n) ? [...open, ...money] : open;
   const details = Object.fromEntries(Object.entries(n.data).filter(([key]) => allowed.includes(key)));
+  if ((HOLDING_NEWS as readonly NewsKind[]).includes(n.kind)) {
+    // Its `how` is no reason why somebody left a post: it is what there is to tell.
+    for (const key of ['fromId', 'toId', 'intoId', 'otherId']) if (Number(details[key] ?? 0) > 0) {
+      const { name, kind } = holderOf(w, Number(details[key]));
+      Object.assign(details, { [key.replace('Id', 'Name')]: name, ...(key === 'otherId' && { otherKind: kind }) });
+    }
+    return details;
+  }
   if (obs !== w.playerId && (n.kind === 'bankrupt' || n.kind === 'liquidated')) for (const key of OF_THE_PLAYER) delete details[key];
   // By what the player thought of the company when they asked.
   if (obs !== w.playerId) for (const key of ['over', 'yours']) delete details[key];
@@ -140,7 +151,7 @@ function newsDetails(w: World, obs: Id, n: News): News['data'] {
 function hearsOfSetback(w: World, obs: Id, n: News): boolean {
   if (n.concernsPlayer && obs === w.playerId) return true;
   const company = n.companyId === null ? undefined : w.companies[n.companyId];
-  if (company !== undefined && ((company.shares[obs] ?? 0) > 0 || holdsPost(w, obs, company.id))) return true;
+  if (company !== undefined && (hasPartOf(w, obs, company.id) || holdsPost(w, obs, company.id))) return true;
   // One that was not the player's is in the log only if everybody was told.
   return n.kind === 'setbackSettled' && (!n.concernsPlayer || company?.listed === true);
 }

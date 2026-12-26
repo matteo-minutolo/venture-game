@@ -89,7 +89,7 @@ export const HOLDING: HoldingView = {
     { companyId: 20, name: 'Alfa Tessuti', isHolding: false, shares: 10_000, part: 1, value: about(900_000_00), cost: 300_000_00 },
     { companyId: 21, name: 'Beta Energia', isHolding: false, shares: 6_000, part: 0.6, value: about(240_000_00), cost: 200_000_00 },
   ],
-  costY: 36_000_00, paidIn: 200_000_00, taxPaid: 1_200_00, lastPaidOutIso: '2040-07-01', blockedSinceIso: null, buyout: null, deeds: NOTHING_IN_THE_WAY,
+  costY: 36_000_00, paidIn: 200_000_00, taxPaid: 1_200_00, lastPaidOutIso: '2040-07-01', blockedSinceIso: null, buyout: null, addMoney: { pricePerShare: 134_00, block: null }, deeds: NOTHING_IN_THE_WAY,
 };
 /** Half of it is somebody else's, who has named a price: the player answers. */
 export const HOLDING_BLOCKED: HoldingView = {
@@ -99,7 +99,7 @@ export const HOLDING_BLOCKED: HoldingView = {
 };
 /** Of others: what it has everybody reads, and nothing of its accounts. */
 export const HOLDING_OF_OTHERS: HoldingView = {
-  ...HOLDING, isMine: false, isAlone: false, worthToMe: null, owned: HOLDING.owned.map((one) => ({ ...one, cost: null })), costY: null, paidIn: null, taxPaid: null, lastPaidOutIso: null,
+  ...HOLDING, isMine: false, isAlone: false, worthToMe: null, addMoney: null, owned: HOLDING.owned.map((one) => ({ ...one, cost: null })), costY: null, paidIn: null, taxPaid: null, lastPaidOutIso: null,
   deeds: { contribute: 'notInCharge', handUp: 'notInCharge', merge: 'notInCharge', dissolve: 'notInCharge', branch: 'notInCharge', buyout: 'notInCharge', list: 'notInCharge' },
 };
 

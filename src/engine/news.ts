@@ -1,5 +1,7 @@
 /** The event log of the world. */
+import { decidedBy } from './blocs';
 import { dayFromIso, ymd } from './calendar';
+import { moneyPart } from './holdings';
 import { newId } from './ledger';
 import { FAMILY_NEWS } from './types';
 import type { Id, News, NewsKind, World } from './types';
@@ -7,12 +9,20 @@ import type { Id, News, NewsKind, World } from './types';
 /** Entries not about the player that are kept. */
 const KEPT_ENTRIES = 5_000;
 
-/** True if the event is about the player or a company they hold shares in, as of now. */
+/** Whether some of the company is theirs, or they decide for some of it: by themself, or by however many holdings. */
+export function hasPartOf(w: World, personId: Id, companyId: Id): boolean {
+  const c = w.companies[companyId];
+  if (c === undefined) return false;
+  if ((c.shares[personId] ?? 0) > 0) return true;
+  return w.holdingIds.length > 0 && (decidedBy(w, c, personId) > 0 || moneyPart(w, personId, companyId) > 0);
+}
+
+/** True if the event is about the player or a company of which they have a part, also through holdings, as of now. */
 export function concernsPlayer(w: World, companyId: Id | null, personId: Id | null): boolean {
   const player = w.playerId;
   if (player === null) return false;
   if (personId === player) return true;
-  return companyId !== null && (w.companies[companyId]?.shares[player] ?? 0) > 0;
+  return companyId !== null && hasPartOf(w, player, companyId);
 }
 
 /** Drops the oldest entry not about the player when there are too many. */
@@ -40,10 +50,13 @@ export function addNews(
 
 /** Years for which everything about the player is kept whole. */
 const WHOLE_YEARS = 10;
-/** What marks the life of a player, kept for ever: seats, exits, failures and listings. */
+/** What marks the life of a player, kept for ever: seats, exits, failures and listings, and holdings that begin and end. */
 const MILESTONES: readonly NewsKind[] = [
   'seatChanged', 'acquired', 'ipo', 'bankrupt', 'liquidated', 'overtaken', 'playerYear', 'tieChanged', 'married', 'parted', 'childCame', 'relativeDied',
+  'holdingFounded', 'holdingEnded',
 ];
+/** Of what changes in a group, that somebody left with a branch of it. */
+const isBreakUp = ({ kind, data }: News): boolean => kind === 'groupChanged' && data.what === 'branch';
 /**
  * What is about the player in person and is forgotten all the same after those years: who asks for posts all their life
  * has thousands of answers. Not the posts lost, which are part of that life.
@@ -90,7 +103,7 @@ export function foldPlayerNews(w: World): void {
     const isFirst = bought > 0 && !known.has(n.companyId!);
     if (isFirst) known.add(n.companyId!);
     // What stays whole is told once: it is in no sum.
-    if (isFirst || MILESTONES.includes(n.kind) || (n.personId === w.playerId && !passes(n))) {
+    if (isFirst || MILESTONES.includes(n.kind) || isBreakUp(n) || (n.personId === w.playerId && !passes(n))) {
       kept.push(n);
       continue;
     }

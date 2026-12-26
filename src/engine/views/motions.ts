@@ -20,6 +20,7 @@ import { COURSES, PUBLIC, RESHAPES } from '../types';
 import type { Company, Id, Motion, ProposableKind, RelatedDeal, Reshape, World } from '../types';
 import type { AgendaView, AskedView, ChallengeView, CompanyView, DecisionsView, MotionView, ProposalOption, SetbackView } from '../viewTypes';
 import { acquirerOf, holderOf, roundViewsAwaiting, setbacksAwaiting, stateOf } from './common';
+import { buyoutViews } from './group';
 import { lifeCardViews } from './life';
 import { leanViews } from './news';
 import { closingAsks } from './founding';
@@ -445,7 +446,9 @@ export function decisionsView(w: World, obs: Id): DecisionsView {
   const settings = { ...w.settings, pauseOnOffers: pausesForOffers(w), pauseOnLife: w.settings.pauseOnLife ?? true };
   if (stateOf(w, obs) === null) return { open: [], board: [], asked: [], agenda: [], recent: [], rounds: [], setbacks: [], challenges: [], life: [], ...settings };
   const mine = openMotionsOf(w, obs);
-  const open = mine.filter((m) => m.body === 'assembly')
+  // What they have put to the others of a holding of theirs, on which they do not vote: they wait for the answer.
+  const asked = w.holdingIds.flatMap((id) => pendingMotions(w, id)).filter((m) => m.status === 'open' && m.proposerId === obs && weightOf(w, m, obs) === 0);
+  const open = [...mine.filter((m) => m.body === 'assembly'), ...asked]
     .sort((a, b) => a.deadlineDay - b.deadlineDay || a.id - b.id);
   const board = mine.filter((m) => m.body === 'board')
     .sort(asCarriedOut);
@@ -460,11 +463,11 @@ export function decisionsView(w: World, obs: Id): DecisionsView {
       m.result !== undefined && w.day - m.result.day <= RECENT_DAYS
       && (m.result.playerShares > 0 || m.votes[obs] !== undefined || holdsStill(m)))
     .sort((a, b) => b.result!.day - a.result!.day || b.id - a.id);
-  const view = (m: Motion) => motionView(w, obs, m);
+  const view = (m: Motion) => motionView(w, obs, m), buyouts = buyoutViews(w, obs);
   return {
     open: open.map(view), board: board.map(view), asked: askedViews(w, obs, companiesOf(w, obs)),
     agenda: agendaViews(w, obs, [...new Set(rolesOf(w, obs).map(({ companyId }) => companyId))]),
     recent: recent.map(view), rounds: roundViewsAwaiting(w, obs),
-    setbacks: setbackViews(w, obs), challenges: challengeViews(w, obs), life: lifeCardViews(w, obs), ...settings,
+    setbacks: setbackViews(w, obs), challenges: challengeViews(w, obs), ...(buyouts.length > 0 && { buyouts }), life: lifeCardViews(w, obs), ...settings,
   };
 }

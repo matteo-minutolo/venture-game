@@ -15,7 +15,7 @@ import { appointCeo } from '../../src/engine/team';
 import { advanceDay, buryDead } from '../../src/engine/tick';
 import type { World } from '../../src/engine/types';
 import type {
-  ActingView, AdoptionView, CandidateView, CareerView, CharacterView, CompanyView, CourseOffer, DecisionsView, FacesView, FamilyView, FoundingView, GroupPreview, GroupView, JoinerView, LeaderView, MarksView, MoneyMonthsView, NewsView, OpenPostView, PartnersView, PeopleView, PersonView, PlacesView, TreeView,
+  ActingView, AdoptionView, CandidateView, CareerView, CharacterView, CompanyView, CourseOffer, DecisionsView, FacesView, FamilyView, FoundingView, GroupPreview, GroupView, JoinerView, LeaderView, MarksView, MoneyMonthsView, NewsView, OpenPostView, PartnersView, PeopleView, PassingView, PersonView, PlacesView, TreeView, StoryView,
 } from '../../src/engine/viewTypes';
 import { newWorkId } from '../../src/engine/workIds';
 import { createWorld } from '../../src/engine/worldgen';
@@ -27,7 +27,7 @@ import { nameOf } from '../../src/ui/components/family/words';
 import { gestures, reasonText, tieText } from '../../src/i18n/relations';
 import { createSimHandler } from '../../src/worker/handler';
 import { FAMILIES, previewOf, problemsOf } from '../../src/worker/starts';
-import { addGroups, addCharacter, addFamily, addFounded, addLife, asBeforeCharacters, mkPerson, smallWorld, withPlayer } from '../engine/helpers';
+import { addGroups, addCharacter, addFamily, addPassing, addFounded, addLife, asBeforeCharacters, mkPerson, smallWorld, withPlayer } from '../engine/helpers';
 import { CANDIDATES, CAREER } from './samples/career';
 import { COMPANY_BLOCKED, COMPANY_FROM_INSIDE } from './samples/company';
 import { COMPANY_FOUNDED, MARKS_WITH_LOGOS } from './samples/founded';
@@ -38,7 +38,8 @@ import { CAREER_WITH_LOANS, LIFE_CARD, LIFE_CARD_LATE, LIFE_NEWS, TIE_NEWS } fro
 import {
   GROUP_BLOCKED, GROUP_OF_A_FRIEND, HOLDING, HOLDING_BLOCKED, HOLDING_OF_OTHERS, HOLDING_TERMS, LARGE_GROUP, OWNERS, GROUP_PREVIEW, GROUP_REFUSED, SMALL_GROUP, VIA,
 } from './samples/group';
-import { HOLDING_DEEDS } from '../../src/engine/types';
+import { ESTATE_BLOCKS, HOLDING_DEEDS } from '../../src/engine/types';
+import { ESTATE, ESTATE_NO_WILL, ESTATE_REFUSED, GIFT, GIFT_REFUSED, PACT_OFFERS, PASSING, STORY, STORY_ENDED } from './samples/estate';
 import { ADOPTION, FAMILY, FAMILY_ALONE, FAMILY_ASKS, FAMILY_COURTING, FAMILY_TOLD, PARTNERS, PLACES, TREE } from './samples/family';
 import { ITEM_FOR_CHAIR } from './samples/motion';
 import { FACES, PERSON } from './samples/person';
@@ -303,6 +304,25 @@ describe('the samples of the interface are like the answers of the game', () => 
       const text = row.kind === 'tieChanged' ? tieText(row) : lifeNewsText(row);
       expect(text, JSON.stringify(row.data)).toMatch(/^[A-ZÈ][^{}]*[.…]$/);
     }
+  });
+
+  it('the day somebody dies and the story of the dynasty; and what the player leaves holds together until the engine says it', () => {
+    const w = withPlayer('large', { world: smallWorld(5, 0.05) });
+    addPassing(w);
+    const { ask } = asking(w);
+    expect(differences(PASSING, ask<PassingView>('passing'))).toEqual([]);
+    expect(differences(STORY, ask<StoryView>('story'))).toEqual([]);
+    expect(PASSING.choices.map(({ person: { id } }) => id)).toEqual(PASSING.parts.map(({ person: { id } }) => id));
+    // Of the pages whose answers are still to come (Task 19) the figures at least come to the whole, as a reader would count them.
+    for (const sample of [ESTATE, ESTATE_NO_WILL]) {
+      expect(sample.heirs.reduce((sum, { part }) => sum + part, 0)).toBeCloseTo(1, 3);
+      expect(sample.heirs.reduce((sum, { tax }) => sum + tax, 0)).toBe(sample.tax);
+      expect(sample.heirs.reduce((sum, { value }) => sum + value, 0)).toBe(sample.total);
+      for (const { person, relation, takes } of sample.heirs) expect([takes !== undefined, relationWord(relation, person.sex)]).toEqual([true, expect.stringMatching(/^[a-z ]+$/)]);
+    }
+    for (const block of [ESTATE_REFUSED.block, GIFT_REFUSED.block, ...PACT_OFFERS.map((one) => one.block)]) if (block !== null) expect(words.errors[block]).toMatch(/\.$/);
+    for (const block of ESTATE_BLOCKS) expect(words.errors[block], block).toMatch(/^[A-ZÈ][^{}]*\.$/);
+    expect([STORY_ENDED.endedIso, GIFT.block]).toEqual(['2101-03-01', null]);
   });
 
   it('the family of the player, who may come into it, and the tree', () => {

@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { abilityOf } from '../../src/engine/abilities';
 import { opinionOf } from '../../src/engine/bonds';
-import { addMonths } from '../../src/engine/calendar';
+import { addMonths, nextQuarterStart } from '../../src/engine/calendar';
 import { issueShares } from '../../src/engine/captable';
 import { bearChild } from '../../src/engine/children';
 import { setExtra } from '../../src/engine/columns';
@@ -108,6 +108,41 @@ describe('who may be put to work, and where', () => {
     for (let i = 0; i < 40 && c.ceoId === former; i++) advanceDay(w);
     expect(c.ceoId).toBe(son);
     expect(checkInvariants(w)).toEqual([]);
+  });
+
+  it('who leads and leaves the lead to them asks the board where there is one, at its next meeting, as for anybody (R197); and goes by choice', () => {
+    const s = scene({ part: 0.7, good: 0.5 });
+    const { w, c, me, son } = s;
+    mkBoard(w, c, [me, mkPerson(w).id, mkPerson(w).id]);
+    // Who has just come to lead it is not to be changed yet, whoever would come after.
+    expect(placesFor(w, son).some(({ post: { kind } }) => kind === 'ceo')).toBe(false);
+    for (const role of w.roles[me]!) role.sinceDay = w.day - 1_000;
+    c.ceoSinceDay = w.day - 1_000;
+    expect(placesFor(w, son)).toContainEqual(expect.objectContaining({ post: post(c), payM: salaryFor(w, c, son, 'ceo'), isEarly: false, isVoted: true }));
+    expect(put(s)).toEqual(OK);
+    expect(c.ceoId).toBe(me);
+    const motion = w.motions[w.motionIds.at(-1)!]!;
+    expect(motion).toMatchObject({ kind: 'replaceCeo', body: 'board', proposerId: me, payload: { successorId: son } });
+    expect(motion.votingFromDay).toBe(nextQuarterStart(w.day));
+    for (let i = 0; i < 130 && c.ceoId === me; i++) {
+      if (w.motions[motion.id] !== undefined && w.day >= motion.votingFromDay) {
+        for (const { personId } of c.board!.seats) motion.votes[personId] ??= 'yes';
+      }
+      advanceDay(w);
+    }
+    expect(c.ceoId).toBe(son);
+    expect(w.news.filter(({ kind, personId }) => kind === 'postLost' && personId === me).map(({ data }) => data.how)).toEqual(['resigned']);
+  });
+
+  it('who is too good for the company does not come, and that is what is said (R197)', () => {
+    const s = scene({ change: { stage: 'idea' } });
+    const { w, c, me, son } = s;
+    w.persons[son]!.abilities = Array(10).fill(0.98) as number[];
+    w.persons[son]!.repIndustry = 1;
+    const { offers, tooGoodFor } = placesView(w, me, son)!;
+    expect(offers.some(({ post: { area } }) => area === 'finance')).toBe(false);
+    expect(tooGoodFor).toEqual([{ companyId: c.id, companyName: c.name }]);
+    expect(put(s, 'finance')).toEqual(no('tooGood'));
   });
 
   it('who sits on the board asks it, as for anybody', () => {

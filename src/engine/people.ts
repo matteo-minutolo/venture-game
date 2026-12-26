@@ -1,6 +1,6 @@
 /** People: generation, ageing, death and succession. */
 import { averageAbility } from './abilities';
-import { yearsBetween } from './calendar';
+import { addMonths, yearsBetween } from './calendar';
 import { companiesOf, transferShares } from './captable';
 import { setExtra } from './columns';
 import { initialFame } from './fame';
@@ -14,7 +14,7 @@ import { ramp } from './longRun';
 import { chance, hash01, pick, randInt, randNormal } from './rng';
 import { withdrawAll } from './rounds';
 import { WORLD } from './types';
-import type { Cents, Family, Id, Past, Person, Relation, World } from './types';
+import type { Cents, Day, Family, Id, Past, Person, Relation, World } from './types';
 
 export const ADULT_AGE = 18;
 /** [youngest, oldest] age of a newly created person, and of a newly created heir. */
@@ -24,6 +24,8 @@ const DAYS_PER_YEAR = 365.2425;
 /** Keep what is drawn of the player's relatives apart from the other draws that start from an id. */
 export const KIN_DRAW = 34;
 const DEATH = 0, HEIR = 8;
+/** How many months before the day of who will die the signs of it are felt, for who lives apart from the player (see health.ts). */
+export const SIGN_MONTHS = 6;
 /** As far as a nephew: beyond, nobody is an heir. */
 const HEIR_STEPS = 3;
 
@@ -128,7 +130,7 @@ export function age(w: World, p: Pick<Person, 'birthDay' | 'deathDay'>): number 
 }
 
 /** Probability of dying within a year at the given age. */
-function yearlyMortality(w: World, years: number): number {
+export function yearlyMortality(w: World, years: number): number {
   let probability = 0;
   for (const band of w.pack.params.model.mortality) {
     if (band.fromAge > years) break;
@@ -136,6 +138,11 @@ function yearlyMortality(w: World, years: number): number {
   }
   return probability;
 }
+
+/** Whether the draw that a relative of the player has for themself, and not of the world, falls on them on that 1 January: it can be asked before the day comes. */
+export const diesInYear = (w: World, id: Id, day: Day): boolean =>
+  // Of who has married into the family since the signs of that year were felt, nobody would have had any.
+  !(isKinId(id) && (w.persons[id]!.wed?.day ?? -Infinity) > addMonths(day, -SIGN_MONTHS)) && hash01(w.seed, id, KIN_DRAW, DEATH, day) < yearlyMortality(w, yearsBetween(w.persons[id]!.birthDay, day));
 
 /**
  * Decides who dies this year and returns their ids, ascending. The caller
@@ -148,8 +155,7 @@ export function stepPeopleYear(w: World): Id[] {
   const persons = Object.values(w.persons).sort((a, b) => a.id - b.id);
   for (const p of persons) {
     if (p.deathDay !== null || p.isPlayer) continue;
-    const probability = yearlyMortality(w, age(w, p));
-    const lives = isKinId(p.id) || sharesFamily(w, p.id) ? hash01(w.seed, p.id, KIN_DRAW, DEATH, w.day) >= probability : !chance(w, probability);
+    const lives = isKinId(p.id) || sharesFamily(w, p.id) ? !diesInYear(w, p.id, w.day) : !chance(w, yearlyMortality(w, age(w, p)));
     // Of those who come into the world as children, nobody dies before they are of age.
     if (lives || ownsDeath(w, p.id) || (isKinId(p.id) && isMinor(w, p.id))) continue;
     p.deathDay = w.day;

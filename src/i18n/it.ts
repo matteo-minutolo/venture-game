@@ -521,6 +521,7 @@ const errors: Record<
   notYours: 'Questa scelta non spetta a te.',
   alreadySo: 'È già così.',
   stillStudies: 'Prima deve finire gli studi.',
+  tooGood: 'È troppo in gamba per questa azienda: non verrebbe, nemmeno per te.',
   tooManyGames: 'Hai già 10 partite, il massimo. Elimina una partita per fare posto a un’altra.',
   openElsewhere: 'Questa partita è già aperta in un’altra scheda. Continua da lì, oppure chiudi quella scheda e riprova.',
 };

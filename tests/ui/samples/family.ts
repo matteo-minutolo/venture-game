@@ -19,7 +19,7 @@ const GESTURES: NonNullable<FamilyView['spouse']>['gestures'] = [
 /** One of each thing that may wait for a choice. */
 export const FAMILY_ASKS: FamilyAskView[] = [
   { kind: 'cold', person: BRUNO, sinceIso: '2041-02-01', untilIso: '2042-02-01' }, { kind: 'name', person: ZOE, sinceIso: '2041-05-12', untilIso: '2041-07-11' },
-  { kind: 'school', person: NINA, sinceIso: '2041-05-20', untilIso: '2041-06-19' }, { kind: 'studies', person: LEO, sinceIso: '2041-05-22', untilIso: '2041-06-21' },
+  { kind: 'school', person: NINA, sinceIso: '2041-05-20', untilIso: '2041-06-19' }, { kind: 'studies', person: LEO, sinceIso: '2041-05-22', untilIso: '2041-06-21' }, { kind: 'care', person: BRUNO, sinceIso: '2041-06-01', untilIso: '2041-07-01' },
 ];
 
 /** Married, with a baby, a girl at school and a boy who studies; the other is ill and is thinking of leaving. */
@@ -47,8 +47,11 @@ export const FAMILY: FamilyView = {
   ],
   child: { wants: true, block: null },
   health: [
-    { person: BRUNO, conditions: [{ condition: 'serious', sinceIso: '2041-03-01', attention: 0, care: { level: 1, costsM: [0, 3_000_00, 15_000_00] } }] },
-    { person: person(900, 'Anna', 'Bruni', 'f'), conditions: [{ condition: 'tired', sinceIso: '2041-04-01', attention: 5, care: null }] },
+    { person: BRUNO, conditions: [{ condition: 'serious', sinceIso: '2041-03-01', attention: 0, care: { level: 1, costsM: [0, 3_000_00, 15_000_00], buys: 'odds', attention: null }, rest: null }] },
+    { person: person(900, 'Anna', 'Bruni', 'f'), conditions: [
+      { condition: 'tired', sinceIso: '2041-04-01', attention: 5, care: null, rest: null },
+      { condition: 'serious', sinceIso: '2041-05-01', attention: 15, care: { level: 1, costsM: [0, 3_000_00, 15_000_00], buys: 'time', attention: [20, 15, 10] }, rest: { upTo: 40, isResting: false } },
+    ] },
   ],
   costs: { own: 4_000_00, spouse: 1_600_00, children: 2_700_00, schools: 1_000_00, care: 3_000_00, total: 12_300_00 },
   asks: FAMILY_ASKS,
@@ -78,6 +81,7 @@ export const PLACES: PlacesView = {
     { post: { companyId: 20, kind: 'cLevel', area: 'finance' }, payM: 5_200_00, isEarly: false, isVoted: false, companyName: 'Alfa' },
     { post: { companyId: 20, kind: 'ceo', area: null }, payM: 8_000_00, isEarly: true, isVoted: true, companyName: 'Alfa' },
   ],
+  tooGoodFor: [{ companyId: 21, companyName: 'Beta' }],
 };
 
 const node = (who: LifePerson, relation: TreeNode['relation'], generation: number, more: Partial<TreeNode> = {}): TreeNode => ({

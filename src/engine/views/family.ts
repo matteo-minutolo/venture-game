@@ -4,15 +4,16 @@
  */
 import { addMonths, isoFromDay, nextQuarterStart, quarterStart, ymd } from '../calendar';
 import { adoptable, adoptionBlock, childBlock } from '../children';
+import { attentionTaken, isResting } from '../health';
 import { familyAsks, familyGoesOn, livingCosts } from '../household';
-import { householdOf, kinOf, relationOf, spouseOf } from '../kin';
+import { householdOf, kinOf, relationOf, relativesOf, spouseOf } from '../kin';
 import { balance } from '../ledger';
 import { closenessOf, partnersFor, separationTerms, weddingTerms } from '../marriage';
 import { age, whoIs } from '../people';
-import { placesFor, placingBlock } from '../placing';
+import { lookForPlaces, placingBlock } from '../placing';
 import { mentorOffers, schoolOffers, studiesOffers } from '../schooling';
 import { realNameOf } from '../teamViews';
-import type { CourtGesture, Id, Ill, MeetingPlace, World } from '../types';
+import type { Care, CourtGesture, Id, Ill, MeetingPlace, World } from '../types';
 import { COURT_GESTURES } from '../types';
 import type {
   AdoptionView, ChildView, ConditionView, CourtGestureView, CourtshipView, CoupleView, FamilyAskView, FamilyView, PartnersView, PlacesView, SpouseView, TreeNode, TreeView,
@@ -71,11 +72,20 @@ function childView(w: World, me: Id, id: Id): ChildView {
   };
 }
 
-function conditionView(w: World, { id: condition, since, care }: Ill, isMine: boolean): ConditionView {
-  const { conditions, care: levels } = w.pack.params.health;
+/** As far as an illness is news (health.ts). */
+const ILL_STEPS = 2;
+
+function conditionView(w: World, { id: condition, since, care }: Ill, isMine: boolean, isHome: boolean): ConditionView {
+  const { care: levels, rest } = w.pack.params.health;
+  const isSerious = condition === 'serious';
+  const byLevel = <T>(of: (level: Care) => T): [T, T, T] => [of(0), of(1), of(2)];
   return {
-    condition, sinceIso: isoFromDay(since), attention: isMine ? conditions[condition].attention : 0,
-    care: condition === 'serious' || condition === 'lastStretch' ? { level: care, costsM: [levels[0].costM, levels[1].costM, levels[2].costM] } : null,
+    condition, sinceIso: isoFromDay(since), attention: isMine ? attentionTaken(w, { id: condition, care }) : 0,
+    // Who lives apart sees to it by themself.
+    care: isHome && isSerious ? {
+      level: care, costsM: byLevel((level) => levels[level].costM), buys: isMine ? 'time' : 'odds', attention: isMine ? byLevel((level) => attentionTaken(w, { id: condition, care: level })) : null,
+    } : null,
+    rest: isMine && isSerious ? { upTo: rest.upTo, isResting: isResting(w) } : null,
   };
 }
 
@@ -87,14 +97,15 @@ export const familyAskViews = (w: World, obs: Id): FamilyAskView[] => (!isPlayin
 
 export function familyView(w: World, obs: Id): FamilyView | null {
   if (!isPlaying(w, obs)) return null;
-  const costs = livingCosts(w);
+  const costs = livingCosts(w), home = new Set(householdOf(w));
   const children = kinOf(w, obs).children.filter((id) => w.persons[id]?.deathDay === null).sort((a, b) => w.persons[a]!.birthDay - w.persons[b]!.birthDay || a - b);
   return {
     name: w.families[w.dynasty!.familyId]!.name, courtship: courtshipView(w), spouse: spouseView(w, obs), children: children.map((id) => childView(w, obs, id)),
     child: { wants: w.player!.wantsChild !== undefined, block: childBlock(w) },
-    health: householdOf(w).flatMap((id) => {
-      const ills = w.persons[id]!.ills ?? [];
-      return ills.length === 0 ? [] : [{ person: lifePerson(w, id)!, conditions: ills.map((ill) => conditionView(w, ill, id === obs)) }];
+    // Of who lives apart what is known of them: only something serious.
+    health: [...new Set([...home, ...relativesOf(w, obs, ILL_STEPS)])].flatMap((id) => {
+      const ills = w.persons[id]?.ills ?? [];
+      return ills.length === 0 ? [] : [{ person: lifePerson(w, id)!, conditions: ills.map((ill) => conditionView(w, ill, id === obs, home.has(id))) }];
     }),
     costs: { ...costs, total: Object.values(costs).reduce((sum, part) => sum + part, 0) }, asks: familyAskViews(w, obs),
   };
@@ -125,7 +136,11 @@ export function placesView(w: World, obs: Id, personId: Id): PlacesView | null {
   const person = lifePerson(w, personId);
   if (!isPlaying(w, obs) || person === null || w.persons[personId] === undefined || personId === obs) return null;
   const block = placingBlock(w, personId);
-  return { person, block, offers: block !== null ? [] : placesFor(w, personId).map((offer) => ({ ...offer, companyName: w.companies[offer.post.companyId]?.name ?? '' })) };
+  const nameOf = (id: Id) => w.companies[id]?.name ?? '';
+  const { offers, tooGoodFor } = lookForPlaces(w, personId);
+  return {
+    person, block, offers: offers.map((offer) => ({ ...offer, companyName: nameOf(offer.post.companyId) })), tooGoodFor: tooGoodFor.map((companyId) => ({ companyId, companyName: nameOf(companyId) })),
+  };
 }
 
 /** The most generations that are given at once, up and down together. */

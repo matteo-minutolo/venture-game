@@ -8,7 +8,7 @@
 import { addMonths } from './calendar';
 import { carryOutChild, childrenCostM, stepChildrenMonth } from './children';
 import { setExtra } from './columns';
-import { careCostM, carryOutHealth, stepHealthMonth } from './health';
+import { careCostM, carryOutHealth, stepHealthMonth, waitsForCare } from './health';
 import { isCloseKin, isMinor, isTold, kinOf, relationOf } from './kin';
 import { isKinId } from './kinIds';
 import { carryOutMarriage, spouseCostM, stepMarriageMonth } from './marriage';
@@ -82,8 +82,8 @@ export const livingCostM = (w: World): Cents => Object.values(livingCosts(w)).re
 
 // ---- What waits for a choice
 
-/** The player has been asked to marry; who they are married to thinks of leaving; a child has just come and may be given another name; a school, or what to study, is to be chosen. */
-export type FamilyAskKind = 'proposal' | 'cold' | 'name' | 'school' | 'studies';
+/** The player has been asked to marry; who they are married to thinks of leaving; a child has just come and may be given another name; a school, or what to study, is to be chosen; somebody at home, the player included, is seriously ill, and how they are looked after is. */
+export type FamilyAskKind = 'proposal' | 'cold' | 'name' | 'school' | 'studies' | 'care';
 /** `since`: the day it came up; `until`: the last day on which the answer counts, after which things go on as they are. */
 export interface FamilyAsk { kind: FamilyAskKind; personId: Id; since: Day; until: Day }
 
@@ -104,6 +104,7 @@ export function familyAsks(w: World): FamilyAsk[] {
     const since = child.upbringing?.asks;
     if (since !== undefined) asks.push({ kind: asksStudies(w, personId) ? 'studies' : 'school', personId, since, until: since + answerDays });
   }
+  for (const { id, ill } of waitsForCare(w)) asks.push({ kind: 'care', personId: id, since: ill.since, until: addMonths(ill.since, 1) });
   return asks.sort((a, b) => a.since - b.since || a.personId - b.personId);
 }
 
@@ -162,6 +163,10 @@ export function endWedding(w: World, id: Id, how: 'parted' | 'died'): void {
   if (person === undefined || other === undefined) return;
   for (const [one, was] of [[person, other.id], [other, person.id]] as const) {
     setExtra(one, 'wed', undefined);
+    // Whoever leaves the house is as ill as they were, and sees to it by themself (health.ts).
+    if (how === 'parted' && one.id !== w.playerId && one.ills !== undefined) {
+      setExtra(one, 'ills', one.ills.map(({ id: which, since, until, cared }) => ({ id: which, since, until, care: 0 as const, ...(cared !== undefined && { cared }) })));
+    }
     if (how === 'parted') setExtra(one, 'kin', { ...kinOf(w, one.id), former: [...(one.kin?.former ?? []), was] });
   }
   if (w.player != null && (id === w.playerId || other.id === w.playerId)) delete w.player.wantsChild;

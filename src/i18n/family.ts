@@ -35,6 +35,7 @@ export const asks: Record<FamilyAskKind, string> = {
   name: 'Puoi scegliere il nome di {name}.',
   school: 'C’è da scegliere la scuola per {name}.',
   studies: 'C’è da scegliere che cosa studierà {name}.',
+  care: 'C’è da scegliere come curare {name}.',
 };
 
 const bySex = (line: string, sex: 'm' | 'f') => line.replace(/\{([^{}|]*)\|([^{}|]*)\}/g, (_, him: string, her: string) => (sex === 'f' ? her : him));

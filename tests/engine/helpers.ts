@@ -481,7 +481,7 @@ export function addFamily(w: World): { spouse: Id; former: Id; daughter: Id; son
   const [son, daughter] = [child('Leo', 'm', 19, former), child('Nina', 'f', 8, spouse)];
   setExtra(w.persons[daughter]!, 'upbringing', { school: 'private', since: years(2), named: true, mentorId: null, years: [1, 1, 0], asks: w.day });
   setExtra(w.persons[son]!, 'upbringing', { school: 'state', since: years(5), named: true, mentorId: null, years: [13, 0, 0], studies: { level: 'degree', field: 'finance', until: w.day + 900 } });
-  setExtra(w.persons[spouse]!, 'ills', [{ id: 'serious', since: w.day - 20, until: w.day + 400, care: 1 }]);
+  setExtra(w.persons[spouse]!, 'ills', [{ id: 'serious', since: w.day - 20, until: w.day + 400, care: 1, chosen: true }]);
   setExtra(me, 'ills', [{ id: 'ailment', since: w.day - 100, until: null, care: 0 }]);
   Object.assign(w.player!, { wantsChild: w.day - 50, parted: { [former]: w.day - 700 }, strain: { inARow: 2, inAll: 9 } });
   return { spouse, former, daughter, son };

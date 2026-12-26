@@ -33,7 +33,7 @@ import { stepPlayerDay, stepPlayerMonth } from './player';
 import { tidyWork } from './commands';
 import { closeBondsOf } from './bonds';
 import { stepTies } from './gestures';
-import { closeJobsOf, stepJobsDay, stepJobsMonth, succession } from './jobs';
+import { closeJobsOf, handOver, stepJobsDay, stepJobsMonth, succession } from './jobs';
 import { stepDiscovery } from './discovery';
 import { noteChange } from './remembered';
 import { closeStudyOf, stepStudyDay } from './study';
@@ -104,7 +104,9 @@ function applyMotion(w: World, m: Motion, later: Motion[]): boolean {
           && (named === w.playerId ? isInGame(w) : wouldLead(w, company, named));
         // With nobody named, the player may be asked first: until they answer, whoever leads the company stays.
         if (named === null && succession(w, company, 'dismissed')) break;
-        appointCeo(w, company, comes ? named : null, 'dismissed', comes ? null : named);
+        // Whoever leads the company and has asked for somebody in their place leaves it by choice: nobody has put them out.
+        if (comes && company.ceoId === w.playerId && m.proposerId === w.playerId) handOver(w, w.playerId, company, named);
+        else appointCeo(w, company, comes ? named : null, 'dismissed', comes ? null : named);
         if (comes) noteChange(w, m, company, named, 'comes');
       }
       break;

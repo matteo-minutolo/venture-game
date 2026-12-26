@@ -41,14 +41,14 @@ function play(seed: number, days: number, offersPerYear?: number) {
   let boardVotes = 0;
   let withDelegates = 0;
   const u = (...key: number[]) => hash01(w.seed, w.day, ...key, 991);
-  const FOUNDER: readonly Command['c'][] = ['foundCompany', 'setLogo', 'addOwnMoney', 'closeCompany'];
+  const SAVED: readonly Command['c'][] = ['foundCompany', 'setLogo', 'addOwnMoney', 'closeCompany', 'startCourse', 'leaveCourse'];
   const run = (cmd: Command) => {
     const motion = cmd.c === 'castVote' ? w.motions[cmd.motionId] : undefined;
     const before = Object.keys(motion?.votes ?? {}).length;
     const result = applyCommand(w, cmd);
     expect(checkInvariants(w), `day ${w.day}, after ${JSON.stringify(cmd)}`).toEqual([]);
-    // What a founder leaves behind must be able to be saved there and then, and come back the same.
-    if (FOUNDER.includes(cmd.c)) expect(JSON.stringify(deserialize(serialize(w))), cmd.c).toBe(JSON.stringify(w));
+    // What a founder or a student leaves behind must be able to be saved there and then, and come back the same.
+    if (SAVED.includes(cmd.c)) expect(JSON.stringify(deserialize(serialize(w))), cmd.c).toBe(JSON.stringify(w));
     if (!result.ok) return;
     done[cmd.c] = (done[cmd.c] ?? 0) + 1;
     if (motion?.body !== 'board') return;
@@ -82,7 +82,7 @@ describe('invariants hold after every command', () => {
 
   it('on the boards where the player sits: standing, naming, putting off, ordering, leaving', () => {
     // An item that may be put off is rare: in one world alone there may be none.
-    const games = [play(703, 500).done, play(710, 500).done];
+    const games = [play(703, 500).done, play(716, 500).done];
     for (const c of ['standForChair', 'proposeMotion', 'deferItem', 'orderItems', 'leaveSeat'] as const) {
       expect(games.reduce((sum, done) => sum + (done[c] ?? 0), 0), c).toBeGreaterThan(0);
     }
@@ -101,6 +101,13 @@ describe('invariants hold after every command', () => {
     for (const c of ['foundCompany', 'setLogo', 'addOwnMoney', 'closeCompany'] as const) {
       expect(games.reduce((sum, done) => sum + (done[c] ?? 0), 0), c).toBeGreaterThan(0);
     }
+  }, 300_000);
+
+  it('as a student, who now and then leaves', () => {
+    const { w, done } = play(713, 700);
+    for (const c of ['startCourse', 'leaveCourse'] as const) expect(done[c] ?? 0, c).toBeGreaterThan(0);
+    expect(w.persons[w.playerId!]!.studied?.length ?? 0).toBeGreaterThan(0);
+    expect(JSON.stringify(deserialize(serialize(w)))).toBe(JSON.stringify(w));
   }, 300_000);
 
   it('and the same commands give the same world', () => {

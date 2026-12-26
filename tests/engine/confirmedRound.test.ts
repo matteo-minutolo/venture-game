@@ -70,7 +70,7 @@ describe('a round opens as it was confirmed', () => {
         }
         expect(lastRound(w, c)).toMatchObject({ targetAmount: amount, pricePerShare: price });
         const sold = Math.floor(amount / price);
-        expect(sold / (sold + c.sharesOutstanding)).toBeLessThanOrEqual(founderRules(w).idea.rounds.partMost);
+        expect(sold / (sold + c.sharesOutstanding)).toBeLessThanOrEqual(companyView(w, me(w), id).roundTerms!.byAmount!.partMost);
       }
     }
   });
@@ -119,6 +119,15 @@ describe('investors stand by what they were asked', () => {
     const amount = Math.floor(targetAmount! / 2);
     expect(openDecidedRound(structuredClone(w), c, amount, pricePerShare, ofShares)).toBeNull();
     expect(openDecidedRound(w, c, amount, pricePerShare, ofShares, counted)).toMatchObject({ pricePerShare, targetAmount: amount });
+  });
+
+  it('and though the idea looks so much better, or worse, that the most they take is another part', () => {
+    const { w, c } = game({ hired: true });
+    const { rounds } = founderRules(w).idea;
+    rounds.partMost = [0.25, 0.25, 0.25, 0.25, 0.25];
+    const { targetAmount, pricePerShare, ofShares, counted } = maybeProposeRound(w, c)!.payload as Record<string, number>;
+    rounds.partMost = [0.2, 0.2, 0.2, 0.2, 0.2];
+    expect(openDecidedRound(w, c, targetAmount!, pricePerShare, ofShares, counted)).toMatchObject({ pricePerShare, targetAmount });
   });
 });
 

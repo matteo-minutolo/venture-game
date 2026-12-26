@@ -21,7 +21,10 @@ describe('the figures of who founds, in the guide', () => {
   test('when investors listen, and how much of it a round sells', () => {
     expect(guide).toContain(`restano soldi per meno di ${WORDS[askBelowMonths]} mesi`);
     expect(decisions).toContain(`ha soldi per ${WORDS[askBelowMonths]} mesi o più, gli investitori non ti ascoltano`);
-    expect(decisions).toContain(`Un aumento vende al massimo il ${partMost * 100}% di un'azienda ancora piccola`);
+    const [least, most] = [Math.min(...partMost), Math.max(...partMost)];
+    expect(decisions).toContain(`Un aumento vende al massimo il ${least * 100}% di un'azienda ancora piccola, o il ${most * 100}% se l'idea convince`);
+    expect(decisions).toContain(`Il massimo è il ${least * 100}%, o il ${most * 100}% per le idee`);
+    expect([most, decisions.includes('Un aumento vende al massimo un quarto')]).toEqual([0.25, true]);
   });
 
   test('what it takes to begin', () => {

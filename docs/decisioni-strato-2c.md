@@ -31,7 +31,7 @@ Che cosa provare è in `docs/come-provare.md`.
 - **Un'azienda che fondi non chiede capitale da sola** finché non lo decidi tu, con la casella sotto **Chiedi capitale**. [R154]
 - **Quando la cassa va sotto zero il tempo si ferma.** L'avviso dice quanto serve per restare sopra zero anche dopo le spese del mese, entro quando, e in che giorno l'azienda fallisce. Se metti di meno, fallisce lo stesso. [R154]
 - **Un voto può rimandare il fallimento una volta sola**: dopo sei mesi sotto zero fallisce comunque. Se il voto dice di no, passano tre mesi prima di poter chiedere ancora capitale. Vale per le aziende che guidi, che hai fondato o di cui hai più di un terzo. [R157]
-- **Chiedere meno soldi costa meno azioni**, anche nel primo aumento. Il 20% è il massimo, non un prezzo fisso. [R164]
+- **Chiedere meno soldi costa meno azioni**, anche nel primo aumento. Il massimo è il 20%, o il 25% per le idee che convincono di più gli investitori: non è un prezzo fisso. [R164, R167]
 - **Quando l'azienda è cresciuta il modulo parte dalla cifra che chiederebbe da sola.** Chiedere il massimo spesso fa fallire l'aumento. [R164]
 - **I mesi di soldi si contano in un modo solo**, con le spese che crescono: è lo stesso conto al quarto passo e dopo. [R164]
 - **Se nessuno mette altri soldi, l'azienda fallisce**: il tempo si ferma e leggi quanto hai perso, spese di fondazione comprese. Vale anche se la guida un altro. [R154]
@@ -45,7 +45,7 @@ Che cosa provare è in `docs/come-provare.md`.
 ### Chi comanda
 
 - **Nelle aziende che fondi e guidi nessuno viene assunto o mandato via senza di te**, finché non spunti la casella. [R164]
-- **Con più di metà delle azioni nessuno può toglierti la guida.** Se scendi sotto, gli altri soci possono mettere un altro al tuo posto. Un aumento vende al massimo il 20%: se non compri mai, può succedere al terzo o al quarto.
+- **Con più di metà delle azioni nessuno può toglierti la guida.** Se scendi sotto, gli altri soci possono mettere un altro al tuo posto. Un aumento vende al massimo un quarto dell'azienda: se non compri mai, può succedere al terzo o al quarto.
 - **Guidare un'azienda appena nata non ti fa ancora trovare lavoro altrove.** Conta quando l'azienda è cresciuta. *Carriera* lo dice. [R141]
 - **Nessuno ti offre la guida di un'azienda senza che la chieda**, finché non hai passato in tutto un anno a guidarne una o a farne il dirigente. *Carriera* lo dice. [R166]
 
@@ -80,7 +80,7 @@ Che cosa provare è in `docs/come-provare.md`.
 - **Le quote per i dirigenti escono dalle tue**, non da quelle degli investitori. Restano tue finché non assumi. Se è sbagliata: assumere ti costa un po' troppo. [D9]
 - **Parenti e tue altre aziende non possono comprare la tua idea.** Altrimenti potresti venderla a te stesso con i soldi degli investitori. Se è sbagliata: non puoi aiutare un'idea con un'altra tua azienda. [R133]
 - **Nessuno compra per intero un'azienda che è ancora un'idea.** Se è sbagliata: manca un modo di uscire presto. [R132]
-- **Un aumento vende al massimo il 20% di un'azienda ancora piccola.** Se è sbagliata: raccogli poco alla volta. [R132]
+- **Un aumento vende al massimo il 20% di un'azienda ancora piccola, o il 25% se l'idea convince di più gli investitori.** Se è sbagliata: raccogli poco alla volta. [R132]
 - **Ogni investitore interessato si fa avanti al massimo una volta l'anno.** Se è sbagliata: vendere richiede troppa pazienza.
 - **Lasciare indietro tante aziende piccole abbassa la fiducia nelle tue idee** per cinque anni. Se è sbagliata: chi ha avuto sfortuna fatica troppo a ricominciare. [R132]
 - **Il pubblico della borsa conta tra gli «altri» solo quando sei tu a proporre di chiudere.** Se è sbagliata: il mondo chiude troppe o troppo poche aziende.

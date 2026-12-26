@@ -242,6 +242,9 @@ export function seenOpinion(w: World, personId: Id): Opinion | null {
   return foretelling(me, () => opinionWith(w, personId, me, mindsOf(w, personId, me)));
 }
 
+/** The same, whole, but for what they are to the player by birth or by marriage: what comes of what they have lived, and of what they are like. 0 for who has never met them. */
+export const seenFeeling = (w: World, personId: Id): number => (seenOpinion(w, personId)?.reasons ?? []).reduce((sum, { kind, value }) => (kind === 'kin' ? sum : sum + value), 0);
+
 /** Whether what others think of the player counts for nothing now: see `unmoved`. */
 let isUnmoved = false;
 

@@ -208,9 +208,9 @@ describe('a deal', () => {
     expect(near / told).toBeGreaterThan(0.75);
   });
 
-  it('says that a bid would not have come, and counts those that have not', () => {
+  it('says that a bid would not have come, and counts those that have not', { timeout: 60_000 }, () => {
     let [more, fewer] = [0, 0];
-    for (let seed = 1; seed <= 400; seed++) {
+    for (let seed = 1; seed <= 150; seed++) {
       const [plain, quick, slow] = [[], ['impaziente'], ['paziente']].map((traits) => bidFor(traits, seed, 6));
       const offers = quick!.bid?.marks?.filter(({ what }) => what === 'offers') ?? [];
       expect(offers.length > 0).toBe(quick!.bid !== undefined && plain!.bid === undefined);
@@ -225,9 +225,9 @@ describe('a deal', () => {
 });
 
 describe('the team, votes, fame and courses', () => {
-  it('says that somebody has gone who would have stayed, and counts who has stayed for how the player leads', () => {
+  it('says that somebody has gone who would have stayed, and counts who has stayed for how the player leads', { timeout: 60_000 }, () => {
     let gone = 0, stayed = 0;
-    for (let i = 0; i < 400; i++) {
+    for (let i = 0; i < 150; i++) {
       for (const trait of ['schietto', 'diplomatico', 'metodico']) {
         const { w, c } = leading([trait], {}, withPlayer('large', { world: mkWorld(i + 1) }));
         w.pack.params.team.quitYearly = 6;

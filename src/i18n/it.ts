@@ -742,10 +742,10 @@ const person = {
   counts: 'Che cosa conta',
 } as const;
 
-const starts: Record<PlayerSetup['start'], { name: string; difficulty: string }> = {
-  modest: { name: 'Con lo stipendio', difficulty: 'Difficile' },
-  medium: { name: 'Con un’eredità', difficulty: 'Media' },
-  large: { name: 'Con un patrimonio', difficulty: 'Facile' },
+const starts: Record<PlayerSetup['start'], { name: string }> = {
+  modest: { name: 'Con lo stipendio' },
+  medium: { name: 'Con un’eredità' },
+  large: { name: 'Con un patrimonio' },
 };
 
 export const it = {
@@ -787,7 +787,7 @@ export const it = {
   },
   newGame: {
     title: 'Nuova partita',
-    steps: { world: 'Passo 1 di 2: il mondo', character: 'Passo 2 di 2: il personaggio' },
+    steps: { world: 'Prima il mondo, poi il personaggio' },
     world: 'Mondo:',
     changeWorld: 'Cambia mondo',
     name: 'Nome della partita',
@@ -799,26 +799,19 @@ export const it = {
     mode: 'Come vuoi giocare',
     play: 'Gioca',
     observe: 'Osserva soltanto',
+    playHelp: 'Crei un personaggio e vivi la sua vita: lavori, investi, fondi aziende.',
     observeHelp: 'Guardi il mondo che va avanti da solo, senza un personaggio e senza investire.',
     firstName: 'Nome',
     lastName: 'Cognome',
     sex: 'Sesso',
     sexes: { f: 'Donna', m: 'Uomo' },
     age: 'Età',
-    missingName: 'Scrivi nome e cognome.',
-    missingSex: 'Scegli il sesso.',
-    badAge: 'L’età va da {min} a {max} anni.',
-    startLabel: 'Da dove parti',
     starts,
-    startCash: 'In cassa',
-    startSalary: 'Stipendio',
-    startLiving: 'Spese',
     perMonth: '{amount} al mese',
     noSalary: 'nessuno',
     start: 'Inizia',
     creating: 'Creo il mondo…',
     failed: 'Non è stato possibile creare il mondo. Riprova, oppure ricarica la pagina.',
-    autosave: 'Il gioco si salva da solo a ogni trimestre e quando metti in pausa.',
   },
   /** What is real, on the pages of a game begun from a real world. */
   realNames: {

@@ -10,14 +10,14 @@ export const PLAYER = { firstName: 'Anna', lastName: 'Bruni', sex: 'f', age: 35 
 export async function newGame(page: Page, { start }: { start: 'modest' | 'medium' | 'large' }): Promise<void> {
   await page.goto('/');
   await page.getByRole('button', { name: 'Nuova partita' }).click();
+  await page.getByLabel('Numero del mondo').fill(String(SEED));
   await page.getByRole('button', { name: 'Avanti' }).click();
   await page.getByLabel('Nome', { exact: true }).fill(PLAYER.firstName);
   await page.getByLabel('Cognome').fill(PLAYER.lastName);
   await page.getByRole('button', { name: 'Donna' }).click();
   await page.getByLabel('Età').fill(String(PLAYER.age));
   await page.getByTestId(`start-${start}`).click();
-  await page.getByLabel('Numero del mondo').fill(String(SEED));
-  await page.getByRole('button', { name: 'Inizia' }).click();
+  await page.getByRole('button', { name: 'Inizia subito' }).click();
   // On a busy machine a whole world takes longer to make than what is usually waited for.
   await expect(page.getByTestId('date')).toHaveText('1 gen 2027', { timeout: 30_000 });
 }

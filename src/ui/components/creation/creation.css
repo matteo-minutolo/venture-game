@@ -1,0 +1,1028 @@
+/* Creating the character: the step on the left, the person taking shape on the right, always in sight. Made to fit 1280 by 720. */
+.creation {
+  display: grid;
+  grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) 372px;
+  gap: 12px 16px;
+  height: 100%;
+  max-width: 1760px;
+  margin: 0 auto;
+  padding: 14px var(--gutter) 16px;
+}
+
+.creation-head {
+  display: flex;
+  grid-column: 1 / -1;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 24px;
+}
+
+.creation-head h1 {
+  font-size: 28px;
+}
+
+.creation-head .world-chosen {
+  margin: 0;
+  font-size: 13px;
+}
+
+.creation-steps {
+  display: flex;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.creation-steps li {
+  display: flex;
+}
+
+.creation-steps li + li::before {
+  content: '';
+  align-self: center;
+  width: 16px;
+  margin: 0 9px;
+  border-top: 1px solid var(--line-strong);
+}
+
+.creation-steps button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 30px;
+  color: var(--ink-soft);
+  white-space: nowrap;
+}
+
+.creation-steps button:hover {
+  color: var(--brass);
+}
+
+.creation-steps button[aria-current] {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.creation-steps i {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border: 1px solid var(--line-strong);
+  border-radius: 50%;
+  font-size: 12px;
+  font-style: normal;
+}
+
+.creation-steps .done-step i {
+  background: var(--brass-dim);
+  border-color: var(--brass);
+}
+
+.creation-steps [aria-current] i {
+  background: var(--brass);
+  border-color: var(--brass);
+  color: #1b1708;
+}
+
+.creation-steps .wrong-step i {
+  background: none;
+  border-color: var(--bad);
+  color: var(--bad);
+}
+
+.creation-step {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  background: var(--panel);
+}
+
+.creation-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 9px 18px 5px;
+}
+
+.creation-title h2 {
+  outline: none;
+  font-size: 22px;
+}
+
+.creation-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 4px 18px 12px;
+}
+
+.creation-problem {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 18px;
+  background: #3a2622;
+  border-left: 3px solid var(--bad);
+}
+
+.creation-problem p {
+  flex: 1;
+}
+
+.creation-foot {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 18px;
+  border-top: 1px solid var(--line);
+}
+
+.creation-foot > span {
+  flex: 1;
+}
+
+.creation-foot .control {
+  height: 43px;
+  padding: 0 20px;
+}
+
+.creation-foot .now {
+  border-color: var(--brass);
+  color: var(--brass);
+}
+
+.creation-unseen {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.creation fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.creation legend,
+.creation h3 {
+  padding: 0;
+  margin: 0;
+  font: 400 17px/1.3 var(--serif);
+}
+
+/* What is chosen among others. */
+.pick {
+  position: relative;
+  background: var(--ground);
+  border: 1px solid var(--line-strong);
+  border-radius: 3px;
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s;
+}
+
+.pick:hover {
+  background: var(--raised);
+}
+
+.pick.chosen {
+  background: var(--brass-dim);
+  border-color: var(--brass);
+}
+
+.pick:has(> :focus-visible) {
+  outline: 2px solid var(--brass);
+  outline-offset: 2px;
+}
+
+.pick > input {
+  position: absolute;
+  opacity: 0;
+}
+
+.pick.out-of-reach {
+  background: none;
+  border-color: var(--line);
+  color: var(--ink-soft);
+  cursor: default;
+}
+
+.pick-why {
+  color: var(--bad);
+  font-size: 12px;
+}
+
+/* The person who takes shape */
+.creation-card {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow-y: auto;
+  background: var(--panel);
+  border-top: 2px solid var(--brass);
+}
+
+.card-face {
+  position: relative;
+  flex: 1 1 300px;
+  min-height: 220px;
+  overflow: hidden;
+  background: #1a2126;
+}
+
+.live-face {
+  display: block;
+  position: relative;
+}
+
+.live-face svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.live-face-page {
+  position: absolute;
+  /* Above the hair there is only the wall. */
+  inset: -5% 0 0;
+}
+
+.live-face-page svg {
+  height: 100%;
+}
+
+.live-face-page .face-before {
+  position: absolute;
+  inset: 0;
+}
+
+.live-face-page .face-now {
+  position: relative;
+  animation: face-in 0.28s ease-out;
+}
+
+@keyframes face-in {
+  from { opacity: 0; }
+}
+
+.card-who {
+  position: absolute;
+  inset: auto 0 0;
+  padding: 56px 18px 10px;
+  background: linear-gradient(transparent, rgb(15 28 34 / 78%) 42%, rgb(15 28 34 / 95%));
+  text-shadow: 0 1px 3px rgb(0 0 0 / 70%);
+}
+
+.card-name {
+  overflow-wrap: anywhere;
+  font: 27px/1.15 var(--serif);
+}
+
+.card-who .quiet {
+  color: #c4d0d0;
+  font-size: 13px;
+}
+
+.card-difficulty {
+  position: absolute;
+  z-index: 1;
+  top: 10px;
+  right: 10px;
+  padding: 3px 10px;
+  background: rgb(15 28 34 / 82%);
+  border: 1px solid currentcolor;
+  border-radius: 12px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.card-difficulty span {
+  color: var(--ink-soft);
+  font-weight: 400;
+}
+
+.hard { color: var(--bad); }
+.normal { color: var(--brass); }
+.easy { color: var(--good); }
+
+.trait-mark,
+.house-mark,
+.school-mark {
+  flex: none;
+  fill: none;
+  stroke: var(--brass);
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* Medals on the edge of the portrait. */
+.card-traits {
+  position: absolute;
+  z-index: 1;
+  top: 10px;
+  left: 10px;
+  display: grid;
+  gap: 7px;
+}
+
+.card-traits li {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  background: rgb(15 28 34 / 82%);
+  border: 1px solid var(--brass);
+  border-radius: 50%;
+  animation: face-in 0.3s ease-out;
+}
+
+.card-abilities {
+  display: grid;
+  flex: none;
+  gap: 1px;
+  padding: 10px 18px 0;
+}
+
+.card-abilities li {
+  display: grid;
+  grid-template-columns: 104px auto 1fr;
+  align-items: center;
+  height: 22px;
+  font-size: 13px;
+}
+
+.card-abilities .stars-text {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.card-abilities .card-fame {
+  height: 26px;
+  margin-top: 3px;
+  padding-top: 3px;
+  border-top: 1px solid var(--line);
+}
+
+.card-change {
+  justify-self: end;
+  font-size: 12px;
+  font-weight: 600;
+  animation: change-in 0.3s ease-out;
+}
+
+@keyframes change-in {
+  from { opacity: 0; transform: translateY(5px); }
+}
+
+.card-facts {
+  display: grid;
+  flex: none;
+  grid-template-columns: 1fr 1fr;
+  gap: 2px 20px;
+  padding: 6px 18px 10px;
+}
+
+.card-facts > div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 22px;
+  white-space: nowrap;
+  font-size: 13px;
+}
+
+.card-facts dt {
+  color: var(--ink-soft);
+}
+
+.card-facts > :first-child dd {
+  color: var(--brass);
+  font-weight: 600;
+}
+
+/* First step */
+.face-editor {
+  display: grid;
+  grid-template-columns: 300px minmax(0, 1fr);
+  grid-template-rows: auto 1fr;
+  gap: 0 20px;
+}
+
+.by-hand {
+  grid-row: 1 / span 2;
+  grid-column: 2;
+  min-width: 0;
+}
+
+.ready > div {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin: 6px 0 4px;
+}
+
+.creation legend .quiet {
+  margin-left: 8px;
+  font: 12px/1.3 var(--sans);
+}
+
+.creation .control:disabled {
+  border-color: var(--line);
+  color: var(--line-strong);
+}
+
+.ready-start {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 0 8px;
+  padding: 7px 12px;
+}
+
+.ready-traits {
+  display: flex;
+  gap: 6px;
+}
+
+.ready-cash {
+  font: 19px/1.3 var(--serif);
+  font-variant-numeric: lining-nums tabular-nums;
+}
+
+.ready-difficulty {
+  justify-self: end;
+  font-size: 12px;
+}
+
+.who {
+  display: grid;
+  grid-template-columns: 1fr 1fr 34px auto;
+  gap: 8px 12px;
+  align-items: end;
+  margin: 8px 0;
+  padding: 8px 0 9px;
+  border: solid var(--line);
+  border-width: 1px 0;
+}
+
+.who-field {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.who-field > span {
+  color: var(--ink-soft);
+  font-size: 12px;
+}
+
+.who-field input:not([type='range']) {
+  width: 100%;
+  font: 18px/1.2 var(--serif);
+}
+
+.dice {
+  display: grid;
+  place-items: center;
+  height: 34px;
+  padding: 0;
+}
+
+.dice svg {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 1.5;
+}
+
+.dice circle {
+  fill: var(--ink);
+  stroke: none;
+}
+
+.who-place select {
+  width: 100%;
+}
+
+.who-age {
+  grid-column: 2 / -1;
+  grid-template-columns: auto minmax(0, 1fr) 34px;
+  align-items: center;
+  gap: 12px;
+  height: 34px;
+}
+
+.who-age output {
+  font: 22px/1 var(--serif);
+  text-align: right;
+}
+
+.creation input[type='range'] {
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+  accent-color: var(--brass);
+}
+
+.faces-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.faces-head h3 {
+  flex: 1;
+}
+
+.proposed,
+.shown-faces > div {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  align-content: start;
+  margin-top: 8px;
+}
+
+.small-face {
+  overflow: hidden;
+  aspect-ratio: 1;
+  border-width: 2px;
+}
+
+.small-face .live-face-card {
+  height: 100%;
+}
+
+.small-face .face-now {
+  animation: face-in 0.2s ease-out;
+}
+
+.face-parts {
+  display: flex;
+  gap: 4px;
+  border-bottom: 1px solid var(--line-strong);
+}
+
+.face-part {
+  padding: 5px 10px;
+  background: none;
+  border-color: transparent;
+  border-bottom: 0;
+  border-radius: 3px 3px 0 0;
+}
+
+.genes {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px 24px;
+  align-items: start;
+  /* So that nothing moves from one part of the face to another. */
+  min-height: 134px;
+  padding-top: 8px;
+}
+
+.genes > p {
+  grid-column: 1 / -1;
+  font-size: 13px;
+}
+
+.gene {
+  display: grid;
+  gap: 1px;
+}
+
+.gene > span:first-child,
+.creation .gene legend {
+  font: 13px/1.4 var(--sans);
+}
+
+.gene-ends {
+  display: flex;
+  justify-content: space-between;
+  color: var(--ink-soft);
+  font-size: 11px;
+}
+
+.gene-ends i {
+  font-style: normal;
+}
+
+.swatches {
+  grid-column: 1 / -1;
+}
+
+.swatches > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 5px;
+}
+
+.swatch {
+  width: 28px;
+  height: 28px;
+  padding: 2px;
+  border-radius: 50%;
+}
+
+.swatch.chosen {
+  background: none;
+  border: 2px solid var(--brass);
+  padding: 1px;
+}
+
+.swatch i {
+  display: block;
+  height: 100%;
+  border-radius: 50%;
+}
+
+.shown-faces {
+  grid-column: 1 / -1;
+}
+
+.shown-faces > div {
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  margin: 0;
+}
+
+/* The family */
+.families {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.family {
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 4px 14px;
+  padding: 12px 16px;
+}
+
+.family .house-mark {
+  grid-row: span 2;
+}
+
+.family strong {
+  align-self: end;
+  font: 19px/1.2 var(--serif);
+}
+
+.family-cash {
+  align-self: end;
+  font: 19px/1.2 var(--serif);
+  font-variant-numeric: lining-nums tabular-nums;
+}
+
+.family-what {
+  grid-column: 2 / -1;
+  align-self: start;
+  color: var(--ink-soft);
+  font-size: 13px;
+}
+
+.family-facts {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: 96px 1fr;
+  gap: 2px 14px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+  font-size: 13px;
+}
+
+.family-facts > :nth-child(odd) {
+  color: var(--ink-soft);
+}
+
+.creation .trades,
+.creation .fields-of-study {
+  margin-top: 16px;
+}
+
+.trades > div,
+.fields-of-study > div {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 8px;
+  margin: 8px 0 4px;
+}
+
+.trade {
+  padding: 8px 6px;
+  text-align: center;
+}
+
+/* The studies */
+.schools > div {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 8px;
+}
+
+.school {
+  display: grid;
+  align-content: start;
+  gap: 4px;
+  min-height: 176px;
+  padding: 14px;
+  font-size: 13px;
+}
+
+.school strong {
+  font: 18px/1.2 var(--serif);
+}
+
+.school-terms {
+  color: var(--ink-soft);
+  font-size: 12px;
+}
+
+.field-of-study {
+  display: grid;
+  align-content: center;
+  gap: 2px;
+  min-height: 74px;
+  padding: 8px 10px;
+}
+
+.field-of-study span {
+  color: var(--ink-soft);
+  font-size: 12px;
+}
+
+/* The traits */
+.trait-slots {
+  position: sticky;
+  z-index: 1;
+  top: -4px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin: 0 -18px;
+  padding: 6px 18px 10px;
+  background: var(--panel);
+}
+
+.trait-slots ul {
+  display: flex;
+  gap: 8px;
+}
+
+.trait-slots li {
+  height: 32px;
+}
+
+.trait-slots button,
+.trait-free {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 11px 0 8px;
+  background: var(--brass-dim);
+  border: 1px solid var(--brass);
+  border-radius: 16px;
+}
+
+.trait-free {
+  padding: 0 20px;
+  background: none;
+  border: 1px dashed var(--line-strong);
+  color: var(--ink-soft);
+}
+
+.trait-slots p {
+  font-size: 13px;
+  text-align: right;
+}
+
+.trait-pairs {
+  display: grid;
+  gap: 8px;
+}
+
+.trait-pair {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+}
+
+.trait-or {
+  color: var(--ink-soft);
+  font-size: 11px;
+}
+
+.trait {
+  display: grid;
+  grid-template-columns: 30px minmax(0, 1fr);
+  align-content: center;
+  align-self: stretch;
+  gap: 1px 12px;
+  padding: 7px 12px;
+}
+
+.trait .trait-mark {
+  grid-row: span 2;
+  align-self: center;
+}
+
+.trait-name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 10px;
+}
+
+.trait-name strong {
+  font: 17px/1.3 var(--serif);
+}
+
+.trait-ability {
+  font-size: 11px;
+}
+
+.trait-words {
+  display: grid;
+  align-content: start;
+  gap: 1px;
+  font-size: 12.5px;
+}
+
+.trait-good,
+.trait-bad {
+  position: relative;
+  padding-left: 14px;
+}
+
+.trait-good::before,
+.trait-bad::before {
+  position: absolute;
+  left: 0;
+  font-weight: 700;
+}
+
+.trait-good::before {
+  content: '+' / 'Vantaggio:';
+  color: var(--good);
+}
+
+.trait-bad::before {
+  content: '−' / 'Prezzo:';
+  color: var(--bad);
+}
+
+.trait.out-of-reach .trait-mark {
+  opacity: 0.45;
+}
+
+/* The end of the story */
+.summary-top {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
+  gap: 20px;
+  align-items: center;
+  padding: 6px 0 14px;
+}
+
+.summary-story {
+  font: 19px/1.5 var(--serif);
+}
+
+.summary-difficulty {
+  padding: 12px 16px;
+  border-left: 3px solid currentcolor;
+  background: var(--ground);
+}
+
+.summary-difficulty strong {
+  font: 19px/1.3 var(--serif);
+}
+
+.summary-difficulty p {
+  color: var(--ink);
+  font-size: 13px;
+}
+
+.summary-two {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0 24px;
+}
+
+.summary-part {
+  padding: 10px 0;
+  border-top: 1px solid var(--line);
+}
+
+.summary-part header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+}
+
+.summary-line {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 50px;
+}
+
+.summary-traits {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px 24px;
+  margin-top: 8px;
+}
+
+.summary-traits li {
+  display: grid;
+  grid-template-columns: 30px minmax(0, 1fr);
+  gap: 0 12px;
+}
+
+.summary-traits .trait-mark {
+  grid-row: span 2;
+}
+
+.summary-traits strong {
+  font: 17px/1.3 var(--serif);
+}
+
+/* The way of playing, asked with the world. */
+.game-mode {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-top: 14px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .creation * {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+/* On a large screen the person is seen down to the waist. */
+@media (min-width: 1600px) and (min-height: 950px) {
+  .creation {
+    grid-template-columns: minmax(0, 1fr) 500px;
+    gap: 16px 24px;
+    padding-top: 22px;
+    padding-bottom: 24px;
+  }
+
+  .creation-head h1 {
+    font-size: 34px;
+  }
+
+  .creation-title {
+    padding: 20px 28px 10px;
+  }
+
+  .creation-scroll {
+    padding: 6px 23px 16px;
+    zoom: 1.2;
+  }
+
+  .creation-scroll .trait-slots {
+    margin: 0 -23px;
+    padding: 6px 23px 10px;
+  }
+
+  .creation-foot {
+    padding: 14px 28px;
+  }
+
+  .card-name {
+    font-size: 34px;
+  }
+
+  .card-abilities li {
+    height: 26px;
+    font-size: 14px;
+  }
+
+  .face-editor {
+    grid-template-columns: 340px minmax(0, 1fr);
+    gap: 0 28px;
+  }
+}

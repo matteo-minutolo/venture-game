@@ -31,12 +31,12 @@ async function toNewGame(page: Page): Promise<void> {
 }
 
 async function start(page: Page): Promise<void> {
+  await page.getByLabel('Numero del mondo').fill('4217');
   await page.getByRole('button', { name: 'Avanti' }).click();
   await page.getByLabel('Nome', { exact: true }).fill('Anna');
   await page.getByLabel('Cognome').fill('Bruni');
   await page.getByRole('button', { name: 'Donna' }).click();
-  await page.getByLabel('Numero del mondo').fill('4217');
-  await page.getByRole('button', { name: 'Inizia' }).click();
+  await page.getByRole('button', { name: 'Inizia subito' }).click();
   await expect(page.getByTestId('date')).toHaveText('1 gen 2027', { timeout: 60_000 });
 }
 
@@ -61,7 +61,7 @@ test('real names: load the file, play with it, save, come back, take the file aw
   await expect(page.getByTestId('world-chosen')).toContainText(REAL);
   await shot(page, 'passo2');
   // Everything there is to press can be reached without scrolling, in both steps.
-  await expect(page.getByRole('button', { name: 'Inizia' })).toBeInViewport({ ratio: 1 });
+  await expect(page.getByRole('button', { name: 'Inizia subito' })).toBeInViewport({ ratio: 1 });
   await page.getByRole('button', { name: 'Cambia mondo' }).click();
   await expect(world(page, REAL)).toBeChecked();
   await expect(page.getByRole('button', { name: 'Avanti' })).toBeInViewport({ ratio: 1 });
@@ -159,12 +159,13 @@ test('real names: a new game with the keyboard alone, there and back', async ({ 
   await expect(world(page, INVENTED)).toBeChecked();
   await page.keyboard.press('Enter');
   await expect(page.getByTestId('world-chosen')).toContainText(INVENTED);
+  // From the title of the step the first of the ready starts, then the name.
+  await expect(page.getByRole('heading', { level: 2 })).toBeFocused();
+  for (let i = 0; i < 2; i++) await page.keyboard.press('Tab');
   await expect(page.getByLabel('Nome', { exact: true })).toBeFocused();
   await page.keyboard.type('Anna');
   await page.keyboard.press('Tab');
   await page.keyboard.type('Bruni');
-  await page.keyboard.press('Tab');
-  await page.keyboard.press('Space');
   await page.getByRole('button', { name: 'Cambia mondo' }).focus();
   await page.keyboard.press('Enter');
   await expect(world(page, INVENTED)).toBeFocused();
@@ -172,7 +173,7 @@ test('real names: a new game with the keyboard alone, there and back', async ({ 
   await page.keyboard.press('Enter');
   await expect(page.getByTestId('world-chosen')).toContainText(REAL);
   await expect(page.getByLabel('Cognome')).toHaveValue('Bruni');
-  await page.getByLabel('Cognome').focus();
+  await page.getByRole('button', { name: 'Inizia subito' }).focus();
   await page.keyboard.press('Enter');
   await expect(page.getByTestId('date')).toHaveText('1 gen 2027', { timeout: 60_000 });
 });

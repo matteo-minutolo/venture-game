@@ -1,6 +1,6 @@
 /** What the card of a person adds to what the game tells of them: how their face is drawn. */
 import type { Look } from '../../../engine/looks';
-import type { Id } from '../../../engine/types';
+import type { Cents, Id } from '../../../engine/types';
 import type { PersonView } from '../../../engine/viewTypes';
 import type { Dress, Means } from '../../../faces/sizes';
 
@@ -17,6 +17,9 @@ export function outfitOf({ roles, pastRoles, wealth, wealthAtDeath, diedIso }: P
   const dress = kinds.has('chair') || kinds.has('director') || kinds.has('ceo') ? 'formal' : kinds.has('cLevel') ? 'smart' : 'relaxed';
   const known = wealth ?? wealthAtDeath;
   if (known === null) return { dress, means: 'comfortable' };
-  const about = (known.low + known.high) / 2;
-  return { dress, means: about >= RICH ? 'rich' : about < MODEST ? 'modest' : 'comfortable' };
+  return { dress, means: meansFor((known.low + known.high) / 2) };
 }
+
+const meansFor = (worth: Cents): Means => (worth >= RICH ? 'rich' : worth < MODEST ? 'modest' : 'comfortable');
+/** The same for somebody with no post, who has so much. */
+export const outfitFor = (worth: Cents): { dress: Dress; means: Means } => ({ dress: 'relaxed', means: meansFor(worth) });

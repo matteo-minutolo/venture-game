@@ -121,7 +121,7 @@ function LoadFile({ shelf, onFile }: { shelf: PackShelf; onFile(file: File): voi
 }
 
 /** The first step of a new game. A real world is loaded, checked and stored here: the next step only needs to know which. */
-export function WorldChoice({ shelf, value, onChange, onNext, onLeave }: {
+export function WorldChoice({ shelf, value, onChange, onNext, onLeave, next = t.next, disabled = false, children }: {
   /** Kept by whoever shows this, so that coming back finds the list there. */
   shelf: PackShelf;
   /** Null for the invented one. */
@@ -130,6 +130,11 @@ export function WorldChoice({ shelf, value, onChange, onNext, onLeave }: {
   onNext(): void;
   /** Goes back to the games, if there are any. */
   onLeave?(): void;
+  /** What going on is called. */
+  next?: string;
+  disabled?: boolean;
+  /** What else is asked of the world. */
+  children?: ReactNode;
 }) {
   const { packs, reading, refresh } = shelf;
   useEffect(refresh, [refresh]);
@@ -154,7 +159,7 @@ export function WorldChoice({ shelf, value, onChange, onNext, onLeave }: {
   };
   const onSubmit = (e: FormEvent) => {
     e.preventDefault();
-    if (!reading) onNext();
+    if (!reading && !disabled) onNext();
   };
   const choice = (pack: PackMeta | null, title: string) => (
     <label>
@@ -198,9 +203,10 @@ export function WorldChoice({ shelf, value, onChange, onNext, onLeave }: {
         </div>
       </fieldset>
       <LoadFile shelf={shelf} onFile={(file) => void onFile(file)} />
+      {children}
       <div className="opening-foot">
-        <button type="submit" className="primary" disabled={reading}>
-          {t.next}
+        <button type="submit" className="primary" disabled={reading || disabled}>
+          {next}
         </button>
         {onLeave !== undefined && (
           <button type="button" className="plain" disabled={reading} onClick={onLeave}>

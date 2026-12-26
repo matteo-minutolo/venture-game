@@ -1209,7 +1209,13 @@ export interface World {
   startDay: Day;
   rng: Rng;
   nextId: Id;
+  /** By whoever has any; of holdings in `holdingCash`. Read and written by ledger.ts alone. */
   cash: Record<Id, Cents>;
+  /**
+   * The same of holdings, while a game is played: a save has them all in `cash` (columns.ts). Their ids are so far above the others that one alone makes a table with all of them
+   * several times slower to read, for every company and person of the world. Missing where there is none.
+   */
+  holdingCash?: Record<Id, Cents>;
   persons: Record<Id, Person>;
   families: Record<Id, Family>;
   /** The dead who are remembered; none of them is in `persons` (kept by memory.ts). */

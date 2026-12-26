@@ -343,8 +343,8 @@ export function serializeDamaged(w: World, report: DamageReport): Blob {
 
 type Kind = 'integer' | 'positive' | 'record' | 'array' | 'integerOrNull' | 'recordOrNull';
 
-/** All but what a world may do without: `identities` has a check of its own. */
-const SHAPE: Record<Exclude<keyof World, 'identities'>, Kind> = {
+/** All but what a world may do without: `identities` has a check of its own, and `holdingCash` is in no save. */
+const SHAPE: Record<Exclude<keyof World, 'identities' | 'holdingCash'>, Kind> = {
   version: 'integer',
   seed: 'integer',
   scale: 'positive',

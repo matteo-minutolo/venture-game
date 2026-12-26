@@ -6,6 +6,7 @@ import { issueShares, ownersAtTop, transferShares } from '../../src/engine/capta
 import { stepHoldingsMonth } from '../../src/engine/holdingMonth';
 import { checkInvariants } from '../../src/engine/invariants';
 import { endCompany } from '../../src/engine/lifecycle';
+import { balance, totalCash } from '../../src/engine/ledger';
 import { hash01 } from '../../src/engine/rng';
 import { layGroup } from '../../src/engine/groups';
 import { deserialize, serialize } from '../../src/engine/save';
@@ -107,5 +108,31 @@ describe('a group where all have a part of all', () => {
     expect(line).toHaveLength(5);
     expect(new Set(w.holdingIds.map((id) => w.companies[id]!.name)).size).toBe(5);
     check(w);
+  });
+});
+
+describe('the cash of holdings', () => {
+  it('is apart while a game is played, and with that of the others in a save', () => {
+    const w = withPlayer('large'), me = w.playerId!;
+    const [top, under] = layGroup(w, me, [], { levels: 2, cash: 5_000_00 });
+    expect(w.cash[top!]).toBeUndefined();
+    expect([balance(w, top!), balance(w, under!), totalCash(w)]).toEqual([5_000_00, 5_000_00, 0]);
+    const text = serialize(w), raw = JSON.parse(text) as Record<string, Record<string, number>>;
+    expect([raw.cash![top!], raw.cash![under!], raw.holdingCash]).toEqual([5_000_00, 5_000_00, undefined]);
+    const again = deserialize(text);
+    expect([again.cash, again.holdingCash]).toEqual([w.cash, w.holdingCash]);
+    expect(serialize(again)).toBe(text);
+    // As the page may give it to the worker.
+    expect(serialize(deserialize(JSON.stringify(w)))).toBe(text);
+  });
+
+  it('leaves nothing behind once there is no holding, and is refused among that of the others', () => {
+    const w = withPlayer('large'), me = w.playerId!;
+    const [id] = layGroup(w, me, [], { levels: 1, cash: 5_000_00 });
+    endCompany(w, id!, 'liquidated');
+    expect(w).not.toHaveProperty('holdingCash');
+    expect(checkInvariants(w)).toEqual([]);
+    w.cash[id!] = 0;
+    expect(checkInvariants(w)).toContain(`the cash of holding ${id} is among that of the others`);
   });
 });

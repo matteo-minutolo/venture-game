@@ -14,7 +14,7 @@ import { accessOf, estimate, isInside, stars } from '../knowledge';
 import { dividendDue, dividendPerShare } from '../lifecycle';
 import { personName } from '../people';
 import { askedOf, dividendShortfall, PROPOSABLE_KINDS, proposalBlock } from '../proposals';
-import { barOfChange } from '../reshape';
+import { barOfChange, barOfClosing } from '../reshape';
 import { pausesForOffers, rolesOf, seatOf } from '../roles';
 import { defOf, riskWord, shownOrder, subjectOf, sureCostOf } from '../setbacks';
 import { personRef } from '../teamViews';
@@ -237,11 +237,12 @@ function isHeldForBoardVote(w: World, m: Motion): boolean {
     && company !== undefined && company.pendingMotionIds.includes(m.id) && isBoardVoting(w, company);
 }
 
-/** From when a deal of a holding may be carried out, for a vote that is open or has passed and waits. */
+/** From when a deal of a holding may be carried out, or the holding be closed, for a vote that is open or has passed and waits. */
 function dealDayView(w: World, m: Motion, counted: boolean): Pick<MotionView, 'dealDay'> {
   const isWaiting = m.status === 'passed' && !m.reported && m.waitsSince !== undefined;
-  if (!counted || (m.kind !== 'reshape' && m.kind !== 'related') || !(m.status === 'open' || isWaiting) || w.companies[m.companyId] === undefined) return {};
-  const bar = m.kind === 'reshape' ? barOfChange(w, m.payload as unknown as Reshape) : barOfDeal(w, m.payload as unknown as RelatedDeal);
+  if (!counted || !(m.status === 'open' || isWaiting) || w.companies[m.companyId]?.holding === undefined) return {};
+  const bar = m.kind === 'reshape' ? barOfChange(w, m.payload as unknown as Reshape) : m.kind === 'related' ? barOfDeal(w, m.payload as unknown as RelatedDeal)
+    : m.kind === 'liquidation' ? barOfClosing(w, m) : null;
   const known = dealDay(w, bar, isWaiting ? w.day : m.deadlineDay);
   if (known === null) return {};
   const iso = (day: Day | null) => (day === null ? null : isoFromDay(day));

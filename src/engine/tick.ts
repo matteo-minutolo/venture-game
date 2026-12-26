@@ -38,7 +38,7 @@ import { stepGroupsYear } from './groups';
 import { stepHoldingsMonth } from './holdingMonth';
 import { isHolding } from './holdings';
 import { stepHoldingPricesDay, stepHoldingsQuarter, stepPartnersDay } from './partners';
-import { settleReshape } from './reshape';
+import { closingWaits, settleReshape } from './reshape';
 import { stepTies } from './gestures';
 import { closeJobsOf, handOver, stepJobsDay, stepJobsMonth, succession } from './jobs';
 import { stepDiscovery } from './discovery';
@@ -123,7 +123,11 @@ function applyMotion(w: World, m: Motion, later: Motion[]): boolean {
         if (comes) noteChange(w, m, company, named, 'comes');
       }
       break;
-    case 'liquidation':
+    case 'liquidation': {
+      // The shares that a holding has change hands: not on a day on which who asks for it may not trade them.
+      const waits = isHolding(company) ? closingWaits(w, m) : null;
+      if (waits === 'waits') hold(w, company, m);
+      if (waits !== null) break;
       // The till they agreed to share is not to be filled by others in the meantime.
       if (isRoundOpen(w, company.id)) {
         voidMotion(w, m, 'raising');
@@ -140,6 +144,7 @@ function applyMotion(w: World, m: Motion, later: Motion[]): boolean {
       }
       endCompany(w, company.id, 'liquidated');
       return true;
+    }
     case 'seekSale':
       company.seekingSaleUntil = w.day + SEEKING_SALE_DAYS;
       break;

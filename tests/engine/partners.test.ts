@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { voiceOf } from '../../src/engine/blocs';
 import { syncBoards } from '../../src/engine/board';
 import { note } from '../../src/engine/bonds';
-import { addMonths } from '../../src/engine/calendar';
+import { addMonths, nextQuarterStart } from '../../src/engine/calendar';
 import { companiesOf, issueShares, transferShares } from '../../src/engine/captable';
 import { setExtra } from '../../src/engine/columns';
 import { openMotion, pendingMotions } from '../../src/engine/governance';
@@ -13,7 +13,7 @@ import { aiEstimateValue } from '../../src/engine/investors';
 import { kinOf } from '../../src/engine/kin';
 import { balance, totalCash, transfer } from '../../src/engine/ledger';
 import { executeIpo } from '../../src/engine/listed';
-import { answerFor, isAgainstLeader, mayList, stepHoldingPricesDay, stepPartnersDay, wouldBringIn } from '../../src/engine/partners';
+import { answerFor, isAgainstLeader, mayList, stepHoldingPricesDay, stepPartnersDay } from '../../src/engine/partners';
 import { applyCommand } from '../../src/engine/player';
 import { publicWorth } from '../../src/engine/fairPrice';
 import { settleReshape, termsOf } from '../../src/engine/reshape';
@@ -244,8 +244,7 @@ describe('asking somebody to join', () => {
   it('who thinks well of the player comes, on the terms they were shown, once the others in it agree', () => {
     const { w, h, works, sister, shares } = family();
     note(w, sister, w.playerId!, 'event', undefined, { weight: 95, cardId: 'nuovaAmicizia' });
-    // A world where she thinks no less of the holding than of her shares.
-    while (!wouldBringIn(w, sister, w.companies[h]!, works[0]!, shares, termsOf(w, h, works[0]!, shares))) w.seed += 1;
+    w.day = nextQuarterStart(w.day);
     const cmd = ask(w, h, sister, works[0]!, shares) as Extract<Command, { c: 'askToJoin' }>;
     expect(applyCommand(w, { ...cmd, newShares: cmd.newShares + 1 })).toEqual(refused('termsChanged'));
     expect(applyCommand(w, cmd)).toEqual(OK);
@@ -257,11 +256,46 @@ describe('asking somebody to join', () => {
   it('who thinks badly of them, or would lose the company they lead, says no: and nothing is done', () => {
     const { w, h, works, sister, shares } = family();
     hates(w, sister);
+    w.day = nextQuarterStart(w.day);
     const before = JSON.stringify([w.companies, w.cash]);
     expect(applyCommand(w, ask(w, h, sister, works[0]!, shares))).toEqual(refused('wontJoin'));
     // Asked again, the same.
     expect(applyCommand(w, ask(w, h, sister, works[0]!, shares))).toEqual(refused('wontJoin'));
     expect(JSON.stringify([w.companies, w.cash])).toBe(before);
+  });
+
+  it('they judge by what everybody can tell and by what they think of the player: what they know themself they do not give away (R216)', () => {
+    for (const [weight, comes] of [[95, true], [0, false], [-90, false]] as const) {
+      // She has shares of it, and reads its accounts to the cent; everybody else sees it now dearer, now cheaper than it is. By what she knows she would say now yes, now no.
+      const answers = new Set(Array.from({ length: 40 }, (_, seed) => {
+        const { w, h, works, sister, shares } = family();
+        w.seed = seed;
+        if (weight !== 0) note(w, sister, w.playerId!, 'event', undefined, { weight, cardId: 'nuovaAmicizia' });
+        w.day = nextQuarterStart(w.day);
+        return applyCommand(w, ask(w, h, sister, works[0]!, shares)).ok;
+      }));
+      expect([...answers], `${weight}`).toEqual([comes]);
+    }
+  });
+
+  it('what they answer they answer all the quarter, whatever is done for them meanwhile, and a refusal leaves no trace', () => {
+    const { w, me, h, works, sister, shares } = family();
+    w.day = nextQuarterStart(w.day);
+    const answer = () => {
+      const before = JSON.stringify(w), result = applyCommand(w, ask(w, h, sister, works[0]!, shares));
+      if (!result.ok) expect(JSON.stringify(w)).toBe(before);
+      return result;
+    };
+    expect(answer()).toEqual(refused('wontJoin'));
+    for (const days of [0, 1, 30, 50]) {
+      w.day += days;
+      note(w, sister, me, 'event', undefined, { weight: 60, cardId: 'nuovaAmicizia' });
+      expect(answer()).toEqual(refused('wontJoin'));
+      // Nor for a part of them, on the same terms.
+      expect(applyCommand(w, ask(w, h, sister, works[0]!, 100))).toEqual(refused('wontJoin'));
+    }
+    w.day = nextQuarterStart(w.day);
+    expect(answer()).toEqual(OK);
   });
 
   it('not a stranger with shares of something else, nor who has not so many', () => {
@@ -496,8 +530,7 @@ it('what they agreed to is carried out for who was asked to join', () => {
   transferShares(w, works[0]!, Number(Object.keys(w.companies[works[0]!]!.shares).find((id) => Number(id) !== h)), third, 1_000);
   note(w, third, me, 'event', undefined, { weight: 95, cardId: 'nuovaAmicizia' });
   syncBoards(w);
-  // Some would and some would not, by what each thinks the two are worth: a world where they would.
-  while (!wouldBringIn(w, third, w.companies[h]!, works[0]!, 1_000, termsOf(w, h, works[0]!, 1_000))) w.seed += 1;
+  w.day = nextQuarterStart(w.day);
   const newShares = termsOf(w, h, works[0]!, 1_000);
   expect(applyCommand(w, { c: 'askToJoin', holdingId: h, personId: third, companyId: works[0]!, shares: 1_000, newShares })).toEqual(OK);
   expect(all(w, h, works[0]!)).toBe(6_000);

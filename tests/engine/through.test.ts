@@ -11,9 +11,10 @@ import { publicWorth, settleReshape } from '../../src/engine/reshape';
 import { hash01 } from '../../src/engine/rng';
 import { openRound } from '../../src/engine/rounds';
 import { advanceDays } from '../../src/engine/tick';
+import { isInOwnHands } from '../../src/engine/success';
 import { ESCROW, PUBLIC, WORLD } from '../../src/engine/types';
 import type { Command, CommandResult, Id, World } from '../../src/engine/types';
-import { mkCompany, mkFund, mkHolding, mkInvestor, mkPerson, passed, smallWorld, withPlayer } from './helpers';
+import { mkCompany, mkEarning, mkFund, mkHolding, mkInvestor, mkPerson, passed, smallWorld, withPlayer } from './helpers';
 
 const OK: CommandResult = { ok: true };
 const refused = (error: string) => ({ ok: false, error });
@@ -31,7 +32,7 @@ function scene({ mine = 10_000, others = 0 } = {}) {
   const listed = mkCompany(w, { stage: 'mature', listed: true, price: 10_00, ceoId: mkPerson(w).id });
   issueShares(w, listed.id, PUBLIC, 1_000_000);
   issueShares(w, listed.id, outsider, 1_000);
-  const works = mkCompany(w, { stage: 'growth', revenueM: 100_000_00, ceoId: mkPerson(w).id });
+  const works = mkEarning(w, 100_000_00);
   issueShares(w, works.id, outsider, 10_000);
   const holders: [Id, number][] = [[me, mine], ...(others > 0 ? [[mkPerson(w).id, others] as [Id, number]] : [])];
   const h = mkHolding(w, { ceoId: me, holders, cash: 10_000_000_00 }).id;
@@ -204,7 +205,7 @@ describe('limits are those of the person, however many holdings they have', () =
       w.day += 1;
       stepPlayerDay(w);
     }
-    expect([balance(w, me), balance(w, h), w.companies[works]!.shares[fund]]).toEqual([mine, its + 1_000, 1_000]);
+    expect([balance(w, me), balance(w, h) + w.companies[h]!.holding!.taxPaid, w.companies[works]!.shares[fund]]).toEqual([mine, its + 1_000, 1_000]);
     sound(w);
   });
 });
@@ -261,6 +262,30 @@ describe('a holding with others in it', () => {
     expect(balance(w, me)).toBe(mine + 10 * fair - Math.round(10 * fair * w.pack.params.taxRate));
     sound(w);
   });
+});
+
+it('its money does not go to a relative for more than what everybody finds fair, and comes out taxed or not at all', () => {
+  const { w, me, h, works } = scene();
+  const sister = mkPerson(w, { familyId: w.persons[me]!.familyId }).id;
+  transferShares(w, works, Object.keys(w.companies[works]!.shares).map(Number)[0]!, sister, 100);
+  const pay = (pricePerShare: number, via?: Id): Command => ({ c: 'offerBuyPrivate', companyId: works, sellerId: sister, shares: 1, pricePerShare, ...(via !== undefined && { via }) });
+  expect(isInOwnHands(w, me, sister)).toBe(true);
+  expect(applyCommand(w, pay(1_000_000_00, h))).toEqual(refused('unfairPrice'));
+  // Nor does it buy from the player what would leave it without what it needs for the months ahead.
+  transferShares(w, works, sister, me, 100);
+  transfer(w, h, WORLD, balance(w, h) - 100, 'costs');
+  expect(applyCommand(w, { c: 'offerBuyPrivate', companyId: works, sellerId: me, shares: 100, pricePerShare: 1, via: h })).toEqual(refused('unfairPrice'));
+  expect(applyCommand(w, { c: 'offerBuyPrivate', companyId: works, sellerId: me, shares: 1, pricePerShare: fairPrice(w, works), via: h })).toEqual(refused('insufficientCash'));
+});
+
+it('a loss made by selling to one’s own holding is no loss, or the same money would be saved twice', () => {
+  const { w, me, h, works, outsider } = scene();
+  transferShares(w, works, outsider, me, 1_000);
+  const fair = fairPrice(w, works);
+  w.player!.costBasis[works] = 3_000 * fair;
+  expect(applyCommand(w, { c: 'offerBuyPrivate', companyId: works, sellerId: me, shares: 500, pricePerShare: fair, via: h })).toEqual(OK);
+  expect([w.player!.lossCarry, w.player!.costBasis[works], w.player!.taxPaidTotal]).toEqual([0, 1_500 * fair, 0]);
+  sound(w);
 });
 
 describe('its votes and its shares in rounds', () => {

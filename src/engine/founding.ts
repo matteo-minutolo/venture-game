@@ -18,7 +18,9 @@ import { askersOf, isByIdea, putIn } from './ideaWorth';
 import type { Asker } from './ideaWorth';
 import { matchingInvestors } from './investors';
 import type { JobPreview } from './jobs';
-import { abilityStars, estimate, eyesOn, middle, nameTarget, usualEstimate } from './knowledge';
+import { abilityStars, estimate, eyesOn, middle, nameTarget, throughEstimate, usualEstimate } from './knowledge';
+import { decidedBy } from './blocs';
+import { onMoneyIn } from './books';
 import { balance, transfer } from './ledger';
 import { bornCompany, endCompany } from './lifecycle';
 import { isLogoShape } from './logoShape';
@@ -411,6 +413,17 @@ export interface AddMoneyTerms {
 }
 
 /**
+ * The same for a holding, whoever founded it: at any time, for who has more than half of it, by themself or through others (R209). A share costs the most that there may be under
+ * it for each, as far as the player can tell, and never less than in a round that is open: nobody has their part made smaller cheaply.
+ */
+function holdingMoneyTerms(w: World, playerId: Id, c: Company): AddMoneyTerms {
+  const held = decidedBy(w, c, playerId);
+  const pricePerShare = Math.max(Math.ceil(Math.max(1, throughEstimate(w, playerId, c).high) / Math.max(1, c.sharesOutstanding)), openRoundPrice(w, c.id) ?? 0);
+  const isVoting = held < c.sharesOutstanding && pendingMotions(w, c.id).some(({ body }) => body === 'assembly');
+  return { pricePerShare, block: 2 * held <= c.sharesOutstanding ? 'notMajority' : isVoting ? 'voteOpen' : null };
+}
+
+/**
  * On what terms the player may put more money in a company they founded, in exchange for new shares, at once and whatever investors
  * think of it; null if they did not found it. A share costs the most that the company is worth as far as they can tell, which gives
  * nothing away and is never below what it is; and never less than its part of the till they see, than what was paid on average for each,
@@ -418,6 +431,7 @@ export interface AddMoneyTerms {
  * smaller cheaply.
  */
 export function addMoneyTerms(w: World, playerId: Id, c: Company): AddMoneyTerms | null {
+  if (isHolding(c)) return holdingMoneyTerms(w, playerId, c);
   const founded = foundedOf(w, c.id);
   if (founded === null) return null;
   const held = c.shares[playerId] ?? 0;
@@ -448,10 +462,11 @@ function addMoney(w: World, playerId: Id, c: Company, amount: Cents): CommandRes
   const paid = shares * pricePerShare;
   transfer(w, playerId, c.id, paid, 'investment');
   onPlayerPurchase(w, playerId, c.id, paid);
+  onMoneyIn(w, c.id, paid);
   putIn(w, c.id, playerId, paid);
   noteRescue(w, c, paid);
   issueShares(w, c.id, playerId, shares);
-  withdrawNeedless(w, c);
+  if (!isHolding(c)) withdrawNeedless(w, c);
   syncBoard(w, c);
   addNews(w, { kind: 'playerTrade', companyId: c.id, personId: null, data: { side: 'buy', shares, pricePerShare } }, true);
   return { ok: true };

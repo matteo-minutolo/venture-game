@@ -8,7 +8,10 @@ import { monthsOfCash } from './founding';
 import { hasInterestIn, isClosing, isDecidingExit, noteDecision, openMotion, pendingMotions } from './governance';
 import { foundedOf, founderLock } from './founded';
 import { estimate, eyesOn } from './knowledge';
+import { decidedBy } from './blocs';
+import { payOutBlock } from './holdingMoney';
 import { isHolding } from './holdings';
+import { mayList } from './partners';
 import { isByIdea } from './ideaWorth';
 import { aiEstimateValue } from './investors';
 import { heldForOffer } from './jobs';
@@ -74,9 +77,30 @@ const hasOffered = (w: World, c: Company, isSo: (status: 'waits' | 'refused') =>
 export function powerBlock(w: World, personId: Id, companyId: Id, power: Power, area?: ExecArea): PowerBlock | null {
   const c = w.companies[companyId];
   if (c === undefined) return 'noPost';
-  // What who leads a holding may do is in reshape.ts and partners.ts. STUB of Tasks H3 and H6: the dividend, the round and the listing.
-  if (isHolding(c)) return 'notReady';
+  if (isHolding(c)) return IN_HOLDINGS.includes(power) && c.holding.blockedSince === null ? blockOfRole(c, personId, power) ?? blockInHolding(w, c, personId, power) : 'notReady';
   return blockOfRole(c, personId, power) ?? blockOfDay(w, c, personId, power, area);
+}
+
+/** What there is to decide for who leads a holding: it hires nobody, has no course, and what it buys and sells is not asked for here (through.ts, reshape.ts). */
+const IN_HOLDINGS: readonly Power[] = ['round', 'dividend', 'seekSale', 'listing', 'ownPay'];
+
+/** The same for a holding, where it is not as for any company: when it may pay its holders, and what it takes for it to be listed. */
+function blockInHolding(w: World, c: Company, personId: Id, power: Power): PowerBlock | null {
+  if (power === 'dividend') {
+    if (isPending(w, c, 'dividend') || isRaising(w, c.id) || isDecidingExit(w, c.id)) return 'pending';
+    if (rejectedLately(w, c.id, 'dividend')) return 'cooldown';
+    const block = payOutBlock(w, c);
+    return block === 'paidLately' ? 'cooldown' : block;
+  }
+  return blockOfDay(w, c, personId, power);
+}
+
+/** Why the player is refused something in a holding, in words that say more than those of any company; null for one that works. */
+function blockOfHolding(w: World, c: Company, power: Power): ErrorCode | null {
+  if (!isHolding(c)) return null;
+  if (c.holding.blockedSince !== null) return 'groupBlocked';
+  if (power === 'listing' && !c.listed) return mayList(w, c);
+  return power === 'dividend' && payOutBlock(w, c) === 'paidLately' ? 'paidLately' : null;
 }
 
 /** Why who has the power may not use it today. */
@@ -203,7 +227,7 @@ const REMINDER_DAYS = 85;
 function isFollowedByFounder(w: World, c: Company): boolean {
   const player = w.playerId;
   if (player === null || foundedOf(w, c.id) === null || c.ceoId === player || w.player!.gameOver) return false;
-  return seatOf(c, player) !== null || (!c.listed && 2 * (c.shares[player] ?? 0) > c.sharesOutstanding);
+  return seatOf(c, player) !== null || (!c.listed && 2 * decidedBy(w, c, player) > c.sharesOutstanding);
 }
 
 /** Whether the company will ask for new capital by itself, and not only after the rest that follows a refusal. */
@@ -214,7 +238,7 @@ function toldToFounder(w: World, c: Company): News['data'] {
   if (foundedOf(w, c.id) === null) return {};
   return {
     ...(c.ceoId !== w.playerId && { founder: 1 }),
-    ...(asksAlone(w, c) && 2 * (c.shares[w.playerId!] ?? 0) > c.sharesOutstanding && { yourVote: 1 }),
+    ...(asksAlone(w, c) && 2 * decidedBy(w, c, w.playerId!) > c.sharesOutstanding && { yourVote: 1 }),
     ...(isByIdea(w, c) && ideaRound(w, c, mostToAsk(w, c)) === null && { nobody: 1 }),
   };
 }
@@ -349,7 +373,7 @@ export function noteOver(round: Round, over: number | undefined): void {
 }
 
 function askForRound(w: World, player: Id, c: Company, targetAmount: Cents, pricePerShare: Cents): CommandResult {
-  const block = powerBlock(w, player, c.id, 'round');
+  const block = blockOfHolding(w, c, 'round') ?? powerBlock(w, player, c.id, 'round');
   if (block !== null) return refuse(block);
   if (!isPositiveInteger(targetAmount) || !isPositiveInteger(pricePerShare)) return refuse('invalidAmount');
   const { price: [minPrice, maxPrice], target, byAmount } = roundTerms(w, player, c);
@@ -369,8 +393,15 @@ function askForRound(w: World, player: Id, c: Company, targetAmount: Cents, pric
 }
 
 function askForDividend(w: World, player: Id, c: Company, payout: number): CommandResult {
-  const block = powerBlock(w, player, c.id, 'dividend');
+  const block = blockOfHolding(w, c, 'dividend') ?? powerBlock(w, player, c.id, 'dividend');
   if (block !== null) return refuse(block);
+  // Of a holding, a part of what may leave it.
+  if (isHolding(c)) {
+    const total = payout > 0 && payout <= 1 ? dividendOf(w, c, payout) : 0;
+    if (total < c.sharesOutstanding) return refuse('outOfRange');
+    if (!isPutToOthers(w, c, player, 'dividend', { total })) payDividend(w, c.id, total);
+    return OK;
+  }
   if (!(payout > 0 && payout <= 1) || Math.floor(payout * annualProfit(c)) < c.sharesOutstanding) return refuse('outOfRange');
   const total = dividendOf(w, c, payout);
   if (!isPutToOthers(w, c, player, 'dividend', { total })) payDividend(w, c.id, total);
@@ -410,7 +441,8 @@ function askForPurchase(w: World, player: Id, c: Company, targetId: Id, premiumP
 
 function askTheShareholders(w: World, player: Id, c: Company, kind: 'seekSale' | 'ipo'): CommandResult {
   if (kind !== 'seekSale' && kind !== 'ipo') return refuse('notAllowed');
-  const block = powerBlock(w, player, c.id, kind === 'ipo' ? 'listing' : 'seekSale');
+  const power = kind === 'ipo' ? 'listing' : 'seekSale';
+  const block = powerBlock(w, player, c.id, power) === 'noPost' ? 'noPost' : blockOfHolding(w, c, power) ?? powerBlock(w, player, c.id, power);
   if (block !== null) return refuse(block);
   openMotion(w, c.id, kind, player);
   if (kind === 'ipo') cancelPendingOn(w, c.id);

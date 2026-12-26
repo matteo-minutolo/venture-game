@@ -13,6 +13,7 @@ import { fameOf } from './fame';
 import { foundedOf, paidBy } from './founded';
 import { isHoldingId } from './holdingIds';
 import { isHolding } from './holdings';
+import { isAgainstLeader } from './partners';
 import { isByIdea } from './ideaWorth';
 import { aiEstimateValue } from './investors';
 import { averagePersonStars, estimate, eyesOn, growthTrend, stars, throughEstimate } from './knowledge';
@@ -909,6 +910,7 @@ export function holderFavours(w: World, c: Company, m: Judged, holderId: Id): bo
     case 'replaceCeo': {
       // Nobody votes their own removal, as a shareholder or on the board, whatever they think of themself.
       if (holderId === c.ceoId) return false;
+      if (isHolding(c)) return isAgainstLeader(w, c, holderId);
       const { low, high } = stars(w, holderId, c, 'ceo');
       return (low + high) / 2 - leadFavour(w, c, m, holderId) < poorCeoStars && poorIsEnough(w, c);
     }

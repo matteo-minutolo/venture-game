@@ -27,7 +27,7 @@ import { FORCED_SALE_MONTHS, settleShortfall } from './insolvency';
 import { aiEstimateValue, distributeExit, matchingInvestors } from './investors';
 import { middle, seesFromWithin, worthEstimate } from './knowledge';
 import { balance, newId, transfer } from './ledger';
-import { mayOwn } from './holdings';
+import { isHolding, mayOwn } from './holdings';
 import { marketBlock, tradeListed } from './listed';
 import { attach, count, isMuchMoney, marksOf, movedBy } from './marks';
 import type { TraitMark } from './marks';
@@ -303,6 +303,10 @@ function dealMarks(w: World, player: Id, offer: BuyOffer): TraitMark[] {
   });
 }
 
+/** What the seller thinks the whole company is worth to them: of a holding that they could dissolve alone, all that is under it. */
+const thinksWorth = (w: World, sellerId: Id, c: Company): Cents =>
+  (isHolding(c) ? Math.round(middle(worthEstimate(w, sellerId, sellerId, c))) : aiEstimateValue(w, sellerId, c.id));
+
 function sellerAccepts(w: World, offer: BuyOffer): boolean {
   const { companyId, sellerId, shares, pricePerShare } = offer;
   const company = companyOf(w, companyId);
@@ -315,7 +319,7 @@ function sellerAccepts(w: World, offer: BuyOffer): boolean {
   // Whoever has paid for shares of an idea does not give them back to its founder for less: the money they brought is still there.
   const had = isByIdea(w, company) ? paidBy(w, companyId, sellerId) : null;
   if (had !== null && pricePerShare * had.shares < had.paid) return false;
-  const estimated = aiEstimateValue(w, sellerId, companyId) / company.sharesOutstanding;
+  const estimated = thinksWorth(w, sellerId, company) / company.sharesOutstanding;
   return pricePerShare >= estimated * (1 + askedOnTop(w, offer));
 }
 
@@ -347,7 +351,7 @@ function resolveOffer(
   // That they ask for more, or less, of the player than of others: not that it decided, which would tell how much they think the shares are worth.
   const sways = swayOf(w, 'price', sellerId, () => -askedOnTop(w, offer), { least: WORTH_TELLING });
   const company = companyOf(w, companyId);
-  const estimate = aiEstimateValue(w, sellerId, companyId) / company.sharesOutstanding;
+  const estimate = thinksWorth(w, sellerId, company) / company.sharesOutstanding;
   noteDeal(w, company, sellerId, { shares, had: company.shares[sellerId] ?? 0, pricePerShare, estimate }, 'buys', accepts);
   if (!accepts) {
     cancelOffer(w, offer, 'refused');

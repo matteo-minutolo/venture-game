@@ -4,13 +4,14 @@ import { syncBoard } from './board';
 import { ymd } from './calendar';
 import { issueShares, multiplyShares, transferShares } from './captable';
 import { onCompanyEvent } from './fame';
-import { everyCompany, mayOwn } from './holdings';
+import { everyCompany, isHolding, mayOwn } from './holdings';
+import { mayList } from './partners';
 import { isClosing, isDecidingExit, openMotion, pendingMotions } from './governance';
 import { balance, transfer } from './ledger';
 import { written } from './marks';
 import { addNews, concernsPlayer } from './news';
 import { cancelPendingOn } from './pending';
-import { onProceeds, onPurchase } from './books';
+import { onMoneyIn, onProceeds, onPurchase } from './books';
 import { chance, rand, randNormal } from './rng';
 import { isRaising, voidRoundsOf } from './rounds';
 import { noteDeed } from './deeds';
@@ -23,6 +24,7 @@ import { annualRevenue, trueValuePerShare } from './valuation';
 
 /** Whether a private company is large enough to be listed. */
 export function isReadyToList(w: World, c: Company): boolean {
+  if (isHolding(c)) return !c.listed && mayList(w, c) === null;
   return !c.listed && (c.stage === 'growth' || c.stage === 'mature') && annualRevenue(c) >= w.pack.params.ipoMinRevenueY;
 }
 
@@ -50,7 +52,8 @@ export function executeIpo(w: World, companyId: Id): void {
   cancelPendingOn(w, companyId);
   voidRoundsOf(w, companyId);
   const [min, max] = w.pack.params.ipoFloat;
-  const float = min + rand(w) * (max - min);
+  // Nothing of a holding draws from the generator of the world.
+  const float = isHolding(company) ? w.pack.params.holding.listing.float : min + rand(w) * (max - min);
   // So that the new shares are `float` of the total after the issue.
   const shares = Math.round((float * company.sharesOutstanding) / (1 - float));
   // Priced as the market will price it from tomorrow, or the difference would be free money.
@@ -60,15 +63,18 @@ export function executeIpo(w: World, companyId: Id): void {
 
   issueShares(w, companyId, PUBLIC, shares);
   transfer(w, PUBLIC, companyId, raised, 'investment');
+  onMoneyIn(w, companyId, raised);
   // The public is a shareholder like no founder, and the stakes of the others are smaller.
   syncBoard(w, company);
   company.price = price;
   // From now on everybody sees what it goes for; what it was worth before is nobody's business.
   for (const p of company.history) p.valuation = 0;
+  if (isHolding(company)) company.holding.listedOn = w.day;
   recordStory(w, companyId, 'ipo');
   noteDeed(w, company.ceoId, 'listed', company);
-  const marks = onCompanyEvent(w, company, 'ipo');
-  onSaleOrListing(w, company, null);
+  // To list what one owns teaches nothing, and is no success of who leads a company.
+  const marks = isHolding(company) ? [] : onCompanyEvent(w, company, 'ipo');
+  if (!isHolding(company)) onSaleOrListing(w, company, null);
   addNews(w, { kind: 'ipo', companyId, personId: null, data: { price, shares, raised, ...written(marks) } });
 }
 

@@ -17,7 +17,7 @@ import { firstMoney, hasBackers, isByIdea, noteRoundPrice, putIn } from './ideaW
 import { aiEstimateValue, allInvestors, chooseTicket, investorChoosiness, lookersToday } from './investors';
 import { balance, newId, transfer } from './ledger';
 import { addNews, concernsPlayer } from './news';
-import { onPurchase } from './books';
+import { onMoneyIn, onPurchase } from './books';
 import { openOffersTotal } from './playerBooks';
 import { noteRescue } from './remembered';
 import { recordStory } from './story';
@@ -544,6 +544,7 @@ function closeRound(w: World, round: Round): SeatWon | null {
   for (const { holderId, amount, won } of results) {
     const paid = won * round.pricePerShare;
     transfer(w, ESCROW, company.id, paid, 'investment');
+    onMoneyIn(w, company.id, paid);
     transfer(w, ESCROW, holderId, amount - paid, 'refund');
     onPurchase(w, holderId, company.id, paid);
     putIn(w, company.id, holderId, paid);

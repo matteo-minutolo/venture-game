@@ -1,5 +1,5 @@
 import { rawFittizioIt } from '../../src/datapacks/fittizio-it';
-import { dayFromIso, ymd } from '../../src/engine/calendar';
+import { addMonths, dayFromIso, ymd } from '../../src/engine/calendar';
 import { setExtra, unpackColumns } from '../../src/engine/columns';
 import { syncBoard } from '../../src/engine/board';
 import { holdersOf, issueShares, transferShares } from '../../src/engine/captable';
@@ -585,4 +585,10 @@ export function passed(w: World, motion: Motion): Motion {
   c.pendingMotionIds = c.pendingMotionIds.filter((id) => id !== motion.id);
   refreshAttention(w);
   return motion;
+}
+
+/** A company that has sold so much a month for two years, with a tenth of it left: everybody can tell about what it is worth. */
+export function mkEarning(w: World, revenueM: number, overrides: Partial<Company> = {}): Company {
+  const history = Array.from({ length: 24 }, (_, i) => ({ day: addMonths(w.day, i - 24), revenue: revenueM, profit: Math.round(revenueM / 10), cash: 0, valuation: 0 }));
+  return mkCompany(w, { stage: 'growth', foundedDay: w.day - 4_000, employees: 20, revenueM, costsM: Math.round(0.9 * revenueM), ceoId: mkPerson(w).id, history, ...overrides });
 }

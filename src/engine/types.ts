@@ -1381,7 +1381,7 @@ export type FoundingCommand =
   /** Of a company that is all theirs; where others hold shares it takes a vote (`proposeMotion`, `liquidation`). */
   | { c: 'closeCompany'; companyId: Id }
   | { c: 'setLogo'; companyId: Id; logo: SavedShape | null }
-  /** More money of their own in an idea or a seed of which they have more than half, for new shares at `addMoneyTerms`; the cents that do not make a share are not taken. */
+  /** More money of their own in an idea or a seed they founded, or in any holding, of which they have more than half, for new shares at `addMoneyTerms`; the cents that do not make a share are not taken. */
   | { c: 'addOwnMoney'; companyId: Id; amount: Cents };
 
 /** What the player does to learn (answered by study.ts). */
@@ -1505,10 +1505,10 @@ export type PartnerCommand =
  */
 export type OwnBlock = 'circle' | 'tooManyLevels' | 'stillAnIdea' | 'ownShares' | 'worksItself';
 export type ListBlock = 'tooYoung' | 'tooFewCompanies' | 'tooSmall' | 'tooManyListed' | 'listedLately';
-export type HoldingBlock = OwnBlock | ListBlock | 'notInCharge' | 'groupBlocked' | 'notAHolding' | 'isHolding' | 'paidLately' | 'namedLately' | 'nobodyElse' | 'unfairPrice' | 'hasPrivate';
+export type HoldingBlock = OwnBlock | ListBlock | 'notInCharge' | 'groupBlocked' | 'notAHolding' | 'isHolding' | 'paidLately' | 'namedLately' | 'nobodyElse' | 'unfairPrice' | 'hasPrivate' | 'wontJoin';
 export const HOLDING_BLOCKS: readonly HoldingBlock[] = [
   'circle', 'tooManyLevels', 'stillAnIdea', 'ownShares', 'worksItself', 'tooYoung', 'tooFewCompanies', 'tooSmall', 'tooManyListed', 'listedLately', 'notInCharge', 'groupBlocked', 'notAHolding', 'isHolding', 'paidLately',
-  'namedLately', 'nobodyElse', 'unfairPrice', 'hasPrivate',
+  'namedLately', 'nobodyElse', 'unfairPrice', 'hasPrivate', 'wontJoin',
 ];
 
 /** What there is to do with a holding, on its page: `list` is to propose its listing. */

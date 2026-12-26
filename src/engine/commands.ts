@@ -7,7 +7,7 @@ import { chooseCharacter } from './creation';
 import { discoverAtOnce } from './discovery';
 import { carryOutFamily, tidyFamily } from './household';
 import { answerLife, tidyLife } from './lifeEvents';
-import { carryOutPartner } from './partners';
+import { carryOutPartner, tidyPartners } from './partners';
 import { carryOutReshape } from './reshape';
 import { carryOutThrough, isThrough } from './through';
 import { carryOutFounding } from './founding';
@@ -33,6 +33,7 @@ export function tidyWork(w: World): void {
   tidySetbacks(w);
   tidyLife(w);
   tidyFamily(w);
+  tidyPartners(w);
 }
 
 /** The boards that are voting on an item now, among those of the companies the player holds or sits in; ascending. */

@@ -1,5 +1,6 @@
 /** Founding a holding and changing a group: what is moved is worth the same, cost goes along, and nothing is done by half. */
 import { describe, expect, it } from 'vitest';
+import { syncBoards } from '../../src/engine/board';
 import { voiceOf } from '../../src/engine/blocs';
 import { booksOf } from '../../src/engine/books';
 import { companiesOf, holdersOf, issueShares, transferShares } from '../../src/engine/captable';
@@ -12,9 +13,10 @@ import { applyCommand } from '../../src/engine/player';
 import { isAllTheirs, leastCapital, publicWorth, settleReshape, termsOf } from '../../src/engine/reshape';
 import { hash01 } from '../../src/engine/rng';
 import { openRound } from '../../src/engine/rounds';
+import { advanceDay } from '../../src/engine/tick';
 import { PUBLIC, WORLD } from '../../src/engine/types';
 import type { Cents, Command, CommandResult, Id, Motion, ReshapeCommand, World } from '../../src/engine/types';
-import { mkCompany, mkFund, mkHolding, mkInvestor, mkPerson, passed, withPlayer } from './helpers';
+import { mkEarning, mkFund, mkHolding, mkInvestor, mkPerson, passed, withPlayer } from './helpers';
 
 const OK: CommandResult = { ok: true };
 const refused = (error: string) => ({ ok: false, error });
@@ -29,7 +31,7 @@ function owner(companies = 4) {
   const me = w.playerId!;
   transfer(w, WORLD, me, 50_000_000_00, 'seed');
   const works = Array.from({ length: companies }, (_, i) => {
-    const c = mkCompany(w, { stage: 'growth', revenueM: (i + 1) * 100_000_00, ceoId: mkPerson(w).id, foundedDay: w.day - 4_000 });
+    const c = mkEarning(w, (i + 1) * 100_000_00);
     issueShares(w, c.id, me, 10_000 + 7 * i);
     w.player!.costBasis[c.id] = 1_000_000_01 * (i + 1);
     w.player!.costDay[c.id] = w.day - 1_000 - i;
@@ -61,7 +63,9 @@ describe('founding one', () => {
     const h = found(w, [[works[0]!, 10_000], [works[1]!, 5_000]]);
     const { foundingCost } = w.pack.params.holding;
     expect(balance(w, me)).toBe(cash - 1_000_000_00 - foundingCost);
-    expect([balance(w, h), w.companies[h]!.holding!.paidIn]).toEqual([1_000_000_00, 1_000_000_00]);
+    expect(balance(w, h)).toBe(1_000_000_00);
+    // The shares count there for what they had cost, or are worth if it is less: a loss is not there twice.
+    expect(w.companies[h]!.holding!.paidIn).toBe(1_000_000_00 + Object.values(w.companies[h]!.holding!.books.costBasis).reduce((sum, one) => sum + one, 0));
     expect(holdersOf(w, h)).toHaveLength(1);
     expect([all(w, h, works[0]!), all(w, h, works[1]!), all(w, me, works[1]!)]).toEqual([10_000, 5_000, 5_007]);
     // What founding costs is lost, and no part of what the shares were paid.
@@ -219,7 +223,7 @@ describe('a group turned upside down and back is what it was', () => {
 
   it('and dissolved from the top down, it is all in the hands it came from', () => {
     const { w, me, works } = owner(3);
-    const cost = costs(w);
+    const [cost, had] = [costs(w), balance(w, me)];
     const h = found(w, works.map((id) => [id, all(w, me, id)]));
     let top = h;
     for (let level = 0; level < 3; level++) top = found(w, [[top, all(w, me, top)]]);
@@ -229,8 +233,11 @@ describe('a group turned upside down and back is what it was', () => {
       sound(w);
     }
     expect(works.map((id) => all(w, me, id))).toEqual([10_000, 10_007, 10_014]);
-    // Never more than what they have paid themself: the money that came back is no cost any more.
-    expect(costs(w)).toBeLessThanOrEqual(cost + 1);
+    // To the cent what they have paid themself, less the money that came back, but for what of it was taxed as a gain.
+    const putIn = 4 * 1_000_000_00, taxed = w.player!.taxPaidTotal / w.pack.params.taxRate;
+    expect(balance(w, me)).toBe(had - 4 * w.pack.params.holding.foundingCost - w.player!.taxPaidTotal);
+    expect(Math.abs(costs(w) - (cost + taxed))).toBeLessThan(50);
+    expect(costs(w)).toBeLessThanOrEqual(cost + putIn);
   });
 });
 
@@ -253,7 +260,8 @@ describe('joining two', () => {
     const share = publicWorth(w, w.companies[into]!) / w.companies[into]!.sharesOutstanding;
     [me, a, b].forEach((id, i) => expect(Math.abs(worthOf(id) - before[i]!)).toBeLessThan(3 * share));
     expect(companiesOf(w, into)).toEqual(works.slice(0, 3));
-    expect(w.companies[into]!.holding!.paidIn).toBe(2_000_000_00);
+    const { paidIn, books } = w.companies[into]!.holding!;
+    expect(paidIn).toBe(2_000_000_00 + Object.values(books.costBasis).reduce((sum, cost) => sum + cost, 0));
     sound(w);
   });
 
@@ -268,7 +276,6 @@ describe('joining two', () => {
       expect(w.holdingIds).toHaveLength(1);
       expect([all(w, left!, works[0]!), all(w, left!, works[1]!), all(w, left!, left!)]).toEqual([10_000, 10_007, 0]);
       expect(balance(w, left!)).toBe(2_000_000_00);
-      expect(w.companies[left!]!.holding!.paidIn).toBeLessThanOrEqual(2_000_000_00);
       expect(costs(w)).toBe(cost);
       sound(w);
     }
@@ -384,6 +391,51 @@ describe('consent is asked again on the day', () => {
       expect(totalCash(w)).toBe(0);
     });
   }
+});
+
+describe('the others vote, and it is done, as the days go by', () => {
+  /** A holding of the player's with one partner, run by the game; their votes are those of any day. */
+  const together = () => {
+    const s = owner();
+    const { w, me, works } = s;
+    const partner = mkPerson(w).id;
+    const h = found(w, [[works[0]!, 10_000], [works[1]!, 10_007]], 5_000_000_00);
+    transferShares(w, h, me, partner, Math.floor(all(w, me, h) * 0.3));
+    syncBoards(w);
+    return { ...s, partner, h };
+  };
+  const wait = (w: World, h: Id) => {
+    const m = pendingMotions(w, h).find(({ kind }) => kind === 'reshape')!;
+    expect(applyCommand(w, { c: 'castVote', motionId: m.id, vote: 'yes' })).toEqual(OK);
+    for (let day = 0; day < 40 && w.motions[m.id]!.reported === false; day++) advanceDay(w);
+    return w.motions[m.id]!;
+  };
+
+  it('a company handed up to both', () => {
+    const { w, me, partner, works, h } = together();
+    expect(applyCommand(w, { c: 'handUp', holdingId: h, companyId: works[0]!, shares: 1_000 })).toEqual(OK);
+    expect(wait(w, h).status).toBe('passed');
+    expect([all(w, me, works[0]!), all(w, partner, works[0]!)]).toEqual([700, 300]);
+    expect(w.news.some(({ kind, data }) => kind === 'groupChanged' && data.what === 'handUp')).toBe(true);
+    sound(w);
+  });
+
+  it('dissolved, or left standing if the player says no', () => {
+    for (const vote of ['yes', 'no'] as const) {
+      const { w, h } = together();
+      expect(applyCommand(w, { c: 'dissolveHolding', holdingId: h })).toEqual(OK);
+      expect(applyCommand(w, { c: 'dissolveHolding', holdingId: h })).toEqual(refused('alreadyOpen'));
+      if (vote === 'yes') wait(w, h);
+      else expect(applyCommand(w, { c: 'castVote', motionId: pendingMotions(w, h).find(({ kind }) => kind === 'reshape')!.id, vote })).toEqual(OK);
+      advanceDay(w);
+      if (vote === 'no') {
+        expect(w.companies[h]).toBeDefined();
+        // They have just said no: not every day.
+        expect(applyCommand(w, { c: 'dissolveHolding', holdingId: h })).toEqual(refused('cooldown'));
+      } else expect(w.motionIds.map((id) => w.motions[id]!).find(({ kind }) => kind === 'reshape')!.status).not.toBe('open');
+      sound(w);
+    }
+  });
 });
 
 describe('dissolving one', () => {

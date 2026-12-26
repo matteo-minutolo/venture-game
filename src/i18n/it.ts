@@ -54,7 +54,7 @@ const motion: Record<MotionKind, string> = {
   acquire: 'acquisto di un’altra azienda',
   appointIndependent: 'nomina di un consigliere indipendente',
   revokeIndependent: 'revoca di un consigliere indipendente',
-  related: 'affare con chi controlla la holding',
+  related: 'affare della holding',
   reshape: 'cambiamento del gruppo',
 };
 
@@ -602,9 +602,9 @@ const motionText: Record<MotionKind, { title: string; what: string; then: string
     then: 'Se passa quel posto in consiglio resta libero.',
   },
   related: {
-    title: 'Affare con chi controlla la holding',
-    what: 'Gli altri soci decidono se la holding può fare questo affare con chi la controlla.',
-    then: 'Se passa l’affare si fa al prezzo indicato. Chi controlla la holding non vota.',
+    title: 'Affare della holding',
+    what: 'I soci decidono se la holding può fare questo affare: perché è grande, o perché è con chi la controlla.',
+    then: 'Se passa l’affare si fa al prezzo indicato, se è ancora possibile. Chi è dall’altra parte dell’affare non vota.',
   },
   reshape: {
     title: 'Cambiamento del gruppo',

@@ -5,7 +5,7 @@
 import { acceptBid } from './bids';
 import { isTheirs } from './blocs';
 import { syncBoard } from './board';
-import { onProceeds, onPurchase } from './books';
+import { booksOf, onProceeds, onPurchase } from './books';
 import { transferShares } from './captable';
 import { isDecidingExit, openMotion, pendingMotions } from './governance';
 import { isHoldingId } from './holdingIds';
@@ -19,11 +19,11 @@ import { cancelSubscriptionTo, listForSale, offerBuyPrivate, subscribeRound, tra
 import type { Actor } from './player';
 import { playerOf, saleBlock } from './playerBooks';
 import { proposeMotion, voteOnMotion } from './proposals';
-import { chargeBlock, isAllTheirs, publicWorth, TERMS_SLACK } from './reshape';
+import { chargeBlock, isAllTheirs, publicWorth, spareOf, TERMS_SLACK } from './reshape';
 import { isRaising } from './rounds';
 import { isInOwnHands } from './success';
 import { PUBLIC, WORLD } from './types';
-import type { Command, CommandResult, Company, ErrorCode, Id, Motion, RelatedDeal, World } from './types';
+import type { Cents, Command, CommandResult, Company, ErrorCode, Id, Motion, RelatedDeal, World } from './types';
 import { companyOf } from './util';
 
 /** The commands that may be done through a holding: those with a `via`, but for `contribute`, which reshape.ts answers. */
@@ -63,6 +63,8 @@ function trade(w: World, actor: Actor, cmd: Trade): CommandResult {
   const { id: playerId, holder } = actor;
   // Between holdings of theirs, or with one of these, there are other rules (`dealWithin`).
   if (cmd.c === 'offerBuyPrivate' && isWithin(w, playerId, cmd.sellerId, holder)) return perform(w, actor, cmd);
+  // Nor does it pay a relative more than what everybody finds fair: that would be a way to take its money out without the tax there is on it.
+  if (cmd.c === 'offerBuyPrivate' && isTheirSide(w, playerId, cmd.sellerId) && w.companies[cmd.companyId] !== undefined && !isFair(w, w.companies[cmd.companyId]!, cmd.pricePerShare)) return refuse('unfairPrice');
   if (isAllTheirs(w, playerId, holder)) return perform(w, actor, cmd);
   const could = perform(w, { ...actor, asks: true }, cmd);
   if (!could.ok) return could;
@@ -170,6 +172,12 @@ function publicBand(w: World, c: Company): { low: number; high: number } {
   return { low, high };
 }
 
+/** Whether that is a price for a share of the company that anybody could find right, to the cent of a share. */
+function isFair(w: World, c: Company, pricePerShare: Cents): boolean {
+  const { low, high } = publicBand(w, c), whole = pricePerShare * c.sharesOutstanding;
+  return whole >= low - c.sharesOutstanding && whole <= high + c.sharesOutstanding;
+}
+
 /** Why the player may not have shares of a private company go from one of their hands to another for that price today; null if they may. */
 function withinBlock(w: World, playerId: Id, { companyId, fromId, toId, shares, pricePerShare }: RelatedDeal, asked: Id[]): ErrorCode | null {
   if (!Number.isSafeInteger(shares) || shares < 1 || !Number.isSafeInteger(pricePerShare) || pricePerShare < 1 || !Number.isSafeInteger(shares * pricePerShare)) return 'invalidAmount';
@@ -181,10 +189,9 @@ function withinBlock(w: World, playerId: Id, { companyId, fromId, toId, shares, 
   if (block !== null) return block;
   // Where others are in it, they would deal with them by what these do not know.
   if (asked.length > 0 && !mayTrade(w, playerId, c).ok) return 'insiderPeriod';
-  const { low, high } = publicBand(w, c), whole = pricePerShare * c.sharesOutstanding;
-  // To the cent of a share.
-  if (whole < low - c.sharesOutstanding || whole > high + c.sharesOutstanding) return 'unfairPrice';
-  return shares * pricePerShare > balance(w, toId) ? 'insufficientCash' : null;
+  if (!isFair(w, c, pricePerShare)) return 'unfairPrice';
+  const payer = w.companies[toId];
+  return shares * pricePerShare > (payer === undefined ? balance(w, toId) : spareOf(w, payer)) ? 'insufficientCash' : null;
 }
 
 /**
@@ -205,7 +212,10 @@ export function dealWithin(w: World, playerId: Id, deal: RelatedDeal): CommandRe
   const amount = shares * pricePerShare;
   transfer(w, toId, fromId, amount, 'purchase');
   onPurchase(w, toId, companyId, amount);
+  const books = booksOf(w, fromId), lossCarry = books?.lossCarry ?? 0;
   onProceeds(w, fromId, companyId, 'sale', amount, shares, toId);
+  // A loss made with oneself is none: the shares are still theirs, and whoever has them now would pay less on what they gain.
+  if (books !== null) books.lossCarry = Math.min(books.lossCarry, lossCarry);
   transferShares(w, companyId, fromId, toId, shares);
   syncBoard(w, companyOf(w, companyId));
   const data = { side: toId === playerId ? 'buy' : 'sell', shares, pricePerShare };

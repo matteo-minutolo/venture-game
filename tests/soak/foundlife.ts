@@ -7,6 +7,7 @@
  * start and which nobody pays; and what those of companies that have really grown are worth.
  */
 import { characterView, checkInvariants, headerView, holdersOf, isKin, portfolioView } from '../../src/engine';
+import { abilityOf } from '../../src/engine/abilities';
 import { fameOf } from '../../src/engine/fame';
 import { fadeOf } from '../../src/engine/ideaWorth';
 import { newId, transfer } from '../../src/engine/ledger';
@@ -65,6 +66,10 @@ export interface FounderGame {
   years: Means[];
   bankrupt: boolean;
   fame: { first: number; last: number };
+  /** What they can really do, in stars and in the order of `ABILITIES`, on the first day and at the end of each year; and how far they may go. */
+  able: { now: number[]; upTo: number[] }[];
+  /** How many times that has been raised. */
+  raises: number;
   /**
    * Put in what they founded, and had back from it, before tax, until it had grown and afterwards: it has once more than half of what it
    * counts for comes from its sales, as its page tells them (`interestIn`). `backYoung`: all of it while it was an idea or a seed by name.
@@ -104,6 +109,11 @@ const BY_SALES = 0.5;
 
 type Seen = Omit<FounderGame, 'seed' | 'start' | 'bankrupt'>;
 
+function ableOf(w: World, me: Id): FounderGame['able'][number] {
+  const all = ABILITIES.map((ability) => abilityOf(w, me, ability));
+  return { now: all.map(({ now: x }) => 1 + 4 * x), upTo: all.map(({ max }) => 1 + 4 * max) };
+}
+
 /** Looks at the world every evening, and writes down what has become of the companies they have founded. */
 function watching(seen: Seen): (w: World, me: Id, day: number) => void {
   const before = new Map<Id, Before>();
@@ -117,6 +127,7 @@ function watching(seen: Seen): (w: World, me: Id, day: number) => void {
     if (month !== '' && current !== month) seen.paid += characterView(w, me)!.salaryM;
     month = current;
     if (day === 1) seen.fame.first = fameOf(w, me);
+    if (day === 1) seen.able.push(ableOf(w, me));
     seen.fame.last = fameOf(w, me);
     const took = (from: Story, amount: Cents, was: Before) => {
       seen[was.bySales ? 'backGrown' : 'backEarly'] += amount;
@@ -200,6 +211,8 @@ function watching(seen: Seen): (w: World, me: Id, day: number) => void {
     // Taxed in full: rather too little is taken off than too much.
     means.fromIdeas = means.inHand - Math.round(seen.backGrown * (1 - w.pack.params.taxRate));
     seen.years.push(means);
+    seen.able.push(ableOf(w, me));
+    seen.raises = w.persons[me]!.raises?.n ?? 0;
     for (const story of seen.stories) {
       const c = w.companies[story.id];
       if (c !== undefined) story.years.push({ stage: c.stage, stake: (c.shares[me] ?? 0) / c.sharesOutstanding, leads: c.ceoId === me });
@@ -242,26 +255,28 @@ export const wellConnected: Arrange = (w, me) => {
 
 /** Plays a founder in one world. */
 export function playFounder(
-  rule: FounderRule, { seed, start = 'modest', years = 5, endowment = 0, arrange }: Partial<Pick<GameOptions, 'start' | 'years' | 'endowment'>> & { seed: number; arrange?: Arrange },
+  rule: FounderRule, { seed, start = 'modest', who, years = 5, endowment = 0, adjust, arrange }: Partial<Pick<GameOptions, 'start' | 'who' | 'years' | 'endowment' | 'adjust'>> & { seed: number; arrange?: Arrange },
 ): FounderGame {
   const seen: Seen = {
-    years: [], fame: { first: 0, last: 0 }, putIn: 0, backEarly: 0, backGrown: 0, backYoung: 0, paid: 0, stories: [], did: {}, of: {},
+    years: [], fame: { first: 0, last: 0 }, able: [], raises: 0, putIn: 0, backEarly: 0, backGrown: 0, backYoung: 0, paid: 0, stories: [], did: {}, of: {},
     toOwnHands: 0, closedAgainst: 0, boughtYoung: 0, boughtByOwn: 0,
   };
   const make = rule({
     done: (what) => { seen.did[what] = (seen.did[what] ?? 0) + 1; },
     of: (what, companyId) => { (seen.of[what] ??= []).push(companyId); },
   });
+  let had = 0;
   const { world, ends } = playGame((s, startCash) => {
+    had = startCash;
     const act = make(s, startCash);
     return (w, me, week) => {
       if (week === 0) arrange?.(w, me);
       act(w, me, week);
     };
-  }, { seed, start, years, endowment, watch: watching(seen) });
+  }, { seed, start, years, endowment, watch: watching(seen), ...(who !== undefined && { who }), ...(adjust !== undefined && { adjust }) });
   const problems = checkInvariants(world);
   if (problems.length > 0) throw new Error(problems.join('\n'));
-  return { seed, start: world.pack.params.starts[start].cash + endowment, bankrupt: ends.at(-1)!.bankrupt, ...seen };
+  return { seed, start: had, bankrupt: ends.at(-1)!.bankrupt, ...seen };
 }
 
 const share = (part: Cents, whole: Cents) => (whole === 0 ? '-' : (part / whole).toFixed(2));

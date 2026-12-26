@@ -677,6 +677,15 @@ export const founder = (what: { capital: 'least' | 'most'; sectorId?: string }):
   };
 };
 
+/** Founds one company, has the best of who would come lead it, or leads it themself, and never does anything again. */
+export const leavesAlone = (what: { lead: 'me' | 'best' }): FounderRule => (tell) => () => {
+  const mine = new Founded(tell);
+  let begun = false;
+  return (w, me, week) => {
+    if (!begun) begun = mine.begin(w, me, week, { lead: what.lead, capital: () => 0.6 * characterView(w, me)!.cash }) !== null;
+  };
+};
+
 /** The same with no care for the money: hires the best for every post on the first day, and lets the company ask for a round when it will. */
 export const hastyFounder = (what: { capital: 'least' | 'most' }): FounderRule => (tell) => () => {
   const mine = new Founded(tell);

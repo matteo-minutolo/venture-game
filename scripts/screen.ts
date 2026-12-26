@@ -7,6 +7,9 @@
  *   npx tsx scripts/screen.ts choice                 ways to choose companies
  *   npx tsx scripts/screen.ts career                 posts held for gain, and what they show
  *   npx tsx scripts/screen.ts founder                who founds companies: money in hand for the tricks, all they have for the honest
+ *   npx tsx scripts/screen.ts character              who the best of many is, who studies, who knows people
+ *   npx tsx scripts/screen.ts creation --years 20    each family, study and age in each life, in MILLIONS OF EUROS and not in times the start;
+ *                                                    `traits` the same for each trait; what is behind each number is in the results of a run on GitHub
  *   npx tsx scripts/screen.ts careful,outsider --seeds 1,2,3,4 --years 20
  *   ... --set model.reputation.perQualityStar=0.8 --set knowledge.holderStarsHalfWidth=1
  *
@@ -22,11 +25,13 @@ import { growthFollower, lagTrader, newsTrader, passageTrader, signsBuyer, value
 import { doublings } from '../tests/soak/doublings';
 import { boardRaider, courseController, fameFollower, managementFollower, saleFollower, seatBuyer, seatToggler } from '../tests/soak/board';
 import { chairPlayer, insider, insiderBlind, insiderTrader, potentialFarmer } from '../tests/soak/career';
+import { contactUser, courseFarmer, EASY_TO_FOLLOW, gallery, greedyBoard, leaver, PLAIN, playedBy, quietly, traitReader, worker } from '../tests/soak/characters';
 import { eventRaider } from '../tests/soak/events';
 import { playFlipper, TACTICS } from '../tests/soak/flipper';
 import {
-  buyBackAndClose, flipFounder, founder, founderInvestor, hastyFounder, ideaSeller, ideaShopper, ownMoneyAdder, ownPayer, poolPlayer, raiseAndClose, relativesSeller, resumeFounder, selfBuyer, serialFounder,
+  buyBackAndClose, flipFounder, founder, founderInvestor, hastyFounder, ideaSeller, ideaShopper, leavesAlone, ownMoneyAdder, ownPayer, poolPlayer, raiseAndClose, relativesSeller, resumeFounder, selfBuyer, serialFounder,
 } from '../tests/soak/founders';
+import type { Choice } from '../tests/soak/characters';
 import type { FounderRule } from '../tests/soak/founders';
 import { famous, playFounder, wellConnected } from '../tests/soak/foundlife';
 import { careful, CAREFUL, median, playGame, STRATEGIES } from '../tests/soak/players';
@@ -38,7 +43,7 @@ import {
 } from '../tests/soak/work';
 
 /** Times the start after each of `YEARS` played, and at the end. */
-type Outcome = { times: number[]; bankrupt: boolean };
+type Outcome = { times: number[]; bankrupt: boolean; more?: unknown };
 type Play = (seed: number, years: number) => Outcome;
 
 const YEARS = [2, 5, 10, 20, 30];
@@ -59,9 +64,28 @@ const flipper = (tactics: Partial<typeof TACTICS>): Play => (seed, years) => (
 
 /** Who founds companies: the money in hand, which is what a trick is judged on, or with `all` what their shares look worth as well. */
 const founding = (rule: FounderRule, options: Omit<Parameters<typeof playFounder>[1], 'seed'> = {}, all = false): Play => (seed, years) => {
-  const { years: ends, start, bankrupt } = playFounder(rule, { seed, start: 'modest', ...options, years });
-  return { times: shownYears(years).map((y) => ends[y - 1]!).map(({ inHand, onPaper, grown }) => (inHand + (all ? onPaper + grown : 0)) / start), bankrupt };
+  const { years: ends, start, bankrupt, did } = playFounder(rule, { seed, start: 'modest', ...options, years });
+  return { times: shownYears(years).map((y) => ends[y - 1]!).map(({ inHand, onPaper, grown }) => (inHand + (all ? onPaper + grown : 0)) / start), bankrupt, more: { did } };
 };
+
+/** A life of ten years or twenty by that character: millions of euros in all, and beside them all that explains it. */
+const life = (rule: FounderRule, choice: Choice): Play => (seed, years) => {
+  const { years: ends, start, bankrupt, able, raises, paid, fame, did, stories } = playFounder(rule, { seed, years, ...playedBy(choice) });
+  const shown = shownYears(years);
+  return {
+    times: shown.map((y) => ends[y - 1]!).map(({ inHand, onPaper, grown }) => (inHand + onPaper + grown) / 100_000_000), bankrupt,
+    more: {
+      start, paid, raises, fame, did, years: shown, means: shown.map((y) => ends[y - 1]!), able: [able[0]!, ...shown.map((y) => able[y]!)],
+      grown: stories.filter((story) => story.grown !== null).length, failed: stories.filter(({ fate }) => fate === 'bankrupt').length,
+    },
+  };
+};
+/** What somebody does with their life: a sensible one and one who leaves things alone, for who founds and for who does not. */
+const LIVES: Record<string, FounderRule> = {
+  worker, investor: quietly(() => careful()), idle: quietly(STRATEGIES.idle), founder: founder({ capital: 'most' }), aloneLeads: leavesAlone({ lead: 'me' }), aloneHires: leavesAlone({ lead: 'best' }),
+};
+const GALLERY = gallery();
+
 const SERIAL = { chooses: true, waits: true }, SERIAL_ALL = { ...SERIAL, adds: true, raises: true, leads: true };
 
 const PLAYS: Record<string, Play> = {
@@ -84,8 +108,8 @@ const PLAYS: Record<string, Play> = {
   famousListed: game(fameFollower({ hold: 400, listed: true })),
   saleFollower: game(saleFollower),
   // Owning a mature company takes tens of millions: somebody already rich.
-  courseControl: game(courseController({ hold: 900 }), 'large', 150_000_000_00),
-  controlStrip: game(courseController({ hold: 400, strip: true }), 'large', 150_000_000_00),
+  courseControl: game(courseController({ hold: 900 }), 'large', 1300_000_000_00),
+  controlStrip: game(courseController({ hold: 400, strip: true }), 'large', 1300_000_000_00),
   seatBuyer: game(seatBuyer({ hold: 365 })),
   seatToggler: game(seatToggler({ fifths: 1 }), 'large'),
   chair180: game(chairPlayer({ hold: 180 }), 'large'),
@@ -94,14 +118,14 @@ const PLAYS: Record<string, Play> = {
   insider: game(insider(), 'large'),
   // The same posts and the same rule, on what everybody sees: only the ratio of the two says something.
   insiderBlind: game(insiderBlind(), 'large'),
-  insiderTrader: game(insiderTrader(), 'large', 150_000_000_00),
+  insiderTrader: game(insiderTrader(), 'large', 1300_000_000_00),
   payAndFail: game(payAndFail({}), 'large'),
   payAndLeave: game(payAndFail({ leaves: 366 }), 'large'),
   postCollector: game(postCollector({}), 'large'),
   cheapRound: game(cheapRound({ price: 'least' }), 'large'),
   fairRound: game(cheapRound({ price: 'estimate' }), 'large'),
   cheapResigner: game(cheapRound({ price: 'least', resigns: true }), 'large'),
-  selfDealer: game(selfDealer({}), 'large', 150_000_000_00),
+  selfDealer: game(selfDealer({}), 'large', 1300_000_000_00),
   cardSeller: game(cardSeller({}), 'large'),
   cardResigner: game(cardSeller({ resigns: true }), 'large'),
   cardListed: game(cardSeller({ listed: true }), 'large', 300_000_000_00),
@@ -111,8 +135,8 @@ const PLAYS: Record<string, Play> = {
   offerTrader: game(offerTrader({})),
   jobHopper: game(jobHopper({ stay: 0 }), 'large'),
   jobYear: game(jobHopper({ stay: 366 }), 'large'),
-  seatSwitcher: game(seatSwitcher({}), 'large', 150_000_000_00),
-  farmerAtWork: game(together(potentialFarmer(), jobHopper({ stay: 400 }), buyer({})), 'large', 150_000_000_00),
+  seatSwitcher: game(seatSwitcher({}), 'large', 1300_000_000_00),
+  farmerAtWork: game(together(potentialFarmer(), jobHopper({ stay: 400 }), buyer({})), 'large', 1300_000_000_00),
   // No tricks: who works, and who does nothing at all. With the medium start a salary counts.
   oneJob: game(oneJob({})),
   valueWeekly: game(valueTrader(1)),
@@ -159,6 +183,19 @@ const PLAYS: Record<string, Play> = {
   founderMost: founding(founder({ capital: 'most' }), { start: 'medium' }, true),
   hastyFounder: founding(hastyFounder({ capital: 'least' }), {}, true),
   founderInvestor: founding(founderInvestor, { start: 'medium' }, true),
+  courseFarmer: founding(courseFarmer(worker), playedBy(PLAIN)),
+  courseLeaver: founding(leaver(worker), playedBy(PLAIN)),
+  noCourses: founding(worker, playedBy(PLAIN)),
+  traitReader: founding(traitReader({ blind: false }), { ...playedBy(PLAIN), arrange: famous }),
+  traitBlind: founding(traitReader({ blind: true }), { ...playedBy(PLAIN), arrange: famous }),
+  greedyBoard: founding(greedyBoard({ blind: false }), { ...playedBy(EASY_TO_FOLLOW), endowment: 300_000_000_00 }),
+  greedyBlind: founding(greedyBoard({ blind: true }), { ...playedBy(EASY_TO_FOLLOW), endowment: 300_000_000_00 }),
+  contactUser: founding(contactUser({ asStrangers: false }), playedBy({ ...PLAIN, family: 'famous' })),
+  strangerUser: founding(contactUser({ asStrangers: true }), playedBy({ ...PLAIN, family: 'famous' })),
+  ...Object.fromEntries(Object.entries(LIVES).flatMap(([name, rule]) => [
+    ...Object.entries(GALLERY).map(([who, choice]) => [`${name}_${who}`, life(rule, choice)]),
+    ...['plain', 'age18', 'age40', 'age60'].map((who) => [`${name}_${who}_courses`, life(courseFarmer(rule), GALLERY[who]!)]),
+  ])),
 };
 const SETS: Record<string, string> = {
   prices: 'replaceCeo,dividend,seekSale,liquidation,boardCeo,boardDividend,boardCourse,followCeo,followChair,followCourse,famousPrivate,famousListed,saleFollower,courseControl,controlStrip,seatBuyer,seatToggler,flipper,bigRounds,prelisting,stages,valueWeekly,valueQuarterly,newsTrader,lagPricesPhase,lagPrices,lagProfitsPhase,passageBefore,passageAfter,passageSettled',
@@ -167,6 +204,11 @@ const SETS: Record<string, string> = {
   listed: 'passageBefore,passageAfter,passageSettled,valueWeekly,valueQuarterly,newsTrader,lagPricesPhase,lagPrices,lagProfitsPhase,index',
   career: 'chair180,chair730,farmer,insiderTrader,insider,insiderBlind,boardCeo,payAndFail,payAndLeave,postCollector,cheapRound,fairRound,cheapResigner,selfDealer,cardSeller,cardResigner,cardListed,cardNews,giantSaver,jobHopper,jobYear,offerTrader,seatSwitcher,farmerAtWork,oneJob',
   founder: 'flipFounder,flipFounderBig,serialFounder,serialChooses,serialRaises,serialFamous,ideaSeller,relatives,ideaShopper,raiseAndClose,buyBackAndClose,ownMoneyAdder,ownPayer,selfBuyer,poolPlayer,resumeDay,resumeStays,resumeNone,founderLeast,founderMost,hastyFounder,founderInvestor',
+  character: 'courseFarmer,courseLeaver,noCourses,traitReader,traitBlind,greedyBoard,greedyBlind,contactUser,strangerUser',
+  creation: Object.keys(LIVES).flatMap((name) => Object.keys(GALLERY).filter((who) => !who.startsWith('trait_') && !who.startsWith('best')).map((who) => `${name}_${who}`)).join(),
+  courses: Object.keys(LIVES).flatMap((name) => ['plain', 'age18', 'age40', 'age60'].map((who) => `${name}_${who}_courses`)).join(),
+  bests: Object.keys(LIVES).flatMap((name) => Object.keys(GALLERY).filter((who) => who.startsWith('best')).map((who) => `${name}_${who}`)).join(),
+  traits: ['worker', 'founder'].flatMap((name) => Object.keys(GALLERY).filter((who) => who === 'plain' || who.startsWith('trait_')).map((who) => `${name}_${who}`)).join(),
   choice: 'careful,outsider,momentum,sectorReader,contrarian,stars,random',
 };
 

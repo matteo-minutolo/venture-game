@@ -3,6 +3,7 @@
  * Changing the order changes the history of every seed.
  */
 import { stepAbilitiesYear } from './abilities';
+import { decidedBy } from './blocs';
 import { followRound, removeIndependent, seatIndependent, setChair, syncBoard } from './board';
 import { isMonthStart, isQuarterStart, isYearStart } from './calendar';
 import { companiesOf } from './captable';
@@ -34,6 +35,7 @@ import { tidyWork } from './commands';
 import { closeBondsOf } from './bonds';
 import { stepGroupsYear } from './groups';
 import { stepHoldingsMonth } from './holdingMonth';
+import { isHolding } from './holdings';
 import { stepHoldingPricesDay, stepHoldingsQuarter, stepPartnersDay } from './partners';
 import { settleReshape } from './reshape';
 import { stepTies } from './gestures';
@@ -107,7 +109,7 @@ function applyMotion(w: World, m: Motion, later: Motion[]): boolean {
         const comes = named !== null && named !== company.ceoId
           && (named === w.playerId ? isInGame(w) : wouldLead(w, company, named));
         // With nobody named, the player may be asked first: until they answer, whoever leads the company stays.
-        if (named === null && succession(w, company, 'dismissed')) break;
+        if (named === null && !isHolding(company) && succession(w, company, 'dismissed')) break;
         // Whoever leads the company and has asked for somebody in their place leaves it by choice: nobody has put them out.
         if (comes && company.ceoId === w.playerId && m.proposerId === w.playerId) handOver(w, w.playerId, company, named);
         else appointCeo(w, company, comes ? named : null, 'dismissed', comes ? null : named);
@@ -249,14 +251,14 @@ function voteAndSway(w: World, m: Motion, voterId: Id): 'yes' | 'no' | null {
 }
 
 /**
- * Tells the player how a vote ended in a company they hold shares of, or on whose board
+ * Tells the player how a vote ended in a company on whose shares they decide, by themself or through a holding, or on whose board
  * they sit or are sat for; returns the entry of the log, if there is one.
  */
 function reportMotion(w: World, m: Motion): News | null {
   const player = w.playerId;
   const company = w.companies[m.companyId];
   if (player === null || company === undefined) return null;
-  const holds = (company.shares[player] ?? 0) > 0;
+  const holds = decidedBy(w, company, player) > 0;
   const sits = (company.board?.seats ?? []).some((seat) => seat.personId === player || seat.holderId === player);
   if (!holds && !sits) return null;
   // How each director has voted is for who sits with them.

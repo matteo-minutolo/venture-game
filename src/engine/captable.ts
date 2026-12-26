@@ -11,6 +11,7 @@ import { isHoldingId } from './holdingIds';
 import { mayOwn } from './holdings';
 import type { Company, Id, World } from './types';
 import { companyOf, insertAscending } from './util';
+import { forgetVoices } from './voices';
 
 function assertShareCount(n: number): void {
   if (!Number.isSafeInteger(n) || n <= 0) throw new Error(`invalid number of shares: ${n}`);
@@ -46,6 +47,8 @@ export function issueShares(w: World, companyId: Id, holderId: Id, n: number): v
   const company = companyOf(w, companyId);
   assertShareCount(n);
   assertMayOwn(w, holderId, company);
+  letIn(w, companyId, holderId);
+  forgetVoices(w, companyId);
   const outstanding = company.sharesOutstanding + n;
   if (!Number.isSafeInteger(outstanding)) throw new Error(`too many shares: ${outstanding}`);
   const held = company.shares[holderId] ?? 0;
@@ -61,6 +64,9 @@ export function transferShares(w: World, companyId: Id, from: Id, to: Id, n: num
   const held = company.shares[from] ?? 0;
   if (n > held) throw new Error(`holder ${from} has ${held} shares, cannot transfer ${n}`);
   assertMayOwn(w, to, company);
+  letIn(w, companyId, to);
+  const goOn = staysFounder(w, company, from, to);
+  forgetVoices(w, companyId);
   if (held === n) {
     delete company.shares[from];
     removeFromIndex(w, from, companyId);
@@ -72,6 +78,7 @@ export function transferShares(w: World, companyId: Id, from: Id, to: Id, n: num
   const heldByTo = company.shares[to] ?? 0;
   if (heldByTo === 0) addToIndex(w, to, companyId);
   company.shares[to] = heldByTo + n;
+  if (goOn) w.heldSince[`${to}:${companyId}`] = company.foundedDay;
   movePaid(w, companyId, from, to, n);
   if (from === w.playerId) trimPool(w, companyId, held - n);
 }
@@ -102,6 +109,7 @@ export function returnShares(w: World, companyId: Id, holderId: Id, n: number): 
   assertShareCount(n);
   const held = company.shares[holderId] ?? 0;
   if (n > held) throw new Error(`holder ${holderId} has ${held} shares, cannot give back ${n}`);
+  forgetVoices(w, companyId);
   if (n === held) {
     delete company.shares[holderId];
     removeFromIndex(w, holderId, companyId);
@@ -119,6 +127,7 @@ export function cancelAllShares(w: World, companyId: Id): void {
   }
   company.shares = {};
   company.sharesOutstanding = 0;
+  forgetVoices(w, companyId);
   keepNothing(w, companyId);
 }
 
@@ -174,9 +183,37 @@ export function rememberFounder(w: World, holderId: Id, c: Company): void {
   if (isFounder(w, c, holderId) && isNoted(w, c)) noteDeed(w, holderId, 'founded', c, c.foundedDay);
 }
 
-/** Whether the holder has been there since the company was founded; only founders have. */
+/** Whether the holder has been there since the company was founded; only founders have, and holdings of theirs alone, through which they are founders still (`staysFounder`). */
 export function isFounder(w: World, c: Company, holderId: Id): boolean {
-  return (
-    w.persons[holderId] !== undefined && w.heldSince[`${holderId}:${c.id}`] === c.foundedDay
-  );
+  if (w.persons[holderId] === undefined) return isHoldingId(holderId) && isSinceFounded(w, c, holderId);
+  return isSinceFounded(w, c, holderId) || w.holdingIds.some((id) => c.shares[id] !== undefined && isSinceFounded(w, c, id) && ownersAtTop(w, id).includes(holderId));
+}
+
+const isSinceFounded = (w: World, c: Company, holderId: Id): boolean => w.heldSince[`${holderId}:${c.id}`] === c.foundedDay;
+
+/** Who has a part of it at the top of every line, no holdings: that very holder, if it is none itself. */
+export function ownersAtTop(w: World, holderId: Id): Id[] {
+  if (!isHoldingId(holderId)) return [holderId];
+  return [...new Set(Object.keys(w.companies[holderId]?.shares ?? {}).flatMap((key) => ownersAtTop(w, Number(key))))];
+}
+
+/**
+ * Whether shares of a founder that go to that holder leave it with a founder: put in a holding that is of founders alone, moved within it, or taken out again by who has it. The
+ * day of the foundation goes along with them, for nobody new has come in.
+ */
+function staysFounder(w: World, c: Company, from: Id, to: Id): boolean {
+  if (!(isHoldingId(from) || isHoldingId(to)) || !isFounder(w, c, from)) return false;
+  return isHoldingId(to) ? ownersAtTop(w, to).every((id) => isFounder(w, c, id)) : ownersAtTop(w, from).includes(to);
+}
+
+/** Somebody is about to have shares of a holding: if they had no part of it before, it is no more of the founders alone of what is under it, and has it from today. */
+function letIn(w: World, holdingId: Id, holderId: Id): void {
+  if (!isHoldingId(holdingId) || (w.companies[holdingId]?.shares[holderId] ?? 0) > 0) return;
+  const before = ownersAtTop(w, holdingId);
+  const isNew = ownersAtTop(w, holderId).some((id) => !before.includes(id));
+  for (const id of companiesOf(w, holdingId)) {
+    const c = companyOf(w, id);
+    if (isNew && before.length > 0 && isSinceFounded(w, c, holdingId)) w.heldSince[`${holdingId}:${id}`] = w.day;
+    letIn(w, id, holderId);
+  }
 }

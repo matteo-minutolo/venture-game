@@ -143,7 +143,10 @@ describe('the discount', () => {
     const w = withPlayer('large'), me = w.playerId!, rest = mkPerson(w).id;
     const c = works(w, [[me, 100]]);
     const h = mkHolding(w, { ceoId: me, holders: [[me, 50], [rest, 50]], owns: [[c.id, 1]] });
-    expect([discountOf(w, c), discountOf(w, h)]).toEqual([0, expect.closeTo(0.2, 12)]);
+    // Whoever leads it decides, with half of the money; and nobody once the two halves disagree.
+    expect([discountOf(w, c), discountOf(w, h)]).toEqual([0, expect.closeTo(0.1, 12)]);
+    h.holding.blockedSince = w.day;
+    expect(discountOf(w, h)).toBeCloseTo(0.2, 12);
   });
 });
 

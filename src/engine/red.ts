@@ -1,6 +1,8 @@
 /** Companies whose cash is below zero, for the player who has something to lose: told on the first day, with what it takes to get out of it. */
+import { companiesDecidedBy, decidedBy } from './blocs';
 import { addMonths, ymd } from './calendar';
-import { workingOf } from './holdings';
+import { isHoldingId } from './holdingIds';
+import { isHolding } from './holdings';
 import { lossAhead } from './financials';
 import { foundedOf } from './founded';
 import { addMoneyTerms, burnSeen, costsAhead } from './founding';
@@ -11,19 +13,19 @@ import type { Cents, Company, Day, Id, World } from './types';
 import { MOST_MONTHS_BELOW, sparedUntil } from './rounds';
 import { addWorkNews } from './workIds';
 
-/** Why the end of the company matters to the player: they founded it, or have more than half of it; null if neither. */
+/** Why the end of the company matters to the player: they founded it, or decide on more than half of it, by themself and through holdings; null if neither. */
 export function mineIs(w: World, c: Company): 'founded' | 'most' | null {
   if (w.playerId === null) return null;
   if (foundedOf(w, c.id) !== null) return 'founded';
-  return 2 * (c.shares[w.playerId] ?? 0) > c.sharesOutstanding ? 'most' : null;
+  return 2 * decidedBy(w, c, w.playerId) > c.sharesOutstanding ? 'most' : null;
 }
 
 /**
- * Whether the player leads the company, founded it, or has more than a third of it and can stop its increases alone: such a company is not
+ * Whether the player leads the company, founded it, or decides on more than a third of it and can stop its increases alone: such a company is not
  * kept alive by votes that come to nothing.
  */
 export const isPlayersCare = (w: World, c: Company): boolean =>
-  w.playerId !== null && (c.ceoId === w.playerId || foundedOf(w, c.id) !== null || 3 * (c.shares[w.playerId] ?? 0) > c.sharesOutstanding);
+  w.playerId !== null && (c.ceoId === w.playerId || foundedOf(w, c.id) !== null || 3 * decidedBy(w, c, w.playerId) > c.sharesOutstanding);
 
 export interface RedNeeds {
   total: Cents;
@@ -60,7 +62,8 @@ function lossOfMonth(w: World, obs: Id, c: Company): Cents {
  * there too: what they put in is lost if it does not last till then. Null otherwise.
  */
 export function redOf(w: World, obs: Id, c: Company): Red | null {
-  if (obs !== w.playerId || (balance(w, c.id) >= 0 && c.distressMonths === 0) || (c.ceoId !== obs && mineIs(w, c) === null)) return null;
+  // A holding below zero sells what it has (books.ts): it has no month of sales to wait for.
+  if (isHolding(c) || obs !== w.playerId || (balance(w, c.id) >= 0 && c.distressMonths === 0) || (c.ceoId !== obs && mineIs(w, c) === null)) return null;
   const { low } = estimate(w, eyesOn(w, obs, c), c, 'cash');
   const costs = lossOfMonth(w, obs, c);
   const isAbove = balance(w, c.id) >= 0;
@@ -85,7 +88,7 @@ export function redOf(w: World, obs: Id, c: Company): Red | null {
 export function stepRedDay(w: World): void {
   const { player, playerId } = w;
   if (!player || playerId === null || player.gameOver) return;
-  const ids = new Set([...workingOf(w, playerId), ...Object.keys(player.founded ?? {}).map(Number)]);
+  const ids = new Set([...companiesDecidedBy(w, playerId).filter((id) => !isHoldingId(id)), ...Object.keys(player.founded ?? {}).map(Number)]);
   const red = [...ids].filter((id) => {
     const c = w.companies[id];
     return c !== undefined && balance(w, id) < 0 && mineIs(w, c) !== null;

@@ -4,15 +4,18 @@
  * and then for life. Seats and posts are all this module writes: no price and no
  * belief of the market (`nameFactor`, `marketView`, `maturity`, `price`).
  */
-import { blocOf } from './blocs';
-import { isFounder } from './captable';
+import { blocOf, byVoice, voiceOf } from './blocs';
+import { companiesOf, isFounder, ownersAtTop } from './captable';
 import { fameOf } from './fame';
 import { addNews } from './news';
 import { cancelPendingOn } from './pending';
 import { createPerson } from './people';
-import { drawDistinct } from './rng';
+import { isInHand, isMinor } from './kin';
+import { GROUP_DRAW } from './kinIds';
+import { drawDistinct, hash01 } from './rng';
 import { isBoardVoting, knowsItem, pendingMotions, unseat } from './governance';
-import { everyCompany } from './holdings';
+import { isHoldingId } from './holdingIds';
+import { everyCompany, isHolding } from './holdings';
 import { addRole, attentionCost, attentionOf, canTake, removeRole, rolesOf, seatOf } from './roles';
 import { PUBLIC } from './types';
 import type {
@@ -34,9 +37,16 @@ export interface SeatClaim {
 /** So that a stake of exactly three fifths counts as three seats of a fifth each. */
 const ROUNDING = 1e-9;
 
-/** Whether some holder (the public included) is not a founder. */
-export function hasOutsideHolder(w: World, c: Company): boolean {
-  for (const key in c.shares) if (!isFounder(w, c, Number(key))) return true;
+/**
+ * Whether some holder (the public included) is not a founder, with those shares: today's, or what they would be. A holding is none if nobody but founders has a part of it,
+ * at whatever level: who puts what they have founded in a holding of their own has let nobody in.
+ */
+export function hasOutsideHolder(w: World, c: Company, shares: Record<Id, number> = c.shares): boolean {
+  for (const key in shares) {
+    const id = Number(key);
+    if (isFounder(w, c, id)) continue;
+    if (!isHoldingId(id) || !ownersAtTop(w, id).every((one) => isFounder(w, c, one))) return true;
+  }
   return false;
 }
 
@@ -69,30 +79,35 @@ export function stands(right: InvestorRight, shares: Record<Id, number>): boolea
  * the board, however large the rights of the others make it, and those come before
  * all the others: what is left is for the rest, larger stakes first.
  *
+ * The holdings that somebody decides for (`voiceOf`) are one holder with them: the seats are named by
+ * who decides, and a majority may be made of what they have themself and through several of them.
+ *
  * `shares`, `outstanding` and `rights` let a preview ask "what if".
  */
 export function seatClaims(
   w: World,
   c: Company,
-  shares: Record<Id, number> = blocOf(w, c),
+  shares: Record<Id, number> = c.shares,
   outstanding: number = c.sharesOutstanding,
   rights: InvestorRight[] = c.board?.investorRights ?? [],
 ): SeatClaim[] {
   if (outstanding <= 0) return [];
   const { stakePerSeat } = w.pack.params.team.board;
-  const controller = controllerOf(shares, outstanding);
+  const by = byVoice(w, shares);
+  const controller = controllerOf(by, outstanding);
+  const standing = new Set(rights.filter((right) => stands(right, shares)).map(({ holderId }) => voiceOf(w, holderId) ?? holderId));
   const claims: SeatClaim[] = [];
   let ofController = 0;
-  for (const key in shares) {
+  for (const key in by) {
     const holderId = Number(key);
-    const part = shares[holderId]! / outstanding;
+    const part = by[holderId]! / outstanding;
     if (holderId === PUBLIC || !(part > 0)) continue;
     const byStake = Math.floor(part / stakePerSeat + ROUNDING);
     if (holderId === controller) {
       ofController = byStake;
       continue;
     }
-    const byRound = byStake === 0 && rights.some((right) => right.holderId === holderId && stands(right, shares));
+    const byRound = byStake === 0 && standing.has(holderId);
     const kind = byStake > 0 ? 'stake' : 'investor';
     for (let k = 1; k <= (byRound ? 1 : byStake); k++) claims.push({ holderId, kind, priority: part / k });
   }
@@ -104,7 +119,7 @@ export function seatClaims(
   const others = claims.length;
   let size = boardSize(w, c, 0);
   while (size < maxSize && Math.max(ofController, majorityOf(size)) + others > size) size += 1;
-  const part = shares[controller]! / outstanding;
+  const part = by[controller]! / outstanding;
   const control: SeatClaim[] = [];
   for (let k = 1; k <= Math.max(ofController, majorityOf(size)); k++) {
     const claim = { holderId: controller, kind: 'stake', priority: part / k } as const;
@@ -342,6 +357,7 @@ export function wouldSit(w: World, c: Company, personId: Id): boolean {
  * new to the world if none of them will do. `butNot`: who has just left a seat there.
  */
 export function recruitDirector(w: World, c: Company, butNot: Id | null = null): Id {
+  if (isHolding(c)) return recruitForHolding(w, c, butNot);
   let best: Id | null = null;
   for (const id of drawDistinct(w, w.talent, w.pack.params.team.candidatesPerSearch)) {
     if (id === butNot || !wouldSit(w, c, id)) continue;
@@ -349,6 +365,18 @@ export function recruitDirector(w: World, c: Company, butNot: Id | null = null):
     if (best === null || fame > most || (fame === most && id < best)) best = id;
   }
   return best ?? createPerson(w).id;
+}
+
+/** Among the draws of groups, that of who comes to the board of a holding. */
+const FOR_SEAT = 1;
+
+/** The same for a holding, of which nothing draws from the generator of the world: the first who would come, in an order of its own for each day and seat. */
+function recruitForHolding(w: World, c: Company, butNot: Id | null): Id {
+  const seat = c.board?.seats.length ?? 0;
+  const first = (ids: readonly Id[]) => ids.filter((id) => id !== butNot && wouldSit(w, c, id))
+    .map((id) => ({ id, at: hash01(w.seed, c.id, GROUP_DRAW, FOR_SEAT, w.day, seat, id) }))
+    .reduce<{ id: Id; at: number } | null>((best, one) => (best === null || one.at < best.at ? one : best), null)?.id;
+  return first(w.talent) ?? first(Object.keys(w.persons).map(Number).filter((id) => !isMinor(w, id) && !isInHand(w, id))) ?? createPerson(w).id;
 }
 
 /** Gives a living person who may be sent to one more board a vacant seat that is nobody's by right. */
@@ -562,8 +590,18 @@ export function sitsThemself(w: World, c: Company, holderId: Id, isSeated: (pers
  * for the player's own seats: if the player no longer has the right to one, it goes
  * at once, delegates first, and its vote with it. Whoever dies, resigns or retires
  * leaves by another door (`leaveSeat`), vote and all.
+ *
+ * Whoever has come to decide for a holding, or does no more, has the seats of what is under it, down to the
+ * companies that work, from the same day: their boards follow it.
  */
 export function syncBoard(w: World, c: Company, o: { direct?: boolean } = {}): boolean {
+  const changed = followShares(w, c, o);
+  if (isHolding(c)) for (const id of companiesOf(w, c.id)) syncBoard(w, w.companies[id]!, o);
+  return changed;
+}
+
+/** The board of that company alone. */
+function followShares(w: World, c: Company, o: { direct?: boolean }): boolean {
   if (c.board === null && !hasOutsideHolder(w, c)) return false;
   const board = boardOf(w, c);
   const player = w.playerId;
@@ -601,7 +639,7 @@ export function syncBoard(w: World, c: Company, o: { direct?: boolean } = {}): b
 
 /** Every company, by ascending id. */
 export function syncBoards(w: World, o: { direct?: boolean } = {}): void {
-  for (const c of everyCompany(w)) if (w.companies[c.id] !== undefined) syncBoard(w, c, o);
+  for (const c of everyCompany(w)) if (w.companies[c.id] !== undefined) followShares(w, c, o);
 }
 
 /** The subscriber who led a round that has closed, and the shares they won. */

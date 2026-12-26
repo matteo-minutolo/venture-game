@@ -4,7 +4,7 @@
  * so whatever goes through it leaves them alone, and what must see them too goes through `everyCompany`.
  * Loads nothing that values companies: who asks what a group is worth says how to value one that works.
  */
-import { voiceOf } from './blocs';
+import { decidedBy, voiceOf } from './blocs';
 import { yearsBetween } from './calendar';
 import { companiesOf, stake } from './captable';
 import { foundedOf } from './founded';
@@ -150,14 +150,7 @@ export const discountOf = (w: World, c: Company): number => (isHolding(c) ? disc
 
 /** How many shares of the company somebody decides on: their own, and those of the holdings they decide for. */
 export function decidedShares(w: World, personId: Id, c: Company): number {
-  const own = c.shares[personId] ?? 0;
-  if (w.holdingIds.length === 0) return own;
-  let through = 0;
-  for (const key in c.shares) {
-    const holderId = Number(key);
-    if (isHoldingId(holderId) && holderId !== personId && voiceOf(w, holderId) === personId) through += c.shares[holderId]!;
-  }
-  return own + through;
+  return decidedBy(w, c, personId);
 }
 
 /** Whether they could dissolve the holding with their own votes, and have what is under it: two thirds. To them it is worth just that. */

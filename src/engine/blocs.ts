@@ -3,30 +3,80 @@
  * that is somebody's holds for all that speaks with their voice, and a majority may be made of what they have themself and through several holdings.
  */
 import { controllerOf } from './board';
+import { companiesOf } from './captable';
+import { isHoldingId } from './holdingIds';
 import { isHolding } from './holdings';
-import type { Company, Id, World } from './types';
+import type { Company, Holding, Id, World } from './types';
+import { keptVoice } from './voices';
 
 /**
- * Who decides how the shares of that holder are voted: themself for whoever is no holding; for one, who controls it, all the way up; or else who leads it. Null if nobody does.
- * STUB of Task H4: only who has more than half of it by themself, or through one line.
+ * Who decides how the shares of that holder are voted: themself for whoever is no holding; for one, who has more than half of it, with all that answers to them, all the way up; or else
+ * who leads it. Null if nobody does: its holders disagree (`blockedSince`), here or in the holding that has most of it. Never another holding.
  */
-export function voiceOf(w: World, holderId: Id, seen = new Set<Id>()): Id | null {
+export function voiceOf(w: World, holderId: Id): Id | null {
   const c = w.companies[holderId];
-  if (c === undefined || !isHolding(c)) return holderId;
-  if (seen.has(holderId)) return null;
-  seen.add(holderId);
-  const controller = controllerOf(c.shares, c.sharesOutstanding);
-  return controller === null ? null : voiceOf(w, controller, seen);
+  return c === undefined || !isHolding(c) ? holderId : keptVoice(w, c, (asked) => climb(w, c, new Set(), asked));
 }
 
-/** The shares of the company by who decides on them; its very `shares` where no holding has any. STUB of Task H4: always those. */
-export function blocOf(w: World, c: Company): Record<Id, number> {
-  void w;
-  return c.shares;
+function climb(w: World, c: Company & { holding: Holding }, on: Set<Id>, asked: (c: Company) => void): Id | null {
+  asked(c);
+  if (c.holding.blockedSince !== null || on.has(c.id)) return null;
+  on.add(c.id);
+  const controller = controllerOf(gathered(w, c.shares, (id) => climb(w, w.companies[id] as Company & { holding: Holding }, on, asked)), c.sharesOutstanding);
+  on.delete(c.id);
+  // Whoever has most of it may be a holding on which nobody decides: then nobody does on this one either.
+  if (controller !== null) return isHoldingId(controller) ? null : controller;
+  return w.persons[c.ceoId] === undefined ? null : c.ceoId;
 }
+
+/** Those shares by who decides on them; the very same object where no holding has any. Those on which nobody decides stay with the holding that has them. */
+function gathered(w: World, shares: Record<Id, number>, voice: (holdingId: Id) => Id | null): Record<Id, number> {
+  const through = w.holdingIds.filter((id) => shares[id] !== undefined);
+  if (through.length === 0) return shares;
+  const by = { ...shares };
+  for (const id of through) {
+    const who = voice(id);
+    if (who === null) continue;
+    delete by[id];
+    by[who] = (by[who] ?? 0) + shares[id]!;
+  }
+  return by;
+}
+
+/** Those shares of a company, today's or what they would be, by who decides on them (`voiceOf`). */
+export const byVoice = (w: World, shares: Record<Id, number>): Record<Id, number> => gathered(w, shares, (id) => voiceOf(w, id));
+
+/** The shares of the company by who decides on them; its very `shares` where no holding has any. */
+export const blocOf = (w: World, c: Company): Record<Id, number> => byVoice(w, c.shares);
+
+/** Through whom somebody decides on shares of the company, and on how many: themself first, then holdings by ascending id. */
+export function waysOf(w: World, c: Company, personId: Id): { holderId: Id; shares: number }[] {
+  const own = isHoldingId(personId) ? 0 : c.shares[personId] ?? 0;
+  return [
+    ...(own > 0 ? [{ holderId: personId, shares: own }] : []),
+    ...w.holdingIds.flatMap((id) => (c.shares[id] !== undefined && voiceOf(w, id) === personId ? [{ holderId: id, shares: c.shares[id]! }] : [])),
+  ];
+}
+
+/** On how many shares of the company somebody decides, by themself and through holdings; a holding on none, for it has no mind of its own. */
+export function decidedBy(w: World, c: Company, personId: Id): number {
+  if (w.holdingIds.length === 0) return c.shares[personId] ?? 0;
+  return waysOf(w, c, personId).reduce((sum, { shares }) => sum + shares, 0);
+}
+
+/** The companies on whose shares somebody decides, those of their own and those of their holdings, ascending. */
+export function companiesDecidedBy(w: World, personId: Id): Id[] {
+  const own = companiesOf(w, personId);
+  const through = w.holdingIds.filter((id) => voiceOf(w, id) === personId);
+  if (through.length === 0) return own;
+  return [...new Set([...own, ...through.flatMap((id) => companiesOf(w, id))])].sort((a, b) => a - b);
+}
+
+/** Whether nobody decides on the shares of that holder, which then does not vote; never for a person or a fund. */
+export const isMute = (w: World, holderId: Id): boolean => voiceOf(w, holderId) === null;
 
 /** Whether the player decides for that holding, and may act for it and through it. */
 export const isTheirs = (w: World, playerId: Id, holdingId: Id): boolean => {
   const c = w.companies[holdingId];
-  return c !== undefined && isHolding(c) && c.holding.blockedSince === null && voiceOf(w, holdingId) === playerId;
+  return c !== undefined && isHolding(c) && voiceOf(w, holdingId) === playerId;
 };

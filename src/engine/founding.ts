@@ -7,10 +7,11 @@ import { likingSeen } from './bonds';
 import { abilityOf, averageAbility } from './abilities';
 import { syncBoard } from './board';
 import { addMonths, monthsBetween, ymd } from './calendar';
-import { issueShares, multiplyShares } from './captable';
+import { companiesOf, issueShares, multiplyShares } from './captable';
 import type { FounderParams, Sector } from './datapack';
 import { monthlyBurn, monthlyCosts, runwayMonths, wantedStaff } from './financials';
 import { dearestPaid, foundedOf, keepPowers } from './founded';
+import { holdingCostsM, isHolding } from './holdings';
 import { pendingMotions } from './governance';
 import { nameKey, shownNames } from './identities';
 import { askersOf, isByIdea, putIn } from './ideaWorth';
@@ -182,6 +183,7 @@ export function monthsOfMoney(w: World, sectorId: string, capital: Cents, payM: 
 /** What the company loses a month, by what its page tells the observer of its accounts; before its first month, what one like it spends in that. */
 export function burnSeen(w: World, obs: Id, c: Company): Cents {
   const { low, high } = estimate(w, eyesOn(w, obs, c), c, 'profitY');
+  if (isHolding(c) && low === 0 && high === 0) return holdingCostsM(w, companiesOf(w, c.id).length);
   if (low === 0 && high === 0 && c.revenueM === 0) return ideaCostsM(w, c.sectorId, foundedOf(w, c.id)?.lean) + c.ceoPayM;
   // Who sees its accounts sees the last months too.
   if (low === high && c.history.length > 0) return Math.round(monthlyBurn(c));

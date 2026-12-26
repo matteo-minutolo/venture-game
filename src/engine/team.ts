@@ -10,7 +10,7 @@ import { isPlayersTeam, leansTowards, likingSeen } from './bonds';
 import { isYearStart, monthsBetween, quarterStart, ymd } from './calendar';
 import { blocOf } from './blocs';
 import { chairCandidate, controllerOf, leaveSeat, noteTable, syncBoard, wouldSit } from './board';
-import { companiesOf, holdersOf, isFounder, issueShares } from './captable';
+import { companiesOf, isFounder, issueShares } from './captable';
 import { bumpFame, fameOf, leadFame } from './fame';
 import { runwayMonths } from './financials';
 import { endLean, foundedOf, keepPowers } from './founded';
@@ -448,7 +448,7 @@ export function vacate(w: World, c: Company, area: ExecArea, how: LeaveHow, byIt
 /**
  * Through whose eyes a new CEO is chosen: the Chair's; without one, or if it is the player,
  * those of the director run by the game who would chair the board; or else of the largest
- * shareholder who is a person run by the game, or everybody's. Never the player's: what they
+ * shareholder, by themself and through holdings, who is a person run by the game, or everybody's. Never the player's: what they
  * happen to know must not change whom the company takes. In a game begun before abilities were
  * five, a company without a Chair chooses as it did then, whoever its largest shareholder is.
  */
@@ -456,8 +456,9 @@ export function chooserOf(w: World, c: Company): Id {
   const chairId = c.board?.chairId ?? null;
   if (chairId !== null && chairId !== w.playerId) return chairId;
   const asThen = chairId === null && !w.pack.params.abilities.grows;
-  const largest = () => holdersOf(w, c.id).find(({ holderId }) =>
-    w.persons[holderId] !== undefined && (asThen || holderId !== w.playerId))?.holderId;
+  const by = blocOf(w, c);
+  const largest = () => Object.keys(by).map(Number).sort((a, b) => by[b]! - by[a]! || a - b)
+    .find((id) => w.persons[id] !== undefined && (asThen || id !== w.playerId));
   return (asThen ? null : chairCandidate(w, c)) ?? largest() ?? WORLD;
 }
 

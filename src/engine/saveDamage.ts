@@ -631,9 +631,10 @@ function holdingDamage(w: World, problems: string[]): void {
   for (const [key, company] of Object.entries<unknown>(w.companies)) {
     if (!isRecord(company) || company.holding === undefined) continue;
     const what = `companies.${key}.holding`;
-    const { books, paidIn, taxPaid, lastReceived, lastPaidOut, blockedSince, buyout, lastBuyout, listedOn } = isRecord(company.holding) ? company.holding : {};
+    const { books, paidIn, taxPaid, earnedM, lastReceived, lastPaidOut, blockedSince, buyout, lastBuyout, listedOn } = isRecord(company.holding) ? company.holding : {};
     for (const [name, sum] of Object.entries({ paidIn, taxPaid })) if (!isAmount(sum)) problems.push(`${what}.${name}: not a sum of money`);
     for (const [name, day] of Object.entries({ lastReceived, lastPaidOut, blockedSince, lastBuyout })) if (!isDayOrNull(day)) problems.push(`${what}.${name}: neither null nor a day up to today`);
+    if (!Number.isSafeInteger(earnedM)) problems.push(`${what}.earnedM: not a sum of money`);
     if (listedOn !== undefined && !isPastDay(listedOn, w.day)) problems.push(`${what}.listedOn: not a day up to today`);
     const { costBasis, costDay, lossCarry } = isRecord(books) ? books : {};
     if (!isAmount(lossCarry)) problems.push(`${what}.books.lossCarry: not a sum of money`);

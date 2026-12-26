@@ -7,6 +7,7 @@ import { companiesOf } from './captable';
 import { isHoldingId } from './holdingIds';
 import { isHolding } from './holdings';
 import type { Company, Holding, Id, World } from './types';
+import { keptVoice } from './voices';
 
 /**
  * Who decides how the shares of that holder are voted: themself for whoever is no holding; for one, who has more than half of it, with all that answers to them, all the way up; or else
@@ -14,13 +15,14 @@ import type { Company, Holding, Id, World } from './types';
  */
 export function voiceOf(w: World, holderId: Id): Id | null {
   const c = w.companies[holderId];
-  return c === undefined || !isHolding(c) ? holderId : climb(w, c, new Set());
+  return c === undefined || !isHolding(c) ? holderId : keptVoice(w, c, (asked) => climb(w, c, new Set(), asked));
 }
 
-function climb(w: World, c: Company & { holding: Holding }, on: Set<Id>): Id | null {
+function climb(w: World, c: Company & { holding: Holding }, on: Set<Id>, asked: (c: Company) => void): Id | null {
+  asked(c);
   if (c.holding.blockedSince !== null || on.has(c.id)) return null;
   on.add(c.id);
-  const controller = controllerOf(gathered(w, c.shares, (id) => climb(w, w.companies[id] as Company & { holding: Holding }, on)), c.sharesOutstanding);
+  const controller = controllerOf(gathered(w, c.shares, (id) => climb(w, w.companies[id] as Company & { holding: Holding }, on, asked)), c.sharesOutstanding);
   on.delete(c.id);
   // Whoever has most of it may be a holding on which nobody decides: then nobody does on this one either.
   if (controller !== null) return isHoldingId(controller) ? null : controller;

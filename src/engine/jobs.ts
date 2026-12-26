@@ -16,6 +16,7 @@ import { leftSoon, stepDown } from './chair';
 import { fameOf, fameStars } from './fame';
 import { runwayMonths } from './financials';
 import { isInTrouble, openMotion, pendingMotions } from './governance';
+import { isHolding, isPaidBy } from './holdings';
 import { abilityStars, estimate, eyesOn } from './knowledge';
 import { EXEC_AREAS, operativePayM, salaryFor } from './pay';
 import { giveBackShares, playerOf, postData, reportPostLost, taxOn, tellOfWork, unvested } from './playerBooks';
@@ -184,7 +185,7 @@ function feeFor(w: World, c: Company, kind: 'chair' | 'director'): Cents {
 function feeDue(w: World, companyId: Id, personId: Id): Cents {
   const c = w.companies[companyId];
   const seat = c === undefined ? null : seatOf(c, personId);
-  if (c === undefined || seat === null || worksIn(w, personId, c)) return 0;
+  if (c === undefined || seat === null || worksIn(w, personId, c) || (isHolding(c) && !isPaidBy(w, personId, companyId))) return 0;
   if (c.board!.chairId === personId) return feeFor(w, c, 'chair');
   return seat.kind === 'independent' ? feeFor(w, c, 'director') : 0;
 }

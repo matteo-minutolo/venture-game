@@ -1,22 +1,24 @@
 /** Who decides through a chain of holdings: votes, seats, limits, own hands, and deals with oneself (Task H4). */
 import { describe, expect, it } from 'vitest';
 import { blocOf, companiesDecidedBy, decidedBy, isTheirs, voiceOf, waysOf } from '../../src/engine/blocs';
-import { directorsOf, hasOutsideHolder, majorityOf, seatsOf, syncBoard } from '../../src/engine/board';
+import { directorsOf, grantInvestorRight, hasOutsideHolder, majorityOf, seatsOf, syncBoard } from '../../src/engine/board';
 import { previewBoard } from '../../src/engine/boardPreview';
 import { nextQuarterStart, quarterStart } from '../../src/engine/calendar';
 import { isFounder, issueShares, transferShares } from '../../src/engine/captable';
 import {
   asksPlayer, awaitsPlayer, canPropose, castVote, companiesWithAVote, countVotes, decisiveVote, isWithWhoDecides, openMotion, outcomeWithout, refreshAttention, votersOf, weightOf,
 } from '../../src/engine/governance';
-import { moneyPart } from '../../src/engine/holdings';
+import { isHoldingId } from '../../src/engine/holdingIds';
+import { everyCompany, moneyPart } from '../../src/engine/holdings';
 import { mayTrade, mostToSubscribe } from '../../src/engine/inside';
 import { checkInvariants } from '../../src/engine/invariants';
 import { balance, transfer } from '../../src/engine/ledger';
 import { endCompany } from '../../src/engine/lifecycle';
 import { aiBoardVote, stepBoardsQuarter } from '../../src/engine/meetings';
-import { rememberThoseWhoDied } from '../../src/engine/memory';
+import { letGoOfDead, rememberThoseWhoDied } from '../../src/engine/memory';
 import { proposeMotion, voteOnMotion } from '../../src/engine/proposals';
 import { isPlayersCare, mineIs, stepRedDay } from '../../src/engine/red';
+import { hash01 } from '../../src/engine/rng';
 import { openRound, proRataOf } from '../../src/engine/rounds';
 import { seatOf } from '../../src/engine/roles';
 import { deserialize, serialize } from '../../src/engine/save';
@@ -26,11 +28,11 @@ import { advanceDay, buryDead } from '../../src/engine/tick';
 import { PUBLIC, RESHAPES, WORLD } from '../../src/engine/types';
 import type { Company, Id, Motion, World } from '../../src/engine/types';
 import { trueValuation } from '../../src/engine/valuation';
-import { mkBoard, mkCompany, mkFund, mkHolding, mkPerson, withPlayer } from './helpers';
+import { addGroups, mkBoard, mkCompany, mkFund, mkHolding, mkPerson, smallWorld, withPlayer } from './helpers';
 
 const me = (w: World) => w.playerId!;
 
-/** A company that works, a tenth of a half of which is... the player's through as many holdings as asked, each of which has 51% of the next; the rest of each is somebody else's. */
+/** A company that works, 51% of which is the player's through as many holdings as asked, each of which has 51% of the next; the rest of each is somebody else's. */
 function tower(levels: number, top = 51): { w: World; c: Company; line: Id[]; others: Id[]; boss: Id } {
   const w = withPlayer('large');
   const boss = mkPerson(w).id;
@@ -51,6 +53,8 @@ function tower(levels: number, top = 51): { w: World; c: Company; line: Id[]; ot
   refreshAttention(w);
   return { w, c, line, others: [outsider, ...others], boss };
 }
+/** What the shareholders would be asked, without asking them. */
+const openMotionOf = (w: World, c: Company): Motion => ({ id: 0, companyId: c.id, kind: 'liquidation', body: 'assembly', status: 'open', votes: {}, payload: {}, proposerId: null, votingFromDay: w.day }) as unknown as Motion;
 const vote = (m: Motion, w: World, who: Id, how: 'yes' | 'no') => { if (m.status === 'open') castVote(w, m.id, who, how); };
 
 describe('fifty-one per cent five times over', () => {
@@ -100,6 +104,36 @@ describe('fifty-one per cent five times over', () => {
     expect(m.status).toBe('rejected');
     expect(m.votes).toEqual({ [me(w)]: 'no' });
   });
+});
+
+it('in a world with twenty groups every share votes once, or is of a holding on which nobody decides', () => {
+  const w = withPlayer('large', { world: smallWorld(791, 0.05) });
+  const { halved } = addGroups(w);
+  w.companies[halved]!.holding!.blockedSince = w.day;
+  syncBoard(w, w.companies[halved]!);
+  refreshAttention(w);
+  expect(checkInvariants(w)).toEqual([]);
+  for (const c of everyCompany(w)) {
+    const m = { ...openMotionOf(w, c), companyId: c.id };
+    const voters = votersOf(w, m);
+    const mute = Object.keys(c.shares).map(Number).filter((id) => voiceOf(w, id) === null).reduce((sum, id) => sum + c.shares[id]!, 0);
+    expect(voters.reduce((sum, { weight }) => sum + weight, 0) + mute, c.name).toBe(c.sharesOutstanding);
+    for (const { voterId, weight } of voters) {
+      expect([isHoldingId(voterId), weightOf(w, m, voterId)]).toEqual([false, weight]);
+      expect(decidedBy(w, c, voterId)).toBe(weight);
+    }
+  }
+});
+
+it('a seat won in a round by my holding is mine', () => {
+  const { w, c, line } = tower(1);
+  const outsider = Number(Object.keys(c.shares)[0]);
+  transferShares(w, c.id, line[0]!, outsider, 41);
+  issueShares(w, c.id, line[0]!, 5);
+  grantInvestorRight(w, c, line[0]!, 1, 5);
+  syncBoard(w, c);
+  expect(c.board!.seats.filter(({ holderId }) => holderId === me(w))).toMatchObject([{ kind: 'investor', personId: me(w) }]);
+  expect(checkInvariants(w)).toEqual([]);
 });
 
 describe('the voice', () => {
@@ -154,6 +188,25 @@ describe('the voice', () => {
     syncBoard(w, w.companies[line[0]!]!);
     expect(voiceOf(w, line[2]!)).toBe(me(w));
     expect(checkInvariants(w)).toEqual([]);
+  });
+
+  it('is walked once and kept, and never wrong for it: whatever moves, it is as if asked for the first time', () => {
+    const { w, line } = tower(5, 60);
+    const people = [me(w), mkPerson(w).id, mkPerson(w).id];
+    const u = (...key: number[]) => hash01(4, ...key);
+    for (let i = 0; i < 400; i++) {
+      const h = w.companies[line[Math.floor(u(i, 1) * 5)]!]!;
+      const holders = Object.keys(h.shares).map(Number).filter((id) => !line.includes(id));
+      const from = holders[Math.floor(u(i, 2) * holders.length)]!, to = people[Math.floor(u(i, 3) * 3)]!;
+      const kind = Math.floor(u(i, 4) * 5);
+      if (kind === 0 && from !== to && from !== undefined) transferShares(w, h.id, from, to, Math.ceil(u(i, 5) * h.shares[from]!));
+      if (kind === 1) issueShares(w, h.id, to, 1 + Math.floor(u(i, 5) * 40));
+      if (kind === 2) h.ceoId = to;
+      if (kind === 3) h.holding!.blockedSince = u(i, 5) < 0.5 ? w.day : null;
+      // A copy has nothing kept.
+      const copy = structuredClone(w);
+      for (const id of line) expect(voiceOf(w, id), `${i}`).toBe(voiceOf(copy, id));
+    }
   });
 
   it('of a holding of others is told as that of any holder: two that differ in who is behind look the same', () => {
@@ -383,10 +436,11 @@ describe('who leads a holding', () => {
     const rng = JSON.stringify(w.rng), people = Object.keys(w.persons).length;
     w.persons[low.ceoId]!.deathDay = w.day;
     const dead = low.ceoId;
-    buryDead(w, dead);
     rememberThoseWhoDied(w, [dead]);
+    buryDead(w, dead);
+    letGoOfDead(w, [dead]);
     expect(low.ceoId).toBe(me(w));
-    expect([JSON.stringify(w.rng), Object.keys(w.persons).length]).toEqual([rng, people]);
+    expect([JSON.stringify(w.rng), Object.keys(w.persons).length]).toEqual([rng, people - 1]);
     // With nobody who has more than half, one of those who have it or sit there.
     transferShares(w, top.id, me(w), mkPerson(w).id, 20);
     syncBoard(w, top);

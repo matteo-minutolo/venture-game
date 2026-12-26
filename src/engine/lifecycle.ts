@@ -17,7 +17,7 @@ import { balance, newId, transfer } from './ledger';
 import { birthsFactor, ramp } from './longRun';
 import { written } from './marks';
 import { addNews, concernsPlayer } from './news';
-import { cancelPendingOn } from './pending';
+import { cancelPendingOf, cancelPendingOn } from './pending';
 import { createPerson } from './people';
 import { noteFailure } from './remembered';
 import { chance, pick, randInt, randNormal } from './rng';
@@ -199,7 +199,7 @@ export function bornHolding(w: World, { name, ceoId, logo }: { name: string; ceo
     // As large as what is under it, from the next month on (`stepHoldingsMonth`).
     stage: 'early',
     holding: {
-      books: { costBasis: {}, costDay: {}, lossCarry: 0 }, paidIn: 0, taxPaid: 0, lastReceived: null, lastPaidOut: null, blockedSince: null, buyout: null, lastBuyout: null,
+      books: { costBasis: {}, costDay: {}, lossCarry: 0 }, paidIn: 0, taxPaid: 0, earnedM: 0, lastReceived: null, lastPaidOut: null, blockedSince: null, buyout: null, lastBuyout: null,
       ...(logo !== undefined && { logo }),
     },
   };
@@ -412,6 +412,8 @@ export function endCompany(
     markFailure(w, company);
     noteFailure(w, company);
   }
+  // First of all what it has open with others, while it can still be given back its own.
+  cancelPendingOf(w, companyId);
   closeJobsOf(w, { companyId, fate });
   closeSetbacksOf(w, { companyId });
   closeLifeOf(w, { companyId });

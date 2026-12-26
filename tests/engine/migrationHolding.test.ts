@@ -127,9 +127,9 @@ describe('what a save may hold of holdings', () => {
     ['a holding in a sector', (w) => (of(w, top).sectorId = w.pack.sectors[0]!.id), 'a holding by half'],
     ['a company that works in none', (w) => (of(w, w.companyIds[0]!).sectorId = 'holding'), 'a holding by half'],
     ['a holding that is none', (w) => (of(w, top).holding = null), 'holding'],
-    ['a holding with sales', (w) => (of(w, top).revenueM = 100), 'sales, debts or executives'],
-    ['a holding with a head of finance', (w) => (of(w, top).execs.finance = { personId: w.playerId, sinceDay: w.day, salaryM: 0 }), 'sales, debts or executives'],
-    ['a holding with a debt', (w) => (of(w, top).debt = 100), 'sales, debts or executives'],
+    ['a holding with sales', (w) => (of(w, top).revenueM = 100), 'sales, debts or people at work'],
+    ['a holding with a head of finance', (w) => (of(w, top).execs.finance = { personId: w.playerId, sinceDay: w.day, salaryM: 0 }), 'sales, debts or people at work'],
+    ['a holding with a debt', (w) => (of(w, top).debt = 100), 'sales, debts or people at work'],
     ['one that owns who owns it', (w) => {
       const c = w.companies[top]!, me = w.playerId!;
       c.shares[me]! -= 10;
@@ -146,6 +146,10 @@ describe('what a save may hold of holdings', () => {
     }, 'it owns itself'],
     ['money put in below nothing', (w) => (of(w, top).holding.paidIn = -1), 'holding.paidIn'],
     ['half a cent of tax', (w) => (of(w, top).holding.taxPaid = 0.5), 'holding.taxPaid'],
+    ['a month that has earned half a cent', (w) => (of(w, top).holding.earnedM = 0.5), 'holding.earnedM'],
+    ['a holding with people at work', (w) => (of(w, top).employees = 500), 'people at work'],
+    ['a price named to oneself', (w) => (of(w, halved).holding.buyout.toId = w.playerId), 'a price to oneself'],
+    ['a price that stands for a century', (w) => (of(w, halved).holding.buyout.until = w.day + 36_500), 'for longer than it stands'],
     ['a dividend of tomorrow', (w) => (of(w, halved).holding.lastReceived = w.day + 1), 'holding.lastReceived'],
     ['a dividend paid tomorrow', (w) => (of(w, halved).holding.lastPaidOut = w.day + 1), 'holding.lastPaidOut'],
     ['a quarrel of tomorrow', (w) => (of(w, halved).holding.blockedSince = w.day + 1), 'holding.blockedSince'],

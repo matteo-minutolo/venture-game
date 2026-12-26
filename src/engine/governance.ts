@@ -12,9 +12,10 @@ import { holdersOf, isFounder } from './captable';
 import { fameOf } from './fame';
 import { foundedOf, paidBy } from './founded';
 import { isHoldingId } from './holdingIds';
+import { isHolding } from './holdings';
 import { isByIdea } from './ideaWorth';
 import { aiEstimateValue } from './investors';
-import { averagePersonStars, estimate, eyesOn, growthTrend, stars } from './knowledge';
+import { averagePersonStars, estimate, eyesOn, growthTrend, stars, throughEstimate } from './knowledge';
 import { balance, newId } from './ledger';
 import { playerOf } from './playerBooks';
 import { isPlayersCare } from './red';
@@ -794,11 +795,11 @@ function buysForPlayer(w: World, { payload: { acquirerId }, proposerId }: Judged
   return proposerId === playerId || acquirerId === playerId || buyer?.ceoId === playerId || (buyer !== undefined && decidedBy(w, buyer, playerId) > 0);
 }
 
-/** What so many of the shares of a company go for, at the least and at the most, as far as somebody can tell. */
-function worthOf(w: World, observerId: Id, companyId: Id, shares: number): { low: number; high: number } {
+/** What so many of the shares of a company go for, at the least and at the most, as far as somebody can tell; with `through`, those of a holding by what is under it. */
+function worthOf(w: World, observerId: Id, companyId: Id, shares: number, through = false): { low: number; high: number } {
   const c = w.companies[companyId];
   if (c === undefined || c.sharesOutstanding === 0) return { low: 0, high: 0 };
-  const { low, high } = estimate(w, eyesOn(w, observerId, c), c, 'valuation');
+  const { low, high } = through && isHolding(c) ? throughEstimate(w, observerId, c) : estimate(w, eyesOn(w, observerId, c), c, 'valuation');
   return { low: low * shares / c.sharesOutstanding, high: high * shares / c.sharesOutstanding };
 }
 
@@ -811,12 +812,12 @@ function isFairDeal(w: World, { companyId: holdingId, payload }: Judged, observe
 
 /**
  * Whether somebody who has a part of the holding, and does not ask for the change of the group (`Reshape`), may think that it leaves them with no less: what comes in, or
- * is given back, is worth what is given for it. What goes to all in their parts takes nothing from anybody.
+ * is given back, is worth what is given for it, all by what is under the holdings. What goes to all in their parts takes nothing from anybody.
  */
 function losesNothing(w: World, c: Company, { payload }: Judged, observerId: Id): boolean {
   const { what, companyId, otherId, shares, newShares, fromId } = payload as Reshape & { fromId?: Id };
   const isEven = (got: { high: number }, given: { low: number }) => got.high >= given.low;
-  const worth = (id: Id, n = w.companies[id]?.sharesOutstanding ?? 0) => worthOf(w, observerId, id, n);
+  const worth = (id: Id, n = w.companies[id]?.sharesOutstanding ?? 0) => worthOf(w, observerId, id, n, true);
   switch (RESHAPES[what]) {
     case 'contribute':
       return fromId === c.id ? isEven(worth(otherId, newShares), worth(companyId, shares)) : isEven(worth(companyId, shares), worth(c.id, newShares));

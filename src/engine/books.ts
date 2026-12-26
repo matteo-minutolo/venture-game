@@ -6,7 +6,7 @@ import { syncBoard } from './board';
 import { companiesOf, holdersOf, transferShares } from './captable';
 import { isHoldingId } from './holdingIds';
 import { onPlayerProceeds, onPlayerPurchase } from './playerBooks';
-import type { Books, Cents, Id, World } from './types';
+import type { Books, Cents, Day, Id, World } from './types';
 import { companyOf, mulDiv } from './util';
 
 /** The books of that holder; null if they keep none. */
@@ -34,6 +34,50 @@ export function onProceeds(
 /** The tax of a holding on what it has been paid, and its books after that. STUB of Task H3: no tax, and nothing written. */
 export function settleSale(w: World, holdingId: Id, companyId: Id, kind: 'sale' | 'acquisition' | 'liquidation' | 'dividend', amount: Cents, shares: number): void {
   void [w, holdingId, companyId, kind, amount, shares];
+}
+
+/** The part of what those shares of the holder have cost that so many of them carry, and since when; it is taken off what is left to them. Null for who keeps no books. */
+function takeCost(w: World, holderId: Id, companyId: Id, num: number, den: number): { cost: Cents; day: Day } | null {
+  const books = booksOf(w, holderId);
+  if (books === null) return null;
+  const all = books.costBasis[companyId] ?? 0, cost = mulDiv(all, num, den).quotient, day = books.costDay[companyId] ?? w.day;
+  if (num === den) {
+    delete books.costBasis[companyId];
+    delete books.costDay[companyId];
+  } else if (books.costBasis[companyId] !== undefined) books.costBasis[companyId] = all - cost;
+  return { cost, day };
+}
+
+/** Adds to what those shares have cost the holder, who keeps books: the day moves towards the new one by the part of the money that is new. */
+function addCost(w: World, holderId: Id, companyId: Id, cost: Cents, day: Day): void {
+  const books = booksOf(w, holderId);
+  if (books === null || cost === 0) return;
+  const before = books.costBasis[companyId] ?? 0, since = books.costDay[companyId];
+  if (before === 0) books.costDay[companyId] = day;
+  else if (since !== undefined) books.costDay[companyId] = since + Math.round(((day - since) * cost) / (before + cost));
+  books.costBasis[companyId] = before + cost;
+}
+
+/**
+ * Shares go into a holding for new shares of it, and nothing is sold: what they had cost the giver is now what their shares of the holding have. `worth`: what they were counted
+ * for. To be called before they move. The holding writes that same cost, or `worth` if it is less: a loss stays with the giver alone, and is not there again at every level. Of
+ * who keeps no books it writes `worth`: what they had gained was never taxed.
+ */
+export function carryIn(w: World, giverId: Id, holdingId: Id, companyId: Id, shares: number, worth: Cents): void {
+  const had = takeCost(w, giverId, companyId, shares, companyOf(w, companyId).shares[giverId]!);
+  if (had !== null) addCost(w, giverId, holdingId, had.cost, had.day);
+  addCost(w, holdingId, companyId, Math.min(worth, had?.cost ?? worth), had?.day ?? w.day);
+}
+
+/**
+ * A holding hands shares to one of its holders, and nobody pays for them. To be called before they move. They cost the holder a part, `num` out of `den`, of what their shares of
+ * the holding have, and never what they had cost the holding, which is nobody's any more: the cost of somebody grows by their own money alone (R204), so that tax is put off
+ * and never disappears.
+ */
+export function carryOut(w: World, holdingId: Id, holderId: Id, companyId: Id, shares: number, num: number, den: number): void {
+  takeCost(w, holdingId, companyId, shares, companyOf(w, companyId).shares[holdingId]!);
+  const part = takeCost(w, holderId, holdingId, num, den);
+  if (part !== null) addCost(w, holderId, companyId, part.cost, part.day);
 }
 
 /**

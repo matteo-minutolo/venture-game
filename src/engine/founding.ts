@@ -26,7 +26,7 @@ import { addNews } from './news';
 import { EXEC_AREAS } from './pay';
 import { cancelPendingOn } from './pending';
 import { giveAway, onPlayerPurchase } from './playerBooks';
-import { proposalBlock } from './proposals';
+import { isSeenRaising, proposalBlock } from './proposals';
 import { hash01 } from './rng';
 import { hasOpenRound, openRoundPrice, withdrawNeedless } from './rounds';
 import { attentionOf, focusOf, rolesOf } from './roles';
@@ -282,10 +282,11 @@ export function checkFounded(w: World, report: (problem: string) => void): void 
   }
 }
 
-/** How the player may end a company they founded: at once if it is all theirs, by a vote if they may ask for one; null otherwise. */
+/** How the player may end a company they founded: at once if it is all theirs, by a vote if they may ask for one; null otherwise, as while it raises capital. */
 export function closingOf(w: World, playerId: Id, c: Company): 'now' | 'vote' | null {
   const held = c.shares[playerId] ?? 0;
   if (foundedOf(w, c.id) === null || held === 0) return null;
+  if (isSeenRaising(w, c.id, playerId)) return null;
   if (held === c.sharesOutstanding) return 'now';
   return proposalBlock(w, c.id, playerId, 'liquidation') === null ? 'vote' : null;
 }
@@ -364,7 +365,7 @@ function found(w: World, playerId: Id, cmd: Founding): CommandResult {
 }
 
 function close(w: World, playerId: Id, c: Company): CommandResult {
-  if (closingOf(w, playerId, c) !== 'now') return refuse('notAllowed');
+  if (closingOf(w, playerId, c) !== 'now') return refuse(isSeenRaising(w, c.id, playerId) ? 'raising' : 'notAllowed');
   endCompany(w, c.id, 'liquidated');
   return { ok: true };
 }

@@ -12,6 +12,7 @@ const block: Record<PowerBlock, string> = {
   noCash: 'L’azienda non ha abbastanza soldi in cassa.',
   hireMonths: 'Per assumere servono soldi per nove mesi di spese.',
   idea: 'È ancora un’idea: nessuno compra un’azienda intera così presto.',
+  closing: 'I soci stanno votando se chiudere l’azienda: prima si aspetta la loro risposta.',
   noProfit: 'Non c’è un utile da distribuire: nell’ultimo anno l’azienda non ha guadagnato.',
   conflict: 'Riguarda i tuoi interessi, quindi non puoi deciderlo tu.',
   moneyLasts: 'L’azienda ha ancora soldi per almeno sei mesi: gli investitori ti ascolteranno quando ne resteranno meno di sei.',

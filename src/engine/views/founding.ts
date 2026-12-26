@@ -9,6 +9,7 @@ import { abilityView, estimate, eyesOn } from '../knowledge';
 import { balance } from '../ledger';
 import { age } from '../people';
 import { mayGiveShares } from '../team';
+import { isSeenRaising } from '../proposals';
 import { mainPostOf, personRef } from '../teamViews';
 import type { Cents, Company, Id, World } from '../types';
 import type { ClosingAsks, FoundedView, FoundingView, LeaderView } from '../viewTypes';
@@ -75,6 +76,7 @@ export function foundedView(w: World, obs: Id, c: Company): FoundedView | null {
   const interest = interestIn(w, c, outsideInvestors(w, c));
   return {
     close: closingOf(w, obs, c),
+    ...(isSeenRaising(w, c.id, obs) && { closeBlock: 'raising' as const }),
     mayChangeLogo: mayChangeLogo(w, obs, c),
     ...(isByIdea(w, c) && { byIdea: true as const }),
     ...(interest !== null && { interest }),

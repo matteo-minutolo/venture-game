@@ -126,6 +126,15 @@ function isHiddenFrom(w: World, m: Motion, holderId: Id): boolean {
   return m.body === 'board' && !knowsItem(w, holderId, m);
 }
 
+/**
+ * Whether the company raises capital, or decides on it, as far as that holder may know. An increase that a board is still discussing may
+ * not be theirs to know: they are answered as if it were not on the table, and what they ask for goes to the next meeting.
+ */
+export function isSeenRaising(w: World, companyId: Id, holderId: Id): boolean {
+  const isUnseen = (m: Motion) => m.kind === 'capitalIncrease' && m.status === 'open' && isHiddenFrom(w, m, holderId);
+  return isRaising(w, companyId) && !pendingMotions(w, companyId).some(isUnseen);
+}
+
 /** Whether the motion is one the holder has asked a board for: only the player's requests are noted. */
 function hasAsked(w: World, m: Motion, holderId: Id): boolean {
   return m.asked !== undefined && holderId === w.playerId;
@@ -189,13 +198,9 @@ function blockOfKind(
     if (hadDividendLately(w, companyId)) return 'cooldown';
     if (profitToShare(company) < company.sharesOutstanding) return 'noProfit';
     if (proposedDividend(w, company) === 0) return 'cashBelowReserve';
-    // A capital increase that a board is still discussing may not be theirs to know:
-    // they are answered as if it were not on the table, and what they ask for goes to the next meeting.
-    const unseen = pendingMotions(w, companyId).some(
-      (m) => m.kind === 'capitalIncrease' && m.status === 'open' && isHiddenFrom(w, m, holderId),
-    );
-    if (isDecidingExit(w, companyId) || (isRaising(w, companyId) && !unseen)) return 'dealPending';
   }
+  // New money, or who buys the company, would change what is to be shared out.
+  if ((kind === 'dividend' || kind === 'liquidation') && (isDecidingExit(w, companyId) || isSeenRaising(w, companyId, holderId))) return 'dealPending';
   return null;
 }
 

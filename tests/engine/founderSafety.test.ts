@@ -9,8 +9,9 @@ import { aiEstimateValue } from '../../src/engine/investors';
 import { checkInvariants } from '../../src/engine/invariants';
 import { balance, transfer } from '../../src/engine/ledger';
 import { applyCommand } from '../../src/engine/player';
-import { warnOfCash } from '../../src/engine/mandate';
-import { commit, openDecidedRound, openRound, proRataOf, stepRoundsDay } from '../../src/engine/rounds';
+import { powerBlock, warnOfCash } from '../../src/engine/mandate';
+import { proposalBlock } from '../../src/engine/proposals';
+import { commit, maybeProposeRound, openDecidedRound, openRound, proRataOf, stepRoundsDay } from '../../src/engine/rounds';
 import { deserialize, serialize } from '../../src/engine/save';
 import { appointCeo } from '../../src/engine/team';
 import { advanceDay } from '../../src/engine/tick';
@@ -126,6 +127,71 @@ describe('closing', () => {
     expect(vote(s)).toBe('yes');
     kept(s.w, s.c).taken = kept(s.w, s.c).own;
     expect(vote(s)).toBe('no');
+  });
+
+  /** The investor has said yes to an almost empty till; then `change` comes, and the day passes. */
+  function agreed(change: (w: World, c: Company) => void = () => {}) {
+    const { w, c, investor } = funded();
+    // A round closed today is still one.
+    w.day += 1;
+    setCash(w, c.id, 18_000_00);
+    losing(w, c, 20_000_00);
+    expect(applyCommand(w, { c: 'proposeMotion', companyId: c.id, kind: 'liquidation' })).toEqual({ ok: true });
+    const m = Object.values(w.motions).at(-1)!;
+    expect(aiVote(w, m, investor)).toBe('yes');
+    m.votes[investor] = 'yes';
+    expect(applyCommand(w, { c: 'castVote', motionId: m.id, vote: 'yes' }).ok).toBe(true);
+    change(w, c);
+    advanceDay(w);
+    return { w, c, m, investor };
+  }
+
+  it('is carried out if the till is as it was when they agreed', () => {
+    const { w, c } = agreed();
+    expect(w.tombstones[c.id]).toMatchObject({ fate: 'liquidated' });
+  });
+
+  it('falls if by then the till would make a no of a yes, and is told; asked again, they answer about today', () => {
+    const { w, c, m, investor } = agreed((w, c) => setCash(w, c.id, 311_000_00));
+    expect(w.companies[c.id]).toBeDefined();
+    expect(m).toMatchObject({ status: 'void', voidWhy: 'cashChanged' });
+    expect(w.news.filter(({ kind, data }) => kind === 'motionResolved' && data.motionId === m.id)).toMatchObject([{ data: { outcome: 'void' } }]);
+    expect(checkInvariants(w)).toEqual([]);
+    expect(JSON.stringify(deserialize(serialize(w)))).toBe(JSON.stringify(w));
+    expect(applyCommand(w, { c: 'proposeMotion', companyId: c.id, kind: 'liquidation' })).toEqual({ ok: true });
+    expect(aiVote(w, Object.values(w.motions).at(-1)!, investor)).toBe('no');
+  });
+
+  it('falls if a round is open by then, as in a game saved before', () => {
+    const { w, c, m } = agreed((w, c) => openRound(w, c.id, 50_000_00, 1_000));
+    expect(w.companies[c.id]).toBeDefined();
+    expect(m).toMatchObject({ status: 'void', voidWhy: 'raising' });
+  });
+
+  it('is not asked for while the company raises capital, by a vote or at once', () => {
+    const { w, c } = funded();
+    openRound(w, c.id, 50_000_00, 1_000);
+    expect(proposalBlock(w, c.id, me(w), 'liquidation')).toBe('dealPending');
+    expect(foundedView(w, me(w), c)).toMatchObject({ close: null, closeBlock: 'raising' });
+    const alone = withPlayer('large');
+    const all = addFounded(alone);
+    expect(foundedView(alone, me(alone), all)!.closeBlock).toBeUndefined();
+    openMotion(alone, all.id, 'capitalIncrease', null, { targetAmount: 50_000_00 });
+    expect(applyCommand(alone, { c: 'closeCompany', companyId: all.id })).toEqual({ ok: false, error: 'raising' });
+  });
+
+  it('and while it is being voted on nobody asks for capital, nor does a round decided before open', () => {
+    const { w, c } = funded();
+    w.day += 1;
+    appointCeo(w, c, me(w), 'dismissed');
+    w.player!.delegated = {};
+    setCash(w, c.id, 1_000_00);
+    losing(w, c, 20_000_00);
+    openMotion(w, c.id, 'liquidation', me(w));
+    expect(powerBlock(w, me(w), c.id, 'round')).toBe('closing');
+    expect(maybeProposeRound(w, c)).toBeNull();
+    expect(openDecidedRound(w, c, 50_000_00)).toBeNull();
+    expect(w.news.at(-1)).toMatchObject({ kind: 'roundFailed', data: { why: 'closing' } });
   });
 
   it('a founder with 98% and a leader with 2% can close, whatever the leader thinks', () => {

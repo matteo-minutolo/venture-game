@@ -266,7 +266,7 @@ function postsDamage(
 }
 
 const MOTION_STATES: readonly Motion['status'][] = ['open', 'passed', 'rejected', 'void'];
-const VOID_REASONS: readonly VoidWhy[] = ['companyEnded', 'ceoChanged', 'candidateGone', 'boardEmpty', 'notNeeded'];
+const VOID_REASONS: readonly VoidWhy[] = ['companyEnded', 'ceoChanged', 'candidateGone', 'boardEmpty', 'notNeeded', 'raising', 'cashChanged'];
 
 /** Which body votes a motion, from when, and what a Chair and the directors may have done to it. */
 function motionDamage(

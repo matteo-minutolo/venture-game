@@ -4,7 +4,7 @@
  * Whoever leads a company with no board decides alone; where a board sits, it votes on what they
  * ask for, and never the player on a deal with themself (`isConflicted`).
  */
-import { hasInterestIn, isDecidingExit, noteDecision, openMotion, pendingMotions } from './governance';
+import { hasInterestIn, isClosing, isDecidingExit, noteDecision, openMotion, pendingMotions } from './governance';
 import { runwayMonths } from './financials';
 import { foundedOf, founderLock } from './founded';
 import { isByIdea } from './ideaWorth';
@@ -96,6 +96,7 @@ function blockOfDay(w: World, c: Company, personId: Id, power: Power, area?: Exe
     }
     case 'round':
       if (isRaising(w, c.id) || isDecidingExit(w, c.id)) return 'pending';
+      if (isClosing(w, c.id)) return 'closing';
       if (failedLately(w, c)) return 'cooldown';
       if (c.sharesOutstanding === 0) return 'notReady';
       // Investors would put nothing in it today: `interestIn` says why.
@@ -123,6 +124,7 @@ function blockOfDay(w: World, c: Company, personId: Id, power: Power, area?: Exe
     case 'listing':
       if (!isReadyToList(w, c) || c.sharesOutstanding === 0) return 'notReady';
       if (isRaising(w, c.id) || isDecidingExit(w, c.id)) return 'pending';
+      if (isClosing(w, c.id)) return 'closing';
       return rejectedLately(w, c.id, 'ipo') ? 'cooldown' : null;
     case 'ownPay':
       if (!hasDirectors(c) && c.board !== null) return 'boardDecides';

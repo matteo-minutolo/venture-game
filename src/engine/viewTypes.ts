@@ -215,6 +215,8 @@ export interface CompanyView {
 export interface FoundedView {
   /** How they may close it: `now` with `closeCompany`, `vote` by asking the shareholders for `liquidation`; null if they may not. */
   close: 'now' | 'vote' | null;
+  /** Why not, if it is because new capital is being raised or decided on. */
+  closeBlock?: 'raising';
   mayChangeLogo: boolean;
   /** While it is judged for its idea: in all the player owns it counts for what that makes it worth, and the page says so. Absent otherwise. */
   byIdea?: true;

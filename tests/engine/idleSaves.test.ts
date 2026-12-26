@@ -13,12 +13,12 @@ const folder = new URL('../fixtures/', import.meta.url);
 const DAYS = 800;
 
 /**
- * What the engine of version 10 (9cf2829) makes of them. They are taken again only with an engine that has no characters: a rule of
+ * What the engine of version 10 as it was published (3590ae1) makes of them. They are taken again only with an engine that has no characters: a rule of
  * the world changed on purpose there, never one of delivery 3B.
  */
 const EXPECTED: readonly [name: string, fingerprint: string][] = [
   ['v1-eaf46b6.vgsave', '7f508cfe6f7f5a02be3839e99f90945fe45db7c77fa956de463877f3ae8ce0c2'],
-  ['v10-9cf2829.vgsave', 'bb346068041fc525540eb691624676b1a7d5422f37f471257b3c5bb4f0e0f471'],
+  ['v10-3590ae1.vgsave', 'bc7da4d4fb676805acd41faf1f34103ad48dab3a9af23e98b39960c0657624b8'],
   ['v2-7c29552.vgsave', '4c580cac7e43254aec48f491fb6270ae6e9b2904d4f21eeec794db94bd0687ef'],
   ['v4-5237c85.vgsave', '976fbe541b3e004e8d89148645c883a2fc1bf65b05eae7709951b1efb510b278'],
   ['v5-f7bf1d2.vgsave', '21cd95e30e77e25fc99928844c09509edc5d42898ba51de199996af7d11371fd'],

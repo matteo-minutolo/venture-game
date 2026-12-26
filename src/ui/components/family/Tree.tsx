@@ -21,6 +21,8 @@ const GENERATIONS = 4;
 const SMALL: Sizes = { width: 154, height: 72, couple: 10, gap: 14, row: 46 }, LARGE: Sizes = { width: 200, height: 96, couple: 12, gap: 20, row: 60 };
 /** Around what is seen, so much more is ready. */
 const MARGIN = 240, PAD = 16;
+/** No window shows more rows than these. */
+const MOST_SEEN = 8;
 const isLarge = () => window.innerWidth >= 1700;
 
 export const livedText = ({ bornYear, diedYear, sex }: Pick<TreeNode, 'bornYear' | 'diedYear' | 'sex'>): string =>
@@ -58,7 +60,7 @@ function Branch({ id, onKnown }: { id: Id; onKnown(id: Id, tree: TreeView | null
   return null;
 }
 
-const Card = memo(function Card({ one: { node, x, y, isDirect }, size, isHere, onFocus, onOpen }: { one: Placed; size: Sizes; isHere: boolean; onFocus(id: Id): void; onOpen(id: Id): void }) {
+const Card = memo(function Card({ one: { node, x, y, isDirect }, size, isHere, hasFace, onFocus, onOpen }: { one: Placed; size: Sizes; isHere: boolean; hasFace: boolean; onFocus(id: Id): void; onOpen(id: Id): void }) {
   const isDead = node.diedYear !== null, relation = relationText(node), years = livedText(node);
   return (
     <button
@@ -66,7 +68,7 @@ const Card = memo(function Card({ one: { node, x, y, isDirect }, size, isHere, o
       tabIndex={isHere ? 0 : -1} aria-current={isHere ? 'true' : undefined} aria-label={[node.name, describe(node), ...(node.hasMore ? [t.more.toLocaleLowerCase('it')] : [])].filter((text) => text !== '').join(', ')}
       onFocus={() => onFocus(node.id)} onClick={(e) => e.currentTarget.focus()} onDoubleClick={() => onOpen(node.id)}
     >
-      <PersonFace id={node.id} name={node.name} size="card" dead={isDead} />
+      {hasFace ? <PersonFace id={node.id} name={node.name} size="card" dead={isDead} /> : <span className="portrait portrait-card" />}
       <span>
         <span className="tree-name" title={node.name}>{node.name}</span>
         <span className="tree-relation">{relation}</span>
@@ -87,12 +89,23 @@ export function Tree({ meId, start }: { meId: Id; start?: Id | undefined }) {
   const [size, setSize] = useState(() => (isLarge() ? LARGE : SMALL));
   const nodes = useMemo(() => (tree === null ? [] : joinBranches(tree, opened.flatMap((id) => branches.get(id) ?? []))), [tree, opened, branches]);
   const [seen, setSeen] = useState({ x: 0, y: 0, width: 1300, height: 700 });
-  const layout = useMemo(() => layoutTree(nodes, tree?.rootId ?? rootId, size, seen.width - 2 * PAD), [nodes, tree, rootId, size, seen.width]);
+  // How wide the page is matters only to a family that could fit in it: a large one is not laid out again.
+  const isSmall = nodes.length * (size.width + size.gap) <= MOST_SEEN * seen.width, room = isSmall ? seen.width - 2 * PAD : 0;
+  const layout = useMemo(() => layoutTree(nodes, tree?.rootId ?? rootId, size, room), [nodes, tree, rootId, size, room]);
   const byId = useMemo(() => new Map(layout.people.map((one) => [one.node.id, one])), [layout]);
   const page = useRef<HTMLDivElement>(null);
   /** Where the arrows were asked to go before the branch was there. */
   const wanted = useRef<{ from: Id; way: 'up' | 'down' } | null>(null);
   const moved = useRef(false);
+
+  /** First the tree, then the faces: to draw the first takes longer than all the rest. */
+  const [hasFaces, setFaces] = useState(false);
+  const isThere = tree !== null;
+  useEffect(() => {
+    if (!isThere) return undefined;
+    let next = requestAnimationFrame(() => { next = requestAnimationFrame(() => setFaces(true)); });
+    return () => cancelAnimationFrame(next);
+  }, [isThere]);
 
   const look = useCallback(() => {
     const el = page.current;
@@ -193,7 +206,7 @@ export function Tree({ meId, start }: { meId: Id; start?: Id | undefined }) {
           <svg width={layout.width} height={layout.height} aria-hidden="true">
             {layout.lines.map(({ d, isDirect }, i) => <path key={i} d={d} className={isDirect ? 'direct' : undefined} />)}
           </svg>
-          {layout.people.filter(isSeen).map((one) => <Card key={one.node.id} one={one} size={size} isHere={one.node.id === (chosen?.id ?? here)} onFocus={setHere} onOpen={changeRoot} />)}
+          {layout.people.filter(isSeen).map((one) => <Card key={one.node.id} one={one} size={size} isHere={one.node.id === (chosen?.id ?? here)} hasFace={hasFaces} onFocus={setHere} onOpen={changeRoot} />)}
         </div>
       </div>
       {chosen !== undefined && (

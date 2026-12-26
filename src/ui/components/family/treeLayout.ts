@@ -85,7 +85,13 @@ export function layoutTree(nodes: readonly TreeNode[], rootId: Id, size: Sizes, 
     seen.add(block);
     rows[block.row]!.push(block);
   };
-  const kidsOf = (block: Block) => [...new Set(block.ids.flatMap((id) => childrenOf.get(id) ?? []))].sort((a, b) => age(a) - age(b) || a - b);
+  const kids = new Map<Block, Id[]>();
+  /** Asked for many times over. */
+  const kidsOf = (block: Block): Id[] => {
+    let all = kids.get(block);
+    if (all === undefined) kids.set(block, all = [...new Set(block.ids.flatMap((id) => childrenOf.get(id) ?? []))].sort((a, b) => age(a) - age(b) || a - b));
+    return all;
+  };
   const down = (block: Block): void => {
     if (seen.has(block)) return;
     put(block);
@@ -153,12 +159,13 @@ export function layoutTree(nodes: readonly TreeNode[], rootId: Id, size: Sizes, 
   };
   const fromChildren = (block: Block): number | null => {
     if (block === middle) return 0;
-    let kids = kidsOf(block);
-    if (kids.length === 0) return null;
+    let all = kidsOf(block);
+    if (all.length === 0) return null;
     // The direct line goes straight up, whatever brothers and sisters there are.
-    if (block.ids.some((id) => ancestors.has(id))) kids = kids.filter((id) => ancestors.has(id));
-    const xs = kids.map(centre), above = mean(parentsOf.get(kids[0]!)!.map((id) => offset(block, id)));
-    return (Math.min(...xs) + Math.max(...xs)) / 2 - above;
+    if (block.ids.some((id) => ancestors.has(id))) all = all.filter((id) => ancestors.has(id));
+    let [lo, hi] = [Infinity, -Infinity];
+    for (const id of all) { const x = centre(id); lo = Math.min(lo, x); hi = Math.max(hi, x); }
+    return (lo + hi) / 2 - mean(parentsOf.get(all[0]!)!.map((id) => offset(block, id)));
   };
   for (const row of rows) { let x = 0; for (const block of row) { block.x = x + block.wide / 2; x += block.wide + size.gap; } }
   for (let turn = 0; turn < 6; turn++) {

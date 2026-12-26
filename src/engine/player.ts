@@ -3,13 +3,14 @@
  * to their money. They trade through the same functions, at the same prices and
  * within the same limits as the investors run by the game.
  */
-import { averageAbility, playerOrigin, startCareer } from './abilities';
+import { averageAbility } from './abilities';
 import { stepBidsDay, stepBidsMonth } from './bids';
 import { knowsOfBidFor, syncBoard } from './board';
 import { isYearStart } from './calendar';
 import { companiesOf, isFounder, transferShares } from './captable';
 import { meet } from './careers';
-import type { Start } from './datapack';
+import { setExtra } from './columns';
+import { characterOf, checkCharacter } from './creation';
 import { holdsLockedGift, paidBy } from './founded';
 import { buyersOfIdea } from './founding';
 import { isDecidingExit } from './governance';
@@ -40,7 +41,6 @@ export { applyCommand } from './commands';
 export { cancelPendingOn } from './pending';
 export { onPlayerProceeds, realise } from './playerBooks';
 
-const AGE = { min: 18, max: 70 };
 const DAYS_PER_YEAR = 365.2425;
 /** Days a seller takes to answer an offer. */
 const DECISION_DAYS = { min: 3, max: 10 };
@@ -58,21 +58,16 @@ const OK: CommandResult = { ok: true };
 const refuse = (error: ErrorCode): CommandResult => ({ ok: false, error });
 const isPositiveInteger = (n: number) => Number.isSafeInteger(n) && n > 0;
 
-function checkSetup(w: World, s: PlayerSetup): Start {
-  const { starts } = w.pack.params;
-  if (s.firstName.trim() === '' || s.lastName.trim() === '') throw new RangeError('missing name');
-  if (s.sex !== 'm' && s.sex !== 'f') throw new RangeError(`invalid sex ${String(s.sex)}`);
-  if (!Number.isInteger(s.age) || s.age < AGE.min || s.age > AGE.max) {
-    throw new RangeError(`invalid age ${s.age}`);
-  }
-  if (!Object.hasOwn(starts, s.start)) throw new RangeError(`invalid start ${s.start}`);
-  return starts[s.start];
-}
-
-/** Puts the player in a world that has none, without any draw from `world.rng`. */
+/**
+ * Puts the player in a world that has none, without any draw from `world.rng`.
+ * They are what `previewCharacter` has shown: of who they are nothing depends on the world, but for their birthday.
+ */
 export function addPlayer(w: World, s: PlayerSetup): Id {
   if (w.playerId !== null || w.player !== null) throw new Error('there is already a player');
-  const { cash, salary, lifestyle } = checkSetup(w, s);
+  const { params, traits: catalogue } = w.pack;
+  const problems = checkCharacter(params, catalogue, s);
+  if (problems.length > 0) throw new RangeError(`there can be no such character: ${problems.map(({ why }) => why).join(', ')}`);
+  const { schooling, traits, origin, abilities, fameStars, cash, salaryM, lifestyle } = characterOf(params, catalogue, s);
   // As in `randomBirthDay`, the margins absorb leap days.
   const sinceBirthday = Math.floor(hash01(w.seed, BIRTHDAY_SALT) * 361);
   const person = createPerson(w, {
@@ -83,17 +78,20 @@ export function addPlayer(w: World, s: PlayerSetup): Id {
     flat: averageAbility(w),
   });
   person.isPlayer = true;
-  if (w.pack.params.abilities.grows) {
-    person.schooling = playerOrigin(w);
-    startCareer(w, person.id);
+  if (params.abilities.grows) {
+    setExtra(person, 'schooling', schooling);
+    setExtra(person, 'abilities', [...abilities.map(({ now }) => now), ...abilities.map(({ max }) => max)]);
   }
-  // Nobody has heard of them yet.
-  person.repIndustry = w.pack.params.fame.initial[0];
+  if (s.character !== undefined) setExtra(person, 'look', s.character.look);
+  setExtra(person, 'traits', traits);
+  setExtra(person, 'origin', origin);
+  // What people make of the name: nobody has heard of them, or everybody has of their family.
+  person.repIndustry = (fameStars - 1) / 4;
   transfer(w, WORLD, person.id, cash, 'seed');
   w.playerId = person.id;
   w.player = {
     lifestyle,
-    salaryM: salary,
+    salaryM,
     costBasis: {},
     costDay: {},
     lossCarry: 0,

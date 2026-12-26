@@ -4,7 +4,7 @@ import founder from '../datapacks/fittizio-it/founder.json';
 import params, { lifestyles, starts } from '../datapacks/fittizio-it/params.json';
 import traits from '../datapacks/fittizio-it/traits.json';
 import type { CreationParams, ReadyCharacter, TraitDef } from '../engine/characterPack';
-import { checkCharacter, previewCharacter } from '../engine/creation';
+import { checkCharacter, NAME_LENGTH, previewCharacter, readyCharacter } from '../engine/creation';
 import type { CharacterPreview, CreationProblem } from '../engine/creation';
 import type { Params } from '../engine/datapack';
 import type { Cents, PlayerSetup, StartId } from '../engine/types';
@@ -15,9 +15,6 @@ export interface StartOption {
   salaryM: Cents;
   livingM: Cents;
 }
-
-/** Of a player at the start; the engine refuses any other. */
-export const AGE = { min: 18, max: 70 };
 
 /** Poorest first. */
 export const START_OPTIONS: StartOption[] = (['modest', 'medium', 'large'] as const).map((start) => ({
@@ -36,8 +33,14 @@ export const TRAITS: readonly TraitDef[] = traits.catalogue as unknown as TraitD
 export const PLACES: readonly string[] = creation.places;
 /** From what age each level of studies may be chosen, and what it costs; what each family gives. */
 export const { schools: SCHOOLS, families: FAMILIES, traits: HOW_MANY_TRAITS } = creation;
-/** The character written for each ready start; the face is another each time. */
+/** Of a player at the start; the engine refuses any other. */
+export const AGE = { min: creation.age[0], max: creation.age[1] };
+/** The most characters of a first name, and of a surname. */
+export { NAME_LENGTH };
+/** The character written for each ready start, grown up; the face is another each time. */
 export const READY: Record<StartId, ReadyCharacter> = creation.ready;
+/** The same at that age: below 23 there is no degree yet. */
+export const readyFor = (start: StartId, age: number): ReadyCharacter => readyCharacter(numbers, start, age);
 
 /** What the player would be on the first day, for the card that grows at each step: the same rule that makes them. */
 export const previewOf = (setup: PlayerSetup): CharacterPreview => previewCharacter(numbers, TRAITS, setup);

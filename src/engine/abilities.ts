@@ -82,12 +82,6 @@ export function originOf(w: World, personId: Id): Origin | null {
   return person === undefined || !w.pack.params.abilities.grows ? null : originOfPerson(w, person);
 }
 
-/** The schooling the player starts with. The steps of a character of one's own will take its place. */
-export function playerOrigin(w: World): Schooling {
-  const { level, field } = w.pack.params.abilities.player;
-  return { level, field };
-}
-
 /** What studies add to an ability, for ever. */
 const schoolPart = ({ birth }: Params['abilities'], { level, field }: Schooling, ability: Ability) =>
   birth.general[level] + (ability === field ? birth.field[level] : 0);

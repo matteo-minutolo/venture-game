@@ -3,13 +3,15 @@ import { describe, expect, it } from 'vitest';
 import { closeBondsOf, mentorHelp, MOST_BONDS, MOST_NOTES, note, opinionOf, seenOpinion, setTie, tieWith, tiltOf } from '../../src/engine/bonds';
 import { gesturesFor, stepTies } from '../../src/engine/gestures';
 import { checkInvariants } from '../../src/engine/invariants';
+import { prunePeople, rememberThoseWhoDied } from '../../src/engine/memory';
+import { foldPlayerNews } from '../../src/engine/news';
 import { hash01 } from '../../src/engine/rng';
 import { deserialize, serialize } from '../../src/engine/save';
 import { buryDead } from '../../src/engine/tick';
 import { NOTE_KINDS } from '../../src/engine/types';
 import type { World } from '../../src/engine/types';
 import { personView } from '../../src/engine/views';
-import { mkPerson, withPlayer } from './helpers';
+import { mkPerson, smallWorld, withPlayer } from './helpers';
 
 const scene = () => {
   const w = withPlayer('medium');
@@ -78,6 +80,32 @@ it('three hundred years of a player who is always busy weigh little, and every b
   // A hundred thousand characters are a third of a hundredth of the largest save.
   expect(JSON.stringify(w.bonds).length).toBeLessThan(100_000);
 }, 30_000);
+
+it('of a player who has met everybody not all are remembered for ever: the last to die, and the latest ties', () => {
+  const w = withPlayer('medium', { world: smallWorld(760, 0.02) });
+  const { people } = w.pack.params.bonds;
+  const ids = Array.from({ length: people + 20 }, () => mkPerson(w, { repIndustry: 0.1 }).id);
+  const famous = mkPerson(w, { repIndustry: 0.9 }).id;
+  for (const [i, id] of [famous, ...ids].entries()) {
+    w.day += i % 2;
+    if (id === famous) w.player!.met[id] = w.day;
+    else setTie(w, id, 'friend', 'card');
+    w.persons[id]!.deathDay = w.day;
+    rememberThoseWhoDied(w, [id]);
+    buryDead(w, id);
+  }
+  prunePeople(w);
+  // As long as the news name them, everybody.
+  expect(ids.every((id) => w.past[id] !== undefined)).toBe(true);
+  w.day += 12 * 366;
+  foldPlayerNews(w);
+  // Each has one that began and one that ended.
+  expect(w.news.filter(({ kind }) => kind === 'tieChanged').map(({ personId }) => personId)).toEqual(ids.slice(-50).flatMap((id) => [id, id]));
+  w.news = [];
+  prunePeople(w);
+  expect(ids.filter((id) => w.past[id] !== undefined)).toEqual(ids.slice(-people));
+  expect(w.past[famous]).toBeDefined();
+});
 
 const DAYS = 365.2425;
 

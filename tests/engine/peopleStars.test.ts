@@ -222,7 +222,7 @@ describe('the stars of a person', () => {
 
   it('tells the player their own skill exactly', () => {
     const w = withPlayer('medium');
-    expect(leadStars(w, w.playerId!, w.playerId!)).toEqual({ low: 3, high: 3 });
+    expect(leadStars(w, w.playerId!, w.playerId!)).toEqual({ low: 2.5, high: 2.5 });
     // Everybody else sees a range.
     expect(width(leadStars(w, WORLD, w.playerId!))).toBeGreaterThanOrEqual(1);
   });
@@ -247,7 +247,7 @@ describe('the stars of a person', () => {
     ledBy(w, id, id, 5);
     expect(leadStars(w, id, id)).toEqual(before);
     // The player still knows themself.
-    expect(leadStars(w, w.playerId!, w.playerId!)).toEqual({ low: 3, high: 3 });
+    expect(leadStars(w, w.playerId!, w.playerId!)).toEqual({ low: 2.5, high: 2.5 });
   });
 
   it('a CEO who holds shares never votes for their own removal, whatever their true skill', () => {

@@ -10,9 +10,9 @@ import { stepDiscovery } from '../../src/engine/discovery';
 import { bumpFame, fameChange, fameOf, stepFameYear } from '../../src/engine/fame';
 import { growthParts, monthlyCosts, stepCompanyMonth } from '../../src/engine/financials';
 import { leadersFor } from '../../src/engine/founding';
-import { aiVote, holderFavours } from '../../src/engine/governance';
+import { aiVote, holderFavours, openMotion } from '../../src/engine/governance';
 import { checkInvariants } from '../../src/engine/invariants';
-import { workSeen } from '../../src/engine/inside';
+import { skillSeen, workSeen } from '../../src/engine/inside';
 import { aiEstimateValue } from '../../src/engine/investors';
 import { balance, transfer } from '../../src/engine/ledger';
 import { endCompany } from '../../src/engine/lifecycle';
@@ -20,7 +20,7 @@ import { aiBoardVote } from '../../src/engine/meetings';
 import { salaryFor } from '../../src/engine/pay';
 import { applyCommand, stepPlayerDay } from '../../src/engine/player';
 import { attentionCost, attentionOf, focusOf } from '../../src/engine/roles';
-import { appointCeo, dismissesAfterMonths, hireExec, quitChanceM, wantedCourse } from '../../src/engine/team';
+import { appointCeo, dismissesAfterMonths, hireExec, quitChanceM, stepTeamMonth, wantedCourse } from '../../src/engine/team';
 import { discover, leverOf, publicLever, traitsSeen } from '../../src/engine/traits';
 import { ABILITIES, WORLD } from '../../src/engine/types';
 import type { Company, Id, Person, World } from '../../src/engine/types';
@@ -82,7 +82,7 @@ describe('in the company they lead', () => {
     }), productDriftM * levers.product);
   });
 
-  it('who works on the product counts too, but never twice', () => {
+  it('who works on the product counts too, each for themself, and brings what it costs along', () => {
     const change = (boss: string[], exec: string[]) => {
       const { w, c } = ledBy(boss, { stage: 'mature' });
       hireExec(w, c, 'product', mkPerson(w, { traits: exec }).id, false);
@@ -92,15 +92,111 @@ describe('in the company they lead', () => {
     };
     const by = params.team.effects.productDriftM * levers.product;
     expect(change(NOBODY, ['perfezionista']) - change(NOBODY, NOBODY)).toBeCloseTo(by, 9);
-    expect(change(['perfezionista'], ['perfezionista']) - change(NOBODY, NOBODY)).toBeCloseTo(by, 9);
-    expect(change(['perfezionista'], ['pragmatico']) - change(NOBODY, NOBODY)).toBeCloseTo(by, 9);
+    expect(change(['perfezionista'], ['perfezionista']) - change(NOBODY, NOBODY)).toBeCloseTo(2 * by, 9);
+    expect(change(['perfezionista'], ['pragmatico']) - change(NOBODY, NOBODY)).toBeCloseTo(0, 9);
+
+    const costs = (boss: string[], exec: string[], area: 'product' | 'finance' = 'product') => {
+      const { w, c } = ledBy(boss, { stage: 'mature' });
+      hireExec(w, c, area, mkPerson(w, { traits: exec }).id, false);
+      return monthlyCosts(w, c, w.pack.sectors[0]!);
+    };
+    const plain = costs(NOBODY, NOBODY);
+    expect(costs(NOBODY, ['perfezionista']) / plain).toBeCloseTo(1 + levers.costs, 5);
+    expect(costs(NOBODY, ['pragmatico']) / plain).toBeCloseTo(1 - levers.costs, 5);
+    expect(costs(['perfezionista'], ['perfezionista']) / plain).toBeCloseTo(1 + 2 * levers.costs, 5);
+    // Only what comes with the work on the product: how they spend is otherwise for who leads to say.
+    for (const other of [['avido'], ['visionario'], ['generoso']]) expect(costs(NOBODY, other) / plain).toBeCloseTo(1, 9);
+    expect(costs(NOBODY, ['perfezionista'], 'finance')).toBe(costs(NOBODY, NOBODY, 'finance'));
+  });
+
+  it('in a game begun before traits, where they move no ability, who does everything alone does better at operations too', () => {
+    const { w, c } = ledBy(NOBODY, {}, asBeforeCharacters(withPlayer('large')));
+    const me = w.playerId!;
+    appointCeo(w, c, me, 'retired');
+    const alone = (traits: string[]) => { w.persons[me]!.traits = traits; return areaSkill(w, c, 'operations'); };
+    bothWays(three('accentratore', 'delegante', alone), levers.team);
+  });
+
+  it('what a player who leads reads of their company counts what they are like themself', () => {
+    const w = withPlayer('large');
+    const { c } = ledBy(NOBODY, { stage: 'early' }, w);
+    appointCeo(w, c, w.playerId!, 'retired');
+    mkTeam(w, c, 0.4);
+    const seen = (traits: string[]) => { w.persons[w.playerId!]!.traits = traits; return skillSeen(w, w.playerId!, c, 'finance'); };
+    const [more, less, plain] = three('delegante', 'accentratore', seen);
+    expect(more).toBeGreaterThan(plain);
+    expect(less).toBeLessThan(plain);
+    // Of somebody else, nothing that they have not discovered.
+    const other = (traits: string[], known: number) => {
+      const { w: w2, c: c2, boss } = ledBy(traits, { stage: 'early' }, withPlayer('large'));
+      mkTeam(w2, c2, 0.4);
+      boss.repIndustry = 0.3;
+      if (known > 0) w2.player!.knownTraits[boss.id] = known;
+      return skillSeen(w2, w2.playerId!, c2, 'finance');
+    };
+    expect(other(['delegante'], 0)).toBe(other(NOBODY, 0));
+    expect(other(['delegante'], 1)).toBeGreaterThan(other(NOBODY, 0));
+  });
+
+  it('more traits of the same kind add up, what they give and what they cost', () => {
+    const measure = (traits: string[]) => {
+      const { w, c } = ledBy(traits);
+      return { costs: monthlyCosts(w, c, w.pack.sectors[0]!), quit: quitChanceM(w, c, mkPerson(w).id, 0.12) * 100 };
+    };
+    const plain = measure(NOBODY);
+    expect(measure(['avido', 'pragmatico']).costs / plain.costs).toBeCloseTo(1 - 2 * levers.costs, 5);
+    expect(measure(['avido', 'pragmatico', 'metodico']).costs / plain.costs).toBeCloseTo(1 - 3 * levers.costs, 5);
+    expect(measure(['visionario', 'perfezionista', 'generoso']).costs / plain.costs).toBeCloseTo(1 + 3 * levers.costs, 5);
+    expect(measure(['avido', 'generoso']).costs).toBe(plain.costs);
+    expect(measure(['negoziatore', 'schietto']).quit).toBeCloseTo(1 + 2 * levers.warmth, 9);
+    // However many there are, some always go, and nobody waits for ever.
+    expect(measure(['leale', 'appagato', 'diplomatico', 'conviviale']).quit).toBeGreaterThan(0.2);
+    expect(measure(['spregiudicato', 'ambizioso', 'schietto', 'instancabile']).quit).toBeLessThanOrEqual(2);
+    const { w, c } = ledBy(['spregiudicato', 'ambizioso']);
+    expect(dismissesAfterMonths(w, c)).toBeCloseTo(params.team.fireAfterMonths * (1 - 2 * levers.loyalty), 9);
+  });
+
+  it('as many go in a month as the chance says, also where several traits push the same way', () => {
+    const { quitYearly } = params.team;
+    const gone = (traits: string[]) => {
+      let n = 0;
+      for (let seed = 1; seed <= 1500; seed++) {
+        const { w, c } = ledBy(traits, { stage: 'mature' }, mkWorld(seed));
+        w.pack.params.team.quitYearly = 6;
+        const { id } = mkPerson(w, { traits });
+        hireExec(w, c, 'finance', id, false);
+        stepTeamMonth(w, c);
+        if (c.execs.finance?.personId !== id) n++;
+      }
+      return n / 1500;
+    };
+    const chance = (traits: string[]) => { const { w, c } = ledBy(traits, { stage: 'mature' }); return quitChanceM(w, c, mkPerson(w, { traits }).id, 6); };
+    expect(quitYearly).toBeGreaterThan(0);
+    for (const traits of [['spregiudicato', 'ambizioso'], ['leale', 'appagato'], []]) expect(gone(traits), traits.join()).toBeCloseTo(Math.min(1, chance(traits)), 1);
+  });
+
+  it('two traits that make posts weigh more count both, also on somebody with little to do', () => {
+    const work = (traits: string[], posts: number) => {
+      const { w, c, boss } = ledBy(traits);
+      for (let i = 0; i < posts; i++) mkBoard(w, mkCompany(w, { ceoId: mkPerson(w).id }), [boss.id]);
+      return { work: leadSkill(w, c), points: attentionOf(w, boss.id), plain: abilityOf(w, boss.id, 'lead').now };
+    };
+    // One has a post in every area of it filled: 60 points of 100 and some seats.
+    for (const posts of [0, 1, 2]) {
+      const { work: got, points, plain } = work(['conviviale', 'ispirato'], posts);
+      expect(got).toBeCloseTo(plain * Math.min(1, params.team.attentionLimit / (points * (1 + 2 * levers.attention))), 9);
+    }
   });
 
   it('who delegates gets more out of a team, who does not does better where nobody is; an area their trait already makes them better at is not counted twice', () => {
     const areas = ['finance', 'operations', 'commercial', 'product'] as const;
+    const centre = params.abilities.centre;
     for (const area of areas) {
       const withTeam = (traits: string[]) => { const { w, c } = ledBy(traits); mkTeam(w, c); return areaSkill(w, c, area); };
-      bothWays(three('delegante', 'accentratore', withTeam), levers.team);
+      // More out of a good executive than out of a poor one: as much as the lever says of somebody average.
+      bothWays(three('delegante', 'accentratore', withTeam), levers.team * 0.5 / centre);
+      const poor = (traits: string[]) => { const { w, c } = ledBy(traits); mkTeam(w, c, 0.1); return areaSkill(w, c, area); };
+      bothWays(three('delegante', 'accentratore', poor), levers.team * 0.1 / centre);
       // `mkPerson` writes abilities down, so that the trait itself moves none here.
       const alone = (traits: string[]) => { const { w, c } = ledBy(traits); return areaSkill(w, c, area); };
       bothWays(three('accentratore', 'delegante', alone), area === 'operations' ? 0 : levers.team);
@@ -161,8 +257,10 @@ describe('in what they vote', () => {
     upTo(() => (as === 'holder' ? aiVote(w, m, voter) : aiBoardVote(w, m, voter)) === 'yes', () => { transfer(w, WORLD, c.id, 1_000_00, 'seed'); cash += 1_000_00; });
     return cash / 100_000_00;
   };
-  it.each(['holder', 'director'] as const)('the careful want new capital earlier, the bold later: as a %s', (as) => {
-    bothWays(three('prudente', 'temerario', wantsMoneyAt(as)), params.roundRunwayTriggerMonths * levers.risk, 1);
+  it.each(['holder', 'director'] as const)('the careful want new capital earlier; nobody is so bold as to refuse it to a company that needs it: as a %s', (as) => {
+    const [careful, bold, plain] = three('prudente', 'temerario', wantsMoneyAt(as));
+    expect(careful - plain).toBeCloseTo(params.roundRunwayTriggerMonths * levers.risk, 1);
+    expect(bold).toBeCloseTo(plain, 9);
   });
 
   it('the patient ask a better price for new shares; at a price asked by the player nobody takes less than before', () => {
@@ -201,7 +299,11 @@ describe('in what they vote', () => {
         upTo(() => holderFavours(w, c, m, voter), () => { transfer(w, WORLD, c.id, 1_000_00, 'seed'); cash += 1_000_00; });
         return cash / 100_000_00;
       };
-      bothWays(three('accomodante', 'negoziatore', months), params.roundRunwayTriggerMonths * levers.warmth, 1);
+      const [warm, cold, plain] = three('accomodante', 'negoziatore', months);
+      expect(warm - plain).toBeCloseTo(params.roundRunwayTriggerMonths * levers.warmth, 1);
+      // Where the need is real nobody looks at who asks, however hard to follow: the game itself says that money is about to end.
+      expect(cold).toBeCloseTo(plain, 9);
+      expect(months(['avido', 'schietto', 'instancabile', 'negoziatore'])).toBeCloseTo(plain, 9);
     });
 
     it('in buying another company', () => {
@@ -447,6 +549,28 @@ describe('when something happens in the company they lead', () => {
   });
 });
 
+it('a careful head of a company with an empty till loses nothing when it goes badly, and gains nothing either', () => {
+  const left = (traits: string[], cash: number) => {
+    const w = withPlayer('large');
+    w.persons[w.playerId!]!.traits = traits;
+    Object.assign(w.pack.params.setbacks, { byAbility: 0, byArea: 0, range: [0, 1] });
+    const { c } = ledBy(NOBODY, { stage: 'growth', costsM: 1_000_000_00 }, w);
+    appointCeo(w, c, w.playerId!, 'retired');
+    transfer(w, c.id, WORLD, balance(w, c.id) - cash, 'costs');
+    w.pack.setbacks = [{ id: 'prova', area: 'lead', stages: ['growth'], needs: [], weight: 1, prudent: 0, options: [{ base: 0.5, always: [], good: [], bad: [{ k: 'cash', monthsOfCosts: -0.4 }] }] }] as never;
+    for (let day = 0; day < 60; day++) {
+      const copy = structuredClone(w);
+      copy.day += day;
+      copy.setbacks[1] = { id: 1, companyId: c.id, def: 'prova', openedDay: copy.day, deadlineDay: copy.day + 14 };
+      expect(applyCommand(copy, { c: 'answerSetback', setbackId: 1, option: 0 })).toEqual({ ok: true });
+      if (copy.news.some(({ kind, data }) => kind === 'setbackSettled' && data.result === 'bad')) return balance(copy, c.id);
+    }
+    throw new Error('it never goes badly');
+  };
+  for (const traits of [['prudente'], ['temerario'], NOBODY]) expect(left(traits, 0), traits.join()).toBe(0);
+  for (const traits of [['prudente'], ['temerario'], NOBODY]) expect(left(traits, 100_00), traits.join()).toBe(0);
+});
+
 describe('the catalogue', () => {
   /** The abilities that each formula reads of whoever has the lever. */
   const READS: Partial<Record<Lever, readonly string[]>> = { youngGrowth: ['lead', 'commercial'], costs: ['finance', 'operations'], product: ['product'] };
@@ -599,6 +723,56 @@ describe('nobody is told a trait they have not discovered', () => {
       expect(here, id).toEqual(before);
     }
   });
+  /** The player chairs the board of a company whose head, or whose directors, are like that; there is an item on the table. */
+  const chairing = (traits: string[], kind: 'course' | 'capitalIncrease' | 'acquire', whose: 'boss' | 'directors', cash: number) => {
+    const w = withPlayer('large');
+    w.player!.knownTraits = {};
+    const { c, boss } = ledBy(whose === 'boss' ? traits : [], { stage: 'early', course: 'growth', courseSinceDay: w.day - 800, costsM: 200_000_00 }, w);
+    boss.repIndustry = 0.4;
+    for (let i = 0; i < 6; i++) c.history.push({ day: w.day, revenue: 100_000_00, profit: -100_000_00, cash: 0, valuation: 0 });
+    transfer(w, c.id, WORLD, balance(w, c.id), 'costs');
+    transfer(w, WORLD, c.id, cash, 'seed');
+    const directors = [1, 2].map(() => mkPerson(w, { traits: whose === 'directors' ? traits : [], repIndustry: 0.4 }).id);
+    mkBoard(w, c, [w.playerId!, ...directors], w.playerId!);
+    const target = kind === 'acquire' ? ledBy([], { stage: 'mature' }, w).c.id : 0;
+    const payload: Record<string, number> = kind === 'course' ? { course: 1 } : kind === 'acquire' ? { targetId: target, premiumPermille: 520 } : { targetAmount: 1_000_000_00 };
+    const m = openMotion(w, c.id, kind, kind === 'course' ? null : boss.id, payload, { atNextMeeting: true });
+    return { w, c, m };
+  };
+  const told = ({ w, m }: ReturnType<typeof chairing>) => {
+    const answers: unknown[] = [];
+    const handler = createSimHandler((message) => { if (message.t === 'reply') answers.push(message.ok ? message.value : message.error); });
+    handler.handle({ t: 'load', world: structuredClone(w) });
+    handler.handle({ t: 'query', rid: 1, q: 'decisions', args: [] });
+    handler.handle({ t: 'command', rid: 2, cmd: { c: 'deferItem', motionId: m.id } });
+    return JSON.stringify(answers);
+  };
+  it('nor does what the game foretells, nor its answer to a Chair who would put an item off, say what somebody is like', () => {
+    let apart = 0;
+    for (const [one, other] of [['prudente', 'temerario'], ['accomodante', 'negoziatore'], ['paziente', 'impaziente']] as const) {
+      for (const kind of ['course', 'capitalIncrease', 'acquire'] as const) for (const whose of ['boss', 'directors'] as const) {
+        // Around the months of money at which people of one kind and of the other begin to think otherwise.
+        for (let months = 5; months <= 7; months += 0.25) {
+          const [a, b, plain] = [[one], [other], []].map((traits) => chairing(traits, kind, whose, Math.round(months * 100_000_00)));
+          expect(told(a!), `${one} ${kind} ${whose} ${months}`).toBe(told(plain!));
+          expect(told(b!), `${other} ${kind} ${whose} ${months}`).toBe(told(plain!));
+          const votes = ({ w, m, c }: ReturnType<typeof chairing>) => c.board!.seats.map(({ personId }) => aiBoardVote(w, m, personId)).join();
+          if (votes(a!) !== votes(b!)) apart++;
+        }
+      }
+    }
+    // They do vote otherwise when the time comes.
+    expect(apart).toBeGreaterThan(3);
+  });
+  it('but what the player knows of somebody counts in what they are told', () => {
+    const at = (known: number) => {
+      const scene = chairing(['prudente'], 'course', 'boss', Math.round(6.2 * 100_000_00));
+      scene.w.player!.knownTraits = known === 0 ? {} : { [scene.c.ceoId]: known };
+      return told(scene).replaceAll(/"traits":\[[^\]]*\],?/g, '');
+    };
+    expect(at(1)).not.toBe(at(0));
+  });
+
   it('and the lever that everybody may read is that of the traits everybody knows', () => {
     const w = mkWorld(908);
     const { id } = mkPerson(w, { traits: ['avido', 'temerario'], repIndustry: 0.9 });
@@ -606,6 +780,14 @@ describe('nobody is told a trait they have not discovered', () => {
     w.persons[id]!.repIndustry = 0.3;
     expect(publicLever(w, id, 'greed', null)).toBe(0);
   });
+});
+
+it('in a game begun before traits nobody is told what somebody is like until the player has chosen: it counts for nothing yet', () => {
+  const w = asBeforeCharacters(withPlayer('large'));
+  const { id } = mkPerson(w, { traits: ['avido', 'temerario'], repIndustry: 0.95 });
+  for (const observer of [w.playerId!, WORLD]) expect(traitsSeen(w, observer, id)).toEqual({ known: [], more: false });
+  w.persons[w.playerId!]!.traits = ['metodico', 'generoso'];
+  for (const observer of [w.playerId!, WORLD]) expect(traitsSeen(w, observer, id)).toEqual({ known: ['avido'], more: true });
 });
 
 it('in a game begun before traits nothing moves, not even for the player, until they have chosen', () => {

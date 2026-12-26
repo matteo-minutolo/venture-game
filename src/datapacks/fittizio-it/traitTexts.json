@@ -73,7 +73,7 @@
   "avido": {
     "name": { "m": "Avido", "f": "Avida" },
     "good": "Le aziende che guida spendono meno.",
-    "bad": "Chiede di più per sé, la sua squadra resta un po’ meno, e gli altri soci dicono sì meno volentieri."
+    "bad": "Chiede di più per sé, la sua squadra resta un po’ meno, e se sei tu gli altri soci dicono sì meno volentieri."
   },
   "diplomatico": {
     "name": { "m": "Diplomatico", "f": "Diplomatica" },
@@ -102,11 +102,11 @@
   "instancabile": {
     "name": { "m": "Instancabile", "f": "Instancabile" },
     "good": "Regge meglio tanti incarichi insieme.",
-    "bad": "Trascura le persone: la sua squadra resta un po’ meno, e gli altri soci dicono sì meno volentieri."
+    "bad": "Trascura le persone: la sua squadra resta un po’ meno, e se sei tu gli altri soci dicono sì meno volentieri."
   },
   "conviviale": {
     "name": { "m": "Conviviale", "f": "Conviviale" },
-    "good": "Fa amicizia: la sua squadra resta un po’ di più, e gli altri soci dicono sì più volentieri.",
+    "good": "Fa amicizia: la sua squadra resta un po’ di più, e se sei tu gli altri soci dicono sì più volentieri.",
     "bad": "Regge peggio tanti incarichi insieme."
   },
   "perfezionista": {
@@ -122,11 +122,11 @@
   "negoziatore": {
     "name": { "m": "Negoziatore", "f": "Negoziatrice" },
     "good": "Quando tratta un prezzo, ottiene di più.",
-    "bad": "La sua squadra resta un po’ meno a lungo, e gli altri soci dicono sì meno volentieri."
+    "bad": "La sua squadra resta un po’ meno a lungo, e se sei tu gli altri soci dicono sì meno volentieri."
   },
   "accomodante": {
     "name": { "m": "Accomodante", "f": "Accomodante" },
-    "good": "Mette le persone a loro agio: la sua squadra resta un po’ di più, e gli altri soci dicono sì più volentieri.",
+    "good": "Mette le persone a loro agio: la sua squadra resta un po’ di più, e se sei tu gli altri soci dicono sì più volentieri.",
     "bad": "Quando tratta un prezzo, ottiene di meno."
   },
   "accentratore": {

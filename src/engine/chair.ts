@@ -6,6 +6,7 @@ import type { DeferralBlock } from './governance';
 import { aiBoardVote, wouldBack } from './meetings';
 import { reportPostLost } from './playerBooks';
 import { seatOf } from './roles';
+import { foretelling } from './traits';
 import type { CommandResult, Company, Day, ErrorCode, Id, Motion, StandingBlock, World } from './types';
 import type { MotionView } from './viewTypes';
 
@@ -80,9 +81,12 @@ function voteInTheirPlace(w: World, c: Company, holderId: Id): void {
   }
 }
 
+/** Who would ask for the item if that person tried to put it off, as far as they can tell: they are told at once, and must not learn by it what somebody is like. */
+const askingFor = (w: World, m: Motion, personId: Id): Id[] => foretelling(personId, () => wouldBack(w, m));
+
 /** Why the person may not put the item off, counting those who would ask for it if they tried; null if they may. */
 function blockFor(w: World, m: Motion, personId: Id): DeferralBlock | null {
-  return deferralBlock(w, m, personId, [...m.backers, ...wouldBack(w, m)]);
+  return deferralBlock(w, m, personId, [...m.backers, ...askingFor(w, m, personId)]);
 }
 
 const errorOf = (block: DeferralBlock): ErrorCode => (block === 'notChair' ? 'notAllowed' : block);
@@ -98,7 +102,7 @@ export function putItemOff(w: World, personId: Id, motionId: Id): CommandResult 
   if (m.body !== 'board') return refuse('notAllowed');
   const block = blockFor(w, m, personId);
   if (block !== null) return refuse(errorOf(block));
-  for (const id of wouldBack(w, m)) addBacker(w, m.id, id);
+  for (const id of askingFor(w, m, personId)) addBacker(w, m.id, id);
   deferItem(w, m.id, personId);
   return OK;
 }

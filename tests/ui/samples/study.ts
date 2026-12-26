@@ -11,7 +11,7 @@ const offer = (change: Partial<CourseOffer>): CourseOffer => ({
 export const COURSES: CourseOffer[] = [
   offer({}),
   offer({ ability: 'lead', part: 0.5 }),
-  offer({ courseId: 'specializzazione', cost: 15_000_00, months: 9, attention: 15, after: 30, block: 'nothingToLearn' }),
+  offer({ courseId: 'specializzazione', cost: 15_000_00, months: 9, attention: 15, after: 30, part: 0, block: 'nothingToLearn' }),
   offer({ courseId: 'master', cost: 45_000_00, months: 18, attention: 25, after: 115, focusAfter: 0.8, raises: true }),
   offer({ courseId: 'serale', cost: 12_000_00, months: 36, attention: 20, after: 35, raises: true, level: null, block: 'levelReached' }),
   offer({ courseId: 'serale', ability: 'lead', cost: 12_000_00, months: 36, attention: 20, after: 35, raises: true, level: 'degree' }),

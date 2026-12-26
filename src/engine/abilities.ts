@@ -12,7 +12,7 @@ import type { ByAge, Params } from './datapack';
 import { hash01 } from './rng';
 import { makesAbilities, pullOf, traitMoments, traitsOfPerson } from './traits';
 import { ABILITIES, SCHOOL_LEVELS } from './types';
-import type { Ability, ExecArea, Id, Person, Schooling, TraitId, World } from './types';
+import type { Ability, Day, ExecArea, Id, Person, Schooling, TraitId, World } from './types';
 
 /** Both 0..1, `now` never above `max`; hidden. */
 export interface Abilities {
@@ -241,24 +241,28 @@ export function learn(w: World, personId: Id, ability: Ability, part: number): v
   abilities[index] = Math.min(max, downToTenThousandths(now + (max - now) * Math.min(1, part)));
 }
 
+/** Whether what they do that day may raise how far they may go: so many times in a life, some years apart, whatever the ability. */
+export function hasRaiseLeft(w: World, { raises }: Person, day: Day): boolean {
+  const { most, restYears } = w.pack.params.abilities.success;
+  return raises === undefined || (raises.n < most && yearsBetween(raises.day, day) >= restYears);
+}
+
 /**
  * A result that shows they may go further than anybody thought: by `raise`, less in the upper
- * half and hardly at all near the top. So many times in a life, some years apart, whatever the
- * ability. `share` is how much of the result is theirs. Whether the potential was raised.
+ * half and hardly at all near the top; only while they have a raise left. `share` is how much of the result is theirs. Whether the potential was raised.
  */
 export function raisePotential(w: World, personId: Id, ability: Ability, share = 1): boolean {
-  const { raise, most, restYears } = w.pack.params.abilities.success;
+  const { raise } = w.pack.params.abilities.success;
   const one = growing(w, personId);
   if (one === null) return false;
   const { person, abilities } = one;
-  const { n, day } = person.raises ?? { n: 0, day: null };
-  if (n >= most || (day !== null && yearsBetween(day, w.day) < restYears)) return false;
+  if (!hasRaiseLeft(w, person, w.day)) return false;
   const index = ABILITIES.length + ABILITIES.indexOf(ability);
   const max = abilities[index]!;
   const raised = inTenThousandths(max + share * raise * Math.min(1, (1 - max) / 0.5));
   if (raised <= max) return false;
   abilities[index] = raised;
-  setExtra(person, 'raises', { n: n + 1, day: w.day });
+  setExtra(person, 'raises', { n: (person.raises?.n ?? 0) + 1, day: w.day });
   return true;
 }
 

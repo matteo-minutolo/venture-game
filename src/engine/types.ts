@@ -1073,8 +1073,8 @@ export type FoundingCommand =
 
 /** What the player does to learn (answered by study.ts). */
 export type StudyCommand =
-  /** On the terms they were shown: `termsChanged` if it costs something else by now. One of `ability` and `sectorId` is null, as in `Study`. */
-  | { c: 'startCourse'; courseId: string; ability: Ability | null; sectorId: string | null; cost: Cents }
+  /** On the terms they were shown (`cost`, `part` and `raises` of the offer): `termsChanged` if they are others by now. One of `ability` and `sectorId` is null, as in `Study`. */
+  | { c: 'startCourse'; courseId: string; ability: Ability | null; sectorId: string | null; cost: Cents; part: number; raises: boolean }
   /** They lose what it cost, and learn nothing. */
   | { c: 'leaveCourse' };
 

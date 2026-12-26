@@ -8,6 +8,6 @@ export function moves(w: World, run: (cmd: Command) => void, u: (...key: number[
   const offers = courseOffers(w, w.playerId!);
   const offer = offers[Math.floor(u(833) * offers.length)];
   if (offer === undefined) return;
-  const { courseId, ability, sectorId, cost } = offer;
-  run({ c: 'startCourse', courseId, ability, sectorId, cost: u(834) < 0.1 ? cost + 1 : cost });
+  const { courseId, ability, sectorId, cost, part, raises } = offer;
+  run({ c: 'startCourse', courseId, ability, sectorId, cost: u(834) < 0.1 ? cost + 1 : cost, part, raises });
 }

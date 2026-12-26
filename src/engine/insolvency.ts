@@ -9,6 +9,7 @@ import { tradableToday, tradeListed } from './listed';
 import { addNews } from './news';
 import { cancelBid, cancelListing, cancelOffer, cancelSubscription, sharesForSale } from './pending';
 import { maySellTo, playerOf, playerShortfall, sellPrivate } from './playerBooks';
+import { closeStudyOf } from './study';
 import { PUBLIC } from './types';
 import type { Cents, Company, Id, PlayerState, World } from './types';
 import { companyOf } from './util';
@@ -144,6 +145,7 @@ function endGame(w: World, state: PlayerState): void {
   state.gameOver = true;
   for (const listing of Object.values(state.listings)) cancelListing(w, listing, 'outOfCash');
   for (const bid of Object.values(state.bids)) cancelBid(w, bid, 'outOfCash');
+  closeStudyOf(w, w.playerId!);
 }
 
 /**

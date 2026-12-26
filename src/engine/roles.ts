@@ -7,7 +7,7 @@
 import { learn, startCareer } from './abilities';
 import { dayFromIso, ymd } from './calendar';
 import { meet, meetThoseOf, noteCareer } from './careers';
-import { studyAttention } from './study';
+import { studyAttention, studyDays } from './study';
 import { ABILITIES } from './types';
 import type { Ability, Company, Day, ExecArea, Id, Role, RoleKind, Seat, Stage, World } from './types';
 
@@ -198,6 +198,16 @@ function taughtBy(lessons: readonly Lesson[], w: World, ability: Ability, from: 
   return sum / (yearStart(from + 366) - from);
 }
 
+/** What their posts have been worth to them on average since `from`, with those they hold today: less on the days they followed a course. */
+function focusSince(w: World, personId: Id, from: Day): number {
+  const spans = studyDays(w, personId, from);
+  if (spans.length === 0) return focusOf(w, personId);
+  const others = attentionOf(w, personId) - studyAttention(w, personId);
+  const { attentionLimit } = w.pack.params.team;
+  const lost = spans.reduce((sum, { days, attention }) => sum + days * (Math.min(1, attentionLimit / others) - Math.min(1, attentionLimit / (others + attention))), 0);
+  return Math.min(1, attentionLimit / others) - lost / (w.day - from);
+}
+
 /**
  * What the posts that end, all of the same person, have taught them since `from`: what all
  * their posts have together, less what those they keep have, which is counted when they end or
@@ -208,7 +218,7 @@ function creditFrom(w: World, personId: Id, ending: readonly Role[], from: Day):
   const all = rolesOf(w, personId);
   const before = all.flatMap((role) => lessonsOf(w, role));
   const after = all.filter((role) => !ending.includes(role)).flatMap((role) => lessonsOf(w, role));
-  const focus = focusOf(w, personId);
+  const focus = focusSince(w, personId, from);
   for (const ability of ABILITIES) {
     const part = taughtBy(before, w, ability, from) - taughtBy(after, w, ability, from);
     if (part > 0) learn(w, personId, ability, focus * part);

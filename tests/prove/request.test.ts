@@ -40,4 +40,7 @@ it('hands out every game once, for every variant, and never to more machines tha
   expect(shares.flat()).toHaveLength(tasks.length);
   expect(machinesFor(read(screen(1)), tasksOf(read(screen(1)), [['flipper']]))).toBe(1);
   expect(machinesFor(read({ soak: { firstSeed: 1 } }), [])).toBe(MOST_MACHINES);
+  // A file with many more games than the others takes as many by itself.
+  expect(machinesFor(read({ soak: { firstSeed: 1, files: ['traits'] } }), [])).toBe(MOST_MACHINES);
+  expect(machinesFor(read({ soak: { firstSeed: 1, files: ['market'] } }), [])).toBe(2);
 });

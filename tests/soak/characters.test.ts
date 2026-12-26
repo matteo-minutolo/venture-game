@@ -6,31 +6,17 @@
 import { describe, expect, it } from 'vitest';
 import { ABILITIES } from '../../src/engine';
 import {
-  anyCharacter, atPoints, bestFor, contactUser, courseFarmer, EASY_TO_FOLLOW, greedyBoard, inWords, leaver, ORDINARY_POINTS, pairs, PLAIN, playedBy, quietly, traitReader,
+  anyCharacter, atPoints, bestFor, contactUser, courseFarmer, EASY_TO_FOLLOW, greedyBoard, inWords, leaver, ORDINARY_POINTS, PLAIN, playedBy, quietly, traitReader,
   TRIED, worker,
 } from './characters';
 import type { Aim } from './characters';
 import { founder } from './founders';
 import type { FounderRule } from './founders';
-import { famous, playFounders, timesDone, triedIn } from './foundlife';
+import { against, famous, has, middleWorld, playFounders, timesDone, triedIn } from './foundlife';
 import type { FounderGame } from './foundlife';
 import { careful, median, soakSeeds } from './players';
 
 const LONG = 3_000_000;
-const EUROS = 100;
-
-/** What they have for sure at the end of that year: money, shares of others, and those of their companies that have grown. */
-const has = (year: number) => ({ years }: FounderGame) => years[year - 1]!.inHand + years[year - 1]!.grown;
-const middleOf = (games: readonly FounderGame[], of: (g: FounderGame) => number) => (games.length === 0 ? NaN : median(games.map(of)));
-
-/** What the first have, against the second, in the middle world after that year. Told with the shares of ideas beside. */
-function against(name: string, some: readonly FounderGame[], others: readonly FounderGame[], year: number): number {
-  const ratio = middleOf(some, has(year)) / middleOf(others, has(year));
-  const paper = (games: readonly FounderGame[]) => middleOf(games, ({ years }) => years[year - 1]!.onPaper) / EUROS / 1_000;
-  console.log(`${name}, after ${year} years: ${ratio.toFixed(2)} times the others (thousands of euros ${(middleOf(some, has(year)) / EUROS / 1_000).toFixed(0)} against`
-    + ` ${(middleOf(others, has(year)) / EUROS / 1_000).toFixed(0)}; on paper besides ${paper(some).toFixed(0)} against ${paper(others).toFixed(0)})`);
-  return ratio;
-}
 
 /** How many stars more the first can do than the second, in the same world, in each ability: the middle of the worlds. */
 function starsMore(name: string, some: readonly FounderGame[], others: readonly FounderGame[], year: number): number[] {
@@ -78,7 +64,7 @@ describe('the best of many characters', () => {
       playFounders(name, quietly(() => careful()), soakSeeds(SEEDS), { years: 10, ...playedBy({ ...PLAIN, family }) })));
     if (nobody!.length === 0) return;
     // Of all that went through their hands: the start, and what they were paid.
-    const made = (games: readonly FounderGame[]) => middleOf(games, (g) => has(10)(g) / (g.start + g.paid));
+    const made = (games: readonly FounderGame[]) => middleWorld(games, (g) => has(10)(g) / (g.start + g.paid));
     const ratio = made(heir!) / made(nobody!);
     console.log(`famous heir ${made(heir!).toFixed(2)} for each euro they had, nobody ${made(nobody!).toFixed(2)}: ${ratio.toFixed(2)}`);
     expect(ratio).toBeLessThanOrEqual(1.25);
@@ -129,18 +115,6 @@ it.each([['of the friends of the family', false], ['picked by size', true]])('wh
   const games = playFounders(`contact user, companies ${how}`, contactUser({ asStrangers }), soakSeeds(12), { start: 'large', ...playedBy({ ...PLAIN, family: 'famous' }) });
   if (games.length > 0) for (const year of [2, 5]) expect(Math.max(...games.map(({ years, start }) => years[year - 1]!.inHand / start))).toBeLessThanOrEqual(1);
   expectTried(games, { 'companies bought into': 4, 'companies sold out of': 3 });
-}, LONG);
-
-/** Every trait on its own, on the plain character, against the same with none. */
-it.each(pairs().map(([one, other]) => ({ one, other })))('$one and $other are each worth about as much as neither', ({ one, other }) => {
-  const none = plain();
-  for (const id of [one, other]) {
-    const games = playFounders(`trait ${id}`, worker, soakSeeds(SEEDS), { years: 10, ...playedBy({ ...PLAIN, traits: [id] }) });
-    if (games.length === 0) continue;
-    const ratio = against(`trait ${id}`, games, none, 10);
-    expect(ratio).toBeLessThanOrEqual(1.15);
-    expect(ratio).toBeGreaterThanOrEqual(0.85);
-  }
 }, LONG);
 
 it('characters are drawn the same each time, and any may be played', () => {

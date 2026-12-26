@@ -351,3 +351,18 @@ export function tellOfHonest(name: string, games: readonly FounderGame[]): void 
 /** In how many of those games it has been done at least so many times, and how often in all. */
 export const triedIn = (games: readonly FounderGame[], what: string, times = 1) => games.filter(({ did }) => (did[what] ?? 0) >= times).length;
 export const timesDone = (games: readonly FounderGame[], what: string) => games.reduce((sum, { did }) => sum + (did[what] ?? 0), 0);
+
+const EUROS = 100;
+
+/** What they have for sure at the end of that year: money, shares of others, and those of their companies that have grown. */
+export const has = (year: number) => ({ years }: FounderGame) => years[year - 1]!.inHand + years[year - 1]!.grown;
+export const middleWorld = (games: readonly FounderGame[], of: (g: FounderGame) => number) => (games.length === 0 ? NaN : median(games.map(of)));
+
+/** What the first have, against the second, in the middle world after that year. Told with the shares of ideas beside. */
+export function against(name: string, some: readonly FounderGame[], others: readonly FounderGame[], year: number): number {
+  const ratio = middleWorld(some, has(year)) / middleWorld(others, has(year));
+  const paper = (games: readonly FounderGame[]) => middleWorld(games, ({ years }) => years[year - 1]!.onPaper) / EUROS / 1_000;
+  console.log(`${name}, after ${year} years: ${ratio.toFixed(2)} times the others (thousands of euros ${(middleWorld(some, has(year)) / EUROS / 1_000).toFixed(0)} against`
+    + ` ${(middleWorld(others, has(year)) / EUROS / 1_000).toFixed(0)}; on paper besides ${paper(some).toFixed(0)} against ${paper(others).toFixed(0)})`);
+  return ratio;
+}

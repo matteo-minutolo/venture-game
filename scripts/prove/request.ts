@@ -96,11 +96,15 @@ export function tasksOf({ variants, screens, worlds }: Request, plays: readonly 
 export const MOST_MACHINES = 14;
 /** Seconds of one core: the whole suite as measured on a machine of four, and a year of a game or of a world. */
 const SOAK_SECONDS = 14_400, SOAK_FILES = 15, YEAR_SECONDS = 4;
+/** Files with many more games than the others, counted apart: seconds of one core each. */
+const LARGE_FILES: Record<string, number> = { characters: 18_000, traits: 40_000 };
 /** What is worth starting another machine for: two minutes of its four cores. */
 const SHARE_SECONDS = 480;
 
 export function machinesFor({ soak, screens, worlds }: Request, tasks: readonly Task[]): number {
-  const inSoak = soak === undefined ? 0 : (SOAK_SECONDS * (soak.files?.length ?? SOAK_FILES)) / SOAK_FILES;
+  const large = Object.keys(LARGE_FILES).filter((file) => soak !== undefined && (soak.files?.includes(file) ?? true));
+  const others = soak === undefined ? 0 : soak.files === undefined ? SOAK_FILES : soak.files.length - large.length;
+  const inSoak = (SOAK_SECONDS * others) / SOAK_FILES + large.reduce((sum, file) => sum + LARGE_FILES[file]!, 0);
   const inTasks = tasks.reduce((sum, t) => sum + YEAR_SECONDS * (t.kind === 'world' ? worlds!.years : screens[t.screen]!.years), 0);
   return Math.min(MOST_MACHINES, Math.max(1, Math.ceil((inSoak + inTasks) / SHARE_SECONDS)));
 }

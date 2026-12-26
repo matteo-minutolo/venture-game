@@ -17,6 +17,9 @@ for (const size of [{ width: 1280, height: 720 }, { width: 1920, height: 1080 }]
     await expect(page.getByRole('navigation').getByRole('link', { name: /^Partite/ })).toBeInViewport({ ratio: 1 });
     await go(page, /^Famiglia/);
     await expect(page.getByTestId('family-asks').getByRole('listitem')).toHaveCount(3);
+    // The day on which somebody was born stands over the rest until it is put away.
+    await expect(page.getByTestId('great-day').getByRole('heading')).toHaveText('È nata Zoe, tua figlia.');
+    await page.getByTestId('great-day').getByRole('button', { name: 'Chiudi' }).click();
     // Everybody at home is seen at once, with their face.
     await expect(page.locator('.family-frame .face:not(.waiting)')).toHaveCount(5, { timeout: 60_000 });
     await expect(tab(page, /^Zoe/)).toBeInViewport({ ratio: 1 });

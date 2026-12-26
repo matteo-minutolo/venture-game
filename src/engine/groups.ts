@@ -365,6 +365,11 @@ function live(w: World, c: HoldingCompany, headId: Id): void {
       return;
     }
     if (u(FOR.gift) < groups.gift && giveBranch(w, headId, c, u(FOR.which))) return;
+  } else if ((c.shares[headId] ?? 0) > 0 && levelsUnder(w, c.id) < MOST_LEVELS && roomIn(w) > 0 && u(FOR.split) < groups.split) {
+    // Of one that they have with others somebody puts their own part under a holding of their family.
+    const capital = putIn(w, headId, 1);
+    if (capital !== null) foundOver(w, headId, nameFor(w, headId), capital, [c.id]);
+    return;
   }
   // The market has room for few of them: each that is there makes the next less likely.
   const appetite = () => groups.list / (1 + holdingsById(w).filter(({ listed }) => listed).length) ** 2;

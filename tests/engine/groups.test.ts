@@ -313,6 +313,27 @@ describe('in the years after', () => {
     }
   }, 60_000);
 
+  it('of one that they have with others somebody may put their part under a holding of their family', () => {
+    const { w, owner, others: [other], works: [work] } = estate(['software'], { pact: 1 }, 1);
+    const c = w.companies[work!]!;
+    transferShares(w, c.id, owner, PUBLIC, 2_600);
+    syncBoard(w, c);
+    transfer(w, WORLD, other!, 500_000_000_00, 'seed');
+    stepAll(w);
+    const [both] = w.holdingIds as [Id];
+    Object.assign(w.pack.params.holding.groups, { pact: 0, split: 1 });
+    for (let year = 0; year < 3; year++) {
+      stepAll(w);
+      w.day += 365;
+    }
+    const top = topHoldings(w).map(({ id }) => id);
+    expect(top).toHaveLength(1);
+    expect(levelsUnder(w, top[0]!)).toBe(3);
+    expect(Object.values(w.companies[both]!.shares)).toEqual([500_000, 500_000]);
+    expect([voiceOf(w, both), w.companies[both]!.shares[other!]]).toEqual([owner, 500_000]);
+    sound(w);
+  });
+
   it('of two who agree one may end it too: they divide what it has', () => {
     const { w, owner, others: [other], works: [work] } = estate(['software'], { pact: 1 }, 1);
     const c = w.companies[work!]!;
@@ -418,7 +439,7 @@ describe('in the years after', () => {
     const all = w.holdingIds.map((id) => w.companies[id]!).filter(({ foundedDay }) => w.day - foundedDay > 400);
     expect(all.length).toBeGreaterThan(0);
     expect(all.every(({ history }) => history.length >= 12 && history.length <= 13)).toBe(true);
-    expect(JSON.stringify(all).length / serialize(w).length).toBeLessThan(0.01);
+    expect(JSON.stringify(all).length / all.length).toBeLessThan(3_500);
     const [mine] = all;
     addPlayer(w, PLAYER);
     issueShares(w, mine!.id, w.playerId!, 1);

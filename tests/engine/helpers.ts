@@ -560,7 +560,7 @@ export function mkHolding(
  * few shares, and one that is listed; and the others in twos and threes of owners of the world.
  */
 export function addGroups(w: World): { line: Id[]; halved: Id; small: Id; listed: Id; all: Id[] } {
-  const me = w.playerId!;
+  const me = w.playerId!, own = w.holdingIds.length;
   const isFree = (c: Company) => w.player!.founded?.[c.id] === undefined && c.stage !== 'idea' && c.pendingMotionIds.length === 0;
   const free = w.companyIds.filter((id) => isFree(w.companies[id]!));
   const owners = free.map((id) => w.companies[id]!.ceoId).filter((id) => id !== me);
@@ -581,14 +581,15 @@ export function addGroups(w: World): { line: Id[]; halved: Id; small: Id; listed
   Object.assign(listed, { listed: true, price: 20_00 });
   listed.holding.listedOn = w.day;
   let lowest: Id | null = null;
-  while (w.holdingIds.length < 20) {
+  // Besides those that the world has made by itself.
+  while (w.holdingIds.length < own + 20) {
     const [a, b] = [owners[next % owners.length]!, owners[(next + 1) % owners.length]!];
     const holders: [Id, number][] = a === b ? [[a, 1_000]] : [[a, 700], [b, 300]];
     // Every third one is above the one before.
-    const top: [Id, number][] = lowest !== null && w.holdingIds.length % 3 === 0 ? [[lowest, 0.6]] : [];
+    const top: [Id, number][] = lowest !== null && (w.holdingIds.length - own) % 3 === 0 ? [[lowest, 0.6]] : [];
     lowest = mkHolding(w, { ceoId: a, holders, owns: [...top, ...under(1, 0.5)], cash: 80_000_00 }).id;
   }
-  return { line, halved: halved.id, small: small.id, listed: listed.id, all: [...w.holdingIds] };
+  return { line, halved: halved.id, small: small.id, listed: listed.id, all: w.holdingIds.slice(own) };
 }
 
 /** The holders of the company have said yes to the motion, however each of them would have voted: it is no more among those that wait, and is to be carried out. */

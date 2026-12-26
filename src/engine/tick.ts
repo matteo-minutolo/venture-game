@@ -38,7 +38,7 @@ import { stepGroupsYear } from './groups';
 import { stepHoldingsMonth } from './holdingMonth';
 import { isHolding } from './holdings';
 import { stepHoldingPricesDay, stepHoldingsQuarter, stepPartnersDay } from './partners';
-import { settleReshape } from './reshape';
+import { closingWaits, settleReshape } from './reshape';
 import { stepTies } from './gestures';
 import { closeJobsOf, handOver, stepJobsDay, stepJobsMonth, succession } from './jobs';
 import { stepDiscovery } from './discovery';
@@ -123,7 +123,11 @@ function applyMotion(w: World, m: Motion, later: Motion[]): boolean {
         if (comes) noteChange(w, m, company, named, 'comes');
       }
       break;
-    case 'liquidation':
+    case 'liquidation': {
+      // The shares that a holding has change hands: not on a day on which who asks for it may not trade them.
+      const waits = isHolding(company) ? closingWaits(w, m) : null;
+      if (waits === 'waits') hold(w, company, m);
+      if (waits !== null) break;
       // The till they agreed to share is not to be filled by others in the meantime.
       if (isRoundOpen(w, company.id)) {
         voidMotion(w, m, 'raising');
@@ -140,6 +144,7 @@ function applyMotion(w: World, m: Motion, later: Motion[]): boolean {
       }
       endCompany(w, company.id, 'liquidated');
       return true;
+    }
     case 'seekSale':
       company.seekingSaleUntil = w.day + SEEKING_SALE_DAYS;
       break;
@@ -181,7 +186,7 @@ function applyMotion(w: World, m: Motion, later: Motion[]): boolean {
       break;
     case 'related':
     case 'reshape':
-      settleReshape(w, m);
+      if (settleReshape(w, m)) hold(w, company, m);
       // It may have ended with the change.
       return w.companies[m.companyId] === undefined;
     case 'revokeIndependent':
@@ -199,7 +204,8 @@ function applyMotion(w: World, m: Motion, later: Motion[]): boolean {
  * director while the board is voting on an item: who counts the heads does not change
  * during a vote, whoever asks (as for seats that follow shares). The motion goes back
  * among those awaiting an outcome, passed and not yet carried out, and comes up again
- * each day until the board has stopped voting.
+ * each day until the board has stopped voting. The same for a deal of a holding that waits
+ * for the day on which its shares may be traded (`Motion.waitsSince`).
  */
 function hold(w: World, company: Company, m: Motion): void {
   awaitAgain(w, m);
@@ -286,11 +292,13 @@ function reportMotion(w: World, m: Motion): News | null {
  * been: a vote that passed and then came to nothing (the person it named had gone, the
  * company was sold the same day) is told as it ended, not as it was counted; and a
  * decision that waits for the board to stop voting is not told yet, but the day it is
- * carried out.
+ * carried out. Of a deal that waits for the day on which its shares may be traded it is told
+ * once that it does; and then only if it comes to nothing, for what is done is told as such.
  */
 function amendReports(w: World, told: [Motion, News][]): void {
   for (const [m, entry] of told) {
-    if (m.reported) entry.data.outcome = m.status;
+    if (m.waitsSince === w.day && !m.reported) entry.data.outcome = 'waits';
+    else if (m.reported && (m.waitsSince === undefined || m.status === 'void')) entry.data.outcome = m.status;
     else {
       w.news.splice(w.news.lastIndexOf(entry), 1);
       w.playerNewsCount -= 1;

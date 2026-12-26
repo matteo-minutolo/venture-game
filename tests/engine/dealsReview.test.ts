@@ -1,25 +1,28 @@
 /** What a reviewer has done with holdings to get what was not theirs, and may not be done any more: the bans on trading, debts, the price of new shares, what a vote gives. */
 import { describe, expect, it } from 'vitest';
+import { note } from '../../src/engine/bonds';
 import { syncBoards } from '../../src/engine/board';
-import { quarterStart } from '../../src/engine/calendar';
+import { isoFromDay, nextQuarterStart, quarterStart } from '../../src/engine/calendar';
 import { issueShares } from '../../src/engine/captable';
 import { publicWorth } from '../../src/engine/fairPrice';
-import { pendingMotions } from '../../src/engine/governance';
+import { aiVote, openMotion, pendingMotions, refreshAttention } from '../../src/engine/governance';
 import { previewOf } from '../../src/engine/groupPreview';
 import { throughValue } from '../../src/engine/holdings';
 import { mayTrade } from '../../src/engine/inside';
 import { checkInvariants } from '../../src/engine/invariants';
 import { throughEstimate } from '../../src/engine/knowledge';
 import { balance, totalCash, transfer } from '../../src/engine/ledger';
-import { seesNoLoss, stepHoldingsQuarter } from '../../src/engine/partners';
+import { stepHoldingsQuarter } from '../../src/engine/partners';
 import { applyCommand } from '../../src/engine/player';
 import { settleReshape, termsOf } from '../../src/engine/reshape';
 import { openRound } from '../../src/engine/rounds';
-import { problemsInSave } from '../../src/engine/save';
+import { deserialize, problemsInSave, serialize } from '../../src/engine/save';
+import { advanceDay } from '../../src/engine/tick';
 import { PUBLIC, WORLD } from '../../src/engine/types';
-import type { Command, CommandResult, Id, Reshape, World } from '../../src/engine/types';
+import type { Command, CommandResult, Id, Motion, World } from '../../src/engine/types';
 import { marketValue } from '../../src/engine/valuation';
-import { mkCompany, mkEarning, mkHolding, mkPerson, passed, withPlayer } from './helpers';
+import { motionView } from '../../src/engine/views/motions';
+import { mkCompany, mkEarning, mkHolding, mkPerson, passed, smallWorld, withPlayer } from './helpers';
 
 const OK: CommandResult = { ok: true };
 const refused = (error: string) => ({ ok: false, error });
@@ -121,7 +124,7 @@ describe('what may not be traded is not brought in nor taken out (I1)', () => {
     expect(applyCommand(s.w, roads(s)[road]!)).toEqual(OK);
   });
 
-  it('two holdings are not joined then either, and a vote that ends in those days does nothing', () => {
+  it('two holdings are not joined then either; and a vote that ends in those days waits, with nothing done', () => {
     const s = leads();
     const { w, me, h, c } = s;
     const into = mkHolding(w, { ceoId: me, holders: [[me, 600], [mkPerson(w).id, 100]], cash: 1_000_000_00 }).id;
@@ -133,7 +136,7 @@ describe('what may not be traded is not brought in nor taken out (I1)', () => {
     const before = [all(w, me, c), all(w, h, c)];
     const m = passed(w, change(w, h));
     settleReshape(w, m);
-    expect([m.status, all(w, me, c), all(w, h, c)]).toEqual(['void', ...before]);
+    expect([m.status, m.waitsSince, all(w, me, c), all(w, h, c)]).toEqual(['passed', w.day, ...before]);
   });
 
   it('within what is all theirs nobody is on the other side', () => {
@@ -156,6 +159,177 @@ describe('what may not be traded is not brought in nor taken out (I1)', () => {
     expect(applyCommand(w, bring())).toEqual(refused('insiderPeriod'));
     open(w);
     expect(applyCommand(w, bring())).toEqual(OK);
+  });
+});
+
+describe('a vote that passes while the shares may not be traded waits for the first day on which they may (R214)', () => {
+  /** A deal of the player with their holding, where they lead the listed company it is about, voted on the twenty-fifth day of a quarter; and the day after the vote has passed. */
+  const voted = ({ from = 25, price = 10_00 } = {}) => {
+    const w = withPlayer('large', { world: smallWorld(4_711, 0.02) });
+    const me = w.playerId!;
+    transfer(w, WORLD, me, 100_000_000_00, 'seed');
+    w.pack.params.lifestyles = [0, 0, 0];
+    const c = mkCompany(w, { stage: 'mature', listed: true, price, ceoId: me, revenueM: 0, foundedDay: w.day - 5_000 });
+    transfer(w, WORLD, c.id, price * 1_100_000, 'seed');
+    issueShares(w, c.id, PUBLIC, 1_000_000);
+    issueShares(w, c.id, me, 100_000);
+    const partner = mkPerson(w).id;
+    const h = mkHolding(w, { ceoId: me, holders: [[me, 700_000], [partner, 300_000]], cash: 1_000_000_00 }).id;
+    w.day = quarterStart(w.day) + from;
+    syncBoards(w);
+    expect(applyCommand(w, { c: 'contribute', holdingId: h, companyId: c.id, shares: 10_000, newShares: termsOf(w, h, c.id, 10_000) })).toEqual(OK);
+    const m = change(w, h);
+    return { w, me, c, h, m };
+  };
+  /** Passes it on that day of the quarter, by the road of every day. */
+  const passOn = (w: World, m: Motion, day: number) => {
+    w.day = quarterStart(w.day) + day - 1;
+    for (const id of [w.playerId!, ...Object.keys(w.companies[m.companyId]!.shares).map(Number)]) m.votes[id] = 'yes';
+    Object.assign(m, { status: 'passed', result: { day: w.day, yes: 1_000_000, no: 0, outstanding: 1_000_000, playerShares: 700_000 } });
+    refreshAttention(w);
+    advanceDay(w);
+  };
+
+  it('is carried out by itself on that day, on the terms voted, also if the game is saved and opened in between', () => {
+    for (const reopened of [false, true]) {
+      const s = voted();
+      let { w } = s;
+      const { me, h } = s, c = s.c.id, id = s.m.id;
+      passOn(w, s.m, 40);
+      const had = all(w, me, c), agreed = s.m.payload.newShares!;
+      expect([w.motions[id]!.status, w.motions[id]!.reported, w.companies[h]!.pendingMotionIds]).toEqual(['passed', false, [id]]);
+      const next = nextQuarterStart(w.day);
+      while (w.day < next - 1) {
+        // The market is still: the price of the day of the vote is that of the deal.
+        w.companies[c]!.price = 10_00;
+        advanceDay(w);
+        expect(all(w, me, c)).toBe(had);
+        if (reopened && w.day === next - 20) w = deserialize(serialize(w));
+      }
+      w.companies[c]!.price = 10_00;
+      advanceDay(w);
+      // The day the accounts are read: the first of the quarter.
+      expect([w.day, w.motions[id]!.status, w.motions[id]!.reported]).toEqual([next, 'passed', true]);
+      expect(all(w, me, c)).toBe(had - 10_000);
+      expect(all(w, me, h)).toBeLessThanOrEqual(700_000 + agreed);
+      expect(all(w, me, h)).toBeGreaterThan(700_000 + 0.96 * agreed);
+      sound(w);
+    }
+  });
+
+  it('nothing else is asked of the holding meanwhile', () => {
+    const { w, h, m, c } = voted();
+    passOn(w, m, 40);
+    expect(applyCommand(w, { c: 'dissolveHolding', holdingId: h })).toMatchObject({ ok: false });
+    expect(pendingMotions(w, h).map(({ id }) => id)).toEqual([m.id]);
+    void c;
+  });
+
+  it('lapses, and says why, if by then the price is another', () => {
+    const { w, me, c, m } = voted();
+    passOn(w, m, 40);
+    const had = all(w, me, c.id);
+    while (w.motions[m.id]!.status === 'passed' && w.day < nextQuarterStart(quarterStart(w.day)) + 1) {
+      c.price = 14_00;
+      advanceDay(w);
+    }
+    expect([m.status, m.voidWhy, all(w, me, c.id)]).toEqual(['void', 'priceChanged', had]);
+    expect(w.news.filter(({ kind, data }) => kind === 'motionResolved' && data.motionId === m.id).at(-1)!.data.outcome).toBe('void');
+    sound(w);
+  });
+
+  it('lapses after ninety days if they may not trade even then', () => {
+    const { w, me, c, m } = voted();
+    c.challenge = { sinceDay: w.day - 10, fallen: false } as never;
+    passOn(w, m, 40);
+    const [since, had] = [w.day, all(w, me, c.id)];
+    expect(m.waitsSince).toBe(since);
+    w.day = since + 89;
+    settleReshape(w, m);
+    expect(m.status).toBe('passed');
+    w.day = since + 90;
+    settleReshape(w, m);
+    expect([m.status, m.voidWhy, all(w, me, c.id)]).toEqual(['void', 'notInTime', had]);
+  });
+
+  it('is told once when it passes, as waiting, and not each day', () => {
+    const { w, m } = voted();
+    passOn(w, m, 40);
+    for (let i = 0; i < 10; i++) advanceDay(w);
+    const told = w.news.filter(({ kind, data }) => kind === 'motionResolved' && data.motionId === m.id);
+    expect(told.map(({ data }) => data.outcome)).toEqual(['waits']);
+    expect(checkInvariants(w)).toEqual([]);
+  });
+
+  it('the page says the day beforehand: while it is voted, once it waits, and before it is asked', () => {
+    const { w, me, h, c, m } = voted();
+    const view = () => motionView(w, me, m);
+    const [last, first] = [quarterStart(w.day) + 29, nextQuarterStart(w.day)].map(isoFromDay);
+    // The vote may last until the thirty-ninth day: after the thirtieth it would have to wait.
+    expect(view().dealDay).toEqual({ fromIso: first, fromIs: 'earliest', lastIso: last, untilIso: null });
+    passOn(w, m, 40);
+    expect(view()).toMatchObject({ status: 'passed', dealDay: { fromIso: first, fromIs: 'earliest', lastIso: null, untilIso: isoFromDay(w.day + 90) } });
+    const other = mkHolding(w, { ceoId: me, holders: [[me, 700], [mkPerson(w).id, 300]], cash: 1_000_00 }).id;
+    const seen = previewOf(w, me, { c: 'contribute', holdingId: other, companyId: c.id, shares: 10, newShares: 0 });
+    expect([seen.block, seen.dealDay]).toEqual(['insiderPeriod', { day: nextQuarterStart(w.day), dayIs: 'earliest', lastDay: null }]);
+    void h;
+  });
+
+  it('so does the vote that closes a holding which has such shares: they are handed to its holders only when they may be traded (R216)', () => {
+    const { w, me, c, h } = voted();
+    for (const id of pendingMotions(w, h).map((one) => one.id)) {
+      w.motions[id]!.status = 'rejected';
+      w.motions[id]!.reported = true;
+    }
+    w.companies[h]!.pendingMotionIds = [];
+    issueShares(w, c.id, h, 10_000);
+    syncBoards(w);
+    refreshAttention(w);
+    expect(applyCommand(w, { c: 'proposeMotion', companyId: h, kind: 'liquidation' })).toEqual(OK);
+    const m = pendingMotions(w, h).find(({ kind }) => kind === 'liquidation')!;
+    const [last, first] = [quarterStart(w.day) + 29, nextQuarterStart(w.day)].map(isoFromDay);
+    expect(motionView(w, me, m).dealDay).toEqual({ fromIso: first, fromIs: 'earliest', lastIso: last, untilIso: null });
+    passOn(w, m, 40);
+    expect([m.status, m.reported, m.waitsSince, w.companies[h] !== undefined]).toEqual(['passed', false, w.day, true]);
+    const next = nextQuarterStart(w.day), had = all(w, me, c.id);
+    while (w.day < next - 1) advanceDay(w);
+    expect([w.companies[h] !== undefined, all(w, me, c.id)]).toEqual([true, had]);
+    advanceDay(w);
+    expect([w.companies[h], all(w, me, c.id)]).toEqual([undefined, had + 7_000]);
+    sound(w);
+  });
+
+  it('one that has none of them, or is all theirs, is closed the same day', () => {
+    for (const others of [0, 300_000]) {
+      const { w, me } = start();
+      const c = mkCompany(w, { stage: 'mature', listed: true, price: 10_00, ceoId: others === 0 ? me : mkPerson(w).id, foundedDay: w.day - 5_000 });
+      issueShares(w, c.id, PUBLIC, 1_000_000);
+      const h = mkHolding(w, { ceoId: me, holders: [[me, 700_000], ...(others > 0 ? [[mkPerson(w).id, others] as [Id, number]] : [])], cash: 1_000_00 }).id;
+      issueShares(w, c.id, h, 1_000);
+      w.day = quarterStart(w.day) + 60;
+      syncBoards(w);
+      const m = openMotion(w, h, 'liquidation', me);
+      passOn(w, m, 61);
+      expect(w.companies[h], `${others}`).toBeUndefined();
+    }
+  });
+
+  it('a deal through the holding on the market waits too', () => {
+    const { w, me } = start();
+    w.pack.params.listedDailyVolumeCap = 1;
+    const c = mkCompany(w, { stage: 'mature', listed: true, price: 10_00, ceoId: me, foundedDay: w.day - 5_000 });
+    issueShares(w, c.id, PUBLIC, 1_000_000);
+    const h = mkHolding(w, { ceoId: me, holders: [[me, 700], [mkPerson(w).id, 300]], cash: 5_000_000_00 }).id;
+    w.day = quarterStart(w.day) + 20;
+    syncBoards(w);
+    expect(applyCommand(w, { c: 'tradeListed', companyId: c.id, side: 'buy', shares: 200_000, via: h })).toEqual(OK);
+    const m = passed(w, pendingMotions(w, h).find(({ kind }) => kind === 'related')!);
+    w.day += 20;
+    settleReshape(w, m);
+    expect([m.status, m.waitsSince, all(w, h, c.id)]).toEqual(['passed', w.day, 0]);
+    w.day = nextQuarterStart(w.day);
+    settleReshape(w, m);
+    expect([m.status, all(w, h, c.id)]).toEqual(['passed', 200_000]);
   });
 });
 
@@ -284,25 +458,56 @@ describe('the smaller ones', () => {
       const h = mkHolding(w, { ceoId: me, holders: [[me, mine * 1_000], [partner, theirs * 1_000]], cash: 10_000_000_00 }).id;
       syncBoards(w);
       expect(applyCommand(w, { c: 'contribute', holdingId: h, companyId: c, shares: 1_000, newShares: termsOf(w, h, c, 1_000) })).toEqual(OK);
-      expect(seesNoLoss(w, w.companies[h]!, change(w, h).payload as unknown as Reshape, partner)).toBe(agrees);
+      expect(aiVote(w, change(w, h), partner)).toBe(agrees ? 'yes' : 'no');
     }
   });
 
-  it('nor to what by their own estimate would leave them much poorer, whatever everybody thinks', () => {
+  /** A holding with a partner who has a share of the company that the player would bring in, and so reads its accounts of today. */
+  const insider = () => {
     const { w, me } = start();
     const c = mkEarning(w, 1_000_000_00), partner = mkPerson(w).id;
     issueShares(w, c.id, me, 1_000);
-    // They have a share of it, and read its accounts of today.
     issueShares(w, c.id, partner, 1);
     const h = mkHolding(w, { ceoId: me, holders: [[me, 600_000], [partner, 400_000]], cash: 1_000_000_00 }).id;
     syncBoards(w);
-    const newShares = termsOf(w, h, c.id, 1_000);
-    const agrees = () => seesNoLoss(w, w.companies[h]!, { what: 0, companyId: c.id, otherId: h, shares: 1_000, newShares, fromId: me }, partner);
-    transfer(w, WORLD, c.id, 100_000_000_00, 'seed');
-    expect(agrees()).toBe(true);
-    transfer(w, c.id, WORLD, 100_000_000_00, 'costs');
-    c.debt = 1_000_000_000_00;
-    expect(agrees()).toBe(false);
+    /** Asks for it, and has the partner vote as they do the day after. */
+    const answer = (): 'yes' | 'no' => {
+      const m = openMotion(w, h, 'reshape', me, { what: 0, companyId: c.id, otherId: h, shares: 1_000, newShares: termsOf(w, h, c.id, 1_000), fromId: me });
+      const vote = aiVote(w, m, partner)!;
+      m.votes[partner] = vote;
+      Object.assign(m, { status: 'rejected', reported: true, result: { day: w.day, yes: 0, no: 0, outstanding: 1, playerShares: 0 } });
+      w.companies[h]!.pendingMotionIds = [];
+      refreshAttention(w);
+      return vote;
+    };
+    return { w, me, c, partner, h, answer };
+  };
+
+  it('they judge a change by what everybody can tell, and never by what they know: their answers give nothing away (R215)', () => {
+    // The same world but for what only who is inside can read: worth many times more, or nothing at all.
+    const answers = [0, 1, 2].map((n) => {
+      const { w, c, answer } = insider();
+      if (n === 1) transfer(w, WORLD, c.id, 100_000_000_00, 'seed');
+      if (n === 2) c.debt = 1_000_000_000_00;
+      return answer();
+    });
+    expect(answers).toEqual(['yes', 'yes', 'yes']);
+  });
+
+  it('but also by what they think of who asks; and what they have answered they answer all the quarter', () => {
+    const { w, me, partner, answer } = insider();
+    w.day = quarterStart(w.day) + 3;
+    expect(answer()).toBe('yes');
+    note(w, partner, me, 'event', undefined, { weight: -90, cardId: 'nuovaAmicizia' });
+    w.day += 20;
+    expect(answer()).toBe('yes');
+    w.day = nextQuarterStart(w.day);
+    expect(answer()).toBe('no');
+    for (let i = 0; i < 8; i++) note(w, partner, me, 'event', undefined, { weight: 80, cardId: 'nuovaAmicizia' });
+    w.day += 20;
+    expect(answer()).toBe('no');
+    w.day = nextQuarterStart(w.day);
+    expect(answer()).toBe('yes');
   });
 
   it('who is run by the game names a price only for what they know well; or else asks to dissolve, and nobody chooses the better side of it', () => {

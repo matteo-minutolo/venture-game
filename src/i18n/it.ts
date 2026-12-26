@@ -1636,6 +1636,8 @@ export const it = {
       raising: 'La votazione non conta più: l’azienda sta raccogliendo nuovo capitale, e finché non ha finito non si può chiudere.',
       cashChanged: 'La votazione non conta più: i soldi in cassa sono cambiati, e chi aveva detto sì oggi direbbe di no.',
       termsChanged: 'La votazione non conta più: prima dell’affare le condizioni sono cambiate, e chi aveva detto sì dovrebbe votare di nuovo.',
+      priceChanged: 'La votazione non conta più: il giorno dell’affare il prezzo si era allontanato di oltre il 3% da quello votato.',
+      notInTime: 'La votazione non conta più: per novanta giorni quelle azioni non si sono potute scambiare.',
       boardEmpty: 'La votazione non conta più: in consiglio non siede più nessuno.',
     },
     closedOn: 'Chiusa il {date}',

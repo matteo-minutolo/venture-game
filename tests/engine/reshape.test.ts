@@ -388,7 +388,7 @@ describe('consent is asked again on the day', () => {
       settleReshape(w, m);
       // What is worth less than they agreed to give for it may still be handed up: nobody is paid for that.
       if (way === 'handing it up' && what === 'is worth half') expect(m.status).toBe('passed');
-      else expect([m.status, m.voidWhy, tables() === before]).toEqual(['void', 'termsChanged', true]);
+      else expect([m.status, m.voidWhy, tables() === before]).toEqual(['void', what === 'is worth half' ? 'priceChanged' : 'termsChanged', true]);
       expect(totalCash(w)).toBe(0);
     });
   }

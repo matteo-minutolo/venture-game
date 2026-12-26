@@ -1,10 +1,12 @@
 /** What a change of a group would come to, worked out by the very functions that do it, on a copy: nothing moves in the world by asking. */
+import { dealDay } from './dealDay';
+import type { DealDay } from './dealDay';
 import { isWithWhoDecides } from './governance';
 import { balance } from './ledger';
-import { joinTerms } from './partners';
+import { changeOfJoin, joinTerms } from './partners';
 import { taxOn } from './playerBooks';
 import { publicWorth } from './fairPrice';
-import { changeAtOnce, changeTerms, holdingsAsked, topUpOf } from './reshape';
+import { barOfChange, changeAtOnce, changeOf, changeTerms, holdingsAsked, topUpOf } from './reshape';
 import type { Cents, Company, ErrorCode, Id, PartnerCommand, ReshapeCommand, World } from './types';
 import { mulDiv } from './util';
 
@@ -21,6 +23,8 @@ export interface ChangePreview {
   fees: Cents;
   /** What the player puts first in the holding right above, to close one below zero that they have through it: to be sent with the command. Null if they need not. It is part of `cash`. */
   topUp: { holdingId: Id; amount: Cents } | null;
+  /** From when it could be carried out, if not on every day until the vote is over; null if there is nothing to say. Also where `block` says that it may not be asked for today. */
+  dealDay: DealDay | null;
   /** Due now, from the player and from their holdings. */
   tax: Cents;
   /** What the player would owe if they sold today, for what everybody finds fair, the shares they come to have: it stays on them. */
@@ -57,7 +61,9 @@ const taxPaid = (w: World, ids: readonly Id[]): Cents => w.player!.taxPaidTotal 
 /** What that change would come to today, for the player, once whoever must agree has. */
 export function previewOf(w: World, playerId: Id, cmd: GroupChange): ChangePreview {
   const terms = cmd.c === 'askToJoin' ? joinTerms(w, playerId, cmd) : changeTerms(w, playerId, cmd);
-  if (terms.block !== null) return { block: terms.block, newShares: 0, cash: 0, fees: 0, topUp: null, tax: 0, taxPutOff: 0, asks: [], after: null };
+  const asked = cmd.c === 'askToJoin' ? changeOfJoin(cmd) : cmd.c === 'foundHolding' ? null : changeOf(playerId, cmd);
+  const day = asked === null ? null : dealDay(w, barOfChange(w, asked), w.day + w.pack.params.motionDays);
+  if (terms.block !== null) return { block: terms.block, newShares: 0, cash: 0, fees: 0, topUp: null, dealDay: day, tax: 0, taxPutOff: 0, asks: [], after: null };
   const { change, newShares, cash } = terms;
   const after = copyOf(w);
   changeAtOnce(after, playerId, cmd.c === 'foundHolding' ? cmd : change!, newShares, cash);
@@ -65,7 +71,7 @@ export function previewOf(w: World, playerId: Id, cmd: GroupChange): ChangePrevi
   const lasting = w.holdingIds.filter((id) => after.companies[id] !== undefined);
   const fees = cmd.c === 'foundHolding' ? w.pack.params.holding.foundingCost : 0, mine = after.player!.taxPaidTotal - w.player!.taxPaidTotal;
   return {
-    block: null, newShares, fees, after,
+    block: null, newShares, fees, after, dealDay: day,
     topUp: cmd.c === 'dissolveHolding' && cash > 0 ? topUpOf(w, playerId, w.companies[cmd.holdingId]!) : null,
     cash: balance(after, playerId) - balance(w, playerId) + fees + mine,
     tax: taxPaid(after, lasting) - taxPaid(w, lasting),

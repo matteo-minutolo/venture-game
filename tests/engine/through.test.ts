@@ -241,7 +241,7 @@ describe('a holding with others in it', () => {
       else transfer(w, h, WORLD, 9_000_000_00, 'costs');
       const before = balance(w, h);
       settleReshape(w, passed(w, motion!));
-      expect([motion!.status, motion!.voidWhy, w.companies[listed]!.shares[h] ?? 0, balance(w, h)]).toEqual(['void', 'termsChanged', 0, before]);
+      expect([motion!.status, motion!.voidWhy, w.companies[listed]!.shares[h] ?? 0, balance(w, h)]).toEqual(['void', spoil === 'price' ? 'priceChanged' : 'termsChanged', 0, before]);
       sound(w);
     }
   });

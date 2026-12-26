@@ -7,12 +7,13 @@ import { isTheirs } from './blocs';
 import { syncBoard } from './board';
 import { booksOf, onProceeds, onPurchase } from './books';
 import { transferShares } from './captable';
+import { isBarred } from './dealDay';
+import type { Bar } from './dealDay';
 import { FAIR_WITHIN, isEvenPrice, publicWorth } from './fairPrice';
 import { isDecidingExit, isSideOf, openMotion, pendingMotions } from './governance';
 import { isHoldingId } from './holdingIds';
 import { mayOwn } from './holdings';
 import { isByIdea } from './ideaWorth';
-import { mayTrade } from './inside';
 import { balance, transfer } from './ledger';
 import { addNews } from './news';
 import { cancelSubscriptionTo, listForSale, offerBuyPrivate, subscribeRound, tradeOnMarket } from './player';
@@ -167,17 +168,25 @@ function tradeOf(w: World, holder: Id, { companyId, fromId, shares, pricePerShar
   }
 }
 
-/** Carries out a deal to which the others in the holding have agreed, if it can still be done and the player still decides for it; whether it was. */
-export function settleThrough(w: World, m: Motion): boolean {
+/** Who may keep a deal of a holding from being carried out today by what they know: the player, of the company it is about. Of new shares the round has its own rule. */
+export const barOfDeal = (w: World, { companyId, how = -1 }: RelatedDeal): Bar | null =>
+  (w.playerId === null || THROUGH[how] === 'subscribeRound' ? null : { people: [w.playerId], companies: [companyId] });
+
+const errorOf = (result: CommandResult): ErrorCode | null => (result.ok ? null : result.error);
+
+/** Carries out a deal to which the others in the holding have agreed, if it can still be done and the player still decides for it; null if it was, or why not. */
+export function settleThrough(w: World, m: Motion): ErrorCode | null {
   const player = playerOf(w);
   const deal = m.payload as unknown as RelatedDeal;
-  if (player === null || player.state.gameOver || m.proposerId !== player.id) return false;
-  if (isWithin(w, player.id, deal.fromId, deal.toId)) return dealWithin(w, player.id, { ...deal, agreed: (deal.agreed ?? 0) | bitOf(deal, m.companyId) }).ok;
-  const other = deal.fromId === m.companyId ? deal.toId : deal.fromId;
+  if (player === null || player.state.gameOver || m.proposerId !== player.id) return 'notAllowed';
+  if (isWithin(w, player.id, deal.fromId, deal.toId)) return errorOf(dealWithin(w, player.id, { ...deal, agreed: (deal.agreed ?? 0) | bitOf(deal, m.companyId) }));
+  if (!isTheirs(w, player.id, m.companyId)) return 'notInCharge';
+  // First of all, for the price of a day on which it may not be done says nothing.
+  if (isBarred(w, barOfDeal(w, deal))) return 'insiderPeriod';
+  const other = deal.fromId === m.companyId ? deal.toId : deal.fromId, cmd = tradeOf(w, m.companyId, deal);
   // The price is judged by what everybody can tell today.
-  if (!isTheirs(w, player.id, m.companyId) || !isEvenWith(w, player.id, other, deal)) return false;
-  const cmd = tradeOf(w, m.companyId, deal);
-  return cmd !== null && perform(w, { id: player.id, state: player.state, holder: m.companyId }, cmd).ok;
+  if (cmd === null || !isEvenWith(w, player.id, other, deal)) return 'unfairPrice';
+  return errorOf(perform(w, { id: player.id, state: player.state, holder: m.companyId }, cmd));
 }
 
 /** Whether both sides of a deal are the player's: themself or a holding for which they decide. */
@@ -189,7 +198,7 @@ export function isWithin(w: World, playerId: Id, fromId: Id, toId: Id): boolean 
 const bitOf = ({ fromId }: RelatedDeal, holdingId: Id): number => (holdingId === fromId ? 1 : 2);
 
 /** Why the player may not have shares of a private company go from one of their hands to another for that price today; null if they may. */
-function withinBlock(w: World, playerId: Id, { companyId, fromId, toId, shares, pricePerShare }: RelatedDeal, asked: Id[]): ErrorCode | null {
+function withinBlock(w: World, { companyId, fromId, toId, shares, pricePerShare }: RelatedDeal): ErrorCode | null {
   if (!Number.isSafeInteger(shares) || shares < 1 || !Number.isSafeInteger(pricePerShare) || pricePerShare < 1 || !Number.isSafeInteger(shares * pricePerShare)) return 'invalidAmount';
   const c = w.companies[companyId];
   if (c === undefined) return 'notFound';
@@ -197,8 +206,6 @@ function withinBlock(w: World, playerId: Id, { companyId, fromId, toId, shares, 
   if (isRaising(w, companyId)) return 'raising';
   const block = mayOwn(w, toId, companyId) ?? (isByIdea(w, c) ? 'stillAnIdea' : null) ?? saleBlock(w, c, shares, fromId);
   if (block !== null) return block;
-  // Where others are in it, they would deal with them by what these do not know.
-  if (asked.length > 0 && !mayTrade(w, playerId, c).ok) return 'insiderPeriod';
   if (dealtLately(w, fromId, companyId, 'out') || dealtLately(w, toId, companyId, 'in')) return 'dealtLately';
   if (!isEvenPrice(w, c, pricePerShare)) return 'unfairPrice';
   const payer = w.companies[toId];
@@ -212,9 +219,11 @@ function withinBlock(w: World, playerId: Id, { companyId, fromId, toId, shares, 
 export function dealWithin(w: World, playerId: Id, deal: RelatedDeal): CommandResult {
   const { companyId, fromId, toId, shares, pricePerShare } = deal;
   const others = [fromId, toId].filter((id) => isHoldingId(id) && !isAllTheirs(w, playerId, id));
-  const block = withinBlock(w, playerId, deal, others);
-  if (block !== null) return refuse(block);
   const next = others.find((id) => ((deal.agreed ?? 0) & bitOf(deal, id)) === 0);
+  // Where others are in it, they would deal with them by what these do not know. Before the rest: a deal that has passed waits, whatever the price is meanwhile.
+  if (others.length > 0 && (deal.agreed === undefined || next === undefined) && isBarred(w, barOfDeal(w, deal))) return refuse('insiderPeriod');
+  const block = withinBlock(w, deal);
+  if (block !== null) return refuse(block);
   if (next !== undefined) {
     if (isAsking(w, next)) return refuse('alreadyOpen');
     openMotion(w, next, 'related', playerId, { ...deal });

@@ -7,6 +7,7 @@ import { rawFittizioIt } from '../../src/datapacks/fittizio-it';
 import { setChair, syncBoard } from '../../src/engine/board';
 import { dayFromIso } from '../../src/engine/calendar';
 import { issueShares } from '../../src/engine/captable';
+import { setExtra } from '../../src/engine/columns';
 import { loadDataPack } from '../../src/engine/datapack';
 import { openMotion } from '../../src/engine/governance';
 import { appointCeo } from '../../src/engine/team';
@@ -19,7 +20,7 @@ import { newWorkId } from '../../src/engine/workIds';
 import { createWorld } from '../../src/engine/worldgen';
 import { createSimHandler } from '../../src/worker/handler';
 import { FAMILIES, previewOf, problemsOf } from '../../src/worker/starts';
-import { addCharacter, addFounded, smallWorld, withPlayer } from '../engine/helpers';
+import { addCharacter, addFounded, asBeforeCharacters, smallWorld, withPlayer } from '../engine/helpers';
 import { CANDIDATES, CAREER } from './samples/career';
 import { COMPANY_BLOCKED, COMPANY_FROM_INSIDE } from './samples/company';
 import { COMPANY_FOUNDED, MARKS_WITH_LOGOS } from './samples/founded';
@@ -56,6 +57,9 @@ function differences(sample: unknown, answer: unknown, at = ''): string[] {
 function chairing() {
   const world = createWorld(loadDataPack(rawFittizioIt), { seed: 5, scale: 0.05 });
   const w = withPlayer('large', { world });
+  // Traits, their own and those they know of others, have samples of their own.
+  w.player!.knownTraits = {};
+  setExtra(w.persons[w.playerId!]!, 'traits', undefined);
   const player = w.playerId!;
   // By then the boards have closed the votes of January, and seats follow the shares again.
   while (w.day < dayFromIso('2027-03-10')) advanceDay(w);
@@ -230,8 +234,7 @@ describe('the samples of the interface are like the answers of the game', () => 
   });
 
   it('the choice that waits in an old game, and what a new character would be', () => {
-    const w = withPlayer('medium', { world: smallWorld(5, 0.05) });
-    w.pack.params.traits.reach = 'player';
+    const w = asBeforeCharacters(withPlayer('medium', { world: smallWorld(5, 0.05) }));
     const character = asking(w).ask<CharacterView>('character');
     expect(character.choose).not.toBeNull();
     expect(differences(CHARACTER_TO_CHOOSE, character)).toEqual([]);

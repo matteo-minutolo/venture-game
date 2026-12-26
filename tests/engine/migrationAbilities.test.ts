@@ -10,7 +10,7 @@ import { rawFittizioIt } from '../../src/datapacks/fittizio-it';
 import { abilityOf, originOf } from '../../src/engine/abilities';
 import { syncBoard } from '../../src/engine/board';
 import { holdersOf, transferShares } from '../../src/engine/captable';
-import { unpackColumns } from '../../src/engine/columns';
+import { setExtra, unpackColumns } from '../../src/engine/columns';
 import { loadDataPack } from '../../src/engine/datapack';
 import { checkInvariants } from '../../src/engine/invariants';
 import { totalCash } from '../../src/engine/ledger';
@@ -203,13 +203,14 @@ describe('refused, before a save and in one', () => {
 it('writes whatever a person has, and reads it back in the same order', () => {
   const w = createWorld(loadDataPack(rawFittizioIt), { seed: 715, scale: 0.02 });
   const id = addPlayer(w, PLAYER);
-  w.persons[id]!.raises = { n: 1, day: w.day };
+  setExtra(w.persons[id]!, 'raises', { n: 1, day: w.day });
   // The most and the least there can be, for who has nothing else to say.
   const idle = Object.values(w.persons).find((p) => p.abilities === undefined)!;
   idle.abilities = [0, 0.0001, 0.29, 0.57, 0.9999, 1, 1, 1, 1, 1];
+  const { traits, kin, origin } = w.persons[id]!;
   const { persons } = JSON.parse(serialize(w));
   expect(persons[idle.id].slice(12)).toEqual(['00000128k4ec7pr7ps7ps7ps7ps7ps']);
-  expect(persons[id].slice(13)).toEqual([{ schooling: w.persons[id]!.schooling, raises: { n: 1, day: w.day } }]);
+  expect(persons[id].slice(13)).toEqual([{ schooling: w.persons[id]!.schooling, raises: { n: 1, day: w.day }, traits, kin, origin }]);
   expect(JSON.stringify(deserialize(serialize(w)))).toBe(JSON.stringify(w));
   expect(JSON.stringify(deserialize(JSON.stringify(w)))).toBe(JSON.stringify(w));
 });

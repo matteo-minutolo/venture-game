@@ -88,21 +88,22 @@ export function addParents(w: World, player: Person): void {
 
 /**
  * People with a post in a listed or established company who have known the family for years: from the first day the player has met them and
- * knows a trait of each. A larger circle holds a smaller one, so that no family finds better people than another; never anybody with the name
- * of a real person, of whom nothing is invented. As many as there are, if there are fewer.
+ * knows a trait of each. A larger circle holds a smaller one, so that no family finds better people than another. As many as there are, if
+ * there are fewer. Never who leads or chairs a company or holds shares: those may bear the name of a real person (see `namePeople` in
+ * overlay.ts), of whom nothing is to be invented, and with those names or without the player must know the same people.
  */
 export function addContacts(w: World, playerId: Id, howMany: number): void {
-  const known = new Set<Id>();
+  const [working, atTheTop] = [new Set<Id>(), new Set<Id>()];
   for (const id of w.companyIds) {
     const c = w.companies[id]!;
+    atTheTop.add(c.ceoId);
+    if (c.board?.chairId != null) atTheTop.add(c.board.chairId);
     if (!isMajor(c)) continue;
-    known.add(c.ceoId);
-    for (const exec of Object.values(c.execs)) if (exec !== null) known.add(exec.personId);
-    for (const { personId } of c.board?.seats ?? []) known.add(personId);
+    for (const exec of Object.values(c.execs)) if (exec !== null) working.add(exec.personId);
+    for (const { personId } of c.board?.seats ?? []) working.add(personId);
   }
-  const real = new Set(w.identities?.personIds);
-  const contacts = [...known]
-    .filter((id) => id !== playerId && w.persons[id]?.deathDay === null && !real.has(id))
+  const contacts = [...working]
+    .filter((id) => id !== playerId && w.persons[id]?.deathDay === null && !atTheTop.has(id) && w.holdings[id] === undefined)
     .map((id) => ({ id, draw: hash01(w.seed, id, KIN_DRAW, CONTACT) }))
     .sort((a, b) => a.draw - b.draw || a.id - b.id)
     .slice(0, howMany);

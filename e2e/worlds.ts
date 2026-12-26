@@ -24,6 +24,8 @@ const PLAYER = { firstName: 'Anna', lastName: 'Bruni', sex: 'f', age: 35 } as co
 function firstDay(): { w: World; player: Id; privates: Company[] } {
   const w = createWorld(loadDataPack(rawFittizioIt), { seed: SEED });
   const player = addPlayer(w, { ...PLAYER, start: 'large' });
+  // The money of a famous family without its fame, which brings offers of posts from the first month.
+  w.persons[player]!.repIndustry = w.pack.params.fame.initial[0];
   const privates = w.companyIds.map((id) => w.companies[id]!).filter((c) => !c.listed);
   return { w, player, privates };
 }

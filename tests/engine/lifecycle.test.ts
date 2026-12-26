@@ -184,18 +184,20 @@ describe('stepFoundingMonth', () => {
     expect(JSON.stringify(founded(0, 24))).toBe(JSON.stringify(w));
   });
 
-  it('reuses only living people who are not the player or already a CEO', () => {
+  it('reuses only living people who are not the player, of their family or already a CEO', () => {
     const w = mkWorld(4);
     w.pack.params.model.founding.existingFounderProbability = 1;
-    const player = person(w, 1_000_000_00);
-    w.persons[player]!.isPlayer = true;
+    const player = mkPerson(w, { familyId: 99, isPlayer: true }).id;
+    transfer(w, WORLD, player, 1_000_000_00, 'seed');
+    const parent = mkPerson(w, { familyId: 99 }).id;
+    transfer(w, WORLD, parent, 1_000_000_00, 'seed');
     w.playerId = player;
     const dead = mkPerson(w, { deathDay: w.day }).id;
     const boss = person(w, 1_000_000_00);
     mkCompany(w, { ceoId: boss });
     const free = person(w, 1_000_000_00);
     for (let i = 0; i < 3; i++) stepFoundingMonth(w);
-    for (const id of [player, dead, boss]) expect(companiesOf(w, id)).toEqual([]);
+    for (const id of [player, parent, dead, boss]) expect(companiesOf(w, id)).toEqual([]);
     expect(companiesOf(w, free).length).toBeGreaterThan(0);
     const ceos = Object.values(w.companies).map((c) => c.ceoId);
     expect(new Set(ceos).size).toBe(ceos.length);

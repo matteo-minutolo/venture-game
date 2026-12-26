@@ -111,6 +111,21 @@ export function withPlayer(
   return world;
 }
 
+/** Makes of a game with a player one begun before characters: theirs is not written anywhere, and traits count for them alone. */
+export function asBeforeCharacters(w: World): World {
+  const me = w.persons[w.playerId!]!;
+  w.pack.params.traits.reach = 'player';
+  for (const key of ['look', 'traits', 'kin', 'origin'] as const) setExtra(me, key, undefined);
+  w.player!.knownTraits = {};
+  return w;
+}
+
+/** Nobody has heard of the player: no company asks for them of its own accord. */
+export function asUnknown(w: World): World {
+  w.persons[w.playerId!]!.repIndustry = w.pack.params.fame.initial[0];
+  return w;
+}
+
 /** Inserts a minimal valid company, with no shares issued, and returns it; whoever leads it, if a person already there, has the post. */
 export function mkCompany(w: World, overrides: Partial<Company> = {}): Company {
   const id = overrides.id ?? w.nextId;

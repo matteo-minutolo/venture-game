@@ -13,7 +13,7 @@ import { ABILITIES, WORLD } from '../../src/engine/types';
 import type { Id, Person, World } from '../../src/engine/types';
 import { career } from '../../src/i18n/career';
 import { traitText } from '../../src/i18n/traits';
-import { mkCompany, mkFund, mkPerson, mkWorld, smallWorld, withPlayer } from './helpers';
+import { asBeforeCharacters, mkCompany, mkFund, mkPerson, mkWorld, smallWorld, withPlayer } from './helpers';
 
 const YEAR = 365.2425;
 const pack = loadDataPack(rawFittizioIt);
@@ -37,8 +37,7 @@ function somebody(w: World, years = 40, familyId?: Id): Person {
 
 /** A game begun before characters, whose player has chosen none unless told. */
 function oldGame(traits?: string[]): World {
-  const w = withPlayer('medium');
-  w.pack.params.traits.reach = 'player';
+  const w = asBeforeCharacters(withPlayer('medium'));
   if (traits !== undefined) w.persons[w.playerId!]!.traits = traits;
   return w;
 }
@@ -158,6 +157,8 @@ describe('who has which', () => {
   it('nobody dead, unknown or a fund has any; the player has those they chose, in their order, and else none', () => {
     const w = withPlayer('medium');
     const me = w.playerId!;
+    expect(traitsOf(w, me)).toEqual(w.pack.params.creation.ready.medium.traits);
+    delete w.persons[me]!.traits;
     expect(traitsOf(w, me)).toEqual([]);
     w.persons[me]!.traits = ['prudente', 'leale'];
     expect(traitsOf(w, me)).toEqual(['prudente', 'leale']);
@@ -333,6 +334,8 @@ describe('what others know', () => {
   const scene = () => {
     const w = withPlayer('medium');
     const { id } = mkPerson(w, { traits: ['prudente', 'leale', 'avido'], repIndustry: 0.3 });
+    // Those of their parents they know from the first day.
+    w.player!.knownTraits = {};
     return { w, me: w.playerId!, id };
   };
 

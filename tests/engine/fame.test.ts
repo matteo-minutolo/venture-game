@@ -16,7 +16,7 @@ import { createPerson } from '../../src/engine/people';
 import { rand } from '../../src/engine/rng';
 import { advanceDays } from '../../src/engine/tick';
 import { WORLD } from '../../src/engine/types';
-import type { Board, Cents, Company, Id, MonthPoint, World } from '../../src/engine/types';
+import type { Board, Cents, Company, Id, MonthPoint, StartId, World } from '../../src/engine/types';
 import { trueValuation, trueValuePerShare } from '../../src/engine/valuation';
 import { createWorld } from '../../src/engine/worldgen';
 import { mkCompany, mkFund, mkInvestor, mkPerson, mkWorld, withPlayer } from './helpers';
@@ -88,9 +88,12 @@ describe('fame', () => {
     }
   });
 
-  it('starts the player at the low end', () => {
-    const w = withPlayer('medium');
-    expect(fameOf(w, w.playerId)).toBe(w.pack.params.fame.initial[0]);
+  it('starts the player where their family is, and nobody has heard of one that nobody knows', () => {
+    const of = (start: StartId) => {
+      const w = withPlayer(start);
+      return fameStars(fameOf(w, w.playerId));
+    };
+    expect([of('modest'), of('medium'), of('large')]).toEqual([1, 1.5, 3]);
   });
 
   it('knows nobody at the centre', () => {

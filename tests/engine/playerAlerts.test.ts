@@ -18,14 +18,15 @@ import { addWorkNews, newWorkId } from '../../src/engine/workIds';
 import { alertsOf } from '../../src/worker/alerts';
 import { createSimHandler } from '../../src/worker/handler';
 import type { FromWorker } from '../../src/worker/protocol';
-import { FERMO, mkBoard, mkCompany, mkPerson, mkTeam, smallWorld, withoutTeams, withPlayer } from './helpers';
+import { asUnknown, FERMO, mkBoard, mkCompany, mkPerson, mkTeam, smallWorld, withoutTeams, withPlayer } from './helpers';
 
 const TOTAL = 1_000_000;
 const OK = { ok: true };
 
 /** A company whose able CEO holds what the player does not, and whose value makes for a sensible round. */
 function setup(playerShares: number, over: Partial<Company> = {}) {
-  const w = withPlayer('large');
+  // With no offers of posts, which stop time too.
+  const w = asUnknown(withPlayer('large'));
   w.pack.params.lifestyles = [0, 0, 0];
   const player = w.playerId!;
   const boss = mkPerson(w, { skill: 0.95 }).id;

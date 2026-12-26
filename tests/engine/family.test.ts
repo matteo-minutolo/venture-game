@@ -150,14 +150,16 @@ describe('who knows the family', () => {
     expect(many).toEqual(expect.arrayContaining(some!));
   });
 
-  it('are as many as there are in a world with few, and none has the name of a real person', () => {
+  it('are as many as there are in a world with few', () => {
     expect(contactsOf(born(setupOf('famous')).w)).toEqual([]);
-    const w = world();
-    const real = contactsOf(born(setupOf('famous'), world()).w);
-    w.identities = { packId: 'x', title: 'x', companies: {}, personIds: real, familyIds: [], drawnNames: {}, taken: { companies: [], people: [] } };
-    const contacts = contactsOf(born(setupOf('famous'), w).w);
-    expect(contacts).toHaveLength(10);
-    expect(contacts.filter((id) => real.includes(id))).toEqual([]);
+  });
+
+  it('lead nothing, chair nothing and own nothing: nobody who may have the name of a real person', () => {
+    const { w } = born(setupOf('famous'), world());
+    for (const id of contactsOf(w)) {
+      expect(w.holdings[id]).toBeUndefined();
+      expect(rolesOf(w, id).filter(({ kind }) => kind !== 'cLevel' && kind !== 'director')).toEqual([]);
+    }
   });
 });
 

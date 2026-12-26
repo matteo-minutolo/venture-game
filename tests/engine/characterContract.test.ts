@@ -1,7 +1,6 @@
 /** What the rules of the character, the views and the screens have agreed on, whoever builds each of them. */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { rawFittizioIt, rawFittizioItTraitTexts } from '../../src/datapacks/fittizio-it';
-import { setExtra } from '../../src/engine/columns';
 import * as creation from '../../src/engine/creation';
 import { loadDataPack, loadTraitTexts } from '../../src/engine/datapack';
 import { applyCommand } from '../../src/engine/player';
@@ -15,7 +14,7 @@ import { careerView } from '../../src/engine/views/career';
 import { traitText } from '../../src/i18n/traits';
 import { createSimHandler } from '../../src/worker/handler';
 import { previewOf, problemsOf, READY, TRAITS } from '../../src/worker/starts';
-import { LOOK, mkPerson, PLAYER, withPlayer } from './helpers';
+import { asBeforeCharacters, LOOK, mkPerson, PLAYER, withPlayer } from './helpers';
 
 vi.mock('../../src/engine/creation', { spy: true });
 vi.mock('../../src/engine/study', { spy: true });
@@ -104,8 +103,7 @@ describe('what the views say of a character', () => {
     const me = w.playerId!;
     expect(rulesView(w).traits).toBe('world');
     expect(characterView(w, me)!.choose).toBeNull();
-    w.pack.params.traits.reach = 'player';
-    setExtra(w.persons[me]!, 'traits', undefined);
+    asBeforeCharacters(w);
     expect(rulesView(w).traits).toBe('player');
     const { pairs, howMany } = characterView(w, me)!.choose!;
     expect(howMany).toEqual([2, 4]);

@@ -126,8 +126,8 @@ describe('the career of the player', () => {
     expect(career.focus).toBe(1);
     expect(career.schooling).toEqual({ level: 'degree', field: 'lead' });
     expect(career.fameTotal).toBe(Object.keys(w.persons).length);
-    // Nobody has heard of them yet: everybody else here is known.
-    expect(career.fameRank).toBe(career.fameTotal);
+    // Hardly anybody has heard of them yet, nor of their parents: everybody else here is known.
+    expect(career.fameRank).toBe(career.fameTotal - 2);
   });
 
   it('goes year by year in half stars, for who the player is now', () => {

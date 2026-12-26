@@ -15,7 +15,7 @@ import { deserialize, serialize } from '../../src/engine/save';
 import { advanceDay } from '../../src/engine/tick';
 import { ABILITIES, FAMILY_KINDS, SCHOOL_LEVELS } from '../../src/engine/types';
 import type { Ability, CharacterChoice, FamilyKind, PlayerSetup, SchoolLevel, StartId, TraitId, World } from '../../src/engine/types';
-import { LOOK, mkWorld, PLAYER, smallWorld } from './helpers';
+import { asBeforeCharacters, LOOK, mkWorld, PLAYER, smallWorld } from './helpers';
 
 const { params, traits: catalogue } = loadDataPack(rawFittizioIt);
 const STARTS: StartId[] = ['modest', 'medium', 'large'];
@@ -293,13 +293,7 @@ it('who is written in the world has all that was chosen, and is saved as they ar
 });
 
 describe('in a game begun before characters', () => {
-  /** A player as an old game has them: no character, and traits that count for them alone. */
-  function old(): World {
-    const { w, me } = born(PLAYER);
-    w.pack.params.traits.reach = 'player';
-    for (const key of ['look', 'traits', 'kin', 'origin'] as const) setExtra(me, key, undefined);
-    return w;
-  }
+  const old = () => asBeforeCharacters(born(PLAYER).w);
   const choose = (w: World, over: { look?: string; traits?: TraitId[] } = {}) => applyCommand(w, { c: 'chooseCharacter', look: LOOK, traits: ['metodico', 'generoso'], ...over });
 
   it('a face and traits are chosen once, and change nothing of what they can do', () => {

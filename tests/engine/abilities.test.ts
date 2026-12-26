@@ -286,20 +286,18 @@ describe('the player', () => {
   };
 
   it('starts the same in every world', () => {
-    const lead = Array.from({ length: 20 }, (_, i) => at(701 + i, 35).all[0]!);
-    for (const one of lead) expect(one).toEqual(lead[0]);
-    // The rest is the same too, but for which of the others they are inclined to.
-    const rest = Array.from({ length: 20 }, (_, i) => at(701 + i, 35).all.slice(1).map((a) => a.max).sort());
-    for (const one of rest) expect(one).toEqual(rest[0]);
-    expect(new Set(Array.from({ length: 20 }, (_, i) => originOf(at(701 + i, 35).w, at(701 + i, 35).id)!.inclination)).size).toBeGreaterThan(1);
+    const all = Array.from({ length: 20 }, (_, i) => at(701 + i, 35));
+    for (const one of all) expect(one.all).toEqual(all[0]!.all);
+    // No gift that they have not chosen.
+    for (const { w, id } of all) expect(originOf(w, id)!.inclination).toBeNull();
   });
 
-  it('is good and not yet excellent: about three stars at 35, between two and two and a half at 22', () => {
+  it('is good and not yet excellent: about three stars at 35, between two and two and a half at 23', () => {
     const grown = at(701, 35).all[0]!;
     expect(Math.abs(stars(grown.now) - 3)).toBeLessThan(0.3);
     expect(stars(grown.max)).toBeGreaterThan(3.5);
     expect(stars(grown.max)).toBeLessThan(4);
-    const young = at(701, 22).all;
+    const young = at(701, 23).all;
     for (const { now } of young) {
       expect(stars(now)).toBeGreaterThan(1.9);
       expect(stars(now)).toBeLessThan(2.6);
@@ -308,7 +306,7 @@ describe('the player', () => {
   });
 
   it('is made by their schooling and their age like everybody else', () => {
-    const [poor, rich] = (['basic', 'top'] as const).map((level) => at(701, 25, (w) => (w.pack.params.abilities.player.level = level)).all);
+    const [poor, rich] = (['basic', 'top'] as const).map((level) => at(701, 25, (w) => (w.pack.params.creation.ready.medium.schooling.level = level)).all);
     ABILITIES.forEach((ability, k) => {
       expect(rich![k]!.now, ability).toBeGreaterThan(poor![k]!.now);
       expect(rich![k]!.max, ability).toBeGreaterThan(poor![k]!.max);

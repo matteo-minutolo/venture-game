@@ -9,6 +9,8 @@ import type { Draft } from './draft';
 const t = founding.sector;
 /** As many as the game takes for a name. */
 const NAME_MOST = 32;
+/** How many more than that may be written, to be told that they are too many rather than find some missing. */
+const NAME_SLACK = 200;
 const DAYS_A_YEAR = 365.25;
 const DAYS_A_MONTH = 31;
 
@@ -52,7 +54,8 @@ interface Props {
 export function SectorStep({ view, draft, nameState, onChange, onNext }: Props) {
   const id = useId();
   // The first letters are not a mistake yet.
-  const problem = nameState === null || nameState === 'free' || draft.name.trim().length < 2 ? null : it.errors[nameState];
+  const isTooLong = draft.name.trim().length > NAME_MOST;
+  const problem = isTooLong ? fill(t.tooLong, { most: String(NAME_MOST), now: String(draft.name.trim().length) }) : nameState === null || nameState === 'free' || draft.name.trim().length < 2 ? null : it.errors[nameState];
   return (
     <>
       <div className="found-name">
@@ -60,7 +63,7 @@ export function SectorStep({ view, draft, nameState, onChange, onNext }: Props) 
         <input
           id={id}
           value={draft.name}
-          maxLength={NAME_MOST}
+          maxLength={NAME_MOST + NAME_SLACK}
           autoComplete="off"
           spellCheck={false}
           aria-invalid={problem !== null}

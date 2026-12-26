@@ -154,6 +154,8 @@ export interface Exec {
   personId: Id;
   sinceDay: Day;
   salaryM: Cents;
+  /** The player, who led the company, chose them. */
+  chosen?: true;
 }
 
 /** A seat on a board, and who sits there. */
@@ -546,7 +548,11 @@ export interface Round {
    * Absent otherwise. Who asked is in `payload.askedBy` of the motion, if others had to vote.
    */
   askedBelow?: Id;
+  /** Asked by the player for more money than such a company usually asks for, at a price above all their estimate, or both, by what they knew that day. Absent otherwise. */
+  over?: RoundOver;
 }
+
+export type RoundOver = 'amount' | 'price' | 'both';
 
 export interface Tombstone {
   id: Id;
@@ -705,6 +711,8 @@ export type SavedShape = [version: number, style: string, width: number, colours
 
 /** A company founded by the player, alive or not, and all that is kept of it for that reason (see founding.ts). */
 export interface FoundedCompany {
+  /** What founding it cost, gone at once and no part of what the shares were paid. Absent in games of before. */
+  cost?: Cents;
   id: Id;
   day: Day;
   sectorId: string;
@@ -744,6 +752,11 @@ export interface FoundedCompany {
 
 /** What only the player has; their cash and shares are kept like everyone's. */
 export interface PlayerState {
+  /**
+   * The stretches of days in which they led a company, or an area of one, in posts that have ended: in order, and apart. Not of their own
+   * that have not grown. Absent if there are none, and in games of before until a post ends: their career says it (`daysWorked`).
+   */
+  worked?: [Day, Day][];
   /** Index into `Params.lifestyles`. */
   lifestyle: 0 | 1 | 2;
   salaryM: Cents;

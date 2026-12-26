@@ -494,6 +494,15 @@ describe('what is told while the days pass', () => {
     expect(useStore.getState().speed).toBe(0);
   });
 
+  test('somebody they had chosen, sent away by the company, is told of with what to do about it, and stops no time', async () => {
+    const w = await play();
+    await tick(w, false, [{ kind: 'execLet', people: [{ companyId: 20, companyName: 'Alfa', personName: 'Lia Sala', area: 'product', how: 'laidOff' }] }]);
+    expect(told()[0]).toContain('Alfa ha mandato via da sola Lia Sala, che avevi scelto tu per seguire il prodotto: in cassa restano pochi soldi. Se vuoi decidere sempre tu, nella pagina dell’azienda togli la spunta');
+    expect(told()[0]).not.toContain('in pausa');
+    fireEvent.click(within(screen.getByTestId('work-notice')).getByRole('link', { name: 'Vai all’azienda' }));
+    expect(told()).toEqual([]);
+  });
+
   test('a setback stops time and leads to the decisions', async () => {
     const w = await play();
     await tick(w, true, [{ kind: 'setback', setbacks: [{ setbackId: 7, companyId: 20, companyName: 'Alfa' }] }],
@@ -577,7 +586,7 @@ describe('what is told while the days pass', () => {
   test('a company they lead that is short of cash is told, and leads there', async () => {
     const w = await play();
     await tick(w, false, [{ kind: 'shortOfCash', companies: [{ companyId: 20, companyName: 'Alfa', delegated: false }] }], HEADER);
-    expect(told()[0]).toContain('Alfa ha soldi per meno di sei mesi, e hai deciso tu');
+    expect(told()[0]).toContain('Alfa ha soldi per meno di sei mesi, e non cercherà capitale da sola');
     fireEvent.click(screen.getByRole('link', { name: 'Vai all’azienda' }));
     expect(useStore.getState()).toMatchObject({ screen: 'company', params: { companyId: 20 } });
     expect(told()).toEqual([]);
@@ -594,7 +603,7 @@ describe('what is told while the days pass', () => {
     const w = await play();
     await tick(w, false, [{ kind: 'shortOfCash', companies: [{ companyId: 20, companyName: 'Alfa', ...what }] }], HEADER);
     expect(told()[0]).toContain(`${words} Finché è piccola, e hai più di metà delle azioni, puoi metterne altri tu dalla sua pagina.`);
-    expect(told()[0]).not.toContain('hai deciso tu');
+    expect(told()[0]).not.toContain('pensaci adesso');
   });
 
   test('a yes and a company short of cash stop time too, and are named together', async () => {

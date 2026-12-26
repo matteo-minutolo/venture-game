@@ -16,6 +16,7 @@ import { answerAll, fakeClient, round, RULES, settle } from './helpers';
 import { CAREER } from './samples/career';
 import { COMPANY_FOUNDED, COMPANY_FOUNDED_LONG_AGO, COMPANY_FOUNDED_WITH_OTHERS, MARKS_WITH_LOGOS, PLAYER_LOGO, UNREADABLE_LOGO } from './samples/founded';
 import { FOUNDING, LEADERS, moneyMonths } from './samples/founding';
+import { ITEM_FOR_CHAIR } from './samples/motion';
 
 vi.setConfig({ testTimeout: 30_000 });
 // The editor and the drawings are loaded when they are needed.
@@ -205,7 +206,7 @@ describe('what a founder reads on the page', () => {
     expect(desk.textContent).toContain('Non hai abbastanza soldi in cassa.');
     expect(submit.disabled).toBe(true);
     fireEvent.change(field, { target: { value: '30.000,20' } });
-    expect(text()).toContain('€ 30.000,20: ai ritmi di oggi, circa 5 mesi in più.');
+    expect(text()).toContain('€ 30.000,20: senza vendite, circa 5 mesi in più.');
     fireEvent.click(submit);
     const dialog = screen.getByRole('dialog', { name: 'Vuoi mettere altri soldi?' });
     const said = dialog.textContent!.replaceAll('\u00a0', ' ');
@@ -222,6 +223,26 @@ describe('what a founder reads on the page', () => {
     await open({ ...own, founded: { ...own.founded!, addMoney: { pricePerShare: 30, burnM: 0, costsAhead: [], cash: 0, block } } });
     expect(screen.getByTestId('founder-desk').textContent).toContain(words);
     expect(screen.queryByRole('button', { name: 'Metti altri soldi tuoi' })).toBeNull();
+  });
+
+  test('money that ends a vote on new capital says that it does', async () => {
+    const vote = { ...ITEM_FOR_CHAIR, kind: 'capitalIncrease' as const, status: 'open' as const, waitsForMeeting: false };
+    const { asked } = await open({ ...own, openMotions: [vote] });
+    const desk = screen.getByTestId('founder-desk');
+    fireEvent.click(within(desk).getByRole('button', { name: 'Metti altri soldi tuoi' }));
+    fireEvent.change(within(desk).getByLabelText('Quanto ci metti ancora'), { target: { value: '30.000' } });
+    fireEvent.click(within(desk).getByRole('button', { name: 'Mettili' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Conferma' }));
+    await settle();
+    expect(within(desk).getByRole('status').textContent).not.toContain('ritirata');
+    await answerAll(asked, { company: { ...own, openMotions: [] }, rules: RULES });
+    expect(within(desk).getByRole('status').textContent).toContain('la richiesta di nuovo capitale su cui si votava è ritirata.');
+  });
+
+  test('while new capital is being raised it cannot be closed, and says why', async () => {
+    await open({ ...own, founded: { ...own.founded!, close: null, closeBlock: 'raising' } });
+    expect(screen.getByTestId('founder-desk').textContent).toContain('finché non finisce, l’azienda non si può chiudere.');
+    expect(screen.queryByRole('button', { name: 'Chiudi l’azienda' })).toBeNull();
   });
 
   test('where nobody else would put money in it, it points to their own', async () => {
@@ -258,9 +279,34 @@ describe('what a founder reads on the page', () => {
     expect(screen.getByRole('dialog').textContent).not.toContain('non avresti più la metà');
   });
 
-  test.each([[14, 'Hai ancora soldi per 14 mesi: gli investitori ti ascolteranno quando ne resteranno per meno di 6 mesi.'], [null, 'per ora non perde soldi']])('while its money lasts, investors do not listen: %s', async (months, words) => {
+  test.each([[14, 'I soldi bastano ancora per circa 14 mesi: gli investitori ti ascolteranno quando basteranno per meno di 6 mesi.'], [null, 'per ora non perde soldi']])('while its money lasts, investors do not listen: %s', async (months, words) => {
     await open({ ...own, mandate: { ...own.mandate!, round: 'moneyLasts' }, roundTerms: { ...own.roundTerms!, moneyLasts: { months, below: 6 } } });
     expect(screen.getByTestId('mandate').textContent!.replaceAll('\u00a0', ' ')).toContain(words);
+  });
+
+  test('in the red: what it takes to get past the end of the month, by when, when it fails, and that less than that does not save it', async () => {
+    const red = { needs: { total: 16_000_00, owed: 10_963_00, costs: 5_037_00 }, dueIso: '2028-01-01', failsIso: '2028-01-01' };
+    await open({ ...own, red, founded: { ...own.founded!, addMoney: { ...own.founded!.addMoney!, burnM: 5_000_00, cash: -10_963_00, costsAhead: [5_000_00, 10_000_00, 16_000_00, 23_000_00], block: null } } });
+    const said = () => screen.getByTestId('founder-desk').textContent!.replaceAll('\u00a0', ' ');
+    expect(said()).toContain('La cassa è sotto zero. Servono almeno € 16.000 prima del 1 gen 2028: € 10.963 di debito e circa € 5.037 di spese del mese. Se nessuno li mette, il 1 gen 2028 fallisce.');
+    fireEvent.click(screen.getByRole('button', { name: 'Metti altri soldi tuoi' }));
+    const field = screen.getByLabelText('Quanto ci metti ancora');
+    fireEvent.change(field, { target: { value: '11.000' } });
+    expect(said()).toContain('€ 11.000: non bastano, e senza altri soldi il 1 gen 2028 l’azienda fallisce lo stesso. Servono almeno € 16.000 prima del 1 gen 2028.');
+    fireEvent.click(screen.getByRole('button', { name: 'Mettili' }));
+    expect(screen.getByRole('dialog').textContent!.replaceAll('\u00a0', ' ')).toContain('se non ne arrivano altri, l’azienda fallisce lo stesso il 1 gen 2028.');
+    fireEvent.click(screen.getByRole('button', { name: 'Annulla' }));
+    fireEvent.change(field, { target: { value: '22.000' } });
+    expect(said()).toContain('la cassa torna sopra zero, ma basta per circa 2 mesi');
+  });
+
+  test.each([
+    [{ total: 4_000_00, owed: 0, costs: 5_000_00 }, 'La cassa è sopra zero, ma non basta per le spese del mese. Servono almeno altri € 4.000 prima del 1 dic 2027. Se nessuno li mette, il 1 gen 2028 fallisce.'],
+    [{ total: 300_00, owed: 300_00, costs: 0 }, 'La cassa è sotto zero. Servono almeno € 300 prima del 1 dic 2027, per tornare sopra zero.'],
+    [null, 'Servono soldi prima del 1 dic 2027, per tornare sopra zero e pagare le spese del mese.'],
+  ])('and once the debt is paid, where it loses nothing, or where it cannot be told', async (needs, words) => {
+    await open({ ...own, red: { needs, dueIso: '2027-12-01', failsIso: '2028-01-01' } });
+    expect(screen.getByTestId('in-red').textContent!.replaceAll('\u00a0', ' ')).toContain(words);
   });
 
   test('in its first month it says to wait, not that nobody would', async () => {

@@ -82,6 +82,13 @@ const invest = async (game: Game, amount: string) => {
 };
 
 describe('founding a company', () => {
+  test('a name that is too long is said to be, and not cut in silence', async () => {
+    const game = await open();
+    await game.write('Officine Meccaniche Riunite di Verde Oro');
+    expect(nameField().value).toBe('Officine Meccaniche Riunite di Verde Oro');
+    expect(text()).toContain('È troppo lungo: al massimo 32 caratteri, ora sono 40.');
+  });
+
   test('nothing is asked where nobody can found', async () => {
     await open({ view: null });
     expect(text()).toContain('In questa partita non si possono fondare aziende.');
@@ -491,7 +498,7 @@ describe('what it says', () => {
     expect(said(button(/€\s25\.000/))).toBe('€ 25.000 circa 2 mesi');
     await game.press(/€\s200\.000/);
     expect(amountField().value).toBe('200.000');
-    expect(said(screen.getByTestId('money-lasts'))).toBe('All’inizio spenderà circa € 8.106 al mese: i soldi bastano per circa 14 mesi, anche se non incassa niente.');
+    expect(said(screen.getByTestId('money-lasts'))).toBe('All’inizio spende circa € 8.106 al mese, poi di più: senza vendite i soldi bastano per circa 14 mesi.');
     expect(text()).toContain('finché la guidi tu, spende meno');
     game.known.moneyMonths = () => ({ months: 24, orMore: true });
     await invest(game, '210.000');
@@ -505,7 +512,7 @@ describe('what it says', () => {
     await invest(game, '60.000');
     expect(text()).not.toContain('spende meno');
     expect(said(screen.getByTestId('money-lasts'))).toBe(
-      'All’inizio spenderà circa € 14.780 al mese: i soldi bastano per circa 3 mesi. Sono pochi: presto ne serviranno altri, e non è detto che qualcuno voglia investire. Finché hai più di metà dell’azienda puoi metterne altri tu.',
+      'All’inizio spende circa € 14.780 al mese, poi di più: senza vendite i soldi bastano per circa 3 mesi. Sono pochi: presto ne serviranno altri, e non è detto che qualcuno voglia investire. Finché hai più di metà dell’azienda puoi metterne altri tu.',
     );
     expect(game.known.moneyMonths(['software', 60_000_00, 3_200_00])).toEqual({ months: 3, orMore: false });
     await invest(game, '25.000');
@@ -519,7 +526,7 @@ describe('what it says', () => {
     game.known.moneyMonths = () => Promise.reject(new Error('no'));
     await toMoney(game);
     await invest(game, '200.000');
-    expect(said(screen.getByTestId('money-lasts'))).toBe('All’inizio spenderà circa € 8.106 al mese. Per quanto bastano i soldi, ora non riesco a dirlo.');
+    expect(said(screen.getByTestId('money-lasts'))).toBe('All’inizio spende circa € 8.106 al mese. Per quanto bastano i soldi, ora non riesco a dirlo.');
     expect(cardText()).toContain('non si sa');
   });
 

@@ -1,7 +1,7 @@
 /** What the founder of a company is told of its money, of who works there and of what comes (R154: I5-I8, Minor 1, 2, 3, 5). */
 import { describe, expect, it } from 'vitest';
 import { issueShares, transferShares } from '../../src/engine/captable';
-import { addMonths, isoFromDay } from '../../src/engine/calendar';
+import { addMonths, isoFromDay, nextQuarterStart, ymd } from '../../src/engine/calendar';
 import { founderRules, ideaCostsM, MONTHS_TOLD_MOST, monthsOfMoney } from '../../src/engine/founding';
 import { interestIn } from '../../src/engine/ideaWorth';
 import { checkInvariants } from '../../src/engine/invariants';
@@ -14,13 +14,17 @@ import { proposalBlock } from '../../src/engine/proposals';
 import { redOf } from '../../src/engine/red';
 import { deserialize, serialize } from '../../src/engine/save';
 import { ABOUT_CUSTOMERS, fitting } from '../../src/engine/setbacks';
-import { appointCeo } from '../../src/engine/team';
+import { castVote, voidLapsed } from '../../src/engine/governance';
+import { stepBoardsQuarter } from '../../src/engine/meetings';
+import { personName } from '../../src/engine/people';
+import { appointCeo, hireExec, stepTeamMonth } from '../../src/engine/team';
 import { advanceDay } from '../../src/engine/tick';
 import { WORLD } from '../../src/engine/types';
 import type { Company, World } from '../../src/engine/types';
 import { companyView } from '../../src/engine/views/company';
 import { newsView } from '../../src/engine/views/news';
-import { addFounded, mkPerson, smallWorld, withPlayer } from './helpers';
+import { workToday } from '../../src/worker/alerts';
+import { addFounded, mkBoard, mkPerson, smallWorld, withPlayer } from './helpers';
 
 const me = (w: World) => w.playerId!;
 /** Made once: every test plays in a copy of it. */
@@ -71,13 +75,14 @@ describe('below zero', () => {
     }
   });
 
-  it('says what is missing and when it fails: exactly to who leads it', () => {
+  it('says what it owes and when it fails: exactly to who leads it', () => {
     const { w, c } = game();
     expect(redOf(w, me(w), c)).toBeNull();
     expect(companyView(w, me(w), c.id).red).toBeUndefined();
     setCash(w, c, -1_234_56);
-    const { failsIso, missing } = companyView(w, me(w), c.id).red!;
-    expect(missing).toBe(1_234_56);
+    const { failsIso, needs } = companyView(w, me(w), c.id).red!;
+    expect(needs!.owed).toBe(1_234_56);
+    expect(needs!.total).toBe(needs!.owed + needs!.costs);
     let failed: string | null = null;
     for (let day = 0; day < 130 && failed === null; day++) {
       advanceDay(w);
@@ -90,9 +95,104 @@ describe('below zero', () => {
   it('to who only follows it, by estimate', () => {
     const { w, c } = game(false);
     setCash(w, c, -50_000_00);
-    const { missing } = redOf(w, me(w), c)!;
-    expect(missing === null || missing > 0).toBe(true);
+    const { needs } = redOf(w, me(w), c)!;
+    expect(needs === null || needs.total > needs.owed).toBe(true);
     expect(redOf(w, mkPerson(w).id, c)).toBeNull();
+  });
+
+  /** Two months closed below zero, and the third closes tomorrow: with what the page says today. */
+  function eve() {
+    const { w, c } = game();
+    w.cash[me(w)] = 1_000_000_00;
+    w.day = addMonths(w.day - ymd(w.day).d + 1, 1);
+    c.distressMonths = 2;
+    w.day = addMonths(w.day, 1) - 1;
+    setCash(w, c, -5_000_00);
+    return { w, c, red: companyView(w, me(w), c.id).red! };
+  }
+  const put = (w: World, c: Company, amount: number) => applyCommand(w, { c: 'addOwnMoney', companyId: c.id, amount });
+
+  it('what it says is enough, put in on the eve, takes it past the end of the month', () => {
+    const { w, c, red } = eve();
+    expect([red.dueIso, red.failsIso]).toEqual([isoFromDay(w.day + 1), isoFromDay(w.day + 1)]);
+    expect(red.needs!.costs).toBeGreaterThan(1_000_00);
+    const cash = balance(w, me(w));
+    expect(put(w, c, red.needs!.total)).toEqual({ ok: true });
+    // It is a sum that buys whole shares, or some of it would not be taken.
+    expect(cash - balance(w, me(w))).toBe(red.needs!.total);
+    expect(companyView(w, me(w), c.id).red).toBeUndefined();
+    advanceDay(w);
+    expect(w.companies[c.id]).toMatchObject({ distressMonths: 0 });
+    expect(balance(w, c.id)).toBeGreaterThanOrEqual(0);
+  });
+
+  it('what only pays the debt is not, and it goes on saying so, with the same day', () => {
+    const { w, c, red } = eve();
+    setCash(w, c, 1_000_00);
+    const after = companyView(w, me(w), c.id).red!;
+    expect(after.failsIso).toBe(red.failsIso);
+    expect(after.needs!.owed).toBe(0);
+    expect(after.needs!.total).toBeGreaterThan(0);
+    expect(after.needs!.total).toBeLessThan(red.needs!.total);
+    advanceDay(w);
+    expect(w.tombstones[c.id]).toMatchObject({ fate: 'bankrupt' });
+  });
+
+  it('nothing of the sort of one above zero that has closed no month below', () => {
+    const { w, c } = eve();
+    c.distressMonths = 0;
+    setCash(w, c, 1_000_00);
+    expect(redOf(w, me(w), c)).toBeNull();
+  });
+});
+
+describe('a company that hires and dismisses by itself', () => {
+  function sentAway(chosen: boolean, on: boolean) {
+    const { w, c } = game();
+    Object.assign(c, { stage: 'seed' });
+    const person = mkPerson(w).id;
+    const exec = hireExec(w, c, 'product', person, false);
+    if (chosen) exec.chosen = true;
+    w.player!.delegated[c.id] = { hiring: false, funding: false };
+    if (on) expect(applyCommand(w, { c: 'setDelegation', companyId: c.id, what: 'hiring', on: true })).toEqual({ ok: true });
+    c.history = [{ day: w.day - 30, revenue: 0, profit: -20_000_00, cash: 0, valuation: 0 }];
+    setCash(w, c, 1_000_00);
+    stepTeamMonth(w, c);
+    return { w, c, person, told: workToday(w).people };
+  }
+
+  it('tells of somebody they had chosen, and of nobody else', () => {
+    const { w, c, person, told } = sentAway(true, true);
+    expect(c.execs.product).toBeNull();
+    expect(told).toEqual([{ companyId: c.id, companyName: c.name, personName: personName(w, person), area: 'product', how: 'laidOff' }]);
+    expect(newsView(w, person, 0, 1, false, ['execLeft']).rows[0]!.data.yours).toBeUndefined();
+    expect(serialize(deserialize(serialize(w)))).toBe(serialize(w));
+    expect(sentAway(false, true).told).toEqual([]);
+  });
+
+  it('and does not do it until they say so', () => {
+    expect(sentAway(true, false).c.execs.product).not.toBeNull();
+  });
+});
+
+describe('the pay of who leads it', () => {
+  it('is not proposed again for a year after the board has said no', () => {
+    const { w, c } = game();
+    mkBoard(w, c, [me(w), mkPerson(w).id, mkPerson(w).id]);
+    Object.assign(c, { stage: 'early', ceoPayM: 1_00 });
+    w.day = nextQuarterStart(w.day);
+    const asked = () => { stepBoardsQuarter(w); return Object.values(w.motions).filter((m) => m.companyId === c.id && m.kind === 'ceoPay'); };
+    const [first] = asked();
+    voidLapsed(w, c, 'boardEmpty', (m) => m !== first);
+    for (const { personId } of c.board!.seats) if (first!.status === 'open') castVote(w, first!.id, personId, 'no');
+    expect(first!.status).toBe('rejected');
+    c.pendingMotionIds = [];
+    for (const [quarters, times] of [[1, 1], [2, 1], [3, 1], [5, 2]] as const) {
+      const later = structuredClone(w);
+      for (let i = 0; i < quarters; i++) later.day = nextQuarterStart(later.day);
+      stepBoardsQuarter(later);
+      expect(Object.values(later.motions).filter((m) => m.companyId === c.id && m.kind === 'ceoPay')).toHaveLength(times);
+    }
   });
 });
 
@@ -108,6 +208,12 @@ describe('a company that ends', () => {
     delete other.w.player!.founded;
     endCompany(other.w, other.c.id, 'bankrupt');
     expect(other.w.news.at(-1)!.data.mine).toBe('most');
+    // What founding it cost is lost too.
+    const costly = game();
+    costly.w.player!.costBasis[costly.c.id] = 30_000_00;
+    costly.w.player!.founded![costly.c.id]!.cost = 1_500_00;
+    endCompany(costly.w, costly.c.id, 'bankrupt');
+    expect(costly.w.news.at(-1)!.data.lost).toBe(31_500_00);
   });
 
   it('closed by its shareholders, with what they had paid and what comes back', () => {

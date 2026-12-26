@@ -50,7 +50,7 @@ describe('founding a company', () => {
     expect(balance(w, c.id)).toBe(CAPITAL - SPENT);
     expect(totalCash(w)).toBe(totalCash(before));
     expect(w.player!.founded).toEqual({
-      [c.id]: { id: c.id, day: w.day, sectorId: 'software', logo: LOGO, pool: 1_000, paidIn: CAPITAL - SPENT, own: CAPITAL - SPENT, taken: 0, worked: 0, lean: true },
+      [c.id]: { id: c.id, day: w.day, sectorId: 'software', logo: LOGO, pool: 1_000, paidIn: CAPITAL - SPENT, own: CAPITAL - SPENT, taken: 0, worked: 0, cost: SPENT, lean: true },
     });
     expect(w.player!.costBasis[c.id]).toBe(CAPITAL - SPENT);
     expect(w.news.at(-1)).toMatchObject({ kind: 'founded', companyId: c.id, concernsPlayer: true });

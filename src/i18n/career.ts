@@ -268,6 +268,7 @@ const jobs = {
   search: {
     title: 'Cerca un incarico',
     lead: 'Le offerte arrivano da sole, più spesso a chi è famoso. Se non vuoi aspettare, candidati tu: qui trovi solo aziende che stanno assumendo.',
+    needsAYear: 'Per ricevere offerte di guidare un’azienda serve almeno un anno in un posto di guida o da dirigente.',
     onlyNewborn: 'Hai guidato solo aziende appena nate: finché è così, nessuno viene a offrirti di guidare la sua. Puoi sempre candidarti tu.',
     show: 'Vedi chi cerca qualcuno',
     hide: 'Chiudi l’elenco',
@@ -337,8 +338,14 @@ const jobs = {
       refusedPlain: '{company} ha detto di no alla tua candidatura.',
     },
     overload: 'Hai troppi impegni: nei tuoi incarichi operativi ora rendi circa {part} di quanto potresti.',
-    shortOfCash: '{company} ha soldi per meno di sei mesi, e hai deciso tu che non cerca capitale da sola: pensaci adesso.',
+    shortOfCash: '{company} ha soldi per meno di sei mesi, e non cercherà capitale da sola: pensaci adesso.',
     shortOfCashAlone: '{company} ha soldi per meno di sei mesi: cercherà capitale da sola, ma puoi pensarci tu.',
+    /** Of somebody they had chosen, and what to do to have it no more. */
+    execLet: {
+      laidOff: '{company} ha mandato via da sola {person}, che avevi scelto tu per seguire {area}: in cassa restano pochi soldi.',
+      dismissed: '{company} ha mandato via da sola {person}, che avevi scelto tu per seguire {area}: non sembrava la persona giusta.',
+      keep: 'Se vuoi decidere sempre tu, nella pagina dell’azienda togli la spunta a «Lascia che l’azienda assuma e mandi via da sola».',
+    },
   },
 } as const;
 

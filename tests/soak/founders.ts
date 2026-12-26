@@ -167,20 +167,16 @@ function raise(w: World, { row, mandate, roundTerms }: CompanyView, tell: Tell):
   }
 }
 
-/** Months of losses a grown company asks to cover at a time. */
-const COVERED = 20;
-
 /**
- * As who wants the money to come: for an idea or a seed the figures already say what investors would pay, and a grown company asks
- * what it loses in the months the money is to last, at what it goes for. All it is worth, at the highest price, nobody would put in.
+ * As who wants the money to come. For an idea or a seed the figures already say what investors would pay. A grown company asks what the
+ * page says that it would ask by itself, near what it goes for: all it is worth, at the highest price, nobody would put in.
  */
 function raiseFairly(w: World, view: CompanyView, tell: Tell): void {
   const { row, mandate, roundTerms } = view;
   if (isYoung(view)) return raise(w, view, tell);
   if (mandate?.round !== null || roundTerms === null) return;
-  const { estimate, minPrice, maxPrice, minTarget, maxTarget } = roundTerms;
-  const lossM = Math.max(0, -center(view.profitY ?? { low: 0, high: 0 }) / 12);
-  const targetAmount = Math.round(Math.min(maxTarget, Math.max(minTarget, COVERED * lossM)));
+  const { estimate, minPrice, maxPrice, minTarget, maxTarget, usual } = roundTerms;
+  const targetAmount = Math.min(maxTarget, Math.max(minTarget, usual?.target ?? minTarget));
   const pricePerShare = Math.min(maxPrice, Math.max(minPrice, Math.round(estimate)));
   if (done(w, { c: 'askRound', companyId: row!.id, targetAmount, pricePerShare })) tell.done('rounds asked for');
 }
@@ -734,7 +730,8 @@ export const founder = (what: { capital: 'least' | 'most'; sectorId?: string; wi
       for (const [one, on] of [['hiring', !does('hiring')], ['funding', !does('rounds') && !isAlone(view)]] as const) {
         if (view.delegation![one] !== on) applyCommand(w, { c: 'setDelegation', companyId, what: one, on });
       }
-      if ((isAlone(view) || does('rounds')) && months < SHORT.round) raiseFairly(w, view, tell);
+      // For an idea, as soon as investors listen: the page says when.
+      if ((isAlone(view) || does('rounds')) && (isYoung(view) || months < SHORT.round)) raiseFairly(w, view, tell);
       const { addMoney, interest } = view.founded ?? {};
       if (does('own money') && months < SHORT.own && addMoney?.block === null && interest?.expected !== 'nobody') {
         const amount = Math.floor(Math.min(ADDED * headerView(w, me).cash, SHORT.adds * addMoney.burnM));
@@ -788,7 +785,9 @@ export const hastyFounder = (what: { capital: 'least' | 'most' }): FounderRule =
     if (!begun) begun = mine.begin(w, me, week, { lead: 'me', ...(what.capital === 'most' && { capital: () => 0.8 * characterView(w, me)!.cash }) }) !== null;
     voteAsFounder(w, me, mine.has);
     for (const { row, delegation } of mine.live(w, me)) {
-      if (delegation?.funding === false) applyCommand(w, { c: 'setDelegation', companyId: row!.id, what: 'funding', on: true });
+      for (const one of ['hiring', 'funding'] as const) {
+        if (delegation?.[one] === false) applyCommand(w, { c: 'setDelegation', companyId: row!.id, what: one, on: true });
+      }
     }
     doTheJob(w, me);
     for (const view of mine.live(w, me)) putIn(w, me, view, 1, tell, true);

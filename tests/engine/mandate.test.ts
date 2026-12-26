@@ -24,6 +24,7 @@ import { advanceDay, advanceDays } from '../../src/engine/tick';
 import { COURSES, POWERS, WORLD } from '../../src/engine/types';
 import type { Command, CommandResult, Company, Id, Motion, Power, PowerBlock, World } from '../../src/engine/types';
 import { trueValuePerShare } from '../../src/engine/valuation';
+import { companyView } from '../../src/engine/views/company';
 import { createWorld } from '../../src/engine/worldgen';
 import { moves } from './fuzz/mandate';
 import { dropMotions, mkBoard, mkCompany, mkInvestor, mkPerson, PLAYER, withPlayer } from './helpers';
@@ -85,6 +86,11 @@ const only = (w: World, c: Company, kind: Motion['kind']): Motion => {
 const shortOfCash = ({ w, c }: Scene) => {
   c.history.forEach((point) => (point.profit = -10 * M));
   transfer(w, c.id, WORLD, balance(w, c.id) - 20 * M, 'costs');
+};
+/** The same, by less than it spends: what it loses is among the figures it may ask for. */
+const losesSome = ({ w, c }: Scene) => {
+  c.history.forEach((point) => (point.profit = -0.5 * M));
+  transfer(w, c.id, WORLD, balance(w, c.id) - 2 * M, 'costs');
 };
 const fairPrice = ({ w, c, player }: Scene) => Math.ceil(roundTerms(w, player, c).estimate);
 
@@ -229,6 +235,36 @@ describe('a round', () => {
       expect(ask(s.w, at(low, wrong))).toEqual(no('invalidAmount'));
     }
     expect(ask(s.w, at(low))).toEqual(OK);
+  });
+
+  it('is shown first as the company would ask for it by itself', () => {
+    const s = led();
+    losesSome(s);
+    const { usual, estimate } = companyView(s.w, s.player, s.c.id).roundTerms!;
+    const alone = structuredClone(s);
+    // Of more than one that is left to itself: what it loses in the months a round is to last.
+    expect(usual).toEqual({ target: maybeProposeRound(alone.w, alone.w.companies[s.c.id]!)!.payload.targetAmount, months: s.w.pack.params.roundTargetMonths, restDays: 90 });
+    expect(ask(s.w, { c: 'askRound', companyId: s.c.id, targetAmount: usual!.target, pricePerShare: estimate })).toEqual(OK);
+    expect(s.w.rounds[s.c.lastRoundId!]!.over).toBeUndefined();
+  });
+
+  it.each(['amount', 'price', 'both'] as const)('that finds nobody says what went beyond the usual, by what they knew when they asked: %s', (over) => {
+    for (const hasBoard of [false, true]) {
+      const s = hasBoard ? withBoard(led()) : led();
+      losesSome(s);
+      const { usual, estimate, maxPrice } = companyView(s.w, s.player, s.c.id).roundTerms!;
+      expect(ask(s.w, {
+        c: 'askRound', companyId: s.c.id,
+        targetAmount: over === 'price' ? usual!.target : usual!.target + 100, pricePerShare: over === 'amount' ? estimate : maxPrice,
+      })).toEqual(OK);
+      if (hasBoard) only(s.w, s.c, 'capitalIncrease').votes = Object.fromEntries(s.c.board!.seats.map(({ personId }) => [personId, 'yes']));
+      s.w.investorProfiles = {};
+      for (let i = 0; i < 100 && s.c.lastFailedRoundDay === null; i++) advanceDay(s.w);
+      expect(s.w.rounds[s.c.lastRoundId!]).toMatchObject({ status: 'failed', over });
+      const told = (obs: Id) => companyView(s.w, obs, s.c.id).news.find(({ kind }) => kind === 'roundFailed')!.data.over;
+      expect([told(s.player), told(s.founder)]).toEqual([over, undefined]);
+      expect(JSON.stringify(deserialize(serialize(s.w)))).toBe(JSON.stringify(s.w));
+    }
   });
 
   it('remembers who asked for less than they think a share is worth, with a board or without', () => {

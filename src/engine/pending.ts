@@ -12,9 +12,9 @@ import type { Bid, BuyOffer, Cents, Id, Listing, World } from './types';
  * Why something pending ended: the company is gone or no longer private, or may
  * soon be; the seller said no; the player ran out of money; and, for a bid they
  * received, its days are over, or the buyer no longer has the money or the player the shares;
- * or the player has separated, and part of that money goes to the other, or has a tax to pay on what they inherited.
+ * or the player has separated, and part of that money goes to the other, or has a tax to pay on what they inherited; or is not of age, and has to live.
  */
-export type CancelReason = 'company' | 'refused' | 'outOfCash' | 'expired' | 'withdrawn' | 'separation' | 'tax';
+export type CancelReason = 'company' | 'refused' | 'outOfCash' | 'expired' | 'withdrawn' | 'separation' | 'tax' | 'living';
 
 /** The company may already be gone: the entry concerns the player anyway. */
 function report(w: World, companyId: Id, data: Record<string, number | string>): void {

@@ -38,6 +38,8 @@ export interface FounderSetup {
   cashPart: number;
   /** Their part of the company. */
   stake?: number;
+  /** One that the market trades in, in place of a private one. */
+  listed?: boolean;
   /** Ages of the children, the eldest first; none, and no spouse, for who has nobody. */
   children?: readonly number[];
   age?: number;
@@ -61,10 +63,10 @@ function settled(seed: number): World {
 export const twinOf = (w: World): World => deserialize(serialize(w));
 
 /** What they have of a company that they have led since they founded it, and which has cost them next to nothing; and a family. Of a private company of that size that earns something, drawn by the seed. */
-export function founderOf({ seed, size, cashPart, stake = 0.7, children = [36, 33], age = 68 }: FounderSetup): { w: World; me: Id; companyId: Id; children: Id[] } {
+export function founderOf({ seed, size, cashPart, stake = 0.7, children = [36, 33], age = 68, listed = false }: FounderSetup): { w: World; me: Id; companyId: Id; children: Id[] } {
   const w = settled(seed), me = addPlayer(w, { firstName: 'Paola', lastName: 'Attenti', sex: 'f', age, start: 'medium' });
   const [least, most] = SIZES[size];
-  const c = Object.values(w.companies).filter((one) => !one.listed && one.holding === undefined && one.stage !== 'decline' && balance(w, one.id) >= 0 && annualProfit(one) > 0 && stake * trueValuation(w, one) >= least && stake * trueValuation(w, one) <= most)
+  const c = Object.values(w.companies).filter((one) => one.listed === listed && one.holding === undefined && one.stage !== 'decline' && balance(w, one.id) >= 0 && annualProfit(one) > 0 && stake * trueValuation(w, one) >= least && stake * trueValuation(w, one) <= most)
     .map((one) => ({ one, u: hash01(seed, one.id, PICK) })).sort((a, b) => a.u - b.u)[0]!.one;
   // From each of those who have it, in proportion.
   const wanted = Math.floor(stake * c.sharesOutstanding);

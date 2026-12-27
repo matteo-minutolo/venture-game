@@ -12,7 +12,7 @@ import { duesOf, worthForTax } from '../../src/engine/estateTax';
 import { fameOf } from '../../src/engine/fame';
 import { ideaQuality } from '../../src/engine/founding';
 import { openMotion } from '../../src/engine/governance';
-import { livingCosts } from '../../src/engine/household';
+import { livingCostM, livingCosts } from '../../src/engine/household';
 import { mayTrade } from '../../src/engine/inside';
 import { checkInvariants } from '../../src/engine/invariants';
 import { applicationBlock, incomeM } from '../../src/engine/jobs';
@@ -20,7 +20,7 @@ import { kinOf } from '../../src/engine/kin';
 import { balance, totalCash, transfer } from '../../src/engine/ledger';
 import { tradableToday } from '../../src/engine/listed';
 import { separationTerms } from '../../src/engine/marriage';
-import { applyCommand } from '../../src/engine/player';
+import { applyCommand, stepPlayerMonth } from '../../src/engine/player';
 import { playerEscrow } from '../../src/engine/playerBooks';
 import { canTake, rolesOf } from '../../src/engine/roles';
 import { deserialize, serialize } from '../../src/engine/save';
@@ -495,6 +495,19 @@ describe('a child who is played', () => {
     }
     whole(w);
   }, 60_000);
+
+  it('lives on money they have promised elsewhere too: it is taken back for what living costs', () => {
+    const { w, daughter } = young();
+    const c = mkCompany(w), seller = mkPerson(w).id;
+    issueShares(w, c.id, seller, 1_000);
+    transfer(w, WORLD, daughter, Math.max(0, 50_000_00 - balance(w, daughter)), 'seed');
+    const all = balance(w, daughter);
+    expect(applyCommand(w, { c: 'offerBuyPrivate', companyId: c.id, sellerId: seller, shares: 1, pricePerShare: all })).toEqual({ ok: true });
+    const costs = livingCostM(w);
+    stepPlayerMonth(w);
+    expect([balance(w, daughter), w.player!.offers]).toEqual([all - costs, {}]);
+    expect(said(w, 'pendingCancelled').map(({ data }) => data.reason)).toEqual(['living']);
+  });
 
   it('does not go bankrupt before eighteen, however poor: living costs what there is; then they earn as who begins', () => {
     const { w, daughter } = young();

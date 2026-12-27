@@ -34,7 +34,7 @@ import { attach, count, isMuchMoney, marksOf, movedBy } from './marks';
 import type { TraitMark } from './marks';
 import { addNews } from './news';
 import { wasPaidToday } from './pay';
-import { cancelListing, cancelOffer } from './pending';
+import { cancelListing, cancelOffer, toTakeBack } from './pending';
 import { isInOwnHands } from './success';
 import { swayOf, WORTH_TELLING } from './sways';
 import { tiltOf } from './bonds';
@@ -497,6 +497,8 @@ export function stepPlayerMonth(w: World): void {
   const isYoung = isMinor(w, id);
   if (!isYoung && !wasPaidToday(w)) transfer(w, WORLD, id, state.salaryM, 'salary');
   const costs = livingCostM(w);
+  // What they have promised elsewhere is there too, or they would live for nothing by promising it on the last day of each month.
+  if (isYoung) for (const { takeBack } of toTakeBack(w, id, costs - balance(w, id), 'living')) takeBack();
   transfer(w, id, WORLD, isYoung ? Math.min(costs, Math.max(0, balance(w, id))) : costs, 'living');
   state.negativeMonths = !isYoung && playerShortfall(w) > 0 ? state.negativeMonths + 1 : 0;
   if (state.negativeMonths >= FORCED_SALE_MONTHS) settleShortfall(w);

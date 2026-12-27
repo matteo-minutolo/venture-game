@@ -96,6 +96,9 @@ interface Chronicle {
   tops: Id[][];
   challenged: number;
   overtaken: number;
+  /** Quarrels in holdings until now, and those that go on: since when each has nobody who decides. Not all are in the news. */
+  quarrels: number;
+  blocked: Map<Id, Day>;
 }
 
 /** The economy as it is every ten years from the start, and what happened in those ten years. */
@@ -140,10 +143,12 @@ export interface Decade {
   /** Of the mature companies, those with all the posts they want; and the fame of the person in the middle. */
   matureFull: number;
   medianFame: number;
-  /** Holdings; those listed; groups of two levels or more, among all. */
+  /** Holdings; those listed; groups of two levels or more, and of three or more, among all; and how many times in those years the holders of one came to disagree so much that nobody decided. */
   holdings: number;
   holdingsListed: number;
   deepGroups: number;
+  deepestGroups: number;
+  quarrels: number;
   /** Of what the large companies are worth, the part that groups have; and of what all companies are worth, the part that the largest group has. */
   groupsOfLarge: number;
   largestGroup: number;
@@ -180,6 +185,8 @@ function chronicleOf(w: World): Chronicle {
       tops: [],
       challenged: 0,
       overtaken: 0,
+      quarrels: 0,
+      blocked: new Map(),
     };
     for (const id of w.motionIds) noteOffer(w, chronicle, id);
     chronicles.set(w, chronicle);
@@ -223,6 +230,13 @@ function observe(w: World, ch: Chronicle): void {
     if (proposerId !== null && proposerId !== w.playerId && HOLDER_ASKS.includes(kind)) ch.holderProposals += 1;
   }
   ch.companyDays += w.companyIds.length;
+  for (const { id, holding: { blockedSince } } of holdingsById(w)) {
+    if (blockedSince === null) ch.blocked.delete(id);
+    else if (ch.blocked.get(id) !== blockedSince) {
+      ch.blocked.set(id, blockedSince);
+      ch.quarrels += 1;
+    }
+  }
 
   ch.openRounds.push(...newerThan(w.roundIds, ch.readUpTo, itself));
   ch.openRounds = ch.openRounds.filter((id) => {
@@ -271,7 +285,7 @@ function observe(w: World, ch: Chronicle): void {
 }
 
 /** What the groups of the world have, those of a player included. */
-function groupsOf(w: World, value: number): Pick<Decade, 'holdings' | 'holdingsListed' | 'deepGroups' | 'groupsOfLarge' | 'largestGroup' | 'discount'> {
+function groupsOf(w: World, value: number): Pick<Decade, 'holdings' | 'holdingsListed' | 'deepGroups' | 'deepestGroups' | 'groupsOfLarge' | 'largestGroup' | 'discount'> {
   const holdings = holdingsById(w), tops = topHoldings(w), least = w.pack.params.holding.sizes[1];
   const isLarge = (c: Company) => marketValue(w, c) >= least;
   const large = companiesById(w).filter(isLarge).reduce((sum, c) => sum + marketValue(w, c), 0);
@@ -281,6 +295,7 @@ function groupsOf(w: World, value: number): Pick<Decade, 'holdings' | 'holdingsL
     holdings: holdings.length,
     holdingsListed: holdings.filter(({ listed }) => listed).length,
     deepGroups: tops.length === 0 ? 0 : tops.filter(({ id }) => levelsUnder(w, id) > 1).length / tops.length,
+    deepestGroups: tops.length === 0 ? 0 : tops.filter(({ id }) => levelsUnder(w, id) > 2).length / tops.length,
     groupsOfLarge: large === 0 ? 0 : ofLarge / large,
     largestGroup: Math.max(0, ...tops.map(({ id }) => throughValue(w, id, (c) => marketValue(w, c)))) / value,
     discount: discounts.length === 0 ? [0, 0, 0] : [Math.min(...discounts), quantile(discounts, 0.5), Math.max(...discounts)],
@@ -335,6 +350,7 @@ function decadeOf(w: World, ch: Chronicle): Decade {
     matureFull: team.fullTeamShare.mature ?? 1,
     medianFame: team.fame.median,
     ...groupsOf(w, value),
+    quarrels: ch.quarrels - ch.decades.reduce((sum, d) => sum + d.quarrels, 0),
   };
 }
 

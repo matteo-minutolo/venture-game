@@ -72,7 +72,7 @@ describe('a market is taken', () => {
     const much = fight([200, 200, 200, 190, 170, 110], [50, 50, 60, 100, 150, 240]);
     expect(much.found).toEqual(much.expected);
     expect(fight([200, 200, 200, 200, 195, 190], [50, 50, 60, 100, 150, 240]).found).toEqual([]);
-    expect(fight([200, 200, 200, 190, 170, 110], [115, 115, 115, 115, 115, 116]).found).toEqual([]);
+    expect(fight([200, 200, 200, 190, 170, 110], [150, 150, 150, 150, 150, 152]).found).toEqual([]);
     // Nor from who is still behind.
     expect(fight([200, 200, 200, 190, 170, 110], [10, 10, 20, 40, 60, 90]).found).toEqual([]);
   }, 60_000);
@@ -90,6 +90,13 @@ describe('a market is taken', () => {
     expect(lost(({ young }) => { young.sectorId = 'media'; })).toBe(0);
     expect(lost(({ w, young }) => issueShares(w, young.id, mkPerson(w).id, 5_000))).toBe(0);
     expect(lost(({ w, old }) => issueShares(w, old.id, mkPerson(w).id, 5_000))).toBe(0);
+    // Of what it has lost it was of weight, though it is no more.
+    const { w, ally, heads: [one, other] } = scene();
+    w.pack.params.houses.market.weight = 0.04;
+    sells(w, mkPerson(w).id, 'Prima', [900, 900, 900, 900, 900, 900]);
+    sells(w, one, 'Vecchia', [100, 100, 100, 95, 70, 20]);
+    sells(w, other, 'Giovane', [20, 20, 30, 50, 80, 130]);
+    expect(fightsLost(w, ally)).toHaveLength(1);
     // Together they count for more than anybody, though none of them does alone.
     expect(lost(({ w, old }) => {
       const head = Number(Object.keys(old.shares)[0]), [, spouse] = [head, w.persons[head]!.wed!.to];
@@ -156,6 +163,11 @@ describe('what comes of it', () => {
     expect(tie()!.until).toBeLessThanOrEqual(addMonths(w.day, 12 * (allianceYears - wear)));
     const [worn] = newsView(w, me, 0, 1, false, ['allianceWorn']).rows;
     expect(houseNewsText({ kind: 'allianceWorn', about: null, data: worn!.data })).toMatch(/^L’alleanza fra i .+ e i .+ si è incrinata per il mercato «Moda e lusso»: Giovane ha tolto il primo posto a Vecchia\.$/);
+    // A new wedding makes it as it was.
+    const mended = structuredClone(w);
+    makeTie(mended, ally, foe, 'alliance', 'wedding');
+    expect(tieBetween(mended, ally, foe)).not.toHaveProperty('worn');
+    expect(tieBetween(mended, ally, foe)!.until).toBe(addMonths(w.day, 12 * allianceYears));
     let times = 1;
     while (tie() !== null && times < 10) {
       // Again, a year at a time: the accounts are as on the first day.
@@ -166,7 +178,15 @@ describe('what comes of it', () => {
     }
     expect(times).toBe(Math.ceil(allianceYears / wear));
     expect(newsView(w, me, 0, 1, false, ['allianceWorn']).rows[0]!.data).toMatchObject({ over: 1 });
-    void [ally, foe];
+  }, 60_000);
+
+  it('ends an alliance that had few years left, and says so', () => {
+    const { w, me, tie } = fought('alliance');
+    w.houseTies[0]!.until = addMonths(w.day, 12 * w.pack.params.houses.market.wear);
+    aYear(w);
+    expect(tie()).toBeNull();
+    const [told] = newsView(w, me, 0, 1, false, ['allianceWorn']).rows;
+    expect(houseNewsText({ kind: 'allianceWorn', about: null, data: told!.data })).toMatch(/ è finita per il mercato /);
   }, 60_000);
 
   it('feeds a feud that there is already', () => {

@@ -133,7 +133,7 @@ describe('the cash of holdings', () => {
 
   it('neither takes a field from the world nor gives it one, whatever comes and goes: that alone made all the rest a third slower for good', () => {
     const w = withPlayer('large'), me = w.playerId!, fields = Object.keys(w);
-    const [id] = layGroup(w, me, [], { levels: 1, cash: 5_000_00 });
+    const [id] = layGroup(w, me, [[]], { cash: 5_000_00 });
     expect(Object.keys(w)).toEqual(fields);
     for (let day = 0; day < 40; day++) advanceDay(w);
     endCompany(w, id!, 'liquidated');

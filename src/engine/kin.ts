@@ -13,8 +13,16 @@ export function kinOf(w: World, id: Id): Kin {
   return { parents: past?.parentIds ?? [], partners: past?.spouseIds ?? [], children: past?.childIds ?? [], ...(past?.formerIds !== undefined && { former: past.formerIds }), ...(past?.fromId !== undefined && { from: past.fromId }) };
 }
 
-/** Whom they are married to today; null for nobody. */
-export const spouseOf = (w: World, id: Id): Id | null => w.persons[id]?.wed?.to ?? null;
+/**
+ * Whom they are married to today; null for nobody. The one place where it is said: of the parents of who begins a game no wedding is written (`addParents`, family.ts), but they are married as any other two are, by
+ * their tree, as long as both are there and have not parted (R267). Who is played has always one written (`writeWedding`, household.ts).
+ */
+export function spouseOf(w: World, id: Id): Id | null {
+  const person = w.persons[id];
+  if (person?.wed !== undefined) return person.wed.to;
+  if (person?.kin === undefined || person.kin.partners.length === 0) return null;
+  return lastingPartners(w, id).find((other) => w.persons[other]?.deathDay === null && w.persons[other].wed === undefined) ?? null;
+}
 
 /** Who is married to them or was until death; never who they have separated from, by what either of the two says. */
 export const lastingPartners = (w: World, id: Id): Id[] => {

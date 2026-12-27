@@ -261,6 +261,18 @@ describe('gifts, pacts and retiring', () => {
     await click(button('Vai al testamento'));
     expect(screen.getByTestId('will-table')).toBeTruthy();
   });
+  test('who would have nothing of it is said to, before and in what is asked once more, with the way to change it (R267)', async () => {
+    [view, day] = [ESTATE_NO_WILL, { ...HEIR_DAY_FEW, isLeftOut: true, held: [], others: [], value: 0, tax: 0, need: null }];
+    await open('Ritirarsi');
+    expect(screen.getByTestId('retire-finds').textContent).toMatch(/A Leo non arriva niente di tuo: per legge non è fra i tuoi eredi.*Vai al testamento/);
+    expect(screen.getByTestId('retire').textContent).toMatch(/Nessuno è tuo erede.*resta a te/);
+    expect(screen.getByTestId('retire').textContent).not.toMatch(/tutto si divide/);
+    await click(button(`Ritirati, e continua come ${LEO.firstName}`));
+    expect(screen.getByRole('dialog').textContent).toContain('A Leo non arriva niente di tuo');
+    await click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Annulla' }));
+    await click(button('Vai al testamento'));
+    expect(screen.getByTestId('will-table')).toBeTruthy();
+  });
 });
 
 describe('the day somebody who is played dies', () => {
@@ -438,6 +450,13 @@ describe('in the game', () => {
     expect(button('Conserva il libro')).toBeTruthy();
   });
 
+  test('and who goes on with nothing of it is told on that day', async () => {
+    await play({}, {});
+    act(() => useStore.setState({ justRetired: { ...HEIR_DAY_FEW, isLeftOut: true } }));
+    await settle();
+    await click(button('Continua'));
+    expect(screen.getByTestId('passage-yours').textContent).toMatch(/Quello che aveva Anna non viene a te: non eri tra i suoi eredi/);
+  });
   test('whoever retires is taken leave of as well, and nothing is asked again', async () => {
     const w = await play({}, {});
     act(() => useStore.setState({ justRetired: HEIR_DAY_FEW }));

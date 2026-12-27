@@ -40,7 +40,7 @@ import { leverOf } from './traits';
 import { ABILITIES, COURSES, PUBLIC, WORLD } from './types';
 import type { Company, Course, Day, Exec, ExecArea, Id, LeaveHow, Person, Role, World } from './types';
 import { insertAscending } from './util';
-import { annualProfit } from './valuation';
+import { annualProfit, marketValue } from './valuation';
 
 export { EXEC_AREAS, payTeamMonth, salaryFor, teamPayM } from './pay';
 export { areaSkill, leadSkill } from './atWork';
@@ -419,6 +419,23 @@ export function shedOverload(w: World, personId: Id): void {
     if (last === null) return;
     giveUpSeat(w, w.companies[last.companyId]!, personId);
   }
+}
+
+/**
+ * Somebody who was played, and is so no more, may keep no more than anybody else (the player alone answers for their own excess): they leave seats until they are within the limit, first those in the companies in
+ * which they have least. To be asked once somebody else is played; how many they have left. Whatever they worked at they have left already (`leaveAllPosts`).
+ */
+export function leaveBeyondLimit(w: World, personId: Id): number {
+  if (personId === w.playerId) return 0;
+  const theirs = (companyId: Id) => { const c = w.companies[companyId]!; return ((c.shares[personId] ?? 0) / c.sharesOutstanding) * marketValue(w, c); };
+  let left = 0;
+  const seats = rolesOf(w, personId).filter((role) => !isOperative(role) && attentionCost(w, role) > 0).map(({ companyId }) => ({ companyId, worth: theirs(companyId) })).sort((a, b) => a.worth - b.worth || b.companyId - a.companyId);
+  for (const { companyId } of seats) {
+    if (attentionOf(w, personId) <= w.pack.params.team.attentionLimit) break;
+    giveUpSeat(w, w.companies[companyId]!, personId);
+    left += 1;
+  }
+  return left;
 }
 
 /**

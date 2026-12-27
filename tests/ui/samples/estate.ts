@@ -68,7 +68,7 @@ export const HEIR_DAY: HeirDayView = {
   held: [
     { company: GROUP, isHolding: true, inside: 3, part: 0.5, ruler: null, leader: ruler(NINA) }, { company: ALFA, isHolding: false, inside: 0, part: 0.6, ruler: ruler(LEO), leader: ruler(LEO) },
   ],
-  value: 6_000_000_00, tax: 450_000_00, firstMonth: null, seats: [ALFA], ways: [{ company: ALFA, most: 120_000_00 }], pacts: [], houseM: 0, others: [{ person: NINA, value: 6_000_000_00, tax: 450_000_00 }],
+  isLeftOut: false, value: 6_000_000_00, tax: 450_000_00, firstMonth: null, seats: [ALFA], ways: [{ company: ALFA, most: 120_000_00 }], pacts: [], houseM: 0, others: [{ person: NINA, value: 6_000_000_00, tax: 450_000_00 }],
   need: { dues: [{ fromId: ANNA.id, from: ANNA, left: 360_000_00, parts: 4, nextIso: '2061-06-01' }], left: 360_000_00, part: 90_000_00, parts: 4, cash: 410_000_00, earnedY: 60_000_00, shortIso: null },
   posts: [{ companyId: ALFA.id, companyName: 'Alfa', kind: 'ceo', area: null }, { companyId: GROUP.id, companyName: 'Bruni Partecipazioni', kind: 'chair', area: null }],
   gone: { person: ANNA, bornIso: '1991-04-02', dayIso: '2060-06-01', age: 69, years: 35, life: LIFE_OF_ANNA },
@@ -109,7 +109,7 @@ const line = (id: number, kind: NewsView['kind'], about: LifePerson | null, data
 export const ESTATE_TOLD = [
   line(-1, 'willWritten', null, { how: 'first' }), line(-2, 'willMended', ANNA), line(-3, 'giftMade', LEO, { companies: 1, tax: 20_000_00 }), line(-4, 'giftAnswers', LEO, { cash: 40_000_00 }),
   line(-5, 'headDied', ANNA, { age: 69 }), line(-6, 'headRetired', ANNA, { age: 66 }), line(-7, 'inherited', ANNA, { cash: 500_000_00, companies: 2 }), line(-8, 'slighted', NINA), line(-9, 'reconciled', NINA),
-  line(-10, 'seatsPassed', ANNA, { n: 1 }, ALFA), line(-11, 'leaderless', ANNA, {}, ALFA), line(-12, 'affairsClosed', ANNA, { sum: 60_000_00 }), line(-13, 'promiseCut', RITA, {}, ALFA), line(-14, 'contactsPassed', ANNA, { n: 4 }),
+  line(-10, 'seatsPassed', ANNA, { n: 1 }, ALFA), line(-11, 'leaderless', ANNA, {}, ALFA), line(-11, 'seatsLeft', ANNA, { n: 14 }), line(-12, 'affairsClosed', ANNA, { sum: 60_000_00 }), line(-13, 'promiseCut', RITA, {}, ALFA), line(-14, 'contactsPassed', ANNA, { n: 4 }),
   line(-15, 'estateTax', null, { tax: 450_000_00, n: 5, part: 90_000_00 }), line(-16, 'taxPart', null, { part: 90_000_00, left: 360_000_00 }), line(-17, 'taxOver', null), line(-18, 'taxSale', null, { sum: 90_000_00 }, ALFA),
   line(-19, 'pactMade', RITA, {}, ALFA), line(-20, 'pactRenewed', null, { n: 5 }, ALFA), line(-21, 'pactLeft', RITA, { why: 'esteem' }, ALFA), line(-22, 'pactLed', RITA, {}, ALFA), line(-23, 'pactOver', null, {}, ALFA),
   line(-27, 'taxWaits', null, { left: 270_000_00 }), line(-28, 'estateSold', NINA, { companies: 2 }),

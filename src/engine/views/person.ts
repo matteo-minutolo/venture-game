@@ -290,6 +290,9 @@ function ofThePlayer(w: World, person: Person | Past): Fact[] {
   return facts;
 }
 
+/** What the day of a death does with what they had: it is no deed of theirs. */
+const OF_A_DEATH: readonly LifeKind[] = ['sold', 'soldOut', 'left', 'leftSeat'];
+
 /** Each line is told once, and stays as it is: what the world will not remember is left out from the start. */
 function lifeOf(w: World, obs: Id, person: Person | Past): LifeLine[] {
   const { id, birthDay, deathDay } = person;
@@ -305,7 +308,7 @@ function lifeOf(w: World, obs: Id, person: Person | Past): LifeLine[] {
     .filter(({ day, kind, companyId, personId, cardId }) => {
       const key = [day, kind, companyId, personId, cardId].join();
       // A company they led and held shares of fails once.
-      return (from === null || day >= from) && !seen.has(key) && seen.add(key);
+      return (from === null || day >= from) && !(day === deathDay && OF_A_DEATH.includes(kind)) && !seen.has(key) && seen.add(key);
     })
     .sort((a, b) => a.day - b.day || IN_A_DAY.indexOf(a.kind) - IN_A_DAY.indexOf(b.kind) || (a.companyId ?? 0) - (b.companyId ?? 0))
     .map(({ day, kind, companyId = null, name = null, n, post, course, trait, personId, cardId }) => ({

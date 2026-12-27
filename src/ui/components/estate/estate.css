@@ -292,7 +292,7 @@
 }
 
 .pick-person legend { margin-bottom: 7px; padding: 0; color: var(--ink-soft); }
-.pick-person > div { display: grid; grid-template-columns: repeat(auto-fill, minmax(136px, 1fr)); gap: 6px; }
+.pick-person > div { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px; }
 .pick-person.many > div { grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); }
 
 .pick-person label {
@@ -378,3 +378,5 @@
 }
 
 .estate-due { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 12px; padding: 8px 8px 8px 14px; background: var(--panel); border-left: 2px solid var(--brass); }
+
+.estate .majority-lost { margin: 8px 0 12px; }

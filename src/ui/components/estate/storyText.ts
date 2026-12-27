@@ -27,11 +27,11 @@ export function storyText(chapter: Chapter, before: Chapter | null): string[] {
   const end = toIso === null ? null : { year: yearOf(toIso), age: ageText(age.to), worth: worth.last === null ? '' : moneyText(worth.last) }, hasDied = diedIso !== null && diedIso === toIso;
   return [
     fill(start, words),
-    ...(like.length > 0 ? [say(s.character, sex, { traits: fmtNames(like) })] : []),
+    ...(like.length > 0 ? [say(toIso === null ? s.characterNow : s.character, sex, { traits: fmtNames(like) })] : []),
     ...(founded.length > 0 ? [fill(s.founded, { companies: names(founded) })] : []),
     ...(others.length > 0 ? [fill(founded.length > 0 ? s.ledToo : s.led, { companies: namesOf(others) })] : []),
     ...(lost.length > 0 ? [fill(s.lost, { companies: names(lost) })] : []),
-    ...(children.length > 1 ? [fill(s.children, { n: fmtNumber(children.length), names: fmtNames(children.map(({ firstName }) => firstName)) })] : children.length === 1 ? [fill(children[0]!.sex === 'f' ? s.childF : s.childM, { names: children[0]!.firstName })] : end !== null ? [s.noChildren] : []),
+    ...(children.length > 1 ? [fill(s.children, { n: s.numbers[children.length - 2] ?? fmtNumber(children.length), names: fmtNames(children.map(({ firstName }) => firstName)) })] : children.length === 1 ? [fill(children[0]!.sex === 'f' ? s.childF : s.childM, { names: children[0]!.firstName })] : end !== null ? [s.noChildren] : []),
     end === null ? fill(s.now, { age: ageText(age.to) }) : fill(hasDied ? (worth.last === null ? s.diedPlain : s.died) : worth.last === null ? s.steppedPlain : s.stepped, end),
   ];
 }

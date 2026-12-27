@@ -20,8 +20,10 @@ import { longDate, moneyText, nameOf, say, yearOf } from './words';
 import type { Sex } from './words';
 
 const t = estatePage.passage;
-const MOST_DAYS = 8, MOST_COMPANIES = 5;
+const MOST_DAYS = 8, MOST_COMPANIES = 5, SOON = 4;
 
+/** The first of them by name, and how many more there are. */
+const someOf = (those: readonly { name: string }[]): string => (those.length <= MOST_COMPANIES - 1 ? fmtNames(those.map(({ name }) => name)) : `${those.slice(0, MOST_COMPANIES - 2).map(({ name }) => name).join(', ')} e ${fmtNumber(those.length - MOST_COMPANIES + 2)} altri`);
 const lowered = (text: string): string => text.charAt(0).toLocaleLowerCase('it') + text.slice(1);
 
 /** The days of a life down a line, the year beside each. */
@@ -34,7 +36,7 @@ export function LifeDays({ days, sex, label }: { days: readonly LifeLine[]; sex:
 }
 
 function Gone({ view, onNext }: { view: PassingView; onNext(): void }) {
-  const { dead, bornIso, dayIso, age, years, life, parts } = view, name = nameOf(dead), { sex } = dead;
+  const { dead, bornIso, dayIso, age, years, life, parts, choices } = view, name = nameOf(dead), { sex } = dead;
   const [isWhole, setWhole] = useState(false), { all, chosen } = daysOf(life, MOST_DAYS);
   const title = useTitle();
   return (
@@ -50,6 +52,8 @@ function Gone({ view, onNext }: { view: PassingView; onNext(): void }) {
         {all.length > chosen.length && <button type="button" className="plain" aria-expanded={isWhole} onClick={() => setWhole(!isWhole)}>{isWhole ? t.lessLife : t.wholeLife}</button>}
         {parts.length > 0 && <p className="passage-leaves">{fill(t.leaves, { names: fmtNames(parts.map(({ person }) => person.firstName)) })}</p>}
       </div>
+      {/* A large face takes a while to draw: those of who may go on are there when they are asked for. */}
+      <div hidden>{choices.slice(0, SOON).map(({ person }) => <PersonFace key={person.id} id={person.id} name={nameOf(person)} size="page" />)}</div>
       <footer><span className="quiet">{t.note}</span><button type="button" className="control passage-next" onClick={onNext}>{t.next}</button></footer>
     </div>
   );
@@ -122,15 +126,16 @@ function GoesOn({ view, onBack, onGoOn }: { view: PassingView; onBack(): void; o
         <div>
         <Block title={t.waits} className="block-waits">
           <ul>
-            <li>{due === null ? t.taxPaid : fill(due.parts === 1 ? t.taxOne : t.tax, { left: moneyText(due.left), n: fmtNumber(due.parts), date: longDate(due.nextIso) })}</li>
+            <li>{due === null ? ((part?.tax ?? 0) === 0 ? t.noTax : t.taxPaid) : fill(due.parts === 1 ? t.taxOne : t.tax, { left: moneyText(due.left), n: fmtNumber(due.parts), date: longDate(due.nextIso) })}</li>
             {isMinor && <li><strong>{fill(t.minor, { age: fmtNumber(age) })}</strong></li>}
+            {(part?.seats.length ?? 0) > 0 && <li>{fill(part!.seats.length === 1 ? t.seat : t.seats, { companies: someOf(part!.seats) })}</li>}
             <li>{t.yoursToDo}</li>
             <li>{say(t.friends, dead.sex)}</li>
           </ul>
         </Block>
         <Block title={say(t.ended, dead.sex)} className="block-ended">
           <ul>
-            <li>{posts.length === 0 ? t.noPosts : fill(t.posts, { posts: fmtNames(posts.map((post) => `${lowered(roleInText({ kind: post.kind as JobOffer['kind'], area: post.area }))} di ${post.companyName}`)) })}</li>
+            <li>{posts.length === 0 ? t.noPosts : fill(t.posts, { posts: someOf(posts.map((post) => ({ name: `${lowered(roleInText({ kind: post.kind as JobOffer['kind'], area: post.area }))} di ${post.companyName}` }))) })}</li>
             <li>{t.skills}</li>
             <li>{t.offers}</li>
           </ul>

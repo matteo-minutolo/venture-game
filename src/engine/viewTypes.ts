@@ -167,6 +167,8 @@ export interface CompanyView {
   holders: { holderId: Id; name: string; kind: string; stake: number }[];
   /** The persons who have held shares since it was founded, largest holding first. */
   founders: HolderRef[];
+  /** The relatives with whom the player votes there as one; absent if there is no such pact. */
+  pact?: PactView;
   openRound: RoundView | null;
   openMotions: MotionView[];
   /** What its board has on the agenda in the matters of the observer's post, where they have no vote; none of `asked`. */
@@ -947,6 +949,8 @@ export interface CharacterView {
   livingM: Cents;
   lossCarry: Cents;
   taxPaidTotal: Cents;
+  /** What they still owe of the tax on what others have left them, in all, and when the next part of it is due; absent if nothing. */
+  taxDue?: { left: Cents; nextIso: string };
   negativeMonths: number;
   /** Only in a game begun before characters, until they choose (`chooseCharacter`): the traits, two by two, and how many at least and at most. */
   choose: { pairs: [TraitId, TraitId][]; howMany: [number, number] } | null;
@@ -1832,10 +1836,10 @@ export interface PassingView {
   years: number;
   /** What there is to remember of them, as their card tells it, the oldest first. */
   life: LifeLine[];
-  /** The posts they had until today: nobody inherits one. */
+  /** What they led, chaired or answered for until today, the most important first: nobody inherits it. */
   posts: { companyId: Id; companyName: string; kind: RoleKind; area: ExecArea | null }[];
-  /** `decides`: the companies and holdings where they would decide by themself from today. `due`: what they have still to pay of the tax, once a year. */
-  parts: { person: LifePerson; cash: Cents; shares: (CompanyRef & { shares: number })[]; value: Cents; tax: Cents; decides: CompanyRef[]; due: { left: Cents; parts: number; nextIso: string } | null }[];
+  /** `decides`: the companies and holdings where they would decide by themself from today. `seats`: where the seat of the dead is theirs, with the shares it came with. `due`: what they have still to pay of the tax, once a year. */
+  parts: { person: LifePerson; cash: Cents; shares: (CompanyRef & { shares: number })[]; value: Cents; tax: Cents; decides: CompanyRef[]; seats: CompanyRef[]; due: { left: Cents; parts: number; nextIso: string } | null }[];
   choices: { person: LifePerson; relation: Relation; age: number; isMinor: boolean }[];
 }
 

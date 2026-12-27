@@ -23,7 +23,7 @@ export const estateNews = {
   willWritten: { first: 'Hai scritto il tuo testamento. Puoi cambiarlo quando vuoi.', changed: 'Hai cambiato il tuo testamento. Vale quello nuovo.' },
   willMended: 'Nel testamento di {name} c’era qualcosa che non esiste più. Quella parte si divide come se non ci fosse un testamento.',
   giftMade: { gift: 'Hai donato a {name} {what}.', tax: 'La tassa è di {tax}.' },
-  giftAnswers: 'Una donazione di {name} torna indietro: serve a pagare i suoi debiti. Restituisci {what}.',
+  giftAnswers: '{name} ti restituisce {what} di quello che avevi donato: serve a pagare i tuoi debiti.',
   headDied: '{name} è {morto|morta}, a {age} anni. Continui tu.',
   headRetired: '{name} si ritira, a {age} anni, e lascia il comando. Continui tu.',
   /** `nothing`: they owed more than they had. */

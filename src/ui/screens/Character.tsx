@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { CharacterView, RulesView } from '../../engine/viewTypes';
-import { fmtExactMoney, fmtMoney, fmtNumber } from '../../i18n/format';
+import { estatePage } from '../../i18n/estatePage';
+import { fmtDate, fmtExactMoney, fmtMoney, fmtNumber } from '../../i18n/format';
 import { fill, it } from '../../i18n/it';
 import { personCard } from '../../i18n/person';
 import { rateText } from '../components/actions/ActionForm';
@@ -80,6 +81,9 @@ function Accounts({ me, rules }: { me: CharacterView; rules: RulesView }) {
         <Fact label={t.lossCarry} help={t.lossCarryHelp}>
           <Money value={me.lossCarry} />
         </Fact>
+        {me.taxDue !== undefined && (
+          <Fact label={estatePage.due.label} help={fill(estatePage.due.help, { date: fmtDate(me.taxDue.nextIso) })}><Money value={me.taxDue.left} /></Fact>
+        )}
         <Fact label={t.taxPaid}>
           <Money value={me.taxPaidTotal} />
         </Fact>

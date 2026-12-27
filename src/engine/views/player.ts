@@ -3,6 +3,7 @@ import { familyFriendsOf } from '../bonds';
 import { isoFromDay } from '../calendar';
 import { companiesOf, stake } from '../captable';
 import { characterToChoose } from '../creation';
+import { duesOf } from '../estateTax';
 import { livingCostM } from '../household';
 import { isByIdea } from '../ideaWorth';
 import { FORCED_SALE_MONTHS } from '../insolvency';
@@ -104,7 +105,7 @@ export function characterView(w: World, obs: Id): CharacterView | null {
   const person = w.persons[obs];
   if (state === null || person === undefined) return null;
   const { net, generic } = incomeM(w, obs);
-  const { lifestyle, lossCarry, taxPaidTotal, negativeMonths } = state;
+  const { lifestyle, lossCarry, taxPaidTotal, negativeMonths } = state, due = w.taxDue.filter(({ personId }) => personId === obs);
   return {
     id: obs,
     name: `${person.firstName} ${person.lastName}`,
@@ -117,6 +118,7 @@ export function characterView(w: World, obs: Id): CharacterView | null {
     livingM: livingCostM(w),
     lossCarry,
     taxPaidTotal,
+    ...(due.length > 0 && { taxDue: { left: duesOf(w, obs), nextIso: isoFromDay(Math.min(...due.map(({ nextDay }) => nextDay))) } }),
     negativeMonths,
     choose: characterToChoose(w),
     contacts: familyFriendsOf(w, obs)

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 /** The pages of what one leaves, on their samples: the will by keyboard alone, what is given, the day somebody dies, the book of the family. */
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, test } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import type { Command, ErrorCode, Id } from '../../src/engine/types';
 import type { EstateView, PassingView, PortfolioRow, StoryView } from '../../src/engine/viewTypes';
 import { Estate } from '../../src/ui/components/estate/Estate';
@@ -11,9 +11,10 @@ import { storyFile } from '../../src/ui/components/estate/storyFile';
 import { equally, shareOut, toggled, withPart, willOf, draftOf } from '../../src/ui/components/estate/willDraft';
 import { useStore } from '../../src/ui/store';
 import type { SimClient } from '../../src/worker/client';
-import { HEADER, settle } from './helpers';
+import { App } from '../../src/ui/App';
+import { character, FakeWorker, giveSize, HEADER, RULES, settle } from './helpers';
 import { ALFA, ANNA, GROUP, divided, ESTATE, ESTATE_LARGE, ESTATE_NO_WILL, ESTATE_REFUSED, GIFT, GIFT_REFUSED, PACT_OFFERS, PASSING, PASSING_ALONE, STORY, STORY_ENDED, STORY_LONG } from './samples/estate';
-import { BRUNO, LEO, NINA } from './samples/family';
+import { BRUNO, FAMILY, LEO, NINA, TREE } from './samples/family';
 
 const initial = useStore.getState();
 let given: Command[] = [], view: EstateView = ESTATE_LARGE, gift = GIFT, refusal: ErrorCode | null = null;
@@ -178,7 +179,7 @@ describe('gifts, pacts and retiring', () => {
     await click(button(`Ritirati, e continua come ${LEO.firstName}`));
     expect(given).toEqual([]);
     await click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Conferma' }));
-    expect(given).toEqual([{ c: 'retire', heirId: LEO.id, tax: view.tax }]);
+    expect(given).toEqual([{ c: 'retire', heirId: LEO.id, tax: view.retirement.tax }]);
   });
 });
 
@@ -242,5 +243,67 @@ describe('the book of the family', () => {
     expect(page).not.toMatch(/<script|src=|href=|https?:/);
     expect(page).toContain('&lt;b&gt;Bruni');
     expect(page.match(/<h2>/g)).toHaveLength(STORY_LONG.chapters.length + 1);
+  });
+});
+
+describe('in the game', () => {
+  const ANNA_BORN = { firstName: 'Anna', lastName: 'Bruni', sex: 'f', age: 30, start: 'medium' } as const;
+  async function play(answers: Record<string, unknown>, header: Partial<typeof HEADER>) {
+    FakeWorker.made = [];
+    FakeWorker.header = { ...HEADER, ...header };
+    FakeWorker.answers = {
+      companies: { total: 0, rows: [] }, news: { total: 0, rows: [] }, rankings: { rows: [], me: null, total: 0 }, rules: RULES, character: { ...character(), choose: null }, portfolio: [], faces: [], person: null, family: FAMILY, tree: TREE,
+      overview: { netWorthSeries: [], pending: [], pendingRounds: [], news: [], warnings: [] }, deals: { openRounds: [], mySubscriptions: [], myOffers: [], myListings: [], bids: [] }, ...answers,
+    };
+    vi.stubGlobal('Worker', FakeWorker);
+    giveSize(700);
+    useStore.setState(initial, true);
+    render(<App />);
+    await act(() => useStore.getState().startGame('Prova', 7, ANNA_BORN));
+    await settle();
+    return FakeWorker.made.at(-1)!;
+  }
+  afterEach(() => { FakeWorker.header = HEADER; vi.unstubAllGlobals(); });
+  const commands = (w: FakeWorker) => w.posted.flatMap((m) => (m.t === 'command' ? [m.cmd] : []));
+
+  test('the day of a death there is nothing else on show, and the keys of time are asleep', async () => {
+    const w = await play({ passing: PASSING }, { choosing: true });
+    expect(screen.getByTestId('passage')).toBeTruthy();
+    expect(screen.queryByRole('navigation')).toBeNull();
+    const speeds = w.posted.filter(({ t }) => t === 'speed').length;
+    fireEvent.keyDown(document.activeElement!, { key: '4' });
+    fireEvent.keyDown(document.activeElement!, { key: ' ' });
+    expect(w.posted.filter(({ t }) => t === 'speed')).toHaveLength(speeds);
+    await click(button('Continua'));
+    FakeWorker.header = HEADER;
+    await click(button('Continua come Leo'));
+    expect(commands(w)).toEqual([{ c: 'chooseHeir', personId: LEO.id }]);
+  });
+
+  test('the page of the family has the will and the story', async () => {
+    await play({ estate: ESTATE, story: STORY }, {});
+    await act(async () => useStore.getState().go('family'));
+    await settle();
+    await click(button('Eredità'));
+    expect(screen.getByTestId('will-table')).toBeTruthy();
+    // What is owed for what others have left can be paid at once, if there is enough.
+    expect(screen.getByTestId('tax-due').textContent).toContain('Ugo Bruni');
+    await click(button('Storia'));
+    expect(screen.getByTestId('story')).toBeTruthy();
+  });
+
+  test('with nobody left the story is there to be read and kept, and nothing says that one has lost', async () => {
+    await play({ story: STORY_ENDED }, { gameOver: true });
+    const page = screen.getByTestId('dynasty-end');
+    expect(page.textContent).toContain('Qui finisce la storia dei Bruni.');
+    expect(page.textContent).not.toMatch(/crisi|hai perso|finita/i);
+    await click(button('Leggila dall’inizio'));
+    expect(screen.getByRole('article').textContent).toContain('La storia della famiglia');
+    expect(button('Conserva il libro')).toBeTruthy();
+  });
+
+  test('without money it ends as it always has', async () => {
+    await play({ story: STORY }, { gameOver: true });
+    expect(screen.getByTestId('game-over')).toBeTruthy();
   });
 });

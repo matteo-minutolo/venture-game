@@ -3,9 +3,10 @@ import { isoFromDay, yearsBetween } from '../../engine/calendar';
 import { isHoldingId } from '../../engine/holdingIds';
 import type { Estimate, Id, Tombstone } from '../../engine/types';
 import type {
-  AcquirerView, CharacterView, CompanyRow, CompanyView, HoldingView, NewsView, RoundView, RulesView, Sureness,
+  AcquirerView, CharacterView, CompanyRow, CompanyView, HoldingView, LifePerson, NewsView, PactView, RoundView, RulesView, Sureness,
 } from '../../engine/viewTypes';
-import { fmtDate, fmtExactMoney, fmtNumber, fmtPct, fmtPctWithArticle } from '../../i18n/format';
+import { estatePage } from '../../i18n/estatePage';
+import { fmtDate, fmtExactMoney, fmtNames, fmtNumber, fmtPct, fmtPctWithArticle } from '../../i18n/format';
 import { founding } from '../../i18n/founding';
 import { fill, it } from '../../i18n/it';
 import { groupPage } from '../../i18n/groupPage';
@@ -14,6 +15,7 @@ import { ActionPanel } from '../components/ActionPanel';
 import { ChairDesk } from '../components/ChairDesk';
 import { CompanyMark } from '../components/CompanyMark';
 import { CourseControl } from '../components/CourseControl';
+import { partText } from '../components/estate/words';
 import { EstimateText } from '../components/EstimateText';
 import { Governance } from '../components/Governance';
 import { Blocked, ChangeGroup, Discount, HoldingFigures, HoldingMoney, Owned, Whose } from '../components/group/HoldingPage';
@@ -182,12 +184,20 @@ function employeesText({ employees, employeesExact }: CompanyView): string {
 /** Holders shown at first: enough to see who decides, without pushing the rest off the page. */
 const MAIN_HOLDERS = 5;
 
-function Holders({ holders, founders }: Pick<CompanyView, 'holders' | 'founders'>) {
+/** With whom the player votes as one, and as who says. */
+function pactText({ lead, members, part }: PactView, meId: Id | null): string {
+  const names = (some: LifePerson[]) => fmtNames(some.map(({ firstName, lastName }) => `${firstName} ${lastName}`)), t = estatePage.pacts;
+  return fill(lead.id === meId ? t.led : t.bound, { names: names(members.filter(({ id }) => id !== meId)), lead: names([lead]), part: partText(part) });
+}
+
+function Holders({ holders, founders, pact }: Pick<CompanyView, 'holders' | 'founders' | 'pact'>) {
+  const meId = useSimQuery<CharacterView | null>('character').answer?.value?.id ?? null;
   const [all, setAll] = useState(false);
   const shown = all ? holders : holders.slice(0, MAIN_HOLDERS);
   return (
     <Panel title={t.holders}>
       {founders.length > 0 && <p className="quiet"><Sentence template={t.founders} words={{ names: <HolderNames people={founders} /> }} /></p>}
+      {pact !== undefined && <p data-testid="pact">{pactText(pact, meId)}</p>}
       <ul className="holders">
         {shown.map((h) => (
           <li key={h.holderId}>
@@ -299,7 +309,7 @@ function LiveCompany({ row, view, meId }: { row: CompanyRow; view: CompanyView; 
                   courseControl={position !== null && !leads && <CourseControl company={row} view={governance} asked={view.asked} />}
                 />
               )}
-              {isPrivate && <Holders holders={view.holders} founders={view.founders} />}
+              {isPrivate && <Holders holders={view.holders} founders={view.founders} pact={view.pact} />}
               <News news={view.news} />
             </>
           )}
@@ -310,7 +320,7 @@ function LiveCompany({ row, view, meId }: { row: CompanyRow; view: CompanyView; 
           {position === null && view.openRound !== null && <OpenRound round={view.openRound} />}
           {view.founded !== null && <FounderDesk row={row} view={view} founded={view.founded} />}
           {position !== null && position.shares > 0 && <ProposeVote row={row} view={view} />}
-          {!isPrivate && <Holders holders={view.holders} founders={view.founders} />}
+          {!isPrivate && <Holders holders={view.holders} founders={view.founders} pact={view.pact} />}
           {view.owners !== undefined && <Whose owners={view.owners} meId={meId} id={row.id} />}
         </div>
       </div>
@@ -352,7 +362,7 @@ function LiveHolding({ row, view, holding, meId }: { row: CompanyRow; view: Comp
           {isLeader(view) && board !== null && <ChairDesk view={view} row={row} board={board} />}
           <OpenMotions title={it.chair.waiting} testId="waiting-motions" motions={canWait} />
           <Discount holding={holding} />
-          <Holders holders={view.holders} founders={view.founders} />
+          <Holders holders={view.holders} founders={view.founders} pact={view.pact} />
           {view.owners !== undefined && <Whose owners={view.owners} meId={meId} id={row.id} />}
           {view.history !== null && view.history.length > 1 && <History history={view.history} listed={row.listed} />}
           {governance !== null && board !== null && rules !== undefined && <Governance view={governance} teamCounts={rules.teamCounts} courseControl={false} />}

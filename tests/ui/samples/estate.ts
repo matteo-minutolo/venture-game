@@ -58,8 +58,8 @@ export const PASSING: PassingView = {
   dead: ANNA, bornIso: '1991-04-02', dayIso: '2060-06-01', age: 69, years: 35, life: LIFE_OF_ANNA,
   posts: [{ companyId: ALFA.id, companyName: 'Alfa', kind: 'ceo', area: null }, { companyId: GROUP.id, companyName: 'Bruni Partecipazioni', kind: 'chair', area: null }],
   parts: [
-    { person: LEO, cash: 500_000_00, shares: [{ ...ALFA, shares: 400 }, { ...GROUP, shares: 500_000 }], value: 6_000_000_00, tax: 450_000_00, decides: [ALFA], due: { left: 360_000_00, parts: 4, nextIso: '2061-06-01' } },
-    { person: NINA, cash: 500_000_00, shares: [{ ...ALFA, shares: 400 }, { ...GROUP, shares: 500_000 }], value: 6_000_000_00, tax: 450_000_00, decides: [], due: null },
+    { person: LEO, cash: 500_000_00, shares: [{ ...ALFA, shares: 400 }, { ...GROUP, shares: 500_000 }], value: 6_000_000_00, tax: 450_000_00, decides: [ALFA], seats: [ALFA], due: { left: 360_000_00, parts: 4, nextIso: '2061-06-01' } },
+    { person: NINA, cash: 500_000_00, shares: [{ ...ALFA, shares: 400 }, { ...GROUP, shares: 500_000 }], value: 6_000_000_00, tax: 450_000_00, decides: [], seats: [], due: null },
   ],
   choices: [{ person: LEO, relation: 'child', age: 26, isMinor: false }, { person: NINA, relation: 'child', age: 17, isMinor: true }],
 };
@@ -85,7 +85,7 @@ const line = (id: number, kind: NewsView['kind'], about: LifePerson | null, data
   ({ id, kind, about, data, companyName: company?.name ?? null });
 /** One of each entry that there may be, with what `EstateTold` (legacy.ts) says it has. */
 export const ESTATE_TOLD = [
-  line(-1, 'willWritten', null, { how: 'first' }), line(-2, 'willMended', ANNA), line(-3, 'giftMade', LEO, { companies: 1, tax: 20_000_00 }), line(-4, 'giftAnswers', ANNA, { cash: 40_000_00 }),
+  line(-1, 'willWritten', null, { how: 'first' }), line(-2, 'willMended', ANNA), line(-3, 'giftMade', LEO, { companies: 1, tax: 20_000_00 }), line(-4, 'giftAnswers', LEO, { cash: 40_000_00 }),
   line(-5, 'headDied', ANNA, { age: 69 }), line(-6, 'headRetired', ANNA, { age: 66 }), line(-7, 'inherited', ANNA, { cash: 500_000_00, companies: 2 }), line(-8, 'slighted', NINA), line(-9, 'reconciled', NINA),
   line(-10, 'seatsPassed', ANNA, { n: 1 }, ALFA), line(-11, 'leaderless', ANNA, {}, ALFA), line(-12, 'affairsClosed', ANNA, { sum: 60_000_00 }), line(-13, 'promiseCut', RITA, {}, ALFA), line(-14, 'contactsPassed', ANNA, { n: 4 }),
   line(-15, 'estateTax', null, { tax: 450_000_00, n: 5, part: 90_000_00 }), line(-16, 'taxPart', null, { part: 90_000_00, left: 360_000_00 }), line(-17, 'taxOver', null), line(-18, 'taxSale', null, { sum: 90_000_00 }, ALFA),

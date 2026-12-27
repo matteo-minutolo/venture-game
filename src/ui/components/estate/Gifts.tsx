@@ -56,7 +56,7 @@ export function Gifts({ view }: { view: EstateView }) {
         <ActionForm
           key={times} submit={t.go} onDone={(text) => { tellDone({ kind: 'done', text }); setAmount(null); setTimes(times + 1); }}
           proposal={terms === null || terms.block !== null || whom === undefined || amount === null ? null : {
-            title: t.title, text: `${fill(t.text, words)} ${t.back}`, facts, note: `${years.counts} ${years.answers}`, command: { c: 'give', to: whom.id, companyId, amount, tax: terms.tax }, quiet: true, done: fill(t.done, words),
+            title: t.title, text: `${fill(t.text, words)} ${t.back}`, facts, note: `${years.counts} ${years.answers}`, command: { c: 'give', to: whom.id, companyId, amount, tax: terms.tax }, refusals: { termsChanged: t.changed }, quiet: true, done: fill(t.done, words),
           }}
         >
           <div className="choice">

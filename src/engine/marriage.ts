@@ -13,7 +13,7 @@ import { meet } from './careers';
 import { setExtra } from './columns';
 import { fameOf, fameStars } from './fame';
 import { beginWedding, endCourtship, endWedding, livingCostM, tellFamily } from './household';
-import { freeFirstName } from './identities';
+import { freeFirstName, isReal } from './identities';
 import { introducedToPlayer, joinByWedding } from './houseTies';
 import { incomeM } from './jobs';
 import { isCloseKin, kinOf, relationOf, spouseOf } from './kin';
@@ -59,13 +59,13 @@ const canPay = (w: World, cost: Cents): boolean => cost <= Math.max(0, balance(w
 
 // ---- Whom one may meet
 
-/** Those of the world whom the player could meet in a place: grown, not married, no relative, not a real person, and of a like age. */
+/** Those of the world whom the player could meet in a place: grown, not married, no relative, neither a real person nor a relative of one, and of a like age. The only door into the player's family for who is not made up for it. */
 function mayMeet(w: World, person: Person, quarter: Day): boolean {
   const { id, birthDay, deathDay, wed } = person;
   const me = w.persons[w.playerId!]!;
   return deathDay === null && id !== me.id && wed === undefined && yearsBetween(birthDay, quarter) >= ADULT_AGE
     && Math.abs(birthDay - me.birthDay) <= w.pack.params.marriage.yearsApart * DAYS_PER_YEAR
-    && !(w.identities?.personIds.includes(id) ?? false) && w.player!.parted?.[id] === undefined && tieWith(w, id)?.tie !== 'rival'
+    && !isReal(w, id) && w.player!.parted?.[id] === undefined && tieWith(w, id)?.tie !== 'rival'
     && relationOf(w, me.id, id) === null && !isCloseKin(w, me.id, id);
 }
 

@@ -64,8 +64,8 @@ describe(V14, () => {
     });
   });
 
-  /** What the engine of version 14 (705ac99) makes of its own save, with a player who works, founds, studies, has a family and two holdings: with no reload and with one every 97 days. */
-  const EXPECTED = 'f22ba899f316e0fed86cf54be12e6662ae39a6c17f45355602039f7eb14385c5';
+  /** What the engine of version 14 (that of 72bd23a, with the fame of who sells a company as R249 has it) makes of its own save, with a player who works, founds, studies, has a family and two holdings: with no reload and with one every 97 days. */
+  const EXPECTED = 'fe93bae6fc5c8c62c5b072a2548009628cd7dc42aef8b285c9565ef66030cdd9';
 
   it.each([null, 97])('goes on for 800 days as with its own engine, opened again every so many days: %s', (reloadEvery) => {
     const { w, answers } = playOn({ deserialize, serialize, advanceDays, applyCommand }, textOf(V14), 800, reloadEvery, undefined, holdingMovesOf);

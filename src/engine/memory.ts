@@ -11,8 +11,8 @@ import { meetThoseOf, mostImportant, postOf } from './careers';
 import { companiesOf, rememberFounder, stake } from './captable';
 import { endWedding, namedByFamily } from './household';
 import { tidyIdentities } from './identities';
-import { isTold } from './kin';
-import { isFamilyKinId } from './kinIds';
+import { isTold, kinOf, spouseOf } from './kin';
+import { isFamilyKinId, isHouseKinId } from './kinIds';
 import { forgetOldHouses, houseOf } from './houses';
 import { estimate, publicNetWorth } from './knowledge';
 import { balance, transfer } from './ledger';
@@ -305,6 +305,15 @@ export function prunePeople(w: World): void {
   const named = namedPeople(w);
   const open = new Set(w.talent);
   const idle: Id[] = [];
+  const hasPart = (id: Id): boolean => w.persons[id]!.isPlayer || w.roles[id] !== undefined || w.holdings[id] !== undefined
+    || w.investorProfiles[id] !== undefined || open.has(id) || named.has(id) || w.careers[id] !== undefined
+    || w.player?.met[id] !== undefined || w.persons[id]!.repIndustry >= FAMOUS || balance(w, id) >= ESTATE_FOR_AN_HEIR || isTold(w, id) || houseOf(w, id) !== null;
+  // Of a great family that is one no more: nobody is left without a child, nor without who they are married to, while they are there themselves.
+  const hasParent = (id: Id): boolean => kinOf(w, id).parents.some((parent) => w.persons[parent]?.deathDay === null);
+  const isAlone = (id: Id): boolean => {
+    const spouse = spouseOf(w, id);
+    return !hasParent(id) && (spouse === null || (isHouseKinId(spouse) && !hasPart(spouse) && !hasParent(spouse)));
+  };
   // Keys that are ids are read in ascending order.
   for (const key in w.persons) {
     const id = Number(key);
@@ -316,12 +325,11 @@ export function prunePeople(w: World): void {
       forget(w, id);
       continue;
     }
-    const hasPart = person.isPlayer || w.roles[id] !== undefined || w.holdings[id] !== undefined
-      || w.investorProfiles[id] !== undefined || open.has(id) || named.has(id) || w.careers[id] !== undefined
-      || w.player?.met[id] !== undefined || person.repIndustry >= FAMOUS || balance(w, id) >= ESTATE_FOR_AN_HEIR || isTold(w, id) || houseOf(w, id) !== null;
-    // Whoever has come into the world for a family, the player's or a great one, and is of it no more leaves by themself: how many they are must not change who else does.
-    if (!hasPart && isFamilyKinId(id)) leaveScene(w, id);
-    else if (!hasPart) idle.push(id);
+    if (!hasPart(id)) {
+      // Whoever has come into the world for a family, the player's or a great one, and is of it no more leaves by themself: how many they are must not change who else does.
+      if (!isFamilyKinId(id)) idle.push(id);
+      else if (!isHouseKinId(id) || isAlone(id)) leaveScene(w, id);
+    }
   }
   const extra = idle.length - Math.ceil(IDLE_PER_COMPANY * w.companyIds.length);
   for (const id of idle.slice(0, Math.max(0, extra))) leaveScene(w, id);

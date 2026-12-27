@@ -12,6 +12,7 @@ import { balance, totalCash, transfer } from '../../src/engine/ledger';
 import type { LifeCardDef, LifeEffect, LifeWho } from '../../src/engine/lifeCatalogue';
 import { lifeAttention, lifeRisk, moneyOf, openLifeCards, openOptions, stepLifeDay, tidyLife } from '../../src/engine/lifeEvents';
 import { isStillTrue, lessonBetween, strangers, subjectsOf } from '../../src/engine/lifeFits';
+import { createPerson } from '../../src/engine/people';
 import { applyCommand } from '../../src/engine/player';
 import { addRole, attentionOf, removeRole } from '../../src/engine/roles';
 import { deserialize, problemsInSave, serialize } from '../../src/engine/save';
@@ -19,6 +20,7 @@ import { advanceDay, advanceDays, buryDead } from '../../src/engine/tick';
 import { ABILITIES, WORLD } from '../../src/engine/types';
 import type { Company, Id, LifeCard, World } from '../../src/engine/types';
 import { newsView } from '../../src/engine/views';
+import { lifeCardViews } from '../../src/engine/views/life';
 import { newWorkId } from '../../src/engine/workIds';
 import { loanEndText, lifeNewsText } from '../../src/i18n/lifeEvents';
 import { asBeforeCharacters, mkBoard, mkCompany, mkPerson, mkTeam, setSkill, smallWorld, withPlayer } from './helpers';
@@ -296,6 +298,50 @@ describe('whom it may be about', () => {
     expect([who(w, 'contact'), strangers(w, 'leader')]).toEqual([[[ada, null]], [boss]]);
     w.identities = { personIds: [ada, boss], familyIds: [], drawnNames: {}, taken: { companies: [], people: [] } } as never;
     expect([who(w, 'contact'), strangers(w, 'leader')]).toEqual([[], []]);
+  });
+
+  it('nor who has only the surname of a real person, whatever they are to the player; the others still are', () => {
+    const { w } = scene();
+    const families = [createPerson(w).familyId, createPerson(w).familyId] as const;
+    const [ada, bea] = families.map((familyId) => known(w, 60, { familyId })) as [Id, Id];
+    const [boss, other] = families.map((familyId) => mkPerson(w, { familyId }).id) as [Id, Id];
+    for (const id of [ada, bea]) bonds.setTie(w, id, 'friend', 'card');
+    for (const ceoId of [boss, other]) mkCompany(w, { ceoId });
+    expect([who(w, 'friend'), strangers(w, 'leader')]).toEqual([[[ada, null], [bea, null]], [boss, other]]);
+    w.identities = { packId: 'x', title: 'x', companies: {}, personIds: [], familyIds: [families[0]], drawnNames: {}, taken: { companies: [], people: [] } };
+    expect([who(w, 'friend'), strangers(w, 'leader')]).toEqual([[[bea, null]], [other]]);
+  });
+
+  it('but a card about one of them that is waiting already is read, answered and closed as any other, and what was lent comes back', () => {
+    const make = () => {
+      const w = withPlayer('large', { world: smallWorld(760, 0.02) });
+      const { familyId } = createPerson(w), friend = known(w, 70, { familyId, birthDay: w.day - 40 * 366 });
+      bonds.setTie(w, friend, 'friend', 'card');
+      transfer(w, WORLD, friend, 1_000_000_00, 'seed');
+      transfer(w, WORLD, w.playerId!, 10_000_000_00, 'seed');
+      const card = open(w, 'prestitoAmico', friend);
+      w.identities = { packId: 'x', title: 'x', companies: {}, personIds: [], familyIds: [familyId], drawnNames: {}, taken: { companies: [], people: [] } };
+      const again = deserialize(serialize(w));
+      tidyLife(again);
+      expect(problemsInSave(again)).toEqual([]);
+      expect(lifeCardViews(again, again.playerId!)).toMatchObject([{ id: card.id, person: { id: friend } }]);
+      return { w: again, card, friend };
+    };
+    const { w, card, friend } = make();
+    const lends = openOptions(w, card).find((option) => moneyOf(w, card, option)?.how === 'lend')!;
+    expect(applyCommand(w, { c: 'answerLife', cardId: card.id, option: lends })).toEqual({ ok: true });
+    const [loan] = Object.values(w.player!.lifeLoans);
+    expect(loan).toMatchObject({ personId: friend });
+    advanceDays(w, loan!.endDay - w.day);
+    expect([w.player!.lifeCards[card.id], w.player!.lifeLoans]).toEqual([undefined, {}]);
+    expect(told(w, 'loanEnded')).toMatchObject([{ personId: friend, data: { why: 'over' } }]);
+    expect(checkInvariants(w)).toEqual([]);
+
+    const silent = make();
+    advanceDays(silent.w, 14);
+    expect(silent.w.player!.lifeCards[silent.card.id]).toBeUndefined();
+    expect(told(silent.w, 'lifeSettled')).toMatchObject([{ personId: friend, data: { by: 'silence' } }]);
+    expect(checkInvariants(silent.w)).toEqual([]);
   });
 
   it('is not somebody who has much more at hand who asks for a loan, unless they have just lost their post or lead a company in trouble (R188, R195)', () => {

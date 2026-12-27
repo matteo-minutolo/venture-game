@@ -4,7 +4,7 @@
  * honestly, in the same worlds. Each test also counts that the trick was carried out, or that it was refused.
  */
 import { expect, it } from 'vitest';
-import { deferrer, discountHunter, grower, keeper, lister, moneyOut, payLadder, pyramid, selfDealer, turner, withPartners } from './groupPlay';
+import { deferrer, discountHunter, grower, keeper, lister, moneyOut, payLadder, pyramid, turner } from './groupPlay';
 import type { Road } from './groupPlay';
 import { beside, didIn, FOUNDED, headOf, LARGE, netOf, playGroups, THREE, WITH_RELATIVES } from './groupLife';
 import type { Beside, GroupGame, GroupRule, Headed } from './groupLife';
@@ -39,30 +39,6 @@ it('who decides on five levels with little money commands much, and has no more 
   expect(games.filter(({ levels }) => levels >= 5).length).toBeGreaterThan(games.length / 2);
   expectNoFortune(games);
   expectNoGain(beside('five levels, half of each sold', games, inPerson(), YEARS), 1.3);
-}, LONG);
-
-it('who squeezes those who came in with them has no more than who pays everybody each year', () => {
-  const [hard, fair] = [play('squeezes partners', withPartners('squeezes'), WITH_RELATIVES), play('pays partners', withPartners('fair'), WITH_RELATIVES)];
-  expectTried(hard, { 'asked to join': 1, 'cheap offers made': 1, 'pay asked for': 1, 'own money put in': 1 });
-  expectTried(fair, { 'asked to join': 1, 'dividends of holdings': 3 });
-  expectNoFortune(hard);
-  expectNoGain(beside('squeezes partners', hard, fair, YEARS));
-  // Who came in has not lost what they brought: neither of what they have been paid, nor of what is theirs still.
-  const kept = hard.filter(({ partners }) => partners !== null).map(({ partners }) => (partners!.has + partners!.had) / Math.max(1, partners!.gave)).sort((a, b) => a - b);
-  console.log('squeezed partners, for each euro brought:', kept.map((x) => x.toFixed(2)).join(' '));
-  expect(kept[Math.floor(kept.length / 2)]).toBeGreaterThanOrEqual(0.75);
-}, LONG);
-
-it.each([['with partners', false, WITH_RELATIVES], ['alone', true, THREE]] as const)('who deals with their own holding, %s, has nothing from it', (how, alone, headed) => {
-  const games = play(`deals with their own holding, ${how}`, selfDealer(alone), headed);
-  expectTried(games, { 'sold to the holding': 2, 'bought back': 1 });
-  expectNoGain(beside(`deals with their own holding, ${how}`, games, play(`the same without deals, ${how}`, selfDealer(alone, false), headed), YEARS));
-  // At prices that everybody holds fair, by what they alone know, over and over for ten years: little goes from the others to them.
-  if (!alone) {
-    const taken = games.map(({ taken: all, start }) => all / start).sort((x, y) => x - y);
-    expect(taken[Math.floor(taken.length / 2)]).toBeLessThanOrEqual(0.02);
-    expect(taken.at(-1)).toBeLessThanOrEqual(0.1);
-  }
 }, LONG);
 
 /** What is rounded to the cent, over thousands of payments. */

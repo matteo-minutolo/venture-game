@@ -2,9 +2,10 @@
  * How what somebody leaves is divided, and the only road by which it moves (`settleEstate`): shares in whole numbers and money to the cent, the tax included. Of a group only the shares that the dead had
  * themself are divided: what is under them does not move. Called by people.ts once their loans are paid and what they had promised has come back.
  */
+import { note } from './bonds';
 import { yearsBetween } from './calendar';
 import { companiesOf, transferShares } from './captable';
-import { duesOf, hadBy, passDues, payAtOnce, shareOut, taxParts, worthForTax } from './estateTax';
+import { duesOf, givenBy, hadBy, passDues, payAtOnce, shareOut, taxParts, worthForTax } from './estateTax';
 import { basisOf, takeWithCost } from './gifts';
 import { isMinor, kinOf, relationOf, relativesOf, spouseOf } from './kin';
 import { balance, transfer } from './ledger';
@@ -164,6 +165,8 @@ export function divide(w: World, deadId: Id): EstatePart[] {
  * they came to be, the tax written in them. What the dead had below zero, and what they still owed of another tax, is owed by the heirs, each for their part and never for more than they have had.
  */
 export function settleEstate(w: World, deadId: Id, parts: EstatePart[]): EstatePart[] {
+  if (isMended(w, deadId, new Set(companiesOf(w, deadId)))) tellEstate(w, 'willMended', { personId: deadId }, {});
+  const slights = slightsOf(w, deadId, parts);
   taxParts(w, deadId, parts);
   const hole = Math.max(0, -balance(w, deadId));
   // By what each has had, and not by what is left of it: where that is next to nothing, some would owe more than they have had.
@@ -187,7 +190,39 @@ export function settleEstate(w: World, deadId: Id, parts: EstatePart[]): EstateP
     if (part.personId === w.playerId) tellPlayer(w, deadId, part);
     payAtOnce(w, part, deadId, debts[i]!);
   });
+  // The weight of the kind is that of who has just less than enough: a part of it, and three times it for nothing at all.
+  for (const { personId, against, weight } of slights) note(w, personId, against, 'slighted', undefined, undefined, weight / w.pack.params.bonds.weights.slighted);
   return parts;
+}
+
+/** `personId` holds it against `against`, who has the most, that they have had less than half of what would have been theirs; `weight`: how much, in points of opinion. */
+export interface Slight { personId: Id; against: Id; weight: number }
+
+/**
+ * Who feels left out by those parts: by what each would have had without a will, what they were given in these years included, or it would be enough to give it all away before. Not a small child, who does not
+ * reckon; and nobody where nothing is.
+ */
+export function slightsOf(w: World, deadId: Id, parts: readonly EstatePart[]): Slight[] {
+  const { slighted: { below, most } } = w.pack.params.estate, least = w.pack.params.bonds.weights.slighted;
+  const had = new Map<Id, Cents>();
+  for (const { to, value } of givenBy(w, deadId)) had.set(to, (had.get(to) ?? 0) + value);
+  for (const { personId, value } of parts) had.set(personId, (had.get(personId) ?? 0) + value);
+  const all = [...had.values()].reduce((sum, one) => sum + one, 0);
+  const against = [...had].reduce<[Id, Cents] | null>((first, one) => (first === null || one[1] > first[1] ? one : first), null)?.[0];
+  if (against === undefined || all === 0) return [];
+  return [...byRule(w, deadId)].flatMap(([personId, { num, den }]): Slight[] => {
+    const enough = below * Number((BigInt(all) * num) / den), theirs = had.get(personId) ?? 0;
+    if (theirs >= enough || personId === against || isMinor(w, personId)) return [];
+    return [{ personId, against, weight: Math.round(least + (most - least) * (1 - theirs / enough)) }];
+  });
+}
+
+/** Whether the will names somebody, or something, that is no more. */
+function isMended(w: World, deadId: Id, held: ReadonlySet<Id>): boolean {
+  const will = w.wills[deadId];
+  if (will === undefined) return false;
+  const lines = [...Object.values(will.shares), will.cash, will.rest];
+  return Object.keys(will.shares).some((id) => !held.has(Number(id))) || lines.flat().some(([id]) => !isAlive(w, id));
 }
 
 /** Who is played has had something: they are told; and it is no growth of theirs since they married (R199). */

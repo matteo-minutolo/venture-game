@@ -1,5 +1,6 @@
 /** The player writes a will and tears it up, gives to relatives, makes pacts and leaves them, and tries to retire; and, when somebody has died, says as whom to go on. Now and then on terms that are not those. */
 import { companiesOf } from '../../../src/engine/captable';
+import { giftTerms } from '../../../src/engine/gifts';
 import { relativesOf } from '../../../src/engine/kin';
 import { balance } from '../../../src/engine/ledger';
 import type { Bequest, Command, Id, World } from '../../../src/engine/types';
@@ -27,8 +28,11 @@ export function moves(w: World, run: (cmd: Command) => void, u: (...key: number[
   if (u(967) < 0.4) run({ c: 'writeWill', will: { heirId: pick(near, 968) ?? null, shares: given === undefined ? {} : { [given]: parts(970) }, cash: parts(980), rest: u(990) < 0.5 ? [] : parts(991) } });
   if (u(998) < 0.05) run({ c: 'writeWill', will: null });
   const to = pick(near, 999);
-  if (to !== undefined && u(1000) < 0.4) run({ c: 'give', to, companyId: null, amount: some(Math.max(1, balance(w, me) / 20), 1001), tax: 0 });
-  if (to !== undefined && given !== undefined && u(1002) < 0.4) run({ c: 'give', to, companyId: given, amount: some(w.companies[given]!.shares[me]! / 4, 1003), tax: 0 });
+  const give = (companyId: Id | null, amount: number) => run({ c: 'give', to: to!, companyId, amount, tax: u(1008) < 0.1 ? 0 : giftTerms(w, me, to!, companyId, amount).tax });
+  if (to !== undefined && u(1000) < 0.4) give(null, some(Math.max(1, balance(w, me) / 20), 1001));
+  if (to !== undefined && given !== undefined && u(1002) < 0.4) give(given, some(w.companies[given]!.shares[me]! / 4, 1003));
+  const due = w.taxDue.find(({ personId }) => personId === me);
+  if (due !== undefined && u(1009) < 0.2) run({ c: 'payTaxDue', fromId: due.fromId });
   if (agreed !== undefined && u(1004) < 0.5) run({ c: 'offerPact', companyId: agreed, memberIds: near.filter((id: Id) => (w.companies[agreed]!.shares[id] ?? 0) > 0) });
   for (const key in w.pacts) if (u(1005, Number(key)) < 0.05) run({ c: 'leavePact', pactId: Number(key) });
   if (to !== undefined && u(1006) < 0.05) run({ c: 'retire', heirId: to, tax: 0 });

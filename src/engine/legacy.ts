@@ -4,7 +4,7 @@
  * estateTax.ts, pacts.ts, heirVotes.ts, succession.ts, arrivals.ts and dynastyStory.ts; what becomes of every field there is on the day of a passage, in passage.ts.
  */
 import { carryOutArrival, stepArrivalsMonth } from './arrivals';
-import { stepTaxDueMonth } from './estateTax';
+import { carryOutTax, stepTaxDueMonth } from './estateTax';
 import { carryOutGift, stepGiftsMonth } from './gifts';
 import { familyGoesOn } from './household';
 import { carryOutPact, endPactsOn, leavePactsOf, stepPactsMonth, tidyPacts } from './pacts';
@@ -27,6 +27,8 @@ export function carryOutEstate(w: World, playerId: Id, cmd: EstateCommand): Comm
       return carryOutWill(w, playerId, cmd);
     case 'give':
       return carryOutGift(w, playerId, cmd);
+    case 'payTaxDue':
+      return carryOutTax(w, playerId, cmd);
     case 'offerPact':
     case 'leavePact':
       return carryOutPact(w, playerId, cmd);

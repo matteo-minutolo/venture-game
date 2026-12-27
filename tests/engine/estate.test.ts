@@ -248,18 +248,18 @@ describe('what comes to who is played (R224)', () => {
     beginWedding(w, me, born(w, 50), { ownWorth: 1_000_00, warmth: 60 });
     const c = firm(w, [[mother, 400], [mkPerson(w).id, 600]], 5 * M), d = firm(w, [[mother, 50], [mkPerson(w).id, 50]]);
     setExtra(w.persons[mother]!, 'basis', { [d.id]: 7_000_00 });
-    give(w, mother, 30 * M);
+    give(w, mother, 3_000 * M);
     const worth = worthForTax(w, c.id, 400), news = w.news.length;
     const [part] = die(w, mother);
-    expect(part).toMatchObject({ personId: me, cash: 30 * M, value: 30 * M + worth + worthForTax(w, d.id, 50) });
+    expect(part).toMatchObject({ personId: me, cash: 3_000 * M, value: 3_000 * M + worth + worthForTax(w, d.id, 50) });
     expect(w.player!.costBasis).toMatchObject({ [c.id]: worth, [d.id]: 7_000_00 });
     expect(w.player!.costDay[c.id]).toBe(w.day);
     expect(w.player!.everHeld).toMatchObject({ [c.id]: w.day, [d.id]: w.day });
-    expect(balance(w, me)).toBe(30 * M - part!.tax);
+    expect(balance(w, me)).toBe(3_000 * M - part!.tax);
     expect(w.persons[me]!.wed!.ownWorth).toBe(1_000_00 + part!.value - part!.tax);
     expect(w.player!.taxPaidTotal).toBe(part!.tax);
     expect(w.news.slice(news).filter(({ kind }) => kind === 'inherited' || kind === 'estateTax').map(({ kind, personId, data }) => [kind, personId, data])).toEqual([
-      ['inherited', mother, { cash: 30 * M, companies: 2 }], ['estateTax', mother, { tax: part!.tax }],
+      ['inherited', mother, { cash: 3_000 * M, companies: 2 }], ['estateTax', mother, { tax: part!.tax }],
     ]);
     expect(problems(w)).toEqual([]);
   });
@@ -269,12 +269,14 @@ describe('the tax', () => {
   it('takes nothing of a small estate, then a tenth, a fifth, three tenths of what is above', () => {
     const { w } = alone();
     const { tax: rules } = w.pack.params.estate;
-    const of = (worth: number, heirs: number) => taxOnEstate(rules, worth * M, heirs) / M;
+    const of = (worth: number, heirs: number) => taxOnEstate(rules, Array.from({ length: heirs }, () => (worth * M) / heirs)) / M;
     expect([of(1, 1), of(3, 3), of(0, 0)]).toEqual([0, 0, 0]);
     expect([of(2, 1), of(11, 1), of(101, 1), of(201, 1)]).toEqual([0.1, 1, 19, 49]);
     // Rounded once, on the whole.
-    expect(taxOnEstate(rules, 1 * M + 5, 1)).toBe(1);
-    for (let worth = 0; worth < 300; worth += 7) expect(of(worth + 1, 3) - of(worth, 3)).toBeLessThanOrEqual(0.3 + 1e-9);
+    expect(taxOnEstate(rules, [1 * M + 5])).toBe(1);
+    // A cent to somebody more is no more than a cent untaxed.
+    expect(taxOnEstate(rules, [50 * M, 1, 1])).toBe(taxOnEstate(rules, [50 * M]));
+    for (let worth = 3; worth < 300; worth += 9) expect(of(worth + 3, 3) - of(worth, 3)).toBeLessThanOrEqual(0.9 + 1e-9);
   });
 
   it('six heirs pay as much as three, to the cent, each for what they have had', () => {
@@ -301,7 +303,7 @@ describe('the tax', () => {
     taxParts(w, me, whole);
     const all = sum(whole.map(({ tax }) => tax));
     // Twenty million leave the giver: what is given, and the tax on it as if it were all of an estate.
-    const tax = taxOnEstate(w.pack.params.estate.tax, 20 * M, 1), value = 20 * M - tax;
+    const tax = taxOnEstate(w.pack.params.estate.tax, [20 * M]), value = 20 * M - tax;
     transfer(w, me, one, value, 'inheritance');
     transfer(w, me, WORLD, tax, 'tax');
     w.gifts.push({ from: me, to: one, day: w.day - 360, companyId: null, shares: 0, value, tax });
@@ -311,12 +313,12 @@ describe('the tax', () => {
     w.gifts[0]!.day = addMonths(w.day, -121);
     const later = divide(w, me);
     taxParts(w, me, later);
-    expect(sum(later.map((part) => part.tax))).toBe(taxOnEstate(w.pack.params.estate.tax, 40 * M, 2));
+    expect(sum(later.map((part) => part.tax))).toBe(taxOnEstate(w.pack.params.estate.tax, [20 * M, 20 * M]));
     // Those of somebody else are not of this estate.
     Object.assign(w.gifts[0]!, { day: w.day - 10, from: other });
     const of = divide(w, me);
     taxParts(w, me, of);
-    expect(sum(of.map((part) => part.tax))).toBe(taxOnEstate(w.pack.params.estate.tax, 40 * M, 2));
+    expect(sum(of.map((part) => part.tax))).toBe(taxOnEstate(w.pack.params.estate.tax, [20 * M, 20 * M]));
   });
 
   it('a holding does not lower it, however many there are one above the other; nor does its discount', () => {
@@ -387,14 +389,17 @@ describe('how it is paid', () => {
     expect(problems(w)).toEqual([]);
     letGoOfDead(w, [dead]);
     expect(serialize(deserialize(serialize(w)))).toBe(serialize(w));
-    give(w, child, tax);
+    // Of who is played it is asked in no other way.
+    const me = w.playerId!;
+    w.taxDue[0]!.personId = me;
+    give(w, me, tax);
     const paid: Cents[] = [];
     for (let year = 1; year <= 6; year++) {
-      const before = balance(w, child);
+      const before = balance(w, me);
       w.day = addMonths(w.day, 12);
       stepTaxDueMonth(w);
       stepTaxDueMonth(w);
-      paid.push(before - balance(w, child));
+      paid.push(before - balance(w, me));
     }
     expect(sum(paid)).toBe(tax);
     expect(paid[5]).toBe(0);
@@ -459,22 +464,21 @@ describe('how it is paid', () => {
     expect(balance(minor, me)).toBe(0);
   });
 
-  it('keeps for who is played what they live on for six months, or it is in parts', () => {
-    const { w, me, mother, father } = alone();
-    die(w, father);
-    firm(w, [[mother, 900], [mkPerson(w).id, 100]], 20 * M);
-    const twin = structuredClone(w);
-    const probe = divide(w, mother);
-    taxParts(w, mother, probe);
-    // A little less than the tax on what there would then be, and what has to be kept.
-    give(w, mother, probe[0]!.tax);
-    die(w, mother);
-    expect(w.taxDue).toHaveLength(1);
-    expect(w.news.filter(({ kind }) => kind === 'estateTax').at(-1)!.data).toMatchObject({ n: 5, part: Math.ceil(w.taxDue[0]!.left / 5) });
-    give(twin, mother, 2 * probe[0]!.tax + 6 * livingCostM(twin));
-    die(twin, mother);
-    expect(twin.taxDue).toEqual([]);
-    expect(balance(twin, me)).toBeGreaterThanOrEqual(6 * livingCostM(twin));
+  it('a small sum is paid at once, if who is played has it and is left enough to live on; otherwise it is in parts like any other', () => {
+    for (const cash of [0, 1 * M]) {
+      const { w, me, mother, father } = alone();
+      die(w, father);
+      const c = mkCompany(w, { listed: true, price: 1_00, ceoId: mkPerson(w).id });
+      issueShares(w, c.id, mother, 1_050_000);
+      issueShares(w, c.id, PUBLIC, 2_000_000);
+      give(w, me, cash);
+      const [part] = die(w, mother);
+      // A tenth of what is above a million.
+      expect(part!.tax).toBe(5_000_00);
+      expect(part!.tax).toBeLessThan(6 * livingCostM(w));
+      expect([balance(w, me), w.taxDue.length]).toEqual(cash === 0 ? [0, 1] : [cash - 5_000_00, 0]);
+      expect(w.news.filter(({ kind }) => kind === 'estateTax').at(-1)!.data).toEqual(cash === 0 ? { tax: 5_000_00, n: 5, part: 1_000_00 } : { tax: 5_000_00 });
+    }
   });
 });
 

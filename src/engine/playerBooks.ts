@@ -8,6 +8,7 @@ import { founderLock, foundedOf, notePaid } from './founded';
 import { returnShares, transferShares } from './captable';
 import { meet, meetThoseOf } from './careers';
 import { onProceeds } from './books';
+import { takeWithCost } from './gifts';
 import { isByIdea, noteBuyer } from './ideaWorth';
 import { balance, transfer } from './ledger';
 import { addNews } from './news';
@@ -159,6 +160,8 @@ export function handOver(w: World, companyId: Id, to: Id, shares: number): void 
   if (shares === 0) return;
   // As when they sell: those that came with a post go last.
   forgetGiven(w, c, Math.max(0, shares - Math.max(0, held - inAll(givenTo(w, c)))));
+  // Whoever has them pays, the day they sell, what the player would have (R227).
+  takeWithCost(w, to, companyId, shares, mulDiv(state.costBasis[companyId] ?? 0, shares, held).quotient);
   if (shares === held) {
     delete state.costBasis[companyId];
     delete state.costDay[companyId];

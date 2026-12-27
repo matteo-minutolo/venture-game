@@ -121,7 +121,7 @@ export interface Person {
   placed?: { companyId: Id; until: Day };
   /**
    * Of a relative of who is played, by company: what the shares they were given, or have inherited, had cost whoever had them before. The gain is taxed the day they sell, as it would have been.
-   * And of who they have separated from, for the shares these were given (R227). Of nobody else; who is played has all of it in `PlayerState.costBasis` (kept by gifts.ts).
+   * And of who they have separated from, for the shares these were given (R227). Of nobody else; who is played has all of it in `PlayerState.costBasis` (kept by basis.ts).
    */
   basis?: Record<Id, Cents>;
 }

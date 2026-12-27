@@ -3,14 +3,18 @@ import { describe, expect, it } from 'vitest';
 import { addMonths, yearsBetween } from '../../src/engine/calendar';
 import { issueShares } from '../../src/engine/captable';
 import { bearChild } from '../../src/engine/children';
+import { rawFittizioIt } from '../../src/datapacks/fittizio-it';
+import { loadDataPack } from '../../src/engine/datapack';
 import { fameOf, fameStars, initialFame } from '../../src/engine/fame';
+import { membersOf } from '../../src/engine/houses';
+import { createWorld } from '../../src/engine/worldgen';
 import { executeIpo } from '../../src/engine/listed';
 import { stepCompanyMonth } from '../../src/engine/financials';
 import { checkInvariants } from '../../src/engine/invariants';
 import { transfer } from '../../src/engine/ledger';
 import { endCompany } from '../../src/engine/lifecycle';
 import { bringKin } from '../../src/engine/people';
-import { bumpPrestige, fameOfName, prestigeStars, startingFame, stepPrestigeYear } from '../../src/engine/prestige';
+import { bumpPrestige, creditOf, fameOfName, prestigeStars, startingFame, stepPrestigeYear } from '../../src/engine/prestige';
 import { rolesOf } from '../../src/engine/roles';
 import { deserialize, serialize } from '../../src/engine/save';
 import { passOn } from '../../src/engine/succession';
@@ -20,7 +24,7 @@ import { WORLD } from '../../src/engine/types';
 import type { Company, Id, World } from '../../src/engine/types';
 import { newsView } from '../../src/engine/views';
 import { knownNetWorth } from '../../src/engine/views/player';
-import { addFamily, addHouses, mkCompany, mkEarning, mkPerson, smallWorld, withPlayer } from './helpers';
+import { addFamily, addHouses, mkCompany, mkEarning, mkHolding, mkPerson, smallWorld, withPlayer } from './helpers';
 
 const M = 1_000_000_00;
 const scene = (seed = 794) => {
@@ -70,25 +74,82 @@ describe('a name', () => {
     }
   }, 60_000);
 
-  it('rises with the companies that who is of it leads well, one by one, up to so many, and only once they have led them for a year', () => {
-    const after = (howMany: number, how: Partial<Company> = {}, since = 800, isTheirs = true) => {
+  it('rises with the companies that who is of it leads well, up to so many, and only once they have led them for a year', () => {
+    const after = (howMany: number, how: Partial<Company> = {}, since = 800, isTheirs = true, theirs = 400) => {
       const { w, ally, heads: [head] } = stripped();
       w.houses[ally]!.prestige = 0.2;
       for (let i = 0; i < howMany; i++) {
         const c = mkEarning(w, 10 * M, { stage: 'mature', ceoId: isTheirs ? head : mkPerson(w).id, ceoSinceDay: w.day - since, ...how });
-        issueShares(w, c.id, head, 1_000);
+        issueShares(w, c.id, head, theirs);
+        // Of two others, neither of whom has more.
+        for (let one = 0; one < 2; one++) issueShares(w, c.id, mkPerson(w).id, (1_000 - theirs) / 2);
       }
       stepPrestigeYear(w);
       return w.houses[ally]!.prestige - 0.2;
     };
-    const { ledY, mostLed } = scene().w.pack.params.houses.prestige;
-    expect(after(1)).toBeCloseTo(ledY, 9);
-    expect(after(3)).toBeCloseTo(3 * ledY, 9);
-    expect(after(mostLed + 3)).toBeCloseTo(mostLed * ledY, 9);
-    for (const none of [after(1, { distressMonths: 2 }), after(1, {}, 100), after(1, {}, 800, false)]) expect(none).toBeCloseTo(0, 9);
+    const { ledY, mostLed, heldPart, half } = scene().w.pack.params.houses.prestige, adds = (n: number) => ledY * n * (1 - 0.2 / (n / (n + half)));
+    expect(after(1)).toBeCloseTo(adds(1), 9);
+    expect(after(3)).toBeCloseTo(adds(3), 9);
+    expect(after(mostLed + 3)).toBeCloseTo(adds(mostLed), 9);
+    // Those of which they have more than half together, whoever leads them, count for a part of one; and never twice.
+    expect([after(1, {}, 800, false, 502), after(3, {}, 800, false, 502), after(1, {}, 100, true, 502)]).toEqual([adds(heldPart), adds(3 * heldPart), adds(heldPart)].map((x) => expect.closeTo(x, 9)));
+    expect(after(1, {}, 800, true, 502)).toBeCloseTo(adds(1), 9);
+    for (const none of [after(1, { distressMonths: 2 }), after(1, {}, 100), after(1, {}, 800, false), after(1, {}, 800, false, 500), after(1, { distressMonths: 2 }, 800, false, 502)]) expect(none).toBeCloseTo(0, 9);
     // One that has not grown yet says nothing of them, and holds nothing up.
     expect(after(1, { stage: 'seed' })).toBeCloseTo(-0.2 * scene().w.pack.params.houses.prestige.fadeY, 9);
   }, 60_000);
+
+  it('rises also for a company that they have through a holding, and for one that the family has together', () => {
+    const rise = (how: 'holding' | 'together' | 'alone'): number => {
+      const { w, ally, heads: [head], children: [[grown]] } = stripped(), c = mkEarning(w, 10 * M, { stage: 'mature', ceoId: mkPerson(w).id, ceoSinceDay: w.day - 800 });
+      w.houses[ally]!.prestige = 0.2;
+      const holderId = how === 'holding' ? mkHolding(w, { ceoId: head, holders: [[head, 1_000]] }).id : head;
+      issueShares(w, c.id, holderId, how === 'holding' ? 600 : 300);
+      issueShares(w, c.id, how === 'together' ? grown : mkPerson(w).id, how === 'holding' ? 400 : 300);
+      issueShares(w, c.id, mkPerson(w).id, 100);
+      stepPrestigeYear(w);
+      return w.houses[ally]!.prestige - 0.2;
+    };
+    expect([rise('holding') > 0, rise('together') > 0, rise('alone')]).toEqual([true, true, expect.closeTo(0, 9)]);
+  }, 60_000);
+
+  it('goes as far as they do: who builds well comes from one star to three in twenty-five to thirty years, and hardly to five in a life; and with one company alone never to four', () => {
+    const { w, ally, heads: [head] } = stripped(), starsAfter: number[] = [], own: Company[] = [];
+    w.houses[ally]!.prestige = 0.05;
+    // One they have founded and lead has grown after eight years; a second one, that somebody else leads, after fourteen; a third after twenty, and a fourth after thirty.
+    for (let year = 1; year <= 50; year++) {
+      if ([8, 14, 20, 30].includes(year)) {
+        const c = mkEarning(w, 10 * M, { stage: 'mature', ceoId: own.length === 0 ? head : mkPerson(w).id, ceoSinceDay: w.day - 800 });
+        issueShares(w, c.id, head, 1_000);
+        own.push(c);
+        if (own.length <= 2) bumpPrestige(w, ally, w.pack.params.houses.prestige.founder);
+      }
+      years(w, 1);
+      w.persons[head]!.repIndustry = 0.6;
+      starsAfter[year] = 1 + 4 * w.houses[ally]!.prestige;
+    }
+    expect([starsAfter[24]! < 3, starsAfter[31]! >= 2.75], starsAfter.map((x) => x.toFixed(2)).join(' ')).toEqual([true, true]);
+    expect(starsAfter[50]).toBeLessThan(4.5);
+    const one = stripped(), c = mkEarning(one.w, 10 * M, { stage: 'mature', ceoId: one.heads[0], ceoSinceDay: one.w.day - 800 });
+    issueShares(one.w, c.id, one.heads[0], 1_000);
+    one.w.houses[one.ally]!.prestige = 0.05;
+    years(one.w, 100);
+    expect(1 + 4 * one.w.houses[one.ally]!.prestige).toBeGreaterThan(3);
+    expect(1 + 4 * one.w.houses[one.ally]!.prestige).toBeLessThan(3.5);
+  }, 60_000);
+
+  it('of a family of the world begins with what it has done: by what who leads it is known for, what they have founded, and the years with the companies they have', () => {
+    const names = [1, 2, 3].flatMap((seed) => {
+      const w = createWorld(loadDataPack(rawFittizioIt), { seed, scale: 1 }), all = Object.keys(w.houses).map(Number);
+      const stars = all.map((id) => prestigeStars(w, id));
+      expect(new Set(stars).size, `seed ${seed}`).toBeGreaterThanOrEqual(3);
+      expect(Math.max(...stars) - Math.min(...stars)).toBeGreaterThanOrEqual(1);
+      return all.map((id) => ({ prestige: w.houses[id]!.prestige, credit: creditOf(w, membersOf(w, id)), fame: fameOf(w, w.houses[id]!.headId) }));
+    });
+    const mean = (all: typeof names) => all.reduce((sum, { prestige }) => sum + prestige, 0) / all.length;
+    expect(mean(names.filter(({ credit }) => credit >= 1))).toBeGreaterThan(mean(names.filter(({ credit }) => credit === 0)) + 0.1);
+    expect(mean(names.filter(({ fame }) => fame > 0.5))).toBeGreaterThan(mean(names.filter(({ fame }) => fame < 0.4)) + 0.1);
+  }, 180_000);
 
   it('is made by who founds a company that becomes a great one, once', () => {
     const { w, ally, heads: [head] } = stripped(), { founder } = w.pack.params.houses.prestige;

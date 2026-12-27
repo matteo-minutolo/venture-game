@@ -157,13 +157,17 @@ describe('a feud begins', () => {
     expect(tieBetween(w, ally, foe)).toMatchObject({ kind: 'feud', why: 'dismissal', personIds: [head, winner] });
   }, 60_000);
 
-  it('or by a life card of the player, and is ended by one: peace changes nothing where there is none', () => {
+  it('or by a life card of the player, and one takes away half of what is left of it, with no peace: that has one price; and nothing where there is none', () => {
     const { w, me, mine, foe, heads: [, head] } = scene();
     tieByCard(w, head, 'feud');
     expect(tieBetween(w, mine, foe)).toMatchObject({ kind: 'feud', why: 'card', personIds: [me, head] });
+    const before = tieBetween(w, mine, foe)!.until - w.day, cost = tieTerms(w, me, foe).peace!.cost;
     tieByCard(w, head, null);
-    expect(newsView(w, me, 0, 1, true, ['houseTieOver']).rows[0]!.data).toMatchObject({ how: 'peace' });
-    expect(w.houseTies).toEqual([]);
+    expect(tieBetween(w, mine, foe)!.until - w.day).toBeCloseTo(before / 2, -1);
+    // Eight years of fifteen, with the one begun.
+    expect(tieTerms(w, me, foe).peace!.cost / cost).toBeCloseTo(8 / 15, 4);
+    expect(newsView(w, me, 0, 1, true, ['houseTieOver']).rows).toEqual([]);
+    w.houseTies = [];
     tieByCard(w, head, 'alliance');
     tieByCard(w, head, null);
     expect(tieBetween(w, mine, foe)).toMatchObject({ kind: 'alliance', why: 'card' });
@@ -309,7 +313,8 @@ describe('a feud has an end', () => {
     expect(offer(cost)).toEqual(OK);
     // A part of what all of them have, not of what who decides alone has; and never next to nothing.
     const { peacePart, peaceLeast } = w.pack.params.houses.ties, { worth } = houseView(w, me, foe)!;
-    expect(cost).toBeCloseTo(peacePart * (worth.low + worth.high) / 2, -2);
+    // One year of fifteen is over.
+    expect(cost).toBeCloseTo((14 / 15) * peacePart * (worth.low + worth.high) / 2, -2);
     expect([tieBetween(w, mine, foe), balance(w, me), balance(w, head)]).toEqual([null, had[0]! - cost, had[1]! + cost]);
     expect(newsView(w, me, 0, 1, true, ['houseTieOver']).rows[0]!.data).toMatchObject({ how: 'peace' });
     void peaceLeast;

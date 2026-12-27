@@ -7,7 +7,7 @@ import { addMonths } from '../../src/engine/calendar';
 import { setExtra } from '../../src/engine/columns';
 import { DataPackError, loadDataPack } from '../../src/engine/datapack';
 import { houseOf } from '../../src/engine/houses';
-import { makeTie, tieBetween, tieByCard } from '../../src/engine/houseTies';
+import { makeTie, tieBetween, tieByCard, tieTerms } from '../../src/engine/houseTies';
 import { kinOf, relationOf } from '../../src/engine/kin';
 import { HOUSE_NEEDS, HOUSE_WHO, hasCompany, isOfHouses, lifeProblems, loadLifeCards, loadLifeCardTexts } from '../../src/engine/lifeCatalogue';
 import type { LifeCardDef, LifeCardTexts } from '../../src/engine/lifeCatalogue';
@@ -161,11 +161,19 @@ describe('what they do', () => {
     throw new Error('it never ends so');
   }
 
-  it('peace ends the feud, and an insult that goes badly begins one, with its reason; and before it is chosen it is said that it may', () => {
+  it('a letter takes away half of what is left of the feud, and so of what peace costs, and is no peace; and an insult that goes badly begins one, with its reason; and before it is chosen it is said that it may', () => {
     const { w, me, mine, foe, heads: [, enemy] } = scene();
     const stakes = (defId: string, personId: Id) => { const tried = structuredClone(w), id = open(tried, defId, personId); return lifeCardViews(tried, me).find((view) => view.id === id)!.options.reduce<string[][]>((all, one) => { all[one.option] = one.stakes; return all; }, []); };
     expect(stakes('letteraDopoTantoTempo', enemy)[1]).toContain('mayPeace');
-    expect(tieBetween(answer(w, 'letteraDopoTantoTempo', enemy, 1, true), mine, foe)).toBeNull();
+    const before = tieBetween(w, mine, foe)!, melted = answer(w, 'letteraDopoTantoTempo', enemy, 1, true), left = tieBetween(melted, mine, foe)!;
+    expect(left).toMatchObject({ kind: 'feud', why: 'takeover', since: before.since });
+    expect(left.until - melted.day).toBeCloseTo((before.until - w.day) / 2, -1);
+    expect(tieTerms(melted, me, foe).peace!.cost / tieTerms(w, me, foe).peace!.cost).toBeLessThan(0.62);
+    // As many letters as there may be do not come to less than the least, nor to peace.
+    let last = melted;
+    for (let i = 0; i < 12; i++) last = answer(last, 'letteraDopoTantoTempo', enemy, 1, true);
+    expect(tieBetween(last, mine, foe)!.until).toBeGreaterThan(last.day);
+    expect(tieTerms(last, me, foe).peace!.cost).toBeGreaterThanOrEqual(w.pack.params.houses.ties.peaceLeast);
     expect(tieBetween(answer(w, 'letteraDopoTantoTempo', enemy, 1, false), mine, foe)).toMatchObject({ kind: 'feud', why: 'takeover' });
     w.houseTies = [];
     setExtra(w.persons[me]!, 'traits', ['spregiudicato']);
@@ -216,7 +224,7 @@ describe('their words', () => {
       expect(words.replace(/\{[^{}]*\}/g, ''), one.id).not.toMatch(/\b(siete (stat|andat|rimast)[ie]|sei (stat|andat|rimast)[oa]|marito|moglie|papà|mamma|padre|madre|nonn[oa]|figli[oa]|fratello|sorella)\b/i);
       one.options.forEach(({ good, bad }, i) => {
         for (const [effects, line] of [[good, texts[one.id]!.options[i]!.good], [bad, texts[one.id]!.options[i]!.bad ?? '']] as const) {
-          for (const e of effects) if (e.k === 'house') expect(line, one.id).toMatch(e.tie === 'alliance' ? /alleat/ : e.tie === 'feud' ? /lite|conto aperto/ : /lite è finita|lite finisce/);
+          for (const e of effects) if (e.k === 'house') expect(line, one.id).toMatch(e.tie === 'alliance' ? /alleat/ : e.tie === 'feud' ? /lite|conto aperto/ : /non è (ancora )?(la pace|finita)/i);
         }
       });
     }

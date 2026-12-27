@@ -43,9 +43,13 @@ export interface HouseParams {
     partnersY: number;
     most: number;
     mostOurs: number;
-    /** What peace costs, as a part of what all of the other family are worth to everybody, and at least; and for how many months after a feud has begun nobody hears of it. */
+    /**
+     * What peace costs with a feud that has all of its years before it (`feudYears`), as a part of what all of the other family are worth to everybody; the less there is left of it, the less it costs, but never less than
+     * `peaceLeast`. For how many months after a feud has begun nobody hears of it. And what part of what is left of one a card takes away, if it ends well (`thaw`).
+     */
     peacePart: number;
     peaceLeast: Cents;
+    thaw: number;
     restMonths: number;
   };
   /** When two of them fight for a market. */
@@ -63,9 +67,14 @@ export interface HouseParams {
   prestige: {
     /** That of the family of the player on the first day, by what they come from. */
     start: Record<FamilyKind, number>;
-    /** What a year adds: for a company of theirs led well, of one established, up to so many; and who has founded one of these. What is lost by a bankruptcy, and by a quarrel in the family. */
+    /**
+     * What a year adds for each established company of theirs that has done well, up to so many: all of it for one that somebody of them leads, `heldPart` of it for one of which they have more than half of the votes
+     * and somebody else leads. The nearer to how far so many take a name, the less: n of them take it to n / (n + `half`), so that a family with one company never comes to be worth what one with four is.
+     * And what who has founded one of these adds, once. What is lost by a bankruptcy, and by a quarrel in the family. */
     ledY: number;
     mostLed: number;
+    heldPart: number;
+    half: number;
     founder: number;
     bankrupt: number;
     quarrel: number;
@@ -92,12 +101,12 @@ export const housesSchema = z.strictObject({
   members: z.int().min(2).max(40), rememberedYears: years,
   ways: z.strictObject({ among: part, ours: part, wills: part, early: part, pacts: part, quarrelY: part }),
   ties: z.strictObject({
-    lean: part, ownMind: z.int().min(0).max(100), allianceYears: years, feudYears: years, partnersYears: years, partnersPart: part, partnersY: part, most: z.int().min(1).max(20), mostOurs: z.int().min(1).max(20), peacePart: part, peaceLeast: z.int().min(0), restMonths: z.int().min(0).max(120),
+    lean: part, ownMind: z.int().min(0).max(100), allianceYears: years, feudYears: years, partnersYears: years, partnersPart: part, partnersY: part, most: z.int().min(1).max(20), mostOurs: z.int().min(1).max(20), peacePart: part, peaceLeast: z.int().min(0), thaw: part, restMonths: z.int().min(0).max(120),
   }),
   market: z.strictObject({ weight: part, years: z.int().min(1).max(8), lost: part, chance: part, wear: years }),
   prestige: z.strictObject({
     start: z.strictObject({ unknown: part, comfortable: part, business: part, famous: part }),
-    ledY: part, mostLed: z.int().min(1).max(20), founder: part, bankrupt: part, quarrel: part, fadeY: part, fadeStars: stars, childPart: part, childStars: stars,
+    ledY: part, mostLed: z.int().min(1).max(20), heldPart: part, half: z.number().positive().max(20), founder: part, bankrupt: part, quarrel: part, fadeY: part, fadeStars: stars, childPart: part, childStars: stars,
   }),
   news: z.strictObject({ aYear: z.int().min(0).max(52), first: z.int().min(0).max(200) }),
 }) satisfies z.ZodType<HouseParams>;

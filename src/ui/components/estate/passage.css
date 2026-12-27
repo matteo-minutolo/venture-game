@@ -127,7 +127,7 @@
   .passage-on { grid-template-columns: 420px minmax(0, 1fr); }
   .passage-heir .passage-portrait .portrait-page { width: 380px; }
   .passage-heir h1 { font-size: 48px; }
-  .passage-block li, .passage-block.block-yours li { font-size: 17px; }
+  .passage-block li, .passage-block.block-yours li, .tax-need { font-size: 17px; }
 }
 
 /* It comes slowly, one thing after the other; for who has asked for no movement it is all there. */

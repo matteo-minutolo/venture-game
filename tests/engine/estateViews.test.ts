@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { applyCommand } from '../../src/engine/commands';
 import { balance, transfer } from '../../src/engine/ledger';
+import { addNews } from '../../src/engine/news';
 import { advanceDay } from '../../src/engine/tick';
 import { WORLD } from '../../src/engine/types';
 import type { Id, Will, World } from '../../src/engine/types';
@@ -70,6 +71,28 @@ describe('what the player leaves', () => {
     expect(estateView(w, me)).toBeNull();
   }, 60_000);
 
+  it('says what each would have to pay, against the cash they would have, what the shares have paid and what the player could be paid', () => {
+    const { w, me, son, daughter, spouse, holding } = scene();
+    // Rich in shares, poor in cash: it all goes to the son but the money.
+    transfer(w, me, WORLD, balance(w, me), 'seed');
+    transfer(w, WORLD, me, 20_000_00, 'seed');
+    transfer(w, son, WORLD, Math.max(0, balance(w, son)), 'seed');
+    const will = { heirId: son, shares: {}, cash: [[spouse, 1000]] as [Id, number][], rest: [[son, 1000]] as [Id, number][] };
+    const need = viewOf(w, will).needs.find(({ personId }) => personId === son)!;
+    expect(need).toMatchObject({ cash: 0, parts: 5 });
+    expect(need.shortIso).not.toBeNull();
+    expect(need.part).toBeLessThan(need.left);
+    addNews(w, { kind: 'dividend', companyId: holding, personId: null, data: { total: 1_000_000_00, perShare: 1_000_00 } });
+    const [paid] = viewOf(w, will).needs, way = viewOf(w, will).ways.find(({ company }) => company.id === holding)!;
+    // What was paid on a thousand shares, less the tax on it.
+    expect(paid!.earnedY - need.earnedY).toBeGreaterThan(700_000_00);
+    expect(paid!.earnedY - need.earnedY).toBeLessThan(1_000_000_00);
+    expect(way.most).toBeGreaterThan(0);
+    expect(way.most).toBeLessThanOrEqual(balance(w, holding));
+    expect(viewOf(w).need).toBeNull();
+    expect(viewOf(w, { ...will, rest: [[daughter, 1000]] }).needs.map(({ personId }) => personId)).toEqual([daughter]);
+  }, 60_000);
+
   it('tells gifts, what they would cost, the tax still due and pacts', () => {
     const { w, me, son, daughter, companyId } = scene(), view = viewOf(w);
     expect(view.gifts.made.map(({ to, company }) => [to!.id, company?.id ?? null])).toEqual([[son, null], [son, companyId]]);
@@ -100,6 +123,8 @@ it('what the page of the passage promises is true the day after', () => {
   expect(page.parts.map(({ person }) => person.id).sort()).toEqual(heirs.map(({ person }) => person.id).sort());
   expect(part.value / foretold.value).toBeCloseTo(1, 1);
   expect(part.decides.map(({ id }) => id)).toContain(holding);
+  // Of all they owe: the son had something to pay already.
+  expect(part.need?.left ?? 0).toBe(sum(w.taxDue.filter(({ personId }) => personId === son).map(({ left }) => left)));
   const cash = balance(w, son);
   expect(applyCommand(w, { c: 'chooseHeir', personId: son })).toEqual({ ok: true });
   expect(w.playerId).toBe(son);

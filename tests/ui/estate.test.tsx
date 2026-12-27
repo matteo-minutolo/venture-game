@@ -13,7 +13,7 @@ import { useStore } from '../../src/ui/store';
 import type { SimClient } from '../../src/worker/client';
 import { App } from '../../src/ui/App';
 import { character, FakeWorker, giveSize, HEADER, RULES, settle } from './helpers';
-import { ALFA, ANNA, GROUP, divided, ESTATE, ESTATE_LARGE, ESTATE_NO_WILL, ESTATE_REFUSED, GIFT, GIFT_REFUSED, PACT_OFFERS, PASSING, PASSING_ALONE, STORY, STORY_ENDED, STORY_LONG } from './samples/estate';
+import { ALFA, ANNA, GROUP, NEED, divided, ESTATE, ESTATE_LARGE, ESTATE_NO_WILL, ESTATE_REFUSED, GIFT, GIFT_REFUSED, PACT_OFFERS, PASSING, PASSING_ALONE, PASSING_SHORT, STORY, STORY_ENDED, STORY_LONG } from './samples/estate';
 import { BRUNO, FAMILY, LEO, NINA, TREE } from './samples/family';
 
 const initial = useStore.getState();
@@ -133,6 +133,22 @@ describe('the will', () => {
     expect(screen.getAllByRole('status').some((el) => el.classList.contains('loss'))).toBe(true);
   });
 
+  test('warns of a tax that whoever goes on could not pay, and says what can be done', async () => {
+    view = divided({ ...ESTATE_LARGE, needs: [{ personId: LEO.id, ...NEED }, { personId: NINA.id, ...NEED }] }, { heirId: LEO.id, shares: {}, cash: [], rest: [] });
+    await open();
+    const warning = screen.getByTestId('will-need');
+    expect(warning.textContent).toMatch(/Se succedesse oggi, per la tassa a Leo servirebbero circa €.4,1.mln: in cassa ne avrebbe €.1,3.mln\. Dal 2062/);
+    expect(screen.getByTestId('will-alerts').textContent).toContain('Anche a Nina mancherebbero i soldi');
+    await click(within(warning).getByRole('button', { name: 'Che cosa si può fare' }));
+    expect(within(warning).getAllByRole('listitem').map((el) => el.textContent!.split(/[ :,]/)[0])).toEqual(['Lasciare', 'Farsi', 'Vendere', 'Mettere', 'Usare']);
+  });
+
+  test('says nothing of a tax that what the shares pay is enough for', async () => {
+    view = divided({ ...ESTATE_LARGE, needs: [{ personId: LEO.id, ...NEED, earnedY: NEED.part }] }, { heirId: LEO.id, shares: {}, cash: [], rest: [] });
+    await open();
+    expect(screen.queryByTestId('will-need')).toBeNull();
+  });
+
   test('of who may not write one cannot be signed', async () => {
     view = ESTATE_REFUSED;
     await open();
@@ -215,6 +231,20 @@ describe('the day somebody who is played dies', () => {
     await click(button('Continua come Leo'));
     expect(screen.getByRole('alert').textContent).toBe('Non si può.');
     expect((button('Continua come Leo') as HTMLButtonElement).disabled).toBe(false);
+  });
+  test('sets the tax of each year against what there is, and says what can be done only where it is not enough', async () => {
+    await show(PASSING_SHORT);
+    await click(button('Continua'));
+    expect(screen.getByTestId('tax-need').textContent).toMatch(/Ogni anno, dal 1º giugno 2061€.820.mila.*In cassa€.1,3.mln.*dal 2062 i soldi non bastano/);
+    expect(screen.getByRole('heading', { name: 'Che cosa si può fare' })).toBeTruthy();
+    cleanup();
+    await show(PASSING);
+    await click(button('Continua'));
+    expect(screen.getByTestId('tax-need').textContent).toContain('In cassa c’è quello che serve.');
+    expect(screen.queryByRole('heading', { name: 'Che cosa si può fare' })).toBeNull();
+    // Whoever owes nothing is not troubled with it.
+    await click(screen.getByRole('radio', { name: 'Nina' }));
+    expect(screen.queryByTestId('tax-need')).toBeNull();
   });
   test('with one only there is nothing to choose', async () => {
     await show(PASSING_ALONE);

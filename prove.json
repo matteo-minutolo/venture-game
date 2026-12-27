@@ -1,12 +1,27 @@
 {
-  "check": {
-    "parts": [
-      "lint",
-      "typecheck",
-      "build",
-      "unit",
-      "e2e"
+  "finale": true,
+  "minutes": 60,
+  "soak": {
+    "firstSeed": 1401
+  },
+  "worlds": {
+    "seeds": [
+      1401,
+      1402,
+      1403,
+      1404,
+      1405,
+      1406
     ],
-    "repeat": 1
-  }
+    "years": 100,
+    "scale": 1
+  },
+  "resume": [
+    52106647503,
+    52127312043,
+    52145132111
+  ],
+  "again": [
+    1420
+  ]
 }

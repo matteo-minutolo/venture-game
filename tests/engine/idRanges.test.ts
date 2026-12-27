@@ -1,5 +1,6 @@
 /** The ids that are not the world's have ranges of their own, which neither meet nor go beyond what a browser keeps as a small whole number. */
 import { expect, it } from 'vitest';
+import { HOLDING_FROM, HOLDING_TO } from '../../src/engine/holdingIds';
 import { GREAT_FROM, GREAT_TO, isKinId, KIN_FROM, KIN_TO, newKinId } from '../../src/engine/kinIds';
 import { toFamilies } from '../../src/engine/migrations/family';
 import { deserialize, serialize } from '../../src/engine/save';
@@ -7,9 +8,7 @@ import { addFamily, mkWorld, withPlayer } from './helpers';
 
 /** Beyond this browsers keep a number as a fraction: Node, where the engine is measured, only from twice as much on. */
 const SMALL = 2 ** 30;
-/** Of holdings, which come later: kept free, and the same in every version. */
-const HOLDINGS: [number, number] = [900_000_000, 950_000_000];
-const RANGES: [number, number][] = [HOLDINGS, [KIN_FROM, KIN_TO], [GREAT_FROM, GREAT_TO]];
+const RANGES: [number, number][] = [[HOLDING_FROM, HOLDING_TO], [KIN_FROM, KIN_TO], [GREAT_FROM, GREAT_TO]];
 
 it('ranges are one after the other, small enough for a browser and far above the ids of the world', () => {
   expect(RANGES.flat()).toEqual(RANGES.flat().sort((a, b) => a - b));

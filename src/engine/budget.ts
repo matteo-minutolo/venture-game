@@ -6,6 +6,7 @@
 import { serialize } from './save';
 import { PUBLIC, WORLD } from './types';
 import type { Cents, World } from './types';
+import { everyCompany } from './holdings';
 import { companiesById } from './util';
 import { annualRevenue } from './valuation';
 
@@ -26,9 +27,9 @@ function largestAmount(w: World): Cents {
   const see = (amount: number | null) => {
     if (amount !== null && Math.abs(amount) > largest) largest = Math.abs(amount);
   };
-  for (const id in w.cash) if (Number(id) !== WORLD && Number(id) !== PUBLIC) see(w.cash[id]!);
+  for (const accounts of [w.cash, w.holdingCash]) for (const id in accounts) if (Number(id) !== WORLD && Number(id) !== PUBLIC) see(accounts[id]!);
   for (const id in w.markets) see(w.markets[id]!.size);
-  for (const c of companiesById(w)) {
+  for (const c of everyCompany(w)) {
     see(c.price);
     for (const { revenue, profit, cash, valuation } of c.history) [revenue, profit, cash, valuation].forEach(see);
   }

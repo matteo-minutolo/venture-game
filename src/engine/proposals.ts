@@ -3,9 +3,12 @@
  * they may not. A matter of the shareholders is voted at once; a matter of the board
  * is an item the board discusses at its next meeting.
  */
+import { decidedBy, isHeadless } from './blocs';
 import { nextQuarterStart } from './calendar';
 import { castVote, canPropose, isConflicted, isDecidingExit, isDecidingListing, knowsItem, openMotion, pendingMotions, weightOf } from './governance';
 import { founderLock } from './founded';
+import { holeOf, payerOf, payOutBlock } from './holdingMoney';
+import { hasPrivateFor, isHolding } from './holdings';
 import { dividendOf, dividendPerShare, dividendReserve } from './lifecycle';
 import { balance } from './ledger';
 import { isRaising, isRoundOpen } from './rounds';
@@ -88,14 +91,13 @@ export function recentRejections(w: World): RecentRejections {
   return { has: (companyId, kind) => found.has(`${companyId}:${kind}`) };
 }
 
+const isLateDividend = (w: World, m: Motion): boolean => m.kind === 'dividend' && m.status === 'passed' && w.day - m.openedDay < DIVIDEND_COOLDOWN_DAYS;
+
 /** Whether a dividend was approved in the last year, by the board or the shareholders, whoever proposed it. */
-export function hadDividendLately(w: World, companyId: Id): boolean {
-  return w.motionIds.some((id) => {
-    const m = w.motions[id]!;
-    return m.companyId === companyId && m.kind === 'dividend' && m.status === 'passed'
-      && w.day - m.openedDay < DIVIDEND_COOLDOWN_DAYS;
-  });
-}
+export const hadDividendLately = (w: World, companyId: Id): boolean => w.motionIds.some((id) => w.motions[id]!.companyId === companyId && isLateDividend(w, w.motions[id]!));
+
+/** The companies of which that is so: every motion is read once, for who asks about many. */
+export const lateDividends = (w: World): Set<Id> => new Set(w.motionIds.flatMap((id) => (isLateDividend(w, w.motions[id]!) ? [w.motions[id]!.companyId] : [])));
 
 function hasNewCeo(w: World, c: Company): boolean {
   // Whoever has led it since its foundation replaced nobody.
@@ -152,7 +154,7 @@ function hasAsked(w: World, m: Motion, holderId: Id): boolean {
  * there. By ascending id.
  */
 export function askedOf(w: World, c: Company, holderId: Id): Motion[] {
-  if ((c.shares[holderId] ?? 0) === 0 || seatOf(c, holderId) !== null) return [];
+  if (decidedBy(w, c, holderId) === 0 || seatOf(c, holderId) !== null) return [];
   return pendingMotions(w, c.id).filter((m) => m.status === 'open' && m.body === 'board' && hasAsked(w, m, holderId));
 }
 
@@ -175,12 +177,13 @@ export function proposalBlock(
 
 /**
  * Why somebody may not name now, for the board, who should lead the company, or null if
- * they may. Whoever sits there in person may, however little of the company they hold.
+ * they may. Whoever sits there in person may, however little of the company they hold; and of a holding also who has enough of it to put something to the vote.
  */
 export function successorBlock(w: World, companyId: Id, personId: Id): ProposalBlock | null {
   const company = w.companies[companyId];
   if (company === undefined) return 'ended';
-  return seatOf(company, personId) === null ? 'belowThreshold' : blockOfKind(w, company, personId, 'replaceCeo');
+  const mayName = seatOf(company, personId) !== null || (isHolding(company) && canPropose(w, companyId, personId));
+  return !mayName ? 'belowThreshold' : blockOfKind(w, company, personId, 'replaceCeo');
 }
 
 /** Why nobody in that place may propose that kind of motion now, whatever they hold; null if they may. */
@@ -194,13 +197,20 @@ function blockOfKind(
   if (pending !== undefined && !isHiddenFrom(w, pending, holderId)) return 'alreadyOpen';
   // What they asked for themself they know of: they are not to ask twice.
   if (pending !== undefined && hasAsked(w, pending, holderId)) return 'alreadyAsked';
-  if (rejections?.has(companyId, kind) ?? rejectedLately(w, companyId, kind)) return 'cooldown';
-  if (kind === 'replaceCeo' && hasNewCeo(w, company)) return 'cooldown';
+  // One for whom nobody decides cannot wait for somebody who does.
+  const isUrgent = kind === 'replaceCeo' && isHeadless(w, company);
+  if (!isUrgent && (rejections?.has(companyId, kind) ?? rejectedLately(w, companyId, kind))) return 'cooldown';
+  if (kind === 'replaceCeo' && !isUrgent && hasNewCeo(w, company)) return 'cooldown';
   // By the rules nobody buys one whole.
   if (kind === 'seekSale' && holderId === w.playerId && isByIdea(w, company)) return 'idea';
   // Whoever may not sell their shares yet may not look for who buys them all either.
   if (kind === 'seekSale' && holderId === w.playerId && founderLock(w, company) !== null) return 'cooldown';
-  if (kind === 'dividend') {
+  if (kind === 'liquidation' && isHolding(company) && hasPrivateFor(w, company)) return 'hasPrivate';
+  if (kind === 'liquidation' && isHolding(company) && holeOf(w, company) > 0 && payerOf(w, holderId, company) === null) return 'belowZero';
+  if (kind === 'dividend' && isHolding(company)) {
+    const block = payOutBlock(w, company);
+    if (block !== null) return block === 'paidLately' ? 'cooldown' : 'cashBelowReserve';
+  } else if (kind === 'dividend') {
     if (hadDividendLately(w, companyId)) return 'cooldown';
     if (profitToShare(company) < company.sharesOutstanding) return 'noProfit';
     if (proposedDividend(w, company) === 0) return 'cashBelowReserve';
@@ -373,6 +383,10 @@ export function courseRefusal(w: World, company: Company, holderId: Id, course: 
   return mayChangeCourse(w, company, nextQuarterStart(w.day)) ? null : 'cooldown';
 }
 
+/** Whether they have shares of the holding, and do not vote with them because the deal is with them or somebody of theirs. */
+const isTheirOwnDeal = (w: World, m: Motion, player: Id): boolean =>
+  m.kind === 'related' && weightOf(w, m, player) === 0 && decidedBy(w, w.companies[m.companyId]!, player) > 0;
+
 /**
  * The player's vote, in place of any earlier one: it weighs their shares in the
  * assembly, one head on a board where they sit; refused where they have no vote, and
@@ -386,7 +400,7 @@ export function voteOnMotion(
 ): CommandResult {
   const motion = w.motions[motionId];
   if (motion?.status !== 'open') return { ok: false, error: 'notFound' };
-  if (isConflicted(w, motion, player)) return { ok: false, error: 'conflict' };
+  if (isConflicted(w, motion, player) || isTheirOwnDeal(w, motion, player)) return { ok: false, error: 'conflict' };
   const hasVote = weightOf(w, motion, player) > 0 && w.day >= motion.votingFromDay;
   if (!hasVote || (vote !== 'yes' && vote !== 'no')) return { ok: false, error: 'notAllowed' };
   castVote(w, motionId, player, vote);

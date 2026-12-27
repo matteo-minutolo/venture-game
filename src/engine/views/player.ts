@@ -13,6 +13,7 @@ import { playerEscrow } from '../playerBooks';
 import { mainPostOf, personRef, traitsKnown } from '../teamViews';
 import type { Estimate, Id, PlayerState, World } from '../types';
 import type { CharacterView, Header, OverviewView, PlayerWarning, PortfolioRow } from '../viewTypes';
+import { buyoutsAwaiting } from './group';
 import { byItalian, heldFor, holdingValue, roundsAwaiting, roundViewsAwaiting, setbacksAwaiting, stateOf } from './common';
 import { familyAskViews } from './family';
 import { lifeAwaiting } from './life';
@@ -51,7 +52,7 @@ export function headerView(w: World, obs: Id): Header {
   const today = {
     dateIso: isoFromDay(w.day),
     day: w.day,
-    pendingDecisions: motionsAwaiting(w, obs).length + pendingRoundIds.length + pendingOfferIds.length + pendingSetbackIds.length + pendingLifeIds.length + pendingFamily,
+    pendingDecisions: motionsAwaiting(w, obs).length + pendingRoundIds.length + pendingOfferIds.length + pendingSetbackIds.length + pendingLifeIds.length + pendingFamily + buyoutsAwaiting(w, obs).length,
     pendingRoundIds,
     pendingBidIds: obs === w.playerId ? [...w.attention.bidIds] : [],
     pendingOfferIds,

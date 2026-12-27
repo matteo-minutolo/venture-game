@@ -1,10 +1,12 @@
 /** What the player is waiting for: subscriptions, buy offers, listings and bids received, and how they are called off. */
+import { holdingsDecidedBy } from './blocs';
+import { holdingsById } from './holdings';
 import { transfer } from './ledger';
 import { addNews } from './news';
 import { playerOf } from './playerBooks';
-import { withdraw } from './rounds';
+import { withdraw, withdrawAll } from './rounds';
 import { ESCROW } from './types';
-import type { Bid, BuyOffer, Id, Listing, World } from './types';
+import type { Bid, BuyOffer, Company, Id, Listing, World } from './types';
 
 /**
  * Why something pending ended: the company is gone or no longer private, or may
@@ -22,7 +24,8 @@ function report(w: World, companyId: Id, data: Record<string, number | string>):
 /** Closes an offer and gives its cash back. */
 export function refundOffer(w: World, offer: BuyOffer): void {
   const player = playerOf(w)!;
-  transfer(w, ESCROW, player.id, offer.shares * offer.pricePerShare, 'refund');
+  // To whoever had put it there.
+  transfer(w, ESCROW, offer.via ?? player.id, offer.shares * offer.pricePerShare, 'refund');
   delete player.state.offers[offer.id];
 }
 
@@ -32,10 +35,10 @@ export function cancelOffer(w: World, offer: BuyOffer, reason: CancelReason): vo
   report(w, offer.companyId, { what: 'offer', reason, amount });
 }
 
-/** Shares of the company the player has put up for sale. */
-export function sharesForSale(w: World, companyId: Id): number {
+/** Shares of the company that the player has put up for sale, or a holding for which they decide: of those of the one, nothing of the other's. */
+export function sharesForSale(w: World, companyId: Id, holderId: Id | null = w.playerId): number {
   return Object.values(w.player?.listings ?? {})
-    .filter((l) => l.companyId === companyId)
+    .filter((l) => l.companyId === companyId && (l.via ?? w.playerId) === holderId)
     .reduce((sum, l) => sum + l.shares, 0);
 }
 
@@ -44,19 +47,37 @@ export function cancelListing(w: World, listing: Listing, reason: CancelReason):
   report(w, listing.companyId, { what: 'listing', reason, shares: listing.shares });
 }
 
+/** Withdraws the latest listings, of the player or of a holding for which they decide, of shares that have had to be sold and are no longer there. */
+export function trimListings(w: World, { id, shares }: Pick<Company, 'id' | 'shares'>, holderId: Id | null = w.playerId): void {
+  for (const listing of Object.values(w.player?.listings ?? {}).reverse()) {
+    if (sharesForSale(w, id, holderId) <= (shares[holderId ?? 0] ?? 0)) return;
+    if (listing.companyId === id && (listing.via ?? w.playerId) === holderId) cancelListing(w, listing, 'outOfCash');
+  }
+}
+
 /** Calls off a bid the player has received; nothing was set aside for it. */
 export function cancelBid(w: World, bid: Bid, reason: CancelReason): void {
   delete playerOf(w)!.state.bids[bid.id];
   report(w, bid.companyId, { what: 'bid', reason, shares: bid.shares });
 }
 
-/** Withdraws the player from a round; does nothing if they have not subscribed to it. */
-export function cancelSubscription(w: World, roundId: Id, reason: CancelReason): void {
+/** Withdraws the player, or a holding of theirs, from a round; does nothing if they have not subscribed to it. */
+export function cancelSubscription(w: World, roundId: Id, reason: CancelReason, holderId: Id = playerOf(w)!.id): void {
   const round = w.rounds[roundId]!;
-  const amount = round.commitments[playerOf(w)!.id];
+  const amount = round.commitments[holderId];
   if (round.status !== 'open' || amount === undefined) return;
-  withdraw(w, roundId, playerOf(w)!.id);
+  withdraw(w, roundId, holderId);
   report(w, round.companyId, { what: 'subscription', reason, amount });
+}
+
+/** Closes all that a holding which is about to end has open with others: offers with its cash, its shares for sale, bids for them, money in rounds, and a price named in another holding (R204). */
+export function cancelPendingOf(w: World, holdingId: Id): void {
+  const { offers = {}, listings = {}, bids = {} } = w.player ?? {};
+  for (const offer of Object.values(offers)) if (offer.via === holdingId) cancelOffer(w, offer, 'company');
+  for (const bid of Object.values(bids)) if (bid.via === holdingId) cancelBid(w, bid, 'company');
+  for (const listing of Object.values(listings)) if (listing.via === holdingId) cancelListing(w, listing, 'company');
+  withdrawAll(w, holdingId);
+  for (const { holding } of holdingsById(w)) if (holding.buyout?.byId === holdingId || holding.buyout?.toId === holdingId) holding.buyout = null;
 }
 
 /**
@@ -75,7 +96,11 @@ export function cancelPendingOn(w: World, companyId: Id): void {
     if (bid.companyId === companyId) cancelBid(w, bid, 'company');
   }
   const roundId = w.companies[companyId]?.lastRoundId ?? null;
-  if (roundId !== null) cancelSubscription(w, roundId, 'company');
+  if (roundId !== null) {
+    cancelSubscription(w, roundId, 'company');
+    // The same for what their holdings have put in: they decide by what they know.
+    for (const id of holdingsDecidedBy(w, player.id)) cancelSubscription(w, roundId, 'company', id);
+  }
   for (const listing of Object.values(listings)) {
     if (listing.companyId === companyId) cancelListing(w, listing, 'company');
   }

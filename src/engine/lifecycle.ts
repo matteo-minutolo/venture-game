@@ -1,23 +1,27 @@
 /** Birth, yearly dividends, distress and death of companies. */
+import { everyPerson, postsHeld } from './beside';
 import { isMajor } from './careers';
+import { handDown, onPayOut, onProceeds } from './books';
 import { cancelAllShares, holdersOf, issueShares } from './captable';
 import { sectorById } from './datapack';
 import { onCompanyEvent } from './fame';
 import { foundedOf, keepNothing } from './founded';
+import { isHoldingId, newHoldingId } from './holdingIds';
+import { keptOf, mostToPayOut, reserveOf } from './holdingMoney';
+import { everyCompany, isHolding, throughValue } from './holdings';
+import { loosen } from './loosen';
 import { drawnNameOf, forgetIdentity, freeCompanyName, shownNames } from './identities';
 import { openMotion, pendingMotions, voidMotionsOf } from './governance';
 import { closeJobsOf } from './jobs';
 import { isTold } from './kin';
 import { isKinId } from './kinIds';
 import { nameTarget } from './knowledge';
-import { balance, newId, transfer } from './ledger';
-import { loosen } from './loosen';
+import { balance, closeAccount, newId, transfer } from './ledger';
 import { birthsFactor, ramp } from './longRun';
 import { written } from './marks';
 import { addNews, concernsPlayer } from './news';
-import { cancelPendingOn } from './pending';
+import { cancelPendingOf, cancelPendingOn } from './pending';
 import { createPerson } from './people';
-import { onPlayerProceeds } from './playerBooks';
 import { noteFailure } from './remembered';
 import { chance, pick, randInt, randNormal } from './rng';
 import { addRole, clearCompanyRoles, rolesOf } from './roles';
@@ -30,10 +34,10 @@ import { forgetStory, recordStory } from './story';
 import { onBankruptcy } from './success';
 import { rejoinTalent, shedOverload } from './team';
 import { gainTrait } from './traits';
-import { WORLD } from './types';
-import type { Cents, Company, Id, Motion, Tombstone, World } from './types';
+import { HOLDING_SECTOR, WORLD } from './types';
+import type { Cents, Company, Holding, Id, Motion, SavedShape, Tombstone, World } from './types';
 import { companyOf, mulDiv } from './util';
-import { annualProfit } from './valuation';
+import { annualProfit, marketValue } from './valuation';
 
 export const MAX_FOUNDERS = 3;
 /** Smallest part of a new company a founder holds: 1 / this. */
@@ -42,6 +46,8 @@ const MIN_FOUNDER_PART = 10;
 const MAX_WEIGHT = 1_000;
 /** A founder never puts in more than 1 / this of their cash. */
 const MAX_CASH_PART = 2;
+/** Of who has no product: neither good nor bad. */
+const AVERAGE_QUALITY = 0.5;
 const QUALITY = { mean: 0.45, sd: 0.2, min: 0.02, max: 0.98 };
 /** Names drawn before falling back to numbering one. */
 const NAME_ATTEMPTS = 10;
@@ -59,22 +65,24 @@ interface NameCount {
 
 const nameCounts = new WeakMap<World, NameCount>();
 
+const howMany = (w: World) => w.companyIds.length + w.holdingIds.length;
+
 /** The count for the world, made anew if companies came or went without it knowing. */
 function namesOf(w: World): Map<string, number> {
   const known = nameCounts.get(w);
-  if (known?.companyIds === w.companyIds && known.companies === w.companyIds.length) {
+  if (known?.companyIds === w.companyIds && known.companies === howMany(w)) {
     return known.byName;
   }
   const byName = new Map<string, number>();
-  for (const id of w.companyIds) {
-    const name = drawnNameOf(w, w.companies[id]!);
+  for (const c of everyCompany(w)) {
+    const name = drawnNameOf(w, c);
     byName.set(name, (byName.get(name) ?? 0) + 1);
   }
   for (const key in w.tombstones) {
     const name = drawnNameOf(w, w.tombstones[key]!);
     byName.set(name, (byName.get(name) ?? 0) + 1);
   }
-  nameCounts.set(w, { companyIds: w.companyIds, companies: w.companyIds.length, byName });
+  nameCounts.set(w, { companyIds: w.companyIds, companies: howMany(w), byName });
   return byName;
 }
 
@@ -82,7 +90,7 @@ function namesOf(w: World): Map<string, number> {
 function countName(w: World, name: string, change: 1 | -1): void {
   const known = nameCounts.get(w);
   // Out of step already: it will be made anew when next asked for.
-  if (known?.companyIds !== w.companyIds || known.companies !== w.companyIds.length - change) return;
+  if (known?.companyIds !== w.companyIds || known.companies !== howMany(w) - change) return;
   if (change === 1) known.byName.set(name, (known.byName.get(name) ?? 0) + 1);
   known.companies += change;
 }
@@ -125,14 +133,13 @@ function splitShares(w: World, total: number, parts: number): number[] {
   return split;
 }
 
-/** The company as it is on its first day, with a name of its own and somebody at its head; nobody has shares of it yet. */
-export function bornCompany(
-  w: World, { sectorId, name, drawn = name, quality, ceoId, employees = 1 }:
-  { sectorId: string; name: string; drawn?: string; quality: number; ceoId: Id; employees?: number },
+/** What a company is on its first day, with nobody at its head yet. */
+function blankCompany(
+  w: World, id: Id, { sectorId, name, quality, ceoId, employees }: { sectorId: string; name: string; quality: number; ceoId: Id; employees: number },
 ): Company {
   const { country, currency, params } = w.pack;
-  const company = loosen<Company>({
-    id: newId(w),
+  return loosen<Company>({
+    id,
     name,
     sectorId,
     country,
@@ -170,6 +177,14 @@ export function bornCompany(
     lastRoundId: null,
     history: [],
   });
+}
+
+/** The company as it is on its first day, with a name of its own and somebody at its head; nobody has shares of it yet. */
+export function bornCompany(
+  w: World, { sectorId, name, drawn = name, quality, ceoId, employees = 1 }:
+  { sectorId: string; name: string; drawn?: string; quality: number; ceoId: Id; employees?: number },
+): Company {
+  const company = blankCompany(w, newId(w), { sectorId, name, quality, ceoId, employees });
   w.companies[company.id] = company;
   w.companyIds.push(company.id);
   if (name !== drawn) w.identities!.drawnNames[company.id] = drawn;
@@ -178,6 +193,25 @@ export function bornCompany(
   // Leading a company alone takes all the attention there is: seats held elsewhere go.
   shedOverload(w, ceoId);
   return company;
+}
+
+/** A holding as it is on its first day: it has nothing, and nobody has shares of it yet. It takes no id of the world, and draws nothing. */
+export function bornHolding(w: World, { name, ceoId, logo }: { name: string; ceoId: Id; logo?: SavedShape }): Company & { holding: Holding } {
+  const c: Company & { holding: Holding } = {
+    ...blankCompany(w, newHoldingId(w), { sectorId: HOLDING_SECTOR, name, quality: AVERAGE_QUALITY, ceoId, employees: 0 }),
+    // As large as what is under it, from the next month on (`stepHoldingsMonth`).
+    stage: 'early',
+    holding: {
+      books: { costBasis: {}, costDay: {}, lossCarry: 0 }, paidIn: 0, taxPaid: 0, earnedM: 0, lastReceived: null, lastPaidOut: null, blockedSince: null, buyout: null, lastBuyout: null,
+      ...(logo !== undefined && { logo }),
+    },
+  };
+  w.companies[c.id] = c;
+  w.holdingIds.push(c.id);
+  countName(w, name, 1);
+  addRole(w, { personId: ceoId, companyId: c.id, kind: 'ceo', area: null, sinceDay: w.day });
+  shedOverload(w, ceoId);
+  return c;
 }
 
 /** A new company of 1 to 3 living founders; the first one runs it. */
@@ -217,10 +251,9 @@ export function foundCompany(w: World, sectorId: string, founders: Id[]): Compan
 function possibleFounders(w: World): Id[] {
   const works = (id: Id) => rolesOf(w, id).some((r) => r.kind === 'ceo' || r.kind === 'cLevel');
   const found: Id[] = [];
-  // Keys that are ids are read in ascending order; everybody is asked about every month, so without a list for each question.
-  for (const key in w.persons) {
-    const { id, deathDay, isPlayer } = w.persons[key]!;
-    if (deathDay === null && !isPlayer && id !== w.playerId && !isKinId(id) && !isTold(w, id) && (w.roles[id] === undefined || !works(id))) found.push(id);
+  // By ascending id.
+  for (const { id, deathDay, isPlayer } of everyPerson(w)) {
+    if (deathDay === null && !isPlayer && id !== w.playerId && !isKinId(id) && !(w.playerId !== null && isTold(w, id)) && (postsHeld(w, id) === undefined || !works(id))) found.push(id);
   }
   return found;
 }
@@ -255,6 +288,7 @@ export function stepFoundingMonth(w: World): void {
 
 /** The cash that a dividend must leave in the company: some months of its costs. */
 export function dividendReserve(w: World, c: Company): Cents {
+  if (isHolding(c)) return reserveOf(w, c);
   return Math.ceil(w.pack.params.model.dividendReserveMonths * c.costsM);
 }
 
@@ -263,8 +297,9 @@ function spareCash(w: World, c: Company): Cents {
   return balance(w, c.id) - dividendReserve(w, c);
 }
 
-/** That part of last year's profit, as long as the reserve stays in the company; or 0. */
+/** That part of last year's profit, as long as the reserve stays in the company; or 0. Of a holding, that part of all it may pay: what it has is there to be paid out, or not. */
 export function dividendOf(w: World, c: Company, payout: number): Cents {
+  if (isHolding(c)) return Math.floor(payout * mostToPayOut(w, c));
   return Math.max(0, Math.min(Math.floor(payout * annualProfit(c)), spareCash(w, c)));
 }
 
@@ -274,6 +309,7 @@ export function dividendOf(w: World, c: Company, payout: number): Cents {
  */
 export function dividendDue(w: World, c: Company, m: Motion): Cents {
   const total = m.payload.total!;
+  if (isHolding(c)) return Math.min(total, mostToPayOut(w, c));
   return m.proposerId === null ? total : Math.max(0, Math.min(total, spareCash(w, c)));
 }
 
@@ -311,16 +347,17 @@ export function maybeProposeDividend(w: World, c: Company): Motion | null {
  * Pays the same whole number of cents on every share; the remainder, and any
  * part of `total` the company no longer has, stays in it. Returns the amount per share.
  */
-export function payDividend(w: World, companyId: Id, total: Cents): Cents {
+export function payDividend(w: World, companyId: Id, total: Cents, o: { isForced?: true } = {}): Cents {
   const company = companyOf(w, companyId);
   if (!Number.isSafeInteger(total) || total < 0) {
     throw new RangeError(`invalid dividend ${total}`);
   }
   const perShare = dividendPerShare(w, company, total);
   if (perShare === 0) return 0;
-  for (const { holderId, shares } of holdersOf(w, companyId)) {
+  if (isHolding(company)) payFromHolding(w, company, perShare, o);
+  else for (const { holderId, shares } of holdersOf(w, companyId)) {
     transfer(w, companyId, holderId, shares * perShare, 'dividend');
-    if (holderId === w.playerId) onPlayerProceeds(w, companyId, 'dividend', shares * perShare, 0);
+    onProceeds(w, holderId, companyId, 'dividend', shares * perShare, 0);
   }
   addNews(w, {
     kind: 'dividend',
@@ -329,6 +366,24 @@ export function payDividend(w: World, companyId: Id, total: Cents): Cents {
     data: { total: perShare * company.sharesOutstanding, perShare },
   });
   return perShare;
+}
+
+/**
+ * A holding pays first of what it has earned, which is taxed, and then of what was put in it. It counts as a dividend for who judges it (`discount.noDividend`) only if it is a part
+ * of what it has that anybody would notice: a cent every few years is none.
+ */
+function payFromHolding(w: World, c: Company & { holding: Holding }, perShare: Cents, o: { isForced?: true }): void {
+  const total = perShare * c.sharesOutstanding, profit = Math.min(total, Math.max(0, keptOf(w, c)));
+  const { leastPaid } = w.pack.params.holding.discount;
+  if (total >= leastPaid * throughValue(w, c.id, (one) => marketValue(w, one))) c.holding.lastPaidOut = w.day;
+  let ofProfit = 0;
+  for (const { holderId, shares } of holdersOf(w, c.id)) {
+    const amount = shares * perShare, taxed = mulDiv(amount, profit, total).quotient;
+    transfer(w, c.id, holderId, amount, 'dividend');
+    ofProfit += taxed;
+    onPayOut(w, holderId, c.id, taxed, amount - taxed, o.isForced === true ? { forced: 1 } : {});
+  }
+  c.holding.paidIn = Math.max(0, c.holding.paidIn - (total - ofProfit));
 }
 
 /** Leaves the company's balance at exactly zero: to the holders, or written off. Says how much of it went to the player. */
@@ -341,13 +396,12 @@ function settleCash(w: World, companyId: Id): Cents {
   for (const { holderId, shares } of holdersOf(w, companyId)) {
     const part = mulDiv(toShare, shares, sharesOutstanding).quotient;
     transfer(w, companyId, holderId, part, 'liquidation');
-    // With nothing to share, what the player paid is lost.
-    if (holderId !== w.playerId) continue;
-    back = part;
-    onPlayerProceeds(w, companyId, 'liquidation', part, shares);
+    // With nothing to share, what they paid is lost.
+    onProceeds(w, holderId, companyId, 'liquidation', part, shares);
+    if (holderId === w.playerId) back = part;
   }
   transfer(w, companyId, WORLD, balance(w, companyId), 'liquidation');
-  delete w.cash[companyId];
+  closeAccount(w, companyId);
   return back;
 }
 
@@ -376,12 +430,15 @@ export function endCompany(
   const isAlone = w.playerId !== null && company.shares[w.playerId] === company.sharesOutstanding;
 
   // While the company still says who was at its top.
-  const marks = fate === 'bankrupt' || fate === 'liquidated' ? onCompanyEvent(w, company, fate) : [];
+  // To close a holding is no fall: what it had goes on in other hands.
+  const marks = fate === 'bankrupt' || (fate === 'liquidated' && !isHolding(company)) ? onCompanyEvent(w, company, fate) : [];
   if (fate === 'bankrupt') {
     onBankruptcy(w, company);
     markFailure(w, company);
     noteFailure(w, company);
   }
+  // First of all what it has open with others, while it can still be given back its own.
+  if (isHoldingId(companyId)) cancelPendingOf(w, companyId);
   closeJobsOf(w, { companyId, fate });
   closeSetbacksOf(w, { companyId });
   closeLifeOf(w, { companyId });
@@ -389,6 +446,8 @@ export function endCompany(
   tellOfferLost(w, companyId);
   voidMotionsOf(w, companyId);
   voidRoundsOf(w, companyId);
+  // What it has of others is its holders', before its shares are nothing.
+  handDown(w, companyId);
   const back = settleCash(w, companyId);
   cancelAllShares(w, companyId);
   keepNothing(w, companyId);
@@ -408,7 +467,8 @@ export function endCompany(
   if (acquirerId !== undefined && w.companies[acquirerId] !== undefined) {
     recordStory(w, acquirerId, 'bought', { ref: companyId });
   }
-  w.companyIds.splice(w.companyIds.indexOf(companyId), 1);
+  const ids = isHoldingId(companyId) ? w.holdingIds : w.companyIds;
+  ids.splice(ids.indexOf(companyId), 1);
   countName(w, drawnNameOf(w, company), -1);
   const data: Record<string, number | string> = { name };
   if (acquirerId !== undefined) data.acquirerId = acquirerId;

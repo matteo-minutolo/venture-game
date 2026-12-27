@@ -4,7 +4,8 @@
  * rights to its seats, so that what is shown is what then happens; it changes nothing
  * and draws nothing.
  */
-import { boardBlocs, planSeats, seatClaims, seatsToDrop, sitsThemself, stands } from './board';
+import { byVoice, voiceOf } from './blocs';
+import { boardBlocs, hasOutsideHolder, planSeats, seatClaims, seatsToDrop, sitsThemself, stands } from './board';
 import type { SeatClaim } from './board';
 import { isFounder } from './captable';
 import { isBoardVoting } from './governance';
@@ -35,11 +36,12 @@ function nameOf(w: World, personId: Id | null): string | null {
   return person === undefined ? null : `${person.firstName} ${person.lastName}`;
 }
 
-/** `shares`: the cap table the sketch is drawn for, if not today's; whoever has sold everything is a founder no longer. */
+/** `shares`: the cap table the sketch is drawn for, if not today's; whoever has sold everything is a founder no longer. `forHolder` is who decides, and not a holding of theirs. */
 function sketch(
   w: World, c: Company, seats: PlannedSeat[], size: number, forHolder: Id, shares: Record<Id, number> = c.shares,
 ): BoardSketch {
-  const isStillFounder = (holderId: Id) => isFounder(w, c, holderId) && (shares[holderId] ?? 0) > 0;
+  const by = byVoice(w, shares);
+  const isStillFounder = (holderId: Id) => isFounder(w, c, holderId) && (by[holderId] ?? 0) > 0;
   const blocOf = (holderId: Id | null): Bloc =>
     holderId === null ? 'independent' : isStillFounder(holderId) ? 'founders' : 'investors';
   const isMine = (seat: PlannedSeat) => seat.holderId === forHolder || seat.personId === forHolder;
@@ -91,7 +93,9 @@ export function previewBoard(w: World, c: Company, change: BoardChange): {
   sits: boolean;
 } {
   const { holderId, sharesDelta, issued, investorSeat } = change;
-  const before = c.board === null ? null : sketch(w, c, c.board.seats, c.board.size, holderId);
+  // Whose seats they are: of what a holding buys or sells, those of who decides for it.
+  const voice = voiceOf(w, holderId) ?? holderId;
+  const before = c.board === null ? null : sketch(w, c, c.board.seats, c.board.size, voice);
 
   const shares = { ...c.shares };
   const give = (id: Id, n: number) => {
@@ -110,23 +114,23 @@ export function previewBoard(w: World, c: Company, change: BoardChange): {
 
   // A board is born with the first holder who is not a founder: the holder, or the newcomers who take the rest.
   const newcomers = issued > Math.max(0, sharesDelta);
-  const outside = newcomers || Object.keys(shares).some((key) => !isFounder(w, c, Number(key)));
+  const outside = newcomers || hasOutsideHolder(w, c, shares);
   let after: BoardSketch | null = null;
   let sits = false;
   const claims = seatClaims(w, c, shares, outstanding, standing);
   if (c.board !== null || outside) {
     const planned = seatsAfter(w, c, claims);
-    sits = planned.seats.some((seat) => seat.personId === holderId);
-    after = sketch(w, c, planned.seats, planned.size, holderId, shares);
+    sits = planned.seats.some((seat) => seat.personId === voice);
+    after = sketch(w, c, planned.seats, planned.size, voice, shares);
   }
   const same = (a: BoardSketch | null, b: BoardSketch | null) => JSON.stringify(a) === JSON.stringify(b);
   if (c.board === null || !isBoardVoting(w, c)) return { before, after, changed: !same(before, after), afterVote: false, atOnce: null, sits };
 
   // While it votes: only the player's seats beyond their rights go, as `syncBoard` has it.
   const player = w.playerId;
-  const going = player !== null && (holderId === player || otherId === player) ? seatsToDrop(c, claims, player) : [];
+  const going = player !== null && (voice === player || (otherId !== null && voiceOf(w, otherId) === player)) ? seatsToDrop(c, claims, player) : [];
   const left = c.board.seats.filter((seat) => !going.includes(seat.personId));
-  const now = sketch(w, c, left, c.board.size, holderId, shares);
+  const now = sketch(w, c, left, c.board.size, voice, shares);
   const atOnce = same(now, before) ? null : now;
   return { before, after, changed: !same(before, after) || atOnce !== null, afterVote: !same(now, after), atOnce, sits };
 }

@@ -8,9 +8,70 @@ Una partita cominciata prima tiene i numeri di allora.
 Fondare è un rischio vero: nelle prove uno sconosciuto che comincia con il minimo perde quasi sempre l'azienda entro cinque anni.
 Con più soldi e scelte sensate se ne salvano circa quattro su dieci; a chi è già famoso va bene circa tre volte su quattro.
 
-## Novità da provare per prima: la tua famiglia
+## Novità da provare per prima: le holding
 
-Ora puoi **conoscere qualcuno, sposarti, avere dei figli o adottarli, e vederli crescere**. Trovi tutto in *Famiglia*, nel menu.
+Una holding è una società che non vende niente: **possiede altre aziende**. Trovi tutto in *Gruppo*, nel menu.
+
+I numeri con l'asterisco (*) possono cambiare con la taratura.
+
+### 1. Capisci se ti conviene
+
+1. Apri *Gruppo*. Leggi **Perché averne una** e **Quando non conviene**.
+2. **Il motivo più forte sono le tasse quando vendi.** Una holding paga l'1,2%* sul guadagno, tu il 26%*. Ma solo se ha almeno il 10%* di quell'azienda, e da almeno un anno*.
+3. **Finché le tue aziende sono piccole e non pagano dividendi, aspetta**, anche se ne hai tre. Crearla costa € 5.000*, poi € 20.000 l'anno* più € 8.000* per ogni azienda, anche quando non guadagni niente.
+
+Ti serve un'azienda arrivata alla fase **Prima crescita**. Una che hai fondato tu e che è ancora in **Idea** o in **Avvio** non può entrarci: ci vogliono di solito alcuni anni. Accanto leggi «non ancora».
+
+### 2. Crea la prima
+
+1. Premi **Crea la tua prima holding**. Scrivi il nome e scegli il logo.
+2. Scegli che cosa metterci. Le tue aziende sono già spuntate.
+3. Leggi quanto costa e che cosa cambia, poi premi **Crea**. Tasse adesso: niente.
+
+Sei sulla **mappa del gruppo**: chi possiede che cosa, chi comanda, e quanto è davvero tuo.
+
+### 3. Metti una holding sotto l'altra
+
+1. Apri la pagina della holding e premi **Crea** accanto a «Crea una sotto-holding».
+2. Spunta le aziende da portarci dentro: passano da quella sopra. Puoi arrivare a cinque* piani.
+3. Dalla mappa puoi anche trascinare un'azienda da una holding all'altra, o premere **Sposta**. Prima di confermare vedi com'è oggi e come sarà dopo.
+
+### 4. Usa i suoi soldi
+
+1. Sulla pagina di un'azienda, in **Investi**, scegli **Con quali soldi**: i tuoi o quelli della holding.
+2. Se vendi troppo presto, il riquadro dice **da che giorno pagheresti meno**.
+3. Per portare soldi a te apri la pagina della holding, poi **Dividendo**. Scegli un quarto, metà o tutto: leggi quanto esce, le tasse e quanto ti arriva in tasca. Si può una volta l'anno.
+
+### 5. Fai entrare un socio
+
+1. Premi **Scegli chi** accanto a «Invita un socio». Può essere un parente, o chi ha già quote di un'azienda del gruppo.
+2. Leggi **La tua parte** e **Chi comanda**, oggi e dopo. Se perdi il comando c'è scritto **Attenzione**.
+3. Ricorda che da quel giorno non sei più solo tu: nasce un consiglio, e per cambiare il gruppo serve anche il sì degli altri.
+4. Uno sconosciuto di solito dice di no. Conta quello che pensa di te, e la risposta non cambia fino alla fine del trimestre.
+
+### 6. Esci quando vuoi
+
+- **Scioglila**: la holding finisce, e quello che ha va a chi la possiede. Se sta sotto un'altra, va a quella sopra.
+- **Unisci due holding**: una entra nell'altra. Vale fra due che non stanno una sopra l'altra.
+- **Fai un prezzo**: solo quando i soci litigano. Dici quanto vale un'azione, e l'altro compra le tue quote, ti vende le sue o dice di no. Il gioco si ferma e ti dice com'è finita.
+- **Esci con un ramo**: restituisci quote della holding e prendi in mano tua un'azienda che c'è sotto. Serve se hai dei soci.
+
+**Attento ai suoi soldi.** Quando bastano per meno di sei mesi il gioco si ferma e te lo dice. Sulla pagina della holding leggi che cosa puoi fare, e da che giorno sarebbe costretta a vendere.
+
+**Attento alla borsa.** Se porti in borsa una holding, un quarto* va a chi compra. E finché possiede aziende non quotate non la puoi più sciogliere.
+
+Dimmi soprattutto:
+
+- dopo la prima pagina, hai capito se a te conviene?
+- guardando la mappa, sai dire che cosa è tuo e che cosa comandi soltanto?
+- prima di confermare un cambiamento, avevi capito che cosa sarebbe successo? E poi è successo quello?
+- con tante aziende il gruppo ti aiuta, o ti dà lavoro in più?
+
+Scelte fatte al posto tuo e cose da sapere: `docs/decisioni-strato-4b.md`.
+
+## Già uscito prima: la tua famiglia
+
+Puoi **conoscere qualcuno, sposarti, avere dei figli o adottarli, e vederli crescere**. Trovi tutto in *Famiglia*, nel menu.
 
 I numeri con l'asterisco (*) sono quelli scelti con la taratura: possono cambiare ancora nelle prossime consegne.
 
@@ -399,7 +460,7 @@ Nei primi trent'anni di gioco non cambia nulla. Poi, poco alla volta:
 
 Non puoi ancora fare debiti. Il tuo personaggio invecchia ma non muore. Arrivano con gli strati seguenti:
 
-4. **Dinastia**: famiglia, eredi, successione.
+4. Il resto di **Dinastia**: eredi e successione, poi le grandi famiglie.
 5. **Popolarità pubblica**: media, social, trattamento VIP.
 6. **Mondo reale**: aziende, marchi e persone vere, e cura grafica.
 
@@ -413,7 +474,7 @@ Non puoi ancora fare debiti. Il tuo personaggio invecchia ma non muore. Arrivano
 - **Partite lunghissime.** Il salvataggio che si bloccava nell'anno 2155 è corretto, e una partita ora arriva all'anno 300 senza problemi: circa 29 MB di salvataggio, da 3 a 4 secondi di calcolo per ogni anno di gioco. Dal trentesimo anno entrano poco alla volta alcune regole nuove, spiegate qui sopra. Se una partita si danneggia, un riquadro rosso lo dice: puoi tornare all’ultimo salvataggio buono, o scaricare una copia da mandare a chi deve esaminarla.
 - Nelle partite cominciate prima che esistessero il Profilo e i conti sulle offerte, la Storia di un'azienda riporta solo ciò che il gioco ricordava ancora (non gli aumenti di capitale di molti anni fa), e per le azioni che avevi già il rendimento annuo è «non disponibile»: il gioco non sapeva quando le avevi comprate, e non inventa una data. Per quelle che compri da ora in poi c'è.
 
-L'elenco completo delle scelte fatte e dei difetti minori è in `docs/decisioni-strato-3c.md`, `docs/decisioni-strato-3b.md`, `docs/decisioni-strato-3a.md`, `docs/decisioni-strato-2c.md`, `docs/decisioni-strato-2b.md` e `docs/decisioni-strato-2a.md`.
+L'elenco completo delle scelte fatte e dei difetti minori è in `docs/decisioni-strato-4b.md`, `docs/decisioni-strato-4a.md`, `docs/decisioni-strato-3c.md`, `docs/decisioni-strato-3b.md`, `docs/decisioni-strato-3a.md`, `docs/decisioni-strato-2c.md`, `docs/decisioni-strato-2b.md` e `docs/decisioni-strato-2a.md`.
 
 ## Segnalare un problema
 

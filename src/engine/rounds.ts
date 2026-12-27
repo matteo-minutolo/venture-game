@@ -4,7 +4,10 @@
  * issued and what was not spent is given back.
  */
 import { monthsOfCash } from './founding';
+import { voiceOf } from './blocs';
 import { issueShares } from './captable';
+import { isHoldingId } from './holdingIds';
+import { mayOwn } from './holdings';
 import { BURN_MONTHS, monthlyBurn, wantedStaff } from './financials';
 import { isClosing, isDecidingExit, openMotion, pendingMotions, voidLapsed } from './governance';
 import { sectorById } from './datapack';
@@ -14,7 +17,9 @@ import { firstMoney, hasBackers, isByIdea, noteRoundPrice, putIn } from './ideaW
 import { aiEstimateValue, allInvestors, chooseTicket, investorChoosiness, lookersToday } from './investors';
 import { balance, newId, transfer } from './ledger';
 import { addNews, concernsPlayer } from './news';
-import { onPlayerPurchase, openOffersTotal } from './playerBooks';
+import { onMoneyIn, onPurchase } from './books';
+import { keepInMind } from './ownDeals';
+import { openOffersTotal } from './playerBooks';
 import { noteRescue } from './remembered';
 import { recordStory } from './story';
 import { hash01 } from './rng';
@@ -27,7 +32,7 @@ import { isInOwnHands } from './success';
 import { isSeenRaising, mayBeTold } from './proposals';
 import { isPlayersCare } from './red';
 import { ESCROW } from './types';
-import type { Cents, Company, Day, Id, Motion, NotOpened, Round, World } from './types';
+import type { Cents, Company, Day, Id, Motion, NotOpened, OwnBlock, Round, World } from './types';
 import { companyOf, insertAscending, mulDiv } from './util';
 import { annualProfit, teamPayM, trueValuation } from './valuation';
 
@@ -71,7 +76,18 @@ function commitmentsById(round: Round): { holderId: Id; amount: Cents }[] {
 }
 
 function committedTotal(round: Round): Cents {
-  return Object.values(round.commitments).reduce((sum, amount) => sum + amount, 0);
+  let sum = 0;
+  for (const key in round.commitments) sum += round.commitments[key as unknown as Id]!;
+  return sum;
+}
+
+/** What has been put in each open round so far, kept beside the world and never saved: it is asked every day, and changes when somebody commits or takes it back. */
+const soFar = new WeakMap<Round, Cents>();
+
+function putInSoFar(round: Round): Cents {
+  let sum = soFar.get(round);
+  if (sum === undefined) soFar.set(round, sum = committedTotal(round));
+  return sum;
 }
 
 /** The company's latest round, or undefined if it had none lately. */
@@ -377,11 +393,11 @@ function reportRound(
 
 /**
  * Tells the player what became of the money they put in the round: the shares
- * won, what they cost and what came back. Nothing for whoever did not subscribe.
+ * won, what they cost and what came back; the same for a holding of theirs. Nothing for whoever is not theirs.
  */
-function reportAllotment(w: World, round: Round, shares: number): void {
-  const amount = w.playerId === null ? undefined : round.commitments[w.playerId];
-  if (amount === undefined) return;
+function reportAllotment(w: World, round: Round, shares: number, holderId: Id): void {
+  const amount = round.commitments[holderId];
+  if (amount === undefined || w.playerId === null || (holderId !== w.playerId && (!isHoldingId(holderId) || voiceOf(w, holderId) !== w.playerId))) return;
   const paid = shares * round.pricePerShare;
   const { id: roundId, companyId, label, status } = round;
   const data = { roundId, label, outcome: status, shares, paid, refunded: amount - paid };
@@ -408,29 +424,34 @@ export function isCheapForFounder(w: World, round: Round, holderId: Id): boolean
   return round.pricePerShare * companyOf(w, round.companyId).sharesOutstanding < aiEstimateValue(w, playerId, round.companyId);
 }
 
+type CommitBlock = 'belowMinTicket' | 'insufficientCash' | 'roundClosed' | 'notAllowed' | 'cheapForFounder' | OwnBlock;
+
 /**
- * Puts cash in escrow for the round, in place of any earlier commitment by the same holder.
+ * Why the holder may not put that much in the round today, in place of what they have there; null if they may.
  * Shareholders may go below the minimum ticket as long as they stay within their pro-rata.
  */
-export function commit(
-  w: World,
-  roundId: Id,
-  holderId: Id,
-  amount: Cents,
-): 'ok' | 'belowMinTicket' | 'insufficientCash' | 'roundClosed' | 'notAllowed' | 'cheapForFounder' {
+export function commitBlock(w: World, roundId: Id, holderId: Id, amount: Cents): CommitBlock | null {
   const round = roundOf(w, roundId);
   if (!Number.isSafeInteger(amount)) throw new RangeError(`commit: invalid amount ${amount}`);
   if (round.status !== 'open') return 'roundClosed';
+  const block = mayOwn(w, holderId, round.companyId);
+  if (block !== null) return block;
   // Their relatives and their companies do not pay the player's idea more than it is worth; the player may, with money of their own.
   if (holderId !== w.playerId && isByIdea(w, companyOf(w, round.companyId)) && isInOwnHands(w, w.playerId!, holderId)) return 'notAllowed';
   if (amount > proRataOf(w, round, holderId) && isCheapForFounder(w, round, holderId)) return 'cheapForFounder';
-  if (amount < round.minTicket && !withinProRata(w, round, holderId, amount)) {
-    return 'belowMinTicket';
-  }
-  if (amount > balance(w, holderId) + (round.commitments[holderId] ?? 0)) return 'insufficientCash';
+  if (amount < round.minTicket && !withinProRata(w, round, holderId, amount)) return 'belowMinTicket';
+  return amount > balance(w, holderId) + (round.commitments[holderId] ?? 0) ? 'insufficientCash' : null;
+}
+
+/** Puts cash in escrow for the round, in place of any earlier commitment by the same holder. Anything but 'ok' changes nothing. */
+export function commit(w: World, roundId: Id, holderId: Id, amount: Cents): 'ok' | CommitBlock {
+  const block = commitBlock(w, roundId, holderId, amount);
+  if (block !== null) return block;
+  const round = roundOf(w, roundId);
   withdraw(w, roundId, holderId);
   transfer(w, holderId, ESCROW, amount, 'investment');
   round.commitments[holderId] = amount;
+  soFar.delete(round);
   return 'ok';
 }
 
@@ -444,6 +465,7 @@ export function withdraw(w: World, roundId: Id, holderId: Id): void {
   if (round.status !== 'open' || amount === undefined) return;
   transfer(w, ESCROW, holderId, amount, 'refund');
   delete round.commitments[holderId];
+  soFar.delete(round);
   if (round.seatRequests.includes(holderId)) round.seatRequests = round.seatRequests.filter((id) => id !== holderId);
 }
 
@@ -521,6 +543,8 @@ export interface SeatWon {
  */
 function closeRound(w: World, round: Round): SeatWon | null {
   const company = companyOf(w, round.companyId);
+  // Whoever has come not to be allowed to own it since has their money back, before anybody pays (R205).
+  if (w.holdingIds.length > 0) for (const id of Object.keys(round.commitments).map(Number)) if (mayOwn(w, id, company.id) !== null) withdraw(w, round.id, id);
   const results = filledEnough(w, round) ? allocate(company, round) : [];
   // Commitments may all be smaller than the price of one share.
   if (!results.some((r) => r.won > 0)) {
@@ -528,16 +552,19 @@ function closeRound(w: World, round: Round): SeatWon | null {
     company.lastFailedRoundDay = w.day;
     recordStory(w, company.id, 'roundFailed', { label: round.label });
     reportRound(w, company, round, 'roundFailed');
-    reportAllotment(w, round, 0);
+    for (const id in round.commitments) reportAllotment(w, round, 0, Number(id));
     return null;
   }
   for (const { holderId, amount, won } of results) {
     const paid = won * round.pricePerShare;
     transfer(w, ESCROW, company.id, paid, 'investment');
+    onMoneyIn(w, company.id, paid);
     transfer(w, ESCROW, holderId, amount - paid, 'refund');
-    onPlayerPurchase(w, holderId, company.id, paid);
+    onPurchase(w, holderId, company.id, paid, won);
     putIn(w, company.id, holderId, paid);
     if (won > 0) issueShares(w, company.id, holderId, won);
+    // Of a company of who decides for the holding it is a deal with them.
+    if (isHoldingId(holderId)) keepInMind(w, holderId, company.id, 'in', company.id, won, paid);
     notePaid(w, company.id, holderId, won, paid);
     round.raised += paid;
     if (holderId === w.playerId) noteRescue(w, company, paid);
@@ -548,7 +575,7 @@ function closeRound(w: World, round: Round): SeatWon | null {
   company.roundsClosed += 1;
   recordStory(w, company.id, 'round', { label: round.label });
   reportRound(w, company, round, 'roundClosed');
-  reportAllotment(w, round, results.find((r) => r.holderId === w.playerId)?.won ?? 0);
+  for (const { holderId, won } of results) reportAllotment(w, round, won, holderId);
   if (!round.seatOffered || round.seatRequests.length === 0) return null;
   // By ascending holder: the first with the most leads.
   let lead = results[0]!;
@@ -631,10 +658,10 @@ function forgetOldRounds(w: World): void {
  * Whether newcomers no longer bother to ask: the target is covered and, the better
  * the reputation of the company, asked for beyond that.
  */
-function isFull(w: World, round: Round): boolean {
+export function isFull(w: World, round: Round): boolean {
   const { crowding } = w.pack.params.model.reputation;
   const renown = Math.max(0, companyOf(w, round.companyId).nameFactor - 1);
-  return committedTotal(round) >= round.targetAmount * (1 + crowding * renown);
+  return putInSoFar(round) >= round.targetAmount * (1 + crowding * renown);
 }
 
 /**

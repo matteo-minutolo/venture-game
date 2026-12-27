@@ -1,12 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
 import { isoFromDay, yearsBetween } from '../../engine/calendar';
+import { isHoldingId } from '../../engine/holdingIds';
 import type { Estimate, Id, Tombstone } from '../../engine/types';
 import type {
-  AcquirerView, CompanyRow, CompanyView, NewsView, RoundView, RulesView, Sureness,
+  AcquirerView, CharacterView, CompanyRow, CompanyView, HoldingView, NewsView, RoundView, RulesView, Sureness,
 } from '../../engine/viewTypes';
 import { fmtDate, fmtExactMoney, fmtNumber, fmtPct, fmtPctWithArticle } from '../../i18n/format';
 import { founding } from '../../i18n/founding';
 import { fill, it } from '../../i18n/it';
+import { groupPage } from '../../i18n/groupPage';
 import { mandate } from '../../i18n/mandate';
 import { ActionPanel } from '../components/ActionPanel';
 import { ChairDesk } from '../components/ChairDesk';
@@ -14,6 +16,7 @@ import { CompanyMark } from '../components/CompanyMark';
 import { CourseControl } from '../components/CourseControl';
 import { EstimateText } from '../components/EstimateText';
 import { Governance } from '../components/Governance';
+import { Blocked, ChangeGroup, Discount, HoldingFigures, HoldingMoney, Owned, ShortOfMoney, Whose } from '../components/group/HoldingPage';
 import { LineChart } from '../components/LineChart';
 import { Link } from '../components/Link';
 import { hasOperativePost, isLeader, Mandate } from '../components/Mandate';
@@ -22,7 +25,7 @@ import { InsidePicture } from '../components/InsidePicture';
 import { OpenMotions } from '../components/OpenMotions';
 import { ChangeLogo, FounderDesk } from '../components/FounderDesk';
 import { Fact, Panel } from '../components/Panel';
-import { FacedLink, HolderName, PersonNames } from '../components/PersonLink';
+import { FacedLink, HolderName, HolderNames } from '../components/PersonLink';
 import { Profile } from '../components/Profile';
 import { ProposeVote } from '../components/ProposeVote';
 import { RealCompanyNote } from '../components/RealNames';
@@ -184,7 +187,7 @@ function Holders({ holders, founders }: Pick<CompanyView, 'holders' | 'founders'
   const shown = all ? holders : holders.slice(0, MAIN_HOLDERS);
   return (
     <Panel title={t.holders}>
-      {founders.length > 0 && <p className="quiet"><Sentence template={t.founders} words={{ names: <PersonNames people={founders} /> }} /></p>}
+      {founders.length > 0 && <p className="quiet"><Sentence template={t.founders} words={{ names: <HolderNames people={founders} /> }} /></p>}
       <ul className="holders">
         {shown.map((h) => (
           <li key={h.holderId}>
@@ -217,7 +220,7 @@ function OpenRound({ round }: { round: RoundView }) {
 type Half = 'lead' | 'company';
 const HALVES = (['lead', 'company'] as const).map((value) => ({ value, label: mandate.halves[value] }));
 
-function LiveCompany({ row, view }: { row: CompanyRow; view: CompanyView }) {
+function LiveCompany({ row, view, meId }: { row: CompanyRow; view: CompanyView; meId: Id | null }) {
   // Without a chart there is room for the holders in the wide column.
   const isPrivate = view.history === null;
   const { position, governance } = view;
@@ -308,6 +311,61 @@ function LiveCompany({ row, view }: { row: CompanyRow; view: CompanyView }) {
           {view.founded !== null && <FounderDesk row={row} view={view} founded={view.founded} />}
           {position !== null && position.shares > 0 && <ProposeVote row={row} view={view} />}
           {!isPrivate && <Holders holders={view.holders} founders={view.founders} />}
+          {view.owners !== undefined && <Whose owners={view.owners} meId={meId} id={row.id} />}
+        </div>
+      </div>
+    </>
+  );
+}
+
+/** A holding sells nothing and has no product: in their place, what it owns and how the group may be changed. */
+function LiveHolding({ row, view, holding, meId }: { row: CompanyRow; view: CompanyView; holding: HoldingView; meId: Id | null }) {
+  const { governance, ceo, position } = view, board = governance?.board ?? null;
+  const [cannotWait, canWait] = [view.openMotions.filter((m) => !m.waitsForMeeting), view.openMotions.filter((m) => m.waitsForMeeting)];
+  const rules = useSimQuery<RulesView>('rules').answer?.value;
+  const all = { row, view, holding };
+  return (
+    <>
+      <header className="company-head">
+        <Back />
+        <div className="company-title">
+          <h1 data-testid="company-name" tabIndex={-1}>
+            <CompanyMark id={row.id} name={row.name} size="page" />
+            {row.name}
+          </h1>
+          <p className="company-tags">
+            <span className="tag tag-mine">{groupPage.page.tag}</span>
+            {row.listed && <ListedTag />}
+            <span className="quiet num">{fill(t.founded, { date: fmtDate(row.foundedIso) })}</span>
+            {ceo !== null && <span className="quiet">{ceo.id === meId ? groupPage.page.ledByYou : <Sentence template={groupPage.page.ledBy} words={{ name: <FacedLink id={ceo.id} name={ceo.name} /> }} />}</span>}
+            {holding.isMine && <ChangeLogo row={row} />}
+          </p>
+        </div>
+      </header>
+      <HoldingFigures {...all} meId={meId} />
+      <Blocked {...all} />
+      <ShortOfMoney {...all} />
+      <div className="company-grid">
+        <div>
+          <OpenMotions title={t.motions} motions={cannotWait} />
+          <Owned {...all} meId={meId} />
+          {isLeader(view) && <Mandate view={view} row={row} teamCounts={false} hireMonths={rules?.hireMonths} />}
+          {isLeader(view) && board !== null && <ChairDesk view={view} row={row} board={board} />}
+          <OpenMotions title={it.chair.waiting} testId="waiting-motions" motions={canWait} />
+          <Discount holding={holding} />
+          <Holders holders={view.holders} founders={view.founders} />
+          {view.owners !== undefined && <Whose owners={view.owners} meId={meId} id={row.id} />}
+          {view.history !== null && view.history.length > 1 && <History history={view.history} listed={row.listed} />}
+          {governance !== null && board !== null && rules !== undefined && <Governance view={governance} teamCounts={rules.teamCounts} courseControl={false} />}
+          <News news={view.news} />
+        </div>
+        <div>
+          <ChangeGroup {...all} />
+          <HoldingMoney {...all} />
+          {position !== null && <ActionPanel view={view} row={row} position={position} />}
+          {position === null && view.openRound !== null && <OpenRound round={view.openRound} />}
+          {/* Alone they need no vote: whatever they may do is above. */}
+          {position !== null && position.shares > 0 && !holding.isAlone && <ProposeVote row={row} view={view} />}
         </div>
       </div>
     </>
@@ -342,7 +400,8 @@ function EndedCompany({ tombstone, view }: { tombstone: Tombstone; view: Company
   const { fate } = tombstone;
   // What it was to the player is in the news of its end.
   const end = view.news.find(({ kind, data }) => kind === fate && data.mine !== undefined)?.data;
-  const costs = end === undefined ? [] : fate === 'bankrupt' ? [[founding.ended.lost, end.lost]] as const : [[founding.ended.paid, end.paid], [founding.ended.back, end.back]] as const;
+  const isHolding = isHoldingId(tombstone.id);
+  const costs = end === undefined ? [] : fate === 'bankrupt' ? [[founding.ended.lost, end.lost]] as const : [[isHolding ? founding.ended.holdingPaid : founding.ended.paid, end.paid], [isHolding ? founding.ended.holdingBack : founding.ended.back, end.back]] as const;
   const isAlone = fate === 'liquidated' && end?.alone === 1;
   return (
     <>
@@ -376,6 +435,7 @@ function EndedCompany({ tombstone, view }: { tombstone: Tombstone; view: Company
             </Fact>
           )))}
         </dl>
+        {isHolding && fate === 'liquidated' && <p className="quiet">{founding.ended.holding}</p>}
       </section>
       <News news={view.news} />
     </>
@@ -385,6 +445,7 @@ function EndedCompany({ tombstone, view }: { tombstone: Tombstone; view: Company
 export function CompanyPage({ id }: { id: Id }) {
   const { answer, failed } = useSimQuery<CompanyView>('company', id);
   const view = answer?.value;
+  const meId = useSimQuery<CharacterView | null>('character').answer?.value?.id ?? null;
   return (
     <section className="screen page">
       {view === undefined && failed && (
@@ -393,7 +454,7 @@ export function CompanyPage({ id }: { id: Id }) {
           <p className="empty">{it.common.failed}</p>
         </>
       )}
-      {view?.row && <LiveCompany row={view.row} view={view} />}
+      {view?.row && (view.holding === undefined ? <LiveCompany row={view.row} view={view} meId={meId} /> : <LiveHolding row={view.row} view={view} holding={view.holding} meId={meId} />)}
       {view?.tombstone && <EndedCompany tombstone={view.tombstone} view={view} />}
     </section>
   );

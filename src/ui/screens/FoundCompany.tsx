@@ -13,6 +13,7 @@ import { LogoStep } from '../components/founding/LogoStep';
 import { MoneyStep } from '../components/founding/MoneyStep';
 import { SectorStep } from '../components/founding/SectorStep';
 import { StepBar } from '../components/founding/StepBar';
+import { WhatToFound } from '../components/founding/WhatToFound';
 import { useLogoKit } from '../components/founding/useLogoKit';
 import { useStore } from '../store';
 import type { FoundCommand, Founded, Refusal } from '../store';
@@ -220,6 +221,7 @@ function Steps({ view, found }: Props & { view: FoundingView }) {
           <h1>{founding.title}</h1>
           <p className="quiet">{founding.lead}{isStill && ` ${founding.still}`}</p>
         </div>
+        <WhatToFound now="found" />
         <StepBar step={step} upTo={upTo} onGo={open} />
       </header>
       <div className="found-body">

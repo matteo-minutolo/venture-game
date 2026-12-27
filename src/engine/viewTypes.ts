@@ -19,9 +19,9 @@ import type { PriceByAmount } from './roundPrice';
 import type { RiskWord } from './setbacks';
 import type { CourseEnd, CourseOffer } from './study';
 import type {
-  Ability, Access, Bloc, BoardBlocs, BoardSketch, Care, Cents, ConditionId, Course, CourseBlock, CourtGesture, Day, Delegation, ErrorCode, Estimate, ExecArea, FamilyBlock, FamilyKind,
-  Id, JobOffer, MilestoneKind, Motion, MotionBody, MotionKind, NewsKind, NoteKind, PostRef, Power, PowerBlock, ProposableKind, ProposalBlock, RefusalWhy,
-  Relation, RoleKind, Round, SavedShape, SchoolId, SchoolLevel, Schooling, SeatKind, SectorPhase, Stage, StandingBlock, StoryKind, Tie, Tombstone, TradingBlock, TraitId,
+  Ability, Access, Bloc, BoardBlocs, BoardSketch, Care, Cents, ConditionId, Course, CourseBlock, CourtGesture, Day, Delegation, ErrorCode, Estimate, ExecArea, FamilyBlock, FamilyKind, HoldingDeed,
+  Id, JobOffer, MilestoneKind, Motion, MotionBody, MotionKind, NewsKind, NoteKind, PartnerCommand, PostRef, Power, PowerBlock, ProposableKind, ProposalBlock, RefusalWhy,
+  Relation, ReshapeCommand, RoleKind, Round, SavedShape, SchoolId, SchoolLevel, Schooling, SeatKind, SectorPhase, Stage, StandingBlock, StoryKind, Tie, Tombstone, TradingBlock, TraitId,
   Trend, VoidWhy,
 } from './types';
 
@@ -138,6 +138,10 @@ export interface AcquirerView {
 
 export interface CompanyView {
   status: 'live' | 'ended';
+  /** There if it is a holding: what follows about sales, product and executives says nothing of it. */
+  holding?: HoldingView;
+  /** Who has it through holdings, largest part first; absent if nobody does. */
+  owners?: OwnerPath[];
   row: CompanyRow | null;
   tombstone: Tombstone | null;
   /** Of an ended company that was acquired. */
@@ -161,7 +165,7 @@ export interface CompanyView {
   history: { dateIso: string; revenue: Cents; profit: Cents; valuation: Cents | null }[] | null;
   holders: { holderId: Id; name: string; kind: string; stake: number }[];
   /** The persons who have held shares since it was founded, largest holding first. */
-  founders: PersonName[];
+  founders: HolderRef[];
   openRound: RoundView | null;
   openMotions: MotionView[];
   /** What its board has on the agenda in the matters of the observer's post, where they have no vote; none of `asked`. */
@@ -714,8 +718,8 @@ export interface PositionView {
   buyableToday: number;
   sellableToday: number;
   /** Who can be made an offer for private shares, largest first; empty if listed. */
-  /** `isPerson`: who keeps in mind what is done to them. */
-  sellers: { holderId: Id; name: string; shares: number; isPerson?: boolean }[];
+  /** `isPerson`: who keeps in mind what is done to them. `isNear`: who is in the player's hands, and with whom a holding deals only if the others in it agree. */
+  sellers: { holderId: Id; name: string; shares: number; isPerson?: boolean; isNear?: true }[];
   offers: OfferView[];
   listings: ListingView[];
 }
@@ -767,7 +771,7 @@ export interface TradingBlockView extends Pick<TradingBlock, 'why' | 'left' | 'd
 }
 
 /** Demand from others is not shown; `myPreemption` may be asked for even below `minTicket`. */
-export interface RoundView {
+export interface RoundView extends ThroughView {
   id: Id;
   companyId: Id;
   companyName: string;
@@ -811,7 +815,7 @@ export interface NewsView {
   personId: Id | null;
   personName: string | null;
   /** Of a company just born, those who still hold it. */
-  founders: PersonName[];
+  founders: HolderRef[];
   /** Of an acquisition. */
   acquirer: AcquirerView | null;
   data: Record<string, number | string>;
@@ -841,7 +845,10 @@ export type MarkView = TraitMark | (LeanView & Pick<PersonMark, 'what'>);
 
 export interface LifePerson { id: Id; firstName: string; lastName: string; sex: 'm' | 'f' }
 
-export interface OfferView {
+/** The holding of the player's through which something is done, with its cash and its shares; absent where it is they themselves. */
+export interface ThroughView { via?: { id: Id; name: string } }
+
+export interface OfferView extends ThroughView {
   id: Id;
   companyId: Id;
   companyName: string;
@@ -856,7 +863,7 @@ export interface OfferView {
   marks?: TraitMark[];
 }
 
-export interface ListingView {
+export interface ListingView extends ThroughView {
   id: Id;
   companyId: Id;
   companyName: string;
@@ -870,7 +877,7 @@ export interface ListingView {
 }
 
 /** An investor's bid for some of the player's shares of a private company. */
-export interface BidView {
+export interface BidView extends ThroughView {
   id: Id;
   companyId: Id;
   companyName: string;
@@ -882,7 +889,10 @@ export interface BidView {
   shares: number;
   /** How many of them the player can sell now: those they hold, have not put up for sale and may sell (`locked`). */
   free: number;
-  /** What the player holds of the company, what it cost, and their past losses: a sale is taxed on these. */
+  /** What the player holds of the company, what it cost, and their past losses: a sale is taxed on these, at that rate. The same of the holding, if it is its shares that they want. */
+  taxRate: number;
+  /** Why so much; only of a holding, for a person pays always the same. */
+  saleTax?: SaleTaxView;
   held: number;
   cost: Cents;
   lossCarry: Cents;
@@ -1077,6 +1087,11 @@ export interface MotionView {
    * observer with a seat on that board: to anybody else it would say that the board votes.
    */
   heldForBoardVote: boolean;
+  /**
+   * Of a deal of a holding, or a change of a group, that cannot be carried out on every day, since who makes it may not always trade those shares: from when, null if nobody can say;
+   * if it may now, until when; and, once it has passed and waits, on which day it lapses. Absent if there is nothing to say.
+   */
+  dealDay?: { fromIso: string | null; fromIs: 'exact' | 'earliest' | 'latest' | null; lastIso: string | null; untilIso: string | null };
   /** Whether the observer may put the item off now and, if not, why; null unless they chair that board. */
   deferral: { available: boolean; reason: ErrorCode | null } | null;
 }
@@ -1319,6 +1334,8 @@ export interface DecisionsView {
   setbacks: SetbackView[];
   /** The companies they lead that may be overtaken, by ascending id: how much to spend against it. */
   challenges: ChallengeView[];
+  /** The prices that the other half of a holding has named to them, soonest to end first: they buy or sell. Absent if there are none. */
+  buyouts?: { companyId: Id; companyName: string; by: HolderRef; pricePerShare: Cents; untilIso: string; daysLeft: number }[];
   /** What has happened in their life and waits for their choice. */
   life: LifeCardView[];
   /** Whether time stops when a decision reaches the player, and from which stake. */
@@ -1422,10 +1439,10 @@ export interface IdentitiesView {
   logos: Record<Id, string | null>;
 }
 
-/** What draws the marks of companies: those with an id above the one asked for, ended ones included, by ascending id. */
+/** What draws the marks of companies: those that work with an id above the one asked for, ended ones included, by ascending id, and then every holding, whose ids are above all of them. */
 export interface MarksView {
   seed: number;
-  /** The ids of the sectors: `sector` below is a place in this list. */
+  /** The ids of the sectors, and then `HOLDING_SECTOR`: `sector` below is a place in this list. */
   sectors: string[];
   /** `logo` only where the player has given it one. */
   companies: [id: Id, sector: number, name: string, logo?: SavedShape][];
@@ -1601,3 +1618,181 @@ export interface TreeNode {
   hasMore: boolean;
 }
 export interface TreeView { rootId: Id; nodes: TreeNode[] }
+
+// ---- Groups (views/group.ts)
+
+/** A company of a group, as the page «Gruppo» draws it. Whoever asks reads of each no more than they can tell of any company. */
+export interface GroupNode {
+  id: Id;
+  name: string;
+  isHolding: boolean;
+  /** Of one that works; null for a holding. */
+  sectorId: string | null;
+  /** 0 for the top; the longest way down to it. */
+  level: number;
+  /** What part of its votes who is at the top decides on, and what part of its money comes to them, 0..1. */
+  votes: number;
+  money: number;
+  /** What part of its money comes to whoever asks, by all the ways there are to it, those outside the group too; 0 for whoever has none. */
+  mine: number;
+  /** Who decides for it, a person or a fund; null if nobody has more than half, or its holders disagree. `isMine`: it is whoever asks. */
+  decides: HolderRef | null;
+  isMine: boolean;
+  /** Who has a part of it from outside the group, largest first: who is at the top is among those of the first holding. */
+  others: (HolderRef & { part: number })[];
+  /** Of all of it: for a holding what it goes for, and what there is under it. */
+  value: Estimate;
+  through: Estimate | null;
+  /** What is in its cash; null for who may not read its accounts. */
+  cash: Estimate | null;
+  /** What it has paid all its holders in the last twelve months; null for who may not read its accounts. */
+  dividendY: Cents | null;
+  /** Of a euro that it pays out, what is left to whoever asks once every level has paid its tax, and they theirs, 0..1. */
+  arrives: number;
+  /** What it costs a year for being a holding, by itself and for the companies under it; null for one that works. */
+  costY: Cents | null;
+  listed: boolean;
+  /** Since when nobody decides for it; null if somebody does. */
+  blockedSinceIso: string | null;
+}
+/** So many shares, which are that part of all. */
+export interface GroupLink { ownerId: Id; companyId: Id; shares: number; part: number }
+/**
+ * The group a company is of: from its highest holding down, whoever has it. `voice`: who decides for all of it; null if nobody does. Nodes by level and then id, with
+ * `rootId` first; links by owner and then company.
+ */
+export interface GroupView { voice: HolderRef | null; /** Who asks, if they play. */ meId: Id | null; rootId: Id; nodes: GroupNode[]; links: GroupLink[] }
+
+/** Whoever may have shares; `kind`: a person, a fund, a company or the public. */
+export interface HolderRef { id: Id; name: string; kind: string }
+/** One way in which somebody at the top, a person, a fund or the public, has a part of a company through holdings: from them down, the company left out. */
+export interface OwnerPath { path: HolderRef[]; part: number }
+
+/** What the page of a holding has besides that of any company; amounts are null for who may not read its accounts. */
+export interface HoldingView {
+  /** Whether the player decides for it. */
+  isMine: boolean;
+  /** Nobody decides for it until its holders have voted for who leads it: none has more than half, and who leads it has neither the largest part nor their vote. */
+  isHeadless: boolean;
+  /** Whether nobody else has a part of it, at any level above. */
+  isAlone: boolean;
+  through: Estimate;
+  /** What all of it is worth to the player: who could dissolve it alone has what is in it, and not what it would go for. Null if they have no shares of it. */
+  worthToMe: Estimate | null;
+  /** By how much it goes for less than that, 0..1, and what makes it so: parts that add up to it, but for the most it may be. */
+  discount: { total: number; levels: number; minority: number; noDividend: number; base: number };
+  owned: { companyId: Id; name: string; isHolding: boolean; shares: number; part: number; value: Estimate; cost: Cents | null }[];
+  costY: Cents | null;
+  /** What was put in and may come back untaxed, once there are no more profits. */
+  paidIn: Cents | null;
+  taxPaid: Cents | null;
+  lastPaidOutIso: string | null;
+  blockedSinceIso: string | null;
+  buyout: { by: HolderRef; to: HolderRef; pricePerShare: Cents; untilIso: string; mine: 'asked' | 'answers' | null; /** How many each has. */ sharesBy: number; sharesTo: number } | null;
+  /** On what terms they may put more money of their own in it; null for who has none of it. */
+  addMoney: AddMoneyTerms | null;
+  /** It has money for a few months only, for who has to think of it: on that day it has to sell, or fails (`sells`). What it lacks to last a year, and which of its companies the player may have pay a dividend today. */
+  red: { owed: Cents; forYear: Cents; sells: boolean; dayIso: string; dividendFrom: { companyId: Id; name: string }[] } | null;
+  /** From which price for a share up whoever is asked in a quarrel, and will not or cannot buy, sells. */
+  sellsFrom: Cents;
+  /** The holdings that have a part of it; and those with which it may be made one: not itself, nor any that is above it or under it. */
+  over: { holdingId: Id; name: string }[];
+  mergeWith: { holdingId: Id; name: string }[];
+  /** What going public would do: the part of it that would go to the market, what part of its money would be the player's before and after, and whether they would still decide. Null if it is listed. */
+  ifListed: { float: number; before: number; after: number; staysMine: boolean; hasPrivate: boolean } | null;
+  /** What the player may do with it, and why not. */
+  deeds: Record<HoldingDeed, ErrorCode | null>;
+}
+
+/** Somebody who may be asked to put their shares of a company in a holding of the player's. */
+export interface JoinerView { person: PersonName; isRelative: boolean; companyId: Id; companyName: string; shares: number; part: number; value: Estimate }
+
+/** With whose money the player may buy and sell besides their own: the holdings they decide for, the highest first. */
+export interface ViaOption { holdingId: Id; name: string; cash: Cents; /** From how much its board must say yes; null if nobody else is in it. */ boardFrom: Cents | null }
+
+/**
+ * Why a holding pays that much on what it gains by selling shares of a company: `low` where they are an owner's, at least `leastPart` of it and for a year (`lasting`), and `high`, as
+ * a person, where it has less (`small`) or has not had them for so long (`young`): then from that day it will be `low`.
+ */
+export interface SaleTaxView { why: 'lasting' | 'small' | 'young'; fromIso: string | null; low: number; high: number; leastPart: number }
+
+/**
+ * What a holding would pay its holders today, by the very function that does: in all, and to the player and to their holdings that have it, each with the tax and what is left of it;
+ * `keeps`: what stays in its cash. Null where there is nothing to pay.
+ */
+export interface PayOutView { total: Cents; keeps: Cents; to: { id: Id; name: string; isMe: boolean; gross: Cents; tax: Cents; net: Cents }[] }
+
+/** What there is to know to buy and sell shares of a company with the money of a holding: in the place of what the page of the company says of the player. */
+export interface ActingView {
+  via: ViaOption;
+  position: PositionView;
+  openRound: RoundView | null;
+  /** On a gain, if it sold today, and why so much. */
+  taxRate: number;
+  saleTax: SaleTaxView;
+  /** Why it may not have shares of that company at all; null if it may. */
+  block: ErrorCode | null;
+  /** The first day on which the player may sell it shares of that company again, or have some from it, if they went the other way less than two years ago. */
+  backIn?: string;
+  backOut?: string;
+}
+
+/** What the player is shown before they found a holding. */
+export interface HoldingTermsView {
+  /** The holding under which it is to be born, if one was asked for: the companies are then of what it has. `isShared`: others are in it, and must say yes first; nothing can be put in till then. */
+  mother: { id: Id; name: string; isShared: boolean } | null;
+  cost: Cents;
+  /** A year, with the companies chosen: for itself and for each. */
+  costY: Cents;
+  perCompanyY: Cents;
+  /** With no company in it: each that goes in asks for `perCompanyY` more. */
+  leastCapital: Cents;
+  attention: number;
+  maxLevels: number;
+  /** The part that each level leaves in tax of the dividends that reach it. */
+  dividendTax: number;
+  /** The same of what it gains by selling, if it has at least that part of a company and has had it for a year; and what a person pays of either. */
+  saleTax: number;
+  leastPart: number;
+  personTax: number;
+  /** What the player has in cash. */
+  cash: Cents;
+  /** What they have and may put in it, or why not; `perShare` is the middle of what anybody can tell, `part` how much of the company the shares are and `cost` what they were paid. */
+  companies: { companyId: Id; name: string; isHolding: boolean; shares: number; part: number; perShare: Cents; cost: Cents; block: ErrorCode | null }[];
+  /** By how much a holding goes for less than what there is in it: with one level and nothing against it, and at the most. */
+  discount: { least: number; most: number };
+}
+
+/** The commands that change a group, and may be asked about beforehand. */
+export type GroupChangeCommand = ReshapeCommand | Extract<PartnerCommand, { c: 'askToJoin' }>;
+
+/** The group before and after what the player is about to do, and what it costs: nothing is done by asking. */
+export interface GroupPreview {
+  refusal: ErrorCode | null;
+  /** All the groups of the player, as they are and as they would be; none after if it cannot be done. */
+  before: GroupView[];
+  after: GroupView[] | null;
+  /** The terms to be confirmed: `newShares` of `contribute` and of `askToJoin`. */
+  newShares: number | null;
+  /** What comes to the player in cash, or goes if below zero, before tax and fees. */
+  cash: Cents;
+  fees: Cents;
+  /** To close one below zero that nobody above can pay for: what the player puts in the holding right above first. To be sent back with the command. */
+  topUp: { holdingId: Id; name: string; amount: Cents } | null;
+  /** Due now, by the player and their holdings. */
+  tax: Cents;
+  /** Tax put off, which stays on the shares. */
+  taxPutOff: Cents;
+  /** As in `MotionView`: from when it could be carried out, if not on every day until the vote is over. Also where it may not be asked for today. Absent if there is nothing to say. */
+  dealDay?: NonNullable<MotionView['dealDay']>;
+  /** Of `dealtLately`: the first day on which those shares may go that way. */
+  backIso?: string;
+  worthBefore: Estimate;
+  worthAfter: Estimate;
+  /** The companies of which the player comes to have more or fewer shares in person: what they give, and what they are given in their own hands. */
+  hands: { companyId: Id; name: string; before: number; after: number; /** All its shares, before and after. */ whole: number; wholeAfter: number }[];
+  /** The holdings that are theirs alone today, and would not be: from that day the others count. `hasBoard`: a board would decide on capital, dividends and pay. */
+  opened: { holdingId: Id; name: string; hasBoard: boolean }[];
+  /** The holdings whose others must say yes besides the player, in the order in which they are asked. `both`: two thirds of all, and more than half of those that are not who decides. */
+  asks: { holdingId: Id; name: string; rule: 'twoThirds' | 'both' }[];
+}

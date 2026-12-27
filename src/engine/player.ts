@@ -7,6 +7,8 @@ import { averageAbility } from './abilities';
 import { stepBidsDay, stepBidsMonth } from './bids';
 import { knowsOfBidFor, syncBoard } from './board';
 import { isYearStart } from './calendar';
+import { isTheirs } from './blocs';
+import { onPurchase } from './books';
 import { companiesOf, isFounder, transferShares } from './captable';
 import { meet } from './careers';
 import { setExtra } from './columns';
@@ -23,23 +25,27 @@ import { isByIdea } from './ideaWorth';
 import { mayTrade, mostToSubscribe } from './inside';
 import { FORCED_SALE_MONTHS, settleShortfall } from './insolvency';
 import { aiEstimateValue, distributeExit, matchingInvestors } from './investors';
-import { seesFromWithin } from './knowledge';
+import { middle, seesFromWithin, worthEstimate } from './knowledge';
 import { balance, newId, transfer } from './ledger';
-import { tradeListed } from './listed';
+import { isHolding, mayOwn } from './holdings';
+import { marketBlock, tradeListed } from './listed';
 import { attach, count, isMuchMoney, marksOf, movedBy } from './marks';
 import type { TraitMark } from './marks';
 import { addNews } from './news';
 import { wasPaidToday } from './pay';
 import { cancelListing, cancelOffer } from './pending';
+import { isInOwnHands } from './success';
 import { swayOf, WORTH_TELLING } from './sways';
 import { tiltOf } from './bonds';
+import { isOwnSide, noteDealt } from './ownDeals';
 import { createPerson } from './people';
 import {
   buyersPart,
-  dealsOf, onPlayerPurchase, playerEscrow, playerOf, playerShortfall, saleBlock, sellPrivate,
+  dealsOf, playerEscrow, playerOf, playerShortfall, saleBlock, sellPrivate,
 } from './playerBooks';
 import { hash01 } from './rng';
-import { askSeat, commit, withdraw } from './rounds';
+import { askSeat, commit, commitBlock, withdraw } from './rounds';
+import { dealWithin, isWithin, newSharesBlock } from './through';
 import { ESCROW, WORLD } from './types';
 import type {
   BuyOffer, Cents, Command, CommandResult, Company, Day, ErrorCode, Id, InvestorProfile,
@@ -139,43 +145,60 @@ export function addPlayer(w: World, s: PlayerSetup): Id {
 /** Whether a post the player has in the company, or has just left, keeps them from dealing in its shares today. */
 const isBound = (w: World, player: Id, companyId: Id) => !mayTrade(w, player, companyOf(w, companyId)).ok;
 
-export function subscribeRound(w: World, player: Id, roundId: Id, amount: Cents, wantsSeat: boolean): CommandResult {
+/**
+ * Who does what the player asks for: themself, or a holding for which they decide (through.ts), and then it is its cash, its shares and its books that count (`holder`), under
+ * the limits that the player has. `asks`: only whether it could be done today, before others are asked to agree.
+ */
+export interface Actor { id: Id; state: PlayerState; holder: Id; asks?: true }
+
+/** The player by themself. */
+export const themself = ({ id, state }: { id: Id; state: PlayerState }): Actor => ({ id, state, holder: id });
+
+/** As what they do is written down: nothing if it is by themself. */
+const via = ({ id, holder }: Actor): { via?: Id } => (holder === id ? {} : { via: holder });
+
+/** Whether what the player has asked for through that holding may still go on: they decide for it, and its holders agree. */
+const stillActs = (w: World, player: Id, holding: Id | undefined): boolean => holding === undefined || isTheirs(w, player, holding);
+
+export function subscribeRound(w: World, { id: player, holder, asks }: Actor, roundId: Id, amount: Cents, wantsSeat: boolean): CommandResult {
   if (!isPositiveInteger(amount)) return refuse('invalidAmount');
   const round = w.rounds[roundId];
   if (round === undefined) return refuse('notFound');
   // Whoever sits where a bid for the company is being decided knows what its new shares will be paid.
   if (round.status === 'open' && knowsOfBidFor(w, round.companyId)) return refuse('purchaseKnown');
+  const before = round.commitments[holder] ?? 0;
   if (round.status === 'open') {
     // What was put in before stands, as it does for who would take it back.
-    const most = mostToSubscribe(w, round, player);
-    if (most !== null && (amount > most || amount < (round.commitments[player] ?? 0))) return refuse('insiderPeriod');
+    const most = mostToSubscribe(w, round, holder);
+    if (most !== null && (amount > most || amount < before)) return refuse('insiderPeriod');
   }
-  const available = balance(w, player) + (round.commitments[player] ?? 0);
   // Asking for more than is offered would crowd out the others; no investor does it.
-  if (round.status === 'open' && amount <= available && amount > round.targetAmount) {
+  if (round.status === 'open' && amount <= balance(w, holder) + before && amount > round.targetAmount) {
     return refuse('invalidAmount');
   }
-  const result = commit(w, roundId, player, amount);
-  if (result !== 'ok') return refuse(result);
+  const block = commitBlock(w, roundId, holder, amount) ?? newSharesBlock(w, player, holder, round);
+  if (block !== null) return refuse(block);
+  if (asks) return OK;
+  commit(w, roundId, holder, amount);
   // Each subscription says anew whether it asks for the seat of whoever leads the round.
-  askSeat(w, roundId, player, wantsSeat);
+  askSeat(w, roundId, holder, wantsSeat);
   return OK;
 }
 
-export function cancelSubscriptionTo(w: World, player: Id, roundId: Id): CommandResult {
+export function cancelSubscriptionTo(w: World, { id: player, holder }: Actor, roundId: Id): CommandResult {
   const round = w.rounds[roundId];
   if (round === undefined) return refuse('notFound');
   if (round.status !== 'open') return refuse('roundClosed');
-  if (round.commitments[player] === undefined) return refuse('notFound');
+  if (round.commitments[holder] === undefined) return refuse('notFound');
   // What they put in before stands: free to take it back, they would decide by what they know now.
   if (isBound(w, player, round.companyId)) return refuse('insiderPeriod');
-  withdraw(w, roundId, player);
+  withdraw(w, roundId, holder);
   return OK;
 }
 
 export function tradeOnMarket(
   w: World,
-  player: Id,
+  { id: player, holder, asks }: Actor,
   companyId: Id,
   side: 'buy' | 'sell',
   shares: number,
@@ -186,15 +209,20 @@ export function tradeOnMarket(
   const company = w.companies[companyId];
   if (company === undefined) return refuse('notFound');
   if (company.listed && isBound(w, player, companyId)) return refuse('insiderPeriod');
-  const result = tradeListed(w, player, companyId, side, shares);
-  return result === 'ok' ? OK : refuse(result);
+  const block = marketBlock(w, holder, companyId, side, shares);
+  if (block !== null) return refuse(block);
+  if (!asks) tradeListed(w, holder, companyId, side, shares);
+  return OK;
 }
 
 export function offerBuyPrivate(
   w: World,
-  { id: player, state }: { id: Id; state: PlayerState },
+  actor: Actor,
   { companyId, sellerId, shares, pricePerShare }: Extract<Command, { c: 'offerBuyPrivate' }>,
 ): CommandResult {
+  const { id: player, state, holder, asks } = actor;
+  // Between them and a holding of theirs, or two of these, there is nobody to wait for.
+  if (isWithin(w, player, sellerId, holder)) return dealWithin(w, player, { companyId, fromId: sellerId, toId: holder, shares, pricePerShare });
   if (!isPositiveInteger(shares) || !isPositiveInteger(pricePerShare)) return refuse('invalidAmount');
   const company = w.companies[companyId];
   if (company === undefined) return refuse('notFound');
@@ -210,24 +238,28 @@ export function offerBuyPrivate(
   );
   if (isOpen) return refuse('alreadyOpen');
   if ((company.shares[sellerId] ?? 0) < shares) return refuse('insufficientShares');
+  const block = mayOwn(w, holder, companyId);
+  if (block !== null) return refuse(block);
   const amount = shares * pricePerShare;
-  if (amount > balance(w, player)) return refuse('insufficientCash');
+  if (amount > balance(w, holder)) return refuse('insufficientCash');
+  if (asks) return OK;
 
-  transfer(w, player, ESCROW, amount, 'purchase');
+  transfer(w, holder, ESCROW, amount, 'purchase');
   const id = newId(w);
   const wait = answersIn(w, player, id, companyId);
   count(w, 'wait', waitMoved(w, player, id, companyId));
   state.offers[id] = {
-    id, companyId, sellerId, shares, pricePerShare, openedDay: w.day, decidesDay: w.day + wait,
+    id, companyId, sellerId, ...via(actor), shares, pricePerShare, openedDay: w.day, decidesDay: w.day + wait,
   };
   return OK;
 }
 
 export function listForSale(
   w: World,
-  { id: player, state }: { id: Id; state: PlayerState },
+  actor: Actor,
   { companyId, shares, pricePerShare }: Extract<Command, { c: 'listForSale' }>,
 ): CommandResult {
+  const { id: player, state, holder, asks } = actor;
   if (!isPositiveInteger(shares) || !isPositiveInteger(pricePerShare)) return refuse('invalidAmount');
   // No balance could hold such a total.
   if (!Number.isSafeInteger(shares * pricePerShare)) return refuse('invalidAmount');
@@ -236,10 +268,11 @@ export function listForSale(
   if (company.listed || isDecidingExit(w, companyId)) return refuse('notAllowed');
   if (knowsOfBidFor(w, companyId)) return refuse('purchaseKnown');
   if (isBound(w, player, companyId)) return refuse('insiderPeriod');
-  const block = saleBlock(w, company, shares);
+  const block = saleBlock(w, company, shares, holder);
   if (block !== null) return refuse(block);
+  if (asks) return OK;
   const id = newId(w);
-  state.listings[id] = { id, companyId, shares, pricePerShare, openedDay: w.day };
+  state.listings[id] = { id, companyId, ...via(actor), shares, pricePerShare, openedDay: w.day };
   return OK;
 }
 
@@ -272,6 +305,10 @@ function dealMarks(w: World, player: Id, offer: BuyOffer): TraitMark[] {
   });
 }
 
+/** What the seller thinks the whole company is worth to them: of a holding that they could dissolve alone, all that is under it. */
+const thinksWorth = (w: World, sellerId: Id, c: Company): Cents =>
+  (isHolding(c) ? Math.round(middle(worthEstimate(w, sellerId, sellerId, c))) : aiEstimateValue(w, sellerId, c.id));
+
 function sellerAccepts(w: World, offer: BuyOffer): boolean {
   const { companyId, sellerId, shares, pricePerShare } = offer;
   const company = companyOf(w, companyId);
@@ -284,7 +321,7 @@ function sellerAccepts(w: World, offer: BuyOffer): boolean {
   // Whoever has paid for shares of an idea does not give them back to its founder for less: the money they brought is still there.
   const had = isByIdea(w, company) ? paidBy(w, companyId, sellerId) : null;
   if (had !== null && pricePerShare * had.shares < had.paid) return false;
-  const estimated = aiEstimateValue(w, sellerId, companyId) / company.sharesOutstanding;
+  const estimated = thinksWorth(w, sellerId, company) / company.sharesOutstanding;
   return pricePerShare >= estimated * (1 + askedOnTop(w, offer));
 }
 
@@ -304,7 +341,9 @@ function resolveOffer(
   offer: BuyOffer,
 ): void {
   // They may have come to a post there since, and would buy with what they know now.
-  if (isDecidingExit(w, offer.companyId) || isBound(w, player, offer.companyId)) {
+  // And whoever was to have the shares may have come to be theirs meanwhile, or not to answer to the player any more: asked before anybody is paid.
+  const holder = offer.via ?? player;
+  if (isDecidingExit(w, offer.companyId) || isBound(w, player, offer.companyId) || !stillActs(w, player, offer.via) || mayOwn(w, holder, offer.companyId) !== null) {
     cancelOffer(w, offer, 'company');
     return;
   }
@@ -314,7 +353,7 @@ function resolveOffer(
   // That they ask for more, or less, of the player than of others: not that it decided, which would tell how much they think the shares are worth.
   const sways = swayOf(w, 'price', sellerId, () => -askedOnTop(w, offer), { least: WORTH_TELLING });
   const company = companyOf(w, companyId);
-  const estimate = aiEstimateValue(w, sellerId, companyId) / company.sharesOutstanding;
+  const estimate = thinksWorth(w, sellerId, company) / company.sharesOutstanding;
   noteDeal(w, company, sellerId, { shares, had: company.shares[sellerId] ?? 0, pricePerShare, estimate }, 'buys', accepts);
   if (!accepts) {
     cancelOffer(w, offer, 'refused');
@@ -326,9 +365,11 @@ function resolveOffer(
   meet(w, sellerId);
   transfer(w, ESCROW, sellerId, amount, 'purchase');
   if (w.funds[sellerId] !== undefined) distributeExit(w, sellerId, amount);
-  onPlayerPurchase(w, player, companyId, amount);
-  transferShares(w, companyId, sellerId, player, shares);
-  reportTrade(w, companyId, 'buy', shares, pricePerShare);
+  onPurchase(w, holder, companyId, amount, shares);
+  transferShares(w, companyId, sellerId, holder, shares);
+  // From a relative it is as from the player.
+  if (offer.via !== undefined && isOwnSide(w, offer.via, sellerId)) noteDealt(w, offer.via, companyId, 'in', sellerId, shares, amount);
+  reportTrade(w, companyId, 'buy', shares, pricePerShare, offer.via);
   attach(w, 'playerTrade', companyId, [...marks, ...sways]);
   count(w, 'price', marks.map(({ trait, cents = 0 }) => ({ trait, by: cents })));
   // A seat follows the stake at once.
@@ -341,8 +382,9 @@ function reportTrade(
   side: 'buy' | 'sell',
   shares: number,
   pricePerShare: Cents,
+  viaId?: Id,
 ): void {
-  const data = { side, shares, pricePerShare };
+  const data = { side, shares, pricePerShare, ...(viaId !== undefined && viaId !== w.playerId && { viaId }) };
   addNews(w, { kind: 'playerTrade', companyId, personId: null, data }, true);
 }
 
@@ -371,16 +413,17 @@ function sellListings(w: World, { id: player, state }: { id: Id; state: PlayerSt
   const spent: Record<string, Cents> = {};
   const { listingBuyerDiscount } = w.pack.params.model;
   for (const listing of Object.values(state.listings)) {
-    const { id, companyId, shares, pricePerShare } = listing;
+    const { id, companyId, shares, pricePerShare, via: holding } = listing;
     // Called off by what an earlier sale of today did to a board.
     if (state.listings[id] !== listing) continue;
-    if (isDecidingExit(w, companyId) || isBound(w, player, companyId)) {
+    if (isDecidingExit(w, companyId) || isBound(w, player, companyId) || !stillActs(w, player, holding)) {
       cancelListing(w, listing, 'company');
       continue;
     }
     const company = companyOf(w, companyId);
     const amount = shares * pricePerShare;
-    const pays = (holderId: Id) =>
+    // Nor is what a holding of theirs sells bought cheap by who is in their hands.
+    const pays = (holderId: Id) => (holding === undefined || !isInOwnHands(w, player, holderId)) &&
       buyersPart(w, player, holderId, listingBuyerDiscount) * aiEstimateValue(w, holderId, companyId) / company.sharesOutstanding >= pricePerShare;
     const buyer = isByIdea(w, company) ? buyersOfIdea(w, company, listingBuyerDiscount).find(({ amountMost, value }) =>
       amount <= amountMost && pricePerShare * company.sharesOutstanding <= value) : viewersOf(w, company).find(({ holderId, ticketMax }) => {
@@ -395,8 +438,8 @@ function sellListings(w: World, { id: player, state }: { id: Id; state: PlayerSt
     const estimate = aiEstimateValue(w, buyer.holderId, companyId) / company.sharesOutstanding;
     noteDeal(w, company, buyer.holderId, { shares, had: (company.shares[buyer.holderId] ?? 0) + shares, pricePerShare, estimate }, 'sells', true);
     const sways = swayOf(w, 'price', buyer.holderId, () => buyersPart(w, player, buyer.holderId, listingBuyerDiscount), { least: WORTH_TELLING });
-    sellPrivate(w, companyId, buyer.holderId, shares, pricePerShare);
-    reportTrade(w, companyId, 'sell', shares, pricePerShare);
+    sellPrivate(w, companyId, buyer.holderId, shares, pricePerShare, holding);
+    reportTrade(w, companyId, 'sell', shares, pricePerShare, holding);
     if (!isByIdea(w, company)) attach(w, 'playerTrade', companyId, sways);
     syncBoard(w, company);
   }
@@ -435,7 +478,7 @@ export function stepPlayerDay(w: World): void {
 function believedNetWorth(w: World, player: Id): Cents {
   return companiesOf(w, player).reduce((sum, companyId) => {
     const c = companyOf(w, companyId);
-    const value = Math.round(aiEstimateValue(w, player, companyId));
+    const value = Math.round(middle(worthEstimate(w, player, player, c)));
     return sum + mulDiv(value, c.shares[player]!, c.sharesOutstanding).quotient;
   }, balance(w, player) + playerEscrow(w));
 }

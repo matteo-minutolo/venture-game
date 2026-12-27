@@ -2,13 +2,14 @@
 import { cycleOnPrice } from './cycles';
 import { sectorById } from './datapack';
 import { leanPart } from './founded';
+import { isHolding, priceOfHolding } from './holdings';
 import { seatFeesM } from './jobs';
 import { balance } from './ledger';
 import { challengeOnPrice, roomOnPrice } from './longRun';
 import { averageAbility } from './abilities';
 import { areaSkill, spendingPush } from './atWork';
 import { lasting } from './setbacks';
-import type { Cents, Company, MonthPoint, World } from './types';
+import type { Cents, Company, ExecArea, MonthPoint, World } from './types';
 
 /** Sum over `months` months of history, the last of which is `skipped` months ago. */
 function sumOf(c: Company, field: 'revenue' | 'profit', skipped: number, months: number): Cents {
@@ -31,11 +32,13 @@ export function revenueByYear(history: Company['history']): { last: Cents; befor
   return before > 0 ? { last, before } : null;
 }
 
-/** Sum of the last 12 months; a shorter history is scaled to a year. */
-function yearOf(c: Company, field: 'revenue' | 'profit'): Cents {
-  const months = Math.min(12, c.history.length);
-  if (months === 0) return 0;
-  return Math.round((sumOf(c, field, 0, months) * 12) / months);
+/** A year from the sum of so many months, 12 at most: fewer are scaled to it. */
+const aYearOf = (sum: Cents, months: number): Cents => (months === 0 ? 0 : Math.round((sum * 12) / months));
+
+/** Sum of the last 12 months, or of the last 12 of the first `known`; a shorter history is scaled to a year. */
+function yearOf(c: Company, field: 'revenue' | 'profit', known = c.history.length): Cents {
+  const months = Math.min(12, known);
+  return aYearOf(sumOf(c, field, c.history.length - known, months), months);
 }
 
 /** The year of a company, and the first and last month it was added up from, as they were. */
@@ -45,6 +48,10 @@ interface YearlyAccounts {
   months: number;
   ends: [MonthPoint, MonthPoint];
   figures: [Cents, Cents, Cents, Cents];
+  /** The months of the year added up as they are, for the next to be made from them: one more, and the first less. */
+  sums: [revenue: Cents, profit: Cents];
+  /** What its growth makes of its price (`growthFactor`), once somebody has asked, and by which rules. */
+  growth?: { by: World['pack']['params']['model']['growthFactor']; factor: number };
 }
 
 /** Kept beside the world and never saved: the figures of a year are asked for every day, and written once a month. */
@@ -54,37 +61,43 @@ const endsOf = ({ history }: Company): [MonthPoint, MonthPoint] => [history[Math
 
 /** To be called by whoever writes a month in the accounts of the company: adds up its year once for all. */
 export function noteYear(c: Company): void {
-  const ends = endsOf(c);
-  const [first, last] = ends;
+  const { history } = c, ends = endsOf(c), [first, last] = ends, before = yearly.get(c);
+  // The month that is no more of the year, if the one before this was the last of a whole year added up here.
+  const gone = before !== undefined && before.months >= 12 && before.ends[1] === history[history.length - 2] && before.ends[0] === history[history.length - 13] ? before.ends[0] : undefined;
+  const months = Math.min(12, history.length);
+  const sums: YearlyAccounts['sums'] = gone === undefined ? [sumOf(c, 'revenue', 0, months), sumOf(c, 'profit', 0, months)]
+    : [before!.sums[0] + last.revenue - gone.revenue, before!.sums[1] + last.profit - gone.profit];
   yearly.set(c, {
-    revenue: yearOf(c, 'revenue'), profit: yearOf(c, 'profit'), months: c.history.length, ends,
-    figures: [first.revenue, first.profit, last.revenue, last.profit],
+    revenue: aYearOf(sums[0], months), profit: aYearOf(sums[1], months), months: history.length, ends,
+    figures: [first.revenue, first.profit, last.revenue, last.profit], sums,
   });
 }
 
+/** The year of the company added up when its last month was written; undefined if the accounts are not those it was made from. */
+function yearKnown(c: Company): YearlyAccounts | undefined {
+  const known = yearly.get(c), { history } = c, months = history.length;
+  if (known === undefined || known.months !== months) return undefined;
+  const first = history[Math.max(0, months - 12)]!, last = history[months - 1]!, { ends, figures } = known;
+  return ends[0] === first && ends[1] === last && figures[0] === first.revenue && figures[1] === first.profit && figures[2] === last.revenue && figures[3] === last.profit ? known : undefined;
+}
+
 function annual(c: Company, field: 'revenue' | 'profit'): Cents {
-  const known = yearly.get(c);
-  // Added up anew if the accounts are not those it was made from.
-  if (known === undefined || known.months !== c.history.length) return yearOf(c, field);
-  const [first, last] = endsOf(c);
-  const { ends, figures } = known;
-  const same = ends[0] === first && ends[1] === last && figures[0] === first.revenue && figures[1] === first.profit
-    && figures[2] === last.revenue && figures[3] === last.profit;
-  return same ? known[field] : yearOf(c, field);
+  return yearKnown(c)?.[field] ?? yearOf(c, field);
 }
 
 export function annualRevenue(c: Company): Cents {
   return annual(c, 'revenue');
 }
 
-export function annualProfit(c: Company): Cents {
-  return annual(c, 'profit');
+/** `known`: of how many of its months, the first, if not of all. */
+export function annualProfit(c: Company, known = c.history.length): Cents {
+  return known === c.history.length ? annual(c, 'profit') : yearOf(c, 'profit', known);
 }
 
 /** What those at the top cost the company a month, as they are paid today: the CEO, the executives, and who is paid to sit on its board. */
 export function teamPayM(w: World, c: Company): Cents {
   let pay = c.ceoPayM + seatFeesM(w, c);
-  for (const exec of Object.values(c.execs)) if (exec !== null) pay += exec.salaryM;
+  for (const area in c.execs) pay += c.execs[area as ExecArea]?.salaryM ?? 0;
   return pay;
 }
 
@@ -145,6 +158,13 @@ export function staffFromOutside(w: World, c: Company, point: MonthPoint): numbe
 /** Multiplier on the revenue multiple; 1 when growth is nil or cannot be measured. */
 function growthFactor(w: World, c: Company): number {
   const p = w.pack.params.model.growthFactor;
+  // It moves once a month, and is asked for every day: of the same months as the year, it is kept with it.
+  const known = 2 * p.windowMonths <= 12 ? yearKnown(c) : undefined;
+  if (known === undefined) return growthNow(c, p);
+  if (known.growth?.by !== p) known.growth = { by: p, factor: growthNow(c, p) };
+  return known.growth.factor;
+}
+function growthNow(c: Company, p: World['pack']['params']['model']['growthFactor']): number {
   const n = p.windowMonths;
   if (c.history.length < 2 * n) return 1;
   const before = sumOf(c, 'revenue', n, n);
@@ -207,8 +227,10 @@ function businessValue(w: World, c: Company): number {
  * thinks of it (`marketView`), plus cash (today's, unless given) minus debt,
  * never below 0. Money in the company is worth what it is, whatever the name. This
  * is the one figure behind every price: rounds, offers, private sales, listings.
+ * Of a holding, what there is under it, less its discount (`priceOfHolding`).
  */
 export function trueValuation(w: World, c: Company, cash: Cents = balance(w, c.id)): Cents {
+  if (isHolding(c)) return priceOfHolding(w, c, (one) => marketValue(w, one));
   return Math.max(0, Math.round(businessValue(w, c) * c.nameFactor * c.marketView) + cash - c.debt);
 }
 

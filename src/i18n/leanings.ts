@@ -39,6 +39,7 @@ const because: Record<Way, Partial<Record<Why, readonly string[]>>> = {
     left: ['non dimentica la vostra separazione'],
     wishDenied: ['ricorda che hai deciso contro quello che voleva per sé'],
     passedOver: ['ricorda il posto che hai dato a un tuo parente'],
+    ownDeal: ['non dimentica l’affare che hai fatto con la vostra holding'],
     character: ['per carattere non vi prendete', 'fra voi non c’è mai stata simpatia'],
   },
 };

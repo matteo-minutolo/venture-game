@@ -8,6 +8,7 @@
  * 90,000 billion): so their balances go round, like a meter, every `ROUND` cents,
  * and the sum is taken the same way. Below `ROUND` nothing differs from before.
  */
+import { isFarId } from './holdingIds';
 import { PUBLIC, WORLD } from './types';
 import type { Cents, Id, World } from './types';
 
@@ -36,12 +37,22 @@ export function transfer(w: World, from: Id, to: Id, amount: Cents, _reason: Rea
   }
   if (amount === 0 || from === to) return;
   // A balance kept by a version before may be beyond `ROUND`, though exact: brought within first.
-  w.cash[from] = goesRound(from) ? within(within(balance(w, from)) - within(amount)) : balance(w, from) - amount;
-  w.cash[to] = goesRound(to) ? within(within(balance(w, to)) + within(amount)) : balance(w, to) + amount;
+  setBalance(w, from, goesRound(from) ? within(within(balance(w, from)) - within(amount)) : balance(w, from) - amount);
+  setBalance(w, to, goesRound(to) ? within(within(balance(w, to)) + within(amount)) : balance(w, to) + amount);
+}
+
+function setBalance(w: World, id: Id, cash: Cents): void {
+  if (isFarId(id)) w.holdingCash[id] = cash;
+  else w.cash[id] = cash;
 }
 
 export function balance(w: World, id: Id): Cents {
-  return w.cash[id] ?? 0;
+  return (isFarId(id) ? w.holdingCash : w.cash)[id] ?? 0;
+}
+
+/** Of who is no more; they are to have nothing left. */
+export function closeAccount(w: World, id: Id): void {
+  delete (isFarId(id) ? w.holdingCash : w.cash)[id];
 }
 
 /**
@@ -51,7 +62,7 @@ export function balance(w: World, id: Id): Cents {
  */
 export function totalCash(w: World): Cents {
   let sum = 0;
-  for (const id in w.cash) sum = within(sum + within(w.cash[id]!));
+  for (const accounts of [w.cash, w.holdingCash]) for (const id in accounts) sum = within(sum + within(accounts[id]!));
   return sum;
 }
 

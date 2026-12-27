@@ -14,7 +14,7 @@ export type Day = number;
 export type Cents = number;
 
 /** The version of a saved world: raised when its shape changes, with a step for the saves of before (see save.ts). */
-export const SAVE_VERSION = 13;
+export const SAVE_VERSION = 14;
 
 /** Special accounts; the first free id is 10. */
 export const WORLD = 0, PUBLIC = 1, ESCROW = 2;
@@ -308,11 +308,13 @@ export type NoteKind =
   /** Of who is of a family: the other has married one of theirs, or has left them; has gone against what they wanted for their life, or helped it. */
   | 'marriedIn' | 'left' | 'wishDenied' | 'wishHelped'
   /** Of who works in a company: the other has put a relative above them who was not up to it. */
-  | 'passedOver';
+  | 'passedOver'
+  /** Of who is in a holding with the other: a deal of the other with it has cost them money. */
+  | 'ownDeal';
 
 export const NOTE_KINDS: readonly NoteKind[] = [
   'familyFriend', 'votedWith', 'votedAgainst', 'savedCompany', 'hired', 'dismissed', 'gaveShares', 'fairDeal', 'hardDeal', 'pushedOut', 'madeRich', 'lostMoney',
-  'keptWord', 'brokeWord', 'timeTogether', 'madePeace', 'event', 'marriedIn', 'left', 'wishDenied', 'wishHelped', 'passedOver',
+  'keptWord', 'brokeWord', 'timeTogether', 'madePeace', 'event', 'marriedIn', 'left', 'wishDenied', 'wishHelped', 'passedOver', 'ownDeal',
 ];
 
 /**
@@ -422,7 +424,58 @@ export interface BoardBlocs {
   majority: 'founders' | 'investors' | 'none';
 }
 
+/** The sector a holding is said to be of, which no pack has: it is in none. */
+export const HOLDING_SECTOR = 'holding';
+
+/** What somebody has paid for what they still hold: the player (`PlayerState`) and each holding have such books, nobody else. */
+export interface Books {
+  /** By company held: what the shares still held were paid; and the day on which that money was spent, on average by amount. */
+  costBasis: Record<Id, Cents>;
+  costDay: Record<Id, Day>;
+  /** Past losses not yet set against a gain. */
+  lossCarry: Cents;
+}
+
+/**
+ * What a company has for being a holding: its business is to own others, holdings included. Its shares, board, Chair, rounds, listing and dividends are those of any
+ * company, by the same code; it has no sales, sector (`HOLDING_SECTOR`), product, course, setbacks or executives.
+ */
+export interface Holding {
+  books: Books;
+  /** What its holders have put in and not yet had back, in cash and in shares at what these had cost: it returns after the profits, and untaxed up to what it cost each of them. */
+  paidIn: Cents;
+  /** What it has paid in tax so far. */
+  taxPaid: Cents;
+  /** What its companies have paid it, and what it has gained by selling, since the last month was closed, tax taken: it becomes the `revenue` of the month (holdingMonth.ts). */
+  earnedM: Cents;
+  /** The last day a company of its own paid it a dividend, and the last it paid one. */
+  lastReceived: Day | null;
+  lastPaidOut: Day | null;
+  /** Since when its holders disagree and nobody decides for it: it does not vote, buy or pay; null if somebody does. */
+  blockedSince: Day | null;
+  /** Of its holders one has named a price, and the other has until that day, not included, to say whether to buy or to sell at it; and the last day one did. */
+  buyout: Buyout | null;
+  lastBuyout: Day | null;
+  /** By company, the last day on which shares of it came in from who decides for the holding, and that on which they went out to them; absent if none ever did. */
+  dealt?: Record<Id, { in?: Day; out?: Day }>;
+  /** Those of the last five years, by the day, where there were others in it: a few, the worst among them (`MOST_DEALS`, ownDeals.ts). Whoever has lost by one says no to the next (R223); absent for none. */
+  deals?: OwnDeal[];
+  /** Who leads it, if they have been voted in, or kept there by a vote: they decide for it also where somebody else has more than they have (R211); absent if not. */
+  votedIn?: Id;
+  /** The day it was listed; absent if it is not. */
+  listedOn?: Day;
+  /** The logo that who founded it has given it; absent for the automatic one. */
+  logo?: SavedShape;
+}
+
+/** Shares of a company that went into a holding from the side of who decides for it (`withId`), or out of it to them; `value`, what they were counted for. `who`: the others who had a part of it then, there or in one above, ascending; and the holdings in which they had it. `felt`: whoever lost by it thinks the worse of the player already. */
+export interface OwnDeal { companyId: Id; way: 'in' | 'out'; shares: number; value: Cents; day: Day; withId: Id; who: Id[]; felt?: true }
+
+export interface Buyout { byId: Id; toId: Id; pricePerShare: Cents; openedDay: Day; until: Day }
+
 export interface Company {
+  /** There if the company is a holding, and then `sectorId` is `HOLDING_SECTOR`; absent for one that works. */
+  holding?: Holding;
   id: Id;
   name: string;
   sectorId: string;
@@ -535,7 +588,33 @@ export interface MonthPoint {
 export type MotionKind =
   | 'acquisition' | 'capitalIncrease' | 'ipo' | 'liquidation' | 'seekSale'
   | 'dividend' | 'replaceCeo'
-  | 'course' | 'ceoPay' | 'electChair' | 'acquire' | 'appointIndependent' | 'revokeIndependent';
+  | 'course' | 'ceoPay' | 'electChair' | 'acquire' | 'appointIndependent' | 'revokeIndependent'
+  /** Of a holding: a deal with who decides for it, or who is in their hands (`RelatedDeal`), on which the others vote; and a change of the group (`Reshape`). */
+  | 'related' | 'reshape';
+
+/** What `Motion.payload` holds of a `related` deal: which shares, from whom to whom (one of the two is the holding), at what price each. */
+export type RelatedDeal = {
+  companyId: Id; fromId: Id; toId: Id; shares: number; pricePerShare: Cents;
+  /** Which command it is, by its place in `THROUGH`; what is put in a round, and whether with a seat; the round, or the bid that is accepted; and who has agreed, as in `Reshape`. */
+  how?: number; amount?: Cents; seat?: number; refId?: Id;
+  agreed?: number;
+};
+/** The changes of a group, in the order in which `payload.what` counts them from 0. */
+export type ReshapeWhat = 'contribute' | 'handUp' | 'merge' | 'dissolve' | 'branch';
+export const RESHAPES: readonly ReshapeWhat[] = ['contribute', 'handUp', 'merge', 'dissolve', 'branch'];
+/**
+ * What `Motion.payload` holds of a change: `companyId` is the company moved, the holding that is merged or dissolved, or the branch; `otherId` the holding it goes under or is
+ * merged into, or who leaves with the branch; 0 for what there is none of. `newShares`, the most that is given for `shares`: of the holding, or of the branch.
+ */
+export type Reshape = {
+  what: number; companyId: Id; otherId: Id; shares: number; newShares: number;
+  /** The most that is paid in cash besides: to who leaves with a branch, or, to close one below zero, by who asks for it into the holding right above. */
+  cash?: Cents;
+  /** Who gives: whoever brings a company in, the holding that hands up or loses a branch, the one that is merged. */
+  fromId?: Id;
+  /** Of the holdings that must agree, in the order in which they are asked, a bit for each that has. */
+  agreed?: number;
+};
 
 /** One post in one company; `area` is non-null only for `cLevel`. */
 export interface PostRef {
@@ -622,7 +701,7 @@ export type PowerBlock =
  * CEO it was about had gone; whoever it named for a seat or for the chair could not
  * take it; nobody sat on the board any more.
  */
-export type VoidWhy = 'companyEnded' | 'ceoChanged' | 'candidateGone' | 'boardEmpty' | 'notNeeded' | 'raising' | 'cashChanged';
+export type VoidWhy = 'companyEnded' | 'ceoChanged' | 'candidateGone' | 'boardEmpty' | 'notNeeded' | 'raising' | 'cashChanged' | 'termsChanged' | 'priceChanged' | 'notInTime';
 
 /** Why a round that was decided does not open: nobody would come, they would put in less, they would not pay that price, the shares are no longer as many, or closing the company is being voted on. */
 export type NotOpened = 'nobody' | 'less' | 'price' | 'shares' | 'closing';
@@ -656,6 +735,8 @@ export interface Motion {
   result?: MotionResult;
   /** Why it is void; absent otherwise, and on motions cancelled before reasons were kept. */
   voidWhy?: VoidWhy;
+  /** Of a deal of a holding, or a change of a group, that has passed: since when it has waited for the day on which those shares may be traded (`settleReshape`); absent if it never had to. */
+  waitsSince?: Day;
   /**
    * That the player, as a shareholder, has asked the board for this item, and the day
    * they did; for a change of course, the one they asked for (an index of `COURSES`),
@@ -708,11 +789,12 @@ export type ProposableKind = Extract<
  * it and it waits for a meeting, one was rejected, the CEO changed
  * or a dividend was approved too recently, there is no profit to pay out, there is one but
  * paying it would leave less cash than the reserve, or the company is being sold, listed or
- * financed at a price that counts on the cash it has; or it is still an idea, which nobody buys whole.
+ * financed at a price that counts on the cash it has; or it is still an idea, which nobody buys whole; or, to close a listed holding, it has shares that are not listed; or, to close any holding, it is below zero
+ * and who asks could not pay what is missing.
  */
 export type ProposalBlock =
   | 'ended' | 'belowThreshold' | 'alreadyOpen' | 'alreadyAsked' | 'cooldown' | 'noProfit' | 'cashBelowReserve'
-  | 'dealPending' | 'idea';
+  | 'dealPending' | 'idea' | 'hasPrivate' | 'belowZero';
 
 /**
  * Why a shareholder may not ask the board for a course now: the stake is too small, no
@@ -812,6 +894,8 @@ export type NewsKind =
    * `data.otherId`, with their name in `data.other`, for they may be forgotten. Written by household.ts (`tellFamily`), which says what each has.
    */
   | FamilyNews
+  /** Of a holding: see `HoldingNews`. */
+  | HoldingNews
   /** Of the player alone: a course finished or left, which passes (`studied` keeps it); and a trait that life has given them, which marks it. */
   | 'courseEnded' | 'traitGained';
 
@@ -824,6 +908,14 @@ export type FamilyNews =
 export const FAMILY_NEWS: readonly FamilyNews[] = [
   'courtshipEnded', 'proposalReceived', 'married', 'parted', 'marriageCold', 'childCame', 'cameOfAge', 'healthChanged', 'relativeDied', 'studiesOver', 'traitFormed',
 ];
+
+/**
+ * A holding founded, by whom (`personId`); one dissolved, merged into another or left with nothing, and how (`data.how`: `dissolved`, `merged`, `emptied`); a company moved
+ * within a group (`data.fromId`, `data.toId`), or a branch that left it (`data.toId`); nobody decides for one any more, or somebody does again (`data.on`: 1 or 0); a price named by one half to the
+ * other, and how it ended (`data.how`: `asked`, `bought`, `sold`); what a holding of the player's has been paid by a company of its own (`gross`, `tax`, `net`).
+ */
+export type HoldingNews = 'holdingFounded' | 'holdingEnded' | 'groupChanged' | 'holdingBlocked' | 'buyoutNamed' | 'holdingDividend' | 'othersJoined';
+export const HOLDING_NEWS: readonly HoldingNews[] = ['holdingFounded', 'holdingEnded', 'groupChanged', 'holdingBlocked', 'buyoutNamed', 'holdingDividend', 'othersJoined'];
 
 /**
  * A life card about somebody, once it is over: the day; `LifeCardDef.id`; the option taken; whether it ended well; whether the player chose it, or nobody did in time; how much it counted between
@@ -928,6 +1020,8 @@ export interface SectorMarket {
 export interface Listing {
   id: Id;
   companyId: Id;
+  /** The holding whose shares they are; absent if they are the player's own. */
+  via?: Id;
   shares: number;
   pricePerShare: Cents;
   openedDay: Day;
@@ -938,6 +1032,8 @@ export interface BuyOffer {
   id: Id;
   companyId: Id;
   sellerId: Id;
+  /** The holding that buys, with its cash; absent if it is the player. */
+  via?: Id;
   shares: number;
   pricePerShare: Cents;
   openedDay: Day;
@@ -952,6 +1048,8 @@ export interface Bid {
   id: Id;
   companyId: Id;
   buyerId: Id;
+  /** The holding whose shares are asked for; absent if they are the player's own. */
+  via?: Id;
   /** The most the buyer takes; the player may sell fewer. */
   shares: number;
   pricePerShare: Cents;
@@ -1135,7 +1233,14 @@ export interface World {
   startDay: Day;
   rng: Rng;
   nextId: Id;
+  /** By whoever has any; of holdings, and of who has come into the world for a family, in `holdingCash`. Read and written by ledger.ts alone. */
   cash: Record<Id, Cents>;
+  /**
+   * The same of holdings and of who has come into the world for a family (`isFarId`), while a game is played: a save has them all in `cash` (columns.ts). Their ids are so far above the others that one alone makes a table with all of them
+   * several times slower to read, for every company and person of the world. There also where nobody has any: a world that comes to have one field more, or one less, has all
+   * the code that reads worlds compiled anew.
+   */
+  holdingCash: Record<Id, Cents>;
   persons: Record<Id, Person>;
   families: Record<Id, Family>;
   /** The dead who are remembered; none of them is in `persons` (kept by memory.ts). */
@@ -1150,7 +1255,7 @@ export interface World {
   /** Living people of the world open to a post, ascending. */
   talent: Id[];
   companies: Record<Id, Company>;
-  /** Keys of `companies`, ascending: listing those of a large record is slow. */
+  /** Keys of `companies` but for the holdings, ascending: listing those of a large record is slow. Whoever goes through it means the companies that work; all of them are `everyCompany` (holdings.ts). */
   companyIds: Id[];
   tombstones: Record<Id, Tombstone>;
   /** Holder -> company ids (kept by captable.ts). */
@@ -1193,6 +1298,9 @@ export interface World {
   bonds: Record<Id, Bond[]>;
   /** Null in a world without a player. */
   dynasty: Dynasty | null;
+  /** The holdings among `companies`, ascending; and the id of the next, from a range of their own (see holdings.ts). */
+  holdingIds: Id[];
+  nextHoldingId: Id;
   /** Who is real, in a world begun with a file of real names; absent in all the others. */
   identities?: Identities;
 }
@@ -1313,7 +1421,7 @@ export type FoundingCommand =
   /** Of a company that is all theirs; where others hold shares it takes a vote (`proposeMotion`, `liquidation`). */
   | { c: 'closeCompany'; companyId: Id }
   | { c: 'setLogo'; companyId: Id; logo: SavedShape | null }
-  /** More money of their own in an idea or a seed of which they have more than half, for new shares at `addMoneyTerms`; the cents that do not make a share are not taken. */
+  /** More money of their own in an idea or a seed they founded, or in any holding, of which they have more than half, for new shares at `addMoneyTerms`; the cents that do not make a share are not taken. */
   | { c: 'addOwnMoney'; companyId: Id; amount: Cents };
 
 /** What the player does to learn (answered by study.ts). */
@@ -1406,24 +1514,69 @@ export const FAMILY_BLOCKS: readonly FamilyBlock[] = [
   'alreadyWed', 'closeKin', 'courtsNobody', 'courtsAlready', 'notYet', 'partedLately', 'notWed', 'onlyAdoption', 'enoughChildren', 'underAge', 'notYours', 'alreadySo', 'stillStudies', 'tooGood',
 ];
 
+/** What the player does with their holdings, besides what they do through them (`via`). */
+export type HoldingCommand = ReshapeCommand | PartnerCommand;
+
+/** Founding one, and changing a group (answered by reshape.ts). */
+export type ReshapeCommand =
+  /**
+   * With so much cash of theirs and those shares, which go into it at the middle of what anybody can tell. `under`: a holding that is all theirs, under which it is born; the
+   * shares are then of what that one has, and the new one gets them from it.
+   */
+  | { c: 'foundHolding'; name: string; capital: Cents; shares: [companyId: Id, shares: number][]; logo: SavedShape | null; under?: Id }
+  /** Shares of theirs, or of a holding they decide for (`via`), go into the holding for new shares of it: `newShares` are the terms they were shown, `termsChanged` if they are others by now. */
+  | { c: 'contribute'; holdingId: Id; companyId: Id; shares: number; newShares: number; via?: Id }
+  /** The holding gives its holders those shares, to each their part. */
+  | { c: 'handUp'; holdingId: Id; companyId: Id; shares: number }
+  | { c: 'mergeHoldings'; fromId: Id; intoId: Id }
+  /** `topUp`: for one below zero, if the holding right above has not enough to pay what is missing, what the player puts in that one first, as they were shown (`previewOf`). */
+  | { c: 'dissolveHolding'; holdingId: Id; topUp?: Cents }
+  /** They give back so many shares of the holding, and have what they are worth of one under it. */
+  | { c: 'takeBranch'; holdingId: Id; subId: Id; shares: number };
+
+/** Between who has a holding together (answered by partners.ts). */
+export type PartnerCommand =
+  /** Asks somebody, a relative or whoever has a part of a company of the group, to put those shares of it in the holding, for so many of its own: the terms the player was shown. */
+  | { c: 'askToJoin'; holdingId: Id; personId: Id; companyId: Id; shares: number; newShares: number }
+  /** To the other half of a holding on which nobody decides: at that price they choose whether to buy or to sell. And the answer to one. */
+  | { c: 'offerBuyout'; holdingId: Id; pricePerShare: Cents }
+  | { c: 'answerBuyout'; holdingId: Id; how: 'buy' | 'sell' };
+
+/**
+ * Why the player may not do that with a holding, or through one: they do not decide for it; its holders disagree; it would own itself, or be more levels than there may be; a company that works buys no holding, but what is under it; the company is still
+ * valued for its idea, or its shares are locked, and only a person holds it; it is no holding, or there it would have to be a company that works; it has paid a dividend, or named a price, too little ago; its board, or its other holders, must say yes and have been
+ * asked; there is nobody else in it; and what there is to be listed: too young, with too few companies, too small, too many listed in line.
+ */
+export type OwnBlock = 'circle' | 'tooManyLevels' | 'stillAnIdea' | 'ownShares' | 'worksItself';
+export type ListBlock = 'tooYoung' | 'tooFewCompanies' | 'tooSmall' | 'tooManyListed' | 'listedLately';
+export type HoldingBlock = OwnBlock | ListBlock | 'notInCharge' | 'groupBlocked' | 'notAHolding' | 'isHolding' | 'paidLately' | 'namedLately' | 'nobodyElse' | 'unfairPrice' | 'hasPrivate' | 'wontJoin' | 'dealtLately' | 'nothingInside' | 'inAgreement' | 'partnerBarred';
+export const HOLDING_BLOCKS: readonly HoldingBlock[] = [
+  'circle', 'tooManyLevels', 'stillAnIdea', 'ownShares', 'worksItself', 'tooYoung', 'tooFewCompanies', 'tooSmall', 'tooManyListed', 'listedLately', 'notInCharge', 'groupBlocked', 'notAHolding', 'isHolding', 'paidLately',
+  'namedLately', 'nobodyElse', 'unfairPrice', 'hasPrivate', 'wontJoin', 'dealtLately', 'nothingInside', 'inAgreement', 'partnerBarred',
+];
+
+/** What there is to do with a holding, on its page: `list` is to propose its listing. */
+export type HoldingDeed = 'contribute' | 'handUp' | 'merge' | 'dissolve' | 'branch' | 'buyout' | 'list';
+export const HOLDING_DEEDS: readonly HoldingDeed[] = ['contribute', 'handUp', 'merge', 'dissolve', 'branch', 'buyout', 'list'];
+
 /** Once, in a game begun before characters: a face and some traits, which change nothing of what they can do (answered by creation.ts). */
 export type CharacterCommand = { c: 'chooseCharacter'; look: Look; traits: TraitId[] };
 
-/** What the player asks the engine to do (see commands.ts). */
+/** What the player asks the engine to do (see commands.ts). `via`: the holding they do it through, with its cash and its shares; absent for their own. */
 export type Command =
-  | { c: 'subscribeRound'; roundId: Id; amount: Cents; wantsSeat?: boolean }
-  | { c: 'cancelSubscription'; roundId: Id }
-  | { c: 'tradeListed'; companyId: Id; side: 'buy' | 'sell'; shares: number }
-  | { c: 'offerBuyPrivate'; companyId: Id; sellerId: Id; shares: number; pricePerShare: Cents }
+  | { c: 'subscribeRound'; roundId: Id; amount: Cents; wantsSeat?: boolean; via?: Id }
+  | { c: 'cancelSubscription'; roundId: Id; via?: Id }
+  | { c: 'tradeListed'; companyId: Id; side: 'buy' | 'sell'; shares: number; via?: Id }
+  | { c: 'offerBuyPrivate'; companyId: Id; sellerId: Id; shares: number; pricePerShare: Cents; via?: Id }
   | { c: 'cancelOffer'; offerId: Id }
-  | { c: 'listForSale'; companyId: Id; shares: number; pricePerShare: Cents }
+  | { c: 'listForSale'; companyId: Id; shares: number; pricePerShare: Cents; via?: Id }
   | { c: 'cancelListing'; listingId: Id }
-  | { c: 'acceptBid'; bidId: Id; shares: number }
+  | { c: 'acceptBid'; bidId: Id; shares: number; via?: Id }
   | { c: 'refuseBid'; bidId: Id }
   | { c: 'setLifestyle'; level: 0 | 1 | 2 }
-  | { c: 'castVote'; motionId: Id; vote: 'yes' | 'no' }
+  | { c: 'castVote'; motionId: Id; vote: 'yes' | 'no'; via?: Id }
   /** `personId`: the independent to remove; whom to appoint as CEO; and, from a Chair, whom to appoint as independent. */
-  | { c: 'proposeMotion'; companyId: Id; kind: ProposableKind; personId?: Id }
+  | { c: 'proposeMotion'; companyId: Id; kind: ProposableKind; personId?: Id; via?: Id }
   | { c: 'proposeCourse'; companyId: Id; course: Course }
   | { c: 'standForChair'; companyId: Id }
   | { c: 'leaveSeat'; companyId: Id; what: 'chair' | 'seat' }
@@ -1441,6 +1594,7 @@ export type Command =
   | LifeCommand
   | GestureCommand
   | FamilyCommand
+  | HoldingCommand
   /** Whether time stops for what happens in their life, their family included. */
   | { c: 'setLifePause'; on: boolean }
   | { c: 'setAutoPause'; on: boolean }
@@ -1478,6 +1632,7 @@ export type ErrorCode =
   | StudyBlock
   | GestureBlock
   | FamilyBlock
+  | HoldingBlock
   | AddMoneyBlock
   | PowerBlock;
 

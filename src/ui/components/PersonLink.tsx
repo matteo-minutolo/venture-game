@@ -1,7 +1,7 @@
 import { Fragment } from 'react';
 import type { ReactNode } from 'react';
 import type { Id } from '../../engine/types';
-import type { PersonName } from '../../engine/viewTypes';
+import type { HolderRef } from '../../engine/viewTypes';
 import { fmtNames } from '../../i18n/format';
 import { Link } from './Link';
 import { PersonFace } from './person/Portrait';
@@ -31,13 +31,13 @@ export function HolderName({ id, name, kind }: { id: Id; name: string; kind: str
   return kind === 'company' ? <Link to="company" params={{ companyId: id }}>{name}</Link> : <>{name}</>;
 }
 
-/** «Ada Riva, Ugo Neri e Lia Sala», each with a link to their card. */
-export function PersonNames({ people }: { people: readonly PersonName[] }) {
+/** «Ada Riva, Ugo Neri e Riva Holding», each with a link to their page, whoever has one. */
+export function HolderNames({ people }: { people: readonly HolderRef[] }) {
   const parts: ReactNode[] = [];
   let rest = fmtNames(people.map(({ name }) => name));
-  for (const { id, name } of people) {
+  for (const { id, name, kind } of people) {
     const at = rest.indexOf(name);
-    parts.push(rest.slice(0, at), <PersonLink id={id} name={name} />);
+    parts.push(rest.slice(0, at), <HolderName id={id} name={name} kind={kind} />);
     rest = rest.slice(at + name.length);
   }
   return <>{[...parts, rest].map((part, i) => <Fragment key={i}>{part}</Fragment>)}</>;

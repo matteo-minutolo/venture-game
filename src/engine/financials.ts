@@ -9,6 +9,7 @@ import type { Sector } from './datapack';
 import { fameSalesM, leadFame } from './fame';
 import { endLean, promisedPayM } from './founded';
 import { isByIdea, noteGrown, noteWork, valueOf } from './ideaWorth';
+import { isHolding } from './holdings';
 import { stepMarketView, stepNameFactor } from './knowledge';
 import { seatFeeM } from './jobs';
 import { balance, transfer } from './ledger';
@@ -16,7 +17,7 @@ import { customersLost, productAgeing, roomPush } from './longRun';
 import { keepsPay } from './mandate';
 import { count, inStars, movedBy } from './marks';
 import { addNews } from './news';
-import { payTeamMonth, salaryFor } from './pay';
+import { EXEC_AREAS, payTeamMonth, salaryFor } from './pay';
 import { lasting } from './setbacks';
 import { recordStory } from './story';
 import { hash01, randNormal } from './rng';
@@ -26,7 +27,7 @@ import { WORLD } from './types';
 import type { Cents, Company, Id, MonthPoint, World } from './types';
 import { annualRevenue, costFactors, noteYear, revenueByYear, teamPayM } from './valuation';
 
-const HISTORY_MONTHS = 120;
+export const HISTORY_MONTHS = 120;
 export const BURN_MONTHS = 3;
 /** Quality of an average company; the ability of average people is `averageAbility`. */
 const AVERAGE_QUALITY = 0.5;
@@ -85,7 +86,7 @@ export function growthPartsFrom(
 
 /** Whether the player leads the company, or one of its areas: what they are like tells on its accounts. */
 const isRunByPlayer = (w: World, c: Company): boolean =>
-  w.playerId !== null && (c.ceoId === w.playerId || Object.values(c.execs).some((exec) => exec?.personId === w.playerId));
+  w.playerId !== null && (c.ceoId === w.playerId || EXEC_AREAS.some((area) => c.execs[area]?.personId === w.playerId));
 
 /** The change of revenue to be expected this month, before what nobody can expect. */
 function expectedGrowth(w: World, c: Company, sector: Sector): number {
@@ -234,6 +235,8 @@ function payOfTheirs(w: World, c: Company): Cents {
  * it is about to hire and what its stage spends are in it, as they are not in the months behind it. 0 if nothing.
  */
 export function lossAhead(w: World, c: Company, fall: number): Cents {
+  // A holding has no sales to lose.
+  if (isHolding(c)) return c.costsM;
   const sector = sectorById(w.pack, c.sectorId);
   const next = { ...c, revenueM: Math.round(c.revenueM * (1 - fall)) };
   next.employees = nextEmployees(w, next, sector);
@@ -324,9 +327,9 @@ export function reportDoubling(w: World, c: Company): void {
   addNews(w, entry, undefined, -(w.day * ID_SPAN + c.id));
 }
 
-/** Average monthly loss of the last 3 months; 0 if not burning. */
-export function monthlyBurn(c: Company): number {
-  const recent = c.history.slice(-BURN_MONTHS);
+/** Average monthly loss of the last 3 months, or of the last of the first `months`; 0 if not burning. */
+export function monthlyBurn(c: Company, months = c.history.length): number {
+  const recent = c.history.slice(Math.max(0, months - BURN_MONTHS), months);
   const lost = -recent.reduce((sum, p) => sum + p.profit, 0);
   return lost > 0 ? lost / recent.length : 0;
 }

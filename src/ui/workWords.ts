@@ -4,6 +4,7 @@ import type { RedView } from '../engine/viewTypes';
 import type { CashAlert, FailedAlert } from '../worker/protocol';
 import { fmtDate, fmtExactMoney } from '../i18n/format';
 import { founding } from '../i18n/founding';
+import { groupPage } from '../i18n/groupPage';
 import { fill, it } from '../i18n/it';
 
 /** A post lost, by how and why; `why` is known only of a company that let them go. */
@@ -37,9 +38,16 @@ export function failedText({ founded, lost }: Pick<FailedAlert, 'founded' | 'los
   return `${founded ? t.founded : t.most}${lost > 0 ? ` ${fill(t.lost, { amount: fmtExactMoney(lost) })}` : ''}`;
 }
 
+/** That a holding of theirs has little money left, and what comes of it on that day. */
+export function holdingCashText({ how, dayIso, isBelow }: NonNullable<CashAlert['holding']>): string {
+  const t = groupPage.red;
+  return `${isBelow ? t.below : t.little} ${fill(t[how], { date: fmtDate(dayIso) })}`;
+}
+
 /** That a company of the player's has little money left; `led` are the words for one they lead and nothing else is known of. */
-export function cashText({ delegated, founder, yourVote, nobody, red }: Pick<CashAlert, 'delegated' | 'founder' | 'yourVote' | 'nobody' | 'red'>, led: { alone: string; notAlone: string }): string {
+export function cashText({ delegated, founder, yourVote, nobody, red, holding }: Pick<CashAlert, 'delegated' | 'founder' | 'yourVote' | 'nobody' | 'red' | 'holding'>, led: { alone: string; notAlone: string }): string {
   const t = founding.shortOfCash;
+  if (holding !== undefined) return `${holdingCashText(holding)} ${groupPage.red.onPage}`;
   if (red !== undefined) return `${t.red} ${redText(red, false)}`;
   if (!founder && !yourVote && !nobody) return delegated ? led.alone : led.notAlone;
   const how = nobody ? t.nobody : yourVote ? t.yourVote : delegated ? t.alone : t.notAlone;

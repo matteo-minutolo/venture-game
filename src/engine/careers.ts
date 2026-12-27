@@ -6,6 +6,7 @@
  */
 import { nextQuarterStart } from './calendar';
 import { foundedOf } from './founded';
+import { isHoldingId } from './holdingIds';
 import type { Company, Day, Id, PastPost, Role, World } from './types';
 
 /** Posts kept for each person: beyond them, the least important goes first. */
@@ -52,7 +53,8 @@ export function isNewborn(w: World, companyId: Id): boolean {
   return founded !== null && founded.grown !== true;
 }
 
-const isWork = (w: World, { kind, companyId }: Pick<PastPost, 'kind' | 'companyId'>) => (kind === 'ceo' || kind === 'cLevel') && !isNewborn(w, companyId);
+/** Not to lead a holding, which anybody can found and name themselves the head of. */
+const isWork = (w: World, { kind, companyId }: Pick<PastPost, 'kind' | 'companyId'>) => (kind === 'ceo' || kind === 'cLevel') && !isHoldingId(companyId) && !isNewborn(w, companyId);
 
 /** The same days, each once, in order. */
 function merged(stretches: readonly [Day, Day][]): [Day, Day][] {

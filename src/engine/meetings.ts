@@ -5,6 +5,8 @@
  * sits where: here the rules of teams, acquisitions and proposals are read, and they
  * read board.ts. Nothing here writes a price or a belief of the market.
  */
+import { blocOf, isHeadless, isMute } from './blocs';
+import { everyCompany, isHolding } from './holdings';
 import { isPlayersCare } from './red';
 import { chairCandidate, recruitDirector } from './board';
 import { addMonths } from './calendar';
@@ -12,7 +14,7 @@ import { fameOf } from './fame';
 import { runwayMonths } from './financials';
 import { promisedPayM } from './founded';
 import {
-  addBacker, aiVote, deferItem, fameFavour, favourOf, holderFavours, isCandidacy, isConflicted, isDecidingExit, isFairPrice, isInTrouble, isPlayersWish, leadFavour, needsMoney, openMotion, readinessFor, pendingMotions,
+  addBacker, aiVote, canPropose, deferItem, fameFavour, favourOf, holderFavours, isCandidacy, isConflicted, isDecidingExit, isFairPrice, isInTrouble, isPlayersWish, leadFavour, needsMoney, openMotion, readinessFor, pendingMotions,
   poorIsEnough,
 } from './governance';
 import { abilityStars, averagePersonStars } from './knowledge';
@@ -24,7 +26,7 @@ import { salaryFor } from './pay';
 import { openProposal, proposalBlock, recentRejections } from './proposals';
 import type { RecentRejections } from './proposals';
 import { hasDirectors, seatOf } from './roles';
-import { mayChangeCourse, timesUsual, wantedCourse } from './team';
+import { candidatesFor, mayChangeCourse, timesUsual, wantedCourse } from './team';
 import { leverOf } from './traits';
 import { COURSES, PUBLIC, WORLD } from './types';
 import type { Company, Id, Motion, MotionKind, World } from './types';
@@ -79,6 +81,8 @@ export function aiBoardVote(w: World, m: Motion, directorId: Id): 'yes' | 'no' |
     if (directorId === player || w.persons[directorId]?.isPlayer === true) return null;
     if (seat.holderId === player && seatOf(c, player) !== null) return m.votes[player] ?? null;
   }
+  // Whoever sits in the right of a holding on which nobody decides has nobody to speak for.
+  if (seat.holderId !== null && isMute(w, seat.holderId)) return null;
   if (isConflicted(w, m, directorId)) return null;
   if (player !== null && seat.holderId === player && isPlayersWish(m, player)) return 'yes';
   const { board } = w.pack.params.team;
@@ -106,6 +110,7 @@ export function aiBoardVote(w: World, m: Motion, directorId: Id): 'yes' | 'no' |
       return answer(canStillOffer(w, c.id, m.payload.targetId!, m.payload.premiumPermille!));
     case 'replaceCeo':
       if (directorId === c.ceoId || seat.holderId === c.ceoId) return 'no';
+      if (isHeadless(w, c)) return answer(holderFavours(w, c, m, voter));
       if (isMuchBetter(w, c, m, voter)) return 'yes';
       if (seat.holderId !== null) return answer(holderFavours(w, c, m, seat.holderId));
       return answer(mid(abilityStars(w, directorId, c.ceoId, 'lead')) - leadFavour(w, c, m, voter) < board.poorCeoStars && poorIsEnough(w, c));
@@ -121,6 +126,8 @@ export function aiBoardVote(w: World, m: Motion, directorId: Id): 'yes' | 'no' |
     case 'seekSale':
     case 'appointIndependent':
     case 'revokeIndependent':
+    case 'related':
+    case 'reshape':
       return null;
   }
 }
@@ -263,14 +270,15 @@ function hasSeat(c: Company, holderId: Id): boolean {
 
 /**
  * The shareholder run by the game who may speak for the others: a living person or
- * a fund, with the largest stake, the lowest id among equals; never the public, the
+ * a fund, that decides on the most shares, the lowest id among equals; never the public, the
  * player, another company or whoever leads this one. Null if there is none.
  */
 function largestHolder(w: World, c: Company): Id | null {
   let [best, most] = [null as Id | null, 0];
-  for (const key in c.shares) {
+  const by = blocOf(w, c);
+  for (const key in by) {
     const id = Number(key);
-    const shares = c.shares[id]!;
+    const shares = by[id]!;
     if (shares < most || (shares === most && best !== null && id > best)) continue;
     if (id === PUBLIC || id === w.playerId || id === c.ceoId) continue;
     const person = w.persons[id];
@@ -305,18 +313,49 @@ function holderAsks(w: World, c: Company, rejections: RecentRejections): void {
 }
 
 /**
+ * Who has most of a holding for whom nobody decides, of those run by the game, puts to the vote that somebody does: themself, if they can, or whoever its board would have. Not
+ * where it is the player who has enough of it, and nobody else: it is theirs to ask.
+ */
+function askForHead(w: World, c: Company): void {
+  const holderId = largestHolder(w, c);
+  if (holderId === null || !canPropose(w, c.id, holderId)) return;
+  openMotion(w, c.id, 'replaceCeo', holderId, candidatesFor(w, c, 'ceo', WORLD).includes(holderId) ? { successorId: holderId } : {});
+}
+
+/**
+ * The items of a holding: somebody to decide for it, if nobody does; for its board, a Chair if it has none, somebody for a vacant seat, and, if it is listed, whether who leads it
+ * is to go, by what any board goes by (`ceoIsFailing`).
+ */
+function openHoldingItems(w: World, c: Company, refused: Id[], rejections: RecentRejections): void {
+  const pending = kindsPending(w, c);
+  if (!pending.has('replaceCeo') && isHeadless(w, c)) askForHead(w, c);
+  if (c.board === null) return;
+  const isJudged = c.listed && hasDirectors(c) && !rejections.has(c.id, 'replaceCeo') && !kindsPending(w, c).has('replaceCeo');
+  if (isJudged && ceoIsFailing(w, c)) openMotion(w, c.id, 'replaceCeo', null);
+  const personId = hasDirectors(c) && c.board.chairId === null && !pending.has('electChair') ? chairCandidate(w, c, refused) : null;
+  if (personId !== null) openMotion(w, c.id, 'electChair', null, { personId });
+  if (c.board.seats.length < c.board.size && !pending.has('appointIndependent')) openMotion(w, c.id, 'appointIndependent', null, { personId: recruitDirector(w, c) });
+  if (hasDirectors(c)) deferItems(w, c);
+}
+
+/**
  * Each quarter start, for every company by ascending id: the items its board must
  * discuss, a director for a vacant seat put to the shareholders, what its Chair puts
  * off, and what its largest shareholder run by the game asks for. Only the search for
- * a director draws from the generator.
+ * a director draws from the generator. The board of a holding only sees to its own chair and seats, and to
+ * who leads it: what else its holders ask of it is of partners.ts, and it has no course.
  */
 export function stepBoardsQuarter(w: World): void {
   // Nothing is rejected within this step: read once, it holds for every company.
   const rejections = recentRejections(w);
   const refused = refusedChairs(w);
-  for (const id of [...w.companyIds]) {
+  for (const { id } of everyCompany(w)) {
     const c = w.companies[id];
     if (c === undefined) continue;
+    if (isHolding(c)) {
+      openHoldingItems(w, c, refused.get(id) ?? [], rejections);
+      continue;
+    }
     if (c.board !== null) {
       const pending = kindsPending(w, c);
       const offered = offerSeats(w, c);

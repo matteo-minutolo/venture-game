@@ -5,6 +5,7 @@
  * life with those names and without, `drawnNames` keeps the name each company would
  * have, and that is the one which counts as taken.
  */
+import { everyCompany } from './holdings';
 import type { Company, Id, Identities, World } from './types';
 
 /** Whether somebody the world still has bears the name of a real person, or only the surname, as a relative of one: nothing is made up about either, and they never come to be of the player's family. */
@@ -22,6 +23,27 @@ export function nameKey(name: string): string {
   const words = name.normalize('NFD').replace(/[\u0300-\u036f.'’]/g, '').toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean);
   while (words.length > 1 && LEGAL_FORMS.has(words.at(-1)!)) words.pop();
   return words.join(' ');
+}
+
+/** Of the names compared of late: a world has tens of thousands, nearly always the same, and each new one is compared with all. */
+const keys = new Map<string, string>();
+const MOST_KEYS = 200_000;
+
+/** The same, for names that are asked about again and again. */
+function keptKey(name: string): string {
+  let key = keys.get(name);
+  if (key === undefined) {
+    if (keys.size >= MOST_KEYS) keys.clear();
+    keys.set(name, key = nameKey(name));
+  }
+  return key;
+}
+
+/** Whether a company the world knows, live or ended, is called the same (`nameKey`), or one of those whose names are kept for real ones. */
+export function isNameTaken(w: World, name: string): boolean {
+  const key = nameKey(name);
+  for (const known of [w.companies, w.tombstones]) for (const id in known) if (keptKey(known[id]!.name) === key) return true;
+  return w.identities?.taken.companies.some((other) => keptKey(other) === key) ?? false;
 }
 
 /** The name the game drew for a company, whatever it is called. */
@@ -54,7 +76,7 @@ export function freeCompanyName(w: World, drawn: string, shown: ReadonlySet<stri
 
 /** The names of all companies the world knows, live or ended, as everybody reads them. */
 export const shownNames = (w: World): Set<string> =>
-  new Set([...w.companyIds.map((id) => w.companies[id]!.name), ...Object.values(w.tombstones).map((t) => t.name)]);
+  new Set([...everyCompany(w).map((c) => c.name), ...Object.values(w.tombstones).map((t) => t.name)]);
 
 /** The first name drawn, or the next of the list if with that surname it would be a real person's. Draws nothing. */
 export function freeFirstName(w: World, sex: 'm' | 'f', drawn: string, lastName: string): string {

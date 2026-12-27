@@ -9,6 +9,7 @@ import type {
 } from '../engine/types';
 import { career } from './career';
 import { chair } from './chair';
+import { holdingBlocks, holdingNews, holdingTags } from './group';
 
 const stage: Record<Stage, string> = {
   idea: 'Idea',
@@ -35,6 +36,8 @@ const sector: Record<string, string> = {
   software: 'Software',
   logistica: 'Trasporti',
   turismo: 'Turismo',
+  // Not a sector: what is said of a company that has none.
+  holding: 'Holding',
 };
 
 const motion: Record<MotionKind, string> = {
@@ -51,6 +54,8 @@ const motion: Record<MotionKind, string> = {
   acquire: 'acquisto di un’altra azienda',
   appointIndependent: 'nomina di un consigliere indipendente',
   revokeIndependent: 'revoca di un consigliere indipendente',
+  related: 'affare della holding',
+  reshape: 'cambiamento del gruppo',
 };
 
 /**
@@ -152,6 +157,7 @@ const newsTag: Record<NewsKind, string> = {
   healthChanged: 'Salute',
   relativeDied: 'Lutto',
   studiesOver: 'Famiglia',
+  ...holdingTags,
   traitFormed: 'Famiglia',
 };
 
@@ -237,6 +243,7 @@ const newsText: Record<NewsKind, { plain: string; withAmount?: string }> = {
   healthChanged: { plain: 'In famiglia è cambiata la salute di qualcuno.' },
   relativeDied: { plain: 'Hai perso un parente.' },
   studiesOver: { plain: 'Un parente ha finito gli studi.' },
+  ...holdingNews,
   traitFormed: { plain: 'Il carattere di tuo figlio prende forma.' },
 };
 
@@ -524,6 +531,7 @@ const errors: Record<
   alreadySo: 'È già così.',
   stillStudies: 'Prima deve finire gli studi.',
   tooGood: 'È troppo in gamba per questa azienda: non verrebbe, nemmeno per te.',
+  ...holdingBlocks,
   tooManyGames: 'Hai già 10 partite, il massimo. Elimina una partita per fare posto a un’altra.',
   openElsewhere: 'Questa partita è già aperta in un’altra scheda. Continua da lì, oppure chiudi quella scheda e riprova.',
 };
@@ -595,6 +603,16 @@ const motionText: Record<MotionKind, { title: string; what: string; then: string
     what: 'I soci decidono se togliere dal consiglio {person}, consigliere indipendente.',
     then: 'Se passa quel posto in consiglio resta libero.',
   },
+  related: {
+    title: 'Affare della holding',
+    what: 'I soci decidono se la holding può fare questo affare: perché è grande, o perché è con chi la controlla.',
+    then: 'Se passa l’affare si fa al prezzo indicato, se è ancora possibile. Chi è dall’altra parte dell’affare non vota.',
+  },
+  reshape: {
+    title: 'Cambiamento del gruppo',
+    what: 'I soci decidono se cambiare chi possiede che cosa nel gruppo.',
+    then: 'Se passa il gruppo cambia il giorno stesso.',
+  },
 };
 
 /** Why a vote cannot be proposed now. */
@@ -605,6 +623,8 @@ const proposalBlock: Record<Exclude<ProposalBlock, 'cooldown' | 'cashBelowReserv
   alreadyAsked: 'Lo hai già chiesto al consiglio: aspetta la sua decisione.',
   noProfit: 'Non c’è un utile da distribuire.',
   idea: 'È ancora un’idea: nessuno compra un’azienda intera così presto.',
+  hasPrivate: 'Questa holding è in borsa: prima di chiuderla deve vendere o spostare le aziende che non sono quotate.',
+  belowZero: 'Questa holding è sotto zero: per chiuderla, chi ne ha le quote (tu, o la tua holding che sta sopra) deve avere in cassa quello che le manca, e pagarlo.',
   dealPending: 'Prima deve chiudersi la vendita, la quotazione o l’aumento di capitale in corso.',
 };
 
@@ -818,6 +838,10 @@ export const it = {
     noAnswer: 'nessuna risposta',
     crashDetail: 'Errore: {error}',
     loadLast: 'Carica l’ultimo salvataggio',
+    /** Of one page, while the game goes on. */
+    brokenPage: 'Questa pagina non si apre: torna indietro',
+    brokenPageHelp: 'La partita va avanti e non si è perso niente. È un errore del gioco, non tuo.',
+    goBack: 'Torna indietro', goHome: 'Vai alla Panoramica',
   },
   format: {
     currency: '€',
@@ -957,6 +981,7 @@ export const it = {
   nav: {
     label: 'Sezioni',
     overview: 'Panoramica',
+    group: 'Gruppo',
     portfolio: 'Portafoglio',
     deals: 'Operazioni',
     /** What the number next to it counts. */
@@ -1174,7 +1199,7 @@ export const it = {
     confirmSell: 'Confermi la vendita?',
     confirmSellText: 'Vendi {shares} di {company} in borsa, a {price} per azione.',
     proceeds: 'Incasso',
-    taxNote: 'L’imposta è il {rate} del guadagno, tolte le perdite passate non ancora usate.',
+    taxNote: 'L’imposta è {rate} del guadagno, tolte le perdite passate non ancora usate.',
     doneSell: 'Fatto: hai venduto {shares} per {total}.',
 
     seller: 'A chi',
@@ -1219,7 +1244,7 @@ export const it = {
     confirmListWhole: 'Si vendono soltanto tutte insieme, a un solo compratore.',
     askedTotal: 'Totale richiesto',
     stakeIfSold: 'La tua quota, a vendita fatta',
-    taxLaterNote: 'L’imposta è il {rate} del guadagno. Le perdite passate, o altre vendite nel frattempo, possono cambiarla.',
+    taxLaterNote: 'L’imposta è {rate} del guadagno. Le perdite passate, o altre vendite nel frattempo, possono cambiarla.',
     doneList: 'Fatto: hai messo in vendita {shares}.',
     openListing: 'In vendita dal {date}: {shares} a {price}, {total} in tutto.',
     withdrawListing: 'Togli queste azioni dalla vendita?',
@@ -1408,7 +1433,8 @@ export const it = {
       buyerShort: '{name} non ha più i soldi per tutte queste azioni. Prova con meno azioni.',
       notice: {
         one: 'Hai ricevuto un’offerta per le tue azioni di {company}.',
-        many: 'Hai ricevuto {n} offerte per le tue azioni.',
+        oneVia: 'È arrivata un’offerta per le azioni di {company} che sono di {holding}.',
+        many: 'Hai ricevuto {n} offerte per le tue azioni.', manyVia: 'Sono arrivate {n} offerte per azioni tue o delle tue holding.',
         open: 'Vedi l’offerta',
         openMany: 'Vedi le offerte',
       },
@@ -1471,6 +1497,8 @@ export const it = {
       decision: 'una decisione da prendere',
       round: { one: 'un aumento di capitale in {company}', many: '{n} aumenti di capitale' },
       bid: { one: 'un’offerta per le tue azioni di {company}', many: '{n} offerte per le tue azioni' },
+      /** The shares are of a holding of theirs. */
+      bidVia: { one: 'un’offerta per azioni di {company}', many: '{n} offerte per azioni tue o delle tue holding' },
       offer: { one: 'un’offerta di lavoro da {company}', many: '{n} offerte di lavoro' },
       life: { one: 'qualcosa nella tua vita', many: '{n} cose nella tua vita' },
       family: { one: 'una scelta in famiglia', many: '{n} scelte in famiglia' },
@@ -1617,6 +1645,9 @@ export const it = {
       notNeeded: 'La votazione non conta più: l’azienda ha di nuovo abbastanza soldi.',
       raising: 'La votazione non conta più: l’azienda sta raccogliendo nuovo capitale, e finché non ha finito non si può chiudere.',
       cashChanged: 'La votazione non conta più: i soldi in cassa sono cambiati, e chi aveva detto sì oggi direbbe di no.',
+      termsChanged: 'La votazione non conta più: prima dell’affare le condizioni sono cambiate, e chi aveva detto sì dovrebbe votare di nuovo.',
+      priceChanged: 'La votazione non conta più: il giorno dell’affare il prezzo si era allontanato di oltre il 3% da quello votato.',
+      notInTime: 'La votazione non conta più: per novanta giorni quelle azioni non si sono potute scambiare.',
       boardEmpty: 'La votazione non conta più: in consiglio non siede più nessuno.',
     },
     closedOn: 'Chiusa il {date}',
@@ -1874,12 +1905,15 @@ export const it = {
       forced: 'vendite forzate per {forced}',
     },
     dividendReceived: 'Ricevi da {company} {net} di dividendi, tolte le imposte.',
+    dividendForNeed: 'Eri senza soldi: {company}, che è tutta tua, ti paga {net}, tolte le imposte.',
     traitGained: {
       plain: 'Quello che hai vissuto ti ha cambiato il carattere.',
       told: 'Il tuo carattere è cambiato {why}: ora sei anche {name}. {good} {bad}',
       inNews: 'Il tuo carattere è cambiato {traitWhy}: ora sei anche {trait}.',
     },
     bidReceived: 'Un investitore offre {price} per azione per {shares} di {company} che possiedi.',
+    /** The shares are of a holding of theirs. */
+    bidReceivedVia: 'Un investitore offre {price} per azione per {shares} di {company} che sono di {holding}.',
     cancelled: {
       offer: {
         refused:
@@ -1905,6 +1939,7 @@ export const it = {
       },
     },
     motionPassed: 'Votazione conclusa: approvata. {company}, {motion}.',
+    motionWaits: 'Votazione conclusa: approvata, ma si applica il primo giorno in cui quelle azioni si possono scambiare. {company}, {motion}.',
     motionRejected: 'Votazione conclusa: respinta. {company}, {motion}.',
     motionVoid: 'Decade il voto dei soci di {company}: {motion}.',
     motionVoidBoard: 'Decade la decisione del consiglio di {company}: {motion}.',
@@ -2010,6 +2045,9 @@ export const it = {
     myFameRank: 'La tua posizione: {rank}ª su {total}',
     persons: 'Persone più ricche',
     companies: 'Aziende di maggior valore',
+    groups: 'Gruppi più grandi',
+    kindOfCompany: 'Che cosa mettere in classifica', companyKind: 'Aziende', groupKind: 'Gruppi',
+    group: 'Capogruppo', inside: 'Quello che possiede', mine: 'Tuo',
     rank: 'N.',
     person: 'Persona',
     company: 'Azienda',

@@ -12,7 +12,13 @@ const real = (change: Partial<RealWorld> = {}): RealWorld => ({
   id: 'prova', title: 'Prova', scope: 'IT', createdOn: '2026-12-24', sources: [],
   companies: Array.from({ length: 20 }, (_, n) => company(n)), people: [person(0, 'zorb-0')], ...change,
 });
-const world = (source?: WorldSource) => createWorld(loadDataPack(rawFittizioIt), { seed: 3, scale: 0.05, source });
+/** With no groups on the first day: nobody with the name of somebody real has one, so there the name does decide something. */
+const pack = () => {
+  const loaded = loadDataPack(rawFittizioIt);
+  loaded.params.holding.groups.chance = 0;
+  return loaded;
+};
+const world = (source?: WorldSource) => createWorld(pack(), { seed: 3, scale: 0.05, source });
 
 describe('the source of a new world', () => {
   it('is the game itself unless it is told otherwise', () => {

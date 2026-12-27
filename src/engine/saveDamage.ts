@@ -10,10 +10,12 @@ import { THRESHOLDS } from './governance';
 import { identityProblems } from './identities';
 import { REST_DAYS } from './jobs';
 import { MOST_OF_PLAYER, PARTS } from './deeds';
+import { HOLDING_FROM, HOLDING_TO, isHoldingId } from './holdingIds';
 import { isKinId, KIN_FROM, KIN_TO } from './kinIds';
 import { TRAIT_WHATS } from './marks';
+import { MOST_DEALS } from './ownDeals';
 import { EXEC_AREAS } from './pay';
-import { ABILITIES, CONDITIONS, DEED_KINDS, FAMILY_KINDS, HEAD_WHYS, MILESTONES, NOTE_KINDS, SCHOOL_LEVELS, SCHOOLS, TIES } from './types';
+import { ABILITIES, CONDITIONS, DEED_KINDS, FAMILY_KINDS, HEAD_WHYS, HOLDING_SECTOR, MILESTONES, NOTE_KINDS, SCHOOL_LEVELS, SCHOOLS, TIES } from './types';
 import type { DeedKind, LeaveHow, MilestoneKind, Motion, RefusalWhy, RoleKind, RoundOver, VoidWhy, World } from './types';
 
 export const isRecord = (x: unknown): x is Record<string, unknown> =>
@@ -282,7 +284,7 @@ function postsDamage(
 }
 
 const MOTION_STATES: readonly Motion['status'][] = ['open', 'passed', 'rejected', 'void'];
-const VOID_REASONS: readonly VoidWhy[] = ['companyEnded', 'ceoChanged', 'candidateGone', 'boardEmpty', 'notNeeded', 'raising', 'cashChanged'];
+const VOID_REASONS: readonly VoidWhy[] = ['companyEnded', 'ceoChanged', 'candidateGone', 'boardEmpty', 'notNeeded', 'raising', 'cashChanged', 'termsChanged', 'priceChanged', 'notInTime'];
 
 /** That somebody was inclined towards the player, or against them. */
 const isLean = (lean: unknown): boolean => isRecord(lean) && Number.isSafeInteger(lean.who)
@@ -295,7 +297,8 @@ function motionDamage(
   problems: string[],
   numbers: (what: string, record: unknown, fields: string[]) => void,
 ): void {
-  const { body, deferredOnce, backers, votes, status, kind, payload, voidWhy, asked, playerKnows, playerSaw, swayed, leans } = motion;
+  const { body, deferredOnce, backers, votes, status, kind, payload, voidWhy, asked, playerKnows, playerSaw, swayed, leans, waitsSince } = motion;
+  if (waitsSince !== undefined && !Number.isSafeInteger(waitsSince)) problems.push(`${what}.waitsSince: not a day`);
   if (leans !== undefined && !(Array.isArray(leans) && leans.length > 0 && leans.every(isLean))) problems.push(`${what}.leans: not who was inclined, and which way`);
   if (swayed !== undefined && !(isRecord(swayed) && Object.values(swayed).every((n) => Number.isSafeInteger(n)))) problems.push(`${what}.swayed: not votes by trait`);
   if (playerKnows !== undefined && playerKnows !== true) problems.push(`${what}.playerKnows: not true`);
@@ -629,6 +632,44 @@ function lifeDamage(w: World, problems: string[]): void {
   if (!Array.isArray(lifeBusy) || lifeBusy.length > MOST_BUSY || !lifeBusy.every(isBusy)) problems.push('player.lifeBusy: not a list of what takes their time');
 }
 
+/** What there is of holdings. That they hold together, and own nothing in a circle, is for `checkHoldings`. */
+function holdingDamage(w: World, problems: string[]): void {
+  const { nextHoldingId }: { nextHoldingId: unknown } = w;
+  if (!Number.isSafeInteger(nextHoldingId) || (nextHoldingId as number) < HOLDING_FROM || (nextHoldingId as number) > HOLDING_TO) problems.push('nextHoldingId: not an id of a holding');
+  if (!(w.holdingIds as unknown[]).every((id) => Number.isSafeInteger(id))) problems.push('holdingIds: not a list of companies');
+  const isDayOrNull = (x: unknown) => x === null || isPastDay(x, w.day);
+  for (const [key, company] of Object.entries<unknown>(w.companies)) {
+    if (!isRecord(company) || company.holding === undefined) continue;
+    const what = `companies.${key}.holding`;
+    const { books, paidIn, taxPaid, earnedM, lastReceived, lastPaidOut, blockedSince, buyout, lastBuyout, listedOn, dealt, deals, votedIn } = isRecord(company.holding) ? company.holding : {};
+    for (const [name, sum] of Object.entries({ paidIn, taxPaid })) if (!isAmount(sum)) problems.push(`${what}.${name}: not a sum of money`);
+    for (const [name, day] of Object.entries({ lastReceived, lastPaidOut, blockedSince, lastBuyout })) if (!isDayOrNull(day)) problems.push(`${what}.${name}: neither null nor a day up to today`);
+    if (!Number.isSafeInteger(earnedM)) problems.push(`${what}.earnedM: not a sum of money`);
+    if (listedOn !== undefined && !isPastDay(listedOn, w.day)) problems.push(`${what}.listedOn: not a day up to today`);
+    if (votedIn !== undefined && votedIn !== company.ceoId) problems.push(`${what}.votedIn: not who leads it`);
+    const isDealt = (x: unknown) => isRecord(x) && Object.entries(x).every(([way, day]) => (way === 'in' || way === 'out') && isPastDay(day, w.day));
+    if (dealt !== undefined && !(isRecord(dealt) && Object.values(dealt).every(isDealt))) problems.push(`${what}.dealt: not when shares went in or out`);
+    const isDeal = (x: unknown) => isRecord(x) && [x.companyId, x.withId].every((id) => Number.isSafeInteger(id)) && (x.way === 'in' || x.way === 'out') && isAmount(x.shares) && isAmount(x.value)
+      && isPastDay(x.day, w.day) && Array.isArray(x.who) && x.who.length > 0 && x.who.every((id) => Number.isSafeInteger(id)) && (x.felt === undefined || x.felt === true);
+    if (deals !== undefined && !(Array.isArray(deals) && deals.length > 0 && deals.length <= MOST_DEALS && deals.every(isDeal))) problems.push(`${what}.deals: not a few deals with who decides for it`);
+    const { costBasis, costDay, lossCarry } = isRecord(books) ? books : {};
+    if (!isAmount(lossCarry)) problems.push(`${what}.books.lossCarry: not a sum of money`);
+    for (const [name, record, isSound] of [['costBasis', costBasis, isAmount], ['costDay', costDay, (x: unknown) => isPastDay(x, w.day)]] as const) {
+      if (!isRecord(record)) problems.push(`${what}.books.${name}: not a record`);
+      else for (const [id, value] of Object.entries(record)) if (!Number.isSafeInteger(Number(id)) || !isSound(value)) problems.push(`${what}.books.${name}.${id}: not what shares have cost, or when`);
+    }
+    if (buyout === null) continue;
+    const { byId, toId, pricePerShare, openedDay, until } = isRecord(buyout) ? buyout : {};
+    const isWhole = [byId, toId, pricePerShare, until].every((x) => Number.isSafeInteger(x)) && isPastDay(openedDay, w.day) && (pricePerShare as number) > 0 && (until as number) > (openedDay as number);
+    if (!isWhole) problems.push(`${what}.buyout: not a price between two`);
+  }
+  for (const list of ['listings', 'offers', 'bids'] as const) {
+    for (const [key, one] of Object.entries<unknown>(w.player?.[list] ?? {})) {
+      if (isRecord(one) && one.via !== undefined && !(Number.isSafeInteger(one.via) && isHoldingId(one.via as number))) problems.push(`player.${list}.${key}.via: not a holding`);
+    }
+  }
+}
+
 const studies = (detail: string): boolean => {
   const [level, field, ...more] = detail.split(' ');
   return more.length === 0 && (SCHOOL_LEVELS as readonly string[]).includes(level!) && (ABILITIES as readonly string[]).includes(field ?? '');
@@ -709,6 +750,7 @@ export function damageIn(w: World): string[] {
   bondDamage(w, problems);
   lifeDamage(w, problems);
   familyDamage(w, problems);
+  holdingDamage(w, problems);
   for (const list of ['met', 'everHeld', 'received'] as const) {
     if (w.player === null) continue;
     if (!isRecord(w.player[list])) problems.push(`player.${list}: not a record`);
@@ -747,7 +789,7 @@ export function damageIn(w: World): string[] {
     // Not in what has been read, where it would be null: the dead would be alive again.
     if (typeof deathDay === 'number' && !Number.isFinite(deathDay)) problems.push(`persons.${key}.deathDay: not a day`);
   }
-  const sectors = new Set(w.pack.sectors.map((s) => s.id));
+  const sectors = new Set([...w.pack.sectors.map((s) => s.id), HOLDING_SECTOR]);
   for (const [key, company] of Object.entries<unknown>(w.companies)) {
     if (isRecord(company) && !sectors.has(company.sectorId as string)) {
       problems.push(`companies.${key}.sectorId: no such sector`);

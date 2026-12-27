@@ -4,13 +4,14 @@ import { isoFromDay } from '../calendar';
 import { holdersOf, isFounder } from '../captable';
 import { isOfPerson, readMarks } from '../marks';
 import type { Mark } from '../marks';
+import { hasPartOf } from '../news';
 import { personName, whoIs } from '../people';
 import { holdsPost } from '../roles';
 import { courseCounts } from '../teamViews';
-import { FAMILY_NEWS } from '../types';
+import { FAMILY_NEWS, HOLDING_NEWS } from '../types';
 import type { Ability, Company, Day, Id, Lean, News, NewsKind, World } from '../types';
-import type { LeanView, LifeChange, NewsView, PersonName, LifePerson, MarkView } from '../viewTypes';
-import { acquirerOf } from './common';
+import type { HolderRef, LeanView, LifeChange, NewsView, LifePerson, MarkView } from '../viewTypes';
+import { acquirerOf, holderOf } from './common';
 
 /** News shown on the page of a company. */
 const COMPANY_NEWS = 10;
@@ -33,14 +34,14 @@ const NEWS_KEYS: Record<NewsKind, { open: string[]; money: string[] }> = {
   motionResolved: { open: ['motionId', 'motion', 'outcome', 'body'], money: [] },
   death: { open: ['name'], money: [] },
   // The player's own doings, which nobody else reads about.
-  playerTrade: { open: ['side', 'shares', 'pricePerShare'], money: [] },
+  playerTrade: { open: ['side', 'shares', 'pricePerShare', 'viaId'], money: [] },
   playerForcedSale: { open: ['shares', 'amount', 'covers'], money: [] },
   pendingCancelled: { open: ['what', 'reason', 'amount', 'shares'], money: [] },
   playerAllotment: {
     open: ['roundId', 'label', 'outcome', 'shares', 'paid', 'refunded'], money: [],
   },
-  playerDividend: { open: ['gross', 'tax', 'net'], money: [] },
-  bidReceived: { open: ['bidId', 'buyerId', 'shares', 'pricePerShare'], money: [] },
+  playerDividend: { open: ['gross', 'tax', 'net', 'forced'], money: [] },
+  bidReceived: { open: ['bidId', 'buyerId', 'shares', 'pricePerShare', 'viaName'], money: [] },
   doubled: { open: ['name'], money: [] },
   sectorPhase: { open: ['sectorId', 'phase'], money: [] },
   execHired: { open: ['name', 'area'], money: [] },
@@ -58,7 +59,7 @@ const NEWS_KEYS: Record<NewsKind, { open: string[]; money: string[] }> = {
   applicationAnswered: { open: ['kind', 'area', 'outcome', 'reason'], money: [] },
   postLost: { open: ['kind', 'area', 'how', 'why'], money: [] },
   capitalNotNeeded: { open: ['name'], money: ['targetAmount'] },
-  shortOfCash: { open: ['belowZero', 'delegated', 'founder', 'yourVote', 'nobody'], money: [] },
+  shortOfCash: { open: ['holding', 'until', 'belowZero', 'delegated', 'founder', 'yourVote', 'nobody'], money: [] },
   purchaseEnded: { open: ['targetId', 'target', 'outcome', 'reason'], money: [] },
   // Of any company, told as widely as the comment on `NewsKind` says.
   setbackOpened: { open: ['def'], money: [] },
@@ -81,6 +82,14 @@ const NEWS_KEYS: Record<NewsKind, { open: string[]; money: string[] }> = {
   healthChanged: { open: ['condition', 'how', 'mine'], money: [] },
   relativeDied: { open: ['relation', 'age'], money: [] },
   studiesOver: { open: [], money: [] },
+  // Of holdings: that one is there and who is under it everybody reads; what is paid within a group, or named between its holders, is for who may read its accounts.
+  holdingFounded: { open: ['name'], money: [] },
+  holdingEnded: { open: ['name', 'how', 'intoId'], money: [] },
+  groupChanged: { open: ['name', 'fromId', 'toId', 'what'], money: ['shares'] },
+  holdingBlocked: { open: ['name', 'on'], money: [] },
+  othersJoined: { open: ['names', 'name', 'holdingId', 'theirs', 'mine', 'leads'], money: [] },
+  buyoutNamed: { open: [], money: ['how', 'pricePerShare', 'otherId', 'mine', 'shares'] },
+  holdingDividend: { open: [], money: ['gross', 'tax', 'net', 'fromId'] },
   traitFormed: { open: ['trait', 'why', 'def', 'otherId', 'other'], money: [] },
   playerYear: { open: ['year', 'net', 'tax', 'bought', 'sold', 'forced'], money: [] },
 };
@@ -95,7 +104,9 @@ const PUBLIC_REASONS: readonly unknown[] = ['retired', 'died'];
  */
 function maySeeMoney(w: World, obs: Id, n: News): boolean {
   const company = n.companyId === null ? undefined : w.companies[n.companyId];
-  if (company !== undefined && (company.listed || (company.shares[obs] ?? 0) > 0)) return true;
+  if (company !== undefined && (company.listed || hasPartOf(w, obs, company.id))) return true;
+  // What a holding is paid by one of its companies, or names between its holders, is told to the player of what was theirs.
+  if ((HOLDING_NEWS as readonly NewsKind[]).includes(n.kind) && n.concernsPlayer && obs === w.playerId) return true;
   return n.kind === 'acquired' && n.concernsPlayer && obs === w.playerId;
 }
 
@@ -107,7 +118,7 @@ function maySeeMoney(w: World, obs: Id, n: News): boolean {
 function mayKnowWhy(w: World, obs: Id, n: News): boolean {
   if (PUBLIC_REASONS.includes(n.data.how)) return true;
   const company = n.companyId === null ? undefined : w.companies[n.companyId];
-  if (company !== undefined && (company.listed || (company.shares[obs] ?? 0) > 0)) return true;
+  if (company !== undefined && (company.listed || hasPartOf(w, obs, company.id))) return true;
   return n.concernsPlayer && obs === w.playerId;
 }
 
@@ -120,6 +131,14 @@ function newsDetails(w: World, obs: Id, n: News): News['data'] {
   const { open, money } = NEWS_KEYS[n.kind];
   const allowed = maySeeMoney(w, obs, n) ? [...open, ...money] : open;
   const details = Object.fromEntries(Object.entries(n.data).filter(([key]) => allowed.includes(key)));
+  if ((HOLDING_NEWS as readonly NewsKind[]).includes(n.kind)) {
+    // Its `how` is no reason why somebody left a post: it is what there is to tell.
+    for (const key of ['fromId', 'toId', 'intoId', 'otherId']) if (Number(details[key] ?? 0) > 0) {
+      const { name, kind } = holderOf(w, Number(details[key]));
+      Object.assign(details, { [key.replace('Id', 'Name')]: name, ...(key === 'otherId' && { otherKind: kind }) });
+    }
+    return details;
+  }
   if (obs !== w.playerId && (n.kind === 'bankrupt' || n.kind === 'liquidated')) for (const key of OF_THE_PLAYER) delete details[key];
   // By what the player thought of the company when they asked.
   if (obs !== w.playerId) for (const key of ['over', 'yours']) delete details[key];
@@ -134,7 +153,7 @@ function newsDetails(w: World, obs: Id, n: News): News['data'] {
 function hearsOfSetback(w: World, obs: Id, n: News): boolean {
   if (n.concernsPlayer && obs === w.playerId) return true;
   const company = n.companyId === null ? undefined : w.companies[n.companyId];
-  if (company !== undefined && ((company.shares[obs] ?? 0) > 0 || holdsPost(w, obs, company.id))) return true;
+  if (company !== undefined && (hasPartOf(w, obs, company.id) || holdsPost(w, obs, company.id))) return true;
   // One that was not the player's is in the log only if everybody was told.
   return n.kind === 'setbackSettled' && (!n.concernsPlayer || company?.listed === true);
 }
@@ -161,11 +180,16 @@ export function lifePerson(w: World, id: Id): LifePerson | null {
   return person === null ? null : { id, firstName: person.firstName, lastName: person.lastName, sex: person.sex };
 }
 
-/** The persons who have been there since the beginning. */
-export function foundersOf(w: World, c: Company): PersonName[] {
-  return holdersOf(w, c.id)
-    .filter(({ holderId }) => isFounder(w, c, holderId))
-    .map(({ holderId: id }) => ({ id, name: personName(w, id)! }));
+/**
+ * Whoever has been there since the beginning. A holding that is younger than the company was given their shares by who founded it, and it is them that are named; one that was
+ * there already has founded it itself. `since`: the day it is about, also for those through whom it goes.
+ */
+export function foundersOf(w: World, c: Company, since = c.foundedDay): HolderRef[] {
+  const ids = holdersOf(w, c.id).filter(({ holderId }) => isFounder(w, c, holderId)).flatMap(({ holderId }) => {
+    const holding = w.companies[holderId];
+    return holding === undefined || holding.foundedDay <= since ? [holderId] : foundersOf(w, holding, since).map(({ id }) => id);
+  });
+  return [...new Set(ids)].map((id) => ({ id, ...holderOf(w, id) }));
 }
 
 /** Of what they think of the player what weighs most that way, of all that had happened by that day: as they see it now, for the log does not keep it. */
@@ -248,7 +272,8 @@ export function companyNews(w: World, obs: Id, companyId: Id): NewsView[] {
   const told = isTold(w, obs);
   for (let i = w.news.length - 1; i >= 0 && found.length < COMPANY_NEWS; i--) {
     const n = w.news[i]!;
-    if (n.companyId === companyId && !OF_LIFE.includes(n.kind) && told(n)) found.push(newsItem(w, obs, n));
+    // Also what a holding has bought and sold: it is of the company that changed hands, and of the holding too.
+    if ((n.companyId === companyId || n.data.viaId === companyId) && !OF_LIFE.includes(n.kind) && told(n)) found.push(newsItem(w, obs, n));
   }
   return found;
 }

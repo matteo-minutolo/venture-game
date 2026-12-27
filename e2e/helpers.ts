@@ -77,17 +77,19 @@ export async function runTill(page: Page, isOver: () => Promise<boolean>, key: S
   await expect.poll(async () => {
     if (await isOver()) return true;
     if (!(await isStill(page))) return false;
-    // Time may have stopped by itself just now, with the reason not yet on the page: pressing at once would run past it.
-    await page.waitForTimeout(150);
-    if (await isOver()) return true;
+    // Time may have stopped by itself just now, with the reason not yet on the page, longer on a slow machine: pressing at once would run past it.
+    for (let wait = 0; wait < 4; wait++) {
+      await page.waitForTimeout(150);
+      if (await isOver()) return true;
+    }
     if (await isStill(page)) await page.keyboard.press(key);
     return false;
   }, { timeout, intervals: [100] }).toBe(true);
 }
 
 /** Lets time run until the day, or a little after: at one month a second, or with another key at another speed. */
-export async function runUntil(page: Page, iso: string, key: Speed = '3'): Promise<void> {
-  await runTill(page, async () => (await dateOf(page)) >= iso, key);
+export async function runUntil(page: Page, iso: string, key: Speed = '3', timeout = 60_000): Promise<void> {
+  await runTill(page, async () => (await dateOf(page)) >= iso, key, timeout);
   // It may have stopped by itself on that very day, and Space would start it again.
   if (!(await isStill(page))) await page.keyboard.press('Space');
 }

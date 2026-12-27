@@ -437,7 +437,7 @@ describe('views', () => {
       playerYear: ['year', 'net', 'tax', 'bought', 'sold', 'forced'],
       pendingCancelled: ['what', 'reason', 'amount', 'shares'],
       playerAllotment: ['roundId', 'label', 'outcome', 'shares', 'paid', 'refunded'],
-      playerDividend: ['gross', 'tax', 'net'],
+      playerDividend: ['gross', 'tax', 'net', 'forced'],
       bidReceived: ['bidId', 'buyerId', 'shares', 'pricePerShare'],
       doubled: ['name'],
       sectorPhase: ['sectorId', 'phase'],
@@ -459,6 +459,7 @@ describe('views', () => {
       // Of the life of the player: nobody else is told that it is there.
       lifeSettled: [], lifeClosed: [], loanEnded: [], tieChanged: [], approached: [],
       courtshipEnded: [], proposalReceived: [], married: [], parted: [], marriageCold: [], childCame: [], cameOfAge: [], healthChanged: [], relativeDied: [], studiesOver: [], traitFormed: ['trait', 'why', 'def', 'otherId', 'other'],
+      holdingFounded: ['name'], holdingEnded: ['name', 'how'], groupChanged: ['name', 'what'], holdingBlocked: ['name'], buyoutNamed: [], holdingDividend: [], othersJoined: ['mine', 'name'],
     };
     const KEYS = [
       'name', 'roundId', 'label', 'targetAmount', 'raised', 'total', 'perShare', 'price',

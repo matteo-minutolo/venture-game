@@ -12,7 +12,7 @@ import type { Proposal } from '../ConfirmDialog';
 import { EstimateText } from '../EstimateText';
 import { TraitSaid } from '../person/TraitSaid';
 import { costFacts, dividendFact, gainFacts, lockedText } from '../SaleFacts';
-import { ActionForm, Pending, rateText } from './ActionForm';
+import { ActionForm, Pending, useTaxNote, useWhyTax } from './ActionForm';
 import type { ActionProps } from './ActionForm';
 import { TradingBlock } from './TradingBlock';
 
@@ -200,6 +200,7 @@ export function OfferAction({ view, row, position, rules, fresh, onDone }: Actio
 export function ListingAction({ view, row, position, rules, fresh, onDone }: ActionProps) {
   const [shares, setShares] = useState<number | null>(null);
   const [price, setPrice] = useState<Cents | null>(null);
+  const taxNote = useTaxNote(), whyTax = useWhyTax(row.name);
   const free = position.shares - position.forSale - (position.locked?.shares ?? 0);
   const locked = lockedText(position.locked);
   const block = view.tradingBlock;
@@ -224,7 +225,7 @@ export function ListingAction({ view, row, position, rules, fresh, onDone }: Act
         ...dividendFact(position.dividends),
         { label: t.tax, value: tax === 0 ? t.noTax : fmtExactMoney(tax) },
       ],
-      note: `${fill(t.taxLaterNote, { rate: rateText(rules.taxRate) })} ${t.listNote}`,
+      note: `${taxNote(t.taxLaterNote, rules.taxRate, row.name)} ${t.listNote}`,
       command: { c: 'listForSale', companyId: row.id, shares, pricePerShare: price },
       // Who buys is not known yet: only what the player would lose is.
       board: {
@@ -253,6 +254,7 @@ export function ListingAction({ view, row, position, rules, fresh, onDone }: Act
           onDone={onDone}
         />
       )}
+      {free > 0 && whyTax}
       {block !== null && <TradingBlock block={block} isListed={false} submit={t.list} />}
       {block === null && view.dealFrozen && <Frozen />}
       {block === null && !view.dealFrozen && locked !== null && <p className="action-note">{locked}</p>}

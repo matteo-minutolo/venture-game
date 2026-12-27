@@ -5,20 +5,22 @@ import { describe, expect, it } from 'vitest';
 import { rawFittizioIt } from '../../src/datapacks/fittizio-it';
 import { applyCommand } from '../../src/engine/commands';
 import { unpackColumns } from '../../src/engine/columns';
+import { isOfGroup } from '../../src/engine/lifeCatalogue';
 import { loadDataPack } from '../../src/engine/datapack';
 import { checkInvariants } from '../../src/engine/invariants';
 import { lifeGoesOn } from '../../src/engine/lifeEvents';
 import { FAMILY_CARDS_FOR_OLD_GAMES } from '../../src/engine/migrations/family';
+import { HOLDING_CARDS_FOR_OLD_GAMES } from '../../src/engine/migrations/holding';
 import { LIFE_EVENTS_FOR_OLD_GAMES, RELATIONS_FOR_OLD_GAMES } from '../../src/engine/migrations/relations';
 import { deserialize, problemsInSave, SAVE_VERSION, SaveError, serialize } from '../../src/engine/save';
 import { advanceDays } from '../../src/engine/tick';
 import { NOTE_KINDS } from '../../src/engine/types';
 import type { World } from '../../src/engine/types';
-import { addLife, NO_LIFE, smallWorld, withFamilies, withPlayer } from './helpers';
+import { addLife, NO_HOLDINGS, NO_LIFE, smallWorld, withFamilies, withPlayer } from './helpers';
 import { characterMovesOf, fingerprintOf11, playOn } from './playOn';
 
 const folder = new URL('../fixtures/', import.meta.url);
-const names = readdirSync(folder).filter((name) => /^v\d+-/.test(name)).sort();
+const names = readdirSync(folder).filter((name) => /^v([1-9]|1[0-2])-/.test(name)).sort();
 const textOf = (name: string) => gunzipSync(readFileSync(new URL(name, folder))).toString('utf8');
 
 /**
@@ -52,13 +54,13 @@ describe(V11, () => {
     const w = deserialize(textOf(V11));
     const { pack: { params, ...pack }, version, player, ...others } = before;
     expect(version).toBe(11);
-    expect(Object.keys(w)).toEqual([...Object.keys(before), 'dynasty']);
-    expect({ ...w, pack: null, version: null, player: null }).toEqual({ ...others, pack: null, version: null, player: null, dynasty: w.dynasty });
+    expect(Object.keys(w)).toEqual([...Object.keys(before), 'dynasty', 'holdingIds', 'nextHoldingId', 'holdingCash']);
+    expect({ ...w, pack: null, version: null, player: null }).toEqual({ ...others, pack: null, version: null, player: null, dynasty: w.dynasty, ...NO_HOLDINGS });
     // Their living parents are now among those they have met: people have an opinion of them from here on.
     const parents = w.persons[w.playerId!]!.kin!.parents.filter((id) => w.persons[id] !== undefined);
     expect(parents.length).toBeGreaterThan(0);
     expect(w.player).toEqual({ ...player, ...NO_LIFE, met: { ...player.met, ...Object.fromEntries(parents.map((id) => [id, w.day])) } });
-    expect(w.pack).toEqual({ ...pack, params: withFamilies({ ...params, ...RELATIONS_FOR_OLD_GAMES }), lifeEvents: [...LIFE_EVENTS_FOR_OLD_GAMES, ...FAMILY_CARDS_FOR_OLD_GAMES] });
+    expect(w.pack).toEqual({ ...pack, params: withFamilies({ ...params, ...RELATIONS_FOR_OLD_GAMES }), lifeEvents: [...LIFE_EVENTS_FOR_OLD_GAMES, ...FAMILY_CARDS_FOR_OLD_GAMES, ...HOLDING_CARDS_FOR_OLD_GAMES] });
     expect(Object.keys(w.bonds).length).toBeGreaterThan(0);
   });
 
@@ -93,8 +95,8 @@ it('gives old games the numbers and the cards of the pack as they were', () => {
   const { lifeEvents, params } = loadDataPack(rawFittizioIt);
   // But for the kinds of notes that came with families: version 13 gives them (see migrationFamily.test.ts).
   expect(withFamilies(RELATIONS_FOR_OLD_GAMES)).toMatchObject({ bonds: params.bonds, lifeEvents: params.lifeEvents });
-  // Nor the cards of a family.
-  expect(LIFE_EVENTS_FOR_OLD_GAMES).toEqual(lifeEvents.filter(({ theme }) => theme !== 'family'));
+  // Nor the cards of a family, nor of a group.
+  expect(LIFE_EVENTS_FOR_OLD_GAMES).toEqual(lifeEvents.filter((def) => def.theme !== 'family' && !isOfGroup(def)));
 });
 
 describe('what a save may hold of a life', () => {

@@ -632,7 +632,7 @@ describe('a family is nobody else\'s business', () => {
     const play = (reloads: boolean) => {
       let w = couple({ fertile: false }).w;
       applyCommand(w, { c: 'tryForChild', on: true });
-      for (let day = 0; day < 900; day++) {
+      for (let day = 0; day < 1_800; day++) {
         advanceDay(w);
         if (reloads && day % 97 === 0) w = deserialize(serialize(w));
       }

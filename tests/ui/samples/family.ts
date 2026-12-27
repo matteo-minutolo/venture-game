@@ -4,11 +4,11 @@ import { FACES } from './person';
 
 const LOOK = FACES.get(801)!.look!;
 const person = (id: number, firstName: string, lastName: string, sex: 'm' | 'f'): LifePerson => ({ id, firstName, lastName, sex });
-export const BRUNO = person(3_000_000_002, 'Bruno', 'Costa', 'm');
-export const NINA = person(3_000_000_006, 'Nina', 'Bruni', 'f');
-export const LEO = person(3_000_000_005, 'Leo', 'Bruni', 'm');
-export const ZOE = person(3_000_000_007, 'Zoe', 'Bruni', 'f');
-const UGO = person(3_000_000_000, 'Ugo', 'Prati', 'm');
+export const BRUNO = person(950_000_002, 'Bruno', 'Costa', 'm');
+export const NINA = person(950_000_006, 'Nina', 'Bruni', 'f');
+export const LEO = person(950_000_005, 'Leo', 'Bruni', 'm');
+export const ZOE = person(950_000_007, 'Zoe', 'Bruni', 'f');
+const UGO = person(950_000_000, 'Ugo', 'Prati', 'm');
 const LIA = person(301, 'Lia', 'Sala', 'f');
 
 const GESTURES: NonNullable<FamilyView['spouse']>['gestures'] = [

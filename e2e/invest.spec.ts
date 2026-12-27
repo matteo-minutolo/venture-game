@@ -89,7 +89,8 @@ test('the actions stay in view while something is pending', async ({ page }) => 
   // From here on as a shareholder: a line more in the panel, and shares to sell.
   await page.keyboard.press('2');
   await expect(button('Vendi azioni')).toBeVisible({ timeout: 20_000 });
-  await page.keyboard.press('Space');
+  // By its button: the key would start time again if it has stopped by itself meanwhile, and the offers would be answered.
+  await page.getByRole('button', { name: 'Pausa', exact: true }).click();
   await button('Offri a un socio').click();
   await offer(2);
   // The panel must know of the second before the third is made, or it takes the second for the new one.

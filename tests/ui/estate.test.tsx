@@ -295,7 +295,7 @@ describe('in the game', () => {
   });
 
   test('with nobody left the story is there to be read and kept, and nothing says that one has lost', async () => {
-    await play({ story: STORY_ENDED }, { gameOver: true });
+    await play({ story: STORY_ENDED }, { gameOver: true, ended: true });
     const page = screen.getByTestId('dynasty-end');
     expect(page.textContent).toContain('Qui finisce la storia dei Bruni.');
     expect(page.textContent).not.toMatch(/crisi|hai perso|finita/i);

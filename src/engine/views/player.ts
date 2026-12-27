@@ -62,6 +62,7 @@ export function headerView(w: World, obs: Id): Header {
     pendingFamily,
     gameOver: w.player?.gameOver ?? false,
     ...(w.passing !== null && { choosing: true as const }),
+    ...(w.dynasty?.ended !== undefined && { ended: true as const }),
     ...(hasNewRules(w) && { newRules: true as const }),
   };
   // The observer of a world without a player owns nothing.

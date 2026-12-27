@@ -2,7 +2,7 @@ import { useEffect } from 'react';
 import { fmtDate } from '../../i18n/format';
 import { fill, it } from '../../i18n/it';
 import { newestOf, useLibrary } from '../library';
-import type { NewsView, PortfolioRow, StoryView } from '../../engine/viewTypes';
+import type { NewsView, PortfolioRow } from '../../engine/viewTypes';
 import { DynastyEnd } from '../components/estate/StoryPage';
 import { useStore } from '../store';
 import { useSimQuery } from '../useSimQuery';
@@ -24,9 +24,7 @@ function useHadHoldings(): boolean | null {
 
 /** The end of the game of the player, in place of everything else: there is nobody left to go on as, and their story can be read; or their money is over. */
 export function GameOver() {
-  const { answer, failed } = useSimQuery<StoryView | null>('story');
-  if (answer === null && !failed) return null;
-  return answer?.value?.endedIso != null ? <DynastyEnd story={answer.value} /> : <OutOfMoney />;
+  return useStore((s) => s.header?.ended === true) ? <DynastyEnd /> : <OutOfMoney />;
 }
 
 function OutOfMoney() {

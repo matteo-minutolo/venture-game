@@ -38,8 +38,10 @@ export function StoryPage() {
 }
 
 /** Nobody is left: the book opens on its last page, and from there it is read. */
-export function DynastyEnd({ story }: { story: StoryView }) {
+export function DynastyEnd() {
+  const { answer, failed } = useSimQuery<StoryView | null>('story'), story = answer?.value ?? null;
   const leaveGame = useStore((s) => s.leaveGame), go = useStore((s) => s.go), onKeep = useKeep(story);
+  if (story === null) return failed ? <p className="empty" role="alert">{estatePage.failed}</p> : null;
   return (
     <main className="dynasty-end" data-testid="dynasty-end">
       <h1>{fill(t.title, { family: story.family })}</h1>

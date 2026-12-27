@@ -50,6 +50,8 @@ export interface Header {
   gameOver: boolean;
   /** Who was played has died, and it waits for the player to say as whom they go on: nothing else may be asked. */
   choosing?: true;
+  /** The game is over because there is nobody left to go on as: their story is there to be read. */
+  ended?: true;
   /**
    * In the month in which the rules that keep the economy within bounds begin to come into a
    * game begun without them (see longRun.ts): on opening an old one, or later, in its

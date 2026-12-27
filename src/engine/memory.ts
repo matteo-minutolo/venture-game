@@ -14,7 +14,7 @@ import { tidyIdentities } from './identities';
 import { isTold } from './kin';
 import { isKinId } from './kinIds';
 import { estimate, publicNetWorth } from './knowledge';
-import { balance, transfer } from './ledger';
+import { balance, closeAccount, transfer } from './ledger';
 import { dropTombstone } from './lifecycle';
 import { forgetLifeOf, namedByLife } from './lifeEvents';
 import { forgetMoments } from './moments';
@@ -184,7 +184,7 @@ function forget(w: World, personId: Id): void {
   const { familyId } = w.persons[personId]!;
   const cash = balance(w, personId);
   if (cash !== 0) throw new Error(`person ${personId} goes with ${cash} to their name`);
-  delete w.cash[personId];
+  closeAccount(w, personId);
   delete w.persons[personId];
   delete w.careers[personId];
   delete w.player?.met[personId];

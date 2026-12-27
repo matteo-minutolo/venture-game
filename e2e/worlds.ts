@@ -402,8 +402,9 @@ export const WORLDS: Record<string, () => World> = {
   /** 20% of a company whose board, where the player sits, has just approved a capital increase: the round opens tomorrow. */
   approved() {
     const { w, player, privates } = firstDay();
-    // Nobody bids for the player's shares or offers them a post meanwhile: only the round stops time here.
+    // Nobody bids for the player's shares, or for the whole company, or offers them a post meanwhile: only the round stops time here.
     w.pack.params.model.bids = { ...w.pack.params.model.bids, perYear: 0 };
+    w.pack.params.model.mna = { ...w.pack.params.model.mna, offerProbabilityM: { seed: 0, early: 0, growth: 0, mature: 0, decline: 0 } };
     w.pack.params.jobs.offersPerYear = 0;
     const c = privates.find((x) => isSolid(w, x) && holdersOf(w, x.id).length > 5 && give(w, player, x, 0.2))!;
     const { id } = openMotion(w, c.id, 'capitalIncrease', null, { targetAmount: 2_000_000_00 });
@@ -764,9 +765,9 @@ export const WORLDS: Record<string, () => World> = {
     openMotion(w, c.id, 'replaceCeo', player);
     return w;
   },
-  /** With most of the shares, and so of the votes, of a company that its founder still leads. */
+  /** With most of the shares, and so of the votes, of a company that its founder still leads, young enough to be there in ten years: to make peace takes them years. */
   founderLeads() {
-    const { w } = seatedWithMost((world, c) => isFounder(world, c, c.ceoId));
+    const { w } = seatedWithMost((world, c) => isFounder(world, c, c.ceoId) && world.day - world.persons[c.ceoId]!.birthDay < 45 * 365.2425);
     neverStop(w);
     return w;
   },

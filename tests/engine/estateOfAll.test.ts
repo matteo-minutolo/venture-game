@@ -1,17 +1,17 @@
 /** What everybody in the world leaves, and not only who is of a great family, divided and taxed where `estate.reach` is `world` (Task 24b): in a commit of its own, to be taken out if the world does not bear it. */
 import { describe, expect, it } from 'vitest';
 import { companiesOf, issueShares } from '../../src/engine/captable';
-import { estateRules, taxOnEstate, worthForTax } from '../../src/engine/estateTax';
+import { estateRules, stepTaxDueMonth, taxOnEstate, worthForTax } from '../../src/engine/estateTax';
 import { checkInvariants } from '../../src/engine/invariants';
 import { isFamilyKinId } from '../../src/engine/kinIds';
 import { balance, totalCash, transfer } from '../../src/engine/ledger';
 import { letGoOfDead, rememberThoseWhoDied } from '../../src/engine/memory';
-import { settleDeath } from '../../src/engine/people';
+import { createPerson, settleDeath } from '../../src/engine/people';
 import { deserialize, serialize } from '../../src/engine/save';
 import { advanceDays, buryDead } from '../../src/engine/tick';
 import { WORLD } from '../../src/engine/types';
 import type { Cents, Id, World } from '../../src/engine/types';
-import { mkEarning, mkInvestor, mkPerson, mkWorld, smallWorld } from './helpers';
+import { addFamily, mkEarning, mkInvestor, mkPerson, mkWorld, smallWorld, withPlayer } from './helpers';
 
 const M = 1_000_000_00;
 const sum = (all: readonly number[]) => all.reduce((total, one) => total + one, 0);
@@ -85,6 +85,43 @@ describe('where everybody is under the rules', () => {
     const heir = mkPerson(w, { familyId: young.familyId });
     die(w, young.id);
     expect(balance(w, heir.id)).toBe(90 * M + 900_000_00);
+  });
+
+  it('nor does who has only the surname of a real person: it goes to who would have had it before, and nobody has to sell for it', () => {
+    const w = world(), old = mkPerson(w), young = mkPerson(w, { familyId: old.familyId }), stranger = createPerson(w);
+    aged(w, old.id, 80);
+    aged(w, young.id, 50);
+    const c = mkEarning(w, 20 * M);
+    issueShares(w, c.id, old.id, 1_000);
+    give(w, old.id, 10 * M);
+    const plain = structuredClone(w);
+    w.identities = { packId: 'x', title: 'x', companies: {}, personIds: [], familyIds: [old.familyId], drawnNames: {}, taken: { companies: [], people: [] } };
+    expect([old, young, stranger].map((one) => estateRules(w, one) !== null)).toEqual([false, false, true]);
+    expect(die(w, old.id)).toEqual([]);
+    expect([balance(w, young.id), c.shares[young.id], w.taxDue]).toEqual([10 * M, 1_000, []]);
+    expect(checkInvariants(w)).toEqual([]);
+    // With an invented name they would pay, and owe the rest.
+    die(plain, old.id);
+    expect(plain.taxDue).toMatchObject([{ personId: young.id }]);
+  });
+
+  it('who cannot pay sells nothing at half price to a relative of the player, who has the money: it waits', () => {
+    const w = withPlayer('medium', { world: world() }), me = w.playerId!, { spouse } = addFamily(w);
+    w.pack.params.estate.reach = 'world';
+    w.day += 1;
+    w.investorProfiles = {};
+    const old = createPerson(w), young = createPerson(w, { familyId: old.familyId }), poor = createPerson(w);
+    aged(w, old.id, 80);
+    aged(w, young.id, 50);
+    const c = mkEarning(w, 20 * M);
+    for (const [id, shares] of [[old.id, 600], [me, 1], [spouse, 9], [poor.id, 390]] as const) issueShares(w, c.id, id, shares);
+    give(w, spouse, 5_000 * M);
+    die(w, old.id);
+    expect(w.taxDue).toMatchObject([{ personId: young.id }]);
+    w.taxDue[0]!.nextDay = w.day;
+    stepTaxDueMonth(w);
+    expect([young.id, me, spouse].map((id) => c.shares[id])).toEqual([600, 1, 9]);
+    expect(checkInvariants(w)).toEqual([]);
   });
 
   it('who cannot pay sells in the months that follow, and in the end owes nothing', () => {

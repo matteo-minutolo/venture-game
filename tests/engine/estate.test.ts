@@ -546,6 +546,11 @@ describe('by whose death it is', () => {
     expect(of(stranger)).toBe(true);
     w.identities = { packId: 'x', title: 'x', companies: {}, personIds: [stranger, child], familyIds: [], drawnNames: {}, taken: { companies: [], people: [] } };
     expect([of(me), of(child), of(stranger)]).toEqual([true, false, false]);
+    // With only the surname of a real person nobody of the world does either. Who has married into the family of the player still does, as before: or all they leave would go to one of the children, untaxed and whatever is written.
+    const inLaw = born(w, 58);
+    wed(w, me, inLaw, 20);
+    w.identities = { ...w.identities, personIds: [], familyIds: [w.persons[stranger]!.familyId, w.persons[inLaw]!.familyId] };
+    expect([of(me), of(inLaw), of(stranger)]).toEqual([true, true, false]);
     delete w.identities;
     w.player!.gameOver = true;
     // Then they are as anybody else of the world.

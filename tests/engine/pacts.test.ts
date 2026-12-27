@@ -67,6 +67,8 @@ describe('two with thirty each', () => {
     expect(checkInvariants(w)).toEqual([]);
     expect(told(w, 'pactMade')).toMatchObject([{ personId: brother, companyId: c.id }]);
     const [pact] = Object.values(w.pacts);
+    // Written before it is told: each has the number it always had, by which later answers are drawn.
+    expect(told(w, 'pactMade')[0]!.id).toBe(-(2 ** 52 + 2 ** 51 + 2 ** 50 + pact!.id + 1));
     expect(pact).toMatchObject({ leadId: me, since: w.day, until: addMonths(w.day, 60) });
     expect(JSON.stringify(deserialize(serialize(w)))).toBe(JSON.stringify(w));
 

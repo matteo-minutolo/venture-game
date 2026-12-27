@@ -117,9 +117,16 @@ export function playDynasty(line: Line, { seed, years = 120, scale = 1, endowmen
   for (let year = 1, day = 0; year <= years; year++) {
     for (const last = Math.round(year * DAYS_PER_YEAR); day < last; day++) {
       const player = w.persons[head]!;
-      if (player.deathDay === null && age(w, player) >= livesTo(seed, head)) player.deathDay = w.day + 1;
-      if (player.deathDay !== null || ymd(w.day).d === 1) before = snapshot(w);
+      const isLast = age(w, player) >= livesTo(seed, head);
+      // While they are still there: who is dead is of the family no more.
+      if (isLast || ymd(w.day).d === 1) before = snapshot(w);
+      if (isLast) player.deathDay = w.day + 1;
       advanceDay(w);
+      // Nobody to go on as. TO BE TAKEN AWAY as well: with Task 18 the game says by itself that it is over (`Dynasty.ended`).
+      if (w.passing === null && w.persons[head]!.deathDay !== null) {
+        seen.ended = true;
+        return seen;
+      }
       if (w.passing !== null) {
         const { playable, parts } = w.passing;
         before.parts = { left: parts.reduce((sum, { value }) => sum + value, 0), tax: parts.reduce((sum, { tax }) => sum + tax, 0) };

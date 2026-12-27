@@ -10,7 +10,7 @@ import { openMotion } from '../../src/engine/governance';
 import { checkInvariants } from '../../src/engine/invariants';
 import { balance, transfer } from '../../src/engine/ledger';
 import { endCompany } from '../../src/engine/lifecycle';
-import { dealtLately, keepInMind, lostByDeals } from '../../src/engine/ownDeals';
+import { dealtLately, keepInMind, lostByDeals, noteDealt } from '../../src/engine/ownDeals';
 import { stepHoldingsQuarter } from '../../src/engine/partners';
 import { changeAtOnce, newContribution, termsOf } from '../../src/engine/reshape';
 import { bringKin } from '../../src/engine/people';
@@ -234,6 +234,22 @@ describe('nobody gets round it (R240)', () => {
     transferShares(w, b!.id, me(w), spouse, 100);
     expect(applyCommand(w, { c: 'offerBuyPrivate', companyId: b!.id, sellerId: spouse, shares: 10, pricePerShare: price(b!.id), via: h.id })).toEqual({ ok: false, error: 'dealtLately' });
   }, 60_000);
+
+  it('nor by having only relatives in it: they are not asked, but whoever has lost holds it against the player, and who dealt does not', () => {
+    for (const dealer of ['me', 'brother'] as const) {
+      const { w, works: [a] } = scene();
+      const [brother, sister] = [1, 2].map(() => mkPerson(w, { familyId: w.persons[me(w)]!.familyId }).id) as [Id, Id];
+      const h = mkHolding(w, { ceoId: me(w), holders: [[me(w), 600_000], [brother, 200_000], [sister, 200_000]], cash: 100_000_000_000_00 });
+      syncBoard(w, h);
+      noteDealt(w, h.id, a!.id, 'in', dealer === 'me' ? me(w) : brother, 100, Math.round(publicWorth(w, a!) / 10));
+      expect(last(h)).toMatchObject({ withId: me(w), who: dealer === 'me' ? [brother, sister] : [sister] });
+      losesWorth(w, a!.id);
+      stepHoldingsQuarter(w);
+      const holds = (id: Id) => w.bonds[id]?.some(({ to, notes }) => to === me(w) && notes.some(([kind]) => kind === 'ownDeal')) ?? false;
+      expect([holds(brother), holds(sister)]).toEqual([dealer === 'me', true]);
+      expect(checkInvariants(w)).toEqual([]);
+    }
+  });
 
   it('new shares that a holding buys of a company of theirs are kept in mind too, and may go where they like', () => {
     const { w, works: [a], partner, h } = scene();

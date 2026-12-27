@@ -240,9 +240,10 @@ export function setRules(w: World, { rates, parts, rules }: Pick<Passage, 'rates
  * That founder, and then two more heads of thirty years each, all to one child each time, against the same hands that never die: what the family has once all is sold and every tax paid, five years after the third
  * death, and whether the last of them still decides. Whoever is played does what the page advises.
  */
-export function liveGenerations({ rates, parts, rules, dies, ...setup }: Omit<Passage, 'will' | 'heir' | 'years'> & { dies: boolean }): { net: Cents; start: Cents; commands: boolean; there: boolean; taxPaid: Cents; asked: number[]; bankrupt: boolean } {
+export function liveGenerations({ rates, parts, rules, dies, stepsDown, ...setup }: Omit<Passage, 'will' | 'heir' | 'years'> & { dies: boolean; stepsDown?: boolean }): { net: Cents; start: Cents; commands: boolean; there: boolean; taxPaid: Cents; asked: number[]; bankrupt: boolean; company: Cents; own: Cents; leads: boolean; cash: Cents } {
   const { w, me, companyId, children } = founderOf(setup);
   setRules(w, { rates, parts, rules });
+  if (stepsDown) appointCeo(w, w.companies[companyId]!, null, 'resigned');
   const start = netOfFamily(w), act = advised(companyId), asked: number[] = [];
   if (dies) writeWill(w, 'all', children);
   promiseYears(w);
@@ -264,7 +265,7 @@ export function liveGenerations({ rates, parts, rules, dies, ...setup }: Omit<Pa
       if (w.day % 30 === 0) act(w);
     }
   }
-  return { net: netOfFamily(w), start, commands: commands(w, companyId, w.playerId!), there: w.companies[companyId] !== undefined, taxPaid: w.player!.taxPaidTotal, asked, bankrupt: w.player!.gameOver };
+  return { net: netOfFamily(w), start, commands: commands(w, companyId, w.playerId!), there: w.companies[companyId] !== undefined, taxPaid: w.player!.taxPaidTotal, asked, bankrupt: w.player!.gameOver, company: w.companies[companyId] === undefined ? 0 : marketValue(w, w.companies[companyId]!), own: w.companies[companyId]?.shares[w.playerId!] ?? 0, leads: w.companies[companyId]?.ceoId === w.playerId, cash: balance(w, w.playerId!) };
 }
 
 /** Lives through the death of that founder and the years after. */

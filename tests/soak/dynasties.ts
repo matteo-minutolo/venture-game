@@ -21,6 +21,7 @@ import { besides, home } from './family';
 import type { Count, HomeRule } from './family';
 import { game, now } from './games';
 import { careful, DAYS_PER_YEAR, soakSeeds, STRATEGIES } from './players';
+import type { GameOptions } from './players';
 
 const done = (w: World, cmd: Command): boolean => applyCommand(w, cmd).ok;
 
@@ -87,7 +88,7 @@ export interface Line {
   chooses?: (w: World, playable: readonly Id[]) => Id;
 }
 
-export interface DynastyOptions { years?: number; scale?: number; endowment?: Cents; age?: number; arrange?: (w: World, me: Id) => void; look?: (w: World, year: number) => void }
+export interface DynastyOptions extends Partial<Pick<GameOptions, 'start' | 'who' | 'adjust'>> { years?: number; scale?: number; endowment?: Cents; age?: number; arrange?: (w: World, me: Id) => void; look?: (w: World, year: number) => void }
 
 /** As old as somebody can be who still is all that they were. */
 const STAYS = 60;
@@ -99,10 +100,11 @@ function staysAlive(w: World, id: Id): void {
 }
 
 /** Plays a dynasty in one world, for so many years or until nobody is left. */
-export function playDynasty(line: Line, { seed, years = 120, scale = 1, endowment = 0, age: begins = 30, arrange, look }: DynastyOptions & { seed: number }): DynastyGame {
+export function playDynasty(line: Line, { seed, years = 120, scale = 1, endowment = 0, age: begins = 30, start: from = 'medium', who, adjust, arrange, look }: DynastyOptions & { seed: number }): DynastyGame {
   const w = createWorld(loadDataPack(rawFittizioIt), { seed, scale }), did: Record<string, number> = {};
   const count: Count = (what, times = 1) => { did[what] = (did[what] ?? 0) + times; };
-  const first = addPlayer(w, { firstName: 'Paola', lastName: 'Attenti', sex: 'f', age: begins, start: 'medium' });
+  adjust?.(w);
+  const first = addPlayer(w, { firstName: 'Paola', lastName: 'Attenti', sex: 'f', age: begins, start: from, ...who });
   if (endowment > 0) transfer(w, WORLD, first, endowment, 'seed');
   arrange?.(w, first);
   const start = headerView(w, first).cash;

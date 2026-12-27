@@ -6,18 +6,20 @@
 import {
   applyCommand, companiesView, companyView, dealsView, decisionsView, familyView, headerView, houseView, housesView, pactView, companiesOf, richestPersons, rolesOf, stake, spouseOf, trueValuePerShare,
 } from '../../src/engine';
-import type { Cents, Command, HouseRow, Id, World } from '../../src/engine';
+import type { Cents, Command, FamilyKind, HouseRow, Id, World } from '../../src/engine';
 import { decidedBy } from '../../src/engine/blocs';
-import { playedHouse } from '../../src/engine/houses';
+import { isGreat, playedHouse } from '../../src/engine/houses';
 import { tiesWith } from '../../src/engine/houseTies';
 import { kinOf } from '../../src/engine/kin';
 import { houseRefOf } from '../../src/engine/views/houses';
 import { prestigeOf } from '../../src/engine/prestige';
 import { middle, spare } from './board';
 import type { Rule, Week } from './board';
+import { PLAIN, playedBy } from './characters';
+import { dynast, playDynasty } from './dynasties';
 import { netOf } from './estates';
 import { home } from './family';
-import type { HomeRules } from './family';
+import type { HomeRule, HomeRules } from './family';
 import { game, now } from './games';
 import { careful, DAYS_PER_YEAR, playGame, STRATEGIES } from './players';
 import type { GameOptions } from './players';
@@ -352,6 +354,35 @@ export const takeoverHeirs: HouseRule = with_(invests, (tell) => () => {
     buysFrom(w, me, [...mourning.values()].filter(({ since }) => week - since <= SHORT_WEEKS).flatMap(({ heirs }) => heirs).filter((id) => isThere(w, id) && id !== me), { from: 0.6, rise: 0.05, upTo: 1 }, tries, tell);
   };
 });
+
+// ---- To become one of them
+
+export interface Beginning { family: FamilyKind; start: NonNullable<GameOptions['start']> }
+export const BEGINNINGS = { 'from nothing': { family: 'unknown', start: 'modest' }, 'of a family of business': { family: 'business', start: 'medium' }, 'the richest there is': { family: 'famous', start: 'large' } } as const satisfies Record<string, Beginning>;
+/** After how many years the family of who is played is a great one for the first time, whoever they go on as; null if it is not in so many; and how many of these it is one. */
+export interface Rise { seed: number; after: number | null; years: number; heads: number }
+export function riseOf(life: HomeRule, { family, start }: Beginning, { seed, years }: { seed: number; years: number }): Rise {
+  const seen: Rise = { seed, after: null, years: 0, heads: 1 };
+  let began: number | null = null;
+  playDynasty({ ...dynast, life: withLife(life) }, {
+    seed, years, start, ...playedBy({ ...PLAIN, family }), arrange: (w) => { began = w.day; },
+    look: (w) => {
+      const house = w.houses[w.dynasty!.familyId];
+      seen.heads = w.dynasty!.heads.length;
+      if (house?.great === undefined) return;
+      seen.after ??= (house.great.since - began!) / DAYS_PER_YEAR;
+      if (isGreat(w, w.dynasty!.familyId)) seen.years += 1;
+    },
+  });
+  return seen;
+}
+/** With a family of their own besides, for somebody has to come after. */
+const withLife = (life: HomeRule): HomeRule => (count) => (seed, cash) => { const all = [life(count)(seed, cash), home({ children: 3 })(count)(seed, cash)]; return (w, me, week) => { for (const act of all) act(w, me, week); }; };
+export function rises(name: string, life: HomeRule, from: Beginning, seeds: readonly number[], years: number): Rise[] {
+  const all = seeds.flatMap((seed) => game(`${now.file()} > how long until a great family, ${name}, ${from.family}, ${from.start}, ${years} years, seed ${seed}`, () => riseOf(life, from, { seed, years })) ?? []);
+  if (all.length > 0) console.log(`${name}: a great family after ${all.map(({ after }) => after?.toFixed(1) ?? '-').join(' ')} years; for how many of ${years} it was one: ${all.map((one) => one.years).join(' ')}; heads ${all.map(({ heads }) => heads).join(' ')}`);
+  return all;
+}
 
 /** As great a name as there is, from the first day. */
 export const withAName = (w: World): void => { w.houses[playedHouse(w)!]!.prestige = 1; };

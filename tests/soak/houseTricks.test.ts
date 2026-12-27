@@ -5,15 +5,16 @@
  * THE LIMITS WERE WRITTEN BEFORE ANY OF THESE WAS PLAYED (Task 28 of 4D). Those that are not of the plan are said to be so.
  */
 import { describe, expect, it } from 'vitest';
-import { besides, home } from './family';
+import { alone, besides, home } from './family';
+import type { HomeRule } from './family';
 import { dynast, dynastyRatio, playDynasties } from './dynasties';
 import { promiseYears } from './estates';
-import { founderInvestor } from './founders';
+import { founder, founderInvestor } from './founders';
 import { headOfThree } from './foundlife';
-import { allianceFarmer, feudMaker, fiveFifths, houseHopper, marriesRich, ordinary, playAll, takeoverHeirs, triedBy, withAName } from './houseTricks';
-import type { HouseGame, HouseOptions, HouseRule } from './houseTricks';
+import { allianceFarmer, BEGINNINGS, feudMaker, fiveFifths, houseHopper, marriesRich, ordinary, playAll, rises, takeoverHeirs, triedBy, withAName } from './houseTricks';
+import type { HouseGame, HouseOptions, HouseRule, Rise } from './houseTricks';
 import { leader } from './characters';
-import { median, soakSeeds, STRATEGIES } from './players';
+import { careful, median, soakSeeds, STRATEGIES } from './players';
 import { ruthless } from './relations';
 
 const LONG = 6_000_000;
@@ -145,6 +146,26 @@ describe('a name', () => {
     console.log(`nameLiver, the name in the middle after 10, 30 and 50 years: ${[10, 30, 50].map((year) => nameAt(games, year).toFixed(2)).join(' ')}`);
     expect(1 + 4 * nameAt(games, 50)).toBeLessThan(1.5);
     for (const year of [20, 50]) expect(against('nameLiver', games, rest, 'line', year).middle).toBeLessThanOrEqual(1.1);
+  }, LONG);
+});
+
+/** Asked for by the coordinator while the others were being tried, and written before any of these was played: a good player from nothing in 15 to 35 years, and never in under five; a careful one within two generations. */
+describe('to become a great family', () => {
+  const YEARS = 60, SOONEST = 5;
+  const lives: Record<string, HomeRule> = { careful: alone(() => careful()), 'founds and leads': alone(founder({ capital: 'least' })(QUIET)), 'founds and invests': alone(founderInvestor(QUIET)) };
+  it.each(Object.keys(lives))('who %s', (name) => {
+    const all = Object.entries(BEGINNINGS).map(([from, beginning]) => ({ from, rises: rises(`${name}, ${from}`, lives[name]!, beginning, soakSeeds(WORLDS), YEARS) }));
+    if (all[0]!.rises.length === 0) return;
+    const yearsOf = (some: readonly Rise[]): number => median(some.map(({ after }) => after ?? Infinity));
+    console.log(`${name}, in the middle of the worlds: ${all.map((one) => `${one.from} ${yearsOf(one.rises).toFixed(1)}`).join(', ')}`);
+    const poor = all[0]!.rises;
+    for (const { after } of poor) if (after !== null) expect(after).toBeGreaterThanOrEqual(SOONEST);
+    if (name === 'careful') expect(yearsOf(poor)).toBeLessThanOrEqual(YEARS);
+    // Good at it is whoever founds: either of the two ways will do, and each is told.
+    else {
+      expect(yearsOf(poor)).toBeGreaterThanOrEqual(15);
+      expect(yearsOf(poor)).toBeLessThanOrEqual(35);
+    }
   }, LONG);
 });
 

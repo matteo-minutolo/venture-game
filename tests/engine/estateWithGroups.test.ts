@@ -162,14 +162,14 @@ describe('what goes on with whoever is played next', () => {
   });
 
   it('not what who was played had lived with others, which is of their story; nor what the children of the heir had done before', () => {
-    const { w, me, son, daughter, spouse } = scene();
+    const { w, son, daughter } = scene();
     for (let day = 0; day < 20; day++) advanceDay(w);
     w.player!.moments = {};
     keepDay(w, daughter, 'school', { detail: 'first state' });
     keepDay(w, son, 'firstJob', { detail: 'ceo', otherId: null });
     for (let i = 0; i < 12; i++) keepDay(w, daughter, 'studies', { detail: 'degree finance', day: w.day - i });
     // The heir has a grown child, who has gone to live by themself long ago and has a post.
-    const grown = w.persons[spouse]!, before = structuredClone(w.player!.moments!);
+    const grown = mkPerson(w, { birthDay: w.day - 40 * 366 }), before = structuredClone(w.player!.moments!);
     die(w);
     w.passing!.playable = [son];
     goOnAs(w, son);
@@ -183,7 +183,10 @@ describe('what goes on with whoever is played next', () => {
     expect(w.dynasty!.heads[1]).not.toHaveProperty('moments');
     for (let day = 0; day < 40; day++) advanceDay(w);
     expect(w.player!.moments ?? {}).not.toHaveProperty(String(grown.id));
-    void me;
+    // Of one who leaves home from now on the day is written.
+    grown.birthDay = addMonths(w.day, -12 * 28);
+    for (let day = 0; day < 40; day++) advanceDay(w);
+    expect(w.player!.moments![grown.id]!.map(([, kind]) => kind)).toEqual(['ownHome']);
     sound(w);
   });
 

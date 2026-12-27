@@ -9,6 +9,12 @@ export const HOLDING_FROM = 900_000_000, HOLDING_TO = 950_000_000;
 
 export const isHoldingId = (id: Id): boolean => id >= HOLDING_FROM && id < HOLDING_TO;
 
+/**
+ * Whether the id is of a range of its own, of holdings or of families (kinIds.ts), far above those of the world: one such key in a table and browsers keep all of it as a dictionary, slower to read for everybody.
+ * So the cash of these is in a table apart (`World.holdingCash`).
+ */
+export const isFarId = (id: Id): boolean => id >= HOLDING_FROM;
+
 /** The next id for one. */
 export function newHoldingId(w: World): Id {
   return w.nextHoldingId++;

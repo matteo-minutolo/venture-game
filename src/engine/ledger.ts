@@ -8,7 +8,7 @@
  * 90,000 billion): so their balances go round, like a meter, every `ROUND` cents,
  * and the sum is taken the same way. Below `ROUND` nothing differs from before.
  */
-import { isHoldingId } from './holdingIds';
+import { isFarId } from './holdingIds';
 import { PUBLIC, WORLD } from './types';
 import type { Cents, Id, World } from './types';
 
@@ -44,17 +44,17 @@ export function transfer(w: World, from: Id, to: Id, amount: Cents, _reason: Rea
 }
 
 function setBalance(w: World, id: Id, cash: Cents): void {
-  if (isHoldingId(id)) w.holdingCash[id] = cash;
+  if (isFarId(id)) w.holdingCash[id] = cash;
   else w.cash[id] = cash;
 }
 
 export function balance(w: World, id: Id): Cents {
-  return (isHoldingId(id) ? w.holdingCash : w.cash)[id] ?? 0;
+  return (isFarId(id) ? w.holdingCash : w.cash)[id] ?? 0;
 }
 
 /** Of who is no more; they are to have nothing left. */
 export function closeAccount(w: World, id: Id): void {
-  delete (isHoldingId(id) ? w.holdingCash : w.cash)[id];
+  delete (isFarId(id) ? w.holdingCash : w.cash)[id];
 }
 
 /**

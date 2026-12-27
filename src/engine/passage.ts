@@ -169,7 +169,7 @@ export const PASSAGE = {
     ended: line('ends', 'written if there is nobody', 'dynastyStory.endDynasty'),
     grace: line('ends', 'the years, and those who may be found, were of who was old when the game was opened', 'succession.passOn'),
   },
-  Head: { ...each(['personId', 'from', 'why'], 'remembered', 'for the story of the dynasty'), to: line('remembered', 'today', 'succession.passOn') },
+  Head: { ...each(['personId', 'from', 'why'], 'remembered', 'for the story of the dynasty'), to: line('remembered', 'today', 'succession.passOn'), heirs: line('begins', 'of who begins today: the others who had something', 'succession.passOn') },
   Company: {
     ...each(['id', 'name', 'sectorId', 'country', 'currency', 'stage', 'foundedDay', 'employees', 'revenueM', 'costsM', 'debt', 'quality', 'polish', 'nameFactor', 'marketView', 'maturity', 'marketShare', 'course', 'courseSinceDay', 'sharesOutstanding', 'listed', 'price',
       'distressMonths', 'badYears', 'roundsClosed', 'lastFailedRoundDay', 'seekingSaleUntil', 'pendingMotionIds', 'lastRoundId', 'challenge', 'effects', 'history'], 'stays', 'a company does not die with who owns it'),

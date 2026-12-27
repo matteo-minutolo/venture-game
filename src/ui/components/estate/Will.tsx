@@ -12,9 +12,10 @@ import { draftOf, equally, isSame, MORE_THAN_HALF, partsByRule, WHOLE, willOf, w
 import type { Parts, RowKey, WillDraft } from './willDraft';
 import { WillTable } from './WillTable';
 import type { Column } from './WillTable';
-import { moneyText, nameOf, say } from './words';
+import { AskRoads, isShort } from './TaxNeed';
+import { moneyText, nameOf, say, yearOf } from './words';
 
-const t = estatePage.will;
+const t = estatePage.will, n = estatePage.need;
 /** As many as fit side by side; a seventh is asked for. */
 const MOST_COLUMNS = 6;
 
@@ -36,22 +37,30 @@ function Picker({ label, people, onPick }: { label: string; people: Column[]; on
 }
 
 /** What is worth stopping for: a holding that nobody would command, companies the same, who would be hurt, who is a child. */
-function Alerts({ view, main, onFix }: { view: EstateView; main: Column | undefined; onFix(companyId: Id): void }) {
+function Alerts({ view, meId, main, onFix }: { view: EstateView; meId: Id; main: Column | undefined; onFix(companyId: Id): void }) {
   const a = t.alerts, had = view.rules.filter(({ now, after }) => now !== null && after === null);
   const hurt = view.relatives.filter(({ person }) => view.slighted.includes(person.id)).map(({ person }) => person.firstName), minors = view.heirs.filter(({ isMinor }) => isMinor);
   const works = had.filter(({ isHolding }) => !isHolding).map(({ company }) => company.name);
   const isWhole = view.rules.find(({ isHolding, inside, after }) => isHolding && inside > 0 && after !== null);
-  const isShort = had.length > 0 && hurt.length > 0;
+  const isFull = had.length > 0 && hurt.length > 0;
+  const poor = view.needs.filter(isShort), mine = poor.find(({ personId }) => personId === main?.person.id), theirs = view.relatives.filter(({ person }) => person.id !== main?.person.id && poor.some(({ personId }) => personId === person.id));
   return (
     <ul className="will-alerts" aria-live="polite" data-testid="will-alerts">
       {had.filter(({ isHolding }) => isHolding).map(({ company, inside }) => (
         <li key={company.id} className="strong">{fill(a.blocked, { company: company.name, n: fmtNumber(inside) })}{main !== undefined && <> <button type="button" className="plain" onClick={() => onFix(company.id)}>{fill(a.fix, { name: main.person.firstName })}</button></>}</li>
       ))}
+      {mine !== undefined && (
+        <li className="strong" data-testid="will-need">
+          {fill(n.will, { name: main!.person.firstName, left: moneyText(mine.left), cash: moneyText(mine.cash), year: yearOf(mine.shortIso!), lose: view.rules.some(({ isMine }) => isMine) ? n.willLose : '' })}
+          <AskRoads need={mine} ways={view.ways} commands={view.rules.some(({ now }) => now?.id === meId)} more={[fill(n.leaveCash, { name: main!.person.firstName })]} />
+        </li>
+      )}
+      {theirs.length > 0 && <li>{fill(n.willMore, { names: fmtNames(theirs.map(({ person }) => person.firstName)) })}</li>}
       {main !== undefined && view.heirs.length > 0 && !view.heirs.some(({ person }) => person.id === main.person.id) && <li className="strong">{say(a.empty, main.person.sex, { name: main.person.firstName })}</li>}
       {works.length > 0 && <li>{fill(a.nobody, { companies: fmtNames(works.slice(0, 3)) })}</li>}
       {hurt.length > 0 && <li>{fill(hurt.length === 1 ? a.slighted : a.slightedMany, { names: fmtNames(hurt) })}</li>}
-      {!isShort && minors.slice(0, 1).map(({ person }) => <li key={person.id} className="quiet">{fill(a.minor, { name: person.firstName })}</li>)}
-      {had.length === 0 && <li className="quiet">{t.help}</li>}
+      {!isFull && poor.length === 0 && minors.slice(0, 1).map(({ person }) => <li key={person.id} className="quiet">{fill(a.minor, { name: person.firstName })}</li>)}
+      {had.length === 0 && poor.length === 0 && <li className="quiet">{t.help}</li>}
       {had.length === 0 && isWhole !== undefined && <li className="quiet">{fill(a.holding, { company: isWhole.company.name })}</li>}
     </ul>
   );
@@ -96,7 +105,7 @@ export function Will({ meId }: { meId: Id }) {
         {others.length > 0 && <Picker label={t.add} people={others} onPick={(id) => setAdded([...added, id])} />}
       </WillTable>
       <footer className="will-foot">
-        <Alerts view={view} main={main} onFix={(id) => { if (mainId !== null) onRow(id, withPart(draft.rows.get(id) ?? partsByRule(view, id), mainId, MORE_THAN_HALF, columns.find(({ person }) => person.id !== mainId)?.person.id ?? null)); }} />
+        <Alerts view={view} meId={meId} main={main} onFix={(id) => { if (mainId !== null) onRow(id, withPart(draft.rows.get(id) ?? partsByRule(view, id), mainId, MORE_THAN_HALF, columns.find(({ person }) => person.id !== mainId)?.person.id ?? null)); }} />
         <div className="will-sign">
           <p className={refusal !== null || view.block !== null ? 'loss' : 'quiet'} role="status">
             {refusal ?? (view.block !== null ? it.errors[view.block] : isChanged ? t.changed : today.will === null ? `${t.none} ${t.rule}` : fill(t.written, { date: fmtDate(today.will.writtenIso) }))}

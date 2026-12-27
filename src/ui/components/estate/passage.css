@@ -127,7 +127,7 @@
   .passage-on { grid-template-columns: 420px minmax(0, 1fr); }
   .passage-heir .passage-portrait .portrait-page { width: 380px; }
   .passage-heir h1 { font-size: 48px; }
-  .passage-block li, .passage-block.block-yours li { font-size: 17px; }
+  .passage-block li, .passage-block.block-yours li, .tax-need { font-size: 17px; }
 }
 
 /* It comes slowly, one thing after the other; for who has asked for no movement it is all there. */
@@ -139,4 +139,17 @@
   .passage-block.block-waits { animation-delay: 0.45s; }
   .passage-block.block-ended { animation-delay: 0.65s; }
   @keyframes passage-in { from { opacity: 0; } }
+}
+
+.tax-need dl > div { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; padding: 5px 0; }
+.tax-need dt { color: var(--ink-soft); }
+.tax-need dl + p { margin-top: 6px; line-height: 1.5; }
+.passage .tax-roads li { position: relative; padding-left: 18px; }
+.passage .tax-roads li::before { position: absolute; top: 8px; left: 2px; width: 6px; height: 6px; border-radius: 50%; background: var(--brass); content: ''; }
+
+@media (max-height: 800px) {
+  .passage-all > div { gap: 20px; }
+  .passage-on { padding-top: 28px; }
+  .passage-block { padding-top: 10px; }
+  .passage-block li { margin-bottom: 6px; }
 }

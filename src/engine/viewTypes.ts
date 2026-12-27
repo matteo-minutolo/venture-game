@@ -1782,6 +1782,14 @@ export interface RuleAfter {
   isMine: boolean;
 }
 
+/**
+ * What somebody still has to pay of the taxes on what they were left, against what there is to pay it with (`taxNeedOf`, estateTax.ts). `part`: within a year; `parts`: in how many years at most; `cash`: what is
+ * there today; `earnedY`: what the shares they have paid out in the last year, after tax; `shortIso`: the first day on which the cash is not enough, null if it always is. What they live on is not counted.
+ */
+export interface TaxNeedView { left: Cents; part: Cents; parts: number; cash: Cents; earnedY: Cents; shortIso: string | null }
+/** A company or a holding for which somebody decides, and what would come to them if it paid out all it could, after tax. */
+export interface CashWay { company: CompanyRef; most: Cents }
+
 /** What the player leaves, if it were today: with the will there is, or with the one that is being written (query `estate` [will], null for none, nothing for that of today). */
 export interface EstateView {
   total: Cents;
@@ -1808,6 +1816,12 @@ export interface EstateView {
   gifts: { left: number; countYears: number; answerYears: number; made: { to: LifePerson | null; iso: string; company: CompanyRef | null; value: Cents; tax: Cents }[] };
   /** What the player has still to pay of the tax on what others have left them (`payTaxDue` [fromId]). */
   due: { fromId: Id; from: LifePerson | null; left: Cents; parts: number; nextIso: string }[];
+  /** All of that against what they have; null if they owe nothing. */
+  need: TaxNeedView | null;
+  /** The same of each heir who would have a part of it to pay later, as they would be that day. */
+  needs: (TaxNeedView & { personId: Id })[];
+  /** Where the player could have money paid to them today, the most first. */
+  ways: CashWay[];
   pacts: PactView[];
   /** For how long one is made. */
   pactYears: number;
@@ -1843,7 +1857,7 @@ export interface PassingView {
   /** What they led, chaired or answered for until today, the most important first: nobody inherits it. */
   posts: { companyId: Id; companyName: string; kind: RoleKind; area: ExecArea | null }[];
   /** `decides`: the companies and holdings where they would decide by themself from today. `seats`: where the seat of the dead is theirs, with the shares it came with. `due`: what they have still to pay of the tax, once a year. */
-  parts: { person: LifePerson; cash: Cents; shares: (CompanyRef & { shares: number })[]; value: Cents; tax: Cents; decides: CompanyRef[]; seats: CompanyRef[]; due: { left: Cents; parts: number; nextIso: string } | null }[];
+  parts: { person: LifePerson; cash: Cents; shares: (CompanyRef & { shares: number })[]; value: Cents; tax: Cents; decides: CompanyRef[]; seats: CompanyRef[]; due: { left: Cents; parts: number; nextIso: string } | null; need: TaxNeedView | null; ways: CashWay[] }[];
   choices: { person: LifePerson; relation: Relation; age: number; isMinor: boolean }[];
 }
 

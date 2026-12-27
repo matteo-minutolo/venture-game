@@ -122,11 +122,8 @@ const lastHead = (w: World): Head | undefined => w.dynasty?.heads.at(-2);
 const diedOn = (w: World, { personId }: Head): Day | null => (w.persons[personId] ?? w.past[personId])?.deathDay ?? null;
 /** Of the pacts that the player leads, each with its company. */
 const myPacts = (w: World): Pact[] => Object.values(w.pacts).filter(({ leadId }) => leadId === w.playerId);
-/** Whether they had something of what the player has inherited: shares that are theirs since the day on which who was played before them died. */
-function isCoHeir(w: World, id: Id): boolean {
-  const last = lastHead(w), day = last === undefined ? null : diedOn(w, last);
-  return day !== null && w.dynasty!.heads.at(-1)!.why === 'inherited' && (w.holdings[id] ?? []).some((companyId) => w.heldSince[`${id}:${companyId}`] === day);
-}
+/** Whether they had something too, shares or only money, of what who was played before the player left. */
+const isCoHeir = (w: World, id: Id): boolean => w.dynasty?.heads.at(-1)?.heirs?.includes(id) ?? false;
 /** Whether they hold it against the player that they have had so much less. */
 const isSlighted = (w: World, id: Id): boolean => w.bonds[id]?.some(({ to, notes }) => to === w.playerId && notes.some(([kind]) => kind === 'slighted')) ?? false;
 

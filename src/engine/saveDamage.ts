@@ -502,10 +502,11 @@ function familyDamage(w: World, problems: string[]): void {
     if (!Number.isSafeInteger(nextKinId) || (nextKinId as number) < KIN_FROM || (nextKinId as number) > KIN_TO) problems.push('dynasty.nextKinId: not an id of the family');
     if (!Array.isArray(heads) || heads.length === 0) problems.push('dynasty.heads: not a list of somebody');
     else heads.forEach((head: unknown, i) => {
-      const { personId, from, to, why } = isRecord(head) ? head : {};
+      const { personId, from, to, why, heirs } = isRecord(head) ? head : {};
       if (!Number.isSafeInteger(personId)) problems.push(`dynasty.heads.${i}.personId: not a person`);
       if (!isPastDay(from, w.day) || (to !== null && (!isPastDay(to, w.day) || (to as number) < (from as number)))) problems.push(`dynasty.heads.${i}: not days up to today`);
       if (!(HEAD_WHYS as readonly unknown[]).includes(why)) problems.push(`dynasty.heads.${i}.why: no such reason`);
+      if (heirs !== undefined && !(Array.isArray(heirs) && heirs.length > 0 && heirs.every(Number.isSafeInteger))) problems.push(`dynasty.heads.${i}.heirs: not a list of people`);
     });
   }
   if (w.player === null) return;

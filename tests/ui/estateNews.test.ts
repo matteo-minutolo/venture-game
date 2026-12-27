@@ -10,9 +10,9 @@ const M = 100_000_00;
 const DATA: Record<EstateNewsKind, EstateNews['data'][]> = {
   willWritten: [{ how: 'first' }, { how: 'changed' }], willMended: [{}],
   giftMade: [{ cash: M }, { companies: 1, tax: M }, { cash: M, companies: 3, tax: 0 }], giftAnswers: [{ cash: M }],
-  headDied: [{ age: 87 }], headRetired: [{ age: 66 }], inherited: [{ cash: M, companies: 2 }, { companies: 1 }, {}], slighted: [{}], reconciled: [{}],
+  headDied: [{ age: 87 }, { age: 87, last: 1 }], headRetired: [{ age: 66 }], inherited: [{ cash: M, companies: 2 }, { companies: 1 }, { companies: 12, debt: 5 * M }, {}], slighted: [{}], reconciled: [{}],
   seatsPassed: [{ n: 1 }, { n: 3 }], leaderless: [{}], affairsClosed: [{}, { sum: M }], promiseCut: [{}], contactsPassed: [{ n: 1 }, { n: 12 }],
-  estateTax: [{ tax: M }, { tax: 5 * M, n: 5, part: M }], taxPart: [{ part: M, left: 2 * M }], taxOver: [{}], taxSale: [{ sum: M }],
+  estateTax: [{ tax: M }, { tax: 5 * M, n: 5, part: M }], taxPart: [{ part: M, left: 2 * M }], taxOver: [{}], taxWaits: [{ left: 2 * M }], taxSale: [{ sum: M }], estateSold: [{ companies: 1 }, { companies: 4 }],
   pactMade: [{}], pactRenewed: [{ n: 5 }], pactLeft: ['chose', 'esteem', 'sold', 'parted', 'died'].map((why) => ({ why })), pactLed: [{}], pactOver: [{}],
   yearsAhead: [{ date: '3 marzo 2160' }], descendantsCame: [{ n: 1, names: 'Ada Conti' }, { n: 3, names: 'Ada, Ugo e Lia Conti' }], dynastyEnded: [{}],
 };
@@ -44,6 +44,9 @@ describe('the news of what one leaves', () => {
     expect(say('headDied', { age: 87 })).toBe('Elena Ferri è morta, a 87 anni. Continui tu.');
     expect(say('headDied', { age: 87 }, HIM)).toBe('Dario Conti è morto, a 87 anni. Continui tu.');
     expect(say('inherited', { cash: M, companies: 2 })).toMatch(/^Elena Ferri ti ha lasciato .*100\.000.* e le quote di 2 aziende\.$/);
+    expect(say('headDied', { age: 87, last: 1 })).toBe('Elena Ferri è morta, a 87 anni.');
+    expect(say('inherited', { companies: 1, debt: M })).toMatch(/^Elena Ferri ti ha lasciato le quote di un’azienda\. Restano da pagare i suoi debiti, .*100\.000.*: di più non devi\.$/);
+    expect(say('estateSold', { companies: 2 })).toBe('Elena Ferri non ha lasciato nessuno che possa ereditare: le quote di 2 aziende vanno in vendita, e le comprano altri.');
     expect(say('inherited', {})).toBe('Elena Ferri aveva più debiti che beni. Non ricevi niente, e non devi niente.');
     expect(say('giftMade', { companies: 1 })).toBe('Hai donato a Elena Ferri le quote di un’azienda.');
     expect(say('pactLed', {}, null)).toBe('Ora guidi tu il patto su Officine Alba.');

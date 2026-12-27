@@ -22,10 +22,11 @@ export const estateNews = {
   willMended: 'Nel testamento di {name} c’era qualcosa che non esiste più. Quella parte si divide come se non ci fosse un testamento.',
   giftMade: { gift: 'Hai donato a {name} {what}.', tax: 'La tassa è di {tax}.' },
   giftAnswers: 'Una donazione di {name} torna indietro: serve a pagare i suoi debiti. Restituisci {what}.',
-  headDied: '{name} è {morto|morta}, a {age} anni. Continui tu.',
+  /** `on`: unless nobody is left to go on as. */
+  headDied: { said: '{name} è {morto|morta}, a {age} anni.', on: 'Continui tu.' },
   headRetired: '{name} si ritira, a {age} anni, e lascia il comando. Continui tu.',
   /** `nothing`: they owed more than they had. */
-  inherited: { some: '{name} ti ha lasciato {what}.', nothing: '{name} aveva più debiti che beni. Non ricevi niente, e non devi niente.' },
+  inherited: { some: '{name} ti ha lasciato {what}.', debt: 'Restano da pagare i suoi debiti, {debt}: di più non devi.', nothing: '{name} aveva più debiti che beni. Non ricevi niente, e non devi niente.' },
   slighted: '{name} ha avuto molto meno di te, e ci è {rimasto|rimasta} molto male.',
   reconciled: 'Fra te e {name} l’eredità non è più un problema.',
   seatsPassed: { one: 'Il posto in consiglio che aveva {name} passa a te: {company}.', many: 'I posti in consiglio che aveva {name} passano a te, in {n} aziende.' },
@@ -36,7 +37,10 @@ export const estateNews = {
   estateTax: { paid: 'La tassa di successione è di {tax}, ed è pagata.', parts: 'La tassa di successione è di {tax}. La paghi in {n} anni: la prima parte è di {part}.' },
   taxPart: 'Hai pagato {part} della tassa di successione. Restano {left}.',
   taxOver: 'La tassa di successione è pagata tutta.',
+  /** Under age. */
+  taxWaits: 'Per la tassa di successione ora non hai abbastanza soldi. Restano {left}: possono aspettare fino ai tuoi 18 anni.',
   taxSale: 'Per pagare la tassa di successione hai venduto quote di {company}, per {sum}.',
+  estateSold: '{name} non ha lasciato nessuno che possa ereditare: {what} vanno in vendita, e le comprano altri.',
   pactMade: 'Tu e {name} avete fatto un patto: su {company} votate insieme.',
   pactRenewed: 'Il patto su {company} continua per altri {n} anni.',
   /** By why. */
@@ -63,7 +67,7 @@ export function estateNewsText({ kind, about, companyName, data }: EstateNews): 
   const what = whatOf(data);
   const known: Record<string, string> = {
     ...(about !== null && { name: `${about.firstName} ${about.lastName}`, family: about.lastName }), ...(companyName !== null && { company: companyName }), ...(what !== null && { what }),
-    ...Object.fromEntries(['tax', 'part', 'left', 'sum'].flatMap((key) => (data[key] === undefined ? [] : [[key, fmtMoney(Number(data[key]))]]))),
+    ...Object.fromEntries(['tax', 'part', 'left', 'sum', 'debt'].flatMap((key) => (data[key] === undefined ? [] : [[key, fmtMoney(Number(data[key]))]]))),
     ...Object.fromEntries(['age', 'n', 'date', 'names'].flatMap((key) => (data[key] === undefined ? [] : [[key, String(data[key])]]))),
   };
   const say = (line: string | undefined): string | null => {
@@ -79,11 +83,17 @@ export function estateNewsText({ kind, about, companyName, data }: EstateNews): 
       const said = say(estateNews.giftMade.gift);
       return said === null || !(Number(data.tax ?? 0) > 0) ? said : `${said} ${say(estateNews.giftMade.tax)!}`;
     }
-    case 'inherited':
-      return say(what === null ? estateNews.inherited.nothing : estateNews.inherited.some);
+    case 'inherited': {
+      const said = say(what === null ? estateNews.inherited.nothing : estateNews.inherited.some);
+      return said === null || !(Number(data.debt ?? 0) > 0) ? said : `${said} ${say(estateNews.inherited.debt)!}`;
+    }
     case 'affairsClosed': {
       const said = say(estateNews.affairsClosed.said);
       return said === null || !(Number(data.sum ?? 0) > 0) ? said : `${said} ${say(estateNews.affairsClosed.back)!}`;
+    }
+    case 'headDied': {
+      const said = say(estateNews.headDied.said);
+      return said === null || data.last !== undefined ? said : `${said} ${estateNews.headDied.on}`;
     }
     case 'seatsPassed':
     case 'contactsPassed':

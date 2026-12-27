@@ -24,7 +24,7 @@ export const estatePlain: Record<EstateNews, { plain: string }> = {
   giftMade: { plain: 'Hai fatto una donazione.' }, giftAnswers: { plain: 'Una donazione torna indietro.' },
   headDied: { plain: 'È finita una vita, e la partita continua.' }, headRetired: { plain: 'Qualcuno si è ritirato, e la partita continua.' },
   inherited: { plain: 'Hai ricevuto un’eredità.' }, slighted: { plain: 'Un erede è scontento di quello che ha avuto.' }, reconciled: { plain: 'Un vecchio malumore per l’eredità è passato.' },
-  seatsPassed: { plain: 'Hai ereditato dei posti in consiglio.' }, leaderless: { plain: '{company} ha perso chi la guidava.' }, affairsClosed: { plain: 'Si chiude quello che era in sospeso.' },
+  seatsPassed: { plain: 'Hai ereditato dei posti in consiglio.' }, leaderless: { plain: '{company} ha cambiato guida.' }, affairsClosed: { plain: 'Si chiude quello che era in sospeso.' },
   promiseCut: { plain: 'Le quote promesse in {company} non bastano più.' }, contactsPassed: { plain: 'Hai ereditato delle conoscenze.' },
   estateTax: { plain: 'C’è la tassa di successione.' }, taxPart: { plain: 'Hai pagato una parte della tassa di successione.' }, taxOver: { plain: 'La tassa di successione è pagata tutta.' },
   taxSale: { plain: 'Hai venduto quote di {company} per la tassa di successione.' },

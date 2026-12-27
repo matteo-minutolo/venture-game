@@ -111,7 +111,7 @@ export function downloadDamaged(copy: RescueCopy, gameName: string): void {
   downloadFile(damagedFile(copy, gameName));
 }
 
-function downloadFile(file: File): void {
+export function downloadFile(file: File): void {
   const url = URL.createObjectURL(file);
   const link = document.createElement('a');
   link.href = url;

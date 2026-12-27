@@ -1,0 +1,383 @@
+/* What one leaves: a table to be read at one glance, faces at the head and who commands at the end of each row. */
+.estate {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  padding: 0 var(--gutter) 14px;
+}
+
+.estate > .segmented {
+  align-self: flex-start;
+  margin-bottom: 12px;
+}
+
+.estate-lead {
+  margin-bottom: 14px;
+  font: 17px/1.5 var(--serif);
+}
+
+.estate-two {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(300px, 2fr);
+  gap: 16px;
+  align-items: start;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.estate-notes li {
+  position: relative;
+  margin: 8px 0;
+  padding-left: 18px;
+}
+
+.estate-notes li::before {
+  position: absolute;
+  top: 8px;
+  left: 2px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--brass);
+  content: '';
+}
+
+.weak { color: var(--weak); }
+.rules-mine { color: var(--brass); }
+
+/* The will */
+.will {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.will-sum {
+  align-self: flex-end;
+  max-width: calc(100% - 350px);
+  margin: -44px 0 13px;
+  line-height: 32px;
+  text-align: right;
+}
+
+.will-sum strong {
+  margin-left: 6px;
+  font: 18px/32px var(--serif);
+}
+
+.will-quick {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+
+.will-quick select,
+.will-quick button {
+  justify-content: center;
+  width: 100%;
+  height: 29px;
+  padding: 0 8px;
+  font-size: 13px;
+  text-align: center;
+}
+
+.will-table {
+  flex: 0 1 auto;
+  min-height: 160px;
+  overflow: auto;
+  background: var(--panel);
+}
+
+.will-table table {
+  width: 100%;
+  min-width: 1000px;
+  border-collapse: separate;
+  table-layout: fixed;
+  border-spacing: 0;
+}
+
+.will-table thead th,
+.will-table tfoot th,
+.will-table tfoot td {
+  position: sticky;
+  z-index: 2;
+  background: var(--panel);
+}
+
+.will-table thead th { top: 0; border-bottom: 1px solid var(--line-strong); }
+.will-table tfoot th,
+.will-table tfoot td { bottom: 0; border-top: 1px solid var(--line-strong); }
+
+.will-table th { font-weight: 400; text-align: left; }
+.will-table thead th { color: var(--ink-soft); font-size: 13px; vertical-align: bottom; }
+.will-table thead .will-what,
+.will-table tbody th,
+.will-table tfoot th { padding: 0 10px 0 14px; }
+.will-table thead .will-what { padding-block: 10px 9px; }
+.will-what > span { display: block; margin-top: 14px; text-align: right; }
+
+.will-table tbody th {
+  border-bottom: 1px solid var(--line);
+}
+
+.will-table tbody th > div {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  height: 31px;
+}
+
+.is-holding th > div { height: 40px !important; }
+.is-holding .will-name { flex-direction: column; gap: 0; }
+
+.will-name {
+  display: flex;
+  flex: 1;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+}
+
+.will-name b {
+  flex: none;
+  max-width: 100%;
+  overflow: hidden;
+  font-weight: 400;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.is-holding .will-name b { font: 16px/1.2 var(--serif); }
+
+.will-name small {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.asset-sign {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  border: 1px solid var(--line-strong);
+  border-radius: 50%;
+}
+
+.sign-cash { background: radial-gradient(circle, var(--brass) 0 5px, transparent 6px); border-color: var(--brass); }
+.sign-rest { border-style: dashed; }
+
+.will-table tbody td {
+  height: 32px;
+  padding: 1px 3px;
+  border-bottom: 1px solid var(--line);
+}
+
+.will-heir {
+  width: 98px;
+  padding: 8px 3px 7px;
+  white-space: nowrap;
+  text-align: center !important;
+}
+
+.will-heir .portrait { margin: 0 auto 5px; }
+.will-heir b { display: block; overflow: hidden; color: var(--ink); font: 16px/1.2 var(--serif); text-overflow: ellipsis; white-space: nowrap; }
+.will-heir small { display: block; font-size: 12px; line-height: 1.3; }
+
+.will-goes-on {
+  height: 20px;
+  margin-top: 3px;
+  padding: 0 7px;
+  background: none;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  white-space: nowrap;
+  color: var(--ink-soft);
+  font-size: 12px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.will-goes-on:hover { border-color: var(--line-strong); color: var(--ink); }
+.will-heir.main .will-goes-on { border-color: var(--brass); color: var(--brass); }
+.will-heir.main .portrait { box-shadow: 0 0 0 2px var(--brass); }
+
+/* How much of the row is theirs is how much of the box is full. */
+.will-table td button[data-cell] {
+  width: 100%;
+  height: 28px;
+  background: linear-gradient(#5f5433, #5f5433) left / 0 100% no-repeat, rgb(255 255 255 / 3%);
+  border: 1px solid transparent;
+  color: var(--ink);
+  font: 14px/1 var(--sans);
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  transition: background-size 0.16s ease-out;
+}
+
+.will-table td.none button[data-cell] { color: var(--line-strong); }
+.will-table td.by-rule button[data-cell] { background-image: linear-gradient(#263f49, #263f49); color: var(--ink-soft); }
+.will-table td button[data-cell]:hover { border-color: var(--line-strong); }
+
+.will-table td.typing input {
+  width: 100%;
+  height: 28px;
+  padding: 0 8px;
+  text-align: center;
+}
+
+.will-table td.will-ruler {
+  position: relative;
+  padding: 0 24px 0 12px;
+  line-height: 1.2;
+}
+
+.will-table th.will-ruler { width: 168px; padding: 0 12px 8px; }
+.will-ruler .rules { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.will-ruler small { margin-left: 7px; font-size: 12px; }
+
+.undo-row {
+  position: absolute;
+  top: 5px;
+  right: 4px;
+  width: 22px;
+  height: 22px;
+  background: none;
+  border: 0;
+  color: var(--line-strong);
+  font-size: 16px;
+  cursor: pointer;
+}
+
+.undo-row:hover { color: var(--ink); }
+
+.will-table tfoot th { padding-block: 10px; color: var(--ink-soft); font-size: 13px; vertical-align: top; }
+.will-table tfoot td { padding: 8px 4px; text-align: center; vertical-align: top; }
+.will-table tfoot strong { display: block; font: 17px/1.2 var(--serif); }
+.will-table tfoot small { display: block; font-size: 12px; white-space: nowrap; }
+
+.takes { display: block; margin-top: 3px; font-size: 12px; line-height: 1.25; }
+.takes-well { color: var(--good); }
+.takes-less { color: var(--ink-soft); }
+.takes-badly { color: var(--bad); }
+
+.stale tfoot,
+.stale .will-ruler { opacity: 0.55; transition: opacity 0.15s 0.12s; }
+
+.will-foot {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 28px;
+  margin-top: 12px;
+}
+
+.will-alerts { flex: 1; min-width: 0; }
+.will-alerts li { margin-bottom: 4px; line-height: 1.4; padding-left: 12px; border-left: 2px solid var(--line-strong); }
+.will-alerts li.strong { border-color: var(--weak); color: var(--weak); }
+.will-alerts li.strong button { color: var(--brass); }
+
+.will-sign { flex: none; max-width: 420px; text-align: right; }
+.will-sign > div { display: flex; align-items: center; justify-content: flex-end; gap: 16px; margin-top: 8px; }
+.will-sign .primary { min-width: 200px; }
+.will-help { margin-top: 8px; font-size: 13px; }
+
+/* A person among some */
+.pick-person {
+  margin: 0 0 14px;
+  padding: 0;
+  border: 0;
+}
+
+.pick-person legend { margin-bottom: 7px; padding: 0; color: var(--ink-soft); }
+.pick-person > div { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px; }
+.pick-person.many > div { grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); }
+
+.pick-person label {
+  display: flex;
+  position: relative;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+  padding: 5px;
+  background: var(--raised);
+  border: 1px solid transparent;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.pick-person label.chosen { border-color: var(--brass); }
+.pick-person label.out { opacity: 0.7; cursor: default; }
+.pick-person label:focus-within { outline: 2px solid var(--brass); outline-offset: 2px; }
+.pick-person input { position: absolute; opacity: 0; }
+.pick-person b { display: block; font: 16px/1.2 var(--serif); }
+.pick-person small { display: block; max-width: 190px; font-size: 12px; }
+
+.gifts-made li {
+  display: grid;
+  grid-template-columns: 92px minmax(0, 1fr) auto;
+  gap: 2px 12px;
+  padding: 9px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.gifts-made li > span:nth-child(3) { grid-column: 2; color: var(--ink-soft); }
+.gifts-made li > span:nth-child(4) { grid-column: 3; grid-row: 1 / span 2; align-self: center; text-align: right; }
+.gifts-made small { display: block; }
+
+.pact-sum { margin: 4px 0 16px; }
+
+.pact-bar {
+  display: flex;
+  position: relative;
+  height: 18px;
+  margin-bottom: 8px;
+  overflow: hidden;
+  background: var(--ground);
+}
+
+.pact-bar i { background: var(--brass); border-right: 2px solid var(--panel); }
+.pact-bar i + i { background: #8f7c4e; }
+.pact-bar span { position: absolute; top: 0; bottom: 0; left: 50%; border-left: 2px solid var(--ink); }
+
+.pacts-now > li {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.pacts-now > li > div { flex: 1; min-width: 0; }
+.pact-faces { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 6px; }
+.pact-faces li { display: flex; align-items: center; gap: 6px; }
+
+.retire-to {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 24px;
+  margin-top: 6px;
+}
+
+.retire-to h3 { font: 26px/1.2 var(--serif); }
+.retire-to .control { margin-top: 14px; }
+.arrivals li { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+.arrivals input { flex: 1; min-width: 0; }
+
+.estate-two .panel + .panel { margin-top: 0; }
+.estate-two > div { display: grid; gap: 16px; }
+.arrivals ~ .plain { display: block; }
+.arrivals ~ p { margin: 12px 0; }
+.estate-two .action-form .primary { position: static; }
+
+@media (min-width: 1700px) {
+  .will-heir { width: 132px; }
+  .will-table th.will-ruler { width: 230px; }
+}
+
+.estate-due { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 12px; padding: 8px 8px 8px 14px; background: var(--panel); border-left: 2px solid var(--brass); }
+
+.estate .majority-lost { margin: 8px 0 12px; }

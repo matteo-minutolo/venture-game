@@ -1,4 +1,4 @@
-/** The page of the family of the player: the home, and the tree. */
+/** The page of the family of the player: the home, the tree, what they leave and to whom, and the story of who has been played. */
 import { useState } from 'react';
 import type { Id } from '../../../engine/types';
 import type { CharacterView, FamilyView } from '../../../engine/viewTypes';
@@ -8,11 +8,14 @@ import { personCard } from '../../../i18n/person';
 import { useSimQuery } from '../../useSimQuery';
 import { Link } from '../Link';
 import { Segmented } from '../Segmented';
+import { Estate } from '../estate/Estate';
+import { StoryPage } from '../estate/StoryPage';
 import { Home } from './Home';
 import { Tree } from './Tree';
 import './family.css';
 
-type Tab = 'home' | 'tree';
+type Tab = 'home' | 'tree' | 'estate' | 'story';
+const TABS = (['home', 'tree', 'estate', 'story'] as const).map((value) => ({ value, label: t.tabs[value] }));
 
 /** `treeOf`: whose tree was asked for, from their card. */
 export function Family({ treeOf }: { treeOf?: Id | undefined }) {
@@ -24,7 +27,7 @@ export function Family({ treeOf }: { treeOf?: Id | undefined }) {
     <section className="screen family-screen">
       <header className="screen-head">
         <h1>{family === null ? t.title : fill(t.of, { name: family.name })}</h1>
-        {family !== null && <Segmented<Tab> label={t.tabs.label} value={tab} onChange={setTab} options={[{ value: 'home', label: t.tabs.home }, { value: 'tree', label: t.tabs.tree }]} />}
+        {family !== null && <Segmented<Tab> label={t.tabs.label} value={tab} onChange={setTab} options={TABS} />}
       </header>
       {/* In a game begun before characters: until the player has one there is no family of theirs. */}
       {me != null && me.choose !== null && (
@@ -33,7 +36,7 @@ export function Family({ treeOf }: { treeOf?: Id | undefined }) {
           <Link to="character" className="control">{personCard.choose.toCharacter}</Link>
         </div>
       )}
-      {family !== null && me != null && (tab === 'home' ? <Home family={family} me={me} /> : <Tree meId={me.id} start={treeOf} />)}
+      {family !== null && me != null && (tab === 'home' ? <Home family={family} me={me} /> : tab === 'tree' ? <Tree meId={me.id} start={treeOf} /> : tab === 'estate' ? <Estate meId={me.id} /> : <StoryPage />)}
       {failed && answer === null && <p className="empty">{it.common.failed}</p>}
     </section>
   );

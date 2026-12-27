@@ -9,7 +9,7 @@ import { beginWedding, endWedding, tellFamily } from '../../src/engine/household
 import { checkInvariants } from '../../src/engine/invariants';
 import { kinOf } from '../../src/engine/kin';
 import { balance, transfer } from '../../src/engine/ledger';
-import { isOfGroup } from '../../src/engine/lifeCatalogue';
+import { isOfEstate, isOfGroup } from '../../src/engine/lifeCatalogue';
 import type { LifeCardDef } from '../../src/engine/lifeCatalogue';
 import { isStillTrue, subjectsOf } from '../../src/engine/lifeFits';
 import { bringKin } from '../../src/engine/people';
@@ -26,7 +26,7 @@ import { withPlayer } from './helpers';
 vi.mock('../../src/engine/children', { spy: true });
 
 const { lifeEvents } = loadDataPack(rawFittizioIt);
-const cards = lifeEvents.filter((def) => def.theme === 'family' && !isOfGroup(def));
+const cards = lifeEvents.filter((def) => def.theme === 'family' && !isOfGroup(def) && !isOfEstate(def));
 const cardOf = (id: string) => cards.find((def) => def.id === id)!;
 
 /** Somebody of forty-eight who leads a company, married, with two small children, one at school far away, one who is grown and works there with who they have married, and a grandchild. */
@@ -287,6 +287,9 @@ it('each card can come to somebody', () => {
     w.roles[grown] = [{ personId: grown, companyId: c.id, kind: 'cLevel', area: 'finance', sinceDay: w.day }];
     expect(whom(w, 'parenteInRiunione')).toEqual([grown]);
     look(w);
+    setExtra(w.persons[me]!, 'ills', [{ id: 'serious', since: w.day - 20, until: w.day + 400, care: 1, chosen: true }]);
+    look(w);
+    setExtra(w.persons[me]!, 'ills', undefined);
     delete w.roles[grown];
     endWedding(w, grown, 'parted');
     look(w);

@@ -5,6 +5,8 @@
 import character from './creation.json';
 import { relationsAndFamilies } from './families';
 import founder from './founder.json';
+import estateEvents from './estateEvents.json';
+import estateEventTexts from './estateEventTexts.json';
 import familyEvents from './familyEvents.json';
 import familyEventTexts from './familyEventTexts.json';
 import holding from './holding.json';
@@ -34,7 +36,7 @@ export const rawFittizioItSetbackTexts: unknown = setbackTexts;
 export const rawFittizioItTraitTexts: unknown = traitTexts;
 
 /** What the life events say: `loadLifeCardTexts` (engine) checks them. */
-export const rawFittizioItLifeEventTexts: unknown = { ...lifeEventTexts, ...familyEventTexts, ...holdingEventTexts };
+export const rawFittizioItLifeEventTexts: unknown = { ...lifeEventTexts, ...familyEventTexts, ...holdingEventTexts, ...estateEventTexts };
 
 export const rawFittizioIt = {
   id: 'fittizio-it',
@@ -47,5 +49,5 @@ export const rawFittizioIt = {
   setbacks,
   traits: traits.catalogue,
   // Those of a family after the others, and those of a group after them: which of them comes is drawn by its place.
-  lifeEvents: [...lifeEvents, ...familyEvents, ...holdingEvents],
+  lifeEvents: [...lifeEvents, ...familyEvents, ...holdingEvents, ...estateEvents],
 };

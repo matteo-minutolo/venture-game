@@ -12,7 +12,7 @@ export interface HouseParams {
   rise: { richest: number; stars: number };
   /** After how many years with nothing to hold it up one is a family as any other. */
   fall: { years: number };
-  /** Living members who are kept, at most: beyond, those furthest from the head leave the scene, unless they have shares or a post. And for how many years the dead of theirs are remembered for that alone. */
+  /** How many living members a family has, more or less: with as many it has no more children while its line is not short, and beyond the furthest branches from the head leave the scene, unless somebody of them has shares or a post, or a parent who stays. And for how many years the dead of theirs are remembered for that alone. */
   members: number;
   rememberedYears: number;
   ways: {

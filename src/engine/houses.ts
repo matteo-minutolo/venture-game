@@ -163,8 +163,16 @@ export function stepHousesMonth(w: World): void {
   raise(w, rich, () => w.day, true);
 }
 
+/** Somebody, all who come from them, and who each of these is married to; alive. */
+function branchOf(w: World, id: Id): Id[] {
+  const all = new Set([id]);
+  // Whoever is added while it is gone through is gone through too.
+  for (const one of all) for (const other of [spouseOf(w, one), ...kinOf(w, one).children]) if (other !== null && w.persons[other]?.deathDay === null) all.add(other);
+  return [...all];
+}
+
 /**
- * Each 1 January, as the world lets go of whom nobody asks about: beyond so many living (`HouseParams.members`) those furthest from the head leave the scene, unless they have a part in something; and who has died
+ * Each 1 January, as the world lets go of whom nobody asks about: beyond so many living (`HouseParams.members`) the branches furthest from the head leave the scene, whole, unless one of them has a part in something or a parent who stays; and who has died
  * of one, long ago, and is remembered for that alone, is so no more (`Past.why`), unless somebody alive comes from them.
  */
 export function forgetOldHouses(w: World, named: ReadonlySet<Id> = new Set()): void {
@@ -176,16 +184,13 @@ export function forgetOldHouses(w: World, named: ReadonlySet<Id> = new Set()): v
     if (members.length <= most) continue;
     const steps = stepsFrom(w, headId, Infinity), isThere = new Set(members);
     let left = members.length;
-    for (const id of members.filter((one) => one !== headId).sort((a, b) => (steps.get(b) ?? Infinity) - (steps.get(a) ?? Infinity) || w.persons[a]!.birthDay - w.persons[b]!.birthDay || a - b)) {
+    for (const id of members.sort((a, b) => (steps.get(b) ?? Infinity) - (steps.get(a) ?? Infinity) || w.persons[a]!.birthDay - w.persons[b]!.birthDay || a - b)) {
       if (left <= most) break;
-      if (!isThere.has(id)) continue;
-      if (isMinor(w, id)) continue;
-      // A household goes together, with the children who are not of age; whoever has grown children stays with them.
-      const spouse = spouseOf(w, id), both = spouse === null ? [id] : [id, spouse];
-      // Nor does who has married into another great family: they are kept for that.
-      if (spouse !== null && !isThere.has(spouse)) continue;
-      const children = [...new Set(both.flatMap((one) => kinOf(w, one).children))].filter((child) => w.persons[child]?.deathDay === null), home = [...both, ...children];
-      if (home.includes(headId) || !children.every((child) => isMinor(w, child)) || !home.every((one) => mayLeave(w, one, named))) continue;
+      const home = isThere.has(id) ? branchOf(w, id) : [];
+      // Whoever is married into another great family is kept for that, and all of their branch.
+      if (home.length === 0 || home.includes(headId) || !home.every((one) => isThere.has(one) && mayLeave(w, one, named))) continue;
+      // Nobody loses a child of theirs from their life: a branch goes once those it comes from are no more.
+      if (home.some((one) => kinOf(w, one).parents.some((parent) => w.persons[parent]?.deathDay === null && !home.includes(parent)))) continue;
       for (const one of home) {
         leaveScene(w, one);
         isThere.delete(one);

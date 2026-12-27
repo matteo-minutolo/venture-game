@@ -8,7 +8,7 @@ import { addMonths, yearsBetween, ymd } from './calendar';
 import { bearChild, formBefore } from './children';
 import { tellHouse } from './greatHouses';
 import { beginWedding, endWedding } from './household';
-import { isHouse } from './houses';
+import { isHouse, membersOf } from './houses';
 import { makeTie, tieBetween } from './houseTies';
 import { isCloseKin, isInHand, isMinor, kinOf, spouseOf } from './kin';
 import { HOUSE_DRAW } from './kinIds';
@@ -94,6 +94,8 @@ function lineOf(w: World, one: Id, other: Id): [Id, Id] {
 /** Another child of those two this year, by the age of the mother and by how many they have. */
 function bear(w: World, id: Id, spouse: Id, ending: number): void {
   const { childY, most, few } = w.pack.params.dynasty.relatives;
+  // Nobody can be let go while a parent of theirs is there (`forgetOldHouses`): a family with as many as are kept has more only if its line needs them.
+  if (ending === 0 && membersOf(w, w.persons[id]!.familyId).length >= w.pack.params.houses.members) return;
   const women = [id, spouse].filter((one) => w.persons[one]!.sex === 'f');
   if (women.length !== 1 || kinOf(w, id).children.length >= most + Math.round(few.more * ending)) return;
   // Married for as long as it takes.

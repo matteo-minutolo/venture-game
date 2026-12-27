@@ -10,7 +10,7 @@ import { note } from '../../src/engine/bonds';
 import { setExtra } from '../../src/engine/columns';
 import { applyCommand } from '../../src/engine/commands';
 import { DataPackError, loadDataPack } from '../../src/engine/datapack';
-import { ESTATE_NEEDS, ESTATE_WHO, hasCompany, isOfEstate, lifeProblems, loadLifeCards, loadLifeCardTexts } from '../../src/engine/lifeCatalogue';
+import { ESTATE_NEEDS, ESTATE_WHO, hasCompany, isOfEstate, isOfHouses, lifeProblems, loadLifeCards, loadLifeCardTexts } from '../../src/engine/lifeCatalogue';
 import type { LifeCardDef, LifeCardTexts, LifeEffect } from '../../src/engine/lifeCatalogue';
 import { deserialize, serialize } from '../../src/engine/save';
 import { subjectsOf } from '../../src/engine/lifeFits';
@@ -41,8 +41,10 @@ describe('the cards of what one leaves', () => {
   });
 
   it('come after all the others, and most of them to nobody who has nothing of the sort', () => {
-    expect(lifeEvents.slice(-12)).toEqual(cards);
-    expect(lifeEvents.slice(0, -12).filter(isOfEstate)).toEqual([]);
+    // But for those of the great families, which came later.
+    const all = lifeEvents.filter((one) => !isOfHouses(one));
+    expect(all.slice(-12)).toEqual(cards);
+    expect(all.slice(0, -12).filter(isOfEstate)).toEqual([]);
     // These ask for nothing that was not there already; and who is married, and grown, may well have written no will.
     expect(cards.filter((one) => !isOfEstate(one)).map(({ id }) => id)).toEqual(['orologioDaRegalare', 'riunioneSenzaDiTe', 'fuoriDalloStudio']);
     const w = withPlayer('medium');

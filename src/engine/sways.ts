@@ -36,6 +36,16 @@ export function leanOf(w: World, who: Id, measure: () => number, { least = 0, by
   return why === null ? null : { who, way: by > 0 ? 'helped' : 'hurt', why };
 }
 
+/**
+ * The same towards somebody else of the world, for whom there is only what joins or parts their families; `measure`, the higher the better for that one. Null where there is no tie between them, which is
+ * almost always, and is seen before anything is worked out.
+ */
+export function leanBetween(w: World, who: Id, towards: Id, measure: () => number): Lean | null {
+  if (w.houseTies.length === 0 || towards === w.playerId) return null;
+  const by = measure() - unmoved(measure);
+  return by === 0 ? null : { who, way: by > 0 ? 'helped' : 'hurt', why: 'house', towards };
+}
+
 /** The same as a mark, to be put beside those of the traits (`attach`); none if it has moved nothing. */
 export function swayOf(w: World, what: PersonMark['what'], who: Id, measure: () => number, how?: How): PersonMark[] {
   const lean = leanOf(w, who, measure, how);

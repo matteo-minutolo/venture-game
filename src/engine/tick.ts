@@ -27,7 +27,7 @@ import { noteAsked, noteOver } from './mandate';
 import { stepBoardsQuarter, voteOfAnyone } from './meetings';
 import { letGoOfDead, tidyMemory, rememberThoseWhoDied } from './memory';
 import { putOffer, settleOffer, stepAcquisitionsMonth } from './mna';
-import { leanOf, MOST_LEANS } from './sways';
+import { leanBetween, leanOf, MOST_LEANS } from './sways';
 import { movedBy, noted, written } from './marks';
 import { addNews } from './news';
 import { cancelPendingOn } from './pending';
@@ -258,18 +258,32 @@ function applyMotions(w: World, resolved: Motion[]): void {
   });
 }
 
+/** Who it is whose vote it is: on a board, whoever has the seat, sat in by themself or by who they send. */
+const voterOf = (w: World, { body, companyId }: Motion, voterId: Id): Id => (body === 'board' ? seatOf(w.companies[companyId]!, voterId)?.holderId ?? voterId : voterId);
+
+/** Whether the player is told how that vote ends, and who voted how: they have shares, or for a board a seat. */
+function hearsOf(w: World, { body, companyId }: Motion): boolean {
+  const c = w.companies[companyId], { playerId } = w;
+  if (c === undefined || playerId === null) return false;
+  return (body !== 'board' && heldBy(w, c, playerId) > 0) || (c.board?.seats ?? []).some((seat) => seat.personId === playerId || seat.holderId === playerId);
+}
+
 /**
  * How whoever is run by the game votes; on what the player asks for, or on them, it is noted if some trait of theirs has made them vote so, or what the voter
- * thinks of them.
+ * thinks of them. On what somebody else asks for, where the player hears of it, only if what there is between the two families has.
  */
 function voteAndSway(w: World, m: Motion, voterId: Id): 'yes' | 'no' | null {
   const vote = voteOfAnyone(w, m, voterId);
   const c = w.companies[m.companyId];
   const side = vote === null || c === undefined ? 0 : sideOf(w, c, m);
-  if (side === 0) return vote;
   const saysYes = () => (voteOfAnyone(w, m, voterId) === 'yes' ? 1 : 0);
+  if (side === 0) {
+    const lean = vote === null || m.proposerId === null || !hearsOf(w, m) ? null : leanBetween(w, voterOf(w, m, voterId), m.proposerId, saysYes);
+    if (lean !== null && m.leans?.some(({ who }) => who === lean.who) !== true) (m.leans ??= []).push(lean);
+    return vote;
+  }
   if (m.proposerId === w.playerId) for (const { trait, by } of movedBy(w, saysYes)) (m.swayed ??= {})[trait] = (m.swayed[trait] ?? 0) + by;
-  const who = m.body === 'board' ? seatOf(c!, voterId)?.holderId ?? voterId : voterId;
+  const who = voterOf(w, m, voterId);
   if (m.leans?.some((lean) => lean.who === who)) return vote;
   const lean = leanOf(w, who, () => side * saysYes(), { byAwe: m.kind !== 'replaceCeo' });
   if (lean !== null) (m.leans ??= []).push(lean);

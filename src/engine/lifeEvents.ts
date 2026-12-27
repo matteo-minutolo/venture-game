@@ -12,6 +12,8 @@ import { formTrait } from './children';
 import { bumpFame } from './fame';
 import type { Gone } from './jobs';
 import { balance, transfer } from './ledger';
+import { tieByCard } from './houseTies';
+import { isOfHouses } from './lifeCatalogue';
 import type { LifeCardDef, LifeEffect, LifeMoney } from './lifeCatalogue';
 import { bestOf, inOneLook, isInStraits, isStillTrue, lessonBetween, strangers, subjectsOf, theirMonth, thinksOf } from './lifeFits';
 import type { Subject } from './lifeFits';
@@ -208,6 +210,9 @@ function isTimeForFamily(w: World): boolean {
   return lately.length < cardsAYear;
 }
 
+/** Whether something about another great family may come today: once a year. */
+const isTimeForHouses = (w: World): boolean => !w.pack.lifeEvents.some((def) => isOfHouses(def) && w.player!.lifeLast[def.id] !== undefined && addMonths(w.player!.lifeLast[def.id]!, 12) > w.day);
+
 /** Whether one of the family, or who the player courted, has died so little ago that nothing is asked of them. */
 function isMourning(w: World): boolean {
   const from = w.day - w.pack.params.dynasty.mourningDays;
@@ -244,8 +249,8 @@ function openCard(w: World): void {
     return subjects.length === 0 ? [] : [{ def, i, subjects }];
   });
   if (isTooSoon(w, ofThisLife.length)) return;
-  const ofFamily = isTimeForFamily(w);
-  const fitting = ofThisLife.filter(({ def }) => hasRested(w, def) && (ofFamily || def.theme !== 'family'));
+  const ofFamily = isTimeForFamily(w), ofHouses = isTimeForHouses(w);
+  const fitting = ofThisLife.filter(({ def }) => hasRested(w, def) && (ofFamily || def.theme !== 'family') && (ofHouses || !isOfHouses(def)));
   const chosen = drawOne(freshest(w, fitting), ({ def }) => def.weight * (def.theme === lastTheme ? AGAIN : 1), ({ i }) => drawFor(w, WHICH, w.day, i));
   if (chosen === undefined) return;
   const { def, subjects } = chosen;
@@ -323,6 +328,9 @@ function takeEffect(w: World, { defId, personId, companyId }: Pick<LifeCard, 'de
         break;
       case 'childTrait':
         formTrait(w, personId!, effect.trait, { why: 'card', def: defId });
+        break;
+      case 'house':
+        tieByCard(w, personId!, effect.tie);
         break;
       case 'learn':
         learn(w, player, effect.ability === 'theirs' ? bestOf(w, personId!) : effect.ability, effect.part);
@@ -417,7 +425,7 @@ function settleLoan(w: World, loan: LifeLoan): void {
 const A_TURN = 40;
 /** How much it has counted between the two, one way or the other. */
 const countsFor = (effects: readonly LifeEffect[]): number => Math.abs(effects.reduce((sum, e) => (e.k === 'opinion' || e.k === 'warmth' ? sum + e.delta : sum), 0))
-  + (effects.some(({ k }) => k === 'tie' || k === 'trait') ? A_TURN : 0);
+  + (effects.some(({ k }) => k === 'tie' || k === 'trait' || k === 'house') ? A_TURN : 0);
 
 /** Writes down for ever what the player and whom the card is about have lived together: of all there has been, what counted most. */
 function remember(w: World, { defId, personId, companyId }: Pick<LifeCard, 'defId' | 'personId' | 'companyId'>, option: number, isGood: boolean, isMine: boolean, effects: readonly LifeEffect[]): void {

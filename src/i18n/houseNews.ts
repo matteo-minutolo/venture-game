@@ -1,6 +1,7 @@
 /** What the log says of the great families, in full. `{house}` and `{with}` are their names; `{name}` whom it is about; `{him|her}` by their sex. */
-import type { LifePerson } from '../engine/viewTypes';
+import { HOUSE_NEWS } from '../engine/types';
 import type { HouseNews as Kind } from '../engine/types';
+import type { LifePerson, NewsView } from '../engine/viewTypes';
 import { fill } from './it';
 
 const why = {
@@ -22,7 +23,7 @@ export const houseNews = {
     alliance: 'L’alleanza fra i {house} e i {with} è finita.',
     feud: { time: 'La lite fra i {house} e i {with} si è spenta con gli anni.', peace: 'I {house} e i {with} hanno fatto pace.', gone: 'La lite fra i {house} e i {with} non ha più ragione d’essere.' },
   },
-  prestigeChanged: { up: 'Il nome della tua famiglia vale di più: {stars} stelle di prestigio.', down: 'Il nome della tua famiglia vale di meno: {stars} stelle di prestigio.' },
+  prestigeChanged: { up: 'Il nome della tua famiglia vale di più: {stars} di prestigio.', down: 'Il nome della tua famiglia vale di meno: {stars} di prestigio.' },
 } as const;
 
 export interface HouseEntry { kind: Kind; about: LifePerson | null; data: Record<string, string | number> }
@@ -32,7 +33,7 @@ export function houseNewsText({ kind, about, data }: HouseEntry): string | null 
   const known: Record<string, string> = {
     ...(about !== null && { name: `${about.firstName} ${about.lastName}` }),
     ...Object.fromEntries(['house', 'with', 'other', 'n'].flatMap((key) => (data[key] === undefined || data[key] === '' ? [] : [[key, String(data[key])]]))),
-    ...(data.stars !== undefined && { stars: String(data.stars).replace('.', ',') }),
+    ...(data.stars !== undefined && { stars: Number(data.stars) === 1 ? 'una stella' : `${String(data.stars).replace('.', ',')} stelle` }),
   };
   const say = (line: string | undefined, more: Record<string, string> = {}): string | null => {
     const all = { ...known, ...more };
@@ -59,3 +60,7 @@ export function houseNewsText({ kind, about, data }: HouseEntry): string | null 
       return say(houseNews[kind]);
   }
 }
+
+/** The same of an entry of the log; null for one of anything else. */
+export const houseLineOf = ({ kind, about, data }: NewsView): string | null =>
+  ((HOUSE_NEWS as readonly string[]).includes(kind) ? houseNewsText({ kind: kind as Kind, about: about ?? null, data: data as HouseEntry['data'] }) : null);

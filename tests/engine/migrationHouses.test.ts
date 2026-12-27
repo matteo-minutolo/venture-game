@@ -3,16 +3,21 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 import { rawFittizioIt } from '../../src/datapacks/fittizio-it';
+import rawHouseCards from '../../src/datapacks/fittizio-it/houseEvents.json';
 import rawHouses from '../../src/datapacks/fittizio-it/houses.json';
 import { applyCommand } from '../../src/engine/commands';
 import { unpackColumns } from '../../src/engine/columns';
 import { loadDataPack } from '../../src/engine/datapack';
 import { checkInvariants } from '../../src/engine/invariants';
 import { GREAT_FROM } from '../../src/engine/kinIds';
+import { isOfHouses, loadLifeCards } from '../../src/engine/lifeCatalogue';
+import { subjectsOf } from '../../src/engine/lifeFits';
 import { HOUSES_FOR_OLD_GAMES, toHouses } from '../../src/engine/migrations/houses';
 import { deserialize, problemsInSave, SAVE_VERSION, SaveError, serialize } from '../../src/engine/save';
 import { advanceDays } from '../../src/engine/tick';
+import { HOUSE_NEWS } from '../../src/engine/types';
 import type { World } from '../../src/engine/types';
+import { housesView } from '../../src/engine/views/houses';
 import { addHouses, HOUSE_FIELDS, NO_OTHER_HOUSES, smallWorld, withPlayer } from './helpers';
 import { estateMovesOf, fingerprintOf15, playOn } from './playOn';
 
@@ -39,6 +44,16 @@ describe.each(names)('%s', (name) => {
     advanceDays(w, 40);
     expect(checkInvariants(w)).toEqual([]);
     expect(JSON.stringify(deserialize(serialize(w)))).toBe(JSON.stringify(w));
+  }, 20_000);
+
+  it('says nothing of great families that are not there: no page of others, no card about them, no news', () => {
+    const w = deserialize(textOf(name)), from = w.day;
+    expect(w.pack.lifeEvents.filter(isOfHouses)).toEqual([]);
+    // Nor would any come if it were in the pack.
+    for (const def of loadLifeCards(rawHouseCards)) expect(subjectsOf(w, def), def.id).toEqual([]);
+    advanceDays(w, 40);
+    expect(housesView(w, w.playerId!)).toMatchObject({ areThereOthers: false, rows: [{ isMine: true }] });
+    expect(w.news.filter(({ day, kind, data }) => day > from && (HOUSE_NEWS as readonly string[]).includes(kind) && (data.withId !== undefined || data.houseId !== w.dynasty!.familyId))).toEqual([]);
   }, 20_000);
 });
 

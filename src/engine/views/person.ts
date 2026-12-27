@@ -24,7 +24,9 @@ import type { FacesView, LifeKind, LifeLine, PersonView } from '../viewTypes';
 import { byItalian, publicValue, stateOf } from './common';
 import { gestureViews, loanViews, momentViews, opinionView } from './life';
 import { knownNetWorth } from './player';
+import { houseRefOf } from './houses';
 import { rowInTable } from './rankings';
+import { playedHouse } from '../houses';
 
 export const MAX_FACES = 200;
 
@@ -44,11 +46,12 @@ export function personView(w: World, obs: Id, id: Id): PersonView | null {
   const isTold = person.deathDay === null && realNameOf(w, person) !== 'whole';
   const owes = loanViews(w, obs, id);
   const relation = stateOf(w, obs) === null || realNameOf(w, person) === 'whole' ? null : relationOf(w, obs, id);
+  const house = person.deathDay === null ? houseRefOf(w, id) : null;
   const { known, more } = isTold ? traitsSeen(w, obs, id) : { known: [], more: false };
   return {
     ...facts, family: familyOf(w, person), owns: ownsOf(w, person), ...wealthOf(w, obs, person), life: lifeOf(w, obs, person),
     ...(relation !== null && { relation }), traits: known, moreTraits: more, origin: originOf(w, person),
-    ...(obs === w.playerId && isFamilyFriend(w, id, obs) && { familyFriend: true as const }),
+    ...(obs === w.playerId && isFamilyFriend(w, id, obs) && { familyFriend: true as const }), ...(house !== null && house.familyId !== playedHouse(w) && { house }),
     opinion: opinionView(w, obs, id), gestures: gestureViews(w, obs, id), moments: momentViews(w, obs, id), ...(owes.length > 0 && { owes }),
   };
 }

@@ -12,6 +12,7 @@ import { companyOf } from '../engine/util';
 import { greatDayOf } from '../engine/greatDays';
 import { buyoutsAwaiting, familyAskViews, greatDayViews, lifeAwaiting, REMINDER_DAYS, roundsAwaiting, setbacksAwaiting } from '../engine/views';
 import { lifePerson, newsItem } from '../engine/views/news';
+import { playedHouse } from '../engine/houses';
 import type { CourseEnd, FamilyAskView, GreatDayView, NewsView, TraitMark } from '../engine/viewTypes';
 import type { AnswerAlert, CourseAlert, ExecLetAlert, FailedAlert, LifeAlert, OfferAlert, PostAlert, PurchaseAlert, RoundAlert, SeatAlert, SetbackAlert, TickNotice } from './protocol';
 
@@ -82,6 +83,10 @@ const LIFE_NEWS: readonly NewsKind[] = ['lifeSettled', 'lifeClosed', 'loanEnded'
 /** The same of their group, where it is of theirs: not what they have just done themself, nor what a page says better. */
 const isGroupNews = ({ kind, data, concernsPlayer }: News): boolean => concernsPlayer && (kind === 'holdingBlocked' || kind === 'othersJoined' || (kind === 'groupChanged' && data.what === 'forced'));
 
+/** Of the great families only what comes to be, or ends, between that of the player and another, and what their name is worth: not what they have just asked for, paid or chosen. */
+const isHouseNews = (w: World, { kind, data }: News): boolean => (kind === 'prestigeChanged' || ((kind === 'allianceMade' || kind === 'feudBegun' || kind === 'houseTieOver') && data.why !== 'asked' && data.why !== 'card' && data.how !== 'peace'))
+  && [data.houseId, data.withId].includes(playedHouse(w) ?? -1);
+
 /** A price that somebody has named to them, or what has come of one: not one that they have just named. */
 const isBuyoutNews = ({ kind, data, concernsPlayer }: News): boolean => concernsPlayer && kind === 'buyoutNamed' && data.how !== 'named';
 
@@ -147,7 +152,7 @@ export function workToday(w: World): Work {
       work.buyouts.unshift(newsItem(w, w.playerId!, w.news[i]!));
       continue;
     }
-    if (LIFE_NEWS.includes(kind) || isGroupNews(w.news[i]!)) {
+    if (LIFE_NEWS.includes(kind) || isGroupNews(w.news[i]!) || isHouseNews(w, w.news[i]!)) {
       (greatDayOf(w.news[i]!) === null ? work.life : work.great.rows).unshift(newsItem(w, w.playerId!, w.news[i]!));
       continue;
     }

@@ -44,15 +44,19 @@ export type LifeWho =
    * Of the family of the player, by birth, adoption or marriage: who they court, or are married to; a child of theirs who is not of age, the only
    * minor a card may be about; and, of age, a child, who has married one, a grandchild.
    */
-  | 'courted' | 'spouse' | 'child' | 'grownChild' | 'childInLaw' | 'grandchild';
+  | 'courted' | 'spouse' | 'child' | 'grownChild' | 'childInLaw' | 'grandchild'
+  /** Of another great family, of age, and no relative of the player: of one allied with theirs, of one at feud with it, of one with nothing between the two. */
+  | 'allyKin' | 'foeKin' | 'houseKin';
 export const WITH_COMPANY: readonly LifeWho[] = ['employee', 'colleague', 'boss', 'director', 'investor', 'partner', 'heir', 'groupPartner', 'groupLeader', 'groupKin', 'pactKin'];
 /** Those of who has a group. */
 export const GROUP_WHO: readonly LifeWho[] = ['groupPartner', 'groupLeader', 'groupKin'];
 /** Those there are when one leaves something to another. */
 export const ESTATE_WHO: readonly LifeWho[] = ['coHeir', 'slighted', 'retired', 'pactKin'];
+/** Those of a world with great families beside that of the player. */
+export const HOUSE_WHO: readonly LifeWho[] = ['allyKin', 'foeKin', 'houseKin'];
 export const FAMILY_WHO: readonly LifeWho[] = ['courted', 'spouse', 'child', 'grownChild', 'childInLaw', 'grandchild'];
 export const LIFE_WHO: readonly LifeWho[] = [
-  'friend', 'rival', 'mentor', 'pupil', 'contact', 'oldContact', 'mentorToBe', 'pupilToBe', 'parent', 'formerColleague', ...WITH_COMPANY, ...FAMILY_WHO, 'coHeir', 'slighted', 'retired',
+  'friend', 'rival', 'mentor', 'pupil', 'contact', 'oldContact', 'mentorToBe', 'pupilToBe', 'parent', 'formerColleague', ...WITH_COMPANY, ...FAMILY_WHO, 'coHeir', 'slighted', 'retired', ...HOUSE_WHO,
 ];
 
 /** What must be true besides, so that the card says nothing false. */
@@ -97,16 +101,20 @@ export type LifeNeed =
    * Of the player: they have written no will; they have; who was played before them has died, less than a year ago. Of a child of theirs: the player has given something to another relative in
    * these years, and nothing to them. Of the company the player leads, `{azienda}`: who was played before them led it, until the player came to be who is played.
    */
-  | 'noWill' | 'hasWill' | 'afterADeath' | 'gaveToAnother' | 'ledByTheLast';
+  | 'noWill' | 'hasWill' | 'afterADeath' | 'gaveToAnother' | 'ledByTheLast'
+  /** Of the player: a child of theirs, of age, is not married. Of the family of who the card is about: there is a reason for an alliance with that of the player (`tieTerms`); the feud between the two has gone on for years. */
+  | 'childToMatch' | 'mayAlly' | 'oldFeud';
 /** Those of them that the family alone answers. */
 export const FAMILY_NEEDS: readonly LifeNeed[] = ['wed', 'courts', 'otherKin', 'theyLiveHere', 'twoAtHome', 'theyAreNotWed', 'theyWorkForMe', 'theyStudyNoMore', 'theyAreWedLong'];
 /** And those that the group of the player does. */
 export const GROUP_NEEDS: readonly LifeNeed[] = ['group', 'groupUnpaid', 'namedPrice', 'otherLeader', 'holdingInLine', 'underTwoHoldings', 'childrenLead', 'kinTogether'];
 /** And those that wills, gifts and heirs do. */
 export const ESTATE_NEEDS: readonly LifeNeed[] = ['noWill', 'hasWill', 'afterADeath', 'gaveToAnother', 'ledByTheLast'];
+/** And those of the great families. */
+export const HOUSE_NEEDS: readonly LifeNeed[] = ['childToMatch', 'mayAlly', 'oldFeud'];
 export const LIFE_NEEDS: readonly LifeNeed[] = [
   'leads', 'team', 'post', 'noPost', 'livesSimply', 'notRich', 'holds', 'works', 'holdsOthers', 'rival', 'noMentor', 'noPupil', 'roomForTrait', 'tired', 'theyAreIdle', 'theyArePoorer', 'knownForYears', 'neverTalked', 'theyCouldNeed', 'theyMayBorrow', 'theyAreNoHead', 'theyAreNewToFinance', 'thirdPartner', 'hasCustomers',
-  ...FAMILY_NEEDS, ...GROUP_NEEDS, ...ESTATE_NEEDS,
+  ...FAMILY_NEEDS, ...GROUP_NEEDS, ...ESTATE_NEEDS, ...HOUSE_NEEDS,
 ];
 
 /** A sum by how much it weighs on the player: a present; a holiday; what one thinks over for a week. */
@@ -140,7 +148,9 @@ export type LifeEffect =
   /** How close the player and who they court, or are married to, are: of them there is this and never `opinion`. */
   | { k: 'warmth'; delta: number }
   /** What forms the character of a child: nothing if they have it, its opposite, or no room; so the words tell what the child does, and never that it has. */
-  | { k: 'childTrait'; trait: TraitId };
+  | { k: 'childTrait'; trait: TraitId }
+  /** Between the family of who the card is about and that of the player: an alliance, a feud, or, for null, peace (`tieByCard`). */
+  | { k: 'house'; tie: 'alliance' | 'feud' | null };
 
 export interface LifeOption {
   /** Seen only by a player with this trait. */
@@ -228,6 +238,7 @@ const effect: z.ZodType<LifeEffect> = z.discriminatedUnion('k', [
   z.strictObject({ k: z.literal('learn'), ability: z.enum([...ABILITIES, 'theirs']), part: z.number().positive().max(LIFE_BOUNDS.learn) }),
   z.strictObject({ k: z.literal('warmth'), delta: z.int().min(-LIFE_BOUNDS.warmth).max(LIFE_BOUNDS.warmth).refine((x) => x !== 0, { error: 'does nothing' }) }),
   z.strictObject({ k: z.literal('childTrait'), trait: text }),
+  z.strictObject({ k: z.literal('house'), tie: z.enum(['alliance', 'feud']).nullable() }),
 ]);
 const someOf = <K extends string>(all: readonly K[]) => z.array(z.enum(all)).min(1).refine((some) => new Set(some).size === some.length, { error: 'the same twice' }).optional();
 const CLOSENESS: readonly Closeness[] = ['cold', 'distant', 'close', 'inLove'];
@@ -277,7 +288,7 @@ function problemsOfOption(def: LifeCardDef, option: LifeOption, isPrudent: boole
   const isBetrayal = (e: LifeEffect) => e.k === 'opinion' && e.delta < -LIFE_BOUNDS.opinion;
   const ends = [option.good, ...(option.base < 1 ? [option.bad] : [])].map((end) => [...option.always, ...end]);
   if (ends.some((end) => end.some(isBetrayal) && !end.some((e) => e.k === 'tie' && e.tie === 'rival'))) problems.push('takes away as much as a betrayal does, and makes no rival');
-  if (isPrudent && (option.trait !== undefined || all.some(({ k }) => k === 'money' || k === 'loan' || k === 'tie' || k === 'trait'))) {
+  if (isPrudent && (option.trait !== undefined || all.some(({ k }) => k === 'money' || k === 'loan' || k === 'tie' || k === 'trait' || k === 'house'))) {
     problems.push('is taken for who does not answer, and spends their money, changes a tie or asks for a trait');
   }
   if (option.base === 1 && option.bad.length > 0) problems.push('can only end well, and says what happens if it does not');
@@ -294,6 +305,8 @@ function problemsOfOption(def: LifeCardDef, option: LifeOption, isPrudent: boole
     if (e.k === 'childTrait' && !isOnly(def, 'child')) problems.push('forms the character of who is no child of the player');
     if ((e.k === 'money' || e.k === 'loan') && e.asked === true && (def.who.length === 0 || e.price !== undefined)) problems.push('gives what is asked to nobody, or at the price of a thing');
     if (e.k === 'trait' && !has(def, 'roomForTrait')) problems.push('gives a trait to who may have no more');
+    if (e.k === 'house' && !(e.tie === null ? isOnly(def, 'foeKin') && has(def, 'oldFeud') : isOnly(def, 'houseKin') && (e.tie === 'feud' || has(def, 'mayAlly')))) problems.push(`joins or parts two families (${e.tie ?? 'peace'}) without a reason`);
+    if (e.k === 'house' && option.always.includes(e)) problems.push('settles what there is between two families whichever way it ends');
     if (e.k !== 'tie') continue;
     const [least, most] = def.opinion ?? [-100, 100];
     const sums = ends.filter((end) => end.includes(e)).map(given);
@@ -327,6 +340,8 @@ function problemsOf(def: LifeCardDef): string[] {
   if (has(def, 'gaveToAnother') && !isOnly(def, 'grownChild')) problems.push('needs: what was given to others, of who is no child of the player');
   if (has(def, 'ledByTheLast') && !has(def, 'leads')) problems.push('needs: who led before the player, who leads nothing');
   if (def.who.some((one) => one === 'coHeir' || one === 'slighted') && !has(def, 'afterADeath')) problems.push('who: another heir, where nobody has died');
+  if (has(def, 'mayAlly') && !isOnly(def, 'houseKin')) problems.push('needs: a reason for an alliance, of who is of no other great family, or of one that has it');
+  if (has(def, 'oldFeud') && !isOnly(def, 'foeKin')) problems.push('needs: an old feud, with who is at none');
   if (has(def, 'noWill') && has(def, 'hasWill')) problems.push('needs: a will, and none');
   if (has(def, 'theyWorkForMe') && !has(def, 'leads')) problems.push('needs: somebody who works for the player, who leads nothing');
   return problems;
@@ -341,6 +356,9 @@ export const isOfGroup = ({ who, needs }: Pick<LifeCardDef, 'who' | 'needs'>): b
 
 /** Whether it is about what somebody leaves to who comes after them. */
 export const isOfEstate = ({ who, needs }: Pick<LifeCardDef, 'who' | 'needs'>): boolean => who.some((one) => ESTATE_WHO.includes(one)) || needs.some((need) => ESTATE_NEEDS.includes(need));
+
+/** Whether it is about another great family. */
+export const isOfHouses = ({ who, needs }: Pick<LifeCardDef, 'who' | 'needs'>): boolean => who.some((one) => HOUSE_WHO.includes(one)) || needs.some((need) => HOUSE_NEEDS.includes(need));
 
 /** Whether `{azienda}` stands for a company. */
 export const hasCompany = (def: Pick<LifeCardDef, 'who' | 'needs'>): boolean => isOnly(def, ...WITH_COMPANY) || def.needs.includes('leads');

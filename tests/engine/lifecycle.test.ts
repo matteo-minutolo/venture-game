@@ -180,10 +180,7 @@ describe('stepFoundingMonth', () => {
     const seats = companies.reduce((sum, c) => sum + Object.keys(c.shares).length, 0);
     expect(Object.keys(w.persons).length).toBeLessThan(seats);
     expect(totalCash(w)).toBe(0);
-    // Nothing undefined in it, but for the cash of holdings, of which there are none.
-    const { holdingCash, ...all } = w;
-    expect(holdingCash).toBeUndefined();
-    expect(JSON.parse(JSON.stringify(w))).toStrictEqual(all);
+    expect(JSON.parse(JSON.stringify(w))).toStrictEqual(w);
     expect(JSON.stringify(founded(0, 24))).toBe(JSON.stringify(w));
   });
 

@@ -15,7 +15,7 @@ export const MAY_A_MINOR: Record<Command['c'], boolean> = {
   startCourse: false, leaveCourse: true, chooseCharacter: true, answerLife: true, approach: false,
   meetSomebody: false, court: false, endCourtship: true, marry: false, separate: false, tryForChild: false, adopt: false, nameChild: false,
   // Their own: who had them brought up is no more.
-  chooseSchool: true, chooseStudies: true, chooseMentor: true, putToWork: true, chooseCare: true,
+  chooseSchool: true, chooseStudies: true, chooseMentor: true, putToWork: false, chooseCare: true,
   foundHolding: false, contribute: true, handUp: true, mergeHoldings: true, dissolveHolding: true, takeBranch: true, askToJoin: true, offerBuyout: true, answerBuyout: true,
   writeWill: false, give: false, offerPact: false, leavePact: true, retire: false, chooseHeir: true, recogniseHeirs: true,
   setLifePause: true, setAutoPause: true, setOfferPause: true, setPauseThreshold: true,

@@ -158,6 +158,8 @@ export interface Upbringing {
   asks?: Day;
   /** Of who is of age and studies: what for, and the day they finish. */
   studies?: Schooling & { until: Day };
+  /** Of a brother or sister of who is played, who go to school on what they were left: who is played has chosen to pay for what they cannot. */
+  helped?: true;
 }
 
 /** From the lightest; the last is always the last. */
@@ -1191,6 +1193,11 @@ export interface PlayerState {
   wantsChild?: Day;
   /** By person, the day they separated from them, as long as it keeps the two from trying again. */
   parted?: Record<Id, Day>;
+  /**
+   * The posts of who was played before that still keep who is played now from trading, as if they had been theirs (R225): what was known there does not go with who retires or dies. Each until its own rule lets
+   * go of it (`boundUntil`, careers.ts). Absent for none.
+   */
+  bound?: PastPost[];
   /** Months above the limit of attention: how many in a row until now, and in their whole life (kept by health.ts). Absent until the first. */
   strain?: { inARow: number; inAll: number };
 }

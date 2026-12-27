@@ -10,6 +10,7 @@ import { syncBoard } from './board';
 import { addMonths, monthsBetween, quarterStart, yearsBetween, ymd } from './calendar';
 import { companiesOf } from './captable';
 import { meet } from './careers';
+import { setExtra } from './columns';
 import { fameOf, fameStars } from './fame';
 import { beginWedding, endCourtship, endWedding, livingCostM, tellFamily } from './household';
 import { freeFirstName } from './identities';
@@ -258,11 +259,20 @@ const shareValue = (w: World, c: Company): number => Math.max(0, middle(isHoldin
  * promised to who leads a company of theirs too, but not those they may still have to give back. Only of them: what the other has, or has grown by, does not enter (R199).
  */
 function ownWorth(w: World, me: Id): Cents {
+  // What is still to be paid on what they have inherited is not theirs: or paying it would hide what they have grown by.
+  const due = w.taxDue.reduce((sum, { personId, left }) => (personId === me ? sum + left : sum), 0);
   const lent = Object.values(w.player!.lifeLoans).reduce((sum, loan) => sum + loan.sum, 0);
   return balance(w, me) + playerEscrow(w) + lent + companiesOf(w, me).reduce((sum, companyId) => {
     const c = w.companies[companyId]!;
     return sum + Math.round(whollyTheirs(w, c) * shareValue(w, c));
-  }, 0);
+  }, 0) - due;
+}
+
+/** The marriage of who has just come to be played, if there is one, has from today what only the player's has: it is a happy one, and what they are worth on this day is no growth of the two. */
+export function beginAsPlayer(w: World): void {
+  const heir = w.persons[w.playerId!]!, { wed } = heir;
+  if (wed === undefined) return;
+  setExtra(heir, 'wed', { to: wed.to, day: wed.day, ownWorth: ownWorth(w, heir.id), warmth: within(w.pack.params.marriage.warmth.yes + seenAffinity(w, wed.to) / 3), lately: [] });
 }
 
 /** The money of the player that waits elsewhere and can be taken back today, one thing at a time: what is offered for shares, then what is promised to rounds. */

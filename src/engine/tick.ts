@@ -16,6 +16,7 @@ import { stepFundsYear } from './investors';
 import {
   dividendDue, endCompany, maybeProposeDividend, payDividend, stepDistressMonth, stepFoundingMonth,
 } from './lifecycle';
+import { isMinor } from './kin';
 import { executeIpo, maybeProposeIpo, resetDailyTrading, splitDearShares, stepPricesDay } from './listed';
 import { stepCycles } from './cycles';
 import { stepChallengesMonth } from './challenges';
@@ -116,7 +117,7 @@ function applyMotion(w: World, m: Motion, later: Motion[]): boolean {
         // Whoever was named may have died, or found another post, since: then the company chooses as it always does.
         const named = m.payload.successorId ?? null;
         const comes = named !== null && named !== company.ceoId
-          && (named === w.playerId ? isInGame(w) : wouldLead(w, company, named));
+          && (named === w.playerId ? isInGame(w) && !isMinor(w, named) : wouldLead(w, company, named));
         // With nobody named, the player may be asked first: until they answer, whoever leads the company stays.
         if (named === null && !isHolding(company) && succession(w, company, 'dismissed')) break;
         if (comes && isHolding(company)) company.holding.votedIn = named;

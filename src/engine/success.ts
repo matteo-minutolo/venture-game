@@ -112,7 +112,8 @@ export function isInOwnHands(w: World, personId: Id, holderId: Id, asked = new S
   const isPlayer = personId === w.playerId;
   if (w.persons[holderId] !== undefined) return isPlayer && isInHand(w, holderId);
   const fund = w.funds[holderId];
-  if (fund !== undefined) return fund.familyId !== null && fund.familyId === w.persons[personId]?.familyId;
+  // Of who is played also that of who began the dynasty: the heir may have another surname.
+  if (fund !== undefined) return fund.familyId !== null && (fund.familyId === w.persons[personId]?.familyId || (isPlayer && fund.familyId === w.dynasty?.familyId));
   const c = w.companies[holderId];
   if (c === undefined) return false;
   const execs = Object.values(c.execs).flatMap((exec) => (exec === null ? [] : [exec.personId]));

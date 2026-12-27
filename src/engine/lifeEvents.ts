@@ -212,7 +212,7 @@ function isMourning(w: World): boolean {
   const from = w.day - w.pack.params.dynasty.mourningDays;
   for (let i = w.news.length - 1; i >= 0 && w.news[i]!.day > from; i--) {
     const { kind, data } = w.news[i]!;
-    if (kind === 'relativeDied' || (kind === 'courtshipEnded' && data.why === 'died')) return true;
+    if (kind === 'relativeDied' || kind === 'headDied' || (kind === 'courtshipEnded' && data.why === 'died')) return true;
   }
   return false;
 }

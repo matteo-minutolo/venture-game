@@ -9,7 +9,7 @@ import { challengeOnPrice, roomOnPrice } from './longRun';
 import { averageAbility } from './abilities';
 import { areaSkill, spendingPush } from './atWork';
 import { lasting } from './setbacks';
-import type { Cents, Company, MonthPoint, World } from './types';
+import type { Cents, Company, ExecArea, MonthPoint, World } from './types';
 
 /** Sum over `months` months of history, the last of which is `skipped` months ago. */
 function sumOf(c: Company, field: 'revenue' | 'profit', skipped: number, months: number): Cents {
@@ -88,7 +88,7 @@ export function annualProfit(c: Company): Cents {
 /** What those at the top cost the company a month, as they are paid today: the CEO, the executives, and who is paid to sit on its board. */
 export function teamPayM(w: World, c: Company): Cents {
   let pay = c.ceoPayM + seatFeesM(w, c);
-  for (const exec of Object.values(c.execs)) if (exec !== null) pay += exec.salaryM;
+  for (const area in c.execs) pay += c.execs[area as ExecArea]?.salaryM ?? 0;
   return pay;
 }
 

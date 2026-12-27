@@ -55,6 +55,8 @@ export function majorityOf(size: number): number {
   return Math.floor(size / 2) + 1;
 }
 
+const NOBODY: ReadonlySet<Id> = new Set();
+
 /** Who has strictly more than half of those shares, and so the majority of the board; null if nobody has. The public never. */
 export function controllerOf(shares: Record<Id, number>, outstanding: number): Id | null {
   for (const key in shares) {
@@ -96,7 +98,7 @@ export function seatClaims(
   // Those of today are known without looking through its holders: it is asked of every company each month.
   const by = shares === c.shares ? blocOf(w, c) : byVoice(w, c.id, shares);
   const controller = controllerOf(by, outstanding);
-  const standing = new Set(rights.filter((right) => stands(right, shares)).map(({ holderId }) => voiceIn(w, { id: c.id, shares }, holderId) ?? holderId));
+  const standing = rights.length === 0 ? NOBODY : new Set(rights.filter((right) => stands(right, shares)).map(({ holderId }) => voiceIn(w, { id: c.id, shares }, holderId) ?? holderId));
   const claims: SeatClaim[] = [];
   let ofController = 0;
   for (const key in by) {
@@ -532,6 +534,34 @@ export interface SeatPlan {
   toSeat: { holderId: Id; kind: SeatKind }[];
 }
 
+/** Whether every right to a seat has its own already, on its own ground, and nobody else has more than there is room for: then the board stays as it is (`planSeats`). */
+function isInOrder(w: World, seats: readonly Seat[], claims: readonly SeatClaim[], size: number): boolean {
+  const kept = Math.min(size, claims.length);
+  let byRight = 0;
+  for (const { personId, holderId } of seats) {
+    if (holderId !== null) byRight += 1;
+    // The player may have come to have a right to the seat where they sit by nobody's.
+    else if (personId === w.playerId) return false;
+  }
+  if (byRight !== kept || seats.length - byRight > size - kept) return false;
+  for (let i = 0; i < kept; i++) {
+    const { holderId, kind } = claims[i]!;
+    let due = 0;
+    for (let k = 0; k < kept; k++) {
+      if (claims[k]!.holderId !== holderId) continue;
+      if (claims[k]!.kind !== kind) return false;
+      due += 1;
+    }
+    for (const seat of seats) {
+      if (seat.holderId !== holderId) continue;
+      if (seat.kind !== kind) return false;
+      due -= 1;
+    }
+    if (due !== 0) return false;
+  }
+  return true;
+}
+
 /**
  * How the board of the company follows those rights to a seat, strongest first: its
  * size, who stays on what ground, who goes and in which order, and the rights still to
@@ -540,8 +570,10 @@ export interface SeatPlan {
  */
 export function planSeats(w: World, c: Company, claims: SeatClaim[]): SeatPlan {
   const size = boardSize(w, c, claims.length);
-  const kept = claims.slice(0, size);
   const seats = c.board?.seats ?? [];
+  // Asked of every company each month, and nearly always there is nothing to do.
+  if (isInOrder(w, seats, claims, size)) return { size, regrounded: [], leaving: [], toSeat: [] };
+  const kept = claims.slice(0, size);
   const chairId = c.board?.chairId ?? null;
   const regrounded: SeatPlan['regrounded'] = [];
   const leaving: Id[] = [];

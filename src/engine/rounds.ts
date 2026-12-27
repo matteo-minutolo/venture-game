@@ -76,7 +76,9 @@ function commitmentsById(round: Round): { holderId: Id; amount: Cents }[] {
 }
 
 function committedTotal(round: Round): Cents {
-  return Object.values(round.commitments).reduce((sum, amount) => sum + amount, 0);
+  let sum = 0;
+  for (const key in round.commitments) sum += round.commitments[key as unknown as Id]!;
+  return sum;
 }
 
 /** The company's latest round, or undefined if it had none lately. */

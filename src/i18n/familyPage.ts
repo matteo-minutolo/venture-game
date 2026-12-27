@@ -99,7 +99,7 @@ export const familyPage = {
       none: 'Fra la tua famiglia e i {family} comincia una lite che può durare {feud} anni.',
       feud: 'La lite fra la tua famiglia e i {family} ricomincia da capo, e può durare {feud} anni.',
     },
-    peace: 'Per {months} mesi non vorranno sentir parlare di pace; poi, se le cose restano come oggi, costerebbe {cost}. E il nome della tua famiglia perde un po’ di prestigio.',
+    peace: 'Per {months} mesi non vorranno sentir parlare di pace; poi costerebbe circa {cost}, e meno con gli anni. E il nome della tua famiglia perde un po’ di prestigio.',
     invited: 'Se un giorno vi sposate, le vostre famiglie diventano alleate. Se poi vi separate, entrano in lite.', invitedFull: 'Le vostre famiglie non possono allearsi: la tua ha già tutte le alleanze che può tenere vive. Se vi sposate e poi vi separate, entrano in lite.',
   },
 

@@ -28,7 +28,7 @@ export const housesPage = {
   /** Of the row, in a few words. */
   tie: { alliance: 'Alleati dal {year}', feud: 'In lite dal {year}' } satisfies Record<HouseTie['kind'], string>, noTie: '–', noTieSaid: 'né alleati né in lite',
   starsHelp: 'Il prestigio è quanto vale il loro nome, da una a cinque stelle.',
-  prestigeHelp: 'Quanto vale il nome della famiglia, da una a cinque stelle. Sale con gli anni in cui le sue aziende sono guidate bene, scende con i fallimenti e i litigi.',
+  prestigeHelp: 'Quanto vale il nome della famiglia, da una a cinque stelle. Sale negli anni in cui vanno bene le aziende mature o in borsa che guida, o di cui ha più di metà dei voti. Scende con i fallimenti e i litigi.',
   worthHelp: 'Quello che possiedono tutti insieme, per quanto se ne può dire da fuori.',
 
   /** The page of one. */
@@ -39,7 +39,7 @@ export const housesPage = {
   whyMine: { them: 'La tua famiglia {reasons}.', one: 'ha la parte più grande dei voti in un’azienda', many: 'ha la parte più grande dei voti in {n} aziende', worth: 'possiede circa {worth}' },
   whyNone: 'Oggi in nessuna azienda contano più degli altri, e di loro resta soprattutto il nome: {stars} su 5.',
   fading: 'Il loro nome si sta spegnendo: se niente cambia, fra qualche anno non saranno più fra le grandi famiglie.',
-  name: 'Il nome della tua famiglia', nameWorth: 'Vale {stars} stelle su 5. Sale negli anni in cui le tue aziende vanno bene. Scende con i fallimenti, con i litigi in famiglia e se per anni nessuno combina niente.', nameWorthOne: 'Vale una stella su 5. Sale negli anni in cui le tue aziende vanno bene. Scende con i fallimenti, con i litigi in famiglia e se per anni nessuno combina niente.',
+  name: 'Il nome della tua famiglia', nameWorth: 'Vale {stars} stelle su 5. Sale negli anni in cui vanno bene le aziende mature o in borsa che guidate voi, o di cui avete più di metà dei voti: il doppio, se le guida uno di voi. Più sono, più in alto può arrivare. Scende con i fallimenti, con i litigi in famiglia e se per anni nessuno combina niente.', nameWorthOne: 'Vale una stella su 5. Sale negli anni in cui vanno bene le aziende mature o in borsa che guidate voi, o di cui avete più di metà dei voti: il doppio, se le guida uno di voi. Più sono, più in alto può arrivare. Scende con i fallimenti, con i litigi in famiglia e se per anni nessuno combina niente.',
 
   between: 'Fra voi', none: 'Fra le vostre famiglie non c’è né un’alleanza né una lite.',
   how: 'Un’alleanza nasce da un matrimonio fra le due famiglie, o da {years} anni da soci nella stessa azienda.',
@@ -61,7 +61,7 @@ export const housesPage = {
   } satisfies Record<HouseTie['kind'], string>,
   until: { alliance: 'Dura almeno fino al {date}: un matrimonio fra voi la tiene viva più a lungo.', feud: 'Se non succede altro, si spegne da sola il {date}.' } satisfies Record<HouseTie['kind'], string>,
   ally: { act: 'Proponi un’alleanza', title: 'Un’alleanza con i {name}', text: 'Da oggi le vostre famiglie sono alleate: quando sono in dubbio, i {name} stanno più volentieri dalla tua parte, e tu puoi conoscere chi conoscono loro. Non costa niente.', done: 'Tu e i {name} siete alleati.', can: 'Avete già qualcosa in comune: puoi proporre un’alleanza.' },
-  peace: { act: 'Offri la pace: {cost}', title: 'Fare pace con i {name}', text: 'Paghi {cost} alla famiglia, e la lite finisce oggi.', done: 'Hai fatto pace con i {name}.', note: 'La pace costa {cost}: vanno alla famiglia.', short: 'In cassa non ne hai abbastanza.' },
+  peace: { act: 'Offri la pace: {cost}', title: 'Fare pace con i {name}', text: 'Paghi {cost} alla famiglia, e la lite finisce oggi.', done: 'Hai fatto pace con i {name}.', note: 'La pace costa {cost}: vanno alla famiglia. Con gli anni costa meno.', short: 'In cassa non ne hai abbastanza.' },
 
   people: 'Chi sono', ofHead: '{relation} di {name}', theHead: 'guida la famiglia', more: 'e altri {n}',
   companies: 'Le aziende dove contano di più', companiesMine: 'Le aziende dove conta di più',

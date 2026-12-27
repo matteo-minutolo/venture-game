@@ -264,7 +264,7 @@ describe('the home', () => {
       await play();
       await click(button('Separarsi'));
       expect(screen.getByRole('dialog').textContent).toContain(begins);
-      expect(screen.getByRole('dialog').textContent).toMatch(/Per 12 mesi non vorranno sentir parlare di pace; poi.*costerebbe €.11/);
+      expect(screen.getByRole('dialog').textContent).toMatch(/Per 12 mesi non vorranno sentir parlare di pace; poi costerebbe circa €.11/);
       cleanup();
     }
   }, 20_000);

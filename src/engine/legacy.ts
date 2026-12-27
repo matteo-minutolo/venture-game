@@ -73,7 +73,8 @@ export interface EstateTold {
   /** `n`: in how many parts, if more than one, and then what the first is. */
   estateTax: { tax: number; n?: number; part?: number };
   /** Some months before a part of it is asked for: what will be asked, what there is, and the day, as an ISO date. */
-  taxShort: { part: number; cash: number; date: string };
+  /** `none`: they have no shares that could be sold for it. */
+  taxShort: { part: number; cash: number; date: string; none?: 1 };
   taxPart: { part: number; left: number };
   taxOver: Record<string, never>;
   /** Who is played is under age and has nothing more: it is owed, and not asked for until later. */

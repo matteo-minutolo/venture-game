@@ -196,7 +196,7 @@ it('three months before a part of the tax that the cash is not enough for, it is
   const nextDay = addMonths(w.day, 7);
   w.taxDue.push({ personId: me, fromId: me + 1, left: 90_000_000_00, parts: 3, nextDay });
   while (short().length === 0 && w.day < nextDay) advanceDay(w);
-  expect(short()).toEqual([{ day: expect.any(Number) as unknown, part: 30_000_000_00, cash: expect.any(Number) as unknown, date: isoFromDay(nextDay) }]);
+  expect(short()).toEqual([{ day: expect.any(Number) as unknown, part: 30_000_000_00, cash: expect.any(Number) as unknown, date: isoFromDay(nextDay), none: 1 }]);
   const [{ day }] = short() as [{ day: number }];
   expect([day <= addMonths(nextDay, -2), day >= addMonths(nextDay, -3)]).toEqual([true, true]);
   w.settings.autoPauseOnDecision = true;

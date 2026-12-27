@@ -109,7 +109,7 @@ const NEWS_KEYS: Record<NewsKind, { open: string[]; money: string[] }> = {
   estateTax: { open: ['tax', 'n', 'part'], money: [] },
   taxPart: { open: ['part', 'left'], money: [] },
   taxOver: { open: [], money: [] },
-  taxShort: { open: ['part', 'cash', 'date'], money: [] },
+  taxShort: { open: ['part', 'cash', 'date', 'none'], money: [] },
   taxWaits: { open: ['left'], money: [] },
   taxSale: { open: ['sum'], money: [] },
   estateSold: { open: ['companies'], money: [] },

@@ -187,13 +187,14 @@ export function carryOutTax(w: World, playerId: Id, { fromId }: TaxCommand): Com
 
 /** How many months before a part of it is due the player is told that there is not enough for it. */
 const WARNED_MONTHS = 3;
-/** Once for each part, when it is so many months away. */
+/** Once for each part, when it is so many months away. Of a minor with nothing to sell it waits by itself: there is nothing for them to do. */
 function warnOfDue(w: World): void {
   const isAhead = ({ personId, nextDay }: TaxDue) => personId === w.playerId && nextDay > addMonths(w.day, WARNED_MONTHS - 1) && nextDay <= addMonths(w.day, WARNED_MONTHS);
   const ahead = w.taxDue.filter(isAhead).sort((a, b) => a.nextDay - b.nextDay);
   if (ahead.length === 0) return;
   const part = ahead.reduce((sum, { left, parts }) => sum + Math.ceil(left / parts), 0), cash = Math.max(0, balance(w, w.playerId!)) + promisedBy(w, w.playerId!);
-  if (cash < part) tellEstate(w, 'taxShort', {}, { part, cash, date: isoFromDay(ahead[0]!.nextDay) });
+  const hasNothing = companiesOf(w, w.playerId!).length === 0;
+  if (cash < part && !(hasNothing && isMinor(w, w.playerId!))) tellEstate(w, 'taxShort', {}, { part, cash, date: isoFromDay(ahead[0]!.nextDay), ...(hasNothing && { none: 1 as const }) });
 }
 
 /**

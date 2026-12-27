@@ -37,7 +37,10 @@ export const estateNews = {
   promiseCut: '{name} aspettava delle quote di {company}. Quelle rimaste non bastano: ne riceverà di meno.',
   contactsPassed: { one: 'Ora una persona che conosceva {name} conosce anche te.', many: 'Ora {n} persone che conoscevano {name} conoscono anche te.' },
   estateTax: { paid: 'La tassa di successione è di {tax}, ed è pagata.', parts: 'La tassa di successione è di {tax}. La paghi in {n} anni: la prima parte è di {part}.' },
-  taxShort: 'Rata della tassa di successione il {date}: servono {part}, in cassa ce ne sono {cash}. Se non trovi il resto, dovrai vendere quote.',
+  taxShort: {
+    sell: 'Rata della tassa di successione il {date}: servono {part}, in cassa ce ne sono {cash}. Se non trovi il resto, dovrai vendere quote.',
+    owe: 'Rata della tassa di successione il {date}: servono {part}, in cassa ce ne sono {cash}. Se non trovi il resto, la cassa va sotto zero.',
+  },
   taxPart: 'Hai pagato {part} della tassa di successione. Restano {left}.',
   taxOver: 'La tassa di successione è pagata tutta.',
   /** Under age. */
@@ -106,6 +109,8 @@ export function estateNewsText({ kind, about, companyName, data }: EstateNews): 
       return byCount(estateNews[kind]);
     case 'estateTax':
       return say(Number(data.n ?? 1) > 1 ? estateNews.estateTax.parts : estateNews.estateTax.paid);
+    case 'taxShort':
+      return say(Number(data.none ?? 0) === 1 ? estateNews.taxShort.owe : estateNews.taxShort.sell);
     case 'lineEnds':
       return say(Number(data.minor ?? 0) === 1 ? estateNews.lineEnds.minor : estateNews.lineEnds.grown);
     case 'pactLeft':

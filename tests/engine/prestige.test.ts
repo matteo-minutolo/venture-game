@@ -14,7 +14,7 @@ import { checkInvariants } from '../../src/engine/invariants';
 import { transfer } from '../../src/engine/ledger';
 import { endCompany } from '../../src/engine/lifecycle';
 import { bringKin } from '../../src/engine/people';
-import { bumpPrestige, creditOf, fameOfName, prestigeStars, startingFame, stepPrestigeYear } from '../../src/engine/prestige';
+import { bumpPrestige, creditOf, fameOfName, nameSoFar, prestigeStars, startingFame, stepPrestigeYear } from '../../src/engine/prestige';
 import { rolesOf } from '../../src/engine/roles';
 import { deserialize, serialize } from '../../src/engine/save';
 import { passOn } from '../../src/engine/succession';
@@ -136,6 +136,14 @@ describe('a name', () => {
     years(one.w, 100);
     expect(1 + 4 * one.w.houses[one.ally]!.prestige).toBeGreaterThan(3);
     expect(1 + 4 * one.w.houses[one.ally]!.prestige).toBeLessThan(3.5);
+  }, 60_000);
+
+  it('counts the years a family has had its companies for: the more, the more it is worth on the day it comes to be a great one', () => {
+    const { w, ally, heads: [head] } = stripped(), c = mkEarning(w, 10 * M, { stage: 'mature', ceoId: head, ceoSinceDay: w.day - 800 });
+    issueShares(w, c.id, head, 1_000);
+    const { ledY, half } = w.pack.params.houses.prestige, at = (years: number) => nameSoFar(w, ally, addMonths(w.day, -12 * years));
+    expect(at(1) - at(0)).toBeCloseTo(ledY * (1 - at(0) * (1 + half)), 9);
+    expect([at(30) > at(10), at(10) > at(1)]).toEqual([true, true]);
   }, 60_000);
 
   it('of a family of the world begins with what it has done: by what who leads it is known for, what they have founded, and the years with the companies they have', () => {

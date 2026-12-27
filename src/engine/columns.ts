@@ -111,9 +111,8 @@ export const EXTRA_KEYS = [
  * in another order after a save, and the two worlds would no longer be the same text.
  */
 export function setExtra<K extends (typeof EXTRA_KEYS)[number]>(person: Person, key: K, value: Person[K] | undefined): void {
-  // Who has the place for all of them, in their order (`roomForAll`), as whoever comes into the world does.
-  if ((value !== undefined && person[key] !== undefined) || ('basis' in person && 'schooling' in person)) {
-    person[key] = value as Person[K];
+  if (value !== undefined && person[key] !== undefined) {
+    person[key] = value;
     return;
   }
   const later: Partial<Person> = {};
@@ -124,13 +123,6 @@ export function setExtra<K extends (typeof EXTRA_KEYS)[number]>(person: Person, 
   delete later[key];
   Object.assign(person, value === undefined ? {} : { [key]: value }, later);
 }
-
-/** The same with a place for whatever only some have, empty and in its order. */
-export const roomForAll = (p: Person): Person => ({
-  id: p.id, firstName: p.firstName, lastName: p.lastName, sex: p.sex, birthDay: p.birthDay, deathDay: p.deathDay, familyId: p.familyId, country: p.country, currency: p.currency,
-  repIndustry: p.repIndustry, repPublic: p.repPublic, isPlayer: p.isPlayer, schooling: p.schooling, flat: p.flat, abilities: p.abilities, raises: p.raises, look: p.look, traits: p.traits, kin: p.kin, origin: p.origin,
-  study: p.study, studied: p.studied, deeds: p.deeds, gifts: p.gifts, wed: p.wed, upbringing: p.upbringing, ills: p.ills, placed: p.placed, adopted: p.adopted, basis: p.basis,
-} as Person);
 
 /** The rows of version 7, the only one before this that wrote people in rows. Frozen. */
 const PERSON_KEYS_7 = [
@@ -253,7 +245,7 @@ export function unpackColumns(raw: Record<string, unknown>): void {
       if (!Array.isArray(row)) continue;
       const person = unpackPerson(row, raw.version);
       if (person === null) throw new Error(`person ${id} is not written whole`);
-      raw.persons[id] = roomForAll(person as unknown as Person);
+      raw.persons[id] = person;
     }
   }
   if (isRecord(raw.families)) {

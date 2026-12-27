@@ -145,8 +145,8 @@ export function yearlyMortality(w: World, years: number): number {
 
 /** Whether the draw that a relative of the player has for themself, and not of the world, falls on them on that 1 January: it can be asked before the day comes. */
 export const diesInYear = (w: World, id: Id, day: Day): boolean =>
-  // Of who has married into the family since the signs of that year were felt, nobody would have had any.
-  !(isKinId(id) && (w.persons[id]!.wed?.day ?? -Infinity) > addMonths(day, -SIGN_MONTHS)) && hash01(w.seed, id, KIN_DRAW, DEATH, day) < yearlyMortality(w, yearsBetween(w.persons[id]!.birthDay, day));
+  // Of who has married into the family since the signs of that year were felt, or was played until then, nobody would have had any.
+  !(isKinId(id) && (w.persons[id]!.wed?.day ?? -Infinity) > addMonths(day, -SIGN_MONTHS)) && !(w.dynasty?.heads.some(({ personId, to }) => personId === id && to !== null && to > addMonths(day, -SIGN_MONTHS)) ?? false) && hash01(w.seed, id, KIN_DRAW, DEATH, day) < yearlyMortality(w, yearsBetween(w.persons[id]!.birthDay, day));
 
 /**
  * Decides who dies this year and returns their ids, ascending. The caller

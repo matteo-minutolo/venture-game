@@ -173,8 +173,7 @@ function adopt(w: World, me: Id, { year, index, cost }: Extract<ChildCommand, { 
   });
   setExtra(w.persons[id]!, 'adopted', true);
   writeKin(w, id, parents);
-  // What formed before they came.
-  for (const { at, chance } of w.pack.params.children.traits) if (yearsBetween(birthDay, w.day) >= at) formAt(w, id, at, chance, []);
+  formBefore(w, id);
   setExtra(w.persons[id]!, 'upbringing', { ...broughtUpFrom(w, birthDay), named: true });
   welcome(w, id);
   tellFamily(w, 'childCame', id, { how: 'adopted' }, spouse ?? undefined);
@@ -247,6 +246,11 @@ function stepBirth(w: World): void {
 }
 
 const isMine = (w: World, childId: Id): boolean => w.playerId !== null && kinOf(w, w.playerId).children.includes(childId);
+
+/** What had formed in somebody who comes grown, or half so, at each age they have lived: of whoever was near them nobody knows. */
+export function formBefore(w: World, personId: Id): void {
+  for (const { at, chance } of w.pack.params.children.traits) if (yearsBetween(w.persons[personId]!.birthDay, w.day) >= at) formAt(w, personId, at, chance, []);
+}
 
 /** What forms at that age, by who is near them. */
 function formAt(w: World, childId: Id, at: number, chance: number, near: readonly Id[]): void {

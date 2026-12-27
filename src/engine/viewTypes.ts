@@ -1526,7 +1526,7 @@ export interface ConditionView {
   condition: ConditionId;
   sinceIso: string;
   attention: number;
-  care: { level: Care; costsM: [Cents, Cents, Cents]; buys: 'time' | 'odds'; attention: [number, number, number] | null } | null;
+  care: { level: Care; costsM: [Cents, Cents, Cents]; buys: 'time' | 'odds' | 'both'; attention: [number, number, number] | null } | null;
   /** Of a serious illness of the player: that to have no more than so many points to do heals it sooner too, for nothing; and whether it is so today. */
   rest: { upTo: number; isResting: boolean } | null;
 }

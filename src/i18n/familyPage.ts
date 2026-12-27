@@ -191,6 +191,7 @@ export const familyPage = {
     careText: '{name}: {care}.', careTextMine: 'Per te: {care}.', /** What it buys: of the player to heal sooner, of anybody else more chances. */
     buys: {
       time: 'Con cure migliori guarisci prima e ti resta più attenzione.',
+      both: 'Con cure migliori hai più probabilità di guarire, ma nessuna certezza; e se guarisci, guarisci prima. Conta ogni mese di cure, non solo l’ultimo.',
       odds: 'Con cure migliori ha più probabilità di guarire, ma nessuna certezza. Conta ogni mese di cure, non solo l’ultimo.',
     },
     takes: 'Ti toglie {points}', takesNone: 'Non ti toglie attenzione',

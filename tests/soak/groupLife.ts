@@ -184,7 +184,7 @@ function partnersOf(): { look(w: World, me: Id): void; end(w: World): GroupGame[
     look(w, me) {
       for (const { kind, companyId, data } of read(w)) {
         if (companyId === null) continue;
-        if (kind === 'groupChanged' && data.what === 'contribute' && Number(data.fromId) !== me && w.persons[Number(data.fromId)] !== undefined) {
+        if (kind === 'groupChanged' && data.what === 'contribute' && Number(data.fromId) !== me && w.persons[Number(data.fromId)] !== undefined && (w.companies[Number(data.toId)]?.shares[me] ?? 0) > 0) {
           all.push({ personId: Number(data.fromId), holdingId: Number(data.toId), companyId, shares: Number(data.shares), paid: 0, each: 0 });
         } else if (kind === 'dividend') {
           for (const one of all) if (one.companyId === companyId) one.paid += one.shares * Number(data.perShare);

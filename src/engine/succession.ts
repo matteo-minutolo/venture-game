@@ -7,7 +7,7 @@ import { giftsOf, ownStudies, startCareer } from './abilities';
 import { passRightsOf, syncBoard } from './board';
 import { handOnContacts, loosenTies, opinionsOfPlayer } from './bonds';
 import { companiesOf } from './captable';
-import { bindingPosts, MAX_POSTS, meet, meetThoseOf, mostImportant } from './careers';
+import { bindingPosts, meet, meetThoseOf, mostImportant } from './careers';
 import { setExtra } from './columns';
 import { endDynasty } from './dynastyStory';
 import { divide, settleEstate } from './estate';
@@ -269,7 +269,10 @@ function goOnUnplayed(w: World, person: Person): void {
   if (wed !== undefined) setExtra(person, 'wed', { to: wed.to, day: wed.day });
   // They see to it by themself.
   if (ills !== undefined) setExtra(person, 'ills', ills.map(({ id, since, until, cared }) => ({ id, since, until, care: 0 as const, ...(cared !== undefined && { cared }) })));
-  if (posts !== undefined) w.careers[person.id] = mostImportant(posts.map(({ card: _, ...post }) => post)).slice(0, MAX_POSTS);
+  if (posts === undefined) return;
+  w.careers[person.id] = mostImportant(posts);
+  // What still keeps from trading keeps who is played now (`bound`).
+  for (const post of w.careers[person.id]!) delete post.card;
 }
 
 // ---- Retiring

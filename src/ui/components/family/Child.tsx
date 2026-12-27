@@ -57,14 +57,15 @@ function Likeness({ child: { person: { id, sex }, words, traits, abilities } }: 
   );
 }
 
-function School({ child: { person, upbringing }, ask, say }: Props & { ask: FamilyAskView | undefined }) {
-  const { school, sinceIso, schools } = upbringing!, s = t.school;
+function School({ child: { person, relation, upbringing }, ask, say }: Props & { ask: FamilyAskView | undefined }) {
+  const { school, sinceIso, schools, pays } = upbringing!, s = t.school, isWard = relation !== 'child' && relation !== 'self';
   const priceOf = (cost: number) => (cost === 0 ? s.free : fill(s.year, { sum: fmtExactMoney(cost) }));
   return (
     <section className={`family-part${ask === undefined ? '' : ' family-asked'}`} data-testid="family-school">
       <h3>{s.title}</h3>
       <p>{sinceIso === null ? s.tooYoung : fill(s.now, { name: lower(s.names[school]), date: fmtDate(sinceIso) })}</p>
       {ask !== undefined && <p>{fill(t.until, { date: fmtDate(ask.untilIso) })} {s.keeps}</p>}
+      {isWard && <p className="quiet">{fill(s.pays[pays], { name: person.firstName })}</p>}
       {schools.length > 0 && (
         <ul className="family-options three">
           {schools.map(({ school: one, costY }) => {
@@ -181,9 +182,9 @@ export function Child({ child, asks, say }: Props & { asks: FamilyAskView[] }) {
       {naming !== undefined && <Naming child={child} ask={naming} say={say} />}
       {child.upbringing !== null && child.upbringing.studies === null && askOf('studies') === undefined && <School child={child} ask={askOf('school')} say={say} />}
       {child.upbringing !== null && <Studies child={child} ask={askOf('studies')} say={say} />}
-      <Likeness child={child} />
+      {child.relation !== 'self' && <Likeness child={child} />}
       {child.upbringing !== null && <Mentor child={child} say={say} />}
-      {child.upbringing === null && <Work personId={child.person.id} say={say} />}
+      {child.upbringing === null && child.relation !== 'self' && <Work personId={child.person.id} say={say} />}
     </>
   );
 }

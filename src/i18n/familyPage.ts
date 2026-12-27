@@ -99,6 +99,8 @@ export const familyPage = {
 
   // Children
   child: { m: 'Tuo figlio', f: 'Tua figlia' } satisfies BySex,
+  /** Of a brother, a sister, a cousin: {relation} in a word. */
+  ofYours: { m: 'Tuo {relation}', f: 'Tua {relation}' } satisfies BySex,
   withParent: 'Con {name}',
   wish: {
     tab: 'Avere un figlio',
@@ -143,6 +145,7 @@ export const familyPage = {
     free: 'Gratuita', year: '{sum} l’anno', now: 'Oggi: {name}, dal {date}.',
     tooYoung: 'È ancora presto per la scuola.',
     choose: 'Scegli: {name}',
+    pays: { them: 'La paga {name}, con la sua parte di eredità. Se non basta e scegli una scuola che costa, la paghi tu.', you: 'La paghi tu.' },
     text: '{name}: {school}.', note: 'La scuola cambia quanto del suo talento si vede da giovane, non quanto ne ha.', done: '{name}: {school}.',
     cost: 'Costo', keeps: 'Se non scegli, resta alla scuola di oggi.',
   },

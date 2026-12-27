@@ -1492,8 +1492,10 @@ export interface MentorOffer { mentorId: Id; ability: Ability }
 
 /** What a child likes to do, for all that can be seen of it: never what they are good at. The words are in the interface (src/i18n/familyPage.ts). */
 export type ChildWord = 'careful' | 'sociable' | 'curious' | 'handy' | 'leader';
+/** `relation`: `self` of who is played before they are grown; a brother or a sister, or whatever else they are, of who was brought up by who was played before. */
 export interface ChildView {
   person: LifePerson;
+  relation: Relation | 'self';
   age: number;
   /** Null where nobody else is known. */
   otherParent: LifePerson | null;
@@ -1506,6 +1508,8 @@ export interface ChildView {
     school: SchoolId;
     /** Null while they are of no age for one. */
     sinceIso: string | null;
+    /** Whose money pays for it, or would for a dearer one: that of who is played, or what a brother or a sister was left. */
+    pays: 'you' | 'them';
     mentor: LifePerson | null;
     studies: { level: SchoolLevel; field: Ability; untilIso: string } | null;
     schools: SchoolOffer[];
@@ -1542,6 +1546,8 @@ export interface FamilyView {
   spouse: SpouseView | null;
   /** The youngest last; those of age too, with no `upbringing` once they study no more. */
   children: ChildView[];
+  /** Who else grows up in the care of who is played: themself, not of age yet, and those that who was played before brought up. */
+  wards: ChildView[];
   /** Whether they want a child with who they are married to, and why they may not. */
   child: { wants: boolean; block: FamilyBlock | null };
   /** The player's own health, and that of who lives with them where it is known. */

@@ -171,8 +171,9 @@ describe('who knows the family', () => {
 describe('the rest of the world', () => {
   /** All but the player, their parents, and what is kept of and for them. */
   function others(world: World): string {
-    const { player, bonds, families, persons, past, cash, ...rest } = structuredClone(world);
-    void [player, bonds, cash];
+    const { player, bonds, families, persons, past, cash, houses, ...rest } = structuredClone(world);
+    // Their family has as much of a name as they come from.
+    void [player, bonds, cash, houses];
     const { familyId, kin } = persons[world.playerId!]!;
     for (const id of [world.playerId!, ...kin!.parents]) for (const all of [persons, past]) delete all[id];
     delete families[familyId];

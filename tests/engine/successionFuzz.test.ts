@@ -16,6 +16,7 @@ import { it as words } from '../../src/i18n/it';
 import { moves as bonds } from './fuzz/bonds';
 import { moves as chair } from './fuzz/chair';
 import { moves as estates } from './fuzz/estate';
+import { moves as houses } from './fuzz/houses';
 import { moves as family } from './fuzz/family';
 import { moves as founding } from './fuzz/founding';
 import { moves as holding } from './fuzz/holding';
@@ -47,7 +48,7 @@ function dieTomorrow(w: World): void {
   });
 }
 
-const ALL = [votes, trades, proposals, chair, jobs, mandate, setbacks, founding, study, life, bonds, family, holding, estates];
+const ALL = [votes, trades, proposals, chair, jobs, mandate, setbacks, founding, study, life, bonds, family, holding, estates, houses];
 const DAYS = Number(process.env.SUCCESSION_DAYS ?? 400);
 
 it.each([841, 842, 843])('seed %d', (seed) => {

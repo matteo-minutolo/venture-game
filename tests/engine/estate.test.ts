@@ -59,7 +59,7 @@ function die(w: World, id: Id): EstatePart[] {
 function problems(w: World): string[] {
   const copy = structuredClone(w), me = copy.playerId!, isGone = copy.persons[me]!.deathDay !== null;
   letGoOfDead(copy, Object.values(copy.persons).filter(({ id, deathDay }) => deathDay !== null && id !== me).map(({ id }) => id));
-  return checkInvariants(copy).filter((problem) => !isGone || !/player|person \d+ keeps|will of|married/.test(problem));
+  return checkInvariants(copy).filter((problem) => !isGone || !/player|person \d+ keeps|will of|married|house \d+: led by/.test(problem));
 }
 const cashOf = (parts: readonly EstatePart[], id: Id) => parts.find(({ personId }) => personId === id)?.cash ?? 0;
 /** A company of which those hold so much, worth something to everybody. */
@@ -540,11 +540,17 @@ describe('by whose death it is', () => {
     const of = (id: Id) => estateRules(w, { id }) !== null;
     expect([of(me), of(child), of(stranger)]).toEqual([true, true, false]);
     w.pack.params.estate.reach = 'world';
+    // Not before the game begins (see housesContract.test.ts).
+    expect(of(stranger)).toBe(false);
+    w.day += 1;
     expect(of(stranger)).toBe(true);
     w.identities = { packId: 'x', title: 'x', companies: {}, personIds: [stranger, child], familyIds: [], drawnNames: {}, taken: { companies: [], people: [] } };
     expect([of(me), of(child), of(stranger)]).toEqual([true, false, false]);
     delete w.identities;
     w.player!.gameOver = true;
+    // Then they are as anybody else of the world.
+    expect([of(me), of(child)]).toEqual([true, true]);
+    w.pack.params.estate.reach = 'player';
     expect([of(me), of(child)]).toEqual([false, false]);
   });
 

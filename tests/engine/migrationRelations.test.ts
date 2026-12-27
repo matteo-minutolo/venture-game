@@ -17,7 +17,7 @@ import { deserialize, problemsInSave, SAVE_VERSION, SaveError, serialize } from 
 import { advanceDays } from '../../src/engine/tick';
 import { NOTE_KINDS } from '../../src/engine/types';
 import type { World } from '../../src/engine/types';
-import { addLife, NO_HOLDINGS, NO_LEGACY, NO_LIFE, smallWorld, withFamilies, withPlayer } from './helpers';
+import { addLife, NO_HOLDINGS, NO_LEGACY, HOUSE_FIELDS, NO_OTHER_HOUSES, NO_LIFE, smallWorld, withFamilies, withPlayer } from './helpers';
 import { characterMovesOf, fingerprintOf11, playOn } from './playOn';
 
 const folder = new URL('../fixtures/', import.meta.url);
@@ -55,8 +55,8 @@ describe(V11, () => {
     const w = deserialize(textOf(V11));
     const { pack: { params, ...pack }, version, player, ...others } = before;
     expect(version).toBe(11);
-    expect(Object.keys(w)).toEqual([...Object.keys(before), 'dynasty', 'holdingIds', 'nextHoldingId', ...Object.keys(NO_LEGACY), 'holdingCash']);
-    expect({ ...w, pack: null, version: null, player: null }).toEqual({ ...others, pack: null, version: null, player: null, dynasty: w.dynasty, ...NO_HOLDINGS, ...NO_LEGACY });
+    expect(Object.keys(w)).toEqual([...Object.keys(before), 'dynasty', 'holdingIds', 'nextHoldingId', ...Object.keys(NO_LEGACY), ...HOUSE_FIELDS, 'holdingCash']);
+    expect({ ...w, pack: null, version: null, player: null }).toEqual({ ...others, pack: null, version: null, player: null, dynasty: w.dynasty, ...NO_HOLDINGS, ...NO_LEGACY, houses: w.houses, ...NO_OTHER_HOUSES });
     // Their living parents are now among those they have met: people have an opinion of them from here on.
     const parents = w.persons[w.playerId!]!.kin!.parents.filter((id) => w.persons[id] !== undefined);
     expect(parents.length).toBeGreaterThan(0);

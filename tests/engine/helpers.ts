@@ -7,6 +7,8 @@ import { loadDataPack } from '../../src/engine/datapack';
 import type { DataPack, SetbackDef } from '../../src/engine/datapack';
 import { refreshAttention, stepMotionsDay } from '../../src/engine/governance';
 import { HOLDING_FROM } from '../../src/engine/holdingIds';
+import { GREAT_FROM } from '../../src/engine/kinIds';
+import { makeTie } from '../../src/engine/houseTies';
 import { initialMarkets } from '../../src/engine/macro';
 import { salaryFor } from '../../src/engine/pay';
 import { seedRng } from '../../src/engine/rng';
@@ -17,6 +19,7 @@ import { kinOf } from '../../src/engine/kin';
 import { FAMILIES_FOR_OLD_GAMES, NOTES_OF_FAMILIES } from '../../src/engine/migrations/family';
 import { ESTATES_FOR_OLD_GAMES, NOTES_OF_ESTATES } from '../../src/engine/migrations/estate';
 import { HOLDINGS_FOR_OLD_GAMES, NOTES_OF_HOLDINGS } from '../../src/engine/migrations/holding';
+import { HOUSES_FOR_OLD_GAMES } from '../../src/engine/migrations/houses';
 import { bringKin } from '../../src/engine/people';
 import type { NewKin } from '../../src/engine/people';
 import { TRAIT_CHOICES_FOR_OLD_GAMES } from '../../src/engine/migrations/character';
@@ -96,6 +99,9 @@ export function mkWorld(seed: number): World {
     taxDue: [],
     pacts: {},
     passing: null,
+    houses: {},
+    houseTies: [],
+    nextHouseKinId: GREAT_FROM,
     holdingCash: {},
   };
 }
@@ -167,6 +173,9 @@ export function asUnknown(w: World): World {
 export const NO_HOLDINGS = { holdingIds: [], nextHoldingId: HOLDING_FROM, holdingCash: {} };
 /** Of what people leave, what a world has where nobody has thought of it. */
 export const NO_LEGACY = { wills: {}, gifts: [], taxDue: [], pacts: {}, passing: null };
+/** The same of the great families, but for that of who is played, which there always is. */
+export const HOUSE_FIELDS = ['houses', 'houseTies', 'nextHouseKinId'];
+export const NO_OTHER_HOUSES = { houseTies: [], nextHouseKinId: GREAT_FROM };
 
 /** Inserts a minimal valid company, with no shares issued, and returns it; whoever leads it, if a person already there, has the post. */
 export function mkCompany(w: World, overrides: Partial<Company> = {}): Company {
@@ -485,7 +494,7 @@ type WithNotes = { bonds: { weights: object; years: object } };
 const noted = <P extends WithNotes>({ bonds }: P, { weights, years }: P['bonds']) => ({ ...bonds, weights: { ...bonds.weights, ...weights }, years: { ...bonds.years, ...years } });
 
 /** The parameters of an old game with those of what people leave, as version 15 gives them (see migrations/estate.ts). */
-export const withEstates = <P extends WithNotes>(params: P) => ({ ...params, estate: ESTATES_FOR_OLD_GAMES, bonds: noted(params, NOTES_OF_ESTATES) });
+export const withEstates = <P extends WithNotes>(params: P) => ({ ...params, estate: ESTATES_FOR_OLD_GAMES, houses: HOUSES_FOR_OLD_GAMES, bonds: noted(params, NOTES_OF_ESTATES) });
 /** The same with those of holdings too, as version 14 gives them (see migrations/holding.ts). */
 export const withHoldings = <P extends WithNotes>(params: P) => withEstates({ ...params, holding: HOLDINGS_FOR_OLD_GAMES, bonds: noted(params, NOTES_OF_HOLDINGS) });
 /** The same with those of families too, as version 13 gives them (see migrations/family.ts). */
@@ -539,6 +548,42 @@ export function addLegacy(w: World): ReturnType<typeof addFamily> & { companyId:
   w.pacts[pact] = { id: pact, companyId: c.id, leadId: me, memberIds: [me, son].sort((a, b) => a - b), since: w.day - 200, until: w.day + 1_600 };
   refreshAttention(w);
   return { ...family, companyId: c.id, pact };
+}
+
+/**
+ * Two great families of the world beside that of the player, as houses.ts will leave them: each led by who has more than half of a listed company, who is married and has two children, one of age; the first an
+ * ally of the player's, the second at feud with it. In a world begun with them.
+ */
+export function addHouses(w: World): { ally: Id; foe: Id; heads: [Id, Id]; children: [[Id, Id], [Id, Id]]; companyIds: [Id, Id] } {
+  const mine = w.dynasty!.familyId, years = (n: number) => w.day - Math.ceil(n * 365.2425);
+  const listed = w.companyIds.map((id) => w.companies[id]!).filter((c) => c.listed && w.persons[c.ceoId]?.kin === undefined && c.ceoId !== w.playerId);
+  const [first, second] = [listed[0]!, listed.find((c) => c.ceoId !== listed[0]!.ceoId && w.persons[c.ceoId]!.familyId !== w.persons[listed[0]!.ceoId]!.familyId)!];
+  const found = [first, second].map((c) => {
+    const head = w.persons[c.ceoId]!, { familyId, lastName } = head;
+    if (years(55) < head.birthDay) head.birthDay = years(55);
+    let missing = Math.floor(c.sharesOutstanding * 0.6) - (c.shares[head.id] ?? 0);
+    for (const { holderId, shares } of holdersOf(w, c.id)) {
+      const n = Math.min(shares, missing);
+      if (holderId === head.id || n <= 0) continue;
+      transferShares(w, c.id, holderId, head.id, n);
+      missing -= n;
+    }
+    syncBoard(w, c);
+    const spouse = bringKin(w, { of: 'house', firstName: 'Nora', lastName: 'Valli', sex: head.sex === 'm' ? 'f' : 'm', birthDay: years(50), familyId: null }).id;
+    beginWedding(w, head.id, spouse);
+    const children = ['Pia', 'Ugo'].map((firstName, i) => {
+      const { id } = bringKin(w, { of: 'house', firstName, lastName, sex: i === 0 ? 'f' : 'm', birthDay: years(i === 0 ? 24 : 9), familyId, kin: { parents: [head.id, spouse], partners: [], children: [] } });
+      for (const parent of [head.id, spouse]) w.persons[parent]!.kin!.children.push(id);
+      return id;
+    }) as [Id, Id];
+    w.houses[familyId] = { headId: head.id, since: years(20), prestige: 0.6 };
+    return { familyId, headId: head.id, children, companyId: c.id };
+  });
+  const [ally, foe] = [found[0]!, found[1]!];
+  makeTie(w, mine, ally.familyId, 'alliance', 'partners', [w.playerId!, ally.headId]);
+  makeTie(w, mine, foe.familyId, 'feud', 'takeover', [w.playerId!, foe.headId]);
+  refreshAttention(w);
+  return { ally: ally.familyId, foe: foe.familyId, heads: [ally.headId, foe.headId], children: [ally.children, foe.children], companyIds: [ally.companyId, foe.companyId] };
 }
 
 /** The player has died today, and it waits to be said as whom to go on: the son has had all there was. As tick.ts leaves it, but for what succession.ts will do. */

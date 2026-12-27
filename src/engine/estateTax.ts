@@ -5,6 +5,7 @@ import type { EstateParams } from './estatePack';
 import { publicWorth } from './fairPrice';
 import { sellForCash } from './holdingMoney';
 import { familyGoesOn, livingCostM } from './household';
+import { houseOf } from './houses';
 import { isMinor, isTold } from './kin';
 import { isKinId } from './kinIds';
 import { balance, transfer } from './ledger';
@@ -18,13 +19,16 @@ import { companyOf, mulDiv } from './util';
 export type EstateRules = Pick<EstateParams, 'tax' | 'split' | 'gifts' | 'slighted'>;
 
 /**
- * By which rules what that person leaves is divided and taxed; null for whoever's goes to their nearest relative untaxed, as it always has. Who is played, and who is kin of theirs, where `estate.reach` is
- * `player`; everybody where it is `world` (4D); never who has the name of a real person, nor in a game begun before characters without one.
+ * By which rules what that person leaves is divided and taxed; null for whoever's goes to their nearest relative untaxed, as it always has. Who is played, and who is kin of theirs, as long as their family goes
+ * on; and, once a game has begun and whether or not anybody plays it, who is of a great family, or everybody, as `estate.reach` says. Never who has the name of a real person.
  */
 export function estateRules(w: World, { id }: Pick<Person, 'id'>): EstateRules | null {
-  if (w.identities?.personIds.includes(id) === true || !familyGoesOn(w)) return null;
+  if (w.identities?.personIds.includes(id) === true) return null;
   const { estate } = w.pack.params;
-  return estate.reach === 'world' || id === w.playerId || isKinId(id) || isTold(w, id) ? estate : null;
+  if (familyGoesOn(w) && (id === w.playerId || isKinId(id) || isTold(w, id))) return estate;
+  // Not in the years before a game begins, when nobody knows yet who has a real name.
+  if (estate.reach === 'player' || w.day <= w.startDay) return null;
+  return estate.reach === 'world' || houseOf(w, id) !== null ? estate : null;
 }
 
 /** So much, to the cent or to the share, in proportion to those weights; what does not divide goes to the first who has any. */

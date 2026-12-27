@@ -13,9 +13,11 @@ import { freeFirstName } from './identities';
 import { balance, newId, transfer } from './ledger';
 import { ownsDeath } from './health';
 import { isMinor, isTold, relationOf, relativesOf, sharesFamily, spendsAsPlayer } from './kin';
-import { isKinId, newKinId } from './kinIds';
+import { houseOf } from './houses';
+import { isFamilyKinId, isKinId, newHouseKinId, newKinId } from './kinIds';
 import { tellEstate } from './legacy';
 import { payLoansOf } from './lifeEvents';
+import { startingFame } from './prestige';
 import { ramp } from './longRun';
 import { chance, hash01, pick, randInt, randNormal } from './rng';
 import { withdrawAll } from './rounds';
@@ -104,23 +106,26 @@ export function createPerson(
 export interface NewKin extends Pick<Person, 'firstName' | 'lastName' | 'sex' | 'birthDay' | 'look' | 'traits' | 'gifts' | 'kin'> {
   /** Null for who has a family of their own that the world does not know. */
   familyId: Id | null;
+  /** For which family they come: that of the player, if not said, or one of the great ones of the world, and then with an id of that range. */
+  of?: 'player' | 'house';
 }
 
 /**
- * Adds to the world somebody born, adopted or met by the player: with an id of the range of the family (kinIds.ts), and without a draw or an id of the world, which goes on as
+ * Adds to the world somebody born, adopted or met by the player, or for a great family (`of`): with an id of the range of either (kinIds.ts), and without a draw or an id of the world, which goes on as
  * it would have. They have nothing, and nobody has heard of them more than of anybody else.
  */
-export function bringKin(w: World, { familyId, firstName, lastName, sex, birthDay, ...extras }: NewKin): Person {
-  const id = newKinId(w);
+export function bringKin(w: World, { familyId, firstName, lastName, sex, birthDay, of = 'player', ...extras }: NewKin): Person {
+  const newId = of === 'house' ? newHouseKinId : newKinId;
+  const id = newId(w);
   let family = familyId === null ? undefined : w.families[familyId];
   if (familyId === null) {
-    family = { id: newKinId(w), name: lastName, memberIds: [] };
+    family = { id: newId(w), name: lastName, memberIds: [] };
     w.families[family.id] = family;
   }
   if (family === undefined) throw new Error(`unknown family ${familyId}`);
   const { country, currency } = w.pack;
   const person: Person = {
-    id, firstName, lastName, sex, birthDay, deathDay: null, familyId: family.id, country, currency, repIndustry: initialFame(w, id), repPublic: 0, isPlayer: false,
+    id, firstName, lastName, sex, birthDay, deathDay: null, familyId: family.id, country, currency, repIndustry: startingFame(w, id, family.id), repPublic: 0, isPlayer: false,
     // Where abilities do not grow each has one for ever: as good as anybody.
     ...(!w.pack.params.abilities.grows && { flat: averageAbility(w) }),
   };
@@ -154,16 +159,16 @@ export const diesInYear = (w: World, id: Id, day: Day): boolean =>
  * Decides who dies this year and returns their ids, ascending. The caller
  * must then call `settleDeath` and `leaveAllPosts` for each. The player does not die. Their relatives have a draw of
  * their own: how many of them are left must not change who else dies. So has whoever came into the world for the family of the player; of who comes from
- * the world, has married into the family and whose death is for health.ts to decide, the draw is taken and thrown away.
+ * the world, has married into the family and whose death is for health.ts to decide, the draw is taken and thrown away. Who has come into it for a great family has a draw of their own too.
  */
 export function stepPeopleYear(w: World): Id[] {
   const died: Id[] = [];
   const persons = Object.values(w.persons).sort((a, b) => a.id - b.id);
   for (const p of persons) {
     if (p.deathDay !== null || p.isPlayer) continue;
-    const lives = isKinId(p.id) || sharesFamily(w, p.id) ? !diesInYear(w, p.id, w.day) : !chance(w, yearlyMortality(w, age(w, p)));
+    const lives = isFamilyKinId(p.id) || sharesFamily(w, p.id) ? !diesInYear(w, p.id, w.day) : !chance(w, yearlyMortality(w, age(w, p)));
     // Of those who come into the world as children, nobody dies before they are of age.
-    if (lives || ownsDeath(w, p.id) || (isKinId(p.id) && isMinor(w, p.id))) continue;
+    if (lives || ownsDeath(w, p.id) || (isFamilyKinId(p.id) && isMinor(w, p.id))) continue;
     p.deathDay = w.day;
     died.push(p.id);
   }
@@ -212,16 +217,19 @@ function heirByKin(w: World, dead: Person): Person | undefined {
     .sort((a, b) => a.rank - b.rank || a.young - b.young || a.p.birthDay - b.p.birthDay || a.p.id - b.p.id)[0]?.p;
 }
 
+/** For whose family somebody comes into the world on the day that person dies: that of who is played, or a great one. */
+const sideOf = (w: World, dead: Person): 'player' | 'house' => (isKinId(dead.id) || isTold(w, dead.id) || sharesFamily(w, dead.id) ? 'player' : 'house');
+
 /** Somebody of an age to have what others leave, whom the world had not heard of, of that family or of one of their own; without a draw of the world, or an id of it. */
 function unheardOf(w: World, dead: Person, familyId: Id | null, lastName: string): Person {
   const u = (which: number) => hash01(w.seed, dead.id, KIN_DRAW, HEIR, which);
   const sex = u(0) < 0.5 ? 'm' : 'f';
   const names = sex === 'm' ? w.pack.names.male : w.pack.names.female;
   const [youngest, oldest] = NEW_HEIR_AGE;
-  return bringKin(w, { familyId, lastName, sex, firstName: names[Math.floor(u(1) * names.length)]!, birthDay: w.day - Math.ceil((youngest + (oldest - youngest) * u(2)) * DAYS_PER_YEAR) });
+  return bringKin(w, { of: sideOf(w, dead), familyId, lastName, sex, firstName: names[Math.floor(u(1) * names.length)]!, birthDay: w.day - Math.ceil((youngest + (oldest - youngest) * u(2)) * DAYS_PER_YEAR) });
 }
 
-/** Shares must be somebody's: where estates are not divided, for who has come into the world for the family of the player and leaves nobody, a relative of theirs. */
+/** Shares must be somebody's: where estates are not divided, for who has come into the world for the family of the player, or is of a great one, and leaves nobody, a relative of theirs. */
 const unknownRelative = (w: World, dead: Person): Person => unheardOf(w, dead, dead.familyId, dead.lastName);
 
 /** Whoever buys what nobody else has the cash for: of no family of anybody's. */
@@ -239,7 +247,7 @@ function heirOf(w: World, dead: Person): Person | null {
     const nearest = heirByKin(w, dead);
     if (nearest !== undefined) return nearest;
     // No heir is made up for the money alone of a relative of the player.
-    if (isKinId(dead.id) || isTold(w, dead.id)) return w.holdings[dead.id] === undefined ? null : unknownRelative(w, dead);
+    if (isFamilyKinId(dead.id) || isTold(w, dead.id) || houseOf(w, dead.id) !== null) return w.holdings[dead.id] === undefined ? null : unknownRelative(w, dead);
   }
   // Relatives who died on the same day may still be waiting for their own `settleDeath`.
   const [eldest] = w.families[dead.familyId]!.memberIds

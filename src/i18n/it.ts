@@ -10,6 +10,7 @@ import type {
 import { career } from './career';
 import { chair } from './chair';
 import { estateBlocks, estatePlain, estateTags } from './estate';
+import { houseBlocks, housePlain, houseTags } from './houses';
 import { holdingBlocks, holdingNews, holdingTags } from './group';
 
 const stage: Record<Stage, string> = {
@@ -161,6 +162,7 @@ const newsTag: Record<NewsKind, string> = {
   ...holdingTags,
   ...estateTags,
   traitFormed: 'Famiglia',
+  ...houseTags,
 };
 
 /** `withAmount` is used only when the amount is known. */
@@ -248,6 +250,7 @@ const newsText: Record<NewsKind, { plain: string; withAmount?: string }> = {
   ...holdingNews,
   ...estatePlain,
   traitFormed: { plain: 'Il carattere di tuo figlio prende forma.' },
+  ...housePlain,
 };
 
 const column: Record<Exclude<CompanySort['by'], 'myStake'>, string> = {
@@ -536,6 +539,7 @@ const errors: Record<
   tooGood: 'È troppo in gamba per questa azienda: non verrebbe, nemmeno per te.',
   ...holdingBlocks,
   ...estateBlocks,
+  ...houseBlocks,
   tooManyGames: 'Hai già 10 partite, il massimo. Elimina una partita per fare posto a un’altra.',
   openElsewhere: 'Questa partita è già aperta in un’altra scheda. Continua da lì, oppure chiudi quella scheda e riprova.',
 };

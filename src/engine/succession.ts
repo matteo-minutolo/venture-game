@@ -19,6 +19,7 @@ import { copyOf } from './groupPreview';
 import { passSeats, sayAgain, saidByDead, speakAfterPassage } from './heirVotes';
 import { everyCompany, isHolding } from './holdings';
 import { livingCosts } from './household';
+import { passHouse } from './houses';
 import { discardOffers, giveBackAll } from './jobs';
 import { isMinor, isTold, relationOf, stepsFrom } from './kin';
 import { balance, transfer } from './ledger';
@@ -31,6 +32,7 @@ import { age } from './people';
 import { refundOffer } from './pending';
 import { noteWithin } from './player';
 import { playerEscrow } from './playerBooks';
+import { fameOfName } from './prestige';
 import { rolesOf, seatOf } from './roles';
 import { withdrawAll } from './rounds';
 import { takeInCharge } from './schooling';
@@ -180,7 +182,7 @@ function writeDown(w: World, person: Person): void {
 function inheritedFame(w: World, heirId: Id, theirs: number): number {
   const { famePart, fameStars } = w.pack.params.estate.passage;
   const own = fameOf(w, heirId);
-  return Math.max(own, Math.min((fameStars - 1) / 4, own + famePart * Math.max(0, theirs - own)));
+  return Math.max(own, Math.min((fameStars - 1) / 4, own + famePart * Math.max(0, theirs - own)), fameOfName(w, heirId));
 }
 
 /** The costs of the shares the heir has: what they had cost whoever left or gave them (`Person.basis`), and since when; and what the others are worth today, for nobody has kept what those had cost. */
@@ -244,6 +246,7 @@ export function passOn(w: World, heirId: Id, why: Exclude<Head['why'], 'founded'
   w.passing = null;
   w.playerId = heirId;
   [before.isPlayer, heir.isPlayer] = [false, true];
+  passHouse(w, heirId);
   const heads = w.dynasty!.heads;
   const past = heads.at(-1)!, lived = momentsOfALife(w);
   past.to = w.day;

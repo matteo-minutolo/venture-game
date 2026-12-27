@@ -1,0 +1,78 @@
+/** What a data pack says of the great families: which they are, how they live, what joins and parts them, and what their name is worth. Apart from datapack.ts as familyPack.ts is, and like it loading nothing of the engine but types.ts. */
+import { z } from 'zod';
+import type { FamilyKind } from './types';
+
+export interface HouseParams {
+  /** `world`: the most important families of the world marry, have children, divide and quarrel. `player`, in games begun before them: there is that of who is played, and no other. */
+  reach: 'world' | 'player';
+  /** How many there are in a world of scale 1, and at most in any; that of the player takes nobody's place. */
+  perScale: number;
+  most: number;
+  /** Which families may be: those who decide for an established company and whose head is among so many of the richest, or with so many stars of prestige. */
+  rise: { richest: number; stars: number };
+  /** After how many years with nothing to hold it up one is a family as any other. */
+  fall: { years: number };
+  /** Living members who are kept, at most: beyond, those furthest from the head leave the scene, unless they have shares or a post. And for how many years the dead of theirs are remembered for that alone. */
+  members: number;
+  rememberedYears: number;
+  ways: {
+    /** The part of their weddings that are with another great family. How old they marry and have children is `DynastyParams.relatives`. */
+    among: number;
+    /** The part of the heads who write a will; and of those who put a child at the head of a company too early. */
+    wills: number;
+    early: number;
+  };
+  ties: {
+    /** What one between their families adds to how inclined somebody is, -1..1 (`tiltOf`); but not to who thinks at least so much the other way, from -100 to 100: they have a mind of their own. */
+    lean: number;
+    ownMind: number;
+    /** How long each lasts if nothing keeps it alive; for how many years two have to be partners for it to be a reason; and how many one family has at most of each. */
+    allianceYears: number;
+    feudYears: number;
+    partnersYears: number;
+    most: number;
+    /** What peace costs, as a part of what the head of the other is worth to everybody; and after a no, how many months before it is heard again. */
+    peacePart: number;
+    restMonths: number;
+  };
+  /** All of it 0..1, as fame is: a quarter is a star. */
+  prestige: {
+    /** That of the family of the player on the first day, by what they come from. */
+    start: Record<FamilyKind, number>;
+    /** What a year adds: for a company of theirs led well, of one established, up to so many; and who has founded one of these. What is lost by a bankruptcy, and by a quarrel in the family. */
+    ledY: number;
+    mostLed: number;
+    founder: number;
+    bankrupt: number;
+    quarrel: number;
+    /** The part of it that goes each year with no head of so many stars of fame and no established company. */
+    fadeY: number;
+    fadeStars: number;
+    /** What a child has of it as fame, and up to how many stars. */
+    childPart: number;
+    childStars: number;
+  };
+  /** How many entries about them a year, at most; and of how many of the first, besides those tied to the player, something is told. */
+  news: { aYear: number; first: number };
+}
+
+const part = z.number().min(0).max(1);
+const years = z.int().min(1).max(100);
+const stars = z.number().min(1).max(5);
+
+export const housesSchema = z.strictObject({
+  reach: z.enum(['world', 'player']),
+  perScale: z.number().min(0).max(100), most: z.int().min(0).max(200),
+  rise: z.strictObject({ richest: z.int().min(1).max(1000), stars }),
+  fall: z.strictObject({ years }),
+  members: z.int().min(2).max(40), rememberedYears: years,
+  ways: z.strictObject({ among: part, wills: part, early: part }),
+  ties: z.strictObject({
+    lean: part, ownMind: z.int().min(0).max(100), allianceYears: years, feudYears: years, partnersYears: years, most: z.int().min(1).max(20), peacePart: part, restMonths: z.int().min(0).max(120),
+  }),
+  prestige: z.strictObject({
+    start: z.strictObject({ unknown: part, comfortable: part, business: part, famous: part }),
+    ledY: part, mostLed: z.int().min(1).max(20), founder: part, bankrupt: part, quarrel: part, fadeY: part, fadeStars: stars, childPart: part, childStars: stars,
+  }),
+  news: z.strictObject({ aYear: z.int().min(0).max(52), first: z.int().min(0).max(200) }),
+}) satisfies z.ZodType<HouseParams>;

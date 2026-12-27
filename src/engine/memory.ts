@@ -12,7 +12,8 @@ import { companiesOf, rememberFounder, stake } from './captable';
 import { endWedding, namedByFamily } from './household';
 import { tidyIdentities } from './identities';
 import { isTold } from './kin';
-import { isKinId } from './kinIds';
+import { isFamilyKinId } from './kinIds';
+import { forgetOldHouses, houseOf } from './houses';
 import { estimate, publicNetWorth } from './knowledge';
 import { balance, transfer } from './ledger';
 import { dropTombstone } from './lifecycle';
@@ -56,6 +57,7 @@ export function reasonsToRemember(w: World, personId: Id): Why[] {
   const why: Why[] = [];
   if (personId === w.playerId || hasBeenPlayed(w, personId)) why.push('player');
   else if (isTold(w, personId)) why.push('kin');
+  else if (houseOf(w, personId) !== null) why.push('house');
   if (w.player?.met[personId] !== undefined) why.push('met');
   if (postsUntilToday(w, personId).some(({ kind, major }) => major && (kind === 'ceo' || kind === 'chair'))) why.push('leader');
   if (companiesOf(w, personId).some((id) => w.companies[id]!.listed && stake(w, id, personId) * OWNER_PART >= 1)) why.push('owner');
@@ -314,14 +316,15 @@ export function prunePeople(w: World): void {
     }
     const hasPart = person.isPlayer || w.roles[id] !== undefined || w.holdings[id] !== undefined
       || w.investorProfiles[id] !== undefined || open.has(id) || named.has(id) || w.careers[id] !== undefined
-      || w.player?.met[id] !== undefined || person.repIndustry >= FAMOUS || balance(w, id) >= ESTATE_FOR_AN_HEIR || isTold(w, id);
-    // Whoever has come into the world for the family of the player and is no relative any more leaves by themself: how many they are must not change who else does.
-    if (!hasPart && isKinId(id)) leaveScene(w, id);
+      || w.player?.met[id] !== undefined || person.repIndustry >= FAMOUS || balance(w, id) >= ESTATE_FOR_AN_HEIR || isTold(w, id) || houseOf(w, id) !== null;
+    // Whoever has come into the world for a family, the player's or a great one, and is of it no more leaves by themself: how many they are must not change who else does.
+    if (!hasPart && isFamilyKinId(id)) leaveScene(w, id);
     else if (!hasPart) idle.push(id);
   }
   const extra = idle.length - Math.ceil(IDLE_PER_COMPANY * w.companyIds.length);
   for (const id of idle.slice(0, Math.max(0, extra))) leaveScene(w, id);
   forgetDistant(w);
+  forgetOldHouses(w);
   // Those kept only because something named them.
   for (const key in w.past) {
     const id = Number(key);

@@ -15,9 +15,9 @@ import { advanceDay } from '../engine/tick';
 import { foretelling } from '../engine/traits';
 import { WORLD } from '../engine/types';
 import type { Cents, Command, ExecArea, Id, MeetingPlace, NewsKind, PostRef, Will, World } from '../engine/types';
-import type { BoardPreviewChange, CompanyFilter, CompanySort, OpenPostFilter, PeopleGroup, PeopleSort } from '../engine/viewTypes';
+import type { BoardPreviewChange, CompanyFilter, CompanySort, HouseSort, OpenPostFilter, PeopleGroup, PeopleSort } from '../engine/viewTypes';
 import {
-  actingView, adoptionView, boardPreviewView, characterView, companiesView, companyView, dealsView, decisionsView, estateView, facesView, fameRankingView, familyView, foundingView, giftView, groupPreviewView, groupsView, groupView, headerView, holdingTermsView, joinersView,
+  actingView, adoptionView, boardPreviewView, characterView, companiesView, companyView, dealsView, decisionsView, estateView, facesView, fameRankingView, familyView, foundingView, giftView, groupPreviewView, groupsView, groupView, headerView, holdingTermsView, housesView, houseView, joinersView,
   identitiesView, leadersView, marksView, newsView, overviewView, pactView, partnersView, passingView, payOutView, peopleView, personView, placesView, portfolioView, purchaseTargetsView, rankingsView, rulesView, sectorsView, storyView, treeView, viaView,
 } from '../engine/views';
 import { candidatesView, careerView, jobPreviewView, openPostsView } from '../engine/views/career';
@@ -103,6 +103,8 @@ const QUERIES: Record<string, Query> = {
   pact: (w, obs, [companyId]) => pactView(w, obs, companyId as Id),
   passing: (w, obs) => passingView(w, obs),
   story: (w, obs) => storyView(w, obs),
+  houses: (w, obs, [sort, offset, limit]) => housesView(w, obs, sort as HouseSort | undefined, offset as number | undefined, limit as number | undefined),
+  house: (w, obs, [familyId]) => houseView(w, obs, familyId as Id),
   leaders: (w, obs, [sectorId]) => leadersView(w, obs, sectorId as string),
   moneyMonths: (w, _obs, [sectorId, capital, payM]) => monthsOfMoney(w, sectorId as string, capital as Cents, payM as Cents | null),
   nameProblem: (w, _obs, [name]) => nameProblem(w, name as string),

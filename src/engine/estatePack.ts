@@ -3,8 +3,11 @@ import { z } from 'zod';
 import type { Cents } from './types';
 
 export interface EstateParams {
-  /** `player`: only what is left by who is played and by their relatives is divided and taxed. `world`: what everybody leaves (4D). */
-  reach: 'world' | 'player';
+  /**
+   * Whose estates go by these rules, besides those of who is played and of their relatives: nobody else's (`player`); those of the great families, divided and taxed (`houses`); or everybody's (`world`), and then
+   * who is of no great family goes on leaving all to one heir, who is taxed. Never those of real people.
+   */
+  reach: 'world' | 'houses' | 'player';
   /**
    * Of the whole estate and not of what each has, so that many heirs do not pay the low rates many times: nothing up to so much for each heir, and so much in all; then what each bracket says, from
    * its sum above that on. Paid in so many years if at least `sharesPart` of what was received is in shares; and never so that less is left than what so many months cost.
@@ -34,7 +37,7 @@ const part = z.number().min(0).max(1);
 const years = z.int().min(1).max(50);
 
 export const estateSchema = z.strictObject({
-  reach: z.enum(['world', 'player']),
+  reach: z.enum(['world', 'houses', 'player']),
   tax: z.strictObject({
     exemptEach: cents, exemptMost: cents,
     brackets: z.array(z.tuple([cents, z.number().min(0).max(0.9)])).min(1).max(10)

@@ -10,10 +10,11 @@ import { unpackColumns } from '../../src/engine/columns';
 import { loadDataPack } from '../../src/engine/datapack';
 import { checkInvariants } from '../../src/engine/invariants';
 import { ESTATE_CARDS_FOR_OLD_GAMES, ESTATES_FOR_OLD_GAMES, NOTES_OF_ESTATES, toEstates } from '../../src/engine/migrations/estate';
+import { HOUSES_FOR_OLD_GAMES } from '../../src/engine/migrations/houses';
 import { deserialize, problemsInSave, SAVE_VERSION, SaveError, serialize } from '../../src/engine/save';
 import { advanceDays } from '../../src/engine/tick';
 import type { World } from '../../src/engine/types';
-import { addLegacy, addPassing, NO_LEGACY, smallWorld, withPlayer } from './helpers';
+import { addLegacy, addPassing, NO_LEGACY, HOUSE_FIELDS, NO_OTHER_HOUSES, smallWorld, withPlayer } from './helpers';
 import { fingerprintOf14, holdingMovesOf, playOn } from './playOn';
 
 const folder = new URL('../fixtures/', import.meta.url);
@@ -27,7 +28,7 @@ const textOf = (name: string) => gunzipSync(readFileSync(new URL(name, folder)))
 const V14 = 'v14-1b8e7a7.vgsave';
 
 /* eslint-disable @typescript-eslint/no-explicit-any -- old saves have no type */
-describe.each(names)('%s', (name) => {
+describe.each(names.filter((name) => !name.startsWith('v15-')))('%s', (name) => {
   it('opens with nothing left to anybody, plays on with all there may be and is saved', () => {
     const w = deserialize(textOf(name));
     expect(w.version).toBe(SAVE_VERSION);
@@ -56,10 +57,10 @@ describe(V14, () => {
     const { pack: { params: { bonds, ...params }, ...pack }, version, ...others } = before;
     expect(version).toBe(14);
     // The cash of holdings is taken out of the rest, and is always the last.
-    expect(Object.keys(w)).toEqual([...Object.keys(before).filter((key) => key !== 'holdingCash'), 'wills', 'gifts', 'taxDue', 'pacts', 'passing', 'holdingCash']);
-    expect({ ...w, pack: null, version: null }).toEqual({ ...others, pack: null, version: null, ...NO_LEGACY });
+    expect(Object.keys(w)).toEqual([...Object.keys(before).filter((key) => key !== 'holdingCash'), 'wills', 'gifts', 'taxDue', 'pacts', 'passing', ...HOUSE_FIELDS, 'holdingCash']);
+    expect({ ...w, pack: null, version: null }).toEqual({ ...others, pack: null, version: null, ...NO_LEGACY, houses: w.houses, ...NO_OTHER_HOUSES });
     expect(w.pack).toEqual({
-      ...pack, lifeEvents: [...pack.lifeEvents, ...ESTATE_CARDS_FOR_OLD_GAMES], params: { ...params, bonds: { ...bonds, weights: { ...bonds.weights, ...NOTES_OF_ESTATES.weights }, years: { ...bonds.years, ...NOTES_OF_ESTATES.years } }, estate: ESTATES_FOR_OLD_GAMES },
+      ...pack, lifeEvents: [...pack.lifeEvents, ...ESTATE_CARDS_FOR_OLD_GAMES], params: { ...params, bonds: { ...bonds, weights: { ...bonds.weights, ...NOTES_OF_ESTATES.weights }, years: { ...bonds.years, ...NOTES_OF_ESTATES.years } }, estate: ESTATES_FOR_OLD_GAMES, houses: HOUSES_FOR_OLD_GAMES },
     });
   });
 

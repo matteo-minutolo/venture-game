@@ -11,6 +11,8 @@ import type { BondParams, LifeCardDef, LifeParams } from './lifeCatalogue';
 import { familyLifeSchemas } from './familyPack';
 import type { FamilyLifeParams } from './familyPack';
 import { estateSchema } from './estatePack';
+import { housesSchema } from './housePack';
+import type { HouseParams } from './housePack';
 import type { EstateParams } from './estatePack';
 import { holdingSchema } from './holdingPack';
 import type { HoldingParams } from './holdingPack';
@@ -973,6 +975,7 @@ export interface Params {
   health: FamilyLifeParams['health'];
   holding: HoldingParams;
   estate: EstateParams;
+  houses: HouseParams;
 }
 
 export interface DataPack {
@@ -1575,6 +1578,7 @@ const paramsSchema: z.ZodType<Params> = z.strictObject({
   ...familyLifeSchemas,
   holding: holdingSchema,
   estate: estateSchema,
+  houses: housesSchema,
 });
 
 const packSchema: z.ZodType<DataPack> = z.strictObject({

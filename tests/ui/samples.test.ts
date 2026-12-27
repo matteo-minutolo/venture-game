@@ -15,7 +15,7 @@ import { appointCeo } from '../../src/engine/team';
 import { advanceDay, buryDead } from '../../src/engine/tick';
 import type { World } from '../../src/engine/types';
 import type {
-  ActingView, AdoptionView, CandidateView, CareerView, CharacterView, CompanyView, CourseOffer, DecisionsView, FacesView, FamilyView, FoundingView, GroupPreview, GroupView, JoinerView, LeaderView, MarksView, MoneyMonthsView, NewsView, OpenPostView, PartnersView, PeopleView, EstateView, GiftTerms, LifeLine, PactOffer, PassingView, PersonView, PlacesView, TreeView, StoryView,
+  ActingView, AdoptionView, CandidateView, CareerView, CharacterView, CompanyView, CourseOffer, DecisionsView, FacesView, FamilyView, FoundingView, GroupPreview, GroupView, HousesView, HouseView, JoinerView, LeaderView, MarksView, MoneyMonthsView, NewsView, OpenPostView, PartnersView, PeopleView, EstateView, GiftTerms, LifeLine, PactOffer, PassingView, PersonView, PlacesView, TreeView, StoryView,
 } from '../../src/engine/viewTypes';
 import { newWorkId } from '../../src/engine/workIds';
 import { createWorld } from '../../src/engine/worldgen';
@@ -27,7 +27,7 @@ import { nameOf } from '../../src/ui/components/family/words';
 import { gestures, reasonText, tieText } from '../../src/i18n/relations';
 import { createSimHandler } from '../../src/worker/handler';
 import { FAMILIES, previewOf, problemsOf } from '../../src/worker/starts';
-import { addGroups, addCharacter, addFamily, addLegacy, addPassing, addFounded, addLife, asBeforeCharacters, mkPerson, smallWorld, withPlayer } from '../engine/helpers';
+import { addGroups, addHouses, addCharacter, addFamily, addLegacy, addPassing, addFounded, addLife, asBeforeCharacters, mkPerson, smallWorld, withPlayer } from '../engine/helpers';
 import { CANDIDATES, CAREER } from './samples/career';
 import { COMPANY_BLOCKED, COMPANY_FROM_INSIDE } from './samples/company';
 import { COMPANY_FOUNDED, MARKS_WITH_LOGOS } from './samples/founded';
@@ -38,7 +38,8 @@ import { CAREER_WITH_LOANS, LIFE_CARD, LIFE_CARD_LATE, LIFE_NEWS, TIE_NEWS } fro
 import {
   GROUP_BLOCKED, GROUP_OF_A_FRIEND, HOLDING, HOLDING_BLOCKED, HOLDING_OF_OTHERS, HOLDING_TERMS, LARGE_GROUP, OWNERS, GROUP_PREVIEW, GROUP_REFUSED, SMALL_GROUP, VIA,
 } from './samples/group';
-import { ESTATE_BLOCKS, HOLDING_DEEDS } from '../../src/engine/types';
+import { ESTATE_BLOCKS, HOLDING_DEEDS, HOUSE_BLOCKS } from '../../src/engine/types';
+import { HOUSE, HOUSE_AT_FEUD, HOUSES, HOUSES_ALONE } from './samples/houses';
 import { ESTATE, ESTATE_NO_WILL, ESTATE_REFUSED, GIFT, GIFT_REFUSED, PACT_OFFERS, PASSING, STORY, STORY_ENDED } from './samples/estate';
 import { ADOPTION, FAMILY, FAMILY_ALONE, FAMILY_ASKS, FAMILY_COURTING, FAMILY_TOLD, PARTNERS, PLACES, TREE } from './samples/family';
 import { ITEM_FOR_CHAIR } from './samples/motion';
@@ -340,6 +341,21 @@ describe('the samples of the interface are like the answers of the game', () => 
     const offers = ask<PactOffer[]>('pact', companyId);
     expect(offers.length).toBeGreaterThan(0);
     expect(differences(PACT_OFFERS, offers)).toEqual([]);
+  });
+
+  it('the great families: the list, a game with no others, the page of one', () => {
+    const w = withPlayer('large', { world: smallWorld(5, 0.05) });
+    const { ally, foe } = addHouses(w);
+    const { ask } = asking(w);
+    for (const sample of [HOUSES, HOUSES_ALONE]) expect(differences(sample, ask<HousesView>('houses'))).toEqual([]);
+    for (const [sample, id] of [[HOUSE, ally], [HOUSE_AT_FEUD, foe]] as const) {
+      const page = ask<HouseView>('house', id);
+      expect(differences(sample, page)).toEqual([]);
+      expect(sample.people.filter(({ isHead }) => isHead).map(({ person }) => person.id)).toEqual([sample.head.person.id]);
+      expect(page.members).toBe(page.people.length);
+    }
+    expect(HOUSES.rows).toHaveLength(HOUSES.total);
+    for (const block of HOUSE_BLOCKS) expect(words.errors[block], block).toMatch(/^[A-ZÈ][^{}]*\.$/);
   });
 
   it('the family of the player, who may come into it, and the tree', () => {

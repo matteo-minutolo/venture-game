@@ -195,7 +195,11 @@ export function beginWedding(w: World, a: Id, b: Id, mine: Pick<Wedding, 'ownWor
  * taught by them, and what was kept of their own is no more. The player is told of a relative, and of nobody else.
  */
 export function closeFamilyOf(w: World, personId: Id): void {
-  if (w.player == null) return;
+  if (w.player == null) {
+    // In a world that nobody plays the great families marry too.
+    endWedding(w, personId, 'died');
+    return;
+  }
   const { player } = w;
   const goesOn = familyGoesOn(w);
   const relation = w.playerId === null || personId === w.playerId ? null : relationOf(w, w.playerId, personId);

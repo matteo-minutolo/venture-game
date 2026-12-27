@@ -8,6 +8,7 @@ import { quarterStart } from './calendar';
 import { meet } from './careers';
 import { fameOf, fameStars } from './fame';
 import { addMonths } from './calendar';
+import { houseLean } from './houseTies';
 import { isMinor, kinOf, relationOf } from './kin';
 import { countIn, countedOf, foretelling, leverAmong, leverOf, matchOf, traitsOf } from './traits';
 import type { Ability, Bond, Company, Day, Id, Note, NoteKind, Tie, TraitId, World } from './types';
@@ -285,27 +286,28 @@ export function unmoved<T>(work: () => T): T {
   }
 }
 
-/** The two parts of the inclination of somebody towards the player, already weighed one against the other. */
-function tiltWith(w: World, holderId: Id, thinks: number): { opinion: number; awe: number } {
+/** The parts of the inclination of somebody towards the player, the first two already weighed one against the other: what they think, awe, and what there is between their families (`houseLean`). */
+export interface Tilt { opinion: number; awe: number; house: number }
+function tiltWith(w: World, holderId: Id, thinks: number): Tilt {
   const { opinion, awe, aweStars } = w.pack.params.bonds.tilt;
   const who = w.companies[holderId]?.ceoId ?? holderId;
   const above = who === w.playerId ? 0 : fameStars(fameOf(w, w.playerId)) - fameStars(fameOf(w, who));
-  return { opinion: opinion * thinks / MOST_WEIGHT, awe: awe * Math.max(0, Math.min(1, above / aweStars)) };
+  return { opinion: opinion * thinks / MOST_WEIGHT, awe: awe * Math.max(0, Math.min(1, above / aweStars)), house: who === w.playerId ? 0 : houseLean(w, who, w.playerId!, thinks) };
 }
 
 /** The same as far as the player can tell; nothing where relations count for nothing. */
-export const seenTilt = (w: World, holderId: Id): { opinion: number; awe: number } =>
-  (countIn(w) ? tiltWith(w, holderId, seenOpinion(w, holderId)?.value ?? 0) : { opinion: 0, awe: 0 });
+export const seenTilt = (w: World, holderId: Id): Tilt =>
+  (countIn(w) ? tiltWith(w, holderId, seenOpinion(w, holderId)?.value ?? 0) : { opinion: 0, awe: 0, house: 0 });
 
 /**
- * How inclined somebody is towards the player, -1..1: what they think of them, and how much more famous the player is. For who has never met them, for a company (by who
- * leads it) and for a fund only the second. 0 towards anybody else, and where relations count for nothing. Never to be shown.
+ * How inclined somebody is towards the player, -1..1: what they think of them, how much more famous the player is, and whether their families are allies or at feud. For who has never met them, for a company (by
+ * who leads it) and for a fund not the first. 0 towards anybody else, and where relations count for nothing. Never to be shown.
  */
 export function tiltOf(w: World, holderId: Id, towards: Id): number {
   const { playerId } = w;
   if (playerId === null || towards !== playerId || holderId === playerId || isUnmoved || !countIn(w)) return 0;
-  const { opinion, awe } = tiltWith(w, holderId, opinionOf(w, holderId, playerId));
-  return opinion + awe;
+  const { opinion, awe, house } = tiltWith(w, holderId, opinionOf(w, holderId, playerId));
+  return Math.max(-1, Math.min(1, opinion + awe + house));
 }
 
 /** What somebody thinks of the player as a part of the most, -1..1, with no awe; 0 for a fund or a company. Counts and is told as `tiltOf` is. */
@@ -319,10 +321,10 @@ export const likingSeen = (w: World, personId: Id): number => (w.playerId === nu
 
 /**
  * What that inclination adds to one of the things it moves (`BondParams.moves`), in the company. Towards anybody but the player nobody's opinion is kept: there who is
- * easy to get on with, or is not, stands for it (`warmth`), as it does for the player in what is thought of them.
+ * easy to get on with, or is not, stands for it (`warmth`), as it does for the player in what is thought of them; and what there is between their families counts among them too.
  */
 export const leansTowards = (w: World, holderId: Id, towards: Id, what: 'vote' | 'resign', companyId: Id): number =>
-  (towards === w.playerId ? w.pack.params.bonds.moves[what] * tiltOf(w, holderId, towards) : leverOf(w, towards, 'warmth', companyId));
+  (towards === w.playerId ? w.pack.params.bonds.moves[what] * tiltOf(w, holderId, towards) : leverOf(w, towards, 'warmth', companyId) + w.pack.params.bonds.moves[what] * houseLean(w, holderId, towards));
 
 // ---- Ties
 

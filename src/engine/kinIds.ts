@@ -15,6 +15,17 @@ export const GREAT_FROM = KIN_TO, GREAT_TO = 1_050_000_000;
 /** Whether they came into the world that way: no draw of the world is ever taken for them. */
 export const isKinId = (id: Id): boolean => id >= KIN_FROM && id < KIN_TO;
 
+/**
+ * Who comes into the world for one of the great families of the world, and the families of who marries into them: a range of its own (`World.nextHouseKinId`), so that the children of the player are the same
+ * whatever is born to the others.
+ */
+export const isHouseKinId = (id: Id): boolean => id >= GREAT_FROM && id < GREAT_TO;
+
+/** Of either range: nobody whose life is drawn by `hash01` ever takes a draw of the world, nor is anything of the world done in the order of such ids. */
+export const isFamilyKinId = (id: Id): boolean => isKinId(id) || isHouseKinId(id);
+
+export const newHouseKinId = (w: World): Id => w.nextHouseKinId++;
+
 /** For a person, and for the family of who has none in the world. */
 export function newKinId(w: World): Id {
   if (w.dynasty === null) throw new Error('nobody plays, and there is no family to be born in');

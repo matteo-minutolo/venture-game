@@ -18,6 +18,9 @@ import { balance } from '../src/engine/ledger';
 import { PUBLIC } from '../src/engine/types';
 import { annualRevenue } from '../src/engine/valuation';
 import { companiesById } from '../src/engine/util';
+import { companiesOf, stake } from '../src/engine/captable';
+import { isHoldingId } from '../src/engine/holdingIds';
+import { discountOf, holdingsById, isHolding, levelsUnder, throughValue, topHoldings } from '../src/engine/holdings';
 import type { Cents, Company, Day, Id, News, NewsKind, Stage, Tombstone, World } from '../src/engine';
 
 const DAYS_PER_YEAR = 365.2425;
@@ -137,6 +140,15 @@ export interface Decade {
   /** Of the mature companies, those with all the posts they want; and the fame of the person in the middle. */
   matureFull: number;
   medianFame: number;
+  /** Holdings; those listed; groups of two levels or more, among all. */
+  holdings: number;
+  holdingsListed: number;
+  deepGroups: number;
+  /** Of what the large companies are worth, the part that groups have; and of what all companies are worth, the part that the largest group has. */
+  groupsOfLarge: number;
+  largestGroup: number;
+  /** By how much holdings go for less than what is under them: the least, the one in the middle, the most. */
+  discount: [number, number, number];
 }
 
 const chronicles = new WeakMap<World, Chronicle>();
@@ -234,12 +246,13 @@ function observe(w: World, ch: Chronicle): void {
     if (companyId === null) continue;
     // One sold to a fund lives on.
     const tombstone = w.tombstones[companyId];
-    if (tombstone !== undefined && kind === tombstone.fate) ch.ended.push(tombstone);
+    if (tombstone !== undefined && kind === tombstone.fate && !isHoldingId(companyId)) ch.ended.push(tombstone);
     if (kind === 'dividend') {
       notePayment(ch.dividends, companyId, { day: w.day, perShare: data.perShare as Cents });
     } else if (kind === 'ipo') {
       ch.listings.set(companyId, w.day);
-    } else if (kind === 'acquired') {
+    } else if (kind === 'acquired' && !isHoldingId(companyId)) {
+      // What was paid for a holding is nobody's ticket: rounds are of the companies that work.
       notePayment(ch.sales, companyId, { day: w.day, perShare: ch.offers.get(companyId)!.price });
     }
   }
@@ -255,6 +268,23 @@ function observe(w: World, ch: Chronicle): void {
   });
   ch.readUpTo = w.nextId - 1;
   if (w.day - ch.startDay >= (ch.decades.length + 1) * DECADE_DAYS) ch.decades.push(decadeOf(w, ch));
+}
+
+/** What the groups of the world have, those of a player included. */
+function groupsOf(w: World, value: number): Pick<Decade, 'holdings' | 'holdingsListed' | 'deepGroups' | 'groupsOfLarge' | 'largestGroup' | 'discount'> {
+  const holdings = holdingsById(w), tops = topHoldings(w), least = w.pack.params.holding.sizes[1];
+  const isLarge = (c: Company) => marketValue(w, c) >= least;
+  const large = companiesById(w).filter(isLarge).reduce((sum, c) => sum + marketValue(w, c), 0);
+  const ofLarge = holdings.reduce((sum, { id }) => sum + companiesOf(w, id).map((one) => w.companies[one]!).filter((c) => !isHolding(c) && isLarge(c)).reduce((all, c) => all + stake(w, c.id, id) * marketValue(w, c), 0), 0);
+  const discounts = holdings.map((c) => discountOf(w, c));
+  return {
+    holdings: holdings.length,
+    holdingsListed: holdings.filter(({ listed }) => listed).length,
+    deepGroups: tops.length === 0 ? 0 : tops.filter(({ id }) => levelsUnder(w, id) > 1).length / tops.length,
+    groupsOfLarge: large === 0 ? 0 : ofLarge / large,
+    largestGroup: Math.max(0, ...tops.map(({ id }) => throughValue(w, id, (c) => marketValue(w, c)))) / value,
+    discount: discounts.length === 0 ? [0, 0, 0] : [Math.min(...discounts), quantile(discounts, 0.5), Math.max(...discounts)],
+  };
 }
 
 function decadeOf(w: World, ch: Chronicle): Decade {
@@ -304,6 +334,7 @@ function decadeOf(w: World, ch: Chronicle): Decade {
     bestTicket: Math.max(0, ...buyableRounds(ch).map((r) => multipleOf(w, ch, r))),
     matureFull: team.fullTeamShare.mature ?? 1,
     medianFame: team.fame.median,
+    ...groupsOf(w, value),
   };
 }
 

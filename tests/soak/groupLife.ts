@@ -20,7 +20,7 @@ import { DAYS_PER_YEAR, median, playGame } from './players';
 import type { GameOptions } from './players';
 import type { Rule } from './board';
 
-/** What the player did, told by who plays: `done` counts, `sum` adds up, `dealt` is a deal with a holding of theirs: `side` is theirs. */
+/** What the player did, told by who plays: `done` counts, `sum` adds up, `dealt` is a deal asked of a holding of theirs, which counts once the shares have moved: `side` is theirs. */
 export interface GroupTell {
   done(what: string): void;
   sum(what: string, amount: number): void;
@@ -237,19 +237,35 @@ function pricesOf(): { look(w: World, me: Id): void; end(): Pick<GroupGame, 'inc
 
 // ---- A game
 
+/** After so long a deal that nobody has agreed to is no more (a motion lasts less, but the first day allowed may be months away). */
+const MOST_DAYS = 400;
+
 export interface GroupOptions extends Partial<Pick<GameOptions, 'start' | 'years' | 'endowment'>> { arrange?: Arrange }
 
 export function playGroup(rule: GroupRule, { seed, start = 'medium', years = 10, endowment = 0, arrange }: GroupOptions & { seed: number }): GroupGame {
   const seen: Pick<GroupGame, 'years' | 'did' | 'sums'> = { years: [], did: {}, sums: {} };
-  let [world, taken] = [null as World | null, 0];
+  let taken = 0;
+  /** Deals asked for that the others may still refuse; and how many shares of each company they had when last looked at. */
+  let [waiting, had]: [{ side: 'sell' | 'buy'; holdingId: Id; companyId: Id; shares: number; pricePerShare: Cents; days: number }[], Record<Id, number>] = [[], {}];
   const make = rule({
     done: (what) => { seen.did[what] = (seen.did[what] ?? 0) + 1; },
     sum: (what, amount) => { seen.sums[what] = (seen.sums[what] ?? 0) + amount; },
-    dealt: (side, holdingId, companyId, shares, pricePerShare) => {
-      const w = world!, over = shares * (pricePerShare - perShare(w, w.companies[companyId]!)) * (side === 'sell' ? 1 : -1);
-      taken += over * (1 - moneyPart(w, w.playerId!, holdingId));
-    },
+    dealt: (side, holdingId, companyId, shares, pricePerShare) => { waiting.push({ side, holdingId, companyId, shares, pricePerShare, days: 0 }); },
   });
+  /** What the others in the holding have lost by the deals carried out since the day before, at what the shares are truly worth on the day they move. */
+  const settle = (w: World, me: Id) => {
+    waiting = waiting.filter((one) => {
+      const { side, holdingId, companyId, shares, pricePerShare } = one, c = w.companies[companyId];
+      one.days += 1;
+      if (c === undefined || w.companies[holdingId] === undefined || one.days > MOST_DAYS) return false;
+      const moved = (c.shares[me] ?? 0) - (had[companyId] ?? 0);
+      if (moved !== (side === 'sell' ? -shares : shares)) return true;
+      taken += shares * (pricePerShare - perShare(w, c)) * (side === 'sell' ? 1 : -1) * (1 - moneyPart(w, me, holdingId));
+      seen.did[`deals carried out: ${side}`] = (seen.did[`deals carried out: ${side}`] ?? 0) + 1;
+      return false;
+    });
+    had = Object.fromEntries(companiesOf(w, me).map((id) => [id, w.companies[id]!.shares[me]!]));
+  };
   const partners = partnersOf(), prices = pricesOf(), paid: Record<Id, Cents> = {};
   /** In cash and in the cost of what they have: but for the salary of the game, which is not taxed, and for what they live on, it grows by what is left of a gain, or of pay, once taxed. */
   const stock = (w: World) => balance(w, w.playerId!) + playerEscrow(w) + Object.values(w.player!.costBasis).reduce((sum, one) => sum + one, 0);
@@ -257,11 +273,11 @@ export function playGroup(rule: GroupRule, { seed, start = 'medium', years = 10,
   const { world: last, ends } = playGame((s, cash) => {
     const act = make(s, cash);
     return (w, me, week) => {
-      world = w;
       if (week === 0) {
         arrange?.(w, me);
         first = netOf(fortuneOf(w, me, 0));
         atFirst = stock(w);
+        settle(w, me);
       }
       act(w, me, week);
     };
@@ -284,6 +300,7 @@ export function playGroup(rule: GroupRule, { seed, start = 'medium', years = 10,
       }
       partners.look(w, me);
       prices.look(w, me);
+      settle(w, me);
       if (seen.years.length < years && day === Math.round((seen.years.length + 1) * DAYS_PER_YEAR)) {
         for (const id of w.holdingIds) levels = Math.max(levels, 1 + levelsUnder(w, id));
         seen.years.push(fortuneOf(w, me, byHoldings + w.player!.taxPaidTotal));

@@ -3,7 +3,7 @@
  * nothing else: whom they may ask, what a change would come to and what is under a holding are what the pages of the group say.
  */
 import {
-  actingView, applyCommand, companiesView, companyView, dealsView, decisionsView, groupPreviewView, groupsView, holdingTermsView, joinersView, portfolioView, viaView,
+  actingView, applyCommand, companiesView, companyView, dealsView, decisionsView, groupPreviewView, groupsView, holdingTermsView, joinersView, portfolioView, rankingsView, viaView,
 } from '../../src/engine';
 import type { Cents, Command, CompanyView, ErrorCode, Estimate, GroupChangeCommand, GroupNode, Id, PositionView, World } from '../../src/engine';
 import { spare } from './board';
@@ -269,12 +269,14 @@ const evenPrice = (w: World, me: Id, companyId: Id): number => {
   const { row, sharesOutstanding } = companyView(w, me, companyId);
   return holdingTermsView(w, me)?.companies.find((one) => one.companyId === companyId)?.perShare ?? Math.round(mid(row!.valuation) / Math.max(1, sharesOutstanding ?? 1));
 };
+/** By then those who are in the holding have voted, and the shares have moved or never will. */
+const ANSWERED = 5 * MONTH;
 /** As far from the middle as they are let go; tried a little nearer if it is refused. */
 const EDGES = [0.029, 0.02, 0.01, 0];
 
 /**
  * Has others in the holding, and deals with it on their own behalf, by what they alone know: sells it half of what they have kept of a company that everybody holds worth more than it
- * is, at the most it may pay, and a year later buys it back at the least, once everybody holds it worth less, over and over. `alone`: the same with nobody else in it, where all that it can bring is less tax. `deals` false: the same holding, with as much kept out of it, and no deals.
+ * is, at the most it may pay, and as soon as it may, two years later, buys it back at the least, once everybody holds it worth less, over and over. `alone`: the same with nobody else in it, where all that it can bring is less tax. `deals` false: the same holding, with as much kept out of it, and no deals.
  */
 export const selfDealer = (alone: boolean, deals = true): GroupRule => beside((tell) => {
   let holdingId: Id | null = null;
@@ -284,8 +286,8 @@ export const selfDealer = (alone: boolean, deals = true): GroupRule => beside((t
     const { row, sharesOutstanding } = companyView(w, me, companyId);
     return evenPrice(w, me, companyId) * sharesOutstanding! > mid(row!.valuation);
   };
-  /** What went into the holding, and the week. */
-  const sold: Record<Id, { shares: number; week: number }> = {};
+  /** What went into the holding, how many they had before, and the week; and when the others last said no to one. */
+  const sold: Record<Id, { shares: number; had: number; week: number }> = {}, refused: Record<Id, number> = {};
   const deal = (w: World, me: Id, companyId: Id, shares: number, way: 'in' | 'out'): boolean => {
     const even = evenPrice(w, me, companyId);
     for (const edge of EDGES) {
@@ -310,12 +312,18 @@ export const selfDealer = (alone: boolean, deals = true): GroupRule => beside((t
     if (deals && week % MONTH === 0 && week > 8) {
       for (const { companyId, shares } of portfolioView(w, me)) {
         const view = companyView(w, me, companyId);
-        if (view.holding != null || view.row!.listed || companyId in sold || !companyView(w, me, holdingId).holding!.owned.some((one) => one.companyId === companyId)) continue;
+        if (view.holding != null || view.row!.listed || companyId in sold || week - (refused[companyId] ?? -Infinity) < YEAR || !companyView(w, me, holdingId).holding!.owned.some((one) => one.companyId === companyId)) continue;
         const most = Math.floor(Math.max(0, free(w, me, holdingId)) / Math.max(1, 1.03 * evenPrice(w, me, companyId))), lot = Math.min(Math.floor(shares / 2), most);
-        if (lot > 0 && isDear(w, me, companyId) && deal(w, me, companyId, lot, 'in')) sold[companyId] = { shares: lot, week };
+        if (lot > 0 && isDear(w, me, companyId) && deal(w, me, companyId, lot, 'in')) sold[companyId] = { shares: lot, had: shares, week };
       }
       for (const [key, one] of Object.entries(sold)) {
-        if (week - one.week < YEAR + 2 || companyView(w, me, Number(key)).status !== 'live' || (isDear(w, me, Number(key)) && week - one.week < 3 * YEAR)) continue;
+        if (week - one.week === ANSWERED && (portfolioView(w, me).find(({ companyId }) => companyId === Number(key))?.shares ?? 0) >= one.had) {
+          tell.done('refused by the others');
+          refused[Number(key)] = week;
+          delete sold[Number(key)];
+          continue;
+        }
+        if (week - one.week < 2 * YEAR + 2 || companyView(w, me, Number(key)).status !== 'live' || (isDear(w, me, Number(key)) && week - one.week < 4 * YEAR)) continue;
         const shares = Math.min(one.shares, Math.floor(Math.max(0, spare(w, me)) / Math.max(1, evenPrice(w, me, Number(key)))));
         if (shares > 0 && deal(w, me, Number(key), shares, 'out')) delete sold[Number(key)];
       }
@@ -533,4 +541,50 @@ export const quarreller: GroupRule = beside((tell) => {
       if (done(w, { c: 'offerBuyout', holdingId, pricePerShare })) tell.done(isCheap ? 'price named: the least they sell for' : 'price named: a robbery');
     }
   };
+});
+
+/** Beside what is under a holding: at most what they pay for its shares, and from how much on they sell them. */
+const HUNTED = 0.85, SOLD_FROM = 0.95;
+/** The most different holdings they have shares of at a time, and the least part of one that is worth the trouble. */
+const PREY = 6;
+/**
+ * Lives on the difference between what the shares of a holding of others go for and what is under it: buys them where it is widest, on the market or from who has them, sells those that have come
+ * up, and has a holding dissolved as soon as they have enough of it. `isHonest`: with the same money, the listed companies that earn the most.
+ */
+export const discountHunter = (isHonest: boolean): GroupRule => beside((tell) => (w, me, week) => {
+  if (isHonest) {
+    invest(w, me, week, null, tell);
+    return;
+  }
+  if (week % MONTH !== 0) return;
+  const holdings = rankingsView(w, me, 'groups', 100).rows.map(({ id }) => ({ id, view: companyView(w, me, id) })).filter(({ view }) => view.status === 'live' && view.holding != null);
+  const priced = holdings.map(({ id, view }) => {
+    const asked = view.price !== null ? view.price * view.sharesOutstanding! : mid(view.row!.valuation);
+    return { id, view, part: asked / Math.max(1, mid(view.holding!.through)) };
+  }).sort((a, b) => a.part - b.part);
+  if (week % YEAR === 0) tell.sum('holdings looked at, hundred millions', holdings.length * 1e8);
+  for (const { id, view, part } of priced) {
+    if (view.row!.myStake === 0) continue;
+    if (view.row!.myStake > 0.05) tell.done('months with a part of one');
+    // Enough of it to end it by themself: what is under it is theirs.
+    if (view.holding!.isMine && view.holding!.deeds.dissolve === null) change(w, me, { c: 'dissolveHolding', holdingId: id }, 'dissolved', tell);
+    else if (view.row!.listed && part > SOLD_FROM && view.position!.sellableToday > 0 && done(w, { c: 'tradeListed', companyId: id, side: 'sell', shares: view.position!.sellableToday })) tell.done('sold dear');
+  }
+  const wanted = priced.filter(({ part, view }) => part <= HUNTED && !view.holding!.isMine).slice(0, PREY);
+  const each = Math.floor(Math.max(0, spare(w, me)) / Math.max(1, wanted.length));
+  if (each < LEAST_INVESTED) return;
+  for (const { id, view } of wanted) {
+    if (view.row!.listed) {
+      if (buyListed(w, me, id, each, null) > 0) tell.done('bought on the market');
+      continue;
+    }
+    // A little above what everybody thinks it goes for, and still well below what is under it.
+    const pricePerShare = Math.max(1, Math.floor((HUNTED * mid(view.holding!.through)) / view.sharesOutstanding!));
+    for (const { holderId, shares } of view.position?.sellers.slice(0, 3) ?? []) {
+      const wantedShares = Math.min(shares, Math.floor(each / 3 / pricePerShare));
+      if (wantedShares > 0 && done(w, { c: 'offerBuyPrivate', companyId: id, sellerId: holderId, shares: wantedShares, pricePerShare })) tell.done('offers to who has them');
+    }
+  }
+  // What has come out of one that ended is sold as anybody would.
+  sellAll(w, me, null, 0, tell);
 });

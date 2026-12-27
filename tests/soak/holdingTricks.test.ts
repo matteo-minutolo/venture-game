@@ -4,10 +4,12 @@
  * honestly, in the same worlds. Each test also counts that the trick was carried out, or that it was refused.
  */
 import { expect, it } from 'vitest';
-import { deferrer, grower, keeper, lister, moneyOut, payLadder, pyramid, selfDealer, turner, withPartners } from './groupPlay';
+import { deferrer, discountHunter, grower, keeper, lister, moneyOut, payLadder, pyramid, selfDealer, turner, withPartners } from './groupPlay';
 import type { Road } from './groupPlay';
 import { beside, didIn, FOUNDED, headOf, LARGE, netOf, playGroups, THREE, WITH_RELATIVES } from './groupLife';
 import type { Beside, GroupGame, GroupRule, Headed } from './groupLife';
+import type { World } from '../../src/engine';
+import { addWorldGroups } from './groups';
 import { soakSeeds } from './players';
 
 const LONG = 3_000_000;
@@ -105,4 +107,12 @@ it('who lists the group, buys its shares when they are cheap and takes them back
   expectTried(games, { 'years on the market': 2, 'its shares taken back': 1 });
   expectNoFortune(games);
   expectNoGain(beside('lists, and takes back', games, play('large, never listed', grower(1), LARGE), YEARS));
+}, LONG);
+
+it('who lives on the discount of the holdings of others has no more than who buys what earns, with the same money', () => {
+  const options = { years: YEARS, endowment: 20_000_000_000, arrange: (w: World) => { addWorldGroups(w, 20, 2); } };
+  const games = playGroups('hunts discounts', discountHunter(false), soakSeeds(SEEDS), options);
+  expect(didIn(games, 'bought on the market') + didIn(games, 'offers to who has them')).toBeGreaterThan(games.length / 2);
+  expectNoFortune(games);
+  expectNoGain(beside('hunts discounts', games, playGroups('buys what earns', discountHunter(true), soakSeeds(SEEDS), options), YEARS));
 }, LONG);

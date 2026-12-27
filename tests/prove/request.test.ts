@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { machinesFor, MOST_MACHINES, overlapOf, readRequest, sharesOf, tasksOf } from '../../scripts/prove/request';
+import { isOfWorlds, machinesFor, MOST_MACHINES, overlapOf, readRequest, sharesOf, tasksOf } from '../../scripts/prove/request';
 
 const read = (request: object, branch = 'prove/x') => readRequest(JSON.stringify(request), branch);
 const screen = (...seeds: number[]) => ({ screens: [{ plays: ['prices'], seeds }] });
@@ -56,4 +56,11 @@ it('hands out every game once, for every variant, and never to more machines tha
   expect(machinesFor(20)).toBe(1);
   expect(machinesFor(2000)).toBe(5);
   expect(machinesFor(100_000)).toBe(MOST_MACHINES);
+});
+
+it('knows of which world a game is, to play again those that a mend has changed', () => {
+  const worlds = [1407, 1412];
+  for (const key of ['careful, medium start + 0, 20 years, seed 1407', 'a world left alone for 50 years, seed 1412', 'x.test.ts > "a" at work, seed 1407, twice']) expect(isOfWorlds(key, worlds), key).toBe(true);
+  for (const key of ['careful, medium start + 0, 20 years, seed 1408', 'careful, seed 14070', 'enters after 1407, seed 1', 'a full world stays light and whole for 200 years']) expect(isOfWorlds(key, worlds), key).toBe(false);
+  expect(isOfWorlds('careful, seed 1407', [])).toBe(false);
 });

@@ -50,7 +50,7 @@ const sound = (w: World) => {
 describe('on the first day', () => {
   it('the same companies are in the same hands, with the same boards, and nothing was drawn for it', () => {
     for (const seed of [3, 4]) {
-      const [w, plain] = [born(seed, 0.4, 'world', { chance: 1 }), born(seed, 0.4, 'player')];
+      const [w, plain] = [born(seed, 0.4, 'world', { chance: 1 }), born(seed, 0.4, 'world', { chance: 0 })];
       expect(plain.holdingIds).toEqual([]);
       expect(w.holdingIds.length).toBeGreaterThan(2);
       expect(hands(w)).toEqual(hands(plain));

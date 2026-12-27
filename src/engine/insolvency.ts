@@ -13,6 +13,7 @@ import { addNews } from './news';
 import { cancelBid, cancelListing, cancelOffer, cancelSubscription, trimListings } from './pending';
 import { maySellTo, playerOf, playerShortfall, sellPrivate } from './playerBooks';
 import { closeStudyOf } from './study';
+import { isInOwnHands } from './success';
 import { PUBLIC } from './types';
 import type { Cents, Company, Id, PlayerState, World } from './types';
 import { companyOf } from './util';
@@ -89,14 +90,14 @@ function sellListed(w: World, player: Id, c: Company): Sale {
   return { companyId: c.id, shares: sold, amount: sold * price };
 }
 
-/** Who may be asked to take private shares: the other holders, largest first, then investors. */
+/** Who may be asked to take private shares: the other holders, largest first, then investors. No relative of the player, nor a fund of their family: they would have them at half price, and keep the votes for the player with a pact (R256). */
 function possibleBuyers(w: World, player: Id, c: Company): Set<Id> {
   const holders = holdersOf(w, c.id).map(({ holderId }) => holderId);
   const investors = matchingInvestors(w, c).map(({ holderId }) => holderId);
   const buyers = new Set([...holders, ...investors]);
   buyers.delete(player);
   buyers.delete(PUBLIC);
-  return new Set([...buyers].filter((id) => maySellTo(w, c, id)));
+  return new Set([...buyers].filter((id) => maySellTo(w, c, id) && (w.companies[id] !== undefined || !isInOwnHands(w, player, id))));
 }
 
 /**

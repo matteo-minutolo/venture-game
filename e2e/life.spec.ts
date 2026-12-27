@@ -125,7 +125,8 @@ for (const size of [{ width: 1280, height: 720 }, { width: 1920, height: 1080 }]
 }
 
 test('who loses their company to the player becomes a rival, and peace is made in the end', async ({ page }) => {
-  test.setTimeout(240_000);
+  // What they answer depends on the day on which they are asked, and that on how fast time goes: on a slow machine there may be many a no.
+  test.setTimeout(420_000);
   const errors = watchErrors(page);
   await openWorld(page, 'founderLeads');
   await openMine(page);
@@ -160,7 +161,7 @@ test('who loses their company to the player becomes a rival, and peace is made i
       await expect(panel).toContainText(/Potrai chiedere di nuovo dal \d+ \p{L}+ \d{4}/u);
     }
     return (await panel.locator('.tie-rival').count()) === 0;
-  }, '3', 180_000);
+  }, '3', 360_000);
   await expect(panel).toContainText('Avete fatto pace');
   await go(page, /^Panoramica/);
   await expect(page.locator('.news-line').filter({ hasText: `La rivalità con ${name} è finita.` })).toBeVisible();

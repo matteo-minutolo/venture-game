@@ -43,6 +43,11 @@ function firstDay(): { w: World; player: Id; privates: Company[] } {
   return { w, player, privates };
 }
 
+/** Nobody buys whole companies: whoever sits in one that is sold is told so, and time stops for that. */
+function noOffers(w: World): void {
+  w.pack.params.model.mna = { ...w.pack.params.model.mna, offerProbabilityM: { seed: 0, early: 0, growth: 0, mature: 0, decline: 0 } };
+}
+
 /** Moves a part of the company from its largest holder to the player, for a price that is not asked. */
 function give(w: World, player: Id, c: Company, part: number): boolean {
   const { holderId, shares } = holdersOf(w, c.id)[0]!;
@@ -329,6 +334,9 @@ export const WORLDS: Record<string, () => World> = {
     const { w, player, owned } = manyOwned(3);
     const id = heldBy(w, player, 'Bruni Holding', owned.map((c) => c.id), 44_000_00);
     transfer(w, id, WORLD, 20_000_00, 'costs');
+    // Nor does life bring anything: only that stops time here.
+    noOffers(w);
+    w.pack.params.lifeEvents.perYear = 0;
     applyCommand(w, { c: 'setAutoPause', on: true });
     return w;
   },
@@ -410,7 +418,7 @@ export const WORLDS: Record<string, () => World> = {
     const { w, player, privates } = firstDay();
     // Nobody bids for the player's shares, or for the whole company, or offers them a post meanwhile: only the round stops time here.
     w.pack.params.model.bids = { ...w.pack.params.model.bids, perYear: 0 };
-    w.pack.params.model.mna = { ...w.pack.params.model.mna, offerProbabilityM: { seed: 0, early: 0, growth: 0, mature: 0, decline: 0 } };
+    noOffers(w);
     w.pack.params.jobs.offersPerYear = 0;
     const c = privates.find((x) => isSolid(w, x) && holdersOf(w, x.id).length > 5 && give(w, player, x, 0.2))!;
     const { id } = openMotion(w, c.id, 'capitalIncrease', null, { targetAmount: 2_000_000_00 });
@@ -793,7 +801,9 @@ export const WORLDS: Record<string, () => World> = {
   },
   /** With most of the shares, and so of the votes, of a company that its founder still leads, young enough to be there in ten years: to make peace takes them years. */
   founderLeads() {
-    const { w } = seatedWithMost((world, c) => isFounder(world, c, c.ceoId) && world.day - world.persons[c.ceoId]!.birthDay < 45 * 365.2425);
+    const { w, c } = seatedWithMost((world, one) => isFounder(world, one, one.ceoId));
+    // Whoever they are in this world: at forty-two they will be there.
+    w.persons[c.ceoId]!.birthDay = w.day - Math.round(42 * 365.2425);
     neverStop(w);
     return w;
   },

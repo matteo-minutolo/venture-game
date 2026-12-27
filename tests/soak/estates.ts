@@ -52,19 +52,6 @@ const OLDEST = 60;
 /** For how long the world has lived by itself when they are put in it. */
 const SETTLED = 200;
 
-/**
- * About one new world in fifty is born with something in its past that ends before it begins, and a save of it is refused (R257: being mended). Such a world is left out, and named. TO BE TAKEN AWAY with the mend.
- */
-export function unlessBornBroken<T>(seed: number, play: () => T): T | null {
-  try {
-    return play();
-  } catch (error) {
-    if (!/ends before it begins/.test(`${(error as Error).message} ${JSON.stringify(error)}`)) throw error;
-    console.log(`world ${seed} left out: it is born with something that ends before it begins (R257)`);
-    return null;
-  }
-}
-
 const byWorld = new Map<number, string>();
 /** The same world for all that is asked of a seed: made once. */
 function settled(seed: number): World {
@@ -331,6 +318,6 @@ export function livePassage({ will, heir, rates, parts, rules, years = 5, ...set
 /** The same in each of those worlds. All that is asked of a world is played by one, so that it is made once. */
 export function livePassages(name: string, seeds: readonly number[], plays: Record<string, Omit<Passage, 'seed'>>): { seed: number; after: Record<string, AfterPassage> }[] {
   return seeds.flatMap((seed) => game(`${now.file()} > passages, ${name}, ${Object.keys(plays).join()}, ${Object.values(plays).reduce((sum, { years = 5 }) => sum + years, 10)} years, seed ${seed}`, () => (
-    unlessBornBroken(seed, () => ({ seed, after: Object.fromEntries(Object.entries(plays).map(([key, play]) => [key, livePassage({ seed, ...play })])) }))
+    { seed, after: Object.fromEntries(Object.entries(plays).map(([key, play]) => [key, livePassage({ seed, ...play })])) }
   )) ?? []);
 }

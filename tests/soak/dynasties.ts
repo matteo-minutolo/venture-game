@@ -16,7 +16,7 @@ import { age } from '../../src/engine/people';
 import { retirementTerms } from '../../src/engine/succession';
 import { basisOf } from '../../src/engine/basis';
 import type { Rule, Week } from './board';
-import { netOf, netOfFamily, promiseYears, unlessBornBroken } from './estates';
+import { netOf, netOfFamily, promiseYears } from './estates';
 import { besides, home } from './family';
 import type { Count, HomeRule } from './family';
 import { game, now } from './games';
@@ -174,7 +174,7 @@ function snapshot(w: World): { age: number; own: Cents; cost: Cents; parts: { le
 /** The same in each of those worlds: prints what came of it, and gives it all. */
 export function playDynasties(name: string, line: Line, seeds: readonly number[], options: DynastyOptions = {}): DynastyGame[] {
   const { years = 120, scale = 1 } = options;
-  const games = seeds.flatMap((seed) => game(`${now.file()} > the dynasty of "${name}", ${years} years, scale ${scale}, ${options.endowment ?? 0} more, seed ${seed}`, () => unlessBornBroken(seed, () => playDynasty(line, { seed, ...options }))) ?? []);
+  const games = seeds.flatMap((seed) => game(`${now.file()} > the dynasty of "${name}", ${years} years, scale ${scale}, ${options.endowment ?? 0} more, seed ${seed}`, () => playDynasty(line, { seed, ...options })) ?? []);
   if (games.length === 0) return games;
   const say = (what: string, of: (g: DynastyGame) => string | number) => console.log(`${name}, ${what}:`, games.map(of).join(' '));
   say('part of the wealth of all, in thousandths, every ten years', ({ share }) => share.map((one) => (1000 * one).toFixed(2)).join(','));

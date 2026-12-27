@@ -86,13 +86,16 @@ export function stepHoldingDividends(w: World): void {
 
 // ---- Selling because it must
 
-/** Who may be asked to take private shares that somebody has to sell: the other holders, largest first, then investors after such companies. Nobody who is in the hands of who decides for the seller, for they would have them at half price. */
+/**
+ * Who may be asked to take private shares that somebody has to sell: the other holders, largest first, then investors after such companies. Nobody who is in the hands of who decides for the seller, for they would have
+ * them at half price; nor, whoever sells, the player or who is in theirs: with one share and a pact the votes of a relative are the player's (R256).
+ */
 function buyersOf(w: World, sellerId: Id, c: Company): Id[] {
-  const voice = voiceOf(w, sellerId);
-  const isTheirs = (id: Id) => voice !== null && isInOwnHands(w, voice, id);
+  const deciders = new Set([voiceOf(w, sellerId), w.playerId]);
+  const isTheirs = (id: Id) => [...deciders].some((decider) => decider !== null && isInOwnHands(w, decider, id));
   const all = new Set([...holdersOf(w, c.id).map(({ holderId }) => holderId), ...matchingInvestors(w, c).map(({ holderId }) => holderId)]);
   // A person or a fund: a company of others is not made to spend its cash.
-  return [...all].filter((id) => id !== PUBLIC && (w.persons[id]?.deathDay === null || w.funds[id] !== undefined) && id !== w.playerId && !isTheirs(id) && mayOwn(w, id, c.id) === null);
+  return [...all].filter((id) => id !== PUBLIC && (w.persons[id]?.deathDay === null || w.funds[id] !== undefined) && !isTheirs(id) && mayOwn(w, id, c.id) === null);
 }
 
 /** What that buyer pays for a private share of who has to sell it. */

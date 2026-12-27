@@ -10,7 +10,7 @@
  * A change of the data pack's schema needs a migration of `raw.pack` as well.
  * Migrations are never edited nor removed once released.
  */
-import { packColumns, unpackColumns, withHoldingCash } from './columns';
+import { packColumns, unpackColumns } from './columns';
 import { loadDataPack, DataPackError } from './datapack';
 import { checkInvariants } from './invariants';
 import { holdingsById } from './holdings';
@@ -320,7 +320,7 @@ export function serializeDamaged(w: World, report: DamageReport): Blob {
 
   write(`${DAMAGED_MARK}${json(report)}`);
   for (const [field, value] of Object.entries({ ...w, version: SAVE_VERSION })) {
-    // Of a world without holdings.
+    // Of a world that has no holdings any more.
     if (field === 'holdingCash' && value === undefined) continue;
     write(`,${JSON.stringify(field)}:`);
     if (Array.isArray(value)) {
@@ -474,13 +474,12 @@ export function problemsInSave(w: World): string[] {
 
 /** The world of a save; throws `SaveError`. */
 export function deserialize(json: string): World {
-  let save = parse(json);
+  const save = parse(json);
   // Before anything else: a migration could make it pass for a good one.
   if (Object.hasOwn(save, 'damaged')) throw new SaveError('damaged');
   const fromVersion = versionOf(save);
   try {
     unpackColumns(save);
-    save = withHoldingCash(save);
   } catch (error) {
     throw invalid([String(error)]);
   }

@@ -110,6 +110,7 @@ describe('the table of a passage', () => {
 describe('the commands', () => {
   const asked: [EstateCommand, unknown][] = [
     [{ c: 'writeWill', will: null }, will.carryOutWill], [{ c: 'give', to: 1, companyId: null, amount: 1, tax: 0 }, gifts.carryOutGift],
+    [{ c: 'payTaxDue', fromId: 1 }, estateTax.carryOutTax],
     [{ c: 'offerPact', companyId: 1, memberIds: [] }, pacts.carryOutPact], [{ c: 'leavePact', pactId: 1 }, pacts.carryOutPact],
     [{ c: 'retire', heirId: 1, tax: 0 }, succession.carryOutPassage], [{ c: 'chooseHeir', personId: 1 }, succession.carryOutPassage], [{ c: 'recogniseHeirs', names: [] }, arrivals.carryOutArrival],
   ];
@@ -373,13 +374,13 @@ describe('what is told', () => {
   });
 });
 
-it('a family without any of it pays nothing, and what may not be done yet changes nothing', () => {
+it('a family without any of it pays nothing, and nothing changes by asking for what there is not, or what nobody answers yet', () => {
   const w = world();
   addFamily(w);
   const before = JSON.stringify({ ...w, attention: null });
   for (const [cmd, error] of [
-    [{ c: 'writeWill', will: null }, 'notAllowed'], [{ c: 'give', to: 1, companyId: null, amount: 1, tax: 0 }, 'notAllowed'], [{ c: 'offerPact', companyId: 1, memberIds: [] }, 'notAllowed'], [{ c: 'leavePact', pactId: 1 }, 'notAllowed'],
-    [{ c: 'retire', heirId: 1, tax: 0 }, 'notOldEnough'], [{ c: 'chooseHeir', personId: 1 }, 'notAllowed'], [{ c: 'recogniseHeirs', names: [] }, 'nobodyToFind'],
+    [{ c: 'offerPact', companyId: 1, memberIds: [] }, 'notAllowed'], [{ c: 'leavePact', pactId: 1 }, 'notAllowed'], [{ c: 'retire', heirId: 1, tax: 0 }, 'notOldEnough'], [{ c: 'chooseHeir', personId: 1 }, 'notAllowed'],
+    [{ c: 'give', to: 1, companyId: null, amount: 1, tax: 0 }, 'notAnHeir'], [{ c: 'payTaxDue', fromId: 1 }, 'notFound'], [{ c: 'recogniseHeirs', names: [] }, 'nobodyToFind'],
   ] as [Command, string][]) expect(applyCommand(w, cmd), cmd.c).toEqual({ ok: false, error });
   expect(JSON.stringify({ ...w, attention: null })).toBe(before);
 });

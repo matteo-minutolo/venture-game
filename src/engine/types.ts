@@ -121,7 +121,7 @@ export interface Person {
   placed?: { companyId: Id; until: Day };
   /**
    * Of a relative of who is played, by company: what the shares they were given, or have inherited, had cost whoever had them before. The gain is taxed the day they sell, as it would have been.
-   * Of nobody else; who is played has all of it in `PlayerState.costBasis` (kept by gifts.ts).
+   * And of who they have separated from, for the shares these were given (R227). Of nobody else; who is played has all of it in `PlayerState.costBasis` (kept by gifts.ts).
    */
   basis?: Record<Id, Cents>;
 }
@@ -1648,12 +1648,14 @@ export type HoldingDeed = 'contribute' | 'handUp' | 'merge' | 'dissolve' | 'bran
 export const HOLDING_DEEDS: readonly HoldingDeed[] = ['contribute', 'handUp', 'merge', 'dissolve', 'branch', 'buyout', 'list'];
 
 /** What the player decides of what they leave, and with whom they vote; and as whom they go on (see estate.ts, which says who answers each). */
-export type EstateCommand = WillCommand | GiftCommand | PactCommand | PassageCommand;
+export type EstateCommand = WillCommand | GiftCommand | TaxCommand | PactCommand | PassageCommand;
 
 /** The will, whole each time; null for none (answered by will.ts). */
 export type WillCommand = { c: 'writeWill'; will: Omit<Will, 'day'> | null };
 /** So many shares of the company, or so many cents if it is null, to a relative; `tax`: as they were shown (answered by gifts.ts). */
 export type GiftCommand = { c: 'give'; to: Id; companyId: Id | null; amount: number; tax: Cents };
+/** All that is still due of the tax on what that person left, at once (answered by estateTax.ts). */
+export type TaxCommand = { c: 'payTaxDue'; fromId: Id };
 /** A pact on the company with those relatives, led by the player: whoever does not want to is told apart by `EstateBlock`; and the way out of one, or the end of one they lead (answered by pacts.ts). */
 export type PactCommand = { c: 'offerPact'; companyId: Id; memberIds: Id[] } | { c: 'leavePact'; pactId: Id };
 /** To leave everything, alive, to an heir who is of age, and go on as them; `tax`: as they were shown. As whom to go on after a death. Who comes from somebody very old, in a game begun before (answered by succession.ts, and the last by arrivals.ts). */

@@ -179,6 +179,7 @@ function carryOut(w: World, cmd: Command): CommandResult {
       return carryOutPartner(w, id, cmd);
     case 'writeWill':
     case 'give':
+    case 'payTaxDue':
     case 'offerPact':
     case 'leavePact':
     case 'retire':

@@ -259,6 +259,21 @@ describe('what passes', () => {
     for (const id of own) expect(full.w.bonds[id]!.some(({ to }) => to === full.son)).toBe(true);
   });
 
+  it('who had far less than the heir holds it against them: it is told, and it may be the end of an understanding', () => {
+    const { w, me, son, daughter, spouse } = scene();
+    aged(w, daughter, 30);
+    setExtra(w.persons[daughter]!, 'upbringing', undefined);
+    transfer(w, WORLD, me, 50_000_000_00, 'seed');
+    note(w, daughter, son, 'event', undefined, { weight: -45, cardId: 'nuovaAmicizia' });
+    w.wills[me] = { day: w.day, heirId: son, shares: {}, cash: [], rest: [[son, 1000]] };
+    die(w);
+    goOnAs(w, son);
+    expect(said(w, 'slighted').map(({ personId }) => personId)).toEqual(expect.arrayContaining([daughter, spouse]));
+    expect(seenOpinion(w, daughter)!.reasons.some(({ kind, value }) => kind === 'slighted' && value < 0)).toBe(true);
+    expect(tiesOf(w, son)).toContainEqual({ personId: daughter, tie: 'rival' });
+    whole(w);
+  });
+
   it('no cent is made or lost; and the tax the heir has paid that day is among those of the dynasty', () => {
     const { w, son } = scene();
     addLife(w);
@@ -475,6 +490,8 @@ describe('brothers and sisters still at school (R224)', () => {
     die(w);
     goOnAs(w, son);
     expect(isWard(w, daughter)).toBe(true);
+    // Of the tax still due relatives pay ahead what they can: that is not asked here.
+    w.taxDue = [];
     const costY = w.pack.params.upbringing.schools.private.costY, costM = Math.round(costY / 12);
     const rich = structuredClone(w);
     transfer(rich, WORLD, daughter, 10 * costY, 'seed');

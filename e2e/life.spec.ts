@@ -1,7 +1,7 @@
 /** What happens in the life of the player: a card answered, one left alone, whether it stops time; whom they know, and something asked of a friend. */
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
-import { openMine, openWorld, runTill, watchErrors } from './helpers';
+import { openMine, openWorld, runTill, runUntil, watchErrors } from './helpers';
 
 const go = (page: Page, name: RegExp) => page.getByRole('navigation').getByRole('link', { name }).click();
 const card = (page: Page) => page.getByTestId('life-card');
@@ -95,6 +95,8 @@ test('somebody says yes to teaching the player, and is mourned when they die', a
   await page.getByRole('button', { name: 'Mentore e allievi 1' }).click();
   await expect(page.getByTestId('known-person')).toHaveCount(1);
   await runTill(page, async () => /2028/.test((await page.getByTestId('date').textContent())!), '4', 120_000);
+  // While time runs at its most a page is asked again only now and then; once it stands still, at once.
+  await page.getByRole('button', { name: 'Pausa', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Mentore e allievi 0' })).toBeVisible();
   await go(page, /^Panoramica/);
   await expect(page.locator('.news-line').filter({ hasText: /^Hai perso .+, che ti faceva da mentore\.$/ })).toBeVisible();
@@ -138,7 +140,9 @@ test('who loses their company to the player becomes a rival, and peace is made i
   await dialog.getByRole('button', { name: 'Conferma' }).click();
   await go(page, /^Decisioni/);
   const vote = page.locator('[data-testid="motion-card"][data-kind="replaceCeo"]').getByRole('button', { name: 'Favorevole' });
-  await runTill(page, async () => vote.isEnabled({ timeout: 100 }).catch(() => false), '2');
+  // The board meets on 1 April and votes for two weeks: at a week a second a slow machine could miss them.
+  await runUntil(page, '2027-03-25', '2');
+  await runTill(page, async () => vote.isEnabled({ timeout: 100 }).catch(() => false), '1');
   await vote.click();
   await go(page, /^Persone/);
   await runTill(page, async () => (await page.getByRole('button', { name: 'Rivali 1' }).count()) > 0, '2');
@@ -150,8 +154,9 @@ test('who loses their company to the player becomes a rival, and peace is made i
   await expect(panel).toContainText('Per causa tua ha perso la sua azienda');
   // As many times as it takes: each no closes them for some months, and the page says until when.
   const ask = panel.getByRole('button', { name: 'Chiedi: Proponi di fare pace' });
-  // Time is still going at the speed of before: who has lost their company says no for years.
+  // Time is still going at the speed of before. In this world who has lost their company says no for years if asked in April, and yes in May: by the month, not by the day.
   await page.keyboard.press('3');
+  await runUntil(page, '2027-05-01', '3');
   await runTill(page, async () => {
     if ((await panel.locator('.tie-rival').count()) === 0) return true;
     if ((await ask.count()) > 0) {

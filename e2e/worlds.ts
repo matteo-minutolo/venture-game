@@ -225,6 +225,12 @@ function atHome(): World {
   return w;
 }
 
+/** Whoever is played has been very ill for a while, and dies on the first of the next month. */
+function dying(w: World): World {
+  setExtra(w.persons[w.playerId!]!, 'ills', [{ id: 'lastStretch', since: w.day - 40, until: dayFromIso('2027-02-01'), care: 0 }]);
+  return w;
+}
+
 /** The largest customer of the company the player leads is about to go. `trait`: one that they have. */
 function facing(trait?: string): World {
   const { w, player, c } = leading();
@@ -652,6 +658,15 @@ export const WORLDS: Record<string, () => World> = {
   },
   /** With a family of their own, where some things wait for a choice. */
   family: atHome,
+  /** The same, and the player has a month to live, as nobody is told. */
+  lastMonth: () => dying(atHome()),
+  /** A month to live, and nobody of their own. */
+  lastOfAll() {
+    const { w, player } = firstDay();
+    neverStop(w);
+    setExtra(w.persons[player]!, 'kin', { parents: [], partners: [], children: [] });
+    return dying(w);
+  },
   /** The same with something about nobody else, and with something about who cannot stand them. */
   lifeAlone() {
     return withLife('compagniDiScuola', null);

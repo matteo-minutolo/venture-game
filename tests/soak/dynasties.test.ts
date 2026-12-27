@@ -8,7 +8,7 @@ import { bestChild, dynast, dynastyRatio, gainWasher, idleDynasty, keptAtPassage
 import type { DynastyGame, Line } from './dynasties';
 import { alone } from './family';
 import { founderInvestor } from './founders';
-import { careful, median, soakSeeds, STRATEGIES } from './players';
+import { CAREFUL, careful, median, soakSeeds, STRATEGIES } from './players';
 
 const LONG = 6_000_000;
 const SEEDS = 10, YEARS = 100;
@@ -20,9 +20,9 @@ let ordinary: DynastyGame[] | undefined;
 const dynasts = (): DynastyGame[] => (ordinary ??= playDynasties('dynast', dynast, soakSeeds(SEEDS), RICH));
 const played = (name: string, line: Line): DynastyGame[] => playDynasties(name, line, soakSeeds(SEEDS), RICH);
 
-/** One long life that keeps whatever there is once it is sixty: played once too. */
+/** One long life that goes on buying and never sells, as nobody does who is left something: played once too. */
 let keeping: DynastyGame[] | undefined;
-const keepers = (): DynastyGame[] => (keeping ??= playDynasties('invests, then keeps, one long life', longLife(thenKeeps(() => careful())), soakSeeds(SEEDS), RICH));
+const keepers = (): DynastyGame[] => (keeping ??= playDynasties('invests and never sells, one long life', longLife(() => careful({ ...CAREFUL, keeps: true })), soakSeeds(SEEDS), RICH));
 
 /** In most of the worlds each of those things has been done at least so many times. */
 function expectTried(games: readonly DynastyGame[], what: Record<string, number>): void {

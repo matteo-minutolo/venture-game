@@ -1,13 +1,14 @@
 /** What who is played decides of what they leave: the will, what it comes to before it is carried out, who holds it against whom; and what they give while alive, which saves nobody anything (Task 15, R227). */
 import { describe, expect, it } from 'vitest';
-import { addMonths } from '../../src/engine/calendar';
+import { addMonths, quarterStart } from '../../src/engine/calendar';
 import { companiesOf, issueShares, transferShares } from '../../src/engine/captable';
 import { setExtra } from '../../src/engine/columns';
 import { divide } from '../../src/engine/estate';
-import { stepTaxDueMonth, taxParts, worthForTax } from '../../src/engine/estateTax';
+import { stepTaxDueMonth, taxNeedOf, taxParts, worthForTax } from '../../src/engine/estateTax';
 import { giftTerms, stepGiftsMonth } from '../../src/engine/gifts';
 import { beginWedding, livingCostM } from '../../src/engine/household';
 import { LAST_MONTH, settleShortfall } from '../../src/engine/insolvency';
+import { mayTrade } from '../../src/engine/inside';
 import { checkInvariants } from '../../src/engine/invariants';
 import { kinOf } from '../../src/engine/kin';
 import { balance, transfer } from '../../src/engine/ledger';
@@ -151,6 +152,33 @@ describe('what a will comes to', () => {
 
 });
 
+it('says beforehand whether whoever has it will have the cash for the tax, and from which day they will not', () => {
+  const heirOf = (cash: Cents) => {
+    const { w, me, one } = parent(cash);
+    firm(w, [[me, 900], [mkPerson(w).id, 100]], 20 * M);
+    return { w, one, shown: willPreview(w, willOf({ heirId: one, rest: only(one) })) };
+  };
+  const { w, one, shown } = heirOf(8 * M);
+  const [need] = shown.needs;
+  expect(need).toEqual({ personId: one, left: shown.tax, part: Math.ceil(shown.tax / 5), cash: 8 * M, shortFrom: expect.any(Number) });
+  expect(need!.left).toBeGreaterThan(8 * M);
+  // As many parts as the cash is enough for are paid, and then one is not.
+  const paid = Math.floor(8 * M / need!.part);
+  expect(need!.shortFrom).toBe(addMonths(w.day, 12 * (paid + 1)));
+  // Once it has happened it is the same of who is played, their promises included.
+  const after = shown.after;
+  expect(taxNeedOf(after, one)).toEqual({ left: need!.left, part: need!.part, cash: need!.cash, shortFrom: need!.shortFrom });
+  after.day = addMonths(w.day, 12);
+  for (let year = 1; year <= paid; year++) {
+    stepTaxDueMonth(after);
+    after.day = addMonths(after.day, 12);
+  }
+  expect(after.taxDue).toMatchObject([{ parts: 5 - paid }]);
+  const rich = heirOf(400 * M).shown;
+  expect(rich.needs.every(({ shortFrom }) => shortFrom === null)).toBe(true);
+  expect(taxNeedOf(w, one)).toBeNull();
+});
+
 describe('who feels left out', () => {
   it('is whoever has less than half of what would have been theirs, the more the less it is, and against who has the most', () => {
     const slight = (part: number) => {
@@ -227,6 +255,19 @@ describe('giving while alive', () => {
     expect(ask(one, 424_242, 5)).toEqual(refused('notFound'));
     expect(ask(one, c.id, 101)).toEqual(refused('insufficientShares'));
     expect(ask(one, idea.id, 5)).toMatchObject({ ok: false });
+    // Nor of a company whose shares they may not sell today, for what they know of it.
+    const led = mkCompany(w, { listed: true, price: 1_00, ceoId: me });
+    issueShares(w, led.id, me, 1_000);
+    issueShares(w, led.id, PUBLIC, 9_000);
+    const day = w.day;
+    w.day = quarterStart(day) + 80;
+    expect(mayTrade(w, me, led)).toMatchObject({ ok: false });
+    expect(ask(one, led.id, 5)).toEqual(refused('insiderPeriod'));
+    w.day = quarterStart(w.day) + 3;
+    expect([mayTrade(w, me, led), ask(one, led.id, 5)]).toEqual([OK, OK]);
+    w.gifts = [];
+    w.day = day;
+    transfer(w, WORLD, me, 3 * M - balance(w, me), 'seed');
     // Enough is left to live on for months.
     expect(ask(one, null, 3 * M)).toEqual(refused('insufficientCash'));
     const most = 3 * M - w.pack.params.estate.tax.keepMonths * livingCostM(w);

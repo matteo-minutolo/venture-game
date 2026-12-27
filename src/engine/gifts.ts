@@ -7,6 +7,7 @@ import { payTaxOf, taxOnGift, worthForTax } from './estateTax';
 import { sellForCash } from './holdingMoney';
 import { livingCostM } from './household';
 import { isByIdea } from './ideaWorth';
+import { mayTrade } from './inside';
 import { relationOf } from './kin';
 import { balance, transfer } from './ledger';
 import { tellEstate } from './legacy';
@@ -31,7 +32,8 @@ export function giftTerms(w: World, playerId: Id, toId: Id, companyId: Id | null
   if (!mayInherit(w, playerId, toId)) return no('notAnHeir');
   const c = companyId === null ? undefined : w.companies[companyId];
   if (companyId !== null && c === undefined) return no('notFound');
-  const shut = c === undefined ? null : saleBlock(w, c, amount) ?? (isByIdea(w, c) ? 'stillAnIdea' : null);
+  // To give is no way around what one may not sell today.
+  const shut = c === undefined ? null : saleBlock(w, c, amount) ?? (isByIdea(w, c) ? 'stillAnIdea' : mayTrade(w, playerId, c).ok ? null : 'insiderPeriod');
   if (shut !== null) return no(shut);
   const value = c === undefined ? amount : worthForTax(w, c.id, amount), tax = taxOnGift(w, playerId, toId, value);
   const { gifts: { aYear }, tax: { keepMonths } } = w.pack.params.estate;

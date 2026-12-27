@@ -38,6 +38,8 @@ export const isGreat = (w: World, familyId: Id): boolean => {
   return house !== undefined && (familyId !== w.dynasty?.familyId || (house.great !== undefined && house.great.until === undefined));
 };
 
+const hasBeenPlayed = (w: World, id: Id): boolean => w.dynasty?.heads.some(({ personId }) => personId === id) ?? false;
+
 /** Whether that parent has been played, and the child came to them then, by birth or adoption: whoever was born to another great family before that is of it, and stays. */
 function cameToPlayed(w: World, { id, familyId, birthDay }: Pick<Person, 'id' | 'familyId' | 'birthDay'>, parentId: Id): boolean {
   const from = w.dynasty?.heads.find(({ personId }) => personId === parentId)?.from ?? (parentId === w.playerId ? w.day : null);
@@ -45,12 +47,11 @@ function cameToPlayed(w: World, { id, familyId, birthDay }: Pick<Person, 'id' | 
 }
 
 /**
- * Whether somebody who has not the surname of the family that is played is of it all the same (R270): who has been played, and who came to them (`played`); and who was born to one of these last (`through`), but for
- * who has the surname of another great family from their other parent. In a game begun before the great families only who is played is, as it was.
+ * Whether somebody who has not the surname of the family that is played is of it all the same (R270): who came to somebody who has been played (`played`); and who was born to one of these (`through`), but for who has the surname of another great family from their other parent. Not who
+ * has been played themself: from the day they retire they are of the family they were born to. In a game begun before the great families only who is played is, as it was.
  */
 function byPlayed(w: World, one: Pick<Person, 'id' | 'familyId' | 'birthDay'>): 'played' | 'through' | null {
   if (w.pack.params.houses.reach !== 'world') return null;
-  if (w.dynasty?.heads.some(({ personId }) => personId === one.id) === true) return 'played';
   const { parents } = kinOf(w, one.id);
   if (parents.some((parentId) => cameToPlayed(w, one, parentId))) return 'played';
   return parents.some((parentId) => {
@@ -75,11 +76,12 @@ function weddedHouseOf(w: World, { id, wed, kin }: Person): Id | null {
   // A widow, or a widower, is still of the family of their children: and has a part of what there is.
   const { partners, children, former } = kin, last = partners.at(-1), mine = playedHouse(w);
   if (last === undefined || former?.includes(last) === true || w.persons[last]?.deathDay === null) return null;
+  const isTheirs = (other: Id) => (w.pack.params.houses.reach === 'world' && hasBeenPlayed(w, other)) || bornHouseOf(w, other) === mine;
   for (const childId of children) {
     const child = w.persons[childId];
     if (child?.deathDay !== null) continue;
     // Who is played may come from them, and is of the family of the dynasty for themself and not for their parents.
-    if (mine !== null && bornHouseOf(w, childId) === mine && kinOf(w, childId).parents.some((other) => other !== id && bornHouseOf(w, other) === mine)) return mine;
+    if (mine !== null && bornHouseOf(w, childId) === mine && kinOf(w, childId).parents.some((other) => other !== id && isTheirs(other))) return mine;
     if (isHouse(w, child.familyId)) return child.familyId;
   }
   return null;
@@ -108,8 +110,8 @@ export function houseName(w: World, familyId: Id): string {
 function whoMayBe(w: World, familyId: Id): Id[] {
   const born = w.families[familyId]?.memberIds ?? [];
   if (w.dynasty === null || familyId !== playedHouse(w)) return born;
-  const played = [...w.dynasty.heads.map(({ personId }) => personId), w.playerId!], children = played.flatMap((id) => kinOf(w, id).children);
-  return [...new Set([...born, ...played, ...children, ...children.flatMap((id) => kinOf(w, id).children)])];
+  const played = [w.playerId!, ...w.dynasty.heads.map(({ personId }) => personId)], children = played.flatMap((id) => kinOf(w, id).children);
+  return [...new Set([...born, w.playerId!, ...children, ...children.flatMap((id) => kinOf(w, id).children)])];
 }
 
 /** Those of a family who were born to it, or are of it for who is played (`bornHouseOf`), alive: not who has married into it. */

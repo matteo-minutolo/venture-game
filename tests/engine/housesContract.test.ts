@@ -246,9 +246,16 @@ describe('who comes from who is played (R270)', () => {
     // Nor is the name of the others to their credit.
     expect(w.persons[one]!.repIndustry).toBe(prestige.startingFame(w, one, mine));
     expect(checkInvariants(w)).toEqual([]);
+    // Whoever retires is of the family they were born to again, with who they are married to; their children go on being of the other.
+    const retired = structuredClone(w);
+    passOn(retired, one, 'retired');
+    expect(whose(retired, [pia, again, one, other])).toEqual([ally, ally, mine, mine]);
+    expect(checkInvariants(retired)).toEqual([]);
+    // Whoever dies leaves a widower who is of that of their children.
+    w.persons[pia]!.deathDay = w.day;
+    buryDead(w, pia);
     passOn(w, one, 'chosen');
-    expect(whose(w, [pia, again, one, other])).toEqual([mine, mine, mine, mine]);
-    expect(checkInvariants(w)).toEqual([]);
+    expect(whose(w, [again, one, other])).toEqual([mine, mine, mine]);
   });
 
   it('also when they are adopted, however old they were', () => {

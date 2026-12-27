@@ -1,5 +1,5 @@
 /** Samples of what the player leaves, of the day somebody dies and of the story of a dynasty, on which the pages are built before the engine makes one: see ../samples.test.ts. */
-import type { EstateView, GiftTerms, HeirView, LifeKind, LifeLine, LifePerson, NewsView, PactOffer, PassingView, StoryView } from '../../../src/engine/viewTypes';
+import type { EstateView, GiftTerms, HeirView, LifeKind, LifeLine, LifePerson, NewsView, PactOffer, PassingView, StoryView, TaxNeedView } from '../../../src/engine/viewTypes';
 import type { Bequest, Id, Relation, Will } from '../../../src/engine/types';
 import { BRUNO, LEO, NINA } from './family';
 
@@ -21,7 +21,7 @@ export const ESTATE_NO_WILL: EstateView = {
   ],
   relatives: [{ person: BRUNO, relation: 'spouse', age: 61 }, { person: LEO, relation: 'child', age: 38 }, { person: NINA, relation: 'child', age: 17 }, { person: RITA, relation: 'sibling', age: 66 }],
   will: null, block: null, retirement: { block: null, fromAge: 60, keeps: 480_000_00, tax: 850_000_00, heirs: [BRUNO.id, LEO.id] },
-  slighted: [], gifts: { left: 12, countYears: 10, answerYears: 5, made: [] }, due: [], pacts: [], pactYears: 5, arrivals: null,
+  slighted: [], need: null, needs: [], ways: [{ company: ALFA, most: 180_000_00 }], gifts: { left: 12, countYears: 10, answerYears: 5, made: [] }, due: [], pacts: [], pactYears: 5, arrivals: null,
 };
 /** With one that gives nearly all to the eldest: who has little will not take it well; gifts made, a tax still being paid, a pact. */
 export const ESTATE: EstateView = {
@@ -58,8 +58,8 @@ export const PASSING: PassingView = {
   dead: ANNA, bornIso: '1991-04-02', dayIso: '2060-06-01', age: 69, years: 35, life: LIFE_OF_ANNA,
   posts: [{ companyId: ALFA.id, companyName: 'Alfa', kind: 'ceo', area: null }, { companyId: GROUP.id, companyName: 'Bruni Partecipazioni', kind: 'chair', area: null }],
   parts: [
-    { person: LEO, cash: 500_000_00, shares: [{ ...ALFA, shares: 400 }, { ...GROUP, shares: 500_000 }], value: 6_000_000_00, tax: 450_000_00, decides: [ALFA], seats: [ALFA], due: { left: 360_000_00, parts: 4, nextIso: '2061-06-01' } },
-    { person: NINA, cash: 500_000_00, shares: [{ ...ALFA, shares: 400 }, { ...GROUP, shares: 500_000 }], value: 6_000_000_00, tax: 450_000_00, decides: [], seats: [], due: null },
+    { person: LEO, cash: 500_000_00, shares: [{ ...ALFA, shares: 400 }, { ...GROUP, shares: 500_000 }], value: 6_000_000_00, tax: 450_000_00, decides: [ALFA], seats: [ALFA], due: { left: 360_000_00, parts: 4, nextIso: '2061-06-01' }, need: { left: 360_000_00, part: 90_000_00, parts: 4, cash: 410_000_00, earnedY: 60_000_00, shortIso: null }, ways: [{ company: ALFA, most: 120_000_00 }] },
+    { person: NINA, cash: 500_000_00, shares: [{ ...ALFA, shares: 400 }, { ...GROUP, shares: 500_000 }], value: 6_000_000_00, tax: 450_000_00, decides: [], seats: [], due: null, need: null, ways: [] },
   ],
   choices: [{ person: LEO, relation: 'child', age: 26, isMinor: false }, { person: NINA, relation: 'child', age: 17, isMinor: true }],
 };
@@ -108,7 +108,7 @@ export function divided(view: EstateView, will: Omit<Will, 'day'> | null, byRule
   });
   const first = will?.heirId ?? heirs[0]?.person.id ?? null;
   return {
-    ...view, slighted: byRule.filter((id) => (heirs.find(({ person }) => person.id === id)?.part ?? 0) < 0.5 / byRule.length), heirs: [...heirs].sort((a, b) => Number(b.person.id === first) - Number(a.person.id === first)),
+    ...view, needs: view.needs.filter(({ personId }) => heirs.some(({ person }) => person.id === personId)), slighted: byRule.filter((id) => (heirs.find(({ person }) => person.id === id)?.part ?? 0) < 0.5 / byRule.length), heirs: [...heirs].sort((a, b) => Number(b.person.id === first) - Number(a.person.id === first)),
     rules: wholes.map(({ rule, parts }) => {
       const [most] = parts.filter(([, n]) => (n / 1000) * rule.part > 0.5), who = most === undefined ? undefined : view.relatives.find(({ person }) => person.id === most[0])?.person;
       return { ...rule, after: who === undefined ? null : { id: who.id, name: `${who.firstName} ${who.lastName}`, kind: 'person' }, isMine: who !== undefined && who.id === first };
@@ -140,3 +140,7 @@ export const STORY_LONG: StoryView = {
     } satisfies StoryView['chapters'][number];
   }),
 };
+
+/** A founder rich in shares and poor in cash: whoever goes on would have a tax to pay, and nothing to pay it with. */
+export const NEED: TaxNeedView = { left: 4_100_000_00, part: 820_000_00, parts: 5, cash: 1_300_000_00, earnedY: 90_000_00, shortIso: '2062-06-01' };
+export const PASSING_SHORT: PassingView = { ...PASSING, parts: PASSING.parts.map((part, i) => (i > 0 ? part : { ...part, value: 32_000_000_00, tax: 4_100_000_00, cash: 1_300_000_00, due: { left: 4_100_000_00, parts: 5, nextIso: '2061-06-01' }, need: NEED, ways: [{ company: ALFA, most: 420_000_00 }, { company: GROUP, most: 310_000_00 }] })) };

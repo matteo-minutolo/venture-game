@@ -381,3 +381,26 @@
 .estate-due { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 12px; padding: 8px 8px 8px 14px; background: var(--panel); border-left: 2px solid var(--brass); }
 
 .estate .majority-lost { margin: 8px 0 12px; }
+
+.estate-short { margin: -4px 0 12px; padding-left: 16px; }
+
+/* Asked for, it lies over what is beside it, and moves nothing. */
+.estate-short,
+.will-alerts li { position: relative; }
+
+.estate .tax-roads {
+  position: absolute;
+  z-index: 5;
+  top: 100%;
+  left: 0;
+  width: min(620px, 100%);
+  margin-top: 6px;
+  padding: 10px 16px;
+  background: var(--raised);
+  border: 1px solid var(--line-strong);
+  box-shadow: 0 12px 34px rgb(0 0 0 / 45%);
+  color: var(--ink);
+}
+
+.estate .will-alerts .tax-roads { top: auto; bottom: 100%; margin: 0 0 8px; }
+.estate .tax-roads li { margin: 6px 0; padding-left: 18px; border: 0; }

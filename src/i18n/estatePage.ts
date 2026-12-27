@@ -17,6 +17,20 @@ export const estatePage = {
     title: 'Vuoi pagare tutto adesso?', text: 'Paghi {left} e non ci pensi più. Non ci sono interessi: puoi anche aspettare.', done: 'La tassa di successione è pagata tutta.',
   },
 
+  /** A tax to pay, against what there is to pay it with: for who leaves shares and little cash, and for who has had them. */
+  need: {
+    title: 'La tassa', left: 'In tutto', yearly: 'Ogni anno, dal {date}', cash: 'In cassa', earned: 'Resa delle quote, ultimo anno',
+    will: 'Se succedesse oggi, per la tassa a {name} servirebbero circa {left}: in cassa ne avrebbe {cash}. Dal {year} dovrebbe vendere quote, e potrebbe perdere il comando.',
+    willMore: 'Anche a {names} mancherebbero i soldi per la tassa.',
+    short: 'Se non fai niente, dal {year} i soldi non bastano: dovresti vendere quote in fretta, e potresti perdere il comando.', shortNow: 'Se non fai niente, già la prima rata non si paga: dovresti vendere quote in fretta, e potresti perdere il comando.',
+    earns: 'La cassa da sola non basta, ma se le quote rendono come nell’ultimo anno ce la fai.', enough: 'In cassa c’è quello che serve.',
+    whatNow: 'Che cosa si può fare', hide: 'Nascondi',
+    /** One line for each road; `{years}`: how long there is. */
+    dividend: 'Farsi pagare un dividendo: {ways}.', way: '{company} può darti circa {most}', sell: 'Vendere una parte delle quote con calma: per comandare basta tenerne più di metà.',
+    time: 'Usare il tempo: si paga in {years} anni, senza interessi.', timeOne: 'È l’ultima rata, senza interessi.', leaveCash: 'Lasciare più soldi a {name}, e le quote a chi ne ha già.', holding: 'Mettere le aziende in una holding: lì si raccolgono i loro dividendi, e la holding può pagarti.',
+    retire: 'Per la tassa a {name} servirebbero circa {left}, e in cassa ne avrebbe {cash}: dal {year} dovrebbe vendere quote.',
+  },
+
   will: {
     /** What would happen today: with what is written, or while it is being written. */
     today: 'Se succedesse oggi', sum: 'Lasci {total}. La tassa è di {tax}{years}.', years: ', in {n} anni', noTax: 'Lasci {total}, senza tasse.',
@@ -98,7 +112,7 @@ export const estatePage = {
     leaves: 'Lascia {names}.', childBorn: 'Nasce {name}', next: 'Continua', back: 'Torna a {name}',
     youGoOn: 'Continui tu', choose: 'Con chi continui', who: '{relation} di {name}, {age}', chosen: 'Adesso continui con {name}',
     yours: 'È tuo da oggi', cash: 'Soldi, tolte le tasse', shares: '{part}', worth: 'In tutto', nothing: 'Non ricevi niente, e non hai debiti da pagare.', rules: 'comandi tu', guests: 'non hai la maggioranza', restShares: 'e altre {n} aziende',
-    waits: 'Ti aspetta', tax: 'La tassa di successione: {left}, in {n} rate. La prossima è il {date}.', taxOne: 'L’ultima rata della tassa di successione: {left}, il {date}.', noTax: 'Non c’è nessuna tassa di successione da pagare.', taxPaid: 'La tassa di successione è già pagata.',
+    waits: 'Ti aspetta', noTax: 'Non c’è nessuna tassa di successione da pagare.', taxPaid: 'La tassa di successione è già pagata.',
     minor: 'Hai {age} anni. Fino ai 18 possiedi e voti, ma non puoi avere incarichi né fondare aziende.', seat: 'Il suo posto in consiglio passa a te: {companies}.', seats: 'I suoi posti in consiglio passano a te: {companies}.', yoursToDo: 'Chi sei e che cosa sai fare lo decide la tua vita, non la sua.', friends: 'Una parte di chi {gli|le} voleva bene ti darà fiducia.',
     ended: 'È finito con {lui|lei}', posts: 'I suoi incarichi: {posts}.', noPosts: 'Non guidava nessuna azienda.', skills: 'Le sue capacità e i suoi amori: erano una cosa sua.', offers: 'Offerte e richieste rimaste in sospeso: i soldi messi da parte sono tornati nell’eredità.',
     others: 'Agli altri', othersGet: '{name} riceve {value}', go: 'Continua come {name}', going: 'Un momento…', note: 'Il tempo resta fermo finché vuoi.',

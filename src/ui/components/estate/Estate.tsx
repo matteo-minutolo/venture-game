@@ -14,6 +14,7 @@ import { Gifts } from './Gifts';
 import { Pacts } from './Pacts';
 import { Retire } from './Retire';
 import { Will } from './Will';
+import { AskRoads, isShort, verdictOf } from './TaxNeed';
 import { moneyText, nameOf } from './words';
 
 type Tab = 'will' | 'gifts' | 'pacts' | 'retire';
@@ -34,11 +35,12 @@ function Due({ due: { fromId, from, left, parts, nextIso }, cash }: { due: Estat
 }
 
 export function Estate({ meId }: { meId: Id }) {
-  const [tab, setTab] = useState<Tab>('will');
+  const [tab, setTab] = useState<Tab>('will'), today = useStore((s) => s.header?.dateIso ?? '');
   const { answer, failed } = useSimQuery<EstateView | null>('estate'), view = answer?.value ?? null;
   return (
     <div className="estate" data-testid="estate">
       {view !== null && view.due.map((due) => <Due key={due.fromId} due={due} cash={view.cash} />)}
+      {view !== null && view.need !== null && isShort(view.need) && <div className="estate-short weak" data-testid="tax-short">{verdictOf(view.need, today)}<AskRoads need={view.need} ways={view.ways} /></div>}
       <Segmented<Tab> label={t.tabs.label} options={TABS} value={tab} onChange={setTab} />
       {tab === 'will' ? <Will meId={meId} /> : view === null ? failed && <p className="empty">{t.failed}</p>
         : tab === 'gifts' ? <Gifts view={view} /> : tab === 'pacts' ? <Pacts view={view} meId={meId} /> : <Retire view={view} />}

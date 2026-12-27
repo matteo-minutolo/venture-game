@@ -140,3 +140,16 @@
   .passage-block.block-ended { animation-delay: 0.65s; }
   @keyframes passage-in { from { opacity: 0; } }
 }
+
+.tax-need dl > div { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; padding: 5px 0; }
+.tax-need dt { color: var(--ink-soft); }
+.tax-need dl + p { margin-top: 6px; line-height: 1.5; }
+.passage .tax-roads li { position: relative; padding-left: 18px; }
+.passage .tax-roads li::before { position: absolute; top: 8px; left: 2px; width: 6px; height: 6px; border-radius: 50%; background: var(--brass); content: ''; }
+
+@media (max-height: 800px) {
+  .passage-all > div { gap: 20px; }
+  .passage-on { padding-top: 28px; }
+  .passage-block { padding-top: 10px; }
+  .passage-block li { margin-bottom: 6px; }
+}

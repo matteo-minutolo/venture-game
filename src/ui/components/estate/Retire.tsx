@@ -10,7 +10,8 @@ import { ProposalButton } from '../ConfirmDialog';
 import { Panel } from '../Panel';
 import { PersonFace } from '../person/Portrait';
 import { PickPerson } from './Heirs';
-import { moneyText, nameOf } from './words';
+import { isShort } from './TaxNeed';
+import { moneyText, nameOf, yearOf } from './words';
 
 const t = estatePage.retire, a = estatePage.arrivals;
 const NAME_MOST = 24;
@@ -42,7 +43,8 @@ export function Retire({ view }: { view: EstateView }) {
   const { retirement: { block, keeps, tax, heirs } } = view, grown = heirs.flatMap((id) => view.relatives.find(({ person }) => person.id === id) ?? []);
   const [chosen, setChosen] = useState<Id | null>(null), heirId = chosen ?? heirs[0] ?? null, heir = grown.find(({ person }) => person.id === heirId)?.person;
   const tellDone = useStore((s) => s.tellDone), words = { name: heir === undefined ? '' : nameOf(heir), tax: moneyText(tax), sum: moneyText(keeps) };
-  const lines = [fill(view.will === null ? t.dividesLaw : t.divides, words), fill(t.keeps, words), t.loses];
+  const need = view.needs.find(({ personId }) => personId === heirId);
+  const lines = [fill(view.will === null ? t.dividesLaw : t.divides, words), fill(t.keeps, words), t.loses, ...(need !== undefined && isShort(need) ? [fill(estatePage.need.retire, { ...words, left: moneyText(need.left), cash: moneyText(need.cash), year: yearOf(need.shortIso!) })] : [])];
   return (
     <div className="estate-two">
       <Panel title={t.title} testId="retire">

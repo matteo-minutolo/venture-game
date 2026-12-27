@@ -1,11 +1,13 @@
 /** What the rules of the great families, the views and the screens have agreed on, whoever builds each of them. */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { leansTowards, tiltOf, unmoved } from '../../src/engine/bonds';
+import { addMonths } from '../../src/engine/calendar';
 import { companiesOf, issueShares } from '../../src/engine/captable';
 import { bearChild } from '../../src/engine/children';
 import { setExtra } from '../../src/engine/columns';
 import * as estateTax from '../../src/engine/estateTax';
 import * as great from '../../src/engine/greatHouses';
+import { liveYear } from '../../src/engine/houseLives';
 import { beginWedding, endWedding } from '../../src/engine/household';
 import * as houses from '../../src/engine/houses';
 import * as ties from '../../src/engine/houseTies';
@@ -168,6 +170,35 @@ describe('who decides for one', () => {
       expect(ties.tieBetween(w, mine, foe)!.kind).toBe('feud');
       expect(checkInvariants(w)).toEqual([]);
     }
+  });
+
+  it('the widow of one of theirs stays with them also when the only one who comes from her is played for another', () => {
+    const { w, me, ally, heads: [head], children: [[pia, small]] } = scene(), mother = w.persons[head]!.wed!.to;
+    // The boy is of another marriage, and decides for the family since his father is dead.
+    w.persons[mother]!.kin!.children = [pia];
+    w.persons[small]!.kin!.parents = [head];
+    w.houses[ally]!.headId = small;
+    endWedding(w, head, 'died');
+    w.persons[head]!.deathDay = w.day;
+    beginWedding(w, me, pia);
+    passOn(w, pia, 'chosen');
+    expect([houses.houseOf(w, mother), houses.membersOf(w, ally).includes(mother), houses.membersOf(w, ally).includes(pia)]).toEqual([ally, true, false]);
+  });
+
+  it('who is played is not counted among the young of the family they were born to, which hurries as one with none', () => {
+    const { w, me, ally, heads: [head], children: [[pia, other]] } = scene(), { few } = w.pack.params.dynasty.relatives;
+    Object.assign(few, { below: 1, times: 1e6 });
+    // Past the age at which one counts as young, free to marry, and no kin of hers that anybody knows of: the life of her brother would be seen to with hers.
+    for (const parent of [head, w.persons[head]!.wed!.to]) w.persons[parent]!.kin!.children = [pia];
+    w.persons[other]!.kin!.parents = [];
+    w.persons[other]!.birthDay = addMonths(w.day, -12 * 45);
+    beginWedding(w, me, pia);
+    const before = structuredClone(w);
+    liveYear(before, ally);
+    expect(before.persons[other]!.wed).toBeUndefined();
+    passOn(w, pia, 'chosen');
+    liveYear(w, ally);
+    expect(w.persons[other]!.wed).toBeDefined();
   });
 
   it('nobody plays two: whoever comes to be played decides no more for another they did', () => {

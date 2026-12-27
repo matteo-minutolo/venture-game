@@ -14,7 +14,7 @@ import { publicStakes } from '../knowledge';
 import { lifeDefOf } from '../lifeEvents';
 import { lookOf } from '../looks';
 import { age, personName, whoIs } from '../people';
-import { hasFoundedIn, isInReign, reignsOf } from '../reigns';
+import { hasFoundedIn, isInReign, isLeftThatDay, reignsOf } from '../reigns';
 import type { Reign } from '../reigns';
 import { rolesOf } from '../roles';
 import { traitsSeen } from '../traits';
@@ -169,7 +169,7 @@ function ofDeeds(w: World, person: Person | Past): Fact[] {
     const c = w.companies[companyId]!;
     // It may have been written down when they put what they have in a holding of theirs, and be in their own hands again.
     const isWritten = written.some((fact) => fact.kind === 'founded' && fact.companyId === companyId);
-    return isFounder(w, c, person.id) && isNoted(w, c) && !isWritten ? [{ day: c.foundedDay, kind: 'founded', companyId, name: c.name }] : [];
+    return isFounder(w, c, person.id) && isNoted(w, c) && !isWritten && !isLeftThatDay(w, c) ? [{ day: c.foundedDay, kind: 'founded', companyId, name: c.name }] : [];
   });
   return [...written, ...held];
 }

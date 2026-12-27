@@ -148,6 +148,7 @@
 .passage .tax-roads li::before { position: absolute; top: 8px; left: 2px; width: 6px; height: 6px; border-radius: 50%; background: var(--brass); content: ''; }
 
 @media (max-height: 800px) {
+  .passage-heir { position: sticky; top: 28px; align-self: start; }
   .passage-all > div { gap: 20px; }
   .passage-on { padding-top: 28px; }
   .passage-block { padding-top: 10px; }
@@ -164,3 +165,4 @@
 .passage-block.block-yours li span { flex: none; }
 .passage-block.block-yours li b { min-width: 0; text-align: right; }
 .passage-block.block-yours li { line-height: 1.35; }
+.block-others ul + p { margin-top: 8px; line-height: 1.45; }

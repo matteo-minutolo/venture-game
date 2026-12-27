@@ -1,7 +1,7 @@
 /** Relatives who vote as one: whom it could be made with, whether together they would decide, and those there are. */
 import { useId, useState } from 'react';
 import type { Id } from '../../../engine/types';
-import type { EstateView, PactOffer, PactView } from '../../../engine/viewTypes';
+import type { EstateNowView, PactOffer, PactView } from '../../../engine/viewTypes';
 import { relationWord } from '../../../i18n/family';
 import { estatePage } from '../../../i18n/estatePage';
 import { fmtDate, fmtNames, fmtNumber } from '../../../i18n/format';
@@ -29,10 +29,10 @@ function Pact({ pact: { id, company, lead, members, sinceIso, part }, meId, onDo
   );
 }
 
-function Offer({ view, companyId, onDone }: { view: EstateView; companyId: Id; onDone(text: string): void }) {
+function Offer({ view, companyId, onDone }: { view: EstateNowView; companyId: Id; onDone(text: string): void }) {
   const { answer } = useSimQuery<PactOffer[]>('pact', companyId);
   const [out, setOut] = useState<ReadonlySet<Id>>(new Set());
-  const rule = view.rules.find(({ company }) => company.id === companyId)!;
+  const rule = view.held.find(({ company }) => company.id === companyId)!;
   if (answer === null) return null;
   const may = answer.value.filter(({ block }) => block === null), those = may.filter(({ person }) => !out.has(person.id)), part = those.reduce((sum, one) => sum + one.part, rule.part);
   if (answer.value.length === 0) return <p className="quiet">{t.nobody}</p>;
@@ -66,9 +66,9 @@ function Offer({ view, companyId, onDone }: { view: EstateView; companyId: Id; o
   );
 }
 
-export function Pacts({ view, meId }: { view: EstateView; meId: Id }) {
+export function Pacts({ view, meId }: { view: EstateNowView; meId: Id }) {
   const tellDone = useStore((s) => s.tellDone), id = useId(), onDone = (text: string) => tellDone({ kind: 'done', text });
-  const bound = new Set(view.pacts.map(({ company }) => company.id)), free = view.rules.filter(({ company }) => !bound.has(company.id));
+  const bound = new Set(view.pacts.map(({ company }) => company.id)), free = view.held.filter(({ company }) => !bound.has(company.id));
   const [chosen, setCompany] = useState<Id | null>(null), companyId = chosen ?? (free.length === 1 ? free[0]!.company.id : null);
   return (
     <div className="estate-two">

@@ -84,7 +84,7 @@ export function sayAgain(w: World, personId: Id, said: readonly Said[], parts: r
       }
     }
   }
-  if (w.playerId === null || w.persons[w.playerId]?.deathDay === null) haveTheirSay(w, parts);
+  if (w.playerId === null || (w.playerId !== personId && w.persons[w.playerId]?.deathDay === null)) haveTheirSay(w, parts);
 }
 
 /** Whether those who are run by the game have been asked already how they vote: they are on the day after it begins (`stepMotionsDay`). */

@@ -22,7 +22,7 @@ let given: Command[] = [], view: EstateView = ESTATE_LARGE, gift = GIFT, refusal
 const rowOf = ({ company, part }: EstateView['rules'][number]) => ({ companyId: company.id, name: company.name, stake: part, shares: Math.round(part * 10_000) }) as PortfolioRow;
 const answers: Record<string, (...args: never[]) => unknown> = {
   estate: (...args: [Parameters<typeof divided>[1]?]) => (args.length === 0 ? view : { ...divided(view, args[0]!, view.relatives.slice(0, 3).map(({ person }) => person.id)), block: view.block }),
-  gift: () => gift, pact: () => PACT_OFFERS, portfolio: () => view.rules.map(rowOf), faces: () => [], retirement: () => RETIREMENT, heirDay: (id: Id) => (id === NINA.id ? HEIR_DAY_MINOR : day),
+  gift: () => gift, pact: () => PACT_OFFERS, portfolio: () => view.rules.map(rowOf), faces: () => [], estateNow: () => view, retirement: () => ({ ...RETIREMENT, day }), heirDay: (id: Id) => (id === NINA.id ? HEIR_DAY_MINOR : day),
 };
 const client = {
   query: async (name: string, ...args: never[]) => answers[name]?.(...args) ?? null,
@@ -163,6 +163,9 @@ describe('the will', () => {
     await open();
     const warning = screen.getByTestId('will-need');
     expect(warning.textContent).toMatch(/Se succedesse oggi, per la tassa a Leo servirebbero circa €.4,1.mln: in cassa ne avrebbe €.1,3.mln\. Dal 2062/);
+    // On a small window they would push the table away: past three the others are asked for.
+    expect(within(screen.getByTestId('will-alerts')).queryByText(/Anche a Nina/)).toBeNull();
+    await click(button(/^Altri \d avvisi$/));
     expect(screen.getByTestId('will-alerts').textContent).toContain('Anche a Nina mancherebbero i soldi');
     await click(within(warning).getByRole('button', { name: 'Che cosa si può fare' }));
     expect(within(warning).getAllByRole('listitem').map((el) => el.textContent!.split(/[ :,]/)[0])).toEqual(['Nel', 'Farsi', 'Vendere', 'Usare']);
@@ -264,8 +267,8 @@ describe('the day somebody who is played dies', () => {
   const chosen: Id[] = [];
   const show = async (passing: PassingView, why: string | null = null) => {
     chosen.length = 0;
-    const { dead: person, parts, choices, ...gone } = passing;
-    render(<Passage gone={{ person, ...gone }} leaves={parts.map((one) => one.person.firstName)} choices={choices} onGoOn={async (id) => { chosen.push(id); return why; }} />);
+    const { dead: person, leaves, choices, bornIso, dayIso, age, years, life } = passing, gone = { bornIso, dayIso, age, years, life };
+    render(<Passage gone={{ person, ...gone }} leaves={leaves.map((one) => one.firstName)} choices={choices} onGoOn={async (id) => { chosen.push(id); return why; }} />);
     await settle();
   };
   test('first tells of who has gone, and then who goes on; by keyboard', async () => {
@@ -302,7 +305,7 @@ describe('the day somebody who is played dies', () => {
     expect(page).toMatch(/Tassa per Anna€.4,1.mlnLa prossima rata, 1º giugno 2061€.820.mila.*dal 2062 i soldi non bastano/);
     expect(page).toContain('In cassa');
     expect(page).toContain('comandi tu');
-    expect(page).toContain('la guida Nina Bruni, senza maggioranza');
+    expect(page).toContain('la guida Nina Bruni');
     expect(page).toContain('La casa di famiglia costa circa');
     expect(page).toMatch(/Nina riceve €.6,0.mln, con €.450.mila di tassa/);
     expect(screen.getByRole('heading', { name: 'Che cosa si può fare' })).toBeTruthy();
@@ -322,6 +325,19 @@ describe('the day somebody who is played dies', () => {
     expect(page).toMatch(/Tassa per Anna, di oggi€.4,1.mlnResta per Ugo, da prima€.900.mila/);
     expect(page).toContain('Fare un patto: con Nina e Bruno avresti più di metà di Bruni Partecipazioni.');
     expect(page).not.toMatch(/perdere il comando|per comandare basta/);
+  });
+  test('says what part is theirs, that the first month is not covered, and why the figures of the tax are others', async () => {
+    day = { ...HEIR_DAY, need: null, tax: 0, cash: 0, firstMonth: { comesIn: 2_500_00, goesOut: 4_000_00 } };
+    await show({ ...PASSING, leaves: [BRUNO, LEO, NINA] });
+    // Also who has had nothing is left.
+    expect(screen.getByTestId('passage').textContent).toContain('Lascia Bruno, Leo e Nina.');
+    await click(button('Continua'));
+    const page = screen.getByTestId('passage-yours').textContent!;
+    expect(page).toContain('Alfa 60%comandi tu');
+    expect(page).toMatch(/Il primo mese entrano €.2\.500 ed escono €.4\.000: servono subito altri soldi/);
+    expect(page).toMatch(/la tua parte conta €.6,0.mln/);
+    expect(page).toContain('Non c’è nessuna tassa di successione da pagare');
+    expect(page).not.toContain('già pagata');
   });
   test('with one only there is nothing to choose', async () => {
     await show(PASSING_ALONE);
@@ -398,7 +414,7 @@ describe('in the game', () => {
   });
 
   test('the page of the family has the will and the story', async () => {
-    await play({ estate: ESTATE, story: STORY }, {});
+    await play({ estateNow: ESTATE, estate: ESTATE, story: STORY }, {});
     await act(async () => useStore.getState().go('family'));
     await settle();
     await click(button('Eredità'));
@@ -426,7 +442,7 @@ describe('in the game', () => {
     const w = await play({}, {});
     act(() => useStore.setState({ justRetired: HEIR_DAY_FEW }));
     await settle();
-    expect(screen.getByTestId('passage').textContent).toMatch(/Si è ritirata il 1º giugno 2060.*Resta in famiglia/);
+    expect(screen.getByTestId('passage').textContent).toMatch(/Si è ritirata il 1º giugno 2060.*Tutti i giorni fin qui.*Resta in famiglia/);
     await click(button('Continua'));
     expect(screen.getByTestId('passage-yours').textContent).toContain('comanda Elio Neri');
     await click(button('Continua come Leo'));

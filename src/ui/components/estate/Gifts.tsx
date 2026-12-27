@@ -1,7 +1,7 @@
 /** Giving something away while alive: to whom, what, what tax there is on it, and what cannot be taken back. */
 import { useId, useState } from 'react';
 import type { Cents, Id } from '../../../engine/types';
-import type { EstateView, GiftTerms, PortfolioRow } from '../../../engine/viewTypes';
+import type { EstateNowView, GiftTerms, PortfolioRow } from '../../../engine/viewTypes';
 import { estatePage } from '../../../i18n/estatePage';
 import { fmtDate, fmtExactMoney, fmtNumber, fmtShares, fmtStake } from '../../../i18n/format';
 import { fill, it } from '../../../i18n/it';
@@ -15,7 +15,7 @@ import { moneyText, nameOf } from './words';
 
 const t = estatePage.gifts;
 
-function Made({ gifts }: { gifts: EstateView['gifts'] }) {
+function Made({ gifts }: { gifts: EstateNowView['gifts'] }) {
   return (
     <Panel title={t.made} testId="gifts-made">
       {gifts.made.length === 0 ? <p className="quiet">{t.none}</p> : (
@@ -33,7 +33,7 @@ function Made({ gifts }: { gifts: EstateView['gifts'] }) {
   );
 }
 
-export function Gifts({ view }: { view: EstateView }) {
+export function Gifts({ view }: { view: EstateNowView }) {
   const portfolio = useSimQuery<PortfolioRow[]>('portfolio').answer?.value ?? [];
   const tellDone = useStore((s) => s.tellDone), id = useId();
   const [to, setTo] = useState<Id | null>(view.relatives[0]?.person.id ?? null), [companyId, setCompany] = useState<Id | null>(null), [amount, setAmount] = useState<number | null>(null), [times, setTimes] = useState(0);

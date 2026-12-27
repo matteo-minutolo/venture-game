@@ -13,11 +13,11 @@ export function dayAfterChoosing(w: World, heirId: Id): World | null {
   return applyCommand(after, { c: 'chooseHeir', personId: heirId }).ok ? after : null;
 }
 
-/** If who is played retires today to that heir; null if they may not. */
-export function dayAfterRetiring(w: World, heirId: Id): { after: World; parts: EstatePart[] } | null {
-  if (retirementBlock(w) !== null || !mayInherit(w, w.playerId!, heirId) || isMinor(w, heirId)) return null;
-  const after = copyToDieIn(w);
-  return { after, parts: leaveTo(after, after.playerId!, heirId) };
+/** If who is played retires today to that heir, or, for null, to the first who may go on; with all there is to say of it. Null if they may not, or to nobody. */
+export function dayAfterRetiring(w: World, heirId: Id | null): (Omit<ReturnType<typeof leaveTo>, 'heirId'> & { after: World; heirId: Id }) | null {
+  if (retirementBlock(w) !== null || (heirId !== null && (!mayInherit(w, w.playerId!, heirId) || isMinor(w, heirId)))) return null;
+  const after = copyToDieIn(w), done = leaveTo(after, after.playerId!, heirId);
+  return done.heirId !== null && done.heirs.includes(done.heirId) ? { ...done, heirId: done.heirId, after } : null;
 }
 
 /** All that is done when who is played dies, in a copy in which they are dead: what each has had; empty with nobody left, for whom the story has ended there (`Dynasty.ended`). */

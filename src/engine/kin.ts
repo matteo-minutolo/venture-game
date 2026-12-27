@@ -17,7 +17,7 @@ export function kinOf(w: World, id: Id): Kin {
 export const spouseOf = (w: World, id: Id): Id | null => w.persons[id]?.wed?.to ?? null;
 
 /** Who is married to them or was until death; never who they have separated from, by what either of the two says. */
-const lastingPartners = (w: World, id: Id): Id[] => {
+export const lastingPartners = (w: World, id: Id): Id[] => {
   const { partners, former = [] } = kinOf(w, id);
   return partners.filter((other) => !former.includes(other) && kinOf(w, other).former?.includes(id) !== true);
 };
@@ -68,7 +68,7 @@ const NAMES: Record<Path['by'], Partial<Record<string, Relation>>> = {
 };
 
 /** Whether anything is written of who their relatives are: of almost nobody in the world, and nothing else needs to be asked of the others. */
-const hasKin = (w: World, id: Id): boolean => (w.persons[id] !== undefined ? w.persons[id].kin !== undefined : w.past[id] !== undefined && (w.past[id].fromId !== undefined || [w.past[id].parentIds, w.past[id].spouseIds, w.past[id].childIds].some((ids) => ids.length > 0)));
+const hasKin = (w: World, id: Id): boolean => (w.persons[id] !== undefined ? w.persons[id].kin !== undefined : w.past[id] !== undefined && (w.past[id].fromId !== undefined || [w.past[id].parentIds, w.past[id].spouseIds, w.past[id].childIds].some((ids) => ids.length > 0))) || foundOf(w, id).length > 0;
 const familyOf = (w: World, id: Id): Id | undefined => (w.persons[id] ?? w.past[id])?.familyId;
 
 /** What `other` is to `id`, alive or remembered; null for a stranger, and for themself. Of who has the same family and no more is written, a `relative`. */
@@ -85,13 +85,23 @@ export function relationOf(w: World, id: Id, other: Id): Relation | null {
   return path.by === 'blood' && path.down === 0 ? 'ancestor' : path.by === 'blood' && path.up === 0 ? 'descendant' : 'relative';
 }
 
-/** Those who were found to come from them by some steps that nobody knows (`Kin.from`), alive or remembered: of who has been played alone, and none in nearly every game. */
+/** Whoever was found to come from somebody by some steps that nobody knows (`Kin.from`), of each world, kept beside it and never saved: they all come on one day (arrivals.ts), and it is asked many times a month. Ascending, so that it does not matter when it was looked for. */
+const found = new WeakMap<World, Id[]>();
+/** To be told when somebody else is found: they are looked for again. */
+export const forgetFound = (w: World): void => void found.delete(w);
+
+/** Those who were found to come from them, alive or remembered: of who has been played alone, and none in nearly every game. */
 export function foundOf(w: World, id: Id): Id[] {
   if (w.dynasty?.heads.some(({ personId }) => personId === id) !== true) return [];
-  const all: Id[] = [];
-  for (const key in w.persons) if (w.persons[key]!.kin?.from === id) all.push(Number(key));
-  for (const key in w.past) if (w.persons[key] === undefined && w.past[key]!.fromId === id) all.push(Number(key));
-  return all;
+  let all = found.get(w);
+  if (all === undefined) {
+    all = [];
+    for (const key in w.persons) if (w.persons[key]!.kin?.from !== undefined) all.push(Number(key));
+    for (const key in w.past) if (w.persons[key] === undefined && w.past[key]!.fromId !== undefined) all.push(Number(key));
+    all.sort((one, other) => one - other);
+    found.set(w, all);
+  }
+  return all.filter((one) => kinOf(w, one).from === id);
 }
 
 /** Those within so many steps of them, with how many: up, down, or to who one is married to; whoever was found to come from somebody is one step away. Themself left out, the nearest first. Ids may be of nobody the world remembers. */

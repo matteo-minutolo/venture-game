@@ -11,7 +11,7 @@ import { bindingPosts, meet, meetThoseOf, mostImportant } from './careers';
 import { setExtra } from './columns';
 import { endDynasty } from './dynastyStory';
 import { divide, settleEstate } from './estate';
-import { publicWorth } from './fairPrice';
+import { worthForTax } from './estateTax';
 import { fameOf } from './fame';
 import { promiseAgain, promisesOf, takeUpFounded } from './founded';
 import { closeMotionsOf, pendingMotions } from './governance';
@@ -180,8 +180,7 @@ function takeUpCosts(w: World, heir: Person): void {
   setExtra(heir, 'basis', undefined);
   [state.costBasis, state.costDay] = [{}, {}];
   for (const companyId of companiesOf(w, heir.id)) {
-    const c = w.companies[companyId]!;
-    const cost = basis[companyId] ?? Math.round(publicWorth(w, c) * c.shares[heir.id]! / c.sharesOutstanding);
+    const cost = basis[companyId] ?? worthForTax(w, companyId, w.companies[companyId]!.shares[heir.id]!);
     state.everHeld[companyId] ??= w.day;
     if (cost === 0) continue;
     state.costBasis[companyId] = cost;
@@ -204,7 +203,9 @@ function whoTheyKnow(w: World, heirId: Id): void {
 function tellPassage(w: World, beforeId: Id, why: Exclude<Head['why'], 'founded'>, part: EstatePart | undefined, contacts: number): void {
   const heirId = w.playerId!;
   tellEstate(w, why === 'retired' ? 'headRetired' : 'headDied', { personId: beforeId }, { age: age(w, w.persons[beforeId]!) });
+  const left = w.taxDue.reduce((sum, due) => (due.personId === heirId && due.fromId === beforeId ? sum + due.left : sum), 0), { years } = w.pack.params.estate.tax;
   tellEstate(w, 'inherited', { personId: beforeId }, { ...((part?.cash ?? 0) > 0 && { cash: part!.cash }), ...((part?.shares.length ?? 0) > 0 && { companies: part!.shares.length }) });
+  if (part !== undefined && part.tax > 0) tellEstate(w, 'estateTax', { personId: beforeId }, { tax: part.tax, ...(left > 0 && { n: years, part: Math.ceil(left / years) }) });
   const seats = (part?.shares ?? []).filter(([id]) => w.companies[id]?.board?.seats.some(({ holderId, sinceDay }) => holderId === heirId && sinceDay === w.day));
   if (seats.length > 0) tellEstate(w, 'seatsPassed', { personId: beforeId, companyId: seats.length === 1 ? seats[0]![0] : null }, { n: seats.length });
   if (contacts > 0) tellEstate(w, 'contactsPassed', { personId: beforeId }, { n: contacts });
@@ -257,7 +258,10 @@ export function passOn(w: World, heirId: Id, why: Exclude<Head['why'], 'founded'
   takeInCharge(w, beforeId);
   beginAsPlayer(w);
   noteWithin(w, { id: heirId, state });
-  tellPassage(w, beforeId, why, parts.find(({ personId }) => personId === heirId), contacts);
+  const part = parts.find(({ personId }) => personId === heirId);
+  // What they paid of it that day they paid as who is played: it was theirs to be.
+  if (part !== undefined) state.taxPaidTotal += Math.max(0, part.tax - w.taxDue.reduce((sum, due) => (due.personId === heirId && due.fromId === beforeId ? sum + due.left : sum), 0));
+  tellPassage(w, beforeId, why, part, contacts);
   if (before.deathDay !== null) letGoOfDead(w, [beforeId]);
   else goOnUnplayed(w, before);
 }

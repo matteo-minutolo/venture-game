@@ -4,10 +4,12 @@ import { controllerOf, syncBoard } from './board';
 import { carryIn, onMoneyIn, onPurchase } from './books';
 import { companiesOf, holdersOf, issueShares, transferShares } from './captable';
 import { nameProblem } from './founding';
+import { canGive, giveOn } from './gifts';
 import { isClosing, isDecidingExit, openMotion } from './governance';
 import { holdingCostsM, holdingsById, isHolding, levelsUnder, topHoldings } from './holdings';
 import { isByIdea } from './ideaWorth';
 import { isHoldingId } from './holdingIds';
+import { isHouse } from './houses';
 import { addNews } from './news';
 import { leaveTalent } from './team';
 import { yearsBetween, ymd } from './calendar';
@@ -305,7 +307,8 @@ function heirTo(w: World, headId: Id): Id | null {
     .filter((id) => id !== headId && mayHaveOne(w, id) && yearsBetween(head.birthDay, w.persons[id]!.birthDay) >= A_GENERATION)
     .sort((a, b) => w.persons[a]!.birthDay - w.persons[b]!.birthDay || a - b);
   if (eldest !== undefined) return eldest;
-  if (yearsBetween(head.birthDay, w.day) < A_CHILD_AT + ADULT_AGE) return null;
+  // Of a great family everybody is known: with no child there is nobody to give it to.
+  if (isHouse(w, head.familyId) || yearsBetween(head.birthDay, w.day) < A_CHILD_AT + ADULT_AGE) return null;
   return createPerson(w, { familyId: head.familyId, birthDay: head.birthDay + Math.round(A_CHILD_AT * 365.25) }).id;
 }
 
@@ -316,9 +319,9 @@ function giveBranch(w: World, headId: Id, c: Company, u: number): boolean {
   const heirId = heirTo(w, headId);
   if (heirId === null) return false;
   const given = works[Math.floor(u * works.length)]!, shares = given.shares[c.id]!;
-  if (!carryOutReshape(w, headId, { c: 'handUp', holdingId: c.id, companyId: given.id, shares }).ok) return false;
-  transferShares(w, given.id, headId, heirId, shares);
-  syncBoard(w, given);
+  // Before anything moves: what they cannot pay the tax on they keep.
+  if (!canGive(w, headId, heirId, given.id, shares) || !carryOutReshape(w, headId, { c: 'handUp', holdingId: c.id, companyId: given.id, shares }).ok) return false;
+  giveOn(w, headId, heirId, given.id, shares);
   return true;
 }
 

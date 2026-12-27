@@ -91,7 +91,7 @@ describe('two with thirty each', () => {
 it('a pact gives no more than the same shares in one hand: the same seats, the same majority, the same weight', () => {
   const w = world(923), me = w.playerId!, all = siblings(w, [40, 35, 30]), others = [mkFund(w).id, mkFund(w).id, PUBLIC];
   const c = mkCompany(w, { stage: 'growth', ceoId: mkPerson(w).id });
-  w.pacts[1] = { id: 1, companyId: c.id, leadId: me, memberIds: [me, ...all].sort((a, b) => a - b), since: w.day, until: w.day + 1_000 };
+  w.pacts = { ...w.pacts, [1]: { id: 1, companyId: c.id, leadId: me, memberIds: [me, ...all].sort((a, b) => a - b), since: w.day, until: w.day + 1_000 } };
   const u = (...key: number[]) => hash01(923, ...key);
   for (let n = 0; n < 5_000; n++) {
     const people = [me, ...all].filter((id, i) => id === me || u(n, i, 1) < 0.7);

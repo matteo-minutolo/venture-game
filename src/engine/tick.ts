@@ -47,7 +47,7 @@ import { stepDiscovery } from './discovery';
 import { noteChange } from './remembered';
 import { closeStudyOf, stepStudyDay } from './study';
 import { passSeats, sayAgain, saidByDead } from './heirVotes';
-import { closeHousesOf, stepGreatHousesMonth, stepGreatHousesYear } from './greatHouses';
+import { closeHousesOf, settleHeirsOf, stepGreatHousesMonth, stepGreatHousesYear } from './greatHouses';
 import { endHouse } from './houses';
 import { closeLegacyOf, stepLegacyMonth } from './legacy';
 import { closeLifeOf, stepLifeDay } from './lifeEvents';
@@ -390,13 +390,14 @@ export function buryDead(w: World, personId: Id): EstatePart[] {
   closeBondsOf(w, personId);
   closeStudyOf(w, personId);
   closeFamilyOf(w, personId);
-  closeHousesOf(w, personId);
+  closeHousesOf(w, personId, parts);
   closeLegacyOf(w, personId);
   for (const id of [...concerned].sort((a, b) => a - b)) {
     const company = w.companies[id];
     if (company !== undefined) syncBoard(w, company);
   }
   sayAgain(w, personId, said, parts);
+  settleHeirsOf(w, personId, parts);
   return parts;
 }
 

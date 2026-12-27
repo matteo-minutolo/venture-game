@@ -1,9 +1,10 @@
 /** What who is played gives to relatives while alive: taxed as if it were inherited, and never given back but for debts. And what the shares that relatives were given had cost, for the day they sell them. */
-import { setBasis } from './basis';
+import { basisOf, setBasis } from './basis';
 import { syncBoard } from './board';
 import { note } from './bonds';
 import { addMonths } from './calendar';
-import { payTaxOf, taxOnGift, worthForTax } from './estateTax';
+import { transferShares } from './captable';
+import { estateRules, payTaxOf, taxOnGift, worthForTax } from './estateTax';
 import { sellForCash } from './holdingMoney';
 import { livingCostM } from './household';
 import { isByIdea } from './ideaWorth';
@@ -13,6 +14,7 @@ import { balance, transfer } from './ledger';
 import { tellEstate } from './legacy';
 import { handOver, onPlayerGrant, onPlayerPurchase, saleBlock } from './playerBooks';
 import type { Cents, CommandResult, ErrorCode, Gift, GiftCommand, Id, World } from './types';
+import { mulDiv } from './util';
 
 /** Whom who is played may give something to, or leave it: their relatives, by blood or by marriage, whatever their age; not who they have separated from. */
 export function mayInherit(w: World, playerId: Id, personId: Id): boolean {
@@ -63,6 +65,34 @@ export function carryOutGift(w: World, playerId: Id, { to, companyId, amount, ta
   else Object.assign(today, { shares: today.shares + shares, value: today.value + value, tax: today.tax + tax });
   tellEstate(w, 'giftMade', { personId: to, companyId }, { ...(companyId === null ? { cash: amount } : { companies: 1 }), ...(tax > 0 && { tax }) });
   return { ok: true };
+}
+
+/** What the tax is on those shares, given by somebody who is run by the game: as a part of what they will leave, or giving would be the way to leave everything and pay nothing. None where their estate is under no rules. */
+function onGiving(w: World, fromId: Id, toId: Id, companyId: Id, shares: number): { value: Cents; tax: Cents } | null {
+  if (estateRules(w, { id: fromId }) === null) return null;
+  const value = worthForTax(w, companyId, shares);
+  return { value, tax: taxOnGift(w, fromId, toId, value) };
+}
+/** Whether they have the cash for that tax, and enough left to live on. */
+export function canGive(w: World, fromId: Id, toId: Id, companyId: Id, shares: number): boolean {
+  const terms = onGiving(w, fromId, toId, companyId, shares);
+  return terms === null || balance(w, fromId) - terms.tax >= w.pack.params.estate.tax.keepMonths * w.pack.params.lifestyles[1];
+}
+/** Gives them, on the terms of who is played, once it is known that they can (`canGive`). */
+export function giveOn(w: World, fromId: Id, toId: Id, companyId: Id, shares: number): void {
+  const terms = onGiving(w, fromId, toId, companyId, shares);
+  if (terms !== null) {
+    payTaxOf(w, fromId, terms.tax);
+    w.gifts.push({ from: fromId, to: toId, day: w.day, companyId, shares, ...terms });
+  }
+  takeWithCost(w, toId, companyId, shares, basisPart(w, fromId, companyId, shares));
+  transferShares(w, companyId, fromId, toId, shares);
+  syncBoard(w, w.companies[companyId]!);
+}
+/** What so many of their shares had cost, where it is known. */
+function basisPart(w: World, holderId: Id, companyId: Id, shares: number): Cents | null {
+  const cost = basisOf(w, holderId, companyId);
+  return cost === null ? null : mulDiv(cost, shares, w.companies[companyId]!.shares[holderId]!).quotient;
 }
 
 /** Each month: those of so long ago count no more. */

@@ -32,7 +32,7 @@ export const isReal = ({ identities, persons }: World, id: Id): boolean =>
   identities !== undefined && (identities.personIds.includes(id) || identities.familyIds.includes(persons[id]!.familyId));
 
 /** Whether the world decides how they live: alive, of age, and nobody that who is played has to do with. */
-const livesByThemself = (w: World, id: Id): boolean => w.persons[id]?.deathDay === null && !isMinor(w, id) && !isReal(w, id) && !(w.playerId !== null && isInHand(w, id));
+export const livesByThemself = (w: World, id: Id): boolean => w.persons[id]?.deathDay === null && !isMinor(w, id) && !isReal(w, id) && !(w.playerId !== null && isInHand(w, id));
 
 const ageOf = (w: World, id: Id): number => yearsBetween(w.persons[id]!.birthDay, w.day);
 const drawOf = (w: World, id: Id, what: number): number => hash01(w.seed, id, HOUSE_DRAW, ymd(w.day).y, what);

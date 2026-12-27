@@ -8,7 +8,7 @@ import { companiesOf, transferShares } from './captable';
 import { duesOf, givenBy, hadBy, passDues, payAtOnce, shareOut, taxParts, worthForTax } from './estateTax';
 import { basisOf } from './basis';
 import { takeWithCost } from './gifts';
-import { isMinor, kinOf, relationOf, relativesOf, spouseOf } from './kin';
+import { foundOf, isMinor, kinOf, relationOf, relativesOf, spouseOf } from './kin';
 import { balance, transfer } from './ledger';
 import { tellEstate } from './legacy';
 import type { EstateTold } from './legacy';
@@ -32,10 +32,13 @@ function add(parts: Parts, id: Id, { num, den }: Part): void {
 
 const isAlive = (w: World, id: Id): boolean => w.persons[id]?.deathDay === null;
 
-/** Those who come from them: their children, and whoever was found to (`Kin.from`). */
+/**
+ * Those who come from them: their children, and whoever was found to (`Kin.from`), alive or remembered. Of these the first alone where one is the parent of another: those who come from the parent stand in the
+ * place of the parent, as in any family, and each by themself once nobody remembers the parent; so what each of them has does not change with what the world forgets.
+ */
 function childrenOf(w: World, id: Id): Id[] {
-  const found = Object.values(w.persons).filter(({ kin }) => kin?.from === id).map((one) => one.id);
-  return [...new Set([...kinOf(w, id).children, ...found])];
+  const found = foundOf(w, id);
+  return [...new Set([...kinOf(w, id).children, ...found.filter((one) => !kinOf(w, one).parents.some((parent) => found.includes(parent)))])];
 }
 
 /** Of those the grown before the others, then the eldest. */

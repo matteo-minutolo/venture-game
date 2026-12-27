@@ -5,6 +5,7 @@
  * a belief of the market: fame reaches a company through what later tasks read.
  */
 import { abilityOf } from './abilities';
+import { everyPerson, personOf } from './beside';
 import { hash01 } from './rng';
 import { richestPersons } from './rankings';
 import { inStars, movedBy, noted } from './marks';
@@ -21,7 +22,7 @@ const DAYS_IN_POST = 365;
 
 /** The fame of a person, 0..1; that of somebody average for nobody. */
 export function fameOf(w: World, personId: Id | null | undefined): number {
-  const person = personId == null ? undefined : w.persons[personId];
+  const person = personId == null ? undefined : personOf(w, personId);
   return person === undefined ? w.pack.params.fame.centre : person.repIndustry;
 }
 
@@ -153,7 +154,7 @@ export function stepFameYear(w: World): void {
     bumpFame(w, personId, fame.yearly.richList);
   }
   // Each on their own: the order does not matter.
-  for (const person of Object.values(w.persons)) {
+  for (const person of everyPerson(w)) {
     // With time alone it goes the same way for all.
     if (person.deathDay === null) person.repIndustry = moved(w, person.repIndustry, fame.driftY * (fame.centre - person.repIndustry));
   }

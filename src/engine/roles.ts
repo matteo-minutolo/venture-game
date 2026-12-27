@@ -5,6 +5,7 @@
  * it, and each has taught them something by then.
  */
 import { learn, startCareer } from './abilities';
+import { postsChanged, postsHeld } from './beside';
 import { dayFromIso, ymd } from './calendar';
 import { meet, meetThoseOf, noteCareer } from './careers';
 import { healthAttention } from './health';
@@ -33,7 +34,7 @@ const isPost = (r: Role, companyId: Id, kind: RoleKind, area: ExecArea | null) =
 
 /** The posts of a person, by ascending company, then kind, then area. */
 export function rolesOf(w: World, personId: Id): readonly Role[] {
-  return w.roles[personId] ?? NONE;
+  return postsHeld(w, personId) ?? NONE;
 }
 
 /** Whether time stops for an offer of work: as the player has chosen, or else as long as they have no post at all. */
@@ -96,8 +97,11 @@ export function removeRole(
   const stays = (kind === 'director' || kind === 'chair') && company !== undefined && seatOf(company, personId) !== null;
   if (!stays) creditExperience(w, personId, [posts[at]!]);
   if (company !== undefined) noteCareer(w, posts[at]!, company);
-  if (posts.length === 1) delete w.roles[personId];
-  else posts.splice(at, 1);
+  if (posts.length > 1) posts.splice(at, 1);
+  else {
+    delete w.roles[personId];
+    postsChanged(w, personId);
+  }
 }
 
 /** Drops every post held in the company by the people it names (CEO, executives, directors). */
@@ -114,6 +118,7 @@ export function clearCompanyRoles(w: World, c: Company): void {
     const kept = posts.filter((r) => r.companyId !== c.id);
     if (kept.length === 0) delete w.roles[personId];
     else w.roles[personId] = kept;
+    postsChanged(w, personId);
   }
 }
 
@@ -275,7 +280,9 @@ export function weighsOn(w: World, personId: Id, points: number): number {
 
 /** The points of all their posts, of the course they follow, and of what life takes of them. */
 export function attentionOf(w: World, personId: Id): number {
-  return rolesOf(w, personId).reduce((points, role) => points + attentionCost(w, role), studyAttention(w, personId) + lifeAttention(w, personId) + healthAttention(w, personId));
+  let points = studyAttention(w, personId) + lifeAttention(w, personId) + healthAttention(w, personId);
+  for (const role of rolesOf(w, personId)) points += attentionCost(w, role);
+  return points;
 }
 
 /** What the operative posts of the person are worth, 0..1: less beyond the limit, in proportion. */

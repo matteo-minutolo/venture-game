@@ -4,11 +4,12 @@ import { gunzipSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 import { rawFittizioIt } from '../../src/datapacks/fittizio-it';
 import rawEstate from '../../src/datapacks/fittizio-it/estate.json';
+import rawEstateCards from '../../src/datapacks/fittizio-it/estateEvents.json';
 import { applyCommand } from '../../src/engine/commands';
 import { unpackColumns } from '../../src/engine/columns';
 import { loadDataPack } from '../../src/engine/datapack';
 import { checkInvariants } from '../../src/engine/invariants';
-import { ESTATES_FOR_OLD_GAMES, NOTES_OF_ESTATES, toEstates } from '../../src/engine/migrations/estate';
+import { ESTATE_CARDS_FOR_OLD_GAMES, ESTATES_FOR_OLD_GAMES, NOTES_OF_ESTATES, toEstates } from '../../src/engine/migrations/estate';
 import { deserialize, problemsInSave, SAVE_VERSION, SaveError, serialize } from '../../src/engine/save';
 import { advanceDays } from '../../src/engine/tick';
 import type { World } from '../../src/engine/types';
@@ -41,6 +42,10 @@ describe.each(names)('%s', (name) => {
   }, 20_000);
 });
 
+it('gives old games the cards of the pack, as they are today', () => {
+  expect(ESTATE_CARDS_FOR_OLD_GAMES).toEqual(rawEstateCards);
+});
+
 describe(V14, () => {
   const before = JSON.parse(textOf(V14));
   unpackColumns(before);
@@ -52,7 +57,7 @@ describe(V14, () => {
     expect(Object.keys(w)).toEqual([...Object.keys(before), 'wills', 'gifts', 'taxDue', 'pacts', 'passing']);
     expect({ ...w, pack: null, version: null }).toEqual({ ...others, pack: null, version: null, ...NO_LEGACY });
     expect(w.pack).toEqual({
-      ...pack, params: { ...params, bonds: { ...bonds, weights: { ...bonds.weights, ...NOTES_OF_ESTATES.weights }, years: { ...bonds.years, ...NOTES_OF_ESTATES.years } }, estate: ESTATES_FOR_OLD_GAMES },
+      ...pack, lifeEvents: [...pack.lifeEvents, ...ESTATE_CARDS_FOR_OLD_GAMES], params: { ...params, bonds: { ...bonds, weights: { ...bonds.weights, ...NOTES_OF_ESTATES.weights }, years: { ...bonds.years, ...NOTES_OF_ESTATES.years } }, estate: ESTATES_FOR_OLD_GAMES },
     });
   });
 

@@ -10,6 +10,7 @@ import { tellHouse } from './greatHouses';
 import { isHolding } from './holdings';
 import { isReal, livePast, liveYear } from './houseLives';
 import { endTiesOf } from './houseTies';
+import { stepAside } from './houseWork';
 import { isInHand, isMinor, kinOf, spouseOf, stepsFrom } from './kin';
 import { HOUSE_DRAW } from './kinIds';
 import { leaveScene } from './memory';
@@ -67,7 +68,7 @@ const mayLead = (w: World, id: Id): boolean => {
 };
 
 /** Whether the company is one that a family is great by: it has grown for good, or anybody may buy it. */
-const isEstablished = ({ stage, listed }: Company): boolean => stage === 'mature' || listed;
+export const isEstablished = ({ stage, listed }: Company): boolean => stage === 'mature' || listed;
 
 /**
  * Who could lead a great family today, the first to come first: who decides for an established company, by themself or through holdings, and has a name of so many stars, or is among so many of the richest
@@ -139,14 +140,18 @@ function holdsUp(w: World, familyId: Id, rich: () => readonly Id[]): boolean {
 
 /**
  * Each first of the month, how those of the world live whose month it is, always the same of the year, so that no day has all the work (`liveYear`); and once a year, of all, whether they are great families still, and
- * who has come to be one. All by `hash01` (`HOUSE_DRAW`), and nothing for those of real people (R203) nor for that of who is played.
+ * who has come to be one. All drawn by `hash01` (`HOUSE_DRAW`), and nothing for those of real people (R203) nor for that of who is played.
  */
 export function stepHousesMonth(w: World): void {
   const { reach, fall } = w.pack.params.houses;
   if (reach !== 'world') return;
   const { m } = ymd(w.day);
   const theirs = Object.keys(w.houses).map(Number).filter((familyId) => familyId !== w.dynasty?.familyId);
-  for (const familyId of theirs) if (familyId % 12 === m - 1) liveYear(w, familyId);
+  for (const familyId of theirs) {
+    if (familyId % 12 !== m - 1) continue;
+    liveYear(w, familyId);
+    stepAside(w, w.houses[familyId]!.headId);
+  }
   if (m !== LOOKED_AT_IN) return;
   const rich = richestOf(w);
   for (const familyId of theirs) {

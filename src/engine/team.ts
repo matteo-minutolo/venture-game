@@ -17,6 +17,7 @@ import { endLean, foundedOf, keepPowers } from './founded';
 import { voidFormerCeoMotions } from './governance';
 import { heldForOffer, succession } from './jobs';
 import { isHolding } from './holdings';
+import { familyLeader } from './houseWork';
 import { isMinor } from './kin';
 import { isTooEarly, putEarly, unrestIn } from './placing';
 import { GROUP_DRAW, isFamilyKinId } from './kinIds';
@@ -466,7 +467,7 @@ export function chooserOf(w: World, c: Company): Id {
 }
 
 /**
- * Puts `personId` at the head of the company, or, if null, the candidate who looks
+ * Puts `personId` at the head of the company, or, if null, somebody of the great family that decides for it (`familyLeader`), or the candidate who looks
  * best to whoever chooses, or somebody new to the world if nobody would come. Whoever
  * led it loses the post, keeps their shares and is open to another post; a dismissal
  * costs them fame, and so does resigning from a company in trouble. Everybody hears
@@ -485,7 +486,7 @@ export function appointCeo(
   const { events } = w.pack.params.fame;
   if (how === 'dismissed') noteOusted(w, c);
   const troubled = how === 'resigned' && inCrisis(w, c);
-  const chosen = personId ?? bestOf(w, chooserOf(w, c), findCandidates(w, c, 'ceo'), 'ceo');
+  const chosen = personId ?? familyLeader(w, c) ?? bestOf(w, chooserOf(w, c), findCandidates(w, c, 'ceo'), 'ceo');
   const ceo = chosen === null ? createPerson(w) : w.persons[chosen];
   if (ceo === undefined) throw new Error(`unknown person ${chosen}`);
 

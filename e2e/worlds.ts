@@ -35,11 +35,11 @@ import { useStore } from '../src/ui/store';
 const SEED = 4217;
 const PLAYER = { firstName: 'Anna', lastName: 'Bruni', sex: 'f', age: 35 } as const;
 
-/** A real world on its first day, with a player who holds nothing yet. */
+/** A real world on its first day, with a player who holds nothing yet. `privates` are in no group: shares are moved by hand here, and a holding has books that would not know. */
 function firstDay(): { w: World; player: Id; privates: Company[] } {
   const w = createWorld(loadDataPack(rawFittizioIt), { seed: SEED });
   const player = addPlayer(w, { ...PLAYER, start: 'large' });
-  const privates = w.companyIds.map((id) => w.companies[id]!).filter((c) => !c.listed);
+  const privates = w.companyIds.map((id) => w.companies[id]!).filter((c) => !c.listed && !w.holdingIds.some((id) => c.shares[id] !== undefined));
   return { w, player, privates };
 }
 
@@ -321,14 +321,14 @@ export const WORLDS: Record<string, () => World> = {
   /** The same, with money for a little more than six months: at the end of the first it is told. */
   groupShort() {
     const { w, player, owned } = manyOwned(3);
-    heldBy(w, player, 'Bruni Holding', owned.map((c) => c.id), 44_000_00);
-    transfer(w, w.holdingIds[0]!, WORLD, 20_000_00, 'costs');
+    const id = heldBy(w, player, 'Bruni Holding', owned.map((c) => c.id), 44_000_00);
+    transfer(w, id, WORLD, 20_000_00, 'costs');
     applyCommand(w, { c: 'setAutoPause', on: true });
     return w;
   },
   /** Half of it is somebody else's, who does not agree with the player, has named no price and has not the money for one. */
   groupQuarrel() {
-    const w = WORLDS.groupBlocked!(), { holding } = w.companies[w.holdingIds[0]!]!, otherId = holding!.buyout!.byId;
+    const w = WORLDS.groupBlocked!(), { holding } = w.companies[w.holdingIds.at(-1)!]!, otherId = holding!.buyout!.byId;
     holding!.buyout = null;
     transfer(w, otherId, WORLD, balance(w, otherId), 'living');
     applyCommand(w, { c: 'setAutoPause', on: true });

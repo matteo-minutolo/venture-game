@@ -9,7 +9,7 @@ import { worthForTax } from '../../src/engine/estateTax';
 import { stepGroupsMonth } from '../../src/engine/groups';
 import { stepGreatHousesMonth } from '../../src/engine/greatHouses';
 import { stepHouseEstatesMonth, stepHouseEstatesOf } from '../../src/engine/houseEstates';
-import { beginWedding } from '../../src/engine/household';
+import { beginWedding, endWedding } from '../../src/engine/household';
 import { endHouse, houseOf } from '../../src/engine/houses';
 import { makeTie } from '../../src/engine/houseTies';
 import { checkInvariants } from '../../src/engine/invariants';
@@ -105,7 +105,7 @@ describe('the wills of their heads', () => {
     for (const id of had) expect(w.companies[id]!.shares[heirId!]).toBeGreaterThan(0);
   });
 
-  it('nobody writes one who is young, or has no child of age, or has a real name, or to do with who is played', () => {
+  it('nobody writes one who is young, or has no child of age, or has a real name, or is married to who is played', () => {
     const seed = seedWhere((one) => willOf(one) !== undefined);
     const none = (change: (one: ReturnType<typeof scene>) => void) => {
       const one = scene(seed);
@@ -116,7 +116,15 @@ describe('the wills of their heads', () => {
     none(({ w, headId }) => aged(w, headId, 40));
     none(({ w, daughter }) => aged(w, daughter, 15));
     none(({ w, headId, familyId }) => (w.identities = { packId: 'x', title: 'x', companies: {}, personIds: [headId], familyIds: [familyId], drawnNames: {}, taken: { companies: [], people: [] } }));
-    none(({ w, headId }) => setExtra(w.persons[w.playerId!]!, 'kin', { ...kinOf(w, w.playerId!), children: [], partners: [headId] }));
+    none(({ w, headId }) => {
+      endWedding(w, headId, 'died');
+      beginWedding(w, w.playerId!, headId);
+    });
+    // Whoever is only of a family the player has married into has their own affairs, and sees to them (R253).
+    const inLaw = scene(seed);
+    beginWedding(inLaw.w, inLaw.w.playerId!, inLaw.daughter);
+    stepHouseEstatesOf(inLaw.w, inLaw.familyId);
+    expect(Object.keys(inLaw.w.wills)).toEqual([String(inLaw.headId)]);
     const { w } = scene(seed);
     stepHouseEstatesOf(w, w.dynasty!.familyId);
     expect(w.wills).toEqual({});

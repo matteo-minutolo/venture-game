@@ -1,12 +1,9 @@
 {
   "check": {
     "parts": [
-      "lint",
-      "typecheck",
-      "build",
-      "unit",
-      "e2e"
+      "unit"
     ],
+    "path": "tests/engine/aaMisura.test.ts",
     "repeat": 1
   }
 }

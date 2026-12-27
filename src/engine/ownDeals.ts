@@ -2,10 +2,11 @@
  * What goes by deals between a holding and who decides for it, relatives and companies of theirs included: when the same shares may go back, and what its partners keep in mind. They remember who dealt so with
  * them, and not in which holding: whoever has lost says no to the next in any that this person decides for, and in what comes of one that has gone into another (R223, R240).
  */
-import { byHand, voiceOf } from './blocs';
+import { voiceOf } from './blocs';
 import { yearsBetween } from './calendar';
 import { FAIR_WITHIN, publicWorth } from './fairPrice';
 import { isWithSide, othersOf } from './governance';
+import { isHoldingId } from './holdingIds';
 import { PUBLIC, WORLD } from './types';
 import type { Cents, Company, Day, Holding, Id, OwnDeal, World } from './types';
 import { companyOf } from './util';
@@ -23,15 +24,21 @@ const asHolding = (w: World, id: Id): HoldingCompany | null => (w.companies[id]?
 /** Who has a part of the holding, there or in one above it, and is not on the side of those. */
 const partnersOf = (w: World, c: Company, sides: Id[]): Id[] => Object.keys(othersOf(w, c, sides)).map(Number).sort((a, b) => a - b);
 
-/** Whoever has a part of the holding, there or in one above it, but those: relatives too, each for themself, whoever they vote with. What is lost by a deal is theirs. */
+/**
+ * Whoever has a part of the holding, there or in one above it, but those: relatives too, each for themself, whoever they vote with. What is lost by a deal is theirs. Of a part that is in a holding of
+ * somebody else's, that holding too: whoever decides for it one day has what it has lost (`isAmong`).
+ */
 function whoIsIn(w: World, c: Company, butNot: readonly (Id | null)[]): Id[] {
-  const found = new Set<Id>(Object.keys(byHand(w, c)).map(Number).filter((id) => !butNot.includes(id)));
+  const found = new Set<Id>();
   for (const key in c.shares) {
-    const above = asHolding(w, Number(key));
-    if (above !== null && butNot.includes(voiceOf(w, above.id))) for (const id of whoIsIn(w, above, butNot)) found.add(id);
+    const id = Number(key), voice = voiceOf(w, id), above = asHolding(w, id);
+    if (voice === null || !butNot.includes(voice)) for (const one of [id, voice]) { if (one !== null) found.add(one); }
+    else if (above !== null) for (const one of whoIsIn(w, above, butNot)) found.add(one);
   }
   return [...found].sort((a, b) => a - b);
 }
+/** Whether somebody is one of those, or decides today for a holding that is. */
+const isAmong = (w: World, who: readonly Id[], personId: Id): boolean => who.some((id) => id === personId || (isHoldingId(id) && voiceOf(w, id) === personId));
 
 // ---- When they may go back
 
@@ -145,7 +152,7 @@ export function lostByDeals(w: World, c: Company, voterId: Id): boolean {
   const withId = voiceOf(w, c.id);
   // The public judges as whoever only watches (governance.ts).
   const holderId = voterId === WORLD ? PUBLIC : voterId;
-  return withId !== null && w.holdingIds.some((id) => companyOf(w, id).holding!.deals?.some((deal) => deal.withId === withId && deal.who.includes(holderId) && isFresh(w, deal) && lossBy(w, deal) > 0) === true);
+  return withId !== null && w.holdingIds.some((id) => companyOf(w, id).holding!.deals?.some((deal) => deal.withId === withId && isAmong(w, deal.who, holderId) && isFresh(w, deal) && lossBy(w, deal) > 0) === true);
 }
 
 /** Whoever has lost by a deal of the player's with the holding and is still in it, once for each deal; `told` hears of each. */
@@ -153,6 +160,6 @@ export function resentments(w: World, c: Company, told: (personId: Id) => void):
   for (const deal of c.holding?.deals ?? []) {
     if (deal.felt === true || deal.withId !== w.playerId || !isFresh(w, deal) || lossBy(w, deal) === 0) continue;
     deal.felt = true;
-    for (const id of whoIsIn(w, c, [w.playerId])) if (w.persons[id] !== undefined && deal.who.includes(id)) told(id);
+    for (const id of whoIsIn(w, c, [w.playerId])) if (w.persons[id] !== undefined && isAmong(w, deal.who, id)) told(id);
   }
 }

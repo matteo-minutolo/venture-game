@@ -484,7 +484,7 @@ export interface Holding {
   logo?: SavedShape;
 }
 
-/** Shares of a company that went into a holding from the side of who decides for it (`withId`), or out of it to them; `value`, what they were counted for. `who`: the others who had a part of it then, there or in one above, ascending. `felt`: whoever lost by it thinks the worse of the player already. */
+/** Shares of a company that went into a holding from the side of who decides for it (`withId`), or out of it to them; `value`, what they were counted for. `who`: the others who had a part of it then, there or in one above, ascending; and the holdings in which they had it. `felt`: whoever lost by it thinks the worse of the player already. */
 export interface OwnDeal { companyId: Id; way: 'in' | 'out'; shares: number; value: Cents; day: Day; withId: Id; who: Id[]; felt?: true }
 
 export interface Buyout { byId: Id; toId: Id; pricePerShare: Cents; openedDay: Day; until: Day }

@@ -1,6 +1,5 @@
 /** What the player leaves and to whom, the day somebody dies, and the story of who has been played. Of nobody else is it said what they would leave, nor to whom. */
 import { companiesDecidedBy, decidedBy } from '../blocs';
-import { seenOpinion } from '../bonds';
 import { addMonths, isoFromDay, yearsBetween } from '../calendar';
 import { companiesOf } from '../captable';
 import { mostImportant } from '../careers';
@@ -13,7 +12,7 @@ import { familyGoesOn } from '../household';
 import { isMinor, kinOf, relationOf, spouseOf, stepsFrom } from '../kin';
 import { balance } from '../ledger';
 import { isTooYoungFor } from '../minors';
-import { pactOf } from '../pacts';
+import { pactBlock, pactOf } from '../pacts';
 import { age } from '../people';
 import { retirementBlock, retirementTerms } from '../succession';
 import { traitsOf } from '../traits';
@@ -108,9 +107,10 @@ export const giftView = (w: World, obs: Id, to: Id, companyId: Id | null, amount
 export function pactView(w: World, obs: Id, companyId: Id): PactOffer[] {
   const c = w.companies[companyId];
   if (c === undefined || obs !== w.playerId || !familyGoesOn(w)) return [];
-  return Object.entries(c.shares).map(([key, shares]) => ({ id: Number(key), shares })).filter(({ id, shares }) => shares > 0 && w.persons[id] !== undefined && mayInherit(w, obs, id) && !isMinor(w, id))
-    .sort((one, other) => other.shares - one.shares || one.id - other.id)
-    .map(({ id, shares }) => ({ person: lifePerson(w, id)!, relation: relationOf(w, obs, id)!, part: shares / c.sharesOutstanding, block: pactOf(w, c, id) !== null ? 'hasPact' : (seenOpinion(w, id)?.value ?? 0) < w.pack.params.estate.pact.joinFrom ? 'wontAgree' : null }));
+  return Object.entries(c.shares).map(([key, shares]) => ({ id: Number(key), shares })).sort((one, other) => other.shares - one.shares || one.id - other.id).flatMap(({ id, shares }) => {
+    const block = pactBlock(w, obs, companyId, id);
+    return block === 'notAllowed' ? [] : [{ person: lifePerson(w, id)!, relation: relationOf(w, obs, id)!, part: shares / c.sharesOutstanding, block }];
+  });
 }
 
 /** Null but for the day of a death. */

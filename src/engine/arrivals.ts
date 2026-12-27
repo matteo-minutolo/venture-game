@@ -7,7 +7,7 @@ import { NAME_LENGTH } from './creation';
 import { familyGoesOn } from './household';
 import { BIRTH_DRAW } from './kinIds';
 import { tellEstate } from './legacy';
-import { bornLook, lookOf, mixLooks, natureOf } from './looks';
+import { bornLook, lookOf, mixLooks, NATURES } from './looks';
 import { bornRemembered } from './memory';
 import { bringKin } from './people';
 import { firstNameFor } from './relatives';
@@ -59,10 +59,10 @@ export function carryOutArrival(w: World, playerId: Id, { names }: Extract<Passa
   if (asked.some(({ firstName }) => w.identities?.taken.people.includes(`${firstName} ${lastName}`) === true)) return refuse('nameTaken');
 
   const u = (which: number) => hash01(w.seed, playerId, BIRTH_DRAW, which), born = birthDays(w, playerId, asked.length);
-  const sex = u(SEX) < 0.5 ? 'm' : 'f', nature = Math.floor(u(FACE) * 2 ** 31), look = mixLooks(w.seed, lookOf(w, playerId), bornLook(w.seed, nature, nature), nature);
+  const sex = u(SEX) < 0.5 ? 'm' : 'f', nature = Math.floor(u(FACE) * NATURES), look = mixLooks(w.seed, lookOf(w, playerId), bornLook(w.seed, nature, nature), nature);
   const parent = bringKin(w, {
     familyId, lastName, sex, look, firstName: firstNameFor(w, sex, lastName, playerId, FACE), birthDay: born[0]! - Math.floor((PARENT_AT[0] + PARENT_AT[1] * u(OLDER)) * DAYS_PER_YEAR),
-    traits: inheritTraits(w, natureOf({ id: 0, look }), []), kin: { parents: [], partners: [], children: [], from: playerId },
+    traits: inheritTraits(w, nature, []), kin: { parents: [], partners: [], children: [], from: playerId },
     ...(w.pack.params.abilities.grows && { gifts: giftsAtBirth(w, nature, [giftsOf(w, w.persons[playerId]!), null], inheritedPull(w, [playerId])) }),
   }).id;
   const found = born.map((birthDay, i) => {

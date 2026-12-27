@@ -11,7 +11,7 @@ import { loadDataPack } from '../../src/engine/datapack';
 import { holderFavours, openMotion } from '../../src/engine/governance';
 import { beginWedding, endWedding } from '../../src/engine/household';
 import { membersOf } from '../../src/engine/houses';
-import { endTie, housePartnersOf, makeTie, stepTiesMonth, tieBetween, tieTerms } from '../../src/engine/houseTies';
+import { endTie, housePartnersOf, makeTie, stepTiesMonth, tieBetween, tieByCard, tieTerms } from '../../src/engine/houseTies';
 import { checkInvariants } from '../../src/engine/invariants';
 import { aiEstimateValue } from '../../src/engine/investors';
 import { kinOf } from '../../src/engine/kin';
@@ -148,6 +148,29 @@ describe('a feud begins', () => {
     sound(w);
   }, 60_000);
 
+  it('when who decides for one is sent away from the head of a holding, too', () => {
+    const { w, ally, foe, heads: [head, winner] } = scene();
+    const h = mkHolding(w, { ceoId: head, holders: [[winner, 600], [head, 400]] });
+    appointCeo(w, h, winner, 'dismissed');
+    expect(tieBetween(w, ally, foe)).toMatchObject({ kind: 'feud', why: 'dismissal', personIds: [head, winner] });
+  }, 60_000);
+
+  it('or by a life card of the player, and is ended by one: peace changes nothing where there is none', () => {
+    const { w, me, mine, foe, heads: [, head] } = scene();
+    tieByCard(w, head, 'feud');
+    expect(tieBetween(w, mine, foe)).toMatchObject({ kind: 'feud', why: 'card', personIds: [me, head] });
+    tieByCard(w, head, null);
+    expect(newsView(w, me, 0, 1, true, ['houseTieOver']).rows[0]!.data).toMatchObject({ how: 'peace' });
+    expect(w.houseTies).toEqual([]);
+    tieByCard(w, head, 'alliance');
+    tieByCard(w, head, null);
+    expect(tieBetween(w, mine, foe)).toMatchObject({ kind: 'alliance', why: 'card' });
+    // Of nobody's great family, nothing.
+    tieByCard(w, w.talent[0]!, 'feud');
+    expect(w.houseTies).toHaveLength(1);
+    sound(w);
+  }, 60_000);
+
   it('and never for more than so many at a time', () => {
     const { w, ally, foe, mine } = scene();
     w.pack.params.houses.ties.most = 1;
@@ -241,9 +264,17 @@ describe('an alliance', () => {
         stepTiesMonth(w);
       }
       expect(tieBetween(w, ally, foe)?.why, `${years} ${theirs} ${isAtFeud}`).toBe(comes ? 'partners' : isAtFeud ? 'card' : undefined);
-      // That of the player is for them to ask.
       expect(w.houseTies.some(({ a, b }) => a === mine || b === mine)).toBe(false);
     }
+    // That of the player is for them to ask, whoever has the lesser number.
+    const { w, me, heads: [one] } = scene(), from = w.day;
+    w.pack.params.houses.ties.partnersY = 1;
+    shared(w, [[me, 300], [one, 300]], 30);
+    for (let month = 1; month <= 12; month++) {
+      w.day = addMonths(from - 1, month);
+      stepTiesMonth(w);
+    }
+    expect(w.houseTies).toEqual([]);
   }, 60_000);
 
   it('is had by asking, of who has been a partner for as long, or is married to one of them; what the page says is what is answered', () => {

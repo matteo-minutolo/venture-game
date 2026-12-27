@@ -171,6 +171,15 @@ export function headSentAway(w: World, c: Company): void {
   if (other !== null) makeTie(w, familyId, other.familyId, 'feud', 'dismissal', [c.ceoId, other.personId]);
 }
 
+/** What a life card about somebody of a great family leaves between it and that of who is played (`LifeEffect`): an alliance, or a feud; null, peace, if there was one. */
+export function tieByCard(w: World, personId: Id, kind: HouseTie['kind'] | null): void {
+  const mine = playedHouse(w), theirs = houseOf(w, personId);
+  if (mine === null || theirs === null) return;
+  const tie = tieBetween(w, mine, theirs);
+  if (kind !== null) makeTie(w, mine, theirs, kind, 'card', [w.playerId!, personId]);
+  else if (tie?.kind === 'feud') endTie(w, tie, 'peace');
+}
+
 // ---- Partners
 
 /** Since when somebody has had a part of the company, by themself or through what they decide for: the longest of their ways. */

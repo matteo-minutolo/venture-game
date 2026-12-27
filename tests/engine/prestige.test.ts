@@ -155,6 +155,13 @@ describe('what it gives', () => {
       years(w, 1);
       expect([at > 0.29, fameOf(w, child)]).toEqual([true, 0.1]);
     }
+    // In a game begun before them it is the same, but nothing is seen of it until they are of age.
+    w.pack.params.houses.reach = 'player';
+    const late = bearChild(w, [head, w.persons[head]!.wed!.to], w.day - 17 * 366, 'house');
+    expect(fameOf(w, late)).toBe(own(late));
+    w.houses[ally]!.prestige = 1;
+    years(w, 1);
+    expect(fameOf(w, late)).toBeCloseTo(0.5 * w.houses[ally]!.prestige, 1);
     const stranger = bringKin(w, { of: 'house', firstName: 'Ivo', lastName: 'Riva', sex: 'm', birthDay: w.day - 9_000, familyId: null });
     expect(stranger.repIndustry).toBe(own(stranger.id));
     expect(fameStars(startingFame(w, head, ally))).toBeLessThanOrEqual(3);

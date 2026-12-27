@@ -62,7 +62,7 @@ export const estatePage = {
     answers: 'Se nei prossimi {years} anni finisci in rosso, chi ha ricevuto risponde dei tuoi debiti.',
     go: 'Dona', title: 'Vuoi fare questa donazione?', text: 'Dai a {name} {what}.', back: 'Non si torna indietro.', done: 'Hai donato a {name} {what}.',
     left: 'Quest’anno puoi farne ancora {n}.', leftOne: 'Quest’anno puoi farne ancora una.', leftNone: 'Quest’anno hai già fatto tutte le donazioni possibili.',
-    made: 'Quelle che hai già fatto', none: 'Non hai ancora donato niente.', gone: 'Una persona che non c’è più', shares: 'Quote di {company}', noTax: 'Non c’è nessuna tassa di successione da pagare.', taxPaid: 'tassa {tax}',
+    made: 'Quelle che hai già fatto', none: 'Non hai ancora donato niente.', gone: 'Una persona che non c’è più', shares: 'Quote di {company}', taxPaid: 'tassa {tax}',
   },
 
   pacts: {
@@ -98,7 +98,7 @@ export const estatePage = {
     leaves: 'Lascia {names}.', childBorn: 'Nasce {name}', next: 'Continua', back: 'Torna a {name}',
     youGoOn: 'Continui tu', choose: 'Con chi continui', who: '{relation} di {name}, {age}', chosen: 'Adesso continui con {name}',
     yours: 'È tuo da oggi', cash: 'Soldi, tolte le tasse', shares: '{part}', worth: 'In tutto', nothing: 'Non ricevi niente, e non hai debiti da pagare.', rules: 'comandi tu', guests: 'non hai la maggioranza', restShares: 'e altre {n} aziende',
-    waits: 'Ti aspetta', tax: 'La tassa di successione: {left}, in {n} rate. La prossima è il {date}.', taxOne: 'L’ultima rata della tassa di successione: {left}, il {date}.', taxPaid: 'La tassa di successione è già pagata.',
+    waits: 'Ti aspetta', tax: 'La tassa di successione: {left}, in {n} rate. La prossima è il {date}.', taxOne: 'L’ultima rata della tassa di successione: {left}, il {date}.', noTax: 'Non c’è nessuna tassa di successione da pagare.', taxPaid: 'La tassa di successione è già pagata.',
     minor: 'Hai {age} anni. Fino ai 18 possiedi e voti, ma non puoi avere incarichi né fondare aziende.', seat: 'Il suo posto in consiglio passa a te: {companies}.', seats: 'I suoi posti in consiglio passano a te: {companies}.', yoursToDo: 'Chi sei e che cosa sai fare lo decide la tua vita, non la sua.', friends: 'Una parte di chi {gli|le} voleva bene ti darà fiducia.',
     ended: 'È finito con {lui|lei}', posts: 'I suoi incarichi: {posts}.', noPosts: 'Non guidava nessuna azienda.', skills: 'Le sue capacità e i suoi amori: erano una cosa sua.', offers: 'Offerte e richieste rimaste in sospeso: i soldi messi da parte sono tornati nell’eredità.',
     others: 'Agli altri', othersGet: '{name} riceve {value}', go: 'Continua come {name}', going: 'Un momento…', note: 'Il tempo resta fermo finché vuoi.',

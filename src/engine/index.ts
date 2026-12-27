@@ -23,6 +23,7 @@ export * from './traits';
 export * from './discovery';
 export * from './creation';
 export * from './study';
+export * from './basis';
 export * from './bonds';
 export * from './gestures';
 export * from './remembered';

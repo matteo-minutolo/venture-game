@@ -547,7 +547,7 @@ export function addLegacy(w: World): ReturnType<typeof addFamily> & { companyId:
   w.gifts.push({ from: me, to: son, day: w.day - 400, companyId: c.id, shares: 200, value: 2_000_00, tax: 200_00 }, { from: me, to: son, day: w.day - 30, companyId: null, shares: 0, value: 5_000_00, tax: 0 });
   w.taxDue.push({ personId: son, fromId: grandfather ?? me, left: 30_000_00, parts: 3, nextDay: w.day + 100 });
   const pact = newWorkId(w);
-  w.pacts[pact] = { id: pact, companyId: c.id, leadId: me, memberIds: [me, son].sort((a, b) => a - b), since: w.day - 200, until: w.day + 1_600 };
+  w.pacts = { ...w.pacts, [pact]: { id: pact, companyId: c.id, leadId: me, memberIds: [me, son].sort((a, b) => a - b), since: w.day - 200, until: w.day + 1_600 } };
   refreshAttention(w);
   return { ...family, companyId: c.id, pact };
 }

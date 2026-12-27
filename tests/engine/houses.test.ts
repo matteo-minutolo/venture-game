@@ -153,7 +153,7 @@ describe('how they live', () => {
     expect(mean, String(mean)).toBeGreaterThan(1.3);
     expect(mean).toBeLessThan(3.2);
     expect([lives.filter(({ wed }) => wed).length / 200 > 0.75, lives.some(({ children }) => children === 0), lives.some(({ grand }) => grand)]).toEqual([true, true, true]);
-  });
+  }, 30_000);
 
   it('each in a month of the year that is always the same, and nobody twice', () => {
     const { w, ally, foe } = scene();

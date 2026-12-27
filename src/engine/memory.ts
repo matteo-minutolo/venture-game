@@ -197,6 +197,8 @@ function forget(w: World, personId: Id): void {
   delete w.persons[personId];
   delete w.careers[personId];
   delete w.player?.met[personId];
+  // Of who has died it has been carried out; of who only leaves the scene there is nothing left to leave.
+  delete w.wills[personId];
   closeBondsOf(w, personId);
   forgetLifeOf(w, personId);
   const family = w.families[familyId];

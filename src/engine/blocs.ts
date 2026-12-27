@@ -7,7 +7,7 @@ import { controllerOf } from './board';
 import { companiesOf } from './captable';
 import { isHoldingId } from './holdingIds';
 import { isHolding } from './holdings';
-import { boundBy, pactOf } from './pacts';
+import { boundBy, pactOf, pactsOn } from './pacts';
 import { rolesOf } from './roles';
 import { PUBLIC } from './types';
 import type { Company, Holding, Id, World } from './types';
@@ -62,8 +62,8 @@ function gathered(w: World, companyId: Id, through: readonly Id[], shares: Recor
 /** The same with those of whoever is in a pact on the company given to who leads it, those of their holdings too. */
 function agreed(w: World, companyId: Id, shares: Record<Id, number>, by: Record<Id, number>): Record<Id, number> {
   let all = by;
-  for (const key in w.pacts) {
-    const bound = w.pacts[key]!.companyId === companyId ? boundBy(w.pacts[key]!, shares) : null;
+  for (const pact of pactsOn(w, companyId)) {
+    const bound = boundBy(pact, shares);
     if (bound === null) continue;
     if (all === by) all = { ...by };
     for (const id of bound.memberIds) {

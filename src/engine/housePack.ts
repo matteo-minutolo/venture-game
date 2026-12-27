@@ -21,6 +21,9 @@ export interface HouseParams {
     /** The part of the heads who write a will; and of those who put a child at the head of a company too early. */
     wills: number;
     early: number;
+    /** Where heirs would lose what the family decides for, how often they agree to vote as one; and how often in a year those who have something together fall out. */
+    pacts: number;
+    quarrelY: number;
   };
   ties: {
     /** What one between their families adds to how inclined somebody is, -1..1 (`tiltOf`); but not to who thinks at least so much the other way, from -100 to 100: they have a mind of their own. */
@@ -69,7 +72,7 @@ export const housesSchema = z.strictObject({
   rise: z.strictObject({ richest: z.int().min(1).max(1000), stars }),
   fall: z.strictObject({ years }),
   members: z.int().min(2).max(40), rememberedYears: years,
-  ways: z.strictObject({ among: part, wills: part, early: part }),
+  ways: z.strictObject({ among: part, wills: part, early: part, pacts: part, quarrelY: part }),
   ties: z.strictObject({
     lean: part, ownMind: z.int().min(0).max(100), allianceYears: years, feudYears: years, partnersYears: years, partnersPart: part, partnersY: part, most: z.int().min(1).max(20), peacePart: part, restMonths: z.int().min(0).max(120),
   }),

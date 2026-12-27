@@ -18,7 +18,7 @@ import { addPlayer } from '../../src/engine/player';
 import { deserialize, problemsInSave, SAVE_VERSION, SaveError, serialize } from '../../src/engine/save';
 import { advanceDays } from '../../src/engine/tick';
 import type { Application, JobOffer, World } from '../../src/engine/types';
-import { addWork, NO_LEGACY, FERMO, PLAYER, smallWorld } from './helpers';
+import { addWork, NO_LEGACY, HOUSE_FIELDS, FERMO, PLAYER, smallWorld } from './helpers';
 import { fingerprintOf8, playOn } from './playOn';
 
 const folder = new URL('../fixtures/', import.meta.url);
@@ -81,7 +81,7 @@ it.each([V8, V8_CHAIR])('%s: everything there was is still there', (name) => {
   expect(w).toMatchObject(others);
   expect(w.player).toMatchObject(player);
   expect(w.pack).toMatchObject(pack);
-  expect(Object.keys(w)).toEqual([...Object.keys(before), 'nextWorkId', 'setbacks', 'bonds', 'dynasty', 'holdingIds', 'nextHoldingId', ...Object.keys(NO_LEGACY)]);
+  expect(Object.keys(w)).toEqual([...Object.keys(before), 'nextWorkId', 'setbacks', 'bonds', 'dynasty', 'holdingIds', 'nextHoldingId', ...Object.keys(NO_LEGACY), ...HOUSE_FIELDS]);
 });
 
 it('keeps the player in the chair they had, unable to trade until its board has decided', () => {

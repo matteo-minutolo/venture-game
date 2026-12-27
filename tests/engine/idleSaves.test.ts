@@ -7,7 +7,7 @@ import { gunzipSync } from 'node:zlib';
 import { expect, it } from 'vitest';
 import { deserialize, serialize } from '../../src/engine/save';
 import { advanceDays } from '../../src/engine/tick';
-import { fingerprintOf10, fingerprintOf11, fingerprintOf12, fingerprintOf13, fingerprintOf14 } from './playOn';
+import { fingerprintOf10, fingerprintOf11, fingerprintOf12, fingerprintOf13, fingerprintOf14, fingerprintOf15 } from './playOn';
 
 const folder = new URL('../fixtures/', import.meta.url);
 const DAYS = 800;
@@ -40,13 +40,15 @@ const OF_12 = ['v12-6e023b1.vgsave', 'baf63fb29a98e2a6dbbc980240adcaef93762feaa5
 const OF_13 = ['v13-3af2446.vgsave', 'c7ec94b3d6c06f84f8c6f7f4541e36030cc2931a67e70c22044554e685106bb0'] as const;
 /** The engine of version 14, not published yet, of a save of its own (8535065), whose player has two holdings besides: to be made again from the 4B that is published. */
 const OF_14 = ['v14-8535065.vgsave', '6227b1cca8537805a9b5d97e778d42c7b913da1c01a4af11aae9c8daa06e106c'] as const;
+/** The engine of version 15, not published yet, of a save of its own (44e2cca), whose player has seen to what they leave: to be made again from the 4C that is published. */
+const OF_15 = ['v15-44e2cca.vgsave', '64b269af4eacbe73643b023c78ff70417054c917a5fe053618c5de63714ef692'] as const;
 
 it('is held to every save there is', () => {
   const names = readdirSync(folder).filter((name) => /^v\d+-/.test(name));
-  expect([...EXPECTED, OF_11, OF_12, OF_13, OF_14].map(([name]) => name).sort()).toEqual(names.sort());
+  expect([...EXPECTED, OF_11, OF_12, OF_13, OF_14, OF_15].map(([name]) => name).sort()).toEqual(names.sort());
 });
 
-it.each([...EXPECTED.map(([name, expected]) => [name, expected, fingerprintOf10] as const), [...OF_11, fingerprintOf11] as const, [...OF_12, fingerprintOf12] as const, [...OF_13, fingerprintOf13] as const, [...OF_14, fingerprintOf14] as const])('%s goes on as it did', (name, expected, fingerprintOf) => {
+it.each([...EXPECTED.map(([name, expected]) => [name, expected, fingerprintOf10] as const), [...OF_11, fingerprintOf11] as const, [...OF_12, fingerprintOf12] as const, [...OF_13, fingerprintOf13] as const, [...OF_14, fingerprintOf14] as const, [...OF_15, fingerprintOf15] as const])('%s goes on as it did', (name, expected, fingerprintOf) => {
   const w = deserialize(gunzipSync(readFileSync(new URL(name, folder))).toString('utf8'));
   // What life brings to a player with a character is new, and moves nothing but them (see lifeEvents.test.ts); to the others it brings nothing.
   if (name === OF_11[0]) {

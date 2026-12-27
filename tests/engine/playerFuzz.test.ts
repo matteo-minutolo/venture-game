@@ -19,6 +19,7 @@ import { moves as bonds } from './fuzz/bonds';
 import { moves as chair } from './fuzz/chair';
 import { moves as character } from './fuzz/character';
 import { moves as estate } from './fuzz/estate';
+import { moves as houses } from './fuzz/houses';
 import { moves as family } from './fuzz/family';
 import { moves as founding } from './fuzz/founding';
 import { moves as holding } from './fuzz/holding';
@@ -33,7 +34,7 @@ import { moves as votes } from './fuzz/votes';
 import { PLAYER } from './helpers';
 
 /** What the player does each day, in this order: a new kind of command joins with a file of its own in `fuzz/`. */
-const TOPICS = [votes, trades, proposals, chair, jobs, mandate, setbacks, founding, study, character, life, bonds, family, holding, estate];
+const TOPICS = [votes, trades, proposals, chair, jobs, mandate, setbacks, founding, study, character, life, bonds, family, holding, estate, houses];
 
 /** Plays `days` days; returns how many commands of each kind were carried out, and what the player ended with. */
 function play(seed: number, days: number, offersPerYear?: number) {

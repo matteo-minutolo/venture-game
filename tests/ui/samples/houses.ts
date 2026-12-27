@@ -1,0 +1,51 @@
+/** Samples of the great families, on which the pages are built before the engine makes them live: see ../samples.test.ts. The families are nobody's. */
+import type { HouseNews } from '../../../src/engine/types';
+import type { HouseRow, HousesView, HouseView, LifePerson } from '../../../src/engine/viewTypes';
+import { BRUNO, LEO } from './family';
+
+const ANNA: LifePerson = { id: 900, firstName: 'Anna', lastName: 'Bruni', sex: 'f' };
+const DINO: LifePerson = { id: 410, firstName: 'Dino', lastName: 'Serpieri', sex: 'm' }, NORA: LifePerson = { id: 3_500_000_000, firstName: 'Nora', lastName: 'Valli', sex: 'f' };
+const PIA: LifePerson = { id: 3_500_000_002, firstName: 'Pia', lastName: 'Serpieri', sex: 'f' }, IVO: LifePerson = { id: 512, firstName: 'Ivo', lastName: 'Morandi', sex: 'm' };
+
+const MINE: HouseRow = {
+  familyId: 901, name: 'Bruni', isMine: true, sinceIso: '2027-01-01', prestige: 2.5, isFading: false, head: { person: ANNA, age: 61, fame: 3.5 }, members: 5, worth: { low: 90_000_000_00, high: 140_000_000_00 }, companies: 3, tie: null,
+};
+const ALLY: HouseRow = {
+  familyId: 77, name: 'Serpieri', isMine: false, sinceIso: '1998-06-01', prestige: 4, isFading: false, head: { person: DINO, age: 66, fame: 4 }, members: 4, worth: { low: 800_000_000_00, high: 1_100_000_000_00 }, companies: 6,
+  tie: { familyId: 901, name: 'Bruni', kind: 'alliance', why: 'wedding', sinceIso: '2055-05-12', untilIso: '2070-05-12', isMine: true },
+};
+/** At feud with that of the player, and with nothing left to hold it up. */
+const FOE: HouseRow = {
+  familyId: 88, name: 'Morandi', isMine: false, sinceIso: '2031-01-01', prestige: 1.5, isFading: true, head: { person: IVO, age: 43, fame: 1.5 }, members: 1, worth: { low: 0, high: 2_000_000_00 }, companies: 0,
+  tie: { familyId: 901, name: 'Bruni', kind: 'feud', why: 'takeover', sinceIso: '2058-02-01', untilIso: '2073-02-01', isMine: true },
+};
+
+export const HOUSES: HousesView = { total: 3, areThereOthers: true, mine: MINE, rows: [ALLY, MINE, FOE] };
+/** A game begun before them. */
+export const HOUSES_ALONE: HousesView = { total: 1, areThereOthers: false, mine: { ...MINE, prestige: 1 }, rows: [{ ...MINE, prestige: 1 }] };
+
+export const HOUSE: HouseView = {
+  ...ALLY, ties: [{ ...ALLY.tie!, familyId: 901, name: 'Bruni' }, { familyId: 88, name: 'Morandi', kind: 'feud', why: 'slight', sinceIso: '2049-01-01', untilIso: '2064-01-01', isMine: false }],
+  led: [{ id: 20, name: 'Alfa', isHolding: false }, { id: 2_000_000_004, name: 'Serpieri Holding', isHolding: true }],
+  people: [
+    { person: DINO, age: 66, relation: 'self', isMinor: false, isHead: true }, { person: NORA, age: 61, relation: 'spouse', isMinor: false, isHead: false }, { person: PIA, age: 34, relation: 'child', isMinor: false, isHead: false },
+    { person: { ...PIA, id: 3_500_000_009, firstName: 'Ugo', sex: 'm' }, age: 9, relation: 'grandchild', isMinor: true, isHead: false },
+  ],
+  may: { alliance: 'houseTied', peace: null },
+};
+export const HOUSE_AT_FEUD: HouseView = {
+  ...FOE, ties: [FOE.tie!], led: [], people: [{ person: IVO, age: 43, relation: 'self', isMinor: false, isHead: true }], may: { alliance: 'houseTied', peace: { cost: 300_000_00, block: null } },
+};
+
+/** An entry of each kind, and of each way it may be told. */
+const FAMILIES = { houseId: 77, house: 'Serpieri' }, TWO = { ...FAMILIES, withId: 88, with: 'Morandi' };
+export const HOUSE_TOLD: { kind: HouseNews; about: LifePerson | null; data: Record<string, string | number> }[] = [
+  { kind: 'houseRose', about: null, data: { why: 'rich', ...FAMILIES } }, { kind: 'houseRose', about: null, data: { why: 'name', ...FAMILIES } },
+  { kind: 'houseFell', about: null, data: { why: 'faded', ...FAMILIES } }, { kind: 'houseFell', about: null, data: { why: 'died', ...FAMILIES } },
+  { kind: 'houseWedding', about: PIA, data: { otherId: BRUNO.id, other: 'Bruno Costa', ...TWO } }, { kind: 'houseHead', about: PIA, data: { how: 'died', ...FAMILIES } },
+  { kind: 'houseDivided', about: null, data: { n: 1, ...FAMILIES } }, { kind: 'houseDivided', about: null, data: { n: 3, ...FAMILIES } },
+  ...(['wedding', 'partners', 'asked', 'card'] as const).map((why) => ({ kind: 'allianceMade' as const, about: LEO, data: { why, ...TWO } })),
+  ...(['takeover', 'dismissal', 'separation', 'slight', 'card'] as const).map((why) => ({ kind: 'feudBegun' as const, about: null, data: { why, ...TWO } })),
+  ...(['time', 'peace', 'gone'] as const).flatMap((how) => (['alliance', 'feud'] as const).map((tie) => ({ kind: 'houseTieOver' as const, about: null, data: { tie, how, ...TWO } }))),
+  { kind: 'prestigeChanged', about: null, data: { stars: 3, way: 'up', ...FAMILIES } }, { kind: 'prestigeChanged', about: null, data: { stars: 1.5, way: 'down', ...FAMILIES } },
+];

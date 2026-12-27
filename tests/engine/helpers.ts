@@ -18,6 +18,7 @@ import { beginWedding, endWedding } from '../../src/engine/household';
 import { kinOf } from '../../src/engine/kin';
 import { FAMILIES_FOR_OLD_GAMES, NOTES_OF_FAMILIES } from '../../src/engine/migrations/family';
 import { ESTATES_FOR_OLD_GAMES, NOTES_OF_ESTATES } from '../../src/engine/migrations/estate';
+import { HOUSES_FOR_OLD_GAMES } from '../../src/engine/migrations/houses';
 import { HOLDINGS_FOR_OLD_GAMES } from '../../src/engine/migrations/holding';
 import { bringKin } from '../../src/engine/people';
 import type { NewKin } from '../../src/engine/people';
@@ -165,6 +166,7 @@ export const NO_HOLDINGS = { holdingIds: [], nextHoldingId: HOLDING_FROM };
 /** Of what people leave, what a world has where nobody has thought of it. */
 export const NO_LEGACY = { wills: {}, gifts: [], taxDue: [], pacts: {}, passing: null };
 /** The same of the great families, but for that of who is played, which there always is. */
+export const HOUSE_FIELDS = ['houses', 'houseTies', 'nextHouseKinId'];
 export const NO_OTHER_HOUSES = { houseTies: [], nextHouseKinId: KIN_TO };
 
 /** Inserts a minimal valid company, with no shares issued, and returns it; whoever leads it, if a person already there, has the post. */
@@ -484,7 +486,7 @@ type WithNotes = { bonds: { weights: object; years: object } };
 const noted = <P extends WithNotes>({ bonds }: P, { weights, years }: P['bonds']) => ({ ...bonds, weights: { ...bonds.weights, ...weights }, years: { ...bonds.years, ...years } });
 
 /** The parameters of an old game with those of what people leave, as version 15 gives them (see migrations/estate.ts). */
-export const withEstates = <P extends WithNotes>(params: P) => ({ ...params, estate: ESTATES_FOR_OLD_GAMES, bonds: noted(params, NOTES_OF_ESTATES) });
+export const withEstates = <P extends WithNotes>(params: P) => ({ ...params, estate: ESTATES_FOR_OLD_GAMES, houses: HOUSES_FOR_OLD_GAMES, bonds: noted(params, NOTES_OF_ESTATES) });
 /** The same with those of families and of holdings too, as versions 13 and 14 give them (see migrations/family.ts). */
 export const withFamilies = <P extends WithNotes>(params: P) => withEstates({ ...params, ...FAMILIES_FOR_OLD_GAMES, holding: HOLDINGS_FOR_OLD_GAMES, bonds: noted(params, NOTES_OF_FAMILIES) });
 
@@ -540,7 +542,7 @@ export function addLegacy(w: World): ReturnType<typeof addFamily> & { companyId:
  * Two great families of the world beside that of the player, as houses.ts will leave them: each led by who has more than half of a listed company, who is married and has two children, one of age; the first an
  * ally of the player's, the second at feud with it. In a world begun with them.
  */
-export function addHouses(w: World): { ally: Id; foe: Id; heads: [Id, Id]; children: [Id, Id][]; companyIds: [Id, Id] } {
+export function addHouses(w: World): { ally: Id; foe: Id; heads: [Id, Id]; children: [[Id, Id], [Id, Id]]; companyIds: [Id, Id] } {
   const mine = w.dynasty!.familyId, years = (n: number) => w.day - Math.ceil(n * 365.2425);
   const listed = w.companyIds.map((id) => w.companies[id]!).filter((c) => c.listed && w.persons[c.ceoId]?.kin === undefined && c.ceoId !== w.playerId);
   const [first, second] = [listed[0]!, listed.find((c) => c.ceoId !== listed[0]!.ceoId && w.persons[c.ceoId]!.familyId !== w.persons[listed[0]!.ceoId]!.familyId)!];

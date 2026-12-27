@@ -1,0 +1,330 @@
+/** What the rules of the great families, the views and the screens have agreed on, whoever builds each of them. */
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { leansTowards, tiltOf, unmoved } from '../../src/engine/bonds';
+import { setExtra } from '../../src/engine/columns';
+import * as estateTax from '../../src/engine/estateTax';
+import * as great from '../../src/engine/greatHouses';
+import { beginWedding, endWedding } from '../../src/engine/household';
+import * as houses from '../../src/engine/houses';
+import * as ties from '../../src/engine/houseTies';
+import { checkInvariants } from '../../src/engine/invariants';
+import { isFamilyKinId, isHouseKinId, isKinId, KIN_TO } from '../../src/engine/kinIds';
+import { reasonsToRemember, tidyMemory } from '../../src/engine/memory';
+import { bringKin, settleDeath, stepPeopleYear } from '../../src/engine/people';
+import { applyCommand } from '../../src/engine/player';
+import * as prestige from '../../src/engine/prestige';
+import { deserialize, serialize } from '../../src/engine/save';
+import { passOn } from '../../src/engine/succession';
+import { mainReason } from '../../src/engine/sways';
+import { rejoinTalent } from '../../src/engine/team';
+import { advanceDays, buryDead } from '../../src/engine/tick';
+import { HOUSE_BLOCKS, HOUSE_NEWS } from '../../src/engine/types';
+import type { Id, World } from '../../src/engine/types';
+import { housesView, houseView, newsView } from '../../src/engine/views';
+import { houseNewsText } from '../../src/i18n/houseNews';
+import { houseBlocks } from '../../src/i18n/houses';
+import { HOUSE_TOLD } from '../ui/samples/houses';
+import { addFamily, addHouses, addPassing, smallWorld, withPlayer } from './helpers';
+
+vi.mock('../../src/engine/estateTax', { spy: true });
+vi.mock('../../src/engine/houses', { spy: true });
+vi.mock('../../src/engine/houseTies', { spy: true });
+vi.mock('../../src/engine/prestige', { spy: true });
+beforeEach(() => void vi.resetAllMocks());
+
+const world = (seed = 794) => withPlayer('large', { world: smallWorld(seed, 0.05) });
+const scene = () => {
+  const w = world();
+  return { w, me: w.playerId!, mine: w.dynasty!.familyId, ...addHouses(w) };
+};
+
+describe('who is of a great family', () => {
+  it('who is played, of that of the dynasty; who is born to one, and who has married into it; nobody else', () => {
+    const { w, me, mine, ally, heads: [head], children: [[grown, small]] } = scene();
+    const spouse = w.persons[head]!.wed!.to, stranger = w.talent[0]!;
+    expect([me, head, spouse, grown, small, stranger].map((id) => houses.houseOf(w, id))).toEqual([mine, ally, ally, ally, ally, null]);
+    expect(houses.membersOf(w, ally)).toEqual([head, spouse, grown, small].sort((a, b) => a - b));
+    endWedding(w, head, 'parted');
+    expect([houses.houseOf(w, spouse), houses.membersOf(w, ally).includes(spouse)]).toEqual([null, false]);
+  });
+
+  it('of two joined by a wedding each stays of theirs', () => {
+    const { w, ally, foe, children: [[one], [other]] } = scene();
+    beginWedding(w, one, other);
+    expect([houses.houseOf(w, one), houses.houseOf(w, other)]).toEqual([ally, foe]);
+    expect(houses.membersOf(w, ally)).not.toContain(other);
+    expect(checkInvariants(w)).toEqual([]);
+  });
+
+  it('comes into the world with an id of a range of its own, and moves neither the ids nor the draws of the world, nor those of the family of the player', () => {
+    const w = world(), before = structuredClone(w);
+    const { children } = addHouses(w);
+    for (const id of children.flat()) expect([isHouseKinId(id), isFamilyKinId(id), isKinId(id)]).toEqual([true, true, false]);
+    expect([w.nextId, w.dynasty!.nextKinId, w.rng]).toEqual([before.nextId, before.dynasty!.nextKinId, before.rng]);
+    expect(w.nextHouseKinId).toBeGreaterThan(KIN_TO + 4);
+    // On 1 January too: how many of them there are changes nothing for the others.
+    const [many, few] = [structuredClone(w), structuredClone(w)];
+    for (let i = 0; i < 30; i++) bringKin(many, { of: 'house', firstName: 'Zeno', lastName: 'Valli', sex: 'm', birthDay: w.day - 80 * 366, familyId: null });
+    const died = (one: World) => stepPeopleYear(one).filter((id) => !isHouseKinId(id));
+    expect(died(many)).toEqual(died(few));
+    expect(many.rng).toEqual(few.rng);
+  });
+
+  it('is offered no post on the market, is a founder only once of age, and does not die as a child', () => {
+    const { w, children: [[grown, small]] } = scene();
+    rejoinTalent(w, grown);
+    expect(w.talent).not.toContain(grown);
+    for (let year = 0; year < 30; year++) {
+      w.day += 1;
+      expect(stepPeopleYear(w)).not.toContain(small);
+    }
+  });
+
+  it('is kept while the family is a great one, and lets go of the scene afterwards; the dead are remembered for it', () => {
+    const { w, ally, children: [[grown, small]] } = scene();
+    expect(reasonsToRemember(w, grown)).toContain('house');
+    tidyMemory(w);
+    expect(w.persons[grown]).toBeDefined();
+    houses.endHouse(w, ally, 'faded');
+    expect([w.houses[ally], reasonsToRemember(w, grown).includes('house')]).toEqual([undefined, false]);
+    tidyMemory(w);
+    expect([w.persons[grown], w.persons[small]]).toEqual([undefined, undefined]);
+    expect(checkInvariants(w)).toEqual([]);
+  });
+});
+
+describe('who decides for one', () => {
+  it('after a death: whom the will says, or the eldest child of age, before anybody else; with nobody left it is no more, nor what joined it to others', () => {
+    const { w, ally, mine, heads: [head], children: [[grown, small]] } = scene();
+    const named = structuredClone(w);
+    named.wills[head] = { day: w.day, heirId: small, shares: {}, cash: [], rest: [] };
+    for (const [one, next] of [[w, grown], [named, small]] as const) {
+      one.persons[head]!.deathDay = one.day;
+      buryDead(one, head);
+      expect(one.houses[ally]!.headId).toBe(next);
+      expect(one.wills[head]).toBeUndefined();
+    }
+    for (const id of [grown, small]) {
+      w.persons[id]!.deathDay = w.day;
+      buryDead(w, id);
+    }
+    expect([w.houses[ally], ties.tieBetween(w, mine, ally)]).toEqual([undefined, null]);
+  });
+
+  it('who is played for that of the dynasty, and then their heir, whatever their surname', () => {
+    const w = world();
+    const { spouse } = addFamily(w), mine = w.dynasty!.familyId;
+    expect(w.houses[mine]).toMatchObject({ headId: w.playerId });
+    passOn(w, spouse, 'retired');
+    expect(w.persons[spouse]!.familyId).not.toBe(mine);
+    expect([w.houses[mine]!.headId, houses.houseOf(w, spouse), houses.playedHouse(w)]).toEqual([spouse, mine, mine]);
+  });
+
+  it('waits, on the day who is played has died, for who goes on', () => {
+    const w = world();
+    addPassing(w);
+    expect(w.houses[w.dynasty!.familyId]!.headId).toBe(w.passing!.deadId);
+    expect(checkInvariants(w)).toEqual([]);
+  });
+});
+
+describe('what there is between two of them', () => {
+  it('is one for a pair, whoever is named first; another kind takes its place, the same lasts for as long again', () => {
+    const { w, ally, foe, mine } = scene();
+    expect([ties.tieBetween(w, mine, ally), ties.tieBetween(w, ally, mine)?.kind]).toEqual([ties.tieBetween(w, ally, mine), 'alliance']);
+    const { since } = ties.tieBetween(w, mine, foe)!;
+    w.day += 400;
+    ties.makeTie(w, foe, mine, 'feud', 'slight');
+    expect(ties.tieBetween(w, mine, foe)).toMatchObject({ since, why: 'takeover' });
+    expect(ties.tieBetween(w, mine, foe)!.until).toBeGreaterThan(w.day + 14 * 365);
+    ties.makeTie(w, foe, mine, 'alliance', 'wedding');
+    expect(ties.tieBetween(w, mine, foe)).toMatchObject({ since: w.day, kind: 'alliance', why: 'wedding' });
+    expect(w.houseTies).toHaveLength(2);
+    expect([ties.makeTie(w, mine, mine, 'feud', 'card'), ties.makeTie(w, mine, 424_242, 'feud', 'card')]).toEqual([false, false]);
+  });
+
+  it('has an end, and it is told', () => {
+    const { w, me, mine, foe } = scene();
+    ties.tieBetween(w, mine, foe)!.until = w.day + 1;
+    advanceDays(w, 40);
+    expect(ties.tieBetween(w, mine, foe)).toBeNull();
+    expect(newsView(w, me, 0, 1, true, ['houseTieOver']).rows[0]!.data).toMatchObject({ tie: 'feud', how: 'time' });
+  });
+
+  it('adds to how inclined one is towards the player, by the lean alone and never beyond the whole; but not to who thinks the opposite, clearly', () => {
+    const { w, me, heads: [friend, foe], children: [[son]] } = scene();
+    const { lean, ownMind } = w.pack.params.houses.ties;
+    const without = structuredClone(w);
+    without.houseTies = [];
+    for (const [id, way] of [[friend, 1], [foe, -1], [son, 1]] as const) expect(tiltOf(w, id, me) - tiltOf(without, id, me)).toBeCloseTo(way * lean, 12);
+    expect([ties.houseLean(w, foe, me, ownMind), ties.houseLean(w, foe, me, ownMind - 1), ties.houseLean(w, friend, me, -ownMind)]).toEqual([0, -lean, 0]);
+    // With its relatives and with strangers there is nothing; and it counts for nothing where nobody is inclined.
+    expect([ties.houseLean(w, friend, son), ties.houseLean(w, w.talent[0]!, me)]).toEqual([0, 0]);
+    expect(unmoved(() => tiltOf(w, friend, me))).toBe(0);
+  });
+
+  it('counts between two of the world as well, in what was asked already', () => {
+    const { w, ally, foe, heads: [one, other], companyIds: [companyId] } = scene();
+    const before = leansTowards(w, one, other, 'vote', companyId);
+    ties.makeTie(w, ally, foe, 'feud', 'dismissal');
+    expect(before - leansTowards(w, one, other, 'vote', companyId)).toBeCloseTo(w.pack.params.bonds.moves.vote * w.pack.params.houses.ties.lean, 12);
+  });
+
+  it('is said as the reason where it is what pulls the most', () => {
+    expect(mainReason({ opinion: 0.1, awe: 0, house: 0.25 }, 1)).toBe('house');
+    expect(mainReason({ opinion: 0.3, awe: 0.1, house: 0.25 }, 1)).toBe('opinion');
+    expect(mainReason({ opinion: 0.3, awe: 0.1, house: -0.25 }, -1)).toBe('house');
+    expect(mainReason({ opinion: 0.3, awe: 0.1, house: 0 }, -1)).toBeNull();
+    expect(mainReason({ opinion: 0, awe: 0.1, house: 0 }, 1, false)).toBeNull();
+  });
+});
+
+describe('what somebody leaves', () => {
+  const reach = (w: World, to: 'world' | 'houses' | 'player') => (w.pack.params.estate.reach = to);
+  it('goes by the rules of estates for whom the pack says, once a game has begun, and also when nobody plays it any more; never for real people', () => {
+    const { w, heads: [head], children: [[grown]] } = scene();
+    const stranger = w.talent[0]!, ruled = (id: Id) => estateTax.estateRules(w, w.persons[id]!) !== null;
+    w.day += 1;
+    for (const [to, theirs, others] of [['player', false, false], ['houses', true, false], ['world', true, true]] as const) {
+      reach(w, to);
+      expect([ruled(w.playerId!), ruled(head), ruled(grown), ruled(stranger)], to).toEqual([true, theirs, theirs, others]);
+    }
+    w.player!.gameOver = true;
+    expect([ruled(head), ruled(stranger)]).toEqual([true, true]);
+    w.identities = { personIds: [head], familyIds: [] } as unknown as World['identities'];
+    expect(ruled(head)).toBe(false);
+    w.day = w.startDay;
+    expect(ruled(stranger)).toBe(false);
+  });
+
+  it('of a great family is divided among who they were married to and their children, to the cent, and the seats follow the same day', () => {
+    const { w, heads: [head], children: [[grown, small]], companyIds: [companyId] } = scene();
+    reach(w, 'houses');
+    w.day += 1;
+    const held = w.companies[companyId]!.shares[head]!, spouse = w.persons[head]!.wed!.to;
+    w.persons[head]!.deathDay = w.day;
+    const parts = buryDead(w, head);
+    expect(parts.map(({ personId }) => personId).sort()).toEqual([spouse, grown, small].sort());
+    expect(parts.reduce((sum, { shares }) => sum + (shares.find(([id]) => id === companyId)?.[1] ?? 0), 0)).toBe(held);
+    expect(checkInvariants(w)).toEqual([]);
+  });
+
+  it('with nobody left goes to a relative nobody had heard of, of the range of the great families', () => {
+    const { w, heads: [head], children: [both] } = scene();
+    reach(w, 'houses');
+    w.day += 1;
+    const spouse = w.persons[head]!.wed!.to;
+    for (const id of [...both, spouse]) {
+      w.persons[id]!.deathDay = w.day;
+      settleDeath(w, id);
+      endWedding(w, id, 'died');
+    }
+    setExtra(w.persons[head]!, 'kin', { parents: [], partners: [spouse], children: [] });
+    const next = w.nextHouseKinId, { nextId } = w;
+    w.persons[head]!.deathDay = w.day;
+    settleDeath(w, head);
+    expect([w.nextHouseKinId, w.nextId]).toEqual([next + 1, nextId]);
+    expect(w.holdings[next]?.length).toBeGreaterThan(0);
+  });
+});
+
+describe('the hooks', () => {
+  it('each month, once, how they live and what joins them; each year, once and before fame moves, what their names are worth', () => {
+    const { w } = scene();
+    vi.clearAllMocks();
+    advanceDays(w, 366);
+    expect([houses.stepHousesMonth, ties.stepTiesMonth, prestige.stepPrestigeYear, houses.forgetOldHouses].map((step) => vi.mocked(step).mock.calls.length)).toEqual([12, 12, 1, 1]);
+    expect(checkInvariants(w)).toEqual([]);
+    expect(JSON.stringify(deserialize(serialize(w)))).toBe(JSON.stringify(w));
+  }, 60_000);
+
+  it('who comes into the world for a family asks what fame its name gives, and so does who comes after its head', () => {
+    const w = world();
+    vi.mocked(prestige.startingFame).mockReturnValueOnce(0.4);
+    const { son } = addFamily(w);
+    expect(Object.values(w.persons).some(({ repIndustry }) => repIndustry === 0.4)).toBe(true);
+    vi.mocked(prestige.fameOfName).mockReturnValueOnce(0.45);
+    passOn(w, son, 'retired');
+    expect(w.persons[son]!.repIndustry).toBe(0.45);
+  });
+
+  it('with nobody to go on as, that of the dynasty is one no more', () => {
+    const { w, mine } = scene();
+    w.dynasty!.ended = w.day;
+    houses.endHouse(w, mine, 'died');
+    expect([w.houses[mine], w.houseTies]).toEqual([undefined, []]);
+  });
+});
+
+describe('the commands', () => {
+  it('are answered by one module, and not once the family goes on no more; who is under age speaks for nobody', () => {
+    const { w, me, ally, foe } = scene();
+    for (const cmd of [{ c: 'proposeAlliance', familyId: ally }, { c: 'offerPeace', familyId: foe, cost: 5 }] as const) {
+      vi.mocked(ties.carryOutTie).mockReturnValueOnce({ ok: true });
+      expect(applyCommand(w, cmd)).toEqual({ ok: true });
+      expect(ties.carryOutTie).toHaveBeenLastCalledWith(w, me, cmd);
+    }
+    const before = JSON.stringify(w);
+    for (const [cmd, error] of [
+      [{ c: 'proposeAlliance', familyId: 424_242 }, 'notAHouse'], [{ c: 'proposeAlliance', familyId: w.dynasty!.familyId }, 'notAHouse'], [{ c: 'proposeAlliance', familyId: ally }, 'houseTied'],
+      [{ c: 'offerPeace', familyId: ally, cost: 0 }, 'noFeud'],
+    ] as const) expect(applyCommand(w, cmd), JSON.stringify(cmd)).toEqual({ ok: false, error });
+    expect(JSON.stringify(w)).toBe(before);
+    w.persons[me]!.birthDay = w.day - 12 * 366;
+    expect(applyCommand(w, { c: 'proposeAlliance', familyId: foe })).toEqual({ ok: false, error: 'notOfAge' });
+  });
+});
+
+describe('what is told', () => {
+  it('has words for each thing there is, however it goes, and for each refusal', () => {
+    expect([...new Set(HOUSE_TOLD.map(({ kind }) => kind))].sort()).toEqual([...HOUSE_NEWS].sort());
+    for (const { kind, about, data } of HOUSE_TOLD) expect(houseNewsText({ kind, about, data }), JSON.stringify([kind, data])).toMatch(/^[^{}|]+\.$/);
+    expect(houseNewsText({ kind: 'feudBegun', about: null, data: { why: 'unheardOf', house: 'A', with: 'B' } })).toBeNull();
+    expect(Object.keys(houseBlocks).sort()).toEqual([...HOUSE_BLOCKS].sort());
+  });
+
+  it('of those that are none of the player’s business only of the first, and so many times a year; of theirs, and of those tied to them, always', () => {
+    const { w, me, ally, foe, mine } = scene();
+    w.news = [];
+    w.playerNewsCount = 0;
+    w.houseTies = [];
+    const { nextId } = w, { aYear } = w.pack.params.houses.news, count = () => newsView(w, me, 0, 99, false, ['houseHead']).rows.length;
+    for (let i = 0; i < aYear + 5; i++) great.tellHouse(w, 'houseHead', ally, { how: 'died' });
+    expect(count()).toBe(aYear);
+    ties.makeTie(w, mine, foe, 'feud', 'card');
+    great.tellHouse(w, 'houseHead', foe, { how: 'died' });
+    expect(count()).toBe(aYear + 1);
+    w.pack.params.houses.news = { aYear: 99, first: 1 };
+    great.tellHouse(w, 'houseHead', ally, { how: 'died' });
+    expect(count()).toBe(aYear + 1 + Number(w.houses[ally]!.prestige >= w.houses[mine]!.prestige));
+    expect(w.nextId).toBe(nextId);
+  });
+
+  it('how much their own name is worth, to the player alone', () => {
+    const { w, me, mine, heads: [head] } = scene();
+    prestige.bumpPrestige(w, mine, 0.3);
+    expect(newsView(w, me, 0, 1, true, ['prestigeChanged']).rows[0]!.data).toMatchObject({ stars: 4, way: 'up' });
+    expect(newsView(w, head, 0, 9, false, ['prestigeChanged']).rows).toEqual([]);
+    prestige.bumpPrestige(w, mine, -9);
+    expect([prestige.prestigeOf(w, mine), prestige.prestigeStars(w, mine)]).toEqual([0, 1]);
+  });
+});
+
+describe('the pages', () => {
+  it('list them by what is asked, with that of the player apart, and nothing hidden', () => {
+    const { w, me, mine, ally, foe, heads: [head], children: [[grown, small]], companyIds } = scene();
+    const { total, mine: own, rows, areThereOthers } = housesView(w, me, 'companies');
+    expect([total, areThereOthers, own!.familyId, rows.map(({ familyId }) => familyId).sort()]).toEqual([3, true, mine, [mine, ally, foe].sort()]);
+    expect(rows.find(({ familyId }) => familyId === foe)!.tie).toMatchObject({ kind: 'feud', why: 'takeover', isMine: true });
+    expect([housesView(w, me, 'name', 1, 1).rows.length, housesView(w, me, 'x' as 'name', -5, 9e9).rows.length]).toEqual([1, 3]);
+    const page = houseView(w, me, ally)!;
+    expect(page.led.map(({ id }) => id)).toContain(companyIds[0]);
+    expect(page.people.map(({ person, relation, isMinor }) => [person.id, relation, isMinor])).toEqual(expect.arrayContaining([[head, 'self', false], [grown, 'child', false], [small, 'child', true]]));
+    expect(houseView(w, me, 424_242)).toBeNull();
+    // What is theirs to know alone is nowhere: with a will, other gifts and other traits, the pages are the same.
+    const other = structuredClone(w);
+    other.wills[head] = { day: w.day, heirId: small, shares: {}, cash: [[small, 1000]], rest: [] };
+    setExtra(other.persons[grown]!, 'gifts', [0.9, 0.9, 0.9, 0.9, 0.9]);
+    expect([housesView(other, me), houseView(other, me, ally)]).toEqual([housesView(w, me), houseView(w, me, ally)]);
+  });
+});

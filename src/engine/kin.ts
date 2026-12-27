@@ -17,7 +17,7 @@ export function kinOf(w: World, id: Id): Kin {
 export const spouseOf = (w: World, id: Id): Id | null => w.persons[id]?.wed?.to ?? null;
 
 /** Who is married to them or was until death; never who they have separated from, by what either of the two says. */
-const lastingPartners = (w: World, id: Id): Id[] => {
+export const lastingPartners = (w: World, id: Id): Id[] => {
   const { partners, former = [] } = kinOf(w, id);
   return partners.filter((other) => !former.includes(other) && kinOf(w, other).former?.includes(id) !== true);
 };
@@ -68,7 +68,7 @@ const NAMES: Record<Path['by'], Partial<Record<string, Relation>>> = {
 };
 
 /** Whether anything is written of who their relatives are: of almost nobody in the world, and nothing else needs to be asked of the others. */
-const hasKin = (w: World, id: Id): boolean => (w.persons[id] !== undefined ? w.persons[id].kin !== undefined : w.past[id] !== undefined && (w.past[id].fromId !== undefined || [w.past[id].parentIds, w.past[id].spouseIds, w.past[id].childIds].some((ids) => ids.length > 0)));
+const hasKin = (w: World, id: Id): boolean => (w.persons[id] !== undefined ? w.persons[id].kin !== undefined : w.past[id] !== undefined && (w.past[id].fromId !== undefined || [w.past[id].parentIds, w.past[id].spouseIds, w.past[id].childIds].some((ids) => ids.length > 0))) || foundOf(w, id).length > 0;
 const familyOf = (w: World, id: Id): Id | undefined => (w.persons[id] ?? w.past[id])?.familyId;
 
 /** What `other` is to `id`, alive or remembered; null for a stranger, and for themself. Of who has the same family and no more is written, a `relative`. */

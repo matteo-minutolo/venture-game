@@ -3,11 +3,14 @@ import { describe, expect, it } from 'vitest';
 import { issueShares } from '../../src/engine/captable';
 import { applyCommand } from '../../src/engine/commands';
 import { addNews, foldPlayerNews } from '../../src/engine/news';
+import { checkInvariants } from '../../src/engine/invariants';
+import { transfer } from '../../src/engine/ledger';
 import { passOn, tellGone } from '../../src/engine/succession';
 import { advanceDay } from '../../src/engine/tick';
+import { WORLD } from '../../src/engine/types';
 import type { Id, World } from '../../src/engine/types';
 import type { LifeLine } from '../../src/engine/viewTypes';
-import { newsView, personView, storyView } from '../../src/engine/views';
+import { newsView, personView, retirementView, storyView } from '../../src/engine/views';
 import { companyNews } from '../../src/engine/views/news';
 import { addFamily, smallWorld, withPlayer } from './helpers';
 
@@ -97,6 +100,42 @@ describe('the lives of who has been played', () => {
       expect(all.filter((row) => row.kind === kind && row.companyId === a)).toEqual([]);
       expect(companyNews(w, son, a!).map((row) => row.kind)).not.toContain(kind);
     }
+  }, 60_000);
+
+  it('nor are the deeds of a year in which somebody else began to be played put together in one: there is one for each', () => {
+    const { w, me, son, companies: [a] } = scene();
+    w.day += 10;
+    const trade = (side: string, shares: number) => addNews(w, { kind: 'playerTrade', companyId: a!, personId: null, data: { side, shares, pricePerShare: 100 } }, true);
+    issueShares(w, a!, me, 50);
+    trade('buy', 10);
+    trade('sell', 7);
+    dies(w, son);
+    const passed = w.day;
+    trade('buy', 1);
+    w.day += 20;
+    trade('sell', 2);
+    const lives = [lifeOf(w, me), lifeOf(w, son)];
+    expect([told(w, me), told(w, son)]).toEqual([expect.arrayContaining([`sold ${nameOf(w, a!)}`]), expect.arrayContaining([`sold ${nameOf(w, a!)}`])]);
+    w.day += 13 * 366;
+    foldPlayerNews(w);
+    expect([lifeOf(w, me), lifeOf(w, son)]).toEqual(lives);
+    const years = w.news.filter(({ kind, companyId }) => kind === 'playerYear' && companyId === a);
+    // That of who was before is of the day on which they died, and stands before it is told that they have.
+    expect(years.map(({ day, data }) => [day === passed, data.sold])).toEqual([[true, 700], [false, 200]]);
+    expect(w.news.indexOf(years[0]!)).toBeLessThan(w.news.findIndex(({ kind }) => kind === 'headDied'));
+    expect(new Set(years.map(({ id }) => id)).size).toBe(2);
+    foldPlayerNews(w);
+    expect(w.news.filter(({ kind, companyId }) => kind === 'playerYear' && companyId === a)).toEqual(years);
+    expect(checkInvariants(w).filter((line) => /news/i.test(line))).toEqual([]);
+  }, 60_000);
+
+  it('who is left a holding on the day it was founded has not founded it, and nobody is told of seats they never had', () => {
+    const { w, me, son, daughter } = scene();
+    transfer(w, WORLD, me, 10_000_000_00, 'seed');
+    expect(applyCommand(w, { c: 'foundHolding', name: 'Bruni Holding', shares: [], capital: 200_000_00, logo: null })).toMatchObject({ ok: true });
+    expect(applyCommand(w, { c: 'retire', heirId: son, tax: retirementView(w, me)!.tax })).toEqual({ ok: true });
+    for (const id of [son, daughter]) expect(lifeOf(w, id).map(({ kind }) => kind)).not.toContain('founded');
+    expect(newsView(w, son, 0, 1000, false).rows.filter(({ kind, data }) => kind === 'postLost' || (kind === 'seatChanged' && data.change === 'lost'))).toEqual([]);
   }, 60_000);
 
   it('are told the same when the log of ten years before is made short', () => {

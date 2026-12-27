@@ -12,7 +12,7 @@ import { forgetDistant } from '../../src/engine/relatives';
 import { deserialize } from '../../src/engine/save';
 import { advanceDays } from '../../src/engine/tick';
 import { WORLD } from '../../src/engine/types';
-import { familyView, treeView } from '../../src/engine/views';
+import { familyView, storyView, treeView } from '../../src/engine/views';
 import type { Id, World } from '../../src/engine/types';
 import { addFamily, mkPerson, smallWorld, withPlayer } from './helpers';
 
@@ -62,6 +62,13 @@ it('of two found to come from who is played, in a save of version 12, each has h
   // And once nobody remembers the parent they had in common.
   delete w.past[kinOf(w, found[0]!).parents[0]!];
   expect(parts(w)).toEqual(found.map((id) => [id, 500]));
+  // And after the death they are still what they were to who has gone, in the book as well.
+  w.persons[me]!.deathDay = w.day + 1;
+  advanceDays(w, 1);
+  const heir = w.passing!.playable[0]!;
+  expect(applyCommand(w, { c: 'chooseHeir', personId: heir })).toEqual({ ok: true });
+  expect(relationOf(w, me, heir)).toBe('descendant');
+  expect(storyView(w, heir)!.chapters[1]!.relation).toBe('descendant');
 }, 120_000);
 
 it('nobody forgets the dead by whom alone somebody alive is a relative', () => {

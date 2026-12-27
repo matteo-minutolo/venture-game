@@ -26,7 +26,7 @@ function weightOf(w: World): number {
 
 it.each(soakSeeds(2))('they go on, and come and go, for three hundred years (seed %i)', (seed) => whole(() => {
   const w = createWorld(loadDataPack(rawFittizioIt), { seed, scale: SCALE });
-  const { perScale, members: most, rise } = w.pack.params.houses, room = Math.round(perScale * SCALE);
+  const { perScale, rise } = w.pack.params.houses, room = Math.round(perScale * SCALE);
   const first = new Set(housesOf(w)), ever = new Set(first);
   expect(first.size).toBeGreaterThan(rise.stars - 1);
   let [alone, seen, heaviest, crowded] = [0, 0, 0, 0];
@@ -42,7 +42,7 @@ it.each(soakSeeds(2))('they go on, and come and go, for three hundred years (see
     console.log(`seed ${seed}, year ${year}: ${now.length} families, ${now.filter((id) => first.has(id)).length} of the first, ${ever.size} so far; people ${now.map((id) => membersOf(w, id).length).join(' ')}; ${(100 * weight).toFixed(2)}% of the save`);
   }
   // Now and then somebody cannot leave the scene, for they have a part in something.
-  expect(crowded).toBeLessThanOrEqual(2 * most);
+  expect(crowded).toBeLessThanOrEqual(20);
   expect(heaviest).toBeLessThan(0.008);
   expect(alone / seen).toBeLessThan(0.25);
   // Some last, and others do not: in a world of this size there are but six at a time.

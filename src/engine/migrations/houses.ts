@@ -10,7 +10,7 @@ export const HOUSES_FOR_OLD_GAMES = {
   most: 40,
   rise: { votes: 0.2, richest: 100, stars: 3 },
   fall: { years: 10 },
-  members: 10,
+  members: 8,
   rememberedYears: 60,
   ways: { among: 0.33, wills: 0.5, early: 0.25, pacts: 0.6, quarrelY: 0.05 },
   ties: { lean: 0.25, ownMind: 40, allianceYears: 15, feudYears: 15, partnersYears: 10, partnersPart: 0.05, partnersY: 0.1, most: 4, peacePart: 0.01, peaceLeast: 10000000, restMonths: 12 },

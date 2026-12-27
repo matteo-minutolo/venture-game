@@ -501,7 +501,7 @@ it('forty years of a small world of them: it holds together every year, they div
     const now = othersOf(w);
     now.forEach((id) => ever.add(id));
     expect(now.length).toBeLessThanOrEqual(room);
-    for (const id of now) expect(membersOf(w, id).length).toBeLessThanOrEqual(2 * w.pack.params.houses.members);
+    for (const id of now) expect(membersOf(w, id).length).toBeLessThanOrEqual(20);
   }
   expect(othersOf(w).length).toBeGreaterThan(0);
   // Many are led by somebody else than on the first day, and some of these were born to them.

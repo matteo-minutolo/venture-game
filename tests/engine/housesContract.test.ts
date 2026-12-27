@@ -9,6 +9,7 @@ import { beginWedding, endWedding } from '../../src/engine/household';
 import * as houses from '../../src/engine/houses';
 import * as ties from '../../src/engine/houseTies';
 import { checkInvariants } from '../../src/engine/invariants';
+import { kinOf } from '../../src/engine/kin';
 import { GREAT_FROM, GREAT_TO, isFamilyKinId, isHouseKinId, isKinId } from '../../src/engine/kinIds';
 import { possibleFounders } from '../../src/engine/lifecycle';
 import { reasonsToRemember, tidyMemory } from '../../src/engine/memory';
@@ -97,6 +98,13 @@ describe('who is of a great family', () => {
     expect(w.persons[grown]).toBeDefined();
     houses.endHouse(w, ally, 'faded');
     expect([w.houses[ally], reasonsToRemember(w, grown).includes('house')]).toEqual([undefined, false]);
+    // Not while a parent is there, who would lose them.
+    tidyMemory(w);
+    expect([w.persons[grown] === undefined, w.persons[small] === undefined]).toEqual([false, false]);
+    for (const id of [grown, small]) {
+      for (const parent of kinOf(w, id).parents) setExtra(w.persons[parent]!, 'kin', { ...kinOf(w, parent), children: [] });
+      setExtra(w.persons[id]!, 'kin', { ...kinOf(w, id), parents: [] });
+    }
     tidyMemory(w);
     expect([w.persons[grown], w.persons[small]]).toEqual([undefined, undefined]);
     expect(checkInvariants(w)).toEqual([]);

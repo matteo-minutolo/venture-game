@@ -6,7 +6,7 @@ import { bearChild } from '../../src/engine/children';
 import { rawFittizioIt } from '../../src/datapacks/fittizio-it';
 import { loadDataPack } from '../../src/engine/datapack';
 import { fameOf, fameStars, initialFame } from '../../src/engine/fame';
-import { membersOf } from '../../src/engine/houses';
+import { countsMost, membersOf } from '../../src/engine/houses';
 import { createWorld } from '../../src/engine/worldgen';
 import { executeIpo } from '../../src/engine/listed';
 import { stepCompanyMonth } from '../../src/engine/financials';
@@ -14,7 +14,7 @@ import { checkInvariants } from '../../src/engine/invariants';
 import { transfer } from '../../src/engine/ledger';
 import { endCompany } from '../../src/engine/lifecycle';
 import { bringKin } from '../../src/engine/people';
-import { bumpPrestige, creditOf, fameOfName, prestigeStars, startingFame, stepPrestigeYear } from '../../src/engine/prestige';
+import { bumpPrestige, creditOf, fameOfName, nameSoFar, prestigeStars, startingFame, stepPrestigeYear } from '../../src/engine/prestige';
 import { rolesOf } from '../../src/engine/roles';
 import { deserialize, serialize } from '../../src/engine/save';
 import { passOn } from '../../src/engine/succession';
@@ -91,10 +91,14 @@ describe('a name', () => {
     expect(after(1)).toBeCloseTo(adds(1), 9);
     expect(after(3)).toBeCloseTo(adds(3), 9);
     expect(after(mostLed + 3)).toBeCloseTo(adds(mostLed), 9);
-    // Those of which they have more than half together, whoever leads them, count for a part of one; and never twice.
-    expect([after(1, {}, 800, false, 502), after(3, {}, 800, false, 502), after(1, {}, 100, true, 502)]).toEqual([adds(heldPart), adds(3 * heldPart), adds(heldPart)].map((x) => expect.closeTo(x, 9)));
+    // Those that are theirs, whoever leads them, count for a part of one, and never twice: nobody has more of the votes than they have together, and theirs are a fifth at least (R265).
+    const held = expect.closeTo(adds(heldPart), 9);
+    expect([after(1, {}, 800, false, 502), after(1, {}, 800, false, 400), after(1, {}, 100)]).toEqual([held, held, held]);
+    expect(after(3, {}, 800, false, 400)).toBeCloseTo(adds(3 * heldPart), 9);
     expect(after(1, {}, 800, true, 502)).toBeCloseTo(adds(1), 9);
-    for (const none of [after(1, { distressMonths: 2 }), after(1, {}, 100), after(1, {}, 800, false), after(1, {}, 800, false, 500), after(1, { distressMonths: 2 }, 800, false, 502)]) expect(none).toBeCloseTo(0, 9);
+    // Not where somebody else has more; nor in a bad year, whoever leads.
+    for (const none of [after(1, {}, 800, false, 300), after(1, {}, 100, true, 300)]) expect(none).toBeLessThanOrEqual(0);
+    for (const none of [after(1, { distressMonths: 2 }), after(1, { distressMonths: 2 }, 800, false, 400)]) expect(none).toBeCloseTo(0, 9);
     // One that has not grown yet says nothing of them, and holds nothing up.
     expect(after(1, { stage: 'seed' })).toBeCloseTo(-0.2 * scene().w.pack.params.houses.prestige.fadeY, 9);
   }, 60_000);
@@ -104,13 +108,24 @@ describe('a name', () => {
       const { w, ally, heads: [head], children: [[grown]] } = stripped(), c = mkEarning(w, 10 * M, { stage: 'mature', ceoId: mkPerson(w).id, ceoSinceDay: w.day - 800 });
       w.houses[ally]!.prestige = 0.2;
       const holderId = how === 'holding' ? mkHolding(w, { ceoId: head, holders: [[head, 1_000]] }).id : head;
+      // Alone the head has less than somebody else.
       issueShares(w, c.id, holderId, how === 'holding' ? 600 : 300);
-      issueShares(w, c.id, how === 'together' ? grown : mkPerson(w).id, how === 'holding' ? 400 : 300);
-      issueShares(w, c.id, mkPerson(w).id, 100);
+      issueShares(w, c.id, how === 'together' ? grown : mkPerson(w).id, 200);
+      issueShares(w, c.id, mkPerson(w).id, 400);
       stepPrestigeYear(w);
       return w.houses[ally]!.prestige - 0.2;
     };
-    expect([rise('holding') > 0, rise('together') > 0, rise('alone')]).toEqual([true, true, expect.closeTo(0, 9)]);
+    expect([rise('holding') > 0, rise('together') > 0, rise('alone')]).toEqual([true, true, expect.closeTo(-0.2 * scene().w.pack.params.houses.prestige.fadeY, 9)]);
+  }, 60_000);
+
+  it('means by their company what everything else about the families does: one measure, at the fifth and just below it', () => {
+    for (const [part, isTheirs] of [[200, true], [199, false]] as const) {
+      const { w, ally, heads: [head] } = stripped(), c = mkEarning(w, 10 * M, { stage: 'mature', ceoId: mkPerson(w).id, ceoSinceDay: w.day - 800 });
+      issueShares(w, c.id, head, part);
+      for (let one = 0; one < 5; one++) issueShares(w, c.id, mkPerson(w).id, Math.floor((1_000 - part) / 5));
+      const members = membersOf(w, ally);
+      expect([countsMost(w, c, members), creditOf(w, members) > 0]).toEqual([isTheirs, isTheirs]);
+    }
   }, 60_000);
 
   it('goes as far as they do: who builds well comes from one star to three in twenty-five to thirty years, and hardly to five in a life; and with one company alone never to four', () => {
@@ -138,6 +153,14 @@ describe('a name', () => {
     expect(1 + 4 * one.w.houses[one.ally]!.prestige).toBeLessThan(3.5);
   }, 60_000);
 
+  it('counts the years a family has had its companies for: the more, the more it is worth on the day it comes to be a great one', () => {
+    const { w, ally, heads: [head] } = stripped(), c = mkEarning(w, 10 * M, { stage: 'mature', ceoId: head, ceoSinceDay: w.day - 800 });
+    issueShares(w, c.id, head, 1_000);
+    const { ledY, half } = w.pack.params.houses.prestige, at = (years: number) => nameSoFar(w, ally, addMonths(w.day, -12 * years));
+    expect(at(1) - at(0)).toBeCloseTo(ledY * (1 - at(0) * (1 + half)), 9);
+    expect([at(30) > at(10), at(10) > at(1)]).toEqual([true, true]);
+  }, 60_000);
+
   it('of a family of the world begins with what it has done: by what who leads it is known for, what they have founded, and the years with the companies they have', () => {
     const names = [1, 2, 3].flatMap((seed) => {
       const w = createWorld(loadDataPack(rawFittizioIt), { seed, scale: 1 }), all = Object.keys(w.houses).map(Number);
@@ -147,7 +170,7 @@ describe('a name', () => {
       return all.map((id) => ({ prestige: w.houses[id]!.prestige, credit: creditOf(w, membersOf(w, id)), fame: fameOf(w, w.houses[id]!.headId) }));
     });
     const mean = (all: typeof names) => all.reduce((sum, { prestige }) => sum + prestige, 0) / all.length;
-    expect(mean(names.filter(({ credit }) => credit >= 1))).toBeGreaterThan(mean(names.filter(({ credit }) => credit === 0)) + 0.1);
+    expect(mean(names.filter(({ credit }) => credit >= 1))).toBeGreaterThan(mean(names.filter(({ credit }) => credit < 1)) + 0.1);
     expect(mean(names.filter(({ fame }) => fame > 0.5))).toBeGreaterThan(mean(names.filter(({ fame }) => fame < 0.4)) + 0.1);
   }, 180_000);
 

@@ -7,6 +7,7 @@
 import { averageAbility } from './abilities';
 import { growthPush, productPush, withTeam } from './atWork';
 import { nextQuarterStart, quarterStart } from './calendar';
+import { holdingsDecidedBy, voiceOf, waysOf } from './blocs';
 import { boundUntil, isNoted } from './careers';
 import { sectorPush } from './cycles';
 import { sectorById } from './datapack';
@@ -14,6 +15,7 @@ import { fameOf, fameStars } from './fame';
 import { growthPartsFrom } from './financials';
 import { monthsOfCash } from './founding';
 import { isInvestedIn, isToldOf, knowsItem, pendingMotions } from './governance';
+import { isHolding } from './holdings';
 import { abilityStars, accessOf, nameCounts, stars, starsAbove } from './knowledge';
 import type { StarRange } from './knowledge';
 import { DAYS_PER_MONTH, roomPush } from './longRun';
@@ -163,7 +165,8 @@ function opinionOf(w: World, obs: Id, c: Company): InsidePicture['opinion'] {
 
 /** Null without a post there. */
 export function insidePicture(w: World, observerId: Id, c: Company): InsidePicture | null {
-  if (accessOf(w, observerId, c) !== 'insider') return null;
+  // Of a holding there is no work to be seen from within: what it has is on the page of the group.
+  if (accessOf(w, observerId, c) !== 'insider' || isHolding(c)) return null;
   const seen = seenBy(w, observerId, c);
   return {
     quality: stars(w, observerId, c, 'quality'),
@@ -282,6 +285,9 @@ function blockFor(w: World, c: Company, ties: Ties): TradingBlock | null {
   return { why: 'jobOffer', left: isBound, day: isBound ? Math.max(offerUntil, boundUntil(w, left)) : offerUntil, dayIs: 'latest' };
 }
 
+/** Whose knowledge a trade of that holder is made with: for a holding who decides for it, or who leads it if its holders disagree. */
+const whoTrades = (w: World, holderId: Id): Id => voiceOf(w, holderId) ?? w.companies[holderId]!.ceoId;
+
 /**
  * Whether the person may trade its shares today; if not, why, and what can be said for sure of
  * the day on which they may. Who has a post in a listed company may only in the first days of a
@@ -292,8 +298,11 @@ function blockFor(w: World, c: Company, ties: Ties): TradingBlock | null {
  * Whoever leaves knows today what they knew yesterday: the same rules bind them, for what they
  * knew then and not for what has come since, until the votes of the next meeting are over. So
  * they are never bound for longer than if they had stayed.
+ *
+ * A holding is bound as who decides for it (`voiceOf`), by however many levels: what somebody may not do themself they may not do through one.
  */
-export function mayTrade(w: World, personId: Id, c: Company): { ok: true } | ({ ok: false } & TradingBlock) {
+export function mayTrade(w: World, traderId: Id, c: Company): { ok: true } | ({ ok: false } & TradingBlock) {
+  const personId = whoTrades(w, traderId);
   const block = blockFor(w, c, {
     hasPost: holdsPost(w, personId, c.id), left: lastLeft(w, personId, c), items: knowsOfItems(w, personId, c),
     card: openCardOf(w, personId, c) !== null, settled: knowsOfSettled(w, personId, c),
@@ -347,11 +356,17 @@ export function limitsOfPost(c: Company): 'window' | 'atRisk' | null {
  * The most the person may put in the round for a post they have or have just left there: while it
  * keeps them from trading, the part that keeps their stake as it is, at the price everybody pays. The
  * same for whoever, leading the company, asked for a price below what they think a share is worth, and
- * for a company in which they hold shares, directly or through others. Null if nothing limits them. `personId`: or that company.
+ * for a company in which they hold shares, directly or through others. Null if nothing limits them. `holderId`: or that company.
+ *
+ * That part is one for somebody and all the holdings they decide for: what one of them has put in already the others may not.
  */
-export function mostToSubscribe(w: World, round: Round, personId: Id): Cents | null {
+export function mostToSubscribe(w: World, round: Round, holderId: Id): Cents | null {
   const { askedBelow } = round;
-  const isTheirPrice = askedBelow !== undefined && (askedBelow === personId || isInvestedIn(w, askedBelow, personId));
-  const isFree = !isTheirPrice && mayTrade(w, personId, companyOf(w, round.companyId)).ok;
-  return isFree ? null : proRataOf(w, round, personId);
+  const personId = whoTrades(w, holderId);
+  const isTheirPrice = askedBelow !== undefined && (askedBelow === personId || isInvestedIn(w, askedBelow, holderId));
+  const c = companyOf(w, round.companyId);
+  if (!isTheirPrice && mayTrade(w, personId, c).ok) return null;
+  const ways = waysOf(w, c, personId).map((way) => way.holderId);
+  const elsewhere = [personId, ...holdingsDecidedBy(w, personId)].reduce((sum, id) => (id === holderId ? sum : sum + (round.commitments[id] ?? 0)), 0);
+  return Math.max(0, ways.reduce((sum, id) => sum + proRataOf(w, round, id), 0) - elsewhere);
 }

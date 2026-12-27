@@ -60,6 +60,13 @@ export function fmtMoney(c: Cents): string {
   return `${sign(c)}${EUR}${digits(c / EURO, decimals)}`;
 }
 
+/** An amount in as few letters as say it, without the currency, where the head of the column has it: 4,3 mln. */
+export function fmtShortMoney(c: Cents): string {
+  const unit = unitOf(c) ?? ONE, size = Math.abs(c) / unit.size;
+  const text = digits(size, unit === THOUSAND || unit === ONE || size >= 99.95 ? 0 : 1);
+  return `${sign(c)}${text}${unit === ONE ? '' : `${NBSP}${unit.name}`}`;
+}
+
 /** To the cent, whatever the size: for amounts the player is about to agree to. */
 export function fmtExactMoney(c: Cents): string {
   return `${sign(c)}${EUR}${digits(c / EURO, c % EURO === 0 ? 0 : 2)}`;
@@ -180,6 +187,10 @@ export function fmtPct(x: number): string {
 
 /** A number of stars, by halves: «3», «2,5». */
 export const fmtStars = (stars: number): string => String(stars).replace('.', ',');
+
+/** A percentage already written, with its article: «il 26%», «l’1,2%», «l’80%», «lo 0,5%», «meno dello 0,1%». */
+export const withArticle = (text: string): string =>
+  (text.startsWith('<') ? `meno dello ${text.slice(1)}` : text.startsWith('0') ? `lo ${text}` : `${/^(1[,%]|8|11[,%])/.test(text) ? 'l’' : 'il '}${text}`);
 
 /** A percentage with its article: «l’1%», «il 10%», «l’80%», «lo 0,25%». */
 export function fmtPctWithArticle(x: number): string {

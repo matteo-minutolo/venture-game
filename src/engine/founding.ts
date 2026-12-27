@@ -7,17 +7,21 @@ import { likingSeen } from './bonds';
 import { abilityOf, averageAbility } from './abilities';
 import { syncBoard } from './board';
 import { addMonths, monthsBetween, ymd } from './calendar';
-import { issueShares, multiplyShares } from './captable';
+import { companiesOf, issueShares, multiplyShares } from './captable';
 import type { FounderParams, Sector } from './datapack';
 import { monthlyBurn, monthlyCosts, runwayMonths, wantedStaff } from './financials';
 import { dearestPaid, foundedOf, keepPowers } from './founded';
+import { holdingCostsM, isHolding } from './holdings';
 import { pendingMotions } from './governance';
-import { nameKey, shownNames } from './identities';
+import { isNameTaken } from './identities';
 import { askersOf, isByIdea, putIn } from './ideaWorth';
 import type { Asker } from './ideaWorth';
 import { matchingInvestors } from './investors';
 import type { JobPreview } from './jobs';
+import { decidedBy, voiceOf } from './blocs';
 import { abilityStars, estimate, eyesOn, middle, nameTarget, usualEstimate } from './knowledge';
+import { onMoneyIn, onPurchase } from './books';
+import { dearestEven } from './fairPrice';
 import { balance, transfer } from './ledger';
 import { bornCompany, endCompany } from './lifecycle';
 import { isLogoShape } from './logoShape';
@@ -26,7 +30,7 @@ import type { MoneyMonths } from './moneyAhead';
 import { addNews } from './news';
 import { EXEC_AREAS } from './pay';
 import { cancelPendingOn } from './pending';
-import { giveAway, onPlayerPurchase } from './playerBooks';
+import { giveAway } from './playerBooks';
 import { proposalBlock } from './proposals';
 import { noteRescue } from './remembered';
 import { hash01 } from './rng';
@@ -72,9 +76,7 @@ export function nameProblem(w: World, name: string): 'invalidName' | 'nameTaken'
   if (length < NAME_SHORTEST || length > NAME_LONGEST || !/[\p{L}\p{N}]/u.test(shown)) return 'invalidName';
   // What nobody sees would make two names out of one, or write a name backwards; accents without end would cover the lines around it.
   if (/\p{C}|\p{Default_Ignorable_Code_Point}|\p{M}{3}/u.test(shown)) return 'invalidName';
-  const key = nameKey(shown);
-  const taken = [...shownNames(w), ...(w.identities?.taken.companies ?? [])];
-  return taken.some((other) => nameKey(other) === key) ? 'nameTaken' : null;
+  return isNameTaken(w, shown) ? 'nameTaken' : null;
 }
 
 /**
@@ -182,6 +184,7 @@ export function monthsOfMoney(w: World, sectorId: string, capital: Cents, payM: 
 /** What the company loses a month, by what its page tells the observer of its accounts; before its first month, what one like it spends in that. */
 export function burnSeen(w: World, obs: Id, c: Company): Cents {
   const { low, high } = estimate(w, eyesOn(w, obs, c), c, 'profitY');
+  if (isHolding(c) && low === 0 && high === 0) return holdingCostsM(w, companiesOf(w, c.id).length);
   if (low === 0 && high === 0 && c.revenueM === 0) return ideaCostsM(w, c.sectorId, foundedOf(w, c.id)?.lean) + c.ceoPayM;
   // Who sees its accounts sees the last months too.
   if (low === high && c.history.length > 0) return Math.round(monthlyBurn(c));
@@ -315,6 +318,7 @@ export function closingOf(w: World, playerId: Id, c: Company): 'now' | 'vote' | 
 
 /** Whether the player may change the logo of the company: they founded it, and lead it or hold more than half. */
 export function mayChangeLogo(w: World, playerId: Id, c: Company): boolean {
+  if (isHolding(c)) return voiceOf(w, c.id) === playerId;
   return foundedOf(w, c.id) !== null && (c.ceoId === playerId || 2 * (c.shares[playerId] ?? 0) > c.sharesOutstanding);
 }
 
@@ -370,7 +374,7 @@ function found(w: World, playerId: Id, cmd: Founding): CommandResult {
   transfer(w, playerId, WORLD, spent, 'costs');
   transfer(w, playerId, c.id, net, 'investment');
   // What founding costs is lost, and is no part of what the shares were paid.
-  onPlayerPurchase(w, playerId, c.id, net);
+  onPurchase(w, playerId, c.id, net, rules.shares);
   issueShares(w, c.id, playerId, rules.shares);
   c.nameFactor = nameTarget(w, c);
   const [pool, sharesDue] = [poolPermille, lead?.sharesPermille ?? 0].map((part) => Math.floor((part * rules.shares) / 1000)) as [number, number];
@@ -395,9 +399,10 @@ function close(w: World, playerId: Id, c: Company): CommandResult {
 function changeLogo(w: World, playerId: Id, c: Company, logo: SavedShape | null): CommandResult {
   if (!mayChangeLogo(w, playerId, c)) return refuse('notAllowed');
   if (logo !== null && !isLogoShape(logo)) return refuse('invalidLogo');
-  const founded = foundedOf(w, c.id)!;
-  if (logo === null) delete founded.logo;
-  else founded.logo = structuredClone(logo);
+  // A holding keeps its own: it is of no founder (R127).
+  const owner = c.holding ?? foundedOf(w, c.id)!;
+  if (logo === null) delete owner.logo;
+  else owner.logo = structuredClone(logo);
   return { ok: true };
 }
 
@@ -409,6 +414,17 @@ export interface AddMoneyTerms {
 }
 
 /**
+ * The same for a holding, whoever founded it: at any time, for who has more than half of it, by themself or through others (R209). A share costs the most that is still a fair
+ * price between them (R211), and never less than in a round that is open: nobody has their part made smaller cheaply.
+ */
+function holdingMoneyTerms(w: World, playerId: Id, c: Company): AddMoneyTerms {
+  const held = decidedBy(w, c, playerId);
+  const pricePerShare = Math.max(dearestEven(w, c), openRoundPrice(w, c.id) ?? 0);
+  const isVoting = held < c.sharesOutstanding && pendingMotions(w, c.id).some(({ body }) => body === 'assembly');
+  return { pricePerShare, block: 2 * held <= c.sharesOutstanding ? 'notMajority' : isVoting ? 'voteOpen' : null };
+}
+
+/**
  * On what terms the player may put more money in a company they founded, in exchange for new shares, at once and whatever investors
  * think of it; null if they did not found it. A share costs the most that the company is worth as far as they can tell, which gives
  * nothing away and is never below what it is; and never less than its part of the till they see, than what was paid on average for each,
@@ -416,6 +432,7 @@ export interface AddMoneyTerms {
  * smaller cheaply.
  */
 export function addMoneyTerms(w: World, playerId: Id, c: Company): AddMoneyTerms | null {
+  if (isHolding(c)) return holdingMoneyTerms(w, playerId, c);
   const founded = foundedOf(w, c.id);
   if (founded === null) return null;
   const held = c.shares[playerId] ?? 0;
@@ -434,7 +451,8 @@ export function addMoneyTerms(w: World, playerId: Id, c: Company): AddMoneyTerms
   return { pricePerShare, block };
 }
 
-function addMoney(w: World, playerId: Id, c: Company, amount: Cents): CommandResult {
+/** Puts more money of the player's in the company, for new shares at `addMoneyTerms`; or says why not. */
+export function addMoney(w: World, playerId: Id, c: Company, amount: Cents): CommandResult {
   if (!Number.isSafeInteger(amount) || amount <= 0) return refuse('invalidAmount');
   const terms = addMoneyTerms(w, playerId, c);
   if (terms === null) return refuse('notAllowed');
@@ -445,11 +463,12 @@ function addMoney(w: World, playerId: Id, c: Company, amount: Cents): CommandRes
   if (shares === 0) return refuse('belowMinTicket');
   const paid = shares * pricePerShare;
   transfer(w, playerId, c.id, paid, 'investment');
-  onPlayerPurchase(w, playerId, c.id, paid);
+  onPurchase(w, playerId, c.id, paid, shares);
+  onMoneyIn(w, c.id, paid);
   putIn(w, c.id, playerId, paid);
   noteRescue(w, c, paid);
   issueShares(w, c.id, playerId, shares);
-  withdrawNeedless(w, c);
+  if (!isHolding(c)) withdrawNeedless(w, c);
   syncBoard(w, c);
   addNews(w, { kind: 'playerTrade', companyId: c.id, personId: null, data: { side: 'buy', shares, pricePerShare } }, true);
   return { ok: true };

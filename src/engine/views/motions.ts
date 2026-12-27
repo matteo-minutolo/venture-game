@@ -3,6 +3,7 @@ import { seenTilt } from '../bonds';
 import { isoFromDay, nextQuarterStart } from '../calendar';
 import { companiesOf, stake } from '../captable';
 import { deferralOf } from '../chair';
+import { dealDay, WAIT_DAYS } from '../dealDay';
 import {
   isInTrouble, sideOf, votersOf, asksPlayer, awaitsPlayer, companiesWithAVote, countVotes, decisiveVote, isAskedByMost, isBoardVoting, knowsItem, namesFormerCeo,
   outcomeWithout, pendingMotions, THRESHOLDS, weightOf,
@@ -13,13 +14,16 @@ import { accessOf, estimate, isInside, stars } from '../knowledge';
 import { dividendDue, dividendPerShare } from '../lifecycle';
 import { personName } from '../people';
 import { askedOf, dividendShortfall, PROPOSABLE_KINDS, proposalBlock } from '../proposals';
+import { barOfChange, barOfClosing } from '../reshape';
 import { pausesForOffers, rolesOf, seatOf } from '../roles';
 import { defOf, riskWord, shownOrder, subjectOf, sureCostOf } from '../setbacks';
 import { personRef } from '../teamViews';
-import { COURSES, PUBLIC } from '../types';
-import type { Company, Id, Motion, ProposableKind, World } from '../types';
+import { barOfDeal } from '../through';
+import { COURSES, PUBLIC, RESHAPES } from '../types';
+import type { Company, Day, Id, Motion, ProposableKind, RelatedDeal, Reshape, World } from '../types';
 import type { AgendaView, AskedView, ChallengeView, CompanyView, DecisionsView, MotionView, ProposalOption, SetbackView } from '../viewTypes';
 import { acquirerOf, holderOf, roundViewsAwaiting, setbacksAwaiting, stateOf } from './common';
+import { buyoutViews } from './group';
 import { lifeCardViews } from './life';
 import { leanViews } from './news';
 import { closingAsks } from './founding';
@@ -56,6 +60,10 @@ function premiumOf(w: World, obs: Id, c: Company, pricePerShare: number): Record
   const offer = pricePerShare * c.sharesOutstanding;
   return { premiumLow: roughly(offer / high - 1), premiumHigh: roughly(offer / low - 1) };
 }
+
+/** The names of who a deal within a group is between, each beside their id. */
+const namesOf = (w: World, ids: Record<string, Id>): Record<string, number | string> =>
+  Object.fromEntries(Object.entries(ids).flatMap(([key, id]) => (id === 0 ? [] : [[key, id], [key.replace(/Id$/, 'Name'), holderOf(w, id).name]])));
 
 /** What the motion offers to whoever has `myShares`: exact terms, and the same after it closed. */
 function termsOf(w: World, m: Motion, myShares: number): MotionView['summary'] {
@@ -100,6 +108,14 @@ function termsOf(w: World, m: Motion, myShares: number): MotionView['summary'] {
       const personId = m.payload.personId!;
       const name = personName(w, personId);
       return name === null ? {} : { personId, personName: name };
+    }
+    case 'related': {
+      const { companyId, fromId, toId, shares, pricePerShare } = m.payload as RelatedDeal;
+      return { ...namesOf(w, { targetId: companyId, fromId, toId }), shares, pricePerShare };
+    }
+    case 'reshape': {
+      const { what, companyId, otherId, shares, newShares } = m.payload as Reshape;
+      return { reshape: RESHAPES[what] ?? 'dissolve', ...namesOf(w, { targetId: companyId, toId: otherId }), shares, newShares };
     }
     case 'acquire': {
       const target = acquirerOf(w, m.payload.targetId);
@@ -221,6 +237,18 @@ function isHeldForBoardVote(w: World, m: Motion): boolean {
     && company !== undefined && company.pendingMotionIds.includes(m.id) && isBoardVoting(w, company);
 }
 
+/** From when a deal of a holding may be carried out, or the holding be closed, for a vote that is open or has passed and waits. */
+function dealDayView(w: World, m: Motion, counted: boolean): Pick<MotionView, 'dealDay'> {
+  const isWaiting = m.status === 'passed' && !m.reported && m.waitsSince !== undefined;
+  if (!counted || !(m.status === 'open' || isWaiting) || w.companies[m.companyId]?.holding === undefined) return {};
+  const bar = m.kind === 'reshape' ? barOfChange(w, m.payload as unknown as Reshape) : m.kind === 'related' ? barOfDeal(w, m.payload as unknown as RelatedDeal)
+    : m.kind === 'liquidation' ? barOfClosing(w, m) : null;
+  const known = dealDay(w, bar, isWaiting ? w.day : m.deadlineDay);
+  if (known === null) return {};
+  const iso = (day: Day | null) => (day === null ? null : isoFromDay(day));
+  return { dealDay: { fromIso: iso(known.day), fromIs: known.dayIs, lastIso: iso(known.lastDay), untilIso: isWaiting ? isoFromDay(m.waitsSince! + WAIT_DAYS) : null } };
+}
+
 /** How inclined somebody has to be, as far as the player can tell, to be worth telling before they vote; and how many are told. */
 const LIKELY = 0.1, MOST_TOLD = 5;
 
@@ -312,6 +340,7 @@ export function motionView(w: World, obs: Id, m: Motion): MotionView {
         }))
       : null,
     // That it is held says that the board is voting: for who sits there.
+    ...dealDayView(w, m, counted),
     heldForBoardVote: seats.some(({ personId }) => personId === obs) && isHeldForBoardVote(w, m),
     // The Chair's alone: nobody else is told whether it could be put off.
     deferral: isOpen && isBoard && company?.board?.chairId === obs ? deferralOf(w, m, obs) : null,
@@ -433,7 +462,9 @@ export function decisionsView(w: World, obs: Id): DecisionsView {
   const settings = { ...w.settings, pauseOnOffers: pausesForOffers(w), pauseOnLife: w.settings.pauseOnLife ?? true };
   if (stateOf(w, obs) === null) return { open: [], board: [], asked: [], agenda: [], recent: [], rounds: [], setbacks: [], challenges: [], life: [], ...settings };
   const mine = openMotionsOf(w, obs);
-  const open = mine.filter((m) => m.body === 'assembly')
+  // What they have put to the others of a holding of theirs, on which they do not vote: they wait for the answer.
+  const asked = w.holdingIds.flatMap((id) => pendingMotions(w, id)).filter((m) => m.status === 'open' && m.proposerId === obs && weightOf(w, m, obs) === 0);
+  const open = [...mine.filter((m) => m.body === 'assembly'), ...asked]
     .sort((a, b) => a.deadlineDay - b.deadlineDay || a.id - b.id);
   const board = mine.filter((m) => m.body === 'board')
     .sort(asCarriedOut);
@@ -448,11 +479,11 @@ export function decisionsView(w: World, obs: Id): DecisionsView {
       m.result !== undefined && w.day - m.result.day <= RECENT_DAYS
       && (m.result.playerShares > 0 || m.votes[obs] !== undefined || holdsStill(m)))
     .sort((a, b) => b.result!.day - a.result!.day || b.id - a.id);
-  const view = (m: Motion) => motionView(w, obs, m);
+  const view = (m: Motion) => motionView(w, obs, m), buyouts = buyoutViews(w, obs);
   return {
     open: open.map(view), board: board.map(view), asked: askedViews(w, obs, companiesOf(w, obs)),
     agenda: agendaViews(w, obs, [...new Set(rolesOf(w, obs).map(({ companyId }) => companyId))]),
     recent: recent.map(view), rounds: roundViewsAwaiting(w, obs),
-    setbacks: setbackViews(w, obs), challenges: challengeViews(w, obs), life: lifeCardViews(w, obs), ...settings,
+    setbacks: setbackViews(w, obs), challenges: challengeViews(w, obs), ...(buyouts.length > 0 && { buyouts }), life: lifeCardViews(w, obs), ...settings,
   };
 }

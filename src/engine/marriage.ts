@@ -16,7 +16,8 @@ import { freeFirstName, isReal } from './identities';
 import { incomeM } from './jobs';
 import { isCloseKin, kinOf, relationOf, spouseOf } from './kin';
 import { MEETING_DRAW, isKinId } from './kinIds';
-import { estimate, middle } from './knowledge';
+import { isHolding } from './holdings';
+import { estimate, middle, throughEstimate } from './knowledge';
 import { balance, transfer } from './ledger';
 import { bornLook, lookOf } from './looks';
 import { ADULT_AGE, bringKin } from './people';
@@ -246,8 +247,11 @@ function marry(w: World, me: Id, cost: Cents): CommandResult {
 
 // ---- What each has, and how it is divided
 
-/** What one share of the company goes for, for all the player can tell; not rounded. */
-const shareValue = (w: World, c: Company): number => Math.max(0, middle(estimate(w, w.playerId!, c, 'valuation'))) / c.sharesOutstanding;
+/**
+ * What one share of the company goes for, for all the player can tell; not rounded. Of a holding always what is under it: by its discount, giving away the few shares that
+ * leave less than two thirds would make what they have grown by disappear.
+ */
+const shareValue = (w: World, c: Company): number => Math.max(0, middle(isHolding(c) ? throughEstimate(w, w.playerId!, c) : estimate(w, w.playerId!, c, 'valuation'))) / c.sharesOutstanding;
 
 /**
  * What the player is worth for all they can tell: their cash; all that has left it and may come back, promised to offers and rounds or lent; and their shares, those
@@ -255,7 +259,7 @@ const shareValue = (w: World, c: Company): number => Math.max(0, middle(estimate
  */
 function ownWorth(w: World, me: Id): Cents {
   const lent = Object.values(w.player!.lifeLoans).reduce((sum, loan) => sum + loan.sum, 0);
-  return balance(w, me) + playerEscrow(w) + lent + companiesOf(w, me).reduce((sum, companyId) => {
+  return balance(w, me) + playerEscrow(w, { isWhole: true }) + lent + companiesOf(w, me).reduce((sum, companyId) => {
     const c = w.companies[companyId]!;
     return sum + Math.round(whollyTheirs(w, c) * shareValue(w, c));
   }, 0);
@@ -263,7 +267,8 @@ function ownWorth(w: World, me: Id): Cents {
 
 /** The money of the player that waits elsewhere and can be taken back today, one thing at a time: what is offered for shares, then what is promised to rounds. */
 function promises(w: World, me: Id): { amount: Cents; takeBack: () => void }[] {
-  const offers = Object.values(w.player!.offers).map((offer) => ({ amount: offer.shares * offer.pricePerShare, takeBack: () => cancelOffer(w, offer, 'separation') }));
+  // What a holding of theirs has offered is its own, and goes back to it.
+  const offers = Object.values(w.player!.offers).filter(({ via }) => via === undefined).map((offer) => ({ amount: offer.shares * offer.pricePerShare, takeBack: () => cancelOffer(w, offer, 'separation') }));
   const rounds = w.roundIds.flatMap((id) => {
     const { status, commitments } = w.rounds[id]!;
     const amount = commitments[me];

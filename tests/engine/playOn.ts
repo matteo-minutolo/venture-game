@@ -4,6 +4,7 @@
  * given, so that it can run with one that was published before.
  */
 import { createHash } from 'node:crypto';
+import { isHoldingId } from '../../src/engine/holdingIds';
 import type { Command, CommandResult, World } from '../../src/engine/types';
 
 export interface AnyEngine {
@@ -20,6 +21,7 @@ const ADDED: Record<number, { world: string[]; player: string[] }> = {
   11: { world: ['bonds'], player: ['knownTraits'] },
   12: { world: [], player: ['lifeCards', 'lifeSince', 'lifeLast', 'favours', 'lifeLoans', 'lifeBusy'] },
   13: { world: ['dynasty'], player: ['courtship', 'wantsChild', 'parted', 'strain', 'moments'] },
+  14: { world: ['holdingIds', 'nextHoldingId', 'holdingCash'], player: [] },
 };
 
 /**
@@ -41,6 +43,9 @@ function fingerprintOf(version: number, w: World): string {
   const added = Object.entries(ADDED).filter(([since]) => Number(since) > version).map(([, fields]) => fields);
   const without = (record: object, fields: string[]) => Object.fromEntries(Object.entries(record).filter(([key]) => !fields.includes(key)));
   const player = w.player === null ? null : without(w.player, added.flatMap((fields) => fields.player));
+  // Where the cash of who has come into the world for a family is kept is nothing of the game: here with that of the others, as when these were taken.
+  const all = Object.entries({ ...w.cash, ...w.holdingCash }), ofHoldings = ([id]: [string, number]) => isHoldingId(Number(id));
+  w = { ...w, cash: Object.fromEntries(all.filter((one) => !ofHoldings(one))), holdingCash: Object.fromEntries(all.filter(ofHoldings)) };
   return createHash('sha256').update(JSON.stringify({ ...without(w, added.flatMap((fields) => fields.world)), pack: null, version: 0, player }, version < 11 ? withoutLives : undefined)).digest('hex');
 }
 export const fingerprintOf8 = (w: World): string => fingerprintOf(8, w);
@@ -50,6 +55,7 @@ export const fingerprintOf10 = (w: World): string => fingerprintOf(10, w);
 
 export const fingerprintOf11 = (w: World): string => fingerprintOf(11, w);
 export const fingerprintOf12 = (w: World): string => fingerprintOf(12, w);
+export const fingerprintOf13 = (w: World): string => fingerprintOf(13, w);
 
 /** What the player does on the nth day; the answers are part of what is compared. */
 function movesOf(w: World, n: number): Command[] {
@@ -103,6 +109,16 @@ export function characterMovesOf(w: World, n: number): Command[] {
   if (n === 150) moves.push({ c: 'leaveCourse' });
   const [course] = w.pack.params.study.courses;
   if (n === 200) moves.push({ c: 'startCourse', courseId: course!.id, ability: 'product', sectorId: null, cost: course!.cost, part: 1, raises: false });
+  return moves;
+}
+
+/** What a player with a family does on the nth day, besides all that: time for who they are married to, a name for who is born, and a while later no more children. */
+export function familyMovesOf(w: World, n: number): Command[] {
+  const moves = characterMovesOf(w, n);
+  const { gestures } = w.pack.params.marriage;
+  if (n % 30 === 10) for (const gesture of ['evening', 'relatives'] as const) moves.push({ c: 'court', gesture, cost: gestures[gesture].cost[w.player!.lifestyle] });
+  if (n % 50 === 25) for (const personId of w.persons[w.playerId!]!.kin?.children ?? []) moves.push({ c: 'nameChild', personId, firstName: 'Ada' });
+  if (n === 450) moves.push({ c: 'tryForChild', on: false });
   return moves;
 }
 

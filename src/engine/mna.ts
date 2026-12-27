@@ -3,22 +3,26 @@
  * private-equity fund. Where the acquirer is a company with a board, the board
  * decides first to make the offer; the shareholders of the target then vote on it.
  */
+import { voiceOf } from './blocs';
 import { knowsOfBidFor, noteInsider, syncBoard } from './board';
+import { onProceeds, onPurchase } from './books';
 import { companiesOf, holdersOf, transferShares } from './captable';
 import { onCompanyEvent } from './fame';
 import { hasInterestIn, isDecidingExit, openMotion, pendingMotions, voidMotionsOf } from './governance';
 import { isByIdea, valueOf, valuePerShare } from './ideaWorth';
-import { aiEstimateValue, distributeExit } from './investors';
+import { aiEstimateValue, distributeExit, matchingInvestors } from './investors';
 import { balance, transfer } from './ledger';
 import { dividendReserve, endCompany } from './lifecycle';
 import { attach } from './marks';
 import type { TraitMark } from './marks';
 import { addNews, concernsPlayer } from './news';
 import { cancelPendingOn } from './pending';
-import { onPlayerProceeds } from './playerBooks';
 import { lastPurchase, tellPurchase } from './purchases';
 import { noteGain } from './remembered';
-import { chance, rand } from './rng';
+import { GROUP_DRAW } from './kinIds';
+import { chance, hash01, rand } from './rng';
+import { mostToPayOut } from './holdingMoney';
+import { holdingsById, isHolding, mayOwn, throughValue } from './holdings';
 import { isRaising, voidRoundsOf } from './rounds';
 import { recordStory } from './story';
 import { hasDirectors } from './roles';
@@ -43,10 +47,10 @@ export function canAfford(w: World, target: Company, acquirerId: Id, pricePerSha
   return balance(w, acquirerId) >= w.pack.params.model.mna.cashCoverage * cost;
 }
 
-/** False for the company itself and for one it has shares in. */
+/** False for the company itself, for one it has shares in, and wherever else a company may not have shares of that one (`mayOwn`): asked before anything is paid. */
 function canBeAcquiredBy(w: World, target: Company, acquirerId: Id): boolean {
   const heldInAcquirer = w.companies[acquirerId]?.shares[target.id] ?? 0;
-  return acquirerId !== target.id && heldInAcquirer === 0;
+  return acquirerId !== target.id && heldInAcquirer === 0 && mayOwn(w, acquirerId, target.id) === null;
 }
 
 /** How deep the crisis of its sector is, 0..1: the strong buy the weak, and for less. */
@@ -70,16 +74,41 @@ interface Buyer {
   value: number | null;
 }
 
-/** Finds those of a sector, by ascending id. */
-type Buyers = (sectorId: string) => Buyer[];
+/** Finds those of a sector, by ascending id; and the holdings of the world with a company that works in it. */
+interface Buyers {
+  (sectorId: string): Buyer[];
+  groups: (sectorId: string) => Buyer[];
+}
+
+/** The holdings that buy by themselves, as the companies of the world do: those of the groups that it has made, and never one that is the player's to decide on. */
+function groupsWithCash(w: World): Company[] {
+  if (w.holdingIds.length === 0 || w.pack.params.holding.reach !== 'world') return [];
+  return holdingsById(w).filter((c) => {
+    const voice = voiceOf(w, c.id);
+    return voice !== null && voice !== w.playerId && c.holding.blockedSince === null && mostToPayOut(w, c) > 0;
+  });
+}
 
 /**
  * Looks for them when first asked about a sector. Good as long as no company
  * changes, ends, or gains or loses cash.
  */
 function buyersBySector(w: World): Buyers {
-  const found = new Map<string, Buyer[]>();
-  return (sectorId) => {
+  const found = new Map<string, Buyer[]>(), ofGroups = new Map<string, Buyer[]>();
+  let withCash: Company[] | undefined;
+  const groups = (sectorId: string) => {
+    withCash ??= groupsWithCash(w);
+    let buyers = ofGroups.get(sectorId);
+    if (buyers === undefined) {
+      const sector = w.pack.sectors.findIndex(({ id }) => id === sectorId), { elsewhere } = w.pack.params.holding.groups;
+      // Now and then one looks where it has nothing.
+      buyers = withCash.filter(({ id }) => companiesOf(w, id).some((one) => w.companies[one]!.sectorId === sectorId) || hash01(w.seed, GROUP_DRAW, FOR_ELSEWHERE, w.day, id, sector) < elsewhere)
+        .map((company) => ({ company, value: null }));
+      ofGroups.set(sectorId, buyers);
+    }
+    return buyers;
+  };
+  const companies = (sectorId: string) => {
     let buyers = found.get(sectorId);
     if (buyers === undefined) {
       buyers = companiesById(w)
@@ -89,6 +118,7 @@ function buyersBySector(w: World): Buyers {
     }
     return buyers;
   };
+  return Object.assign(companies, { groups });
 }
 
 /** Who could buy the target at this price, by ascending id. */
@@ -118,7 +148,14 @@ function eligibleAcquirers(w: World, buyers: Buyers, target: Company, pricePerSh
       affordable(f.id)
     );
   });
-  return [...companies, ...funds].map(({ id }) => id).sort((a, b) => a - b);
+  // As a fund that buys whole, but mostly in the sectors where it is already, one that sells already, and with what it can spare; what it buys lives on under it.
+  const groups = target.stage === 'seed' ? [] : buyers.groups(target.sectorId).filter((buyer) => {
+    const { company } = buyer, cost = sharesToBuy(target, company.id) * pricePerShare;
+    if (!canBeAcquiredBy(w, target, company.id) || !affordable(company.id) || cost > mostToPayOut(w, company)) return false;
+    buyer.value ??= throughValue(w, company.id, (one) => valueOf(w, one));
+    return buyer.value >= leastValue;
+  }).map(({ company }) => company);
+  return [...companies, ...funds, ...groups].map(({ id }) => id).sort((a, b) => a - b);
 }
 
 /** One of the candidate acquirers at random, the more likely the more cash it has; all have some. */
@@ -156,6 +193,35 @@ export function stepAcquisitionsMonth(w: World): void {
     }
     // Its board decides first, on the premium: the price is that of the day the target is asked.
     askAcquirerBoard(w, acquirerId, target.id, Math.round(premium * 1000));
+  }
+  offerForHoldings(w);
+}
+
+/** Among the draws of groups, that of who would buy a holding whole; and of a holding that looks at a sector where it has nothing. */
+const FOR_WHOLE = 3, FOR_ELSEWHERE = 9;
+
+/**
+ * This month's offers for whole holdings: from funds that buy grown companies, who take them as they are, with all there is under them. They give what they think it goes for and
+ * something on top, as for any company, but never more than what they think there is under it. Nothing is drawn from the generator of the world.
+ */
+function offerForHoldings(w: World): void {
+  const [minPremium, maxPremium] = w.pack.params.acquisitionPremium;
+  const { offerProbabilityM, seekingSaleMultiplier } = w.pack.params.model.mna;
+  for (const c of holdingsById(w)) {
+    const u = (n: number) => hash01(w.seed, GROUP_DRAW, FOR_WHOLE, w.day, c.id, n);
+    const seeking = c.seekingSaleUntil !== null && c.seekingSaleUntil > w.day;
+    if (c.listed || c.sharesOutstanding === 0 || u(0) >= offerProbabilityM.mature * (seeking ? seekingSaleMultiplier : 1)) continue;
+    if (isRaising(w, c.id) || isDecidingExit(w, c.id)) continue;
+    const premium = minPremium + u(1) * (maxPremium - minPremium);
+    const offers = matchingInvestors(w, c).flatMap(({ holderId }) => {
+      if (w.funds[holderId]?.kind !== 'pe' || sharesToBuy(c, holderId) === 0) return [];
+      const most = throughValue(w, c.id, (one) => aiEstimateValue(w, holderId, one.id));
+      const pricePerShare = Math.floor(Math.min(most, aiEstimateValue(w, holderId, c.id) * (1 + premium)) / c.sharesOutstanding);
+      return pricePerShare >= 1 && canAfford(w, c, holderId, pricePerShare) ? [{ acquirerId: holderId, pricePerShare }] : [];
+    });
+    if (offers.length === 0) continue;
+    openMotion(w, c.id, 'acquisition', null, offers[Math.floor(u(2) * offers.length)]!);
+    cancelPendingOn(w, c.id);
   }
 }
 
@@ -314,7 +380,7 @@ function absorb(w: World, target: Company, acquirer: Company): void {
   endCompany(w, target.id, 'acquired', acquirer.id);
 }
 
-/** Makes the fund, which has already paid, the only holder of a company that lives on. */
+/** Makes the fund, or the holding, which has already paid, the only holder of a company that lives on. */
 function takeOver(w: World, target: Company, fundId: Id): void {
   // Asked now: the player is about to lose their shares.
   const aboutPlayer = concernsPlayer(w, target.id, null);
@@ -356,14 +422,17 @@ export function executeAcquisition(
   if (!canAfford(w, target, acquirerId, pricePerShare)) return false;
 
   // Sold for at least what it is worth: asked before any money moves.
-  const soldWell = pricePerShare >= valuePerShare(w, target);
+  // To sell a holding well says nothing of who leads it: what there is under it goes on as before.
+  const soldWell = !isHolding(target) && pricePerShare >= valuePerShare(w, target);
   for (const { holderId, shares } of holdersOf(w, targetId)) {
     if (holderId === acquirerId) continue;
     const proceeds = shares * pricePerShare;
     transfer(w, acquirerId, holderId, proceeds, 'acquisition');
+    // A holding has the shares from now on, and what they have cost it; whoever absorbs what it buys has none.
+    if (acquirer !== undefined && isHolding(acquirer)) onPurchase(w, acquirerId, targetId, proceeds, shares);
     if (w.funds[holderId] !== undefined) distributeExit(w, holderId, proceeds);
-    if (holderId === w.playerId) onPlayerProceeds(w, targetId, 'acquisition', proceeds, shares, acquirerId);
-    else noteGain(w, target, holderId, proceeds);
+    onProceeds(w, holderId, targetId, 'acquisition', proceeds, shares, acquirerId);
+    if (holderId !== w.playerId) noteGain(w, target, holderId, proceeds);
   }
   // While the target still says who was at its top.
   let marks: TraitMark[] = [];
@@ -371,7 +440,8 @@ export function executeAcquisition(
     marks = onCompanyEvent(w, target, 'soldWell');
     onSaleOrListing(w, target, acquirerId);
   }
-  if (acquirer !== undefined) absorb(w, target, acquirer);
+  // Bought by a holding, as by a fund, it lives on under it.
+  if (acquirer !== undefined && !isHolding(acquirer)) absorb(w, target, acquirer);
   else takeOver(w, target, acquirerId);
   attach(w, 'acquired', targetId, marks);
   return true;

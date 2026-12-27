@@ -14,11 +14,11 @@ import { courseOffers } from '../engine/study';
 import { advanceDay } from '../engine/tick';
 import { foretelling } from '../engine/traits';
 import { WORLD } from '../engine/types';
-import type { Cents, ExecArea, Id, MeetingPlace, NewsKind, PostRef, World } from '../engine/types';
+import type { Cents, Command, ExecArea, Id, MeetingPlace, NewsKind, PostRef, World } from '../engine/types';
 import type { BoardPreviewChange, CompanyFilter, CompanySort, OpenPostFilter, PeopleGroup, PeopleSort } from '../engine/viewTypes';
 import {
-  adoptionView, boardPreviewView, characterView, companiesView, companyView, dealsView, decisionsView, facesView, fameRankingView, familyView, foundingView, headerView,
-  identitiesView, leadersView, marksView, newsView, overviewView, partnersView, peopleView, personView, placesView, portfolioView, purchaseTargetsView, rankingsView, rulesView, sectorsView, treeView,
+  actingView, adoptionView, boardPreviewView, characterView, companiesView, companyView, dealsView, decisionsView, facesView, fameRankingView, familyView, foundingView, groupPreviewView, groupsView, groupView, headerView, holdingTermsView, joinersView,
+  identitiesView, leadersView, marksView, newsView, overviewView, partnersView, payOutView, peopleView, personView, placesView, portfolioView, purchaseTargetsView, rankingsView, rulesView, sectorsView, treeView, viaView,
 } from '../engine/views';
 import { candidatesView, careerView, jobPreviewView, openPostsView } from '../engine/views/career';
 import { createWorld } from '../engine/worldgen';
@@ -90,6 +90,14 @@ const QUERIES: Record<string, Query> = {
   jobPreview: (w, obs, [post]) => jobPreviewView(w, obs, post as PostRef),
   candidates: (w, obs, [companyId, post]) => candidatesView(w, obs, companyId as Id, post as ExecArea | 'ceo' | 'director'),
   founding: (w, obs) => foundingView(w, obs),
+  acting: (w, obs, [companyId, holdingId]) => actingView(w, obs, companyId as Id, holdingId as Id),
+  joiners: (w, obs, [holdingId]) => joinersView(w, obs, holdingId as Id),
+  groups: (w, obs) => groupsView(w, obs),
+  group: (w, obs, [companyId]) => groupView(w, obs, companyId as Id),
+  groupPreview: (w, obs, [command]) => groupPreviewView(w, obs, command as Command),
+  holdingTerms: (w, obs, [underId]) => holdingTermsView(w, obs, (underId ?? null) as Id | null),
+  payOut: (w, obs, [holdingId, payout]) => payOutView(w, obs, holdingId as Id, payout as number),
+  via: (w, obs) => viaView(w, obs),
   leaders: (w, obs, [sectorId]) => leadersView(w, obs, sectorId as string),
   moneyMonths: (w, _obs, [sectorId, capital, payM]) => monthsOfMoney(w, sectorId as string, capital as Cents, payM as Cents | null),
   nameProblem: (w, _obs, [name]) => nameProblem(w, name as string),

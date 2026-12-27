@@ -1,10 +1,13 @@
 /** What is the same for everybody: the league tables, the sectors, the rules of the game and its names. */
+import { voiceOf } from '../blocs';
 import { isoFromDay } from '../calendar';
+import { topHoldings } from '../holdings';
 import { FORCED_SALE_MONTHS, LAST_MONTH } from '../insolvency';
 import { isMinor } from '../kin';
-import { middle, publicNetWorth } from '../knowledge';
+import { middle, publicNetWorth, throughEstimate } from '../knowledge';
 import { TABLE_LENGTH } from '../memory';
 import { teamCounts } from '../teamViews';
+import { WORLD } from '../types';
 import type { Estimate, Id, World } from '../types';
 import { companiesById } from '../util';
 import type { IdentitiesView, RankingView, RulesView, SectorView } from '../viewTypes';
@@ -14,7 +17,7 @@ import { publicValue, waitingCash } from './common';
 export function sectorsView(w: World): SectorView[] {
   if (!w.pack.params.model.cycle.on) return [];
   const companies = new Map<string, number>();
-  for (const { sectorId } of Object.values(w.companies)) companies.set(sectorId, (companies.get(sectorId) ?? 0) + 1);
+  for (const { sectorId } of companiesById(w)) companies.set(sectorId, (companies.get(sectorId) ?? 0) + 1);
   return w.pack.sectors.map(({ id }) => {
     const { phase, phaseSince, index } = w.markets[id]!;
     return { id, phase, sinceIso: isoFromDay(phaseSince), index: [...index], companies: companies.get(id) ?? 0 };
@@ -31,6 +34,14 @@ interface Ranked {
 function rankedCompanies(w: World): Ranked[] {
   return companiesById(w).map((c) => {
     const value = publicValue(w, c);
+    return { id: c.id, name: c.name, value, rank: middle(value) };
+  });
+}
+
+/** The highest holdings, by what there is under them and not by what they would go for: a level more makes no group smaller. */
+function rankedGroups(w: World): Ranked[] {
+  return topHoldings(w).map((c) => {
+    const value = throughEstimate(w, WORLD, c);
     return { id: c.id, name: c.name, value, rank: middle(value) };
   });
 }
@@ -70,14 +81,14 @@ export function rowInTable(w: World, personId: Id): Estimate | null {
 export function rankingsView(
   w: World,
   obs: Id,
-  kind: 'persons' | 'companies',
+  kind: 'persons' | 'companies' | 'groups',
   n: number,
 ): RankingView {
-  const all = (kind === 'persons' ? rankedPersons(w) : rankedCompanies(w))
+  const all = (kind === 'persons' ? rankedPersons(w) : kind === 'groups' ? rankedGroups(w) : rankedCompanies(w))
     .sort((a, b) => b.rank - a.rank || a.id - b.id);
   const rowAt = (i: number) => {
     const { id, name, value } = all[i]!;
-    return { rank: i + 1, id, name, value, isPlayer: id === w.playerId };
+    return { rank: i + 1, id, name, value, isPlayer: kind === 'groups' ? w.playerId !== null && voiceOf(w, id) === w.playerId : id === w.playerId };
   };
   const mine = kind === 'persons' && obs === w.playerId ? all.findIndex(({ id }) => id === obs) : -1;
   return {

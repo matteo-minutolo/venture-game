@@ -7,7 +7,7 @@ import { gunzipSync } from 'node:zlib';
 import { expect, it } from 'vitest';
 import { deserialize, serialize } from '../../src/engine/save';
 import { advanceDays } from '../../src/engine/tick';
-import { fingerprintOf10, fingerprintOf11, fingerprintOf12 } from './playOn';
+import { fingerprintOf10, fingerprintOf11, fingerprintOf12, fingerprintOf13 } from './playOn';
 
 const folder = new URL('../fixtures/', import.meta.url);
 const DAYS = 800;
@@ -33,13 +33,15 @@ const EXPECTED: readonly [name: string, fingerprint: string][] = [
 const OF_11 = ['v11-5f1c9a2.vgsave', '2138f9ee3c491717b6e48efa91c32fcc6b189c1d2fd1efd53ca9f982f7222a96'] as const;
 /** And what the engine of version 12 (6465d7e) makes of its own, to whom life brings what it brought: cards that nobody answers. */
 const OF_12 = ['v12-6465d7e.vgsave', 'e4db65fc7e770a2f77424af02fb8236976a1ef5a916f67dd8761a2f777f25d93'] as const;
+/** And that of version 13 (e6756f9), whose player has married and has a child they have adopted. */
+const OF_13 = ['v13-e6756f9.vgsave', '4ce5a28d3ed409061fc68608a878ca612daef4154a30521cfd2ac64dd506e0be'] as const;
 
 it('is held to every save there is', () => {
   const names = readdirSync(folder).filter((name) => /^v\d+-/.test(name));
-  expect([...EXPECTED, OF_11, OF_12].map(([name]) => name).sort()).toEqual(names.sort());
+  expect([...EXPECTED, OF_11, OF_12, OF_13].map(([name]) => name).sort()).toEqual(names.sort());
 });
 
-it.each([...EXPECTED.map(([name, expected]) => [name, expected, fingerprintOf10] as const), [...OF_11, fingerprintOf11] as const, [...OF_12, fingerprintOf12] as const])('%s goes on as it did', (name, expected, fingerprintOf) => {
+it.each([...EXPECTED.map(([name, expected]) => [name, expected, fingerprintOf10] as const), [...OF_11, fingerprintOf11] as const, [...OF_12, fingerprintOf12] as const, [...OF_13, fingerprintOf13] as const])('%s goes on as it did', (name, expected, fingerprintOf) => {
   const w = deserialize(gunzipSync(readFileSync(new URL(name, folder))).toString('utf8'));
   // What life brings to a player with a character is new, and moves nothing but them (see lifeEvents.test.ts); to the others it brings nothing.
   if (name === OF_11[0]) {

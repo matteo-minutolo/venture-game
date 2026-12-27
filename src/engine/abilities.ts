@@ -5,6 +5,7 @@
  * save; from the first post on they are written in the person (see `startCareer`). In a
  * game begun before abilities were five each person has one value for all of them, for ever.
  */
+import { everyPerson, personOf, postsHeld } from './beside';
 import { yearsBetween } from './calendar';
 import { mentorHelp } from './bonds';
 import { setExtra } from './columns';
@@ -239,13 +240,20 @@ export function chosenAbilities({ abilities, creation: { byAge, leftByAge } }: P
 
 /** Those of somebody average for nobody. */
 export function abilityOf(w: World, personId: Id | null, ability: Ability): Abilities {
-  const person = personId === null ? undefined : w.persons[personId];
+  const person = personId === null ? undefined : personOf(w, personId);
   if (person === undefined) return { now: averageAbility(w), max: averageAbility(w) };
   if (person.flat !== undefined) return { now: person.flat, max: person.flat };
   const index = ABILITIES.indexOf(ability);
   const { abilities } = person;
   if (abilities === undefined) return withoutCareer(w, person, index);
   return { now: abilities[index]!, max: abilities[ABILITIES.length + index]! };
+}
+
+/** The same as `abilityOf(…).now`, for what is asked of everybody at work, every month. */
+export function abilityNow(w: World, personId: Id, ability: Ability): number {
+  const person = personOf(w, personId);
+  if (person === undefined || person.flat !== undefined || person.abilities === undefined) return abilityOf(w, personId, ability).now;
+  return person.abilities[ABILITIES.indexOf(ability)]!;
 }
 
 /** The ability that a post asks for. */
@@ -376,11 +384,10 @@ export function stepAbilitiesYear(w: World): void {
   const { grows, elsewhereY, playerYoungY, narrowFromAge, narrowY, fallFromAge, fallY } = w.pack.params.abilities;
   if (!grows) return;
   // Each on their own: the order does not matter.
-  for (const key in w.persons) {
-    const { id, abilities, birthDay, deathDay, isPlayer } = w.persons[key]!;
+  for (const { id, abilities, birthDay, deathDay, isPlayer } of everyPerson(w)) {
     if (abilities === undefined || deathDay !== null) continue;
     const age = yearsBetween(birthDay, w.day);
-    if (w.roles[id] === undefined) {
+    if (postsHeld(w, id) === undefined) {
       const part = untilAge(isPlayer ? playerYoungY : elsewhereY, age);
       if (part > 0) for (const ability of ABILITIES) learn(w, id, ability, part);
     }

@@ -33,8 +33,8 @@ const HEALED_FOR_EACH = 0.8;
 const NEWS_STEPS = 2;
 /** Days. */
 const HALF_A_MONTH = 15;
-/** The month in which the signs of who dies on the next 1 January are felt. */
-const SIGN_MONTH = 13 - SIGN_MONTHS;
+/** The month in which the signs of who dies on the next 1 January are felt. Asked, and not kept: the two modules load each other. */
+const signMonth = () => 13 - SIGN_MONTHS;
 
 const goesOn = (w: World): boolean => w.player != null && !w.player.gameOver && countIn(w);
 /** Months are counted from the first of all, each with draws of its own. */
@@ -200,7 +200,7 @@ function stepSerious(w: World, id: Id): boolean {
  */
 function stepApart(w: World): void {
   const { m, y } = ymd(w.day);
-  if (m !== SIGN_MONTH && m !== 1) return;
+  if (m !== signMonth() && m !== 1) return;
   const home = new Set(householdOf(w));
   for (const [id, steps] of stepsFrom(w, w.playerId!, Infinity)) {
     if (w.persons[id]?.deathDay !== null || home.has(id) || !isTold(w, id)) continue;

@@ -3,13 +3,13 @@ import type { CharacterView } from '../../engine/viewTypes';
 import { fmtDate, fmtExactMoney, fmtNames, fmtNumber, fmtPctWithArticle } from '../../i18n/format';
 import { fill, it } from '../../i18n/it';
 import { askText } from '../../i18n/family';
+import { groupPage } from '../../i18n/groupPage';
 import { familyPage } from '../../i18n/familyPage';
 import { greatDayText } from '../../i18n/greatDays';
 import { lifeCard, lifeCardText } from '../../i18n/lifeEvents';
 import { personCard } from '../../i18n/person';
-import { useTraitsReach } from '../reach';
-import { useMySex } from '../reach';
-import { useStore } from '../store';
+import { useMySex, useTraitsReach } from '../reach';
+import { isBuyoutTold, useStore } from '../store';
 import type { RoundNews, Screen, WorkNews } from '../store';
 import { courseEndText } from '../studyWords';
 import { traitGainedText } from '../traitWords';
@@ -94,7 +94,7 @@ function BidNotice() {
     <div className="notice" data-testid="bid-notice">
       <p>
         {isOne && <CompanyMark id={first.companyId} name={first.companyName} size="text" />}
-        {isOne ? fill(notice.one, { company: first.companyName }) : fill(notice.many, { n: fmtNumber(bids.length) })}
+        {isOne ? fill(first.viaName === undefined ? notice.one : notice.oneVia, { company: first.companyName, holding: first.viaName ?? '' }) : fill(bids.some(({ viaName }) => viaName !== undefined) ? notice.manyVia : notice.many, { n: fmtNumber(bids.length) })}
       </p>
       {/* Going there takes the notice away. */}
       <Link to="deals" className="control" onFollow={() => setDealsTab('received')}>
@@ -175,7 +175,7 @@ function useReasons(opened: RoundNews[]): Reason[] {
     ...(stoppedForWork ? about(reasons.red, red, 'portfolio', red.length) : []),
     ...(stoppedForWork ? about(reasons.cash, short, 'portfolio', short.length) : []),
     ...(stoppedForWork ? about(reasons.offer, offerNews.filter((offer) => offer.stopped), 'career') : []),
-    ...(stoppedForBid ? about(reasons.bid, bidNews, 'deals') : []),
+    ...(stoppedForBid ? about(bidNews.some(({ viaName }) => viaName !== undefined) ? reasons.bidVia : reasons.bid, bidNews, 'deals') : []),
   ];
 }
 
@@ -348,6 +348,17 @@ function GreatDayNotice({ isTogether }: { isTogether: boolean }) {
 /** Tells what has come of something in their life that they have not just decided. */
 function ToldNotice({ news }: { news: Extract<WorkNews, { kind: 'told' }> }) {
   const dismiss = useStore((s) => s.dismissWork);
+  // Half of a group has changed hands, or has not: it is said in large.
+  if (isBuyoutTold(news)) {
+    const { companyId, data } = news.news;
+    return (
+      <div className="notice notice-large" data-testid="buyout-notice">
+        <p><strong>{data.how === 'asked' ? groupPage.waits.title : groupPage.waits.answered}</strong> <NewsLine news={news.news} />{news.stopped && <Stopped />}</p>
+        {companyId !== null && <Link to="company" params={{ companyId }} className="control" onFollow={() => dismiss(news.key)}>{data.how === 'asked' ? groupPage.waits.go : groupPage.waits.look}</Link>}
+        <button type="button" className="plain" onClick={() => dismiss(news.key)}>{t.close}</button>
+      </div>
+    );
+  }
   return (
     <div className="notice" data-testid="work-notice">
       <p><NewsLine news={news.news} />{news.news.data.by === 'silence' && <span className="quiet"> {lifeCard.noAnswer}</span>}</p>
@@ -375,7 +386,7 @@ function workText(news: AboutPosts): string {
 /** Tells of posts lost, of what companies have answered, and of what they do too much or too little of: nothing to answer. */
 function WorkNotices({ isTogether }: { isTogether: boolean }) {
   const all = useStore((s) => s.workNews);
-  const news = isTogether ? all.filter((n) => !n.stopped) : all;
+  const news = isTogether ? all.filter((n) => !n.stopped || isBuyoutTold(n)) : all;
   const dismiss = useStore((s) => s.dismissWork);
   const isThere = useStore((s) => s.screen === 'career');
   return news.map((one) => (one.kind === 'told' ? <ToldNotice key={one.key} news={one} /> : one.kind === 'course' || one.kind === 'trait' ? <LifeNotice key={one.key} news={one} /> : (

@@ -2,6 +2,7 @@
  * Who is what to whom, and the three questions that hang on it: of whom the player is told, with whom a deal is one with themself, and who lives on their money.
  * It walks `Person.kin` and the ids kept in `Past`, and nothing else; it asks nobody's surname.
  */
+import { personOf } from './beside';
 import { yearsBetween } from './calendar';
 import type { Id, Kin, Relation, World } from './types';
 
@@ -161,7 +162,7 @@ const DAYS_OF_AGE = 366 * OF_AGE;
 
 /** Whether they are alive and not of age yet; a list of the world that is of grown people asks it of who was born while it went on. */
 export function isMinor(w: World, id: Id): boolean {
-  const person = w.persons[id];
+  const person = personOf(w, id);
   return person !== undefined && person.deathDay === null && w.day - person.birthDay < DAYS_OF_AGE && yearsBetween(person.birthDay, w.day) < OF_AGE;
 }
 

@@ -118,7 +118,7 @@ test('the news always say their day, and are found again where they were left', 
     await page.mouse.wheel(0, 36 * 40 + 10);
     await expect.poll(scrolled, { timeout: 2_000 }).toBeGreaterThan(1000);
   }).toPass({ timeout: 15_000 });
-  const link = page.getByTestId('news-item').locator('a').nth(12);
+  const link = page.getByTestId('news-item').locator('a[href*="/azienda/"]').nth(12);
   await expect(page.getByTestId('news-day')).toHaveText(/^\d+ \w{3} \d{4}$/);
   // Once it has come to rest.
   let top = -1;

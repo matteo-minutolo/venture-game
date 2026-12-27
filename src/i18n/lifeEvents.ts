@@ -1,5 +1,6 @@
 /** The words of the life cards, with the names of who and what they are about. */
 import familyTexts from '../datapacks/fittizio-it/familyEventTexts.json';
+import holdingTexts from '../datapacks/fittizio-it/holdingEventTexts.json';
 import texts from '../datapacks/fittizio-it/lifeEventTexts.json';
 import type { LifeCardTexts, LifeTheme } from '../engine/lifeCatalogue';
 import type { LifeEnd } from '../engine/lifeEvents';
@@ -8,7 +9,7 @@ import { fmtMoney, fmtNumber } from './format';
 import { fill, it } from './it';
 
 /** Checked with the cards they belong to (see `loadLifeCardTexts`). */
-const words: LifeCardTexts = { ...texts, ...familyTexts };
+const words: LifeCardTexts = { ...texts, ...familyTexts, ...holdingTexts };
 
 /** «e» becomes «ed» before a name that begins with it, as `withAd` does for «a». */
 const withEd = (text: string, names: Record<string, string>): string =>

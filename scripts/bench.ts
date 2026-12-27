@@ -9,7 +9,8 @@
  *   a simulated year takes less than 1.8 ms for each company alive at its end: the 90 s once
  *   allowed, for the 50,000 companies expected then (births have since come to follow the size of
  *   the world, which holds more of them). Creating it takes no longer, for each company it makes,
- *   than it took the version published before the rules for long games: 100 s for 44,177, on the machines of GitHub.
+ *   than it took the version published before the rules for long games: 100 s for 44,177, on the machines of GitHub;
+ * - at full size, holdings add no more than a twentieth to a year: those of the world, and one group of the player's with thirty companies on five levels (see groups.ts).
  *
  * Times are elapsed times, so run it with nothing else running. The time the
  * processor worked is printed next to them: when it is much shorter, the machine was busy.
@@ -20,6 +21,7 @@ import {
   addMonths, advanceDays, checkInvariants, createWorld, loadDataPack, serialize,
 } from '../src/engine';
 import type { World } from '../src/engine';
+import { meanOf, measureGroups, tell } from './groups';
 
 const SEED = 1;
 const YEARS = 10;
@@ -32,7 +34,12 @@ const TARGET = {
   /** Milliseconds for each company. */
   largeYear: 90_000 / 50_000,
   largeCreation: 100_000 / 44_177,
+  /** How many times a year without them. */
+  groups: 1.05,
 };
+
+/** Enough of them for the mean to tell: from one to the other it moves by a hundredth. */
+const GROUP_WORLDS = { scale: 8, worlds: 6 };
 
 const failures: string[] = [];
 
@@ -130,7 +137,15 @@ function benchLargeScale(): void {
   printSizes(w);
 }
 
+/** What holdings add, in several worlds at full size; how fast the machine is does not count, for it is a part of the same year. */
+function benchGroups(): void {
+  const all = measureGroups(GROUP_WORLDS.scale, GROUP_WORLDS.worlds), mean = meanOf(all);
+  console.log(`\nGroups\n${tell(all)}`);
+  check(`a year with groups is ${mean.toFixed(3)} times what it is without their work, target up to ${TARGET.groups}`, mean <= TARGET.groups);
+}
+
 benchFullScale();
+benchGroups();
 benchAged();
 benchLargeScale();
 console.log(failures.length === 0 ? '\nAll targets met.' : `\n${failures.length} missed: ${failures.join('; ')}`);

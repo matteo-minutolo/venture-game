@@ -17,7 +17,7 @@ import type { Id, PastPost, World } from '../../src/engine/types';
 import { identitiesView, personView } from '../../src/engine/views';
 import { createWorld } from '../../src/engine/worldgen';
 import { trueValuation } from '../../src/engine/valuation';
-import { PLAYER } from './helpers';
+import { PLAYER, withoutGroups } from './helpers';
 
 type RealCompany = IdentitySource['companies'][number];
 type RealPerson = IdentitySource['people'][number];
@@ -33,7 +33,8 @@ const source = (companies: RealCompany[], people: RealPerson[] = []): IdentitySo
 
 /** With few words for names, so that those of companies are often taken already. */
 function pack({ fewNames = false } = {}): DataPack {
-  const p = loadDataPack(rawFittizioIt);
+  // Names decide nothing but this: for who has a real one no holding is made up (R203). What they decide besides is seen where nobody has any.
+  const p = withoutGroups(loadDataPack(rawFittizioIt));
   if (fewNames) {
     p.names.companyPrefix = p.names.companyPrefix.slice(0, 12);
     p.names.companySuffix = p.names.companySuffix.slice(0, 12);

@@ -3,9 +3,11 @@
  * for shareholders and for who has a post there and, a quarter late, for everyone once it is listed. Looking
  * changes nothing: the errors come from `hash01`, never from `world.rng`.
  */
-import { abilityOf, averageAbility } from './abilities';
+import { abilityNow, abilityOf, averageAbility } from './abilities';
+import { personOf } from './beside';
 import { quarterStart, yearsBetween, ymd } from './calendar';
 import { companiesOf, stake } from './captable';
+import { decidedShares, discountOf, isHolding, mayDissolveAlone } from './holdings';
 import { foundedEstimate } from './ideaWorth';
 import { isMinor, kinOf } from './kin';
 import { isKinId } from './kinIds';
@@ -15,6 +17,7 @@ import { holdsPost, rolesOf } from './roles';
 import { WORLD } from './types';
 import type { Ability, Access, Cents, Company, Day, Estimate, Field, Id, Trend, World } from './types';
 import { annualProfit, annualRevenue, revenueByYear, staffFromOutside, trueValuation } from './valuation';
+import { holdingsIn } from './voices';
 
 /** Position of each field in the hash behind its error. */
 const FIELD_INDEX: Record<Field, number> = { revenueY: 0, profitY: 1, cash: 2, valuation: 3 };
@@ -55,7 +58,8 @@ function seesByPost(w: World, observerId: Id, companyId: Id): boolean {
 /** A post comes before shares: who has both sees at least as well as either. */
 export function accessOf(w: World, observerId: Id, c: Company): Access {
   if (seesByPost(w, observerId, c.id)) return 'insider';
-  if ((c.shares[observerId] ?? 0) > 0) return 'holder';
+  // Also through a holding they decide for: what they bring into one they go on seeing.
+  if ((c.shares[observerId] ?? 0) > 0 || (holdingsIn(w, c.id).length > 0 && decidedShares(w, observerId, c) > 0)) return 'holder';
   return c.listed ? 'listed' : 'outsider';
 }
 
@@ -144,6 +148,7 @@ export function estimate(w: World, observerId: Id, c: Company, f: Field, truth?:
 
 /** The same by the rules of all, even for a company of the player's that is valued for its idea (see ideaWorth.ts). */
 export function usualEstimate(w: World, observerId: Id, c: Company, f: Field, truth?: Cents): Estimate {
+  if (f === 'valuation' && isHolding(c)) return priceEstimate(w, observerId, c);
   const access = accessOf(w, observerId, c);
   if (access === 'outsider') {
     const error = w.pack.params.knowledge.outsiderFinancialError;
@@ -158,12 +163,59 @@ export function usualEstimate(w: World, observerId: Id, c: Company, f: Field, tr
 }
 
 /**
+ * What there is under a holding, for all the observer can tell: its cash and its part of each company, by the very ranges they have of these. With a range of its own it
+ * would be a second opinion of the same companies, and the two together would tell more than either.
+ */
+export function throughEstimate(w: World, observerId: Id, c: Company): Estimate {
+  // The player outside has the public figures, as anywhere (`eyesOn`).
+  const eyes = (one: Company) => (observerId === w.playerId ? eyesOn(w, observerId, one) : observerId);
+  // Each once: a group where all have a part of all has thousands of ways through it.
+  const known = new Map<Id, Estimate>();
+  const under = (one: Company): Estimate => {
+    if (!isHolding(one)) return estimate(w, eyes(one), one, 'valuation');
+    const before = known.get(one.id);
+    if (before !== undefined) return before;
+    const cash = estimate(w, eyes(one), one, 'cash');
+    let { low, high, exact } = cash;
+    for (const id of companiesOf(w, one.id)) {
+      const theirs = under(w.companies[id]!), part = stake(w, id, one.id);
+      low += part * theirs.low;
+      high += part * theirs.high;
+      exact &&= theirs.exact;
+    }
+    // What it owes takes from what it has; and beyond that nobody answers for the debts of what they own.
+    const all = { low: Math.max(0, low), high: Math.max(0, high), exact };
+    known.set(one.id, all);
+    return all;
+  };
+  return rounded(under(c));
+}
+
+/** In whole cents, outwards; a figure that is exact goes to the nearest. */
+const rounded = ({ low, high, exact }: Estimate): Estimate =>
+  (exact ? exactly(Math.round((low + high) / 2)) : { low: Math.floor(low), high: Math.ceil(high), exact });
+
+/** What a holding goes for: its price if it is listed, or else what is under it less the discount, which everybody can work out. */
+function priceEstimate(w: World, observerId: Id, c: Company): Estimate {
+  if (c.listed && c.price !== null) return exactly(c.price * c.sharesOutstanding);
+  const { low, high, exact } = throughEstimate(w, observerId, c), left = 1 - discountOf(w, c);
+  return rounded({ low: left * low, high: left * high, exact });
+}
+
+/**
+ * What all of the company is worth to one of its holders, for all the observer can tell: what it goes for, but of a holding that they could dissolve alone what is under it.
+ * Wherever somebody's shares are counted in what they own, and not in what they would sell for.
+ */
+export const worthEstimate = (w: World, observerId: Id, holderId: Id, c: Company): Estimate =>
+  (isHolding(c) && mayDissolveAlone(w, holderId, c) ? throughEstimate(w, observerId, c) : estimate(w, observerId, c, 'valuation'));
+
+/**
  * How many people work there: exactly for who is inside and for listed companies.
  * An outsider counts them from afar, as of the last quarter start, with the error of
  * the other figures: staff follows revenue so closely that it would give it away.
  */
 export function employeesSeen(w: World, observerId: Id, c: Company): { count: number; exact: boolean } {
-  if (accessOf(w, observerId, c) !== 'outsider') return { count: c.employees, exact: true };
+  if (isHolding(c) || accessOf(w, observerId, c) !== 'outsider') return { count: c.employees, exact: true };
   const cutoff = quarterStart(w.day);
   const past = c.history.filter((p) => p.day <= cutoff).at(-1);
   // Nothing yet: a handful of founders.
@@ -186,6 +238,8 @@ export function employeesSeen(w: World, observerId: Id, c: Company): { count: nu
  * outside, so that asking again, or comparing two views, sharpens nothing.
  */
 export function growthTrend(w: World, observerId: Id, c: Company): Trend | null {
+  // What a holding is paid by its companies is no trend of anything.
+  if (isHolding(c)) return null;
   const access = accessOf(w, observerId, c);
   const cutoff = quarterStart(w.day);
   const years = revenueByYear(isInside(access) ? c.history : c.history.filter((p) => p.day <= cutoff));
@@ -204,7 +258,10 @@ export function growthTrend(w: World, observerId: Id, c: Company): Trend | null 
 
 /** Whether the holder's stake is enough to see the company's stars from within. */
 export function seesFromWithin(w: World, holderId: Id, companyId: Id): boolean {
-  const held = stake(w, companyId, holderId);
+  const c = w.companies[companyId]!;
+  // Said at once: nearly all who look at a company have nothing of it.
+  if (c.shares[holderId] === undefined && holdingsIn(w, companyId).length === 0) return false;
+  const held = c.sharesOutstanding === 0 ? 0 : decidedShares(w, holderId, c) / c.sharesOutstanding;
   return held > 0 && held >= w.pack.params.knowledge.holderStarsMinStake;
 }
 
@@ -324,7 +381,7 @@ export function stepMarketView(w: World, c: Company): void {
  */
 export function nameCounts(w: World, observerId: Id, c: Company): boolean {
   const { ipoMinRevenueY, model: { reputation: { perQualityStar, perCeoStar } } } = w.pack.params;
-  if (perQualityStar + perCeoStar === 0) return false;
+  if (perQualityStar + perCeoStar === 0 || isHolding(c)) return false;
   if (c.listed || c.stage === 'mature' || c.stage === 'decline') return false;
   const { low, high } = estimate(w, observerId, c, 'revenueY');
   return Math.sqrt(low * high) < ipoMinRevenueY;
@@ -364,7 +421,7 @@ function lookAt(w: World, observerId: Id, personId: Id, byPost = true): { level:
 
 /** The player looking at themself: the only one who is told a truth. */
 const isPlayerThemself = (w: World, observerId: Id, personId: Id) =>
-  observerId === personId && personId === w.playerId && w.persons[personId] !== undefined;
+  observerId === personId && personId === w.playerId && personOf(w, personId) !== undefined;
 
 /**
  * One of a person's abilities as a range of 1 to 5 stars, at least one star wide, as far as
@@ -378,7 +435,7 @@ const isPlayerThemself = (w: World, observerId: Id, personId: Id) =>
  * see: what companies of a game begun before posts let one see still choose by.
  */
 export function abilityStars(w: World, observerId: Id, personId: Id, ability: Ability, byPost = true): StarRange {
-  const { now } = abilityOf(w, personId, ability);
+  const now = abilityNow(w, personId, ability);
   // The player is told their own. Nobody else knows theirs: what they do with it (a
   // vote on their own removal, for one) would give the truth away to who watches.
   if (isPlayerThemself(w, observerId, personId)) {
@@ -395,7 +452,7 @@ export function abilityStars(w: World, observerId: Id, personId: Id, ability: Ab
 }
 
 /** Whether the person has one value for every ability and its potential, as in a game where abilities do not grow. */
-const isFlat = (w: World, personId: Id) => w.persons[personId]?.flat !== undefined;
+const isFlat = (w: World, personId: Id) => personOf(w, personId)?.flat !== undefined;
 
 /**
  * How far that ability may go, as the observer can tell: a wider range, with a draw of its
@@ -490,12 +547,33 @@ export const publicStakes = (w: World, personId: Id, valueOf: (companyId: Id) =>
 
 function worthWith(w: World, personId: Id, valueOf: (companyId: Id) => Estimate, cash: Cents): { value: Estimate; rank: number } {
   let [low, high, rank] = [cash, cash, cash];
-  for (const companyId of companiesOf(w, personId)) {
-    const value = valueOf(companyId);
-    const part = stake(w, companyId, personId);
+  const add = (part: number, value: Estimate, at = middle(value)) => {
     low += part * value.low;
     high += part * value.high;
-    rank += part * middle(value);
+    rank += part * at;
+  };
+  // What is under a holding is counted by the same values as the rest: once, and with no other opinion of it.
+  const known = new Map<Id, Estimate & { rank: number }>();
+  const under = (holding: Company): Estimate & { rank: number } => {
+    const before = known.get(holding.id);
+    if (before !== undefined) return before;
+    const { low: least, high: most } = estimate(w, WORLD, holding, 'cash');
+    const sum = { low: least, high: most, exact: false, rank: most < 0 ? -middle({ low: -most, high: -least, exact: false }) : middle({ low: least, high: most, exact: false }) };
+    for (const id of companiesOf(w, holding.id)) {
+      const one = w.companies[id]!, theirs = stake(w, id, holding.id), all = isHolding(one) ? under(one) : valueOf(id);
+      const value = { rank: middle(all), ...all };
+      for (const key of ['low', 'high', 'rank'] as const) sum[key] += theirs * value[key];
+    }
+    for (const key of ['low', 'high', 'rank'] as const) sum[key] = Math.max(0, sum[key]);
+    known.set(holding.id, sum);
+    return sum;
+  };
+  for (const companyId of companiesOf(w, personId)) {
+    const c = w.companies[companyId]!, part = stake(w, companyId, personId);
+    if (isHolding(c) && mayDissolveAlone(w, personId, c)) {
+      const all = under(c);
+      add(part, all, all.rank);
+    } else add(part, valueOf(companyId));
   }
   // Rounded, or the ends would give away the exact cash.
   const rough = (x: number) => Number(x.toPrecision(2));

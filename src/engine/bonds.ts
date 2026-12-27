@@ -4,6 +4,7 @@
  * so much of it; nothing is stepped as time goes by. In a game begun before characters nobody keeps anything in mind until the
  * player has chosen one, as traits count for nobody until then (R160): asked here, and by no caller.
  */
+import { quarterStart } from './calendar';
 import { meet } from './careers';
 import { fameOf, fameStars } from './fame';
 import { addMonths } from './calendar';
@@ -235,6 +236,17 @@ const haveMet = (w: World, personId: Id): boolean =>
  */
 export const opinionOf = (w: World, from: Id, to: Id): number =>
   (to === w.playerId && haveMet(w, from) ? opinionWith(w, from, to, mindsOf(w, from, to)).value : 0);
+
+/**
+ * What they thought of the player when the quarter began, by all that had happened until the day before: for an answer that nothing done meanwhile is to change (R216). 0 for who had not
+ * met them yet.
+ */
+export function opinionAtQuarter(w: World, from: Id): number {
+  const { playerId } = w, day = quarterStart(w.day);
+  if (playerId === null || (w.player?.met[from] ?? w.day) >= day) return 0;
+  const bonds = (w.bonds[from] ?? []).map((bond) => ({ ...bond, notes: bond.notes.filter(([, noted]) => noted < day) }));
+  return opinionOf({ ...w, day, bonds: { ...w.bonds, [from]: bonds } }, from, playerId);
+}
 
 /** What that person thinks of the player and why, as far as the player may know: the traits of theirs that the player has not discovered count for nothing here, and nothing says so. Null for who has never met them. */
 export function seenOpinion(w: World, personId: Id): Opinion | null {

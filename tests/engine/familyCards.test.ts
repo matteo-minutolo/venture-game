@@ -35,8 +35,10 @@ describe('the cards of the family', () => {
 
   it('come after those of the game, each once, and to nobody who has no family', () => {
     const { lifeEvents } = loadDataPack(rawFittizioIt);
-    expect(lifeEvents.slice(-cards.length)).toEqual(cards);
-    expect(lifeEvents.slice(0, -cards.length).filter((def) => isOfFamily(def) || def.theme === 'family')).toEqual([]);
+    // Those of a group, after them, have a test of their own.
+    const from = lifeEvents.findIndex(({ id }) => id === cards[0]!.id);
+    expect(lifeEvents.slice(from, from + cards.length)).toEqual(cards);
+    expect(lifeEvents.slice(0, from).filter((def) => isOfFamily(def) || def.theme === 'family')).toEqual([]);
     const w = withPlayer('medium', { world: smallWorld(774, 0.03) });
     // The roof of a parent is of anybody who has one.
     expect(cards.filter((def) => subjectsOf(w, def).length > 0).map(({ id }) => id)).toEqual(['tettoCheGocciola']);

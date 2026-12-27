@@ -57,7 +57,7 @@ const MARKS: MarksView = { seed: 7, sectors: ['software', 'moda'], companies: [[
 /** A game that knows the marks of two companies, whose questions are answered by hand. */
 function game(marks: MarksView = MARKS) {
   const fake = fakeClient();
-  useStore.setState({ marks: { seed: marks.seed, sectors: marks.sectors, byId: new Map(marks.companies.map(([id, ...rest]) => [id, rest])), upTo: 30 } });
+  useStore.setState({ marks: { seed: marks.seed, sectors: marks.sectors, byId: new Map(marks.companies.map(([id, ...rest]) => [id, rest])), upTo: 30, upToHolding: 0 } });
   return fake;
 }
 const picture = (within_: ParentNode) => within_.querySelector<HTMLImageElement>('.mark img');
@@ -223,7 +223,7 @@ test('a drawing that does not load leaves the name readable, and is asked for ag
   try {
     const { CompanyMark: Mark } = await import('../../src/ui/components/CompanyMark');
     const { useStore: store } = await import('../../src/ui/store');
-    store.setState({ marks: { seed: 7, sectors: ['software'], byId: new Map([[20, [0, 'Alfa']]]), upTo: 20 } });
+    store.setState({ marks: { seed: 7, sectors: ['software'], byId: new Map([[20, [0, 'Alfa']]]), upTo: 20, upToHolding: 0 } });
     const { container } = render(<p><Mark id={20} name="Alfa" size="row" />Alfa</p>);
     await act(() => vi.advanceTimersByTimeAsync(50));
     expect(container.textContent).toBe('Alfa');

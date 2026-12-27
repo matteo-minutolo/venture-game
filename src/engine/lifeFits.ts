@@ -5,7 +5,10 @@
  */
 import { isFamilyFriend, seenOpinion, tieWith } from './bonds';
 import { yearsBetween } from './calendar';
-import { companiesOf, holdersOf } from './captable';
+import { holdersOf } from './captable';
+import { isTheirs } from './blocs';
+import { isHoldingId } from './holdingIds';
+import { holdingsById, workingOf } from './holdings';
 import { fameOf, fameStars } from './fame';
 import { isReal } from './identities';
 import { isMinor, isTold, kinOf, minorsOf, relationOf, relativesOf, spouseOf } from './kin';
@@ -28,6 +31,10 @@ export interface Subject { personId: Id | null; companyId: Id | null }
 const OLD_YEARS = 5, HEIR_YEARS = 2;
 /** Days at work in the same place, after which two people have worked together. */
 const TOGETHER_DAYS = 180;
+/** For how many years a holding has been there when nobody remembers what for. */
+const FORGOTTEN_YEARS = 4;
+/** For how many years a holding has paid nothing when somebody in it says so. */
+const UNPAID_YEARS = 3;
 /** From this part of the limit of attention on, hardly any is left. */
 const TIRED = 0.9;
 /** Whoever could pay a better way of life for so many years lives simply because they like to, and shares no rent; and nor does who is paid so many times what it costs. */
@@ -96,12 +103,24 @@ const hasTie = (w: World, tie: Tie): boolean => Object.keys(w.bonds).some((id) =
 const parentsOf = (w: World): Id[] => w.persons[w.playerId!]!.kin?.parents ?? [];
 const execsOf = (c: Company): Id[] => EXEC_AREAS.flatMap((area) => c.execs[area]?.personId ?? []);
 
-/** The companies where the player has one of those posts, each once. */
+/** The companies that work where the player has one of those posts, each once. */
 const withPostOf = (w: World, ...kinds: string[]): Company[] =>
-  [...new Set(rolesOf(w, w.playerId!).flatMap(({ kind, companyId }) => (kinds.includes(kind) ? [companyId] : [])))].flatMap((id) => w.companies[id] ?? []);
+  [...new Set(rolesOf(w, w.playerId!).flatMap(({ kind, companyId }) => (kinds.includes(kind) && !isHoldingId(companyId) ? [companyId] : [])))].flatMap((id) => w.companies[id] ?? []);
 const ledBy = (w: World): Company[] => withPostOf(w, 'ceo');
 /** Where the player is an executive under somebody else. */
 const worksIn = (w: World): Company[] => withPostOf(w, 'cLevel').filter(({ ceoId }) => ceoId !== w.playerId);
+
+/** The holdings for which the player decides, or of which they have a part and nobody decides any more. */
+const myHoldings = (w: World): Company[] => once('holdings', null, () => holdingsById(w).filter((c) => isTheirs(w, w.playerId!, c.id) || (c.holding.blockedSince !== null && (c.shares[w.playerId!] ?? 0) > 0)));
+/** The companies that work under the holdings for which they decide, each once. */
+const myGroup = (w: World): Company[] => once('group', null, () => [...new Set(myHoldings(w).filter(({ id }) => isTheirs(w, w.playerId!, id)).flatMap(({ id }) => workingOf(w, id)))].map((id) => w.companies[id]!));
+
+/** The holdings with a part of the company, or of the holding, for which the player decides. */
+const mineOver = (w: World, { shares }: Company): Company[] => myHoldings(w).filter(({ id }) => shares[id] !== undefined && isTheirs(w, w.playerId!, id));
+/** Whether there is a warmth between them and the player, and no opinion: they are married, or court each other. */
+const isClose = (w: World, id: Id): boolean => spouseOf(w, w.playerId!) === id || w.player!.courtship?.withId === id;
+/** Whether they are a relative of the player's, but for those. */
+const isRelative = (w: World, id: Id): boolean => !isClose(w, id) && relationOf(w, w.playerId!, id) !== null;
 
 /** The people with shares of it, but for the player. */
 const peopleWithShares = (w: World, c: Company): Id[] =>
@@ -163,6 +182,12 @@ function isKind(w: World, who: LifeWho, id: Id, companyId: Id | null): boolean {
     case 'childInLaw':
     case 'grandchild':
       return relationOf(w, player, id) === who && !isMinor(w, id);
+    case 'groupPartner':
+      return companyId !== null && !isClose(w, id) && (w.companies[companyId]?.shares[id] ?? 0) > 0 && myHoldings(w).some((one) => one.id === companyId);
+    case 'groupKin':
+      return isRelative(w, id) && isKind(w, 'groupPartner', id, companyId);
+    case 'groupLeader':
+      return companyId !== null && !isClose(w, id) && myGroup(w).some((one) => one.id === companyId && one.ceoId === id);
     default:
       if (isOfTheirs(w, id)) return false;
       break;
@@ -240,7 +265,12 @@ function lookFor(w: World, who: LifeWho): Subject[] {
       return inThem(ledBy(w), (c) => peopleWithShares(w, c));
     case 'partner':
     case 'heir':
-      return inThem(companiesOf(w, w.playerId!).map((id) => w.companies[id]!), (c) => (c.listed ? [] : peopleWithShares(w, c)));
+      return inThem(workingOf(w, w.playerId!).map((id) => w.companies[id]!), (c) => (c.listed ? [] : peopleWithShares(w, c)));
+    case 'groupPartner':
+    case 'groupKin':
+      return inThem(myHoldings(w), (c) => peopleWithShares(w, c));
+    case 'groupLeader':
+      return inThem(myGroup(w), ({ ceoId }) => [ceoId]);
     case 'parent':
       return parentsOf(w).map((personId) => ({ personId, companyId: null }));
     case 'contact':
@@ -322,11 +352,11 @@ function isTrueOfPlayer(w: World, need: LifeNeed): boolean {
     case 'notRich':
       return balance(w, player) < 12 * RICH_YEARS * w.pack.params.lifestyles[2];
     case 'holds':
-      return companiesOf(w, player).length > 0;
+      return workingOf(w, player).length > 0;
     case 'works':
       return rolesOf(w, player).some(({ kind }) => kind === 'ceo' || kind === 'cLevel');
     case 'holdsOthers':
-      return companiesOf(w, player).some((id) => w.companies[id]!.ceoId !== player);
+      return workingOf(w, player).some((id) => w.companies[id]!.ceoId !== player);
     case 'rival':
       return hasTie(w, 'rival');
     case 'noMentor':
@@ -337,6 +367,10 @@ function isTrueOfPlayer(w: World, need: LifeNeed): boolean {
       return spouseOf(w, player) !== null;
     case 'courts':
       return w.player!.courtship !== null;
+    case 'group':
+      return myGroup(w).length >= 2;
+    case 'holdingInLine':
+      return myHoldings(w).some((c) => yearsBetween(c.foundedDay, w.day) >= FORGOTTEN_YEARS && mineOver(w, c).length > 0);
     case 'tired':
       return attentionOf(w, player) >= TIRED * w.pack.params.team.attentionLimit;
     default:
@@ -396,6 +430,20 @@ function isTrueOf(w: World, need: LifeNeed, { personId, companyId }: Subject): b
     }
     case 'theyWorkForMe':
       return c !== undefined && execsOf(c).includes(personId!);
+    case 'groupUnpaid':
+      return c?.holding !== undefined && yearsBetween(c.holding.lastPaidOut ?? c.foundedDay, w.day) >= UNPAID_YEARS;
+    case 'namedPrice':
+      return c?.holding?.buyout?.byId === personId && c.holding.buyout.toId === w.playerId;
+    case 'otherLeader':
+      return myGroup(w).some(({ ceoId }) => ceoId !== personId && ceoId !== w.playerId);
+    case 'underTwoHoldings':
+      return c !== undefined && mineOver(w, c).some((one) => mineOver(w, one).length > 0);
+    case 'childrenLead': {
+      const isChild = (id: Id) => relationOf(w, w.playerId!, id) === 'child';
+      return isChild(personId!) && myGroup(w).some(({ id, ceoId }) => id !== companyId && ceoId !== personId && isChild(ceoId));
+    }
+    case 'kinTogether':
+      return c !== undefined && peopleWithShares(w, c).some((id) => id !== personId && isFit(w, id) && isRelative(w, id));
     case 'hasCustomers':
       return c !== undefined && c.stage !== 'idea';
     case 'thirdPartner':

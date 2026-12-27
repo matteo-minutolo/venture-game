@@ -3,13 +3,15 @@
  * Changing the order changes the history of every seed.
  */
 import { stepAbilitiesYear } from './abilities';
+import { decidedBy } from './blocs';
 import { followRound, removeIndependent, seatIndependent, setChair, syncBoard } from './board';
 import { isMonthStart, isQuarterStart, isYearStart } from './calendar';
 import { companiesOf } from './captable';
 import { stepFameYear } from './fame';
 import { stepCompanyMonth } from './financials';
 import { splitGrown, stepFoundingDay } from './founding';
-import { awaitAgain, closingHolds, isBoardVoting, namesFormerCeo, refreshAttention, sideOf, stepMotionsDay, voidMotion } from './governance';
+import { awaitAgain, closingHolds, isBoardVoting, keepsHead, namesFormerCeo, refreshAttention, sideOf, stepMotionsDay, voidMotion } from './governance';
+import { fillHole } from './holdingMoney';
 import { stepFundsYear } from './investors';
 import {
   dividendDue, endCompany, maybeProposeDividend, payDividend, stepDistressMonth, stepFoundingMonth,
@@ -32,6 +34,11 @@ import { closeFamilyOf, stepFamilyMonth, stepFamilyYear } from './household';
 import { stepPlayerDay, stepPlayerMonth } from './player';
 import { tidyWork } from './commands';
 import { closeBondsOf } from './bonds';
+import { stepGroupsMonth } from './groups';
+import { stepHoldingsMonth } from './holdingMonth';
+import { isHolding } from './holdings';
+import { stepHoldingPricesDay, stepHoldingsQuarter, stepPartnersDay } from './partners';
+import { closingWaits, settleReshape } from './reshape';
 import { stepTies } from './gestures';
 import { closeJobsOf, handOver, stepJobsDay, stepJobsMonth, succession } from './jobs';
 import { stepDiscovery } from './discovery';
@@ -53,7 +60,7 @@ import { insertAscending } from './util';
 /** Days for which a company stays up for sale after its shareholders decide so. */
 const SEEKING_SALE_DAYS = 365;
 
-/** Runs the step for every company of today, by ascending id, skipping those that end meanwhile. */
+/** Runs the step for every company of today that works, by ascending id, skipping those that end meanwhile. */
 function forEachCompany(w: World, step: (c: Company) => void): void {
   for (const id of [...w.companyIds]) {
     const company = w.companies[id];
@@ -73,6 +80,11 @@ function applyMotion(w: World, m: Motion, later: Motion[]): boolean {
   // Whoever asked for it is told also of a no.
   if (m.kind === 'acquisition') return settleOffer(w, m);
   const company = w.companies[m.companyId];
+  if (company !== undefined && isHolding(company) && keepsHead(w, m)) {
+    // Sent away by few, and kept by most: they decide for it from now on, and the boards under it follow.
+    company.holding.votedIn = company.ceoId;
+    syncBoard(w, company);
+  }
   if (m.status !== 'passed' || company === undefined) return false;
   switch (m.kind) {
     case 'capitalIncrease':
@@ -103,14 +115,19 @@ function applyMotion(w: World, m: Motion, later: Motion[]): boolean {
         const comes = named !== null && named !== company.ceoId
           && (named === w.playerId ? isInGame(w) : wouldLead(w, company, named));
         // With nobody named, the player may be asked first: until they answer, whoever leads the company stays.
-        if (named === null && succession(w, company, 'dismissed')) break;
+        if (named === null && !isHolding(company) && succession(w, company, 'dismissed')) break;
+        if (comes && isHolding(company)) company.holding.votedIn = named;
         // Whoever leads the company and has asked for somebody in their place leaves it by choice: nobody has put them out.
         if (comes && company.ceoId === w.playerId && m.proposerId === w.playerId) handOver(w, w.playerId, company, named);
         else appointCeo(w, company, comes ? named : null, 'dismissed', comes ? null : named);
         if (comes) noteChange(w, m, company, named, 'comes');
       }
       break;
-    case 'liquidation':
+    case 'liquidation': {
+      // The shares that a holding has change hands: not on a day on which who asks for it may not trade them.
+      const waits = isHolding(company) ? closingWaits(w, m) : null;
+      if (waits === 'waits') hold(w, company, m);
+      if (waits !== null) break;
       // The till they agreed to share is not to be filled by others in the meantime.
       if (isRoundOpen(w, company.id)) {
         voidMotion(w, m, 'raising');
@@ -120,8 +137,14 @@ function applyMotion(w: World, m: Motion, later: Motion[]): boolean {
         voidMotion(w, m, 'cashChanged');
         break;
       }
+      // Its debts are not left to nobody: who has asked for it pays them, or it goes on (R211).
+      if (isHolding(company) && !fillHole(w, m.proposerId, company)) {
+        voidMotion(w, m, 'cashChanged');
+        break;
+      }
       endCompany(w, company.id, 'liquidated');
       return true;
+    }
     case 'seekSale':
       company.seekingSaleUntil = w.day + SEEKING_SALE_DAYS;
       break;
@@ -161,6 +184,11 @@ function applyMotion(w: World, m: Motion, later: Motion[]): boolean {
       else if (!seatIndependent(w, company, m.payload.personId!)) voidMotion(w, m, 'candidateGone');
       else noteChange(w, m, company, m.payload.personId!, 'comes');
       break;
+    case 'related':
+    case 'reshape':
+      if (settleReshape(w, m)) hold(w, company, m);
+      // It may have ended with the change.
+      return w.companies[m.companyId] === undefined;
     case 'revokeIndependent':
       if (isBoardVoting(w, company)) hold(w, company, m);
       // Whoever has left the board since was removed by nobody.
@@ -176,7 +204,8 @@ function applyMotion(w: World, m: Motion, later: Motion[]): boolean {
  * director while the board is voting on an item: who counts the heads does not change
  * during a vote, whoever asks (as for seats that follow shares). The motion goes back
  * among those awaiting an outcome, passed and not yet carried out, and comes up again
- * each day until the board has stopped voting.
+ * each day until the board has stopped voting. The same for a deal of a holding that waits
+ * for the day on which its shares may be traded (`Motion.waitsSince`).
  */
 function hold(w: World, company: Company, m: Motion): void {
   awaitAgain(w, m);
@@ -240,14 +269,14 @@ function voteAndSway(w: World, m: Motion, voterId: Id): 'yes' | 'no' | null {
 }
 
 /**
- * Tells the player how a vote ended in a company they hold shares of, or on whose board
+ * Tells the player how a vote ended in a company on whose shares they decide, by themself or through a holding, or on whose board
  * they sit or are sat for; returns the entry of the log, if there is one.
  */
 function reportMotion(w: World, m: Motion): News | null {
   const player = w.playerId;
   const company = w.companies[m.companyId];
   if (player === null || company === undefined) return null;
-  const holds = (company.shares[player] ?? 0) > 0;
+  const holds = decidedBy(w, company, player) > 0;
   const sits = (company.board?.seats ?? []).some((seat) => seat.personId === player || seat.holderId === player);
   if (!holds && !sits) return null;
   // How each director has voted is for who sits with them.
@@ -263,11 +292,13 @@ function reportMotion(w: World, m: Motion): News | null {
  * been: a vote that passed and then came to nothing (the person it named had gone, the
  * company was sold the same day) is told as it ended, not as it was counted; and a
  * decision that waits for the board to stop voting is not told yet, but the day it is
- * carried out.
+ * carried out. Of a deal that waits for the day on which its shares may be traded it is told
+ * once that it does; and then only if it comes to nothing, for what is done is told as such.
  */
 function amendReports(w: World, told: [Motion, News][]): void {
   for (const [m, entry] of told) {
-    if (m.reported) entry.data.outcome = m.status;
+    if (m.waitsSince === w.day && !m.reported) entry.data.outcome = 'waits';
+    else if (m.reported && (m.waitsSince === undefined || m.status === 'void')) entry.data.outcome = m.status;
     else {
       w.news.splice(w.news.lastIndexOf(entry), 1);
       w.playerNewsCount -= 1;
@@ -280,6 +311,7 @@ function stepDay(w: World, boards: Set<Id>): void {
   // Before anything can take the shares away: they were promised.
   stepFoundingDay(w);
   stepPricesDay(w);
+  stepHoldingPricesDay(w);
   // Before anybody leaves a post today, and after the prices: what people learn moves none.
   if (isYearStart(w.day)) stepExperienceYear(w);
   const resolved = stepMotionsDay(w, (m, voterId) => voteAndSway(w, m, voterId), boards);
@@ -293,6 +325,7 @@ function stepDay(w: World, boards: Set<Id>): void {
   amendReports(w, told);
   stepRoundsDay(w, (company, round, seat) => followRound(w, company, round, seat));
   stepPlayerDay(w);
+  stepPartnersDay(w);
   stepJobsDay(w);
   stepSetbacksDay(w);
 }
@@ -313,10 +346,12 @@ function stepMonth(w: World): void {
     // Last: the stage, the shareholders and the people at the top are those of this month.
     syncBoard(w, c);
   });
+  stepHoldingsMonth(w);
   stepFoundingMonth(w);
   stepAcquisitionsMonth(w);
   // What the player had pending on them was agreed before the news.
   for (const { id } of stepChallengesMonth(w)) cancelPendingOn(w, id);
+  stepGroupsMonth(w);
   stepPlayerMonth(w);
   stepJobsMonth(w);
   stepSetbacksMonth(w);
@@ -403,6 +438,7 @@ export function advanceDay(w: World): void {
       stepCoursesQuarter(w, c);
       maybeProposeIpo(w, c);
     });
+    stepHoldingsQuarter(w);
   }
   if (isYearStart(w.day)) stepYear(w);
   // After the month: a course weighs on as many as it lasts.

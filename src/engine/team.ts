@@ -6,18 +6,21 @@
  * reaches prices only through the accounts and the slow opinions that follow.
  */
 import { abilityFor, abilityOf } from './abilities';
+import { personOf } from './beside';
 import { isPlayersTeam, leansTowards, likingSeen } from './bonds';
 import { isYearStart, monthsBetween, quarterStart, ymd } from './calendar';
-import { chairCandidate, leaveSeat, noteTable, syncBoard, wouldSit } from './board';
-import { companiesOf, holdersOf, isFounder, issueShares } from './captable';
+import { blocOf } from './blocs';
+import { chairCandidate, controllerOf, leaveSeat, noteTable, syncBoard, wouldSit } from './board';
+import { companiesOf, isFounder, issueShares } from './captable';
 import { bumpFame, fameOf, leadFame } from './fame';
 import { runwayMonths } from './financials';
 import { endLean, foundedOf, keepPowers } from './founded';
 import { voidFormerCeoMotions } from './governance';
 import { heldForOffer, succession } from './jobs';
+import { isHolding } from './holdings';
 import { isMinor } from './kin';
 import { isTooEarly, putEarly, unrestIn } from './placing';
-import { isKinId } from './kinIds';
+import { GROUP_DRAW, isKinId } from './kinIds';
 import { abilityStars } from './knowledge';
 import { hiresAlone, keepsCourse } from './mandate';
 import { attach, movedBy, noted } from './marks';
@@ -35,7 +38,7 @@ import { noteDeed } from './deeds';
 import { recordStory } from './story';
 import { swayOf } from './sways';
 import { leverOf } from './traits';
-import { ABILITIES, COURSES, WORLD } from './types';
+import { ABILITIES, COURSES, PUBLIC, WORLD } from './types';
 import type { Company, Course, Day, Exec, ExecArea, Id, LeaveHow, Person, Role, World } from './types';
 import { insertAscending } from './util';
 import { annualProfit } from './valuation';
@@ -66,7 +69,7 @@ function hasOperativePost(w: World, personId: Id): boolean {
 
 /** Whether the person could be offered a post: alive, run by the game, young enough and holding no operative post. */
 export function isOpenToPosts(w: World, personId: Id): boolean {
-  const person = w.persons[personId];
+  const person = personOf(w, personId);
   if (person === undefined || person.deathDay !== null || personId === w.playerId || isMinor(w, personId)) return false;
   return age(w, person) < w.pack.params.team.retireAge && !hasOperativePost(w, personId);
 }
@@ -196,6 +199,7 @@ function whoCouldRise(w: World, c: Company): Id[] {
 /** Whether that person, run by the game, could lead the company today and would: what they were asked months ago may no longer hold. */
 export function wouldLead(w: World, c: Company, personId: Id): boolean {
   if (personId === w.playerId || personId === c.ceoId) return false;
+  if (isHolding(c)) return couldHead(w, c, personId);
   return whoCouldRise(w, c).includes(personId) || wouldJoin(w, c, 'ceo', personId, withinReach(w, c));
 }
 
@@ -225,6 +229,8 @@ const CANDIDATE_DRAW = 12;
  * the observer come first (for a seat, the most famous), the lowest id among equals.
  */
 export function candidatesFor(w: World, c: Company, post: ExecArea | 'ceo' | 'director', observerId: Id): Id[] {
+  // Whoever comes to lead a holding is of those who have it, or sit on its board: it hires nobody.
+  if (isHolding(c) && post !== 'director') return post === 'ceo' ? couldLeadHolding(w, c).filter((id) => id !== w.playerId) : [];
   const own = post === 'ceo' ? whoCouldRise(w, c) : [];
   const { y, m } = ymd(w.day);
   const postIndex = post === 'director' ? ABILITIES.length : ABILITIES.indexOf(abilityFor(post));
@@ -443,7 +449,7 @@ export function vacate(w: World, c: Company, area: ExecArea, how: LeaveHow, byIt
 /**
  * Through whose eyes a new CEO is chosen: the Chair's; without one, or if it is the player,
  * those of the director run by the game who would chair the board; or else of the largest
- * shareholder who is a person run by the game, or everybody's. Never the player's: what they
+ * shareholder, by themself and through holdings, who is a person run by the game, or everybody's. Never the player's: what they
  * happen to know must not change whom the company takes. In a game begun before abilities were
  * five, a company without a Chair chooses as it did then, whoever its largest shareholder is.
  */
@@ -451,8 +457,9 @@ export function chooserOf(w: World, c: Company): Id {
   const chairId = c.board?.chairId ?? null;
   if (chairId !== null && chairId !== w.playerId) return chairId;
   const asThen = chairId === null && !w.pack.params.abilities.grows;
-  const largest = () => holdersOf(w, c.id).find(({ holderId }) =>
-    w.persons[holderId] !== undefined && (asThen || holderId !== w.playerId))?.holderId;
+  const by = blocOf(w, c);
+  const largest = () => Object.keys(by).map(Number).sort((a, b) => by[b]! - by[a]! || a - b)
+    .find((id) => w.persons[id] !== undefined && (asThen || id !== w.playerId));
   return (asThen ? null : chairCandidate(w, c)) ?? largest() ?? WORLD;
 }
 
@@ -469,6 +476,7 @@ export function appointCeo(
 ): Person {
   const outgoing = c.ceoId;
   if (personId === outgoing) throw new Error(`person ${personId} already leads company ${c.id}`);
+  if (isHolding(c)) return appointHead(w, c, personId, how);
   if (personId !== null) mustBeAbleToTake(w, c, personId, 'ceo');
   // Asked while who leads it is still there: it is their doing.
   const isEarly = personId !== null && how !== 'founded' && isTooEarly(w, c, personId, 'ceo');
@@ -517,6 +525,59 @@ export function appointCeo(
   if (isEarly) putEarly(w, c, ceo.id);
   shedOverload(w, ceo.id);
   return ceo;
+}
+
+/** Whether somebody could be at the head of that holding: it takes nobody away from their work. */
+const couldHead = (w: World, c: Company, id: Id): boolean =>
+  id !== c.ceoId && personOf(w, id)?.deathDay === null && !isMinor(w, id) && (id === w.playerId || canTake(w, id, 'ceo', c.id));
+
+/**
+ * Who could come to lead a holding, best placed first: who decides on more than half of it; who chairs its board, or would, and the other directors; and who decides on some of it,
+ * the most first. Where nobody has voted on it, who has the largest part comes before the board: they decide for it at once.
+ */
+function couldLeadHolding(w: World, c: Company, isVoted = true): Id[] {
+  const by = blocOf(w, c);
+  const controller = controllerOf(by, c.sharesOutstanding);
+  const chairs = [c.board?.chairId ?? null, chairCandidate(w, c, [c.ceoId])];
+  const holders = Object.keys(by).map(Number).sort((a, b) => by[b]! - by[a]! || a - b);
+  const directors = [...chairs, ...(c.board?.seats ?? []).map((seat) => seat.personId)];
+  const all = isVoted ? [controller, ...directors, ...holders] : [controller, holders.find((id) => id !== PUBLIC) ?? null, ...directors, ...holders];
+  // The player comes to lead only what is theirs: nobody puts them at the head of the rest unasked.
+  return [...new Set(all.filter((id) => id !== null))].filter((id) => couldHead(w, c, id) && (id !== w.playerId || id === controller));
+}
+
+/** Among the draws of groups, that of who comes to lead a holding that has nobody. */
+const FOR_HEAD = 2;
+
+/**
+ * The same for a holding, which looks for nobody outside and draws nothing from the generator of the world: with nobody named, whoever has more than half of it comes to lead it, the
+ * player too; or else who its board has at its head. To lead one is no work: it costs no fame to leave it, and nobody is sought elsewhere for that. Where nobody has more than half
+ * of it, whoever leads it decides for all it has: the boards under it follow at once.
+ */
+function appointHead(w: World, c: Company, personId: Id | null, how: LeaveHow | 'founded'): Person {
+  const outgoing = c.ceoId;
+  if (personId !== null) mustBeAbleToTake(w, c, personId, 'ceo');
+  const anybody = () => Object.keys(w.persons).map(Number).filter((id) => id !== w.playerId && couldHead(w, c, id))
+    .map((id) => ({ id, at: hash01(w.seed, c.id, GROUP_DRAW, FOR_HEAD, w.day, id) })).sort((a, b) => a.at - b.at)[0]?.id;
+  const chosen = personId ?? couldLeadHolding(w, c, how === 'dismissed')[0] ?? anybody();
+  const head = chosen === undefined ? createPerson(w) : w.persons[chosen]!;
+  if (rolesOf(w, outgoing).some((role) => role.companyId === c.id && role.kind === 'ceo')) removeRole(w, outgoing, c.id, 'ceo');
+  addRole(w, { personId: head.id, companyId: c.id, kind: 'ceo', area: null, sinceDay: w.day });
+  [c.ceoId, c.ceoSinceDay] = [head.id, w.day];
+  // Nobody sends away who leads a holding but by a vote, which puts there who comes; whoever comes otherwise has been voted for only if it says so already.
+  if (how === 'dismissed') c.holding!.votedIn = head.id;
+  else if (c.holding!.votedIn !== head.id) delete c.holding!.votedIn;
+  voidFormerCeoMotions(w, c);
+  syncBoard(w, c);
+  if (head.id === w.playerId) noteTable(w, c);
+  if (how !== 'founded') {
+    addNews(w, { kind: 'ceoChanged', companyId: c.id, personId: head.id, data: { name: fullName(head), how } });
+    if (outgoing === w.playerId && how !== 'died') reportPostLost(w, c, { kind: 'ceo', area: null }, how);
+  }
+  shedOverload(w, head.id);
+  // Whoever led it keeps their seat there, which cost them nothing until now.
+  shedOverload(w, outgoing);
+  return head;
 }
 
 /**

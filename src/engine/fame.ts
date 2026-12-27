@@ -5,14 +5,15 @@
  * a belief of the market: fame reaches a company through what later tasks read.
  */
 import { abilityOf } from './abilities';
+import { everyPerson, personOf } from './beside';
 import { hash01 } from './rng';
 import { richestPersons } from './rankings';
 import { inStars, movedBy, noted } from './marks';
 import type { TraitMark } from './marks';
 import { leverOf } from './traits';
 import { ABILITIES } from './types';
-import type { Company, Id, World } from './types';
-import { annualProfit, revenueByYear } from './valuation';
+import type { Company, Day, Id, World } from './types';
+import { annualProfit, revenueByYear, trueValuation } from './valuation';
 
 /** What tells the fame of a person from the other things drawn from the seed and their id. */
 const FAME_DRAW = 8;
@@ -21,7 +22,7 @@ const DAYS_IN_POST = 365;
 
 /** The fame of a person, 0..1; that of somebody average for nobody. */
 export function fameOf(w: World, personId: Id | null | undefined): number {
-  const person = personId == null ? undefined : w.persons[personId];
+  const person = personId == null ? undefined : personOf(w, personId);
   return person === undefined ? w.pack.params.fame.centre : person.repIndustry;
 }
 
@@ -98,18 +99,32 @@ export type FameEvent = 'ipo' | 'soldWell' | 'bankrupt' | 'liquidated';
  */
 export function onCompanyEvent(w: World, c: Company, event: FameEvent): TraitMark[] {
   const { events, chairShare, execShare } = w.pack.params.fame;
-  const change = events[event];
-  const counted = [c.ceoId];
-  const marks = bumpFame(w, c.ceoId, change);
-  const also = (personId: Id, share: number): void => {
+  const counted: Id[] = [], marks: TraitMark[] = [];
+  const also = (personId: Id, share: number, sinceDay: Day): void => {
     if (counted.includes(personId)) return;
     counted.push(personId);
-    marks.push(...bumpFame(w, personId, share * change));
+    marks.push(...bumpFame(w, personId, share * events[event] * (event === 'soldWell' && countsWhatIsKept(w, personId) ? keptSince(w, c, sinceDay) : 1)));
   };
-  const chairId = c.board?.chairId ?? null;
-  if (chairId !== null) also(chairId, chairShare);
-  for (const exec of Object.values(c.execs)) if (exec !== null) also(exec.personId, execShare);
+  also(c.ceoId, 1, c.ceoSinceDay);
+  if (c.board !== null && c.board.chairId !== null) also(c.board.chairId, chairShare, c.board.chairSinceDay ?? c.foundedDay);
+  for (const exec of Object.values(c.execs)) if (exec !== null) also(exec.personId, execShare, exec.sinceDay);
   return marks;
+}
+
+/** Whether what somebody has made of a company is looked at when it is sold: of everybody in games begun since the world has groups of its own; in those of before, which go on as they did, of the player alone. */
+const countsWhatIsKept = (w: World, personId: Id): boolean => personId === w.playerId || w.pack.params.holding.reach === 'world';
+
+/** The part of what a company was worth down to which whoever has emptied it has no merit left in selling it. */
+const EMPTIED = 0.5;
+
+/**
+ * How much of the merit of selling a company well is of who came to a post there on that day, 0..1: all of it if it is worth no less than it was then, nothing if it is worth half or less, and in proportion
+ * in between (R249). By what its accounts keep of the month in which they came, or of the first there is; all of it for who has been there since it was founded.
+ */
+function keptSince(w: World, c: Company, sinceDay: Day): number {
+  if (sinceDay <= c.foundedDay) return 1;
+  const then = (c.history.filter(({ day }) => day <= sinceDay).at(-1) ?? c.history[0])?.valuation ?? 0;
+  return then <= 0 ? 1 : Math.min(1, Math.max(0, (trueValuation(w, c) / then - EMPTIED) / (1 - EMPTIED)));
 }
 
 /** What a year at the head of the company brings its CEO, once they have led it for a year. */
@@ -139,7 +154,7 @@ export function stepFameYear(w: World): void {
     bumpFame(w, personId, fame.yearly.richList);
   }
   // Each on their own: the order does not matter.
-  for (const person of Object.values(w.persons)) {
+  for (const person of everyPerson(w)) {
     // With time alone it goes the same way for all.
     if (person.deathDay === null) person.repIndustry = moved(w, person.repIndustry, fame.driftY * (fame.centre - person.repIndustry));
   }

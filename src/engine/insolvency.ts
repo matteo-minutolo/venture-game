@@ -1,6 +1,7 @@
 /** What happens to a player out of cash for too long: forced sales and, in the end, game over. */
 import { syncBoard } from './board';
 import { companiesOf, holdersOf } from './captable';
+import { payTheirOwner } from './holdingMoney';
 import { livingCostM } from './household';
 import { mostToTake } from './ideaWorth';
 import { aiEstimateValue, matchingInvestors } from './investors';
@@ -8,7 +9,7 @@ import { incomeM } from './jobs';
 import { balance } from './ledger';
 import { tradableToday, tradeListed } from './listed';
 import { addNews } from './news';
-import { cancelBid, cancelListing, cancelOffer, cancelSubscription, sharesForSale } from './pending';
+import { cancelBid, cancelListing, cancelOffer, cancelSubscription, trimListings } from './pending';
 import { maySellTo, playerOf, playerShortfall, sellPrivate } from './playerBooks';
 import { closeStudyOf } from './study';
 import { PUBLIC } from './types';
@@ -121,14 +122,6 @@ function sellPrivately(w: World, player: Id, c: Company): Sale {
   return { companyId: c.id, shares: sold, amount };
 }
 
-/** Withdraws the latest listings of shares that are no longer there. */
-function trimListings(w: World, player: Id, state: PlayerState, c: Company): void {
-  for (const listing of Object.values(state.listings).reverse()) {
-    if (sharesForSale(w, c.id) <= (c.shares[player] ?? 0)) return;
-    if (listing.companyId === c.id) cancelListing(w, listing, 'outOfCash');
-  }
-}
-
 /**
  * Tells the player what was sold and what all the sales together were enough for:
  * not even the hole, the hole, or some months of expenses too.
@@ -159,12 +152,16 @@ function endGame(w: World, state: PlayerState): void {
 export function settleShortfall(w: World): void {
   const { id: player, state } = playerOf(w)!;
   releaseEscrow(w, state);
+  // What is theirs in a holding comes before what they would sell at half price.
+  payTheirOwner(w, () => stillNeeded(w), false);
   const held = companiesOf(w, player).map((id) => companyOf(w, id));
   const sales = held.filter((c) => c.listed).map((c) => sellListed(w, player, c));
   for (const c of held.filter((x) => !x.listed)) {
     sales.push(sellPrivately(w, player, c));
-    trimListings(w, player, state, c);
+    trimListings(w, c);
   }
+  // And whatever is in it before they lose the game.
+  if (playerShortfall(w) > 0 && state.negativeMonths >= LAST_MONTH - 1) payTheirOwner(w, () => stillNeeded(w), true);
   report(w, sales);
   if (playerShortfall(w) === 0) {
     state.negativeMonths = 0;

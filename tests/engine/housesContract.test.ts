@@ -360,6 +360,8 @@ describe('what is told', () => {
 describe('the pages', () => {
   it('list them by what is asked, with that of the player apart, and nothing hidden', () => {
     const { w, me, mine, ally, foe, heads: [head], children: [[grown, small]], companyIds } = scene();
+    // Only the two that are laid, and that of who is played.
+    for (const id of Object.keys(w.houses).map(Number)) if (![mine, ally, foe].includes(id)) houses.endHouse(w, id, 'faded');
     const { total, mine: own, rows, areThereOthers } = housesView(w, me, 'companies');
     expect([total, areThereOthers, own!.familyId, rows.map(({ familyId }) => familyId).sort()]).toEqual([3, true, mine, [mine, ally, foe].sort()]);
     expect(rows.find(({ familyId }) => familyId === foe)!.tie).toMatchObject({ kind: 'feud', why: 'takeover', isMine: true });

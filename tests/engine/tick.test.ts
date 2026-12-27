@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { isMinor } from '../../src/engine/kin';
 import { rawFittizioIt } from '../../src/datapacks/fittizio-it';
 import { addMonths, isoFromDay, monthsBetween } from '../../src/engine/calendar';
 import { issueShares } from '../../src/engine/captable';
@@ -736,7 +737,8 @@ describe('rankings', () => {
   it('put the richest living people first', () => {
     const w = smallWorld();
     const all = richestPersons(w, Infinity);
-    const living = Object.values(w.persons).filter((p) => p.deathDay === null);
+    // Of who is not of age nobody counts what they have.
+    const living = Object.values(w.persons).filter((p) => p.deathDay === null && !isMinor(w, p.id));
     expect(all).toHaveLength(living.length);
     expect(all.every((r, i) => i === 0 || r.netWorth <= all[i - 1]!.netWorth)).toBe(true);
     expect(all[0]!.netWorth).toBe(netWorth(w, all[0]!.personId));

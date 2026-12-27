@@ -169,7 +169,9 @@ export function forgetOldHouses(w: World, named: ReadonlySet<Id> = new Set()): v
       if (!isThere.has(id)) continue;
       if (isMinor(w, id)) continue;
       // A household goes together, with the children who are not of age; whoever has grown children stays with them.
-      const spouse = spouseOf(w, id), both = spouse !== null && isThere.has(spouse) ? [id, spouse] : [id];
+      const spouse = spouseOf(w, id), both = spouse === null ? [id] : [id, spouse];
+      // Nor does who has married into another great family: they are kept for that.
+      if (spouse !== null && !isThere.has(spouse)) continue;
       const children = [...new Set(both.flatMap((one) => kinOf(w, one).children))].filter((child) => w.persons[child]?.deathDay === null), home = [...both, ...children];
       if (home.includes(headId) || !children.every((child) => isMinor(w, child)) || !home.every((one) => mayLeave(w, one, named))) continue;
       for (const one of home) {

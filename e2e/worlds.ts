@@ -794,6 +794,9 @@ export const WORLDS: Record<string, () => World> = {
   founderLeads() {
     const { w } = seatedWithMost((world, c) => isFounder(world, c, c.ceoId));
     neverStop(w);
+    // Nobody buys it before the board has met.
+    const { mna } = w.pack.params.model;
+    w.pack.params.model.mna = { ...mna, offerProbabilityM: Object.fromEntries(Object.keys(mna.offerProbabilityM).map((stage) => [stage, 0])) as typeof mna.offerProbabilityM };
     return w;
   },
   /** Somebody of a hundred and four, who thinks well of the player and knows far more than they do: they say yes today, and will not see another January. */

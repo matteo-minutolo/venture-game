@@ -1,6 +1,7 @@
 /** What the partners of a holding keep in mind of a deal between it and who commands it (R223): whoever lost by it says no to the next, and thinks the worse of them. */
 import { describe, expect, it } from 'vitest';
 import { opinionOf, seenOpinion } from '../../src/engine/bonds';
+import { voiceOf } from '../../src/engine/blocs';
 import { syncBoard } from '../../src/engine/board';
 import { addMonths, nextQuarterStart } from '../../src/engine/calendar';
 import { issueShares, multiplyShares, transferShares } from '../../src/engine/captable';
@@ -248,6 +249,29 @@ describe('nobody gets round it (R240)', () => {
       const holds = (id: Id) => w.bonds[id]?.some(({ to, notes }) => to === me(w) && notes.some(([kind]) => kind === 'ownDeal')) ?? false;
       expect([holds(brother), holds(sister)]).toEqual([dealer === 'me', true]);
       expect(checkInvariants(w)).toEqual([]);
+    }
+  });
+
+  it('nor by whoever comes to decide for a holding that was a partner: what it had lost they remember, as it was before (R223)', () => {
+    for (const nobody of [false, true]) {
+      const { w, works: [a, b] } = scene();
+      const [before, after] = [mkPerson(w).id, mkPerson(w).id];
+      const between = mkHolding(w, { ceoId: nobody ? after : before, holders: nobody ? [[before, 500], [after, 500]] : [[before, 1_000]] });
+      const h = mkHolding(w, { ceoId: me(w), holders: [[me(w), 600_000], [between.id, 400_000]], cash: 100_000_000_000_00 });
+      if (nobody) between.holding.blockedSince = w.day;
+      for (const one of [between, h]) syncBoard(w, one);
+      expect(voiceOf(w, between.id)).toBe(nobody ? null : before);
+      noteDealt(w, h.id, a!.id, 'in', me(w), 100, Math.round(publicWorth(w, a!) / 10));
+      expect(last(h).who).toEqual(nobody ? [between.id] : [before, between.id]);
+      losesWorth(w, a!.id);
+      between.holding.blockedSince = null;
+      transferShares(w, between.id, before, after, nobody ? 500 : 1_000);
+      expect([voiceOf(w, between.id), lostByDeals(w, h, after)]).toEqual([after, true]);
+      const m = openMotion(w, h.id, 'related', me(w), { companyId: b!.id, fromId: me(w), toId: h.id, shares: 10, pricePerShare: Math.round(publicWorth(w, b!) / b!.sharesOutstanding) });
+      stepHoldingsQuarter(w);
+      advanceDay(w);
+      expect(m.votes[after]).toBe('no');
+      expect(w.bonds[after]?.some(({ to, notes }) => to === me(w) && notes.some(([kind]) => kind === 'ownDeal'))).toBe(true);
     }
   });
 

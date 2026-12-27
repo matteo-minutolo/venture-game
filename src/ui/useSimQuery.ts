@@ -1,9 +1,7 @@
 /** Reading from the simulation: answers that keep up with time as it passes. */
 import { useEffect, useState } from 'react';
+import { paceOf } from './pace';
 import { useStore } from './store';
-
-/** While time passes, each answer is asked for again at most this often. */
-const REFRESH_MS = 500;
 
 export interface Answer<T> {
   value: T;
@@ -12,8 +10,8 @@ export interface Answer<T> {
 }
 
 /**
- * Asks at once when the question changes or the player has done something, then again as days pass. The previous
- * answer stays until the new one arrives; late answers to old questions are dropped.
+ * Asks at once when the question changes, the player has done something or time stops, then again as days pass, as often
+ * as `pace.ts` lets it. The previous answer stays until the new one arrives; late answers to old questions are dropped.
  */
 export function useSimQuery<T>(
   q: string,
@@ -31,16 +29,14 @@ export function useSimQuery<T>(
     let current = true;
     let busy = false;
     let stale = false;
-    let askedAt = 0;
-    let timer: ReturnType<typeof setTimeout> | undefined;
+    let ran = useStore.getState().speed !== 0;
+    const pace = paceOf(client);
 
     const ask = async () => {
-      timer = undefined;
       busy = true;
       stale = false;
-      askedAt = performance.now();
       try {
-        const value = await client.query<T>(q, ...asked);
+        const value = await pace.count(client.query<T>(q, ...asked));
         if (!current) return;
         setAnswer({ value, args: asked });
         setFailed(false);
@@ -53,14 +49,21 @@ export function useSimQuery<T>(
     };
     const askLater = () => {
       if (busy) stale = true;
-      else timer ??= setTimeout(ask, Math.max(0, askedAt + REFRESH_MS - performance.now()));
+      else pace.later(ask);
+    };
+    const onTick = () => {
+      const runs = useStore.getState().speed !== 0, hasStopped = ran && !runs;
+      ran = runs;
+      if (!hasStopped || busy) return askLater();
+      pace.forget(ask);
+      void ask();
     };
 
     void ask();
-    const stopListening = client.onTick(askLater);
+    const stopListening = client.onTick(onTick);
     return () => {
       current = false;
-      clearTimeout(timer);
+      pace.forget(ask);
       stopListening();
     };
   }, [client, q, question, commands]);

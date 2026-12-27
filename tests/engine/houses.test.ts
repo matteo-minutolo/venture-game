@@ -52,10 +52,10 @@ const scene = () => {
   w.day += 1;
   return { w, me: w.playerId!, ...addHouses(w) };
 };
-/** The next first of the month that is that family's. */
-const turnOf = (w: World, familyId: Id): void => {
+/** The next first of April, on which they are all looked at. */
+const look = (w: World): void => {
   const at = w.day;
-  w.day = addMonths(at - ymd(at).d + 1, (familyId % 12) + 1 - ymd(at).m);
+  w.day = addMonths(at - ymd(at).d + 1, 4 - ymd(at).m);
   while (w.day <= at) w.day = addMonths(w.day, 12);
   stepHousesMonth(w);
 };
@@ -149,6 +149,21 @@ describe('how they live', () => {
     expect(mean, String(mean)).toBeGreaterThan(1.3);
     expect(mean).toBeLessThan(3.2);
     expect([lives.filter(({ wed }) => wed).length / 200 > 0.75, lives.some(({ children }) => children === 0), lives.some(({ grand }) => grand)]).toEqual([true, true, true]);
+  });
+
+  it('each in a month of the year that is always the same, and nobody twice', () => {
+    const { w, ally, foe } = scene();
+    Object.assign(w.pack.params.houses, { reach: 'world', perScale: 0 });
+    const lived: Record<Id, number[]> = { [ally]: [], [foe]: [] };
+    // Everybody marries as soon as it is asked, and parts from nobody: whoever is alone in a month and not in the next has lived it.
+    w.pack.params.dynasty.relatives.marryY = [[18, 1]];
+    for (const familyId of [ally, foe]) for (let i = 0; i < 24; i++) {
+      const one = structuredClone(w), alone = w.families[familyId]!.memberIds.find((id) => spouseOf(w, id) === null && yearsBetween(w.persons[id]!.birthDay, w.day) >= 18)!;
+      one.day = addMonths(w.day - ymd(w.day).d + 1, i);
+      stepHousesMonth(one);
+      if (spouseOf(one, alone) !== null) lived[familyId]!.push(ymd(one.day).m);
+    }
+    for (const familyId of [ally, foe]) expect(lived[familyId]).toEqual([(familyId % 12) + 1, (familyId % 12) + 1]);
   });
 
   it('two of two great families marry: they are allies, and the children are of one of the two, always the same', () => {
@@ -258,7 +273,7 @@ describe('how they come and go', () => {
     const { w, ally, heads: [head], companyIds: [companyId] } = scene(), c = w.companies[companyId]!;
     // Nobody else comes, and nothing else happens.
     Object.assign(w.pack.params.houses, { reach: 'world', perScale: 0, rise: { richest: 1, stars: 5 } });
-    turnOf(w, ally);
+    look(w);
     expect(w.houses[ally]).not.toHaveProperty('fadingSince');
     const held = c.shares[head]!, buyer = mkPerson(w).id;
     transferShares(w, companyId, head, buyer, held);
@@ -267,22 +282,22 @@ describe('how they come and go', () => {
     w.day = addMonths(w.day, 1);
     stepHousesMonth(w);
     expect(w.houses[ally]).not.toHaveProperty('fadingSince');
-    turnOf(w, ally);
+    look(w);
     expect(w.houses[ally]!.fadingSince).toBeGreaterThanOrEqual(from);
     transferShares(w, companyId, buyer, head, held);
-    turnOf(w, ally);
+    look(w);
     expect(w.houses[ally]).not.toHaveProperty('fadingSince');
     // Together is enough: of heirs each has a part.
     const [grown] = kinOf(w, head).children as [Id];
     transferShares(w, companyId, head, grown, Math.floor(held / 2));
-    turnOf(w, ally);
+    look(w);
     expect(w.houses[ally]).not.toHaveProperty('fadingSince');
     for (const id of [head, grown]) transferShares(w, companyId, id, buyer, c.shares[id]!);
     for (let year = 0; year < 10; year++) {
-      turnOf(w, ally);
+      look(w);
       expect(isHouse(w, ally), `after ${year}`).toBe(true);
     }
-    turnOf(w, ally);
+    look(w);
     expect(isHouse(w, ally)).toBe(false);
     expect(w.houseTies.some(({ a, b }) => a === ally || b === ally)).toBe(false);
   });

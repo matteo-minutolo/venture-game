@@ -20,8 +20,8 @@ import { hash01 } from './rng';
 import type { Company, Day, Id, World } from './types';
 import { companiesById, companyOf } from './util';
 
-/** The month in which the year's new great families are looked for: once what a year has brought is in the accounts. */
-const RISES_IN = 4;
+/** The month in which it is seen which are great families still, and which have come to be: once what a year has brought is in the accounts. */
+const LOOKED_AT_IN = 4;
 /** At about this age somebody could have made theirs a great family; and which draw says since when. */
 const MADE_AT = 30, FROM = 20;
 
@@ -73,20 +73,25 @@ const isEstablished = ({ stage, listed }: Company): boolean => stage === 'mature
  * Who could lead a great family today, the first to come first: who decides for an established company, by themself or through holdings, and has a name of so many stars, or is among so many of the richest
  * (`HouseParams.rise`). One of a family, whoever has more. `rank`: 0..1, from the richest down.
  */
-function worthy(w: World): { headId: Id; why: 'rich' | 'name'; rank: number }[] {
+function worthy(w: World, rich: readonly Id[]): { headId: Id; why: 'rich' | 'name'; rank: number }[] {
   const { richest, stars } = w.pack.params.houses.rise;
   const deciding = new Set<Id>();
   for (const c of companiesById(w)) {
     const id = isEstablished(c) ? controllerOf(blocOf(w, c), c.sharesOutstanding) : null;
     if (id !== null && mayLead(w, id)) deciding.add(id);
   }
-  const rich = richestPersons(w, richest).map(({ personId }) => personId), families = new Set<Id>();
-  const placeOf = new Map(rich.map((id, i) => [id, i]));
+  const families = new Set<Id>(), placeOf = new Map(rich.map((id, i) => [id, i]));
   return [...deciding].map((headId) => ({ headId, isNamed: fameStars(fameOf(w, headId)) >= stars, place: placeOf.get(headId) ?? Infinity }))
     .filter(({ isNamed, place }) => isNamed || place < Infinity)
     .sort((a, b) => a.place - b.place || Number(b.isNamed) - Number(a.isNamed) || a.headId - b.headId)
     .filter(({ headId }) => { const { familyId } = w.persons[headId]!; const isFirst = !families.has(familyId); families.add(familyId); return isFirst; })
     .map(({ headId, place }) => ({ headId, why: place < Infinity ? 'rich' : 'name', rank: Math.min(1, place / richest) }));
+}
+
+/** The richest of the world, from the first down: it is asked of everybody, so once, and only if it is needed. */
+function richestOf(w: World): () => readonly Id[] {
+  let known: Id[] | null = null;
+  return () => (known ??= richestPersons(w, w.pack.params.houses.rise.richest).map(({ personId }) => personId));
 }
 
 /** How many more there may be: of that of who is played nobody takes the place, nor does it take that of another. */
@@ -96,11 +101,11 @@ function roomFor(w: World): number {
 }
 
 /** Those who deserve it most, as many as there is room for, are great families from that day, with the relatives they would have by then (`livePast`). `isTold`: not on the first day of a world. */
-function raise(w: World, sinceOf: (headId: Id) => Day, isNews: boolean): void {
+function raise(w: World, rich: () => readonly Id[], sinceOf: (headId: Id) => Day, isNews: boolean): void {
   const room = roomFor(w);
   if (room <= 0) return;
   const { business, famous } = w.pack.params.houses.prestige.start;
-  for (const { headId, why, rank } of worthy(w).slice(0, room)) {
+  for (const { headId, why, rank } of worthy(w, rich()).slice(0, room)) {
     const { familyId } = w.persons[headId]!;
     // As much of a name as comes with what they have, or with their own.
     w.houses[familyId] = { headId, since: sinceOf(headId), prestige: Math.max(business + (famous - business) * (1 - rank), business + (famous - business) * fameOf(w, headId)) };
@@ -116,39 +121,41 @@ function raise(w: World, sinceOf: (headId: Id) => Day, isNews: boolean): void {
 export function foundHouses(w: World): void {
   if (w.pack.params.houses.reach !== 'world') return;
   // Since some day of the years in which its head could have made it one.
-  raise(w, (id) => { const from = addMonths(w.persons[id]!.birthDay, 12 * MADE_AT); return Math.min(w.day, from + Math.floor(hash01(w.seed, id, HOUSE_DRAW, FROM) * Math.max(0, w.day - from))); }, false);
+  raise(w, richestOf(w), (id) => { const from = addMonths(w.persons[id]!.birthDay, 12 * MADE_AT); return Math.min(w.day, from + Math.floor(hash01(w.seed, id, HOUSE_DRAW, FROM) * Math.max(0, w.day - from))); }, false);
 }
 
 // ---- As the years go by
 
 /** Whether something still holds the family up: all together they decide for an established company, or one of them is among the richest, or its name is known. */
-function holdsUp(w: World, familyId: Id): boolean {
-  const { richest, stars } = w.pack.params.houses.rise, members = membersOf(w, familyId);
+function holdsUp(w: World, familyId: Id, rich: () => readonly Id[]): boolean {
+  const members = membersOf(w, familyId);
   const under = new Set(members.flatMap((id) => companiesDecidedBy(w, id)));
   for (const id of under) {
     const c = companyOf(w, id);
     if (!isHolding(c) && isEstablished(c) && 2 * members.reduce((sum, one) => sum + decidedBy(w, c, one), 0) > c.sharesOutstanding) return true;
   }
-  return prestigeStars(w, familyId) >= stars || richestPersons(w, richest).some(({ personId }) => members.includes(personId));
+  return prestigeStars(w, familyId) >= w.pack.params.houses.rise.stars || members.some((id) => rich().includes(id));
 }
 
 /**
- * Each first of the month, for those of the world whose month it is, always the same of the year, so that no day has all the work: how they live (`liveYear`), and whether they are great families still; and once a year,
+ * Each first of the month, how those of the world live whose month it is, always the same of the year, so that no day has all the work (`liveYear`); and once a year, of all, whether they are great families still, and
  * who has come to be one. All by `hash01` (`HOUSE_DRAW`), and nothing for those of real people (R203) nor for that of who is played.
  */
 export function stepHousesMonth(w: World): void {
   const { reach, fall } = w.pack.params.houses;
   if (reach !== 'world') return;
   const { m } = ymd(w.day);
-  for (const key of Object.keys(w.houses)) {
-    const familyId = Number(key), house = w.houses[familyId];
-    if (house === undefined || familyId === w.dynasty?.familyId || familyId % 12 !== m - 1) continue;
-    liveYear(w, familyId);
-    if (holdsUp(w, familyId)) delete house.fadingSince;
+  const theirs = Object.keys(w.houses).map(Number).filter((familyId) => familyId !== w.dynasty?.familyId);
+  for (const familyId of theirs) if (familyId % 12 === m - 1) liveYear(w, familyId);
+  if (m !== LOOKED_AT_IN) return;
+  const rich = richestOf(w);
+  for (const familyId of theirs) {
+    const house = w.houses[familyId]!;
+    if (holdsUp(w, familyId, rich)) delete house.fadingSince;
     else house.fadingSince ??= w.day;
     if (house.fadingSince !== undefined && addMonths(house.fadingSince, 12 * fall.years) <= w.day) endHouse(w, familyId, 'faded');
   }
-  if (m === RISES_IN) raise(w, () => w.day, true);
+  raise(w, rich, () => w.day, true);
 }
 
 /**

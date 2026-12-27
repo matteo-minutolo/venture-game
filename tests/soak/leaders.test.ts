@@ -50,7 +50,9 @@ function sideBySide(seed: number): Row[] {
   const w = createWorld(pack, { seed, scale: SCALE });
   const me = addPlayer(w, { firstName: 'Prova', lastName: 'Prova', sex: 'f', age: 35, start: 'large' });
   advanceDays(w, 400);
-  const companies = Object.values(w.companies).filter((c) => (c.stage === 'mature' || c.stage === 'growth') && !c.listed && c.board !== null && c.revenueM > 0);
+  // None of a group: shares are moved by hand here, and a holding has books that would not know.
+  const inGroup = (c: Company) => w.holdingIds.includes(c.id) || w.holdingIds.some((id) => c.shares[id] !== undefined);
+  const companies = Object.values(w.companies).filter((c) => (c.stage === 'mature' || c.stage === 'growth') && !c.listed && c.board !== null && c.revenueM > 0 && !inGroup(c));
   for (const c of companies) {
     let missing = Math.ceil(STAKE * c.sharesOutstanding);
     for (const { holderId, shares } of holdersOf(w, c.id)) {

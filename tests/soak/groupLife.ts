@@ -120,7 +120,8 @@ function wellDisposed(w: World, me: Id, id: Id, isPoor: boolean): Id {
  */
 export const headOf = ({ companies, part, worth: [least, most] = GROWN, relatives = 0, siblings = 2, arePoor = false, strangers = 0, earns = EARNS, cost = 1 }: Headed): Arrange => (w, me) => {
   w.pack.params.team.attentionLimit *= companies;
-  const all = Object.values(w.companies).filter((c) => !isHolding(c) && !c.listed && (c.stage === 'growth' || c.stage === 'mature') && annualProfit(c) > earns * trueValuation(w, c) && trueValuation(w, c) >= least && trueValuation(w, c) <= most);
+  // None of a group: shares are moved by hand here, and a holding has books that would not know.
+  const all = Object.values(w.companies).filter((c) => !isHolding(c) && !w.holdingIds.some((id) => c.shares[id] !== undefined) && !c.listed && (c.stage === 'growth' || c.stage === 'mature') && annualProfit(c) > earns * trueValuation(w, c) && trueValuation(w, c) >= least && trueValuation(w, c) <= most);
   const drawn = all.map((c) => ({ c, u: hash01(w.seed, c.id, 717) })).sort((a, b) => a.u - b.u).slice(0, companies);
   const kin = relatives > 0 ? siblingsOf(w, me, siblings, arePoor) : [], others = strangers > 0 ? [0, 1].map(() => wellDisposed(w, me, createPerson(w).id, false)) : [];
   for (const { c } of drawn) {

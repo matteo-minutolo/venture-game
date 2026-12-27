@@ -2,7 +2,7 @@
  * What somebody with companies of their own has in the end, whether they hold them in person or through holdings (see groupPlay.ts). Those who play only read views;
  * what is measured here is the truth, which they never see: all that would come to them if they stopped today and paid the tax that is still put off.
  */
-import { annualProfit, balance, checkInvariants, companiesDecidedBy, companiesOf, decidedBy, holdersOf, holdingCostsM, isHolding, isMonthStart, levelsUnder, marketValue, moneyPart, throughValue, transfer, trueValuation, WORLD } from '../../src/engine';
+import { annualProfit, balance, checkInvariants, companiesDecidedBy, companiesOf, decidedBy, holdersOf, holdingCostsM, isHolding, isMonthStart, levelsUnder, marketValue, moneyPart, relativesOf, throughValue, transfer, trueValuation, WORLD } from '../../src/engine';
 import { syncBoard } from '../../src/engine/board';
 import { issueShares, transferShares } from '../../src/engine/captable';
 import { setExtra } from '../../src/engine/columns';
@@ -20,11 +20,11 @@ import { DAYS_PER_YEAR, median, playGame } from './players';
 import type { GameOptions } from './players';
 import type { Rule } from './board';
 
-/** What the player did, told by who plays: `done` counts, `sum` adds up, `dealt` is a deal asked of a holding of theirs, which counts once the shares have moved: `side` is theirs. */
+/** What the player did, told by who plays: `done` counts, `sum` adds up, `dealt` is a deal asked of a holding of theirs, which counts once the shares have moved: `side` is theirs, or of the relative `ofId`. */
 export interface GroupTell {
   done(what: string): void;
   sum(what: string, amount: number): void;
-  dealt(side: 'sell' | 'buy', holdingId: Id, companyId: Id, shares: number, pricePerShare: Cents): void;
+  dealt(side: 'sell' | 'buy', holdingId: Id, companyId: Id, shares: number, pricePerShare: Cents, ofId?: Id): void;
 }
 export type GroupRule = (tell: GroupTell) => Rule;
 
@@ -245,26 +245,26 @@ export interface GroupOptions extends Partial<Pick<GameOptions, 'start' | 'years
 export function playGroup(rule: GroupRule, { seed, start = 'medium', years = 10, endowment = 0, arrange }: GroupOptions & { seed: number }): GroupGame {
   const seen: Pick<GroupGame, 'years' | 'did' | 'sums'> = { years: [], did: {}, sums: {} };
   let taken = 0;
-  /** Deals asked for that the others may still refuse; and how many shares of each company they had when last looked at. */
-  let [waiting, had]: [{ side: 'sell' | 'buy'; holdingId: Id; companyId: Id; shares: number; pricePerShare: Cents; days: number }[], Record<Id, number>] = [[], {}];
+  /** Deals asked for that the others may still refuse; and how many shares of each company they and their relatives had when last looked at. */
+  let [waiting, had]: [{ side: 'sell' | 'buy'; holdingId: Id; companyId: Id; shares: number; pricePerShare: Cents; ofId: Id | undefined; days: number }[], Record<string, number>] = [[], {}];
   const make = rule({
     done: (what) => { seen.did[what] = (seen.did[what] ?? 0) + 1; },
     sum: (what, amount) => { seen.sums[what] = (seen.sums[what] ?? 0) + amount; },
-    dealt: (side, holdingId, companyId, shares, pricePerShare) => { waiting.push({ side, holdingId, companyId, shares, pricePerShare, days: 0 }); },
+    dealt: (side, holdingId, companyId, shares, pricePerShare, ofId) => { waiting.push({ side, holdingId, companyId, shares, pricePerShare, ofId, days: 0 }); },
   });
   /** What the others in the holding have lost by the deals carried out since the day before, at what the shares are truly worth on the day they move. */
   const settle = (w: World, me: Id) => {
     waiting = waiting.filter((one) => {
-      const { side, holdingId, companyId, shares, pricePerShare } = one, c = w.companies[companyId];
+      const { side, holdingId, companyId, shares, pricePerShare, ofId = me } = one, c = w.companies[companyId];
       one.days += 1;
       if (c === undefined || w.companies[holdingId] === undefined || one.days > MOST_DAYS) return false;
-      const moved = (c.shares[me] ?? 0) - (had[companyId] ?? 0);
+      const moved = (c.shares[ofId] ?? 0) - (had[`${ofId}:${companyId}`] ?? 0);
       if (moved !== (side === 'sell' ? -shares : shares)) return true;
       taken += shares * (pricePerShare - perShare(w, c)) * (side === 'sell' ? 1 : -1) * (1 - moneyPart(w, me, holdingId));
       seen.did[`deals carried out: ${side}`] = (seen.did[`deals carried out: ${side}`] ?? 0) + 1;
       return false;
     });
-    had = Object.fromEntries(companiesOf(w, me).map((id) => [id, w.companies[id]!.shares[me]!]));
+    had = Object.fromEntries([me, ...relativesOf(w, me, 2)].flatMap((ofId) => companiesOf(w, ofId).map((id) => [`${ofId}:${id}`, w.companies[id]!.shares[ofId]!])));
   };
   const partners = partnersOf(), prices = pricesOf(), paid: Record<Id, Cents> = {};
   /** In cash and in the cost of what they have: but for the salary of the game, which is not taxed, and for what they live on, it grows by what is left of a gain, or of pay, once taxed. */

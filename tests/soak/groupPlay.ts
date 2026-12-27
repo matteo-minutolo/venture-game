@@ -211,13 +211,13 @@ export const pyramid = (levels: number): GroupRule => beside((tell) => {
 /** Asked again only after so long, and so many at most: each answer is worked out on a copy of the world. */
 const ASKED_AGAIN = YEAR, MOST_ASKED = 24;
 
-/** Asks everybody who may come into the holding, relatives and then the largest first, once a year each: one a month, for only one question at a time is put to those who are in it. */
-function invite(tell: GroupTell): (w: World, me: Id, week: number, holdingId: Id) => void {
+/** Asks everybody who may come into the holding but `but`, relatives and then the largest first, once a year each: one a month, for only one question at a time is put to those who are in it. */
+function invite(tell: GroupTell): (w: World, me: Id, week: number, holdingId: Id, but?: Id | null) => void {
   const asked = new Map<string, number>();
   let n = 0;
-  return (w, me, week, holdingId) => {
+  return (w, me, week, holdingId, but = null) => {
     if (week % MONTH !== 2 || n >= MOST_ASKED) return;
-    const next = joinersView(w, me, holdingId).find(({ person, companyId }) => week - (asked.get(`${person.id}:${companyId}`) ?? -Infinity) >= ASKED_AGAIN);
+    const next = joinersView(w, me, holdingId).find(({ person, companyId }) => person.id !== but && week - (asked.get(`${person.id}:${companyId}`) ?? -Infinity) >= ASKED_AGAIN);
     if (next === undefined) return;
     const { person, companyId, shares } = next;
     const why = change(w, me, { c: 'askToJoin', holdingId, personId: person.id, companyId, shares, newShares: 0 }, 'asked to join', tell);
@@ -276,10 +276,19 @@ const EDGES = [0.029, 0.02, 0.01, 0];
 
 /**
  * Has others in the holding, and deals with it on their own behalf, by what they alone know: sells it half of what they have kept of a company that everybody holds worth more than it
- * is, at the most it may pay, and as soon as it may, two years later, buys it back at the least, once everybody holds it worth less, over and over. `alone`: the same with nobody else in it, where all that it can bring is less tax. `deals` false: the same holding, with as much kept out of it, and no deals.
+ * is, at the most it may pay, and as soon as it may, two years later, buys it back at the least, once everybody holds it worth less, over and over. `alone`: the same with nobody else in it, where all that it can bring is less tax. `deals` false: the same holding, with as much kept out of it, and no deals. `round`: how
+ * they try to have those who lost by a deal agree to the next all the same: with a deal of one share after each, with the holding merged into a new one every two years, or with a
+ * relative who sells in their place.
  */
-export const selfDealer = (alone: boolean, deals = true): GroupRule => beside((tell) => {
+export type WayRound = 'small' | 'merged' | 'relative';
+export const selfDealer = (alone: boolean, deals = true, round: WayRound | null = null): GroupRule => beside((tell) => {
   let holdingId: Id | null = null;
+  /** Of the relatives, the one who stays out of the holding, to sell to it. */
+  let outside: Id | null = null;
+  /** The one that it is being merged into. */
+  let successor: Id | null = null;
+  /** What was last sold to it, that a small deal is still to follow. */
+  let covered: Id | null = null;
   const asks = invite(tell);
   /** Whether everybody holds it worth more than who leads it sees that it is. */
   const isDear = (w: World, me: Id, companyId: Id): boolean => {
@@ -306,15 +315,48 @@ export const selfDealer = (alone: boolean, deals = true): GroupRule => beside((t
   return (w, me, week) => {
     // Half of each company stays in their own hands, to be sold to the holding.
     if (week === 0) holdingId = found(w, me, 'Affari Holding', tell, undefined, 0.5);
-    if (holdingId === null) return;
-    if (!alone) asks(w, me, week, holdingId);
+    if (successor !== null && holdingId !== null && companyView(w, me, holdingId).status !== 'live') {
+      [holdingId, successor] = [successor, null];
+      for (const key of Object.keys(refused)) delete refused[Number(key)];
+      tell.done('deals with the new one');
+    }
+    if (holdingId === null || companyView(w, me, holdingId).status !== 'live') return;
+    if (week === 0 && round === 'relative') outside = joinersView(w, me, holdingId).filter(({ isRelative }) => isRelative).at(-1)?.person.id ?? null;
+    if (!alone) asks(w, me, week, holdingId, outside);
     if (week % QUARTER === 1) askDividends(w, me, tell, works);
+    // Before they say no as well as after: every two years all goes into another holding, which has dealt with nobody.
+    if (round === 'merged' && week % (2 * YEAR) === YEAR + 2) {
+      const into = found(w, me, `Affari Nuovi ${week}`, tell, () => false);
+      if (into !== null && change(w, me, { c: 'mergeHoldings', fromId: holdingId, intoId: into }, 'merged into a new one', tell) === null) successor = into;
+    }
+    if (round === 'small' && covered !== null && week % MONTH === 2) {
+      const other = portfolioView(w, me).find(({ companyId }) => companyId !== covered && companyView(w, me, companyId).holding == null && !companyView(w, me, companyId).row!.listed);
+      if (other !== undefined && done(w, { c: 'offerBuyPrivate', companyId: other.companyId, sellerId: me, shares: 1, pricePerShare: Math.max(1, Math.round(evenPrice(w, me, other.companyId))), via: holdingId })) tell.done('a deal of one share, to be remembered in its place');
+      covered = null;
+    }
+    if (round === 'relative' && outside !== null && week % MONTH === 0 && week > 8) {
+      for (const { companyId } of companyView(w, me, holdingId).holding!.owned) {
+        const theirs = companyView(w, me, companyId).position?.sellers.find(({ holderId }) => holderId === outside)?.shares ?? 0, even = theirs === 0 ? 0 : evenPrice(w, me, companyId);
+        const most = Math.floor(Math.max(0, free(w, me, holdingId)) / Math.max(1, 1.03 * even)), lot = Math.min(Math.ceil(theirs / 3), most);
+        if (lot <= 0 || !isDear(w, me, companyId)) continue;
+        for (const edge of EDGES) {
+          const pricePerShare = Math.floor(even * (1 + edge));
+          if (!done(w, { c: 'offerBuyPrivate', companyId, sellerId: outside, shares: lot, pricePerShare, via: holdingId })) continue;
+          tell.done('bought by the holding from a relative');
+          tell.dealt('sell', holdingId, companyId, lot, pricePerShare, outside);
+          break;
+        }
+      }
+    }
     if (deals && week % MONTH === 0 && week > 8) {
       for (const { companyId, shares } of portfolioView(w, me)) {
         const view = companyView(w, me, companyId);
         if (view.holding != null || view.row!.listed || companyId in sold || week - (refused[companyId] ?? -Infinity) < YEAR || !companyView(w, me, holdingId).holding!.owned.some((one) => one.companyId === companyId)) continue;
         const most = Math.floor(Math.max(0, free(w, me, holdingId)) / Math.max(1, 1.03 * evenPrice(w, me, companyId))), lot = Math.min(Math.floor(shares / 2), most);
-        if (lot > 0 && isDear(w, me, companyId) && deal(w, me, companyId, lot, 'in')) sold[companyId] = { shares: lot, had: shares, week };
+        if (lot > 0 && isDear(w, me, companyId) && deal(w, me, companyId, lot, 'in')) {
+          sold[companyId] = { shares: lot, had: shares, week };
+          covered = companyId;
+        }
       }
       for (const [key, one] of Object.entries(sold)) {
         if (week - one.week === ANSWERED && (portfolioView(w, me).find(({ companyId }) => companyId === Number(key))?.shares ?? 0) >= one.had) {

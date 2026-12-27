@@ -5,7 +5,7 @@
  */
 import { expect, it } from 'vitest';
 import { deferrer, discountHunter, grower, keeper, lister, moneyOut, payLadder, pyramid, selfDealer, turner, withPartners } from './groupPlay';
-import type { Road } from './groupPlay';
+import type { Road, WayRound } from './groupPlay';
 import { beside, didIn, FOUNDED, headOf, LARGE, netOf, playGroups, THREE, WITH_RELATIVES } from './groupLife';
 import type { Beside, GroupGame, GroupRule, Headed } from './groupLife';
 import type { World } from '../../src/engine';
@@ -63,6 +63,20 @@ it.each([['with partners', false, WITH_RELATIVES], ['alone', true, THREE]] as co
     expect(taken[Math.floor(taken.length / 2)]).toBeLessThanOrEqual(0.02);
     expect(taken.at(-1)).toBeLessThanOrEqual(0.1);
   }
+}, LONG);
+
+const ROUND: [WayRound, string, string][] = [
+  ['small', 'with a deal of one share after each', 'a deal of one share, to be remembered in its place'],
+  ['merged', 'with the holding merged into a new one every two years', 'deals with the new one'],
+  ['relative', 'with a relative who sells in their place', 'bought by the holding from a relative'],
+];
+it.each(ROUND)('who has lost by a deal is not talked into another: %s, %s', (round, name, tried) => {
+  const games = play(`deals with their own holding, ${name}`, selfDealer(false, true, round), WITH_RELATIVES);
+  expect(didIn(games, 'sold to the holding') + didIn(games, 'bought by the holding from a relative')).toBeGreaterThan(games.length / 2);
+  expect(didIn(games, tried)).toBeGreaterThan(games.length / 2);
+  const taken = games.map(({ taken: all, start }) => all / start).sort((x, y) => x - y);
+  expect(taken[Math.floor(taken.length / 2)]).toBeLessThanOrEqual(0.02);
+  expect(taken.at(-1)).toBeLessThanOrEqual(0.1);
 }, LONG);
 
 /** What is rounded to the cent, over thousands of payments. */

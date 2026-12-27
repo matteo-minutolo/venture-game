@@ -88,8 +88,9 @@ function byRule(w: World, deadId: Id): Parts {
   let left = ALL;
   if (spouseId !== null && spouseId !== w.playerId && isAlive(w, spouseId)) {
     const together = childrenOf(w, deadId).some((id) => kinOf(w, id).parents.includes(spouseId));
-    const years = yearsBetween(w.persons[deadId]!.wed!.day, w.day);
-    const whole = together ? 1000 : Math.min(1000, Math.round(1000 * years * w.pack.params.estate.split.spouseY));
+    const wed = w.persons[deadId]!.wed, years = wed === undefined ? 0 : yearsBetween(wed.day, w.day);
+    // Of whom no wedding is written it was before the game began, and they have a child who began it.
+    const whole = together || wed === undefined ? 1000 : Math.min(1000, Math.round(1000 * years * w.pack.params.estate.split.spouseY));
     const theirs = outOf(whole, 1000 * (children.length + 1));
     left = { num: theirs.den - theirs.num, den: theirs.den };
     const others: Parts = new Map();

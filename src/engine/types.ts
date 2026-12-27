@@ -942,11 +942,11 @@ export const HOLDING_NEWS: readonly HoldingNews[] = ['holdingFounded', 'holdingE
  */
 export type EstateNews =
   | 'willWritten' | 'willMended' | 'giftMade' | 'giftAnswers' | 'headDied' | 'headRetired' | 'inherited' | 'slighted' | 'reconciled'
-  | 'seatsPassed' | 'leaderless' | 'affairsClosed' | 'promiseCut' | 'contactsPassed' | 'estateTax' | 'taxShort' | 'taxPart' | 'taxOver' | 'taxWaits' | 'taxSale' | 'estateSold'
+  | 'seatsPassed' | 'seatsLeft' | 'leaderless' | 'affairsClosed' | 'promiseCut' | 'contactsPassed' | 'estateTax' | 'taxShort' | 'taxPart' | 'taxOver' | 'taxWaits' | 'taxSale' | 'estateSold'
   | 'pactMade' | 'pactRenewed' | 'pactLeft' | 'pactLed' | 'pactOver' | 'yearsAhead' | 'lineEnds' | 'descendantsCame' | 'dynastyEnded';
 export const ESTATE_NEWS: readonly EstateNews[] = [
   'willWritten', 'willMended', 'giftMade', 'giftAnswers', 'headDied', 'headRetired', 'inherited', 'slighted', 'reconciled',
-  'seatsPassed', 'leaderless', 'affairsClosed', 'promiseCut', 'contactsPassed', 'estateTax', 'taxShort', 'taxPart', 'taxOver', 'taxWaits', 'taxSale', 'estateSold',
+  'seatsPassed', 'seatsLeft', 'leaderless', 'affairsClosed', 'promiseCut', 'contactsPassed', 'estateTax', 'taxShort', 'taxPart', 'taxOver', 'taxWaits', 'taxSale', 'estateSold',
   'pactMade', 'pactRenewed', 'pactLeft', 'pactLed', 'pactOver', 'yearsAhead', 'lineEnds', 'descendantsCame', 'dynastyEnded',
 ];
 

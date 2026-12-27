@@ -1,5 +1,4 @@
 /** The words of the life cards, with the names of who and what they are about. */
-import familyTexts from '../datapacks/fittizio-it/familyEventTexts.json';
 import texts from '../datapacks/fittizio-it/lifeEventTexts.json';
 import type { LifeCardTexts, LifeTheme } from '../engine/lifeCatalogue';
 import type { LifeEnd } from '../engine/lifeEvents';
@@ -8,7 +7,7 @@ import { fmtMoney, fmtNumber } from './format';
 import { fill, it } from './it';
 
 /** Checked with the cards they belong to (see `loadLifeCardTexts`). */
-const words: LifeCardTexts = { ...texts, ...familyTexts };
+const words: LifeCardTexts = texts;
 
 /** «e» becomes «ed» before a name that begins with it, as `withAd` does for «a». */
 const withEd = (text: string, names: Record<string, string>): string =>
@@ -21,10 +20,8 @@ export interface LifeNames {
 }
 
 /** What a card says; null for one without words. */
-export const lifeCardText = (def: string, names: LifeNames): LifeCardTexts[string] | null => (Object.hasOwn(words, def) ? withNames(words[def]!, names) : null);
-
-/** The words of a card, with those names in them. */
-export function withNames({ title, situation, options }: LifeCardTexts[string], { person, company }: LifeNames): LifeCardTexts[string] {
+export function lifeCardText(def: string, { person, company }: LifeNames): LifeCardTexts[string] | null {
+  if (!Object.hasOwn(words, def)) return null;
   const known: Record<string, string> = {
     ...(person !== null && { nome: `${person.firstName} ${person.lastName}`, battesimo: person.firstName }),
     ...(company !== null && { azienda: company }),
@@ -32,6 +29,7 @@ export function withNames({ title, situation, options }: LifeCardTexts[string], 
   // By sex first: `fill` knows only single words.
   const named = (text: string) =>
     fill(withEd(text.replace(/\{([^{}|]+)\|([^{}|]+)\}/g, (_, him: string, her: string) => (person?.sex === 'f' ? her : him)), known), known);
+  const { title, situation, options } = words[def]!;
   return {
     title: named(title),
     situation: named(situation),
@@ -91,10 +89,9 @@ export function lifeNewsText(news: NewsView): string | null {
 /** The card itself: what is around its words. */
 export const lifeCard = {
   title: 'La tua vita',
-  themes: { friends: 'Amici', work: 'Lavoro', rivals: 'Rivali', teachers: 'Chi insegna e chi impara', home: 'Casa', money: 'Soldi', leisure: 'Tempo libero', family: 'Famiglia' } satisfies Record<LifeTheme, string>,
+  themes: { friends: 'Amici', work: 'Lavoro', rivals: 'Rivali', teachers: 'Chi insegna e chi impara', home: 'Casa', money: 'Soldi', leisure: 'Tempo libero' } satisfies Record<LifeTheme, string>,
   /** Under the name of who it is about. */
   parent: { m: 'tuo padre', f: 'tua madre' },
-  courted: { m: 'vi frequentate', f: 'vi frequentate' }, spouse: { m: 'tuo marito', f: 'tua moglie' }, child: { m: 'tuo figlio', f: 'tua figlia' }, relative: { m: 'tuo parente', f: 'tua parente' },
   about: 'Riguarda te',
   options: 'Che cosa puoi fare',
   /** For a card without words of its own. */
@@ -136,16 +133,13 @@ export const lifeCard = {
 export const pointsText = (n: number): string => (n === 1 ? 'un punto' : `${fmtNumber(n)} punti`);
 
 /** From how much on it is more than a little, and a lot: points of opinion; hundredths of a star, which may be too few to be seen in the stars. */
-const HOW_MUCH = { esteem: [6, 15], close: [6, 13], fame: [5, 20], learn: [5, 20] } as const;
+const HOW_MUCH = { esteem: [6, 15], fame: [5, 20], learn: [5, 20] } as const;
 /** What has changed, in a sentence: `name` is that of whom it is about, or what the trait is called. */
 export function changeText(change: LifeChange, name: string): string {
   if (change.what === 'trait') return `Il tuo carattere è cambiato: ora sei anche ${name}.`;
-  if (change.what === 'full') return `${name} ti vuole già un gran bene.`;
   const { what, by } = change, [some, much] = HOW_MUCH[what], size = Math.abs(by);
   const how = size < some ? 'un po’ ' : size >= much ? 'molto ' : '';
   if (what === 'esteem') return `${name} pensa ${how}${by > 0 ? 'meglio' : 'peggio'} di te.`;
-  // Not «vicini»: what they are, men or women, is not to be said of the player.
-  if (what === 'close') return `Fra te e ${name} c’è ${size < some ? 'un po’ più di' : `${how}più`} ${by > 0 ? 'calore' : 'freddo'}.`;
   if (what === 'learn') return `${by > 0 ? 'Migliori' : 'Peggiori'} ${how}in ${it.career.ability[change.ability]}.`;
   return `La tua fama ${by > 0 ? 'sale' : 'scende'} ${how}`.trimEnd() + '.';
 }

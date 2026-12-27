@@ -7,7 +7,6 @@ import type { Mark } from '../marks';
 import { personName, whoIs } from '../people';
 import { holdsPost } from '../roles';
 import { courseCounts } from '../teamViews';
-import { FAMILY_NEWS } from '../types';
 import type { Ability, Company, Day, Id, Lean, News, NewsKind, World } from '../types';
 import type { LeanView, LifeChange, NewsView, PersonName, LifePerson, MarkView } from '../viewTypes';
 import { acquirerOf } from './common';
@@ -70,18 +69,6 @@ const NEWS_KEYS: Record<NewsKind, { open: string[]; money: string[] }> = {
   loanEnded: { open: ['def', 'option', 'sum', 'back', 'why', 'result', 'changed'], money: [] },
   tieChanged: { open: ['tie', 'how', 'why'], money: [] },
   approached: { open: ['ask', 'result', 'ability', 'spent', 'viaId', 'via'], money: [] },
-  // Of the family of the player: what each has is in `FamilyTold` (household.ts).
-  courtshipEnded: { open: ['why'], money: [] },
-  proposalReceived: { open: [], money: [] },
-  married: { open: ['by', 'relation', 'otherId', 'other'], money: [] },
-  parted: { open: ['by', 'paid', 'shares', 'otherId', 'other'], money: [] },
-  marriageCold: { open: [], money: [] },
-  childCame: { open: ['how', 'relation', 'otherId', 'other'], money: [] },
-  cameOfAge: { open: [], money: [] },
-  healthChanged: { open: ['condition', 'how', 'mine'], money: [] },
-  relativeDied: { open: ['relation', 'age'], money: [] },
-  studiesOver: { open: [], money: [] },
-  traitFormed: { open: ['trait', 'why', 'def', 'otherId', 'other'], money: [] },
   playerYear: { open: ['year', 'net', 'tax', 'bought', 'sold', 'forced'], money: [] },
 };
 
@@ -140,7 +127,7 @@ function hearsOfSetback(w: World, obs: Id, n: News): boolean {
 }
 
 /** Of the life of the player: told to them alone, and not on the page of a company, though it may be about one. */
-const OF_LIFE: readonly NewsKind[] = ['lifeSettled', 'lifeClosed', 'loanEnded', 'tieChanged', 'approached', ...FAMILY_NEWS];
+const OF_LIFE: readonly NewsKind[] = ['lifeSettled', 'lifeClosed', 'loanEnded', 'tieChanged', 'approached'];
 
 /**
  * Whether an entry of the log is told to the observer at all. Not a change of course in a game
@@ -190,8 +177,7 @@ function changesOf({ data: { changed } }: News): LifeChange[] {
   if (typeof changed !== 'string') return [];
   return changed.split(',').flatMap((one): LifeChange[] => {
     const [what, first, second] = one.split(':');
-    if (what === 'full') return [{ what }];
-    if (what === 'esteem' || what === 'fame' || what === 'close') return [{ what, by: Number(first) }];
+    if (what === 'esteem' || what === 'fame') return [{ what, by: Number(first) }];
     if (what === 'learn') return [{ what, ability: first as Ability, by: Number(second) }];
     return what === 'trait' ? [{ what, trait: first! }] : [];
   });

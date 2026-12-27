@@ -1,10 +1,9 @@
 /** What the player may ask of somebody they know, or of somebody who knows whom they want to meet; what it takes; and what they answer. And when what came of it ends. */
-import { hasMentor, note, opinionOf, seenOpinion, setTie, tiesOf, tieWith } from './bonds';
+import { hasMentor, isParent, note, opinionOf, seenOpinion, setTie, tiesOf, tieWith } from './bonds';
 import { addMonths, isoFromDay, monthsBetween, yearsBetween } from './calendar';
 import { meet } from './careers';
 import { abilityStars } from './knowledge';
 import type { StarRange } from './knowledge';
-import { isMinor, relationOf } from './kin';
 import { balance, transfer } from './ledger';
 import { personName } from './people';
 import { hash01 } from './rng';
@@ -47,7 +46,7 @@ const seenBy = (w: World, personId: Id): number => seenOpinion(w, personId)?.val
 
 /** Whether there is something to make peace about: they are rivals, or what the player has done weighs against them more than for them. */
 const areAtOdds = (w: World, personId: Id): boolean => tieWith(w, personId)?.tie === 'rival'
-  || (seenOpinion(w, personId)?.reasons ?? []).reduce((sum, { kind, value }) => sum + (kind === 'character' || kind === 'kin' ? 0 : value), 0) < 0;
+  || (seenOpinion(w, personId)?.reasons ?? []).reduce((sum, { kind, value }) => sum + (kind === 'character' ? 0 : value), 0) < 0;
 
 /** Who may introduce the player to that person: somebody the player has met who works or sits with them, the one who seems to think best of the player among those not asked lately. */
 function introducerTo(w: World, personId: Id): Id | null {
@@ -100,11 +99,11 @@ function lessons(w: World, personId: Id): Gesture[] {
 
 /**
  * What the player may ask of that person, in the order of `GESTURE_KINDS`, a lesson for each ability they are good enough at; of somebody they have never met only that
- * others introduce them. None of the dead, of themself, of who is not of age, and where relations count for nothing.
+ * others introduce them. None of the dead, of themself, and where relations count for nothing.
  */
 export function gesturesFor(w: World, personId: Id): Gesture[] {
   const { player } = w;
-  if (player == null || player.gameOver || !countIn(w) || personId === w.playerId || w.persons[personId]?.deathDay !== null || isMinor(w, personId)) return [];
+  if (player == null || player.gameOver || !countIn(w) || personId === w.playerId || w.persons[personId]?.deathDay !== null) return [];
   const hasMet = player.met[personId] !== undefined;
   return GESTURE_KINDS.flatMap((how): Gesture[] => {
     if (how === 'introduction') {
@@ -127,9 +126,7 @@ function saysYes(w: World, asked: Id, how: GestureKind): boolean {
 /** Whether they have known each other long enough, and think well enough of the player, to be friends. */
 function becomesFriend(w: World, personId: Id): boolean {
   const { friendFrom, friendYears } = w.pack.params.bonds.ties;
-  // Of their own family they are what they are, and that says more.
-  const relation = relationOf(w, w.playerId!, personId);
-  return (relation === null || relation === 'former') && opinionOf(w, personId, w.playerId!) >= friendFrom && yearsBetween(w.player!.met[personId]!, w.day) >= friendYears;
+  return !isParent(w, personId) && opinionOf(w, personId, w.playerId!) >= friendFrom && yearsBetween(w.player!.met[personId]!, w.day) >= friendYears;
 }
 
 /** Asks it, and tells the player what they answer (`approached`). A no costs neither money nor time, but they are not to be asked again for a while. */

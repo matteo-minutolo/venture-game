@@ -21,19 +21,18 @@ import { noteSectorShares } from './longRun';
 import { stepMacro, stepMarkets } from './macro';
 import { noteAsked, noteOver } from './mandate';
 import { stepBoardsQuarter, voteOfAnyone } from './meetings';
-import { letGoOfDead, tidyMemory, rememberThoseWhoDied } from './memory';
+import { tidyMemory, rememberThoseWhoDied } from './memory';
 import { putOffer, settleOffer, stepAcquisitionsMonth } from './mna';
 import { leanOf, MOST_LEANS } from './sways';
 import { movedBy, noted, written } from './marks';
 import { addNews } from './news';
 import { cancelPendingOn } from './pending';
 import { settleDeath, stepPeopleYear, stepSpendingYear } from './people';
-import { closeFamilyOf, stepFamilyMonth, stepFamilyYear } from './household';
 import { stepPlayerDay, stepPlayerMonth } from './player';
 import { tidyWork } from './commands';
 import { closeBondsOf } from './bonds';
 import { stepTies } from './gestures';
-import { closeJobsOf, handOver, stepJobsDay, stepJobsMonth, succession } from './jobs';
+import { closeJobsOf, stepJobsDay, stepJobsMonth, succession } from './jobs';
 import { stepDiscovery } from './discovery';
 import { noteChange } from './remembered';
 import { closeStudyOf, stepStudyDay } from './study';
@@ -104,9 +103,7 @@ function applyMotion(w: World, m: Motion, later: Motion[]): boolean {
           && (named === w.playerId ? isInGame(w) : wouldLead(w, company, named));
         // With nobody named, the player may be asked first: until they answer, whoever leads the company stays.
         if (named === null && succession(w, company, 'dismissed')) break;
-        // Whoever leads the company and has asked for somebody in their place leaves it by choice: nobody has put them out.
-        if (comes && company.ceoId === w.playerId && m.proposerId === w.playerId) handOver(w, w.playerId, company, named);
-        else appointCeo(w, company, comes ? named : null, 'dismissed', comes ? null : named);
+        appointCeo(w, company, comes ? named : null, 'dismissed', comes ? null : named);
         if (comes) noteChange(w, m, company, named, 'comes');
       }
       break;
@@ -320,7 +317,6 @@ function stepMonth(w: World): void {
   stepPlayerMonth(w);
   stepJobsMonth(w);
   stepSetbacksMonth(w);
-  buryToday(w, stepFamilyMonth(w));
 }
 
 /**
@@ -338,19 +334,10 @@ export function buryDead(w: World, personId: Id): void {
   closeLifeOf(w, { personId });
   closeBondsOf(w, personId);
   closeStudyOf(w, personId);
-  closeFamilyOf(w, personId);
   for (const id of [...concerned].sort((a, b) => a - b)) {
     const company = w.companies[id];
     if (company !== undefined) syncBoard(w, company);
   }
-}
-
-/** Whoever has died on a day that is not that of the others: remembered, buried and let go at once, as on each 1 January. */
-function buryToday(w: World, died: readonly Id[]): void {
-  if (died.length === 0) return;
-  rememberThoseWhoDied(w, died);
-  for (const personId of died) buryDead(w, personId);
-  letGoOfDead(w, died);
 }
 
 function stepYear(w: World): void {
@@ -358,7 +345,6 @@ function stepYear(w: World): void {
   // Before any estate is settled: what each of them held and led is still theirs.
   rememberThoseWhoDied(w, died);
   for (const personId of died) buryDead(w, personId);
-  stepFamilyYear(w);
   tidyMemory(w);
   stepSpendingYear(w);
   stepSuccessYear(w);

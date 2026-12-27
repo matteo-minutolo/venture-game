@@ -13,7 +13,6 @@ import { applyCommand } from '../../src/engine/player';
 import { openRound } from '../../src/engine/rounds';
 import { advanceDays } from '../../src/engine/tick';
 import { PUBLIC, WORLD } from '../../src/engine/types';
-import { FAMILY_NEWS } from '../../src/engine/types';
 import type { Id, MonthPoint, NewsKind, World } from '../../src/engine/types';
 import { trueValuation } from '../../src/engine/valuation';
 import {
@@ -247,7 +246,7 @@ describe('views', () => {
     ignoreReputation(w);
     expect(headerView(w, WORLD)).toEqual({
       dateIso: '2027-05-15', day: w.day, cash: 0, netWorth: { low: 0, high: 0, exact: true },
-      pendingDecisions: 0, pendingRoundIds: [], pendingBidIds: [], pendingOfferIds: [], pendingSetbackIds: [], pendingLifeIds: [], pendingFamily: 0, gameOver: false,
+      pendingDecisions: 0, pendingRoundIds: [], pendingBidIds: [], pendingOfferIds: [], pendingSetbackIds: [], pendingLifeIds: [], gameOver: false,
     });
     const h = headerView(w, holder);
     expect(h.netWorth.exact).toBe(false);
@@ -458,7 +457,6 @@ describe('views', () => {
       traitGained: ['trait', 'why'],
       // Of the life of the player: nobody else is told that it is there.
       lifeSettled: [], lifeClosed: [], loanEnded: [], tieChanged: [], approached: [],
-      courtshipEnded: [], proposalReceived: [], married: [], parted: [], marriageCold: [], childCame: [], cameOfAge: [], healthChanged: [], relativeDied: [], studiesOver: [], traitFormed: ['trait', 'why', 'def', 'otherId', 'other'],
     };
     const KEYS = [
       'name', 'roundId', 'label', 'targetAmount', 'raised', 'total', 'perShare', 'price',
@@ -476,7 +474,7 @@ describe('views', () => {
       const expected = PUBLIC_KEYS[kind] ?? [];
       // Only who holds shares or works there hears that something has happened.
       const obs = kind === 'setbackOpened' ? priv.ceoId : outsider;
-      if (['lifeSettled', 'lifeClosed', 'loanEnded', 'tieChanged', 'approached', ...FAMILY_NEWS].includes(kind)) {
+      if (['lifeSettled', 'lifeClosed', 'loanEnded', 'tieChanged', 'approached'].includes(kind)) {
         for (const { rows } of [newsView(w, obs, 0, 1, false), { rows: companyView(w, obs, priv.id).news }]) expect(rows[0]!.kind, kind).not.toBe(kind);
         continue;
       }
@@ -622,7 +620,7 @@ describe('the views of the player', () => {
     Object.assign(w.player!, { lossCarry: 7, taxPaidTotal: 8, negativeMonths: 1 });
     expect(characterView(w, player)).toEqual({
       id: player, name: 'Anna Bruni', age: 35, sex: 'f', cash: 5_000_000_00, netWorth: headerView(w, player).netWorth,
-      lifestyle: 2, salaryM: 0, livingM: 10_000_00, livingAtM: [2_000_00, 4_000_00, 10_000_00], lossCarry: 7, taxPaidTotal: 8, negativeMonths: 1, choose: null, contacts: [],
+      lifestyle: 2, salaryM: 0, livingM: 10_000_00, lossCarry: 7, taxPaidTotal: 8, negativeMonths: 1, choose: null, contacts: [],
     });
     expect(characterView(w, WORLD)).toBeNull();
   });

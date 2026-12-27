@@ -7,11 +7,8 @@ import { foundedOf, keepNothing } from './founded';
 import { drawnNameOf, forgetIdentity, freeCompanyName, shownNames } from './identities';
 import { openMotion, pendingMotions, voidMotionsOf } from './governance';
 import { closeJobsOf } from './jobs';
-import { isTold } from './kin';
-import { isKinId } from './kinIds';
 import { nameTarget } from './knowledge';
 import { balance, newId, transfer } from './ledger';
-import { loosen } from './loosen';
 import { birthsFactor, ramp } from './longRun';
 import { written } from './marks';
 import { addNews, concernsPlayer } from './news';
@@ -131,7 +128,7 @@ export function bornCompany(
   { sectorId: string; name: string; drawn?: string; quality: number; ceoId: Id; employees?: number },
 ): Company {
   const { country, currency, params } = w.pack;
-  const company = loosen<Company>({
+  const company: Company = {
     id: newId(w),
     name,
     sectorId,
@@ -169,7 +166,7 @@ export function bornCompany(
     pendingMotionIds: [],
     lastRoundId: null,
     history: [],
-  });
+  };
   w.companies[company.id] = company;
   w.companyIds.push(company.id);
   if (name !== drawn) w.identities!.drawnNames[company.id] = drawn;
@@ -213,14 +210,15 @@ export function foundCompany(w: World, sectorId: string, founders: Id[]): Compan
   return company;
 }
 
-/** Living people who may found again: not the player, their relatives or who has come into the world for them, nobody who leads a company or works at the top of one. */
+/** Living people who may found again: not the player or their relatives, nobody who leads a company or works at the top of one. */
 function possibleFounders(w: World): Id[] {
   const works = (id: Id) => rolesOf(w, id).some((r) => r.kind === 'ceo' || r.kind === 'cLevel');
+  const own = w.playerId === null ? null : w.persons[w.playerId]?.familyId;
   const found: Id[] = [];
   // Keys that are ids are read in ascending order; everybody is asked about every month, so without a list for each question.
   for (const key in w.persons) {
-    const { id, deathDay, isPlayer } = w.persons[key]!;
-    if (deathDay === null && !isPlayer && id !== w.playerId && !isKinId(id) && !isTold(w, id) && (w.roles[id] === undefined || !works(id))) found.push(id);
+    const { id, deathDay, isPlayer, familyId } = w.persons[key]!;
+    if (deathDay === null && !isPlayer && id !== w.playerId && familyId !== own && (w.roles[id] === undefined || !works(id))) found.push(id);
   }
   return found;
 }

@@ -5,20 +5,16 @@
  * neither a random number nor an id of the world, and are the same after a reload. Who may be in a card is in lifeFits.ts. In a game begun before characters nothing comes until the player has chosen one.
  */
 import { learn } from './abilities';
-import { MOST_WEIGHT, note, seenFeeling, setTie } from './bonds';
+import { note, setTie } from './bonds';
 import { addMonths, ymd } from './calendar';
 import { meet } from './careers';
-import { formTrait } from './children';
 import { bumpFame } from './fame';
 import type { Gone } from './jobs';
 import { balance, transfer } from './ledger';
 import type { LifeCardDef, LifeEffect, LifeMoney } from './lifeCatalogue';
 import { bestOf, inOneLook, isInStraits, isStillTrue, lessonBetween, strangers, subjectsOf, theirMonth, thinksOf } from './lifeFits';
 import type { Subject } from './lifeFits';
-import { kinOf } from './kin';
-import { keepMoment } from './moments';
 import { DAYS_PER_MONTH } from './longRun';
-import { warm } from './marriage';
 import { personName } from './people';
 import { hash01 } from './rng';
 import type { RiskWord } from './setbacks';
@@ -195,29 +191,6 @@ function freshest<T extends { def: LifeCardDef }>(w: World, all: readonly T[]): 
   return never.length > 0 ? never : [...all].sort((a, b) => lifeLast[a.def.id]! - lifeLast[b.def.id]!).slice(0, OLD_ONES);
 }
 
-/** Whether what is told of a family is of this life. In a game begun before families not until the player has begun one, or it would no longer go on as it did. */
-function countsFamily(w: World): boolean {
-  const { partners, children } = kinOf(w, w.playerId!);
-  return w.pack.params.dynasty.reach === 'world' || w.player!.courtship !== null || partners.length + children.length > 0;
-}
-
-/** Whether something about the family may come today: only so many a year. */
-function isTimeForFamily(w: World): boolean {
-  const { cardsAYear } = w.pack.params.dynasty;
-  const lately = w.pack.lifeEvents.filter(({ id, theme }) => theme === 'family' && w.player!.lifeLast[id] !== undefined && addMonths(w.player!.lifeLast[id], 12) > w.day);
-  return lately.length < cardsAYear;
-}
-
-/** Whether one of the family, or who the player courted, has died so little ago that nothing is asked of them. */
-function isMourning(w: World): boolean {
-  const from = w.day - w.pack.params.dynasty.mourningDays;
-  for (let i = w.news.length - 1; i >= 0 && w.news[i]!.day > from; i--) {
-    const { kind, data } = w.news[i]!;
-    if (kind === 'relativeDied' || (kind === 'courtshipEnded' && data.why === 'died')) return true;
-  }
-  return false;
-}
-
 /** Something happens to the player today, if there is anything that fits their life: never the same twice about the same person. */
 function openCard(w: World): void {
   const player = w.player!;
@@ -234,9 +207,8 @@ function openCard(w: World): void {
     const [defId, id] = [key.slice(0, at), Number(key.slice(at + 1))];
     hadBy.set(defId, (hadBy.get(defId) ?? new Set()).add(id));
   }
-  const hasFamily = countsFamily(w);
   const ofThisLife = w.pack.lifeEvents.flatMap((def, i) => {
-    if ((def.theme === 'family' && !hasFamily) || !mayCome(w, def, cash)) return [];
+    if (!mayCome(w, def, cash)) return [];
     const asked = moneyIn(def).filter((money) => money.asked === true);
     const had = hadBy.get(def.id);
     const subjects = subjectsOf(w, def)
@@ -244,13 +216,12 @@ function openCard(w: World): void {
     return subjects.length === 0 ? [] : [{ def, i, subjects }];
   });
   if (isTooSoon(w, ofThisLife.length)) return;
-  const ofFamily = isTimeForFamily(w);
-  const fitting = ofThisLife.filter(({ def }) => hasRested(w, def) && (ofFamily || def.theme !== 'family'));
+  const fitting = ofThisLife.filter(({ def }) => hasRested(w, def));
   const chosen = drawOne(freshest(w, fitting), ({ def }) => def.weight * (def.theme === lastTheme ? AGAIN : 1), ({ i }) => drawFor(w, WHICH, w.day, i));
   if (chosen === undefined) return;
   const { def, subjects } = chosen;
   // Those who feel more about the player, one way or the other, are more of their life than somebody they met once.
-  const weigh = ({ personId }: Subject) => (personId === null ? 1 : (1 + Math.abs(seenFeeling(w, personId)) / 10) ** 2 * (about(personId) ? AGAIN : 1));
+  const weigh = ({ personId }: Subject) => (personId === null ? 1 : (1 + Math.abs(thinksOf(w, personId)) / 10) ** 2 * (about(personId) ? AGAIN : 1));
   const { personId, companyId } = drawOne(subjects, weigh, (one) => drawFor(w, WHOM, w.day, one.personId ?? 0, one.companyId ?? 0))!;
   const isAsked = moneyIn(def).some(({ asked }) => asked === true);
   const id = newWorkId(w);
@@ -278,7 +249,7 @@ export function stepLifeDay(w: World): void {
   player.lifeSince ??= w.day;
   for (const loan of Object.values(player.lifeLoans)) if (loan.endDay <= w.day) settleLoan(w, loan);
   for (const card of openLifeCards(w)) if (card.deadlineDay <= w.day) settle(w, card, lifeDefOf(w, card)!.prudent, 'silence');
-  if (isDayOfLife(w) && w.day >= restsUntil(w) && openLifeCards(w).length === 0 && !isMourning(w)) inOneLook(() => openCard(w));
+  if (isDayOfLife(w) && w.day >= restsUntil(w) && openLifeCards(w).length === 0) inOneLook(() => openCard(w));
 }
 
 // ---- How it ends
@@ -318,12 +289,6 @@ function takeEffect(w: World, { defId, personId, companyId }: Pick<LifeCard, 'de
       case 'trait':
         gainTrait(w, player, effect.trait, effect.trait === 'disilluso' ? 'betrayal' : 'teacher');
         break;
-      case 'warmth':
-        warm(w, effect.delta);
-        break;
-      case 'childTrait':
-        formTrait(w, personId!, effect.trait, { why: 'card', def: defId });
-        break;
       case 'learn':
         learn(w, player, effect.ability === 'theirs' ? bestOf(w, personId!) : effect.ability, effect.part);
         break;
@@ -335,11 +300,11 @@ function takeEffect(w: World, { defId, personId, companyId }: Pick<LifeCard, 'de
 }
 
 /** What of the player a choice may change, as they may know it: stars count for a hundred. Ties and money have news, or an amount, of their own. */
-function measured(w: World, personId: Id | null): { esteem: number; fame: number; close: number; abilities: number[]; traits: readonly TraitId[] } {
+function measured(w: World, personId: Id | null): { esteem: number; fame: number; abilities: number[]; traits: readonly TraitId[] } {
   const { repIndustry, abilities, traits } = w.persons[w.playerId!]!;
   const inStars = (x: number) => Math.round(x * 400);
   return {
-    esteem: personId === null ? 0 : thinksOf(w, personId), fame: inStars(repIndustry), close: w.player!.courtship?.warmth ?? w.persons[w.playerId!]!.wed?.warmth ?? 0,
+    esteem: personId === null ? 0 : thinksOf(w, personId), fame: inStars(repIndustry),
     abilities: ABILITIES.map((_, i) => inStars(abilities?.[i] ?? 0)), traits: traits ?? [],
   };
 }
@@ -356,13 +321,10 @@ function takeAndTell(w: World, about: Pick<LifeCard, 'defId' | 'personId' | 'com
   takeEffect(w, about, effects);
   const now = measured(w, about.personId);
   const changed = [
-    ...(['esteem', 'fame', 'close'] as const).flatMap((what) => (now[what] === before[what] ? [] : [`${what}:${now[what] - before[what]}`])),
+    ...(['esteem', 'fame'] as const).flatMap((what) => (now[what] === before[what] ? [] : [`${what}:${now[what] - before[what]}`])),
     ...ABILITIES.flatMap((ability, i) => (now.abilities[i] === before.abilities[i] ? [] : [`learn:${ability}:${now.abilities[i]! - before.abilities[i]!}`])),
     ...now.traits.filter((trait) => !before.traits.includes(trait)).map((trait) => `trait:${trait}`),
   ];
-  // They think as well of the player as anybody can: otherwise it would look as if nothing had come of it.
-  const gain = effects.reduce((sum, e) => (e.k === 'opinion' ? sum + e.delta : sum), 0);
-  if (about.personId !== null && gain > 0 && before.esteem >= MOST_WEIGHT && now.esteem >= MOST_WEIGHT) changed.unshift('full');
   if (changed.length > 0) entry.data.changed = changed.join(',');
 }
 
@@ -390,7 +352,6 @@ function settle(w: World, card: LifeCard, option: number, by: LifeSettledBy): vo
   tell(w, 'lifeSettled', card, {
     option, result: isGood ? 'good' : 'bad', by, ...(money !== null && { spent: money.amount }), ...(metId !== null && { metId, met: personName(w, metId) ?? '' }),
   });
-  remember(w, card, option, isGood, by === 'player', effects);
   takeAndTell(w, card, effects);
 }
 
@@ -399,7 +360,7 @@ function settle(w: World, card: LifeCard, option: number, by: LifeSettledBy): vo
  * less than would have come is thought of as who has not kept their word, and the player is told how much it is.
  */
 function settleLoan(w: World, loan: LifeLoan): void {
-  const { always, good, bad, base } = lifeDefOf(w, loan)!.options[loan.option]!;
+  const { good, bad, base } = lifeDefOf(w, loan)!.options[loan.option]!;
   // A card comes again only years after its loans are over.
   const isGood = endsWell(w, w.player!.lifeLast[loan.defId] ?? loan.openedDay, loan.option, base);
   const partOf = (effects: readonly LifeEffect[]) => effects.reduce((part, e) => (e.k === 'back' ? e.part : part), 0);
@@ -407,22 +368,7 @@ function settleLoan(w: World, loan: LifeLoan): void {
   const back = loan.personId === null ? due : Math.max(0, Math.min(due, balance(w, loan.personId)));
   const isShort = back < due;
   endLoan(w, loan, back, 'over', isShort ? 'short' : isGood ? 'good' : 'bad');
-  const effects = isGood && !isShort ? good : bad;
-  // Nobody lends by saying nothing.
-  remember(w, loan, loan.option, isGood && !isShort, true, [...always, ...effects]);
-  takeAndTell(w, loan, effects);
-}
-
-/** What a tie, or a change of somebody's character, counts for beside points of opinion or of closeness. */
-const A_TURN = 40;
-/** How much it has counted between the two, one way or the other. */
-const countsFor = (effects: readonly LifeEffect[]): number => Math.abs(effects.reduce((sum, e) => (e.k === 'opinion' || e.k === 'warmth' ? sum + e.delta : sum), 0))
-  + (effects.some(({ k }) => k === 'tie' || k === 'trait') ? A_TURN : 0);
-
-/** Writes down for ever what the player and whom the card is about have lived together: of all there has been, what counted most. */
-function remember(w: World, { defId, personId, companyId }: Pick<LifeCard, 'defId' | 'personId' | 'companyId'>, option: number, isGood: boolean, isMine: boolean, effects: readonly LifeEffect[]): void {
-  if (personId === null) return;
-  keepMoment(w, personId, [w.day, defId, option, isGood ? 1 : 0, isMine ? 1 : 0, countsFor(effects), companyId]);
+  takeAndTell(w, loan, isGood && !isShort ? good : bad);
 }
 
 /** The choice of the player: one of the options they are shown, on a card that is open, with the money for it. */

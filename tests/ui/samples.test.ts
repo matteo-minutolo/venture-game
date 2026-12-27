@@ -15,19 +15,17 @@ import { appointCeo } from '../../src/engine/team';
 import { advanceDay, buryDead } from '../../src/engine/tick';
 import type { World } from '../../src/engine/types';
 import type {
-  AdoptionView, CandidateView, CareerView, CharacterView, CompanyView, CourseOffer, DecisionsView, FacesView, FamilyView, FoundingView, LeaderView, MarksView, MoneyMonthsView, NewsView, OpenPostView, PartnersView, PeopleView, PersonView, PlacesView, TreeView,
+  CandidateView, CareerView, CharacterView, CompanyView, CourseOffer, DecisionsView, FacesView, FoundingView, LeaderView, MarksView, MoneyMonthsView, NewsView, OpenPostView, PeopleView, PersonView,
 } from '../../src/engine/viewTypes';
 import { newWorkId } from '../../src/engine/workIds';
 import { createWorld } from '../../src/engine/worldgen';
 import { note, setTie } from '../../src/engine/bonds';
 import { it as words } from '../../src/i18n/it';
 import { lifeCardText, lifeNewsText } from '../../src/i18n/lifeEvents';
-import { askText, familyNewsText, relationWord } from '../../src/i18n/family';
-import { nameOf } from '../../src/ui/components/family/words';
 import { gestures, reasonText, tieText } from '../../src/i18n/relations';
 import { createSimHandler } from '../../src/worker/handler';
 import { FAMILIES, previewOf, problemsOf } from '../../src/worker/starts';
-import { addCharacter, addFamily, addFounded, addLife, asBeforeCharacters, mkPerson, smallWorld, withPlayer } from '../engine/helpers';
+import { addCharacter, addFounded, addLife, asBeforeCharacters, mkPerson, smallWorld, withPlayer } from '../engine/helpers';
 import { CANDIDATES, CAREER } from './samples/career';
 import { COMPANY_BLOCKED, COMPANY_FROM_INSIDE } from './samples/company';
 import { COMPANY_FOUNDED, MARKS_WITH_LOGOS } from './samples/founded';
@@ -35,7 +33,6 @@ import { FOUNDING, LEADERS, moneyMonths } from './samples/founding';
 import { CAREER_WITH_OFFERS, OPEN_POSTS, POST_PREVIEW } from './samples/jobs';
 import { COMPANY_ANSWERING } from './samples/mandate';
 import { CAREER_WITH_LOANS, LIFE_CARD, LIFE_CARD_LATE, LIFE_NEWS, TIE_NEWS } from './samples/life';
-import { ADOPTION, FAMILY, FAMILY_ALONE, FAMILY_ASKS, FAMILY_COURTING, FAMILY_TOLD, PARTNERS, PLACES, TREE } from './samples/family';
 import { ITEM_FOR_CHAIR } from './samples/motion';
 import { FACES, PERSON } from './samples/person';
 import { GESTURES, OPINION, OPINION_AGAINST, PEOPLE, PERSON_WHO_THINKS } from './samples/relations';
@@ -112,7 +109,7 @@ describe('the samples of the interface are like the answers of the game', () => 
       expect(differences(PERSON, person)).toEqual([]);
       expect(person.abilities.map((view) => view.ability)).toEqual(PERSON.abilities.map((view) => view.ability));
     }
-  }, 30_000);
+  });
 
   it('the faces of some people, each with who they are', () => {
     const { ask, c, player } = chairing();
@@ -249,9 +246,7 @@ describe('the samples of the interface are like the answers of the game', () => 
     // Each line of a life has what its kind needs.
     const lesson = (view: PersonView) => view.life.find(({ kind }) => kind === 'studied');
     expect(differences(lesson(MYSELF_WITH_ORIGIN), lesson(me!))).toEqual([]);
-    // Their child, on a line of its own.
-    expect(mother!.life.filter(({ kind }) => kind === 'child')).toEqual([expect.objectContaining({ personId: w.playerId })]);
-    expect(differences(PERSON_WITH_TRAITS, { ...mother!, life: mother!.life.filter(({ kind }) => kind !== 'child') })).toEqual([]);
+    expect(differences(PERSON_WITH_TRAITS, mother)).toEqual([]);
     const { study, studied } = ask<CareerView>('career');
     expect(study).not.toBeNull();
     expect(differences(CAREER_STUDYING.study, study)).toEqual([]);
@@ -299,32 +294,6 @@ describe('the samples of the interface are like the answers of the game', () => 
       const text = row.kind === 'tieChanged' ? tieText(row) : lifeNewsText(row);
       expect(text, JSON.stringify(row.data)).toMatch(/^[A-ZÈ][^{}]*[.…]$/);
     }
-  });
-
-  it('the family of the player, who may come into it, and the tree', () => {
-    const w = withPlayer('medium', { world: smallWorld(5, 0.05) });
-    const { son, daughter } = addFamily(w);
-    const { ask } = asking(w);
-    const family = ask<FamilyView>('family');
-    expect(differences(FAMILY, family)).toEqual([]);
-    expect(family.children.map(({ person: { id }, upbringing }) => [id, upbringing?.studies === null])).toEqual([[son, false], [daughter, true]]);
-    for (const sample of [FAMILY_COURTING, FAMILY_ALONE]) expect(differences(sample, { ...family, courtship: FAMILY_COURTING.courtship, spouse: null })).toEqual([]);
-    expect(differences(PARTNERS, ask<PartnersView>('partners', 'town', 'm'))).toEqual([]);
-    expect(differences(ADOPTION, ask<AdoptionView>('adoption'))).toEqual([]);
-    expect(differences(PLACES, ask<PlacesView>('places', son))).toEqual([]);
-    expect(ask<PlacesView>('places', daughter).block).toBe('underAge');
-    const tree = ask<TreeView>('tree', w.playerId, 4);
-    expect(differences(TREE, tree)).toEqual([]);
-    expect(tree.nodes.map(({ relation }) => relation).sort()).toEqual(['child', 'child', 'former', 'parent', 'parent', 'self', 'spouse']);
-    for (const { relation, sex } of TREE.nodes) if (relation !== null && relation !== 'self') expect(relationWord(relation, sex)).toMatch(/^[a-z ]+$/);
-  });
-
-  it('what is told of the family, and what waits there for a choice', () => {
-    for (const news of FAMILY_TOLD) expect(familyNewsText(news), JSON.stringify(news.data)).toMatch(/^[A-ZÈ][^{}]*[.…]$/);
-    expect(new Set(FAMILY_TOLD.map((news) => familyNewsText(news))).size).toBeGreaterThan(FAMILY_TOLD.length - 12);
-    for (const ask of FAMILY_ASKS) expect(askText(ask, nameOf(ask.person))).toContain(nameOf(ask.person));
-    expect(askText({ kind: 'care', mine: true }, 'Anna Bruni')).toBe('C’è da scegliere come curarti.');
-    expect(familyNewsText(FAMILY_TOLD.find(({ data }) => data.paid !== undefined)!)!.replaceAll('\u00a0', ' ')).toBe('Tu e Bruno Costa vi siete separati. Con la separazione passano a lui € 60.000 e le quote di 2 aziende.');
   });
 
   it('what somebody thinks of the player, and what may be asked of them', () => {

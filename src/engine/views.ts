@@ -22,4 +22,3 @@ export { facesView, personView } from './views/person';
 export { characterView, headerView, overviewView, portfolioView } from './views/player';
 export { identitiesView, rankingsView, rulesView, sectorsView } from './views/rankings';
 export { lifeAwaiting, peopleView } from './views/life';
-export { adoptionView, familyAskViews, familyView, greatDayViews, partnersView, placesView, treeView } from './views/family';

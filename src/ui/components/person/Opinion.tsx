@@ -5,7 +5,7 @@ import type { GestureView, NewsView, OpinionView, PersonView } from '../../../en
 import { fmtDate, fmtExactMoney, fmtNumber } from '../../../i18n/format';
 import { fill, it } from '../../../i18n/it';
 import { lifeCardText, pointsText } from '../../../i18n/lifeEvents';
-import { approachText, gestures, moodText, opinion as t, owes, reasonText, tieWord } from '../../../i18n/relations';
+import { approachText, gestures, opinion as t, owes, reasonText, tieWord } from '../../../i18n/relations';
 import { useFace } from '../../faces';
 import { useSimQuery } from '../../useSimQuery';
 import { ProposalButton } from '../ConfirmDialog';
@@ -47,8 +47,7 @@ function Reasons({ person: { id, name }, reasons }: { person: PersonView; reason
           <span>
             {textOf(reason)}
             {/* Since years before the game: the day it began would deny it. */}
-            {/* Nor has a memory made of more than one a day of its own. */}
-            {reason.kind !== 'familyFriend' && !(reason.kind === 'event' && reason.cardId === null) && (reason.companyName !== null || reason.dateIso !== null) && (
+            {reason.kind !== 'familyFriend' && (reason.companyName !== null || reason.dateIso !== null) && (
               <span className="quiet num"> {[reason.companyName, reason.dateIso === null ? null : fmtDate(reason.dateIso)].filter((x) => x !== null).join(', ')}</span>
             )}
           </span>
@@ -130,7 +129,7 @@ export function OpinionPanel({ person }: { person: PersonView }) {
             <strong className={`num opinion-value opinion-${sideOf(value)}`} title={t.scale}>{signed(value)}</strong>
             <div>
               <p className="opinion-word">
-                {moodText(value, moodOf(value), person.relation)}
+                {t.words[moodOf(value)]}
                 {tie !== null && <span className={`life-tie tie-${tie.tie}`}>{tieWord(tie.tie, sex)} <span className="quiet num">{fill(t.since, { date: fmtDate(tie.sinceIso) })}</span></span>}
               </p>
               <OpinionBar value={value} />

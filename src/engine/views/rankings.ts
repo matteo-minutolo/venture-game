@@ -1,7 +1,6 @@
 /** What is the same for everybody: the league tables, the sectors, the rules of the game and its names. */
 import { isoFromDay } from '../calendar';
 import { FORCED_SALE_MONTHS, LAST_MONTH } from '../insolvency';
-import { isMinor } from '../kin';
 import { middle, publicNetWorth } from '../knowledge';
 import { TABLE_LENGTH } from '../memory';
 import { teamCounts } from '../teamViews';
@@ -35,7 +34,7 @@ function rankedCompanies(w: World): Ranked[] {
   });
 }
 
-/** The living only, and of age. */
+/** The living only. */
 function rankedPersons(w: World): Ranked[] {
   // Worked out once for all the holders of a company.
   const values = new Map<Id, Estimate>();
@@ -49,7 +48,7 @@ function rankedPersons(w: World): Ranked[] {
   };
   const waiting = waitingCash(w);
   return Object.values(w.persons)
-    .filter((p) => p.deathDay === null && !isMinor(w, p.id))
+    .filter((p) => p.deathDay === null)
     .map((p) => ({
       id: p.id,
       name: `${p.firstName} ${p.lastName}`,

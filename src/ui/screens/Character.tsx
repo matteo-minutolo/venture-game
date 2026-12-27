@@ -23,15 +23,14 @@ import { useSimQuery } from '../useSimQuery';
 const t = it.character;
 const LEVELS = [0, 1, 2] as const;
 
-/** With all that the family costs: it changes with the way of life too. */
-function change(me: CharacterView, level: 0 | 1 | 2): Proposal {
+function change(me: CharacterView, level: 0 | 1 | 2, cost: number): Proposal {
   return {
     title: t.confirm,
-    text: fill(t.confirmText, { level: t.levelsInText[level], amount: fmtExactMoney(me.livingAtM[level]) }),
+    text: fill(t.confirmText, { level: t.levelsInText[level], amount: fmtExactMoney(cost) }),
     facts: [
       { label: t.livingBefore, value: fmtExactMoney(me.livingM) },
-      { label: t.livingAfter, value: fmtExactMoney(me.livingAtM[level]) },
-      { label: t.monthlyAfter, value: fmtExactMoney(me.salaryM - me.livingAtM[level]) },
+      { label: t.livingAfter, value: fmtExactMoney(cost) },
+      { label: t.monthlyAfter, value: fmtExactMoney(me.salaryM - cost) },
     ],
     command: { c: 'setLifestyle', level },
     done: '',
@@ -54,7 +53,7 @@ function Lifestyle({ me, rules }: { me: CharacterView; rules: RulesView }) {
               {isCurrent ? (
                 <p className="level-current">{t.current}</p>
               ) : (
-                <ProposalButton label={t.choose} proposal={change(me, level)} />
+                <ProposalButton label={t.choose} proposal={change(me, level, cost)} />
               )}
             </li>
           );

@@ -18,7 +18,6 @@ import { createWorld } from '../../src/engine/worldgen';
 import { moves as bonds } from './fuzz/bonds';
 import { moves as chair } from './fuzz/chair';
 import { moves as character } from './fuzz/character';
-import { moves as family } from './fuzz/family';
 import { moves as founding } from './fuzz/founding';
 import { moves as jobs } from './fuzz/jobs';
 import { moves as life } from './fuzz/life';
@@ -31,7 +30,7 @@ import { moves as votes } from './fuzz/votes';
 import { PLAYER } from './helpers';
 
 /** What the player does each day, in this order: a new kind of command joins with a file of its own in `fuzz/`. */
-const TOPICS = [votes, trades, proposals, chair, jobs, mandate, setbacks, founding, study, character, life, bonds, family];
+const TOPICS = [votes, trades, proposals, chair, jobs, mandate, setbacks, founding, study, character, life, bonds];
 
 /** Plays `days` days; returns how many commands of each kind were carried out, and what the player ended with. */
 function play(seed: number, days: number, offersPerYear?: number) {
@@ -44,7 +43,7 @@ function play(seed: number, days: number, offersPerYear?: number) {
   let boardVotes = 0;
   let withDelegates = 0;
   const u = (...key: number[]) => hash01(w.seed, w.day, ...key, 991);
-  const SAVED: readonly Command['c'][] = ['foundCompany', 'setLogo', 'addOwnMoney', 'closeCompany', 'startCourse', 'leaveCourse', 'meetSomebody', 'marry', 'separate'];
+  const SAVED: readonly Command['c'][] = ['foundCompany', 'setLogo', 'addOwnMoney', 'closeCompany', 'startCourse', 'leaveCourse'];
   const run = (cmd: Command) => {
     const motion = cmd.c === 'castVote' ? w.motions[cmd.motionId] : undefined;
     const before = Object.keys(motion?.votes ?? {}).length;
@@ -101,16 +100,8 @@ describe('invariants hold after every command', () => {
 
   it('as a founder, of companies that they lead or have led, and close', () => {
     // One may be closed at once only while it is all theirs: in some worlds that never falls on a day on which they would.
-    const games = [play(711, 500).done, play(719, 500).done];
+    const games = [play(711, 500).done, play(714, 500).done];
     for (const c of ['foundCompany', 'setLogo', 'addOwnMoney', 'closeCompany'] as const) {
-      expect(games.reduce((sum, done) => sum + (done[c] ?? 0), 0), c).toBeGreaterThan(0);
-    }
-  }, 300_000);
-
-  it('as somebody who meets people, courts, marries and parts', () => {
-    // It takes most of a year to come to a wedding: few of those end within the same game.
-    const games = [play(715, 500).done, play(716, 500).done];
-    for (const c of ['meetSomebody', 'court', 'marry', 'separate'] as const) {
       expect(games.reduce((sum, done) => sum + (done[c] ?? 0), 0), c).toBeGreaterThan(0);
     }
   }, 300_000);

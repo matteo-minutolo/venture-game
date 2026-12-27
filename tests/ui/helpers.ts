@@ -13,7 +13,7 @@ import type { FromWorker, Speed, ToWorker } from '../../src/worker/protocol';
 
 export const HEADER: Header = {
   dateIso: '2027-01-01', day: 0, cash: 0, netWorth: { low: 0, high: 0, exact: true },
-  pendingDecisions: 0, pendingRoundIds: [], pendingBidIds: [], pendingOfferIds: [], pendingSetbackIds: [], pendingLifeIds: [], pendingFamily: 0, gameOver: false,
+  pendingDecisions: 0, pendingRoundIds: [], pendingBidIds: [], pendingOfferIds: [], pendingSetbackIds: [], pendingLifeIds: [], gameOver: false,
 };
 
 export const RULES: RulesView = {
@@ -154,7 +154,7 @@ export function personView(change: Partial<PersonView> = {}): PersonView {
       { year: 1983, kind: 'born', companyId: null, name: null },
       { year: 2026, kind: 'exec', companyId: 20, name: 'Alfa' },
     ],
-    traits: [], moreTraits: false, origin: null, opinion: null, moments: [], gestures: [],
+    traits: [], moreTraits: false, origin: null, opinion: null, gestures: [],
     ...change,
   };
 }
@@ -167,7 +167,7 @@ export function character(change: Partial<CharacterView> = {}): CharacterView {
   return {
     id: 1, name: 'Anna Bruni', age: 35, sex: 'f', cash: 100_000_00,
     netWorth: { low: 100_000_00, high: 100_000_00, exact: true }, lifestyle: 1, salaryM: 0,
-    livingM: 4_000_00, livingAtM: [2_000_00, 4_000_00, 10_000_00], lossCarry: 0, taxPaidTotal: 0, negativeMonths: 0, choose: null, contacts: [], ...change,
+    livingM: 4_000_00, lossCarry: 0, taxPaidTotal: 0, negativeMonths: 0, choose: null, contacts: [], ...change,
   };
 }
 

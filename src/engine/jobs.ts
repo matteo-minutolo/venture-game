@@ -663,21 +663,16 @@ function returnGrants(w: World, c: Company, playerId: Id): void {
   syncBoard(w, c);
 }
 
-/** The player leaves the head of the company to somebody, or, if null, to whoever it finds: as anybody who leaves, whoever comes after. */
-export function handOver(w: World, playerId: Id, c: Company, successorId: Id | null): void {
-  const { ceoSinceDay } = c;
-  appointCeo(w, c, successorId, 'resigned');
-  leftSoon(w, playerId, c.id, ceoSinceDay);
-  returnGrants(w, c, playerId);
-}
-
 /** The player leaves a post by choice: at any time, and at a cost in fame if the company is in trouble or they have just come. */
 function resign(w: World, playerId: Id, post: PostRef): CommandResult {
   const c = w.companies[post?.companyId];
   if (c === undefined) return refuse('notFound');
   const { kind, area } = post;
   if (kind === 'ceo' && c.ceoId === playerId) {
-    handOver(w, playerId, c, null);
+    const { ceoSinceDay } = c;
+    appointCeo(w, c, null, 'resigned');
+    leftSoon(w, playerId, c.id, ceoSinceDay);
+    returnGrants(w, c, playerId);
     return OK;
   }
   const exec = kind === 'cLevel' && area !== null ? c.execs[area] : null;

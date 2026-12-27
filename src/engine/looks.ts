@@ -106,9 +106,7 @@ export function withGene(look: Look, id: GeneId, step: number): Look {
 
 /** Which draw of `hash01` faces take, after the id. */
 const FACE_DRAW = 30;
-const OWN = 0, INHERITED = 1, SEED = 2, MIXED = 3, NOISE = 4;
-/** How often a child is a step further than what their two parents make, one way or the other. */
-const A_STEP_OFF = 0.3;
+const OWN = 0, INHERITED = 1, SEED = 2;
 
 function stepOf({ steps, usual }: Gene, u: number): number {
   if (usual === undefined) return Math.floor(u * steps);
@@ -132,32 +130,6 @@ export function bornLook(seed: number, familyId: Id, personId: Id, generator = F
     return gene.id === 'skin' ? Math.min(gene.steps - 1, Math.max(0, family + (u < 0.5 ? -1 : 1))) : stepOf(gene, u);
   }).map(asDigit).join('');
 }
-
-/**
- * The face of a child of those two: of each gene somewhere between theirs, now and then a step beside it; where there is no middle, that of one of the two. What no gene
- * says is their own: `nature`, below `NATURES`, which tells one child from another (`natureOf`). Nothing is saved of where it comes from.
- */
-export function mixLooks(seed: number, one: Look, other: Look, nature: number, genes: readonly Gene[] = GENES): Look {
-  const [a, b] = [readLook(one, genes), readLook(other, genes)];
-  const generator = Math.max(a.generator, b.generator, FACE_GENERATOR);
-  return asDigit(generator) + nature.toString(36).padStart(SEED_LENGTH, '0') + genes.slice(0, known(genes, generator)).map((gene, i) => {
-    const [x, y] = [a.genes[i]!, b.genes[i]!];
-    const u = hash01(seed, nature, FACE_DRAW, i, MIXED);
-    if (gene.list === true) return u < 0.5 ? x : y;
-    const noise = hash01(seed, nature, FACE_DRAW, i, NOISE);
-    const off = noise < A_STEP_OFF / 2 ? -1 : noise < A_STEP_OFF ? 1 : 0;
-    const between = Math.min(x, y) + Math.floor(u * (Math.abs(x - y) + 1));
-    return Math.min(gene.steps - 1, Math.max(0, between + off));
-  }).map(asDigit).join('');
-}
-
-/** How many different people there may be by what no gene says. */
-export const NATURES = 36 ** SEED_LENGTH;
-/**
- * What tells apart who was born in a family of the game, or adopted: the part of their face that no gene says. All that is drawn of who they are starts from it and not from their
- * id, which hangs on who else has come into the world before them. Of who has no face of their own written, their id.
- */
-export const natureOf = ({ id, look }: Pick<Person, 'id' | 'look'>): number => (isLook(look) ? parseInt(look.slice(HEAD, FIRST), 36) : id);
 
 /** Who has a chosen or inherited look keeps it, if it is a sound one; the others have the one they were born with. */
 export function lookOf(w: World, personId: Id): Look {

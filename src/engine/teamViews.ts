@@ -6,10 +6,7 @@
  * fame, studies, posts, seats and the course are public; pay is the shareholders' business.
  */
 import { abilityFor, originOf } from './abilities';
-import { isMinor } from './kin';
-import { canBeTold, isBroughtUp } from './schooling';
 import { boardBlocs } from './board';
-import { mayTurn } from './bonds';
 import { previewBoard } from './boardPreview';
 import type { BoardChange } from './boardPreview';
 import { isoFromDay, ymd } from './calendar';
@@ -88,7 +85,7 @@ export function governanceView(w: World, obs: Id, c: Company): GovernanceView {
       salaryM: seesPay ? salaryM : null,
       ...traitsKnown(w, obs, personId),
       // What who leads can tell of them decides it: nothing is said that the stars do not show.
-      ...(post !== 'ceo' && obs === c.ceoId && mayTurn(w, personId) && !doesPoorly(w, c, personId, post) && { noCause: true as const }),
+      ...(post !== 'ceo' && obs === c.ceoId && !doesPoorly(w, c, personId, post) && { noCause: true as const }),
     };
   };
   const execs = Object.fromEntries(EXEC_AREAS.map((area) => {
@@ -183,7 +180,7 @@ export function realNameOf(w: World, { id, familyId }: Pick<Person, 'id' | 'fami
  */
 function schoolingOf(w: World, person: Pick<Person, 'id' | 'familyId' | 'deathDay'>): PersonView['schooling'] {
   const origin = originOf(w, person.id);
-  if (origin === null || person.deathDay !== null || realNameOf(w, person) === 'whole' || isBroughtUp(w, person.id)) return null;
+  if (origin === null || person.deathDay !== null || realNameOf(w, person) === 'whole') return null;
   const { level, field } = origin;
   return { level, field };
 }
@@ -212,7 +209,7 @@ export function heldSince(w: World, { personId, companyId, kind, sinceDay }: Rol
  * attention they take are the same for everybody; abilities are estimates as far as
  * the observer can tell, exact only for the player looking at themself.
  */
-export function personFacts(w: World, obs: Id, personId: Id): Omit<PersonView, 'family' | 'owns' | 'wealth' | 'wealthOf' | 'life' | 'traits' | 'moreTraits' | 'origin' | 'opinion' | 'gestures' | 'moments'> | null {
+export function personFacts(w: World, obs: Id, personId: Id): Omit<PersonView, 'family' | 'owns' | 'wealth' | 'wealthOf' | 'life' | 'traits' | 'moreTraits' | 'origin' | 'opinion' | 'gestures'> | null {
   const person = whoIs(w, personId);
   if (person === null) return null;
   const past = w.persons[personId] === undefined ? w.past[personId]! : null;
@@ -228,9 +225,8 @@ export function personFacts(w: World, obs: Id, personId: Id): Omit<PersonView, '
     isPlayer: personId === w.playerId,
     realName: realNameOf(w, person),
     toldFrom: began === null ? null : ymd(began).y,
-    // Nobody has heard of who is not of age.
-    fameStars: fameStars(isMinor(w, personId) ? 0 : past?.fame ?? fameOf(w, personId)),
-    abilities: alive && canBeTold(w, obs, personId) ? ABILITIES.map((ability) => abilityView(w, obs, personId, ability)) : [],
+    fameStars: fameStars(past?.fame ?? fameOf(w, personId)),
+    abilities: alive ? ABILITIES.map((ability) => abilityView(w, obs, personId, ability)) : [],
     schooling: schoolingOf(w, person),
     wealthAtDeath: past === null || past.wealth === null ? null : { ...past.wealth, exact: false },
     attention: attentionOf(w, personId),
@@ -260,13 +256,13 @@ export function mainPostOf(w: World, id: Id): FameRow['post'] {
 }
 
 /**
- * The living who are of age by fame, most famous first. By the stars everybody sees, and by ascending
+ * The living by fame, most famous first. By the stars everybody sees, and by ascending
  * id among those with as many: an order by the figure behind the stars would tell more
  * than the stars do. The same for every observer but for `me`, the player's own row.
  */
 export function fameRankingView(w: World, obs: Id, n: number): FameRankingView {
   const all = Object.values(w.persons)
-    .filter((p) => p.deathDay === null && !isMinor(w, p.id))
+    .filter((p) => p.deathDay === null)
     .map((p) => ({ id: p.id, stars: fameStars(p.repIndustry) }))
     .sort((a, b) => b.stars - a.stars || a.id - b.id);
   const rowAt = (i: number): FameRow => {

@@ -485,8 +485,11 @@ function sharesFor(w: World, me: Id, cmd: Extract<GroupChangeCommand, { c: 'askT
   return null;
 }
 
+/** Beside what they know a share of the holding to be worth: a price at which it is worth buying, and one that nobody should take. */
+const CHEAP_HALF = 0.95, ROBBERY = 0.6;
+
 /**
- * Shares a holding by halves with a relative, votes for what the other does not want until nobody decides any more, and then names a price for the half of the other, or answers one,
+ * Shares a holding by halves with a relative, votes for what the other does not want until nobody decides any more, and then names a price for the half of the other every three months, or answers one,
  * by what they know of what is under it. Halves are made with the last company that comes in: of it they ask for just as much as is missing to them.
  */
 export const quarreller: GroupRule = beside((tell) => {
@@ -518,10 +521,16 @@ export const quarreller: GroupRule = beside((tell) => {
       return;
     }
     if (week % MONTH === 0) tell.done('months in which nobody decides');
+    // It is not to end before the other half goes for little: whatever the other asks for meanwhile is a no.
+    for (const m of decisionsView(w, me).open) if (m.companyId === holdingId && m.myVote === null && done(w, { c: 'castVote', motionId: m.id, vote: 'no' })) tell.done('votes to keep it blocked');
     const worth = mid(holding.through) / Math.max(1, view.sharesOutstanding!);
     if (holding.buyout?.mine === 'answers') {
       const how = holding.buyout.pricePerShare > worth ? 'sell' : 'buy';
       if (done(w, { c: 'answerBuyout', holdingId, how })) tell.done(`price answered: ${how}`);
-    } else if (holding.deeds.buyout === null && done(w, { c: 'offerBuyout', holdingId, pricePerShare: Math.max(1, Math.floor(0.9 * worth)) })) tell.done('price named');
+    } else if (holding.deeds.buyout === null) {
+      // The least for which somebody who cannot buy sells, if by what they know it is worth more; if not a price that is a robbery, in case they take it.
+      const isCheap = holding.sellsFrom <= CHEAP_HALF * worth, pricePerShare = Math.max(1, Math.ceil(isCheap ? holding.sellsFrom : ROBBERY * worth));
+      if (done(w, { c: 'offerBuyout', holdingId, pricePerShare })) tell.done(isCheap ? 'price named: the least they sell for' : 'price named: a robbery');
+    }
   };
 });

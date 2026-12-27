@@ -60,6 +60,12 @@ export interface GroupGame {
   reached: { gain: Cents; tax: Cents };
   /** What their holdings have cost: accounts, and whoever keeps them. */
   costs: Cents;
+  /** The dividends that companies have paid to their holdings; and how much less tax has been taken than if they had come to a person: what is put off, until the money comes out. */
+  income: Cents;
+  spared: Cents;
+  /** Had from the other half of a holding by naming prices: how much more than was paid for it what was bought was truly worth; and that for each euro of it, once for each. */
+  squeezed: Cents;
+  squeezes: number[];
   /** Paid to them by their holdings for leading them, before tax. */
   paidByHoldings: Cents;
   /** What they have taken from the others in a holding by dealing with it: how far each price was from what the shares were truly worth, for the part of the others. */
@@ -84,19 +90,19 @@ function fortuneOf(w: World, me: Id, taxPaid: Cents): Fortune {
 // ---- What it begins with
 
 type Arrange = (w: World, me: Id) => void;
-export interface Headed { /** How many companies, and the part of each that is theirs. */ companies: number; part: number; /** What each is worth, at least and at most. */ worth?: readonly [Cents, Cents]; /** A brother, or a brother and a sister, who have together this part of each of them, and in cash as much as the player has. */ relatives?: number; siblings?: 1 | 2; /** What it has cost them, for each euro that it is worth: 1 if it is not said. */ cost?: number }
+export interface Headed { /** How many companies, and the part of each that is theirs. */ companies: number; part: number; /** What each is worth, at least and at most. */ worth?: readonly [Cents, Cents]; /** A brother, or a brother and a sister, who have together this part of each of them, and in cash as much as the player has. */ relatives?: number; siblings?: 1 | 2; /** The relatives have no cash at all. */ arePoor?: boolean; /** What each earns in a year at least, for each euro that it is worth. */ earns?: number; /** What it has cost them, for each euro that it is worth: 1 if it is not said. */ cost?: number }
 const GROWN: readonly [Cents, Cents] = [5_000_000_00, 150_000_000_00];
-/** What they earn in a year at least, as a part of that: a group lives on what its companies pay it. */
+/** What they earn in a year at least, as a part of that, if it is not said: a group lives on what its companies pay it. */
 const EARNS = 0.03;
 
 const GOOD_TERMS = 60;
 /** Gives them a sister and a brother of age, or her alone, with as much cash as they have. */
-function siblingsOf(w: World, me: Id, n: number): Id[] {
+function siblingsOf(w: World, me: Id, n: number, arePoor: boolean): Id[] {
   const { familyId, birthDay } = w.persons[me]!, { parents } = kinOf(w, me);
   return Array.from({ length: n }, (_, i) => {
     const { id } = bringKin(w, { firstName: i === 0 ? 'Bruna' : 'Carlo', lastName: w.persons[me]!.lastName, sex: i === 0 ? 'f' : 'm', birthDay: birthDay - 700 * (i + 1), familyId, kin: { parents: [...parents], partners: [], children: [] } });
     for (const parent of parents) setExtra(w.persons[parent]!, 'kin', { ...kinOf(w, parent), children: [...kinOf(w, parent).children, id] });
-    transfer(w, WORLD, id, balance(w, me), 'seed');
+    if (!arePoor) transfer(w, WORLD, id, balance(w, me), 'seed');
     // Known for years, and on good terms: who has not met them has no opinion of them.
     w.player!.met[id] = w.day - 2 * DAYS_PER_YEAR;
     note(w, id, me, 'event', undefined, { weight: GOOD_TERMS, cardId: 'nuovaAmicizia' });
@@ -108,11 +114,11 @@ function siblingsOf(w: World, me: Id, n: number): Id[] {
  * Puts them at the head of so many private companies that earn something, with that part of each, bought for what it is worth: hardly anybody comes by themself to have a few in ten years,
  * and a group begins there. Who holds them in person and who through holdings begin alike.
  */
-export const headOf = ({ companies, part, worth: [least, most] = GROWN, relatives = 0, siblings = 2, cost = 1 }: Headed): Arrange => (w, me) => {
+export const headOf = ({ companies, part, worth: [least, most] = GROWN, relatives = 0, siblings = 2, arePoor = false, earns = EARNS, cost = 1 }: Headed): Arrange => (w, me) => {
   w.pack.params.team.attentionLimit *= companies;
-  const all = Object.values(w.companies).filter((c) => !isHolding(c) && !c.listed && (c.stage === 'growth' || c.stage === 'mature') && annualProfit(c) > EARNS * trueValuation(w, c) && trueValuation(w, c) >= least && trueValuation(w, c) <= most);
+  const all = Object.values(w.companies).filter((c) => !isHolding(c) && !c.listed && (c.stage === 'growth' || c.stage === 'mature') && annualProfit(c) > earns * trueValuation(w, c) && trueValuation(w, c) >= least && trueValuation(w, c) <= most);
   const drawn = all.map((c) => ({ c, u: hash01(w.seed, c.id, 717) })).sort((a, b) => a.u - b.u).slice(0, companies);
-  const kin = relatives > 0 ? siblingsOf(w, me, siblings) : [];
+  const kin = relatives > 0 ? siblingsOf(w, me, siblings, arePoor) : [];
   for (const { c } of drawn) {
     const worth = trueValuation(w, c);
     issueShares(w, c.id, me, Math.round((c.sharesOutstanding * part) / (1 - part)));
@@ -140,6 +146,11 @@ export const TWO: Headed = { companies: 2, part: 0.6 };
 export const WITH_RELATIVES: Headed = { companies: 3, part: 0.45, relatives: 0.4 };
 /** Two, as much theirs as of a sister, and small enough for each to pay for the half of the other. */
 export const BY_HALVES: Headed = { companies: 2, part: 0.4, relatives: 0.4, siblings: 1, worth: [5_000_000_00, 60_000_000_00] };
+/** The same with a sister who has no money: she cannot buy, whatever the price. */
+export const BY_HALVES_POOR: Headed = { ...BY_HALVES, arePoor: true };
+/** So many, as they are in THREE; and so many small ones that may well earn nothing yet, as those that somebody has founded. */
+export const many = (companies: number): Headed => ({ ...THREE, companies });
+export const manySmall = (companies: number): Headed => ({ companies, part: 0.6, worth: [1_000_000_00, 8_000_000_00], earns: -Infinity });
 /** What each of the two then has in cash besides. */
 export const TO_PAY_FOR_HALF: Cents = 60_000_000_00;
 /** Large enough for the market to take the group. */
@@ -147,22 +158,31 @@ export const LARGE: Headed = { companies: 3, part: 0.9, worth: [60_000_000_00, 3
 
 // ---- What becomes of who came in with them
 
+/** The news since the last time it was asked, the oldest first. By the last one read, and not by its id: those of work have ids of their own, below zero. */
+function newsReader(): (w: World) => News[] {
+  let last: News | undefined;
+  return (w) => {
+    const fresh: News[] = [];
+    for (let i = w.news.length - 1; i >= 0 && w.news[i] !== last; i--) fresh.unshift(w.news[i]!);
+    last = w.news.at(-1) ?? last;
+    return fresh;
+  };
+}
+
 interface Brought { personId: Id; holdingId: Id; companyId: Id; shares: number; /** What all of them have paid since, had they kept them. */ paid: Cents; /** What one was worth when last looked at: whoever has had it bought has been paid about that. */ each: number }
 
 /** Follows whoever has put their shares in a holding of the player's: what they would have, had they kept them, and what they have and have been paid. */
 function partnersOf(): { look(w: World, me: Id): void; end(w: World): GroupGame['partners'] } {
   const all: Brought[] = [];
-  let [read, had] = [0, 0];
+  const read = newsReader();
+  let had = 0;
   /** How many shares of the holding those people have. */
   const theirs = (w: World, holdingId: Id): number => [...new Set(all.filter((one) => one.holdingId === holdingId).map(({ personId }) => personId))]
     .reduce((sum, id) => sum + (w.companies[holdingId]?.shares[id] ?? 0), 0);
   const before: Record<Id, number> = {};
   return {
     look(w, me) {
-      const fresh: News[] = [];
-      for (let i = w.news.length - 1; i >= 0 && w.news[i]!.id > read; i--) fresh.unshift(w.news[i]!);
-      read = w.news.at(-1)?.id ?? read;
-      for (const { kind, companyId, data } of fresh) {
+      for (const { kind, companyId, data } of read(w)) {
         if (companyId === null) continue;
         if (kind === 'groupChanged' && data.what === 'contribute' && Number(data.fromId) !== me && w.persons[Number(data.fromId)] !== undefined) {
           all.push({ personId: Number(data.fromId), holdingId: Number(data.toId), companyId, shares: Number(data.shares), paid: 0, each: 0 });
@@ -181,11 +201,37 @@ function partnersOf(): { look(w: World, me: Id): void; end(w: World): GroupGame[
       }
     },
     end(w) {
-      if (all.length === 0) return null;
+      // Who has had their part back of a holding that is no more has it in the companies themselves: that is not told apart from what they had kept.
+      if (all.length === 0 || all.some(({ holdingId }) => w.companies[holdingId] === undefined)) return null;
       const gave = all.reduce((sum, { shares, paid, each }) => sum + paid + shares * each, 0);
-      const has = [...new Set(all.map(({ holdingId }) => holdingId))].reduce((sum, id) => sum + (w.companies[id] === undefined ? 0 : theirs(w, id) * perShare(w, w.companies[id]!)), 0);
+      const has = [...new Set(all.map(({ holdingId }) => holdingId))].reduce((sum, id) => sum + theirs(w, id) * perShare(w, w.companies[id]!), 0);
       return { gave: Math.round(gave), has: Math.round(has), had: Math.round(had) };
     },
+  };
+}
+
+/** Follows the money that comes into holdings, and the prices named between two halves of one. */
+function pricesOf(): { look(w: World, me: Id): void; end(): Pick<GroupGame, 'income' | 'spared' | 'squeezed' | 'squeezes'> } {
+  const all: ReturnType<ReturnType<typeof pricesOf>['end']> = { income: 0, spared: 0, squeezed: 0, squeezes: [] };
+  const read = newsReader();
+  return {
+    look(w, me) {
+      for (const { kind, companyId, data } of read(w)) {
+        const c = companyId === null ? undefined : w.companies[companyId];
+        if (c === undefined) continue;
+        if (kind === 'holdingDividend') {
+          const mine = moneyPart(w, me, c.id), isFromCompany = w.companies[Number(data.fromId)]?.holding === undefined;
+          if (isFromCompany) all.income += Number(data.gross) * mine;
+          all.spared += ((isFromCompany ? w.pack.params.taxRate * Number(data.gross) : 0) - Number(data.tax)) * mine;
+        } else if (kind === 'buyoutNamed' && (data.how === 'sold' || data.how === 'bought')) {
+          // Whoever named the price has bought if the other sold, and the other way round.
+          const each = perShare(w, c), over = ((data.mine === 1) === (data.how === 'sold') ? 1 : -1) * (each - Number(data.pricePerShare));
+          all.squeezed += over * Number(data.shares);
+          all.squeezes.push(over / Math.max(1, each));
+        }
+      }
+    },
+    end: () => all,
   };
 }
 
@@ -204,7 +250,7 @@ export function playGroup(rule: GroupRule, { seed, start = 'medium', years = 10,
       taken += over * (1 - moneyPart(w, w.playerId!, holdingId));
     },
   });
-  const partners = partnersOf(), paid: Record<Id, Cents> = {};
+  const partners = partnersOf(), prices = pricesOf(), paid: Record<Id, Cents> = {};
   /** In cash and in the cost of what they have: but for the salary of the game, which is not taxed, and for what they live on, it grows by what is left of a gain, or of pay, once taxed. */
   const stock = (w: World) => balance(w, w.playerId!) + playerEscrow(w) + Object.values(w.player!.costBasis).reduce((sum, one) => sum + one, 0);
   let [first, byHoldings, levels, atFirst, apart, paidByHoldings, costs] = [0, 0, 0, 0, 0, 0, 0];
@@ -237,6 +283,7 @@ export function playGroup(rule: GroupRule, { seed, start = 'medium', years = 10,
         paid[id] = taxPaid;
       }
       partners.look(w, me);
+      prices.look(w, me);
       if (seen.years.length < years && day === Math.round((seen.years.length + 1) * DAYS_PER_YEAR)) {
         for (const id of w.holdingIds) levels = Math.max(levels, 1 + levelsUnder(w, id));
         seen.years.push(fortuneOf(w, me, byHoldings + w.player!.taxPaidTotal));
@@ -246,7 +293,7 @@ export function playGroup(rule: GroupRule, { seed, start = 'medium', years = 10,
   const problems = checkInvariants(last);
   if (problems.length > 0) throw new Error(problems.join('\n'));
   const { taxPaidTotal: tax } = last.player!, gain = stock(last) - atFirst + tax - apart;
-  return { seed, start: first, reached: { gain: Math.round(gain), tax }, costs: Math.round(costs), paidByHoldings, taken: Math.round(taken), bankrupt: ends.at(-1)!.bankrupt, ...seen, holdings: last.holdingIds.length, levels, partners: partners.end(last) };
+  return { seed, start: first, reached: { gain: Math.round(gain), tax }, costs: Math.round(costs) + (seen.did['holdings founded'] ?? 0) * last.pack.params.holding.foundingCost, ...prices.end(), paidByHoldings, taken: Math.round(taken), bankrupt: ends.at(-1)!.bankrupt, ...seen, holdings: last.holdingIds.length, levels, partners: partners.end(last) };
 }
 
 /** The games of each name: the same others stand beside more than one. */
@@ -278,6 +325,8 @@ export function tellOf(name: string, games: readonly GroupGame[], years: number)
   line(name, 'holdings at the end, and levels at most', games, ({ holdings, levels }) => `${holdings}/${levels}`);
   line(name, 'tax of each euro of gain that has reached them', games, ({ reached: { gain, tax } }) => (gain <= 0 ? '-' : (tax / gain).toFixed(3)));
   if (games.some(({ costs }) => costs > 0)) line(name, 'their holdings have cost, millions', games, ({ costs }) => millions(costs));
+  if (games.some(({ income }) => income > 0)) line(name, 'dividends that came to holdings, and tax put off by it, millions', games, ({ income, spared }) => `${millions(income)}/${millions(spared)}`);
+  if (games.some(({ squeezes }) => squeezes.length > 0)) line(name, 'halves bought or sold at a named price, had for each euro they were worth', games, ({ squeezes }) => (squeezes.length === 0 ? '-' : squeezes.map((x) => x.toFixed(3)).join('+')));
   if (games.some(({ paidByHoldings }) => paidByHoldings > 0)) line(name, 'paid by their holdings, millions', games, ({ paidByHoldings }) => millions(paidByHoldings));
   if (games.some(({ taken }) => taken !== 0)) line(name, 'taken from the others by dealing with them, for each euro of the start', games, ({ taken, start }) => (taken / start).toFixed(4));
   line(name, 'went bankrupt', games, ({ bankrupt }) => (bankrupt ? 'X' : '-'));

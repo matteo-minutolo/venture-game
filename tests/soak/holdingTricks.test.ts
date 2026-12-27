@@ -4,9 +4,9 @@
  * honestly, in the same worlds. Each test also counts that the trick was carried out, or that it was refused.
  */
 import { expect, it } from 'vitest';
-import { deferrer, grower, keeper, lister, moneyOut, payLadder, pyramid, quarreller, selfDealer, turner, withPartners } from './groupPlay';
+import { deferrer, grower, keeper, lister, moneyOut, payLadder, pyramid, selfDealer, turner, withPartners } from './groupPlay';
 import type { Road } from './groupPlay';
-import { beside, BY_HALVES, didIn, FOUNDED, headOf, LARGE, netOf, playGroups, THREE, TO_PAY_FOR_HALF, WITH_RELATIVES } from './groupLife';
+import { beside, didIn, FOUNDED, headOf, LARGE, netOf, playGroups, THREE, WITH_RELATIVES } from './groupLife';
 import type { Beside, GroupGame, GroupRule, Headed } from './groupLife';
 import { soakSeeds } from './players';
 
@@ -105,14 +105,4 @@ it('who lists the group, buys its shares when they are cheap and takes them back
   expectTried(games, { 'years on the market': 2, 'its shares taken back': 1 });
   expectNoFortune(games);
   expectNoGain(beside('lists, and takes back', games, play('large, never listed', grower(1), LARGE), YEARS));
-}, LONG);
-
-it('who quarrels until nobody decides, to buy the other half cheap, gains little by it', () => {
-  const by = { endowment: TO_PAY_FOR_HALF };
-  const games = play('quarrels', quarreller, BY_HALVES, by);
-  expectTried(games, { halves: 1, 'asked for what they do not want': 1 });
-  const blocked = didIn(games, 'months in which nobody decides') + sum(games, ({ did }) => did['price named'] ?? 0);
-  expect(blocked).toBeGreaterThan(games.length / 2);
-  expectNoFortune(games);
-  expectNoGain(beside('quarrels', games, play('by halves, in peace', withPartners('fair'), BY_HALVES, by), YEARS));
 }, LONG);

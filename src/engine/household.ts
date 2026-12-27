@@ -108,7 +108,8 @@ export function familyAsks(w: World): FamilyAsk[] {
     if (since !== undefined) asks.push({ kind: asksStudies(w, personId) ? 'studies' : 'school', personId, since, until: since + answerDays });
   }
   for (const { id, ill } of waitsForCare(w)) asks.push({ kind: 'care', personId: id, since: ill.since, until: addMonths(ill.since, 1) });
-  if (wouldEnd(w)) asks.push({ kind: 'heirs', personId: w.playerId!, since: w.dynasty!.grace!.told ?? w.day, until: null });
+  // Until the day on which it is told, which stops time, it is as if it had always been there.
+  if (wouldEnd(w)) asks.push({ kind: 'heirs', personId: w.playerId!, since: w.dynasty!.grace!.told ?? w.startDay, until: null });
   return asks.sort((a, b) => a.since - b.since || a.personId - b.personId);
 }
 

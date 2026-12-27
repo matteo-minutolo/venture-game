@@ -6,7 +6,7 @@ import { isFounder } from './captable';
 import { fameOf, fameStars, hasDoneWell, hasLedWell, initialFame } from './fame';
 import { tellHouse } from './greatHouses';
 import { isHolding } from './holdings';
-import { countsInGrown, houseOf, isEstablished, membersOf, playedHouse } from './houses';
+import { countsInGrown, countsMost, houseOf, isEstablished, membersOf, playedHouse } from './houses';
 import { rolesOf } from './roles';
 import type { Company, Day, Id, World } from './types';
 import { companyOf } from './util';
@@ -33,8 +33,8 @@ export function bumpPrestige(w: World, familyId: Id, delta: number): void {
 // ---- What makes it, and what it is lost by
 
 /**
- * How many companies that have grown, and have had a good year, are to the credit of those people: one each if one of them has led it for the year, a part of one if together they have more than half of its votes,
- * through holdings too, and somebody else leads it (`HouseParams.prestige.heldPart`). Never twice, and up to so many. To be asked once a year.
+ * How many companies that have grown, and have had a good year, are to the credit of those people: one each if one of them has led it for the year, a part of one (`HouseParams.prestige.heldPart`) if it is theirs by the
+ * measure of all the rest, `countsMost`, and somebody else leads it. Never twice, and up to so many. To be asked once a year.
  */
 export function creditOf(w: World, members: readonly Id[]): number {
   const { mostLed, heldPart } = w.pack.params.houses.prestige;
@@ -44,13 +44,9 @@ export function creditOf(w: World, members: readonly Id[]): number {
     const c = companyOf(w, id);
     if (isHolding(c) || !isEstablished(c) || !hasDoneWell(c)) continue;
     if (members.includes(c.ceoId) && hasLedWell(w, c)) credit += 1;
-    else if (heldBy(w, c, members)) credit += heldPart;
+    else if (countsMost(w, c, members)) credit += heldPart;
   }
   return Math.min(mostLed, credit);
-}
-function heldBy(w: World, c: Company, members: readonly Id[]): boolean {
-  const by = blocOf(w, c);
-  return 2 * members.reduce((sum, id) => sum + (by[id] ?? 0), 0) > c.sharesOutstanding;
 }
 
 /** What a year with so many of them adds to a name: less and less, up to how far so many take one. */
@@ -72,7 +68,7 @@ export function nameSoFar(w: World, familyId: Id, since: Day): number {
 }
 
 /**
- * Each 1 January, before anybody's fame moves: what the companies they lead, or have more than half of, bring (`creditOf`); what goes of a name that nobody holds up, neither who decides for the family, known by themself, nor a company that has grown;
+ * Each 1 January, before anybody's fame moves: what the companies they lead, or that are theirs, bring (`creditOf`); what goes of a name that nobody holds up, neither who decides for the family, known by themself, nor a company that has grown;
  * and who has come of age in the year is known for the name they have.
  */
 export function stepPrestigeYear(w: World): void {

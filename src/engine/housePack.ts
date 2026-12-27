@@ -68,7 +68,7 @@ export interface HouseParams {
     /** That of the family of the player on the first day, by what they come from. */
     start: Record<FamilyKind, number>;
     /**
-     * What a year adds for each established company of theirs that has done well, up to so many: all of it for one that somebody of them leads, `heldPart` of it for one of which they have more than half of the votes
+     * What a year adds for each established company of theirs that has done well, up to so many: all of it for one that somebody of them leads, `heldPart` of it for one that is theirs (`rise.votes`)
      * and somebody else leads. The nearer to how far so many take a name, the less: n of them take it to n / (n + `half`), so that a family with one company never comes to be worth what one with four is.
      * And what who has founded one of these adds, once. What is lost by a bankruptcy, and by a quarrel in the family. */
     ledY: number;

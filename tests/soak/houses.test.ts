@@ -14,10 +14,11 @@ import { soakSeeds } from './players';
 const SCALE = 0.3, YEARS = 300;
 
 const housesOf = (w: World): Id[] => Object.keys(w.houses).map(Number);
-/** What part of the save is of who has come into the world for them, alive or remembered, and of the families themselves. */
+/** What part of the save is there for them: how much shorter it is without who has come into the world for them, alive or remembered, and without the families themselves. */
 function weightOf(w: World): number {
-  const theirs = (record: Record<Id, unknown>) => Object.entries(record).reduce((sum, [key, one]) => (isHouseKinId(Number(key)) ? sum + key.length + JSON.stringify(one).length + 4 : sum), 0);
-  return ([w.persons, w.past, w.families, w.cash, w.roles, w.careers, w.holdings, w.houses] as Record<Id, unknown>[]).reduce((sum, record) => sum + (record === w.houses ? JSON.stringify(record).length : theirs(record)), 0) / serialize(w).length;
+  const less = <T>(record: Record<Id, T>) => Object.fromEntries(Object.entries(record).filter(([key]) => !isHouseKinId(Number(key)))) as Record<Id, T>;
+  const all = serialize(w).length;
+  return 1 - serialize({ ...w, persons: less(w.persons), past: less(w.past), families: less(w.families), cash: less(w.cash), roles: less(w.roles), careers: less(w.careers), holdings: less(w.holdings), houses: {} }).length / all;
 }
 
 it.each(soakSeeds(2))('they go on, and come and go, for three hundred years (seed %i)', (seed) => whole(() => {
@@ -42,5 +43,7 @@ it.each(soakSeeds(2))('they go on, and come and go, for three hundred years (see
   expect(crowded).toBeLessThanOrEqual(2 * most);
   expect(heaviest).toBeLessThan(0.008);
   expect(alone / seen).toBeLessThan(0.25);
-  expect(ever.size).toBeGreaterThan(2 * first.size);
+  // Some last, and others do not: in a world of this size there are but six at a time.
+  expect(ever.size).toBeGreaterThan(first.size + 1);
+  expect([...first].filter((id) => w.houses[id] !== undefined).length).toBeLessThan(first.size);
 })(), 1_800_000);

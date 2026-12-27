@@ -39,7 +39,7 @@ function Between({ house: { familyId, name, tie, may } }: { house: HouseView }) 
   return (
     <section className={`house-between${tie === null ? '' : ` ${tie.kind}`}`}>
       <h3>{t.between}</h3>
-      {tie === null ? <p><strong>{t.none}</strong> <span className="quiet">{alliance === null ? t.ally.can : alliance === 'nothingInCommon' ? t.how : alliance === 'wontHear' ? t.deaf.alliance : it.errors[alliance]}</span></p> : (
+      {tie === null ? <p><strong>{t.none}</strong> <span className="quiet">{alliance === null ? t.ally.can : alliance === 'nothingInCommon' ? t.how : it.errors[alliance]}</span></p> : (
         <>
           <p><strong>{fill(t.are[tie.kind], { date: longDate(tie.sinceIso), why: reasonOf(tie) })}</strong></p>
           <p>{t.does[tie.kind]}</p>
@@ -53,7 +53,7 @@ function Between({ house: { familyId, name, tie, may } }: { house: HouseView }) 
             label={fill(t.peace.act, { cost: moneyText(peace.cost) })} disabled={peace.block !== null || isShort} onDone={said}
             proposal={{ title: fill(t.peace.title, words), text: fill(t.peace.text, { cost: price }), facts: [{ label: it.action.cashAfter, value: fmtExactMoney(cash - peace.cost) }], command: { c: 'offerPeace', familyId, cost: peace.cost }, quiet: true, done: fill(t.peace.done, words) }}
           />
-          <p className="quiet">{peace.block === 'wontHear' ? t.deaf.peace : peace.block !== null ? it.errors[peace.block] : isShort ? t.peace.short : fill(t.peace.note, { cost: price })}</p>
+          <p className="quiet">{peace.block !== null ? it.errors[peace.block] : isShort ? t.peace.short : fill(t.peace.note, { cost: price })}</p>
         </div>
       )}
     </section>

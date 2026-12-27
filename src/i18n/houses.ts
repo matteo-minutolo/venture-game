@@ -6,7 +6,11 @@ export const houseBlocks: Record<HouseBlock, string> = {
   houseTied: 'Fra le vostre famiglie c’è già un’alleanza, o una lite.',
   nothingInCommon: 'Niente unisce ancora le due famiglie: serve un matrimonio, o anni da soci.',
   noFeud: 'Con questa famiglia non sei in lite.',
-  wontHear: 'Per ora non vogliono sentirne parlare.',
+  houseUnsure: 'Chi guida questa famiglia non ti stima abbastanza per un’alleanza.',
+  alliesFull: 'La tua famiglia ha già tutte le alleanze che può tenere vive.',
+  alliesFullThere: 'Questa famiglia ha già tutte le alleanze che può tenere vive.',
+  feudFresh: 'La lite è ancora troppo fresca: per ora non ne vogliono sapere.',
+  houseBitter: 'Chi guida questa famiglia ti stima troppo poco per fare la pace.',
 };
 
 export const houseTags: Record<HouseNews, string> = {

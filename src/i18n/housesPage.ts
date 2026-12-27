@@ -28,11 +28,6 @@ export const housesPage = {
     feud: 'Quando sono in dubbio su un voto, un prezzo o una persona da scegliere, è più facile che stiano contro di te. Mai contro un loro interesse chiaro.',
   } satisfies Record<HouseTie['kind'], string>,
   until: { alliance: 'Dura almeno fino al {date}: un matrimonio fra voi la tiene viva più a lungo.', feud: 'Se non succede altro, si spegne da sola il {date}.' } satisfies Record<HouseTie['kind'], string>,
-  /** Why they would not hear of it: the two things that it may be, and what would change them. */
-  deaf: {
-    alliance: 'Oggi un’alleanza non è possibile: chi li guida non ti stima abbastanza, oppure una delle due famiglie ha già troppi alleati.',
-    peace: 'Oggi non ne vogliono sapere: la lite è ancora troppo fresca, oppure chi li guida ti stima troppo poco.',
-  },
   ally: { act: 'Proponi un’alleanza', title: 'Un’alleanza con i {name}', text: 'Da oggi le vostre famiglie sono alleate: quando sono in dubbio, i {name} stanno più volentieri dalla tua parte, e tu puoi conoscere chi conoscono loro. Non costa niente.', done: 'Tu e i {name} siete alleati.', can: 'Avete già qualcosa in comune: puoi proporre un’alleanza.' },
   peace: { act: 'Offri la pace: {cost}', title: 'Fare pace con i {name}', text: 'Paghi {cost} a chi guida la famiglia, e la lite finisce oggi.', done: 'Hai fatto pace con i {name}.', note: 'La pace costa {cost}: li riceve chi guida la famiglia.', short: 'In cassa non ne hai abbastanza.' },
 

@@ -216,7 +216,7 @@ describe('a feud has an end', () => {
     const terms = () => tieTerms(w, me, foe).peace!;
     const offer = (cost: number) => applyCommand(w, { c: 'offerPeace', familyId: foe, cost });
     // Not the same year.
-    expect([terms().block, houseView(w, me, foe)!.may.peace, offer(terms().cost)]).toEqual(['wontHear', terms(), refused('wontHear')]);
+    expect([terms().block, houseView(w, me, foe)!.may.peace, offer(terms().cost)]).toEqual(['feudFresh', terms(), refused('feudFresh')]);
     w.day = addMonths(w.day, w.pack.params.houses.ties.restMonths);
     const { cost, block } = terms(), had = [balance(w, me), balance(w, head)];
     expect([block, cost > 0, houseView(w, me, foe)!.may]).toEqual([null, true, { alliance: 'houseTied', peace: { cost, block: null } }]);
@@ -232,7 +232,7 @@ describe('a feud has an end', () => {
     makeTie(w, mine, foe, 'feud', 'takeover');
     w.day = addMonths(w.day, 24);
     note(w, head, me, 'event', undefined, { weight: -100, cardId: 'x' });
-    expect(terms().block).toBe('wontHear');
+    expect(terms().block).toBe('houseBitter');
     expect(checkInvariants(w)).toEqual([]);
   }, 60_000);
 });
@@ -295,12 +295,15 @@ describe('an alliance', () => {
     w.heldSince[`${own.id}:${c.id}`] = addMonths(w.day, -140);
     expect(ask(ally)).toBeNull();
     note(w, one, me, 'event', undefined, { weight: -60, cardId: 'x' });
-    expect(ask(ally)).toBe('wontHear');
+    expect(ask(ally)).toBe('houseUnsure');
     w.bonds = {};
     w.player!.met = {};
     w.pack.params.houses.ties.most = 1;
     makeTie(w, ally, foe, 'alliance', 'card');
-    expect(ask(ally)).toBe('wontHear');
+    expect(ask(ally)).toBe('alliesFullThere');
+    w.houseTies = [];
+    makeTie(w, mine, foe, 'alliance', 'card');
+    expect(ask(ally)).toBe('alliesFull');
     w.houseTies = [];
     expect(applyCommand(w, { c: 'proposeAlliance', familyId: ally })).toEqual(OK);
     expect(tieBetween(w, mine, ally)).toMatchObject({ kind: 'alliance', why: 'asked', personIds: [me, one] });

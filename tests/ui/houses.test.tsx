@@ -90,7 +90,7 @@ describe('the great families', () => {
     expect(commands(w)).toEqual([{ c: 'offerPeace', familyId: 88, cost: 300_000_00 }]);
   });
 
-  test.each([['wontHear', /troppo fresca, oppure chi li guida ti stima troppo poco/], [null, /in cassa/i]] as const)('peace that cannot be made says why (%s)', async (block, says) => {
+  test.each([['feudFresh', /troppo fresca/], ['houseBitter', /ti stima troppo poco per fare la pace/], [null, /in cassa/i]] as const)('peace that cannot be made says why (%s)', async (block, says) => {
     PAGES[88] = { ...HOUSE_AT_FEUD, may: { alliance: 'houseTied', peace: { cost: block === null ? 9_000_000_00 : 300_000_00, block } } };
     await open();
     await click(row(/Morandi/));

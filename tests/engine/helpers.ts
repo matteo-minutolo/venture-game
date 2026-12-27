@@ -571,7 +571,7 @@ export function addHouses(w: World): { ally: Id; foe: Id; heads: [Id, Id]; child
       missing -= n;
     }
     syncBoard(w, c);
-    const spouse = bringKin(w, { of: 'house', firstName: 'Nora', lastName: 'Valli', sex: head.sex === 'm' ? 'f' : 'm', birthDay: years(50), familyId: null }).id;
+    const spouse = bringKin(w, { of: 'house', firstName: head.sex === 'm' ? 'Nora' : 'Nico', lastName: 'Valli', sex: head.sex === 'm' ? 'f' : 'm', birthDay: years(50), familyId: null }).id;
     beginWedding(w, head.id, spouse);
     const children = ['Pia', 'Ugo'].map((firstName, i) => {
       const { id } = bringKin(w, { of: 'house', firstName, lastName, sex: i === 0 ? 'f' : 'm', birthDay: years(i === 0 ? 24 : 9), familyId, kin: { parents: [head.id, spouse], partners: [], children: [] } });

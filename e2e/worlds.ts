@@ -15,10 +15,12 @@ import { EXEC_AREAS } from '../src/engine/pay';
 import { note, setTie, tieWith } from '../src/engine/bonds';
 import { gesturesFor } from '../src/engine/gestures';
 import { isFounder } from '../src/engine/captable';
+import { houseOf, membersOf } from '../src/engine/houses';
+import { makeTie, tieBetween, wayInto } from '../src/engine/houseTies';
 import { beginWedding, tellFamily } from '../src/engine/household';
-import { kinOf } from '../src/engine/kin';
+import { kinOf, spouseOf } from '../src/engine/kin';
 import { weddingTerms } from '../src/engine/marriage';
-import { bringKin } from '../src/engine/people';
+import { age, bringKin } from '../src/engine/people';
 import { broughtUpFrom } from '../src/engine/schooling';
 import { meet } from '../src/engine/careers';
 import { discover } from '../src/engine/traits';
@@ -304,6 +306,38 @@ function largeGroup() {
     .map(([name, from, to]) => heldBy(w, player, name, ids.slice(from, to))) as [Id, Id, Id, Id, Id, Id, Id];
   for (const [id, over, sold] of [[filati, lana, 0.3], [lana, seta, 0.49], [seta, moda, 0.4], [moda, top, 0.49], [vento, energia, 0.45], [energia, top, 0]] as const) under(w, player, id, over, sold, friend);
   return { w, player, friend, top, vento };
+}
+
+/** Moves so much of a company to the player from those who are of no great family, the largest first, but for the market itself; false if they have less. */
+function take(w: World, player: Id, c: Company, part: number): boolean {
+  let missing = Math.ceil(part * c.sharesOutstanding);
+  const from = holdersOf(w, c.id).filter(({ holderId }) => holderId !== player && w.persons[holderId] !== undefined && houseOf(w, holderId) === null);
+  if (from.reduce((sum, { shares }) => sum + shares, 0) < missing) return false;
+  for (const { holderId, shares } of from) {
+    const n = Math.min(shares, missing);
+    if (n > 0) transferShares(w, c.id, holderId, player, n);
+    missing -= n;
+  }
+  syncBoard(w, c);
+  return true;
+}
+
+/** Two of the great families of a real world: the player has a part of a company that counts for the first, of whom one could marry, and is at feud with the second. */
+function amongHouses(): { w: World; player: Id; grown: Id } {
+  const { w, player } = firstDay();
+  neverStop(w);
+  w.pack.params.lifeEvents.perYear = 0;
+  const mine = w.dynasty!.familyId, all = Object.keys(w.houses).map(Number).filter((id) => id !== mine);
+  for (const near of all) {
+    const grown = membersOf(w, near).find((id) => w.persons[id]!.familyId === near && spouseOf(w, id) === null && age(w, w.persons[id]!) >= 25 && age(w, w.persons[id]!) <= 50);
+    const way = wayInto(w, near).companies.find(({ isListed }) => isListed);
+    if (grown === undefined || way === undefined || !take(w, player, w.companies[way.companyId]!, 0.06)) continue;
+    const foe = all.find((id) => id !== near)!;
+    makeTie(w, mine, foe, 'feud', 'takeover', [player, w.houses[foe]!.headId]);
+    tieBetween(w, mine, foe)!.since = addMonths(w.day, -40);
+    return { w, player, grown };
+  }
+  throw new Error('no great family has a part of a listed company and somebody to marry');
 }
 
 export const WORLDS: Record<string, () => World> = {
@@ -736,6 +770,17 @@ export const WORLDS: Record<string, () => World> = {
     return w;
   },
   courting,
+  /** With a part of a company in which a great family has one, so that they introduce their own; and at feud with another. */
+  houses: () => amongHouses().w,
+  /** The same, courting one of them, who would say yes; and in a month theirs is a great family, for it counts for more than anybody in a listed company and the player is known. */
+  lifeHouses() {
+    const { w, player, grown } = amongHouses();
+    meet(w, grown);
+    w.player!.courtship = { withId: grown, since: addMonths(w.day, -30), warmth: 95, lately: [] };
+    w.persons[player]!.repIndustry = 0.6;
+    if (!w.companyIds.map((id) => w.companies[id]!).some((c) => c.listed && c.holding === undefined && take(w, player, c, 0.52))) throw new Error('nobody has so much of a listed company');
+    return w;
+  },
   /** Of all that one remembers something has just happened: a mother has died, a child was born, one who has grown and left has married. */
   lifeGreatDays() {
     const w = atHome(), me = w.playerId!, { parents, children } = kinOf(w, me);

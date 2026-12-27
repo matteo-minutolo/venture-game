@@ -1,7 +1,8 @@
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { useEffect, useRef, useState } from 'react';
+import { HOUSE_NEWS } from '../../engine/types';
 import type { NewsKind } from '../../engine/types';
-import type { NewsView } from '../../engine/viewTypes';
+import type { HousesView, NewsView } from '../../engine/viewTypes';
 import { fmtDate, fmtNumber } from '../../i18n/format';
 import { fill, it } from '../../i18n/it';
 import { NewsLine } from '../components/NewsLine';
@@ -10,7 +11,7 @@ import { NewsTag } from '../components/Tags';
 import { useStore } from '../store';
 import type { NewsGroup } from '../store';
 import { useKeptScroll } from '../useKeptScroll';
-import { useSimRows } from '../useSimQuery';
+import { useSimQuery, useSimRows } from '../useSimQuery';
 import type { Rows } from '../useSimQuery';
 
 const ROW_HEIGHT = 36;
@@ -25,6 +26,7 @@ const KINDS: Record<NewsGroup, NewsKind[]> = {
   growth: ['doubled'],
   sectors: ['sectorPhase'],
   ends: ['bankrupt', 'liquidated'],
+  houses: [...HOUSE_NEWS],
 };
 
 const GROUPS = (Object.entries(it.news.groups) as [NewsGroup, string][]).map(([value, label]) => ({
@@ -94,6 +96,8 @@ export function NewsScreen() {
   const setNews = useStore((s) => s.setNews);
   const [first, setFirst] = useState(0);
   const { total, at, failed } = useSimRows<NewsView>('news', [], [false, KINDS[group]], first);
+  // In a game begun before the great families there is nothing to choose.
+  const hasHouses = useSimQuery<HousesView>('houses', 'worth', 0, 0).answer?.value?.areThereOthers === true;
 
   return (
     <section className="screen">
@@ -108,7 +112,7 @@ export function NewsScreen() {
       <div className="filters">
         <Segmented
           label={it.news.filter}
-          options={GROUPS}
+          options={hasHouses ? GROUPS : GROUPS.filter(({ value }) => value !== 'houses')}
           value={group}
           onChange={(chosen) => setNews({ group: chosen })}
         />

@@ -221,4 +221,5 @@
 }
 
 /* The shield at the head of a news stands on the line, as a mark does. */
-.news-line > .family-mark { margin-right: 3px; vertical-align: -4px; }
+.news-line > .family-mark,
+.notice-lines .family-mark { margin-right: 3px; vertical-align: -4px; }

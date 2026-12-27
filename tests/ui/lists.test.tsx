@@ -26,9 +26,11 @@ const FLOOD: NewsView[] = Array.from({ length: 120 }, (_, i) =>
 async function openNews(rows = FLOOD) {
   const fake = fakeClient();
   const view = render(<NewsScreen />);
-  await act(async () => fake.asked.at(-1)!.answer({ total: rows.length, rows }));
+  await act(async () => lastNews(fake.asked)!.answer({ total: rows.length, rows }));
   return { ...fake, view };
 }
+/** Whether there are great families is asked too, once. */
+function lastNews(asked: ReturnType<typeof fakeClient>['asked']) { return asked.filter(({ q }) => q === 'news').at(-1); }
 const list = () => screen.getByRole('group', { name: 'Notizie' });
 const scrollTo = (top: number) =>
   act(async () => {
@@ -52,14 +54,14 @@ test('the day of the first news in view is always written above the list', async
 test('news keep their group and place while another screen is open', async () => {
   const { asked, view } = await openNews();
   await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Nascite' })));
-  await act(async () => asked.at(-1)!.answer({ total: 120, rows: FLOOD }));
+  await act(async () => lastNews(asked)!.answer({ total: 120, rows: FLOOD }));
   await scrollTo(1440);
   view.unmount();
 
   render(<NewsScreen />);
   expect(screen.getByRole('button', { name: 'Nascite' }).getAttribute('aria-pressed')).toBe('true');
-  expect(asked.at(-1)!.args[3]).toEqual(['founded']);
-  await act(async () => asked.at(-1)!.answer({ total: 120, rows: FLOOD }));
+  expect(lastNews(asked)!.args[3]).toEqual(['founded']);
+  await act(async () => lastNews(asked)!.answer({ total: 120, rows: FLOOD }));
   expect(list().scrollTop).toBe(1440);
 
   // Another group starts from its top.

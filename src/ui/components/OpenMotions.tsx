@@ -1,12 +1,13 @@
 /** The votes the player can take part in, and what came of the last one cast here. */
 import { Fragment, useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
-import type { DecisionsView, MotionView, PortfolioRow } from '../../engine/viewTypes';
+import type { DecisionsView, LeanView, MotionView, PortfolioRow } from '../../engine/viewTypes';
 import { fill, it } from '../../i18n/it';
 import { useStore } from '../store';
 import { useSimQuery } from '../useSimQuery';
 import { MotionCard } from './MotionCard';
 import type { Vote } from './MotionCard';
+import { LeansSaid } from './person/PersonSaid';
 import { Panel } from './Panel';
 
 const t = it.decisions;
@@ -19,13 +20,17 @@ interface Message {
   at: number;
   text: string;
   isError: boolean;
+  /** Whom what there is between two families has made vote otherwise than they would have. */
+  leans?: readonly LeanView[];
+  which?: number;
   day: number | undefined;
 }
 
-function MessageLine({ text, isError }: Message) {
+function MessageLine({ text, isError, leans, which = 0 }: Message) {
   return (
     <li className={isError ? 'refusal' : 'done'} role={isError ? 'alert' : 'status'}>
       {text}
+      <LeansSaid leans={leans} which={which} />
     </li>
   );
 }
@@ -60,11 +65,11 @@ export function OpenMotions({ title, motions, empty, showCompany = empty !== und
   const message = isFresh ? last : null;
   const sending = useRef(false);
 
-  /** How a motion ended, or null if it is still open. */
-  const outcomeOf = async (id: number): Promise<'passed' | 'rejected' | null> => {
+  /** How a motion ended, and whose vote a tie between families has tipped; null if it is still open. */
+  const outcomeOf = async (id: number): Promise<{ status: 'passed' | 'rejected'; leans: LeanView[] } | null> => {
     const decisions = await useStore.getState().client?.query<DecisionsView>('decisions').catch(() => null);
-    const status = decisions?.recent.find((m) => m.id === id)?.status;
-    return status === 'passed' || status === 'rejected' ? status : null;
+    const { status, leans = [] } = decisions?.recent.find((m) => m.id === id) ?? {};
+    return status === 'passed' || status === 'rejected' ? { status, leans: leans.filter(({ why }) => why === 'house') } : null;
   };
   const cast = async (motion: MotionView, choice: Vote, at: number) => {
     setMessage(null);
@@ -78,7 +83,7 @@ export function OpenMotions({ title, motions, empty, showCompany = empty !== und
     const outcome = await outcomeOf(motion.id);
     if (outcome === null) return;
     const words = { company: motion.companyName, motion: it.motion[motion.kind] };
-    setMessage({ at, text: fill(t.settled[outcome], words), isError: false, day: day() });
+    setMessage({ at, text: fill(t.settled[outcome.status], words), isError: false, leans: outcome.leans, which: motion.id, day: day() });
   };
   const vote = async (motion: MotionView, choice: Vote, at: number) => {
     if (sending.current || motion.myVote === choice) return;

@@ -21,7 +21,7 @@ I numeri con l'asterisco (*) possono cambiare con la taratura.
 - **Accanto a una vendita leggi quanto paga e perché.** Se è presto, leggi da che giorno pagherebbe meno.
 - **I dividendi che le arrivano pagano l'1,2%***, a ogni piano. Quando i soldi arrivano a te paghi il 26%, come sempre.
 - **Costa € 5.000* per nascere, e poi € 20.000 l'anno* più € 8.000* per ogni azienda che ha direttamente sotto.** Anche quando non guadagni niente.
-- **Con una o due aziende piccole di solito non conviene.** La prima pagina ti dice da quanto guadagno l'anno in su si ripaga.
+- **Conta quanto guadagnano le tue aziende, non quante sono.** Una sola azienda grande che paga dividendi di solito basta a ripagarla. Tre piccole, che non pagano ancora niente, no. La prima pagina ti dice da quanto guadagno l'anno in su si ripaga.
 - **Chi la compra la paga meno di quello che c'è dentro**: il 15%* in meno, e di più se ha molti piani, se chi comanda ci ha messo poco, o se non paga dividendi da tre anni*. Mai più del 40%* in meno.
 
 ### Che cosa è tuo e che cosa comandi

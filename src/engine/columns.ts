@@ -111,8 +111,9 @@ export const EXTRA_KEYS = [
  * in another order after a save, and the two worlds would no longer be the same text.
  */
 export function setExtra<K extends (typeof EXTRA_KEYS)[number]>(person: Person, key: K, value: Person[K] | undefined): void {
-  if (value !== undefined && person[key] !== undefined) {
-    person[key] = value;
+  // Whoever comes into the world has a place for each already, in this order (`roomForAll`).
+  if ((value !== undefined && person[key] !== undefined) || hasRoom(person)) {
+    person[key] = value as Person[K];
     return;
   }
   const later: Partial<Person> = {};
@@ -123,6 +124,18 @@ export function setExtra<K extends (typeof EXTRA_KEYS)[number]>(person: Person, 
   delete later[key];
   Object.assign(person, value === undefined ? {} : { [key]: value }, later);
 }
+
+/**
+ * The same person with a place for whatever only some have, empty, in its order: nothing of it is written in a save. Browsers read quickly the records that all have the same fields, and slowly those of many kinds: those
+ * born to a family, who have what the others have not, would have that for everybody.
+ */
+export const roomForAll = (p: Person): Person => ({
+  id: p.id, firstName: p.firstName, lastName: p.lastName, sex: p.sex, birthDay: p.birthDay, deathDay: p.deathDay, familyId: p.familyId, country: p.country, currency: p.currency,
+  repIndustry: p.repIndustry, repPublic: p.repPublic, isPlayer: p.isPlayer, schooling: p.schooling, flat: p.flat, abilities: p.abilities, raises: p.raises, look: p.look, traits: p.traits, kin: p.kin, origin: p.origin,
+  study: p.study, studied: p.studied, deeds: p.deeds, gifts: p.gifts, wed: p.wed, upbringing: p.upbringing, ills: p.ills, placed: p.placed, adopted: p.adopted, basis: p.basis,
+} as Person);
+
+const hasRoom = (person: Person): boolean => EXTRA_KEYS[0] in person && EXTRA_KEYS.at(-1)! in person;
 
 /** The rows of version 7, the only one before this that wrote people in rows. Frozen. */
 const PERSON_KEYS_7 = [
@@ -245,7 +258,7 @@ export function unpackColumns(raw: Record<string, unknown>): void {
       if (!Array.isArray(row)) continue;
       const person = unpackPerson(row, raw.version);
       if (person === null) throw new Error(`person ${id} is not written whole`);
-      raw.persons[id] = person;
+      raw.persons[id] = roomForAll(person as unknown as Person);
     }
   }
   if (isRecord(raw.families)) {

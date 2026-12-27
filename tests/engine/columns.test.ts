@@ -1,7 +1,8 @@
 /** Saves write accounts by columns and careers by rows: shorter, and the same world once opened. */
 import { beforeAll, describe, expect, it } from 'vitest';
-import { unpackColumns } from '../../src/engine/columns';
+import { setExtra, unpackColumns } from '../../src/engine/columns';
 import { prunePeople, rememberDeath } from '../../src/engine/memory';
+import { createPerson } from '../../src/engine/people';
 import { deserialize, SaveError, serialize } from '../../src/engine/save';
 import { advanceDays } from '../../src/engine/tick';
 import type { World } from '../../src/engine/types';
@@ -22,6 +23,22 @@ describe('a save', () => {
     expect(Object.keys(w.careers).length).toBeGreaterThan(0);
     expect(JSON.stringify(deserialize(text))).toBe(JSON.stringify(w));
     expect(serialize(deserialize(text))).toBe(text);
+  });
+
+  it('says nothing of the places that people have for what only some of them do, nor in which order it came', () => {
+    const one = deserialize(text), ids = Object.keys(one.persons).map(Number), fields = (id: number) => Object.keys(one.persons[id]!).join();
+    // All with the same fields, whatever they have in them, or the engine would be slower to read of anybody.
+    expect(new Set([...ids, createPerson(one).id].map(fields)).size).toBe(1);
+    const [some, other] = ids as [number, number];
+    const kin = { parents: [], partners: [], children: [] };
+    setExtra(one.persons[some]!, 'wed', { to: other, day: one.day });
+    setExtra(one.persons[some]!, 'kin', kin);
+    setExtra(one.persons[other]!, 'kin', kin);
+    setExtra(one.persons[other]!, 'wed', { to: some, day: one.day });
+    const written = [some, other].map((id) => (JSON.parse(serialize(one)) as { persons: Record<string, unknown[]> }).persons[id]!.at(-1) as object);
+    expect(written.map((extra) => Object.keys(extra).filter((key) => key === 'kin' || key === 'wed'))).toEqual([['kin', 'wed'], ['kin', 'wed']]);
+    setExtra(one.persons[some]!, 'wed', undefined);
+    expect([fields(some) === fields(other), serialize(one).includes('undefined'), JSON.stringify(one.persons[some])]).toEqual([true, false, expect.not.stringContaining('"wed"')]);
   });
 
   it('is shorter than the world written plainly, and leaves the world as it was', () => {

@@ -112,6 +112,8 @@ describe('the will', () => {
     await open();
     await act(async () => fireEvent.change(screen.getByLabelText('Tutto a…'), { target: { value: String(NINA.id) } }));
     await settle();
+    // Who has nothing holds it against her all the same.
+    expect(screen.getByTestId('will-alerts').textContent).toMatch(/Così Bruno.* se la prenderebbero molto male/);
     await click(sign());
     expect(lastWill()).toEqual({ heirId: NINA.id, shares: {}, cash: [], rest: [[NINA.id, 1000]] });
     await click(button('Parti uguali'));

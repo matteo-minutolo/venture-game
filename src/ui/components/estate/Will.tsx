@@ -38,7 +38,7 @@ function Picker({ label, people, onPick }: { label: string; people: Column[]; on
 /** What is worth stopping for: a holding that nobody would command, companies the same, who would be hurt, who is a child. */
 function Alerts({ view, main, onFix }: { view: EstateView; main: Column | undefined; onFix(companyId: Id): void }) {
   const a = t.alerts, had = view.rules.filter(({ now, after }) => now !== null && after === null);
-  const hurt = view.heirs.filter(({ takes }) => takes === 'badly').map(({ person }) => person.firstName), minors = view.heirs.filter(({ isMinor }) => isMinor);
+  const hurt = view.relatives.filter(({ person }) => view.slighted.includes(person.id)).map(({ person }) => person.firstName), minors = view.heirs.filter(({ isMinor }) => isMinor);
   const works = had.filter(({ isHolding }) => !isHolding).map(({ company }) => company.name);
   const isWhole = view.rules.find(({ isHolding, inside, after }) => isHolding && inside > 0 && after !== null);
   const isShort = had.length > 0 && hurt.length > 0;

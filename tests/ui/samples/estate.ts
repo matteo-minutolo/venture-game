@@ -21,11 +21,11 @@ export const ESTATE_NO_WILL: EstateView = {
   ],
   relatives: [{ person: BRUNO, relation: 'spouse', age: 61 }, { person: LEO, relation: 'child', age: 38 }, { person: NINA, relation: 'child', age: 17 }, { person: RITA, relation: 'sibling', age: 66 }],
   will: null, block: null, retirement: { block: null, fromAge: 60, keeps: 480_000_00, tax: 850_000_00, heirs: [BRUNO.id, LEO.id] },
-  gifts: { left: 12, countYears: 10, answerYears: 5, made: [] }, due: [], pacts: [], pactYears: 5, arrivals: null,
+  slighted: [], gifts: { left: 12, countYears: 10, answerYears: 5, made: [] }, due: [], pacts: [], pactYears: 5, arrivals: null,
 };
 /** With one that gives nearly all to the eldest: who has little will not take it well; gifts made, a tax still being paid, a pact. */
 export const ESTATE: EstateView = {
-  ...ESTATE_NO_WILL,
+  ...ESTATE_NO_WILL, slighted: [NINA.id],
   heirs: [
     heir(LEO, 'child', { part: 0.8, value: 9_600_000_00, tax: 720_000_00, shares: [{ ...ALFA, shares: 1_200, part: 0.6 }, { ...GROUP, shares: 1_000_000, part: 1 }] }),
     heir(NINA, 'child', { isMinor: true, part: 0.12, value: 1_440_000_00, tax: 108_000_00, shares: [], takes: 'badly' }), heir(BRUNO, 'spouse', { part: 0.08, value: 960_000_00, tax: 72_000_00, shares: [], takes: 'less' }),
@@ -107,7 +107,7 @@ export function divided(view: EstateView, will: Omit<Will, 'day'> | null, byRule
   });
   const first = will?.heirId ?? heirs[0]?.person.id ?? null;
   return {
-    ...view, heirs: [...heirs].sort((a, b) => Number(b.person.id === first) - Number(a.person.id === first)),
+    ...view, slighted: byRule.filter((id) => (heirs.find(({ person }) => person.id === id)?.part ?? 0) < 0.5 / byRule.length), heirs: [...heirs].sort((a, b) => Number(b.person.id === first) - Number(a.person.id === first)),
     rules: wholes.map(({ rule, parts }) => {
       const [most] = parts.filter(([, n]) => (n / 1000) * rule.part > 0.5), who = most === undefined ? undefined : view.relatives.find(({ person }) => person.id === most[0])?.person;
       return { ...rule, after: who === undefined ? null : { id: who.id, name: `${who.firstName} ${who.lastName}`, kind: 'person' }, isMine: who !== undefined && who.id === first };

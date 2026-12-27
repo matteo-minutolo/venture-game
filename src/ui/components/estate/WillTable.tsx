@@ -30,7 +30,8 @@ const rowsOf = (view: EstateView): Row[] => [
 function Ruler({ rule, meId }: { rule: RuleAfter; meId: Id }) {
   const { now, after, isHolding, isMine } = rule, nowName = now === null ? t.nobody : now.id === meId ? t.you : now.name;
   if (after === null) return <span className={now === null ? 'quiet' : isHolding ? 'loss' : 'weak'}>{isHolding && now !== null ? t.nobodyHolding : t.nobody}</span>;
-  return <><span className={isMine ? 'rules-mine' : undefined}>{after.name}</span>{now !== null && now.id === after.id && now.id !== meId ? null : <small className="quiet">{fill(t.rulerNow, { name: nowName })}</small>}</>;
+  const before = now !== null && now.id === after.id && now.id !== meId ? null : fill(t.rulerNow, { name: nowName });
+  return <span className="rules" title={before === null ? after.name : `${after.name}, ${before}`}><span className={isMine ? 'rules-mine' : undefined}>{after.name}</span>{before !== null && <small className="quiet">{before}</small>}</span>;
 }
 
 interface Props { view: EstateView; draft: WillDraft; columns: Column[]; meId: Id; mainId: Id | null; isStale: boolean; onRow(key: RowKey, parts: Parts | null): void; onHeir(id: Id): void; /** What divides all of it at once. */ children: ReactNode }
@@ -140,7 +141,9 @@ export function WillTable({ view, draft, columns, meId, mainId, isStale, onRow, 
               const heir = heirOf(person.id);
               return (
                 <td key={person.id}>
-                  {heir === undefined ? <span className="quiet">{t.nothing}</span> : (
+                  {heir === undefined ? (
+                    <><span className="quiet">{t.nothing}</span>{view.slighted.includes(person.id) && <span className="takes takes-badly" title={t.takesHelp.badly}>{say(t.takes.badly, person.sex)}</span>}</>
+                  ) : (
                     <>
                       <strong className="num">{moneyText(heir.value - heir.tax)}</strong>
                       {heir.tax > 0 && <small className="quiet num">{fill(t.taxOf, { tax: moneyText(heir.tax) })}</small>}

@@ -41,7 +41,10 @@ describe('what the player leaves', () => {
     expect(ruler(none)).toMatchObject({ isHolding: true, inside: 1, part: 1, now: { id: me }, after: null, isMine: false });
     expect(ruler(next)).toMatchObject({ after: { id: son, kind: 'person' }, isMine: true });
     expect(heir(next, daughter)!.shares.map(({ id }) => id)).toContain(companyId);
+    // Whoever has nothing is no heir, and holds it against who has more all the same.
     expect(heir(next, spouse)).toBeUndefined();
+    expect(next.slighted).toContain(spouse);
+    expect(none.slighted).toEqual([]);
     expect(JSON.stringify(w)).toBe(before);
   }, 60_000);
 

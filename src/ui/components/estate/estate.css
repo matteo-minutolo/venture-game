@@ -236,7 +236,8 @@
 }
 
 .will-table th.will-ruler { width: 168px; padding: 0 12px 8px; }
-.will-ruler small { display: block; font-size: 12px; }
+.will-ruler .rules { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.will-ruler small { margin-left: 7px; font-size: 12px; }
 
 .undo-row {
   position: absolute;

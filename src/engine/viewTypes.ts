@@ -1791,6 +1791,8 @@ export interface EstateView {
   untaxed: Cents;
   /** The first is who is offered first to go on as. Empty: the dynasty would end. */
   heirs: HeirView[];
+  /** Who would hold it against who has more, whoever has nothing included. */
+  slighted: Id[];
   rules: RuleAfter[];
   /** Whom something may be left to, or given, the nearest first; who may be the heir is among them. */
   relatives: { person: LifePerson; relation: Relation; age: number }[];

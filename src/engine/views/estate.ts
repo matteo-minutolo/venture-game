@@ -79,6 +79,7 @@ export function estateView(w: World, obs: Id, will?: Omit<Will, 'day'> | null): 
       person: person(personId), relation: relationOf(w, obs, personId) ?? 'relative', isMinor: isMinor(w, personId), part: total === 0 ? 0 : value / total, value, tax: theirs, cash,
       shares: shares.map(([id, n]) => ({ ...refOf(w, id), shares: n, part: partOf(id, n) })), takes: hurt.has(personId) ? 'badly' : value < LESS * most ? 'less' : 'well',
     })),
+    slighted: [...hurt],
     // What is under a holding goes with it, and is not divided.
     rules: rules.filter(({ companyId }) => held.has(companyId)).map(({ companyId, now, after }) => {
       const c = companyOf(w, companyId), shares = c.shares[obs]!;

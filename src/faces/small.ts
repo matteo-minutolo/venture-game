@@ -2,6 +2,7 @@
 import type { Anatomy } from './anatomy';
 import { beardAt, beardHair, beardOf } from './beard';
 import { bustOf } from './bust';
+import { inCradle, laid } from './cradle';
 import { along, browOf, earOf, eyeOf, headOf, mouthAt, ORIGIN, partedAt, place, UNIT } from './features';
 import type { Side } from './features';
 import { rootsOf } from './hair';
@@ -12,7 +13,7 @@ import type { Point } from './light';
 import { hex, irisColour, mix, rgb, times } from './palette';
 import { paintSkin, skinTone, wallOf } from './skin';
 import { blob, box, brush, coarsely, disc, line, loose, polygon } from './shapes';
-import type { Drawing } from './shapes';
+import type { Drawing, Shape } from './shapes';
 import type { Outfit } from './sizes';
 import { headField } from './solid';
 
@@ -22,7 +23,7 @@ export const small = (a: Anatomy, outfit: Outfit): Drawing => coarsely(() => [{ 
 
 function drawn(a: Anatomy, outfit: Outfit): Drawing {
   const view = viewOf(a), field = headField(a.form, true), head = headOf(a, view, field), tone = skinTone(a);
-  const { form, sex } = a, f = sex === 'f';
+  const { form, sex } = a, f = sex === 'f' && a.child === undefined;
   const { seen, outline } = glimpse(field, view, STEP, 16), edge = outline.map(place);
   const hairdo = hairdoOf(head, FINE), hair = hairdo.tone, veiled = hairdo.cut === 'veil';
   const roots = rootsOf(a), beard = beardOf(a), growth = beardAt(a, beard.zone), full = beard.zone === 'shadow' ? 0.3 : 0.8;
@@ -52,8 +53,7 @@ function drawn(a: Anatomy, outfit: Outfit): Drawing {
     { d: line([head.put(-noseW, noseY - 0.1, 9), head.put(0, noseY + 0.2, 10.2), head.put(noseW, noseY - 0.1, 9)]), stroke: dark, width: 0.9, opacity: 0.4 },
   );
   const ear = (side: Side): Drawing => { const { outline } = earOf(head, side); return [{ d: blob(outline.filter((_, i) => i % 2 === 0)), fill: hex(tone(side < 0 ? 0.4 : 0.52)) }]; };
-  const picture: Drawing = [
-    { d: box(0, 0, 120, 110), fill: { round: [74, 50, 60, 60], stops: [[0, near], [1, far]] } },
+  const person: Drawing = [
     { ...lean, shapes: hairdo.behind },
     ...behind,
     { d: polygon([[cx - n, ORIGIN[1] + 12], [cx + n, ORIGIN[1] + 12], [cx + n * 1.25, 125], [cx - n * 1.25, 125]]), fill: { line: [cx - n, 0, cx + n, 0], stops: [[0, hex(tone(0.14))], [0.7, hex(tone(0.4))], [1, hex(tone(0.3))]] } },
@@ -63,6 +63,8 @@ function drawn(a: Anatomy, outfit: Outfit): Drawing {
       ...beardHair(head, beard, hair, 0.035).front, ...features, ...(a.glasses ? eyeglasses(head, false).slice(1) : []), ...hairdo.front,
     ] },
   ];
+  const wall: Shape = { d: box(0, 0, 120, 110), fill: { round: [74, 50, 60, 60], stops: [[0, near], [1, far]] } };
+  const picture: Drawing = [wall, ...(inCradle(a) ? [laid(person)] : person)];
   return a.mirrored ? [{ mirror: true, shapes: picture }] : picture;
 }
 

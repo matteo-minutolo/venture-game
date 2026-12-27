@@ -5,6 +5,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import { bornLook, GENES, SEED_LENGTH, withGene } from '../../src/engine/looks';
 import { anatomyOf } from '../../src/faces/anatomy';
+import type { Anatomy } from '../../src/faces/anatomy';
 import { drawFace } from '../../src/faces/draw';
 import type { Manner } from '../../src/faces/draw';
 import { Face } from '../../src/faces/Face';
@@ -136,6 +137,57 @@ describe('a face', () => {
       digest(people.slice(0, 60).map((person, i) => measureOf(fresh(...person, i % 2 === 0 ? 'card' : 'page')))),
     ]).toEqual(['bbc0a2e7165a3c6d', 'e71a4d11784c66ab', 'f3665dac4cd090d7']);
   }, 60_000);
+
+  describe('of who is under eighteen', () => {
+    const kin = Array.from({ length: 12 }, (_, i) => [bornLook(3, 100 + i, 300 + i), i % 2 === 0 ? 'm' : 'f'] as const);
+
+    it('is of nobody from eighteen on, however old they are', () => {
+      for (const [look, sex] of kin) for (const age of [18, 18.5, 20, 40, 90, Number.NaN]) {
+        const a = anatomyOf(look, sex, age);
+        expect('child' in a || 'low' in a.form, `${age}`).toBe(false);
+      }
+      expect(anatomyOf(...kin[0]!, 17.9).child).toBeGreaterThan(0);
+    });
+
+    it('comes to the grown face a little every year, and never goes back', () => {
+      for (const [look, sex] of kin) {
+        const ages = Array.from({ length: 19 }, (_, age) => anatomyOf(look, sex, age));
+        for (const measure of [(a: Anatomy) => a.form.chinY, (a: Anatomy) => a.form.noseY, (a: Anatomy) => a.form.mouthW, (a: Anatomy) => a.shoulders]) {
+          const steps = ages.slice(1).map((a, i) => measure(a) - measure(ages[i]!));
+          expect(Math.min(...steps)).toBeGreaterThanOrEqual(-1e-9);
+          expect(Math.max(...steps)).toBeLessThan((measure(ages[18]!) - measure(ages[0]!)) / 3);
+        }
+      }
+    });
+
+    it('is the same person at every age: skin, eyes, and what way they look', () => {
+      for (const [look, sex] of kin) {
+        const grown = anatomyOf(look, sex, 18);
+        for (const age of [0, 5, 11, 17]) {
+          const a = anatomyOf(look, sex, age);
+          expect([a.gene, a.part, a.yaw, a.mirrored]).toEqual([grown.gene, grown.part, grown.yaw, grown.mirrored]);
+        }
+      }
+    });
+
+    it('is as in a picture of their school: no beard, no jewels, and the same clothes for rich and poor', () => {
+      for (const [look, sex] of kin) for (const age of [0, 7, 13, 17]) {
+        expect(beardOf(anatomyOf(look, sex, age)).zone).toBe('none');
+        expect(drawFace(look, sex, age, 'card', { dress: 'formal', means: 'rich' })).toBe(drawFace(look, sex, age, 'card', { dress: 'relaxed', means: 'modest' }));
+        for (const size of sizes) expect(bare(drawFace(look, sex, age, size))).not.toMatch(/NaN|Infinity/);
+      }
+    }, 60_000);
+
+    it('lies in a blanket for the first year only', () => {
+      const isLaid = (age: number) => drawFace(...kin[0]!, age, 'page').includes('matrix(0.');
+      expect([0, 0.9, 1, 3, 18].map(isLaid)).toEqual([true, true, false, false, false]);
+    });
+
+    it('has no cut of the grown, and none that is bald', () => {
+      const cuts = new Set(Array.from({ length: 400 }, (_, i) => cutOf(anatomyOf(bornLook(4, i, i), i % 2 === 0 ? 'm' : 'f', 2 + (i % 16)))));
+      for (const cut of ['thin', 'veil', 'chignon', 'back', 'quiff']) expect([...cuts]).not.toContain(cut);
+    });
+  });
 
   it('is what it was when faces were published', () => {
     // The measures, not the text: a browser may round the last digit of a sine as it likes.

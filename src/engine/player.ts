@@ -14,7 +14,9 @@ import { characterOf, checkCharacter } from './creation';
 import { noteDeal } from './remembered';
 import { countIn, leverOf } from './traits';
 import { addContacts, addParents, meetParents } from './family';
+import { livingCostM } from './household';
 import { holdsLockedGift, paidBy } from './founded';
+import { KIN_FROM } from './kinIds';
 import { buyersOfIdea } from './founding';
 import { isDecidingExit } from './governance';
 import { isByIdea } from './ideaWorth';
@@ -125,7 +127,9 @@ export function addPlayer(w: World, s: PlayerSetup): Id {
     favours: {},
     lifeLoans: {},
     lifeBusy: [],
+    courtship: null,
   };
+  w.dynasty = { familyId: person.familyId, founderId: person.id, nextKinId: KIN_FROM, heads: [{ personId: person.id, from: w.day, to: null, why: 'founded' }] };
   addParents(w, person);
   if (countIn(w)) meetParents(w);
   addContacts(w, person.id, contacts);
@@ -449,7 +453,7 @@ export function stepPlayerMonth(w: World): void {
   if (player === null || player.state.gameOver) return;
   const { id, state } = player;
   if (!wasPaidToday(w)) transfer(w, WORLD, id, state.salaryM, 'salary');
-  transfer(w, id, WORLD, w.pack.params.lifestyles[state.lifestyle], 'living');
+  transfer(w, id, WORLD, livingCostM(w), 'living');
   state.negativeMonths = playerShortfall(w) > 0 ? state.negativeMonths + 1 : 0;
   if (state.negativeMonths >= FORCED_SALE_MONTHS) settleShortfall(w);
   stepBidsMonth(w);

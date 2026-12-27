@@ -53,7 +53,7 @@ export function markup(drawing: Drawing): string {
       const inside = write(item.shapes);
       if (inside === '') return '';
       const cut = item.clip === undefined ? '' : ` clip-path="${define(item.clip, (id) => `<clipPath id="${id}"><path d="${item.clip}"/></clipPath>`)}"`;
-      const turn = item.mirror ? ` transform="matrix(-1 0 0 1 ${2 * MIDDLE * (grain / GRAIN)} 0)"` : item.turn === undefined ? '' : ` transform="rotate(${[item.turn[0].toFixed(2), ...item.turn.slice(1).map((x) => Math.round(x * grain))].join(' ')})"`;
+      const turn = item.mirror ? ` transform="matrix(-1 0 0 1 ${2 * MIDDLE * (grain / GRAIN)} 0)"` : item.fit !== undefined ? ` transform="matrix(${item.fit[0]} 0 0 ${item.fit[0]} ${Math.round(item.fit[1] * grain)} ${Math.round(item.fit[2] * grain)})"` : item.turn === undefined ? '' : ` transform="rotate(${[item.turn[0].toFixed(2), ...item.turn.slice(1).map((x) => Math.round(x * grain))].join(' ')})"`;
       const soft = item.blur === undefined ? '' : ` filter="${define(`b${Math.round(item.blur * grain)}`, (id) => `<filter id="${id}" x="-10%" y="-10%" width="120%" height="120%" color-interpolation-filters="sRGB"><feGaussianBlur stdDeviation="${Math.round(item.blur! * grain)}"/></filter>`)}"`;
       return `<g${cut}${turn}${soft}${item.fade === undefined ? '' : ` opacity="${item.fade}"`}>${inside}</g>`;
     }

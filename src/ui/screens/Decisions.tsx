@@ -7,6 +7,7 @@ import { fill, it } from '../../i18n/it';
 import { Agenda, boardItems, canOrder } from '../components/Agenda';
 import { CompanyMark, MarkedLink } from '../components/CompanyMark';
 import { DividendVotes } from '../components/DividendVotes';
+import { FamilyWaits } from '../components/family/FamilyWaits';
 import { LifeCards } from '../components/LifeCard';
 import { Link } from '../components/Link';
 import { Acquirer } from '../components/MotionCard';
@@ -255,6 +256,7 @@ export function Decisions() {
       </header>
       {/* First what nobody else can answer, and that does not wait long: their life, then what happens in their companies. */}
       <LifeCards cards={life} />
+      <FamilyWaits />
       <Setbacks cards={setbacks}>{challenges.length > 0 && <Challenges challenges={challenges} />}</Setbacks>
       {rounds.length > 0 && <OpenRounds rounds={rounds} />}
       <DividendVotes motions={votable} />

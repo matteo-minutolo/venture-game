@@ -4,7 +4,7 @@ import { character, personView, seat } from '../helpers';
 import { CANDIDATES } from './career';
 
 /** Lia Sala, of whom one trait is known and there is more; she has known the family of the player for years. */
-export const PERSON_WITH_TRAITS: PersonView = personView({ traits: ['analitico'], moreTraits: true, familyFriend: true });
+export const PERSON_WITH_TRAITS: PersonView = personView({ relation: 'parent', traits: ['analitico'], moreTraits: true, familyFriend: true });
 
 /** The player: every trait, one that life has given, and where they come from. */
 export const MYSELF_WITH_ORIGIN: PersonView = personView({

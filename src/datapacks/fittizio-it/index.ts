@@ -3,13 +3,15 @@
  * (engine) before use.
  */
 import character from './creation.json';
+import { relationsAndFamilies } from './families';
 import founder from './founder.json';
+import familyEvents from './familyEvents.json';
+import familyEventTexts from './familyEventTexts.json';
 import lifeEvents from './lifeEvents.json';
 import lifeEventTexts from './lifeEventTexts.json';
 import names from './names.json';
 import params from './params.json';
 import profiles from './profiles.json';
-import relations from './relations.json';
 import sectors from './sectors.json';
 import setbacks from './setbacks.json';
 import setbackTexts from './setbackTexts.json';
@@ -29,7 +31,7 @@ export const rawFittizioItSetbackTexts: unknown = setbackTexts;
 export const rawFittizioItTraitTexts: unknown = traitTexts;
 
 /** What the life events say: `loadLifeCardTexts` (engine) checks them. */
-export const rawFittizioItLifeEventTexts: unknown = lifeEventTexts;
+export const rawFittizioItLifeEventTexts: unknown = { ...lifeEventTexts, ...familyEventTexts };
 
 export const rawFittizioIt = {
   id: 'fittizio-it',
@@ -37,9 +39,10 @@ export const rawFittizioIt = {
   currency: 'EUR',
   sectors,
   names,
-  // The numbers of who founds a company have a file of their own; so have those of characters and studies, and those of relations and of life events, provisional until they are tuned.
-  params: { ...params, founder, traits: traits.params, creation: character.creation, study: character.study, ...relations },
+  // The numbers of who founds a company have a file of their own; so have those of characters and studies, those of relations and of life events, and those of families, provisional until they are tuned.
+  params: { ...params, founder, traits: traits.params, creation: character.creation, study: character.study, ...relationsAndFamilies },
   setbacks,
   traits: traits.catalogue,
-  lifeEvents,
+  // Those of a family after the others: which of them comes is drawn by its place.
+  lifeEvents: [...lifeEvents, ...familyEvents],
 };

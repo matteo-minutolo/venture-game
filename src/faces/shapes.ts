@@ -9,7 +9,7 @@ export type Paint = string | {
 };
 export interface Shape { d: string; fill?: Paint; stroke?: string; width?: number; opacity?: number }
 /** Shapes cut by an outline, or turned around a point. */
-export interface Group { shapes: Drawing; clip?: string; /** Left for right, around the middle of the page. */ mirror?: true; /** Drawn by `coarsely`. */ coarse?: true; /** Melts its shapes into one another, by so much. */ blur?: number; fade?: number; turn?: readonly [degrees: number, x: number, y: number] }
+export interface Group { shapes: Drawing; clip?: string; /** Left for right, around the middle of the page. */ mirror?: true; /** Drawn by `coarsely`. */ coarse?: true; /** Melts its shapes into one another, by so much. */ blur?: number; fade?: number; turn?: readonly [degrees: number, x: number, y: number]; /** Made smaller, and moved. */ fit?: readonly [by: number, x: number, y: number] }
 /** A small picture stretched over a place: only for what is soft, such as the light on the skin. */
 export interface Picture { image: string; x: number; y: number; width: number; height: number }
 export type Drawing = readonly (Shape | Group | Picture)[];

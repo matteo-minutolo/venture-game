@@ -5,6 +5,7 @@ import { putInOrder, putItemOff, runForChair, stepDown } from './chair';
 import { carryOutGesture } from './gestures';
 import { chooseCharacter } from './creation';
 import { discoverAtOnce } from './discovery';
+import { carryOutFamily, tidyFamily } from './household';
 import { answerLife, tidyLife } from './lifeEvents';
 import { carryOutFounding } from './founding';
 import { companiesWithAVote, isBoardVoting, refreshAttention } from './governance';
@@ -28,6 +29,7 @@ export function tidyWork(w: World): void {
   tidyMandates(w);
   tidySetbacks(w);
   tidyLife(w);
+  tidyFamily(w);
 }
 
 /** The boards that are voting on an item now, among those of the companies the player holds or sits in; ascending. */
@@ -140,6 +142,20 @@ function carryOut(w: World, cmd: Command): CommandResult {
       return answerLife(w, id, cmd);
     case 'approach':
       return carryOutGesture(w, id, cmd);
+    case 'meetSomebody':
+    case 'court':
+    case 'endCourtship':
+    case 'marry':
+    case 'separate':
+    case 'tryForChild':
+    case 'adopt':
+    case 'nameChild':
+    case 'chooseSchool':
+    case 'chooseStudies':
+    case 'chooseMentor':
+    case 'putToWork':
+    case 'chooseCare':
+      return carryOutFamily(w, id, cmd);
     case 'setLifePause':
       if (typeof cmd.on !== 'boolean') return refuse('notAllowed');
       w.settings.pauseOnLife = cmd.on;

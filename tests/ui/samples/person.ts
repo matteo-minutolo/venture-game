@@ -124,6 +124,8 @@ export const MYSELF = card({
 export const MY_WHOLE_LIFE = card({
   ...MYSELF, id: 802, age: 61, bornIso: '2001-07-12',
   life: [
+    { year: 2028, kind: 'wed', companyId: null, name: 'Sara Conti', personId: 320 }, { year: 2030, kind: 'child', companyId: null, name: 'Tea Conti', personId: 321 },
+    { year: 2034, kind: 'ill', companyId: null, name: null }, { year: 2035, kind: 'parted', companyId: null, name: 'Sara Conti', personId: 320 },
     { year: 2001, kind: 'born', companyId: null, name: null }, { year: 2028, kind: 'exec', companyId: null, name: 'Bottega Nivale' },
     { year: 2029, kind: 'leftSeat', companyId: null, name: 'Bottega Nivale' }, { year: 2030, kind: 'bought', companyId: 20, name: 'Corsanti Tessuti' },
     { year: 2031, kind: 'director', companyId: 20, name: 'Corsanti Tessuti' }, { year: 2033, kind: 'founded', companyId: 60, name: 'Quadrivio' },

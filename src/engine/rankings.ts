@@ -7,6 +7,7 @@
  */
 import { companiesOf, stake } from './captable';
 import { valueOf } from './ideaWorth';
+import { isMinor } from './kin';
 import { balance } from './ledger';
 import type { Cents, Id, World } from './types';
 import { companiesById } from './util';
@@ -24,10 +25,10 @@ export function netWorth(w: World, holderId: Id): Cents {
   }, balance(w, holderId));
 }
 
-/** The richest living people, richest first; ties by ascending id. */
+/** The richest living people who are of age, richest first; ties by ascending id. */
 export function richestPersons(w: World, n: number): { personId: Id; netWorth: Cents }[] {
   return Object.values(w.persons)
-    .filter((p) => p.deathDay === null)
+    .filter((p) => p.deathDay === null && !isMinor(w, p.id))
     .map((p) => ({ personId: p.id, netWorth: netWorth(w, p.id) }))
     .sort((a, b) => b.netWorth - a.netWorth || a.personId - b.personId)
     .slice(0, n);

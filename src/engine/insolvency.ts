@@ -1,6 +1,7 @@
 /** What happens to a player out of cash for too long: forced sales and, in the end, game over. */
 import { syncBoard } from './board';
 import { companiesOf, holdersOf } from './captable';
+import { livingCostM } from './household';
 import { mostToTake } from './ideaWorth';
 import { aiEstimateValue, matchingInvestors } from './investors';
 import { incomeM } from './jobs';
@@ -30,10 +31,10 @@ const PRIVATE_PRICE = 0.5;
  * the red again a month later. Nothing beyond the hole for who earns enough.
  */
 function stillNeeded(w: World): Cents {
-  const { id, state } = playerOf(w)!;
-  const { lifestyles, forcedSaleBufferMonths } = w.pack.params;
+  const { id } = playerOf(w)!;
+  const { forcedSaleBufferMonths } = w.pack.params;
   const { net, generic } = incomeM(w, id);
-  const spentM = Math.max(0, lifestyles[state.lifestyle] - net - (generic ?? 0));
+  const spentM = Math.max(0, livingCostM(w) - net - (generic ?? 0));
   return Math.max(0, Math.round(forcedSaleBufferMonths * spentM) - balance(w, id));
 }
 

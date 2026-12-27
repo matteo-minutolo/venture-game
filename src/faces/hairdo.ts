@@ -1,5 +1,6 @@
 /** The cuts: how each is combed, how long it is, what is tied or wound. */
 import type { Anatomy } from './anatomy';
+import { childCut } from './child';
 import { place, UNIT } from './features';
 import type { Head } from './features';
 import { curls, hairlineOf, hairOf, rope, together, SKULL_Y, SKULL_Z, baldTop, aroundOf } from './hair';
@@ -26,6 +27,7 @@ const LATER: Partial<Record<CutName, CutName>> = { long: 'nape', topknot: 'nape'
 
 export function cutOf(a: Anatomy): CutName {
   const { gene, sex, bald, age } = a, coiled = gene.hairKind === 4;
+  if (a.child !== undefined) return childCut((sex === 'm' ? (coiled ? MEN_COILED : MEN) : coiled ? WOMEN_COILED : WOMEN)[gene.style]!, sex, age, coiled);
   if (sex === 'm') {
     const own = (coiled ? MEN_COILED : MEN)[gene.style]!;
     // Few men keep long hair for the whole of their life.
@@ -127,6 +129,8 @@ function groomsOf(a: Anatomy, cut: CutName): Groom[] {
 export function hairdoOf(head: Head, fine: number): Hairdo {
   const { a, view, put } = head, cut = cutOf(a), tone = hairTone(a), page = fine === 1;
   const all: Hairdo = { cut, behind: [], front: [], mass: '', massWide: 3, tone };
+  // Of the first months only a shade of hair is seen.
+  if (a.child !== undefined && a.age < 1) return all;
   // Shorn hair, in a list, is only the shade on the skin.
   if (cut !== 'shorn' || fine > 0.2) groomsOf(a, cut).forEach((groom, i) => {
     const laid = hairOf(head, groom, tone, fine, `locks ${i}`);

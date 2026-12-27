@@ -7,6 +7,8 @@ import { abilityOf, averageAbility } from './abilities';
 import { quarterStart, yearsBetween, ymd } from './calendar';
 import { companiesOf, stake } from './captable';
 import { foundedEstimate } from './ideaWorth';
+import { isMinor, kinOf } from './kin';
+import { isKinId } from './kinIds';
 import { balance } from './ledger';
 import { hash01, randNormal } from './rng';
 import { holdsPost, rolesOf } from './roles';
@@ -30,7 +32,7 @@ const STAFF_INDEX = 5;
  * How close an observer looks. Each level draws its own errors: were they shared,
  * comparing the ranges of two levels would give the truth away.
  */
-const LEVEL = { outsider: 0, holder: 1, seniorHolder: 2, post: 3 } as const;
+const LEVEL = { outsider: 0, holder: 1, seniorHolder: 2, post: 3, parent: 4 } as const;
 /** How far the centre of a range strays, as a part of its error; below 1, so the truth stays in. */
 const CENTRE_REACH = 0.9;
 /** Error of a holder's valuation of a private company. */
@@ -38,6 +40,8 @@ const HOLDER_VALUATION_ERROR = 0.1;
 /** Years as holder after which stars get sharper, and by how much. */
 const SENIORITY_YEARS = 3;
 const SENIORITY_GAIN = 0.5;
+/** Of a child who is not of age yet, who has them can tell so much and no more. */
+const PARENT_HALF_WIDTH = 1;
 /** Stars are never sharper than this. */
 const MIN_STARS_HALF_WIDTH = 0.5;
 /** The centre of a star range strays at most its half-width minus this, so the truth stays in. */
@@ -215,6 +219,7 @@ function insiderSince(w: World, holderId: Id, companyId: Id): Day | undefined {
 function starsHalfWidth(w: World, level: number): number {
   const { holderStarsHalfWidth, outsiderStarsHalfWidth, postStarsHalfWidth } = w.pack.params.knowledge;
   if (level === LEVEL.outsider) return Math.max(MIN_STARS_HALF_WIDTH, outsiderStarsHalfWidth);
+  if (level === LEVEL.parent) return PARENT_HALF_WIDTH;
   if (level === LEVEL.post) return Math.max(MIN_STARS_HALF_WIDTH, postStarsHalfWidth);
   const gain = level === LEVEL.seniorHolder ? SENIORITY_GAIN : 0;
   return Math.max(MIN_STARS_HALF_WIDTH, holderStarsHalfWidth - gain);
@@ -343,6 +348,11 @@ function lookAt(w: World, observerId: Id, personId: Id, byPost = true): { level:
   // They see themself as anybody who has long been beside them would, wherever they work.
   let level: number = observerId === personId ? LEVEL.seniorHolder : LEVEL.outsider;
   if (observerId !== personId) {
+    if (observerId === w.playerId && isKinId(personId) && kinOf(w, observerId).children.includes(personId)) {
+      // The player knows their children: as they grow up a little, then as somebody they have worked with.
+      if (isMinor(w, personId)) return { level: LEVEL.parent, eyes: observerId };
+      level = LEVEL.holder;
+    }
     for (const role of rolesOf(w, personId)) {
       if (role.kind !== 'ceo' && role.kind !== 'cLevel') continue;
       level = Math.max(level, sightOf(w, observerId, role.companyId, role.sinceDay, byPost));
@@ -418,7 +428,7 @@ export type Sureness = 'uncertain' | 'good' | 'well' | 'exact';
 /** The word for each way of seeing. */
 function surenessAt(level: number): Sureness {
   if (level === LEVEL.outsider) return 'uncertain';
-  return level === LEVEL.holder ? 'good' : 'well';
+  return level === LEVEL.holder || level === LEVEL.parent ? 'good' : 'well';
 }
 
 /**

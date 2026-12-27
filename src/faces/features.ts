@@ -72,7 +72,7 @@ export function eyeOf({ a, view, put }: Head, side: Side): Eye {
 /** The middle line of a brow, from the nose outwards. */
 export function browOf({ a, on }: Head, side: Side): Point[] {
   const { eyeX } = a.form;
-  return along(7, (u) => on(side * (eyeX - 1.95 + u * 4.0), a.browY + 0.12 - (a.browArch + 0.16) * Math.sin(Math.PI * Math.min(1, u * 0.8) ** 1.35) + (0.25 + 0.3 * a.old) * u * u - a.slant * u * 0.7
+  return along(7, (u) => on(side * (eyeX - 1.95 + 0.35 * (a.child ?? 0) + u * (4.0 - 0.95 * (a.child ?? 0))), a.browY + 0.12 - (a.browArch + 0.16) * Math.sin(Math.PI * Math.min(1, u * 0.8) ** 1.35) + (0.25 + 0.3 * a.old) * u * u - a.slant * u * 0.7
     + 0.14 * a.keen * (1 - u) ** 2 - (side < 0 ? 0.12 * a.keen * Math.sin(Math.PI * (0.15 + 0.75 * u)) : 0)));
 }
 
@@ -96,7 +96,7 @@ export interface Ear { outline: Point[]; helix: Point[]; bowl: Point[]; fold: Po
 /** An ear stands out from the side of the skull, a little open to the front. */
 export function earOf({ a, put }: Head, side: Side): Ear {
   const { cheek, old } = a.form;
-  const tall = 3.05 + 0.25 * old + 0.3 * (a.draw('ear height') - 0.5) + 0.12 * a.form.male, flare = 0.42 + 0.3 * a.draw('ear flare'), wide = 3.3;
+  const tall = (1 - 0.14 * (a.child ?? 0)) * (3.05 + 0.25 * old + 0.3 * (a.draw('ear height') - 0.5) + 0.12 * a.form.male), flare = 0.42 + 0.3 * a.draw('ear flare'), wide = 3.3;
   /** `x` from the cheek (0) to the back of the ear (1), `y` from its top (-1) to the lobe (1). */
   const at = (x: number, y: number, out = 0): Point => {
     const back = x * wide - 0.35 * y;

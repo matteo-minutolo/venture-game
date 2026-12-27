@@ -4,6 +4,7 @@ import type { PersonView, RulesView } from '../../engine/viewTypes';
 import { fmtNumber } from '../../i18n/format';
 import { fill, it } from '../../i18n/it';
 import { Panel } from '../components/Panel';
+import { WorkOnCard } from '../components/family/Work';
 import { PersonCard } from '../components/person/PersonCard';
 import { useSimQuery } from '../useSimQuery';
 
@@ -64,7 +65,8 @@ export function PersonPage({ id }: { id: Id }) {
       {person === null && <p className="empty">{t.unknown}</p>}
       {person && (
         <PersonCard key={id} person={person} reach={rules?.traits} note={rules?.stillAbilities === true ? it.career.still : undefined}>
-          <WhatCounts person={person} rules={rules} />
+          {person.alive && !person.isPlayer && <WorkOnCard personId={id} />}
+          {(person.age >= 18 || !person.alive) && <WhatCounts person={person} rules={rules} />}
         </PersonCard>
       )}
     </section>

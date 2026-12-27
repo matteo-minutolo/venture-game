@@ -24,7 +24,7 @@ for (const size of [{ width: 1280, height: 720 }, { width: 1920, height: 1080 }]
     // The first of them with relatives.
     const card = page.getByTestId('person-page');
     const title = card.getByRole('heading', { level: 1 });
-    const family = page.getByTestId('person-relatives').getByRole('link');
+    const family = page.getByTestId('person-relatives').getByRole('listitem').getByRole('link');
     for (let i = 0; ; i++) {
       expect(i, 'nobody of the first ten has a relative').toBeLessThan(10);
       const name = (await names.nth(i).textContent())!;

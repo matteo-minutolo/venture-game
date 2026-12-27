@@ -7,7 +7,7 @@ import type { NoteKind } from '../engine/types';
 import type { LeanView, MarkView } from '../engine/viewTypes';
 
 type Way = LeanView['way'];
-type Why = NoteKind | 'character' | 'fame';
+type Why = NoteKind | 'character' | 'fame' | 'kin';
 
 /** Why, after what they did: only what pulls that way has words that way. */
 const because: Record<Way, Partial<Record<Why, readonly string[]>>> = {
@@ -23,6 +23,9 @@ const because: Record<Way, Partial<Record<Why, readonly string[]>>> = {
     timeTogether: ['ricorda il tempo passato insieme'],
     madePeace: ['ricorda che avete fatto pace'],
     event: ['ricorda quello che avete vissuto insieme', 'fra voi c’è più del lavoro'],
+    marriedIn: ['ora siete parenti'],
+    wishHelped: ['ricorda che hai favorito quello che voleva per sé'],
+    kin: ['siete della stessa famiglia', 'in famiglia ci si dà una mano'],
     character: ['per carattere vi prendete', 'fra voi ci si capisce al volo'],
   },
   hurt: {
@@ -33,6 +36,9 @@ const because: Record<Way, Partial<Record<Why, readonly string[]>>> = {
     lostMoney: ['con te ha perso soldi, e se lo ricorda'],
     brokeWord: ['ricorda che non hai mantenuto la parola'],
     event: ['non dimentica quello che è successo fra voi', 'fra voi c’è un conto aperto'],
+    left: ['non dimentica la vostra separazione'],
+    wishDenied: ['ricorda che hai deciso contro quello che voleva per sé'],
+    passedOver: ['ricorda il posto che hai dato a un tuo parente'],
     character: ['per carattere non vi prendete', 'fra voi non c’è mai stata simpatia'],
   },
 };

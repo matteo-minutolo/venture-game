@@ -49,7 +49,7 @@ describe('the cash of an established company', () => {
 });
 
 describe('the cash of people', () => {
-  it('beyond a million is spent, 4% a year; nobody below pays, and neither the player nor their family ever does', () => {
+  it('beyond a million is spent, 4% a year; nobody below pays, and never the player; their grown relatives as anybody', () => {
     const w = aged(100, withPlayer('large'));
     const daughter = createPerson(w, { familyId: w.persons[w.playerId!]!.familyId }).id;
     give(w, daughter, 30_000_000_00);
@@ -60,7 +60,7 @@ describe('the cash of people', () => {
     const mine = balance(w, w.playerId!);
     stepSpendingYear(w);
     expect([poor, wealthy, w.playerId!].map((id) => balance(w, id))).toEqual([1_000_000_00, 10_600_000_00, mine]);
-    expect(balance(w, daughter)).toBe(30_000_000_00);
+    expect(balance(w, daughter)).toBe(28_840_000_00);
     expect(totalCash(w)).toBe(0);
     // Half way through the years in which it comes in, half of it; at the beginning, nothing.
     stepSpendingYear(aged(45, w));

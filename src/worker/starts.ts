@@ -1,8 +1,8 @@
 /** How a player can start, for the interface to show before there is a world to ask. */
 import character from '../datapacks/fittizio-it/creation.json';
+import { relationsAndFamilies } from '../datapacks/fittizio-it/families';
 import founder from '../datapacks/fittizio-it/founder.json';
 import params, { lifestyles, starts } from '../datapacks/fittizio-it/params.json';
-import relations from '../datapacks/fittizio-it/relations.json';
 import traits from '../datapacks/fittizio-it/traits.json';
 import type { CreationParams, ReadyCharacter, TraitDef } from '../engine/characterPack';
 import { checkCharacter, NAME_LENGTH, previewCharacter, readyCharacter } from '../engine/creation';
@@ -27,7 +27,7 @@ export const START_OPTIONS: StartOption[] = (['modest', 'medium', 'large'] as co
 
 /** The numbers a new game begins with, as they are written: the worker checks them, and the page has no need to. */
 const creation = character.creation as unknown as CreationParams;
-const numbers = { ...params, founder, traits: traits.params, creation, study: character.study, ...relations } as unknown as Params;
+const numbers = { ...params, founder, traits: traits.params, creation, study: character.study, ...relationsAndFamilies } as unknown as Params;
 /** Every trait there is, in the order in which they are shown; those with no opposite are not to be chosen. */
 export const TRAITS: readonly TraitDef[] = traits.catalogue as unknown as TraitDef[];
 /** Where a character may come from: they choose the index. */

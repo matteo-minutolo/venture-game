@@ -8,13 +8,18 @@
 import { closeBondsOf } from './bonds';
 import { meetThoseOf, mostImportant, postOf } from './careers';
 import { companiesOf, rememberFounder, stake } from './captable';
+import { endWedding, namedByFamily } from './household';
 import { tidyIdentities } from './identities';
+import { isTold } from './kin';
+import { isKinId } from './kinIds';
 import { estimate, publicNetWorth } from './knowledge';
 import { balance, transfer } from './ledger';
 import { dropTombstone } from './lifecycle';
 import { forgetLifeOf, namedByLife } from './lifeEvents';
+import { forgetMoments } from './moments';
 import { foldPlayerNews } from './news';
-import { ESTATE_FOR_AN_HEIR, isKin } from './people';
+import { ESTATE_FOR_AN_HEIR } from './people';
+import { forgetDistant } from './relatives';
 import { rolesOf } from './roles';
 import { WORLD } from './types';
 import type { Day, Estimate, Id, News, Past, PastPost, Tombstone, World } from './types';
@@ -32,6 +37,9 @@ const TOMBSTONE_DAYS = 3_653;
 /** People alive with no part in anything, for each live company: enough to found others with. */
 const IDLE_PER_COMPANY = 1.5;
 
+/** Of who is remembered only for being a relative. */
+const POSTS_OF_KIN = 3;
+
 export type Why = Past['why'][number];
 type Wealth = Past['wealth'];
 
@@ -44,7 +52,7 @@ export function reasonsToRemember(w: World, personId: Id): Why[] {
   if (person === undefined) return [];
   const why: Why[] = [];
   if (personId === w.playerId) why.push('player');
-  else if (isKin(w, personId)) why.push('kin');
+  else if (isTold(w, personId)) why.push('kin');
   if (w.player?.met[personId] !== undefined) why.push('met');
   if (postsUntilToday(w, personId).some(({ kind, major }) => major && (kind === 'ceo' || kind === 'chair'))) why.push('leader');
   if (companiesOf(w, personId).some((id) => w.companies[id]!.listed && stake(w, id, personId) * OWNER_PART >= 1)) why.push('owner');
@@ -63,14 +71,17 @@ function postsUntilToday(w: World, personId: Id): PastPost[] {
 
 /** Writes the short record of somebody who has died; to be called while they still hold what they held. */
 export function rememberDeath(w: World, personId: Id, wealth: Wealth, why: Why[], posts = postsUntilToday(w, personId)): Past {
-  const { id, firstName, lastName, sex, birthDay, deathDay, familyId, repIndustry, look, kin, deeds } = w.persons[personId]!;
+  const { id, firstName, lastName, sex, birthDay, deathDay, familyId, repIndustry, look, kin, deeds, studied } = w.persons[personId]!;
   if (deathDay === null) throw new Error(`person ${personId} is alive`);
   const past: Past = {
     id, firstName, lastName, sex, birthDay, deathDay, familyId,
     parentIds: [...(kin?.parents ?? [])], spouseIds: [...(kin?.partners ?? [])], childIds: [...(kin?.children ?? [])],
-    posts: mostImportant(posts), wealth, fame: Math.round(repIndustry * 100) / 100, why,
+    // Of who is only a relative a few say who they were.
+    posts: why.length === 1 && why[0] === 'kin' ? mostImportant(posts).slice(0, POSTS_OF_KIN) : mostImportant(posts), wealth, fame: Math.round(repIndustry * 100) / 100, why,
     ...(look !== undefined && { look }),
     ...(deeds !== undefined && { deeds }),
+    ...(studied !== undefined && { studied }),
+    ...(kin?.former !== undefined && { formerIds: [...kin.former] }),
   };
   w.past[id] = past;
   return past;
@@ -136,6 +147,7 @@ function namedPeople(w: World): Set<Id> {
   for (const { personId, data } of w.news) {
     name(personId);
     name(data.buyerId);
+    name(data.otherId);
   }
   for (const id of w.motionIds) {
     const { proposerId, payload, votes, backers } = w.motions[id]!;
@@ -155,7 +167,7 @@ function namedPeople(w: World): Set<Id> {
   }
   for (const { sellerId } of Object.values(w.player?.offers ?? {})) name(sellerId);
   for (const { buyerId } of Object.values(w.player?.bids ?? {})) name(buyerId);
-  for (const id of namedByLife(w).people) named.add(id);
+  for (const id of [...namedByLife(w).people, ...namedByFamily(w)]) named.add(id);
   return named;
 }
 
@@ -185,6 +197,19 @@ function forget(w: World, personId: Id): void {
 }
 
 /**
+ * Lets go of those who have died today, on a day that is not the first of the year: what is left of them is their record (`rememberThoseWhoDied`), made now for who has none
+ * and is still named. To be called once they are buried.
+ */
+export function letGoOfDead(w: World, died: readonly Id[]): void {
+  if (died.length === 0) return;
+  const named = namedPeople(w);
+  for (const id of died) {
+    if (w.past[id] === undefined && named.has(id)) rememberDeath(w, id, null, []);
+    forget(w, id);
+  }
+}
+
+/**
  * Somebody alive with no part in anything leaves the scene, and what they had goes back
  * to the world. Refuses whoever has a part: see `prunePeople` for who that is.
  */
@@ -192,6 +217,8 @@ export function leaveScene(w: World, personId: Id): void {
   if (personId === w.playerId || w.roles[personId] !== undefined || w.holdings[personId] !== undefined) {
     throw new Error(`person ${personId} has a part in the world`);
   }
+  // Who stays is a widow or a widower: they would be married to nobody.
+  endWedding(w, personId, 'died');
   transfer(w, personId, WORLD, balance(w, personId), 'inheritance');
   forget(w, personId);
 }
@@ -243,6 +270,7 @@ export function tidyMemory(w: World): void {
   foldPlayerNews(w);
   prunePeople(w);
   pruneTombstones(w);
+  forgetMoments(w);
 }
 
 /** A family stays while somebody of it is alive or remembered, or a fund bears its name. */
@@ -277,11 +305,14 @@ export function prunePeople(w: World): void {
     }
     const hasPart = person.isPlayer || w.roles[id] !== undefined || w.holdings[id] !== undefined
       || w.investorProfiles[id] !== undefined || open.has(id) || named.has(id) || w.careers[id] !== undefined
-      || w.player?.met[id] !== undefined || person.repIndustry >= FAMOUS || balance(w, id) >= ESTATE_FOR_AN_HEIR || isKin(w, id);
-    if (!hasPart) idle.push(id);
+      || w.player?.met[id] !== undefined || person.repIndustry >= FAMOUS || balance(w, id) >= ESTATE_FOR_AN_HEIR || isTold(w, id);
+    // Whoever has come into the world for the family of the player and is no relative any more leaves by themself: how many they are must not change who else does.
+    if (!hasPart && isKinId(id)) leaveScene(w, id);
+    else if (!hasPart) idle.push(id);
   }
   const extra = idle.length - Math.ceil(IDLE_PER_COMPANY * w.companyIds.length);
   for (const id of idle.slice(0, Math.max(0, extra))) leaveScene(w, id);
+  forgetDistant(w);
   // Those kept only because something named them.
   for (const key in w.past) {
     const id = Number(key);

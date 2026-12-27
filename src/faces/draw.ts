@@ -27,7 +27,9 @@ export interface Manner extends Expression, Partial<Outfit> {}
 function asked(look: Look, sex: Sex, age: number, size: Size, { dress = 'smart', means = 'comfortable', warm = 0, keen = 0 }: Manner) {
   const sound = isLook(look) ? look : PLAIN;
   const anatomy = anatomyOf(sound, sex === 'm' ? 'm' : 'f', age, { warm, keen });
-  return { anatomy, outfit: { dress, means }, key: [sound, anatomy.sex, anatomy.age, size, dress, means, warm, keen].join() };
+  // Whatever a child is born to, they are drawn as in a picture of their school.
+  const outfit: Outfit = anatomy.child === undefined ? { dress, means } : { dress: 'relaxed', means: 'comfortable' };
+  return { anatomy, outfit, key: [sound, anatomy.sex, anatomy.age, size, outfit.dress, outfit.means, warm, keen].join() };
 }
 
 /** Asked for again: it goes to the end of the line, and the ones nobody asks for are dropped first. */

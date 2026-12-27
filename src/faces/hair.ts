@@ -84,11 +84,11 @@ export function hairlineOf(a: Anatomy): (around: number) => number {
 export const aroundOf = (a: Anatomy, x: number, z: number): number => Math.atan2(x / a.form.temple, (z - CZ) / 9.6);
 /** 0 on bare skin, up to 1 well inside the hair: for the shade of the roots. */
 export function rootsOf(a: Anatomy): (x: number, y: number, z: number) => number {
-  const line = hairlineOf(a), top = baldTop(a);
+  const line = hairlineOf(a), top = baldTop(a), most = a.child !== undefined && a.age < 1 ? 0.3 : 1;
   return (x, y, z) => {
     const d = line(aroundOf(a, x, z)) - y - 0.35 + 0.3 * (Math.sin(x * 5.1 + z * 2) * Math.sin(y * 4.3 + x) * 0.6 + Math.sin(x * 13) * 0.3);
     if (d < -0.5) return 0;
-    return Math.min(1, (d + 0.5) / 1.5) * (1 - top(x, y, z));
+    return most * Math.min(1, (d + 0.5) / 1.5) * (1 - top(x, y, z));
   };
 }
 /** The bare top that opens behind the forehead. */

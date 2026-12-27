@@ -9,6 +9,8 @@ import { checkFounded } from './founding';
 import { awaitsPlayer, isBoardVoting } from './governance';
 import { checkJobs } from './jobs';
 import { balance, totalCash } from './ledger';
+import { checkFamily } from './household';
+import { KIN_FROM } from './kinIds';
 import { checkLife } from './lifeEvents';
 import { MAX_NET_WORTH_POINTS } from './player';
 import { checkSetbacks } from './setbacks';
@@ -59,10 +61,18 @@ function checkIds(report: Report, what: string, ids: Id[], record: Record<Id, un
   if (ids.length !== Object.keys(record).length) report(`${what} does not list everything`);
 }
 
-/** The next id is above every one there is, or two things would come to have the same. */
+/** The next id is above every one there is, or two things would come to have the same; the same of who comes into the world for the family of the player, in the range of its own. */
 function checkIdsLeft(w: World, report: Report): void {
   let last = 0;
-  const records = [w.persons, w.past, w.families, w.companies, w.tombstones, w.funds, w.rounds, w.motions, w.player?.listings, w.player?.offers, w.player?.bids];
+  const { nextKinId = KIN_FROM } = w.dynasty ?? {};
+  for (const record of [w.persons, w.past, w.families]) {
+    for (const key in record) {
+      const id = Number(key);
+      if (id < KIN_FROM) last = Math.max(last, id);
+      else if (id >= nextKinId) report(`the next id of the family is ${nextKinId}, and ${id} is taken`);
+    }
+  }
+  const records = [w.companies, w.tombstones, w.funds, w.rounds, w.motions, w.player?.listings, w.player?.offers, w.player?.bids];
   for (const record of records) for (const id in record) last = Math.max(last, Number(id));
   for (const { id } of w.news) last = Math.max(last, id);
   if (!(w.nextId > last)) report(`the next id is ${w.nextId}, and ${last} is taken`);
@@ -566,6 +576,7 @@ export function checkInvariants(w: World): string[] {
   checkFounded(w, report);
   checkBonds(w, report);
   checkLife(w, report);
+  checkFamily(w, report);
   checkIds(report, 'companyIds', w.companyIds, w.companies);
   checkIds(report, 'motionIds', w.motionIds, w.motions);
   checkIds(report, 'roundIds', w.roundIds, w.rounds);

@@ -37,7 +37,7 @@ describe('the words', () => {
   });
 
   test('each kind of thing in somebody’s mind has words of its own on the side it pulls', () => {
-    const against = ['votedAgainst', 'dismissed', 'hardDeal', 'pushedOut', 'lostMoney', 'brokeWord'];
+    const against = ['votedAgainst', 'dismissed', 'hardDeal', 'pushedOut', 'lostMoney', 'brokeWord', 'left', 'wishDenied', 'passedOver'];
     for (const reason of NOTE_KINDS) {
       const way = against.includes(reason) ? 'hurt' : 'helped';
       expect(leanText({ ...LIA, what: 'vote', way, reason }), reason).not.toContain('opinione di te');

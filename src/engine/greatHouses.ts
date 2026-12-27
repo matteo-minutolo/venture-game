@@ -7,6 +7,7 @@ import { familyGoesOn } from './household';
 import { KIN_TO } from './kinIds';
 import { followHead, playedHouse, stepHousesMonth } from './houses';
 import { carryOutTie, stepTiesMonth, tieBetween } from './houseTies';
+import { stepPrestigeYear } from './prestige';
 import { HOUSE_NEWS } from './types';
 import type { CommandResult, HouseCommand, HouseNews, HouseReason, HouseTie, Id, World } from './types';
 import { addWorkNews } from './workIds';
@@ -19,10 +20,19 @@ export function carryOutHouse(w: World, playerId: Id, cmd: HouseCommand): Comman
 
 // ---- When they are stepped
 
-/** Each first of the month, after what people leave and once who has died today is buried: how those of the world live, then what there is between them. The year is prestige.ts, before anybody's fame moves (`stepPrestigeYear`). */
+/** Not in the years before a game begins, which are played as any others while the world is made: nobody knows yet who has a real name, and there are no great families (`foundHouses`). */
+const haveBegun = (w: World): boolean => w.day > w.startDay;
+
+/** Each first of the month, after what people leave and once who has died today is buried: how those of the world live, then what there is between them. */
 export function stepGreatHousesMonth(w: World): void {
+  if (!haveBegun(w)) return;
   stepHousesMonth(w);
   stepTiesMonth(w);
+}
+
+/** Each 1 January, before anybody's fame moves: what their names are worth. */
+export function stepGreatHousesYear(w: World): void {
+  if (haveBegun(w)) stepPrestigeYear(w);
 }
 
 // ---- What is told
@@ -34,7 +44,8 @@ export interface HouseTold {
   houseFell: { why: 'faded' | 'died' };
   /** `personId` is who is of the first, `otherId` and `other` who they have married, of the second. */
   houseWedding: { otherId: Id; other: string };
-  houseHead: { how: 'died' };
+  /** `left`: who decided for it is played now, and does for another. */
+  houseHead: { how: 'died' | 'left' };
   /** Among how many heirs. */
   houseDivided: { n: number };
   allianceMade: { why: HouseReason };

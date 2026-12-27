@@ -74,22 +74,28 @@ export function endHouse(w: World, familyId: Id, why: 'faded' | 'died'): void {
 
 /** Of who has died, once their estate is settled: another decides for the family, or it is no more. That of who is played waits for who goes on (`passHouse`). */
 export function followHead(w: World, deadId: Id): void {
-  if (deadId === w.playerId) return;
+  if (deadId !== w.playerId) replaceHead(w, deadId, null, 'died');
+}
+
+/** Of every great family that they decide for, but that one, somebody else does from today; or it is no more. */
+function replaceHead(w: World, leaverId: Id, but: Id | null, how: 'died' | 'left'): void {
   for (const key in w.houses) {
     const familyId = Number(key), house = w.houses[familyId]!;
-    if (house.headId !== deadId) continue;
-    const headId = headAfter(w, familyId, deadId);
+    if (house.headId !== leaverId || familyId === but) continue;
+    const headId = headAfter(w, familyId, leaverId);
     if (headId === null) {
       endHouse(w, familyId, 'died');
       continue;
     }
     house.headId = headId;
-    tellHouse(w, 'houseHead', familyId, { how: 'died' }, { personId: headId });
+    tellHouse(w, 'houseHead', familyId, { how }, { personId: headId });
   }
 }
 
-/** Somebody else is played: they decide for the family, whatever their surname. */
+/** Somebody else is played: they decide for the family, whatever their surname; and no more for another that they did, for nobody plays two. */
 export function passHouse(w: World, heirId: Id): void {
   const familyId = playedHouse(w);
-  if (familyId !== null) w.houses[familyId]!.headId = heirId;
+  if (familyId === null) return;
+  w.houses[familyId]!.headId = heirId;
+  replaceHead(w, heirId, familyId, 'left');
 }

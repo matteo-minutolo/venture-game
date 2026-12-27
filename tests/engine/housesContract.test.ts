@@ -120,6 +120,13 @@ describe('who decides for one', () => {
     expect([w.houses[mine]!.headId, houses.houseOf(w, spouse), houses.playedHouse(w)]).toEqual([spouse, mine, mine]);
   });
 
+  it('nobody plays two: whoever comes to be played decides no more for another they did', () => {
+    const { w, mine, foe, heads: [, head], children: [, [grown]] } = scene();
+    passOn(w, head, 'chosen');
+    expect([w.houses[mine]!.headId, w.houses[foe]!.headId, houses.houseOf(w, head)]).toEqual([head, grown, mine]);
+    expect(checkInvariants(w)).toEqual([]);
+  });
+
   it('waits, on the day who is played has died, for who goes on', () => {
     const w = world();
     addPassing(w);
@@ -237,6 +244,27 @@ describe('the hooks', () => {
     expect(checkInvariants(w)).toEqual([]);
     expect(JSON.stringify(deserialize(serialize(w)))).toBe(JSON.stringify(w));
   }, 60_000);
+
+  it('not in the years before a game begins, played while the world is made', () => {
+    const { w } = scene();
+    w.startDay = w.day + 400;
+    vi.clearAllMocks();
+    advanceDays(w, 380);
+    expect([houses.stepHousesMonth, ties.stepTiesMonth, prestige.stepPrestigeYear].map((step) => vi.mocked(step).mock.calls.length)).toEqual([0, 0, 0]);
+  }, 60_000);
+
+  it('goes on in a world that nobody plays, where who is left by a death is a widow', () => {
+    const w = smallWorld(797, 0.05), head = w.persons[w.companies[w.companyIds.find((id) => w.companies[id]!.listed)!]!.ceoId]!;
+    const { id: spouse } = bringKin(w, { of: 'house', firstName: 'Nora', lastName: 'Valli', sex: 'f', birthDay: w.day - 20_000, familyId: null });
+    beginWedding(w, head.id, spouse);
+    w.houses[head.familyId] = { headId: head.id, since: w.day, prestige: 0.5 };
+    expect([w.player, w.dynasty, checkInvariants(w)]).toEqual([null, null, []]);
+    w.persons[spouse]!.deathDay = w.day;
+    buryDead(w, spouse);
+    expect(head.wed).toBeUndefined();
+    advanceDays(w, 40);
+    expect(checkInvariants(w)).toEqual([]);
+  });
 
   it('who comes into the world for a family asks what fame its name gives, and so does who comes after its head', () => {
     const w = world();

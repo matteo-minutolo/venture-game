@@ -57,8 +57,15 @@ describe('who is left out of the vote on a deal of mine', () => {
   });
 
   it('but one for which I decide, and my family', () => {
-    const { w, c, related } = group((world) => mkHolding(world, { ceoId: me(world), holders: [[me(world), 51], [mkPerson(world).id, 49]] }).id);
-    expect(votersOf(w, related(middleOf(w, c)))).toEqual([]);
+    const all = group((world) => mkHolding(world, { ceoId: me(world), holders: [[me(world), 100]] }).id);
+    expect(votersOf(all.w, all.related(middleOf(all.w, all.c)))).toEqual([]);
+    // Whoever has a part of that one is asked for it, or I would go round them (R240): 49 hundredths of 40.
+    const partner = { id: 0 };
+    const { w, c, related } = group((world) => {
+      partner.id = mkPerson(world).id;
+      return mkHolding(world, { ceoId: me(world), holders: [[me(world), 51], [partner.id, 49]] }).id;
+    });
+    expect(votersOf(w, related(middleOf(w, c)))).toEqual([{ voterId: partner.id, weight: 20 }]);
     const family = group((world) => mkPerson(world, { familyId: world.persons[me(world)]!.familyId }).id);
     expect(votersOf(family.w, family.related(middleOf(family.w, family.c)))).toEqual([]);
   });

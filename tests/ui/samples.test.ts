@@ -5,6 +5,7 @@
 import { describe, expect, it } from 'vitest';
 import { rawFittizioIt } from '../../src/datapacks/fittizio-it';
 import { setChair, syncBoard } from '../../src/engine/board';
+import { endTie, tieBetween } from '../../src/engine/houseTies';
 import { dayFromIso } from '../../src/engine/calendar';
 import { issueShares } from '../../src/engine/captable';
 import { setExtra } from '../../src/engine/columns';
@@ -39,7 +40,7 @@ import {
   GROUP_BLOCKED, GROUP_OF_A_FRIEND, HOLDING, HOLDING_BLOCKED, HOLDING_OF_OTHERS, HOLDING_TERMS, LARGE_GROUP, OWNERS, GROUP_PREVIEW, GROUP_REFUSED, SMALL_GROUP, VIA,
 } from './samples/group';
 import { ESTATE_BLOCKS, HOLDING_DEEDS, HOUSE_BLOCKS } from '../../src/engine/types';
-import { HOUSE, HOUSE_AT_FEUD, HOUSES, HOUSES_ALONE } from './samples/houses';
+import { HOUSE, HOUSE_AT_FEUD, HOUSE_FAR, HOUSE_MINE, HOUSES, HOUSES_ALONE } from './samples/houses';
 import { ESTATE, ESTATE_NO_WILL, ESTATE_REFUSED, GIFT, GIFT_REFUSED, HEIR_DAY, PACT_OFFERS, PASSING, RETIREMENT, STORY, STORY_ENDED } from './samples/estate';
 import { ADOPTION, FAMILY, FAMILY_ALONE, FAMILY_ASKS, FAMILY_COURTING, FAMILY_TOLD, PARTNERS, PLACES, TREE } from './samples/family';
 import { ITEM_FOR_CHAIR } from './samples/motion';
@@ -361,6 +362,11 @@ describe('the samples of the interface are like the answers of the game', () => 
       expect(sample.people.filter(({ isHead }) => isHead).map(({ person }) => person.id)).toEqual([sample.head.person.id]);
       expect(page.members).toBe(page.people.length);
     }
+    // Once there has been a feud, and is no more.
+    endTie(w, tieBetween(w, w.dynasty!.familyId, foe)!, 'peace');
+    const after = asking(w).ask;
+    expect(differences(HOUSE_FAR, after<HouseView>('house', foe))).toEqual([]);
+    expect(differences(HOUSE_MINE, after<HouseView>('house', w.dynasty!.familyId))).toEqual([]);
     expect(HOUSES.rows).toHaveLength(HOUSES.total);
     for (const block of HOUSE_BLOCKS) expect(words.errors[block], block).toMatch(/^[A-ZÈ][^{}]*\.$/);
   });

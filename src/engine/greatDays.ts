@@ -2,7 +2,7 @@
 import { isMinor, kinOf } from './kin';
 import type { Id, News, Relation, World } from './types';
 
-export type GreatDayKind = 'death' | 'myWedding' | 'birth' | 'childWedding' | 'grandchild';
+export type GreatDayKind = 'death' | 'myWedding' | 'birth' | 'childWedding' | 'grandchild' | 'greatHouse';
 
 /** Whose death is one: not that of an uncle, nor of who the player has parted from. */
 const NEAR: readonly (Relation | string)[] = ['parent', 'child', 'spouse', 'sibling', 'grandparent', 'grandchild', 'stepChild', 'stepParent'];
@@ -18,6 +18,8 @@ export function greatDayOf({ kind, data }: Pick<News, 'kind' | 'data'>): GreatDa
       return data.by === 'player' ? 'myWedding' : data.relation === 'child' ? 'childWedding' : null;
     case 'childCame':
       return data.how !== 'relative' ? 'birth' : data.relation === 'grandchild' ? 'grandchild' : null;
+    case 'houseRose':
+      return data.first === 1 ? 'greatHouse' : null;
     default:
       return null;
   }

@@ -6,7 +6,7 @@ import { ymd } from './calendar';
 import { familyGoesOn } from './household';
 import { GREAT_FROM, isHouseKinId } from './kinIds';
 import { agreeAmongHeirs, stepHouseEstatesMonth } from './houseEstates';
-import { followHead, playedHouse, stepHousesMonth } from './houses';
+import { followHead, houseName, isGreat, playedHouse, stepHousesMonth } from './houses';
 import { carryOutTie, stepTiesMonth, tieBetween } from './houseTies';
 import { stepPrestigeYear } from './prestige';
 import { HOUSE_NEWS } from './types';
@@ -44,9 +44,9 @@ export interface MarketTold { sectorId: string; takerId: Id; taker: string; lose
 
 /** What each entry says besides which families it is about, and whom (`personId`). */
 export interface HouseTold {
-  /** What made it one: its wealth, or its name. */
-  houseRose: { why: 'rich' | 'name' };
-  houseFell: { why: 'faded' | 'died' };
+  /** What made it one: its wealth, or its name. `ours`: it is that of who is played; `first`: for the first time, and time stops for it (`greatDayOf`). */
+  houseRose: { why: 'rich' | 'name'; ours?: 1; first?: 1 };
+  houseFell: { why: 'faded' | 'died'; ours?: 1 };
   /** `personId` is who is of the first, `otherId` and `other` who they have married, of the second. */
   houseWedding: { otherId: Id; other: string };
   /** `left`: who decided for it is played now, and does for another. */
@@ -86,7 +86,7 @@ export function tellHouse<K extends HouseNews>(w: World, kind: K, familyId: Id, 
   if (!isOurs && (!(isAmongTheFirst(w, familyId) || (withId !== undefined && isAmongTheFirst(w, withId))) || toldThisYear(w) >= w.pack.params.houses.news.aYear)) return;
   addWorkNews(w, {
     kind, companyId: null, personId,
-    data: { ...(data as unknown as Record<string, string | number>), houseId: familyId, house: w.families[familyId]?.name ?? '', ...(withId !== undefined && { withId, with: w.families[withId]?.name ?? '' }) },
+    data: { ...(data as unknown as Record<string, string | number>), houseId: familyId, house: houseName(w, familyId), ...(withId !== undefined && { withId, with: houseName(w, withId) }) },
   }, isOurs);
 }
 
@@ -108,15 +108,16 @@ export function checkHouses(w: World, report: (problem: string) => void): void {
   const { dynasty, playerId, passing } = w;
   const isPlayed = (familyId: Id) => familyId === dynasty?.familyId, leading = new Set<Id>();
   for (const key in w.houses) {
-    const familyId = Number(key), { headId, fadingSince } = w.houses[familyId]!, head = w.persons[headId];
+    const familyId = Number(key), { headId, fadingSince, great } = w.houses[familyId]!, head = w.persons[headId];
     if (w.families[familyId] === undefined) report(`house ${key}: of a family that is not there`);
     if (head === undefined || (head.deathDay !== null && !(isPlayed(familyId) && passing?.deadId === headId))) report(`house ${key}: led by ${headId}, dead or missing`);
     if (isPlayed(familyId) ? headId !== playerId : head?.familyId !== familyId) report(`house ${key}: led by ${headId}, who is not of it`);
     if (leading.has(headId)) report(`house ${key}: led by ${headId}, who leads two`);
     leading.add(headId);
-    if (isPlayed(familyId) && fadingSince !== undefined) report(`house ${key}: that of who is played, and fading`);
+    if (isPlayed(familyId) && fadingSince !== undefined && !isGreat(w, familyId)) report(`house ${key}: that of who is played, fading and not great`);
+    if (!isPlayed(familyId) && great !== undefined) report(`house ${key}: not that of who is played, and great besides`);
   }
-  if (dynasty !== null && (w.houses[dynasty.familyId] === undefined) !== (dynasty.ended !== undefined)) report('the family of who is played is a great one for as long as the dynasty goes on');
+  if (dynasty !== null && (w.houses[dynasty.familyId] === undefined) !== (dynasty.ended !== undefined)) report('the family of who is played has a name and ties for as long as the dynasty goes on');
   w.houseTies.forEach(({ a, b, since, until }, i) => {
     const what = `tie between houses ${a} and ${b}`, before = w.houseTies[i - 1];
     if (a >= b || w.houses[a] === undefined || w.houses[b] === undefined) report(`${what}: not two of them`);

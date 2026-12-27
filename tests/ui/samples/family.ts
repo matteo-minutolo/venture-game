@@ -61,6 +61,11 @@ export const FAMILY: FamilyView = {
 const great = (newsId: number, kind: GreatDayView['kind'], who: LifePerson, relation: GreatDayView['relation'], more: Partial<GreatDayView> = {}): GreatDayView =>
   ({ newsId, kind, dateIso: '2041-05-24', person: who, other: null, relation, age: null, how: null, ...more });
 /** One of each of the days that one remembers. */
+/** The two days of a family on which the great families have a part: a wedding that makes allies of two, and that on which their own becomes one. */
+export const GREAT_HOUSE_DAYS: GreatDayView[] = [
+  great(8, 'myWedding', BRUNO, 'spouse', { house: { familyId: 77, name: 'Orlandi' }, allianceYears: 15 }), great(9, 'childWedding', LEO, 'child', { other: { id: 640, firstName: 'Zoe', lastName: 'Rocchi', sex: 'f' }, house: { familyId: 78, name: 'Rocchi' }, allianceYears: 15 }),
+  great(10, 'greatHouse', { id: 900, firstName: 'Anna', lastName: 'Bruni', sex: 'f' }, 'self', { house: { familyId: 901, name: 'Bruni' }, why: 'rich' }),
+];
 export const GREAT_DAYS: GreatDayView[] = [
   great(501, 'death', person(901, 'Fulvia', 'Marchetti', 'f'), 'parent', { age: 60 }), great(502, 'myWedding', BRUNO, 'spouse'), great(503, 'birth', ZOE, 'child', { other: BRUNO, how: 'born' }),
   great(504, 'birth', LEO, 'child', { how: 'adopted' }), great(505, 'childWedding', LEO, 'child', { other: LIA }), great(506, 'grandchild', person(77, 'Ingrid', 'Sartori', 'f'), 'grandchild', { other: LEO }),

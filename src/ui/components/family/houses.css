@@ -19,7 +19,7 @@
 .house-heads,
 .house-row {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 74px 112px 52px 116px;
+  grid-template-columns: minmax(0, 1fr) 124px 74px 50px 114px;
   gap: 10px;
   align-items: center;
   padding: 0 12px 0 10px;
@@ -43,6 +43,7 @@
   color: inherit;
   font: inherit;
   text-align: left;
+  white-space: nowrap;
   cursor: pointer;
 }
 
@@ -53,6 +54,8 @@
 .house-sort[aria-pressed='true']::after { content: ' \25BE'; }
 
 .house-row {
+  /* What is said without being seen stays within it: or it would push the page beyond the window. */
+  position: relative;
   width: 100%;
   min-height: 48px;
   background: none;
@@ -82,6 +85,23 @@
 .house .alliance, .house-tie.alliance { color: var(--good); }
 .house .feud, .house-tie.feud { color: var(--weak); }
 .house-tie.mine { color: var(--brass); }
+
+.house-apart { border-bottom: 3px double var(--line-strong); background: rgb(0 0 0 / 12%); }
+.house-apart > p { padding: 7px 12px 0 10px; font-size: 12px; }
+.house-none { padding: 14px 10px; }
+
+.house-start { margin-top: 14px; }
+.house-start > p { font: 17px/1.45 var(--serif); }
+.house-start dl { display: grid; gap: 7px; margin: 10px 0 0; }
+.house-start dl > div { display: grid; grid-template-columns: 128px minmax(0, 1fr); gap: 12px; line-height: 1.4; }
+.house-start dt { color: var(--brass); font-size: 13px; }
+.house-start dd { margin: 0; }
+.house-rise { display: grid; gap: 6px; }
+.house-rise li { display: grid; grid-template-columns: 52px minmax(0, 1fr); gap: 10px; }
+.house-rise strong { font-size: 13px; font-weight: 500; }
+.house-rise .is-there strong { color: var(--good); }
+.house-rise .is-missing strong { color: var(--weak); }
+.house-doors { display: flex; flex-wrap: wrap; gap: 4px 18px; margin: 6px 0; }
 
 .house-page { min-height: 0; overflow-y: auto; background: var(--panel); }
 .house { padding: 16px 18px 18px; }
@@ -129,7 +149,7 @@
 
 @media (min-width: 1700px) {
   .house-row .stars svg { width: 90px; height: 18px; }
-  .house-heads, .house-row { grid-template-columns: minmax(0, 1fr) 120px 170px 80px 150px; }
+  .house-heads, .house-row { grid-template-columns: minmax(0, 1fr) 170px 120px 80px 150px; }
   .house { padding: 24px 28px; }
   .house h2 { font-size: 30px; }
   .house-why { font-size: 19px; }

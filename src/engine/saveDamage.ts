@@ -688,8 +688,9 @@ const MOST_TIE_YEARS = 100;
 /** The great families, and what there is between them. That those they name are there is for `checkHouses`. */
 function housesDamage(w: World, problems: string[]): void {
   for (const [key, house] of Object.entries<unknown>(w.houses)) {
-    const { headId, since, prestige, fadingSince }: Partial<Record<keyof House, unknown>> = isRecord(house) ? house : {};
-    if (!Number.isSafeInteger(headId) || !isPastDay(since, w.day) || !isPart(prestige) || (fadingSince !== undefined && !isPastDay(fadingSince, w.day))) problems.push(`houses.${key}: not a great family`);
+    const { headId, since, prestige, fadingSince, great }: Partial<Record<keyof House, unknown>> = isRecord(house) ? house : {};
+    if (!Number.isSafeInteger(headId) || !isPastDay(since, w.day) || !isPart(prestige) || (fadingSince !== undefined && !isPastDay(fadingSince, w.day))
+      || (great !== undefined && !(isRecord(great) && isPastDay(great.since, w.day) && (great.until === undefined || (isPastDay(great.until, w.day) && (great.until as number) >= (great.since as number)))))) problems.push(`houses.${key}: not a great family`);
   }
   w.houseTies.forEach((tie: unknown, i) => {
     const { a, b, kind, since, until, why, personIds, market, worn }: Partial<Record<keyof HouseTie, unknown>> = isRecord(tie) ? tie : {};

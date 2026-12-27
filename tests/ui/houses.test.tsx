@@ -10,7 +10,7 @@ import { useStore } from '../../src/ui/store';
 import type { Params, Screen } from '../../src/ui/store';
 import { FakeWorker, HEADER, RULES, character, giveSize, news, personView, settle } from './helpers';
 import { FAMILY, TREE } from './samples/family';
-import { HOUSE, HOUSE_AT_FEUD, HOUSE_FREE, HOUSE_MINE, HOUSES, HOUSES_ALONE, HOUSES_MANY } from './samples/houses';
+import { HOUSE, HOUSE_AT_FEUD, HOUSE_FAR, HOUSE_FREE, HOUSE_MINE, HOUSES, HOUSES_ALONE, HOUSES_GREAT, HOUSES_MANY } from './samples/houses';
 
 const initial = useStore.getState();
 const ANNA = { firstName: 'Anna', lastName: 'Bruni', sex: 'f', age: 30, start: 'medium' } as const;
@@ -53,16 +53,21 @@ async function open() {
   await click(button('Grandi famiglie'));
   return w;
 }
+/** The page with that of the ally looked at. */
+async function see(name = /Serpieri/) {
+  const w = await open();
+  await click(row(name));
+  return w;
+}
 
 describe('the great families', () => {
   test('are there at once, with who leads each, what they are worth, and how they stand with that of the player', async () => {
-    await open();
+    await see();
     expect(screen.getAllByRole('tab')).toHaveLength(3);
     expect(row(/Serpieri/).textContent).toMatch(/Dino.*66 anni.*mld.*6.*Alleati dal 2055/);
     expect(row(/Morandi/).textContent).toMatch(/Ivo.*In lite dal 2058/);
     expect(row(/Bruni/).textContent).toContain('La tua');
-    // It opens on the first that is not theirs, and says why it counts.
-    expect(row(/Serpieri/).getAttribute('aria-selected')).toBe('true');
+    // And why each counts.
     expect(page()).toMatch(/Contano perché hanno la parte più grande dei voti in 6 aziende, possiedono circa €.950.mln e il loro nome vale 4 stelle su 5/);
     expect(page()).toContain('dal 1998');
     // Also with less than half of the votes, and why.
@@ -70,7 +75,7 @@ describe('the great families', () => {
   });
 
   test('say what there is between them, since when, why, what comes of it, and until when', async () => {
-    await open();
+    await see();
     expect(page()).toContain('Siete alleati dal 12 maggio 2055, dopo un matrimonio.');
     expect(page()).toMatch(/Quando sono in dubbio.*dalla tua parte.*Mai contro un loro interesse chiaro/);
     expect(page()).toContain('12 maggio 2070');
@@ -135,12 +140,39 @@ describe('the great families', () => {
     await click(button('Proponi un’alleanza'));
     await click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Conferma' }));
     expect(commands(w)).toEqual([{ c: 'proposeAlliance', familyId: 200 }]);
-    PAGES[200] = { ...HOUSE_FREE, may: { alliance: 'nothingInCommon', peace: null } };
+  });
+
+  test('where there is no reason for one it is said how one comes to know them, by the name of companies, and what there was before', async () => {
+    [list, PAGES[200]] = [HOUSES_MANY, HOUSE_FAR];
+    await see(/Aldrovandi/);
+    expect(page()).toMatch(/un matrimonio.*10 anni da soci/i);
+    // The way in, with its number, by the name of companies one may buy a part of; and what there was between them.
+    expect(page()).toMatch(/compra almeno il 5% di un’azienda dove hanno una parte anche loro/);
+    expect(page()).toMatch(/Alfa da un socio che venda, circa €.4,3.mln.*Beta in borsa, circa €.61.*mln/);
+    expect(screen.getByRole('link', { name: 'Beta' })).toBeTruthy();
+    expect(page()).toContain('Eravate in lite: avete fatto pace il 2 giugno 2041.');
+    PAGES[200] = { ...HOUSE_FAR, way: { ...HOUSE_FAR.way!, companies: [], partner: { id: 20, name: 'Alfa', sinceIso: '2055-02-01', allyFromIso: '2065-02-01' } } };
     await click(row(/Serpieri/));
     await click(row(/Aldrovandi/));
-    expect(screen.queryByRole('button', { name: 'Proponi un’alleanza' })).toBeNull();
-    expect(page()).toMatch(/un matrimonio.*anni da soci/i);
+    expect(page()).toMatch(/Siete soci in Alfa dal 2055: ti presentano la loro gente.*allearvi dal 2065/);
     PAGES[200] = HOUSE_FREE;
+  });
+
+  test('open with that of the player, apart from the list while it is not a great one: why the others matter, how one begins, and what it still takes', async () => {
+    await open();
+    expect(row(/Bruni/).getAttribute('aria-selected')).toBe('true');
+    expect(row(/Bruni/).closest('.house-apart')!.textContent).toContain('La tua famiglia, che oggi non è fra le grandi');
+    expect(page()).toContain('Non è ancora una grande famiglia.');
+    expect(page()).not.toMatch(/Una grande famiglia dal/);
+    expect(screen.getByTestId('house-start').textContent).toMatch(/può far pendere un voto o un prezzo.*Perché contano.*Che cosa fa un’alleata.*Come si comincia.*almeno il 5% di un’azienda.*10 anni da soci.*Oggi la meno cara è Alfa, dove hanno una parte gli Aldrovandi: da un socio che venda, circa €.37.*\./);
+    expect(screen.getByTestId('house-rise').textContent).toMatch(/Fatto Avere più voti.*almeno il 20%.*Manca Essere fra le 100 persone più ricche, oppure avere 3 stelle di fama: oggi ne hai 2,5/);
+    cleanup();
+    [list, PAGES[901]] = [HOUSES_GREAT, { ...HOUSE_MINE, isGreat: true, sinceIso: '2044-03-01', rise: { ...HOUSE_MINE.rise!, known: true } }];
+    await open();
+    expect(row(/Bruni/).closest('.house-apart')).toBeNull();
+    expect(page()).toContain('Una grande famiglia dal 2044.');
+    expect(screen.queryByTestId('house-rise')).toBeNull();
+    PAGES[901] = HOUSE_MINE;
   });
 
   test('that of the player says what their name is worth, and nothing is asked of oneself', async () => {
@@ -155,14 +187,17 @@ describe('the great families', () => {
     list = HOUSES_MANY;
     await open();
     const press = async (key: string) => { await act(async () => fireEvent.keyDown(document.activeElement!, { key })); await settle(); return document.activeElement!.textContent; };
+    await click(row(/Serpieri/));
     row(/Serpieri/).focus();
     expect(await press('ArrowDown')).toContain('Morandi');
     expect(row(/Morandi/).getAttribute('aria-selected')).toBe('true');
     expect(await press('ArrowUp')).toContain('Serpieri');
     expect(await press('End')).toContain('Vendramin');
+    expect(await press('ArrowDown')).toContain('Bruni');
+    expect(await press('End')).toContain('Vendramin');
+    expect(await press('Home')).toContain('Bruni');
     expect(await press('ArrowDown')).toContain('Serpieri');
-    expect(await press('Home')).toContain('Serpieri');
-    expect(sorts.at(-1)).toBe('prestige');
+    expect(sorts.at(-1)).toBe('worth');
     await click(button(/Aziende/));
     expect(sorts.at(-1)).toBe('companies');
     expect(button(/Aziende/).getAttribute('aria-pressed')).toBe('true');
@@ -171,9 +206,11 @@ describe('the great families', () => {
   });
 
   test('the tree of any of them opens in the place of the list, is walked with the arrows, and leads back', async () => {
-    await open();
+    await see();
     await click(button('Vedi il loro albero'));
     expect(screen.getByTestId('family-tree')).toBeTruthy();
+    // The button is gone: the arrows are for the tree at once.
+    expect(document.activeElement!.getAttribute('data-id')).toBe(String(HOUSE.head.person.id));
     expect(document.querySelector('.tree-card[aria-current="true"]')!.getAttribute('data-id')).toBe(String(HOUSE.head.person.id));
     await click(button(/Torna alle grandi famiglie/));
     expect(row(/Serpieri/).getAttribute('aria-selected')).toBe('true');
@@ -192,10 +229,20 @@ describe('the great families', () => {
   });
 
   test('from the card of somebody of one of them it opens on theirs, and is no news of who is of none', async () => {
-    FakeWorker.answers.person = { ...personView({ id: 410, name: 'Dino Serpieri' }), house: { familyId: 77, name: 'Serpieri', prestige: 4 } };
+    FakeWorker.answers.person = { ...personView({ id: 410, name: 'Dino Serpieri' }), house: { familyId: 77, name: 'Serpieri', prestige: 4, part: 0.05 } };
     await play('person', { personId: 410 });
     await click(screen.getByRole('link', { name: /grande famiglia/i }));
     expect(row(/Serpieri/).getAttribute('aria-selected')).toBe('true');
+  });
+
+  test('what is told of them can be found among the news, but in a game with none', async () => {
+    const w = await play('news');
+    await click(button('Grandi famiglie'));
+    expect(w.posted.flatMap((m) => (m.t === 'query' && m.q === 'news' ? [m.args] : [])).at(-1)!.at(-1)).toEqual(expect.arrayContaining(['feudBegun', 'houseRose', 'houseWedding']));
+    cleanup();
+    list = HOUSES_ALONE;
+    await play('news');
+    expect(screen.queryByRole('button', { name: 'Grandi famiglie' })).toBeNull();
   });
 
   test('stand among the rankings too', async () => {
@@ -213,6 +260,13 @@ describe('the great families', () => {
     expect(screen.getByTestId('work-notice').textContent).toContain('I Bruni e i Morandi sono in lite');
     await click(screen.getByRole('link', { name: 'Vedi chi sono' }));
     expect(screen.getByRole('tab', { name: /Morandi/ }).getAttribute('aria-selected')).toBe('true');
+  });
+
+  test('nobody can introduce the player to one of them: it is said who could, and what else opens their door', async () => {
+    FakeWorker.answers.person = { ...personView({ id: 410, name: 'Zoe Orlandi' }), house: { familyId: 77, name: 'Orlandi', prestige: 4, part: 0.05 }, opinion: { value: 0, reasons: [], tie: null, met: null }, gestures: [{ how: 'introduction', ability: null, via: null, cost: 0, attention: 0, months: 1, likely: 'risky', block: 'noWay' }] };
+    await play('person', { personId: 410 });
+    expect(screen.getByRole('link', { name: 'Gli Orlandi sono una grande famiglia' })).toBeTruthy();
+    expect(screen.getByTestId('person-gestures').textContent).toMatch(/Può farlo chi lavora con questa persona.*compra almeno il 5% di un’azienda dove gli Orlandi hanno una parte anche loro/);
   });
 
   test('a name is said to be worth one star, or so many', () => {

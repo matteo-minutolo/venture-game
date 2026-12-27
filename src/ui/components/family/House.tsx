@@ -6,6 +6,7 @@ import { fmtExactMoney, fmtNames, fmtNumber, fmtPctWithArticle, fmtStars } from 
 import { marketText } from '../../../i18n/houseNews';
 import { housesPage as t } from '../../../i18n/housesPage';
 import { fill, it } from '../../../i18n/it';
+import { fillFamily } from '../../../i18n/surnames';
 import { useStore } from '../../store';
 import { MarkedLink } from '../CompanyMark';
 import { ProposalButton } from '../ConfirmDialog';
@@ -13,6 +14,7 @@ import { longDate, moneyText, nameOf, yearOf } from '../estate/words';
 import { FamilyMark } from '../person/FamilyMark';
 import { PersonFace } from '../person/Portrait';
 import { PersonLink } from '../PersonLink';
+import { ageText } from './words';
 
 /** A name worth so many stars is a reason of its own. */
 const A_NAME = 3;
@@ -33,14 +35,33 @@ function whyText({ companies, worth: { low, high }, prestige, isMine }: HouseRow
   return reasons.length === 0 ? fill(t.whyNone, { stars: fmtStars(prestige) }) : fill(words.them, { reasons: fmtNames(reasons) });
 }
 
+/** How one comes to know them without a wedding: a part of a company in which they have one, by name where anybody can buy it; or, for who has it already, what comes of it. */
+function Way({ way: { part, companies, partner } }: { way: NonNullable<HouseView['way']> }) {
+  const w = t.way, least = { part: fmtPctWithArticle(part) };
+  if (partner !== null) return <p>{w.partner[0]} <MarkedLink id={partner.id} name={partner.name} /> {fill(w.partner[1], { year: yearOf(partner.sinceIso), ally: yearOf(partner.allyFromIso) })}</p>;
+  if (companies.length === 0) return <p>{fill(w.closed, least)}</p>;
+  return (
+    <>
+      <p>{fill(w.buy, least)}</p>
+      <ul className="house-doors">{companies.map(({ id, name, cost, isListed }) => <li key={id}><MarkedLink id={id} name={name} /> <span className="quiet num">{fill(isListed ? w.listed : w.private, { cost: moneyText(cost) })}</span></li>)}</ul>
+    </>
+  );
+}
+
 /** How the two stand, since when and why, what comes of it, how long it lasts, and what may be asked. */
-function Between({ house: { familyId, name, tie, may } }: { house: HouseView }) {
+function Between({ house: { familyId, name, tie, may, way, past } }: { house: HouseView }) {
   const cash = useStore((s) => s.header?.cash ?? 0), tellDone = useStore((s) => s.tellDone), said = (text: string) => tellDone({ kind: 'done', text }), words = { name };
   const { alliance, peace } = may, isShort = peace !== null && peace.cost > cash, price = peace === null ? '' : fmtExactMoney(peace.cost);
   return (
     <section className={`house-between${tie === null ? '' : ` ${tie.kind}`}`}>
       <h3>{t.between}</h3>
-      {tie === null ? <p><strong>{t.none}</strong> <span className="quiet">{alliance === null ? t.ally.can : alliance === 'nothingInCommon' ? t.how : it.errors[alliance]}</span></p> : (
+      {tie === null ? (
+        <>
+          <p><strong>{t.none}</strong>{past !== undefined && ` ${fill(t.past[past.kind][past.how], { date: longDate(past.dateIso) })}`}</p>
+          {way !== undefined && alliance !== null && <Way way={way} />}
+          <p className="quiet">{alliance === null ? t.ally.can : alliance === 'nothingInCommon' ? fill(t.how, { years: fmtNumber(way?.years ?? 0) }) : it.errors[alliance]}</p>
+        </>
+      ) : (
         <>
           <p><strong>{fill(t.are[tie.kind], { date: longDate(tie.sinceIso), why: reasonOf(tie) })}</strong></p>
           {tie.kind === 'alliance' && tie.market !== undefined && <p>{fill(t.worn, { why: marketText(tie.market) })}</p>}
@@ -48,12 +69,12 @@ function Between({ house: { familyId, name, tie, may } }: { house: HouseView }) 
           <p className="quiet">{fill(t.until[tie.kind], { date: longDate(tie.untilIso) })}</p>
         </>
       )}
-      {tie === null && alliance === null && <ProposalButton label={t.ally.act} onDone={said} proposal={{ title: fill(t.ally.title, words), text: fill(t.ally.text, words), facts: [], command: { c: 'proposeAlliance', familyId }, quiet: true, done: fill(t.ally.done, words) }} />}
+      {tie === null && alliance === null && <ProposalButton label={t.ally.act} onDone={said} proposal={{ title: fillFamily(t.ally.title, words), text: fillFamily(t.ally.text, words), facts: [], command: { c: 'proposeAlliance', familyId }, quiet: true, done: fillFamily(t.ally.done, words) }} />}
       {peace !== null && (
         <div className="house-peace">
           <ProposalButton
             label={fill(t.peace.act, { cost: moneyText(peace.cost) })} disabled={peace.block !== null || isShort} onDone={said}
-            proposal={{ title: fill(t.peace.title, words), text: fill(t.peace.text, { cost: price }), facts: [{ label: it.action.cashAfter, value: fmtExactMoney(cash - peace.cost) }], command: { c: 'offerPeace', familyId, cost: peace.cost }, quiet: true, done: fill(t.peace.done, words) }}
+            proposal={{ title: fillFamily(t.peace.title, words), text: fill(t.peace.text, { cost: price }), facts: [{ label: it.action.cashAfter, value: fmtExactMoney(cash - peace.cost) }], command: { c: 'offerPeace', familyId, cost: peace.cost }, quiet: true, done: fillFamily(t.peace.done, words) }}
           />
           <p className="quiet">{peace.block !== null ? it.errors[peace.block] : isShort ? t.peace.short : fill(t.peace.note, { cost: price })}</p>
         </div>
@@ -71,7 +92,7 @@ function People({ house: { people, head } }: { house: HouseView }) {
         {shown.map(({ person, age, relation, isHead }) => (
           <li key={person.id}>
             <PersonFace id={person.id} name={nameOf(person)} size="card" />
-            <span><PersonLink id={person.id} name={nameOf(person)} /><small className="quiet">{isHead || relation === 'self' ? t.theHead : fill(t.ofHead, { relation: relationWord(relation, person.sex), name: head.person.firstName })}, {age === 1 ? t.one : fill(t.years, { n: fmtNumber(age) })}</small></span>
+            <span><PersonLink id={person.id} name={nameOf(person)} /><small className="quiet">{isHead || relation === 'self' ? t.theHead : fill(t.ofHead, { relation: relationWord(relation, person.sex), name: head.person.firstName })}, {ageText(age)}</small></span>
           </li>
         ))}
         {people.length > shown.length && <li className="quiet">{fill(t.more, { n: fmtNumber(people.length - shown.length) })}</li>}
@@ -97,37 +118,75 @@ function Companies({ house: { led, isMine, countsFrom } }: { house: HouseView })
   );
 }
 
-function Others({ ties, onSee }: { ties: readonly HouseTieView[]; onSee(familyId: Id): void }) {
+function Others({ ties, isMine, onSee }: { ties: readonly HouseTieView[]; isMine: boolean; onSee(familyId: Id): void }) {
   return ties.length === 0 ? null : (
     <section>
-      <h3>{t.others}</h3>
+      <h3>{isMine ? t.othersMine : t.others}</h3>
       <ul className="house-ties">
         {ties.map((tie) => (
-          <li key={tie.familyId}><button type="button" className="plain" onClick={() => onSee(tie.familyId)}>{fill(t.of, { name: tie.name })}</button> <span className={tie.kind}>{fill(tie.kind === 'alliance' ? t.ally1 : t.feud1, { year: yearOf(tie.sinceIso), why: reasonOf(tie) })}</span></li>
+          <li key={tie.familyId}><button type="button" className="plain" onClick={() => onSee(tie.familyId)}>{fillFamily(t.of, { name: tie.name })}</button> <span className={tie.kind}>{fill(tie.kind === 'alliance' ? t.ally1 : t.feud1, { year: yearOf(tie.sinceIso), why: reasonOf(tie) })}</span></li>
         ))}
       </ul>
     </section>
   );
 }
 
-export function House({ house, onTree, onSee }: { house: HouseView; onTree(house: HouseRow): void; onSee(familyId: Id): void }) {
-  const { familyId, name, isMine, head, sinceIso, prestige, isFading, ties, speaker } = house;
+/** Why these families matter, what an ally does and how one begins: on the page with which all of it opens. */
+function Start({ part, years, nearest }: NonNullable<HouseView['begin']>) {
+  const words = { part: fmtPctWithArticle(part), years: fmtNumber(years) };
+  return (
+    <section className="house-start" data-testid="house-start">
+      <p>{t.lead}</p>
+      <dl>{t.start.lines.map(([head, line], i) => (
+        <div key={head}>
+          <dt>{head}</dt>
+          <dd>
+            {fill(line, words)}
+            {i === t.start.lines.length - 1 && nearest !== undefined && (
+              <> {t.start.nearest[0]} <MarkedLink id={nearest.company.id} name={nearest.company.name} />, {fillFamily(t.start.nearest[1], { name: nearest.name })} {fill(nearest.isListed ? t.way.listed : t.way.private, { cost: moneyText(nearest.cost) })}.</>
+            )}
+          </dd>
+        </div>
+      ))}</dl>
+    </section>
+  );
+}
+
+/** What makes a family great, and what of it that of the player has. */
+function Rise({ rise: { votes, richest, stars, counts, known, fame } }: { rise: NonNullable<HouseView['rise']> }) {
+  const words = { part: fmtPctWithArticle(votes), n: fmtNumber(richest), stars: fmtStars(stars), fame: fmtStars(fame) };
+  return (
+    <section className="house-between" data-testid="house-rise">
+      <h3>{t.rise.title}</h3>
+      <ul className="house-rise">
+        {([[counts, t.rise.counts], [known, fame === 1 ? t.rise.knownOne : t.rise.known]] as const).map(([isDone, line]) => (
+          <li key={line} className={isDone ? 'is-there' : 'is-missing'}><strong>{isDone ? t.rise.done : t.rise.todo}</strong> <span>{fill(line, words)}</span></li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+export function House({ house, start, onTree, onSee }: { house: HouseView; start: NonNullable<HouseView['begin']> | null; onTree(house: HouseRow): void; onSee(familyId: Id): void }) {
+  const { familyId, name, isMine, head, sinceIso, prestige, isFading, ties, speaker, rise, isGreat } = house;
   return (
     <article className="house" data-testid="house">
       <header>
         <FamilyMark id={familyId} name={name} size={34} />
         <div>
-          <h2>{fill(isMine ? t.ofMine : t.of, { name })}</h2>
-          <p className="quiet">{fill(t.since, { year: yearOf(sinceIso) })}<br />{isMine ? t.guideMine : fill(t.guide, { name: nameOf(head.person), age: fmtNumber(head.age) })}{!isMine && speaker !== undefined && ` ${speaker === null ? it.errors.nobodyAnswers : fill(t.speaker, { name: nameOf(speaker) })}`}</p>
+          <h2>{fillFamily(isMine ? t.ofMine : t.of, { name })}</h2>
+          <p className="quiet">{isGreat ? fill(t.since, { year: yearOf(sinceIso) }) : rise?.lost === true ? t.rise.lost : t.rise.notYet}<br />{isMine ? t.guideMine : fill(t.guide, { name: nameOf(head.person), age: ageText(head.age) })}{!isMine && speaker !== undefined && ` ${speaker === null ? it.errors.nobodyAnswers : fill(t.speaker, { name: nameOf(speaker) })}`}</p>
         </div>
         <button type="button" className="control" aria-label={isMine ? t.treeMine : t.tree} onClick={() => onTree(house)}>{t.treeShort}</button>
       </header>
+      {start !== null && <Start {...start} />}
       <p className="house-why">{whyText(house)}</p>
       {isFading && <p className="weak">{t.fading}</p>}
+      {rise !== undefined && !isGreat && <Rise rise={rise} />}
       {isMine ? <section className="house-between"><h3>{t.name}</h3><p>{prestige === 1 ? t.nameWorthOne : fill(t.nameWorth, { stars: fmtStars(prestige) })}</p></section> : <Between house={house} />}
       <div className="house-two">
         <People house={house} />
-        <div><Companies house={house} /><Others ties={ties.filter((tie) => !tie.isMine)} onSee={onSee} /></div>
+        <div><Companies house={house} /><Others ties={ties.filter((tie) => !tie.isMine)} isMine={isMine} onSee={onSee} /></div>
       </div>
     </article>
   );

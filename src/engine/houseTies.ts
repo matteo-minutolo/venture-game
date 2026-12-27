@@ -352,6 +352,48 @@ export function tieTerms(w: World, playerId: Id, familyId: Id): TieTerms {
   return { alliance: oldestIfFull(w, mine, familyId, 'alliance') !== null ? 'alliesFull' : speakerId === null ? 'nobodyAnswers' : thinks < 0 ? 'houseUnsure' : null, peace: null };
 }
 
+/** What marrying somebody of a great family does between it and that of who is played, and what parting from them does, by today's terms (`joinByWedding`, `setApart`). Null for who is of none. */
+export interface WeddingTie {
+  familyId: Id;
+  /** What there is between the two today. */
+  tie: HouseTie['kind'] | null;
+  /** The family of who is played has as many alliances as it may: a wedding ends a feud, and makes nothing. */
+  isFull: boolean;
+  allianceYears: number;
+  feudYears: number;
+  /** For how many months nobody would hear of peace, and what it would cost today. */
+  restMonths: number;
+  peace: Cents;
+}
+export function weddingTieOf(w: World, personId: Id): WeddingTie | null {
+  const mine = playedHouse(w), theirs = bornIn(w, personId);
+  if (mine === null || theirs === null || mine === theirs) return null;
+  const { allianceYears, feudYears, restMonths } = w.pack.params.houses.ties, tie = tieBetween(w, mine, theirs)?.kind ?? null;
+  return { familyId: theirs, tie, isFull: tie !== 'alliance' && oldestIfFull(w, mine, theirs, 'alliance') !== null, allianceYears, feudYears, restMonths, peace: costOfPeace(w, theirs) };
+}
+
+/** Those of the family of who is played: asked once for many families. */
+export const partnersOfPlayed = (w: World): ReturnType<typeof housePartnersOf> => { const mine = playedHouse(w); return mine === null ? [] : housePartnersOf(w, mine); };
+
+/**
+ * How one comes to know them without a wedding: a part of a company in which they have one (`housePartnersOf`). `companies`: those in which they have one that counts and who is played has not, first where
+ * it costs least by what everybody can tell: on the exchange, or from a holder who sells; `partner`: the company in which the two have been for longest, and from when it is a reason for an alliance.
+ */
+export function wayInto(w: World, familyId: Id, partners = partnersOfPlayed(w)): { companies: { companyId: Id; cost: Cents; isListed: boolean }[]; partner: { companyId: Id; since: Day; allyFrom: Day } | null } {
+  const { partnersPart, partnersYears } = w.pack.params.houses.ties, members = membersOf(w, familyId);
+  const known = partners.find(({ withId }) => withId === familyId);
+  const companies = [...new Set(members.flatMap((id) => companiesDecidedBy(w, id)))].flatMap((companyId) => {
+    const c = companyOf(w, companyId);
+    if (isHolding(c)) return [];
+    const by = blocOf(w, c), least = partnersPart * c.sharesOutstanding;
+    return members.reduce((sum, id) => sum + (by[id] ?? 0), 0) < least ? [] : [{ companyId, isListed: c.listed, cost: Math.round(c.listed && c.price !== null ? least * c.price : partnersPart * middle(estimate(w, WORLD, c, 'valuation'))) }];
+  });
+  return {
+    companies: known === undefined ? companies.sort((a, b) => a.cost - b.cost || a.companyId - b.companyId) : [],
+    partner: known === undefined ? null : { companyId: known.companyId, since: known.since, allyFrom: addMonths(known.since, 12 * partnersYears) },
+  };
+}
+
 export function carryOutTie(w: World, playerId: Id, cmd: HouseCommand): CommandResult {
   const mine = houseOf(w, playerId), { familyId } = cmd, { alliance, peace } = tieTerms(w, playerId, familyId);
   if (mine === null || alliance === 'notAHouse') return refuse('notAHouse');

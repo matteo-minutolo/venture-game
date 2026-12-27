@@ -372,9 +372,9 @@ describe('the pages', () => {
     // Only the two that are laid, and that of who is played.
     for (const id of Object.keys(w.houses).map(Number)) if (![mine, ally, foe].includes(id)) houses.endHouse(w, id, 'faded');
     const { total, mine: own, rows, areThereOthers } = housesView(w, me, 'companies');
-    expect([total, areThereOthers, own!.familyId, rows.map(({ familyId }) => familyId).sort()]).toEqual([3, true, mine, [mine, ally, foe].sort()]);
+    expect([total, areThereOthers, own!.familyId, rows.map(({ familyId }) => familyId).sort()]).toEqual([2, true, mine, [ally, foe].sort()]);
     expect(rows.find(({ familyId }) => familyId === foe)!.tie).toMatchObject({ kind: 'feud', why: 'takeover', isMine: true });
-    expect([housesView(w, me, 'name', 1, 1).rows.length, housesView(w, me, 'x' as 'name', -5, 9e9).rows.length]).toEqual([1, 3]);
+    expect([housesView(w, me, 'name', 1, 1).rows.length, housesView(w, me, 'x' as 'name', -5, 9e9).rows.length]).toEqual([1, 2]);
     const page = houseView(w, me, ally)!;
     expect(page.led.map(({ id }) => id)).toContain(companyIds[0]);
     expect(page.people.map(({ person, relation, isMinor }) => [person.id, relation, isMinor])).toEqual(expect.arrayContaining([[head, 'self', false], [grown, 'child', false], [small, 'child', true]]));

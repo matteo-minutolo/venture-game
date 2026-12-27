@@ -26,7 +26,8 @@ export function bumpPrestige(w: World, familyId: Id, delta: number): void {
   const before = prestigeStars(w, familyId);
   house.prestige = Math.max(0, Math.min(1, house.prestige + delta));
   const after = prestigeStars(w, familyId);
-  if (familyId === w.dynasty?.familyId && Math.floor(after) !== Math.floor(before)) tellHouse(w, 'prestigeChanged', familyId, { stars: after, way: after > before ? 'up' : 'down' });
+  // In a game begun before the great families no page shows it.
+  if (w.pack.params.houses.reach === 'world' && familyId === w.dynasty?.familyId && Math.floor(after) !== Math.floor(before)) tellHouse(w, 'prestigeChanged', familyId, { stars: after, way: after > before ? 'up' : 'down' });
 }
 
 // ---- What makes it, and what it is lost by

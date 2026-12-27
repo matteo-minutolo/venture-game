@@ -130,8 +130,8 @@ const NEWS_KEYS: Record<NewsKind, { open: string[]; money: string[] }> = {
   descendantsCame: { open: ['n', 'names'], money: [] },
   dynastyEnded: { open: [], money: [] },
   // Of the great families: what each has is in `HouseTold` (greatHouses.ts), and all of it is public.
-  houseRose: { open: [...OF_HOUSES, 'why'], money: [] },
-  houseFell: { open: [...OF_HOUSES, 'why'], money: [] },
+  houseRose: { open: [...OF_HOUSES, 'why', 'ours', 'first'], money: [] },
+  houseFell: { open: [...OF_HOUSES, 'why', 'ours'], money: [] },
   houseWedding: { open: [...OF_HOUSES, 'otherId', 'other'], money: [] },
   houseHead: { open: [...OF_HOUSES, 'how'], money: [] },
   houseDivided: { open: [...OF_HOUSES, 'n'], money: [] },

@@ -122,6 +122,15 @@ export function keepNothing(w: World, companyId: Id): void {
   if (founded.lead !== undefined) delete founded.lead.sharesDue;
 }
 
+/** Nobody comes after its founder: nothing more is promised of it. */
+export function letGoOf(w: World, companyId: Id): void {
+  const founded = foundedOf(w, companyId);
+  if (founded === null) return;
+  delete founded.pool;
+  delete founded.lean;
+  if (founded.lead !== undefined) delete founded.lead.sharesDue;
+}
+
 /**
  * Until when at the latest the player may not sell the shares of a company they founded: the first day on which they may,
  * sooner if the company leaves the stages of `founder.lock`. Null if they may already. `lockedShares` (playerBooks.ts)

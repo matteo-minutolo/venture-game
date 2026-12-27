@@ -1,6 +1,7 @@
 /** The story of who has been played: worked out each time from what is kept for other reasons (heads, the dead, wealth of each year, what marks a life), and nothing new is kept for it. */
-import { rolesOf } from './roles';
+import { letGoOf } from './founded';
 import { tellEstate } from './legacy';
+import { rolesOf } from './roles';
 import type { Cents, Head, Id, PlayerState, World } from './types';
 
 export interface Chapter {
@@ -58,5 +59,9 @@ export function endDynasty(w: World): void {
   w.player!.gameOver = true;
   dynasty.ended = last.to = w.day;
   delete dynasty.grace;
+  // Their shares have gone, and nobody takes up their books, what they had promised, or their career, of which their record tells (`Past`).
+  Object.assign(w.player!, { costBasis: {}, costDay: {}, received: {}, insiderSince: {} });
+  for (const { id } of Object.values(w.player!.founded ?? {})) letGoOf(w, id);
+  delete w.careers[last.personId];
   tellEstate(w, 'dynastyEnded', { personId: last.personId }, {});
 }

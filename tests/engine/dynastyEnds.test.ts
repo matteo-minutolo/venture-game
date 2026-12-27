@@ -16,7 +16,7 @@ import { appointCeo } from '../../src/engine/team';
 import { advanceDay, advanceDays } from '../../src/engine/tick';
 import type { Command, Id, World } from '../../src/engine/types';
 import { headerView, storyView } from '../../src/engine/views';
-import { mkCompany, mkPerson, smallWorld, withPlayer } from './helpers';
+import { addFounded, mkCompany, mkPerson, smallWorld, withPlayer } from './helpers';
 
 beforeEach(() => void (PLAYED.mayDie = true));
 afterEach(() => void (PLAYED.mayDie = false));
@@ -94,6 +94,10 @@ describe('the last of the line', () => {
   it('closes the book: the game is over, the world goes on, and their pages can still be read, saved and opened', () => {
     const w = old(943), me = w.playerId!;
     advanceDays(w, 40);
+    // Shares with what they had cost, and one that they founded and of which they had promised some.
+    const c = addFounded(w);
+    w.player!.founded![c.id]!.pool = 100;
+    expect(checkInvariants(w)).toEqual([]);
     dieTomorrow(w);
     expect([w.passing, w.dynasty!.ended, w.player!.gameOver, w.dynasty!.heads.at(-1)!.to, w.playerId]).toEqual([null, w.day, true, w.day, me]);
     expect(told(w, 'dynastyEnded')).toMatchObject([{ personId: me }]);

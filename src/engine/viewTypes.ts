@@ -1757,11 +1757,24 @@ export interface HeirView {
   takes: 'well' | 'less' | 'badly';
 }
 /** Who decides in a company, or a holding, of which the player has shares: now, and once these are divided; `isMine`: by the shares of the heir who is offered first. Null for nobody: a holding would be blocked. */
-export interface RuleAfter { company: CompanyRef; isHolding: boolean; now: HolderRef | null; after: HolderRef | null; isMine: boolean }
+export interface RuleAfter {
+  company: CompanyRef;
+  isHolding: boolean;
+  /** What the player's shares are worth for the tax, and what part of the company they are, 0..1. */
+  value: Cents;
+  part: number;
+  /** How many companies there are under a holding, at every level: they are not divided, for it is the holding that is. 0 for one that works. */
+  inside: number;
+  now: HolderRef | null;
+  after: HolderRef | null;
+  isMine: boolean;
+}
 
 /** What the player leaves, if it were today: with the will there is, or with the one that is being written (query `estate` [will], null for none, nothing for that of today). */
 export interface EstateView {
   total: Cents;
+  /** What of it is cash. */
+  cash: Cents;
   /** Of the whole; in how many years, if not at once; and what goes untaxed. */
   tax: Cents;
   taxYears: number;
@@ -1776,9 +1789,12 @@ export interface EstateView {
   /** Why the will as asked could not be written; null if it could. */
   block: EstateBlock | null;
   retirement: { block: EstateBlock | null; fromAge: number; keeps: Cents };
-  gifts: { left: number; made: { to: LifePerson | null; iso: string; company: CompanyRef | null; value: Cents; tax: Cents }[] };
+  /** `countYears`: for how long they count again in the tax; `answerYears`: for how long who has had them answers for the debts of the player. */
+  gifts: { left: number; countYears: number; answerYears: number; made: { to: LifePerson | null; iso: string; company: CompanyRef | null; value: Cents; tax: Cents }[] };
   due: { left: Cents; parts: number; nextIso: string } | null;
   pacts: PactView[];
+  /** For how long one is made. */
+  pactYears: number;
   /** Whether descendants may be found, how many and of what ages: of an old game, until they have been. */
   arrivals: { most: number; ages: [number, number] } | null;
 }
@@ -1806,17 +1822,27 @@ export interface PassingView {
   age: number;
   /** How long they were played, in whole years. */
   years: number;
-  parts: { person: LifePerson; cash: Cents; shares: (CompanyRef & { shares: number })[]; value: Cents; tax: Cents }[];
+  /** What there is to remember of them, as their card tells it, the oldest first. */
+  life: LifeLine[];
+  /** The posts they had until today: nobody inherits one. */
+  posts: { companyId: Id; companyName: string; kind: RoleKind; area: ExecArea | null }[];
+  /** `decides`: the companies and holdings where they would decide by themself from today. `due`: what they have still to pay of the tax, once a year. */
+  parts: { person: LifePerson; cash: Cents; shares: (CompanyRef & { shares: number })[]; value: Cents; tax: Cents; decides: CompanyRef[]; due: { left: Cents; parts: number; nextIso: string } | null }[];
   choices: { person: LifePerson; relation: Relation; age: number; isMinor: boolean }[];
 }
 
 export interface StoryView {
+  familyId: Id;
   family: string;
   /** The day there was nobody left; null while it goes on. */
   endedIso: string | null;
   /** The first of them first; null of what nobody wrote down. */
   chapters: {
     person: LifePerson;
+    /** What they were to who was played before them; null for the first. */
+    relation: Relation | null;
+    bornIso: string;
+    diedIso: string | null;
     why: Head['why'];
     fromIso: string;
     toIso: string | null;
@@ -1825,5 +1851,9 @@ export interface StoryView {
     founded: CompanyRef[];
     led: CompanyRef[];
     lost: CompanyRef[];
+    /** What there is to remember, as their card tells it, the oldest first; and what they were like. */
+    life: LifeLine[];
+    traits: TraitId[];
+    children: LifePerson[];
   }[];
 }

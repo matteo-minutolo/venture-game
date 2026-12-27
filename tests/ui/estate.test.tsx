@@ -1,0 +1,246 @@
+// @vitest-environment jsdom
+/** The pages of what one leaves, on their samples: the will by keyboard alone, what is given, the day somebody dies, the book of the family. */
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, test } from 'vitest';
+import type { Command, ErrorCode, Id } from '../../src/engine/types';
+import type { EstateView, PassingView, PortfolioRow, StoryView } from '../../src/engine/viewTypes';
+import { Estate } from '../../src/ui/components/estate/Estate';
+import { Passage } from '../../src/ui/components/estate/Passage';
+import { Story } from '../../src/ui/components/estate/Story';
+import { storyFile } from '../../src/ui/components/estate/storyFile';
+import { equally, shareOut, toggled, withPart, willOf, draftOf } from '../../src/ui/components/estate/willDraft';
+import { useStore } from '../../src/ui/store';
+import type { SimClient } from '../../src/worker/client';
+import { HEADER, settle } from './helpers';
+import { ALFA, ANNA, GROUP, divided, ESTATE, ESTATE_LARGE, ESTATE_NO_WILL, ESTATE_REFUSED, GIFT, GIFT_REFUSED, PACT_OFFERS, PASSING, PASSING_ALONE, STORY, STORY_ENDED, STORY_LONG } from './samples/estate';
+import { BRUNO, LEO, NINA } from './samples/family';
+
+const initial = useStore.getState();
+let given: Command[] = [], view: EstateView = ESTATE_LARGE, gift = GIFT, refusal: ErrorCode | null = null;
+const rowOf = ({ company, part }: EstateView['rules'][number]) => ({ companyId: company.id, name: company.name, stake: part, shares: Math.round(part * 10_000) }) as PortfolioRow;
+const answers: Record<string, (...args: never[]) => unknown> = {
+  estate: (...args: [Parameters<typeof divided>[1]?]) => (args.length === 0 ? view : { ...divided(view, args[0]!, view.relatives.slice(0, 3).map(({ person }) => person.id)), block: view.block }),
+  gift: () => gift, pact: () => PACT_OFFERS, portfolio: () => view.rules.map(rowOf), faces: () => [],
+};
+const client = {
+  query: async (name: string, ...args: never[]) => answers[name]?.(...args) ?? null,
+  command: async (command: Command) => { given.push(command); return refusal === null ? { ok: true } : { ok: false, error: refusal }; },
+  onTick: () => () => {}, setSpeed() {},
+} as unknown as SimClient;
+
+beforeEach(() => {
+  [given, view, gift, refusal] = [[], ESTATE_LARGE, GIFT, null];
+  useStore.setState({ client, header: { ...HEADER, day: 100, cash: 1_000_000_00 }, hasPlayer: true });
+});
+afterEach(() => { cleanup(); useStore.setState(initial, true); });
+
+const press = async (...keys: string[]) => {
+  for (const key of keys) { await act(async () => { fireEvent.keyDown(document.activeElement!, { key }); }); await settle(); }
+};
+/** What a browser does with Space on a button. */
+const space = async () => { await act(async () => (document.activeElement as HTMLElement).click()); await settle(); };
+const click = async (el: HTMLElement) => { await act(async () => fireEvent.click(el)); await settle(); };
+/** By its words, where looking for it by its role among hundreds of boxes would take seconds. */
+const sign = () => screen.getByText<HTMLButtonElement>('Firma il testamento');
+const button = (name: string | RegExp) => screen.getByRole('button', { name });
+const open = async (tab?: string) => { render(<Estate meId={ANNA.id} />); await settle(); await settle(); if (tab !== undefined) await click(screen.getByText(tab)); };
+const cell = (at: string) => document.querySelector<HTMLElement>(`[data-cell="${at}"]`)!;
+const lastWill = () => given.flatMap((one) => (one.c === 'writeWill' ? [one.will] : [])).at(-1)!;
+
+describe('the parts of a will', () => {
+  const [a, b, c] = [1, 2, 3] as Id[] as [Id, Id, Id];
+  test('always come to the whole, and whoever is chosen has as much as the others', () => {
+    expect([...equally([a, b, c]).values()]).toEqual([334, 333, 333]);
+    expect([...shareOut(1000, [[a, 1], [b, 2]]).values()].reduce((x, y) => x + y)).toBe(1000);
+    expect([...toggled(equally([a, b, c]), b)]).toEqual([[a, 500], [c, 500]]);
+    expect([...toggled(new Map([[a, 1000]]), a)]).toEqual([[a, 1000]]);
+  });
+  test('leave to the others what is not of one, in the same proportion', () => {
+    expect([...withPart(new Map([[a, 200], [b, 200], [c, 600]]), c, 400, null)]).toEqual([[c, 400], [a, 300], [b, 300]]);
+    expect([...withPart(new Map([[a, 1000]]), a, 600, b)]).toEqual([[a, 600], [b, 400]]);
+    for (let part = 0; part <= 1000; part += 37) expect([...withPart(equally([a, b, c]), a, part, null).values()].reduce((x, y) => x + y)).toBe(1000);
+  });
+  test('are written as they were read', () => {
+    const { heirId, shares, cash, rest } = ESTATE.will!;
+    expect(willOf(draftOf(ESTATE.will))).toEqual({ heirId, shares, cash, rest });
+    expect(willOf(draftOf(null))).toBeNull();
+  });
+});
+
+describe('the will', () => {
+  test('the will is written by keyboard alone', async () => {
+    await open();
+    expect(document.querySelectorAll('thead th')).toHaveLength(8);
+    expect(document.querySelectorAll('tbody tr')).toHaveLength(22);
+    // One stop for the keyboard in the whole table, and the arrows from there.
+    expect([...document.querySelectorAll('[data-cell]')].filter((el) => (el as HTMLElement).tabIndex === 0)).toHaveLength(1);
+    cell('0-0').focus();
+    await press('ArrowRight', '6');
+    fireEvent.change(document.activeElement!, { target: { value: '60' } });
+    await press('Enter');
+    expect(document.activeElement).toBe(cell('1-1'));
+    expect(cell('0-1').textContent).toBe('60%');
+    expect(cell('0-0').closest('tr')!.textContent).toContain('Leo Bruni');
+    await press('End');
+    await space();
+    expect(cell('1-5').getAttribute('aria-pressed')).toBe('true');
+    await press('PageDown', 'Home', 'ArrowDown');
+    expect(document.activeElement).toBe(cell('21-0'));
+    await space();
+    sign().focus();
+    await space();
+    const will = lastWill();
+    expect(will.shares[GROUP.id]!.find(([id]) => id === LEO.id)).toEqual([LEO.id, 600]);
+    for (const parts of [...Object.values(will.shares), will.rest]) expect(parts.reduce((sum, [, n]) => sum + n, 0)).toBe(1000);
+  }, 20_000);
+
+  test('says what would be blocked, and mends it with one press', async () => {
+    view = ESTATE_NO_WILL;
+    await open();
+    expect(screen.getByTestId('will-alerts').textContent).toContain(`${GROUP.name} resterebbe divisa`);
+    expect(sign().disabled).toBe(true);
+    await click(button(/^Lascia più di metà/));
+    expect(screen.getByTestId('will-alerts').textContent).not.toContain('resterebbe divisa');
+    await click(button('Annulla le modifiche'));
+    expect(screen.getByTestId('will-alerts').textContent).toContain('resterebbe divisa');
+    expect(given).toEqual([]);
+  });
+
+  test('gives everything to one, to all alike, or to whom the rule says', async () => {
+    view = ESTATE_NO_WILL;
+    await open();
+    await act(async () => fireEvent.change(screen.getByLabelText('Tutto a…'), { target: { value: String(NINA.id) } }));
+    await settle();
+    await click(sign());
+    expect(lastWill()).toEqual({ heirId: NINA.id, shares: {}, cash: [], rest: [[NINA.id, 1000]] });
+    await click(button('Parti uguali'));
+    await click(sign());
+    expect(lastWill().rest.length).toBeGreaterThan(1);
+  });
+
+  test('is torn only after having been asked, and a refusal stays beside the name', async () => {
+    view = ESTATE;
+    await open();
+    await click(screen.getByText('Strappa il testamento'));
+    await click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Conferma' }));
+    expect(given).toEqual([{ c: 'writeWill', will: null }]);
+    refusal = 'willParts';
+    await click(cell('0-0'));
+    await click(sign());
+    expect(screen.getAllByRole('status').some((el) => el.classList.contains('loss'))).toBe(true);
+  });
+
+  test('of who may not write one cannot be signed', async () => {
+    view = ESTATE_REFUSED;
+    await open();
+    await click(cell('0-0'));
+    expect(sign().disabled).toBe(true);
+  });
+});
+
+describe('gifts, pacts and retiring', () => {
+  test('a gift says its tax and what does not come back before it is made', async () => {
+    view = ESTATE;
+    await open('Donazioni');
+    expect(screen.getByTestId('gift-form').textContent).toContain('È per sempre');
+    await click(screen.getByRole('radio', { name: new RegExp(NINA.firstName) }));
+    await act(async () => fireEvent.change(screen.getByLabelText('Quanto'), { target: { value: '200000' } }));
+    await settle();
+    await click(button('Dona'));
+    expect(screen.getByRole('dialog').textContent).toContain('Non si torna indietro.');
+    await click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Conferma' }));
+    expect(given).toEqual([{ c: 'give', to: NINA.id, companyId: null, amount: 200_000_00, tax: GIFT.tax }]);
+  });
+  test('one that cannot be made says why', async () => {
+    [view, gift] = [ESTATE, GIFT_REFUSED];
+    await open('Donazioni');
+    await act(async () => fireEvent.change(screen.getByLabelText('Quanto'), { target: { value: '10000' } }));
+    await settle();
+    expect((button('Dona') as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.getByTestId('gift-form').querySelector('[role=alert]')).not.toBeNull();
+  });
+  test('a pact is made only with who would vote so', async () => {
+    view = ESTATE_NO_WILL;
+    await open('Patti');
+    await act(async () => fireEvent.change(screen.getByLabelText('In quale azienda'), { target: { value: String(ALFA.id) } }));
+    await settle();
+    expect((screen.getByRole('checkbox', { name: new RegExp(BRUNO.firstName) }) as HTMLInputElement).disabled).toBe(true);
+    await click(button('Proponi il patto'));
+    await click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Conferma' }));
+    expect(given).toEqual([{ c: 'offerPact', companyId: ALFA.id, memberIds: [PACT_OFFERS[0]!.person.id] }]);
+  });
+  test('retiring asks once more, and nobody under age is offered', async () => {
+    view = ESTATE_NO_WILL;
+    await open('Ritirarsi');
+    const minors = view.relatives.filter(({ age }) => age < 18);
+    for (const { person } of minors) expect(screen.queryByRole('radio', { name: new RegExp(person.firstName) })).toBeNull();
+    await click(screen.getByRole('radio', { name: new RegExp(LEO.firstName) }));
+    await click(button(`Ritirati, e continua come ${LEO.firstName}`));
+    expect(given).toEqual([]);
+    await click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Conferma' }));
+    expect(given).toEqual([{ c: 'retire', heirId: LEO.id, tax: view.tax }]);
+  });
+});
+
+describe('the day somebody who is played dies', () => {
+  const chosen: Id[] = [];
+  const show = async (passing: PassingView, why: string | null = null) => {
+    chosen.length = 0;
+    render(<Passage view={passing} onGoOn={async (id) => { chosen.push(id); return why; }} />);
+    await settle();
+  };
+  test('first tells of who has gone, and then who goes on; by keyboard', async () => {
+    await show(PASSING);
+    // No button has the keyboard: a key pressed for something else skips nothing.
+    expect(document.activeElement).toBe(screen.getByRole('heading', { level: 1, name: 'Anna Bruni' }));
+    expect(screen.getByTestId('passage').textContent).toContain('1991 – 2060');
+    button('Continua').focus();
+    await space();
+    expect(document.activeElement!.textContent).toBe('Leo Bruni');
+    expect(screen.getByText('Continui tu')).toBeTruthy();
+    await click(screen.getByRole('radio', { name: 'Nina' }));
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Nina Bruni');
+    await click(button('Torna ad Anna'));
+    await click(button('Continua'));
+    await click(button('Continua come Leo'));
+    expect(chosen).toEqual([LEO.id]);
+  });
+  test('speaks of no game over, and says so if the game does not go on', async () => {
+    await show(PASSING, 'Non si può.');
+    await click(button('Continua'));
+    expect(screen.getByTestId('passage').textContent).not.toMatch(/partita finita|hai perso|game over/i);
+    await click(button('Continua come Leo'));
+    expect(screen.getByRole('alert').textContent).toBe('Non si può.');
+    expect((button('Continua come Leo') as HTMLButtonElement).disabled).toBe(false);
+  });
+  test('with one only there is nothing to choose', async () => {
+    await show(PASSING_ALONE);
+    await click(button('Continua'));
+    expect(screen.queryByRole('radio')).toBeNull();
+  });
+});
+
+describe('the book of the family', () => {
+  const show = async (story: StoryView) => { render(<Story story={story} onKeep={() => {}} />); await settle(); };
+  test('is turned with the arrows, a generation at a time', async () => {
+    await show(STORY);
+    expect(screen.getByRole('article').textContent).toContain('La storia della famiglia');
+    await press('ArrowRight');
+    expect(within(screen.getByRole('article')).getByRole('heading', { level: 2 }).textContent).toBe('Anna Bruni');
+    await press('ArrowRight', 'ArrowRight', 'ArrowRight');
+    expect(screen.getByRole('article').textContent).toContain('la storia continua');
+    await press('Home');
+    expect((button('Pagina precedente') as HTMLButtonElement).disabled).toBe(true);
+  });
+  test('ends with who came after whom', async () => {
+    await show(STORY_ENDED);
+    await press('End');
+    expect(screen.getByRole('article').textContent).toContain('Qui finisce la storia dei Bruni.');
+  });
+  test('is kept in a page that needs nothing from outside, whatever the names', () => {
+    const [first] = STORY_LONG.chapters, page = storyFile({ ...STORY_LONG, chapters: [{ ...first!, person: { ...first!.person, lastName: '<b>Bruni' } }, ...STORY_LONG.chapters.slice(1)] }, new Map());
+    expect(page).not.toMatch(/<script|src=|href=|https?:/);
+    expect(page).toContain('&lt;b&gt;Bruni');
+    expect(page.match(/<h2>/g)).toHaveLength(STORY_LONG.chapters.length + 1);
+  });
+});

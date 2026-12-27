@@ -15,7 +15,7 @@ import { appointCeo } from '../../src/engine/team';
 import { advanceDay, buryDead } from '../../src/engine/tick';
 import type { World } from '../../src/engine/types';
 import type {
-  ActingView, AdoptionView, CandidateView, CareerView, CharacterView, CompanyView, CourseOffer, DecisionsView, FacesView, FamilyView, FoundingView, GroupPreview, GroupView, JoinerView, LeaderView, MarksView, MoneyMonthsView, NewsView, OpenPostView, PartnersView, PeopleView, PassingView, PersonView, PlacesView, TreeView, StoryView,
+  ActingView, AdoptionView, CandidateView, CareerView, CharacterView, CompanyView, CourseOffer, DecisionsView, FacesView, FamilyView, FoundingView, GroupPreview, GroupView, JoinerView, LeaderView, MarksView, MoneyMonthsView, NewsView, OpenPostView, PartnersView, PeopleView, LifeLine, PassingView, PersonView, PlacesView, TreeView, StoryView,
 } from '../../src/engine/viewTypes';
 import { newWorkId } from '../../src/engine/workIds';
 import { createWorld } from '../../src/engine/worldgen';
@@ -310,8 +310,11 @@ describe('the samples of the interface are like the answers of the game', () => 
     const w = withPlayer('large', { world: smallWorld(5, 0.05) });
     addPassing(w);
     const { ask } = asking(w);
-    expect(differences(PASSING, ask<PassingView>('passing'))).toEqual([]);
-    expect(differences(STORY, ask<StoryView>('story'))).toEqual([]);
+    // What a day of a life has beside its name goes by its kind.
+    const plain = (life: LifeLine[]) => life.map(({ year, kind, companyId, name }) => ({ year, kind, companyId, name }));
+    const passing = (one: PassingView) => ({ ...one, life: plain(one.life) }), story = (one: StoryView) => ({ ...one, chapters: one.chapters.map((chapter) => ({ ...chapter, life: plain(chapter.life) })) });
+    expect(differences(passing(PASSING), passing(ask<PassingView>('passing')))).toEqual([]);
+    expect(differences(story(STORY), story(ask<StoryView>('story')))).toEqual([]);
     expect(PASSING.choices.map(({ person: { id } }) => id)).toEqual(PASSING.parts.map(({ person: { id } }) => id));
     // Of the pages whose answers are still to come (Task 19) the figures at least come to the whole, as a reader would count them.
     for (const sample of [ESTATE, ESTATE_NO_WILL]) {

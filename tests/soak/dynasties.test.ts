@@ -3,9 +3,11 @@
  * a family that lives. What is judged is the whole family, with the tax still due taken off, against `dynast` in the same worlds. Each trick also counts that it was carried out.
  */
 import { describe, expect, it } from 'vitest';
-import { bestChild, dynast, dynastyRatio, gainWasher, idleDynasty, keptAtPassage, parker, playDynasties, serialWidow, taxDodger, triedByDynasty } from './dynasties';
+import type { Rule } from './board';
+import { bestChild, dynast, dynastyRatio, gainWasher, idleDynasty, keptAtPassage, longLife, parker, playDynasties, serialWidow, taxDodger, toAll, toOne, triedByDynasty } from './dynasties';
 import type { DynastyGame, Line } from './dynasties';
-import { median, soakSeeds } from './players';
+import { founderInvestor } from './founders';
+import { careful, median, soakSeeds } from './players';
 
 const LONG = 6_000_000;
 const SEEDS = 10, YEARS = 120;
@@ -46,6 +48,28 @@ describe('a family that leaves what it has', () => {
     tell('idleDynasty', games);
     expect(keptAtPassage(games)).toBeLessThanOrEqual(0.7);
     expect(median(games.map(({ share }) => (share[9] ?? 0) / share[0]!))).toBeLessThanOrEqual(0.5);
+  }, LONG);
+});
+
+/** Whoever is played always has the same hands: what changes is only that they die. */
+describe('three generations against one long life', () => {
+  const lives: Record<string, Rule> = { invests: () => careful(), founds: founderInvestor({ done: () => undefined, of: () => undefined }) };
+  it.each(Object.keys(lives))('who %s ends with less for dying, whoever has it', (name) => {
+    const begins = { years: YEARS, endowment: name === 'founds' ? 5_000_000_00 : 50_000_000_00 };
+    const [long, one, many] = ([['one long life', longLife], ['all to one', toOne], ['to all alike', toAll]] as const).map(([how, line]) => playDynasties(`${name}, ${how}`, line(lives[name]!), soakSeeds(SEEDS), begins)) as [DynastyGame[], DynastyGame[], DynastyGame[]];
+    if (long.length === 0) return;
+    const against = (some: readonly DynastyGame[], what: 'net' | 'mine', year: number): string => {
+      const all = some.flatMap((g) => {
+        const at = year / 10 - 1, other = long.find(({ seed }) => seed === g.seed)?.net[at];
+        return other === undefined || other <= 0 || g[what][at] === undefined ? [] : [g[what][at] / other];
+      });
+      return all.length === 0 ? '-' : `${median(all).toFixed(2)} (${Math.min(...all).toFixed(2)}-${Math.max(...all).toFixed(2)}, ${all.length})`;
+    };
+    for (const year of [60, 90, 120]) {
+      console.log(`${name}, after ${year} years, against one long life, median (least-most, worlds): all to one, who is played ${against(one, 'mine', year)}, the family ${against(one, 'net', year)}; to all alike, who is played ${against(many, 'mine', year)}, the family ${against(many, 'net', year)}`);
+    }
+    expect(Number.parseFloat(against(one, 'mine', 120))).toBeLessThan(1);
+    expect(Number.parseFloat(against(many, 'mine', 120))).toBeLessThan(1);
   }, LONG);
 });
 

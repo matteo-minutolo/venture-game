@@ -17,6 +17,7 @@ import { hash01 } from '../../src/engine/rng';
 import { retirementTerms } from '../../src/engine/succession';
 import { basisOf } from '../../src/engine/basis';
 import type { Rule, Week } from './board';
+import { netOf, netOfFamily } from './estates';
 import { besides, home } from './family';
 import type { Count, HomeRule } from './family';
 import { game, now } from './games';
@@ -48,6 +49,9 @@ export interface DynastyGame {
   /** Every ten years, what the family has in all, times the start, and as a part of what all people in the world have. */
   worth: number[];
   share: number[];
+  /** What is left once all is sold and every tax paid, times the start: of the family, and of who is played. */
+  net: number[];
+  mine: number[];
   passed: Passed[];
   bankrupt: boolean;
   ended: boolean;
@@ -78,6 +82,8 @@ export interface Line {
   life: HomeRule;
   /** Once a month: what they arrange for after them. */
   arranges?: (count: Count) => (w: World, me: Id, month: number) => void;
+  /** Who is played never dies, and stays sixty: one long life, to be held against many. */
+  immortal?: boolean;
   /** As whom they go on, of those who may be; the first, if they do not say. */
   chooses?: (w: World, playable: readonly Id[]) => Id;
 }
@@ -89,6 +95,9 @@ export interface DynastyOptions { years?: number; scale?: number; endowment?: Ce
  */
 const livesTo = (seed: number, id: Id): number => 74 + 16 * hash01(seed, id, 4_020);
 
+/** As old as somebody can be who still is all that they were. */
+const STAYS = 60;
+
 /** Plays a dynasty in one world, for so many years or until nobody is left. */
 export function playDynasty(line: Line, { seed, years = 120, scale = 1, endowment = 0, age: begins = 30, arrange }: DynastyOptions & { seed: number }): DynastyGame {
   const w = createWorld(loadDataPack(rawFittizioIt), { seed, scale }), did: Record<string, number> = {};
@@ -97,7 +106,7 @@ export function playDynasty(line: Line, { seed, years = 120, scale = 1, endowmen
   if (endowment > 0) transfer(w, WORLD, first, endowment, 'seed');
   arrange?.(w, first);
   const start = headerView(w, first).cash;
-  const seen: DynastyGame = { seed, start, worth: [], share: [], passed: [], bankrupt: false, ended: false, taxPaid: 0, did };
+  const seen: DynastyGame = { seed, start, worth: [], share: [], net: [], mine: [], passed: [], bankrupt: false, ended: false, taxPaid: 0, did };
   const begin = (): Week => line.life(count)(seed, headerView(w, w.playerId!).cash);
   let live = begin(), arranges = line.arranges?.(count), head = first, since = 0;
   let before = snapshot(w);
@@ -117,6 +126,7 @@ export function playDynasty(line: Line, { seed, years = 120, scale = 1, endowmen
   for (let year = 1, day = 0; year <= years; year++) {
     for (const last = Math.round(year * DAYS_PER_YEAR); day < last; day++) {
       const player = w.persons[head]!;
+      if (line.immortal === true && age(w, player) > STAYS) player.birthDay += Math.round(DAYS_PER_YEAR);
       const isLast = age(w, player) >= livesTo(seed, head);
       // While they are still there: who is dead is of the family no more.
       if (isLast || ymd(w.day).d === 1) before = snapshot(w);
@@ -152,6 +162,8 @@ export function playDynasty(line: Line, { seed, years = 120, scale = 1, endowmen
     if (year % 10 !== 0) continue;
     const worth = worthOfFamily(w);
     seen.worth.push(worth / start);
+    seen.net.push(netOfFamily(w) / start);
+    seen.mine.push(netOf(w, w.playerId!) / start);
     seen.share.push(worth / worthOfAll(w));
   }
   seen.taxPaid = w.player!.taxPaidTotal;
@@ -173,6 +185,7 @@ export function playDynasties(name: string, line: Line, seeds: readonly number[]
   if (games.length === 0) return games;
   const say = (what: string, of: (g: DynastyGame) => string | number) => console.log(`${name}, ${what}:`, games.map(of).join(' '));
   for (const year of [20, 50, 100].filter((y) => y <= years)) say(`part of the wealth of all, in thousandths, after ${year} years`, ({ share }) => (share[year / 10 - 1] === undefined ? '-' : (1000 * share[year / 10 - 1]!).toFixed(2)));
+  say('what the family has once all is sold, and who is played, times the start, every twenty years', ({ net, mine }) => net.flatMap((one, i) => (i % 2 === 1 ? [`${one.toFixed(2)}/${mine[i]!.toFixed(2)}`] : [])).join(',') || '-');
   say('passages: year, age of who leaves and who comes', ({ passed }) => passed.map(({ year, ages, why }) => `${year}:${ages.join('>')}${why === 'retired' ? 'r' : ''}`).join(',') || '-');
   say('tax on each, as a part of what was left', ({ passed }) => passed.map(({ left, tax }) => (left > 0 ? (tax / left).toFixed(2) : '-')).join(',') || '-');
   say('how it ended', ({ bankrupt, ended }) => (bankrupt ? 'X' : ended ? 'nobody' : '-'));
@@ -237,6 +250,18 @@ export const dynast: Line = {
     if (month % 12 === 1 && children.length > 0) writes(w, me, children[0]!, alike(children), count);
   },
 };
+
+/** The same hands, whatever they do with the money: one life without end; many, each leaving all of it to one child; and many, leaving it to all alike. */
+export const longLife = (life: Rule): Line => ({ life: besides(life, home()), immortal: true });
+export const toOne = (life: Rule): Line => ({
+  life: besides(life, home()),
+  arranges: (count) => (w, me, month) => {
+    paysTax(w, me, count);
+    const [eldest] = childrenOf(w, me);
+    if (month % 12 === 1 && eldest !== undefined) writes(w, me, eldest, [[eldest, WHOLE]], count);
+  },
+});
+export const toAll = (life: Rule): Line => ({ ...dynast, life: besides(life, home()) });
 
 /** Two children, a little of every listed company, and nothing more. */
 export const idleDynasty: Line = { life: besides(STRATEGIES.index as Rule, home({ children: 2, givesWork: false })) };

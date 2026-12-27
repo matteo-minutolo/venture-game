@@ -23,7 +23,7 @@ const percent = (x: number): string => `${Math.round(100 * x)}%`;
 function tell(name: string, lives: Lives): void {
   for (const key of Object.keys(lives[0]?.after ?? {})) {
     const all = of(lives, key), begun = all.filter(({ commanded }) => commanded);
-    console.log(`${name}, ${key}: decides the day after ${begun.length} of ${all.length}; of these after five years decides ${percent(part(begun, (one) => one.commands))}, has lost it ${percent(part(begun, lost))}, the company sold or ended ${percent(part(begun, ({ goneIn }) => goneIn !== null))};`
+    console.log(`${name}, ${key}: decides the day after ${begun.length} of ${all.length}; of these in the end decides ${percent(part(begun, (one) => one.commands))}, has lost it ${percent(part(begun, lost))}, the company sold or ended ${percent(part(begun, ({ goneIn }) => goneIn !== null))};`
       + ` sold in a hurry ${percent(part(all, ({ forced }) => forced > 0))} of the times, median ${percent(median(all.map(({ forced }) => forced)))} of the company; by choice ${percent(median(all.map(({ sold }) => sold)))}; days in the red ${median(all.map(({ inRed }) => inRed))};`
       + ` tax on what they had ${percent(median(all.map(({ tax, part: theirs }) => tax / Math.max(1, theirs))))}; bankrupt ${percent(part(all, ({ bankrupt }) => bankrupt))}; family worth against the day before ${median(all.map(({ net, worth }) => net / worth)).toFixed(2)}`);
   }
@@ -35,7 +35,6 @@ describe('a founder with shares and little cash', () => {
       const base: Play = { size, cashPart: 0.04, will: 'all', heir: 'still' };
       const lives = livePassages(`${size}, all to one, 4% in cash`, soakSeeds(SEEDS), {
         silent: { ...base, heir: 'silent' }, still: base, advised: { ...base, heir: 'advised' }, 'still, no tax': { ...base, rates: [0, 0, 0] },
-        'still, 20% at most': { ...base, rates: [0.1, 0.2, 0.2] }, 'advised, 20% at most': { ...base, rates: [0.1, 0.2, 0.2], heir: 'advised' },
       });
       if (lives.length === 0) return;
       tell(size, lives);
@@ -44,6 +43,17 @@ describe('a founder with shares and little cash', () => {
       expect(part(of(lives, 'advised'), lost) - part(of(lives, 'still, no tax'), lost)).toBeLessThanOrEqual(0.15);
     }, LONG);
   }
+
+  it('of a large company keeps it or not by the rate, by how much of it there was and by how long there is to pay', () => {
+    const rich = (stake: number, more: Partial<Play> = {}): Play => ({ size: 'large', cashPart: 0.04, will: 'all', heir: 'advised', stake, ...more });
+    const lives = livePassages('how heavy', soakSeeds(SEEDS), {
+      ...Object.fromEntries([0.55, 0.7, 0.9].flatMap((stake) => [
+        [`${percent(stake)} of it, 30%`, rich(stake)], [`${percent(stake)} of it, 25%`, rich(stake, { rates: [0.1, 0.2, 0.25] })], [`${percent(stake)} of it, 20%`, rich(stake, { rates: [0.1, 0.2, 0.2] })],
+      ])),
+      '70% of it, 30%, ten years on': rich(0.7, { years: 10 }), '70% of it, 30% in ten parts, ten years on': rich(0.7, { years: 10, parts: 10 }), '70% of it, 20%, ten years on': rich(0.7, { years: 10, rates: [0.1, 0.2, 0.2] }),
+    });
+    if (lives.length > 0) tell('large, advised', lives);
+  }, LONG);
 
   it('with a fifth in cash the tax is paid without selling anything', () => {
     const lives = livePassages('all to one, 25% in cash', soakSeeds(SEEDS), Object.fromEntries(sizes.map((size) => [size, { size, cashPart: 0.25, will: 'all', heir: 'still' } satisfies Play])));

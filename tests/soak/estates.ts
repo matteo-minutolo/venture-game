@@ -12,6 +12,7 @@ import { rawFittizioIt } from '../../src/datapacks/fittizio-it';
 import { syncBoard } from '../../src/engine/board';
 import { decidedBy } from '../../src/engine/blocs';
 import { basisOf } from '../../src/engine/basis';
+import { setExtra } from '../../src/engine/columns';
 import { bearChild } from '../../src/engine/children';
 import { duesOf } from '../../src/engine/estateTax';
 import { WHOLE } from '../../src/engine/legacy';
@@ -45,6 +46,8 @@ export interface FounderSetup {
   age?: number;
 }
 const PICK = 4_021;
+/** As old as somebody may be who begins a game: the rest they are given afterwards. */
+const OLDEST = 60;
 /** For how long the world has lived by itself when they are put in it. */
 const SETTLED = 200;
 
@@ -64,10 +67,12 @@ export const twinOf = (w: World): World => deserialize(serialize(w));
 
 /** What they have of a company that they have led since they founded it, and which has cost them next to nothing; and a family. Of a private company of that size that earns something, drawn by the seed. */
 export function founderOf({ seed, size, cashPart, stake = 0.7, children = [36, 33], age = 68, listed = false }: FounderSetup): { w: World; me: Id; companyId: Id; children: Id[] } {
-  const w = settled(seed), me = addPlayer(w, { firstName: 'Paola', lastName: 'Attenti', sex: 'f', age, start: 'medium' });
+  const w = settled(seed), begins = Math.min(age, OLDEST), me = addPlayer(w, { firstName: 'Paola', lastName: 'Attenti', sex: 'f', age: begins, start: 'medium' });
+  w.persons[me]!.birthDay -= Math.round((age - begins) * DAYS_PER_YEAR);
   const [least, most] = SIZES[size];
-  const c = Object.values(w.companies).filter((one) => one.listed === listed && one.holding === undefined && one.stage !== 'decline' && balance(w, one.id) >= 0 && annualProfit(one) > 0 && stake * trueValuation(w, one) >= least && stake * trueValuation(w, one) <= most)
-    .map((one) => ({ one, u: hash01(seed, one.id, PICK) })).sort((a, b) => a.u - b.u)[0]!.one;
+  const c = Object.values(w.companies).filter((one) => one.listed === listed && one.holding === undefined && one.stage !== 'decline' && balance(w, one.id) >= 0 && annualProfit(one) > 0 && trueValuation(w, one) > 0)
+    // Where there is none of that size, the nearest to it.
+    .map((one) => ({ one, far: Math.max(0, Math.log(least / (stake * trueValuation(w, one))), Math.log((stake * trueValuation(w, one)) / most)), u: hash01(seed, one.id, PICK) })).sort((a, b) => a.far - b.far || a.u - b.u)[0]!.one;
   // From each of those who have it, in proportion.
   const wanted = Math.floor(stake * c.sharesOutstanding);
   for (const { holderId, shares } of holdersOf(w, c.id)) transferShares(w, c.id, holderId, me, Math.min(shares, Math.floor((shares * wanted) / c.sharesOutstanding)));
@@ -77,6 +82,8 @@ export function founderOf({ seed, size, cashPart, stake = 0.7, children = [36, 3
   const cash = Math.round(cashPart * worthIn(w, c, me));
   transfer(w, me, WORLD, Math.max(0, balance(w, me)), 'seed');
   transfer(w, WORLD, me, cash, 'seed');
+  // Who is to leave it to nobody has no parents left either.
+  if (children.length === 0) setExtra(w.persons[me]!, 'kin', { parents: [], partners: [], children: [] });
   const born = (years: number) => w.day - Math.ceil(years * DAYS_PER_YEAR) - 3;
   if (children.length > 0) {
     const { id } = bringKin(w, { familyId: null, firstName: 'Ugo', lastName: 'Sereni', sex: 'm', birthDay: born(age - 2), kin: { parents: [], partners: [], children: [] } });
@@ -99,7 +106,7 @@ export const netOfFamily = (w: World): Cents => familyOf(w).reduce((sum, id) => 
 
 const all = (id: Id): Bequest[] => [[id, WHOLE]];
 export function writeWill(w: World, kind: WillKind, children: readonly Id[]): void {
-  if (kind === 'none') return;
+  if (kind === 'none' || children.length === 0) return;
   const rest: Bequest[] = kind === 'all' || children.length < 2 ? all(children[0]!) : [[children[0]!, WHOLE / 2], [children[1]!, WHOLE / 2]];
   const result = applyCommand(w, { c: 'writeWill', will: { heirId: children[0]!, shares: {}, cash: [], rest } });
   if (!result.ok) throw new Error(`no will: ${result.error}`);
@@ -179,6 +186,8 @@ export interface Passage extends FounderSetup {
   heir: Heir;
   /** Rates in place of those of the game, from the first: 10%, 20%, 30%. */
   rates?: readonly [number, number, number];
+  /** In how many yearly parts, in place of those of the game: five. */
+  parts?: number;
   years?: number;
 }
 export interface AfterPassage {
@@ -207,9 +216,10 @@ export interface AfterPassage {
 }
 
 /** Lives through the death of that founder and the years after. */
-export function livePassage({ will, heir, rates, years = 5, ...setup }: Passage): AfterPassage {
+export function livePassage({ will, heir, rates, parts, years = 5, ...setup }: Passage): AfterPassage {
   const { w, me, companyId, children } = founderOf(setup);
-  if (rates !== undefined) w.pack = { ...w.pack, params: { ...w.pack.params, estate: { ...w.pack.params.estate, tax: { ...w.pack.params.estate.tax, brackets: w.pack.params.estate.tax.brackets.map(([from], i) => [from, rates[i]!] as [number, number]) } } } };
+  const { estate } = w.pack.params, { tax: rules } = estate;
+  w.pack = { ...w.pack, params: { ...w.pack.params, estate: { ...estate, tax: { ...rules, years: parts ?? rules.years, brackets: rules.brackets.map(([from, rate], i) => [from, rates?.[i] ?? rate] as [number, number]) } } } };
   const worth = worthIn(w, w.companies[companyId]!, me) + balance(w, me);
   writeWill(w, will, children);
   w.persons[me]!.deathDay = w.day + 1;

@@ -6,7 +6,7 @@ import { addNews } from './news';
 import { playerOf } from './playerBooks';
 import { withdraw, withdrawAll } from './rounds';
 import { ESCROW } from './types';
-import type { Bid, BuyOffer, Id, Listing, World } from './types';
+import type { Bid, BuyOffer, Company, Id, Listing, World } from './types';
 
 /**
  * Why something pending ended: the company is gone or no longer private, or may
@@ -45,6 +45,14 @@ export function sharesForSale(w: World, companyId: Id, holderId: Id | null = w.p
 export function cancelListing(w: World, listing: Listing, reason: CancelReason): void {
   delete playerOf(w)!.state.listings[listing.id];
   report(w, listing.companyId, { what: 'listing', reason, shares: listing.shares });
+}
+
+/** Withdraws the latest listings, of the player or of a holding for which they decide, of shares that have had to be sold and are no longer there. */
+export function trimListings(w: World, { id, shares }: Pick<Company, 'id' | 'shares'>, holderId: Id | null = w.playerId): void {
+  for (const listing of Object.values(w.player?.listings ?? {}).reverse()) {
+    if (sharesForSale(w, id, holderId) <= (shares[holderId ?? 0] ?? 0)) return;
+    if (listing.companyId === id && (listing.via ?? w.playerId) === holderId) cancelListing(w, listing, 'outOfCash');
+  }
 }
 
 /** Calls off a bid the player has received; nothing was set aside for it. */

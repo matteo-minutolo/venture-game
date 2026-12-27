@@ -486,7 +486,7 @@ describe('on the market', () => {
   }
 
   it('what it takes, each by itself', () => {
-    expect(mayList(large().w, large().w.companies[2_000_000_000]!)).toBeNull();
+    expect(mayList(large().w, large().w.companies[900_000_000]!)).toBeNull();
     const young = large({ years: 2 });
     expect(mayList(young.w, young.w.companies[young.h]!)).toBe('tooYoung');
     const small = large();

@@ -1237,10 +1237,10 @@ export interface World {
   cash: Record<Id, Cents>;
   /**
    * The same of holdings, while a game is played: a save has them all in `cash` (columns.ts). Their ids are so far above the others that one alone makes a table with all of them
-   * several times slower to read, for every company and person of the world. Missing until there is one; and
-   * undefined, but never taken away, once there is none any more: a world that loses a field is slower to read from then on, for whoever asks it anything.
+   * several times slower to read, for every company and person of the world. There also where nobody has any: a world that comes to have one field more, or one less, has all
+   * the code that reads worlds compiled anew.
    */
-  holdingCash?: Record<Id, Cents> | undefined;
+  holdingCash: Record<Id, Cents>;
   persons: Record<Id, Person>;
   families: Record<Id, Family>;
   /** The dead who are remembered; none of them is in `persons` (kept by memory.ts). */

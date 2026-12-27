@@ -18,7 +18,7 @@ it('shares that may not go back yet: the refusal says from which day they may', 
 });
 
 it('nor may be sold again to the holding they came from: the form says it with the day, and only of those', () => {
-  const VIA = { holdingId: 2_000_000_000, name: 'Bruni Holding', cash: 1_000_00, boardFrom: null };
+  const VIA = { holdingId: 900_000_000, name: 'Bruni Holding', cash: 1_000_00, boardFrom: null };
   const usual = { title: '', text: '', facts: [], done: '', refusals: { notAllowed: 'Non ora.' }, command: { c: 'offerBuyPrivate', companyId: 1, sellerId: 2, shares: 1, pricePerShare: 1 } } as Proposal;
   let made: Proposal | null = null;
   const Form = () => { made = useThrough(usual); return null; };

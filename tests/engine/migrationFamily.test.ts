@@ -52,7 +52,7 @@ describe(V12, () => {
     const w = deserialize(textOf(V12));
     const { pack: { params, ...pack }, version, player, ...others } = before;
     expect(version).toBe(12);
-    expect(Object.keys(w)).toEqual([...Object.keys(before), 'dynasty', 'holdingIds', 'nextHoldingId']);
+    expect(Object.keys(w)).toEqual([...Object.keys(before), 'dynasty', 'holdingIds', 'nextHoldingId', 'holdingCash']);
     expect({ ...w, pack: null, version: null, player: null }).toEqual({ ...others, pack: null, version: null, player: null, dynasty: w.dynasty, ...NO_HOLDINGS });
     expect(w.player).toEqual({ ...player, courtship: null });
     expect(w.pack).toEqual({ ...pack, params: withFamilies(params), lifeEvents: [...pack.lifeEvents, ...FAMILY_CARDS_FOR_OLD_GAMES, ...HOLDING_CARDS_FOR_OLD_GAMES] });
@@ -148,7 +148,7 @@ describe('what a save may hold of a family', () => {
     ['a next id of the family that is taken', (w) => (w.dynasty!.nextKinId = daughter), 'the next id of the family'],
     ['a next id of the world within the family', (w) => (w.nextId = 11), 'the next id is'],
     ['somebody with an id between the two ranges', (w) => {
-      const id = 2_000_000_000;
+      const id = KIN_FROM - 1;
       w.persons[id] = { ...of(w, daughter), id };
       delete (w.persons[id] as any).upbringing;
       w.families[of(w, daughter).familyId]!.memberIds.push(id);

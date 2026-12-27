@@ -78,7 +78,7 @@ describe('the commands', () => {
     expect(partners.carryOutPartner).toHaveBeenCalledExactlyOnceWith(w, w.playerId, cmd);
   });
 
-  const via = 2_000_000_000;
+  const via = 900_000_000;
   const done: Command[] = [
     { c: 'subscribeRound', roundId: 1, amount: 1, via }, { c: 'cancelSubscription', roundId: 1, via }, { c: 'tradeListed', companyId: 1, side: 'buy', shares: 1, via },
     { c: 'offerBuyPrivate', companyId: 1, sellerId: 2, shares: 1, pricePerShare: 1, via }, { c: 'listForSale', companyId: 1, shares: 1, pricePerShare: 1, via }, { c: 'acceptBid', bidId: 1, shares: 1, via },
@@ -322,7 +322,7 @@ const LOOPS: Record<string, [times: number, what: string]> = {
   'holdingMoney.ts': [1, 'every holding: the dividends that go up a level'],
   'invariants.ts': [7, 'every'],
   'pending.ts': [1, 'every holding: a price named to one that ends'],
-  'save.ts': [1, 'every holding, for its logo'],
+  'save.ts': [2, 'every, for the way they are kept (loosen.ts); and every holding, for its logo'],
   'saveDamage.ts': [4, 'every'],
 };
 

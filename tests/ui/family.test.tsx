@@ -94,7 +94,7 @@ describe('the home', () => {
     expect(commands(w)).toEqual<Command[]>([
       { c: 'chooseSchool', personId: NINA.id, school: 'state', costY: 0 },
       { c: 'chooseStudies', personId: LEO.id, level: 'degree', field: 'finance', cost: 0 },
-      { c: 'nameChild', personId: 3_000_000_007, firstName: 'Ada Maria' },
+      { c: 'nameChild', personId: 950_000_007, firstName: 'Ada Maria' },
     ]);
   });
 
@@ -108,7 +108,7 @@ describe('the home', () => {
     expect(screen.getAllByRole('status').some((el) => el.textContent === 'Avete passato una serata insieme.')).toBe(true);
     await doIt(/^Scegli: I migliori/);
     expect(screen.getAllByRole('status').some((el) => el.textContent === 'Le cure sono cambiate.')).toBe(true);
-    expect(commands(w)).toEqual<Command[]>([{ c: 'court', gesture: 'evening', cost: 250_00 }, { c: 'chooseCare', personId: 3_000_000_002, care: 2, costM: 15_000_00 }]);
+    expect(commands(w)).toEqual<Command[]>([{ c: 'court', gesture: 'evening', cost: 250_00 }, { c: 'chooseCare', personId: 950_000_002, care: 2, costM: 15_000_00 }]);
   });
 
   test('what care buys is said, of the player and of the others, and that it is chosen even to leave things as they are', async () => {
@@ -362,7 +362,7 @@ describe('the home', () => {
     // The same card is told of everybody here: a mother alive, one who is not, and a post.
     FakeWorker.answers.person = personView({ roles: [role], family: { id: 7, name: 'Bruni', relatives: [{ id: 901, name: 'Rosa Bruni', ...relative }, { id: 902, name: 'Aldo Bruni', ...relative, isDead: true }] } });
     const born = (iso: string) => dayFromIso(iso);
-    FakeWorker.answers.faces = [[TREE.rootId, 'x', 'f', born('1996-05-26'), null], [BRUNO.id, 'x', 'm', born('1999-05-25'), null], [NINA.id, 'x', 'f', born('2030-07-01'), null], [LEO.id, 'x', 'm', born('2023-01-10'), null], [3_000_000_007, 'x', 'f', born('2041-05-12'), null], [901, 'x', 'f', born('1966-12-01'), null], [902, 'x', 'm', born('1960-06-01'), null]];
+    FakeWorker.answers.faces = [[TREE.rootId, 'x', 'f', born('1996-05-26'), null], [BRUNO.id, 'x', 'm', born('1999-05-25'), null], [NINA.id, 'x', 'f', born('2030-07-01'), null], [LEO.id, 'x', 'm', born('2023-01-10'), null], [950_000_007, 'x', 'f', born('2041-05-12'), null], [901, 'x', 'f', born('1966-12-01'), null], [902, 'x', 'm', born('1960-06-01'), null]];
     FakeWorker.answers.news = { total: 1, rows: FAMILY_TOLD.filter(({ kind }) => kind === 'cameOfAge') };
     await play();
     expect(within(screen.getByTestId('family-doing')).getAllByRole('listitem').map((li) => li.textContent)).toEqual([

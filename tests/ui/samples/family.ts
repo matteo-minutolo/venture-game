@@ -45,7 +45,7 @@ export const FAMILY: FamilyView = {
     },
     { person: ZOE, relation: 'child', age: 0, otherParent: null, words: [], traits: [], abilities: null, isHome: true, spouse: null, post: null, upbringing: { school: 'state', sinceIso: null, fromIso: null, mayHaveMentor: false, pays: 'you', mentor: null, studies: null, schools: [], studiesOffers: [], mentors: [] } },
   ],
-  wards: [],
+  wards: [], found: [],
   child: { wants: true, wishedIso: '2041-01-10', block: null },
   health: [
     { person: BRUNO, relation: 'spouse', conditions: [{ condition: 'serious', sinceIso: '2041-03-01', attention: 0, care: { level: 1, costsM: [0, 3_000_00, 15_000_00], buys: 'odds', attention: null }, rest: null }] },

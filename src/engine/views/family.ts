@@ -9,7 +9,7 @@ import { greatDayOf, livesAtHome } from '../greatDays';
 import { attentionTaken, isResting } from '../health';
 import { familyAsks, familyGoesOn, livingCosts } from '../household';
 import { incomeM } from '../jobs';
-import { householdOf, kinOf, relationOf, relativesOf, spouseOf } from '../kin';
+import { foundOf, householdOf, kinOf, relationOf, relativesOf, spouseOf } from '../kin';
 import { balance } from '../ledger';
 import { abilityView } from '../knowledge';
 import { closenessOf, partnersFor, separationTerms, weddingTerms } from '../marriage';
@@ -154,6 +154,7 @@ export function familyView(w: World, obs: Id): FamilyView | null {
   return {
     name: w.families[w.dynasty!.familyId]!.name, courtship: courtshipView(w), spouse: spouseView(w, obs), children: children.map((id) => childView(w, obs, id)),
     wards: inCareOf(w).filter((id) => !children.includes(id)).map((id) => childView(w, obs, id)),
+    found: foundOf(w, obs).filter((id) => w.persons[id]?.deathDay === null).map((id) => childView(w, obs, id)),
     child: { wants: w.player!.wantsChild !== undefined, wishedIso: w.player!.wantsChild === undefined ? null : isoFromDay(w.player!.wantsChild), block: childBlock(w) },
     // Of who lives apart what is known of them: only something serious.
     health: [...new Set([...home, ...relativesOf(w, obs, ILL_STEPS)])].flatMap((id) => {
@@ -214,9 +215,11 @@ export function treeView(w: World, obs: Id, rootId: Id, generations: number): Tr
   const near = (id: Id) => {
     let own = known.get(id);
     if (own === undefined) {
-      const { parents, partners, children } = isReal(id) ? { parents: [], partners: [], children: [] } : kinOf(w, id);
+      const { parents, partners, children, from } = isReal(id) ? { parents: [], partners: [], children: [], from: undefined } : kinOf(w, id);
+      // Of who was found to come from somebody nobody knows by how many steps: the first of them stands under who it was, and so do the others through them.
+      const above = parents.length === 0 && from !== undefined ? [from] : parents, found = foundOf(w, id), below = [...children, ...found.filter((one) => kinOf(w, one).parents.length === 0)];
       const told = (ids: readonly Id[]) => ids.filter((one) => !isReal(one));
-      known.set(id, own = { parents: told(parents), partners: told(partners), children: told(children) });
+      known.set(id, own = { parents: told(above), partners: told(partners), children: told(below) });
     }
     return own;
   };

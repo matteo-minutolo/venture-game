@@ -81,6 +81,8 @@ export interface PackedWorld {
   /** How many month ends in a row the player has been in the red. */
   monthsInRed: number;
   gameOver: boolean;
+  /** Nobody was left to go on as: a story that has ended is worth keeping, where a game that is lost is not. */
+  ended?: true;
   /** Some of its names come from a file of the player's. */
   hasRealNames: boolean;
 }

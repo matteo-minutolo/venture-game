@@ -18,6 +18,7 @@ import { aiEstimateValue, allInvestors, chooseTicket, investorChoosiness, looker
 import { balance, newId, transfer } from './ledger';
 import { addNews, concernsPlayer } from './news';
 import { onMoneyIn, onPurchase } from './books';
+import { keepInMind } from './ownDeals';
 import { openOffersTotal } from './playerBooks';
 import { noteRescue } from './remembered';
 import { recordStory } from './story';
@@ -549,6 +550,8 @@ function closeRound(w: World, round: Round): SeatWon | null {
     onPurchase(w, holderId, company.id, paid, won);
     putIn(w, company.id, holderId, paid);
     if (won > 0) issueShares(w, company.id, holderId, won);
+    // Of a company of who decides for the holding it is a deal with them.
+    if (isHoldingId(holderId)) keepInMind(w, holderId, company.id, 'in', company.id, won, paid);
     notePaid(w, company.id, holderId, won, paid);
     round.raised += paid;
     if (holderId === w.playerId) noteRescue(w, company, paid);

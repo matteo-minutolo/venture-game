@@ -20,7 +20,8 @@ import { cancelSubscriptionTo, listForSale, offerBuyPrivate, subscribeRound, tra
 import type { Actor } from './player';
 import { playerOf, saleBlock } from './playerBooks';
 import { proposeMotion, voteOnMotion } from './proposals';
-import { chargeBlock, dealtLately, isAllTheirs, noteDealt, spareOf } from './reshape';
+import { dealtLately, noteDealt } from './ownDeals';
+import { chargeBlock, isAllTheirs, spareOf } from './reshape';
 import { isRaising } from './rounds';
 import { PUBLIC, WORLD } from './types';
 import type { Cents, Command, CommandResult, Company, ErrorCode, Id, Motion, RelatedDeal, Round, World } from './types';
@@ -70,6 +71,7 @@ function trade(w: World, actor: Actor, cmd: Trade): CommandResult {
   if (!could.ok) return could;
   const deal = dealOf(w, holder, cmd);
   const other = deal.fromId === holder ? deal.toId : deal.fromId;
+  if (hasDealtLately(w, playerId, holder, other, deal)) return refuse('dealtLately');
   if (!isEvenWith(w, playerId, other, deal)) return refuse('unfairPrice');
   if (isAllTheirs(w, playerId, holder)) return perform(w, actor, cmd);
   if (deal.shares * deal.pricePerShare <= asksFrom(w, companyOf(w, holder)) && !isTheirSide(w, playerId, other)) return perform(w, actor, cmd);
@@ -122,6 +124,10 @@ const isEvenWith = (w: World, playerId: Id, otherId: Id, { companyId, fromId, pr
   const c = w.companies[companyId];
   return c === undefined || c.listed || fromId === companyId || !isTheirSide(w, playerId, otherId) || isEvenPrice(w, c, pricePerShare);
 };
+
+/** Whether, where there are others in the holding, a relative or a company of theirs would take back what went the other way lately, or bring it back: it is as if the player did. Not of new shares, nor on the market. */
+const hasDealtLately = (w: World, playerId: Id, holder: Id, otherId: Id, { companyId, fromId }: RelatedDeal): boolean =>
+  fromId !== companyId && w.companies[companyId]?.listed === false && isTheirSide(w, playerId, otherId) && !isAllTheirs(w, playerId, holder) && dealtLately(w, holder, companyId, fromId === holder ? 'out' : 'in');
 
 /** What a trade comes to, as those who vote on it are shown: `how` and what follows are for whoever carries it out. */
 function dealOf(w: World, holder: Id, cmd: Trade): RelatedDeal {
@@ -184,6 +190,7 @@ export function settleThrough(w: World, m: Motion): ErrorCode | null {
   // First of all, for the price of a day on which it may not be done says nothing.
   if (isBarred(w, barOfDeal(w, deal))) return 'insiderPeriod';
   const other = deal.fromId === m.companyId ? deal.toId : deal.fromId, cmd = tradeOf(w, m.companyId, deal);
+  if (hasDealtLately(w, player.id, m.companyId, other, deal)) return 'dealtLately';
   // The price is judged by what everybody can tell today.
   if (cmd === null || !isEvenWith(w, player.id, other, deal)) return 'unfairPrice';
   return errorOf(perform(w, { id: player.id, state: player.state, holder: m.companyId }, cmd));

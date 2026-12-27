@@ -2,6 +2,7 @@
 import { letGoOf } from './founded';
 import { tellEstate } from './legacy';
 import { momentsOfALife } from './moments';
+import { hasFoundedIn, isInReign, reignsOf } from './reigns';
 import { rolesOf } from './roles';
 import type { Cents, Head, Id, Moment, PlayerState, World } from './types';
 
@@ -47,15 +48,14 @@ export function dynastyStory(w: World): Chapter[] {
   /** Whoever had sold all of theirs before it failed has not lost it. */
   const sold = new Set(heads.flatMap(({ personId }) => ((w.persons[personId] ?? w.past[personId])?.deeds ?? []).flatMap(([kind, , companyId]) => (kind === 'soldOut' ? [companyId] : []))));
   const failed = Object.values(w.tombstones).filter(({ fate }) => fate === 'bankrupt').sort((a, b) => a.endedDay - b.endedDay || a.id - b.id);
+  const reigns = reignsOf(w);
   return heads.map((head, i) => {
-    const { personId, why, from, to } = head;
-    const until = to ?? w.day, isFirst = i === 0;
-    // The day of a passage is of who was there before.
-    const isTheirs = (day: number) => (isFirst ? day >= from : day > from) && day <= until;
+    const { personId, why, from, to } = head, reign = reigns[i]!;
+    const isTheirs = (day: number) => isInReign(reign, day);
     const own = worth.filter(({ day }) => isTheirs(day)), led = everLed(w, personId);
     return {
       personId, why, fromDay: from, toDay: to, worth: { first: own[0]?.value ?? null, last: own.at(-1)?.value ?? null },
-      founded: founded.filter(({ day }) => isTheirs(day)).map(({ id }) => id), led: [...led.keys()],
+      founded: founded.filter((one) => hasFoundedIn(w, reign, one)).map(({ id }) => id), led: [...led.keys()],
       lost: failed.filter(({ id, endedDay }) => isTheirs(endedDay) && (led.get(id) === endedDay || (player.founded?.[id] !== undefined && !sold.has(id)))).map(({ id }) => id),
       lived: livedBy(w, head, i === heads.length - 1),
     };

@@ -1447,6 +1447,15 @@ kbd {
   white-space: nowrap;
 }
 
+/* What goes with a figure, under it. */
+.figures .figure-note {
+  display: block;
+  min-width: 118px;
+  font-size: 13px;
+  line-height: 1.35;
+  white-space: normal;
+}
+
 .loss {
   color: var(--bad);
 }

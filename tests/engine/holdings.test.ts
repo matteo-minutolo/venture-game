@@ -73,7 +73,7 @@ describe('worth', () => {
     const h = mkHolding(w, { ceoId: me, holders: [[me, 667], [friend, 333]], owns: [[c.id, 1]] });
     const [cash, theirs] = [balance(w, me), balance(w, friend)];
     expect([mayDissolveAlone(w, me, h), mayDissolveAlone(w, friend, h)]).toEqual([true, false]);
-    expect(discountOf(w, h)).toBeCloseTo(0.1, 12);
+    expect(discountOf(w, h)).toBeCloseTo(w.pack.params.holding.discount.base, 12);
     expect(netWorth(w, me) - cash).toBe(Math.round(0.667 * under(w, h.id)));
     expect(netWorth(w, friend) - theirs).toBe(Math.round(0.333 * trueValuation(w, h)));
     transferShares(w, h.id, me, friend, 1);
@@ -121,17 +121,18 @@ describe('worth', () => {
 describe('the discount', () => {
   it('is one for the whole line, and has a floor', () => {
     const w = withPlayer('large'), me = w.playerId!, rest = mkPerson(w).id;
+    const { base } = w.pack.params.holding.discount;
     // 57% of 57%, five times over: six hundredths of the money at the bottom.
     const { c, line } = lineOver(w, me, rest, 5, 0.57);
     transferShares(w, line[0]!, me, rest, 430_000);
     expect(moneyPart(w, me, c.id)).toBeCloseTo(0.57 ** 6, 3);
     const top = w.companies[line[0]!]! as Parameters<typeof discountParts>[1];
-    expect(discountParts(w, top)).toEqual({ base: 0.1, levels: expect.closeTo(0.12, 12), minority: 0, noDividend: 0, total: expect.closeTo(0.22, 12) });
+    expect(discountParts(w, top)).toEqual({ base, levels: expect.closeTo(0.12, 12), minority: 0, noDividend: 0, total: expect.closeTo(base + 0.12, 12) });
     // Nobody of the last one has put in half of the money.
     const last = w.companies[line[1]!]! as typeof top;
     expect(discountParts(w, last)).toMatchObject({ levels: expect.closeTo(0.09, 12), minority: 0.1 });
     for (const id of line) w.companies[id]!.foundedDay = addMonths(w.day, -36);
-    expect(discountParts(w, last)).toMatchObject({ noDividend: 0.05, total: expect.closeTo(0.34, 12) });
+    expect(discountParts(w, last)).toMatchObject({ noDividend: 0.05, total: expect.closeTo(base + 0.24, 12) });
     w.pack.params.holding.discount.perLevel = 0.1;
     expect(discountOf(w, last)).toBe(0.4);
     last.holding.lastPaidOut = w.day - 300;
@@ -143,10 +144,11 @@ describe('the discount', () => {
     const w = withPlayer('large'), me = w.playerId!, rest = mkPerson(w).id;
     const c = works(w, [[me, 100]]);
     const h = mkHolding(w, { ceoId: me, holders: [[me, 50], [rest, 50]], owns: [[c.id, 1]] });
+    const { base, minority } = w.pack.params.holding.discount;
     // Whoever leads it decides, with half of the money; and nobody once the two halves disagree.
-    expect([discountOf(w, c), discountOf(w, h)]).toEqual([0, expect.closeTo(0.1, 12)]);
+    expect([discountOf(w, c), discountOf(w, h)]).toEqual([0, expect.closeTo(base, 12)]);
     h.holding.blockedSince = w.day;
-    expect(discountOf(w, h)).toBeCloseTo(0.2, 12);
+    expect(discountOf(w, h)).toBeCloseTo(base + minority, 12);
   });
 });
 
@@ -241,7 +243,7 @@ describe('what can be told of it', () => {
     expect(accessOf(w, rest, c)).toBe('outsider');
     // And one's own worth is neither more nor less for it, but for the hair of a rounding.
     const [row] = portfolioView(w, me).filter(({ companyId }) => companyId === h.id);
-    expect(Math.abs(row!.value.low - Math.round(0.6 * 0.9 * 0.6 * before.low))).toBeLessThan(5);
+    expect(Math.abs(row!.value.low - Math.round(0.6 * (1 - w.pack.params.holding.discount.base) * 0.6 * before.low))).toBeLessThan(5);
   });
 });
 

@@ -262,7 +262,7 @@ function ownWorth(w: World, me: Id): Cents {
   // What is still to be paid on what they have inherited is not theirs: or paying it would hide what they have grown by.
   const due = w.taxDue.reduce((sum, { personId, left }) => (personId === me ? sum + left : sum), 0);
   const lent = Object.values(w.player!.lifeLoans).reduce((sum, loan) => sum + loan.sum, 0);
-  return balance(w, me) + playerEscrow(w) + lent + companiesOf(w, me).reduce((sum, companyId) => {
+  return balance(w, me) + playerEscrow(w, { isWhole: true }) + lent + companiesOf(w, me).reduce((sum, companyId) => {
     const c = w.companies[companyId]!;
     return sum + Math.round(whollyTheirs(w, c) * shareValue(w, c));
   }, 0) - due;

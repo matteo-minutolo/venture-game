@@ -91,13 +91,14 @@ const found = new WeakMap<World, Id[]>();
 export const forgetFound = (w: World): void => void found.delete(w);
 
 /** Those who were found to come from them, alive or remembered: of who has been played alone, and none in nearly every game. */
-function foundOf(w: World, id: Id): Id[] {
+export function foundOf(w: World, id: Id): Id[] {
   if (w.dynasty?.heads.some(({ personId }) => personId === id) !== true) return [];
   let all = found.get(w);
   if (all === undefined) {
     all = [];
     for (const key in w.persons) if (w.persons[key]!.kin?.from !== undefined) all.push(Number(key));
     for (const key in w.past) if (w.persons[key] === undefined && w.past[key]!.fromId !== undefined) all.push(Number(key));
+    all.sort((one, other) => one - other);
     found.set(w, all);
   }
   return all.filter((one) => kinOf(w, one).from === id);
@@ -173,8 +174,13 @@ export function nearTheLine(w: World): Set<Id> {
   const heads = [...(w.dynasty?.heads.map(({ personId }) => personId) ?? []), ...(w.playerId === null ? [] : [w.playerId])];
   const line = new Set(heads.flatMap((id) => [...ancestorsOf(w, id).keys()]));
   const below = new Set(heads);
-  for (const id of below) for (const child of kinOf(w, id).children) below.add(child);
+  for (const id of below) for (const child of [...kinOf(w, id).children, ...foundOf(w, id)]) below.add(child);
   for (const id of below) line.add(id);
+  // And the dead by whom alone somebody alive is a relative: who inherits must not change because they are forgotten.
+  if (w.playerId !== null) for (const id of stepsFrom(w, w.playerId, Infinity).keys()) {
+    if (w.persons[id]?.deathDay !== null) continue;
+    for (const between of ancestorsOf(w, id).keys()) if ([...ancestorsOf(w, between).keys()].some((one) => line.has(one))) line.add(between);
+  }
   return new Set([...line].flatMap((id) => {
     const { parents, partners, children } = kinOf(w, id);
     return [id, ...parents, ...partners, ...children];

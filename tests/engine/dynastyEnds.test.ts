@@ -148,6 +148,68 @@ describe('that nobody would go on is told while there is time', () => {
   }, 60_000);
 });
 
+describe('in a game with nobody to find', () => {
+  /** Alone, of that age. */
+  const alone = (years: number, seed = 951) => {
+    const w = world(seed), me = w.persons[w.playerId!]!;
+    me.birthDay = w.day - Math.floor(years * 365.2425) - 3;
+    setExtra(me, 'kin', { parents: [], partners: [], children: [] });
+    setExtra(me, 'ills', undefined);
+    return w;
+  };
+  const days = (w: World) => told(w, 'lineEnds').map(({ day }) => day);
+
+  it('it is told that the story would end, on the first of the month, once a year at most, and time stops for it', () => {
+    const w = alone(62);
+    let stopped = 0;
+    for (let i = 0; i < 800; i++) {
+      const before = days(w).length;
+      advanceDay(w);
+      if (days(w).length > before) {
+        w.settings.autoPauseOnDecision = true;
+        expect(alertsOf(w).stops).toBe(true);
+        stopped++;
+      }
+    }
+    expect(stopped).toBe(3);
+    const [first, second, third] = days(w);
+    expect([second, third]).toEqual([addMonths(first!, 12), addMonths(first!, 24)]);
+    expect(estateView(w, w.playerId!)!.isLast).toBe(true);
+    expect(checkInvariants(w)).toEqual([]);
+    expect(JSON.stringify(deserialize(serialize(w)))).toBe(JSON.stringify(w));
+  }, 60_000);
+
+  it('to who has a life before them once; to a child in other words; and to nobody with somebody who would go on', () => {
+    const young = alone(30), child = alone(9);
+    advanceDays(young, 500);
+    expect(days(young)).toHaveLength(1);
+    advanceDays(child, 40);
+    expect(told(child, 'lineEnds').map(({ data }) => data)).toEqual([{ minor: 1 }]);
+    const w = world(952);
+    advanceDays(w, 60);
+    expect([days(w), estateView(w, w.playerId!)!.isLast]).toEqual([[], false]);
+  }, 60_000);
+});
+
+it('three months before a part of the tax that the cash is not enough for, it is told: what it takes, what there is, and the day', () => {
+  const w = world(953), me = w.playerId!, short = () => told(w, 'taxShort').map(({ day, data }) => ({ day, ...data }));
+  const nextDay = addMonths(w.day, 7);
+  w.taxDue.push({ personId: me, fromId: me + 1, left: 90_000_000_00, parts: 3, nextDay });
+  while (short().length === 0 && w.day < nextDay) advanceDay(w);
+  expect(short()).toEqual([{ day: expect.any(Number) as unknown, part: 30_000_000_00, cash: expect.any(Number) as unknown, date: isoFromDay(nextDay), none: 1 }]);
+  const [{ day }] = short() as [{ day: number }];
+  expect([day <= addMonths(nextDay, -2), day >= addMonths(nextDay, -3)]).toEqual([true, true]);
+  w.settings.autoPauseOnDecision = true;
+  if (w.day === day) expect(alertsOf(w).stops).toBe(true);
+  // Once for each part, and not at all where there is enough.
+  while (w.day < addMonths(nextDay, -1)) advanceDay(w);
+  expect(short()).toHaveLength(1);
+  const rich = world(953);
+  rich.taxDue.push({ personId: rich.playerId!, fromId: me + 1, left: 3_00, parts: 3, nextDay });
+  while (rich.day < nextDay) advanceDay(rich);
+  expect(told(rich, 'taxShort')).toEqual([]);
+}, 60_000);
+
 describe('the last of the line', () => {
   it('closes the book: the game is over, the world goes on, and their pages can still be read, saved and opened', () => {
     const w = old(943), me = w.playerId!;

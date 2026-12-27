@@ -15,7 +15,7 @@ import { appointCeo } from '../../src/engine/team';
 import { advanceDay, buryDead } from '../../src/engine/tick';
 import type { World } from '../../src/engine/types';
 import type {
-  ActingView, AdoptionView, CandidateView, CareerView, CharacterView, CompanyView, CourseOffer, DecisionsView, FacesView, FamilyView, FoundingView, GroupPreview, GroupView, HousesView, HouseView, JoinerView, LeaderView, MarksView, MoneyMonthsView, NewsView, OpenPostView, PartnersView, PeopleView, EstateView, GiftTerms, LifeLine, PactOffer, PassingView, PersonView, PlacesView, TreeView, StoryView,
+  ActingView, AdoptionView, CandidateView, CareerView, CharacterView, CompanyView, CourseOffer, DecisionsView, FacesView, FamilyView, FoundingView, GroupPreview, GroupView, HousesView, HouseView, JoinerView, LeaderView, MarksView, MoneyMonthsView, NewsView, OpenPostView, PartnersView, PeopleView, EstateView, GiftTerms, HeirDayView, LifeLine, PactOffer, PassingView, RetirementView, PersonView, PlacesView, TreeView, StoryView,
 } from '../../src/engine/viewTypes';
 import { newWorkId } from '../../src/engine/workIds';
 import { createWorld } from '../../src/engine/worldgen';
@@ -40,7 +40,7 @@ import {
 } from './samples/group';
 import { ESTATE_BLOCKS, HOLDING_DEEDS, HOUSE_BLOCKS } from '../../src/engine/types';
 import { HOUSE, HOUSE_AT_FEUD, HOUSES, HOUSES_ALONE } from './samples/houses';
-import { ESTATE, ESTATE_NO_WILL, ESTATE_REFUSED, GIFT, GIFT_REFUSED, PACT_OFFERS, PASSING, STORY, STORY_ENDED } from './samples/estate';
+import { ESTATE, ESTATE_NO_WILL, ESTATE_REFUSED, GIFT, GIFT_REFUSED, HEIR_DAY, PACT_OFFERS, PASSING, RETIREMENT, STORY, STORY_ENDED } from './samples/estate';
 import { ADOPTION, FAMILY, FAMILY_ALONE, FAMILY_ASKS, FAMILY_COURTING, FAMILY_TOLD, PARTNERS, PLACES, TREE } from './samples/family';
 import { ITEM_FOR_CHAIR } from './samples/motion';
 import { FACES, PERSON } from './samples/person';
@@ -332,12 +332,18 @@ describe('the samples of the interface are like the answers of the game', () => 
   it('what the player leaves, gives and agrees', () => {
     const w = withPlayer('medium', { world: smallWorld(5, 0.05) }), { son, companyId } = addLegacy(w), me = w.playerId!;
     w.taxDue.push({ personId: me, fromId: son, left: 90_00, parts: 3, nextDay: w.day + 50 });
+    w.persons[me]!.birthDay = w.day - 70 * 366;
+    w.persons[son]!.birthDay = w.day - 30 * 366;
     const { ask } = asking(w), estate = ask<EstateView>('estate');
     // The parts of a will go by the company.
     const plain = (view: EstateView) => ({ ...view, will: view.will && { ...view.will, shares: Object.values(view.will.shares) } });
     expect(differences(plain(ESTATE), plain(estate))).toEqual([]);
     expect(differences(plain(ESTATE_NO_WILL), plain(ask<EstateView>('estate', null)))).toEqual([]);
     expect(differences(GIFT, ask<GiftTerms>('gift', son, null, 100_00))).toEqual([]);
+    expect(differences(RETIREMENT, ask<RetirementView>('retirement'))).toEqual([]);
+    const [heirId] = ask<RetirementView>('retirement').heirs, day = ask<HeirDayView>('heirDay', heirId);
+    // What a day of a life has beside its name goes by its kind.
+    expect(differences({ ...HEIR_DAY, gone: { ...HEIR_DAY.gone, life: null } }, { ...day, gone: { ...day.gone, life: null } })).toEqual([]);
     const offers = ask<PactOffer[]>('pact', companyId);
     expect(offers.length).toBeGreaterThan(0);
     expect(differences(PACT_OFFERS, offers)).toEqual([]);

@@ -58,5 +58,8 @@ export function partsByRule(view: EstateView, key: Exclude<RowKey, 'rest'>): Par
   return shareOut(WHOLE, has.filter(([, n]) => n > 0));
 }
 
+/** The parts of a row in whole hundredths that come to a hundred: what is lost in rounding goes to who loses most by it. None for a part under one. */
+export const shownParts = (parts: Parts): Map<Id, number> => shareOut(100, [...parts].filter(([, n]) => n > 0));
+
 /** The first more than half of it, and what is left to the others as before. */
 export const MORE_THAN_HALF = 510;

@@ -15,9 +15,11 @@ import { tradeListed } from '../../src/engine/listed';
 import { applyCommand } from '../../src/engine/player';
 import { deserialize, serialize } from '../../src/engine/save';
 import { advanceDays } from '../../src/engine/tick';
-import { PUBLIC, WORLD } from '../../src/engine/types';
+import { ESCROW, PUBLIC, WORLD } from '../../src/engine/types';
 import type { Company, Holding, Id, World } from '../../src/engine/types';
+import { playerEscrow } from '../../src/engine/playerBooks';
 import { newsView } from '../../src/engine/views';
+import { knownNetWorth } from '../../src/engine/views/player';
 import { mkCompany, mkFund, mkHolding, mkInvestor, mkPerson, smallWorld, withPlayer } from './helpers';
 
 vi.mock('../../src/engine/abilities', { spy: true });
@@ -437,4 +439,23 @@ it('a great sale through a holding teaches who decides for it, once, and not a s
     return vi.mocked(abilities.raisePotential).mock.calls.filter(([, id, ability]) => id === me && ability === 'finance').length;
   };
   expect(sell(false)).toBe(1);
+});
+
+it('an offer made by a holding leaves the player as rich as they were, whatever part of it is theirs, and so does taking it back (R240)', () => {
+  for (const [mine, isBelow] of [[510_000, false], [800_000, false], [1_000_000, false], [510_000, true]] as const) {
+    const w = withPlayer('large'), me = w.playerId!;
+    const top = mkHolding(w, { ceoId: me, holders: [[me, mine], ...(mine < 1_000_000 ? [[mkPerson(w).id, 1_000_000 - mine] as [Id, number]] : [])], cash: 100_000_000_00 });
+    const h = isBelow ? mkHolding(w, { ceoId: me, holders: [[top.id, 1_000]], cash: 100_000_000_00 }) : top;
+    for (const one of new Set([top, h])) syncBoard(w, one);
+    const c = mkCompany(w, { ceoId: mkPerson(w).id, stage: 'growth' }), seller = mkPerson(w).id;
+    issueShares(w, c.id, seller, 1_000);
+    const worth = () => { const { low, high } = knownNetWorth(w, me); return (low + high) / 2; };
+    const before = worth(), all = 69_000_000_00;
+    transfer(w, h.id, ESCROW, all, 'purchase');
+    w.player!.offers[1] = { id: 1, companyId: c.id, sellerId: seller, via: h.id, shares: 100, pricePerShare: all / 100, openedDay: w.day, decidesDay: w.day + 5 };
+    expect(playerEscrow(w)).toBeLessThanOrEqual((all * mine) / 1_000_000);
+    expect(Math.abs(worth() - before) / before).toBeLessThan(0.011);
+    expect(applyCommand(w, { c: 'cancelOffer', offerId: 1 })).toEqual({ ok: true });
+    expect(worth()).toBe(before);
+  }
 });

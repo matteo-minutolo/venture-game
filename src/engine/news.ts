@@ -2,8 +2,9 @@
 import { heldBy } from './blocs';
 import { dayFromIso, ymd } from './calendar';
 import { newId } from './ledger';
+import { isInReign, isOfPassage, reignsOf } from './reigns';
 import { FAMILY_NEWS } from './types';
-import type { Id, News, NewsKind, World } from './types';
+import type { Day, Id, News, NewsKind, World } from './types';
 import { hasPartBeneath } from './voices';
 
 /** Entries not about the player that are kept. */
@@ -90,7 +91,9 @@ export function foldPlayerNews(w: World): void {
   while (end < w.news.length && w.news[end]!.day < from) end++;
   if (end === 0) return;
 
-  const known = new Set<Id>();
+  const known = new Set<string>(), reigns = reignsOf(w);
+  /** Who was played then: what is told of who has gone stays as what is told of who is played. */
+  const playedOn = (day: Day): Id => reigns.find((reign) => isInReign(reign, day))?.personId ?? w.playerId!;
   const kept: News[] = [];
   const years = new Map<number, News>();
   for (const n of w.news.slice(0, end)) {
@@ -100,10 +103,11 @@ export function foldPlayerNews(w: World): void {
       kept.push(n);
       continue;
     }
-    const isFirst = bought > 0 && !known.has(n.companyId!);
-    if (isFirst) known.add(n.companyId!);
+    const played = playedOn(n.day), purchase = `${played}:${n.companyId}`;
+    const isFirst = bought > 0 && !known.has(purchase);
+    if (isFirst) known.add(purchase);
     // What stays whole is told once: it is in no sum.
-    if (isFirst || MILESTONES.includes(n.kind) || isBreakUp(n) || (n.personId === w.playerId && !passes(n))) {
+    if (isFirst || MILESTONES.includes(n.kind) || isBreakUp(n) || isOfPassage(w, n) || ((n.personId === played || n.personId === w.playerId) && !passes(n))) {
       kept.push(n);
       continue;
     }

@@ -27,6 +27,7 @@ import { closeLegacyOf, tellEstate } from './legacy';
 import { beginAsPlayer } from './marriage';
 import { letGoOfDead } from './memory';
 import { momentsOfALife } from './moments';
+import { passDealsOn } from './ownDeals';
 import { closeBuyoutsOf } from './partners';
 import { age } from './people';
 import { refundOffer } from './pending';
@@ -255,6 +256,7 @@ export function passOn(w: World, heirId: Id, why: Exclude<Head['why'], 'founded'
   const others = parts.filter(({ personId, cash, shares }) => personId !== heirId && (cash > 0 || shares.length > 0)).map(({ personId }) => personId);
   heads.push({ personId: heirId, from: w.day, to: null, why, ...(others.length > 0 && { heirs: others }) });
   delete w.dynasty!.grace;
+  delete w.dynasty!.alone;
   delete w.wills[beforeId];
 
   heir.repIndustry = fame;
@@ -275,12 +277,7 @@ export function passOn(w: World, heirId: Id, why: Exclude<Head['why'], 'founded'
     delete w.tradedToday[key];
   }
   // Who has lost by a deal of the one before with a holding says no to the heir who comes to decide for it, too (R223).
-  for (const id of w.holdingIds) {
-    const deal = w.companies[id]!.holding!.lastDeal;
-    if (deal?.withId !== beforeId) continue;
-    deal.withId = heirId;
-    if (deal.byId === heirId) delete deal.byId;
-  }
+  passDealsOn(w, beforeId, heirId);
   // What the heir owed them is owed to nobody.
   for (const loan of Object.values(state.lifeLoans)) if (loan.personId === heirId) delete state.lifeLoans[loan.id];
 
@@ -360,7 +357,12 @@ function retire(w: World, me: Id, { heirId, tax }: Extract<PassageCommand, { c: 
   const terms = retirementTerms(w)!;
   if (!terms.heirs.includes(heirId)) return refuse('notAnHeir');
   if (tax !== terms.tax) return refuse('termsChanged');
+  leaveTo(w, me, heirId);
+  return OK;
+}
 
+/** All of a retirement, once it is known that it may be: what each has had. */
+export function leaveTo(w: World, me: Id, heirId: Id): EstatePart[] {
   const concerned = [...new Set([...companiesOf(w, me), ...rolesOf(w, me).map(({ companyId }) => companyId)])].sort((a, b) => a - b);
   tellGone(w, me, 'headRetired');
   closeMotionsOf(w, me);
@@ -377,7 +379,7 @@ function retire(w: World, me: Id, { heirId, tax }: Extract<PassageCommand, { c: 
   sayAgain(w, me, said, parts);
   speakAfterPassage(w, parts);
   tellSeats(w, me, parts);
-  return OK;
+  return parts;
 }
 
 // ---- What the player asks

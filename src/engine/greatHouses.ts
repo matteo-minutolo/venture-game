@@ -89,15 +89,17 @@ export const closeHousesOf = (w: World, personId: Id): void => followHead(w, per
 
 // ---- What must hold
 
-/** Each a family there is, led by somebody alive of it; that of who is played, led by them, for as long as the dynasty goes on; ties of two of them, one a pair, in order, and with an end. */
+/** Each a family there is, led by somebody alive of it, who leads no other; that of who is played, led by them, for as long as the dynasty goes on; ties of two of them, one a pair, in order, and with an end. */
 export function checkHouses(w: World, report: (problem: string) => void): void {
   const { dynasty, playerId, passing } = w;
-  const isPlayed = (familyId: Id) => familyId === dynasty?.familyId;
+  const isPlayed = (familyId: Id) => familyId === dynasty?.familyId, leading = new Set<Id>();
   for (const key in w.houses) {
     const familyId = Number(key), { headId, fadingSince } = w.houses[familyId]!, head = w.persons[headId];
     if (w.families[familyId] === undefined) report(`house ${key}: of a family that is not there`);
-    if (head === undefined || (head.deathDay !== null && passing?.deadId !== headId)) report(`house ${key}: led by ${headId}, dead or missing`);
+    if (head === undefined || (head.deathDay !== null && !(isPlayed(familyId) && passing?.deadId === headId))) report(`house ${key}: led by ${headId}, dead or missing`);
     if (isPlayed(familyId) ? headId !== playerId : head?.familyId !== familyId) report(`house ${key}: led by ${headId}, who is not of it`);
+    if (leading.has(headId)) report(`house ${key}: led by ${headId}, who leads two`);
+    leading.add(headId);
     if (isPlayed(familyId) && fadingSince !== undefined) report(`house ${key}: that of who is played, and fading`);
   }
   if (dynasty !== null && (w.houses[dynasty.familyId] === undefined) !== (dynasty.ended !== undefined)) report('the family of who is played is a great one for as long as the dynasty goes on');

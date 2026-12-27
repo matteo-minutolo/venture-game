@@ -210,11 +210,11 @@ export function forgetOldHouses(w: World, named: ReadonlySet<Id> = new Set()): v
   }
 }
 
-/** Who decides for that family after them: whom their will says, if they are of the family; or else their eldest child of age, the eldest of the family who is, and with nobody of age the eldest; null if nobody is left. */
+/** Who decides for that family after them: whom their will says, if they are of the family; or else their eldest child of age, the eldest of the family who is, and with nobody of age the eldest; null if nobody is left. Never who is played, who may be of it by birth: they decide for that of the dynasty, and nobody for two. */
 export function headAfter(w: World, familyId: Id, leaverId: Id): Id | null {
   const children = kinOf(w, leaverId).children, named = w.wills[leaverId]?.heirId;
   const rank = (id: Id) => (id === named ? 0 : isMinor(w, id) ? 3 : children.includes(id) ? 1 : 2);
-  const own = (w.families[familyId]?.memberIds ?? []).filter((id) => id !== leaverId && w.persons[id]?.deathDay === null);
+  const own = (w.families[familyId]?.memberIds ?? []).filter((id) => id !== leaverId && id !== w.playerId && w.persons[id]?.deathDay === null);
   return own.sort((a, b) => rank(a) - rank(b) || w.persons[a]!.birthDay - w.persons[b]!.birthDay || a - b)[0] ?? null;
 }
 
@@ -226,9 +226,9 @@ export function endHouse(w: World, familyId: Id, why: 'faded' | 'died'): void {
   delete w.houses[familyId];
 }
 
-/** Of who has died, once their estate is settled: another decides for the family, or it is no more. That of who is played waits for who goes on (`passHouse`). */
+/** Of who has died, once their estate is settled: another decides for the family, or it is no more. That of who is played waits for who goes on (`passHouse`), and no other does. */
 export function followHead(w: World, deadId: Id): void {
-  if (deadId !== w.playerId) replaceHead(w, deadId, null, 'died');
+  replaceHead(w, deadId, deadId === w.playerId ? playedHouse(w) : null, 'died');
 }
 
 /** Of every great family that they decide for, but that one, somebody else does from today; or it is no more. */

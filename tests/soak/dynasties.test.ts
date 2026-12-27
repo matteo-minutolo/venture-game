@@ -47,7 +47,7 @@ describe('a family that leaves what it has', () => {
     expect(taxedPart(games)).toBeGreaterThan(0.1);
   }, LONG);
 
-  it('if it decides nothing, weighs less at every passage, and less than half after a century', () => {
+  it('if it decides nothing, weighs less at every passage, and after a century no more than half of what it would if nobody had died', () => {
     // What of it is for having died, and what for having such shares: the same hands, without a death. All that a test needs is asked for before it may end, or no machine would be given it.
     const games = played('idleDynasty', idleDynasty), long = played('idle, one long life', longLife(STRATEGIES.index));
     if (games.length === 0) return;
@@ -55,7 +55,13 @@ describe('a family that leaves what it has', () => {
     const at = (all: readonly DynastyGame[], year: number) => median(all.map(({ share }) => (share[year / 10 - 1] ?? 0) / share[0]!)).toFixed(2);
     for (const year of [30, 50, 70, 100]) console.log(`idle, after ${year} years, against what they had after ten: the family ${at(games, year)}, one long life ${at(long, year)}`);
     expect(keptAtPassage(games)).toBeLessThanOrEqual(0.7);
-    expect(median(games.map(({ share }) => (share[9] ?? 0) / share[0]!))).toBeLessThanOrEqual(0.5);
+    // Not against what they had at the beginning (R264): shares of the largest companies outgrow the wealth of all, whoever has them. World by world.
+    const kept = games.flatMap(({ seed, share }) => {
+      const other = long.find((one) => one.seed === seed)?.share[9];
+      return other === undefined ? [] : [(share[9] ?? 0) / other];
+    });
+    console.log(`idle, after a century against who never dies, world by world: ${kept.map((one) => one.toFixed(2)).join(' ')}`);
+    expect(median(kept)).toBeLessThanOrEqual(0.5);
   }, LONG);
 });
 

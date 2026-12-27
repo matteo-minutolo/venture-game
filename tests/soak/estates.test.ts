@@ -1,0 +1,78 @@
+/**
+ * A founder rich in shares and poor in cash dies, in thirty worlds of full size: whether whoever goes on still decides five years later, if they do nothing and if they do what the page advises; against the
+ * same death with no tax, for a company may be lost for a hundred other reasons. And heirs who are children, families with nobody, and wills that divide a company in two.
+ */
+import { describe, expect, it } from 'vitest';
+import { livePassages, SIZES } from './estates';
+import type { AfterPassage, Passage, Size } from './estates';
+import { median, soakSeeds } from './players';
+
+const LONG = 6_000_000;
+const SEEDS = 30;
+const sizes = Object.keys(SIZES) as Size[];
+type Play = Omit<Passage, 'seed'>;
+type Lives = ReturnType<typeof livePassages>;
+
+const of = (lives: Lives, key: string): AfterPassage[] => lives.map(({ after }) => after[key]!);
+const part = <T>(all: readonly T[], is: (one: T) => boolean): number => (all.length === 0 ? NaN : all.filter(is).length / all.length);
+/** The company is there, they decided the day after, and do not any more. */
+const lost = ({ lostIn }: AfterPassage): boolean => lostIn !== null;
+const percent = (x: number): string => `${Math.round(100 * x)}%`;
+
+/** One line for each way of going on. */
+function tell(name: string, lives: Lives): void {
+  for (const key of Object.keys(lives[0]?.after ?? {})) {
+    const all = of(lives, key), begun = all.filter(({ commanded }) => commanded);
+    console.log(`${name}, ${key}: decides the day after ${begun.length} of ${all.length}; of these after five years decides ${percent(part(begun, (one) => one.commands))}, has lost it ${percent(part(begun, lost))}, the company sold or ended ${percent(part(begun, ({ goneIn }) => goneIn !== null))};`
+      + ` sold in a hurry ${percent(part(all, ({ forced }) => forced > 0))} of the times, median ${percent(median(all.map(({ forced }) => forced)))} of the company; by choice ${percent(median(all.map(({ sold }) => sold)))}; days in the red ${median(all.map(({ inRed }) => inRed))};`
+      + ` tax on what they had ${percent(median(all.map(({ tax, part: theirs }) => tax / Math.max(1, theirs))))}; bankrupt ${percent(part(all, ({ bankrupt }) => bankrupt))}; family worth against the day before ${median(all.map(({ net, worth }) => net / worth)).toFixed(2)}`);
+  }
+}
+
+describe('a founder with shares and little cash', () => {
+  for (const size of sizes) {
+    it(`leaves a ${size} company to one of the children`, () => {
+      const base: Play = { size, cashPart: 0.04, will: 'all', heir: 'still' };
+      const lives = livePassages(`${size}, all to one, 4% in cash`, soakSeeds(SEEDS), {
+        silent: { ...base, heir: 'silent' }, still: base, advised: { ...base, heir: 'advised' }, 'still, no tax': { ...base, rates: [0, 0, 0] },
+        'still, 20% at most': { ...base, rates: [0.1, 0.2, 0.2] }, 'advised, 20% at most': { ...base, rates: [0.1, 0.2, 0.2], heir: 'advised' },
+      });
+      if (lives.length === 0) return;
+      tell(size, lives);
+      // Whoever does what the page says does better than who does nothing, and seldom loses the company for the tax.
+      expect(part(of(lives, 'advised'), lost)).toBeLessThanOrEqual(part(of(lives, 'still'), lost));
+      expect(part(of(lives, 'advised'), lost) - part(of(lives, 'still, no tax'), lost)).toBeLessThanOrEqual(0.15);
+    }, LONG);
+  }
+
+  it('with a fifth in cash the tax is paid without selling anything', () => {
+    const lives = livePassages('all to one, 25% in cash', soakSeeds(SEEDS), Object.fromEntries(sizes.map((size) => [size, { size, cashPart: 0.25, will: 'all', heir: 'still' } satisfies Play])));
+    if (lives.length === 0) return;
+    tell('a fifth in cash', lives);
+    for (const size of sizes) expect(part(of(lives, size), ({ forced }) => forced > 0)).toBeLessThanOrEqual(0.1);
+  }, LONG);
+});
+
+describe('other heirs', () => {
+  const base: Play = { size: 'middle', cashPart: 0.04, will: 'all', heir: 'still' };
+
+  it('a child does not go bankrupt, and the tax waits for them', () => {
+    const lives = livePassages('a child of ten', soakSeeds(SEEDS), { 'still, a child': { ...base, children: [10, 7], age: 50 }, 'advised, a child': { ...base, children: [10, 7], age: 50, heir: 'advised' } });
+    if (lives.length === 0) return;
+    tell('a child', lives);
+    for (const key of ['still, a child', 'advised, a child']) expect(part(of(lives, key), ({ bankrupt }) => bankrupt)).toBe(0);
+  }, LONG);
+
+  it('with nobody at all there is nobody to go on as', () => {
+    const lives = livePassages('nobody', soakSeeds(10), { nobody: { ...base, children: [], age: 90 } });
+    if (lives.length === 0) return;
+    console.log(`with neither spouse nor children, the dynasty ends: ${percent(part(of(lives, 'nobody'), ({ ended }) => ended))}`);
+  }, LONG);
+
+  it('a company divided in two, or by the law among three, is led by nobody', () => {
+    const lives = livePassages('divided', soakSeeds(SEEDS), { 'by law': { ...base, will: 'none' }, 'in halves': { ...base, will: 'halves' }, 'by law, advised': { ...base, will: 'none', heir: 'advised' } });
+    if (lives.length === 0) return;
+    tell('divided', lives);
+    for (const key of ['by law', 'in halves']) expect(part(of(lives, key), ({ commanded }) => commanded)).toBeLessThan(0.1);
+  }, LONG);
+});

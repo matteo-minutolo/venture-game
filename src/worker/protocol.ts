@@ -2,7 +2,7 @@
 import type { SaveErrorCode } from '../engine/save';
 import type { Cents, Command, ExecArea, Id, LeaveHow, LostWhy, PlayerSetup, PostRef, PurchaseEnd, PurchaseWhy, RefusalWhy, TraitId, World } from '../engine/types';
 import type { GainWhy } from '../engine/traits';
-import type { CourseEnd, FamilyAskView, Header, RedView, LifePerson, NewsView, TraitMark } from '../engine/viewTypes';
+import type { CourseEnd, FamilyAskView, GreatDayView, Header, RedView, LifePerson, NewsView, TraitMark } from '../engine/viewTypes';
 import type { NewGameOptions } from '../engine/worldgen';
 
 /** Game days per real second; 'max' is as many as the machine can. */
@@ -104,6 +104,8 @@ export interface CashAlert {
   yourVote?: true;
   nobody?: true;
   red?: RedView;
+  /** Of a holding: what comes of it on that day if no money does. */
+  holding?: { how: 'sells' | 'fails'; dayIso: string; isBelow: boolean };
 }
 
 /** Somebody the player had chosen for a post, whom a company they lead has sent away by itself: for want of cash, or because they looked poor. */
@@ -132,7 +134,7 @@ export interface FailedAlert {
  * have lost, or had asked for; setbacks to decide; and that they have come to have more to
  * do than anybody can, with what their operative posts are worth from now on, 0..1; companies they
  * lead that have cash for less than six months, and whether they look for capital by themselves (`delegated`); how a purchase ended.
- * Setbacks, posts lost, a yes to what they had asked for, a company short of cash and one of theirs that has failed stop time as decisions do (`Settings.autoPauseOnDecision`); offers have
+ * Setbacks, posts lost, a yes to what they had asked for, a company short of cash, one of theirs that has failed and a price named in a holding of theirs stop time as decisions do (`Settings.autoPauseOnDecision`); offers have
  * a choice of their own (`pausesForOffers`).
  */
 /** A course finished, with what the character of the player has made of the lesson. */
@@ -154,6 +156,8 @@ export type TickNotice =
   | { kind: 'family'; asks: FamilyAskView[]; stops: boolean }
   /** Who was played has died today: time stops, whatever has been chosen, until it is said as whom to go on (`Header.choosing`, query `passing`). */
   | { kind: 'passing' }
+  /** What one remembers of a family: a death near the player, a wedding, a birth. Not in `lifeNews`; `stops`: as for `life`. `rows` are the same days as the news tell them. */
+  | { kind: 'greatDay'; days: GreatDayView[]; rows: NewsView[]; stops: boolean }
   | { kind: 'postLost'; posts: (PostAlert & { how: LeaveHow; why: LostWhy | null })[] }
   | { kind: 'applicationAnswered'; answers: AnswerAlert[] }
   | { kind: 'overload'; focus: number }
@@ -161,6 +165,8 @@ export type TickNotice =
   | { kind: 'failed'; companies: FailedAlert[] }
   | { kind: 'execLet'; people: ExecLetAlert[] }
   | { kind: 'purchaseEnded'; purchases: PurchaseAlert[] }
+  /** A price named between two who have a holding together: to the player, who is to choose, or what has come of it. */
+  | { kind: 'buyout'; rows: NewsView[] }
   /** Never stops time: a course finished today, with what it has taught; and a trait that life has given the player. */
   | { kind: 'courseEnded'; course: CourseAlert }
   | { kind: 'traitGained'; trait: TraitId; why: GainWhy };

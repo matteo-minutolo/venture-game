@@ -16,7 +16,7 @@ import { beginWedding, endWedding } from '../../src/engine/household';
 import { kinOf } from '../../src/engine/kin';
 import { FAMILIES_FOR_OLD_GAMES, NOTES_OF_FAMILIES } from '../../src/engine/migrations/family';
 import { ESTATES_FOR_OLD_GAMES, NOTES_OF_ESTATES } from '../../src/engine/migrations/estate';
-import { HOLDINGS_FOR_OLD_GAMES } from '../../src/engine/migrations/holding';
+import { HOLDINGS_FOR_OLD_GAMES, NOTES_OF_HOLDINGS } from '../../src/engine/migrations/holding';
 import { bringKin } from '../../src/engine/people';
 import type { NewKin } from '../../src/engine/people';
 import { TRAIT_CHOICES_FOR_OLD_GAMES } from '../../src/engine/migrations/character';
@@ -97,6 +97,13 @@ export function mkWorld(seed: number): World {
     pacts: {},
     passing: null,
   };
+}
+
+/** The pack of a world in which nobody but the player has a holding, as before the groups of the world: for saves of versions that knew none, and for worlds that are to be as they were. */
+export function withoutGroups(pack: DataPack): DataPack {
+  const copy = structuredClone(pack);
+  copy.params.holding.reach = 'player';
+  return copy;
 }
 
 /**
@@ -478,8 +485,12 @@ const noted = <P extends WithNotes>({ bonds }: P, { weights, years }: P['bonds']
 
 /** The parameters of an old game with those of what people leave, as version 15 gives them (see migrations/estate.ts). */
 export const withEstates = <P extends WithNotes>(params: P) => ({ ...params, estate: ESTATES_FOR_OLD_GAMES, bonds: noted(params, NOTES_OF_ESTATES) });
-/** The same with those of families and of holdings too, as versions 13 and 14 give them (see migrations/family.ts). */
-export const withFamilies = <P extends WithNotes>(params: P) => withEstates({ ...params, ...FAMILIES_FOR_OLD_GAMES, holding: HOLDINGS_FOR_OLD_GAMES, bonds: noted(params, NOTES_OF_FAMILIES) });
+/** The same with those of holdings too, as version 14 gives them (see migrations/holding.ts). */
+export const withHoldings = <P extends WithNotes>(params: P) => withEstates({ ...params, holding: HOLDINGS_FOR_OLD_GAMES, bonds: noted(params, NOTES_OF_HOLDINGS) });
+/** The same with those of families too, as version 13 gives them (see migrations/family.ts). */
+export const withFamilies = <P extends WithNotes>(params: P) => withHoldings({
+  ...params, ...FAMILIES_FOR_OLD_GAMES, bonds: { ...noted(params, NOTES_OF_FAMILIES), kin: NOTES_OF_FAMILIES.kin, childhood: NOTES_OF_FAMILIES.childhood },
+});
 
 /**
  * The player has a family: somebody they have married, who has come into the world for it, and with whom they want another child; a daughter of eight at school, taught by
@@ -593,7 +604,7 @@ export function mkHolding(
  * few shares, and one that is listed; and the others in twos and threes of owners of the world.
  */
 export function addGroups(w: World): { line: Id[]; halved: Id; small: Id; listed: Id; all: Id[] } {
-  const me = w.playerId!;
+  const me = w.playerId!, own = w.holdingIds.length;
   const isFree = (c: Company) => w.player!.founded?.[c.id] === undefined && c.stage !== 'idea' && c.pendingMotionIds.length === 0;
   const free = w.companyIds.filter((id) => isFree(w.companies[id]!));
   const owners = free.map((id) => w.companies[id]!.ceoId).filter((id) => id !== me);
@@ -614,14 +625,15 @@ export function addGroups(w: World): { line: Id[]; halved: Id; small: Id; listed
   Object.assign(listed, { listed: true, price: 20_00 });
   listed.holding.listedOn = w.day;
   let lowest: Id | null = null;
-  while (w.holdingIds.length < 20) {
+  // Besides those that the world has made by itself.
+  while (w.holdingIds.length < own + 20) {
     const [a, b] = [owners[next % owners.length]!, owners[(next + 1) % owners.length]!];
     const holders: [Id, number][] = a === b ? [[a, 1_000]] : [[a, 700], [b, 300]];
     // Every third one is above the one before.
-    const top: [Id, number][] = lowest !== null && w.holdingIds.length % 3 === 0 ? [[lowest, 0.6]] : [];
+    const top: [Id, number][] = lowest !== null && (w.holdingIds.length - own) % 3 === 0 ? [[lowest, 0.6]] : [];
     lowest = mkHolding(w, { ceoId: a, holders, owns: [...top, ...under(1, 0.5)], cash: 80_000_00 }).id;
   }
-  return { line, halved: halved.id, small: small.id, listed: listed.id, all: [...w.holdingIds] };
+  return { line, halved: halved.id, small: small.id, listed: listed.id, all: w.holdingIds.slice(own) };
 }
 
 /** The holders of the company have said yes to the motion, however each of them would have voted: it is no more among those that wait, and is to be carried out. */

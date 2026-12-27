@@ -34,6 +34,11 @@ export interface DynastyParams {
     sameSex: number;
     /** From how many years older, below zero, to how many younger who they marry may be. */
     yearsApart: [number, number];
+    /**
+     * With fewer than so many of the player's blood who are young, or not of age yet, they marry and have children more easily, up to so many times with nobody left, and up to so
+     * many more children: a line that is about to end is helped, and one that is not goes on as it would.
+     */
+    few: { below: number; times: number; more: number };
   };
 }
 
@@ -140,7 +145,8 @@ const care = z.strictObject({ costM: cents, last: fraction, quicker: fraction, e
 
 export const familyLifeSchemas = {
   dynasty: z.strictObject({ reach: z.enum(['world', 'player']), living: whole, distantYears: whole, cardsAYear: count, mourningDays: count, noticesAYear: count,
-    relatives: z.strictObject({ marryY: ages, childY: ages, most: count, partY: fraction, sameSex: fraction, yearsApart: z.tuple([z.int().min(-40), z.int().max(40)]) }) }) satisfies z.ZodType<DynastyParams>,
+    relatives: z.strictObject({ marryY: ages, childY: ages, most: count, partY: fraction, sameSex: fraction, yearsApart: z.tuple([z.int().min(-40), z.int().max(40)]),
+      few: z.strictObject({ below: count, times: z.number().min(1).max(10), more: count }) }) }) satisfies z.ZodType<DynastyParams>,
   marriage: z.strictObject({
     offers: whole, known: count,
     places: eachOf(MEETING_PLACES, z.strictObject({ cost: byLifestyle })),

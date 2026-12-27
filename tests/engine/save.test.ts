@@ -11,9 +11,10 @@ import { openMotion } from '../../src/engine/governance';
 import { advanceDays } from '../../src/engine/tick';
 import type { World } from '../../src/engine/types';
 import { createWorld } from '../../src/engine/worldgen';
-import { addCharacter, addFounded, addLife, addWork, mkWorld, PLAYER, withoutTeams } from './helpers';
+import { addCharacter, addFounded, addLife, addWork, mkWorld, PLAYER, withoutGroups, withoutTeams } from './helpers';
 
-const pack = loadDataPack(rawFittizioIt);
+/** Most of these are made into saves of versions that knew no holdings. */
+const pack = withoutGroups(loadDataPack(rawFittizioIt));
 
 /** A mid-month world in which the player has something of every kind under way. */
 function busyWorld(): World {

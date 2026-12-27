@@ -69,9 +69,10 @@ export type LifeNeed =
   | 'neverTalked'
   /**
    * Of the other, by what everybody can tell: that they could be short of money (they lead no company but a young one or one in decline, are paid no more than a good
-   * way of life costs, and are worth little); that they are at the head of no grown company; that finance is not their trade.
+   * way of life costs, and are worth little); the same, or that they have just lost their post or lead a company that cannot pay its way, whatever they hold; that they
+   * are at the head of no grown company; that finance is not their trade.
    */
-  | 'theyCouldNeed' | 'theyAreNoHead' | 'theyAreNewToFinance'
+  | 'theyCouldNeed' | 'theyMayBorrow' | 'theyAreNoHead' | 'theyAreNewToFinance'
   /** Of the company in common: at least one more person has shares of it; of the one that the player leads, that it is more than an idea, and has somebody to sell to. */
   | 'thirdPartner' | 'hasCustomers'
   /** Of the player: they are married; they court somebody; besides who the card is about and who they are married to, another relative of theirs, of age, is alive. */
@@ -80,6 +81,8 @@ export type LifeNeed =
   | 'theyLiveHere' | 'twoAtHome'
   /** Of a relative of age: they are not married; they have a post in the company that the player leads, `{azienda}`. */
   | 'theyAreNotWed' | 'theyWorkForMe'
+  /** Of a relative: they have finished studying; they have been married for a year at least. */
+  | 'theyStudyNoMore' | 'theyAreWedLong'
   /**
    * Of the player: they decide for a holding with at least two companies that work under it. Of the holding in common: it has paid its holders nothing for years; its other half, who the card is
    * about, has named a price and the player has not answered. Of the company in common: somebody else leads another of the group.
@@ -96,13 +99,13 @@ export type LifeNeed =
    */
   | 'noWill' | 'hasWill' | 'afterADeath' | 'gaveToAnother' | 'ledByTheLast';
 /** Those of them that the family alone answers. */
-export const FAMILY_NEEDS: readonly LifeNeed[] = ['wed', 'courts', 'otherKin', 'theyLiveHere', 'twoAtHome', 'theyAreNotWed', 'theyWorkForMe'];
+export const FAMILY_NEEDS: readonly LifeNeed[] = ['wed', 'courts', 'otherKin', 'theyLiveHere', 'twoAtHome', 'theyAreNotWed', 'theyWorkForMe', 'theyStudyNoMore', 'theyAreWedLong'];
 /** And those that the group of the player does. */
 export const GROUP_NEEDS: readonly LifeNeed[] = ['group', 'groupUnpaid', 'namedPrice', 'otherLeader', 'holdingInLine', 'underTwoHoldings', 'childrenLead', 'kinTogether'];
 /** And those that wills, gifts and heirs do. */
 export const ESTATE_NEEDS: readonly LifeNeed[] = ['noWill', 'hasWill', 'afterADeath', 'gaveToAnother', 'ledByTheLast'];
 export const LIFE_NEEDS: readonly LifeNeed[] = [
-  'leads', 'team', 'post', 'noPost', 'livesSimply', 'notRich', 'holds', 'works', 'holdsOthers', 'rival', 'noMentor', 'noPupil', 'roomForTrait', 'tired', 'theyAreIdle', 'theyArePoorer', 'knownForYears', 'neverTalked', 'theyCouldNeed', 'theyAreNoHead', 'theyAreNewToFinance', 'thirdPartner', 'hasCustomers',
+  'leads', 'team', 'post', 'noPost', 'livesSimply', 'notRich', 'holds', 'works', 'holdsOthers', 'rival', 'noMentor', 'noPupil', 'roomForTrait', 'tired', 'theyAreIdle', 'theyArePoorer', 'knownForYears', 'neverTalked', 'theyCouldNeed', 'theyMayBorrow', 'theyAreNoHead', 'theyAreNewToFinance', 'thirdPartner', 'hasCustomers',
   ...FAMILY_NEEDS, ...GROUP_NEEDS, ...ESTATE_NEEDS,
 ];
 
@@ -177,6 +180,8 @@ export interface LifeCardDef {
   needs: LifeNeed[];
   /** What it tells happens once in a life: not even years later does it come again, whoever it would be about. */
   once?: true;
+  /** Whoever it is about lives by themself from then on, however it ends. */
+  leavesHome?: true;
   /** How often it comes, relative to the others that fit. */
   weight: number;
   options: LifeOption[];
@@ -241,6 +246,7 @@ const cardSchema: z.ZodType<LifeCardDef> = z.strictObject({
   fame: z.number().min(1).max(5).optional(),
   needs: z.array(z.enum(LIFE_NEEDS)),
   once: z.literal(true).optional(),
+  leavesHome: z.literal(true).optional(),
   weight: z.number().positive(),
   options: z.array(z.strictObject({
     trait: text.optional(),
@@ -424,6 +430,10 @@ export interface BondParams {
   /** What each kind of note counts for on the day, from -100 to 100; and in how many years it fades to nothing, in a straight line. */
   weights: Record<NoteKind, number>;
   years: Record<NoteKind, number>;
+  /** What being the child of the player, a parent or who they are married to counts for by itself, for as long as they are. */
+  kin: { child: number; parent: number; spouse: number };
+  /** How many times as long what a child and a parent have lived together before the child was of age is kept in mind. */
+  childhood: number;
   /** What the same kind from the same person counts the second time, as a part of the one before; and so on. */
   again: number;
   /** The most that two characters make people like each other, or not. */
@@ -474,7 +484,7 @@ export interface LifeParams {
   /**
    * What somebody asks for themself: so many months of what they earn, or of the usual way of life if that is more, and never more than this part of what the player
    * has. With less than `leastMonths` of it to give nobody asks. Whoever is worth more than `worthMonths` of it is not short of money. A loan is asked only by who has at hand so little that it is at
-   * least `loanPart` of it: the others would not need it.
+   * least `loanPart` of it, or by who has just lost their post or leads a company that cannot pay its way: the others would not need it.
    */
   asked: Record<LifeSum, { months: number; part: number }> & { leastMonths: number; loanPart: number; worthMonths: number };
 }
@@ -488,6 +498,8 @@ const eachOf = <K extends string, T extends z.ZodType>(keys: readonly K[], of: T
 export const bondParamsSchema: z.ZodType<BondParams> = z.strictObject({
   weights: eachOf(NOTE_KINDS, z.int().min(-100).max(100)),
   years: eachOf(NOTE_KINDS, positive),
+  kin: z.strictObject({ child: z.int().min(0).max(100), parent: z.int().min(0).max(100), spouse: z.int().min(0).max(100) }),
+  childhood: z.number().min(1),
   again: fraction,
   affinity: z.int().min(0).max(100),
   people: whole,

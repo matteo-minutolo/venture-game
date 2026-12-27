@@ -21,6 +21,27 @@ export function nameKey(name: string): string {
   return words.join(' ');
 }
 
+/** Of the names compared of late: a world has tens of thousands, nearly always the same, and each new one is compared with all. */
+const keys = new Map<string, string>();
+const MOST_KEYS = 200_000;
+
+/** The same, for names that are asked about again and again. */
+function keptKey(name: string): string {
+  let key = keys.get(name);
+  if (key === undefined) {
+    if (keys.size >= MOST_KEYS) keys.clear();
+    keys.set(name, key = nameKey(name));
+  }
+  return key;
+}
+
+/** Whether a company the world knows, live or ended, is called the same (`nameKey`), or one of those whose names are kept for real ones. */
+export function isNameTaken(w: World, name: string): boolean {
+  const key = nameKey(name);
+  for (const known of [w.companies, w.tombstones]) for (const id in known) if (keptKey(known[id]!.name) === key) return true;
+  return w.identities?.taken.companies.some((other) => keptKey(other) === key) ?? false;
+}
+
 /** The name the game drew for a company, whatever it is called. */
 export const drawnNameOf = (w: World, c: Pick<Company, 'id' | 'name'>): string => w.identities?.drawnNames[c.id] ?? c.name;
 

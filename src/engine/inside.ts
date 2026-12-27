@@ -7,7 +7,7 @@
 import { averageAbility } from './abilities';
 import { growthPush, productPush, withTeam } from './atWork';
 import { nextQuarterStart, quarterStart } from './calendar';
-import { voiceOf, waysOf } from './blocs';
+import { holdingsDecidedBy, voiceOf, waysOf } from './blocs';
 import { boundUntil, isNoted, postsLeft } from './careers';
 import { sectorPush } from './cycles';
 import { sectorById } from './datapack';
@@ -368,6 +368,6 @@ export function mostToSubscribe(w: World, round: Round, holderId: Id): Cents | n
   const c = companyOf(w, round.companyId);
   if (!isTheirPrice && mayTrade(w, personId, c).ok) return null;
   const ways = waysOf(w, c, personId).map((way) => way.holderId);
-  const elsewhere = [personId, ...w.holdingIds.filter((id) => voiceOf(w, id) === personId)].reduce((sum, id) => (id === holderId ? sum : sum + (round.commitments[id] ?? 0)), 0);
+  const elsewhere = [personId, ...holdingsDecidedBy(w, personId)].reduce((sum, id) => (id === holderId ? sum : sum + (round.commitments[id] ?? 0)), 0);
   return Math.max(0, ways.reduce((sum, id) => sum + proRataOf(w, round, id), 0) - elsewhere);
 }

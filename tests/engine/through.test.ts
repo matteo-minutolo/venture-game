@@ -100,7 +100,8 @@ describe('the same purchase, by me or through my holding', () => {
           expect(checkInvariants(one).filter((what) => !/^offer \d+: open from/.test(what))).toEqual([]);
         }
         const from = alone0.news.length;
-        const told = (one: World) => one.news.slice(from).map(({ id, ...news }) => (void id, news));
+        // But for which holding it was, that its own page may say it.
+        const told = (one: World) => one.news.slice(from).map(({ id, data: { viaId, ...data }, ...news }) => (void id, expect([undefined, one === through ? h : undefined]).toContain(viaId), { ...news, data }));
         expect(told(through)).toEqual(told(alone));
         // But for the tax, which is another for each of the two.
         const mine = balance(alone, me) - balance(alone0, me) + alone.player!.taxPaidTotal - alone0.player!.taxPaidTotal;
@@ -282,7 +283,7 @@ describe('with one’s own holding (R211)', () => {
     }
   });
 
-  it('the same shares do not go back within a year, whoever of the two had them first', () => {
+  it('the same shares do not go back within two years, whoever of the two had them first', () => {
     for (const first of [false, true]) {
       const { w, me, h, works, outsider } = scene();
       transferShares(w, works, outsider, me, 1_000);
@@ -293,7 +294,7 @@ describe('with one’s own holding (R211)', () => {
       expect(go(first)).toEqual(OK);
       expect(go(!first)).toEqual(refused('dealtLately'));
       sound(w);
-      w.day += 364;
+      w.day += 729;
       expect(go(!first)).toEqual(refused('dealtLately'));
       w.day += 1;
       expect(go(!first)).toEqual(OK);

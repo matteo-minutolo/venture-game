@@ -35,7 +35,7 @@ import { closeFamilyOf, stepFamilyMonth, stepFamilyYear } from './household';
 import { stepPlayerDay, stepPlayerMonth } from './player';
 import { tidyWork } from './commands';
 import { closeBondsOf } from './bonds';
-import { stepGroupsYear } from './groups';
+import { stepGroupsMonth } from './groups';
 import { stepHoldingsMonth } from './holdingMonth';
 import { isHolding } from './holdings';
 import { stepHoldingPricesDay, stepHoldingsQuarter, stepPartnersDay } from './partners';
@@ -356,6 +356,7 @@ function stepMonth(w: World): void {
   stepAcquisitionsMonth(w);
   // What the player had pending on them was agreed before the news.
   for (const { id } of stepChallengesMonth(w)) cancelPendingOn(w, id);
+  stepGroupsMonth(w);
   stepPlayerMonth(w);
   stepJobsMonth(w);
   stepSetbacksMonth(w);
@@ -428,7 +429,6 @@ function stepYear(w: World): void {
   stepFameYear(w);
   stepFundsYear(w);
   forEachCompany(w, (c) => maybeProposeDividend(w, c));
-  stepGroupsYear(w);
 }
 
 /**

@@ -13,7 +13,7 @@ import { monthlyBurn, monthlyCosts, runwayMonths, wantedStaff } from './financia
 import { dearestPaid, foundedOf, keepPowers } from './founded';
 import { holdingCostsM, isHolding } from './holdings';
 import { pendingMotions } from './governance';
-import { nameKey, shownNames } from './identities';
+import { isNameTaken } from './identities';
 import { askersOf, isByIdea, putIn } from './ideaWorth';
 import type { Asker } from './ideaWorth';
 import { matchingInvestors } from './investors';
@@ -76,9 +76,7 @@ export function nameProblem(w: World, name: string): 'invalidName' | 'nameTaken'
   if (length < NAME_SHORTEST || length > NAME_LONGEST || !/[\p{L}\p{N}]/u.test(shown)) return 'invalidName';
   // What nobody sees would make two names out of one, or write a name backwards; accents without end would cover the lines around it.
   if (/\p{C}|\p{Default_Ignorable_Code_Point}|\p{M}{3}/u.test(shown)) return 'invalidName';
-  const key = nameKey(shown);
-  const taken = [...shownNames(w), ...(w.identities?.taken.companies ?? [])];
-  return taken.some((other) => nameKey(other) === key) ? 'nameTaken' : null;
+  return isNameTaken(w, shown) ? 'nameTaken' : null;
 }
 
 /**

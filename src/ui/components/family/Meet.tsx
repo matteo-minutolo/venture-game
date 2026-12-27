@@ -27,7 +27,7 @@ function Offer({ offer, quarter, place, sex, say }: { offer: PartnersView['offer
       <Portrait id={id ?? index} name={name} size="page" facts={{ look, sex: offer.sex, age }} dress={place === 'work' ? 'smart' : 'relaxed'} />
       <div>
         <p className="family-met-name">{name}</p>
-        <p className="quiet num">{ageText(age)}{id !== null && <> · {t.known}</>}</p>
+        <p className="quiet num">{ageText(age)}</p>
         {traits.length > 0 && (
           <ul className="trait-badges" aria-label={t.traits}>
             {traits.map((trait) => {

@@ -8,7 +8,7 @@ export const FAMILIES_FOR_OLD_GAMES = {
   dynasty: {
     reach: 'player', living: 40, distantYears: 30, cardsAYear: 2, mourningDays: 30, noticesAYear: 6,
     relatives: {
-      marryY: [[18, 0], [22, 0.05], [27, 0.13], [38, 0.06], [50, 0.015], [65, 0]], childY: [[18, 0.25], [30, 0.25], [38, 0.1], [45, 0]], most: 3, partY: 0.006, sameSex: 0.05, yearsApart: [-6, 8],
+      marryY: [[18, 0], [22, 0.05], [27, 0.13], [38, 0.06], [50, 0.015], [65, 0]], childY: [[18, 0.25], [30, 0.25], [38, 0.1], [45, 0]], most: 3, partY: 0.006, sameSex: 0.05, yearsApart: [-6, 8], few: { below: 5, times: 2, more: 1 },
     },
   },
   marriage: {
@@ -28,7 +28,7 @@ export const FAMILIES_FOR_OLD_GAMES = {
     cold: { below: 15, months: 12 },
     settlement: { part: 0.25, most: 0.5 },
     againYears: 6,
-    spouseLiving: 0.4,
+    spouseLiving: 0.2,
   },
   children: {
     chance: [[18, 0.5], [30, 0.5], [38, 0.3], [45, 0]],
@@ -39,12 +39,12 @@ export const FAMILIES_FOR_OLD_GAMES = {
     edge: 0.5,
     mostEdge: 0.125,
     traits: [{ at: 8, chance: 1 }, { at: 16, chance: 0.5 }],
-    livingM: [40000, 90000, 250000],
+    livingM: [20000, 45000, 125000],
   },
   upbringing: {
     ages: [6, 11, 14],
     answerDays: 30,
-    schools: { state: { costY: 0, ahead: 0 }, private: { costY: 1200000, ahead: 0.06 }, abroad: { costY: 4500000, ahead: 0.1 } },
+    schools: { state: { costY: 0, ahead: 0 }, private: { costY: 1200000, ahead: 0.12 }, abroad: { costY: 4500000, ahead: 0.2 } },
     mentor: { fromAge: 14, opinion: 20, stars: 3.5, adds: 0.04 },
   },
   placing: { tooHighBy: 1, years: 2, lesson: 1.5, leave: 1.5 },
@@ -66,10 +66,12 @@ export const FAMILIES_FOR_OLD_GAMES = {
   },
 };
 
-/** What the new kinds of notes count for, and for how long: for each a number that an old game does not have. */
+/** What the new kinds of notes count for, and for how long: for each a number that an old game does not have; and what being family counts for, and how much longer a childhood is kept in mind. */
 export const NOTES_OF_FAMILIES = {
   weights: { marriedIn: 20, left: -30, wishDenied: -20, wishHelped: 15, passedOver: -15 },
   years: { marriedIn: 8, left: 10, wishDenied: 8, wishHelped: 8, passedOver: 5 },
+  kin: { child: 30, parent: 30, spouse: 30 },
+  childhood: 4,
 };
 
 /** A copy of `src/datapacks/fittizio-it/familyEvents.json` as it was when this step was released: they come after those an old game has, for which of them is drawn goes by its place. */
@@ -599,6 +601,7 @@ export const FAMILY_CARDS_FOR_OLD_GAMES: readonly unknown[] = [
     age: [18, 120],
     theirAge: [18, 24],
     needs: ['theyAreNotWed'],
+    leavesHome: true,
     weight: 1,
     prudent: 0,
     options: [
@@ -618,7 +621,7 @@ export const FAMILY_CARDS_FOR_OLD_GAMES: readonly unknown[] = [
     who: ['grownChild'],
     age: [18, 120],
     theirAge: [18, 25],
-    needs: ['theyAreIdle'],
+    needs: ['theyAreIdle', 'theyStudyNoMore'],
     weight: 1,
     prudent: 0,
     options: [
@@ -665,7 +668,7 @@ export const FAMILY_CARDS_FOR_OLD_GAMES: readonly unknown[] = [
     who: ['grownChild'],
     age: [18, 120],
     theirAge: [20, 50],
-    needs: ['theyCouldNeed'],
+    needs: ['theyCouldNeed', 'theyStudyNoMore'],
     weight: 1,
     prudent: 0,
     options: [
@@ -689,7 +692,7 @@ export const FAMILY_CARDS_FOR_OLD_GAMES: readonly unknown[] = [
     theme: 'family',
     who: ['childInLaw'],
     age: [18, 120],
-    needs: [],
+    needs: ['theyAreWedLong'],
     weight: 1,
     prudent: 0,
     options: [
@@ -907,7 +910,7 @@ export function toFamilies(raw: any): any {
       ...raw.pack,
       lifeEvents: [...raw.pack.lifeEvents, ...structuredClone(FAMILY_CARDS_FOR_OLD_GAMES)],
       params: {
-        ...params, bonds: { ...params.bonds, weights: { ...weights, ...NOTES_OF_FAMILIES.weights }, years: { ...years, ...NOTES_OF_FAMILIES.years } }, ...structuredClone(FAMILIES_FOR_OLD_GAMES),
+        ...params, bonds: { ...params.bonds, weights: { ...weights, ...NOTES_OF_FAMILIES.weights }, years: { ...years, ...NOTES_OF_FAMILIES.years }, kin: { ...NOTES_OF_FAMILIES.kin }, childhood: NOTES_OF_FAMILIES.childhood }, ...structuredClone(FAMILIES_FOR_OLD_GAMES),
       },
     },
     dynasty,

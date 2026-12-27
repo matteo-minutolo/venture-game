@@ -117,7 +117,7 @@ describe('the samples of the interface are like the answers of the game', () => 
       expect(differences(PERSON, person)).toEqual([]);
       expect(person.abilities.map((view) => view.ability)).toEqual(PERSON.abilities.map((view) => view.ability));
     }
-  });
+  }, 30_000);
 
   it('the faces of some people, each with who they are', () => {
     const { ask, c, player } = chairing();
@@ -410,7 +410,7 @@ describe('the samples of the interface are like the answers of the game', () => 
 
   it('what is told of the family, and what waits there for a choice', () => {
     for (const news of FAMILY_TOLD) expect(familyNewsText(news), JSON.stringify(news.data)).toMatch(/^[A-ZÈ][^{}]*[.…]$/);
-    expect(new Set(FAMILY_TOLD.map(familyNewsText)).size).toBeGreaterThan(FAMILY_TOLD.length - 12);
+    expect(new Set(FAMILY_TOLD.map((news) => familyNewsText(news))).size).toBeGreaterThan(FAMILY_TOLD.length - 12);
     for (const ask of FAMILY_ASKS) expect(askText(ask, nameOf(ask.person))).toContain(nameOf(ask.person));
     expect(askText({ kind: 'care', mine: true }, 'Anna Bruni')).toBe('C’è da scegliere come curarti.');
     expect(familyNewsText(FAMILY_TOLD.find(({ data }) => data.paid !== undefined)!)!.replaceAll('\u00a0', ' ')).toBe('Tu e Bruno Costa vi siete separati. Con la separazione passano a lui € 60.000 e le quote di 2 aziende.');

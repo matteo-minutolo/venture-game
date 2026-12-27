@@ -1180,3 +1180,22 @@ dd .rule-stuck,
   background: var(--raised);
   border-left: 3px solid var(--brass);
 }
+
+.holding-short h3 {
+  margin: 8px 0 6px;
+  font-size: 14px;
+}
+
+.holding-short li {
+  margin: 4px 0 0 18px;
+  list-style: disc;
+}
+
+.holding-short .add-money {
+  justify-items: start;
+}
+
+.buyout-form {
+  display: block;
+  margin-top: 14px;
+}

@@ -28,7 +28,7 @@ export type Change =
   | ({ kind: 'dissolve'; to: 'mine' | { name: string } | null } & OfHolding)
   | ({ kind: 'handUp'; owned: HoldingView['owned'] } & OfHolding)
   | ({ kind: 'branch'; owned: HoldingView['owned']; myShares: number } & OfHolding)
-  | ({ kind: 'buyout'; perShare: { low: Cents; high: Cents; exact: boolean }; otherShares: number } & OfHolding);
+  | ({ kind: 'buyout'; perShare: { low: Cents; high: Cents; exact: boolean }; sellsFrom: Cents; otherShares: number } & OfHolding);
 
 interface FrameProps {
   title: string;
@@ -208,7 +208,7 @@ function JoinDialog({ change: { holdingId, name }, onClose }: { change: OfHoldin
   );
 }
 
-function BuyoutDialog({ change: { holdingId, name, perShare, otherShares }, onClose }: { change: Extract<Change, { kind: 'buyout' }>; onClose(done: string | null): void }) {
+function BuyoutDialog({ change: { holdingId, name, perShare, sellsFrom, otherShares }, onClose }: { change: Extract<Change, { kind: 'buyout' }>; onClose(done: string | null): void }) {
   const run = useStore((s) => s.run), cash = useStore((s) => s.header?.cash ?? 0);
   const [price, setPrice] = useState<Cents | null>(null);
   const act = async () => {
@@ -216,11 +216,12 @@ function BuyoutDialog({ change: { holdingId, name, perShare, otherShares }, onCl
     return refusal === null ? null : it.errors[refusal];
   };
   return (
-    <Dialog title={fill(t.buyout.title, { name })} text={t.buyout.text} disabled={price === null} act={act} onCancel={() => onClose(null)} onDone={() => onClose(t.buyout.done)}>
-      <AmountInput
-        label={t.buyout.price} available={Math.floor(cash / Math.max(1, otherShares))} hint={<span className="quiet">{groupPage.page.worthEach}: <EstimateText value={perShare} /></span>}
+    <Dialog title={fill(t.buyout.title, { name })} text={fill(t.buyout.text, { least: fmtExactMoney(sellsFrom) })} disabled={price === null} act={act} onCancel={() => onClose(null)} onDone={() => onClose(t.buyout.done)}>
+      <div className="change-form buyout-form"><AmountInput
+        label={t.buyout.price} available={Math.floor(Number.MAX_SAFE_INTEGER / Math.max(1, otherShares))} tooMuch={it.errors.invalidAmount}
+        check={(value) => (value * otherShares > cash ? fill(t.buyout.tooMuch, { total: fmtExactMoney(value * otherShares), cash: fmtExactMoney(cash) }) : null)} hint={<span className="quiet">{groupPage.page.worthEach}: <EstimateText value={perShare} /></span>}
         echo={(value) => fill(t.buyout.ready, { total: fmtExactMoney(value * otherShares) })} onValid={setPrice}
-      />
+      /></div>
     </Dialog>
   );
 }

@@ -322,12 +322,14 @@ export type NoteKind =
   | 'marriedIn' | 'left' | 'wishDenied' | 'wishHelped'
   /** Of who works in a company: the other has put a relative above them who was not up to it. */
   | 'passedOver'
+  /** Of who is in a holding with the other: a deal of the other with it has cost them money. */
+  | 'ownDeal'
   /** Of who is among the heirs of somebody: the other has had much more than they have; and of who knew somebody well, that the other comes after them. */
   | 'slighted' | 'heirOf';
 
 export const NOTE_KINDS: readonly NoteKind[] = [
   'familyFriend', 'votedWith', 'votedAgainst', 'savedCompany', 'hired', 'dismissed', 'gaveShares', 'fairDeal', 'hardDeal', 'pushedOut', 'madeRich', 'lostMoney',
-  'keptWord', 'brokeWord', 'timeTogether', 'madePeace', 'event', 'marriedIn', 'left', 'wishDenied', 'wishHelped', 'passedOver',
+  'keptWord', 'brokeWord', 'timeTogether', 'madePeace', 'event', 'marriedIn', 'left', 'wishDenied', 'wishHelped', 'passedOver', 'ownDeal',
   'slighted', 'heirOf',
 ];
 
@@ -472,6 +474,8 @@ export interface Holding {
   lastBuyout: Day | null;
   /** By company, the last day on which shares of it came in from who decides for the holding, and that on which they went out to them; absent if none ever did. */
   dealt?: Record<Id, { in?: Day; out?: Day }>;
+  /** The last deal of those, where there were others in it: which shares, what they were counted for, and with whom. Whoever has lost by it says no to the next (R223). */
+  lastDeal?: OwnDeal;
   /** Who leads it, if they have been voted in, or kept there by a vote: they decide for it also where somebody else has more than they have (R211); absent if not. */
   votedIn?: Id;
   /** The day it was listed; absent if it is not. */
@@ -479,6 +483,12 @@ export interface Holding {
   /** The logo that who founded it has given it; absent for the automatic one. */
   logo?: SavedShape;
 }
+
+/**
+ * Shares of a company that went into a holding from who decides for it (`withId`), or out of it to them; or to and from one who is one side with them (`isSideOf`, governance.ts), who is then `byId`: what one
+ * may not do to their partners they may not do through a relative. `felt`: whoever lost by it thinks the worse of the player already.
+ */
+export interface OwnDeal { companyId: Id; way: 'in' | 'out'; shares: number; value: Cents; day: Day; withId: Id; byId?: Id; felt?: true }
 
 export interface Buyout { byId: Id; toId: Id; pricePerShare: Cents; openedDay: Day; until: Day }
 
@@ -912,12 +922,12 @@ export type NewsKind =
 
 /**
  * Somebody the player was courting is no more so; has asked them to marry; a wedding; an end to a marriage; that the other thinks of leaving; a child born or adopted;
- * one come of age; what a relative feels, or feels no more; a relative who has died; one who has finished studying.
+ * one come of age; what a relative feels, or feels no more; a relative who has died; one who has finished studying; a trait that has formed in a child of the player's.
  */
 export type FamilyNews =
-  | 'courtshipEnded' | 'proposalReceived' | 'married' | 'parted' | 'marriageCold' | 'childCame' | 'cameOfAge' | 'healthChanged' | 'relativeDied' | 'studiesOver';
+  | 'courtshipEnded' | 'proposalReceived' | 'married' | 'parted' | 'marriageCold' | 'childCame' | 'cameOfAge' | 'healthChanged' | 'relativeDied' | 'studiesOver' | 'traitFormed';
 export const FAMILY_NEWS: readonly FamilyNews[] = [
-  'courtshipEnded', 'proposalReceived', 'married', 'parted', 'marriageCold', 'childCame', 'cameOfAge', 'healthChanged', 'relativeDied', 'studiesOver',
+  'courtshipEnded', 'proposalReceived', 'married', 'parted', 'marriageCold', 'childCame', 'cameOfAge', 'healthChanged', 'relativeDied', 'studiesOver', 'traitFormed',
 ];
 
 /**
@@ -942,6 +952,21 @@ export const ESTATE_NEWS: readonly EstateNews[] = [
   'seatsPassed', 'leaderless', 'affairsClosed', 'promiseCut', 'contactsPassed', 'estateTax', 'taxPart', 'taxOver', 'taxWaits', 'taxSale', 'estateSold',
   'pactMade', 'pactRenewed', 'pactLeft', 'pactLed', 'pactOver', 'yearsAhead', 'descendantsCame', 'dynastyEnded',
 ];
+
+/**
+ * A life card about somebody, once it is over: the day; `LifeCardDef.id`; the option taken; whether it ended well; whether the player chose it, or nobody did in time; how much it counted between
+ * the two (lifeEvents.ts); and the company it was about, which may be no more.
+ */
+export type CardMoment = [day: Day, defId: string, option: number, isGood: 0 | 1, isMine: 0 | 1, counts: number, companyId: Id | null];
+/** What may come to a child of the player's without a card, and is remembered all the same (moments.ts). */
+export type MilestoneKind = 'school' | 'studies' | 'teacher' | 'studiesOver' | 'firstJob' | 'ownHome' | 'wedding' | 'firstChild';
+export const MILESTONES: readonly MilestoneKind[] = ['school', 'studies', 'teacher', 'studiesOver', 'firstJob', 'ownHome', 'wedding', 'firstChild'];
+/**
+ * One of those days. The detail: of a school `first` or `next` and which; of studies, chosen or finished, how far and in what; of a teacher what they teach; of a job the area, or `ceo`; else nothing.
+ * `isGood` is 0 for studies against their wish. Last who else it was, or the company of the job: they may be no more.
+ */
+export type DayMoment = [day: Day, kind: MilestoneKind, detail: string, isGood: 0 | 1, isMine: 0 | 1, counts: number, otherId: Id | null];
+export type Moment = CardMoment | DayMoment;
 
 /** An entry of the event log (kept by news.ts). */
 export interface News {
@@ -1176,6 +1201,8 @@ export interface PlayerState {
   lifeSince?: Day;
   /** The last day each card came: by `LifeCardDef.id`, and by that, a colon and the id of whom it was about, as long as they live. */
   lifeLast: Record<string, Day>;
+  /** By person, living or remembered, what the player and they have lived together, the oldest first: of all there has been, what counted most. Absent until the first. */
+  moments?: Record<Id, Moment[]>;
   /** By person, the day they last asked something of them (`approach`), as long as it keeps them from asking again. */
   favours: Record<Id, Day>;
   /** Money they have lent, which is not theirs until it comes back: it counts in nothing they are worth. */
@@ -1306,6 +1333,8 @@ export interface Head {
   why: 'founded' | 'inherited' | 'retired' | 'chosen';
   /** Who else had something of what the one before left, cash included; absent for nobody. Some may be forgotten since. */
   heirs?: Id[];
+  /** Of who is played no more, what they had lived with others that counted most, by person (`PlayerState.moments`): it is of their story, and not of who comes after them. Absent for nothing. */
+  moments?: Record<Id, Moment[]>;
 }
 export const HEAD_WHYS: readonly Head['why'][] = ['founded', 'inherited', 'retired', 'chosen'];
 
@@ -1323,7 +1352,14 @@ export interface World {
   startDay: Day;
   rng: Rng;
   nextId: Id;
+  /** By whoever has any; of holdings in `holdingCash`. Read and written by ledger.ts alone. */
   cash: Record<Id, Cents>;
+  /**
+   * The same of holdings, while a game is played: a save has them all in `cash` (columns.ts). Their ids are so far above the others that one alone makes a table with all of them
+   * several times slower to read, for every company and person of the world. Missing until there is one; and
+   * undefined, but never taken away, once there is none any more: a world that loses a field is slower to read from then on, for whoever asks it anything.
+   */
+  holdingCash?: Record<Id, Cents> | undefined;
   persons: Record<Id, Person>;
   families: Record<Id, Family>;
   /** The dead who are remembered; none of them is in `persons` (kept by memory.ts). */

@@ -1,5 +1,5 @@
 /** What the player is waiting for: subscriptions, buy offers, listings and bids received, and how they are called off. */
-import { voiceOf } from './blocs';
+import { holdingsDecidedBy } from './blocs';
 import { holdingsById } from './holdings';
 import { transfer } from './ledger';
 import { addNews } from './news';
@@ -115,7 +115,7 @@ export function cancelPendingOn(w: World, companyId: Id): void {
   if (roundId !== null) {
     cancelSubscription(w, roundId, 'company');
     // The same for what their holdings have put in: they decide by what they know.
-    for (const { id } of holdingsById(w)) if (voiceOf(w, id) === player.id) cancelSubscription(w, roundId, 'company', id);
+    for (const id of holdingsDecidedBy(w, player.id)) cancelSubscription(w, roundId, 'company', id);
   }
   for (const listing of Object.values(listings)) {
     if (listing.companyId === companyId) cancelListing(w, listing, 'company');

@@ -352,8 +352,8 @@ describe('nobody has a cost for a company of which they have no shares themself'
         const price = (id: Id) => Math.max(1, Math.round(publicWorth(w, w.companies[id]!) / w.companies[id]!.sharesOutstanding));
         const roads: Record<string, () => Command | null> = {
           foundHolding: () => (w.holdingIds.length > 5 ? null : { c: 'foundHolding', name: `Gruppo ${game} ${step}`, capital: 20_000_000_00, shares: [[one, some(me(w), one)]], logo: null }),
-          contribute: () => ({ c: 'contribute', holdingId: h, companyId: one, shares: some(me(w), one), newShares: termsOf(w, h, one, some(me(w), one)) }),
-          contributeVia: () => ({ c: 'contribute', holdingId: h, companyId: theirs, shares: some(other, theirs), newShares: termsOf(w, h, theirs, some(other, theirs)), via: other }),
+          contribute: () => ({ c: 'contribute', holdingId: h, companyId: one, shares: some(me(w), one), newShares: termsOf(w, h, one, some(me(w), one), me(w)) }),
+          contributeVia: () => ({ c: 'contribute', holdingId: h, companyId: theirs, shares: some(other, theirs), newShares: termsOf(w, h, theirs, some(other, theirs), other), via: other }),
           handUp: () => ({ c: 'handUp', holdingId: h, companyId: one, shares: some(h, one) }),
           merge: () => ({ c: 'mergeHoldings', fromId: h, intoId: other }),
           dissolve: () => ({ c: 'dissolveHolding', holdingId: h }),

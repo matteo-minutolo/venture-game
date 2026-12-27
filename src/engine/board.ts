@@ -93,7 +93,8 @@ export function seatClaims(
 ): SeatClaim[] {
   if (outstanding <= 0) return [];
   const { stakePerSeat } = w.pack.params.team.board;
-  const by = byVoice(w, c.id, shares);
+  // Those of today are known without looking through its holders: it is asked of every company each month.
+  const by = shares === c.shares ? blocOf(w, c) : byVoice(w, c.id, shares);
   const controller = controllerOf(by, outstanding);
   const standing = new Set(rights.filter((right) => stands(right, shares)).map(({ holderId }) => voiceIn(w, { id: c.id, shares }, holderId) ?? holderId));
   const claims: SeatClaim[] = [];
@@ -383,10 +384,17 @@ const FOR_SEAT = 1;
 /** The same for a holding, of which nothing draws from the generator of the world: the first who would come, in an order of its own for each day and seat. */
 function recruitForHolding(w: World, c: Company, butNot: Id | null): Id {
   const seat = c.board?.seats.length ?? 0;
-  const first = (ids: readonly Id[]) => ids.filter((id) => id !== butNot && wouldSit(w, c, id))
-    .map((id) => ({ id, at: hash01(w.seed, c.id, GROUP_DRAW, FOR_SEAT, w.day, seat, id) }))
-    .reduce<{ id: Id; at: number } | null>((best, one) => (best === null || one.at < best.at ? one : best), null)?.id;
-  return first(w.talent) ?? first(Object.keys(w.persons).map(Number).filter((id) => !isMinor(w, id) && !isInHand(w, id))) ?? createPerson(w).id;
+  // Only who comes before the best so far is asked: of thousands, a handful.
+  const first = (ids: readonly Id[], would: (id: Id) => boolean): Id | null => {
+    let best: Id | null = null, least = Infinity;
+    for (const id of ids) {
+      const at = hash01(w.seed, c.id, GROUP_DRAW, FOR_SEAT, w.day, seat, id);
+      if (at < least && id !== butNot && would(id)) [best, least] = [id, at];
+    }
+    return best;
+  };
+  const would = (id: Id) => wouldSit(w, c, id);
+  return first(w.talent, would) ?? first(Object.keys(w.persons).map(Number), (id) => !isMinor(w, id) && !isInHand(w, id) && would(id)) ?? createPerson(w).id;
 }
 
 /** Gives a living person who may be sent to one more board a vacant seat that is nobody's by right. */
@@ -649,12 +657,23 @@ export function passSeatsOf(w: World, c: Company, leaverId: Id, heirs: readonly 
  */
 export function syncBoard(w: World, c: Company, o: { direct?: boolean } = {}): boolean {
   const changed = followShares(w, c, o);
-  if (isHolding(c)) for (const id of companiesOf(w, c.id)) syncBoard(w, w.companies[id]!, o);
+  if (isHolding(c)) followBeneath(w, c, o, new Set([c.id]));
   return changed;
 }
 
-/** The board of that company alone. */
-function followShares(w: World, c: Company, o: { direct?: boolean }): boolean {
+/** The boards of all there is under a holding, from the top down, each once however many ways there are to it. */
+function followBeneath(w: World, c: Company, o: { direct?: boolean }, done: Set<Id>): void {
+  for (const id of companiesOf(w, c.id)) {
+    if (done.has(id)) continue;
+    done.add(id);
+    const one = w.companies[id]!;
+    followShares(w, one, o);
+    if (isHolding(one)) followBeneath(w, one, o, done);
+  }
+}
+
+/** The board of that company alone: for what changes nobody's voice. */
+export function followShares(w: World, c: Company, o: { direct?: boolean } = {}): boolean {
   if (c.board === null && !hasOutsideHolder(w, c)) return false;
   const board = boardOf(w, c);
   const player = w.playerId;

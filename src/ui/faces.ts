@@ -46,6 +46,17 @@ const ageOf = ({ birthDay, deathDay }: KnownFace, today: Day | undefined) => yea
 /** Someone may have died since their face was told: of the dead it is asked for again. */
 const isMissing = (known: KnownFace | undefined, isDead: boolean) => known === undefined || (isDead && known.deathDay === null && known !== NOBODY);
 
+/** What is known of all of them, for who asks more than their face, as the day they were born; those not known yet are asked for. */
+export function useKnownFaces(ids: readonly Id[]): ReadonlyMap<Id, KnownFace> {
+  const client = useStore((s) => s.client);
+  const faces = useStore((s) => s.faces);
+  const missing = ids.filter((id) => !faces.has(id)).join();
+  useEffect(() => {
+    if (client !== null && missing !== '') for (const id of missing.split(',')) askFace(client, Number(id));
+  }, [client, missing]);
+  return faces;
+}
+
 /** Undefined until it is known: the place of the face is kept. */
 export function useFace(id: Id, isDead = false): FaceFacts | undefined {
   const client = useStore((s) => s.client);

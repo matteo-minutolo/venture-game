@@ -2,7 +2,7 @@
 import type { ReactNode } from 'react';
 import type { Id } from '../../../engine/types';
 import type { GroupChangeCommand, GroupNode, GroupPreview, GroupView } from '../../../engine/viewTypes';
-import { fmtExactMoney, fmtNames, fmtNumber, fmtShares, withArticle } from '../../../i18n/format';
+import { fmtDate, fmtExactMoney, fmtNames, fmtNumber, fmtShares, withArticle } from '../../../i18n/format';
 import { groupPage } from '../../../i18n/groupPage';
 import { fill, it } from '../../../i18n/it';
 import type { Refusal } from '../../store';
@@ -68,11 +68,11 @@ export function ChangePreview({ preview, asked, aboutId, holdingId = null, recei
   /** What is said of it afterwards, if it ends. */
   ends?: string | null;
 }) {
-  const { refusal, before, after, fees, tax, taxPutOff, cash, topUp, asks, dealDay, worthBefore, worthAfter, newShares, hands, opened } = preview;
+  const { refusal, backIso, before, after, fees, tax, taxPutOff, cash, topUp, asks, dealDay, worthBefore, worthAfter, newShares, hands, opened } = preview;
   if (refusal !== null || after === null) {
     return (
       <p className="change-refused" role="alert" data-testid="change-refused">
-        <strong>{t.cannot}</strong> {refusal === null ? it.common.failed : refusalText(refusal, names, asked)}{dealDay !== undefined && ` ${dealDayText(dealDay, false)}`}
+        <strong>{t.cannot}</strong> {refusal === null ? it.common.failed : refusalText(refusal, names, asked)}{backIso !== undefined && ` ${fill(t.back, { date: fmtDate(backIso) })}`}{dealDay !== undefined && ` ${dealDayText(dealDay, false)}`}
       </p>
     );
   }

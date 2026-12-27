@@ -1,5 +1,5 @@
 /** Samples of the family of the player, on which its pages are built before the engine makes one: see ../samples.test.ts. */
-import type { AdoptionView, FamilyAskView, FamilyView, LifePerson, NewsView, PartnersView, PlacesView, TreeNode, TreeView } from '../../../src/engine/viewTypes';
+import type { AdoptionView, FamilyAskView, FamilyView, GreatDayView, LifePerson, NewsView, PartnersView, PlacesView, TreeNode, TreeView } from '../../../src/engine/viewTypes';
 import { FACES } from './person';
 
 const LOOK = FACES.get(801)!.look!;
@@ -27,40 +27,49 @@ export const FAMILY: FamilyView = {
   name: 'Bruni', courtship: null,
   spouse: {
     person: BRUNO, age: 41, sinceIso: '2031-06-14', closeness: 'cold', gestures: GESTURES, coldUntilIso: '2042-02-01',
-    separation: { grown: 400_000_00, settlement: 100_000_00, cash: 60_000_00, shares: [{ companyId: 20, companyName: 'Alfa', shares: 400, value: 40_000_00 }] },
+    separation: { grown: 400_000_00, settlement: 100_000_00, cash: 60_000_00, esteem: -30, hasChildren: true, shares: [{ companyId: 20, companyName: 'Alfa', shares: 400, value: 40_000_00 }] },
   },
   children: [
     {
-      person: LEO, relation: 'child', age: 18, otherParent: UGO, words: ['handy'], traits: ['leale', 'metodico'],
+      person: LEO, relation: 'child', age: 18, otherParent: UGO, words: ['handy'], traits: ['leale', 'metodico'], isHome: true, spouse: null, post: null,
       abilities: (['lead', 'finance', 'operations', 'commercial', 'product'] as const).map((ability) => ({ ability, range: { low: 1.5, high: 3.5 }, at: 2.5, upTo: 3.5, sureness: 'uncertain' })),
       upbringing: {
-        school: 'state', sinceIso: '2037-09-01', pays: 'you', mentor: LIA, studies: null, schools: [],
+        school: 'state', sinceIso: '2037-09-01', fromIso: null, mayHaveMentor: false, pays: 'you', mentor: LIA, studies: null, schools: [],
         studiesOffers: [{ level: 'diploma', field: 'finance', years: 0, cost: 0 }, { level: 'degree', field: 'finance', years: 5, cost: 0 }, { level: 'top', field: 'finance', years: 7, cost: 150_000_00 }],
         mentors: [{ mentorId: LIA.id, ability: 'finance', person: LIA }],
       },
     },
     {
-      person: NINA, relation: 'child', age: 11, otherParent: BRUNO, words: ['sociable'], traits: ['generoso'], abilities: null,
-      upbringing: { school: 'private', sinceIso: '2036-09-01', pays: 'you', mentor: null, studies: null, schools: [{ school: 'state', costY: 0 }, { school: 'private', costY: 12_000_00 }, { school: 'abroad', costY: 45_000_00 }], studiesOffers: [], mentors: [] },
+      person: NINA, relation: 'child', age: 11, otherParent: BRUNO, words: ['sociable'], traits: ['generoso'], abilities: null, isHome: true, spouse: null, post: null,
+      upbringing: { school: 'private', sinceIso: '2036-09-01', fromIso: null, mayHaveMentor: false, pays: 'you', mentor: null, studies: null, schools: [{ school: 'state', costY: 0 }, { school: 'private', costY: 12_000_00 }, { school: 'abroad', costY: 45_000_00 }], studiesOffers: [], mentors: [] },
     },
-    { person: ZOE, relation: 'child', age: 0, otherParent: null, words: [], traits: [], abilities: null, upbringing: { school: 'state', sinceIso: null, pays: 'you', mentor: null, studies: null, schools: [], studiesOffers: [], mentors: [] } },
+    { person: ZOE, relation: 'child', age: 0, otherParent: null, words: [], traits: [], abilities: null, isHome: true, spouse: null, post: null, upbringing: { school: 'state', sinceIso: null, fromIso: null, mayHaveMentor: false, pays: 'you', mentor: null, studies: null, schools: [], studiesOffers: [], mentors: [] } },
   ],
   wards: [],
-  child: { wants: true, block: null },
+  child: { wants: true, wishedIso: '2041-01-10', block: null },
   health: [
-    { person: BRUNO, conditions: [{ condition: 'serious', sinceIso: '2041-03-01', attention: 0, care: { level: 1, costsM: [0, 3_000_00, 15_000_00], buys: 'odds', attention: null }, rest: null }] },
-    { person: person(900, 'Anna', 'Bruni', 'f'), conditions: [
+    { person: BRUNO, relation: 'spouse', conditions: [{ condition: 'serious', sinceIso: '2041-03-01', attention: 0, care: { level: 1, costsM: [0, 3_000_00, 15_000_00], buys: 'odds', attention: null }, rest: null }] },
+    { person: person(900, 'Anna', 'Bruni', 'f'), relation: null, conditions: [
       { condition: 'tired', sinceIso: '2041-04-01', attention: 5, care: null, rest: null },
       { condition: 'serious', sinceIso: '2041-05-01', attention: 15, care: { level: 1, costsM: [0, 3_000_00, 15_000_00], buys: 'time', attention: [20, 15, 10] }, rest: { upTo: 40, isResting: false } },
     ] },
   ],
   costs: { own: 4_000_00, spouse: 1_600_00, children: 2_700_00, schools: 1_000_00, care: 3_000_00, house: 0, total: 12_300_00 },
-  asks: FAMILY_ASKS,
+  incomeM: 8_500_00, asks: FAMILY_ASKS, greatDays: [],
 };
+
+const great = (newsId: number, kind: GreatDayView['kind'], who: LifePerson, relation: GreatDayView['relation'], more: Partial<GreatDayView> = {}): GreatDayView =>
+  ({ newsId, kind, dateIso: '2041-05-24', person: who, other: null, relation, age: null, how: null, ...more });
+/** One of each of the days that one remembers. */
+export const GREAT_DAYS: GreatDayView[] = [
+  great(501, 'death', person(901, 'Fulvia', 'Marchetti', 'f'), 'parent', { age: 60 }), great(502, 'myWedding', BRUNO, 'spouse'), great(503, 'birth', ZOE, 'child', { other: BRUNO, how: 'born' }),
+  great(504, 'birth', LEO, 'child', { how: 'adopted' }), great(505, 'childWedding', LEO, 'child', { other: LIA }), great(506, 'grandchild', person(77, 'Ingrid', 'Sartori', 'f'), 'grandchild', { other: LEO }),
+  great(507, 'death', BRUNO, 'courted', { age: 41 }),
+];
 
 /** Alone, and courting somebody who has just proposed. */
 export const FAMILY_COURTING: FamilyView = {
-  ...FAMILY, spouse: null, children: [], wards: [], child: { wants: false, block: 'notWed' }, health: [], costs: { own: 4_000_00, spouse: 0, children: 0, schools: 0, care: 0, house: 0, total: 4_000_00 },
+  ...FAMILY, spouse: null, children: [], wards: [], child: { wants: false, wishedIso: null, block: 'notWed' }, health: [], costs: { own: 4_000_00, spouse: 0, children: 0, schools: 0, care: 0, house: 0, total: 4_000_00 },
   courtship: { person: BRUNO, age: 33, sinceIso: '2030-02-10', closeness: 'inLove', gestures: GESTURES, hasProposed: true, wedding: { cost: 25_000_00, answer: 'yes', block: null } },
   asks: [{ kind: 'proposal', person: BRUNO, sinceIso: '2030-12-01', untilIso: '2031-12-01' }],
 };
@@ -82,7 +91,7 @@ export const PLACES: PlacesView = {
     { post: { companyId: 20, kind: 'cLevel', area: 'finance' }, payM: 5_200_00, isEarly: false, isVoted: false, companyName: 'Alfa' },
     { post: { companyId: 20, kind: 'ceo', area: null }, payM: 8_000_00, isEarly: true, isVoted: true, companyName: 'Alfa' },
   ],
-  tooGoodFor: [{ companyId: 21, companyName: 'Beta' }],
+  tooGoodFor: [{ post: { companyId: 21, kind: 'cLevel', area: 'finance' }, companyName: 'Beta' }],
 };
 
 const node = (who: LifePerson, relation: TreeNode['relation'], generation: number, more: Partial<TreeNode> = {}): TreeNode => ({

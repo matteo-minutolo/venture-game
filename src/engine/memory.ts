@@ -18,6 +18,7 @@ import { balance, transfer } from './ledger';
 import { dropTombstone } from './lifecycle';
 import { namedByLegacy } from './legacy';
 import { forgetLifeOf, namedByLife } from './lifeEvents';
+import { forgetMoments } from './moments';
 import { foldPlayerNews } from './news';
 import { ESTATE_FOR_AN_HEIR } from './people';
 import { forgetDistant } from './relatives';
@@ -276,6 +277,7 @@ export function tidyMemory(w: World): void {
   foldPlayerNews(w);
   prunePeople(w);
   pruneTombstones(w);
+  forgetMoments(w);
 }
 
 /** A family stays while somebody of it is alive or remembered, or a fund bears its name. */

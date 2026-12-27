@@ -160,6 +160,7 @@ const newsTag: Record<NewsKind, string> = {
   studiesOver: 'Famiglia',
   ...holdingTags,
   ...estateTags,
+  traitFormed: 'Famiglia',
 };
 
 /** `withAmount` is used only when the amount is known. */
@@ -246,6 +247,7 @@ const newsText: Record<NewsKind, { plain: string; withAmount?: string }> = {
   studiesOver: { plain: 'Un parente ha finito gli studi.' },
   ...holdingNews,
   ...estatePlain,
+  traitFormed: { plain: 'Il carattere di tuo figlio prende forma.' },
 };
 
 const column: Record<Exclude<CompanySort['by'], 'myStake'>, string> = {
@@ -518,14 +520,14 @@ const errors: Record<
   noQuarrel: 'Non c’è nessuna lite da chiudere con questa persona.',
   nothingToTeach: 'In questo campo non ha niente da insegnarti.',
   noWay: 'Nessuno di quelli che conosci può presentarti, oppure vi conoscete già.',
-  alreadyWed: 'Uno dei due è già sposato.',
-  closeKin: 'Siete parenti troppo stretti.',
+  alreadyWed: 'Una delle due persone è già sposata.',
+  closeKin: 'La parentela è troppo stretta.',
   courtsNobody: 'In questo momento non frequenti nessuno.',
   courtsAlready: 'Frequenti già una persona.',
   notYet: 'È ancora presto: prima passate altro tempo insieme.',
-  partedLately: 'Vi siete lasciati da poco: serve ancora tempo.',
-  notWed: 'Per farlo bisogna essere sposati.',
-  onlyAdoption: 'In questo momento non potete avere un figlio: potete adottarlo.',
+  partedLately: 'Dalla separazione è passato troppo poco tempo.',
+  notWed: 'Per questo serve un matrimonio.',
+  onlyAdoption: 'Insieme non potete avere un figlio: potete adottare.',
   enoughChildren: 'Hai già il massimo di figli piccoli.',
   underAge: 'Non ha ancora diciotto anni.',
   notYours: 'Questa scelta non spetta a te.',
@@ -1504,6 +1506,7 @@ export const it = {
       offer: { one: 'un’offerta di lavoro da {company}', many: '{n} offerte di lavoro' },
       life: { one: 'qualcosa nella tua vita', many: '{n} cose nella tua vita' },
       family: { one: 'una scelta in famiglia', many: '{n} scelte in famiglia' },
+      great: { one: 'una notizia in famiglia', many: '{n} notizie in famiglia' },
       setback: { one: 'un imprevisto in {company}', many: '{n} imprevisti' },
       lost: { one: 'un incarico perso in {company}', many: '{n} incarichi persi' },
       hired: { one: 'un sì da {company}', many: '{n} sì alle tue candidature' },

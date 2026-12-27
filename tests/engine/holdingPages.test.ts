@@ -1,14 +1,18 @@
 /** What the pages of a holding promise before something is done, against what is then done: a dividend, one born under another, going public, the tax on a sale, and who founded it. */
 import { describe, expect, it } from 'vitest';
 import { syncBoards } from '../../src/engine/board';
+import { isoFromDay, ymd } from '../../src/engine/calendar';
 import { saleRate } from '../../src/engine/books';
 import { companiesOf, issueShares, transferShares } from '../../src/engine/captable';
 import { appointCeo } from '../../src/engine/team';
+import { publicWorth } from '../../src/engine/fairPrice';
 import { previewOf } from '../../src/engine/groupPreview';
+import { holdingCostsM } from '../../src/engine/holdings';
 import { checkInvariants } from '../../src/engine/invariants';
 import { balance, transfer } from '../../src/engine/ledger';
 import { executeIpo } from '../../src/engine/listed';
 import { applyCommand } from '../../src/engine/player';
+import { advanceDay } from '../../src/engine/tick';
 import { WORLD } from '../../src/engine/types';
 import type { Id, World } from '../../src/engine/types';
 import { actingView, companyView, foundersOf, groupPreviewView, groupsView, holdingTermsView, payOutView, viaView } from '../../src/engine/views';
@@ -184,5 +188,71 @@ describe('letting somebody in, and leaving', () => {
     expect(seen.refusal).toBeNull();
     expect(seen.hands.find(({ companyId }) => companyId === ids[0])).toEqual({ companyId: ids[0], name: w.companies[ids[0]!]!.name, before: 0, after: seen.newShares, whole: 10_000, wholeAfter: 10_000 });
     expect(seen.hands.find(({ companyId }) => companyId === top)).toMatchObject({ before: 700_000, after: 600_000, whole: 1_000_000, wholeAfter: 900_000 });
+  });
+});
+
+describe('a holding short of money', () => {
+  /** Month after month, as far as holdings go. */
+  const toMonthStart = (w: World) => { do advanceDay(w); while (ymd(w.day).d !== 1); };
+  const told = (w: World, id: Id) => w.news.filter(({ kind, companyId }) => kind === 'shortOfCash' && companyId === id);
+
+  it('says it before, with the day on which it has to sell, and sells on that day and not before', () => {
+    const { w, me, ids, found } = start(), top = found('Bruni Holding', ids.slice(0, 1)), costsM = holdingCostsM(w, 1);
+    // The company itself has enough to go on.
+    transfer(w, WORLD, ids[0]!, 100_000_000_00, 'seed');
+    transfer(w, top, WORLD, balance(w, top) - Math.round(7.5 * costsM), 'costs');
+    expect(companyView(w, me, top).holding!.red).toBeNull();
+    toMonthStart(w);
+    toMonthStart(w);
+    const red = companyView(w, me, top).holding!.red!;
+    expect(red).toMatchObject({ sells: true, owed: 0, forYear: 12 * costsM - balance(w, top) });
+    expect(told(w, top)).toMatchObject([{ concernsPlayer: true, data: { holding: 'sells' } }]);
+    expect(isoFromDay(Number(told(w, top)[0]!.data.until))).toBe(red.dayIso);
+    const has = () => w.companies[ids[0]!]!.shares[top], before = has();
+    while (isoFromDay(w.day + 1) < red.dayIso) advanceDay(w);
+    // Once a quarter, and in the last month again.
+    expect([balance(w, top) >= 0, has(), told(w, top).length]).toEqual([true, before, 3]);
+    expect(told(w, top).every(({ data }) => isoFromDay(Number(data.until)) === red.dayIso)).toBe(true);
+    toMonthStart(w);
+    expect(isoFromDay(w.day)).toBe(red.dayIso);
+    expect(has()).toBeLessThan(before!);
+  });
+
+  it('says of an empty one the day on which it fails', () => {
+    const { w, me, found } = start(1), top = found('Casa Bruni', []);
+    transfer(w, top, WORLD, balance(w, top) - Math.round(6.5 * holdingCostsM(w, 0)), 'costs');
+    toMonthStart(w);
+    const { dayIso, sells } = companyView(w, me, top).holding!.red!;
+    expect([sells, told(w, top)[0]!.data.holding]).toEqual([false, 'fails']);
+    while (w.companies[top] !== undefined) toMonthStart(w);
+    expect(isoFromDay(w.day)).toBe(dayIso);
+  });
+
+  it('says nothing of one of others, nor of one with money enough', () => {
+    const { w, ids, found } = start(), top = found('Bruni Holding', ids), other = mkHolding(w, { ceoId: mkPerson(w).id, holders: [[mkPerson(w).id, 100]] }).id;
+    toMonthStart(w);
+    expect([told(w, top), told(w, other)]).toEqual([[], []]);
+    expect(companyView(w, w.playerId!, other).holding!.red).toBeNull();
+  });
+});
+
+describe('small things that a real game has shown', () => {
+  it('one with little in it does not end up with hundreds of millions of shares when its only holder brings more', () => {
+    const { w, ids, found } = start(), top = found('Bruni Holding', ids), sub = found('Bruni Tecnica', ids.slice(0, 2), top);
+    expect(w.companies[sub]!.sharesOutstanding).toBeLessThanOrEqual(4_000_000);
+    expect(publicWorth(w, w.companies[sub]!) / w.companies[sub]!.sharesOutstanding).toBeGreaterThan(1_00);
+  });
+
+  it('what a holding sells is on its own page too', () => {
+    const { w, me, ids, found } = start(), top = found('Bruni Holding', ids);
+    w.news.push({ id: 999_999, day: w.day, kind: 'playerTrade', companyId: ids[0]!, personId: null, data: { side: 'sell', shares: 10, pricePerShare: 100, viaId: top }, concernsPlayer: true });
+    for (const id of [top, ids[0]!]) expect(companyView(w, me, id).news[0], String(id)).toMatchObject({ kind: 'playerTrade', companyId: ids[0] });
+  });
+
+  it('to dissolve one in good health costs no fame', () => {
+    const { w, me, ids, found } = start(), top = found('Bruni Holding', ids), before = w.persons[me]!.repIndustry;
+    expect(applyCommand(w, { c: 'dissolveHolding', holdingId: top })).toEqual({ ok: true });
+    expect(w.persons[me]!.repIndustry).toBe(before);
+    expect(w.news.at(-2)?.data.marks).toBeUndefined();
   });
 });

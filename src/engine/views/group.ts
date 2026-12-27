@@ -16,10 +16,12 @@ import { accessOf, estimate, eyesOn, isInside, throughEstimate, worthEstimate } 
 import { isInHand, relativesOf } from '../kin';
 import { balance } from '../ledger';
 import { dividendOf, payDividend } from '../lifecycle';
-import { askingBlock, mayList } from '../partners';
+import { powerBlock } from '../mandate';
+import { askingBlock, mayList, sellsFrom } from '../partners';
 import { mayHandOver } from '../playerBooks';
 import { sharesForSale } from '../pending';
-import { chargeBlock, giveBlock, isAllTheirs, leastCapital } from '../reshape';
+import { holdingRedOf, isPlayersHolding } from '../red';
+import { backFrom, chargeBlock, giveBlock, isAllTheirs, leastCapital } from '../reshape';
 import { asksFrom } from '../through';
 import { HOLDING_DEEDS } from '../types';
 import type { Cents, Command, Company, Day, ErrorCode, Estimate, Holding, HoldingDeed, Id, World } from '../types';
@@ -160,6 +162,13 @@ function deedBlock(w: World, obs: Id, c: Company & { holding: Holding }, deed: H
   }
 }
 
+function redHolding(w: World, obs: Id, c: Company): HoldingView['red'] {
+  const red = obs === w.playerId && isPlayersHolding(w, c) ? holdingRedOf(w, c) : null;
+  if (red === null) return null;
+  const { day, ...rest } = red, payers = companiesOf(w, c.id).filter((id) => powerBlock(w, obs, id, 'dividend') === null);
+  return { ...rest, dayIso: isoFromDay(day), dividendFrom: payers.map((companyId) => ({ companyId, name: companyOf(w, companyId).name })) };
+}
+
 /** What would change for the player on the day the holding were listed (`executeIpo`). */
 function ifListedView(w: World, obs: Id, c: Company): HoldingView['ifListed'] {
   const { float } = w.pack.params.holding.listing, before = moneyPart(w, obs, c.id);
@@ -190,6 +199,7 @@ export function holdingView(w: World, obs: Id, c: Company): HoldingView | null {
       sharesBy: c.shares[buyout.byId] ?? 0, sharesTo: c.shares[buyout.toId] ?? 0,
     },
     addMoney: (c.shares[obs] ?? 0) > 0 && obs === w.playerId ? addMoneyTerms(w, obs, c) : null,
+    red: redHolding(w, obs, c), sellsFrom: sellsFrom(w, c),
     over: Object.keys(c.shares).map(Number).filter(isHoldingId).map((holdingId) => ({ holdingId, name: companyOf(w, holdingId).name })),
     mergeWith: holdingsById(w).filter(({ id }) => id !== c.id && chargeBlock(w, obs, id) === null && !ownsPartOf(w, id, c.id) && !ownsPartOf(w, c.id, id)).map(({ id, name }) => ({ holdingId: id, name })),
     ifListed: c.listed ? null : ifListedView(w, obs, c),
@@ -318,6 +328,12 @@ const openedOf = (w: World, after: World, obs: Id): GroupPreview['opened'] => w.
 
 const CHANGES: readonly Command['c'][] = ['foundHolding', 'contribute', 'handUp', 'mergeHoldings', 'dissolveHolding', 'takeBranch', 'askToJoin'];
 
+/** From which day the shares of that command may go back where they came from. */
+function backIsoOf(w: World, cmd: Command): { backIso?: string } {
+  const day = cmd.c === 'contribute' ? backFrom(w, cmd.holdingId, cmd.companyId, 'in') : cmd.c === 'takeBranch' ? backFrom(w, cmd.holdingId, cmd.subId, 'out') : null;
+  return day === null ? {} : { backIso: isoFromDay(day) };
+}
+
 /** What that command would make of the group; null for whoever does not play, or if it changes none. */
 export function groupPreviewView(w: World, obs: Id, cmd: Command): GroupPreview | null {
   const state = stateOf(w, obs);
@@ -327,6 +343,7 @@ export function groupPreviewView(w: World, obs: Id, cmd: Command): GroupPreview 
   return {
     refusal: block, before: groupsView(w, obs), after: after === null ? null : groupsView(after, obs), newShares: after === null ? null : newShares, cash, fees, topUp: topUp && { ...topUp, name: companyOf(w, topUp.holdingId).name }, tax, taxPutOff,
     ...(dealDay !== null && { dealDay: { fromIso: isoOf(dealDay.day), fromIs: dealDay.dayIs, lastIso: isoOf(dealDay.lastDay), untilIso: null } }),
+    ...(block === 'dealtLately' && backIsoOf(w, cmd)),
     hands: after === null ? [] : handsOf(w, after, obs), opened: after === null ? [] : openedOf(w, after, obs),
     worthBefore, worthAfter: after === null ? worthBefore : worthOfAll(after, obs), asks: asks.map(({ holdingId, rule }) => ({ holdingId, name: companyOf(w, holdingId).name, rule })),
   };

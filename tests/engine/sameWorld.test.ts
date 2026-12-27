@@ -14,10 +14,10 @@ import { dropTombstone, endCompany, foundCompany } from '../../src/engine/lifecy
 import { advanceDays } from '../../src/engine/tick';
 import type { InvestorProfile, Round, Stage, World } from '../../src/engine/types';
 import { createWorld } from '../../src/engine/worldgen';
-import { withoutTraits } from './helpers';
+import { withoutGroups, withoutTraits } from './helpers';
 import { withoutLastPosts } from './playOn';
 
-const pack = () => withoutTraits(loadDataPack(rawFittizioIt));
+const pack = () => withoutGroups(withoutTraits(loadDataPack(rawFittizioIt)));
 
 /**
  * Everything that happens in the world: all of it but the data pack and the number

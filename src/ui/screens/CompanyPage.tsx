@@ -18,7 +18,7 @@ import { CourseControl } from '../components/CourseControl';
 import { partText } from '../components/estate/words';
 import { EstimateText } from '../components/EstimateText';
 import { Governance } from '../components/Governance';
-import { Blocked, ChangeGroup, Discount, HoldingFigures, HoldingMoney, Owned, Whose } from '../components/group/HoldingPage';
+import { Blocked, ChangeGroup, Discount, HoldingFigures, HoldingMoney, Owned, ShortOfMoney, Whose } from '../components/group/HoldingPage';
 import { LineChart } from '../components/LineChart';
 import { Link } from '../components/Link';
 import { hasOperativePost, isLeader, Mandate } from '../components/Mandate';
@@ -354,6 +354,7 @@ function LiveHolding({ row, view, holding, meId }: { row: CompanyRow; view: Comp
       </header>
       <HoldingFigures {...all} meId={meId} />
       <Blocked {...all} />
+      <ShortOfMoney {...all} />
       <div className="company-grid">
         <div>
           <OpenMotions title={t.motions} motions={cannotWait} />

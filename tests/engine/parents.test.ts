@@ -33,12 +33,13 @@ const settled = (w: World, defId: string, personId: Id, option: number, ending: 
 /** One trait that pleases, two that do not, and none. */
 const TRAITS = [['generoso'], ['avido', 'schietto'], []];
 
-it('they have been met on the first day of a new game, and have an opinion that begins from character', () => {
+it('they have been met on the first day of a new game, and have an opinion that begins from what they are and from character', () => {
   const { w, me, parent } = born();
   for (const id of w.persons[me]!.kin!.parents) expect(w.player!.met[id]).toBe(w.persons[id] === undefined ? undefined : w.day);
   w.persons[parent]!.traits = [];
   const thinks = (traits: string[]) => { w.persons[me]!.traits = traits; return seenOpinion(w, parent)!.value; };
-  expect(TRAITS.map(thinks)).toEqual([15, -15, 0]);
+  const { parent: own } = w.pack.params.bonds.kin;
+  expect(TRAITS.map(thinks)).toEqual([own + 15, own - 15, own]);
   expect(gesturesFor(w, parent).map(({ how }) => how)).toContain('time');
   expect(checkInvariants(w)).toEqual([]);
 });

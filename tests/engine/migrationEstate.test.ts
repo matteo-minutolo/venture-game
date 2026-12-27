@@ -21,10 +21,10 @@ const names = readdirSync(folder).filter((name) => /^v\d+-/.test(name)).sort();
 const textOf = (name: string) => gunzipSync(readFileSync(new URL(name, folder))).toString('utf8');
 
 /**
- * Made with `scripts/make-old-save.ts … holding` by the engine of version 14 (8535065), before it was published: to be made again, with its two fingerprints here and in
+ * Made with `scripts/make-old-save.ts … holding` by the engine of version 14 (0db5c49), before it was published: to be made again, with its two fingerprints here and in
  * idleSaves.test.ts, from the code that is.
  */
-const V14 = 'v14-8535065.vgsave';
+const V14 = 'v14-0db5c49.vgsave';
 
 /* eslint-disable @typescript-eslint/no-explicit-any -- old saves have no type */
 describe.each(names)('%s', (name) => {
@@ -61,14 +61,14 @@ describe(V14, () => {
     });
   });
 
-  /** What the engine of version 14 (8535065) makes of its own save, with a player who works, founds, studies, has a family and two holdings: with no reload and with one every 97 days. */
-  const EXPECTED = '7301a63cb5717a20364dfc64d13090e07519dd0d649e21c9e11d463bcc631f89';
+  /** What the engine of version 14 (0db5c49) makes of its own save, with a player who works, founds, studies, has a family and two holdings: with no reload and with one every 97 days. */
+  const EXPECTED = 'ec7bb22d9257d98c5003b7c51d30799c998806193550d12eea1ab217cbee43b5';
 
   it.each([null, 97])('goes on for 800 days as with its own engine, opened again every so many days: %s', (reloadEvery) => {
     const { w, answers } = playOn({ deserialize, serialize, advanceDays, applyCommand }, textOf(V14), 800, reloadEvery, undefined, holdingMovesOf);
     expect(checkInvariants(w)).toEqual([]);
     expect(fingerprintOf14(w)).toBe(EXPECTED);
-    expect(answers).toMatchObject({ 'court ok': 52, 'handUp ok': 1, 'dissolveHolding ok': 1, 'askDividend ok': 1, 'castVote ok': 12 });
+    expect(answers).toMatchObject({ 'court ok': 52, 'handUp ok': 1, 'dissolveHolding ok': 1, 'askDividend ok': 1, 'castVote ok': 7 });
   }, 120_000);
 });
 

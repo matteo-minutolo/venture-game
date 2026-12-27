@@ -21,7 +21,7 @@ const housesOf = (w: World): Id[] => Object.keys(w.houses).map(Number);
 function weightOf(w: World): number {
   const less = <T>(record: Record<Id, T>) => Object.fromEntries(Object.entries(record).filter(([key]) => !isHouseKinId(Number(key)))) as Record<Id, T>;
   const all = serialize(w).length;
-  return 1 - serialize({ ...w, persons: less(w.persons), past: less(w.past), families: less(w.families), cash: less(w.cash), roles: less(w.roles), careers: less(w.careers), holdings: less(w.holdings), houses: {} }).length / all;
+  return 1 - serialize({ ...w, persons: less(w.persons), past: less(w.past), families: less(w.families), cash: less(w.cash), holdingCash: less(w.holdingCash), roles: less(w.roles), careers: less(w.careers), holdings: less(w.holdings), houses: {} }).length / all;
 }
 
 it.each(soakSeeds(2))('they go on, and come and go, for three hundred years (seed %i)', (seed) => whole(() => {

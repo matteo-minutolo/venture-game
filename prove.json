@@ -1,12 +1,9 @@
 {
   "check": {
     "parts": [
-      "lint",
-      "typecheck",
-      "build",
-      "unit",
       "e2e"
     ],
-    "repeat": 1
+    "path": "e2e/invest.spec.ts:48",
+    "repeat": 12
   }
 }

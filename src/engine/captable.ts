@@ -7,7 +7,7 @@
 import { isNoted } from './careers';
 import { noteDeed } from './deeds';
 import { foundedOf, keepNothing, movePaid, trimPool } from './founded';
-import { trimBasis } from './gifts';
+import { trimBasis } from './basis';
 import { isHoldingId } from './holdingIds';
 import { mayOwn } from './holdings';
 import type { Company, Id, World } from './types';

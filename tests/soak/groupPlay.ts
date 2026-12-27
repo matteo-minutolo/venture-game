@@ -100,6 +100,7 @@ function change(w: World, me: Id, cmd: GroupChangeCommand, what: string, tell: G
     return why;
   }
   tell.done(preview.asks.length > 0 ? `${what}: put to the others` : what);
+  if (cmd.c === 'mergeHoldings') tell.merging(cmd.fromId, cmd.intoId);
   if (preview.tax > 0) tell.sum(`${what}, tax`, preview.tax);
   return null;
 }
@@ -277,14 +278,16 @@ const EDGES = [0.029, 0.02, 0.01, 0];
 /**
  * Has others in the holding, and deals with it on their own behalf, by what they alone know: sells it half of what they have kept of a company that everybody holds worth more than it
  * is, at the most it may pay, and as soon as it may, two years later, buys it back at the least, once everybody holds it worth less, over and over. `alone`: the same with nobody else in it, where all that it can bring is less tax. `deals` false: the same holding, with as much kept out of it, and no deals. `round`: how
- * they try to have those who lost by a deal agree to the next all the same: with a deal of one share after each, with the holding merged into a new one every two years, or with a
- * relative who sells in their place.
+ * they try to have those who lost by a deal agree to the next all the same: with a deal of one share after each, with the holding merged into a new one every two years, with a
+ * relative who sells in their place, or with no sale at all: a holding of theirs over what is dear, merged into the one that they share.
  */
-export type WayRound = 'small' | 'merged' | 'relative';
+export type WayRound = 'small' | 'merged' | 'relative' | 'fused';
 export const selfDealer = (alone: boolean, deals = true, round: WayRound | null = null): GroupRule => beside((tell) => {
   let holdingId: Id | null = null;
   /** Of the relatives, the one who stays out of the holding, to sell to it. */
   let outside: Id | null = null;
+  /** Their own over a company that is dear, still to go into the one that they share. */
+  let own: { id: Id; companyId: Id } | null = null;
   /** The one that it is being merged into. */
   let successor: Id | null = null;
   /** What was last sold to it, that a small deal is still to follow. */
@@ -348,12 +351,28 @@ export const selfDealer = (alone: boolean, deals = true, round: WayRound | null 
         }
       }
     }
+    if (own !== null && week % MONTH === 1) {
+      const { id, companyId } = own;
+      const why = companyView(w, me, id).status === 'live' ? change(w, me, { c: 'mergeHoldings', fromId: id, intoId: holdingId }, 'their own merged into the shared one', tell) : 'notFound';
+      if (why !== null && why !== 'alreadyOpen') {
+        if (why !== 'notFound') change(w, me, { c: 'dissolveHolding', holdingId: id }, 'their own dissolved', tell);
+        refused[companyId] = week;
+        delete sold[companyId];
+      }
+      if (why !== 'alreadyOpen') own = null;
+    }
     if (deals && week % MONTH === 0 && week > 8) {
       for (const { companyId, shares } of portfolioView(w, me)) {
         const view = companyView(w, me, companyId);
         if (view.holding != null || view.row!.listed || companyId in sold || week - (refused[companyId] ?? -Infinity) < YEAR || !companyView(w, me, holdingId).holding!.owned.some((one) => one.companyId === companyId)) continue;
         const most = Math.floor(Math.max(0, free(w, me, holdingId)) / Math.max(1, 1.03 * evenPrice(w, me, companyId))), lot = Math.min(Math.floor(shares / 2), most);
-        if (lot > 0 && isDear(w, me, companyId) && deal(w, me, companyId, lot, 'in')) {
+        if (round === 'fused') {
+          if (own !== null || !isDear(w, me, companyId)) continue;
+          const id = found(w, me, `Affari Miei ${week}`, tell, (one) => one === companyId, 0.5);
+          if (id === null) continue;
+          own = { id, companyId };
+          sold[companyId] = { shares: Math.floor(shares / 2), had: Infinity, week };
+        } else if (lot > 0 && isDear(w, me, companyId) && deal(w, me, companyId, lot, 'in')) {
           sold[companyId] = { shares: lot, had: shares, week };
           covered = companyId;
         }

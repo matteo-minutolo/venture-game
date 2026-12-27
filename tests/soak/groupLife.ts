@@ -25,6 +25,8 @@ export interface GroupTell {
   done(what: string): void;
   sum(what: string, amount: number): void;
   dealt(side: 'sell' | 'buy', holdingId: Id, companyId: Id, shares: number, pricePerShare: Cents, ofId?: Id): void;
+  /** One holding of theirs asked to go into another, which counts once it has. */
+  merging(fromId: Id, intoId: Id): void;
 }
 export type GroupRule = (tell: GroupTell) => Rule;
 
@@ -245,6 +247,7 @@ function pricesOf(): { look(w: World, me: Id): void; end(): Pick<GroupGame, 'inc
 
 // ---- A game
 
+const othersPart = (w: World, me: Id, c: Company): number => under(w, c) * (1 - moneyPart(w, me, c.id));
 /** After so long a deal that nobody has agreed to is no more (a motion lasts less, but the first day allowed may be months away). */
 const MOST_DAYS = 400;
 
@@ -259,7 +262,10 @@ export function playGroup(rule: GroupRule, { seed, start = 'medium', years = 10,
     done: (what) => { seen.did[what] = (seen.did[what] ?? 0) + 1; },
     sum: (what, amount) => { seen.sums[what] = (seen.sums[what] ?? 0) + amount; },
     dealt: (side, holdingId, companyId, shares, pricePerShare, ofId) => { waiting.push({ side, holdingId, companyId, shares, pricePerShare, ofId, days: 0 }); },
+    merging: (fromId, intoId) => { merging.push({ fromId, intoId }); },
   });
+  /** Mergers asked for; and what was truly the others' in each holding of theirs when last looked at. */
+  let [merging, stood]: [{ fromId: Id; intoId: Id }[], Record<Id, number>] = [[], {}];
   /** What the others in the holding have lost by the deals carried out since the day before, at what the shares are truly worth on the day they move. */
   const settle = (w: World, me: Id) => {
     waiting = waiting.filter((one) => {
@@ -272,6 +278,15 @@ export function playGroup(rule: GroupRule, { seed, start = 'medium', years = 10,
       seen.did[`deals carried out: ${side}`] = (seen.did[`deals carried out: ${side}`] ?? 0) + 1;
       return false;
     });
+    // Of a merger the terms are many: what counts is what was theirs in the two, and is theirs in the one.
+    merging = merging.filter(({ fromId, intoId }) => {
+      if (w.companies[intoId] === undefined) return false;
+      if (w.companies[fromId] !== undefined) return true;
+      taken += (stood[fromId] ?? 0) + (stood[intoId] ?? 0) - othersPart(w, me, w.companies[intoId]);
+      seen.did['mergers carried out'] = (seen.did['mergers carried out'] ?? 0) + 1;
+      return false;
+    });
+    stood = Object.fromEntries(w.holdingIds.filter((id) => moneyPart(w, me, id) > 0).map((id) => [id, othersPart(w, me, w.companies[id]!)]));
     had = Object.fromEntries([me, ...relativesOf(w, me, 2)].flatMap((ofId) => companiesOf(w, ofId).map((id) => [`${ofId}:${id}`, w.companies[id]!.shares[ofId]!])));
   };
   const partners = partnersOf(), prices = pricesOf(), paid: Record<Id, Cents> = {};

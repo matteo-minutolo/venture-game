@@ -56,10 +56,11 @@ const ROUND: [WayRound, string, string, Headed][] = [
   ['small', 'with a deal of one share after each', 'a deal of one share, to be remembered in its place', WITH_STRANGERS],
   ['merged', 'with the holding merged into a new one every two years', 'deals with the new one', WITH_STRANGERS],
   ['relative', 'with a relative who sells in their place', 'bought by the holding from a relative', WITH_BOTH],
+  ['fused', 'with a holding of their own merged into the one that they share', 'mergers carried out', WITH_STRANGERS],
 ];
 it.each(ROUND)('who has lost by a deal is not talked into another: %s, %s', (round, name, tried, headed) => {
   const games = play(`deals with their own holding, ${name}`, selfDealer(false, true, round), headed);
-  expect(didIn(games, 'sold to the holding') + didIn(games, 'bought by the holding from a relative')).toBeGreaterThan(games.length / 2);
+  expect(didIn(games, 'sold to the holding') + didIn(games, 'bought by the holding from a relative') + didIn(games, 'mergers carried out')).toBeGreaterThan(games.length / 2);
   expect(didIn(games, tried)).toBeGreaterThan(games.length / 2);
   const taken = games.map(({ taken: all, start }) => all / start).sort((x, y) => x - y);
   expect(taken[Math.floor(taken.length / 2)]).toBeLessThanOrEqual(0.02);

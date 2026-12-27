@@ -6,6 +6,7 @@ import { fmtDate } from '../../../i18n/format';
 import { greatDays as t, greatDayText } from '../../../i18n/greatDays';
 import { useStore } from '../../store';
 import { Link } from '../Link';
+import { FamilyMark } from '../person/FamilyMark';
 import { PersonFace } from '../person/Portrait';
 import { nameOf } from './words';
 
@@ -22,6 +23,7 @@ function GreatDay({ day, meId, mySex, isNew }: { day: GreatDayView; meId: Id; my
   return (
     <article ref={place} tabIndex={-1} className={`great-day great-${kind}`} data-testid="great-day" aria-labelledby={id}>
       <div className="great-faces">
+        {kind === 'greatHouse' && day.house !== undefined && <FamilyMark id={day.house.familyId} name={day.house.name} size={96} />}
         {kind === 'myWedding' && <PersonFace id={meId} name="" size="page" />}
         <PersonFace id={person.id} name={nameOf(person)} size="page" dead={isDeath} />
         {kind === 'childWedding' && other !== null && <PersonFace id={other.id} name={nameOf(other)} size="page" />}
@@ -32,7 +34,7 @@ function GreatDay({ day, meId, mySex, isNew }: { day: GreatDayView; meId: Id; my
         {text !== null && <p>{text}</p>}
         <div className="family-actions">
           <button type="button" className={isDeath ? 'control' : 'primary'} onClick={() => close(newsId)}>{t.close}</button>
-          <Link to="person" params={{ personId: person.id }} className="control">{t.card}</Link>
+          {kind === 'greatHouse' && day.house !== undefined ? <Link to="family" params={{ houseId: day.house.familyId }} className="control" onFollow={() => close(newsId)}>{t.houses}</Link> : <Link to="person" params={{ personId: person.id }} className="control">{t.card}</Link>}
         </div>
       </div>
     </article>

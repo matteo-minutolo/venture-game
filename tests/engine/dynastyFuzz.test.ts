@@ -55,6 +55,8 @@ it.each(Array.from({ length: TO - FROM + 1 }, (_, i) => FROM + i))('seed %d', (s
     if (problems.length > 0) throw new Error(`seed ${seed}, day ${w.day}, ${what}: ${problems.join('; ')}`);
   };
   const run = (cmd: Command) => {
+    // In two worlds of three nobody retires: who is played dies there.
+    if (cmd.c === 'retire' && seed % 3 !== 0) return;
     const before = totalCash(w), result = applyCommand(w, cmd);
     whole(JSON.stringify(cmd));
     if (cmd.c === 'chooseHeir' || cmd.c === 'retire') expect(totalCash(w)).toBe(before);

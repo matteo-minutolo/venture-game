@@ -2,6 +2,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { leansTowards, tiltOf, unmoved } from '../../src/engine/bonds';
 import { companiesOf, issueShares } from '../../src/engine/captable';
+import { bearChild } from '../../src/engine/children';
 import { setExtra } from '../../src/engine/columns';
 import * as estateTax from '../../src/engine/estateTax';
 import * as great from '../../src/engine/greatHouses';
@@ -27,7 +28,7 @@ import { housesView, houseView, newsView } from '../../src/engine/views';
 import { houseNewsText } from '../../src/i18n/houseNews';
 import { houseBlocks } from '../../src/i18n/houses';
 import { HOUSE_TOLD } from '../ui/samples/houses';
-import { addFamily, addHouses, addPassing, mkCompany, smallWorld, withPlayer } from './helpers';
+import { addFamily, addHouses, addPassing, mkCompany, mkEarning, mkPerson, smallWorld, withPlayer } from './helpers';
 
 vi.mock('../../src/engine/estateTax', { spy: true });
 vi.mock('../../src/engine/houses', { spy: true });
@@ -136,6 +137,37 @@ describe('who decides for one', () => {
     passOn(w, spouse, 'retired');
     expect(w.persons[spouse]!.familyId).not.toBe(mine);
     expect([w.houses[mine]!.headId, houses.houseOf(w, spouse), houses.playedHouse(w)]).toEqual([spouse, mine, mine]);
+  });
+
+  it('who is played with the surname of another great family works for that of the dynasty alone; the one they were born to keeps its head, its name and its ties (R268)', () => {
+    for (const withChild of [false, true]) {
+      const { w, me, mine, ally, foe, heads: [head], children: [[pia, small]] } = scene(), mother = w.persons[head]!.wed!.to;
+      const before = houses.membersOf(w, ally), others = before.filter((id) => id !== pia), had = structuredClone(w.houses[ally]!), theirTies = structuredClone(ties.tiesWith(w, ally));
+      beginWedding(w, me, pia);
+      if (withChild) bearChild(w, [me, pia], w.day - 400);
+      expect([houses.houseOf(w, pia), houses.membersOf(w, ally)]).toEqual([ally, before]);
+      passOn(w, pia, 'chosen');
+      const own = [1, 2, 3].map(() => {
+        const c = mkEarning(w, 1e10, { stage: 'mature', ceoId: pia, ceoSinceDay: w.day - 800 });
+        issueShares(w, c.id, pia, 1_000);
+        return c.id;
+      });
+      expect([houses.houseOf(w, pia), houses.membersOf(w, mine).includes(pia), houses.membersOf(w, ally)]).toEqual([mine, true, others]);
+      // Who brought her into the world is still of theirs.
+      expect([head, mother, small].map((id) => houses.houseOf(w, id))).toEqual([ally, ally, ally]);
+      expect([prestige.creditOf(w, houses.membersOf(w, mine)), houses.countsInGrown(w, houses.membersOf(w, mine))]).toEqual([3, true]);
+      const pages = [mine, ally].map((id) => houseView(w, pia, id)!);
+      expect(pages.map(({ led }) => own.filter((id) => led.some((one) => one.id === id)).length)).toEqual([3, 0]);
+      expect(pages.map(({ people }) => people.some(({ person }) => person.id === pia))).toEqual([true, false]);
+      expect([w.houses[ally], ties.tiesWith(w, ally)]).toEqual([had, theirTies]);
+      // Whom she marries then comes into the family she is played for; and it is no wedding of the other.
+      const again = mkPerson(w).id;
+      if (w.persons[pia]!.wed !== undefined) endWedding(w, pia, 'died');
+      beginWedding(w, pia, again);
+      expect([houses.houseOf(w, again), houses.membersOf(w, mine).includes(again), houses.membersOf(w, ally)]).toEqual([mine, true, others]);
+      expect(ties.tieBetween(w, mine, foe)!.kind).toBe('feud');
+      expect(checkInvariants(w)).toEqual([]);
+    }
   });
 
   it('nobody plays two: whoever comes to be played decides no more for another they did', () => {

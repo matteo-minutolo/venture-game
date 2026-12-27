@@ -33,8 +33,8 @@ export const livesByThemself = (w: World, id: Id): boolean => w.persons[id]?.dea
 
 const ageOf = (w: World, id: Id): number => yearsBetween(w.persons[id]!.birthDay, w.day);
 const drawOf = (w: World, id: Id, what: number): number => hash01(w.seed, id, HOUSE_DRAW, ymd(w.day).y, what);
-/** Those born to the family who are alive: not who has married into it. */
-const bornTo = (w: World, familyId: Id): Id[] => (w.families[familyId]?.memberIds ?? []).filter((id) => w.persons[id]?.deathDay === null);
+/** Those born to the family who are alive: not who has married into it, nor who is played, who is of that of the dynasty. */
+const bornTo = (w: World, familyId: Id): Id[] => (w.families[familyId]?.memberIds ?? []).filter((id) => w.persons[id]?.deathDay === null && id !== w.playerId);
 
 /** From 0, with as many young people as a line needs, or more, to 1, with none: how near the family is to its end. As for that of the player, there are more weddings and children then. */
 function endingOf(w: World, familyId: Id): number {

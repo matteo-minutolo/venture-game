@@ -11,6 +11,7 @@ import { holdingsById, isHolding } from './holdings';
 import { livesByThemself } from './houseLives';
 import { houseOf } from './houses';
 import { tieBetween } from './houseTies';
+import { isRealCompany } from './identities';
 import { isMinor, kinOf, relationOf, spouseOf } from './kin';
 import { HOUSE_DRAW } from './kinIds';
 import { abilityStars } from './knowledge';
@@ -85,7 +86,7 @@ function areAtFeud(w: World, ids: readonly Id[]): boolean {
 
 /**
  * Somebody of a great family has died, and what they had is divided: where the heirs would lose what the family decides for, for none of them has more than half of it, they agree to vote as one, or they do not:
- * once for all of it. Nobody who is not of age does, nor where one holds it against another. Who leads is who decides for the family, or else who has the most.
+ * once for all of it. Nobody who is not of age does, nor where one holds it against another, nor in a company with a real name. Who leads is who decides for the family, or else who has the most.
  */
 export function agreeAmongHeirs(w: World, deadId: Id, parts: readonly EstatePart[]): void {
   const familyId = houseOf(w, deadId) ?? w.persons[deadId]!.familyId, house = w.houses[familyId];
@@ -95,7 +96,7 @@ export function agreeAmongHeirs(w: World, deadId: Id, parts: readonly EstatePart
   const divided = [...new Set(parts.flatMap(({ shares }) => shares.map(([companyId]) => companyId)))].sort((a, b) => a - b);
   for (const companyId of divided) {
     const c = w.companies[companyId];
-    if (c === undefined || controllerOf(blocOf(w, c), c.sharesOutstanding) !== null) continue;
+    if (c === undefined || isRealCompany(w, companyId) || controllerOf(blocOf(w, c), c.sharesOutstanding) !== null) continue;
     const by = byHand(w, c), members = heirs.filter((id) => (c.shares[id] ?? 0) > 0 && pactOf(w, c, id) === null);
     if (members.length < 2 || 2 * members.reduce((sum, id) => sum + (by[id] ?? 0), 0) <= c.sharesOutstanding) continue;
     agreeOn(w, c, members.includes(house.headId) ? house.headId : members.reduce((most, id) => (by[id]! > by[most]! ? id : most)), members);

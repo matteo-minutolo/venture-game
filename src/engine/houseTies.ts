@@ -229,7 +229,7 @@ function fightOver(w: World, familyId: Id, { withId, ...market }: Fight): void {
   tie.worn = (tie.worn ?? 0) + wear;
   tie.market = market;
   tie.until = addMonths(tie.until, -12 * wear);
-  const isOver = tie.until <= w.day || tie.worn >= w.pack.params.houses.ties.allianceYears;
+  const isOver = tie.until <= w.day;
   tellHouse(w, 'allianceWorn', tie.a, { ...marketTold(w, market), ...(isOver && { over: 1 as const }) }, { withId: tie.b });
   if (isOver) w.houseTies = w.houseTies.filter((one) => one !== tie);
 }

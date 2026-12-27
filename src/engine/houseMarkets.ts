@@ -5,6 +5,7 @@
 import { blocOf, companiesDecidedBy } from './blocs';
 import { countsMost, houseOf, isEstablished, membersOf } from './houses';
 import { isHolding } from './holdings';
+import { isRealCompany } from './identities';
 import type { Cents, Company, HouseMarket, Id, World } from './types';
 import { companiesById, companyOf } from './util';
 
@@ -25,13 +26,13 @@ function familyIn(w: World, c: Company): Id | null {
 }
 
 /**
- * The markets that the family has lost to another great one in the last twelve months: asked once a year it tells of each once. One for each of the others, and if there are more that in which it was the first.
+ * The markets that the family has lost to another great one in the last twelve months: asked once a year it tells of each once. One for each of the others, and if there are more that in which it was the first. Never where one of the two companies has a real name.
  */
 export function fightsLost(w: World, familyId: Id): Fight[] {
   const { weight, years, lost } = w.pack.params.houses.market, members = membersOf(w, familyId), found = new Map<Id, Fight>();
   const theirs = [...new Set(members.flatMap((id) => companiesDecidedBy(w, id)))].map((id) => companyOf(w, id))
     // What it has lost may be why it weighs less today.
-    .filter((c) => !isHolding(c) && isEstablished(c) && c.marketShare > 0 && Math.max(1, soldIn(c, 12 * years) / Math.max(1, soldIn(c, 0))) * c.marketShare >= weight && countsMost(w, c, members));
+    .filter((c) => !isHolding(c) && !isRealCompany(w, c.id) && isEstablished(c) && c.marketShare > 0 && Math.max(1, soldIn(c, 12 * years) / Math.max(1, soldIn(c, 0))) * c.marketShare >= weight && countsMost(w, c, members));
   for (const loser of theirs) {
     // Of those who are there today, then and now: who is no more has lost its market to nobody.
     const all = companiesById(w).filter(({ sectorId }) => sectorId === loser.sectorId), totals = new Map<number, Cents>();
@@ -47,7 +48,7 @@ export function fightsLost(w: World, familyId: Id): Fight[] {
     };
     const wasFirst = firstAt(12) === loser, first = wasFirst ? firstAt(0) : null;
     for (const taker of all) {
-      if (taker === loser || taker.marketShare < weight || !isEstablished(taker)) continue;
+      if (taker === loser || taker.marketShare < weight || !isEstablished(taker) || isRealCompany(w, taker.id)) continue;
       const isFirst = taker === first;
       if (!isFirst && !(hasTaken(taker, 0) && !hasTaken(taker, 12))) continue;
       const withId = familyIn(w, taker);

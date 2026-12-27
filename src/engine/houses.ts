@@ -46,6 +46,7 @@ export function houseOf(w: World, personId: Id): Id | null {
   if (isHouse(w, person.familyId)) return person.familyId;
   if (person.kin === undefined) return null;
   const spouse = person.wed === undefined ? undefined : w.persons[person.wed.to];
+  if (spouse !== undefined && spouse.id === w.playerId) return playedHouse(w);
   if (spouse !== undefined) return isHouse(w, spouse.familyId) ? spouse.familyId : null;
   // A widow, or a widower, is still of the family of their children: and has a part of what there is.
   const { partners, children, former } = person.kin, last = partners.at(-1);
@@ -61,10 +62,12 @@ export function houseName(w: World, familyId: Id): string {
   return head === undefined ? name : `${name} di ${head.firstName}`;
 }
 
-/** Who is alive and of that family: born to it, married to one of these, or left by one of them, unless they are of another great one; ascending. */
+/** Who is alive and of that family: born to it, married to one of these, or left by one of them, unless they are of another great one; ascending. By `houseOf`, so that who is played is of that of the dynasty whatever their surname, and of no other. */
 export function membersOf(w: World, familyId: Id): Id[] {
-  const own = w.families[familyId]?.memberIds ?? [];
-  const others = own.flatMap((id) => [spouseOf(w, id) ?? [], kinOf(w, id).parents].flat()).filter((id) => w.persons[id]?.deathDay === null && houseOf(w, id) === familyId);
+  const isPlayed = w.playerId !== null && w.persons[w.playerId]?.deathDay === null && familyId === playedHouse(w);
+  const born = w.families[familyId]?.memberIds ?? [], own = [...born.filter((id) => id !== w.playerId), ...(isPlayed ? [w.playerId!] : [])];
+  // Also those near who is played but was born here: a parent of theirs who has married into it stays.
+  const others = [...own, ...born].flatMap((id) => [spouseOf(w, id) ?? [], kinOf(w, id).parents].flat()).filter((id) => w.persons[id]?.deathDay === null && houseOf(w, id) === familyId);
   return [...new Set([...own, ...others])].sort((a, b) => a - b);
 }
 

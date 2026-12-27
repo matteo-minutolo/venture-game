@@ -59,7 +59,7 @@ function gathered(w: World, companyId: Id, shares: Record<Id, number>, voice: (h
 function agreed(w: World, companyId: Id, shares: Record<Id, number>, by: Record<Id, number>): Record<Id, number> {
   let all = by;
   for (const key in w.pacts) {
-    const bound = w.pacts[key]!.companyId === companyId ? boundBy(w, w.pacts[key]!, shares) : null;
+    const bound = w.pacts[key]!.companyId === companyId ? boundBy(w.pacts[key]!, shares) : null;
     if (bound === null) continue;
     if (all === by) all = { ...by };
     for (const id of bound.memberIds) {
@@ -90,7 +90,7 @@ export const byVoice = (w: World, companyId: Id, shares: Record<Id, number>): Re
 /** Who decides how the shares that holder has of the company are voted: who decides for the holder (`voiceOf`), or who leads the pact in which these are on it. Null if nobody does. */
 export function voiceIn(w: World, { id, shares }: Pick<Company, 'id' | 'shares'>, holderId: Id): Id | null {
   const voice = voiceOf(w, holderId), pact = voice === null ? null : pactOf(w, { id }, voice);
-  const bound = pact === null ? null : boundBy(w, pact, shares);
+  const bound = pact === null ? null : boundBy(pact, shares);
   return bound?.memberIds.includes(voice!) === true ? bound.leadId : voice;
 }
 
@@ -108,7 +108,7 @@ export function waysOf(w: World, c: Company, personId: Id): { holderId: Id; shar
 
 /** On how many shares of the company somebody votes: their own, those of their holdings, and those of who is in a pact that they lead; none if somebody else leads it. */
 export function decidedBy(w: World, c: Company, personId: Id): number {
-  const pact = pactOf(w, c, personId), bound = pact === null ? null : boundBy(w, pact, c.shares);
+  const pact = pactOf(w, c, personId), bound = pact === null ? null : boundBy(pact, c.shares);
   if (bound?.memberIds.includes(personId) !== true) return heldBy(w, c, personId);
   return bound.leadId === personId ? bound.memberIds.reduce((sum, id) => sum + heldBy(w, c, id), 0) : 0;
 }

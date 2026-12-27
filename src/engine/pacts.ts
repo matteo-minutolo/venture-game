@@ -22,25 +22,23 @@ export function pactOf(w: World, { id }: Pick<Company, 'id'>, holderId: Id): Pac
   return null;
 }
 
-/** Who leads those: who led them, if still one of them; or else who has the most shares, somebody of age before who is not. */
-function leaderOf(w: World, leadId: Id, memberIds: readonly Id[], shares: Record<Id, number>): Id {
-  if (memberIds.includes(leadId)) return leadId;
-  const grown = memberIds.filter((id) => !isMinor(w, id));
-  return (grown.length > 0 ? grown : memberIds).reduce((most, id) => ((shares[id] ?? 0) > (shares[most] ?? 0) ? id : most));
+/** Who leads those: who led them, if still one of them; or else who has the most shares. */
+function leaderOf(leadId: Id, memberIds: readonly Id[], shares: Record<Id, number>): Id {
+  return memberIds.includes(leadId) ? leadId : memberIds.reduce((most, id) => ((shares[id] ?? 0) > (shares[most] ?? 0) ? id : most));
 }
 
 /** Whom the pact binds with those shares, and who leads them: whoever has none is out of it from that moment, before anybody writes it down. Null for fewer than two. */
-export function boundBy(w: World, pact: Pact, shares: Record<Id, number>): Pick<Pact, 'leadId' | 'memberIds'> | null {
+export function boundBy(pact: Pact, shares: Record<Id, number>): Pick<Pact, 'leadId' | 'memberIds'> | null {
   const memberIds = pact.memberIds.filter((id) => (shares[id] ?? 0) > 0);
-  return memberIds.length < 2 ? null : { leadId: leaderOf(w, pact.leadId, memberIds, shares), memberIds };
+  return memberIds.length < 2 ? null : { leadId: leaderOf(pact.leadId, memberIds, shares), memberIds };
 }
 
 // ---- To make one
 
-/** Why that relative would not be in a pact on the company with the player; null if they would. Of the living alone, and never of who has the name of a real person. */
+/** Why that relative would not be in a pact on the company with the player; null if they would. Whoever is not of age agrees to nothing; and never who has the name of a real person. */
 export function pactBlock(w: World, playerId: Id, companyId: Id, memberId: Id, thinks: (id: Id) => number = (id) => opinionOf(w, id, playerId)): 'notAllowed' | 'hasPact' | 'wontAgree' | null {
   const c = w.companies[companyId], relation = relationOf(w, playerId, memberId);
-  const isThere = w.persons[memberId]?.deathDay === null && w.identities?.personIds.includes(memberId) !== true;
+  const isThere = w.persons[memberId]?.deathDay === null && !isMinor(w, memberId) && w.identities?.personIds.includes(memberId) !== true;
   if (c === undefined || !isThere || relation === null || relation === 'former' || (c.shares[memberId] ?? 0) === 0) return 'notAllowed';
   if (pactOf(w, c, memberId) !== null) return 'hasPact';
   return thinks(memberId) >= w.pack.params.estate.pact.joinFrom ? null : 'wontAgree';
@@ -97,7 +95,7 @@ function leave(w: World, pact: Pact, personId: Id, why: PactLeft): void {
   // What the player has done themself they know.
   if (wasIn && personId !== playerId) tellEstate(w, 'pactLeft', { personId, companyId: c.id }, { why });
   if (pact.memberIds.length < 2) return end(w, pact, wasIn);
-  const leadId = leaderOf(w, pact.leadId, pact.memberIds, c.shares);
+  const leadId = leaderOf(pact.leadId, pact.memberIds, c.shares);
   if (leadId !== pact.leadId) {
     pact.leadId = leadId;
     if (wasIn && personId !== playerId) tellEstate(w, 'pactLed', { personId: leadId === playerId ? null : leadId, companyId: c.id }, {});

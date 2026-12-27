@@ -331,8 +331,7 @@ describe('what is open', () => {
     pacts.tidyPacts(w);
     expect(w.pacts[pact]).toMatchObject({ leadId: son, memberIds: [son, spouse, daughter].sort((a, b) => a - b) });
     pacts.leavePactsOf(w, son, 'died');
-    // One of age before the daughter, who is not, and has more.
-    expect(w.pacts[pact]).toMatchObject({ leadId: spouse, memberIds: [spouse, daughter].sort((a, b) => a - b) });
+    expect(w.pacts[pact]).toMatchObject({ leadId: daughter, memberIds: [spouse, daughter].sort((a, b) => a - b) });
     pacts.leavePactsOf(w, spouse, 'chose');
     expect(w.pacts).toEqual({});
   });
@@ -381,9 +380,7 @@ it('a family without any of it pays nothing, and nothing changes by asking for w
   const before = JSON.stringify({ ...w, attention: null });
   for (const [cmd, error] of [
     [{ c: 'offerPact', companyId: 1, memberIds: [] }, 'notFound'], [{ c: 'leavePact', pactId: 1 }, 'notAllowed'], [{ c: 'retire', heirId: 1, tax: 0 }, 'notOldEnough'], [{ c: 'chooseHeir', personId: 1 }, 'notAllowed'],
+    [{ c: 'give', to: 1, companyId: null, amount: 1, tax: 0 }, 'notAnHeir'], [{ c: 'payTaxDue', fromId: 1 }, 'notFound'], [{ c: 'recogniseHeirs', names: [] }, 'nobodyToFind'],
   ] as [Command, string][]) expect(applyCommand(w, cmd), cmd.c).toEqual({ ok: false, error });
-  expect(applyCommand(w, { c: 'give', to: 1, companyId: null, amount: 1, tax: 0 })).toEqual({ ok: false, error: 'notAnHeir' });
-  expect(applyCommand(w, { c: 'payTaxDue', fromId: 1 })).toEqual({ ok: false, error: 'notFound' });
-  expect(applyCommand(w, { c: 'recogniseHeirs', names: [] })).toEqual({ ok: false, error: 'nobodyToFind' });
   expect(JSON.stringify({ ...w, attention: null })).toBe(before);
 });

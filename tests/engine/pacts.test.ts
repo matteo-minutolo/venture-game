@@ -29,7 +29,7 @@ function siblings(w: World, ages: number[]): Id[] {
   const me = w.persons[w.playerId!]!, born = (age: number) => w.day - Math.ceil(age * 365.2425) - 3;
   const bring = (firstName: string, age: number, parents: Id[]) => bringKin(w, { firstName, lastName: me.lastName, sex: 'm', birthDay: born(age), familyId: me.familyId, kin: { parents, partners: [], children: [] } }).id;
   const parent = me.kin?.parents[0] ?? bring('Ida', 70, []);
-  const all = ages.map((age, i) => bring(['Dino', 'Elio', 'Furio', 'Gino'][i]!, age, [parent]));
+  const all = ages.map((age, i) => bring(['Dino', 'Elio', 'Furio', 'Gino', 'Ivo'][i]!, age, [parent]));
   setExtra(me, 'kin', { partners: [], children: [], ...me.kin, parents: [parent] });
   setExtra(w.persons[parent]!, 'kin', { parents: [], partners: [], children: [me.id, ...all] });
   for (const id of all) note(w, id, me.id, 'event', undefined, { weight: 25, cardId: 'festa' });
@@ -161,10 +161,10 @@ describe('what stays of each', () => {
 
 describe('who may be in one', () => {
   it('relatives of the player who have shares of it, are in no other there, and think no ill of them', () => {
-    const w = world(928), me = w.playerId!, [brother, sour, none, far] = siblings(w, [40, 38, 36, 34]) as [Id, Id, Id, Id];
-    const stranger = mkPerson(w).id, c = owned(w, [[me, 1_000], [brother, 1_000], [sour, 1_000], [stranger, 1_000], [far, 500]]);
+    const w = world(928), me = w.playerId!, [brother, sour, none, far, child] = siblings(w, [40, 38, 36, 34, 9]) as [Id, Id, Id, Id, Id];
+    const stranger = mkPerson(w).id, c = owned(w, [[me, 1_000], [brother, 1_000], [sour, 1_000], [stranger, 1_000], [far, 500], [child, 500]]);
     for (let i = 0; i < 4; i++) note(w, sour, me, 'event', undefined, { weight: -30, cardId: `lite${i}` });
-    expect([brother, sour, none, stranger, me, 123_456].map((id) => pactBlock(w, me, c.id, id))).toEqual([null, 'wontAgree', 'notAllowed', 'notAllowed', 'notAllowed', 'notAllowed']);
+    expect([brother, sour, none, child, stranger, me, 123_456].map((id) => pactBlock(w, me, c.id, id))).toEqual([null, 'wontAgree', 'notAllowed', 'notAllowed', 'notAllowed', 'notAllowed', 'notAllowed']);
     const before = JSON.stringify(w);
     for (const [ids, error] of [[[], 'notAllowed'], [[sour], 'wontAgree'], [[brother, stranger], 'notAllowed'], [[brother, brother], 'notAllowed'], ['no', 'notAllowed']] as [Id[], string][]) {
       expect(offer(w, c.id, ids), String(ids)).toEqual({ ok: false, error });
@@ -208,9 +208,9 @@ describe('as the years go', () => {
     expect([pact!.until, told(w, 'pactRenewed').map(({ data }) => data)]).toEqual([addMonths(until, 60), [{ n: 5 }]]);
   });
 
-  it('when who leads it dies who has most of the others does, somebody of age if there is; what had been said stands', () => {
-    const w = world(931), me = w.playerId!, [brother, other, small] = siblings(w, [40, 38, 9]) as [Id, Id, Id];
-    const c = owned(w, [[me, 300], [brother, 1_200], [other, 500], [small, 900]]);
+  it('when who leads it dies who has most of the others does, and what had been said stands', () => {
+    const w = world(931), me = w.playerId!, [brother, other, small] = siblings(w, [40, 38, 36]) as [Id, Id, Id];
+    const c = owned(w, [[me, 300], [brother, 1_200], [other, 900], [small, 500]]);
     offer(w, c.id, [brother, other, small]);
     const [pact] = Object.values(w.pacts);
     pact!.leadId = brother;

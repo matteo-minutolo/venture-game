@@ -101,7 +101,7 @@ const tell = (w: World, ...news: Parameters<typeof tellFamily<FamilyNews>>) => {
 /** Somebody of a great family of the world for them to marry, if they are of that of who is played: one time in so many, and up to twice as often the more its name is worth; null for nobody. */
 function marriesInto(w: World, id: Id, sex: 'm' | 'f', u: (which: number) => number): Id | null {
   const mine = playedHouse(w);
-  if (mine === null || w.persons[id]!.familyId !== mine || u(INTO) >= w.pack.params.houses.ways.among * (1 + prestigeOf(w, mine))) return null;
+  if (mine === null || w.persons[id]!.familyId !== mine || u(INTO) >= w.pack.params.houses.ways.ours * (1 + prestigeOf(w, mine))) return null;
   const all = among(w, id, sex);
   return all[Math.floor(u(WHOM) * all.length)] ?? null;
 }

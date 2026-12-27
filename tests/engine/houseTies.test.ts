@@ -545,7 +545,7 @@ describe('a family can be met', () => {
         const { w, mine, ally, foe, children: [[bride], [other]] } = scene(), { son } = addFamily(w);
         w.seed = i;
         w.houses[mine]!.prestige = prestige;
-        w.pack.params.houses.ways.among = among;
+        w.pack.params.houses.ways.ours = among;
         w.pack.params.dynasty.relatives.marryY = [[18, 1]];
         w.pack.params.dynasty.relatives.sameSex = 0;
         w.pack.params.dynasty.relatives.partY = 0;
@@ -579,7 +579,7 @@ describe('a family can be met', () => {
     delete w.houses[ally];
     void a;
     makeTie(w, mine, foe, 'feud', 'card');
-    w.pack.params.houses.ways.among = 1;
+    w.pack.params.houses.ways.ours = 1;
     w.pack.params.dynasty.relatives.marryY = [[18, 1]];
     w.persons[son]!.birthDay = w.day - 27 * 366;
     for (let month = 0; month < 13 && w.persons[son]!.wed === undefined; month++) {

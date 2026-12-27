@@ -4,8 +4,8 @@
  * The household does not take the draw of each 1 January (people.ts), or somebody would be taken from one day to the next. For each month there is a draw of its own, by `hash01`
  * from the seed, the id and the month, with the chance that the table of mortality gives to that age: whoever it falls on is seriously ill for some months before, then very ill for
  * some more, and dies in that month. So the table is that of everybody, no death comes without its signs, and a reload changes nothing. Now and then somebody is as ill
- * and heals: nobody can tell the two apart, and care decides for some of those who would have died: every month of it counts. To who is played, who may die as anybody once it is on
- * (`PLAYED`), it gives time too, and slowing down gives some for nothing: an illness that is over sooner, and if it is the last, more months very ill. For the last stretch nothing is sold (R196).
+ * and heals: nobody can tell the two apart, and care decides for some of those who would have died: every month of it counts. To who is played, who dies as anybody does, it
+ * gives time too, and slowing down gives some for nothing: an illness that is over sooner, and if it is the last, more months very ill. For the last stretch nothing is sold (R196).
  */
 import { isInGrace } from './arrivals';
 import { addMonths, monthsBetween, yearsBetween, ymd } from './calendar';
@@ -20,17 +20,12 @@ import { attentionOf } from './roles';
 import { countIn } from './traits';
 import type { Cents, CommandResult, ConditionId, Day, ErrorCode, HealthCommand, Id, Ill, World } from './types';
 
-/** Whether who is played may die: the last thing of 4C to be switched on. While it is off they heal each time, however old. */
-export const PLAYED = { mayDie: false };
-
 const refuse = (error: ErrorCode): CommandResult => ({ ok: false, error });
 
 /** Which draw of somebody's health is which. */
 const DIES = 0, LASTS = 1, SAVED = 2, HEALS = 3, MILD = 4, AILMENT = 5, FAR = 6;
 /** A serious illness that heals is as common as death at that age, and more by what the pack says: up to this in a year. */
 const MOST_SCARES = 0.3;
-/** Nobody is seriously ill all the time: of who heals each time, no more than this chance in a year, however old they are. */
-const MOST_OF_PLAYER = 0.2;
 /** Of a relative who lives apart, how often somebody is as ill and heals, for each time that somebody dies. */
 const HEALED_FOR_EACH = 0.8;
 /** From how far a relative's illness is news: a parent, a child, a brother or sister, who they have married. */
@@ -63,7 +58,7 @@ export function endIn(w: World, id: Id, day: Day): { serious: number; last: numb
   const { conditions, oldFrom, old } = w.pack.params.health;
   const age = ageOn(w, id, day), month = monthOf(day);
   const yearly = Math.min(1, yearlyMortality(w, age) * strainOn(w, id));
-  if (drawOf(w, id, DIES, month) >= inAMonth(id === w.playerId && !PLAYED.mayDie ? Math.min(MOST_OF_PLAYER, yearly) : yearly)) return null;
+  if (drawOf(w, id, DIES, month) >= inAMonth(yearly)) return null;
   const { serious, lastStretch } = age >= oldFrom ? old : { serious: conditions.serious.months, lastStretch: conditions.lastStretch.months };
   return { serious: within(serious, drawOf(w, id, LASTS, month, 0)), last: within(lastStretch, drawOf(w, id, LASTS, month, 1)) };
 }
@@ -135,7 +130,7 @@ function takeCare(w: World, id: Id, ill: Ill): Ill {
       if (until - w.day <= HALF_A_MONTH) until = w.day;
     }
   }
-  const [specialists, best] = ill.cared ?? [0, 0], counts = ill.care > 0 && (id !== w.playerId || PLAYED.mayDie);
+  const [specialists, best] = ill.cared ?? [0, 0], counts = ill.care > 0;
   if (!counts && until === ill.until) return ill;
   const cared: Ill = { ...ill, until, ...(counts && { cared: ill.care === 1 ? [specialists + 1, best] : [specialists, best + 1] }) };
   replace(w, id, ill, cared);
@@ -161,7 +156,7 @@ function decide(w: World, id: Id, ill: Ill, isNews: boolean): void {
     const since = one.serious + one.last - months;
     return since >= 0 && since <= monthsBetween(ill.since, w.day);
   };
-  const heals = id === w.playerId && (!PLAYED.mayDie || isInGrace(w, id));
+  const heals = isInGrace(w, id);
   for (let months = 1; !heals && months <= monthsAhead(w); months++) {
     if (!isFor(months)) continue;
     // Of who is played by the month in which they would die, or by healing sooner they would draw again.
@@ -193,12 +188,12 @@ function stepSerious(w: World, id: Id): boolean {
     if (one === null || one.serious + one.last !== months) continue;
     if (ill === undefined) begin(w, id, 'serious', one.serious);
     // Whoever is ill already is so until then: never longer than anybody who heals may be, or the months would tell.
-    else if ((id !== w.playerId || PLAYED.mayDie) && monthsBetween(ill.since, w.day) + one.serious <= longest) replace(w, id, ill, { ...ill, until: addMonths(w.day, one.serious) });
+    else if (monthsBetween(ill.since, w.day) + one.serious <= longest) replace(w, id, ill, { ...ill, until: addMonths(w.day, one.serious) });
     return false;
   }
   const age = ageOn(w, id, w.day), month = monthOf(w.day);
   if (ill !== undefined || age < serious.fromAge) return false;
-  const yearly = Math.min(id === w.playerId && !PLAYED.mayDie ? MOST_OF_PLAYER : MOST_SCARES, serious.perYear + yearlyMortality(w, age));
+  const yearly = Math.min(MOST_SCARES, serious.perYear + yearlyMortality(w, age));
   if (drawOf(w, id, HEALS, month) >= inAMonth(yearly)) return false;
   const lasts = within(isOld ? old.serious : serious.months, drawOf(w, id, HEALS, month, 1));
   // Not if the signs of the end would come before it is over: the one would run into the other, and be longer than any that heals.

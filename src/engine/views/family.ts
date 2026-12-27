@@ -4,7 +4,7 @@
  */
 import { addMonths, isoFromDay, nextQuarterStart, quarterStart, ymd } from '../calendar';
 import { adoptable, adoptionBlock, childBlock } from '../children';
-import { attentionTaken, isResting, PLAYED } from '../health';
+import { attentionTaken, isResting } from '../health';
 import { familyAsks, familyGoesOn, livingCosts } from '../household';
 import { householdOf, kinOf, relationOf, relativesOf, spouseOf } from '../kin';
 import { balance } from '../ledger';
@@ -91,7 +91,7 @@ function conditionView(w: World, { id: condition, since, care }: Ill, isMine: bo
     condition, sinceIso: isoFromDay(since), attention: isMine ? attentionTaken(w, { id: condition, care }) : 0,
     // Who lives apart sees to it by themself.
     care: isHome && isSerious ? {
-      level: care, costsM: byLevel((level) => levels[level].costM), buys: !isMine ? 'odds' : PLAYED.mayDie ? 'both' : 'time', attention: isMine ? byLevel((level) => attentionTaken(w, { id: condition, care: level })) : null,
+      level: care, costsM: byLevel((level) => levels[level].costM), buys: isMine ? 'both' : 'odds', attention: isMine ? byLevel((level) => attentionTaken(w, { id: condition, care: level })) : null,
     } : null,
     rest: isMine && isSerious ? { upTo: rest.upTo, isResting: isResting(w) } : null,
   };

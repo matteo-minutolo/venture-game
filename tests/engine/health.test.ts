@@ -1,8 +1,8 @@
 /** What the player and who lives with them feel, how they are looked after, and how it ends: never without a sign, as often as for anybody, and with nothing that tells it before. */
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { addMonths, monthsBetween, yearsBetween } from '../../src/engine/calendar';
 import { setExtra } from '../../src/engine/columns';
-import { careCostM, endIn, healthAttention, ownsDeath, PLAYED, stepHealthMonth, waitsForCare } from '../../src/engine/health';
+import { careCostM, endIn, healthAttention, ownsDeath, stepHealthMonth, waitsForCare } from '../../src/engine/health';
 import { beginWedding, endWedding, familyAsks, livingCosts } from '../../src/engine/household';
 import { checkInvariants } from '../../src/engine/invariants';
 import { kinOf } from '../../src/engine/kin';
@@ -183,28 +183,9 @@ describe('how it ends', () => {
     expect(half.size / none.size).toBeCloseTo(0.6, 0);
     expect([half.size < lastOnly.size, all.size < half.size]).toEqual([true, true]);
   }, 60_000);
-
-  it('the player heals each time, however old, and is not ill all the time', () => {
-    const w2 = quietWorld(33);
-    const me = w2.playerId!;
-    w2.persons[me]!.birthDay -= 90 * 366;
-    let ill = 0;
-    for (let month = 0; month < 600; month++) {
-      w2.day = addMonths(w2.day, 1);
-      expect(stepHealthMonth(w2)).toEqual([]);
-      const ids = (w2.persons[me]!.ills ?? []).map(({ id }) => id);
-      expect(ids).not.toContain('lastStretch');
-      if (ids.includes('serious')) ill++;
-    }
-    expect(ill).toBeGreaterThan(10);
-    expect(ill / 600).toBeLessThan(0.5);
-    expect(w2.persons[me]!.ills!.filter(({ id }) => id === 'ailment')).toHaveLength(2);
-  });
 });
 
-describe('who is played, once they may die', () => {
-  beforeEach(() => void (PLAYED.mayDie = true));
-  afterEach(() => void (PLAYED.mayDie = false));
+describe('who is played', () => {
 
   /** Whole lives of the player from thirty on, each with the draws of another seed. */
   function played(howMany: number, care: Care = 0, from = 30): (Life & { felt: number })[] {
@@ -375,7 +356,7 @@ describe('what is felt meanwhile', () => {
     const { w, me } = withIllSpouse();
     setExtra(w.persons[me]!, 'ills', [{ id: 'serious', since: w.day, until: addMonths(w.day, 8), care: 0 }]);
     const { health } = familyView(w, me)!;
-    expect(health.map(({ conditions: [one] }) => [one!.care!.buys, one!.care!.attention, one!.rest])).toEqual([['time', [20, 15, 10], { upTo: 40, isResting: true }], ['odds', null, null]]);
+    expect(health.map(({ conditions: [one] }) => [one!.care!.buys, one!.care!.attention, one!.rest])).toEqual([['both', [20, 15, 10], { upTo: 40, isResting: true }], ['odds', null, null]]);
   });
 
   it('whoever leaves the player while so ill goes on being so, at their own expense, to the end', () => {

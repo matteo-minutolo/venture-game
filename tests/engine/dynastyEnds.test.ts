@@ -1,10 +1,9 @@
 /** Games begun before anybody played could die, with somebody already old; the last of a line; and the story of all of them. */
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { traitsOf } from '../../src/engine/traits';
 import { addMonths, isoFromDay, yearsBetween } from '../../src/engine/calendar';
 import { setExtra } from '../../src/engine/columns';
 import { dynastyStory } from '../../src/engine/dynastyStory';
-import { PLAYED } from '../../src/engine/health';
 import { checkInvariants } from '../../src/engine/invariants';
 import { relationOf } from '../../src/engine/kin';
 import { totalCash } from '../../src/engine/ledger';
@@ -17,9 +16,6 @@ import { advanceDay, advanceDays } from '../../src/engine/tick';
 import type { Command, Id, World } from '../../src/engine/types';
 import { headerView, storyView } from '../../src/engine/views';
 import { addFounded, mkCompany, mkPerson, smallWorld, withPlayer } from './helpers';
-
-beforeEach(() => void (PLAYED.mayDie = true));
-afterEach(() => void (PLAYED.mayDie = false));
 
 const world = (seed = 941) => withPlayer('large', { world: smallWorld(seed, 0.02) });
 /** One hundred and sixty years old, in a game of before, with nobody. */

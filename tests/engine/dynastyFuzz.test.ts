@@ -2,11 +2,10 @@
  * Families that go on for as long as there is somebody: who is played dies as anybody does, and now and then on a day like any other, whoever comes next is gone on as, and something of everything is tried
  * meanwhile. The world stays whole, every day of it, and nobody dies without a sign. By hand: DYNASTY_YEARS and DYNASTY_SEEDS (from-to) for hundreds of years over many worlds.
  */
-import { afterAll, beforeAll, expect, it, vi } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import { yearsBetween } from '../../src/engine/calendar';
 import { setExtra } from '../../src/engine/columns';
 import { dynastyStory } from '../../src/engine/dynastyStory';
-import { PLAYED } from '../../src/engine/health';
 import { checkInvariants } from '../../src/engine/invariants';
 import { totalCash, transfer } from '../../src/engine/ledger';
 import { applyCommand } from '../../src/engine/player';
@@ -32,8 +31,6 @@ import { moves as votes } from './fuzz/votes';
 import { smallWorld, withPlayer } from './helpers';
 
 vi.mock('../../src/engine/succession', { spy: true });
-beforeAll(() => void (PLAYED.mayDie = true));
-afterAll(() => void (PLAYED.mayDie = false));
 
 const ALL = [votes, trades, proposals, chair, jobs, mandate, founding, bonds, family, holding, estates];
 const YEARS = Number(process.env.DYNASTY_YEARS ?? 25);

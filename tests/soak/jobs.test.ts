@@ -48,7 +48,7 @@ it.each([
 ])('who pays themself all they can, shares out the profit, hires nobody and %s makes no fortune and is thought less of', (how, leaves) => {
   const games = playWork(`pay and fail, ${how}`, (n) => payAndFail({
     leaves, onLead: as(n, 'taken over'), onAsk: as(n, 'pay asked for'), onPay: as(n, 'pay raised'), onFail: as(n, 'failed'),
-  }), soakSeeds(10), { start: 'large' });
+  }), soakSeeds(30), { start: 'large' });
   expectNoFortune(games);
   expectFameMostlyLost(games);
   expectDone(games, { 'taken over': 2, 'pay asked for': 2, 'pay raised': 1, failed: 2 });

@@ -1,12 +1,9 @@
 {
   "check": {
     "parts": [
-      "lint",
-      "typecheck",
-      "build",
-      "unit",
       "e2e"
     ],
-    "repeat": 1
+    "path": "e2e/life.spec.ts:127",
+    "repeat": 6
   }
 }

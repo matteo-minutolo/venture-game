@@ -340,8 +340,9 @@ describe('the samples of the interface are like the answers of the game', () => 
     expect(differences(plain(ESTATE), plain(estate))).toEqual([]);
     expect(differences(plain(ESTATE_NO_WILL), plain(ask<EstateView>('estate', null)))).toEqual([]);
     expect(differences(GIFT, ask<GiftTerms>('gift', son, null, 100_00))).toEqual([]);
-    expect(differences(RETIREMENT, ask<RetirementView>('retirement'))).toEqual([]);
-    const [heirId] = ask<RetirementView>('retirement').heirs, day = ask<HeirDayView>('heirDay', heirId);
+    const { day, ...terms } = ask<RetirementView>('retirement'), [heirId] = terms.heirs;
+    expect(differences({ ...RETIREMENT, day: null }, { ...terms, day: null })).toEqual([]);
+    expect([day.person.id, ask<HeirDayView>('heirDay', heirId)]).toEqual([heirId, day]);
     // What a day of a life has beside its name goes by its kind.
     expect(differences({ ...HEIR_DAY, gone: { ...HEIR_DAY.gone, life: null } }, { ...day, gone: { ...day.gone, life: null } })).toEqual([]);
     const offers = ask<PactOffer[]>('pact', companyId);

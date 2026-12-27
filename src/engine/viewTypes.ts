@@ -1866,14 +1866,40 @@ export interface TaxNeedView { dues: TaxDueView[]; left: Cents; part: Cents; par
 /** A company or a holding for which somebody decides, and what would come to them if it paid out all it could, after tax. */
 export interface CashWay { company: CompanyRef; most: Cents }
 
-/** What retiring would come to today, and who may go on, the first offered first (query `retirement`). */
-export interface RetirementView { keeps: Cents; tax: Cents; heirs: Id[] }
+/** What retiring would come to today, who may go on, the first offered first, and what would be found by that one, or by the one asked about (query `retirement` [heirId]). */
+export interface RetirementView { keeps: Cents; tax: Cents; heirs: Id[]; day: HeirDayView }
 
-/** What the player leaves, if it were today: with the will there is, or with the one that is being written (query `estate` [will], null for none, nothing for that of today). */
-export interface EstateView {
-  total: Cents;
-  /** What of it is cash. */
+/** What there is today of what the player leaves and of what they owe, with nothing worked out (query `estateNow`). */
+export interface EstateNowView {
+  /** All the cash there is. */
   cash: Cents;
+  /** What they have shares of; `isMine`: they decide for it. */
+  held: { company: CompanyRef; isHolding: boolean; part: number; isMine: boolean }[];
+  /** Whom something may be left to, or given, the nearest first; who may be the heir is among them. */
+  relatives: { person: LifePerson; relation: Relation; age: number }[];
+  /** That of today; null for none. */
+  will: (Omit<Will, 'day'> & { writtenIso: string }) | null;
+  isOfAge: boolean;
+  retirement: { block: ErrorCode | null; fromAge: number };
+  /** `countYears`: for how long they count again in the tax; `answerYears`: for how long who has had them answers for the debts of the player. */
+  gifts: { left: number; countYears: number; answerYears: number; made: { to: LifePerson | null; iso: string; company: CompanyRef | null; value: Cents; tax: Cents }[] };
+  /** What the player has still to pay of the tax on what others have left them (`payTaxDue` [fromId]). */
+  due: TaxDueView[];
+  /** All of that against what they have; null if they owe nothing. */
+  need: TaxNeedView | null;
+  /** Where the player could have money paid to them today, the most first. */
+  ways: CashWay[];
+  /** With nobody to go on as: the family would end with the player. */
+  isLast: boolean;
+  pacts: PactView[];
+  /** For how long one is made. */
+  pactYears: number;
+  /** Whether descendants may be found, how many and of what ages: of an old game, until they have been. */
+  arrivals: ArrivalsView | null;
+}
+/** And what would come of it all, with the will there is or with one that is being written: it is worked out on a copy of the world (query `estate` [will], where null is with none). */
+export interface EstateView extends EstateNowView {
+  total: Cents;
   /** Of the whole; in how many years, if not at once; and what goes untaxed. */
   tax: Cents;
   taxYears: number;
@@ -1883,32 +1909,12 @@ export interface EstateView {
   /** Who would hold it against who has more, whoever has nothing included. */
   slighted: Id[];
   rules: RuleAfter[];
-  /** Whom something may be left to, or given, the nearest first; who may be the heir is among them. */
-  relatives: { person: LifePerson; relation: Relation; age: number }[];
-  /** That of today; null for none. */
-  will: (Omit<Will, 'day'> & { writtenIso: string }) | null;
   /** Why the will as asked could not be written, and then the rest is of that of today; null if it could. */
   block: ErrorCode | null;
-  retirement: { block: ErrorCode | null; fromAge: number };
-  /** `countYears`: for how long they count again in the tax; `answerYears`: for how long who has had them answers for the debts of the player. */
-  gifts: { left: number; countYears: number; answerYears: number; made: { to: LifePerson | null; iso: string; company: CompanyRef | null; value: Cents; tax: Cents }[] };
-  /** What the player has still to pay of the tax on what others have left them (`payTaxDue` [fromId]). */
-  due: TaxDueView[];
-  /** All of that against what they have; null if they owe nothing. */
-  need: TaxNeedView | null;
-  /** The same of each heir who would have a part of it to pay later, as they would be that day. */
+  /** The same as `need`, of each heir who would have a part of it to pay later, as they would be that day. */
   needs: (TaxNeedView & { personId: Id })[];
-  /** Where the player could have money paid to them today, the most first. */
-  ways: CashWay[];
   /** What a pact would do for whoever goes on first, with the relatives there would be. */
   heirPacts: PactWay[];
-  /** With nobody to go on as: the family would end with the player. */
-  isLast: boolean;
-  pacts: PactView[];
-  /** For how long one is made. */
-  pactYears: number;
-  /** Whether descendants may be found, how many and of what ages: of an old game, until they have been. */
-  arrivals: ArrivalsView | null;
   /** Who has what the will does not say, where nobody has it by the rule; null if there is nothing like that. */
   omitted: LifePerson | null;
 }
@@ -1964,6 +1970,11 @@ export interface HeirDayView {
   pacts: PactWay[];
   /** What the house costs a month from now on, besides what they live on. */
   houseM: Cents;
+  /** What of today comes to them, as the tax counts it, and the tax on that; 0 for nothing. */
+  value: Cents;
+  tax: Cents;
+  /** What comes in and goes out in a month, where their cash does not cover the first one; null where it does. */
+  firstMonth: { comesIn: Cents; goesOut: Cents } | null;
   /** What the others have had, before the tax on it. */
   others: { person: LifePerson; value: Cents; tax: Cents }[];
   /** What was led, chaired or answered for until that day by who has gone. */
@@ -1983,6 +1994,8 @@ export interface PassingView {
   life: LifeLine[];
   /** What each has had, before the tax on it: what they will find is `HeirDayView`. */
   parts: { person: LifePerson; value: Cents; tax: Cents }[];
+  /** Whom they leave: who they were married to, their children, who was found to come from them, and whoever else has had something. */
+  leaves: LifePerson[];
   choices: { person: LifePerson; relation: Relation; age: number; isMinor: boolean }[];
 }
 

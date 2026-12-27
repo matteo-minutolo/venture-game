@@ -15,7 +15,7 @@ import { LifeFact } from '../person/Life';
 import { PersonFace } from '../person/Portrait';
 import { roleInText } from '../RoleList';
 import { useSimQuery } from '../../useSimQuery';
-import { Block, othersOf, Owed, someOf, WhatNow, Yours } from './HeirDay';
+import { Block, byTaxOf, firstMonthOf, othersOf, Owed, someOf, WhatNow, Yours } from './HeirDay';
 import { daysOf } from './lifeDays';
 import './passage.css';
 import { longDate, moneyText, nameOf, say, yearOf } from './words';
@@ -52,7 +52,7 @@ export function Gone({ gone, leaving, leaves = [], soon = [], onNext }: { gone: 
         <p className="passage-with">{fill(t.aged, { n: fmtNumber(age) })}. {say(years === 0 ? t.withYouLess : years === 1 ? t.withYouOne : t.withYou, sex, { n: fmtNumber(years) })}</p>
         <h2>{remembered}</h2>
         {all.length === 0 ? <p className="quiet">{t.quiet}</p> : <LifeDays days={isWhole ? all : chosen} sex={sex} label={remembered} />}
-        {all.length > chosen.length && <button type="button" className="plain" aria-expanded={isWhole} onClick={() => setWhole(!isWhole)}>{isWhole ? t.lessLife : t.wholeLife}</button>}
+        {all.length > chosen.length && <button type="button" className="plain" aria-expanded={isWhole} onClick={() => setWhole(!isWhole)}>{isWhole ? t.lessLife : isAlive ? t.wholeSoFar : t.wholeLife}</button>}
         {leaving.how === 'last' ? <p className="passage-leaves">{say(t.last, sex, { family: leaving.family })}</p> : isAlive ? <p className="passage-leaves">{t.stays}</p>
           : leaves.length > 0 && <p className="passage-leaves">{fill(t.leaves, { names: fmtNames([...leaves]) })}</p>}
       </div>
@@ -74,15 +74,16 @@ type Choice = PassingView['choices'][number];
 
 /** What waits, and what has ended: of who has gone nobody inherits what they could do. */
 function Rest({ day, isAlive }: { day: HeirDayView; isAlive: boolean }) {
-  const { gone: { person }, need, isMinor, age, seats, houseM, posts, others } = day;
+  const { gone: { person }, need, tax, isMinor, age, seats, houseM, firstMonth, posts } = day;
   return (
     <>
       <Block title={t.waits} className="block-waits">
         <ul>
           {/* One still to be paid has a place of its own. */}
-          {need === null && <li>{others.length === 0 && day.held.length === 0 && day.cash <= 0 ? t.noTax : t.taxPaid}</li>}
+          {need === null && <li>{tax === 0 ? t.noTax : t.taxPaid}</li>}
           {isMinor && <li><strong>{fill(t.minor, { age: fmtNumber(age) })}</strong></li>}
           {seats.length > 0 && <li>{fill(isMinor ? t.seatMinor : seats.length === 1 ? t.seat : t.seats, { companies: someOf(seats) })}</li>}
+          {firstMonth !== null && <li className="weak" data-testid="first-month">{firstMonthOf(firstMonth)}</li>}
           {houseM > 0 && <li>{fill(t.house, { sum: moneyText(houseM) })}</li>}
           <li>{t.yoursToDo}</li>
           <li>{say(t.friends, person.sex)}</li>
@@ -144,6 +145,7 @@ function GoesOn({ gone, choices, isAlive, known, onBack, onGoOn }: { gone: LifeP
               {others.length > 0 && (
                 <Block title={t.others} className="block-others">
                   <ul>{others.map((one) => <li key={one.person.id}><PersonFace id={one.person.id} name={one.name} size="row" /> {one.text}</li>)}</ul>
+                  <p className="quiet">{byTaxOf(day)}</p>
                 </Block>
               )}
             </div>

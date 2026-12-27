@@ -65,12 +65,13 @@ export const estatePage = {
     foot: 'Riceve', footTax: 'di cui tassa', footDebt: 'di cui debiti', taxOf: 'tassa {tax}', debtOf: 'debiti {debt}', nothing: 'niente',
     goesOn: 'Con chi continui la partita', pick: 'scegli', heir: 'Continui con', heirHelp: 'Quando non ci sarai più, il gioco continua con questa persona. Riceve anche quello che non si può dividere in parti intere.',
     heirSet: 'Scegli {name} per continuare', minor: 'Ha {age} anni', add: 'Aggiungi un parente',
-    takes: { well: '{Contento|Contenta}', less: 'Ha meno degli altri', badly: 'La prenderebbe molto male' },
+    takes: { well: '{Contento|Contenta}', less: 'Meno degli altri', badly: 'La prenderebbe molto male' },
     takesHelp: {
       well: 'Per quello che sai di questa persona, sarebbe d’accordo.', less: 'Riceve meno degli altri, ma non te ne vorrebbe.',
       badly: 'Riceve molto meno degli altri: se la prenderebbe con chi ha avuto di più, e per anni.',
     },
     alerts: {
+      more: 'Altri {n} avvisi', fewer: 'Mostra solo i primi',
       blocked: '{company} resterebbe divisa, e nessuno deciderebbe: si blocca, con le {n} aziende che ha dentro.', divided: '{company} resterebbe divisa: comanderebbe {name}, ma nessuno avrebbe più di metà. Se gli eredi litigano si blocca.',
       nobody: 'In {companies} nessuno avrebbe più di metà dei voti.',
       holding: 'Quello che c’è dentro {company} non si divide: chi ne ha più di metà decide per tutto.',
@@ -127,14 +128,17 @@ export const estatePage = {
   passage: {
     label: 'Il passaggio',
     lived: '{born} – {died}', aged: '{n} anni', withYou: '{L’hai accompagnato|L’hai accompagnata} per {n} anni.', withYouOne: '{L’hai accompagnato|L’hai accompagnata} per un anno.', withYouLess: '{L’hai accompagnato|L’hai accompagnata} per meno di un anno.',
-    died: 'È {morto|morta} il {date}.', remembered: 'Quello che resta della sua vita', wholeLife: 'Tutta la sua vita', lessLife: 'I giorni più importanti', quiet: 'Una vita tranquilla, senza giorni da segnare.',
+    died: 'È {morto|morta} il {date}.', remembered: 'Quello che resta della sua vita', wholeLife: 'Tutta la sua vita', wholeSoFar: 'Tutti i giorni fin qui', lessLife: 'I giorni più importanti', quiet: 'Una vita tranquilla, senza giorni da segnare.',
     retired: '{Si è ritirato|Si è ritirata} il {date}.', born: 'dal {born}', soFar: 'La sua vita fin qui', stays: 'Resta in famiglia, fra i parenti.', last: 'Con {lui|lei} finisce la famiglia {family}.', readBook: 'Apri il loro libro',
     leaves: 'Lascia {names}.', childBorn: 'Nasce {name}', next: 'Continua', back: 'Torna a {name}',
     youGoOn: 'Continui tu', choose: 'Con chi continui', who: '{relation} di {name}, {age}', chosen: 'Adesso continui con {name}',
-    yours: 'È tuo da oggi', cash: 'In cassa', worth: 'di patrimonio', worthOwed: 'e {left} da pagare', rules: 'comandi tu', rulesOther: 'comanda {name}', rulesNobody: 'nessuno ha la maggioranza', ledBy: 'la guida {name}, senza maggioranza', ledByYou: 'la guidi tu, senza maggioranza', restShares: 'e altre {n} aziende',
+    yours: 'È tuo da oggi', cash: 'In cassa', worth: 'di patrimonio', worthOwed: 'e {left} da pagare', rules: 'comandi tu', rulesOther: 'comanda {name}', rulesNobody: 'nessuno ha la maggioranza', ledBy: 'la guida {name}', ledByYou: 'la guidi tu', noMost: 'Nessuno ha più di metà dei voti', restShares: 'e altre {n} aziende',
     waits: 'Ti aspetta', noTax: 'Non c’è nessuna tassa di successione da pagare.', taxPaid: 'La tassa di successione è già pagata.',
     minor: 'Hai {age} anni. Fino ai 18 possiedi e voti, ma non puoi avere incarichi né fondare aziende.', seatMinor: 'In consiglio, al posto tuo, siede qualcun altro fino ai tuoi 18 anni: {companies}.', house: 'La casa di famiglia costa circa {sum} al mese, oltre a quello che spendi per vivere.', seat: 'Il suo posto in consiglio passa a te: {companies}.', seats: 'I suoi posti in consiglio passano a te: {companies}.', yoursToDo: 'Chi sei e che cosa sai fare lo decide la tua vita, non la sua.', friends: 'Una parte di chi {gli|le} voleva bene ti darà fiducia.',
     ended: 'È finito con {lui|lei}', posts: 'I suoi incarichi: {posts}.', noPosts: 'Non guidava nessuna azienda.', skills: 'Le sue capacità e i suoi amori: erano una cosa sua.', endedRetired: 'Ha lasciato', skillsRetired: 'Le sue capacità e i suoi amori restano una cosa sua.', offers: 'Offerte e richieste rimaste in sospeso: i soldi messi da parte sono tornati nell’eredità.',
+    /** Where the cash does not cover the first month: said of whoever it is. */
+    firstMonth: 'Il primo mese entrano {comesIn} ed escono {goesOut}: servono subito altri soldi.',
+    byTax: 'Per la tassa la tua parte conta {value}: la stima in alto dice quanto vale per te.', byTaxOf: 'Per la tassa la parte di {name} conta {value}: la stima in alto dice quanto vale per chi la riceve.',
     others: 'Agli altri', othersGet: '{name} riceve {value}', othersOwe: '{name} riceve {value}, con {tax} di tassa', finding: 'Faccio i conti…', go: 'Continua come {name}', going: 'Un momento…', note: 'Il tempo resta fermo finché vuoi.',
   },
 

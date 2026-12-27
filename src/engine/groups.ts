@@ -236,7 +236,9 @@ function makePacts(w: World, families: Set<Id>, isTurnOf: (id: Id) => boolean): 
 function tellJoined(w: World, c: Company, holdingId: Id, ids: readonly Id[]): void {
   const { playerId } = w;
   if (playerId === null) return;
-  const mine = decidedBy(w, c, playerId), theirs = c.shares[holdingId] ?? 0;
+  const mine = decidedBy(w, c, playerId);
+  // What each has kept outside counts too: they decide together.
+  const theirs = Object.keys(c.shares).map(Number).filter((id) => id === holdingId || ids.includes(voiceOf(w, id) ?? 0)).reduce((sum, id) => sum + c.shares[id]!, 0);
   if ((c.ceoId !== playerId && mine === 0 && moneyPart(w, playerId, c.id) === 0) || theirs <= mine) return;
   const names = ids.map((id) => `${w.persons[id]!.firstName} ${w.persons[id]!.lastName}`).join(', '), part = (shares: number) => Math.round((1000 * shares) / c.sharesOutstanding);
   addNews(w, { kind: 'othersJoined', companyId: c.id, personId: null, data: { names, holdingId, name: companyOf(w, holdingId).name, theirs: part(theirs), mine: part(mine), ...(c.ceoId === playerId && { leads: 1 }) } }, true);

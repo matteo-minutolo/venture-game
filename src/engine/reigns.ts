@@ -1,5 +1,5 @@
 /** Whose days are whose: which of those played was played when, and what the log tells of the days of each. */
-import type { Day, Id, News, NewsKind, World } from './types';
+import type { Company, Day, Id, News, NewsKind, World } from './types';
 
 /** Of one of those played: from when, until when (null while they are), and between which entries of `World.news` their days are told, the last not included. */
 export interface Reign { personId: Id; from: Day; to: Day | null; isFirst: boolean; start: number; end: number }
@@ -25,6 +25,10 @@ export function reignsOf(w: World): Reign[] {
   });
   return heads.map(({ personId, from, to }, i) => ({ personId, from, to, isFirst: i === 0, start: starts[i]!, end: starts[i + 1] ?? news.length }));
 }
+
+/** Whether whoever was played founded that company on the very day of a passage: who has had shares of it since that day has been left them, and founded nothing. */
+export const isLeftThatDay = (w: World, { id, foundedDay }: Pick<Company, 'id' | 'foundedDay'>): boolean =>
+  (w.dynasty?.heads.some(({ from }, i) => i > 0 && from === foundedDay) ?? false) && w.news.some(({ companyId, day, kind, concernsPlayer }) => companyId === id && day === foundedDay && concernsPlayer && (kind === 'founded' || kind === 'holdingFounded'));
 
 /** From which entry of the log on it is told of who is played now, that somebody has gone being the first thing they hear: what comes before was of somebody else. */
 export function ownFrom(w: World): number {

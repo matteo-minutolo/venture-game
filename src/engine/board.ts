@@ -183,12 +183,15 @@ export function forgetSeatNews(w: World, companyIds: ReadonlySet<Id>): void {
  * as many again. Crossing a fifth ten times in a day is not ten pieces of news.
  */
 function tellSeat(w: World, c: Company, player: Id, delta: 1 | -1): void {
-  // Of who has died it is told whose their seats are now (`seatsPassed`, succession.ts).
+  // Of who has died, or is retiring, it is told whose their seats are now (`seatsPassed`, succession.ts); and what had been told of them that day is not of who comes after.
   if (w.persons[player]?.deathDay !== null) return;
   const seats = seatsOf(c, player);
   let at = -1;
   for (let i = w.news.length - 1; i >= 0 && w.news[i]!.day === w.day; i--) {
-    if (w.news[i]!.kind !== 'seatChanged' || w.news[i]!.companyId !== c.id) continue;
+    const { kind, companyId, personId } = w.news[i]!;
+    if (kind === 'headRetired' && personId === player) return;
+    if (kind === 'headDied' || kind === 'headRetired') break;
+    if (kind !== 'seatChanged' || companyId !== c.id) continue;
     at = i;
     break;
   }
@@ -203,7 +206,8 @@ function tellSeat(w: World, c: Company, player: Id, delta: 1 | -1): void {
   if (seats === from) {
     w.news.splice(at, 1);
     w.playerNewsCount -= 1;
-  } else entry.data = { change: seats > from ? 'gained' : 'lost', seats, from };
+    // An entry of its own: a copy of the world, on which something is tried, shares those of the world.
+  } else w.news[at] = { ...entry, data: { change: seats > from ? 'gained' : 'lost', seats, from } };
 }
 
 function sit(w: World, c: Company, personId: Id, kind: SeatKind, holderId: Id | null): void {

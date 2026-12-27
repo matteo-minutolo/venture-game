@@ -4,6 +4,7 @@
  */
 import { voiceOf } from './blocs';
 import { yearsBetween } from './calendar';
+import { companiesOf } from './captable';
 import { FAIR_WITHIN, publicWorth } from './fairPrice';
 import { isWithSide, othersOf } from './governance';
 import { isHoldingId } from './holdingIds';
@@ -40,6 +41,16 @@ function whoIsIn(w: World, c: Company, butNot: readonly (Id | null)[]): Id[] {
 /** Whether somebody is one of those, or decides today for a holding that is. */
 const isAmong = (w: World, who: readonly Id[], personId: Id): boolean => who.some((id) => id === personId || (isHoldingId(id) && voiceOf(w, id) === personId));
 
+/** What part of the holding is of each of them (`whoIsIn`), 0..1, by who decides for it: what they have there, and their part of what a holding above has. */
+function partsIn(w: World, c: Company, butNot: readonly Id[], whole = 1, found = new Map<Id, number>()): Map<Id, number> {
+  for (const key in c.shares) {
+    const id = Number(key), voice = voiceOf(w, id), above = asHolding(w, id), part = (whole * c.shares[id]!) / c.sharesOutstanding;
+    if (voice === null || !butNot.includes(voice)) found.set(voice ?? id, (found.get(voice ?? id) ?? 0) + part);
+    else if (above !== null) partsIn(w, above, butNot, part, found);
+  }
+  return found;
+}
+
 // ---- When they may go back
 
 /** The holdings that the same person decides for and in which there is one of the same partners, itself first. */
@@ -74,10 +85,14 @@ export function isOwnSide(w: World, holdingId: Id, otherId: Id): boolean {
 export function noteDealt(w: World, holdingId: Id, companyId: Id, way: 'in' | 'out', dealerId: Id, shares: number, value: Cents): void {
   const holding = w.companies[holdingId]?.holding;
   if (holding === undefined) return;
+  noteDay(w, holding, companyId, way);
+  keepInMind(w, holdingId, companyId, way, dealerId, shares, value);
+}
+
+function noteDay(w: World, holding: Holding, companyId: Id, way: 'in' | 'out'): void {
   const kept = Object.entries(holding.dealt ?? {}).filter(([id, { in: into, out }]) => w.companies[Number(id)] !== undefined && w.day - Math.max(into ?? 0, out ?? 0) < DEALT_DAYS);
   const all: NonNullable<Holding['dealt']> = Object.fromEntries(kept);
   holding.dealt = { ...all, [companyId]: { ...all[companyId], [way]: w.day } };
-  keepInMind(w, holdingId, companyId, way, dealerId, shares, value);
 }
 
 /** The same but for when they may go back: of new shares, which were nobody's before. */
@@ -140,6 +155,56 @@ export function passDealsOn(w: World, beforeId: Id, heirId: Id): void {
   }
 }
 
+// ---- Two holdings that become one
+
+/** Who decides for the two, if it is one person, or one side; null if not, or if one of them is no holding. */
+function rulersOf(w: World, fromId: Id, intoId: Id): [Id, Id] | null {
+  if (asHolding(w, fromId) === null || asHolding(w, intoId) === null) return null;
+  const [theirs, voice] = [voiceOf(w, fromId), voiceOf(w, intoId)];
+  return theirs !== null && voice !== null && isWithSide(w, voice, fromId) ? [voice, theirs] : null;
+}
+
+/**
+ * Whether to put the one into the other is a deal of who decides for both with whoever else is in them (R247): it is, but where each of these has as much of both, for then nothing changes for anybody. Otherwise what
+ * the one has comes to who had less of it, as if it had been brought in.
+ */
+export function isUnevenMerger(w: World, fromId: Id, intoId: Id): boolean {
+  const rulers = rulersOf(w, fromId, intoId);
+  if (rulers === null) return false;
+  const [one, other] = [partsIn(w, companyOf(w, fromId), rulers), partsIn(w, companyOf(w, intoId), rulers)];
+  return [...new Set([...one.keys(), ...other.keys()])].some((id) => { const [a, b] = [one.get(id) ?? 0, other.get(id) ?? 0]; return Math.abs(a - b) > FAIR_WITHIN * Math.max(a, b); });
+}
+
+/** Of each of the two that has others in it, these, and what comes to them of the other: a company under it, and how many shares. */
+function broughtBy(w: World, fromId: Id, intoId: Id): { sideId: Id; who: Id[]; companyId: Id; shares: number }[] {
+  if (!isUnevenMerger(w, fromId, intoId)) return [];
+  const rulers = rulersOf(w, fromId, intoId)!;
+  return ([[intoId, fromId], [fromId, intoId]] as const).flatMap(([sideId, otherId]) => {
+    const who = whoIsIn(w, companyOf(w, sideId), rulers);
+    return who.length === 0 ? [] : companiesOf(w, otherId).filter((id) => id !== sideId).map((companyId) => ({ sideId, who, companyId, shares: companyOf(w, companyId).shares[otherId]! }));
+  });
+}
+
+/** The first day on which the one may go into the other, if something would come back by it that has gone out to who decides for them lately; null if it may today. */
+export function mergerFrom(w: World, fromId: Id, intoId: Id): Day | null {
+  const days = broughtBy(w, fromId, intoId).flatMap(({ sideId, companyId }) => backFrom(w, sideId, companyId, 'in') ?? []);
+  return days.length === 0 ? null : Math.max(...days);
+}
+
+/** Before the one goes into the other (`merge`, reshape.ts); what is returned is for when it has: what has come to who had less of it is in mind and on its day, as after any deal. */
+export function mergerInMind(w: World, fromId: Id, intoId: Id): () => void {
+  const withId = voiceOf(w, intoId), { holding } = companyOf(w, intoId);
+  const brought = broughtBy(w, fromId, intoId).map(({ who, companyId, shares }): OwnDeal => {
+    const c = companyOf(w, companyId);
+    return { companyId, way: 'in', shares, value: Math.round((publicWorth(w, c) * shares) / c.sharesOutstanding), day: w.day, withId: withId!, who };
+  });
+  return () => {
+    if (brought.length === 0) return;
+    for (const { companyId } of brought) noteDay(w, holding!, companyId, 'in');
+    holding!.deals = tidy(w, [...holding!.deals ?? [], ...brought]);
+  };
+}
+
 /** Each share of the company is as many times more: so are those of any deal. */
 export function multiplyDeals(w: World, companyId: Id, ratio: number): void {
   for (const id of w.holdingIds) for (const deal of w.companies[id]?.holding?.deals ?? []) if (deal.companyId === companyId) deal.shares *= ratio;
@@ -147,19 +212,31 @@ export function multiplyDeals(w: World, companyId: Id, ratio: number): void {
 
 // ---- What comes of it
 
-/** Whether that holder has lost by any deal of these years between a holding and who decides for this one today: they say no to another, whatever its price (R223). */
+/**
+ * What part of what the holdings are worth that one has seen lost by the deals of these years between these and that person, all together: of each holding what has gone badly there, out of what it is worth today.
+ * `isNew`: only by those that they do not hold against them yet.
+ */
+function lostWith(w: World, withId: Id, personId: Id, isNew = false): number {
+  return w.holdingIds.reduce((sum, id) => {
+    const c = companyOf(w, id);
+    const lost = (c.holding!.deals ?? []).reduce((all, deal) => (deal.withId === withId && (!isNew || deal.felt !== true) && isAmong(w, deal.who, personId) && isFresh(w, deal) ? all + lossBy(w, deal) : all), 0);
+    return lost === 0 ? sum : sum + lost / Math.max(1, publicWorth(w, c));
+  }, 0);
+}
+
+/** Whether that holder has lost enough (`HoldingParams.lossPart`) by the deals of these years between holdings and who decides for this one today: they say no to another, whatever its price (R223, R247). */
 export function lostByDeals(w: World, c: Company, voterId: Id): boolean {
   const withId = voiceOf(w, c.id);
   // The public judges as whoever only watches (governance.ts).
-  const holderId = voterId === WORLD ? PUBLIC : voterId;
-  return withId !== null && w.holdingIds.some((id) => companyOf(w, id).holding!.deals?.some((deal) => deal.withId === withId && isAmong(w, deal.who, holderId) && isFresh(w, deal) && lossBy(w, deal) > 0) === true);
+  return withId !== null && lostWith(w, withId, voterId === WORLD ? PUBLIC : voterId) >= w.pack.params.holding.lossPart;
 }
 
-/** Whoever has lost by a deal of the player's with the holding and is still in it, once for each deal; `told` hears of each. */
+/** Whoever is in the holding and has lost as much by deals of the player's that they did not hold against them yet; `told` hears of each, once for all of these. */
 export function resentments(w: World, c: Company, told: (personId: Id) => void): void {
-  for (const deal of c.holding?.deals ?? []) {
-    if (deal.felt === true || deal.withId !== w.playerId || !isFresh(w, deal) || lossBy(w, deal) === 0) continue;
-    deal.felt = true;
-    for (const id of whoIsIn(w, c, [w.playerId])) if (w.persons[id] !== undefined && isAmong(w, deal.who, id)) told(id);
-  }
+  const { playerId } = w;
+  const fresh = playerId === null ? [] : w.holdingIds.flatMap((id) => companyOf(w, id).holding!.deals ?? []).filter((deal) => deal.withId === playerId && deal.felt !== true);
+  if (fresh.length === 0) return;
+  const hurt = whoIsIn(w, c, [playerId]).filter((id) => w.persons[id] !== undefined && lostWith(w, playerId!, id, true) >= w.pack.params.holding.lossPart);
+  for (const deal of fresh) if (hurt.some((id) => isAmong(w, deal.who, id)) && isFresh(w, deal) && lossBy(w, deal) > 0) deal.felt = true;
+  hurt.forEach(told);
 }

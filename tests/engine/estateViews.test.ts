@@ -1,5 +1,5 @@
 /** What the pages of what one leaves are told: what the engine would do that very day, and nothing of anybody else's will. */
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { addMonths, isoFromDay } from '../../src/engine/calendar';
 import { applyCommand } from '../../src/engine/commands';
 import { balance, transfer } from '../../src/engine/ledger';
@@ -8,7 +8,7 @@ import { advanceDay } from '../../src/engine/tick';
 import { WORLD } from '../../src/engine/types';
 import type { Id, Will, World } from '../../src/engine/types';
 import type { EstateView } from '../../src/engine/viewTypes';
-import { characterView, estateView, giftView, headerView, heirDayView, pactView, passingView, personView, retirementView, treeView } from '../../src/engine/views';
+import { characterView, estateNowView, estateView, giftView, headerView, heirDayView, pactView, passingView, personView, retirementView, treeView } from '../../src/engine/views';
 import { whoDecides } from '../../src/engine/will';
 import { addLegacy, mkHolding, smallWorld, withPlayer } from './helpers';
 
@@ -155,6 +155,20 @@ it('retiring says before it is done what is found after, who commands by name, a
   // The others hold what a pact would need: she is told so, if they would agree.
   for (const { company, people } of day.pacts) expect(company.id === holding ? people.length : 1).toBeGreaterThan(0);
   expect(heirDayView(w, daughter, son)).toBeNull();
+}, 60_000);
+
+it('a tax owed twice for the same person, one’s own and that of who is no more, is told once', () => {
+  const { w, me, son } = scene();
+  w.taxDue = [{ personId: me, fromId: son, left: 30_000_00, parts: 2, nextDay: w.day + 90 }, { personId: me, fromId: son, left: 50_000_00, parts: 4, nextDay: w.day + 40 }];
+  expect(estateNowView(w, me)!.due).toEqual([{ fromId: son, from: expect.objectContaining({ id: son }) as unknown, left: 80_000_00, parts: 4, nextIso: isoFromDay(w.day + 40) }]);
+}, 60_000);
+
+it('what the page needs whatever is open on it takes no copy of the world, and each of the others one', () => {
+  const { w, me } = scene(), copies = vi.spyOn(globalThis, 'structuredClone'), taken = (ask: () => unknown) => { copies.mockClear(); expect(ask()).not.toBeNull(); return copies.mock.calls.filter(([one]) => typeof one === 'object' && one !== null && 'persons' in one).length; };
+  expect([taken(() => estateNowView(w, me)), taken(() => estateView(w, me)), taken(() => retirementView(w, me))]).toEqual([0, 1, 1]);
+  copies.mockRestore();
+  const { heirs, day } = retirementView(w, me)!;
+  expect(day).toEqual(heirDayView(w, me, heirs[0]!));
 }, 60_000);
 
 it('for how long the cash lasts counts what the tax will ask, on its day', () => {

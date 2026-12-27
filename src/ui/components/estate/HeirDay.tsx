@@ -2,9 +2,10 @@
 import type { ReactNode } from 'react';
 import type { HeirDayView, LifePerson } from '../../../engine/viewTypes';
 import { estatePage } from '../../../i18n/estatePage';
-import { fmtNames, fmtNumber } from '../../../i18n/format';
+import { fmtExactMoney, fmtNames, fmtNumber } from '../../../i18n/format';
 import { fill } from '../../../i18n/it';
 import { EstimateText } from '../EstimateText';
+import { partText } from '../group/knots';
 import { commandOver, isShort, Roads, TaxNeed } from './TaxNeed';
 import type { Command } from './TaxNeed';
 import { moneyText, nameOf } from './words';
@@ -34,9 +35,10 @@ export function Yours({ day, isYou = true, more }: { day: HeirDayView; isYou?: b
       <ul><li><span>{t.cash}</span><b className="num">{moneyText(Math.max(0, cash))}</b></li></ul>
       {!isYou && held.length > 0 && <h2 className="heir-rules">{estatePage.will.ruler}</h2>}
       <ul>
-        {held.slice(0, MOST_COMPANIES).map((one) => <li key={one.company.id}><span>{one.company.name}</span><b className={one.ruler?.id === person.id ? 'rules-mine' : 'quiet'} title={rulerText(one, day, isYou)}>{rulerText(one, day, isYou)}</b></li>)}
+        {held.slice(0, MOST_COMPANIES).map((one) => <li key={one.company.id}><span>{one.company.name} <small className="quiet num">{partText(one.part)}</small></span><b className={one.ruler?.id === person.id ? 'rules-mine' : 'quiet'} title={one.ruler === null ? t.noMost : undefined}>{rulerText(one, day, isYou)}</b></li>)}
       </ul>
       {held.length > MOST_COMPANIES && <p className="quiet">{fill(t.restShares, { n: fmtNumber(held.length - MOST_COMPANIES) })}</p>}
+      {!isYou && day.firstMonth !== null && <p className="weak">{firstMonthOf(day.firstMonth)}</p>}
       {more}
     </Block>
   );
@@ -56,6 +58,12 @@ export function WhatNow({ day, isYou = true }: { day: HeirDayView; isYou?: boole
     </Block>
   );
 }
+
+/** Their cash does not cover the first month: what a figure so small means. */
+export const firstMonthOf = ({ comesIn, goesOut }: NonNullable<HeirDayView['firstMonth']>): string => fill(t.firstMonth, { comesIn: fmtExactMoney(comesIn), goesOut: fmtExactMoney(goesOut) });
+
+/** Why what the others have had does not go with the figure above: the tax counts the same for all, who looks at their own shares does not. */
+export const byTaxOf = ({ value, person }: HeirDayView, isYou = true): string => fill(isYou ? t.byTax : t.byTaxOf, { value: moneyText(value), name: person.firstName });
 
 /** What each of the others has had, in words. */
 export const othersOf = ({ others }: HeirDayView): { person: LifePerson; name: string; text: string }[] =>

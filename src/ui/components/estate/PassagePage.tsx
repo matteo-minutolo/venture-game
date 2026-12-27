@@ -12,7 +12,7 @@ export function PassagePage() {
   if (passing === null) return failed ? <p className="empty" role="alert">{estatePage.failed}</p> : null;
   return (
     <Passage
-      gone={{ person: passing.dead, bornIso: passing.bornIso, dayIso: passing.dayIso, age: passing.age, years: passing.years, life: passing.life }} leaves={passing.parts.map(({ person }) => person.firstName)} choices={passing.choices}
+      gone={{ person: passing.dead, bornIso: passing.bornIso, dayIso: passing.dayIso, age: passing.age, years: passing.years, life: passing.life }} leaves={passing.leaves.map(({ firstName }) => firstName)} choices={passing.choices}
       onGoOn={async (personId) => {
         const why = await run({ c: 'chooseHeir', personId });
         if (why !== null) return it.errors[why];

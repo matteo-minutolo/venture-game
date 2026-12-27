@@ -484,13 +484,31 @@ describe('others who join against the player (R240)', () => {
   it('are told of the same day, with who they are and how much they have, to who has a part of it or leads it', () => {
     const { w, me, c, told } = joined(2_000, true), [holding] = w.holdingIds as [Id];
     expect(told).toHaveLength(1);
-    expect(told[0]).toMatchObject({ companyId: c.id, concernsPlayer: true, data: { holdingId: holding, theirs: Math.round(1_000 * c.shares[holding]! / c.sharesOutstanding), mine: 200, leads: 1 } });
+    expect(told[0]).toMatchObject({ companyId: c.id, concernsPlayer: true, data: { holdingId: holding, theirs: 580, mine: 200, leads: 1 } });
     expect(String(told[0]!.data.names).split(', ')).toHaveLength(2);
     expect(alertsOf(w).notices).toContainEqual(expect.objectContaining({ kind: 'lifeNews', rows: [expect.objectContaining({ kind: 'othersJoined' })] }));
     expect(newsView(w, me, 0, 5, true, ['othersJoined']).rows[0]!.data).toMatchObject({ mine: 200, leads: 1 });
     sound(w);
     expect(joined(0, true).told[0]!.data).toMatchObject({ mine: 0, leads: 1 });
     expect(joined(500, false).told[0]!.data).not.toHaveProperty('leads');
+  });
+
+  it('with all that they have, in the holding and outside it: halves may be of two parts that are not the same (R247)', () => {
+    const { w, owner, others: [other], works: [work] } = estate(['software'], { pact: 1 }, 1), me = w.playerId!;
+    const c = w.companies[work!]!;
+    // 35 hundredths and 18, against the 17 of the player.
+    transferShares(w, c.id, owner, PUBLIC, 2_500);
+    transferShares(w, c.id, other!, PUBLIC, 1_200);
+    transferShares(w, c.id, PUBLIC, me, 1_700);
+    syncBoard(w, c);
+    transfer(w, WORLD, other!, 500_000_000_00, 'seed');
+    w.news = [];
+    w.playerNewsCount = 0;
+    stepAll(w);
+    const told = w.news.filter(({ kind }) => kind === 'othersJoined');
+    expect(told).toHaveLength(1);
+    expect(c.shares[Number(told[0]!.data.holdingId)]).toBeLessThan(5_300);
+    expect(told[0]!.data).toMatchObject({ theirs: 530, mine: 170 });
   });
 
   it('and to nobody who has nothing to do with it', () => {

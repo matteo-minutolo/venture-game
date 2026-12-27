@@ -21,10 +21,10 @@ const names = readdirSync(folder).filter((name) => /^v\d+-/.test(name)).sort();
 const textOf = (name: string) => gunzipSync(readFileSync(new URL(name, folder))).toString('utf8');
 
 /**
- * Made with `scripts/make-old-save.ts … estate` by the engine of version 15 (38f13a7), before it was published: to be made again, with its fingerprints here and in
+ * Made with `scripts/make-old-save.ts … estate` by the engine of version 15 (2f283c1), before it was published: to be made again, with its fingerprints here and in
  * idleSaves.test.ts, from the code that is.
  */
-const V15 = 'v15-38f13a7.vgsave';
+const V15 = 'v15-2f283c1.vgsave';
 
 describe.each(names)('%s', (name) => {
   it('opens with the family of who is played for the only great one, plays on with others and is saved', () => {
@@ -74,7 +74,7 @@ describe(V15, () => {
   });
   /* eslint-enable @typescript-eslint/no-explicit-any */
 
-  /** What the engine of version 15 (38f13a7) makes of its own save, with a player who does all that one could: with no reload and with one every 97 days. */
+  /** What the engine of version 15 (2f283c1) makes of its own save, with a player who does all that one could: with no reload and with one every 97 days. */
   const EXPECTED = '187802e972f9c07d9f5e9a1228b008c9941e6defae632052eed64122826d82b9';
 
   it.each([null, 97])('goes on for 800 days as with its own engine, opened again every so many days: %s', (reloadEvery) => {

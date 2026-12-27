@@ -4,7 +4,7 @@
  * the heir they have named, by the same roads and at the same price.
  */
 import { giftsOf, ownStudies, startCareer } from './abilities';
-import { passRightsOf, syncBoard } from './board';
+import { syncBoard } from './board';
 import { handOnContacts, loosenTies, opinionsOfPlayer } from './bonds';
 import { companiesOf } from './captable';
 import { bindingPosts, meet, meetThoseOf, mostImportant } from './careers';
@@ -16,7 +16,7 @@ import { fameOf } from './fame';
 import { promiseAgain, promisesOf, takeUpFounded } from './founded';
 import { closeMotionsOf, pendingMotions } from './governance';
 import { copyOf } from './groupPreview';
-import { sayAgain, saidByDead } from './heirVotes';
+import { passSeats, sayAgain, saidByDead, speakAfterPassage } from './heirVotes';
 import { everyCompany, isHolding } from './holdings';
 import { livingCosts } from './household';
 import { discardOffers, giveBackAll } from './jobs';
@@ -138,7 +138,9 @@ const whyOf = (parts: readonly EstatePart[], id: Id): 'inherited' | 'chosen' => 
 function chooseHeir(w: World, personId: Id): CommandResult {
   if (w.passing === null) return refuse('notAllowed');
   if (!w.passing.playable.includes(personId)) return refuse('notAnHeir');
-  passOn(w, personId, whyOf(w.passing.parts, personId), w.passing.parts);
+  const { parts } = w.passing;
+  passOn(w, personId, whyOf(parts, personId), parts);
+  speakAfterPassage(w, parts);
   return OK;
 }
 
@@ -329,15 +331,17 @@ function retire(w: World, me: Id, { heirId, tax }: Extract<PassageCommand, { c: 
   const concerned = [...new Set([...companiesOf(w, me), ...rolesOf(w, me).map(({ companyId }) => companyId)])].sort((a, b) => a - b);
   closeMotionsOf(w, me);
   const said = saidByDead(w, me);
+  for (const { companyId } of said) if (!concerned.includes(companyId)) concerned.push(companyId);
   const { parts } = layDown(w, me);
-  for (const id of concerned) if (w.companies[id] !== undefined) passRightsOf(w, w.companies[id], me);
   passOn(w, heirId, 'retired', parts);
+  passSeats(w, me, 'retired', said, parts);
   // Now that they are nobody's player, whoever comes to their posts comes as after anybody who retires.
   leaveAllPosts(w, me, 'retired');
   tidySetbacks(w);
   closeLegacyOf(w, me);
   for (const id of concerned) if (w.companies[id] !== undefined) syncBoard(w, w.companies[id]);
-  sayAgain(w, said, parts);
+  sayAgain(w, me, said, parts);
+  speakAfterPassage(w, parts);
   return OK;
 }
 

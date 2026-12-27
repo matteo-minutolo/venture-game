@@ -3,8 +3,8 @@
  * Changing the order changes the history of every seed.
  */
 import { stepAbilitiesYear } from './abilities';
-import { decidedBy } from './blocs';
-import { followRound, passRightsOf, removeIndependent, seatIndependent, setChair, syncBoard } from './board';
+import { heldBy } from './blocs';
+import { followRound, removeIndependent, seatIndependent, setChair, syncBoard } from './board';
 import { isMonthStart, isQuarterStart, isYearStart } from './calendar';
 import { companiesOf } from './captable';
 import { stepFameYear } from './fame';
@@ -45,10 +45,10 @@ import { closeJobsOf, handOver, stepJobsDay, stepJobsMonth, succession } from '.
 import { stepDiscovery } from './discovery';
 import { noteChange } from './remembered';
 import { closeStudyOf, stepStudyDay } from './study';
-import { sayAgain, saidByDead } from './heirVotes';
+import { passSeats, sayAgain, saidByDead } from './heirVotes';
 import { closeLegacyOf, stepLegacyMonth } from './legacy';
 import { closeLifeOf, stepLifeDay } from './lifeEvents';
-import { closeAffairs, goOnAsFirst, isHeadDead, openPassing } from './succession';
+import { closeAffairs, goOnAsFirst, hasBeenPlayed, isHeadDead, openPassing } from './succession';
 import { closeSetbacksOf, stepSetbacksDay, stepSetbacksMonth } from './setbacks';
 import { stepRedDay } from './red';
 import { hasOpenRound, isRoundOpen, maybeProposeRound, openDecidedRound, stepRoundsDay } from './rounds';
@@ -95,7 +95,8 @@ function applyMotion(w: World, m: Motion, later: Motion[]): boolean {
       if (!hasOpenRound(w, company.id)) {
         const { targetAmount, pricePerShare, askedBy, wasBelow, ofShares, counted, over } = m.payload;
         const round = openDecidedRound(w, company, targetAmount!, pricePerShare, ofShares, counted);
-        if (round !== null && askedBy !== undefined) noteAsked(w, company, round, askedBy, m.openedDay, wasBelow === 1);
+        // Who had asked for it may have gone: it is of who is played now.
+        if (round !== null && askedBy !== undefined) noteAsked(w, company, round, hasBeenPlayed(w, askedBy) ? w.playerId! : askedBy, m.openedDay, wasBelow === 1);
         if (round !== null) noteOver(round, over);
       }
       break;
@@ -280,7 +281,7 @@ function reportMotion(w: World, m: Motion): News | null {
   const player = w.playerId;
   const company = w.companies[m.companyId];
   if (player === null || company === undefined) return null;
-  const holds = decidedBy(w, company, player) > 0;
+  const holds = heldBy(w, company, player) > 0;
   const sits = (company.board?.seats ?? []).some((seat) => seat.personId === player || seat.holderId === player);
   if (!holds && !sits) return null;
   // How each director has voted is for who sits with them.
@@ -373,9 +374,10 @@ export function buryDead(w: World, personId: Id): EstatePart[] {
   const concerned = new Set(companiesOf(w, personId));
   for (const role of rolesOf(w, personId)) concerned.add(role.companyId);
   const said = saidByDead(w, personId);
+  for (const { companyId } of said) concerned.add(companyId);
   const parts = settleDeath(w, personId);
   // Before any board follows the shares: a right that nobody has any more is gone for good.
-  for (const id of concerned) if (w.companies[id] !== undefined) passRightsOf(w, w.companies[id], personId);
+  passSeats(w, personId, 'died', said, parts);
   leaveAllPosts(w, personId, 'died');
   closeJobsOf(w, { personId });
   closeSetbacksOf(w, { personId });
@@ -388,7 +390,7 @@ export function buryDead(w: World, personId: Id): EstatePart[] {
     const company = w.companies[id];
     if (company !== undefined) syncBoard(w, company);
   }
-  sayAgain(w, said, parts);
+  sayAgain(w, personId, said, parts);
   return parts;
 }
 

@@ -98,7 +98,7 @@ export function tellEstate<K extends EstateNews>(w: World, kind: K, { personId =
 export function closeLegacyOf(w: World, personId: Id): void {
   // That of who is played says who is offered first, and goes with them (`passOn`).
   if (personId !== w.playerId) delete w.wills[personId];
-  leavePactsOf(w, personId, 'died');
+  leavePactsOf(w, personId, w.persons[personId]?.deathDay === null ? 'sold' : 'died');
 }
 
 /** Of a company that is no more: its pacts. A will may go on naming it: that line counts for nothing. */

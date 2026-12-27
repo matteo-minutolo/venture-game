@@ -2,7 +2,7 @@
  * Whoever is in a holding with others: relatives who put what they have in it, investors, the market; what they want of it, and what happens when they disagree. Nothing here
  * draws from the generator of the world: whoever plays with no holdings sees nothing move.
  */
-import { byVoice, decidedBy, voiceOf } from './blocs';
+import { blocOf, decidedBy, voiceIn } from './blocs';
 import { controllerOf, syncBoard } from './board';
 import { opinionAtQuarter, opinionOf } from './bonds';
 import { onProceeds, onPurchase } from './books';
@@ -175,7 +175,7 @@ function isFedUp(w: World, c: HoldingCompany, holderId: Id): boolean {
 
 /** Whether a holder of the holding is against who leads it: they have voted otherwise lately, or think badly of them, or have waited too long for a dividend. */
 export function isAgainstLeader(w: World, c: Company, holderId: Id): boolean {
-  const who = voiceOf(w, holderId) ?? holderId;
+  const who = voiceIn(w, c, holderId) ?? holderId;
   if (!isHolding(c) || who === c.ceoId || who === PUBLIC) return false;
   if (votedApart(w, c, who, c.ceoId) === true) return true;
   // What the player thinks nobody knows: they say it by voting.
@@ -188,7 +188,7 @@ export function isAgainstLeader(w: World, c: Company, holderId: Id): boolean {
  * of the shares. With more than half they would have another leader; with fewer they lose. Neither the public nor who decides nothing themself is of any side.
  */
 function isSplit(w: World, c: HoldingCompany): boolean {
-  const by = byVoice(w, c.shares);
+  const by = blocOf(w, c);
   if (controllerOf(by, c.sharesOutstanding) !== null) return false;
   let [against, others] = [0, 0];
   for (const key in by) {
@@ -210,15 +210,20 @@ function judge(w: World, c: HoldingCompany): void {
   addNews(w, { kind: 'holdingBlocked', companyId: c.id, personId: null, data: { name: c.name, on: split ? 1 : 0 } }, concernsPlayer(w, c.id, null));
 }
 
+/** The same at once, where the votes have come to be counted otherwise; nothing for a company that works. */
+export function judgeHolding(w: World, c: Company): void {
+  if (isHolding(c)) judge(w, c);
+}
+
 // ---- One names a price, the other chooses
 
 /** The other half of a holding, for one of its holders: who has most of the rest; null if there is nobody, for the public is nobody. */
 function otherHalf(w: World, c: Company, holderId: Id): Id | null {
-  const mine = voiceOf(w, holderId);
+  const mine = voiceIn(w, c, holderId);
   let best: Id | null = null;
   for (const key in c.shares) {
     const id = Number(key);
-    if (id === PUBLIC || id === holderId || voiceOf(w, id) === mine) continue;
+    if (id === PUBLIC || id === holderId || voiceIn(w, c, id) === mine) continue;
     if (best === null || c.shares[id]! > c.shares[best]!) best = id;
   }
   return best;

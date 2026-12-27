@@ -161,7 +161,7 @@ describe('the hooks', () => {
     const { w, son } = scene();
     const parts: EstatePart[] = [{ personId: w.playerId!, cash: 0, shares: [], value: 0, tax: 0 }];
     w.persons[son]!.deathDay = w.day;
-    const said = [{ motionId: 1, vote: 'yes' as const, holderId: null }];
+    const said = [{ companyId: 1, holders: [son], votes: [{ motionId: 1, vote: 'yes' as const }] }];
     vi.clearAllMocks();
     vi.mocked(estateTax.estateRules).mockReturnValueOnce(w.pack.params.estate);
     vi.mocked(estate.divide).mockReturnValueOnce(parts);
@@ -170,7 +170,7 @@ describe('the hooks', () => {
     expect(buryDead(w, son)).toBe(parts);
     expect(estate.settleEstate).toHaveBeenCalledExactlyOnceWith(w, son, parts);
     // What they had said is asked before their seats and shares go, and said again once the boards follow.
-    expect(heirVotes.sayAgain).toHaveBeenCalledExactlyOnceWith(w, said, parts);
+    expect(heirVotes.sayAgain).toHaveBeenCalledExactlyOnceWith(w, son, said, parts);
     expect(vi.mocked(heirVotes.saidByDead).mock.invocationCallOrder[0]).toBeLessThan(vi.mocked(estate.settleEstate).mock.invocationCallOrder[0]!);
     expect(pacts.leavePactsOf).toHaveBeenCalledWith(w, son, 'died');
   });
@@ -181,7 +181,7 @@ describe('the hooks', () => {
     const nearest = w.persons[w.playerId!]!.kin!.children;
     const before = balance(w, son);
     w.persons[son]!.deathDay = w.day;
-    vi.mocked(estateTax.estateRules).mockReturnValueOnce(null);
+    vi.mocked(estateTax.estateRules).mockReturnValue(null);
     expect(buryDead(w, son)).toEqual([]);
     expect(estate.settleEstate).not.toHaveBeenCalled();
     expect([before, balance(w, son), companiesOf(w, son), nearest.length]).toEqual([before, 0, [], 2]);
@@ -331,8 +331,9 @@ describe('what is open', () => {
     pacts.tidyPacts(w);
     expect(w.pacts[pact]).toMatchObject({ leadId: son, memberIds: [son, spouse, daughter].sort((a, b) => a - b) });
     pacts.leavePactsOf(w, son, 'died');
-    expect(w.pacts[pact]).toMatchObject({ leadId: daughter, memberIds: [spouse, daughter].sort((a, b) => a - b) });
-    pacts.leavePactsOf(w, spouse, 'parted');
+    // One of age before the daughter, who is not, and has more.
+    expect(w.pacts[pact]).toMatchObject({ leadId: spouse, memberIds: [spouse, daughter].sort((a, b) => a - b) });
+    pacts.leavePactsOf(w, spouse, 'chose');
     expect(w.pacts).toEqual({});
   });
 
@@ -379,7 +380,7 @@ it('a family without any of it pays nothing, and nothing changes by asking for w
   addFamily(w);
   const before = JSON.stringify({ ...w, attention: null });
   for (const [cmd, error] of [
-    [{ c: 'offerPact', companyId: 1, memberIds: [] }, 'notAllowed'], [{ c: 'leavePact', pactId: 1 }, 'notAllowed'], [{ c: 'retire', heirId: 1, tax: 0 }, 'notOldEnough'], [{ c: 'chooseHeir', personId: 1 }, 'notAllowed'],
+    [{ c: 'offerPact', companyId: 1, memberIds: [] }, 'notFound'], [{ c: 'leavePact', pactId: 1 }, 'notAllowed'], [{ c: 'retire', heirId: 1, tax: 0 }, 'notOldEnough'], [{ c: 'chooseHeir', personId: 1 }, 'notAllowed'],
   ] as [Command, string][]) expect(applyCommand(w, cmd), cmd.c).toEqual({ ok: false, error });
   expect(applyCommand(w, { c: 'give', to: 1, companyId: null, amount: 1, tax: 0 })).toEqual({ ok: false, error: 'notAnHeir' });
   expect(applyCommand(w, { c: 'payTaxDue', fromId: 1 })).toEqual({ ok: false, error: 'notFound' });

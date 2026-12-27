@@ -203,7 +203,7 @@ export const PASSAGE = {
     holderId: line('passes', 'the heir with enough shares for it', 'board.syncBoard'), sinceDay: line('begins', 'today', 'board.syncBoard'),
   },
   InvestorRight: {
-    holderId: line('passes', 'to who has had most of those shares, if it is half at least: death takes no right from who inherits what gave it', 'board.passRightsOf'),
+    holderId: line('passes', 'to who has had most of those shares, if it is half at least: death takes no right from who inherits what gave it', 'heirVotes.passSeats'),
     ...each(['roundId', 'shares', 'sinceDay'], 'stays', WITH_IT),
   },
   Challenge: each(['sinceDay', 'fallsOn', 'endsOn', 'keep', 'fallen', 'answer', 'seen', 'effort'], 'stays', 'of the company'),

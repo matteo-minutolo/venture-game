@@ -1,5 +1,5 @@
 /** The event log of the world. */
-import { decidedBy } from './blocs';
+import { heldBy } from './blocs';
 import { dayFromIso, ymd } from './calendar';
 import { moneyPart } from './holdings';
 import { newId } from './ledger';
@@ -14,7 +14,7 @@ export function hasPartOf(w: World, personId: Id, companyId: Id): boolean {
   const c = w.companies[companyId];
   if (c === undefined) return false;
   if ((c.shares[personId] ?? 0) > 0) return true;
-  return w.holdingIds.length > 0 && (decidedBy(w, c, personId) > 0 || moneyPart(w, personId, companyId) > 0);
+  return w.holdingIds.length > 0 && (heldBy(w, c, personId) > 0 || moneyPart(w, personId, companyId) > 0);
 }
 
 /** True if the event is about the player or a company of which they have a part, also through holdings, as of now. */

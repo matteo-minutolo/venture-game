@@ -4,7 +4,7 @@
  * so whatever goes through it leaves them alone, and what must see them too goes through `everyCompany`.
  * Loads nothing that values companies: who asks what a group is worth says how to value one that works.
  */
-import { decidedBy, voiceOf } from './blocs';
+import { heldBy, voiceOf } from './blocs';
 import { yearsBetween } from './calendar';
 import { companiesOf, stake } from './captable';
 import { foundedOf } from './founded';
@@ -148,9 +148,9 @@ export function discountParts(w: World, c: Company & { holding: Holding }): Disc
 
 export const discountOf = (w: World, c: Company): number => (isHolding(c) ? discountParts(w, c).total : 0);
 
-/** How many shares of the company somebody decides on: their own, and those of the holdings they decide for. */
+/** How many shares of the company are in somebody's hands: their own, and those of the holdings they decide for. A pact makes nothing worth more, nor lets anybody see more. */
 export function decidedShares(w: World, personId: Id, c: Company): number {
-  return decidedBy(w, c, personId);
+  return heldBy(w, c, personId);
 }
 
 /** Whether they could dissolve the holding with their own votes, and have what is under it: two thirds. To them it is worth just that. */

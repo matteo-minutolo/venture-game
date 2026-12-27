@@ -23,7 +23,7 @@ import { hash01 } from './rng';
 import { isRaising } from './rounds';
 import { sectorById } from './datapack';
 import { PUBLIC, WORLD } from './types';
-import type { Cents, Company, Holding, Id, World } from './types';
+import type { Cents, Company, Day, Holding, Id, World } from './types';
 import { companiesById, companyOf, mulDiv } from './util';
 import { marketValue } from './valuation';
 
@@ -63,10 +63,11 @@ function nameFor(w: World, ownerId: Id, sectorId?: string): string {
 /**
  * Puts what somebody has of those companies under holdings of theirs, one over the other: nothing is sold and nobody pays, the shares and what they had cost go along (`carryIn`),
  * and no new share of the holding is made for them, for all of it is the owner's. `levels`: the companies of each, those of the lowest first. `cash`: what the owner puts in each to
- * keep it. The holdings, the highest first.
+ * keep it. `since`: as if they had been there from that day; but the boards beneath follow today, for who sits there may have come since, and nobody leaves a post before they had it. The holdings, the highest first.
  */
-export function layGroup(w: World, ownerId: Id, levels: readonly (readonly Id[])[], { cash }: { cash: Cents }): Id[] {
-  const line: Id[] = [];
+export function layGroup(w: World, ownerId: Id, levels: readonly (readonly Id[])[], { cash, since = w.day }: { cash: Cents; since?: Day }): Id[] {
+  const line: Id[] = [], today = w.day;
+  w.day = since;
   const bring = (h: Company, id: Id) => {
     const c = companyOf(w, id), shares = c.shares[ownerId] ?? 0;
     if (shares === 0) return;
@@ -87,6 +88,7 @@ export function layGroup(w: World, ownerId: Id, levels: readonly (readonly Id[])
     companyIds.forEach((id) => bring(h, id));
     line.unshift(h.id);
   });
+  w.day = today;
   if (line[0] !== undefined) syncBoard(w, companyOf(w, line[0]));
   return line;
 }
@@ -159,9 +161,7 @@ export function foundGroups(w: World): void {
     if (cash === null || levels.length > roomIn(w) || levels.length * cash > balance(w, ownerId)) continue;
     // Since some day of the years in which they had all of them.
     const from = Math.min(today - 1, Math.max(birthDay + OWNER_AGE * 365, ...companies.map(({ foundedDay }) => foundedDay)));
-    w.day = from + Math.floor(u(2) * (today - from));
-    const line = layGroup(w, ownerId, levels.map((level) => level.map(({ id }) => id)), { cash });
-    w.day = today;
+    const line = layGroup(w, ownerId, levels.map((level) => level.map(({ id }) => id)), { cash, since: from + Math.floor(u(2) * (today - from)) });
     // They have paid what they had earned, as every year.
     for (const id of line) (companyOf(w, id) as HoldingCompany).holding.lastPaidOut = Math.max(companyOf(w, id).foundedDay, today - 1 - Math.floor(u(3) * 364));
     families.add(familyId);

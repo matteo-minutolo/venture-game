@@ -94,14 +94,19 @@ function offer(w: World, playerId: Id, companyId: Id, asked: readonly Id[]): Com
     const block = pactBlock(w, playerId, companyId, id);
     if (block !== null) return refuse(block);
   }
+  bind(w, c, playerId, [playerId, ...asked]);
   for (const personId of asked) tellEstate(w, 'pactMade', { personId, companyId }, {});
-  agreeOn(w, c, playerId, [playerId, ...asked]);
+  follow(w, c);
   return OK;
 }
 
+/** Writes it, before anybody is told: the two take a number each, by which later answers are drawn. */
+function bind(w: World, c: Company, leadId: Id, memberIds: readonly Id[]): void {
+  write(w, { id: newWorkId(w), companyId: c.id, leadId, memberIds: [...memberIds].sort((a, b) => a - b), since: w.day, until: addMonths(w.day, 12 * w.pack.params.estate.pact.years) });
+}
 /** They vote as one on the company from today, as `leadId`, who is one of them, says; who may be in it with whom has been asked. */
 export function agreeOn(w: World, c: Company, leadId: Id, memberIds: readonly Id[]): void {
-  write(w, { id: newWorkId(w), companyId: c.id, leadId, memberIds: [...memberIds].sort((a, b) => a - b), since: w.day, until: addMonths(w.day, 12 * w.pack.params.estate.pact.years) });
+  bind(w, c, leadId, memberIds);
   follow(w, c);
 }
 

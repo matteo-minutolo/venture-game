@@ -291,6 +291,18 @@ describe('one below zero', () => {
     expect(checkInvariants(w)).toEqual([]);
   });
 
+  it('what it had up for sale and has had to sell is for sale no more', () => {
+    const { w, listed, closed, h } = short();
+    transferShares(w, listed.id, h.id, PUBLIC, listed.shares[h.id]!);
+    syncBoard(w, listed);
+    w.player!.listings[1] = { id: 1, companyId: closed.id, via: h.id, shares: closed.shares[h.id]!, pricePerShare: 1, openedDay: w.day };
+    transfer(w, h.id, WORLD, 2_000_00, 'costs');
+    sellToStay(w, h);
+    expect(closed.shares[h.id]).toBeLessThan(1_000);
+    expect(w.player!.listings).toEqual({});
+    expect(checkInvariants(w)).toEqual([]);
+  });
+
   it('is wound up only when it has nothing left', () => {
     const { w, h, listed, closed, fund } = short();
     delete w.investorProfiles[fund];

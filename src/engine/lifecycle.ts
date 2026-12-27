@@ -12,7 +12,7 @@ import { loosen } from './loosen';
 import { drawnNameOf, forgetIdentity, freeCompanyName, shownNames } from './identities';
 import { openMotion, pendingMotions, voidMotionsOf } from './governance';
 import { closeJobsOf } from './jobs';
-import { isMinor, isTold } from './kin';
+import { isMinor, isTold, stepsFrom } from './kin';
 import { isFamilyKinId, isKinId } from './kinIds';
 import { nameTarget } from './knowledge';
 import { balance, closeAccount, newId, transfer } from './ledger';
@@ -250,11 +250,14 @@ export function foundCompany(w: World, sectorId: string, founders: Id[]): Compan
 /** Living people who may found again: not the player, their relatives or who has come into the world for them, no child of a great family, nobody who leads a company or works at the top of one. */
 export function possibleFounders(w: World): Id[] {
   const works = (id: Id) => rolesOf(w, id).some((r) => r.kind === 'ceo' || r.kind === 'cLevel');
+  // Whoever is told of is kin of the player's or has their family: of the relatives of all the others, who are many, it need not be asked.
+  const player = w.playerId === null ? undefined : w.persons[w.playerId], near = new Set(player === undefined ? [] : stepsFrom(w, player.id, Infinity).keys());
+  const isTheirs = (id: Id) => (near.has(id) || w.persons[id]!.familyId === player?.familyId) && isTold(w, id);
   const found: Id[] = [];
   // Keys that are ids are read in ascending order; everybody is asked about every month, so without a list for each question.
   for (const key in w.persons) {
     const { id, deathDay, isPlayer } = w.persons[key]!;
-    if (deathDay === null && !isPlayer && id !== w.playerId && !isKinId(id) && !(isFamilyKinId(id) && isMinor(w, id)) && !isTold(w, id) && (w.roles[id] === undefined || !works(id))) found.push(id);
+    if (deathDay === null && !isPlayer && id !== w.playerId && !isKinId(id) && !(isFamilyKinId(id) && isMinor(w, id)) && !isTheirs(id) && (w.roles[id] === undefined || !works(id))) found.push(id);
   }
   return found;
 }

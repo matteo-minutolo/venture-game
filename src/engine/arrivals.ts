@@ -5,7 +5,7 @@ import { meet } from './careers';
 import { bearChild, formBefore } from './children';
 import { NAME_LENGTH } from './creation';
 import { familyGoesOn } from './household';
-import { kinOf, spouseOf } from './kin';
+import { forgetFound, kinOf, spouseOf } from './kin';
 import { BIRTH_DRAW } from './kinIds';
 import { tellEstate } from './legacy';
 import { bornLook, lookOf, mixLooks, NATURES } from './looks';
@@ -102,6 +102,7 @@ export function carryOutArrival(w: World, playerId: Id, { names }: Extract<Passa
   // While the youngest was already grown.
   bornRemembered(w, parent, w.day - 1 - Math.floor(u(GONE) * 0.2 * (w.day - born.at(-1)!)));
   grace.came = true;
+  forgetFound(w);
   tellEstate(w, 'descendantsCame', { personId: found[0]!.id }, { n: found.length, names: found.map(({ firstName }) => firstName).join(', ') });
   return { ok: true };
 }

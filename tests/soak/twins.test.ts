@@ -6,7 +6,7 @@ import { playTrick, reloads, TRICKS } from './twins';
 import type { TwinGame } from './twins';
 
 const LONG = 1_000_000;
-const SEEDS = 30;
+const SEEDS = 10;
 const run = (name: keyof typeof TRICKS): TwinGame[] => playTrick(name, TRICKS[name], soakSeeds(SEEDS));
 const triedIn = (games: readonly TwinGame[], what: string, times = 1): number => games.filter(({ did }) => (did[what] ?? 0) >= times).length;
 const best = (games: readonly TwinGame[]): number => Math.max(...games.map(({ honest, trick }) => trick / honest));

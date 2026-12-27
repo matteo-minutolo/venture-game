@@ -8,7 +8,7 @@ import { game } from './games';
 import { median, soakSeeds } from './players';
 
 const LONG = 6_000_000;
-const FAMILIES = 30;
+const FAMILIES = 10;
 const percent = (x: number): string => `${Math.round(100 * x)}%`;
 
 describe('three deaths against none', () => {

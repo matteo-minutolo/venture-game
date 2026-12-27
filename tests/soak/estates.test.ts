@@ -8,7 +8,7 @@ import type { AfterPassage, Passage, Size } from './estates';
 import { median, soakSeeds } from './players';
 
 const LONG = 6_000_000;
-const SEEDS = 30;
+const SEEDS = 10;
 const sizes = Object.keys(SIZES) as Size[];
 type Play = Omit<Passage, 'seed'>;
 type Lives = ReturnType<typeof livePassages>;

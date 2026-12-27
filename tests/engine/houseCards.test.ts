@@ -7,7 +7,7 @@ import { addMonths } from '../../src/engine/calendar';
 import { setExtra } from '../../src/engine/columns';
 import { DataPackError, loadDataPack } from '../../src/engine/datapack';
 import { houseOf } from '../../src/engine/houses';
-import { makeTie, tieBetween } from '../../src/engine/houseTies';
+import { makeTie, tieBetween, tieByCard } from '../../src/engine/houseTies';
 import { kinOf, relationOf } from '../../src/engine/kin';
 import { HOUSE_NEEDS, HOUSE_WHO, hasCompany, isOfHouses, lifeProblems, loadLifeCards, loadLifeCardTexts } from '../../src/engine/lifeCatalogue';
 import type { LifeCardDef, LifeCardTexts } from '../../src/engine/lifeCatalogue';
@@ -106,16 +106,17 @@ describe('whom they are about', () => {
     expect(whom(w, 'brindisiFraSoci')).toEqual([]);
   }, 60_000);
 
-  it('one that may bring a feud not to a family that could take no more: it would say what does not happen', () => {
+  it('one that may bring a feud also to a family that has as many as there may be: it takes the place of the oldest', () => {
     const { w, mine } = scene();
     expect(whom(w, 'battutaDiTroppo').length).toBeGreaterThan(0);
     w.pack.params.houses.ties.most = 1;
     w.houseTies = [];
     const others = Object.keys(w.houses).map(Number).filter((id) => id !== mine);
     for (let i = 0; i + 1 < others.length; i += 2) makeTie(w, others[i]!, others[i + 1]!, 'feud', 'slight');
-    const free = others.filter((id) => w.houseTies.every(({ a, b }) => a !== id && b !== id));
-    expect(whom(w, 'battutaDiTroppo').filter((id) => !free.includes(houseOf(w, id)!))).toEqual([]);
-    expect(whom(w, 'stessaFotografia').length).toBeGreaterThan(0);
+    const busy = whom(w, 'battutaDiTroppo').filter((id) => w.houseTies.some(({ a, b }) => [a, b].includes(houseOf(w, id)!)));
+    expect(busy.length).toBeGreaterThan(0);
+    tieByCard(w, busy[0]!, 'feud');
+    expect(w.houseTies.filter(({ a, b }) => [a, b].includes(houseOf(w, busy[0]!)!))).toMatchObject([{ kind: 'feud', why: 'card' }]);
   }, 60_000);
 
   it('nobody, in a game with no other great family', () => {

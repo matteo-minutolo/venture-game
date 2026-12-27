@@ -109,14 +109,14 @@ function Others({ ties, onSee }: { ties: readonly HouseTieView[]; onSee(familyId
 }
 
 export function House({ house, onTree, onSee }: { house: HouseView; onTree(house: HouseRow): void; onSee(familyId: Id): void }) {
-  const { familyId, name, isMine, head, sinceIso, prestige, isFading, ties } = house;
+  const { familyId, name, isMine, head, sinceIso, prestige, isFading, ties, speaker } = house;
   return (
     <article className="house" data-testid="house">
       <header>
         <FamilyMark id={familyId} name={name} size={34} />
         <div>
           <h2>{fill(isMine ? t.ofMine : t.of, { name })}</h2>
-          <p className="quiet">{fill(t.since, { year: yearOf(sinceIso) })}<br />{isMine ? t.guideMine : fill(t.guide, { name: nameOf(head.person), age: fmtNumber(head.age) })}</p>
+          <p className="quiet">{fill(t.since, { year: yearOf(sinceIso) })}<br />{isMine ? t.guideMine : fill(t.guide, { name: nameOf(head.person), age: fmtNumber(head.age) })}{!isMine && speaker !== undefined && ` ${speaker === null ? it.errors.nobodyAnswers : fill(t.speaker, { name: nameOf(speaker) })}`}</p>
         </div>
         <button type="button" className="control" aria-label={isMine ? t.treeMine : t.tree} onClick={() => onTree(house)}>{t.treeShort}</button>
       </header>

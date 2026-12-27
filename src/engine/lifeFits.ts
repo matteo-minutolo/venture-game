@@ -9,7 +9,7 @@ import { holdersOf } from './captable';
 import { isTheirs } from './blocs';
 import { isHoldingId } from './holdingIds';
 import { houseOf, membersOf, playedHouse } from './houses';
-import { hasEnough, tieBetween, tieTerms } from './houseTies';
+import { tieBetween, tieTerms } from './houseTies';
 import { holdingsById, workingOf } from './holdings';
 import { fameOf, fameStars } from './fame';
 import { isMinor, isTold, kinOf, minorsOf, relationOf, relativesOf, spouseOf } from './kin';
@@ -552,16 +552,12 @@ const isAsClose = (w: World, { closeness }: LifeCardDef): boolean => {
   return closeness === undefined || (warmth !== undefined && closeness.includes(closenessOf(w, warmth)));
 };
 
-/** Whether a feud that the card may bring could begin: otherwise it would tell of one that is not there. Of an alliance `mayAlly` says it. */
-const mayQuarrel = (w: World, { options }: LifeCardDef, personId: Id | null): boolean => !options.some(({ good, bad }) => [...good, ...bad].some((e) => e.k === 'house' && e.tie === 'feud'))
-  || [playedHouse(w), houseOf(w, personId!)].every((familyId) => familyId !== null && !hasEnough(w, familyId, 'feud'));
-
 /** Whom, and which company, the card may be about today; empty if it may not come. One that is about nobody has a single entry, of nobody. */
 export function subjectsOf(w: World, def: LifeCardDef): Subject[] {
   const player = w.playerId!;
   if (!isWithin(yearsOf(w, player), def.age) || starsOf(w, player) < (def.fame ?? 1)) return [];
   if (!def.needs.every((need) => isTrueOfPlayer(w, need)) || !givesWhatItMay(w, def) || !isAsClose(w, def)) return [];
-  const isRight = ({ personId, years, stars, thinks }: Someone, who: LifeWho) => isWithin(years, def.theirAge) && isWithin(years, def.childAge) && isWell(w, def, personId) && mayQuarrel(w, def, personId) && isWithin(stars, def.theirFame)
+  const isRight = ({ personId, years, stars, thinks }: Someone, who: LifeWho) => isWithin(years, def.theirAge) && isWithin(years, def.childAge) && isWell(w, def, personId) && isWithin(stars, def.theirFame)
     && isWithin(thinks, def.opinion) && mayTeach(w, who, personId);
   const people: Subject[] = def.who.length === 0 ? [{ personId: null, companyId: null }]
     : def.who.flatMap((who) => peopleOf(w, who).filter((one) => isRight(one, who)));
@@ -577,7 +573,7 @@ const PASSING: readonly LifeNeed[] = ['tired', 'theyArePoorer', 'theyCouldNeed',
 
 /** Whether an open card still says the truth: they are to the player what they were, where they were, and it may still give what it promises. */
 export function isStillTrue(w: World, def: LifeCardDef, { personId, companyId }: Subject): boolean {
-  return (personId === null || def.who.some((who) => isKind(w, who, personId, companyId))) && givesWhatItMay(w, def) && isWell(w, def, personId) && mayQuarrel(w, def, personId)
+  return (personId === null || def.who.some((who) => isKind(w, who, personId, companyId))) && givesWhatItMay(w, def) && isWell(w, def, personId)
     && def.needs.every((need) => PASSING.includes(need) || (isTrueOfPlayer(w, need) && isTrueOf(w, need, { personId, companyId })));
 }
 

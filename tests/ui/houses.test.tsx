@@ -101,6 +101,18 @@ describe('the great families', () => {
     PAGES[88] = HOUSE_AT_FEUD;
   });
 
+  test('a family led by somebody under age says who answers for it, or that nobody can', async () => {
+    const { head } = HOUSE_AT_FEUD, speaker = head.person;
+    for (const [who, says] of [[{ ...speaker, firstName: 'Zoe' }, /Per ora risponde Zoe Morandi, al posto suo\./], [null, /nessun adulto può rispondere/]] as const) {
+      PAGES[88] = { ...HOUSE_AT_FEUD, head: { ...head, age: 12 }, speaker: who };
+      await open();
+      await click(row(/Morandi/));
+      expect(page()).toMatch(says);
+      cleanup();
+    }
+    PAGES[88] = HOUSE_AT_FEUD;
+  });
+
   test('an alliance is asked for where there is a reason, and where there is none it is said how one is born', async () => {
     list = HOUSES_MANY;
     const w = await open();

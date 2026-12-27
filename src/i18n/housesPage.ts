@@ -14,6 +14,8 @@ export const housesPage = {
 
   /** The page of one. */
   of: 'I {name}', ofMine: 'La tua famiglia, i {name}', since: 'Una grande famiglia dal {year}.', guide: 'La guida {name}, {age} anni.', guideMine: 'La guidi tu.',
+  /** Of one led by somebody under age. */
+  speaker: 'Per ora risponde {name}, al posto suo.',
   why: { them: 'Contano perché {reasons}.', one: 'hanno la parte più grande dei voti in un’azienda', many: 'hanno la parte più grande dei voti in {n} aziende', worth: 'possiedono circa {worth}', name: 'il loro nome vale {stars} stelle su 5' },
   whyMine: { them: 'La tua famiglia {reasons}.', one: 'ha la parte più grande dei voti in un’azienda', many: 'ha la parte più grande dei voti in {n} aziende', worth: 'possiede circa {worth}' },
   whyNone: 'Oggi in nessuna azienda contano più degli altri, e di loro resta soprattutto il nome: {stars} su 5.',

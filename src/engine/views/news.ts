@@ -134,7 +134,7 @@ const NEWS_KEYS: Record<NewsKind, { open: string[]; money: string[] }> = {
   houseHead: { open: [...OF_HOUSES, 'how'], money: [] },
   houseDivided: { open: [...OF_HOUSES, 'n'], money: [] },
   allianceMade: { open: [...OF_HOUSES, 'why'], money: [] },
-  feudBegun: { open: [...OF_HOUSES, 'why'], money: [] },
+  feudBegun: { open: [...OF_HOUSES, 'why', 'again'], money: [] },
   houseTieOver: { open: [...OF_HOUSES, 'tie', 'how'], money: [] },
   prestigeChanged: { open: [...OF_HOUSES, 'stars', 'way'], money: [] },
   playerYear: { open: ['year', 'net', 'tax', 'bought', 'sold', 'forced'], money: [] },

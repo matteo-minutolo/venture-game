@@ -51,7 +51,8 @@ export interface HouseTold {
   /** Among how many heirs. */
   houseDivided: { n: number };
   allianceMade: { why: HouseReason };
-  feudBegun: { why: HouseReason };
+  /** `again`: there was one already, and something new has happened. */
+  feudBegun: { why: HouseReason; again?: 1 };
   houseTieOver: { tie: HouseTie['kind']; how: 'time' | 'peace' | 'gone' };
   prestigeChanged: { stars: number; way: 'up' | 'down' };
 }

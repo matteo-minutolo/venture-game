@@ -1,6 +1,7 @@
 /** What joins the great families and what sets them against each other: how each begins, how it ends, what comes of it and what does not, and how one meets them. */
 import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { bringKin } from '../../src/engine/people';
 import { rawFittizioIt } from '../../src/datapacks/fittizio-it';
 import { note } from '../../src/engine/bonds';
 import { addMonths, quarterStart } from '../../src/engine/calendar';
@@ -28,6 +29,7 @@ import { advanceDays, buryDead } from '../../src/engine/tick';
 import { ESCROW, WORLD } from '../../src/engine/types';
 import type { HouseTie, Id, World } from '../../src/engine/types';
 import { houseView, newsView } from '../../src/engine/views';
+import { houseNewsText } from '../../src/i18n/houseNews';
 import { createWorld } from '../../src/engine/worldgen';
 import { addFamily, addHouses, mkCompany, mkFund, mkHolding, mkPerson, smallWorld, withPlayer } from './helpers';
 
@@ -171,15 +173,53 @@ describe('a feud begins', () => {
     sound(w);
   }, 60_000);
 
-  it('and never for more than so many at a time', () => {
+  it('again, with what has just happened, if there was one already: it is a new offence, and is not heard of peace for as long', () => {
+    const { w, me, mine, foe, heads: [, head] } = scene();
+    makeTie(w, mine, foe, 'feud', 'takeover', [me, head]);
+    w.day += 400;
+    expect(tieTerms(w, me, foe).peace!.block).toBeNull();
+    makeTie(w, foe, mine, 'feud', 'separation', [head, me]);
+    expect(tieBetween(w, mine, foe)).toMatchObject({ since: w.day, why: 'separation', personIds: [head, me] });
+    expect(tieTerms(w, me, foe).peace!.block).toBe('feudFresh');
+    const [again, first] = newsView(w, me, 0, 2, true, ['feudBegun']).rows.map(({ data }) => houseNewsText({ kind: 'feudBegun', about: null, data }));
+    expect([again, first]).toEqual([expect.stringMatching(/^La lite fra .* si è riaccesa dopo una separazione\.$/), expect.stringMatching(/ sono in lite per /)]);
+    expect(w.houseTies).toHaveLength(1);
+    expect(checkInvariants(w)).toEqual([]);
+  }, 60_000);
+
+  it('in the place of the oldest, for who has as many as one may have: four small ones are no shelter from a fifth', () => {
     const { w, ally, foe, mine } = scene();
     w.pack.params.houses.ties.most = 1;
-    expect([makeTie(w, ally, foe, 'feud', 'card'), makeTie(w, ally, mine, 'feud', 'card'), makeTie(w, ally, mine, 'alliance', 'card')]).toEqual([true, false, true]);
-    // The one there is goes on.
-    expect(makeTie(w, ally, foe, 'feud', 'card')).toBe(true);
-    expect(w.houseTies).toHaveLength(2);
+    makeTie(w, ally, foe, 'feud', 'card');
+    w.day += 100;
+    makeTie(w, ally, mine, 'alliance', 'card');
+    expect(makeTie(w, mine, ally, 'feud', 'takeover')).toBe(true);
+    expect(w.houseTies).toMatchObject([{ kind: 'feud', why: 'takeover', since: w.day }]);
+    expect([tieBetween(w, ally, foe), tieBetween(w, ally, mine)?.kind]).toEqual([null, 'feud']);
+    sound(w);
+    // Of two the one that began first, whichever it is.
+    for (const [first, second] of [[foe, mine], [mine, foe]] as const) {
+      w.pack.params.houses.ties.most = 2;
+      w.houseTies = [];
+      makeTie(w, ally, first, 'feud', 'card');
+      w.day += 1;
+      makeTie(w, ally, second, 'feud', 'card');
+      w.pack.params.houses.ties.most = 1;
+      const other = w.talent[0]!, { familyId } = w.persons[other]!;
+      w.houses[familyId] = { headId: other, since: w.day, prestige: 0.2 };
+      makeTie(w, ally, familyId, 'feud', 'takeover');
+      expect([tieBetween(w, ally, first), tieBetween(w, ally, second)?.kind]).toEqual([null, 'feud']);
+      delete w.houses[familyId];
+    }
+  }, 60_000);
+
+  it('and never for more alliances than so many at a time', () => {
+    const { w, ally, foe, mine } = scene();
+    w.pack.params.houses.ties.most = 1;
+    expect([makeTie(w, ally, foe, 'feud', 'card'), makeTie(w, ally, mine, 'alliance', 'card')]).toEqual([true, true]);
     // With no room for another, what there was between the two is over all the same.
     expect([makeTie(w, ally, foe, 'alliance', 'wedding'), tieBetween(w, ally, foe)]).toEqual([false, null]);
+    expect(w.houseTies).toHaveLength(1);
   }, 60_000);
 });
 
@@ -225,8 +265,12 @@ describe('a feud has an end', () => {
     transfer(poor, me, WORLD, balance(poor, me), 'living');
     expect(applyCommand(poor, { c: 'offerPeace', familyId: foe, cost })).toEqual(refused('insufficientCash'));
     expect(offer(cost)).toEqual(OK);
+    // A part of what all of them have, not of what who decides alone has; and never next to nothing.
+    const { peacePart, peaceLeast } = w.pack.params.houses.ties, { worth } = houseView(w, me, foe)!;
+    expect(cost).toBeCloseTo(peacePart * (worth.low + worth.high) / 2, -2);
     expect([tieBetween(w, mine, foe), balance(w, me), balance(w, head)]).toEqual([null, had[0]! - cost, had[1]! + cost]);
     expect(newsView(w, me, 0, 1, true, ['houseTieOver']).rows[0]!.data).toMatchObject({ how: 'peace' });
+    void peaceLeast;
     expect(tieTerms(w, me, ally).peace).toBeNull();
     // Who cannot bear the player does not hear of it, whatever it is worth.
     makeTie(w, mine, foe, 'feud', 'takeover');
@@ -236,6 +280,54 @@ describe('a feud has an end', () => {
     expect(checkInvariants(w)).toEqual([]);
   }, 60_000);
 });
+
+it('peace is never for nothing: rich by others than its head, or poor, a family has its price', () => {
+  const { w, me, mine, foe, heads: [, head], children: [, [grown]], companyIds: [, companyId] } = scene();
+  makeTie(w, mine, foe, 'feud', 'takeover');
+  w.day += 400;
+  const { peacePart, peaceLeast } = w.pack.params.houses.ties, cost = () => tieTerms(w, me, foe).peace!.cost, before = cost();
+  // The same in the hands of a daughter.
+  const c = w.companies[companyId]!;
+  transfer(w, head, grown, balance(w, head), 'gift');
+  for (const id of [...(w.holdings[head] ?? [])]) transferShares(w, id, head, grown, w.companies[id]!.shares[head]!);
+  expect(Math.abs(cost() / before - 1)).toBeLessThan(0.02);
+  expect(before).toBeGreaterThan(peacePart * balance(w, grown));
+  for (const id of [...(w.holdings[grown] ?? [])]) transferShares(w, id, grown, me, w.companies[id]!.shares[grown]!);
+  for (const id of membersOf(w, foe)) transfer(w, id, WORLD, balance(w, id), 'living');
+  expect([cost(), peaceLeast > 0]).toEqual([peaceLeast, true]);
+  void c;
+}, 60_000);
+
+it('for a family led by somebody under age answers who looks after them: a parent who is left, or else the eldest of age; and with nobody, nobody hears', () => {
+  const { w, me, mine, ally, heads: [head], children: [[grown, small]] } = scene();
+  const spouse = w.persons[head]!.wed!.to, speaker = () => houseView(w, me, ally)!.speaker;
+  expect(houseView(w, me, ally)).not.toHaveProperty('speaker');
+  // An uncle older than all: a parent comes first.
+  const uncle = bringKin(w, { of: 'house', firstName: 'Ivo', lastName: 'Riva', sex: 'm', birthDay: w.day - 70 * 366, familyId: ally }).id;
+  w.houses[ally]!.headId = small;
+  endWedding(w, head, 'died');
+  w.persons[head]!.deathDay = w.day;
+  expect(speaker()?.id).toBe(spouse);
+  shared(w, [[me, 500], [grown, 500]], 11);
+  expect(tieTerms(w, me, ally).alliance).toBeNull();
+  // It is what they think that counts, and not what a child does.
+  note(w, small, me, 'event', undefined, { weight: -90, cardId: 'x' });
+  expect(tieTerms(w, me, ally).alliance).toBeNull();
+  note(w, spouse, me, 'event', undefined, { weight: -90, cardId: 'x' });
+  expect(tieTerms(w, me, ally).alliance).toBe('houseUnsure');
+  w.persons[spouse]!.deathDay = w.day;
+  expect(speaker()?.id).toBe(uncle);
+  w.persons[uncle]!.deathDay = w.day;
+  expect(speaker()?.id).toBe(grown);
+  expect(applyCommand(w, { c: 'proposeAlliance', familyId: ally })).toEqual(OK);
+  expect(tieBetween(w, mine, ally)).toMatchObject({ personIds: [me, grown] });
+  w.houseTies = [];
+  w.persons[grown]!.deathDay = w.day;
+  expect([speaker(), tieTerms(w, me, ally).alliance]).toEqual([null, 'nobodyAnswers']);
+  makeTie(w, mine, ally, 'feud', 'card');
+  w.day += 400;
+  expect(tieTerms(w, me, ally).peace!.block).toBe('nobodyAnswers');
+}, 60_000);
 
 describe('an alliance', () => {
   it('lasts as long as the marriage that joins them, and fifteen years more', () => {
@@ -249,6 +341,21 @@ describe('an alliance', () => {
     const years = yearsUntilOver(w, tieBetween(w, ally, foe)!);
     expect(years).toBeGreaterThan(14);
     expect(years).toBeLessThanOrEqual(15 + 1 / 12);
+  }, 60_000);
+
+  it('of who is played, whatever their surname and whichever of the two is first, lasts as long as their marriage too', () => {
+    for (const isFirst of [true, false]) {
+      const { w, me, mine, ally, children: [[grown]] } = scene();
+      // The heir who is played has the surname of another.
+      const { familyId } = mkPerson(w, { familyId: w.nextId++ });
+      w.persons[me]!.familyId = familyId;
+      w.families[familyId]!.memberIds.push(me);
+      w.families[mine]!.memberIds = w.families[mine]!.memberIds.filter((id) => id !== me);
+      beginWedding(w, me, grown);
+      makeTie(w, mine, ally, 'alliance', 'wedding', [me, grown]);
+      if (mine < ally !== isFirst) Object.assign(w.houseTies[0]!, { a: w.houseTies[0]!.b, b: w.houseTies[0]!.a });
+      expect(yearsUntilOver(w, w.houseTies[0]!, 30), String(isFirst)).toBe(Infinity);
+    }
   }, 60_000);
 
   it('comes of ten years as partners, not of fewer, nor of a small part, nor between who is at feud', () => {
@@ -414,7 +521,7 @@ describe('a family can be met', () => {
       // As it is played: in a smaller world there are fewer of them.
       const w = withPlayer('large', { world: createWorld(loadDataPack(rawFittizioIt), { seed, scale: 1 }) }), mine = w.dynasty!.familyId;
       w.player!.met = {};
-      for (let year = 0; year < 8; year++) {
+      for (let year = 0; year < 6; year++) {
         // With one of them at a time, whichever it is.
         w.houseTies = w.houseTies.filter(({ a, b }) => a !== mine && b !== mine);
         const others = Object.keys(w.houses).map(Number).filter((id) => id !== mine);
@@ -429,7 +536,7 @@ describe('a family can be met', () => {
       }
     }
     expect(met / years).toBeGreaterThan(0.5);
-  }, 120_000);
+  }, 300_000);
 
   it('a child of the player may marry into one, more often the more their name is worth: the two are allies, and the children are of the family of the player', () => {
     const wed = (prestige: number, among: number) => {

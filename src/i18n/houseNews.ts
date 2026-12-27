@@ -18,7 +18,7 @@ export const houseNews = {
   houseHead: '{name} guida ora la famiglia {house}.',
   houseDivided: { one: 'Quello che aveva la famiglia {house} va a una sola persona.', many: 'Quello che aveva la famiglia {house} è stato diviso fra {n} eredi.' },
   allianceMade: 'I {house} e i {with} sono alleati {why}.',
-  feudBegun: 'I {house} e i {with} sono in lite {why}.',
+  feudBegun: 'I {house} e i {with} sono in lite {why}.', feudAgain: 'La lite fra i {house} e i {with} si è riaccesa {why}.',
   houseTieOver: {
     alliance: 'L’alleanza fra i {house} e i {with} è finita.',
     feud: { time: 'La lite fra i {house} e i {with} si è spenta con gli anni.', peace: 'I {house} e i {with} hanno fatto pace.', gone: 'La lite fra i {house} e i {with} non ha più ragione d’essere.' },
@@ -50,7 +50,7 @@ export function houseNewsText({ kind, about, data }: HouseEntry): string | null 
     case 'allianceMade':
     case 'feudBegun': {
       const reason = of(kind === 'allianceMade' ? why.alliance : why.feud, data.why);
-      return reason === undefined ? null : say(houseNews[kind], { why: reason });
+      return reason === undefined ? null : say(data.again === 1 && kind === 'feudBegun' ? houseNews.feudAgain : houseNews[kind], { why: reason });
     }
     case 'houseTieOver':
       return say(data.tie === 'alliance' ? houseNews.houseTieOver.alliance : of(houseNews.houseTieOver.feud, data.how));

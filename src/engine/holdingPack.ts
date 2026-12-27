@@ -26,6 +26,8 @@ export interface HoldingParams {
   tax: { dividend: number; sale: number; leastPart: number; leastDays: number };
   /** The part of what is under it from which a purchase or a sale goes to its board, where others have shares of it. */
   boardPart: number;
+  /** How much of what a holding is worth its partners must have seen lost, by the deals of these years with who decides for it, to hold it against them and say no to the next. */
+  lossPart: number;
   /** Of a listing: years of life, companies under it, what is under it, what goes to the public; how many may be listed in one line, and years between one and the next. */
   listing: { years: number; companies: number; least: Cents; float: number; inLine: number; yearsApart: number };
   /** Of the price that one half names to the other: days to answer, and between one and the next. */
@@ -55,6 +57,7 @@ export const holdingSchema = z.strictObject({
     .refine(({ base, most }) => base <= most, { error: 'the least discount is above the most' }),
   tax: z.strictObject({ dividend: part, sale: part, leastPart: part, leastDays: whole }),
   boardPart: part,
+  lossPart: part,
   listing: z.strictObject({ years: whole, companies: whole, least: cents, float: z.number().gt(0).lt(1), inLine: whole, yearsApart: whole }),
   buyout: z.strictObject({ answerDays: whole, everyDays: whole }),
   groups: z.strictObject({ most: z.int().nonnegative(), chance: part, second: part, years: whole, partOfCash: part, found: part, end: part, branch: part, gift: part, list: part, split: part, fold: part, pact: part, quarrel: part, elsewhere: part }),

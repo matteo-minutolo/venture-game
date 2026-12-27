@@ -20,7 +20,7 @@ import { balance, transfer } from './ledger';
 import { bornHolding, endCompany } from './lifecycle';
 import { isLogoShape } from './logoShape';
 import { addNews, concernsPlayer } from './news';
-import { carryDeals, dealtLately, isOwnSide, noteDealt } from './ownDeals';
+import { carryDeals, dealtLately, isOwnSide, mergerFrom, mergerInMind, noteDealt } from './ownDeals';
 import { wouldBringIn } from './partners';
 import { cancelPendingOf } from './pending';
 import { saleBlock } from './playerBooks';
@@ -207,7 +207,8 @@ const merge: Way = {
     const block = (isShort(w, companyId) ? 'insufficientCash' : null) ?? busyBlock(w, companyId) ?? busyBlock(w, otherId)
       ?? (takers.length === 0 ? null : takersBlock(w, takers, otherId))
       ?? companiesOf(w, companyId).filter((id) => id !== otherId).map((id) => mayOwn(w, otherId, id)).find((one) => one !== null)
-      ?? (owesMore(w, into) ? 'insufficientCash' : null);
+      ?? (owesMore(w, into) ? 'insufficientCash' : null)
+      ?? (mergerFrom(w, companyId, otherId) === null ? null : 'dealtLately');
     if (block !== null) return no(block);
     const newShares = newSharesFor(w, into, publicWorth(w, from));
     return Number.isSafeInteger(into.sharesOutstanding + newShares) ? { ok: true, newShares } : no('invalidAmount');
@@ -217,6 +218,7 @@ const merge: Way = {
   asks: (_, { companyId, otherId }) => [companyId, otherId],
   does(w, { companyId, otherId }, newShares) {
     const [from, into] = [companyOf(w, companyId) as HoldingCompany, companyOf(w, otherId) as HoldingCompany];
+    const keepInMind = mergerInMind(w, companyId, otherId);
     // First what it has open with others: money and shares come back to it, and go along.
     cancelPendingOf(w, companyId);
     voidRoundsOf(w, companyId);
@@ -250,6 +252,7 @@ const merge: Way = {
     into.holding.paidIn = Math.round(into.holding.paidIn * (1 - fromInto) + from.holding.paidIn * (1 - intoFrom));
     from.holding.paidIn = 0;
     carryDeals(w, from.holding, into.holding);
+    keepInMind();
     into.holding.lastPaidOut = later(into.holding.lastPaidOut, from.holding.lastPaidOut);
     into.holding.lastReceived = later(into.holding.lastReceived, from.holding.lastReceived);
     const under = companiesOf(w, otherId).filter((id) => id !== companyId);

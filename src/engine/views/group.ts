@@ -21,7 +21,7 @@ import { askingBlock, mayList, sellsFrom } from '../partners';
 import { mayHandOver } from '../playerBooks';
 import { sharesForSale } from '../pending';
 import { holdingRedOf, isPlayersHolding } from '../red';
-import { backFrom } from '../ownDeals';
+import { backFrom, mergerFrom } from '../ownDeals';
 import { chargeBlock, giveBlock, isAllTheirs, leastCapital } from '../reshape';
 import { asksFrom } from '../through';
 import { HOLDING_DEEDS } from '../types';
@@ -331,7 +331,7 @@ const CHANGES: readonly Command['c'][] = ['foundHolding', 'contribute', 'handUp'
 
 /** From which day the shares of that command may go back where they came from. */
 function backIsoOf(w: World, cmd: Command): { backIso?: string } {
-  const day = cmd.c === 'contribute' ? backFrom(w, cmd.holdingId, cmd.companyId, 'in') : cmd.c === 'takeBranch' ? backFrom(w, cmd.holdingId, cmd.subId, 'out') : null;
+  const day = cmd.c === 'contribute' ? backFrom(w, cmd.holdingId, cmd.companyId, 'in') : cmd.c === 'takeBranch' ? backFrom(w, cmd.holdingId, cmd.subId, 'out') : cmd.c === 'mergeHoldings' ? mergerFrom(w, cmd.fromId, cmd.intoId) : null;
   return day === null ? {} : { backIso: isoFromDay(day) };
 }
 

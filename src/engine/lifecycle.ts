@@ -247,7 +247,7 @@ export function foundCompany(w: World, sectorId: string, founders: Id[]): Compan
 }
 
 /** Living people who may found again: not the player, their relatives or who has come into the world for them, no child of a great family, nobody who leads a company or works at the top of one. */
-function possibleFounders(w: World): Id[] {
+export function possibleFounders(w: World): Id[] {
   const works = (id: Id) => rolesOf(w, id).some((r) => r.kind === 'ceo' || r.kind === 'cLevel');
   const found: Id[] = [];
   // Keys that are ids are read in ascending order; everybody is asked about every month, so without a list for each question.

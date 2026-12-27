@@ -9,6 +9,7 @@ import * as houses from '../../src/engine/houses';
 import * as ties from '../../src/engine/houseTies';
 import { checkInvariants } from '../../src/engine/invariants';
 import { isFamilyKinId, isHouseKinId, isKinId, KIN_TO } from '../../src/engine/kinIds';
+import { possibleFounders } from '../../src/engine/lifecycle';
 import { reasonsToRemember, tidyMemory } from '../../src/engine/memory';
 import { bringKin, settleDeath, stepPeopleYear } from '../../src/engine/people';
 import { applyCommand } from '../../src/engine/player';
@@ -72,8 +73,14 @@ describe('who is of a great family', () => {
 
   it('is offered no post on the market, is a founder only once of age, and does not die as a child', () => {
     const { w, children: [[grown, small]] } = scene();
-    rejoinTalent(w, grown);
-    expect(w.talent).not.toContain(grown);
+    // The pool is empty, and has room for anybody else.
+    const other = w.talent[0]!;
+    w.talent = [];
+    delete w.roles[grown];
+    for (const id of [grown, other]) rejoinTalent(w, id);
+    expect(w.talent).toEqual([other]);
+    const founders = possibleFounders(w);
+    expect([founders.includes(grown), founders.includes(small)]).toEqual([true, false]);
     for (let year = 0; year < 30; year++) {
       w.day += 1;
       expect(stepPeopleYear(w)).not.toContain(small);

@@ -4,7 +4,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import type { Rule } from './board';
-import { bestChild, dynast, dynastyRatio, gainWasher, idleDynasty, keptAtPassage, longLife, parker, playDynasties, relay, serialWidow, taxDodger, toAll, toOne, triedByDynasty } from './dynasties';
+import { bestChild, dynast, dynastyRatio, gainWasher, idleDynasty, keptAtPassage, longLife, parker, playDynasties, relay, serialWidow, taxDodger, thenKeeps, toAll, toOne, triedByDynasty } from './dynasties';
 import type { DynastyGame, Line } from './dynasties';
 import { alone } from './family';
 import { founderInvestor } from './founders';
@@ -19,6 +19,10 @@ const RICH = { years: YEARS, endowment: 50_000_000_00 };
 let ordinary: DynastyGame[] | undefined;
 const dynasts = (): DynastyGame[] => (ordinary ??= playDynasties('dynast', dynast, soakSeeds(SEEDS), RICH));
 const played = (name: string, line: Line): DynastyGame[] => playDynasties(name, line, soakSeeds(SEEDS), RICH);
+
+/** One long life that keeps whatever there is once it is sixty: played once too. */
+let keeping: DynastyGame[] | undefined;
+const keepers = (): DynastyGame[] => (keeping ??= playDynasties('invests, then keeps, one long life', longLife(thenKeeps(() => careful())), soakSeeds(SEEDS), RICH));
 
 /** In most of the worlds each of those things has been done at least so many times. */
 function expectTried(games: readonly DynastyGame[], what: Record<string, number>): void {
@@ -65,6 +69,8 @@ describe('three generations against one long life', () => {
     const many = name === 'invests' ? dynasts() : playDynasties(`${name}, to all alike`, toAll(lives[name]!), soakSeeds(SEEDS), begins);
     // A new head at sixty, each time that there is one: with new luck to found with, and a name.
     const sooner = playDynasties(`${name}, a new head as soon as may be`, relay(alone(lives[name]!)), soakSeeds(SEEDS), begins);
+    // What relatives are left they keep: so does this one, and never dies.
+    const kept = name === 'invests' ? keepers() : playDynasties(`${name}, then keeps, one long life`, longLife(thenKeeps(lives[name]!)), soakSeeds(SEEDS), begins);
     if (long.length === 0) return;
     const against = (some: readonly DynastyGame[], what: 'net' | 'mine', year: number): string => {
       const all = some.flatMap((g) => {
@@ -77,8 +83,8 @@ describe('three generations against one long life', () => {
       console.log(`${name}, after ${year} years, against one long life, median (least-most, worlds): all to one, who is played ${against(one, 'mine', year)}, the family ${against(one, 'net', year)}; to all alike, who is played ${against(many, 'mine', year)}, the family ${against(many, 'net', year)}`);
     }
     expectTried(sooner, { retirements: 2 });
-    for (const year of [50, 100]) console.log(`${name}, a new head as soon as may be, after ${year} years, the family against all to one: ${dynastyRatio(sooner, one, year).toFixed(2)}`);
-    expect(dynastyRatio(sooner, one, 100)).toBeLessThanOrEqual(1.1);
+    for (const year of [50, 100]) console.log(`${name}, a new head as soon as may be, after ${year} years, the family against all to one: ${dynastyRatio(sooner, one, year).toFixed(2)}, against one life that keeps what it has: ${dynastyRatio(sooner, kept, year).toFixed(2)}`);
+    expect(dynastyRatio(sooner, kept, 100)).toBeLessThanOrEqual(1.1);
     expect(Number.parseFloat(against(one, 'mine', 100))).toBeLessThan(1);
     expect(Number.parseFloat(against(many, 'mine', 100))).toBeLessThan(1);
   }, LONG);
@@ -98,11 +104,14 @@ describe('to lose nothing', () => {
   }, LONG);
 
   it('who gives early and retires as soon as they may does no better', () => {
-    const games = played('taxDodger', taxDodger);
+    const games = played('taxDodger', taxDodger), kept = keepers();
     if (games.length === 0) return;
     tell('taxDodger', games);
+    console.log(`taxDodger against one long life that keeps what it has, after 50 and 100 years: ${[50, 100].map((year) => dynastyRatio(games, kept, year).toFixed(2)).join(' ')}`);
     expectTried(games, { gifts: 5, retirements: 2 });
-    expect(dynastyRatio(games, dynasts(), 100)).toBeLessThanOrEqual(1);
+    expect(dynastyRatio(games, kept, 100)).toBeLessThanOrEqual(1);
+    // And pays no less of what it leaves.
+    expect(taxedPart(games)).toBeGreaterThanOrEqual(0.8 * taxedPart(dynasts()));
   }, LONG);
 
   it('a gain is still to be taxed after a death: what the shares have cost goes with them', () => {

@@ -110,12 +110,13 @@ export function onCompanyEvent(w: World, c: Company, event: FameEvent): TraitMar
   return marks;
 }
 
-/** Whether the company has had a good year under who has led it for all of it: no trouble, and a profit or more sales. */
-export function hasLedWell(w: World, c: Company): boolean {
-  if (w.day - c.ceoSinceDay < DAYS_IN_POST) return false;
+/** Whether the company has had a good year, whoever led it: no trouble, and a profit or more sales. */
+export function hasDoneWell(c: Company): boolean {
   const sales = revenueByYear(c.history);
   return c.distressMonths === 0 && (annualProfit(c) > 0 || (sales !== null && sales.last > sales.before));
 }
+/** The same under who has led it for all of the year. */
+export const hasLedWell = (w: World, c: Company): boolean => w.day - c.ceoSinceDay >= DAYS_IN_POST && hasDoneWell(c);
 
 /** Whether what somebody has made of a company is looked at when it is sold: of everybody in games begun since the world has groups of its own; in those of before, which go on as they did, of the player alone. */
 const countsWhatIsKept = (w: World, personId: Id): boolean => personId === w.playerId || w.pack.params.holding.reach === 'world';

@@ -8,7 +8,7 @@
 import { blocOf, companiesDecidedBy, decidedBy, voiceOf, waysOf } from './blocs';
 import { seenOpinion } from './bonds';
 import { controllerOf } from './board';
-import { addMonths, ymd } from './calendar';
+import { addMonths, yearsBetween, ymd } from './calendar';
 import { tellHouse } from './greatHouses';
 import type { MarketTold } from './greatHouses';
 import { isHolding } from './holdings';
@@ -196,13 +196,16 @@ export function headSentAway(w: World, c: Company): void {
   if (other !== null) makeTie(w, familyId, other.familyId, 'feud', 'dismissal', [c.ceoId, other.personId]);
 }
 
-/** What a life card about somebody of a great family leaves between it and that of who is played (`LifeEffect`): an alliance, or a feud; null, peace, if there was one. */
+/**
+ * What a life card about somebody of a great family leaves between it and that of who is played (`LifeEffect`): an alliance, or a feud; null, if they are at feud, that there is less of it left (`thaw`), and so that peace
+ * costs less. Never peace itself: that has one price (`costOfPeace`), or time.
+ */
 export function tieByCard(w: World, personId: Id, kind: HouseTie['kind'] | null): void {
   const mine = playedHouse(w), theirs = houseOf(w, personId);
   if (mine === null || theirs === null) return;
   const tie = tieBetween(w, mine, theirs);
   if (kind !== null) makeTie(w, mine, theirs, kind, 'card', [w.playerId!, personId]);
-  else if (tie?.kind === 'feud') endTie(w, tie, 'peace');
+  else if (tie?.kind === 'feud') tie.until = Math.max(w.day + 1, tie.until - Math.round(w.pack.params.houses.ties.thaw * (tie.until - w.day)));
 }
 
 // ---- Markets
@@ -320,12 +323,18 @@ export function introducedToPlayer(w: World): Map<Id, 'near' | 'far'> {
 /** What may be asked of a family today, and why not; `peace` is null where there is no feud. It is what the page says and what is answered: by what the player can tell of who answers for them (R178). */
 export interface TieTerms { alliance: ErrorCode | null; peace: { cost: Cents; block: ErrorCode | null } | null }
 
-/** What peace costs: a part of what everybody would say all of them are worth, and never next to nothing. */
-function costOfPeace(w: World, familyId: Id): Cents {
-  const { peacePart, peaceLeast } = w.pack.params.houses.ties, known = new Map<Id, Estimate>();
+/** The years that are left of it, the one begun included: the same for a year, so that a price does not change from one day to the next. */
+function yearsLeft(w: World, { until }: HouseTie): number {
+  const whole = Math.max(0, yearsBetween(w.day, until));
+  return whole + (addMonths(w.day, 12 * whole) < until ? 1 : 0);
+}
+
+/** What peace costs: a part of what everybody would say all of them are worth, by how many of the years of a feud there would still be, the one begun included (all of them, for one that is not there yet), and never next to nothing. */
+function costOfPeace(w: World, familyId: Id, tie?: HouseTie): Cents {
+  const { peacePart, peaceLeast, feudYears } = w.pack.params.houses.ties, left = tie === undefined ? 1 : Math.min(1, yearsLeft(w, tie) / feudYears), known = new Map<Id, Estimate>();
   const valueOf = (id: Id): Estimate => known.get(id) ?? known.set(id, estimate(w, WORLD, companyOf(w, id), 'valuation')).get(id)!;
   const worth = membersOf(w, familyId).reduce((sum, id) => sum + middle(publicNetWorth(w, id, valueOf).value), 0);
-  return Math.max(peaceLeast, Math.round(peacePart * worth));
+  return Math.max(peaceLeast, Math.round(peacePart * left * worth));
 }
 
 /**
@@ -345,7 +354,7 @@ export function tieTerms(w: World, playerId: Id, familyId: Id): TieTerms {
   const thinks = speakerId === null ? 0 : seenOpinion(w, speakerId)?.value ?? 0;
   if (tie !== null) {
     const block = speakerId === null ? 'nobodyAnswers' : addMonths(tie.since, restMonths) > w.day ? 'feudFresh' : thinks <= -ownMind ? 'houseBitter' : null;
-    return { alliance: 'houseTied', peace: tie.kind === 'feud' ? { cost: costOfPeace(w, familyId), block } : null };
+    return { alliance: 'houseTied', peace: tie.kind === 'feud' ? { cost: costOfPeace(w, familyId, tie), block } : null };
   }
   const isNear = isJoined(w, mine, familyId) || housePartnersOf(w, mine).some(({ withId, since }) => withId === familyId && forLong(w, since));
   if (!isNear) return { alliance: 'nothingInCommon', peace: null };

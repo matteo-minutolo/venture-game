@@ -14,7 +14,7 @@ import { stepAside } from './houseWork';
 import { isInHand, isMinor, kinOf, spouseOf, stepsFrom } from './kin';
 import { HOUSE_DRAW } from './kinIds';
 import { leaveScene } from './memory';
-import { prestigeStars } from './prestige';
+import { nameSoFar, prestigeStars } from './prestige';
 import { richestPersons } from './rankings';
 import { mayLeave } from './relatives';
 import { hash01 } from './rng';
@@ -93,10 +93,10 @@ export function countsMost(w: World, c: Company, ids: readonly Id[]): boolean {
 
 /**
  * Who could lead a great family today, the first to come first: who counts for more than anybody in an established company, by themself or through holdings, and has a name of so many stars, or is among so many of the richest
- * (`HouseParams.rise`). One of a family, whoever has more. `rank`: 0..1, from the richest down.
+ * (`HouseParams.rise`). One of a family, whoever has more.
  */
-function worthy(w: World, rich: readonly Id[]): { headId: Id; why: 'rich' | 'name'; rank: number }[] {
-  const { richest, stars } = w.pack.params.houses.rise;
+function worthy(w: World, rich: readonly Id[]): { headId: Id; why: 'rich' | 'name' }[] {
+  const { stars } = w.pack.params.houses.rise;
   const deciding = new Set<Id>();
   for (const c of companiesById(w)) {
     if (!isEstablished(c)) continue;
@@ -107,7 +107,7 @@ function worthy(w: World, rich: readonly Id[]): { headId: Id; why: 'rich' | 'nam
     .filter(({ isNamed, place }) => isNamed || place < Infinity)
     .sort((a, b) => a.place - b.place || Number(b.isNamed) - Number(a.isNamed) || a.headId - b.headId)
     .filter(({ headId }) => { const { familyId } = w.persons[headId]!; const isFirst = !families.has(familyId); families.add(familyId); return isFirst; })
-    .map(({ headId, place }) => ({ headId, why: place < Infinity ? 'rich' : 'name', rank: Math.min(1, place / richest) }));
+    .map(({ headId, place }) => ({ headId, why: place < Infinity ? 'rich' : 'name' }));
 }
 
 /** The richest of the world, from the first down: it is asked of everybody, so once, and only if it is needed. */
@@ -126,14 +126,15 @@ function roomFor(w: World): number {
 function raise(w: World, rich: () => readonly Id[], sinceOf: (headId: Id) => Day, isNews: boolean): void {
   const room = roomFor(w);
   if (room <= 0) return;
-  const { business, famous } = w.pack.params.houses.prestige.start;
   // On the first day no two of one surname: the next in line takes the place. Later one is told from the other by its head (`houseName`).
   const names = new Set<string>(), isFresh = ({ headId }: { headId: Id }) => { const name = w.families[w.persons[headId]!.familyId]?.name ?? '', isNew = !names.has(name); names.add(name); return isNews || isNew; };
-  for (const { headId, why, rank } of worthy(w, rich()).filter(isFresh).slice(0, room)) {
+  for (const { headId, why } of worthy(w, rich()).filter(isFresh).slice(0, room)) {
     const { familyId } = w.persons[headId]!;
-    // As much of a name as comes with what they have, or with their own.
-    w.houses[familyId] = { headId, since: sinceOf(headId), prestige: Math.max(business + (famous - business) * (1 - rank), business + (famous - business) * fameOf(w, headId)) };
+    const since = sinceOf(headId), house = { headId, since, prestige: 0 };
+    w.houses[familyId] = house;
     livePast(w, headId);
+    // By what they have done until then.
+    house.prestige = nameSoFar(w, familyId, since);
     if (isNews) tellHouse(w, 'houseRose', familyId, { why });
   }
 }

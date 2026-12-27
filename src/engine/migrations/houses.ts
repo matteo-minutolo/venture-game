@@ -13,11 +13,11 @@ export const HOUSES_FOR_OLD_GAMES = {
   members: 8,
   rememberedYears: 60,
   ways: { among: 0.08, ours: 0.33, wills: 0.5, early: 0.25, pacts: 0.6, quarrelY: 0.05 },
-  ties: { lean: 0.25, ownMind: 40, allianceYears: 15, feudYears: 15, partnersYears: 10, partnersPart: 0.05, partnersY: 0.1, most: 2, mostOurs: 4, peacePart: 0.01, peaceLeast: 10000000, restMonths: 12 },
+  ties: { lean: 0.25, ownMind: 40, allianceYears: 15, feudYears: 15, partnersYears: 10, partnersPart: 0.05, partnersY: 0.1, most: 2, mostOurs: 4, peacePart: 0.01, peaceLeast: 10000000, thaw: 0.5, restMonths: 12 },
   market: { weight: 0.005, years: 3, lost: 0.25, chance: 0.3, wear: 5 },
   prestige: {
     start: { unknown: 0, comfortable: 0.05, business: 0.15, famous: 0.5 },
-    ledY: 0.004, mostLed: 4, founder: 0.05, bankrupt: 0.08, quarrel: 0.03, fadeY: 0.045, fadeStars: 3, childPart: 0.5, childStars: 3,
+    ledY: 0.014, mostLed: 4, heldPart: 0.5, half: 0.7, founder: 0.05, bankrupt: 0.08, quarrel: 0.03, fadeY: 0.045, fadeStars: 3, childPart: 0.5, childStars: 3,
   },
   news: { aYear: 6, first: 10 },
 };

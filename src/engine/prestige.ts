@@ -1,13 +1,14 @@
 /** What the name of a great family is worth: public, slow to rise and to fall. It opens doors and does no work: it gives who is born of it, or comes after its head, some fame to begin with, and moves no ability, price or vote. */
-import { blocOf } from './blocs';
+import { blocOf, companiesDecidedBy } from './blocs';
 import { controllerOf } from './board';
 import { yearsBetween } from './calendar';
 import { isFounder } from './captable';
-import { fameOf, fameStars, hasLedWell, initialFame } from './fame';
+import { fameOf, fameStars, hasDoneWell, hasLedWell, initialFame } from './fame';
 import { tellHouse } from './greatHouses';
+import { isHolding } from './holdings';
 import { countsInGrown, houseOf, isEstablished, membersOf, playedHouse } from './houses';
 import { rolesOf } from './roles';
-import type { Company, Id, World } from './types';
+import type { Company, Day, Id, World } from './types';
 import { companyOf } from './util';
 
 const OF_AGE = 18;
@@ -32,20 +33,55 @@ export function bumpPrestige(w: World, familyId: Id, delta: number): void {
 
 // ---- What makes it, and what it is lost by
 
-/** The companies that have grown and that somebody of the family has led well for the year. */
-const ledWell = (w: World, members: readonly Id[]): number => members.flatMap((id) => rolesOf(w, id).filter(({ kind }) => kind === 'ceo').map(({ companyId }) => companyOf(w, companyId)))
-  .filter((c) => isEstablished(c) && hasLedWell(w, c)).length;
+/**
+ * How many companies that have grown, and have had a good year, are to the credit of those people: one each if one of them has led it for the year, a part of one if together they have more than half of its votes,
+ * through holdings too, and somebody else leads it (`HouseParams.prestige.heldPart`). Never twice, and up to so many. To be asked once a year.
+ */
+export function creditOf(w: World, members: readonly Id[]): number {
+  const { mostLed, heldPart } = w.pack.params.houses.prestige;
+  const led = members.flatMap((id) => rolesOf(w, id).filter(({ kind }) => kind === 'ceo').map(({ companyId }) => companyId));
+  let credit = 0;
+  for (const id of new Set([...led, ...members.flatMap((one) => companiesDecidedBy(w, one))])) {
+    const c = companyOf(w, id);
+    if (isHolding(c) || !isEstablished(c) || !hasDoneWell(c)) continue;
+    if (members.includes(c.ceoId) && hasLedWell(w, c)) credit += 1;
+    else if (heldBy(w, c, members)) credit += heldPart;
+  }
+  return Math.min(mostLed, credit);
+}
+function heldBy(w: World, c: Company, members: readonly Id[]): boolean {
+  const by = blocOf(w, c);
+  return 2 * members.reduce((sum, id) => sum + (by[id] ?? 0), 0) > c.sharesOutstanding;
+}
+
+/** What a year with so many of them adds to a name: less and less, up to how far so many take one. */
+function yearsGain(w: World, prestige: number, credit: number): number {
+  const { ledY, half } = w.pack.params.houses.prestige;
+  return credit === 0 ? 0 : ledY * credit * Math.max(0, 1 - (prestige * (credit + half)) / credit);
+}
 
 /**
- * Each 1 January, before anybody's fame moves: what the companies they lead well bring; what goes of a name that nobody holds up, neither who decides for the family, known by themself, nor a company that has grown;
+ * What the name of a family of the world is worth on the day it comes to be a great one: what who leads it is known for, as the name gives it to others (`childPart`); what they have founded of what is theirs and has
+ * grown; and the years since they could have made it one, each as it would be from now on (`yearsGain`), with the companies of today.
+ */
+export function nameSoFar(w: World, familyId: Id, since: Day): number {
+  const { childPart, founder, mostLed } = w.pack.params.houses.prestige, { headId } = w.houses[familyId]!, members = membersOf(w, familyId), credit = creditOf(w, members);
+  const founded = companiesDecidedBy(w, headId).map((id) => companyOf(w, id)).filter((c) => !isHolding(c) && isEstablished(c) && isFounder(w, c, headId)).length;
+  let prestige = childPart * fameOf(w, headId) + founder * Math.min(mostLed, founded);
+  for (let year = yearsBetween(since, w.day); year > 0; year--) prestige += yearsGain(w, prestige, credit);
+  return Math.min(1, prestige);
+}
+
+/**
+ * Each 1 January, before anybody's fame moves: what the companies they lead, or have more than half of, bring (`creditOf`); what goes of a name that nobody holds up, neither who decides for the family, known by themself, nor a company that has grown;
  * and who has come of age in the year is known for the name they have.
  */
 export function stepPrestigeYear(w: World): void {
-  const { ledY, mostLed, fadeY, fadeStars } = w.pack.params.houses.prestige;
+  const { fadeY, fadeStars } = w.pack.params.houses.prestige;
   for (const key in w.houses) {
     const familyId = Number(key), { headId, prestige } = w.houses[familyId]!, members = membersOf(w, familyId);
     const isHeld = fameStars(fameOf(w, headId)) >= fadeStars || countsInGrown(w, members);
-    bumpPrestige(w, familyId, ledY * Math.min(mostLed, ledWell(w, members)) - (isHeld ? 0 : fadeY * prestige));
+    bumpPrestige(w, familyId, yearsGain(w, prestige, creditOf(w, members)) - (isHeld ? 0 : fadeY * prestige));
     for (const id of w.families[familyId]!.memberIds) {
       const person = w.persons[id]!;
       if (person.deathDay === null && id !== w.playerId && yearsBetween(person.birthDay, w.day) === OF_AGE) person.repIndustry = Math.max(person.repIndustry, byName(w, familyId));

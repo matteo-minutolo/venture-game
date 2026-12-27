@@ -328,7 +328,9 @@ export const WORLDS: Record<string, () => World> = {
     const { w, player, owned } = manyOwned(3);
     const id = heldBy(w, player, 'Bruni Holding', owned.map((c) => c.id), 44_000_00);
     transfer(w, id, WORLD, 20_000_00, 'costs');
+    // Nor does life bring anything: only that stops time here.
     noOffers(w);
+    w.pack.params.lifeEvents.perYear = 0;
     applyCommand(w, { c: 'setAutoPause', on: true });
     return w;
   },

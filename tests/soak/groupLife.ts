@@ -282,6 +282,9 @@ export function playGroup(rule: GroupRule, { seed, start = 'medium', years = 10,
     merging = merging.filter(({ fromId, intoId }) => {
       if (w.companies[intoId] === undefined) return false;
       if (w.companies[fromId] !== undefined) return true;
+      // The others may have said no to that one, and yes later to another: what counts is where it went.
+      const ended = w.news.filter(({ kind, companyId }) => kind === 'holdingEnded' && companyId === fromId).at(-1);
+      if (ended?.data.intoId !== intoId) return false;
       taken += (stood[fromId] ?? 0) + (stood[intoId] ?? 0) - othersPart(w, me, w.companies[intoId]);
       seen.did['mergers carried out'] = (seen.did['mergers carried out'] ?? 0) + 1;
       return false;

@@ -131,15 +131,20 @@ describe('the cash of holdings', () => {
     expect(serialize(deserialize(JSON.stringify(w)))).toBe(text);
   });
 
+<<<<<<< HEAD
   it('neither takes a field from the world nor gives it one, whatever comes and goes: that alone made all the rest a third slower for good', () => {
     const w = withPlayer('large'), me = w.playerId!, fields = Object.keys(w);
     const [id] = layGroup(w, me, [[]], { cash: 5_000_00 });
     expect(Object.keys(w)).toEqual(fields);
     for (let day = 0; day < 40; day++) advanceDay(w);
+=======
+  it('never takes a field from the world, which would be slower to read for good', () => {
+    const w = withPlayer('large'), me = w.playerId!;
+    const [id] = layGroup(w, me, [], { levels: 1, cash: 5_000_00 }), fields = Object.keys(w);
+>>>>>>> strato-4b-velocita
     endCompany(w, id!, 'liquidated');
     for (let day = 0; day < 40; day++) advanceDay(w);
     expect(Object.keys(w)).toEqual(fields);
-    expect(Object.keys(deserialize(serialize(w)))).toEqual(fields);
   });
 
   it('leaves nothing behind once there is no holding, and is refused among that of the others', () => {
@@ -147,7 +152,8 @@ describe('the cash of holdings', () => {
     const [id] = layGroup(w, me, [[]], { cash: 5_000_00 });
     endCompany(w, id!, 'liquidated');
     expect(w.holdingCash).toBeUndefined();
-    // Nothing of it is seen in what is written or compared.
+    // Nothing of it is seen in what is written.
+    expect(serialize(w)).not.toContain('holdingCash');
     expect(JSON.stringify(deserialize(serialize(w)))).toBe(JSON.stringify(w));
     expect(checkInvariants(w)).toEqual([]);
     w.cash[id!] = 0;

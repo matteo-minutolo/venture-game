@@ -13,7 +13,7 @@ import { PickPerson } from './Heirs';
 import { moneyText, nameOf } from './words';
 
 const t = estatePage.retire, a = estatePage.arrivals;
-const OF_AGE = 18, NAME_MOST = 24;
+const NAME_MOST = 24;
 
 function Arrivals({ arrivals: { most, ages } }: { arrivals: NonNullable<EstateView['arrivals']> }) {
   const [names, setNames] = useState<{ firstName: string; sex: 'm' | 'f' }[]>([{ firstName: '', sex: 'f' }]);
@@ -39,9 +39,8 @@ function Arrivals({ arrivals: { most, ages } }: { arrivals: NonNullable<EstateVi
 }
 
 export function Retire({ view }: { view: EstateView }) {
-  const { retirement: { block, keeps }, tax } = view, grown = view.relatives.filter(({ age }) => age >= OF_AGE);
-  const first = view.heirs.find(({ isMinor }) => !isMinor)?.person.id ?? grown[0]?.person.id ?? null;
-  const [chosen, setChosen] = useState<Id | null>(null), heirId = chosen ?? first, heir = grown.find(({ person }) => person.id === heirId)?.person;
+  const { retirement: { block, keeps, tax, heirs } } = view, grown = heirs.flatMap((id) => view.relatives.find(({ person }) => person.id === id) ?? []);
+  const [chosen, setChosen] = useState<Id | null>(null), heirId = chosen ?? heirs[0] ?? null, heir = grown.find(({ person }) => person.id === heirId)?.person;
   const tellDone = useStore((s) => s.tellDone), words = { name: heir === undefined ? '' : nameOf(heir), tax: moneyText(tax), sum: moneyText(keeps) };
   const lines = [fill(view.will === null ? t.dividesLaw : t.divides, words), fill(t.keeps, words), t.loses];
   return (

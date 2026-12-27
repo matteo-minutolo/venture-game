@@ -10,6 +10,12 @@ export const estatePage = {
   working: 'Sto rifacendo i conti…',
   nobody: 'Non c’è nessun parente a cui lasciare qualcosa.',
 
+  /** What is still due of the tax on what others have left. */
+  due: {
+    one: 'Tassa di successione per {name}: resta l’ultima rata, {left}, il {date}.', many: 'Tassa di successione per {name}: restano {left}, in {n} rate. La prossima è il {date}.', somebody: 'un parente', pay: 'Paga tutto adesso',
+    title: 'Vuoi pagare tutto adesso?', text: 'Paghi {left} e non ci pensi più. Non ci sono interessi: puoi anche aspettare.', done: 'La tassa di successione è pagata tutta.',
+  },
+
   will: {
     /** What would happen today: with what is written, or while it is being written. */
     today: 'Se succedesse oggi', sum: 'Lasci {total}. La tassa è di {tax}{years}.', years: ', in {n} anni', noTax: 'Lasci {total}, senza tasse.',
@@ -37,6 +43,7 @@ export const estatePage = {
       nobody: 'In {companies} nessuno avrebbe più di metà dei voti.',
       holding: 'Quello che c’è dentro {company} non si divide: chi ne ha più di metà decide per tutto.',
       fix: 'Lascia più di metà a {name}',
+      empty: 'A {name} non lasci niente: così non potresti continuare con {lui|lei}.',
       minor: '{name} non ha 18 anni: fino ad allora possiede, ma in consiglio siede qualcun altro.',
       slighted: 'Così {names} se la prenderebbe molto male.', slightedMany: 'Così {names} se la prenderebbero molto male.',
     },

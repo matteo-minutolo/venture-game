@@ -12,7 +12,7 @@ import { draftOf, equally, isSame, MORE_THAN_HALF, partsByRule, WHOLE, willOf, w
 import type { Parts, RowKey, WillDraft } from './willDraft';
 import { WillTable } from './WillTable';
 import type { Column } from './WillTable';
-import { moneyText, nameOf } from './words';
+import { moneyText, nameOf, say } from './words';
 
 const t = estatePage.will;
 /** As many as fit side by side; a seventh is asked for. */
@@ -47,6 +47,7 @@ function Alerts({ view, main, onFix }: { view: EstateView; main: Column | undefi
       {had.filter(({ isHolding }) => isHolding).map(({ company, inside }) => (
         <li key={company.id} className="strong">{fill(a.blocked, { company: company.name, n: fmtNumber(inside) })}{main !== undefined && <> <button type="button" className="plain" onClick={() => onFix(company.id)}>{fill(a.fix, { name: main.person.firstName })}</button></>}</li>
       ))}
+      {main !== undefined && view.heirs.length > 0 && !view.heirs.some(({ person }) => person.id === main.person.id) && <li className="strong">{say(a.empty, main.person.sex, { name: main.person.firstName })}</li>}
       {works.length > 0 && <li>{fill(a.nobody, { companies: fmtNames(works.slice(0, 3)) })}</li>}
       {hurt.length > 0 && <li>{fill(hurt.length === 1 ? a.slighted : a.slightedMany, { names: fmtNames(hurt) })}</li>}
       {!isShort && minors.slice(0, 1).map(({ person }) => <li key={person.id} className="quiet">{fill(a.minor, { name: person.firstName })}</li>)}

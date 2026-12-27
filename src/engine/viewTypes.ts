@@ -1792,12 +1792,14 @@ export interface EstateView {
   relatives: { person: LifePerson; relation: Relation; age: number }[];
   /** That of today; null for none. */
   will: (Omit<Will, 'day'> & { writtenIso: string }) | null;
-  /** Why the will as asked could not be written; null if it could. */
-  block: EstateBlock | null;
-  retirement: { block: EstateBlock | null; fromAge: number; keeps: Cents };
+  /** Why the will as asked could not be written, and then the rest is of that of today; null if it could. */
+  block: ErrorCode | null;
+  /** `tax` and `heirs`: what it would come to today, and who may go on, the first offered first; nothing while a will is being written. */
+  retirement: { block: ErrorCode | null; fromAge: number; keeps: Cents; tax: Cents; heirs: Id[] };
   /** `countYears`: for how long they count again in the tax; `answerYears`: for how long who has had them answers for the debts of the player. */
   gifts: { left: number; countYears: number; answerYears: number; made: { to: LifePerson | null; iso: string; company: CompanyRef | null; value: Cents; tax: Cents }[] };
-  due: { left: Cents; parts: number; nextIso: string } | null;
+  /** What the player has still to pay of the tax on what others have left them (`payTaxDue` [fromId]). */
+  due: { fromId: Id; from: LifePerson | null; left: Cents; parts: number; nextIso: string }[];
   pacts: PactView[];
   /** For how long one is made. */
   pactYears: number;

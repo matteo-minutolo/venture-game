@@ -376,3 +376,5 @@
   .will-heir { width: 132px; }
   .will-table th.will-ruler { width: 230px; }
 }
+
+.estate-due { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 12px; padding: 8px 8px 8px 14px; background: var(--panel); border-left: 2px solid var(--brass); }

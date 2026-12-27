@@ -231,10 +231,10 @@ describe('who closes what is open', () => {
     expect(w.persons[daughter]!.upbringing!.mentorId).toBeNull();
     expect(w.player!.parted).toEqual({});
     expect(last(w, 'relativeDied')).toMatchObject({ personId: former, data: { relation: 'former', age: 44 } });
-    expect(said(w, 'relativeDied')).toBe('È morto Ugo Prati, a 44 anni. Per te era: ex marito.');
+    expect(said(w, 'relativeDied')).toBe('È morto tuo ex marito, Ugo Prati. Aveva 44 anni.');
     die(w, spouse);
     expect([w.persons[me]!.wed, w.player!.wantsChild, w.persons[me]!.kin!.former]).toEqual([undefined, undefined, [former]]);
-    expect(said(w, 'relativeDied')).toBe('È morto Bruno Costa, a 41 anni. Per te era: marito.');
+    expect(said(w, 'relativeDied')).toBe('È morto tuo marito, Bruno Costa. Aveva 41 anni.');
     tidyMemory(w);
     expect(checkInvariants(w)).toEqual([]);
     for (const id of [spouse, former]) expect(personView(w, me, id)!.alive).toBe(false);

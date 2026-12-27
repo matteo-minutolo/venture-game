@@ -6,7 +6,7 @@ import type { CandidateView, CompanyRow, CompanyView, ExecView, FoundedView } fr
 import { fmtNumber, fmtPay } from '../../i18n/format';
 import { fill, it } from '../../i18n/it';
 import { areaInText, mandate } from '../../i18n/mandate';
-import { willMind } from '../../i18n/relations';
+import { willMind, willNotForgive } from '../../i18n/relations';
 import { useRelationsCount } from '../reach';
 import { useSimQuery } from '../useSimQuery';
 import { PostNow } from './Candidates';
@@ -46,13 +46,13 @@ function hiring(company: CompanyRow, area: ExecArea, { person, payM }: Candidate
   };
 }
 
-function dismissal(company: CompanyRow, area: ExecArea, { person }: ExecView, isAlone: boolean, willBeMinded: boolean): Proposal {
+function dismissal(company: CompanyRow, area: ExecArea, { person, noCause }: ExecView, isAlone: boolean, willBeMinded: boolean): Proposal {
   const words = { name: person.name, area: areaInText[area] };
   return {
     title: fill(t.dismissConfirm, words),
     text: fill(t.dismissText, words),
     facts: [],
-    note: [willBeMinded && fill(willMind, words), isAlone && t.dismissAlone].filter(Boolean).join(' ') || undefined,
+    note: [willBeMinded && fill(noCause === true ? willNotForgive : willMind, words), isAlone && t.dismissAlone].filter(Boolean).join(' ') || undefined,
     command: { c: 'dismissExec', companyId: company.id, area },
     quiet: true,
     refusals: mandate.block,

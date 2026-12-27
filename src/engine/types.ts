@@ -901,12 +901,12 @@ export type NewsKind =
 
 /**
  * Somebody the player was courting is no more so; has asked them to marry; a wedding; an end to a marriage; that the other thinks of leaving; a child born or adopted;
- * one come of age; what a relative feels, or feels no more; a relative who has died; one who has finished studying.
+ * one come of age; what a relative feels, or feels no more; a relative who has died; one who has finished studying; a trait that has formed in a child of the player's.
  */
 export type FamilyNews =
-  | 'courtshipEnded' | 'proposalReceived' | 'married' | 'parted' | 'marriageCold' | 'childCame' | 'cameOfAge' | 'healthChanged' | 'relativeDied' | 'studiesOver';
+  | 'courtshipEnded' | 'proposalReceived' | 'married' | 'parted' | 'marriageCold' | 'childCame' | 'cameOfAge' | 'healthChanged' | 'relativeDied' | 'studiesOver' | 'traitFormed';
 export const FAMILY_NEWS: readonly FamilyNews[] = [
-  'courtshipEnded', 'proposalReceived', 'married', 'parted', 'marriageCold', 'childCame', 'cameOfAge', 'healthChanged', 'relativeDied', 'studiesOver',
+  'courtshipEnded', 'proposalReceived', 'married', 'parted', 'marriageCold', 'childCame', 'cameOfAge', 'healthChanged', 'relativeDied', 'studiesOver', 'traitFormed',
 ];
 
 /**
@@ -916,6 +916,21 @@ export const FAMILY_NEWS: readonly FamilyNews[] = [
  */
 export type HoldingNews = 'holdingFounded' | 'holdingEnded' | 'groupChanged' | 'holdingBlocked' | 'buyoutNamed' | 'holdingDividend';
 export const HOLDING_NEWS: readonly HoldingNews[] = ['holdingFounded', 'holdingEnded', 'groupChanged', 'holdingBlocked', 'buyoutNamed', 'holdingDividend'];
+
+/**
+ * A life card about somebody, once it is over: the day; `LifeCardDef.id`; the option taken; whether it ended well; whether the player chose it, or nobody did in time; how much it counted between
+ * the two (lifeEvents.ts); and the company it was about, which may be no more.
+ */
+export type CardMoment = [day: Day, defId: string, option: number, isGood: 0 | 1, isMine: 0 | 1, counts: number, companyId: Id | null];
+/** What may come to a child of the player's without a card, and is remembered all the same (moments.ts). */
+export type MilestoneKind = 'school' | 'studies' | 'teacher' | 'studiesOver' | 'firstJob' | 'ownHome' | 'wedding' | 'firstChild';
+export const MILESTONES: readonly MilestoneKind[] = ['school', 'studies', 'teacher', 'studiesOver', 'firstJob', 'ownHome', 'wedding', 'firstChild'];
+/**
+ * One of those days. The detail: of a school `first` or `next` and which; of studies, chosen or finished, how far and in what; of a teacher what they teach; of a job the area, or `ceo`; else nothing.
+ * `isGood` is 0 for studies against their wish. Last who else it was, or the company of the job: they may be no more.
+ */
+export type DayMoment = [day: Day, kind: MilestoneKind, detail: string, isGood: 0 | 1, isMine: 0 | 1, counts: number, otherId: Id | null];
+export type Moment = CardMoment | DayMoment;
 
 /** An entry of the event log (kept by news.ts). */
 export interface News {
@@ -1150,6 +1165,8 @@ export interface PlayerState {
   lifeSince?: Day;
   /** The last day each card came: by `LifeCardDef.id`, and by that, a colon and the id of whom it was about, as long as they live. */
   lifeLast: Record<string, Day>;
+  /** By person, living or remembered, what the player and they have lived together, the oldest first: of all there has been, what counted most. Absent until the first. */
+  moments?: Record<Id, Moment[]>;
   /** By person, the day they last asked something of them (`approach`), as long as it keeps them from asking again. */
   favours: Record<Id, Day>;
   /** Money they have lent, which is not theirs until it comes back: it counts in nothing they are worth. */

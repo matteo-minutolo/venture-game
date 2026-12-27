@@ -7,6 +7,7 @@ import type { GainWhy } from '../../engine/traits';
 import type { CourseEnd, NewsView } from '../../engine/viewTypes';
 import { fmtMoney, fmtNumber, fmtShares } from '../../i18n/format';
 import { familyNewsText } from '../../i18n/family';
+import { useMySex } from '../reach';
 import { founding } from '../../i18n/founding';
 import { holdingTold } from '../../i18n/group';
 import { it, withAd } from '../../i18n/it';
@@ -250,7 +251,7 @@ function headOf({ personId, personName, kind, data }: NewsView, parts: readonly 
 /** What is about the life of the player, whole in the words of its card or of a relation; null for the rest, and for what has no words left. */
 function LifeLine({ news }: { news: NewsView }) {
   const { about, data, kind, companyName } = news;
-  const said = wordsOf(news);
+  const said = wordsOf(news, useMySex());
   if (said === null) return null;
   // What came of a choice says little without what it was about; the others name it by themselves.
   const title = kind === 'lifeSettled' || kind === 'loanEnded' ? lifeCardText(String(data.def), { person: about ?? null, company: companyName })?.title : undefined;
@@ -265,7 +266,7 @@ function LifeLine({ news }: { news: NewsView }) {
     </span>
   );
 }
-const wordsOf = (news: NewsView): string | null => lifeNewsText(news) ?? tieText(news) ?? approachText(news) ?? familyNewsText(news);
+const wordsOf = (news: NewsView, mySex: 'm' | 'f' | null = null): string | null => lifeNewsText(news) ?? tieText(news) ?? approachText(news) ?? familyNewsText(news, mySex);
 /** Only of what is about the life of the player and their family there are words of that kind. */
 const hasWords = (news: NewsView) => news.about !== undefined && wordsOf(news) !== null;
 

@@ -458,7 +458,7 @@ describe('views', () => {
       traitGained: ['trait', 'why'],
       // Of the life of the player: nobody else is told that it is there.
       lifeSettled: [], lifeClosed: [], loanEnded: [], tieChanged: [], approached: [],
-      courtshipEnded: [], proposalReceived: [], married: [], parted: [], marriageCold: [], childCame: [], cameOfAge: [], healthChanged: [], relativeDied: [], studiesOver: [],
+      courtshipEnded: [], proposalReceived: [], married: [], parted: [], marriageCold: [], childCame: [], cameOfAge: [], healthChanged: [], relativeDied: [], studiesOver: [], traitFormed: ['trait', 'why', 'def', 'otherId', 'other'],
       holdingFounded: ['name'], holdingEnded: ['name', 'how'], groupChanged: ['name', 'what'], holdingBlocked: ['name'], buyoutNamed: [], holdingDividend: [],
     };
     const KEYS = [
@@ -623,7 +623,7 @@ describe('the views of the player', () => {
     Object.assign(w.player!, { lossCarry: 7, taxPaidTotal: 8, negativeMonths: 1 });
     expect(characterView(w, player)).toEqual({
       id: player, name: 'Anna Bruni', age: 35, sex: 'f', cash: 5_000_000_00, netWorth: headerView(w, player).netWorth,
-      lifestyle: 2, salaryM: 0, livingM: 10_000_00, lossCarry: 7, taxPaidTotal: 8, negativeMonths: 1, choose: null, contacts: [],
+      lifestyle: 2, salaryM: 0, livingM: 10_000_00, livingAtM: [2_000_00, 4_000_00, 10_000_00], lossCarry: 7, taxPaidTotal: 8, negativeMonths: 1, choose: null, contacts: [],
     });
     expect(characterView(w, WORLD)).toBeNull();
   });

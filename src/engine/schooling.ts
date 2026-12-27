@@ -3,7 +3,7 @@
  * begin, never how far they may go: that is what they were born with and what they have studied, as for anybody. Nothing is taught where abilities do not grow, and there nothing is asked.
  */
 import { ownStudies, startCareer } from './abilities';
-import { note, seenOpinion } from './bonds';
+import { note, seenFeeling } from './bonds';
 import { addMonths, yearsBetween, ymd } from './calendar';
 import { setExtra } from './columns';
 import { tellFamily } from './household';
@@ -12,6 +12,7 @@ import { GIFT_DRAW } from './kinIds';
 import { abilityView } from './knowledge';
 import { balance, transfer } from './ledger';
 import { natureOf } from './looks';
+import { keepDay, keepSchool, keepTeacher } from './moments';
 import { hash01 } from './rng';
 import { ABILITIES, SCHOOL_LEVELS, SCHOOLS, WORLD } from './types';
 import type { Ability, Cents, CommandResult, Day, ErrorCode, Id, Person, Schooling, SchoolingCommand, SchoolLevel, Upbringing, World } from './types';
@@ -110,7 +111,7 @@ function bestOf(w: World, personId: Id): { ability: Ability; at: number } {
 }
 
 /** Why nobody may be chosen to teach them now; null if somebody may. */
-function mentorBlock(w: World, child: Person): 'underAge' | 'tooLate' | null {
+export function mentorBlock(w: World, child: Person): 'underAge' | 'tooLate' | null {
   const age = yearsBetween(child.birthDay, w.day);
   return age < w.pack.params.upbringing.mentor.fromAge ? 'underAge' : age >= OF_AGE - LEAST_YEARS_TAUGHT ? 'tooLate' : null;
 }
@@ -121,7 +122,7 @@ export function mentorOffers(w: World, childId: Id): MentorOffer[] {
   if (one === null || !isTaught(w) || mentorBlock(w, one.child) !== null) return [];
   const { opinion, stars } = w.pack.params.upbringing.mentor;
   return Object.keys(w.player!.met).map(Number)
-    .filter((id) => id !== childId && id !== w.playerId && w.persons[id]?.deathDay === null && !isMinor(w, id) && (seenOpinion(w, id)?.value ?? 0) >= opinion)
+    .filter((id) => id !== childId && id !== w.playerId && w.persons[id]?.deathDay === null && !isMinor(w, id) && seenFeeling(w, id) >= opinion)
     .map((mentorId) => ({ mentorId, ...bestOf(w, mentorId) }))
     .filter(({ at }) => at >= stars)
     .sort((a, b) => b.at - a.at || a.mentorId - b.mentorId)
@@ -147,7 +148,11 @@ function chooseSchool(w: World, { personId, school, costY }: Extract<SchoolingCo
   if (offer === undefined) return refuse(school === upbringing.school ? 'alreadySo' : 'notAllowed');
   if (costY !== offer.costY) return refuse('termsChanged');
   // The first begins with their birthday, and is then the one they are in.
+  const { asks } = upbringing;
+  // The question that comes before the first of all may be answered some days after it has begun.
+  const isFirst = upbringing.since > w.day || (asks !== undefined && ageSoon(child, asks) === firstAge(w));
   goOn(child, upbringing, school === upbringing.school || upbringing.since > w.day ? { school } : { school, since: w.day });
+  if (isFirst || school !== upbringing.school) keepSchool(w, personId, school, isFirst, true);
   return OK;
 }
 
@@ -167,6 +172,7 @@ function chooseStudies(w: World, playerId: Id, { personId, level, field, cost }:
   if (cost > 0) transfer(w, playerId, WORLD, cost, 'living');
   begin(w, one.child, { level, field });
   note(w, personId, playerId, offer.isWished === true ? 'wishHelped' : 'wishDenied');
+  keepDay(w, personId, 'studies', { detail: `${level} ${field}`, mine: true, against: offer.isWished !== true });
   return OK;
 }
 
@@ -182,6 +188,7 @@ function chooseMentor(w: World, { personId, mentorId }: Extract<SchoolingCommand
   if (mentorId === upbringing.mentorId) return refuse('alreadySo');
   if (mentorId !== null && !mentorOffers(w, personId).some((offer) => offer.mentorId === mentorId)) return refuse('notAllowed');
   setExtra(child, 'upbringing', { ...upbringing, mentorId });
+  if (mentorId !== null) keepTeacher(w, personId, mentorId, bestOf(w, mentorId).ability);
   return OK;
 }
 
@@ -219,14 +226,23 @@ function finish(w: World, child: Person): void {
   if (before !== undefined && child.abilities !== undefined) {
     child.abilities = child.abilities.map((x, i, all) => (i < ABILITIES.length ? Math.min(all[i + ABILITIES.length]!, Math.max(x, before[i]!)) : x));
   }
-  if (yearsOf(w, studies!.level) > 0) tellFamily(w, 'studiesOver', child.id, {});
+  if (yearsOf(w, studies!.level) === 0) return;
+  tellFamily(w, 'studiesOver', child.id, {});
+  keepDay(w, child.id, 'studiesOver', { detail: `${studies!.level} ${studies!.field}` });
 }
 
 function stepChild(w: World, child: Person): void {
   const upbringing = child.upbringing!;
   if (upbringing.studies === undefined && upbringing.asks !== undefined && w.day >= upbringing.asks + w.pack.params.upbringing.answerDays) {
-    if (asksStudies(w, child.id)) begin(w, child, choosesAlone(w, child));
-    else goOn(child, upbringing, {});
+    if (asksStudies(w, child.id)) {
+      const alone = choosesAlone(w, child);
+      begin(w, child, alone);
+      keepDay(w, child.id, 'studies', { detail: `${alone.level} ${alone.field}` });
+    } else {
+      // The question that comes before the first school; at the others nobody has chosen another.
+      if (ageSoon(child, upbringing.asks) === firstAge(w)) keepSchool(w, child.id, upbringing.school, true, false);
+      goOn(child, upbringing, {});
+    }
   }
   const { studies, years, school, asks } = child.upbringing!;
   if (studies !== undefined) {

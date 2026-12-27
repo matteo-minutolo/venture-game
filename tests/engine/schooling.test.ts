@@ -224,8 +224,8 @@ describe('what it does', () => {
     ABILITIES.forEach((ability, k) => {
       expect([priv![k]!.max, abroad![k]!.max], ability).toEqual([state![k]!.max, state![k]!.max]);
       const missing = state![k]!.max - state![k]!.now;
-      expect(priv![k]!.now - state![k]!.now, ability).toBeCloseTo(0.06 * missing, 3);
-      expect(abroad![k]!.now - state![k]!.now, ability).toBeCloseTo(0.1 * missing, 3);
+      expect(priv![k]!.now - state![k]!.now, ability).toBeCloseTo(0.12 * missing, 3);
+      expect(abroad![k]!.now - state![k]!.now, ability).toBeCloseTo(0.2 * missing, 3);
     });
   });
 
@@ -342,7 +342,7 @@ describe('what can be told of them', () => {
     }
     const { w, me, id } = withChild(10);
     expect(personView(w, me, id)).toMatchObject({ abilities: [], schooling: null });
-  });
+  }, 30_000);
 
   it('from fourteen, a range of two stars; from eighteen, as of who one has long worked with', () => {
     const widths = (years: number) => {

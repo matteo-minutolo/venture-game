@@ -24,6 +24,8 @@ const COMPANY_NEWS = 10;
  */
 /** Which families an entry is about, with their names. */
 const OF_HOUSES = ['houseId', 'house', 'withId', 'with'];
+/** And over which market two of them have fought. */
+const OF_MARKETS = ['sectorId', 'takerId', 'taker', 'loserId', 'loser', 'first'];
 const NEWS_KEYS: Record<NewsKind, { open: string[]; money: string[] }> = {
   founded: { open: ['name'], money: [] },
   roundOpened: { open: ['name', 'roundId', 'label'], money: ['targetAmount'] },
@@ -134,7 +136,8 @@ const NEWS_KEYS: Record<NewsKind, { open: string[]; money: string[] }> = {
   houseHead: { open: [...OF_HOUSES, 'how'], money: [] },
   houseDivided: { open: [...OF_HOUSES, 'n'], money: [] },
   allianceMade: { open: [...OF_HOUSES, 'why'], money: [] },
-  feudBegun: { open: [...OF_HOUSES, 'why', 'again'], money: [] },
+  feudBegun: { open: [...OF_HOUSES, 'why', 'again', ...OF_MARKETS], money: [] },
+  allianceWorn: { open: [...OF_HOUSES, ...OF_MARKETS, 'over'], money: [] },
   houseTieOver: { open: [...OF_HOUSES, 'tie', 'how'], money: [] },
   prestigeChanged: { open: [...OF_HOUSES, 'stars', 'way'], money: [] },
   playerYear: { open: ['year', 'net', 'tax', 'bought', 'sold', 'forced'], money: [] },

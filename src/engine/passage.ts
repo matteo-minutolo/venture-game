@@ -29,7 +29,7 @@ interface Records {
   Company: T.Company; Holding: T.Holding; Books: T.Books; OwnDeal: T.OwnDeal; Buyout: T.Buyout; Exec: T.Exec; Board: T.Board; Seat: T.Seat; InvestorRight: T.InvestorRight; Challenge: T.Challenge; LastingEffect: T.LastingEffect;
   MonthPoint: T.MonthPoint; Tombstone: T.Tombstone; Motion: T.Motion; MotionResult: T.MotionResult; Lean: T.Lean; Round: T.Round; Fund: T.Fund; InvestorProfile: T.InvestorProfile;
   Listing: T.Listing; BuyOffer: T.BuyOffer; Bid: T.Bid; JobOffer: T.JobOffer; Application: T.Application; Delegation: T.Delegation; Setback: T.Setback; FoundedCompany: T.FoundedCompany;
-  LifeCard: T.LifeCard; LifeLoan: T.LifeLoan; LifeBusy: T.LifeBusy; Courtship: T.Courtship; Will: T.Will; Gift: T.Gift; TaxDue: T.TaxDue; Pact: T.Pact; Passing: T.Passing; EstatePart: T.EstatePart; House: T.House; HouseTie: T.HouseTie;
+  LifeCard: T.LifeCard; LifeLoan: T.LifeLoan; LifeBusy: T.LifeBusy; Courtship: T.Courtship; Will: T.Will; Gift: T.Gift; TaxDue: T.TaxDue; Pact: T.Pact; Passing: T.Passing; EstatePart: T.EstatePart; House: T.House; HouseTie: T.HouseTie; HouseMarket: T.HouseMarket;
   News: T.News; StoryEvent: T.StoryEvent; Rng: T.Rng; Macro: T.Macro; SectorMarket: T.SectorMarket; Settings: T.Settings; Attention: T.Attention; Identities: T.Identities;
 }
 
@@ -277,7 +277,8 @@ export const PASSAGE = {
     since: line('stays', 'from the first of those played'), prestige: line('passes', 'the name is of the family: what it gives the heir as fame is never added to what passes from the dead', 'prestige.fameOfName'),
     fadingSince: line('stays', 'never of the family of who is played'),
   },
-  HouseTie: { ...each(['a', 'b', 'kind', 'since', 'until', 'why'], 'passes', 'an alliance or a feud outlives who made it, until its end', undefined), personIds: line('remembered', 'who it began with', undefined) },
+  HouseMarket: each(['sectorId', 'companyId', 'lostId', 'isFirst'], 'passes', 'with the tie it is of', undefined),
+  HouseTie: { ...each(['a', 'b', 'kind', 'since', 'until', 'why', 'market', 'worn'], 'passes', 'an alliance or a feud outlives who made it, until its end', undefined), personIds: line('remembered', 'who it began with', undefined) },
   Passing: each(['deadId', 'day', 'parts', 'playable'], 'ends', 'with the choice', 'succession.passOn'),
   EstatePart: each(['personId', 'cash', 'shares', 'value', 'tax', 'debt'], 'ends', 'with the choice: it only tells the page', 'succession.passOn'),
   News: { ...each(['id', 'day', 'kind', 'companyId', 'personId', 'data'], 'remembered', 'what has been'), concernsPlayer: line('remembered', 'of the dynasty: who was played then') },

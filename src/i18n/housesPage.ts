@@ -42,7 +42,9 @@ export const housesPage = {
   reasons: {
     wedding: 'dopo un matrimonio', partners: 'dopo anni da soci', asked: 'dopo un accordo', card: 'dopo un gesto', takeover: 'per un’azienda passata di mano contro il voto di una delle due', dismissal: 'per chi è stato mandato via da un’azienda',
     separation: 'dopo una separazione', slight: 'per come è stata divisa un’eredità', insult: 'per un’offesa',
-  } satisfies Record<HouseReason | 'insult', string>,
+  } satisfies Record<Exclude<HouseReason, 'market'> | 'insult', string>,
+  /** Of an alliance that has lost some of its years. */
+  worn: 'Si è incrinata {why}: altre sfide così e finisce.',
   see: 'Vedi chi sono', tree: 'Vedi il loro albero', treeShort: 'Albero', treeMine: 'Vedi il tuo albero', back: 'Torna alle grandi famiglie', treeOf: 'L’albero dei {name}',
 
   alone: {

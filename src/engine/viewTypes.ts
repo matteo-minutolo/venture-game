@@ -2041,7 +2041,7 @@ export interface StoryView {
 export type HouseSort = 'prestige' | 'worth' | 'companies' | 'name';
 
 /** What there is between a great family and another; `isMine`: the other is that of who asks. */
-export interface HouseTieView { familyId: Id; name: string; kind: HouseTie['kind']; why: HouseReason; sinceIso: string; untilIso: string; isMine: boolean }
+export interface HouseTieView { familyId: Id; name: string; kind: HouseTie['kind']; why: HouseReason; sinceIso: string; untilIso: string; isMine: boolean; /** Over which market, or which has worn it; a company that nobody remembers has no name. */ market?: { sectorId: string; taker: string | null; loser: string | null; isFirst: boolean } }
 
 /** A great family as the list shows it: all of it is public, and what it is worth is what anybody could tell. */
 export interface HouseRow {

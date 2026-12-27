@@ -692,10 +692,12 @@ function housesDamage(w: World, problems: string[]): void {
     if (!Number.isSafeInteger(headId) || !isPastDay(since, w.day) || !isPart(prestige) || (fadingSince !== undefined && !isPastDay(fadingSince, w.day))) problems.push(`houses.${key}: not a great family`);
   }
   w.houseTies.forEach((tie: unknown, i) => {
-    const { a, b, kind, since, until, why, personIds }: Partial<Record<keyof HouseTie, unknown>> = isRecord(tie) ? tie : {};
+    const { a, b, kind, since, until, why, personIds, market, worn }: Partial<Record<keyof HouseTie, unknown>> = isRecord(tie) ? tie : {};
     const reasons: readonly unknown[] = kind === 'alliance' ? ALLIANCE_REASONS : kind === 'feud' ? FEUD_REASONS : [];
     const isWhole = Number.isSafeInteger(a) && Number.isSafeInteger(b) && isPastDay(since, w.day) && Number.isSafeInteger(until) && (until as number) <= w.day + MOST_TIE_YEARS * 366
-      && reasons.includes(why) && Array.isArray(personIds) && personIds.every((id) => Number.isSafeInteger(id));
+      && reasons.includes(why) && Array.isArray(personIds) && personIds.every((id) => Number.isSafeInteger(id))
+      && (market === undefined ? why !== 'market' : isRecord(market) && typeof market.sectorId === 'string' && Number.isSafeInteger(market.companyId) && Number.isSafeInteger(market.lostId) && typeof market.isFirst === 'boolean')
+      && (worn === undefined || (kind === 'alliance' && Number.isSafeInteger(worn) && (worn as number) > 0 && (worn as number) < MOST_TIE_YEARS));
     if (!isWhole) problems.push(`houseTies.${i}: not a tie between two of them`);
   });
   if (!Number.isSafeInteger(w.nextHouseKinId) || w.nextHouseKinId < GREAT_FROM || w.nextHouseKinId > GREAT_TO) problems.push('nextHouseKinId: not an id of the great families');

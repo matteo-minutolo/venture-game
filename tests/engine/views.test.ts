@@ -415,7 +415,7 @@ describe('views', () => {
     const both = ['houseId', 'house', 'withId', 'with'];
     const HOUSE_KEYS: Record<HouseNews, string[]> = {
       houseRose: [...both, 'why'], houseFell: [...both, 'why'], houseWedding: [...both, 'otherId', 'other'], houseHead: [...both, 'how'], houseDivided: [...both, 'n'],
-      allianceMade: [...both, 'why'], feudBegun: [...both, 'why'], houseTieOver: [...both, 'tie', 'how'], prestigeChanged: [],
+      allianceMade: [...both, 'why'], feudBegun: [...both, 'why', 'sectorId'], houseTieOver: [...both, 'tie', 'how'], prestigeChanged: [], allianceWorn: [...both, 'sectorId'],
     };
     const PUBLIC_KEYS: Record<NewsKind, string[]> = {
       founded: ['name'],

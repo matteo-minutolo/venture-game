@@ -39,6 +39,9 @@ export function stepGreatHousesYear(w: World): void {
 
 // ---- What is told
 
+/** Of a market for which two of them have fought: the companies, by name; `first`: it was the first place. */
+export interface MarketTold { sectorId: string; takerId: Id; taker: string; loserId: Id; loser: string; first?: 1 }
+
 /** What each entry says besides which families it is about, and whom (`personId`). */
 export interface HouseTold {
   /** What made it one: its wealth, or its name. */
@@ -52,7 +55,9 @@ export interface HouseTold {
   houseDivided: { n: number };
   allianceMade: { why: HouseReason };
   /** `again`: there was one already, and something new has happened. */
-  feudBegun: { why: HouseReason; again?: 1 };
+  feudBegun: { why: HouseReason; again?: 1 } & Partial<MarketTold>;
+  /** A market has taken some years from it; `over`: the last. */
+  allianceWorn: MarketTold & { over?: 1 };
   houseTieOver: { tie: HouseTie['kind']; how: 'time' | 'peace' | 'gone' };
   prestigeChanged: { stars: number; way: 'up' | 'down' };
 }

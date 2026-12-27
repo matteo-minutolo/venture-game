@@ -971,10 +971,10 @@ export type Moment = CardMoment | DayMoment;
 
 /**
  * Of the great families, written by greatHouses.ts (`tellHouse`), which says what each has; `data.houseId` and `data.house` are the family and its name, `data.withId` and `data.with` the other: one has become
- * great, or is no more; two are joined by a wedding; one has another head; what one had is divided; an alliance, a feud, and the end of either; and, of that of the player alone, a star more or less of prestige.
+ * great, or is no more; two are joined by a wedding; one has another head; what one had is divided; an alliance, a feud, an alliance that a market has worn, and the end of either; and, of that of the player alone, a star more or less of prestige.
  */
-export type HouseNews = 'houseRose' | 'houseFell' | 'houseWedding' | 'houseHead' | 'houseDivided' | 'allianceMade' | 'feudBegun' | 'houseTieOver' | 'prestigeChanged';
-export const HOUSE_NEWS: readonly HouseNews[] = ['houseRose', 'houseFell', 'houseWedding', 'houseHead', 'houseDivided', 'allianceMade', 'feudBegun', 'houseTieOver', 'prestigeChanged'];
+export type HouseNews = 'houseRose' | 'houseFell' | 'houseWedding' | 'houseHead' | 'houseDivided' | 'allianceMade' | 'feudBegun' | 'houseTieOver' | 'prestigeChanged' | 'allianceWorn';
+export const HOUSE_NEWS: readonly HouseNews[] = ['houseRose', 'houseFell', 'houseWedding', 'houseHead', 'houseDivided', 'allianceMade', 'feudBegun', 'houseTieOver', 'prestigeChanged', 'allianceWorn'];
 
 /** An entry of the event log (kept by news.ts). */
 export interface News {
@@ -1380,15 +1380,21 @@ export interface HouseTie {
   why: HouseReason;
   /** Who it began with: they may be no more, and nobody is remembered for this. */
   personIds: Id[];
+  /** Of a feud over a market, which; of an alliance, the last that has worn it. */
+  market?: HouseMarket;
+  /** Of an alliance: how many of its years such fights have taken from it, for good. */
+  worn?: number;
 }
+/** A market for which two of them have fought: `companyId`, of the one, has taken from `lostId`, of the other, the first place (`isFirst`), or much of what it sold. Either may be no more. */
+export interface HouseMarket { sectorId: string; companyId: Id; lostId: Id; isFirst: boolean }
 
 /**
  * A wedding between the two; years as partners without a quarrel; something the player asked for; a life card. And: a company taken against the votes of the other; the head of one sent away by the other; a
- * separation; an heir who felt left out for one of the other.
+ * separation; an heir who felt left out for one of the other; a market that one has taken from the other.
  */
-export type HouseReason = 'wedding' | 'partners' | 'asked' | 'card' | 'takeover' | 'dismissal' | 'separation' | 'slight';
+export type HouseReason = 'wedding' | 'partners' | 'asked' | 'card' | 'takeover' | 'dismissal' | 'separation' | 'slight' | 'market';
 export const ALLIANCE_REASONS: readonly HouseReason[] = ['wedding', 'partners', 'asked', 'card'];
-export const FEUD_REASONS: readonly HouseReason[] = ['takeover', 'dismissal', 'separation', 'slight', 'card'];
+export const FEUD_REASONS: readonly HouseReason[] = ['takeover', 'dismissal', 'separation', 'slight', 'card', 'market'];
 
 export interface World {
   version: number;

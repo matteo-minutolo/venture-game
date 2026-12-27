@@ -101,6 +101,20 @@ describe('the great families', () => {
     PAGES[88] = HOUSE_AT_FEUD;
   });
 
+  test('a feud over a market says which, and between which companies; an alliance that one has worn says so too', async () => {
+    const market = { sectorId: 'moda', taker: 'Tessuti Alba', loser: 'Alfa', isFirst: true };
+    PAGES[88] = { ...HOUSE_AT_FEUD, tie: { ...HOUSE_AT_FEUD.tie!, why: 'market', market } };
+    await open();
+    await click(row(/Morandi/));
+    expect(page()).toContain('per il mercato «Moda e lusso»: Tessuti Alba ha tolto il primo posto a Alfa.');
+    cleanup();
+    PAGES[88] = { ...HOUSE_AT_FEUD, may: { alliance: 'houseTied', peace: null }, tie: { ...HOUSE_AT_FEUD.tie!, kind: 'alliance', why: 'wedding', market: { ...market, isFirst: false, loser: null } } };
+    await open();
+    await click(row(/Morandi/));
+    expect(page()).toContain('Si è incrinata per il mercato «Moda e lusso»: altre sfide così e finisce.');
+    PAGES[88] = HOUSE_AT_FEUD;
+  });
+
   test('a family led by somebody under age says who answers for it, or that nobody can', async () => {
     const { head } = HOUSE_AT_FEUD, speaker = head.person;
     for (const [who, says] of [[{ ...speaker, firstName: 'Zoe' }, /Per ora risponde Zoe Morandi, al posto suo\./], [null, /nessun adulto può rispondere/]] as const) {

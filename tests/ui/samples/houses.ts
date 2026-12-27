@@ -53,6 +53,8 @@ export const HOUSE_AT_FEUD: HouseView = {
 
 /** An entry of each kind, and of each way it may be told. */
 const FAMILIES = { houseId: 77, house: 'Serpieri' }, TWO = { ...FAMILIES, withId: 88, with: 'Morandi' };
+/** A market for which the two of them have fought. */
+const A_MARKET = { sectorId: 'moda', takerId: 21, taker: 'Tessuti Alba', loserId: 20, loser: 'Alfa' };
 export const HOUSE_TOLD: { kind: HouseNews; about: LifePerson | null; data: Record<string, string | number> }[] = [
   { kind: 'houseRose', about: null, data: { why: 'rich', ...FAMILIES } }, { kind: 'houseRose', about: null, data: { why: 'name', ...FAMILIES } },
   { kind: 'houseFell', about: null, data: { why: 'faded', ...FAMILIES } }, { kind: 'houseFell', about: null, data: { why: 'died', ...FAMILIES } },
@@ -60,6 +62,8 @@ export const HOUSE_TOLD: { kind: HouseNews; about: LifePerson | null; data: Reco
   { kind: 'houseDivided', about: null, data: { n: 1, ...FAMILIES } }, { kind: 'houseDivided', about: null, data: { n: 3, ...FAMILIES } },
   ...(['wedding', 'partners', 'asked', 'card'] as const).map((why) => ({ kind: 'allianceMade' as const, about: LEO, data: { why, ...TWO } })),
   ...(['takeover', 'dismissal', 'separation', 'slight', 'card'] as const).map((why) => ({ kind: 'feudBegun' as const, about: null, data: { why, ...TWO } })),
+  ...([{ first: 1 }, {}] as Record<string, number>[]).map((how) => ({ kind: 'feudBegun' as const, about: null, data: { why: 'market', ...TWO, ...A_MARKET, ...how } })),
+  ...([{ over: 1 }, { first: 1 }] as Record<string, number>[]).map((how) => ({ kind: 'allianceWorn' as const, about: null, data: { ...TWO, ...A_MARKET, ...how } })),
   ...(['time', 'peace', 'gone'] as const).flatMap((how) => (['alliance', 'feud'] as const).map((tie) => ({ kind: 'houseTieOver' as const, about: null, data: { tie, how, ...TWO } }))),
   { kind: 'prestigeChanged', about: null, data: { stars: 3, way: 'up', ...FAMILIES } }, { kind: 'prestigeChanged', about: null, data: { stars: 1.5, way: 'down', ...FAMILIES } },
 ];

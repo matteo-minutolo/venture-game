@@ -30,8 +30,10 @@ function companiesLed(w: World, members: readonly Id[]): Id[] {
   }).sort((a, b) => a - b);
 }
 
-const tieViews = (w: World, familyId: Id): HouseTieView[] => tiesWith(w, familyId).map(({ withId, tie: { kind, since, until, why } }) => (
-  { familyId: withId, name: nameOf(w, withId), kind, why, sinceIso: isoFromDay(since), untilIso: isoFromDay(until), isMine: withId === playedHouse(w) }));
+const knownName = (w: World, companyId: Id): string | null => (w.companies[companyId] ?? w.tombstones[companyId])?.name ?? null;
+
+const tieViews = (w: World, familyId: Id): HouseTieView[] => tiesWith(w, familyId).map(({ withId, tie: { kind, since, until, why, market } }) => (
+  { ...(market !== undefined && { market: { sectorId: market.sectorId, taker: knownName(w, market.companyId), loser: knownName(w, market.lostId), isFirst: market.isFirst } }), familyId: withId, name: nameOf(w, withId), kind, why, sinceIso: isoFromDay(since), untilIso: isoFromDay(until), isMine: withId === playedHouse(w) }));
 
 /** What everybody can tell of each company is worked out once, however many have shares of it. */
 type ValueOf = (companyId: Id) => Estimate;

@@ -45,6 +45,17 @@ export interface HouseParams {
     peaceLeast: Cents;
     restMonths: number;
   };
+  /** When two of them fight for a market. */
+  market: {
+    /** What part of it a company has to have to be of weight there. */
+    weight: number;
+    /** Much of what a company sold is gone if so much of its part (`lost`, 0..1) is within so many years. */
+    years: number;
+    lost: number;
+    /** How likely it is to set the two against each other, with heads who are neither warm nor cold; and how many years it takes from an alliance instead. */
+    chance: number;
+    wear: number;
+  };
   /** All of it 0..1, as fame is: a quarter is a star. */
   prestige: {
     /** That of the family of the player on the first day, by what they come from. */
@@ -80,6 +91,7 @@ export const housesSchema = z.strictObject({
   ties: z.strictObject({
     lean: part, ownMind: z.int().min(0).max(100), allianceYears: years, feudYears: years, partnersYears: years, partnersPart: part, partnersY: part, most: z.int().min(1).max(20), peacePart: part, peaceLeast: z.int().min(0), restMonths: z.int().min(0).max(120),
   }),
+  market: z.strictObject({ weight: part, years: z.int().min(1).max(8), lost: part, chance: part, wear: years }),
   prestige: z.strictObject({
     start: z.strictObject({ unknown: part, comfortable: part, business: part, famous: part }),
     ledY: part, mostLed: z.int().min(1).max(20), founder: part, bankrupt: part, quarrel: part, fadeY: part, fadeStars: stars, childPart: part, childStars: stars,

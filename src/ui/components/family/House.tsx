@@ -3,6 +3,7 @@ import type { Id } from '../../../engine/types';
 import type { HouseRow, HouseTieView, HouseView } from '../../../engine/viewTypes';
 import { relationWord } from '../../../i18n/family';
 import { fmtExactMoney, fmtNames, fmtNumber, fmtPctWithArticle, fmtStars } from '../../../i18n/format';
+import { marketText } from '../../../i18n/houseNews';
 import { housesPage as t } from '../../../i18n/housesPage';
 import { fill, it } from '../../../i18n/it';
 import { useStore } from '../../store';
@@ -20,7 +21,7 @@ const MOST_PEOPLE = 8, MOST_COMPANIES = 6;
 const NEAREST: readonly string[] = ['self', 'spouse', 'child', 'grandchild', 'childInLaw', 'sibling', 'nephew', 'parent'];
 const placeOf = (relation: string): number => { const at = NEAREST.indexOf(relation); return at === -1 ? NEAREST.length : at; };
 
-const reasonOf = ({ kind, why }: HouseTieView): string => t.reasons[why === 'card' && kind === 'feud' ? 'insult' : why];
+const reasonOf = ({ kind, why, market }: HouseTieView): string => (why === 'market' ? marketText(market!) : t.reasons[why === 'card' && kind === 'feud' ? 'insult' : why]);
 
 /** Why they count: what they lead, what they have, what their name is worth. */
 function whyText({ companies, worth: { low, high }, prestige, isMine }: HouseRow): string {
@@ -42,6 +43,7 @@ function Between({ house: { familyId, name, tie, may } }: { house: HouseView }) 
       {tie === null ? <p><strong>{t.none}</strong> <span className="quiet">{alliance === null ? t.ally.can : alliance === 'nothingInCommon' ? t.how : it.errors[alliance]}</span></p> : (
         <>
           <p><strong>{fill(t.are[tie.kind], { date: longDate(tie.sinceIso), why: reasonOf(tie) })}</strong></p>
+          {tie.kind === 'alliance' && tie.market !== undefined && <p>{fill(t.worn, { why: marketText(tie.market) })}</p>}
           <p>{t.does[tie.kind]}</p>
           <p className="quiet">{fill(t.until[tie.kind], { date: longDate(tie.untilIso) })}</p>
         </>

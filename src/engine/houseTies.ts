@@ -3,14 +3,17 @@
  * (`houseLean`), read by bonds.ts inside what everybody asks already. No action is there because of a tie: it tips what would have been decided anyway, and never against a clear interest.
  *
  * Whatever sets two of them against each other, or joins them, says so here by one line where it happens: a wedding and its end (household.ts), a company taken (mna.ts), somebody sent away (team.ts), an estate
- * (estate.ts). Between two of the world years as partners do it too, by `hash01` alone.
+ * (estate.ts), a market (houseMarkets.ts, asked here once a year). Between two of the world years as partners do it too, by `hash01` alone.
  */
 import { blocOf, companiesDecidedBy, decidedBy, voiceOf, waysOf } from './blocs';
 import { seenOpinion } from './bonds';
 import { controllerOf } from './board';
 import { addMonths, ymd } from './calendar';
 import { tellHouse } from './greatHouses';
+import type { MarketTold } from './greatHouses';
 import { isHolding } from './holdings';
+import { fightsLost } from './houseMarkets';
+import type { Fight } from './houseMarkets';
 import { houseOf, isHouse, membersOf, playedHouse } from './houses';
 import { isMinor, kinOf } from './kin';
 import { HOUSE_DRAW } from './kinIds';
@@ -18,9 +21,10 @@ import { estimate, middle, publicNetWorth } from './knowledge';
 import { balance, transfer } from './ledger';
 import { bumpPrestige } from './prestige';
 import { hash01 } from './rng';
+import { characterPull } from './traits';
 import { seatOf } from './roles';
 import { WORLD } from './types';
-import type { Cents, CommandResult, Company, Day, ErrorCode, Estimate, HouseCommand, HouseReason, HouseTie, Id, Motion, World } from './types';
+import type { Cents, CommandResult, Company, Day, ErrorCode, Estimate, HouseCommand, HouseMarket, HouseReason, HouseTie, Id, Motion, World } from './types';
 import { companyOf } from './util';
 
 const refuse = (error: ErrorCode): CommandResult => ({ ok: false, error });
@@ -58,12 +62,14 @@ const hasEnough = (w: World, familyId: Id, kind: HouseTie['kind']): boolean => t
  * From today the two are allies, or at feud: in place of what there was between them, if it was something else. If they were allies already, for as long again; if they were at feud, it is a new offence, and all
  * begins again with that. Nothing between who is no great family. Of who has as many feuds as there may be the oldest is over; of who has as many alliances, there is no other, and only what was there is over.
  */
-export function makeTie(w: World, one: Id, other: Id, kind: HouseTie['kind'], why: HouseReason, personIds: readonly Id[] = []): boolean {
+export function makeTie(w: World, one: Id, other: Id, kind: HouseTie['kind'], why: HouseReason, personIds: readonly Id[] = [], market?: HouseMarket): boolean {
   if (one === other || !isHouse(w, one) || !isHouse(w, other)) return false;
   const { allianceYears, feudYears } = w.pack.params.houses.ties, until = addMonths(w.day, 12 * (kind === 'alliance' ? allianceYears : feudYears));
   const before = tieBetween(w, one, other);
   if (before?.kind === kind && kind === 'alliance') {
     before.until = Math.max(before.until, until);
+    delete before.worn;
+    delete before.market;
     return true;
   }
   if (before?.kind !== kind && kind === 'alliance' && (hasEnough(w, one, kind) || hasEnough(w, other, kind))) {
@@ -79,10 +85,14 @@ export function makeTie(w: World, one: Id, other: Id, kind: HouseTie['kind'], wh
     }
   }
   const [a, b] = one < other ? [one, other] : [other, one];
-  w.houseTies = [...w.houseTies.filter((tie) => tie !== before), { a, b, kind, since: w.day, until, why, personIds: [...personIds] }].sort((x, y) => x.a - y.a || x.b - y.b);
-  tellHouse(w, kind === 'alliance' ? 'allianceMade' : 'feudBegun', a, { why, ...(before?.kind === 'feud' && { again: 1 as const }) }, { withId: b });
+  w.houseTies = [...w.houseTies.filter((tie) => tie !== before), { a, b, kind, since: w.day, until, why, personIds: [...personIds], ...(market !== undefined && { market }) }].sort((x, y) => x.a - y.a || x.b - y.b);
+  tellHouse(w, kind === 'alliance' ? 'allianceMade' : 'feudBegun', a, { why, ...(before?.kind === 'feud' && { again: 1 as const }), ...(market !== undefined && marketTold(w, market)) }, { withId: b });
   return true;
 }
+
+/** What is told of a market two of them have fought for: with the names of the companies, for they may be forgotten. */
+const marketTold = (w: World, { sectorId, companyId, lostId, isFirst }: HouseMarket): MarketTold =>
+  ({ sectorId, takerId: companyId, taker: companyOf(w, companyId).name, loserId: lostId, loser: companyOf(w, lostId).name, ...(isFirst && { first: 1 as const }) });
 
 /** There is nothing between the two any more. */
 export function endTie(w: World, tie: HouseTie, how: 'time' | 'peace' | 'gone'): void {
@@ -188,6 +198,32 @@ export function tieByCard(w: World, personId: Id, kind: HouseTie['kind'] | null)
   else if (tie?.kind === 'feud') endTie(w, tie, 'peace');
 }
 
+// ---- Markets
+
+/** Which of the draws of a year of two families says whether one bears the other a grudge for a market. */
+const FIGHTS = 31;
+
+/**
+ * A family has lost a market to another in the year (`fightsLost`). Not each time does it matter: more to heads who are hard to get on with, half as much for each trait that makes the two easy, and the same whenever
+ * it is asked. Between allies it takes some years from the alliance, for good, and with none left it is over; between others it is a feud, or feeds the one there is.
+ */
+function fightOver(w: World, familyId: Id, { withId, ...market }: Fight): void {
+  const { chance, wear } = w.pack.params.houses.market, [loser, taker] = [w.houses[familyId]!.headId, w.houses[withId]!.headId];
+  const warmth = characterPull(w, loser, 'warmth') + characterPull(w, taker, 'warmth');
+  if (hash01(w.seed, familyId, withId, HOUSE_DRAW, ymd(w.day).y, FIGHTS) >= chance * 2 ** (-warmth / 2)) return;
+  const tie = tieBetween(w, familyId, withId);
+  if (tie?.kind !== 'alliance') {
+    makeTie(w, familyId, withId, 'feud', 'market', [loser, taker], market);
+    return;
+  }
+  tie.worn = (tie.worn ?? 0) + wear;
+  tie.market = market;
+  tie.until = addMonths(tie.until, -12 * wear);
+  const isOver = tie.until <= w.day || tie.worn >= w.pack.params.houses.ties.allianceYears;
+  tellHouse(w, 'allianceWorn', tie.a, { ...marketTold(w, market), ...(isOver && { over: 1 as const }) }, { withId: tie.b });
+  if (isOver) w.houseTies = w.houseTies.filter((one) => one !== tie);
+}
+
 // ---- Partners
 
 /** Since when somebody has had a part of the company, by themself or through what they decide for: the longest of their ways. */
@@ -232,18 +268,20 @@ const ALLIES = 30;
 
 /**
  * Each first of the month: an alliance goes on for as long as two of the two families are married, and for its years after that; what has come to its end is over; and of the families of the world whose month it is
- * (as in `stepHousesMonth`) one that has been for many years a partner of another, with nothing between them, now and then becomes its ally.
+ * (as in `stepHousesMonth`) and that of who is played what markets they have lost to another; and of those of the world one that has been for many years a partner of another, with nothing between them, now and then becomes its ally.
  */
 export function stepTiesMonth(w: World): void {
   const { allianceYears, partnersY } = w.pack.params.houses.ties;
   for (const tie of w.houseTies) {
-    if (tie.kind === 'alliance' && isJoined(w, tie.a, tie.b)) tie.until = Math.max(tie.until, addMonths(w.day, 12 * allianceYears));
+    if (tie.kind === 'alliance' && isJoined(w, tie.a, tie.b)) tie.until = Math.max(tie.until, addMonths(w.day, 12 * (allianceYears - (tie.worn ?? 0))));
     if (tie.until <= w.day) endTie(w, tie, 'time');
   }
   if (w.pack.params.houses.reach !== 'world') return;
   const { y, m } = ymd(w.day), mine = playedHouse(w);
   for (const familyId of Object.keys(w.houses).map(Number)) {
-    if (familyId % 12 !== m - 1 || familyId === mine) continue;
+    if (familyId % 12 !== m - 1) continue;
+    for (const fight of fightsLost(w, familyId)) fightOver(w, familyId, fight);
+    if (familyId === mine) continue;
     for (const { withId, since } of housePartnersOf(w, familyId)) {
       // Each pair once a year; that of who is played is for them to ask.
       if (withId < familyId || withId === mine || !forLong(w, since) || tieBetween(w, familyId, withId) !== null || hash01(w.seed, familyId, withId, HOUSE_DRAW, y, ALLIES) >= partnersY) continue;

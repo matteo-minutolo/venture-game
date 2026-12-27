@@ -109,7 +109,7 @@ describe('the hooks', () => {
     vi.mocked(children.childrenCostM).mockReturnValue(200_00);
     vi.mocked(schooling.schoolingCostM).mockReturnValue(30_00);
     // The specialists that the spouse sees.
-    expect(livingCosts(w)).toEqual({ own: 4_000_00, spouse: 1_000_00, children: 200_00, schools: 30_00, care: 3_000_00 });
+    expect(livingCosts(w)).toEqual({ own: 4_000_00, spouse: 1_000_00, children: 200_00, schools: 30_00, care: 3_000_00, house: 0 });
     expect(livingCostM(w)).toBe(8_230_00);
     expect(characterView(w, me)!.livingM).toBe(8_230_00);
     expect(familyView(w, me)!.costs.total).toBe(8_230_00);

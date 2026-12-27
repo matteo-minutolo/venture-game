@@ -127,7 +127,7 @@ function isQuarrel(w: World, { notes }: Bond, by: Minds): boolean {
  * the usual weight it has, 1 if not said. Whoever thinks very badly of the player becomes a rival, if it is for something serious or for more than one thing.
  */
 export function note(w: World, from: Id, to: Id, kind: NoteKind, companyId?: Id, event?: { weight: number; cardId: string }, part = 1): void {
-  const { weights, again, ties } = w.pack.params.bonds;
+  const { weights, again } = w.pack.params.bonds;
   if ((event?.weight ?? weights[kind]) === 0 || from === to || !isThere(w, from) || !isThere(w, to) || !countIn(w)) return;
   if (from === w.playerId) meet(w, to);
   if (to === w.playerId) meet(w, from);
@@ -141,9 +141,21 @@ export function note(w: World, from: Id, to: Id, kind: NoteKind, companyId?: Id,
   if (weight === 0 || (event === undefined && Math.sign(weight) !== Math.sign(weights[kind]))) return;
   bond.notes.push([kind, w.day, weight, companyId ?? null, ...(event === undefined ? [] : [event.cardId])] as Note);
   tidyNotes(w, bond);
-  // Whatever they hold against the player, a parent, who they are married to and a child are what they are.
+  if (to === w.playerId && weight < 0) fallOut(w, from, bond);
+}
+
+/** Whoever holds enough against the player to be a rival is one from today. Whatever they hold, a parent, who they are married to and a child are what they are. */
+function fallOut(w: World, from: Id, bond: Bond): void {
   const isTheirOwn = isParent(w, from) || isMarried(w, from) || isMinor(w, from);
-  if (to === w.playerId && weight < 0 && bond.tie !== 'rival' && !isTheirOwn && isQuarrel(w, bond, plain) && opinionOf(w, from, to) <= ties.rivalAt) setTie(w, from, 'rival', 'affront');
+  if (bond.tie !== 'rival' && !isTheirOwn && isQuarrel(w, bond, plainMinds(w, bond.to)) && opinionOf(w, from, bond.to) <= w.pack.params.bonds.ties.rivalAt) setTie(w, from, 'rival', 'affront');
+}
+
+/** Who feels left out today of what somebody has left, for the player has had the most: written before the player was who is played (`settleEstate`, estate.ts), they may be a rival only now. Ascending. */
+export function slightedToday(w: World): Id[] {
+  return whoKnows(w, w.playerId!).filter(({ bond }) => bond.notes.some(([kind, day]) => kind === 'slighted' && day === w.day)).map(({ from, bond }) => {
+    fallOut(w, from, bond);
+    return from;
+  });
 }
 
 // ---- What comes of them

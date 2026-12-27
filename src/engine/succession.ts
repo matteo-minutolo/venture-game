@@ -5,7 +5,7 @@
  */
 import { giftsOf, ownStudies, startCareer } from './abilities';
 import { passRightsOf, syncBoard } from './board';
-import { handOnContacts, loosenTies, opinionsOfPlayer } from './bonds';
+import { handOnContacts, loosenTies, opinionsOfPlayer, slightedToday } from './bonds';
 import { companiesOf } from './captable';
 import { bindingPosts, meet, meetThoseOf, mostImportant } from './careers';
 import { setExtra } from './columns';
@@ -209,6 +209,7 @@ function tellPassage(w: World, beforeId: Id, why: Exclude<Head['why'], 'founded'
   const seats = (part?.shares ?? []).filter(([id]) => w.companies[id]?.board?.seats.some(({ holderId, sinceDay }) => holderId === heirId && sinceDay === w.day));
   if (seats.length > 0) tellEstate(w, 'seatsPassed', { personId: beforeId, companyId: seats.length === 1 ? seats[0]![0] : null }, { n: seats.length });
   if (contacts > 0) tellEstate(w, 'contactsPassed', { personId: beforeId }, { n: contacts });
+  for (const personId of slightedToday(w)) tellEstate(w, 'slighted', { personId }, {});
 }
 
 /**

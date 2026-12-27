@@ -4,19 +4,19 @@
  * the heir they have named, by the same roads and at the same price.
  */
 import { giftsOf, ownStudies, startCareer } from './abilities';
-import { passRightsOf, syncBoard } from './board';
+import { forgetSeatNews, syncBoard } from './board';
 import { handOnContacts, loosenTies, opinionsOfPlayer, slightedToday } from './bonds';
 import { companiesOf } from './captable';
 import { bindingPosts, meet, meetThoseOf, mostImportant } from './careers';
 import { setExtra } from './columns';
 import { endDynasty } from './dynastyStory';
-import { divide, settleEstate } from './estate';
-import { worthForTax } from './estateTax';
+import { divide, settleEstate, toldOf } from './estate';
+import { duesOf, worthForTax } from './estateTax';
 import { fameOf } from './fame';
 import { promiseAgain, promisesOf, takeUpFounded } from './founded';
 import { closeMotionsOf, pendingMotions } from './governance';
 import { copyOf } from './groupPreview';
-import { sayAgain, saidByDead } from './heirVotes';
+import { passSeats, sayAgain, saidByDead, speakAfterPassage } from './heirVotes';
 import { everyCompany, isHolding } from './holdings';
 import { livingCosts } from './household';
 import { discardOffers, giveBackAll } from './jobs';
@@ -28,6 +28,7 @@ import { letGoOfDead } from './memory';
 import { age } from './people';
 import { refundOffer } from './pending';
 import { noteWithin } from './player';
+import { playerEscrow } from './playerBooks';
 import { rolesOf, seatOf } from './roles';
 import { withdrawAll } from './rounds';
 import { takeInCharge } from './schooling';
@@ -69,12 +70,12 @@ function placeOf(w: World, leaverId: Id, id: Id): number {
 
 /**
  * Who could be gone on as, the first offered first: whom the will says, the eldest child of age, the eldest child, who they were married to, who comes from their children, brothers and sisters, nephews, any
- * other relative who thinks no ill of them; of those who have had something, if anybody has. Never who has the name of a real person. To be asked while who leaves is still played, and their will still there.
+ * other relative who thinks no ill of them; of those who have had something, if anybody has. Never who has the name of a real person, nor who has been played before: once is enough for anybody. To be asked while who leaves is still played, and their will still there.
  */
 export function heirsToPlay(w: World, leaverId: Id, parts: readonly EstatePart[]): Id[] {
   const named = w.wills[leaverId]?.heirId ?? null;
   const isReal = (id: Id) => w.identities?.personIds.includes(id) ?? false;
-  const near = [...stepsFrom(w, leaverId, Infinity).keys()].filter((id) => w.persons[id]?.deathDay === null && !isReal(id) && relationOf(w, leaverId, id) !== 'former');
+  const near = [...stepsFrom(w, leaverId, Infinity).keys()].filter((id) => w.persons[id]?.deathDay === null && !isReal(id) && !hasBeenPlayed(w, id) && relationOf(w, leaverId, id) !== 'former');
   const had = new Set(parts.filter(({ cash, shares }) => cash > 0 || shares.length > 0).map(({ personId }) => personId));
   const mayBe = near.some((id) => had.has(id)) ? near.filter((id) => had.has(id)) : near;
   const thinksOf = opinionsOfPlayer(w);
@@ -128,8 +129,11 @@ export function closeAffairs(w: World, personId: Id): void {
 /** Their estate is settled: it is asked as whom to go on; or, with nobody left, the dynasty has ended. */
 export function openPassing(w: World, deadId: Id, parts: readonly EstatePart[]): void {
   const playable = heirsToPlay(w, deadId, parts);
-  if (playable.length === 0) endDynasty(w);
-  else w.passing = { deadId, day: w.day, parts: [...parts], playable };
+  if (playable.length === 0) {
+    const told = w.news.filter(({ kind, day, personId }) => kind === 'headDied' && day === w.day && personId === deadId).at(-1);
+    if (told !== undefined) told.data = { ...told.data, last: 1 };
+    endDynasty(w);
+  } else w.passing = { deadId, day: w.day, parts: [...parts], playable };
 }
 
 /** How the heir came to be who is played: by what they were left, or for being the nearest there was. */
@@ -138,7 +142,10 @@ const whyOf = (parts: readonly EstatePart[], id: Id): 'inherited' | 'chosen' => 
 function chooseHeir(w: World, personId: Id): CommandResult {
   if (w.passing === null) return refuse('notAllowed');
   if (!w.passing.playable.includes(personId)) return refuse('notAnHeir');
-  passOn(w, personId, whyOf(w.passing.parts, personId), w.passing.parts);
+  const { deadId, parts } = w.passing;
+  passOn(w, personId, whyOf(parts, personId), parts);
+  speakAfterPassage(w, parts);
+  tellSeats(w, deadId, parts);
   return OK;
 }
 
@@ -199,17 +206,25 @@ function whoTheyKnow(w: World, heirId: Id): void {
   for (const companyId of new Set([...companiesOf(w, heirId), ...rolesOf(w, heirId).map((role) => role.companyId)])) meetThoseOf(w, w.companies[companyId]!);
 }
 
-/** What the player reads of it on that day, in the order in which they will ask it. */
-function tellPassage(w: World, beforeId: Id, why: Exclude<Head['why'], 'founded'>, part: EstatePart | undefined, contacts: number): void {
+/** The first thing that is told of it, before anything is closed or divided: who dies, or retires. */
+export const tellGone = (w: World, id: Id, how: 'headDied' | 'headRetired'): void => tellEstate(w, how, { personId: id }, { age: age(w, w.persons[id]!) });
+
+/** What the player reads of it on that day, in the order in which they will ask it; of their seats, last of all, `tellSeats`. */
+function tellPassage(w: World, beforeId: Id, part: EstatePart | undefined, contacts: number): void {
   const heirId = w.playerId!;
-  tellEstate(w, why === 'retired' ? 'headRetired' : 'headDied', { personId: beforeId }, { age: age(w, w.persons[beforeId]!) });
   const left = w.taxDue.reduce((sum, due) => (due.personId === heirId && due.fromId === beforeId ? sum + due.left : sum), 0), { years } = w.pack.params.estate.tax;
-  tellEstate(w, 'inherited', { personId: beforeId }, { ...((part?.cash ?? 0) > 0 && { cash: part!.cash }), ...((part?.shares.length ?? 0) > 0 && { companies: part!.shares.length }) });
+  tellEstate(w, 'inherited', { personId: beforeId }, part === undefined ? {} : toldOf(part));
   if (part !== undefined && part.tax > 0) tellEstate(w, 'estateTax', { personId: beforeId }, { tax: part.tax, ...(left > 0 && { n: years, part: Math.ceil(left / years) }) });
-  const seats = (part?.shares ?? []).filter(([id]) => w.companies[id]?.board?.seats.some(({ holderId, sinceDay }) => holderId === heirId && sinceDay === w.day));
-  if (seats.length > 0) tellEstate(w, 'seatsPassed', { personId: beforeId, companyId: seats.length === 1 ? seats[0]![0] : null }, { n: seats.length });
   if (contacts > 0) tellEstate(w, 'contactsPassed', { personId: beforeId }, { n: contacts });
   for (const personId of slightedToday(w)) tellEstate(w, 'slighted', { personId }, {});
+}
+
+/** Once the boards have followed the shares: where the seats of who came before are theirs now. It is all that is said of seats that day where those had shares: that they are gained, or lost, says nothing of the two. */
+function tellSeats(w: World, beforeId: Id, parts: readonly EstatePart[]): void {
+  const heirId = w.playerId!, theirs = parts.find(({ personId }) => personId === heirId)?.shares ?? [];
+  forgetSeatNews(w, new Set(parts.flatMap(({ shares }) => shares.map(([id]) => id))));
+  const seats = theirs.filter(([id]) => w.companies[id]?.board?.seats.some(({ holderId, sinceDay }) => holderId === heirId && sinceDay === w.day));
+  if (seats.length > 0) tellEstate(w, 'seatsPassed', { personId: beforeId, companyId: seats.length === 1 ? seats[0]![0] : null }, { n: seats.length });
 }
 
 /**
@@ -262,7 +277,7 @@ export function passOn(w: World, heirId: Id, why: Exclude<Head['why'], 'founded'
   const part = parts.find(({ personId }) => personId === heirId);
   // What they paid of it that day they paid as who is played: it was theirs to be.
   if (part !== undefined) state.taxPaidTotal += Math.max(0, part.tax - w.taxDue.reduce((sum, due) => (due.personId === heirId && due.fromId === beforeId ? sum + due.left : sum), 0));
-  tellPassage(w, beforeId, why, part, contacts);
+  tellPassage(w, beforeId, part, contacts);
   if (before.deathDay !== null) letGoOfDead(w, [beforeId]);
   else goOnUnplayed(w, before);
 }
@@ -291,11 +306,14 @@ export function retirementBlock(w: World): ErrorCode | null {
   if (me === undefined || w.player?.gameOver !== false || w.passing !== null) return 'notAllowed';
   if (age(w, me) < w.pack.params.estate.retirement.fromAge) return 'notOldEnough';
   // Nobody leaves their debts behind by leaving.
-  return balance(w, me.id) < 0 ? 'insufficientCash' : null;
+  return balance(w, me.id) < 0 || ownOf(w, me.id) < 0 ? 'insufficientCash' : null;
 }
 
-/** So many years of what living has cost them, and no more than they have. */
-const keptBy = (w: World, me: Id): Cents => Math.min(balance(w, me), 12 * w.pack.params.estate.retirement.keepYears * livingCosts(w).own);
+/** All they have, by what it is worth for the tax, less what they still owe of other taxes. */
+const ownOf = (w: World, me: Id): Cents => balance(w, me) + playerEscrow(w) + companiesOf(w, me).reduce((sum, id) => sum + worthForTax(w, id, w.companies[id]!.shares[me]!), 0) - duesOf(w, me);
+
+/** So many years of what living has cost them, and no more than they have; nor any of what is owed. */
+const keptBy = (w: World, me: Id): Cents => Math.min(balance(w, me), Math.max(0, ownOf(w, me)), 12 * w.pack.params.estate.retirement.keepYears * livingCosts(w).own);
 
 /** All that is done of a retirement before somebody else is played: their affairs are closed, and what they do not keep is divided and taxed as if they had died today. */
 function layDown(w: World, me: Id): { parts: EstatePart[]; keeps: Cents } {
@@ -328,17 +346,21 @@ function retire(w: World, me: Id, { heirId, tax }: Extract<PassageCommand, { c: 
   if (tax !== terms.tax) return refuse('termsChanged');
 
   const concerned = [...new Set([...companiesOf(w, me), ...rolesOf(w, me).map(({ companyId }) => companyId)])].sort((a, b) => a - b);
+  tellGone(w, me, 'headRetired');
   closeMotionsOf(w, me);
   const said = saidByDead(w, me);
+  for (const { companyId } of said) if (!concerned.includes(companyId)) concerned.push(companyId);
   const { parts } = layDown(w, me);
-  for (const id of concerned) if (w.companies[id] !== undefined) passRightsOf(w, w.companies[id], me);
   passOn(w, heirId, 'retired', parts);
+  passSeats(w, me, 'retired', said, parts);
   // Now that they are nobody's player, whoever comes to their posts comes as after anybody who retires.
   leaveAllPosts(w, me, 'retired');
   tidySetbacks(w);
   closeLegacyOf(w, me);
   for (const id of concerned) if (w.companies[id] !== undefined) syncBoard(w, w.companies[id]);
-  sayAgain(w, said, parts);
+  sayAgain(w, me, said, parts);
+  speakAfterPassage(w, parts);
+  tellSeats(w, me, parts);
   return OK;
 }
 

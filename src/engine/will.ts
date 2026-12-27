@@ -3,7 +3,8 @@ import { controllerOf } from './board';
 import { blocOf, companiesDecidedBy, voiceOf } from './blocs';
 import { slightsOf } from './estate';
 import type { Slight } from './estate';
-import { untaxedOf } from './estateTax';
+import { taxNeedOf, untaxedOf } from './estateTax';
+import type { TaxNeed } from './estateTax';
 import { mayInherit } from './gifts';
 import { copyOf } from './groupPreview';
 import { isHolding } from './holdings';
@@ -68,6 +69,8 @@ export interface WillPreview {
   untaxed: Cents;
   /** What of the tax, and of other taxes still due, would be paid later, and by whom. */
   due: TaxDue[];
+  /** Of each heir with something to pay later: how much, and whether the cash they would have is enough for it (`shortFrom`). */
+  needs: ({ personId: Id } & TaxNeed)[];
   /** Of every company or holding on whose shares they decide, or of which they have some: who decides today, and who would. */
   rules: { companyId: Id; now: Id | null; after: Id | null }[];
   /** Who would hold it against whom, by what each would have: how they really are is not in it (`seenOpinion` says what may be told). */
@@ -85,10 +88,14 @@ export function willPreview(w: World, will: Omit<Will, 'day'> | null): WillPrevi
   closeAffairs(after, me);
   const known = new Set(w.taxDue.filter(({ personId }) => personId !== me).map(({ personId, fromId }) => `${personId}:${fromId}`));
   const parts = settleDeath(after, me);
+  const needs = parts.flatMap(({ personId }) => {
+    const need = taxNeedOf(after, personId);
+    return need === null ? [] : [{ personId, ...need }];
+  });
   const ids = [...new Set([...(w.holdings[me] ?? []), ...companiesDecidedBy(w, me)])].sort((a, b) => a - b);
   return {
     parts, total: parts.reduce((sum, { value }) => sum + value, 0), tax: parts.reduce((sum, { tax }) => sum + tax, 0), untaxed: untaxedOf(after, me, parts),
     due: after.taxDue.filter(({ personId, fromId }) => !known.has(`${personId}:${fromId}`)), rules: ids.map((companyId) => ({ companyId, now: whoDecides(w, companyId), after: whoDecides(after, companyId) })),
-    slights: slightsOf(after, me, parts), after,
+    needs, slights: slightsOf(after, me, parts), after,
   };
 }

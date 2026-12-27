@@ -4,7 +4,7 @@
  * rights to its seats, so that what is shown is what then happens; it changes nothing
  * and draws nothing.
  */
-import { byVoice, voiceOf } from './blocs';
+import { byVoice, voiceIn } from './blocs';
 import { boardBlocs, hasOutsideHolder, planSeats, seatClaims, seatsToDrop, sitsThemself, stands } from './board';
 import type { SeatClaim } from './board';
 import { isFounder } from './captable';
@@ -40,7 +40,7 @@ function nameOf(w: World, personId: Id | null): string | null {
 function sketch(
   w: World, c: Company, seats: PlannedSeat[], size: number, forHolder: Id, shares: Record<Id, number> = c.shares,
 ): BoardSketch {
-  const by = byVoice(w, shares);
+  const by = byVoice(w, c.id, shares);
   const isStillFounder = (holderId: Id) => isFounder(w, c, holderId) && (by[holderId] ?? 0) > 0;
   const blocOf = (holderId: Id | null): Bloc =>
     holderId === null ? 'independent' : isStillFounder(holderId) ? 'founders' : 'investors';
@@ -94,7 +94,7 @@ export function previewBoard(w: World, c: Company, change: BoardChange): {
 } {
   const { holderId, sharesDelta, issued, investorSeat } = change;
   // Whose seats they are: of what a holding buys or sells, those of who decides for it.
-  const voice = voiceOf(w, holderId) ?? holderId;
+  const voice = voiceIn(w, c, holderId) ?? holderId;
   const before = c.board === null ? null : sketch(w, c, c.board.seats, c.board.size, voice);
 
   const shares = { ...c.shares };
@@ -128,7 +128,7 @@ export function previewBoard(w: World, c: Company, change: BoardChange): {
 
   // While it votes: only the player's seats beyond their rights go, as `syncBoard` has it.
   const player = w.playerId;
-  const going = player !== null && (voice === player || (otherId !== null && voiceOf(w, otherId) === player)) ? seatsToDrop(c, claims, player) : [];
+  const going = player !== null && (voice === player || (otherId !== null && voiceIn(w, c, otherId) === player)) ? seatsToDrop(c, claims, player) : [];
   const left = c.board.seats.filter((seat) => !going.includes(seat.personId));
   const now = sketch(w, c, left, c.board.size, voice, shares);
   const atOnce = same(now, before) ? null : now;

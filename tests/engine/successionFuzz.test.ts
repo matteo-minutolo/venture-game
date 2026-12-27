@@ -83,6 +83,8 @@ it.each([841, 842, 843])('seed %d', (seed) => {
       const text = serialize(w);
       w = deserialize(text);
       expect(serialize(w)).toBe(text);
+      // The spies keep every world they were ever called with.
+      vi.clearAllMocks();
     }
   }
   expect(w.dynasty!.heads.length).toBeGreaterThan(1);

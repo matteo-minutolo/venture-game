@@ -140,16 +140,17 @@ describe('what a relative leaves', () => {
     expect(balance(w, first)).toBe(5_000_00);
   });
 
-  it('shares must be somebody’s: for them a relative is found, without a draw or an id of the world', () => {
+  it('shares must be somebody’s: with nobody to have them they are bought by somebody who is no relative (R231), without a draw or an id of the world', () => {
     const { w } = clan();
     const alone = born(w, 40);
     const c = mkCompany(w);
     issueShares(w, c.id, alone, 10);
     const [rng, nextId] = [{ ...w.rng }, w.nextId];
     die(w, alone);
-    const [heir] = Object.keys(c.shares).map(Number);
-    expect(isKinId(heir!)).toBe(true);
-    expect(w.persons[heir!]!.familyId).toBe(w.persons[alone]!.familyId);
+    const [buyer] = Object.keys(c.shares).map(Number);
+    expect(isKinId(buyer!)).toBe(true);
+    expect(w.persons[buyer!]!.familyId).not.toBe(w.persons[alone]!.familyId);
+    expect(relationOf(w, w.playerId!, buyer!)).toBeNull();
     expect(companiesOf(w, alone)).toEqual([]);
     expect(w.nextId - nextId).toBe(0);
     expect(w.rng).toEqual(rng);

@@ -553,7 +553,7 @@ const FOR_HEAD = 2;
  * player too; or else who its board has at its head. To lead one is no work: it costs no fame to leave it, and nobody is sought elsewhere for that. Where nobody has more than half
  * of it, whoever leads it decides for all it has: the boards under it follow at once.
  */
-function appointHead(w: World, c: Company, personId: Id | null, how: LeaveHow | 'founded'): Person {
+function appointHead(w: World, c: Company, personId: Id | null, how: LeaveHow | 'founded', isFollowed = true): Person {
   const outgoing = c.ceoId;
   if (personId !== null) mustBeAbleToTake(w, c, personId, 'ceo');
   const anybody = () => Object.keys(w.persons).map(Number).filter((id) => id !== w.playerId && couldHead(w, c, id))
@@ -567,7 +567,7 @@ function appointHead(w: World, c: Company, personId: Id | null, how: LeaveHow | 
   if (how === 'dismissed') c.holding!.votedIn = head.id;
   else if (c.holding!.votedIn !== head.id) delete c.holding!.votedIn;
   voidFormerCeoMotions(w, c);
-  syncBoard(w, c);
+  if (isFollowed) syncBoard(w, c);
   if (head.id === w.playerId) noteTable(w, c);
   if (how !== 'founded') {
     addNews(w, { kind: 'ceoChanged', companyId: c.id, personId: head.id, data: { name: fullName(head), how } });
@@ -575,6 +575,17 @@ function appointHead(w: World, c: Company, personId: Id | null, how: LeaveHow | 
   }
   shedOverload(w, head.id);
   return head;
+}
+
+/**
+ * Somebody else leads the holdings that the person did, before anything else of theirs goes: who leads one may be who decides for it, and so whose the seats under it are (`passSeats`, heirVotes.ts). The boards
+ * are not to follow yet: whoever calls it sees to that.
+ */
+export function leaveHoldings(w: World, personId: Id, how: LeaveHow): void {
+  for (const { kind, companyId } of [...rolesOf(w, personId)]) {
+    const c = w.companies[companyId]!;
+    if (kind === 'ceo' && isHolding(c)) appointHead(w, c, null, how, false);
+  }
 }
 
 /**

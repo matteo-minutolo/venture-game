@@ -203,7 +203,7 @@ export const PASSAGE = {
     holderId: line('passes', 'the heir with enough shares for it', 'board.syncBoard'), sinceDay: line('begins', 'today', 'board.syncBoard'),
   },
   InvestorRight: {
-    holderId: line('passes', 'to who has had most of those shares, if it is half at least: death takes no right from who inherits what gave it', 'board.passRightsOf'),
+    holderId: line('passes', 'to who has had most of those shares, if it is half at least: death takes no right from who inherits what gave it', 'heirVotes.passSeats'),
     ...each(['roundId', 'shares', 'sinceDay'], 'stays', WITH_IT),
   },
   Challenge: each(['sinceDay', 'fallsOn', 'endsOn', 'keep', 'fallen', 'answer', 'seen', 'effort'], 'stays', 'of the company'),
@@ -264,7 +264,7 @@ export const PASSAGE = {
     leadId: line('passes', 'who has most of the others', 'pacts.leavePactsOf'), memberIds: line('ends', 'the dead; an heir is in none until they ask or are asked', 'pacts.leavePactsOf'),
   },
   Passing: each(['deadId', 'day', 'parts', 'playable'], 'ends', 'with the choice', 'succession.passOn'),
-  EstatePart: each(['personId', 'cash', 'shares', 'value', 'tax'], 'ends', 'with the choice: it only tells the page', 'succession.passOn'),
+  EstatePart: each(['personId', 'cash', 'shares', 'value', 'tax', 'debt'], 'ends', 'with the choice: it only tells the page', 'succession.passOn'),
   News: { ...each(['id', 'day', 'kind', 'companyId', 'personId', 'data'], 'remembered', 'what has been'), concernsPlayer: line('remembered', 'of the dynasty: who was played then') },
   StoryEvent: each(['day', 'kind', 'ref', 'label'], 'remembered', 'what everybody saw'),
   Rng: each(['a', 'b', 'c', 'd'], 'stays', 'nothing of a passage is drawn from it but who comes to lead what the dead led'),

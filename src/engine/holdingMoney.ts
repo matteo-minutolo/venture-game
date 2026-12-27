@@ -16,7 +16,7 @@ import { payDividend } from './lifecycle';
 import { tradableToday, tradeListed } from './listed';
 import { hadDividendLately } from './proposals';
 import { isInOwnHands } from './success';
-import { PUBLIC } from './types';
+import { PUBLIC, WORLD } from './types';
 import type { Cents, Company, Holding, Id, World } from './types';
 import { companyOf } from './util';
 import { addWorkNews } from './workIds';
@@ -93,24 +93,35 @@ function buyersOf(w: World, sellerId: Id, c: Company): Id[] {
   return [...all].filter((id) => id !== PUBLIC && (w.persons[id]?.deathDay === null || w.funds[id] !== undefined) && id !== w.playerId && !isTheirs(id) && mayOwn(w, id, c.id) === null);
 }
 
-/** Sells as many private shares of the company as bring that much, to whoever has the cash; says how many. */
-function sellPrivately(w: World, sellerId: Id, c: Company, needed: Cents): number {
+/** What that buyer pays for a private share of who has to sell it. */
+const forcedPrice = (w: World, buyerId: Id, c: Company): Cents => Math.max(1, Math.floor((FORCED_PRICE * aiEstimateValue(w, buyerId, c.id)) / c.sharesOutstanding));
+
+/** So many shares change hands at that price. The board is for the caller. */
+function passFor(w: World, c: Company, sellerId: Id, buyerId: Id, shares: number, amount: Cents): void {
+  transfer(w, buyerId, sellerId, amount, 'purchase');
+  onPurchase(w, buyerId, c.id, amount, shares);
+  onProceeds(w, sellerId, c.id, 'sale', amount, shares, buyerId);
+  transferShares(w, c.id, sellerId, buyerId, shares);
+  notePaid(w, c.id, buyerId, shares, amount);
+}
+
+/** As many private shares of the company as bring that much go to whoever has the cash; says how many. */
+function offerRound(w: World, sellerId: Id, c: Company, needed: Cents): number {
   let [sold, missing] = [0, needed];
   for (const buyerId of buyersOf(w, sellerId, c)) {
     const held = c.shares[sellerId] ?? 0;
     if (missing <= 0 || held === 0) break;
-    const price = Math.max(1, Math.floor((FORCED_PRICE * aiEstimateValue(w, buyerId, c.id)) / c.sharesOutstanding));
+    const price = forcedPrice(w, buyerId, c);
     const shares = Math.min(held, Math.ceil(missing / price), Math.floor(Math.max(0, balance(w, buyerId)) / price));
     if (shares <= 0) continue;
-    const amount = shares * price;
-    transfer(w, buyerId, sellerId, amount, 'purchase');
-    onPurchase(w, buyerId, c.id, amount, shares);
-    onProceeds(w, sellerId, c.id, 'sale', amount, shares, buyerId);
-    transferShares(w, c.id, sellerId, buyerId, shares);
-    notePaid(w, c.id, buyerId, shares, amount);
+    passFor(w, c, sellerId, buyerId, shares, shares * price);
     sold += shares;
-    missing -= amount;
+    missing -= shares * price;
   }
+  return sold;
+}
+function sellPrivately(w: World, sellerId: Id, c: Company, needed: Cents): number {
+  const sold = offerRound(w, sellerId, c, needed);
   if (sold > 0) syncBoard(w, c);
   return sold;
 }
@@ -167,6 +178,32 @@ export function sellPrivateOf(w: World, c: Company): void {
     const one = companyOf(w, id);
     if (!one.listed) sellPrivately(w, c.id, one, Number.MAX_SAFE_INTEGER);
   }
+}
+
+/**
+ * Whoever has died leaves shares and nobody to have them (R231): the listed ones go to the public, the private ones to who would take them from anybody that has to sell; and what nobody in the world has the
+ * cash for, to `newcomer`, who comes with the money. Of how many companies there were. The boards follow when the dead is buried (`buryDead`).
+ */
+export function sellEstate(w: World, deadId: Id, newcomer: () => Id): number {
+  const theirs = ownedBy(w, deadId);
+  let lastId: Id | null = null;
+  for (const c of theirs) {
+    if (c.listed) {
+      const shares = c.shares[deadId]!, amount = shares * c.price!;
+      transfer(w, PUBLIC, deadId, amount, 'purchase');
+      onProceeds(w, deadId, c.id, 'sale', amount, shares, PUBLIC);
+      transferShares(w, c.id, deadId, PUBLIC, shares);
+      continue;
+    }
+    offerRound(w, deadId, c, Number.MAX_SAFE_INTEGER);
+    const rest = c.shares[deadId] ?? 0;
+    if (rest === 0) continue;
+    lastId ??= newcomer();
+    const amount = rest * forcedPrice(w, lastId, c);
+    transfer(w, WORLD, lastId, amount, 'seed');
+    passFor(w, c, deadId, lastId, rest, amount);
+  }
+  return theirs.length;
 }
 
 // ---- For a player short of cash

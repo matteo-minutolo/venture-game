@@ -4,7 +4,7 @@
  * and then for life. Seats and posts are all this module writes: no price and no
  * belief of the market (`nameFactor`, `marketView`, `maturity`, `price`).
  */
-import { blocOf, byVoice, voiceOf } from './blocs';
+import { blocOf, byVoice, voiceIn } from './blocs';
 import { companiesOf, isFounder, ownersAtTop } from './captable';
 import { fameOf } from './fame';
 import { addNews } from './news';
@@ -79,7 +79,7 @@ export function stands(right: InvestorRight, shares: Record<Id, number>): boolea
  * the board, however large the rights of the others make it, and those come before
  * all the others: what is left is for the rest, larger stakes first.
  *
- * The holdings that somebody decides for (`voiceOf`) are one holder with them: the seats are named by
+ * The holdings that somebody decides for, and the relatives in a pact that they lead (`voiceIn`), are one holder with them: the seats are named by
  * who decides, and a majority may be made of what they have themself and through several of them.
  *
  * `shares`, `outstanding` and `rights` let a preview ask "what if".
@@ -93,9 +93,9 @@ export function seatClaims(
 ): SeatClaim[] {
   if (outstanding <= 0) return [];
   const { stakePerSeat } = w.pack.params.team.board;
-  const by = byVoice(w, shares);
+  const by = byVoice(w, c.id, shares);
   const controller = controllerOf(by, outstanding);
-  const standing = new Set(rights.filter((right) => stands(right, shares)).map(({ holderId }) => voiceOf(w, holderId) ?? holderId));
+  const standing = new Set(rights.filter((right) => stands(right, shares)).map(({ holderId }) => voiceIn(w, { id: c.id, shares }, holderId) ?? holderId));
   const claims: SeatClaim[] = [];
   let ofController = 0;
   for (const key in by) {
@@ -166,6 +166,15 @@ export function seatsOf(c: Company, holderId: Id): number {
   return (c.board?.seats ?? []).filter((seat) => isSeatOf(seat, holderId)).length;
 }
 
+/** Takes back what was told today of the seats of the player in those companies. */
+export function forgetSeatNews(w: World, companyIds: ReadonlySet<Id>): void {
+  for (let i = w.news.length - 1; i >= 0 && w.news[i]!.day === w.day; i--) {
+    if (w.news[i]!.kind !== 'seatChanged' || !companyIds.has(w.news[i]!.companyId!)) continue;
+    w.news.splice(i, 1);
+    w.playerNewsCount -= 1;
+  }
+}
+
 /**
  * Tells the player that they have one seat more, or fewer, on the board of the
  * company. One entry a day for each company says where the day has brought them:
@@ -173,6 +182,8 @@ export function seatsOf(c: Company, holderId: Id): number {
  * as many again. Crossing a fifth ten times in a day is not ten pieces of news.
  */
 function tellSeat(w: World, c: Company, player: Id, delta: 1 | -1): void {
+  // Of who has died it is told whose their seats are now (`seatsPassed`, succession.ts).
+  if (w.persons[player]?.deathDay !== null) return;
   const seats = seatsOf(c, player);
   let at = -1;
   for (let i = w.news.length - 1; i >= 0 && w.news[i]!.day === w.day; i--) {
@@ -268,9 +279,8 @@ function saidBy(w: World, c: Company, personId: Id): [Motion, 'yes' | 'no'][] {
   });
 }
 
-/** Somebody else takes the seat that has just been left, in the same right, and has said what the one before had. */
-function replace(w: World, c: Company, { personId, kind, holderId }: Seat, said: [Motion, 'yes' | 'no'][]): void {
-  const next = recruitDirector(w, c, personId);
+/** Somebody else, or `next`, takes the seat that has just been left, in the same right, and has said what the one before had. */
+function replace(w: World, c: Company, { personId, kind, holderId }: Seat, said: [Motion, 'yes' | 'no'][], next = recruitDirector(w, c, personId)): void {
   sit(w, c, next, kind, holderId);
   for (const [m, vote] of said) if (m.status === 'open') m.votes[next] = vote;
 }
@@ -578,11 +588,46 @@ export function sitsThemself(w: World, c: Company, holderId: Id, isSeated: (pers
 }
 
 /**
- * A right to a seat that the dead had won in a round is of who has had most of those shares, if they are enough for it to stand. To be asked once the shares have moved and before the board follows them, or it
- * would be no more. STUB of Task 17: it is lost with who had it, as it always was.
+ * A right to a seat that somebody who leaves everything had won in a round is of who has had most of their shares, if these alone are enough for it to stand. To be asked once the shares have moved and before
+ * the board follows them, or it would be no more.
  */
-export function passRightsOf(w: World, c: Company, deadId: Id): void {
-  void [w, c, deadId];
+export function passRightsOf(c: Company, leaverId: Id, had: readonly { personId: Id; shares: number }[]): void {
+  const most = had.reduce<{ personId: Id; shares: number } | null>((best, one) => (best === null || one.shares > best.shares ? one : best), null);
+  if (most === null) return;
+  for (const right of c.board?.investorRights ?? []) if (right.holderId === leaverId && 2 * most.shares >= right.shares) right.holderId = most.personId;
+}
+
+/**
+ * The seats held in the right of somebody who leaves everything are, from the same day and also while the board is voting, of those who vote with their shares now (`heirs`, who has the most first), each for as
+ * many as these give them: who was sent there stays, the Chair first, and in the place of who leaves the heir sits, or somebody for them, and has said what they had. While the board is voting nobody is fewer
+ * for it: whoever sat in a right that nobody has any more goes on as nobody's until the vote closes, and in a seat of theirs in the right of somebody else, this one sends another.
+ */
+export function passSeatsOf(w: World, c: Company, leaverId: Id, heirs: readonly Id[]): void {
+  if (c.board === null) return;
+  const isVoting = isBoardVoting(w, c), claims = seatClaims(w, c);
+  const wants = heirs.flatMap((id) => {
+    const kind = claims.find((claim) => claim.holderId === id)?.kind;
+    return kind === undefined ? [] : Array<{ holderId: Id; kind: SeatKind }>(Math.max(0, rightsOnFrozen(c, claims, id) - seatsOf(c, id))).fill({ holderId: id, kind });
+  });
+  const { chairId, seats } = c.board, own = seatOf(c, leaverId);
+  const sent = seats.filter((seat) => seat.holderId === leaverId && seat.personId !== leaverId).sort((a, b) => Number(b.personId === chairId) - Number(a.personId === chairId));
+  if (own !== null) {
+    const themself = wants.findIndex(({ holderId }) => own.holderId === leaverId && sitsThemself(w, c, holderId, (id) => seatOf(c, id) !== null));
+    const right = own.holderId === leaverId ? (themself !== -1 ? wants.splice(themself, 1)[0] : wants.length > sent.length ? wants.shift() : undefined) : undefined;
+    const said = saidBy(w, c, leaverId);
+    if (right !== undefined || (isVoting && own.holderId !== null)) {
+      takeSeat(w, c, leaverId);
+      const next = right === undefined ? own.holderId === leaverId ? { ...own, kind: 'independent' as const, holderId: null } : own : { ...own, ...right };
+      replace(w, c, next, said, themself !== -1 ? right!.holderId : undefined);
+    }
+  }
+  for (const seat of sent) {
+    const right = wants.shift();
+    if (right !== undefined) {
+      Object.assign(seat, right);
+      if (right.holderId === w.playerId) tellSeat(w, c, w.playerId, 1);
+    } else if (isVoting) Object.assign(seat, { kind: 'independent', holderId: null });
+  }
 }
 
 /**

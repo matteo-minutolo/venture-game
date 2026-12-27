@@ -15,6 +15,7 @@ import { loadDataPack, DataPackError } from './datapack';
 import { checkInvariants } from './invariants';
 import { isLogoShape } from './logoShape';
 import { isLook } from './looks';
+import { loosen } from './loosen';
 import { toFiveAbilities } from './migrations/abilities';
 import { toCharacters } from './migrations/character';
 import { toFamilies } from './migrations/family';
@@ -476,6 +477,7 @@ export function deserialize(json: string): World {
   const problems = problemsOf(raw, fromVersion);
   if (problems.length > 0) throw invalid(problems);
   const w = raw as unknown as World;
+  for (const id in w.companies) loosen(w.companies[id]!);
   dropBrokenLogos(w);
   dropBrokenLooks(w);
   return w;

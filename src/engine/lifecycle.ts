@@ -11,6 +11,7 @@ import { isTold } from './kin';
 import { isKinId } from './kinIds';
 import { nameTarget } from './knowledge';
 import { balance, newId, transfer } from './ledger';
+import { loosen } from './loosen';
 import { birthsFactor, ramp } from './longRun';
 import { written } from './marks';
 import { addNews, concernsPlayer } from './news';
@@ -130,7 +131,7 @@ export function bornCompany(
   { sectorId: string; name: string; drawn?: string; quality: number; ceoId: Id; employees?: number },
 ): Company {
   const { country, currency, params } = w.pack;
-  const company: Company = {
+  const company = loosen<Company>({
     id: newId(w),
     name,
     sectorId,
@@ -168,7 +169,7 @@ export function bornCompany(
     pendingMotionIds: [],
     lastRoundId: null,
     history: [],
-  };
+  });
   w.companies[company.id] = company;
   w.companyIds.push(company.id);
   if (name !== drawn) w.identities!.drawnNames[company.id] = drawn;

@@ -8,7 +8,7 @@ import { beside, BY_HALVES, BY_HALVES_POOR, didIn, headOf, playGroups, TO_PAY_FO
 import { soakSeeds } from './players';
 
 const LONG = 3_000_000;
-const SEEDS = 20, YEARS = 10;
+const SEEDS = 30, YEARS = 10;
 /** Of the half of the other, all worlds together and in the worst: what the review of 4B found that could be had by quarrelling once, before the prices were made so that nobody is robbed. */
 const HAD = { average: 0.07, most: 0.15 };
 

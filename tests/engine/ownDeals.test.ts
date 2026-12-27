@@ -39,7 +39,7 @@ function scene(partnerId?: (w: World) => Id) {
     return c;
   });
   const partner = partnerId?.(w) ?? mkPerson(w).id;
-  const h = mkHolding(w, { ceoId: me(w), holders: [[me(w), 600_000], [partner, 400_000]], cash: 100_000_000_000_00 });
+  const h = mkHolding(w, { ceoId: me(w), holders: [[me(w), 600_000], [partner, 400_000]], cash: 1_000_000_000_00 });
   const price = (id: Id) => Math.round(publicWorth(w, w.companies[id]!) / w.companies[id]!.sharesOutstanding);
   /** The player sells to the holding, or buys from it; what the vote came to. */
   const deal = (id: Id, way: 'in' | 'out', shares = 100): Motion => {
@@ -105,7 +105,7 @@ describe('whoever has lost by a deal of the holding with who commands it', () =>
     expect(even.deal(even.works[0]!.id, 'in').status).toBe('passed');
     last(even.h).value = Math.round(last(even.h).value * 1.02);
     expect(even.deal(even.works[1]!.id, 'in').status).toBe('passed');
-    last(even.h).value = Math.round(last(even.h).value * 1.1);
+    last(even.h).value = Math.round(last(even.h).value * 1.5);
     expect(even.deal(even.works[1]!.id, 'in').status).toBe('rejected');
   });
 
@@ -178,7 +178,7 @@ describe('nobody gets round it (R240)', () => {
     const { w, works: [a, b], partner, h, deal } = scene();
     deal(a!.id, 'in');
     losesWorth(w, a!.id);
-    const into = mkHolding(w, { ceoId: me(w), holders: [[me(w), 1_000_000]], cash: 100_000_000_000_00 });
+    const into = mkHolding(w, { ceoId: me(w), holders: [[me(w), 1_000_000]], cash: 1_000_000_000_00 });
     changeAtOnce(w, me(w), { what: RESHAPES.indexOf('merge'), companyId: h.id, otherId: into.id, shares: 0, newShares: 0, fromId: h.id }, 2_000_000, 0);
     expect([w.companies[h.id], (into.shares[partner] ?? 0) > 0]).toEqual([undefined, true]);
     expect(dealtLately(w, into.id, a!.id, 'out')).toBe(true);
@@ -190,8 +190,8 @@ describe('nobody gets round it (R240)', () => {
 
   it('by another holding: one beneath, where the partners of the one above are asked, or one beside with the same partner', () => {
     const { w, works: [a, b], partner, h, deal, price } = scene();
-    const low = mkHolding(w, { ceoId: me(w), holders: [[h.id, 1_000_000]], cash: 100_000_000_000_00 });
-    const beside = mkHolding(w, { ceoId: me(w), holders: [[me(w), 600_000], [partner, 400_000]], cash: 100_000_000_000_00 });
+    const low = mkHolding(w, { ceoId: me(w), holders: [[h.id, 1_000_000]], cash: 1_000_000_000_00 });
+    const beside = mkHolding(w, { ceoId: me(w), holders: [[me(w), 600_000], [partner, 400_000]], cash: 1_000_000_000_00 });
     for (const one of [low, beside]) syncBoard(w, one);
     const sell = (id: Id, holdingId: Id) => {
       expect(applyCommand(w, { c: 'offerBuyPrivate', companyId: id, sellerId: me(w), shares: 10, pricePerShare: price(id), via: holdingId })).toEqual(OK);
@@ -240,7 +240,7 @@ describe('nobody gets round it (R240)', () => {
     for (const dealer of ['me', 'brother'] as const) {
       const { w, works: [a] } = scene();
       const [brother, sister] = [1, 2].map(() => mkPerson(w, { familyId: w.persons[me(w)]!.familyId }).id) as [Id, Id];
-      const h = mkHolding(w, { ceoId: me(w), holders: [[me(w), 600_000], [brother, 200_000], [sister, 200_000]], cash: 100_000_000_000_00 });
+      const h = mkHolding(w, { ceoId: me(w), holders: [[me(w), 600_000], [brother, 200_000], [sister, 200_000]], cash: 1_000_000_000_00 });
       syncBoard(w, h);
       noteDealt(w, h.id, a!.id, 'in', dealer === 'me' ? me(w) : brother, 100, Math.round(publicWorth(w, a!) / 10));
       expect(last(h)).toMatchObject({ withId: me(w), who: dealer === 'me' ? [brother, sister] : [sister] });
@@ -257,7 +257,7 @@ describe('nobody gets round it (R240)', () => {
       const { w, works: [a, b] } = scene();
       const [before, after] = [mkPerson(w).id, mkPerson(w).id];
       const between = mkHolding(w, { ceoId: nobody ? after : before, holders: nobody ? [[before, 500], [after, 500]] : [[before, 1_000]] });
-      const h = mkHolding(w, { ceoId: me(w), holders: [[me(w), 600_000], [between.id, 400_000]], cash: 100_000_000_000_00 });
+      const h = mkHolding(w, { ceoId: me(w), holders: [[me(w), 600_000], [between.id, 400_000]], cash: 1_000_000_000_00 });
       if (nobody) between.holding.blockedSince = w.day;
       for (const one of [between, h]) syncBoard(w, one);
       expect(voiceOf(w, between.id)).toBe(nobody ? null : before);
@@ -283,6 +283,147 @@ describe('nobody gets round it (R240)', () => {
     const stranger = mkCompany(w, { ceoId: mkPerson(w, { familyId: w.nextId++ }).id });
     keepInMind(w, h.id, stranger.id, 'in', stranger.id, 50, 1_000_00);
     expect(h.holding.deals).toHaveLength(1);
+  });
+});
+
+describe('a merger is a deal of who decides for both, where the partners are not the same (R247)', () => {
+  /** Another holding of the player's, over so many shares of a company, with that partner in it for so much. */
+  const over = (w: World, companyId: Id, partnerId: Id | null = null, theirs = 0) => {
+    const { id } = mkHolding(w, { ceoId: me(w), holders: [[me(w), 1_000 - theirs], ...(partnerId === null || theirs === 0 ? [] : [[partnerId, theirs] as [Id, number]])], cash: 0 });
+    transferShares(w, companyId, me(w), id, 900);
+    syncBoard(w, w.companies[id]!);
+    return w.companies[id] as Company & { holding: NonNullable<Company['holding']> };
+  };
+  /** Asks for it, and lets them answer: how it ended for each that was asked. */
+  const merging = (w: World, fromId: Id, intoId: Id): string[] => {
+    const before = w.motionIds.length;
+    expect(applyCommand(w, { c: 'mergeHoldings', fromId, intoId })).toEqual(OK);
+    for (let day = 0; day < 90 && w.companies[fromId] !== undefined && w.motionIds.slice(before).some((id) => w.motions[id]!.status === 'open'); day++) advanceDay(w);
+    return w.motionIds.slice(before).map((id) => w.motions[id]!).filter(({ kind }) => kind === 'reshape').map(({ status }) => status);
+  };
+
+  it('whoever has lost by one before says no to it, whichever of the two goes into the other', () => {
+    for (const into of ['theirs', 'mine'] as const) {
+      const { w, works: [a, b], partner, h, deal } = scene();
+      expect(deal(a!.id, 'in').status).toBe('passed');
+      losesWorth(w, a!.id);
+      const own = over(w, b!.id);
+      expect(merging(w, ...(into === 'theirs' ? [own.id, h.id] as const : [h.id, own.id] as const)), into).toEqual(['rejected']);
+      expect([w.companies[own.id] !== undefined, w.companies[h.id] !== undefined, w.motions[w.motionIds.at(-1)!]!.votes[partner]]).toEqual([true, true, 'no']);
+    }
+  });
+
+  it('what comes in by it is kept in mind as if it had been brought in, by who had no part of it', () => {
+    for (const into of ['theirs', 'mine'] as const) {
+      const { w, works: [a, b], partner, h, deal } = scene();
+      const own = over(w, a!.id);
+      expect(merging(w, ...(into === 'theirs' ? [own.id, h.id] as const : [h.id, own.id] as const)), into).toEqual(['passed']);
+      const left = (w.companies[h.id] ?? w.companies[own.id])!;
+      expect(left.holding!.deals, into).toMatchObject([{ companyId: a!.id, way: 'in', shares: 900, withId: me(w), who: [partner] }]);
+      expect(checkInvariants(w)).toEqual([]);
+      expect(JSON.stringify(deserialize(serialize(w)))).toBe(JSON.stringify(w));
+      losesWorth(w, a!.id);
+      stepHoldingsQuarter(w);
+      expect([lostByDeals(w, left, partner), reasonsOf(w, partner).some(({ kind }) => kind === 'ownDeal')]).toEqual([true, true]);
+      if (into === 'mine') continue;
+      // Nor by another merger, nor in the plain way.
+      expect(deal(b!.id, 'in').status).toBe('rejected');
+      expect(merging(w, over(w, b!.id).id, h.id)).toEqual(['rejected']);
+    }
+  });
+
+  it('its shares do not go back within two years, nor come back by one if they have gone out', () => {
+    const { w, works: [a, b], h, deal, price } = scene();
+    expect(merging(w, over(w, a!.id).id, h.id)).toEqual(['passed']);
+    expect(applyCommand(w, { c: 'offerBuyPrivate', companyId: a!.id, sellerId: h.id, shares: 10, pricePerShare: price(a!.id) })).toEqual({ ok: false, error: 'dealtLately' });
+    w.day = addMonths(w.day, 25);
+    expect(dealtLately(w, h.id, a!.id, 'out')).toBe(false);
+    // How it has gone meanwhile is another matter.
+    delete h.holding.deals;
+    expect(deal(a!.id, 'out').status).toBe('passed');
+    const own = over(w, b!.id);
+    transferShares(w, a!.id, me(w), own.id, 50);
+    const merge = { c: 'mergeHoldings', fromId: own.id, intoId: h.id } as const;
+    expect(applyCommand(w, merge)).toEqual({ ok: false, error: 'dealtLately' });
+    const shown = groupPreviewView(w, me(w), merge)!;
+    expect([shown.refusal, shown.backIso! > '2000']).toEqual(['dealtLately', true]);
+    w.day = addMonths(w.day, 25);
+    expect(groupPreviewView(w, me(w), merge)!.refusal).toBeNull();
+  });
+
+  it('between two with the same partners, each with as much of both, it is free: nothing is written, and nobody says no for the past', () => {
+    const { w, works: [a, b], partner, h, deal } = scene();
+    expect(deal(a!.id, 'in').status).toBe('passed');
+    losesWorth(w, a!.id);
+    const other = over(w, b!.id, partner, 400);
+    expect(merging(w, other.id, h.id)).toEqual(['passed', 'passed']);
+    expect([h.holding.deals!.map(({ companyId }) => companyId), h.holding.dealt![b!.id]]).toEqual([[a!.id], undefined]);
+  });
+
+  it('with the same partner, but for much less of the one, it is not', () => {
+    const { w, works: [, b], partner, h } = scene(), little = over(w, b!.id, partner, 20);
+    expect(merging(w, little.id, h.id)).toEqual(['passed', 'passed']);
+    // What each of the two had is new to who had less of it.
+    expect(h.holding.deals).toMatchObject([{ companyId: b!.id, who: [partner] }]);
+  });
+
+  it('nor where one is decided for by a relative; with somebody else it is nobody’s but theirs', () => {
+    for (const who of ['spouse', 'stranger'] as const) {
+      const { w, works: [a], partner, h } = scene();
+      const id = who === 'stranger' ? mkPerson(w, { familyId: w.nextId++ }).id : bringKin(w, { firstName: 'Bruno', lastName: 'Costa', sex: 'm', birthDay: w.day - 40 * 366, familyId: null }).id;
+      if (who === 'spouse') beginWedding(w, me(w), id, { ownWorth: 0, warmth: 80 });
+      const theirs = mkHolding(w, { ceoId: id, holders: [[id, 1_000]], cash: 0 });
+      transferShares(w, a!.id, me(w), theirs.id, 900);
+      changeAtOnce(w, me(w), { what: RESHAPES.indexOf('merge'), companyId: theirs.id, otherId: h.id, shares: 0, newShares: 0, fromId: theirs.id }, 100_000, 0);
+      expect(h.holding.deals ?? [], who).toMatchObject(who === 'spouse' ? [{ companyId: a!.id, withId: me(w), who: [partner] }] : []);
+    }
+  });
+});
+
+describe('what is lost counts from a fiftieth of what the holding is worth (R247)', () => {
+  /** After a deal by which so much of the holding, as a part of it, is lost; and as many again of the same. */
+  const lost = (part: number, times = 1) => {
+    const s = scene(), { w, works: [a, b], partner, h } = s;
+    for (let i = 0; i < times; i++) {
+      const c = i % 2 === 0 ? a! : b!;
+      noteDealt(w, h.id, c.id, 'in', me(w), 1, s.price(c.id));
+      last(h).value = Math.round(s.price(c.id) + part * publicWorth(w, h));
+    }
+    stepHoldingsQuarter(w);
+    return { ...s, partner, resents: () => reasonsOf(w, partner).filter(({ kind }) => kind === 'ownDeal').length };
+  };
+
+  it('on both sides of it, for the vote and for the opinion', () => {
+    const [less, more] = [lost(0.0199), lost(0.0201)];
+    expect([less, more].map(({ w, h, partner, resents }) => [lostByDeals(w, h, partner), resents()])).toEqual([[false, 0], [true, 1]]);
+    expect(less.deal(less.works[1]!.id, 'in').status).toBe('passed');
+    expect(more.deal(more.works[1]!.id, 'in').status).toBe('rejected');
+    expect(more.w.pack.params.holding.lossPart).toBe(0.02);
+  });
+
+  it('many small ones add up; and what they hold against the player is felt once, until as much again is lost', () => {
+    const { w, h, partner, resents, price, works: [a] } = lost(0.007, 3);
+    expect([lostByDeals(w, h, partner), h.holding.deals!.every(({ felt }) => felt === true)]).toEqual([true, true]);
+    const before = resents(), opinion = opinionOf(w, partner, me(w));
+    expect(before).toBeGreaterThan(0);
+    // One more of little changes nothing of what they think.
+    noteDealt(w, h.id, a!.id, 'in', me(w), 1, price(a!.id));
+    last(h).value = Math.round(price(a!.id) + 0.007 * publicWorth(w, h));
+    stepHoldingsQuarter(w);
+    expect([opinionOf(w, partner, me(w)), last(h).felt]).toEqual([opinion, undefined]);
+    // Two are not enough.
+    const two = lost(0.007, 2);
+    expect([lostByDeals(two.w, two.h, two.partner), two.resents()]).toEqual([false, 0]);
+  });
+
+  it('of several holdings of the same person they are counted together', () => {
+    const { w, works: [a], partner, h, price } = lost(0.012);
+    const beside = mkHolding(w, { ceoId: me(w), holders: [[me(w), 600_000], [partner, 400_000]], cash: 1_000_000_000_00 });
+    syncBoard(w, beside);
+    expect(lostByDeals(w, beside, partner)).toBe(false);
+    noteDealt(w, beside.id, a!.id, 'in', me(w), 1, price(a!.id));
+    last(beside).value = Math.round(price(a!.id) + 0.012 * publicWorth(w, beside));
+    expect([lostByDeals(w, beside, partner), lostByDeals(w, h, partner)]).toEqual([true, true]);
   });
 });
 

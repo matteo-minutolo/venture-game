@@ -16,7 +16,7 @@ import { isHoldingId } from './holdingIds';
 import { isHolding, throughValue } from './holdings';
 import { FAIR_WITHIN, isEvenPrice, publicWorth } from './fairPrice';
 import { answeredBefore, isAgainstLeader, suitsThem } from './partners';
-import { lostByDeals } from './ownDeals';
+import { isUnevenMerger, lostByDeals } from './ownDeals';
 import { isByIdea } from './ideaWorth';
 import { aiEstimateValue } from './investors';
 import { averagePersonStars, estimate, growthTrend, stars } from './knowledge';
@@ -901,9 +901,12 @@ function losesNothing(w: World, c: Company, { payload }: Judged): boolean {
   }
 }
 
-/** Whether it is a deal of the holding with who decides for it, in cash or in shares: not a change that leaves to all what they had. */
-const isOwnDeal = (w: World, c: Company, m: Judged): boolean =>
-  (m.kind === 'related' || (m.kind === 'reshape' && ['contribute', 'branch'].includes(RESHAPES[m.payload.what!] ?? ''))) && isWithWhoDecides(w, { ...m, companyId: c.id });
+/** Whether it is a deal of the holding with who decides for it, in cash or in shares: not a change that leaves to all what they had, as is a merger of two that are of the same people. */
+function isOwnDeal(w: World, c: Company, m: Judged): boolean {
+  const what = m.kind === 'reshape' ? RESHAPES[m.payload.what!] : undefined;
+  const isDeal = m.kind === 'related' || what === 'contribute' || what === 'branch' || (what === 'merge' && isUnevenMerger(w, m.payload.companyId!, m.payload.otherId!));
+  return isDeal && isWithWhoDecides(w, { ...m, companyId: c.id });
+}
 
 /** What is judged of a motion: not who has voted, nor when. Nobody has asked for it if it does not say who has. */
 type Judged = Pick<Motion, 'kind' | 'payload'> & Partial<Pick<Motion, 'id' | 'proposerId' | 'asked' | 'companyId'>>;

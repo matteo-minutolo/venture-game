@@ -55,7 +55,7 @@ const hasEnough = (w: World, familyId: Id, kind: HouseTie['kind']): boolean => t
 
 /**
  * From today the two are allies, or at feud: in place of what there was between them, if it was something else; and if it was the same, for as long again from today. Nothing between who is no great family, nor for
- * one that has as many of the kind as there may be.
+ * one that has as many of the kind as there may be: then what was there is only over.
  */
 export function makeTie(w: World, one: Id, other: Id, kind: HouseTie['kind'], why: HouseReason, personIds: readonly Id[] = []): boolean {
   if (one === other || !isHouse(w, one) || !isHouse(w, other)) return false;
@@ -65,7 +65,11 @@ export function makeTie(w: World, one: Id, other: Id, kind: HouseTie['kind'], wh
     before.until = Math.max(before.until, until);
     return true;
   }
-  if (hasEnough(w, one, kind) || hasEnough(w, other, kind)) return false;
+  if (hasEnough(w, one, kind) || hasEnough(w, other, kind)) {
+    // What there was is over all the same: nobody is an ally of who has left them, nor at feud with their in-laws.
+    if (before !== null) endTie(w, before, kind === 'alliance' ? 'peace' : 'gone');
+    return false;
+  }
   const [a, b] = one < other ? [one, other] : [other, one];
   w.houseTies = [...w.houseTies.filter((tie) => tie !== before), { a, b, kind, since: w.day, until, why, personIds: [...personIds] }].sort((x, y) => x.a - y.a || x.b - y.b);
   tellHouse(w, kind === 'alliance' ? 'allianceMade' : 'feudBegun', a, { why }, { withId: b });

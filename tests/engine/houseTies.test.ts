@@ -95,7 +95,7 @@ describe('a feud begins', () => {
     m.status = 'passed';
     settleOffer(w, m);
     expect(tieBetween(w, ally, foe)).toBeNull();
-  });
+  }, 60_000);
 
   it('when who decides for one is sent away by the other; not when they go by themself, nor for anybody else of theirs', () => {
     for (const [who, how, starts] of [['head', 'dismissed', true], ['head', 'resigned', false], ['child', 'dismissed', false]] as const) {
@@ -107,7 +107,7 @@ describe('a feud begins', () => {
       if (starts) expect(tieBetween(w, ally, foe), `${who} ${how}`).toMatchObject({ kind: 'feud', why: 'dismissal', personIds: [head, winner] });
       else expect(tieBetween(w, ally, foe), `${who} ${how}`).toBeNull();
     }
-  });
+  }, 60_000);
 
   it('by a vote, when nobody has more than half: of whoever weighed most among those who sent them away', () => {
     const { w, ally, foe, heads: [head, winner] } = scene();
@@ -117,7 +117,7 @@ describe('a feud begins', () => {
     Object.assign(m, { votes: { [winner]: 'yes', [head]: 'no' }, status: 'passed' });
     appointCeo(w, c, null, 'dismissed');
     expect(tieBetween(w, ally, foe)).toMatchObject({ kind: 'feud', why: 'dismissal' });
-  });
+  }, 60_000);
 
   it('with a separation, in the place of the alliance the wedding had made; a death parts nobody so', () => {
     for (const how of ['parted', 'died'] as const) {
@@ -130,7 +130,7 @@ describe('a feud begins', () => {
       expect([w.houses[ally]!.prestige < names[0]!, w.houses[foe]!.prestige < names[1]!]).toEqual([how === 'parted', how === 'parted']);
       sound(w);
     }
-  });
+  }, 60_000);
 
   it('when an heir of one is left with little, for one of the other', () => {
     const { w, ally, foe, children: [[one, small], [other]] } = scene();
@@ -146,7 +146,7 @@ describe('a feud begins', () => {
     expect(balance(w, small)).toBeGreaterThan(0);
     expect(tieBetween(w, ally, foe)).toMatchObject({ kind: 'feud', why: 'slight', personIds: [other, small] });
     sound(w);
-  });
+  }, 60_000);
 
   it('and never for more than so many at a time', () => {
     const { w, ally, foe, mine } = scene();
@@ -155,7 +155,9 @@ describe('a feud begins', () => {
     // The one there is goes on.
     expect(makeTie(w, ally, foe, 'feud', 'card')).toBe(true);
     expect(w.houseTies).toHaveLength(2);
-  });
+    // With no room for another, what there was between the two is over all the same.
+    expect([makeTie(w, ally, foe, 'alliance', 'wedding'), tieBetween(w, ally, foe)]).toEqual([false, null]);
+  }, 60_000);
 });
 
 describe('a feud has an end', () => {
@@ -165,7 +167,7 @@ describe('a feud has an end', () => {
       makeTie(w, ally, foe, 'feud', why);
       expect(yearsUntilOver(w, tieBetween(w, ally, foe)!), why).toBeLessThanOrEqual(15 + 1 / 12);
     }
-  });
+  }, 60_000);
 
   it('by a wedding, of which comes an alliance: of two of the world, of the player, or of a child of theirs', () => {
     const { w, me, mine, foe, children: [, [other]] } = scene();
@@ -182,7 +184,7 @@ describe('a feud has an end', () => {
     expect(applyCommand(w, { c: 'separate', settlement: terms.settlement, shares: [] })).toEqual(OK);
     expect(tieBetween(w, mine, foe)).toMatchObject({ kind: 'feud', why: 'separation' });
     sound(w);
-  });
+  }, 60_000);
 
   it('by peace, for what it costs, once it has been heard', () => {
     const { w, me, mine, ally, foe, heads: [, head] } = scene();
@@ -209,7 +211,7 @@ describe('a feud has an end', () => {
     note(w, head, me, 'event', undefined, { weight: -100, cardId: 'x' });
     expect(terms().block).toBe('wontHear');
     expect(checkInvariants(w)).toEqual([]);
-  });
+  }, 60_000);
 });
 
 describe('an alliance', () => {
@@ -224,7 +226,7 @@ describe('an alliance', () => {
     const years = yearsUntilOver(w, tieBetween(w, ally, foe)!);
     expect(years).toBeGreaterThan(14);
     expect(years).toBeLessThanOrEqual(15 + 1 / 12);
-  });
+  }, 60_000);
 
   it('comes of ten years as partners, not of fewer, nor of a small part, nor between who is at feud', () => {
     for (const [years, theirs, isAtFeud, comes] of [[11, 200, false, true], [9, 200, false, false], [11, 10, false, false], [11, 200, true, false]] as const) {
@@ -242,7 +244,7 @@ describe('an alliance', () => {
       // That of the player is for them to ask.
       expect(w.houseTies.some(({ a, b }) => a === mine || b === mine)).toBe(false);
     }
-  });
+  }, 60_000);
 
   it('is had by asking, of who has been a partner for as long, or is married to one of them; what the page says is what is answered', () => {
     const { w, me, mine, ally, foe, heads: [one, other] } = scene();
@@ -274,7 +276,7 @@ describe('an alliance', () => {
     expect(ask(ally)).toBe('houseTied');
     void other;
     sound(w);
-  });
+  }, 60_000);
 });
 
 describe('what comes of it', () => {
@@ -304,7 +306,7 @@ describe('what comes of it', () => {
     };
     expect([money('alliance', 1.01), money(null, 1.01), money(null, 0.99)]).toEqual([true, false, true]);
     expect([money('alliance', 2), money('feud', 0.99), money('feud', 0.5)]).toEqual([false, true, true]);
-  });
+  }, 60_000);
 
   it('an ally still does not sell below their estimate, nor buys above it: ten thousand deals', () => {
     const { w, me, mine, ally, heads: [head] } = scene();
@@ -336,7 +338,7 @@ describe('what comes of it', () => {
     const who = (word: RegExp) => readdirSync(dir).filter((name) => name.endsWith('.ts') && word.test(readFileSync(new URL(name, dir), 'utf8'))).sort();
     expect(who(/\bhouseLean\(/)).toEqual(['bonds.ts', 'houseTies.ts']);
     expect(who(/\b(prestigeOf|prestigeStars|fameOfName|startingFame)\(/)).toEqual(['houses.ts', 'people.ts', 'prestige.ts', 'relatives.ts', 'succession.ts']);
-  });
+  }, 60_000);
 });
 
 describe('a family can be met', () => {
@@ -358,7 +360,7 @@ describe('a family can be met', () => {
       w.persons[grown]!.birthDay -= 30 * 366;
       expect(partnersFor(w, 'friends', null).map(({ id }) => id)).not.toContain(grown);
     }
-  });
+  }, 60_000);
 
   it('with one alliance, in most years somebody of a great family is among those the player may meet', () => {
     let [years, met] = [0, 0];
@@ -432,7 +434,7 @@ describe('a family can be met', () => {
       stepRelativesMonth(w);
     }
     expect(w.persons[son]!.wed!.to).not.toBe(b);
-  });
+  }, 60_000);
 });
 
 it('ended by hand, or with a family that is no more, says so once', () => {

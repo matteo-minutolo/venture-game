@@ -16,7 +16,7 @@ export interface HouseParams {
   members: number;
   rememberedYears: number;
   ways: {
-    /** The part of their weddings that are with another great family. How old they marry and have children is `DynastyParams.relatives`. */
+    /** The part of their weddings that are with another great family; and of those of the relatives of who is played, up to twice as much by what their name is worth. How old they marry and have children is `DynastyParams.relatives`. */
     among: number;
     /** The part of the heads who write a will; and of those who put a child at the head of a company too early. */
     wills: number;

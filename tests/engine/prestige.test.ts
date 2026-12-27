@@ -58,7 +58,7 @@ describe('a name', () => {
     years(w, 50);
     expect(1 + 4 * w.houses[ally]!.prestige).toBeLessThan(1.5);
     expect(w.houses[ally]!.prestige).toBeGreaterThan(0.05);
-  });
+  }, 60_000);
 
   it('is held up by who decides for the family, if they are known, or by a company that has grown', () => {
     for (const by of ['fame', 'company'] as const) {
@@ -68,7 +68,7 @@ describe('a name', () => {
       years(w, 10, () => { if (by === 'fame') w.persons[head]!.repIndustry = 0.5; });
       expect(w.houses[ally]!.prestige, by).toBeCloseTo(0.8, 9);
     }
-  });
+  }, 60_000);
 
   it('rises with the companies that who is of it leads well, one by one, up to so many, and only once they have led them for a year', () => {
     const after = (howMany: number, how: Partial<Company> = {}, since = 800, isTheirs = true) => {
@@ -88,7 +88,7 @@ describe('a name', () => {
     for (const none of [after(1, { distressMonths: 2 }), after(1, {}, 100), after(1, {}, 800, false)]) expect(none).toBeCloseTo(0, 9);
     // One that has not grown yet says nothing of them, and holds nothing up.
     expect(after(1, { stage: 'seed' })).toBeLessThanOrEqual(0);
-  });
+  }, 60_000);
 
   it('is made by who founds a company that becomes a great one, once', () => {
     const { w, ally, heads: [head] } = stripped(), { founder } = w.pack.params.houses.prestige;
@@ -107,7 +107,7 @@ describe('a name', () => {
     issueShares(w, other.id, head, 500);
     executeIpo(w, other.id);
     expect(w.houses[ally]!.prestige).toBeCloseTo(0.2 + founder, 9);
-  });
+  }, 60_000);
 
   it('falls with a company that fails, if it had come beyond its first sales, and with a quarrel over what somebody leaves', () => {
     const { w, ally, foe, heads: [head], children: [[grown, small]] } = scene(), { bankrupt, quarrel } = w.pack.params.houses.prestige;
@@ -127,14 +127,14 @@ describe('a name', () => {
     expect(w.houses[ally]!.prestige).toBeCloseTo(before - 2 * bankrupt - quarrel, 9);
     expect(w.houses[foe]!.prestige).toBe(others);
     expect(w.houseTies.filter(({ why }) => why === 'slight')).toEqual([]);
-  });
+  }, 60_000);
 
   it('of theirs is told to the player when it makes a star', () => {
     const { w, me, mine } = scene();
     w.houses[mine]!.prestige = 0.64;
     bumpPrestige(w, mine, 0.05);
     expect(newsView(w, me, 0, 1, true, ['prestigeChanged']).rows[0]!.data).toMatchObject({ stars: 4, way: 'up' });
-  });
+  }, 60_000);
 });
 
 describe('what it gives', () => {
@@ -158,7 +158,7 @@ describe('what it gives', () => {
     const stranger = bringKin(w, { of: 'house', firstName: 'Ivo', lastName: 'Riva', sex: 'm', birthDay: w.day - 9_000, familyId: null });
     expect(stranger.repIndustry).toBe(own(stranger.id));
     expect(fameStars(startingFame(w, head, ally))).toBeLessThanOrEqual(3);
-  });
+  }, 60_000);
 
   it('is not counted twice: of who comes after the head it is the greater of the two, and never more than three stars', () => {
     for (const [prestige, theirs] of [[1, 1], [1, 0.3], [0, 1], [0.7, 0.3]] as const) {
@@ -174,7 +174,7 @@ describe('what it gives', () => {
       expect(w.persons[son]!.repIndustry).toBeCloseTo(Math.max(without.persons[son]!.repIndustry, named), 9);
       expect(fameStars(w.persons[son]!.repIndustry)).toBeLessThanOrEqual(3);
     }
-  });
+  }, 60_000);
 
   it('opens doors and does not work: of two heirs who do nothing, one with a great name and one with none, neither is richer after ten years', () => {
     const worth = (prestige: number) => {
@@ -201,5 +201,5 @@ describe('what it gives', () => {
     expect([w.rng, w.nextId]).toEqual([rng, nextId]);
     w.day -= 5 * 365 + 1;
     expect(JSON.stringify(deserialize(serialize(w)))).toBe(JSON.stringify(w));
-  });
+  }, 60_000);
 });

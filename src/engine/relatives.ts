@@ -4,7 +4,7 @@
  */
 import { bearChild } from './children';
 import { greatDayOf } from './greatDays';
-import { beginWedding, endWedding, tellFamily } from './household';
+import { beginWedding, endWedding, familyGoesOn, tellFamily } from './household';
 import { among } from './houseLives';
 import { playedHouse } from './houses';
 import { joinByWedding } from './houseTies';
@@ -58,15 +58,28 @@ export const lastNameFor = (w: World, ...from: number[]): string =>
 /** Who carries on the family of the player: those who come from them, their brothers and sisters, and who comes from these. */
 const OF_LINE: readonly Relation[] = ['child', 'grandchild', 'descendant', 'sibling', 'nephew'];
 
+function isOfLine(w: World, id: Id): boolean {
+  if (!isTold(w, id)) return false;
+  const relation = relationOf(w, w.playerId!, id);
+  return relation !== null && OF_LINE.includes(relation);
+}
+
 /** Those who marry and have children by themselves: grown, of the player's blood, and not of those who came before them. */
 function ofTheirOwn(w: World): Id[] {
   if (w.playerId === null || w.persons[w.playerId]?.kin === undefined) return [];
-  const before = new Set(kinOf(w, w.playerId).parents);
-  return [...stepsFrom(w, w.playerId, Infinity).keys()].filter((id) => {
-    if (w.persons[id]?.deathDay !== null || before.has(id) || isMinor(w, id) || !isTold(w, id)) return false;
-    const relation = relationOf(w, w.playerId!, id);
-    return relation !== null && OF_LINE.includes(relation);
-  }).sort((a, b) => a - b);
+  return [...stepsFrom(w, w.playerId, Infinity).keys()].filter((id) => w.persons[id]?.deathDay === null && !isMinor(w, id) && isOfLine(w, id)).sort((a, b) => a - b);
+}
+
+/**
+ * Whether how somebody lives is seen to with the family of who is played, and not by the world: who is played, and who they are married to or court; their parents; and those of their line with who these are
+ * married to. Nobody else who comes with a wedding: they go on as before it, and so does who has separated from any of these (R253).
+ */
+export function isSeenTo(w: World, id: Id): boolean {
+  const { playerId } = w;
+  if (playerId === null || !familyGoesOn(w)) return false;
+  const spouse = spouseOf(w, id);
+  if ([id, spouse].includes(playerId) || w.player!.courtship?.withId === id || kinOf(w, playerId).parents.includes(id)) return true;
+  return isOfLine(w, id) || (spouse !== null && isOfLine(w, spouse));
 }
 
 /** How many notices of this kind of thing the player has had this year: beyond `noticesAYear` it happens, and is not told. */

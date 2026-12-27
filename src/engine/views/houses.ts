@@ -6,7 +6,7 @@ import { companiesOf } from '../captable';
 import { fameOf, fameStars } from '../fame';
 import { houseOf, isHouse, membersOf, playedHouse } from '../houses';
 import { isHolding } from '../holdings';
-import { tieTerms, tiesWith } from '../houseTies';
+import { speakerOf, tieTerms, tiesWith } from '../houseTies';
 import { isMinor, relationOf } from '../kin';
 import { estimate, publicNetWorth } from '../knowledge';
 import { age } from '../people';
@@ -71,11 +71,12 @@ export function housesView(w: World, obs: Id, sort: HouseSort = 'prestige', offs
 /** Null for a family that is no great one, or no more. The tree is that of any person (`treeView`), from its head. */
 export function houseView(w: World, obs: Id, familyId: Id): HouseView | null {
   if (!isHouse(w, familyId)) return null;
-  const members = membersOf(w, familyId), { headId } = w.houses[familyId]!;
+  const members = membersOf(w, familyId), { headId } = w.houses[familyId]!, speaker = speakerOf(w, familyId);
   const refs = companiesLed(w, members).map((id): CompanyRef & { isHolding: boolean } => ({ id, name: companyOf(w, id).name, isHolding: isHolding(companyOf(w, id)) }));
   return {
     ...rowOf(w, familyId), ties: tieViews(w, familyId), led: refs,
     people: members.map((id) => ({ person: lifePerson(w, id)!, age: age(w, w.persons[id]!), relation: id === headId ? 'self' : relationOf(w, headId, id) ?? 'relative', isMinor: isMinor(w, id), isHead: id === headId })),
+    ...(isMinor(w, headId) && { speaker: speaker === null ? null : lifePerson(w, speaker) }),
     may: stateOf(w, obs) === null ? { alliance: 'notAHouse', peace: null } : tieTerms(w, obs, familyId),
   };
 }

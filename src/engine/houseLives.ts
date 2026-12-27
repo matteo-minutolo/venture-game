@@ -1,7 +1,7 @@
 /**
  * How a great family of the world lives, a year at a time: who marries and whom, now and then a separation, the children who are born, and what forms in them as they grow. By the same chances and the same
  * functions as the relatives of the player (relatives.ts, children.ts), and by `hash01` alone (`HOUSE_DRAW`): whatever they do moves neither the ids nor the draws of the world. Nothing here is of
- * who has the name of a real person (R203), nor of who has to do with who is played, whose family sees to them.
+ * who has the name of a real person (R203), nor of who is played and their own, whose lives are seen to elsewhere (`isSeenTo`, relatives.ts).
  */
 import { atAge } from './abilities';
 import { addMonths, yearsBetween, ymd } from './calendar';
@@ -10,11 +10,11 @@ import { tellHouse } from './greatHouses';
 import { beginWedding, endWedding } from './household';
 import { isHouse, membersOf } from './houses';
 import { makeTie, tieBetween } from './houseTies';
-import { isCloseKin, isInHand, isMinor, kinOf, spouseOf } from './kin';
+import { isCloseKin, isMinor, kinOf, spouseOf } from './kin';
 import { HOUSE_DRAW } from './kinIds';
 import { bornLook } from './looks';
 import { bringKin } from './people';
-import { firstNameFor, lastNameFor } from './relatives';
+import { firstNameFor, isSeenTo, lastNameFor } from './relatives';
 import { hash01 } from './rng';
 import type { Id, World } from './types';
 
@@ -31,8 +31,8 @@ const YOUNG = 40;
 export const isReal = ({ identities, persons }: World, id: Id): boolean =>
   identities !== undefined && (identities.personIds.includes(id) || identities.familyIds.includes(persons[id]!.familyId));
 
-/** Whether the world decides how they live: alive, of age, and nobody that who is played has to do with. */
-export const livesByThemself = (w: World, id: Id): boolean => w.persons[id]?.deathDay === null && !isMinor(w, id) && !isReal(w, id) && !(w.playerId !== null && isInHand(w, id));
+/** Whether the world decides how they live: alive, of age, and nobody whose life is seen to with the family of who is played (`isSeenTo`). It is not asked whether a deal with them would be one with oneself: that is so of whoever is of a family the player has married into, for ever, and they go on living. */
+export const livesByThemself = (w: World, id: Id): boolean => w.persons[id]?.deathDay === null && !isMinor(w, id) && !isReal(w, id) && !isSeenTo(w, id);
 
 const ageOf = (w: World, id: Id): number => yearsBetween(w.persons[id]!.birthDay, w.day);
 const drawOf = (w: World, id: Id, what: number): number => hash01(w.seed, id, HOUSE_DRAW, ymd(w.day).y, what);

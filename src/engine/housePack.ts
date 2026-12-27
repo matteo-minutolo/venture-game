@@ -1,6 +1,6 @@
 /** What a data pack says of the great families: which they are, how they live, what joins and parts them, and what their name is worth. Apart from datapack.ts as familyPack.ts is, and like it loading nothing of the engine but types.ts. */
 import { z } from 'zod';
-import type { FamilyKind } from './types';
+import type { Cents, FamilyKind } from './types';
 
 export interface HouseParams {
   /** `world`: the most important families of the world marry, have children, divide and quarrel. `player`, in games begun before them: there is that of who is played, and no other. */
@@ -34,8 +34,9 @@ export interface HouseParams {
     partnersPart: number;
     partnersY: number;
     most: number;
-    /** What peace costs, as a part of what the head of the other is worth to everybody; and for how many months after a feud has begun nobody hears of it. */
+    /** What peace costs, as a part of what all of the other family are worth to everybody, and at least; and for how many months after a feud has begun nobody hears of it. */
     peacePart: number;
+    peaceLeast: Cents;
     restMonths: number;
   };
   /** All of it 0..1, as fame is: a quarter is a star. */
@@ -71,7 +72,7 @@ export const housesSchema = z.strictObject({
   members: z.int().min(2).max(40), rememberedYears: years,
   ways: z.strictObject({ among: part, wills: part, early: part }),
   ties: z.strictObject({
-    lean: part, ownMind: z.int().min(0).max(100), allianceYears: years, feudYears: years, partnersYears: years, partnersPart: part, partnersY: part, most: z.int().min(1).max(20), peacePart: part, restMonths: z.int().min(0).max(120),
+    lean: part, ownMind: z.int().min(0).max(100), allianceYears: years, feudYears: years, partnersYears: years, partnersPart: part, partnersY: part, most: z.int().min(1).max(20), peacePart: part, peaceLeast: z.int().min(0), restMonths: z.int().min(0).max(120),
   }),
   prestige: z.strictObject({
     start: z.strictObject({ unknown: part, comfortable: part, business: part, famous: part }),

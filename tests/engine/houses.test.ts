@@ -214,7 +214,7 @@ describe('how they live', () => {
     expect(spouseOf(w, one)).not.toBe(other);
   });
 
-  it('nothing happens to who is of the family of the player, or has a real name', () => {
+  it('nothing happens to who is married to who is played, or courted by them, or has a real name', () => {
     const { w, me, ally, children: [[grown]] } = scene();
     w.pack.params.dynasty.relatives.marryY = [[18, 1]];
     const { daughter } = addFamily(w);
@@ -222,9 +222,14 @@ describe('how they live', () => {
     const twin = structuredClone(w);
     beginWedding(twin, me, grown);
     const kin = twin.nextHouseKinId;
-    endWedding(twin, me, 'parted');
     aged(twin, grown, 30);
     twin.families[ally]!.memberIds = [grown];
+    twin.pack.params.dynasty.relatives.partY = 1;
+    liveYear(twin, ally);
+    expect([spouseOf(twin, grown), twin.nextHouseKinId]).toEqual([me, kin]);
+    // Nor to whom they court.
+    endWedding(twin, me, 'parted');
+    twin.player!.courtship = { withId: grown, since: twin.day, warmth: 50, lately: [] };
     liveYear(twin, ally);
     expect([spouseOf(twin, grown), twin.nextHouseKinId]).toEqual([null, kin]);
     aged(w, grown, 30);
@@ -456,4 +461,44 @@ it('with somebody who plays, too', () => {
   advanceDays(w, 3 * 366);
   expect(checkInvariants(w)).toEqual([]);
   expect(othersOf(w).every((id) => fameOf(w, w.houses[id]!.headId) >= 0)).toBe(true);
+});
+
+describe('a family that who is played has married into (R253)', () => {
+  /** So many years, month by month and nothing else, of that family of the world; how many of it there are at the end, and how many weddings there have been. */
+  const lived = (how: 'elsewhere' | 'into' | 'parted' | 'child', seed: number) => {
+    const { w, me, ally, children: [[grown, small]] } = scene();
+    w.seed = seed;
+    w.pack.params.houses.members = 40;
+    const other = bringKin(w, { firstName: 'Ivo', lastName: 'Riva', sex: 'm', birthDay: w.persons[me]!.birthDay, familyId: null }).id;
+    if (how === 'child') {
+      const { son } = addFamily(w);
+      beginWedding(w, son, grown);
+    } else {
+      beginWedding(w, me, how === 'elsewhere' ? other : grown);
+      if (how === 'parted') endWedding(w, me, 'parted');
+    }
+    const from = w.day;
+    for (let month = 1; month <= 12 * 45; month++) {
+      w.day = addMonths(from - (ymd(from).d - 1), month);
+      stepHousesMonth(w);
+    }
+    const born = w.families[ally]!.memberIds.filter((id) => w.persons[id]?.deathDay === null);
+    return { alive: born.length, wed: spouseOf(w, small) !== null || kinOf(w, small).partners.length > 0, w, grown, me };
+  };
+
+  it('goes on living: its people marry and have children as if it had been somebody else, for forty-five years; and after a separation, who had been married to them too', () => {
+    const seeds = Array.from({ length: 12 }, (_, i) => 50 + i), of = (how: Parameters<typeof lived>[0]) => seeds.map((seed) => lived(how, seed));
+    const sum = (all: { alive: number }[]) => all.reduce((n, { alive }) => n + alive, 0);
+    const [elsewhere, into, parted, child] = [of('elsewhere'), of('into'), of('parted'), of('child')];
+    expect(sum(elsewhere)).toBeGreaterThan(seeds.length * 4);
+    // One of the two who could go on with it has their children with who is played: the other has theirs as before. Without, there were three of them for ever.
+    for (const all of [into, child]) {
+      expect(sum(all)).toBeGreaterThan(0.5 * sum(elsewhere));
+      expect(all.filter(({ wed }) => wed).length).toBeGreaterThan(seeds.length / 2);
+    }
+    expect(sum(parted)).toBeGreaterThan(0.8 * sum(elsewhere));
+    expect(parted.some(({ w, grown }) => kinOf(w, grown).partners.length > 1)).toBe(true);
+    // Who is played, and who they are married to, are never married to others by the world.
+    for (const { w, me, grown } of into) expect([spouseOf(w, me), spouseOf(w, grown)]).toEqual([grown, me]);
+  }, 120_000);
 });

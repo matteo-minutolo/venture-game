@@ -152,7 +152,8 @@ describe('what there is between two of them', () => {
     const { since } = ties.tieBetween(w, mine, foe)!;
     w.day += 400;
     ties.makeTie(w, foe, mine, 'feud', 'slight');
-    expect(ties.tieBetween(w, mine, foe)).toMatchObject({ since, why: 'takeover' });
+    expect(since).toBeLessThan(w.day);
+    expect(ties.tieBetween(w, mine, foe)).toMatchObject({ since: w.day, why: 'slight' });
     expect(ties.tieBetween(w, mine, foe)!.until).toBeGreaterThan(w.day + 14 * 365);
     ties.makeTie(w, foe, mine, 'alliance', 'wedding');
     expect(ties.tieBetween(w, mine, foe)).toMatchObject({ since: w.day, kind: 'alliance', why: 'wedding' });

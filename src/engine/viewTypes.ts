@@ -2062,6 +2062,8 @@ export interface HouseView extends HouseRow {
   led: (CompanyRef & { isHolding: boolean })[];
   /** What each is to the head. */
   people: { person: LifePerson; age: number; relation: Relation | 'self'; isMinor: boolean; isHead: boolean }[];
+  /** Of a family led by somebody under age: who answers for it, whoever looks after them; null if there is nobody, and then nobody hears. Absent where who leads it answers. */
+  speaker?: LifePerson | null;
   /** What the player may ask of them: why not, or null if they may; and what peace would cost, null where there is no feud. */
   may: { alliance: ErrorCode | null; peace: { cost: Cents; block: ErrorCode | null } | null };
 }

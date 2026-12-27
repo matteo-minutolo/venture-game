@@ -4,7 +4,7 @@ I numeri stanno in `src/datapacks/fittizio-it/family.json`. Come si rifanno le m
 
 ## In breve
 
-- **Una famiglia costa, ma non rovina nessuno.** Chi ha un lavoro, si sposa e ha tre figli dopo vent'anni ha un quinto in meno di chi è rimasto solo.
+- **Una famiglia costa, ma non rovina chi ha un lavoro.** Chi ha un lavoro, si sposa e ha tre figli dopo vent'anni ha un quinto in meno di chi è rimasto solo.
 - **Nessuno dei trucchi provati rende**: né sposarsi e separarsi, né sposare per le quote, né adottare per avere manodopera, né riempire un'azienda di parenti.
 - **Una famiglia lasciata a se stessa dura.** Dopo cento, duecento e trecento anni c'è ancora qualcuno di grande in 19 mondi su 20.
 - **Trecento anni di famiglia pesano poco**: 38 parenti vivi, 199 ricordati, circa 74 KB nel salvataggio.
@@ -34,7 +34,7 @@ Mondi 1 – 20. Chi si sposa e ha tre figli, contro la stessa persona rimasta so
 | Investe con cura, senza lavorare | 0,89 | 0,81 | 0,67 | 0,61 |
 
 - **La riga da guardare è la prima.** Chi investe trova ogni tanto l'azienda che vale cento volte tanto: basta poco perché due partite prendano strade diverse. Lo scarto dovuto al caso, dopo vent'anni, è di circa un terzo.
-- **Nessuno è fallito**, in 80 partite di vent'anni, contando la prova finale.
+- **È fallito uno solo**, in 120 partite di vent'anni. Nelle prime 80, prova finale compresa, nessuno. Nelle 40 rigiocate dopo aver cambiato i numeri d'identità dei parenti, che cambiano la fortuna e non le regole, uno: investiva tutto in aziende nuove, non lavorava, e quando gli investimenti sono andati male le spese di casa hanno fatto il resto.
 - **Ci si sposa dopo nove mesi**, se si esce insieme due volte al mese: è il minimo. Chi si trascura ci mette di più, o non ci arriva.
 - **Chi vuole tre figli li ha**, in tutte e 80 le partite. Fra gli investitori, in 16 partite su 40 almeno uno è adottato, perché gli anni erano passati.
 - **I parenti si fanno sentire al massimo quattro volte l'anno**; il limite è sei.

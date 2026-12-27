@@ -6,10 +6,10 @@ import { applyCommand } from '../../src/engine/commands';
 import { setExtra } from '../../src/engine/columns';
 import { divide } from '../../src/engine/estate';
 import { beginWedding } from '../../src/engine/household';
-import { kinOf, relationOf } from '../../src/engine/kin';
+import { foundOf, kinOf, relationOf } from '../../src/engine/kin';
 import { transfer } from '../../src/engine/ledger';
 import { forgetDistant } from '../../src/engine/relatives';
-import { deserialize } from '../../src/engine/save';
+import { deserialize, serialize } from '../../src/engine/save';
 import { advanceDays } from '../../src/engine/tick';
 import { WORLD } from '../../src/engine/types';
 import { familyView, storyView, treeView } from '../../src/engine/views';
@@ -30,9 +30,18 @@ it('of two found to come from who is played, in a save of version 12, each has h
   w.dynasty!.grace = {};
   aged(w, 100);
   advanceDays(w, 35);
+  // Asked before anybody has been found, and of the same world: whoever comes is there all the same.
+  expect(foundOf(w, me)).toEqual([]);
   expect(applyCommand(w, { c: 'recogniseHeirs', names: [{ firstName: 'Bianca', sex: 'f' }, { firstName: 'Ugo', sex: 'm' }] })).toEqual({ ok: true });
   const found = Object.values(w.persons).filter(({ kin }) => kin?.from === me).map(({ id }) => id);
   expect(parts(w)).toEqual(found.map((id) => [id, 500]));
+  const all = foundOf(w, me);
+  expect(all).toEqual(expect.arrayContaining(found));
+  // Everybody there is, alive and dead, is read once for all the times it is asked.
+  let reads = 0;
+  const watched = { ...w, persons: new Proxy(w.persons, { ownKeys: (all) => { reads++; return Reflect.ownKeys(all); } }) };
+  for (let i = 0; i < 20; i++) expect(foundOf(watched, me)).toEqual(all);
+  expect(reads).toBe(1);
   // They stand in Casa, on their own, and in the tree under who joins them to the player; and are descendants everywhere.
   expect(familyView(w, me)!.found.map(({ person: { id }, relation, isHome }) => [id, relation, isHome])).toEqual(found.map((id) => [id, 'descendant', false]));
   const nodes = new Map(treeView(w, me, me, 4)!.nodes.map((one) => [one.id, one]));
@@ -56,6 +65,8 @@ it('of two found to come from who is played, in a save of version 12, each has h
     expect(found.map((id) => relationOf(w, me, id))).toEqual(['descendant', 'descendant']);
     hasWed ||= found.some((id) => kinOf(w, id).partners.length > 0);
   }
+  // Not by when it is asked: opened again, or with one of them dead, it is the same.
+  expect(foundOf(deserialize(serialize(w)), me)).toEqual(foundOf(w, me));
   // It was a wedding that broke it.
   if (!hasWed) beginWedding(w, found[0]!, mkPerson(w).id);
   expect(parts(w)).toEqual(found.map((id) => [id, 500]));

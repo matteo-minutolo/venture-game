@@ -1,12 +1,1 @@
-{
-  "check": {
-    "parts": [
-      "lint",
-      "typecheck",
-      "build",
-      "unit",
-      "e2e"
-    ],
-    "repeat": 1
-  }
-}
+{ "minutes": 60, "resume": [52127993594, 52147746867, 52154325551], "soak": { "firstSeed": 1, "files": ["threeDeaths", "dynasties"] } }

@@ -259,7 +259,7 @@ describe('relatives live by themselves', () => {
     const living: number[] = [], told: number[] = [];
     for (let year = 0; year < 300; year++) {
       // Who is played does not die in the meantime: it is of the others that it is asked how they live.
-      w.dynasty!.grace = { until: addMonths(w.day, 24) };
+      w.dynasty!.grace = { until: addMonths(w.day, 24), came: true };
       for (let i = 0; i < 365; i++) advanceDay(w);
       for (const key in w.persons) if (isKinId(Number(key))) seen.add(Number(key));
       living.push(Object.keys(w.persons).length);

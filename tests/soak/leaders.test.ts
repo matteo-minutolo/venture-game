@@ -16,7 +16,7 @@ import { tidyWork } from '../../src/engine/commands';
 import { onPlayerPurchase } from '../../src/engine/playerBooks';
 import { attentionOf } from '../../src/engine/roles';
 import { appointCeo } from '../../src/engine/team';
-import type { Id, World } from '../../src/engine';
+import type { Company, Id, World } from '../../src/engine';
 import { game } from './games';
 import { soakSeeds } from './players';
 import { answerCards, daring, hireTheBest } from './work';

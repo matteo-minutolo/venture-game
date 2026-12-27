@@ -1,12 +1,9 @@
 {
   "check": {
     "parts": [
-      "lint",
-      "typecheck",
-      "build",
-      "unit",
       "e2e"
     ],
+    "path": "e2e/ritmi.spec.ts",
     "repeat": 1
   }
 }

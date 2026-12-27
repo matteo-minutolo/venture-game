@@ -1,4 +1,5 @@
 /** Birth, yearly dividends, distress and death of companies. */
+import { everyPerson, postsHeld } from './beside';
 import { isMajor } from './careers';
 import { handDown, onPayOut, onProceeds } from './books';
 import { cancelAllShares, holdersOf, issueShares } from './captable';
@@ -255,10 +256,9 @@ export function possibleFounders(w: World): Id[] {
   const player = w.playerId === null ? undefined : w.persons[w.playerId], near = new Set(player === undefined ? [] : stepsFrom(w, player.id, Infinity).keys());
   const isTheirs = (id: Id) => (near.has(id) || w.persons[id]!.familyId === player?.familyId) && isTold(w, id);
   const found: Id[] = [];
-  // Keys that are ids are read in ascending order; everybody is asked about every month, so without a list for each question.
-  for (const key in w.persons) {
-    const { id, deathDay, isPlayer } = w.persons[key]!;
-    if (deathDay === null && !isPlayer && id !== w.playerId && !isKinId(id) && !(isFamilyKinId(id) && isMinor(w, id)) && !isTheirs(id) && (w.roles[id] === undefined || !works(id))) found.push(id);
+  // By ascending id.
+  for (const { id, deathDay, isPlayer } of everyPerson(w)) {
+    if (deathDay === null && !isPlayer && id !== w.playerId && !isKinId(id) && !(isFamilyKinId(id) && isMinor(w, id)) && !isTheirs(id) && (postsHeld(w, id) === undefined || !works(id))) found.push(id);
   }
   return found;
 }

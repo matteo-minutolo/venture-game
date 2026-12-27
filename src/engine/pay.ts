@@ -5,6 +5,7 @@
  */
 import { isPlayersTeam, likingSeen } from './bonds';
 import { abilityFor } from './abilities';
+import { personOf } from './beside';
 import { isHolding, isPaidBy } from './holdings';
 import { seatFeeM } from './jobs';
 import { abilityStars, averagePersonStars } from './knowledge';
@@ -26,7 +27,7 @@ export const EXEC_AREAS: readonly ExecArea[] = ['finance', 'operations', 'commer
  * which pay would otherwise give away; nothing for a post held by nobody, nor from a holding that is not the one that pays them (`isPaidBy`).
  */
 export function salaryFor(w: World, c: Company, personId: Id, post: ExecArea | 'ceo'): Cents {
-  if (w.persons[personId] === undefined || (post === 'ceo' && isHolding(c) && c.ceoId === personId && !isPaidBy(w, personId, c.id))) return 0;
+  if (personOf(w, personId) === undefined || (post === 'ceo' && isHolding(c) && c.ceoId === personId && !isPaidBy(w, personId, c.id))) return 0;
   const { execSalaryM, ceoPayM, salaryPerStar } = w.pack.params.team;
   const base = (post === 'ceo' ? ceoPayM : execSalaryM)[c.stage];
   const { low, high } = abilityStars(w, WORLD, personId, abilityFor(post));

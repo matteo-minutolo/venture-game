@@ -8,6 +8,7 @@
  * their own, and then only in what regards the player; and nobody's abilities ever come from them. Asked here, and by no caller.
  */
 import { shiftAbilities } from './abilities';
+import { personOf } from './beside';
 import { LEVERS } from './characterPack';
 import type { Lever, TraitDef } from './characterPack';
 import { setExtra } from './columns';
@@ -189,7 +190,7 @@ export const addedTo = (w: World, person: Person, index: number): number => char
  * none. Hidden: a view asks `traitsSeen`.
  */
 export function traitsOf(w: World, personId: Id): TraitId[] {
-  const person = w.persons[personId];
+  const person = personOf(w, personId);
   return person === undefined || person.deathDay !== null ? [] : [...characterOf(w, person).traits];
 }
 
@@ -211,7 +212,7 @@ function countHere(w: World, personId: Id, companyId: Id | null, withPlayer: boo
  * company it is about, null for none; `withPlayer` says that it is a decision about the player: something the player proposed, sells, buys or asks for.
  */
 export function leverOf(w: World, personId: Id, lever: Lever, companyId: Id | null, withPlayer = false): number {
-  const person = w.persons[personId];
+  const person = personOf(w, personId);
   if (person === undefined || person.deathDay !== null || !countHere(w, personId, companyId, withPlayer)) return 0;
   const pulls = isWhole(w, personId) ? characterOf(w, person).pulls : pullsOf(catalogueIn(w), countedOf(w, personId));
   return pulls[lever] * w.pack.params.traits.levers[lever];

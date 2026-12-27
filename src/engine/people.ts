@@ -7,6 +7,7 @@ import { divide, settleEstate } from './estate';
 import { estateRules, passDues } from './estateTax';
 import { initialFame } from './fame';
 import { basisOf } from './basis';
+import { personCame } from './beside';
 import { takeWithCost } from './gifts';
 import { sellEstate } from './holdingMoney';
 import { freeFirstName } from './identities';
@@ -98,6 +99,7 @@ export function createPerson(
     ...(flat !== undefined && { flat }),
   };
   w.persons[person.id] = person;
+  personCame(w, person);
   w.families[person.familyId]!.memberIds.push(person.id);
   return person;
 }
@@ -131,6 +133,7 @@ export function bringKin(w: World, { familyId, firstName, lastName, sex, birthDa
   };
   for (const key of ['look', 'traits', 'kin', 'gifts'] as const) if (extras[key] !== undefined) setExtra(person, key, extras[key]);
   w.persons[id] = person;
+  personCame(w, person);
   family.memberIds.push(id);
   return person;
 }

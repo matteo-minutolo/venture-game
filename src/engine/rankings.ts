@@ -5,6 +5,7 @@
  * and for tests. Never for a view, which has league tables of its own built on what
  * everybody can tell.
  */
+import { everyPerson } from './beside';
 import { companiesOf, stake } from './captable';
 import { isHolding, throughValue, topHoldings, worthTo } from './holdings';
 import { valueOf } from './ideaWorth';
@@ -28,7 +29,7 @@ export function netWorth(w: World, holderId: Id): Cents {
 
 /** The richest living people who are of age, richest first; ties by ascending id. */
 export function richestPersons(w: World, n: number): { personId: Id; netWorth: Cents }[] {
-  return Object.values(w.persons)
+  return everyPerson(w)
     .filter((p) => p.deathDay === null && !isMinor(w, p.id))
     .map((p) => ({ personId: p.id, netWorth: netWorth(w, p.id) }))
     .sort((a, b) => b.netWorth - a.netWorth || a.personId - b.personId)

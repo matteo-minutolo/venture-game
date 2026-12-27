@@ -57,7 +57,7 @@ function ChapterPages({ chapter, before, n }: { chapter: Chapter; before: Chapte
   );
 }
 
-function End({ story }: { story: StoryView }) {
+function End({ story, onRead }: { story: StoryView; onRead(): void }) {
   const last = story.chapters.at(-1)!;
   return (
     <>
@@ -67,6 +67,7 @@ function End({ story }: { story: StoryView }) {
           <h2>{fill(t.end, { family: story.family })}</h2>
           <p>{fill(t.endText, { name: nameOf(last.person) })}</p>
           {sumText(story).map((line) => <p key={line} className="num">{line}</p>)}
+          <p><button type="button" className="plain" onClick={onRead}>{t.read}</button></p>
         </div>
       </Leaf>
     </>
@@ -93,7 +94,7 @@ export function Story({ story, startAt = 0, onKeep, children }: { story: StoryVi
       <div className="book-place">
         <button type="button" className="book-turn" aria-label={t.prev} disabled={at === 0} onClick={() => go(at - 1)}>‹</button>
         <article ref={book} className="book" tabIndex={-1} aria-label={fill(t.title, { family: story.family })} aria-live="polite">
-          <div key={at} className={at === 0 ? 'spread cover' : 'spread'}>{at === 0 ? <Cover story={story} /> : chapter !== undefined ? <ChapterPages chapter={chapter} before={chapters[at - 2] ?? null} n={at - 1} /> : <End story={story} />}</div>
+          <div key={at} className={at === 0 ? 'spread cover' : 'spread'}>{at === 0 ? <Cover story={story} /> : chapter !== undefined ? <ChapterPages chapter={chapter} before={chapters[at - 2] ?? null} n={at - 1} /> : <End story={story} onRead={() => go(0)} />}</div>
         </article>
         <button type="button" className="book-turn" aria-label={t.next} disabled={at === count - 1} onClick={() => go(at + 1)}>›</button>
       </div>

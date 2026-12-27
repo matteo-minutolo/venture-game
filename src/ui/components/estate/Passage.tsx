@@ -149,7 +149,8 @@ function GoesOn({ view, onBack, onGoOn }: { view: PassingView; onBack(): void; o
 export function Passage({ view, onGoOn }: { view: PassingView; onGoOn(id: Id): Promise<string | null> }) {
   const [isOn, setOn] = useState(false);
   return (
-    <main className={isOn ? 'passage dawn' : 'passage'} aria-label={t.label} data-testid="passage">
+    // The keys of the game, which stop time and start it, are for later: here they are those of a page.
+    <main className={isOn ? 'passage dawn' : 'passage'} role="dialog" aria-modal="true" aria-label={t.label} data-testid="passage">
       {isOn ? <GoesOn view={view} onBack={() => setOn(false)} onGoOn={onGoOn} /> : <Gone view={view} onNext={() => setOn(true)} />}
     </main>
   );

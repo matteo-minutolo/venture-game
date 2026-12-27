@@ -95,12 +95,12 @@ export const estatePage = {
   },
 
   story: {
-    title: 'La storia dei {family}', tab: 'Storia', cover: 'La storia della famiglia', family: '{family}', from: 'dal {year}', fromTo: '{from} – {to}', open: 'Comincia a leggere',
+    title: 'La storia dei {family}', tab: 'Storia', cover: 'La storia della famiglia', family: '{family}', from: 'dal {year}', fromTo: '{from} – {to}', read: 'Leggila dall’inizio',
     chapter: 'Capitolo {n}', ordinals: ['primo', 'secondo', 'terzo', 'quarto', 'quinto', 'sesto', 'settimo', 'ottavo', 'nono', 'decimo'], index: 'I capitoli', prev: 'Pagina precedente', next: 'Pagina successiva', page: '{n} di {of}',
     keep: 'Conserva il libro', keepHelp: 'Scarica la storia in un file che si apre con qualunque browser, anche senza il gioco.', kept: 'Il libro è fra i tuoi file scaricati.',
     companies: 'Le aziende', founded: 'Fondate', led: 'Guidate', lost: 'Perse', days: 'I giorni', children: 'I figli', noDays: 'Di questi anni nessuno ha scritto niente.',
     end: 'Qui finisce la storia dei {family}.', endText: 'Dopo {name} non c’è più nessuno della famiglia. Il mondo va avanti, e quello che avete fatto resta.', sumOne: 'Una generazione, {years} anni.', sum: '{n} generazioni, {years} anni.', sumCompanies: '{n} aziende fondate.', sumCompaniesOne: 'Un’azienda fondata.',
-    watch: 'Guarda il mondo che va avanti', other: 'Comincia un’altra storia', on: 'La storia continua.',
+    games: 'Le tue partite', other: 'Comincia un’altra storia',
     /** The text of a chapter, a sentence for each thing that is known. */
     says: {
       first: '{name} comincia nel {year}, a {age}, con {worth}.', firstPlain: '{name} comincia nel {year}, a {age}.',

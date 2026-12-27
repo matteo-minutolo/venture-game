@@ -6,7 +6,7 @@
 /** A copy of `src/datapacks/fittizio-it/estate.json` as it was when this step was released, but for its notes: only what the player and their relatives leave is divided and taxed. */
 export const ESTATES_FOR_OLD_GAMES = {
   reach: 'player',
-  tax: { exemptEach: 100000000, exemptMost: 300000000, brackets: [[0, 0.1], [1000000000, 0.2], [10000000000, 0.3]], years: 5, keepMonths: 6, sharesPart: 0.5 },
+  tax: { exemptEach: 100000000, rate: 0.05, years: 5, keepMonths: 6, sharesPart: 0.5 },
   split: { spouseY: 0.1 },
   gifts: { countYears: 10, answerYears: 5, aYear: 12 },
   slighted: { below: 0.5, most: -60 },
@@ -60,5 +60,15 @@ export function toEstates(raw: any): any {
     pacts: {},
     passing: null,
   };
+}
+
+/**
+ * A game of version 15 may have been saved with the rates of before it was published (R271): from now on it goes by those of today. What is due already stays as it was, and so does the tax that was paid on a gift.
+ */
+export function toOneRate(raw: any): any {
+  const estate = raw.pack?.params?.estate;
+  if (estate?.tax?.brackets === undefined) return raw;
+  const { exemptEach, years, keepMonths, sharesPart } = estate.tax, { rate } = ESTATES_FOR_OLD_GAMES.tax;
+  return { ...raw, pack: { ...raw.pack, params: { ...raw.pack.params, estate: { ...estate, tax: { exemptEach, rate, years, keepMonths, sharesPart } } } } };
 }
 /* eslint-enable @typescript-eslint/no-explicit-any */

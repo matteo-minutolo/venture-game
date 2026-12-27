@@ -1880,6 +1880,8 @@ export interface EstateNowView {
   will: (Omit<Will, 'day'> & { writtenIso: string }) | null;
   isOfAge: boolean;
   retirement: { block: ErrorCode | null; fromAge: number };
+  /** The tax on what each heir has, or is given: nothing up to `exempt`, and `rate` of what is above. */
+  taxRule: { exempt: Cents; rate: number };
   /** `countYears`: for how long they count again in the tax; `answerYears`: for how long who has had them answers for the debts of the player. */
   gifts: { left: number; countYears: number; answerYears: number; made: { to: LifePerson | null; iso: string; company: CompanyRef | null; value: Cents; tax: Cents }[] };
   /** What the player has still to pay of the tax on what others have left them (`payTaxDue` [fromId]). */
@@ -1899,10 +1901,9 @@ export interface EstateNowView {
 /** And what would come of it all, with the will there is or with one that is being written: it is worked out on a copy of the world (query `estate` [will], where null is with none). */
 export interface EstateView extends EstateNowView {
   total: Cents;
-  /** Of the whole; in how many years, if not at once; and what goes untaxed. */
+  /** Of the whole; and in how many years, if not at once. */
   tax: Cents;
   taxYears: number;
-  untaxed: Cents;
   /** The first is who is offered first to go on as. Empty: the dynasty would end. */
   heirs: HeirView[];
   /** Who would hold it against who has more, whoever has nothing included. */

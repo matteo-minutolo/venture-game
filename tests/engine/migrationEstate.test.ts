@@ -189,8 +189,8 @@ describe('what a save may hold of what people leave', () => {
   it('spoils of the numbers of the pack are refused one at a time', () => {
     const { estate } = good.pack.params;
     const spoil: [string, (params: any) => void][] = [
-      ['reach', (p) => (p.reach = 'nobody')], ['tax', (p) => (p.tax.exemptEach = p.tax.exemptMost + 1)], ['tax', (p) => (p.tax.brackets[0][0] = 5)], ['tax', (p) => p.tax.brackets.reverse()], ['tax', (p) => (p.tax.brackets = [])],
-      ['tax', (p) => (p.tax.brackets[2][1] = 0.05)], ['tax', (p) => (p.tax.years = 0)], ['tax', (p) => (p.tax.keepMonths = -1)], ['tax', (p) => (p.tax.sharesPart = 2)], ['split', (p) => (p.split.spouseY = -0.1)],
+      ['reach', (p) => (p.reach = 'nobody')], ['tax', (p) => (p.tax.exemptEach = -1)], ['tax', (p) => (p.tax.exemptEach = 0.5)], ['tax', (p) => (p.tax.rate = 0.95)], ['tax', (p) => (p.tax.rate = -0.05)],
+      ['tax', (p) => (p.tax.brackets = [[0, 0.1]])], ['tax', (p) => (p.tax.years = 0)], ['tax', (p) => (p.tax.keepMonths = -1)], ['tax', (p) => (p.tax.sharesPart = 2)], ['split', (p) => (p.split.spouseY = -0.1)],
       ['gifts', (p) => (p.gifts.answerYears = 11)], ['gifts', (p) => (p.gifts.aYear = 0)], ['slighted', (p) => (p.slighted.most = 5)], ['slighted', (p) => (p.slighted.below = 1.5)], ['retirement', (p) => (p.retirement.fromAge = 12)],
       ['retirement', (p) => delete p.retirement.keepYears], ['pact', (p) => (p.pact.leaveBelow = 50)], ['pact', (p) => (p.pact.years = 0.5)], ['passage', (p) => (p.passage.famePart = 1.1)], ['passage', (p) => (p.passage.fameStars = 9)],
       ['passage', (p) => (p.passage.houseY = -1)], ['passage', (p) => (p.passage.contactsMost = 101)], ['grace', (p) => (p.grace.descendants = 4)], ['grace', (p) => (p.grace.ages = [50, 20])], ['grace', (p) => (p.grace.fromAge = '60')],
@@ -201,4 +201,15 @@ describe('what a save may hold of what people leave', () => {
       expect(problemsInSave(w).join('\n'), where).toContain(where);
     }
   });
+});
+
+it('a game saved with the rates of before (R271) opens with those of today, and with what was due already as it was', () => {
+  const w = withPlayer('medium', { world: smallWorld(820, 0.02) }), { son: personId } = addLegacy(w);
+  w.taxDue = [{ personId, fromId: w.playerId!, left: 123_456_78, parts: 4, nextDay: w.day + 50 }];
+  const raw = JSON.parse(serialize(w)), { exemptEach, years, keepMonths, sharesPart } = raw.pack.params.estate.tax;
+  raw.pack.params.estate.tax = { exemptEach, exemptMost: 300_000_000, brackets: [[0, 0.1], [1_000_000_000, 0.2], [10_000_000_000, 0.3]], years, keepMonths, sharesPart };
+  const opened = deserialize(JSON.stringify(raw));
+  expect(opened.pack.params.estate.tax).toEqual(rawEstate.tax);
+  expect(opened.taxDue).toEqual(w.taxDue);
+  expect(serialize(opened)).toBe(serialize(w));
 });

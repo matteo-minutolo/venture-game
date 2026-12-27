@@ -11,7 +11,7 @@ import { bindingPosts, meet, meetThoseOf, mostImportant } from './careers';
 import { setExtra } from './columns';
 import { endDynasty } from './dynastyStory';
 import { divide, settleEstate, toldOf } from './estate';
-import { duesOf, partsNow, worthForTax } from './estateTax';
+import { duesOf, worthForTax } from './estateTax';
 import { fameOf } from './fame';
 import { promiseAgain, promisesOf, takeUpFounded } from './founded';
 import { closeMotionsOf, pendingMotions } from './governance';
@@ -222,7 +222,7 @@ export const isLeftOut = (w: World, beforeId: Id, heirId: Id, parts: readonly Es
 /** What the player reads of it on that day, in the order in which they will ask it; of their seats, last of all, `tellSeats`. */
 function tellPassage(w: World, beforeId: Id, parts: readonly EstatePart[], contacts: number): void {
   const heirId = w.playerId!, part = parts.find(({ personId }) => personId === heirId);
-  const left = w.taxDue.reduce((sum, due) => (due.personId === heirId && due.fromId === beforeId && due.held === undefined ? sum + due.left : sum), 0), years = partsNow(w, heirId, beforeId);
+  const left = w.taxDue.reduce((sum, due) => (due.personId === heirId && due.fromId === beforeId ? sum + due.left : sum), 0), { years } = w.pack.params.estate.tax;
   tellEstate(w, 'inherited', { personId: beforeId }, part === undefined ? { ...(isLeftOut(w, beforeId, heirId, parts) && { none: 1 as const }) } : toldOf(part));
   if (part !== undefined && part.tax > 0) tellEstate(w, 'estateTax', { personId: beforeId }, { tax: part.tax, ...(left > 0 && { n: years, part: Math.ceil(left / years) }) });
   if (contacts > 0) tellEstate(w, 'contactsPassed', { personId: beforeId }, { n: contacts });
@@ -294,7 +294,7 @@ export function passOn(w: World, heirId: Id, why: Exclude<Head['why'], 'founded'
   noteWithin(w, { id: heirId, state });
   const part = parts.find(({ personId }) => personId === heirId);
   // What they paid of it that day they paid as who is played: it was theirs to be.
-  if (part !== undefined) state.taxPaidTotal += Math.max(0, part.tax - w.taxDue.reduce((sum, due) => (due.personId === heirId && due.fromId === beforeId && due.held === undefined ? sum + due.left : sum), 0));
+  if (part !== undefined) state.taxPaidTotal += Math.max(0, part.tax - w.taxDue.reduce((sum, due) => (due.personId === heirId && due.fromId === beforeId ? sum + due.left : sum), 0));
   tellPassage(w, beforeId, parts, contacts);
   if (before.deathDay !== null) letGoOfDead(w, [beforeId]);
   else goOnUnplayed(w, before);
@@ -341,6 +341,8 @@ function layDown(w: World, me: Id): { parts: EstatePart[]; keeps: Cents } {
   transfer(w, me, ESCROW, keeps, 'inheritance');
   const promised = promisesOf(w), { deeds } = w.persons[me]!;
   const parts = settleEstate(w, me, divide(w, me));
+  // They live on, and leave what they keep to the same people: for the tax it is all one (R271).
+  for (const { personId, value, tax } of parts) if (value > 0) w.gifts.push({ from: me, to: personId, day: w.day, companyId: null, shares: 0, value: value - tax, tax });
   // They have sold nothing, and what they had promised is for the heir to keep (`takeUpFounded`).
   promiseAgain(w, promised);
   setExtra(w.persons[me]!, 'deeds', deeds);

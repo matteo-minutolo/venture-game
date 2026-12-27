@@ -34,7 +34,7 @@ describe('a founder with shares and little cash', () => {
     it(`leaves a ${size} company to one of the children`, () => {
       const base: Play = { size, cashPart: 0.04, will: 'all', heir: 'still' };
       const lives = livePassages(`${size}, all to one, 4% in cash`, soakSeeds(SEEDS), {
-        silent: { ...base, heir: 'silent' }, still: base, advised: { ...base, heir: 'advised' }, 'still, no tax': { ...base, rates: [0, 0, 0] },
+        silent: { ...base, heir: 'silent' }, still: base, advised: { ...base, heir: 'advised' }, 'still, no tax': { ...base, rate: 0 },
       });
       if (lives.length === 0) return;
       tell(size, lives);
@@ -44,15 +44,18 @@ describe('a founder with shares and little cash', () => {
     }, LONG);
   }
 
-  it('of a large company keeps it or not by the rate, by how much of it there was and by how long there is to pay', () => {
-    const rich = (stake: number, more: Partial<Play> = {}): Play => ({ size: 'large', cashPart: 0.04, will: 'all', heir: 'advised', stake, ...more });
-    const lives = livePassages('how heavy', soakSeeds(SEEDS), {
-      ...Object.fromEntries([0.55, 0.7, 0.9].flatMap((stake) => [
-        [`${percent(stake)} of it, 30%`, rich(stake)], [`${percent(stake)} of it, 25%`, rich(stake, { rates: [0.1, 0.2, 0.25] })], [`${percent(stake)} of it, 20%`, rich(stake, { rates: [0.1, 0.2, 0.2] })],
-      ])),
-      '70% of it, 30%, ten years on': rich(0.7, { years: 10 }), '70% of it, 30% in ten parts, ten years on': rich(0.7, { years: 10, parts: 10 }), '70% of it, 20%, ten years on': rich(0.7, { years: 10, rates: [0.1, 0.2, 0.2] }),
-    });
-    if (lives.length > 0) tell('large, advised', lives);
+  it('keeps it or not by how much of it there was, five and ten years on, with the tax and without', () => {
+    const rich = (size: Size, stake: number): Play => ({ size, cashPart: 0.04, will: 'all', heir: 'advised', stake, years: 10 });
+    for (const size of ['middle', 'large'] as const) {
+      const plays = Object.fromEntries([0.55, 0.7, 0.9].flatMap((stake) => [[percent(stake), rich(size, stake)], [`${percent(stake)}, no tax`, { ...rich(size, stake), rate: 0 }]]));
+      const lives = livePassages(`${size}, by how much of it`, soakSeeds(SEEDS), plays);
+      if (lives.length === 0) continue;
+      tell(`${size}, advised`, lives);
+      for (const key of Object.keys(plays)) {
+        const all = of(lives, key), is = (year: number, what: 'commands' | 'first') => percent(part(all, ({ at }) => at[year]?.[what] === true));
+        console.log(`${size}, ${key} of it: after five years decides ${is(5, 'commands')}, nobody has more votes ${is(5, 'first')}; after ten ${is(10, 'commands')}, ${is(10, 'first')}`);
+      }
+    }
   }, LONG);
 
   it('with a fifth in cash the tax is paid without selling anything', () => {

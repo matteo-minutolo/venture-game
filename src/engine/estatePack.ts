@@ -2,24 +2,14 @@
 import { z } from 'zod';
 import type { Cents } from './types';
 
-/** Rules that may be chosen or not (R241): with none of them the tax is as it was. */
-export interface TaxVariants {
-  /** On the companies that an heir comes to command by themself, `part` of the tax waits for so many years: gone if they still do by then, due if they do not any more. */
-  relief?: { part: number; years: number };
-  /** In so many parts in place of `years`, where what is owed is more than `over` of what was received. */
-  long?: { years: number; over: number };
-  /** The shares received count as having cost that much more: the tax on them (`tax`), or as much as they are worth on that day (`worth`: only to measure what the tax on the gain does). */
-  addsToCost?: 'tax' | 'worth';
-}
-
 export interface EstateParams {
   /** `player`: only what is left by who is played and by their relatives is divided and taxed. `world`: what everybody leaves (4D). */
   reach: 'world' | 'player';
   /**
-   * Of the whole estate and not of what each has, so that many heirs do not pay the low rates many times: nothing up to so much for each heir, and so much in all; then what each bracket says, from
-   * its sum above that on. Paid in so many years if at least `sharesPart` of what was received is in shares; and never so that less is left than what so many months cost.
+   * Of what each has, whoever they are: nothing up to so much, and one rate on what is above (R271). Paid in so many years if at least `sharesPart` of what was received is in shares; and never so that less is
+   * left than what so many months cost.
    */
-  tax: { exemptEach: Cents; exemptMost: Cents; brackets: [from: Cents, rate: number][]; years: number; keepMonths: number; sharesPart: number } & TaxVariants;
+  tax: { exemptEach: Cents; rate: number; years: number; keepMonths: number; sharesPart: number };
   /** Without a will: the part of an equal part that who they were married to has for each year of it, up to all of it; and at once all of it where they have children together. */
   split: { spouseY: number };
   /** For how many years what was given counts again in the estate; for how many it answers for the debts of who gave it; how many in a year. */
@@ -45,13 +35,7 @@ const years = z.int().min(1).max(50);
 
 export const estateSchema = z.strictObject({
   reach: z.enum(['world', 'player']),
-  tax: z.strictObject({
-    exemptEach: cents, exemptMost: cents,
-    brackets: z.array(z.tuple([cents, z.number().min(0).max(0.9)])).min(1).max(10)
-      .refine((all) => all[0]?.[0] === 0 && all.every(([from, rate], i) => i === 0 || (from > all[i - 1]![0] && rate >= all[i - 1]![1])), { error: 'the brackets do not go up from nothing' }),
-    years, keepMonths: z.int().min(0).max(120), sharesPart: part,
-    relief: z.strictObject({ part, years }).optional(), long: z.strictObject({ years, over: part }).optional(), addsToCost: z.enum(['tax', 'worth']).optional(),
-  }).refine(({ exemptEach, exemptMost }) => exemptEach <= exemptMost, { error: 'more goes untaxed for each than for all' }),
+  tax: z.strictObject({ exemptEach: cents, rate: z.number().min(0).max(0.9), years, keepMonths: z.int().min(0).max(120), sharesPart: part }),
   split: z.strictObject({ spouseY: part }),
   gifts: z.strictObject({ countYears: years, answerYears: years, aYear: z.int().min(1).max(100) }).refine(({ countYears, answerYears }) => answerYears <= countYears, { error: 'gifts answer for longer than they are remembered' }),
   slighted: z.strictObject({ below: part, most: z.int().min(-100).max(0) }),

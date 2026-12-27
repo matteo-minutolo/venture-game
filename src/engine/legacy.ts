@@ -4,7 +4,7 @@
  * estateTax.ts, pacts.ts, heirVotes.ts, succession.ts, arrivals.ts and dynastyStory.ts; what becomes of every field there is on the day of a passage, in passage.ts.
  */
 import { carryOutArrival, stepArrivalsMonth } from './arrivals';
-import { carryOutTax, mostParts, stepTaxDueMonth } from './estateTax';
+import { carryOutTax, stepTaxDueMonth } from './estateTax';
 import { carryOutGift, stepGiftsMonth } from './gifts';
 import { familyGoesOn } from './household';
 import { carryOutPact, endPactsOn, leavePactsOf, stepPactsMonth, tidyPacts } from './pacts';
@@ -155,7 +155,7 @@ export function checkLegacy(w: World, report: (problem: string) => void): void {
   });
   for (const { personId, left, parts } of w.taxDue) {
     if (!isThere(personId)) report(`tax due of ${personId}: dead or missing`);
-    if (left <= 0 || parts > mostParts(w)) report(`tax due of ${personId}: ${left} in ${parts} parts`);
+    if (left <= 0 || parts > w.pack.params.estate.tax.years) report(`tax due of ${personId}: ${left} in ${parts} parts`);
   }
   const agreed = new Set<string>();
   for (const [key, { id, companyId, leadId, memberIds, since, until }] of Object.entries(w.pacts)) {

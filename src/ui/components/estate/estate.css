@@ -67,6 +67,12 @@
   font: 18px/32px var(--serif);
 }
 
+.will-tax {
+  margin: -8px 0 10px;
+  font-size: 14px;
+  text-align: right;
+}
+
 .will-quick {
   display: grid;
   grid-template-columns: 1fr 1fr;

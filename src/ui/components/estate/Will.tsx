@@ -15,7 +15,7 @@ import { WillTable } from './WillTable';
 import type { Column } from './WillTable';
 import { someOf } from './HeirDay';
 import { AskRoads, commandOver, isShort } from './TaxNeed';
-import { moneyText, nameOf, say, yearOf } from './words';
+import { moneyText, nameOf, ruleOf, say, yearOf } from './words';
 
 const t = estatePage.will, n = estatePage.need;
 /** As many as fit side by side; a seventh is asked for. */
@@ -120,6 +120,7 @@ export function Will({ meId, today, onHome }: { meId: Id; today: EstateNowView; 
     <div className="will">
       {find}{last}
       <p className="will-sum" title={t.sumHelp}><span className="quiet">{t.today}</span> <strong>{view.tax > 0 ? fill(t.sum, { total: moneyText(view.total + debts), debt, tax: moneyText(view.tax), years }) : fill(t.noTax, { total: moneyText(view.total + debts), debt })}</strong></p>
+      <p className="will-tax quiet">{fill(t.taxRule, ruleOf(view.taxRule))}</p>
       <WillTable view={view} draft={draft} columns={columns} meId={meId} mainId={mainId} isStale={isStale} onRow={onRow} onHeir={(heirId) => change({ heirId })}>
         <Picker label={t.all} people={columns} onPick={(id) => allTo(new Map([[id, WHOLE]]), id)} />
         <button type="button" className="control small" onClick={() => allTo(equally(view.heirs.length > 1 ? view.heirs.map(({ person }) => person.id) : columns.map(({ person }) => person.id)))}>{t.equal}</button>

@@ -49,6 +49,7 @@ export const estatePage = {
   will: {
     /** What would happen today: with what is written, or while it is being written. */
     today: 'Se succedesse oggi', sum: 'lasci {total}{debt}. La tassa è di {tax}{years}.', years: ', in {n} anni', noTax: 'lasci {total}{debt}, senza tasse.', debt: ', con {debt} ancora da pagare', sumHelp: 'Le aziende contano per quanto valgono agli occhi di tutti: è così che le guarda la tassa.',
+    taxRule: 'Ogni erede non paga niente fino a {exempt}, e {rate} su quello che riceve in più.',
     none: 'Non hai ancora scritto un testamento.',
     written: 'Il tuo testamento è del {date}.', changed: 'Hai cambiato qualcosa: vale solo quando lo firmi.',
     rule: 'Senza testamento chi hai sposato e i figli hanno parti uguali. Se non ci sono, tocca ai parenti più vicini.',
@@ -90,7 +91,8 @@ export const estatePage = {
     whom: 'A chi', what: 'Che cosa', cash: 'Soldi', howMuch: 'Quanto', howMany: 'Quante azioni', all: 'Tutte',
     value: 'Vale', tax: 'Tassa, la paghi tu', noTax: 'Niente', youKeep: 'Te ne resta', leaves: 'Ti restano in cassa',
     loses: 'Con questa donazione non avrai più la maggioranza di {company}.',
-    counts: 'Per {years} anni conta ancora nella tassa di successione: donare in fretta non fa risparmiare.',
+    taxRule: 'Fino a {exempt} a testa non paghi tasse. Su quello che doni in più paghi {rate}.',
+    counts: 'Per {years} anni quello che doni a una persona si somma a quello che le lascerai: donare in fretta non fa risparmiare.',
     answers: 'Se nei prossimi {years} anni finisci in rosso, chi ha ricevuto risponde dei tuoi debiti.',
     go: 'Dona', title: 'Vuoi fare questa donazione?', text: 'Dai a {name} {what}.', back: 'Non si torna indietro.', done: 'Hai donato a {name} {what}.',
     left: 'Quest’anno puoi farne ancora {n}.', leftOne: 'Quest’anno puoi farne ancora una.', leftNone: 'Quest’anno hai già fatto tutte le donazioni possibili.',

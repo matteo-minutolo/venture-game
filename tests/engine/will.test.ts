@@ -160,12 +160,12 @@ it('says beforehand whether whoever has it will have the cash for the tax, and f
     firm(w, [[me, 900], [mkPerson(w).id, 100]], 20 * M);
     return { w, one, shown: willPreview(w, willOf({ heirId: one, rest: only(one) })) };
   };
-  const { w, one, shown } = heirOf(8 * M);
+  const { w, one, shown } = heirOf(3 * M);
   const [need] = shown.needs;
-  expect(need).toEqual({ personId: one, left: shown.tax, part: Math.ceil(shown.tax / 5), cash: 8 * M, shortFrom: expect.any(Number) });
-  expect(need!.left).toBeGreaterThan(8 * M);
+  expect(need).toEqual({ personId: one, left: shown.tax, part: Math.ceil(shown.tax / 5), cash: 3 * M, shortFrom: expect.any(Number) });
+  expect(need!.left).toBeGreaterThan(3 * M);
   // As many parts as the cash is enough for are paid, and then one is not.
-  const paid = Math.floor(8 * M / need!.part);
+  const paid = Math.floor(3 * M / need!.part);
   expect(need!.shortFrom).toBe(addMonths(w.day, 12 * (paid + 1)));
   // Once it has happened it is the same of who is played, their promises included.
   const after = shown.after;
@@ -418,8 +418,8 @@ describe('what R227 decides', () => {
 it('taxes a gift as a part of an estate: what is given and what is paid for it, together', () => {
   const { w, me, one } = parent(100 * M);
   const { tax } = giftTerms(w, me, one, null, 20 * M);
-  // Twenty and the tax on it, by the rates: (20 + t - 1) at a tenth up to ten, a fifth above.
-  expect(tax).toBe(Math.round((1 * M + 0.2 * (9 * M)) / 0.8));
+  // Of twenty and of the tax itself, but for the first million: t = 5% of (19 + t).
+  expect(tax).toBe(1 * M);
   applyCommand(w, { c: 'give', to: one, companyId: null, amount: 20 * M, tax });
   const parts = divide(w, me);
   taxParts(w, me, parts);

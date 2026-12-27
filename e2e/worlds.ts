@@ -107,12 +107,12 @@ function seatedWithMost(isWanted: (w: World, c: Company) => boolean = () => true
     collect(world, x, player, Math.ceil(x.sharesOutstanding * 0.6));
     syncBoard(world, x);
   };
-  // One that still has all its five heads afterwards: it is tried in a copy of the world.
+  // One that still has all its five heads afterwards, and is still what is wanted: it is tried in a copy of the world.
   const c = privates.find((x) => {
     if (!isSolid(w, x) || x.board?.size !== 5 || holdersOf(w, x.id).length <= 5 || !isWanted(w, x)) return false;
     const copy = structuredClone(w);
     take(copy, copy.companies[x.id]!);
-    return copy.companies[x.id]!.board!.seats.length === 5;
+    return copy.companies[x.id]!.board!.seats.length === 5 && isWanted(copy, copy.companies[x.id]!);
   })!;
   take(w, c);
   onPlayerPurchase(w, player, c.id, 100_000_00);

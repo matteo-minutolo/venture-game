@@ -13,6 +13,7 @@
 import { packColumns, unpackColumns } from './columns';
 import { loadDataPack, DataPackError } from './datapack';
 import { checkInvariants } from './invariants';
+import { mendWedding } from './household';
 import { holdingsById } from './holdings';
 import { isLogoShape } from './logoShape';
 import { isLook } from './looks';
@@ -508,6 +509,7 @@ export function deserialize(json: string): World {
   for (const id in w.companies) loosen(w.companies[id]!);
   dropBrokenLogos(w);
   dropBrokenLooks(w);
+  mendWedding(w);
   return w;
 }
 

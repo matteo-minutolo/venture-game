@@ -28,9 +28,10 @@ function rulerText({ ruler, leader }: HeirDayView['held'][number], { person }: H
 
 /** The figure is that of every other page from then on; what is owed is under it, and is not taken from it. Of somebody else, before it is theirs, who would command is said under its own title, with what mends it. */
 export function Yours({ day, isYou = true, more }: { day: HeirDayView; isYou?: boolean; more?: ReactNode }) {
-  const { worth, cash, held, need, person } = day;
+  const { worth, cash, held, need, person, isLeftOut, gone } = day;
   return (
     <Block {...(isYou && { title: t.yours })} className="block-yours">
+      {isYou && isLeftOut && <p className="weak">{fill(t.leftOut, { name: gone.person.firstName })}</p>}
       <p className="passage-worth" data-testid="heir-worth"><strong><EstimateText value={worth} /></strong> <span className="quiet">{t.worth}{need !== null && `, ${fill(t.worthOwed, { left: moneyText(need.left) })}`}</span></p>
       <ul><li><span>{t.cash}</span><b className="num">{moneyText(Math.max(0, cash))}</b></li></ul>
       {!isYou && held.length > 0 && <h2 className="heir-rules">{estatePage.will.ruler}</h2>}

@@ -93,7 +93,8 @@ function bear(w: World, id: Id, spouse: Id, ending: number): void {
   const women = [id, spouse].filter((one) => w.persons[one]!.sex === 'f');
   if (women.length !== 1 || kinOf(w, id).children.length >= most + Math.round(few.more * ending)) return;
   // Married for as long as it takes.
-  if (addMonths(w.persons[id]!.wed!.day, 9) > w.day || drawOf(w, id, BEARS) >= Math.min(1, (1 + (few.times - 1) * ending) * atAge(childY, ageOf(w, women[0]!)))) return;
+  const { wed } = w.persons[id]!;
+  if ((wed !== undefined && addMonths(wed.day, 9) > w.day) || drawOf(w, id, BEARS) >= Math.min(1, (1 + (few.times - 1) * ending) * atAge(childY, ageOf(w, women[0]!)))) return;
   const youngest = Math.max(-Infinity, ...kinOf(w, id).children.map((child) => (w.persons[child] ?? w.past[child])?.birthDay ?? -Infinity));
   const birthDay = w.day - 1 - Math.floor(28 * drawOf(w, id, DAY));
   if (youngest !== -Infinity && addMonths(youngest, 10) > birthDay) return;

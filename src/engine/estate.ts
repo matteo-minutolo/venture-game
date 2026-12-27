@@ -3,9 +3,9 @@
  * themself are divided: what is under them does not move. Called by people.ts once their loans are paid and what they had promised has come back.
  */
 import { note } from './bonds';
-import { yearsBetween } from './calendar';
+import { addMonths, yearsBetween } from './calendar';
 import { companiesOf, transferShares } from './captable';
-import { duesOf, givenBy, hadBy, passDues, payAtOnce, shareOut, taxParts, worthForTax } from './estateTax';
+import { addTaxToCost, duesOf, givenBy, hadBy, longHeld, passDues, payAtOnce, putOffTax, shareOut, taxParts, worthForTax } from './estateTax';
 import { basisOf } from './basis';
 import { takeWithCost } from './gifts';
 import { foundOf, isMinor, kinOf, relationOf, relativesOf, spouseOf } from './kin';
@@ -89,8 +89,9 @@ function byRule(w: World, deadId: Id): Parts {
   let left = ALL;
   if (spouseId !== null && spouseId !== w.playerId && isAlive(w, spouseId)) {
     const together = childrenOf(w, deadId).some((id) => kinOf(w, id).parents.includes(spouseId));
-    const years = yearsBetween(w.persons[deadId]!.wed!.day, w.day);
-    const whole = together ? 1000 : Math.min(1000, Math.round(1000 * years * w.pack.params.estate.split.spouseY));
+    const wed = w.persons[deadId]!.wed, years = wed === undefined ? 0 : yearsBetween(wed.day, w.day);
+    // Of whom no wedding is written it was before the game began, and they have a child who began it.
+    const whole = together || wed === undefined ? 1000 : Math.min(1000, Math.round(1000 * years * w.pack.params.estate.split.spouseY));
     const theirs = outOf(whole, 1000 * (children.length + 1));
     left = { num: theirs.den - theirs.num, den: theirs.den };
     const others: Parts = new Map();
@@ -187,15 +188,32 @@ export function divide(w: World, deadId: Id, onlyId: Id | null = whoHasTheRest(w
 }
 
 /**
+ * To be asked before anything is moved: what the dead owe beyond all they have is owed by whoever they gave something to in the last years, the last first and up to what it was worth, in yearly parts as a tax;
+ * or who gives everything away the day before they die would take their debts with them. As it is for who is about to lose the game (`callBackGifts`), but nobody has to sell on that day.
+ */
+export function askThoseGiven(w: World, deadId: Id): void {
+  const { gifts: { answerYears }, tax: { years } } = w.pack.params.estate;
+  let beyond = Math.max(0, -balance(w, deadId)) + duesOf(w, deadId) - Math.max(0, balance(w, deadId)) - companiesOf(w, deadId).reduce((sum, id) => sum + worthForTax(w, id, companyOf(w, id).shares[deadId]!), 0);
+  for (const { from, to, day, value } of [...w.gifts].reverse()) {
+    if (beyond <= 0) return;
+    if (from !== deadId || addMonths(day, 12 * answerYears) <= w.day || w.persons[to]?.deathDay !== null) continue;
+    const left = Math.min(value, beyond);
+    beyond -= left;
+    w.taxDue.push({ personId: to, fromId: deadId, left, parts: years, nextDay: addMonths(w.day, 12) });
+    if (to === w.playerId) tellEstate(w, 'giftAnswers', { personId: deadId }, { cash: left });
+  }
+}
+
+/**
  * Moves it: cash, then shares, then the tax from each; what the shares had cost goes along (`Person.basis`), the part of who is to be played included, for `passOn` to take from there. Returns the parts as
  * they came to be, the tax written in them. What the dead had below zero, and what they still owed of another tax, is owed by the heirs, each for their part and never for more than they have had: what
- * is beyond that is owed by nobody any more (R231).
+ * is beyond that is owed by nobody any more (R231), but for who was given something lately (`askThoseGiven`).
  */
 export function settleEstate(w: World, deadId: Id, parts: EstatePart[]): EstatePart[] {
   if (isMended(w, deadId, new Set(companiesOf(w, deadId)))) tellEstate(w, 'willMended', { personId: deadId }, {});
   const slights = slightsOf(w, deadId, parts);
   taxParts(w, deadId, parts);
-  const hole = Math.max(0, -balance(w, deadId));
+  const hole = Math.max(0, -balance(w, deadId)), old = longHeld(w, deadId);
   // By what each has had, and not by what is left of it: where that is next to nothing, some would owe more than they have had.
   const had = parts.map((part) => ({ personId: part.personId, value: hadBy(w, part) }));
   const all = had.reduce((sum, { value }) => sum + value, 0), theirs = Math.min(hole, all);
@@ -213,6 +231,10 @@ export function settleEstate(w: World, deadId: Id, parts: EstatePart[]): EstateP
       transferShares(w, companyId, deadId, personId, n);
     }
   });
+  for (const part of parts) {
+    putOffTax(w, part, deadId, old);
+    addTaxToCost(w, part);
+  }
   const dues = passDues(w, deadId, had, all - theirs);
   parts.forEach((part, i) => {
     const debt = debts[i]! + (dues.get(part.personId) ?? 0);

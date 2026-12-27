@@ -19,7 +19,7 @@ import { pactAgainOn, pactBlock, pactOf } from '../pacts';
 import { age } from '../people';
 import { taxOn } from '../playerBooks';
 import { rolesOf } from '../roles';
-import { retirementBlock } from '../succession';
+import { isLeftOut, retirementBlock } from '../succession';
 import { traitsOf } from '../traits';
 import type { Cents, Company, Day, EstatePart, Id, Pact, Will, World } from '../types';
 import { companyOf } from '../util';
@@ -213,7 +213,7 @@ function dayOf(w: World, obs: Id, heirId: Id, after: World, parts: readonly Esta
     }),
     seats: held.flatMap(({ id }) => (after.companies[id]!.board?.seats.some(({ holderId, sinceDay }) => holderId === heirId && sinceDay === w.day) === true ? [refOf(after, id)] : [])),
     need: needView(after, heirId, paidLastYear(after), obs), ways: waysOf(after, heirId), pacts: pactWays(after, heirId), houseM: livingCosts(after).house,
-    value: own?.value ?? 0, tax: own?.tax ?? 0, firstMonth: cashLasts?.months === 0 && cashLasts.tax === undefined ? { comesIn: salaryM, goesOut: livingM } : null,
+    isLeftOut: isLeftOut(after, obs, heirId, parts), value: own?.value ?? 0, tax: own?.tax ?? 0, firstMonth: cashLasts?.months === 0 && cashLasts.tax === undefined ? { comesIn: salaryM, goesOut: livingM } : null,
     others: parts.filter(({ personId }) => personId !== heirId).flatMap(({ personId, value, tax }) => { const person = lifePerson(w, personId); return person === null ? [] : [{ person, value, tax }]; }),
     posts: postsLeft(w, obs), gone: goneView(w, obs, obs, w.day),
   };

@@ -4,7 +4,7 @@
  */
 import { ymd } from './calendar';
 import { familyGoesOn } from './household';
-import { KIN_TO } from './kinIds';
+import { HOUSE_FROM, isHouseKinId } from './kinIds';
 import { followHead, playedHouse, stepHousesMonth } from './houses';
 import { carryOutTie, stepTiesMonth, tieBetween } from './houseTies';
 import { stepPrestigeYear } from './prestige';
@@ -107,8 +107,8 @@ export function checkHouses(w: World, report: (problem: string) => void): void {
     if (until <= since) report(`${what}: until ${until}, since ${since}`);
     if (before !== undefined && (before.a > a || (before.a === a && before.b >= b))) report(`${what}: out of order, or there twice`);
   });
-  let last = KIN_TO - 1;
-  for (const record of [w.persons, w.past, w.families]) for (const key in record) last = Math.max(last, Number(key));
+  let last = HOUSE_FROM - 1;
+  for (const record of [w.persons, w.past, w.families]) for (const key in record) if (isHouseKinId(Number(key))) last = Math.max(last, Number(key));
   if (w.nextHouseKinId <= last) report(`the next id of the great families is ${w.nextHouseKinId}, and ${last} is taken`);
 }
 

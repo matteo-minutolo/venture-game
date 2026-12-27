@@ -14,7 +14,7 @@ import { checkHoldings } from './holdings';
 import { checkFamily } from './household';
 import { checkHouses } from './greatHouses';
 import { checkLegacy } from './legacy';
-import { KIN_FROM, KIN_TO } from './kinIds';
+import { isHouseKinId, isKinId, KIN_FROM } from './kinIds';
 import { checkLife } from './lifeEvents';
 import { MAX_NET_WORTH_POINTS } from './player';
 import { checkSetbacks } from './setbacks';
@@ -72,8 +72,9 @@ function checkIdsLeft(w: World, report: Report): void {
   for (const record of [w.persons, w.past, w.families]) {
     for (const key in record) {
       const id = Number(key);
-      if (id < KIN_FROM) last = Math.max(last, id);
-      else if (id < KIN_TO && id >= nextKinId) report(`the next id of the family is ${nextKinId}, and ${id} is taken`);
+      if (isKinId(id) ? id < nextKinId : isHouseKinId(id)) continue;
+      if (!isKinId(id)) last = Math.max(last, id);
+      else report(`the next id of the family is ${nextKinId}, and ${id} is taken`);
     }
   }
   const records = [w.companies, w.tombstones, w.funds, w.rounds, w.motions, w.player?.listings, w.player?.offers, w.player?.bids];

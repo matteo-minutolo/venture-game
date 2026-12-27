@@ -22,7 +22,7 @@ export const HOUSES_FOR_OLD_GAMES = {
 };
 
 /** The first of the ids of who comes into the world for the great families of the world. */
-const FIRST_HOUSE_KIN_ID = 3_500_000_000;
+const FIRST_HOUSE_KIN_ID = 900_000_000;
 
 /* eslint-disable @typescript-eslint/no-explicit-any -- old shapes have no type */
 export function toHouses(raw: any): any {

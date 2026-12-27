@@ -26,7 +26,7 @@ import { recordStory } from './story';
 import { hireBest, refillTalent, salaryFor, setCourse, wantedCourse } from './team';
 import { advanceDays } from './tick';
 import { foundHouses } from './houses';
-import { KIN_TO } from './kinIds';
+import { HOUSE_FROM } from './kinIds';
 import { DEFAULT_PAUSE_THRESHOLD, MAX_SCALE, PUBLIC, SAVE_VERSION, WORLD } from './types';
 import type {
   Cents, Company, Day, Fund, Id, InvestorProfile, MonthPoint, Person, Stage, World,
@@ -102,7 +102,7 @@ function emptyWorld(pack: DataPack, seed: number, scale: number, day: Day, start
     passing: null,
     houses: {},
     houseTies: [],
-    nextHouseKinId: KIN_TO,
+    nextHouseKinId: HOUSE_FROM,
   };
 }
 

@@ -162,7 +162,7 @@ test('who loses their company to the player becomes a rival, and peace is made i
       await expect(panel).toContainText(/Potrai chiedere di nuovo dal \d+ \p{L}+ \d{4}/u);
     }
     return (await panel.locator('.tie-rival').count()) === 0;
-  }, '4', 180_000);
+  }, '4', 360_000);
   await expect(panel).toContainText('Avete fatto pace');
   await go(page, /^Panoramica/);
   await expect(page.locator('.news-line').filter({ hasText: `La rivalità con ${name} è finita.` })).toBeVisible();

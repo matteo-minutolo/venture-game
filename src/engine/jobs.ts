@@ -17,6 +17,7 @@ import { fameOf, fameStars } from './fame';
 import { runwayMonths } from './financials';
 import { isInTrouble, openMotion, pendingMotions } from './governance';
 import { isHolding, isPaidBy } from './holdings';
+import { isMinor } from './kin';
 import { abilityStars, estimate, eyesOn } from './knowledge';
 import { EXEC_AREAS, operativePayM, salaryFor } from './pay';
 import { giveBackShares, playerOf, postData, reportPostLost, taxOn, tellOfWork, unvested } from './playerBooks';
@@ -54,7 +55,7 @@ export interface JobPreview {
 export type Gone = { companyId: Id; fate?: Tombstone['fate'] } | { personId: Id };
 
 /** Why an offer is no longer there, as the log says it. */
-export type OfferEnd = 'refused' | 'expired' | 'postTaken' | 'seatLost' | 'companyEnded' | 'gameOver';
+export type OfferEnd = 'refused' | 'expired' | 'postTaken' | 'seatLost' | 'companyEnded' | 'gameOver' | 'passed';
 
 /** Months of money below which a company is short of it for whoever is to lead it: such a one does not look outside for them. */
 const SOUND_MONTHS = 12;
@@ -100,15 +101,19 @@ const hasFreeSeat = (w: World, c: Company) =>
 /** Whether the board looks for a Chair, and nobody is being put forward. */
 const hasFreeChair = (w: World, c: Company) => c.board !== null && c.board.chairId === null && !isNaming(w, c, 'electChair');
 
+/** Of what the log says of the working life of who is played, whether it is of who is played now. */
+const isAbout = (w: World, personId: Id | null): boolean => personId === null || personId === w.playerId;
+
 /**
  * Whether the company and the player have lately had enough of each other: they refused its offer or
  * let it expire, or left a post there, by choice or not. The log remembers it.
  */
 function isResting(w: World, companyId: Id): boolean {
   for (let i = w.news.length - 1; i >= 0; i--) {
-    const { day, kind, companyId: about, data } = w.news[i]!;
+    const { day, kind, companyId: about, personId, data } = w.news[i]!;
     if (w.day - day >= REST_DAYS) return false;
-    if (about !== companyId) continue;
+    // Who was played before may have had enough of them; who is now has not.
+    if (about !== companyId || !isAbout(w, personId)) continue;
     if (kind === 'postLost' || (kind === 'jobOfferClosed' && (data.reason === 'refused' || data.reason === 'expired'))) return true;
   }
   return false;
@@ -117,7 +122,7 @@ function isResting(w: World, companyId: Id): boolean {
 /** The companies that the player leads or has led, or an area of them, as far as the log remembers. */
 const workedAt = (w: World, playerId: Id): Id[] => [
   ...rolesOf(w, playerId).filter(({ kind }) => isOperative(kind)).map(({ companyId }) => companyId),
-  ...w.news.filter(({ kind, data }) => kind === 'postLost' && isOperative(data.kind)).map(({ companyId }) => companyId!),
+  ...w.news.filter(({ kind, personId, data }) => kind === 'postLost' && isOperative(data.kind) && isAbout(w, personId)).map(({ companyId }) => companyId!),
 ];
 
 /** Days for which somebody must have led a company, or an area of one, for others to come and offer them the lead of theirs. */
@@ -236,7 +241,7 @@ export function incomeM(w: World, playerId: Id): { gross: Cents; net: Cents; gen
     net += pay - taxOn(w, pay);
     isPaid ||= isOperative(kind) && pay > 0;
   }
-  return { gross, net, generic: isPaid ? null : (playerOf(w)?.state.salaryM ?? 0) };
+  return { gross, net, generic: isPaid ? null : isMinor(w, playerId) ? 0 : (playerOf(w)?.state.salaryM ?? 0) };
 }
 
 function openOffer(w: World, c: Company, { id: playerId, state }: Player, ref: PostRef, why: JobOffer['why'], sways: Mark[] = []): void {
@@ -256,10 +261,10 @@ function openOffer(w: World, c: Company, { id: playerId, state }: Player, ref: P
 function closeOffer(w: World, offer: JobOffer, reason: OfferEnd): void {
   delete w.player!.jobOffers[offer.id];
   const { companyId, kind, why } = offer;
-  // Nothing is said of a company that is no more: the news of its end are enough.
-  if (reason !== 'companyEnded') tellOfWork(w, 'jobOfferClosed', companyId, { ...postData(offer), reason });
+  // Nothing is said of a company that is no more: the news of its end are enough. Of who has died or retired, `closeAffairs` (succession.ts) says it once for all.
+  if (reason !== 'companyEnded' && reason !== 'passed') tellOfWork(w, 'jobOfferClosed', companyId, { ...postData(offer), reason });
   const c = w.companies[companyId];
-  const goesAhead = reason === 'refused' || reason === 'expired' || reason === 'gameOver';
+  const goesAhead = reason === 'refused' || reason === 'expired' || reason === 'gameOver' || reason === 'passed';
   if (goesAhead && c !== undefined && kind === 'ceo' && why !== 'vacant') appointCeo(w, c, null, why);
 }
 
@@ -387,7 +392,8 @@ function offerChairs(w: World, player: Player): void {
 /** Each month: who offers the player a post, an empty one or a seat, one a month at most; and the chairs of their own boards. */
 export function stepJobsMonth(w: World): void {
   const player = playerInGame(w);
-  if (player === null) return;
+  // Nobody offers a post to who may not take one (R225).
+  if (player === null || isMinor(w, player.id)) return;
   const aYear = offersAYear(w, player.id);
   if (aYear <= 0) return;
   offerChairs(w, player);
@@ -449,6 +455,7 @@ export function moneySeen(w: World, observerId: Id, c: Company, offered: JobOffe
  * that a large world does not offer them a company a week.
  */
 function thinksOfPlayer(w: World, c: Company, player: Player): boolean {
+  if (isMinor(w, player.id)) return false;
   const aYear = offersAYear(w, player.id);
   if (aYear <= 0) return false;
   if (worksIn(w, player.id, c)) return true;
@@ -662,6 +669,16 @@ function returnGrants(w: World, c: Company, playerId: Id): void {
   if (shares === 0) return;
   giveBackShares(w, c.id, shares);
   syncBoard(w, c);
+}
+
+/** Who is played retires from everything: what came with the posts they work in is given back as if they had resigned them. */
+export function giveBackAll(w: World, playerId: Id): void {
+  for (const { companyId, kind } of [...rolesOf(w, playerId)]) if (isOperative(kind)) returnGrants(w, w.companies[companyId]!, playerId);
+}
+
+/** The posts they are offered are offered no more, and nobody says so: they have died, or retired. */
+export function discardOffers(w: World): void {
+  for (const offer of offersOf(w)) closeOffer(w, offer, 'passed');
 }
 
 /** The player leaves the head of the company to somebody, or, if null, to whoever it finds: as anybody who leaves, whoever comes after. */

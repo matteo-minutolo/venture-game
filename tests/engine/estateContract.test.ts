@@ -127,7 +127,7 @@ describe('the commands', () => {
     const { son } = addPassing(w);
     for (const cmd of [{ c: 'setLifestyle', level: 0 }, { c: 'writeWill', will: null }, { c: 'castVote', motionId: 1, vote: 'yes', via: 2_000_000_000 }] as Command[]) expect(applyCommand(w, cmd), cmd.c).toEqual({ ok: false, error: 'mustChoose' });
     applyCommand(w, { c: 'chooseHeir', personId: son });
-    expect(succession.carryOutPassage).toHaveBeenCalledExactlyOnceWith(w, w.playerId, { c: 'chooseHeir', personId: son });
+    expect(succession.carryOutPassage).toHaveBeenCalledExactlyOnceWith(w, w.dynasty!.founderId, { c: 'chooseHeir', personId: son });
   });
 
   it('what a minor may not ask is refused in one place, whatever they own', () => {
@@ -180,6 +180,7 @@ describe('the hooks', () => {
     const nearest = w.persons[w.playerId!]!.kin!.children;
     const before = balance(w, son);
     w.persons[son]!.deathDay = w.day;
+    vi.mocked(estateTax.estateRules).mockReturnValueOnce(null);
     expect(buryDead(w, son)).toEqual([]);
     expect(estate.settleEstate).not.toHaveBeenCalled();
     expect([before, balance(w, son), companiesOf(w, son), nearest.length]).toEqual([before, 0, [], 2]);
@@ -198,7 +199,9 @@ describe('the hooks', () => {
       advanceDay(w);
     } catch { /* with nobody played the end of the day has no player to put in order */ }
     expect(succession.closeAffairs).toHaveBeenCalledExactlyOnceWith(w, me);
-    expect(succession.openPassing).toHaveBeenCalledExactlyOnceWith(w, me, []);
+    const parts = vi.mocked(estate.settleEstate).mock.results.at(-1)!.value as EstatePart[];
+    expect(parts.length).toBeGreaterThan(1);
+    expect(succession.openPassing).toHaveBeenCalledExactlyOnceWith(w, me, parts);
     expect(vi.mocked(succession.closeAffairs).mock.invocationCallOrder[0]).toBeLessThan(vi.mocked(heirVotes.saidByDead).mock.invocationCallOrder[0]!);
     expect(w.past[me]).toMatchObject({ why: expect.arrayContaining(['player']) as unknown });
   });
@@ -370,13 +373,13 @@ describe('what is told', () => {
   });
 });
 
-it('a family without any of it pays nothing, and none of the seven commands does anything yet', () => {
+it('a family without any of it pays nothing, and what may not be done yet changes nothing', () => {
   const w = world();
   addFamily(w);
   const before = JSON.stringify({ ...w, attention: null });
-  for (const cmd of [{ c: 'writeWill', will: null }, { c: 'give', to: 1, companyId: null, amount: 1, tax: 0 }, { c: 'offerPact', companyId: 1, memberIds: [] }, { c: 'leavePact', pactId: 1 }, { c: 'retire', heirId: 1, tax: 0 }, { c: 'chooseHeir', personId: 1 }] as Command[]) {
-    expect(applyCommand(w, cmd), cmd.c).toEqual({ ok: false, error: 'notAllowed' });
-  }
-  expect(applyCommand(w, { c: 'recogniseHeirs', names: [] })).toEqual({ ok: false, error: 'nobodyToFind' });
+  for (const [cmd, error] of [
+    [{ c: 'writeWill', will: null }, 'notAllowed'], [{ c: 'give', to: 1, companyId: null, amount: 1, tax: 0 }, 'notAllowed'], [{ c: 'offerPact', companyId: 1, memberIds: [] }, 'notAllowed'], [{ c: 'leavePact', pactId: 1 }, 'notAllowed'],
+    [{ c: 'retire', heirId: 1, tax: 0 }, 'notOldEnough'], [{ c: 'chooseHeir', personId: 1 }, 'notAllowed'], [{ c: 'recogniseHeirs', names: [] }, 'nobodyToFind'],
+  ] as [Command, string][]) expect(applyCommand(w, cmd), cmd.c).toEqual({ ok: false, error });
   expect(JSON.stringify({ ...w, attention: null })).toBe(before);
 });

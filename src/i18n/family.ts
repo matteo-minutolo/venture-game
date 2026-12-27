@@ -38,8 +38,10 @@ const asks: Record<FamilyAskKind, string> = {
   care: 'C’è da scegliere come curare {name}.',
 };
 
+/** Of the player themself, who may not be of age yet. */
+const myAsks: Partial<Record<FamilyAskKind, string>> = { care: 'C’è da scegliere come curarti.', school: 'C’è da scegliere la tua scuola.', studies: 'C’è da scegliere che cosa studierai.' };
 /** Of who waits for that choice: the player is spoken to. */
-export const askText = ({ kind, mine }: Pick<FamilyAskView, 'kind' | 'mine'>, name: string): string => (mine === true && kind === 'care' ? 'C’è da scegliere come curarti.' : fill(asks[kind], { name }));
+export const askText = ({ kind, mine }: Pick<FamilyAskView, 'kind' | 'mine'>, name: string): string => (mine === true ? myAsks[kind] : undefined) ?? fill(asks[kind], { name });
 
 const bySex = (line: string, sex: 'm' | 'f') => line.replace(/\{([^{}|]*)\|([^{}|]*)\}/g, (_, him: string, her: string) => (sex === 'f' ? her : him));
 const sharesOf = (n: number) => (n === 1 ? 'le quote di un’azienda' : `le quote di ${n} aziende`);

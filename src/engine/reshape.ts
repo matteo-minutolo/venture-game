@@ -9,8 +9,10 @@ import { booksOf, carryIn, carryOut, onMoneyIn, onProceeds, onPurchase } from '.
 import { companiesOf, holdersOf, issueShares, returnShares, transferShares } from './captable';
 import { isBarred, WAIT_DAYS } from './dealDay';
 import type { Bar } from './dealDay';
+import { worthForTax } from './estateTax';
 import { FAIR_WITHIN, publicWorth } from './fairPrice';
 import { addMoney, addMoneyTerms, nameProblem } from './founding';
+import { addBasis, basisOf } from './gifts';
 import { isDecidingExit, openMotion, pendingMotions, voidMotion } from './governance';
 import { isHoldingId } from './holdingIds';
 import { fillHole, holeOf, payerOf, reserveOf } from './holdingMoney';
@@ -225,6 +227,8 @@ const merge: Way = {
       if (holderId === otherId) continue;
       const theirs = mulDiv(newShares, shares, sharesOutstanding).quotient;
       const books = booksOf(w, holderId);
+      // What the shares of a relative had cost is known of the new ones as it was of these.
+      if (books === null && theirs > 0) addBasis(w, holderId, otherId, basisOf(w, holderId, companyId), () => worthForTax(w, companyId, shares));
       if (theirs > 0) issueShares(w, otherId, holderId, theirs);
       if (books === null) continue;
       const [cost, day] = [books.costBasis[companyId], books.costDay[companyId]];
@@ -324,7 +328,7 @@ const branch: Way = {
       if (sold > 0) returnShares(w, fromId, otherId, sold);
     }
     const left = c.shares[otherId] ?? 0;
-    carryOut(w, fromId, otherId, companyId, newShares, shares - sold, left);
+    carryOut(w, fromId, otherId, companyId, newShares, shares - sold, left, true);
     transferShares(w, companyId, fromId, otherId, newShares);
     returnShares(w, fromId, otherId, shares - sold);
     noteDealt(w, fromId, companyId, 'out');

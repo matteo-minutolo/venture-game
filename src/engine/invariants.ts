@@ -127,7 +127,7 @@ function checkMemory(w: World, report: Report): void {
     if (p.posts.length > MAX_POSTS) report(`person ${p.id} is remembered for ${p.posts.length} posts`);
   }
   for (const [key, posts] of Object.entries(w.careers)) {
-    if (!isAlive(w, Number(key))) report(`career of ${key}: dead or missing`);
+    if (!isAlive(w, Number(key)) && Number(key) !== w.passing?.deadId) report(`career of ${key}: dead or missing`);
     const most = Number(key) === w.playerId ? MAX_PLAYER_POSTS : MAX_POSTS;
     if (posts.length === 0 || posts.length > most) report(`career of ${key}: ${posts.length} posts`);
   }
@@ -341,6 +341,8 @@ function checkPlayer(w: World, report: Report): void {
   }
   const { salaryM, lossCarry, taxPaidTotal, negativeMonths, costBasis, netWorthHistory } = player;
   const held = (companyId: Id) => w.companies[companyId]?.shares[playerId] ?? 0;
+  // The shares have gone to the heirs, and it is not said yet who takes up the rest (`passOn`).
+  const isBetween = w.passing !== null;
   const isPrivate = (companyId: Id) => w.companies[companyId]?.listed === false;
   checkIntegers(report, 'player', { salaryM, lossCarry, taxPaidTotal, negativeMonths });
   if (salaryM < 0) report(`player: the salary is ${salaryM}`);
@@ -349,7 +351,7 @@ function checkPlayer(w: World, report: Report): void {
 
   for (const [id, cost] of Object.entries(costBasis)) {
     if (!Number.isSafeInteger(cost) || cost < 0) report(`player: cost of company ${id} is ${cost}`);
-    if (held(Number(id)) === 0) report(`player: cost of company ${id}, but no shares`);
+    if (held(Number(id)) === 0 && !isBetween) report(`player: cost of company ${id}, but no shares`);
   }
   const heldBy = (holderId: Id, companyId: Id) => w.companies[companyId]?.shares[holderId] ?? 0;
   const forSale: Record<string, number> = {};
@@ -388,7 +390,7 @@ function checkPlayer(w: World, report: Report): void {
   }
   for (const [id, sums] of Object.entries(player.received)) {
     checkIntegers(report, `player: dividends of company ${id}`, sums);
-    if (held(Number(id)) === 0) report(`player: dividends of company ${id}, but no shares`);
+    if (held(Number(id)) === 0 && !isBetween) report(`player: dividends of company ${id}, but no shares`);
   }
 }
 

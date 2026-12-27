@@ -9,6 +9,7 @@ import { dayFromIso, ymd } from './calendar';
 import { meet, meetThoseOf, noteCareer } from './careers';
 import { healthAttention } from './health';
 import { holdingAttention, isHolding } from './holdings';
+import { isMinor } from './kin';
 import { lifeAttention } from './lifeEvents';
 import { placedLesson } from './placing';
 import { studyAttention, studyDays } from './study';
@@ -285,6 +286,8 @@ export function focusOf(w: World, personId: Id): number {
 
 /** Whether taking the post keeps the person within the limit; always true for the player. */
 export function canTake(w: World, personId: Id, kind: RoleKind, companyId: Id): boolean {
+  // Whoever is not of age owns and votes, and somebody they send sits for them (R225): asked here, where every post is given.
+  if (isMinor(w, personId)) return false;
   if (personId === w.playerId) return true;
   const { attention, attentionLimit } = w.pack.params.team;
   const more = attentionCost(w, { personId, companyId, kind });

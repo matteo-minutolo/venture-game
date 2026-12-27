@@ -98,6 +98,29 @@ export function noteCareer(w: World, role: Role, c: Company): void {
   w.careers[role.personId] = kept.slice(0, MAX_PLAYER_POSTS);
 }
 
+/** What binds somebody for posts they have left: their own, and of who is played those of who was before them too (`PlayerState.bound`). */
+export const postsLeft = (w: World, personId: Id): PastPost[] =>
+  [...(w.careers[personId] ?? []), ...(personId === w.playerId ? w.player?.bound ?? [] : [])];
+
+/** The posts that will keep whoever is played next from trading once the player leaves them today, those they have left already included: noted by the rules of `noteCareer`. */
+export function bindingPosts(w: World): PastPost[] {
+  const me = w.playerId!;
+  const today = (w.roles[me] ?? []).flatMap((role): PastPost[] => {
+    const c = w.companies[role.companyId];
+    const card = c === undefined || role.kind === 'shareholder' ? undefined : Object.values(w.setbacks).find(({ companyId }) => companyId === c.id);
+    return c === undefined || role.kind === 'shareholder' || (card === undefined && !isNoted(w, c)) ? [] : [{ ...postOf(role, c, w.day), ...(card !== undefined && { card: { id: card.id, until: card.deadlineDay } }) }];
+  });
+  return [...today, ...postsLeft(w, me)].filter(({ to, companyId }) => w.day < boundUntil(w, to) && w.companies[companyId] !== undefined).slice(0, MAX_PLAYER_POSTS);
+}
+
+/** Each month: those of who was played before that bind nobody any more are forgotten. */
+export function tidyBound(w: World): void {
+  const player = w.player;
+  if (player?.bound === undefined) return;
+  player.bound = player.bound.filter(({ to, companyId }) => w.day < boundUntil(w, to) && w.companies[companyId] !== undefined);
+  if (player.bound.length === 0) delete player.bound;
+}
+
 /** Whoever left a post on that day is bound by it no more from this one on: the votes of the next meeting are over. */
 export const boundUntil = (w: World, left: Day): Day => nextQuarterStart(left) + w.pack.params.motionDays;
 

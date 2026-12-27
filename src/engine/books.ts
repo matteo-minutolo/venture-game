@@ -1,17 +1,20 @@
 /**
  * The books of whoever has some, the player and each holding: what their shares cost, what is taxed when they are paid, and what becomes of what a company owns when it
- * ends. Whoever pays a holder calls in here, whoever they are; for the player it is `playerBooks.ts` that answers, for a holding this module, and nobody else has books.
+ * ends. Whoever pays a holder calls in here, whoever they are; for the player it is `playerBooks.ts` that answers, for a holding this module. Nobody else has books; but of a relative of the player it may be
+ * known what their shares had cost who gave or left them (`Person.basis`, gifts.ts): that goes with the shares into a holding, out of it and from one to another, and is taxed the day it is gained (R225).
  */
 import { voiceOf } from './blocs';
 import { syncBoard } from './board';
 import { companiesOf, holdersOf, returnShares, stake, transferShares } from './captable';
+import { worthForTax } from './estateTax';
+import { addBasis, basisOf, lowerBasis } from './gifts';
 import { isHoldingId } from './holdingIds';
 import { keptOf, sellPrivateOf } from './holdingMoney';
 import { isHolding } from './holdings';
 import { estimate, middle, throughEstimate } from './knowledge';
 import { balance, transfer } from './ledger';
 import { endCompany } from './lifecycle';
-import { onPlayerProceeds, onPlayerPurchase, payTax, reportDividend } from './playerBooks';
+import { onPlayerProceeds, onPlayerPurchase, payTax, reportDividend, taxOn } from './playerBooks';
 import { onRealisedGain } from './success';
 import { PUBLIC, WORLD } from './types';
 import type { Books, Cents, Company, Day, Holding, Id, World } from './types';
@@ -34,7 +37,9 @@ const hasPart = (w: World, holderId: Id, companyId: Id, comes: number): boolean 
 export function onPurchase(w: World, holderId: Id, companyId: Id, paid: Cents, comes: number): void {
   if (!hasPart(w, holderId, companyId, comes)) return;
   if (isHoldingId(holderId)) addCost(w, holderId, companyId, paid, w.day, comes);
-  else onPlayerPurchase(w, holderId, companyId, paid);
+  else if (holderId === w.playerId) onPlayerPurchase(w, holderId, companyId, paid);
+  // Added to what is known, if anything is.
+  else if (basisOf(w, holderId, companyId) !== null) addBasis(w, holderId, companyId, paid, () => paid);
 }
 
 /** To be told of money that comes into a company for new shares of it, from whoever: of a holding, it may come back untaxed one day. */
@@ -47,11 +52,11 @@ type Paid = 'sale' | 'acquisition' | 'liquidation';
 
 /**
  * To be told when a holder has been paid for shares of the company, before these leave them, or has had a dividend (`shares` is then 0): it takes the tax there is, from
- * the player and from holdings alone. `buyerId`: who bought them; null for what nobody buys.
+ * the player, from holdings, and from a relative on what they gain by shares they were given or left. `buyerId`: who bought them; null for what nobody buys.
  */
 export function onProceeds(w: World, holderId: Id, companyId: Id, kind: Paid | 'dividend', amount: Cents, shares: number, buyerId: Id | null = null): void {
   if (holderId === w.playerId) onPlayerProceeds(w, companyId, kind, amount, shares, buyerId);
-  else if (!isHoldingId(holderId)) return;
+  else if (!isHoldingId(holderId)) taxRelative(w, holderId, companyId, amount, shares);
   else if (kind === 'dividend') settlePayOut(w, holderId, companyId, amount, 0);
   else settleSale(w, holderId, companyId, amount, shares, buyerId);
 }
@@ -63,6 +68,19 @@ export function onProceeds(w: World, holderId: Id, companyId: Id, kind: Paid | '
 export function onPayOut(w: World, holderId: Id, holdingId: Id, profit: Cents, capital: Cents, more: { forced?: 1 } = {}): void {
   if (holderId === w.playerId) reportDividend(w, holdingId, profit + capital, payTax(w, profit) + payTax(w, afterLosses(w.player!, beyondCost(w.player!, holdingId, capital))), more);
   else if (isHoldingId(holderId)) settlePayOut(w, holderId, holdingId, profit, capital);
+  else if (basisOf(w, holderId, holdingId) !== null) {
+    // Or what they had put in it of what they were given would come back to them untaxed.
+    const cost = basisOf(w, holderId, holdingId)!;
+    lowerBasis(w, holderId, holdingId, capital);
+    transfer(w, holderId, WORLD, taxOn(w, profit + Math.max(0, capital - cost)), 'tax');
+  }
+}
+
+/** A relative of the player sells shares, or has something for them, whose cost is known: the tax on the gain is that of the player, and no loss is kept. The cost itself goes with the shares (`trimBasis`). */
+function taxRelative(w: World, holderId: Id, companyId: Id, amount: Cents, shares: number): void {
+  const cost = basisOf(w, holderId, companyId);
+  if (cost === null || shares === 0) return;
+  transfer(w, holderId, WORLD, taxOn(w, Math.max(0, amount - mulDiv(cost, shares, companyOf(w, companyId).shares[holderId]!).quotient)), 'tax');
 }
 
 /** Takes that much off what the shares of the company have cost; says how much of it there was no cost for. */
@@ -131,7 +149,7 @@ export function settleSale(w: World, holdingId: Id, companyId: Id, amount: Cents
   if (shares === 0) return;
   const rate = saleRate(w, holdingId, companyId);
   const since = books.costDay[companyId];
-  const { cost } = takeCost(w, holdingId, companyId, shares, held)!;
+  const { cost } = takeCost(w, holdingId, companyId, shares, held, true)!;
   const { playerId } = w;
   if (buyerId !== null && playerId !== null && voiceOf(w, holdingId) === playerId) {
     onRealisedGain(w, { personId: playerId, companyId, buyerId, cost, proceeds: amount, heldDays: since === undefined ? null : w.day - since });
@@ -145,10 +163,19 @@ export function settleSale(w: World, holdingId: Id, companyId: Id, amount: Cents
   c.holding.earnedM += gain - payHoldingTax(w, c, afterLosses(books, gain), rate);
 }
 
-/** The part of what those shares of the holder have cost that so many of them carry, and since when; it is taken off what is left to them. Null for who keeps no books. */
-function takeCost(w: World, holderId: Id, companyId: Id, num: number, den: number): { cost: Cents; day: Day } | null {
+/**
+ * The part of what those shares of the holder have cost that so many of them carry, and since when; it is taken off what is left to them. Null for who keeps no books and of whose shares nothing is known.
+ * `leave`: the shares that carry it are about to go themselves, and that of a relative goes with them then.
+ */
+function takeCost(w: World, holderId: Id, companyId: Id, num: number, den: number, leave: boolean): { cost: Cents; day: Day } | null {
   const books = booksOf(w, holderId);
-  if (books === null) return null;
+  if (books === null) {
+    const known = basisOf(w, holderId, companyId);
+    if (known === null) return null;
+    const cost = mulDiv(known, num, den).quotient;
+    if (!leave) lowerBasis(w, holderId, companyId, cost);
+    return { cost, day: w.day };
+  }
   const all = books.costBasis[companyId] ?? 0, cost = mulDiv(all, num, den).quotient, day = books.costDay[companyId] ?? w.day;
   if (num === den) {
     delete books.costBasis[companyId];
@@ -160,6 +187,7 @@ function takeCost(w: World, holderId: Id, companyId: Id, num: number, den: numbe
 /** Adds to what those shares have cost the holder, who keeps books: the day moves towards the new one by the part of the money that is new. */
 function addCost(w: World, holderId: Id, companyId: Id, cost: Cents, day: Day, comes: number): void {
   const books = booksOf(w, holderId);
+  if (books === null && comes > 0) addBasis(w, holderId, companyId, cost, () => cost);
   if (books === null || cost === 0 || !hasPart(w, holderId, companyId, comes)) return;
   const before = books.costBasis[companyId] ?? 0, since = books.costDay[companyId];
   if (before === 0) books.costDay[companyId] = day;
@@ -170,11 +198,12 @@ function addCost(w: World, holderId: Id, companyId: Id, cost: Cents, day: Day, c
 /**
  * Shares go into a holding for new shares of it, and nothing is sold: what they had cost the giver is now what their shares of the holding have. `worth`: what they were counted
  * for; `comes`: how many shares of the holding the giver has for them. To be called before they move. The holding writes that same cost, or `worth` if it is less: a loss stays with the giver alone, and is not there again at every level. Of
- * who keeps no books it writes `worth`: what they had gained was never taxed.
+ * who keeps no books, and of whose shares nothing is known, it writes `worth`: what they had gained was never taxed.
  */
 export function carryIn(w: World, giverId: Id, holdingId: Id, companyId: Id, shares: number, worth: Cents, comes: number): void {
-  const had = takeCost(w, giverId, companyId, shares, companyOf(w, companyId).shares[giverId]!);
+  const had = takeCost(w, giverId, companyId, shares, companyOf(w, companyId).shares[giverId]!, true);
   if (had !== null) addCost(w, giverId, holdingId, had.cost, had.day, comes);
+  else addBasis(w, giverId, holdingId, null, () => worth);
   const cost = Math.min(worth, had?.cost ?? worth);
   addCost(w, holdingId, companyId, cost, had?.day ?? w.day, shares);
   // As money put in: what has been paid for it once is no profit of the holding when it is sold.
@@ -184,16 +213,17 @@ export function carryIn(w: World, giverId: Id, holdingId: Id, companyId: Id, sha
 /**
  * A holding hands shares to one of its holders, and nobody pays for them. To be called before they move. They cost the holder a part, `num` out of `den`, of what their shares of
  * the holding have, and never what they had cost the holding, which is nobody's any more: the cost of somebody grows by their own money alone (R204), so that tax is put off
- * and never disappears.
+ * and never disappears. `leave`: the holder gives those shares of the holding back for it.
  */
-export function carryOut(w: World, holdingId: Id, holderId: Id, companyId: Id, shares: number, num: number, den: number): void {
+export function carryOut(w: World, holdingId: Id, holderId: Id, companyId: Id, shares: number, num: number, den: number, leave = false): void {
   const c = holdingOf(w, holdingId);
   const kept = Math.max(0, keptOf(w, c));
-  const { cost } = takeCost(w, holdingId, companyId, shares, companyOf(w, companyId).shares[holdingId]!)!;
+  const { cost } = takeCost(w, holdingId, companyId, shares, companyOf(w, companyId).shares[holdingId]!, true)!;
   // As money paid out: first of what it had earned, then of what was put in.
   c.holding.paidIn = Math.max(0, c.holding.paidIn - Math.max(0, cost - kept));
-  const part = takeCost(w, holderId, holdingId, num, den);
+  const part = takeCost(w, holderId, holdingId, num, den, leave);
   if (part !== null) addCost(w, holderId, companyId, part.cost, part.day, shares);
+  else addBasis(w, holderId, companyId, null, () => worthForTax(w, companyId, shares));
 }
 
 /** What all of the company goes for by what anybody can tell; of a holding what is under it, for it is about to be divided. */
@@ -205,7 +235,7 @@ const publicValue = (w: World, c: Company): number => middle(isHolding(c) ? thro
  */
 function leaveToOthers(w: World, holdingId: Id, one: Company): void {
   const shares = one.shares[holdingId]!;
-  takeCost(w, holdingId, one.id, shares, shares);
+  takeCost(w, holdingId, one.id, shares, shares, true);
   if (shares === one.sharesOutstanding) endCompany(w, one.id, 'liquidated');
   else {
     returnShares(w, one.id, holdingId, shares);

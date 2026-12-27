@@ -115,12 +115,12 @@ describe('who is what to whom', () => {
 describe('what a relative leaves', () => {
   const rich = (w: World, id: Id, cash = 5_000_00) => transfer(w, WORLD, id, cash, 'seed');
 
-  it('goes to who they were married to, then to their children; never to the player', () => {
+  it('goes to who they were married to and to their children; never to the player (the parts are in estate.test.ts)', () => {
     const { w, me, first, sonInLaw, grandchild } = clan();
     const mine = balance(w, me);
     rich(w, first);
     die(w, first);
-    expect(balance(w, sonInLaw)).toBe(5_000_00);
+    expect([balance(w, sonInLaw), balance(w, grandchild)]).toEqual([2_500_00, 2_500_00]);
     die(w, sonInLaw);
     expect(balance(w, grandchild)).toBe(5_000_00);
     expect(balance(w, me)).toBe(mine);

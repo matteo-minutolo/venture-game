@@ -9,6 +9,7 @@ import { castVote, canPropose, isConflicted, isDecidingExit, isDecidingListing, 
 import { founderLock } from './founded';
 import { holeOf, payerOf, payOutBlock } from './holdingMoney';
 import { hasPrivateFor, isHolding } from './holdings';
+import { isMinor } from './kin';
 import { dividendOf, dividendPerShare, dividendReserve } from './lifecycle';
 import { balance } from './ledger';
 import { isRaising, isRoundOpen } from './rounds';
@@ -274,7 +275,7 @@ function proposeSuccessor(w: World, player: Id, companyId: Id, successorId: Id):
   const block = successorBlock(w, companyId, player);
   if (block !== null) return refusalOf(block);
   const company = w.companies[companyId]!;
-  const comes = successorId === player || candidatesFor(w, company, 'ceo', player).includes(successorId);
+  const comes = (successorId === player && !isMinor(w, player)) || candidatesFor(w, company, 'ceo', player).includes(successorId);
   if (successorId === company.ceoId || !comes) return { ok: false, error: 'notAllowed' };
   openProposal(w, companyId, player, 'replaceCeo', { successorId });
   return { ok: true };

@@ -2,6 +2,7 @@
 import { companiesOf } from '../../../src/engine/captable';
 import { relativesOf } from '../../../src/engine/kin';
 import { balance } from '../../../src/engine/ledger';
+import { retirementTerms } from '../../../src/engine/succession';
 import type { Bequest, Command, Id, World } from '../../../src/engine/types';
 
 export function moves(w: World, run: (cmd: Command) => void, u: (...key: number[]) => number): void {
@@ -31,6 +32,9 @@ export function moves(w: World, run: (cmd: Command) => void, u: (...key: number[
   if (to !== undefined && given !== undefined && u(1002) < 0.4) run({ c: 'give', to, companyId: given, amount: some(w.companies[given]!.shares[me]! / 4, 1003), tax: 0 });
   if (agreed !== undefined && u(1004) < 0.5) run({ c: 'offerPact', companyId: agreed, memberIds: near.filter((id: Id) => (w.companies[agreed]!.shares[id] ?? 0) > 0) });
   for (const key in w.pacts) if (u(1005, Number(key)) < 0.05) run({ c: 'leavePact', pactId: Number(key) });
-  if (to !== undefined && u(1006) < 0.05) run({ c: 'retire', heirId: to, tax: 0 });
+  if (to !== undefined && u(1006) < 0.05) {
+    const terms = retirementTerms(w);
+    run({ c: 'retire', heirId: u(1008) < 0.7 ? terms?.heirs[0] ?? to : to, tax: u(1009) < 0.9 ? terms?.tax ?? 0 : 1 });
+  }
   if (u(1007) < 0.05) run({ c: 'recogniseHeirs', names: [{ firstName: 'Ada', sex: 'f' }, { firstName: 'Elio', sex: 'm' }] });
 }

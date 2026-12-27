@@ -30,6 +30,7 @@ import { recentRejections } from './proposals';
 import type { RecentRejections } from './proposals';
 import { hash01, hashWithLast } from './rng';
 import { focusOf, holdsPost } from './roles';
+import { hasBeenPlayed } from './succession';
 import { vacate } from './team';
 import { leverOf, traitsOf } from './traits';
 import { WORLD } from './types';
@@ -502,7 +503,8 @@ export function shownOrder(w: World, card: Setback): number[] {
 export function hasSettledSince(w: World, personId: Id, c: Company, since: Day): boolean {
   for (let i = w.news.length - 1; i >= 0 && w.news[i]!.day >= since; i--) {
     const { kind, companyId, data } = w.news[i]!;
-    if (kind === 'setbackSettled' && companyId === c.id && data.decider === personId) return true;
+    // What was known does not go with who has died or retired (R225).
+    if (kind === 'setbackSettled' && companyId === c.id && (data.decider === personId || (personId === w.playerId && hasBeenPlayed(w, Number(data.decider))))) return true;
   }
   return false;
 }

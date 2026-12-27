@@ -94,7 +94,8 @@ export function tellEstate<K extends EstateNews>(w: World, kind: K, { personId =
 
 /** Of who has died, once their estate is settled (see `buryDead`): their will has been carried out, and their pacts go on without them. What they still owed of a tax has passed with the estate (estateTax.ts). */
 export function closeLegacyOf(w: World, personId: Id): void {
-  delete w.wills[personId];
+  // That of who is played says who is offered first, and goes with them (`passOn`).
+  if (personId !== w.playerId) delete w.wills[personId];
   leavePactsOf(w, personId, 'died');
 }
 

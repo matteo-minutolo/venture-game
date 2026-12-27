@@ -4,6 +4,7 @@
  */
 import { MOST_NOTES, MOST_WEIGHT } from './bonds';
 import { ymd } from './calendar';
+import { MAX_PLAYER_POSTS } from './careers';
 import { EFFECT_BOUNDS } from './datapack';
 import type { AbilityParams } from './datapack';
 import { THRESHOLDS } from './governance';
@@ -471,11 +472,12 @@ function kinDamage(what: string, person: Record<string, unknown>, w: World, prob
 }
 
 function upbringingDamage(what: string, upbringing: unknown, w: World, problems: string[]): void {
-  const { school, since, named, mentorId, years, asks, studies } = isRecord(upbringing) ? upbringing : {};
+  const { school, since, named, mentorId, years, asks, studies, helped } = isRecord(upbringing) ? upbringing : {};
   if (!(SCHOOLS as readonly unknown[]).includes(school)) problems.push(`${what}.school: no such school`);
   // Of who is of no age for one, the day it will begin.
   if (!Number.isSafeInteger(since) || (since as number) > w.day + MOST_CHILD_DAYS) problems.push(`${what}.since: not a day near enough`);
   if (named !== undefined && named !== true) problems.push(`${what}.named: not true`);
+  if (helped !== undefined && helped !== true) problems.push(`${what}.helped: not true`);
   if (mentorId !== null && !Number.isSafeInteger(mentorId)) problems.push(`${what}.mentorId: neither null nor a person`);
   if (!Array.isArray(years) || years.length !== SCHOOLS.length || !years.every((n) => Number.isFinite(n) && n >= 0 && n <= MOST_SCHOOL_YEARS)) problems.push(`${what}.years: not years in each kind of school`);
   if (asks !== undefined && !isPastDay(asks, w.day)) problems.push(`${what}.asks: not a day up to today`);
@@ -769,6 +771,8 @@ export function damageIn(w: World): string[] {
     if (past.formerIds !== undefined && !(Array.isArray(past.formerIds) && past.formerIds.every((id) => Number.isSafeInteger(id)))) problems.push(`past.${key}.formerIds: not a list of people`);
   }
   for (const [key, posts] of Object.entries<unknown>(w.careers)) postsDamage(`careers.${key}`, posts, w.day, problems, numbers);
+  if (w.player?.bound !== undefined) postsDamage('player.bound', w.player.bound, w.day, problems, numbers);
+  if (Array.isArray(w.player?.bound) && (w.player.bound.length === 0 || w.player.bound.length > MAX_PLAYER_POSTS)) problems.push('player.bound: none, or more than anybody has');
   workDamage(w, problems, numbers);
   foundingDamage(w, problems);
   bondDamage(w, problems);

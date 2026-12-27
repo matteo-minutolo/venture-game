@@ -14,7 +14,7 @@ import { isKinId } from './kinIds';
 import { carryOutMarriage, spouseCostM, stepMarriageMonth } from './marriage';
 import { carryOutPlacing } from './placing';
 import { letGoOfFar, stepRelativesMonth } from './relatives';
-import { asksStudies, carryOutSchooling, schoolingCostM, stepSchoolingMonth } from './schooling';
+import { asksStudies, carryOutSchooling, inCareOf, schoolingCostM, stepSchoolingMonth } from './schooling';
 import { houseCostM } from './succession';
 import { countIn } from './traits';
 import type { Cents, CommandResult, Day, FamilyCommand, FamilyNews, Id, PlayerState, Wedding, World } from './types';
@@ -98,9 +98,8 @@ export function familyAsks(w: World): FamilyAsk[] {
   // It stands for as long as they are courting; that they ask is told once.
   if (courtship?.proposed !== undefined) asks.push({ kind: 'proposal', personId: courtship.withId, since: courtship.proposed, until: addMonths(courtship.proposed, marriage.cold.months) });
   if (wed?.coldSince !== undefined) asks.push({ kind: 'cold', personId: wed.to, since: wed.coldSince, until: addMonths(wed.coldSince, marriage.cold.months) });
-  for (const personId of kinOf(w, w.playerId!).children) {
-    const child = w.persons[personId];
-    if (child === undefined || child.deathDay !== null) continue;
+  for (const personId of inCareOf(w)) {
+    const child = w.persons[personId]!;
     if (child.upbringing !== undefined && child.upbringing.named !== true && child.birthDay + nameDays > w.day) asks.push({ kind: 'name', personId, since: child.birthDay, until: child.birthDay + nameDays });
     const since = child.upbringing?.asks;
     if (since !== undefined) asks.push({ kind: asksStudies(w, personId) ? 'studies' : 'school', personId, since, until: since + answerDays });
@@ -144,8 +143,6 @@ export function tellFamily<K extends FamilyNews>(w: World, kind: K, personId: Id
 
 // ---- Who closes what is open
 
-/** The children the player still brings up: who is not of age, and who is and studies. */
-const broughtUp = (w: World): Id[] => (w.playerId === null ? [] : kinOf(w, w.playerId).children.filter((id) => w.persons[id]?.upbringing !== undefined));
 
 /** The player courts them no more. */
 export function endCourtship(w: World, why: CourtshipEnd): void {
@@ -196,7 +193,7 @@ export function closeFamilyOf(w: World, personId: Id): void {
   if (goesOn && player.courtship?.withId === personId) endCourtship(w, 'died');
   endWedding(w, personId, 'died');
   delete player.parted?.[personId];
-  for (const childId of broughtUp(w)) {
+  for (const childId of inCareOf(w)) {
     const upbringing = w.persons[childId]!.upbringing!;
     if (upbringing.mentorId === personId) upbringing.mentorId = null;
   }
@@ -204,7 +201,8 @@ export function closeFamilyOf(w: World, personId: Id): void {
   for (const key of ['upbringing', 'ills', 'placed'] as const) if (dead[key] !== undefined) setExtra(dead, key, undefined);
   // In a game begun before families only of who has come into it since: of the others it told nothing, and goes on as it did.
   const isNew = w.pack.params.dynasty.reach === 'world' || isKinId(personId) || relation === 'spouse' || relation === 'child';
-  if (goesOn && isNew && (relation !== null || isTold(w, personId))) {
+  // Of who was played it is told as what it is: the passage (`headDied`, succession.ts).
+  if (goesOn && isNew && personId !== w.playerId && (relation !== null || isTold(w, personId))) {
     tellFamily(w, 'relativeDied', personId, { relation: relation ?? 'relative', age: Math.floor((w.day - dead.birthDay) / 365.2425) });
   }
 }
@@ -214,7 +212,7 @@ const closeAll = (w: World, player: PlayerState): void => {
   delete player.wantsChild;
   delete player.parted;
   // Nobody brings them up any more: they would come of age with something still to choose.
-  for (const id of broughtUp(w)) setExtra(w.persons[id]!, 'upbringing', undefined);
+  for (const id of inCareOf(w)) setExtra(w.persons[id]!, 'upbringing', undefined);
 };
 
 /**
@@ -240,7 +238,7 @@ export function namedByFamily(w: World): Id[] {
   const { parents, partners, children } = kinOf(w, w.playerId);
   return [
     ...(w.player.courtship === null ? [] : [w.player.courtship.withId]), ...Object.keys(w.player.parted ?? {}).map(Number),
-    ...parents, ...partners, ...children, ...broughtUp(w).flatMap((id) => w.persons[id]!.upbringing!.mentorId ?? []),
+    ...parents, ...partners, ...children, ...inCareOf(w).flatMap((id) => w.persons[id]!.upbringing!.mentorId ?? []),
   ];
 }
 

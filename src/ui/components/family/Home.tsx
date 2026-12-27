@@ -2,8 +2,8 @@
 import { useId, useRef, useState } from 'react';
 import type { KeyboardEvent, ReactNode } from 'react';
 import type { Id } from '../../../engine/types';
-import type { CharacterView, FamilyAskView, FamilyView } from '../../../engine/viewTypes';
-import { askText } from '../../../i18n/family';
+import type { CharacterView, ChildView, FamilyAskView, FamilyView } from '../../../engine/viewTypes';
+import { askText, relationWord } from '../../../i18n/family';
 import { familyPage as t } from '../../../i18n/familyPage';
 import { fmtDate, fmtExactMoney } from '../../../i18n/format';
 import { fill } from '../../../i18n/it';
@@ -76,15 +76,18 @@ function Waiting({ asks, onSee }: { asks: FamilyAskView[]; onSee(id: Id): void }
 }
 
 export function Home({ family, me }: { family: FamilyView; me: CharacterView }) {
-  const { courtship, spouse, children, asks, health, costs } = family;
+  const { courtship, spouse, children, wards, asks, health, costs } = family;
+  const others = wards.filter(({ relation }) => relation !== 'self'), self = wards.find(({ relation }) => relation === 'self');
+  const whatOf = ({ person: { sex }, relation }: ChildView) => (relation === 'child' || relation === 'self' ? t.child[sex] : fill(t.ofYours[sex], { relation: relationWord(relation, sex) }));
   const partner = spouse ?? courtship;
   const waits = (id: Id) => asks.some(({ person }) => person.id === id);
   const frames: Frame[] = [
     { key: me.id, name: me.name.split(' ')[0]!, what: t.you, age: me.age, asks: waits(me.id) },
     ...(partner === null ? [] : [{ key: partner.person.id, name: partner.person.firstName, what: spouse === null ? t.courted : t.spouse[partner.person.sex], age: partner.age, asks: waits(partner.person.id) }]),
-    ...children.map(({ person, age }): Frame => ({ key: person.id, name: person.firstName, what: t.child[person.sex], age, asks: waits(person.id) })),
+    ...[...children, ...others].map((one): Frame => ({ key: one.person.id, name: one.person.firstName, what: whatOf(one), age: one.age, asks: waits(one.person.id) })),
   ];
-  const more: { key: Chosen; label: string }[] = [...(partner === null ? [{ key: 'meet' as const, label: t.meet.tab }] : []), { key: 'wish', label: t.wish.tab }];
+  // Whoever is not of age yet courts nobody, and has no children.
+  const more: { key: Chosen; label: string }[] = me.age < 18 ? [] : [...(partner === null ? [{ key: 'meet' as const, label: t.meet.tab }] : []), { key: 'wish', label: t.wish.tab }];
   const keys: Chosen[] = [...frames.map(({ key }) => key), ...more.map(({ key }) => key)];
   const [picked, setPicked] = useState<Chosen | null>(null);
   // Whoever waits for an answer first, then who is closest.
@@ -104,7 +107,7 @@ export function Home({ family, me }: { family: FamilyView; me: CharacterView }) 
     type: 'button', role: 'tab', 'data-key': key, id: `${id}-${key}`, 'aria-selected': key === chosen, 'aria-controls': `${id}-panel`, tabIndex: key === chosen ? 0 : -1, onClick: () => look(key),
   } as const);
 
-  const child = children.find(({ person }) => person.id === chosen);
+  const child = [...children, ...others].find(({ person }) => person.id === chosen);
   const ills = health.find(({ person }) => person.id === chosen);
   const illness = ills && <Health person={ills.person} conditions={ills.conditions} isMine={chosen === me.id} ask={asks.find(({ kind, person }) => kind === 'care' && person.id === chosen)} say={say} />;
   const told = (head: ReactNode, body: ReactNode) => <section className="family-told"><header>{head}</header>{illness}{body}</section>;
@@ -130,12 +133,12 @@ export function Home({ family, me }: { family: FamilyView; me: CharacterView }) 
       return told(
         <>
           <h2><PersonLink id={child.person.id} name={nameOf(child.person)} /></h2>
-          <p className="quiet num">{t.child[child.person.sex]}, {ageText(child.age)}.{child.otherParent !== null && ` ${fill(t.withParent, { name: nameOf(child.otherParent) })}.`}</p>
+          <p className="quiet num">{whatOf(child)}, {ageText(child.age)}.{child.otherParent !== null && ` ${fill(t.withParent, { name: nameOf(child.otherParent) })}.`}</p>
         </>,
         <Child key={child.person.id} child={child} asks={asks} say={say} />,
       );
     }
-    return told(<><h2><PersonLink id={me.id} name={me.name} /></h2>{ills === undefined && <p className="quiet">{t.health.well}</p>}</>, <><Apart health={health.filter(({ person }) => !keys.includes(person.id))} /><Costs costs={costs} /></>);
+    return told(<><h2><PersonLink id={me.id} name={me.name} /></h2>{ills === undefined && <p className="quiet">{t.health.well}</p>}</>, <>{self !== undefined && <Child child={self} asks={asks} say={say} />}<Apart health={health.filter(({ person }) => !keys.includes(person.id))} /><Costs costs={costs} /></>);
   };
   return (
     <div className="family-home">

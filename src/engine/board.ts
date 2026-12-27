@@ -16,7 +16,10 @@ import { drawDistinct, hash01 } from './rng';
 import { isBoardVoting, knowsItem, pendingMotions, unseat } from './governance';
 import { isHoldingId } from './holdingIds';
 import { everyCompany, isHolding } from './holdings';
+import { isInOrderStill, noteInOrder, votesMoved } from './inOrder';
+import { pactsOn } from './pacts';
 import { addRole, attentionCost, attentionOf, canTake, removeRole, rolesOf, seatOf } from './roles';
+import { holdingsIn } from './voices';
 import { PUBLIC } from './types';
 import type {
   Board, BoardBlocs, Company, Id, InvestorRight, Motion, Round, Seat, SeatKind, World,
@@ -639,6 +642,7 @@ export function passRightsOf(c: Company, leaverId: Id, had: readonly { personId:
   const most = had.reduce<{ personId: Id; shares: number } | null>((best, one) => (best === null || one.shares > best.shares ? one : best), null);
   if (most === null) return;
   for (const right of c.board?.investorRights ?? []) if (right.holderId === leaverId && 2 * most.shares >= right.shares) right.holderId = most.personId;
+  votesMoved(c);
 }
 
 /**
@@ -648,6 +652,7 @@ export function passRightsOf(c: Company, leaverId: Id, had: readonly { personId:
  */
 export function passSeatsOf(w: World, c: Company, leaverId: Id, heirs: readonly Id[]): void {
   if (c.board === null) return;
+  votesMoved(c);
   const isVoting = isBoardVoting(w, c), claims = seatClaims(w, c);
   const wants = heirs.flatMap((id) => {
     const kind = claims.find((claim) => claim.holderId === id)?.kind;
@@ -710,9 +715,15 @@ function followBeneath(w: World, c: Company, o: { direct?: boolean }, done: Set<
 
 /** The board of that company alone: for what changes nobody's voice. */
 export function followShares(w: World, c: Company, o: { direct?: boolean } = {}): boolean {
-  if (c.board === null && !hasOutsideHolder(w, c)) return false;
-  const board = boardOf(w, c);
   const player = w.playerId;
+  const isAsUsual = o.direct !== true && c.pendingMotionIds.length === 0;
+  if (isAsUsual && isInOrderStill(c, player)) return false;
+  const mayKeep = isAsUsual && holdingsIn(w, c.id).length === 0 && pactsOn(w, c.id).length === 0;
+  if (c.board === null && !hasOutsideHolder(w, c)) {
+    if (mayKeep) noteInOrder(c, player);
+    return false;
+  }
+  const board = boardOf(w, c);
   let changed = false;
 
   if (board.investorRights.some((right) => !stands(right, c.shares))) {
@@ -726,6 +737,7 @@ export function followShares(w: World, c: Company, o: { direct?: boolean } = {})
   }
   const plan = planSeats(w, c, claims);
   board.size = plan.size;
+  if (plan.regrounded.length + plan.leaving.length + plan.toSeat.length === 0 && mayKeep) noteInOrder(c, player);
   for (const { personId, kind, holderId } of plan.regrounded) {
     Object.assign(seatOf(c, personId)!, { kind, holderId });
     changed = true;

@@ -329,9 +329,9 @@ export function reportDoubling(w: World, c: Company): void {
   addNews(w, entry, undefined, -(w.day * ID_SPAN + c.id));
 }
 
-/** Average monthly loss of the last 3 months; 0 if not burning. */
-export function monthlyBurn(c: Company): number {
-  const recent = c.history.slice(-BURN_MONTHS);
+/** Average monthly loss of the last 3 months, or of the last of the first `months`; 0 if not burning. */
+export function monthlyBurn(c: Company, months = c.history.length): number {
+  const recent = c.history.slice(Math.max(0, months - BURN_MONTHS), months);
   const lost = -recent.reduce((sum, p) => sum + p.profit, 0);
   return lost > 0 ? lost / recent.length : 0;
 }

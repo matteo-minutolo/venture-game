@@ -151,8 +151,8 @@ test('who loses their company to the player becomes a rival, and peace is made i
   await expect(panel).toContainText('Per causa tua ha perso la sua azienda');
   // As many times as it takes: each no closes them for some months, and the page says until when.
   const ask = panel.getByRole('button', { name: 'Chiedi: Proponi di fare pace' });
-  // Time is still going at the speed of before: who has lost their company says no for years.
-  await page.keyboard.press('3');
+  // Who has lost their company says no for years, ten and more if the days fall badly: at the highest speed there is time for all of them.
+  await page.keyboard.press('4');
   await runTill(page, async () => {
     if ((await panel.locator('.tie-rival').count()) === 0) return true;
     if ((await ask.count()) > 0) {
@@ -162,7 +162,7 @@ test('who loses their company to the player becomes a rival, and peace is made i
       await expect(panel).toContainText(/Potrai chiedere di nuovo dal \d+ \p{L}+ \d{4}/u);
     }
     return (await panel.locator('.tie-rival').count()) === 0;
-  }, '3', 360_000);
+  }, '4', 180_000);
   await expect(panel).toContainText('Avete fatto pace');
   await go(page, /^Panoramica/);
   await expect(page.locator('.news-line').filter({ hasText: `La rivalità con ${name} è finita.` })).toBeVisible();

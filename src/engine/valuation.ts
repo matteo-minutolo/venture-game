@@ -32,11 +32,13 @@ export function revenueByYear(history: Company['history']): { last: Cents; befor
   return before > 0 ? { last, before } : null;
 }
 
-/** Sum of the last 12 months; a shorter history is scaled to a year. */
-function yearOf(c: Company, field: 'revenue' | 'profit'): Cents {
-  const months = Math.min(12, c.history.length);
-  if (months === 0) return 0;
-  return Math.round((sumOf(c, field, 0, months) * 12) / months);
+/** A year from the sum of so many months, 12 at most: fewer are scaled to it. */
+const aYearOf = (sum: Cents, months: number): Cents => (months === 0 ? 0 : Math.round((sum * 12) / months));
+
+/** Sum of the last 12 months, or of the last 12 of the first `known`; a shorter history is scaled to a year. */
+function yearOf(c: Company, field: 'revenue' | 'profit', known = c.history.length): Cents {
+  const months = Math.min(12, known);
+  return aYearOf(sumOf(c, field, c.history.length - known, months), months);
 }
 
 /** The year of a company, and the first and last month it was added up from, as they were. */
@@ -46,6 +48,8 @@ interface YearlyAccounts {
   months: number;
   ends: [MonthPoint, MonthPoint];
   figures: [Cents, Cents, Cents, Cents];
+  /** The months of the year added up as they are, for the next to be made from them: one more, and the first less. */
+  sums: [revenue: Cents, profit: Cents];
   /** What its growth makes of its price (`growthFactor`), once somebody has asked, and by which rules. */
   growth?: { by: World['pack']['params']['model']['growthFactor']; factor: number };
 }
@@ -57,11 +61,15 @@ const endsOf = ({ history }: Company): [MonthPoint, MonthPoint] => [history[Math
 
 /** To be called by whoever writes a month in the accounts of the company: adds up its year once for all. */
 export function noteYear(c: Company): void {
-  const ends = endsOf(c);
-  const [first, last] = ends;
+  const { history } = c, ends = endsOf(c), [first, last] = ends, before = yearly.get(c);
+  // The month that is no more of the year, if the one before this was the last of a whole year added up here.
+  const gone = before !== undefined && before.months >= 12 && before.ends[1] === history[history.length - 2] && before.ends[0] === history[history.length - 13] ? before.ends[0] : undefined;
+  const months = Math.min(12, history.length);
+  const sums: YearlyAccounts['sums'] = gone === undefined ? [sumOf(c, 'revenue', 0, months), sumOf(c, 'profit', 0, months)]
+    : [before!.sums[0] + last.revenue - gone.revenue, before!.sums[1] + last.profit - gone.profit];
   yearly.set(c, {
-    revenue: yearOf(c, 'revenue'), profit: yearOf(c, 'profit'), months: c.history.length, ends,
-    figures: [first.revenue, first.profit, last.revenue, last.profit],
+    revenue: aYearOf(sums[0], months), profit: aYearOf(sums[1], months), months: history.length, ends,
+    figures: [first.revenue, first.profit, last.revenue, last.profit], sums,
   });
 }
 
@@ -81,8 +89,9 @@ export function annualRevenue(c: Company): Cents {
   return annual(c, 'revenue');
 }
 
-export function annualProfit(c: Company): Cents {
-  return annual(c, 'profit');
+/** `known`: of how many of its months, the first, if not of all. */
+export function annualProfit(c: Company, known = c.history.length): Cents {
+  return known === c.history.length ? annual(c, 'profit') : yearOf(c, 'profit', known);
 }
 
 /** What those at the top cost the company a month, as they are paid today: the CEO, the executives, and who is paid to sit on its board. */

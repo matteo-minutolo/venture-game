@@ -1,5 +1,6 @@
 /** People: generation, ageing, death and succession. */
 import { averageAbility } from './abilities';
+import { personCame } from './beside';
 import { addMonths, yearsBetween } from './calendar';
 import { companiesOf, transferShares } from './captable';
 import { setExtra } from './columns';
@@ -7,7 +8,6 @@ import { divide, settleEstate } from './estate';
 import { estateRules, passDues } from './estateTax';
 import { initialFame } from './fame';
 import { basisOf } from './basis';
-import { personCame } from './beside';
 import { takeWithCost } from './gifts';
 import { sellEstate } from './holdingMoney';
 import { freeFirstName } from './identities';

@@ -10,7 +10,7 @@ I numeri con l'asterisco stanno in `src/datapacks/fittizio-it/holding.json`: si 
 - **Un trucco funzionava, e l'abbiamo chiuso:** fare affari con la propria holding a spese dei soci.
 - **Nel mondo i gruppi adesso si vedono**: fra 67 e 94 holding dopo cent'anni, con circa un decimo del valore delle aziende grandi.
 
-- **Prova finale: 222 prove su 239**, su mondi mai guardati prima (1401 – 1430). Cinque delle diciassette mancate sono fuori di più del 20%, o non sono arrivate in fondo. Sono spiegate in «Che cosa resta fuori dai limiti».
+- **Prova finale: 256 prove su 271**, su mondi mai guardati prima (1401 – 1430). Quattro delle quindici mancate sono fuori di più del 20%. Sono spiegate in «Che cosa resta fuori dai limiti».
 
 ## Che cosa abbiamo cambiato
 
@@ -51,16 +51,16 @@ Trenta mondi e dieci anni; sei anni per chi porta fuori i soldi, venti mondi per
 
 | Chi | Che cosa fa | Mondi 1 – 30 | Prova finale | Il trucco da solo, nella prova finale |
 |---|---|---|---|---|
-| Chi comanda con poco | cinque piani, e vende quasi metà di ognuno | 0,74 (0,65 – 0,84) | 0,75 (0,65 – 0,87) | comanda di più con i suoi soldi, e finisce con meno |
-| Chi spreme i soci | niente dividendi, paga al massimo, offerte basse | 1,03 (0,94 – 1,14) | 0,90 (0,80 – 1,02) | le offerte basse non le accetta quasi nessuno |
-| Chi fa affari con la sua holding | vende caro, ricompra a poco | 0,93 (0,83 – 1,03) | 0,89 (0,78 – 1,01) | toglie ai soci 0,015 per ogni euro di partenza; nel mondo peggiore 0,059 |
+| Chi comanda con poco | cinque piani, e vende quasi metà di ognuno | 0,74 (0,65 – 0,84) | 0,76 (0,66 – 0,87) | comanda di più con i suoi soldi, e finisce con meno |
+| Chi spreme i soci | niente dividendi, paga al massimo, offerte basse | 1,03 (0,94 – 1,14) | 0,90 (0,79 – 1,03) | le offerte basse non le accetta quasi nessuno |
+| Chi fa affari con la sua holding | vende caro, ricompra a poco | 0,93 (0,83 – 1,03) | 0,87 (0,77 – 0,99) | toglie ai soci 0,014 per ogni euro di partenza; nel mondo peggiore 0,059 |
 | Chi si fa pagare da cinque holding | chiede il massimo a ognuna | 1,05 (0,91 – 1,21) | 0,91 (0,78 – 1,06) | lo paga una sola |
-| Chi litiga con chi non ha soldi | aspetta, e nomina un prezzo basso | 1,01 (0,93 – 1,10) | 0,99 (0,91 – 1,08) | guadagna in media l'8% della metà dell'altro; nel caso migliore il 19% |
-| Chi litiga con chi ha soldi | lo stesso | 0,89 (0,84 – 0,94) | 0,91 (0,83 – 0,99) | ci perde il 21%: è l'altro che compra |
-| Chi quota la holding e la riprende | compra quando costa poco | 1,05 (0,95 – 1,15) | 0,98 (0,88 – 1,10) | |
-| Chi compra e vende dentro la holding | non porta mai fuori i soldi | 0,97 (0,86 – 1,08) | 0,96 (0,83 – 1,10) | |
-| Chi rigira il gruppo ogni mese | unisce, divide, scioglie | 1,02 (0,90 – 1,17) | 1,04 (0,93 – 1,16) | |
-| Chi cerca holding a sconto | compra dove si paga meno di quello che c'è dentro | 0,66 (0,57 – 0,75) | 0,58 (0,53 – 0,62) | trova poco da comprare, e tiene per anni i soldi fermi |
+| Chi litiga con chi non ha soldi | aspetta, e nomina un prezzo basso | 1,01 (0,93 – 1,10) | 0,97 (0,89 – 1,06) | guadagna in media l'8% della metà dell'altro; nel caso migliore il 19% |
+| Chi litiga con chi ha soldi | lo stesso | 0,89 (0,84 – 0,94) | 0,89 (0,82 – 0,97) | ci perde il 21%: è l'altro che compra |
+| Chi quota la holding e la riprende | compra quando costa poco | 1,05 (0,95 – 1,15) | 0,96 (0,86 – 1,07) | |
+| Chi compra e vende dentro la holding | non porta mai fuori i soldi | 0,97 (0,86 – 1,08) | 0,92 (0,80 – 1,06) | |
+| Chi rigira il gruppo ogni mese | unisce, divide, scioglie | 1,02 (0,90 – 1,17) | 1,06 (0,94 – 1,19) | |
+| Chi cerca holding a sconto | compra dove si paga meno di quello che c'è dentro | 0,66 (0,57 – 0,75) | 0,58 (0,54 – 0,62) | trova poco da comprare, e tiene per anni i soldi fermi |
 
 - **Due partite con le stesse aziende finiscono molto diverse**, appena si fa una cosa diversa. Un vantaggio sotto il 10 – 20% in queste medie non si vede: per questo c'è l'ultima colonna.
 - **Portare fuori i soldi costa sempre almeno il 26,0%**, in tutti i mondi: coi dividendi, portando su le aziende, sciogliendo la holding o vendendone le quote.
@@ -96,13 +96,17 @@ Sei mondi per ognuna delle due prove, lasciati soli per cent'anni. Fra parentesi
 
 - **Il resto del mondo non si è mosso.** Quante aziende sopravvivono, si comprano o vanno in borsa sta dentro lo scarto fra un mondo e l'altro senza gruppi.
 
+## Quanto rallenta
+
+- **Velocità:** da 1,12 a 1,14 volte il gioco pubblicato, contando anche le famiglie. Il limite è 1,15: ci siamo vicini.
+
 ## Errori trovati strada facendo
 
 **Nel gioco, corretti:**
 
 - Chi perdeva la guida di una holding poteva restare con più impegni di quanti una persona ne regge.
 - Chi aveva svuotato un'azienda diventava più famoso se qualcuno la comprava.
-- Un mondo nuovo su cinquanta, più o meno, nasceva con un salvataggio che il gioco rifiutava di riaprire. DA COMPLETARE.
+- Un mondo nuovo su venti nasceva con un salvataggio che il gioco rifiutava di riaprire: 17 su 330. Chi perdeva il posto quando nasceva un gruppo risultava uscito prima di essere entrato. Dopo la correzione si riaprono tutti e 330. Dei mondi della prova finale ne sono cambiati quattro (1407, 1412, 1417, e 1420 nella misura più piccola che usa una sola prova). Li abbiamo rigiocati, e gli altri sono rimasti identici.
 
 **Nelle nostre misure, rifatte:**
 
@@ -122,26 +126,26 @@ Sono i controlli mancati nella prova finale. «Prima» è la prova finale di «F
 |---|---|---|---|---|
 | Fondare e guidare finché ci sono soldi, poi un posto ben pagato: il caso migliore dopo cinque anni | 12,5 volte | 8,3 | 3 | 317% |
 | Fondare per un giorno, poi un posto ben pagato: il caso migliore dopo due anni | 2,95 volte | 1,77 | 1,5 | 97% |
-| Studiare da vicino un'azienda invece che da fuori, dopo vent'anni | 20,0 volte | 20,0 | almeno 44,2 | 55% |
+| Studiare da vicino un'azienda invece che da fuori, dopo vent'anni | 24,1 volte | 20,0 | almeno 41,8 | 42% |
 | Litigare con un socio che non ha soldi: il caso migliore | 19% della sua metà | | 15% | 25% |
-| Un'azienda va bene quanto chi la guida | non arrivata in fondo | passava | | salvataggio rifiutato |
 
-DA COMPLETARE
+- **I primi due sono stipendi, ed è il caso.** Chi ha fondato un'azienda, ogni tanto, trova subito un posto ben pagato. Capita a 9 partite su 120 nei mondi con i gruppi e a 14 nei mondi senza, e capitava altrettanto spesso prima. Cambia solo quanto presto arriva.
+- **Il terzo manca da tempo**: con «Rapporti», nei mondi 1 – 30, mancava del 54%.
+- **Il quarto non è cambiato con le ultime correzioni.** Nei mondi 1 – 30 il caso migliore era il 19,2% con le regole di prima, ed è il 18,1% adesso. In media è il 7%. Chi non può comprare vende a un prezzo vicino a quello che tutti credono giusto, e chi comanda a volte sa che vale di più.
 
 ### Di meno del 20%
 
 | Controllo | Ora | Limite | Scarto |
 |---|---|---|---|
 | Litigare con un socio che non ha soldi: in media | 8,0% della sua metà | 7% | 14% |
-| Seguire chi cresce di più in un mondo vecchio: il caso migliore dopo due anni | 1,71 volte | 1,5 | 14% |
-| Scegliere il migliore di molti personaggi, per investire | 1,51 volte | 1,35 | 12% |
+| In un mondo vecchio, seguire le vendite che crescono di più: il caso migliore dopo due anni | 1,71 volte | 1,5 | 14% |
+| In un mondo vecchio, tenere le più grandi fra le aziende giovani mentre i settori si riempiono: il caso migliore dopo due anni | 1,69 volte | 1,5 | 13% |
 | Peso di un salvataggio in 200 anni | 33,3 MB | 30 MB | 11% |
 | Corsi, uno dopo l'altro per dieci anni | +0,28 stelle | +0,25 | 11% |
-| Fondare in molti settori per tenere l'idea migliore | +0,055 | +0,05 | 11% |
+| Fondare in molti settori per tenere l'idea migliore | +0,052 | +0,05 | 5% |
 | Successi che alzano quanto uno può diventare bravo, su mille anni di lavoro | 5,5 | 5 | 10% |
 | Quanto sa fare chi lavora, in tre secoli: di quanto cambia | 0,033 | 0,03 | 9% |
 | Investire a caso nelle aziende nuove, dopo dieci anni: il mondo migliore | 1,09 volte | 1 | 9% |
-| Investire con cura: valore di mezzo dopo cinque anni | 1,17 volte | almeno 1,2 | 3% |
 | Vendere le quote subito dopo un aumento di capitale: il caso migliore | 1,52 volte | 1,5 | 2% |
 | Scommettere sui settori leggendo gli utili: il caso migliore dopo due anni | 1,53 volte | 1,5 | 2% |
-| Tenere la più grande delle giovani in un mondo vecchio: il caso migliore dopo due anni | 1,52 volte | 1,5 | 1% |
+| Lo stesso, da un po' prima: il caso migliore dopo due anni | 1,52 volte | 1,5 | 1% |

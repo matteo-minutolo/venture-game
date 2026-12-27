@@ -232,7 +232,8 @@ function focusSince(w: World, personId: Id, from: Day): number {
 function creditFrom(w: World, personId: Id, ending: readonly Role[], from: Day): void {
   const all = rolesOf(w, personId);
   const before = all.flatMap((role) => lessonsOf(w, role));
-  const after = all.filter((role) => !ending.includes(role)).flatMap((role) => lessonsOf(w, role));
+  // At the end of a year they are all counted, and nothing is kept.
+  const after = ending === all ? [] : all.filter((role) => !ending.includes(role)).flatMap((role) => lessonsOf(w, role));
   const focus = focusSince(w, personId, from);
   for (const ability of ABILITIES) {
     const part = taughtBy(before, w, ability, from) - taughtBy(after, w, ability, from);
@@ -250,7 +251,7 @@ export function stepExperienceYear(w: World): void {
   if (!w.pack.params.abilities.grows) return;
   const from = yearStart(w.day - 1);
   // Each on their own: the order of the people does not matter.
-  for (const key in w.roles) creditFrom(w, Number(key), w.roles[key]!, from);
+  for (const key in w.roles) creditFrom(w, Number(key), rolesOf(w, Number(key)), from);
 }
 
 /**
@@ -262,6 +263,8 @@ export function attentionCost(
   w: World, role: Pick<Role, 'personId' | 'companyId' | 'kind'>, moreVacant = 0,
 ): number {
   const { attention, attentionPerVacantPost } = w.pack.params.team;
+  // Of most posts nothing else has to be known.
+  if (role.kind === 'cLevel' || role.kind === 'chair') return weighsOn(w, role.personId, attention[role.kind]);
   const c = w.companies[role.companyId];
   if (role.kind === 'director' && c?.ceoId === role.personId) return 0;
   if (role.kind !== 'ceo' || c === undefined) return weighsOn(w, role.personId, attention[role.kind]);

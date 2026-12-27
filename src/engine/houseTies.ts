@@ -14,7 +14,7 @@ import type { MarketTold } from './greatHouses';
 import { isHolding } from './holdings';
 import { fightsLost } from './houseMarkets';
 import type { Fight } from './houseMarkets';
-import { houseOf, isHouse, membersOf, playedHouse } from './houses';
+import { bornHouseOf, houseOf, isHouse, membersOf, playedHouse } from './houses';
 import { isMinor, kinOf } from './kin';
 import { HOUSE_DRAW } from './kinIds';
 import { estimate, middle, publicNetWorth } from './knowledge';
@@ -114,22 +114,15 @@ export function endTiesOf(w: World, familyId: Id): void {
 
 // ---- What sets them against each other, and what joins them
 
-/** The great family somebody was born to, or is played for: not that of who they have married. */
-function bornIn(w: World, id: Id): Id | null {
-  if (id === w.playerId) return playedHouse(w);
-  const familyId = w.persons[id]?.familyId;
-  return familyId !== undefined && isHouse(w, familyId) ? familyId : null;
-}
-
 /** Two of two of them have married: their families are allies from today, whatever there was between them. */
 export function joinByWedding(w: World, one: Id, other: Id): void {
-  const [a, b] = [bornIn(w, one), bornIn(w, other)];
+  const [a, b] = [bornHouseOf(w, one), bornHouseOf(w, other)];
   if (a !== null && b !== null) makeTie(w, a, b, 'alliance', 'wedding', [one, other]);
 }
 
 /** Two of two of them have separated: it is a feud, and does no good to the name of either. */
 export function setApart(w: World, one: Id, other: Id): void {
-  const [a, b] = [bornIn(w, one), bornIn(w, other)];
+  const [a, b] = [bornHouseOf(w, one), bornHouseOf(w, other)];
   if (a === null || b === null || a === b) return;
   makeTie(w, a, b, 'feud', 'separation', [one, other]);
   for (const familyId of [a, b]) bumpPrestige(w, familyId, -w.pack.params.houses.prestige.quarrel);
@@ -269,8 +262,8 @@ const forLong = (w: World, since: Day): boolean => addMonths(since, 12 * w.pack.
 
 /** Whether somebody of the one is married to somebody of the other: looked for among those of both, for who is played may be of theirs with the surname of another. */
 const isJoined = (w: World, one: Id, other: Id): boolean => ([[one, other], [other, one]] as const).some(([a, b]) => (w.families[a]?.memberIds ?? []).some((id) => {
-  const spouse = bornIn(w, id) === a ? w.persons[id]?.wed?.to : undefined;
-  return spouse !== undefined && bornIn(w, spouse) === b;
+  const spouse = bornHouseOf(w, id) === a ? w.persons[id]?.wed?.to : undefined;
+  return spouse !== undefined && bornHouseOf(w, spouse) === b;
 }));
 
 /** Which of the draws of a year of a family says whether it has come to be the ally of a partner. */
@@ -375,7 +368,7 @@ export interface WeddingTie {
   peace: Cents;
 }
 export function weddingTieOf(w: World, personId: Id): WeddingTie | null {
-  const mine = playedHouse(w), theirs = bornIn(w, personId);
+  const mine = playedHouse(w), theirs = bornHouseOf(w, personId);
   if (mine === null || theirs === null || mine === theirs) return null;
   const { allianceYears, feudYears, restMonths } = w.pack.params.houses.ties, tie = tieBetween(w, mine, theirs)?.kind ?? null;
   return { familyId: theirs, tie, isFull: tie !== 'alliance' && oldestIfFull(w, mine, theirs, 'alliance') !== null, allianceYears, feudYears, restMonths, peace: costOfPeace(w, theirs) };

@@ -8,7 +8,7 @@ import { addMonths, yearsBetween, ymd } from './calendar';
 import { bearChild, formBefore } from './children';
 import { tellHouse } from './greatHouses';
 import { beginWedding, endWedding } from './household';
-import { isHouse, membersOf } from './houses';
+import { bornHouseOf, bornTo, isHouse, membersOf } from './houses';
 import { isReal } from './identities';
 import { makeTie, tieBetween } from './houseTies';
 import { isCloseKin, isMinor, kinOf, spouseOf } from './kin';
@@ -33,9 +33,6 @@ export const livesByThemself = (w: World, id: Id): boolean => w.persons[id]?.dea
 
 const ageOf = (w: World, id: Id): number => yearsBetween(w.persons[id]!.birthDay, w.day);
 const drawOf = (w: World, id: Id, what: number): number => hash01(w.seed, id, HOUSE_DRAW, ymd(w.day).y, what);
-/** Those born to the family who are alive: not who has married into it, nor who is played, who is of that of the dynasty. */
-const bornTo = (w: World, familyId: Id): Id[] => (w.families[familyId]?.memberIds ?? []).filter((id) => w.persons[id]?.deathDay === null && id !== w.playerId);
-
 /** From 0, with as many young people as a line needs, or more, to 1, with none: how near the family is to its end. As for that of the player, there are more weddings and children then. */
 function endingOf(w: World, familyId: Id): number {
   const { below } = w.pack.params.dynasty.relatives.few;
@@ -44,8 +41,8 @@ function endingOf(w: World, familyId: Id): number {
 
 /** Of the other great families, who is free to marry them; in order of id. */
 export function among(w: World, id: Id, sex: 'm' | 'f'): Id[] {
-  const { familyId, birthDay } = w.persons[id]!;
-  return Object.keys(w.houses).map(Number).filter((other) => other !== familyId && other !== w.dynasty?.familyId && tieBetween(w, familyId, other)?.kind !== 'feud')
+  const { familyId, birthDay } = w.persons[id]!, own = bornHouseOf(w, id) ?? familyId;
+  return Object.keys(w.houses).map(Number).filter((other) => other !== familyId && other !== w.dynasty?.familyId && tieBetween(w, own, other)?.kind !== 'feud')
     .flatMap((other) => bornTo(w, other)).filter((other) => {
       const one = w.persons[other]!;
       return one.sex === sex && one.wed === undefined && ageOf(w, other) >= YOUNGEST_SPOUSE && Math.abs(one.birthDay - birthDay) <= MOST_APART * DAYS_PER_YEAR && livesByThemself(w, other) && !isCloseKin(w, id, other);

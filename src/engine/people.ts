@@ -13,7 +13,7 @@ import { freeFirstName } from './identities';
 import { balance, newId, transfer } from './ledger';
 import { ownsDeath } from './health';
 import { isMinor, isTold, relationOf, relativesOf, sharesFamily, spendsAsPlayer } from './kin';
-import { houseOf } from './houses';
+import { bornHouseOf, houseOf } from './houses';
 import { isFamilyKinId, isKinId, newHouseKinId, newKinId } from './kinIds';
 import { tellEstate } from './legacy';
 import { payLoansOf } from './lifeEvents';
@@ -103,7 +103,7 @@ export function createPerson(
 }
 
 /** Who comes into the world for the family of the player, with all that they are already decided: nothing here is drawn. */
-export interface NewKin extends Pick<Person, 'firstName' | 'lastName' | 'sex' | 'birthDay' | 'look' | 'traits' | 'gifts' | 'kin'> {
+export interface NewKin extends Pick<Person, 'firstName' | 'lastName' | 'sex' | 'birthDay' | 'look' | 'traits' | 'gifts' | 'kin' | 'adopted'> {
   /** Null for who has a family of their own that the world does not know. */
   familyId: Id | null;
   /** For which family they come: that of the player, if not said, or one of the great ones of the world, and then with an id of that range. */
@@ -125,13 +125,16 @@ export function bringKin(w: World, { familyId, firstName, lastName, sex, birthDa
   if (family === undefined) throw new Error(`unknown family ${familyId}`);
   const { country, currency } = w.pack;
   const person: Person = {
-    id, firstName, lastName, sex, birthDay, deathDay: null, familyId: family.id, country, currency, repIndustry: startingFame(w, id, family.id), repPublic: 0, isPlayer: false,
+    id, firstName, lastName, sex, birthDay, deathDay: null, familyId: family.id, country, currency, repIndustry: 0, repPublic: 0, isPlayer: false,
     // Where abilities do not grow each has one for ever: as good as anybody.
     ...(!w.pack.params.abilities.grows && { flat: averageAbility(w) }),
   };
-  for (const key of ['look', 'traits', 'kin', 'gifts'] as const) if (extras[key] !== undefined) setExtra(person, key, extras[key]);
+  for (const key of ['look', 'traits', 'kin', 'gifts', 'adopted'] as const) if (extras[key] !== undefined) setExtra(person, key, extras[key]);
   w.persons[id] = person;
   family.memberIds.push(id);
+  // Ascending also where a child of who is played has the surname of a great family of the world, whose own have higher ids.
+  if ((family.memberIds.at(-2) ?? 0) > id) family.memberIds.sort((a, b) => a - b);
+  person.repIndustry = startingFame(w, id, bornHouseOf(w, id) ?? family.id);
   return person;
 }
 

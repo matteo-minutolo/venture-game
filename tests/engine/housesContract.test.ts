@@ -216,6 +216,124 @@ describe('who decides for one', () => {
   });
 });
 
+describe('who comes from who is played (R270)', () => {
+  /** She was born to a great family, and is played for that of the dynasty; with who she has married after, of no family anybody knows. */
+  const widow = () => {
+    const s = scene(), { w, me, children: [[pia]] } = s;
+    beginWedding(w, me, pia);
+    passOn(w, pia, 'chosen');
+    if (w.persons[pia]!.wed !== undefined) endWedding(w, pia, 'died');
+    w.day += 400;
+    const again = mkPerson(w).id;
+    beginWedding(w, pia, again);
+    return { ...s, pia, again };
+  };
+  const grownUp = (w: World, id: Id) => { w.persons[id]!.birthDay = addMonths(w.day, -12 * 30); return id; };
+  const whose = (w: World, ids: readonly Id[]) => ids.map((id) => {
+    const house = houses.houseOf(w, id);
+    // Who counts for it and what they are said to be of are one thing.
+    for (const key of Object.keys(w.houses).map(Number)) expect(houses.membersOf(w, key).includes(id), `${id} ${key}`).toBe(key === house);
+    return house;
+  });
+
+  it('is of the family that is played from the day they are born, whatever their surname, and stays so when another is played', () => {
+    const { w, mine, ally, pia, again } = widow();
+    w.houses[ally]!.prestige = 1;
+    w.houses[mine]!.prestige = 0;
+    const [one, other] = [bearChild(w, [pia, again], w.day), bearChild(w, [pia, again], w.day)];
+    expect(w.persons[one]!.familyId).toBe(ally);
+    expect(whose(w, [pia, again, one, other])).toEqual([mine, mine, mine, mine]);
+    // Nor is the name of the others to their credit.
+    expect(w.persons[one]!.repIndustry).toBe(prestige.startingFame(w, one, mine));
+    expect(checkInvariants(w)).toEqual([]);
+    passOn(w, one, 'chosen');
+    expect(whose(w, [pia, again, one, other])).toEqual([mine, mine, mine, mine]);
+    expect(checkInvariants(w)).toEqual([]);
+  });
+
+  it('also when they are adopted, however old they were', () => {
+    const { w, mine, pia, again } = widow();
+    const id = bearChild(w, [pia, again], w.day - 3_000);
+    setExtra(w.persons[id]!, 'adopted', true);
+    expect(whose(w, [id])).toEqual([mine]);
+  });
+
+  it('but for who was born to another great family before their parent was played: that one keeps them, and its head', () => {
+    const { w, mine, foe, heads: [, head], children: [, [grown, small]] } = scene();
+    passOn(w, head, 'chosen');
+    expect(whose(w, [head, grown, small])).toEqual([mine, foe, foe]);
+    expect(w.houses[foe]!.headId).toBe(grown);
+    expect(checkInvariants(w)).toEqual([]);
+  });
+
+  it('nobody of them ever decides for the family whose surname they have, nor is named in its wills', () => {
+    const { w, ally, foe, heads: [head], children: [[, small]], pia, again } = widow();
+    const child = grownUp(w, bearChild(w, [pia, again], w.day));
+    setExtra(w.persons[child]!, 'adopted', true);
+    expect(houses.headAfter(w, ally, head)).toBe(small);
+    w.persons[small]!.deathDay = w.day;
+    buryDead(w, small);
+    expect([houses.headAfter(w, ally, head), houses.headAfter(w, foe, head)]).toEqual([null, expect.any(Number)]);
+  });
+
+  it('a grandchild who comes through them is too, whatever their surname, until they marry into another great family; not who is born to that of the other parent', () => {
+    const { w, me, mine, ally, foe, children: [, [theirs]] } = scene();
+    const [daughter, son] = [0, 1].map(() => grownUp(w, bearChild(w, [me], w.day))) as [Id, Id], husband = mkPerson(w).id;
+    beginWedding(w, daughter, husband);
+    const through = grownUp(w, bearChild(w, [husband, daughter], w.day));
+    // As one born to them of the surname of the father, whom the rule for all gives to nobody.
+    for (const id of [through]) {
+      const { familyId, lastName } = w.persons[husband]!;
+      w.families[mine]!.memberIds = w.families[mine]!.memberIds.filter((one) => one !== id);
+      w.families[familyId]!.memberIds.push(id);
+      Object.assign(w.persons[id]!, { familyId, lastName });
+    }
+    expect(whose(w, [daughter, husband, through])).toEqual([mine, mine, mine]);
+    // The widower stays with them, for the child is of it.
+    const alone = structuredClone(w);
+    endWedding(alone, daughter, 'died');
+    alone.persons[daughter]!.deathDay = alone.day;
+    buryDead(alone, daughter);
+    expect(whose(alone, [husband, through])).toEqual([mine, mine]);
+    // With who is nobody's they stay, and bring them in; into another great one they go.
+    const [plain, great] = [structuredClone(w), structuredClone(w)], stranger = mkPerson(plain).id;
+    beginWedding(plain, through, stranger);
+    expect(whose(plain, [through, stranger])).toEqual([mine, mine]);
+    beginWedding(great, through, theirs);
+    expect(whose(great, [through, theirs])).toEqual([foe, foe]);
+    // A child is of theirs whomever they marry; and the child of two of two families of that whose surname they have.
+    beginWedding(w, son, theirs);
+    const born = bearChild(w, [theirs, son], w.day);
+    expect(whose(w, [son, theirs, born])).toEqual([mine, foe, mine]);
+    const { lastName } = w.persons[theirs]!;
+    w.families[mine]!.memberIds = w.families[mine]!.memberIds.filter((one) => one !== born);
+    w.families[foe]!.memberIds.push(born);
+    Object.assign(w.persons[born]!, { familyId: foe, lastName });
+    expect(whose(w, [born])).toEqual([foe]);
+    void ally;
+  });
+
+  it('their wedding with somebody of another great family joins that and the family that is played, not the one whose surname they have; and so does what sets them apart', () => {
+    const { w, mine, ally, foe, pia, again, children: [, [theirs]] } = widow();
+    const child = grownUp(w, bearChild(w, [pia, again], w.day));
+    setExtra(w.persons[child]!, 'adopted', true);
+    w.houseTies = [];
+    beginWedding(w, child, theirs);
+    ties.joinByWedding(w, child, theirs);
+    expect([ties.tieBetween(w, mine, foe)?.kind, ties.tieBetween(w, ally, foe)]).toEqual(['alliance', null]);
+    endWedding(w, child, 'parted');
+    expect([ties.tieBetween(w, mine, foe)?.kind, ties.tieBetween(w, ally, foe)]).toEqual(['feud', null]);
+  });
+
+  it('nothing changes in a game begun before the great families', () => {
+    const { w, mine, pia, again } = widow();
+    const child = bearChild(w, [pia, again], w.day);
+    w.pack.params.houses.reach = 'player';
+    for (const key of Object.keys(w.houses).map(Number)) if (key !== mine) delete w.houses[key];
+    expect(whose(w, [pia, child])).toEqual([mine, null]);
+  });
+});
+
 describe('what there is between two of them', () => {
   it('is one for a pair, whoever is named first; another kind takes its place, the same lasts for as long again', () => {
     const { w, ally, foe, mine } = scene();

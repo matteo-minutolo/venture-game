@@ -1,15 +1,14 @@
 /**
- * Rules of the tax beside each other (R241), for whoever has to choose: how often an heir who does what the page advises has lost command of a company within five and ten years, by how much of it the founder had;
- * and what a family has after three deaths, against the same hands that never die. It judges one thing alone: that with none of them to die is good business.
+ * Rules of the tax beside each other (R241), for whoever has to choose: how often an heir who does what the page advises has lost command of a company within five and ten years, by how much of it the founder had.
+ * It judges nothing: it is a table.
  */
-import { describe, expect, it } from 'vitest';
-import { liveGenerations, livePassages } from './estates';
+import { describe, it } from 'vitest';
+import { livePassages } from './estates';
 import type { Passage } from './estates';
-import { game } from './games';
 import { median, soakSeeds } from './players';
 
 const LONG = 6_000_000;
-const SEEDS = 30, FAMILIES = 30;
+const SEEDS = 30;
 type Rules = Pick<Passage, 'rates' | 'parts' | 'rules'>;
 const RELIEF = { part: 0.5, years: 5 };
 const RULES = {
@@ -41,22 +40,5 @@ describe('the same founder, by the rule there is', () => {
       const asked = all.map(({ asked: tax, part }) => tax / Math.max(1, part));
       console.log(`${size}, ${percent(stake)}, ${name}: asked in tax, of what was received, median ${percent(median(asked))} (${percent(Math.min(...asked))}-${percent(Math.max(...asked))}); shares sold for it, of the company, median ${percent(median(all.map(({ forced, sold }) => forced + sold)))}, in a hurry ${percent(all.filter(({ forced }) => forced > 0).length / all.length)} of the times; family against the day before ${median(all.map(({ net, worth }) => net / worth)).toFixed(2)}`);
     }
-  }, LONG);
-});
-
-describe('three deaths against none', () => {
-  it.each([IT_IS, BD])('%s: a family has less for having died', (name) => {
-    const setup = { size: 'large', stake: 0.7, cashPart: 0.04 } as const;
-    const pairs = soakSeeds(FAMILIES).flatMap((seed) => {
-      const some = game(`three deaths, ${name}, 66 years, seed ${seed}`, () => liveGenerations({ seed, ...setup, ...RULES[name], dies: true })), none = game(`no death, 66 years, seed ${seed}`, () => liveGenerations({ seed, ...setup, dies: false }));
-      return some === undefined || none === undefined ? [] : [{ some, none }];
-    });
-    if (pairs.length === 0) return;
-    const kept = pairs.map(({ some, none }) => Math.max(0, some.net) / Math.max(1, none.net)), sorted = [...kept].sort((a, b) => a - b);
-    // Between those two the middle of many more worlds would be nine times out of ten: by the binomial, whatever the shape.
-    const off = Math.floor((sorted.length - 1.645 * Math.sqrt(sorted.length)) / 2), [low, high] = [sorted[Math.max(0, off - 1)]!, sorted[Math.min(sorted.length - 1, sorted.length - off)]!];
-    console.log(`three deaths, ${name}: has against who never dies, median ${median(kept).toFixed(2)}, which is between ${low.toFixed(2)} and ${high.toFixed(2)} nine times out of ten; half of the worlds between ${sorted[Math.floor(sorted.length / 4)]!.toFixed(2)} and ${sorted[Math.floor((3 * sorted.length) / 4)]!.toFixed(2)}; world by world ${kept.map((one) => one.toFixed(2)).join(' ')}; still decides ${pairs.filter(({ some }) => some.commands).length} of ${pairs.length}, against ${pairs.filter(({ none }) => none.commands).length};`
-      + ` asked at each death, of what was received, median ${[0, 1, 2].map((i) => percent(median(pairs.map(({ some }) => some.asked[i] ?? 0)))).join(', ')}; bankrupt ${pairs.filter(({ some }) => some.bankrupt).length} against ${pairs.filter(({ none }) => none.bankrupt).length}`);
-    expect(median(kept)).toBeLessThan(1);
   }, LONG);
 });

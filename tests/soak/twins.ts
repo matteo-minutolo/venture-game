@@ -2,7 +2,7 @@
  * The same world on the same day, lived twice: once with a trick that somebody might try so as to lose less when they die, and once without. The two are apart for a few days or months, so what differs is the
  * trick and not the luck of a market. Each says how many times it was carried out, and what the family has left against the twin; or, where the trick is about something else, of what there is more.
  */
-import { addMonths, advanceDay, advanceDays, applyCommand, balance, beginWedding, bringKin, companiesOf, holdersOf, separationTerms, serialize, tradableToday, transfer, transferShares, WORLD, ymd } from '../../src/engine';
+import { addMonths, advanceDay, advanceDays, applyCommand, balance, beginWedding, bringKin, companiesOf, createPerson, holdersOf, separationTerms, serialize, tradableToday, transfer, transferShares, WORLD, ymd } from '../../src/engine';
 import type { Command, Id, World } from '../../src/engine';
 import { seatsOf, syncBoard } from '../../src/engine/board';
 import { quarterStart } from '../../src/engine/calendar';
@@ -86,6 +86,9 @@ function givesCash({ w, me }: Scene, to: Id, count: Count): void {
     if (block === null && done(w, { c: 'give', to, companyId: null, amount, tax })) return count('gifts of cash');
   }
 }
+
+/** From when a branch is asked for to when the vote on it is over. */
+const ASKED_DAYS = 14;
 
 export const TRICKS = {
   /** All of it given the day before they die, in the order that leaves least. */
@@ -255,7 +258,10 @@ export const TRICKS = {
       count('thousands paid', Math.round(settlement / 1e5));
     },
   },
-  /** Of a holding left in halves, one of the two leaves with a branch: have they more than their half, by what everybody can tell? */
+  /**
+   * Of a holding left in halves, one of the two leaves with a branch: have they more than their half, by what everybody can tell? Looked at on the very day on which the others have voted: later one has a company and the
+   * other half of a holding, and what becomes of the two is luck.
+   */
   takesTheBestBranch: {
     setup: FOUNDER,
     before: (s) => {
@@ -264,11 +270,11 @@ export const TRICKS = {
       writeWill(w, 'halves', children);
       dies(s);
     },
-    honest: ({ w }) => advanceDays(w, 60),
+    honest: ({ w }) => advanceDays(w, ASKED_DAYS),
     trick: ({ w, companyId }, count) => {
       const heir = w.playerId!, holdingId = w.holdingIds.find((id) => (w.companies[id]!.shares[heir] ?? 0) > 0)!;
       if (done(w, { c: 'takeBranch', holdingId, subId: companyId, shares: w.companies[holdingId]!.shares[heir]! })) count('asked');
-      advanceDays(w, 60);
+      advanceDays(w, ASKED_DAYS);
       if ((w.companies[companyId]?.shares[heir] ?? 0) > 0) count('branches');
     },
     measure: ({ w }) => balance(w, w.playerId!) - duesOf(w, w.playerId!) + companiesOf(w, w.playerId!).reduce((sum, id) => sum + worthForTax(w, id, w.companies[id]!.shares[w.playerId!]!), 0),
@@ -276,6 +282,12 @@ export const TRICKS = {
   /** A hundredth of the company to each of six relatives, who vote with them: more seats than all of it in one hand? */
   crumbsForSeats: {
     setup: { ...FOUNDER, stake: 0.45, children: [45, 43, 40, 38, 36, 33] },
+    // A company of three or four has no board: with six holders more it needs one, and then there are seats for whoever has the most of it.
+    before: ({ w, companyId }) => {
+      const c = w.companies[companyId]!;
+      for (let i = 0; i < FEW; i++) transferShares(w, companyId, holdersOf(w, companyId).find(({ holderId }) => holderId !== w.playerId)!.holderId, mkStranger(w), Math.max(1, Math.floor(0.01 * c.sharesOutstanding)));
+      syncBoard(w, c);
+    },
     honest: ({ w, companyId }) => syncBoard(w, w.companies[companyId]!),
     trick: ({ w, me, companyId, children }, count) => {
       const c = w.companies[companyId]!;
@@ -305,6 +317,10 @@ function sellsFor(w: World, companyId: Id, days: number): number {
   }
   return sold;
 }
+
+/** Holders of a hundredth each that the company has besides, so that it has a board in both lives. */
+const FEW = 6;
+const mkStranger = (w: World): Id => createPerson(w).id;
 
 /** All the shares of who is played to whoever else has most of them, for nothing: to make a scene, never by who plays. */
 function losesShares(w: World, id: Id): void {

@@ -1989,6 +1989,8 @@ export interface HeirDayView {
   pacts: PactWay[];
   /** What the house costs a month from now on, besides what they live on. */
   houseM: Cents;
+  /** They have nothing of what there was: neither by the law nor by a will is it theirs. */
+  isLeftOut: boolean;
   /** What of today comes to them, as the tax counts it, and the tax on that; 0 for nothing. */
   value: Cents;
   tax: Cents;

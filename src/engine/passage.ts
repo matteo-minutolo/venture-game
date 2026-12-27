@@ -267,6 +267,7 @@ export const PASSAGE = {
   TaxDue: {
     personId: line('divided', 'their heirs, for as much as each has had', 'estateTax.passDues'), fromId: line('remembered', 'whose estate it was'),
     left: line('divided', 'to the cent', 'estateTax.passDues'), parts: line('passes', 'as many as there were'), nextDay: line('passes', 'the same'),
+    held: line('passes', 'until the same day, for who commands the company now', 'estateTax.stepReliefs'),
   },
   Pact: {
     ...each(['id', 'companyId', 'since', 'until'], 'stays', 'it goes on among the others'),

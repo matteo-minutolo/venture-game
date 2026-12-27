@@ -18,11 +18,12 @@ const t = estatePage.retire;
 
 /** What the other would find, with the cure beside it where they would not command. */
 function Finds({ day, todayIso, onWill }: { day: HeirDayView; todayIso: string; onWill(): void }) {
-  const isLed = commandIn(day).any || day.held.length === 0;
+  const isLed = commandIn(day).any || day.held.length === 0, toWill = <button type="button" className="plain" onClick={onWill}>{t.toWill}</button>;
   return (
     <Panel title={fill(t.finds, { name: day.person.firstName })} testId="retire-finds">
       <div className="heir-finds">
-        <Yours day={day} isYou={false} {...(!isLed && { more: <p className="heir-cure">{t.cure} <button type="button" className="plain" onClick={onWill}>{t.toWill}</button></p> })} />
+        {day.isLeftOut && <p className="weak" role="note">{fill(t.leftOut, { name: day.person.firstName })} {toWill}</p>}
+        <Yours day={day} isYou={false} {...(!isLed && !day.isLeftOut && { more: <p className="heir-cure">{t.cure} {toWill}</p> })} />
         <Owed day={day} todayIso={todayIso} isYou={false} />
         <WhatNow day={day} isYou={false} />
         {day.others.length > 0 && <><ul className="heir-others">{othersOf(day).map(({ person, name, text }) => <li key={person.id}><PersonFace id={person.id} name={name} size="row" /> {text}</li>)}</ul><p className="quiet">{byTaxOf(day, false)}</p></>}
@@ -42,7 +43,9 @@ export function Retire({ view, onWill }: { view: EstateNowView; onWill(): void }
   const heirId = chosen ?? heirs?.[0] ?? null, heir = grown.find(({ person }) => person.id === heirId)?.person;
   const day = answer?.value?.day.person.id === heirId ? answer.value.day : null;
   const todayIso = useStore((s) => s.header?.dateIso ?? ''), words = { name: heir === undefined ? '' : nameOf(heir), tax: moneyText(tax), sum: moneyText(keeps) };
-  const lines = [fill(view.will === null ? t.dividesLaw : t.divides, words), fill(t.keeps, words), t.loses];
+  // With no heir at all nothing is divided, and nothing changes hands.
+  const isKept = day !== null && day.isLeftOut && day.others.length === 0;
+  const lines = [...(isKept ? [t.keepsAll] : [fill(view.will === null ? t.dividesLaw : t.divides, words), fill(t.keeps, words)]), t.loses];
   return (
     <div className="estate-two even">
       <Panel title={t.title} testId="retire">
@@ -58,7 +61,7 @@ export function Retire({ view, onWill }: { view: EstateNowView; onWill(): void }
                 <p><strong>{t.back}</strong></p>
                 <ProposalButton
                   label={fill(t.go, { name: heir.firstName })} disabled={day === null} onDone={() => useStore.setState({ justRetired: day })}
-                  proposal={{ title: t.ask, text: `${fill(t.askText, words)} ${t.back}`, facts: [], command: { c: 'retire', heirId: heir.id, tax }, quiet: true, done: fill(t.done, words) }}
+                  proposal={{ title: t.ask, text: `${fill(t.askText, words)} ${day?.isLeftOut === true ? `${fill(t.leftOut, { name: heir.firstName })} ` : ''}${t.back}`, facts: [], command: { c: 'retire', heirId: heir.id, tax }, quiet: true, done: fill(t.done, words) }}
                 />
               </div>
             </div>

@@ -3,7 +3,7 @@ import { averageAbility } from './abilities';
 import { addMonths, yearsBetween } from './calendar';
 import { companiesOf, transferShares } from './captable';
 import { setExtra } from './columns';
-import { divide, settleEstate } from './estate';
+import { askThoseGiven, divide, settleEstate } from './estate';
 import { estateRules, passDues } from './estateTax';
 import { initialFame } from './fame';
 import { basisOf } from './basis';
@@ -287,6 +287,7 @@ export function settleDeath(w: World, personId: Id): EstatePart[] {
   payLoansOf(w, dead.id);
   // Of whose family nothing is written, but that they have one, it goes to the eldest of it as in all the others.
   if (estateRules(w, dead) !== null && dead.kin !== undefined) {
+    askThoseGiven(w, dead.id);
     const parts = divide(w, dead.id);
     if (parts.length === 0) return leaveToNobody(w, dead);
     passInvestorProfile(w, dead, parts.map((part) => w.persons[part.personId]!).find(({ id }) => id !== w.playerId && !isMinor(w, id)));

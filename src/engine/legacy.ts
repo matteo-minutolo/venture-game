@@ -4,7 +4,7 @@
  * estateTax.ts, pacts.ts, heirVotes.ts, succession.ts, arrivals.ts and dynastyStory.ts; what becomes of every field there is on the day of a passage, in passage.ts.
  */
 import { carryOutArrival, stepArrivalsMonth } from './arrivals';
-import { carryOutTax, stepTaxDueMonth } from './estateTax';
+import { carryOutTax, mostParts, stepTaxDueMonth } from './estateTax';
 import { carryOutGift, stepGiftsMonth } from './gifts';
 import { familyGoesOn } from './household';
 import { isTold } from './kin';
@@ -63,11 +63,14 @@ export interface EstateTold {
   headDied: { age: number; last?: 1 };
   headRetired: { age: number };
   /** Nothing of the first two: they owed more than they had. `debt`: what is owed with it. */
-  inherited: { cash?: number; companies?: number; debt?: number };
+  /** `none`: it was not theirs to have (`isLeftOut`, succession.ts). */
+  inherited: { cash?: number; companies?: number; debt?: number; none?: 1 };
   slighted: Record<string, never>;
   reconciled: Record<string, never>;
   /** With one, `companyId` says where. */
   seatsPassed: { n: number };
+  /** Of who has retired and had more seats than anybody but the player may keep: how many they have left. */
+  seatsLeft: { n: number };
   leaderless: Record<string, never>;
   affairsClosed: { sum?: number };
   promiseCut: Record<string, never>;
@@ -156,7 +159,7 @@ export function checkLegacy(w: World, report: (problem: string) => void): void {
   });
   for (const { personId, left, parts } of w.taxDue) {
     if (!isThere(personId)) report(`tax due of ${personId}: dead or missing`);
-    if (left <= 0 || parts > w.pack.params.estate.tax.years) report(`tax due of ${personId}: ${left} in ${parts} parts`);
+    if (left <= 0 || parts > mostParts(w)) report(`tax due of ${personId}: ${left} in ${parts} parts`);
   }
   const agreed = new Set<string>();
   for (const [key, { id, companyId, leadId, memberIds, since, until }] of Object.entries(w.pacts)) {

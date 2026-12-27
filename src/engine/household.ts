@@ -11,7 +11,7 @@ import { setExtra } from './columns';
 import { wouldEnd } from './arrivals';
 import { careCostM, carryOutHealth, stepHealthMonth, waitsForCare } from './health';
 import { setApart } from './houseTies';
-import { isCloseKin, isMinor, isTold, kinOf, relationOf } from './kin';
+import { isCloseKin, isMinor, isTold, kinOf, relationOf, spouseOf } from './kin';
 import { isKinId } from './kinIds';
 import { carryOutMarriage, spouseCostM, stepMarriageMonth } from './marriage';
 import { carryOutPlacing } from './placing';
@@ -167,7 +167,7 @@ export function endCourtship(w: World, why: CourtshipEnd): void {
  */
 export function endWedding(w: World, id: Id, how: 'parted' | 'died'): void {
   const person = w.persons[id];
-  const other = person?.wed === undefined ? undefined : w.persons[person.wed.to];
+  const other = w.persons[spouseOf(w, id) ?? -1];
   if (person === undefined || other === undefined) return;
   for (const [one, was] of [[person, other.id], [other, person.id]] as const) {
     setExtra(one, 'wed', undefined);
@@ -179,6 +179,31 @@ export function endWedding(w: World, id: Id, how: 'parted' | 'died'): void {
   }
   if (w.player != null && (id === w.playerId || other.id === w.playerId)) delete w.player.wantsChild;
   if (how === 'parted') setApart(w, id, other.id);
+}
+
+/** From this age on, at the soonest, two of whom no wedding is written are said to have married. */
+const WED_FROM = 20;
+
+/**
+ * Of two who are married and of whom no wedding is written, as the parents of who began the game (`spouseOf`), it is written now, as of a year before their first child: for who comes to be played, and has pages that
+ * say since when. Nothing else changes for them.
+ */
+export function writeWedding(w: World, id: Id): void {
+  const to = spouseOf(w, id), person = w.persons[id];
+  if (to === null || person === undefined || person.wed !== undefined) return;
+  const other = w.persons[to]!, ofAge = addMonths(Math.max(person.birthDay, other.birthDay), 12 * WED_FROM);
+  const first = Math.min(w.day, ...kinOf(w, id).children.filter((child) => kinOf(w, to).children.includes(child)).map((child) => (w.persons[child] ?? w.past[child])?.birthDay ?? w.day));
+  const day = Math.min(first, Math.max(ofAge, addMonths(first, -12)));
+  setExtra(person, 'wed', { to, day });
+  setExtra(other, 'wed', { to: id, day });
+}
+
+/** In a game saved before, whoever has come to be played after a child of theirs may be married with no wedding written: it is written once, on opening it; whom they were courting hears that they are not free. */
+export function mendWedding(w: World): void {
+  const { playerId, player } = w;
+  if (playerId === null || player == null || player.gameOver || w.persons[playerId]?.deathDay !== null || w.persons[playerId].wed !== undefined || spouseOf(w, playerId) === null) return;
+  if (player.courtship !== null) endCourtship(w, 'married');
+  writeWedding(w, playerId);
 }
 
 /** The two are married from today: each has the other, and says so for ever; `mine` only of the player's. */

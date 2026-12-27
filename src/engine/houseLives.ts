@@ -46,7 +46,7 @@ function endingOf(w: World, familyId: Id): number {
 }
 
 /** Of the other great families, who is free to marry them; in order of id. */
-function among(w: World, id: Id, sex: 'm' | 'f'): Id[] {
+export function among(w: World, id: Id, sex: 'm' | 'f'): Id[] {
   const { familyId, birthDay } = w.persons[id]!;
   return Object.keys(w.houses).map(Number).filter((other) => other !== familyId && other !== w.dynasty?.familyId && tieBetween(w, familyId, other)?.kind !== 'feud')
     .flatMap((other) => bornTo(w, other)).filter((other) => {

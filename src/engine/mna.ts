@@ -9,6 +9,7 @@ import { onProceeds, onPurchase } from './books';
 import { companiesOf, holdersOf, transferShares } from './captable';
 import { onCompanyEvent } from './fame';
 import { hasInterestIn, isDecidingExit, openMotion, pendingMotions, voidMotionsOf } from './governance';
+import { takenAgainst } from './houseTies';
 import { isByIdea, valueOf, valuePerShare } from './ideaWorth';
 import { aiEstimateValue, distributeExit, matchingInvestors } from './investors';
 import { balance, transfer } from './ledger';
@@ -352,7 +353,9 @@ export function settleOffer(w: World, m: Motion): boolean {
     else tellPurchase(w, acquirerId, m.companyId, 'fellThrough', 'targetGone');
     return false;
   }
+  const resent = takenAgainst(w, m);
   if (executeAcquisition(w, target.id, acquirerId, pricePerShare)) {
+    resent();
     tellPurchase(w, acquirerId, target.id, 'bought');
     return true;
   }

@@ -10,6 +10,7 @@ import { carryOutChild, childrenCostM, stepChildrenMonth } from './children';
 import { setExtra } from './columns';
 import { wouldEnd } from './arrivals';
 import { careCostM, carryOutHealth, stepHealthMonth, waitsForCare } from './health';
+import { setApart } from './houseTies';
 import { isCloseKin, isMinor, isTold, kinOf, relationOf } from './kin';
 import { isKinId } from './kinIds';
 import { carryOutMarriage, spouseCostM, stepMarriageMonth } from './marriage';
@@ -162,7 +163,7 @@ export function endCourtship(w: World, why: CourtshipEnd): void {
 
 /**
  * Takes the wedding away from the two: `partners` goes on saying that there has been one, and `former` that they have separated, if it is not death that parts them.
- * Nothing is told, and nothing is divided.
+ * Nothing is told, and nothing is divided; but if they are of two great families these are at feud from that day (houseTies.ts).
  */
 export function endWedding(w: World, id: Id, how: 'parted' | 'died'): void {
   const person = w.persons[id];
@@ -177,6 +178,7 @@ export function endWedding(w: World, id: Id, how: 'parted' | 'died'): void {
     if (how === 'parted') setExtra(one, 'kin', { ...kinOf(w, one.id), former: [...(one.kin?.former ?? []), was] });
   }
   if (w.player != null && (id === w.playerId || other.id === w.playerId)) delete w.player.wantsChild;
+  if (how === 'parted') setApart(w, id, other.id);
 }
 
 /** The two are married from today: each has the other, and says so for ever; `mine` only of the player's. */

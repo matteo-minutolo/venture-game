@@ -30,8 +30,11 @@ export interface HouseParams {
     allianceYears: number;
     feudYears: number;
     partnersYears: number;
+    /** From how much of a company somebody is a partner in it; and how likely two families of the world who have been for so long are to become allies in a year. */
+    partnersPart: number;
+    partnersY: number;
     most: number;
-    /** What peace costs, as a part of what the head of the other is worth to everybody; and after a no, how many months before it is heard again. */
+    /** What peace costs, as a part of what the head of the other is worth to everybody; and for how many months after a feud has begun nobody hears of it. */
     peacePart: number;
     restMonths: number;
   };
@@ -68,7 +71,7 @@ export const housesSchema = z.strictObject({
   members: z.int().min(2).max(40), rememberedYears: years,
   ways: z.strictObject({ among: part, wills: part, early: part }),
   ties: z.strictObject({
-    lean: part, ownMind: z.int().min(0).max(100), allianceYears: years, feudYears: years, partnersYears: years, most: z.int().min(1).max(20), peacePart: part, restMonths: z.int().min(0).max(120),
+    lean: part, ownMind: z.int().min(0).max(100), allianceYears: years, feudYears: years, partnersYears: years, partnersPart: part, partnersY: part, most: z.int().min(1).max(20), peacePart: part, restMonths: z.int().min(0).max(120),
   }),
   prestige: z.strictObject({
     start: z.strictObject({ unknown: part, comfortable: part, business: part, famous: part }),

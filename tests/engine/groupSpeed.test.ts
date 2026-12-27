@@ -131,9 +131,11 @@ describe('the cash of holdings', () => {
     expect(serialize(deserialize(JSON.stringify(w)))).toBe(text);
   });
 
-  it('never takes a field from the world, which would be slower to read for good', () => {
-    const w = withPlayer('large'), me = w.playerId!;
-    const [id] = layGroup(w, me, [[]], { cash: 5_000_00 }), fields = Object.keys(w);
+  it('never gives a field to the world nor takes one, which would have all that reads worlds compiled anew', () => {
+    const w = withPlayer('large'), me = w.playerId!, fields = Object.keys(w);
+    expect(Object.keys(deserialize(serialize(w)))).toEqual(fields);
+    const [id] = layGroup(w, me, [[]], { cash: 5_000_00 });
+    expect(Object.keys(w)).toEqual(fields);
     endCompany(w, id!, 'liquidated');
     for (let day = 0; day < 40; day++) advanceDay(w);
     expect(Object.keys(w)).toEqual(fields);
@@ -143,7 +145,7 @@ describe('the cash of holdings', () => {
     const w = withPlayer('large'), me = w.playerId!;
     const [id] = layGroup(w, me, [[]], { cash: 5_000_00 });
     endCompany(w, id!, 'liquidated');
-    expect(w.holdingCash).toBeUndefined();
+    expect(w.holdingCash).toEqual({});
     // Nothing of it is seen in what is written.
     expect(serialize(w)).not.toContain('holdingCash');
     expect(JSON.stringify(deserialize(serialize(w)))).toBe(JSON.stringify(w));

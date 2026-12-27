@@ -52,7 +52,7 @@ describe(V12, () => {
     const w = deserialize(textOf(V12));
     const { pack: { params, ...pack }, version, player, ...others } = before;
     expect(version).toBe(12);
-    expect(Object.keys(w)).toEqual([...Object.keys(before), 'dynasty', 'holdingIds', 'nextHoldingId']);
+    expect(Object.keys(w)).toEqual([...Object.keys(before), 'dynasty', 'holdingIds', 'nextHoldingId', 'holdingCash']);
     expect({ ...w, pack: null, version: null, player: null }).toEqual({ ...others, pack: null, version: null, player: null, dynasty: w.dynasty, ...NO_HOLDINGS });
     expect(w.player).toEqual({ ...player, courtship: null });
     expect(w.pack).toEqual({ ...pack, params: withFamilies(params), lifeEvents: [...pack.lifeEvents, ...FAMILY_CARDS_FOR_OLD_GAMES, ...HOLDING_CARDS_FOR_OLD_GAMES] });

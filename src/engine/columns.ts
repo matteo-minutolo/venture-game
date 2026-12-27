@@ -207,7 +207,7 @@ function packPast(past: Past): unknown[] {
 export function packColumns({ holdingCash, ...w }: World): object {
   return {
     ...w,
-    cash: holdingCash === undefined ? w.cash : { ...w.cash, ...holdingCash },
+    cash: { ...w.cash, ...holdingCash },
     companies: mapped(w.companies, (c: Company) => {
       const columns = toColumns(c.history);
       return columns === null ? c : { ...c, history: columns };

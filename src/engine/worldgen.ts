@@ -93,6 +93,7 @@ function emptyWorld(pack: DataPack, seed: number, scale: number, day: Day, start
     dynasty: null,
     holdingIds: [],
     nextHoldingId: HOLDING_FROM,
+    holdingCash: {},
   };
 }
 

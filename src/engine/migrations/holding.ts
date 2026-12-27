@@ -45,7 +45,7 @@ export const HOLDING_CARDS_FOR_OLD_GAMES: readonly unknown[] = [
 ];
 
 /** The first of the ids that are of holdings. */
-const FIRST_HOLDING_ID = 2_000_000_000;
+const FIRST_HOLDING_ID = 900_000_000;
 
 /* eslint-disable @typescript-eslint/no-explicit-any -- old shapes have no type */
 export function toHoldings(raw: any): any {

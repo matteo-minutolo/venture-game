@@ -170,7 +170,7 @@ describe('in the years after', () => {
     w.day = dayFromIso('2031-01-01');
     // Founded in the month of the owner; ended in that of the holding, and founded again.
     const born: number[] = [], ended: number[] = [];
-    for (let month = 0; month < 36; month++) {
+    for (let month = 0; month < 48; month++) {
       const [before] = w.holdingIds;
       stepGroupsMonth(w);
       const [after] = w.holdingIds;

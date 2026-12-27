@@ -88,6 +88,7 @@ export function mkWorld(seed: number): World {
     dynasty: null,
     holdingIds: [],
     nextHoldingId: HOLDING_FROM,
+    holdingCash: {},
   };
 }
 
@@ -155,7 +156,7 @@ export function asUnknown(w: World): World {
 }
 
 /** What a world has of holdings that has never had any. */
-export const NO_HOLDINGS = { holdingIds: [], nextHoldingId: HOLDING_FROM };
+export const NO_HOLDINGS = { holdingIds: [], nextHoldingId: HOLDING_FROM, holdingCash: {} };
 
 /** Inserts a minimal valid company, with no shares issued, and returns it; whoever leads it, if a person already there, has the post. */
 export function mkCompany(w: World, overrides: Partial<Company> = {}): Company {

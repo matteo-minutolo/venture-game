@@ -1947,5 +1947,7 @@ export interface StoryView {
     life: LifeLine[];
     traits: TraitId[];
     children: LifePerson[];
+    /** What they lived with others, what counted most first: a dozen at most. */
+    lived: { person: LifePerson; moment: MomentView }[];
   }[];
 }

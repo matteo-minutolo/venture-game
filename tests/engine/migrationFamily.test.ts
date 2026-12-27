@@ -149,7 +149,7 @@ describe('what a save may hold of a family', () => {
     ['a next id of the family that is taken', (w) => (w.dynasty!.nextKinId = daughter), 'the next id of the family'],
     ['a next id of the world within the family', (w) => (w.nextId = 11), 'the next id is'],
     ['somebody with an id between the two ranges', (w) => {
-      const id = 2_000_000_000;
+      const id = KIN_FROM - 1;
       w.persons[id] = { ...of(w, daughter), id };
       delete (w.persons[id] as any).upbringing;
       w.families[of(w, daughter).familyId]!.memberIds.push(id);

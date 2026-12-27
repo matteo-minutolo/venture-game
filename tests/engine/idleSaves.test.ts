@@ -33,8 +33,8 @@ const EXPECTED: readonly [name: string, fingerprint: string][] = [
 const OF_11 = ['v11-5f1c9a2.vgsave', '2138f9ee3c491717b6e48efa91c32fcc6b189c1d2fd1efd53ca9f982f7222a96'] as const;
 /** And what the engine of version 12 (6465d7e) makes of its own, to whom life brings what it brought: cards that nobody answers. */
 const OF_12 = ['v12-6465d7e.vgsave', 'e4db65fc7e770a2f77424af02fb8236976a1ef5a916f67dd8761a2f777f25d93'] as const;
-/** And that of version 13 (e7c7939), whose player has married and has a child they have adopted. */
-const OF_13 = ['v13-e7c7939.vgsave', 'e5cfc507859480387136947af34adf29c37c821b6c967ff6dbef701afc785a11'] as const;
+/** And that of version 13 (ffd0fb4), whose player has married and has a child they have adopted. */
+const OF_13 = ['v13-ffd0fb4.vgsave', '4ce5a28d3ed409061fc68608a878ca612daef4154a30521cfd2ac64dd506e0be'] as const;
 /** The engine of version 14, not published yet, of a save of its own (0db5c49), whose player has two holdings besides: to be made again from the 4B that is published. */
 const OF_14 = ['v14-0db5c49.vgsave', 'dc692d4856cc3078b80e7a326556ab9c7bafbd6df80889411e14b12b29e7662b'] as const;
 

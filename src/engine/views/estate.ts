@@ -24,6 +24,7 @@ import { willBlock, willPreview } from '../will';
 import type { CashWay, CompanyRef, EstateView, GiftTerms, HolderRef, PactOffer, PactView, PassingView, StoryView, TaxNeedView } from '../viewTypes';
 import { holderOf, stateOf } from './common';
 import { lifePerson } from './news';
+import { momentView } from './life';
 import { personView } from './person';
 
 const refOf = (w: World, id: Id): CompanyRef => ({ id, name: w.companies[id]?.name ?? w.tombstones[id]?.name ?? '' });
@@ -174,7 +175,7 @@ export function storyView(w: World, obs: Id): StoryView | null {
   if (w.dynasty === null || stateOf(w, obs) === null) return null;
   return {
     familyId: w.dynasty.familyId, family: w.families[w.dynasty.familyId]!.name, endedIso: w.dynasty.ended === undefined ? null : isoFromDay(w.dynasty.ended),
-    chapters: dynastyStory(w).flatMap(({ personId, why, fromDay, toDay, worth, founded, led, lost }, i, all) => {
+    chapters: dynastyStory(w).flatMap(({ personId, why, fromDay, toDay, worth, founded, led, lost, lived }, i, all) => {
       const person = lifePerson(w, personId), who = w.persons[personId] ?? w.past[personId], before = all[i - 1];
       if (person === null || who === undefined) return [];
       const { birthDay, deathDay } = who;
@@ -184,6 +185,7 @@ export function storyView(w: World, obs: Id): StoryView | null {
         relation: before === undefined ? null : relationOf(w, before.personId, personId), bornIso: isoFromDay(birthDay), diedIso: deathDay === null ? null : isoFromDay(deathDay),
         worth, founded: refs(founded), led: refs(led), lost: refs(lost), life: personView(w, obs, personId)?.life ?? [], traits: personId === w.playerId ? traitsOf(w, personId) : [...(w.past[personId]?.traits ?? [])],
         children: kinOf(w, personId).children.flatMap((id) => lifePerson(w, id) ?? []),
+        lived: lived.flatMap(({ personId: withId, moment }) => { const other = lifePerson(w, withId); return other === null ? [] : [{ person: other, moment: momentView(w, moment) }]; }),
       }];
     }),
   };

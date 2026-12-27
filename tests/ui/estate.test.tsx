@@ -265,6 +265,14 @@ describe('the book of the family', () => {
     await press('Home');
     expect((button('Pagina precedente') as HTMLButtonElement).disabled).toBe(true);
   });
+  test('tells what was lived with others, with whom, in the order of the days, and no more than three', async () => {
+    await show(STORY);
+    await press('ArrowRight');
+    const list = within(screen.getByRole('article')).getByRole('list', { name: 'Momenti insieme' });
+    expect(within(list).getAllByRole('listitem').map(({ textContent }) => textContent)).toEqual(['2039Un disegno sul muro del corridoio Nina', '2040Il primo giorno di scuola Leo', '2058Il primo lavoro Leo']);
+    await press('ArrowRight');
+    expect(within(screen.getByRole('article')).queryByRole('list', { name: 'Momenti insieme' })).toBeNull();
+  });
   test('ends with who came after whom', async () => {
     await show(STORY_ENDED);
     await press('End');

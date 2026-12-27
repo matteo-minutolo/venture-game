@@ -18,10 +18,11 @@ import { keepDay } from '../../src/engine/moments';
 import { stepHoldingsQuarter } from '../../src/engine/partners';
 import { changeAtOnce, noteDealt, termsOf } from '../../src/engine/reshape';
 import { deserialize, serialize } from '../../src/engine/save';
+import { retirementTerms } from '../../src/engine/succession';
 import { advanceDay } from '../../src/engine/tick';
 import { ESTATE_NEWS, RESHAPES, WORLD } from '../../src/engine/types';
 import type { Id, Motion, World } from '../../src/engine/types';
-import { greatDayViews } from '../../src/engine/views';
+import { greatDayViews, storyView } from '../../src/engine/views';
 import { addFamily, mkCompany, mkHolding, mkPerson, smallWorld, withPlayer } from './helpers';
 
 const M = 1_000_000_00, OK = { ok: true };
@@ -161,8 +162,8 @@ describe('what goes on with whoever is played next', () => {
     }
   });
 
-  it('not what who was played had lived with others, which is of their story; nor what the children of the heir had done before', () => {
-    const { w, son, daughter } = scene();
+  it.each(['a death', 'a retirement'] as const)('not what who was played had lived with others, which is of their story; nor what the children of the heir had done before: after %s', (how) => {
+    const { w, me, son, daughter } = scene();
     for (let day = 0; day < 20; day++) advanceDay(w);
     w.player!.moments = {};
     keepDay(w, daughter, 'school', { detail: 'first state' });
@@ -170,9 +171,14 @@ describe('what goes on with whoever is played next', () => {
     for (let i = 0; i < 12; i++) keepDay(w, daughter, 'studies', { detail: 'degree finance', day: w.day - i });
     // The heir has a grown child, who has gone to live by themself long ago and has a post.
     const grown = mkPerson(w, { birthDay: w.day - 40 * 366 }), before = structuredClone(w.player!.moments!);
-    die(w);
-    w.passing!.playable = [son];
-    goOnAs(w, son);
+    if (how === 'a death') {
+      die(w);
+      w.passing!.playable = [son];
+      goOnAs(w, son);
+    } else {
+      w.persons[me]!.birthDay = w.day - 66 * 366;
+      expect(applyCommand(w, { c: 'retire', heirId: son, tax: retirementTerms(w)!.tax })).toEqual(OK);
+    }
     setExtra(w.persons[son]!, 'kin', { ...kinOf(w, son), children: [grown.id] });
     expect(w.player!.moments).toBeUndefined();
     const kept = w.dynasty!.heads[0]!.moments!;
@@ -181,12 +187,18 @@ describe('what goes on with whoever is played next', () => {
     expect(kept[son]).toEqual(before[son]);
     for (const all of Object.values(kept)) expect(all).toEqual([...all].sort(([a], [b]) => a - b));
     expect(w.dynasty!.heads[1]).not.toHaveProperty('moments');
+    // The book tells them, what counted most first, of whom it was.
+    const [first, second] = storyView(w, son)!.chapters;
+    expect(first!.lived.map(({ person }) => person.id)).toEqual([son, ...Array.from({ length: 11 }, () => daughter)]);
+    expect(first!.lived[0]!.moment).toMatchObject({ day: 'firstJob', detail: 'ceo' });
+    expect(second!.lived).toEqual([]);
     for (let day = 0; day < 40; day++) advanceDay(w);
     expect(w.player!.moments ?? {}).not.toHaveProperty(String(grown.id));
-    // Of one who leaves home from now on the day is written.
+    // Of one who leaves home from now on the day is written, and is in the book of who is played while they are.
     grown.birthDay = addMonths(w.day, -12 * 28);
     for (let day = 0; day < 40; day++) advanceDay(w);
     expect(w.player!.moments![grown.id]!.map(([, kind]) => kind)).toEqual(['ownHome']);
+    expect(storyView(w, son)!.chapters[1]!.lived.map(({ person }) => person.id)).toEqual([grown.id]);
     sound(w);
   });
 

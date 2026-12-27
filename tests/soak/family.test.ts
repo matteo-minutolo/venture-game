@@ -5,6 +5,7 @@
 import { describe, expect, it } from 'vitest';
 import { rawFittizioIt } from '../../src/datapacks/fittizio-it';
 import { addPlayer, advanceDay, checkInvariants, createWorld, deserialize, loadDataPack, serialize, transfer, WORLD } from '../../src/engine';
+import { KIN_FROM } from '../../src/engine/kinIds';
 import { leader } from './characters';
 import { adopter, alone, besides, divorcer, dowry, headWithFamily, home, lineOf, payrollFamily, playHomes, timesAtHome, triedAtHome } from './family';
 import type { HomeGame } from './family';
@@ -132,7 +133,7 @@ it.each([120, 300])('a family of %i years stays whole and light', (years) => who
   const kin = Object.values(w.persons).filter((p) => p.deathDay === null && p.kin !== undefined);
   const past = Object.values(w.past).filter(({ why }) => why.includes('kin'));
   const bytes = JSON.stringify([kin, past, w.dynasty, w.player!.met]).length;
-  console.log(`a family after ${years} years: ${born - 3_000_000_000} ids, ${kin.length} relatives alive, ${past.length} remembered, ${(bytes / 1_000).toFixed(0)} KB`);
+  console.log(`a family after ${years} years: ${born - KIN_FROM} ids, ${kin.length} relatives alive, ${past.length} remembered, ${(bytes / 1_000).toFixed(0)} KB`);
   expect(kin.length).toBeLessThanOrEqual(w.pack.params.dynasty.living + 10);
   expect(past.length).toBeLessThanOrEqual(500);
   expect(bytes).toBeLessThanOrEqual(250_000);

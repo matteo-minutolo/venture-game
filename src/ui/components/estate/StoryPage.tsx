@@ -10,6 +10,7 @@ import { useStore } from '../../store';
 import { useSimQuery } from '../../useSimQuery';
 import type { FaceFacts } from '../person/Portrait';
 import { daysOf } from './lifeDays';
+import { Lived } from './Lived';
 import { LifeDays } from './Passage';
 import { Story } from './Story';
 import type { Chapter } from './storyText';
@@ -22,7 +23,12 @@ async function keep(client: SimClient, story: StoryView, today: number): Promise
   const faces = new Map<Id, FaceFacts>((told ?? []).map(([id, look, sex, birthDay, deathDay]) => [id, { look, sex, age: yearsBetween(birthDay, deathDay ?? today) }]));
   // It is a page of its own, drawn once: what draws it is brought in only by who keeps a book.
   const [{ renderToStaticMarkup }, { storyFile }] = await Promise.all([import('react-dom/server'), import('./storyFile')]);
-  const days = ({ life, person }: Chapter) => (life.length === 0 ? '' : renderToStaticMarkup(<LifeDays days={daysOf(life, Infinity).all} sex={person.sex} label={t.days} />));
+  const days = ({ life, lived, person }: Chapter) => renderToStaticMarkup(
+    <>
+      {life.length > 0 && <LifeDays days={daysOf(life, Infinity).all} sex={person.sex} label={t.days} />}
+      {lived.length > 0 && <Lived lived={lived} label={t.lived} />}
+    </>,
+  );
   downloadFile(new File([storyFile(story, faces, days)], `${fill(t.title, { family: story.family })}.html`, { type: 'text/html' }));
 }
 

@@ -72,10 +72,16 @@ export const STORY: StoryView = {
     {
       person: ANNA, relation: null, bornIso: '1991-04-02', diedIso: '2060-06-01', why: 'founded', fromIso: '2025-01-01', toIso: '2060-06-01', age: { from: 33, to: 69 }, worth: { first: 80_000_00, last: 12_000_000_00 },
       founded: [{ id: 31, name: 'Bottega Prima' }, ALFA], led: [ALFA, GROUP], lost: [{ id: 31, name: 'Bottega Prima' }], life: LIFE_OF_ANNA, traits: ['prudente', 'paziente'], children: [LEO, NINA],
+      lived: [
+        { person: LEO, moment: { year: 2058, dateIso: '2058-10-01', result: 'good', mine: true, day: 'firstJob', detail: 'ceo', other: null, companyName: 'Alfa' } },
+        { person: NINA, moment: { year: 2039, dateIso: '2039-05-10', result: 'good', mine: true, cardId: 'disegnoSulMuro', option: 0, companyName: null } },
+        { person: LEO, moment: { year: 2040, dateIso: '2040-09-01', result: 'good', mine: true, day: 'school', detail: 'first state', other: null, companyName: null } },
+        { person: NINA, moment: { year: 2044, dateIso: '2044-09-01', result: 'good', mine: false, day: 'school', detail: 'next private', other: null, companyName: null } },
+      ],
     },
     {
       person: LEO, relation: 'child', bornIso: '2034-03-11', diedIso: null, why: 'inherited', fromIso: '2060-06-01', toIso: null, age: { from: 26, to: 40 }, worth: { first: 5_500_000_00, last: 6_100_000_00 }, founded: [], led: [ALFA], lost: [],
-      life: [fact(2034, 'born'), fact(2061, 'ceo', 'Alfa', { companyId: 20 }), fact(2066, 'wed', 'Sara Neri', { personId: 911 }), fact(2070, 'child', 'Ada Bruni', { personId: 912 })], traits: ['generoso'], children: [{ id: 912, firstName: 'Ada', lastName: 'Bruni', sex: 'f' }],
+      life: [fact(2034, 'born'), fact(2061, 'ceo', 'Alfa', { companyId: 20 }), fact(2066, 'wed', 'Sara Neri', { personId: 911 }), fact(2070, 'child', 'Ada Bruni', { personId: 912 })], traits: ['generoso'], children: [{ id: 912, firstName: 'Ada', lastName: 'Bruni', sex: 'f' }], lived: [],
     },
   ],
 };

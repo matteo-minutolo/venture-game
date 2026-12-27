@@ -424,3 +424,13 @@
 .estate .heir-finds .tax-roads { position: static; width: auto; margin: 6px 0 0; padding: 0; background: none; border: 0; box-shadow: none; }
 .heir-others { display: flex; flex-wrap: wrap; gap: 6px 20px; margin-top: 14px; }
 .heir-others li { display: flex; align-items: center; gap: 8px; }
+.will-alerts li.more { border-color: transparent; }
+
+@media (max-height: 800px) {
+  .will-heir { padding: 5px 3px 4px; }
+  .will-table thead .will-what { padding-block: 7px 6px; }
+  .will-table tfoot th { padding-block: 6px 4px; }
+  .will-table tfoot td { padding: 4px 4px 3px; }
+  .will-foot { margin-top: 9px; }
+}
+.heir-finds .block-yours > .weak { margin-top: 8px; line-height: 1.5; }

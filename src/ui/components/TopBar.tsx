@@ -97,7 +97,7 @@ function PlayerPurse() {
           </dd>
         </div>
         {owed !== null && (
-          <div title={fill(estatePage.due.owedHelp, owed.words)}>
+          <div className="purse-owed" title={fill(estatePage.due.owedHelp, owed.words)}>
             <dt>{estatePage.due.owed}</dt>
             <dd data-testid="owed" className="num">{moneyText(owed.left)}</dd>
           </div>

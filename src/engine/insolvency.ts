@@ -1,6 +1,7 @@
 /** What happens to a player out of cash for too long: forced sales and, in the end, game over. */
 import { syncBoard } from './board';
 import { companiesOf, holdersOf } from './captable';
+import { callBackGifts } from './gifts';
 import { payTheirOwner } from './holdingMoney';
 import { livingCostM } from './household';
 import { mostToTake } from './ideaWorth';
@@ -168,14 +169,15 @@ export function settleShortfall(w: World): void {
     sales.push(sellPrivately(w, player, c));
     trimListings(w, player, state, c);
   }
+  const isLost = () => companiesOf(w, player).length === 0 || (sales.every(({ shares }) => shares === 0) && state.negativeMonths >= LAST_MONTH);
   // And whatever is in it before they lose the game.
   if (playerShortfall(w) > 0 && state.negativeMonths >= LAST_MONTH - 1) payTheirOwner(w, () => stillNeeded(w), true);
+  // And what they had given away lately, if nothing else is left.
+  if (playerShortfall(w) > 0 && isLost()) callBackGifts(w, player, () => playerShortfall(w));
   report(w, sales);
   if (playerShortfall(w) === 0) {
     state.negativeMonths = 0;
     return;
   }
-  const isOver = companiesOf(w, player).length === 0
-    || (sales.every(({ shares }) => shares === 0) && state.negativeMonths >= LAST_MONTH);
-  if (isOver) endGame(w, state);
+  if (isLost()) endGame(w, state);
 }

@@ -55,7 +55,8 @@ export function closeAccount(w: World, id: Id): void {
   if (!isHoldingId(id)) delete w.cash[id];
   else if (w.holdingCash !== undefined) {
     delete w.holdingCash[id];
-    if (Object.keys(w.holdingCash).length === 0) delete w.holdingCash;
+    // Not deleted: see `World.holdingCash`.
+    if (Object.keys(w.holdingCash).length === 0) w.holdingCash = undefined;
   }
 }
 

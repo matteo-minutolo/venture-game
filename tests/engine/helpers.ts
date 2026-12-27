@@ -55,6 +55,7 @@ export function mkWorld(seed: number): World {
     rng: seedRng(seed),
     nextId: 10,
     cash: {},
+    holdingCash: undefined,
     persons: {},
     families: {},
     past: {},

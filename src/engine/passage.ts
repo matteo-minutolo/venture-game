@@ -275,7 +275,7 @@ export const PASSAGE = {
   House: {
     headId: line('passes', 'the heir, whatever their surname', 'houses.passHouse'),
     since: line('stays', 'from the first of those played'), prestige: line('passes', 'the name is of the family: what it gives the heir as fame is never added to what passes from the dead', 'prestige.fameOfName'),
-    fadingSince: line('stays', 'never of the family of who is played'),
+    ...each(['fadingSince', 'great'], 'stays', 'whether it is a great one is of the family, not of who leads it'),
   },
   HouseMarket: each(['sectorId', 'companyId', 'lostId', 'isFirst'], 'passes', 'with the tie it is of', undefined),
   HouseTie: { ...each(['a', 'b', 'kind', 'since', 'until', 'why', 'market', 'worn'], 'passes', 'an alliance or a feud outlives who made it, until its end', undefined), personIds: line('remembered', 'who it began with', undefined) },

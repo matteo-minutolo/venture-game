@@ -10,6 +10,7 @@ import type { AbilityView } from './knowledge';
 import type { Gesture } from './gestures';
 import type { LifeTheme } from './lifeCatalogue';
 import type { GreatDayKind } from './greatDays';
+import type { WeddingTie } from './houseTies';
 import type { FamilyAskKind } from './household';
 import type { Look } from './looks';
 import type { PersonMark, TraitLine, TraitMark } from './marks';
@@ -492,7 +493,7 @@ export interface PersonView {
   /** What they are to the player, who is the one looking; left out for who is nothing to them. */
   relation?: Relation;
   /** The great family they are of, if any; left out for that of the player, who has a page of it, and for almost everybody. */
-  house?: { familyId: Id; name: string; prestige: number };
+  house?: { familyId: Id; name: string; prestige: number; /** From what part of a company in which they have one they introduce their own to who has one too. */ part: number };
   family: { id: Id; name: string; relatives: { id: Id; name: string; sex: 'm' | 'f'; tie: Relation; isDead?: true }[] };
   /** Their parts of live companies, as the page of each company tells them; the largest first, none for the dead. */
   owns: { companyId: Id; companyName: string; stake: Estimate | number }[];
@@ -1487,8 +1488,10 @@ export interface PartnerOffer {
   traits: TraitId[];
   cost: Cents;
 }
+/** Of somebody who is of another great family than the player's: which, and what a wedding does between the two, and a separation. See `weddingTieOf`. */
+export interface WeddingTieView extends WeddingTie { name: string; prestige: number }
 /** `quarter` goes back with the choice. */
-export interface PartnersView { quarter: Day; untilIso: string; offers: (PartnerOffer & { age: number; block: FamilyBlock | 'insufficientCash' | null })[] }
+export interface PartnersView { quarter: Day; untilIso: string; offers: (PartnerOffer & { house?: WeddingTieView; age: number; block: FamilyBlock | 'insufficientCash' | null })[] }
 
 export interface WeddingTerms { cost: Cents; answer: WeddingAnswer; block: FamilyBlock | null }
 
@@ -1513,6 +1516,8 @@ export interface CoupleView {
   sinceIso: string;
   closeness: Closeness;
   gestures: CourtGestureView[];
+  /** Absent for who is of no great family. */
+  house?: WeddingTieView;
 }
 export interface CourtshipView extends CoupleView { hasProposed: boolean; wedding: WeddingTerms }
 export interface SpouseView extends CoupleView {
@@ -1594,8 +1599,14 @@ export interface GreatDayView {
   person: LifePerson;
   /** Who the child has married; the other parent of the player's child; the parent of the grandchild. Null where there is nobody, or nobody remembered. */
   other: LifePerson | null;
-  /** What `person` is to the player; `courted` only of a death. */
-  relation: Relation | 'courted';
+  /** What `person` is to the player; `courted` only of a death; `self` of the day their family has become a great one. */
+  relation: Relation | 'courted' | 'self';
+  /** Of a wedding that has made allies of their family and another; and of the day their own has become great, that one. */
+  house?: { familyId: Id; name: string };
+  /** Of a wedding that has: for how many years the alliance outlives it. */
+  allianceYears?: number;
+  /** What has made theirs a great one. */
+  why?: 'rich' | 'name';
   /** Of a death. */
   age: number | null;
   /** Of a birth. */
@@ -2048,7 +2059,10 @@ export interface HouseRow {
   familyId: Id;
   name: string;
   isMine: boolean;
+  /** Since when it is a great family; of one that is not, since when it is played. */
   sinceIso: string;
+  /** False only for that of the player, until it deserves it as the others do, or once it does no more: then it is in no list. */
+  isGreat: boolean;
   /** From one star to five, by halves. */
   prestige: number;
   /** Nothing holds it up any more, for now. */
@@ -2062,7 +2076,7 @@ export interface HouseRow {
   tie: HouseTieView | null;
 }
 
-/** `areThereOthers`: false in a game begun before them, where the only one is that of the player. */
+/** `rows`: the great ones, and `total` how many they are; `mine`: that of the player, great or not. `areThereOthers`: false in a game begun before them, where the only one is that of the player. */
 export interface HousesView { total: number; areThereOthers: boolean; mine: HouseRow | null; rows: HouseRow[] }
 
 export interface HouseView extends HouseRow {
@@ -2075,6 +2089,14 @@ export interface HouseView extends HouseRow {
   people: { person: LifePerson; age: number; relation: Relation | 'self'; isMinor: boolean; isHead: boolean }[];
   /** Of a family led by somebody under age: who answers for it, whoever looks after them; null if there is nobody, and then nobody hears. Absent where who leads it answers. */
   speaker?: LifePerson | null;
+  /** Of the player's, in a game with great families: what it takes to be one, and which of it there is. `lost`: it has been one. */
+  rise?: { votes: number; richest: number; stars: number; counts: boolean; known: boolean; fame: number; lost: boolean };
+  /** The same, of how one begins with the others: from what part of a company in which they have one, and after how many years as partners there may be an alliance. */
+  begin?: { part: number; years: number; /** Of all the others with which there is nothing, that whose door costs least today; absent if there is none. */ nearest?: { familyId: Id; name: string; company: CompanyRef; cost: Cents; isListed: boolean } };
+  /** Of another with which there is nothing: how one comes to know them without a wedding. A part of so much of a company in which they have one; in which, and for about how much, on the exchange or from a holder; or the one that both have, since when, and from when it is a reason for an alliance. */
+  way?: { part: number; years: number; companies: (CompanyRef & { cost: Cents; isListed: boolean })[]; partner: (CompanyRef & { sinceIso: string; allyFromIso: string }) | null };
+  /** Of another with which there is nothing today: what there was last, and how it ended. */
+  past?: { kind: HouseTie['kind']; how: 'time' | 'peace' | 'gone' | 'worn'; dateIso: string };
   /** What the player may ask of them: why not, or null if they may; and what peace would cost, null where there is no feud. */
   may: { alliance: ErrorCode | null; peace: { cost: Cents; block: ErrorCode | null } | null };
 }

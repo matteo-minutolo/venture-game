@@ -52,7 +52,7 @@ describe.each(names)('%s', (name) => {
     // Nor would any come if it were in the pack.
     for (const def of loadLifeCards(rawHouseCards)) expect(subjectsOf(w, def), def.id).toEqual([]);
     advanceDays(w, 40);
-    expect(housesView(w, w.playerId!)).toMatchObject({ areThereOthers: false, rows: [{ isMine: true }] });
+    expect(housesView(w, w.playerId!)).toMatchObject({ areThereOthers: false, rows: [], mine: { isMine: true, isGreat: false } });
     expect(w.news.filter(({ day, kind, data }) => day > from && (HOUSE_NEWS as readonly string[]).includes(kind) && (data.withId !== undefined || data.houseId !== w.dynasty!.familyId))).toEqual([]);
   }, 20_000);
 });
@@ -128,7 +128,7 @@ describe('what a save may hold of the great families', () => {
     ['prestige beyond all', (w) => (w.houses[ally]!.prestige = 1.1), `houses.${ally}`], ['prestige below nothing', (w) => (w.houses[ally]!.prestige = -0.1), `houses.${ally}`],
     ['prestige that is no number', (w) => (house(w, ally).prestige = null), `houses.${ally}`], ['one of no family', (w) => (w.houses[424_242] = { ...w.houses[ally]! }), 'house 424242: of a family that is not there'],
     ['no great family for who is played', (w) => { w.houseTies = []; delete w.houses[mine]; }, 'for as long as the dynasty goes on'], ['that of who is played led by another', (w) => (w.houses[mine]!.headId = head), 'who is not of it'],
-    ['that of who is played fading', (w) => (w.houses[mine]!.fadingSince = w.day), 'and fading'],
+    ['that of who is played fading', (w) => (w.houses[mine]!.fadingSince = w.day), 'fading and not great'], ['one great besides, and not that of who is played', (w) => (w.houses[ally]!.great = { since: w.day }), 'great besides'],
     ['a tie with oneself', (w) => (w.houseTies[0]!.b = w.houseTies[0]!.a), 'not two of them'], ['a tie with who is none', (w) => (w.houseTies[1]!.b = 2 ** 31), 'not two of them'],
     ['a tie there twice', (w) => w.houseTies.push({ ...w.houseTies[1]! }), 'there twice'], ['ties out of order', (w) => w.houseTies.reverse(), 'out of order'],
     ['a tie over before it began', (w) => (w.houseTies[0]!.until = w.houseTies[0]!.since), 'until'], ['a tie for ever', (w) => (w.houseTies[0]!.until = w.day + 99_999), 'houseTies.0'],

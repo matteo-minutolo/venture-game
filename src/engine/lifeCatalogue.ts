@@ -149,7 +149,7 @@ export type LifeEffect =
   | { k: 'warmth'; delta: number }
   /** What forms the character of a child: nothing if they have it, its opposite, or no room; so the words tell what the child does, and never that it has. */
   | { k: 'childTrait'; trait: TraitId }
-  /** Between the family of who the card is about and that of the player: an alliance, a feud, or, for null, peace (`tieByCard`). */
+  /** Between the family of who the card is about and that of the player: an alliance, a feud, or, for null, less of the feud there is (`tieByCard`). */
   | { k: 'house'; tie: 'alliance' | 'feud' | null };
 
 export interface LifeOption {

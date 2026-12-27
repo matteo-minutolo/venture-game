@@ -139,7 +139,9 @@ test('who loses their company to the player becomes a rival, and peace is made i
   await dialog.getByRole('button', { name: 'Conferma' }).click();
   await go(page, /^Decisioni/);
   const vote = page.locator('[data-testid="motion-card"][data-kind="replaceCeo"]').getByRole('button', { name: 'Favorevole' });
-  await runTill(page, async () => vote.isEnabled({ timeout: 100 }).catch(() => false), '2');
+  // The board meets on 1 April and votes for two weeks: at a week a second a slow machine could miss them.
+  await runUntil(page, '2027-03-25', '2');
+  await runTill(page, async () => vote.isEnabled({ timeout: 100 }).catch(() => false), '1');
   await vote.click();
   await go(page, /^Persone/);
   await runTill(page, async () => (await page.getByRole('button', { name: 'Rivali 1' }).count()) > 0, '2');
@@ -151,8 +153,9 @@ test('who loses their company to the player becomes a rival, and peace is made i
   await expect(panel).toContainText('Per causa tua ha perso la sua azienda');
   // As many times as it takes: each no closes them for some months, and the page says until when.
   const ask = panel.getByRole('button', { name: 'Chiedi: Proponi di fare pace' });
-  // Who has lost their company says no for years, ten and more if the days fall badly: at the highest speed there is time for all of them.
-  await page.keyboard.press('4');
+  // Time is still going at the speed of before. In this world who has lost their company says no for years if asked in April, and yes in May: by the month, not by the day.
+  await page.keyboard.press('3');
+  await runUntil(page, '2027-05-01', '3');
   await runTill(page, async () => {
     if ((await panel.locator('.tie-rival').count()) === 0) return true;
     if ((await ask.count()) > 0) {

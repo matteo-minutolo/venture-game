@@ -16,6 +16,7 @@ import { isHouseKinId } from '../../src/engine/kinIds';
 import { balance, totalCash, transfer } from '../../src/engine/ledger';
 import { letGoOfDead, rememberThoseWhoDied, tidyMemory } from '../../src/engine/memory';
 import { bringKin } from '../../src/engine/people';
+import { nameSoFar } from '../../src/engine/prestige';
 import { deserialize, serialize } from '../../src/engine/save';
 import { leaveAllPosts } from '../../src/engine/team';
 import { advanceDays, buryDead } from '../../src/engine/tick';
@@ -85,7 +86,10 @@ describe('on the first day of a game', () => {
       const { headId, since, prestige } = all.houses[familyId]!;
       expect(all.persons[headId]!.familyId).toBe(familyId);
       expect(Object.values(all.companies).some((c) => (c.listed || c.stage === 'mature') && countsMost(all, c, [headId]))).toBe(true);
-      expect([since <= all.day, prestige >= 0.15 && prestige <= 0.5]).toEqual([true, true]);
+      expect(since).toBeLessThanOrEqual(all.day);
+      // Worth what it has done until then, and nothing else.
+      expect(prestige).toBeGreaterThan(0);
+      expect(prestige).toBeCloseTo(nameSoFar(all, familyId, since), 9);
     }
     // The few are the first of the many.
     const heads = (w: World) => othersOf(w).map((id) => w.houses[id]!.headId);

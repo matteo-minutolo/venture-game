@@ -13,7 +13,7 @@ import { joinBranches } from '../../src/ui/components/family/Tree';
 import { useStore } from '../../src/ui/store';
 import type { Params, Screen } from '../../src/ui/store';
 import { FakeWorker, HEADER, RULES, character, giveSize, personView } from './helpers';
-import { ADOPTION, BRUNO, FAMILY, FAMILY_ALONE, FAMILY_ASKS, FAMILY_COURTING, FAMILY_TOLD, FAMILY_YOUNG, FOUR_BY_SIX, GREAT_DAYS, LEO, NINA, PARTNERS, PLACES, TREE, treeOf } from './samples/family';
+import { ADOPTION, BRUNO, FAMILY, FAMILY_ALONE, FAMILY_ASKS, FAMILY_COURTING, FAMILY_TOLD, FAMILY_YOUNG, FOUR_BY_SIX, GREAT_DAYS, GREAT_HOUSE_DAYS, LEO, NINA, PARTNERS, PLACES, TREE, treeOf } from './samples/family';
 
 const initial = useStore.getState();
 const ANNA = { firstName: 'Anna', lastName: 'Bruni', sex: 'f', age: 30, start: 'medium' } as const;
@@ -226,6 +226,48 @@ describe('the home', () => {
     await settle();
     expect(screen.getAllByTestId('great-day')).toHaveLength(6);
   });
+
+  test('of a wedding with a great family it says what it makes of the two; and the day on which their own becomes one leads to the others', async () => {
+    FakeWorker.answers.family = { ...quiet(FAMILY), greatDays: GREAT_HOUSE_DAYS };
+    await play();
+    const cards = screen.getAllByTestId('great-day');
+    expect(cards.map((card) => card.querySelector('h2 + p')!.textContent)).toEqual([
+      'Da oggi avete una casa in comune, e tutto il resto da decidere insieme. La tua famiglia e gli Orlandi sono alleati: per almeno 15 anni, e finché dura il matrimonio.',
+      'Zoe Rocchi entra in famiglia. La tua famiglia e i Rocchi sono alleati: per almeno 15 anni, e finché dura il matrimonio.',
+      'In un’azienda importante nessuno ha più voti di te, e sei fra le persone più ricche. Da oggi la tua famiglia è fra le grandi.',
+    ]);
+    expect(within(cards[2]!).getByRole('heading').textContent).toBe('I Bruni sono una grande famiglia.');
+    expect(within(cards[2]!).getByRole('link', { name: 'Vedi le grandi famiglie' })).toBeTruthy();
+  });
+
+  test('of who is of a great family it is said where one meets them, before they marry, and before they part', async () => {
+    const house = { familyId: 77, name: 'Stefanelli', prestige: 3.5, tie: null, isFull: false, allianceYears: 15, feudYears: 15, restMonths: 12, peace: 11_000_000_00 };
+    FakeWorker.answers.partners = { ...PARTNERS, offers: PARTNERS.offers.map((one, i) => (i === 0 ? { ...one, house, block: null } : one)) };
+    FakeWorker.answers.family = { ...quiet(FAMILY), spouse: null, courtship: null };
+    await play();
+    await click(tab(/Conoscere qualcuno/));
+    const [offer, other] = screen.getAllByTestId('partner');
+    expect(offer!.textContent).toContain('Degli Stefanelli, una grande famiglia');
+    expect(other!.textContent).not.toContain('grande famiglia');
+    await click(within(offer!).getByRole('button', { name: /^Invita/ }));
+    expect(screen.getByRole('dialog').textContent).toContain('Degli Stefanelli, una grande famiglia. Se un giorno vi sposate, le vostre famiglie diventano alleate. Se poi vi separate, entrano in lite.');
+    cleanup();
+    FakeWorker.answers.family = { ...FAMILY_COURTING, asks: [], courtship: { ...FAMILY_COURTING.courtship!, house } };
+    await play();
+    const says = /le vostre famiglie diventano alleate: per almeno 15 anni, e finché dura il matrimonio\. Se poi vi separate, l’alleanza finisce e comincia una lite che può durare 15 anni\. Fare pace, oggi, costerebbe €.11,0?.?mln\./;
+    expect(screen.getByRole('tabpanel').textContent).toMatch(says);
+    await click(button('Di’ di sì'));
+    expect(screen.getByRole('dialog').textContent).toMatch(says);
+    cleanup();
+    for (const [tie, begins] of [['alliance', 'L’alleanza fra la tua famiglia e gli Stefanelli finisce, e comincia una lite che può durare 15 anni.'], ['feud', 'La lite fra la tua famiglia e gli Stefanelli ricomincia da capo, e può durare 15 anni.']] as const) {
+      FakeWorker.answers.family = { ...quiet(FAMILY), spouse: { ...FAMILY.spouse!, house: { ...house, tie } } };
+      await play();
+      await click(button('Separarsi'));
+      expect(screen.getByRole('dialog').textContent).toContain(begins);
+      expect(screen.getByRole('dialog').textContent).toMatch(/Per 12 mesi non vorranno sentir parlare di pace; poi costerebbe circa €.11/);
+      cleanup();
+    }
+  }, 20_000);
 
   test('time stops for it, a notice says it wherever one is and leads home', async () => {
     const w = await play('news');

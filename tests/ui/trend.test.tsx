@@ -105,10 +105,11 @@ test('a company that doubles its revenue is news, with a group of its own and no
 
   const fake = fakeClient();
   render(<NewsScreen />);
-  await act(async () => fake.asked.at(-1)!.answer({ total: 1, rows: [news('doubled')] }));
+  const last = () => fake.asked.filter(({ q }) => q === 'news').at(-1)!;
+  await act(async () => last().answer({ total: 1, rows: [news('doubled')] }));
   expect(screen.getByText('Crescita', { selector: '.news-tag, .tag, span' })).toBeTruthy();
   await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Crescita' })));
-  expect(fake.asked.at(-1)!.args).toEqual([expect.any(Number), expect.any(Number), false, ['doubled']]);
+  expect(last().args).toEqual([expect.any(Number), expect.any(Number), false, ['doubled']]);
 });
 
 test('under the stars it says that a good name is paid for, while it is, and how to see them better', async () => {

@@ -2,7 +2,8 @@
 import { HOUSE_NEWS } from '../engine/types';
 import type { HouseNews as Kind } from '../engine/types';
 import type { LifePerson, NewsView } from '../engine/viewTypes';
-import { fill, it } from './it';
+import { it } from './it';
+import { fillFamily } from './surnames';
 
 const why = {
   alliance: { wedding: 'dopo un matrimonio', partners: 'dopo anni da soci', asked: 'dopo un accordo', card: 'dopo un gesto' },
@@ -14,7 +15,9 @@ const why = {
 export const houseNews = {
   houseRose: { rich: 'I {house} sono ormai fra le grandi famiglie, per quello che possiedono.', name: 'I {house} sono ormai fra le grandi famiglie, per il nome che si sono fatti.' },
   houseFell: { faded: 'I {house} non sono più una grande famiglia: resta il ricordo.', died: 'Con l’ultimo di loro finisce la famiglia {house}.' },
-  houseWedding: 'Nozze fra due grandi famiglie, {house} e {with}: {name} ha sposato {other}.',
+  /** Of that of who is played. */
+  ours: { rose: { rich: 'La tua famiglia è ormai fra le grandi, per quello che possiedi.', name: 'La tua famiglia è ormai fra le grandi, per la tua fama.' }, fell: 'La tua famiglia non è più fra le grandi. Può tornare a esserlo.' },
+  houseWedding: 'Nozze fra i {house} e i {with}: {name} ha sposato {other}.',
   houseHead: '{name} guida ora la famiglia {house}.',
   houseDivided: { one: 'Quello che aveva la famiglia {house} va a una sola persona.', many: 'Quello che aveva la famiglia {house} è stato diviso fra {n} eredi.' },
   allianceMade: 'I {house} e i {with} sono alleati {why}.',
@@ -45,7 +48,7 @@ export function houseNewsText({ kind, about, data }: HouseEntry): string | null 
   };
   const say = (line: string | undefined, more: Record<string, string> = {}): string | null => {
     const all = { ...known, ...more };
-    return line !== undefined && [...line.matchAll(/\{(\w+)\}/g)].every(([, key]) => Object.hasOwn(all, key!)) ? fill(line, all) : null;
+    return line !== undefined && [...line.matchAll(/\{(\w+)\}/g)].every(([, key]) => Object.hasOwn(all, key!)) ? fillFamily(line, all) : null;
   };
   /** The line of that name, if there is one. */
   const of = (lines: Record<string, unknown>, key: unknown): string | undefined => (Object.hasOwn(lines, String(key)) ? lines[String(key)] as string : undefined);
@@ -53,6 +56,7 @@ export function houseNewsText({ kind, about, data }: HouseEntry): string | null 
   switch (kind) {
     case 'houseRose':
     case 'houseFell':
+      if (data.ours === 1) return kind === 'houseFell' ? houseNews.ours.fell : say(of(houseNews.ours.rose, data.why));
       return say(of(houseNews[kind], data.why));
     case 'houseDivided':
       return say(Number(data.n) === 1 ? houseNews.houseDivided.one : houseNews.houseDivided.many);

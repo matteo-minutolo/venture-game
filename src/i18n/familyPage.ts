@@ -83,6 +83,26 @@ export const familyPage = {
     done: 'Tu e {name} vi siete separat{i||e}.',
   },
 
+  /** Of who is of a great family: which, what a wedding makes between the two, what a separation does. */
+  ofHouse: {
+    who: 'Dei {family}, una grande famiglia',
+    makes: {
+      none: 'Con il matrimonio le vostre famiglie diventano alleate: per almeno {years} anni, e finché dura il matrimonio.',
+      feud: 'Con il matrimonio la lite fra le vostre famiglie finisce, e diventano alleate: per almeno {years} anni, e finché dura il matrimonio.',
+      alliance: 'Le vostre famiglie sono già alleate. Con il matrimonio lo restano per almeno {years} anni, e finché dura il matrimonio.',
+      full: 'Le vostre famiglie non diventeranno alleate: la tua ha già tutte le alleanze che può tenere vive.', fullFeud: 'La lite fra le vostre famiglie però finisce.',
+    },
+    ifParted: 'Se poi vi separate, l’alleanza finisce e comincia una lite che può durare {feud} anni. Fare pace, oggi, costerebbe {cost}.',
+    ifPartedFull: 'Se poi vi separate, comincia una lite che può durare {feud} anni. Fare pace, oggi, costerebbe {cost}.',
+    parting: {
+      alliance: 'L’alleanza fra la tua famiglia e i {family} finisce, e comincia una lite che può durare {feud} anni.',
+      none: 'Fra la tua famiglia e i {family} comincia una lite che può durare {feud} anni.',
+      feud: 'La lite fra la tua famiglia e i {family} ricomincia da capo, e può durare {feud} anni.',
+    },
+    peace: 'Per {months} mesi non vorranno sentir parlare di pace; poi costerebbe circa {cost}, e meno con gli anni. E il nome della tua famiglia perde un po’ di prestigio.',
+    invited: 'Se un giorno vi sposate, le vostre famiglie diventano alleate. Se poi vi separate, entrano in lite.', invitedFull: 'Le vostre famiglie non possono allearsi: la tua ha già tutte le alleanze che può tenere vive. Se vi sposate e poi vi separate, entrano in lite.',
+  },
+
   // Meeting somebody
   meet: {
     tab: 'Conoscere qualcuno',

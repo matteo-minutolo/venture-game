@@ -13,7 +13,7 @@ import { PersonLink } from '../PersonLink';
 import { PersonFace } from '../person/Portrait';
 import { Said } from '../Said';
 import { Child } from './Child';
-import { Closeness, Parting, Together, Wedding } from './Couple';
+import { Closeness, Parting, Together, Wedding, OfHouse } from './Couple';
 import { Arrivals } from '../estate/Arrivals';
 import { Days } from './Days';
 import { Feels } from './Feels';
@@ -120,6 +120,7 @@ export function Home({ family, me }: { family: FamilyView; me: CharacterView }) 
         <>
           <h2><PersonLink id={partner.person.id} name={nameOf(partner.person)} /></h2>
           <p className="quiet num">{fill(coupleText(t.since[spouse === null ? 'courted' : 'wed'], me.sex, partner.person.sex), { date: fmtDate(partner.sinceIso) })}</p>
+          <OfHouse house={partner.house} />
           <Closeness couple={partner} mySex={me.sex} coldUntilIso={spouse?.coldUntilIso ?? null} />
         </>,
         <>

@@ -147,6 +147,9 @@ export const opinion = {
   cost: 'Se dice sì spendi {sum} e ti prende {points} di attenzione, {months}.',
   attention: 'Se dice sì ti prende {points} di attenzione, {months}.',
   oneMonth: 'per un mese', months: 'per {n} mesi',
+  /** Nobody can introduce the player: who could, and of somebody of a great family the way in there is. */
+  noWay: 'Nessuno di quelli che conosci può presentarti. Può farlo chi lavora con questa persona, o siede con lei in un consiglio.',
+  noWayHouse: 'Oppure compra almeno {part} di un’azienda dove i {family} hanno una parte anche loro: da quel giorno ti presentano la loro gente.', noWaySee: 'Vedi quali aziende',
   nothingToTeach: 'Non ha niente da insegnarti.',
   /** Under what may be asked, once for all of it. */
   askedLately: 'Hai già chiesto qualcosa a {name}. Potrai chiedere di nuovo dal {date}.',

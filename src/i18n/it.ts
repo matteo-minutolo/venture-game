@@ -1885,6 +1885,7 @@ export const it = {
       growth: 'Crescita',
       sectors: 'Settori',
       ends: 'Fallimenti e chiusure',
+      houses: 'Grandi famiglie',
     },
     empty: 'Nessuna notizia, per ora. Fai scorrere il tempo.',
     tag: newsTag,

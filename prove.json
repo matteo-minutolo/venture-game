@@ -1,12 +1,1 @@
-{
-  "check": {
-    "parts": [
-      "lint",
-      "typecheck",
-      "build",
-      "unit",
-      "e2e"
-    ],
-    "repeat": 1
-  }
-}
+{ "soak": { "firstSeed": 1, "files": ["twins"] } }

@@ -118,7 +118,7 @@ function GoesOn({ view, onBack, onGoOn }: { view: PassingView; onBack(): void; o
             </>
           )}
         </Block>
-        {part != null && part.need !== null && <Block title={estatePage.need.title} className="block-tax"><TaxNeed need={part.need} nextIso={due?.nextIso ?? view.dayIso} todayIso={view.dayIso} /></Block>}
+        {part != null && part.need !== null && <Block title={estatePage.need.title} className="block-tax"><TaxNeed need={part.need} nextIso={due?.nextIso ?? view.dayIso} todayIso={view.dayIso} commands={decided.size > 0} /></Block>}
         {others.length > 0 && (
           <Block title={t.others} className="block-others">
             <ul>{others.map((one) => <li key={one.person.id}><PersonFace id={one.person.id} name={nameOf(one.person)} size="row" /> {fill(t.othersGet, { name: one.person.firstName, value: moneyText(one.value - one.tax) })}</li>)}</ul>
@@ -136,7 +136,7 @@ function GoesOn({ view, onBack, onGoOn }: { view: PassingView; onBack(): void; o
             <li>{say(t.friends, dead.sex)}</li>
           </ul>
         </Block>
-        {part != null && part.need !== null && isShort(part.need) && <Block title={estatePage.need.whatNow} className="block-roads"><Roads need={part.need} ways={part.ways} /></Block>}
+        {part != null && part.need !== null && isShort(part.need) && <Block title={estatePage.need.whatNow} className="block-roads"><Roads need={part.need} ways={part.ways} commands={decided.size > 0} /></Block>}
         <Block title={say(t.ended, dead.sex)} className="block-ended">
           <ul>
             <li>{posts.length === 0 ? t.noPosts : fill(t.posts, { posts: someOf(posts.map((post) => ({ name: `${lowered(roleInText({ kind: post.kind as JobOffer['kind'], area: post.area }))} di ${post.companyName}` }))) })}</li>

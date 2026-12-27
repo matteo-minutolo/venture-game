@@ -20,9 +20,9 @@ export const estatePage = {
   /** A tax to pay, against what there is to pay it with: for who leaves shares and little cash, and for who has had them. */
   need: {
     title: 'La tassa', left: 'In tutto', yearly: 'Ogni anno, dal {date}', cash: 'In cassa', earned: 'Resa delle quote, ultimo anno',
-    will: 'Se succedesse oggi, per la tassa a {name} servirebbero circa {left}: in cassa ne avrebbe {cash}. Dal {year} dovrebbe vendere quote, e potrebbe perdere il comando.',
+    will: 'Se succedesse oggi, per la tassa a {name} servirebbero circa {left}: in cassa ne avrebbe {cash}. Dal {year} dovrebbe vendere quote{lose}.', willLose: ', e potrebbe perdere il comando',
     willMore: 'Anche a {names} mancherebbero i soldi per la tassa.',
-    short: 'Se non fai niente, dal {year} i soldi non bastano: dovresti vendere quote in fretta, e potresti perdere il comando.', shortNow: 'Se non fai niente, già la prima rata non si paga: dovresti vendere quote in fretta, e potresti perdere il comando.',
+    short: 'Se non fai niente, dal {year} i soldi non bastano: dovresti vendere quote in fretta{lose}.', lose: ', e potresti perdere il comando', shortNow: 'Se non fai niente, già la prima rata non si paga: dovresti vendere quote in fretta{lose}.',
     earns: 'La cassa da sola non basta, ma se le quote rendono come nell’ultimo anno ce la fai.', enough: 'In cassa c’è quello che serve.',
     whatNow: 'Che cosa si può fare', hide: 'Nascondi',
     /** One line for each road; `{years}`: how long there is. */

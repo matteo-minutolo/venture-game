@@ -37,7 +37,7 @@ function Picker({ label, people, onPick }: { label: string; people: Column[]; on
 }
 
 /** What is worth stopping for: a holding that nobody would command, companies the same, who would be hurt, who is a child. */
-function Alerts({ view, main, onFix }: { view: EstateView; main: Column | undefined; onFix(companyId: Id): void }) {
+function Alerts({ view, meId, main, onFix }: { view: EstateView; meId: Id; main: Column | undefined; onFix(companyId: Id): void }) {
   const a = t.alerts, had = view.rules.filter(({ now, after }) => now !== null && after === null);
   const hurt = view.relatives.filter(({ person }) => view.slighted.includes(person.id)).map(({ person }) => person.firstName), minors = view.heirs.filter(({ isMinor }) => isMinor);
   const works = had.filter(({ isHolding }) => !isHolding).map(({ company }) => company.name);
@@ -51,8 +51,8 @@ function Alerts({ view, main, onFix }: { view: EstateView; main: Column | undefi
       ))}
       {mine !== undefined && (
         <li className="strong" data-testid="will-need">
-          {fill(n.will, { name: main!.person.firstName, left: moneyText(mine.left), cash: moneyText(mine.cash), year: yearOf(mine.shortIso!) })}
-          <AskRoads need={mine} ways={view.ways} more={[fill(n.leaveCash, { name: main!.person.firstName })]} />
+          {fill(n.will, { name: main!.person.firstName, left: moneyText(mine.left), cash: moneyText(mine.cash), year: yearOf(mine.shortIso!), lose: view.rules.some(({ isMine }) => isMine) ? n.willLose : '' })}
+          <AskRoads need={mine} ways={view.ways} commands={view.rules.some(({ now }) => now?.id === meId)} more={[fill(n.leaveCash, { name: main!.person.firstName })]} />
         </li>
       )}
       {theirs.length > 0 && <li>{fill(n.willMore, { names: fmtNames(theirs.map(({ person }) => person.firstName)) })}</li>}
@@ -105,7 +105,7 @@ export function Will({ meId }: { meId: Id }) {
         {others.length > 0 && <Picker label={t.add} people={others} onPick={(id) => setAdded([...added, id])} />}
       </WillTable>
       <footer className="will-foot">
-        <Alerts view={view} main={main} onFix={(id) => { if (mainId !== null) onRow(id, withPart(draft.rows.get(id) ?? partsByRule(view, id), mainId, MORE_THAN_HALF, columns.find(({ person }) => person.id !== mainId)?.person.id ?? null)); }} />
+        <Alerts view={view} meId={meId} main={main} onFix={(id) => { if (mainId !== null) onRow(id, withPart(draft.rows.get(id) ?? partsByRule(view, id), mainId, MORE_THAN_HALF, columns.find(({ person }) => person.id !== mainId)?.person.id ?? null)); }} />
         <div className="will-sign">
           <p className={refusal !== null || view.block !== null ? 'loss' : 'quiet'} role="status">
             {refusal ?? (view.block !== null ? it.errors[view.block] : isChanged ? t.changed : today.will === null ? `${t.none} ${t.rule}` : fill(t.written, { date: fmtDate(today.will.writtenIso) }))}

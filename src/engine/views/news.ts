@@ -87,6 +87,7 @@ const NEWS_KEYS: Record<NewsKind, { open: string[]; money: string[] }> = {
   holdingEnded: { open: ['name', 'how', 'intoId'], money: [] },
   groupChanged: { open: ['name', 'fromId', 'toId', 'what'], money: ['shares'] },
   holdingBlocked: { open: ['name', 'on'], money: [] },
+  othersJoined: { open: ['names', 'name', 'holdingId', 'theirs', 'mine', 'leads'], money: [] },
   buyoutNamed: { open: [], money: ['how', 'pricePerShare', 'otherId', 'mine', 'shares'] },
   holdingDividend: { open: [], money: ['gross', 'tax', 'net', 'fromId'] },
   traitFormed: { open: ['trait', 'why', 'def', 'otherId', 'other'], money: [] },

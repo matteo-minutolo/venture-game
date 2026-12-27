@@ -9,13 +9,14 @@ import { blocOf, byVoice, companiesDecidedBy, decidedBy, isHeadless, voiceOf } f
 import { controllerOf } from './board';
 import { monthsOfCash } from './founding';
 import { nextQuarterStart, yearsBetween } from './calendar';
-import { holdersOf, isFounder } from './captable';
+import { companiesOf, holdersOf, isFounder } from './captable';
 import { fameOf } from './fame';
 import { foundedOf, paidBy } from './founded';
 import { isHoldingId } from './holdingIds';
 import { isHolding, throughValue } from './holdings';
 import { FAIR_WITHIN, isEvenPrice, publicWorth } from './fairPrice';
-import { answeredBefore, isAgainstLeader, lostByLast, suitsThem } from './partners';
+import { answeredBefore, isAgainstLeader, suitsThem } from './partners';
+import { lostByDeals } from './ownDeals';
 import { isByIdea } from './ideaWorth';
 import { aiEstimateValue } from './investors';
 import { averagePersonStars, estimate, growthTrend, stars } from './knowledge';
@@ -145,6 +146,12 @@ export function isSideOf(w: World, personId: Id, holderId: Id): boolean {
   return family != null && w.persons[personId]?.familyId === family;
 }
 
+/** The same by who decides for that one: whether a deal with them is one with that person. */
+export function isWithSide(w: World, personId: Id, otherId: Id): boolean {
+  const theirs = voiceOf(w, otherId);
+  return isSideOf(w, personId, otherId) || (theirs !== null && isSideOf(w, personId, theirs));
+}
+
 /**
  * Whose shares do not count when the holders of a holding are asked about a deal, or a change of the group, with who decides for it or with whoever is one side with them: of who
  * decides, and of the other side. Of a deal with a stranger only the stranger's, if they have any.
@@ -153,8 +160,7 @@ function partiesTo(w: World, m: Judged): Id[] {
   const other = otherSideOf(m);
   if (other === null) return [];
   const [voice, theirs] = [voiceOf(w, m.companyId!), voiceOf(w, other)];
-  const isRelated = voice !== null && (isSideOf(w, voice, other) || (theirs !== null && isSideOf(w, voice, theirs)));
-  return [...(isRelated ? [voice] : []), other, ...(theirs === null || theirs === other ? [] : [theirs])];
+  return [...(voice !== null && isWithSide(w, voice, other) ? [voice] : []), other, ...(theirs === null || theirs === other ? [] : [theirs])];
 }
 
 /** Whether the deal, or the change, is one with who decides for the holding: then more than half of the others' shares must agree, however many who decides has. */
@@ -164,8 +170,24 @@ export const isWithWhoDecides = (w: World, m: Judged): boolean => partiesTo(w, m
 function othersByVoice(w: World, m: Motion): Record<Id, number> {
   const c = companyOf(w, m.companyId);
   const parties = partiesTo(w, m);
-  if (parties.length === 0) return blocOf(w, c);
-  return byVoice(w, Object.fromEntries(Object.entries(c.shares).filter(([id]) => !parties.some((party) => isSideOf(w, party, Number(id))))));
+  // The other side, if it is a holding with others in it, asks these by itself.
+  return parties.length === 0 ? blocOf(w, c) : othersOf(w, c, parties, otherSideOf(m));
+}
+
+/**
+ * The shares of the holding that are of nobody on the side of those, by who decides on them. Those that a holding on that side has are, for their part, of the others in it, and so on up: whoever has partners in
+ * a holding does not go round them by one beneath it (R240). `butNot`: one whose others are not to be counted here.
+ */
+export function othersOf(w: World, c: Company, parties: readonly Id[], butNot: Id | null = null): Record<Id, number> {
+  const isParty = (id: Id) => parties.some((party) => isSideOf(w, party, id)), holders = Object.entries(c.shares).map(([id, shares]) => [Number(id), shares] as const);
+  const by = { ...byVoice(w, Object.fromEntries(holders.filter(([id]) => !isParty(id)))) };
+  for (const [id, shares] of holders) {
+    const above = w.companies[id];
+    if (above === undefined || !isHolding(above) || id === butNot || !isParty(id)) continue;
+    // At least one: nobody is left out for having little of it.
+    for (const [key, theirs] of Object.entries(othersOf(w, above, parties, butNot))) by[Number(key)] = (by[Number(key)] ?? 0) + Math.ceil((shares * theirs) / above.sharesOutstanding);
+  }
+  return by;
 }
 
 /**
@@ -178,7 +200,9 @@ export function votersOf(w: World, m: Motion): { voterId: Id; weight: number }[]
     return directorsOf(companyOf(w, m.companyId)).filter((id) => !isConflicted(w, m, id)).map((voterId) => ({ voterId, weight: 1 }));
   }
   if (w.holdingIds.length === 0) return holdersOf(w, m.companyId).map(({ holderId, shares }) => ({ voterId: holderId, weight: shares }));
-  return Object.entries(m.kind === 'related' ? othersByVoice(w, m) : blocOf(w, companyOf(w, m.companyId)))
+  const all = m.kind === 'related' ? othersByVoice(w, m) : blocOf(w, companyOf(w, m.companyId));
+  // Of a change with who decides for it, those who have a part of it from above are asked too, by whom it stands or falls (`othersAgree`).
+  return Object.entries(m.kind === 'reshape' && isWithWhoDecides(w, m) ? { ...othersByVoice(w, m), ...all } : all)
     .filter(([id]) => !isHoldingId(Number(id))).map(([id, weight]) => ({ voterId: Number(id), weight }))
     .sort((a, b) => b.weight - a.weight || a.voterId - b.voterId);
 }
@@ -189,7 +213,8 @@ export function weightOf(w: World, m: Motion, voterId: Id): number {
   if (company === undefined) return 0;
   if (m.body === 'board') return seatOf(company, voterId) === null || isConflicted(w, m, voterId) ? 0 : 1;
   if (m.kind === 'related') return isHoldingId(voterId) ? 0 : othersByVoice(w, m)[voterId] ?? 0;
-  return decidedBy(w, company, voterId);
+  const decided = decidedBy(w, company, voterId);
+  return decided > 0 || m.kind !== 'reshape' || isHoldingId(voterId) || !isWithWhoDecides(w, m) ? decided : othersByVoice(w, m)[voterId] ?? 0;
 }
 
 /** The company's motions that are open, or closed by a vote but not yet returned by `stepMotionsDay`. */
@@ -480,9 +505,17 @@ export function awaitsPlayer(w: World, m: Motion): boolean {
     && weightOf(w, m, player.id) > 0;
 }
 
-/** The companies whose votes may be the holder's to cast: those they hold, by themself or through holdings they decide for, and those where they sit; ascending. */
+/** The holdings under those of which the holder has shares, at any level: a deal of one with who decides for them is theirs to vote on (`othersOf`). */
+function holdingsBelow(w: World, holderId: Id): Id[] {
+  const found = new Set<Id>(companiesOf(w, holderId).filter(isHoldingId));
+  for (const id of found) for (const under of companiesOf(w, id)) if (isHoldingId(under)) found.add(under);
+  return [...found];
+}
+
+/** The companies whose votes may be the holder's to cast: those they hold, by themself or through holdings, and those where they sit; ascending. */
 export function companiesWithAVote(w: World, holderId: Id): Id[] {
-  const held = companiesDecidedBy(w, holderId);
+  const decided = companiesDecidedBy(w, holderId), below = w.holdingIds.length === 0 ? [] : holdingsBelow(w, holderId).filter((id) => !decided.includes(id));
+  const held = below.length === 0 ? decided : [...decided, ...below].sort((a, b) => a - b);
   const sat = rolesOf(w, holderId)
     .filter((role) => (role.kind === 'director' || role.kind === 'chair') && !held.includes(role.companyId))
     .map((role) => role.companyId);
@@ -969,9 +1002,9 @@ export function holderFavours(w: World, c: Company, m: Judged, holderId: Id): bo
     case 'revokeIndependent':
       return fameOf(w, m.payload.personId) - fameFavour(w, c, m, holderId) < independentMinFame;
     case 'related':
-      return isFairDeal(w, { ...m, companyId: c.id }) && !(isOwnDeal(w, c, m) && lostByLast(w, c, holderId));
+      return isFairDeal(w, { ...m, companyId: c.id }) && !(isOwnDeal(w, c, m) && lostByDeals(w, c, holderId));
     case 'reshape':
-      if (isOwnDeal(w, c, m) && lostByLast(w, c, holderId)) return false;
+      if (isOwnDeal(w, c, m) && lostByDeals(w, c, holderId)) return false;
       return (answeredBefore(w, { ...m, companyId: c.id }, holderId) ?? (losesNothing(w, c, m) && suitsThem(w, c, m.payload as unknown as Reshape, holderId, m.proposerId) ? 'yes' : 'no')) === 'yes';
     // Matters of a board alone: its directors have rules of their own (meetings.ts).
     case 'course':

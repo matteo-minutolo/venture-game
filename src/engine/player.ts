@@ -37,6 +37,7 @@ import { cancelListing, cancelOffer } from './pending';
 import { isInOwnHands } from './success';
 import { swayOf, WORTH_TELLING } from './sways';
 import { tiltOf } from './bonds';
+import { isOwnSide, noteDealt } from './ownDeals';
 import { createPerson } from './people';
 import {
   buyersPart,
@@ -366,6 +367,8 @@ function resolveOffer(
   if (w.funds[sellerId] !== undefined) distributeExit(w, sellerId, amount);
   onPurchase(w, holder, companyId, amount, shares);
   transferShares(w, companyId, sellerId, holder, shares);
+  // From a relative it is as from the player.
+  if (offer.via !== undefined && isOwnSide(w, offer.via, sellerId)) noteDealt(w, offer.via, companyId, 'in', sellerId, shares, amount);
   reportTrade(w, companyId, 'buy', shares, pricePerShare, offer.via);
   attach(w, 'playerTrade', companyId, [...marks, ...sways]);
   count(w, 'price', marks.map(({ trait, cents = 0 }) => ({ trait, by: cents })));

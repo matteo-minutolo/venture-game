@@ -892,7 +892,7 @@ export const FAMILY_CARDS_FOR_OLD_GAMES: readonly unknown[] = [
 ];
 
 /** The first of the ids that are of the family of the player. */
-const FIRST_KIN_ID = 3_000_000_000;
+const FIRST_KIN_ID = 950_000_000;
 
 /* eslint-disable @typescript-eslint/no-explicit-any -- old shapes have no type */
 export function toFamilies(raw: any): any {

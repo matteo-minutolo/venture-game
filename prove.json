@@ -1,12 +1,8 @@
-{
-  "check": {
-    "parts": [
-      "lint",
-      "typecheck",
-      "build",
-      "unit",
-      "e2e"
-    ],
-    "repeat": 1
-  }
-}
+{ "minutes": 100, "soak": { "firstSeed": 1, "files": ["holdingTricks", "holdings", "holdingQuarrel", "holdingSize"] },
+  "variants": {
+    "scelto": [],
+    "nascono di piu": ["holding.groups.found=0.05", "holding.groups.end=0.07"],
+    "durano di piu": ["holding.groups.end=0.03"],
+    "senza gruppi": ["holding.groups.chance=0", "holding.groups.found=0", "holding.groups.pact=0"]
+  },
+  "worlds": { "seeds": [1, 2, 3, 4, 5, 6], "years": 100, "scale": 1 } }

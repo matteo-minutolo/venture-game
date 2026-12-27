@@ -12,12 +12,14 @@ import { mayTrade } from '../../src/engine/inside';
 import { checkInvariants } from '../../src/engine/invariants';
 import { kinOf } from '../../src/engine/kin';
 import { balance, transfer } from '../../src/engine/ledger';
+import { letGoOfDead } from '../../src/engine/memory';
 import { bringKin, settleDeath } from '../../src/engine/people';
 import { applyCommand } from '../../src/engine/player';
 import { deserialize, serialize } from '../../src/engine/save';
 import { PUBLIC, WORLD } from '../../src/engine/types';
 import type { Bequest, Cents, Id, Will, World } from '../../src/engine/types';
 import { WHOLE } from '../../src/engine/legacy';
+import { estateView } from '../../src/engine/views';
 import { MOST_HEIRS, whoDecides, willBlock, willPreview } from '../../src/engine/will';
 import { mkCompany, mkEarning, mkHolding, mkPerson, mkWorld, withPlayer } from './helpers';
 
@@ -422,4 +424,17 @@ it('taxes a gift as a part of an estate: what is given and what is paid for it, 
   const parts = divide(w, me);
   taxParts(w, me, parts);
   expect(sum(parts.map((part) => part.tax))).toBeGreaterThan(0);
+});
+
+it('the page says beforehand who has what the will does not say, where nobody has it by the rule; and nothing where there is nothing to say', () => {
+  const w = withPlayer('medium', { world: mkWorld(77) }), me = w.playerId!, parents = kinOf(w, me).parents;
+  for (const id of parents) w.persons[id]!.deathDay = w.day;
+  letGoOfDead(w, parents);
+  // One who is theirs by marriage alone, as somebody's widow.
+  const inLaw = bringKin(w, { firstName: 'Ada', lastName: 'Rossi', sex: 'f', birthDay: w.day - 40 * 366, familyId: null, kin: { parents: [], partners: [parents[0]!], children: [] } }).id;
+  const line: Bequest[] = [[inLaw, 1000]], none = { heirId: null, shares: {}, cash: [] as Bequest[], rest: [] as Bequest[] };
+  const said = (will: Omit<Will, 'day'> | null) => estateView(w, me, will)!.omitted?.id ?? null;
+  expect(said(null)).toBeNull();
+  // All of what they have is money.
+  expect([said({ ...none, cash: line }), said({ ...none, heirId: inLaw }), said({ ...none, rest: line })]).toEqual([null, inLaw, null]);
 });

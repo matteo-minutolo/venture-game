@@ -18,8 +18,8 @@ export interface EstateParams {
   slighted: { below: number; most: number };
   /** From what age one may leave everything, alive; and how many years of what they spend they may keep. */
   retirement: { fromAge: number; keepYears: number };
-  /** How long one lasts before it goes on for as long again; from what opinion of who leads it a relative joins, and below which they leave. */
-  pact: { years: number; joinFrom: number; leaveBelow: number };
+  /** How long one lasts before it goes on for as long again; from what opinion of who leads it a relative joins, and below which they leave; and how long who has left or ended one waits before another with the same people. */
+  pact: { years: number; joinFrom: number; leaveBelow: number; againYears: number };
   /**
    * What goes on with who comes after: the part of the fame they had above the heir's own, up to so many stars; who thought at least so much of them, for which part of it, and by how much at most either way.
    * And what the house costs from the second of those played on: a part, each year, of the cash above `houseFrom`.
@@ -45,7 +45,7 @@ export const estateSchema = z.strictObject({
   gifts: z.strictObject({ countYears: years, answerYears: years, aYear: z.int().min(1).max(100) }).refine(({ countYears, answerYears }) => answerYears <= countYears, { error: 'gifts answer for longer than they are remembered' }),
   slighted: z.strictObject({ below: part, most: z.int().min(-100).max(0) }),
   retirement: z.strictObject({ fromAge: z.int().min(18).max(120), keepYears: years }),
-  pact: z.strictObject({ years, joinFrom: z.int().min(-100).max(100), leaveBelow: z.int().min(-100).max(100) }).refine(({ joinFrom, leaveBelow }) => leaveBelow <= joinFrom, { error: 'they would leave a pact as soon as they join it' }),
+  pact: z.strictObject({ years, joinFrom: z.int().min(-100).max(100), leaveBelow: z.int().min(-100).max(100), againYears: years }).refine(({ joinFrom, leaveBelow }) => leaveBelow <= joinFrom, { error: 'they would leave a pact as soon as they join it' }),
   passage: z.strictObject({
     famePart: part, fameStars: z.number().min(1).max(5), contactsFrom: z.int().min(0).max(100), contactsPart: part, contactsMost: z.int().min(0).max(100), houseFrom: cents, houseY: part,
   }),

@@ -1193,6 +1193,8 @@ export interface PlayerState {
   wantsChild?: Day;
   /** By person, the day they separated from them, as long as it keeps the two from trying again. */
   parted?: Record<Id, Day>;
+  /** Those with whom they were in a pact that one of the two has left, or ended, and since when: for a while there is not another with them. Absent for none (kept by pacts.ts). */
+  pactsLeft?: Record<Id, Day>;
   /**
    * The posts of who was played before that still keep who is played now from trading, as if they had been theirs (R225): what was known there does not go with who retires or dies. Each until its own rule lets
    * go of it (`boundUntil`, careers.ts). Absent for none.
@@ -1225,9 +1227,9 @@ export interface Dynasty {
   ended?: Day;
   /**
    * Of a game begun before anybody played could die, with somebody already old: until that day, not included, they do not (said from the month in which their family begins to count, see
-   * `familyGoesOn`); and descendants of theirs may be found, once: `came` if they have been. Gone with the first of those played who dies or retires (kept by arrivals.ts).
+   * `familyGoesOn`); and descendants of theirs may be found, once: `came` if they have been; `told`, the last day the player was told that without them nobody would go on. Gone with the first of those played who dies or retires (kept by arrivals.ts).
    */
-  grace?: { until?: Day; came?: true };
+  grace?: { until?: Day; came?: true; told?: Day };
 }
 
 /** To whom, and which part of the whole, in thousandths. */
@@ -1673,8 +1675,8 @@ export type PassageCommand =
  * a will do not come to the whole; as many gifts have been made this year as there may be; it is too early to retire; there is a pact already for one of them, or one of them does not
  * want it; no descendants are to be found.
  */
-export type EstateBlock = 'notOfAge' | 'mustChoose' | 'notAnHeir' | 'willParts' | 'enoughGifts' | 'notOldEnough' | 'hasPact' | 'wontAgree' | 'nobodyToFind';
-export const ESTATE_BLOCKS: readonly EstateBlock[] = ['notOfAge', 'mustChoose', 'notAnHeir', 'willParts', 'enoughGifts', 'notOldEnough', 'hasPact', 'wontAgree', 'nobodyToFind'];
+export type EstateBlock = 'notOfAge' | 'mustChoose' | 'notAnHeir' | 'willParts' | 'enoughGifts' | 'notOldEnough' | 'hasPact' | 'pactLately' | 'notMet' | 'wontAgree' | 'nobodyToFind';
+export const ESTATE_BLOCKS: readonly EstateBlock[] = ['notOfAge', 'mustChoose', 'notAnHeir', 'willParts', 'enoughGifts', 'notOldEnough', 'hasPact', 'pactLately', 'notMet', 'wontAgree', 'nobodyToFind'];
 
 /** Once, in a game begun before characters: a face and some traits, which change nothing of what they can do (answered by creation.ts). */
 export type CharacterCommand = { c: 'chooseCharacter'; look: Look; traits: TraitId[] };

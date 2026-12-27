@@ -14,6 +14,7 @@ import { PersonFace } from '../person/Portrait';
 import { Said } from '../Said';
 import { Child } from './Child';
 import { Closeness, Parting, Together, Wedding } from './Couple';
+import { Arrivals } from '../estate/Arrivals';
 import { Health } from './Health';
 import { Meet } from './Meet';
 import { ageText, nameOf } from './words';
@@ -56,7 +57,7 @@ function Apart({ health }: { health: FamilyView['health'] }) {
 }
 
 /** What waits for a choice, and the way to it. */
-function Waiting({ asks, onSee }: { asks: FamilyAskView[]; onSee(id: Id): void }) {
+function Waiting({ asks, onSee, onFind }: { asks: FamilyAskView[]; onSee(id: Id): void; onFind(): void }) {
   if (asks.length === 0) return null;
   return (
     <section className="family-waits" aria-label={t.waits} data-testid="family-asks">
@@ -65,9 +66,9 @@ function Waiting({ asks, onSee }: { asks: FamilyAskView[]; onSee(id: Id): void }
           <li key={`${kind} ${person.id}`}>
             <span>
               <strong>{askText({ kind, mine }, person.firstName)}</strong>{' '}
-              <span className="quiet num">{fill(kind === 'cold' ? t.untilCold : t.until, { date: fmtDate(untilIso) })}</span>
+              {untilIso !== null && <span className="quiet num">{fill(kind === 'cold' ? t.untilCold : t.until, { date: fmtDate(untilIso) })}</span>}
             </span>
-            <button type="button" className="control small" onClick={() => onSee(person.id)}>{fill(t.see[kind], { name: person.firstName })}</button>
+            <button type="button" className="control small" onClick={() => (kind === 'heirs' ? onFind() : onSee(person.id))}>{fill(t.see[kind], { name: person.firstName })}</button>
           </li>
         ))}
       </ul>
@@ -76,7 +77,7 @@ function Waiting({ asks, onSee }: { asks: FamilyAskView[]; onSee(id: Id): void }
 }
 
 export function Home({ family, me }: { family: FamilyView; me: CharacterView }) {
-  const { courtship, spouse, children, wards, asks, health, costs } = family;
+  const { courtship, spouse, children, wards, asks, health, costs, arrivals } = family, [isFinding, setFinding] = useState(false);
   const others = wards.filter(({ relation }) => relation !== 'self'), self = wards.find(({ relation }) => relation === 'self');
   const whatOf = ({ person: { sex }, relation }: ChildView) => (relation === 'child' || relation === 'self' ? t.child[sex] : fill(t.ofYours[sex], { relation: relationWord(relation, sex) }));
   const partner = spouse ?? courtship;
@@ -142,7 +143,8 @@ export function Home({ family, me }: { family: FamilyView; me: CharacterView }) 
   };
   return (
     <div className="family-home">
-      <Waiting asks={asks} onSee={look} />
+      <Waiting asks={asks} onSee={look} onFind={() => setFinding(!isFinding)} />
+      {isFinding && arrivals !== null && <Arrivals arrivals={arrivals} isSaid />}
       <div className={`family-wall${frames.length > 6 ? ' many' : ''}`}>
         <div ref={wall} className="family-frames" role="tablist" aria-label={t.atHome} onKeyDown={onKeyDown}>
         {frames.map(({ key, name, what, age, asks: isAsking }, i) => (

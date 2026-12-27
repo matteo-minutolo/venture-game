@@ -104,6 +104,7 @@ export const PASSAGE = {
     courtship: line('ends', 'told as ended', 'household.endCourtship'),
     wantsChild: line('ends', 'with the wedding, or with who wanted it', 'household.endWedding'),
     parted: line('ends', 'who the dead separated from is not who the heir did', 'succession.passOn'),
+    pactsLeft: line('ends', 'the heir has left no pact', 'succession.passOn'),
     bound: line('passes', 'the posts of the one before that still keep from trading, with those that did already: each until its own rule lets go of it', 'succession.closeAffairs'),
     strain: line('ends', 'it was their health', 'succession.passOn'),
   },

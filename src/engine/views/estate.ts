@@ -13,7 +13,7 @@ import { isMinor, kinOf, relationOf, spouseOf, stepsFrom } from '../kin';
 import { balance } from '../ledger';
 import { dividendOf, dividendPerShare } from '../lifecycle';
 import { isTooYoungFor } from '../minors';
-import { pactBlock, pactOf } from '../pacts';
+import { pactAgainOn, pactBlock, pactOf } from '../pacts';
 import { age } from '../people';
 import { taxOn } from '../playerBooks';
 import { retirementBlock, retirementTerms } from '../succession';
@@ -23,6 +23,7 @@ import { companyOf } from '../util';
 import { willBlock, willPreview } from '../will';
 import type { CashWay, CompanyRef, EstateView, GiftTerms, HolderRef, PactOffer, PactView, PassingView, StoryView, TaxNeedView } from '../viewTypes';
 import { holderOf, stateOf } from './common';
+import { arrivalsView } from './family';
 import { lifePerson } from './news';
 import { personView } from './person';
 
@@ -96,7 +97,7 @@ export function estateView(w: World, obs: Id, will?: Omit<Will, 'day'> | null): 
   if (stateOf(w, obs) === null || obs !== w.playerId || w.passing !== null || !familyGoesOn(w)) return null;
   const { estate } = w.pack.params, mine = w.wills[obs] ?? null;
   const block = isTooYoungFor(w, obs, { c: 'writeWill', will: null }) ? 'notOfAge' as const : will == null ? null : willBlock(w, obs, will);
-  const { parts, total, tax, untaxed, due, rules, slights, needs, after: next } = willPreview(w, block !== null || will === undefined ? mine : will);
+  const { parts, total, tax, untaxed, due, rules, slights, needs, omitted, after: next } = willPreview(w, block !== null || will === undefined ? mine : will);
   const hurt = new Set(slights.map(({ personId }) => personId)), most = Math.max(0, ...parts.map(({ value }) => value));
   const person = (id: Id) => lifePerson(w, id)!, held = new Set(companiesOf(w, obs));
   const paid = needs.length > 0 || w.taxDue.length > 0 ? paidLastYear(w) : new Map<Id, Cents>();
@@ -127,7 +128,7 @@ export function estateView(w: World, obs: Id, will?: Omit<Will, 'day'> | null): 
     need: needView(w, obs, paid), needs: needs.map(({ personId }) => ({ personId, ...needView(next, personId, paid)! })), ways: waysOf(w, obs),
     pacts: Object.values(w.pacts).filter(({ memberIds }) => memberIds.includes(obs)).map((pact) => agreedView(w, pact)),
     pactYears: estate.pact.years,
-    arrivals: w.dynasty?.grace === undefined || w.dynasty.grace.came === true ? null : { most: estate.grace.descendants, ages: estate.grace.ages },
+    arrivals: arrivalsView(w), omitted: omitted === null ? null : lifePerson(w, omitted),
   };
 }
 
@@ -139,7 +140,7 @@ export function pactView(w: World, obs: Id, companyId: Id): PactOffer[] {
   if (c === undefined || obs !== w.playerId || !familyGoesOn(w)) return [];
   return Object.entries(c.shares).map(([key, shares]) => ({ id: Number(key), shares })).sort((one, other) => other.shares - one.shares || one.id - other.id).flatMap(({ id, shares }) => {
     const block = pactBlock(w, obs, companyId, id);
-    return block === 'notAllowed' ? [] : [{ person: lifePerson(w, id)!, relation: relationOf(w, obs, id)!, part: shares / c.sharesOutstanding, block }];
+    return block === 'notAllowed' ? [] : [{ person: lifePerson(w, id)!, relation: relationOf(w, obs, id)!, part: shares / c.sharesOutstanding, block, ...(block === 'pactLately' && { againIso: isoFromDay(pactAgainOn(w, id)!) }) }];
   });
 }
 

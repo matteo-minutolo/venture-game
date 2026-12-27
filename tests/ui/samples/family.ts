@@ -24,7 +24,7 @@ export const FAMILY_ASKS: FamilyAskView[] = [
 
 /** Married, with a baby, a girl at school and a boy who studies; the other is ill and is thinking of leaving. */
 export const FAMILY: FamilyView = {
-  name: 'Bruni', courtship: null,
+  name: 'Bruni', courtship: null, arrivals: null,
   spouse: {
     person: BRUNO, age: 41, sinceIso: '2031-06-14', closeness: 'cold', gestures: GESTURES, coldUntilIso: '2042-02-01',
     separation: { grown: 400_000_00, settlement: 100_000_00, cash: 60_000_00, shares: [{ companyId: 20, companyName: 'Alfa', shares: 400, value: 40_000_00 }] },

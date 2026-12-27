@@ -11,7 +11,7 @@ export const ESTATES_FOR_OLD_GAMES = {
   gifts: { countYears: 10, answerYears: 5, aYear: 12 },
   slighted: { below: 0.5, most: -60 },
   retirement: { fromAge: 60, keepYears: 10 },
-  pact: { years: 5, joinFrom: 0, leaveBelow: -40 },
+  pact: { years: 5, joinFrom: 0, leaveBelow: -40, againYears: 1 },
   passage: { famePart: 0.3, fameStars: 3, contactsFrom: 20, contactsPart: 0.33, contactsMost: 25, houseFrom: 500000000, houseY: 0.02 },
   grace: { fromAge: 60, years: 5, descendants: 3, ages: [25, 45] },
 };

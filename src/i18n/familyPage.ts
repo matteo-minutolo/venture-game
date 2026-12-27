@@ -26,7 +26,7 @@ export const familyPage = {
   choose: 'Per avere una famiglia in questa partita, scegli prima il tuo personaggio: bastano un volto e qualche tratto.',
   waits: 'Da decidere',
   /** What the button beside each thing that waits says. */
-  see: { proposal: 'Rispondi', cold: 'Vai da {name}', name: 'Scegli il nome', school: 'Scegli la scuola', studies: 'Scegli gli studi', care: 'Scegli le cure' } satisfies Record<FamilyAskKind, string>,
+  see: { proposal: 'Rispondi', cold: 'Vai da {name}', name: 'Scegli il nome', school: 'Scegli la scuola', studies: 'Scegli gli studi', care: 'Scegli le cure', heirs: 'Cerca chi discende da te' } satisfies Record<FamilyAskKind, string>,
   until: 'Entro il {date}.',
   untilCold: 'Se niente cambia, se ne va il {date}.',
 

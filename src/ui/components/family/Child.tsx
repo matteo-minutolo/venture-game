@@ -23,7 +23,7 @@ function Naming({ child: { person }, ask, say }: Props & { ask: FamilyAskView })
   return (
     <section className="family-part family-asked" data-testid="family-naming">
       <h3>{n.title}</h3>
-      <p>{fill(person.sex === 'f' ? n.textF : n.text, { date: fmtDate(ask.untilIso) })} {fill(n.keep, { name: person.firstName })}</p>
+      <p>{fill(person.sex === 'f' ? n.textF : n.text, { date: fmtDate(ask.untilIso!) })} {fill(n.keep, { name: person.firstName })}</p>
       <div className="family-actions">
         <label htmlFor={id}>{n.label}</label>
         <input id={id} value={name} maxLength={24} autoComplete="off" onChange={(e) => setName(e.target.value)} />
@@ -64,7 +64,7 @@ function School({ child: { person, relation, upbringing }, ask, say }: Props & {
     <section className={`family-part${ask === undefined ? '' : ' family-asked'}`} data-testid="family-school">
       <h3>{s.title}</h3>
       <p>{sinceIso === null ? s.tooYoung : fill(s.now, { name: lower(s.names[school]), date: fmtDate(sinceIso) })}</p>
-      {ask !== undefined && <p>{fill(t.until, { date: fmtDate(ask.untilIso) })} {s.keeps}</p>}
+      {ask !== undefined && <p>{fill(t.until, { date: fmtDate(ask.untilIso!) })} {s.keeps}</p>}
       {isWard && <p className="quiet">{fill(s.pays[pays], { name: person.firstName })}</p>}
       {schools.length > 0 && (
         <ul className="family-options three">
@@ -111,7 +111,7 @@ function Studies({ child: { person, upbringing }, ask, say }: Props & { ask: Fam
     <section className="family-part family-asked" data-testid="family-studies">
       <h3>{s.title}</h3>
       <p>{s.lead}</p>
-      {ask !== undefined && <p>{fill(t.until, { date: fmtDate(ask.untilIso) })} {s.keeps}</p>}
+      {ask !== undefined && <p>{fill(t.until, { date: fmtDate(ask.untilIso!) })} {s.keeps}</p>}
       {fields.length > 1 && (
         <p className="family-actions">
           <label htmlFor={id}>{s.field}</label>

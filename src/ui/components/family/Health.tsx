@@ -27,7 +27,7 @@ export function Health({ person, conditions, isMine, ask, say }: Props) {
           {rest !== null && <p>{rest.isResting ? t.rest.on : fill(t.rest.off, { points: pointsText(rest.upTo) })}</p>}
           {condition === 'lastStretch' && <p>{isMine ? t.lastMine : t.last}</p>}
           {care !== null && <p className="quiet">{t.buys[care.buys]}</p>}
-          {care !== null && ask !== undefined && <p>{fill(familyPage.until, { date: fmtDate(ask.untilIso) })} {t.keeps}</p>}
+          {care !== null && ask !== undefined && <p>{fill(familyPage.until, { date: fmtDate(ask.untilIso!) })} {t.keeps}</p>}
           {care !== null && (
             <ul className="family-options three" aria-label={t.care}>
               {CARES.map((level) => {

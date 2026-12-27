@@ -1543,7 +1543,9 @@ export interface PlaceOffer { post: PostRef; payM: Cents; isEarly: boolean; /** 
 export interface PlacesView { person: LifePerson; block: FamilyBlock | null; offers: (PlaceOffer & { companyName: string })[]; tooGoodFor: { companyId: Id; companyName: string }[] }
 
 /** `mine`: it is about the player. */
-export interface FamilyAskView { kind: FamilyAskKind; person: LifePerson; sinceIso: string; untilIso: string; mine?: true }
+/** Whether descendants may be found, how many and of what ages; and whether without them the family ends with who is played. */
+export interface ArrivalsView { most: number; ages: [number, number]; wouldEnd: boolean }
+export interface FamilyAskView { kind: FamilyAskKind; person: LifePerson; sinceIso: string; /** Null for `heirs`. */ untilIso: string | null; mine?: true }
 
 /** The page of the family. Null fields are of what there is not; the whole is null where family does not count: in a game begun before characters, until the player has one. */
 export interface FamilyView {
@@ -1561,6 +1563,7 @@ export interface FamilyView {
   /** What living costs a month, part by part. */
   costs: { own: Cents; spouse: Cents; children: Cents; schools: Cents; care: Cents; house: Cents; total: Cents };
   asks: FamilyAskView[];
+  arrivals: ArrivalsView | null;
 }
 
 /** A node of the tree: `relation` is what they are to the player, null for a stranger; `hasMore`: there are relatives of theirs that are not in the answer. */
@@ -1826,7 +1829,9 @@ export interface EstateView {
   /** For how long one is made. */
   pactYears: number;
   /** Whether descendants may be found, how many and of what ages: of an old game, until they have been. */
-  arrivals: { most: number; ages: [number, number] } | null;
+  arrivals: ArrivalsView | null;
+  /** Who has what the will does not say, where nobody has it by the rule; null if there is nothing like that. */
+  omitted: LifePerson | null;
 }
 /** What a gift would cost, or why it may not be made (query `gift` [to, companyId, amount]). */
 export interface GiftTerms { value: Cents; tax: Cents; block: ErrorCode | null }
@@ -1842,7 +1847,7 @@ export interface PactView {
   part: number;
 }
 /** Who could be in a pact on the company with the player, and whether they would (query `pact` [companyId]). */
-export interface PactOffer { person: LifePerson; relation: Relation; part: number; block: EstateBlock | null }
+export interface PactOffer { person: LifePerson; relation: Relation; part: number; block: EstateBlock | null; /** For `pactLately`: from when they may. */ againIso?: string }
 
 /** Who was played has died today: what each has had, and as whom the player may go on, who is offered first at the top. */
 export interface PassingView {

@@ -2,6 +2,7 @@
  * What the interface reads about the family of the player: who lives with them, what waits for a choice, what it costs, and the tree. Nothing hidden is in it: how close two are
  * and what a child is good at are words, an illness says what is felt and never how it ends. What may be asked, and on what terms, is for the module that answers it.
  */
+import { mayFind, wouldEnd } from '../arrivals';
 import { addMonths, isoFromDay, nextQuarterStart, quarterStart, ymd } from '../calendar';
 import { adoptable, adoptionBlock, childBlock } from '../children';
 import { attentionTaken, isResting } from '../health';
@@ -18,7 +19,7 @@ import { traitsSeen } from '../traits';
 import type { Ability, Care, CourtGesture, Id, Ill, MeetingPlace, World } from '../types';
 import { ABILITIES, COURT_GESTURES } from '../types';
 import type {
-  AdoptionView, ChildView, ChildWord, ConditionView, CourtGestureView, CourtshipView, CoupleView, FamilyAskView, FamilyView, PartnersView, PlacesView, SpouseView, TreeNode, TreeView,
+  ArrivalsView, AdoptionView, ChildView, ChildWord, ConditionView, CourtGestureView, CourtshipView, CoupleView, FamilyAskView, FamilyView, PartnersView, PlacesView, SpouseView, TreeNode, TreeView,
 } from '../viewTypes';
 import { stateOf } from './common';
 import { lifePerson } from './news';
@@ -100,8 +101,14 @@ function conditionView(w: World, { id: condition, since, care }: Ill, isMine: bo
 /** What waits for a choice about the family; nothing for any other observer. */
 export const familyAskViews = (w: World, obs: Id): FamilyAskView[] => (!isPlaying(w, obs) ? [] : familyAsks(w).flatMap(({ kind, personId, since, until }) => {
   const person = lifePerson(w, personId);
-  return person === null ? [] : [{ kind, person, sinceIso: isoFromDay(since), untilIso: isoFromDay(until), ...(personId === obs && { mine: true as const }) }];
+  return person === null ? [] : [{ kind, person, sinceIso: isoFromDay(since), untilIso: until === null ? null : isoFromDay(until), ...(personId === obs && { mine: true as const }) }];
 }));
+
+/** Null where there is nobody to find. */
+export function arrivalsView(w: World): ArrivalsView | null {
+  const { descendants: most, ages } = w.pack.params.estate.grace;
+  return mayFind(w) ? { most, ages, wouldEnd: wouldEnd(w) } : null;
+}
 
 export function familyView(w: World, obs: Id): FamilyView | null {
   if (!isPlaying(w, obs)) return null;
@@ -116,7 +123,7 @@ export function familyView(w: World, obs: Id): FamilyView | null {
       const ills = w.persons[id]?.ills ?? [];
       return ills.length === 0 ? [] : [{ person: lifePerson(w, id)!, conditions: ills.map((ill) => conditionView(w, ill, id === obs, home.has(id))) }];
     }),
-    costs: { ...costs, total: Object.values(costs).reduce((sum, part) => sum + part, 0) }, asks: familyAskViews(w, obs),
+    costs: { ...costs, total: Object.values(costs).reduce((sum, part) => sum + part, 0) }, asks: familyAskViews(w, obs), arrivals: arrivalsView(w),
   };
 }
 

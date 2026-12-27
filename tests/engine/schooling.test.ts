@@ -63,7 +63,7 @@ describe('school', () => {
       const [ask] = familyAsks(w);
       if (ask !== undefined && ask.since !== before) {
         before = ask.since;
-        at.push([ask.kind, yearsBetween(born, addMonths(ask.since, 1)), ask.until - ask.since]);
+        at.push([ask.kind, yearsBetween(born, addMonths(ask.since, 1)), ask.until! - ask.since]);
         expect(yearsBetween(born, ask.since)).toBe(yearsBetween(born, addMonths(ask.since, 1)) - 1);
       }
       expect(checkInvariants(w)).toEqual([]);

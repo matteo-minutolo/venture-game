@@ -15,8 +15,9 @@ import { checkInvariants } from '../../src/engine/invariants';
 import { kinOf } from '../../src/engine/kin';
 import { balance, transfer } from '../../src/engine/ledger';
 import { keepDay } from '../../src/engine/moments';
+import { lostByDeals, noteDealt } from '../../src/engine/ownDeals';
 import { stepHoldingsQuarter } from '../../src/engine/partners';
-import { changeAtOnce, noteDealt, termsOf } from '../../src/engine/reshape';
+import { changeAtOnce, termsOf } from '../../src/engine/reshape';
 import { deserialize, serialize } from '../../src/engine/save';
 import { retirementTerms } from '../../src/engine/succession';
 import { advanceDay } from '../../src/engine/tick';
@@ -102,7 +103,7 @@ describe('a deal with the holding through a relative (R223)', () => {
   it('is one of who decides for it: the others remember it, and the relative does not hold their own against anybody', () => {
     const { w, me, son, stranger, works: [a, b], h } = scene();
     soldToIt(w, h.id, a!.id, son);
-    expect(h.holding.lastDeal).toMatchObject({ withId: me, byId: son });
+    expect(h.holding.deals).toMatchObject([{ withId: me, who: [stranger] }]);
     stepHoldingsQuarter(w);
     const holds = (id: Id) => w.bonds[id]?.some(({ to, notes }) => to === me && notes.some(([kind]) => kind === 'ownDeal')) ?? false;
     expect([holds(stranger), holds(son)]).toEqual([true, false]);
@@ -114,15 +115,15 @@ describe('a deal with the holding through a relative (R223)', () => {
   it('with somebody else who is in it, it is nobody’s but theirs', () => {
     const { w, stranger, works: [a, b], h } = scene();
     soldToIt(w, h.id, a!.id, stranger);
-    expect(h.holding.lastDeal).toBeUndefined();
+    expect(h.holding.deals).toBeUndefined();
     expect(ask(w, h.id, b!.id).status).toBe('passed');
   });
 
   it('so is what a relative brings in when they are asked to', () => {
-    const { w, me, son, works: [a], h } = scene();
+    const { w, me, son, stranger, works: [a], h } = scene();
     issueShares(w, a!.id, son, 100);
     changeAtOnce(w, me, { what: RESHAPES.indexOf('contribute'), companyId: a!.id, otherId: h.id, fromId: son, shares: 1, newShares: 0 }, termsOf(w, h.id, a!.id, 1, son), 0);
-    expect(h.holding.lastDeal).toMatchObject({ companyId: a!.id, way: 'in', withId: me, byId: son });
+    expect(h.holding.deals).toMatchObject([{ companyId: a!.id, way: 'in', withId: me, who: [stranger] }]);
   });
 });
 
@@ -136,12 +137,53 @@ describe('what goes on with whoever is played next', () => {
       die(w);
       goOnAs(w, son);
       expect(voiceOf(w, h.id)).toBe(son);
-      expect(h.holding.lastDeal).toMatchObject({ withId: son });
-      expect(h.holding.lastDeal).not.toHaveProperty('byId');
+      expect(h.holding.deals).toMatchObject([{ withId: son, who: [stranger] }]);
       sound(w);
       const m = ask(w, h.id, b!.id);
       expect([m.status, m.votes[stranger]]).toEqual(['rejected', 'no']);
     }
+  });
+
+  it('for what is left of the five years and no longer, whether they have died or retired (R238)', () => {
+    for (const how of ['dies', 'retires'] as const) for (const years of [2, 6]) {
+      const { w, me, son, stranger, works: [a, b], h } = scene();
+      soldToIt(w, h.id, a!.id, me);
+      const [deal] = h.holding.deals!;
+      expect(deal!.who).toEqual([son, stranger].sort((x, y) => x - y));
+      deal!.day = w.day - 2 * 366;
+      w.wills[me] = { day: w.day, heirId: son, shares: {}, cash: [], rest: [[son, 1000]] };
+      if (how === 'dies') {
+        die(w);
+        goOnAs(w, son);
+      } else {
+        w.persons[me]!.birthDay = w.day - 70 * 366;
+        expect(applyCommand(w, { c: 'retire', heirId: son, tax: retirementTerms(w)!.tax })).toEqual(OK);
+      }
+      expect([w.playerId, voiceOf(w, h.id)]).toEqual([son, son]);
+      expect(h.holding.deals).toMatchObject([{ withId: son, who: [stranger] }]);
+      sound(w);
+      h.holding.deals![0]!.day -= (years - 2) * 366;
+      const m = ask(w, h.id, b!.id);
+      expect([m.status, m.votes[stranger]], `${how} ${years}`).toEqual(years === 2 ? ['rejected', 'no'] : ['passed', 'yes']);
+    }
+  }, 60_000);
+
+  it('and what they had lost themself by a deal of somebody else’s: the heir says no in their place; what only the heir had lost is nobody’s any more', () => {
+    const { w, me, son, stranger, works: [a, b], h } = scene();
+    const theirs = mkHolding(w, { ceoId: stranger, holders: [[stranger, 600], [me, 400]], cash: 100_000 * M });
+    const ofTwo = mkHolding(w, { ceoId: me, holders: [[me, 600], [son, 400]], cash: 100_000 * M });
+    issueShares(w, b!.id, stranger, 200);
+    noteDealt(w, ofTwo.id, a!.id, 'in', me, 100, Math.round(publicWorth(w, a!) / 10));
+    expect(ofTwo.holding.deals).toMatchObject([{ withId: me, who: [son] }]);
+    soldToIt(w, theirs.id, a!.id, stranger);
+    expect(theirs.holding.deals).toMatchObject([{ withId: stranger, who: [me] }]);
+    w.wills[me] = { day: w.day, heirId: son, shares: {}, cash: [], rest: [[son, 1000]] };
+    die(w);
+    goOnAs(w, son);
+    expect(theirs.holding.deals).toMatchObject([{ withId: stranger, who: [son] }]);
+    expect([lostByDeals(w, theirs, son), lostByDeals(w, h, stranger)]).toEqual([true, false]);
+    expect(ofTwo.holding).not.toHaveProperty('deals');
+    sound(w);
   });
 
   it('not a price that was named, or that waited for their answer: it is over, and it is said with all the rest that is', () => {

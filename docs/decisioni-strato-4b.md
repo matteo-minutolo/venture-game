@@ -21,8 +21,8 @@ I numeri con l'asterisco (*) possono cambiare con la taratura.
 - **Accanto a una vendita leggi quanto paga e perché.** Se è presto, leggi da che giorno pagherebbe meno.
 - **I dividendi che le arrivano pagano l'1,2%***, a ogni piano. Quando i soldi arrivano a te paghi il 26%, come sempre.
 - **Costa € 5.000* per nascere, e poi € 20.000 l'anno* più € 8.000* per ogni azienda che ha direttamente sotto.** Anche quando non guadagni niente.
-- **Con una o due aziende piccole di solito non conviene.** La prima pagina ti dice da quanto guadagno l'anno in su si ripaga.
-- **Chi la compra la paga meno di quello che c'è dentro**: il 10%* in meno, e di più se ha molti piani, se chi comanda ci ha messo poco, o se non paga dividendi da tre anni*. Mai più del 40%* in meno.
+- **Conta quanto guadagnano le tue aziende, non quante sono.** Una sola azienda grande che paga dividendi di solito basta a ripagarla. Tre piccole, che non pagano ancora niente, no. La prima pagina ti dice da quanto guadagno l'anno in su si ripaga.
+- **Chi la compra la paga meno di quello che c'è dentro**: il 15%* in meno, e di più se ha molti piani, se chi comanda ci ha messo poco, o se non paga dividendi da tre anni*. Mai più del 40%* in meno.
 
 ### Che cosa è tuo e che cosa comandi
 
@@ -49,7 +49,7 @@ I numeri con l'asterisco (*) possono cambiare con la taratura.
 - **Da quel giorno nasce un consiglio**, che decide su soldi nuovi, dividendi e compenso.
 - **Per cambiare il gruppo serve il sì dei due terzi dei voti.** Se l'affare è fra te e la tua holding, serve anche il sì di più della metà degli altri.
 - **Oltre un quinto* di quello che vale la holding**, anche un acquisto o una vendita ha bisogno del loro sì.
-- **Fra te e la tua holding il prezzo è quello di mezzo della stima pubblica**, al più il 3% sopra o sotto. E le stesse quote non possono tornare indietro prima di un anno.
+- **Fra te e la tua holding il prezzo è quello di mezzo della stima pubblica**, al più il 3% sopra o sotto. E le stesse quote non possono tornare indietro prima di due anni.
 - **Prima di fare entrare qualcuno leggi quanta parte ti resta e chi comanderà.** Se perdi il comando il gioco te lo dice in alto.
 - **Uno sconosciuto quasi sempre dice di no.** Conta quello che pensa di te. La risposta vale fino alla fine del trimestre.
 

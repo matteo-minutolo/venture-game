@@ -1,6 +1,6 @@
 /** The page of a company, or what is left of it. */
 import { isoFromDay, quarterStart } from '../calendar';
-import { backFrom } from '../reshape';
+import { backFrom } from '../ownDeals';
 import { isTheirs } from '../blocs';
 import { knowsOfBidFor } from '../board';
 import { booksOf, saleRate } from '../books';

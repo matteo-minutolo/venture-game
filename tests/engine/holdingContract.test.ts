@@ -310,11 +310,12 @@ const LOOPS: Record<string, [times: number, what: string]> = {
   'cycles.ts': [1, 'works: prices of a sector'],
   'longRun.ts': [1, 'works: how full a market is'],
   'meetings.ts': [1, 'every: of a holding the board sees to its chair and seats alone'],
-  'captable.ts': [2, 'every holding, through which a founder is one still; and those that remember a deal in shares that are split'],
+  'captable.ts': [1, 'every holding, through which a founder is one still'],
   'budget.ts': [3, 'every: amounts; works: sales of a sector, and how many companies there are'],
   'board.ts': [1, 'every'],
   'listed.ts': [2, 'works: prices of the day, those of holdings are `stepHoldingPricesDay`; every: shares that split; every holding: whose trades of the day are counted together'],
   'groupPreview.ts': [1, 'every holding: the tax they have paid, before and after'],
+  'ownDeals.ts': [4, 'every holding: those that remember a deal, wherever it was made, and with whom once somebody else is played'],
   'partners.ts': [5, 'every holding: quarrels, prices named, those of who is played no more, and what it is listed for'],
   'team.ts': [2, 'works: people open to a post, and who takes an executive from others'],
   'holdings.ts': [6, 'every: they are told apart here'],
@@ -324,7 +325,7 @@ const LOOPS: Record<string, [times: number, what: string]> = {
   'pending.ts': [1, 'every holding: a price named to one that ends'],
   'save.ts': [2, 'every, for the way they are kept (loosen.ts); and every holding, for its logo'],
   'saveDamage.ts': [4, 'every'],
-  'succession.ts': [2, 'every: whom the one played before had chosen for a post, and what they had with one; every holding: what its partners remember of a deal with who was played'],
+  'succession.ts': [1, 'every: whom the one played before had chosen for a post, and what they had with one'],
 };
 
 it('every loop over companies has said what it does with holdings', () => {

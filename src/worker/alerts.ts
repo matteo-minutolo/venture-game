@@ -78,7 +78,7 @@ const LEFT_NEWS: readonly NewsKind[] = ['giftAnswers', 'inherited', 'slighted', 
 /** What is told of the life of the player on the day itself: a tie is only in the news. */
 const LIFE_NEWS: readonly NewsKind[] = ['lifeSettled', 'lifeClosed', 'loanEnded', 'approached', ...FAMILY_NEWS, ...LEFT_NEWS];
 /** The same of their group, where it is of theirs: not what they have just done themself, nor what a page says better. */
-const isGroupNews = ({ kind, data, concernsPlayer }: News): boolean => concernsPlayer && (kind === 'holdingBlocked' || (kind === 'groupChanged' && data.what === 'forced'));
+const isGroupNews = ({ kind, data, concernsPlayer }: News): boolean => concernsPlayer && (kind === 'holdingBlocked' || kind === 'othersJoined' || (kind === 'groupChanged' && data.what === 'forced'));
 
 /** A price that somebody has named to them, or what has come of one: not one that they have just named. */
 const isBuyoutNews = ({ kind, data, concernsPlayer }: News): boolean => concernsPlayer && kind === 'buyoutNamed' && data.how !== 'named';

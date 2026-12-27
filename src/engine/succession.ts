@@ -26,6 +26,7 @@ import { closeLegacyOf, tellEstate } from './legacy';
 import { beginAsPlayer } from './marriage';
 import { letGoOfDead } from './memory';
 import { momentsOfALife } from './moments';
+import { passDealsOn } from './ownDeals';
 import { closeBuyoutsOf } from './partners';
 import { age } from './people';
 import { refundOffer } from './pending';
@@ -272,12 +273,7 @@ export function passOn(w: World, heirId: Id, why: Exclude<Head['why'], 'founded'
     delete w.tradedToday[key];
   }
   // Who has lost by a deal of the one before with a holding says no to the heir who comes to decide for it, too (R223).
-  for (const id of w.holdingIds) {
-    const deal = w.companies[id]!.holding!.lastDeal;
-    if (deal?.withId !== beforeId) continue;
-    deal.withId = heirId;
-    if (deal.byId === heirId) delete deal.byId;
-  }
+  passDealsOn(w, beforeId, heirId);
   // What the heir owed them is owed to nobody.
   for (const loan of Object.values(state.lifeLoans)) if (loan.personId === heirId) delete state.lifeLoans[loan.id];
 

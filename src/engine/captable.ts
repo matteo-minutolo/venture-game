@@ -10,6 +10,7 @@ import { foundedOf, keepNothing, movePaid, trimPool } from './founded';
 import { trimBasis } from './basis';
 import { isHoldingId } from './holdingIds';
 import { mayOwn } from './holdings';
+import { multiplyDeals } from './ownDeals';
 import type { Company, Id, World } from './types';
 import { companyOf, insertAscending } from './util';
 import { forgetVoices, holdingsIn, noteHolder } from './voices';
@@ -105,10 +106,7 @@ export function multiplyShares(w: World, companyId: Id, ratio: number): void {
   if (founded?.pool !== undefined) founded.pool *= ratio;
   for (const payer of Object.values(founded?.payers ?? {})) payer.shares *= ratio;
   if (founded?.lead?.sharesDue !== undefined) founded.lead.sharesDue *= ratio;
-  for (const id of w.holdingIds) {
-    const deal = w.companies[id]?.holding?.lastDeal;
-    if (deal?.companyId === companyId) deal.shares *= ratio;
-  }
+  multiplyDeals(w, companyId, ratio);
 }
 
 /** The holder gives those shares back to the company, which has as many fewer: everybody else owns a little more of it. */

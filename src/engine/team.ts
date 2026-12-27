@@ -574,6 +574,8 @@ function appointHead(w: World, c: Company, personId: Id | null, how: LeaveHow | 
     if (outgoing === w.playerId && how !== 'died') reportPostLost(w, c, { kind: 'ceo', area: null }, how);
   }
   shedOverload(w, head.id);
+  // Whoever led it keeps their seat there, which cost them nothing until now.
+  shedOverload(w, outgoing);
   return head;
 }
 

@@ -101,15 +101,19 @@ const hasFreeSeat = (w: World, c: Company) =>
 /** Whether the board looks for a Chair, and nobody is being put forward. */
 const hasFreeChair = (w: World, c: Company) => c.board !== null && c.board.chairId === null && !isNaming(w, c, 'electChair');
 
+/** Of what the log says of the working life of who is played, whether it is of who is played now. */
+const isAbout = (w: World, personId: Id | null): boolean => personId === null || personId === w.playerId;
+
 /**
  * Whether the company and the player have lately had enough of each other: they refused its offer or
  * let it expire, or left a post there, by choice or not. The log remembers it.
  */
 function isResting(w: World, companyId: Id): boolean {
   for (let i = w.news.length - 1; i >= 0; i--) {
-    const { day, kind, companyId: about, data } = w.news[i]!;
+    const { day, kind, companyId: about, personId, data } = w.news[i]!;
     if (w.day - day >= REST_DAYS) return false;
-    if (about !== companyId) continue;
+    // Who was played before may have had enough of them; who is now has not.
+    if (about !== companyId || !isAbout(w, personId)) continue;
     if (kind === 'postLost' || (kind === 'jobOfferClosed' && (data.reason === 'refused' || data.reason === 'expired'))) return true;
   }
   return false;
@@ -118,7 +122,7 @@ function isResting(w: World, companyId: Id): boolean {
 /** The companies that the player leads or has led, or an area of them, as far as the log remembers. */
 const workedAt = (w: World, playerId: Id): Id[] => [
   ...rolesOf(w, playerId).filter(({ kind }) => isOperative(kind)).map(({ companyId }) => companyId),
-  ...w.news.filter(({ kind, data }) => kind === 'postLost' && isOperative(data.kind)).map(({ companyId }) => companyId!),
+  ...w.news.filter(({ kind, personId, data }) => kind === 'postLost' && isOperative(data.kind) && isAbout(w, personId)).map(({ companyId }) => companyId!),
 ];
 
 /** Days for which somebody must have led a company, or an area of one, for others to come and offer them the lead of theirs. */

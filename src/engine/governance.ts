@@ -1051,7 +1051,7 @@ export function namesFormerCeo(c: Company, m: Motion): boolean {
 }
 
 /**
- * Of who is played no more, dead or retired: nobody waits for the answers they had asked boards for (`asked`), nor knows what they did (`playerKnows`, `playerSaw`); deals of theirs with a holding, changes of
+ * Of who is played no more, dead or retired: nobody waits for the answers they had asked boards for (`asked`); what they had read on a board who is played next goes on knowing (`playerKnows`, `playerSaw`, R225); deals of theirs with a holding, changes of
  * a group they had asked for and their candidacies come to nothing. What they had voted stands: see heirVotes.ts. STUB of Task 17.
  */
 export function closeMotionsOf(w: World, personId: Id): void {

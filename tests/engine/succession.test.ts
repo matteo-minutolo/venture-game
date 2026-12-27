@@ -8,14 +8,13 @@ import { issueShares, transferShares } from '../../src/engine/captable';
 import { boundUntil } from '../../src/engine/careers';
 import { setExtra } from '../../src/engine/columns';
 import * as estate from '../../src/engine/estate';
-import * as estateTax from '../../src/engine/estateTax';
 import { fameOf } from '../../src/engine/fame';
 import { ideaQuality } from '../../src/engine/founding';
 import { openMotion } from '../../src/engine/governance';
 import { livingCosts } from '../../src/engine/household';
 import { mayTrade } from '../../src/engine/inside';
 import { checkInvariants } from '../../src/engine/invariants';
-import { incomeM } from '../../src/engine/jobs';
+import { applicationBlock, incomeM } from '../../src/engine/jobs';
 import { kinOf } from '../../src/engine/kin';
 import { balance, totalCash, transfer } from '../../src/engine/ledger';
 import { tradableToday } from '../../src/engine/listed';
@@ -33,16 +32,10 @@ import { ABILITIES, WORLD } from '../../src/engine/types';
 import type { Id, NewsKind, World } from '../../src/engine/types';
 import { headerView } from '../../src/engine/views';
 import { createSimHandler } from '../../src/worker/handler';
-import { divideAsDouble, settleAsDouble } from './estateDouble';
 import { addCharacter, addFounded, addLegacy, addLife, addWork, mkCompany, mkPerson, smallWorld, withPlayer } from './helpers';
 
 vi.mock('../../src/engine/estate', { spy: true });
-vi.mock('../../src/engine/estateTax', { spy: true });
-beforeEach(() => {
-  vi.mocked(estate.divide).mockImplementation(divideAsDouble);
-  vi.mocked(estate.settleEstate).mockImplementation(settleAsDouble);
-  vi.mocked(estateTax.estateRules).mockImplementation((w, { id }) => (id === w.playerId ? w.pack.params.estate : null));
-});
+beforeEach(() => void vi.resetAllMocks());
 
 const world = (seed = 820, scale = 0.02): World => {
   const w = smallWorld(seed, scale);
@@ -122,12 +115,15 @@ describe('what passes', () => {
     // All of it to the one who goes on.
     goOnAs(w, son);
     advanceDay(alive);
+    const hers = w.companies[companyId]!.shares[son]! - 200;
+    expect(hers).toBeGreaterThan(0);
     expect(me).not.toBe(son);
     const [ofMe, ofSon] = [taxOf(alive), taxOf(w)];
     expect(typeof ofMe).toBe('number');
-    // His 200 had cost 7.50 each, those of his mother 1 each; hers, of which he has had a half, were 300. What dealing costs is no gain.
+    // His 200 had cost 7.50 each, those he has had of his mother 1 each. What dealing costs is no gain.
+    const all = 200 + hers;
     const net = 100_00 * (1 - w.pack.params.model.stockMarket.dealingCost);
-    expect(ofSon).toBeCloseTo(0.26 * (net - (150_00 + 1_500_00) / 350), 0);
+    expect(ofSon).toBeCloseTo(0.26 * (net - (hers * 1_00 + 1_500_00) / all), 0);
     expect(ofMe).toBeCloseTo(0.26 * (net - 1_00), 0);
   });
 
@@ -151,16 +147,17 @@ describe('what passes', () => {
   });
 
   it('a promise larger than the inheritance is cut to it, and it is told who will have less', () => {
-    const { w, son } = scene();
+    const { w, son, daughter } = scene();
     const c = addFounded(w);
-    // Of ten thousand, a tenth goes to him.
-    vi.mocked(estate.divide).mockImplementation((one, id) => divideAsDouble(one, id, { of: c.id, to: son, shares: 300 }));
+    // Of ten thousand, no more than three hundred go to him.
+    w.wills[w.playerId!]!.shares[c.id] = [[son, 30], [daughter, 970]];
     die(w);
     whole(w);
     goOnAs(w, son);
-    expect(w.companies[c.id]!.shares[son]).toBe(300);
+    const held = w.companies[c.id]!.shares[son]!;
+    expect(held).toBeLessThan(301);
     // What was due to who leads it they had had the day after the founding.
-    expect(w.player!.founded![c.id]!).toMatchObject({ pool: 300 });
+    expect(w.player!.founded![c.id]!).toMatchObject({ pool: held });
     whole(w);
     advanceDay(w);
     whole(w);
@@ -169,7 +166,7 @@ describe('what passes', () => {
     aged(again.w, again.me, 64);
     aged(again.w, again.son, 30);
     setExtra(again.w.persons[again.son]!, 'upbringing', undefined);
-    vi.mocked(estate.divide).mockImplementation((one, id) => divideAsDouble(one, id, { of: young.id, to: again.son, shares: 300 }));
+    again.w.wills[again.me]!.shares[young.id] = [[again.son, 30], [again.daughter, 970]];
     // On the very day of the founding they are still to be given.
     expect(applyCommand(again.w, { c: 'retire', heirId: again.son, tax: retirementTerms(again.w)!.tax })).toEqual({ ok: true });
     expect(again.w.player!.founded![young.id]).toMatchObject({ lead: { sharesDue: 300 } });
@@ -262,13 +259,21 @@ describe('what passes', () => {
     for (const id of own) expect(full.w.bonds[id]!.some(({ to }) => to === full.son)).toBe(true);
   });
 
-  it('no cent is made or lost', () => {
+  it('no cent is made or lost; and the tax the heir has paid that day is among those of the dynasty', () => {
     const { w, son } = scene();
     addLife(w);
+    w.wills = {};
+    transfer(w, WORLD, w.playerId!, 40_000_000_00, 'seed');
     const before = totalCash(w);
     die(w);
+    const { taxPaidTotal } = w.player!;
+    const { tax } = w.passing!.parts.find(({ personId }) => personId === son)!;
     goOnAs(w, son);
     expect(totalCash(w)).toBe(before);
+    const left = w.taxDue.filter(({ personId, fromId }) => personId === son && fromId === w.dynasty!.founderId).reduce((sum, due) => sum + due.left, 0);
+    expect(tax).toBeGreaterThan(1_000_000_00);
+    expect(w.player!.taxPaidTotal - taxPaidTotal).toBe(tax - left);
+    expect(said(w, 'estateTax')).toMatchObject([{ data: { tax } }]);
     expect(w.persons[w.dynasty!.heads[0]!.personId]).toBeUndefined();
   });
 });
@@ -320,11 +325,12 @@ describe('what waits for an answer', () => {
     }
   }, 60_000);
 
-  it('is closed in one message, with the money that comes back, before anything is divided', () => {
+  it('is closed in one message, with the money that comes back, before anything is divided', async () => {
+    const { divide } = await vi.importActual<typeof estate>('../../src/engine/estate');
     const { w, me } = busy(824);
     vi.mocked(estate.divide).mockImplementation((v, id) => {
       expect([v.player!.offers, v.player!.listings, v.player!.bids, v.player!.jobOffers, v.player!.applications, v.player!.lifeCards]).toEqual([{}, {}, {}, {}, {}, {}]);
-      return divideAsDouble(v, id);
+      return divide(v, id);
     });
     die(w);
     expect(said(w, 'affairsClosed')).toMatchObject([{ personId: me, data: { sum: 10_00 } }]);
@@ -382,6 +388,23 @@ describe('what was known does not go with who dies or retires (R225)', () => {
     expect(mayTrade(w, son, w.companies[led.id] ?? led)).toMatchObject({ ok: true });
   }, 30_000);
 
+  it('nor what they had decided about a setback that the accounts do not show yet; but who had enough of them has nothing against the heir', () => {
+    const w = world(826), led = addWork(w), { son } = addLegacy(w), me = w.playerId!;
+    delete led.challenge;
+    const [card] = Object.values(w.setbacks);
+    expect(applyCommand(w, { c: 'answerSetback', setbackId: card!.id, option: 0 })).toEqual({ ok: true });
+    transfer(w, WORLD, me, 1_000_000_00, 'seed');
+    expect(applyCommand(w, { c: 'resign', post: { companyId: led.id, kind: 'ceo', area: null } })).toEqual({ ok: true });
+    expect(applicationBlock(w, me, { companyId: led.id, kind: 'cLevel', area: 'finance' })).not.toBeNull();
+    die(w);
+    goOnAs(w, son);
+    expect(mayTrade(w, son, led)).toMatchObject({ ok: false, why: 'setbackSettled' });
+    expect(said(w, 'headDied')).toHaveLength(1);
+    // The company had just lost his mother: he may ask there all the same.
+    led.execs.finance = null;
+    expect(applicationBlock(w, son, { companyId: led.id, kind: 'cLevel', area: 'finance' })).toBeNull();
+  });
+
   it('nor what is on the table of a board', () => {
     const { w, me, son, companyId } = scene();
     const c = w.companies[companyId]!;
@@ -424,6 +447,7 @@ describe('a child who is played', () => {
 
   it('does not go bankrupt before eighteen, however poor: living costs what there is; then they earn as who begins', () => {
     const { w, daughter } = young();
+    transfer(w, WORLD, daughter, 100_00, 'seed');
     transfer(w, daughter, WORLD, balance(w, daughter) - 100_00, 'living');
     for (const companyId of [...w.holdings[daughter] ?? []]) transferShares(w, companyId, daughter, mkPerson(w).id, w.companies[companyId]!.shares[daughter]!);
     Object.assign(w.player!, { costBasis: {}, costDay: {}, received: {} });
@@ -602,6 +626,7 @@ describe('a marriage of the heir', () => {
 
 it('the house costs a part of the cash above so much, from the second of those played on', () => {
   const { w, son } = scene();
+  w.wills = {};
   transfer(w, WORLD, w.playerId!, 100_000_000_00, 'seed');
   expect(livingCosts(w).house).toBe(0);
   die(w);

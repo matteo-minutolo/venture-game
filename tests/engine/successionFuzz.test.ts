@@ -1,8 +1,6 @@
 /** A dynasty played by somebody who tries everything: heirs of any age, from three on, who come after who dies on any day, or retires; everything is done, or refused in words, and the world stays whole. */
-import { beforeEach, expect, it, vi } from 'vitest';
+import { expect, it } from 'vitest';
 import { setExtra } from '../../src/engine/columns';
-import * as estate from '../../src/engine/estate';
-import * as estateTax from '../../src/engine/estateTax';
 import { checkInvariants } from '../../src/engine/invariants';
 import { totalCash, transfer } from '../../src/engine/ledger';
 import { applyCommand } from '../../src/engine/player';
@@ -13,7 +11,6 @@ import { advanceDay } from '../../src/engine/tick';
 import { WORLD } from '../../src/engine/types';
 import type { Command, World } from '../../src/engine/types';
 import { it as words } from '../../src/i18n/it';
-import { divideAsDouble, settleAsDouble } from './estateDouble';
 import { moves as bonds } from './fuzz/bonds';
 import { moves as chair } from './fuzz/chair';
 import { moves as estates } from './fuzz/estate';
@@ -29,14 +26,6 @@ import { moves as study } from './fuzz/study';
 import { moves as trades } from './fuzz/trades';
 import { moves as votes } from './fuzz/votes';
 import { addLegacy, smallWorld, withPlayer } from './helpers';
-
-vi.mock('../../src/engine/estate', { spy: true });
-vi.mock('../../src/engine/estateTax', { spy: true });
-beforeEach(() => {
-  vi.mocked(estate.divide).mockImplementation(divideAsDouble);
-  vi.mocked(estate.settleEstate).mockImplementation(settleAsDouble);
-  vi.mocked(estateTax.estateRules).mockImplementation((w, { id }) => (id === w.playerId ? w.pack.params.estate : null));
-});
 
 const ALL = [votes, trades, proposals, chair, jobs, mandate, setbacks, founding, study, life, bonds, family, holding, estates];
 const DAYS = Number(process.env.SUCCESSION_DAYS ?? 700);

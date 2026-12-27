@@ -127,7 +127,7 @@ describe('the commands', () => {
     const { son } = addPassing(w);
     for (const cmd of [{ c: 'setLifestyle', level: 0 }, { c: 'writeWill', will: null }, { c: 'castVote', motionId: 1, vote: 'yes', via: 2_000_000_000 }] as Command[]) expect(applyCommand(w, cmd), cmd.c).toEqual({ ok: false, error: 'mustChoose' });
     applyCommand(w, { c: 'chooseHeir', personId: son });
-    expect(succession.carryOutPassage).toHaveBeenCalledExactlyOnceWith(w, w.playerId, { c: 'chooseHeir', personId: son });
+    expect(succession.carryOutPassage).toHaveBeenCalledExactlyOnceWith(w, w.dynasty!.founderId, { c: 'chooseHeir', personId: son });
   });
 
   it('what a minor may not ask is refused in one place, whatever they own', () => {
@@ -373,13 +373,13 @@ describe('what is told', () => {
   });
 });
 
-it('a family without any of it pays nothing, and none of the seven commands does anything yet', () => {
+it('a family without any of it pays nothing, and what may not be done yet changes nothing', () => {
   const w = world();
   addFamily(w);
   const before = JSON.stringify({ ...w, attention: null });
-  for (const cmd of [{ c: 'writeWill', will: null }, { c: 'give', to: 1, companyId: null, amount: 1, tax: 0 }, { c: 'offerPact', companyId: 1, memberIds: [] }, { c: 'leavePact', pactId: 1 }, { c: 'retire', heirId: 1, tax: 0 }, { c: 'chooseHeir', personId: 1 }] as Command[]) {
-    expect(applyCommand(w, cmd), cmd.c).toEqual({ ok: false, error: 'notAllowed' });
-  }
-  expect(applyCommand(w, { c: 'recogniseHeirs', names: [] })).toEqual({ ok: false, error: 'nobodyToFind' });
+  for (const [cmd, error] of [
+    [{ c: 'writeWill', will: null }, 'notAllowed'], [{ c: 'give', to: 1, companyId: null, amount: 1, tax: 0 }, 'notAllowed'], [{ c: 'offerPact', companyId: 1, memberIds: [] }, 'notAllowed'], [{ c: 'leavePact', pactId: 1 }, 'notAllowed'],
+    [{ c: 'retire', heirId: 1, tax: 0 }, 'notOldEnough'], [{ c: 'chooseHeir', personId: 1 }, 'notAllowed'], [{ c: 'recogniseHeirs', names: [] }, 'nobodyToFind'],
+  ] as [Command, string][]) expect(applyCommand(w, cmd), cmd.c).toEqual({ ok: false, error });
   expect(JSON.stringify({ ...w, attention: null })).toBe(before);
 });

@@ -49,7 +49,7 @@ export const estatePage = {
   will: {
     /** What would happen today: with what is written, or while it is being written. */
     today: 'Se succedesse oggi', sum: 'lasci {total}{debt}. La tassa è di {tax}{years}.', years: ', in {n} anni', noTax: 'lasci {total}{debt}, senza tasse.', debt: ', con {debt} ancora da pagare', sumHelp: 'Le aziende contano per quanto valgono agli occhi di tutti: è così che le guarda la tassa.',
-    taxRule: 'Ogni erede non paga niente fino a {exempt}, e {rate} su quello che riceve in più.',
+    taxRule: 'Ogni erede non paga niente fino a {exempt}. Su quello che riceve in più paga {rate}.',
     none: 'Non hai ancora scritto un testamento.',
     written: 'Il tuo testamento è del {date}.', changed: 'Hai cambiato qualcosa: vale solo quando lo firmi.',
     rule: 'Senza testamento chi hai sposato e i figli hanno parti uguali. Se non ci sono, tocca ai parenti più vicini.',

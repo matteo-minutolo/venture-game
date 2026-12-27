@@ -52,7 +52,7 @@ const lastWill = () => given.flatMap((one) => (one.c === 'writeWill' ? [one.will
 
 test('the page of the will and that of gifts say the rule of the tax in one sentence, with the numbers of the game', async () => {
   await open();
-  expect(screen.getByText('Ogni erede non paga niente fino a 1 milione di euro, e il 5% su quello che riceve in più.')).toBeTruthy();
+  expect(screen.getByText('Ogni erede non paga niente fino a 1 milione di euro. Su quello che riceve in più paga il 5%.')).toBeTruthy();
   view = { ...ESTATE_LARGE, taxRule: { exempt: 2_500_000_00, rate: 0.08 } };
   cleanup();
   await open('Donazioni');

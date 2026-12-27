@@ -116,7 +116,7 @@ export function playDynasty(line: Line, { seed, years = 120, scale = 1, endowmen
     const { parts, why } = { parts: before.parts, why: w.dynasty!.heads.at(-1)!.why as Passed['why'] };
     const me = w.playerId!, all = worthOfAll(w);
     seen.passed.push({
-      year, why, ages: [before.age, age(w, w.persons[me]!)], best: bestStars(w, me), shares: [before.share, ownOf(w, me) / all],
+      year, why, ages: [before.age, age(w, w.persons[me]!)], best: bestStars(w, me), shares: [before.own / all, ownOf(w, me) / all],
       left: parts.left, tax: parts.tax, cost: [before.cost, costOf(w, familyOf(w))],
     });
     count(`passages, ${why}`);
@@ -136,6 +136,7 @@ export function playDynasty(line: Line, { seed, years = 120, scale = 1, endowmen
         if (!done(w, { c: 'chooseHeir', personId })) throw new Error(`cannot go on as ${personId}`);
       }
       if (w.playerId !== head) follow(year);
+      for (let i = w.news.length - 1; i >= 0 && w.news[i]!.day === w.day; i--) if (w.news[i]!.kind === 'taxSale' || w.news[i]!.kind === 'playerForcedSale') count(`sold in a hurry, ${w.news[i]!.kind}`);
       if (w.player!.gameOver) break;
       if (day % 7 === 0) live(w, head, since++);
       if (ymd(w.day).d !== 1) continue;
@@ -164,10 +165,10 @@ export function playDynasty(line: Line, { seed, years = 120, scale = 1, endowmen
   return seen;
 }
 
-/** Of the day before a passage, for who measures. */
-function snapshot(w: World): { age: number; share: number; cost: Cents; parts: { left: Cents; tax: Cents } } {
+/** Of the day before a passage, for who measures; what all the others have is asked once it has come, for it takes long. */
+function snapshot(w: World): { age: number; own: Cents; cost: Cents; parts: { left: Cents; tax: Cents } } {
   const me = w.playerId!;
-  return { age: age(w, w.persons[me]!), share: ownOf(w, me) / worthOfAll(w), cost: costOf(w, familyOf(w)), parts: { left: 0, tax: 0 } };
+  return { age: age(w, w.persons[me]!), own: ownOf(w, me), cost: costOf(w, familyOf(w)), parts: { left: 0, tax: 0 } };
 }
 
 /** The same in each of those worlds: prints what came of it, and gives it all. */

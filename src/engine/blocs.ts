@@ -6,9 +6,10 @@ import { controllerOf } from './board';
 import { companiesOf } from './captable';
 import { isHoldingId } from './holdingIds';
 import { isHolding } from './holdings';
+import { rolesOf } from './roles';
 import { PUBLIC } from './types';
 import type { Company, Holding, Id, World } from './types';
-import { keptVoice } from './voices';
+import { holdingsIn, keptVoice } from './voices';
 
 /**
  * Who decides how the shares of that holder are voted: themself for whoever is no holding; for one, who has more than half of it, with all that answers to them, all the way up; or else
@@ -16,19 +17,22 @@ import { keptVoice } from './voices';
  */
 export function voiceOf(w: World, holderId: Id): Id | null {
   const c = w.companies[holderId];
-  return c === undefined || !isHolding(c) ? holderId : keptVoice(w, c, (asked) => climb(w, c, new Set(), asked));
+  return c === undefined || !isHolding(c) ? holderId : keptVoice(w, c, (asked) => climb(w, c, new Map(), asked));
 }
 
-function climb(w: World, c: Company & { holding: Holding }, on: Set<Id>, asked: (c: Company) => void): Id | null {
+/** `known`: who decides for those already climbed, each once however many ways there are up; nobody, for one that leads back to itself. */
+function climb(w: World, c: Company & { holding: Holding }, known: Map<Id, Id | null>, asked: (c: Company) => void): Id | null {
+  const before = known.get(c.id);
+  if (before !== undefined) return before;
   asked(c);
-  if (c.holding.blockedSince !== null || on.has(c.id)) return null;
-  on.add(c.id);
-  const by = gathered(w, c.shares, (id) => climb(w, w.companies[id] as Company & { holding: Holding }, on, asked));
+  known.set(c.id, null);
+  if (c.holding.blockedSince !== null) return null;
+  const by = gathered(holdingsIn(w, c.id), c.shares, (id) => climb(w, w.companies[id] as Company & { holding: Holding }, known, asked));
   const controller = controllerOf(by, c.sharesOutstanding);
-  on.delete(c.id);
   // Whoever has most of it may be a holding on which nobody decides: then nobody does on this one either.
-  if (controller !== null) return isHoldingId(controller) ? null : controller;
-  return w.persons[c.ceoId] !== undefined && mayDecide(c, by) ? c.ceoId : null;
+  const voice = controller !== null ? (isHoldingId(controller) ? null : controller) : w.persons[c.ceoId] !== undefined && mayDecide(c, by) ? c.ceoId : null;
+  known.set(c.id, voice);
+  return voice;
 }
 
 /**
@@ -44,49 +48,56 @@ function mayDecide(c: Company & { holding: Holding }, by: Record<Id, number>): b
 /** Whether nobody decides for the holding until its holders have voted for somebody: none has more than half, and who leads it has neither the largest part nor their vote. */
 export const isHeadless = (w: World, c: Company): boolean => {
   if (!isHolding(c) || c.holding.blockedSince !== null) return false;
-  const by = byVoice(w, c.shares);
+  const by = blocOf(w, c);
   return controllerOf(by, c.sharesOutstanding) === null && !mayDecide(c, by);
 };
 
-/** Those shares by who decides on them; the very same object where no holding has any. Those on which nobody decides stay with the holding that has them. */
-function gathered(w: World, shares: Record<Id, number>, voice: (holdingId: Id) => Id | null): Record<Id, number> {
-  const through = w.holdingIds.filter((id) => shares[id] !== undefined);
+/** Those shares by who decides on them, where `through` are the holdings that have some; the very same object where none has any. Those on which nobody decides stay with the holding that has them. */
+function gathered(through: readonly Id[], shares: Record<Id, number>, voice: (holdingId: Id) => Id | null): Record<Id, number> {
   if (through.length === 0) return shares;
-  const by = { ...shares };
+  const by: Record<Id, number> = {};
+  // The others first, as they are: to take out of a copy what is counted elsewhere would make it slow to read.
+  for (const key in shares) if (!isHoldingId(Number(key))) by[key as unknown as Id] = shares[key as unknown as Id]!;
   for (const id of through) {
-    const who = voice(id);
-    if (who === null) continue;
-    delete by[id];
+    const who = voice(id) ?? id;
     by[who] = (by[who] ?? 0) + shares[id]!;
   }
   return by;
 }
 
 /** Those shares of a company, today's or what they would be, by who decides on them (`voiceOf`). */
-export const byVoice = (w: World, shares: Record<Id, number>): Record<Id, number> => gathered(w, shares, (id) => voiceOf(w, id));
+export const byVoice = (w: World, shares: Record<Id, number>): Record<Id, number> => gathered(w.holdingIds.length === 0 ? [] : Object.keys(shares).map(Number).filter(isHoldingId), shares, (id) => voiceOf(w, id));
 
 /** The shares of the company by who decides on them; its very `shares` where no holding has any. */
-export const blocOf = (w: World, c: Company): Record<Id, number> => byVoice(w, c.shares);
+export const blocOf = (w: World, c: Company): Record<Id, number> => gathered(holdingsIn(w, c.id), c.shares, (id) => voiceOf(w, id));
 
 /** Through whom somebody decides on shares of the company, and on how many: themself first, then holdings by ascending id. */
 export function waysOf(w: World, c: Company, personId: Id): { holderId: Id; shares: number }[] {
   const own = isHoldingId(personId) ? 0 : c.shares[personId] ?? 0;
   return [
     ...(own > 0 ? [{ holderId: personId, shares: own }] : []),
-    ...w.holdingIds.flatMap((id) => (c.shares[id] !== undefined && voiceOf(w, id) === personId ? [{ holderId: id, shares: c.shares[id]! }] : [])),
+    ...holdingsIn(w, c.id).flatMap((id) => (voiceOf(w, id) === personId ? [{ holderId: id, shares: c.shares[id]! }] : [])),
   ];
 }
 
 /** On how many shares of the company somebody decides, by themself and through holdings; a holding on none, for it has no mind of its own. */
 export function decidedBy(w: World, c: Company, personId: Id): number {
-  if (w.holdingIds.length === 0) return c.shares[personId] ?? 0;
+  if (holdingsIn(w, c.id).length === 0) return isHoldingId(personId) ? 0 : c.shares[personId] ?? 0;
   return waysOf(w, c, personId).reduce((sum, { shares }) => sum + shares, 0);
+}
+
+/** The holdings that somebody decides for, ascending: looked for only among those of which they have shares, or that they lead, and what is under these. Asked every day of the player. */
+export function holdingsDecidedBy(w: World, personId: Id): Id[] {
+  if (w.holdingIds.length === 0) return [];
+  const near = new Set([...(w.holdings[personId] ?? []), ...rolesOf(w, personId).filter(({ kind }) => kind === 'ceo').map(({ companyId }) => companyId)].filter(isHoldingId));
+  for (const id of near) for (const under of w.holdings[id] ?? []) if (isHoldingId(under)) near.add(under);
+  return [...near].filter((id) => voiceOf(w, id) === personId).sort((a, b) => a - b);
 }
 
 /** The companies on whose shares somebody decides, those of their own and those of their holdings, ascending. */
 export function companiesDecidedBy(w: World, personId: Id): Id[] {
   const own = companiesOf(w, personId);
-  const through = w.holdingIds.filter((id) => voiceOf(w, id) === personId);
+  const through = holdingsDecidedBy(w, personId);
   if (through.length === 0) return own;
   return [...new Set([...own, ...through.flatMap((id) => companiesOf(w, id))])].sort((a, b) => a - b);
 }

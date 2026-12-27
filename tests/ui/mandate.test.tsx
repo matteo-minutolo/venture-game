@@ -7,7 +7,7 @@ import type { CandidateView, CompanyView } from '../../src/engine/viewTypes';
 import { mandate as text } from '../../src/i18n/mandate';
 import { CompanyPage } from '../../src/ui/screens/CompanyPage';
 import { useStore } from '../../src/ui/store';
-import { RULES, ability, answerAll, companyView, fakeClient, giveSize, governance, motion, position, round, settle } from './helpers';
+import { exec, RULES, ability, answerAll, companyView, fakeClient, giveSize, governance, motion, position, round, settle } from './helpers';
 import { CAREER } from './samples/career';
 import { COMPANY_FROM_INSIDE } from './samples/company';
 import { ITEM_FOR_CHAIR } from './samples/motion';
@@ -216,6 +216,15 @@ describe('the team', () => {
     await confirm();
     expect(commands).toEqual([{ c: 'dismissExec', companyId: 20, area: 'finance' }]);
   });
+
+  test.each([[undefined, 'Lia Sala se la prenderà con te.'], [true as const, 'Lia Sala non ha fatto male il suo lavoro: non te lo perdonerà.']])(
+    'before somebody is sent away it says how they will take it, and warns when it is without cause (%s)', async (noCause, said) => {
+      await page({ ...LED, governance: governance({ execs: { ...LED.governance!.execs, finance: exec(noCause && { noCause }) } }) }, [], { character: { choose: null } });
+      press('Manda via: Lia Sala');
+      expect(screen.getByRole('dialog').textContent).toContain(said);
+      expect(screen.getByRole('dialog').textContent).not.toContain(noCause ? 'se la prenderà' : 'perdonerà');
+    },
+  );
 
   test('hiring and raising capital can be left to the company, and taken back', async () => {
     const { commands } = await page({ ...LED, delegation: { hiring: true, funding: false } });

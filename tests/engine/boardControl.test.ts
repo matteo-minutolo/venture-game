@@ -5,6 +5,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { rawFittizioIt } from '../../src/datapacks/fittizio-it';
+import { blocOf } from '../../src/engine/blocs';
 import { controllerOf, grantInvestorRight, leaveSeat, majorityOf, planSeats, seatClaims, seatOf, seatsOf, syncBoard } from '../../src/engine/board';
 import { previewBoard } from '../../src/engine/boardPreview';
 import { issueShares, transferShares } from '../../src/engine/captable';
@@ -45,8 +46,8 @@ function owned(mine: number, funds: number, stage: Stage = 'growth'): { w: World
 }
 
 /** The one invariant of this rule. */
-function expectControl(c: Company): void {
-  const controller = controllerOf(c.shares, c.sharesOutstanding);
+function expectControl(w: World, c: Company): void {
+  const controller = controllerOf(blocOf(w, c), c.sharesOutstanding);
   if (controller === null || c.board === null) return;
   expect(2 * seatsOf(c, controller), `company ${c.id}, holder ${controller}`).toBeGreaterThan(c.board.size);
 }
@@ -222,7 +223,7 @@ it('holds for every company of a world, every day of two years', () => {
       const c = w.companies[id]!;
       // A board that is voting follows the shares once it has voted.
       if (isBoardVoting(w, c)) continue;
-      expectControl(c);
+      expectControl(w, c);
       if (c.board !== null && controllerOf(c.shares, c.sharesOutstanding) !== null) controlled += 1;
     }
   };

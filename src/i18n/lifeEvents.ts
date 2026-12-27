@@ -141,6 +141,7 @@ const HOW_MUCH = { esteem: [6, 15], close: [6, 13], fame: [5, 20], learn: [5, 20
 /** What has changed, in a sentence: `name` is that of whom it is about, or what the trait is called. */
 export function changeText(change: LifeChange, name: string): string {
   if (change.what === 'trait') return `Il tuo carattere è cambiato: ora sei anche ${name}.`;
+  if (change.what === 'full') return `${name} ti vuole già un gran bene.`;
   const { what, by } = change, [some, much] = HOW_MUCH[what], size = Math.abs(by);
   const how = size < some ? 'un po’ ' : size >= much ? 'molto ' : '';
   if (what === 'esteem') return `${name} pensa ${how}${by > 0 ? 'meglio' : 'peggio'} di te.`;

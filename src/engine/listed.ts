@@ -1,5 +1,5 @@
 /** The stock market: listing, daily prices and trades against the public. */
-import { voiceOf } from './blocs';
+import { holdingsDecidedBy, voiceOf } from './blocs';
 import { syncBoard } from './board';
 import { ymd } from './calendar';
 import { issueShares, multiplyShares, transferShares } from './captable';
@@ -140,7 +140,7 @@ export function tradableToday(w: World, holderId: Id, company: Company): number 
 function sameVoice(w: World, holderId: Id): Id[] {
   if (w.holdingIds.length === 0) return [holderId];
   const voice = voiceOf(w, holderId);
-  return voice === null ? [holderId] : [voice, ...w.holdingIds.filter((id) => id !== voice && voiceOf(w, id) === voice)];
+  return voice === null ? [holderId] : [voice, ...holdingsDecidedBy(w, voice)];
 }
 
 /** What it costs to buy or sell for this amount on the market, borne by the one who trades with the public. */

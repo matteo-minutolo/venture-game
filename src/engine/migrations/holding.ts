@@ -18,7 +18,11 @@ export const HOLDINGS_FOR_OLD_GAMES = {
   boardPart: 0.2,
   listing: { years: 3, companies: 2, least: 10000000000, float: 0.25, inLine: 2, yearsApart: 2 },
   buyout: { answerDays: 30, everyDays: 90 },
+  groups: { most: 100, chance: 0.08, second: 0.33, years: 5, partOfCash: 0.1, found: 0.0016, end: 0.07, branch: 0.04, gift: 0.04, list: 0.06, split: 0.09, fold: 0.07, pact: 0.0006, quarrel: 0.15, elsewhere: 0.04 },
 };
+
+/** And of `holdingNotes.json`: what whoever is in a holding with somebody keeps in mind of them. */
+export const NOTES_OF_HOLDINGS = { weights: { ownDeal: -20 }, years: { ownDeal: 5 } };
 
 /** What `holdingEvents.json` held then: the life cards about a group, which go after all the others. */
 export const HOLDING_CARDS_FOR_OLD_GAMES: readonly unknown[] = [
@@ -45,12 +49,16 @@ const FIRST_HOLDING_ID = 2_000_000_000;
 
 /* eslint-disable @typescript-eslint/no-explicit-any -- old shapes have no type */
 export function toHoldings(raw: any): any {
+  const { bonds } = raw.pack.params;
   return {
     ...raw,
     pack: {
       ...raw.pack,
       lifeEvents: [...raw.pack.lifeEvents, ...structuredClone(HOLDING_CARDS_FOR_OLD_GAMES)],
-      params: { ...raw.pack.params, holding: structuredClone(HOLDINGS_FOR_OLD_GAMES) },
+      params: {
+        ...raw.pack.params, holding: structuredClone(HOLDINGS_FOR_OLD_GAMES),
+        bonds: { ...bonds, weights: { ...bonds.weights, ...NOTES_OF_HOLDINGS.weights }, years: { ...bonds.years, ...NOTES_OF_HOLDINGS.years } },
+      },
     },
     holdingIds: [],
     nextHoldingId: FIRST_HOLDING_ID,

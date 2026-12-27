@@ -4,6 +4,7 @@ import { gunzipSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 import { rawFittizioIt } from '../../src/datapacks/fittizio-it';
 import rawHoldingCards from '../../src/datapacks/fittizio-it/holdingEvents.json';
+import rawHoldingNotes from '../../src/datapacks/fittizio-it/holdingNotes.json';
 import { syncBoard } from '../../src/engine/board';
 import { applyCommand } from '../../src/engine/commands';
 import { unpackColumns } from '../../src/engine/columns';
@@ -11,22 +12,19 @@ import { loadDataPack } from '../../src/engine/datapack';
 import { HOLDING_FROM } from '../../src/engine/holdingIds';
 import { levelsUnder } from '../../src/engine/holdings';
 import { checkInvariants } from '../../src/engine/invariants';
-import { HOLDING_CARDS_FOR_OLD_GAMES, HOLDINGS_FOR_OLD_GAMES } from '../../src/engine/migrations/holding';
+import { HOLDING_CARDS_FOR_OLD_GAMES, HOLDINGS_FOR_OLD_GAMES, NOTES_OF_HOLDINGS } from '../../src/engine/migrations/holding';
 import { deserialize, problemsInSave, SAVE_VERSION, SaveError, serialize } from '../../src/engine/save';
 import { advanceDays } from '../../src/engine/tick';
 import type { World } from '../../src/engine/types';
-import { addGroups, mkHolding, NO_HOLDINGS, smallWorld, withPlayer } from './helpers';
+import { addGroups, mkHolding, NO_HOLDINGS, smallWorld, withPlayer, withHoldings } from './helpers';
 import { familyMovesOf, fingerprintOf13, playOn } from './playOn';
 
 const folder = new URL('../fixtures/', import.meta.url);
 const names = readdirSync(folder).filter((name) => /^v\d+-/.test(name)).sort();
 const textOf = (name: string) => gunzipSync(readFileSync(new URL(name, folder))).toString('utf8');
 
-/**
- * Made with `scripts/make-old-save.ts … family` by the engine of version 13 (3af2446), before it was published: to be made again, with its two fingerprints here and in
- * idleSaves.test.ts, from the code that is.
- */
-const V13 = 'v13-3af2446.vgsave';
+/** Made with `scripts/make-old-save.ts … family` by the engine of version 13, as it is published (e7c7939). */
+const V13 = 'v13-e7c7939.vgsave';
 
 /* eslint-disable @typescript-eslint/no-explicit-any -- old saves have no type */
 describe.each(names)('%s', (name) => {
@@ -57,11 +55,11 @@ describe(V13, () => {
     expect(version).toBe(13);
     expect(Object.keys(w)).toEqual([...Object.keys(before), 'holdingIds', 'nextHoldingId']);
     expect({ ...w, pack: null, version: null }).toEqual({ ...others, pack: null, version: null, ...NO_HOLDINGS });
-    expect(w.pack).toEqual({ ...pack, params: { ...params, holding: HOLDINGS_FOR_OLD_GAMES }, lifeEvents: [...pack.lifeEvents, ...HOLDING_CARDS_FOR_OLD_GAMES] });
+    expect(w.pack).toEqual({ ...pack, params: withHoldings(params), lifeEvents: [...pack.lifeEvents, ...HOLDING_CARDS_FOR_OLD_GAMES] });
   });
 
-  /** What the engine of version 13 (3af2446) makes of its own save, with a player who works, founds, studies and has a family: with no reload and with one every 97 days. */
-  const EXPECTED = '6c72aa6ce2b4c29ab58bb5c652a65098a634caa2d108d96476db8359d30f28ce';
+  /** What the engine of version 13 (e7c7939) makes of its own save, with a player who works, founds, studies and has a family: with no reload and with one every 97 days. */
+  const EXPECTED = 'f4ca887383608d15246c5c94a1622c1566a9ae2197fc3044cb966eb48e1be84f';
 
   it.each([null, 97])('goes on for 800 days as with its own engine, opened again every so many days: %s', (reloadEvery) => {
     const { w, answers } = playOn({ deserialize, serialize, advanceDays, applyCommand }, textOf(V13), 800, reloadEvery, undefined, familyMovesOf);
@@ -77,6 +75,7 @@ it('gives old games the numbers of the pack as they were, but for whom they are'
   expect(holding.reach).toBe('world');
   expect(HOLDINGS_FOR_OLD_GAMES).toEqual({ ...holding, reach: 'player' });
   expect(HOLDING_CARDS_FOR_OLD_GAMES).toEqual(rawHoldingCards);
+  expect(NOTES_OF_HOLDINGS).toEqual(rawHoldingNotes);
 });
 
 describe('what a save may hold of holdings', () => {

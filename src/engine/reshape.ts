@@ -19,7 +19,7 @@ import { isByIdea } from './ideaWorth';
 import { balance, transfer } from './ledger';
 import { bornHolding, endCompany } from './lifecycle';
 import { isLogoShape } from './logoShape';
-import { addNews } from './news';
+import { addNews, concernsPlayer } from './news';
 import { wouldBringIn } from './partners';
 import { cancelPendingOf } from './pending';
 import { saleBlock } from './playerBooks';
@@ -39,8 +39,8 @@ const isPositiveInteger = (n: number) => Number.isSafeInteger(n) && n > 0;
 
 /** The shares a holding is founded with. */
 const FIRST_SHARES = 1_000_000;
-/** For how long shares that have gone between a holding and who decides for it do not go back: with the estimate of one quarter and that of another it would pay (R211). */
-const DEALT_DAYS = 365;
+/** For how long shares that have gone between a holding and who decides for it do not go back: with the estimate of one year and that of another it would pay (R211, R223). */
+const DEALT_DAYS = 730;
 
 /** What so many shares of it are worth, by the same measure. */
 const worthOf = (w: World, c: Company, shares: number): Cents => (c.sharesOutstanding === 0 ? 0 : mulDiv(publicWorth(w, c), shares, c.sharesOutstanding).quotient);
@@ -67,8 +67,19 @@ export function leastCapital(w: World, companies: number): Cents {
 }
 
 /** Whether all of the holding is theirs, by themself or through others that are: nobody else has a part of it, and there is nobody to ask. */
-export const isAllTheirs = (w: World, personId: Id, holdingId: Id): boolean =>
-  Object.keys(companyOf(w, holdingId).shares).map(Number).every((id) => id === personId || (w.companies[id]?.holding !== undefined && isAllTheirs(w, personId, id)));
+export function isAllTheirs(w: World, personId: Id, holdingId: Id): boolean {
+  // Each once, however many ways there are up.
+  const seen = new Set([holdingId]);
+  for (const one of seen) {
+    for (const key in companyOf(w, one).shares) {
+      const id = Number(key);
+      if (id === personId) continue;
+      if (w.companies[id]?.holding === undefined) return false;
+      seen.add(id);
+    }
+  }
+  return true;
+}
 
 /** Why the player may not act for that holding; null if they may. */
 export function chargeBlock(w: World, playerId: Id, holdingId: Id): ErrorCode | null {
@@ -121,18 +132,24 @@ const isShort = (w: World, holdingId: Id) => balance(w, holdingId) < 0;
 export const spareOf = (w: World, c: Company): Cents => Math.max(0, balance(w, c.id) - reserveOf(w, c));
 
 /** Whether shares of the company went the other way lately between that holding and who decides for it. */
-export function dealtLately(w: World, holdingId: Id, companyId: Id, way: 'in' | 'out'): boolean {
+export const dealtLately = (w: World, holdingId: Id, companyId: Id, way: 'in' | 'out'): boolean => backFrom(w, holdingId, companyId, way) !== null;
+
+/** The first day on which they may go that way, if they went the other lately; null if they may today. */
+export function backFrom(w: World, holdingId: Id, companyId: Id, way: 'in' | 'out'): Day | null {
   const day = w.companies[holdingId]?.holding?.dealt?.[companyId]?.[way === 'in' ? 'out' : 'in'];
-  return day !== undefined && w.day - day < DEALT_DAYS;
+  return day !== undefined && w.day - day < DEALT_DAYS ? day + DEALT_DAYS : null;
 }
 
-/** Notes that shares of the company have gone into the holding from who decides for it, or out of it to them; what is of more than a year ago, or of a company that is no more, is forgotten. */
-export function noteDealt(w: World, holdingId: Id, companyId: Id, way: 'in' | 'out'): void {
+/** Notes that shares of the company have gone into the holding from who decides for it, or out of it to them; what is of more than two years ago, or of a company that is no more, is forgotten.
+ * `dealerId` is who was on the other side, and `value` what those shares were counted for: where others are in it, and it was who decides for it, they keep it in mind (`lostByLast`). */
+export function noteDealt(w: World, holdingId: Id, companyId: Id, way: 'in' | 'out', dealerId: Id, shares: number, value: Cents): void {
   const holding = w.companies[holdingId]?.holding;
   if (holding === undefined) return;
   const kept = Object.entries(holding.dealt ?? {}).filter(([id, { in: into, out }]) => w.companies[Number(id)] !== undefined && w.day - Math.max(into ?? 0, out ?? 0) < DEALT_DAYS);
   const all: NonNullable<Holding['dealt']> = Object.fromEntries(kept);
   holding.dealt = { ...all, [companyId]: { ...all[companyId], [way]: w.day } };
+  const withId = voiceOf(w, holdingId);
+  if (withId !== null && voiceOf(w, dealerId) === withId && isWithOthers(w, holdingId, dealerId)) holding.lastDeal = { companyId, way, shares, value, day: w.day, withId };
 }
 
 /** What a change comes to today: what is to be written in the motion, if there is one, or why it cannot be done. */
@@ -169,10 +186,11 @@ const contribute: Way = {
     ? barOn(w, [fromId, otherId], [companyId, ...listedOf(w, [otherId])]) : null),
   asks: (w, { otherId, fromId = 0 }) => (w.companies[fromId] === undefined ? [otherId] : [fromId, otherId]),
   does(w, { companyId, otherId, fromId = 0, shares }, newShares) {
-    carryIn(w, fromId, otherId, companyId, shares, worthOf(w, companyOf(w, companyId), shares), newShares);
+    const worth = worthOf(w, companyOf(w, companyId), shares);
+    carryIn(w, fromId, otherId, companyId, shares, worth, newShares);
     transferShares(w, companyId, fromId, otherId, shares);
     issueShares(w, otherId, fromId, newShares);
-    noteDealt(w, otherId, companyId, 'in');
+    noteDealt(w, otherId, companyId, 'in', fromId, shares, worth);
     forgetGone(w, fromId, companyId);
   },
 };
@@ -333,7 +351,7 @@ const branch: Way = {
     carryOut(w, fromId, otherId, companyId, newShares, shares - sold, left);
     transferShares(w, companyId, fromId, otherId, newShares);
     returnShares(w, fromId, otherId, shares - sold);
-    noteDealt(w, fromId, companyId, 'out');
+    noteDealt(w, fromId, companyId, 'out', otherId, newShares, worthOf(w, sub, newShares));
     forgetGone(w, otherId, fromId);
   },
 };
@@ -386,18 +404,20 @@ function advance(w: World, personId: Id, d: Reshape, newShares: number, cash = 0
     openMotion(w, next.id, 'reshape', personId, { ...d, newShares, ...(cash > 0 && { cash }) });
     return null;
   }
-  doIt(w, { ...d, cash }, newShares);
+  doIt(w, personId, { ...d, cash }, newShares);
   return null;
 }
 
 /** Carries it out, with the boards that follow and what is told of it. */
-function doIt(w: World, d: Reshape, newShares: number): void {
+function doIt(w: World, askerId: Id, d: Reshape, newShares: number): void {
   const what = RESHAPES[d.what]!;
   const touched = touchedBy(w, d);
   const { name } = companyOf(w, subjectOf(d));
+  // Asked before: a holding that ends has no more holders.
+  const isPlayers = askerId === w.playerId || touched.some((id) => concernsPlayer(w, id, null));
   WAYS[what].does(w, d, newShares);
   for (const id of touched) if (w.companies[id] !== undefined) syncBoard(w, companyOf(w, id));
-  tell(w, d, what, name);
+  tell(w, d, what, name, isPlayers);
 }
 
 /** Whether they have said no to that very change too lately to be asked again. */
@@ -410,14 +430,14 @@ const hasRefused = (w: World, holdingId: Id, d: Reshape): boolean => rejectedLat
 const touchedBy = (w: World, d: Reshape): Id[] =>
   [...new Set([d.fromId ?? 0, d.otherId, d.companyId])].filter((id) => w.companies[id] !== undefined).sort((a, b) => levelsUnder(w, b) - levelsUnder(w, a) || a - b);
 
-function tell(w: World, d: Reshape, what: ReshapeWhat, name: string): void {
+function tell(w: World, d: Reshape, what: ReshapeWhat, name: string, isPlayers: boolean): void {
   const intoId = what === 'merge' ? d.otherId : null;
   if (what === 'merge' || what === 'dissolve') {
-    addNews(w, { kind: 'holdingEnded', companyId: subjectOf(d), personId: null, data: { name, how: what, ...(intoId !== null && { intoId }) } }, true);
+    addNews(w, { kind: 'holdingEnded', companyId: subjectOf(d), personId: null, data: { name, how: what, ...(intoId !== null && { intoId }) } }, isPlayers);
     return;
   }
   const { companyId, shares, fromId = 0, otherId } = d;
-  addNews(w, { kind: 'groupChanged', companyId, personId: null, data: { name: companyOf(w, companyId).name, what, fromId, toId: what === 'handUp' ? 0 : otherId, shares } }, true);
+  addNews(w, { kind: 'groupChanged', companyId, personId: null, data: { name: companyOf(w, companyId).name, what, fromId, toId: what === 'handUp' ? 0 : otherId, shares } }, isPlayers);
 }
 
 /** Why the player may not ask for that change at all, whatever its terms; null if they may. */
@@ -501,10 +521,10 @@ export function changeTerms(w: World, playerId: Id, cmd: ReshapeCommand): { bloc
 /** The holdings whose others would be asked for that change, in order. */
 export const holdingsAsked = (w: World, playerId: Id, d: Reshape): Id[] => stillToAsk(w, playerId, d).map(({ id }) => id);
 
-/** Does the change as if whoever must agree had: only on a copy of the world that is to be thrown away. */
+/** Does the change as if whoever must agree had: on a copy of the world that is to be thrown away, or for who has agreed on it among themselves (groups.ts). */
 export function changeAtOnce(copy: World, playerId: Id, d: Reshape | Founding, newShares: number, cash: Cents): void {
   if ('c' in d) found(copy, playerId, d);
-  else doIt(copy, { ...d, cash }, newShares);
+  else doIt(copy, playerId, { ...d, cash }, newShares);
 }
 
 /** Founds a holding, or changes a group; where a holding has others in it, puts it to their vote. */
@@ -634,7 +654,7 @@ function found(w: World, playerId: Id, cmd: Founding): CommandResult {
   }
   syncBoard(w, c);
   for (const [companyId] of cmd.shares) syncBoard(w, companyOf(w, companyId));
-  addNews(w, { kind: 'holdingFounded', companyId: c.id, personId: null, data: { name: c.name } }, true);
+  addNews(w, { kind: 'holdingFounded', companyId: c.id, personId: null, data: { name: c.name } }, playerId === w.playerId);
   return { ok: true, companyId: c.id };
 }
 

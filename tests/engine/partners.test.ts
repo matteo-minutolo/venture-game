@@ -1,7 +1,7 @@
 /** Whoever is in a holding with others: relatives, investors, the market; and what becomes of it when they disagree. */
 import { describe, expect, it } from 'vitest';
 import { voiceOf } from '../../src/engine/blocs';
-import { syncBoards } from '../../src/engine/board';
+import { syncBoard, syncBoards } from '../../src/engine/board';
 import { note } from '../../src/engine/bonds';
 import { addMonths, nextQuarterStart } from '../../src/engine/calendar';
 import { companiesOf, issueShares, transferShares } from '../../src/engine/captable';
@@ -13,7 +13,7 @@ import { aiEstimateValue } from '../../src/engine/investors';
 import { kinOf } from '../../src/engine/kin';
 import { balance, totalCash, transfer } from '../../src/engine/ledger';
 import { executeIpo } from '../../src/engine/listed';
-import { answerFor, isAgainstLeader, mayList, sellsFrom, stepHoldingPricesDay, stepPartnersDay } from '../../src/engine/partners';
+import { answerFor, isAgainstLeader, mayList, sellsFrom, stepHoldingPricesDay, stepPartnersDay, stepHoldingsQuarter } from '../../src/engine/partners';
 import { applyCommand } from '../../src/engine/player';
 import { publicWorth } from '../../src/engine/fairPrice';
 import { settleReshape, termsOf } from '../../src/engine/reshape';
@@ -418,6 +418,21 @@ describe('one names a price, the other chooses', () => {
     expect(applyCommand(w, names(free, 100))).toEqual(refused('notAllowed'));
     const mine = mkHolding(w, { ceoId: me, holders: [[me, 60]] }).id;
     expect(applyCommand(w, names(mine, 100))).toEqual(refused('nobodyElse'));
+  });
+
+  it('whoever is run by the game names one a year at most, though the player may every few months', () => {
+    const w = withPlayer('large'), me = w.playerId!, other = mkPerson(w).id;
+    const c = mkCompany(w, { stage: 'mature', listed: true, price: 100_00, ceoId: mkPerson(w).id, foundedDay: w.day - 5_000 });
+    issueShares(w, c.id, me, 1_000_000);
+    const h = mkHolding(w, { ceoId: me, holders: [[me, 500_000], [other, 500_000]], owns: [[c.id, 1]] });
+    transfer(w, WORLD, other, 1_000_000_000_00, 'seed');
+    h.holding.blockedSince = w.day - 100;
+    syncBoard(w, h);
+    for (const [ago, isNamed] of [[91, false], [364, false], [365, true]] as const) {
+      Object.assign(h.holding, { buyout: null, lastBuyout: w.day - ago });
+      stepHoldingsQuarter(w);
+      expect(h.holding.buyout !== null, `${ago}`).toBe(isNamed);
+    }
   });
 
   it('the player answers what is named to them, and nobody else', () => {

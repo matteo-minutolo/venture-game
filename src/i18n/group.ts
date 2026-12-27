@@ -21,7 +21,7 @@ export const holdingBlocks: Record<HoldingBlock, string> = {
   namedLately: 'Qui un prezzo è già stato fatto da poco: dopo tre mesi se ne può fare un altro.',
   nobodyElse: 'In questa holding non c’è nessun altro.',
   unfairPrice: 'Fra te e la tua holding il prezzo deve essere quello di mezzo della stima pubblica, al più il 3% sopra o sotto.',
-  dealtLately: 'Queste quote sono passate fra te e la tua holding da meno di un anno: per ora non possono tornare indietro.',
+  dealtLately: 'Queste quote sono passate fra te e la tua holding da meno di due anni: per ora non possono tornare indietro.',
   hasPrivate: 'Questa holding è in borsa: le quote di un’azienda non quotata non possono finire ai suoi azionisti.',
   wontJoin: 'Ti ha detto di no. Conta quello che pensa di te, e fino alla fine del trimestre non cambia risposta.',
   nothingInside: 'Questa holding non possiede ancora niente.',

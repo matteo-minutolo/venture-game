@@ -3,6 +3,7 @@
  * private-equity fund. Where the acquirer is a company with a board, the board
  * decides first to make the offer; the shareholders of the target then vote on it.
  */
+import { voiceOf } from './blocs';
 import { knowsOfBidFor, noteInsider, syncBoard } from './board';
 import { onProceeds, onPurchase } from './books';
 import { companiesOf, holdersOf, transferShares } from './captable';
@@ -20,6 +21,7 @@ import { lastPurchase, tellPurchase } from './purchases';
 import { noteGain } from './remembered';
 import { GROUP_DRAW } from './kinIds';
 import { chance, hash01, rand } from './rng';
+import { mostToPayOut } from './holdingMoney';
 import { holdingsById, isHolding, mayOwn, throughValue } from './holdings';
 import { isRaising, voidRoundsOf } from './rounds';
 import { recordStory } from './story';
@@ -72,16 +74,41 @@ interface Buyer {
   value: number | null;
 }
 
-/** Finds those of a sector, by ascending id. */
-type Buyers = (sectorId: string) => Buyer[];
+/** Finds those of a sector, by ascending id; and the holdings of the world with a company that works in it. */
+interface Buyers {
+  (sectorId: string): Buyer[];
+  groups: (sectorId: string) => Buyer[];
+}
+
+/** The holdings that buy by themselves, as the companies of the world do: those of the groups that it has made, and never one that is the player's to decide on. */
+function groupsWithCash(w: World): Company[] {
+  if (w.holdingIds.length === 0 || w.pack.params.holding.reach !== 'world') return [];
+  return holdingsById(w).filter((c) => {
+    const voice = voiceOf(w, c.id);
+    return voice !== null && voice !== w.playerId && c.holding.blockedSince === null && mostToPayOut(w, c) > 0;
+  });
+}
 
 /**
  * Looks for them when first asked about a sector. Good as long as no company
  * changes, ends, or gains or loses cash.
  */
 function buyersBySector(w: World): Buyers {
-  const found = new Map<string, Buyer[]>();
-  return (sectorId) => {
+  const found = new Map<string, Buyer[]>(), ofGroups = new Map<string, Buyer[]>();
+  let withCash: Company[] | undefined;
+  const groups = (sectorId: string) => {
+    withCash ??= groupsWithCash(w);
+    let buyers = ofGroups.get(sectorId);
+    if (buyers === undefined) {
+      const sector = w.pack.sectors.findIndex(({ id }) => id === sectorId), { elsewhere } = w.pack.params.holding.groups;
+      // Now and then one looks where it has nothing.
+      buyers = withCash.filter(({ id }) => companiesOf(w, id).some((one) => w.companies[one]!.sectorId === sectorId) || hash01(w.seed, GROUP_DRAW, FOR_ELSEWHERE, w.day, id, sector) < elsewhere)
+        .map((company) => ({ company, value: null }));
+      ofGroups.set(sectorId, buyers);
+    }
+    return buyers;
+  };
+  const companies = (sectorId: string) => {
     let buyers = found.get(sectorId);
     if (buyers === undefined) {
       buyers = companiesById(w)
@@ -91,6 +118,7 @@ function buyersBySector(w: World): Buyers {
     }
     return buyers;
   };
+  return Object.assign(companies, { groups });
 }
 
 /** Who could buy the target at this price, by ascending id. */
@@ -120,7 +148,14 @@ function eligibleAcquirers(w: World, buyers: Buyers, target: Company, pricePerSh
       affordable(f.id)
     );
   });
-  return [...companies, ...funds].map(({ id }) => id).sort((a, b) => a - b);
+  // As a fund that buys whole, but mostly in the sectors where it is already, one that sells already, and with what it can spare; what it buys lives on under it.
+  const groups = target.stage === 'seed' ? [] : buyers.groups(target.sectorId).filter((buyer) => {
+    const { company } = buyer, cost = sharesToBuy(target, company.id) * pricePerShare;
+    if (!canBeAcquiredBy(w, target, company.id) || !affordable(company.id) || cost > mostToPayOut(w, company)) return false;
+    buyer.value ??= throughValue(w, company.id, (one) => valueOf(w, one));
+    return buyer.value >= leastValue;
+  }).map(({ company }) => company);
+  return [...companies, ...funds, ...groups].map(({ id }) => id).sort((a, b) => a - b);
 }
 
 /** One of the candidate acquirers at random, the more likely the more cash it has; all have some. */
@@ -162,8 +197,8 @@ export function stepAcquisitionsMonth(w: World): void {
   offerForHoldings(w);
 }
 
-/** Among the draws of groups, that of who would buy a holding whole. */
-const FOR_WHOLE = 3;
+/** Among the draws of groups, that of who would buy a holding whole; and of a holding that looks at a sector where it has nothing. */
+const FOR_WHOLE = 3, FOR_ELSEWHERE = 9;
 
 /**
  * This month's offers for whole holdings: from funds that buy grown companies, who take them as they are, with all there is under them. They give what they think it goes for and

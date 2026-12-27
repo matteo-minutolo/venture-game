@@ -197,7 +197,7 @@ export const groupPage = {
     parts: { base: 'È una holding', levels: 'Ha altre holding sotto', minority: 'Chi comanda ci ha messo meno di metà dei soldi', noDividend: 'Non paga un dividendo da anni' },
 
     money: 'I suoi soldi',
-    paidIn: 'Messi dai soci', paidInHelp: 'Tornano ai soci senza tasse, ma solo dopo aver distribuito gli utili.',
+    paidIn: 'Messi dai soci', paidInHelp: 'Tornano ai soci senza tasse. Con i dividendi, solo dopo gli utili; se la holding si chiude, prima degli utili.',
     taxPaid: 'Tasse pagate finora', lastPaidOut: 'Ultimo dividendo', never: 'mai',
     addMoney: 'Metti altri soldi tuoi',
     addMoneyText: '{amount} passano dalle tue tasche alla cassa di {name}. In cambio ricevi {shares} nuove.',
@@ -307,7 +307,7 @@ export const groupPage = {
     asks: { twoThirds: 'Devono dire di sì i soci di {name}: servono due terzi dei voti.', both: 'Devono dire di sì i soci di {name}: servono due terzi dei voti, e il sì degli altri soci oltre al tuo.' },
     asksThen: 'Se dicono di sì, si fa quel giorno alle condizioni che vedi, o quasi.',
     answersHim: 'Decide chi inviti: se dice di no, non succede niente.',
-    cannot: 'Così non si può.',
+    cannot: 'Così non si può.', back: 'Potranno farlo dal {date}.',
     /** The same, where in one of the changes they mean something else. */
     refusalsOf: {
       contribute: { insufficientCash: '{owner} deve più soldi di quanti ne valga: prima deve pagare i suoi debiti.' },
@@ -357,6 +357,7 @@ export const groupPage = {
     leftAfter: 'In cassa a {name} dopo',
     toAsk: 'Devono essere d’accordo anche gli altri soci di {name}: glielo chiedi, e si fa se dicono di sì.',
     asked: 'Lo hai chiesto agli altri soci di {name}: si fa se dicono di sì.',
+    back: 'Queste quote sono passate da {name} a te da meno di due anni: puoi rivendergliele dal {date}.',
     by: 'con {name}',
     backTo: 'Tornano a {name}',
     bid: 'Le quote sono di {name}, e i soldi vanno nella sua cassa.',

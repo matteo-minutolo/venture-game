@@ -8,7 +8,7 @@ Del secondo strato, «Fondatore e ruoli», è costruita la prima consegna, «Le 
 
 Del terzo strato, «Personaggi», sono costruite tutte e tre le consegne. «Volti»: ogni persona ha un volto disegnato dal gioco e una scheda con famiglia, quote e vita. «Il tuo personaggio»: chi gioca crea il suo in cinque passi, ogni persona ha un carattere che si scopre frequentandola, e da adulti si possono seguire dei corsi. «Rapporti»: le persone si fanno un'idea di chi gioca e se la ricordano, nascono amici, rivali e maestri, e ogni tanto succede qualcosa che chiede una scelta.
 
-Del quarto strato è costruita «Holding»: chi gioca mette le sue aziende sotto una società sua, e una holding sotto l'altra fino a cinque piani; una mappa dice chi possiede che cosa, chi comanda e quanto è davvero di chi gioca.
+Del quarto strato, «Dinastia», sono costruite due consegne. «Famiglia»: chi gioca conosce qualcuno, si sposa, ha figli o li adotta, sceglie la scuola e gli studi, può dare un lavoro ai parenti e curare chi sta male; una pagina mostra la casa e l'albero di famiglia. «Holding»: chi gioca mette le sue aziende sotto una società sua, e una holding sotto l'altra fino a cinque piani; una mappa dice chi possiede che cosa, chi comanda e quanto è davvero di chi gioca.
 
 Le partite delle versioni pubblicate si aprono e proseguono con i conti con cui sono nate.
 
@@ -38,6 +38,7 @@ Ogni invio su `main` viene controllato e pubblicato da GitHub Actions.
 - [Calibrazione dell'economia](docs/calibrazione-strato-1.md)
 - [Piano dello strato 2, prima consegna](docs/superpowers/plans/2026-12-22-strato-2a-squadra-e-consiglio.md), [calibrazione](docs/calibrazione-strato-2a.md), [decisioni e difetti minori](docs/decisioni-strato-2a.md)
 - [Decisioni di «Holding»](docs/decisioni-strato-4b.md)
+- [Decisioni di «Famiglia»](docs/decisioni-strato-4a.md), [calibrazione](docs/calibrazione-strato-4a.md)
 - [Decisioni di «Rapporti»](docs/decisioni-strato-3c.md)
 - [Decisioni di «Il tuo personaggio»](docs/decisioni-strato-3b.md), [calibrazione](docs/calibrazione-strato-3b.md)
 - [Decisioni di «Volti»](docs/decisioni-strato-3a.md)

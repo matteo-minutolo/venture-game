@@ -74,10 +74,10 @@ const NEWS_KEYS: Record<NewsKind, { open: string[]; money: string[] }> = {
   // Of the family of the player: what each has is in `FamilyTold` (household.ts).
   courtshipEnded: { open: ['why'], money: [] },
   proposalReceived: { open: [], money: [] },
-  married: { open: ['by', 'otherId', 'other'], money: [] },
+  married: { open: ['by', 'relation', 'otherId', 'other'], money: [] },
   parted: { open: ['by', 'paid', 'shares', 'otherId', 'other'], money: [] },
   marriageCold: { open: [], money: [] },
-  childCame: { open: ['how', 'otherId', 'other'], money: [] },
+  childCame: { open: ['how', 'relation', 'otherId', 'other'], money: [] },
   cameOfAge: { open: [], money: [] },
   healthChanged: { open: ['condition', 'how', 'mine'], money: [] },
   relativeDied: { open: ['relation', 'age'], money: [] },
@@ -89,6 +89,7 @@ const NEWS_KEYS: Record<NewsKind, { open: string[]; money: string[] }> = {
   holdingBlocked: { open: ['name', 'on'], money: [] },
   buyoutNamed: { open: [], money: ['how', 'pricePerShare', 'otherId', 'mine', 'shares'] },
   holdingDividend: { open: [], money: ['gross', 'tax', 'net', 'fromId'] },
+  traitFormed: { open: ['trait', 'why', 'def', 'otherId', 'other'], money: [] },
   playerYear: { open: ['year', 'net', 'tax', 'bought', 'sold', 'forced'], money: [] },
 };
 
@@ -212,6 +213,7 @@ function changesOf({ data: { changed } }: News): LifeChange[] {
   if (typeof changed !== 'string') return [];
   return changed.split(',').flatMap((one): LifeChange[] => {
     const [what, first, second] = one.split(':');
+    if (what === 'full') return [{ what }];
     if (what === 'esteem' || what === 'fame' || what === 'close') return [{ what, by: Number(first) }];
     if (what === 'learn') return [{ what, ability: first as Ability, by: Number(second) }];
     return what === 'trait' ? [{ what, trait: first! }] : [];

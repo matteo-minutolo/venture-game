@@ -1,6 +1,7 @@
 /** The words of relations: ties, reasons of an opinion, what the player may ask of somebody. */
-import type { GestureKind, NoteKind, Tie } from '../engine/types';
-import type { NewsView, OpinionView, PeopleGroup, PeopleSort } from '../engine/viewTypes';
+import type { Ability, GestureKind, NoteKind, SchoolId, Tie, Relation } from '../engine/types';
+import type { DayMomentView, LifePerson, NewsView, OpinionView, PeopleGroup, PeopleSort } from '../engine/viewTypes';
+import { bySex, capital } from './family';
 import { fmtMoney } from './format';
 import { fill, it } from './it';
 
@@ -12,17 +13,64 @@ const ties: Record<Tie | 'relative' | 'partnerInBusiness', { m: string; f: strin
 export const tieWord = (tie: Tie | 'relative' | 'partnerInBusiness', sex: 'm' | 'f'): string => ties[tie][sex];
 
 /** Why they think what they think. */
-const reasons: Record<NoteKind | 'fame', string> = {
+const reasons: Record<NoteKind | 'fame' | 'kin', string> = {
+  kin: 'Siete una famiglia',
   familyFriend: 'Conosce la tua famiglia da anni', votedWith: 'Hai votato quello che voleva', votedAgainst: 'Hai votato contro quello che voleva',
   savedCompany: 'Hai messo soldi nella sua azienda quando servivano', hired: 'Da te ha avuto un incarico', dismissed: 'Per causa tua ha perso un incarico',
   gaveShares: 'Da te ha avuto quote di un’azienda', fairDeal: 'Negli affari sei stato generoso sul prezzo', hardDeal: 'Negli affari hai tirato troppo sul prezzo', pushedOut: 'Per causa tua ha perso la sua azienda',
   madeRich: 'Con te ha guadagnato molto', lostMoney: 'Con te ha perso soldi', keptWord: 'Hai mantenuto la parola', brokeWord: 'Non hai mantenuto la parola', timeTogether: 'Avete passato del tempo insieme',
-  madePeace: 'Avete fatto pace', event: 'Qualcosa che vi è successo', marriedIn: 'Con un matrimonio siete diventati parenti', left: 'Vi siete separati',
-  wishDenied: 'Hai deciso contro quello che voleva per sé', wishHelped: 'Hai favorito quello che voleva per sé', passedOver: 'Hai messo un tuo parente al posto che poteva essere suo', fame: 'La tua fama',
+  madePeace: 'Avete fatto pace', event: 'Più cose che vi sono successe', marriedIn: 'Con un matrimonio siete diventati parenti', left: 'Vi siete separati',
+  wishDenied: 'Hai deciso contro quello che voleva per sé', wishHelped: 'Hai favorito quello che voleva per sé', passedOver: 'Hai messo un tuo parente al posto che poteva essere suo',
+  ownDeal: 'Ha perso soldi per un affare fra te e la vostra holding', fame: 'La tua fama',
 };
-/** Of an `event` the title of its card says it, where there is one; of character no more than this is told. */
+/** Of an `event` the title of its card says it, where there is one: where there is none, the memory of more than one has become a single one (`folded`, bonds.ts); of character no more than this is told. */
 export const reasonText = ({ kind, value, cardId }: OpinionView['reasons'][number], titleOf: (cardId: string) => string | null): string =>
   (kind === 'character' ? (value < 0 ? 'Per carattere non vi prendete' : 'Per carattere vi prendete') : (cardId === null ? null : titleOf(cardId)) ?? reasons[kind]);
+
+/** What is said of who has always been near the player, or has married them, from so many points on: other words than of an acquaintance, and love is what one starts from. */
+const near: readonly (readonly [from: number, words: string])[] = [
+  [40, 'Ti vuole un gran bene'], [0, 'Ti vuole bene'], [-20, 'Ti vuole bene, ma fra voi c’è un po’ di distanza'], [-50, 'Ce l’ha con te'], [-Infinity, 'Con te non vuole più parlare'],
+];
+/** Of who one is only courting: nobody loves on the first day. */
+const courting: typeof near = [[40, 'Ti vuole bene'], [0, 'Sta bene con te'], [-20, 'Ha ancora qualche dubbio su di te'], [-Infinity, 'Fra voi qualcosa non va']];
+const NEAR: readonly (Relation | undefined)[] = ['parent', 'child', 'spouse', 'sibling', 'grandparent', 'grandchild', 'stepChild', 'stepParent'];
+export const moodText = (value: number, mood: keyof typeof opinion.words, relation: Relation | 'courted' | undefined): string =>
+  (relation === 'courted' ? courting.find(([from]) => value >= from)![1] : NEAR.includes(relation) ? near.find(([from]) => value >= from)![1] : opinion.words[mood]);
+
+/** What the two have lived together. */
+export const moments = { title: 'Momenti insieme', unanswered: 'Quella volta non hai risposto.' };
+
+/** Of a child, the days that came without a card: a title, and what is said beside it. */
+const schoolSaid: Record<SchoolId, string> = { state: 'Nella scuola di tutti', private: 'In una scuola privata', abroad: 'All’estero, lontano da casa' };
+const field = (detail: string): string => it.career.schoolField[detail.split(' ')[1] as Ability];
+export function dayText({ day, detail, result, mine, other, companyName }: DayMomentView, child: Pick<LifePerson, 'sex'>): { title: string; said: string } {
+  const say = (line: string, more: Record<string, string> = {}, sex = child.sex) => fill(bySex(line, sex), more);
+  const name = other === null ? null : `${other.firstName} ${other.lastName}`;
+  switch (day) {
+    case 'school': {
+      const [when, school] = detail.split(' ');
+      return { title: when === 'first' ? 'Il primo giorno di scuola' : 'Una scuola nuova', said: schoolSaid[school as SchoolId] };
+    }
+    case 'teacher':
+      return { title: 'Qualcuno da cui imparare', said: name === null ? 'Una persona che conoscevi' : name };
+    case 'studies': {
+      if (detail.startsWith('diploma')) return { title: 'Finita la scuola', said: 'Subito al lavoro, senza altri studi' };
+      const why = !mine ? 'Ha scelto da {solo|sola}: {what}' : result === 'good' ? 'Quello che voleva {lui|lei}: {what}' : 'Hai scelto tu: {what}';
+      return { title: 'La scelta degli studi', said: say(why, { what: field(detail) }) };
+    }
+    case 'studiesOver':
+      return { title: 'La fine degli studi', said: capital(field(detail)) };
+    case 'firstJob':
+      if (companyName === null) return { title: 'Il primo lavoro', said: mine ? 'In una tua azienda' : 'In un’azienda che non c’è più' };
+      return { title: 'Il primo lavoro', said: mine ? `Con te, in ${companyName}` : `In ${companyName}` };
+    case 'ownHome':
+      return { title: 'Una casa tutta sua', said: say('È andat{o|a} a vivere per conto suo') };
+    case 'wedding':
+      return { title: 'Il giorno del suo matrimonio', said: name === null ? say('Si è spos{ato|ata}') : `Con ${name}` };
+    case 'firstChild':
+      return { title: say('È diventat{o papà|a mamma}'), said: other === null ? 'La sua famiglia cresce' : say('È nat{o|a} {name}', { name: other.firstName }, other.sex) };
+  }
+}
 
 export const gestures: Record<GestureKind, string> = {
   time: 'Passate del tempo insieme', peace: 'Proponi di fare pace', mentor: 'Chiedi di insegnarti', introduction: 'Fatti presentare',
@@ -139,5 +187,7 @@ export const people = {
 
 /** Before a choice that somebody will hold against the player. */
 export const willMind = '{name} se la prenderà con te.';
+/** The same of who is sent away though they did nothing wrong: that alone may make a rival of them. */
+export const willNotForgive = '{name} non ha fatto male il suo lavoro: non te lo perdonerà.';
 /** The same of something still to be voted. */
 export const willMindIfPassed = 'Se passa, {name} se la prenderà con te.';

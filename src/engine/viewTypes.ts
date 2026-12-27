@@ -9,6 +9,7 @@ import type { JobPreview, MoneySeen } from './jobs';
 import type { AbilityView } from './knowledge';
 import type { Gesture } from './gestures';
 import type { LifeTheme } from './lifeCatalogue';
+import type { GreatDayKind } from './greatDays';
 import type { FamilyAskKind } from './household';
 import type { Look } from './looks';
 import type { PersonMark, TraitLine, TraitMark } from './marks';
@@ -19,7 +20,7 @@ import type { RiskWord } from './setbacks';
 import type { CourseEnd, CourseOffer } from './study';
 import type {
   Ability, Access, Bloc, BoardBlocs, BoardSketch, Care, Cents, ConditionId, Course, CourseBlock, CourtGesture, Day, Delegation, ErrorCode, Estimate, ExecArea, FamilyBlock, FamilyKind, HoldingDeed,
-  Id, JobOffer, Motion, MotionBody, MotionKind, NewsKind, NoteKind, PartnerCommand, PostRef, Power, PowerBlock, ProposableKind, ProposalBlock, RefusalWhy,
+  Id, JobOffer, MilestoneKind, Motion, MotionBody, MotionKind, NewsKind, NoteKind, PartnerCommand, PostRef, Power, PowerBlock, ProposableKind, ProposalBlock, RefusalWhy,
   Relation, ReshapeCommand, RoleKind, Round, SavedShape, SchoolId, SchoolLevel, Schooling, SeatKind, SectorPhase, Stage, StandingBlock, StoryKind, Tie, Tombstone, TradingBlock, TraitId,
   Trend, VoidWhy,
 } from './types';
@@ -353,6 +354,8 @@ export interface ExecView {
   salaryM: Cents | null;
   /** As in `CandidateView`. */
   traits?: TraitId[];
+  /** Said only to who leads the company, of its executives: they do their work well enough that sending them away would be without cause, and could make a rival of them: never of a parent of theirs, or of who they are married to. */
+  noCause?: true;
 }
 
 /** A seat on a board and who sits there: all of it is public. */
@@ -500,10 +503,18 @@ export interface PersonView {
   opinion: OpinionView | null;
   /** What the player may ask of them, or why not; empty where `opinion` would never be told. */
   gestures: GestureView[];
+  /** What the player, who is the one looking, and they have lived together, the oldest first: what counted most, even if nothing of it weighs any more. */
+  moments: MomentView[];
   /** What they owe the player; absent if nothing. */
   owes?: LoanView[];
 }
 
+
+/** A life card about somebody, long over: its words are those of the card. `result` says which of the two endings it had; `mine`: the player chose it, or else nobody did in time. */
+export interface CardMomentView { year: number; dateIso: string; cardId: string; option: number; result: 'good' | 'bad'; mine: boolean; /** Of the company it was about, if anything is left of it. */ companyName: string | null }
+/** A day of a child of the player's that came without a card: what it says of itself is that of `DayMoment`. `bad`: studies against their wish. `other`: the teacher, the spouse or the child, if the world still knows them. */
+export interface DayMomentView { year: number; dateIso: string; day: MilestoneKind; detail: string; result: 'good' | 'bad'; mine: boolean; other: LifePerson | null; companyName: string | null }
+export type MomentView = CardMomentView | DayMomentView;
 
 /**
  * What happened in a life. Of the others only what everybody could see and the world will remember for as long as it remembers them:
@@ -520,7 +531,9 @@ export type LifeKind =
   /** The same: something that comes once in a life. */
   | 'event'
   /** Of anybody who is told of: a wedding, the end of it, a child, a serious illness; the last of the player alone. */
-  | 'wed' | 'parted' | 'child' | 'ill';
+  | 'wed' | 'parted' | 'child' | 'ill'
+  /** Of the player alone, of the days of their family: somebody near has died; a child of theirs has married; a grandchild was born. */
+  | 'lost' | 'childWed' | 'grandchild';
 
 /** A fact of a life. The oldest first; once told it stays as it is. */
 export interface LifeLine {
@@ -540,6 +553,9 @@ export interface LifeLine {
   post?: 'ceo' | 'cLevel';
   course?: { courseId: string; ability: Ability | null; sectorId: string | null };
   trait?: TraitId;
+  /** Of `lost`, `childWed` and `grandchild`: what `personId` was to the player that day, and their sex, for the words. */
+  relation?: Relation;
+  sex?: 'm' | 'f';
 }
 
 /**
@@ -943,6 +959,8 @@ export interface CharacterView {
   /** What comes in each month, after tax: from their posts, or the salary they have without one that pays. */
   salaryM: Cents;
   livingM: Cents;
+  /** The same with each way of life, the family included. */
+  livingAtM: [Cents, Cents, Cents];
   lossCarry: Cents;
   taxPaidTotal: Cents;
   negativeMonths: number;
@@ -1338,6 +1356,8 @@ export interface LifeCardView {
   person: LifePerson | null;
   /** What that person is to the player; null for nothing of these, and for a card about nobody. */
   tie: Tie | 'parent' | 'courted' | 'spouse' | 'child' | 'relative' | null;
+  /** Which relative, where they are one. */
+  relation: Relation | null;
   company: { id: Id; name: string } | null;
   openedIso: string;
   deadlineIso: string;
@@ -1373,7 +1393,7 @@ export interface BusyView { points: number; untilIso: string; defId: string | nu
 export interface OpinionView {
   value: number;
   tie: { tie: Tie; sinceIso: string; teaches: Ability | null } | null;
-  reasons: { kind: NoteKind | 'character' | 'fame'; value: number; dateIso: string | null; companyName: string | null; /** Of an `event`, whose title says what it was. */ cardId: string | null }[];
+  reasons: { kind: NoteKind | 'character' | 'fame' | 'kin'; value: number; dateIso: string | null; companyName: string | null; /** Of an `event`, whose title says what it was. */ cardId: string | null }[];
 }
 
 /** As in `Gesture` (gestures.ts), with the name of who would introduce the player. */
@@ -1387,7 +1407,9 @@ export interface GestureView extends Omit<Gesture, 'via'> {
 /** `esteem`: they will think worse of the player; `talk`: it moves the fame of the player; `trait`: it changes their character for good; `ends`: what the two are to each other is over. */
 export type LifeStake = 'esteem' | 'fame' | 'talk' | 'trait' | 'ends' | 'rival' | 'mayRival';
 /** What something in their life has really changed: `by` above zero for more; `close`: between them and who they court or are married to. In points of opinion, and in hundredths of a star of fame or of an ability. */
-export type LifeChange = { what: 'esteem' | 'fame' | 'close'; by: number } | { what: 'learn'; ability: Ability; by: number } | { what: 'trait'; trait: TraitId };
+export type LifeChange = { what: 'esteem' | 'fame' | 'close'; by: number } | { what: 'learn'; ability: Ability; by: number } | { what: 'trait'; trait: TraitId }
+  /** They could not think better of the player than they did. */
+  | { what: 'full' };
 
 export type PeopleGroup = 'all' | 'friends' | 'rivals' | 'mentors' | 'colleagues' | 'contacts' | 'family';
 export type PeopleSort = 'opinion' | 'name' | 'known';
@@ -1477,7 +1499,8 @@ export interface CourtshipView extends CoupleView { hasProposed: boolean; weddin
 export interface SpouseView extends CoupleView {
   /** They have said that they think of leaving, and when they do if nothing changes. */
   coldUntilIso: string | null;
-  separation: Omit<SeparationTerms, 'shares'> & { shares: { companyId: Id; companyName: string; shares: number; value: Cents }[] };
+  /** `esteem`: what being left takes from what they think of the player. */
+  separation: Omit<SeparationTerms, 'shares'> & { esteem: number; /** They have children together. */ hasChildren: boolean; shares: { companyId: Id; companyName: string; shares: number; value: Cents }[] };
 }
 
 export interface ChildOffer { index: number; firstName: string; sex: 'm' | 'f'; birthDay: Day; look: Look; cost: Cents }
@@ -1496,19 +1519,27 @@ export interface ChildView {
   /** Null where nobody else is known. */
   otherParent: LifePerson | null;
   words: ChildWord[];
-  /** Of their character all that has formed: nobody has to discover their own children. */
+  /** Whether they live with the player: until they are of age or have finished studying, and for some years more unless they marry or have gone to live by themselves. */
+  isHome: boolean;
+  spouse: LifePerson | null;
+  /** Their first post, at the head of a company or of an area of one, or on a board. */
+  post: { companyId: Id; companyName: string; kind: RoleKind; area: ExecArea | null } | null;
+  /** Of their character all that has formed and shows: nobody has to discover their own children. */
   traits: TraitId[];
   /** From the age at which it can be told, as a range like anybody's; null before. */
   abilities: AbilityView[] | null;
   upbringing: {
     school: SchoolId;
-    /** Null while they are of no age for one. */
+    /** Null while they are of no age for one; `fromIso` is then the day on which the first begins, once it has been asked which. */
     sinceIso: string | null;
+    fromIso: string | null;
     mentor: LifePerson | null;
     studies: { level: SchoolLevel; field: Ability; untilIso: string } | null;
     schools: SchoolOffer[];
     studiesOffers: StudiesOffer[];
     mentors: (MentorOffer & { person: LifePerson })[];
+    /** They are of an age for somebody who teaches them, be there anybody or not. */
+    mayHaveMentor: boolean;
   } | null;
 }
 
@@ -1527,10 +1558,28 @@ export interface ConditionView {
 
 /** A post the player may put a grown relative in. `isEarly`: it is too high for them yet, with what that brings. */
 export interface PlaceOffer { post: PostRef; payM: Cents; isEarly: boolean; /** The decision is not theirs alone: the shareholders vote it. */ isVoted: boolean; /** They wished for another life, and will hold it against the player. */ isUnwanted?: true }
-/** `tooGoodFor`: the companies that have a post the player could name them for, and for which they are too good to come, as anybody would be: the page says so. */
-export interface PlacesView { person: LifePerson; block: FamilyBlock | null; offers: (PlaceOffer & { companyName: string })[]; tooGoodFor: { companyId: Id; companyName: string }[] }
+/** `tooGoodFor`: the posts the player could name them for, in companies that are not good enough for them to come, as for anybody: the page says so. */
+export interface PlacesView { person: LifePerson; block: FamilyBlock | null; offers: (PlaceOffer & { companyName: string })[]; tooGoodFor: { post: PostRef; companyName: string }[] }
 
 /** `mine`: it is about the player. */
+/** A day of the family that one remembers. */
+export interface GreatDayView {
+  /** The entry of the log that tells it. */
+  newsId: Id;
+  kind: GreatDayKind;
+  dateIso: string;
+  /** Who has died, was born, or has married: the child, or who the player has married. */
+  person: LifePerson;
+  /** Who the child has married; the other parent of the player's child; the parent of the grandchild. Null where there is nobody, or nobody remembered. */
+  other: LifePerson | null;
+  /** What `person` is to the player; `courted` only of a death. */
+  relation: Relation | 'courted';
+  /** Of a death. */
+  age: number | null;
+  /** Of a birth. */
+  how: 'born' | 'adopted' | null;
+}
+
 export interface FamilyAskView { kind: FamilyAskKind; person: LifePerson; sinceIso: string; untilIso: string; mine?: true }
 
 /** The page of the family. Null fields are of what there is not; the whole is null where family does not count: in a game begun before characters, until the player has one. */
@@ -1541,12 +1590,16 @@ export interface FamilyView {
   /** The youngest last; those of age too, with no `upbringing` once they study no more. */
   children: ChildView[];
   /** Whether they want a child with who they are married to, and why they may not. */
-  child: { wants: boolean; block: FamilyBlock | null };
+  child: { wants: boolean; /** Since when; whether one is on its way nobody can tell. */ wishedIso: string | null; block: FamilyBlock | null };
   /** The player's own health, and that of who lives with them where it is known. */
-  health: { person: LifePerson; conditions: ConditionView[] }[];
+  health: { person: LifePerson; /** Null for the player. */ relation: Relation | null; conditions: ConditionView[] }[];
   /** What living costs a month, part by part. */
   costs: { own: Cents; spouse: Cents; children: Cents; schools: Cents; care: Cents; total: Cents };
+  /** What comes in each month for the work of the player, net. */
+  incomeM: Cents;
   asks: FamilyAskView[];
+  /** Those of the last days, the newest first. */
+  greatDays: GreatDayView[];
 }
 
 /** A node of the tree: `relation` is what they are to the player, null for a stranger; `hasMore`: there are relatives of theirs that are not in the answer. */
@@ -1679,6 +1732,9 @@ export interface ActingView {
   saleTax: SaleTaxView;
   /** Why it may not have shares of that company at all; null if it may. */
   block: ErrorCode | null;
+  /** The first day on which the player may sell it shares of that company again, or have some from it, if they went the other way less than two years ago. */
+  backIn?: string;
+  backOut?: string;
 }
 
 /** What the player is shown before they found a holding. */
@@ -1729,6 +1785,8 @@ export interface GroupPreview {
   taxPutOff: Cents;
   /** As in `MotionView`: from when it could be carried out, if not on every day until the vote is over. Also where it may not be asked for today. Absent if there is nothing to say. */
   dealDay?: NonNullable<MotionView['dealDay']>;
+  /** Of `dealtLately`: the first day on which those shares may go that way. */
+  backIso?: string;
   worthBefore: Estimate;
   worthAfter: Estimate;
   /** The companies of which the player comes to have more or fewer shares in person: what they give, and what they are given in their own hands. */

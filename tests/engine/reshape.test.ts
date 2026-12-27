@@ -239,6 +239,33 @@ describe('a group turned upside down and back is what it was', () => {
     expect(balance(w, me)).toBe(had - 4 * w.pack.params.holding.foundingCost - w.player!.taxPaidTotal);
     expect(Math.abs(costs(w) - (cost + taxed))).toBeLessThan(50);
     expect(costs(w)).toBeLessThanOrEqual(cost + putIn);
+    // Nobody is taxed on their own money: it had only been in there (R217).
+    expect(w.player!.taxPaidTotal).toBe(0);
+    expect(costs(w)).toBe(cost);
+  });
+
+  it('closed soon, it gives back the money put in untaxed, and what the shares had cost with them; what it had earned is taxed when it comes out', () => {
+    for (const earned of [0, 300_000_00]) {
+      const { w, me, works } = owner(2);
+      const [cost, had] = [costs(w), balance(w, me)];
+      const h = found(w, works.map((id) => [id, all(w, me, id)]));
+      if (earned > 0) transfer(w, WORLD, h, earned, 'dividend');
+      expect(applyCommand(w, { c: 'dissolveHolding', holdingId: h })).toEqual(OK);
+      const tax = w.player!.taxPaidTotal, back = 1_000_000_00 + earned;
+      expect(balance(w, me)).toBe(had - w.pack.params.holding.foundingCost + earned - tax);
+      // The cost goes to the cash first: the tax on what is beyond it is not lost, for that much less goes with the shares.
+      expect(tax).toBe(0);
+      expect(costs(w)).toBe(cost - (back - 1_000_000_00));
+      sound(w);
+    }
+    // Beyond all that it had cost them, it is a gain.
+    const { w, me, works } = owner(1);
+    const cost = costs(w), h = found(w, [[works[0]!, all(w, me, works[0]!)]]);
+    transfer(w, WORLD, h, cost + 700_000_00, 'dividend');
+    expect(applyCommand(w, { c: 'dissolveHolding', holdingId: h })).toEqual(OK);
+    expect(w.player!.taxPaidTotal).toBe(Math.round(700_000_00 * w.pack.params.taxRate));
+    expect(costs(w)).toBe(0);
+    sound(w);
   });
 });
 
@@ -472,7 +499,7 @@ describe('dissolving one', () => {
     expect([balance(w, me), all(w, me, works[1]!)]).toEqual([50 + 100_000_00 - 1_00, 10_007]);
   });
 
-  it('what they have brought in they do not take out as a branch within a year, where others are in it', () => {
+  it('what they have brought in they do not take out as a branch within two years, where others are in it', () => {
     const { w, me, works } = owner();
     const h = found(w, [[works[0]!, 10_000]], 5_000_000_00);
     transferShares(w, h, me, mkPerson(w).id, Math.floor(all(w, me, h) * 0.3));
@@ -480,7 +507,9 @@ describe('dissolving one', () => {
     agree(w, h);
     const leave = (subId: Id): Command => ({ c: 'takeBranch', holdingId: h, subId, shares: 1_000 });
     expect(applyCommand(w, leave(works[1]!))).toEqual(refused('dealtLately'));
-    w.day += 365;
+    w.day += 729;
+    expect(applyCommand(w, leave(works[1]!))).toEqual(refused('dealtLately'));
+    w.day += 1;
     expect(applyCommand(w, leave(works[1]!))).toEqual(OK);
   });
 

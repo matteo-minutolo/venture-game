@@ -176,6 +176,12 @@ function watching(seen: Seen): (w: World, me: Id, day: number) => void {
       const more = Math.max(bought, f.own - was.own);
       seen.putIn += more;
       story.putIn += more;
+      // A fund that buys the whole company leaves it alive: what it has paid is of that company all the same, and not of an idea.
+      if (c !== undefined && w.news.some((n) => n.kind === 'acquired' && n.companyId === f.id && n.day === w.day)) {
+        const deal = Object.values(w.motions).filter((m) => m.companyId === f.id && m.kind === 'acquisition').at(-1);
+        took(story, (was.holders.get(me) ?? 0) * (deal?.payload.pricePerShare ?? 0), was);
+        if (!was.grown) seen.boughtYoung += 1;
+      }
       if (c === undefined) {
         const { fate, acquirerId } = w.tombstones[f.id]!;
         [story.fate, story.ended] = [fate, day - story.born];

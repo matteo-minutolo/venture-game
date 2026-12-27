@@ -237,8 +237,8 @@ export function dealWithin(w: World, playerId: Id, deal: RelatedDeal): CommandRe
   // A loss made with oneself is none: the shares are still theirs, and whoever has them now would pay less on what they gain.
   if (books !== null) books.lossCarry = Math.min(books.lossCarry, lossCarry);
   transferShares(w, companyId, fromId, toId, shares);
-  noteDealt(w, fromId, companyId, 'out');
-  noteDealt(w, toId, companyId, 'in');
+  noteDealt(w, fromId, companyId, 'out', toId, shares, amount);
+  noteDealt(w, toId, companyId, 'in', fromId, shares, amount);
   syncBoard(w, companyOf(w, companyId));
   const data = { side: toId === playerId ? 'buy' : 'sell', shares, pricePerShare, ...(fromId !== playerId && { viaId: fromId }) };
   addNews(w, { kind: 'playerTrade', companyId, personId: null, data }, true);

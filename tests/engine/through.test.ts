@@ -283,7 +283,7 @@ describe('with one’s own holding (R211)', () => {
     }
   });
 
-  it('the same shares do not go back within a year, whoever of the two had them first', () => {
+  it('the same shares do not go back within two years, whoever of the two had them first', () => {
     for (const first of [false, true]) {
       const { w, me, h, works, outsider } = scene();
       transferShares(w, works, outsider, me, 1_000);
@@ -294,7 +294,7 @@ describe('with one’s own holding (R211)', () => {
       expect(go(first)).toEqual(OK);
       expect(go(!first)).toEqual(refused('dealtLately'));
       sound(w);
-      w.day += 364;
+      w.day += 729;
       expect(go(!first)).toEqual(refused('dealtLately'));
       w.day += 1;
       expect(go(!first)).toEqual(OK);

@@ -141,7 +141,7 @@ describe('who may be put to work, and where', () => {
     w.persons[son]!.repIndustry = 1;
     const { offers, tooGoodFor } = placesView(w, me, son)!;
     expect(offers.some(({ post: { area } }) => area === 'finance')).toBe(false);
-    expect(tooGoodFor).toEqual([{ companyId: c.id, companyName: c.name }]);
+    expect(tooGoodFor).toContainEqual({ post: { companyId: c.id, kind: 'cLevel', area: 'finance' }, companyName: c.name });
     expect(put(s, 'finance')).toEqual(no('tooGood'));
   });
 

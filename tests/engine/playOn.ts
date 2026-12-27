@@ -58,7 +58,7 @@ export const fingerprintOf12 = (w: World): string => fingerprintOf(12, w);
 export const fingerprintOf13 = (w: World): string => fingerprintOf(13, w);
 
 /** What the player does on the nth day; the answers are part of what is compared. */
-function movesOf(w: World, n: number): Command[] {
+export function movesOf(w: World, n: number): Command[] {
   const moves: Command[] = [];
   const me = w.playerId!;
   for (const motionId of w.attention.motionIds) moves.push({ c: 'castVote', motionId, vote: motionId % 3 === 0 ? 'no' : 'yes' });

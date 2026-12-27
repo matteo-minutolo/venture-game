@@ -10,6 +10,7 @@ import { foundedOf, keepNothing, movePaid, trimPool } from './founded';
 import { isHoldingId } from './holdingIds';
 import { mayOwn } from './holdings';
 import { multiplyDeals } from './ownDeals';
+import { sharesMoved } from './inOrder';
 import type { Company, Id, World } from './types';
 import { companyOf, insertAscending } from './util';
 import { forgetVoices, holdingsIn, noteHolder } from './voices';
@@ -56,6 +57,7 @@ export function issueShares(w: World, companyId: Id, holderId: Id, n: number): v
   if (!Number.isSafeInteger(outstanding)) throw new Error(`too many shares: ${outstanding}`);
   const held = company.shares[holderId] ?? 0;
   if (held === 0) addToIndex(w, holderId, companyId);
+  sharesMoved(company);
   company.shares[holderId] = held + n;
   company.sharesOutstanding = outstanding;
 }
@@ -70,6 +72,7 @@ export function transferShares(w: World, companyId: Id, from: Id, to: Id, n: num
   letIn(w, companyId, to);
   const goOn = staysFounder(w, company, from, to);
   forgetVoices(w, companyId);
+  sharesMoved(company);
   if (held === n) {
     delete company.shares[from];
     removeFromIndex(w, from, companyId);
@@ -96,6 +99,7 @@ export function multiplyShares(w: World, companyId: Id, ratio: number): void {
   assertShareCount(ratio);
   const outstanding = company.sharesOutstanding * ratio;
   if (!Number.isSafeInteger(outstanding)) throw new Error(`too many shares: ${outstanding}`);
+  sharesMoved(company);
   for (const holderId in company.shares) company.shares[holderId]! *= ratio;
   company.sharesOutstanding = outstanding;
   for (const grant of company.grants) grant.shares *= ratio;
@@ -114,6 +118,7 @@ export function returnShares(w: World, companyId: Id, holderId: Id, n: number): 
   const held = company.shares[holderId] ?? 0;
   if (n > held) throw new Error(`holder ${holderId} has ${held} shares, cannot give back ${n}`);
   forgetVoices(w, companyId);
+  sharesMoved(company);
   if (n === held) {
     delete company.shares[holderId];
     removeFromIndex(w, holderId, companyId);
@@ -129,6 +134,7 @@ export function cancelAllShares(w: World, companyId: Id): void {
   for (const holderId of Object.keys(company.shares)) {
     removeFromIndex(w, Number(holderId), companyId);
   }
+  sharesMoved(company);
   company.shares = {};
   company.sharesOutstanding = 0;
   forgetVoices(w, companyId);

@@ -17,7 +17,7 @@ import { customersLost, productAgeing, roomPush } from './longRun';
 import { keepsPay } from './mandate';
 import { count, inStars, movedBy } from './marks';
 import { addNews } from './news';
-import { payTeamMonth, salaryFor } from './pay';
+import { EXEC_AREAS, payTeamMonth, salaryFor } from './pay';
 import { lasting } from './setbacks';
 import { recordStory } from './story';
 import { hash01, randNormal } from './rng';
@@ -86,7 +86,7 @@ export function growthPartsFrom(
 
 /** Whether the player leads the company, or one of its areas: what they are like tells on its accounts. */
 const isRunByPlayer = (w: World, c: Company): boolean =>
-  w.playerId !== null && (c.ceoId === w.playerId || Object.values(c.execs).some((exec) => exec?.personId === w.playerId));
+  w.playerId !== null && (c.ceoId === w.playerId || EXEC_AREAS.some((area) => c.execs[area]?.personId === w.playerId));
 
 /** The change of revenue to be expected this month, before what nobody can expect. */
 function expectedGrowth(w: World, c: Company, sector: Sector): number {
@@ -327,9 +327,9 @@ export function reportDoubling(w: World, c: Company): void {
   addNews(w, entry, undefined, -(w.day * ID_SPAN + c.id));
 }
 
-/** Average monthly loss of the last 3 months; 0 if not burning. */
-export function monthlyBurn(c: Company): number {
-  const recent = c.history.slice(-BURN_MONTHS);
+/** Average monthly loss of the last 3 months, or of the last of the first `months`; 0 if not burning. */
+export function monthlyBurn(c: Company, months = c.history.length): number {
+  const recent = c.history.slice(Math.max(0, months - BURN_MONTHS), months);
   const lost = -recent.reduce((sum, p) => sum + p.profit, 0);
   return lost > 0 ? lost / recent.length : 0;
 }

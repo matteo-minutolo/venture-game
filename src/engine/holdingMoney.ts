@@ -12,6 +12,7 @@ import { openMotion, pendingMotions } from './governance';
 import { holdingCostsM, holdingsById, isHolding, mayOwn } from './holdings';
 import { aiEstimateValue, matchingInvestors } from './investors';
 import { balance, transfer } from './ledger';
+import { trimListings } from './pending';
 import { payDividend } from './lifecycle';
 import { tradableToday, tradeListed } from './listed';
 import { hadDividendLately, lateDividends } from './proposals';
@@ -123,7 +124,10 @@ function offerRound(w: World, sellerId: Id, c: Company, needed: Cents): number {
 }
 function sellPrivately(w: World, sellerId: Id, c: Company, needed: Cents): number {
   const sold = offerRound(w, sellerId, c, needed);
-  if (sold > 0) syncBoard(w, c);
+  if (sold > 0) {
+    trimListings(w, c, sellerId);
+    syncBoard(w, c);
+  }
   return sold;
 }
 

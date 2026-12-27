@@ -212,9 +212,9 @@ export const familyPage = {
     since: 'dal {date}', attention: 'Ti toglie {points} di attenzione.',
     advice: { tired: 'Fai più di quanto si può: rallentare aiuta.', ailment: null, mild: null, serious: null, lastStretch: null } satisfies Record<ConditionId, string | null>,
     care: 'Cure', cares: { 0: 'Cure ordinarie', 1: 'Specialisti', 2: 'I migliori centri' } satisfies Record<Care, string>, free: 'Senza costi', month: '{sum} al mese',
-    careText: '{name}: {care}.', careTextMine: 'Per te: {care}.', /** What it buys: of the player to heal sooner, of anybody else more chances. */
+    careText: '{name}: {care}.', careTextMine: 'Per te: {care}.', /** What it buys: more chances; and of the player to heal sooner too. */
     buys: {
-      time: 'Con cure migliori guarisci prima e ti resta più attenzione.',
+      both: 'Con cure migliori hai più probabilità di guarire, ma nessuna certezza; e se guarisci, guarisci prima. Conta ogni mese di cure, non solo l’ultimo.',
       odds: 'Con cure migliori ha più probabilità di guarire, ma nessuna certezza. Conta ogni mese di cure, non solo l’ultimo.',
     },
     takes: 'Ti toglie {points}', takesNone: 'Non ti toglie attenzione',

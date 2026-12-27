@@ -127,7 +127,7 @@ function conditionView(w: World, { id: condition, since, care }: Ill, isMine: bo
     condition, sinceIso: isoFromDay(since), attention: isMine ? attentionTaken(w, { id: condition, care }) : 0,
     // Who lives apart sees to it by themself.
     care: isHome && isSerious ? {
-      level: care, costsM: byLevel((level) => levels[level].costM), buys: isMine ? 'time' : 'odds', attention: isMine ? byLevel((level) => attentionTaken(w, { id: condition, care: level })) : null,
+      level: care, costsM: byLevel((level) => levels[level].costM), buys: isMine ? 'both' : 'odds', attention: isMine ? byLevel((level) => attentionTaken(w, { id: condition, care: level })) : null,
     } : null,
     rest: isMine && isSerious ? { upTo: rest.upTo, isResting: isResting(w) } : null,
   };

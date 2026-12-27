@@ -3,7 +3,7 @@
  * the vote, and the seats are named by them. It is a pact on votes alone: nobody sells, gives or puts in a holding what is another's, nor sees more of the company, nor counts it as worth something of theirs.
  */
 import { syncBoard } from './board';
-import { opinionOf } from './bonds';
+import { opinionOf, seenOpinion } from './bonds';
 import { addMonths } from './calendar';
 import { isMinor, relationOf } from './kin';
 import { tellEstate } from './legacy';
@@ -35,13 +35,16 @@ export function boundBy(pact: Pact, shares: Record<Id, number>): Pick<Pact, 'lea
 
 // ---- To make one
 
-/** Why that relative would not be in a pact on the company with the player; null if they would. Whoever is not of age agrees to nothing; and never who has the name of a real person. */
-export function pactBlock(w: World, playerId: Id, companyId: Id, memberId: Id, thinks: (id: Id) => number = (id) => opinionOf(w, id, playerId)): 'notAllowed' | 'hasPact' | 'wontAgree' | null {
+/**
+ * Why that relative would not be in a pact on the company with the player; null if they would. Whoever is not of age agrees to nothing; and never who has the name of a real person. They answer by what the
+ * player can tell they think of them, so that the page says it before, and a no tells nothing of what is hidden (R178); whether they stay is another matter.
+ */
+export function pactBlock(w: World, playerId: Id, companyId: Id, memberId: Id): 'notAllowed' | 'hasPact' | 'wontAgree' | null {
   const c = w.companies[companyId], relation = relationOf(w, playerId, memberId);
   const isThere = w.persons[memberId]?.deathDay === null && !isMinor(w, memberId) && w.identities?.personIds.includes(memberId) !== true;
   if (c === undefined || !isThere || relation === null || relation === 'former' || (c.shares[memberId] ?? 0) === 0) return 'notAllowed';
   if (pactOf(w, c, memberId) !== null) return 'hasPact';
-  return thinks(memberId) >= w.pack.params.estate.pact.joinFrom ? null : 'wontAgree';
+  return (seenOpinion(w, memberId)?.value ?? 0) >= w.pack.params.estate.pact.joinFrom ? null : 'wontAgree';
 }
 
 function offer(w: World, playerId: Id, companyId: Id, asked: readonly Id[]): CommandResult {

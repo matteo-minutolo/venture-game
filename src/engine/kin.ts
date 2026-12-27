@@ -85,13 +85,22 @@ export function relationOf(w: World, id: Id, other: Id): Relation | null {
   return path.by === 'blood' && path.down === 0 ? 'ancestor' : path.by === 'blood' && path.up === 0 ? 'descendant' : 'relative';
 }
 
-/** Those within so many steps of them, with how many: up, down, or to who one is married to. Themself left out, the nearest first. Ids may be of nobody the world remembers. */
+/** Those who were found to come from them by some steps that nobody knows (`Kin.from`), alive or remembered: of who has been played alone, and none in nearly every game. */
+function foundOf(w: World, id: Id): Id[] {
+  if (w.dynasty?.heads.some(({ personId }) => personId === id) !== true) return [];
+  const all: Id[] = [];
+  for (const key in w.persons) if (w.persons[key]!.kin?.from === id) all.push(Number(key));
+  for (const key in w.past) if (w.persons[key] === undefined && w.past[key]!.fromId === id) all.push(Number(key));
+  return all;
+}
+
+/** Those within so many steps of them, with how many: up, down, or to who one is married to; whoever was found to come from somebody is one step away. Themself left out, the nearest first. Ids may be of nobody the world remembers. */
 export function stepsFrom(w: World, id: Id, most: number): Map<Id, number> {
   const found = new Map([[id, 0]]);
   for (const [one, steps] of found) {
     if (steps >= most) continue;
-    const { parents, children } = kinOf(w, one);
-    for (const near of [...parents, ...lastingPartners(w, one), ...children]) if (!found.has(near)) found.set(near, steps + 1);
+    const { parents, children, from } = kinOf(w, one);
+    for (const near of [...parents, ...(from === undefined ? [] : [from]), ...lastingPartners(w, one), ...children, ...foundOf(w, one)]) if (!found.has(near)) found.set(near, steps + 1);
   }
   found.delete(id);
   return found;

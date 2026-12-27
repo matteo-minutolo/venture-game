@@ -306,6 +306,8 @@ export function prunePeople(w: World): void {
     const id = Number(key);
     const person = w.persons[id]!;
     if (person.deathDay !== null) {
+      // The last who was played, with nobody left to go on as (`endDynasty`): the pages of the player are still theirs.
+      if (id === w.playerId) continue;
       if (w.past[id] === undefined && named.has(id)) rememberDeath(w, id, null, []);
       forget(w, id);
       continue;

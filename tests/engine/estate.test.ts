@@ -868,3 +868,16 @@ describe('what shares had cost goes with them wherever they go (R225)', () => {
     }
   });
 });
+
+it('what a will does not say, where nobody has it by the rule, is of whom the will names, the first who is alive, and nothing stays with the dead', () => {
+  const { w, mother, father } = alone(71);
+  for (const id of [mother, father]) w.persons[id]!.deathDay = w.day;
+  letGoOfDead(w, [mother, father]);
+  // An aunt by marriage alone: nothing would be hers without a will.
+  const uncle = born(w, 60), aunt = born(w, 58);
+  setExtra(w.persons[uncle]!, 'kin', { parents: [], partners: [aunt], children: [] });
+  const [a, b] = [firm(w, [[uncle, 100]]), firm(w, [[uncle, 100]])];
+  give(w, uncle, 5 * M);
+  w.wills[uncle] = { day: w.day, heirId: aunt, shares: { [a.id]: [[aunt, 1000]] }, cash: [], rest: [] };
+  expect(divide(w, uncle)).toMatchObject([{ personId: aunt, cash: 5 * M, shares: [[a.id, 100], [b.id, 100]] }]);
+});

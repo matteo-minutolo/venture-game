@@ -458,7 +458,7 @@ Nei primi trent'anni di gioco non cambia nulla. Poi, poco alla volta:
 
 ## Che cosa manca, per scelta
 
-Non puoi ancora fare debiti. Il tuo personaggio invecchia ma non muore. Arrivano con gli strati seguenti:
+Non puoi ancora fare debiti. Altre cose arrivano con gli strati seguenti:
 
 4. Il resto di **Dinastia**: eredi e successione, poi le grandi famiglie.
 5. **Popolarità pubblica**: media, social, trattamento VIP.

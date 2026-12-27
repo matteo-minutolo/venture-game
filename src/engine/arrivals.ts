@@ -1,19 +1,81 @@
 /** Games begun before anybody played could die, with somebody already old: the years that are certain, and the descendants who may be found, once (`Dynasty.grace`). */
-import type { CommandResult, Id, PassageCommand, World } from './types';
+import { giftsAtBirth, giftsOf } from './abilities';
+import { addMonths, isoFromDay } from './calendar';
+import { meet } from './careers';
+import { bearChild, formBefore } from './children';
+import { NAME_LENGTH } from './creation';
+import { familyGoesOn } from './household';
+import { BIRTH_DRAW } from './kinIds';
+import { tellEstate } from './legacy';
+import { bornLook, lookOf, mixLooks, NATURES } from './looks';
+import { bornRemembered } from './memory';
+import { bringKin } from './people';
+import { firstNameFor } from './relatives';
+import { hash01 } from './rng';
+import { inheritedPull, inheritTraits } from './traits';
+import type { CommandResult, Day, ErrorCode, Id, PassageCommand, World } from './types';
 
-/** Whether, for being in such a game, they do not die yet: asked by health.ts, which then lets them heal. */
+const refuse = (error: ErrorCode): CommandResult => ({ ok: false, error });
+const DAYS_PER_YEAR = 365.2425;
+/** Which draw of who is found is which: the face and the sex of the parent they have in common, their age, how far apart they are, how old the parent was, and for how long they have been gone. */
+const FACE = 60, SEX = 61, AGE = 62, APART = 63, OLDER = 64, GONE = 65;
+/** How many years there are between two of them, and between the eldest and the parent: so many, and how many more at most. */
+const YEARS_APART: [number, number] = [2, 3], PARENT_AT: [number, number] = [24, 10];
+
+/** Whether, for being in such a game, they have years promised, in which they are not seriously ill and do not die: asked by health.ts. */
 export const isInGrace = (w: World, id: Id): boolean => {
   const grace = w.dynasty?.grace;
   return grace !== undefined && id === w.playerId && (grace.until === undefined || w.day < grace.until);
 };
 
-/** STUB of Task 18: in the first month in which the family counts, says until when, and tells it (`yearsAhead`). */
+/** In the first month in which the family counts, says until when those years are, and tells it. */
 export function stepArrivalsMonth(w: World): void {
-  void w;
+  const grace = w.dynasty?.grace;
+  if (grace === undefined || grace.until !== undefined || !familyGoesOn(w)) return;
+  grace.until = addMonths(w.day, 12 * w.pack.params.estate.grace.years);
+  tellEstate(w, 'yearsAhead', { personId: w.playerId }, { date: isoFromDay(grace.until) });
 }
 
-/** STUB of Task 18: up to three who come from them (`Kin.from`), brothers and sisters of one another, with nothing to their name. */
-export function carryOutArrival(w: World, playerId: Id, cmd: Extract<PassageCommand, { c: 'recogniseHeirs' }>): CommandResult {
-  void [w, playerId, cmd];
-  return { ok: false, error: 'nobodyToFind' };
+/** The days on which they were born, the eldest first: all of the ages there may be, and some years apart. */
+function birthDays(w: World, me: Id, n: number): Day[] {
+  const { ages: [youngest, oldest] } = w.pack.params.estate.grace, u = (...which: number[]) => hash01(w.seed, me, BIRTH_DRAW, ...which);
+  const gaps = Array.from({ length: n - 1 }, (_, i) => YEARS_APART[0] + YEARS_APART[1] * u(APART, i)), all = gaps.reduce((sum, gap) => sum + gap, 0);
+  let age = youngest + 0.1 + all + (oldest - youngest - all) * u(AGE);
+  return [age, ...gaps.map((gap) => (age -= gap))].map((years) => w.day - Math.floor(years * DAYS_PER_YEAR));
+}
+
+/**
+ * Those who come from who is played, by however many steps (`Kin.from`): brothers and sisters of one another, of the names and sexes asked for, grown and on their own, with nothing to their name. Of the
+ * parent they had, who came from the player too and is no more, there is a name in the tree. What they are born with is worked out as of any child.
+ */
+export function carryOutArrival(w: World, playerId: Id, { names }: Extract<PassageCommand, { c: 'recogniseHeirs' }>): CommandResult {
+  const grace = w.dynasty?.grace, { descendants } = w.pack.params.estate.grace;
+  if (grace === undefined || grace.came === true) return refuse('nobodyToFind');
+  if (!Array.isArray(names) || names.length === 0 || names.length > descendants) return refuse('notAllowed');
+  const { familyId, lastName } = w.persons[playerId]!;
+  const asked = names.map((one: { firstName: string; sex: 'm' | 'f' } | null) => ({ firstName: typeof one?.firstName === 'string' ? one.firstName.trim() : '', sex: one?.sex }));
+  if (asked.some(({ sex }) => sex !== 'm' && sex !== 'f')) return refuse('notAllowed');
+  if (asked.some(({ firstName }) => firstName === '' || firstName.length > NAME_LENGTH)) return refuse('invalidName');
+  if (asked.some(({ firstName }) => w.identities?.taken.people.includes(`${firstName} ${lastName}`) === true)) return refuse('nameTaken');
+
+  const u = (which: number) => hash01(w.seed, playerId, BIRTH_DRAW, which), born = birthDays(w, playerId, asked.length);
+  const sex = u(SEX) < 0.5 ? 'm' : 'f', nature = Math.floor(u(FACE) * NATURES), look = mixLooks(w.seed, lookOf(w, playerId), bornLook(w.seed, nature, nature), nature);
+  const parent = bringKin(w, {
+    familyId, lastName, sex, look, firstName: firstNameFor(w, sex, lastName, playerId, FACE), birthDay: born[0]! - Math.floor((PARENT_AT[0] + PARENT_AT[1] * u(OLDER)) * DAYS_PER_YEAR),
+    traits: inheritTraits(w, nature, []), kin: { parents: [], partners: [], children: [], from: playerId },
+    ...(w.pack.params.abilities.grows && { gifts: giftsAtBirth(w, nature, [giftsOf(w, w.persons[playerId]!), null], inheritedPull(w, [playerId])) }),
+  }).id;
+  const found = born.map((birthDay, i) => {
+    const person = w.persons[bearChild(w, [parent], birthDay)]!;
+    Object.assign(person, asked[i]!);
+    person.kin!.from = playerId;
+    formBefore(w, person.id);
+    meet(w, person.id);
+    return person;
+  });
+  // While the youngest was already grown.
+  bornRemembered(w, parent, w.day - 1 - Math.floor(u(GONE) * 0.2 * (w.day - born.at(-1)!)));
+  grace.came = true;
+  tellEstate(w, 'descendantsCame', { personId: found[0]!.id }, { n: found.length, names: found.map(({ firstName }) => firstName).join(', ') });
+  return { ok: true };
 }

@@ -6,7 +6,7 @@ import { isFounder } from './captable';
 import { fameOf, fameStars, hasDoneWell, hasLedWell, initialFame } from './fame';
 import { tellHouse } from './greatHouses';
 import { isHolding } from './holdings';
-import { countsInGrown, countsMost, houseOf, isEstablished, membersOf, playedHouse } from './houses';
+import { bornTo, countsInGrown, countsMost, houseOf, isEstablished, membersOf, playedHouse } from './houses';
 import { rolesOf } from './roles';
 import type { Company, Day, Id, World } from './types';
 import { companyOf } from './util';
@@ -78,9 +78,9 @@ export function stepPrestigeYear(w: World): void {
     const familyId = Number(key), { headId, prestige } = w.houses[familyId]!, members = membersOf(w, familyId);
     const isHeld = fameStars(fameOf(w, headId)) >= fadeStars || countsInGrown(w, members);
     bumpPrestige(w, familyId, yearsGain(w, prestige, creditOf(w, members)) - (isHeld ? 0 : fadeY * prestige));
-    for (const id of w.families[familyId]!.memberIds) {
+    for (const id of bornTo(w, familyId)) {
       const person = w.persons[id]!;
-      if (person.deathDay === null && id !== w.playerId && yearsBetween(person.birthDay, w.day) === OF_AGE) person.repIndustry = Math.max(person.repIndustry, byName(w, familyId));
+      if (id !== w.playerId && yearsBetween(person.birthDay, w.day) === OF_AGE) person.repIndustry = Math.max(person.repIndustry, byName(w, familyId));
     }
   }
 }

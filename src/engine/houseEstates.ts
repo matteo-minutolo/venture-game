@@ -9,8 +9,9 @@ import { yearsBetween, ymd } from './calendar';
 import { companiesOf, holdersOf } from './captable';
 import { holdingsById, isHolding } from './holdings';
 import { livesByThemself } from './houseLives';
-import { houseOf } from './houses';
+import { bornHouseOf, houseOf } from './houses';
 import { tieBetween } from './houseTies';
+import { isRealCompany } from './identities';
 import { isMinor, kinOf, relationOf, spouseOf } from './kin';
 import { HOUSE_DRAW } from './kinIds';
 import { abilityStars } from './knowledge';
@@ -52,7 +53,7 @@ function willFor(w: World, headId: Id): Omit<Will, 'day'> | null {
   if (!livesByThemself(w, headId) || yearsBetween(w.persons[headId]!.birthDay, w.day) < WILL_FROM) return null;
   if (!isTheirWay(w, headId, w.pack.params.houses.ways.wills, leverOf(w, headId, 'patience', null), WRITES)) return null;
   const { familyId } = w.persons[headId]!, children = alive(w, kinOf(w, headId).children);
-  const own = children.filter((id) => w.persons[id]!.familyId === familyId && !isMinor(w, id)).sort((a, b) => w.persons[a]!.birthDay - w.persons[b]!.birthDay || a - b);
+  const own = children.filter((id) => bornHouseOf(w, id) === familyId && !isMinor(w, id)).sort((a, b) => w.persons[a]!.birthDay - w.persons[b]!.birthDay || a - b);
   const [eldest] = own;
   if (eldest === undefined) return null;
   if (!isTheirWay(w, headId, 0.5, -leverOf(w, headId, 'loyalty', null), TO_ONE)) return { heirId: eldest, shares: {}, cash: [], rest: [] };
@@ -79,13 +80,13 @@ function writeWill(w: World, headId: Id): void {
 const areAtOdds = (w: World, ids: readonly Id[]): boolean => ids.some((id) => (w.bonds[id] ?? []).some(({ to, notes }) => ids.includes(to) && notes.some(([kind]) => kind === 'slighted')));
 /** Whether two of those are of two families at feud. */
 function areAtFeud(w: World, ids: readonly Id[]): boolean {
-  const families = [...new Set(ids.map((id) => w.persons[id]!.familyId))];
+  const families = [...new Set(ids.flatMap((id) => bornHouseOf(w, id) ?? []))];
   return families.some((a, i) => families.slice(i + 1).some((b) => tieBetween(w, a, b)?.kind === 'feud'));
 }
 
 /**
  * Somebody of a great family has died, and what they had is divided: where the heirs would lose what the family decides for, for none of them has more than half of it, they agree to vote as one, or they do not:
- * once for all of it. Nobody who is not of age does, nor where one holds it against another. Who leads is who decides for the family, or else who has the most.
+ * once for all of it. Nobody who is not of age does, nor where one holds it against another, nor in a company with a real name. Who leads is who decides for the family, or else who has the most.
  */
 export function agreeAmongHeirs(w: World, deadId: Id, parts: readonly EstatePart[]): void {
   const familyId = houseOf(w, deadId) ?? w.persons[deadId]!.familyId, house = w.houses[familyId];
@@ -95,7 +96,7 @@ export function agreeAmongHeirs(w: World, deadId: Id, parts: readonly EstatePart
   const divided = [...new Set(parts.flatMap(({ shares }) => shares.map(([companyId]) => companyId)))].sort((a, b) => a - b);
   for (const companyId of divided) {
     const c = w.companies[companyId];
-    if (c === undefined || controllerOf(blocOf(w, c), c.sharesOutstanding) !== null) continue;
+    if (c === undefined || isRealCompany(w, companyId) || controllerOf(blocOf(w, c), c.sharesOutstanding) !== null) continue;
     const by = byHand(w, c), members = heirs.filter((id) => (c.shares[id] ?? 0) > 0 && pactOf(w, c, id) === null);
     if (members.length < 2 || 2 * members.reduce((sum, id) => sum + (by[id] ?? 0), 0) <= c.sharesOutstanding) continue;
     agreeOn(w, c, members.includes(house.headId) ? house.headId : members.reduce((most, id) => (by[id]! > by[most]! ? id : most)), members);
@@ -109,7 +110,7 @@ export function agreeAmongHeirs(w: World, deadId: Id, parts: readonly EstatePart
 const sharedBy = (w: World, familyId: Id): Company[] => holdingsById(w).filter((c) => {
   const holders = holdersOf(w, c.id).map(({ holderId }) => holderId);
   if (holders.length < 2 || !holders.every((id) => livesByThemself(w, id))) return false;
-  const own = holders.find((id) => w.persons[id]!.familyId === familyId);
+  const own = holders.find((id) => bornHouseOf(w, id) === familyId);
   return own !== undefined && holders.every((id) => id === own || relationOf(w, own, id) !== null);
 });
 
@@ -140,7 +141,7 @@ function part(w: World, h: Company): boolean {
  * each for themself. It does their name no good.
  */
 function fallOut(w: World, familyId: Id): void {
-  const pacts = Object.values(w.pacts).filter(({ memberIds }) => memberIds.every((id) => livesByThemself(w, id)) && memberIds.some((id) => w.persons[id]!.familyId === familyId));
+  const pacts = Object.values(w.pacts).filter(({ memberIds }) => memberIds.every((id) => livesByThemself(w, id)) && memberIds.some((id) => bornHouseOf(w, id) === familyId));
   const shared = sharedBy(w, familyId);
   if (pacts.length === 0 && shared.length === 0) return;
   const { houses: { ways: { quarrelY }, prestige: { quarrel } } } = w.pack.params;

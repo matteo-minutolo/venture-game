@@ -19,7 +19,7 @@ import { richestPersons } from './rankings';
 import { mayLeave } from './relatives';
 import { hash01 } from './rng';
 import { PUBLIC } from './types';
-import type { Company, Day, Id, World } from './types';
+import type { Company, Day, Id, Person, World } from './types';
 import { companiesById, companyOf } from './util';
 
 /** The month in which it is seen which are great families still, and which have come to be: once what a year has brought is in the accounts. */
@@ -38,19 +38,64 @@ export const isGreat = (w: World, familyId: Id): boolean => {
   return house !== undefined && (familyId !== w.dynasty?.familyId || (house.great !== undefined && house.great.until === undefined));
 };
 
-/** The great family somebody is of: their own, or else that of who they are married to, or were until death, as long as somebody of it comes from them; null for almost everybody. Of who is played, that of the dynasty. */
-export function houseOf(w: World, personId: Id): Id | null {
-  if (personId === w.playerId) return playedHouse(w);
-  const person = w.persons[personId];
+const hasBeenPlayed = (w: World, id: Id): boolean => w.dynasty?.heads.some(({ personId }) => personId === id) ?? false;
+
+/** Whether that parent has been played, and the child came to them then, by birth or adoption: whoever was born to another great family before that is of it, and stays. */
+function cameToPlayed(w: World, { id, familyId, birthDay }: Pick<Person, 'id' | 'familyId' | 'birthDay'>, parentId: Id): boolean {
+  const from = w.dynasty?.heads.find(({ personId }) => personId === parentId)?.from ?? (parentId === w.playerId ? w.day : null);
+  return from !== null && (!isHouse(w, familyId) || familyId === w.dynasty?.familyId || birthDay >= from || w.persons[id]?.adopted === true);
+}
+
+/**
+ * Whether somebody who has not the surname of the family that is played is of it all the same (R270): who came to somebody who has been played (`played`); and who was born to one of these (`through`), but for who has the surname of another great family from their other parent. Not who
+ * has been played themself: from the day they retire they are of the family they were born to. In a game begun before the great families only who is played is, as it was.
+ */
+function byPlayed(w: World, one: Pick<Person, 'id' | 'familyId' | 'birthDay'>): 'played' | 'through' | null {
+  if (w.pack.params.houses.reach !== 'world') return null;
+  const { parents } = kinOf(w, one.id);
+  if (parents.some((parentId) => cameToPlayed(w, one, parentId))) return 'played';
+  return parents.some((parentId) => {
+    const parent = w.persons[parentId] ?? w.past[parentId];
+    return parent !== undefined && (!isHouse(w, one.familyId) || one.familyId === parent.familyId) && kinOf(w, parentId).parents.some((id) => cameToPlayed(w, parent, id));
+  }) ? 'through' : null;
+}
+
+/** The great family somebody was born to, or is of for who is played (`byPlayed`): not that of who they have married. Alive or remembered. */
+export function bornHouseOf(w: World, personId: Id): Id | null {
+  const mine = playedHouse(w), person = w.persons[personId] ?? w.past[personId];
+  if (personId === w.playerId) return mine;
   if (person === undefined) return null;
-  if (isHouse(w, person.familyId)) return person.familyId;
-  if (person.kin === undefined) return null;
-  const spouse = person.wed === undefined ? undefined : w.persons[person.wed.to];
-  if (spouse !== undefined) return isHouse(w, spouse.familyId) ? spouse.familyId : null;
+  if (mine !== null && person.familyId !== mine && byPlayed(w, person) !== null) return mine;
+  return isHouse(w, person.familyId) ? person.familyId : null;
+}
+
+/** That of who they are married to, or were until death, as long as somebody of it comes from them; null for none. */
+function weddedHouseOf(w: World, { id, wed, kin }: Person): Id | null {
+  if (kin === undefined) return null;
+  if (wed !== undefined && w.persons[wed.to] !== undefined) return bornHouseOf(w, wed.to);
   // A widow, or a widower, is still of the family of their children: and has a part of what there is.
-  const { partners, children, former } = person.kin, last = partners.at(-1);
+  const { partners, children, former } = kin, last = partners.at(-1), mine = playedHouse(w);
   if (last === undefined || former?.includes(last) === true || w.persons[last]?.deathDay === null) return null;
-  return children.map((id) => w.persons[id]).find((child) => child?.deathDay === null && isHouse(w, child.familyId))?.familyId ?? null;
+  const isTheirs = (other: Id) => (w.pack.params.houses.reach === 'world' && hasBeenPlayed(w, other)) || bornHouseOf(w, other) === mine;
+  for (const childId of children) {
+    const child = w.persons[childId];
+    if (child?.deathDay !== null) continue;
+    // Who is played may come from them, and is of the family of the dynasty for themself and not for their parents.
+    if (mine !== null && bornHouseOf(w, childId) === mine && kinOf(w, childId).parents.some((other) => other !== id && isTheirs(other))) return mine;
+    if (isHouse(w, child.familyId)) return child.familyId;
+  }
+  return null;
+}
+
+/**
+ * The great family somebody is of: that they were born to, or are of for who is played, or else that of who they are married to; null for almost everybody. Whoever is of the family that is played only through a parent
+ * goes, without its surname, into the great family they marry into.
+ */
+export function houseOf(w: World, personId: Id): Id | null {
+  const born = bornHouseOf(w, personId), person = w.persons[personId];
+  if (person === undefined) return null;
+  if (born === null) return weddedHouseOf(w, person);
+  return personId !== w.playerId && person.familyId !== born && byPlayed(w, person) === 'through' ? weddedHouseOf(w, person) ?? born : born;
 }
 
 /** The name by which it is told of: its surname, with that of its head where another has the same. That of who is played is always its surname alone. */
@@ -61,11 +106,21 @@ export function houseName(w: World, familyId: Id): string {
   return head === undefined ? name : `${name} di ${head.firstName}`;
 }
 
-/** Who is alive and of that family: born to it, married to one of these, or left by one of them, unless they are of another great one; ascending. */
+/** Who may be born to that family: all who have its surname; and of that of who is played also those who come from who has been played (`byPlayed`). */
+function whoMayBe(w: World, familyId: Id): Id[] {
+  const born = w.families[familyId]?.memberIds ?? [];
+  if (w.dynasty === null || familyId !== playedHouse(w)) return born;
+  const played = [w.playerId!, ...w.dynasty.heads.map(({ personId }) => personId)], children = played.flatMap((id) => kinOf(w, id).children);
+  return [...new Set([...born, w.playerId!, ...children, ...children.flatMap((id) => kinOf(w, id).children)])];
+}
+
+/** Those of a family who were born to it, or are of it for who is played (`bornHouseOf`), alive: not who has married into it. */
+export const bornTo = (w: World, familyId: Id): Id[] => whoMayBe(w, familyId).filter((id) => w.persons[id]?.deathDay === null && (bornHouseOf(w, id) ?? familyId) === familyId);
+
+/** Who is alive and of that family, by `houseOf`: born to it, or come from who is played, married to one of these, or left by one of them, unless they are of another great one; ascending. */
 export function membersOf(w: World, familyId: Id): Id[] {
-  const own = w.families[familyId]?.memberIds ?? [];
-  const others = own.flatMap((id) => [spouseOf(w, id) ?? [], kinOf(w, id).parents].flat()).filter((id) => w.persons[id]?.deathDay === null && houseOf(w, id) === familyId);
-  return [...new Set([...own, ...others])].sort((a, b) => a - b);
+  const own = whoMayBe(w, familyId), others = own.flatMap((id) => [spouseOf(w, id) ?? [], kinOf(w, id).parents].flat());
+  return [...new Set([...own, ...others])].filter((id) => w.persons[id]?.deathDay === null && houseOf(w, id) === familyId).sort((a, b) => a - b);
 }
 
 /** That of who is played has a page, a name and ties from the first day, great or not, with as much of a name as they come from. */
@@ -269,7 +324,7 @@ export function forgetOldHouses(w: World, named: ReadonlySet<Id> = new Set()): v
 export function headAfter(w: World, familyId: Id, leaverId: Id): Id | null {
   const children = kinOf(w, leaverId).children, named = w.wills[leaverId]?.heirId;
   const rank = (id: Id) => (id === named ? 0 : isMinor(w, id) ? 3 : children.includes(id) ? 1 : 2);
-  const own = (w.families[familyId]?.memberIds ?? []).filter((id) => id !== leaverId && id !== w.playerId && w.persons[id]?.deathDay === null);
+  const own = bornTo(w, familyId).filter((id) => id !== leaverId && id !== w.playerId);
   return own.sort((a, b) => rank(a) - rank(b) || w.persons[a]!.birthDay - w.persons[b]!.birthDay || a - b)[0] ?? null;
 }
 

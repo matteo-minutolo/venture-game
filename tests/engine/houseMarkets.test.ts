@@ -9,6 +9,7 @@ import { makeTie, stepTiesMonth, tieBetween, tieTerms } from '../../src/engine/h
 import { checkInvariants } from '../../src/engine/invariants';
 import { endCompany } from '../../src/engine/lifecycle';
 import { problemsInSave } from '../../src/engine/save';
+import { passOn } from '../../src/engine/succession';
 import type { Company, Id, World } from '../../src/engine/types';
 import { houseView, newsView } from '../../src/engine/views';
 import { houseNewsText } from '../../src/i18n/houseNews';
@@ -71,11 +72,48 @@ describe('a market is taken', () => {
     };
     const much = fight([200, 200, 200, 190, 170, 110], [50, 50, 60, 100, 150, 240]);
     expect(much.found).toEqual(much.expected);
-    expect(fight([200, 200, 200, 200, 195, 190], [50, 50, 60, 100, 150, 240]).found).toEqual([]);
+    // Of two years that are the same but for how much goes from the one to the other, in the last of them: a third of it, and a twentieth.
+    const third = fight([200, 200, 200, 200, 200, 60], [210, 210, 210, 210, 210, 350]);
+    expect(third.found).toEqual(third.expected);
+    expect(fight([200, 200, 200, 200, 200, 180], [210, 210, 210, 210, 210, 230]).found).toEqual([]);
     expect(fight([200, 200, 200, 190, 170, 110], [150, 150, 150, 150, 150, 152]).found).toEqual([]);
     // Nor from who is still behind.
     expect(fight([200, 200, 200, 190, 170, 110], [10, 10, 20, 40, 60, 90]).found).toEqual([]);
   }, 60_000);
+
+  it('one of each other family, and of two markets lost to the same that in which it was the first, whichever is found before', () => {
+    for (const isFirstBefore of [true, false]) {
+      const { w, ally, foe, heads: [one, other] } = scene(), SECOND = 'alimentare';
+      for (const id of w.companyIds) if (w.companies[id]!.sectorId === SECOND) w.companies[id]!.sectorId = 'media';
+      const first = () => [sells(w, one, 'Vecchia', [100, 100, 100, 100, 100, 100]), sells(w, other, 'Giovane', [10, 20, 40, 60, 90, 130])] as const;
+      const part = () => {
+        const all = [sells(w, mkPerson(w).id, 'Prima', [900, 900, 900, 900, 900, 900]), sells(w, one, 'Calata', [200, 200, 200, 190, 170, 110]), sells(w, other, 'Cresciuta', [50, 50, 60, 100, 150, 240])];
+        for (const c of all) c.sectorId = SECOND;
+      };
+      if (!isFirstBefore) part();
+      const [old, young] = first();
+      if (isFirstBefore) part();
+      expect(fightsLost(w, ally), String(isFirstBefore)).toEqual([{ withId: foe, sectorId: SECTOR, companyId: young.id, lostId: old.id, isFirst: true }]);
+      // Without that one it is the other.
+      old.sectorId = 'media';
+      expect(fightsLost(w, ally)).toMatchObject([{ withId: foe, sectorId: SECOND, isFirst: false }]);
+    }
+  }, 60_000);
+
+  it('never where one of the two companies has a real name: nothing is made up about it, neither a feud nor a word (R268)', () => {
+    for (const which of ['neither', 'loser', 'taker', 'both'] as const) for (const before of [null, 'alliance'] as const) {
+      const { w, me, ally, foe, heads: [one, other] } = scene();
+      const old = sells(w, one, 'Vecchia', [100, 100, 100, 100, 100, 100]), young = sells(w, other, 'Giovane', [10, 20, 40, 60, 90, 130]);
+      const real = which === 'neither' ? [] : which === 'loser' ? [old] : which === 'taker' ? [young] : [old, young];
+      w.identities = { packId: 'x', title: 'x', companies: Object.fromEntries(real.map(({ id }) => [id, {} as never])), personIds: [], familyIds: [], drawnNames: {}, taken: { companies: [], people: [] } };
+      if (before !== null) makeTie(w, ally, foe, before, 'card', [one, other]);
+      expect(fightsLost(w, ally), which).toHaveLength(which === 'neither' ? 1 : 0);
+      aYear(w);
+      const tie = tieBetween(w, ally, foe);
+      expect([tie?.kind, tie?.market !== undefined], which).toEqual(which === 'neither' ? [before ?? 'feud', true] : [before ?? undefined, false]);
+      expect(newsView(w, me, 0, 9, false, ['feudBegun', 'allianceWorn']).rows.filter(({ data }) => data.taker !== undefined), which).toHaveLength(which === 'neither' ? 1 : 0);
+    }
+  }, 120_000);
 
   it('only between companies of weight, that have grown, in the same market, and in which each family counts the most', () => {
     const lost = (change: (one: { w: World; old: Company; young: Company }) => void) => {
@@ -208,6 +246,18 @@ describe('what comes of it', () => {
       expect(tieTerms(w, me, foe).peace).not.toBeNull();
       expect(newsView(w, me, 0, 1, true, ['feudBegun']).rows[0]!.data).toMatchObject({ why: 'market', first: 1 });
     }
+  }, 60_000);
+
+  it('is of the family that is played, and not of that they were born to, when who is played has the surname of another (R268)', () => {
+    const { w, me, mine, ally, foe, children: [[pia]], heads: [, other] } = scene();
+    beginWedding(w, me, pia);
+    passOn(w, pia, 'chosen');
+    sells(w, pia, 'Vecchia', [100, 100, 100, 100, 100, 100]);
+    sells(w, other, 'Giovane', [10, 20, 40, 60, 90, 130]);
+    expect([mine, ally].map((id) => fightsLost(w, id).length)).toEqual([1, 0]);
+    w.houseTies = [];
+    aYear(w);
+    expect([tieBetween(w, mine, foe), tieBetween(w, ally, foe)]).toMatchObject([{ kind: 'feud', why: 'market', personIds: [pia, other] }, null]);
   }, 60_000);
 
   it('nothing in a game begun before them, nor for one that is no great family', () => {

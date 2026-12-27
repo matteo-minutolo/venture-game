@@ -170,6 +170,12 @@ describe('heirs who have divided', () => {
   }
   const agrees = (seed: number) => { const { w, companyId } = divided(seed); return pactsOn(w, companyId).length > 0; };
 
+  it('agree to nothing in a company with a real name (R268)', () => {
+    const seed = seedWhere(agrees);
+    const { w, companyId } = divided(seed, (one) => (one.w.identities = { packId: 'x', title: 'x', companies: { [one.companyIds[0]]: {} as never }, personIds: [], familyIds: [], drawnNames: {}, taken: { companies: [], people: [] } }));
+    expect(pactsOn(w, companyId)).toEqual([]);
+  }, 60_000);
+
   it('may agree to vote as one, led by who decides for the family now: together they go on deciding for what none of them has alone', () => {
     const n = 60, yes = Array.from({ length: n }, (_, i) => Number(agrees(i + 1)));
     const { pacts } = start.pack.params.houses.ways;

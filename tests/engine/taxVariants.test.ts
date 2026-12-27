@@ -21,7 +21,7 @@ const RELIEF: TaxVariants = { relief: { part: 0.5, years: 5 } };
 const yearsAgo = (w: World, n: number) => w.day - Math.ceil(n * 365.2425) - 3;
 
 /** A relative of eighty who leaves so much of a company, and no cash, to two children, all of it to the first unless they are told otherwise. */
-function scene(rules: TaxVariants, { stake = 700, holding = 0, equal = false } = {}) {
+function scene(rules: TaxVariants, { stake = 700, holding = 0, equal = false, bought = 20 } = {}) {
   const w = withPlayer('medium', { world: mkWorld(9) }), me = w.playerId!;
   for (const sector of w.pack.sectors) sector.foundingRate = 0;
   Object.assign(w.pack.params.estate.tax, rules);
@@ -35,6 +35,9 @@ function scene(rules: TaxVariants, { stake = 700, holding = 0, equal = false } =
   if (holding === 0) issueShares(w, c.id, dead, stake);
   issueShares(w, c.id, friend, 1_000 - stake);
   const h = holding === 0 ? null : mkHolding(w, { ceoId: dead, holders: [[dead, 1_000]], owns: [[c.id, 0.7]], cash: holding });
+  // Theirs for long, unless it is said otherwise.
+  for (const key in w.heldSince) w.heldSince[key] = yearsAgo(w, bought);
+  if (h !== null) h.holding!.books.costDay[c.id] = yearsAgo(w, bought);
   const die = () => {
     w.persons[dead]!.deathDay = w.day;
     rememberThoseWhoDied(w, [dead]);
@@ -85,6 +88,14 @@ describe('what waits for who commands', () => {
     const less = scene(RELIEF, { stake: 500 });
     less.die();
     expect(heldOf(less.w, less.one)).toBe(0);
+  });
+
+  it('is nothing on what was bought less than five years before, in a holding of long ago too', () => {
+    for (const holding of [0, 1 * M]) for (const bought of [4, 6]) {
+      const { w, one, die } = scene(RELIEF, { holding, bought });
+      die();
+      expect(heldOf(w, one) > 0).toBe(bought === 6);
+    }
   });
 
   it('of a holding is only what the companies in it are worth, and never its cash; nor what a company has in hand and does not work with', () => {

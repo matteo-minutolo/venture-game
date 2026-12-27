@@ -79,6 +79,9 @@ export function founderOf({ seed, size, cashPart, stake = 0.7, children = [36, 3
   const wanted = Math.floor(stake * c.sharesOutstanding);
   for (const { holderId, shares } of holdersOf(w, c.id)) transferShares(w, c.id, holderId, me, Math.min(shares, Math.floor((shares * wanted) / c.sharesOutstanding)));
   onPlayerPurchase(w, me, c.id, Math.round(0.02 * worthIn(w, c, me)));
+  // Theirs since the company was founded.
+  w.player!.costDay[c.id] = c.foundedDay;
+  w.heldSince[`${me}:${c.id}`] = c.foundedDay;
   appointCeo(w, c, me, 'founded');
   syncBoard(w, c);
   const cash = Math.round(cashPart * worthIn(w, c, me));

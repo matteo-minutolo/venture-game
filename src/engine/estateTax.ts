@@ -121,18 +121,34 @@ const commandsAlone = (w: World, c: Company, personId: Id): boolean => 2 * heldB
 /** Money that a company has beyond a year of what it costs is not what it works with: or a fortune put in it before a death would be taxed as a company. */
 const atWork = (w: World, c: Company): Cents => Math.max(0, publicWorth(w, c) - Math.max(0, balance(w, c.id) - 12 * c.costsM));
 
+/** Since when somebody, or a holding, has the shares of the company: the middle day of what they paid, where it is written; or one share of long ago would be enough. */
+function sinceWhen(w: World, holderId: Id, companyId: Id): Day {
+  const books = holderId === w.playerId ? w.player!.costDay : w.companies[holderId]?.holding?.books.costDay;
+  return books?.[companyId] ?? w.heldSince[`${holderId}:${companyId}`] ?? w.day;
+}
+/** The companies that the dead had, by themself or under a holding, for as long as an heir must keep them: what is bought on the eve of a death is taxed as the money it was. To be asked before anything is moved. */
+export function longHeld(w: World, holderId: Id, into = new Set<Id>()): Set<Id> {
+  const { relief } = w.pack.params.estate.tax;
+  if (relief === undefined) return into;
+  for (const id of companiesOf(w, holderId)) {
+    if (isHolding(companyOf(w, id))) longHeld(w, id, into);
+    else if (addMonths(sinceWhen(w, holderId, id), 12 * relief.years) <= w.day) into.add(id);
+  }
+  return into;
+}
+
 /** Of those shares of a company, or of a holding, what is in companies that the heir commands, by company; of a holding nothing else: neither its cash nor the little it has of others. */
-function commandedIn(w: World, heirId: Id, companyId: Id, part: number, into: Map<Id, number>): void {
+function commandedIn(w: World, heirId: Id, companyId: Id, part: number, old: ReadonlySet<Id>, into: Map<Id, number>): void {
   const c = companyOf(w, companyId);
-  if (isHolding(c)) for (const id of companiesOf(w, companyId)) commandedIn(w, heirId, id, (part * companyOf(w, id).shares[companyId]!) / companyOf(w, id).sharesOutstanding, into);
-  else if (commandsAlone(w, c, heirId)) into.set(companyId, (into.get(companyId) ?? 0) + part * atWork(w, c));
+  if (isHolding(c)) for (const id of companiesOf(w, companyId)) commandedIn(w, heirId, id, (part * companyOf(w, id).shares[companyId]!) / companyOf(w, id).sharesOutstanding, old, into);
+  else if (old.has(companyId) && commandsAlone(w, c, heirId)) into.set(companyId, (into.get(companyId) ?? 0) + part * atWork(w, c));
 }
 
 /** Once the shares have moved: puts off a part of the tax on what they command from now on, and takes it off `EstatePart.tax`. */
-export function putOffTax(w: World, part: EstatePart, fromId: Id): void {
+export function putOffTax(w: World, part: EstatePart, fromId: Id, old: ReadonlySet<Id>): void {
   const { relief, years } = w.pack.params.estate.tax, had = hadBy(w, part), commanded = new Map<Id, number>();
   if (relief === undefined || part.tax === 0) return;
-  for (const [id, shares] of part.shares) commandedIn(w, part.personId, id, shares / companyOf(w, id).sharesOutstanding, commanded);
+  for (const [id, shares] of part.shares) commandedIn(w, part.personId, id, shares / companyOf(w, id).sharesOutstanding, old, commanded);
   const { tax } = part;
   for (const [companyId, worth] of commanded) {
     const left = Math.min(part.tax, Math.floor(relief.part * tax * Math.min(1, worth / had)));
@@ -143,7 +159,7 @@ export function putOffTax(w: World, part: EstatePart, fromId: Id): void {
 }
 
 /** Each month: what waited for who does not command any more, or has sold, is due from now on as any other; for who still does on the last day, and of a company that went bankrupt, it is owed no more. */
-function stepReliefs(w: World): void {
+export function stepReliefs(w: World): void {
   for (const due of w.taxDue) {
     if (due.held === undefined) continue;
     const { companyId, until } = due.held, c = w.companies[companyId];

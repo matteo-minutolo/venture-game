@@ -5,7 +5,7 @@
 import { note } from './bonds';
 import { addMonths, yearsBetween } from './calendar';
 import { companiesOf, transferShares } from './captable';
-import { addTaxToCost, duesOf, givenBy, hadBy, passDues, payAtOnce, putOffTax, shareOut, taxParts, worthForTax } from './estateTax';
+import { addTaxToCost, duesOf, givenBy, hadBy, longHeld, passDues, payAtOnce, putOffTax, shareOut, taxParts, worthForTax } from './estateTax';
 import { basisOf } from './basis';
 import { takeWithCost } from './gifts';
 import { isMinor, kinOf, relationOf, relativesOf, spouseOf } from './kin';
@@ -207,7 +207,7 @@ export function settleEstate(w: World, deadId: Id, parts: EstatePart[]): EstateP
   if (isMended(w, deadId, new Set(companiesOf(w, deadId)))) tellEstate(w, 'willMended', { personId: deadId }, {});
   const slights = slightsOf(w, deadId, parts);
   taxParts(w, deadId, parts);
-  const hole = Math.max(0, -balance(w, deadId));
+  const hole = Math.max(0, -balance(w, deadId)), old = longHeld(w, deadId);
   // By what each has had, and not by what is left of it: where that is next to nothing, some would owe more than they have had.
   const had = parts.map((part) => ({ personId: part.personId, value: hadBy(w, part) }));
   const all = had.reduce((sum, { value }) => sum + value, 0), theirs = Math.min(hole, all);
@@ -226,7 +226,7 @@ export function settleEstate(w: World, deadId: Id, parts: EstatePart[]): EstateP
     }
   });
   for (const part of parts) {
-    putOffTax(w, part, deadId);
+    putOffTax(w, part, deadId, old);
     addTaxToCost(w, part);
   }
   const dues = passDues(w, deadId, had, all - theirs);

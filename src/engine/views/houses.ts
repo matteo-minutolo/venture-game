@@ -4,7 +4,7 @@ import { decidedBy } from '../blocs';
 import { isoFromDay } from '../calendar';
 import { companiesOf } from '../captable';
 import { fameOf, fameStars } from '../fame';
-import { houseOf, isHouse, membersOf, playedHouse } from '../houses';
+import { countsMost, houseOf, isHouse, membersOf, playedHouse } from '../houses';
 import { isHolding } from '../holdings';
 import { tieTerms, tiesWith } from '../houseTies';
 import { isMinor, relationOf } from '../kin';
@@ -20,13 +20,13 @@ import { lifePerson } from './news';
 
 const nameOf = (w: World, familyId: Id): string => w.families[familyId]?.name ?? '';
 
-/** Each company, that works or not, for which somebody of the family decides with more than half of its votes, by themself or through holdings; ascending. */
+/** Each company where nobody has more votes than the family has together, themselves or through holdings, and theirs are enough to count (`countsMost`), and each holding of which somebody of theirs has more than half; ascending. */
 function companiesLed(w: World, members: readonly Id[]): Id[] {
   const held = new Set(members.flatMap((id) => companiesOf(w, id)));
   for (const id of held) if (isHolding(companyOf(w, id))) for (const under of companiesOf(w, id)) held.add(under);
   return [...held].filter((id) => {
     const c = companyOf(w, id);
-    return controllerOf(Object.fromEntries(members.map((one) => [one, decidedBy(w, c, one)])), c.sharesOutstanding) !== null;
+    return isHolding(c) ? controllerOf(Object.fromEntries(members.map((one) => [one, decidedBy(w, c, one)])), c.sharesOutstanding) !== null : countsMost(w, c, members);
   }).sort((a, b) => a - b);
 }
 
@@ -74,7 +74,7 @@ export function houseView(w: World, obs: Id, familyId: Id): HouseView | null {
   const members = membersOf(w, familyId), { headId } = w.houses[familyId]!;
   const refs = companiesLed(w, members).map((id): CompanyRef & { isHolding: boolean } => ({ id, name: companyOf(w, id).name, isHolding: isHolding(companyOf(w, id)) }));
   return {
-    ...rowOf(w, familyId), ties: tieViews(w, familyId), led: refs,
+    ...rowOf(w, familyId), countsFrom: w.pack.params.houses.rise.votes, ties: tieViews(w, familyId), led: refs,
     people: members.map((id) => ({ person: lifePerson(w, id)!, age: age(w, w.persons[id]!), relation: id === headId ? 'self' : relationOf(w, headId, id) ?? 'relative', isMinor: isMinor(w, id), isHead: id === headId })),
     may: stateOf(w, obs) === null ? { alliance: 'notAHouse', peace: null } : tieTerms(w, obs, familyId),
   };

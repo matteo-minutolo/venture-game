@@ -8,7 +8,7 @@ export const HOUSES_FOR_OLD_GAMES = {
   reach: 'player',
   perScale: 20,
   most: 40,
-  rise: { richest: 100, stars: 3 },
+  rise: { votes: 0.2, richest: 100, stars: 3 },
   fall: { years: 10 },
   members: 10,
   rememberedYears: 60,

@@ -2056,7 +2056,7 @@ export interface HouseRow {
   head: { person: LifePerson; age: number; fame: number };
   members: number;
   worth: { low: Cents; high: Cents };
-  /** How many companies that work somebody of theirs decides for. */
+  /** In how many companies that work nobody has more votes than they have together, and theirs are enough to count (`HouseView.countsFrom`). */
   companies: number;
   /** With that of the player; null for none. */
   tie: HouseTieView | null;
@@ -2067,7 +2067,10 @@ export interface HousesView { total: number; areThereOthers: boolean; mine: Hous
 
 export interface HouseView extends HouseRow {
   ties: HouseTieView[];
+  /** Those of `companies`, and the holdings of theirs. */
   led: (CompanyRef & { isHolding: boolean })[];
+  /** With what part of the votes one counts in a company where nobody has more, 0..1. */
+  countsFrom: number;
   /** What each is to the head. */
   people: { person: LifePerson; age: number; relation: Relation | 'self'; isMinor: boolean; isHead: boolean }[];
   /** What the player may ask of them: why not, or null if they may; and what peace would cost, null where there is no feud. */

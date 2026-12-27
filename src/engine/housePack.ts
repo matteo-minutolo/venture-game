@@ -8,8 +8,11 @@ export interface HouseParams {
   /** How many there are in a world of scale 1, and at most in any; that of the player takes nobody's place. */
   perScale: number;
   most: number;
-  /** Which families may be: those who decide for an established company and whose head is among so many of the richest, or with so many stars of prestige. */
-  rise: { richest: number; stars: number };
+  /**
+   * Which families may be: those who count for more than anybody in an established company, with so much of its votes at least (`votes`, 0..1), and whose head is among so many of the richest, or with so many stars of
+   * prestige. Not only those with more than half: as companies grow old their shares are of ever more people, and after a century nobody has more than half of any.
+   */
+  rise: { votes: number; richest: number; stars: number };
   /** After how many years with nothing to hold it up one is a family as any other. */
   fall: { years: number };
   /** How many living members a family has, more or less: with as many it has no more children while its line is not short, and beyond the furthest branches from the head leave the scene, unless somebody of them has shares or a post, or a parent who stays. And for how many years the dead of theirs are remembered for that alone. */
@@ -69,7 +72,7 @@ const stars = z.number().min(1).max(5);
 export const housesSchema = z.strictObject({
   reach: z.enum(['world', 'player']),
   perScale: z.number().min(0).max(100), most: z.int().min(0).max(200),
-  rise: z.strictObject({ richest: z.int().min(1).max(1000), stars }),
+  rise: z.strictObject({ votes: part, richest: z.int().min(1).max(1000), stars }),
   fall: z.strictObject({ years }),
   members: z.int().min(2).max(40), rememberedYears: years,
   ways: z.strictObject({ among: part, wills: part, early: part, pacts: part, quarrelY: part }),

@@ -2,7 +2,7 @@
 import type { Id } from '../../../engine/types';
 import type { HouseRow, HouseTieView, HouseView } from '../../../engine/viewTypes';
 import { relationWord } from '../../../i18n/family';
-import { fmtExactMoney, fmtNames, fmtNumber, fmtStars } from '../../../i18n/format';
+import { fmtExactMoney, fmtNames, fmtNumber, fmtPctWithArticle, fmtStars } from '../../../i18n/format';
 import { housesPage as t } from '../../../i18n/housesPage';
 import { fill, it } from '../../../i18n/it';
 import { useStore } from '../../store';
@@ -78,7 +78,7 @@ function People({ house: { people, head } }: { house: HouseView }) {
   );
 }
 
-function Companies({ house: { led, isMine } }: { house: HouseView }) {
+function Companies({ house: { led, isMine, countsFrom } }: { house: HouseView }) {
   // Those that work first: a holding is only how they are held.
   const all = [...led].sort((a, b) => Number(a.isHolding) - Number(b.isHolding)), shown = all.length > MOST_COMPANIES ? all.slice(0, MOST_COMPANIES - 1) : all;
   return (
@@ -90,6 +90,7 @@ function Companies({ house: { led, isMine } }: { house: HouseView }) {
           {all.length > shown.length && <li className="quiet">{fill(t.moreCompanies, { n: fmtNumber(all.length - shown.length) })}</li>}
         </ul>
       )}
+      {all.some(({ isHolding }) => !isHolding) && <p className="quiet">{fill(t.countsFrom, { part: fmtPctWithArticle(countsFrom) })}</p>}
     </section>
   );
 }

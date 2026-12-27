@@ -2,8 +2,7 @@
  * The great families: which they are, who is of each, who decides for them, and how those of the world live. In a game begun before them there is that of who is played, and no other. The door by which the rest
  * of the engine reaches them is greatHouses.ts; what joins and parts them is in houseTies.ts, what their name is worth in prestige.ts, and what they leave goes by estate.ts, as for anybody.
  */
-import { blocOf, companiesDecidedBy, decidedBy } from './blocs';
-import { controllerOf } from './board';
+import { blocOf, companiesDecidedBy } from './blocs';
 import { addMonths, yearsBetween, ymd } from './calendar';
 import { fameOf, fameStars } from './fame';
 import { tellHouse } from './greatHouses';
@@ -18,6 +17,7 @@ import { prestigeStars } from './prestige';
 import { richestPersons } from './rankings';
 import { mayLeave } from './relatives';
 import { hash01 } from './rng';
+import { PUBLIC } from './types';
 import type { Company, Day, Id, World } from './types';
 import { companiesById, companyOf } from './util';
 
@@ -70,16 +70,22 @@ const mayLead = (w: World, id: Id): boolean => {
 /** Whether the company is one that a family is great by: it has grown for good, or anybody may buy it. */
 export const isEstablished = ({ stage, listed }: Company): boolean => stage === 'mature' || listed;
 
+/** Whether nobody has more votes in that company than those people have together, and theirs are enough to count (`HouseParams.rise.votes`): whoever has more than half always does. The public never votes as one. */
+export function countsMost(w: World, c: Company, ids: readonly Id[]): boolean {
+  const by = blocOf(w, c), theirs = ids.reduce((sum, id) => sum + (by[id] ?? 0), 0);
+  return theirs > 0 && theirs >= w.pack.params.houses.rise.votes * c.sharesOutstanding && Object.keys(by).map(Number).every((id) => id === PUBLIC || ids.includes(id) || by[id]! <= theirs);
+}
+
 /**
- * Who could lead a great family today, the first to come first: who decides for an established company, by themself or through holdings, and has a name of so many stars, or is among so many of the richest
+ * Who could lead a great family today, the first to come first: who counts for more than anybody in an established company, by themself or through holdings, and has a name of so many stars, or is among so many of the richest
  * (`HouseParams.rise`). One of a family, whoever has more. `rank`: 0..1, from the richest down.
  */
 function worthy(w: World, rich: readonly Id[]): { headId: Id; why: 'rich' | 'name'; rank: number }[] {
   const { richest, stars } = w.pack.params.houses.rise;
   const deciding = new Set<Id>();
   for (const c of companiesById(w)) {
-    const id = isEstablished(c) ? controllerOf(blocOf(w, c), c.sharesOutstanding) : null;
-    if (id !== null && mayLead(w, id)) deciding.add(id);
+    if (!isEstablished(c)) continue;
+    for (const id of Object.keys(blocOf(w, c)).map(Number)) if (!deciding.has(id) && mayLead(w, id) && countsMost(w, c, [id])) deciding.add(id);
   }
   const families = new Set<Id>(), placeOf = new Map(rich.map((id, i) => [id, i]));
   return [...deciding].map((headId) => ({ headId, isNamed: fameStars(fameOf(w, headId)) >= stars, place: placeOf.get(headId) ?? Infinity }))
@@ -127,20 +133,20 @@ export function foundHouses(w: World): void {
 
 // ---- As the years go by
 
-/** Whether those people all together decide for an established company. */
-export function decidesForGrown(w: World, members: readonly Id[]): boolean {
+/** Whether those people all together count for more than anybody in an established company. */
+export function countsInGrown(w: World, members: readonly Id[]): boolean {
   const under = new Set(members.flatMap((id) => companiesDecidedBy(w, id)));
   for (const id of under) {
     const c = companyOf(w, id);
-    if (!isHolding(c) && isEstablished(c) && 2 * members.reduce((sum, one) => sum + decidedBy(w, c, one), 0) > c.sharesOutstanding) return true;
+    if (!isHolding(c) && isEstablished(c) && countsMost(w, c, members)) return true;
   }
   return false;
 }
 
-/** Whether something still holds the family up: all together they decide for an established company, or one of them is among the richest, or its name is known. */
+/** Whether something still holds the family up: all together they count for more than anybody in an established company, or one of them is among the richest, or its name is known. */
 function holdsUp(w: World, familyId: Id, rich: () => readonly Id[]): boolean {
   const members = membersOf(w, familyId);
-  return decidesForGrown(w, members) || prestigeStars(w, familyId) >= w.pack.params.houses.rise.stars || members.some((id) => rich().includes(id));
+  return countsInGrown(w, members) || prestigeStars(w, familyId) >= w.pack.params.houses.rise.stars || members.some((id) => rich().includes(id));
 }
 
 /**

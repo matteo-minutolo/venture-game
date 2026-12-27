@@ -32,7 +32,7 @@ export const HOUSES_MANY: HousesView = {
 export const HOUSES_ALONE: HousesView = { total: 1, areThereOthers: false, mine: { ...MINE, prestige: 1 }, rows: [{ ...MINE, prestige: 1 }] };
 
 export const HOUSE: HouseView = {
-  ...ALLY, ties: [{ ...ALLY.tie!, familyId: 901, name: 'Bruni' }, { familyId: 88, name: 'Morandi', kind: 'feud', why: 'slight', sinceIso: '2049-01-01', untilIso: '2064-01-01', isMine: false }],
+  ...ALLY, countsFrom: 0.2, ties: [{ ...ALLY.tie!, familyId: 901, name: 'Bruni' }, { familyId: 88, name: 'Morandi', kind: 'feud', why: 'slight', sinceIso: '2049-01-01', untilIso: '2064-01-01', isMine: false }],
   led: [{ id: 20, name: 'Alfa', isHolding: false }, { id: 2_000_000_004, name: 'Serpieri Holding', isHolding: true }],
   people: [
     { person: DINO, age: 66, relation: 'self', isMinor: false, isHead: true }, { person: NORA, age: 61, relation: 'spouse', isMinor: false, isHead: false }, { person: PIA, age: 34, relation: 'child', isMinor: false, isHead: false },
@@ -44,11 +44,11 @@ export const HOUSE: HouseView = {
 export const HOUSE_FREE: HouseView = { ...HOUSE, familyId: 200, name: 'Aldrovandi', tie: null, ties: [], may: { alliance: null, peace: null } };
 /** That of the player. */
 export const HOUSE_MINE: HouseView = {
-  ...MINE, ties: [{ ...ALLY.tie!, familyId: 77, name: 'Serpieri', isMine: false }], led: [{ id: 21, name: 'Beta', isHolding: false }],
+  ...MINE, countsFrom: 0.2, ties: [{ ...ALLY.tie!, familyId: 77, name: 'Serpieri', isMine: false }], led: [{ id: 21, name: 'Beta', isHolding: false }],
   people: [{ person: ANNA, age: 61, relation: 'self', isMinor: false, isHead: true }, { person: LEO, age: 26, relation: 'child', isMinor: false, isHead: false }], may: { alliance: 'notAHouse', peace: null },
 };
 export const HOUSE_AT_FEUD: HouseView = {
-  ...FOE, ties: [FOE.tie!], led: [], people: [{ person: IVO, age: 43, relation: 'self', isMinor: false, isHead: true }], may: { alliance: 'houseTied', peace: { cost: 300_000_00, block: null } },
+  ...FOE, countsFrom: 0.2, ties: [FOE.tie!], led: [], people: [{ person: IVO, age: 43, relation: 'self', isMinor: false, isHead: true }], may: { alliance: 'houseTied', peace: { cost: 300_000_00, block: null } },
 };
 
 /** An entry of each kind, and of each way it may be told. */

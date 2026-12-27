@@ -4,7 +4,7 @@ import type { HouseReason, HouseTie } from '../engine/types';
 
 export const housesPage = {
   tab: 'Grandi famiglie', title: 'Le grandi famiglie', list: 'Le grandi famiglie, dalla prima',
-  lead: 'Le famiglie che guidano le aziende più importanti, o possiedono di più. Come stanno con la tua può far pendere un voto o un prezzo.',
+  lead: 'Le famiglie che contano di più nelle aziende più importanti, o che possiedono di più. Come stanno con la tua può far pendere un voto o un prezzo.',
   sortBy: 'Metti in ordine per', sorts: { name: 'Famiglia', prestige: 'Prestigio', worth: 'Quanto possiedono', companies: 'Aziende' } satisfies Record<HouseSort, string>,
   withYou: 'Con la tua famiglia', mine: 'La tua', head: '{name}, {age} anni',
   /** Of the row, in a few words. */
@@ -14,9 +14,9 @@ export const housesPage = {
 
   /** The page of one. */
   of: 'I {name}', ofMine: 'La tua famiglia, i {name}', since: 'Una grande famiglia dal {year}.', guide: 'La guida {name}, {age} anni.', guideMine: 'La guidi tu.',
-  why: { them: 'Contano perché {reasons}.', one: 'guidano un’azienda', many: 'guidano {n} aziende', worth: 'possiedono circa {worth}', name: 'il loro nome vale {stars} stelle su 5' },
-  whyMine: { them: 'La tua famiglia {reasons}.', one: 'guida un’azienda', many: 'guida {n} aziende', worth: 'possiede circa {worth}' },
-  whyNone: 'Oggi non guidano nessuna azienda, e di loro resta soprattutto il nome: {stars} su 5.',
+  why: { them: 'Contano perché {reasons}.', one: 'hanno la parte più grande dei voti in un’azienda', many: 'hanno la parte più grande dei voti in {n} aziende', worth: 'possiedono circa {worth}', name: 'il loro nome vale {stars} stelle su 5' },
+  whyMine: { them: 'La tua famiglia {reasons}.', one: 'ha la parte più grande dei voti in un’azienda', many: 'ha la parte più grande dei voti in {n} aziende', worth: 'possiede circa {worth}' },
+  whyNone: 'Oggi in nessuna azienda contano più degli altri, e di loro resta soprattutto il nome: {stars} su 5.',
   fading: 'Il loro nome si sta spegnendo: se niente cambia, fra qualche anno non saranno più fra le grandi famiglie.',
   name: 'Il nome della tua famiglia', nameWorth: 'Vale {stars} stelle su 5. Sale negli anni in cui le tue aziende vanno bene. Scende con i fallimenti, con i litigi in famiglia e se per anni nessuno combina niente.', nameWorthOne: 'Vale una stella su 5. Sale negli anni in cui le tue aziende vanno bene. Scende con i fallimenti, con i litigi in famiglia e se per anni nessuno combina niente.',
 
@@ -32,7 +32,10 @@ export const housesPage = {
   peace: { act: 'Offri la pace: {cost}', title: 'Fare pace con i {name}', text: 'Paghi {cost} a chi guida la famiglia, e la lite finisce oggi.', done: 'Hai fatto pace con i {name}.', note: 'La pace costa {cost}: li riceve chi guida la famiglia.', short: 'In cassa non ne hai abbastanza.' },
 
   people: 'Chi sono', ofHead: '{relation} di {name}', theHead: 'guida la famiglia', years: '{n} anni', one: 'un anno', more: 'e altri {n}',
-  companies: 'Le aziende che guidano', companiesMine: 'Le aziende che guida', holding: 'holding', noCompanies: 'Oggi nessuna.', moreCompanies: 'e altre {n}',
+  companies: 'Le aziende dove contano di più', companiesMine: 'Le aziende dove conta di più',
+  /** Why with less than half. */
+  countsFrom: 'Per contare non serve più di metà dei voti: basta averne almeno {part}, se nessun altro ne ha di più. Gli altri, divisi, di rado votano tutti insieme.',
+  holding: 'holding', noCompanies: 'Oggi nessuna.', moreCompanies: 'e altre {n}',
   others: 'Con le altre grandi famiglie', ally1: 'alleati dal {year}, {why}', feud1: 'in lite dal {year}, {why}',
   reasons: {
     wedding: 'dopo un matrimonio', partners: 'dopo anni da soci', asked: 'dopo un accordo', card: 'dopo un gesto', takeover: 'per un’azienda passata di mano contro il voto di una delle due', dismissal: 'per chi è stato mandato via da un’azienda',

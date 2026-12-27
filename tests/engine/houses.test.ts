@@ -1,8 +1,6 @@
 /** The great families of the world: which they are on the first day of a game, how they live, what they leave to one another, and how they come and go. */
 import { describe, expect, it } from 'vitest';
 import { rawFittizioIt } from '../../src/datapacks/fittizio-it';
-import { blocOf } from '../../src/engine/blocs';
-import { controllerOf } from '../../src/engine/board';
 import { addMonths, yearsBetween, ymd } from '../../src/engine/calendar';
 import { companiesOf, holdersOf, issueShares, transferShares } from '../../src/engine/captable';
 import { setExtra } from '../../src/engine/columns';
@@ -10,7 +8,7 @@ import { loadDataPack } from '../../src/engine/datapack';
 import { fameOf } from '../../src/engine/fame';
 import { beginWedding, endWedding } from '../../src/engine/household';
 import { livePast, liveYear } from '../../src/engine/houseLives';
-import { foundHouses, houseOf, isHouse, membersOf, stepHousesMonth } from '../../src/engine/houses';
+import { countsMost, foundHouses, houseOf, isHouse, membersOf, stepHousesMonth } from '../../src/engine/houses';
 import { makeTie, tieBetween } from '../../src/engine/houseTies';
 import { checkInvariants } from '../../src/engine/invariants';
 import { kinOf, spouseOf } from '../../src/engine/kin';
@@ -21,8 +19,8 @@ import { bringKin } from '../../src/engine/people';
 import { deserialize, serialize } from '../../src/engine/save';
 import { leaveAllPosts } from '../../src/engine/team';
 import { advanceDays, buryDead } from '../../src/engine/tick';
-import { WORLD } from '../../src/engine/types';
-import type { Id, World } from '../../src/engine/types';
+import { PUBLIC, WORLD } from '../../src/engine/types';
+import type { Company, Id, World } from '../../src/engine/types';
 import { createWorld } from '../../src/engine/worldgen';
 import { addFamily, addHouses, mkCompany, mkPerson, PLAYER, smallWorld, withPlayer } from './helpers';
 
@@ -79,14 +77,14 @@ describe('on the first day of a game', () => {
     }
   }, 60_000);
 
-  it('they are those who decide for a company that has grown, are among the richest or have a name, one of a family, and no more than there is room for', () => {
+  it('they are those who count for more than anybody in a company that has grown, are among the richest or have a name, one of a family, and no more than there is room for', () => {
     const [all, few] = [born(3, 0.2, 'world', 100), born(3, 0.2, 'world', 20)];
     expect(othersOf(few)).toHaveLength(4);
     expect(othersOf(all).length).toBeGreaterThan(4);
     for (const familyId of othersOf(all)) {
       const { headId, since, prestige } = all.houses[familyId]!;
       expect(all.persons[headId]!.familyId).toBe(familyId);
-      expect(Object.values(all.companies).some((c) => (c.listed || c.stage === 'mature') && controllerOf(blocOf(all, c), c.sharesOutstanding) === headId)).toBe(true);
+      expect(Object.values(all.companies).some((c) => (c.listed || c.stage === 'mature') && countsMost(all, c, [headId]))).toBe(true);
       expect([since <= all.day, prestige >= 0.15 && prestige <= 0.5]).toEqual([true, true]);
     }
     // The few are the first of the many.
@@ -272,11 +270,53 @@ describe('what one of them leaves', () => {
   });
 });
 
+describe('who counts for more than anybody', () => {
+  const held = (shares: number[], change: Partial<Company> = {}) => {
+    const w = withPlayer('large'), ids = shares.map(() => mkPerson(w, { familyId: w.nextId + 1 }).id), c = mkCompany(w, { stage: 'mature', ceoId: ids[0]!, ...change });
+    shares.forEach((n, i) => { if (n > 0) issueShares(w, c.id, ids[i]!, n); });
+    return { w, c, ids };
+  };
+  it('has a fifth of the votes at least, and nobody has more', () => {
+    const counts = (shares: number[], who: number[] = [0]): boolean => { const { w, c, ids } = held(shares); return countsMost(w, c, who.map((i) => ids[i]!)); };
+    expect([counts([20, 19, 19, 19, 23 - 4, 4]), counts([19, 18, 18, 18, 18, 9])]).toEqual([true, false]);
+    expect([counts([30, 31, 39]), counts([51, 49]), counts([50, 50]), counts([0, 100])]).toEqual([false, true, true, false]);
+    // All of the family together.
+    expect([counts([15, 20, 25, 40], [0, 1]), counts([22, 20, 25, 33], [0, 1])]).toEqual([false, true]);
+  });
+
+  it('nor does the public have more, however much is in its hands: each votes as they like', () => {
+    const { w, c, ids: [one] } = held([25, 10], { listed: true });
+    issueShares(w, c.id, PUBLIC, 65);
+    expect(countsMost(w, c, [one!])).toBe(true);
+  });
+
+  it('may become a great family by it, and is one as long as it lasts', () => {
+    const { w, c, ids: [one, other, , most] } = held([25, 20, 18, 37]);
+    Object.assign(w.pack.params.houses, { reach: 'world', perScale: 1e6, most: 5 });
+    w.persons[other!]!.repIndustry = 1;
+    w.persons[one!]!.repIndustry = 1;
+    look(w);
+    // Of the fourth nobody has heard, and nobody is as rich.
+    expect([isHouse(w, w.persons[one!]!.familyId), isHouse(w, w.persons[other!]!.familyId)]).toEqual([false, false]);
+    transferShares(w, c.id, most!, PUBLIC, 37);
+    look(w);
+    expect([isHouse(w, w.persons[one!]!.familyId), isHouse(w, w.persons[other!]!.familyId)]).toEqual([true, false]);
+    w.persons[one!]!.repIndustry = 0;
+    w.houses[w.persons[one!]!.familyId]!.prestige = 0;
+    w.pack.params.houses.rise.richest = 0;
+    look(w);
+    expect(w.houses[w.persons[one!]!.familyId]!.fadingSince).toBeUndefined();
+    transferShares(w, c.id, one!, PUBLIC, 6);
+    look(w);
+    expect(w.houses[w.persons[one!]!.familyId]!.fadingSince).toBe(w.day);
+  });
+});
+
 describe('how they come and go', () => {
   it('with nothing left to hold it up it is one no more after ten years, unless something does again', () => {
     const { w, ally, heads: [head], companyIds: [companyId] } = scene(), c = w.companies[companyId]!;
     // Nobody else comes, and nothing else happens.
-    Object.assign(w.pack.params.houses, { reach: 'world', perScale: 0, rise: { richest: 1, stars: 5 } });
+    Object.assign(w.pack.params.houses, { reach: 'world', perScale: 0, rise: { votes: 0.2, richest: 1, stars: 5 } });
     look(w);
     expect(w.houses[ally]).not.toHaveProperty('fadingSince');
     const held = c.shares[head]!, buyer = mkPerson(w).id;

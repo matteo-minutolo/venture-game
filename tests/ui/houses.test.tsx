@@ -63,8 +63,10 @@ describe('the great families', () => {
     expect(row(/Bruni/).textContent).toContain('La tua');
     // It opens on the first that is not theirs, and says why it counts.
     expect(row(/Serpieri/).getAttribute('aria-selected')).toBe('true');
-    expect(page()).toMatch(/Contano perché guidano 6 aziende, possiedono circa €.950.mln e il loro nome vale 4 stelle su 5/);
+    expect(page()).toMatch(/Contano perché hanno la parte più grande dei voti in 6 aziende, possiedono circa €.950.mln e il loro nome vale 4 stelle su 5/);
     expect(page()).toContain('dal 1998');
+    // Also with less than half of the votes, and why.
+    expect(page()).toMatch(/non serve più di metà dei voti: basta averne almeno il 20%, se nessun altro ne ha di più/);
   });
 
   test('say what there is between them, since when, why, what comes of it, and until when', async () => {
@@ -77,7 +79,7 @@ describe('the great families', () => {
     expect(row(/Morandi/).getAttribute('aria-selected')).toBe('true');
     expect(page()).toContain('Siete in lite dal 1º febbraio 2058, per un’azienda passata di mano contro il voto di una delle due.');
     expect(page()).toContain('Il loro nome si sta spegnendo');
-    expect(page()).not.toMatch(/guidano 0|possiedono circa €.0/);
+    expect(page()).not.toMatch(/in 0 aziende|possiedono circa €.0/);
   });
 
   test('peace has a price, said before, and is asked for once more', async () => {

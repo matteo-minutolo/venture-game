@@ -909,13 +909,13 @@ describe('what shares had cost goes with them wherever they go (R225)', () => {
 });
 
 describe('what a will does not say, where nobody has it by the rule', () => {
-  /** Somebody with no relatives left, two who are theirs by marriage alone, and two companies, one far larger. */
+  /** Somebody with no relatives left, two to whom they were married once and who are heirs only by a will, and two companies, one far larger. */
   const scene = () => {
     const { w, mother, father } = alone(71);
     for (const id of [mother, father]) w.persons[id]!.deathDay = w.day;
     letGoOfDead(w, [mother, father]);
     const uncle = born(w, 60), [ada, bea] = [born(w, 58), born(w, 50)];
-    setExtra(w.persons[uncle]!, 'kin', { parents: [], partners: [ada, bea], children: [] });
+    setExtra(w.persons[uncle]!, 'kin', { parents: [], partners: [ada, bea], children: [], former: [ada, bea] });
     const [small, large] = [firm(w, [[uncle, 100]], 100_000), firm(w, [[uncle, 100]])];
     give(w, uncle, 5 * M);
     const write = (will: Partial<World['wills'][Id]>) => {

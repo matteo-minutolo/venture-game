@@ -6,7 +6,7 @@ import { rawFittizioIt } from '../../src/datapacks/fittizio-it';
 import { applyCommand } from '../../src/engine/commands';
 import { unpackColumns } from '../../src/engine/columns';
 import { loadDataPack } from '../../src/engine/datapack';
-import { familyGoesOn } from '../../src/engine/household';
+import { endWedding, familyGoesOn } from '../../src/engine/household';
 import { checkInvariants } from '../../src/engine/invariants';
 import { KIN_FROM } from '../../src/engine/kinIds';
 import rawFamilyCards from '../../src/datapacks/fittizio-it/familyEvents.json';
@@ -118,7 +118,7 @@ describe('what a save may hold of a family', () => {
   const player = (w: World) => w.player! as any;
   /** Courts somebody, and is married to nobody. */
   const courting = structuredClone(good);
-  for (const id of [courting.playerId!, spouse]) delete courting.persons[id]!.wed;
+  endWedding(courting, courting.playerId!, 'parted');
   delete courting.player!.wantsChild;
   const loved = bringKin(courting, { firstName: 'Elio', lastName: 'Neri', sex: 'm', birthDay: courting.day - 14_000, familyId: null }).id;
   courting.player!.courtship = { withId: loved, since: courting.day - 90, warmth: 44, lately: [courting.day - 1], proposed: courting.day };

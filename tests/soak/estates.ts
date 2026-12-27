@@ -140,7 +140,7 @@ function defends(w: World): void {
     applyCommand(w, { c: 'castVote', motionId: m.id, vote: m.kind === 'dividend' || (m.kind === 'capitalIncrease' && needsMoney(w, w.companies[m.companyId]!)) ? 'yes' : 'no' });
   }
 }
-/** Of what is over a half, how much stays theirs whatever they sell. */
+/** What stays theirs of a company in which they decide, whatever they sell. */
 const KEEPS = 0.51;
 /** What is asked for a share, against the middle of what it seems worth: a little less every month until somebody takes it. */
 const ASK = { first: 1.05, monthly: 0.95, last: 0.75 };
@@ -166,7 +166,8 @@ export function advised(companyId: Id): (w: World) => void {
       months = 0;
       return;
     }
-    const spare = (c.shares[me] ?? 0) - Math.ceil(KEEPS * c.sharesOutstanding);
+    // Whoever does not decide there anyway has nothing to keep a half for.
+    const spare = (c.shares[me] ?? 0) - (commands(w, companyId, me) ? Math.ceil(KEEPS * c.sharesOutstanding) : 0);
     if (spare <= 0) return;
     if (c.listed) {
       const shares = Math.min(spare, Math.ceil(missing / (0.98 * c.price!)));

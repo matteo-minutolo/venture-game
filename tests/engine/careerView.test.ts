@@ -1,5 +1,5 @@
 /** The career of the player, candidates for a post, and what the views of a company and of an item add for who has a post there. */
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { averageAbility } from '../../src/engine/abilities';
 import { leaveSeat, setChair } from '../../src/engine/board';
 import { dayFromIso, isoFromDay } from '../../src/engine/calendar';
@@ -10,6 +10,7 @@ import { abilityView } from '../../src/engine/knowledge';
 import { salaryFor } from '../../src/engine/pay';
 import { applyCommand } from '../../src/engine/player';
 import { addRole, attentionOf } from '../../src/engine/roles';
+import { candidatesFor } from '../../src/engine/team';
 import { advanceDays } from '../../src/engine/tick';
 import { ABILITIES, PUBLIC, WORLD } from '../../src/engine/types';
 import type { Company, Id, Motion, World } from '../../src/engine/types';
@@ -19,13 +20,14 @@ import { mkBoard, mkCompany, mkPerson, smallWorld, withPlayer } from './helpers'
 
 /** Who would come, and what a Chair may put off, are for other modules to say: here only what the views make of it. */
 const said = vi.hoisted(() => ({ candidates: [] as number[], deferral: { available: false, reason: 'protected' } as const }));
-vi.mock('../../src/engine/team', async (original) => ({
-  ...(await original<typeof import('../../src/engine/team')>()), candidatesFor: () => said.candidates,
-}));
+// Watched, and not put in its place: whoever is loaded by team.ts itself would go on asking the one that is there.
+vi.mock('../../src/engine/team', { spy: true });
 vi.mock('../../src/engine/chair', async (original) => ({
   ...(await original<typeof import('../../src/engine/chair')>()),
   deferralOf: (w: World, m: Motion, id: Id) => (w.companies[m.companyId]!.board?.chairId === id ? said.deferral : null),
 }));
+
+beforeEach(() => void vi.mocked(candidatesFor).mockImplementation(() => said.candidates));
 
 /** A listed company with a board of four where the player sits, or chairs. */
 function boardroom({ chairs = false } = {}) {

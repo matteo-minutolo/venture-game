@@ -60,7 +60,7 @@ Trenta mondi e dieci anni; sei anni per chi porta fuori i soldi, venti mondi per
 | Chi quota la holding e la riprende | compra quando costa poco | 1,05 (0,95 – 1,15) | 0,98 (0,88 – 1,10) | |
 | Chi compra e vende dentro la holding | non porta mai fuori i soldi | 0,97 (0,86 – 1,08) | 0,96 (0,83 – 1,10) | |
 | Chi rigira il gruppo ogni mese | unisce, divide, scioglie | 1,02 (0,90 – 1,17) | 1,04 (0,93 – 1,16) | |
-| Chi cerca holding a sconto | compra dove si paga meno di quello che c'è dentro | 0,66 (0,57 – 0,75) | 0,58 (0,53 – 0,62) | quasi nessuno vende: resta coi soldi fermi |
+| Chi cerca holding a sconto | compra dove si paga meno di quello che c'è dentro | 0,66 (0,57 – 0,75) | 0,58 (0,53 – 0,62) | trova poco da comprare, e tiene per anni i soldi fermi |
 
 - **Due partite con le stesse aziende finiscono molto diverse**, appena si fa una cosa diversa. Un vantaggio sotto il 10 – 20% in queste medie non si vede: per questo c'è l'ultima colonna.
 - **Portare fuori i soldi costa sempre almeno il 26,0%**, in tutti i mondi: coi dividendi, portando su le aziende, sciogliendo la holding o vendendone le quote.

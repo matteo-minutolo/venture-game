@@ -351,12 +351,15 @@ function layDown(w: World, me: Id): { parts: EstatePart[]; keeps: Cents } {
   return { parts, keeps };
 }
 
+/** To whom one may retire: of those who may go on, whoever is of age and a relative, as whoever is named in a will is; not at the end of a long chain of weddings. */
+const heirsOfAge = (w: World, me: Id, parts: readonly EstatePart[]): Id[] => heirsToPlay(w, me, parts).filter((id) => !isMinor(w, id) && relationOf(w, me, id) !== null);
+
 /** Worked out on a copy: nothing of the world changes. Null if they may not retire. */
 export function retirementTerms(w: World): RetirementTerms | null {
   if (retirementBlock(w) !== null) return null;
   const copy = copyOf(w), me = w.playerId!;
   const { parts, keeps } = layDown(copy, me);
-  return { parts, keeps, tax: parts.reduce((sum, part) => sum + part.tax, 0), heirs: heirsToPlay(copy, me, parts).filter((id) => !isMinor(copy, id)) };
+  return { parts, keeps, tax: parts.reduce((sum, part) => sum + part.tax, 0), heirs: heirsOfAge(copy, me, parts) };
 }
 
 function retire(w: World, me: Id, { heirId, tax }: Extract<PassageCommand, { c: 'retire' }>): CommandResult {
@@ -379,7 +382,7 @@ export function leaveTo(w: World, me: Id, heirId: Id | null): { parts: EstatePar
   closeMotionsOf(w, me);
   const said = saidByDead(w, me);
   for (const { companyId } of said) if (!concerned.includes(companyId)) concerned.push(companyId);
-  const { parts, keeps } = layDown(w, me), heirs = heirsToPlay(w, me, parts).filter((id) => !isMinor(w, id)), next = heirId ?? heirs[0] ?? null;
+  const { parts, keeps } = layDown(w, me), heirs = heirsOfAge(w, me, parts), next = heirId ?? heirs[0] ?? null;
   if (next === null) return { parts, keeps, heirs, heirId: null };
   passSeats(w, me, 'retired', said, parts);
   leaveAllPosts(w, me, 'retired');

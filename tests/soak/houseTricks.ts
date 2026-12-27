@@ -8,9 +8,10 @@ import {
 } from '../../src/engine';
 import type { Cents, Command, FamilyKind, HouseRow, Id, World } from '../../src/engine';
 import { decidedBy } from '../../src/engine/blocs';
-import { isGreat, playedHouse } from '../../src/engine/houses';
-import { tiesWith } from '../../src/engine/houseTies';
-import { kinOf } from '../../src/engine/kin';
+import { isGreat, membersOf, meritsOf, playedHouse } from '../../src/engine/houses';
+import { joinByWedding, tiesWith } from '../../src/engine/houseTies';
+import { beginWedding } from '../../src/engine/household';
+import { isMinor, kinOf } from '../../src/engine/kin';
 import { houseRefOf } from '../../src/engine/views/houses';
 import { prestigeOf } from '../../src/engine/prestige';
 import { middle, spare } from './board';
@@ -355,18 +356,47 @@ export const takeoverHeirs: HouseRule = with_(invests, (tell) => () => {
   };
 });
 
+/**
+ * As if the first door had opened on the first day, and on the best there is: married to whoever has no husband or wife yet of the richest family that has somebody of about their age. For what comes of a wedding to be
+ * seen in every world, and not only where somebody of the kind was met: more than any player can hope for.
+ */
+export const marriedInto = (w: World, me: Id): void => {
+  const mine = w.persons[me]!.birthDay, YEARS_APART = 12;
+  for (const { familyId } of others(w, me)) {
+    const one = membersOf(w, familyId).map((id) => w.persons[id]!).find((person) => person.wed === undefined && !isMinor(w, person.id) && Math.abs(person.birthDay - mine) <= YEARS_APART * DAYS_PER_YEAR);
+    if (one === undefined) continue;
+    beginWedding(w, me, one.id, { ownWorth: 0, warmth: 80 });
+    joinByWedding(w, me, one.id);
+    return;
+  }
+};
+
 // ---- To become one of them
 
 export interface Beginning { family: FamilyKind; start: NonNullable<GameOptions['start']> }
 export const BEGINNINGS = { 'from nothing': { family: 'unknown', start: 'modest' }, 'of a family of business': { family: 'business', start: 'medium' }, 'the richest there is': { family: 'famous', start: 'large' } } as const satisfies Record<string, Beginning>;
 /** After how many years the family of who is played is a great one for the first time, whoever they go on as; null if it is not in so many; and how many of these it is one. */
-export interface Rise { seed: number; after: number | null; years: number; heads: number }
+export interface Rise {
+  seed: number;
+  after: number | null;
+  years: number;
+  heads: number;
+  /** The first year in which the head counted for more than anybody in an established company, and the first in which they were known for their wealth, or for their name: it takes the two on the same day. */
+  counts: number | null;
+  rich: number | null;
+  named: number | null;
+}
 export function riseOf(life: HomeRule, { family, start }: Beginning, { seed, years }: { seed: number; years: number }): Rise {
-  const seen: Rise = { seed, after: null, years: 0, heads: 1 };
+  const seen: Rise = { seed, after: null, years: 0, heads: 1, counts: null, rich: null, named: null };
   let began: number | null = null;
   playDynasty({ ...dynast, life: withLife(life) }, {
-    seed, years, start, ...playedBy({ ...PLAIN, family }), arrange: (w) => { began = w.day; },
-    look: (w) => {
+    seed, years, start, // A family of business is one with a trade.
+    ...playedBy({ ...PLAIN, family, ...(family === 'business' && { trade: 'finance' }) }), arrange: (w) => { began = w.day; },
+    look: (w, year) => {
+      const { counts, known } = meritsOf(w, w.playerId!);
+      if (counts) seen.counts ??= year;
+      if (known === 'rich') seen.rich ??= year;
+      else if (known === 'name') seen.named ??= year;
       const house = w.houses[w.dynasty!.familyId];
       seen.heads = w.dynasty!.heads.length;
       if (house?.great === undefined) return;
@@ -380,7 +410,7 @@ export function riseOf(life: HomeRule, { family, start }: Beginning, { seed, yea
 const withLife = (life: HomeRule): HomeRule => (count) => (seed, cash) => { const all = [life(count)(seed, cash), home({ children: 3 })(count)(seed, cash)]; return (w, me, week) => { for (const act of all) act(w, me, week); }; };
 export function rises(name: string, life: HomeRule, from: Beginning, seeds: readonly number[], years: number): Rise[] {
   const all = seeds.flatMap((seed) => game(`${now.file()} > how long until a great family, ${name}, ${from.family}, ${from.start}, ${years} years, seed ${seed}`, () => riseOf(life, from, { seed, years })) ?? []);
-  if (all.length > 0) console.log(`${name}: a great family after ${all.map(({ after }) => after?.toFixed(1) ?? '-').join(' ')} years; for how many of ${years} it was one: ${all.map((one) => one.years).join(' ')}; heads ${all.map(({ heads }) => heads).join(' ')}`);
+  if (all.length > 0) console.log(`${name}: a great family after ${all.map(({ after }) => after?.toFixed(1) ?? '-').join(' ')} years; for how many of ${years} it was one: ${all.map((one) => one.years).join(' ')}; heads ${all.map(({ heads }) => heads).join(' ')}; counts in a grown company/rich/of a name from year ${all.map(({ counts, rich, named }) => [counts, rich, named].map((one) => one ?? '-').join('/')).join(' ')}`);
   return all;
 }
 

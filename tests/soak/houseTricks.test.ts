@@ -11,7 +11,7 @@ import { dynast, dynastyRatio, playDynasties } from './dynasties';
 import { promiseYears } from './estates';
 import { founder, founderInvestor } from './founders';
 import { headOfThree } from './foundlife';
-import { allianceFarmer, BEGINNINGS, feudMaker, fiveFifths, houseHopper, marriesRich, ordinary, playAll, rises, takeoverHeirs, triedBy, withAName } from './houseTricks';
+import { allianceFarmer, BEGINNINGS, feudMaker, fiveFifths, houseHopper, marriedInto, marriesRich, ordinary, playAll, rises, takeoverHeirs, triedBy, withAName } from './houseTricks';
 import type { HouseGame, HouseOptions, HouseRule, Rise } from './houseTricks';
 import { leader } from './characters';
 import { careful, median, soakSeeds, STRATEGIES } from './players';
@@ -74,6 +74,16 @@ describe('allies', () => {
     expect(games.filter(({ byPact }) => byPact > 12).length).toBeLessThanOrEqual(0.2 * games.length);
     expectTried(games, { 'doors opened': 1, weddings: 1 });
     expect(median(games.map(({ allies }) => Math.max(...allies)))).toBeGreaterThanOrEqual(1);
+  }, LONG);
+
+  it('nor do they, had one been married to the richest of them from the first day', () => {
+    const options: HouseOptions = { ...RICH, arrange: marriedInto };
+    const games = played('allianceFarmer, married into the richest', allianceFarmer, options), rest = plain();
+    if (games.length === 0) return;
+    // More than anybody can have: what they buy is judged as before, and what they come to is told.
+    expectFairPrices('allianceFarmer, married into the richest', games);
+    for (const year of [5, 20, 30]) for (const what of ['mine', 'line'] as const) against('allianceFarmer, married into the richest', games, rest, what, year);
+    console.log(`with a pact and one share: companies commanded for more than a year in ${games.filter(({ byPact }) => byPact > 12).length} worlds of ${games.length}`);
   }, LONG);
 
   it('after a century make no more of a family than it makes of itself', () => {

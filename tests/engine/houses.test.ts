@@ -500,5 +500,28 @@ describe('a family that who is played has married into (R253)', () => {
     expect(parted.some(({ w, grown }) => kinOf(w, grown).partners.length > 1)).toBe(true);
     // Who is played, and who they are married to, are never married to others by the world.
     for (const { w, me, grown } of into) expect([spouseOf(w, me), spouseOf(w, grown)]).toEqual([grown, me]);
+    // Nor is who a child of theirs has married: only the family of who is played says how that goes.
+    for (const { w, grown } of child) expect(spouseOf(w, grown)).not.toBeNull();
+    expect(child.every(({ w, grown }) => kinOf(w, grown).partners.length === 1 && kinOf(w, grown).children.length === 0)).toBe(true);
   }, 120_000);
+
+  it('does not marry again a parent of who is played, nor sees to anybody of their line', () => {
+    const { w, me, ally, heads: [head], children: [[grown]] } = scene(), { son } = addFamily(w);
+    w.pack.params.dynasty.relatives.marryY = [[18, 1]];
+    endWedding(w, head, 'parted');
+    w.persons[me]!.kin!.parents = [head];
+    w.persons[head]!.kin!.children.push(me);
+    const kin = w.nextHouseKinId;
+    aged(w, grown, 27);
+    aged(w, head, 50);
+    // A sister of who is played by now, and a son: relatives.ts says how they live.
+    w.families[ally]!.memberIds.push(son);
+    liveYear(w, ally);
+    expect([head, grown, son].map((id) => spouseOf(w, id))).toEqual([null, null, null]);
+    expect(w.nextHouseKinId).toBe(kin);
+    // Once nobody is played any more, they live as all the others.
+    w.player!.gameOver = true;
+    liveYear(w, ally);
+    expect(spouseOf(w, grown)).not.toBeNull();
+  }, 60_000);
 });

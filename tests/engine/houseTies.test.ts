@@ -1,6 +1,7 @@
 /** What joins the great families and what sets them against each other: how each begins, how it ends, what comes of it and what does not, and how one meets them. */
 import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { bringKin } from '../../src/engine/people';
 import { rawFittizioIt } from '../../src/datapacks/fittizio-it';
 import { note } from '../../src/engine/bonds';
 import { addMonths, quarterStart } from '../../src/engine/calendar';
@@ -194,6 +195,20 @@ describe('a feud begins', () => {
     expect(w.houseTies).toMatchObject([{ kind: 'feud', why: 'takeover', since: w.day }]);
     expect([tieBetween(w, ally, foe), tieBetween(w, ally, mine)?.kind]).toEqual([null, 'feud']);
     sound(w);
+    // Of two the one that began first, whichever it is.
+    for (const [first, second] of [[foe, mine], [mine, foe]] as const) {
+      w.pack.params.houses.ties.most = 2;
+      w.houseTies = [];
+      makeTie(w, ally, first, 'feud', 'card');
+      w.day += 1;
+      makeTie(w, ally, second, 'feud', 'card');
+      w.pack.params.houses.ties.most = 1;
+      const other = w.talent[0]!, { familyId } = w.persons[other]!;
+      w.houses[familyId] = { headId: other, since: w.day, prestige: 0.2 };
+      makeTie(w, ally, familyId, 'feud', 'takeover');
+      expect([tieBetween(w, ally, first), tieBetween(w, ally, second)?.kind]).toEqual([null, 'feud']);
+      delete w.houses[familyId];
+    }
   }, 60_000);
 
   it('and never for more alliances than so many at a time', () => {
@@ -285,6 +300,8 @@ it('for a family led by somebody under age answers who looks after them: a paren
   const { w, me, mine, ally, heads: [head], children: [[grown, small]] } = scene();
   const spouse = w.persons[head]!.wed!.to, speaker = () => houseView(w, me, ally)!.speaker;
   expect(houseView(w, me, ally)).not.toHaveProperty('speaker');
+  // An uncle older than all: a parent comes first.
+  const uncle = bringKin(w, { of: 'house', firstName: 'Ivo', lastName: 'Riva', sex: 'm', birthDay: w.day - 70 * 366, familyId: ally }).id;
   w.houses[ally]!.headId = small;
   endWedding(w, head, 'died');
   w.persons[head]!.deathDay = w.day;
@@ -297,6 +314,8 @@ it('for a family led by somebody under age answers who looks after them: a paren
   note(w, spouse, me, 'event', undefined, { weight: -90, cardId: 'x' });
   expect(tieTerms(w, me, ally).alliance).toBe('wontHear');
   w.persons[spouse]!.deathDay = w.day;
+  expect(speaker()?.id).toBe(uncle);
+  w.persons[uncle]!.deathDay = w.day;
   expect(speaker()?.id).toBe(grown);
   expect(applyCommand(w, { c: 'proposeAlliance', familyId: ally })).toEqual(OK);
   expect(tieBetween(w, mine, ally)).toMatchObject({ personIds: [me, grown] });

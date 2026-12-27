@@ -5,7 +5,7 @@
 import { note } from './bonds';
 import { addMonths, yearsBetween } from './calendar';
 import { companiesOf, transferShares } from './captable';
-import { duesOf, givenBy, hadBy, passDues, payAtOnce, shareOut, taxParts, worthForTax } from './estateTax';
+import { addTaxToCost, duesOf, givenBy, hadBy, passDues, payAtOnce, putOffTax, shareOut, taxParts, worthForTax } from './estateTax';
 import { basisOf } from './basis';
 import { takeWithCost } from './gifts';
 import { isMinor, kinOf, relationOf, relativesOf, spouseOf } from './kin';
@@ -225,6 +225,10 @@ export function settleEstate(w: World, deadId: Id, parts: EstatePart[]): EstateP
       transferShares(w, companyId, deadId, personId, n);
     }
   });
+  for (const part of parts) {
+    putOffTax(w, part, deadId);
+    addTaxToCost(w, part);
+  }
   const dues = passDues(w, deadId, had, all - theirs);
   parts.forEach((part, i) => {
     const debt = debts[i]! + (dues.get(part.personId) ?? 0);

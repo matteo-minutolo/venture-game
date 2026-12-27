@@ -11,7 +11,7 @@ import { bindingPosts, meet, meetThoseOf, mostImportant } from './careers';
 import { setExtra } from './columns';
 import { endDynasty } from './dynastyStory';
 import { divide, settleEstate, toldOf } from './estate';
-import { duesOf, worthForTax } from './estateTax';
+import { duesOf, partsNow, worthForTax } from './estateTax';
 import { fameOf } from './fame';
 import { promiseAgain, promisesOf, takeUpFounded } from './founded';
 import { closeMotionsOf, pendingMotions } from './governance';
@@ -214,7 +214,7 @@ export const tellGone = (w: World, id: Id, how: 'headDied' | 'headRetired'): voi
 /** What the player reads of it on that day, in the order in which they will ask it; of their seats, last of all, `tellSeats`. */
 function tellPassage(w: World, beforeId: Id, part: EstatePart | undefined, contacts: number): void {
   const heirId = w.playerId!;
-  const left = w.taxDue.reduce((sum, due) => (due.personId === heirId && due.fromId === beforeId ? sum + due.left : sum), 0), { years } = w.pack.params.estate.tax;
+  const left = w.taxDue.reduce((sum, due) => (due.personId === heirId && due.fromId === beforeId && due.held === undefined ? sum + due.left : sum), 0), years = partsNow(w, heirId, beforeId);
   tellEstate(w, 'inherited', { personId: beforeId }, part === undefined ? {} : toldOf(part));
   if (part !== undefined && part.tax > 0) tellEstate(w, 'estateTax', { personId: beforeId }, { tax: part.tax, ...(left > 0 && { n: years, part: Math.ceil(left / years) }) });
   if (contacts > 0) tellEstate(w, 'contactsPassed', { personId: beforeId }, { n: contacts });
@@ -289,7 +289,7 @@ export function passOn(w: World, heirId: Id, why: Exclude<Head['why'], 'founded'
   noteWithin(w, { id: heirId, state });
   const part = parts.find(({ personId }) => personId === heirId);
   // What they paid of it that day they paid as who is played: it was theirs to be.
-  if (part !== undefined) state.taxPaidTotal += Math.max(0, part.tax - w.taxDue.reduce((sum, due) => (due.personId === heirId && due.fromId === beforeId ? sum + due.left : sum), 0));
+  if (part !== undefined) state.taxPaidTotal += Math.max(0, part.tax - w.taxDue.reduce((sum, due) => (due.personId === heirId && due.fromId === beforeId && due.held === undefined ? sum + due.left : sum), 0));
   tellPassage(w, beforeId, part, contacts);
   if (before.deathDay !== null) letGoOfDead(w, [beforeId]);
   else goOnUnplayed(w, before);

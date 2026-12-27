@@ -1289,7 +1289,15 @@ export interface Gift {
 }
 
 /** What is still to be paid of the tax on what somebody has inherited, once a year in equal parts (kept by estateTax.ts). */
-export interface TaxDue { personId: Id; fromId: Id; left: Cents; parts: number; nextDay: Day }
+export interface TaxDue {
+  personId: Id;
+  fromId: Id;
+  left: Cents;
+  parts: number;
+  nextDay: Day;
+  /** It is not asked for as long as they command that company by themself; on that day it is owed no more (`EstateParams.tax.relief`). */
+  held?: { companyId: Id; until: Day };
+}
 
 /** Relatives with shares of a company, or of a holding, who all vote as one of them says (kept by pacts.ts). */
 export interface Pact {

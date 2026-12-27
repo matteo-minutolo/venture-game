@@ -14,7 +14,9 @@ import { decidedBy } from '../../src/engine/blocs';
 import { basisOf } from '../../src/engine/basis';
 import { setExtra } from '../../src/engine/columns';
 import { bearChild } from '../../src/engine/children';
+import type { TaxVariants } from '../../src/engine/estatePack';
 import { duesOf } from '../../src/engine/estateTax';
+import { kinOf } from '../../src/engine/kin';
 import { WHOLE } from '../../src/engine/legacy';
 import { onPlayerPurchase, taxOn } from '../../src/engine/playerBooks';
 import { hash01 } from '../../src/engine/rng';
@@ -189,6 +191,8 @@ export interface Passage extends FounderSetup {
   rates?: readonly [number, number, number];
   /** In how many yearly parts, in place of those of the game: five. */
   parts?: number;
+  /** Rules that may be chosen (R241). */
+  rules?: TaxVariants;
   years?: number;
 }
 export interface AfterPassage {
@@ -216,11 +220,48 @@ export interface AfterPassage {
   due: Cents;
 }
 
-/** Lives through the death of that founder and the years after. */
-export function livePassage({ will, heir, rates, parts, years = 5, ...setup }: Passage): AfterPassage {
+/** That world goes by those rules from now on. */
+export function setRules(w: World, { rates, parts, rules }: Pick<Passage, 'rates' | 'parts' | 'rules'>): void {
+  const { estate } = w.pack.params, { tax } = estate;
+  const brackets = tax.brackets.map(([from, rate], i) => [from, rates?.[i] ?? rate] as [number, number]);
+  w.pack = { ...w.pack, params: { ...w.pack.params, estate: { ...estate, tax: { ...tax, ...rules, years: parts ?? tax.years, brackets } } } };
+}
+
+/**
+ * That founder, and then two more heads of thirty years each, all to one child each time, against the same hands that never die: what the family has once all is sold and every tax paid, five years after the third
+ * death, and whether the last of them still decides. Whoever is played does what the page advises.
+ */
+export function liveGenerations({ rates, parts, rules, dies, ...setup }: Omit<Passage, 'will' | 'heir' | 'years'> & { dies: boolean }): { net: Cents; start: Cents; commands: boolean; there: boolean; taxPaid: Cents; bankrupt: boolean } {
   const { w, me, companyId, children } = founderOf(setup);
-  const { estate } = w.pack.params, { tax: rules } = estate;
-  w.pack = { ...w.pack, params: { ...w.pack.params, estate: { ...estate, tax: { ...rules, years: parts ?? rules.years, brackets: rules.brackets.map(([from, rate], i) => [from, rates?.[i] ?? rate] as [number, number]) } } } };
+  setRules(w, { rates, parts, rules });
+  const start = netOfFamily(w), act = advised(companyId);
+  if (dies) writeWill(w, 'all', children);
+  promiseYears(w);
+  for (let year = 0; year < 66 && !w.player!.gameOver; year++) {
+    const head = w.playerId!;
+    if (dies && year % 30 === 0 && year < 61) {
+      const own = kinOf(w, head).children.filter((id) => w.persons[id]?.deathDay === null);
+      passTo(w, own[0]);
+      promiseYears(w);
+      // Of an age to follow them in thirty years; and they are not old by then themself.
+      const next = w.playerId!;
+      w.persons[next]!.birthDay = w.day - Math.round(33 * DAYS_PER_YEAR);
+      const child = bearChild(w, [next], w.day - Math.round(3 * DAYS_PER_YEAR));
+      writeWill(w, 'all', [child]);
+    } else if (!dies && year % 30 === 0) w.persons[me]!.birthDay = w.day - Math.round(33 * DAYS_PER_YEAR);
+    for (let day = 0; day < 365 && !w.player!.gameOver; day++) {
+      advanceDay(w);
+      if (w.day % 7 === 0) defends(w);
+      if (w.day % 30 === 0) act(w);
+    }
+  }
+  return { net: netOfFamily(w), start, commands: commands(w, companyId, w.playerId!), there: w.companies[companyId] !== undefined, taxPaid: w.player!.taxPaidTotal, bankrupt: w.player!.gameOver };
+}
+
+/** Lives through the death of that founder and the years after. */
+export function livePassage({ will, heir, rates, parts, rules, years = 5, ...setup }: Passage): AfterPassage {
+  const { w, me, companyId, children } = founderOf(setup);
+  setRules(w, { rates, parts, rules });
   const worth = worthIn(w, w.companies[companyId]!, me) + balance(w, me);
   writeWill(w, will, children);
   w.persons[me]!.deathDay = w.day + 1;

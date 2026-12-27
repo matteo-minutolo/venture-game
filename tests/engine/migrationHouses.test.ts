@@ -8,7 +8,7 @@ import { applyCommand } from '../../src/engine/commands';
 import { unpackColumns } from '../../src/engine/columns';
 import { loadDataPack } from '../../src/engine/datapack';
 import { checkInvariants } from '../../src/engine/invariants';
-import { HOUSE_FROM } from '../../src/engine/kinIds';
+import { GREAT_FROM } from '../../src/engine/kinIds';
 import { HOUSES_FOR_OLD_GAMES, toHouses } from '../../src/engine/migrations/houses';
 import { deserialize, problemsInSave, SAVE_VERSION, SaveError, serialize } from '../../src/engine/save';
 import { advanceDays } from '../../src/engine/tick';
@@ -105,7 +105,7 @@ describe('what a save may hold of the great families', () => {
   const tie = (w: World, i: number) => w.houseTies[i] as unknown as Record<string, unknown>;
   it.each<[string, (w: World) => void, string]>([
     ['no great families', (w) => delete (w as Partial<World>).houses, 'houses'], ['ties that are no list', (w) => ((w as unknown as Record<string, unknown>).houseTies = {}), 'houseTies'],
-    ['no next id', (w) => delete (w as Partial<World>).nextHouseKinId, 'nextHouseKinId'], ['a next id that is taken', (w) => (w.nextHouseKinId = HOUSE_FROM), 'the next id of the great families'],
+    ['no next id', (w) => delete (w as Partial<World>).nextHouseKinId, 'nextHouseKinId'], ['a next id that is taken', (w) => (w.nextHouseKinId = GREAT_FROM), 'the next id of the great families'],
     ['a next id of the other families', (w) => (w.nextHouseKinId = 3_000_000_009), 'nextHouseKinId'], ['a next id beyond the last', (w) => (w.nextHouseKinId = 2 ** 33), 'nextHouseKinId'],
     ['one led by nobody', (w) => (w.houses[ally]!.headId = 424_242), `house ${ally}: led by 424242, dead or missing`], ['one led by a word', (w) => (house(w, ally).headId = 'x'), `houses.${ally}`],
     ['one led by somebody of another', (w) => (w.houses[ally]!.headId = w.houses[foe]!.headId), 'who is not of it'], ['one led by who has died', (w) => (w.persons[head]!.deathDay = w.day), 'dead or missing'],

@@ -14,7 +14,7 @@ import { MOST_OF_PLAYER, PARTS } from './deeds';
 import { WHOLE } from './legacy';
 import { MOST_HEIRS } from './will';
 import { HOLDING_FROM, HOLDING_TO, isHoldingId } from './holdingIds';
-import { HOUSE_FROM, HOUSE_TO, isFamilyKinId, KIN_FROM, KIN_TO } from './kinIds';
+import { GREAT_FROM, GREAT_TO, isFamilyKinId, KIN_FROM, KIN_TO } from './kinIds';
 import { TRAIT_WHATS } from './marks';
 import { ABILITIES, ALLIANCE_REASONS, CONDITIONS, DEED_KINDS, FAMILY_KINDS, FEUD_REASONS, HEAD_WHYS, HOLDING_SECTOR, NOTE_KINDS, SCHOOL_LEVELS, SCHOOLS, TIES } from './types';
 import type { DeedKind, House, HouseTie, LeaveHow, Motion, RefusalWhy, RoleKind, RoundOver, VoidWhy, World } from './types';
@@ -685,7 +685,7 @@ function housesDamage(w: World, problems: string[]): void {
       && reasons.includes(why) && Array.isArray(personIds) && personIds.every((id) => Number.isSafeInteger(id));
     if (!isWhole) problems.push(`houseTies.${i}: not a tie between two of them`);
   });
-  if (!Number.isSafeInteger(w.nextHouseKinId) || w.nextHouseKinId < HOUSE_FROM || w.nextHouseKinId > HOUSE_TO) problems.push('nextHouseKinId: not an id of the great families');
+  if (!Number.isSafeInteger(w.nextHouseKinId) || w.nextHouseKinId < GREAT_FROM || w.nextHouseKinId > GREAT_TO) problems.push('nextHouseKinId: not an id of the great families');
 }
 
 /** Wills, gifts, taxes still to be paid, pacts, and who is to be gone on as. That those they name are there, or may be missing, is for `checkLegacy`. */

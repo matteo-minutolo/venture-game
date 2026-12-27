@@ -4,7 +4,7 @@ import type { HouseRow, HousesView, HouseView, LifePerson } from '../../../src/e
 import { BRUNO, LEO } from './family';
 
 const ANNA: LifePerson = { id: 900, firstName: 'Anna', lastName: 'Bruni', sex: 'f' };
-const DINO: LifePerson = { id: 410, firstName: 'Dino', lastName: 'Serpieri', sex: 'm' }, NORA: LifePerson = { id: 900_000_000, firstName: 'Nora', lastName: 'Valli', sex: 'f' };
+const DINO: LifePerson = { id: 410, firstName: 'Dino', lastName: 'Serpieri', sex: 'm' }, NORA: LifePerson = { id: 1_000_000_000, firstName: 'Nora', lastName: 'Valli', sex: 'f' };
 const PIA: LifePerson = { id: 3_500_000_002, firstName: 'Pia', lastName: 'Serpieri', sex: 'f' }, IVO: LifePerson = { id: 512, firstName: 'Ivo', lastName: 'Morandi', sex: 'm' };
 
 const MINE: HouseRow = {

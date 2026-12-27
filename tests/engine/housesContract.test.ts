@@ -8,7 +8,7 @@ import { beginWedding, endWedding } from '../../src/engine/household';
 import * as houses from '../../src/engine/houses';
 import * as ties from '../../src/engine/houseTies';
 import { checkInvariants } from '../../src/engine/invariants';
-import { HOUSE_FROM, HOUSE_TO, isFamilyKinId, isHouseKinId, isKinId } from '../../src/engine/kinIds';
+import { GREAT_FROM, GREAT_TO, isFamilyKinId, isHouseKinId, isKinId } from '../../src/engine/kinIds';
 import { possibleFounders } from '../../src/engine/lifecycle';
 import { reasonsToRemember, tidyMemory } from '../../src/engine/memory';
 import { bringKin, settleDeath, stepPeopleYear } from '../../src/engine/people';
@@ -62,9 +62,9 @@ describe('who is of a great family', () => {
     const { children } = addHouses(w);
     for (const id of children.flat()) expect([isHouseKinId(id), isFamilyKinId(id), isKinId(id)]).toEqual([true, true, false]);
     expect([w.nextId, w.dynasty!.nextKinId, w.rng]).toEqual([before.nextId, before.dynasty!.nextKinId, before.rng]);
-    expect(w.nextHouseKinId).toBeGreaterThan(HOUSE_FROM + 4);
+    expect(w.nextHouseKinId).toBeGreaterThan(GREAT_FROM + 4);
     // Beyond 2^30 a browser keeps them otherwise, and with them every company they lead.
-    expect(HOUSE_TO).toBeLessThan(2 ** 30);
+    expect(GREAT_TO).toBeLessThan(2 ** 30);
     // On 1 January too: how many of them there are changes nothing for the others.
     const [many, few] = [structuredClone(w), structuredClone(w)];
     for (let i = 0; i < 30; i++) bringKin(many, { of: 'house', firstName: 'Zeno', lastName: 'Valli', sex: 'm', birthDay: w.day - 80 * 366, familyId: null });

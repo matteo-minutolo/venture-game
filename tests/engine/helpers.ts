@@ -7,7 +7,7 @@ import { loadDataPack } from '../../src/engine/datapack';
 import type { DataPack, SetbackDef } from '../../src/engine/datapack';
 import { refreshAttention, stepMotionsDay } from '../../src/engine/governance';
 import { HOLDING_FROM } from '../../src/engine/holdingIds';
-import { HOUSE_FROM } from '../../src/engine/kinIds';
+import { GREAT_FROM } from '../../src/engine/kinIds';
 import { makeTie } from '../../src/engine/houseTies';
 import { initialMarkets } from '../../src/engine/macro';
 import { salaryFor } from '../../src/engine/pay';
@@ -101,7 +101,7 @@ export function mkWorld(seed: number): World {
     passing: null,
     houses: {},
     houseTies: [],
-    nextHouseKinId: HOUSE_FROM,
+    nextHouseKinId: GREAT_FROM,
   };
 }
 
@@ -167,7 +167,7 @@ export const NO_HOLDINGS = { holdingIds: [], nextHoldingId: HOLDING_FROM };
 export const NO_LEGACY = { wills: {}, gifts: [], taxDue: [], pacts: {}, passing: null };
 /** The same of the great families, but for that of who is played, which there always is. */
 export const HOUSE_FIELDS = ['houses', 'houseTies', 'nextHouseKinId'];
-export const NO_OTHER_HOUSES = { houseTies: [], nextHouseKinId: HOUSE_FROM };
+export const NO_OTHER_HOUSES = { houseTies: [], nextHouseKinId: GREAT_FROM };
 
 /** Inserts a minimal valid company, with no shares issued, and returns it; whoever leads it, if a person already there, has the post. */
 export function mkCompany(w: World, overrides: Partial<Company> = {}): Company {

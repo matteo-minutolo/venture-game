@@ -6,7 +6,7 @@
 /** A copy of `src/datapacks/fittizio-it/houses.json` as it was when this step was released, but for whom it is for: the world of such a game has none, and goes on as it did. */
 export const HOUSES_FOR_OLD_GAMES = {
   reach: 'player',
-  perScale: 5,
+  perScale: 20,
   most: 40,
   rise: { richest: 100, stars: 3 },
   fall: { years: 10 },
@@ -22,7 +22,7 @@ export const HOUSES_FOR_OLD_GAMES = {
 };
 
 /** The first of the ids of who comes into the world for the great families of the world. */
-const FIRST_HOUSE_KIN_ID = 900_000_000;
+const FIRST_HOUSE_KIN_ID = 1_000_000_000;
 
 /* eslint-disable @typescript-eslint/no-explicit-any -- old shapes have no type */
 export function toHouses(raw: any): any {

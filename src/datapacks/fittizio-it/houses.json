@@ -1,6 +1,6 @@
 {
   "reach": "world",
-  "perScale": 5,
+  "perScale": 20,
   "most": 40,
   "rise": { "richest": 100, "stars": 3 },
   "fall": { "years": 10 },

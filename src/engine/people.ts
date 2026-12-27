@@ -2,7 +2,7 @@
 import { averageAbility } from './abilities';
 import { addMonths, yearsBetween } from './calendar';
 import { companiesOf, transferShares } from './captable';
-import { setExtra } from './columns';
+import { roomForAll, setExtra } from './columns';
 import { divide, settleEstate } from './estate';
 import { estateRules, passDues } from './estateTax';
 import { initialFame } from './fame';
@@ -83,7 +83,7 @@ export function createPerson(
   // Where abilities do not grow each person has one, drawn. Elsewhere they come from who the person is (see abilities.ts).
   const flat = w.pack.params.abilities.grows ? undefined : opts.flat ?? Math.min(0.98, Math.max(0.02, randNormal(w, 0.5, 0.18)));
   const id = newId(w);
-  const person: Person = {
+  const person: Person = roomForAll({
     id,
     firstName,
     lastName,
@@ -97,7 +97,7 @@ export function createPerson(
     repPublic: 0,
     isPlayer: false,
     ...(flat !== undefined && { flat }),
-  };
+  });
   w.persons[person.id] = person;
   personCame(w, person);
   w.families[person.familyId]!.memberIds.push(person.id);
@@ -126,11 +126,11 @@ export function bringKin(w: World, { familyId, firstName, lastName, sex, birthDa
   }
   if (family === undefined) throw new Error(`unknown family ${familyId}`);
   const { country, currency } = w.pack;
-  const person: Person = {
+  const person: Person = roomForAll({
     id, firstName, lastName, sex, birthDay, deathDay: null, familyId: family.id, country, currency, repIndustry: startingFame(w, id, family.id), repPublic: 0, isPlayer: false,
     // Where abilities do not grow each has one for ever: as good as anybody.
     ...(!w.pack.params.abilities.grows && { flat: averageAbility(w) }),
-  };
+  });
   for (const key of ['look', 'traits', 'kin', 'gifts'] as const) if (extras[key] !== undefined) setExtra(person, key, extras[key]);
   w.persons[id] = person;
   personCame(w, person);

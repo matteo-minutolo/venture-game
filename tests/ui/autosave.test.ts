@@ -397,6 +397,18 @@ describe('the automatic save', () => {
     expect(late.reports).toEqual(['saving', 'idle']);
   });
 
+  test('is made once of a story that has come to its end, which is there to be read again', async () => {
+    const g = game();
+    g.day('2027-04-01', { gameOver: true, ended: true });
+    expect(g.packs).toHaveLength(1);
+    await g.packs[0]!.resolve({ gameOver: true, ended: true });
+    expect(g.written).toHaveLength(1);
+    g.day('2027-07-01', { gameOver: true, ended: true });
+    g.autosave.paused();
+    void g.autosave.leaving();
+    expect(g.packs).toHaveLength(1);
+  });
+
   test('is never made of a broken world', async () => {
     const g = game();
     g.day('2027-04-01');

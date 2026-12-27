@@ -45,6 +45,11 @@ export function copyOf(w: World): World {
   return { ...structuredClone(rest), pack, past, news: [...news], companies: Object.fromEntries(Object.entries(companies).map(([id, c]) => [id, light(c)])) } as World;
 }
 
+/** The same for a world in which somebody is to die: who is remembered, which any other look leaves as it is, is of its own too. */
+export function copyToDieIn(w: World): World {
+  return Object.assign(copyOf(w), { past: Object.fromEntries(Object.entries(w.past).map(([id, past]) => [id, { ...past }])) });
+}
+
 /** What the player would owe on the shares they have come to have, by what everybody finds them worth. */
 function putOff(before: World, after: World, playerId: Id): Cents {
   return (after.holdings[playerId] ?? []).reduce((sum, id) => {

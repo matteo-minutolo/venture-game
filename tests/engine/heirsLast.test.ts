@@ -12,6 +12,7 @@ import { forgetDistant } from '../../src/engine/relatives';
 import { deserialize } from '../../src/engine/save';
 import { advanceDays } from '../../src/engine/tick';
 import { WORLD } from '../../src/engine/types';
+import { familyView, treeView } from '../../src/engine/views';
 import type { Id, World } from '../../src/engine/types';
 import { addFamily, mkPerson, smallWorld, withPlayer } from './helpers';
 
@@ -32,6 +33,15 @@ it('of two found to come from who is played, in a save of version 12, each has h
   expect(applyCommand(w, { c: 'recogniseHeirs', names: [{ firstName: 'Bianca', sex: 'f' }, { firstName: 'Ugo', sex: 'm' }] })).toEqual({ ok: true });
   const found = Object.values(w.persons).filter(({ kin }) => kin?.from === me).map(({ id }) => id);
   expect(parts(w)).toEqual(found.map((id) => [id, 500]));
+  // They stand in Casa, on their own, and in the tree under who joins them to the player; and are descendants everywhere.
+  expect(familyView(w, me)!.found.map(({ person: { id }, relation, isHome }) => [id, relation, isHome])).toEqual(found.map((id) => [id, 'descendant', false]));
+  const nodes = new Map(treeView(w, me, me, 4)!.nodes.map((one) => [one.id, one]));
+  for (const id of found) {
+    const above = nodes.get(id)!.parents;
+    expect(above).toHaveLength(1);
+    expect(nodes.get(above[0]!)!.parents).toEqual([me]);
+    expect([nodes.get(id)!.generation, nodes.get(id)!.relation]).toEqual([-2, 'descendant']);
+  }
   let hasWed = false;
   for (let year = 0; year < 10; year++) {
     // Of an age at which nobody dies: it is not about them.

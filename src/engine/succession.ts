@@ -252,6 +252,7 @@ export function passOn(w: World, heirId: Id, why: Exclude<Head['why'], 'founded'
   const others = parts.filter(({ personId, cash, shares }) => personId !== heirId && (cash > 0 || shares.length > 0)).map(({ personId }) => personId);
   heads.push({ personId: heirId, from: w.day, to: null, why, ...(others.length > 0 && { heirs: others }) });
   delete w.dynasty!.grace;
+  delete w.dynasty!.alone;
   delete w.wills[beforeId];
 
   heir.repIndustry = fame;
@@ -357,7 +358,12 @@ function retire(w: World, me: Id, { heirId, tax }: Extract<PassageCommand, { c: 
   const terms = retirementTerms(w)!;
   if (!terms.heirs.includes(heirId)) return refuse('notAnHeir');
   if (tax !== terms.tax) return refuse('termsChanged');
+  leaveTo(w, me, heirId);
+  return OK;
+}
 
+/** All of a retirement, once it is known that it may be: what each has had. */
+export function leaveTo(w: World, me: Id, heirId: Id): EstatePart[] {
   const concerned = [...new Set([...companiesOf(w, me), ...rolesOf(w, me).map(({ companyId }) => companyId)])].sort((a, b) => a - b);
   tellGone(w, me, 'headRetired');
   closeMotionsOf(w, me);
@@ -374,7 +380,7 @@ function retire(w: World, me: Id, { heirId, tax }: Extract<PassageCommand, { c: 
   sayAgain(w, me, said, parts);
   speakAfterPassage(w, parts);
   tellSeats(w, me, parts);
-  return OK;
+  return parts;
 }
 
 // ---- What the player asks

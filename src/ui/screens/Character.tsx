@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import type { CharacterView, RulesView } from '../../engine/viewTypes';
 import { estatePage } from '../../i18n/estatePage';
-import { fmtDate, fmtExactMoney, fmtMoney, fmtNumber } from '../../i18n/format';
+import { fmtExactMoney, fmtMoney, fmtNumber } from '../../i18n/format';
 import { fill, it } from '../../i18n/it';
 import { personCard } from '../../i18n/person';
 import { rateText } from '../components/actions/ActionForm';
@@ -10,6 +10,7 @@ import type { Proposal } from '../components/ConfirmDialog';
 import { EstimateText } from '../components/EstimateText';
 import { Link } from '../components/Link';
 import { Money } from '../components/Money';
+import { owedOf } from '../components/estate/Due';
 import { Fact, Panel } from '../components/Panel';
 import { PostNow } from '../components/Candidates';
 import { late } from '../components/late';
@@ -83,7 +84,7 @@ function Accounts({ me, rules }: { me: CharacterView; rules: RulesView }) {
           <Money value={me.lossCarry} />
         </Fact>
         {me.taxDue !== undefined && (
-          <Fact label={estatePage.due.label} help={fill(estatePage.due.help, { date: fmtDate(me.taxDue.nextIso) })}><Money value={me.taxDue.left} /></Fact>
+          <Fact label={estatePage.due.label} help={fill(estatePage.due.help, owedOf(me.taxDue).words)}><Money value={owedOf(me.taxDue).left} /></Fact>
         )}
         <Fact label={t.taxPaid}>
           <Money value={me.taxPaidTotal} />

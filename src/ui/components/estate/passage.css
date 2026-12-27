@@ -3,7 +3,7 @@
   position: fixed;
   z-index: 20;
   inset: 0;
-  overflow-y: auto;
+  overflow: hidden auto;
   background: radial-gradient(60vw 70vh at 27% 42%, #1c3038 0, #0d171c 62%, #0a1216 100%);
 }
 
@@ -106,7 +106,7 @@
   gap: 48px;
 }
 
-.passage-all > div { display: grid; gap: 28px; }
+.passage-all > div { display: grid; grid-template-columns: minmax(0, 1fr); gap: 28px; }
 
 .passage-block { padding-top: 14px; border-top: 1px solid rgb(236 230 214 / 22%); }
 .passage-block h2 { margin-bottom: 10px; }
@@ -153,3 +153,14 @@
   .passage-block { padding-top: 10px; }
   .passage-block li { margin-bottom: 6px; }
 }
+
+/* The way on is always in sight, however much there is to read. */
+.passage footer { z-index: 1; position: sticky; bottom: 0; padding-bottom: 14px; }
+/* From one side of the window to the other, in the colour that the room has down there. */
+.passage footer::before { position: absolute; z-index: -1; inset: 0 calc(50% - 50vw) -28px; background: linear-gradient(transparent, #0a1216 38%); content: ''; }
+.passage.dawn footer::before { background: linear-gradient(transparent, #12232b 38%); }
+.passage-worth .estimate-tag { margin-right: 8px; }
+.passage-worth .estimate-figure { font: 34px/1.1 var(--serif); }
+.passage-block.block-yours li span { flex: none; }
+.passage-block.block-yours li b { min-width: 0; text-align: right; }
+.passage-block.block-yours li { line-height: 1.35; }

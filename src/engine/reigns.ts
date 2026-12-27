@@ -26,8 +26,15 @@ export function reignsOf(w: World): Reign[] {
   return heads.map(({ personId, from, to }, i) => ({ personId, from, to, isFirst: i === 0, start: starts[i]!, end: starts[i + 1] ?? news.length }));
 }
 
-/** Whether that day is of theirs: the day of a passage is of who was there before. */
-export const isInReign = ({ from, to, isFirst }: Reign, day: Day): boolean => (isFirst ? day >= from : day > from) && (to === null || day <= to);
+/** From which entry of the log on it is told of who is played now, that somebody has gone being the first thing they hear: what comes before was of somebody else. */
+export function ownFrom(w: World): number {
+  if ((w.dynasty?.heads.length ?? 0) < 2) return 0;
+  const { start } = reignsOf(w).at(-1)!, before = w.news[start - 1];
+  return before !== undefined && GONE.includes(before.kind) ? start - 1 : start;
+}
+
+/** Whether that day is of theirs: the day of a passage is of who was there before, and all that was before the first of them is of the first. */
+export const isInReign = ({ from, to, isFirst }: Reign, day: Day): boolean => (isFirst || day > from) && (to === null || day <= to);
 
 /** Whether they founded that company of the player's: on the day of a passage the log says which of the two it was. */
 export function hasFoundedIn(w: World, reign: Reign, { id, day }: { id: Id; day: Day }): boolean {

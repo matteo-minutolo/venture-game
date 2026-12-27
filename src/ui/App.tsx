@@ -1,9 +1,12 @@
 import { useEffect } from 'react';
+import { founding } from '../i18n/founding';
+import { groupPage } from '../i18n/groupPage';
 import { fill, it } from '../i18n/it';
 import { AboutCopy, DamagedCopyButton, LastGoodSave } from './components/DamagedGame';
 import { Notices } from './components/Notices';
 import { PageGuard } from './components/PageGuard';
-import { PassagePage } from './components/estate/PassagePage';
+import { OfAge } from './components/estate/TooYoung';
+import { PassagePage, RetiredPage } from './components/estate/PassagePage';
 import { InventedNotice } from './components/RealNames';
 import { DoneNotice, SaveTrouble } from './components/SaveStatus';
 import { SideNav } from './components/SideNav';
@@ -66,9 +69,9 @@ function CrashNotice({ error }: { error: string }) {
   );
 }
 
-const Found = () => <FoundCompany found={useStore((s) => s.found)} />;
+const Found = () => <OfAge title={founding.title}><FoundCompany found={useStore((s) => s.found)} /></OfAge>;
 
-const NewHolding = () => <FoundHolding found={useStore((s) => s.found)} />;
+const NewHolding = () => <OfAge title={groupPage.found.title}><FoundHolding found={useStore((s) => s.found)} /></OfAge>;
 
 function CurrentScreen() {
   const screen = useStore((s) => s.screen);
@@ -117,11 +120,12 @@ function View() {
   const inGame = useStore((s) => s.client !== null);
   const screen = useStore((s) => s.screen);
   const crash = useStore((s) => s.crash);
-  const isOver = useStore((s) => s.header?.gameOver === true), isChoosing = useStore((s) => s.header?.choosing === true);
+  const isOver = useStore((s) => s.header?.gameOver === true), isChoosing = useStore((s) => s.header?.choosing === true), justRetired = useStore((s) => s.justRetired);
 
   if (!inGame) return screen === 'newGame' ? <NewGame /> : <Title />;
   if (isOver) return screen === 'games' ? <GamesAfterEnd /> : <GameOver />;
   if (isChoosing && crash === null) return <PassagePage />;
+  if (justRetired !== null && crash === null) return <RetiredPage day={justRetired} />;
   return (
     <div className="shell">
       <TopBar />

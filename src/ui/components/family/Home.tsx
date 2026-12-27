@@ -72,7 +72,7 @@ function Waiting({ asks, ill, onSee, onFind }: { asks: FamilyAskView[]; ill: Fam
 }
 
 export function Home({ family, me }: { family: FamilyView; me: CharacterView }) {
-  const { courtship, spouse, children, wards, asks, health, costs, incomeM, greatDays, arrivals } = family, [isFinding, setFinding] = useState(false);
+  const { courtship, spouse, children, wards, found, asks, health, costs, incomeM, greatDays, arrivals } = family, [isFinding, setFinding] = useState(false);
   const others = wards.filter(({ relation }) => relation !== 'self'), self = wards.find(({ relation }) => relation === 'self');
   const whatOf = ({ person: { sex }, relation }: ChildView) => (relation === 'child' || relation === 'self' ? t.child[sex] : fill(t.ofYours[sex], { relation: relationWord(relation, sex) }));
   const partner = spouse ?? courtship;
@@ -82,7 +82,7 @@ export function Home({ family, me }: { family: FamilyView; me: CharacterView }) 
     ...(partner === null ? [] : [{ key: partner.person.id, name: partner.person.firstName, what: spouse === null ? t.courted : t.spouse[partner.person.sex], age: partner.age, asks: waits(partner.person.id) }]),
     ...others.map((one): Frame => ({ key: one.person.id, name: one.person.firstName, what: whatOf(one), age: one.age, asks: waits(one.person.id) })),
     // Who has gone to live by themselves is still there, a little apart; whoever else is brought up in the house comes before them.
-    ...[...children].sort((a, b) => Number(b.isHome) - Number(a.isHome)).map((one): Frame => ({
+    ...[...children, ...found].sort((a, b) => Number(b.isHome) - Number(a.isHome)).map((one): Frame => ({
       key: one.person.id, name: one.person.firstName, what: one.spouse === null ? whatOf(one) : fill(t.wedTo, { name: one.spouse.firstName }), age: one.age, asks: waits(one.person.id), ...(!one.isHome && { isAway: true }),
     })),
   ];
@@ -108,7 +108,7 @@ export function Home({ family, me }: { family: FamilyView; me: CharacterView }) 
     type: 'button', role: 'tab', 'data-key': key, id: `${id}-${key}`, 'aria-selected': key === chosen, 'aria-controls': `${id}-panel`, tabIndex: key === chosen ? 0 : -1, onClick: () => look(key),
   } as const);
 
-  const child = [...children, ...others].find(({ person }) => person.id === chosen);
+  const child = [...children, ...others, ...found].find(({ person }) => person.id === chosen);
   const ills = health.find(({ person }) => person.id === chosen);
   const illness = ills && <Health person={ills.person} conditions={ills.conditions} isMine={chosen === me.id} ask={asks.find(({ kind, person }) => kind === 'care' && person.id === chosen)} say={say} />;
   const told = (head: ReactNode, body: ReactNode) => <section className="family-told"><header>{head}</header>{illness}{body}</section>;

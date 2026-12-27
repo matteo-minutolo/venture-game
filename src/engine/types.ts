@@ -945,12 +945,12 @@ export const HOLDING_NEWS: readonly HoldingNews[] = ['holdingFounded', 'holdingE
  */
 export type EstateNews =
   | 'willWritten' | 'willMended' | 'giftMade' | 'giftAnswers' | 'headDied' | 'headRetired' | 'inherited' | 'slighted' | 'reconciled'
-  | 'seatsPassed' | 'leaderless' | 'affairsClosed' | 'promiseCut' | 'contactsPassed' | 'estateTax' | 'taxPart' | 'taxOver' | 'taxWaits' | 'taxSale' | 'estateSold'
-  | 'pactMade' | 'pactRenewed' | 'pactLeft' | 'pactLed' | 'pactOver' | 'yearsAhead' | 'descendantsCame' | 'dynastyEnded';
+  | 'seatsPassed' | 'leaderless' | 'affairsClosed' | 'promiseCut' | 'contactsPassed' | 'estateTax' | 'taxShort' | 'taxPart' | 'taxOver' | 'taxWaits' | 'taxSale' | 'estateSold'
+  | 'pactMade' | 'pactRenewed' | 'pactLeft' | 'pactLed' | 'pactOver' | 'yearsAhead' | 'lineEnds' | 'descendantsCame' | 'dynastyEnded';
 export const ESTATE_NEWS: readonly EstateNews[] = [
   'willWritten', 'willMended', 'giftMade', 'giftAnswers', 'headDied', 'headRetired', 'inherited', 'slighted', 'reconciled',
-  'seatsPassed', 'leaderless', 'affairsClosed', 'promiseCut', 'contactsPassed', 'estateTax', 'taxPart', 'taxOver', 'taxWaits', 'taxSale', 'estateSold',
-  'pactMade', 'pactRenewed', 'pactLeft', 'pactLed', 'pactOver', 'yearsAhead', 'descendantsCame', 'dynastyEnded',
+  'seatsPassed', 'leaderless', 'affairsClosed', 'promiseCut', 'contactsPassed', 'estateTax', 'taxShort', 'taxPart', 'taxOver', 'taxWaits', 'taxSale', 'estateSold',
+  'pactMade', 'pactRenewed', 'pactLeft', 'pactLed', 'pactOver', 'yearsAhead', 'lineEnds', 'descendantsCame', 'dynastyEnded',
 ];
 
 /**
@@ -1252,6 +1252,8 @@ export interface Dynasty {
   heads: Head[];
   /** There was nobody left to go on as: the last of them is dead, the game is over, and the world goes on for who watches. */
   ended?: Day;
+  /** The last day the player was told that nobody would go on after them, where there is nobody to be found either (kept by arrivals.ts); it goes with who is played. */
+  alone?: Day;
   /**
    * Of a game begun before anybody played could die, with somebody already old: until that day, not included, they do not (said from the month in which their family begins to count, see
    * `familyGoesOn`); and descendants of theirs may be found, once: `came` if they have been; `told`, the last day the player was told that without them nobody would go on. Gone with the first of those played who dies or retires (kept by arrivals.ts).

@@ -1,5 +1,6 @@
 /** The story of the family, where the player reads it: at any time on their page, and when there is nobody left to go on as. */
-import { yearsBetween } from '../../../engine/calendar';
+import { useState } from 'react';
+import { dayFromIso, yearsBetween } from '../../../engine/calendar';
 import type { Id } from '../../../engine/types';
 import type { FacesView, StoryView } from '../../../engine/viewTypes';
 import { estatePage } from '../../../i18n/estatePage';
@@ -11,7 +12,7 @@ import { useSimQuery } from '../../useSimQuery';
 import type { FaceFacts } from '../person/Portrait';
 import { daysOf } from './lifeDays';
 import { Lived } from './Lived';
-import { LifeDays } from './Passage';
+import { Gone, LifeDays, PassageFrame } from './Passage';
 import { Story } from './Story';
 import type { Chapter } from './storyText';
 
@@ -43,11 +44,16 @@ export function StoryPage() {
   return <Story story={story} onKeep={onKeep} />;
 }
 
-/** Nobody is left: the book opens on its last page, and from there it is read. */
+/** Nobody is left: first the page of who has gone, as for anybody; then the book, which opens on its last page, and from there it is read. */
 export function DynastyEnd() {
   const { answer, failed } = useSimQuery<StoryView | null>('story'), story = answer?.value ?? null;
   const leaveGame = useStore((s) => s.leaveGame), go = useStore((s) => s.go), onKeep = useKeep(story);
-  if (story === null) return failed ? <p className="empty" role="alert">{estatePage.failed}</p> : null;
+  const [isBook, setBook] = useState(false), last = story?.chapters.at(-1);
+  if (story === null || last === undefined) return failed ? <p className="empty" role="alert">{estatePage.failed}</p> : null;
+  if (!isBook && last.diedIso !== null) {
+    const { person, bornIso, fromIso, diedIso, age, life } = last;
+    return <PassageFrame><Gone gone={{ person, bornIso, dayIso: diedIso, age: age.to, years: yearsBetween(dayFromIso(fromIso), dayFromIso(diedIso)), life }} leaving={{ how: 'last', family: story.family }} onNext={() => setBook(true)} /></PassageFrame>;
+  }
   return (
     <main className="dynasty-end" data-testid="dynasty-end">
       <h1>{fill(t.title, { family: story.family })}</h1>

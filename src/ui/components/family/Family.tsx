@@ -36,7 +36,7 @@ export function Family({ treeOf }: { treeOf?: Id | undefined }) {
           <Link to="character" className="control">{personCard.choose.toCharacter}</Link>
         </div>
       )}
-      {family !== null && me != null && (tab === 'home' ? <Home family={family} me={me} /> : tab === 'tree' ? <Tree meId={me.id} start={treeOf} /> : tab === 'estate' ? <Estate meId={me.id} /> : <StoryPage />)}
+      {family !== null && me != null && (tab === 'home' ? <Home family={family} me={me} /> : tab === 'tree' ? <Tree meId={me.id} start={treeOf} /> : tab === 'estate' ? <Estate meId={me.id} onHome={() => setTab('home')} /> : <StoryPage />)}
       {failed && answer === null && <p className="empty">{it.common.failed}</p>}
     </section>
   );

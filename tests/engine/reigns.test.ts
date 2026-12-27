@@ -7,7 +7,8 @@ import { passOn, tellGone } from '../../src/engine/succession';
 import { advanceDay } from '../../src/engine/tick';
 import type { Id, World } from '../../src/engine/types';
 import type { LifeLine } from '../../src/engine/viewTypes';
-import { personView, storyView } from '../../src/engine/views';
+import { newsView, personView, storyView } from '../../src/engine/views';
+import { companyNews } from '../../src/engine/views/news';
 import { addFamily, smallWorld, withPlayer } from './helpers';
 
 const lifeOf = (w: World, id: Id): LifeLine[] => personView(w, w.playerId!, id)!.life;
@@ -73,6 +74,25 @@ describe('the lives of who has been played', () => {
     lists(w, b!);
     expect(told(w, son)).toEqual([`listed ${nameOf(w, b!)}`]);
     expect(told(w, me)).toEqual(before);
+  }, 60_000);
+
+  it('nor is the heir told of what others did before as if it were theirs', () => {
+    const { w, me, son, companies: [a, b] } = scene();
+    w.day += 10;
+    const trade = (companyId: Id) => { issueShares(w, companyId, w.playerId!, 10); addNews(w, { kind: 'playerTrade', companyId, personId: null, data: { side: 'buy', shares: 10, pricePerShare: 100 } }, true); };
+    trade(a!);
+    addNews(w, { kind: 'seatChanged', companyId: a!, personId: null, data: { change: 'gained', seats: 2 } }, true);
+    lists(w, a!);
+    dies(w, son);
+    trade(b!);
+    const mine = newsView(w, son, 0, 1000, true).rows, all = newsView(w, son, 0, 1000, false).rows;
+    // First of all that she has died, and nothing of before.
+    expect(mine.at(-1)).toMatchObject({ kind: 'headDied', personId: me });
+    expect(mine[0]).toMatchObject({ kind: 'playerTrade', companyId: b });
+    // What everybody knows is still there, and no more as something of theirs.
+    expect(all.filter(({ kind }) => kind === 'playerTrade' || kind === 'seatChanged').map(({ companyId }) => companyId)).toEqual([b]);
+    expect(all.find(({ kind, companyId }) => kind === 'ipo' && companyId === a)).toMatchObject({ concernsPlayer: false });
+    expect(companyNews(w, son, a!).map(({ kind }) => kind)).not.toContain('playerTrade');
   }, 60_000);
 
   it('are told the same when the log of ten years before is made short', () => {

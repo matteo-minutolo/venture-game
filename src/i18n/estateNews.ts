@@ -37,6 +37,7 @@ export const estateNews = {
   promiseCut: '{name} aspettava delle quote di {company}. Quelle rimaste non bastano: ne riceverà di meno.',
   contactsPassed: { one: 'Ora una persona che conosceva {name} conosce anche te.', many: 'Ora {n} persone che conoscevano {name} conoscono anche te.' },
   estateTax: { paid: 'La tassa di successione è di {tax}, ed è pagata.', parts: 'La tassa di successione è di {tax}. La paghi in {n} anni: la prima parte è di {part}.' },
+  taxShort: 'Rata della tassa di successione il {date}: servono {part}, in cassa ce ne sono {cash}. Se non trovi il resto, dovrai vendere quote.',
   taxPart: 'Hai pagato {part} della tassa di successione. Restano {left}.',
   taxOver: 'La tassa di successione è pagata tutta.',
   /** Under age. */
@@ -53,6 +54,7 @@ export const estateNews = {
   pactLed: { player: 'Ora guidi tu il patto su {company}.', other: 'Ora il patto su {company} lo guida {name}.' },
   pactOver: 'Il patto su {company} è finito: ognuno vota per sé.',
   yearsAhead: 'Hai un’età a cui arrivano in pochi. Fino al {date} la salute ti reggerà: c’è tempo per decidere che cosa lasci, e a chi.',
+  lineEnds: { grown: 'Dopo di te non continuerebbe nessuno: la storia della famiglia {family} finirebbe con te. Puoi sposarti, o far crescere la famiglia.', minor: 'Dopo di te non continuerebbe nessuno: la storia della famiglia {family} finirebbe con te. Dai 18 anni potrai sposarti, e farla crescere.' },
   descendantsCame: { one: 'Hai ritrovato una persona della tua famiglia che discende da te: {names}.', many: 'Hai ritrovato delle persone della tua famiglia che discendono da te: {names}.' },
   dynastyEnded: 'Dopo {name} non c’è più nessuno della famiglia {family}. La sua storia finisce qui, e resta da leggere.',
 } satisfies Record<EstateNewsKind, string | Record<string, string>>;
@@ -69,7 +71,7 @@ export function estateNewsText({ kind, about, companyName, data }: EstateNews): 
   const what = whatOf(data);
   const known: Record<string, string> = {
     ...(about !== null && { name: `${about.firstName} ${about.lastName}`, family: about.lastName }), ...(companyName !== null && { company: companyName }), ...(what !== null && { what }),
-    ...Object.fromEntries(['tax', 'part', 'left', 'sum', 'debt'].flatMap((key) => (data[key] === undefined ? [] : [[key, fmtMoney(Number(data[key]))]]))),
+    ...Object.fromEntries(['tax', 'part', 'left', 'sum', 'debt', 'cash'].flatMap((key) => (data[key] === undefined ? [] : [[key, fmtMoney(Number(data[key]))]]))),
     ...Object.fromEntries(['age', 'n', 'names'].flatMap((key) => (data[key] === undefined ? [] : [[key, String(data[key])]]))),
   };
   if (data.date !== undefined) known.date = fmtDate(String(data.date));
@@ -104,6 +106,8 @@ export function estateNewsText({ kind, about, companyName, data }: EstateNews): 
       return byCount(estateNews[kind]);
     case 'estateTax':
       return say(Number(data.n ?? 1) > 1 ? estateNews.estateTax.parts : estateNews.estateTax.paid);
+    case 'lineEnds':
+      return say(Number(data.minor ?? 0) === 1 ? estateNews.lineEnds.minor : estateNews.lineEnds.grown);
     case 'pactLeft':
       return say(Object.hasOwn(estateNews.pactLeft, String(data.why)) ? estateNews.pactLeft[data.why as keyof typeof estateNews.pactLeft] : undefined);
     case 'pactLed':

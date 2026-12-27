@@ -12,9 +12,9 @@ const DATA: Record<EstateNewsKind, EstateNews['data'][]> = {
   giftMade: [{ cash: M }, { companies: 1, tax: M }, { cash: M, companies: 3, tax: 0 }], giftAnswers: [{ cash: M }],
   headDied: [{ age: 87 }, { age: 87, last: 1 }], headRetired: [{ age: 66 }], inherited: [{ cash: M, companies: 2 }, { companies: 1 }, { companies: 12, debt: 5 * M }, {}], slighted: [{}], reconciled: [{}],
   seatsPassed: [{ n: 1 }, { n: 3 }], leaderless: [{}], affairsClosed: [{}, { sum: M }], promiseCut: [{}], contactsPassed: [{ n: 1 }, { n: 12 }],
-  estateTax: [{ tax: M }, { tax: 5 * M, n: 5, part: M }], taxPart: [{ part: M, left: 2 * M }], taxOver: [{}], taxWaits: [{ left: 2 * M }], taxSale: [{ sum: M }], estateSold: [{ companies: 1 }, { companies: 4 }],
+  estateTax: [{ tax: M }, { tax: 5 * M, n: 5, part: M }], taxPart: [{ part: M, left: 2 * M }], taxOver: [{}], taxWaits: [{ left: 2 * M }], taxShort: [{ part: 2 * M, cash: M, date: '2043-04-01' }], taxSale: [{ sum: M }], estateSold: [{ companies: 1 }, { companies: 4 }],
   pactMade: [{}], pactRenewed: [{ n: 5 }], pactLeft: ['chose', 'esteem', 'sold', 'parted', 'died'].map((why) => ({ why })), pactLed: [{}], pactOver: [{}],
-  yearsAhead: [{ date: '2160-03-03' }], descendantsCame: [{ n: 1, names: 'Ada Conti' }, { n: 3, names: 'Ada, Ugo e Lia Conti' }], dynastyEnded: [{}],
+  yearsAhead: [{ date: '2160-03-03' }], lineEnds: [{}, { minor: 1 }], descendantsCame: [{ n: 1, names: 'Ada Conti' }, { n: 3, names: 'Ada, Ugo e Lia Conti' }], dynastyEnded: [{}],
 };
 const all = Object.entries(DATA).flatMap(([kind, some]) => some.flatMap((data) => [HIM, HER].map((about) => ({ kind: kind as EstateNewsKind, about, companyName: 'Officine Alba', data }))));
 /** The lines as they are written. */

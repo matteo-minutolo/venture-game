@@ -710,7 +710,8 @@ function legacyDamage(w: World, problems: string[]): void {
     const basis = isRecord(person) ? person.basis : undefined;
     if (basis !== undefined && !(isRecord(basis) && Object.entries(basis).every(([id, cost]) => isId(Number(id)) && isAmount(cost)))) problems.push(`persons.${key}.basis: not what shares had cost`);
   }
-  const { ended, grace }: { ended?: unknown; grace?: unknown } = w.dynasty ?? {};
+  const { ended, alone, grace }: { ended?: unknown; alone?: unknown; grace?: unknown } = w.dynasty ?? {};
+  if (alone !== undefined && !isPastDay(alone, w.day)) problems.push('dynasty.alone: not a day up to today');
   if (ended !== undefined && !isPastDay(ended, w.day)) problems.push('dynasty.ended: not a day up to today');
   if (grace !== undefined) {
     const { until, came, told, ...more } = isRecord(grace) ? grace : { until: null };

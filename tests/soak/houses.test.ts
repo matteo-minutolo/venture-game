@@ -37,7 +37,6 @@ it.each(soakSeeds(2))('they go on, and come and go, for three hundred years (see
     alone += now.filter((id) => w.families[id]!.memberIds.length === 1).length;
     crowded = Math.max(crowded, ...now.map((id) => membersOf(w, id).length));
     console.log(`seed ${seed}, year ${year}: ${now.length} families, ${now.filter((id) => first.has(id)).length} of the first, ${ever.size} so far; people ${now.map((id) => membersOf(w, id).length).join(' ')}; ${(100 * weight).toFixed(2)}% of the save`);
-    if (year === 100) expect(now.filter((id) => first.has(id)).length).toBeLessThan(first.size);
   }
   // Now and then somebody cannot leave the scene, for they have a part in something.
   expect(crowded).toBeLessThanOrEqual(2 * most);

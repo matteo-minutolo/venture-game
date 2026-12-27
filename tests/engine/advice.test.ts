@@ -50,9 +50,10 @@ interface Case { w: World; id: Id; brake: Brake | null }
 const cases: Case[] = [];
 
 beforeAll(() => {
-  for (const seed of [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]) {
+  // Of small companies that lack only who looks after the product there are one or two in each world: in twelve there may be too few to tell.
+  for (let seed = 1; seed <= 24; seed++) {
     const w = smallWorld(seed, 0.08);
-    for (let day = 0; day < 600 + 130 * seed; day++) advanceDay(w);
+    for (let day = 0; day < 730 + 130 * ((seed - 1) % 12); day++) advanceDay(w);
     for (const id of w.companyIds) {
       const c = w.companies[id]!;
       if (c.listed || c.stage === 'idea' || c.stage === 'mature' || c.stage === 'decline') continue;
@@ -60,7 +61,7 @@ beforeAll(() => {
       if (picture !== null) cases.push({ w, id, brake: picture.brake });
     }
   }
-}, 120_000);
+}, 240_000);
 
 /** What part of the companies did better by doing it, and the ratio of their sales half way down the list. */
 function follow(brakes: (Brake | null)[] | 'all', deed: Deed, is: (c: Company) => boolean, months = 24) {

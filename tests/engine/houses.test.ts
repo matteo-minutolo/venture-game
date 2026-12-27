@@ -19,6 +19,7 @@ import { balance, totalCash, transfer } from '../../src/engine/ledger';
 import { letGoOfDead, rememberThoseWhoDied, tidyMemory } from '../../src/engine/memory';
 import { bringKin } from '../../src/engine/people';
 import { deserialize, serialize } from '../../src/engine/save';
+import { leaveAllPosts } from '../../src/engine/team';
 import { advanceDays, buryDead } from '../../src/engine/tick';
 import { WORLD } from '../../src/engine/types';
 import type { Id, World } from '../../src/engine/types';
@@ -138,7 +139,10 @@ describe('how they live', () => {
       const before = w.nextHouseKinId;
       livePast(w, id);
       expect(w.nextHouseKinId - before).toBe(0);
-      return { children, wed: spouse !== null, grand: w.families[familyId]!.memberIds.some((one: Id) => kinOf(w, one).parents.some((parent) => kinOf(w, parent).parents.includes(id))) };
+      const grand = w.families[familyId]!.memberIds.some((one: Id) => kinOf(w, one).parents.some((parent) => kinOf(w, parent).parents.includes(id)));
+      // Each has lived alone, as in a family of their own.
+      w.families[familyId]!.memberIds = [];
+      return { children, wed: spouse !== null, grand };
     });
     expect(w.day).toBe(day);
     const { id: alone } = mkPerson(w, { birthDay: w.day - 60 * 366, kin: { parents: [], partners: [], children: [] } }), next = w.nextHouseKinId;
@@ -338,34 +342,67 @@ describe('how they come and go', () => {
     expect(checkInvariants(w)).toEqual([]);
   });
 
-  it('beyond so many living the furthest leave the scene, but not who has a part in something, nor who has children there', () => {
+  it('beyond so many living the furthest branches leave the scene, whole, but not where somebody has a part in something, or a parent who stays', () => {
     const { w, ally, heads: [head], children: [[grown, small]] } = scene(), { lastName } = w.persons[head]!;
-    const add = (parent: Id, years: number) => {
-      const { id } = bringKin(w, { of: 'house', firstName: 'Zeno', lastName, sex: 'm', birthDay: w.day - years * 366, familyId: ally, kin: { parents: [parent], partners: [], children: [] } });
-      setExtra(w.persons[parent]!, 'kin', { ...kinOf(w, parent), children: [...kinOf(w, parent).children, id] });
+    const add = (parents: Id[], years: number) => {
+      const { id } = bringKin(w, { of: 'house', firstName: 'Zeno', lastName, sex: 'm', birthDay: w.day - years * 366, familyId: ally, kin: { parents, partners: [], children: [] } });
+      for (const parent of parents) setExtra(w.persons[parent]!, 'kin', { ...kinOf(w, parent), children: [...kinOf(w, parent).children, id] });
       return id;
     };
-    aged(w, head, 88);
-    aged(w, grown, 62);
-    const grandchildren = Array.from({ length: 9 }, () => add(grown, 30)), [first] = grandchildren as [Id];
-    const last = add(first, 5), owner = grandchildren[1]!;
-    transferShares(w, w.companyIds.find((id) => w.companies[id]!.listed)!, holdersOf(w, w.companyIds.find((id) => w.companies[id]!.listed)!)[0]!.holderId, owner, 1);
-    expect(membersOf(w, ally).length).toBeGreaterThan(10);
+    // The head has four brothers, whose parents are no more: of each there are two children, and a grandchild.
+    const old = add([], 88), brothers = [75, 70, 68, 66].map((years) => add([old], years));
+    setExtra(w.persons[old]!, 'kin', { ...kinOf(w, old), children: [head, ...brothers] });
+    setExtra(w.persons[head]!, 'kin', { ...kinOf(w, head), parents: [old] });
+    const [eldest, ...branches] = brothers.map((id) => { const two = [add([id], 40), add([id], 38)]; return [id, ...two, add([two[0]!], 9)]; });
+    const all = [old, head, spouseOf(w, head)!, grown, small, ...eldest!, ...branches.flat()].sort((a, b) => a - b), near = all.filter((id) => ![...eldest!, ...branches.flat(), old].includes(id));
+    expect(membersOf(w, ally)).toEqual(all);
+    const linesLost = () => Object.keys(w.persons).map(Number).flatMap((id) => kinOf(w, id).children).filter((id) => w.persons[id] === undefined && w.past[id] === undefined);
+    // Their mother is there, and would lose them.
     tidyMemory(w);
-    expect(membersOf(w, ally)).toHaveLength(w.pack.params.houses.members);
-    for (const id of [head, grown, owner]) expect(w.persons[id], String(id)).toBeDefined();
-    // A child goes with who they live with, and is never left behind.
-    expect(w.persons[last] === undefined).toBe(w.persons[first] === undefined);
-    // Of who has married into another great family nobody is left without, nor without their parents.
-    const father = add(head, 66), bride = add(father, 40);
-    const { foe } = { foe: othersOf(w).find((id) => id !== ally && w.families[id]!.memberIds.some((one) => spouseOf(w, one) === null && w.day - w.persons[one]!.birthDay > 20 * 366))! };
-    beginWedding(w, bride, w.families[foe]!.memberIds.find((one) => spouseOf(w, one) === null && w.day - w.persons[one]!.birthDay > 20 * 366)!);
-    // Whoever has a grown child who stays does too, however few there should be.
-    w.pack.params.houses.members = 2;
+    expect(membersOf(w, ally)).toEqual(all);
+    die(w, old);
+    const listed = w.companyIds.find((id) => w.companies[id]!.listed)!;
+    transferShares(w, listed, holdersOf(w, listed)[0]!.holderId, branches[0]![2]!, 1);
+    // Of who has married into another great family nobody is left without.
+    const foe = othersOf(w).find((id) => id !== ally && w.families[id]!.memberIds.some((one) => spouseOf(w, one) === null && w.day - w.persons[one]!.birthDay > 20 * 366))!;
+    const other = w.families[foe]!.memberIds.find((one) => spouseOf(w, one) === null && w.day - w.persons[one]!.birthDay > 20 * 366)!;
+    // The last of theirs: nobody else would keep them there.
+    for (const parent of kinOf(w, other).parents) setExtra(w.persons[parent]!, 'kin', { ...kinOf(w, parent), children: kinOf(w, parent).children.filter((id) => id !== other) });
+    setExtra(w.persons[other]!, 'kin', { parents: [], partners: [], children: [] });
+    beginWedding(w, branches[1]![2]!, other);
+    // Nobody goes while there is room for all.
+    const { members: most } = w.pack.params.houses;
+    w.pack.params.houses.members = all.length;
     tidyMemory(w);
-    // And so does who lives with the head.
-    expect(membersOf(w, ally)).toEqual([head, spouseOf(w, head)!, grown, small, owner, father, bride].sort((a, b) => a - b));
+    expect(membersOf(w, ally)).toEqual(all.filter((id) => id !== old));
+    // Nor more than there have to: the eldest of those as far, and who comes from him.
+    w.pack.params.houses.members = all.length - 2;
+    tidyMemory(w);
+    expect(membersOf(w, ally)).toEqual(all.filter((id) => id !== old && !eldest!.includes(id)));
+    w.pack.params.houses.members = most;
+    tidyMemory(w);
+    expect(membersOf(w, ally)).toEqual([...near, ...branches[0]!, ...branches[1]!].sort((a, b) => a - b));
+    expect(linesLost()).toEqual([]);
     expect(checkInvariants(w)).toEqual([]);
+    // Who comes from the head stays, however few there should be, and also with nothing left.
+    w.pack.params.houses.members = 2;
+    for (const id of companiesOf(w, head)) transferShares(w, id, head, mkPerson(w).id, w.companies[id]!.shares[head]!);
+    leaveAllPosts(w, head, 'resigned');
+    w.cash[head] = 0;
+    tidyMemory(w);
+    for (const id of near) expect(w.persons[id], String(id)).toBeDefined();
+  });
+
+  it('with as many as are kept they have no more children, unless there are few young', () => {
+    const bears = (most: number, below: number): boolean => {
+      const { w, ally } = scene(), { relatives } = w.pack.params.dynasty;
+      Object.assign(relatives, { childY: [[18, 1]], most: 9, few: { ...relatives.few, below } });
+      w.pack.params.houses.members = most;
+      w.day += 400;
+      liveYear(w, ally);
+      return membersOf(w, ally).filter((id) => w.persons[id]!.birthDay > w.day - 60).length > 0;
+    };
+    expect([bears(40, 0), bears(2, 0), bears(2, 9)]).toEqual([true, false, true]);
   });
 
   it('the dead are remembered for it for sixty years, or as long as somebody alive comes from them', () => {
@@ -404,7 +441,7 @@ it('forty years of a small world of them: it holds together every year, they div
     const now = othersOf(w);
     now.forEach((id) => ever.add(id));
     expect(now.length).toBeLessThanOrEqual(room);
-    for (const id of now) expect(membersOf(w, id).length).toBeLessThanOrEqual(w.pack.params.houses.members + 4);
+    for (const id of now) expect(membersOf(w, id).length).toBeLessThanOrEqual(2 * w.pack.params.houses.members);
   }
   expect(othersOf(w).length).toBeGreaterThan(0);
   // Many are led by somebody else than on the first day, and some of these were born to them.

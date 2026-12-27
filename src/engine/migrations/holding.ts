@@ -18,7 +18,7 @@ export const HOLDINGS_FOR_OLD_GAMES = {
   boardPart: 0.2,
   listing: { years: 3, companies: 2, least: 10000000000, float: 0.25, inLine: 2, yearsApart: 2 },
   buyout: { answerDays: 30, everyDays: 90 },
-  groups: { most: 100, chance: 0.9, second: 0.33, years: 5, partOfCash: 0.1, found: 0.035, end: 0.05, branch: 0.04, gift: 0.04, list: 0.06, split: 0.09, fold: 0.07, pact: 0.012, quarrel: 0.15, elsewhere: 0.04 },
+  groups: { most: 150, chance: 0.9, second: 0.33, years: 5, partOfCash: 0.1, found: 0.035, end: 0.05, branch: 0.04, gift: 0.04, list: 0.06, split: 0.09, fold: 0.07, pact: 0.012, quarrel: 0.15, elsewhere: 0.04 },
 };
 
 /** And of `holdingNotes.json`: what whoever is in a holding with somebody keeps in mind of them. */

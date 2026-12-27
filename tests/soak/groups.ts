@@ -28,11 +28,14 @@ function giveMost(w: World, companyId: Id, ownerId: Id): void {
   syncBoard(w, c);
 }
 
+/** The grown companies on which nobody votes today and of which no holding has a part: shares are taken here by hand, and the books of a holding would not know. */
+const grownAlone = (w: World): Id[] => w.companyIds.filter((id) => ['growth', 'mature'].includes(w.companies[id]!.stage) && w.companies[id]!.pendingMotionIds.length === 0
+  && !w.holdingIds.some((holdingId) => w.companies[id]!.shares[holdingId] !== undefined));
+
 /** Gives the player that many companies, all in one line of `levels` holdings; says the highest. Of the grown ones that are in no group, here and there in the world. */
 export function givePlayerGroup(w: World, companies: number, levels: number): Id {
   const ownerId = w.playerId!;
-  const grown = w.companyIds.filter((id) => ['growth', 'mature'].includes(w.companies[id]!.stage) && w.companies[id]!.pendingMotionIds.length === 0
-    && !w.holdingIds.some((holdingId) => w.companies[id]!.shares[holdingId] !== undefined));
+  const grown = grownAlone(w);
   const step = Math.max(1, Math.floor(grown.length / companies)), companyIds = grown.filter((_, i) => i % step === 0).slice(0, companies);
   companyIds.forEach((id) => giveMost(w, id, ownerId));
   transfer(w, WORLD, ownerId, levels * CASH, 'seed');
@@ -41,7 +44,7 @@ export function givePlayerGroup(w: World, companies: number, levels: number): Id
 
 /** Founds that many groups, each of a line of `levels` holdings; says the highest of each. Always the same for the same world. */
 export function addWorldGroups(w: World, groups: number, levels: number): Id[] {
-  const grown = w.companyIds.filter((id) => ['growth', 'mature'].includes(w.companies[id]!.stage) && w.companies[id]!.pendingMotionIds.length === 0);
+  const grown = grownAlone(w);
   // Here and there in the world, and not the oldest alone.
   const step = Math.max(1, Math.floor(grown.length / (groups * COMPANIES)));
   const taken = grown.filter((_, i) => i % step === 0);

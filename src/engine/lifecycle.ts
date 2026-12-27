@@ -1,4 +1,5 @@
 /** Birth, yearly dividends, distress and death of companies. */
+import { everyPerson, postsHeld } from './beside';
 import { isMajor } from './careers';
 import { handDown, onPayOut, onProceeds } from './books';
 import { cancelAllShares, holdersOf, issueShares } from './captable';
@@ -251,10 +252,9 @@ export function foundCompany(w: World, sectorId: string, founders: Id[]): Compan
 function possibleFounders(w: World): Id[] {
   const works = (id: Id) => rolesOf(w, id).some((r) => r.kind === 'ceo' || r.kind === 'cLevel');
   const found: Id[] = [];
-  // Keys that are ids are read in ascending order; everybody is asked about every month, so without a list for each question.
-  for (const key in w.persons) {
-    const { id, deathDay, isPlayer } = w.persons[key]!;
-    if (deathDay === null && !isPlayer && id !== w.playerId && !isKinId(id) && !isTold(w, id) && (w.roles[id] === undefined || !works(id))) found.push(id);
+  // By ascending id.
+  for (const { id, deathDay, isPlayer } of everyPerson(w)) {
+    if (deathDay === null && !isPlayer && id !== w.playerId && !isKinId(id) && !(w.playerId !== null && isTold(w, id)) && (postsHeld(w, id) === undefined || !works(id))) found.push(id);
   }
   return found;
 }

@@ -1361,10 +1361,10 @@ export interface World {
   startDay: Day;
   rng: Rng;
   nextId: Id;
-  /** By whoever has any; of holdings in `holdingCash`. Read and written by ledger.ts alone. */
+  /** By whoever has any; of holdings, and of who has come into the world for a family, in `holdingCash`. Read and written by ledger.ts alone. */
   cash: Record<Id, Cents>;
   /**
-   * The same of holdings, while a game is played: a save has them all in `cash` (columns.ts). Their ids are so far above the others that one alone makes a table with all of them
+   * The same of holdings and of who has come into the world for a family (`isFarId`), while a game is played: a save has them all in `cash` (columns.ts). Their ids are so far above the others that one alone makes a table with all of them
    * several times slower to read, for every company and person of the world. There also where nobody has any: a world that comes to have one field more, or one less, has all
    * the code that reads worlds compiled anew.
    */

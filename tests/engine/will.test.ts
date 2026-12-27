@@ -225,7 +225,7 @@ describe('giving while alive', () => {
     const { w, me, one, small } = parent(20 * M);
     const c = firm(w, [[me, 1_000], [mkPerson(w).id, 200]], 2 * M);
     w.player!.costBasis[c.id] = 9_000_00;
-    const all = sum(Object.values(w.cash)), terms = giftTerms(w, me, small, c.id, 600);
+    const all = sum([...Object.values(w.cash), ...Object.values(w.holdingCash)]), terms = giftTerms(w, me, small, c.id, 600);
     expect(terms).toMatchObject({ value: worthForTax(w, c.id, 600), block: null });
     expect(terms.tax).toBeGreaterThan(0);
     expect(applyCommand(w, { c: 'give', to: small, companyId: c.id, amount: 600, tax: terms.tax })).toEqual(OK);
@@ -236,7 +236,7 @@ describe('giving while alive', () => {
     expect(w.gifts).toEqual([{ from: me, to: small, day: w.day, companyId: c.id, shares: 600, value: terms.value, tax: terms.tax }]);
     expect(applyCommand(w, { c: 'give', to: one, companyId: null, amount: 1 * M, tax: giftTerms(w, me, one, null, 1 * M).tax })).toEqual(OK);
     expect(balance(w, one)).toBe(1 * M);
-    expect(sum(Object.values(w.cash))).toBe(all);
+    expect(sum([...Object.values(w.cash), ...Object.values(w.holdingCash)])).toBe(all);
     expect(w.news.filter(({ kind }) => kind === 'giftMade').map(({ personId, data }) => [personId, data.cash ?? data.companies])).toEqual([[small, 1], [one, 1 * M]]);
     expect(checkInvariants(w)).toEqual([]);
   });

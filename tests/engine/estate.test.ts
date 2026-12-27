@@ -734,10 +734,10 @@ describe('to the cent and to the share', () => {
         w.wills[me] = { day: w.day, heirId: children[1]!, shares: {}, cash: [], rest: [[children[0]!, part], [children[1]!, 1000 - part]] };
       }
       const held = companiesOf(w, me).map((id) => [id, w.companies[id]!.shares[me]!] as const);
-      const money = sum(Object.values(w.cash)), before = new Map(Object.keys(w.persons).map((id) => [Number(id), balance(w, Number(id))]));
+      const money = sum([...Object.values(w.cash), ...Object.values(w.holdingCash)]), before = new Map(Object.keys(w.persons).map((id) => [Number(id), balance(w, Number(id))]));
       w.persons[me]!.deathDay = w.day;
       const parts = settleDeath(w, me);
-      expect(sum(Object.values(w.cash))).toBe(money);
+      expect(sum([...Object.values(w.cash), ...Object.values(w.holdingCash)])).toBe(money);
       expect([balance(w, me), companiesOf(w, me)]).toEqual([0, []]);
       for (const { personId, cash: had, shares, value, tax, debt: said = 0 } of parts) {
         const owed = sum(w.taxDue.filter((due) => due.personId === personId).map(({ left }) => left));

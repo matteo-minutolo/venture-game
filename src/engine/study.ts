@@ -4,6 +4,7 @@
  * all that is said of them. Nothing is drawn at random.
  */
 import { abilityOf, hasRaiseLeft, learn, raisedTo, raisePotential, taught } from './abilities';
+import { personOf } from './beside';
 import { addMonths, yearsBetween } from './calendar';
 import type { CourseDef } from './characterPack';
 import { setExtra } from './columns';
@@ -66,14 +67,17 @@ const courseOf = (w: World, courseId: string): CourseDef | undefined => w.pack.p
 
 /** What somebody is studying, and what it takes; null for nothing. */
 export function studyOf(w: World, personId: Id): { courseId: string; ability: Ability | null; sectorId: string | null; from: Day; until: Day; attention: number; cost: Cents } | null {
-  const study = w.persons[personId]?.study;
+  const study = personOf(w, personId)?.study;
   if (study === undefined) return null;
   const { attention, cost } = courseOf(w, study.courseId)!;
   return { ...study, attention, cost };
 }
 
 /** The points of attention that studying takes: `attentionOf` (roles.ts) counts them with those of the posts. */
-export const studyAttention = (w: World, personId: Id): number => studyOf(w, personId)?.attention ?? 0;
+export function studyAttention(w: World, personId: Id): number {
+  const study = personOf(w, personId)?.study;
+  return study === undefined ? 0 : courseOf(w, study.courseId)!.attention;
+}
 
 /** An ability of 0..1 is told on a scale from one star to five. */
 const STARS = 4;

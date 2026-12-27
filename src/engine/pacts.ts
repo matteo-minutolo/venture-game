@@ -5,6 +5,7 @@
 import { syncBoard } from './board';
 import { opinionOf, seenOpinion } from './bonds';
 import { addMonths } from './calendar';
+import { votesMoved } from './inOrder';
 import { isMinor, relationOf } from './kin';
 import { tellEstate } from './legacy';
 import type { PactLeft } from './legacy';
@@ -15,6 +16,14 @@ import { newWorkId } from './workIds';
 
 const OK: CommandResult = { ok: true };
 const refuse = (error: ErrorCode): CommandResult => ({ ok: false, error });
+
+/** The pacts on that company. There are few, and only of the player's. */
+export function pactsOn(w: World, companyId: Id): readonly Pact[] {
+  let found: Pact[] | null = null;
+  for (const key in w.pacts) if (w.pacts[key]!.companyId === companyId) (found ??= []).push(w.pacts[key]!);
+  return found ?? NONE;
+}
+const NONE: readonly Pact[] = [];
 
 /** The pact in which that holder is on the company; null if none. */
 export function pactOf(w: World, { id }: Pick<Company, 'id'>, holderId: Id): Pact | null {
@@ -95,6 +104,7 @@ export function carryOutPact(w: World, playerId: Id, cmd: PactCommand): CommandR
 /** The votes of the company are counted otherwise from now on: its board follows, if it is not voting, and those under it; and of a holding it is seen at once whether its holders still disagree. */
 function follow(w: World, c: Company): void {
   forgetVoices(w, c.id);
+  votesMoved(c);
   judgeHolding(w, c);
   syncBoard(w, c);
 }

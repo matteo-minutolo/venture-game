@@ -113,7 +113,7 @@ jobs:
       - run: npx tsx scripts/prove/collect.ts ${{ needs.plan.outputs.count }}
 
   # Alone on their machines, and apart from the rest, which is read without waiting for them. Each measures both commits, one after the
-  # other, and the two begin from a different one: one machine doing all of it would need twice the time.
+  # other: two all that scripts/bench.ts does, two ten years of several worlds, and of the two one begins from each commit.
   speed:
     needs: plan
     if: ${{ needs.plan.outputs.bench == 'true' }}
@@ -122,7 +122,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        turn: [0, 1]
+        turn: [0, 1, 2, 3]
     steps:
       - uses: actions/checkout@v7
         with:

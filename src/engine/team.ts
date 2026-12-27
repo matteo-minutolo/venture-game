@@ -6,6 +6,7 @@
  * reaches prices only through the accounts and the slow opinions that follow.
  */
 import { abilityFor, abilityOf } from './abilities';
+import { personOf } from './beside';
 import { isPlayersTeam, leansTowards, likingSeen } from './bonds';
 import { isYearStart, monthsBetween, quarterStart, ymd } from './calendar';
 import { blocOf } from './blocs';
@@ -68,7 +69,7 @@ function hasOperativePost(w: World, personId: Id): boolean {
 
 /** Whether the person could be offered a post: alive, run by the game, young enough and holding no operative post. */
 export function isOpenToPosts(w: World, personId: Id): boolean {
-  const person = w.persons[personId];
+  const person = personOf(w, personId);
   if (person === undefined || person.deathDay !== null || personId === w.playerId || isMinor(w, personId)) return false;
   return age(w, person) < w.pack.params.team.retireAge && !hasOperativePost(w, personId);
 }
@@ -531,7 +532,7 @@ export function appointCeo(
 
 /** Whether somebody could be at the head of that holding: it takes nobody away from their work. */
 const couldHead = (w: World, c: Company, id: Id): boolean =>
-  id !== c.ceoId && w.persons[id]?.deathDay === null && !isMinor(w, id) && (id === w.playerId || canTake(w, id, 'ceo', c.id));
+  id !== c.ceoId && personOf(w, id)?.deathDay === null && !isMinor(w, id) && (id === w.playerId || canTake(w, id, 'ceo', c.id));
 
 /**
  * Who could come to lead a holding, best placed first: who decides on more than half of it; who chairs its board, or would, and the other directors; and who decides on some of it,

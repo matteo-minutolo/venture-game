@@ -103,26 +103,27 @@ export function subjectOf(w: World, c: Company, { area }: SetbackDef, openedDay:
 const SHORT_OF_CASH_MONTHS = 6;
 
 /**
- * The company with the accounts that count here: those of today for a private one, of which only
+ * How many months of its accounts count here, the first: those of today for a private company, of which only
  * those inside hear, and for a listed one those everybody has read, or what happens to it, and what
  * it does about it, would tell the others how it is doing before the quarter does.
  */
-function withKnownAccounts(w: World, c: Company): Company {
-  if (!c.listed) return c;
+function monthsKnown(w: World, { listed, history }: Company): number {
+  let months = history.length;
+  if (!listed) return months;
   const from = quarterStart(w.day);
-  return { ...c, history: c.history.filter(({ day }) => day <= from) };
+  while (months > 0 && history[months - 1]!.day > from) months -= 1;
+  return months;
 }
 
 function isShortOfCash(w: World, c: Company): boolean {
-  const known = withKnownAccounts(w, c);
-  const last = known.history.at(-1);
+  const months = monthsKnown(w, c), last = c.history[months - 1];
   if (last === undefined) return false;
-  const burn = monthlyBurn(known);
+  const burn = monthlyBurn(c, months);
   return last.cash < 0 || (burn > 0 && last.cash / burn < SHORT_OF_CASH_MONTHS);
 }
 
 function isRichInCash(w: World, c: Company): boolean {
-  const last = withKnownAccounts(w, c).history.at(-1);
+  const last = c.history[monthsKnown(w, c) - 1];
   return last !== undefined && last.cash > w.pack.params.model.long.money.cashMonths * Math.max(1, last.revenue - last.profit);
 }
 
@@ -138,7 +139,7 @@ function hasNeed(w: World, c: Company, def: SetbackDef, need: SetbackNeed): bool
     case 'exec2':
       return EXEC_AREAS.filter((area) => c.execs[area] !== null && c.execs[area]!.personId !== w.playerId).length >= 2;
     case 'profit':
-      return annualProfit(withKnownAccounts(w, c)) > 0;
+      return annualProfit(c, monthsKnown(w, c)) > 0;
     case 'shortCash':
       return isShortOfCash(w, c);
     case 'richCash':
@@ -172,13 +173,43 @@ const TURN_MONTHS = 30;
 /** ...so that from one time to the next there are never fewer than twenty-four, and nobody can tell which it will be. */
 const MOST_SHIFT = 6;
 
-/** Which turn of that kind this is in the company, if this is its month; or null. `phase`: where in the turns the company is, from the draw of the kind. */
-function turnOf(w: World, companyId: Id, kind: number, month: number, phase: number): number | null {
-  const at = month + Math.floor(TURN_MONTHS * phase);
-  const turn = Math.floor(at / TURN_MONTHS);
-  const into = at - turn * TURN_MONTHS;
-  if (into > MOST_SHIFT) return null;
-  return into === Math.floor((MOST_SHIFT + 1) * hash01(w.seed, companyId, SETBACK_DRAW, SHIFT, kind, turn)) ? turn : null;
+/** In which month each kind comes next to a company, or came last, kept beside the world and never saved: most have two years to wait, and it was worked out anew every month. */
+interface Turns {
+  seed: number;
+  companyId: Id;
+  /** The last month it was asked for. */
+  asked: number;
+  /** Of each kind; 0 for one that has not been asked for. */
+  months: Int32Array;
+  /** Of each kind, how far in the turns the company is. */
+  phases: Uint8Array;
+}
+
+const turns = new WeakMap<Company, Turns>();
+
+function turnsOf(w: World, c: Company, month: number): Turns {
+  const kinds = w.pack.setbacks.length, known = turns.get(c);
+  if (known !== undefined && known.seed === w.seed && known.companyId === c.id && known.months.length === kinds && known.asked <= month) {
+    known.asked = month;
+    return known;
+  }
+  const phaseOf = hashWithLast(w.seed, c.id, SETBACK_DRAW, PHASE);
+  const made: Turns = { seed: w.seed, companyId: c.id, asked: month, months: new Int32Array(kinds), phases: Uint8Array.from({ length: kinds }, (_, kind) => Math.floor(TURN_MONTHS * phaseOf(kind))) };
+  turns.set(c, made);
+  return made;
+}
+
+/** Which turn of that kind this is in the company, if this is its month; or null. */
+function turnOf({ seed, companyId, months, phases }: Turns, kind: number, month: number): number | null {
+  const phase = phases[kind]!;
+  let turn = Math.floor((month + phase) / TURN_MONTHS);
+  if (months[kind]! < month) {
+    const monthOf = (one: number) => one * TURN_MONTHS - phase + Math.floor((MOST_SHIFT + 1) * hash01(seed, companyId, SETBACK_DRAW, SHIFT, kind, one));
+    let next = monthOf(turn);
+    if (next < month) next = monthOf(turn += 1);
+    months[kind] = next;
+  }
+  return months[kind] === month ? turn : null;
 }
 
 /**
@@ -187,22 +218,30 @@ function turnOf(w: World, companyId: Id, kind: number, month: number, phase: num
  * that: each kind has its own months in each company (`turnOf`), and the chance of coming, then, that
  * makes up for all the months it has not.
  */
-function whatHappens(w: World, c: Company, perYear: number, month: number): SetbackDef | null {
+export function whatHappens(w: World, c: Company, perYear: number, month: number): SetbackDef | null {
   if (perYear <= 0) return null;
   const { setbacks: defs } = w.pack;
-  const phaseOf = hashWithLast(w.seed, c.id, SETBACK_DRAW, PHASE);
-  const fits = fitting(w, c);
-  const mayCome: { def: SetbackDef; u: number }[] = [];
-  defs.forEach((def, kind) => {
-    if (!def.stages.includes(c.stage)) return;
-    const turn = turnOf(w, c.id, kind, month, phaseOf(kind));
-    if (turn !== null && fits(def)) mayCome.push({ def, u: hash01(w.seed, c.id, SETBACK_DRAW, COMES, kind, turn) });
-  });
+  const known = turnsOf(w, c, month);
+  let asked: ((def: SetbackDef) => boolean) | null = null;
+  const fits = (def: SetbackDef) => (asked ??= fitting(w, c))(def);
+  let mayCome: { def: SetbackDef; u: number }[] | null = null;
+  for (let kind = 0; kind < defs.length; kind++) {
+    const def = defs[kind]!;
+    if (!def.stages.includes(c.stage)) continue;
+    const turn = turnOf(known, kind, month);
+    if (turn !== null && fits(def)) (mayCome ??= []).push({ def, u: hash01(w.seed, c.id, SETBACK_DRAW, COMES, kind, turn) });
+  }
   // Most months end here, without a look at all the other kinds.
-  if (mayCome.length === 0) return null;
-  const weights = defs.reduce((sum, def) => (fits(def) ? sum + def.weight : sum), 0);
+  if (mayCome === null) return null;
   // The rate at which something comes in a month with that chance, whichever of them it is.
   const rate = -Math.log(1 - Math.min(1, perYear / 12));
+  let weights = 0;
+  for (const def of defs) {
+    if (!fits(def)) continue;
+    weights += def.weight;
+    // The more there are, the later each comes: once none comes in time, the others need not be looked at.
+    if (mayCome.every(({ def: one, u }) => u / ((rate * TURN_MONTHS * one.weight) / weights) >= 1)) return null;
+  }
   let first: { def: SetbackDef; at: number } | null = null;
   for (const { def, u } of mayCome) {
     const at = u / ((rate * TURN_MONTHS * def.weight) / weights);

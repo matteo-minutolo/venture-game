@@ -1,7 +1,7 @@
 /** What happens in the life of the player: a card answered, one left alone, whether it stops time; whom they know, and something asked of a friend. */
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
-import { openMine, openWorld, runTill, watchErrors } from './helpers';
+import { openMine, openWorld, runTill, runUntil, watchErrors } from './helpers';
 
 const go = (page: Page, name: RegExp) => page.getByRole('navigation').getByRole('link', { name }).click();
 const card = (page: Page) => page.getByTestId('life-card');
@@ -94,7 +94,8 @@ test('somebody says yes to teaching the player, and is mourned when they die', a
   await go(page, /^Persone/);
   await page.getByRole('button', { name: 'Mentore e allievi 1' }).click();
   await expect(page.getByTestId('known-person')).toHaveCount(1);
-  await runTill(page, async () => /2028/.test((await page.getByTestId('date').textContent())!), '4', 120_000);
+  // And no further: at full speed years go by while the page is looked at, and what is told of that January is no longer among the latest news.
+  await runUntil(page, '2028-01-01', '4', 120_000);
   await expect(page.getByRole('button', { name: 'Mentore e allievi 0' })).toBeVisible();
   await go(page, /^Panoramica/);
   await expect(page.locator('.news-line').filter({ hasText: /^Hai perso .+, che ti faceva da mentore\.$/ })).toBeVisible();
@@ -150,8 +151,8 @@ test('who loses their company to the player becomes a rival, and peace is made i
   await expect(panel).toContainText('Per causa tua ha perso la sua azienda');
   // As many times as it takes: each no closes them for some months, and the page says until when.
   const ask = panel.getByRole('button', { name: 'Chiedi: Proponi di fare pace' });
-  // Time is still going at the speed of before: who has lost their company says no for years.
-  await page.keyboard.press('3');
+  // Who has lost their company says no for years, ten and more if the days fall badly: at the highest speed there is time for all of them.
+  await page.keyboard.press('4');
   await runTill(page, async () => {
     if ((await panel.locator('.tie-rival').count()) === 0) return true;
     if ((await ask.count()) > 0) {
@@ -161,7 +162,7 @@ test('who loses their company to the player becomes a rival, and peace is made i
       await expect(panel).toContainText(/Potrai chiedere di nuovo dal \d+ \p{L}+ \d{4}/u);
     }
     return (await panel.locator('.tie-rival').count()) === 0;
-  }, '3', 360_000);
+  }, '4', 360_000);
   await expect(panel).toContainText('Avete fatto pace');
   await go(page, /^Panoramica/);
   await expect(page.locator('.news-line').filter({ hasText: `La rivalità con ${name} è finita.` })).toBeVisible();

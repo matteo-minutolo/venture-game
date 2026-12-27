@@ -44,11 +44,11 @@ describe('a family that leaves what it has', () => {
   }, LONG);
 
   it('if it decides nothing, weighs less at every passage, and less than half after a century', () => {
-    const games = played('idleDynasty', idleDynasty);
+    // What of it is for having died, and what for having such shares: the same hands, without a death. All that a test needs is asked for before it may end, or no machine would be given it.
+    const games = played('idleDynasty', idleDynasty), long = played('idle, one long life', longLife(STRATEGIES.index));
     if (games.length === 0) return;
     tell('idleDynasty', games);
-    // What of it is for having died, and what for having such shares: the same hands, without a death.
-    const long = played('idle, one long life', longLife(STRATEGIES.index)), at = (all: readonly DynastyGame[], year: number) => median(all.map(({ share }) => (share[year / 10 - 1] ?? 0) / share[0]!)).toFixed(2);
+    const at = (all: readonly DynastyGame[], year: number) => median(all.map(({ share }) => (share[year / 10 - 1] ?? 0) / share[0]!)).toFixed(2);
     for (const year of [30, 50, 70, 100]) console.log(`idle, after ${year} years, against what they had after ten: the family ${at(games, year)}, one long life ${at(long, year)}`);
     expect(keptAtPassage(games)).toBeLessThanOrEqual(0.7);
     expect(median(games.map(({ share }) => (share[9] ?? 0) / share[0]!))).toBeLessThanOrEqual(0.5);
@@ -63,6 +63,8 @@ describe('three generations against one long life', () => {
     const [long, one] = ([['one long life', longLife], ['all to one', toOne]] as const).map(([how, line]) => playDynasties(`${name}, ${how}`, line(lives[name]!), soakSeeds(SEEDS), begins)) as [DynastyGame[], DynastyGame[]];
     // Who invests and leaves it to all alike is `dynast`.
     const many = name === 'invests' ? dynasts() : playDynasties(`${name}, to all alike`, toAll(lives[name]!), soakSeeds(SEEDS), begins);
+    // A new head at sixty, each time that there is one: with new luck to found with, and a name.
+    const sooner = playDynasties(`${name}, a new head as soon as may be`, relay(alone(lives[name]!)), soakSeeds(SEEDS), begins);
     if (long.length === 0) return;
     const against = (some: readonly DynastyGame[], what: 'net' | 'mine', year: number): string => {
       const all = some.flatMap((g) => {
@@ -74,8 +76,6 @@ describe('three generations against one long life', () => {
     for (const year of [40, 70, 100]) {
       console.log(`${name}, after ${year} years, against one long life, median (least-most, worlds): all to one, who is played ${against(one, 'mine', year)}, the family ${against(one, 'net', year)}; to all alike, who is played ${against(many, 'mine', year)}, the family ${against(many, 'net', year)}`);
     }
-    // A new head at sixty, each time that there is one: with new luck to found with, and a name.
-    const sooner = playDynasties(`${name}, a new head as soon as may be`, relay(alone(lives[name]!)), soakSeeds(SEEDS), begins);
     expectTried(sooner, { retirements: 2 });
     for (const year of [50, 100]) console.log(`${name}, a new head as soon as may be, after ${year} years, the family against all to one: ${dynastyRatio(sooner, one, year).toFixed(2)}`);
     expect(dynastyRatio(sooner, one, 100)).toBeLessThanOrEqual(1.1);

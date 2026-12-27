@@ -11,7 +11,7 @@ import { giftTerms } from '../../src/engine/gifts';
 import { mayTrade } from '../../src/engine/inside';
 import { retirementTerms } from '../../src/engine/succession';
 import { appointCeo } from '../../src/engine/team';
-import { founderOf, netOfFamily, passTo, twinOf, writeWill } from './estates';
+import { founderOf, netOfFamily, passTo, twinOf, unlessBornBroken, writeWill } from './estates';
 import type { FounderSetup } from './estates';
 import { game, now } from './games';
 
@@ -41,7 +41,7 @@ export function playTwins({ setup, before, honest, trick, measure = ({ w }) => n
   return { seed, honest: measure(s), trick: measure(other), did };
 }
 export function playTrick(name: string, trick: Trick, seeds: readonly number[]): TwinGame[] {
-  const games = seeds.flatMap((seed) => game(`${now.file()} > twins, ${name}, 8 years, seed ${seed}`, () => playTwins(trick, seed)) ?? []);
+  const games = seeds.flatMap((seed) => game(`${now.file()} > twins, ${name}, 8 years, seed ${seed}`, () => unlessBornBroken(seed, () => playTwins(trick, seed))) ?? []);
   if (games.length === 0) return games;
   console.log(`${name}, the trick against the twin:`, games.map(({ honest, trick: tried }) => (tried / honest).toFixed(3)).join(' '));
   for (const what of new Set(games.flatMap(({ did }) => Object.keys(did)))) console.log(`${name}, ${what}:`, games.map(({ did }) => did[what] ?? 0).join(' '));

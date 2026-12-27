@@ -3,7 +3,7 @@
  * to in two thirds of a century is mostly the luck of the world, so one family says nothing: what is judged is the middle of them, and it is told how wide it is.
  */
 import { describe, expect, it } from 'vitest';
-import { liveGenerations } from './estates';
+import { liveGenerations, unlessBornBroken } from './estates';
 import type { Passage } from './estates';
 import { game } from './games';
 import { median, soakSeeds } from './players';
@@ -17,8 +17,8 @@ describe('three deaths against none', () => {
   it.each(Object.keys(RULES))('%s: a family has less for having died', (name) => {
     const setup = { size: 'large', stake: 0.7, cashPart: 0.04 } as const;
     const pairs = soakSeeds(FAMILIES).flatMap((seed) => {
-      const some = game(`three deaths, ${name}, 66 years, seed ${seed}`, () => liveGenerations({ seed, ...setup, ...RULES[name]!, dies: true })), none = game(`no death, 66 years, seed ${seed}`, () => liveGenerations({ seed, ...setup, dies: false }));
-      return some === undefined || none === undefined ? [] : [{ some, none }];
+      const some = game(`three deaths, ${name}, 66 years, seed ${seed}`, () => unlessBornBroken(seed, () => liveGenerations({ seed, ...setup, ...RULES[name]!, dies: true }))), none = game(`no death, 66 years, seed ${seed}`, () => unlessBornBroken(seed, () => liveGenerations({ seed, ...setup, dies: false })));
+      return some == null || none == null ? [] : [{ some, none }];
     });
     if (pairs.length === 0) return;
     const kept = pairs.map(({ some, none }) => Math.max(0, some.net) / Math.max(1, none.net)), sorted = [...kept].sort((a, b) => a - b);

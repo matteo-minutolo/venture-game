@@ -4,8 +4,9 @@ import { addMonths, yearsBetween } from './calendar';
 import { companiesOf, transferShares } from './captable';
 import { setExtra } from './columns';
 import { divide, settleEstate } from './estate';
-import { estateRules } from './estateTax';
+import { estateRules, passDues } from './estateTax';
 import { initialFame } from './fame';
+import { basisOf, takeWithCost } from './gifts';
 import { freeFirstName } from './identities';
 import { balance, newId, transfer } from './ledger';
 import { ownsDeath } from './health';
@@ -196,8 +197,7 @@ function callsForHeir(w: World, dead: Person): boolean {
 const HEIRS: readonly Relation[] = ['spouse', 'child', 'grandchild', 'descendant', 'parent', 'sibling', 'nephew'];
 
 /**
- * Until there are wills and taxes (4C), whoever is nearest by kin takes all that a relative of the player leaves, the grown before the others and then the eldest: never the player, for money does
- * not go up the generations nor sideways to them. Undefined if there is nobody.
+ * Of who is not under the rules of estates (`estateRules`), whoever is nearest by kin takes all they leave, the grown before the others and then the eldest: never the player. Undefined if there is nobody.
  */
 function heirByKin(w: World, dead: Person): Person | undefined {
   const rank = (id: Id): number => {
@@ -242,12 +242,12 @@ function heirOf(w: World, dead: Person): Person | null {
 }
 
 /** An angel's heir takes over as investor, unless they already invest. */
-function passInvestorProfile(w: World, dead: Person, heir: Person): void {
+function passInvestorProfile(w: World, dead: Person, heir: Person | undefined): void {
   const profile = w.investorProfiles[dead.id];
   if (profile === undefined) return;
   delete w.investorProfiles[dead.id];
   // Nobody who is not of age goes about looking for companies.
-  if (w.investorProfiles[heir.id] !== undefined || isMinor(w, heir.id)) return;
+  if (heir === undefined || w.investorProfiles[heir.id] !== undefined || isMinor(w, heir.id)) return;
   w.investorProfiles[heir.id] = { ...profile, holderId: heir.id };
 }
 
@@ -267,22 +267,48 @@ export function settleDeath(w: World, personId: Id): EstatePart[] {
   // The dead subscribe to nothing: what they had in escrow is inherited as cash.
   withdrawAll(w, dead.id);
   payLoansOf(w, dead.id);
-  if (estateRules(w, dead) !== null) return settleEstate(w, dead.id, divide(w, dead.id));
+  // Of whose family nothing is written, but that they have one, it goes to the eldest of it as in all the others.
+  if (estateRules(w, dead) !== null && dead.kin !== undefined) {
+    const parts = divide(w, dead.id);
+    if (parts.length === 0) return leaveToNobody(w, dead);
+    passInvestorProfile(w, dead, parts.map((part) => w.persons[part.personId]!).find(({ id }) => id !== w.playerId && !isMinor(w, id)));
+    return settleEstate(w, dead.id, parts);
+  }
   const heir = heirOf(w, dead);
+  passDues(w, dead.id, heir === null ? [] : [{ personId: heir.id, value: 1 }]);
   if (heir === null) {
-    const left = balance(w, dead.id);
-    // Only the player can owe money.
-    if (left >= 0) transfer(w, dead.id, WORLD, left, 'inheritance');
-    else transfer(w, WORLD, dead.id, -left, 'inheritance');
+    payOff(w, dead.id);
     return [];
   }
   passInvestorProfile(w, dead, heir);
   const cash = balance(w, dead.id);
   if (cash >= 0) transfer(w, dead.id, heir.id, cash, 'inheritance');
   else transfer(w, heir.id, dead.id, -cash, 'inheritance');
-  for (const companyId of companiesOf(w, dead.id)) {
-    transferShares(w, companyId, dead.id, heir.id, w.companies[companyId]!.shares[dead.id]!);
+  passShares(w, dead.id, heir.id);
+  return [];
+}
+
+/** What is left goes back to the world; or what is missing comes from it: only the player can owe money. */
+function payOff(w: World, deadId: Id): void {
+  const left = balance(w, deadId);
+  if (left >= 0) transfer(w, deadId, WORLD, left, 'inheritance');
+  else transfer(w, WORLD, deadId, -left, 'inheritance');
+}
+
+function passShares(w: World, deadId: Id, heirId: Id): void {
+  for (const companyId of companiesOf(w, deadId)) {
+    const shares = w.companies[companyId]!.shares[deadId]!;
+    takeWithCost(w, heirId, companyId, shares, basisOf(w, deadId, companyId));
+    transferShares(w, companyId, deadId, heirId, shares);
   }
+}
+
+/** Nobody is there to have it, or they owed more than they had: the money, and what they owed, are the world's; the shares, which must be somebody's, go to a relative nobody had heard of. */
+function leaveToNobody(w: World, dead: Person): EstatePart[] {
+  passInvestorProfile(w, dead, undefined);
+  passDues(w, dead.id, []);
+  payOff(w, dead.id);
+  if (w.holdings[dead.id] !== undefined) passShares(w, dead.id, unknownRelative(w, dead).id);
   return [];
 }
 

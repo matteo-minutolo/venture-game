@@ -180,6 +180,7 @@ describe('the hooks', () => {
     const nearest = w.persons[w.playerId!]!.kin!.children;
     const before = balance(w, son);
     w.persons[son]!.deathDay = w.day;
+    vi.mocked(estateTax.estateRules).mockReturnValueOnce(null);
     expect(buryDead(w, son)).toEqual([]);
     expect(estate.settleEstate).not.toHaveBeenCalled();
     expect([before, balance(w, son), companiesOf(w, son), nearest.length]).toEqual([before, 0, [], 2]);
@@ -198,7 +199,9 @@ describe('the hooks', () => {
       advanceDay(w);
     } catch { /* with nobody played the end of the day has no player to put in order */ }
     expect(succession.closeAffairs).toHaveBeenCalledExactlyOnceWith(w, me);
-    expect(succession.openPassing).toHaveBeenCalledExactlyOnceWith(w, me, []);
+    const parts = vi.mocked(estate.settleEstate).mock.results.at(-1)!.value as EstatePart[];
+    expect(parts.length).toBeGreaterThan(1);
+    expect(succession.openPassing).toHaveBeenCalledExactlyOnceWith(w, me, parts);
     expect(vi.mocked(succession.closeAffairs).mock.invocationCallOrder[0]).toBeLessThan(vi.mocked(heirVotes.saidByDead).mock.invocationCallOrder[0]!);
     expect(w.past[me]).toMatchObject({ why: expect.arrayContaining(['player']) as unknown });
   });

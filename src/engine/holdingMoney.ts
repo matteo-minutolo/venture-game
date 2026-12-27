@@ -7,7 +7,7 @@ import { voiceOf, waysOf } from './blocs';
 import { onMoneyIn, onProceeds, onPurchase } from './books';
 import { quarterStart } from './calendar';
 import { companiesOf, holdersOf, transferShares } from './captable';
-import { notePaid } from './founded';
+import { founderLock, notePaid } from './founded';
 import { openMotion, pendingMotions } from './governance';
 import { holdingCostsM, holdingsById, isHolding, mayOwn } from './holdings';
 import { aiEstimateValue, matchingInvestors } from './investors';
@@ -123,35 +123,42 @@ function sellListed(w: World, sellerId: Id, c: Company, needed: Cents): number {
 }
 
 /** Tells who decides for a holding, if it is the player, that it has had to sell. */
-function tellSold(w: World, c: Company, soldId: Id, name: string, shares: number): void {
+function tellSold(w: World, c: Pick<Company, 'id'>, soldId: Id, name: string, shares: number): void {
   if (shares > 0 && w.playerId !== null && voiceOf(w, c.id) === w.playerId) {
     addWorkNews(w, { kind: 'groupChanged', companyId: soldId, personId: null, data: { name, fromId: c.id, what: 'forced', shares } }, true);
   }
 }
 
 /**
- * Has the holding find so much cash, if it can: listed shares first, then private ones to whoever would take them. These go at half price: only for the `hole` itself, as long as
- * there are listed ones to sell tomorrow for the rest.
+ * Has the holder find so much cash, if they can: listed shares first, then private ones to whoever would take them. These go at half price: only for the `hole` itself, as long as
+ * there are listed ones to sell tomorrow for the rest. `told`: what each sale has brought.
  */
-function sellFor(w: World, c: Company, needed: () => Cents, hole: () => Cents): void {
-  const owned = companiesOf(w, c.id).map((id) => companyOf(w, id));
+function sellFor(w: World, sellerId: Id, owned: readonly Company[], needed: () => Cents, hole: () => Cents, told: (one: Company, shares: number, sum: Cents) => void): void {
   const sellAll = (isListed: boolean, missing: () => Cents, sell: typeof sellListed) => {
     for (const one of owned.filter(({ listed }) => listed === isListed)) {
+      const before = balance(w, sellerId);
       let sold = 0;
       // Once more, for the tax on what has just been sold.
-      for (let now = 1; missing() > 0 && now > 0; sold += now) now = sell(w, c.id, one, missing());
-      tellSold(w, c, one.id, one.name, sold);
+      for (let now = 1; missing() > 0 && now > 0; sold += now) now = sell(w, sellerId, one, missing());
+      if (sold > 0) told(one, sold, balance(w, sellerId) - before);
     }
   };
   sellAll(true, needed, sellListed);
-  sellAll(false, companiesOf(w, c.id).some((id) => companyOf(w, id).listed) ? hole : needed, sellPrivately);
+  sellAll(false, companiesOf(w, sellerId).some((id) => companyOf(w, id).listed) ? hole : needed, sellPrivately);
 }
+const ownedBy = (w: World, id: Id): Company[] => companiesOf(w, id).map((one) => companyOf(w, one));
+const sellForHolding = (w: World, c: Company, needed: () => Cents, hole: () => Cents): void =>
+  sellFor(w, c.id, ownedBy(w, c.id), needed, hole, (one, shares) => tellSold(w, c, one.id, one.name, shares));
+
+/** Somebody sells what they have to for that much cash in hand, on the terms of everybody: private shares only once there are no listed ones, for these can wait; and none of an idea that is still locked. */
+export const sellForCash = (w: World, personId: Id, cash: Cents, told: (companyId: Id, sum: Cents) => void): void =>
+  sellFor(w, personId, ownedBy(w, personId).filter((c) => founderLock(w, c) === null), () => cash - balance(w, personId), () => 0, (one, _, sum) => told(one.id, sum));
 
 /** What a holding below zero does at the end of its month: it sells, up to what it needs for some months more. */
 export function sellToStay(w: World, c: Company): void {
   if (balance(w, c.id) >= 0) return;
   const ahead = w.pack.params.forcedSaleBufferMonths * holdingCostsM(w, companiesOf(w, c.id).length);
-  sellFor(w, c, () => ahead - balance(w, c.id), () => -balance(w, c.id));
+  sellForHolding(w, c, () => ahead - balance(w, c.id), () => -balance(w, c.id));
 }
 
 /** Sells all its private shares for what they would bring at once: of a listed holding that ends, whose public cannot have them (R204). What nobody buys stays where it is. */
@@ -175,7 +182,7 @@ function gather(w: World, c: Company, needed: Cents, sellsAll: boolean): void {
     if (isHolding(one) && isWhollyOf(one, c.id)) payUp(w, one, missing, w.pack.params.holding.tax.dividend, sellsAll);
   }
   const missing = () => needed - mostToPayOut(w, c);
-  sellFor(w, c, missing, sellsAll ? missing : () => 0);
+  sellForHolding(w, c, missing, sellsAll ? missing : () => 0);
 }
 
 /** Has the holding pay who has all of it enough for that much to be left to them once they are taxed. */

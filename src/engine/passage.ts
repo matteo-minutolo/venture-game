@@ -41,7 +41,7 @@ const OWN = 'the heir has their own';
 export const PASSAGE = {
   World: {
     ...each(['version', 'seed', 'scale', 'pack', 'day', 'startDay', 'rng', 'nextId', 'macro', 'markets', 'companies', 'companyIds', 'tombstones', 'funds', 'holdingIds', 'nextHoldingId', 'nextWorkId', 'stories', 'tradedToday', 'identities'], 'stays', WORLD_GOES_ON),
-    cash: line('divided', 'what is left once loans are paid and promises are back; the tax from each part; below zero it is written off, and nobody owes it', 'estate.settleEstate', 'they keep what they live on for up to `retirement.keepYears`'),
+    cash: line('divided', 'what is left once loans are paid and promises are back; the tax from each part; what is below zero the heirs owe, as far as what they have had goes: beyond it is written off', 'estate.settleEstate', 'they keep what they live on for up to `retirement.keepYears`'),
     persons: line('begins', 'see `Person`: the dead stay among the living until it is said as whom to go on, then only their record', 'succession.passOn', 'they stay, as anybody else'),
     families: line('stays', 'the dead leave the members of theirs; the heir may be of another', 'people.settleDeath', 'they stay in it'),
     past: line('remembered', 'the record of the dead, written before anything of theirs moves; of who has been played it says what they were like too', 'memory.rememberDeath', 'written the day they die'),
@@ -64,7 +64,7 @@ export const PASSAGE = {
     dynasty: line('passes', 'one head more', 'succession.passOn'),
     wills: line('ends', 'carried out', 'legacy.closeLegacyOf', 'the same: it is what divides'),
     gifts: line('passes', 'they count in the estate that has just been taxed, and no more after it; those of the dead that still answer for debts are over with them', 'estateTax.taxParts', 'they go on counting: a second estate comes'),
-    taxDue: line('divided', 'what the dead still owed is owed by their heirs, each for their part', 'estateTax.taxParts'),
+    taxDue: line('divided', 'what the dead still owed is owed by their heirs, each for their part', 'estateTax.passDues'),
     pacts: line('passes', 'the dead are out of them; who has most of the others leads', 'legacy.closeLegacyOf', 'the same: they have no shares any more'),
     passing: line('ends', 'there from the death to the choice', 'succession.passOn', 'never there: who retires has said as whom to go on'),
   },
@@ -252,8 +252,8 @@ export const PASSAGE = {
     value: line('ends', 'it has counted in the estate', 'estateTax.taxParts', 'it goes on counting'), tax: line('ends', 'it has been taken off the tax', 'estateTax.taxParts', 'it goes on counting'),
   },
   TaxDue: {
-    personId: line('divided', 'their heirs, for as much as each has had', 'estateTax.taxParts'), fromId: line('remembered', 'whose estate it was'),
-    left: line('divided', 'to the cent', 'estateTax.taxParts'), parts: line('passes', 'as many as there were'), nextDay: line('passes', 'the same'),
+    personId: line('divided', 'their heirs, for as much as each has had', 'estateTax.passDues'), fromId: line('remembered', 'whose estate it was'),
+    left: line('divided', 'to the cent', 'estateTax.passDues'), parts: line('passes', 'as many as there were'), nextDay: line('passes', 'the same'),
   },
   Pact: {
     ...each(['id', 'companyId', 'since', 'until'], 'stays', 'it goes on among the others'),

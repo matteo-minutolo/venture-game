@@ -28,6 +28,9 @@ const playing = (over: Parameters<typeof withPlayer>[1] = {}) => {
   return { w, me: w.playerId! };
 };
 const OK = { ok: true };
+/** Those people, and those families, bear names from a file of the player's. */
+const named = (w: World, personIds: Id[], familyIds: Id[]) =>
+  void (w.identities = { packId: 'x', title: 'x', companies: {}, personIds, familyIds, drawnNames: {}, taken: { companies: [], people: [] } });
 /** In a world with nobody else. */
 const alone = (start: 'medium' | 'large' = 'large') => {
   const w = withPlayer(start, { world: mkWorld(5) });
@@ -104,7 +107,20 @@ describe('meeting somebody', () => {
     expect(seen).toEqual(new Set(['m', 'f']));
   });
 
-  it('is never with a minor, a close relative, somebody married, a rival or a real person', () => {
+  it('is nowhere with a relative of a real person, not even one the player knows already; somebody else takes their place', () => {
+    const { w } = playing();
+    const theirs = MEETING_PLACES.flatMap((place) => (['m', 'f'] as const).map((sex) => ({ place, sex })));
+    const ofWorld = (world: World) => theirs.flatMap(({ place, sex }) => partnersFor(world, place, sex).flatMap(({ id }) => (id === null ? [] : [id])));
+    for (const key in w.persons) if (Number(key) !== w.playerId) w.player!.met[Number(key)] = w.day;
+    const shown = ofWorld(w);
+    expect(shown.length).toBeGreaterThan(5);
+    named(w, [], [...new Set(shown.map((id) => w.persons[id]!.familyId))].sort((a, b) => a - b));
+    const real = new Set(w.identities!.familyIds);
+    expect(ofWorld(w).filter((id) => real.has(w.persons[id]!.familyId))).toEqual([]);
+    for (const { place, sex } of theirs) expect(partnersFor(w, place, sex)).toHaveLength(marriage.offers);
+  });
+
+  it('is never with a minor, a close relative, somebody married, a rival, a real person or a relative of one', () => {
     const { w, me } = playing();
     const only = (change: (id: Id) => void) => {
       const world = structuredClone(w);
@@ -120,7 +136,9 @@ describe('meeting somebody', () => {
       (world, id) => (world.persons[id]!.deathDay = world.day),
       (world, id) => (world.player!.parted = { [id]: world.day - 30 }),
       (world, id) => (world.bonds[id] = [{ to: me, since: world.day, tie: 'rival', tieSince: world.day, notes: [] }]),
-      (world, id) => (world.identities = { personIds: [id], companyIds: [], drawnNames: {}, taken: { companies: [], people: [] } } as unknown as World['identities']),
+      (world, id) => named(world, [id], []),
+      // Nor who has only the surname of one: a relative of theirs, of the same family.
+      (world, id) => named(world, [], [world.persons[id]!.familyId]),
     ];
     for (const change of changes) {
       const { world, free } = only(() => undefined);

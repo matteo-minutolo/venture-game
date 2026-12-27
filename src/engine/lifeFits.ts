@@ -7,6 +7,7 @@ import { isFamilyFriend, seenOpinion, tieWith } from './bonds';
 import { yearsBetween } from './calendar';
 import { companiesOf, holdersOf } from './captable';
 import { fameOf, fameStars } from './fame';
+import { isReal } from './identities';
 import { isMinor, isTold, kinOf, minorsOf, relationOf, relativesOf, spouseOf } from './kin';
 import { abilityView, estimate, publicNetWorth } from './knowledge';
 import { balance } from './ledger';
@@ -69,10 +70,10 @@ function once<K, T>(what: string, key: K, work: () => T): T {
   return answer;
 }
 
-/** Whether a card may be about them, or bring them: alive, of age but for a child of the player's, not the player, and not somebody with a real name, of whom nothing is invented. */
+/** Whether a card may be about them, or bring them: alive, of age but for a child of the player's, not the player, and not somebody with a real name, or a relative of theirs, of whom nothing is invented. One that is waiting already goes on (`isStillTrue`). */
 const isFit = (w: World, id: Id): boolean => once('fit', id, () => {
   const person = w.persons[id];
-  return person !== undefined && person.deathDay === null && id !== w.playerId && (age(w, person) >= ADULT_AGE || isMinorOfTheirs(w, id)) && !(w.identities?.personIds.includes(id) ?? false);
+  return person !== undefined && person.deathDay === null && id !== w.playerId && (age(w, person) >= ADULT_AGE || isMinorOfTheirs(w, id)) && !isReal(w, id);
 });
 
 /** A child of the player's who is not of age: the only minor a card may be about, and only one that says so (`LifeWho`). */

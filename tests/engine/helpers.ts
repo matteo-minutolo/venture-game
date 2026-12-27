@@ -547,7 +547,7 @@ export function addLegacy(w: World): ReturnType<typeof addFamily> & { companyId:
   w.gifts.push({ from: me, to: son, day: w.day - 400, companyId: c.id, shares: 200, value: 2_000_00, tax: 200_00 }, { from: me, to: son, day: w.day - 30, companyId: null, shares: 0, value: 5_000_00, tax: 0 });
   w.taxDue.push({ personId: son, fromId: grandfather ?? me, left: 30_000_00, parts: 3, nextDay: w.day + 100 });
   const pact = newWorkId(w);
-  w.pacts[pact] = { id: pact, companyId: c.id, leadId: me, memberIds: [me, son].sort((a, b) => a - b), since: w.day - 200, until: w.day + 1_600 };
+  w.pacts = { ...w.pacts, [pact]: { id: pact, companyId: c.id, leadId: me, memberIds: [me, son].sort((a, b) => a - b), since: w.day - 200, until: w.day + 1_600 } };
   refreshAttention(w);
   return { ...family, companyId: c.id, pact };
 }
@@ -571,7 +571,7 @@ export function addHouses(w: World): { ally: Id; foe: Id; heads: [Id, Id]; child
       missing -= n;
     }
     syncBoard(w, c);
-    const spouse = bringKin(w, { of: 'house', firstName: 'Nora', lastName: 'Valli', sex: head.sex === 'm' ? 'f' : 'm', birthDay: years(50), familyId: null }).id;
+    const spouse = bringKin(w, { of: 'house', firstName: head.sex === 'm' ? 'Nora' : 'Nico', lastName: 'Valli', sex: head.sex === 'm' ? 'f' : 'm', birthDay: years(50), familyId: null }).id;
     beginWedding(w, head.id, spouse);
     const children = ['Pia', 'Ugo'].map((firstName, i) => {
       const { id } = bringKin(w, { of: 'house', firstName, lastName, sex: i === 0 ? 'f' : 'm', birthDay: years(i === 0 ? 24 : 9), familyId, kin: { parents: [head.id, spouse], partners: [], children: [] } });

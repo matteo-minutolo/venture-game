@@ -301,6 +301,7 @@ const LOOPS: Record<string, [times: number, what: string]> = {
   'identities.ts': [1, 'every: two companies have never the same name'],
   'mna.ts': [4, 'works: buyers of a sector, and who is bought by chance; every holding: who buys as one of the world, and who is bought whole by a fund, as it is (`offerForHoldings`)'],
   'houses.ts': [1, 'works: who decides for one that is established; the holdings through which they do are found by `blocOf`'],
+  'houseEstates.ts': [1, 'every holding: those that relatives of a great family have together'],
   'groups.ts': [5, 'works for who may have a holding; every holding of the world, a twelfth of them a month'],
   'jobs.ts': [2, 'works: who offers the player a post'],
   'voices.ts': [1, 'every holding, once: which companies each has, kept from then on'],

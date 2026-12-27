@@ -149,7 +149,7 @@ export function written(marks: readonly Mark[]): { marks?: string } {
   if (marks.length === 0) return {};
   return {
     marks: marks.map((mark) => {
-      if (isOfPerson(mark)) return [OF_PERSON + mark.who, mark.way, mark.what, mark.why].join(' ');
+      if (isOfPerson(mark)) return [OF_PERSON + mark.who, mark.way, mark.what, mark.why, ...(mark.towards === undefined ? [] : [mark.towards])].join(' ');
       const { trait, way, what, size, cents } = mark;
       return [trait, way, what, size, ...(cents === undefined ? [] : [cents])].join(' ');
     }).join(','),
@@ -161,7 +161,7 @@ export function readMarks({ data: { marks } }: Pick<News, 'data'>): Mark[] {
   if (typeof marks !== 'string' || marks === '') return [];
   return marks.split(',').map((mark) => {
     const [trait, way, what, size, cents] = mark.split(' ');
-    if (trait!.startsWith(OF_PERSON)) return { who: Number(trait!.slice(OF_PERSON.length)), way, what, why: size } as PersonMark;
+    if (trait!.startsWith(OF_PERSON)) return { who: Number(trait!.slice(OF_PERSON.length)), way, what, why: size, ...(cents !== undefined && { towards: Number(cents) }) } as PersonMark;
     return { trait, way, what, size, ...(cents !== undefined && { cents: Number(cents) }) } as TraitMark;
   });
 }

@@ -212,6 +212,7 @@
   flex-basis: 100%;
   color: var(--weak);
 }
+.life-stakes.hoped { color: var(--good); }
 
 .life-met {
   display: inline-flex;

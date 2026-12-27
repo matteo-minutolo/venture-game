@@ -50,7 +50,7 @@ function scene() {
 }
 const pact = (w: World, companyId: Id, leadId: Id, ...others: Id[]) => {
   const id = w.nextWorkId++;
-  w.pacts[id] = { id, companyId, leadId, memberIds: [leadId, ...others].sort((a, b) => a - b), since: w.day, until: addMonths(w.day, 60) };
+  w.pacts = { ...w.pacts, [id]: { id, companyId, leadId, memberIds: [leadId, ...others].sort((a, b) => a - b), since: w.day, until: addMonths(w.day, 60) } };
   return id;
 };
 /** Shares go from the player to the holding, as if it had been agreed, at what anybody can tell they are worth; then the company is worth next to nothing. */

@@ -18,7 +18,7 @@ export const familyPage = {
   myTree: 'Il tuo albero di famiglia',
   /** `{name}` is the surname. */
   of: 'Famiglia {name}',
-  tabs: { label: 'Che cosa guardare', home: 'Casa', tree: 'Albero', estate: 'Eredità', story: 'Storia' },
+  tabs: { label: 'Che cosa guardare', home: 'Casa', tree: 'Albero', estate: 'Eredità', story: 'Storia', houses: 'Grandi famiglie' },
   you: 'Tu',
   age: '{n} anni',
   ageOne: 'un anno',

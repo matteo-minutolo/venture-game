@@ -29,6 +29,7 @@ import { advanceDays, buryDead } from '../../src/engine/tick';
 import { ESCROW, WORLD } from '../../src/engine/types';
 import type { HouseTie, Id, World } from '../../src/engine/types';
 import { houseView, newsView } from '../../src/engine/views';
+import { houseNewsText } from '../../src/i18n/houseNews';
 import { createWorld } from '../../src/engine/worldgen';
 import { addFamily, addHouses, mkCompany, mkFund, mkHolding, mkPerson, smallWorld, withPlayer } from './helpers';
 
@@ -179,8 +180,9 @@ describe('a feud begins', () => {
     expect(tieTerms(w, me, foe).peace!.block).toBeNull();
     makeTie(w, foe, mine, 'feud', 'separation', [head, me]);
     expect(tieBetween(w, mine, foe)).toMatchObject({ since: w.day, why: 'separation', personIds: [head, me] });
-    expect(tieTerms(w, me, foe).peace!.block).toBe('wontHear');
-    expect(newsView(w, me, 0, 1, true, ['feudBegun']).rows[0]!.data).toMatchObject({ why: 'separation' });
+    expect(tieTerms(w, me, foe).peace!.block).toBe('feudFresh');
+    const [again, first] = newsView(w, me, 0, 2, true, ['feudBegun']).rows.map(({ data }) => houseNewsText({ kind: 'feudBegun', about: null, data }));
+    expect([again, first]).toEqual([expect.stringMatching(/^La lite fra .* si è riaccesa dopo una separazione\.$/), expect.stringMatching(/ sono in lite per /)]);
     expect(w.houseTies).toHaveLength(1);
     expect(checkInvariants(w)).toEqual([]);
   }, 60_000);
@@ -254,7 +256,7 @@ describe('a feud has an end', () => {
     const terms = () => tieTerms(w, me, foe).peace!;
     const offer = (cost: number) => applyCommand(w, { c: 'offerPeace', familyId: foe, cost });
     // Not the same year.
-    expect([terms().block, houseView(w, me, foe)!.may.peace, offer(terms().cost)]).toEqual(['wontHear', terms(), refused('wontHear')]);
+    expect([terms().block, houseView(w, me, foe)!.may.peace, offer(terms().cost)]).toEqual(['feudFresh', terms(), refused('feudFresh')]);
     w.day = addMonths(w.day, w.pack.params.houses.ties.restMonths);
     const { cost, block } = terms(), had = [balance(w, me), balance(w, head)];
     expect([block, cost > 0, houseView(w, me, foe)!.may]).toEqual([null, true, { alliance: 'houseTied', peace: { cost, block: null } }]);
@@ -274,7 +276,7 @@ describe('a feud has an end', () => {
     makeTie(w, mine, foe, 'feud', 'takeover');
     w.day = addMonths(w.day, 24);
     note(w, head, me, 'event', undefined, { weight: -100, cardId: 'x' });
-    expect(terms().block).toBe('wontHear');
+    expect(terms().block).toBe('houseBitter');
     expect(checkInvariants(w)).toEqual([]);
   }, 60_000);
 });
@@ -312,7 +314,7 @@ it('for a family led by somebody under age answers who looks after them: a paren
   note(w, small, me, 'event', undefined, { weight: -90, cardId: 'x' });
   expect(tieTerms(w, me, ally).alliance).toBeNull();
   note(w, spouse, me, 'event', undefined, { weight: -90, cardId: 'x' });
-  expect(tieTerms(w, me, ally).alliance).toBe('wontHear');
+  expect(tieTerms(w, me, ally).alliance).toBe('houseUnsure');
   w.persons[spouse]!.deathDay = w.day;
   expect(speaker()?.id).toBe(uncle);
   w.persons[uncle]!.deathDay = w.day;
@@ -321,10 +323,10 @@ it('for a family led by somebody under age answers who looks after them: a paren
   expect(tieBetween(w, mine, ally)).toMatchObject({ personIds: [me, grown] });
   w.houseTies = [];
   w.persons[grown]!.deathDay = w.day;
-  expect([speaker(), tieTerms(w, me, ally).alliance]).toEqual([null, 'wontHear']);
+  expect([speaker(), tieTerms(w, me, ally).alliance]).toEqual([null, 'nobodyAnswers']);
   makeTie(w, mine, ally, 'feud', 'card');
   w.day += 400;
-  expect(tieTerms(w, me, ally).peace!.block).toBe('wontHear');
+  expect(tieTerms(w, me, ally).peace!.block).toBe('nobodyAnswers');
 }, 60_000);
 
 describe('an alliance', () => {
@@ -400,12 +402,15 @@ describe('an alliance', () => {
     w.heldSince[`${own.id}:${c.id}`] = addMonths(w.day, -140);
     expect(ask(ally)).toBeNull();
     note(w, one, me, 'event', undefined, { weight: -60, cardId: 'x' });
-    expect(ask(ally)).toBe('wontHear');
+    expect(ask(ally)).toBe('houseUnsure');
     w.bonds = {};
     w.player!.met = {};
     w.pack.params.houses.ties.most = 1;
     makeTie(w, ally, foe, 'alliance', 'card');
-    expect(ask(ally)).toBe('wontHear');
+    expect(ask(ally)).toBe('alliesFullThere');
+    w.houseTies = [];
+    makeTie(w, mine, foe, 'alliance', 'card');
+    expect(ask(ally)).toBe('alliesFull');
     w.houseTies = [];
     expect(applyCommand(w, { c: 'proposeAlliance', familyId: ally })).toEqual(OK);
     expect(tieBetween(w, mine, ally)).toMatchObject({ kind: 'alliance', why: 'asked', personIds: [me, one] });

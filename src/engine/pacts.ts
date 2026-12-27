@@ -16,11 +16,33 @@ import { newWorkId } from './workIds';
 const OK: CommandResult = { ok: true };
 const refuse = (error: ErrorCode): CommandResult => ({ ok: false, error });
 
-/** The pact in which that holder is on the company; null if none. */
-export function pactOf(w: World, { id }: Pick<Company, 'id'>, holderId: Id): Pact | null {
-  for (const key in w.pacts) if (w.pacts[key]!.companyId === id && w.pacts[key]!.memberIds.includes(holderId)) return w.pacts[key]!;
-  return null;
+/** By company, the pacts on it, kept beside the very record they are read from and never saved: it is asked at every vote of every company, and of nearly all there is none. Written and ended here alone (`write`, `erase`). */
+const byCompany = new WeakMap<World['pacts'], Map<Id, Pact[]>>();
+const NONE: readonly Pact[] = [];
+
+/** The pacts on that company, the first agreed first. */
+export function pactsOn(w: World, companyId: Id): readonly Pact[] {
+  let known = byCompany.get(w.pacts);
+  if (known === undefined) {
+    byCompany.set(w.pacts, known = new Map());
+    for (const pact of Object.values(w.pacts)) known.set(pact.companyId, [...(known.get(pact.companyId) ?? NONE), pact]);
+  }
+  return known.size === 0 ? NONE : known.get(companyId) ?? NONE;
 }
+function write(w: World, pact: Pact): void {
+  const others = pactsOn(w, pact.companyId);
+  w.pacts[pact.id] = pact;
+  byCompany.get(w.pacts)!.set(pact.companyId, [...others, pact]);
+}
+function erase(w: World, { id, companyId }: Pact): void {
+  const others = pactsOn(w, companyId).filter((one) => one.id !== id);
+  delete w.pacts[id];
+  if (others.length > 0) byCompany.get(w.pacts)!.set(companyId, others);
+  else byCompany.get(w.pacts)!.delete(companyId);
+}
+
+/** The pact in which that holder is on the company; null if none. */
+export const pactOf = (w: World, { id }: Pick<Company, 'id'>, holderId: Id): Pact | null => pactsOn(w, id).find(({ memberIds }) => memberIds.includes(holderId)) ?? null;
 
 /** Who leads those: who led them, if still one of them; or else who has the most shares. */
 function leaderOf(leadId: Id, memberIds: readonly Id[], shares: Record<Id, number>): Id {
@@ -72,11 +94,15 @@ function offer(w: World, playerId: Id, companyId: Id, asked: readonly Id[]): Com
     const block = pactBlock(w, playerId, companyId, id);
     if (block !== null) return refuse(block);
   }
-  const id = newWorkId(w);
-  w.pacts[id] = { id, companyId, leadId: playerId, memberIds: [playerId, ...asked].sort((a, b) => a - b), since: w.day, until: addMonths(w.day, 12 * w.pack.params.estate.pact.years) };
   for (const personId of asked) tellEstate(w, 'pactMade', { personId, companyId }, {});
-  follow(w, c);
+  agreeOn(w, c, playerId, [playerId, ...asked]);
   return OK;
+}
+
+/** They vote as one on the company from today, as `leadId`, who is one of them, says; who may be in it with whom has been asked. */
+export function agreeOn(w: World, c: Company, leadId: Id, memberIds: readonly Id[]): void {
+  write(w, { id: newWorkId(w), companyId: c.id, leadId, memberIds: [...memberIds].sort((a, b) => a - b), since: w.day, until: addMonths(w.day, 12 * w.pack.params.estate.pact.years) });
+  follow(w, c);
 }
 
 export function carryOutPact(w: World, playerId: Id, cmd: PactCommand): CommandResult {
@@ -101,11 +127,14 @@ function follow(w: World, c: Company): void {
 
 /** Nobody is bound any more. */
 function end(w: World, pact: Pact, isTold: boolean): void {
-  delete w.pacts[pact.id];
+  erase(w, pact);
   if (isTold) tellEstate(w, 'pactOver', { companyId: pact.companyId }, {});
   const c = w.companies[pact.companyId];
   if (c !== undefined) follow(w, c);
 }
+
+/** Those who are in it have fallen out: of one that is none of the player's, who hears nothing of it. */
+export const endPact = (w: World, pact: Pact): void => end(w, pact, false);
 
 /** They are out of it. With one left it ends; one that they led is led by who has the most shares of the others. The player is told of those they are in, and hears nothing of the others. */
 function leave(w: World, pact: Pact, personId: Id, why: PactLeft): void {
@@ -158,5 +187,5 @@ export function tidyPacts(w: World): void {
 
 /** The company is no more, and nor are the pacts on it. */
 export function endPactsOn(w: World, companyId: Id): void {
-  for (const key in w.pacts) if (w.pacts[key]!.companyId === companyId) delete w.pacts[key];
+  for (const pact of pactsOn(w, companyId)) erase(w, pact);
 }

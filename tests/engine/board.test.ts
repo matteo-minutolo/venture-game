@@ -582,8 +582,8 @@ describe('the Chair', () => {
     expect(rolesOf(w, angel.id)).toEqual([]);
     expect(c.shares[heir]).toBe(40_000);
     expect(seatsIn(c, founder.id)).toHaveLength(3);
-    expect(seatsIn(c, heir).map((seat) => seat.personId === heir)).toEqual([true, false]);
-    expect(seatsIn(c, heir)).toHaveLength(2);
+    // One they sit in themself, and somebody for them in the other.
+    expect(seatsIn(c, heir).map((seat) => seat.personId === heir).sort()).toEqual([false, true]);
     expect(c.board!.seats).toHaveLength(5);
     expect(checkInvariants(w)).toEqual([]);
   });

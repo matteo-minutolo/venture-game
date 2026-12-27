@@ -5,7 +5,7 @@ import { yearsBetween } from './calendar';
 import { isFounder } from './captable';
 import { fameOf, fameStars, hasLedWell, initialFame } from './fame';
 import { tellHouse } from './greatHouses';
-import { decidesForGrown, houseOf, isEstablished, membersOf, playedHouse } from './houses';
+import { countsInGrown, houseOf, isEstablished, membersOf, playedHouse } from './houses';
 import { rolesOf } from './roles';
 import type { Company, Id, World } from './types';
 import { companyOf } from './util';
@@ -43,7 +43,7 @@ export function stepPrestigeYear(w: World): void {
   const { ledY, mostLed, fadeY, fadeStars } = w.pack.params.houses.prestige;
   for (const key in w.houses) {
     const familyId = Number(key), { headId, prestige } = w.houses[familyId]!, members = membersOf(w, familyId);
-    const isHeld = fameStars(fameOf(w, headId)) >= fadeStars || decidesForGrown(w, members);
+    const isHeld = fameStars(fameOf(w, headId)) >= fadeStars || countsInGrown(w, members);
     bumpPrestige(w, familyId, ledY * Math.min(mostLed, ledWell(w, members)) - (isHeld ? 0 : fadeY * prestige));
     for (const id of w.families[familyId]!.memberIds) {
       const person = w.persons[id]!;

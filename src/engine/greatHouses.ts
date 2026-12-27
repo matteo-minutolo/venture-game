@@ -1,15 +1,16 @@
 /**
  * The great families as one thing: the only door by which the rest of the engine reaches them. Who answers what the player asks, when their modules are stepped, who closes what a death or the end of the dynasty
- * leaves open, what is told, and what must always hold. What each part does is in houses.ts, houseTies.ts and prestige.ts.
+ * leaves open, what is told, and what must always hold. What each part does is in houses.ts, houseEstates.ts, houseTies.ts and prestige.ts.
  */
 import { ymd } from './calendar';
 import { familyGoesOn } from './household';
 import { GREAT_FROM, isHouseKinId } from './kinIds';
+import { agreeAmongHeirs, stepHouseEstatesMonth } from './houseEstates';
 import { followHead, playedHouse, stepHousesMonth } from './houses';
 import { carryOutTie, stepTiesMonth, tieBetween } from './houseTies';
 import { stepPrestigeYear } from './prestige';
 import { HOUSE_NEWS } from './types';
-import type { CommandResult, HouseCommand, HouseNews, HouseReason, HouseTie, Id, World } from './types';
+import type { CommandResult, EstatePart, HouseCommand, HouseNews, HouseReason, HouseTie, Id, World } from './types';
 import { addWorkNews } from './workIds';
 
 // ---- What the player asks
@@ -27,6 +28,7 @@ const haveBegun = (w: World): boolean => w.day > w.startDay;
 export function stepGreatHousesMonth(w: World): void {
   if (!haveBegun(w)) return;
   stepHousesMonth(w);
+  stepHouseEstatesMonth(w);
   stepTiesMonth(w);
 }
 
@@ -49,7 +51,8 @@ export interface HouseTold {
   /** Among how many heirs. */
   houseDivided: { n: number };
   allianceMade: { why: HouseReason };
-  feudBegun: { why: HouseReason };
+  /** `again`: there was one already, and something new has happened. */
+  feudBegun: { why: HouseReason; again?: 1 };
   houseTieOver: { tie: HouseTie['kind']; how: 'time' | 'peace' | 'gone' };
   prestigeChanged: { stars: number; way: 'up' | 'down' };
 }
@@ -85,7 +88,13 @@ export function tellHouse<K extends HouseNews>(w: World, kind: K, familyId: Id, 
 // ---- Who closes what is open
 
 /** Of who has died, once their estate is settled and before their will is let go, for it may say who comes after them. */
-export const closeHousesOf = (w: World, personId: Id): void => followHead(w, personId);
+export function closeHousesOf(w: World, personId: Id, parts: readonly EstatePart[] = []): void {
+  if (personId !== w.playerId && parts.length > 0) for (const key in w.houses) if (w.houses[key]!.headId === personId) tellHouse(w, 'houseDivided', Number(key), { n: parts.length });
+  followHead(w, personId);
+}
+
+/** The last thing about who has died, once the boards have followed the shares: what those who have come to have something together do about it. */
+export const settleHeirsOf = (w: World, personId: Id, parts: readonly EstatePart[]): void => agreeAmongHeirs(w, personId, parts);
 
 // ---- What must hold
 

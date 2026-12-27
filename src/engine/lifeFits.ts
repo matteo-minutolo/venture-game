@@ -8,6 +8,8 @@ import { yearsBetween } from './calendar';
 import { holdersOf } from './captable';
 import { isTheirs } from './blocs';
 import { isHoldingId } from './holdingIds';
+import { houseOf, membersOf, playedHouse } from './houses';
+import { tieBetween, tieTerms } from './houseTies';
 import { holdingsById, workingOf } from './holdings';
 import { fameOf, fameStars } from './fame';
 import { isMinor, isTold, kinOf, minorsOf, relationOf, relativesOf, spouseOf } from './kin';
@@ -34,6 +36,8 @@ const TOGETHER_DAYS = 180;
 const FORGOTTEN_YEARS = 4;
 /** For how many years a holding has paid nothing when somebody in it says so. */
 const UNPAID_YEARS = 3;
+/** For how many years two families have been at feud when somebody says that it goes on since long. */
+const OLD_FEUD_YEARS = 3;
 /** From this part of the limit of attention on, hardly any is left. */
 const TIRED = 0.9;
 /** Whoever could pay a better way of life for so many years lives simply because they like to, and shares no rent; and nor does who is paid so many times what it costs. */
@@ -127,6 +131,14 @@ const isCoHeir = (w: World, id: Id): boolean => w.dynasty?.heads.at(-1)?.heirs?.
 /** Whether they hold it against the player that they have had so much less. */
 const isSlighted = (w: World, id: Id): boolean => w.bonds[id]?.some(({ to, notes }) => to === w.playerId && notes.some(([kind]) => kind === 'slighted')) ?? false;
 
+/** What the great family they are of is to that of the player; null for who is of none, or of that. */
+function kindOfHouse(w: World, id: Id): 'allyKin' | 'foeKin' | 'houseKin' | null {
+  const mine = playedHouse(w), familyId = houseOf(w, id);
+  if (mine === null || familyId === null || familyId === mine) return null;
+  const tie = tieBetween(w, mine, familyId);
+  return tie === null ? 'houseKin' : tie.kind === 'alliance' ? 'allyKin' : 'foeKin';
+}
+
 /** Whether there is a warmth between them and the player, and no opinion: they are married, or court each other. */
 const isClose = (w: World, id: Id): boolean => spouseOf(w, w.playerId!) === id || w.player!.courtship?.withId === id;
 /** Whether they are a relative of the player's, but for those. */
@@ -204,6 +216,10 @@ function isKind(w: World, who: LifeWho, id: Id, companyId: Id | null): boolean {
       return isRelative(w, id) && (w.dynasty?.heads ?? []).some(({ personId }, i, all) => personId === id && all[i + 1]?.why === 'retired');
     case 'pactKin':
       return isRelative(w, id) && myPacts(w).some((pact) => pact.companyId === companyId && pact.memberIds.includes(id));
+    case 'allyKin':
+    case 'foeKin':
+    case 'houseKin':
+      return !isClose(w, id) && relationOf(w, player, id) === null && kindOfHouse(w, id) === who;
     case 'groupLeader':
       return companyId !== null && !isClose(w, id) && myGroup(w).some((one) => one.id === companyId && one.ceoId === id);
     default:
@@ -294,6 +310,10 @@ function lookFor(w: World, who: LifeWho): Subject[] {
       return all((w.dynasty?.heads ?? []).slice(0, -1).map(({ personId }) => personId));
     case 'pactKin':
       return myPacts(w).flatMap(({ memberIds, companyId }) => memberIds.map((personId) => ({ personId, companyId })));
+    case 'allyKin':
+    case 'foeKin':
+    case 'houseKin':
+      return all(once('houses', null, () => (Object.keys(w.houses).length < 2 ? [] : Object.keys(w.houses).map(Number).filter((familyId) => familyId !== playedHouse(w)).flatMap((familyId) => membersOf(w, familyId)))));
     case 'groupLeader':
       return inThem(myGroup(w), ({ ceoId }) => [ceoId]);
     case 'parent':
@@ -404,6 +424,8 @@ function isTrueOfPlayer(w: World, need: LifeNeed): boolean {
       return myGroup(w).length >= 2;
     case 'holdingInLine':
       return myHoldings(w).some((c) => yearsBetween(c.foundedDay, w.day) >= FORGOTTEN_YEARS && mineOver(w, c).length > 0);
+    case 'childToMatch':
+      return kinOf(w, player).children.some((id) => w.persons[id]?.deathDay === null && !isMinor(w, id) && spouseOf(w, id) === null);
     case 'tired':
       return attentionOf(w, player) >= TIRED * w.pack.params.team.attentionLimit;
     default:
@@ -485,6 +507,12 @@ function isTrueOf(w: World, need: LifeNeed, { personId, companyId }: Subject): b
     }
     case 'kinTogether':
       return c !== undefined && peopleWithShares(w, c).some((id) => id !== personId && isFit(w, id) && isRelative(w, id));
+    case 'mayAlly':
+      return once('mayAlly', houseOf(w, personId!), () => tieTerms(w, w.playerId!, houseOf(w, personId!)!).alliance === null);
+    case 'oldFeud': {
+      const tie = tieBetween(w, playedHouse(w)!, houseOf(w, personId!)!);
+      return tie !== null && yearsBetween(tie.since, w.day) >= OLD_FEUD_YEARS;
+    }
     case 'hasCustomers':
       return c !== undefined && c.stage !== 'idea';
     case 'thirdPartner':

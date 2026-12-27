@@ -7,7 +7,9 @@ import { carryOutArrival, stepArrivalsMonth } from './arrivals';
 import { carryOutTax, stepTaxDueMonth } from './estateTax';
 import { carryOutGift, stepGiftsMonth } from './gifts';
 import { familyGoesOn } from './household';
-import { carryOutPact, endPactsOn, leavePactsOf, stepPactsMonth, tidyPacts } from './pacts';
+import { isTold } from './kin';
+import { isKinId } from './kinIds';
+import { carryOutPact, endPact, endPactsOn, leavePactsOf, pactsOn, stepPactsMonth, tidyPacts } from './pacts';
 import { carryOutPassage } from './succession';
 import type { Command, CommandResult, EstateCommand, EstateNews, Id, World } from './types';
 import { carryOutWill } from './will';
@@ -114,14 +116,16 @@ export function closeLegacyOf(w: World, personId: Id): void {
 /** Of a company that is no more: its pacts. A will may go on naming it: that line counts for nothing. */
 export const closeLegacyOn = (w: World, companyId: Id): void => endPactsOn(w, companyId);
 
-/** After each command and each day: nobody without shares is in a pact; and once the game is over nobody writes, owes or agrees anything any more. */
+/** After each command and each day: nobody without shares is in a pact; and once the game is over nobody of theirs writes, owes or agrees anything any more. */
 export function tidyLegacy(w: World): void {
   tidyPacts(w);
   if (w.player?.gameOver !== true) return;
-  if (Object.keys(w.wills).length > 0) w.wills = {};
-  if (Object.keys(w.pacts).length > 0) w.pacts = {};
-  if (w.gifts.length > 0) w.gifts = [];
-  if (w.taxDue.length > 0) w.taxDue = [];
+  // Of who is played and of theirs: what is of the others in the world goes on.
+  const isOver = (id: Id) => id === w.playerId || isKinId(id) || isTold(w, id);
+  for (const key in w.wills) if (isOver(Number(key))) delete w.wills[key];
+  for (const pact of Object.values(w.pacts)) if (pact.memberIds.some(isOver)) endPact(w, pact);
+  if (w.gifts.some(({ from }) => isOver(from))) w.gifts = w.gifts.filter(({ from }) => !isOver(from));
+  if (w.taxDue.some(({ personId }) => isOver(personId))) w.taxDue = w.taxDue.filter(({ personId }) => !isOver(personId));
 }
 
 /** Whom what is open names: they must not be forgotten while it is (see memory.ts). Not those of an old gift, of which the sum alone counts. */
@@ -159,6 +163,7 @@ export function checkLegacy(w: World, report: (problem: string) => void): void {
     if (id !== Number(key) || w.nextWorkId <= id) report(`pact ${key}: with another id, or one still to come`);
     if (memberIds.length < 2 || !memberIds.includes(leadId) || memberIds.some((one, i) => i > 0 && one <= memberIds[i - 1]!)) report(`pact ${key}: of ${memberIds.length}, led by ${leadId}`);
     if (until <= since) report(`pact ${key}: until ${until}, since ${since}`);
+    if (!pactsOn(w, companyId).includes(w.pacts[Number(key)]!)) report(`pact ${key}: not among those on company ${companyId}`);
     for (const personId of memberIds) {
       if (!isThere(personId) || (w.companies[companyId]?.shares[personId] ?? 0) === 0) report(`pact ${key}: ${personId} has no shares of company ${companyId}, or is no more`);
       if (agreed.has(`${personId}:${companyId}`)) report(`pact ${key}: ${personId} is in another on company ${companyId}`);

@@ -37,6 +37,8 @@ function stakesOf(w: World, card: LifeCard, option: number): LifeStake[] {
     ['rival', tie !== 'rival' && surely(makesRival)],
     // Only likely, but it lasts for years: who may come to it is told, as of what is certain.
     ['mayRival', tie !== 'rival' && !surely(makesRival) && ends.some(makesRival)],
+    // Of two families nothing is ever certain, and it lasts for years: it is told whichever way it may go.
+    ...([['mayFeud', 'feud'], ['mayAlly', 'alliance'], ['mayPeace', null]] as const).map(([stake, to]): [LifeStake, boolean] => [stake, ends.some((end) => end.some((one) => one.k === 'house' && one.tie === to))]),
     // It may fall because one keeps quiet: then nobody talks of it.
     ['fame', surely((e) => sum(e, 'fame') < 0)],
     ['talk', surely((e) => sum(e, 'fame') !== 0) && !surely((e) => sum(e, 'fame') < 0)],

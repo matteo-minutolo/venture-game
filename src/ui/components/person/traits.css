@@ -230,6 +230,7 @@
 }
 
 .trait-hint {
+  margin-left: 6px;
   color: var(--brass);
   vertical-align: -3px;
 }

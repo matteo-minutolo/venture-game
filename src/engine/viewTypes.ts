@@ -491,6 +491,8 @@ export interface PersonView {
   /** Whom they come from. None of their relatives are told of who has the name of a real person, nor are they told as anybody's: the game invents no kin for them. */
   /** What they are to the player, who is the one looking; left out for who is nothing to them. */
   relation?: Relation;
+  /** The great family they are of, if any; left out for that of the player, who has a page of it, and for almost everybody. */
+  house?: { familyId: Id; name: string; prestige: number };
   family: { id: Id; name: string; relatives: { id: Id; name: string; sex: 'm' | 'f'; tie: Relation; isDead?: true }[] };
   /** Their parts of live companies, as the page of each company tells them; the largest first, none for the dead. */
   owns: { companyId: Id; companyName: string; stake: Estimate | number }[];
@@ -833,6 +835,8 @@ export interface NewsView {
   /** What a choice in their life has changed, if anything. */
   changed?: LifeChange[];
   concernsPlayer: boolean;
+  /** Of what there is between that of the player and another great family: the other, by family. */
+  otherHouse?: Id;
   /** What of it has gone so for a trait of the player, the strongest first, or for what somebody thinks of them (see marks.ts); only if any has. */
   marks?: MarkView[];
 }
@@ -845,6 +849,10 @@ export interface LeanView {
   way: 'helped' | 'hurt'; why: 'opinion' | 'awe' | 'house';
   /** The weightiest of what they have in mind that pulls that way, as far as the player may know; absent if there is none left, for awe, and for a fund or a company. */
   reason?: OpinionView['reasons'][number]['kind'];
+  /** Of their families: since when they are allies or at feud; absent if they are so no more. */
+  sinceIso?: string;
+  /** Whom it is about, where it is not the player: the two are of families with something between them. */
+  towards?: { id: Id; name: string };
 }
 
 /** What has really counted, by a trait of the player or by what somebody thinks of them (see marks.ts): `'who' in mark` tells the two apart. */
@@ -1416,7 +1424,7 @@ export interface GestureView extends Omit<Gesture, 'via'> {
   needs?: number;
 }
 /** `esteem`: they will think worse of the player; `talk`: it moves the fame of the player; `trait`: it changes their character for good; `ends`: what the two are to each other is over. */
-export type LifeStake = 'esteem' | 'fame' | 'talk' | 'trait' | 'ends' | 'rival' | 'mayRival';
+export type LifeStake = 'esteem' | 'fame' | 'talk' | 'trait' | 'ends' | 'rival' | 'mayRival' | 'mayFeud' | 'mayAlly' | 'mayPeace';
 /** What something in their life has really changed: `by` above zero for more; `close`: between them and who they court or are married to. In points of opinion, and in hundredths of a star of fame or of an ability. */
 export type LifeChange = { what: 'esteem' | 'fame' | 'close'; by: number } | { what: 'learn'; ability: Ability; by: number } | { what: 'trait'; trait: TraitId }
   /** They could not think better of the player than they did. */
@@ -2048,7 +2056,7 @@ export interface HouseRow {
   head: { person: LifePerson; age: number; fame: number };
   members: number;
   worth: { low: Cents; high: Cents };
-  /** How many companies that work somebody of theirs decides for. */
+  /** In how many companies that work nobody has more votes than they have together, and theirs are enough to count (`HouseView.countsFrom`). */
   companies: number;
   /** With that of the player; null for none. */
   tie: HouseTieView | null;
@@ -2059,7 +2067,10 @@ export interface HousesView { total: number; areThereOthers: boolean; mine: Hous
 
 export interface HouseView extends HouseRow {
   ties: HouseTieView[];
+  /** Those of `companies`, and the holdings of theirs. */
   led: (CompanyRef & { isHolding: boolean })[];
+  /** With what part of the votes one counts in a company where nobody has more, 0..1. */
+  countsFrom: number;
   /** What each is to the head. */
   people: { person: LifePerson; age: number; relation: Relation | 'self'; isMinor: boolean; isHead: boolean }[];
   /** Of a family led by somebody under age: who answers for it, whoever looks after them; null if there is nobody, and then nobody hears. Absent where who leads it answers. */

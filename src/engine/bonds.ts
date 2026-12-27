@@ -275,7 +275,7 @@ export const seenFeeling = (w: World, personId: Id): number => (seenOpinion(w, p
 /** Whether what others think of the player counts for nothing now: see `unmoved`. */
 let isUnmoved = false;
 
-/** Works something out as if nobody were inclined towards the player one way or the other: what that has moved is the difference (sways.ts). */
+/** Works something out as if nobody were inclined towards the player one way or the other, nor towards anybody for their families: what that has moved is the difference (sways.ts). */
 export function unmoved<T>(work: () => T): T {
   const before = isUnmoved;
   isUnmoved = true;
@@ -324,7 +324,7 @@ export const likingSeen = (w: World, personId: Id): number => (w.playerId === nu
  * easy to get on with, or is not, stands for it (`warmth`), as it does for the player in what is thought of them; and what there is between their families counts among them too.
  */
 export const leansTowards = (w: World, holderId: Id, towards: Id, what: 'vote' | 'resign', companyId: Id): number =>
-  (towards === w.playerId ? w.pack.params.bonds.moves[what] * tiltOf(w, holderId, towards) : leverOf(w, towards, 'warmth', companyId) + w.pack.params.bonds.moves[what] * houseLean(w, holderId, towards));
+  (towards === w.playerId ? w.pack.params.bonds.moves[what] * tiltOf(w, holderId, towards) : leverOf(w, towards, 'warmth', companyId) + (isUnmoved ? 0 : w.pack.params.bonds.moves[what] * houseLean(w, holderId, towards)));
 
 // ---- Ties
 

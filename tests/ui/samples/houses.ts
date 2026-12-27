@@ -21,11 +21,18 @@ const FOE: HouseRow = {
 };
 
 export const HOUSES: HousesView = { total: 3, areThereOthers: true, mine: MINE, rows: [ALLY, MINE, FOE] };
+/** As many as a world has: with nothing between them and the player but for the first two. */
+export const HOUSES_MANY: HousesView = {
+  ...HOUSES, total: 21, rows: [ALLY, FOE, MINE, ...['Aldrovandi', 'Bentivegna Corsi', 'Carminati', 'Donadoni', 'Emiliani', 'Fornasari', 'Garavaglia', 'Imperiali', 'Lanfranchi', 'Malaspina', 'Nardini', 'Orsolini', 'Pallavicini', 'Quarantotti', 'Randazzo', 'Sommariva', 'Torriani', 'Vendramin'].map((name, i): HouseRow => ({
+    familyId: 200 + i, name, isMine: false, sinceIso: `${1996 + i}-04-01`, prestige: 4.5 - (i % 8) / 2, isFading: i % 7 === 6, head: { person: { id: 600 + i, firstName: ['Elsa', 'Dario', 'Ines', 'Remo'][i % 4]!, lastName: name, sex: i % 2 === 0 ? 'f' : 'm' }, age: 38 + 2 * i, fame: 1 + (i % 9) / 2 },
+    members: 1 + (i % 8), worth: { low: (18 - i) * 90_000_000_00, high: (18 - i) * 120_000_000_00 }, companies: i % 5, tie: null,
+  }))],
+};
 /** A game begun before them. */
 export const HOUSES_ALONE: HousesView = { total: 1, areThereOthers: false, mine: { ...MINE, prestige: 1 }, rows: [{ ...MINE, prestige: 1 }] };
 
 export const HOUSE: HouseView = {
-  ...ALLY, ties: [{ ...ALLY.tie!, familyId: 901, name: 'Bruni' }, { familyId: 88, name: 'Morandi', kind: 'feud', why: 'slight', sinceIso: '2049-01-01', untilIso: '2064-01-01', isMine: false }],
+  ...ALLY, countsFrom: 0.2, ties: [{ ...ALLY.tie!, familyId: 901, name: 'Bruni' }, { familyId: 88, name: 'Morandi', kind: 'feud', why: 'slight', sinceIso: '2049-01-01', untilIso: '2064-01-01', isMine: false }],
   led: [{ id: 20, name: 'Alfa', isHolding: false }, { id: 2_000_000_004, name: 'Serpieri Holding', isHolding: true }],
   people: [
     { person: DINO, age: 66, relation: 'self', isMinor: false, isHead: true }, { person: NORA, age: 61, relation: 'spouse', isMinor: false, isHead: false }, { person: PIA, age: 34, relation: 'child', isMinor: false, isHead: false },
@@ -33,8 +40,15 @@ export const HOUSE: HouseView = {
   ],
   may: { alliance: 'houseTied', peace: null },
 };
+/** With nothing between them, but a wedding that would be a reason for more. */
+export const HOUSE_FREE: HouseView = { ...HOUSE, familyId: 200, name: 'Aldrovandi', tie: null, ties: [], may: { alliance: null, peace: null } };
+/** That of the player. */
+export const HOUSE_MINE: HouseView = {
+  ...MINE, countsFrom: 0.2, ties: [{ ...ALLY.tie!, familyId: 77, name: 'Serpieri', isMine: false }], led: [{ id: 21, name: 'Beta', isHolding: false }],
+  people: [{ person: ANNA, age: 61, relation: 'self', isMinor: false, isHead: true }, { person: LEO, age: 26, relation: 'child', isMinor: false, isHead: false }], may: { alliance: 'notAHouse', peace: null },
+};
 export const HOUSE_AT_FEUD: HouseView = {
-  ...FOE, ties: [FOE.tie!], led: [], people: [{ person: IVO, age: 43, relation: 'self', isMinor: false, isHead: true }], may: { alliance: 'houseTied', peace: { cost: 300_000_00, block: null } },
+  ...FOE, countsFrom: 0.2, ties: [FOE.tie!], led: [], people: [{ person: IVO, age: 43, relation: 'self', isMinor: false, isHead: true }], may: { alliance: 'houseTied', peace: { cost: 300_000_00, block: null } },
 };
 
 /** An entry of each kind, and of each way it may be told. */

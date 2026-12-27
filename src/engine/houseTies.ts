@@ -80,7 +80,7 @@ export function makeTie(w: World, one: Id, other: Id, kind: HouseTie['kind'], wh
   }
   const [a, b] = one < other ? [one, other] : [other, one];
   w.houseTies = [...w.houseTies.filter((tie) => tie !== before), { a, b, kind, since: w.day, until, why, personIds: [...personIds] }].sort((x, y) => x.a - y.a || x.b - y.b);
-  tellHouse(w, kind === 'alliance' ? 'allianceMade' : 'feudBegun', a, { why }, { withId: b });
+  tellHouse(w, kind === 'alliance' ? 'allianceMade' : 'feudBegun', a, { why, ...(before?.kind === 'feud' && { again: 1 as const }) }, { withId: b });
   return true;
 }
 
@@ -297,15 +297,14 @@ export function tieTerms(w: World, playerId: Id, familyId: Id): TieTerms {
   const mine = houseOf(w, playerId);
   if (mine === null || familyId === mine || !isHouse(w, familyId)) return { alliance: 'notAHouse', peace: null };
   const { ownMind, restMonths } = w.pack.params.houses.ties, speakerId = speakerOf(w, familyId), tie = tieBetween(w, mine, familyId);
-  // With nobody to answer nobody hears.
-  const thinks = speakerId === null ? -Infinity : seenOpinion(w, speakerId)?.value ?? 0;
+  const thinks = speakerId === null ? 0 : seenOpinion(w, speakerId)?.value ?? 0;
   if (tie !== null) {
-    const isDeaf = addMonths(tie.since, restMonths) > w.day || thinks <= -ownMind;
-    return { alliance: 'houseTied', peace: tie.kind === 'feud' ? { cost: costOfPeace(w, familyId), block: isDeaf ? 'wontHear' : null } : null };
+    const block = speakerId === null ? 'nobodyAnswers' : addMonths(tie.since, restMonths) > w.day ? 'feudFresh' : thinks <= -ownMind ? 'houseBitter' : null;
+    return { alliance: 'houseTied', peace: tie.kind === 'feud' ? { cost: costOfPeace(w, familyId), block } : null };
   }
   const isNear = isJoined(w, mine, familyId) || housePartnersOf(w, mine).some(({ withId, since }) => withId === familyId && forLong(w, since));
   if (!isNear) return { alliance: 'nothingInCommon', peace: null };
-  return { alliance: thinks < 0 || hasEnough(w, mine, 'alliance') || hasEnough(w, familyId, 'alliance') ? 'wontHear' : null, peace: null };
+  return { alliance: hasEnough(w, mine, 'alliance') ? 'alliesFull' : hasEnough(w, familyId, 'alliance') ? 'alliesFullThere' : speakerId === null ? 'nobodyAnswers' : thinks < 0 ? 'houseUnsure' : null, peace: null };
 }
 
 export function carryOutTie(w: World, playerId: Id, cmd: HouseCommand): CommandResult {

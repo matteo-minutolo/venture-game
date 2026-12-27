@@ -8,6 +8,7 @@ import type { CourseEnd, NewsView } from '../../engine/viewTypes';
 import { fmtMoney, fmtNames, fmtNumber, fmtShares, fmtStake } from '../../i18n/format';
 import { estateLineOf } from '../../i18n/estateNews';
 import { familyNewsText } from '../../i18n/family';
+import { houseLineOf } from '../../i18n/houseNews';
 import { useMySex } from '../reach';
 import { founding } from '../../i18n/founding';
 import { holdingTold } from '../../i18n/group';
@@ -24,6 +25,7 @@ import { Link } from './Link';
 import { HolderName, HolderNames, PersonLink } from './PersonLink';
 import { roleInText } from './RoleList';
 import { TraitHint, TraitSaid } from './person/TraitSaid';
+import { FamilyMark } from './person/FamilyMark';
 import { cashText, failedText, holdingCashText, lostText, purchaseText, purchaseWhy } from '../workWords';
 
 /** The amount that sums up the event, if it is known. */
@@ -272,15 +274,15 @@ function LifeLine({ news }: { news: NewsView }) {
   const at = name === null ? -1 : said.indexOf(name);
   return (
     <span className="news-line">
-      {name === null ? <NewsMark id={news.companyId} name={companyName} /> : <NewsFace id={about!.id} name={name} dead={data.why === 'died' || kind === 'relativeDied' || kind === 'headDied'} />}
+      {name === null ? (data.houseId === undefined ? <NewsMark id={news.companyId} name={companyName} /> : <><FamilyMark id={Number(data.houseId)} name={String(data.house)} size={16} /> </>) : <NewsFace id={about!.id} name={name} dead={data.why === 'died' || kind === 'relativeDied' || kind === 'headDied'} />}
       {title !== undefined && <strong>{/[.?!]$/.test(title) ? title : `${title}.`} </strong>}
       {at < 0 ? said : <>{said.slice(0, at)}<PersonLink id={about!.id} name={name!} />{said.slice(at + name!.length)}</>}
       {news.met !== undefined && <> <Met met={news.met} /></>}
     </span>
   );
 }
-const wordsOf = (news: NewsView, mySex: 'm' | 'f' | null = null): string | null => lifeNewsText(news) ?? tieText(news) ?? approachText(news) ?? familyNewsText(news, mySex) ?? estateLineOf(news);
-/** Only of what is about the life of the player and their family there are words of that kind. */
+const wordsOf = (news: NewsView, mySex: 'm' | 'f' | null = null): string | null => lifeNewsText(news) ?? tieText(news) ?? approachText(news) ?? familyNewsText(news, mySex) ?? estateLineOf(news) ?? houseLineOf(news);
+/** Only of what is about the life of the player and their family, and of the great families, there are words of that kind. */
 const hasWords = (news: NewsView) => news.about !== undefined && wordsOf(news) !== null;
 
 /** An event told in a sentence, with links to the companies in it. `isBrief`: on one line, where there is no room for what the character of the player had to do with it. */

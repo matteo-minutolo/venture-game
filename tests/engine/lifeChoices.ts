@@ -31,6 +31,8 @@ export function valueOf(effects: LifeEffect[], taste: Taste): number {
       case 'warmth': return total + (e.delta / 10) * taste.people;
       // Something of theirs, and none of the player's: little, whatever one looks at.
       case 'childTrait': return total + 0.2 * taste.growth;
+      // For years, and for a whole family.
+      case 'house': return total + (e.tie === 'feud' ? -1.5 : 1.5) * taste.people;
     }
   }, 0);
 }

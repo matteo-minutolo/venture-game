@@ -230,7 +230,7 @@ export const PASSAGE = {
     swayed: line('remembered', 'what traits had moved'), leans: line('remembered', 'who had leant, and why'),
   },
   MotionResult: { ...each(['day', 'yes', 'no', 'outstanding'], 'stays', 'counted'), playerShares: line('remembered', 'those of who was played then') },
-  Lean: each(['who', 'way', 'why'], 'remembered', 'of a vote that has been'),
+  Lean: each(['who', 'way', 'why', 'towards'], 'remembered', 'of a vote that has been'),
   Round: {
     ...each(['id', 'companyId', 'label', 'targetAmount', 'pricePerShare', 'minTicket', 'openedDay', 'closesDay', 'status', 'raised', 'seatOffered', 'over'], 'stays', 'it goes on without them'),
     commitments: line('ends', 'while it is open the money is back, before anything is divided; of a closed one it is a record', 'rounds.withdrawAll'),

@@ -1,7 +1,8 @@
 import { useMemo } from 'react';
 import type { ReactNode } from 'react';
-import type { FameRankingView, FameRow, RankingView, RankRow } from '../../engine/viewTypes';
+import type { FameRankingView, FameRow, HouseRow, HousesView, RankingView, RankRow } from '../../engine/viewTypes';
 import { fmtNumber } from '../../i18n/format';
+import { housesPage } from '../../i18n/housesPage';
 import { fill, it } from '../../i18n/it';
 import { MarkedLink } from '../components/CompanyMark';
 import { DataTable } from '../components/DataTable';
@@ -10,6 +11,7 @@ import { EstimateText } from '../components/EstimateText';
 import { Fame } from '../components/Governance';
 import { Link } from '../components/Link';
 import { FacedLink } from '../components/PersonLink';
+import { FamilyMark } from '../components/person/FamilyMark';
 import { Segmented } from '../components/Segmented';
 import { useStore } from '../store';
 import type { KeptScroll, RankingsState } from '../store';
@@ -187,26 +189,66 @@ function FameRanking({ side }: { side: ReactNode }) {
   );
 }
 
-type PersonsBy = 'wealth' | 'fame';
+type PersonsBy = 'wealth' | 'fame' | 'houses';
 type CompaniesBy = 'companies' | 'groups';
 const COMPANIES_BY: { value: CompaniesBy; label: string }[] = [{ value: 'companies', label: it.rankings.companyKind }, { value: 'groups', label: it.rankings.groupKind }];
 const PERSONS_BY: { value: PersonsBy; label: string }[] = [
   { value: 'wealth', label: it.rankings.wealth },
   { value: 'fame', label: it.rankings.fame },
 ];
+const HOUSES_TOO = [...PERSONS_BY, { value: 'houses' as const, label: housesPage.rankings }];
+
+type RankedHouse = HouseRow & { rank: number };
+const HOUSE_COLUMNS: Column<RankedHouse, never>[] = [
+  { id: 'rank', title: it.rankings.rank, width: '52px', numeric: true, cell: ({ rank }) => <span className="num quiet">{rank}</span> },
+  {
+    id: 'name', title: housesPage.family, width: 'minmax(150px, 1fr)',
+    cell: ({ familyId, name, isMine, head }) => (
+      <span className="fame-who">
+        <span className="house-ranked"><FamilyMark id={familyId} name={name} size={18} /> {name}{isMine && <span className="tag tag-mine">{housesPage.mine}</span>}</span>
+        <span className="quiet">{fill(housesPage.head, { name: `${head.person.firstName} ${head.person.lastName}`, age: fmtNumber(head.age) })}</span>
+      </span>
+    ),
+  },
+  { id: 'prestige', title: housesPage.sorts.prestige, width: '160px', cell: ({ prestige }) => <Fame stars={prestige} /> },
+];
+
+/** The great families by the name they have; for who plays each leads to its page. */
+function HouseRanking({ side }: { side: ReactNode }) {
+  const go = useStore((s) => s.go), hasPlayer = useStore((s) => s.hasPlayer);
+  const { answer, failed } = useSimQuery<HousesView>('houses', 'prestige', 0, LENGTH), rows = answer?.value.rows.map((row, i): RankedHouse => ({ ...row, rank: i + 1 }));
+  return (
+    <section className="ranking" data-testid="house-ranking">
+      <header>
+        <h2>{housesPage.title}</h2>
+        {side}
+      </header>
+      <p className="quiet ranking-note">{housesPage.prestigeHelp}</p>
+      {rows !== undefined && (
+        <DataTable
+          label={housesPage.title} columns={HOUSE_COLUMNS} total={rows.length} rowAt={(i) => rows[i]} isMarked={({ isMine }) => isMine} layout="tall" rowTestId="house-row"
+          onOpen={({ familyId, head }) => (hasPlayer ? go('family', { houseId: familyId }) : go('person', { personId: head.person.id }))}
+        />
+      )}
+      {failed && rows === undefined && <p className="empty">{it.common.failed}</p>}
+    </section>
+  );
+}
 
 export function Rankings() {
   // Kept while the player visits a card and comes back.
-  const [by, setBy] = useRememberedFlag('rankingsByFame', false);
+  const [by, setBy] = useRememberedFlag('rankingsByFame', false), [byHouse, setByHouse] = useRememberedFlag('rankingsByHouse', false);
+  // In a game begun before them there is nothing to put in order.
+  const hasHouses = useSimQuery<HousesView>('houses', 'prestige', 0, 1).answer?.value?.areThereOthers === true, isByHouse = hasHouses && byHouse;
   const [byGroup, setByGroup] = useRememberedFlag('rankingsByGroup', false);
   // Where nobody has a holding there is nothing to choose.
   const hasGroups = (useSimQuery<RankingView>('rankings', 'groups', 1).answer?.value.total ?? 0) > 0;
   const side = (
     <Segmented<PersonsBy>
       label={it.rankings.kind}
-      options={PERSONS_BY}
-      value={by ? 'fame' : 'wealth'}
-      onChange={(value) => setBy(value === 'fame')}
+      options={hasHouses ? HOUSES_TOO : PERSONS_BY}
+      value={isByHouse ? 'houses' : by ? 'fame' : 'wealth'}
+      onChange={(value) => { setByHouse(value === 'houses'); if (value !== 'houses') setBy(value === 'fame'); }}
     />
   );
   return (
@@ -216,7 +258,7 @@ export function Rankings() {
         <p className="count">{it.rankings.note}</p>
       </header>
       <div className="rankings">
-        {by ? <FameRanking side={side} /> : <Ranking kind="persons" side={side} />}
+        {isByHouse ? <HouseRanking side={side} /> : by ? <FameRanking side={side} /> : <Ranking kind="persons" side={side} />}
         <Ranking
           key={hasGroups && byGroup ? 'groups' : 'companies'} kind={hasGroups && byGroup ? 'groups' : 'companies'}
           side={hasGroups && <Segmented<CompaniesBy> label={it.rankings.kindOfCompany} options={COMPANIES_BY} value={byGroup ? 'groups' : 'companies'} onChange={(value) => setByGroup(value === 'groups')} />}

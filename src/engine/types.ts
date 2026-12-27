@@ -772,7 +772,7 @@ export interface Motion {
   playerSaw?: true;
   /** On what the player asked for: how many of the votes each of their traits has moved, for it above zero and against it below. Absent if none. */
   swayed?: Record<TraitId, number>;
-  /** On what the player asked for, or on the player: who has voted otherwise than they would have, for what they think of them. Absent if nobody. */
+  /** On what the player asked for, or on the player: who has voted otherwise than they would have, for what they think of them; and on what another asked for, in a company where the player hears of it, for what there is between their families. Absent if nobody. */
   leans?: Lean[];
 }
 
@@ -782,6 +782,8 @@ export interface Lean {
   way: 'helped' | 'hurt';
   /** What they think of the player, how much more famous the player is, or what there is between their families. */
   why: 'opinion' | 'awe' | 'house';
+  /** Not towards the player but towards this person of the world, whose family and theirs are allies or at feud. */
+  towards?: Id;
 }
 
 /** The count on the day a motion closed, which later trades do not change; in shares. */

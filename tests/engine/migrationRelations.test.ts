@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { rawFittizioIt } from '../../src/datapacks/fittizio-it';
 import { applyCommand } from '../../src/engine/commands';
 import { unpackColumns } from '../../src/engine/columns';
-import { isOfGroup } from '../../src/engine/lifeCatalogue';
+import { isOfGroup, isOfHouses } from '../../src/engine/lifeCatalogue';
 import { loadDataPack } from '../../src/engine/datapack';
 import { checkInvariants } from '../../src/engine/invariants';
 import { lifeGoesOn } from '../../src/engine/lifeEvents';
@@ -96,8 +96,8 @@ it('gives old games the numbers and the cards of the pack as they were', () => {
   const { lifeEvents, params } = loadDataPack(rawFittizioIt);
   // But for the kinds of notes that came with families: version 13 gives them (see migrationFamily.test.ts).
   expect(withFamilies(RELATIONS_FOR_OLD_GAMES)).toMatchObject({ bonds: params.bonds, lifeEvents: params.lifeEvents });
-  // Nor the cards of a family, nor of a group.
-  expect(LIFE_EVENTS_FOR_OLD_GAMES).toEqual(lifeEvents.filter((def) => def.theme !== 'family' && !isOfGroup(def)));
+  // Nor the cards of a family, of a group, or of the great families.
+  expect(LIFE_EVENTS_FOR_OLD_GAMES).toEqual(lifeEvents.filter((def) => def.theme !== 'family' && !isOfGroup(def) && !isOfHouses(def)));
 });
 
 describe('what a save may hold of a life', () => {

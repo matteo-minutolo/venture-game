@@ -4,6 +4,8 @@ import { isoFromDay } from '../calendar';
 import { holdersOf, isFounder } from '../captable';
 import { isOfPerson, readMarks } from '../marks';
 import type { Mark } from '../marks';
+import { houseOf, playedHouse } from '../houses';
+import { tieBetween } from '../houseTies';
 import { hasPartOf } from '../news';
 import { personName, whoIs } from '../people';
 import { ownFrom } from '../reigns';
@@ -249,13 +251,21 @@ export function foundersOf(w: World, c: Company, since = c.foundedDay): HolderRe
 const reasonOf = (w: World, { who, way, why }: Lean, day: Day): LeanView['reason'] => (why !== 'opinion' ? undefined
   : seenOpinion(w, who)?.reasons.find(({ value, day: since }) => (value > 0) === (way === 'helped') && (since === null || since <= day))?.kind);
 
+/** Since when there has been between the two families what counted that day; null if it is over, or something else has come in its place. */
+function tieSince(w: World, { who, way, towards }: Lean, day: Day): string | null {
+  const [one, other] = [houseOf(w, w.companies[who]?.ceoId ?? who), towards === undefined ? playedHouse(w) : houseOf(w, towards)];
+  const tie = one === null || other === null ? null : tieBetween(w, one, other);
+  return tie !== null && tie.since <= day && (tie.kind === 'alliance') === (way === 'helped') ? isoFromDay(tie.since) : null;
+}
+
 /** With their names, and why; nobody the world no longer knows. `day`: when it was. */
 export const leanViews = (w: World, leans: readonly Lean[], day = w.day): LeanView[] => leans.flatMap((lean): LeanView[] => {
-  const { who, way, why } = lean, person = whoIs(w, who);
+  const { who, way, why, towards } = lean, person = whoIs(w, who), other = towards === undefined ? null : personName(w, towards);
   const name = person === null ? w.funds[who]?.name ?? w.companies[who]?.name : personName(w, who) ?? undefined;
-  if (name === undefined) return [];
+  if (name === undefined || (towards !== undefined && other === null)) return [];
+  const sinceIso = why === 'house' ? tieSince(w, lean, day) : null;
   const reason = person === null ? undefined : reasonOf(w, lean, day);
-  return [{ who: { id: who, name, isPerson: person !== null, ...(person !== null && { sex: person.sex }) }, way, why, ...(reason !== undefined && { reason }) }];
+  return [{ who: { id: who, name, isPerson: person !== null, ...(person !== null && { sex: person.sex }) }, way, why, ...(reason !== undefined && { reason }), ...(sinceIso !== null && { sinceIso }), ...(towards !== undefined && { towards: { id: towards, name: other! } }) }];
 });
 
 /** Marks as the pages read them: of the character of the player as they are, of what somebody thinks of them with their name. */
@@ -272,6 +282,14 @@ function changesOf({ data: { changed } }: News): LifeChange[] {
     if (what === 'learn') return [{ what, ability: first as Ability, by: Number(second) }];
     return what === 'trait' ? [{ what, trait: first! }] : [];
   });
+}
+
+/** Of what there is between that of the player and another great family, the other, if it is one still. */
+function otherHouse(w: World, { kind, data: { houseId, withId } }: News): Pick<NewsView, 'otherHouse'> {
+  const mine = playedHouse(w), all = [houseId, withId].map(Number);
+  if (mine === null || withId === undefined || !(HOUSE_NEWS as readonly NewsKind[]).includes(kind) || !all.includes(mine)) return {};
+  const other = all.find((id) => id !== mine);
+  return other === undefined || w.houses[other] === undefined ? {} : { otherHouse: other };
 }
 
 /** One entry, as the observer reads it; whether they do is for `newsView`. `isOwn`: it is of the days of who is played now, and not of somebody before them. */
@@ -294,8 +312,8 @@ export function newsItem(w: World, obs: Id, n: News, isOwn = true): NewsView {
       ? foundersOf(w, w.companies[id])
       : [],
     acquirer: n.kind === 'acquired' ? acquirerOf(w, n.data.acquirerId) : null,
-    data: newsDetails(w, obs, n, isPlayers),
-    ...(OF_LIFE.includes(n.kind) && { about: n.personId === null ? null : lifePerson(w, n.personId) }),
+    data: newsDetails(w, obs, n, isPlayers), ...otherHouse(w, n),
+    ...((OF_LIFE.includes(n.kind) || (HOUSE_NEWS as readonly NewsKind[]).includes(n.kind)) && { about: n.personId === null ? null : lifePerson(w, n.personId) }),
     ...(typeof n.data.met === 'string' && n.data.met !== '' && { met: { id: whoIs(w, Number(n.data.metId)) === null ? null : Number(n.data.metId), name: n.data.met } }),
     ...(changed.length > 0 && { changed }),
     concernsPlayer: n.concernsPlayer && isOwn,

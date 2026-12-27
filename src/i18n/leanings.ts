@@ -54,8 +54,10 @@ const awe = ['la tua fama conta', 'a un nome come il tuo si dà ascolto'];
 export interface Setting { isBid?: boolean; isRefusal?: boolean }
 
 /** What they did. Of a price agreed, whether it is that they said yes or that it is better the mark does not tell: the words hold for both. */
-function did({ what, way }: Extract<MarkView, { who: unknown }>, { isBid = false, isRefusal = false }: Setting): string {
+function did({ what, way, towards }: Extract<MarkView, { who: unknown }>, { isBid = false, isRefusal = false }: Setting): string {
   const isFor = way === 'helped';
+  // Of two others only their votes are told.
+  if (towards !== undefined) return isFor ? `ha votato come chiedeva ${towards.name}` : `ha votato contro quello che chiedeva ${towards.name}`;
   switch (what) {
     case 'vote': return isFor ? 'ha votato a tuo favore' : 'ha votato contro di te';
     case 'price':
@@ -66,13 +68,17 @@ function did({ what, way }: Extract<MarkView, { who: unknown }>, { isBid = false
     case 'post': return isFor ? 'ti ha voluto lì' : 'ha preferito altri a te';
   }
 }
-const ofHouses: Record<Way, readonly string[]> = { helped: ['le vostre famiglie sono alleate'], hurt: ['le vostre famiglie sono in lite'] };
+/** Of their families and that of the player, or those of two others: since when, or that it was so then and is no more. */
+const ofHouses = { helped: { now: 'famiglie sono alleate dal {year}', then: 'famiglie erano alleate' }, hurt: { now: 'famiglie sono in lite dal {year}', then: 'famiglie erano in lite' } } satisfies Record<Way, unknown>;
+const houseWhy = ({ way, sinceIso, towards }: LeanView): string => `${towards === undefined ? 'le vostre' : 'le loro'} ${sinceIso === undefined ? ofHouses[way].then : ofHouses[way].now.replace('{year}', sinceIso.slice(0, 4))}`;
 const MAY: Record<Way, string> = { helped: 'potrebbe votare a tuo favore', hurt: 'potrebbe votare contro di te' };
 
 const inWords = (text: string, sex: 'm' | 'f' | undefined) => text.replace(/\{([^{}|]+)\|([^{}|]+)\}/g, (_, him: string, her: string) => (sex === 'f' ? her : him));
 
-function whyOf({ way, why, reason }: LeanView, which: number): string {
-  const lines = why === 'awe' ? awe : why === 'house' ? ofHouses[way] : (reason === undefined ? undefined : because[way][reason]) ?? [plain[way]];
+function whyOf(lean: LeanView, which: number): string {
+  const { way, why, reason } = lean;
+  if (why === 'house') return houseWhy(lean);
+  const lines = why === 'awe' ? awe : (reason === undefined ? undefined : because[way][reason]) ?? [plain[way]];
   return lines[Math.abs(which) % lines.length]!;
 }
 

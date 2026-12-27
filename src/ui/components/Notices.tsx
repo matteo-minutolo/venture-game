@@ -5,6 +5,7 @@ import { fill, it } from '../../i18n/it';
 import { askText } from '../../i18n/family';
 import { groupPage } from '../../i18n/groupPage';
 import { familyPage } from '../../i18n/familyPage';
+import { housesPage } from '../../i18n/housesPage';
 import { greatDayText } from '../../i18n/greatDays';
 import { lifeCard, lifeCardText } from '../../i18n/lifeEvents';
 import { personCard } from '../../i18n/person';
@@ -359,9 +360,11 @@ function ToldNotice({ news }: { news: Extract<WorkNews, { kind: 'told' }> }) {
       </div>
     );
   }
+  const { otherHouse } = news.news;
   return (
     <div className="notice" data-testid="work-notice">
       <p><NewsLine news={news.news} />{news.news.data.by === 'silence' && <span className="quiet"> {lifeCard.noAnswer}</span>}</p>
+      {otherHouse !== undefined && <Link to="family" params={{ houseId: otherHouse }} className="control" onFollow={() => dismiss(news.key)}>{housesPage.see}</Link>}
       <button type="button" className="plain" onClick={() => dismiss(news.key)}>{t.close}</button>
     </div>
   );

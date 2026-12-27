@@ -1,7 +1,7 @@
 /** What has happened in the life of the player and waits for a choice: who it is about, large, what they say, what can be done and at what price; and what came of it. */
 import { useEffect, useId, useRef, useState } from 'react';
 import type { Id } from '../../engine/types';
-import type { CharacterView, LifeCardView, LifeOptionView, LifePerson, NewsView, PersonView } from '../../engine/viewTypes';
+import type { CharacterView, LifeCardView, LifeOptionView, LifeStake, LifePerson, NewsView, PersonView } from '../../engine/viewTypes';
 import { fmtDate, fmtExactMoney, fmtNumber } from '../../i18n/format';
 import { fill } from '../../i18n/it';
 import { yourRelation } from '../../i18n/family';
@@ -21,6 +21,9 @@ import { outfitOf } from './person/view';
 import { PersonLink } from './PersonLink';
 import { daysLeft } from './RoundTerms';
 import './lifeCard.css';
+
+/** What somebody may wish for, among what a choice may bring besides. */
+const HOPED: readonly LifeStake[] = ['mayAlly', 'mayPeace'];
 
 /** For how long what came of a choice is still told here; the news keep it. */
 const TOLD_DAYS = 60;
@@ -128,7 +131,7 @@ function Option({ one, label, cardId, onAnswered }: { one: LifeOptionView; label
         <span className="life-signs" id={`${id}-signs`}>
           <span className={`setback-risk risk-${one.risk}`} title={one.risk === 'sure' ? undefined : t.riskHelp}>{t.risk[one.risk]}</span>
           <span className="num life-price">{priceText(one)}</span>
-          {one.stakes.length > 0 && <span className="life-stakes">{one.stakes.map((stake) => t.stakes[stake]).join(' ')}</span>}
+          {[one.stakes.filter((stake) => !HOPED.includes(stake)), one.stakes.filter((stake) => HOPED.includes(stake))].map((some, i) => some.length > 0 && <span key={i} className={`life-stakes${i === 1 ? ' hoped' : ''}`}>{some.map((stake) => t.stakes[stake]).join(' ')}</span>)}
           {one.trait !== null && <ByTrait trait={one.trait} />}
           {one.block !== null && <span className="life-block">{t.noCash}</span>}
         </span>

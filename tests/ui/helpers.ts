@@ -235,7 +235,8 @@ export class FakeWorker {
         this.onmessage?.({ data: { t: 'reply', rid: m.rid, ok: true, value } });
       }
       if (m.t === 'query') {
-        this.onmessage?.({ data: { t: 'reply', rid: m.rid, ok: true, value: FakeWorker.answers[m.q] } });
+        const known = FakeWorker.answers[m.q];
+        this.onmessage?.({ data: { t: 'reply', rid: m.rid, ok: true, value: typeof known === 'function' ? (known as (...args: unknown[]) => unknown)(...m.args) : known } });
       }
     });
   }

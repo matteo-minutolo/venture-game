@@ -1,0 +1,137 @@
+/* The great families: who counts on the left, down a list; on the right the one that is looked at. Each scrolls by itself. */
+.houses {
+  display: grid;
+  flex: 1;
+  grid-template: minmax(0, 1fr) / minmax(0, 26fr) minmax(0, 20fr);
+  gap: 16px;
+  min-height: 0;
+  padding: 0 var(--gutter) 14px;
+}
+
+.houses-list {
+  min-height: 0;
+  overflow-y: auto;
+  /* Whoever is walked to is not left under the heads. */
+  scroll-padding-top: 36px;
+  background: var(--panel);
+}
+
+.house-heads,
+.house-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 74px 112px 52px 116px;
+  gap: 10px;
+  align-items: center;
+  padding: 0 12px 0 10px;
+}
+
+.house-heads {
+  position: sticky;
+  z-index: 1;
+  top: 0;
+  background: var(--panel);
+  border-bottom: 1px solid var(--line-strong);
+  color: var(--ink-soft);
+  font-size: 12px;
+  line-height: 1.2;
+}
+
+.house-sort {
+  padding: 9px 0;
+  background: none;
+  border: 0;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.house-sort.worth,
+.house-sort.companies { text-align: right; }
+.house-sort:hover { color: var(--ink); }
+.house-sort[aria-pressed='true'] { color: var(--brass); }
+.house-sort[aria-pressed='true']::after { content: ' \25BE'; }
+
+.house-row {
+  width: 100%;
+  min-height: 48px;
+  background: none;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  border-left: 3px solid transparent;
+  padding-left: 7px;
+  color: var(--ink);
+  font: 14px/1.3 var(--sans);
+  text-align: left;
+  cursor: pointer;
+}
+
+.house-row:hover { background: rgb(255 255 255 / 3%); }
+.house-row.chosen { background: #24404a; border-left-color: var(--brass); }
+.house-row:focus-visible { outline-offset: -2px; }
+
+.house-who { display: flex; align-items: center; gap: 9px; min-width: 0; }
+.house-who .portrait { flex: none; width: 38px; height: 38px; }
+.house-who > span:last-child { min-width: 0; }
+.house-who strong { display: block; overflow: hidden; font: 17px/1.25 var(--serif); text-overflow: ellipsis; white-space: nowrap; }
+.house-who small { display: block; overflow: hidden; font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
+.house-worth, .house-count { text-align: right; white-space: nowrap; }
+.house-worth .estimate-tag { display: none; }
+.house-tie { padding-left: 8px; font-size: 13px; }
+.house-heads > .quiet { padding-left: 8px; }
+.house .alliance, .house-tie.alliance { color: var(--good); }
+.house .feud, .house-tie.feud { color: var(--weak); }
+.house-tie.mine { color: var(--brass); }
+
+.house-page { min-height: 0; overflow-y: auto; background: var(--panel); }
+.house { padding: 16px 18px 18px; }
+.house header { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 12px; align-items: center; }
+.house h2 { font: 24px/1.2 var(--serif); text-wrap: balance; }
+.house h3 { margin-bottom: 6px; color: var(--ink-soft); font: 13px/1.3 var(--sans); }
+.house header .control { white-space: nowrap; }
+.house-why { margin: 12px 0 0; font: 17px/1.45 var(--serif); }
+.house-why + .weak { margin-top: 6px; line-height: 1.45; }
+
+.house-between { margin: 14px 0 0; padding: 11px 14px 12px; background: rgb(0 0 0 / 14%); border-left: 3px solid var(--line-strong); line-height: 1.45; color: var(--ink) !important; }
+.house-between.alliance { border-color: var(--good); }
+.house-between.feud { border-color: var(--weak); }
+.house-between p + p { margin-top: 4px; }
+.house-between > .control { margin-top: 10px; }
+.house-peace { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin-top: 10px; }
+.house-peace .control { flex: none; }
+.house-peace p { flex: 1 1 280px; }
+.house-peace .control:disabled { border-color: var(--line); color: var(--ink-soft); }
+
+.house-two { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 16px 18px; margin-top: 16px; }
+.house-two > div { display: grid; gap: 16px; align-content: start; }
+.house-people li { display: flex; align-items: center; gap: 9px; min-height: 42px; }
+.house-people .portrait { flex: none; width: 34px; height: 34px; }
+.house-people li > span:last-child { min-width: 0; line-height: 1.3; }
+.house-people small { display: block; font-size: 12px; }
+.house-companies li, .house-ties li { padding: 4px 0; line-height: 1.4; }
+.house-ties li span { font-size: 13px; }
+
+.house-tree { display: flex; flex: 1; flex-direction: column; min-height: 0; }
+.house-tree .tree { flex: 1; min-height: 0; }
+
+/* A game begun before them. */
+.houses-alone { display: grid; justify-items: center; align-content: center; gap: 12px; flex: 1; max-width: 620px; margin: 0 auto; padding: 0 var(--gutter) 60px; font: 18px/1.5 var(--serif); text-align: center; text-wrap: balance; }
+.houses-alone h2 { margin-top: 6px; font: 28px/1.25 var(--serif); }
+.houses-alone .control { font: 14px/1.3 var(--sans); }
+.houses-alone section { margin-top: 10px; font: 14px/1.5 var(--sans); }
+
+.tag-house { margin-left: 8px; font-family: var(--sans); }
+.house-ranked { display: flex; align-items: center; gap: 7px; }
+
+/* The stars alone say it, where there is little room; the figure is on the page beside, and for who listens. */
+.house-row .stars svg { width: 72px; height: 15px; }
+.house-row .stars-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+@media (min-width: 1700px) {
+  .house-row .stars svg { width: 90px; height: 18px; }
+  .house-heads, .house-row { grid-template-columns: minmax(0, 1fr) 120px 170px 80px 150px; }
+  .house { padding: 24px 28px; }
+  .house h2 { font-size: 30px; }
+  .house-why { font-size: 19px; }
+  .house-two, .house-between { font-size: 15px; }
+}

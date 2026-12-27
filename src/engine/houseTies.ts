@@ -51,7 +51,7 @@ export function houseLean(w: World, from: Id, to: Id, thinks = 0): number {
 // ---- One begins, and ends
 
 /** Whether the family has as many of that kind as one has at most. */
-const hasEnough = (w: World, familyId: Id, kind: HouseTie['kind']): boolean => tiesWith(w, familyId).filter(({ tie }) => tie.kind === kind).length >= w.pack.params.houses.ties.most;
+export const hasEnough = (w: World, familyId: Id, kind: HouseTie['kind']): boolean => tiesWith(w, familyId).filter(({ tie }) => tie.kind === kind).length >= w.pack.params.houses.ties.most;
 
 /**
  * From today the two are allies, or at feud: in place of what there was between them, if it was something else; and if it was the same, for as long again from today. Nothing between who is no great family, nor for

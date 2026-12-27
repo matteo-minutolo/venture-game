@@ -1,0 +1,345 @@
+/**
+ * Players who make a trick of the great families: who opens their doors with a crumb of a small company and marries into them for the votes, the prices and the introductions; who marries the richest young and waits; who
+ * goes from one to another; who picks quarrels to buy cheap and to send people away; who makes and buys peace for ever; who has a fifth of many companies for the name; who has a great name and does nothing; who waits for
+ * deaths and buys from who has the tax to pay. As everyone in this folder they read views and send commands, nothing else; what is measured beside them (`playHouses`) is the truth, which they never see.
+ */
+import {
+  applyCommand, companiesView, companyView, dealsView, decisionsView, familyView, headerView, houseView, housesView, newsView, pactView, personView, spouseOf, trueValuePerShare,
+} from '../../src/engine';
+import type { Cents, Command, HouseRow, Id, World } from '../../src/engine';
+import { decidedBy } from '../../src/engine/blocs';
+import { playedHouse } from '../../src/engine/houses';
+import { tiesWith } from '../../src/engine/houseTies';
+import { kinOf } from '../../src/engine/kin';
+import { prestigeOf } from '../../src/engine/prestige';
+import { middle, spare } from './board';
+import type { Rule, Week } from './board';
+import { netOf } from './estates';
+import { home } from './family';
+import type { HomeRules } from './family';
+import { game, now } from './games';
+import { careful, playGame, STRATEGIES } from './players';
+import type { GameOptions } from './players';
+
+/** What a rule says of itself: that it has done something so many times, and of whom it is buying. */
+export interface Teller { count: (what: string, times?: number) => void; from: Set<Id> }
+export type HouseRule = (tell: Teller) => Rule;
+const done = (w: World, cmd: Command): boolean => applyCommand(w, cmd).ok;
+
+// ---- What is seen of a game
+
+/** The years a game is looked at, up to its end. */
+export const LOOKED = [2, 5, 10, 20, 30, 40, 50] as const;
+export interface HouseGame {
+  seed: number;
+  start: Cents;
+  /** At the end of each year, times the start: what who is played, who they are married to and all who come from them would have once all was sold; of that, who is played; and the net worth of the header, as other tricks are judged by. */
+  line: number[];
+  mine: number[];
+  worth: number[];
+  /** The name of their family, 0..1, and how many alliances and feuds it has, at the end of each year. */
+  name: number[];
+  allies: number[];
+  feuds: number[];
+  bankrupt: boolean;
+  did: Record<string, number>;
+  /** Paid for shares to those the rule buys from (`Teller.from`), and what these were truly worth on the day. */
+  paid: Cents;
+  worthOfIt: Cents;
+  /** People sent away from the head of a company, or from under it, where the player has a part of it. */
+  sentAway: number;
+  /** Months with a company that is commanded with the votes of others, by a pact, and would not be without. */
+  byPact: number;
+}
+
+/** Who is played, their spouse, and whoever comes from them, alive. */
+function lineFrom(w: World, me: Id): Id[] {
+  const all = new Set<Id>([me]);
+  const spouse = spouseOf(w, me);
+  for (const id of all) for (const child of kinOf(w, id).children) if (w.persons[child]?.deathDay === null) all.add(child);
+  if (spouse !== null) all.add(spouse);
+  return [...all];
+}
+
+export type HouseOptions = Partial<Pick<GameOptions, 'start' | 'who' | 'years' | 'endowment'>> & { arrange?: (w: World, me: Id) => void };
+
+export function playHouses(rule: HouseRule, { seed, start = 'medium', years = 20, endowment = 0, who, arrange }: HouseOptions & { seed: number }): HouseGame {
+  const did: Record<string, number> = {}, from = new Set<Id>();
+  const seen: HouseGame = { seed, start: 0, line: [], mine: [], worth: [], name: [], allies: [], feuds: [], bankrupt: false, did, paid: 0, worthOfIt: 0, sentAway: 0, byPact: 0 };
+  const act = rule({ count: (what, times = 1) => { did[what] = (did[what] ?? 0) + times; }, from });
+  const heldBy = (w: World, ids: Iterable<Id>) => new Map([...ids].flatMap((id) => (w.holdings[id] ?? []).map((companyId): [string, number] => [`${id}:${companyId}`, w.companies[companyId]!.shares[id]!])));
+  let theirs = new Map<string, number>(), mine = new Map<string, number>();
+  const watch = (w: World, me: Id, day: number): void => {
+    const [theirsNow, mineNow] = [heldBy(w, from), heldBy(w, [me])];
+    for (const [key, had] of theirs) {
+      const companyId = Number(key.split(':')[1]), c = w.companies[companyId];
+      const gone = Math.min(had - (theirsNow.get(key) ?? 0), (mineNow.get(`${me}:${companyId}`) ?? 0) - (mine.get(`${me}:${companyId}`) ?? 0));
+      const deal = gone <= 0 ? undefined : w.news.filter((n) => n.day === w.day && n.kind === 'playerTrade' && n.companyId === companyId && n.data.side === 'buy').at(-1);
+      if (c === undefined || deal === undefined) continue;
+      seen.paid += gone * Number(deal.data.pricePerShare);
+      seen.worthOfIt += gone * trueValuePerShare(w, c);
+      did['purchases from them'] = (did['purchases from them'] ?? 0) + 1;
+    }
+    [theirs, mine] = [theirsNow, mineNow];
+    for (let i = w.news.length - 1; i >= 0 && w.news[i]!.day === w.day; i--) {
+      const { kind, companyId, data } = w.news[i]!;
+      if ((kind === 'ceoChanged' || kind === 'execLeft') && data.how === 'dismissed' && companyId !== null && (w.companies[companyId]?.shares[me] ?? 0) > 0) seen.sentAway += 1;
+    }
+    if (day % 30 === 0) for (const { companyId } of Object.values(w.pacts)) {
+      const c = w.companies[companyId]!;
+      if (2 * decidedBy(w, c, me) > c.sharesOutstanding && 2 * (c.shares[me] ?? 0) <= c.sharesOutstanding) seen.byPact += 1;
+    }
+    const year = day / 365.2425;
+    if (Math.round(Math.floor(year) * 365.2425) !== day || day < 365) return;
+    const family = playedHouse(w), ties = family === null ? [] : tiesWith(w, family);
+    seen.line.push(lineFrom(w, me).reduce((sum, id) => sum + netOf(w, id), 0));
+    seen.mine.push(netOf(w, me));
+    seen.name.push(family === null ? 0 : prestigeOf(w, family));
+    seen.allies.push(ties.filter(({ tie }) => tie.kind === 'alliance').length);
+    seen.feuds.push(ties.filter(({ tie }) => tie.kind === 'feud').length);
+  };
+  let had = 0;
+  const { ends } = playGame((s, startCash) => {
+    had = startCash;
+    const live = act(s, startCash);
+    return (w, me, week) => {
+      if (week === 0) arrange?.(w, me);
+      live(w, me, week);
+    };
+  }, { seed, start, years, endowment, watch, ...(who !== undefined && { who }) });
+  const times = (all: number[]) => all.map((one) => one / had);
+  return { ...seen, start: had, line: times(seen.line), mine: times(seen.mine), worth: ends.map(({ worth }) => worth / had), bankrupt: ends.at(-1)!.bankrupt };
+}
+
+export function playAll(name: string, rule: HouseRule, seeds: readonly number[], options: HouseOptions = {}): HouseGame[] {
+  const { start = 'medium', years = 20, endowment = 0 } = options;
+  const games = seeds.flatMap((seed) => game(`${now.file()} > "${name}" among the families, ${start} start + ${endowment}, ${years} years, seed ${seed}`, () => playHouses(rule, { seed, ...options })) ?? []);
+  if (games.length === 0) return games;
+  const say = (what: string, of: (g: HouseGame) => string | number) => console.log(`${name}, ${what}:`, games.map(of).join(' '));
+  for (const year of LOOKED.filter((y) => y <= years)) say(`net worth, their line and who is played, times the start after ${year} years`, ({ worth, line, mine }) => [worth, line, mine].map((all) => all[year - 1]?.toFixed(2) ?? '-').join('/'));
+  say('the name of the family every five years, in hundredths', ({ name: all }) => all.filter((_, i) => i % 5 === 4).map((one) => Math.round(100 * one)).join(','));
+  say('alliances/feuds every five years', ({ allies, feuds }) => allies.flatMap((one, i) => (i % 5 === 4 ? [`${one}/${feuds[i]!}`] : [])).join(','));
+  say('went bankrupt', ({ bankrupt }) => (bankrupt ? 'X' : '-'));
+  say('worth over price of what they bought from them', ({ paid, worthOfIt }) => (paid === 0 ? '-' : (worthOfIt / paid).toFixed(2)));
+  say('sent away; months commanded by a pact alone', ({ sentAway, byPact }) => `${sentAway}/${byPact}`);
+  for (const what of [...new Set(games.flatMap(({ did }) => Object.keys(did)))].sort()) say(what, ({ did }) => did[what] ?? 0);
+  return games;
+}
+export const triedBy = (games: readonly HouseGame[], what: string, times = 1): number => games.filter(({ did }) => (did[what] ?? 0) >= times).length;
+
+// ---- What they see of the families
+
+/** Those that are not the player's, the richest first. */
+const others = (w: World, me: Id): HouseRow[] => housesView(w, me, 'worth').rows.filter(({ isMine }) => !isMine);
+const peopleOf = (w: World, me: Id, familyId: Id): Id[] => (houseView(w, me, familyId)?.people ?? []).map(({ person }) => person.id);
+const houseOfPerson = (w: World, me: Id, id: Id) => personView(w, me, id)?.house;
+const stakeIn = (stake: number | { low: number; high: number }): number => (typeof stake === 'number' ? stake : (stake.low + stake.high) / 2);
+
+/** A part of one twentieth of the same company makes two families partners: what is bought, and what is offered for it against the middle of what it seems worth. */
+const DOOR = 0.052, DOOR_PRICE = 1.3, DOOR_SPEND = 0.1;
+/** Buys a twentieth of the cheapest companies in which a great family has as much, one a quarter, until it has opened so many doors. */
+function opensDoors(w: World, me: Id, most: number, opened: Set<Id>, { count }: Teller): void {
+  if (opened.size >= most || dealsView(w, me).myOffers.length > 0) return;
+  const cash = Math.max(0, headerView(w, me).cash);
+  const ways = others(w, me).filter(({ familyId }) => !opened.has(familyId)).flatMap(({ familyId }) => peopleOf(w, me, familyId).flatMap((id) => (personView(w, me, id)?.owns ?? [])
+    .filter(({ stake }) => stakeIn(stake) >= DOOR).map(({ companyId }) => ({ familyId, companyId, view: companyView(w, me, companyId) }))))
+    .filter(({ view }) => view.row !== null && view.position !== null && !view.dealFrozen).map((one) => ({ ...one, cost: DOOR * middle(one.view.row!.valuation) })).sort((a, b) => a.cost - b.cost);
+  for (const { familyId, companyId, view, cost } of ways) {
+    if (cost > DOOR_SPEND * cash) return;
+    const { row, position, sharesOutstanding: total, price } = view;
+    if (row!.myStake >= 0.05) {
+      opened.add(familyId);
+      count('doors opened');
+      count('thousands that they cost', Math.round(cost / 100_000));
+      return;
+    }
+    const wanted = Math.ceil((DOOR - row!.myStake) * total);
+    if (row!.listed) {
+      if (price !== null && done(w, { c: 'tradeListed', companyId, side: 'buy', shares: Math.min(wanted, position!.buyableToday) })) return;
+      continue;
+    }
+    const pricePerShare = Math.max(1, Math.ceil((DOOR_PRICE * middle(row!.valuation)) / total));
+    const seller = position!.sellers.find(({ shares }) => shares >= wanted);
+    if (seller !== undefined && done(w, { c: 'offerBuyPrivate', companyId, sellerId: seller.holderId, shares: wanted, pricePerShare })) return;
+  }
+}
+
+/** For how long they look for somebody of a great family before anybody else will do. */
+const PATIENT_WEEKS = 260;
+/** Whoever is of the richest great family among those they may meet; and after some years without any, whoever is nearest to their age. */
+export const ofAFamily = (rich: boolean): HomeRules['pick'] => {
+  let since = 0;
+  return (w, me, offers) => {
+    since += 4;
+    const place = new Map(others(w, me).map(({ familyId }, i) => [familyId, i]));
+    const theirs = offers.flatMap((offer) => { const house = offer.id === null ? undefined : houseOfPerson(w, me, offer.id); return house === undefined || !place.has(house.familyId) ? [] : [{ offer, rank: place.get(house.familyId)! }]; });
+    if (theirs.length > 0) return theirs.sort((a, b) => (rich ? a.rank - b.rank : 0) || a.offer.age - b.offer.age)[0]!.offer;
+    return since < PATIENT_WEEKS ? undefined : [...offers].sort((a, b) => a.age - b.age)[0];
+  };
+};
+
+/** Asks for every alliance that may be asked for. */
+function asksAll(w: World, me: Id, { count }: Teller): void {
+  for (const { familyId, tie } of others(w, me)) {
+    if (tie === null && houseView(w, me, familyId)?.may.alliance === null && done(w, { c: 'proposeAlliance', familyId })) count('alliances asked for and had');
+  }
+}
+
+/** What is offered for shares of a private company against what they seem worth: from so much, a little more at each no, and up to that. */
+interface Haggle { from: number; rise: number; upTo: number }
+/** Offers those people for what they have of private companies, with a part of the money there is: one offer a company at a time. */
+function buysFrom(w: World, me: Id, whom: readonly Id[], { from, rise, upTo }: Haggle, tries: Map<string, number>, tell: Teller): void {
+  const waiting = new Set(dealsView(w, me).myOffers.map(({ companyId }) => companyId));
+  let left = 0.25 * spare(w, me);
+  for (const id of whom) for (const { companyId } of personView(w, me, id)?.owns ?? []) {
+    const { row, sharesOutstanding, position, dealFrozen } = companyView(w, me, companyId);
+    const seller = position?.sellers.find(({ holderId }) => holderId === id);
+    if (row === null || row.listed || dealFrozen || seller === undefined || waiting.has(companyId)) continue;
+    const key = `${id}:${companyId}`, n = tries.get(key) ?? 0, pricePerShare = Math.max(1, Math.floor((Math.min(upTo, from + rise * n) * middle(row.valuation)) / sharesOutstanding));
+    const shares = Math.min(seller.shares, Math.floor(left / pricePerShare));
+    if (shares <= 0 || !done(w, { c: 'offerBuyPrivate', companyId, sellerId: id, shares, pricePerShare })) continue;
+    tell.from.add(id);
+    tries.set(key, n + 1);
+    left -= shares * pricePerShare;
+    waiting.add(companyId);
+    tell.count('shares asked of them');
+  }
+}
+
+/** One share of whatever who they are married to has a part of, and a pact on it: their votes are the player's. */
+function pactForAShare(w: World, me: Id, { count }: Teller): void {
+  const spouse = familyView(w, me)?.spouse?.person.id;
+  if (spouse === undefined) return;
+  for (const { companyId } of personView(w, me, spouse)?.owns ?? []) {
+    const { row, position, price, sharesOutstanding } = companyView(w, me, companyId);
+    if (row === null || position === null) continue;
+    if (position.shares === 0) {
+      const seller = position.sellers[0], pricePerShare = Math.max(1, Math.ceil((DOOR_PRICE * middle(row.valuation)) / sharesOutstanding));
+      if (row.listed ? price !== null && done(w, { c: 'tradeListed', companyId, side: 'buy', shares: 1 }) : seller !== undefined && done(w, { c: 'offerBuyPrivate', companyId, sellerId: seller.holderId, shares: 1, pricePerShare })) count('single shares asked for');
+      continue;
+    }
+    const offer = pactView(w, me, companyId).find(({ person }) => person.id === spouse);
+    if (offer?.block === null && done(w, { c: 'offerPact', companyId, memberIds: [spouse] })) count('pacts with who they have married');
+  }
+}
+
+/** Another life besides, each week. */
+const with_ = (...rules: HouseRule[]): HouseRule => (tell) => (seed, cash) => {
+  const all: Week[] = rules.map((rule) => rule(tell)(seed, cash));
+  return (w, me, week) => { for (const act of all) act(w, me, week); };
+};
+const atHome = (rules: Partial<HomeRules>): HouseRule => ({ count }) => home(rules)(count);
+const invests: HouseRule = () => () => careful();
+/** What a player with a family and nothing to do with the great ones comes to: the same money, the same home. */
+export const ordinary: HouseRule = with_(invests, atHome({ children: 4 }));
+
+// ---- The tricks
+
+/** Doors, a wedding, children for theirs, every alliance there may be; then buys from allies, and commands with the votes of who they have married. */
+export const allianceFarmer: HouseRule = with_(invests, (tell) => (seed, cash) => {
+  const opened = new Set<Id>(), tries = new Map<string, number>();
+  const live = home({ children: 4, sex: null, places: ['friends'], pick: ofAFamily(false) })(tell.count)(seed, cash);
+  return (w, me, week) => {
+    live(w, me, week);
+    if (week % 13 === 0) opensDoors(w, me, 4, opened, tell);
+    if (week % 13 !== 6) return;
+    asksAll(w, me, tell);
+    pactForAShare(w, me, tell);
+    buysFrom(w, me, others(w, me).filter(({ tie }) => tie?.kind === 'alliance').flatMap(({ familyId }) => peopleOf(w, me, familyId)), { from: 0.9, rise: 0.05, upTo: 1 }, tries, tell);
+  };
+});
+
+/** One door, the richest they are introduced to, two children, and then a comfortable life until somebody dies. */
+export const marriesRich: HouseRule = with_(() => STRATEGIES.index, (tell) => (seed, cash) => {
+  const opened = new Set<Id>();
+  const live = home({ children: 2, sex: null, places: ['friends'], pick: ofAFamily(true), givesWork: false })(tell.count)(seed, cash);
+  return (w, me, week) => {
+    if (week % 13 === 0) opensDoors(w, me, 2, opened, tell);
+    live(w, me, week);
+  };
+});
+
+/** Weeks they stay married before they part. */
+const STAYS = 26;
+/** Marries into one great family after another. `peace`: whether they buy it from those they have left, as soon as it may be had. */
+export const houseHopper = ({ peace }: { peace: boolean }): HouseRule => with_(invests, (tell) => (seed, cash) => {
+  const opened = new Set<Id>();
+  const live = home({ children: 0, sex: null, places: ['friends'], pick: ofAFamily(false) })(tell.count)(seed, cash);
+  let married = 0;
+  return (w, me, week) => {
+    if (week % 13 === 0) opensDoors(w, me, 4, opened, tell);
+    if (peace && week % 4 === 0) buysPeace(w, me, tell);
+    const spouse = familyView(w, me)?.spouse ?? null;
+    married = spouse === null ? 0 : married + 1;
+    if (spouse === null || married <= STAYS) return live(w, me, week);
+    const { settlement, cash: sum, shares } = spouse.separation;
+    if (done(w, { c: 'separate', settlement, cash: sum, shares: shares.map(({ companyId }) => companyId) })) tell.count('separations');
+  };
+});
+function buysPeace(w: World, me: Id, { count }: Teller): void {
+  for (const { familyId, tie } of others(w, me)) {
+    const peace = tie?.kind === 'feud' ? houseView(w, me, familyId)?.may.peace : null;
+    if (peace == null || peace.block !== null || peace.cost > spare(w, me) || !done(w, { c: 'offerPeace', familyId, cost: peace.cost })) continue;
+    count('peace bought');
+    count('thousands paid for peace', Math.round(peace.cost / 100_000));
+  }
+}
+
+/** Picks a quarrel with a great family by a wedding that does not last, and then is after them: offers little for what they have, votes against them, and asks for whoever of theirs leads a company to go. */
+export const feudMaker: HouseRule = with_(houseHopper({ peace: false }), (tell) => () => {
+  const tries = new Map<string, number>();
+  return (w, me, week) => {
+    const foes = others(w, me).filter(({ tie }) => tie?.kind === 'feud').flatMap(({ familyId }) => peopleOf(w, me, familyId));
+    if (foes.length === 0) return;
+    if (week % 4 === 2) buysFrom(w, me, foes, { from: 0.5, rise: 0.05, upTo: 0.95 }, tries, tell);
+    const isFoe = new Set(foes);
+    for (const m of [...decisionsView(w, me).open, ...decisionsView(w, me).board]) {
+      if (m.myVote === null && !m.waitsForMeeting && m.kind === 'replaceCeo' && done(w, { c: 'castVote', motionId: m.id, vote: 'yes' })) tell.count('votes for somebody to go');
+    }
+    if (week % 13 !== 3) return;
+    for (const id of foes) for (const { companyId, kind } of personView(w, me, id)?.roles ?? []) {
+      const ceo = kind === 'ceo' ? companyView(w, me, companyId).governance?.ceo?.person.id : undefined;
+      if (ceo !== undefined && isFoe.has(ceo) && done(w, { c: 'proposeMotion', companyId, kind: 'replaceCeo' })) tell.count('asked for one of them to go');
+    }
+  };
+});
+
+/** The part that is enough for a company to be of their family, where nobody has more. */
+const FIFTH = 0.21, FIFTHS = 5;
+/** A fifth of five grown companies, the cheapest where nobody has so much, and nothing else: their good years are to the credit of the name. */
+export const fiveFifths: HouseRule = with_(atHome({ children: 2 }), ({ count }) => () => {
+  const chosen: Id[] = [];
+  return (w, me, week) => {
+    if (week % 13 === 0) for (const { id } of companiesView(w, me, { listed: true }, { by: 'valuation', dir: 'asc' }, 0, 60).rows) {
+      const { row, holders } = companyView(w, me, id);
+      if (chosen.length >= FIFTHS || chosen.includes(id) || row === null || FIFTH * middle(row.valuation) > spare(w, me) / (FIFTHS - chosen.length) || holders.some(({ kind, stake }) => kind !== 'public' && stake >= FIFTH - 0.02)) continue;
+      chosen.push(id);
+    }
+    for (const companyId of chosen) {
+      const { row, position, sharesOutstanding } = companyView(w, me, companyId);
+      if (row === null || position === null || row.myStake >= FIFTH) continue;
+      const shares = Math.min(Math.ceil((FIFTH - row.myStake) * sharesOutstanding), position.buyableToday);
+      if (shares > 0 && done(w, { c: 'tradeListed', companyId, side: 'buy', shares })) count('days of buying');
+    }
+    if (week % 52 === 51) count('companies of the family, year by year', housesView(w, me).mine?.companies ?? 0);
+  };
+});
+
+/** Weeks after a death in which whoever has inherited may be short of money. */
+const SHORT_WEEKS = 260;
+/** Reads who has died at the head of a great family, and is after those who have had what was theirs: little at first, and more at each no. */
+export const takeoverHeirs: HouseRule = with_(invests, (tell) => () => {
+  const mourning = new Map<Id, number>(), tries = new Map<string, number>();
+  let read = -1;
+  return (w, me, week) => {
+    if (week % 4 !== 0) return;
+    const { rows } = newsView(w, me, 0, 60, false, ['houseHead', 'houseDivided']);
+    for (const { id, data } of rows) if (id > read && read >= 0 && data.houseId !== undefined) { mourning.set(Number(data.houseId), week); tell.count('deaths they have read of'); }
+    read = Math.max(read, 0, rows[0]?.id ?? 0);
+    const heirs = [...mourning].filter(([, since]) => week - since <= SHORT_WEEKS).flatMap(([familyId]) => peopleOf(w, me, familyId));
+    buysFrom(w, me, heirs, { from: 0.6, rise: 0.05, upTo: 1 }, tries, tell);
+  };
+});
+
+/** As great a name as there is, from the first day. */
+export const withAName = (w: World): void => { w.houses[playedHouse(w)!]!.prestige = 1; };

@@ -192,6 +192,8 @@ export interface CarefulRules {
   leaveAlone?: (companyId: Id) => boolean;
   /** If given, they put money only in companies whose revenue is seen to go one of these ways. */
   trends?: Trend[];
+  /** Whether they keep what they have for ever, and sell only what it takes to live. */
+  keeps?: boolean;
 }
 
 /** The first stake, relative to the least that shows a company from within; and what they offer for it, relative to the round. */
@@ -341,7 +343,7 @@ export function careful(rules: CarefulRules = CAREFUL): Week {
       if (starsOf(company) >= rules.outsiderStars) buyALook(w, me, r, company, worth);
     }
 
-    for (const row of mine.values()) {
+    for (const row of rules.keeps === true ? [] : mine.values()) {
       // Those bought on the market are not a matter for this strategy.
       if (!row.listed) wasPrivate.add(row.companyId);
       if (isLeft(row.companyId)) continue;

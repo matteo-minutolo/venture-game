@@ -7,6 +7,7 @@ import { setExtra } from '../../src/engine/columns';
 import { divide, whoHasTheRest } from '../../src/engine/estate';
 import { estateRules, stepTaxDueMonth, taxOnEstate, taxParts, worthForTax } from '../../src/engine/estateTax';
 import { publicWorth } from '../../src/engine/fairPrice';
+import { giftTerms } from '../../src/engine/gifts';
 import { beginWedding, livingCostM } from '../../src/engine/household';
 import { checkInvariants } from '../../src/engine/invariants';
 import { kinOf, relationOf } from '../../src/engine/kin';
@@ -620,6 +621,33 @@ describe('by whose death it is', () => {
     expect(cost(one, c.id)).toBe(Math.ceil((10_000_01 * 501) / 1_001));
     // What had cost nothing goes on having cost nothing.
     expect([cost(one, d.id), cost(other, d.id)]).toEqual([0, 0]);
+  });
+
+  it('what was given away in the last years answers for what the dead owed beyond what they left: a debt does not die with who gives all away first', () => {
+    const owing = (yearsBefore: number, gives: boolean) => {
+      const { w, me } = alone();
+      const [one, other] = [born(w, 30, [me]), born(w, 28, [me])];
+      const c = firm(w, [[me, 900], [mkPerson(w).id, 100]], 10 * M);
+      give(w, me, 200 * M);
+      w.taxDue = [{ personId: me, fromId: 1, left: 30 * M, parts: 5, nextDay: w.day + 100 }];
+      if (gives) for (const [to, amount] of [[other, 100], [one, 800]] as const) expect(applyCommand(w, { c: 'give', to, companyId: c.id, amount, tax: giftTerms(w, me, to, c.id, amount).tax })).toEqual({ ok: true });
+      const values = w.gifts.map(({ value }) => value);
+      for (const gift of w.gifts) gift.day -= yearsBefore * 366;
+      transfer(w, me, WORLD, balance(w, me), 'living');
+      const money = totalCash(w);
+      expect(playerDies(w).length).toBe(gives ? 0 : 2);
+      expect([balance(w, me), totalCash(w)]).toEqual([0, money]);
+      expect(problems(w)).toEqual([]);
+      return { w, one, other, values, owes: (id: Id) => sum(w.taxDue.filter(({ personId }) => personId === id).map(({ left }) => left)) };
+    };
+    const lately = owing(1, true);
+    // The last gift first, up to what it was worth, and then the one before.
+    expect(lately.values[1]).toBeGreaterThan(30 * M);
+    expect([lately.owes(lately.one), lately.owes(lately.other)]).toEqual([30 * M, 0]);
+    const long = owing(6, true);
+    expect(long.w.taxDue).toEqual([]);
+    const kept = owing(1, false);
+    expect(kept.owes(kept.one) + kept.owes(kept.other)).toBeGreaterThanOrEqual(30 * M);
   });
 
   it('a tax still due that comes to more than the shares are worth now passes as far as they go, and what is worth nothing is left as well; who leaves debts alone leaves nothing', () => {

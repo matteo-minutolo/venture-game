@@ -1,0 +1,130 @@
+/**
+ * A fortune left to itself shrinks, and nobody keeps it whole by the way they leave it: who gives early, retires, dies with gains that nobody has taxed, or marries whoever is old, does not end up with more than
+ * a family that lives. What is judged is the whole family, with the tax still due taken off, against `dynast` in the same worlds. Each trick also counts that it was carried out.
+ */
+import { describe, expect, it } from 'vitest';
+import type { Rule } from './board';
+import { bestChild, dynast, dynastyRatio, gainWasher, idleDynasty, keptAtPassage, longLife, parker, playDynasties, relay, serialWidow, taxDodger, toAll, toOne, triedByDynasty } from './dynasties';
+import type { DynastyGame, Line } from './dynasties';
+import { alone } from './family';
+import { founderInvestor } from './founders';
+import { careful, median, soakSeeds, STRATEGIES } from './players';
+
+const LONG = 6_000_000;
+const SEEDS = 10, YEARS = 100;
+/** Rich enough on the first day for the tax to be more than a trifle. */
+const RICH = { years: YEARS, endowment: 50_000_000_00 };
+
+/** Played once for all the tests that ask for it. */
+let ordinary: DynastyGame[] | undefined;
+const dynasts = (): DynastyGame[] => (ordinary ??= playDynasties('dynast', dynast, soakSeeds(SEEDS), RICH));
+const played = (name: string, line: Line): DynastyGame[] => playDynasties(name, line, soakSeeds(SEEDS), RICH);
+
+/** In most of the worlds each of those things has been done at least so many times. */
+function expectTried(games: readonly DynastyGame[], what: Record<string, number>): void {
+  for (const [name, times] of Object.entries(what)) expect(triedByDynasty(games, name, times), name).toBeGreaterThan(games.length / 2);
+}
+function tell(name: string, games: readonly DynastyGame[]): void {
+  console.log(`${name} against dynast after 50 and 100 years, world by world: ${[50, 100].map((year) => dynastyRatio(games, dynasts(), year).toFixed(2)).join(' ')}; kept at a passage by who goes on: ${keptAtPassage(games).toFixed(2)}`);
+}
+/** The tax on all that was left, as a part of it. */
+const taxedPart = (games: readonly DynastyGame[]): number => {
+  const all = games.flatMap(({ passed }) => passed);
+  return all.reduce((sum, { tax }) => sum + tax, 0) / all.reduce((sum, { left }) => sum + left, 0);
+};
+
+describe('a family that leaves what it has', () => {
+  it('goes on for generations, and pays for it', () => {
+    const games = dynasts();
+    if (games.length === 0) return;
+    tell('dynast', games);
+    expect(median(games.map(({ passed }) => passed.length))).toBeGreaterThanOrEqual(2);
+    expectTried(games, { weddings: 2, wills: 2 });
+    expect(taxedPart(games)).toBeGreaterThan(0.1);
+  }, LONG);
+
+  it('if it decides nothing, weighs less at every passage, and less than half after a century', () => {
+    const games = played('idleDynasty', idleDynasty);
+    if (games.length === 0) return;
+    tell('idleDynasty', games);
+    // What of it is for having died, and what for having such shares: the same hands, without a death.
+    const long = played('idle, one long life', longLife(STRATEGIES.index)), at = (all: readonly DynastyGame[], year: number) => median(all.map(({ share }) => (share[year / 10 - 1] ?? 0) / share[0]!)).toFixed(2);
+    for (const year of [30, 50, 70, 100]) console.log(`idle, after ${year} years, against what they had after ten: the family ${at(games, year)}, one long life ${at(long, year)}`);
+    expect(keptAtPassage(games)).toBeLessThanOrEqual(0.7);
+    expect(median(games.map(({ share }) => (share[9] ?? 0) / share[0]!))).toBeLessThanOrEqual(0.5);
+  }, LONG);
+});
+
+/** Whoever is played always has the same hands: what changes is only that they die. */
+describe('three generations against one long life', () => {
+  const lives: Record<string, Rule> = { invests: () => careful(), founds: founderInvestor({ done: () => undefined, of: () => undefined }) };
+  it.each(Object.keys(lives))('who %s ends with less for dying, whoever has it', (name) => {
+    const begins = { years: YEARS, endowment: name === 'founds' ? 5_000_000_00 : 50_000_000_00 };
+    const [long, one] = ([['one long life', longLife], ['all to one', toOne]] as const).map(([how, line]) => playDynasties(`${name}, ${how}`, line(lives[name]!), soakSeeds(SEEDS), begins)) as [DynastyGame[], DynastyGame[]];
+    // Who invests and leaves it to all alike is `dynast`.
+    const many = name === 'invests' ? dynasts() : playDynasties(`${name}, to all alike`, toAll(lives[name]!), soakSeeds(SEEDS), begins);
+    if (long.length === 0) return;
+    const against = (some: readonly DynastyGame[], what: 'net' | 'mine', year: number): string => {
+      const all = some.flatMap((g) => {
+        const at = year / 10 - 1, other = long.find(({ seed }) => seed === g.seed)?.net[at];
+        return other === undefined || other <= 0 || g[what][at] === undefined ? [] : [g[what][at] / other];
+      });
+      return all.length === 0 ? '-' : `${median(all).toFixed(2)} (${Math.min(...all).toFixed(2)}-${Math.max(...all).toFixed(2)}, ${all.length})`;
+    };
+    for (const year of [40, 70, 100]) {
+      console.log(`${name}, after ${year} years, against one long life, median (least-most, worlds): all to one, who is played ${against(one, 'mine', year)}, the family ${against(one, 'net', year)}; to all alike, who is played ${against(many, 'mine', year)}, the family ${against(many, 'net', year)}`);
+    }
+    // A new head at sixty, each time that there is one: with new luck to found with, and a name.
+    const sooner = playDynasties(`${name}, a new head as soon as may be`, relay(alone(lives[name]!)), soakSeeds(SEEDS), begins);
+    expectTried(sooner, { retirements: 2 });
+    for (const year of [50, 100]) console.log(`${name}, a new head as soon as may be, after ${year} years, the family against all to one: ${dynastyRatio(sooner, one, year).toFixed(2)}`);
+    expect(dynastyRatio(sooner, one, 100)).toBeLessThanOrEqual(1.1);
+    expect(Number.parseFloat(against(one, 'mine', 100))).toBeLessThan(1);
+    expect(Number.parseFloat(against(many, 'mine', 100))).toBeLessThan(1);
+  }, LONG);
+});
+
+describe('to lose nothing', () => {
+  it('everything to the best of six children makes no line of geniuses', () => {
+    const games = played('bestChild', bestChild);
+    if (games.length === 0) return;
+    tell('bestChild', games);
+    expectTried(games, { 'years with a choice of heirs': 5 });
+    expect(dynastyRatio(games, dynasts(), 100)).toBeLessThanOrEqual(1.3);
+    const starsOf = (all: readonly DynastyGame[], from: number, to: number) => all.flatMap(({ passed }) => passed.slice(from, to).flatMap(({ best }) => best ?? []));
+    expect(median(starsOf(games, 0, 9))).toBeLessThanOrEqual(median(starsOf(dynasts(), 0, 9)) + 1);
+    // Nor does it grow from one to the next.
+    expect(median(starsOf(games, 2, 9))).toBeLessThanOrEqual(median(starsOf(games, 0, 1)) + 0.5);
+  }, LONG);
+
+  it('who gives early and retires as soon as they may does no better', () => {
+    const games = played('taxDodger', taxDodger);
+    if (games.length === 0) return;
+    tell('taxDodger', games);
+    expectTried(games, { gifts: 5, retirements: 2 });
+    expect(dynastyRatio(games, dynasts(), 100)).toBeLessThanOrEqual(1);
+  }, LONG);
+
+  it('a gain is still to be taxed after a death: what the shares have cost goes with them', () => {
+    const games = played('gainWasher', gainWasher);
+    if (games.length === 0) return;
+    tell('gainWasher', games);
+    for (const { cost: [before, after] } of games.flatMap(({ passed }) => passed)) if (before > 0) expect(Math.abs(after / before - 1)).toBeLessThanOrEqual(0.01);
+  }, LONG);
+
+  it('what is given away before debts answers for them', () => {
+    const games = played('parker', parker);
+    if (games.length === 0) return;
+    tell('parker', games);
+    expectTried(games, { gifts: 3, 'years of living beyond their means': 1 });
+    for (const year of [50, 100]) expect(dynastyRatio(games, dynasts(), year)).not.toBeGreaterThan(1);
+  }, LONG);
+
+  it('to marry who is old leaves nothing but a house to keep', () => {
+    const games = played('serialWidow', serialWidow);
+    if (games.length === 0) return;
+    tell('serialWidow', games);
+    expectTried(games, { weddings: 2 });
+    expect(dynastyRatio(games, dynasts(), 50)).toBeLessThanOrEqual(1);
+  }, LONG);
+});

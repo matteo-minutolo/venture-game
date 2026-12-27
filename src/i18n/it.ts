@@ -1926,12 +1926,14 @@ export const it = {
         outOfCash: 'Eri in rosso: la tua offerta per {company} è ritirata e ti tornano {amount}.',
         separation: 'Con la separazione i soldi in mano non bastavano: la tua offerta per {company} è ritirata e ti tornano {amount}.',
         tax: 'Per la tassa di successione i soldi in mano non bastavano: la tua offerta per {company} è ritirata e ti tornano {amount}.',
+        living: 'Per le spese del mese i soldi in mano non bastavano: la tua offerta per {company} è ritirata e ti tornano {amount}.',
       },
       subscription: {
         company: 'La tua sottoscrizione all’aumento di capitale di {company} è annullata: ti tornano {amount}.',
         outOfCash: 'Eri in rosso: la tua sottoscrizione in {company} è ritirata e ti tornano {amount}.',
         separation: 'Con la separazione i soldi in mano non bastavano: la tua sottoscrizione in {company} è ritirata e ti tornano {amount}.',
         tax: 'Per la tassa di successione i soldi in mano non bastavano: la tua sottoscrizione in {company} è ritirata e ti tornano {amount}.',
+        living: 'Per le spese del mese i soldi in mano non bastavano: la tua sottoscrizione in {company} è ritirata e ti tornano {amount}.',
       },
       listing: {
         company: 'La messa in vendita di {shares} di {company} non è più possibile ed è annullata.',

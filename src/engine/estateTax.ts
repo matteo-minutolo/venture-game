@@ -1,9 +1,12 @@
 /** The tax on what somebody leaves or gives: what it is worth for it, how much it is, and how it is paid. Everything of it is read through `estateRules`, which one day will ask in which country they lived. */
+import { basisOf, setBasis } from './basis';
+import { heldBy } from './blocs';
 import { addMonths, isoFromDay } from './calendar';
 import { companiesOf } from './captable';
 import type { EstateParams } from './estatePack';
 import { publicWorth } from './fairPrice';
 import { sellForCash } from './holdingMoney';
+import { isHolding } from './holdings';
 import { familyGoesOn, livingCostM } from './household';
 import { isMinor, isTold } from './kin';
 import { isKinId } from './kinIds';
@@ -12,7 +15,7 @@ import { tellEstate } from './legacy';
 import { promisedBy, toTakeBack } from './pending';
 import { ADULT_AGE } from './people';
 import { WORLD } from './types';
-import type { Cents, CommandResult, Day, EstatePart, Gift, Id, Person, TaxCommand, TaxDue, World } from './types';
+import type { Cents, CommandResult, Company, Day, EstatePart, Gift, Id, Person, TaxCommand, TaxDue, World } from './types';
 import { companyOf, mulDiv } from './util';
 
 export type EstateRules = Pick<EstateParams, 'tax' | 'split' | 'gifts' | 'slighted'>;
@@ -102,7 +105,87 @@ export function taxParts(w: World, deadId: Id, parts: EstatePart[]): void {
 // ---- How it is paid
 
 /** What they still owe of other taxes. */
-export const duesOf = (w: World, personId: Id): Cents => w.taxDue.reduce((sum, due) => (due.personId === personId ? sum + due.left : sum), 0);
+export const duesOf = (w: World, personId: Id): Cents => w.taxDue.reduce((sum, due) => (due.personId === personId && due.held === undefined ? sum + due.left : sum), 0);
+
+/** In how many yearly parts so much is paid by who has had so much. */
+const partsFor = ({ years, long }: EstateParams['tax'], owed: Cents, had: Cents): number => (long !== undefined && owed > long.over * had ? long.years : years);
+/** The most there may be. */
+export const mostParts = (w: World): number => Math.max(w.pack.params.estate.tax.years, w.pack.params.estate.tax.long?.years ?? 0);
+/** In how many what they owe on what that person left is still to be paid. */
+export const partsNow = (w: World, personId: Id, fromId: Id): number => Math.max(1, ...w.taxDue.filter((due) => due.personId === personId && due.fromId === fromId && due.held === undefined).map(({ parts }) => parts));
+
+// ---- What waits for who commands (`TaxVariants.relief`)
+
+/** Whether they command the company by themself, with shares of their own and of their holdings: a pact is a word given, and does not count. */
+const commandsAlone = (w: World, c: Company, personId: Id): boolean => 2 * heldBy(w, c, personId) > c.sharesOutstanding;
+/** Money that a company has beyond a year of what it costs is not what it works with: or a fortune put in it before a death would be taxed as a company. */
+const atWork = (w: World, c: Company): Cents => Math.max(0, publicWorth(w, c) - Math.max(0, balance(w, c.id) - 12 * c.costsM));
+
+/** Since when somebody, or a holding, has the shares of the company: the middle day of what they paid, where it is written; or one share of long ago would be enough. */
+function sinceWhen(w: World, holderId: Id, companyId: Id): Day {
+  const books = holderId === w.playerId ? w.player!.costDay : w.companies[holderId]?.holding?.books.costDay;
+  return books?.[companyId] ?? w.heldSince[`${holderId}:${companyId}`] ?? w.day;
+}
+/** The companies that the dead had, by themself or under a holding, for as long as an heir must keep them: what is bought on the eve of a death is taxed as the money it was. To be asked before anything is moved. */
+export function longHeld(w: World, holderId: Id, into = new Set<Id>()): Set<Id> {
+  const { relief } = w.pack.params.estate.tax;
+  if (relief === undefined) return into;
+  for (const id of companiesOf(w, holderId)) {
+    if (isHolding(companyOf(w, id))) longHeld(w, id, into);
+    else if (addMonths(sinceWhen(w, holderId, id), 12 * relief.years) <= w.day) into.add(id);
+  }
+  return into;
+}
+
+/** Of those shares of a company, or of a holding, what is in companies that the heir commands, by company; of a holding nothing else: neither its cash nor the little it has of others. */
+function commandedIn(w: World, heirId: Id, companyId: Id, part: number, old: ReadonlySet<Id>, into: Map<Id, number>): void {
+  const c = companyOf(w, companyId);
+  if (isHolding(c)) for (const id of companiesOf(w, companyId)) commandedIn(w, heirId, id, (part * companyOf(w, id).shares[companyId]!) / companyOf(w, id).sharesOutstanding, old, into);
+  else if (old.has(companyId) && commandsAlone(w, c, heirId)) into.set(companyId, (into.get(companyId) ?? 0) + part * atWork(w, c));
+}
+
+/** Once the shares have moved: puts off a part of the tax on what they command from now on, and takes it off `EstatePart.tax`. */
+export function putOffTax(w: World, part: EstatePart, fromId: Id, old: ReadonlySet<Id>): void {
+  const { relief, years } = w.pack.params.estate.tax, had = hadBy(w, part), commanded = new Map<Id, number>();
+  if (relief === undefined || part.tax === 0) return;
+  for (const [id, shares] of part.shares) commandedIn(w, part.personId, id, shares / companyOf(w, id).sharesOutstanding, old, commanded);
+  const { tax } = part;
+  for (const [companyId, worth] of commanded) {
+    const left = Math.min(part.tax, Math.floor(relief.part * tax * Math.min(1, worth / had)));
+    if (left <= 0) continue;
+    part.tax -= left;
+    w.taxDue.push({ personId: part.personId, fromId, left, parts: years, nextDay: addMonths(w.day, 12), held: { companyId, until: addMonths(w.day, 12 * relief.years) } });
+  }
+}
+
+/** Each month: what waited for who does not command any more, or has sold, is due from now on as any other; for who still does on the last day, and of a company that went bankrupt, it is owed no more. */
+export function stepReliefs(w: World): void {
+  for (const due of w.taxDue) {
+    if (due.held === undefined) continue;
+    const { companyId, until } = due.held, c = w.companies[companyId];
+    if (c !== undefined && commandsAlone(w, c, due.personId)) {
+      if (until <= w.day) due.left = 0;
+    } else if (c === undefined && w.tombstones[companyId]?.fate === 'bankrupt') due.left = 0;
+    else {
+      delete due.held;
+      due.nextDay = addMonths(w.day, 12);
+    }
+  }
+  if (w.taxDue.some(({ left }) => left === 0)) w.taxDue = w.taxDue.filter(({ left }) => left > 0);
+}
+
+/** What the shares they have just had count as having cost, with `TaxVariants.addsToCost`: never more than they are worth, or there would be a loss that nobody has made. */
+export function addTaxToCost(w: World, part: EstatePart): void {
+  const { addsToCost } = w.pack.params.estate.tax, had = hadBy(w, part);
+  if (addsToCost === undefined || had === 0) return;
+  for (const [companyId, shares] of part.shares) {
+    const before = basisOf(w, part.personId, companyId), worth = worthForTax(w, companyId, shares);
+    if (before === null) continue;
+    const cost = Math.max(before, Math.min(worthForTax(w, companyId, companyOf(w, companyId).shares[part.personId]!), addsToCost === 'worth' ? Infinity : before + Math.floor(part.tax * (worth / had))));
+    if (part.personId === w.playerId) w.player!.costBasis[companyId] = cost;
+    else setBasis(w, part.personId, companyId, cost);
+  }
+}
 
 /** What the dead still owed of a tax is owed by who has had something of theirs, in proportion, as it was to be paid, and no more than `most` in all; by nobody if there is nobody. Says how much each owes of it. */
 export function passDues(w: World, deadId: Id, parts: readonly Pick<EstatePart, 'personId' | 'value'>[], most = Infinity): Map<Id, Cents> {
@@ -111,6 +194,11 @@ export function passDues(w: World, deadId: Id, parts: readonly Pick<EstatePart, 
   let room = most;
   w.taxDue = w.taxDue.flatMap((due) => {
     if (due.personId !== deadId) return [due];
+    if (due.held !== undefined) {
+      // It waits for the same day: whether they command now, each month says.
+      const waits = shareOut(due.left, parts.map(({ value }) => BigInt(value)));
+      return parts.flatMap(({ personId }, i) => (waits[i]! > 0 ? [{ ...due, personId, left: waits[i]! }] : []));
+    }
     const left = Math.min(due.left, room), each = shareOut(left, parts.map(({ value }) => BigInt(value)));
     room -= left;
     return parts.flatMap(({ personId }, i): TaxDue[] => {
@@ -134,7 +222,7 @@ export interface TaxNeed {
 }
 /** Null for who owes nothing. It holds of who is played, of whom they could go on as while it is asked, and of the heirs of a will in the world as it would be (`willPreview`). */
 export function taxNeedOf(w: World, personId: Id): TaxNeed | null {
-  const theirs = w.taxDue.filter((due) => due.personId === personId);
+  const theirs = w.taxDue.filter((due) => due.personId === personId && due.held === undefined);
   if (theirs.length === 0) return null;
   const asked = theirs.flatMap(({ left, parts, nextDay }) => Array.from({ length: parts }, (_, i) => ({ day: addMonths(nextDay, 12 * i), sum: Math.min(Math.ceil(left / parts), Math.max(0, left - i * Math.ceil(left / parts))) })))
     .sort((a, b) => a.day - b.day);
@@ -165,8 +253,8 @@ const spareOf = (w: World, id: Id): Cents => Math.max(0, balance(w, id) - w.pack
  * anybody else what the cash they have is not enough for.
  */
 export function payAtOnce(w: World, part: EstatePart, fromId: Id, debt: Cents): void {
-  const { personId, cash, tax } = part, { keepMonths, sharesPart, years } = w.pack.params.estate.tax;
-  const owed = tax + debt, all = hadBy(w, part), spare = spareOf(w, personId), isChoice = personId === w.playerId || fromId === w.playerId;
+  const { personId, cash, tax } = part, { keepMonths, sharesPart } = w.pack.params.estate.tax;
+  const owed = tax + debt, all = hadBy(w, part), years = partsFor(w.pack.params.estate.tax, owed, all), spare = spareOf(w, personId), isChoice = personId === w.playerId || fromId === w.playerId;
   const waits = all - cash >= sharesPart * all && (spare < owed || (isChoice && owed > keepMonths * spentM(w, personId)));
   const now = !waits ? Math.min(owed, Math.max(0, balance(w, personId))) : isChoice ? 0 : Math.min(owed, spare), left = owed - now;
   payTaxOf(w, personId, now);
@@ -176,7 +264,7 @@ export function payAtOnce(w: World, part: EstatePart, fromId: Id, debt: Cents): 
 
 /** Who is played pays at once all they still owe on what that person left. */
 export function carryOutTax(w: World, playerId: Id, { fromId }: TaxCommand): CommandResult {
-  const theirs = w.taxDue.filter((due) => due.personId === playerId && due.fromId === fromId), left = theirs.reduce((sum, due) => sum + due.left, 0);
+  const theirs = w.taxDue.filter((due) => due.personId === playerId && due.fromId === fromId && due.held === undefined), left = theirs.reduce((sum, due) => sum + due.left, 0);
   if (left === 0) return { ok: false, error: 'notFound' };
   if (balance(w, playerId) < left) return { ok: false, error: 'insufficientCash' };
   payTaxOf(w, playerId, left);
@@ -189,7 +277,7 @@ export function carryOutTax(w: World, playerId: Id, { fromId }: TaxCommand): Com
 const WARNED_MONTHS = 3;
 /** Once for each part, when it is so many months away. Of a minor with nothing to sell it waits by itself: there is nothing for them to do. */
 function warnOfDue(w: World): void {
-  const isAhead = ({ personId, nextDay }: TaxDue) => personId === w.playerId && nextDay > addMonths(w.day, WARNED_MONTHS - 1) && nextDay <= addMonths(w.day, WARNED_MONTHS);
+  const isAhead = ({ personId, nextDay, held }: TaxDue) => personId === w.playerId && held === undefined && nextDay > addMonths(w.day, WARNED_MONTHS - 1) && nextDay <= addMonths(w.day, WARNED_MONTHS);
   const ahead = w.taxDue.filter(isAhead).sort((a, b) => a.nextDay - b.nextDay);
   if (ahead.length === 0) return;
   const part = ahead.reduce((sum, { left, parts }) => sum + Math.ceil(left / parts), 0), cash = Math.max(0, balance(w, w.playerId!)) + promisedBy(w, w.playerId!);
@@ -203,14 +291,15 @@ function warnOfDue(w: World): void {
  * rest is asked for again the month after. A relative who has nothing left is asked no more; who is played goes on owing it: under age they are only asked again a year later, or as soon as they are eighteen.
  */
 export function stepTaxDueMonth(w: World): void {
+  stepReliefs(w);
   warnOfDue(w);
   for (const due of w.taxDue) {
-    if (due.personId === w.playerId) continue;
+    if (due.personId === w.playerId || due.held !== undefined) continue;
     const ahead = Math.min(due.left, spareOf(w, due.personId));
     payTaxOf(w, due.personId, ahead);
     due.left -= ahead;
   }
-  for (const due of w.taxDue.filter(({ nextDay, left }) => nextDay <= w.day && left > 0)) {
+  for (const due of w.taxDue.filter(({ nextDay, left, held }) => nextDay <= w.day && left > 0 && held === undefined)) {
     const { personId } = due, isPlayer = personId === w.playerId, part = Math.ceil(due.left / due.parts);
     const mayOwe = isPlayer && !isMinor(w, personId);
     for (const { takeBack } of toTakeBack(w, personId, part - balance(w, personId), 'tax')) takeBack();

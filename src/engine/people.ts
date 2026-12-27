@@ -1,5 +1,6 @@
 /** People: generation, ageing, death and succession. */
 import { averageAbility } from './abilities';
+import { personCame } from './beside';
 import { addMonths, yearsBetween } from './calendar';
 import { companiesOf, transferShares } from './captable';
 import { setExtra } from './columns';
@@ -90,6 +91,7 @@ export function createPerson(
     ...(flat !== undefined && { flat }),
   };
   w.persons[person.id] = person;
+  personCame(w, person);
   w.families[person.familyId]!.memberIds.push(person.id);
   return person;
 }
@@ -120,6 +122,7 @@ export function bringKin(w: World, { familyId, firstName, lastName, sex, birthDa
   };
   for (const key of ['look', 'traits', 'kin', 'gifts'] as const) if (extras[key] !== undefined) setExtra(person, key, extras[key]);
   w.persons[id] = person;
+  personCame(w, person);
   family.memberIds.push(id);
   return person;
 }

@@ -279,9 +279,9 @@ describe('courting', () => {
 describe('a wedding', () => {
   it('moves no money and no share but for its cost; each keeps what they have, and nothing of theirs is the player\'s', () => {
     const { w, me } = playing();
-    // The richest there is.
+    // The richest there is who is free: the first of all may be of a great family, and married.
     const worth = (id: Id) => publicNetWorth(w, id, (companyId) => estimate(w, WORLD, w.companies[companyId]!, 'valuation')).rank;
-    const richest = Object.keys(w.persons).map(Number).filter((id) => id !== me && w.persons[id]!.deathDay === null).sort((a, b) => worth(b) - worth(a))[0]!;
+    const richest = Object.keys(w.persons).map(Number).filter((id) => id !== me && w.persons[id]!.deathDay === null && w.persons[id]!.wed === undefined).sort((a, b) => worth(b) - worth(a))[0]!;
     const cost = marriage.wedding[w.player!.lifestyle];
     transfer(w, WORLD, me, cost, 'seed');
     const [cash, others, mine] = [balance(w, me), othersHave(w), w.holdings[me]];

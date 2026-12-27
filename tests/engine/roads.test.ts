@@ -223,6 +223,20 @@ describe('with a long life behind them', () => {
     expect(retirementView(other, mine, named)!.day.isLeftOut).toBe(false);
   }, 120_000);
 
+  it('nobody is offered to retire to who is no relative, however long the chain of weddings between the two, and would be refused', () => {
+    const { w, me, inLaw } = amongInLaws();
+    aged(w, me, 70);
+    const bring = (firstName: string, sex: 'm' | 'f', parents: Id[]) => bringKin(w, { firstName, lastName: 'Riva', sex, birthDay: w.day - 16_000, familyId: null, kin: { parents, partners: [], children: [] } }).id;
+    const brother = bring('Ugo', 'm', [inLaw]), wife = bring('Eva', 'f', []);
+    setExtra(w.persons[inLaw]!, 'kin', { ...kinOf(w, inLaw), children: [...kinOf(w, inLaw).children, brother] });
+    beginWedding(w, brother, wife);
+    expect([relationOf(w, me, brother), relationOf(w, me, wife)]).toEqual(['siblingInLaw', null]);
+    const { heirs } = retirementView(w, me)!;
+    expect([heirs.includes(brother), heirs.includes(wife)]).toEqual([true, false]);
+    for (const heirId of heirs) expect(retirementView(w, me, heirId), String(heirId)).not.toBeNull();
+    expect(applyCommand(w, { c: 'retire', heirId: wife, tax: 0 })).toEqual({ ok: false, error: 'notAnHeir' });
+  }, 60_000);
+
   it('and if they die, on the day it is said that nothing of it comes to who goes on', () => {
     const { w: began, inLaw } = amongInLaws();
     manySeats(began, 5);

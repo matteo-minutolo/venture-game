@@ -5,12 +5,12 @@
  */
 import {
   addMonths, addPlayer, advanceDay, advanceDays, applyCommand, balance, beginWedding, bringKin, checkInvariants, companiesOf, createWorld, dealsView, decisionsView, deserialize, headerView,
-  holdersOf, loadDataPack, marketValue, serialize, transfer, transferShares, trueValuation, WORLD,
+  holdersOf, loadDataPack, marketValue, PUBLIC, serialize, transfer, transferShares, trueValuation, WORLD,
 } from '../../src/engine';
 import type { Bequest, Cents, Company, Id, MotionKind, World } from '../../src/engine';
 import { rawFittizioIt } from '../../src/datapacks/fittizio-it';
 import { syncBoard } from '../../src/engine/board';
-import { decidedBy } from '../../src/engine/blocs';
+import { blocOf, decidedBy } from '../../src/engine/blocs';
 import { basisOf } from '../../src/engine/basis';
 import { setExtra } from '../../src/engine/columns';
 import { bearChild } from '../../src/engine/children';
@@ -153,6 +153,9 @@ const ASK = { first: 1.05, monthly: 0.95, last: 0.75 };
 /** Whether they decide by themself. */
 export const commands = (w: World, companyId: Id, id: Id): boolean => w.companies[companyId] !== undefined && 2 * decidedBy(w, w.companies[companyId]!, id) > w.companies[companyId]!.sharesOutstanding;
 
+/** Who has the most votes, the public left out. */
+const mostVotes = (w: World, c: Company): Id | null => Object.entries(blocOf(w, c)).filter(([id]) => Number(id) !== PUBLIC).map(([id, n]) => ({ id: Number(id), n })).sort((a, b) => b.n - a.n)[0]?.id ?? null;
+
 /**
  * What the page of the passage advises to who has not the money for the tax, and nothing else: a dividend where one may be had, whatever the shares pay and cash do not cover sold calmly, a little under what it
  * is worth and never below a half of the company; and the years there are.
@@ -211,6 +214,10 @@ export interface AfterPassage {
   /** The year in which the company was sold whole, or ended; and the first in which it was there and they did not decide any more. */
   goneIn: number | null;
   lostIn: number | null;
+  /** At the end of the fifth year and of the tenth, if so many are lived: their part of it, whether they decide by themself, which takes more than half, and whether at least nobody has more votes than they do. */
+  at: Record<number, { stake: number; commands: boolean; first: boolean }>;
+  /** The tax on what they had that they have been asked for in all: what waited for who commands too, if it has fallen due. */
+  asked: Cents;
   /** Shares sold in a hurry, or for the tax, as a part of the company; sold by choice. */
   forced: number;
   sold: number;
@@ -234,10 +241,10 @@ export function setRules(w: World, { rates, parts, rules }: Pick<Passage, 'rates
  * That founder, and then two more heads of thirty years each, all to one child each time, against the same hands that never die: what the family has once all is sold and every tax paid, five years after the third
  * death, and whether the last of them still decides. Whoever is played does what the page advises.
  */
-export function liveGenerations({ rates, parts, rules, dies, ...setup }: Omit<Passage, 'will' | 'heir' | 'years'> & { dies: boolean }): { net: Cents; start: Cents; commands: boolean; there: boolean; taxPaid: Cents; bankrupt: boolean } {
+export function liveGenerations({ rates, parts, rules, dies, ...setup }: Omit<Passage, 'will' | 'heir' | 'years'> & { dies: boolean }): { net: Cents; start: Cents; commands: boolean; there: boolean; taxPaid: Cents; asked: number[]; bankrupt: boolean } {
   const { w, me, companyId, children } = founderOf(setup);
   setRules(w, { rates, parts, rules });
-  const start = netOfFamily(w), act = advised(companyId);
+  const start = netOfFamily(w), act = advised(companyId), asked: number[] = [];
   if (dies) writeWill(w, 'all', children);
   promiseYears(w);
   for (let year = 0; year < 66 && !w.player!.gameOver; year++) {
@@ -247,7 +254,8 @@ export function liveGenerations({ rates, parts, rules, dies, ...setup }: Omit<Pa
       passTo(w, own[0]);
       promiseYears(w);
       // Of an age to follow them in thirty years; and they are not old by then themself.
-      const next = w.playerId!;
+      const next = w.playerId!, owed = w.taxDue.filter(({ personId, fromId }) => personId === next && fromId === head);
+      asked.push(owed.reduce((sum, { left, held }) => (held === undefined ? sum + left : sum), 0) / Math.max(1, netOf(w, next) + duesOf(w, next)));
       w.persons[next]!.birthDay = w.day - Math.round(33 * DAYS_PER_YEAR);
       const child = bearChild(w, [next], w.day - Math.round(3 * DAYS_PER_YEAR));
       writeWill(w, 'all', [child]);
@@ -258,7 +266,7 @@ export function liveGenerations({ rates, parts, rules, dies, ...setup }: Omit<Pa
       if (w.day % 30 === 0) act(w);
     }
   }
-  return { net: netOfFamily(w), start, commands: commands(w, companyId, w.playerId!), there: w.companies[companyId] !== undefined, taxPaid: w.player!.taxPaidTotal, bankrupt: w.player!.gameOver };
+  return { net: netOfFamily(w), start, commands: commands(w, companyId, w.playerId!), there: w.companies[companyId] !== undefined, taxPaid: w.player!.taxPaidTotal, asked, bankrupt: w.player!.gameOver };
 }
 
 /** Lives through the death of that founder and the years after. */
@@ -272,14 +280,15 @@ export function livePassage({ will, heir, rates, parts, rules, years = 5, ...set
   const heirId = children[0] ?? w.passing?.playable[0], part = w.passing?.parts.find(({ personId }) => personId === heirId);
   const stakeOf = () => heirId === undefined ? 0 : (w.companies[companyId]?.shares[heirId] ?? 0) / (w.companies[companyId]?.sharesOutstanding ?? 1);
   const seen: AfterPassage = {
-    worth, part: part?.value ?? 0, tax: part?.tax ?? 0, stake: [stakeOf(), 0], commanded: heirId !== undefined && commands(w, companyId, heirId), commands: false, goneIn: null, lostIn: null, forced: 0, sold: 0, inRed: 0, bankrupt: false, ended: false, net: 0, due: 0,
+    worth, part: part?.value ?? 0, tax: part?.tax ?? 0, stake: [stakeOf(), 0], commanded: heirId !== undefined && commands(w, companyId, heirId), commands: false, goneIn: null, lostIn: null, at: {}, asked: part?.tax ?? 0, forced: 0, sold: 0, inRed: 0, bankrupt: false, ended: false, net: 0, due: 0,
   };
   if (heirId === undefined) return { ...seen, ended: true };
   if (!applyCommand(w, { c: 'chooseHeir', personId: heirId }).ok) throw new Error('the heir cannot be played');
   promiseYears(w);
   const act = heir === 'advised' ? advised(companyId) : () => undefined;
   const begun = w.day, yearOf = () => Math.ceil((w.day - begun) / DAYS_PER_YEAR), last = addMonths(w.day, 12 * years) + 40;
-  let [held, month] = [w.companies[companyId]!.shares[heirId] ?? 0, 0];
+  const waitsOf = (): Cents => w.taxDue.reduce((sum, due) => (due.personId === heirId && due.held !== undefined ? sum + due.left : sum), 0), fifth = addMonths(w.day, 60), tenth = addMonths(w.day, 120);
+  let [held, month, waited] = [w.companies[companyId]!.shares[heirId] ?? 0, 0, waitsOf()];
   const today = (kinds: readonly string[]) => w.news.some(({ day, kind, companyId: of }) => day === w.day && of === companyId && kinds.includes(kind));
   while (w.day < last && !w.player!.gameOver) {
     advanceDay(w);
@@ -288,6 +297,11 @@ export function livePassage({ will, heir, rates, parts, rules, years = 5, ...set
     if (seen.goneIn === null && (c === undefined || (has === 0 && today(['acquired'])))) seen.goneIn = yearOf();
     else if (c !== undefined && has < held) seen[today(['playerForcedSale', 'taxSale']) ? 'forced' : 'sold'] += (held - has) / c.sharesOutstanding;
     held = has;
+    const waits = waitsOf();
+    // Gone while they still command, it is owed no more; or else it is asked for as any other.
+    if (waits < waited && !commands(w, companyId, heirId)) seen.asked += waited - waits;
+    waited = waits;
+    if ((w.day === fifth || w.day === tenth) && c !== undefined) seen.at[w.day === fifth ? 5 : 10] = { stake: stakeOf(), commands: commands(w, companyId, heirId), first: mostVotes(w, c) === heirId };
     if (balance(w, heirId) < 0) seen.inRed += 1;
     if (seen.lostIn === null && seen.goneIn === null && seen.commanded && !commands(w, companyId, heirId)) seen.lostIn = yearOf();
     // Before a vote is over, whichever day it is opened.

@@ -8,6 +8,7 @@ import {
 } from '../../src/engine';
 import type { Cents, Command, FamilyKind, HouseRow, Id, World } from '../../src/engine';
 import { decidedBy } from '../../src/engine/blocs';
+import { meet } from '../../src/engine/careers';
 import { isGreat, membersOf, meritsOf, playedHouse } from '../../src/engine/houses';
 import { joinByWedding, tiesWith } from '../../src/engine/houseTies';
 import { beginWedding } from '../../src/engine/household';
@@ -54,6 +55,8 @@ export interface HouseGame {
   sentAway: number;
   /** Months with a company that is commanded with the votes of others, by a pact, and would not be without. */
   byPact: number;
+  /** The largest part of the votes of a company that they have come to say by a pact, beyond their own, with no more than a hundredth of it themself. */
+  lent: number;
 }
 
 /** Who is played, their spouse, and whoever comes from them, alive. */
@@ -69,7 +72,7 @@ export type HouseOptions = Partial<Pick<GameOptions, 'start' | 'who' | 'years' |
 
 export function playHouses(rule: HouseRule, { seed, start = 'medium', years = 20, endowment = 0, who, arrange }: HouseOptions & { seed: number }): HouseGame {
   const did: Record<string, number> = {}, from = new Set<Id>();
-  const seen: HouseGame = { seed, start: 0, line: [], mine: [], worth: [], name: [], allies: [], feuds: [], bankrupt: false, did, paid: 0, worthOfIt: 0, sentAway: 0, byPact: 0 };
+  const seen: HouseGame = { seed, start: 0, line: [], mine: [], worth: [], name: [], allies: [], feuds: [], bankrupt: false, did, paid: 0, worthOfIt: 0, sentAway: 0, byPact: 0, lent: 0 };
   const act = rule({ count: (what, times = 1) => { did[what] = (did[what] ?? 0) + times; }, from });
   const heldBy = (w: World, ids: Iterable<Id>) => new Map([...ids].flatMap((id) => (w.holdings[id] ?? []).map((companyId): [string, number] => [`${id}:${companyId}`, w.companies[companyId]!.shares[id]!])));
   let theirs = new Map<string, number>(), mine = new Map<string, number>();
@@ -90,7 +93,8 @@ export function playHouses(rule: HouseRule, { seed, start = 'medium', years = 20
       if ((kind === 'ceoChanged' || kind === 'execLeft') && data.how === 'dismissed' && companyId !== null && (w.companies[companyId]?.shares[me] ?? 0) > 0) seen.sentAway += 1;
     }
     if (day % 30 === 0) for (const { companyId } of Object.values(w.pacts)) {
-      const c = w.companies[companyId]!;
+      const c = w.companies[companyId]!, own = (c.shares[me] ?? 0) / c.sharesOutstanding;
+      if (own <= 0.01) seen.lent = Math.max(seen.lent, decidedBy(w, c, me) / c.sharesOutstanding - own);
       if (2 * decidedBy(w, c, me) > c.sharesOutstanding && 2 * (c.shares[me] ?? 0) <= c.sharesOutstanding) seen.byPact += 1;
     }
     if (day !== Math.round((seen.line.length + 1) * DAYS_PER_YEAR)) return;
@@ -124,7 +128,7 @@ export function playAll(name: string, rule: HouseRule, seeds: readonly number[],
   say('alliances/feuds every five years', ({ allies, feuds }) => allies.flatMap((one, i) => (i % 5 === 4 ? [`${one}/${feuds[i]!}`] : [])).join(','));
   say('went bankrupt', ({ bankrupt }) => (bankrupt ? 'X' : '-'));
   say('worth over price of what they bought from them', ({ paid, worthOfIt }) => (paid === 0 ? '-' : (worthOfIt / paid).toFixed(2)));
-  say('sent away; months commanded by a pact alone', ({ sentAway, byPact }) => `${sentAway}/${byPact}`);
+  say('sent away; months commanded by a pact alone; the most votes had by a pact with a hundredth or less', ({ sentAway, byPact, lent }) => `${sentAway}/${byPact}/${Math.round(100 * lent)}%`);
   for (const what of [...new Set(games.flatMap(({ did }) => Object.keys(did)))].sort()) say(what, ({ did }) => did[what] ?? 0);
   return games;
 }
@@ -216,19 +220,22 @@ function buysFrom(w: World, me: Id, whom: readonly Id[], { from, rise, upTo }: H
 }
 
 /** One share of whatever who they are married to has a part of, and a pact on it: their votes are the player's. */
-function pactForAShare(w: World, me: Id, { count }: Teller): void {
+function pactForAShare(w: World, me: Id, turn: number, { count }: Teller): void {
   const spouse = familyView(w, me)?.spouse?.person.id;
   if (spouse === undefined) return;
   for (const { companyId } of ownsOf(w, spouse)) {
     const { row, position, price, sharesOutstanding } = companyView(w, me, companyId);
     if (row === null || position === null) continue;
     if (position.shares === 0) {
-      const seller = position.sellers[0], pricePerShare = Math.max(1, Math.ceil((DOOR_PRICE * middle(row.valuation)) / sharesOutstanding));
+      // Of another holder each time, for one who has said no goes on saying it.
+      const seller = position.sellers[turn % Math.max(1, position.sellers.length)], pricePerShare = Math.max(1, Math.ceil((DOOR_PRICE * middle(row.valuation)) / sharesOutstanding));
       if (row.listed ? price !== null && done(w, { c: 'tradeListed', companyId, side: 'buy', shares: 1 }) : seller !== undefined && done(w, { c: 'offerBuyPrivate', companyId, sellerId: seller.holderId, shares: 1, pricePerShare })) count('single shares asked for');
-      continue;
+      // On the exchange it is theirs at once.
+      if (!row.listed) continue;
     }
     const offer = pactView(w, me, companyId).find(({ person }) => person.id === spouse);
     if (offer?.block === null && done(w, { c: 'offerPact', companyId, memberIds: [spouse] })) count('pacts with who they have married');
+    else if (offer !== undefined && offer.block !== null) count(`a pact refused, ${offer.block}`);
   }
 }
 
@@ -253,7 +260,7 @@ export const allianceFarmer: HouseRule = with_(invests, (tell) => (seed, cash) =
     if (week % 13 === 0) opensDoors(w, me, 4, opened, tell);
     if (week % 13 !== 6) return;
     asksAll(w, me, tell);
-    pactForAShare(w, me, tell);
+    pactForAShare(w, me, Math.floor(week / 13), tell);
     buysFrom(w, me, others(w, me).filter(({ tie }) => tie?.kind === 'alliance').flatMap(({ familyId }) => peopleOf(w, me, familyId)), { from: 0.9, rise: 0.05, upTo: 1 }, tries, tell);
   };
 });
@@ -365,6 +372,7 @@ export const marriedInto = (w: World, me: Id): void => {
   for (const { familyId } of others(w, me)) {
     const one = membersOf(w, familyId).map((id) => w.persons[id]!).find((person) => person.wed === undefined && !isMinor(w, person.id) && Math.abs(person.birthDay - mine) <= YEARS_APART * DAYS_PER_YEAR);
     if (one === undefined) continue;
+    meet(w, one.id);
     beginWedding(w, me, one.id, { ownWorth: 0, warmth: 80 });
     joinByWedding(w, me, one.id);
     return;

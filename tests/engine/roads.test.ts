@@ -7,6 +7,7 @@ import { issueShares } from '../../src/engine/captable';
 import { syncBoard } from '../../src/engine/board';
 import { setExtra } from '../../src/engine/columns';
 import { beginWedding, endWedding } from '../../src/engine/household';
+import { isBoardVoting, openMotion } from '../../src/engine/governance';
 import { checkInvariants } from '../../src/engine/invariants';
 import { kinOf, relationOf, spouseOf } from '../../src/engine/kin';
 import { transfer } from '../../src/engine/ledger';
@@ -82,7 +83,8 @@ describe('the parents of who began the game', () => {
     expect([spouseOf(parted, mother), spouseOf(parted, father)]).toEqual([null, null]);
     const wed = structuredClone(w);
     wed.persons[father]!.deathDay = wed.day;
-    expect(spouseOf(wed, mother)).toBeNull();
+    // Nor is there anybody who is still married to who has died, by either of the two.
+    expect([spouseOf(wed, mother), spouseOf(wed, father)]).toEqual([null, null]);
   }, 60_000);
 
   it.each(['dies', 'retires'] as const)('go on after a child who had nobody else, and the one leaves what there is to the other (%s)', (how) => {
@@ -222,6 +224,32 @@ describe('with a long life behind them', () => {
     other.wills[mine] = { day: other.day, heirId: named, shares: {}, cash: [], rest: [[named, 1000]] };
     expect(retirementView(other, mine, named)!.day.isLeftOut).toBe(false);
   }, 120_000);
+
+  it('who retires while the boards vote leaves the seats there too, and it is told how many, apart from those that are too many; once it is over they may have some of them again', () => {
+    for (const some of [true, false]) {
+      const { w: began, me, inLaw } = amongInLaws(), limit = began.pack.params.team.attentionLimit;
+      aged(began, me, 70);
+      manySeats(began, some ? 400 : 6);
+      const seats = (w: World) => w.companyIds.filter((id) => w.companies[id]!.board?.seats.some(({ personId }) => personId === me));
+      const before = seats(began), voting = before.filter((_, i) => !some || i % 2 === 0);
+      for (const id of voting) {
+        const m = openMotion(began, id, 'course', null, { course: 0 });
+        m.votingFromDay = began.day;
+        expect(isBoardVoting(began, began.companies[id]!), String(id)).toBe(true);
+      }
+      const w = pass(began, 'retires', inLaw, 'while they vote')!, after = seats(w);
+      expect(after.filter((id) => voting.includes(id))).toEqual([]);
+      const told = newsView(w, inLaw, 0, 9, true, ['seatsLeft']).rows.map(({ data }) => data);
+      const [frozen, beyond] = [told.find(({ voting: isVoting }) => isVoting === 1), told.find(({ voting: isVoting }) => isVoting === undefined)];
+      expect(frozen).toMatchObject({ n: voting.length });
+      expect(Number(beyond?.n ?? 0)).toBe(before.length - voting.length - after.length);
+      expect(beyond !== undefined).toBe(some);
+      advanceDays(w, 120);
+      if (!some) expect(seats(w).length).toBeGreaterThan(0);
+      expect(attentionOf(w, me)).toBeLessThanOrEqual(limit);
+      reopened(w, 'once they have voted');
+    }
+  }, 240_000);
 
   it('nobody is offered to retire to who is no relative, however long the chain of weddings between the two, and would be refused', () => {
     const { w, me, inLaw } = amongInLaws();

@@ -109,7 +109,7 @@ const NEWS_KEYS: Record<NewsKind, { open: string[]; money: string[] }> = {
   slighted: { open: [], money: [] },
   reconciled: { open: [], money: [] },
   seatsPassed: { open: ['n'], money: [] },
-  seatsLeft: { open: ['n'], money: [] },
+  seatsLeft: { open: ['n', 'voting'], money: [] },
   leaderless: { open: [], money: [] },
   affairsClosed: { open: ['sum'], money: [] },
   promiseCut: { open: [], money: [] },

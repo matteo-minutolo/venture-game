@@ -21,7 +21,7 @@ export function kinOf(w: World, id: Id): Kin {
 export function spouseOf(w: World, id: Id): Id | null {
   const person = w.persons[id];
   if (person?.wed !== undefined) return person.wed.to;
-  if (person?.kin === undefined || person.kin.partners.length === 0) return null;
+  if (person?.kin === undefined || person.deathDay !== null || person.kin.partners.length === 0) return null;
   return lastingPartners(w, id).find((other) => w.persons[other]?.deathDay === null && w.persons[other].wed === undefined) ?? null;
 }
 

@@ -6,7 +6,14 @@ import { describe, expect, it } from 'vitest';
 import { everyPerson, personOf, postsHeld } from '../../src/engine/beside';
 import { hasOutsideHolder, planSeats, seatClaims, stands, syncBoard } from '../../src/engine/board';
 import { hash01 } from '../../src/engine/rng';
-import { transferShares } from '../../src/engine/captable';
+import { issueShares, transferShares } from '../../src/engine/captable';
+import { bearChild } from '../../src/engine/children';
+import { setExtra } from '../../src/engine/columns';
+import { openMotion } from '../../src/engine/governance';
+import { beginWedding } from '../../src/engine/household';
+import { kinOf } from '../../src/engine/kin';
+import { bringKin } from '../../src/engine/people';
+import { retirementView } from '../../src/engine/views';
 import { isInOrderStill } from '../../src/engine/inOrder';
 import { letGoOfDead, rememberThoseWhoDied } from '../../src/engine/memory';
 import { agreeOn, endPact, pactOf } from '../../src/engine/pacts';
@@ -128,6 +135,91 @@ describe('beside a world there is what is in it', () => {
     expect(deaths).toBeGreaterThan(10);
     expect([agreed > 20, over > 0, Object.keys(w.houses).length > 1]).toEqual([true, true, true]);
     expect(Object.keys(w.persons).length).toBeLessThan(everMet.size);
+  }, 300_000);
+});
+
+describe('beside a world in which somebody else comes to be played there is what is in it', () => {
+  const everybody = (w: World, met: Set<number>) => { for (const key in w.persons) met.add(Number(key)); };
+  /** That day and the weeks after, a company or two changing hands in each. */
+  function goesOn(w: World, met: Set<number>, days: number): number {
+    let known = 0;
+    for (let day = 0; day < days; day++) {
+      everybody(w, met);
+      checkPeople(w, [...met]);
+      known += checkBoards(w);
+      const c = w.companies[w.companyIds[(7 * day) % w.companyIds.length]!]!, from = Object.keys(c.shares).map(Number).find((id) => id !== w.playerId && w.persons[id]?.deathDay === null);
+      if (from !== undefined && day % 3 === 0) {
+        transferShares(w, c.id, from, w.playerId!, Math.max(1, Math.floor(c.shares[from]! / 2)));
+        syncBoard(w, c);
+      }
+      advanceDay(w);
+    }
+    return known;
+  }
+  const seatsOf = (w: World, id: number) => w.companyIds.filter((one) => w.companies[one]!.board?.seats.some(({ personId }) => personId === id));
+  /** Of 70 years, with a majority of so many companies and a seat on the board of each. */
+  function rich(w: World, companies: number): void {
+    const me = w.playerId!;
+    w.persons[me]!.birthDay = w.day - 70 * 366;
+    for (const id of w.companyIds.filter((one) => w.companies[one]!.stage !== 'idea').slice(0, companies)) {
+      issueShares(w, id, me, 2 * w.companies[id]!.sharesOutstanding);
+      Object.assign(w.player!.costBasis, { [id]: 1 });
+      w.player!.everHeld[id] ??= w.day;
+      syncBoard(w, w.companies[id]!);
+    }
+  }
+  const retire = (w: World, heirId: number) => expect(applyCommand(w, { c: 'retire', heirId, tax: retirementView(w, w.playerId!, heirId)!.tax })).toEqual({ ok: true });
+
+  it('who retires to somebody who has nothing of it, and leaves the seats that are too many, and those on boards that vote', () => {
+    const w = withPlayer('large', { world: smallWorld(880, 0.12) }), me = w.playerId!, met = new Set<number>();
+    const bring = (firstName: string, birthDay: number) => bringKin(w, { firstName, lastName: 'Riva', sex: 'm', birthDay, familyId: null, kin: { parents: [], partners: [], children: [] } }).id;
+    const [spouse, inLaw] = [bring('Bruno', w.day - 18_000), bring('Lino', w.day - 27_000)];
+    setExtra(w.persons[inLaw]!, 'kin', { parents: [], partners: [], children: [spouse] });
+    setExtra(w.persons[spouse]!, 'kin', { parents: [inLaw], partners: [], children: [] });
+    beginWedding(w, me, spouse, { ownWorth: 0, warmth: 90 });
+    everybody(w, met);
+    for (const id of [spouse, ...kinOf(w, me).parents]) {
+      w.persons[id]!.deathDay = w.day;
+      rememberThoseWhoDied(w, [id]);
+      buryDead(w, id);
+      letGoOfDead(w, [id]);
+    }
+    rich(w, 400);
+    expect(goesOn(w, met, 3)).toBeGreaterThan(0);
+    const before = seatsOf(w, me);
+    for (const id of before.slice(0, 5)) openMotion(w, id, 'course', null, { course: 0 }).votingFromDay = w.day;
+    retire(w, inLaw);
+    const left = before.filter((id) => !seatsOf(w, me).includes(id));
+    expect(left.length).toBeGreaterThan(10);
+    // Of none of these is it still said that the board is as it was.
+    expect(left.filter((id) => isInOrderStill(w.companies[id]!, w.playerId))).toEqual([]);
+    expect(goesOn(w, met, 45)).toBeGreaterThan(100);
+  }, 200_000);
+
+  it('a parent, who is married by the tree alone, and then the other; a widow of another great family, her children, and one of them', () => {
+    const w = withPlayer('large', { world: smallWorld(881, 0.08) }), me = w.playerId!, [mother, father] = kinOf(w, me).parents as [number, number], met = new Set<number>();
+    rich(w, 30);
+    const other = structuredClone(w);
+    w.persons[me]!.deathDay = w.day + 1;
+    advanceDay(w);
+    expect(applyCommand(w, { c: 'chooseHeir', personId: mother })).toEqual({ ok: true });
+    expect(goesOn(w, met, 10)).toBeGreaterThan(0);
+    w.persons[mother]!.birthDay = w.day - 71 * 366;
+    retire(w, father);
+    expect(goesOn(w, met, 30)).toBeGreaterThan(100);
+
+    const { children: [[pia]] } = addHouses(other), seen = new Set<number>();
+    beginWedding(other, me, pia, { ownWorth: 0, warmth: 90 });
+    other.wills[me] = { day: other.day, heirId: pia, shares: {}, cash: [], rest: [[pia, 1000]] };
+    retire(other, pia);
+    const one = bearChild(other, [pia, me], other.day);
+    bearChild(other, [pia, me], other.day);
+    expect(goesOn(other, seen, 20)).toBeGreaterThan(50);
+    other.persons[pia]!.birthDay = other.day - 72 * 366;
+    other.persons[one]!.birthDay = other.day - 30 * 366;
+    other.wills[pia] = { day: other.day, heirId: one, shares: {}, cash: [], rest: [[one, 1000]] };
+    retire(other, one);
+    expect(goesOn(other, seen, 30)).toBeGreaterThan(50);
   }, 300_000);
 });
 

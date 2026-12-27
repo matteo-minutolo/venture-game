@@ -70,9 +70,10 @@ export function bornHouseOf(w: World, personId: Id): Id | null {
 }
 
 /** That of who they are married to, or were until death, as long as somebody of it comes from them; null for none. */
-function weddedHouseOf(w: World, { id, wed, kin }: Person): Id | null {
+function weddedHouseOf(w: World, { id, kin }: Person): Id | null {
   if (kin === undefined) return null;
-  if (wed !== undefined && w.persons[wed.to] !== undefined) return bornHouseOf(w, wed.to);
+  const spouseId = spouseOf(w, id);
+  if (spouseId !== null && w.persons[spouseId] !== undefined) return bornHouseOf(w, spouseId);
   // A widow, or a widower, is still of the family of their children: and has a part of what there is.
   const { partners, children, former } = kin, last = partners.at(-1), mine = playedHouse(w);
   if (last === undefined || former?.includes(last) === true || w.persons[last]?.deathDay === null) return null;

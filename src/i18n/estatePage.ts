@@ -114,7 +114,7 @@ export const estatePage = {
     title: 'Lasciare il posto', lead: 'Ti ritiri, e il gioco continua con chi scegli. Il tuo personaggio di oggi non muore: resta in famiglia, fra i parenti.',
     /** Before it is done: what the other would find, and the cure. */
     finds: 'Che cosa trova {name}', cure: 'Con un testamento puoi decidere chi comanda dopo di te.', toWill: 'Vai al testamento',
-    leftOut: 'A {name} non arriva niente di tuo: per legge non è fra i tuoi eredi. Continuerebbe solo con quello che ha già. Con un testamento puoi lasciargli tutto, o una parte.',
+    leftOut: 'A {name} non arriva niente di tuo: per legge non è fra i tuoi eredi. Continuerebbe solo con quello che ha già. Con un testamento puoi lasciar{gli|le} tutto, o una parte.',
     whom: 'Chi continua', divides: 'Tutto si divide come nel tuo testamento, e si paga la stessa tassa: {tax}.', dividesLaw: 'Non hai un testamento: tutto si divide in parti uguali, e si paga la stessa tassa: {tax}.',
     keeps: 'Ti restano {sum} per vivere.', keepsAll: 'Nessuno è tuo erede, né per legge né per testamento: quello che hai resta a te.', loses: 'I tuoi incarichi finiscono, e le tue capacità restano a te: chi continua ha le sue.', back: 'Non si torna indietro.',
     go: 'Ritirati, e continua come {name}', ask: 'Vuoi ritirarti?', askText: 'Da oggi giochi come {name}.', done: 'Continui come {name}.', minors: 'Chi continua deve avere almeno 18 anni.',

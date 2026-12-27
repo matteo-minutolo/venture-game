@@ -1,8 +1,9 @@
 /** Leaving the place to somebody while alive: who goes on, what they would find and who would command, before anything is done; what is kept and what ends; and, in a game of before, finding who comes from the player. */
 import { useEffect, useState } from 'react';
 import type { Id } from '../../../engine/types';
-import type { EstateNowView, HeirDayView, RetirementView } from '../../../engine/viewTypes';
+import type { EstateNowView, HeirDayView, LifePerson, RetirementView } from '../../../engine/viewTypes';
 import { estatePage } from '../../../i18n/estatePage';
+import { bySex } from '../../../i18n/family';
 import { fill, it } from '../../../i18n/it';
 import { useStore } from '../../store';
 import { useSimQuery } from '../../useSimQuery';
@@ -16,13 +17,16 @@ import { moneyText, nameOf } from './words';
 
 const t = estatePage.retire;
 
+/** That nothing would come to them, of him or of her. */
+const leftOutText = ({ firstName, sex }: LifePerson): string => fill(bySex(t.leftOut, sex), { name: firstName });
+
 /** What the other would find, with the cure beside it where they would not command. */
 function Finds({ day, todayIso, onWill }: { day: HeirDayView; todayIso: string; onWill(): void }) {
   const isLed = commandIn(day).any || day.held.length === 0, toWill = <button type="button" className="plain" onClick={onWill}>{t.toWill}</button>;
   return (
     <Panel title={fill(t.finds, { name: day.person.firstName })} testId="retire-finds">
       <div className="heir-finds">
-        {day.isLeftOut && <p className="weak" role="note">{fill(t.leftOut, { name: day.person.firstName })} {toWill}</p>}
+        {day.isLeftOut && <p className="weak" role="note">{leftOutText(day.person)} {toWill}</p>}
         <Yours day={day} isYou={false} {...(!isLed && !day.isLeftOut && { more: <p className="heir-cure">{t.cure} {toWill}</p> })} />
         <Owed day={day} todayIso={todayIso} isYou={false} />
         <WhatNow day={day} isYou={false} />
@@ -61,7 +65,7 @@ export function Retire({ view, onWill }: { view: EstateNowView; onWill(): void }
                 <p><strong>{t.back}</strong></p>
                 <ProposalButton
                   label={fill(t.go, { name: heir.firstName })} disabled={day === null} onDone={() => useStore.setState({ justRetired: day })}
-                  proposal={{ title: t.ask, text: `${fill(t.askText, words)} ${day?.isLeftOut === true ? `${fill(t.leftOut, { name: heir.firstName })} ` : ''}${t.back}`, facts: [], command: { c: 'retire', heirId: heir.id, tax }, quiet: true, done: fill(t.done, words) }}
+                  proposal={{ title: t.ask, text: `${fill(t.askText, words)} ${day?.isLeftOut === true ? `${leftOutText(heir)} ` : ''}${t.back}`, facts: [], command: { c: 'retire', heirId: heir.id, tax }, quiet: true, done: fill(t.done, words) }}
                 />
               </div>
             </div>

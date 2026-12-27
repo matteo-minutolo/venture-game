@@ -261,6 +261,18 @@ describe('gifts, pacts and retiring', () => {
     await click(button('Vai al testamento'));
     expect(screen.getByTestId('will-table')).toBeTruthy();
   });
+  test('and of a woman it is said as of a woman', async () => {
+    for (const [sex, word] of [['f', 'lasciarle'], ['m', 'lasciargli']] as const) {
+      const person = { ...LEO, sex };
+      view = { ...ESTATE_NO_WILL, relatives: ESTATE_NO_WILL.relatives.map((one) => (one.person.id === LEO.id ? { ...one, person } : one)) };
+      day = { ...HEIR_DAY_FEW, person, isLeftOut: true, held: [], others: [], value: 0, tax: 0, need: null };
+      await open('Ritirarsi');
+      expect(screen.getByTestId('retire-finds').textContent).toContain(`puoi ${word} tutto`);
+      await click(button(`Ritirati, e continua come ${LEO.firstName}`));
+      expect(screen.getByRole('dialog').textContent).toContain(`puoi ${word} tutto`);
+      cleanup();
+    }
+  });
   test('who would have nothing of it is said to, before and in what is asked once more, with the way to change it (R267)', async () => {
     [view, day] = [ESTATE_NO_WILL, { ...HEIR_DAY_FEW, isLeftOut: true, held: [], others: [], value: 0, tax: 0, need: null }];
     await open('Ritirarsi');

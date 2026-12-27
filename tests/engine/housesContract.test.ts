@@ -7,7 +7,7 @@ import { bearChild } from '../../src/engine/children';
 import { setExtra } from '../../src/engine/columns';
 import * as estateTax from '../../src/engine/estateTax';
 import * as great from '../../src/engine/greatHouses';
-import { liveYear } from '../../src/engine/houseLives';
+import { among, liveYear } from '../../src/engine/houseLives';
 import { beginWedding, endWedding } from '../../src/engine/household';
 import * as houses from '../../src/engine/houses';
 import * as ties from '../../src/engine/houseTies';
@@ -19,6 +19,7 @@ import { reasonsToRemember, tidyMemory } from '../../src/engine/memory';
 import { bringKin, settleDeath, stepPeopleYear } from '../../src/engine/people';
 import { applyCommand } from '../../src/engine/player';
 import * as prestige from '../../src/engine/prestige';
+import { stepRelativesMonth } from '../../src/engine/relatives';
 import { deserialize, serialize } from '../../src/engine/save';
 import { passOn } from '../../src/engine/succession';
 import { mainReason } from '../../src/engine/sways';
@@ -330,6 +331,26 @@ describe('who comes from who is played (R270)', () => {
     expect([ties.tieBetween(w, mine, foe)?.kind, ties.tieBetween(w, ally, foe)]).toEqual(['alliance', null]);
     endWedding(w, child, 'parted');
     expect([ties.tieBetween(w, mine, foe)?.kind, ties.tieBetween(w, ally, foe)]).toEqual(['feud', null]);
+  });
+
+  it('and by themselves too they marry into the others, but not into one that is at feud with the family that is played', () => {
+    for (const isAtFeud of [false, true]) {
+      const { w, mine, ally, foe, pia, again, children: [, [theirs]] } = widow();
+      const child = grownUp(w, bearChild(w, [pia, again], w.day)), { sex } = w.persons[theirs]!;
+      setExtra(w.persons[child]!, 'adopted', true);
+      for (const key of Object.keys(w.houses).map(Number)) if (![mine, ally, foe].includes(key)) delete w.houses[key];
+      w.houseTies = [];
+      grownUp(w, theirs);
+      // What there is between the family whose surname they have and the other is nothing to them.
+      if (isAtFeud) ties.makeTie(w, mine, foe, 'feud', 'card'); else ties.makeTie(w, ally, foe, 'feud', 'card');
+      expect(among(w, child, sex)).toEqual(isAtFeud ? [] : [theirs]);
+      Object.assign(w.pack.params.houses.ways, { ours: 1e6 });
+      Object.assign(w.pack.params.dynasty.relatives, { marryY: [[18, 1]], sameSex: w.persons[child]!.sex === sex ? 1 : 0 });
+      const from = w.day;
+      for (let month = 1; month <= 24 && w.persons[child]!.wed === undefined; month++) { w.day = addMonths(from, month); stepRelativesMonth(w); }
+      expect(w.persons[child]!.wed!.to === theirs).toBe(!isAtFeud);
+      expect(ties.tieBetween(w, mine, foe)!.kind).toBe(isAtFeud ? 'feud' : 'alliance');
+    }
   });
 
   it('nothing changes in a game begun before the great families', () => {

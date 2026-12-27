@@ -32,7 +32,8 @@ export const estateNews = {
   slighted: '{name} ha avuto molto meno di te, e ci è {rimasto|rimasta} molto male.',
   reconciled: 'Fra te e {name} l’eredità non è più un problema.',
   seatsPassed: { one: 'Il posto in consiglio che aveva {name} passa a te: {company}.', many: 'I posti in consiglio che aveva {name} passano a te, in {n} aziende.' },
-  seatsLeft: { one: '{name} lascia un posto in consiglio: da oggi ne può seguire solo quanti ne segue chiunque.', many: '{name} lascia {n} posti in consiglio: da oggi ne può seguire solo quanti ne segue chiunque.' },
+  seatsLeft: { one: '{name} lascia un posto in consiglio: da oggi ne può seguire solo quanti ne segue chiunque.', many: '{name} lascia {n} posti in consiglio: da oggi ne può seguire solo quanti ne segue chiunque.',
+    votingOne: '{name} lascia il posto in un consiglio che sta votando: finito il voto può riaverlo, se non ha già troppo da seguire.', votingMany: '{name} lascia {n} posti in consigli che stanno votando: finito il voto può riaverne, se non ha già troppo da seguire.' },
   leaderless: '{name} guidava {company}: adesso la guida un’altra persona.',
   affairsClosed: { said: 'Quello che {name} aveva lasciato in sospeso si chiude qui.', back: 'Ti tornano {sum}.' },
   promiseCut: '{name} aspettava delle quote di {company}. Quelle rimaste non bastano: ne riceverà di meno.',
@@ -104,8 +105,9 @@ export function estateNewsText({ kind, about, companyName, data }: EstateNews): 
       const said = say(estateNews.headDied.said);
       return said === null || data.last !== undefined ? said : `${said} ${estateNews.headDied.on}`;
     }
-    case 'seatsPassed':
     case 'seatsLeft':
+      return data.voting === 1 ? say(Number(data.n) === 1 ? estateNews.seatsLeft.votingOne : estateNews.seatsLeft.votingMany) : byCount(estateNews.seatsLeft);
+    case 'seatsPassed':
     case 'contactsPassed':
     case 'descendantsCame':
       return byCount(estateNews[kind]);

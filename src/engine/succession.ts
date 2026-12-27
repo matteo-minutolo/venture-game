@@ -4,7 +4,7 @@
  * the heir they have named, by the same roads and at the same price.
  */
 import { giftsOf, ownStudies, startCareer } from './abilities';
-import { forgetSeatNews, syncBoard } from './board';
+import { forgetSeatNews, seatClaims, syncBoard } from './board';
 import { handOnContacts, loosenTies, opinionsOfPlayer, slightedToday } from './bonds';
 import { companiesOf } from './captable';
 import { bindingPosts, meet, meetThoseOf, mostImportant } from './careers';
@@ -14,7 +14,7 @@ import { divide, settleEstate, toldOf } from './estate';
 import { duesOf, partsNow, worthForTax } from './estateTax';
 import { fameOf } from './fame';
 import { promiseAgain, promisesOf, takeUpFounded } from './founded';
-import { closeMotionsOf, pendingMotions } from './governance';
+import { closeMotionsOf, isBoardVoting, pendingMotions } from './governance';
 import { copyOf } from './groupPreview';
 import { passSeats, sayAgain, saidByDead, speakAfterPassage } from './heirVotes';
 import { everyCompany, isHolding } from './holdings';
@@ -382,6 +382,7 @@ export function leaveTo(w: World, me: Id, heirId: Id | null): { parts: EstatePar
   closeMotionsOf(w, me);
   const said = saidByDead(w, me);
   for (const { companyId } of said) if (!concerned.includes(companyId)) concerned.push(companyId);
+  const seated = rolesOf(w, me).filter(({ kind }) => kind === 'director' || kind === 'chair').map(({ companyId }) => companyId);
   const { parts, keeps } = layDown(w, me), heirs = heirsOfAge(w, me, parts), next = heirId ?? heirs[0] ?? null;
   if (next === null) return { parts, keeps, heirs, heirId: null };
   passSeats(w, me, 'retired', said, parts);
@@ -393,6 +394,9 @@ export function leaveTo(w: World, me: Id, heirId: Id | null): { parts: EstatePar
   // Now that they are nobody's player: with as much to do as anybody may, and open to a post as anybody else.
   const n = leaveBeyondLimit(w, me);
   if (n > 0) tellEstate(w, 'seatsLeft', { personId: me }, { n });
+  // On a board that is voting nobody takes a seat, not even one that is theirs by right.
+  const voting = seated.filter((id) => { const c = w.companies[id]; return c !== undefined && isBoardVoting(w, c) && seatOf(c, me) === null && seatClaims(w, c).some(({ holderId }) => holderId === me); }).length;
+  if (voting > 0) tellEstate(w, 'seatsLeft', { personId: me }, { n: voting, voting: 1 });
   rejoinTalent(w, me);
   closeLegacyOf(w, me);
   speakAfterPassage(w, parts);

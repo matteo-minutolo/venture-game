@@ -69,8 +69,8 @@ export interface EstateTold {
   reconciled: Record<string, never>;
   /** With one, `companyId` says where. */
   seatsPassed: { n: number };
-  /** Of who has retired and had more seats than anybody but the player may keep: how many they have left. */
-  seatsLeft: { n: number };
+  /** Of who has retired and had more seats than anybody but the player may keep: how many they have left. `voting`: those which are still theirs by right, on boards that were voting: they may have them again. */
+  seatsLeft: { n: number; voting?: 1 };
   leaderless: Record<string, never>;
   affairsClosed: { sum?: number };
   promiseCut: Record<string, never>;

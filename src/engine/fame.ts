@@ -102,13 +102,16 @@ export function onCompanyEvent(w: World, c: Company, event: FameEvent): TraitMar
   const also = (personId: Id, share: number, sinceDay: Day): void => {
     if (counted.includes(personId)) return;
     counted.push(personId);
-    marks.push(...bumpFame(w, personId, share * events[event] * (event === 'soldWell' ? keptSince(w, c, sinceDay) : 1)));
+    marks.push(...bumpFame(w, personId, share * events[event] * (event === 'soldWell' && countsWhatIsKept(w, personId) ? keptSince(w, c, sinceDay) : 1)));
   };
   also(c.ceoId, 1, c.ceoSinceDay);
   if (c.board !== null && c.board.chairId !== null) also(c.board.chairId, chairShare, c.board.chairSinceDay ?? c.foundedDay);
   for (const exec of Object.values(c.execs)) if (exec !== null) also(exec.personId, execShare, exec.sinceDay);
   return marks;
 }
+
+/** Whether what somebody has made of a company is looked at when it is sold: of everybody in games begun since the world has groups of its own; in those of before, which go on as they did, of the player alone. */
+const countsWhatIsKept = (w: World, personId: Id): boolean => personId === w.playerId || w.pack.params.holding.reach === 'world';
 
 /** The part of what a company was worth down to which whoever has emptied it has no merit left in selling it. */
 const EMPTIED = 0.5;

@@ -126,9 +126,12 @@ describe('fame', () => {
 
   describe('of a company that somebody buys, what those at its top have made of it', () => {
     /** Led for a year of the two that it is old: it was worth that many times what it is worth today when they came. */
-    function sold(then: number, since: { ceo?: number; chair?: number } = {}): { w: World; ceo: number; chair: number } {
-      const w = mkWorld(1);
-      const [ceo, chair] = [famous(w, 0.3), famous(w, 0.3)];
+    function sold(then: number, since: { ceo?: number; chair?: number } = {}, reach: 'world' | 'player' = 'world'): { w: World; ceo: number; chair: number } {
+      const w = withPlayer('large');
+      w.pack.params.holding.reach = reach;
+      w.persons[w.playerId!]!.repIndustry = 0.3;
+      // In an old game the player leads it, and somebody else is in the chair.
+      const [ceo, chair] = [reach === 'world' ? famous(w, 0.3) : w.playerId!, famous(w, 0.3)];
       const c = healthy(w, ceo, { ceoSinceDay: w.day - (since.ceo ?? 365), board: boardOf(chair, w.day - (since.chair ?? 365)) });
       const now = trueValuation(w, c);
       // Dear for its first year, until they came, and then what it is today.
@@ -161,6 +164,12 @@ describe('fame', () => {
       const { w, ceo, chair } = sold(10, { ceo: 200 });
       expect(ceo).toBeCloseTo(w.pack.params.fame.events.soldWell, 10);
       expect(chair).toBeCloseTo(0, 10);
+    });
+
+    it('in a game begun before is looked at for the player alone: the others go on as they did', () => {
+      const { w, ceo, chair } = sold(10, {}, 'player');
+      expect(ceo).toBeCloseTo(0, 10);
+      expect(chair).toBeCloseTo(w.pack.params.fame.chairShare * w.pack.params.fame.events.soldWell, 10);
     });
 
     it('is as before for who has led it since it was founded', () => {

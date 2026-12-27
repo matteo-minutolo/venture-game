@@ -5,6 +5,7 @@ import type { EstateParams } from './estatePack';
 import { publicWorth } from './fairPrice';
 import { sellForCash } from './holdingMoney';
 import { familyGoesOn, livingCostM } from './household';
+import { isReal } from './houseLives';
 import { houseOf } from './houses';
 import { isMinor, isTold } from './kin';
 import { isKinId } from './kinIds';
@@ -20,14 +21,15 @@ export type EstateRules = Pick<EstateParams, 'tax' | 'split' | 'gifts' | 'slight
 
 /**
  * By which rules what that person leaves is divided and taxed; null for whoever's goes to their nearest relative untaxed, as it always has. Who is played, and who is kin of theirs, as long as their family goes
- * on; and, once a game has begun and whether or not anybody plays it, who is of a great family, or everybody, as `estate.reach` says. Never who has the name of a real person.
+ * on; and, once a game has begun and whether or not anybody plays it, who is of a great family, or everybody, as `estate.reach` says. Never who has the name of a real person, nor, of those who are
+ * no kin of who is played, who has only their surname (R256).
  */
 export function estateRules(w: World, { id }: Pick<Person, 'id'>): EstateRules | null {
   if (w.identities?.personIds.includes(id) === true) return null;
   const { estate } = w.pack.params;
   if (familyGoesOn(w) && (id === w.playerId || isKinId(id) || isTold(w, id))) return estate;
   // Not in the years before a game begins, when nobody knows yet who has a real name.
-  if (estate.reach === 'player' || w.day <= w.startDay) return null;
+  if (estate.reach === 'player' || w.day <= w.startDay || isReal(w, id)) return null;
   return estate.reach === 'world' || houseOf(w, id) !== null ? estate : null;
 }
 

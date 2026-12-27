@@ -6,7 +6,7 @@ import { checkInvariants } from '../../src/engine/invariants';
 import { isFamilyKinId } from '../../src/engine/kinIds';
 import { balance, totalCash, transfer } from '../../src/engine/ledger';
 import { letGoOfDead, rememberThoseWhoDied } from '../../src/engine/memory';
-import { settleDeath } from '../../src/engine/people';
+import { createPerson, settleDeath } from '../../src/engine/people';
 import { deserialize, serialize } from '../../src/engine/save';
 import { advanceDays, buryDead } from '../../src/engine/tick';
 import { WORLD } from '../../src/engine/types';
@@ -85,6 +85,24 @@ describe('where everybody is under the rules', () => {
     const heir = mkPerson(w, { familyId: young.familyId });
     die(w, young.id);
     expect(balance(w, heir.id)).toBe(90 * M + 900_000_00);
+  });
+
+  it('nor does who has only the surname of a real person: it goes to who would have had it before, and nobody has to sell for it', () => {
+    const w = world(), old = mkPerson(w), young = mkPerson(w, { familyId: old.familyId }), stranger = createPerson(w);
+    aged(w, old.id, 80);
+    aged(w, young.id, 50);
+    const c = mkEarning(w, 20 * M);
+    issueShares(w, c.id, old.id, 1_000);
+    give(w, old.id, 10 * M);
+    const plain = structuredClone(w);
+    w.identities = { packId: 'x', title: 'x', companies: {}, personIds: [], familyIds: [old.familyId], drawnNames: {}, taken: { companies: [], people: [] } };
+    expect([old, young, stranger].map((one) => estateRules(w, one) !== null)).toEqual([false, false, true]);
+    expect(die(w, old.id)).toEqual([]);
+    expect([balance(w, young.id), c.shares[young.id], w.taxDue]).toEqual([10 * M, 1_000, []]);
+    expect(checkInvariants(w)).toEqual([]);
+    // With an invented name they would pay, and owe the rest.
+    die(plain, old.id);
+    expect(plain.taxDue).toMatchObject([{ personId: young.id }]);
   });
 
   it('who cannot pay sells in the months that follow, and in the end owes nothing', () => {

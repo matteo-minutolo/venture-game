@@ -87,7 +87,7 @@ export interface Line {
   chooses?: (w: World, playable: readonly Id[]) => Id;
 }
 
-export interface DynastyOptions { years?: number; scale?: number; endowment?: Cents; age?: number; arrange?: (w: World, me: Id) => void }
+export interface DynastyOptions { years?: number; scale?: number; endowment?: Cents; age?: number; arrange?: (w: World, me: Id) => void; look?: (w: World, year: number) => void }
 
 /** As old as somebody can be who still is all that they were. */
 const STAYS = 60;
@@ -99,7 +99,7 @@ function staysAlive(w: World, id: Id): void {
 }
 
 /** Plays a dynasty in one world, for so many years or until nobody is left. */
-export function playDynasty(line: Line, { seed, years = 120, scale = 1, endowment = 0, age: begins = 30, arrange }: DynastyOptions & { seed: number }): DynastyGame {
+export function playDynasty(line: Line, { seed, years = 120, scale = 1, endowment = 0, age: begins = 30, arrange, look }: DynastyOptions & { seed: number }): DynastyGame {
   const w = createWorld(loadDataPack(rawFittizioIt), { seed, scale }), did: Record<string, number> = {};
   const count: Count = (what, times = 1) => { did[what] = (did[what] ?? 0) + times; };
   const first = addPlayer(w, { firstName: 'Paola', lastName: 'Attenti', sex: 'f', age: begins, start: 'medium' });
@@ -152,6 +152,7 @@ export function playDynasty(line: Line, { seed, years = 120, scale = 1, endowmen
       seen.bankrupt = !seen.ended;
       break;
     }
+    look?.(w, year);
     if (year % 10 !== 0) continue;
     const worth = worthOfFamily(w);
     seen.worth.push(worth / start);
@@ -244,6 +245,15 @@ export const dynast: Line = {
   },
 };
 
+/**
+ * Lives so until the age at which one may retire, and from then on keeps all there is and sells nothing: as relatives do with what they are left or given. Young companies kept for ever come to be worth many times
+ * what they are for who sells them once they have grown, so whoever divides a fortune among relatives has to be held against this, or it would look as if dying or giving paid.
+ */
+const YEARS_AT_WORK = 30;
+export const thenKeeps = (life: Rule): Rule => (seed, cash) => {
+  const live = life(seed, cash);
+  return (w, me, week) => { if (week < YEARS_AT_WORK * 52) live(w, me, week); };
+};
 /** The same hands, whatever they do with the money: one life without end; many, each leaving all of it to one child; and many, leaving it to all alike. */
 export const longLife = (life: Rule): Line => ({ life: besides(life, home()), immortal: true });
 export const toOne = (life: Rule): Line => ({

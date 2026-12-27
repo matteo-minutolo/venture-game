@@ -15,7 +15,7 @@ export interface HouseParams {
   /** Living members who are kept, at most: beyond, those furthest from the head leave the scene, unless they have shares or a post. And for how many years the dead of theirs are remembered for that alone. */
   members: number;
   rememberedYears: number;
-  life: {
+  ways: {
     /** The part of their weddings that are with another great family. How old they marry and have children is `DynastyParams.relatives`. */
     among: number;
     /** The part of the heads who write a will; and of those who put a child at the head of a company too early. */
@@ -66,7 +66,7 @@ export const housesSchema = z.strictObject({
   rise: z.strictObject({ richest: z.int().min(1).max(1000), stars }),
   fall: z.strictObject({ years }),
   members: z.int().min(2).max(40), rememberedYears: years,
-  life: z.strictObject({ among: part, wills: part, early: part }),
+  ways: z.strictObject({ among: part, wills: part, early: part }),
   ties: z.strictObject({
     lean: part, ownMind: z.int().min(0).max(100), allianceYears: years, feudYears: years, partnersYears: years, most: z.int().min(1).max(20), peacePart: part, restMonths: z.int().min(0).max(120),
   }),

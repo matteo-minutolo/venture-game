@@ -140,9 +140,12 @@ describe('a world without a player', () => {
       expect(w[part] === null || Object.keys(w[part]).length === 0).toBe(true);
       delete (w as Partial<World>)[part];
     }
+    // Nor are there great families before somebody plays, or the world makes some of its own.
+    expect([w.houses, w.houseTies]).toEqual([{}, []]);
+    for (const part of ['houses', 'houseTies', 'nextHouseKinId'] as const) delete (w as Partial<World>)[part];
     delete (w.pack as Partial<World['pack']>).traits;
     delete (w.pack as Partial<World['pack']>).lifeEvents;
-    for (const part of ['traits', 'creation', 'study', 'bonds', 'lifeEvents', 'dynasty', 'marriage', 'children', 'upbringing', 'placing', 'health', 'holding', 'estate'] as const) delete (w.pack.params as Partial<World['pack']['params']>)[part];
+    for (const part of ['traits', 'creation', 'study', 'bonds', 'lifeEvents', 'dynasty', 'marriage', 'children', 'upbringing', 'placing', 'health', 'holding', 'estate', 'houses'] as const) delete (w.pack.params as Partial<World['pack']['params']>)[part];
     expect(createHash('sha256').update(JSON.stringify(w, withoutLastPosts)).digest('hex')).toBe(hash);
   }, 30_000);
 });

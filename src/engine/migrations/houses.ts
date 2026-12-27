@@ -12,7 +12,7 @@ export const HOUSES_FOR_OLD_GAMES = {
   fall: { years: 10 },
   members: 10,
   rememberedYears: 60,
-  life: { among: 0.33, wills: 0.5, early: 0.25 },
+  ways: { among: 0.33, wills: 0.5, early: 0.25 },
   ties: { lean: 0.25, ownMind: 40, allianceYears: 15, feudYears: 15, partnersYears: 10, most: 4, peacePart: 0.01, restMonths: 12 },
   prestige: {
     start: { unknown: 0, comfortable: 0.05, business: 0.15, famous: 0.5 },

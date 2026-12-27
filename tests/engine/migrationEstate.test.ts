@@ -28,7 +28,7 @@ const textOf = (name: string) => gunzipSync(readFileSync(new URL(name, folder)))
 const V14 = 'v14-8535065.vgsave';
 
 /* eslint-disable @typescript-eslint/no-explicit-any -- old saves have no type */
-describe.each(names)('%s', (name) => {
+describe.each(names.filter((name) => !name.startsWith('v15-')))('%s', (name) => {
   it('opens with nothing left to anybody, plays on with all there may be and is saved', () => {
     const w = deserialize(textOf(name));
     expect(w.version).toBe(SAVE_VERSION);

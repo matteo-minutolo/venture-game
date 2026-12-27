@@ -129,10 +129,10 @@ describe('what a save may hold of the great families', () => {
 
   it('spoils of the numbers of the pack are refused one at a time', () => {
     const { houses } = good.pack.params;
-    type Raw = Record<string, unknown> & { [K in 'rise' | 'fall' | 'life' | 'ties' | 'prestige' | 'news']: Record<string, unknown> };
+    type Raw = Record<string, unknown> & { [K in 'rise' | 'fall' | 'ways' | 'ties' | 'prestige' | 'news']: Record<string, unknown> };
     const spoil: [string, (params: Raw) => void][] = [
       ['reach', (p) => (p.reach = 'nobody')], ['perScale', (p) => (p.perScale = -1)], ['most', (p) => (p.most = 4.5)], ['rise', (p) => (p.rise.richest = 0)], ['rise', (p) => (p.rise.stars = 6)], ['fall', (p) => (p.fall.years = 0)],
-      ['members', (p) => (p.members = 1)], ['rememberedYears', (p) => delete p.rememberedYears], ['life', (p) => (p.life.among = 1.1)], ['life', (p) => (p.life.wills = '1')], ['ties', (p) => (p.ties.lean = -0.1)],
+      ['members', (p) => (p.members = 1)], ['rememberedYears', (p) => delete p.rememberedYears], ['ways', (p) => (p.ways.among = 1.1)], ['ways', (p) => (p.ways.wills = '1')], ['ties', (p) => (p.ties.lean = -0.1)],
       ['ties', (p) => (p.ties.ownMind = 101)], ['ties', (p) => (p.ties.feudYears = 0)], ['ties', (p) => (p.ties.most = 0)], ['ties', (p) => (p.ties.peacePart = 2)], ['prestige', (p) => (p.prestige.start = { unknown: 0 })],
       ['prestige', (p) => (p.prestige.fadeY = 2)], ['prestige', (p) => (p.prestige.childStars = 0)], ['prestige', (p) => (p.prestige.mostLed = 0)], ['news', (p) => (p.news.aYear = 53)], ['news', (p) => delete p.news.first],
     ];

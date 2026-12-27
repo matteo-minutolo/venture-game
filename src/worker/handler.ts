@@ -305,11 +305,12 @@ export function createSimHandler(
         break;
       case 'command': {
         // What the player has just done brings about is told with the answer, as what a day brings is.
-        const before = world === null ? [] : seatsToday(world);
+        const before = world === null ? [] : seatsToday(world), playedBefore = world?.playerId;
         const told = <T>(work: (w: World) => T): T | null => (world === null ? null : foretelling(observerOf(world), () => work(world!)));
         const work = told(workToday);
         reply(msg.rid, (w) => applyCommand(sound(w), msg.cmd));
-        const changes = world === null ? [] : seatsAfterCommand(world, before);
+        // Of the seats of somebody who is played no more it is told in the news whose they are now.
+        const changes = world === null || world.playerId !== playedBefore ? [] : seatsAfterCommand(world, before);
         tickNow(false, [
           ...(changes.length > 0 ? [{ kind: 'seat' as const, changes }] : []),
           ...(work === null ? [] : told((w) => workAfterCommand(w, work)) ?? []),

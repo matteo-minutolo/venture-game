@@ -4,6 +4,7 @@ import { isoFromDay } from '../calendar';
 import { fameChange, fameStars } from '../fame';
 import { ifWorkLeft, limitsOfPost } from '../inside';
 import { applicationBlock, hasLedOnlyNewborn, hasWorked, incomeM, jobPreview, moneySeen, payFor, resignPreview, REST_DAYS, seatFeeM } from '../jobs';
+import { isTooYoungFor } from '../minors';
 import { abilityView } from '../knowledge';
 import { traitYearOf } from '../marks';
 import { EXEC_AREAS, salaryFor } from '../pay';
@@ -160,6 +161,7 @@ export function careerView(w: World, obs: Id): CareerView | null {
  * about to go to somebody is told to the shareholders and to the board, and the others hear of it only by asking.
  */
 function blockSeen(w: World, c: Company, obs: Id, post: PostRef): ErrorCode | null {
+  if (isTooYoungFor(w, obs, { c: 'applyFor', post })) return 'notOfAge';
   const block = applicationBlock(w, obs, post);
   const isSecret = block === 'postTaken' && post.kind === 'director' && hasEmptySeat(c)
     && seatOf(c, obs) === null && (c.shares[obs] ?? 0) === 0;

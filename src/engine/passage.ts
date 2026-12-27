@@ -170,6 +170,7 @@ export const PASSAGE = {
     nextKinId: line('passes', 'it goes on counting'),
     heads: line('passes', 'the last of them ends today, and another begins', 'succession.passOn'),
     ended: line('ends', 'written if there is nobody', 'dynastyStory.endDynasty'),
+    alone: line('ends', 'whoever goes on is told anew', 'succession.passOn'),
     grace: line('ends', 'the years, and those who may be found, were of who was old when the game was opened', 'succession.passOn'),
   },
   Head: { ...each(['personId', 'from', 'why'], 'remembered', 'for the story of the dynasty'), to: line('remembered', 'today', 'succession.passOn'), heirs: line('begins', 'of who begins today: the others who had something', 'succession.passOn'), moments: line('remembered', 'what they had lived that counted most', 'moments.momentsOfALife') },

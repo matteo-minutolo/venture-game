@@ -28,8 +28,10 @@ test('with nobody left the story ends, and is there to be read', async ({ page }
   test.setTimeout(120_000);
   const errors = watchErrors(page);
   await openWorld(page, 'lastOfAll');
-  const end = page.getByTestId('dynasty-end');
-  await runTill(page, async () => (await end.count()) > 0, '2');
+  const end = page.getByTestId('dynasty-end'), farewell = page.getByTestId('passage');
+  await runTill(page, async () => (await farewell.count()) > 0, '2');
+  await expect(farewell).toContainText('finisce la famiglia');
+  await farewell.getByRole('button', { name: 'Apri il loro libro' }).click();
   await expect(end).toContainText('Qui finisce la storia');
   await expect(end).toContainText('Una generazione');
   await end.getByRole('button', { name: 'Pagina precedente' }).click();

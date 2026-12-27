@@ -8,6 +8,7 @@ import { issueShares } from '../../src/engine/captable';
 import { setExtra } from '../../src/engine/columns';
 import { applyCommand } from '../../src/engine/commands';
 import { publicWorth } from '../../src/engine/fairPrice';
+import { dayAfterChoosing, dayAfterRetiring } from '../../src/engine/dayAfter';
 import { openMotion } from '../../src/engine/governance';
 import { greatDayOf } from '../../src/engine/greatDays';
 import { tellFamily } from '../../src/engine/household';
@@ -23,7 +24,7 @@ import { retirementTerms } from '../../src/engine/succession';
 import { advanceDay } from '../../src/engine/tick';
 import { ESTATE_NEWS, RESHAPES, WORLD } from '../../src/engine/types';
 import type { Id, Motion, World } from '../../src/engine/types';
-import { greatDayViews, storyView } from '../../src/engine/views';
+import { greatDayViews, headerView, heirDayView, storyView } from '../../src/engine/views';
 import { addFamily, mkCompany, mkHolding, mkPerson, smallWorld, withPlayer } from './helpers';
 
 const M = 1_000_000_00, OK = { ok: true };
@@ -185,6 +186,29 @@ describe('what goes on with whoever is played next', () => {
     expect(ofTwo.holding).not.toHaveProperty('deals');
     sound(w);
   });
+
+  it('and what is shown before of the day after is the day after: the same memory, the same figures with an offer of the holding still open, and nothing changed by looking', () => {
+    for (const how of ['dies', 'retires'] as const) {
+      const { w, me, son, stranger, works: [a, b], h } = scene();
+      issueShares(w, b!.id, stranger, 200);
+      soldToIt(w, h.id, a!.id, me);
+      w.persons[me]!.birthDay = w.day - 70 * 366;
+      w.wills[me] = { day: w.day, heirId: son, shares: {}, cash: [], rest: [[son, 1000]] };
+      expect(applyCommand(w, { c: 'offerBuyPrivate', companyId: b!.id, sellerId: stranger, shares: 1, pricePerShare: Math.round(publicWorth(w, b!) / b!.sharesOutstanding), via: h.id })).toEqual(OK);
+      if (how === 'dies') die(w);
+      const before = JSON.stringify(w), day = heirDayView(w, me, son)!, after = how === 'dies' ? dayAfterChoosing(w, son)! : dayAfterRetiring(w, son)!.after;
+      expect(lostByDeals(after, after.companies[h.id]!, stranger)).toBe(true);
+      expect(JSON.stringify(w)).toBe(before);
+      expect([w.playerId, h.holding.deals![0]!.withId]).toEqual([me, me]);
+      if (how === 'dies') goOnAs(w, son);
+      else expect(applyCommand(w, { c: 'retire', heirId: son, tax: retirementTerms(w)!.tax })).toEqual(OK);
+      expect(h.holding.deals).toMatchObject([{ withId: son, who: [stranger] }]);
+      expect(after.companies[h.id]!.holding).toEqual(h.holding);
+      const { netWorth, cash } = headerView(w, son);
+      expect([day.worth, day.cash]).toEqual([netWorth, cash]);
+      sound(w);
+    }
+  }, 60_000);
 
   it('not a price that was named, or that waited for their answer: it is over, and it is said with all the rest that is', () => {
     for (const mine of [true, false]) {

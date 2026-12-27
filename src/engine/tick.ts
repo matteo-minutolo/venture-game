@@ -400,7 +400,7 @@ export function buryDead(w: World, personId: Id): EstatePart[] {
  * Who is played has died today. All that the day brings has happened: only now is what they had divided, and it is asked as whom to go on. They are let go when that is said (`passOn`, succession.ts); until then
  * they are still there, for the pages of the player to have somebody.
  */
-function passHead(w: World): void {
+export function passHead(w: World): void {
   const deadId = w.playerId!;
   rememberThoseWhoDied(w, [deadId]);
   tellGone(w, deadId, 'headDied');

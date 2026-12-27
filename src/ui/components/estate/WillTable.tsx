@@ -11,7 +11,7 @@ import { CompanyMark } from '../CompanyMark';
 import { PersonFace } from '../person/Portrait';
 import { ageText } from '../family/words';
 import { moneyText, nameOf, partText, say } from './words';
-import { partsByRule, toggled, withPart, WHOLE } from './willDraft';
+import { partsByRule, shownParts, toggled, withPart, WHOLE } from './willDraft';
 import type { Parts, RowKey, WillDraft } from './willDraft';
 
 const t = estatePage.will;
@@ -77,8 +77,8 @@ export function WillTable({ view, draft, columns, meId, mainId, isStale, onRow, 
     }
   };
   const heirOf = (id: Id): HeirView | undefined => view.heirs.find(({ person }) => person.id === id);
-  const cell = ({ key, name }: Row, row: number, { person }: Column, column: number, parts: Parts, isRule: boolean) => {
-    const n = parts.get(person.id) ?? 0, isHere = at[0] === row && at[1] === column, text = partText(n / WHOLE), who = nameOf(person);
+  const cell = ({ key, name }: Row, row: number, { person }: Column, column: number, parts: Parts, shown: ReadonlyMap<Id, number>, isRule: boolean) => {
+    const n = parts.get(person.id) ?? 0, isHere = at[0] === row && at[1] === column, hundredths = shown.get(person.id) ?? 0, text = hundredths > 0 ? `${fmtNumber(hundredths)}%` : partText(n / WHOLE), who = nameOf(person);
     if (isHere && typed !== null) {
       const done = (keep: boolean, down = false) => {
         if (keep) write(key, person.id, typed);
@@ -117,7 +117,7 @@ export function WillTable({ view, draft, columns, meId, mainId, isStale, onRow, 
         </thead>
         <tbody>
           {rows.map((row, i) => {
-            const parts = shownOf(row.key), isRule = !draft.rows.has(row.key);
+            const parts = shownOf(row.key), shown = shownParts(parts), isRule = !draft.rows.has(row.key);
             return (
               <tr key={row.key} className={row.rule?.isHolding === true ? 'is-holding' : undefined}>
                 <th scope="row"><div>
@@ -125,7 +125,7 @@ export function WillTable({ view, draft, columns, meId, mainId, isStale, onRow, 
                   <span className="will-name"><b title={row.name}>{row.name}</b>{row.help !== null && <small className="quiet">{row.help}</small>}</span>
                   {row.value !== null && <span className="num quiet">{moneyText(row.value)}</span>}
                 </div></th>
-                {columns.map((column, j) => cell(row, i, column, j, parts, isRule))}
+                {columns.map((column, j) => cell(row, i, column, j, parts, shown, isRule))}
                 <td className="will-ruler">
                   {row.rule !== null && <Ruler rule={row.rule} meId={meId} />}
                   {!isRule && <button type="button" className="undo-row" title={t.byRuleHelp} aria-label={fill(t.undo, { name: row.name })} onClick={() => onRow(row.key, null)}>×</button>}
@@ -136,7 +136,7 @@ export function WillTable({ view, draft, columns, meId, mainId, isStale, onRow, 
         </tbody>
         <tfoot>
           <tr>
-            <th scope="row">{t.foot}</th>
+            <th scope="row">{t.foot}<small className="quiet">{t.footTax}</small>{view.heirs.some(({ debt }) => debt > 0) && <small className="quiet">{t.footDebt}</small>}</th>
             {columns.map(({ person }) => {
               const heir = heirOf(person.id);
               return (
@@ -145,8 +145,9 @@ export function WillTable({ view, draft, columns, meId, mainId, isStale, onRow, 
                     <><span className="quiet">{t.nothing}</span>{view.slighted.includes(person.id) && <span className="takes takes-badly" title={t.takesHelp.badly}>{say(t.takes.badly, person.sex)}</span>}</>
                   ) : (
                     <>
-                      <strong className="num">{moneyText(heir.value - heir.tax)}</strong>
-                      {heir.tax > 0 && <small className="quiet num">{fill(t.taxOf, { tax: moneyText(heir.tax) })}</small>}
+                      <strong className="num">{moneyText(heir.value + heir.debt)}</strong>
+                      <small className="quiet num" aria-label={fill(t.taxOf, { tax: moneyText(heir.tax) })}>{moneyText(heir.tax)}</small>
+                      {view.heirs.some(({ debt }) => debt > 0) && <small className="quiet num" aria-label={fill(t.debtOf, { debt: moneyText(heir.debt) })}>{moneyText(heir.debt)}</small>}
                       <span className={`takes takes-${heir.takes}`} title={t.takesHelp[heir.takes]}>{say(t.takes[heir.takes], person.sex)}</span>
                     </>
                   )}

@@ -9,31 +9,46 @@ export const estatePage = {
   failed: 'Non riesco a fare i conti. Riprova tra poco.',
 
   nobody: 'Non c’è nessun parente a cui lasciare qualcosa.',
+  tooYoung: 'Prima dei 18 anni non si può fondare niente. Fino ad allora possiedi, vendi e voti: per fondare un’azienda o una holding aspetta di essere maggiorenne.',
+  tooYoungToWork: 'Prima dei 18 anni nessuno può darti un incarico, e non puoi candidarti né seguire corsi. Dei tuoi studi si decide in Famiglia.',
+  /** With nobody to go on as, in any game. */
+  last: { title: 'La storia finirebbe con te', text: 'Se succedesse oggi, dopo di te non continuerebbe nessuno: la partita finirebbe. Puoi sposarti, o avere o adottare un figlio.', textMinor: 'Se succedesse oggi, dopo di te non continuerebbe nessuno: la partita finirebbe. Dai 18 anni potrai sposarti, e avere o adottare un figlio.', go: 'Vai a Casa' },
 
   /** What is still due of the tax on what others have left. */
   due: {
-    label: 'Tassa di successione da pagare', help: 'Si paga in parti uguali, una volta l’anno. La prossima rata è il {date}. Puoi pagarla tutta in Famiglia, alla voce Eredità.',
+    label: 'Tassa di successione da pagare', help: 'Per {names}. Si paga in parti uguali, una volta l’anno. La prossima rata è il {date}. Puoi pagarla tutta in Famiglia, alla voce Eredità.',
+    /** Beside the wealth, wherever it stands: that figure has not been made smaller by it. */
+    owed: 'Da pagare', owedHelp: 'Tassa di successione per {names}: non è tolta dal patrimonio. La prossima rata è il {date}.', owedLine: 'per {names}, prossima rata il {date}',
+    /** For how long the cash lasts. */
+    lasts: 'La cassa basta per circa {n} mesi di spese, rate della tassa comprese.', lastsOne: 'La cassa basta per circa un mese di spese, rate della tassa comprese.',
+    lastsTo: 'La cassa basta fino al {date}: quel giorno la rata della tassa è di {part}, e non ci sono abbastanza soldi.', lastsMinor: 'Prima si venderebbero quote; quello che ancora manca aspetta i tuoi 18 anni.',
     one: 'Tassa di successione per {name}: resta l’ultima rata, {left}, il {date}.', many: 'Tassa di successione per {name}: restano {left}, in {n} rate. La prossima è il {date}.', somebody: 'un parente', pay: 'Paga tutto adesso',
     title: 'Vuoi pagare tutto adesso?', text: 'Paghi {left} e non ci pensi più. Non ci sono interessi: puoi anche aspettare.', done: 'La tassa di successione è pagata tutta.',
   },
 
   /** A tax to pay, against what there is to pay it with: for who leaves shares and little cash, and for who has had them. */
   need: {
-    title: 'La tassa', left: 'In tutto', yearly: 'Ogni anno, dal {date}', cash: 'In cassa', earned: 'Resa delle quote, ultimo anno',
-    will: 'Se succedesse oggi, per la tassa a {name} servirebbero circa {left}: in cassa ne avrebbe {cash}. Dal {year} dovrebbe vendere quote{lose}.', willLose: ', e potrebbe perdere il comando',
+    title: 'Da pagare',
+    /** One line for each tax: alone, by whose; of two, that of this day and that of before. */
+    of: 'Tassa per {name}', now: 'Tassa per {name}, di oggi', before: 'Resta per {name}, da prima',
+    yearly: 'La prossima rata, {date}', earned: 'Resa delle quote, ultimo anno',
+    will: 'Se succedesse oggi, per la tassa a {name} servirebbero circa {left}: in cassa ne avrebbe {cash}. Dal {year} dovrebbe vendere quote{lose}.', willBefore: 'Sono {now} per questa e {old} che restano per {from}.', willLose: ', e potrebbe perdere il comando',
     willMore: 'Anche a {names} mancherebbero i soldi per la tassa.',
     short: 'Se non fai niente, dal {year} i soldi non bastano: dovresti vendere quote in fretta{lose}.', lose: ', e potresti perdere il comando', shortNow: 'Se non fai niente, già la prima rata non si paga: dovresti vendere quote in fretta{lose}.',
+    /** Of somebody who is not reading, before it is theirs. */
+    shortOf: 'Se non fa niente, dal {year} i soldi non bastano: dovrebbe vendere quote in fretta{lose}.', shortNowOf: 'Se non fa niente, già la prima rata non si paga: dovrebbe vendere quote in fretta{lose}.', earnsOf: 'La cassa da sola non basta, ma se le quote rendono come nell’ultimo anno ce la fa.',
     earns: 'La cassa da sola non basta, ma se le quote rendono come nell’ultimo anno ce la fai.', enough: 'In cassa c’è quello che serve.',
     whatNow: 'Che cosa si può fare', hide: 'Nascondi',
     /** One line for each road; `{years}`: how long there is. */
-    dividend: 'Farsi pagare un dividendo: {ways}.', way: '{company} può darti circa {most}', sell: 'Vendere una parte delle quote con calma: per comandare basta tenerne più di metà.',
-    time: 'Usare il tempo: si paga in {years} anni, senza interessi.', timeOne: 'È l’ultima rata, senza interessi.', leaveCash: 'Lasciare più soldi a {name}, e le quote a chi ne ha già.', holding: 'Mettere le aziende in una holding: lì si raccolgono i loro dividendi, e la holding può pagarti.',
-    retire: 'Per la tassa a {name} servirebbero circa {left}, e in cassa ne avrebbe {cash}: dal {year} dovrebbe vendere quote.',
+    dividend: 'Farsi pagare un dividendo: {ways}.', way: 'da {company} circa {most}', sell: 'Vendere una parte delle quote con calma: per comandare basta tenerne più di metà.', sellFew: 'Vendere una parte delle quote con calma, prima che manchino i soldi.',
+    pact: 'Fare un patto: con {people} avresti più di metà di {company}.', pactOf: 'Fare un patto: {heir} con {people} avrebbe più di metà di {company}.',
+    time: 'Usare il tempo: si paga in {years} anni, senza interessi.', timeOne: 'È l’ultima rata, senza interessi.', leaveCash: 'Nel testamento, lasciare più soldi a {name} e meno agli altri.', holding: 'Mettere le aziende in una holding: raccoglie i loro dividendi, e può passarli ai soci.',
+    minor: 'Prima si vendono quote. Quello che ancora manca aspetta i tuoi 18 anni.',
   },
 
   will: {
     /** What would happen today: with what is written, or while it is being written. */
-    today: 'Se succedesse oggi', sum: 'Lasci {total}. La tassa è di {tax}{years}.', years: ', in {n} anni', noTax: 'Lasci {total}, senza tasse.',
+    today: 'Se succedesse oggi', sum: 'lasci {total}{debt}. La tassa è di {tax}{years}.', years: ', in {n} anni', noTax: 'lasci {total}{debt}, senza tasse.', debt: ', con {debt} ancora da pagare', sumHelp: 'Le aziende contano per quanto valgono agli occhi di tutti: è così che le guarda la tassa.',
     none: 'Non hai ancora scritto un testamento.',
     written: 'Il tuo testamento è del {date}.', changed: 'Hai cambiato qualcosa: vale solo quando lo firmi.',
     rule: 'Senza testamento chi hai sposato e i figli hanno parti uguali. Se non ci sono, tocca ai parenti più vicini.',
@@ -47,7 +62,7 @@ export const estatePage = {
     cell: '{person}, {what}: {part}', cellNone: '{person}, {what}: niente', edit: 'Parte di {person}, in percentuale',
     ruler: 'Chi comanda dopo', rulerNow: 'oggi {name}', you: 'tu', nobody: 'Nessuno', nobodyHolding: 'Nessuno: si blocca',
     /** What each comes to. */
-    foot: 'Riceve, tolte le tasse', taxOf: 'tassa {tax}', nothing: 'niente',
+    foot: 'Riceve', footTax: 'di cui tassa', footDebt: 'di cui debiti', taxOf: 'tassa {tax}', debtOf: 'debiti {debt}', nothing: 'niente',
     goesOn: 'Con chi continui la partita', pick: 'scegli', heir: 'Continui con', heirHelp: 'Quando non ci sarai più, il gioco continua con questa persona. Riceve anche quello che non si può dividere in parti intere.',
     heirSet: 'Scegli {name} per continuare', minor: 'Ha {age} anni', add: 'Aggiungi un parente',
     takes: { well: '{Contento|Contenta}', less: 'Ha meno degli altri', badly: 'La prenderebbe molto male' },
@@ -56,7 +71,7 @@ export const estatePage = {
       badly: 'Riceve molto meno degli altri: se la prenderebbe con chi ha avuto di più, e per anni.',
     },
     alerts: {
-      blocked: '{company} resterebbe divisa e nessuno avrebbe più di metà. Se gli eredi litigano si blocca, con le {n} aziende che ha dentro.',
+      blocked: '{company} resterebbe divisa, e nessuno deciderebbe: si blocca, con le {n} aziende che ha dentro.', divided: '{company} resterebbe divisa: comanderebbe {name}, ma nessuno avrebbe più di metà. Se gli eredi litigano si blocca.',
       nobody: 'In {companies} nessuno avrebbe più di metà dei voti.',
       holding: 'Quello che c’è dentro {company} non si divide: chi ne ha più di metà decide per tutto.',
       fix: 'Lascia più di metà a {name}',
@@ -96,6 +111,8 @@ export const estatePage = {
 
   retire: {
     title: 'Lasciare il posto', lead: 'Ti ritiri, e il gioco continua con chi scegli. Il tuo personaggio di oggi non muore: resta in famiglia, fra i parenti.',
+    /** Before it is done: what the other would find, and the cure. */
+    finds: 'Che cosa trova {name}', cure: 'Con un testamento puoi decidere chi comanda dopo di te.', toWill: 'Vai al testamento',
     whom: 'Chi continua', divides: 'Tutto si divide come nel tuo testamento, e si paga la stessa tassa: {tax}.', dividesLaw: 'Non hai un testamento: tutto si divide in parti uguali, e si paga la stessa tassa: {tax}.',
     keeps: 'Ti restano {sum} per vivere.', loses: 'I tuoi incarichi finiscono, e le tue capacità restano a te: chi continua ha le sue.', back: 'Non si torna indietro.',
     go: 'Ritirati, e continua come {name}', ask: 'Vuoi ritirarti?', askText: 'Da oggi giochi come {name}.', done: 'Continui come {name}.', minors: 'Chi continua deve avere almeno 18 anni.',
@@ -111,13 +128,14 @@ export const estatePage = {
     label: 'Il passaggio',
     lived: '{born} – {died}', aged: '{n} anni', withYou: '{L’hai accompagnato|L’hai accompagnata} per {n} anni.', withYouOne: '{L’hai accompagnato|L’hai accompagnata} per un anno.', withYouLess: '{L’hai accompagnato|L’hai accompagnata} per meno di un anno.',
     died: 'È {morto|morta} il {date}.', remembered: 'Quello che resta della sua vita', wholeLife: 'Tutta la sua vita', lessLife: 'I giorni più importanti', quiet: 'Una vita tranquilla, senza giorni da segnare.',
+    retired: '{Si è ritirato|Si è ritirata} il {date}.', born: 'dal {born}', soFar: 'La sua vita fin qui', stays: 'Resta in famiglia, fra i parenti.', last: 'Con {lui|lei} finisce la famiglia {family}.', readBook: 'Apri il loro libro',
     leaves: 'Lascia {names}.', childBorn: 'Nasce {name}', next: 'Continua', back: 'Torna a {name}',
     youGoOn: 'Continui tu', choose: 'Con chi continui', who: '{relation} di {name}, {age}', chosen: 'Adesso continui con {name}',
-    yours: 'È tuo da oggi', cash: 'Soldi, tolte le tasse', shares: '{part}', worth: 'In tutto', nothing: 'Non ricevi niente, e non hai debiti da pagare.', rules: 'comandi tu', guests: 'non hai la maggioranza', restShares: 'e altre {n} aziende',
+    yours: 'È tuo da oggi', cash: 'In cassa', worth: 'di patrimonio', worthOwed: 'e {left} da pagare', rules: 'comandi tu', rulesOther: 'comanda {name}', rulesNobody: 'nessuno ha la maggioranza', ledBy: 'la guida {name}, senza maggioranza', ledByYou: 'la guidi tu, senza maggioranza', restShares: 'e altre {n} aziende',
     waits: 'Ti aspetta', noTax: 'Non c’è nessuna tassa di successione da pagare.', taxPaid: 'La tassa di successione è già pagata.',
-    minor: 'Hai {age} anni. Fino ai 18 possiedi e voti, ma non puoi avere incarichi né fondare aziende.', seat: 'Il suo posto in consiglio passa a te: {companies}.', seats: 'I suoi posti in consiglio passano a te: {companies}.', yoursToDo: 'Chi sei e che cosa sai fare lo decide la tua vita, non la sua.', friends: 'Una parte di chi {gli|le} voleva bene ti darà fiducia.',
-    ended: 'È finito con {lui|lei}', posts: 'I suoi incarichi: {posts}.', noPosts: 'Non guidava nessuna azienda.', skills: 'Le sue capacità e i suoi amori: erano una cosa sua.', offers: 'Offerte e richieste rimaste in sospeso: i soldi messi da parte sono tornati nell’eredità.',
-    others: 'Agli altri', othersGet: '{name} riceve {value}', go: 'Continua come {name}', going: 'Un momento…', note: 'Il tempo resta fermo finché vuoi.',
+    minor: 'Hai {age} anni. Fino ai 18 possiedi e voti, ma non puoi avere incarichi né fondare aziende.', seatMinor: 'In consiglio, al posto tuo, siede qualcun altro fino ai tuoi 18 anni: {companies}.', house: 'La casa di famiglia costa circa {sum} al mese, oltre a quello che spendi per vivere.', seat: 'Il suo posto in consiglio passa a te: {companies}.', seats: 'I suoi posti in consiglio passano a te: {companies}.', yoursToDo: 'Chi sei e che cosa sai fare lo decide la tua vita, non la sua.', friends: 'Una parte di chi {gli|le} voleva bene ti darà fiducia.',
+    ended: 'È finito con {lui|lei}', posts: 'I suoi incarichi: {posts}.', noPosts: 'Non guidava nessuna azienda.', skills: 'Le sue capacità e i suoi amori: erano una cosa sua.', endedRetired: 'Ha lasciato', skillsRetired: 'Le sue capacità e i suoi amori restano una cosa sua.', offers: 'Offerte e richieste rimaste in sospeso: i soldi messi da parte sono tornati nell’eredità.',
+    others: 'Agli altri', othersGet: '{name} riceve {value}', othersOwe: '{name} riceve {value}, con {tax} di tassa', finding: 'Faccio i conti…', go: 'Continua come {name}', going: 'Un momento…', note: 'Il tempo resta fermo finché vuoi.',
   },
 
   story: {

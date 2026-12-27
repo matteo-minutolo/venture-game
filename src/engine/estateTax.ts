@@ -1,5 +1,5 @@
 /** The tax on what somebody leaves or gives: what it is worth for it, how much it is, and how it is paid. Everything of it is read through `estateRules`, which one day will ask in which country they lived. */
-import { addMonths } from './calendar';
+import { addMonths, isoFromDay } from './calendar';
 import { companiesOf } from './captable';
 import type { EstateParams } from './estatePack';
 import { publicWorth } from './fairPrice';
@@ -185,12 +185,25 @@ export function carryOutTax(w: World, playerId: Id, { fromId }: TaxCommand): Com
   return { ok: true };
 }
 
+/** How many months before a part of it is due the player is told that there is not enough for it. */
+const WARNED_MONTHS = 3;
+/** Once for each part, when it is so many months away. Of a minor with nothing to sell it waits by itself: there is nothing for them to do. */
+function warnOfDue(w: World): void {
+  const isAhead = ({ personId, nextDay }: TaxDue) => personId === w.playerId && nextDay > addMonths(w.day, WARNED_MONTHS - 1) && nextDay <= addMonths(w.day, WARNED_MONTHS);
+  const ahead = w.taxDue.filter(isAhead).sort((a, b) => a.nextDay - b.nextDay);
+  if (ahead.length === 0) return;
+  const part = ahead.reduce((sum, { left, parts }) => sum + Math.ceil(left / parts), 0), cash = Math.max(0, balance(w, w.playerId!)) + promisedBy(w, w.playerId!);
+  const hasNothing = companiesOf(w, w.playerId!).length === 0;
+  if (cash < part && !(hasNothing && isMinor(w, w.playerId!))) tellEstate(w, 'taxShort', {}, { part, cash, date: isoFromDay(ahead[0]!.nextDay), ...(hasNothing && { none: 1 as const }) });
+}
+
 /**
  * Each first of the month: a relative pays ahead with the cash they can do without; then whoever has a part of a tax due by now pays it, with money they have promised elsewhere too, for it is still theirs
  * (R231). Who is played, and is of age, pays it whatever they have: if it is not there they are in the red, with all that follows. Anybody else sells for it what they have to, and pays what they can: the
  * rest is asked for again the month after. A relative who has nothing left is asked no more; who is played goes on owing it: under age they are only asked again a year later, or as soon as they are eighteen.
  */
 export function stepTaxDueMonth(w: World): void {
+  warnOfDue(w);
   for (const due of w.taxDue) {
     if (due.personId === w.playerId) continue;
     const ahead = Math.min(due.left, spareOf(w, due.personId));

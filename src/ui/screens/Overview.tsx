@@ -1,7 +1,8 @@
 import type {
   CharacterView, DealsView, DecisionsView, LifeCardView, MotionView, OverviewView, PortfolioRow, RoundView, RulesView, SetbackView,
 } from '../../engine/viewTypes';
-import { fmtDate, fmtNumber } from '../../i18n/format';
+import { estatePage } from '../../i18n/estatePage';
+import { fmtDate } from '../../i18n/format';
 import { fill, it } from '../../i18n/it';
 import { lifeCard } from '../../i18n/lifeEvents';
 import { setback } from '../../i18n/mandate';
@@ -15,6 +16,7 @@ import { Money } from '../components/Money';
 import { NewsList } from '../components/NewsList';
 import { Fact, Panel } from '../components/Panel';
 import { byLifeDeadline, lifeTitle } from '../components/LifeCard';
+import { lastsText, owedOf } from '../components/estate/Due';
 import { FacedLink } from '../components/PersonLink';
 import { bySetbackDeadline, setbackTitle } from '../components/SetbackCard';
 import { sumOf } from '../deals';
@@ -27,15 +29,6 @@ const t = it.overview;
 function setAside({ mySubscriptions, myOffers }: DealsView): number {
   const inRounds = mySubscriptions.reduce((sum, r) => sum + r.myCommitment, 0);
   return myOffers.reduce((sum, o) => sum + o.shares * o.pricePerShare, inRounds);
-}
-
-/** For how long the cash lasts, or null if the player earns what they spend. */
-function runwayText({ cash, salaryM, livingM }: CharacterView): string | null {
-  const spent = livingM - salaryM;
-  if (spent <= 0 || cash < 0) return null;
-  const months = Math.floor(cash / spent);
-  if (months === 0) return t.runwayNone;
-  return months === 1 ? t.runwayOne : fill(t.runway, { n: fmtNumber(months) });
 }
 
 function Ongoing({ deals }: { deals: DealsView }) {
@@ -157,12 +150,17 @@ function Figures({ character, deals, holdings }: {
   deals: DealsView;
   holdings: PortfolioRow[];
 }) {
-  const monthly = character.salaryM - character.livingM;
+  const monthly = character.salaryM - character.livingM, owed = character.taxDue === undefined ? null : owedOf(character.taxDue);
   return (
     <dl className="figures">
       <Fact label={t.netWorth} help={t.netWorthHelp}>
         <EstimateText value={character.netWorth} />
       </Fact>
+      {owed !== null && (
+        <Fact label={estatePage.due.owed} help={fill(estatePage.due.owedHelp, owed.words)}>
+          <Money value={owed.left} /><small className="quiet figure-note">{fill(estatePage.due.owedLine, owed.words)}</small>
+        </Fact>
+      )}
       <Fact label={t.cash}>
         <span className={character.cash < 0 ? 'loss' : undefined}>
           <Money value={character.cash} />
@@ -219,7 +217,7 @@ export function Overview() {
   const going = deals.answer!.value;
   const isNew = holdings.length + going.mySubscriptions.length + going.myOffers.length === 0
     && overview.answer!.value.news.length === 0;
-  const runway = runwayText(me);
+  const runway = lastsText(me);
   return (
     <section className="screen page">
       <header className="company-head">

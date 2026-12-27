@@ -115,6 +115,9 @@ export function passTo(w: World, heirId?: Id): boolean {
   return true;
 }
 
+/** Whoever is played does not die by themself from now on, as in the first years of an old game: for what is measured not to end with them. */
+export const promiseYears = (w: World): void => { w.dynasty!.grace = { until: Number.MAX_SAFE_INTEGER, came: true }; };
+
 // ---- What the heir does
 
 /** Who never answers anything; who says no to what would take the company from them, for the game stops and asks, and does nothing else; and who does what the page advises. */
@@ -218,6 +221,7 @@ export function livePassage({ will, heir, rates, years = 5, ...setup }: Passage)
   };
   if (heirId === undefined) return { ...seen, ended: true };
   if (!applyCommand(w, { c: 'chooseHeir', personId: heirId }).ok) throw new Error('the heir cannot be played');
+  promiseYears(w);
   const act = heir === 'advised' ? advised(companyId) : () => undefined;
   const begun = w.day, yearOf = () => Math.ceil((w.day - begun) / DAYS_PER_YEAR), last = addMonths(w.day, 12 * years) + 40;
   let [held, month] = [w.companies[companyId]!.shares[heirId] ?? 0, 0];

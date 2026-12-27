@@ -13,11 +13,10 @@ import { giftTerms } from '../../src/engine/gifts';
 import { isMinor, relationOf } from '../../src/engine/kin';
 import { WHOLE } from '../../src/engine/legacy';
 import { age } from '../../src/engine/people';
-import { hash01 } from '../../src/engine/rng';
 import { retirementTerms } from '../../src/engine/succession';
 import { basisOf } from '../../src/engine/basis';
 import type { Rule, Week } from './board';
-import { netOf, netOfFamily } from './estates';
+import { netOf, netOfFamily, promiseYears } from './estates';
 import { besides, home } from './family';
 import type { Count, HomeRule } from './family';
 import { game, now } from './games';
@@ -90,13 +89,14 @@ export interface Line {
 
 export interface DynastyOptions { years?: number; scale?: number; endowment?: Cents; age?: number; arrange?: (w: World, me: Id) => void }
 
-/**
- * Until the death of who is played is on (Task 18) somebody must say when it is: between 74 and 90, by a draw of their own. TO BE TAKEN AWAY with that merge: from then on the world decides it.
- */
-const livesTo = (seed: number, id: Id): number => 74 + 16 * hash01(seed, id, 4_020);
-
 /** As old as somebody can be who still is all that they were. */
 const STAYS = 60;
+
+/** Not a day older than that, and with the years that an old game promises: nobody is seriously ill in them. */
+function staysAlive(w: World, id: Id): void {
+  if (age(w, w.persons[id]!) > STAYS) w.persons[id]!.birthDay += Math.round(DAYS_PER_YEAR);
+  promiseYears(w);
+}
 
 /** Plays a dynasty in one world, for so many years or until nobody is left. */
 export function playDynasty(line: Line, { seed, years = 120, scale = 1, endowment = 0, age: begins = 30, arrange }: DynastyOptions & { seed: number }): DynastyGame {
@@ -125,18 +125,10 @@ export function playDynasty(line: Line, { seed, years = 120, scale = 1, endowmen
 
   for (let year = 1, day = 0; year <= years; year++) {
     for (const last = Math.round(year * DAYS_PER_YEAR); day < last; day++) {
-      const player = w.persons[head]!;
-      if (line.immortal === true && age(w, player) > STAYS) player.birthDay += Math.round(DAYS_PER_YEAR);
-      const isLast = age(w, player) >= livesTo(seed, head);
-      // While they are still there: who is dead is of the family no more.
-      if (isLast || ymd(w.day).d === 1) before = snapshot(w);
-      if (isLast) player.deathDay = w.day + 1;
+      if (line.immortal === true) staysAlive(w, head);
+      // While they are still there: who is dead is of the family no more. Every day only of whoever is about to go, for it takes long.
+      if (ymd(w.day).d === 1 || w.persons[head]!.ills?.some(({ id }) => id === 'lastStretch') === true) before = snapshot(w);
       advanceDay(w);
-      // Nobody to go on as. TO BE TAKEN AWAY as well: with Task 18 the game says by itself that it is over (`Dynasty.ended`).
-      if (w.passing === null && w.persons[head]!.deathDay !== null) {
-        seen.ended = true;
-        return seen;
-      }
       if (w.passing !== null) {
         const { playable, parts } = w.passing;
         before.parts = { left: parts.reduce((sum, { value }) => sum + value, 0), tax: parts.reduce((sum, { tax }) => sum + tax, 0) };

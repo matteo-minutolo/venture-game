@@ -116,7 +116,11 @@ function divideUp(total: number, parts: Parts, order: readonly Id[]): Map<Id, nu
  * does not divide. Empty if there is nobody, or nothing. If they owed more than they had it is theirs all the same, with nothing left of its worth (R231). It moves nothing.
  */
 export function divide(w: World, deadId: Id): EstatePart[] {
-  const rule = byRule(w, deadId), will = w.wills[deadId];
+  const will = w.wills[deadId], byBlood = byRule(w, deadId);
+  // Where nobody is by the rule, whoever the will names first has what it does not say: or it would be of nobody, and stay with the dead.
+  const onlyNamed = will === undefined || byBlood.size > 0 ? undefined
+    : [will.heirId, ...[...Object.values(will.shares), will.cash, will.rest].flat().map(([id]) => id)].find((id) => id !== null && id !== deadId && isAlive(w, id));
+  const rule: Parts = onlyNamed == null ? byBlood : new Map([[onlyNamed, ALL]]);
   /** What a line of the will says, whoever is no more replaced by the rule. */
   const parted = (line: readonly Bequest[]): Parts => {
     if (line.length === 0) return rule;

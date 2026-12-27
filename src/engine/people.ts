@@ -293,6 +293,11 @@ export function settleDeath(w: World, personId: Id): EstatePart[] {
     return settleEstate(w, dead.id, parts);
   }
   const heir = heirOf(w, dead);
+  // Where everybody is under the rules, whoever it is has all of it as before, and is taxed as anybody.
+  if (heir !== null && estateRules(w, dead) !== null && w.pack.params.estate.reach === 'world') {
+    passInvestorProfile(w, dead, heir);
+    return settleEstate(w, dead.id, divide(w, dead.id, heir.id));
+  }
   passDues(w, dead.id, heir === null ? [] : [{ personId: heir.id, value: 1 }]);
   if (heir === null) {
     payOff(w, dead.id);

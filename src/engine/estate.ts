@@ -136,11 +136,12 @@ function divideUp(total: number, parts: Parts, order: readonly Id[]): Map<Id, nu
 
 /**
  * Who has what, before the tax: by the will; without one, or for what it does not say or cannot be, as `byRule` has it. The first is whoever the will says, or else who comes first by the rule: they have what
- * does not divide. Empty if there is nobody, or nothing. If they owed more than they had it is theirs all the same, with nothing left of its worth (R231). It moves nothing.
+ * does not divide. Empty if there is nobody, or nothing. If they owed more than they had it is theirs all the same, with nothing left of its worth (R231). It moves nothing. `onlyId`: who has
+ * all of it where the rule has nobody; to be said of whoever has no relatives written (`heirOf`, people.ts).
  */
-export function divide(w: World, deadId: Id): EstatePart[] {
-  const will = w.wills[deadId], onlyNamed = whoHasTheRest(w, deadId);
-  const rule: Parts = onlyNamed === null ? byRule(w, deadId) : new Map([[onlyNamed, ALL]]);
+export function divide(w: World, deadId: Id, onlyId: Id | null = whoHasTheRest(w, deadId)): EstatePart[] {
+  const will = w.wills[deadId];
+  const rule: Parts = onlyId === null ? byRule(w, deadId) : new Map([[onlyId, ALL]]);
   /** What a line of the will says, whoever is no more replaced by the rule. */
   const parted = (line: readonly Bequest[]): Parts => {
     if (line.length === 0) return rule;

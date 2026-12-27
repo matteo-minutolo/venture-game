@@ -12,7 +12,7 @@ import { loadDataPack } from '../../src/engine/datapack';
 import { holderFavours, openMotion } from '../../src/engine/governance';
 import { beginWedding, endWedding } from '../../src/engine/household';
 import { membersOf } from '../../src/engine/houses';
-import { endTie, housePartnersOf, introducedToPlayer, makeTie, stepTiesMonth, tieBetween, tieByCard, tieTerms } from '../../src/engine/houseTies';
+import { endTie, housePartnersOf, introducedToPlayer, makeTie, stepTiesMonth, tieBetween, tieByCard, tiesWith, tieTerms } from '../../src/engine/houseTies';
 import { checkInvariants } from '../../src/engine/invariants';
 import { aiEstimateValue } from '../../src/engine/investors';
 import { kinOf } from '../../src/engine/kin';
@@ -27,7 +27,7 @@ import { deserialize, serialize } from '../../src/engine/save';
 import { appointCeo } from '../../src/engine/team';
 import { advanceDays, buryDead } from '../../src/engine/tick';
 import { ESCROW, WORLD } from '../../src/engine/types';
-import type { HouseTie, Id, World } from '../../src/engine/types';
+import type { HouseTie, Id, Person, World } from '../../src/engine/types';
 import { houseView, newsView } from '../../src/engine/views';
 import { houseNewsText } from '../../src/i18n/houseNews';
 import { createWorld } from '../../src/engine/worldgen';
@@ -188,35 +188,77 @@ describe('a feud begins', () => {
   }, 60_000);
 
   it('in the place of the oldest, for who has as many as one may have: four small ones are no shelter from a fifth', () => {
-    const { w, ally, foe, mine } = scene();
+    const { w, ally, foe } = scene(), [third, fourth] = w.talent.map((id) => w.persons[id]!) as [Person, Person];
+    for (const { id, familyId } of [third, fourth]) w.houses[familyId] = { headId: id, since: w.day, prestige: 0.2 };
     w.pack.params.houses.ties.most = 1;
     makeTie(w, ally, foe, 'feud', 'card');
     w.day += 100;
-    makeTie(w, ally, mine, 'alliance', 'card');
-    expect(makeTie(w, mine, ally, 'feud', 'takeover')).toBe(true);
+    makeTie(w, ally, third.familyId, 'alliance', 'card');
+    expect(makeTie(w, third.familyId, ally, 'feud', 'takeover')).toBe(true);
     expect(w.houseTies).toMatchObject([{ kind: 'feud', why: 'takeover', since: w.day }]);
-    expect([tieBetween(w, ally, foe), tieBetween(w, ally, mine)?.kind]).toEqual([null, 'feud']);
+    expect([tieBetween(w, ally, foe), tieBetween(w, ally, third.familyId)?.kind]).toEqual([null, 'feud']);
     sound(w);
     // Of two the one that began first, whichever it is.
-    for (const [first, second] of [[foe, mine], [mine, foe]] as const) {
+    for (const [first, second] of [[foe, third.familyId], [third.familyId, foe]] as const) {
       w.pack.params.houses.ties.most = 2;
       w.houseTies = [];
       makeTie(w, ally, first, 'feud', 'card');
       w.day += 1;
       makeTie(w, ally, second, 'feud', 'card');
       w.pack.params.houses.ties.most = 1;
-      const other = w.talent[0]!, { familyId } = w.persons[other]!;
-      w.houses[familyId] = { headId: other, since: w.day, prestige: 0.2 };
-      makeTie(w, ally, familyId, 'feud', 'takeover');
+      makeTie(w, ally, fourth.familyId, 'feud', 'takeover');
       expect([tieBetween(w, ally, first), tieBetween(w, ally, second)?.kind]).toEqual([null, 'feud']);
-      delete w.houses[familyId];
     }
   }, 60_000);
 
+  it('those with the family of who is played are counted by theirs alone, which has room for more: nobody refuses it, nor lets go of an old one, for having as many as they may (R261)', () => {
+    const { w, me, mine, ally, foe } = scene(), { ties } = w.pack.params.houses;
+    expect([ties.most, ties.mostOurs]).toEqual([2, 4]);
+    // Other families, each known for its name.
+    const more = w.talent.slice(0, 6).map((id) => {
+      const { familyId } = w.persons[id]!;
+      w.houses[familyId] = { headId: id, since: w.day, prestige: 0.2 };
+      return familyId;
+    });
+    const withThem = (kind: HouseTie['kind']) => w.houseTies.filter((tie) => tie.kind === kind && [tie.a, tie.b].includes(ally)).length;
+    for (const kind of ['alliance', 'feud'] as const) {
+      w.houseTies = [];
+      for (const [i, one] of [foe, more[0]!].entries()) { w.day += i; makeTie(w, ally, one, kind, 'card'); }
+      w.day += 1;
+      expect([makeTie(w, mine, ally, kind, 'card'), withThem(kind)], kind).toEqual([true, 3]);
+      // Nor does it take the place of another of theirs.
+      const oldest = tieBetween(w, ally, foe);
+      const isMade = makeTie(w, ally, more[1]!, kind, 'card');
+      expect([isMade, tieBetween(w, ally, foe) === oldest], kind).toEqual(kind === 'alliance' ? [false, true] : [true, false]);
+      expect(tieBetween(w, mine, ally)?.kind).toBe(kind);
+      // Theirs with who is played leaves them room for two others, and is never the oldest that goes, though it began first.
+      w.houseTies = [];
+      makeTie(w, mine, ally, kind, 'card');
+      for (const one of [foe, more[0]!]) { w.day += 1; expect(makeTie(w, ally, one, kind, 'card'), kind).toBe(true); }
+      w.day += 1;
+      expect([makeTie(w, ally, more[1]!, kind, 'card'), withThem(kind), tieBetween(w, mine, ally)?.kind], kind).toEqual([kind === 'feud', 3, kind]);
+      for (const one of more.slice(2, 5)) makeTie(w, mine, one, kind, 'card');
+      expect(tiesWith(w, mine).filter(({ tie }) => tie.kind === kind)).toHaveLength(4);
+      // The fifth of theirs: no other alliance, and a feud in the place of the oldest.
+      expect(makeTie(w, mine, more[5]!, kind, 'card')).toBe(kind === 'feud');
+      expect([tiesWith(w, mine).length, tieBetween(w, mine, ally) === null]).toEqual([4, kind === 'feud']);
+    }
+    // What the page says is by the same count.
+    w.houseTies = [];
+    for (const one of [foe, more[0]!]) makeTie(w, ally, one, 'alliance', 'card');
+    shared(w, [[me, 500], [w.houses[ally]!.headId, 500]], 11);
+    w.player!.met = {};
+    expect(tieTerms(w, me, ally).alliance).toBeNull();
+    for (const one of more.slice(1, 5)) makeTie(w, mine, one, 'alliance', 'card');
+    expect(tieTerms(w, me, ally).alliance).toBe('alliesFull');
+    expect(checkInvariants(w)).toEqual([]);
+  }, 60_000);
+
   it('and never for more alliances than so many at a time', () => {
-    const { w, ally, foe, mine } = scene();
+    const { w, ally, foe } = scene(), { id, familyId } = w.persons[w.talent[0]!]!;
+    w.houses[familyId] = { headId: id, since: w.day, prestige: 0.2 };
     w.pack.params.houses.ties.most = 1;
-    expect([makeTie(w, ally, foe, 'feud', 'card'), makeTie(w, ally, mine, 'alliance', 'card')]).toEqual([true, true]);
+    expect([makeTie(w, ally, foe, 'feud', 'card'), makeTie(w, ally, familyId, 'alliance', 'card')]).toEqual([true, true]);
     // With no room for another, what there was between the two is over all the same.
     expect([makeTie(w, ally, foe, 'alliance', 'wedding'), tieBetween(w, ally, foe)]).toEqual([false, null]);
     expect(w.houseTies).toHaveLength(1);
@@ -405,9 +447,10 @@ describe('an alliance', () => {
     expect(ask(ally)).toBe('houseUnsure');
     w.bonds = {};
     w.player!.met = {};
-    w.pack.params.houses.ties.most = 1;
+    Object.assign(w.pack.params.houses.ties, { most: 1, mostOurs: 1 });
+    // However many they have with others.
     makeTie(w, ally, foe, 'alliance', 'card');
-    expect(ask(ally)).toBe('alliesFullThere');
+    expect(ask(ally)).toBeNull();
     w.houseTies = [];
     makeTie(w, mine, foe, 'alliance', 'card');
     expect(ask(ally)).toBe('alliesFull');

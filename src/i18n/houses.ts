@@ -8,7 +8,6 @@ export const houseBlocks: Record<HouseBlock, string> = {
   noFeud: 'Con questa famiglia non sei in lite.',
   houseUnsure: 'Chi decide per questa famiglia non ti stima abbastanza per un’alleanza.',
   alliesFull: 'La tua famiglia ha già tutte le alleanze che può tenere vive.',
-  alliesFullThere: 'Questa famiglia ha già tutte le alleanze che può tenere vive.',
   feudFresh: 'La lite è ancora troppo fresca: per ora non ne vogliono sapere.',
   houseBitter: 'Chi decide per questa famiglia ti stima troppo poco per fare la pace.',
   nobodyAnswers: 'Chi guida questa famiglia ha meno di 18 anni, e nessun adulto può rispondere al suo posto.',

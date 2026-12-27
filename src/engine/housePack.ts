@@ -34,7 +34,7 @@ export interface HouseParams {
     /** What one between their families adds to how inclined somebody is, -1..1 (`tiltOf`); but not to who thinks at least so much the other way, from -100 to 100: they have a mind of their own. */
     lean: number;
     ownMind: number;
-    /** How long each lasts if nothing keeps it alive; for how many years two have to be partners for it to be a reason; and how many one family has at most of each. */
+    /** How long each lasts if nothing keeps it alive; for how many years two have to be partners for it to be a reason; and how many one family has at most of each: with the others of the world, and that of who is played with anybody. */
     allianceYears: number;
     feudYears: number;
     partnersYears: number;
@@ -42,6 +42,7 @@ export interface HouseParams {
     partnersPart: number;
     partnersY: number;
     most: number;
+    mostOurs: number;
     /** What peace costs, as a part of what all of the other family are worth to everybody, and at least; and for how many months after a feud has begun nobody hears of it. */
     peacePart: number;
     peaceLeast: Cents;
@@ -91,7 +92,7 @@ export const housesSchema = z.strictObject({
   members: z.int().min(2).max(40), rememberedYears: years,
   ways: z.strictObject({ among: part, ours: part, wills: part, early: part, pacts: part, quarrelY: part }),
   ties: z.strictObject({
-    lean: part, ownMind: z.int().min(0).max(100), allianceYears: years, feudYears: years, partnersYears: years, partnersPart: part, partnersY: part, most: z.int().min(1).max(20), peacePart: part, peaceLeast: z.int().min(0), restMonths: z.int().min(0).max(120),
+    lean: part, ownMind: z.int().min(0).max(100), allianceYears: years, feudYears: years, partnersYears: years, partnersPart: part, partnersY: part, most: z.int().min(1).max(20), mostOurs: z.int().min(1).max(20), peacePart: part, peaceLeast: z.int().min(0), restMonths: z.int().min(0).max(120),
   }),
   market: z.strictObject({ weight: part, years: z.int().min(1).max(8), lost: part, chance: part, wear: years }),
   prestige: z.strictObject({

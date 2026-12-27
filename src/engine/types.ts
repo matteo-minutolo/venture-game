@@ -1777,8 +1777,8 @@ export const ESTATE_BLOCKS: readonly EstateBlock[] = ['notOfAge', 'mustChoose', 
 export type HouseCommand = { c: 'proposeAlliance'; familyId: Id } | { c: 'offerPeace'; familyId: Id; cost: Cents };
 
 /** Why not: it is no great family, or their own; there is something between the two already; nothing joins them that an alliance could stand on; there is no feud; they do not want to hear of it, for now. */
-export type HouseBlock = 'notAHouse' | 'houseTied' | 'nothingInCommon' | 'noFeud' | 'houseUnsure' | 'alliesFull' | 'alliesFullThere' | 'feudFresh' | 'houseBitter' | 'nobodyAnswers';
-export const HOUSE_BLOCKS: readonly HouseBlock[] = ['notAHouse', 'houseTied', 'nothingInCommon', 'noFeud', 'houseUnsure', 'alliesFull', 'alliesFullThere', 'feudFresh', 'houseBitter', 'nobodyAnswers'];
+export type HouseBlock = 'notAHouse' | 'houseTied' | 'nothingInCommon' | 'noFeud' | 'houseUnsure' | 'alliesFull' | 'feudFresh' | 'houseBitter' | 'nobodyAnswers';
+export const HOUSE_BLOCKS: readonly HouseBlock[] = ['notAHouse', 'houseTied', 'nothingInCommon', 'noFeud', 'houseUnsure', 'alliesFull', 'feudFresh', 'houseBitter', 'nobodyAnswers'];
 
 /** Once, in a game begun before characters: a face and some traits, which change nothing of what they can do (answered by creation.ts). */
 export type CharacterCommand = { c: 'chooseCharacter'; look: Look; traits: TraitId[] };

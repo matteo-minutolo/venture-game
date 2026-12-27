@@ -55,8 +55,16 @@ export function houseLean(w: World, from: Id, to: Id, thinks = 0): number {
 
 // ---- One begins, and ends
 
-/** Whether the family has as many of that kind as one has at most. */
-const hasEnough = (w: World, familyId: Id, kind: HouseTie['kind']): boolean => tiesWith(w, familyId).filter(({ tie }) => tie.kind === kind).length >= w.pack.params.houses.ties.most;
+/**
+ * If the family has as many of that kind as it may, for another with that one, the oldest of them; null if there is room. That of who is played has room for more than the others (`HouseParams.ties.mostOurs`); and a tie
+ * with it is counted by it alone: whoever is asked by who is played does not refuse for those they have with others, nor lets go of one (R261).
+ */
+function oldestIfFull(w: World, familyId: Id, withId: Id, kind: HouseTie['kind']): HouseTie | null {
+  const { most, mostOurs } = w.pack.params.houses.ties, mine = playedHouse(w), isMine = familyId === mine;
+  if (withId === mine && mine !== null) return null;
+  const all = tiesWith(w, familyId).filter((one) => one.tie.kind === kind && (isMine || one.withId !== mine)).map(({ tie }) => tie);
+  return all.length < (isMine ? mostOurs : most) ? null : all.sort((x, y) => x.since - y.since || x.a - y.a || x.b - y.b)[0]!;
+}
 
 /**
  * From today the two are allies, or at feud: in place of what there was between them, if it was something else. If they were allies already, for as long again; if they were at feud, it is a new offence, and all
@@ -72,16 +80,15 @@ export function makeTie(w: World, one: Id, other: Id, kind: HouseTie['kind'], wh
     delete before.market;
     return true;
   }
-  if (before?.kind !== kind && kind === 'alliance' && (hasEnough(w, one, kind) || hasEnough(w, other, kind))) {
+  if (before?.kind !== kind && kind === 'alliance' && (oldestIfFull(w, one, other, kind) !== null || oldestIfFull(w, other, one, kind) !== null)) {
     // What there was is over all the same: nobody is at feud with their in-laws.
     if (before !== null) endTie(w, before, 'peace');
     return false;
   }
   if (before?.kind !== kind) {
-    for (const familyId of [one, other]) {
-      if (!hasEnough(w, familyId, kind)) continue;
-      const [oldest] = tiesWith(w, familyId).map(({ tie }) => tie).filter((tie) => tie.kind === kind).sort((x, y) => x.since - y.since || x.a - y.a || x.b - y.b);
-      endTie(w, oldest!, 'gone');
+    for (const [familyId, withId] of [[one, other], [other, one]] as const) {
+      const oldest = oldestIfFull(w, familyId, withId, kind);
+      if (oldest !== null) endTie(w, oldest, 'gone');
     }
   }
   const [a, b] = one < other ? [one, other] : [other, one];
@@ -342,7 +349,7 @@ export function tieTerms(w: World, playerId: Id, familyId: Id): TieTerms {
   }
   const isNear = isJoined(w, mine, familyId) || housePartnersOf(w, mine).some(({ withId, since }) => withId === familyId && forLong(w, since));
   if (!isNear) return { alliance: 'nothingInCommon', peace: null };
-  return { alliance: hasEnough(w, mine, 'alliance') ? 'alliesFull' : hasEnough(w, familyId, 'alliance') ? 'alliesFullThere' : speakerId === null ? 'nobodyAnswers' : thinks < 0 ? 'houseUnsure' : null, peace: null };
+  return { alliance: oldestIfFull(w, mine, familyId, 'alliance') !== null ? 'alliesFull' : speakerId === null ? 'nobodyAnswers' : thinks < 0 ? 'houseUnsure' : null, peace: null };
 }
 
 export function carryOutTie(w: World, playerId: Id, cmd: HouseCommand): CommandResult {

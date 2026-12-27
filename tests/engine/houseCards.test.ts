@@ -106,7 +106,7 @@ describe('whom they are about', () => {
     expect(whom(w, 'brindisiFraSoci')).toEqual([]);
   }, 60_000);
 
-  it('one that may bring a feud also to a family that has as many as there may be: it takes the place of the oldest', () => {
+  it('one that may bring a feud also to a family that has as many as there may be, which keeps the one it has: what they have with who is played is not counted with the others', () => {
     const { w, mine } = scene();
     expect(whom(w, 'battutaDiTroppo').length).toBeGreaterThan(0);
     w.pack.params.houses.ties.most = 1;
@@ -116,7 +116,7 @@ describe('whom they are about', () => {
     const busy = whom(w, 'battutaDiTroppo').filter((id) => w.houseTies.some(({ a, b }) => [a, b].includes(houseOf(w, id)!)));
     expect(busy.length).toBeGreaterThan(0);
     tieByCard(w, busy[0]!, 'feud');
-    expect(w.houseTies.filter(({ a, b }) => [a, b].includes(houseOf(w, busy[0]!)!))).toMatchObject([{ kind: 'feud', why: 'card' }]);
+    expect(w.houseTies.filter(({ a, b }) => [a, b].includes(houseOf(w, busy[0]!)!))).toMatchObject([{ kind: 'feud', why: 'slight' }, { kind: 'feud', why: 'card' }]);
   }, 60_000);
 
   it('nobody, in a game with no other great family', () => {

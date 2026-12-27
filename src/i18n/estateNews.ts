@@ -1,11 +1,13 @@
 /**
  * What the news says of what one leaves to who comes after them: wills, gifts, the tax, pacts among relatives, and the day the game goes on as somebody else. What each entry has is
- * `EstateTold` (legacy.ts); nobody asks for these lines yet (Task 19). Death in one sober line, never its cause; and never when anybody will die.
+ * `EstateTold` (legacy.ts). Death in one sober line, never its cause; and never when anybody will die.
  *
  * In a line `{name}` is whom it is about, and `{him|her}` goes by their sex; the player is spoken to, and what is said of them holds for anybody.
  */
-import { fmtMoney } from './format';
+import { ESTATE_NEWS } from '../engine/types';
 import type { EstateNews as EstateNewsOfTypes } from '../engine/types';
+import type { NewsView } from '../engine/viewTypes';
+import { fmtDate, fmtMoney } from './format';
 import { fill } from './it';
 
 export type EstateNewsKind = EstateNewsOfTypes;
@@ -29,7 +31,7 @@ export const estateNews = {
   slighted: '{name} ha avuto molto meno di te, e ci è {rimasto|rimasta} molto male.',
   reconciled: 'Fra te e {name} l’eredità non è più un problema.',
   seatsPassed: { one: 'Il posto in consiglio che aveva {name} passa a te: {company}.', many: 'I posti in consiglio che aveva {name} passano a te, in {n} aziende.' },
-  leaderless: '{company} è senza amministratore delegato: a guidarla era {name}.',
+  leaderless: '{name} guidava {company}: adesso la guida un’altra persona.',
   affairsClosed: { said: 'Quello che {name} aveva lasciato in sospeso si chiude qui.', back: 'Ti tornano {sum}.' },
   promiseCut: '{name} aspettava delle quote di {company}. Quelle rimaste non bastano: ne riceverà di meno.',
   contactsPassed: { one: 'Ora una persona che conosceva {name} conosce anche te.', many: 'Ora {n} persone che conoscevano {name} conoscono anche te.' },
@@ -64,8 +66,9 @@ export function estateNewsText({ kind, about, companyName, data }: EstateNews): 
   const known: Record<string, string> = {
     ...(about !== null && { name: `${about.firstName} ${about.lastName}`, family: about.lastName }), ...(companyName !== null && { company: companyName }), ...(what !== null && { what }),
     ...Object.fromEntries(['tax', 'part', 'left', 'sum'].flatMap((key) => (data[key] === undefined ? [] : [[key, fmtMoney(Number(data[key]))]]))),
-    ...Object.fromEntries(['age', 'n', 'date', 'names'].flatMap((key) => (data[key] === undefined ? [] : [[key, String(data[key])]]))),
+    ...Object.fromEntries(['age', 'n', 'names'].flatMap((key) => (data[key] === undefined ? [] : [[key, String(data[key])]]))),
   };
+  if (data.date !== undefined) known.date = fmtDate(String(data.date));
   const say = (line: string | undefined): string | null => {
     if (line === undefined) return null;
     const bySex = line.replace(/\{([^{}|]*)\|([^{}|]*)\}/g, (_, him: string, her: string) => (about?.sex === 'f' ? her : him));
@@ -99,3 +102,7 @@ export function estateNewsText({ kind, about, companyName, data }: EstateNews): 
       return say(estateNews[kind]);
   }
 }
+
+/** The same of an entry of the log; null for one of anything else. */
+export const estateLineOf = ({ kind, about, companyName, data }: NewsView): string | null =>
+  (ESTATE_NEWS as readonly string[]).includes(kind) ? estateNewsText({ kind: kind as EstateNewsKind, about: about ?? null, companyName, data }) : null;

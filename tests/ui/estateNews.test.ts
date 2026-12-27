@@ -14,7 +14,7 @@ const DATA: Record<EstateNewsKind, EstateNews['data'][]> = {
   seatsPassed: [{ n: 1 }, { n: 3 }], leaderless: [{}], affairsClosed: [{}, { sum: M }], promiseCut: [{}], contactsPassed: [{ n: 1 }, { n: 12 }],
   estateTax: [{ tax: M }, { tax: 5 * M, n: 5, part: M }], taxPart: [{ part: M, left: 2 * M }], taxOver: [{}], taxSale: [{ sum: M }],
   pactMade: [{}], pactRenewed: [{ n: 5 }], pactLeft: ['chose', 'esteem', 'sold', 'parted', 'died'].map((why) => ({ why })), pactLed: [{}], pactOver: [{}],
-  yearsAhead: [{ date: '3 marzo 2160' }], descendantsCame: [{ n: 1, names: 'Ada Conti' }, { n: 3, names: 'Ada, Ugo e Lia Conti' }], dynastyEnded: [{}],
+  yearsAhead: [{ date: '2160-03-03' }], descendantsCame: [{ n: 1, names: 'Ada Conti' }, { n: 3, names: 'Ada, Ugo e Lia Conti' }], dynastyEnded: [{}],
 };
 const all = Object.entries(DATA).flatMap(([kind, some]) => some.flatMap((data) => [HIM, HER].map((about) => ({ kind: kind as EstateNewsKind, about, companyName: 'Officine Alba', data }))));
 /** The lines as they are written. */

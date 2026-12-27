@@ -72,8 +72,10 @@ export const focusOfPlayer = (w: World): number => (w.playerId === null ? 1 : fo
 
 const nameOf = (w: World, companyId: Id): string => w.companies[companyId]?.name ?? w.tombstones[companyId]?.name ?? '';
 
+/** Of what one leaves, what comes by itself: not what the player has just done, nor what the page of the passage has told. */
+const LEFT_NEWS: readonly NewsKind[] = ['giftAnswers', 'inherited', 'slighted', 'reconciled', 'promiseCut', 'taxPart', 'taxOver', 'taxSale', 'pactRenewed', 'pactLeft', 'pactLed', 'pactOver', 'yearsAhead'];
 /** What is told of the life of the player on the day itself: a tie is only in the news. */
-const LIFE_NEWS: readonly NewsKind[] = ['lifeSettled', 'lifeClosed', 'loanEnded', 'approached', ...FAMILY_NEWS];
+const LIFE_NEWS: readonly NewsKind[] = ['lifeSettled', 'lifeClosed', 'loanEnded', 'approached', ...FAMILY_NEWS, ...LEFT_NEWS];
 /** The same of their group, where it is of theirs: not what they have just done themself, nor what a page says better. */
 const isGroupNews = ({ kind, data, concernsPlayer }: News): boolean => concernsPlayer && (kind === 'holdingBlocked' || (kind === 'buyoutNamed' && data.how === 'asked') || (kind === 'groupChanged' && data.what === 'forced'));
 
@@ -130,6 +132,7 @@ export function workToday(w: World): Work {
   work.family = familyAskViews(w, w.playerId!).filter(({ sinceIso }) => sinceIso === isoFromDay(day));
   for (let i = w.news.length - 1; i >= 0 && w.news[i]!.day === day; i--) {
     const { kind, companyId, data } = w.news[i]!;
+    if (kind === 'inherited' && w.dynasty?.heads.at(-1)?.from === day) continue;
     if (LIFE_NEWS.includes(kind) || isGroupNews(w.news[i]!)) {
       work.life.unshift(newsItem(w, w.playerId!, w.news[i]!));
       continue;

@@ -106,10 +106,12 @@ export function mkWorld(seed: number): World {
   };
 }
 
-/** The pack of a world in which nobody but the player has a holding, as before the groups of the world: for saves of versions that knew none, and for worlds that are to be as they were. */
+/** The pack of a world in which nobody but the player has a holding, nor is there a great family but theirs, as before those of the world: for saves of versions that knew none, and for worlds that are to be as they were. */
 export function withoutGroups(pack: DataPack): DataPack {
   const copy = structuredClone(pack);
   copy.params.holding.reach = 'player';
+  copy.params.houses.reach = 'player';
+  copy.params.estate.reach = 'player';
   return copy;
 }
 

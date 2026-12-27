@@ -324,7 +324,7 @@ export function prunePeople(w: World): void {
   const extra = idle.length - Math.ceil(IDLE_PER_COMPANY * w.companyIds.length);
   for (const id of idle.slice(0, Math.max(0, extra))) leaveScene(w, id);
   forgetDistant(w);
-  forgetOldHouses(w);
+  forgetOldHouses(w, named);
   // Those kept only because something named them.
   for (const key in w.past) {
     const id = Number(key);

@@ -1,6 +1,6 @@
 {
   "notes": { "weights": { "slighted": -20, "heirOf": 8 }, "years": { "slighted": 15, "heirOf": 10 } },
-  "reach": "player",
+  "reach": "houses",
   "tax": { "exemptEach": 100000000, "exemptMost": 300000000, "brackets": [[0, 0.1], [1000000000, 0.2], [10000000000, 0.3]], "years": 5, "keepMonths": 6, "sharesPart": 0.5 },
   "split": { "spouseY": 0.1 },
   "gifts": { "countYears": 10, "answerYears": 5, "aYear": 12 },

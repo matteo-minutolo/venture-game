@@ -149,7 +149,7 @@ export function stepRelativesMonth(w: World): void {
 }
 
 /** Whether they may leave the scene: they have no part in a company, no more than a common sum, and nothing that is open names them. */
-const mayLeave = (w: World, id: Id, named: ReadonlySet<Id>): boolean => w.roles[id] === undefined && w.holdings[id] === undefined && w.investorProfiles[id] === undefined
+export const mayLeave = (w: World, id: Id, named: ReadonlySet<Id>): boolean => w.roles[id] === undefined && w.holdings[id] === undefined && w.investorProfiles[id] === undefined
   && balance(w, id) < ESTATE_FOR_AN_HEIR && !named.has(id);
 
 /**

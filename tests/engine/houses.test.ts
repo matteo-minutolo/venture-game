@@ -1,0 +1,368 @@
+/** The great families of the world: which they are on the first day of a game, how they live, what they leave to one another, and how they come and go. */
+import { describe, expect, it } from 'vitest';
+import { rawFittizioIt } from '../../src/datapacks/fittizio-it';
+import { blocOf } from '../../src/engine/blocs';
+import { controllerOf } from '../../src/engine/board';
+import { addMonths, yearsBetween, ymd } from '../../src/engine/calendar';
+import { companiesOf, holdersOf, issueShares, transferShares } from '../../src/engine/captable';
+import { setExtra } from '../../src/engine/columns';
+import { loadDataPack } from '../../src/engine/datapack';
+import { fameOf } from '../../src/engine/fame';
+import { beginWedding, endWedding } from '../../src/engine/household';
+import { livePast, liveYear } from '../../src/engine/houseLives';
+import { foundHouses, houseOf, isHouse, membersOf, stepHousesMonth } from '../../src/engine/houses';
+import { makeTie, tieBetween } from '../../src/engine/houseTies';
+import { checkInvariants } from '../../src/engine/invariants';
+import { kinOf, spouseOf } from '../../src/engine/kin';
+import { isHouseKinId } from '../../src/engine/kinIds';
+import { balance, totalCash } from '../../src/engine/ledger';
+import { letGoOfDead, rememberThoseWhoDied, tidyMemory } from '../../src/engine/memory';
+import { bringKin } from '../../src/engine/people';
+import { deserialize, serialize } from '../../src/engine/save';
+import { advanceDays, buryDead } from '../../src/engine/tick';
+import type { Id, World } from '../../src/engine/types';
+import { createWorld } from '../../src/engine/worldgen';
+import { addFamily, addHouses, mkCompany, mkPerson, PLAYER, smallWorld, withPlayer } from './helpers';
+
+/** A small world that begins with great families, or as one begun before them. */
+function born(seed: number, scale: number, reach: 'world' | 'player' = 'world', perScale = 60): World {
+  const raw = structuredClone(rawFittizioIt);
+  Object.assign(raw.params.houses, { reach, perScale });
+  // Without holdings, which are another matter.
+  raw.params.holding.reach = 'player';
+  for (const sector of raw.sectors as { marketSize: number }[]) sector.marketSize = Math.round(sector.marketSize * scale);
+  return createWorld(loadDataPack(raw), { seed, scale });
+}
+const othersOf = (w: World): Id[] => Object.keys(w.houses).map(Number).filter((id) => id !== w.dynasty?.familyId);
+const sound = (w: World) => {
+  expect(checkInvariants(w)).toEqual([]);
+  expect(serialize(deserialize(serialize(w)))).toBe(serialize(w));
+};
+const aged = (w: World, id: Id, years: number) => void (w.persons[id]!.birthDay = w.day - Math.ceil(years * 365.2425) - 3);
+/** Somebody dies today, as on any day. */
+const die = (w: World, id: Id): void => {
+  w.persons[id]!.deathDay = w.day;
+  rememberThoseWhoDied(w, [id]);
+  buryDead(w, id);
+  letGoOfDead(w, [id]);
+};
+const scene = () => {
+  const w = withPlayer('large', { world: smallWorld(794, 0.05) });
+  w.day += 1;
+  return { w, me: w.playerId!, ...addHouses(w) };
+};
+/** The next first of the month that is that family's. */
+const turnOf = (w: World, familyId: Id): void => {
+  const at = w.day;
+  w.day = addMonths(at - ymd(at).d + 1, (familyId % 12) + 1 - ymd(at).m);
+  while (w.day <= at) w.day = addMonths(w.day, 12);
+  stepHousesMonth(w);
+};
+
+describe('on the first day of a game', () => {
+  it('the world is the same but for them: nobody has a share or a cent more or less, and nothing was drawn', () => {
+    for (const seed of [3, 4]) {
+      const [w, plain] = [born(seed, 0.2), born(seed, 0.2, 'player')];
+      expect(othersOf(plain)).toEqual([]);
+      expect(othersOf(w).length).toBeGreaterThan(3);
+      expect([w.rng, w.nextId, w.cash, w.companies, w.holdings, w.roles, w.news, w.talent, w.day]).toEqual([plain.rng, plain.nextId, plain.cash, plain.companies, plain.holdings, plain.roles, plain.news, plain.talent, plain.day]);
+      // Whoever was there is who they were, but for whom they are kin to.
+      for (const key in plain.persons) {
+        const { kin, wed, ...now } = w.persons[Number(key)]!;
+        expect(now).toEqual(plain.persons[Number(key)]);
+        expect(isHouse(w, now.familyId) || (kin === undefined && wed === undefined)).toBe(true);
+      }
+      expect(Object.keys(w.persons).filter((key) => plain.persons[Number(key)] === undefined).every((key) => isHouseKinId(Number(key)))).toBe(true);
+      sound(w);
+    }
+  }, 60_000);
+
+  it('they are those who decide for a company that has grown, are among the richest or have a name, one of a family, and no more than there is room for', () => {
+    const [all, few] = [born(3, 0.2, 'world', 100), born(3, 0.2, 'world', 20)];
+    expect(othersOf(few)).toHaveLength(4);
+    expect(othersOf(all).length).toBeGreaterThan(4);
+    for (const familyId of othersOf(all)) {
+      const { headId, since, prestige } = all.houses[familyId]!;
+      expect(all.persons[headId]!.familyId).toBe(familyId);
+      expect(Object.values(all.companies).some((c) => (c.listed || c.stage === 'mature') && controllerOf(blocOf(all, c), c.sharesOutstanding) === headId)).toBe(true);
+      expect([since <= all.day, prestige >= 0.15 && prestige <= 0.5]).toEqual([true, true]);
+    }
+    // The few are the first of the many.
+    const heads = (w: World) => othersOf(w).map((id) => w.houses[id]!.headId);
+    expect(heads(all)).toEqual(expect.arrayContaining(heads(few)));
+  });
+
+  it('they have the relatives they would have by then, with nothing of their own, and most go on', () => {
+    const w = born(5, 0.3), houses = othersOf(w), members = houses.map((id) => membersOf(w, id));
+    const isNew = (id: Id) => isHouseKinId(id);
+    expect(members.flat().filter(isNew).every((id) => balance(w, id) === 0 && companiesOf(w, id).length === 0 && w.roles[id] === undefined)).toBe(true);
+    expect(members.filter((all) => all.some((id) => kinOf(w, id).parents.length > 0)).length).toBeGreaterThan(houses.length / 2);
+    for (const id of members.flat()) {
+      const { parents } = kinOf(w, id), { birthDay } = w.persons[id]!;
+      if (spouseOf(w, id) !== null) expect(yearsBetween(birthDay, w.persons[id]!.wed!.day)).toBeGreaterThanOrEqual(18);
+      for (const parent of parents) expect([yearsBetween(w.persons[parent]!.birthDay, birthDay) >= 18, kinOf(w, parent).children.includes(id)]).toEqual([true, true]);
+      expect(birthDay).toBeLessThan(w.day);
+    }
+  });
+
+  it('none is of who has a real name', () => {
+    const w = born(3, 0.2, 'player'), names = born(3, 0.2);
+    const real = othersOf(names).map((id) => names.houses[id]!.headId), [first, second] = real as [Id, Id];
+    w.pack.params.houses.reach = 'world';
+    w.identities = { packId: 'x', title: 'x', companies: {}, personIds: [first], familyIds: [w.persons[second]!.familyId], drawnNames: {}, taken: { companies: [], people: [] } };
+    foundHouses(w);
+    expect(othersOf(w).length).toBeGreaterThan(0);
+    for (const id of [first, second]) expect([isHouse(w, w.persons[id]!.familyId), w.persons[id]!.kin]).toEqual([false, undefined]);
+  });
+});
+
+describe('how they live', () => {
+  it('takes no draw and no id of the world, and is the same after a reload', () => {
+    const w = born(3, 0.2), again = deserialize(serialize(w)), { rng, nextId } = structuredClone(w);
+    for (const one of [w, again]) for (const familyId of othersOf(one)) for (let year = 0; year < 25; year++) {
+      one.day += 365;
+      liveYear(one, familyId);
+    }
+    expect([w.rng, w.nextId]).toEqual([rng, nextId]);
+    expect(serialize(again)).toBe(serialize(w));
+    expect(w.nextHouseKinId).toBeGreaterThan(born(3, 0.2).nextHouseKinId);
+  });
+
+  it('one who comes to lead one has lived until then, by the same years; whoever has relatives already has those', () => {
+    const w = born(3, 0.1, 'player'), day = w.day;
+    const lives = Array.from({ length: 200 }, (_, i) => {
+      const { id, familyId } = mkPerson(w, { birthDay: w.day - 60 * 366 - i, sex: i % 2 === 0 ? 'm' : 'f' });
+      livePast(w, id);
+      const children = kinOf(w, id).children.length, spouse = spouseOf(w, id);
+      const before = w.nextHouseKinId;
+      livePast(w, id);
+      expect(w.nextHouseKinId - before).toBe(0);
+      return { children, wed: spouse !== null, grand: w.families[familyId]!.memberIds.some((one: Id) => kinOf(w, one).parents.some((parent) => kinOf(w, parent).parents.includes(id))) };
+    });
+    expect(w.day).toBe(day);
+    const mean = lives.reduce((sum, { children }) => sum + children, 0) / lives.length;
+    // Enough to go on, and no more: some have none.
+    expect(mean, String(mean)).toBeGreaterThan(1.3);
+    expect(mean).toBeLessThan(3.2);
+    expect([lives.filter(({ wed }) => wed).length / 200 > 0.75, lives.some(({ children }) => children === 0), lives.some(({ grand }) => grand)]).toEqual([true, true, true]);
+  });
+
+  it('two of two great families marry: they are allies, and the children are of one of the two, always the same', () => {
+    const { w, ally, foe, children: [[one], [other]] } = scene();
+    w.houseTies = [];
+    for (const id of [one, other]) aged(w, id, 27);
+    [w.persons[one]!.sex, w.persons[other]!.sex] = ['f', 'm'];
+    w.pack.params.houses.ways.among = 1;
+    for (let year = 0; year < 14 && spouseOf(w, one) === null; year++) {
+      w.day += 365;
+      liveYear(w, ally);
+    }
+    expect(spouseOf(w, one)).toBe(other);
+    expect(tieBetween(w, ally, foe)).toMatchObject({ kind: 'alliance', why: 'wedding', personIds: [one, other] });
+    aged(w, one, 28);
+    w.pack.params.dynasty.relatives.childY = [[18, 1]];
+    for (let year = 0; year < 6; year++) {
+      w.day += 365;
+      for (const familyId of [ally, foe]) liveYear(w, familyId);
+    }
+    const born = kinOf(w, one).children.map((id) => w.persons[id]!);
+    expect(born.length).toBeGreaterThan(1);
+    expect(new Set(born.map(({ familyId }) => familyId)).size).toBe(1);
+    expect([ally, foe]).toContain(born[0]!.familyId);
+    expect(checkInvariants(w)).toEqual([]);
+  });
+
+  it('nobody marries into a family theirs is at feud with, nor their own', () => {
+    const { w, ally, foe, children: [[one], [other]] } = scene();
+    [w.persons[one]!.sex, w.persons[other]!.sex] = ['f', 'm'];
+    for (const id of [one, other]) aged(w, id, 27);
+    w.pack.params.houses.ways.among = 1;
+    w.pack.params.dynasty.relatives.marryY = [[18, 1]];
+    makeTie(w, ally, foe, 'feud', 'takeover');
+    liveYear(w, ally);
+    expect(spouseOf(w, one)).not.toBeNull();
+    expect(spouseOf(w, one)).not.toBe(other);
+  });
+
+  it('nothing happens to who is of the family of the player, or has a real name', () => {
+    const { w, me, ally, children: [[grown]] } = scene();
+    w.pack.params.dynasty.relatives.marryY = [[18, 1]];
+    const { daughter } = addFamily(w);
+    void daughter;
+    const twin = structuredClone(w);
+    beginWedding(twin, me, grown);
+    const kin = twin.nextHouseKinId;
+    endWedding(twin, me, 'parted');
+    aged(twin, grown, 30);
+    twin.families[ally]!.memberIds = [grown];
+    liveYear(twin, ally);
+    expect([spouseOf(twin, grown), twin.nextHouseKinId]).toEqual([null, kin]);
+    aged(w, grown, 30);
+    w.families[ally]!.memberIds = [grown];
+    w.identities = { packId: 'x', title: 'x', companies: {}, personIds: [grown], familyIds: [], drawnNames: {}, taken: { companies: [], people: [] } };
+    liveYear(w, ally);
+    expect(spouseOf(w, grown)).toBeNull();
+    delete w.identities;
+    liveYear(w, ally);
+    expect(spouseOf(w, grown)).not.toBeNull();
+  });
+});
+
+describe('what one of them leaves', () => {
+  it('is of who they were married to and of their children, all of the family still, and the eldest of age leads it', () => {
+    const { w, ally, heads: [head], children: [[grown, small]], companyIds: [companyId] } = scene();
+    const spouse = spouseOf(w, head)!, held = w.companies[companyId]!.shares[head]!, money = totalCash(w);
+    die(w, head);
+    expect(w.houses[ally]!.headId).toBe(grown);
+    const has = (id: Id) => w.companies[companyId]!.shares[id] ?? 0;
+    expect(has(spouse) + has(grown) + has(small)).toBe(held);
+    expect([has(spouse) > 0, has(grown) > 0, has(small) > 0]).toEqual([true, true, true]);
+    // A widow is of the family of her children, until she marries somebody else or has none.
+    expect([houseOf(w, spouse), membersOf(w, ally)]).toEqual([ally, [spouse, grown, small].sort((a, b) => a - b)]);
+    expect([w.taxDue.some(({ fromId }) => fromId === head) || w.news.length > 0, totalCash(w)]).toEqual([true, money]);
+    expect(checkInvariants(w)).toEqual([]);
+    const twin = structuredClone(w), other = mkPerson(twin).id;
+    beginWedding(twin, spouse, other);
+    expect(houseOf(twin, spouse)).toBeNull();
+    die(w, spouse);
+    for (const id of [grown, small]) expect(has(id)).toBeGreaterThan(0.4 * held);
+    die(w, grown);
+    expect(w.houses[ally]!.headId).toBe(small);
+    die(w, small);
+    expect(isHouse(w, ally)).toBe(false);
+    expect(checkInvariants(w)).toEqual([]);
+  });
+
+  it('who has parted from one of them is of it no more, with children or without', () => {
+    const { w, heads: [head] } = scene(), spouse = spouseOf(w, head)!;
+    endWedding(w, head, 'parted');
+    expect(houseOf(w, spouse)).toBeNull();
+    die(w, head);
+    expect(houseOf(w, spouse)).toBeNull();
+  });
+});
+
+describe('how they come and go', () => {
+  it('with nothing left to hold it up it is one no more after ten years, unless something does again', () => {
+    const { w, ally, heads: [head], companyIds: [companyId] } = scene(), c = w.companies[companyId]!;
+    // Nobody else comes, and nothing else happens.
+    Object.assign(w.pack.params.houses, { reach: 'world', perScale: 0, rise: { richest: 1, stars: 5 } });
+    turnOf(w, ally);
+    expect(w.houses[ally]).not.toHaveProperty('fadingSince');
+    const held = c.shares[head]!, buyer = mkPerson(w).id;
+    transferShares(w, companyId, head, buyer, held);
+    const from = w.day;
+    turnOf(w, ally);
+    expect(w.houses[ally]!.fadingSince).toBeGreaterThanOrEqual(from);
+    transferShares(w, companyId, buyer, head, held);
+    turnOf(w, ally);
+    expect(w.houses[ally]).not.toHaveProperty('fadingSince');
+    // Together is enough: of heirs each has a part.
+    const [grown] = kinOf(w, head).children as [Id];
+    transferShares(w, companyId, head, grown, Math.floor(held / 2));
+    turnOf(w, ally);
+    expect(w.houses[ally]).not.toHaveProperty('fadingSince');
+    for (const id of [head, grown]) transferShares(w, companyId, id, buyer, c.shares[id]!);
+    for (let year = 0; year < 10; year++) {
+      turnOf(w, ally);
+      expect(isHouse(w, ally), `after ${year}`).toBe(true);
+    }
+    turnOf(w, ally);
+    expect(isHouse(w, ally)).toBe(false);
+    expect(w.houseTies.some(({ a, b }) => a === ally || b === ally)).toBe(false);
+  });
+
+  it('once a year who deserves it most comes to be one, if there is room; never the player, nor theirs', () => {
+    const { w, me } = scene();
+    const { son } = addFamily(w);
+    setExtra(w.persons[son]!, 'upbringing', undefined);
+    for (const id of [me, son]) {
+      const c = mkCompany(w, { stage: 'mature', revenueM: 900_000_000_00, ceoId: id });
+      issueShares(w, c.id, id, 1_000);
+    }
+    const before = othersOf(w);
+    Object.assign(w.pack.params.houses, { reach: 'world', perScale: (before.length + 1) / w.scale });
+    w.day = addMonths(w.day - ymd(w.day).d + 1, 16 - ymd(w.day).m);
+    expect(ymd(w.day).m).toBe(4);
+    stepHousesMonth(w);
+    const [risen, ...more] = othersOf(w).filter((id) => !before.includes(id));
+    expect(more).toEqual([]);
+    expect(risen).toBeDefined();
+    expect(w.houses[risen!]).toMatchObject({ since: w.day });
+    expect([risen, isHouse(w, w.persons[son]!.familyId) && w.persons[son]!.familyId !== w.dynasty!.familyId]).toEqual([w.persons[w.houses[risen!]!.headId]!.familyId, false]);
+    expect(checkInvariants(w)).toEqual([]);
+  });
+
+  it('beyond so many living the furthest leave the scene, but not who has a part in something, nor who has children there', () => {
+    const { w, ally, heads: [head], children: [[grown]] } = scene(), { lastName } = w.persons[head]!;
+    const add = (parent: Id, years: number) => {
+      const { id } = bringKin(w, { of: 'house', firstName: 'Zeno', lastName, sex: 'm', birthDay: w.day - years * 366, familyId: ally, kin: { parents: [parent], partners: [], children: [] } });
+      setExtra(w.persons[parent]!, 'kin', { ...kinOf(w, parent), children: [...kinOf(w, parent).children, id] });
+      return id;
+    };
+    aged(w, head, 88);
+    aged(w, grown, 62);
+    const grandchildren = Array.from({ length: 9 }, () => add(grown, 30)), [first] = grandchildren as [Id];
+    const last = add(first, 5), owner = grandchildren[1]!;
+    transferShares(w, w.companyIds.find((id) => w.companies[id]!.listed)!, holdersOf(w, w.companyIds.find((id) => w.companies[id]!.listed)!)[0]!.holderId, owner, 1);
+    expect(membersOf(w, ally).length).toBeGreaterThan(10);
+    tidyMemory(w);
+    expect(membersOf(w, ally)).toHaveLength(w.pack.params.houses.members);
+    for (const id of [head, grown, owner]) expect(w.persons[id], String(id)).toBeDefined();
+    // A child goes with who they live with, and is never left behind.
+    expect(w.persons[last] === undefined).toBe(w.persons[first] === undefined);
+    expect(checkInvariants(w)).toEqual([]);
+  });
+
+  it('the dead are remembered for it for sixty years, or as long as somebody alive comes from them', () => {
+    const { w, ally, heads: [head], children: [[grown, small]] } = scene(), spouse = spouseOf(w, head)!;
+    die(w, small);
+    die(w, head);
+    for (const id of [small, head, spouse, grown]) if (w.past[id] !== undefined) w.past[id].why = ['house'];
+    const { rememberedYears } = w.pack.params.houses;
+    w.day += 366 * (rememberedYears - 1);
+    tidyMemory(w);
+    expect([w.past[small], w.past[head]].map((one) => one?.why)).toEqual([['house'], ['house']]);
+    w.day += 2 * 366;
+    tidyMemory(w);
+    expect([w.past[small] === undefined || !w.past[small].why.includes('house'), w.past[head]?.why]).toEqual([true, ['house']]);
+    expect(isHouse(w, ally)).toBe(true);
+  });
+});
+
+it('in a game begun before them none comes, and none of the world lives', () => {
+  const w = withPlayer('large', { world: smallWorld(794, 0.05) });
+  w.pack.params.houses.reach = 'player';
+  const { ally } = addHouses(w), next = w.nextHouseKinId, before = structuredClone(w.houses);
+  for (let month = 0; month < 24; month++) {
+    w.day = addMonths(w.day - ymd(w.day).d + 1, 1);
+    stepHousesMonth(w);
+  }
+  expect([w.houses, w.nextHouseKinId, isHouse(w, ally)]).toEqual([before, next, true]);
+});
+
+it('forty years of a small world of them: it holds together every year, they divide, some go and others come, and there are never too many', () => {
+  const w = born(8, 0.1, 'world', 80), first = new Set(othersOf(w)), ever = new Set(first);
+  const room = Math.round(80 * 0.1);
+  for (let year = 0; year < 40; year++) {
+    advanceDays(w, 365);
+    expect(checkInvariants(w), `year ${year}`).toEqual([]);
+    const now = othersOf(w);
+    now.forEach((id) => ever.add(id));
+    expect(now.length).toBeLessThanOrEqual(room);
+    for (const id of now) expect(membersOf(w, id).length).toBeLessThanOrEqual(w.pack.params.houses.members + 4);
+  }
+  expect(othersOf(w).length).toBeGreaterThan(0);
+  // Many are led by somebody else than on the first day, and some of these were born to them.
+  expect(othersOf(w).filter((id) => first.has(id) && isHouseKinId(w.houses[id]!.headId)).length).toBeGreaterThan(0);
+  expect(Object.values(w.persons).some((p) => isHouseKinId(p.id) && companiesOf(w, p.id).length > 0)).toBe(true);
+  sound(w);
+}, 120_000);
+
+it('with somebody who plays, too', () => {
+  const w = withPlayer('large', { world: born(9, 0.05, 'world', 100) });
+  void PLAYER;
+  advanceDays(w, 3 * 366);
+  expect(checkInvariants(w)).toEqual([]);
+  expect(othersOf(w).every((id) => fameOf(w, w.houses[id]!.headId) >= 0)).toBe(true);
+});

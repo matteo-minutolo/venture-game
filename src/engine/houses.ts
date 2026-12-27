@@ -2,31 +2,54 @@
  * The great families: which they are, who is of each, who decides for them, and how those of the world live. In a game begun before them there is that of who is played, and no other. The door by which the rest
  * of the engine reaches them is greatHouses.ts; what joins and parts them is in houseTies.ts, what their name is worth in prestige.ts, and what they leave goes by estate.ts, as for anybody.
  */
+import { blocOf, companiesDecidedBy, decidedBy } from './blocs';
+import { controllerOf } from './board';
+import { addMonths, yearsBetween, ymd } from './calendar';
+import { fameOf, fameStars } from './fame';
 import { tellHouse } from './greatHouses';
-import { isMinor, kinOf, spouseOf } from './kin';
+import { isHolding } from './holdings';
+import { isReal, livePast, liveYear } from './houseLives';
 import { endTiesOf } from './houseTies';
-import type { Id, World } from './types';
+import { isInHand, isMinor, kinOf, spouseOf, stepsFrom } from './kin';
+import { HOUSE_DRAW } from './kinIds';
+import { leaveScene } from './memory';
+import { prestigeStars } from './prestige';
+import { richestPersons } from './rankings';
+import { mayLeave } from './relatives';
+import { hash01 } from './rng';
+import type { Company, Day, Id, World } from './types';
+import { companiesById, companyOf } from './util';
+
+/** The month in which the year's new great families are looked for: once what a year has brought is in the accounts. */
+const RISES_IN = 4;
+/** At about this age somebody could have made theirs a great family; and which draw says since when. */
+const MADE_AT = 30, FROM = 20;
 
 export const isHouse = (w: World, familyId: Id): boolean => w.houses[familyId] !== undefined;
 
 /** The family that is played, if it still is; whatever the surname of who is played now. */
 export const playedHouse = (w: World): Id | null => (w.dynasty !== null && isHouse(w, w.dynasty.familyId) ? w.dynasty.familyId : null);
 
-/** The great family somebody is of: their own, or else that of who they are married to; null for almost everybody. Of who is played, that of the dynasty. */
+/** The great family somebody is of: their own, or else that of who they are married to, or were until death, as long as somebody of it comes from them; null for almost everybody. Of who is played, that of the dynasty. */
 export function houseOf(w: World, personId: Id): Id | null {
   if (personId === w.playerId) return playedHouse(w);
   const person = w.persons[personId];
   if (person === undefined) return null;
   if (isHouse(w, person.familyId)) return person.familyId;
+  if (person.kin === undefined) return null;
   const spouse = person.wed === undefined ? undefined : w.persons[person.wed.to];
-  return spouse !== undefined && isHouse(w, spouse.familyId) ? spouse.familyId : null;
+  if (spouse !== undefined) return isHouse(w, spouse.familyId) ? spouse.familyId : null;
+  // A widow, or a widower, is still of the family of their children: and has a part of what there is.
+  const { partners, children, former } = person.kin, last = partners.at(-1);
+  if (last === undefined || former?.includes(last) === true || w.persons[last]?.deathDay === null) return null;
+  return children.map((id) => w.persons[id]).find((child) => child?.deathDay === null && isHouse(w, child.familyId))?.familyId ?? null;
 }
 
-/** Who is alive and of that family, and who they are married to unless these are of another great one; ascending. */
+/** Who is alive and of that family: born to it, married to one of these, or left by one of them, unless they are of another great one; ascending. */
 export function membersOf(w: World, familyId: Id): Id[] {
   const own = w.families[familyId]?.memberIds ?? [];
-  const wed = own.flatMap((id) => spouseOf(w, id) ?? []).filter((id) => houseOf(w, id) === familyId);
-  return [...new Set([...own, ...wed])].sort((a, b) => a - b);
+  const others = own.flatMap((id) => [spouseOf(w, id) ?? [], kinOf(w, id).parents].flat()).filter((id) => w.persons[id]?.deathDay === null && houseOf(w, id) === familyId);
+  return [...new Set([...own, ...others])].sort((a, b) => a - b);
 }
 
 /** That of who is played is one from the first day, with as much of a name as they come from. */
@@ -35,25 +58,132 @@ export function beginPlayedHouse(w: World): void {
   w.houses[familyId] = { headId: w.playerId!, since: w.day, prestige: w.pack.params.houses.prestige.start[origin?.family ?? 'unknown'] };
 }
 
+// ---- Which they are
+
+/** Of who may lead a great family of the world: alive and of age, of none yet, with no real name, and nobody that who is played has to do with. */
+const mayLead = (w: World, id: Id): boolean => {
+  const person = w.persons[id];
+  return person !== undefined && person.deathDay === null && id !== w.playerId && !isHouse(w, person.familyId) && person.familyId !== w.dynasty?.familyId && !isMinor(w, id) && !isReal(w, id) && !(w.playerId !== null && isInHand(w, id));
+};
+
+/** Whether the company is one that a family is great by: it has grown for good, or anybody may buy it. */
+const isEstablished = ({ stage, listed }: Company): boolean => stage === 'mature' || listed;
+
 /**
- * STUB of Task 24. At the end of the making of a world, after its last draw and once it is known who is real (`foundGroups`): the most important families of it, by `HouseParams.rise`, as many as there may be;
- * with who their heads are married to and their children, as if since long ago, with ids of `newHouseKinId`, and nothing to their name. Nobody else is touched.
+ * Who could lead a great family today, the first to come first: who decides for an established company, by themself or through holdings, and has a name of so many stars, or is among so many of the richest
+ * (`HouseParams.rise`). One of a family, whoever has more. `rank`: 0..1, from the richest down.
+ */
+function worthy(w: World): { headId: Id; why: 'rich' | 'name'; rank: number }[] {
+  const { richest, stars } = w.pack.params.houses.rise;
+  const deciding = new Set<Id>();
+  for (const c of companiesById(w)) {
+    const id = isEstablished(c) ? controllerOf(blocOf(w, c), c.sharesOutstanding) : null;
+    if (id !== null && mayLead(w, id)) deciding.add(id);
+  }
+  const rich = richestPersons(w, richest).map(({ personId }) => personId), families = new Set<Id>();
+  const placeOf = new Map(rich.map((id, i) => [id, i]));
+  return [...deciding].map((headId) => ({ headId, isNamed: fameStars(fameOf(w, headId)) >= stars, place: placeOf.get(headId) ?? Infinity }))
+    .filter(({ isNamed, place }) => isNamed || place < Infinity)
+    .sort((a, b) => a.place - b.place || Number(b.isNamed) - Number(a.isNamed) || a.headId - b.headId)
+    .filter(({ headId }) => { const { familyId } = w.persons[headId]!; const isFirst = !families.has(familyId); families.add(familyId); return isFirst; })
+    .map(({ headId, place }) => ({ headId, why: place < Infinity ? 'rich' : 'name', rank: Math.min(1, place / richest) }));
+}
+
+/** How many more there may be: of that of who is played nobody takes the place, nor does it take that of another. */
+function roomFor(w: World): number {
+  const { perScale, most } = w.pack.params.houses;
+  return Math.min(most, Math.round(perScale * w.scale)) - Object.keys(w.houses).filter((id) => Number(id) !== w.dynasty?.familyId).length;
+}
+
+/** Those who deserve it most, as many as there is room for, are great families from that day, with the relatives they would have by then (`livePast`). `isTold`: not on the first day of a world. */
+function raise(w: World, sinceOf: (headId: Id) => Day, isNews: boolean): void {
+  const room = roomFor(w);
+  if (room <= 0) return;
+  const { business, famous } = w.pack.params.houses.prestige.start;
+  for (const { headId, why, rank } of worthy(w).slice(0, room)) {
+    const { familyId } = w.persons[headId]!;
+    // As much of a name as comes with what they have, or with their own.
+    w.houses[familyId] = { headId, since: sinceOf(headId), prestige: Math.max(business + (famous - business) * (1 - rank), business + (famous - business) * fameOf(w, headId)) };
+    livePast(w, headId);
+    if (isNews) tellHouse(w, 'houseRose', familyId, { why });
+  }
+}
+
+/**
+ * At the end of the making of a world, after its last draw and once it is known who is real (`foundGroups`): the most important families of it, as many as there may be; with who their heads are married to
+ * and their children, as if since long ago, with ids of `newHouseKinId`, and nothing to their name. Nobody else is touched.
  */
 export function foundHouses(w: World): void {
-  void w;
+  if (w.pack.params.houses.reach !== 'world') return;
+  // Since some day of the years in which its head could have made it one.
+  raise(w, (id) => { const from = addMonths(w.persons[id]!.birthDay, 12 * MADE_AT); return Math.min(w.day, from + Math.floor(hash01(w.seed, id, HOUSE_DRAW, FROM) * Math.max(0, w.day - from))); }, false);
+}
+
+// ---- As the years go by
+
+/** Whether something still holds the family up: all together they decide for an established company, or one of them is among the richest, or its name is known. */
+function holdsUp(w: World, familyId: Id): boolean {
+  const { richest, stars } = w.pack.params.houses.rise, members = membersOf(w, familyId);
+  const under = new Set(members.flatMap((id) => companiesDecidedBy(w, id)));
+  for (const id of under) {
+    const c = companyOf(w, id);
+    if (!isHolding(c) && isEstablished(c) && 2 * members.reduce((sum, one) => sum + decidedBy(w, c, one), 0) > c.sharesOutstanding) return true;
+  }
+  return prestigeStars(w, familyId) >= stars || richestPersons(w, richest).some(({ personId }) => members.includes(personId));
 }
 
 /**
- * STUB of Task 24. Each first of the month, for a twelfth of them, so that no day has all the work: weddings, children, a will, a child put at the head of a company, who leaves the scene; once a year, which are
- * great families no more, and which have come to be. All by `hash01` (`HOUSE_DRAW`), and nothing for those of real people (R203) nor for that of who is played.
+ * Each first of the month, for those of the world whose month it is, always the same of the year, so that no day has all the work: how they live (`liveYear`), and whether they are great families still; and once a year,
+ * who has come to be one. All by `hash01` (`HOUSE_DRAW`), and nothing for those of real people (R203) nor for that of who is played.
  */
 export function stepHousesMonth(w: World): void {
-  void w;
+  const { reach, fall } = w.pack.params.houses;
+  if (reach !== 'world') return;
+  const { m } = ymd(w.day);
+  for (const key of Object.keys(w.houses)) {
+    const familyId = Number(key), house = w.houses[familyId];
+    if (house === undefined || familyId === w.dynasty?.familyId || familyId % 12 !== m - 1) continue;
+    liveYear(w, familyId);
+    if (holdsUp(w, familyId)) delete house.fadingSince;
+    else house.fadingSince ??= w.day;
+    if (house.fadingSince !== undefined && addMonths(house.fadingSince, 12 * fall.years) <= w.day) endHouse(w, familyId, 'faded');
+  }
+  if (m === RISES_IN) raise(w, () => w.day, true);
 }
 
-/** STUB of Task 24: who has died of one, long ago, and is remembered for that alone, is so no more (`Past.why`): unless they were its head, or parents of somebody alive in it. */
-export function forgetOldHouses(w: World): void {
-  void w;
+/**
+ * Each 1 January, as the world lets go of whom nobody asks about: beyond so many living (`HouseParams.members`) those furthest from the head leave the scene, unless they have a part in something; and who has died
+ * of one, long ago, and is remembered for that alone, is so no more (`Past.why`), unless somebody alive comes from them.
+ */
+export function forgetOldHouses(w: World, named: ReadonlySet<Id> = new Set()): void {
+  const { members: most, rememberedYears } = w.pack.params.houses;
+  for (const key in w.houses) {
+    const familyId = Number(key), { headId } = w.houses[familyId]!;
+    if (familyId === w.dynasty?.familyId) continue;
+    const members = membersOf(w, familyId);
+    if (members.length <= most) continue;
+    const steps = stepsFrom(w, headId, Infinity), isThere = new Set(members);
+    let left = members.length;
+    for (const id of members.filter((one) => one !== headId).sort((a, b) => (steps.get(b) ?? Infinity) - (steps.get(a) ?? Infinity) || w.persons[a]!.birthDay - w.persons[b]!.birthDay || a - b)) {
+      if (left <= most) break;
+      if (!isThere.has(id)) continue;
+      if (isMinor(w, id)) continue;
+      // A household goes together, with the children who are not of age; whoever has grown children stays with them.
+      const spouse = spouseOf(w, id), both = spouse !== null && isThere.has(spouse) ? [id, spouse] : [id];
+      const children = [...new Set(both.flatMap((one) => kinOf(w, one).children))].filter((child) => w.persons[child]?.deathDay === null), home = [...both, ...children];
+      if (home.includes(headId) || !children.every((child) => isMinor(w, child)) || !home.every((one) => mayLeave(w, one, named))) continue;
+      for (const one of home) {
+        leaveScene(w, one);
+        isThere.delete(one);
+      }
+      left -= home.length;
+    }
+  }
+  for (const key in w.past) {
+    const past = w.past[key]!;
+    if (!past.why.includes('house') || yearsBetween(past.deathDay, w.day) < rememberedYears || past.childIds.some((id) => w.persons[id]?.deathDay === null)) continue;
+    past.why = past.why.filter((why) => why !== 'house');
+  }
 }
 
 /** Who decides for that family after them: whom their will says, if they are of the family; or else their eldest child of age, the eldest of the family who is, and with nobody of age the eldest; null if nobody is left. */

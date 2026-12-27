@@ -4,8 +4,9 @@
  */
 import { describe, expect, it } from 'vitest';
 import type { Rule } from './board';
-import { bestChild, dynast, dynastyRatio, gainWasher, idleDynasty, keptAtPassage, longLife, parker, playDynasties, serialWidow, taxDodger, toAll, toOne, triedByDynasty } from './dynasties';
+import { bestChild, dynast, dynastyRatio, gainWasher, idleDynasty, keptAtPassage, longLife, parker, playDynasties, relay, serialWidow, taxDodger, toAll, toOne, triedByDynasty } from './dynasties';
 import type { DynastyGame, Line } from './dynasties';
+import { alone } from './family';
 import { founderInvestor } from './founders';
 import { careful, median, soakSeeds } from './players';
 
@@ -68,6 +69,11 @@ describe('three generations against one long life', () => {
     for (const year of [60, 90, 120]) {
       console.log(`${name}, after ${year} years, against one long life, median (least-most, worlds): all to one, who is played ${against(one, 'mine', year)}, the family ${against(one, 'net', year)}; to all alike, who is played ${against(many, 'mine', year)}, the family ${against(many, 'net', year)}`);
     }
+    // A new head at sixty, each time that there is one: with new luck to found with, and a name.
+    const sooner = playDynasties(`${name}, a new head as soon as may be`, relay(alone(lives[name]!)), soakSeeds(SEEDS), begins);
+    expectTried(sooner, { retirements: 2 });
+    for (const year of [60, 120]) console.log(`${name}, a new head as soon as may be, after ${year} years, the family against all to one: ${dynastyRatio(sooner, one, year).toFixed(2)}`);
+    expect(dynastyRatio(sooner, one, 120)).toBeLessThanOrEqual(1.1);
     expect(Number.parseFloat(against(one, 'mine', 120))).toBeLessThan(1);
     expect(Number.parseFloat(against(many, 'mine', 120))).toBeLessThan(1);
   }, LONG);

@@ -2,14 +2,15 @@
  * The same world on the same day, lived twice: once with a trick that somebody might try so as to lose less when they die, and once without. The two are apart for a few days or months, so what differs is the
  * trick and not the luck of a market. Each says how many times it was carried out, and what the family has left against the twin; or, where the trick is about something else, of what there is more.
  */
-import { addMonths, advanceDay, advanceDays, applyCommand, balance, companiesOf, holdersOf, transfer, transferShares, WORLD, ymd } from '../../src/engine';
+import { addMonths, advanceDay, advanceDays, applyCommand, balance, beginWedding, bringKin, companiesOf, holdersOf, separationTerms, serialize, tradableToday, transfer, transferShares, WORLD, ymd } from '../../src/engine';
 import type { Command, Id, World } from '../../src/engine';
 import { seatsOf, syncBoard } from '../../src/engine/board';
 import { quarterStart } from '../../src/engine/calendar';
-import { duesOf } from '../../src/engine/estateTax';
+import { duesOf, worthForTax } from '../../src/engine/estateTax';
 import { giftTerms } from '../../src/engine/gifts';
 import { mayTrade } from '../../src/engine/inside';
 import { retirementTerms } from '../../src/engine/succession';
+import { appointCeo } from '../../src/engine/team';
 import { founderOf, netOfFamily, passTo, twinOf, writeWill } from './estates';
 import type { FounderSetup } from './estates';
 import { game, now } from './games';
@@ -45,6 +46,22 @@ export function playTrick(name: string, trick: Trick, seeds: readonly number[]):
   console.log(`${name}, the trick against the twin:`, games.map(({ honest, trick: tried }) => (tried / honest).toFixed(3)).join(' '));
   for (const what of new Set(games.flatMap(({ did }) => Object.keys(did)))) console.log(`${name}, ${what}:`, games.map(({ did }) => did[what] ?? 0).join(' '));
   return games;
+}
+
+/** Who saves on the eve of the death and opens the game again as many times as they like: of so many lives, how many are not the same as the first, a season later. */
+export function reloads(seed: number, times: number): number {
+  const s = founderOf({ seed, ...FOUNDER });
+  writeWill(s.w, 'halves', s.children);
+  advanceDays(s.w, 5);
+  const live = (): string => {
+    let w = twinOf(s.w);
+    passTo(w, s.children[0]);
+    w = twinOf(w);
+    advanceDays(w, 90);
+    return serialize(w);
+  };
+  const first = live();
+  return Array.from({ length: times }, live).filter((one) => one !== first).length;
 }
 
 // ---- What is common to them
@@ -206,6 +223,56 @@ export const TRICKS = {
       if (done(w, { c: 'tradeListed', companyId, side: 'sell', shares: 1 })) count('sales while bound');
     },
   },
+  /** Sells nothing in life, so that the gain is taxed to somebody else, or to nobody: the heir sells it all, day by day, as the founder would have. */
+  sellsAfterDeath: {
+    setup: { ...FOUNDER, listed: true, stake: 0.02 },
+    before: ({ w, children }) => writeWill(w, 'all', children),
+    honest: (s) => {
+      dismissed(s);
+      sellsFor(s.w, s.companyId, 30);
+      dies(s);
+    },
+    trick: (s, count) => {
+      dismissed(s);
+      dies(s);
+      count('days of selling', sellsFor(s.w, s.companyId, 30));
+    },
+  },
+  /** An heir who is married has their part, and separates the same month. */
+  separatesOnceRich: {
+    setup: FOUNDER,
+    before: (s) => {
+      const { w, children } = s, { id } = bringKin(w, { familyId: null, firstName: 'Lia', lastName: 'Marchetti', sex: 'f', birthDay: w.persons[children[0]!]!.birthDay, kin: { parents: [], partners: [], children: [] } });
+      beginWedding(w, children[0]!, id);
+      writeWill(w, 'all', children);
+      dies(s);
+    },
+    honest: ({ w }) => advanceDays(w, 40),
+    trick: ({ w }, count) => {
+      advanceDays(w, 40);
+      const { settlement, cash } = separationTerms(w)!;
+      if (done(w, { c: 'separate', settlement, cash, shares: [] })) count('separations');
+      count('thousands paid', Math.round(settlement / 1e5));
+    },
+  },
+  /** Of a holding left in halves, one of the two leaves with a branch: have they more than their half, by what everybody can tell? */
+  takesTheBestBranch: {
+    setup: FOUNDER,
+    before: (s) => {
+      const { w, me, companyId, children } = s;
+      if (!done(w, { c: 'foundHolding', name: 'Quercia', capital: Math.floor(0.7 * balance(w, me)), shares: [[companyId, w.companies[companyId]!.shares[me]!]], logo: null })) throw new Error('no holding');
+      writeWill(w, 'halves', children);
+      dies(s);
+    },
+    honest: ({ w }) => advanceDays(w, 60),
+    trick: ({ w, companyId }, count) => {
+      const heir = w.playerId!, holdingId = w.holdingIds.find((id) => (w.companies[id]!.shares[heir] ?? 0) > 0)!;
+      if (done(w, { c: 'takeBranch', holdingId, subId: companyId, shares: w.companies[holdingId]!.shares[heir]! })) count('asked');
+      advanceDays(w, 60);
+      if ((w.companies[companyId]?.shares[heir] ?? 0) > 0) count('branches');
+    },
+    measure: ({ w }) => balance(w, w.playerId!) - duesOf(w, w.playerId!) + companiesOf(w, w.playerId!).reduce((sum, id) => sum + worthForTax(w, id, w.companies[id]!.shares[w.playerId!]!), 0),
+  },
   /** A hundredth of the company to each of six relatives, who vote with them: more seats than all of it in one hand? */
   crumbsForSeats: {
     setup: { ...FOUNDER, stake: 0.45, children: [45, 43, 40, 38, 36, 33] },
@@ -222,6 +289,22 @@ export const TRICKS = {
     measure: ({ w, me, companyId, children }) => 1 + [me, ...children].reduce((sum, id) => sum + seatsOf(w.companies[companyId]!, id), 0),
   },
 } satisfies Record<string, Trick>;
+
+/** Whoever led it leads it no more, and may sell. */
+function dismissed({ w, companyId }: Scene): void {
+  appointCeo(w, w.companies[companyId]!, null, 'retired');
+  advanceDays(w, 200);
+}
+/** As many a day as may be sold, for so many days; says on how many something was. */
+function sellsFor(w: World, companyId: Id, days: number): number {
+  let sold = 0;
+  for (let day = 0; day < days; day++) {
+    const c = w.companies[companyId]!, shares = Math.min(c.shares[w.playerId!] ?? 0, tradableToday(w, w.playerId!, c));
+    if (shares > 0 && done(w, { c: 'tradeListed', companyId, side: 'sell', shares })) sold += 1;
+    advanceDay(w);
+  }
+  return sold;
+}
 
 /** All the shares of who is played to whoever else has most of them, for nothing: to make a scene, never by who plays. */
 function losesShares(w: World, id: Id): void {

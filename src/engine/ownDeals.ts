@@ -2,7 +2,7 @@
  * What goes by deals between a holding and who decides for it, relatives and companies of theirs included: when the same shares may go back, and what its partners keep in mind. They remember who dealt so with
  * them, and not in which holding: whoever has lost says no to the next in any that this person decides for, and in what comes of one that has gone into another (R223, R240).
  */
-import { voiceOf } from './blocs';
+import { byVoice, voiceOf } from './blocs';
 import { yearsBetween } from './calendar';
 import { FAIR_WITHIN, publicWorth } from './fairPrice';
 import { isWithSide, othersOf } from './governance';
@@ -22,6 +22,16 @@ const asHolding = (w: World, id: Id): HoldingCompany | null => (w.companies[id]?
 
 /** Who has a part of the holding, there or in one above it, and is not on the side of those. */
 const partnersOf = (w: World, c: Company, sides: Id[]): Id[] => Object.keys(othersOf(w, c, sides)).map(Number).sort((a, b) => a - b);
+
+/** Whoever has a part of the holding, there or in one above it, but those: relatives too, each for themself. What is lost by a deal is theirs. */
+function whoIsIn(w: World, c: Company, butNot: readonly (Id | null)[]): Id[] {
+  const found = new Set<Id>(Object.keys(byVoice(w, c.shares)).map(Number).filter((id) => !butNot.includes(id)));
+  for (const key in c.shares) {
+    const above = asHolding(w, Number(key));
+    if (above !== null && butNot.includes(voiceOf(w, above.id))) for (const id of whoIsIn(w, above, butNot)) found.add(id);
+  }
+  return [...found].sort((a, b) => a - b);
+}
 
 // ---- When they may go back
 
@@ -67,7 +77,8 @@ export function noteDealt(w: World, holdingId: Id, companyId: Id, way: 'in' | 'o
 export function keepInMind(w: World, holdingId: Id, companyId: Id, way: 'in' | 'out', dealerId: Id, shares: number, value: Cents): void {
   const c = asHolding(w, holdingId), withId = c === null ? null : voiceOf(w, holdingId);
   if (c === null || withId === null || shares === 0 || !isWithSide(w, withId, dealerId)) return;
-  const who = partnersOf(w, c, [withId, dealerId]);
+  // Who dealt has only themself to blame.
+  const who = whoIsIn(w, c, [withId, dealerId, voiceOf(w, dealerId)]);
   if (who.length > 0) c.holding.deals = tidy(w, [...c.holding.deals ?? [], { companyId, way, shares, value, day: w.day, withId, who }]);
 }
 
@@ -126,6 +137,6 @@ export function resentments(w: World, c: Company, told: (personId: Id) => void):
   for (const deal of c.holding?.deals ?? []) {
     if (deal.felt === true || deal.withId !== w.playerId || !isFresh(w, deal) || lossBy(w, deal) === 0) continue;
     deal.felt = true;
-    for (const id of partnersOf(w, c, [w.playerId])) if (w.persons[id] !== undefined && deal.who.includes(id)) told(id);
+    for (const id of whoIsIn(w, c, [w.playerId])) if (w.persons[id] !== undefined && deal.who.includes(id)) told(id);
   }
 }

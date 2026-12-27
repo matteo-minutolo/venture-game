@@ -2,7 +2,7 @@
 import type { Estimate, Id } from '../../../src/engine/types';
 import type { CompanyView, GroupLink, GroupNode, GroupPreview, GroupView, HoldingTermsView, HoldingView, HolderRef, OwnerPath, ViaOption } from '../../../src/engine/viewTypes';
 
-const FIRST = 2_000_000_000;
+const FIRST = 900_000_000;
 const about = (value: number): Estimate => ({ low: Math.round(value * 0.8), high: Math.round(value * 1.25), exact: false });
 const ME: HolderRef = { id: 900, name: 'Anna Bruni', kind: 'person' };
 const FRIEND: HolderRef = { id: 901, name: 'Ugo Prati', kind: 'person' };
@@ -90,7 +90,7 @@ export const HOLDING: HoldingView = {
     { companyId: 21, name: 'Beta Energia', isHolding: false, shares: 6_000, part: 0.6, value: about(240_000_00), cost: 200_000_00 },
   ],
   costY: 36_000_00, paidIn: 200_000_00, taxPaid: 1_200_00, lastPaidOutIso: '2040-07-01', blockedSinceIso: null, buyout: null, addMoney: { pricePerShare: 134_00, block: null }, over: [], mergeWith: [{ holdingId: FIRST + 1, name: 'Bruni Moda' }],
-  ifListed: { float: 0.25, before: 1, after: 0.75, staysMine: true, hasPrivate: true }, deeds: NOTHING_IN_THE_WAY,
+  red: null, sellsFrom: 129_98, ifListed: { float: 0.25, before: 1, after: 0.75, staysMine: true, hasPrivate: true }, deeds: NOTHING_IN_THE_WAY,
 };
 /** Half of it is somebody else's, who has named a price: the player answers. */
 export const HOLDING_BLOCKED: HoldingView = {

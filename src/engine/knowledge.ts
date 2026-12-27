@@ -16,6 +16,7 @@ import { holdsPost, rolesOf } from './roles';
 import { WORLD } from './types';
 import type { Ability, Access, Cents, Company, Day, Estimate, Field, Id, Trend, World } from './types';
 import { annualProfit, annualRevenue, revenueByYear, staffFromOutside, trueValuation } from './valuation';
+import { holdingsIn } from './voices';
 
 /** Position of each field in the hash behind its error. */
 const FIELD_INDEX: Record<Field, number> = { revenueY: 0, profitY: 1, cash: 2, valuation: 3 };
@@ -63,7 +64,7 @@ function seesByPost(w: World, observerId: Id, companyId: Id): boolean {
 export function accessOf(w: World, observerId: Id, c: Company): Access {
   if (seesByPost(w, observerId, c.id)) return 'insider';
   // Also through a holding they decide for: what they bring into one they go on seeing.
-  if ((c.shares[observerId] ?? 0) > 0 || (w.holdingIds.length > 0 && decidedShares(w, observerId, c) > 0)) return 'holder';
+  if ((c.shares[observerId] ?? 0) > 0 || (holdingsIn(w, c.id).length > 0 && decidedShares(w, observerId, c) > 0)) return 'holder';
   return c.listed ? 'listed' : 'outsider';
 }
 
@@ -263,6 +264,8 @@ export function growthTrend(w: World, observerId: Id, c: Company): Trend | null 
 /** Whether the holder's stake is enough to see the company's stars from within. */
 export function seesFromWithin(w: World, holderId: Id, companyId: Id): boolean {
   const c = w.companies[companyId]!;
+  // Said at once: nearly all who look at a company have nothing of it.
+  if (c.shares[holderId] === undefined && holdingsIn(w, companyId).length === 0) return false;
   const held = c.sharesOutstanding === 0 ? 0 : decidedShares(w, holderId, c) / c.sharesOutstanding;
   return held > 0 && held >= w.pack.params.knowledge.holderStarsMinStake;
 }

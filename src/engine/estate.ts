@@ -103,6 +103,25 @@ function byRule(w: World, deadId: Id): Parts {
 }
 const othersByBloodOf = (w: World, [deadId]: readonly Id[], whole: Part, into: Parts): void => othersByBlood(w, deadId!, whole, into);
 
+/**
+ * Who has what a will does not say where nobody has it by the rule, for it would be of nobody (R236): whom it wants to go on, or else who is left most by it, by what all of it is worth for the tax, and of two
+ * who are left as much the elder. Null where somebody has it by the rule, or the will names nobody who is alive.
+ */
+export function whoHasTheRest(w: World, deadId: Id): Id | null {
+  const will = w.wills[deadId];
+  if (will === undefined || byRule(w, deadId).size > 0) return null;
+  const mayHave = (id: Id) => id !== deadId && isAlive(w, id);
+  if (will.heirId !== null && mayHave(will.heirId)) return will.heirId;
+  const left = new Map<Id, bigint>();
+  const leave = (line: readonly Bequest[] | undefined, worth: Cents) => {
+    for (const [id, part] of line !== undefined && line.length > 0 ? line : will.rest) if (mayHave(id)) left.set(id, (left.get(id) ?? 0n) + BigInt(worth) * BigInt(part));
+  };
+  leave(will.cash, Math.max(0, balance(w, deadId)));
+  for (const companyId of companiesOf(w, deadId)) leave(will.shares[companyId], worthForTax(w, companyId, companyOf(w, companyId).shares[deadId]!));
+  const all = [...left].sort(([a, one], [b, other]) => (one === other ? w.persons[a]!.birthDay - w.persons[b]!.birthDay || a - b : one > other ? -1 : 1));
+  return all[0]?.[0] ?? null;
+}
+
 /** So much of a thing that cannot be cut further, to each their part; the remainder to whoever comes first of them, by `order`. */
 function divideUp(total: number, parts: Parts, order: readonly Id[]): Map<Id, number> {
   const ids = [...parts.keys()].sort((a, b) => order.indexOf(a) - order.indexOf(b));
@@ -116,11 +135,8 @@ function divideUp(total: number, parts: Parts, order: readonly Id[]): Map<Id, nu
  * does not divide. Empty if there is nobody, or nothing. If they owed more than they had it is theirs all the same, with nothing left of its worth (R231). It moves nothing.
  */
 export function divide(w: World, deadId: Id): EstatePart[] {
-  const will = w.wills[deadId], byBlood = byRule(w, deadId);
-  // Where nobody is by the rule, whoever the will names first has what it does not say: or it would be of nobody, and stay with the dead.
-  const onlyNamed = will === undefined || byBlood.size > 0 ? undefined
-    : [will.heirId, ...[...Object.values(will.shares), will.cash, will.rest].flat().map(([id]) => id)].find((id) => id !== null && id !== deadId && isAlive(w, id));
-  const rule: Parts = onlyNamed == null ? byBlood : new Map([[onlyNamed, ALL]]);
+  const will = w.wills[deadId], onlyNamed = whoHasTheRest(w, deadId);
+  const rule: Parts = onlyNamed === null ? byRule(w, deadId) : new Map([[onlyNamed, ALL]]);
   /** What a line of the will says, whoever is no more replaced by the rule. */
   const parted = (line: readonly Bequest[]): Parts => {
     if (line.length === 0) return rule;

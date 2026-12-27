@@ -4,8 +4,13 @@
  */
 import type { Id, World } from './types';
 
-/** Far above any id of the world, and below 2^32 - 1, up to which the keys of a record come in ascending order. From `KIN_TO` on they are of the great families. */
-export const KIN_FROM = 3_000_000_000, KIN_TO = 3_500_000_000;
+/**
+ * Far above any id of the world, which at the size it is played takes 11,000 a year, and below 2^30: browsers keep whole numbers up to there as they are, and larger ones apart
+ * as fractions, so that a single one in a field of a person or a company would have every other kept anew, and all that reads them slower for years. From 900 million on they
+ * are of holdings; those of the great families come after the relatives.
+ */
+export const KIN_FROM = 950_000_000, KIN_TO = 1_000_000_000;
+export const GREAT_FROM = KIN_TO, GREAT_TO = 1_050_000_000;
 
 /** Whether they came into the world that way: no draw of the world is ever taken for them. */
 export const isKinId = (id: Id): boolean => id >= KIN_FROM && id < KIN_TO;

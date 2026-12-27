@@ -108,7 +108,7 @@ describe('what may not be traded is not brought in nor taken out (I1)', () => {
   const shut = (w: World) => (w.day = quarterStart(w.day) + 60);
   const open = (w: World) => (w.day = quarterStart(w.day) + 5);
   const roads = ({ w, c, h }: ReturnType<typeof leads>): Record<string, Command> => ({
-    contribute: { c: 'contribute', holdingId: h, companyId: c, shares: 1_000, newShares: termsOf(w, h, c, 1_000) },
+    contribute: { c: 'contribute', holdingId: h, companyId: c, shares: 1_000, newShares: termsOf(w, h, c, 1_000, w.playerId!) },
     takeBranch: { c: 'takeBranch', holdingId: h, subId: c, shares: 1 },
     handUp: { c: 'handUp', holdingId: h, companyId: c, shares: 1_000 },
     dissolveHolding: { c: 'dissolveHolding', holdingId: h },
@@ -154,7 +154,7 @@ describe('what may not be traded is not brought in nor taken out (I1)', () => {
     Object.assign(h, { listed: true, price: 1_000_00 });
     h.holding.listedOn = w.day;
     syncBoards(w);
-    const bring = (): Command => ({ c: 'contribute', holdingId: h.id, companyId: c, shares: 1_000, newShares: termsOf(w, h.id, c, 1_000) });
+    const bring = (): Command => ({ c: 'contribute', holdingId: h.id, companyId: c, shares: 1_000, newShares: termsOf(w, h.id, c, 1_000, w.playerId!) });
     shut(w);
     expect(applyCommand(w, bring())).toEqual(refused('insiderPeriod'));
     open(w);
@@ -177,7 +177,7 @@ describe('a vote that passes while the shares may not be traded waits for the fi
     const h = mkHolding(w, { ceoId: me, holders: [[me, 700_000], [partner, 300_000]], cash: 1_000_000_00 }).id;
     w.day = quarterStart(w.day) + from;
     syncBoards(w);
-    expect(applyCommand(w, { c: 'contribute', holdingId: h, companyId: c.id, shares: 10_000, newShares: termsOf(w, h, c.id, 10_000) })).toEqual(OK);
+    expect(applyCommand(w, { c: 'contribute', holdingId: h, companyId: c.id, shares: 10_000, newShares: termsOf(w, h, c.id, 10_000, w.playerId!) })).toEqual(OK);
     const m = change(w, h);
     return { w, me, c, h, m };
   };
@@ -457,7 +457,7 @@ describe('the smaller ones', () => {
       const partner = mkPerson(w).id;
       const h = mkHolding(w, { ceoId: me, holders: [[me, mine * 1_000], [partner, theirs * 1_000]], cash: 10_000_000_00 }).id;
       syncBoards(w);
-      expect(applyCommand(w, { c: 'contribute', holdingId: h, companyId: c, shares: 1_000, newShares: termsOf(w, h, c, 1_000) })).toEqual(OK);
+      expect(applyCommand(w, { c: 'contribute', holdingId: h, companyId: c, shares: 1_000, newShares: termsOf(w, h, c, 1_000, w.playerId!) })).toEqual(OK);
       expect(aiVote(w, change(w, h), partner)).toBe(agrees ? 'yes' : 'no');
     }
   });
@@ -472,7 +472,7 @@ describe('the smaller ones', () => {
     syncBoards(w);
     /** Asks for it, and has the partner vote as they do the day after. */
     const answer = (): 'yes' | 'no' => {
-      const m = openMotion(w, h, 'reshape', me, { what: 0, companyId: c.id, otherId: h, shares: 1_000, newShares: termsOf(w, h, c.id, 1_000), fromId: me });
+      const m = openMotion(w, h, 'reshape', me, { what: 0, companyId: c.id, otherId: h, shares: 1_000, newShares: termsOf(w, h, c.id, 1_000, w.playerId!), fromId: me });
       const vote = aiVote(w, m, partner)!;
       m.votes[partner] = vote;
       Object.assign(m, { status: 'rejected', reported: true, result: { day: w.day, yes: 0, no: 0, outstanding: 1, playerShares: 0 } });

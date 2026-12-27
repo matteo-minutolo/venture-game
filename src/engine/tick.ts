@@ -10,6 +10,7 @@ import { companiesOf } from './captable';
 import { stepFameYear } from './fame';
 import { stepCompanyMonth } from './financials';
 import { splitGrown, stepFoundingDay } from './founding';
+import { stepArrivalsDay } from './arrivals';
 import { awaitAgain, closeMotionsOf, closingHolds, isBoardVoting, keepsHead, namesFormerCeo, refreshAttention, sideOf, stepMotionsDay, voidMotion } from './governance';
 import { fillHole } from './holdingMoney';
 import { stepFundsYear } from './investors';
@@ -35,7 +36,7 @@ import { closeFamilyOf, stepFamilyMonth, stepFamilyYear } from './household';
 import { stepPlayerDay, stepPlayerMonth } from './player';
 import { tidyWork } from './commands';
 import { closeBondsOf } from './bonds';
-import { stepGroupsYear } from './groups';
+import { stepGroupsMonth } from './groups';
 import { stepHoldingsMonth } from './holdingMonth';
 import { isHolding } from './holdings';
 import { stepHoldingPricesDay, stepHoldingsQuarter, stepPartnersDay } from './partners';
@@ -356,6 +357,7 @@ function stepMonth(w: World): void {
   stepAcquisitionsMonth(w);
   // What the player had pending on them was agreed before the news.
   for (const { id } of stepChallengesMonth(w)) cancelPendingOn(w, id);
+  stepGroupsMonth(w);
   stepPlayerMonth(w);
   stepJobsMonth(w);
   stepSetbacksMonth(w);
@@ -428,7 +430,6 @@ function stepYear(w: World): void {
   stepFameYear(w);
   stepFundsYear(w);
   forEachCompany(w, (c) => maybeProposeDividend(w, c));
-  stepGroupsYear(w);
 }
 
 /**
@@ -475,6 +476,7 @@ export function advanceDay(w: World): void {
   stepDiscovery(w);
   if (isMonthStart(w.day)) stepTies(w);
   stepLifeDay(w);
+  stepArrivalsDay(w);
   // The last thing that happens: what follows puts in order what a death has left, as every day.
   if (isHeadDead(w)) passHead(w);
   thawBoards(w, voting);

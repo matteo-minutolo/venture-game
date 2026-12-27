@@ -9,9 +9,10 @@ import { focusOf, pausesForOffers } from '../engine/roles';
 import { FAMILY_NEWS } from '../engine/types';
 import type { Id, News, NewsKind, Round, World } from '../engine/types';
 import { companyOf } from '../engine/util';
-import { buyoutsAwaiting, familyAskViews, lifeAwaiting, REMINDER_DAYS, roundsAwaiting, setbacksAwaiting } from '../engine/views';
+import { greatDayOf } from '../engine/greatDays';
+import { buyoutsAwaiting, familyAskViews, greatDayViews, lifeAwaiting, REMINDER_DAYS, roundsAwaiting, setbacksAwaiting } from '../engine/views';
 import { lifePerson, newsItem } from '../engine/views/news';
-import type { CourseEnd, FamilyAskView, NewsView, TraitMark } from '../engine/viewTypes';
+import type { CourseEnd, FamilyAskView, GreatDayView, NewsView, TraitMark } from '../engine/viewTypes';
 import type { AnswerAlert, CourseAlert, ExecLetAlert, FailedAlert, LifeAlert, OfferAlert, PostAlert, PurchaseAlert, RoundAlert, SeatAlert, SetbackAlert, TickNotice } from './protocol';
 
 
@@ -61,7 +62,7 @@ export function seatsAfterCommand(w: World, before: SeatAlert[]): SeatAlert[] {
 }
 
 /** Of the notices on the working life of the player, those that stop time as decisions do; offers have a choice of their own. */
-const STOPPING: readonly TickNotice['kind'][] = ['setback', 'postLost', 'shortOfCash', 'failed'];
+const STOPPING: readonly TickNotice['kind'][] = ['setback', 'postLost', 'shortOfCash', 'failed', 'buyout'];
 
 /** An answer does only if it is a yes: the player has a post, or is being voted for one, from today. */
 const stopsTime = (notice: TickNotice): boolean =>
@@ -77,7 +78,10 @@ const LEFT_NEWS: readonly NewsKind[] = ['giftAnswers', 'inherited', 'slighted', 
 /** What is told of the life of the player on the day itself: a tie is only in the news. */
 const LIFE_NEWS: readonly NewsKind[] = ['lifeSettled', 'lifeClosed', 'loanEnded', 'approached', ...FAMILY_NEWS, ...LEFT_NEWS];
 /** The same of their group, where it is of theirs: not what they have just done themself, nor what a page says better. */
-const isGroupNews = ({ kind, data, concernsPlayer }: News): boolean => concernsPlayer && (kind === 'holdingBlocked' || (kind === 'buyoutNamed' && data.how === 'asked') || (kind === 'groupChanged' && data.what === 'forced'));
+const isGroupNews = ({ kind, data, concernsPlayer }: News): boolean => concernsPlayer && (kind === 'holdingBlocked' || (kind === 'groupChanged' && data.what === 'forced'));
+
+/** A price that somebody has named to them, or what has come of one: not one that they have just named. */
+const isBuyoutNews = ({ kind, data, concernsPlayer }: News): boolean => concernsPlayer && kind === 'buyoutNamed' && data.how !== 'named';
 
 /** What a day has brought to the working life of the player, and to the rest of it, one list for each notice. */
 interface Work {
@@ -93,7 +97,10 @@ interface Work {
   traits: TraitGained[];
   cards: LifeAlert[];
   life: NewsView[];
+  buyouts: NewsView[];
   family: FamilyAskView[];
+  /** The great days of the family, and the entries that tell them. */
+  great: { days: GreatDayView[]; rows: NewsView[] };
   /** See `focusOfPlayer`. */
   focus: number;
 }
@@ -116,7 +123,7 @@ function inRed(w: World, companyId: Id): Pick<CompanyAlert, 'red'> {
  * left by choice, which is no news to them.
  */
 export function workToday(w: World): Work {
-  const work: Work = { offers: [], setbacks: [], posts: [], answers: [], companies: [], failed: [], people: [], purchases: [], courses: [], traits: [], cards: [], life: [], family: [], focus: focusOfPlayer(w) };
+  const work: Work = { offers: [], setbacks: [], posts: [], answers: [], companies: [], failed: [], people: [], purchases: [], courses: [], traits: [], cards: [], life: [], buyouts: [], family: [], great: { days: [], rows: [] }, focus: focusOfPlayer(w) };
   const { player, day } = w;
   if (!player) return work;
   for (const { id, companyId, kind, area, openedDay } of Object.values(player.jobOffers)) {
@@ -129,12 +136,17 @@ export function workToday(w: World): Work {
     if (openedDay !== day) continue;
     work.cards.push({ cardId: id, defId, person: personId === null ? null : lifePerson(w, personId), companyName: companyId === null ? null : nameOf(w, companyId) });
   }
+  work.great.days = greatDayViews(w, w.playerId!, 1);
   work.family = familyAskViews(w, w.playerId!).filter(({ sinceIso }) => sinceIso === isoFromDay(day));
   for (let i = w.news.length - 1; i >= 0 && w.news[i]!.day === day; i--) {
     const { kind, companyId, data } = w.news[i]!;
     if (kind === 'inherited' && w.dynasty?.heads.at(-1)?.from === day) continue;
+    if (isBuyoutNews(w.news[i]!)) {
+      work.buyouts.unshift(newsItem(w, w.playerId!, w.news[i]!));
+      continue;
+    }
     if (LIFE_NEWS.includes(kind) || isGroupNews(w.news[i]!)) {
-      work.life.unshift(newsItem(w, w.playerId!, w.news[i]!));
+      (greatDayOf(w.news[i]!) === null ? work.life : work.great.rows).unshift(newsItem(w, w.playerId!, w.news[i]!));
       continue;
     }
     // One they have left is no news to them.
@@ -149,7 +161,7 @@ export function workToday(w: World): Work {
     const post = { ...company, post: data.kind as PostAlert['post'], area: (data.area ?? null) as PostAlert['area'] };
     if (kind === 'postLost' && data.how !== 'resigned') work.posts.unshift({ ...post, how: data.how as PostLostAlert['how'], why: (data.why ?? null) as PostLostAlert['why'] });
     if (kind === 'shortOfCash') work.companies.unshift({
-      ...company, ...(data.belowZero === 1 && inRed(w, companyId)), delegated: data.delegated === 1,
+      ...company, ...(data.holding !== undefined ? { holding: { how: data.holding as 'sells' | 'fails', dayIso: isoFromDay(Number(data.until)), isBelow: data.belowZero === 1 } } : data.belowZero === 1 && inRed(w, companyId)), delegated: data.delegated === 1,
       ...(data.founder === 1 && { founder: true as const }), ...(data.yourVote === 1 && { yourVote: true as const }),
       ...(data.nobody === 1 && { nobody: true as const }),
     });
@@ -179,14 +191,16 @@ export function workToday(w: World): Work {
 
 /** The overload is told once, on the day they come to have too much to do, and not each time it gets worse. */
 function workNotices(
-  w: World, { offers, setbacks, posts, answers, companies, failed, people, purchases, courses, traits, cards, life, family, focus }: Work, focusBefore: number,
+  w: World, { offers, setbacks, posts, answers, companies, failed, people, purchases, courses, traits, cards, life, buyouts, family, great, focus }: Work, focusBefore: number,
 ): TickNotice[] {
   const notices: TickNotice[] = [];
   if (offers.length > 0) notices.push({ kind: 'jobOffer', offers, stops: pausesForOffers(w) });
   if (setbacks.length > 0) notices.push({ kind: 'setback', setbacks });
   if (cards.length > 0) notices.push({ kind: 'life', cards, stops: w.settings.pauseOnLife ?? true });
   if (family.length > 0) notices.push({ kind: 'family', asks: family, stops: w.settings.pauseOnLife ?? true });
+  if (great.days.length > 0) notices.push({ kind: 'greatDay', ...great, stops: w.settings.pauseOnLife ?? true });
   if (life.length > 0) notices.push({ kind: 'lifeNews', rows: life });
+  if (buyouts.length > 0) notices.push({ kind: 'buyout', rows: buyouts });
   if (posts.length > 0) notices.push({ kind: 'postLost', posts });
   if (answers.length > 0) notices.push({ kind: 'applicationAnswered', answers });
   if (companies.length > 0) notices.push({ kind: 'shortOfCash', companies });
@@ -211,7 +225,7 @@ export function workAfterCommand(w: World, before: Work): TickNotice[] {
     answers: fresh(now.answers, before.answers), companies: fresh(now.companies, before.companies),
     failed: fresh(now.failed, before.failed), people: fresh(now.people, before.people), purchases: fresh(now.purchases, before.purchases),
     courses: fresh(now.courses, before.courses), traits: fresh(now.traits, before.traits),
-    cards: fresh(now.cards, before.cards), life: fresh(now.life, before.life), family: fresh(now.family, before.family), focus: now.focus,
+    cards: fresh(now.cards, before.cards), life: fresh(now.life, before.life), buyouts: fresh(now.buyouts, before.buyouts), family: fresh(now.family, before.family), great: { days: fresh(now.great.days, before.great.days), rows: fresh(now.great.rows, before.great.rows) }, focus: now.focus,
   }, before.focus);
 }
 
@@ -224,8 +238,8 @@ export function workAfterCommand(w: World, before: Work): TickNotice[] {
  * stopped by what a board decides. A round is told in any case, but stops time
  * only when it opens; a bid for the player's shares, on the day it comes and
  * however few they are, since it does not last long. A seat won or lost today is
- * told, and does not stop time. Of their working life, a setback, the loss of a post, a yes to an application, a company short of cash and one of theirs that has failed stop time;
- * an offer of work and what happens in their life do by choices of their own (`pausesForOffers`, `Settings.pauseOnLife`); the rest does not. `focusBefore`: what `focusOfPlayer` said before the day.
+ * told, and does not stop time. Of their working life, a setback, the loss of a post, a yes to an application, a company short of cash, one of theirs that has failed and a price named in a holding of theirs stop time;
+ * an offer of work, what happens in their life and the great days of their family do by choices of their own (`pausesForOffers`, `Settings.pauseOnLife`); the rest does not. `focusBefore`: what `focusOfPlayer` said before the day.
  */
 export function alertsOf(w: World, focusBefore = focusOfPlayer(w)): { stops: boolean; notices: TickNotice[] } {
   const player = w.playerId;
@@ -259,6 +273,6 @@ export function alertsOf(w: World, focusBefore = focusOfPlayer(w)): { stops: boo
   notices.push(...work);
   const asks = bids.length > 0 || work.some(stopsTime);
   const stops = w.passing !== null || hasDecision || opened.some((r) => counts(r.companyId)) || (autoPauseOnDecision && asks)
-    || work.some((n) => (n.kind === 'jobOffer' || n.kind === 'life' || n.kind === 'family') && n.stops);
+    || work.some((n) => (n.kind === 'jobOffer' || n.kind === 'life' || n.kind === 'family' || n.kind === 'greatDay') && n.stops);
   return { stops, notices };
 }

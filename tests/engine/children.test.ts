@@ -284,7 +284,7 @@ describe('who may have a child, and when', () => {
     w.persons[me]!.birthDay = w.day - Math.ceil(30 * YEAR);
     for (let i = 0; i < 6; i++) bearChild(w, [me, spouse], w.day);
     expect([childBlock(w), adoptionBlock(w)]).toEqual(['enoughChildren', 'enoughChildren']);
-    expect(familyView(w, me)!.child).toEqual({ wants: false, block: 'enoughChildren' });
+    expect(familyView(w, me)!.child).toEqual({ wants: false, wishedIso: null, block: 'enoughChildren' });
     expect(adoptionView(w, me).block).toBe('enoughChildren');
   });
 
@@ -312,8 +312,11 @@ describe('who may have a child, and when', () => {
     expect(last(w, 'childCame')).toMatchObject({ personId: id, concernsPlayer: true, data: { how: 'born', otherId: spouse, other: 'Bruno Costa' } });
     expect(said(w, 'childCame')).toBe(`È nat${child.sex === 'f' ? 'a' : 'o'} ${child.firstName} Bruni, tu${child.sex === 'f' ? 'a figlia' : 'o figlio'}.`);
     expect(familyAsks(w)).toEqual([{ kind: 'name', personId: id, since: w.day, until: w.day + 60 }]);
-    // Their character is no secret at home.
-    expect(traitsSeen(w, me, id)).toEqual({ known: traitsOf(w, id), more: false });
+    // Nobody can tell yet what a baby is like; once it shows, it is no secret at home.
+    expect([traitsSeen(w, me, id), familyView(w, me)!.children[0]!.traits]).toEqual([{ known: [], more: false }, []]);
+    const grown = structuredClone(w);
+    grown.day = addMonths(w.day, 12 * 4 + 1);
+    expect(traitsSeen(grown, me, id)).toEqual({ known: traitsOf(w, id), more: false });
     expect(checkInvariants(w)).toEqual([]);
     expect(JSON.stringify(deserialize(serialize(w)))).toBe(JSON.stringify(w));
     const name = (firstName: string, personId = id) => applyCommand(w, { c: 'nameChild', personId, firstName });
@@ -539,7 +542,7 @@ describe('growing up', () => {
 
   it('something that happens may form one: never the opposite of what they are, nor more than four', () => {
     const { w, me, spouse } = couple({ world: mkWorld(791) });
-    const id = bearChild(w, [me, spouse], w.day);
+    const id = bearChild(w, [me, spouse], addMonths(w.day, -12 * 9));
     setExtra(w.persons[id]!, 'traits', ['prudente', 'leale']);
     for (const trait of ['temerario', 'leale', 'temprato', 'nulla']) formTrait(w, id, trait);
     expect(traitsOf(w, id)).toEqual(['prudente', 'leale']);
@@ -554,9 +557,9 @@ describe('growing up', () => {
     bearChild(w, [me, spouse], w.day - Math.ceil(17.9 * YEAR));
     bearChild(w, [me, spouse], w.day - Math.ceil(18.1 * YEAR));
     w.player!.lifestyle = 0;
-    expect(childrenCostM(w)).toBe(800_00);
+    expect(childrenCostM(w)).toBe(400_00);
     w.player!.lifestyle = 2;
-    expect(childrenCostM(w)).toBe(5_000_00);
+    expect(childrenCostM(w)).toBe(2_500_00);
     w.playerId = null;
     expect(childrenCostM(w)).toBe(0);
   });
@@ -629,7 +632,7 @@ describe('a family is nobody else\'s business', () => {
     const play = (reloads: boolean) => {
       let w = couple({ fertile: false }).w;
       applyCommand(w, { c: 'tryForChild', on: true });
-      for (let day = 0; day < 900; day++) {
+      for (let day = 0; day < 1_800; day++) {
         advanceDay(w);
         if (reloads && day % 97 === 0) w = deserialize(serialize(w));
       }

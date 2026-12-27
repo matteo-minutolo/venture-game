@@ -7,7 +7,8 @@
 import { quarterStart } from './calendar';
 import { meet } from './careers';
 import { fameOf, fameStars } from './fame';
-import { isMinor, relationOf } from './kin';
+import { addMonths } from './calendar';
+import { isMinor, kinOf, relationOf } from './kin';
 import { countIn, countedOf, foretelling, leverAmong, leverOf, matchOf, traitsOf } from './traits';
 import type { Ability, Bond, Company, Day, Id, Note, NoteKind, Tie, TraitId, World } from './types';
 import { addWorkNews } from './workIds';
@@ -31,19 +32,37 @@ interface Minds {
   others: readonly TraitId[];
   /** How many times as long as for most a thing is kept in mind: longer by who does not forget, and of who is not forgotten. */
   lasting: number;
+  /** Of a child and a parent, the day on which the child is of age: what they lived together before it is kept in mind for much longer. */
+  childhood?: Day;
+}
+
+/** What `from` is to `to` by birth, adoption or marriage, one step away; null for nothing. */
+function bornOrWed(w: World, from: Id, to: Id): 'child' | 'parent' | 'spouse' | null {
+  const person = w.persons[from];
+  if (person?.kin === undefined) return null;
+  if (person.wed?.to === to) return 'spouse';
+  const { parents, children } = kinOf(w, from);
+  return parents.includes(to) ? 'child' : children.includes(to) ? 'parent' : null;
+}
+/** The day on which the child is of age, if one is a child of the other. */
+function childhoodOf(w: World, from: Id, to: Id): Pick<Minds, 'childhood'> {
+  const what = bornOrWed(w, from, to);
+  const child = what === 'child' ? w.persons[from] : what === 'parent' ? w.persons[to] : undefined;
+  return child === undefined ? {} : { childhood: addMonths(child.birthDay, 12 * 18) };
 }
 const minds = (w: World, theirs: readonly TraitId[], others: readonly TraitId[]): Minds =>
   ({ theirs, others, lasting: 2 ** ((leverAmong(w, theirs, 'fade') + leverAmong(w, others, 'fade')) / 2) });
 
 /** What a note counts for today: less every day, in a straight line, down to nothing. */
-const leftOf = (w: World, [kind, day, weight]: Note, { lasting }: Minds): number =>
-  weight * Math.max(0, 1 - (w.day - day) / (w.pack.params.bonds.years[kind] * DAYS_A_YEAR * lasting));
+const leftOf = (w: World, [kind, day, weight]: Note, { lasting, childhood = -Infinity }: Minds): number =>
+  weight * Math.max(0, 1 - (w.day - day) / (w.pack.params.bonds.years[kind] * DAYS_A_YEAR * lasting * (day < childhood ? w.pack.params.bonds.childhood : 1)));
 
 /** All that they are, whether the player has discovered it or not; but where something is foretold to the player only what they know (`foretelling`). */
-const mindsOf = (w: World, from: Id, to: Id): Minds => minds(w, countedOf(w, from), countedOf(w, to));
+const mindsOf = (w: World, from: Id, to: Id): Minds => ({ ...minds(w, countedOf(w, from), countedOf(w, to)), ...childhoodOf(w, from, to) });
 
 /** What is written, and what is forgotten, never depends on what they are like: it is shown, and would tell what the player has not discovered. */
-const plainMinds = (w: World, to: Id): Minds => minds(w, [], to === w.playerId ? traitsOf(w, to) : []);
+const plainMinds = (w: World, from: Id, to: Id): Minds => ({ ...plainOf(w, to), ...childhoodOf(w, from, to) });
+const plainOf = (w: World, to: Id): Minds => minds(w, [], to === w.playerId ? traitsOf(w, to) : []);
 
 const strengthOf = (w: World, { notes }: Bond, by: Minds): number => notes.reduce((sum, one) => sum + Math.abs(leftOf(w, one, by)), 0);
 
@@ -64,8 +83,8 @@ function makeRoom(w: World, all: readonly { from: Id; bond: Bond }[]): boolean {
   const free = all.filter(({ bond }) => bond.tie === undefined);
   // Those about the player are all by what the same person is like: asked once.
   const byWhom = new Map<Id, Minds>();
-  for (const { bond: { to } } of free) if (!byWhom.has(to)) byWhom.set(to, plainMinds(w, to));
-  const gone = free[weakest(free, ({ bond }) => strengthOf(w, bond, byWhom.get(bond.to)!))];
+  for (const { bond: { to } } of free) if (!byWhom.has(to)) byWhom.set(to, plainOf(w, to));
+  const gone = free[weakest(free, ({ from, bond }) => strengthOf(w, bond, { ...byWhom.get(bond.to)!, ...childhoodOf(w, from, bond.to) }))];
   if (gone === undefined) return false;
   const left = w.bonds[gone.from]!.filter((bond) => bond !== gone.bond);
   if (left.length === 0) delete w.bonds[gone.from];
@@ -95,8 +114,8 @@ function folded([kind, dayA, a, companyA, cardA]: Note, [, dayB, b, companyB, ca
 }
 
 /** Brings them down to as many as are kept: what counts for nothing any more goes, then the two weakest of a kind become one, then the weakest goes. */
-function tidyNotes(w: World, bond: Bond): void {
-  const plain = plainMinds(w, bond.to);
+function tidyNotes(w: World, from: Id, bond: Bond): void {
+  const plain = plainMinds(w, from, bond.to);
   const strength = (one: Note) => Math.abs(leftOf(w, one, plain));
   if (bond.notes.length > MOST_NOTES) bond.notes = bond.notes.filter((one) => strength(one) > 0);
   while (bond.notes.length > MOST_NOTES) {
@@ -113,6 +132,9 @@ export const isParent = (w: World, personId: Id): boolean => (w.playerId === nul
 
 /** Whether that person and the player are married: they may part, but are no rivals. */
 const isMarried = (w: World, personId: Id): boolean => w.playerId !== null && w.persons[w.playerId]?.wed?.to === personId;
+
+/** Whether they could ever become a rival of the player: whatever they hold against them, a parent, who they are married to and a child who is not of age are what they are. */
+export const mayTurn = (w: World, personId: Id): boolean => !isParent(w, personId) && !isMarried(w, personId) && !isMinor(w, personId);
 
 /** Whether what somebody holds against the player is enough for a quarrel: something so serious that it would do alone, or more than one thing. */
 function isQuarrel(w: World, { notes }: Bond, by: Minds): boolean {
@@ -134,20 +156,19 @@ export function note(w: World, from: Id, to: Id, kind: NoteKind, companyId?: Id,
   const bond = bondBetween(w, from, to);
   // With so many friends there is no room for somebody new.
   if (bond === null) return;
-  const plain = plainMinds(w, to);
+  const plain = plainMinds(w, from, to);
   const had = bond.notes.reduce((sum, one) => sum + (one[0] === kind ? leftOf(w, one, plain) : 0), 0);
   // Each time a part of the one before: as much as is missing to what they would add up to for ever.
   const weight = event?.weight ?? Math.round(part * (weights[kind] - had * (1 - again)));
   if (weight === 0 || (event === undefined && Math.sign(weight) !== Math.sign(weights[kind]))) return;
   bond.notes.push([kind, w.day, weight, companyId ?? null, ...(event === undefined ? [] : [event.cardId])] as Note);
-  tidyNotes(w, bond);
+  tidyNotes(w, from, bond);
   if (to === w.playerId && weight < 0) fallOut(w, from, bond);
 }
 
-/** Whoever holds enough against the player to be a rival is one from today. Whatever they hold, a parent, who they are married to and a child are what they are. */
+/** Whoever holds enough against the player to be a rival is one from today; but not who is what they are whatever they hold (`mayTurn`). */
 function fallOut(w: World, from: Id, bond: Bond): void {
-  const isTheirOwn = isParent(w, from) || isMarried(w, from) || isMinor(w, from);
-  if (bond.tie !== 'rival' && !isTheirOwn && isQuarrel(w, bond, plainMinds(w, bond.to)) && opinionOf(w, from, bond.to) <= w.pack.params.bonds.ties.rivalAt) setTie(w, from, 'rival', 'affront');
+  if (bond.tie !== 'rival' && mayTurn(w, from) && isQuarrel(w, bond, plainMinds(w, from, bond.to)) && opinionOf(w, from, bond.to) <= w.pack.params.bonds.ties.rivalAt) setTie(w, from, 'rival', 'affront');
 }
 
 /** Who feels left out today of what somebody has left, for the player has had the most: written before the player was who is played (`settleEstate`, estate.ts), they may be a rival only now. Ascending. */
@@ -160,8 +181,8 @@ export function slightedToday(w: World): Id[] {
 
 // ---- What comes of them
 
-/** One of the reasons of an opinion; `character` comes from who they are and not from what has happened. */
-export interface OpinionReason { kind: NoteKind | 'character' | 'fame'; value: number; day: Day | null; companyId: Id | null; /** Of an `event`, the life card. */ cardId: string | null }
+/** One of the reasons of an opinion; `character` comes from who they are and not from what has happened, and `kin` from what they are to each other: it never fades. */
+export interface OpinionReason { kind: NoteKind | 'character' | 'fame' | 'kin'; value: number; day: Day | null; companyId: Id | null; /** Of an `event`, the life card. */ cardId: string | null }
 export interface Opinion {
   /** From -100 to 100, whole: the sum of the reasons. */
   value: number;
@@ -188,7 +209,9 @@ function opinionWith(w: World, from: Id, to: Id, by: Minds): Opinion {
   const notes = w.bonds[from]?.find((bond) => bond.to === to)?.notes ?? [];
   // Of who is easy to like the good counts for more and the bad for less; of who is not, the other way round.
   const warmth = leverAmong(w, by.others, 'warmth');
+  const own = to === w.playerId ? bornOrWed(w, from, to) : null;
   const reasons: OpinionReason[] = [
+    { kind: 'kin', value: own === null ? 0 : w.pack.params.bonds.kin[own], day: null, companyId: null, cardId: null },
     { kind: 'character', value: affinity(w, by), day: null, companyId: null, cardId: null },
     ...notes.map((one): OpinionReason => {
       const left = leftOf(w, one, by);
@@ -218,7 +241,7 @@ function opinionWith(w: World, from: Id, to: Id, by: Minds): Opinion {
 }
 
 const haveMet = (w: World, personId: Id): boolean =>
-  countIn(w) && w.player != null && personId !== w.playerId && isThere(w, personId) && w.player.met[personId] !== undefined;
+  countIn(w) && w.player != null && personId !== w.playerId && isThere(w, personId) && (w.player.met[personId] !== undefined || bornOrWed(w, personId, w.playerId!) === 'child');
 
 /**
  * What somebody thinks of the player, whole, from -100 to 100: what moves what they do. Never to be shown, not even in a word: it counts traits that the player has not
@@ -244,6 +267,9 @@ export function seenOpinion(w: World, personId: Id): Opinion | null {
   const me = w.playerId!;
   return foretelling(me, () => opinionWith(w, personId, me, mindsOf(w, personId, me)));
 }
+
+/** The same, whole, but for what they are to the player by birth or by marriage: what comes of what they have lived, and of what they are like. 0 for who has never met them. */
+export const seenFeeling = (w: World, personId: Id): number => (seenOpinion(w, personId)?.reasons ?? []).reduce((sum, { kind, value }) => (kind === 'kin' ? sum : sum + value), 0);
 
 /** Whether what others think of the player counts for nothing now: see `unmoved`. */
 let isUnmoved = false;
@@ -429,7 +455,7 @@ export function handOnContacts(w: World, beforeId: Id, opinions: ReadonlyMap<Id,
     known.add(id);
     meet(w, id);
     bond.notes.push(['heirOf', w.day, weight, null]);
-    tidyNotes(w, bond);
+    tidyNotes(w, id, bond);
     passed += 1;
   }
   return passed;

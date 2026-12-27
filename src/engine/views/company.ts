@@ -1,5 +1,6 @@
 /** The page of a company, or what is left of it. */
 import { isoFromDay, quarterStart } from '../calendar';
+import { backFrom } from '../reshape';
 import { isTheirs } from '../blocs';
 import { knowsOfBidFor } from '../board';
 import { booksOf, saleRate } from '../books';
@@ -98,7 +99,11 @@ export function actingView(w: World, obs: Id, companyId: Id, holdingId: Id): Act
   const c = w.companies[companyId], holding = w.companies[holdingId];
   if (c === undefined || holding === undefined || !isTheirs(w, obs, holdingId)) return null;
   const position = positionView(w, obs, c, holdingId);
-  return position && { via: viaOf(w, obs, holding), position, openRound: roundView(w, obs, c, holdingId), taxRate: saleRate(w, holdingId, companyId), saleTax: saleTaxView(w, holdingId, companyId), block: mayOwn(w, holdingId, companyId) };
+  const back = (way: 'in' | 'out') => backFrom(w, holdingId, companyId, way), [backIn, backOut] = [back('in'), back('out')];
+  return position && {
+    ...(backIn !== null && { backIn: isoFromDay(backIn) }), ...(backOut !== null && { backOut: isoFromDay(backOut) }),
+    via: viaOf(w, obs, holding), position, openRound: roundView(w, obs, c, holdingId), taxRate: saleRate(w, holdingId, companyId), saleTax: saleTaxView(w, holdingId, companyId), block: mayOwn(w, holdingId, companyId),
+  };
 }
 
 /** What keeps the player from trading its shares now: the post they have or have just left there, or that they know who is about to offer for it. */

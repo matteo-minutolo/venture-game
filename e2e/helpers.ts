@@ -66,8 +66,9 @@ export const dateOf = async (page: Page): Promise<string> => dayOf((await page.g
 
 type Speed = '1' | '2' | '3' | '4';
 
+/** False too where a page has just taken the place of everything, the buttons of time with it: whoever waited for them would wait for ever. */
 const isStill = async (page: Page) =>
-  (await page.getByRole('button', { name: 'Pausa', exact: true }).getAttribute('aria-pressed')) === 'true';
+  (await page.getByRole('button', { name: 'Pausa', exact: true }).getAttribute('aria-pressed', { timeout: 1_000 }).catch(() => null)) === 'true';
 
 /**
  * Lets time run until that is so. Where something stops time on the way (a job offer, say), it goes on:
@@ -77,9 +78,11 @@ export async function runTill(page: Page, isOver: () => Promise<boolean>, key: S
   await expect.poll(async () => {
     if (await isOver()) return true;
     if (!(await isStill(page))) return false;
-    // Time may have stopped by itself just now, with the reason not yet on the page: pressing at once would run past it.
-    await page.waitForTimeout(150);
-    if (await isOver()) return true;
+    // Time may have stopped by itself just now, with the reason not yet on the page, longer on a slow machine: pressing at once would run past it.
+    for (let wait = 0; wait < 4; wait++) {
+      await page.waitForTimeout(150);
+      if (await isOver()) return true;
+    }
     if (await isStill(page)) await page.keyboard.press(key);
     return false;
   }, { timeout, intervals: [100] }).toBe(true);

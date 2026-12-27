@@ -8,11 +8,13 @@
 import { addMonths } from './calendar';
 import { carryOutChild, childrenCostM, stepChildrenMonth } from './children';
 import { setExtra } from './columns';
+import { wouldEnd } from './arrivals';
 import { careCostM, carryOutHealth, stepHealthMonth, waitsForCare } from './health';
 import { isCloseKin, isMinor, isTold, kinOf, relationOf } from './kin';
 import { isKinId } from './kinIds';
 import { carryOutMarriage, spouseCostM, stepMarriageMonth } from './marriage';
 import { carryOutPlacing } from './placing';
+import { stepMomentsMonth } from './moments';
 import { letGoOfFar, stepRelativesMonth } from './relatives';
 import { asksStudies, carryOutSchooling, inCareOf, schoolingCostM, stepSchoolingMonth } from './schooling';
 import { houseCostM } from './succession';
@@ -61,6 +63,7 @@ export function stepFamilyMonth(w: World): Id[] {
   stepChildrenMonth(w);
   stepSchoolingMonth(w);
   stepRelativesMonth(w);
+  stepMomentsMonth(w);
   return stepHealthMonth(w);
 }
 
@@ -71,22 +74,22 @@ export function stepFamilyYear(w: World): void {
 
 // ---- What it costs
 
-/** What the family of the player costs them a month, part by part; the way of life is the player's own. */
-export function livingCosts(w: World): { own: Cents; spouse: Cents; children: Cents; schools: Cents; care: Cents; house: Cents } {
-  const own = w.player == null ? 0 : w.pack.params.lifestyles[w.player.lifestyle];
+/** What the family of the player costs them a month, part by part: with that way of life, or the player's own of today. */
+export function livingCosts(w: World, lifestyle = w.player?.lifestyle): { own: Cents; spouse: Cents; children: Cents; schools: Cents; care: Cents; house: Cents } {
+  const own = lifestyle === undefined ? 0 : w.pack.params.lifestyles[lifestyle];
   if (!familyGoesOn(w)) return { own, spouse: 0, children: 0, schools: 0, care: 0, house: 0 };
-  return { own, spouse: spouseCostM(w), children: childrenCostM(w), schools: schoolingCostM(w), care: careCostM(w), house: houseCostM(w) };
+  return { own, spouse: spouseCostM(w, lifestyle), children: childrenCostM(w, lifestyle), schools: schoolingCostM(w), care: careCostM(w), house: houseCostM(w) };
 }
 
 /** What the player spends a month to live, all together: whoever takes it, foresees it or shows it asks here. */
-export const livingCostM = (w: World): Cents => Object.values(livingCosts(w)).reduce((sum, part) => sum + part, 0);
+export const livingCostM = (w: World, lifestyle = w.player?.lifestyle): Cents => Object.values(livingCosts(w, lifestyle)).reduce((sum, part) => sum + part, 0);
 
 // ---- What waits for a choice
 
 /** The player has been asked to marry; who they are married to thinks of leaving; a child has just come and may be given another name; a school, or what to study, is to be chosen; somebody at home, the player included, is seriously ill, and how they are looked after is. */
-export type FamilyAskKind = 'proposal' | 'cold' | 'name' | 'school' | 'studies' | 'care';
-/** `since`: the day it came up; `until`: the last day on which the answer counts, after which things go on as they are. */
-export interface FamilyAsk { kind: FamilyAskKind; personId: Id; since: Day; until: Day }
+export type FamilyAskKind = 'proposal' | 'cold' | 'name' | 'school' | 'studies' | 'care' | 'heirs';
+/** `since`: the day it came up; `until`: the last day on which the answer counts, after which things go on as they are. Null where nobody can say: of `heirs`, that nobody would go on, there is time while they live. */
+export interface FamilyAsk { kind: FamilyAskKind; personId: Id; since: Day; until: Day | null }
 
 /** Oldest first. All of it is read off what is kept for other reasons: nothing waits by itself, and nothing has to be closed. */
 export function familyAsks(w: World): FamilyAsk[] {
@@ -105,6 +108,8 @@ export function familyAsks(w: World): FamilyAsk[] {
     if (since !== undefined) asks.push({ kind: asksStudies(w, personId) ? 'studies' : 'school', personId, since, until: since + answerDays });
   }
   for (const { id, ill } of waitsForCare(w)) asks.push({ kind: 'care', personId: id, since: ill.since, until: addMonths(ill.since, 1) });
+  // Until the day on which it is told, which stops time, it is as if it had always been there.
+  if (wouldEnd(w)) asks.push({ kind: 'heirs', personId: w.playerId!, since: w.dynasty!.grace!.told ?? w.startDay, until: null });
   return asks.sort((a, b) => a.since - b.since || a.personId - b.personId);
 }
 
@@ -116,15 +121,17 @@ export type FamilyTold = {
   courtshipEnded: { why: CourtshipEnd };
   proposalReceived: Record<string, never>;
   /** Of the player who they have married; of a relative, that they have married `other`: `by` says which. */
-  married: { by: 'player' | 'relative' };
+  married: { by: 'player' | 'relative'; relation?: string };
   /** `paid` in cash, `shares` of so many companies; both only of the player's. */
   parted: { by: 'player' | 'them' | 'relative'; paid?: Cents; shares?: number };
   marriageCold: Record<string, never>;
   /** `personId` is the child, `otherId` the other parent of a child of the player's, if there is one, or the relative whose child it is. */
-  childCame: { how: 'born' | 'adopted' | 'relative' };
+  childCame: { how: 'born' | 'adopted' | 'relative'; relation?: string };
   cameOfAge: Record<string, never>;
   /** Of who has studied after coming of age, and has finished. */
   studiesOver: Record<string, never>;
+  /** Of a child of the player's. `why`: like who lives with them, or who teaches them, who is `otherId`; by themself; or by what they have lived, the card `def`. */
+  traitFormed: { trait: string; why: 'home' | 'mentor' | 'own' | 'card'; def?: string };
   /** `condition` is one of `CONDITIONS`; `mine`: of the player. */
   healthChanged: { condition: string; how: 'began' | 'over'; mine?: 1 };
   /** What they were to the player (`Relation`), and at what age. */
@@ -135,9 +142,11 @@ export type CourtshipEnd = 'player' | 'them' | 'married' | 'died';
 /** Tells the player something of their family: takes no id of the world, and says the name of who else is in it, for they may be forgotten. */
 export function tellFamily<K extends FamilyNews>(w: World, kind: K, personId: Id, data: FamilyTold[K], otherId?: Id): void {
   const other = otherId === undefined ? undefined : w.persons[otherId] ?? w.past[otherId];
+  // What they are to the player on that day: they may be forgotten, or part.
+  const relation = kind === 'married' || kind === 'childCame' ? relationOf(w, w.playerId!, personId) : null;
   addWorkNews(w, {
     kind, companyId: null, personId,
-    data: { ...(data as Record<string, string | number>), ...(other !== undefined && { otherId: other.id, other: `${other.firstName} ${other.lastName}` }) },
+    data: { ...(data as Record<string, string | number>), ...(relation !== null && { relation }), ...(other !== undefined && { otherId: other.id, other: `${other.firstName} ${other.lastName}` }) },
   }, true);
 }
 

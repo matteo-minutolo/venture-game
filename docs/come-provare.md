@@ -20,7 +20,7 @@ I numeri con l'asterisco (*) possono cambiare con la taratura.
 2. **Il motivo più forte sono le tasse quando vendi.** Una holding paga l'1,2%* sul guadagno, tu il 26%*. Ma solo se ha almeno il 10%* di quell'azienda, e da almeno un anno*.
 3. **Con una o due aziende piccole aspetta.** Crearla costa € 5.000*, poi € 20.000 l'anno* più € 8.000* per ogni azienda, anche quando non guadagni niente.
 
-Ti serve un'azienda cresciuta un po': quelle che sono ancora un'idea restano in mano tua.
+Ti serve un'azienda arrivata alla fase **Prima crescita**. Una che hai fondato tu e che è ancora in **Idea** o in **Avvio** non può entrarci: ci vogliono di solito alcuni anni. Accanto leggi «non ancora».
 
 ### 2. Crea la prima
 
@@ -53,7 +53,10 @@ Sei sulla **mappa del gruppo**: chi possiede che cosa, chi comanda, e quanto è 
 
 - **Scioglila**: la holding finisce, e quello che ha va a chi la possiede. Se sta sotto un'altra, va a quella sopra.
 - **Unisci due holding**: una entra nell'altra. Vale fra due che non stanno una sopra l'altra.
+- **Fai un prezzo**: solo quando i soci litigano. Dici quanto vale un'azione, e l'altro compra le tue quote, ti vende le sue o dice di no. Il gioco si ferma e ti dice com'è finita.
 - **Esci con un ramo**: restituisci quote della holding e prendi in mano tua un'azienda che c'è sotto. Serve se hai dei soci.
+
+**Attento ai suoi soldi.** Quando bastano per meno di sei mesi il gioco si ferma e te lo dice. Sulla pagina della holding leggi che cosa puoi fare, e da che giorno sarebbe costretta a vendere.
 
 **Attento alla borsa.** Se porti in borsa una holding, un quarto* va a chi compra. E finché possiede aziende non quotate non la puoi più sciogliere.
 
@@ -66,11 +69,61 @@ Dimmi soprattutto:
 
 Scelte fatte al posto tuo e cose da sapere: `docs/decisioni-strato-4b.md`.
 
+## Già uscito prima: la tua famiglia
+
+Puoi **conoscere qualcuno, sposarti, avere dei figli o adottarli, e vederli crescere**. Trovi tutto in *Famiglia*, nel menu.
+
+I numeri con l'asterisco (*) sono quelli scelti con la taratura: possono cambiare ancora nelle prossime consegne.
+
+### 1. Conosci qualcuno
+
+1. Comincia una **partita nuova** e apri *Famiglia*. Premi **Conoscere qualcuno**.
+2. Di' chi vuoi incontrare e dove. Di ognuno vedi il volto, l'età e un tratto del carattere. Premi **Invita**.
+3. Sotto **Passate del tempo insieme** scegli **Una serata insieme**. Prima leggi quanto costa e quanta attenzione ti prende.
+4. Fai passare qualche mese e ripeti. Quando la pagina dice «Se glielo chiedi, direbbe di sì», puoi chiederlo. Servono almeno nove mesi*. A volte te lo chiede l'altra persona.
+
+### 2. Fai crescere la casa
+
+1. Se siete sposati premi **Avere un figlio**, poi **Provate ad avere un figlio**. Servono almeno nove mesi. Quando nasce puoi scegliere il nome, per 60 giorni*.
+2. **Hai fretta?** Puoi adottare subito, anche se non sei sposato: premi **Adottare un bambino**. Da sposati lo trovi dentro **Avere un figlio**. Se scegli chi ha 5 anni, se c'è, la prima scuola arriva presto.
+3. Prima dei 6, degli 11 e dei 14 anni* il gioco si ferma e ti chiede la scuola. Quella privata costa € 12.000 l'anno*, quella all'estero € 45.000*.
+4. Premi il suo ritratto ogni tanto. Il volto cresce con gli anni e, dai 14, cominci a vedere in che cosa è bravo. Trovi anche che cosa pensa di te e i **Momenti insieme**, anno per anno.
+5. **I giorni che si ricordano** hanno un riquadro grande, con il volto: un matrimonio, una nascita, la morte di chi ti è vicino. Il gioco si ferma e te li mostra in *Famiglia*.
+
+### 3. Sfoglia l'albero
+
+1. In *Famiglia* premi **Albero**. Muoviti con le frecce: su verso i genitori, giù verso i figli.
+2. Dove c'è un **+** ci sono altri parenti: premi **Apri il ramo**.
+3. Scegli una persona e premi **Il suo albero**. Per tornare premi **Torna al tuo albero**.
+
+### 4. Quando qualcuno sta male
+
+1. Con gli anni può succedere. Se la malattia è grave il gioco si ferma e ti chiede come curare chi vive con te, o te.
+2. Prima di scegliere leggi che cosa danno le cure. Se sei tu a stare male, guarisci prima anche lavorando meno.
+
+### 5. Dai un lavoro a un figlio
+
+1. Quando ha finito gli studi, premi il suo ritratto: se hai un'azienda dove puoi dargli un posto, lo trovi lì. Per gli altri parenti guarda nella loro scheda.
+2. Se è presto per quel posto la pagina lo dice. Prova lo stesso, e guarda come va l'azienda.
+
+### 6. In una partita già iniziata
+
+Se il tuo personaggio ha già un volto e un carattere, la famiglia comincia subito. Altrimenti *Famiglia* ti porta a sceglierli.
+
+Dimmi soprattutto:
+
+- la pagina ti sembra una casa, o un elenco di cose da fare?
+- i volti dei bambini ti sembrano dell'età giusta? Li riconosci mentre crescono?
+- i figli arrivano troppo presto, troppo tardi o mai?
+- quando un figlio è cresciuto, i **Momenti insieme** ti fanno tornare in mente qualcosa?
+- malattie e morti sono raccontate con il tono giusto?
+- la famiglia ti toglie tempo al lavoro nel modo giusto, o te ne dimentichi?
+
+Scelte fatte al posto tuo e cose da sapere: `docs/decisioni-strato-4a.md`.
+
 ## Già uscito prima: le persone si ricordano di te
 
 Ognuno **si fa un'idea di te**, e se la ricorda. Hai amici, rivali, maestri. E ogni tanto **ti succede qualcosa** che non riguarda gli affari.
-
-I numeri con l'asterisco (*) sono provvisori: possono cambiare dopo la taratura.
 
 ### 1. Guarda chi conosci
 
@@ -81,20 +134,20 @@ I numeri con l'asterisco (*) sono provvisori: possono cambiare dopo la taratura.
 ### 2. Chiedi qualcosa
 
 1. Sulla scheda di chi conosci, sotto **Che cosa puoi fare**, premi **Chiedi** accanto a «Passate del tempo insieme». Prima leggi quanto costa e che cosa è probabile che risponda.
-2. Se dice no, non spendi niente. Ma alla stessa persona non puoi chiedere altro per sei mesi*: la scheda dice da che giorno. **Insisti**: il primo amico arriva di solito dopo due o tre anni.
-3. Cerca qualcuno più bravo di te che pensi di te almeno +30*, e chiedigli di insegnarti.
+2. Se dice no, non spendi niente. Ma alla stessa persona non puoi chiedere altro per sei mesi: la scheda dice da che giorno. **Insisti**: il primo amico arriva di solito dopo due o tre anni.
+3. Cerca qualcuno più bravo di te che pensi di te almeno +30, e chiedigli di insegnarti.
 4. Apri la scheda di una persona famosa che non conosci. Se qualcuno può presentarvi, lo leggi lì.
 
 ### 3. Aspetta che ti succeda qualcosa
 
-1. Fai passare il tempo. Il primo evento arriva dopo almeno tre mesi*, poi ne arrivano alcuni ogni anno*. Il gioco si ferma e te lo dice.
+1. Fai passare il tempo. Il primo evento arriva dopo almeno tre mesi, poi ne arrivano da tre a quattro all'anno. Il gioco si ferma e te lo dice.
 2. Apri **Decisioni**. In alto c'è il volto di chi ti riguarda, quello che è successo e che cosa puoi fare. Di ogni scelta leggi il prezzo, quanto è rischiosa e che cosa cambia di sicuro. Dopo leggi che cosa è cambiato davvero.
-3. Hai 14 giorni*. Se non rispondi, si fa la scelta scritta in fondo.
+3. Hai 14 giorni. Se non rispondi, si fa la scelta scritta in fondo.
 4. Non vuoi che il gioco si fermi? Togli la spunta a **Metti in pausa per gli eventi della tua vita**.
 
 ### 4. Fatti un amico, e un nemico
 
-1. Se guidi un'azienda, prova a mandare via un dirigente: prima di confermare leggi chi se la prenderà con te.
+1. Se guidi un'azienda, prova a mandare via un dirigente: prima di confermare leggi chi se la prenderà con te. Se lavora bene, il gioco ti avverte che non te lo perdonerà.
 2. Assumi un dirigente al suo posto: nella sua scheda leggi subito che cosa pensa di te e perché.
    Se la ricorda anche chi salvi: metti soldi in un'azienda con la cassa già sotto zero, almeno quanto spende in un mese.
 3. Poi proponi qualcosa in un consiglio dove siede uno di loro. Prima del voto leggi chi potrebbe decidere anche pensando a te. Dopo, se è successo davvero, leggi chi e perché.
@@ -109,7 +162,6 @@ Dimmi soprattutto:
 - di tre persone sapresti dire perché si comportano così?
 - gli eventi ti fanno venire voglia di leggerli, o li salti? Sono troppi o troppo pochi?
 - fra le scelte di un evento sei indeciso, o una è sempre la migliore?
-- i volti: ti sembrano giusti per quello che succede?
 
 Scelte fatte al posto tuo e cose da sapere: `docs/decisioni-strato-3c.md`.
 
@@ -408,7 +460,7 @@ Nei primi trent'anni di gioco non cambia nulla. Poi, poco alla volta:
 
 Non puoi ancora fare debiti. Altre cose arrivano con gli strati seguenti:
 
-4. **Dinastia**: famiglia, eredi, successione.
+4. Il resto di **Dinastia**: eredi e successione, poi le grandi famiglie.
 5. **Popolarità pubblica**: media, social, trattamento VIP.
 6. **Mondo reale**: aziende, marchi e persone vere, e cura grafica.
 
@@ -422,7 +474,7 @@ Non puoi ancora fare debiti. Altre cose arrivano con gli strati seguenti:
 - **Partite lunghissime.** Il salvataggio che si bloccava nell'anno 2155 è corretto, e una partita ora arriva all'anno 300 senza problemi: circa 29 MB di salvataggio, da 3 a 4 secondi di calcolo per ogni anno di gioco. Dal trentesimo anno entrano poco alla volta alcune regole nuove, spiegate qui sopra. Se una partita si danneggia, un riquadro rosso lo dice: puoi tornare all’ultimo salvataggio buono, o scaricare una copia da mandare a chi deve esaminarla.
 - Nelle partite cominciate prima che esistessero il Profilo e i conti sulle offerte, la Storia di un'azienda riporta solo ciò che il gioco ricordava ancora (non gli aumenti di capitale di molti anni fa), e per le azioni che avevi già il rendimento annuo è «non disponibile»: il gioco non sapeva quando le avevi comprate, e non inventa una data. Per quelle che compri da ora in poi c'è.
 
-L'elenco completo delle scelte fatte e dei difetti minori è in `docs/decisioni-strato-3c.md`, `docs/decisioni-strato-3b.md`, `docs/decisioni-strato-3a.md`, `docs/decisioni-strato-2c.md`, `docs/decisioni-strato-2b.md` e `docs/decisioni-strato-2a.md`.
+L'elenco completo delle scelte fatte e dei difetti minori è in `docs/decisioni-strato-4b.md`, `docs/decisioni-strato-4a.md`, `docs/decisioni-strato-3c.md`, `docs/decisioni-strato-3b.md`, `docs/decisioni-strato-3a.md`, `docs/decisioni-strato-2c.md`, `docs/decisioni-strato-2b.md` e `docs/decisioni-strato-2a.md`.
 
 ## Segnalare un problema
 

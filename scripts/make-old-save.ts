@@ -189,13 +189,14 @@ async function holding(): Promise<any> {
   for (const companyId of listed) run({ c: 'tradeListed', companyId, side: 'buy', shares: 50 });
   engine.advanceDays(w, 400);
   const low = run({ c: 'foundHolding', name: 'Bruni Partecipazioni', capital: 200_000_00, shares: [[listed[0], 50]], logo: null }).companyId;
-  run({ c: 'contribute', holdingId: low, companyId: listed[1], shares: 30, newShares: termsOf(w, low, listed[1], 30) });
+  run({ c: 'contribute', holdingId: low, companyId: listed[1], shares: 30, newShares: termsOf(w, low, listed[1], 30, w.playerId) });
   const top = run({ c: 'foundHolding', name: 'Bruni e Figli', capital: 150_000_00, shares: [[low, 900_000]], logo: null }).companyId;
   engine.advanceDays(w, 100);
   const sectorId = w.pack.sectors[1].id;
   run({ c: 'foundCompany', sectorId, name: 'Bottega Seconda', capital: 3 * minCapital(w, sectorId), lead: null, poolPermille: 0, logo: null });
   engine.advanceDays(w, 40);
-  const isWhole = w.holdingIds.length === 2 && w.companies[low].shares[top] === 900_000 && w.persons[me].wed && w.persons[me].kin.children.length > 0;
+  // The world may have holdings of its own.
+  const isWhole = [low, top].every((id) => w.holdingIds.includes(id)) && w.companies[low].shares[top] === 900_000 && w.persons[me].wed && w.persons[me].kin.children.length > 0;
   if (!isWhole) throw new Error('not the group that was to be there');
   return w;
 }

@@ -1,7 +1,7 @@
 /** Whoever is in a holding with others: relatives, investors, the market; and what becomes of it when they disagree. */
 import { describe, expect, it } from 'vitest';
 import { voiceOf } from '../../src/engine/blocs';
-import { syncBoards } from '../../src/engine/board';
+import { syncBoard, syncBoards } from '../../src/engine/board';
 import { note } from '../../src/engine/bonds';
 import { addMonths, nextQuarterStart } from '../../src/engine/calendar';
 import { companiesOf, issueShares, transferShares } from '../../src/engine/captable';
@@ -13,7 +13,7 @@ import { aiEstimateValue } from '../../src/engine/investors';
 import { kinOf } from '../../src/engine/kin';
 import { balance, totalCash, transfer } from '../../src/engine/ledger';
 import { executeIpo } from '../../src/engine/listed';
-import { answerFor, isAgainstLeader, mayList, stepHoldingPricesDay, stepPartnersDay } from '../../src/engine/partners';
+import { answerFor, isAgainstLeader, mayList, sellsFrom, stepHoldingPricesDay, stepPartnersDay, stepHoldingsQuarter } from '../../src/engine/partners';
 import { applyCommand } from '../../src/engine/player';
 import { publicWorth } from '../../src/engine/fairPrice';
 import { settleReshape, termsOf } from '../../src/engine/reshape';
@@ -239,7 +239,7 @@ describe('asking somebody to join', () => {
     transferShares(w, works[0]!, Number(Object.keys(w.companies[works[0]!]!.shares).find((id) => Number(id) !== h)), sister, shares);
     return { ...s, sister, shares };
   };
-  const ask = (w: World, h: Id, personId: Id, companyId: Id, shares: number): Command => ({ c: 'askToJoin', holdingId: h, personId, companyId, shares, newShares: termsOf(w, h, companyId, shares) });
+  const ask = (w: World, h: Id, personId: Id, companyId: Id, shares: number): Command => ({ c: 'askToJoin', holdingId: h, personId, companyId, shares, newShares: termsOf(w, h, companyId, shares, personId) });
 
   it('who thinks well of the player comes, on the terms they were shown, once the others in it agree', () => {
     const { w, h, works, sister, shares } = family();
@@ -331,7 +331,7 @@ describe('one names a price, the other chooses', () => {
       const { holding } = w.companies[h]!;
       Object.assign(holding!, { buyout: { byId: me, toId: other, pricePerShare: price, openedDay: w.day, until: w.day + 30 }, lastBuyout: w.day });
       const how = answerFor(w, w.companies[h]!);
-      if (how === null) continue;
+      if (how !== 'sell' && how !== 'buy') continue;
       answered += 1;
       // The namer buys at the price what the other sells, or sells at it.
       sum += (how === 'sell' ? truth - price : price - truth) / truth;
@@ -346,7 +346,43 @@ describe('one names a price, the other chooses', () => {
     const { holding } = w.companies[h]!;
     const low = Math.floor(perShare(w, h) * 0.6);
     holding!.buyout = { byId: me, toId: other, pricePerShare: low, openedDay: w.day, until: w.day + 30 };
-    expect(answerFor(w, w.companies[h]!)).toBeNull();
+    expect(answerFor(w, w.companies[h]!)).toBe('noMoney');
+    // At what anybody can tell it is worth, or a little below, they do.
+    const least = sellsFrom(w, w.companies[h]!);
+    expect(least / (publicWorth(w, w.companies[h]!) / w.companies[h]!.sharesOutstanding)).toBeCloseTo(0.97, 2);
+    for (const price of [least, least - 1]) {
+      holding!.buyout = { ...holding!.buyout!, pricePerShare: price };
+      expect(answerFor(w, w.companies[h]!) === 'sell', String(price)).toBe(price === least);
+    }
+  });
+
+  it('a price never ends in silence: the player is told who chose what, or why nothing came of it, and may name another in three months', () => {
+    const { w, other, h } = blocked();
+    transfer(w, other, WORLD, balance(w, other), 'costs');
+    const { holding } = w.companies[h]!, told = () => w.news.at(-1)!;
+    expect(applyCommand(w, names(h, Math.floor(perShare(w, h) * 0.5)))).toEqual(OK);
+    for (let day = 0; day < 30 && holding!.buyout !== null; day++) {
+      w.day += 1;
+      stepPartnersDay(w);
+    }
+    expect(told()).toMatchObject({ kind: 'buyoutNamed', companyId: h, concernsPlayer: true, data: { how: 'noMoney', mine: 1, otherId: other } });
+    const said = w.day;
+    w.day = said + 89;
+    expect(applyCommand(w, names(h, 100))).toEqual(refused('namedLately'));
+    w.day = said + 90;
+    expect(applyCommand(w, names(h, sellsFrom(w, w.companies[h]!) + 1))).toEqual(OK);
+    // The answer is a yes; but by then the player has spent the money.
+    transfer(w, w.playerId!, WORLD, balance(w, w.playerId!), 'costs');
+    for (let day = 0; day < 30 && holding!.buyout !== null; day++) {
+      w.day += 1;
+      stepPartnersDay(w);
+    }
+    expect(told().data).toMatchObject({ how: 'youShort', mine: 1 });
+    // One that is named to them, and that they leave without an answer.
+    holding!.buyout = { byId: other, toId: w.playerId!, pricePerShare: 100, openedDay: w.day, until: w.day + 2 };
+    w.day += 2;
+    stepPartnersDay(w);
+    expect([holding!.buyout, told().data]).toMatchObject([null, { how: 'late', mine: 0 }]);
   });
 
   it('it is carried out at that price, whichever the other chooses, and the group goes on', () => {
@@ -370,7 +406,7 @@ describe('one names a price, the other chooses', () => {
     }
   });
 
-  it('once a year, only where nobody decides, and only with the money to buy', () => {
+  it('once every three months, only where nobody decides, and only with the money to buy', () => {
     const { w, me, other, h } = blocked();
     expect(applyCommand(w, names(h, 0))).toEqual(refused('invalidAmount'));
     expect(applyCommand(w, names(h, 1_000_000_00_00))).toEqual(refused('insufficientCash'));
@@ -382,6 +418,21 @@ describe('one names a price, the other chooses', () => {
     expect(applyCommand(w, names(free, 100))).toEqual(refused('notAllowed'));
     const mine = mkHolding(w, { ceoId: me, holders: [[me, 60]] }).id;
     expect(applyCommand(w, names(mine, 100))).toEqual(refused('nobodyElse'));
+  });
+
+  it('whoever is run by the game names one a year at most, though the player may every few months', () => {
+    const w = withPlayer('large'), me = w.playerId!, other = mkPerson(w).id;
+    const c = mkCompany(w, { stage: 'mature', listed: true, price: 100_00, ceoId: mkPerson(w).id, foundedDay: w.day - 5_000 });
+    issueShares(w, c.id, me, 1_000_000);
+    const h = mkHolding(w, { ceoId: me, holders: [[me, 500_000], [other, 500_000]], owns: [[c.id, 1]] });
+    transfer(w, WORLD, other, 1_000_000_000_00, 'seed');
+    h.holding.blockedSince = w.day - 100;
+    syncBoard(w, h);
+    for (const [ago, isNamed] of [[91, false], [364, false], [365, true]] as const) {
+      Object.assign(h.holding, { buyout: null, lastBuyout: w.day - ago });
+      stepHoldingsQuarter(w);
+      expect(h.holding.buyout !== null, `${ago}`).toBe(isNamed);
+    }
   });
 
   it('the player answers what is named to them, and nobody else', () => {
@@ -433,7 +484,7 @@ describe('on the market', () => {
   }
 
   it('what it takes, each by itself', () => {
-    expect(mayList(large().w, large().w.companies[2_000_000_000]!)).toBeNull();
+    expect(mayList(large().w, large().w.companies[900_000_000]!)).toBeNull();
     const young = large({ years: 2 });
     expect(mayList(young.w, young.w.companies[young.h]!)).toBe('tooYoung');
     const small = large();
@@ -531,7 +582,7 @@ it('what they agreed to is carried out for who was asked to join', () => {
   note(w, third, me, 'event', undefined, { weight: 95, cardId: 'nuovaAmicizia' });
   syncBoards(w);
   w.day = nextQuarterStart(w.day);
-  const newShares = termsOf(w, h, works[0]!, 1_000);
+  const newShares = termsOf(w, h, works[0]!, 1_000, third);
   expect(applyCommand(w, { c: 'askToJoin', holdingId: h, personId: third, companyId: works[0]!, shares: 1_000, newShares })).toEqual(OK);
   expect(all(w, h, works[0]!)).toBe(6_000);
   settleReshape(w, passed(w, pendingMotions(w, h).find(({ kind }) => kind === 'reshape')!));

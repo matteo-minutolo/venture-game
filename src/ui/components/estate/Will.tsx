@@ -10,6 +10,7 @@ import { useSimQuery } from '../../useSimQuery';
 import { ProposalButton } from '../ConfirmDialog';
 import { draftOf, equally, isSame, MORE_THAN_HALF, partsByRule, WHOLE, willOf, withPart } from './willDraft';
 import type { Parts, RowKey, WillDraft } from './willDraft';
+import { Arrivals } from './Arrivals';
 import { WillTable } from './WillTable';
 import type { Column } from './WillTable';
 import { AskRoads, isShort } from './TaxNeed';
@@ -76,7 +77,9 @@ export function Will({ meId }: { meId: Id }) {
   const [refusal, setRefusal] = useState<string | null>(null);
   const today = now.answer?.value ?? null, view = next.answer?.value ?? today;
   if (today === null || view === null) return now.failed ? <p className="empty">{estatePage.failed}</p> : null;
-  if (today.relatives.length === 0) return <p className="empty">{estatePage.nobody}</p>;
+  // Of a game of before, who would be left with nobody: the way out is here, and not only where one retires.
+  const find = today.arrivals?.wouldEnd === true ? <Arrivals arrivals={today.arrivals} /> : null;
+  if (today.relatives.length === 0) return <>{find}{find === null && <p className="empty">{estatePage.nobody}</p>}</>;
   const written = draftOf(today.will), draft = touched ?? written, isChanged = !isSame(draft, written);
   const isStale = touched !== null && JSON.stringify(next.answer?.args ?? []) !== JSON.stringify([asked]);
   const columns = columnsOf(view, draft, added), mainId = draft.heirId ?? view.heirs[0]?.person.id ?? null, main = columns.find(({ person }) => person.id === mainId);
@@ -97,6 +100,7 @@ export function Will({ meId }: { meId: Id }) {
   const years = view.taxYears > 1 ? fill(t.years, { n: fmtNumber(view.taxYears) }) : '', others = view.relatives.filter((one) => !columns.includes(one));
   return (
     <div className="will">
+      {find}
       <p className="will-sum"><span className="quiet">{t.today}</span> <strong>{view.tax > 0 ? fill(t.sum, { total: moneyText(view.total), tax: moneyText(view.tax), years }) : fill(t.noTax, { total: moneyText(view.total) })}</strong></p>
       <WillTable view={view} draft={draft} columns={columns} meId={meId} mainId={mainId} isStale={isStale} onRow={onRow} onHeir={(heirId) => change({ heirId })}>
         <Picker label={t.all} people={columns} onPick={(id) => allTo(new Map([[id, WHOLE]]), id)} />
@@ -107,6 +111,7 @@ export function Will({ meId }: { meId: Id }) {
       <footer className="will-foot">
         <Alerts view={view} meId={meId} main={main} onFix={(id) => { if (mainId !== null) onRow(id, withPart(draft.rows.get(id) ?? partsByRule(view, id), mainId, MORE_THAN_HALF, columns.find(({ person }) => person.id !== mainId)?.person.id ?? null)); }} />
         <div className="will-sign">
+          {view.omitted !== null && <p data-testid="will-omitted"><strong>{fill(draft.heirId === view.omitted.id ? t.omittedHeir : t.omittedMost, { name: nameOf(view.omitted) })}</strong></p>}
           <p className={refusal !== null || view.block !== null ? 'loss' : 'quiet'} role="status">
             {refusal ?? (view.block !== null ? it.errors[view.block] : isChanged ? t.changed : today.will === null ? `${t.none} ${t.rule}` : fill(t.written, { date: fmtDate(today.will.writtenIso) }))}
           </p>

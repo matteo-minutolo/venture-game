@@ -1,5 +1,6 @@
 import { Fragment } from 'react';
 import type { ReactNode } from 'react';
+import { isoFromDay } from '../../engine/calendar';
 import type { JobOffer, LeaveHow, LostWhy, MotionKind, NotOpened, RoundOver, PurchaseEnd, PurchaseWhy, Round } from '../../engine/types';
 import type { SectorPhase } from '../../engine/types';
 import type { GainWhy } from '../../engine/traits';
@@ -7,6 +8,7 @@ import type { CourseEnd, NewsView } from '../../engine/viewTypes';
 import { fmtMoney, fmtNumber, fmtShares } from '../../i18n/format';
 import { estateLineOf } from '../../i18n/estateNews';
 import { familyNewsText } from '../../i18n/family';
+import { useMySex } from '../reach';
 import { founding } from '../../i18n/founding';
 import { holdingTold } from '../../i18n/group';
 import { it, withAd } from '../../i18n/it';
@@ -22,12 +24,19 @@ import { Link } from './Link';
 import { HolderName, HolderNames, PersonLink } from './PersonLink';
 import { roleInText } from './RoleList';
 import { TraitHint, TraitSaid } from './person/TraitSaid';
-import { cashText, failedText, lostText, purchaseText, purchaseWhy } from '../workWords';
+import { cashText, failedText, holdingCashText, lostText, purchaseText, purchaseWhy } from '../workWords';
 
 /** The amount that sums up the event, if it is known. */
 function amountOf({ kind, data }: NewsView): string | null {
   const amount = kind === 'acquired' ? data.price : (data.raised ?? data.targetAmount ?? data.total ?? data.amount);
   return typeof amount === 'number' && amount > 0 ? fmtMoney(amount) : null;
+}
+
+/** A price between two who have a holding together: named, or what has come of it. */
+function buyoutText({ how, mine }: NewsView['data']): string | undefined {
+  const h = holdingTold;
+  if (how === 'named' || how === 'asked') return h[how];
+  return how === 'late' && mine !== 1 ? h.buyout.lateYours : Object.hasOwn(h.buyout, String(how)) ? h.buyout[how as keyof typeof h.buyout] : undefined;
 }
 
 /** What happens to a holding, where it is known. */
@@ -40,7 +49,7 @@ function holdingTemplateOf({ kind, data }: NewsView): string | undefined {
       return text === undefined || (text.includes('{to}') && data.toName === undefined) || (text.includes('{from}') && data.fromName === undefined) ? undefined : text;
     }
     case 'holdingBlocked': return data.on === 0 ? h.unblocked : h.blocked;
-    case 'buyoutNamed': return data.otherName === undefined || data.pricePerShare === undefined ? undefined : data.how === 'named' ? h.named : h.asked;
+    case 'buyoutNamed': return data.otherName === undefined || data.pricePerShare === undefined ? undefined : buyoutText(data);
     case 'holdingDividend': return data.net === undefined || data.fromName === undefined ? undefined : h.paid;
     default: return undefined;
   }
@@ -71,6 +80,7 @@ function ownTemplateOf({ kind, data }: NewsView): string | undefined {
   if (kind === 'liquidated' && data.alone === 1) return it.news.closedByYou;
   // Not even opened, after it had been decided: nobody has been asked.
   if (kind === 'roundFailed' && data.why !== undefined) return it.news.notOpened[data.why as NotOpened];
+  if (kind === 'shortOfCash' && data.holding !== undefined) return holdingCashText({ how: data.holding as 'sells' | 'fails', dayIso: isoFromDay(Number(data.until)), isBelow: data.belowZero === 1 });
   if (kind === 'shortOfCash' && data.belowZero === 1) return founding.shortOfCash.red;
   if (kind === 'shortOfCash') {
     const [founder, yourVote, nobody] = [data.founder, data.yourVote, data.nobody].map((is) => (is === 1 ? true as const : undefined));
@@ -242,7 +252,7 @@ function headOf({ personId, personName, kind, data }: NewsView, parts: readonly 
 /** What is about the life of the player, whole in the words of its card or of a relation; null for the rest, and for what has no words left. */
 function LifeLine({ news }: { news: NewsView }) {
   const { about, data, kind, companyName } = news;
-  const said = wordsOf(news);
+  const said = wordsOf(news, useMySex());
   if (said === null) return null;
   // What came of a choice says little without what it was about; the others name it by themselves.
   const title = kind === 'lifeSettled' || kind === 'loanEnded' ? lifeCardText(String(data.def), { person: about ?? null, company: companyName })?.title : undefined;
@@ -257,7 +267,7 @@ function LifeLine({ news }: { news: NewsView }) {
     </span>
   );
 }
-const wordsOf = (news: NewsView): string | null => lifeNewsText(news) ?? tieText(news) ?? approachText(news) ?? familyNewsText(news) ?? estateLineOf(news);
+const wordsOf = (news: NewsView, mySex: 'm' | 'f' | null = null): string | null => lifeNewsText(news) ?? tieText(news) ?? approachText(news) ?? familyNewsText(news, mySex) ?? estateLineOf(news);
 /** Only of what is about the life of the player and their family there are words of that kind. */
 const hasWords = (news: NewsView) => news.about !== undefined && wordsOf(news) !== null;
 

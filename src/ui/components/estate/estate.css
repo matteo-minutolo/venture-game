@@ -364,7 +364,7 @@
 
 .retire-to h3 { font: 26px/1.2 var(--serif); }
 .retire-to .control { margin-top: 14px; }
-.arrivals li { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+.arrivals li { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; max-width: 460px; }
 .arrivals input { flex: 1; min-width: 0; }
 
 .estate-two .panel + .panel { margin-top: 0; }

@@ -34,7 +34,7 @@ const NEWS_KEYS: Record<NewsKind, { open: string[]; money: string[] }> = {
   motionResolved: { open: ['motionId', 'motion', 'outcome', 'body'], money: [] },
   death: { open: ['name'], money: [] },
   // The player's own doings, which nobody else reads about.
-  playerTrade: { open: ['side', 'shares', 'pricePerShare'], money: [] },
+  playerTrade: { open: ['side', 'shares', 'pricePerShare', 'viaId'], money: [] },
   playerForcedSale: { open: ['shares', 'amount', 'covers'], money: [] },
   pendingCancelled: { open: ['what', 'reason', 'amount', 'shares'], money: [] },
   playerAllotment: {
@@ -59,7 +59,7 @@ const NEWS_KEYS: Record<NewsKind, { open: string[]; money: string[] }> = {
   applicationAnswered: { open: ['kind', 'area', 'outcome', 'reason'], money: [] },
   postLost: { open: ['kind', 'area', 'how', 'why'], money: [] },
   capitalNotNeeded: { open: ['name'], money: ['targetAmount'] },
-  shortOfCash: { open: ['belowZero', 'delegated', 'founder', 'yourVote', 'nobody'], money: [] },
+  shortOfCash: { open: ['holding', 'until', 'belowZero', 'delegated', 'founder', 'yourVote', 'nobody'], money: [] },
   purchaseEnded: { open: ['targetId', 'target', 'outcome', 'reason'], money: [] },
   // Of any company, told as widely as the comment on `NewsKind` says.
   setbackOpened: { open: ['def'], money: [] },
@@ -74,10 +74,10 @@ const NEWS_KEYS: Record<NewsKind, { open: string[]; money: string[] }> = {
   // Of the family of the player: what each has is in `FamilyTold` (household.ts).
   courtshipEnded: { open: ['why'], money: [] },
   proposalReceived: { open: [], money: [] },
-  married: { open: ['by', 'otherId', 'other'], money: [] },
+  married: { open: ['by', 'relation', 'otherId', 'other'], money: [] },
   parted: { open: ['by', 'paid', 'shares', 'otherId', 'other'], money: [] },
   marriageCold: { open: [], money: [] },
-  childCame: { open: ['how', 'otherId', 'other'], money: [] },
+  childCame: { open: ['how', 'relation', 'otherId', 'other'], money: [] },
   cameOfAge: { open: [], money: [] },
   healthChanged: { open: ['condition', 'how', 'mine'], money: [] },
   relativeDied: { open: ['relation', 'age'], money: [] },
@@ -87,8 +87,9 @@ const NEWS_KEYS: Record<NewsKind, { open: string[]; money: string[] }> = {
   holdingEnded: { open: ['name', 'how', 'intoId'], money: [] },
   groupChanged: { open: ['name', 'fromId', 'toId', 'what'], money: ['shares'] },
   holdingBlocked: { open: ['name', 'on'], money: [] },
-  buyoutNamed: { open: [], money: ['how', 'pricePerShare', 'otherId'] },
+  buyoutNamed: { open: [], money: ['how', 'pricePerShare', 'otherId', 'mine', 'shares'] },
   holdingDividend: { open: [], money: ['gross', 'tax', 'net', 'fromId'] },
+  traitFormed: { open: ['trait', 'why', 'def', 'otherId', 'other'], money: [] },
   // Of what somebody leaves: what each has is in `EstateTold` (legacy.ts), and all of it is of the player.
   willWritten: { open: ['how'], money: [] },
   willMended: { open: [], money: [] },
@@ -241,6 +242,7 @@ function changesOf({ data: { changed } }: News): LifeChange[] {
   if (typeof changed !== 'string') return [];
   return changed.split(',').flatMap((one): LifeChange[] => {
     const [what, first, second] = one.split(':');
+    if (what === 'full') return [{ what }];
     if (what === 'esteem' || what === 'fame' || what === 'close') return [{ what, by: Number(first) }];
     if (what === 'learn') return [{ what, ability: first as Ability, by: Number(second) }];
     return what === 'trait' ? [{ what, trait: first! }] : [];
@@ -298,7 +300,8 @@ export function companyNews(w: World, obs: Id, companyId: Id): NewsView[] {
   const told = isTold(w, obs);
   for (let i = w.news.length - 1; i >= 0 && found.length < COMPANY_NEWS; i--) {
     const n = w.news[i]!;
-    if (n.companyId === companyId && !OF_LIFE.includes(n.kind) && told(n)) found.push(newsItem(w, obs, n));
+    // Also what a holding has bought and sold: it is of the company that changed hands, and of the holding too.
+    if ((n.companyId === companyId || n.data.viaId === companyId) && !OF_LIFE.includes(n.kind) && told(n)) found.push(newsItem(w, obs, n));
   }
   return found;
 }

@@ -30,7 +30,7 @@ export function HoldingDividendForm({ view, row, done, onDone }: FormProps) {
       : [{ label: fill(d.toHolding, { name }), value: fmtPay(net) }])),
     { label: d.keeps, value: fmtPay(pays.keeps) },
   ];
-  const isAsked = (view.deciders?.dividend ?? 'leader') !== 'leader', note = isAsked ? d.asked : undefined;
+  const isAsked = (view.deciders?.dividend ?? 'leader') !== 'leader', note = [payout === '1' && pays !== null && d.lastsSix, isAsked && d.asked].filter(Boolean).join(' ') || undefined;
   return (
     <ActionForm
       submit={mandate.dividend.submit} onDone={onDone} note={note}

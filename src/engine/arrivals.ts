@@ -1,10 +1,11 @@
 /** Games begun before anybody played could die, with somebody already old: the years that are certain, and the descendants who may be found, once (`Dynasty.grace`). */
 import { giftsAtBirth, giftsOf } from './abilities';
-import { addMonths, isoFromDay } from './calendar';
+import { addMonths, isMonthStart, isoFromDay } from './calendar';
 import { meet } from './careers';
 import { bearChild, formBefore } from './children';
 import { NAME_LENGTH } from './creation';
 import { familyGoesOn } from './household';
+import { kinOf, spouseOf } from './kin';
 import { BIRTH_DRAW } from './kinIds';
 import { tellEstate } from './legacy';
 import { bornLook, lookOf, mixLooks, NATURES } from './looks';
@@ -12,6 +13,7 @@ import { bornRemembered } from './memory';
 import { bringKin } from './people';
 import { firstNameFor } from './relatives';
 import { hash01 } from './rng';
+import { hasBeenPlayed, heirsToPlay } from './succession';
 import { inheritedPull, inheritTraits } from './traits';
 import type { CommandResult, Day, ErrorCode, Id, PassageCommand, World } from './types';
 
@@ -34,6 +36,30 @@ export function stepArrivalsMonth(w: World): void {
   if (grace === undefined || grace.until !== undefined || !familyGoesOn(w)) return;
   grace.until = addMonths(w.day, 12 * w.pack.params.estate.grace.years);
   tellEstate(w, 'yearsAhead', { personId: w.playerId }, { date: isoFromDay(grace.until) });
+}
+
+/** Whether there are still descendants to be found, in a game of before. */
+export const mayFind = (w: World): boolean => w.dynasty?.grace !== undefined && w.dynasty.grace.came !== true && familyGoesOn(w);
+
+/** Whether, in such a game, nobody would be left to go on as if who is played died today: the family would end, though there is somebody to find. */
+export function wouldEnd(w: World): boolean {
+  if (!mayFind(w) || w.passing !== null) return false;
+  const { children } = kinOf(w, w.playerId!), isReal = (id: Id) => w.identities?.personIds.includes(id) ?? false;
+  // It is asked every day, and nearly everybody has somebody this near: then nobody else has to be looked for.
+  if ([...children, spouseOf(w, w.playerId!) ?? 0].some((id) => w.persons[id]?.deathDay === null && !isReal(id) && !hasBeenPlayed(w, id))) return false;
+  return heirsToPlay(w, w.playerId!, []).length === 0;
+}
+
+/**
+ * Each day: the player is told so while there is time, and never only once it is too late (R236). On the first day of the game, or on the first of the month after they come to have nobody; and again when they fall
+ * seriously ill, but not within a year of the last time. It stands among what waits in the family (`familyAsks`) until somebody is found.
+ */
+export function stepArrivalsDay(w: World): void {
+  const grace = w.dynasty?.grace;
+  if (grace === undefined || grace.came === true || !(isMonthStart(w.day) || grace.until === undefined) || !familyGoesOn(w)) return;
+  const isSign = w.persons[w.playerId!]!.ills?.some(({ id, since }) => (id === 'serious' || id === 'lastStretch') && since === w.day) ?? false;
+  const isDue = grace.told === undefined || (isSign && addMonths(grace.told, 12) <= w.day);
+  if (isDue && wouldEnd(w)) grace.told = w.day;
 }
 
 /** The days on which they were born, the eldest first: all of the ages there may be, and some years apart. */

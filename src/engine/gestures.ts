@@ -47,7 +47,7 @@ const seenBy = (w: World, personId: Id): number => seenOpinion(w, personId)?.val
 
 /** Whether there is something to make peace about: they are rivals, or what the player has done weighs against them more than for them. */
 const areAtOdds = (w: World, personId: Id): boolean => tieWith(w, personId)?.tie === 'rival'
-  || (seenOpinion(w, personId)?.reasons ?? []).reduce((sum, { kind, value }) => sum + (kind === 'character' ? 0 : value), 0) < 0;
+  || (seenOpinion(w, personId)?.reasons ?? []).reduce((sum, { kind, value }) => sum + (kind === 'character' || kind === 'kin' ? 0 : value), 0) < 0;
 
 /** Who may introduce the player to that person: somebody the player has met who works or sits with them, the one who seems to think best of the player among those not asked lately. */
 function introducerTo(w: World, personId: Id): Id | null {

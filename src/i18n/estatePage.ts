@@ -39,6 +39,8 @@ export const estatePage = {
     rule: 'Senza testamento chi hai sposato e i figli hanno parti uguali. Se non ci sono, tocca ai parenti più vicini.',
     help: 'Premi una casella per dare o togliere: chi è scelto riceve parti uguali. Scrivi un numero per una parte precisa.',
     all: 'Tutto a…', equal: 'Parti uguali', law: 'Come senza testamento',
+    /** Where nobody has it by the rule: whom it wants to go on, or who is left most. */
+    omittedHeir: 'Quello che non hai deciso va a {name}, che continua dopo di te.', omittedMost: 'Quello che non hai deciso va a {name}: è a chi lasci di più.',
     table: 'Chi riceve che cosa', what: 'Che cosa', cash: 'Soldi', rest: 'Tutto il resto', restHelp: 'Anche quello che comprerai dopo aver firmato.',
     holding: 'Holding', inside: '{n} aziende dentro', insideOne: 'Un’azienda dentro', partOf: 'il {part}',
     byRuleHelp: 'Di questo non hai deciso: segue «Tutto il resto», o la regola.', undo: 'Lascia decidere alla regola: {name}',
@@ -82,7 +84,7 @@ export const estatePage = {
   pacts: {
     propose: 'Proponi un patto',
     /** Of one person, beside their face. */
-    whyNot: { wontAgree: 'Non vuole votare come dici tu.', hasPact: 'È già in un altro patto.' } as Partial<Record<ErrorCode, string>>,
+    whyNot: { wontAgree: 'Non vuole votare come dici tu.', hasPact: 'È già in un altro patto.', pactLately: 'Un vostro patto è finito da poco: potete farne un altro dal {date}.', notMet: 'Non ti conosce ancora, e non si fida. Dalla sua pagina puoi chiedere a qualcuno di presentarvi.' } as Partial<Record<ErrorCode, string>>,
     lead: 'Con un patto i parenti votano tutti insieme, come decide chi lo guida. Così le quote sparse contano come se fossero di una persona sola.',
     where: 'In quale azienda', choose: 'Scegli…', with: 'Con chi', own: 'Tu hai {part}', together: 'Insieme avreste {part}', majority: 'più di metà: decidete voi.', short: 'non basta per decidere.',
     go: 'Proponi il patto', title: 'Vuoi proporre questo patto?', text: 'Su {company} tu e {names} votate insieme, e decidi tu.', note: 'Dura {years} anni e poi continua da solo. Chi non si fida più di te può uscirne.', done: 'Il patto su {company} è fatto.',
@@ -100,7 +102,7 @@ export const estatePage = {
   },
 
   arrivals: {
-    title: 'La tua famiglia è più grande', lead: 'Da te discendono persone che non hai mai conosciuto. Puoi ritrovarne fino a {n}, fra i {from} e i {to} anni.', go: 'Cerca chi discende da te', name: 'Nome', sex: { m: 'Uomo', f: 'Donna' }, add: 'Un’altra persona', remove: 'Togli',
+    title: 'La tua famiglia è più grande', lead: 'Da te discendono persone che non hai mai conosciuto. Puoi ritrovarne fino a {n}, fra i {from} e i {to} anni.', go: 'Cerca chi discende da te', end: 'Oggi, dopo di te, non continuerebbe nessuno: la partita finirebbe.', name: 'Nome', sex: { m: 'Uomo', f: 'Donna' }, add: 'Un’altra persona', remove: 'Togli',
     note: 'Si fa una volta sola. Non hanno né soldi né incarichi: sono la tua famiglia.', act: 'Ritrovali', done: 'La famiglia si è allargata.',
   },
 
@@ -122,7 +124,7 @@ export const estatePage = {
     title: 'La storia dei {family}', cover: 'La storia della famiglia', family: '{family}', from: 'dal {year}', fromTo: '{from} – {to}', read: 'Leggila dall’inizio',
     chapter: 'Capitolo {n}', ordinals: ['primo', 'secondo', 'terzo', 'quarto', 'quinto', 'sesto', 'settimo', 'ottavo', 'nono', 'decimo'], index: 'I capitoli', prev: 'Pagina precedente', next: 'Pagina successiva', page: '{n} di {of}',
     keep: 'Conserva il libro', keepHelp: 'Scarica la storia in un file che si apre con qualunque browser, anche senza il gioco.', kept: 'Il libro è fra i tuoi file scaricati.',
-    founded: 'Fondate', led: 'Guidate', lost: 'Perse', days: 'I giorni', children: 'I figli',
+    founded: 'Fondate', led: 'Guidate', lost: 'Perse', days: 'I giorni', lived: 'Momenti insieme', children: 'I figli',
     end: 'Qui finisce la storia dei {family}.', endText: 'Dopo {name} non c’è più nessuno della famiglia. Il mondo va avanti, e quello che avete fatto resta.', sumOne: 'Una generazione, {years} anni.', sum: '{n} generazioni, {years} anni.', sumCompanies: '{n} aziende fondate.', sumCompaniesOne: 'Un’azienda fondata.',
     games: 'Le tue partite', other: 'Comincia un’altra storia',
     /** The text of a chapter, a sentence for each thing that is known. */

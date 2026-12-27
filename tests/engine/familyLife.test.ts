@@ -70,7 +70,14 @@ describe('whom they are about', () => {
     expect(whom(w, 'mezzaStanza')).toHaveLength(2);
     expect(whom(w, 'cambiareStrada')).toEqual([grown]);
     expect(whom(w, 'stanzaAlSestoPiano')).toEqual([]);
+    // Not on the honeymoon, nor while one is still studying.
+    expect(whom(w, 'sedieNuove')).toEqual([]);
+    w.persons[grown]!.wed!.day = w.persons[inLaw]!.wed!.day = w.day - 366;
     expect(whom(w, 'sedieNuove')).toEqual([inLaw]);
+    expect([whom(w, 'giaccaPerIlColloquio'), whom(w, 'bottegaDaAprire')]).toEqual([[grown], [grown]]);
+    setExtra(w.persons[grown]!, 'upbringing', { school: 'state', since: w.day - 900, named: true, mentorId: null, years: [13, 0, 0], studies: { level: 'degree', field: 'lead', until: w.day + 300 } });
+    expect([whom(w, 'giaccaPerIlColloquio'), whom(w, 'bottegaDaAprire')]).toEqual([[], []]);
+    setExtra(w.persons[grown]!, 'upbringing', undefined);
     expect(whom(w, 'orologioNelCassetto')).toEqual([grown]);
     expect(whom(w, 'nipoteConLoZaino')).toEqual([]);
   });
@@ -180,7 +187,7 @@ describe('what a choice does', () => {
       expect(applyCommand(w, { c: 'answerLife', cardId: 1, option: 2 })).toEqual({ ok: true });
       expect(w.bonds[small]![0]!.notes[0]).toMatchObject(['event', w.day, expect.any(Number), null, 'alberoNellaRecita']);
       if (vi.mocked(children.formTrait).mock.calls.length > 0) {
-        expect(children.formTrait).toHaveBeenCalledExactlyOnceWith(w, small, 'creativo');
+        expect(children.formTrait).toHaveBeenCalledExactlyOnceWith(w, small, 'creativo', { why: 'card', def: 'alberoNellaRecita' });
         formed++;
       }
     }
@@ -260,12 +267,24 @@ describe('when they come', () => {
   });
 });
 
+it('who could not think better of the player says so, instead of nothing', () => {
+  const { w, me, grown } = family();
+  w.bonds[grown] = [{ to: me, since: w.day, notes: [['event', w.day, 100, null, 'cambiareStrada'], ['event', w.day, 100, null, 'cambiareStrada']] }];
+  show(w, 'stanzaAlSestoPiano', grown);
+  expect(applyCommand(w, { c: 'answerLife', cardId: 1, option: 1 })).toEqual({ ok: true });
+  const [told] = newsView(w, me, 0, 1, true, ['lifeSettled']).rows;
+  expect(told!.changed).toContainEqual({ what: 'full' });
+  expect(changeText({ what: 'full' }, 'Leo')).toBe('Leo ti vuole già un gran bene.');
+});
+
 /** So that no card is written that could never come: each to somebody in one of these lives. */
 it('each card can come to somebody', () => {
   const found = new Set<string>();
   const look = (w: World) => cards.forEach((def: LifeCardDef) => subjectsOf(w, def).length > 0 && found.add(def.id));
   for (const age of [48, 72]) {
     const { w, me, spouse, far, grown, inLaw, bring } = family(age);
+    look(w);
+    w.persons[inLaw]!.wed!.day = w.day - 366;
     look(w);
     // At home, all of them; poor and rich; of every closeness; with every illness.
     w.persons[far]!.upbringing!.school = 'state';

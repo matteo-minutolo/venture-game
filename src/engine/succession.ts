@@ -25,6 +25,8 @@ import { balance, transfer } from './ledger';
 import { closeLegacyOf, tellEstate } from './legacy';
 import { beginAsPlayer } from './marriage';
 import { letGoOfDead } from './memory';
+import { momentsOfALife } from './moments';
+import { closeBuyoutsOf } from './partners';
 import { age } from './people';
 import { refundOffer } from './pending';
 import { noteWithin } from './player';
@@ -87,7 +89,7 @@ export function heirsToPlay(w: World, leaverId: Id, parts: readonly EstatePart[]
 // ---- What is closed before anything is divided
 
 /**
- * Before anything is divided: what waits for who has died, or retires, is closed in one message, and money set aside is theirs again: listings, offers and bids, those through a holding too, promises to
+ * Before anything is divided: what waits for who has died, or retires, is closed in one message, and money set aside is theirs again: listings, offers and bids, those through a holding too, prices named to a partner in one, promises to
  * rounds, posts offered and asked for, life cards, a courtship, a course. Shares that came with a post are given back as on resigning, by who chooses to go; the dead have chosen nothing. What was known in
  * their posts goes on keeping from trading whoever is played next (R225). Votes are closed by `closeMotionsOf` (governance.ts), and setbacks by who leads the companies from now on.
  */
@@ -97,7 +99,7 @@ export function closeAffairs(w: World, personId: Id): void {
   const { offers, listings, bids, jobOffers, applications, lifeCards } = state;
   const inRounds = Object.values(w.rounds).filter(({ status, commitments }) => status === 'open' && commitments[personId] !== undefined).length;
   const waited = [offers, listings, bids, jobOffers, applications, lifeCards].reduce((sum, all) => sum + Object.keys(all).length, inRounds)
-    + Number(state.courtship !== null) + Number(person.study !== undefined);
+    + Number(state.courtship !== null) + Number(person.study !== undefined) + closeBuyoutsOf(w, personId);
 
   const bound = bindingPosts(w);
   if (bound.length > 0) state.bound = bound;
@@ -243,7 +245,10 @@ export function passOn(w: World, heirId: Id, why: Exclude<Head['why'], 'founded'
   w.playerId = heirId;
   [before.isPlayer, heir.isPlayer] = [false, true];
   const heads = w.dynasty!.heads;
-  heads.at(-1)!.to = w.day;
+  const past = heads.at(-1)!, lived = momentsOfALife(w);
+  past.to = w.day;
+  if (lived !== null) past.moments = lived;
+  delete state.moments;
   const others = parts.filter(({ personId, cash, shares }) => personId !== heirId && (cash > 0 || shares.length > 0)).map(({ personId }) => personId);
   heads.push({ personId: heirId, from: w.day, to: null, why, ...(others.length > 0 && { heirs: others }) });
   delete w.dynasty!.grace;
@@ -252,7 +257,7 @@ export function passOn(w: World, heirId: Id, why: Exclude<Head['why'], 'founded'
   heir.repIndustry = fame;
   leaveTalent(w, heirId);
   delete w.investorProfiles[heirId];
-  for (const key of ['worked', 'inRed', 'lifeSince', 'traitYears', 'wantsChild', 'parted', 'strain'] as const) delete state[key];
+  for (const key of ['worked', 'inRed', 'lifeSince', 'traitYears', 'wantsChild', 'parted', 'pactsLeft', 'strain'] as const) delete state[key];
   Object.assign(state, {
     salaryM: w.pack.params.starts.modest.salary, lossCarry: 0, negativeMonths: 0, insiderSince: {}, met: {}, delegated: {}, knownTraits: {}, lifeLast: {}, favours: {}, lifeBusy: [], courtship: null,
   });
@@ -265,6 +270,13 @@ export function passOn(w: World, heirId: Id, why: Exclude<Head['why'], 'founded'
     if (Number(holderId) !== beforeId) continue;
     w.tradedToday[`${heirId}:${companyId}`] = (w.tradedToday[`${heirId}:${companyId}`] ?? 0) + w.tradedToday[key]!;
     delete w.tradedToday[key];
+  }
+  // Who has lost by a deal of the one before with a holding says no to the heir who comes to decide for it, too (R223).
+  for (const id of w.holdingIds) {
+    const deal = w.companies[id]!.holding!.lastDeal;
+    if (deal?.withId !== beforeId) continue;
+    deal.withId = heirId;
+    if (deal.byId === heirId) delete deal.byId;
   }
   // What the heir owed them is owed to nobody.
   for (const loan of Object.values(state.lifeLoans)) if (loan.personId === heirId) delete state.lifeLoans[loan.id];

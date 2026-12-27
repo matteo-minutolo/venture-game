@@ -35,12 +35,13 @@ I numeri con l'asterisco (*) possono cambiare con la taratura.
 
 - **La crei dalla pagina di quella che starà sopra.** Le aziende che scegli passano da quella sopra alla nuova, senza tasse.
 - **Se in quella sopra ci sono altri soci, prima votano loro.** Quando hanno detto di sì sposti le aziende dalla mappa.
-- **Le aziende che sono ancora un'idea non ci entrano**: restano in mano a una persona finché non crescono.
+- **Un'azienda fondata da te ci entra quando arriva alla fase «Prima crescita».** In «Idea» e in «Avvio» resta in mano tua: altrimenti la holding servirebbe ad aggirare le regole sulle aziende giovani.
 
 ### I soldi
 
 - **Compri e vendi con i soldi della holding** dalle stesse pagine di sempre: scegli con quali soldi.
 - **Il dividendo che leggi è quello che esce.** Scegli un quarto, metà o tutto di quello che può dare. Tiene sempre i soldi per sei* mesi di spese, e paga una volta l'anno.
+- **Quando ha soldi per meno di sei mesi il gioco si ferma e te lo dice**, con il giorno in cui dovrebbe vendere, o fallire se non possiede niente. Puoi metterci soldi tuoi, farle arrivare un dividendo, vendere qualcosa con calma, o scioglierla.
 - **Se va sotto zero vende**: prima azioni in borsa, poi quote di aziende private, a metà di quello che valgono.
 
 ### Quando ci sono altri soci
@@ -56,7 +57,11 @@ I numeri con l'asterisco (*) possono cambiare con la taratura.
 
 - **Se nessuno ha più di metà dei voti e non siete d'accordo, la holding si blocca**: non vota, non compra, non vende e non paga.
 - **Si esce in quattro modi**: convinci un socio, vendi una parte, esci con un ramo, o fai un prezzo.
-- **Fare un prezzo** vuol dire che dici tu quanto vale un'azione, e l'altro sceglie: compra le tue o ti vende le sue. Ha 30 giorni*.
+- **Fare un prezzo** vuol dire che dici tu quanto vale un'azione, e l'altro risponde entro 30 giorni*.
+  - Compra le tue quote, se il prezzo gli sembra basso e ha i soldi.
+  - Altrimenti ti vende le sue, ma solo se il prezzo non è più basso della stima pubblica (al più il 3% sotto).
+  - Altrimenti dice di no, e perché. Per tre mesi* non se ne può fare un altro.
+- **Il gioco si ferma quando risponde**, e te lo dice in grande.
 
 ### Come si esce
 
@@ -64,6 +69,7 @@ I numeri con l'asterisco (*) possono cambiare con la taratura.
 - **Unirne due**: una entra nell'altra, e paghi un piano in meno.
 - **Uscire con un ramo**: restituisci quote della holding e ricevi in mano tua quote di un'azienda che c'è sotto, per lo stesso valore.
 - **Se ha dei debiti, prima li paga chi la chiude.** Il gioco dice quanto.
+- **Scioglierla non ti fa perdere fama**: non è un fallimento.
 
 ### La borsa
 
@@ -86,6 +92,7 @@ I numeri con l'asterisco (*) possono cambiare con la taratura.
 - **Quando crei una holding, le altre tue holding non sono già spuntate.** Metterne una sotto quella nuova è una scelta da fare apposta. Se è sbagliata: devi fare un gesto in più.
 - **Per una sotto-holding non è spuntato niente**: scegli tu che cosa portarci. Se è sbagliata: vorresti trovarci già tutto.
 - **Chi guida una holding divisa a metà decide finché i soci non litigano.** Se è sbagliata: metà e metà ti sembra un blocco già il primo giorno.
+- **Nessuno è costretto a vendere per poco.** Chi non ha i soldi per comprare può sempre dire di no a un prezzo basso. Se è sbagliata: un litigio dura troppo.
 - **Il gioco non chiede mai niente a chi non ha una holding.** C'è solo una voce in più nel menu.
 
 ## Domande per te

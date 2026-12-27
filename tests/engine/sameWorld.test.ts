@@ -14,10 +14,10 @@ import { dropTombstone, endCompany, foundCompany } from '../../src/engine/lifecy
 import { advanceDays } from '../../src/engine/tick';
 import type { InvestorProfile, Round, Stage, World } from '../../src/engine/types';
 import { createWorld } from '../../src/engine/worldgen';
-import { withoutTraits } from './helpers';
+import { withoutGroups, withoutTraits } from './helpers';
 import { withoutLastPosts } from './playOn';
 
-const pack = () => withoutTraits(loadDataPack(rawFittizioIt));
+const pack = () => withoutGroups(withoutTraits(loadDataPack(rawFittizioIt)));
 
 /**
  * Everything that happens in the world: all of it but the data pack and the number
@@ -28,7 +28,7 @@ const pack = () => withoutTraits(loadDataPack(rawFittizioIt));
  * like the log, the fingerprints are the same as before, so nothing else has moved.
  */
 const fingerprint = (w: World) => createHash('sha256')
-  .update(JSON.stringify({ ...w, pack: null, version: 0, scale: undefined, attention: null, news: null, stories: undefined, nextWorkId: undefined, setbacks: undefined, bonds: undefined, dynasty: undefined, holdingIds: undefined, nextHoldingId: undefined, wills: undefined, gifts: undefined, taxDue: undefined, pacts: undefined, passing: undefined }, withoutLastPosts))
+  .update(JSON.stringify({ ...w, pack: null, version: 0, scale: undefined, attention: null, news: null, stories: undefined, nextWorkId: undefined, setbacks: undefined, bonds: undefined, dynasty: undefined, holdingIds: undefined, nextHoldingId: undefined, holdingCash: undefined, wills: undefined, gifts: undefined, taxDue: undefined, pacts: undefined, passing: undefined }, withoutLastPosts))
   .digest('hex');
 
 /**

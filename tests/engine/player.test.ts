@@ -24,7 +24,7 @@ import type {
 } from '../../src/engine/types';
 import { createWorld } from '../../src/engine/worldgen';
 import {
-  closeNow, ignoreReputation, mkCompany, mkFund, mkInvestor, mkPerson, mkWorld, NO_LIFE, PLAYER, withPlayer, withoutTraits,
+  closeNow, ignoreReputation, mkCompany, mkFund, mkInvestor, mkPerson, mkWorld, NO_LIFE, PLAYER, withPlayer, withoutGroups, withoutTraits,
 } from './helpers';
 import { withoutLastPosts } from './playOn';
 
@@ -94,7 +94,7 @@ describe('a world without a player', () => {
     // the economy was calibrated again with them; then for all that came with version 7, for the
     // reasons given in sameWorld.test.ts. What the player adds is left out.
     // The news of who doubles its revenue came later, and takes nothing from the world: without it, all is as it was.
-    const before = withoutTraits(pack);
+    const before = withoutGroups(withoutTraits(pack));
     before.params.model.growthNews.minRevenueY = Number.MAX_SAFE_INTEGER;
     const { player, settings, attention, ...w } = createWorld(before, { seed, scale: 0.1 });
     expect(player).toBeNull();
@@ -132,9 +132,10 @@ describe('a world without a player', () => {
     expect(w.dynasty).toBeNull();
     delete (w as Partial<World>).dynasty;
     // Nor anything owned through others.
-    expect([w.holdingIds, w.nextHoldingId]).toEqual([[], HOLDING_FROM]);
+    expect([w.holdingIds, w.nextHoldingId, w.holdingCash]).toEqual([[], HOLDING_FROM, {}]);
     delete (w as Partial<World>).holdingIds;
     delete (w as Partial<World>).nextHoldingId;
+    delete (w as Partial<World>).holdingCash;
     // Nor does anybody leave anything by rules of its own.
     for (const part of ['wills', 'gifts', 'taxDue', 'pacts', 'passing'] as const) {
       expect(w[part] === null || Object.keys(w[part]).length === 0).toBe(true);

@@ -1,10 +1,11 @@
 /**
  * How the parts of a world that repeat themselves the most are written in a save: the
  * accounts of a company by columns, instead of naming every figure of every month, and
- * people, families, the dead and the posts of a career as plain rows. In memory nothing changes: this is only for
+ * people, families, the dead and the posts of a career as plain rows; and the cash of holdings with that of the others. In memory nothing changes: this is only for
  * `serialize` and `deserialize`, and what goes in comes out the same.
  */
 import { addMonths } from './calendar';
+import { isHoldingId } from './holdingIds';
 import { ABILITIES, DEED_KINDS } from './types';
 import type { Company, Day, Deed, Family, Id, MonthPoint, Past, PastPost, Person, World } from './types';
 
@@ -203,9 +204,10 @@ function packPast(past: Past): unknown[] {
 }
 
 /** The world as it is written: the same but for the parts above. */
-export function packColumns(w: World): object {
+export function packColumns({ holdingCash, ...w }: World): object {
   return {
     ...w,
+    cash: { ...w.cash, ...holdingCash },
     companies: mapped(w.companies, (c: Company) => {
       const columns = toColumns(c.history);
       return columns === null ? c : { ...c, history: columns };
@@ -222,8 +224,17 @@ const isRecord = (x: unknown): x is Record<string, unknown> => typeof x === 'obj
 const unpackPosts = (posts: unknown) => (Array.isArray(posts)
   ? posts.map((post: unknown) => (Array.isArray(post) ? fromRow(post as PostRow) : post)) : posts);
 
+/** The cash of holdings goes apart (`World.holdingCash`), in tables made anew: one that has had their ids in it stays slow. A world that comes as it is in memory has it apart already. */
+function partCash(raw: Record<string, unknown>): void {
+  if (!isRecord(raw.cash) || !Object.keys(raw.cash).some((id) => isHoldingId(Number(id)))) return;
+  const [cash, holdingCash]: Record<string, unknown>[] = [{}, isRecord(raw.holdingCash) ? raw.holdingCash : {}];
+  for (const id in raw.cash) (isHoldingId(Number(id)) ? holdingCash : cash)![id] = raw.cash[id];
+  [raw.cash, raw.holdingCash] = [cash, holdingCash];
+}
+
 /** The other way, in place, on the parsed text of a save; parts written plainly, as the versions before did, are left as they are. */
 export function unpackColumns(raw: Record<string, unknown>): void {
+  partCash(raw);
   if (isRecord(raw.companies)) {
     for (const c of Object.values(raw.companies)) {
       if (isRecord(c) && isRecord(c.history)) c.history = fromColumns(c.history as unknown as HistoryColumns);

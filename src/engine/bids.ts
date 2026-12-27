@@ -6,7 +6,7 @@
  */
 import { knowsOfBidFor, syncBoard } from './board';
 import { ymd } from './calendar';
-import { isTheirs } from './blocs';
+import { holdingsDecidedBy, isTheirs } from './blocs';
 import { companiesOf } from './captable';
 import { holdingsOf, isHolding, workingOf } from './holdings';
 import { buyersOfIdea } from './founding';
@@ -157,7 +157,7 @@ export function stepBidsMonth(w: World): void {
 function stepBidsOfGroups(w: World, player: Id, state: PlayerState): void {
   if (w.holdingIds.length === 0) return;
   const sought = new Set(Object.values(state.bids).map((bid) => `${bid.via ?? player}:${bid.companyId}`));
-  const theirs = w.holdingIds.filter((id) => isTheirs(w, player, id));
+  const theirs = holdingsDecidedBy(w, player);
   const all = [...holdingsOf(w, player).map((id) => [player, id] as const), ...theirs.flatMap((holder) => companiesOf(w, holder).map((id) => [holder, id] as const))];
   for (const [holder, id] of all) {
     const c = companyOf(w, id);
@@ -209,7 +209,7 @@ export function acceptBid(w: World, { id: player, state, holder, asks }: Actor, 
   const marks = said.flatMap((mark) => (isOfPerson(mark) ? [] : [{ ...mark, cents: Math.round(((mark.cents ?? 0) * shares) / bid.shares) }]));
   delete state.bids[bidId];
   sellPrivate(w, c.id, bid.buyerId, shares, bid.pricePerShare, holder);
-  const data = { side: 'sell', shares, pricePerShare: bid.pricePerShare };
+  const data = { side: 'sell', shares, pricePerShare: bid.pricePerShare, ...(holder !== player && { viaId: holder }) };
   addNews(w, { kind: 'playerTrade', companyId: c.id, personId: null, data }, true);
   attach(w, 'playerTrade', c.id, [...marks, ...said.filter(isOfPerson)]);
   count(w, 'price', marks.map(({ trait, way, cents }) => ({ trait, by: way === 'helped' ? cents : -cents })));

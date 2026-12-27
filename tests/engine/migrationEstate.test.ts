@@ -21,10 +21,10 @@ const names = readdirSync(folder).filter((name) => /^v\d+-/.test(name)).sort();
 const textOf = (name: string) => gunzipSync(readFileSync(new URL(name, folder))).toString('utf8');
 
 /**
- * Made with `scripts/make-old-save.ts … holding` by the engine of version 14 (8535065), before it was published: to be made again, with its two fingerprints here and in
+ * Made with `scripts/make-old-save.ts … holding` by the engine of version 14 (1b8e7a7), before it was published: to be made again, with its two fingerprints here and in
  * idleSaves.test.ts, from the code that is.
  */
-const V14 = 'v14-8535065.vgsave';
+const V14 = 'v14-1b8e7a7.vgsave';
 
 /* eslint-disable @typescript-eslint/no-explicit-any -- old saves have no type */
 describe.each(names)('%s', (name) => {
@@ -38,7 +38,8 @@ describe.each(names)('%s', (name) => {
     if (w.persons[w.playerId!]!.wed === undefined) addLegacy(w);
     advanceDays(w, 40);
     expect(checkInvariants(w)).toEqual([]);
-    expect(JSON.stringify(deserialize(serialize(w)))).toBe(JSON.stringify(w));
+    // The cash of holdings is apart in memory, in whichever place it was put (`World.holdingCash`): what is written is the same.
+    expect(serialize(deserialize(serialize(w)))).toBe(serialize(w));
   }, 20_000);
 });
 
@@ -54,21 +55,22 @@ describe(V14, () => {
     const w = deserialize(textOf(V14));
     const { pack: { params: { bonds, ...params }, ...pack }, version, ...others } = before;
     expect(version).toBe(14);
-    expect(Object.keys(w)).toEqual([...Object.keys(before), 'wills', 'gifts', 'taxDue', 'pacts', 'passing']);
+    // The cash of holdings is taken out of the rest, and is always the last.
+    expect(Object.keys(w)).toEqual([...Object.keys(before).filter((key) => key !== 'holdingCash'), 'wills', 'gifts', 'taxDue', 'pacts', 'passing', 'holdingCash']);
     expect({ ...w, pack: null, version: null }).toEqual({ ...others, pack: null, version: null, ...NO_LEGACY });
     expect(w.pack).toEqual({
       ...pack, lifeEvents: [...pack.lifeEvents, ...ESTATE_CARDS_FOR_OLD_GAMES], params: { ...params, bonds: { ...bonds, weights: { ...bonds.weights, ...NOTES_OF_ESTATES.weights }, years: { ...bonds.years, ...NOTES_OF_ESTATES.years } }, estate: ESTATES_FOR_OLD_GAMES },
     });
   });
 
-  /** What the engine of version 14 (8535065) makes of its own save, with a player who works, founds, studies, has a family and two holdings: with no reload and with one every 97 days. */
-  const EXPECTED = '7301a63cb5717a20364dfc64d13090e07519dd0d649e21c9e11d463bcc631f89';
+  /** What the engine of version 14 (1b8e7a7) makes of its own save, with a player who works, founds, studies, has a family and two holdings: with no reload and with one every 97 days. */
+  const EXPECTED = 'f02cb8d60433428f0c200858857d2af0ddb4e697c0b5a49aa24f2c3b8863e61d';
 
   it.each([null, 97])('goes on for 800 days as with its own engine, opened again every so many days: %s', (reloadEvery) => {
     const { w, answers } = playOn({ deserialize, serialize, advanceDays, applyCommand }, textOf(V14), 800, reloadEvery, undefined, holdingMovesOf);
     expect(checkInvariants(w)).toEqual([]);
     expect(fingerprintOf14(w)).toBe(EXPECTED);
-    expect(answers).toMatchObject({ 'court ok': 52, 'handUp ok': 1, 'dissolveHolding ok': 1, 'askDividend ok': 1, 'castVote ok': 12 });
+    expect(answers).toMatchObject({ 'court ok': 52, 'handUp ok': 1, 'dissolveHolding ok': 1, 'askDividend ok': 1, 'castVote ok': 9 });
   }, 120_000);
 });
 
@@ -100,7 +102,8 @@ describe('somebody already old when nobody played could die', () => {
     advanceDays(w, 400);
     expect(w.persons[w.playerId!]!.deathDay).toBeNull();
     expect(checkInvariants(w)).toEqual([]);
-    expect(JSON.stringify(deserialize(serialize(w)))).toBe(JSON.stringify(w));
+    // The cash of holdings is apart in memory, in whichever place it was put (`World.holdingCash`): what is written is the same.
+    expect(serialize(deserialize(serialize(w)))).toBe(serialize(w));
   }, 60_000);
 });
 
@@ -116,7 +119,8 @@ describe('what a save may hold of what people leave', () => {
   it('is written and opened the same, key by key', () => {
     for (const w of [good, waiting]) {
       expect(problemsInSave(w)).toEqual([]);
-      expect(JSON.stringify(deserialize(serialize(w)))).toBe(JSON.stringify(w));
+      // The cash of holdings is apart in memory, in whichever place it was put (`World.holdingCash`): what is written is the same.
+    expect(serialize(deserialize(serialize(w)))).toBe(serialize(w));
     }
   });
 

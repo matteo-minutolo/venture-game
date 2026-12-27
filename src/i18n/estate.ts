@@ -9,6 +9,8 @@ export const estateBlocks: Record<EstateBlock, string> = {
   enoughGifts: 'Quest’anno hai già fatto tutte le donazioni possibili.',
   notOldEnough: 'È presto per ritirarti: si può dai 60 anni.',
   hasPact: 'Su questa azienda uno di voi ha già un patto.',
+  pactLately: 'Con una di queste persone un patto è finito da meno di un anno: per ora non potete farne un altro.',
+  notMet: 'Uno dei parenti non ti conosce ancora, e non si fida: prima fatevi conoscere.',
   wontAgree: 'Uno dei parenti non vuole votare come dici tu.',
   nobodyToFind: 'Non ci sono altre persone della famiglia da ritrovare.',
 };

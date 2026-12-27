@@ -19,8 +19,8 @@ const ADDED: Record<number, { world: string[]; player: string[] }> = {
   10: { world: [], player: ['worked'] },
   11: { world: ['bonds'], player: ['knownTraits'] },
   12: { world: [], player: ['lifeCards', 'lifeSince', 'lifeLast', 'favours', 'lifeLoans', 'lifeBusy'] },
-  13: { world: ['dynasty'], player: ['courtship', 'wantsChild', 'parted', 'strain'] },
-  14: { world: ['holdingIds', 'nextHoldingId'], player: [] },
+  13: { world: ['dynasty'], player: ['courtship', 'wantsChild', 'parted', 'strain', 'moments'] },
+  14: { world: ['holdingIds', 'nextHoldingId', 'holdingCash'], player: [] },
   15: { world: ['wills', 'gifts', 'taxDue', 'pacts', 'passing'], player: [] },
 };
 
@@ -123,7 +123,8 @@ export function familyMovesOf(w: World, n: number): Command[] {
 /** What a player with holdings does on the nth day, besides all that: trades through the lower one, has it give up some shares, and in the end does without the higher one. */
 export function holdingMovesOf(w: World, n: number): Command[] {
   const moves = familyMovesOf(w, n);
-  const [low, top] = w.holdingIds;
+  // The world may have some of its own.
+  const [low, top] = w.holdingIds.filter((id) => w.companies[id]!.ceoId === w.playerId);
   if (low === undefined) return moves;
   const [under] = (w.holdings[low] ?? []).filter((id) => w.companies[id]!.listed);
   if (n % 60 === 15 && under !== undefined) moves.push({ c: 'tradeListed', companyId: under, side: n % 120 === 15 ? 'buy' : 'sell', shares: 3, via: low });

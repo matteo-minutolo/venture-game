@@ -26,7 +26,7 @@ function each<K extends string>(fields: readonly K[], fate: Fate, how: string, b
 interface Records {
   World: T.World; PlayerState: T.PlayerState; Person: T.Person; Wedding: T.Wedding; Kin: T.Kin; Upbringing: T.Upbringing; Ill: T.Ill; Study: T.Study; StudyDone: T.StudyDone; Schooling: T.Schooling;
   CharacterOrigin: T.CharacterOrigin; Past: T.Past; PastPost: T.PastPost; Family: T.Family; Role: T.Role; Bond: T.Bond; Dynasty: T.Dynasty; Head: T.Head;
-  Company: T.Company; Holding: T.Holding; Books: T.Books; Buyout: T.Buyout; Exec: T.Exec; Board: T.Board; Seat: T.Seat; InvestorRight: T.InvestorRight; Challenge: T.Challenge; LastingEffect: T.LastingEffect;
+  Company: T.Company; Holding: T.Holding; Books: T.Books; OwnDeal: T.OwnDeal; Buyout: T.Buyout; Exec: T.Exec; Board: T.Board; Seat: T.Seat; InvestorRight: T.InvestorRight; Challenge: T.Challenge; LastingEffect: T.LastingEffect;
   MonthPoint: T.MonthPoint; Tombstone: T.Tombstone; Motion: T.Motion; MotionResult: T.MotionResult; Lean: T.Lean; Round: T.Round; Fund: T.Fund; InvestorProfile: T.InvestorProfile;
   Listing: T.Listing; BuyOffer: T.BuyOffer; Bid: T.Bid; JobOffer: T.JobOffer; Application: T.Application; Delegation: T.Delegation; Setback: T.Setback; FoundedCompany: T.FoundedCompany;
   LifeCard: T.LifeCard; LifeLoan: T.LifeLoan; LifeBusy: T.LifeBusy; Courtship: T.Courtship; Will: T.Will; Gift: T.Gift; TaxDue: T.TaxDue; Pact: T.Pact; Passing: T.Passing; EstatePart: T.EstatePart;
@@ -44,6 +44,7 @@ export const PASSAGE = {
     tradedToday: line('passes', 'a limit of the day: what the one before had traded counts for the heir who is played too', 'succession.passOn'),
     cash: line('divided', 'what is left once loans are paid and promises are back; the tax from each part; what is below zero the heirs owe, as far as what they have had goes: beyond it is written off', 'estate.settleEstate', 'they keep what they live on for up to `retirement.keepYears`'),
     persons: line('begins', 'see `Person`: the dead stay among the living until it is said as whom to go on, then only their record', 'succession.passOn', 'they stay, as anybody else'),
+    holdingCash: line('stays', 'of holdings: only their shares are divided'),
     families: line('stays', 'the dead leave the members of theirs; the heir may be of another', 'people.settleDeath', 'they stay in it'),
     past: line('remembered', 'the record of the dead, written before anything of theirs moves; of who has been played it says what they were like too', 'memory.rememberDeath', 'written the day they die'),
     careers: line('remembered', 'the posts of the dead go into their record; the heir has their own; what still keeps from trading binds the heir (`PlayerState.bound`)', 'succession.closeAffairs', 'they keep theirs, as many as anybody else may have, and none binds them'),
@@ -104,8 +105,10 @@ export const PASSAGE = {
     courtship: line('ends', 'told as ended', 'household.endCourtship'),
     wantsChild: line('ends', 'with the wedding, or with who wanted it', 'household.endWedding'),
     parted: line('ends', 'who the dead separated from is not who the heir did', 'succession.passOn'),
+    pactsLeft: line('ends', 'the heir has left no pact', 'succession.passOn'),
     bound: line('passes', 'the posts of the one before that still keep from trading, with those that did already: each until its own rule lets go of it', 'succession.closeAffairs'),
     strain: line('ends', 'it was their health', 'succession.passOn'),
+    moments: line('begins', 'none: what the one before had lived with others goes into their story (`Head.moments`), and nothing of before that day is written of the children of the heir', 'succession.passOn'),
   },
   Person: {
     ...each(['id', 'firstName', 'lastName', 'sex', 'birthDay', 'familyId', 'country', 'currency'], 'begins', OWN),
@@ -169,7 +172,7 @@ export const PASSAGE = {
     ended: line('ends', 'written if there is nobody', 'dynastyStory.endDynasty'),
     grace: line('ends', 'the years, and those who may be found, were of who was old when the game was opened', 'succession.passOn'),
   },
-  Head: { ...each(['personId', 'from', 'why'], 'remembered', 'for the story of the dynasty'), to: line('remembered', 'today', 'succession.passOn'), heirs: line('begins', 'of who begins today: the others who had something', 'succession.passOn') },
+  Head: { ...each(['personId', 'from', 'why'], 'remembered', 'for the story of the dynasty'), to: line('remembered', 'today', 'succession.passOn'), heirs: line('begins', 'of who begins today: the others who had something', 'succession.passOn'), moments: line('remembered', 'what they had lived that counted most', 'moments.momentsOfALife') },
   Company: {
     ...each(['id', 'name', 'sectorId', 'country', 'currency', 'stage', 'foundedDay', 'employees', 'revenueM', 'costsM', 'debt', 'quality', 'polish', 'nameFactor', 'marketView', 'maturity', 'marketShare', 'course', 'courseSinceDay', 'sharesOutstanding', 'listed', 'price',
       'distressMonths', 'badYears', 'roundsClosed', 'lastFailedRoundDay', 'seekingSaleUntil', 'pendingMotionIds', 'lastRoundId', 'challenge', 'effects', 'history'], 'stays', 'a company does not die with who owns it'),
@@ -185,12 +188,14 @@ export const PASSAGE = {
   Holding: {
     ...each(['books', 'paidIn', 'taxPaid', 'earnedM', 'lastReceived', 'lastPaidOut', 'lastBuyout', 'listedOn', 'logo'], 'stays', 'what is under it does not move, and nor do its books: only its shares are divided'),
     blockedSince: line('stays', 'asked again each day: two halves may be left, and then nobody decides', 'partners.stepPartnersDay'),
-    buyout: line('ends', 'if one of the two is dead', 'partners.tidyPartners'),
+    buyout: line('ends', 'if who is played had named the price, or was to answer; told with all that is closed', 'partners.closeBuyoutsOf'),
+    lastDeal: line('passes', 'see `OwnDeal`: who has lost by it says no to the heir too, if it is the heir who decides', 'succession.passOn'),
     dealt: line('passes', 'a limit: what the dead had moved in or out lately, their heirs do not move back'),
     votedIn: line('ends', 'if it was the dead who had been voted in', 'team.leaveAllPosts'),
   },
   Books: each(['costBasis', 'costDay', 'lossCarry'], 'stays', 'of the holding, which goes on; those of who is played are in `PlayerState`'),
-  Buyout: each(['byId', 'toId', 'pricePerShare', 'openedDay', 'until'], 'ends', 'with who named the price, or was to answer', 'partners.tidyPartners'),
+  OwnDeal: { ...each(['companyId', 'way', 'shares', 'value', 'day', 'felt'], 'stays', WITH_IT), withId: line('passes', 'the heir', 'succession.passOn'), byId: line('stays', 'the relative who dealt, unless it is the heir', 'succession.passOn') },
+  Buyout: each(['byId', 'toId', 'pricePerShare', 'openedDay', 'until'], 'ends', 'with who named the price, or was to answer', 'partners.closeBuyoutsOf'),
   Exec: { ...each(['personId', 'sinceDay', 'salaryM'], 'ends', 'if it was the dead', 'team.leaveAllPosts'), chosen: line('remembered', 'who chose them is no more, and answers for nothing', 'succession.closeAffairs') },
   Board: {
     size: line('stays', 'who counts the heads does not change while they vote'),

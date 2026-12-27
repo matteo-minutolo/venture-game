@@ -2,23 +2,27 @@
  * What the interface reads about the family of the player: who lives with them, what waits for a choice, what it costs, and the tree. Nothing hidden is in it: how close two are
  * and what a child is good at are words, an illness says what is felt and never how it ends. What may be asked, and on what terms, is for the module that answers it.
  */
+import { mayFind, wouldEnd } from '../arrivals';
 import { addMonths, isoFromDay, nextQuarterStart, quarterStart, ymd } from '../calendar';
 import { adoptable, adoptionBlock, childBlock } from '../children';
+import { greatDayOf, livesAtHome } from '../greatDays';
 import { attentionTaken, isResting } from '../health';
 import { familyAsks, familyGoesOn, livingCosts } from '../household';
+import { incomeM } from '../jobs';
 import { householdOf, kinOf, relationOf, relativesOf, spouseOf } from '../kin';
 import { balance } from '../ledger';
 import { abilityView } from '../knowledge';
 import { closenessOf, partnersFor, separationTerms, weddingTerms } from '../marriage';
 import { age, whoIs } from '../people';
 import { lookForPlaces, placingBlock } from '../placing';
-import { canBeTold, inCareOf, isWard, mentorOffers, schoolOffers, studiesOffers, wishOf } from '../schooling';
+import { rolesOf } from '../roles';
+import { canBeTold, inCareOf, isWard, mentorBlock, mentorOffers, schoolOffers, studiesOffers, wishOf } from '../schooling';
 import { realNameOf } from '../teamViews';
 import { traitsSeen } from '../traits';
-import type { Ability, Care, CourtGesture, Id, Ill, MeetingPlace, World } from '../types';
+import type { Ability, Care, CourtGesture, Id, Ill, MeetingPlace, Relation, World } from '../types';
 import { ABILITIES, COURT_GESTURES } from '../types';
 import type {
-  AdoptionView, ChildView, ChildWord, ConditionView, CourtGestureView, CourtshipView, CoupleView, FamilyAskView, FamilyView, PartnersView, PlacesView, SpouseView, TreeNode, TreeView,
+  ArrivalsView, AdoptionView, ChildView, ChildWord, ConditionView, CourtGestureView, CourtshipView, CoupleView, FamilyAskView, FamilyView, GreatDayView, PartnersView, PlacesView, SpouseView, TreeNode, TreeView,
 } from '../viewTypes';
 import { stateOf } from './common';
 import { lifePerson } from './news';
@@ -54,7 +58,7 @@ function spouseView(w: World, me: Id): SpouseView | null {
   return {
     ...coupleView(w, wed.to, wed.day, wed.warmth ?? 0, wed.lately ?? []),
     coldUntilIso: wed.coldSince === undefined ? null : isoFromDay(addMonths(wed.coldSince, w.pack.params.marriage.cold.months)),
-    separation: { ...terms, shares: shares.map((one) => ({ ...one, companyName: w.companies[one.companyId]?.name ?? '' })) },
+    separation: { ...terms, esteem: w.pack.params.bonds.weights.left, hasChildren: kinOf(w, w.playerId!).children.some((id) => kinOf(w, wed.to).children.includes(id)), shares: shares.map((one) => ({ ...one, companyName: w.companies[one.companyId]?.name ?? '' })) },
   };
 }
 
@@ -62,20 +66,53 @@ function spouseView(w: World, me: Id): SpouseView | null {
 const LIKES_FROM = 4;
 const LIKES: Record<Ability, ChildWord> = { lead: 'leader', finance: 'careful', operations: 'handy', commercial: 'sociable', product: 'curious' };
 
-/** What they like comes of nothing that is hidden (`wishOf`); what they are good at is told as anybody's, once it can be. */
+/** What they do for a living: at the head of something first, a seat last. */
+const postOf = (w: World, id: Id): ChildView['post'] => {
+  const role = rolesOf(w, id).find(({ kind }) => kind !== 'shareholder');
+  return role === undefined ? null : { companyId: role.companyId, companyName: w.companies[role.companyId]?.name ?? '', kind: role.kind, area: role.area };
+};
+
+/** For so many days a great day is still fresh. */
+const FRESH_DAYS = 7;
+/** The great days of so many days, the newest first; nothing for any other observer. */
+export function greatDayViews(w: World, obs: Id, days = FRESH_DAYS): GreatDayView[] {
+  const found: GreatDayView[] = [];
+  if (!isPlaying(w, obs)) return found;
+  // Those of whoever was played before are not theirs: a wedding of a parent is not a wedding of the child's.
+  const { heads } = w.dynasty!, since = Math.max(w.day - days, heads.length > 1 ? heads.at(-1)!.from : -Infinity);
+  for (let i = w.news.length - 1; i >= 0 && w.news[i]!.day > since; i--) {
+    const { id: newsId, day, personId, data } = w.news[i]!, kind = greatDayOf(w.news[i]!);
+    const person = kind === null || personId === null ? null : lifePerson(w, personId);
+    if (kind === null || person === null) continue;
+    const isDeath = kind === 'death';
+    found.push({
+      newsId, kind, dateIso: isoFromDay(day), person, other: typeof data.otherId === 'number' ? lifePerson(w, data.otherId) : null,
+      relation: kind === 'myWedding' ? 'spouse' : kind === 'birth' ? 'child' : data.relation === undefined ? 'courted' : data.relation as Relation,
+      age: !isDeath ? null : typeof data.age === 'number' ? data.age : age(w, whoIs(w, person.id)!), how: kind !== 'birth' ? null : data.how === 'adopted' ? 'adopted' : 'born',
+    });
+  }
+  return found;
+}
+
+/** What they like, until there is more to tell of them, comes of nothing that is hidden (`wishOf`); what they are good at is told as anybody's, once it can be. */
 function childView(w: World, me: Id, id: Id): ChildView {
   const { upbringing } = w.persons[id]!;
   // Of a child of theirs; of the others who they come from is on their own page.
   const other = kinOf(w, me).children.includes(id) ? kinOf(w, id).parents.find((parent) => parent !== me) : undefined;
   const isOfAge = w.day >= (upbringing?.since ?? 0);
   return {
-    person: lifePerson(w, id)!, relation: id === me ? 'self' : relationOf(w, me, id) ?? 'relative', age: age(w, w.persons[id]!), otherParent: other === undefined ? null : lifePerson(w, other), words: age(w, w.persons[id]!) < LIKES_FROM ? [] : [LIKES[wishOf(w, id).field]], traits: traitsSeen(w, me, id).known,
+    person: lifePerson(w, id)!, relation: id === me ? 'self' : relationOf(w, me, id) ?? 'relative', age: age(w, w.persons[id]!), otherParent: other === undefined ? null : lifePerson(w, other), words: age(w, w.persons[id]!) < LIKES_FROM || canBeTold(w, me, id) ? [] : [LIKES[wishOf(w, id).field]], traits: traitsSeen(w, me, id).known,
+    isHome: livesAtHome(w, id), spouse: spouseOf(w, id) === null ? null : lifePerson(w, spouseOf(w, id)!), post: postOf(w, id),
     abilities: canBeTold(w, me, id) ? ABILITIES.map((ability) => abilityView(w, me, id, ability)) : null,
     upbringing: upbringing === undefined ? null : {
-      school: upbringing.school, sinceIso: isOfAge ? isoFromDay(upbringing.since) : null, pays: isWard(w, id) && upbringing.helped !== true ? 'them' : 'you', mentor: upbringing.mentorId === null ? null : lifePerson(w, upbringing.mentorId),
+      school: upbringing.school, sinceIso: isOfAge ? isoFromDay(upbringing.since) : null,
+      // Asked about on the first of the month before: until the next one it can be said what has been chosen.
+      fromIso: !isOfAge && upbringing.since <= addMonths(w.day - ymd(w.day).d + 1, 1) ? isoFromDay(upbringing.since) : null,
+      pays: isWard(w, id) && upbringing.helped !== true ? 'them' : 'you', mentor: upbringing.mentorId === null ? null : lifePerson(w, upbringing.mentorId),
       studies: upbringing.studies === undefined ? null : { level: upbringing.studies.level, field: upbringing.studies.field, untilIso: isoFromDay(upbringing.studies.until) },
       schools: schoolOffers(w, id), studiesOffers: studiesOffers(w, id),
       mentors: mentorOffers(w, id).flatMap((offer) => { const person = lifePerson(w, offer.mentorId); return person === null ? [] : [{ ...offer, person }]; }),
+      mayHaveMentor: mentorBlock(w, w.persons[id]!) === null,
     },
   };
 }
@@ -100,23 +137,30 @@ function conditionView(w: World, { id: condition, since, care }: Ill, isMine: bo
 /** What waits for a choice about the family; nothing for any other observer. */
 export const familyAskViews = (w: World, obs: Id): FamilyAskView[] => (!isPlaying(w, obs) ? [] : familyAsks(w).flatMap(({ kind, personId, since, until }) => {
   const person = lifePerson(w, personId);
-  return person === null ? [] : [{ kind, person, sinceIso: isoFromDay(since), untilIso: isoFromDay(until), ...(personId === obs && { mine: true as const }) }];
+  return person === null ? [] : [{ kind, person, sinceIso: isoFromDay(since), untilIso: until === null ? null : isoFromDay(until), ...(personId === obs && { mine: true as const }) }];
 }));
+
+/** Null where there is nobody to find. */
+export function arrivalsView(w: World): ArrivalsView | null {
+  const { descendants: most, ages } = w.pack.params.estate.grace;
+  return mayFind(w) ? { most, ages, wouldEnd: wouldEnd(w) } : null;
+}
 
 export function familyView(w: World, obs: Id): FamilyView | null {
   if (!isPlaying(w, obs)) return null;
+  const { net, generic } = incomeM(w, obs);
   const costs = livingCosts(w), home = new Set(householdOf(w));
   const children = kinOf(w, obs).children.filter((id) => w.persons[id]?.deathDay === null).sort((a, b) => w.persons[a]!.birthDay - w.persons[b]!.birthDay || a - b);
   return {
     name: w.families[w.dynasty!.familyId]!.name, courtship: courtshipView(w), spouse: spouseView(w, obs), children: children.map((id) => childView(w, obs, id)),
     wards: inCareOf(w).filter((id) => !children.includes(id)).map((id) => childView(w, obs, id)),
-    child: { wants: w.player!.wantsChild !== undefined, block: childBlock(w) },
+    child: { wants: w.player!.wantsChild !== undefined, wishedIso: w.player!.wantsChild === undefined ? null : isoFromDay(w.player!.wantsChild), block: childBlock(w) },
     // Of who lives apart what is known of them: only something serious.
     health: [...new Set([...home, ...relativesOf(w, obs, ILL_STEPS)])].flatMap((id) => {
       const ills = w.persons[id]?.ills ?? [];
-      return ills.length === 0 ? [] : [{ person: lifePerson(w, id)!, conditions: ills.map((ill) => conditionView(w, ill, id === obs, home.has(id))) }];
+      return ills.length === 0 ? [] : [{ person: lifePerson(w, id)!, relation: id === obs ? null : relationOf(w, obs, id), conditions: ills.map((ill) => conditionView(w, ill, id === obs, home.has(id))) }];
     }),
-    costs: { ...costs, total: Object.values(costs).reduce((sum, part) => sum + part, 0) }, asks: familyAskViews(w, obs),
+    costs: { ...costs, total: Object.values(costs).reduce((sum, part) => sum + part, 0) }, incomeM: net + (generic ?? 0), asks: familyAskViews(w, obs), greatDays: greatDayViews(w, obs), arrivals: arrivalsView(w),
   };
 }
 
@@ -148,7 +192,7 @@ export function placesView(w: World, obs: Id, personId: Id): PlacesView | null {
   const nameOf = (id: Id) => w.companies[id]?.name ?? '';
   const { offers, tooGoodFor } = lookForPlaces(w, personId);
   return {
-    person, block, offers: offers.map((offer) => ({ ...offer, companyName: nameOf(offer.post.companyId) })), tooGoodFor: tooGoodFor.map((companyId) => ({ companyId, companyName: nameOf(companyId) })),
+    person, block, offers: offers.map((offer) => ({ ...offer, companyName: nameOf(offer.post.companyId) })), tooGoodFor: tooGoodFor.map((post) => ({ post, companyName: nameOf(post.companyId) })),
   };
 }
 

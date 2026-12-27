@@ -10,6 +10,7 @@ import '../person/person.css';
 import { FamilyMark } from '../person/FamilyMark';
 import { PersonFace } from '../person/Portrait';
 import { daysOf } from './lifeDays';
+import { Lived } from './Lived';
 import { LifeDays } from './Passage';
 import './story.css';
 import { chapterText, spanText, storyText, sumText } from './storyText';
@@ -18,6 +19,8 @@ import { nameOf } from './words';
 
 const t = estatePage.story;
 const MOST_DAYS = 7;
+/** Of what they lived with others so much is on the page, and the days are as many fewer. */
+const MOST_LIVED = 3;
 /** With more chapters than these only the faces fit in the index. */
 const MOST_NAMES = 7;
 
@@ -40,7 +43,7 @@ function Cover({ story }: { story: StoryView }) {
 }
 
 function ChapterPages({ chapter, before, n }: { chapter: Chapter; before: Chapter | null; n: number }) {
-  const { person, bornIso, diedIso, life } = chapter, name = nameOf(person), { chosen } = daysOf(life, MOST_DAYS);
+  const { person, bornIso, diedIso, life, lived } = chapter, name = nameOf(person), { chosen } = daysOf(life, MOST_DAYS - Math.min(MOST_LIVED, lived.length));
   return (
     <>
       <Leaf side="left">
@@ -52,6 +55,7 @@ function ChapterPages({ chapter, before, n }: { chapter: Chapter; before: Chapte
       <Leaf side="right">
         <div className="book-text"><p>{storyText(chapter, before).join(' ')}</p></div>
         {chosen.length > 0 && <><h3>{t.days}</h3><LifeDays days={chosen} sex={person.sex} label={t.days} /></>}
+        {lived.length > 0 && <><h3>{t.lived}</h3><Lived lived={lived.slice(0, MOST_LIVED)} label={t.lived} /></>}
       </Leaf>
     </>
   );

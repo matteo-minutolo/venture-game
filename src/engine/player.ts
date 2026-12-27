@@ -367,7 +367,7 @@ function resolveOffer(
   if (w.funds[sellerId] !== undefined) distributeExit(w, sellerId, amount);
   onPurchase(w, holder, companyId, amount, shares);
   transferShares(w, companyId, sellerId, holder, shares);
-  reportTrade(w, companyId, 'buy', shares, pricePerShare);
+  reportTrade(w, companyId, 'buy', shares, pricePerShare, offer.via);
   attach(w, 'playerTrade', companyId, [...marks, ...sways]);
   count(w, 'price', marks.map(({ trait, cents = 0 }) => ({ trait, by: cents })));
   // A seat follows the stake at once.
@@ -380,8 +380,9 @@ function reportTrade(
   side: 'buy' | 'sell',
   shares: number,
   pricePerShare: Cents,
+  viaId?: Id,
 ): void {
-  const data = { side, shares, pricePerShare };
+  const data = { side, shares, pricePerShare, ...(viaId !== undefined && viaId !== w.playerId && { viaId }) };
   addNews(w, { kind: 'playerTrade', companyId, personId: null, data }, true);
 }
 
@@ -436,7 +437,7 @@ function sellListings(w: World, { id: player, state }: { id: Id; state: PlayerSt
     noteDeal(w, company, buyer.holderId, { shares, had: (company.shares[buyer.holderId] ?? 0) + shares, pricePerShare, estimate }, 'sells', true);
     const sways = swayOf(w, 'price', buyer.holderId, () => buyersPart(w, player, buyer.holderId, listingBuyerDiscount), { least: WORTH_TELLING });
     sellPrivate(w, companyId, buyer.holderId, shares, pricePerShare, holding);
-    reportTrade(w, companyId, 'sell', shares, pricePerShare);
+    reportTrade(w, companyId, 'sell', shares, pricePerShare, holding);
     if (!isByIdea(w, company)) attach(w, 'playerTrade', companyId, sways);
     syncBoard(w, company);
   }

@@ -3,7 +3,8 @@ import { describe, expect, it } from 'vitest';
 import { blocOf, decidedBy, heldBy, voiceIn, voiceOf, waysOf } from '../../src/engine/blocs';
 import { controllerOf, seatClaims, seatsOf, syncBoard } from '../../src/engine/board';
 import { note } from '../../src/engine/bonds';
-import { addMonths } from '../../src/engine/calendar';
+import { addMonths, isoFromDay } from '../../src/engine/calendar';
+import { meet } from '../../src/engine/careers';
 import { issueShares, transferShares } from '../../src/engine/captable';
 import { setExtra } from '../../src/engine/columns';
 import { canPropose, castVote, openMotion, votersOf, weightOf } from '../../src/engine/governance';
@@ -19,6 +20,7 @@ import { deserialize, serialize } from '../../src/engine/save';
 import { advanceDay, buryDead } from '../../src/engine/tick';
 import { PUBLIC, WORLD } from '../../src/engine/types';
 import type { Company, Id, World } from '../../src/engine/types';
+import { pactView } from '../../src/engine/views';
 import { mkCompany, mkFund, mkHolding, mkPerson, smallWorld, withPlayer } from './helpers';
 
 const TOTAL = 10_000;
@@ -32,7 +34,10 @@ function siblings(w: World, ages: number[]): Id[] {
   const all = ages.map((age, i) => bring(['Dino', 'Elio', 'Furio', 'Gino', 'Ivo'][i]!, age, [parent]));
   setExtra(me, 'kin', { partners: [], children: [], ...me.kin, parents: [parent] });
   setExtra(w.persons[parent]!, 'kin', { parents: [], partners: [], children: [me.id, ...all] });
-  for (const id of all) note(w, id, me.id, 'event', undefined, { weight: 25, cardId: 'festa' });
+  for (const id of all) {
+    meet(w, id);
+    note(w, id, me.id, 'event', undefined, { weight: 25, cardId: 'festa' });
+  }
   return all;
 }
 
@@ -182,6 +187,8 @@ describe('who may be in one', () => {
     const spouse = bringKin(w, { firstName: 'Olga', lastName: 'Serra', sex: 'f', birthDay: w.day - 40 * 366, familyId: null, kin: { parents: [], partners: [brother], children: [] } }).id;
     setExtra(w.persons[brother]!, 'kin', { ...w.persons[brother]!.kin!, partners: [spouse] });
     const c = owned(w, [[me, 1_000], [brother, 1_000], [other, 1_000], [spouse, 1_000]]);
+    meet(w, spouse);
+    note(w, spouse, me, 'event', undefined, { weight: 25, cardId: 'festa' });
     expect(offer(w, c.id, [brother, other, spouse])).toEqual({ ok: true });
     transferShares(w, c.id, other, brother, 1_000);
     // Counted so from that moment, and written down at the end of the command or of the day.
@@ -191,6 +198,45 @@ describe('who may be in one', () => {
     expect(Object.values(w.pacts)).toMatchObject([{ memberIds: [me, brother].sort((a, b) => a - b) }]);
     expect(told(w, 'pactLeft').map(({ personId, data }) => [personId, data.why])).toEqual([[other, 'sold'], [spouse, 'parted']]);
     expect(decidedBy(w, c, me)).toBe(3_000);
+  });
+});
+
+describe('who has left one, or never met the player', () => {
+  it('cannot be in another with the same people for a year, whatever the company: a majority is not borrowed for one vote', () => {
+    const w = world(933), me = w.playerId!, [brother, other] = siblings(w, [40, 38]) as [Id, Id];
+    const [c, d] = [owned(w, [[me, 3_000], [brother, 3_000], [other, 1_000]]), owned(w, [[me, 3_000], [brother, 3_000]])];
+    expect(offer(w, c.id, [brother])).toEqual({ ok: true });
+    expect(applyCommand(w, { c: 'leavePact', pactId: Number(Object.keys(w.pacts)[0]) })).toEqual({ ok: true });
+    expect([offer(w, c.id, [brother]), offer(w, d.id, [brother]), offer(w, c.id, [other, brother])]).toEqual(Array(3).fill({ ok: false, error: 'pactLately' }));
+    // With somebody else they may.
+    expect(offer(w, c.id, [other])).toEqual({ ok: true });
+    expect(JSON.stringify(deserialize(serialize(w)))).toBe(JSON.stringify(w));
+    expect(pactView(w, me, d.id)).toMatchObject([{ person: { id: brother }, block: 'pactLately', againIso: isoFromDay(addMonths(w.day, 12)) }]);
+    w.day = addMonths(w.day, 12) - 1;
+    expect(pactBlock(w, me, d.id, brother)).toBe('pactLately');
+    w.day += 1;
+    expect(offer(w, d.id, [brother])).toEqual({ ok: true });
+    expect(checkInvariants(w)).toEqual([]);
+  });
+
+  it('nor whoever has gone out of it by themself, by selling or for what they think', () => {
+    const w = world(934), me = w.playerId!, [brother, other] = siblings(w, [40, 38]) as [Id, Id];
+    const [c, d] = [owned(w, [[me, 3_000], [brother, 1_000], [other, 1_000]]), owned(w, [[me, 1_000], [brother, 1_000], [other, 1_000]])];
+    offer(w, c.id, [brother, other]);
+    transferShares(w, c.id, brother, PUBLIC, 1_000);
+    tidyPacts(w);
+    expect([brother, other].map((id) => pactBlock(w, me, d.id, id))).toEqual(['pactLately', null]);
+  });
+
+  it('one never met is doubtful, and the page says so; once they have met, what they think decides', () => {
+    const w = world(935), me = w.playerId!, [brother] = siblings(w, [40]) as [Id];
+    const c = owned(w, [[me, 3_000], [brother, 3_000]]);
+    delete w.player!.met[brother];
+    delete w.bonds[brother];
+    expect([offer(w, c.id, [brother]), pactView(w, me, c.id)]).toMatchObject([{ ok: false, error: 'notMet' }, [{ block: 'notMet' }]]);
+    meet(w, brother);
+    note(w, brother, me, 'event', undefined, { weight: 25, cardId: 'festa' });
+    expect(offer(w, c.id, [brother])).toEqual({ ok: true });
   });
 });
 

@@ -1,13 +1,15 @@
 /** The will: who has what of who is played, written while they live and changed as often as they like; carried out by estate.ts, which mends by the rule without a will whatever is no more. And what it would come to today. */
 import { controllerOf } from './board';
 import { blocOf, companiesDecidedBy, voiceOf } from './blocs';
-import { slightsOf } from './estate';
+import { companiesOf } from './captable';
+import { slightsOf, whoHasTheRest } from './estate';
 import type { Slight } from './estate';
 import { taxNeedOf, untaxedOf } from './estateTax';
 import type { TaxNeed } from './estateTax';
 import { mayInherit } from './gifts';
 import { copyOf } from './groupPreview';
 import { isHolding } from './holdings';
+import { balance } from './ledger';
 import { tellEstate, WHOLE } from './legacy';
 import { settleDeath } from './people';
 import { closeAffairs } from './succession';
@@ -75,6 +77,8 @@ export interface WillPreview {
   rules: { companyId: Id; now: Id | null; after: Id | null }[];
   /** Who would hold it against whom, by what each would have: how they really are is not in it (`seenOpinion` says what may be told). */
   slights: Slight[];
+  /** Who has what the will does not say, where nobody has it by the rule (`whoHasTheRest`); null if there is nothing that it does not say. */
+  omitted: Id | null;
   /** The world as it would be, to be looked at and thrown away. */
   after: World;
 }
@@ -87,6 +91,8 @@ export function willPreview(w: World, will: Omit<Will, 'day'> | null): WillPrevi
   after.persons[me]!.deathDay = w.day;
   closeAffairs(after, me);
   const known = new Set(w.taxDue.filter(({ personId }) => personId !== me).map(({ personId, fromId }) => `${personId}:${fromId}`));
+  const written = after.wills[me], has = written !== undefined && written.rest.length === 0 && ((balance(after, me) > 0 && written.cash.length === 0) || companiesOf(after, me).some((id) => (written.shares[id]?.length ?? 0) === 0));
+  const omitted = has ? whoHasTheRest(after, me) : null;
   const parts = settleDeath(after, me);
   const needs = parts.flatMap(({ personId }) => {
     const need = taxNeedOf(after, personId);
@@ -96,6 +102,6 @@ export function willPreview(w: World, will: Omit<Will, 'day'> | null): WillPrevi
   return {
     parts, total: parts.reduce((sum, { value }) => sum + value, 0), tax: parts.reduce((sum, { tax }) => sum + tax, 0), untaxed: untaxedOf(after, me, parts),
     due: after.taxDue.filter(({ personId, fromId }) => !known.has(`${personId}:${fromId}`)), rules: ids.map((companyId) => ({ companyId, now: whoDecides(w, companyId), after: whoDecides(after, companyId) })),
-    needs, slights: slightsOf(after, me, parts), after,
+    omitted, needs, slights: slightsOf(after, me, parts), after,
   };
 }

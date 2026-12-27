@@ -5,7 +5,9 @@ import events from '../../src/datapacks/fittizio-it/holdingEvents.json';
 import holding from '../../src/datapacks/fittizio-it/holding.json';
 import params from '../../src/datapacks/fittizio-it/params.json';
 import { FAIR_WITHIN } from '../../src/engine/fairPrice';
+import { URGENT_RUNWAY_MONTHS } from '../../src/engine/mandate';
 import { fmtMoney, fmtPct } from '../../src/i18n/format';
+import { holdingTold } from '../../src/i18n/group';
 import { groupPage } from '../../src/i18n/groupPage';
 import { it } from '../../src/i18n/it';
 
@@ -43,7 +45,17 @@ describe('the figures of holdings', () => {
     expect(holding.boardPart).toBe(0.2);
     expect(said).toContain('Oltre un quinto*');
     for (const text of [said, it.errors.unfairPrice]) expect(text).toContain(`al più il ${whole(FAIR_WITHIN)} sopra o sotto`);
-    expect(said).toContain(`Ha ${buyout.answerDays} giorni*`);
+    expect(said).toContain(`entro ${buyout.answerDays} giorni*`);
+    expect(said).toContain(`Per ${WORDS[Math.round(buyout.everyDays / 30)]} mesi* non se ne può fare un altro`);
+    for (const text of [it.errors.namedLately, holdingTold.buyout.noMoney, holdingTold.buyout.tooLow, groupPage.change.buyout.text]) expect(text).toContain(`${WORDS[Math.round(buyout.everyDays / 30)]} mesi`);
+    expect(said).toContain(`(al più il ${whole(FAIR_WITHIN)} sotto)`);
+  });
+
+  test('when an own company may go in, and when money is little', () => {
+    // The very name of the stage, as everywhere else.
+    for (const text of [guide, said, it.errors.stillAnIdea, groupPage.first.noneYet, groupPage.change.refusals.stillAnIdea]) expect(text).toContain(it.stage.early);
+    for (const text of [guide, said, groupPage.red.little]) expect(text).toContain(`meno di ${WORDS[URGENT_RUNWAY_MONTHS]} mesi`);
+    expect(groupPage.desk.dividend.lastsSix).toContain(`${WORDS[holding.reserveMonths]} mesi`);
   });
 
   test('going public, also where it is refused', () => {

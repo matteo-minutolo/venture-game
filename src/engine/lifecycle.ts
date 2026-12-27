@@ -8,13 +8,14 @@ import { foundedOf, keepNothing } from './founded';
 import { isHoldingId, newHoldingId } from './holdingIds';
 import { keptOf, mostToPayOut, reserveOf } from './holdingMoney';
 import { everyCompany, isHolding, throughValue } from './holdings';
+import { loosen } from './loosen';
 import { drawnNameOf, forgetIdentity, freeCompanyName, shownNames } from './identities';
 import { openMotion, pendingMotions, voidMotionsOf } from './governance';
 import { closeJobsOf } from './jobs';
 import { isTold } from './kin';
 import { isKinId } from './kinIds';
 import { nameTarget } from './knowledge';
-import { balance, newId, transfer } from './ledger';
+import { balance, closeAccount, newId, transfer } from './ledger';
 import { birthsFactor, ramp } from './longRun';
 import { written } from './marks';
 import { addNews, concernsPlayer } from './news';
@@ -137,7 +138,7 @@ function blankCompany(
   w: World, id: Id, { sectorId, name, quality, ceoId, employees }: { sectorId: string; name: string; quality: number; ceoId: Id; employees: number },
 ): Company {
   const { country, currency, params } = w.pack;
-  return {
+  return loosen<Company>({
     id,
     name,
     sectorId,
@@ -175,7 +176,7 @@ function blankCompany(
     pendingMotionIds: [],
     lastRoundId: null,
     history: [],
-  };
+  });
 }
 
 /** The company as it is on its first day, with a name of its own and somebody at its head; nobody has shares of it yet. */
@@ -401,7 +402,7 @@ function settleCash(w: World, companyId: Id): Cents {
     if (holderId === w.playerId) back = part;
   }
   transfer(w, companyId, WORLD, balance(w, companyId), 'liquidation');
-  delete w.cash[companyId];
+  closeAccount(w, companyId);
   return back;
 }
 
@@ -430,14 +431,15 @@ export function endCompany(
   const isAlone = w.playerId !== null && company.shares[w.playerId] === company.sharesOutstanding;
 
   // While the company still says who was at its top.
-  const marks = fate === 'bankrupt' || fate === 'liquidated' ? onCompanyEvent(w, company, fate) : [];
+  // To close a holding is no fall: what it had goes on in other hands.
+  const marks = fate === 'bankrupt' || (fate === 'liquidated' && !isHolding(company)) ? onCompanyEvent(w, company, fate) : [];
   if (fate === 'bankrupt') {
     onBankruptcy(w, company);
     markFailure(w, company);
     noteFailure(w, company);
   }
   // First of all what it has open with others, while it can still be given back its own.
-  cancelPendingOf(w, companyId);
+  if (isHoldingId(companyId)) cancelPendingOf(w, companyId);
   closeJobsOf(w, { companyId, fate });
   closeSetbacksOf(w, { companyId });
   closeLifeOf(w, { companyId });

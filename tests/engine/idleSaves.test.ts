@@ -35,8 +35,8 @@ const OF_11 = ['v11-5f1c9a2.vgsave', '2138f9ee3c491717b6e48efa91c32fcc6b189c1d2f
 const OF_12 = ['v12-6465d7e.vgsave', 'e4db65fc7e770a2f77424af02fb8236976a1ef5a916f67dd8761a2f777f25d93'] as const;
 /** And that of version 13 (71640c5), whose player has married and has a child they have adopted. */
 const OF_13 = ['v13-71640c5.vgsave', '4ce5a28d3ed409061fc68608a878ca612daef4154a30521cfd2ac64dd506e0be'] as const;
-/** The engine of version 14, not published yet, of a save of its own (c1dba7b), whose player has two holdings besides: to be made again from the 4B that is published. */
-const OF_14 = ['v14-c1dba7b.vgsave', '911e29772d8e519236023b2265b6f5f2a0b77b52c7a2015ba46a666f3ed7ffea'] as const;
+/** The engine of version 14, not published yet, of a save of its own (705ac99), whose player has two holdings besides: to be made again from the 4B that is published. */
+const OF_14 = ['v14-705ac99.vgsave', '911e29772d8e519236023b2265b6f5f2a0b77b52c7a2015ba46a666f3ed7ffea'] as const;
 
 it('is held to every save there is', () => {
   const names = readdirSync(folder).filter((name) => /^v\d+-/.test(name));

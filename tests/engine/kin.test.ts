@@ -1,5 +1,6 @@
 /** Who is what to whom; the three questions; who inherits; how relatives live by themselves; and that none of it moves the rest of the world. */
 import { beforeAll, describe, expect, it } from 'vitest';
+import { addMonths } from '../../src/engine/calendar';
 import { companiesOf, issueShares } from '../../src/engine/captable';
 import { setExtra } from '../../src/engine/columns';
 import { beginWedding, endWedding, familyGoesOn, stepFamilyYear } from '../../src/engine/household';
@@ -257,6 +258,8 @@ describe('relatives live by themselves', () => {
     const seen = new Set<Id>();
     const living: number[] = [], told: number[] = [];
     for (let year = 0; year < 300; year++) {
+      // Who is played does not die in the meantime: it is of the others that it is asked how they live.
+      w.dynasty!.grace = { until: addMonths(w.day, 24) };
       for (let i = 0; i < 365; i++) advanceDay(w);
       for (const key in w.persons) if (isKinId(Number(key))) seen.add(Number(key));
       living.push(Object.keys(w.persons).length);

@@ -190,18 +190,26 @@ function whatHappens(w: World, c: Company, perYear: number, month: number): Setb
   if (perYear <= 0) return null;
   const { setbacks: defs } = w.pack;
   const phaseOf = hashWithLast(w.seed, c.id, SETBACK_DRAW, PHASE);
-  const fits = fitting(w, c);
-  const mayCome: { def: SetbackDef; u: number }[] = [];
-  defs.forEach((def, kind) => {
-    if (!def.stages.includes(c.stage)) return;
+  let known: ((def: SetbackDef) => boolean) | null = null;
+  const fits = (def: SetbackDef) => (known ??= fitting(w, c))(def);
+  let mayCome: { def: SetbackDef; u: number }[] | null = null;
+  for (let kind = 0; kind < defs.length; kind++) {
+    const def = defs[kind]!;
+    if (!def.stages.includes(c.stage)) continue;
     const turn = turnOf(w, c.id, kind, month, phaseOf(kind));
-    if (turn !== null && fits(def)) mayCome.push({ def, u: hash01(w.seed, c.id, SETBACK_DRAW, COMES, kind, turn) });
-  });
+    if (turn !== null && fits(def)) (mayCome ??= []).push({ def, u: hash01(w.seed, c.id, SETBACK_DRAW, COMES, kind, turn) });
+  }
   // Most months end here, without a look at all the other kinds.
-  if (mayCome.length === 0) return null;
-  const weights = defs.reduce((sum, def) => (fits(def) ? sum + def.weight : sum), 0);
+  if (mayCome === null) return null;
   // The rate at which something comes in a month with that chance, whichever of them it is.
   const rate = -Math.log(1 - Math.min(1, perYear / 12));
+  let weights = 0;
+  for (const def of defs) {
+    if (!fits(def)) continue;
+    weights += def.weight;
+    // The more there are, the later each comes: once none comes in time, the others need not be looked at.
+    if (mayCome.every(({ def: one, u }) => u / ((rate * TURN_MONTHS * one.weight) / weights) >= 1)) return null;
+  }
   let first: { def: SetbackDef; at: number } | null = null;
   for (const { def, u } of mayCome) {
     const at = u / ((rate * TURN_MONTHS * def.weight) / weights);

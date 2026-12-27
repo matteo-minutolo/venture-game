@@ -156,5 +156,5 @@ it('who waits for deaths pays the heirs what their shares are worth', () => {
   // Not of the plan.
   expectFairPrices('takeoverHeirs', games);
   for (const year of [20, 30]) expectHardlyAhead('takeoverHeirs', games, rest, 'line', year, 1.2);
-  expectTried(games, { 'deaths they have read of': 2, 'shares asked of them': 3 });
+  expectTried(games, { 'deaths they have waited for': 2, 'shares asked of them': 3 });
 }, LONG);

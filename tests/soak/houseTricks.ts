@@ -4,13 +4,14 @@
  * deaths and buys from who has the tax to pay. As everyone in this folder they read views and send commands, nothing else; what is measured beside them (`playHouses`) is the truth, which they never see.
  */
 import {
-  applyCommand, companiesView, companyView, dealsView, decisionsView, familyView, headerView, houseView, housesView, newsView, pactView, personView, spouseOf, trueValuePerShare,
+  applyCommand, companiesView, companyView, dealsView, decisionsView, familyView, headerView, houseView, housesView, pactView, companiesOf, richestPersons, rolesOf, stake, spouseOf, trueValuePerShare,
 } from '../../src/engine';
 import type { Cents, Command, HouseRow, Id, World } from '../../src/engine';
 import { decidedBy } from '../../src/engine/blocs';
 import { playedHouse } from '../../src/engine/houses';
 import { tiesWith } from '../../src/engine/houseTies';
 import { kinOf } from '../../src/engine/kin';
+import { houseRefOf } from '../../src/engine/views/houses';
 import { prestigeOf } from '../../src/engine/prestige';
 import { middle, spare } from './board';
 import type { Rule, Week } from './board';
@@ -18,7 +19,7 @@ import { netOf } from './estates';
 import { home } from './family';
 import type { HomeRules } from './family';
 import { game, now } from './games';
-import { careful, playGame, STRATEGIES } from './players';
+import { careful, DAYS_PER_YEAR, playGame, STRATEGIES } from './players';
 import type { GameOptions } from './players';
 
 /** What a rule says of itself: that it has done something so many times, and of whom it is buying. */
@@ -89,8 +90,7 @@ export function playHouses(rule: HouseRule, { seed, start = 'medium', years = 20
       const c = w.companies[companyId]!;
       if (2 * decidedBy(w, c, me) > c.sharesOutstanding && 2 * (c.shares[me] ?? 0) <= c.sharesOutstanding) seen.byPact += 1;
     }
-    const year = day / 365.2425;
-    if (Math.round(Math.floor(year) * 365.2425) !== day || day < 365) return;
+    if (day !== Math.round((seen.line.length + 1) * DAYS_PER_YEAR)) return;
     const family = playedHouse(w), ties = family === null ? [] : tiesWith(w, family);
     seen.line.push(lineFrom(w, me).reduce((sum, id) => sum + netOf(w, id), 0));
     seen.mine.push(netOf(w, me));
@@ -132,27 +132,33 @@ export const triedBy = (games: readonly HouseGame[], what: string, times = 1): n
 /** Those that are not the player's, the richest first. */
 const others = (w: World, me: Id): HouseRow[] => housesView(w, me, 'worth').rows.filter(({ isMine }) => !isMine);
 const peopleOf = (w: World, me: Id, familyId: Id): Id[] => (houseView(w, me, familyId)?.people ?? []).map(({ person }) => person.id);
-const houseOfPerson = (w: World, me: Id, id: Id) => personView(w, me, id)?.house;
-const stakeIn = (stake: number | { low: number; high: number }): number => (typeof stake === 'number' ? stake : (stake.low + stake.high) / 2);
+// What the card of a person says of what they have and do, read where the card reads it: the whole card works out a league table each time, and here hundreds of them are looked at.
+const ownsOf = (w: World, id: Id): { companyId: Id; stake: number }[] => companiesOf(w, id).map((companyId) => ({ companyId, stake: stake(w, companyId, id) }));
 
 /** A part of one twentieth of the same company makes two families partners: what is bought, and what is offered for it against the middle of what it seems worth. */
 const DOOR = 0.052, DOOR_PRICE = 1.3, DOOR_SPEND = 0.1;
-/** Buys a twentieth of the cheapest companies in which a great family has as much, one a quarter, until it has opened so many doors. */
+/**
+ * Buys a twentieth of the cheapest companies in which a great family has as much, one a quarter, until so many doors are open; and another when one has shut, for small companies are sold, or raise money, and one has a
+ * twentieth no more. `opened`: those that have been, ever.
+ */
 function opensDoors(w: World, me: Id, most: number, opened: Set<Id>, { count }: Teller): void {
-  if (opened.size >= most || dealsView(w, me).myOffers.length > 0) return;
+  if (dealsView(w, me).myOffers.length > 0) return;
   const cash = Math.max(0, headerView(w, me).cash);
-  const ways = others(w, me).filter(({ familyId }) => !opened.has(familyId)).flatMap(({ familyId }) => peopleOf(w, me, familyId).flatMap((id) => (personView(w, me, id)?.owns ?? [])
-    .filter(({ stake }) => stakeIn(stake) >= DOOR).map(({ companyId }) => ({ familyId, companyId, view: companyView(w, me, companyId) }))))
+  const ways = others(w, me).flatMap(({ familyId }) => peopleOf(w, me, familyId).flatMap((id) => ownsOf(w, id)
+    .filter(({ stake: theirs }) => theirs >= DOOR).map(({ companyId }) => ({ familyId, companyId, view: companyView(w, me, companyId) }))))
     .filter(({ view }) => view.row !== null && view.position !== null && !view.dealFrozen).map((one) => ({ ...one, cost: DOOR * middle(one.view.row!.valuation) })).sort((a, b) => a.cost - b.cost);
+  const open = new Map(ways.flatMap(({ familyId, companyId, view, cost }) => (view.row!.myStake >= 0.05 ? [[familyId, { companyId, cost }] as const] : [])));
+  for (const [familyId, { cost }] of open) {
+    if (opened.has(familyId)) continue;
+    opened.add(familyId);
+    count('doors opened');
+    count('thousands that they cost', Math.round(cost / 100_000));
+  }
+  if (open.size >= most) return;
   for (const { familyId, companyId, view, cost } of ways) {
     if (cost > DOOR_SPEND * cash) return;
+    if (open.has(familyId)) continue;
     const { row, position, sharesOutstanding: total, price } = view;
-    if (row!.myStake >= 0.05) {
-      opened.add(familyId);
-      count('doors opened');
-      count('thousands that they cost', Math.round(cost / 100_000));
-      return;
-    }
     const wanted = Math.ceil((DOOR - row!.myStake) * total);
     if (row!.listed) {
       if (price !== null && done(w, { c: 'tradeListed', companyId, side: 'buy', shares: Math.min(wanted, position!.buyableToday) })) return;
@@ -172,7 +178,7 @@ export const ofAFamily = (rich: boolean): HomeRules['pick'] => {
   return (w, me, offers) => {
     since += 4;
     const place = new Map(others(w, me).map(({ familyId }, i) => [familyId, i]));
-    const theirs = offers.flatMap((offer) => { const house = offer.id === null ? undefined : houseOfPerson(w, me, offer.id); return house === undefined || !place.has(house.familyId) ? [] : [{ offer, rank: place.get(house.familyId)! }]; });
+    const theirs = offers.flatMap((offer) => { const house = offer.id === null ? undefined : houseRefOf(w, offer.id); return house == null || !place.has(house.familyId) ? [] : [{ offer, rank: place.get(house.familyId)! }]; });
     if (theirs.length > 0) return theirs.sort((a, b) => (rich ? a.rank - b.rank : 0) || a.offer.age - b.offer.age)[0]!.offer;
     return since < PATIENT_WEEKS ? undefined : [...offers].sort((a, b) => a.age - b.age)[0];
   };
@@ -191,7 +197,7 @@ interface Haggle { from: number; rise: number; upTo: number }
 function buysFrom(w: World, me: Id, whom: readonly Id[], { from, rise, upTo }: Haggle, tries: Map<string, number>, tell: Teller): void {
   const waiting = new Set(dealsView(w, me).myOffers.map(({ companyId }) => companyId));
   let left = 0.25 * spare(w, me);
-  for (const id of whom) for (const { companyId } of personView(w, me, id)?.owns ?? []) {
+  for (const id of whom) for (const { companyId } of ownsOf(w, id)) {
     const { row, sharesOutstanding, position, dealFrozen } = companyView(w, me, companyId);
     const seller = position?.sellers.find(({ holderId }) => holderId === id);
     if (row === null || row.listed || dealFrozen || seller === undefined || waiting.has(companyId)) continue;
@@ -210,7 +216,7 @@ function buysFrom(w: World, me: Id, whom: readonly Id[], { from, rise, upTo }: H
 function pactForAShare(w: World, me: Id, { count }: Teller): void {
   const spouse = familyView(w, me)?.spouse?.person.id;
   if (spouse === undefined) return;
-  for (const { companyId } of personView(w, me, spouse)?.owns ?? []) {
+  for (const { companyId } of ownsOf(w, spouse)) {
     const { row, position, price, sharesOutstanding } = companyView(w, me, companyId);
     if (row === null || position === null) continue;
     if (position.shares === 0) {
@@ -297,7 +303,7 @@ export const feudMaker: HouseRule = with_(houseHopper({ peace: false }), (tell) 
       if (m.myVote === null && !m.waitsForMeeting && m.kind === 'replaceCeo' && done(w, { c: 'castVote', motionId: m.id, vote: 'yes' })) tell.count('votes for somebody to go');
     }
     if (week % 13 !== 3) return;
-    for (const id of foes) for (const { companyId, kind } of personView(w, me, id)?.roles ?? []) {
+    for (const id of foes) for (const { companyId, kind } of rolesOf(w, id)) {
       const ceo = kind === 'ceo' ? companyView(w, me, companyId).governance?.ceo?.person.id : undefined;
       if (ceo !== undefined && isFoe.has(ceo) && done(w, { c: 'proposeMotion', companyId, kind: 'replaceCeo' })) tell.count('asked for one of them to go');
     }
@@ -327,17 +333,23 @@ export const fiveFifths: HouseRule = with_(atHome({ children: 2 }), ({ count }) 
 
 /** Weeks after a death in which whoever has inherited may be short of money. */
 const SHORT_WEEKS = 260;
-/** Reads who has died at the head of a great family, and is after those who have had what was theirs: little at first, and more at each no. */
+/** Of so many of the richest it is looked at each quarter whether they are still there: nobody is told of a death that is not of theirs. */
+const RICHEST = 100;
+/** Keeps an eye on the richest, and once one is no more is after who they were married to and their children, as long as these have the tax to pay: offers little at first, and more at each no. */
 export const takeoverHeirs: HouseRule = with_(invests, (tell) => () => {
-  const mourning = new Map<Id, number>(), tries = new Map<string, number>();
-  let read = -1;
+  const watched = new Map<Id, Id[]>(), mourning = new Map<Id, { heirs: Id[]; since: number }>(), tries = new Map<string, number>();
+  const isThere = (w: World, id: Id) => w.persons[id]?.deathDay === null;
   return (w, me, week) => {
+    if (week % 13 === 0) {
+      for (const [id, heirs] of watched) if (!isThere(w, id)) {
+        mourning.set(id, { heirs, since: week });
+        watched.delete(id);
+        tell.count('deaths they have waited for');
+      }
+      for (const { personId: id } of richestPersons(w, RICHEST)) if (id !== me) watched.set(id, [...kinOf(w, id).partners, ...kinOf(w, id).children]);
+    }
     if (week % 4 !== 0) return;
-    const { rows } = newsView(w, me, 0, 60, false, ['houseHead', 'houseDivided']);
-    for (const { id, data } of rows) if (id > read && read >= 0 && data.houseId !== undefined) { mourning.set(Number(data.houseId), week); tell.count('deaths they have read of'); }
-    read = Math.max(read, 0, rows[0]?.id ?? 0);
-    const heirs = [...mourning].filter(([, since]) => week - since <= SHORT_WEEKS).flatMap(([familyId]) => peopleOf(w, me, familyId));
-    buysFrom(w, me, heirs, { from: 0.6, rise: 0.05, upTo: 1 }, tries, tell);
+    buysFrom(w, me, [...mourning.values()].filter(({ since }) => week - since <= SHORT_WEEKS).flatMap(({ heirs }) => heirs).filter((id) => isThere(w, id) && id !== me), { from: 0.6, rise: 0.05, upTo: 1 }, tries, tell);
   };
 });
 

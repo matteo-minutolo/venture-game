@@ -7,7 +7,7 @@ import {
   addMonths, addPlayer, advanceDay, advanceDays, applyCommand, balance, beginWedding, bringKin, checkInvariants, companiesOf, createWorld, dealsView, decisionsView, deserialize, headerView,
   holdersOf, loadDataPack, marketValue, PUBLIC, serialize, transfer, transferShares, trueValuation, WORLD,
 } from '../../src/engine';
-import type { Bequest, Cents, Company, Id, MotionKind, World } from '../../src/engine';
+import type { Bequest, Cents, Company, EstatePart, Id, MotionKind, World } from '../../src/engine';
 import { rawFittizioIt } from '../../src/datapacks/fittizio-it';
 import { syncBoard } from '../../src/engine/board';
 import { blocOf, decidedBy } from '../../src/engine/blocs';
@@ -16,7 +16,6 @@ import { setExtra } from '../../src/engine/columns';
 import { bearChild } from '../../src/engine/children';
 import type { TaxVariants } from '../../src/engine/estatePack';
 import { duesOf } from '../../src/engine/estateTax';
-import { kinOf } from '../../src/engine/kin';
 import { WHOLE } from '../../src/engine/legacy';
 import { onPlayerPurchase, taxOn } from '../../src/engine/playerBooks';
 import { hash01 } from '../../src/engine/rng';
@@ -116,15 +115,15 @@ export function writeWill(w: World, kind: WillKind, children: readonly Id[]): vo
   const result = applyCommand(w, { c: 'writeWill', will: { heirId: children[0]!, shares: {}, cash: [], rest } });
   if (!result.ok) throw new Error(`no will: ${result.error}`);
 }
-/** Who is played dies today, and the game goes on as that person, or as the first who is offered. False if there is nobody. */
-export function passTo(w: World, heirId?: Id): boolean {
+/** Who is played dies today, and the game goes on as that person, or as the first who is offered. What they have had, the tax on it included; null if there is nobody, or nothing. */
+export function passTo(w: World, heirId?: Id): EstatePart | null {
   w.persons[w.playerId!]!.deathDay = w.day + 1;
   advanceDay(w);
-  if (w.passing === null) return false;
-  const personId = heirId ?? w.passing.playable[0]!;
+  if (w.passing === null) return null;
+  const personId = heirId ?? w.passing.playable[0]!, part = w.passing.parts.find((one) => one.personId === personId) ?? null;
   const result = applyCommand(w, { c: 'chooseHeir', personId });
   if (!result.ok) throw new Error(`cannot go on as ${personId}: ${result.error}`);
-  return true;
+  return part;
 }
 
 /** Whoever is played does not die by themself from now on, as in the first years of an old game: for what is measured not to end with them. */
@@ -248,14 +247,13 @@ export function liveGenerations({ rates, parts, rules, dies, ...setup }: Omit<Pa
   if (dies) writeWill(w, 'all', children);
   promiseYears(w);
   for (let year = 0; year < 66 && !w.player!.gameOver; year++) {
-    const head = w.playerId!;
     if (dies && year % 30 === 0 && year < 61) {
-      const own = kinOf(w, head).children.filter((id) => w.persons[id]?.deathDay === null);
-      passTo(w, own[0]);
+      // Whom the will says: they may have had others, who have nothing of it.
+      const part = passTo(w);
+      asked.push((part?.tax ?? 0) / Math.max(1, part?.value ?? 1));
       promiseYears(w);
       // Of an age to follow them in thirty years; and they are not old by then themself.
-      const next = w.playerId!, owed = w.taxDue.filter(({ personId, fromId }) => personId === next && fromId === head);
-      asked.push(owed.reduce((sum, { left, held }) => (held === undefined ? sum + left : sum), 0) / Math.max(1, netOf(w, next) + duesOf(w, next)));
+      const next = w.playerId!;
       w.persons[next]!.birthDay = w.day - Math.round(33 * DAYS_PER_YEAR);
       const child = bearChild(w, [next], w.day - Math.round(3 * DAYS_PER_YEAR));
       writeWill(w, 'all', [child]);

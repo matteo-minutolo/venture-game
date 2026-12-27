@@ -6,7 +6,7 @@
 import { expect, it } from 'vitest';
 import { deferrer, discountHunter, grower, keeper, lister, moneyOut, payLadder, pyramid, selfDealer, turner, withPartners } from './groupPlay';
 import type { Road, WayRound } from './groupPlay';
-import { beside, didIn, FOUNDED, headOf, LARGE, netOf, playGroups, THREE, WITH_RELATIVES } from './groupLife';
+import { beside, didIn, FOUNDED, headOf, LARGE, netOf, playGroups, THREE, WITH_BOTH, WITH_RELATIVES, WITH_STRANGERS } from './groupLife';
 import type { Beside, GroupGame, GroupRule, Headed } from './groupLife';
 import type { World } from '../../src/engine';
 import { addWorldGroups } from './groups';
@@ -53,7 +53,7 @@ it('who squeezes those who came in with them has no more than who pays everybody
   expect(kept[Math.floor(kept.length / 2)]).toBeGreaterThanOrEqual(0.75);
 }, LONG);
 
-it.each([['with partners', false, WITH_RELATIVES], ['alone', true, THREE]] as const)('who deals with their own holding, %s, has nothing from it', (how, alone, headed) => {
+it.each([['with partners', false, WITH_RELATIVES], ['with strangers as partners', false, WITH_STRANGERS], ['alone', true, THREE]] as const)('who deals with their own holding, %s, has nothing from it', (how, alone, headed) => {
   const games = play(`deals with their own holding, ${how}`, selfDealer(alone), headed);
   expectTried(games, { 'sold to the holding': 2, 'bought back': 1 });
   expectNoGain(beside(`deals with their own holding, ${how}`, games, play(`the same without deals, ${how}`, selfDealer(alone, false), headed), YEARS));
@@ -65,13 +65,13 @@ it.each([['with partners', false, WITH_RELATIVES], ['alone', true, THREE]] as co
   }
 }, LONG);
 
-const ROUND: [WayRound, string, string][] = [
-  ['small', 'with a deal of one share after each', 'a deal of one share, to be remembered in its place'],
-  ['merged', 'with the holding merged into a new one every two years', 'deals with the new one'],
-  ['relative', 'with a relative who sells in their place', 'bought by the holding from a relative'],
+const ROUND: [WayRound, string, string, Headed][] = [
+  ['small', 'with a deal of one share after each', 'a deal of one share, to be remembered in its place', WITH_STRANGERS],
+  ['merged', 'with the holding merged into a new one every two years', 'deals with the new one', WITH_STRANGERS],
+  ['relative', 'with a relative who sells in their place', 'bought by the holding from a relative', WITH_BOTH],
 ];
-it.each(ROUND)('who has lost by a deal is not talked into another: %s, %s', (round, name, tried) => {
-  const games = play(`deals with their own holding, ${name}`, selfDealer(false, true, round), WITH_RELATIVES);
+it.each(ROUND)('who has lost by a deal is not talked into another: %s, %s', (round, name, tried, headed) => {
+  const games = play(`deals with their own holding, ${name}`, selfDealer(false, true, round), headed);
   expect(didIn(games, 'sold to the holding') + didIn(games, 'bought by the holding from a relative')).toBeGreaterThan(games.length / 2);
   expect(didIn(games, tried)).toBeGreaterThan(games.length / 2);
   const taken = games.map(({ taken: all, start }) => all / start).sort((x, y) => x - y);

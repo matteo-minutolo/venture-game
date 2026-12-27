@@ -42,13 +42,13 @@ function Offer({ view, companyId, onDone }: { view: EstateView; companyId: Id; o
       <fieldset className="pick-person many">
         <legend>{t.with}</legend>
         <div>
-          {answer.value.map(({ person, relation, part: theirs, block }) => {
+          {answer.value.map(({ person, relation, part: theirs, block, againIso }) => {
             const isIn = block === null && !out.has(person.id);
             return (
               <label key={person.id} className={block !== null ? 'out' : isIn ? 'chosen' : undefined}>
                 <input type="checkbox" checked={isIn} disabled={block !== null} onChange={() => { const next = new Set(out); if (!next.delete(person.id)) next.add(person.id); setOut(next); }} />
                 <PersonFace id={person.id} name={nameOf(person)} size="card" />
-                <span><b>{person.firstName}</b><small className="quiet">{relationWord(relation, person.sex)}, {partText(theirs)}</small>{block !== null && <small className="loss">{t.whyNot[block] ?? it.errors[block]}</small>}</span>
+                <span><b>{person.firstName}</b><small className="quiet">{relationWord(relation, person.sex)}, {partText(theirs)}</small>{block !== null && <small className="loss">{fill(t.whyNot[block] ?? it.errors[block], againIso === undefined ? {} : { date: fmtDate(againIso) })}</small>}</span>
               </label>
             );
           })}

@@ -4,7 +4,7 @@ import { onProceeds, onPurchase } from '../../src/engine/books';
 import { addMonths } from '../../src/engine/calendar';
 import { companiesOf, issueShares, transferShares } from '../../src/engine/captable';
 import { setExtra } from '../../src/engine/columns';
-import { divide } from '../../src/engine/estate';
+import { divide, whoHasTheRest } from '../../src/engine/estate';
 import { estateRules, stepTaxDueMonth, taxOnEstate, taxParts, worthForTax } from '../../src/engine/estateTax';
 import { publicWorth } from '../../src/engine/fairPrice';
 import { beginWedding, livingCostM } from '../../src/engine/household';
@@ -869,15 +869,36 @@ describe('what shares had cost goes with them wherever they go (R225)', () => {
   });
 });
 
-it('what a will does not say, where nobody has it by the rule, is of whom the will names, the first who is alive, and nothing stays with the dead', () => {
-  const { w, mother, father } = alone(71);
-  for (const id of [mother, father]) w.persons[id]!.deathDay = w.day;
-  letGoOfDead(w, [mother, father]);
-  // An aunt by marriage alone: nothing would be hers without a will.
-  const uncle = born(w, 60), aunt = born(w, 58);
-  setExtra(w.persons[uncle]!, 'kin', { parents: [], partners: [aunt], children: [] });
-  const [a, b] = [firm(w, [[uncle, 100]]), firm(w, [[uncle, 100]])];
-  give(w, uncle, 5 * M);
-  w.wills[uncle] = { day: w.day, heirId: aunt, shares: { [a.id]: [[aunt, 1000]] }, cash: [], rest: [] };
-  expect(divide(w, uncle)).toMatchObject([{ personId: aunt, cash: 5 * M, shares: [[a.id, 100], [b.id, 100]] }]);
+describe('what a will does not say, where nobody has it by the rule', () => {
+  /** Somebody with no relatives left, two who are theirs by marriage alone, and two companies, one far larger. */
+  const scene = () => {
+    const { w, mother, father } = alone(71);
+    for (const id of [mother, father]) w.persons[id]!.deathDay = w.day;
+    letGoOfDead(w, [mother, father]);
+    const uncle = born(w, 60), [ada, bea] = [born(w, 58), born(w, 50)];
+    setExtra(w.persons[uncle]!, 'kin', { parents: [], partners: [ada, bea], children: [] });
+    const [small, large] = [firm(w, [[uncle, 100]], 100_000), firm(w, [[uncle, 100]])];
+    give(w, uncle, 5 * M);
+    const write = (will: Partial<World['wills'][Id]>) => {
+      w.wills[uncle] = { day: w.day, heirId: null, shares: {}, cash: [], rest: [], ...will };
+      return divide(w, uncle).find(({ shares }) => shares.some(([id]) => id === large.id))!.personId;
+    };
+    return { w, uncle, ada, bea, small, large, write };
+  };
+
+  it('is of whom the will wants to go on, and nothing stays with the dead', () => {
+    const { w, uncle, ada, bea, small, large, write } = scene();
+    expect(write({ heirId: ada, cash: [[bea, 1000]] })).toBe(ada);
+    w.wills[uncle] = { day: w.day, heirId: ada, shares: { [small.id]: [[ada, 1000]] }, cash: [], rest: [] };
+    expect(whoHasTheRest(w, uncle)).toBe(ada);
+    expect(divide(w, uncle)).toMatchObject([{ personId: ada, cash: 5 * M, shares: [[small.id, 100], [large.id, 100]] }]);
+  });
+
+  it('or else of who is left most by it, whatever comes first; and of two who are left as much, of the elder', () => {
+    const { ada, bea, small, write } = scene();
+    // Named first, for next to nothing; and then with one part of the money in a hundred.
+    expect(write({ shares: { [small.id]: [[ada, 1000]] }, cash: [[bea, 1000]] })).toBe(bea);
+    expect(write({ cash: [[ada, 10], [bea, 990]] })).toBe(bea);
+    expect([write({ cash: [[bea, 500], [ada, 500]] }), write({ cash: [[ada, 500], [bea, 500]] })]).toEqual([ada, ada]);
+  });
 });

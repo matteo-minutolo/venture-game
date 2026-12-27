@@ -745,6 +745,17 @@ export const WORLDS: Record<string, () => World> = {
   },
   /** The same, and the player has a month to live, as nobody is told. */
   lastMonth: () => dying(atHome()),
+  /** A game of before, with somebody very old and nobody of theirs. */
+  lastInLine() {
+    const { w, player } = firstDay();
+    neverStop(w);
+    const me = w.persons[player]!;
+    me.birthDay = w.day - Math.round(120.5 * 365.2425);
+    setExtra(me, 'kin', { parents: [], partners: [], children: [] });
+    w.settings.pauseOnLife = true;
+    w.dynasty!.grace = {};
+    return w;
+  },
   /** A month to live, and nobody of their own. */
   lastOfAll() {
     const { w, player } = firstDay();

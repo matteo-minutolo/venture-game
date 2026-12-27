@@ -512,7 +512,7 @@ function familyDamage(w: World, problems: string[]): void {
     });
   }
   if (w.player === null) return;
-  const { courtship, wantsChild, parted, strain }: { courtship: unknown; wantsChild?: unknown; parted?: unknown; strain?: unknown } = w.player;
+  const { courtship, wantsChild, parted, pactsLeft, strain }: { courtship: unknown; wantsChild?: unknown; parted?: unknown; pactsLeft?: unknown; strain?: unknown } = w.player;
   if (courtship !== null) {
     const { withId, since, warmth, lately, proposed } = isRecord(courtship) ? courtship : {};
     if (!Number.isSafeInteger(withId)) problems.push('player.courtship.withId: not a person');
@@ -525,6 +525,10 @@ function familyDamage(w: World, problems: string[]): void {
   if (parted !== undefined) {
     if (!isRecord(parted)) problems.push('player.parted: not a record');
     for (const [key, day] of Object.entries(isRecord(parted) ? parted : {})) if (!Number.isSafeInteger(Number(key)) || !isPastDay(day, w.day)) problems.push(`player.parted.${key}: not a day up to today`);
+  }
+  if (pactsLeft !== undefined) {
+    if (!isRecord(pactsLeft)) problems.push('player.pactsLeft: not a record');
+    for (const [key, day] of Object.entries(isRecord(pactsLeft) ? pactsLeft : {})) if (!Number.isSafeInteger(Number(key)) || !isPastDay(day, w.day)) problems.push(`player.pactsLeft.${key}: not a day up to today`);
   }
   if (strain !== undefined) {
     const { inARow, inAll } = isRecord(strain) ? strain : {};
@@ -709,8 +713,8 @@ function legacyDamage(w: World, problems: string[]): void {
   const { ended, grace }: { ended?: unknown; grace?: unknown } = w.dynasty ?? {};
   if (ended !== undefined && !isPastDay(ended, w.day)) problems.push('dynasty.ended: not a day up to today');
   if (grace !== undefined) {
-    const { until, came, ...more } = isRecord(grace) ? grace : { until: null };
-    if ((until !== undefined && !isSoon(until, w.pack.params.estate.grace.years)) || (came !== undefined && came !== true) || Object.keys(more).length > 0) problems.push('dynasty.grace: not years that are certain');
+    const { until, came, told, ...more } = isRecord(grace) ? grace : { until: null };
+    if ((until !== undefined && !isSoon(until, w.pack.params.estate.grace.years)) || (came !== undefined && came !== true) || (told !== undefined && !isPastDay(told, w.day)) || Object.keys(more).length > 0) problems.push('dynasty.grace: not years that are certain');
   }
   if (w.passing === null) return;
   const { deadId, day, parts, playable }: Record<'deadId' | 'day' | 'parts' | 'playable', unknown> = w.passing;

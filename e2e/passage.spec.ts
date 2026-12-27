@@ -38,3 +38,21 @@ test('with nobody left the story ends, and is there to be read', async ({ page }
   await expect(end).toHaveCount(0);
   expect(errors).toEqual([]);
 });
+
+test('in a game of before, who has nobody is told in time, and finds who comes from them', async ({ page }) => {
+  test.setTimeout(90_000);
+  const errors = watchErrors(page);
+  await openWorld(page, 'lastInLine');
+  const notice = page.getByTestId('family-notice');
+  await runTill(page, async () => (await notice.count()) > 0, '1');
+  await expect(notice).toContainText('Dopo di te non continuerebbe nessuno');
+  await notice.getByRole('link', { name: 'Vai alla famiglia' }).click();
+  await page.getByRole('button', { name: 'Cerca chi discende da te' }).click();
+  await page.getByLabel('Nome 1').fill('Ada');
+  await page.getByRole('button', { name: 'Ritrovali' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Conferma' }).click();
+  await expect(page.getByTestId('family-asks')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Eredità' }).click();
+  await expect(page.getByTestId('estate')).toContainText('Ada');
+  expect(errors).toEqual([]);
+});

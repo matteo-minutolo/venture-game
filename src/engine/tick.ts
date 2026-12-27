@@ -10,6 +10,7 @@ import { companiesOf } from './captable';
 import { stepFameYear } from './fame';
 import { stepCompanyMonth } from './financials';
 import { splitGrown, stepFoundingDay } from './founding';
+import { stepArrivalsDay } from './arrivals';
 import { awaitAgain, closeMotionsOf, closingHolds, isBoardVoting, keepsHead, namesFormerCeo, refreshAttention, sideOf, stepMotionsDay, voidMotion } from './governance';
 import { fillHole } from './holdingMoney';
 import { stepFundsYear } from './investors';
@@ -475,6 +476,7 @@ export function advanceDay(w: World): void {
   stepDiscovery(w);
   if (isMonthStart(w.day)) stepTies(w);
   stepLifeDay(w);
+  stepArrivalsDay(w);
   // The last thing that happens: what follows puts in order what a death has left, as every day.
   if (isHeadDead(w)) passHead(w);
   thawBoards(w, voting);

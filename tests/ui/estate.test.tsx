@@ -48,6 +48,29 @@ const open = async (tab?: string) => { render(<Estate meId={ANNA.id} />); await 
 const cell = (at: string) => document.querySelector<HTMLElement>(`[data-cell="${at}"]`)!;
 const lastWill = () => given.flatMap((one) => (one.c === 'writeWill' ? [one.will] : [])).at(-1)!;
 
+describe('in a game of before', () => {
+  test('without anybody to go on as, the page of the will says so and finds them there', async () => {
+    view = { ...ESTATE, relatives: [], heirs: [], will: null, arrivals: { most: 3, ages: [25, 45], wouldEnd: true } };
+    await open();
+    expect(screen.getByRole('status').textContent).toBe('Oggi, dopo di te, non continuerebbe nessuno: la partita finirebbe.');
+    await act(async () => fireEvent.change(screen.getByLabelText('Nome 1'), { target: { value: 'Ada' } }));
+    await click(button('Ritrovali'));
+    await click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Conferma' }));
+    expect(given).toEqual([{ c: 'recogniseHeirs', names: [{ firstName: 'Ada', sex: 'f' }] }]);
+  });
+  test('and says nothing of it to who has somebody', async () => {
+    view = { ...ESTATE, arrivals: { most: 3, ages: [25, 45], wouldEnd: false } };
+    await open();
+    expect(screen.queryByTestId('arrivals')).toBeNull();
+  });
+});
+
+test('the will says before it is signed who has what it does not say', async () => {
+  view = { ...ESTATE, omitted: LEO };
+  await open();
+  expect(screen.getByTestId('will-omitted').textContent).toMatch(/^Quello che non hai deciso va a Leo Bruni/);
+});
+
 describe('the parts of a will', () => {
   const [a, b, c] = [1, 2, 3] as Id[] as [Id, Id, Id];
   test('always come to the whole, and whoever is chosen has as much as the others', () => {

@@ -27,7 +27,7 @@ function Naming({ child: { person }, ask, say }: Props & { ask: FamilyAskView })
   return (
     <section className="family-part family-asked" data-testid="family-naming">
       <h3>{n.title}</h3>
-      <p>{fill(person.sex === 'f' ? n.textF : n.text, { date: fmtDate(ask.untilIso) })} {fill(n.keep, { name: person.firstName })}</p>
+      <p>{fill(person.sex === 'f' ? n.textF : n.text, { date: fmtDate(ask.untilIso!) })} {fill(n.keep, { name: person.firstName })}</p>
       <div className="family-actions">
         <ProposalButton label={fill(n.keepIt, { name: person.firstName })} className="primary" onDone={say} proposal={proposalOf(person.firstName)} />
         <label htmlFor={id}>{n.label}</label>
@@ -94,7 +94,7 @@ function School({ child: { person, relation, upbringing }, ask, say }: Props & {
     <section className={`family-part${isAsked ? ' family-asked' : ''}`} data-testid="family-school">
       <h3>{s.title}</h3>
       <p>{now}</p>
-      {isAsked && <p>{fill(t.until, { date: fmtDate(ask.untilIso) })} {sinceIso === null ? s.keepsFirst : s.keeps}</p>}
+      {isAsked && <p>{fill(t.until, { date: fmtDate(ask.untilIso!) })} {sinceIso === null ? s.keepsFirst : s.keeps}</p>}
       {isWard && <p className="quiet">{fill(s.pays[pays], { name: person.firstName })}</p>}
       {/* Not in sight when nothing is asked: it would undo what was chosen, and there is no way back for years. */}
       {isAsked ? options : options !== false && (
@@ -129,7 +129,7 @@ function Studies({ child: { person, upbringing }, ask, say }: Props & { ask: Fam
     <section className="family-part family-asked" data-testid="family-studies">
       <h3>{s.title}</h3>
       <p>{s.lead}</p>
-      {ask !== undefined && <p>{fill(t.until, { date: fmtDate(ask.untilIso) })} {s.keeps}</p>}
+      {ask !== undefined && <p>{fill(t.until, { date: fmtDate(ask.untilIso!) })} {s.keeps}</p>}
       {fields.length > 1 && (
         <p className="family-actions">
           <label htmlFor={id}>{s.field}</label>

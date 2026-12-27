@@ -41,10 +41,11 @@ const asks: Record<FamilyAskKind, string> = {
   school: 'C’è da scegliere la scuola per {name}.',
   studies: 'C’è da scegliere che cosa studierà {name}.',
   care: 'C’è da scegliere come curare {name}.',
+  heirs: 'Dopo {name} non continuerebbe nessuno.',
 };
 
 /** Of the player themself, who may not be of age yet. */
-const myAsks: Partial<Record<FamilyAskKind, string>> = { care: 'C’è da scegliere come curarti.', school: 'C’è da scegliere la tua scuola.', studies: 'C’è da scegliere che cosa studierai.' };
+const myAsks: Partial<Record<FamilyAskKind, string>> = { heirs: 'Dopo di te non continuerebbe nessuno, e la partita finirebbe. Ma da te discendono persone che puoi ritrovare.', care: 'C’è da scegliere come curarti.', school: 'C’è da scegliere la tua scuola.', studies: 'C’è da scegliere che cosa studierai.' };
 /** Of who waits for that choice: the player is spoken to. */
 export const askText = ({ kind, mine }: Pick<FamilyAskView, 'kind' | 'mine'>, name: string): string => (mine === true ? myAsks[kind] : undefined) ?? fill(asks[kind], { name });
 

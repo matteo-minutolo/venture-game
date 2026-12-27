@@ -8,13 +8,15 @@ import { checkInvariants } from '../../src/engine/invariants';
 import { relationOf } from '../../src/engine/kin';
 import { totalCash } from '../../src/engine/ledger';
 import { endCompany } from '../../src/engine/lifecycle';
+import { letGoOfDead, rememberThoseWhoDied } from '../../src/engine/memory';
 import { bringKin } from '../../src/engine/people';
 import { applyCommand } from '../../src/engine/player';
 import { deserialize, serialize } from '../../src/engine/save';
 import { appointCeo } from '../../src/engine/team';
-import { advanceDay, advanceDays } from '../../src/engine/tick';
+import { advanceDay, advanceDays, buryDead } from '../../src/engine/tick';
 import type { Command, Id, World } from '../../src/engine/types';
-import { headerView, storyView } from '../../src/engine/views';
+import { estateView, familyView, headerView, storyView } from '../../src/engine/views';
+import { alertsOf } from '../../src/worker/alerts';
 import { addFounded, mkCompany, mkPerson, smallWorld, withPlayer } from './helpers';
 
 const world = (seed = 941) => withPlayer('large', { world: smallWorld(seed, 0.02) });
@@ -84,6 +86,66 @@ describe('a character of a hundred and sixty', () => {
   it('nobody else has any to find', () => {
     expect(find(world(), ['Ada', 'f'])).toEqual({ ok: false, error: 'nobodyToFind' });
   });
+});
+
+describe('that nobody would go on is told while there is time', () => {
+  const asked = (w: World) => familyView(w, w.playerId!)!.asks.filter(({ kind }) => kind === 'heirs');
+  /** The days on which the notice comes, and stops time. */
+  const days = (w: World, howMany: number) => Array.from({ length: howMany }, () => {
+    advanceDay(w);
+    const { stops, notices } = alertsOf(w);
+    return notices.some((one) => one.kind === 'family' && one.asks.some(({ kind }) => kind === 'heirs')) ? [w.day, stops] : [];
+  }).filter((one) => one.length > 0);
+
+  it('on the first day of the game, once, and stands on the page until somebody is found', () => {
+    const w = old(951), me = w.playerId!;
+    // The page says so as soon as the game is opened.
+    expect(asked(w)).toMatchObject([{ mine: true, person: { id: me }, untilIso: null }]);
+    expect(estateView(w, me)!.arrivals).toEqual({ most: 3, ages: [25, 45], wouldEnd: true });
+    // Something done before the day is over does not take the notice away.
+    expect(applyCommand(w, { c: 'setLifestyle', level: 0 })).toEqual({ ok: true });
+    const first = w.day + 1;
+    expect(days(w, 420)).toEqual([[first, true]]);
+    expect([w.dynasty!.grace!.told, asked(w).length]).toEqual([first, 1]);
+    expect(JSON.stringify(deserialize(serialize(w)))).toBe(JSON.stringify(w));
+    expect(find(w, ['Ada', 'f'])).toEqual({ ok: true });
+    expect([asked(w), familyView(w, me)!.arrivals, estateView(w, me)!.arrivals]).toEqual([[], null, null]);
+    expect(days(w, 60)).toEqual([]);
+  }, 60_000);
+
+  it('again at the first sign of illness, and never twice in a year', () => {
+    const w = old(952), me = w.playerId!;
+    advanceDays(w, 40);
+    w.dynasty!.grace!.until = w.day;
+    const fall = (id: 'serious' | 'lastStretch', care = 0) => {
+      // As health.ts does on the first of a month.
+      const day = addMonths(w.day - Number(isoFromDay(w.day).slice(8)) + 1, 1);
+      while (w.day < day - 1) advanceDay(w);
+      setExtra(w.persons[me]!, 'ills', [{ id, since: day, until: day + 200, care: care as 0 }]);
+      return [days(w, 1), day] as const;
+    };
+    // Told forty days ago.
+    expect(fall('serious')[0]).toEqual([]);
+    w.dynasty!.grace!.told = w.day - 400;
+    const [again, day] = fall('serious');
+    expect(again).toEqual([[day, true]]);
+    expect(fall('lastStretch')[0]).toEqual([]);
+  }, 60_000);
+
+  it('of who has somebody nothing is said, until they have nobody left', () => {
+    const w = old(953), me = w.persons[w.playerId!]!;
+    const son = bringKin(w, { firstName: 'Leo', lastName: me.lastName, sex: 'm', birthDay: w.day - 50 * 366, familyId: me.familyId, kin: { parents: [me.id], partners: [], children: [] } }).id;
+    setExtra(me, 'kin', { parents: [], partners: [], children: [son] });
+    expect([asked(w), familyView(w, me.id)!.arrivals]).toEqual([[], { most: 3, ages: [25, 45], wouldEnd: false }]);
+    expect(days(w, 45)).toEqual([]);
+    w.persons[son]!.deathDay = w.day;
+    rememberThoseWhoDied(w, [son]);
+    buryDead(w, son);
+    letGoOfDead(w, [son]);
+    expect(days(w, 40)).toHaveLength(1);
+    // Nor in a game where nobody is to be found, or once the game is over.
+    expect(familyView(world(954), world(954).playerId!)!.arrivals).toBeNull();
+  }, 60_000);
 });
 
 describe('the last of the line', () => {

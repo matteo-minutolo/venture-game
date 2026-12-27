@@ -257,7 +257,7 @@ export function passOn(w: World, heirId: Id, why: Exclude<Head['why'], 'founded'
   heir.repIndustry = fame;
   leaveTalent(w, heirId);
   delete w.investorProfiles[heirId];
-  for (const key of ['worked', 'inRed', 'lifeSince', 'traitYears', 'wantsChild', 'parted', 'strain'] as const) delete state[key];
+  for (const key of ['worked', 'inRed', 'lifeSince', 'traitYears', 'wantsChild', 'parted', 'pactsLeft', 'strain'] as const) delete state[key];
   Object.assign(state, {
     salaryM: w.pack.params.starts.modest.salary, lossCarry: 0, negativeMonths: 0, insiderSince: {}, met: {}, delegated: {}, knownTraits: {}, lifeLast: {}, favours: {}, lifeBusy: [], courtship: null,
   });

@@ -9,7 +9,7 @@ import { isMinor, relationOf } from './kin';
 import { tellEstate } from './legacy';
 import type { PactLeft } from './legacy';
 import { judgeHolding } from './partners';
-import type { CommandResult, Company, ErrorCode, Id, Pact, PactCommand, World } from './types';
+import type { CommandResult, Company, Day, ErrorCode, Id, Pact, PactCommand, World } from './types';
 import { forgetVoices } from './voices';
 import { newWorkId } from './workIds';
 
@@ -35,16 +35,32 @@ export function boundBy(pact: Pact, shares: Record<Id, number>): Pick<Pact, 'lea
 
 // ---- To make one
 
+/** Until when, not included, the player and that relative may not be in a pact again, for one of the two has gone out of one or ended it (R236); null if they may. */
+export function pactAgainOn(w: World, memberId: Id): Day | null {
+  const since = w.player?.pactsLeft?.[memberId];
+  if (since === undefined) return null;
+  const again = addMonths(since, 12 * w.pack.params.estate.pact.againYears);
+  return w.day < again ? again : null;
+}
+
+/** Whoever goes out of one, or ends it, is not in another with the same people for a while: a majority is not borrowed for one vote. Kept of the player, who alone asks for any. */
+function noteLeft(w: World, others: readonly Id[]): void {
+  if (w.player != null && others.length > 0) w.player.pactsLeft = { ...w.player.pactsLeft, ...Object.fromEntries(others.map((id) => [id, w.day])) };
+}
+
 /**
  * Why that relative would not be in a pact on the company with the player; null if they would. Whoever is not of age agrees to nothing; and never who has the name of a real person. They answer by what the
- * player can tell they think of them, so that the page says it before, and a no tells nothing of what is hidden (R178); whether they stay is another matter.
+ * player can tell they think of them, so that the page says it before, and a no tells nothing of what is hidden (R178); whoever has never met them is doubtful. Whether they stay is another matter.
  */
-export function pactBlock(w: World, playerId: Id, companyId: Id, memberId: Id): 'notAllowed' | 'hasPact' | 'wontAgree' | null {
+export function pactBlock(w: World, playerId: Id, companyId: Id, memberId: Id): 'notAllowed' | 'hasPact' | 'pactLately' | 'notMet' | 'wontAgree' | null {
   const c = w.companies[companyId], relation = relationOf(w, playerId, memberId);
   const isThere = w.persons[memberId]?.deathDay === null && !isMinor(w, memberId) && w.identities?.personIds.includes(memberId) !== true;
   if (c === undefined || !isThere || relation === null || relation === 'former' || (c.shares[memberId] ?? 0) === 0) return 'notAllowed';
   if (pactOf(w, c, memberId) !== null) return 'hasPact';
-  return (seenOpinion(w, memberId)?.value ?? 0) >= w.pack.params.estate.pact.joinFrom ? null : 'wontAgree';
+  if (pactAgainOn(w, memberId) !== null) return 'pactLately';
+  const thinks = seenOpinion(w, memberId);
+  if (thinks === null) return 'notMet';
+  return thinks.value >= w.pack.params.estate.pact.joinFrom ? null : 'wontAgree';
 }
 
 function offer(w: World, playerId: Id, companyId: Id, asked: readonly Id[]): CommandResult {
@@ -68,6 +84,7 @@ export function carryOutPact(w: World, playerId: Id, cmd: PactCommand): CommandR
   const pact = Object.hasOwn(w.pacts, cmd.pactId) ? w.pacts[cmd.pactId] : undefined;
   if (pact?.memberIds.includes(playerId) !== true) return refuse('notAllowed');
   // It is theirs, whoever else is in it: without who has asked for it there is none.
+  noteLeft(w, pact.memberIds.filter((id) => id !== playerId));
   if (pact.leadId === playerId) end(w, pact, true);
   else leave(w, pact, playerId, 'chose');
   return OK;
@@ -95,6 +112,8 @@ function leave(w: World, pact: Pact, personId: Id, why: PactLeft): void {
   if (w.pacts[pact.id] !== pact || !pact.memberIds.includes(personId)) return;
   const c = w.companies[pact.companyId]!, { playerId } = w, wasIn = playerId !== null && pact.memberIds.includes(playerId);
   pact.memberIds = pact.memberIds.filter((id) => id !== personId);
+  if (wasIn && personId !== playerId && (why === 'esteem' || why === 'sold')) noteLeft(w, [personId]);
+  if (wasIn && personId === playerId && why === 'sold') noteLeft(w, pact.memberIds);
   // What the player has done themself they know.
   if (wasIn && personId !== playerId) tellEstate(w, 'pactLeft', { personId, companyId: c.id }, { why });
   if (pact.memberIds.length < 2) return end(w, pact, wasIn);
@@ -108,7 +127,9 @@ function leave(w: World, pact: Pact, personId: Id, why: PactLeft): void {
 
 /** Each month: who thinks too little of who leads it leaves; and one whose years are over goes on for as many. */
 export function stepPactsMonth(w: World): void {
-  const { years, leaveBelow } = w.pack.params.estate.pact;
+  const { years, leaveBelow } = w.pack.params.estate.pact, left = w.player?.pactsLeft;
+  for (const key in left) if (pactAgainOn(w, Number(key)) === null) delete left[Number(key)];
+  if (left !== undefined && Object.keys(left).length === 0) delete w.player!.pactsLeft;
   for (const pact of Object.values(w.pacts)) {
     // The player leaves by saying so, whatever they think.
     for (const id of pact.memberIds) if (id !== pact.leadId && id !== w.playerId && opinionOf(w, id, pact.leadId) < leaveBelow) leave(w, pact, id, 'esteem');

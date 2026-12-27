@@ -21,7 +21,7 @@ export const ESTATE_NO_WILL: EstateView = {
   ],
   relatives: [{ person: BRUNO, relation: 'spouse', age: 61 }, { person: LEO, relation: 'child', age: 38 }, { person: NINA, relation: 'child', age: 17 }, { person: RITA, relation: 'sibling', age: 66 }],
   will: null, block: null, retirement: { block: null, fromAge: 60, keeps: 480_000_00, tax: 850_000_00, heirs: [BRUNO.id, LEO.id] },
-  slighted: [], need: null, needs: [], ways: [{ company: ALFA, most: 180_000_00 }], gifts: { left: 12, countYears: 10, answerYears: 5, made: [] }, due: [], pacts: [], pactYears: 5, arrivals: null,
+  slighted: [], need: null, needs: [], ways: [{ company: ALFA, most: 180_000_00 }], gifts: { left: 12, countYears: 10, answerYears: 5, made: [] }, due: [], pacts: [], pactYears: 5, arrivals: null, omitted: null,
 };
 /** With one that gives nearly all to the eldest: who has little will not take it well; gifts made, a tax still being paid, a pact. */
 export const ESTATE: EstateView = {
@@ -39,7 +39,7 @@ export const ESTATE: EstateView = {
   },
   due: [{ fromId: 899, from: { id: 899, firstName: 'Ugo', lastName: 'Bruni', sex: 'm' }, left: 240_000_00, parts: 2, nextIso: '2061-01-01' }],
   pacts: [{ id: 44, company: ALFA, lead: ANNA, members: [{ ...ANNA, part: 0.3 }, { ...RITA, part: 0.3 }], sinceIso: '2058-05-01', untilIso: '2063-05-01', part: 0.6 }],
-  arrivals: { most: 3, ages: [25, 45] },
+  arrivals: { most: 3, ages: [25, 45], wouldEnd: false },
 };
 /** Parts that do not come to the whole. */
 export const ESTATE_REFUSED: EstateView = { ...ESTATE, block: 'willParts' };

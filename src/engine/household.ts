@@ -8,6 +8,7 @@
 import { addMonths } from './calendar';
 import { carryOutChild, childrenCostM, stepChildrenMonth } from './children';
 import { setExtra } from './columns';
+import { wouldEnd } from './arrivals';
 import { careCostM, carryOutHealth, stepHealthMonth, waitsForCare } from './health';
 import { isCloseKin, isMinor, isTold, kinOf, relationOf } from './kin';
 import { isKinId } from './kinIds';
@@ -86,9 +87,9 @@ export const livingCostM = (w: World, lifestyle = w.player?.lifestyle): Cents =>
 // ---- What waits for a choice
 
 /** The player has been asked to marry; who they are married to thinks of leaving; a child has just come and may be given another name; a school, or what to study, is to be chosen; somebody at home, the player included, is seriously ill, and how they are looked after is. */
-export type FamilyAskKind = 'proposal' | 'cold' | 'name' | 'school' | 'studies' | 'care';
-/** `since`: the day it came up; `until`: the last day on which the answer counts, after which things go on as they are. */
-export interface FamilyAsk { kind: FamilyAskKind; personId: Id; since: Day; until: Day }
+export type FamilyAskKind = 'proposal' | 'cold' | 'name' | 'school' | 'studies' | 'care' | 'heirs';
+/** `since`: the day it came up; `until`: the last day on which the answer counts, after which things go on as they are. Null where nobody can say: of `heirs`, that nobody would go on, there is time while they live. */
+export interface FamilyAsk { kind: FamilyAskKind; personId: Id; since: Day; until: Day | null }
 
 /** Oldest first. All of it is read off what is kept for other reasons: nothing waits by itself, and nothing has to be closed. */
 export function familyAsks(w: World): FamilyAsk[] {
@@ -107,6 +108,7 @@ export function familyAsks(w: World): FamilyAsk[] {
     if (since !== undefined) asks.push({ kind: asksStudies(w, personId) ? 'studies' : 'school', personId, since, until: since + answerDays });
   }
   for (const { id, ill } of waitsForCare(w)) asks.push({ kind: 'care', personId: id, since: ill.since, until: addMonths(ill.since, 1) });
+  if (wouldEnd(w)) asks.push({ kind: 'heirs', personId: w.playerId!, since: w.dynasty!.grace!.told ?? w.day, until: null });
   return asks.sort((a, b) => a.since - b.since || a.personId - b.personId);
 }
 

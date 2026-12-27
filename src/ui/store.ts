@@ -1035,7 +1035,7 @@ function greatNewsOf(before: readonly GreatNews[], notices: TickNotice[], autoPa
 function familyNewsOf(before: readonly FamilyAskNews[], notices: TickNotice[], today: Header, autoPaused: boolean): readonly FamilyAskNews[] {
   const fresh = notices.flatMap((n) => (n.kind === 'family' ? n.asks.map((ask) => ({ ...ask, stopped: autoPaused && n.stops })) : []));
   if (today.pendingFamily === 0) return before.length === 0 ? before : [];
-  return fresh.length === 0 ? before : [...before.filter((b) => b.untilIso >= today.dateIso && !fresh.some((f) => f.kind === b.kind && f.person.id === b.person.id)), ...fresh];
+  return fresh.length === 0 ? before : [...before.filter((b) => (b.untilIso === null || b.untilIso >= today.dateIso) && !fresh.some((f) => f.kind === b.kind && f.person.id === b.person.id)), ...fresh];
 }
 
 const WORK_NEWS: TickNotice['kind'][] = ['postLost', 'applicationAnswered', 'overload', 'shortOfCash', 'failed', 'execLet', 'purchaseEnded', 'courseEnded', 'traitGained', 'lifeNews', 'buyout'];

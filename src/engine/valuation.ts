@@ -46,6 +46,8 @@ interface YearlyAccounts {
   months: number;
   ends: [MonthPoint, MonthPoint];
   figures: [Cents, Cents, Cents, Cents];
+  /** What its growth makes of its price (`growthFactor`), once somebody has asked, and by which rules. */
+  growth?: { by: World['pack']['params']['model']['growthFactor']; factor: number };
 }
 
 /** Kept beside the world and never saved: the figures of a year are asked for every day, and written once a month. */
@@ -63,15 +65,16 @@ export function noteYear(c: Company): void {
   });
 }
 
+/** The year of the company added up when its last month was written; undefined if the accounts are not those it was made from. */
+function yearKnown(c: Company): YearlyAccounts | undefined {
+  const known = yearly.get(c), { history } = c, months = history.length;
+  if (known === undefined || known.months !== months) return undefined;
+  const first = history[Math.max(0, months - 12)]!, last = history[months - 1]!, { ends, figures } = known;
+  return ends[0] === first && ends[1] === last && figures[0] === first.revenue && figures[1] === first.profit && figures[2] === last.revenue && figures[3] === last.profit ? known : undefined;
+}
+
 function annual(c: Company, field: 'revenue' | 'profit'): Cents {
-  const known = yearly.get(c);
-  // Added up anew if the accounts are not those it was made from.
-  if (known === undefined || known.months !== c.history.length) return yearOf(c, field);
-  const [first, last] = endsOf(c);
-  const { ends, figures } = known;
-  const same = ends[0] === first && ends[1] === last && figures[0] === first.revenue && figures[1] === first.profit
-    && figures[2] === last.revenue && figures[3] === last.profit;
-  return same ? known[field] : yearOf(c, field);
+  return yearKnown(c)?.[field] ?? yearOf(c, field);
 }
 
 export function annualRevenue(c: Company): Cents {
@@ -146,6 +149,13 @@ export function staffFromOutside(w: World, c: Company, point: MonthPoint): numbe
 /** Multiplier on the revenue multiple; 1 when growth is nil or cannot be measured. */
 function growthFactor(w: World, c: Company): number {
   const p = w.pack.params.model.growthFactor;
+  // It moves once a month, and is asked for every day: of the same months as the year, it is kept with it.
+  const known = 2 * p.windowMonths <= 12 ? yearKnown(c) : undefined;
+  if (known === undefined) return growthNow(c, p);
+  if (known.growth?.by !== p) known.growth = { by: p, factor: growthNow(c, p) };
+  return known.growth.factor;
+}
+function growthNow(c: Company, p: World['pack']['params']['model']['growthFactor']): number {
   const n = p.windowMonths;
   if (c.history.length < 2 * n) return 1;
   const before = sumOf(c, 'revenue', n, n);

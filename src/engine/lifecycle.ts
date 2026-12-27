@@ -254,11 +254,11 @@ export function possibleFounders(w: World): Id[] {
   const works = (id: Id) => rolesOf(w, id).some((r) => r.kind === 'ceo' || r.kind === 'cLevel');
   // Whoever is told of is kin of the player's or has their family: of the relatives of all the others, who are many, it need not be asked.
   const player = w.playerId === null ? undefined : w.persons[w.playerId], near = new Set(player === undefined ? [] : stepsFrom(w, player.id, Infinity).keys());
-  const isTheirs = (id: Id) => (near.has(id) || w.persons[id]!.familyId === player?.familyId) && isTold(w, id);
+  const isTheirs = (id: Id, familyId: Id) => player !== undefined && (near.has(id) || familyId === player.familyId) && isTold(w, id);
   const found: Id[] = [];
   // By ascending id.
-  for (const { id, deathDay, isPlayer } of everyPerson(w)) {
-    if (deathDay === null && !isPlayer && id !== w.playerId && !isKinId(id) && !(isFamilyKinId(id) && isMinor(w, id)) && !isTheirs(id) && (postsHeld(w, id) === undefined || !works(id))) found.push(id);
+  for (const { id, familyId, deathDay, isPlayer } of everyPerson(w)) {
+    if (deathDay === null && !isPlayer && id !== w.playerId && !isKinId(id) && !(isFamilyKinId(id) && isMinor(w, id)) && !isTheirs(id, familyId) && (postsHeld(w, id) === undefined || !works(id))) found.push(id);
   }
   return found;
 }

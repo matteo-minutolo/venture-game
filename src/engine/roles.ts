@@ -281,7 +281,9 @@ export function weighsOn(w: World, personId: Id, points: number): number {
 
 /** The points of all their posts, of the course they follow, and of what life takes of them. */
 export function attentionOf(w: World, personId: Id): number {
-  return rolesOf(w, personId).reduce((points, role) => points + attentionCost(w, role), studyAttention(w, personId) + lifeAttention(w, personId) + healthAttention(w, personId));
+  let points = studyAttention(w, personId) + lifeAttention(w, personId) + healthAttention(w, personId);
+  for (const role of rolesOf(w, personId)) points += attentionCost(w, role);
+  return points;
 }
 
 /** What the operative posts of the person are worth, 0..1: less beyond the limit, in proportion. */

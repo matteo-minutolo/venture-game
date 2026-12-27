@@ -1,5 +1,5 @@
 /** What the ability of people, and their character, are worth to the company they work for: the only place where one becomes the other. */
-import { abilityOf, averageAbility } from './abilities';
+import { abilityNow, averageAbility } from './abilities';
 import { attentionOf, focusOf } from './roles';
 import { leverOf, leverWith, movesAbility } from './traits';
 import type { Ability, Company, ExecArea, Id, World } from './types';
@@ -21,7 +21,7 @@ function reachOf(w: World, personId: Id): number {
 }
 
 /** What somebody can do in their post, as far as their attention reaches; as much as somebody average for nobody. */
-const atWork = (w: World, personId: Id, ability: Ability) => abilityOf(w, personId, ability).now * reachOf(w, personId);
+const atWork = (w: World, personId: Id, ability: Ability) => abilityNow(w, personId, ability) * reachOf(w, personId);
 
 /** How well the company is led, 0..1. */
 export function leadSkill(w: World, c: Company): number {

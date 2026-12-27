@@ -249,6 +249,13 @@ export function abilityOf(w: World, personId: Id | null, ability: Ability): Abil
   return { now: abilities[index]!, max: abilities[ABILITIES.length + index]! };
 }
 
+/** The same as `abilityOf(…).now`, for what is asked of everybody at work, every month. */
+export function abilityNow(w: World, personId: Id, ability: Ability): number {
+  const person = personOf(w, personId);
+  if (person === undefined || person.flat !== undefined || person.abilities === undefined) return abilityOf(w, personId, ability).now;
+  return person.abilities[ABILITIES.indexOf(ability)]!;
+}
+
 /** The ability that a post asks for. */
 export function abilityFor(post: ExecArea | 'ceo'): Ability {
   return post === 'ceo' ? 'lead' : post;

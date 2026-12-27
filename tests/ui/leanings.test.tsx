@@ -44,6 +44,14 @@ describe('the words', () => {
     }
   });
 
+  test('of what there is between two families say since when, or that it is over; and of two others, for whom', () => {
+    const tied: LeanView = { who: LIA.who, way: 'hurt', why: 'house', sinceIso: '2071-03-02' };
+    expect(leanText({ ...tied, what: 'vote' })).toBe(' ha votato contro di te: le vostre famiglie sono in lite dal 2071.');
+    expect(mayText({ ...tied, way: 'helped' })).toBe(' potrebbe votare a tuo favore: le vostre famiglie sono alleate dal 2071.');
+    expect(leanText({ who: LIA.who, way: 'hurt', why: 'house', what: 'price' })).toBe(' non ti è venuta incontro: le vostre famiglie erano in lite.');
+    expect(leanText({ ...tied, what: 'vote', towards: { id: 5, name: 'Dino Serpieri' } })).toBe(' ha votato contro quello che chiedeva Dino Serpieri: le loro famiglie sono in lite dal 2071.');
+  });
+
   test('of a fund speak of fame alone, and of a vote to come promise nothing', () => {
     expect(leanText({ ...FUND, what: 'vote' })).toBe(' ha votato a tuo favore: la tua fama conta.');
     expect(mayText(LIA)).toMatch(/^ potrebbe votare a tuo favore: /);

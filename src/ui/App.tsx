@@ -75,7 +75,7 @@ const NewHolding = () => <OfAge title={groupPage.found.title}><FoundHolding foun
 
 function CurrentScreen() {
   const screen = useStore((s) => s.screen);
-  const { companyId, personId } = useStore((s) => s.params);
+  const { companyId, personId, houseId } = useStore((s) => s.params);
   switch (screen) {
     case 'person':
       return personId === undefined ? null : <PersonPage key={personId} id={personId} />;
@@ -96,7 +96,7 @@ function CurrentScreen() {
     case 'people':
       return <People />;
     case 'family':
-      return <Family key={personId} treeOf={personId} />;
+      return <Family key={`${personId} ${houseId}`} treeOf={personId} houseOf={houseId} />;
     case 'group':
       return <Group key={companyId} at={companyId} />;
     case 'foundHolding':

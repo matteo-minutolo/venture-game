@@ -51,6 +51,8 @@ export interface Params {
   companyId?: Id;
   /** Whose card is on show. */
   personId?: Id;
+  /** Of the page of the family: whose page among the great families, by family. */
+  houseId?: Id;
   /** The vote to bring into view. */
   motionId?: Id;
 }

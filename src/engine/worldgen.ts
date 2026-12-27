@@ -60,6 +60,7 @@ function emptyWorld(pack: DataPack, seed: number, scale: number, day: Day, start
     rng: seedRng(seed),
     nextId: 10,
     cash: {},
+    holdingCash: undefined,
     persons: {},
     families: {},
     past: {},

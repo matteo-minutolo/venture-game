@@ -53,7 +53,9 @@ describe(V13, () => {
     const w = deserialize(textOf(V13));
     const { pack: { params, ...pack }, version, ...others } = before;
     expect(version).toBe(13);
-    expect(Object.keys(w)).toEqual([...Object.keys(before), 'holdingIds', 'nextHoldingId']);
+    // `holdingCash` is there only while a game is played, and is in no save.
+    expect(Object.keys(w).filter((field) => field !== 'holdingCash')).toEqual([...Object.keys(before), 'holdingIds', 'nextHoldingId']);
+    expect(w.holdingCash).toBeUndefined();
     expect({ ...w, pack: null, version: null }).toEqual({ ...others, pack: null, version: null, ...NO_HOLDINGS });
     expect(w.pack).toEqual({ ...pack, params: withHoldings(params), lifeEvents: [...pack.lifeEvents, ...HOLDING_CARDS_FOR_OLD_GAMES] });
   });

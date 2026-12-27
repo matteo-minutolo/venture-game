@@ -225,16 +225,19 @@ const unpackPosts = (posts: unknown) => (Array.isArray(posts)
   ? posts.map((post: unknown) => (Array.isArray(post) ? fromRow(post as PostRow) : post)) : posts);
 
 /** The cash of holdings goes apart (`World.holdingCash`), in tables made anew: one that has had their ids in it stays slow. A world that comes as it is in memory has it apart already. */
-function partCash(raw: Record<string, unknown>): void {
-  if (!isRecord(raw.cash) || !Object.keys(raw.cash).some((id) => isHoldingId(Number(id)))) return;
-  const [cash, holdingCash]: Record<string, unknown>[] = [{}, isRecord(raw.holdingCash) ? raw.holdingCash : {}];
-  for (const id in raw.cash) (isHoldingId(Number(id)) ? holdingCash : cash)![id] = raw.cash[id];
-  [raw.cash, raw.holdingCash] = [cash, holdingCash];
+export function withHoldingCash(raw: Record<string, unknown>): Record<string, unknown> {
+  let { cash, holdingCash } = raw;
+  if (isRecord(cash) && Object.keys(cash).some((id) => isHoldingId(Number(id)))) {
+    const [others, theirs]: [Record<string, unknown>, Record<string, unknown>] = [{}, isRecord(holdingCash) ? { ...holdingCash } : {}];
+    for (const id in cash) (isHoldingId(Number(id)) ? theirs : others)[id] = cash[id];
+    [cash, holdingCash] = [others, theirs];
+  }
+  // Beside the other, where a world that is made has it: a game that is loaded goes on as the one that was saved, field by field.
+  return Object.fromEntries(Object.entries(raw).filter(([field]) => field !== 'holdingCash').flatMap(([field, value]) => (field === 'cash' ? [['cash', cash], ['holdingCash', holdingCash]] : [[field, value]])));
 }
 
 /** The other way, in place, on the parsed text of a save; parts written plainly, as the versions before did, are left as they are. */
 export function unpackColumns(raw: Record<string, unknown>): void {
-  partCash(raw);
   if (isRecord(raw.companies)) {
     for (const c of Object.values(raw.companies)) {
       if (isRecord(c) && isRecord(c.history)) c.history = fromColumns(c.history as unknown as HistoryColumns);

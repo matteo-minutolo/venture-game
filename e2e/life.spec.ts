@@ -185,6 +185,8 @@ test('money lent to a friend is told of when its months are over, with what it h
   await expect(loans).toHaveCount(2);
   // The one of the ready-made world is over first, then this one.
   await runTill(page, async () => (await loans.count()) === 0, '3', 120_000);
+  // And no further: on a slow machine two months go by before the page is looked at, and what is over is no longer among the latest.
+  await page.getByRole('button', { name: 'Pausa', exact: true }).click();
   await go(page, /^Decisioni/);
   const over = page.getByTestId('life-ends').getByRole('listitem').filter({ hasText: /restituisce|perduti/ }).first();
   await expect(over).toContainText('Piero Bruno');

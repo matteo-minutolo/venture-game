@@ -458,8 +458,8 @@ export interface Holding {
   lastBuyout: Day | null;
   /** By company, the last day on which shares of it came in from who decides for the holding, and that on which they went out to them; absent if none ever did. */
   dealt?: Record<Id, { in?: Day; out?: Day }>;
-  /** The last deal of those, where there were others in it: which shares, what they were counted for, and with whom. Whoever has lost by it says no to the next (R223). */
-  lastDeal?: OwnDeal;
+  /** Those of the last five years, by the day, where there were others in it: a few, the worst among them (`MOST_DEALS`, ownDeals.ts). Whoever has lost by one says no to the next (R223); absent for none. */
+  deals?: OwnDeal[];
   /** Who leads it, if they have been voted in, or kept there by a vote: they decide for it also where somebody else has more than they have (R211); absent if not. */
   votedIn?: Id;
   /** The day it was listed; absent if it is not. */
@@ -468,8 +468,8 @@ export interface Holding {
   logo?: SavedShape;
 }
 
-/** Shares of a company that went into a holding from who decides for it (`withId`), or out of it to them. `felt`: whoever lost by it thinks the worse of the player already. */
-export interface OwnDeal { companyId: Id; way: 'in' | 'out'; shares: number; value: Cents; day: Day; withId: Id; felt?: true }
+/** Shares of a company that went into a holding from the side of who decides for it (`withId`), or out of it to them; `value`, what they were counted for. `who`: the others who had a part of it then, there or in one above, ascending. `felt`: whoever lost by it thinks the worse of the player already. */
+export interface OwnDeal { companyId: Id; way: 'in' | 'out'; shares: number; value: Cents; day: Day; withId: Id; who: Id[]; felt?: true }
 
 export interface Buyout { byId: Id; toId: Id; pricePerShare: Cents; openedDay: Day; until: Day }
 
@@ -914,8 +914,8 @@ export const FAMILY_NEWS: readonly FamilyNews[] = [
  * within a group (`data.fromId`, `data.toId`), or a branch that left it (`data.toId`); nobody decides for one any more, or somebody does again (`data.on`: 1 or 0); a price named by one half to the
  * other, and how it ended (`data.how`: `asked`, `bought`, `sold`); what a holding of the player's has been paid by a company of its own (`gross`, `tax`, `net`).
  */
-export type HoldingNews = 'holdingFounded' | 'holdingEnded' | 'groupChanged' | 'holdingBlocked' | 'buyoutNamed' | 'holdingDividend';
-export const HOLDING_NEWS: readonly HoldingNews[] = ['holdingFounded', 'holdingEnded', 'groupChanged', 'holdingBlocked', 'buyoutNamed', 'holdingDividend'];
+export type HoldingNews = 'holdingFounded' | 'holdingEnded' | 'groupChanged' | 'holdingBlocked' | 'buyoutNamed' | 'holdingDividend' | 'othersJoined';
+export const HOLDING_NEWS: readonly HoldingNews[] = ['holdingFounded', 'holdingEnded', 'groupChanged', 'holdingBlocked', 'buyoutNamed', 'holdingDividend', 'othersJoined'];
 
 /**
  * A life card about somebody, once it is over: the day; `LifeCardDef.id`; the option taken; whether it ended well; whether the player chose it, or nobody did in time; how much it counted between

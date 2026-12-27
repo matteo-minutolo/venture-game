@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { rawFittizioIt } from '../../src/datapacks/fittizio-it';
 import { seenAffinity, tieWith } from '../../src/engine/bonds';
 import { addMonths, quarterStart, yearsBetween } from '../../src/engine/calendar';
+import { syncBoard } from '../../src/engine/board';
 import { issueShares, transferShares } from '../../src/engine/captable';
 import { loadDataPack } from '../../src/engine/datapack';
 import { beginWedding, endWedding, livingCosts } from '../../src/engine/household';
@@ -19,7 +20,8 @@ import { advanceDay, advanceDays } from '../../src/engine/tick';
 import { MEETING_PLACES, WORLD } from '../../src/engine/types';
 import type { Company, Id, World } from '../../src/engine/types';
 import { familyView, foundingView, newsView, partnersView } from '../../src/engine/views';
-import { mkCompany as emptyCompany, mkPerson, mkWorld, smallWorld, withPlayer } from './helpers';
+import { knownNetWorth } from '../../src/engine/views/player';
+import { mkCompany as emptyCompany, mkHolding, mkPerson, mkWorld, smallWorld, withPlayer } from './helpers';
 
 const params = loadDataPack(rawFittizioIt).params;
 const { marriage } = params;
@@ -603,6 +605,29 @@ describe('money that has left the player and may come back', () => {
     expect(balance(s.w, s.me)).toBe(all);
     expect(all + DUE).toBe(before);
     sound(s.w);
+  });
+
+  it('offered by a holding of theirs: it is not theirs to take back, and nobody ends below zero for it (R240)', () => {
+    const { w, me } = scene();
+    // Five million in hand, five hundred in the holding, and an offer of its money.
+    const h = mkHolding(w, { ceoId: me, holders: [[me, 1_000]], cash: 500_000_000_00 });
+    syncBoard(w, h);
+    transfer(w, me, WORLD, balance(w, me) - 5_000_000_00, 'living');
+    const c = emptyCompany(w, { ceoId: mkPerson(w).id, stage: 'growth' }), seller = mkPerson(w).id;
+    issueShares(w, c.id, seller, 1_000);
+    const before = knownNetWorth(w, me);
+    expect(applyCommand(w, { c: 'offerBuyPrivate', companyId: c.id, sellerId: seller, shares: 100, pricePerShare: 617_000_00, via: h.id })).toEqual(OK);
+    // All of it is still theirs, for all of the holding is.
+    expect([playerEscrow(w), knownNetWorth(w, me)]).toEqual([61_700_000_00, before]);
+    w.persons[me]!.wed!.ownWorth = 0;
+    const terms = separationTerms(w)!;
+    expect(terms.released).toBeUndefined();
+    expect(terms.cash).toBeLessThanOrEqual(5_000_000_00);
+    expect(terms.shares.map(({ companyId }) => companyId)).toContain(h.id);
+    expect(part(w)).toEqual(OK);
+    expect(balance(w, me)).toBeGreaterThanOrEqual(0);
+    expect([Object.keys(w.player!.offers).length, balance(w, h.id)]).toEqual([1, 500_000_000_00 - 61_700_000_00]);
+    sound(w);
   });
 
   it('no more of it is taken back than is needed', () => {

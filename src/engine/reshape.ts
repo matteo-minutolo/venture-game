@@ -20,6 +20,7 @@ import { balance, transfer } from './ledger';
 import { bornHolding, endCompany } from './lifecycle';
 import { isLogoShape } from './logoShape';
 import { addNews, concernsPlayer } from './news';
+import { carryDeals, dealtLately, isOwnSide, noteDealt } from './ownDeals';
 import { wouldBringIn } from './partners';
 import { cancelPendingOf } from './pending';
 import { saleBlock } from './playerBooks';
@@ -39,8 +40,6 @@ const isPositiveInteger = (n: number) => Number.isSafeInteger(n) && n > 0;
 
 /** The shares a holding is founded with. */
 const FIRST_SHARES = 1_000_000;
-/** For how long shares that have gone between a holding and who decides for it do not go back: with the estimate of one year and that of another it would pay (R211, R223). */
-const DEALT_DAYS = 730;
 
 /** What so many shares of it are worth, by the same measure. */
 const worthOf = (w: World, c: Company, shares: number): Cents => (c.sharesOutstanding === 0 ? 0 : mulDiv(publicWorth(w, c), shares, c.sharesOutstanding).quotient);
@@ -130,27 +129,6 @@ const isShort = (w: World, holdingId: Id) => balance(w, holdingId) < 0;
 
 /** The cash that a holding may give to whoever leaves it, or to who decides for it: what it does not need for the months ahead (R205); also one on which nobody decides, for that is a way out of it. */
 export const spareOf = (w: World, c: Company): Cents => Math.max(0, balance(w, c.id) - reserveOf(w, c));
-
-/** Whether shares of the company went the other way lately between that holding and who decides for it. */
-export const dealtLately = (w: World, holdingId: Id, companyId: Id, way: 'in' | 'out'): boolean => backFrom(w, holdingId, companyId, way) !== null;
-
-/** The first day on which they may go that way, if they went the other lately; null if they may today. */
-export function backFrom(w: World, holdingId: Id, companyId: Id, way: 'in' | 'out'): Day | null {
-  const day = w.companies[holdingId]?.holding?.dealt?.[companyId]?.[way === 'in' ? 'out' : 'in'];
-  return day !== undefined && w.day - day < DEALT_DAYS ? day + DEALT_DAYS : null;
-}
-
-/** Notes that shares of the company have gone into the holding from who decides for it, or out of it to them; what is of more than two years ago, or of a company that is no more, is forgotten.
- * `dealerId` is who was on the other side, and `value` what those shares were counted for: where others are in it, and it was who decides for it, they keep it in mind (`lostByLast`). */
-export function noteDealt(w: World, holdingId: Id, companyId: Id, way: 'in' | 'out', dealerId: Id, shares: number, value: Cents): void {
-  const holding = w.companies[holdingId]?.holding;
-  if (holding === undefined) return;
-  const kept = Object.entries(holding.dealt ?? {}).filter(([id, { in: into, out }]) => w.companies[Number(id)] !== undefined && w.day - Math.max(into ?? 0, out ?? 0) < DEALT_DAYS);
-  const all: NonNullable<Holding['dealt']> = Object.fromEntries(kept);
-  holding.dealt = { ...all, [companyId]: { ...all[companyId], [way]: w.day } };
-  const withId = voiceOf(w, holdingId);
-  if (withId !== null && voiceOf(w, dealerId) === withId && isWithOthers(w, holdingId, dealerId)) holding.lastDeal = { companyId, way, shares, value, day: w.day, withId };
-}
 
 /** What a change comes to today: what is to be written in the motion, if there is one, or why it cannot be done. */
 export type Terms = { ok: true; newShares: number; cash?: Cents } | { ok: false; error: ErrorCode };
@@ -271,7 +249,7 @@ const merge: Way = {
     transfer(w, companyId, otherId, balance(w, companyId), 'acquisition');
     into.holding.paidIn = Math.round(into.holding.paidIn * (1 - fromInto) + from.holding.paidIn * (1 - intoFrom));
     from.holding.paidIn = 0;
-    if (from.holding.dealt !== undefined) into.holding.dealt = { ...from.holding.dealt, ...into.holding.dealt };
+    carryDeals(w, from.holding, into.holding);
     into.holding.lastPaidOut = later(into.holding.lastPaidOut, from.holding.lastPaidOut);
     into.holding.lastReceived = later(into.holding.lastReceived, from.holding.lastReceived);
     const under = companiesOf(w, otherId).filter((id) => id !== companyId);
@@ -326,7 +304,7 @@ const branch: Way = {
     if (sub === undefined || c === undefined || (sub.shares[fromId] ?? 0) === 0) return no('notFound');
     const { value, newShares, cash } = branchTerms(w, sub, c, shares);
     const block = giveBlock(w, otherId, fromId, shares) ?? (shares === c.sharesOutstanding ? 'nobodyElse' : null) ?? busyBlock(w, companyId) ?? mayOwn(w, otherId, companyId)
-      ?? (voiceOf(w, fromId) === otherId && isWithOthers(w, fromId, otherId) && dealtLately(w, fromId, companyId, 'out') ? 'dealtLately' : null)
+      ?? (isOwnSide(w, fromId, otherId) && isWithOthers(w, fromId, otherId) && dealtLately(w, fromId, companyId, 'out') ? 'dealtLately' : null)
       ?? (cash > spareOf(w, c) || isShort(w, fromId) ? 'insufficientCash' : null)
       // Not those that the holding has promised to others.
       ?? (newShares === 0 ? null : saleBlock(w, sub, newShares, fromId));

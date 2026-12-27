@@ -30,7 +30,7 @@ export const holdingBlocks: Record<HoldingBlock, string> = {
 };
 
 export const holdingTags: Record<HoldingNews, string> = {
-  holdingFounded: 'Holding', holdingEnded: 'Holding', groupChanged: 'Gruppo', holdingBlocked: 'Holding', buyoutNamed: 'Holding', holdingDividend: 'Dividendo',
+  holdingFounded: 'Holding', holdingEnded: 'Holding', groupChanged: 'Gruppo', holdingBlocked: 'Holding', buyoutNamed: 'Holding', holdingDividend: 'Dividendo', othersJoined: 'Holding',
 };
 
 /** What each entry says where nothing more is known: the page of news says who and what (Task H8). */
@@ -41,6 +41,7 @@ export const holdingNews: Record<HoldingNews, { plain: string }> = {
   holdingBlocked: { plain: 'I soci di {company} non sono d’accordo su chi decide.' },
   buyoutNamed: { plain: 'In {company} un socio ha fatto un prezzo all’altro.' },
   holdingDividend: { plain: '{company} ha ricevuto un dividendo da una sua società.' },
+  othersJoined: { plain: 'Altri soci di {company} hanno messo insieme le loro quote.' },
 };
 
 /** The same, where it is known what happened. The names in {braces} are links. */
@@ -48,6 +49,13 @@ export const holdingTold = {
   ended: { merge: 'La holding {company} entra in {into}, e finisce lì.', dissolve: 'La holding {company} si scioglie: quello che aveva va ai suoi soci.' },
   changed: {
     contribute: '{company} passa sotto {to}.', handUp: '{from} dà ai suoi soci le quote di {company}.', branch: 'Un socio esce da {from} e prende {company}.', forced: '{from} era senza soldi, e ha dovuto vendere quote di {company}.',
+  },
+  /** `{who}` have put what they have in `{holding}`: together, against the player alone; and what can be done. */
+  joined: {
+    some: '{who} hanno messo insieme le loro quote di {company} nella holding {holding}. Insieme hanno il {theirs}, tu il {mine}: da oggi decidono loro, finché vanno d’accordo.',
+    none: '{who} hanno messo insieme le loro quote di {company} nella holding {holding}. Insieme hanno il {theirs}: da oggi decidono loro, finché vanno d’accordo.',
+    leads: 'Possono anche cambiare chi guida l’azienda: oggi sei tu.',
+    can: 'Puoi offrire a uno di loro di comprare la sua parte della holding, cercare di andarci d’accordo, o vendere le tue quote.', canLead: 'Puoi offrire a uno di loro di comprare la sua parte della holding, o cercare di andarci d’accordo.',
   },
   blocked: 'I soci di {company} non sono d’accordo. Finché dura, la holding non vota, non compra e non paga.',
   unblocked: 'In {company} qualcuno decide di nuovo: la holding torna a funzionare.',

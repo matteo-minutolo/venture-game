@@ -5,7 +5,9 @@
  */
 import { note, tiltOf } from './bonds';
 import { founderLock, foundedOf, notePaid } from './founded';
-import { returnShares, transferShares } from './captable';
+import { companiesOf, returnShares, stake, transferShares } from './captable';
+import { isHoldingId } from './holdingIds';
+import { discountOf, mayDissolveAlone, moneyPart } from './holdings';
 import { meet, meetThoseOf } from './careers';
 import { onProceeds } from './books';
 import { isByIdea, noteBuyer } from './ideaWorth';
@@ -304,21 +306,33 @@ export function sellPrivate(
   notePaid(w, companyId, buyerId, shares, amount);
 }
 
-/** Cash in escrow for the player's buy offers. */
+/** Cash in escrow for the player's buy offers, and for those of their holdings. */
 export function openOffersTotal(w: World): Cents {
   return Object.values(w.player?.offers ?? {}).reduce(
     (sum, o) => sum + o.shares * o.pricePerShare, 0,
   );
 }
 
-/** The player's money waiting in escrow, which is still theirs. */
-export function playerEscrow(w: World): Cents {
+/**
+ * How much of a cent that a holding has set aside is the player's: their part of it, by whatever way, for as much as the shares they have themself go for. So their wealth is the same before an offer of the
+ * holding, while it waits and once it is taken back. `isWhole`: with nothing taken off for being in a holding, as between two who separate.
+ */
+function partSetAside(w: World, playerId: Id, holdingId: Id, isWhole: boolean): number {
+  return companiesOf(w, playerId).filter(isHoldingId).reduce((sum, id) => {
+    const c = companyOf(w, id), theirs = stake(w, id, playerId) * (id === holdingId ? 1 : moneyPart(w, id, holdingId));
+    return sum + (isWhole || mayDissolveAlone(w, playerId, c) ? theirs : theirs * (1 - discountOf(w, c)));
+  }, 0);
+}
+
+/** The player's money waiting in escrow, which is still theirs: what they have offered or promised themself, and of what a holding has offered their part alone (R240). */
+export function playerEscrow(w: World, { isWhole = false }: { isWhole?: boolean } = {}): Cents {
   const player = playerOf(w);
   if (player === null) return 0;
   return w.roundIds
     .map((id) => w.rounds[id]!)
     .filter((r) => r.status === 'open')
-    .reduce((sum, r) => sum + (r.commitments[player.id] ?? 0), openOffersTotal(w));
+    .reduce((sum, r) => sum + (r.commitments[player.id] ?? 0), Object.values(player.state.offers).reduce((sum, { shares, pricePerShare, via }) => (
+      sum + (via === undefined ? shares * pricePerShare : Math.round(shares * pricePerShare * partSetAside(w, player.id, via, isWhole)))), 0));
 }
 
 /** How far below zero the player's cash is. */

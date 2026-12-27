@@ -5,7 +5,7 @@ import type { JobOffer, LeaveHow, LostWhy, MotionKind, NotOpened, RoundOver, Pur
 import type { SectorPhase } from '../../engine/types';
 import type { GainWhy } from '../../engine/traits';
 import type { CourseEnd, NewsView } from '../../engine/viewTypes';
-import { fmtMoney, fmtNumber, fmtShares } from '../../i18n/format';
+import { fmtMoney, fmtNames, fmtNumber, fmtShares, fmtStake } from '../../i18n/format';
 import { familyNewsText } from '../../i18n/family';
 import { useMySex } from '../reach';
 import { founding } from '../../i18n/founding';
@@ -48,6 +48,11 @@ function holdingTemplateOf({ kind, data }: NewsView): string | undefined {
       return text === undefined || (text.includes('{to}') && data.toName === undefined) || (text.includes('{from}') && data.fromName === undefined) ? undefined : text;
     }
     case 'holdingBlocked': return data.on === 0 ? h.unblocked : h.blocked;
+    case 'othersJoined': {
+      if (data.names === undefined || data.theirs === undefined) return undefined;
+      const j = h.joined, hasSome = Number(data.mine ?? 0) > 0;
+      return [hasSome ? j.some : j.none, ...(data.leads === 1 ? [j.leads] : []), hasSome ? j.can : j.canLead].join(' ');
+    }
     case 'buyoutNamed': return data.otherName === undefined || data.pricePerShare === undefined ? undefined : buyoutText(data);
     case 'holdingDividend': return data.net === undefined || data.fromName === undefined ? undefined : h.paid;
     default: return undefined;
@@ -181,6 +186,13 @@ function wordOf(n: NewsView, key: string): ReactNode {
       const [id, name] = [Number(n.data[`${key}Id`]), String(n.data[`${key}Name`] ?? it.common.none)];
       return key === 'other' ? <HolderName id={id} name={name} kind={String(n.data.otherKind)} /> : companyLink(id, name);
     }
+    case 'who':
+      return fmtNames(String(n.data.names).split(', '));
+    case 'holding':
+      return companyLink(Number(n.data.holdingId), String(n.data.name ?? it.common.none));
+    case 'theirs':
+    case 'mine':
+      return <strong className="num">{fmtStake(Number(n.data[key]) / 1000)}</strong>;
     case 'acquirer':
       if (n.acquirer === null) return it.common.none;
       return companyLink(n.acquirer.isCompany ? n.acquirer.id : null, n.acquirer.name);

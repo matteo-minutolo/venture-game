@@ -11,6 +11,7 @@ import { takeWithCost } from './gifts';
 import { isMinor, kinOf, relationOf, relativesOf, spouseOf } from './kin';
 import { balance, transfer } from './ledger';
 import { tellEstate } from './legacy';
+import type { EstateTold } from './legacy';
 import { WORLD } from './types';
 import type { Bequest, Cents, EstatePart, Id, Relation, World } from './types';
 import { companyOf } from './util';
@@ -112,7 +113,7 @@ function divideUp(total: number, parts: Parts, order: readonly Id[]): Map<Id, nu
 
 /**
  * Who has what, before the tax: by the will; without one, or for what it does not say or cannot be, as `byRule` has it. The first is whoever the will says, or else who comes first by the rule: they have what
- * does not divide. Empty if there is nobody, or nothing; or if they owed more than they had, for then nobody has anything of it. It moves nothing.
+ * does not divide. Empty if there is nobody, or nothing. If they owed more than they had it is theirs all the same, with nothing left of its worth (R231). It moves nothing.
  */
 export function divide(w: World, deadId: Id): EstatePart[] {
   const rule = byRule(w, deadId), will = w.wills[deadId];
@@ -156,14 +157,14 @@ export function divide(w: World, deadId: Id): EstatePart[] {
   }
   const all = [...parts.values()].sort((a, b) => order.indexOf(a.personId) - order.indexOf(b.personId));
   const owed = Math.max(0, -cash) + duesOf(w, deadId), gross = all.reduce((sum, one) => sum + one.gross, 0);
-  if (owed > 0 && gross <= owed) return [];
-  const debts = shareOut(owed, all.map((one) => BigInt(one.gross)));
+  const debts = shareOut(Math.min(owed, gross), all.map((one) => BigInt(one.gross)));
   return all.map(({ gross: had, ...part }, i) => ({ ...part, value: Math.max(0, had - debts[i]!) }));
 }
 
 /**
  * Moves it: cash, then shares, then the tax from each; what the shares had cost goes along (`Person.basis`), the part of who is to be played included, for `passOn` to take from there. Returns the parts as
- * they came to be, the tax written in them. What the dead had below zero, and what they still owed of another tax, is owed by the heirs, each for their part and never for more than they have had.
+ * they came to be, the tax written in them. What the dead had below zero, and what they still owed of another tax, is owed by the heirs, each for their part and never for more than they have had: what
+ * is beyond that is owed by nobody any more (R231).
  */
 export function settleEstate(w: World, deadId: Id, parts: EstatePart[]): EstatePart[] {
   if (isMended(w, deadId, new Set(companiesOf(w, deadId)))) tellEstate(w, 'willMended', { personId: deadId }, {});
@@ -172,7 +173,8 @@ export function settleEstate(w: World, deadId: Id, parts: EstatePart[]): EstateP
   const hole = Math.max(0, -balance(w, deadId));
   // By what each has had, and not by what is left of it: where that is next to nothing, some would owe more than they have had.
   const had = parts.map((part) => ({ personId: part.personId, value: hadBy(w, part) }));
-  const debts = shareOut(hole, had.map(({ value }) => BigInt(value)));
+  const all = had.reduce((sum, { value }) => sum + value, 0), theirs = Math.min(hole, all);
+  const debts = shareOut(theirs, had.map(({ value }) => BigInt(value)));
   transfer(w, WORLD, deadId, hole, 'inheritance');
   const costs = new Map(companiesOf(w, deadId).map((id) => {
     const each = parts.map(({ shares }) => BigInt(shares.find(([one]) => one === id)?.[1] ?? 0));
@@ -186,8 +188,10 @@ export function settleEstate(w: World, deadId: Id, parts: EstatePart[]): EstateP
       transferShares(w, companyId, deadId, personId, n);
     }
   });
-  passDues(w, deadId, had);
+  const dues = passDues(w, deadId, had, all - theirs);
   parts.forEach((part, i) => {
+    const debt = debts[i]! + (dues.get(part.personId) ?? 0);
+    if (debt > 0) part.debt = debt;
     if (part.personId === w.playerId) tellPlayer(w, deadId, part);
     payAtOnce(w, part, deadId, debts[i]!);
   });
@@ -226,9 +230,13 @@ function isMended(w: World, deadId: Id, held: ReadonlySet<Id>): boolean {
   return Object.keys(will.shares).some((id) => !held.has(Number(id))) || lines.flat().some(([id]) => !isAlive(w, id));
 }
 
+/** What is told of a part to who has had it. */
+export const toldOf = ({ cash, shares, debt }: EstatePart): EstateTold['inherited'] => ({ ...(cash > 0 && { cash }), ...(shares.length > 0 && { companies: shares.length }), ...(debt !== undefined && { debt }) });
+
 /** Who is played has had something: they are told; and it is no growth of theirs since they married (R199). */
-function tellPlayer(w: World, deadId: Id, { personId, cash, shares, value, tax }: EstatePart): void {
-  tellEstate(w, 'inherited', { personId: deadId }, { ...(cash > 0 && { cash }), ...(shares.length > 0 && { companies: shares.length }) });
+function tellPlayer(w: World, deadId: Id, part: EstatePart): void {
+  const { personId, value, tax } = part;
+  tellEstate(w, 'inherited', { personId: deadId }, toldOf(part));
   const wed = w.persons[personId]!.wed;
   if (wed?.ownWorth !== undefined) wed.ownWorth += value - tax;
 }

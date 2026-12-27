@@ -2,12 +2,13 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { abilityOf } from '../../src/engine/abilities';
 import { note, opinionOf, seenOpinion, setTie, tiesOf } from '../../src/engine/bonds';
-import { syncBoard } from '../../src/engine/board';
+import { seatsOf, syncBoard } from '../../src/engine/board';
 import { addMonths } from '../../src/engine/calendar';
 import { issueShares, transferShares } from '../../src/engine/captable';
 import { boundUntil } from '../../src/engine/careers';
 import { setExtra } from '../../src/engine/columns';
 import * as estate from '../../src/engine/estate';
+import { duesOf, worthForTax } from '../../src/engine/estateTax';
 import { fameOf } from '../../src/engine/fame';
 import { ideaQuality } from '../../src/engine/founding';
 import { openMotion } from '../../src/engine/governance';
@@ -20,6 +21,7 @@ import { balance, totalCash, transfer } from '../../src/engine/ledger';
 import { tradableToday } from '../../src/engine/listed';
 import { separationTerms } from '../../src/engine/marriage';
 import { applyCommand } from '../../src/engine/player';
+import { playerEscrow } from '../../src/engine/playerBooks';
 import { canTake, rolesOf } from '../../src/engine/roles';
 import { deserialize, serialize } from '../../src/engine/save';
 import { isWard } from '../../src/engine/schooling';
@@ -28,11 +30,11 @@ import { appointCeo } from '../../src/engine/team';
 import { advanceDay, advanceDays } from '../../src/engine/tick';
 import { giftsOf } from '../../src/engine/abilities';
 import { traitsOf } from '../../src/engine/traits';
-import { ABILITIES, WORLD } from '../../src/engine/types';
+import { ABILITIES, ESTATE_NEWS, WORLD } from '../../src/engine/types';
 import type { Id, NewsKind, World } from '../../src/engine/types';
 import { headerView } from '../../src/engine/views';
 import { createSimHandler } from '../../src/worker/handler';
-import { addCharacter, addFounded, addLegacy, addLife, addWork, mkCompany, mkPerson, smallWorld, withPlayer } from './helpers';
+import { addCharacter, addFounded, addLegacy, addLife, addWork, mkBoard, mkCompany, mkPerson, smallWorld, withPlayer } from './helpers';
 
 vi.mock('../../src/engine/estate', { spy: true });
 beforeEach(() => void vi.resetAllMocks());
@@ -354,6 +356,40 @@ describe('what waits for an answer', () => {
     for (const kind of ['jobOfferClosed', 'lifeClosed', 'courseEnded', 'courtshipEnded', 'relativeDied'] as const) expect(said(w, kind), kind).toEqual([]);
   });
 
+  it('is told in the order in which one asks: first who is gone, then what is closed and what is theirs; and of a seat only that it is theirs now', () => {
+    for (const retires of [false, true]) {
+      const { w, me, son } = scene(846);
+      aged(w, me, 64);
+      setExtra(w.persons[son]!, 'upbringing', undefined);
+      aged(w, son, 34);
+      const c = mkCompany(w, { ceoId: me });
+      issueShares(w, c.id, me, 900);
+      issueShares(w, c.id, mkPerson(w).id, 100);
+      mkBoard(w, c, [mkPerson(w).id, mkPerson(w).id]);
+      syncBoard(w, c);
+      const seats = seatsOf(c, me);
+      expect(seats).toBeGreaterThan(0);
+      w.day += 1;
+      w.wills[me] = { day: w.day, heirId: son, shares: {}, cash: [], rest: [[son, 1000]] };
+      const from = w.news.length;
+      if (retires) expect(applyCommand(w, { c: 'retire', heirId: son, tax: retirementTerms(w)!.tax })).toEqual({ ok: true });
+      else {
+        die(w);
+        expect(w.news.slice(from).some(({ kind }) => kind === 'seatChanged')).toBe(false);
+        goOnAs(w, son);
+      }
+      const kinds = w.news.slice(from).map(({ kind }) => kind).filter((kind) => ESTATE_NEWS.includes(kind as never) || kind === 'seatChanged');
+      expect(kinds[0]).toBe(retires ? 'headRetired' : 'headDied');
+      expect(kinds.filter((kind) => kind === kinds[0])).toHaveLength(1);
+      expect(kinds).toContain('leaderless');
+      expect(kinds).toContain('seatsPassed');
+      expect(kinds).not.toContain('seatChanged');
+      expect(w.playerNewsCount).toBe(w.news.filter(({ concernsPlayer }) => concernsPlayer).length);
+      expect(seatsOf(c, son)).toBeGreaterThan(0);
+      whole(w);
+    }
+  }, 60_000);
+
   it('is asked while time stands still; without an answer it is the first; and the same after a reload', () => {
     const { w, son, daughter, spouse } = busy(825);
     w.wills[w.playerId!]!.heirId = null;
@@ -553,6 +589,13 @@ describe('retiring', () => {
     const poor = structuredClone(w);
     transfer(poor, me, WORLD, balance(poor, me) + 1, 'living');
     expect([retirementBlock(poor), retirementTerms(poor)]).toEqual(['insufficientCash', null]);
+    // Nor with a tax still due that is more than all they have; and they keep nothing of what it takes.
+    const owing = structuredClone(w);
+    owing.taxDue.push({ personId: me, fromId: 1, left: 10_000_000_000_00, parts: 5, nextDay: w.day + 100 });
+    expect([retirementBlock(owing), retirementTerms(owing)]).toEqual(['insufficientCash', null]);
+    const all = balance(owing, me) + (owing.holdings[me] ?? []).reduce((sum, id) => sum + worthForTax(owing, id, owing.companies[id]!.shares[me]!), 0);
+    owing.taxDue.at(-1)!.left = all - 1_000_00 - duesOf({ ...owing, taxDue: owing.taxDue.slice(0, -1) }, me);
+    expect(retirementTerms(owing)!.keeps).toBeLessThanOrEqual(1_000_00 + playerEscrow(owing));
     w.persons[me]!.birthDay = (JSON.parse(before) as World).persons[me]!.birthDay;
     expect(JSON.stringify(w)).toBe(before);
   });
@@ -579,6 +622,20 @@ describe('retiring', () => {
     advanceDays(w, 400);
     whole(w);
     expect(w.persons[me]).toBeDefined();
+  }, 60_000);
+
+  it('is once for each: who has been played is not played again, whoever dies or retires', () => {
+    const { w, me, son, spouse } = ready();
+    expect(applyCommand(w, { c: 'retire', heirId: son, tax: retirementTerms(w)!.tax })).toEqual({ ok: true });
+    aged(w, son, 61);
+    aged(w, me, 91);
+    transfer(w, WORLD, son, 5_000_000_00, 'seed');
+    w.wills[son] = { day: w.day, heirId: me, shares: {}, cash: [], rest: [[me, 1000]] };
+    const { heirs, parts } = retirementTerms(w)!;
+    expect(parts.map(({ personId }) => personId)).toEqual([me]);
+    expect(heirs).not.toContain(me);
+    expect(heirs).toContain(spouse);
+    expect(applyCommand(w, { c: 'retire', heirId: me, tax: retirementTerms(w)!.tax })).toEqual({ ok: false, error: 'notAnHeir' });
   }, 60_000);
 
   it('gives back what came with a post too little ago, as resigning does; who dies has chosen nothing', () => {

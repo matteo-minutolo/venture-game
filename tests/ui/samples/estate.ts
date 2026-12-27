@@ -90,6 +90,7 @@ export const ESTATE_TOLD = [
   line(-10, 'seatsPassed', ANNA, { n: 1 }, ALFA), line(-11, 'leaderless', ANNA, {}, ALFA), line(-12, 'affairsClosed', ANNA, { sum: 60_000_00 }), line(-13, 'promiseCut', RITA, {}, ALFA), line(-14, 'contactsPassed', ANNA, { n: 4 }),
   line(-15, 'estateTax', null, { tax: 450_000_00, n: 5, part: 90_000_00 }), line(-16, 'taxPart', null, { part: 90_000_00, left: 360_000_00 }), line(-17, 'taxOver', null), line(-18, 'taxSale', null, { sum: 90_000_00 }, ALFA),
   line(-19, 'pactMade', RITA, {}, ALFA), line(-20, 'pactRenewed', null, { n: 5 }, ALFA), line(-21, 'pactLeft', RITA, { why: 'esteem' }, ALFA), line(-22, 'pactLed', RITA, {}, ALFA), line(-23, 'pactOver', null, {}, ALFA),
+  line(-27, 'taxWaits', null, { left: 270_000_00 }), line(-28, 'estateSold', NINA, { companies: 2 }),
   line(-24, 'yearsAhead', null, { date: '2065-06-01' }), line(-25, 'descendantsCame', null, { n: 2, names: 'Ada ed Elio' }), line(-26, 'dynastyEnded', LEO),
 ];
 

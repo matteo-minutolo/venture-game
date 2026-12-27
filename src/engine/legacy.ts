@@ -57,10 +57,11 @@ export interface EstateTold {
   willMended: Record<string, never>;
   giftMade: { cash?: number; companies?: number; tax?: number };
   giftAnswers: { cash?: number; companies?: number };
-  headDied: { age: number };
+  /** `last`: with nobody to go on as. */
+  headDied: { age: number; last?: 1 };
   headRetired: { age: number };
-  /** Nothing of the two: they owed more than they had. */
-  inherited: { cash?: number; companies?: number };
+  /** Nothing of the first two: they owed more than they had. `debt`: what is owed with it. */
+  inherited: { cash?: number; companies?: number; debt?: number };
   slighted: Record<string, never>;
   reconciled: Record<string, never>;
   /** With one, `companyId` says where. */
@@ -73,7 +74,11 @@ export interface EstateTold {
   estateTax: { tax: number; n?: number; part?: number };
   taxPart: { part: number; left: number };
   taxOver: Record<string, never>;
+  /** Who is played is under age and has nothing more: it is owed, and not asked for until later. */
+  taxWaits: { left: number };
   taxSale: { sum: number };
+  /** Somebody has left shares and nobody to have them: they are sold to others. */
+  estateSold: { companies: number };
   pactMade: Record<string, never>;
   pactRenewed: { n: number };
   pactLeft: { why: PactLeft };

@@ -6,15 +6,15 @@ import { addNews } from './news';
 import { playerOf } from './playerBooks';
 import { withdraw, withdrawAll } from './rounds';
 import { ESCROW } from './types';
-import type { Bid, BuyOffer, Id, Listing, World } from './types';
+import type { Bid, BuyOffer, Cents, Id, Listing, World } from './types';
 
 /**
  * Why something pending ended: the company is gone or no longer private, or may
  * soon be; the seller said no; the player ran out of money; and, for a bid they
  * received, its days are over, or the buyer no longer has the money or the player the shares;
- * or the player has separated, and part of that money goes to the other.
+ * or the player has separated, and part of that money goes to the other, or has a tax to pay on what they inherited.
  */
-export type CancelReason = 'company' | 'refused' | 'outOfCash' | 'expired' | 'withdrawn' | 'separation';
+export type CancelReason = 'company' | 'refused' | 'outOfCash' | 'expired' | 'withdrawn' | 'separation' | 'tax';
 
 /** The company may already be gone: the entry concerns the player anyway. */
 function report(w: World, companyId: Id, data: Record<string, number | string>): void {
@@ -60,6 +60,30 @@ export function cancelSubscription(w: World, roundId: Id, reason: CancelReason, 
   if (round.status !== 'open' || amount === undefined) return;
   withdraw(w, roundId, holderId);
   report(w, round.companyId, { what: 'subscription', reason, amount });
+}
+
+/** The money of somebody that waits elsewhere and can be taken back today, one thing at a time: what who is played offers for shares, then what is promised to rounds. What a holding of theirs has offered is its own. */
+function promised(w: World, id: Id, reason: CancelReason): { amount: Cents; takeBack: () => void }[] {
+  const isPlayer = id === w.playerId;
+  const offers = !isPlayer ? [] : Object.values(w.player!.offers).filter(({ via }) => via === undefined)
+    .map((offer) => ({ amount: offer.shares * offer.pricePerShare, takeBack: () => cancelOffer(w, offer, reason) }));
+  const rounds = w.roundIds.flatMap((roundId) => {
+    const { status, commitments } = w.rounds[roundId]!;
+    const amount = commitments[id];
+    return status !== 'open' || amount === undefined ? [] : [{ amount, takeBack: () => (isPlayer ? cancelSubscription(w, roundId, reason) : withdraw(w, roundId, id)) }];
+  });
+  return [...offers, ...rounds];
+}
+/** How much all of it is. */
+export const promisedBy = (w: World, id: Id): Cents => promised(w, id, 'tax').reduce((sum, { amount }) => sum + amount, 0);
+/** As many of them as it takes to make up `missing`, or all. */
+export function toTakeBack(w: World, id: Id, missing: Cents, reason: CancelReason): ReturnType<typeof promised> {
+  let left = missing;
+  return left <= 0 ? [] : promised(w, id, reason).filter(({ amount }) => {
+    if (left <= 0) return false;
+    left -= amount;
+    return true;
+  });
 }
 
 /** Closes all that a holding which is about to end has open with others: offers with its cash, its shares for sale, bids for them, money in rounds, and a price named in another holding (R204). */

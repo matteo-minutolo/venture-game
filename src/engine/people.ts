@@ -8,11 +8,13 @@ import { estateRules, passDues } from './estateTax';
 import { initialFame } from './fame';
 import { basisOf } from './basis';
 import { takeWithCost } from './gifts';
+import { sellEstate } from './holdingMoney';
 import { freeFirstName } from './identities';
 import { balance, newId, transfer } from './ledger';
 import { ownsDeath } from './health';
 import { isMinor, isTold, relationOf, relativesOf, sharesFamily, spendsAsPlayer } from './kin';
 import { isKinId, newKinId } from './kinIds';
+import { tellEstate } from './legacy';
 import { payLoansOf } from './lifeEvents';
 import { ramp } from './longRun';
 import { chance, hash01, pick, randInt, randNormal } from './rng';
@@ -210,15 +212,22 @@ function heirByKin(w: World, dead: Person): Person | undefined {
     .sort((a, b) => a.rank - b.rank || a.young - b.young || a.p.birthDay - b.p.birthDay || a.p.id - b.p.id)[0]?.p;
 }
 
-/** Shares must be somebody's: for who has come into the world for the family of the player and leaves nobody, a relative of theirs whom the world had not heard of, without a draw or an id of it. */
-function unknownRelative(w: World, dead: Person): Person {
+/** Somebody of an age to have what others leave, whom the world had not heard of, of that family or of one of their own; without a draw of the world, or an id of it. */
+function unheardOf(w: World, dead: Person, familyId: Id | null, lastName: string): Person {
   const u = (which: number) => hash01(w.seed, dead.id, KIN_DRAW, HEIR, which);
   const sex = u(0) < 0.5 ? 'm' : 'f';
   const names = sex === 'm' ? w.pack.names.male : w.pack.names.female;
   const [youngest, oldest] = NEW_HEIR_AGE;
-  return bringKin(w, {
-    familyId: dead.familyId, lastName: dead.lastName, sex, firstName: names[Math.floor(u(1) * names.length)]!, birthDay: w.day - Math.ceil((youngest + (oldest - youngest) * u(2)) * DAYS_PER_YEAR),
-  });
+  return bringKin(w, { familyId, lastName, sex, firstName: names[Math.floor(u(1) * names.length)]!, birthDay: w.day - Math.ceil((youngest + (oldest - youngest) * u(2)) * DAYS_PER_YEAR) });
+}
+
+/** Shares must be somebody's: where estates are not divided, for who has come into the world for the family of the player and leaves nobody, a relative of theirs. */
+const unknownRelative = (w: World, dead: Person): Person => unheardOf(w, dead, dead.familyId, dead.lastName);
+
+/** Whoever buys what nobody else has the cash for: of no family of anybody's. */
+function newcomer(w: World, dead: Person): Person {
+  const { last } = w.pack.names, at = Math.floor(hash01(w.seed, dead.id, KIN_DRAW, HEIR, 3) * last.length);
+  return unheardOf(w, dead, null, last[at] === dead.lastName ? last[(at + 1) % last.length]! : last[at]!);
 }
 
 /**
@@ -304,12 +313,13 @@ function passShares(w: World, deadId: Id, heirId: Id): void {
   }
 }
 
-/** Nobody is there to have it, or they owed more than they had: the money, and what they owed, are the world's; the shares, which must be somebody's, go to a relative nobody had heard of. */
+/** Nobody is there to have it: the shares are sold (R231), and the money, and what they owed, are the world's. */
 function leaveToNobody(w: World, dead: Person): EstatePart[] {
   passInvestorProfile(w, dead, undefined);
   passDues(w, dead.id, []);
+  const companies = sellEstate(w, dead.id, () => newcomer(w, dead).id);
+  if (companies > 0 && isTold(w, dead.id)) tellEstate(w, 'estateSold', { personId: dead.id }, { companies });
   payOff(w, dead.id);
-  if (w.holdings[dead.id] !== undefined) passShares(w, dead.id, unknownRelative(w, dead).id);
   return [];
 }
 

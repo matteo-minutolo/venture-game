@@ -935,11 +935,11 @@ export const HOLDING_NEWS: readonly HoldingNews[] = ['holdingFounded', 'holdingE
  */
 export type EstateNews =
   | 'willWritten' | 'willMended' | 'giftMade' | 'giftAnswers' | 'headDied' | 'headRetired' | 'inherited' | 'slighted' | 'reconciled'
-  | 'seatsPassed' | 'leaderless' | 'affairsClosed' | 'promiseCut' | 'contactsPassed' | 'estateTax' | 'taxPart' | 'taxOver' | 'taxSale'
+  | 'seatsPassed' | 'leaderless' | 'affairsClosed' | 'promiseCut' | 'contactsPassed' | 'estateTax' | 'taxPart' | 'taxOver' | 'taxWaits' | 'taxSale' | 'estateSold'
   | 'pactMade' | 'pactRenewed' | 'pactLeft' | 'pactLed' | 'pactOver' | 'yearsAhead' | 'descendantsCame' | 'dynastyEnded';
 export const ESTATE_NEWS: readonly EstateNews[] = [
   'willWritten', 'willMended', 'giftMade', 'giftAnswers', 'headDied', 'headRetired', 'inherited', 'slighted', 'reconciled',
-  'seatsPassed', 'leaderless', 'affairsClosed', 'promiseCut', 'contactsPassed', 'estateTax', 'taxPart', 'taxOver', 'taxSale',
+  'seatsPassed', 'leaderless', 'affairsClosed', 'promiseCut', 'contactsPassed', 'estateTax', 'taxPart', 'taxOver', 'taxWaits', 'taxSale', 'estateSold',
   'pactMade', 'pactRenewed', 'pactLeft', 'pactLed', 'pactOver', 'yearsAhead', 'descendantsCame', 'dynastyEnded',
 ];
 
@@ -1281,9 +1281,11 @@ export interface EstatePart {
   /** Before the tax. */
   cash: Cents;
   shares: [companyId: Id, shares: number][];
-  /** What all of it was worth for the tax, and the tax. */
+  /** What all of it was worth for the tax, less what the dead owed; and the tax. */
   value: Cents;
   tax: Cents;
+  /** What the dead owed that is now theirs to pay, their other taxes included: no more than what they have had is worth. Absent for nothing. */
+  debt?: Cents;
 }
 
 /** Who was played has died today, and what they had is divided: the player says as whom they go on. Gone when they have, or when the next day begins, as the first of `playable` (kept by succession.ts). */

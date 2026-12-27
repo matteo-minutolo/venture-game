@@ -5,7 +5,7 @@ import { BRUNO, LEO, NINA } from './family';
 
 export const ANNA: LifePerson = { id: 900, firstName: 'Anna', lastName: 'Bruni', sex: 'f' };
 const RITA: LifePerson = { id: 902, firstName: 'Rita', lastName: 'Bruni', sex: 'f' };
-export const ALFA = { id: 20, name: 'Alfa' }, GROUP = { id: 2_000_000_000, name: 'Bruni Partecipazioni' };
+export const ALFA = { id: 20, name: 'Alfa' }, GROUP = { id: 900_000_000, name: 'Bruni Partecipazioni' };
 const heir = (person: LifePerson, relation: HeirView['relation'], more: Partial<HeirView>): HeirView => ({
   person, relation, isMinor: false, part: 0.3333, value: 4_000_000_00, tax: 300_000_00, cash: 500_000_00,
   shares: [{ ...ALFA, shares: 400, part: 0.2 }, { ...GROUP, shares: 333_333, part: 0.3333 }], takes: 'well', ...more,

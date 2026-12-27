@@ -44,22 +44,17 @@ export function transfer(w: World, from: Id, to: Id, amount: Cents, _reason: Rea
 }
 
 function setBalance(w: World, id: Id, cash: Cents): void {
-  if (isHoldingId(id)) (w.holdingCash ??= {})[id] = cash;
+  if (isHoldingId(id)) w.holdingCash[id] = cash;
   else w.cash[id] = cash;
 }
 
 export function balance(w: World, id: Id): Cents {
-  return (isHoldingId(id) ? w.holdingCash?.[id] : w.cash[id]) ?? 0;
+  return (isHoldingId(id) ? w.holdingCash : w.cash)[id] ?? 0;
 }
 
 /** Of who is no more; they are to have nothing left. */
 export function closeAccount(w: World, id: Id): void {
-  if (!isHoldingId(id)) delete w.cash[id];
-  else if (w.holdingCash !== undefined) {
-    delete w.holdingCash[id];
-    // Not deleted: see `World.holdingCash`.
-    if (Object.keys(w.holdingCash).length === 0) w.holdingCash = undefined;
-  }
+  delete (isHoldingId(id) ? w.holdingCash : w.cash)[id];
 }
 
 /**
@@ -69,7 +64,7 @@ export function closeAccount(w: World, id: Id): void {
  */
 export function totalCash(w: World): Cents {
   let sum = 0;
-  for (const accounts of [w.cash, w.holdingCash ?? {}]) for (const id in accounts) sum = within(sum + within(accounts[id]!));
+  for (const accounts of [w.cash, w.holdingCash]) for (const id in accounts) sum = within(sum + within(accounts[id]!));
   return sum;
 }
 

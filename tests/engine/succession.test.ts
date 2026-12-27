@@ -42,7 +42,7 @@ beforeEach(() => void vi.resetAllMocks());
 const world = (seed = 820, scale = 0.02): World => {
   const w = smallWorld(seed, scale);
   // An id that is nobody else's, nor a day, nor a sum: where it stands it is them.
-  w.nextId = 1_987_654_321;
+  w.nextId = 798_765_432;
   return withPlayer('large', { world: w });
 };
 const scene = (seed?: number) => {

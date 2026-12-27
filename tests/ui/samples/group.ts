@@ -2,7 +2,7 @@
 import type { Estimate, Id } from '../../../src/engine/types';
 import type { CompanyView, GroupLink, GroupNode, GroupPreview, GroupView, HoldingTermsView, HoldingView, HolderRef, OwnerPath, ViaOption } from '../../../src/engine/viewTypes';
 
-const FIRST = 2_000_000_000;
+const FIRST = 900_000_000;
 const about = (value: number): Estimate => ({ low: Math.round(value * 0.8), high: Math.round(value * 1.25), exact: false });
 const ME: HolderRef = { id: 900, name: 'Anna Bruni', kind: 'person' };
 const FRIEND: HolderRef = { id: 901, name: 'Ugo Prati', kind: 'person' };

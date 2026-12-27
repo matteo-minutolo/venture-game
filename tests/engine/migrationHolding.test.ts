@@ -33,7 +33,7 @@ describe.each(names)('%s', (name) => {
   it('opens with no holding, plays on with some and is saved', () => {
     const w = deserialize(textOf(name));
     expect(w.version).toBe(SAVE_VERSION);
-    expect({ holdingIds: w.holdingIds, nextHoldingId: w.nextHoldingId }).toEqual(NO_HOLDINGS);
+    expect({ holdingIds: w.holdingIds, nextHoldingId: w.nextHoldingId, holdingCash: w.holdingCash }).toEqual(NO_HOLDINGS);
     // Nobody but the player founds any there.
     expect(w.pack.params.holding.reach).toBe('player');
     const [mine] = w.companyIds.filter((id) => w.companies[id]!.sharesOutstanding > 0);
@@ -55,7 +55,7 @@ describe(V13, () => {
     const w = deserialize(textOf(V13));
     const { pack: { params, ...pack }, version, ...others } = before;
     expect(version).toBe(13);
-    expect(Object.keys(w)).toEqual([...Object.keys(before), 'holdingIds', 'nextHoldingId', ...Object.keys(NO_LEGACY)]);
+    expect(Object.keys(w)).toEqual([...Object.keys(before), 'holdingIds', 'nextHoldingId', ...Object.keys(NO_LEGACY), 'holdingCash']);
     expect({ ...w, pack: null, version: null }).toEqual({ ...others, pack: null, version: null, ...NO_HOLDINGS, ...NO_LEGACY });
     expect(w.pack).toEqual({ ...pack, params: withHoldings(params), lifeEvents: [...pack.lifeEvents, ...HOLDING_CARDS_FOR_OLD_GAMES, ...ESTATE_CARDS_FOR_OLD_GAMES] });
   });

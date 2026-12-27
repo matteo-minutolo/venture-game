@@ -98,6 +98,7 @@ function emptyWorld(pack: DataPack, seed: number, scale: number, day: Day, start
     taxDue: [],
     pacts: {},
     passing: null,
+    holdingCash: {},
   };
 }
 

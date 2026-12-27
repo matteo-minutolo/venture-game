@@ -96,6 +96,7 @@ export function mkWorld(seed: number): World {
     taxDue: [],
     pacts: {},
     passing: null,
+    holdingCash: {},
   };
 }
 
@@ -163,7 +164,7 @@ export function asUnknown(w: World): World {
 }
 
 /** What a world has of holdings that has never had any. */
-export const NO_HOLDINGS = { holdingIds: [], nextHoldingId: HOLDING_FROM };
+export const NO_HOLDINGS = { holdingIds: [], nextHoldingId: HOLDING_FROM, holdingCash: {} };
 /** Of what people leave, what a world has where nobody has thought of it. */
 export const NO_LEGACY = { wills: {}, gifts: [], taxDue: [], pacts: {}, passing: null };
 

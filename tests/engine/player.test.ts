@@ -132,9 +132,10 @@ describe('a world without a player', () => {
     expect(w.dynasty).toBeNull();
     delete (w as Partial<World>).dynasty;
     // Nor anything owned through others.
-    expect([w.holdingIds, w.nextHoldingId]).toEqual([[], HOLDING_FROM]);
+    expect([w.holdingIds, w.nextHoldingId, w.holdingCash]).toEqual([[], HOLDING_FROM, {}]);
     delete (w as Partial<World>).holdingIds;
     delete (w as Partial<World>).nextHoldingId;
+    delete (w as Partial<World>).holdingCash;
     // Nor does anybody leave anything by rules of its own.
     for (const part of ['wills', 'gifts', 'taxDue', 'pacts', 'passing'] as const) {
       expect(w[part] === null || Object.keys(w[part]).length === 0).toBe(true);

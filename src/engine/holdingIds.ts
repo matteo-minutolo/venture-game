@@ -2,10 +2,10 @@
 import type { Id, World } from './types';
 
 /**
- * Above any id of the world, which so goes on as it would have whoever founds one, and below 2^31, for the ids of some news are made of a day and of that of a company
- * (`YEAR_SPAN` in news.ts).
+ * Above any id of the world, which so goes on as it would have whoever founds one, and below 2^30, as those of the family of the player and for the same reason (kinIds.ts): the
+ * ids of some news, too, are made of a day and of that of a company, which is to be below 2^31 (`YEAR_SPAN` in news.ts).
  */
-export const HOLDING_FROM = 2_000_000_000, HOLDING_TO = 2_100_000_000;
+export const HOLDING_FROM = 900_000_000, HOLDING_TO = 950_000_000;
 
 export const isHoldingId = (id: Id): boolean => id >= HOLDING_FROM && id < HOLDING_TO;
 

@@ -95,7 +95,7 @@ test('the page of a holding says what it has, and buys with its own money', asyn
   await expect(page.getByTestId('whose')).toContainText('Bruni Holding');
   const panel = page.getByTestId('action-panel');
   // The player has shares of it only through the holding: it begins from there.
-  await expect(panel.getByLabel('Con quali soldi')).toHaveValue(/^2/);
+  await expect(panel.getByLabel('Con quali soldi')).toHaveValue(/^9\d{8}$/);
   await expect(panel).toContainText('Bruni Holding ha');
   expect(errors).toEqual([]);
 });

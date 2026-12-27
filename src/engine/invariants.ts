@@ -88,7 +88,7 @@ function checkCash(w: World, report: Report): void {
   const total = totalCash(w);
   if (total !== 0) report(`total cash is ${total}`);
   checkIntegers(report, 'cash', w.cash);
-  if (w.holdingCash !== undefined) checkIntegers(report, 'cash of a holding', w.holdingCash);
+  checkIntegers(report, 'cash of a holding', w.holdingCash);
   for (const id in w.cash) if (isHoldingId(Number(id))) report(`the cash of holding ${id} is among that of the others`);
   for (const [name, holders] of [['person', w.persons], ['fund', w.funds]] as const) {
     for (const id in holders) {

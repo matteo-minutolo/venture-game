@@ -96,7 +96,7 @@ describe(V9, () => {
     const w = deserialize(textOf(V9));
     const { pack: { params, ...pack }, version, player, ...others } = before;
     expect(version).toBe(9);
-    expect(Object.keys(w)).toEqual([...Object.keys(before), 'bonds', 'dynasty', 'holdingIds', 'nextHoldingId', ...Object.keys(NO_LEGACY)]);
+    expect(Object.keys(w)).toEqual([...Object.keys(before), 'bonds', 'dynasty', 'holdingIds', 'nextHoldingId', ...Object.keys(NO_LEGACY), 'holdingCash']);
     expect(JSON.parse(JSON.stringify({ ...w, pack: null, version: null, player: null }, withoutLives))).toEqual({ ...others, pack: null, version: null, player: null, bonds: {}, dynasty: w.dynasty, ...NO_HOLDINGS, ...NO_LEGACY });
     expect(w.player).toEqual({ ...player, knownTraits: {}, ...NO_LIFE });
     const { catalogue: traits, ...character } = CHARACTER_FOR_OLD_GAMES;

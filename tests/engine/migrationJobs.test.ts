@@ -81,7 +81,7 @@ it.each([V8, V8_CHAIR])('%s: everything there was is still there', (name) => {
   expect(w).toMatchObject(others);
   expect(w.player).toMatchObject(player);
   expect(w.pack).toMatchObject(pack);
-  expect(Object.keys(w)).toEqual([...Object.keys(before), 'nextWorkId', 'setbacks', 'bonds', 'dynasty', 'holdingIds', 'nextHoldingId', ...Object.keys(NO_LEGACY)]);
+  expect(Object.keys(w)).toEqual([...Object.keys(before), 'nextWorkId', 'setbacks', 'bonds', 'dynasty', 'holdingIds', 'nextHoldingId', ...Object.keys(NO_LEGACY), 'holdingCash']);
 });
 
 it('keeps the player in the chair they had, unable to trade until its board has decided', () => {

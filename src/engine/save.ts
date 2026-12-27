@@ -16,6 +16,7 @@ import { checkInvariants } from './invariants';
 import { holdingsById } from './holdings';
 import { isLogoShape } from './logoShape';
 import { isLook } from './looks';
+import { loosen } from './loosen';
 import { toFiveAbilities } from './migrations/abilities';
 import { toCharacters } from './migrations/character';
 import { toFamilies } from './migrations/family';
@@ -326,8 +327,6 @@ export function serializeDamaged(w: World, report: DamageReport): Blob {
 
   write(`${DAMAGED_MARK}${json(report)}`);
   for (const [field, value] of Object.entries({ ...w, version: SAVE_VERSION })) {
-    // Of a world that has no holdings any more.
-    if (field === 'holdingCash' && value === undefined) continue;
     write(`,${JSON.stringify(field)}:`);
     if (Array.isArray(value)) {
       write('[');
@@ -494,10 +493,13 @@ export function deserialize(json: string): World {
   } catch (error) {
     throw invalid([String(error)]);
   }
-  const raw = migrate(save, fromVersion);
+  // Those that there are have been taken out of the rest already (columns.ts): last of all, as in a new world, whatever the migrations have put after them.
+  const { holdingCash, ...rest } = migrate(save, fromVersion);
+  const raw: Record<string, unknown> = { ...rest, holdingCash: isRecord(holdingCash) ? holdingCash : {} };
   const problems = problemsOf(raw, fromVersion);
   if (problems.length > 0) throw invalid(problems);
   const w = raw as unknown as World;
+  for (const id in w.companies) loosen(w.companies[id]!);
   dropBrokenLogos(w);
   dropBrokenLooks(w);
   return w;

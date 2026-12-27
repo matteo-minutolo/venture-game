@@ -8,6 +8,7 @@ import { isClosing, isDecidingExit, openMotion } from './governance';
 import { holdingCostsM, holdingsById, isHolding, levelsUnder, moneyPart, topHoldings } from './holdings';
 import { isByIdea } from './ideaWorth';
 import { isHoldingId } from './holdingIds';
+import { isReal } from './identities';
 import { addNews } from './news';
 import { leaveTalent } from './team';
 import { yearsBetween, ymd } from './calendar';
@@ -95,14 +96,10 @@ export function layGroup(w: World, ownerId: Id, levels: readonly (readonly Id[])
 
 const isGrown = ({ stage }: Company): boolean => stage === 'growth' || stage === 'mature' || stage === 'decline';
 
-/** Whether the name of somebody, or of their family, is that of a real person: no holding is made up for them (R203). */
-const isRealOwner = ({ identities, persons }: World, personId: Id): boolean =>
-  identities !== undefined && (identities.personIds.includes(personId) || identities.familyIds.includes(persons[personId]!.familyId));
-
-/** Whether somebody may have a holding made for them by the world: a grown person whom the game runs, of no family of the player's, and with no real name. */
+/** Whether somebody may have a holding made for them by the world: a grown person whom the game runs, of no family of the player's, and neither with a real name nor of the family of who has one (R203). */
 function mayHaveOne(w: World, personId: Id): boolean {
   const person = w.persons[personId];
-  return person !== undefined && person.deathDay === null && personId !== w.playerId && !isMinor(w, personId) && !(w.playerId !== null && isInHand(w, personId)) && !isRealOwner(w, personId);
+  return person !== undefined && person.deathDay === null && personId !== w.playerId && !isMinor(w, personId) && !(w.playerId !== null && isInHand(w, personId)) && !isReal(w, personId);
 }
 
 /** Who has a large part of the economy in their own hands: more than half of a listed company, or of two that have grown; each with those they have so. None is of who has a real name, nor is one. Ascending. */

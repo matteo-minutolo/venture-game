@@ -325,6 +325,7 @@ const LOOPS: Record<string, [times: number, what: string]> = {
   'pending.ts': [2, 'every holding: a price named to one that ends, and what those of the player have put in a round'],
   'save.ts': [1, 'every holding, for its logo'],
   'saveDamage.ts': [4, 'every'],
+  'succession.ts': [1, 'every: whom the one played before had chosen for a post, and what they had with one'],
 };
 
 it('every loop over companies has said what it does with holdings', () => {

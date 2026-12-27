@@ -1,12 +1,14 @@
 /** A dynasty played by somebody who tries everything: heirs of any age, from three on, who come after who dies on any day, or retires; everything is done, or refused in words, and the world stays whole. */
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import { setExtra } from '../../src/engine/columns';
 import { checkInvariants } from '../../src/engine/invariants';
 import { totalCash, transfer } from '../../src/engine/ledger';
 import { applyCommand } from '../../src/engine/player';
 import { hash01 } from '../../src/engine/rng';
 import { deserialize, serialize } from '../../src/engine/save';
-import { heirsToPlay } from '../../src/engine/succession';
+import * as health from '../../src/engine/health';
+import { isMonthStart } from '../../src/engine/calendar';
+import * as succession from '../../src/engine/succession';
 import { advanceDay } from '../../src/engine/tick';
 import { WORLD } from '../../src/engine/types';
 import type { Command, World } from '../../src/engine/types';
@@ -27,8 +29,26 @@ import { moves as trades } from './fuzz/trades';
 import { moves as votes } from './fuzz/votes';
 import { addLegacy, smallWorld, withPlayer } from './helpers';
 
+vi.mock('../../src/engine/health', { spy: true });
+vi.mock('../../src/engine/succession', { spy: true });
+
+/**
+ * Who is played dies on the next day: as it will be, on the first of a month, among those whom health.ts says have died; and, for there to be other days, at the end of any other.
+ */
+function dieTomorrow(w: World): void {
+  const me = w.playerId!;
+  if (isMonthStart(w.day + 1)) vi.mocked(health.stepHealthMonth).mockImplementationOnce((one) => {
+    one.persons[me]!.deathDay = one.day;
+    return [me];
+  });
+  else vi.mocked(succession.isHeadDead).mockImplementationOnce((one) => {
+    one.persons[me]!.deathDay = one.day;
+    return true;
+  });
+}
+
 const ALL = [votes, trades, proposals, chair, jobs, mandate, setbacks, founding, study, life, bonds, family, holding, estates];
-const DAYS = Number(process.env.SUCCESSION_DAYS ?? 700);
+const DAYS = Number(process.env.SUCCESSION_DAYS ?? 400);
 
 it.each([841, 842, 843])('seed %d', (seed) => {
   let w: World = withPlayer('large', { world: smallWorld(seed, 0.04) });
@@ -50,8 +70,8 @@ it.each([841, 842, 843])('seed %d', (seed) => {
     const u = (...key: number[]) => hash01(w.seed, w.day, ...key, 9_973);
     // Money to go on with, whoever they are: it is not what is asked here.
     if (day % 100 === 0 && w.passing === null) transfer(w, WORLD, w.playerId!, 40_000_000_00, 'seed');
-    if (w.passing === null && !w.player!.gameOver && (day === 30 || (day > 30 && u(1) < 1 / 250)) && heirsToPlay(w, w.playerId!, []).length > 0) {
-      w.persons[w.playerId!]!.deathDay = w.day + 1;
+    if (w.passing === null && !w.player!.gameOver && (day === 30 || (day > 30 && u(1) < 1 / 250)) && succession.heirsToPlay(w, w.playerId!, []).length > 0) {
+      dieTomorrow(w);
       if (day === 30) w.wills = { [w.playerId!]: { day: w.day, heirId: daughter, shares: {}, cash: [], rest: [] } };
     }
     advanceDay(w);

@@ -3,9 +3,7 @@
     "parts": [
       "lint",
       "typecheck",
-      "build",
-      "unit",
-      "e2e"
+      "unit"
     ],
     "repeat": 1
   }

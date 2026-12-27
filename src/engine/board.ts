@@ -166,6 +166,15 @@ export function seatsOf(c: Company, holderId: Id): number {
   return (c.board?.seats ?? []).filter((seat) => isSeatOf(seat, holderId)).length;
 }
 
+/** Takes back what was told today of the seats of the player in those companies. */
+export function forgetSeatNews(w: World, companyIds: ReadonlySet<Id>): void {
+  for (let i = w.news.length - 1; i >= 0 && w.news[i]!.day === w.day; i--) {
+    if (w.news[i]!.kind !== 'seatChanged' || !companyIds.has(w.news[i]!.companyId!)) continue;
+    w.news.splice(i, 1);
+    w.playerNewsCount -= 1;
+  }
+}
+
 /**
  * Tells the player that they have one seat more, or fewer, on the board of the
  * company. One entry a day for each company says where the day has brought them:
@@ -173,6 +182,8 @@ export function seatsOf(c: Company, holderId: Id): number {
  * as many again. Crossing a fifth ten times in a day is not ten pieces of news.
  */
 function tellSeat(w: World, c: Company, player: Id, delta: 1 | -1): void {
+  // Of who has died it is told whose their seats are now (`seatsPassed`, succession.ts).
+  if (w.persons[player]?.deathDay !== null) return;
   const seats = seatsOf(c, player);
   let at = -1;
   for (let i = w.news.length - 1; i >= 0 && w.news[i]!.day === w.day; i--) {

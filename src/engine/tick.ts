@@ -48,7 +48,7 @@ import { closeStudyOf, stepStudyDay } from './study';
 import { passSeats, sayAgain, saidByDead } from './heirVotes';
 import { closeLegacyOf, stepLegacyMonth } from './legacy';
 import { closeLifeOf, stepLifeDay } from './lifeEvents';
-import { closeAffairs, goOnAsFirst, hasBeenPlayed, isHeadDead, openPassing } from './succession';
+import { closeAffairs, goOnAsFirst, hasBeenPlayed, isHeadDead, openPassing, tellGone } from './succession';
 import { closeSetbacksOf, stepSetbacksDay, stepSetbacksMonth } from './setbacks';
 import { stepRedDay } from './red';
 import { hasOpenRound, isRoundOpen, maybeProposeRound, openDecidedRound, stepRoundsDay } from './rounds';
@@ -401,6 +401,7 @@ export function buryDead(w: World, personId: Id): EstatePart[] {
 function passHead(w: World): void {
   const deadId = w.playerId!;
   rememberThoseWhoDied(w, [deadId]);
+  tellGone(w, deadId, 'headDied');
   closeAffairs(w, deadId);
   closeMotionsOf(w, deadId);
   openPassing(w, deadId, buryDead(w, deadId));

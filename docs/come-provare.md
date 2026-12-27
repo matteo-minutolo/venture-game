@@ -18,7 +18,7 @@ I numeri con l'asterisco (*) possono cambiare con la taratura.
 
 1. Apri *Gruppo*. Leggi **Perché averne una** e **Quando non conviene**.
 2. **Il motivo più forte sono le tasse quando vendi.** Una holding paga l'1,2%* sul guadagno, tu il 26%*. Ma solo se ha almeno il 10%* di quell'azienda, e da almeno un anno*.
-3. **Con una o due aziende piccole aspetta.** Crearla costa € 5.000*, poi € 20.000 l'anno* più € 8.000* per ogni azienda, anche quando non guadagni niente.
+3. **Finché le tue aziende sono piccole e non pagano dividendi, aspetta**, anche se ne hai tre. Crearla costa € 5.000*, poi € 20.000 l'anno* più € 8.000* per ogni azienda, anche quando non guadagni niente.
 
 Ti serve un'azienda arrivata alla fase **Prima crescita**. Una che hai fondato tu e che è ancora in **Idea** o in **Avvio** non può entrarci: ci vogliono di solito alcuni anni. Accanto leggi «non ancora».
 

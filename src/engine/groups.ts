@@ -6,7 +6,7 @@ import { companiesOf, holdersOf, issueShares, transferShares } from './captable'
 import { nameProblem } from './founding';
 import { canGive, giveOn } from './gifts';
 import { isClosing, isDecidingExit, openMotion } from './governance';
-import { holdingCostsM, holdingsById, isHolding, levelsUnder, topHoldings } from './holdings';
+import { holdingCostsM, holdingsById, isHolding, levelsUnder, moneyPart, topHoldings } from './holdings';
 import { isByIdea } from './ideaWorth';
 import { isHoldingId } from './holdingIds';
 import { isHouse } from './houses';
@@ -227,28 +227,42 @@ function makePacts(w: World, families: Set<Id>, isTurnOf: (id: Id) => boolean): 
     // What two put in is the same, and so what the one of them with less money can.
     const capital = Math.min(...(isOfTwo ? ids : [first.holderId]).map((id) => putIn(w, id, 1) ?? 0));
     if (capital === 0) continue;
-    if (!(isOfTwo ? goHalves(w, [first.holderId, second.holderId], c, second.shares, capital) : joinFirst(w, c, members, capital))) continue;
+    const holdingId = isOfTwo ? goHalves(w, [first.holderId, second.holderId], c, second.shares, capital) : joinFirst(w, c, members, capital);
+    if (holdingId === null) continue;
+    tellJoined(w, c, holdingId, ids);
     ids.forEach((id) => families.add(w.persons[id]!.familyId));
   }
 }
 
-/** The first founds a holding with what they have of the company, and the others bring in theirs; whether it was founded. */
-function joinFirst(w: World, c: Company, members: { holderId: Id; shares: number }[], capital: Cents): boolean {
+/** Whoever leads that company, or has a part of it, and is the player is told that others have joined, if together they have come to have more than they do: who, how much, and what can be done is in the words. */
+function tellJoined(w: World, c: Company, holdingId: Id, ids: readonly Id[]): void {
+  const { playerId } = w;
+  if (playerId === null) return;
+  const mine = decidedBy(w, c, playerId);
+  // What each has kept outside counts too: they decide together.
+  const theirs = Object.keys(c.shares).map(Number).filter((id) => id === holdingId || ids.includes(voiceOf(w, id) ?? 0)).reduce((sum, id) => sum + c.shares[id]!, 0);
+  if ((c.ceoId !== playerId && mine === 0 && moneyPart(w, playerId, c.id) === 0) || theirs <= mine) return;
+  const names = ids.map((id) => `${w.persons[id]!.firstName} ${w.persons[id]!.lastName}`).join(', '), part = (shares: number) => Math.round((1000 * shares) / c.sharesOutstanding);
+  addNews(w, { kind: 'othersJoined', companyId: c.id, personId: null, data: { names, holdingId, name: companyOf(w, holdingId).name, theirs: part(theirs), mine: part(mine), ...(c.ceoId === playerId && { leads: 1 }) } }, true);
+}
+
+/** The first founds a holding with what they have of the company, and the others bring in theirs; which it is, or null if it was not founded. */
+function joinFirst(w: World, c: Company, members: { holderId: Id; shares: number }[], capital: Cents): Id | null {
   const firstId = members[0]!.holderId;
   const holdingId = foundOver(w, firstId, nameFor(w, firstId), capital, [c.id]);
-  if (holdingId === null) return false;
+  if (holdingId === null) return null;
   // All today, as they had agreed: with nobody else in it there is no vote to wait for.
   for (const { holderId, shares } of members.slice(1)) {
     const change = newContribution({ companyId: c.id, holdingId, shares, newShares: 0, fromId: holderId }), terms = termsToday(w, change);
     if (terms.ok) changeAtOnce(w, firstId, change, terms.newShares, 0);
   }
-  return true;
+  return holdingId;
 }
 
 /** Two found one together, with as many shares of the company and as much money each, and have half of it each: what the one had more of stays theirs. */
-function goHalves(w: World, both: [Id, Id], c: Company, shares: number, capital: Cents): boolean {
+function goHalves(w: World, both: [Id, Id], c: Company, shares: number, capital: Cents): Id | null {
   const [firstId] = both, { foundingCost } = w.pack.params.holding;
-  if (both.some((id) => balance(w, id) < capital + foundingCost)) return false;
+  if (both.some((id) => balance(w, id) < capital + foundingCost)) return null;
   leaveTalent(w, firstId);
   const h = bornHolding(w, { name: nameFor(w, firstId), ceoId: firstId });
   const worth = mulDiv(marketValue(w, c), shares, c.sharesOutstanding).quotient;
@@ -264,7 +278,7 @@ function goHalves(w: World, both: [Id, Id], c: Company, shares: number, capital:
   }
   syncBoard(w, h);
   addNews(w, { kind: 'holdingFounded', companyId: h.id, personId: null, data: { name: h.name } });
-  return true;
+  return h.id;
 }
 
 /** What there is directly under a holding that works. */

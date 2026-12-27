@@ -66,14 +66,16 @@ export class Autosave {
     this.request();
   }
 
-  tick({ day, dateIso, gameOver }: Header): void {
-    // The save from before the end is the one worth keeping.
-    if (gameOver) this.ended = true;
+  tick({ day, dateIso, gameOver, ended }: Header): void {
+    // The save from before the end is the one worth keeping, but for a story that has come to its own: that is kept, once.
+    const isStory = ended === true && !this.ended;
+    if (gameOver && !isStory) this.ended = true;
     if (day !== this.now.day) {
       this.now = { ...this.now, day };
       // The days that passed just before the pause are heard of after it.
       if (this.isPaused) this.requestAt(() => this.endedAt + PAUSE_GAP_MS);
     }
+    if (isStory) return this.request();
     const quarter = quarterOf(dateIso);
     if (quarter === this.quarter) return;
     this.quarter = quarter;
@@ -202,7 +204,7 @@ export class Autosave {
     try {
       const packed = await pack();
       if (packed.gameOver) this.ended = true;
-      if (packed.gameOver) return report({ phase: 'idle' });
+      if (packed.gameOver && packed.ended !== true) return report({ phase: 'idle' });
       await write(packed);
       this.kept('auto', { day: packed.day, acts });
       this.isMissing = false;

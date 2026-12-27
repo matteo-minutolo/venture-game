@@ -22,10 +22,10 @@ const names = readdirSync(folder).filter((name) => /^v\d+-/.test(name)).sort();
 const textOf = (name: string) => gunzipSync(readFileSync(new URL(name, folder))).toString('utf8');
 
 /**
- * Made with `scripts/make-old-save.ts … holding` by the engine of version 14 (1b8e7a7), before it was published: to be made again, with its two fingerprints here and in
+ * Made with `scripts/make-old-save.ts … holding` by the engine of version 14 (705ac99), before it was published: to be made again, with its two fingerprints here and in
  * idleSaves.test.ts, from the code that is.
  */
-const V14 = 'v14-1b8e7a7.vgsave';
+const V14 = 'v14-705ac99.vgsave';
 
 /* eslint-disable @typescript-eslint/no-explicit-any -- old saves have no type */
 describe.each(names.filter((name) => !name.startsWith('v15-')))('%s', (name) => {
@@ -64,14 +64,14 @@ describe(V14, () => {
     });
   });
 
-  /** What the engine of version 14 (1b8e7a7) makes of its own save, with a player who works, founds, studies, has a family and two holdings: with no reload and with one every 97 days. */
-  const EXPECTED = 'f02cb8d60433428f0c200858857d2af0ddb4e697c0b5a49aa24f2c3b8863e61d';
+  /** What the engine of version 14 (705ac99) makes of its own save, with a player who works, founds, studies, has a family and two holdings: with no reload and with one every 97 days. */
+  const EXPECTED = 'f22ba899f316e0fed86cf54be12e6662ae39a6c17f45355602039f7eb14385c5';
 
   it.each([null, 97])('goes on for 800 days as with its own engine, opened again every so many days: %s', (reloadEvery) => {
     const { w, answers } = playOn({ deserialize, serialize, advanceDays, applyCommand }, textOf(V14), 800, reloadEvery, undefined, holdingMovesOf);
     expect(checkInvariants(w)).toEqual([]);
     expect(fingerprintOf14(w)).toBe(EXPECTED);
-    expect(answers).toMatchObject({ 'court ok': 52, 'handUp ok': 1, 'dissolveHolding ok': 1, 'askDividend ok': 1, 'castVote ok': 9 });
+    expect(answers).toMatchObject({ 'court ok': 52, 'handUp ok': 1, 'dissolveHolding ok': 1, 'askDividend ok': 1, 'castVote ok': 10 });
   }, 120_000);
 });
 

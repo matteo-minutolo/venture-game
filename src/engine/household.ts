@@ -183,9 +183,10 @@ export function endWedding(w: World, id: Id, how: 'parted' | 'died'): void {
 export function beginWedding(w: World, a: Id, b: Id, mine: Pick<Wedding, 'ownWorth' | 'warmth' | 'lately'> = {}): void {
   for (const [id, to] of [[a, b], [b, a]] as const) {
     const person = w.persons[id]!;
-    const { parents, partners, children, former = [] } = kinOf(w, id);
+    // Whoever else they come from stays written: by it alone they may be somebody's heir.
+    const { former = [], ...kin } = kinOf(w, id);
     const others = former.filter((one) => one !== to);
-    setExtra(person, 'kin', { parents, partners: partners.includes(to) ? partners : [...partners, to], children, ...(others.length > 0 && { former: others }) });
+    setExtra(person, 'kin', { ...kin, partners: kin.partners.includes(to) ? kin.partners : [...kin.partners, to], ...(others.length > 0 && { former: others }) });
     setExtra(person, 'wed', { to, day: w.day, ...(id === w.playerId && { lately: [], ...mine }) });
   }
 }

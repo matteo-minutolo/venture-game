@@ -18,7 +18,9 @@ import { applyCommand } from '../../src/engine/player';
 import { publicWorth } from '../../src/engine/fairPrice';
 import { settleReshape, termsOf } from '../../src/engine/reshape';
 import { hash01 } from '../../src/engine/rng';
+import { attentionOf, rolesOf } from '../../src/engine/roles';
 import { stepRoundsDay } from '../../src/engine/rounds';
+import { appointCeo } from '../../src/engine/team';
 import { advanceDay, advanceDays, buryDead } from '../../src/engine/tick';
 import { PUBLIC, WORLD } from '../../src/engine/types';
 import type { Command, CommandResult, Id, World } from '../../src/engine/types';
@@ -589,4 +591,24 @@ it('what they agreed to is carried out for who was asked to join', () => {
   expect([all(w, third, h), all(w, h, works[0]!)]).toEqual([newShares, 7_000]);
   expect(all(w, other, h)).toBe(5_000);
   sound(w);
+});
+
+it('whoever is voted out of the lead of a holding and has no time for the seat they keep there leaves it', () => {
+  const { w, other, works, h } = halves({ companies: 1 });
+  const c = w.companies[h]!;
+  c.stage = 'growth';
+  // Somebody who was not there when it was founded: a board is for them.
+  w.day += 400;
+  transferShares(w, h, w.playerId!, mkPerson(w).id, 1_000);
+  syncBoard(w, c);
+  const sits = () => rolesOf(w, other).some(({ companyId, kind }) => companyId === h && kind === 'director');
+  // They lead a company besides, which takes all the time they have: the seat costs nothing while they lead the holding too.
+  w.pack.params.team.attentionLimit = 1_000;
+  appointCeo(w, w.companies[works[0]!]!, other, 'founded');
+  w.pack.params.team.attentionLimit = attentionOf(w, other);
+  expect(sits()).toBe(true);
+  appointCeo(w, c, w.playerId!, 'dismissed');
+  expect(sits()).toBe(false);
+  expect(attentionOf(w, other)).toBeLessThanOrEqual(w.pack.params.team.attentionLimit);
+  expect(w.companies[works[0]!]!.ceoId).toBe(other);
 });

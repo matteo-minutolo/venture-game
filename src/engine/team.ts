@@ -17,6 +17,7 @@ import { endLean, foundedOf, keepPowers } from './founded';
 import { voidFormerCeoMotions } from './governance';
 import { heldForOffer, succession } from './jobs';
 import { isHolding } from './holdings';
+import { familyLeader } from './houseWork';
 import { isMinor } from './kin';
 import { isTooEarly, putEarly, unrestIn } from './placing';
 import { GROUP_DRAW, isFamilyKinId } from './kinIds';
@@ -387,6 +388,9 @@ export function hireBest(w: World, c: Company, area: ExecArea, grant = true): Ex
   return best === null ? null : hireExec(w, c, area, best, grant);
 }
 
+/** Who is played leaves everything, and somebody else is played from today: that they have lost a post is news to nobody. */
+const isForGood = (how: LeaveHow | 'founded'): boolean => how === 'died' || how === 'retired';
+
 /** Leaves the seat; if it was somebody's by right, whoever has the right sends another at once. */
 function giveUpSeat(w: World, c: Company, personId: Id): void {
   leaveSeat(w, c, personId);
@@ -436,7 +440,7 @@ export function vacate(w: World, c: Company, area: ExecArea, how: LeaveHow, byIt
   if (how === 'dismissed') noteStaff(w, c, personId, 'dismissed', doesPoorly(w, c, personId, area));
   const isYours = byItself && exec.chosen === true && c.ceoId === w.playerId;
   tellHolders(w, c, 'execLeft', personId, { area, how, ...(isYours && { yours: 1 }) });
-  if (personId === w.playerId && how !== 'died') {
+  if (personId === w.playerId && !isForGood(how)) {
     // A company lets somebody go only for want of cash.
     reportPostLost(w, c, { kind: 'cLevel', area }, how, how === 'laidOff' ? 'noCash' : undefined);
     attach(w, 'postLost', c.id, marks);
@@ -463,7 +467,7 @@ export function chooserOf(w: World, c: Company): Id {
 }
 
 /**
- * Puts `personId` at the head of the company, or, if null, the candidate who looks
+ * Puts `personId` at the head of the company, or, if null, somebody of the great family that decides for it (`familyLeader`), or the candidate who looks
  * best to whoever chooses, or somebody new to the world if nobody would come. Whoever
  * led it loses the post, keeps their shares and is open to another post; a dismissal
  * costs them fame, and so does resigning from a company in trouble. Everybody hears
@@ -482,7 +486,7 @@ export function appointCeo(
   const { events } = w.pack.params.fame;
   if (how === 'dismissed') noteOusted(w, c);
   const troubled = how === 'resigned' && inCrisis(w, c);
-  const chosen = personId ?? bestOf(w, chooserOf(w, c), findCandidates(w, c, 'ceo'), 'ceo');
+  const chosen = personId ?? familyLeader(w, c) ?? bestOf(w, chooserOf(w, c), findCandidates(w, c, 'ceo'), 'ceo');
   const ceo = chosen === null ? createPerson(w) : w.persons[chosen];
   if (ceo === undefined) throw new Error(`unknown person ${chosen}`);
 
@@ -516,7 +520,7 @@ export function appointCeo(
     const proposed = insteadOf === null ? null : personName(w, insteadOf);
     const data = { name: fullName(ceo), how, ...(proposed !== null && { proposed }) };
     addNews(w, { kind: 'ceoChanged', companyId: c.id, personId: ceo.id, data });
-    if (outgoing === w.playerId && how !== 'died') {
+    if (outgoing === w.playerId && !isForGood(how)) {
       reportPostLost(w, c, { kind: 'ceo', area: null }, how);
       attach(w, 'postLost', c.id, marks);
     }
@@ -571,9 +575,11 @@ function appointHead(w: World, c: Company, personId: Id | null, how: LeaveHow | 
   if (head.id === w.playerId) noteTable(w, c);
   if (how !== 'founded') {
     addNews(w, { kind: 'ceoChanged', companyId: c.id, personId: head.id, data: { name: fullName(head), how } });
-    if (outgoing === w.playerId && how !== 'died') reportPostLost(w, c, { kind: 'ceo', area: null }, how);
+    if (outgoing === w.playerId && !isForGood(how)) reportPostLost(w, c, { kind: 'ceo', area: null }, how);
   }
   shedOverload(w, head.id);
+  // Whoever led it keeps their seat there, which cost them nothing until now.
+  shedOverload(w, outgoing);
   return head;
 }
 

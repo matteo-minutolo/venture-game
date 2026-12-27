@@ -16,6 +16,7 @@ import { MOST_HEIRS } from './will';
 import { HOLDING_FROM, HOLDING_TO, isHoldingId } from './holdingIds';
 import { GREAT_FROM, GREAT_TO, isFamilyKinId, KIN_FROM, KIN_TO } from './kinIds';
 import { TRAIT_WHATS } from './marks';
+import { MOST_DEALS } from './ownDeals';
 import { EXEC_AREAS } from './pay';
 import { ABILITIES, ALLIANCE_REASONS, CONDITIONS, DEED_KINDS, FAMILY_KINDS, FEUD_REASONS, HEAD_WHYS, HOLDING_SECTOR, MILESTONES, NOTE_KINDS, SCHOOL_LEVELS, SCHOOLS, TIES } from './types';
 import type { DeedKind, House, HouseTie, LeaveHow, MilestoneKind, Motion, RefusalWhy, RoleKind, RoundOver, VoidWhy, World } from './types';
@@ -646,7 +647,7 @@ function holdingDamage(w: World, problems: string[]): void {
   for (const [key, company] of Object.entries<unknown>(w.companies)) {
     if (!isRecord(company) || company.holding === undefined) continue;
     const what = `companies.${key}.holding`;
-    const { books, paidIn, taxPaid, earnedM, lastReceived, lastPaidOut, blockedSince, buyout, lastBuyout, listedOn, dealt, lastDeal, votedIn } = isRecord(company.holding) ? company.holding : {};
+    const { books, paidIn, taxPaid, earnedM, lastReceived, lastPaidOut, blockedSince, buyout, lastBuyout, listedOn, dealt, deals, votedIn } = isRecord(company.holding) ? company.holding : {};
     for (const [name, sum] of Object.entries({ paidIn, taxPaid })) if (!isAmount(sum)) problems.push(`${what}.${name}: not a sum of money`);
     for (const [name, day] of Object.entries({ lastReceived, lastPaidOut, blockedSince, lastBuyout })) if (!isDayOrNull(day)) problems.push(`${what}.${name}: neither null nor a day up to today`);
     if (!Number.isSafeInteger(earnedM)) problems.push(`${what}.earnedM: not a sum of money`);
@@ -654,9 +655,9 @@ function holdingDamage(w: World, problems: string[]): void {
     if (votedIn !== undefined && votedIn !== company.ceoId) problems.push(`${what}.votedIn: not who leads it`);
     const isDealt = (x: unknown) => isRecord(x) && Object.entries(x).every(([way, day]) => (way === 'in' || way === 'out') && isPastDay(day, w.day));
     if (dealt !== undefined && !(isRecord(dealt) && Object.values(dealt).every(isDealt))) problems.push(`${what}.dealt: not when shares went in or out`);
-    const isDeal = isRecord(lastDeal) && [lastDeal.companyId, lastDeal.withId].every((id) => Number.isSafeInteger(id)) && (lastDeal.way === 'in' || lastDeal.way === 'out') && isAmount(lastDeal.shares) && isAmount(lastDeal.value)
-      && isPastDay(lastDeal.day, w.day) && (lastDeal.felt === undefined || lastDeal.felt === true) && (lastDeal.byId === undefined || Number.isSafeInteger(lastDeal.byId));
-    if (lastDeal !== undefined && !isDeal) problems.push(`${what}.lastDeal: not a deal with who decides for it`);
+    const isDeal = (x: unknown) => isRecord(x) && [x.companyId, x.withId].every((id) => Number.isSafeInteger(id)) && (x.way === 'in' || x.way === 'out') && isAmount(x.shares) && isAmount(x.value)
+      && isPastDay(x.day, w.day) && Array.isArray(x.who) && x.who.length > 0 && x.who.every((id) => Number.isSafeInteger(id)) && (x.felt === undefined || x.felt === true);
+    if (deals !== undefined && !(Array.isArray(deals) && deals.length > 0 && deals.length <= MOST_DEALS && deals.every(isDeal))) problems.push(`${what}.deals: not a few deals with who decides for it`);
     const { costBasis, costDay, lossCarry } = isRecord(books) ? books : {};
     if (!isAmount(lossCarry)) problems.push(`${what}.books.lossCarry: not a sum of money`);
     for (const [name, record, isSound] of [['costBasis', costBasis, isAmount], ['costDay', costDay, (x: unknown) => isPastDay(x, w.day)]] as const) {
@@ -729,7 +730,8 @@ function legacyDamage(w: World, problems: string[]): void {
     const basis = isRecord(person) ? person.basis : undefined;
     if (basis !== undefined && !(isRecord(basis) && Object.entries(basis).every(([id, cost]) => isId(Number(id)) && isAmount(cost)))) problems.push(`persons.${key}.basis: not what shares had cost`);
   }
-  const { ended, grace }: { ended?: unknown; grace?: unknown } = w.dynasty ?? {};
+  const { ended, alone, grace }: { ended?: unknown; alone?: unknown; grace?: unknown } = w.dynasty ?? {};
+  if (alone !== undefined && !isPastDay(alone, w.day)) problems.push('dynasty.alone: not a day up to today');
   if (ended !== undefined && !isPastDay(ended, w.day)) problems.push('dynasty.ended: not a day up to today');
   if (grace !== undefined) {
     const { until, came, told, ...more } = isRecord(grace) ? grace : { until: null };

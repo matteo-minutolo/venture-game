@@ -1,10 +1,13 @@
 import type { CharacterView } from '../../engine/viewTypes';
+import { estatePage } from '../../i18n/estatePage';
 import { fmtDate, fmtNumber } from '../../i18n/format';
 import { fill, it } from '../../i18n/it';
 import type { Speed } from '../../worker/protocol';
 import { RUNNING_SPEEDS } from '../shortcuts';
 import { useStore } from '../store';
 import { useSimQuery } from '../useSimQuery';
+import { owedOf } from './estate/Due';
+import { moneyText } from './estate/words';
 import { EstimateText } from './EstimateText';
 import { Link } from './Link';
 import { Money } from './Money';
@@ -68,6 +71,7 @@ function PlayerPurse() {
   const { answer } = useSimQuery<CharacterView | null>('character');
   if (header === null) return null;
   const { cash, netWorth, pendingDecisions } = header;
+  const owed = answer?.value?.taxDue === undefined ? null : owedOf(answer.value.taxDue);
   const wasInTheRed = (answer?.value?.negativeMonths ?? 0) > 0;
   const notifications = pendingDecisions === 1
     ? it.topBar.notificationsOne
@@ -92,6 +96,12 @@ function PlayerPurse() {
             <EstimateText value={netWorth} />
           </dd>
         </div>
+        {owed !== null && (
+          <div className="purse-owed" title={fill(estatePage.due.owedHelp, owed.words)}>
+            <dt>{estatePage.due.owed}</dt>
+            <dd data-testid="owed" className="num">{moneyText(owed.left)}</dd>
+          </div>
+        )}
       </dl>
       <Link to="decisions" className={pendingDecisions > 0 ? 'bell on' : 'bell'} label={notifications}>
         <svg width="16" height="18" viewBox="0 0 16 18" aria-hidden="true">

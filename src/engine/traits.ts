@@ -217,6 +217,9 @@ export function leverOf(w: World, personId: Id, lever: Lever, companyId: Id | nu
   return pulls[lever] * w.pack.params.traits.levers[lever];
 }
 
+/** Which way, and how many times, all that somebody is like pulls that lever, for a choice of their own life: known or not to the player, and wherever traits count (`HouseParams.ways`). */
+export const characterPull = (w: World, personId: Id, lever: Lever): number => pullsOf(catalogueIn(w), traitsOf(w, personId))[lever];
+
 /**
  * The same by the traits that everybody knows, for a figure that everybody may read: what somebody is paid must not tell what nobody has
  * discovered, nor change with what the player has. 0 for the player, who asks for what they want.

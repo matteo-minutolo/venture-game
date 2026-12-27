@@ -17,8 +17,8 @@ export const estateBlocks: Record<EstateBlock, string> = {
 
 export const estateTags: Record<EstateNews, string> = {
   willWritten: 'Testamento', willMended: 'Testamento', giftMade: 'Donazione', giftAnswers: 'Donazione', headDied: 'Lutto', headRetired: 'Famiglia', inherited: 'Eredità', slighted: 'Eredità', reconciled: 'Eredità',
-  seatsPassed: 'Consiglio', leaderless: 'Incarico', affairsClosed: 'Eredità', promiseCut: 'Quote', contactsPassed: 'Contatti', estateTax: 'Tasse', taxPart: 'Tasse', taxOver: 'Tasse', taxWaits: 'Tasse', taxSale: 'Tasse', estateSold: 'Quote',
-  pactMade: 'Patto', pactRenewed: 'Patto', pactLeft: 'Patto', pactLed: 'Patto', pactOver: 'Patto', yearsAhead: 'Salute', descendantsCame: 'Famiglia', dynastyEnded: 'Famiglia',
+  seatsPassed: 'Consiglio', leaderless: 'Incarico', affairsClosed: 'Eredità', promiseCut: 'Quote', contactsPassed: 'Contatti', estateTax: 'Tasse', taxShort: 'Tasse', taxPart: 'Tasse', taxOver: 'Tasse', taxWaits: 'Tasse', taxSale: 'Tasse', estateSold: 'Quote',
+  pactMade: 'Patto', pactRenewed: 'Patto', pactLeft: 'Patto', pactLed: 'Patto', pactOver: 'Patto', yearsAhead: 'Salute', lineEnds: 'Famiglia', descendantsCame: 'Famiglia', dynastyEnded: 'Famiglia',
 };
 
 export const estatePlain: Record<EstateNews, { plain: string }> = {
@@ -28,9 +28,10 @@ export const estatePlain: Record<EstateNews, { plain: string }> = {
   inherited: { plain: 'Hai ricevuto un’eredità.' }, slighted: { plain: 'Un erede è scontento di quello che ha avuto.' }, reconciled: { plain: 'Un vecchio malumore per l’eredità è passato.' },
   seatsPassed: { plain: 'Hai ereditato dei posti in consiglio.' }, leaderless: { plain: '{company} ha cambiato guida.' }, affairsClosed: { plain: 'Si chiude quello che era in sospeso.' },
   promiseCut: { plain: 'Le quote promesse in {company} non bastano più.' }, contactsPassed: { plain: 'Hai ereditato delle conoscenze.' },
-  estateTax: { plain: 'C’è la tassa di successione.' }, taxPart: { plain: 'Hai pagato una parte della tassa di successione.' }, taxOver: { plain: 'La tassa di successione è pagata tutta.' }, taxWaits: { plain: 'Il resto della tassa di successione aspetta.' },
+  estateTax: { plain: 'C’è la tassa di successione.' }, taxShort: { plain: 'I soldi non bastano per la prossima rata della tassa di successione.' }, taxPart: { plain: 'Hai pagato una parte della tassa di successione.' }, taxOver: { plain: 'La tassa di successione è pagata tutta.' }, taxWaits: { plain: 'Il resto della tassa di successione aspetta.' },
   taxSale: { plain: 'Hai venduto quote di {company} per la tassa di successione.' }, estateSold: { plain: 'Le quote di chi non ha lasciato eredi sono state vendute.' },
   pactMade: { plain: 'C’è un nuovo patto su {company}.' }, pactRenewed: { plain: 'Il patto su {company} continua.' }, pactLeft: { plain: 'Qualcuno esce dal patto su {company}.' },
   pactLed: { plain: 'Cambia chi guida il patto su {company}.' }, pactOver: { plain: 'Il patto su {company} è finito.' },
+  lineEnds: { plain: 'Dopo di te non continuerebbe nessuno.' },
   yearsAhead: { plain: 'Hai davanti alcuni anni sicuri.' }, descendantsCame: { plain: 'Hai ritrovato delle persone della tua famiglia.' }, dynastyEnded: { plain: 'La storia della famiglia finisce qui.' },
 };

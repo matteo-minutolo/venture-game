@@ -17,8 +17,8 @@ import { WORLD } from '../engine/types';
 import type { Cents, Command, ExecArea, Id, MeetingPlace, NewsKind, PostRef, Will, World } from '../engine/types';
 import type { BoardPreviewChange, CompanyFilter, CompanySort, HouseSort, OpenPostFilter, PeopleGroup, PeopleSort } from '../engine/viewTypes';
 import {
-  actingView, adoptionView, boardPreviewView, characterView, companiesView, companyView, dealsView, decisionsView, estateView, facesView, fameRankingView, familyView, foundingView, giftView, groupPreviewView, groupsView, groupView, headerView, holdingTermsView, housesView, houseView, joinersView,
-  identitiesView, leadersView, marksView, newsView, overviewView, pactView, partnersView, passingView, payOutView, peopleView, personView, placesView, portfolioView, purchaseTargetsView, rankingsView, rulesView, sectorsView, storyView, treeView, viaView,
+  actingView, adoptionView, boardPreviewView, characterView, companiesView, companyView, dealsView, decisionsView, estateNowView, estateView, facesView, fameRankingView, familyView, foundingView, giftView, groupPreviewView, groupsView, groupView, headerView, holdingTermsView, housesView, houseView, joinersView,
+  heirDayView, identitiesView, retirementView, leadersView, marksView, newsView, overviewView, pactView, partnersView, passingView, payOutView, peopleView, personView, placesView, portfolioView, purchaseTargetsView, rankingsView, rulesView, sectorsView, storyView, treeView, viaView,
 } from '../engine/views';
 import { candidatesView, careerView, jobPreviewView, openPostsView } from '../engine/views/career';
 import { createWorld } from '../engine/worldgen';
@@ -98,10 +98,13 @@ const QUERIES: Record<string, Query> = {
   holdingTerms: (w, obs, [underId]) => holdingTermsView(w, obs, (underId ?? null) as Id | null),
   payOut: (w, obs, [holdingId, payout]) => payOutView(w, obs, holdingId as Id, payout as number),
   via: (w, obs) => viaView(w, obs),
+  estateNow: (w, obs) => estateNowView(w, obs),
   estate: (w, obs, [will]) => estateView(w, obs, will as Omit<Will, 'day'> | null | undefined),
   gift: (w, obs, [to, companyId, amount]) => giftView(w, obs, to as Id, companyId as Id | null, amount as number),
   pact: (w, obs, [companyId]) => pactView(w, obs, companyId as Id),
   passing: (w, obs) => passingView(w, obs),
+  retirement: (w, obs, [heirId]) => retirementView(w, obs, (heirId ?? null) as Id | null),
+  heirDay: (w, obs, [personId]) => heirDayView(w, obs, personId as Id),
   story: (w, obs) => storyView(w, obs),
   houses: (w, obs, [sort, offset, limit]) => housesView(w, obs, sort as HouseSort | undefined, offset as number | undefined, limit as number | undefined),
   house: (w, obs, [familyId]) => houseView(w, obs, familyId as Id),
@@ -244,13 +247,13 @@ export function createSimHandler(
       return refuseWorld('tooLarge', [`more than ${maxBytes} bytes`]);
     }
     try {
-      const { day, dateIso, cash, netWorth: worth, gameOver } = headerView(w, observerOf(w));
+      const { day, dateIso, cash, netWorth: worth, gameOver, ended } = headerView(w, observerOf(w));
       const netWorth = Math.round((worth.low + worth.high) / 2);
       const { seed } = w;
       const hasRealNames = w.identities !== undefined;
       const monthsInRed = characterView(w, observerOf(w))?.negativeMonths ?? 0;
       compress(text).then((data) => {
-        const value: PackedWorld = { data, seed, day, dateIso, cash, monthsInRed, netWorth, worth, gameOver, hasRealNames };
+        const value: PackedWorld = { data, seed, day, dateIso, cash, monthsInRed, netWorth, worth, gameOver, ...(ended === true && { ended: true as const }), hasRealNames };
         post({ t: 'reply', rid, ok: true, value });
       }, (error: unknown) => refuseWorld('failed', [String(error)]));
     } catch (error) {
@@ -305,11 +308,12 @@ export function createSimHandler(
         break;
       case 'command': {
         // What the player has just done brings about is told with the answer, as what a day brings is.
-        const before = world === null ? [] : seatsToday(world);
+        const before = world === null ? [] : seatsToday(world), playedBefore = world?.playerId;
         const told = <T>(work: (w: World) => T): T | null => (world === null ? null : foretelling(observerOf(world), () => work(world!)));
         const work = told(workToday);
         reply(msg.rid, (w) => applyCommand(sound(w), msg.cmd));
-        const changes = world === null ? [] : seatsAfterCommand(world, before);
+        // Of the seats of somebody who is played no more it is told in the news whose they are now.
+        const changes = world === null || world.playerId !== playedBefore ? [] : seatsAfterCommand(world, before);
         tickNow(false, [
           ...(changes.length > 0 ? [{ kind: 'seat' as const, changes }] : []),
           ...(work === null ? [] : told((w) => workAfterCommand(w, work)) ?? []),

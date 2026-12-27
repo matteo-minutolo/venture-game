@@ -1,5 +1,6 @@
 /** What the pages of what one leaves are told: what the engine would do that very day, and nothing of anybody else's will. */
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import { addMonths, isoFromDay } from '../../src/engine/calendar';
 import { applyCommand } from '../../src/engine/commands';
 import { balance, transfer } from '../../src/engine/ledger';
 import { addNews } from '../../src/engine/news';
@@ -7,7 +8,7 @@ import { advanceDay } from '../../src/engine/tick';
 import { WORLD } from '../../src/engine/types';
 import type { Id, Will, World } from '../../src/engine/types';
 import type { EstateView } from '../../src/engine/viewTypes';
-import { estateView, giftView, pactView, passingView, personView, treeView } from '../../src/engine/views';
+import { characterView, estateNowView, estateView, giftView, headerView, heirDayView, pactView, passingView, personView, retirementView, treeView } from '../../src/engine/views';
 import { whoDecides } from '../../src/engine/will';
 import { addLegacy, mkHolding, smallWorld, withPlayer } from './helpers';
 
@@ -37,10 +38,10 @@ describe('what the player leaves', () => {
       expect(view.rules.map(({ company }) => company.id).sort((a, b) => a - b)).toEqual(w.holdings[me]);
     }
     expect(none.heirs.map(({ person }) => person.id)).toEqual(expect.arrayContaining([son, daughter, spouse]));
-    // Nobody has more than half of the holding where it is divided in three; and the son where it is his.
+    // Divided in three nobody has more than half of the holding: whoever comes to lead it decides, by that alone; and the son where it is his.
     const ruler = ({ rules }: EstateView) => rules.find(({ company }) => company.id === holding)!;
-    expect(ruler(none)).toMatchObject({ isHolding: true, inside: 1, part: 1, now: { id: me }, after: null, isMine: false });
-    expect(ruler(next)).toMatchObject({ after: { id: son, kind: 'person' }, isMine: true });
+    expect(ruler(none)).toMatchObject({ isHolding: true, inside: 1, part: 1, now: { id: me }, isSure: false });
+    expect(ruler(next)).toMatchObject({ after: { id: son, kind: 'person' }, isSure: true, isMine: true });
     expect(heir(next, daughter)!.shares.map(({ id }) => id)).toContain(companyId);
     // Whoever has nothing is no heir, and holds it against who has more all the same.
     expect(heir(next, spouse)).toBeUndefined();
@@ -49,14 +50,14 @@ describe('what the player leaves', () => {
     expect(JSON.stringify(w)).toBe(before);
   }, 60_000);
 
-  it('says why a will could not be, with the figures of the one there is; and nothing of who may retire while it is being written', () => {
+  it('says why a will could not be, with the figures of the one there is; and who may retire, and to whom', () => {
     const { w, son } = scene(), today = viewOf(w);
     const wrong = viewOf(w, { heirId: null, shares: {}, cash: [], rest: [[son, 900]] });
     expect(wrong.block).toBe('willParts');
     expect(wrong.heirs).toEqual(today.heirs);
-    expect(today.retirement).toMatchObject({ block: null, fromAge: 60, heirs: expect.arrayContaining([son]) });
-    expect(wrong.retirement.heirs).toEqual([]);
-    expect(applyCommand(w, { c: 'retire', heirId: son, tax: today.retirement.tax })).toEqual({ ok: true });
+    expect(today.retirement).toEqual({ block: null, fromAge: 60 });
+    expect(retirementView(w, w.playerId!)!.heirs).toContain(son);
+    expect(applyCommand(w, { c: 'retire', heirId: son, tax: retirementView(w, w.playerId!)!.tax })).toEqual({ ok: true });
   }, 60_000);
 
   it('is not said to who watches, nor on the day of a death, nor of anybody else', () => {
@@ -110,28 +111,73 @@ describe('what the player leaves', () => {
   }, 60_000);
 });
 
-it('what the page of the passage promises is true the day after', () => {
+it('what the page of the passage promises is true the day after, and is the figure of every other page', () => {
   const { w, me, son, holding } = scene();
   expect(applyCommand(w, { c: 'writeWill', will: { heirId: son, shares: { [holding]: [[son, 1000]] }, cash: [], rest: [] } })).toEqual({ ok: true });
-  const { heirs } = viewOf(w), foretold = heirs[0]!;
+  const { heirs, rules } = viewOf(w), foretold = heirs[0]!;
   w.persons[me]!.deathDay = w.day + 1;
   advanceDay(w);
-  const page = passingView(w, w.playerId!)!, [first] = page.choices, part = page.parts.find(({ person }) => person.id === son)!;
-  expect(first!.person.id).toBe(son);
-  expect(page.dead.id).toBe(me);
+  const page = passingView(w, me)!, before = JSON.stringify(w), day = heirDayView(w, me, son)!;
+  expect(JSON.stringify(w)).toBe(before);
+  expect([page.choices[0]!.person.id, page.dead.id, day.gone.person.id]).toEqual([son, me, me]);
   // A day has passed since the will was read: near, and to nobody else.
   expect(page.parts.map(({ person }) => person.id).sort()).toEqual(heirs.map(({ person }) => person.id).sort());
-  expect(part.value / foretold.value).toBeCloseTo(1, 1);
-  expect(part.decides.map(({ id }) => id)).toContain(holding);
-  // Of all they owe: the son had something to pay already.
-  expect(part.need?.left ?? 0).toBe(sum(w.taxDue.filter(({ personId }) => personId === son).map(({ left }) => left)));
-  const cash = balance(w, son);
+  expect(page.parts.find(({ person }) => person.id === son)!.value / foretold.value).toBeCloseTo(1, 1);
+  for (const { company, after } of rules) expect(day.held.find((one) => one.company.id === company.id)?.ruler ?? after, company.name).toEqual(after);
   expect(applyCommand(w, { c: 'chooseHeir', personId: son })).toEqual({ ok: true });
   expect(w.playerId).toBe(son);
-  expect(balance(w, son)).toBe(cash);
-  advanceDay(w);
-  for (const { id, shares } of part.shares) expect(w.companies[id]!.shares[son]).toBeGreaterThanOrEqual(shares);
+  const header = headerView(w, son), me2 = characterView(w, son)!;
+  expect([day.worth, day.cash]).toEqual([header.netWorth, header.cash]);
+  expect(me2.netWorth).toEqual(day.worth);
+  expect(me2.taxDue?.map(({ left }) => left).sort()).toEqual(day.need?.dues.map(({ left }) => left).sort());
+  // The tax on what was left today is told first, and what was owed before after it.
+  expect(day.need?.dues[0]?.fromId).toBe(me);
+  expect(day.need!.dues.length).toBe(2);
+  expect(day.held.map(({ company }) => company.id).sort()).toEqual([...w.holdings[son]!].sort());
+  for (const { company, ruler, part } of day.held) {
+    expect(whoDecides(w, company.id)).toBe(ruler?.id ?? null);
+    expect(w.companies[company.id]!.shares[son]! / w.companies[company.id]!.sharesOutstanding).toBeCloseTo(part, 9);
+  }
   expect(whoDecides(w, holding)).toBe(son);
-  expect(sum(w.taxDue.filter(({ personId, fromId }) => personId === son && fromId === me).map(({ left }) => left))).toBe(part.due?.left ?? 0);
-  expect(estateView(w, son)!.due.map(({ left }) => left)).toEqual(expect.arrayContaining(part.due === null ? [] : [part.due.left]));
+}, 60_000);
+
+it('retiring says before it is done what is found after, who commands by name, and changes nothing by saying it', () => {
+  const { w, me, son, daughter, holding } = scene();
+  w.wills = {};
+  const before = JSON.stringify(w), day = heirDayView(w, me, daughter)!;
+  expect(JSON.stringify(w)).toBe(before);
+  const group = day.held.find(({ company }) => company.id === holding)!;
+  expect(group.part).toBeLessThan(0.5);
+  expect(applyCommand(w, { c: 'retire', heirId: daughter, tax: retirementView(w, w.playerId!)!.tax })).toEqual({ ok: true });
+  expect(whoDecides(w, holding)).toBe(group.ruler?.id ?? null);
+  const header = headerView(w, daughter);
+  expect([day.worth, day.cash]).toEqual([header.netWorth, header.cash]);
+  // The others hold what a pact would need: she is told so, if they would agree.
+  for (const { company, people } of day.pacts) expect(company.id === holding ? people.length : 1).toBeGreaterThan(0);
+  expect(heirDayView(w, daughter, son)).toBeNull();
+}, 60_000);
+
+it('a tax owed twice for the same person, one’s own and that of who is no more, is told once', () => {
+  const { w, me, son } = scene();
+  w.taxDue = [{ personId: me, fromId: son, left: 30_000_00, parts: 2, nextDay: w.day + 90 }, { personId: me, fromId: son, left: 50_000_00, parts: 4, nextDay: w.day + 40 }];
+  expect(estateNowView(w, me)!.due).toEqual([{ fromId: son, from: expect.objectContaining({ id: son }) as unknown, left: 80_000_00, parts: 4, nextIso: isoFromDay(w.day + 40) }]);
+}, 60_000);
+
+it('what the page needs whatever is open on it takes no copy of the world, and each of the others one', () => {
+  const { w, me } = scene(), copies = vi.spyOn(globalThis, 'structuredClone'), taken = (ask: () => unknown) => { copies.mockClear(); expect(ask()).not.toBeNull(); return copies.mock.calls.filter(([one]) => typeof one === 'object' && one !== null && 'persons' in one).length; };
+  expect([taken(() => estateNowView(w, me)), taken(() => estateView(w, me)), taken(() => retirementView(w, me))]).toEqual([0, 1, 1]);
+  copies.mockRestore();
+  const { heirs, day } = retirementView(w, me)!;
+  expect(day).toEqual(heirDayView(w, me, heirs[0]!));
+}, 60_000);
+
+it('for how long the cash lasts counts what the tax will ask, on its day', () => {
+  const { w, me, son } = scene();
+  transfer(w, me, WORLD, balance(w, me), 'seed');
+  transfer(w, WORLD, me, 60_000_00, 'seed');
+  const without = characterView(w, me)!.cashLasts;
+  w.taxDue.push({ personId: me, fromId: son, left: 200_000_00, parts: 2, nextDay: addMonths(w.day, 5) });
+  const { cashLasts } = characterView(w, me)!;
+  expect(cashLasts).toEqual({ months: 4, tax: { part: 100_000_00, dayIso: isoFromDay(addMonths(w.day, 5)) } });
+  expect(without === null || without.months > 4).toBe(true);
 }, 60_000);

@@ -580,9 +580,9 @@ input[aria-invalid='true'] {
   line-height: 1.25;
 }
 
-/* In the red there is a warning more, and on a small screen no room for this too: the lit button and the keys on the left say it. */
+/* In the red there is a warning more, and with a tax to pay a figure, and on a small screen no room for this too: the lit button and the keys on the left say it. */
 @media (max-width: 1400px) {
-  .top:has(.red-flag) .top-hint {
+  .top:has(.red-flag, .purse-owed) .top-hint {
     position: absolute;
     width: 1px;
     height: 1px;
@@ -591,11 +591,11 @@ input[aria-invalid='true'] {
     clip-path: inset(50%);
   }
 
-  .top:has(.red-flag) .purse {
+  .top:has(.red-flag, .purse-owed) .purse {
     gap: 14px;
   }
 
-  .top:has(.red-flag) .purse dl {
+  .top:has(.red-flag, .purse-owed) .purse dl {
     gap: 16px;
   }
 }
@@ -1445,6 +1445,15 @@ kbd {
   margin-top: 2px;
   font-size: 18px;
   white-space: nowrap;
+}
+
+/* What goes with a figure, under it. */
+.figures .figure-note {
+  display: block;
+  min-width: 118px;
+  font-size: 13px;
+  line-height: 1.35;
+  white-space: normal;
 }
 
 .loss {

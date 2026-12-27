@@ -27,6 +27,7 @@ import { closeLegacyOf, tellEstate } from './legacy';
 import { beginAsPlayer } from './marriage';
 import { letGoOfDead } from './memory';
 import { momentsOfALife } from './moments';
+import { passDealsOn } from './ownDeals';
 import { closeBuyoutsOf } from './partners';
 import { age } from './people';
 import { refundOffer } from './pending';
@@ -37,7 +38,7 @@ import { rolesOf, seatOf } from './roles';
 import { withdrawAll } from './rounds';
 import { takeInCharge } from './schooling';
 import { tidySetbacks } from './setbacks';
-import { leaveAllPosts, leaveTalent } from './team';
+import { leaveAllPosts, leaveTalent, rejoinTalent } from './team';
 import { countIn, traitsOf } from './traits';
 import { ESCROW } from './types';
 import type { Cents, CommandResult, ErrorCode, EstatePart, Head, Id, PassageCommand, Person, World } from './types';
@@ -255,6 +256,7 @@ export function passOn(w: World, heirId: Id, why: Exclude<Head['why'], 'founded'
   const others = parts.filter(({ personId, cash, shares }) => personId !== heirId && (cash > 0 || shares.length > 0)).map(({ personId }) => personId);
   heads.push({ personId: heirId, from: w.day, to: null, why, ...(others.length > 0 && { heirs: others }) });
   delete w.dynasty!.grace;
+  delete w.dynasty!.alone;
   delete w.wills[beforeId];
 
   heir.repIndustry = fame;
@@ -275,12 +277,7 @@ export function passOn(w: World, heirId: Id, why: Exclude<Head['why'], 'founded'
     delete w.tradedToday[key];
   }
   // Who has lost by a deal of the one before with a holding says no to the heir who comes to decide for it, too (R223).
-  for (const id of w.holdingIds) {
-    const deal = w.companies[id]!.holding!.lastDeal;
-    if (deal?.withId !== beforeId) continue;
-    deal.withId = heirId;
-    if (deal.byId === heirId) delete deal.byId;
-  }
+  passDealsOn(w, beforeId, heirId);
   // What the heir owed them is owed to nobody.
   for (const loan of Object.values(state.lifeLoans)) if (loan.personId === heirId) delete state.lifeLoans[loan.id];
 
@@ -360,24 +357,34 @@ function retire(w: World, me: Id, { heirId, tax }: Extract<PassageCommand, { c: 
   const terms = retirementTerms(w)!;
   if (!terms.heirs.includes(heirId)) return refuse('notAnHeir');
   if (tax !== terms.tax) return refuse('termsChanged');
+  leaveTo(w, me, heirId);
+  return OK;
+}
 
+/**
+ * All of a retirement, once it is known that it may be, as on the day of a death: first what they leave is divided and somebody comes to all their posts, chosen as if nobody were to be played next, and only then
+ * somebody else is played. So whoever would lead after a death leads after this. To `heirId`, or, for null, to the first of those who may go on. What each has had, what is kept, and who might have gone on.
+ */
+export function leaveTo(w: World, me: Id, heirId: Id | null): { parts: EstatePart[]; keeps: Cents; heirs: Id[]; heirId: Id | null } {
   const concerned = [...new Set([...companiesOf(w, me), ...rolesOf(w, me).map(({ companyId }) => companyId)])].sort((a, b) => a - b);
   tellGone(w, me, 'headRetired');
   closeMotionsOf(w, me);
   const said = saidByDead(w, me);
   for (const { companyId } of said) if (!concerned.includes(companyId)) concerned.push(companyId);
-  const { parts } = layDown(w, me);
-  passOn(w, heirId, 'retired', parts);
+  const { parts, keeps } = layDown(w, me), heirs = heirsToPlay(w, me, parts).filter((id) => !isMinor(w, id)), next = heirId ?? heirs[0] ?? null;
+  if (next === null) return { parts, keeps, heirs, heirId: null };
   passSeats(w, me, 'retired', said, parts);
-  // Now that they are nobody's player, whoever comes to their posts comes as after anybody who retires.
   leaveAllPosts(w, me, 'retired');
   tidySetbacks(w);
-  closeLegacyOf(w, me);
   for (const id of concerned) if (w.companies[id] !== undefined) syncBoard(w, w.companies[id]);
   sayAgain(w, me, said, parts);
+  passOn(w, next, 'retired', parts);
+  // Now that they are nobody's player: open to a post as anybody else.
+  rejoinTalent(w, me);
+  closeLegacyOf(w, me);
   speakAfterPassage(w, parts);
   tellSeats(w, me, parts);
-  return OK;
+  return { parts, keeps, heirs, heirId: next };
 }
 
 // ---- What the player asks

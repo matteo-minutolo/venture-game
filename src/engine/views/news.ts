@@ -6,6 +6,7 @@ import { isOfPerson, readMarks } from '../marks';
 import type { Mark } from '../marks';
 import { hasPartOf } from '../news';
 import { personName, whoIs } from '../people';
+import { ownFrom } from '../reigns';
 import { holdsPost } from '../roles';
 import { courseCounts } from '../teamViews';
 import { ESTATE_NEWS, FAMILY_NEWS, HOLDING_NEWS, HOUSE_NEWS } from '../types';
@@ -89,6 +90,7 @@ const NEWS_KEYS: Record<NewsKind, { open: string[]; money: string[] }> = {
   holdingEnded: { open: ['name', 'how', 'intoId'], money: [] },
   groupChanged: { open: ['name', 'fromId', 'toId', 'what'], money: ['shares'] },
   holdingBlocked: { open: ['name', 'on'], money: [] },
+  othersJoined: { open: ['names', 'name', 'holdingId', 'theirs', 'mine', 'leads'], money: [] },
   buyoutNamed: { open: [], money: ['how', 'pricePerShare', 'otherId', 'mine', 'shares'] },
   holdingDividend: { open: [], money: ['gross', 'tax', 'net', 'fromId'] },
   traitFormed: { open: ['trait', 'why', 'def', 'otherId', 'other'], money: [] },
@@ -110,6 +112,7 @@ const NEWS_KEYS: Record<NewsKind, { open: string[]; money: string[] }> = {
   estateTax: { open: ['tax', 'n', 'part'], money: [] },
   taxPart: { open: ['part', 'left'], money: [] },
   taxOver: { open: [], money: [] },
+  taxShort: { open: ['part', 'cash', 'date', 'none'], money: [] },
   taxWaits: { open: ['left'], money: [] },
   taxSale: { open: ['sum'], money: [] },
   estateSold: { open: ['companies'], money: [] },
@@ -119,6 +122,7 @@ const NEWS_KEYS: Record<NewsKind, { open: string[]; money: string[] }> = {
   pactLed: { open: [], money: [] },
   pactOver: { open: [], money: [] },
   yearsAhead: { open: ['date'], money: [] },
+  lineEnds: { open: ['minor'], money: [] },
   descendantsCame: { open: ['n', 'names'], money: [] },
   dynastyEnded: { open: [], money: [] },
   // Of the great families: what each has is in `HouseTold` (greatHouses.ts), and all of it is public.
@@ -165,7 +169,7 @@ function mayKnowWhy(w: World, obs: Id, n: News): boolean {
 /** Of the end of a company, what the player had in it: theirs to know. */
 const OF_THE_PLAYER = ['mine', 'lost', 'paid', 'back', 'alone'];
 
-function newsDetails(w: World, obs: Id, n: News): News['data'] {
+function newsDetails(w: World, obs: Id, n: News, isPlayers: boolean): News['data'] {
   // A loaded game may hold a kind this version has never heard of.
   if (!Object.hasOwn(NEWS_KEYS, n.kind)) return {};
   const { open, money } = NEWS_KEYS[n.kind];
@@ -181,9 +185,9 @@ function newsDetails(w: World, obs: Id, n: News): News['data'] {
     }
     return details;
   }
-  if (obs !== w.playerId && (n.kind === 'bankrupt' || n.kind === 'liquidated')) for (const key of OF_THE_PLAYER) delete details[key];
+  if (!isPlayers && (n.kind === 'bankrupt' || n.kind === 'liquidated')) for (const key of OF_THE_PLAYER) delete details[key];
   // By what the player thought of the company when they asked.
-  if (obs !== w.playerId) for (const key of ['over', 'yours']) delete details[key];
+  if (!isPlayers) for (const key of ['over', 'yours']) delete details[key];
   if (details.how !== undefined && !mayKnowWhy(w, obs, n)) {
     delete details.how;
     delete details.why;
@@ -203,13 +207,20 @@ function hearsOfSetback(w: World, obs: Id, n: News): boolean {
 /** Of the life of the player: told to them alone, and not on the page of a company, though it may be about one. */
 const OF_LIFE: readonly NewsKind[] = ['lifeSettled', 'lifeClosed', 'loanEnded', 'tieChanged', 'approached', ...FAMILY_NEWS, ...ESTATE_NEWS, 'prestigeChanged'];
 
+/** Said to who did it, or to whom it happened: whoever comes after them is not told that it was they. */
+const TO_ONE: readonly NewsKind[] = [
+  'playerTrade', 'playerForcedSale', 'pendingCancelled', 'playerAllotment', 'playerDividend', 'playerYear', 'bidReceived', 'doubled', 'seatChanged', 'capitalNotNeeded', 'jobOffered', 'jobOfferClosed',
+  'applicationAnswered', 'postLost', 'shortOfCash', 'purchaseEnded', 'courseEnded', 'traitGained', 'buyoutNamed', 'othersJoined', ...OF_LIFE,
+];
+
 /**
- * Whether an entry of the log is told to the observer at all. Not a change of course in a game
+ * Whether an entry of the log is told to the observer at all, by where it stands in it. Not a change of course in a game
  * where the course changes nothing (one begun before courses): it would be news of nothing.
  */
-function isTold(w: World, obs: Id): (n: News) => boolean {
-  const course = courseCounts(w);
-  return (n) => {
+function isTold(w: World, obs: Id): (n: News, i: number) => boolean {
+  const course = courseCounts(w), own = ownFrom(w);
+  return (n, i) => {
+    if (i < own && n.concernsPlayer && TO_ONE.includes(n.kind)) return false;
     if (OF_LIFE.includes(n.kind)) return n.concernsPlayer && obs === w.playerId;
     if (n.kind === 'setbackOpened' || n.kind === 'setbackSettled') return hearsOfSetback(w, obs, n);
     return course || n.kind !== 'courseChanged';
@@ -263,13 +274,14 @@ function changesOf({ data: { changed } }: News): LifeChange[] {
   });
 }
 
-/** One entry, as the observer reads it; whether they do is for `newsView`. */
-export function newsItem(w: World, obs: Id, n: News): NewsView {
+/** One entry, as the observer reads it; whether they do is for `newsView`. `isOwn`: it is of the days of who is played now, and not of somebody before them. */
+export function newsItem(w: World, obs: Id, n: News, isOwn = true): NewsView {
+  const isPlayers = isOwn && obs === w.playerId;
   const id = n.companyId;
   const company = id === null ? undefined : (w.companies[id] ?? w.tombstones[id]);
   // About the player's own character, and what others think of them: nobody else reads of it.
-  const marks = obs === w.playerId ? markViews(w, readMarks(n), n.day) : [];
-  const changed = obs === w.playerId ? changesOf(n) : [];
+  const marks = isPlayers ? markViews(w, readMarks(n), n.day) : [];
+  const changed = isPlayers ? changesOf(n) : [];
   return {
     id: n.id,
     dateIso: isoFromDay(n.day),
@@ -282,11 +294,11 @@ export function newsItem(w: World, obs: Id, n: News): NewsView {
       ? foundersOf(w, w.companies[id])
       : [],
     acquirer: n.kind === 'acquired' ? acquirerOf(w, n.data.acquirerId) : null,
-    data: newsDetails(w, obs, n),
+    data: newsDetails(w, obs, n, isPlayers),
     ...(OF_LIFE.includes(n.kind) && { about: n.personId === null ? null : lifePerson(w, n.personId) }),
     ...(typeof n.data.met === 'string' && n.data.met !== '' && { met: { id: whoIs(w, Number(n.data.metId)) === null ? null : Number(n.data.metId), name: n.data.met } }),
     ...(changed.length > 0 && { changed }),
-    concernsPlayer: n.concernsPlayer,
+    concernsPlayer: n.concernsPlayer && isOwn,
     ...(marks.length > 0 && { marks }),
   };
 }
@@ -300,22 +312,22 @@ export function newsView(
   onlyMine: boolean,
   kinds: NewsKind[] = [],
 ): { total: number; rows: NewsView[] } {
-  const told = isTold(w, obs);
+  const told = isTold(w, obs), own = ownFrom(w);
   const found = w.news
-    .filter((n) => (!onlyMine || n.concernsPlayer) && (!kinds.length || kinds.includes(n.kind)) && told(n))
+    .flatMap((n, i) => ((!onlyMine || (n.concernsPlayer && i >= own)) && (!kinds.length || kinds.includes(n.kind)) && told(n, i) ? [{ n, i }] : []))
     .reverse();
   const from = Math.max(0, offset);
   const page = found.slice(from, from + Math.max(0, limit));
-  return { total: found.length, rows: page.map((n) => newsItem(w, obs, n)) };
+  return { total: found.length, rows: page.map(({ n, i }) => newsItem(w, obs, n, i >= own)) };
 }
 
 export function companyNews(w: World, obs: Id, companyId: Id): NewsView[] {
   const found: NewsView[] = [];
-  const told = isTold(w, obs);
+  const told = isTold(w, obs), own = ownFrom(w);
   for (let i = w.news.length - 1; i >= 0 && found.length < COMPANY_NEWS; i--) {
     const n = w.news[i]!;
     // Also what a holding has bought and sold: it is of the company that changed hands, and of the holding too.
-    if ((n.companyId === companyId || n.data.viaId === companyId) && !OF_LIFE.includes(n.kind) && told(n)) found.push(newsItem(w, obs, n));
+    if ((n.companyId === companyId || n.data.viaId === companyId) && !OF_LIFE.includes(n.kind) && told(n, i)) found.push(newsItem(w, obs, n, i >= own));
   }
   return found;
 }

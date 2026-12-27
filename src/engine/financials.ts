@@ -17,6 +17,7 @@ import { customersLost, productAgeing, roomPush } from './longRun';
 import { keepsPay } from './mandate';
 import { count, inStars, movedBy } from './marks';
 import { addNews } from './news';
+import { onGrown } from './prestige';
 import { payTeamMonth, salaryFor } from './pay';
 import { lasting } from './setbacks';
 import { recordStory } from './story';
@@ -195,6 +196,7 @@ function updateStage(w: World, c: Company): void {
   if (c.stage === 'idea') endLean(w, c.id);
   if (c.stage === 'seed') noteGrown(w, c.id);
   c.stage = next;
+  if (next === 'mature' && !c.listed) onGrown(w, c);
 }
 
 /**

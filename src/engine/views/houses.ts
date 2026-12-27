@@ -6,7 +6,7 @@ import { companiesOf } from '../captable';
 import { fameOf, fameStars } from '../fame';
 import { houseOf, isHouse, membersOf, playedHouse } from '../houses';
 import { isHolding } from '../holdings';
-import { tiesWith } from '../houseTies';
+import { tieTerms, tiesWith } from '../houseTies';
 import { isMinor, relationOf } from '../kin';
 import { estimate, publicNetWorth } from '../knowledge';
 import { age } from '../people';
@@ -73,12 +73,10 @@ export function houseView(w: World, obs: Id, familyId: Id): HouseView | null {
   if (!isHouse(w, familyId)) return null;
   const members = membersOf(w, familyId), { headId } = w.houses[familyId]!;
   const refs = companiesLed(w, members).map((id): CompanyRef & { isHolding: boolean } => ({ id, name: companyOf(w, id).name, isHolding: isHolding(companyOf(w, id)) }));
-  void obs;
   return {
     ...rowOf(w, familyId), ties: tieViews(w, familyId), led: refs,
     people: members.map((id) => ({ person: lifePerson(w, id)!, age: age(w, w.persons[id]!), relation: id === headId ? 'self' : relationOf(w, headId, id) ?? 'relative', isMinor: isMinor(w, id), isHead: id === headId })),
-    /** STUB of Task 27: what may be asked of them, with the terms; for now that nothing may. */
-    may: { alliance: 'notAHouse', peace: null },
+    may: stateOf(w, obs) === null ? { alliance: 'notAHouse', peace: null } : tieTerms(w, obs, familyId),
   };
 }
 

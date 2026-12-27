@@ -10,6 +10,7 @@ import { isClosing, isDecidingExit, openMotion, pendingMotions } from './governa
 import { balance, transfer } from './ledger';
 import { written } from './marks';
 import { addNews, concernsPlayer } from './news';
+import { onGrown } from './prestige';
 import { cancelPendingOn } from './pending';
 import { onMoneyIn, onProceeds, onPurchase } from './books';
 import { chance, rand, randNormal } from './rng';
@@ -71,6 +72,7 @@ export function executeIpo(w: World, companyId: Id): void {
   for (const p of company.history) p.valuation = 0;
   if (isHolding(company)) company.holding.listedOn = w.day;
   recordStory(w, companyId, 'ipo');
+  if (!isHolding(company) && company.stage !== 'mature' && company.stage !== 'decline') onGrown(w, company);
   noteDeed(w, company.ceoId, 'listed', company);
   // To list what one owns teaches nothing, and is no success of who leads a company.
   const marks = isHolding(company) ? [] : onCompanyEvent(w, company, 'ipo');

@@ -112,15 +112,20 @@ export function onCompanyEvent(w: World, c: Company, event: FameEvent): TraitMar
   return marks;
 }
 
+/** Whether the company has had a good year under who has led it for all of it: no trouble, and a profit or more sales. */
+export function hasLedWell(w: World, c: Company): boolean {
+  if (w.day - c.ceoSinceDay < DAYS_IN_POST) return false;
+  const sales = revenueByYear(c.history);
+  return c.distressMonths === 0 && (annualProfit(c) > 0 || (sales !== null && sales.last > sales.before));
+}
+
 /** What a year at the head of the company brings its CEO, once they have led it for a year. */
 function yearAtTheHead(w: World, c: Company): number {
   if (w.day - c.ceoSinceDay < DAYS_IN_POST) return 0;
   const { healthyCeo, doubled } = w.pack.params.fame.yearly;
   const sales = revenueByYear(c.history);
-  const grew = sales !== null && sales.last > sales.before;
-  const healthy = c.distressMonths === 0 && (annualProfit(c) > 0 || grew);
   const twice = sales !== null && sales.last >= 2 * sales.before;
-  return (healthy ? healthyCeo : 0) + (twice ? doubled : 0);
+  return (hasLedWell(w, c) ? healthyCeo : 0) + (twice ? doubled : 0);
 }
 
 /**

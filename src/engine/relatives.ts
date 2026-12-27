@@ -5,6 +5,9 @@
 import { bearChild } from './children';
 import { greatDayOf } from './greatDays';
 import { beginWedding, endWedding, tellFamily } from './household';
+import { among } from './houseLives';
+import { playedHouse } from './houses';
+import { joinByWedding } from './houseTies';
 import { isMinor, isTold, kinOf, nearTheLine, relationOf, spouseOf, stepsFrom } from './kin';
 import { BIRTH_DRAW, MEETING_DRAW, NAME_DRAW } from './kinIds';
 import { balance } from './ledger';
@@ -13,12 +16,13 @@ import { addMonths, yearsBetween, ymd } from './calendar';
 import { leaveScene } from './memory';
 import { keepDay } from './moments';
 import { bringKin, ESTATE_FOR_AN_HEIR } from './people';
+import { prestigeOf } from './prestige';
 import { hash01 } from './rng';
 import type { ByAge } from './datapack';
 import type { FamilyNews, Id, Relation, World } from './types';
 
 /** Which draw of a relative is which. */
-const WEDS = 1, PARTS = 2, BEARS = 3, WHEN = 4, SEX = 5, YOUNGER = 6, DAY = 7, FACE = 8;
+const WEDS = 1, PARTS = 2, BEARS = 3, WHEN = 4, SEX = 5, YOUNGER = 6, DAY = 7, FACE = 8, INTO = 10, WHOM = 11;
 const DAYS_PER_YEAR = 365.2425;
 /** Who has married has a child after so many months at the soonest, and another after as many again and more. */
 const FIRST_MONTHS = 9, NEXT_MONTHS = 18;
@@ -81,11 +85,27 @@ const tell = (w: World, ...news: Parameters<typeof tellFamily<FamilyNews>>) => {
   if (greatDayOf({ kind, data: { ...news[3], relation: relation ?? '' } }) !== null || !isTooMuchToTell(w)) tellFamily(w, kind, id, news[3], otherId);
 };
 
+/** Somebody of a great family of the world for them to marry, if they are of that of who is played: one time in so many, and up to twice as often the more its name is worth; null for nobody. */
+function marriesInto(w: World, id: Id, sex: 'm' | 'f', u: (which: number) => number): Id | null {
+  const mine = playedHouse(w);
+  if (mine === null || w.persons[id]!.familyId !== mine || u(INTO) >= w.pack.params.houses.ways.among * (1 + prestigeOf(w, mine))) return null;
+  const all = among(w, id, sex);
+  return all[Math.floor(u(WHOM) * all.length)] ?? null;
+}
+
 function marry(w: World, id: Id): void {
   const { sameSex, yearsApart: [least, most] } = w.pack.params.dynasty.relatives;
   const { sex, birthDay } = w.persons[id]!;
   const u = (which: number) => hash01(w.seed, id, MEETING_DRAW, w.day, which);
   const theirs = (u(SEX) < sameSex) === (sex === 'm') ? 'm' : 'f';
+  const into = marriesInto(w, id, theirs, u);
+  if (into !== null) {
+    beginWedding(w, id, into);
+    tell(w, w, 'married', id, { by: 'relative' }, into);
+    keepDay(w, id, 'wedding', { otherId: into });
+    joinByWedding(w, id, into);
+    return;
+  }
   // So many years younger, or older below zero; and of age.
   const born = Math.min(birthDay + Math.round((least + (most - least) * u(YOUNGER)) * DAYS_PER_YEAR), w.day - Math.ceil(20 * DAYS_PER_YEAR));
   const lastName = lastNameFor(w, id, w.day);

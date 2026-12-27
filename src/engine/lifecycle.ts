@@ -24,6 +24,7 @@ import { createPerson } from './people';
 import { noteFailure } from './remembered';
 import { chance, pick, randInt, randNormal } from './rng';
 import { addRole, clearCompanyRoles, rolesOf } from './roles';
+import { onFailure } from './prestige';
 import { tellOfferLost } from './purchases';
 import { mineIs } from './red';
 import { isSpared, noteSavingVote, voidRoundsOf } from './rounds';
@@ -438,6 +439,7 @@ export function endCompany(
   const marks = fate === 'bankrupt' || (fate === 'liquidated' && !isHolding(company)) ? onCompanyEvent(w, company, fate) : [];
   if (fate === 'bankrupt') {
     onBankruptcy(w, company);
+    onFailure(w, company);
     markFailure(w, company);
     noteFailure(w, company);
   }

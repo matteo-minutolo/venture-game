@@ -10,6 +10,7 @@ import { basisOf } from './basis';
 import { takeWithCost } from './gifts';
 import { foundOf, isMinor, kinOf, relationOf, relativesOf, spouseOf } from './kin';
 import { balance, transfer } from './ledger';
+import { slightHouses } from './houseTies';
 import { tellEstate } from './legacy';
 import type { EstateTold } from './legacy';
 import { WORLD } from './types';
@@ -220,6 +221,7 @@ export function settleEstate(w: World, deadId: Id, parts: EstatePart[]): EstateP
   });
   // The weight of the kind is that of who has just less than enough: a part of it, and three times it for nothing at all.
   for (const { personId, against, weight } of slights) note(w, personId, against, 'slighted', undefined, undefined, weight / w.pack.params.bonds.weights.slighted);
+  slightHouses(w, slights);
   return parts;
 }
 

@@ -127,15 +127,20 @@ export function foundHouses(w: World): void {
 
 // ---- As the years go by
 
-/** Whether something still holds the family up: all together they decide for an established company, or one of them is among the richest, or its name is known. */
-function holdsUp(w: World, familyId: Id, rich: () => readonly Id[]): boolean {
-  const members = membersOf(w, familyId);
+/** Whether those people all together decide for an established company. */
+export function decidesForGrown(w: World, members: readonly Id[]): boolean {
   const under = new Set(members.flatMap((id) => companiesDecidedBy(w, id)));
   for (const id of under) {
     const c = companyOf(w, id);
     if (!isHolding(c) && isEstablished(c) && 2 * members.reduce((sum, one) => sum + decidedBy(w, c, one), 0) > c.sharesOutstanding) return true;
   }
-  return prestigeStars(w, familyId) >= w.pack.params.houses.rise.stars || members.some((id) => rich().includes(id));
+  return false;
+}
+
+/** Whether something still holds the family up: all together they decide for an established company, or one of them is among the richest, or its name is known. */
+function holdsUp(w: World, familyId: Id, rich: () => readonly Id[]): boolean {
+  const members = membersOf(w, familyId);
+  return decidesForGrown(w, members) || prestigeStars(w, familyId) >= w.pack.params.houses.rise.stars || members.some((id) => rich().includes(id));
 }
 
 /**

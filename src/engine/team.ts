@@ -19,6 +19,7 @@ import { heldForOffer, succession } from './jobs';
 import { isHolding } from './holdings';
 import { familyLeader } from './houseWork';
 import { isMinor } from './kin';
+import { headSentAway } from './houseTies';
 import { isTooEarly, putEarly, unrestIn } from './placing';
 import { GROUP_DRAW, isFamilyKinId } from './kinIds';
 import { abilityStars } from './knowledge';
@@ -484,7 +485,10 @@ export function appointCeo(
   // Asked while who leads it is still there: it is their doing.
   const isEarly = personId !== null && how !== 'founded' && isTooEarly(w, c, personId, 'ceo');
   const { events } = w.pack.params.fame;
-  if (how === 'dismissed') noteOusted(w, c);
+  if (how === 'dismissed') {
+    noteOusted(w, c);
+    headSentAway(w, c);
+  }
   const troubled = how === 'resigned' && inCrisis(w, c);
   const chosen = personId ?? familyLeader(w, c) ?? bestOf(w, chooserOf(w, c), findCandidates(w, c, 'ceo'), 'ceo');
   const ceo = chosen === null ? createPerson(w) : w.persons[chosen];
@@ -564,6 +568,7 @@ function appointHead(w: World, c: Company, personId: Id | null, how: LeaveHow | 
     .map((id) => ({ id, at: hash01(w.seed, c.id, GROUP_DRAW, FOR_HEAD, w.day, id) })).sort((a, b) => a.at - b.at)[0]?.id;
   const chosen = personId ?? couldLeadHolding(w, c, how === 'dismissed')[0] ?? anybody();
   const head = chosen === undefined ? createPerson(w) : w.persons[chosen]!;
+  if (how === 'dismissed') headSentAway(w, c);
   if (rolesOf(w, outgoing).some((role) => role.companyId === c.id && role.kind === 'ceo')) removeRole(w, outgoing, c.id, 'ceo');
   addRole(w, { personId: head.id, companyId: c.id, kind: 'ceo', area: null, sinceDay: w.day });
   [c.ceoId, c.ceoSinceDay] = [head.id, w.day];

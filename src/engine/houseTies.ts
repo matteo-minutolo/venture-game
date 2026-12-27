@@ -1,11 +1,26 @@
 /**
- * Alliances and feuds between great families: how each begins, what keeps it alive, how it ends, and the only thing that comes of it, how inclined one is towards the other (`houseLean`), read by bonds.ts inside
- * what everybody asks already. No action is there because of a tie: it tips what would have been decided anyway, and never against a clear interest.
+ * Alliances and feuds between great families: how each begins, what keeps it alive, how it ends, whom one may meet by one, and the only thing that comes of it, how inclined one is towards the other
+ * (`houseLean`), read by bonds.ts inside what everybody asks already. No action is there because of a tie: it tips what would have been decided anyway, and never against a clear interest.
+ *
+ * Whatever sets two of them against each other, or joins them, says so here by one line where it happens: a wedding and its end (household.ts), a company taken (mna.ts), somebody sent away (team.ts), an estate
+ * (estate.ts). Between two of the world years as partners do it too, by `hash01` alone.
  */
-import { addMonths } from './calendar';
+import { blocOf, companiesDecidedBy, decidedBy, voiceOf, waysOf } from './blocs';
+import { seenOpinion } from './bonds';
+import { controllerOf } from './board';
+import { addMonths, ymd } from './calendar';
 import { tellHouse } from './greatHouses';
-import { houseOf, isHouse } from './houses';
-import type { CommandResult, ErrorCode, HouseCommand, HouseReason, HouseTie, Id, World } from './types';
+import { isHolding } from './holdings';
+import { houseOf, isHouse, membersOf, playedHouse } from './houses';
+import { HOUSE_DRAW } from './kinIds';
+import { estimate, middle, publicNetWorth } from './knowledge';
+import { balance, transfer } from './ledger';
+import { bumpPrestige } from './prestige';
+import { hash01 } from './rng';
+import { seatOf } from './roles';
+import { WORLD } from './types';
+import type { Cents, CommandResult, Company, Day, ErrorCode, HouseCommand, HouseReason, HouseTie, Id, Motion, World } from './types';
+import { companyOf } from './util';
 
 const refuse = (error: ErrorCode): CommandResult => ({ ok: false, error });
 
@@ -33,7 +48,15 @@ export function houseLean(w: World, from: Id, to: Id, thinks = 0): number {
   return thinks * way <= -ownMind ? 0 : way * lean;
 }
 
-/** From today the two are allies, or at feud: in place of what there was between them, if it was something else; and if it was the same, for as long again from today. Nothing between who is no great family. */
+// ---- One begins, and ends
+
+/** Whether the family has as many of that kind as one has at most. */
+const hasEnough = (w: World, familyId: Id, kind: HouseTie['kind']): boolean => tiesWith(w, familyId).filter(({ tie }) => tie.kind === kind).length >= w.pack.params.houses.ties.most;
+
+/**
+ * From today the two are allies, or at feud: in place of what there was between them, if it was something else; and if it was the same, for as long again from today. Nothing between who is no great family, nor for
+ * one that has as many of the kind as there may be: then what was there is only over.
+ */
 export function makeTie(w: World, one: Id, other: Id, kind: HouseTie['kind'], why: HouseReason, personIds: readonly Id[] = []): boolean {
   if (one === other || !isHouse(w, one) || !isHouse(w, other)) return false;
   const { allianceYears, feudYears } = w.pack.params.houses.ties, until = addMonths(w.day, 12 * (kind === 'alliance' ? allianceYears : feudYears));
@@ -41,6 +64,11 @@ export function makeTie(w: World, one: Id, other: Id, kind: HouseTie['kind'], wh
   if (before?.kind === kind) {
     before.until = Math.max(before.until, until);
     return true;
+  }
+  if (hasEnough(w, one, kind) || hasEnough(w, other, kind)) {
+    // What there was is over all the same: nobody is an ally of who has left them, nor at feud with their in-laws.
+    if (before !== null) endTie(w, before, kind === 'alliance' ? 'peace' : 'gone');
+    return false;
   }
   const [a, b] = one < other ? [one, other] : [other, one];
   w.houseTies = [...w.houseTies.filter((tie) => tie !== before), { a, b, kind, since: w.day, until, why, personIds: [...personIds] }].sort((x, y) => x.a - y.a || x.b - y.b);
@@ -59,19 +87,220 @@ export function endTiesOf(w: World, familyId: Id): void {
   for (const { tie } of tiesWith(w, familyId)) endTie(w, tie, 'gone');
 }
 
-/**
- * Each first of the month: what has come to its end is over. STUB of Task 25 for the rest: a marriage that goes on between the two keeps an alliance alive, and years as partners begin one; and who calls `makeTie`,
- * from where a company is taken against votes, a head is sent away, a marriage ends, an heir feels left out.
- */
-export function stepTiesMonth(w: World): void {
-  for (const tie of w.houseTies) if (tie.until <= w.day) endTie(w, tie, 'time');
+// ---- What sets them against each other, and what joins them
+
+/** The great family somebody was born to, or is played for: not that of who they have married. */
+function bornIn(w: World, id: Id): Id | null {
+  if (id === w.playerId) return playedHouse(w);
+  const familyId = w.persons[id]?.familyId;
+  return familyId !== undefined && isHouse(w, familyId) ? familyId : null;
 }
 
-/** STUB of Task 25. What can be told already is: to whom one may not ask. */
+/** Two of two of them have married: their families are allies from today, whatever there was between them. */
+export function joinByWedding(w: World, one: Id, other: Id): void {
+  const [a, b] = [bornIn(w, one), bornIn(w, other)];
+  if (a !== null && b !== null) makeTie(w, a, b, 'alliance', 'wedding', [one, other]);
+}
+
+/** Two of two of them have separated: it is a feud, and does no good to the name of either. */
+export function setApart(w: World, one: Id, other: Id): void {
+  const [a, b] = [bornIn(w, one), bornIn(w, other)];
+  if (a === null || b === null || a === b) return;
+  makeTie(w, a, b, 'feud', 'separation', [one, other]);
+  for (const familyId of [a, b]) bumpPrestige(w, familyId, -w.pack.params.houses.prestige.quarrel);
+}
+
+/** Who feels left out of what somebody has left (`slightsOf`): between two families it is a feud, and within one a quarrel, that costs it some of its name, once. */
+export function slightHouses(w: World, slights: readonly { personId: Id; against: Id }[]): void {
+  const torn = new Set<Id>();
+  for (const { personId, against } of slights) {
+    const [one, other] = [houseOf(w, personId), houseOf(w, against)];
+    if (one === null || other === null) continue;
+    if (one === other) torn.add(one);
+    else makeTie(w, one, other, 'feud', 'slight', [personId, against]);
+  }
+  for (const familyId of torn) bumpPrestige(w, familyId, -w.pack.params.houses.prestige.quarrel);
+}
+
+/** Who decides in the end for what that holder does, and of which great family: of a fund the family whose it is, of a company who has more than half of it. Null where nobody does, or they are of none. */
+function rulerOf(w: World, holderId: Id): { personId: Id; familyId: Id } | null {
+  const seen = new Set<Id>();
+  for (let id: Id | null = holderId; id !== null && !seen.has(id);) {
+    seen.add(id);
+    const fund = w.funds[id], c: Company | undefined = w.companies[id];
+    if (fund !== undefined) return fund.familyId !== null && isHouse(w, fund.familyId) ? { personId: w.houses[fund.familyId]!.headId, familyId: fund.familyId } : null;
+    if (c === undefined) {
+      const familyId = houseOf(w, id);
+      return familyId === null ? null : { personId: id, familyId };
+    }
+    id = isHolding(c) ? voiceOf(w, id) : controllerOf(blocOf(w, c), c.sharesOutstanding);
+  }
+  return null;
+}
+
+/**
+ * Who has voted against the sale of a company in which they have a part that counts, and is of a great family: asked before it changes hands. What is returned is for when it has: those families are at feud from that
+ * day with that of who decides for the buyer.
+ */
+export function takenAgainst(w: World, { companyId, votes, payload }: Motion): () => void {
+  const c = w.companies[companyId];
+  if (c === undefined || Object.keys(w.houses).length === 0) return () => {};
+  const buyer = rulerOf(w, payload.acquirerId!), least = w.pack.params.houses.ties.partnersPart * c.sharesOutstanding;
+  const against = buyer === null ? [] : Object.keys(votes).map(Number).filter((id) => votes[id] === 'no' && decidedBy(w, c, id) >= least).flatMap((id) => rulerOf(w, id) ?? []);
+  return () => { for (const { personId, familyId } of against) makeTie(w, familyId, buyer!.familyId, 'feud', 'takeover', [personId, buyer!.personId]); };
+}
+
+/** Whose doing it is that who leads the company goes: who has more than half of it, or else whoever weighed most among those who voted so. */
+function whoSentAway(w: World, c: Company): Id | null {
+  const controller = controllerOf(blocOf(w, c), c.sharesOutstanding);
+  if (controller !== null) return controller;
+  for (let i = w.motionIds.length - 1; i >= 0; i--) {
+    const { kind, companyId, status, payload, votes } = w.motions[w.motionIds[i]!]!;
+    if (kind !== 'replaceCeo' || companyId !== c.id || status !== 'passed' || payload.ceoId !== c.ceoId) continue;
+    const yes = Object.keys(votes).map(Number).filter((id) => votes[id] === 'yes').map((id) => seatOf(c, id)?.holderId ?? id);
+    return yes.sort((a, b) => decidedBy(w, c, b) - decidedBy(w, c, a) || a - b)[0] ?? null;
+  }
+  return null;
+}
+
+/** Who leads the company is about to go, sent away: if they decide for a great family, and it is the doing of another, it is a feud. */
+export function headSentAway(w: World, c: Company): void {
+  const familyId = houseOf(w, c.ceoId);
+  if (familyId === null || w.houses[familyId]!.headId !== c.ceoId) return;
+  const doer = whoSentAway(w, c), other = doer === null ? null : rulerOf(w, doer);
+  if (other !== null) makeTie(w, familyId, other.familyId, 'feud', 'dismissal', [c.ceoId, other.personId]);
+}
+
+/** What a life card about somebody of a great family leaves between it and that of who is played (`LifeEffect`): an alliance, or a feud; null, peace, if there was one. */
+export function tieByCard(w: World, personId: Id, kind: HouseTie['kind'] | null): void {
+  const mine = playedHouse(w), theirs = houseOf(w, personId);
+  if (mine === null || theirs === null) return;
+  const tie = tieBetween(w, mine, theirs);
+  if (kind !== null) makeTie(w, mine, theirs, kind, 'card', [w.playerId!, personId]);
+  else if (tie?.kind === 'feud') endTie(w, tie, 'peace');
+}
+
+// ---- Partners
+
+/** Since when somebody has had a part of the company, by themself or through what they decide for: the longest of their ways. */
+const partSince = (w: World, c: Company, personId: Id): Day => Math.min(...waysOf(w, c, personId).map(({ holderId }) => w.heldSince[`${holderId}:${c.id}`] ?? w.day), w.day);
+
+/** The other great families who have, as this one, a part that counts of the same company (`HouseParams.ties.partnersPart`), with that in which both have had it for longest; by ascending family. */
+export function housePartnersOf(w: World, familyId: Id): { withId: Id; companyId: Id; since: Day }[] {
+  const { partnersPart } = w.pack.params.houses.ties, best = new Map<Id, { withId: Id; companyId: Id; since: Day }>();
+  const members = membersOf(w, familyId);
+  for (const companyId of new Set(members.flatMap((id) => companiesDecidedBy(w, id)))) {
+    const c = companyOf(w, companyId);
+    if (isHolding(c)) continue;
+    const by = blocOf(w, c), least = partnersPart * c.sharesOutstanding, parts = new Map<Id, { shares: number; since: Day }>();
+    for (const key in by) {
+      const id = Number(key), theirs = houseOf(w, id);
+      if (theirs === null) continue;
+      const had = parts.get(theirs) ?? { shares: 0, since: w.day };
+      parts.set(theirs, { shares: had.shares + by[id]!, since: Math.min(had.since, partSince(w, c, id)) });
+    }
+    const own = parts.get(familyId);
+    if (own === undefined || own.shares < least) continue;
+    for (const [withId, { shares, since }] of parts) {
+      if (withId === familyId || shares < least) continue;
+      const both = Math.max(since, own.since), known = best.get(withId);
+      if (known === undefined || both < known.since) best.set(withId, { withId, companyId, since: both });
+    }
+  }
+  return [...best.values()].sort((a, b) => a.withId - b.withId);
+}
+
+/** Whether they have been partners for as long as it takes to become more than that. */
+const forLong = (w: World, since: Day): boolean => addMonths(since, 12 * w.pack.params.houses.ties.partnersYears) <= w.day;
+
+/** Whether somebody of the one is married to somebody of the other. */
+const isJoined = (w: World, one: Id, other: Id): boolean => (w.families[one]?.memberIds ?? []).some((id) => {
+  const spouse = bornIn(w, id) === one ? w.persons[id]?.wed?.to : undefined;
+  return spouse !== undefined && bornIn(w, spouse) === other;
+});
+
+/** Which of the draws of a year of a family says whether it has come to be the ally of a partner. */
+const ALLIES = 30;
+
+/**
+ * Each first of the month: an alliance goes on for as long as two of the two families are married, and for its years after that; what has come to its end is over; and of the families of the world whose month it is
+ * (as in `stepHousesMonth`) one that has been for many years a partner of another, with nothing between them, now and then becomes its ally.
+ */
+export function stepTiesMonth(w: World): void {
+  const { allianceYears, partnersY } = w.pack.params.houses.ties;
+  for (const tie of w.houseTies) {
+    if (tie.kind === 'alliance' && isJoined(w, tie.a, tie.b)) tie.until = Math.max(tie.until, addMonths(w.day, 12 * allianceYears));
+    if (tie.until <= w.day) endTie(w, tie, 'time');
+  }
+  if (w.pack.params.houses.reach !== 'world') return;
+  const { y, m } = ymd(w.day), mine = playedHouse(w);
+  for (const familyId of Object.keys(w.houses).map(Number)) {
+    if (familyId % 12 !== m - 1 || familyId === mine) continue;
+    for (const { withId, since } of housePartnersOf(w, familyId)) {
+      // Each pair once a year; that of who is played is for them to ask.
+      if (withId < familyId || withId === mine || !forLong(w, since) || tieBetween(w, familyId, withId) !== null || hash01(w.seed, familyId, withId, HOUSE_DRAW, y, ALLIES) >= partnersY) continue;
+      makeTie(w, familyId, withId, 'alliance', 'partners', [w.houses[familyId]!.headId, w.houses[withId]!.headId]);
+    }
+  }
+}
+
+// ---- Whom one may meet by them
+
+/**
+ * Whom the great families that who is played has to do with introduce to them, friends of friends: an ally, or a partner in a company, their own people (`near`); and an ally those of all the others too, whom they know
+ * for being one, but for who is at feud with that of the player.
+ */
+export function introducedToPlayer(w: World): Map<Id, 'near' | 'far'> {
+  const mine = playedHouse(w), known = new Map<Id, 'near' | 'far'>();
+  if (mine === null || Object.keys(w.houses).length < 2) return known;
+  const allies = tiesWith(w, mine).flatMap(({ withId, tie }) => (tie.kind === 'alliance' ? [withId] : []));
+  const near = new Set([...allies, ...housePartnersOf(w, mine).map(({ withId }) => withId)]);
+  for (const familyId of allies.length > 0 ? Object.keys(w.houses).map(Number) : near) {
+    if (familyId === mine || (!near.has(familyId) && tieBetween(w, mine, familyId)?.kind === 'feud')) continue;
+    for (const id of membersOf(w, familyId)) known.set(id, near.has(familyId) ? 'near' : known.get(id) ?? 'far');
+  }
+  return known;
+}
+
+// ---- What the player asks
+
+/** What may be asked of a family today, and why not; `peace` is null where there is no feud. It is what the page says and what is answered: by what the player can tell of who decides for them (R178). */
+export interface TieTerms { alliance: ErrorCode | null; peace: { cost: Cents; block: ErrorCode | null } | null }
+
+/** What peace costs: a part of what everybody would say who decides for them is worth. */
+function costOfPeace(w: World, headId: Id): Cents {
+  const { value } = publicNetWorth(w, headId, (id) => estimate(w, WORLD, companyOf(w, id), 'valuation'));
+  return Math.max(0, Math.round(w.pack.params.houses.ties.peacePart * middle(value)));
+}
+
+export function tieTerms(w: World, playerId: Id, familyId: Id): TieTerms {
+  const mine = houseOf(w, playerId);
+  if (mine === null || familyId === mine || !isHouse(w, familyId)) return { alliance: 'notAHouse', peace: null };
+  const { ownMind, restMonths } = w.pack.params.houses.ties, { headId } = w.houses[familyId]!, tie = tieBetween(w, mine, familyId);
+  const thinks = seenOpinion(w, headId)?.value ?? 0;
+  if (tie !== null) {
+    const isDeaf = addMonths(tie.since, restMonths) > w.day || thinks <= -ownMind;
+    return { alliance: 'houseTied', peace: tie.kind === 'feud' ? { cost: costOfPeace(w, headId), block: isDeaf ? 'wontHear' : null } : null };
+  }
+  const isNear = isJoined(w, mine, familyId) || isJoined(w, familyId, mine) || housePartnersOf(w, mine).some(({ withId, since }) => withId === familyId && forLong(w, since));
+  if (!isNear) return { alliance: 'nothingInCommon', peace: null };
+  return { alliance: thinks < 0 || hasEnough(w, mine, 'alliance') || hasEnough(w, familyId, 'alliance') ? 'wontHear' : null, peace: null };
+}
+
 export function carryOutTie(w: World, playerId: Id, cmd: HouseCommand): CommandResult {
-  const mine = houseOf(w, playerId), { familyId } = cmd;
-  if (mine === null || familyId === mine || !isHouse(w, familyId)) return refuse('notAHouse');
-  const tie = tieBetween(w, mine, familyId);
-  if (cmd.c === 'offerPeace') return refuse(tie?.kind === 'feud' ? 'wontHear' : 'noFeud');
-  return refuse(tie === null ? 'nothingInCommon' : 'houseTied');
+  const mine = houseOf(w, playerId), { familyId } = cmd, { alliance, peace } = tieTerms(w, playerId, familyId);
+  if (mine === null || alliance === 'notAHouse') return refuse('notAHouse');
+  const { headId } = w.houses[familyId]!;
+  if (cmd.c === 'proposeAlliance') {
+    if (alliance !== null) return refuse(alliance);
+    makeTie(w, mine, familyId, 'alliance', 'asked', [playerId, headId]);
+    return { ok: true };
+  }
+  if (peace === null) return refuse('noFeud');
+  if (peace.block !== null) return refuse(peace.block);
+  if (cmd.cost !== peace.cost) return refuse('termsChanged');
+  if (peace.cost > Math.max(0, balance(w, playerId))) return refuse('insufficientCash');
+  transfer(w, playerId, headId, peace.cost, 'settlement');
+  endTie(w, tieBetween(w, mine, familyId)!, 'peace');
+  return { ok: true };
 }

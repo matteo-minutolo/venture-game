@@ -14,6 +14,7 @@ import { setExtra } from './columns';
 import { fameOf, fameStars } from './fame';
 import { beginWedding, endCourtship, endWedding, livingCostM, tellFamily } from './household';
 import { freeFirstName } from './identities';
+import { introducedToPlayer, joinByWedding } from './houseTies';
 import { incomeM } from './jobs';
 import { isCloseKin, kinOf, relationOf, spouseOf } from './kin';
 import { MEETING_DRAW, isKinId } from './kinIds';
@@ -68,9 +69,9 @@ function mayMeet(w: World, person: Person, quarter: Day): boolean {
     && relationOf(w, me.id, id) === null && !isCloseKin(w, me.id, id);
 }
 
-/** Whether that is a place for them: friends of friends are known already; at work are those who have a post; at a charity there is everybody, elsewhere who is not too famous. */
-function isThere(w: World, id: Id, place: MeetingPlace): boolean {
-  if (place === 'charity') return true;
+/** Whether that is a place for them: friends of friends are known already, or `introduced` by a great family that is an ally of theirs or a partner; at work are those who have a post; at a charity there is everybody, elsewhere who is not too famous. */
+function isThere(w: World, id: Id, place: MeetingPlace, introduced: ReadonlyMap<Id, unknown>): boolean {
+  if (place === 'charity' || introduced.has(id)) return true;
   if (place === 'friends' && w.player!.met[id] === undefined) return false;
   if (place === 'work' && rolesOf(w, id).every(({ kind }) => kind === 'shareholder')) return false;
   return fameStars(fameOf(w, id)) <= fameStars(fameOf(w, w.playerId)) + STARS_ABOVE;
@@ -125,9 +126,11 @@ export function partnersFor(w: World, place: MeetingPlace, sex: 'm' | 'f' | null
   const quarter = quarterStart(w.day);
   const cost = costOf(w, place);
   const rank = (id: Id) => hash01(w.seed, id, MEETING_DRAW, quarter, MEETING_PLACES.indexOf(place), RANK);
+  const introduced = place === 'friends' ? introducedToPlayer(w) : new Map<Id, 'near' | 'far'>();
   const here = Object.keys(w.persons).map((id) => w.persons[Number(id)]!)
-    .filter((person) => (sex === null || person.sex === sex) && !isKinId(person.id) && isThere(w, person.id, place) && mayMeet(w, person, quarter))
-    .map((person) => ({ person, rank: rank(person.id) })).sort((a, b) => a.rank - b.rank).slice(0, known)
+    .filter((person) => (sex === null || person.sex === sex) && !isKinId(person.id) && isThere(w, person.id, place, introduced) && mayMeet(w, person, quarter))
+    // Whom somebody introduces comes before whom one happens to know, and their own before the others.
+    .map((person) => ({ person, rank: rank(person.id) - (introduced.get(person.id) === 'near' ? 2 : introduced.has(person.id) ? 1 : 0) })).sort((a, b) => a.rank - b.rank).slice(0, known)
     .map(({ person }) => offerOf(w, person, person.id, cost));
   const others = Array.from({ length: offers - here.length }, (_, index): PartnerOffer[] => {
     const one = newcomer(w, place, quarter, sex, index);
@@ -242,6 +245,7 @@ function marry(w: World, me: Id, cost: Cents): CommandResult {
   beginWedding(w, me, withId, { ownWorth: ownWorth(w, me), warmth, lately });
   discover(w, withId, ALL);
   tellFamily(w, 'married', withId, { by: 'player' });
+  joinByWedding(w, me, withId);
   for (const id of theirRelatives(w, withId)) note(w, id, me, 'marriedIn');
   return DONE;
 }

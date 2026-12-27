@@ -87,7 +87,7 @@ describe('a name', () => {
     expect(after(mostLed + 3)).toBeCloseTo(mostLed * ledY, 9);
     for (const none of [after(1, { distressMonths: 2 }), after(1, {}, 100), after(1, {}, 800, false)]) expect(none).toBeCloseTo(0, 9);
     // One that has not grown yet says nothing of them, and holds nothing up.
-    expect(after(1, { stage: 'seed' })).toBeLessThanOrEqual(0);
+    expect(after(1, { stage: 'seed' })).toBeCloseTo(-0.2 * scene().w.pack.params.houses.prestige.fadeY, 9);
   }, 60_000);
 
   it('is made by who founds a company that becomes a great one, once', () => {

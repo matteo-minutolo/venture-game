@@ -11,7 +11,7 @@ import { loadDataPack } from '../../src/engine/datapack';
 import { holderFavours, openMotion } from '../../src/engine/governance';
 import { beginWedding, endWedding } from '../../src/engine/household';
 import { membersOf } from '../../src/engine/houses';
-import { endTie, housePartnersOf, makeTie, stepTiesMonth, tieBetween, tieByCard, tieTerms } from '../../src/engine/houseTies';
+import { endTie, housePartnersOf, introducedToPlayer, makeTie, stepTiesMonth, tieBetween, tieByCard, tieTerms } from '../../src/engine/houseTies';
 import { checkInvariants } from '../../src/engine/invariants';
 import { aiEstimateValue } from '../../src/engine/investors';
 import { kinOf } from '../../src/engine/kin';
@@ -391,6 +391,18 @@ describe('a family can be met', () => {
       w.persons[grown]!.birthDay -= 30 * 366;
       expect(partnersFor(w, 'friends', null).map(({ id }) => id)).not.toContain(grown);
     }
+  }, 60_000);
+
+  it('an ally introduces those of the other great families too, after their own; not of one that is at feud with that of the player', () => {
+    const { w, mine, ally, foe, heads: [one, other] } = scene();
+    makeTie(w, mine, ally, 'alliance', 'card');
+    expect([introducedToPlayer(w).get(one), introducedToPlayer(w).get(other)]).toEqual(['near', 'far']);
+    makeTie(w, mine, foe, 'feud', 'card');
+    expect([introducedToPlayer(w).get(one), introducedToPlayer(w).get(other)]).toEqual(['near', undefined]);
+    // A partner only their own.
+    w.houseTies = [];
+    shared(w, [[w.playerId!, 500], [other, 500]], 1);
+    expect([introducedToPlayer(w).get(one), introducedToPlayer(w).get(other)]).toEqual([undefined, 'near']);
   }, 60_000);
 
   it('with one alliance, in most years somebody of a great family is among those the player may meet', () => {

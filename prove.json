@@ -1,0 +1,9 @@
+{
+  "check": {
+    "parts": [
+      "unit"
+    ],
+    "path": "tests/ui/realNames.test.tsx",
+    "repeat": 20
+  }
+}

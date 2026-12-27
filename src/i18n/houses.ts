@@ -2,7 +2,7 @@
 import type { HouseBlock, HouseNews } from '../engine/types';
 
 export const houseBlocks: Record<HouseBlock, string> = {
-  notAHouse: 'Questa non è una grande famiglia diversa dalla tua.',
+  notAHouse: 'Questa non è una delle altre grandi famiglie.',
   houseTied: 'Fra le vostre famiglie c’è già un’alleanza, o una lite.',
   nothingInCommon: 'Niente unisce ancora le due famiglie: serve un matrimonio, o anni da soci.',
   noFeud: 'Con questa famiglia non sei in lite.',
@@ -18,7 +18,7 @@ export const houseTags: Record<HouseNews, string> = {
 };
 
 export const housePlain: Record<HouseNews, { plain: string }> = {
-  houseRose: { plain: 'C’è una nuova grande famiglia.' }, houseFell: { plain: 'Una grande famiglia non è più tale.' }, houseWedding: { plain: 'Un matrimonio unisce due grandi famiglie.' },
+  houseRose: { plain: 'C’è una nuova grande famiglia.' }, houseFell: { plain: 'Una grande famiglia non è più tale.' }, houseWedding: { plain: 'Un matrimonio unisce due famiglie importanti.' },
   houseHead: { plain: 'Una grande famiglia ha una nuova guida.' }, houseDivided: { plain: 'Il patrimonio di una grande famiglia è stato diviso.' }, allianceMade: { plain: 'Due grandi famiglie sono alleate.' },
   feudBegun: { plain: 'Due grandi famiglie sono in lite.' }, houseTieOver: { plain: 'Fra due grandi famiglie è finita un’alleanza, o una lite.' }, prestigeChanged: { plain: 'Il prestigio della tua famiglia è cambiato.' },
   allianceWorn: { plain: 'Un’alleanza fra due grandi famiglie si è incrinata per un mercato.' },

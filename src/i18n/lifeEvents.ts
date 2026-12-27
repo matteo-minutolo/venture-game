@@ -115,7 +115,7 @@ export const lifeCard = {
   },
   /** What it surely does besides, however it ends: that it does, never how much. */
   stakes: {
-    esteem: 'Ci resterà male.', ends: 'Fra voi finirà qui.', rival: 'Diventerete rivali.', mayRival: 'Se va male, diventerete rivali.', mayFeud: 'Se va male, le vostre famiglie saranno in lite.', mayAlly: 'Se va bene, le vostre famiglie saranno alleate.', mayPeace: 'Se va bene, finisce la lite fra le vostre famiglie.', fame: 'La tua fama ne risentirà un po’.', talk: 'Se ne parlerà in giro.', trait: 'Ti cambierà il carattere, per sempre.',
+    esteem: 'Ci resterà male.', ends: 'Fra voi finirà qui.', rival: 'Diventerete rivali.', mayRival: 'Se va male, diventerete rivali.', mayFeud: 'Se va male, le vostre famiglie saranno in lite.', mayAlly: 'Se va bene, le vostre famiglie saranno alleate.', mayPeace: 'Se va bene, la lite fra le vostre famiglie durerà la metà, e la pace costerà meno.', fame: 'La tua fama ne risentirà un po’.', talk: 'Se ne parlerà in giro.', trait: 'Ti cambierà il carattere, per sempre.',
   } satisfies Record<LifeStake, string>,
   /** Whom it has brought. */
   met: 'Hai conosciuto {name}.',

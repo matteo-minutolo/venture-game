@@ -83,8 +83,8 @@ const LIFE_NEWS: readonly NewsKind[] = ['lifeSettled', 'lifeClosed', 'loanEnded'
 /** The same of their group, where it is of theirs: not what they have just done themself, nor what a page says better. */
 const isGroupNews = ({ kind, data, concernsPlayer }: News): boolean => concernsPlayer && (kind === 'holdingBlocked' || kind === 'othersJoined' || (kind === 'groupChanged' && data.what === 'forced'));
 
-/** Of the great families only what comes to be, or ends, between that of the player and another, and what their name is worth: not what they have just asked for, paid or chosen. */
-const isHouseNews = (w: World, { kind, data }: News): boolean => (kind === 'prestigeChanged' || ((kind === 'allianceMade' || kind === 'feudBegun' || kind === 'houseTieOver' || kind === 'allianceWorn') && data.why !== 'asked' && data.why !== 'card' && data.how !== 'peace'))
+/** Of the great families only what comes to be, or ends, between that of the player and another, what their name is worth, and whether theirs is one: not what they have just asked for, paid or chosen. */
+const isHouseNews = (w: World, { kind, data }: News): boolean => (kind === 'prestigeChanged' || ((kind === 'houseRose' || kind === 'houseFell') && data.ours === 1) || ((kind === 'allianceMade' || kind === 'feudBegun' || kind === 'houseTieOver' || kind === 'allianceWorn') && data.why !== 'asked' && data.why !== 'card' && data.how !== 'peace'))
   && [data.houseId, data.withId].includes(playedHouse(w) ?? -1);
 
 /** A price that somebody has named to them, or what has come of one: not one that they have just named. */
@@ -189,6 +189,9 @@ export function workToday(w: World): Work {
       work.answers.unshift({ ...post, outcome, why });
     }
   }
+  // What a wedding has made of two families is on the card of that day; what a separation has, the player has read before they chose it.
+  const isWed = work.great.days.some(({ house, kind }) => house !== undefined && kind !== 'greatHouse'), hasLeft = work.life.some(({ kind, data }) => kind === 'parted' && data.by === 'player');
+  work.life = work.life.filter(({ kind, data }) => !(isWed && kind === 'allianceMade' && data.why === 'wedding') && !(hasLeft && kind === 'feudBegun' && data.why === 'separation'));
   // Below zero says more than that little is left.
   work.companies = work.companies.filter(({ companyId, red }) => red !== undefined || !work.companies.some((other) => other.companyId === companyId && other.red !== undefined));
   // That their company has failed says that the post is gone too.

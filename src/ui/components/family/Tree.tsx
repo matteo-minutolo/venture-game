@@ -79,7 +79,8 @@ const Card = memo(function Card({ one: { node, x, y, isDirect }, size, isHere, h
   );
 });
 
-export function Tree({ meId, start }: { meId: Id; start?: Id | undefined }) {
+/** `isAsked`: a button has just opened it, and is gone: the keyboard goes to whom it begins with. */
+export function Tree({ meId, start, isAsked = false }: { meId: Id; start?: Id | undefined; isAsked?: boolean }) {
   const [rootId, setRootId] = useState(start ?? meId);
   const [here, setHere] = useState(rootId);
   const [opened, setOpened] = useState<Id[]>([]);
@@ -96,7 +97,7 @@ export function Tree({ meId, start }: { meId: Id; start?: Id | undefined }) {
   const page = useRef<HTMLDivElement>(null);
   /** Where the arrows were asked to go before the branch was there. */
   const wanted = useRef<{ from: Id; way: 'up' | 'down' } | null>(null);
-  const moved = useRef(false);
+  const moved = useRef(isAsked);
 
   /** First the tree, then the faces: to draw the first takes longer than all the rest. */
   const [hasFaces, setFaces] = useState(false);

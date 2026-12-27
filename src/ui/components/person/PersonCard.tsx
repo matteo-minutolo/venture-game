@@ -10,6 +10,7 @@ import { relationWord } from '../../../i18n/family';
 import { familyPage } from '../../../i18n/familyPage';
 import { housesPage } from '../../../i18n/housesPage';
 import { personCard as t } from '../../../i18n/person';
+import { fillFamily } from '../../../i18n/surnames';
 import { moments } from '../../../i18n/relations';
 import { schoolingText } from '../../schooling';
 import { Abilities } from '../Abilities';
@@ -60,7 +61,7 @@ function Head({ person }: { person: PersonView }) {
       <div className="person-who">
         <p className="person-family">
           <FamilyMark id={family.id} name={family.name} /> {fill(t.family, { name: family.name })}
-          {person.house !== undefined && <Link to="family" params={{ houseId: person.house.familyId }} className="tag tag-house">{fill(housesPage.card, { name: person.house.name })}</Link>}
+          {person.house !== undefined && <Link to="family" params={{ houseId: person.house.familyId }} className="tag tag-house">{fillFamily(housesPage.card, { name: person.house.name })}</Link>}
         </p>
         <h1>{name}</h1>
         <p className="person-tags">

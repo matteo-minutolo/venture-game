@@ -25,6 +25,7 @@ import type {
   ArrivalsView, AdoptionView, ChildView, ChildWord, ConditionView, CourtGestureView, CourtshipView, CoupleView, FamilyAskView, FamilyView, GreatDayView, PartnersView, PlacesView, SpouseView, TreeNode, TreeView,
 } from '../viewTypes';
 import { stateOf } from './common';
+import { weddingTieView } from './houses';
 import { lifePerson } from './news';
 
 const isPlaying = (w: World, obs: Id): boolean => stateOf(w, obs) !== null && familyGoesOn(w);
@@ -39,7 +40,7 @@ function gestureViews(w: World, lately: readonly number[]): CourtGestureView[] {
 }
 
 function coupleView(w: World, withId: Id, since: number, warmth: number, lately: readonly number[]): CoupleView {
-  return { person: lifePerson(w, withId)!, age: age(w, w.persons[withId]!), sinceIso: isoFromDay(since), closeness: closenessOf(w, warmth), gestures: gestureViews(w, lately) };
+  return { person: lifePerson(w, withId)!, age: age(w, w.persons[withId]!), sinceIso: isoFromDay(since), closeness: closenessOf(w, warmth), gestures: gestureViews(w, lately), ...weddingTieView(w, withId) };
 }
 
 function courtshipView(w: World): CourtshipView | null {
@@ -72,6 +73,12 @@ const postOf = (w: World, id: Id): ChildView['post'] => {
   return role === undefined ? null : { companyId: role.companyId, companyName: w.companies[role.companyId]?.name ?? '', kind: role.kind, area: role.area };
 };
 
+/** What a wedding has made of the two families, if they are allies since. */
+function alliedBy(w: World, id: Id): Pick<GreatDayView, 'house' | 'allianceYears'> {
+  const { house } = weddingTieView(w, id);
+  return house?.tie === 'alliance' ? { house: { familyId: house.familyId, name: house.name }, allianceYears: house.allianceYears } : {};
+}
+
 /** For so many days a great day is still fresh. */
 const FRESH_DAYS = 7;
 /** The great days of so many days, the newest first; nothing for any other observer. */
@@ -87,8 +94,10 @@ export function greatDayViews(w: World, obs: Id, days = FRESH_DAYS): GreatDayVie
     const isDeath = kind === 'death';
     found.push({
       newsId, kind, dateIso: isoFromDay(day), person, other: typeof data.otherId === 'number' ? lifePerson(w, data.otherId) : null,
-      relation: kind === 'myWedding' ? 'spouse' : kind === 'birth' ? 'child' : data.relation === undefined ? 'courted' : data.relation as Relation,
+      relation: kind === 'greatHouse' ? 'self' : kind === 'myWedding' ? 'spouse' : kind === 'birth' ? 'child' : data.relation === undefined ? 'courted' : data.relation as Relation,
       age: !isDeath ? null : typeof data.age === 'number' ? data.age : age(w, whoIs(w, person.id)!), how: kind !== 'birth' ? null : data.how === 'adopted' ? 'adopted' : 'born',
+      ...(kind === 'greatHouse' && { house: { familyId: Number(data.houseId), name: String(data.house) }, why: data.why === 'name' ? 'name' as const : 'rich' as const }),
+      ...(kind === 'myWedding' ? alliedBy(w, person.id) : kind === 'childWedding' && typeof data.otherId === 'number' ? alliedBy(w, data.otherId) : {}),
     });
   }
   return found;
@@ -173,7 +182,7 @@ export function partnersView(w: World, obs: Id, place: MeetingPlace, sex: 'm' | 
   return {
     ...none,
     offers: partnersFor(w, place, sex).map((offer) => ({
-      ...offer, age: age(w, { birthDay: offer.birthDay, deathDay: null }), block: block ?? (offer.cost > Math.max(0, balance(w, obs)) ? 'insufficientCash' : null),
+      ...offer, ...(offer.id !== null && weddingTieView(w, offer.id)), age: age(w, { birthDay: offer.birthDay, deathDay: null }), block: block ?? (offer.cost > Math.max(0, balance(w, obs)) ? 'insufficientCash' : null),
     })),
   };
 }

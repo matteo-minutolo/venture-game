@@ -1354,18 +1354,20 @@ export const HEAD_WHYS: readonly Head['why'][] = ['founded', 'inherited', 'retir
 export const MAX_SCALE = 100;
 
 /**
- * A great family: one of the world's, in games begun with them, or that of who is played (kept by houses.ts). Who is of it is not written: its living members (`Family.memberIds`), and who these have married
+ * A great family of the world, in games begun with them; or the family of who is played, which has ties and a name from the first day but is a great one only once it deserves it (`isGreat`; kept by houses.ts). Who is of it is not written: its living members (`Family.memberIds`), and who these have married
  * (`membersOf`). All of it is public.
  */
 export interface House {
   /** Who decides for it: alive; of the player's, who is played. */
   headId: Id;
-  /** The day it became one. */
+  /** The day it became one; of the player's, the day it began, great or not. */
   since: Day;
   /** 0..1, shown as fame is, from one star to five (kept by prestige.ts). */
   prestige: number;
-  /** Since when nothing holds it up any more: neither a company, nor wealth, nor a name; after some years it is a family as any other (`HouseParams.fall`). Never of the player's. */
+  /** Since when nothing holds it up any more: neither a company, nor wealth, nor a name; after some years it is a family as any other (`HouseParams.fall`). Of the player's only while it is a great one. */
   fadingSince?: Day;
+  /** Of the player's alone: since when it is a great one by the measure of the others, and until when it was. Absent until it has been one; `until` while it is one no more. */
+  great?: { since: Day; until?: Day };
 }
 
 /** Between two great families: one a pair, with a reason, a day and an end. Public from the first day, for so is what it comes from (kept by houseTies.ts). */

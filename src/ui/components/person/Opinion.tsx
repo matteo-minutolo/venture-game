@@ -2,13 +2,15 @@
 import { useState } from 'react';
 import type { Id } from '../../../engine/types';
 import type { GestureView, NewsView, OpinionView, PersonView } from '../../../engine/viewTypes';
-import { fmtDate, fmtExactMoney, fmtNumber } from '../../../i18n/format';
+import { fmtDate, fmtExactMoney, fmtNumber, fmtPctWithArticle } from '../../../i18n/format';
 import { fill, it } from '../../../i18n/it';
 import { lifeCardText, pointsText } from '../../../i18n/lifeEvents';
 import { approachText, gestures, moodText, opinion as t, owes, reasonText, tieWord } from '../../../i18n/relations';
+import { fillFamily } from '../../../i18n/surnames';
 import { useFace } from '../../faces';
 import { useSimQuery } from '../../useSimQuery';
 import { ProposalButton } from '../ConfirmDialog';
+import { Link } from '../Link';
 import { Panel } from '../Panel';
 import { Said } from '../Said';
 import './opinion.css';
@@ -67,7 +69,15 @@ function priceOf({ cost, attention, months }: GestureView): string {
   return fill(cost > 0 ? t.cost : t.attention, { sum: fmtExactMoney(cost), points: pointsText(attention), months: howLong });
 }
 
-function Gestures({ person: { id, name, gestures: all } }: { person: PersonView }) {
+/** Nobody can introduce the player: how that changes. */
+const NoWay = ({ house }: Pick<PersonView, 'house'>) => (
+  <span className="gesture-signs quiet">
+    {t.noWay}
+    {house !== undefined && <> {fillFamily(t.noWayHouse, { part: fmtPctWithArticle(house.part), family: house.name })} <Link to="family" params={{ houseId: house.familyId }}>{t.noWaySee}</Link></>}
+  </span>
+);
+
+function Gestures({ person: { id, name, gestures: all, house } }: { person: PersonView }) {
   const news = useSimQuery<{ rows: NewsView[] }>('news', 0, 8, true, ['approached']).answer?.value?.rows ?? [];
   /** What had been answered before the latest question: what is not among them is the answer to it. */
   const [known, setKnown] = useState<Id[] | null>(null);
@@ -94,7 +104,7 @@ function Gestures({ person: { id, name, gestures: all } }: { person: PersonView 
                     <span className={`setback-risk risk-${one.likely}`} title={t.likelyHelp}>{t.likely[one.likely]}</span>
                     <span className="quiet num">{priceOf(one)}</span>
                   </span>
-                ) : one.block !== 'askedLately' && <span className="gesture-signs quiet">{one.block === 'nothingToTeach' && one.ability === null ? t.nothingToTeach : it.errors[one.block]}</span>}
+                ) : one.block === 'noWay' ? <NoWay house={house} /> : one.block !== 'askedLately' && <span className="gesture-signs quiet">{one.block === 'nothingToTeach' && one.ability === null ? t.nothingToTeach : it.errors[one.block]}</span>}
               </div>
               {one.block === null && (
                 <ProposalButton

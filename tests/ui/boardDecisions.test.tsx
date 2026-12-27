@@ -106,6 +106,17 @@ describe('the decisions of the two bodies', () => {
     expect(commands).toEqual([{ c: 'castVote', motionId: 11, vote: 'yes' }]);
   });
 
+  test('a vote that has just closed says whose a tie between two families has tipped, and of nobody else why', async () => {
+    const { asked } = await show(decisions({ board: [item(), item({ id: 14 })] }));
+    const lia = { id: 313, name: 'Sara Poli', isPerson: true, sex: 'f' as const };
+    await act(async () => fireEvent.click(screen.getAllByRole('button', { name: 'Favorevole' })[0]!));
+    const closed = { ...item(), status: 'passed' as const, waitsForMe: false, leans: [{ who: lia, way: 'helped' as const, why: 'house' as const, sinceIso: '2027-03-02' }, { who: { ...lia, id: 311, name: 'Piero Mele' }, way: 'helped' as const, why: 'awe' as const }] };
+    await answerAll(asked, { decisions: decisions({ board: [item({ id: 14 })], recent: [closed] }), portfolio: [] });
+    const said = screen.getByRole('status').textContent!;
+    expect(said).toMatch(/la votazione si è chiusa e la proposta è approvata\. .*Sara Poli ha votato a tuo favore: le vostre famiglie sono alleate dal 2027\./);
+    expect(said).not.toContain('Piero Mele');
+  });
+
   test('says when an item waits for the meeting or was put off', async () => {
     const waiting = item({ id: 12, waitsForMeeting: true, votingFromIso: '2027-04-01', heads: { yes: 0, no: 0 }, boardVotes: item().boardVotes!.map((v) => ({ ...v, vote: null })) });
     const put = item({ id: 13, kind: 'dividend', summary: { total: 100_000_00 }, waitsForMeeting: true, deferred: true, votingFromIso: '2027-07-01' });

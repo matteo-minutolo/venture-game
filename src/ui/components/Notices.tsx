@@ -19,6 +19,7 @@ import { CompanyMark } from './CompanyMark';
 import { takenBy } from './JobOffers';
 import { Link } from './Link';
 import { NewsLine } from './NewsLine';
+import { FamilyMark } from './person/FamilyMark';
 import { PersonFace } from './person/Portrait';
 import { TraitSaid } from './person/TraitSaid';
 import { roleInText, roleText } from './RoleList';
@@ -335,7 +336,8 @@ function GreatDayNotice({ isTogether }: { isTogether: boolean }) {
       <div className="notice-lines">
         {days.map((day) => (
           <p key={day.newsId}>
-            <span className="notice-face"><PersonFace id={day.person.id} name={`${day.person.firstName} ${day.person.lastName}`} size="row" dead={day.kind === 'death'} /></span>
+            {day.kind === 'greatHouse' && day.house !== undefined ? <><FamilyMark id={day.house.familyId} name={day.house.name} size={18} /> </>
+              : <span className="notice-face"><PersonFace id={day.person.id} name={`${day.person.firstName} ${day.person.lastName}`} size="row" dead={day.kind === 'death'} /></span>}
             {greatDayText(day, mySex).title}
           </p>
         ))}

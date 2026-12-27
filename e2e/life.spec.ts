@@ -1,7 +1,7 @@
 /** What happens in the life of the player: a card answered, one left alone, whether it stops time; whom they know, and something asked of a friend. */
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
-import { openMine, openWorld, runTill, watchErrors } from './helpers';
+import { openMine, openWorld, runTill, runUntil, watchErrors } from './helpers';
 
 const go = (page: Page, name: RegExp) => page.getByRole('navigation').getByRole('link', { name }).click();
 const card = (page: Page) => page.getByTestId('life-card');
@@ -94,7 +94,8 @@ test('somebody says yes to teaching the player, and is mourned when they die', a
   await go(page, /^Persone/);
   await page.getByRole('button', { name: 'Mentore e allievi 1' }).click();
   await expect(page.getByTestId('known-person')).toHaveCount(1);
-  await runTill(page, async () => /2028/.test((await page.getByTestId('date').textContent())!), '4', 120_000);
+  // And no further: at full speed years go by while the page is looked at, and what is told of that January is no longer among the latest news.
+  await runUntil(page, '2028-01-01', '4', 120_000);
   await expect(page.getByRole('button', { name: 'Mentore e allievi 0' })).toBeVisible();
   await go(page, /^Panoramica/);
   await expect(page.locator('.news-line').filter({ hasText: /^Hai perso .+, che ti faceva da mentore\.$/ })).toBeVisible();

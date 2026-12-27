@@ -816,7 +816,7 @@ describe('what shares had cost goes with them wherever they go (R225)', () => {
     const wide = mkHolding(other, { ceoId: friend, holders: [[friend, 1_000], [leaver, 1_000]], cash: 40 * M });
     contributeTo(other, leaver, wide.id, sub.id, 600);
     // Not what has just come in.
-    other.day += 400;
+    other.day += 731;
     const all = other.persons[leaver]!.basis![wide.id]!, held = wide.shares[leaver]!;
     settleReshapeOf(other, { what: 'branch', companyId: sub.id, otherId: leaver, fromId: wide.id, shares: Math.floor(held / 4) });
     expect(other.persons[leaver]!.basis![wide.id]! + other.persons[leaver]!.basis![sub.id]!).toBeLessThanOrEqual(all);

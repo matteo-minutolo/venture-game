@@ -411,7 +411,8 @@ export function closeBuyoutsOf(w: World, personId: Id): number {
 /** Why the price named stands no more: one of the two has no shares or is dead, somebody decides again, or it has waited too long; null if it stands. */
 function whyGone(w: World, c: HoldingCompany): 'left' | 'agreed' | 'late' | null {
   const { byId, toId, until } = c.holding.buyout!;
-  if (![byId, toId].every((id) => (c.shares[id] ?? 0) > 0 && (w.persons[id]?.deathDay ?? null) === null)) return 'left';
+  // Of who is played, on the day they die it is closed with all the rest that is theirs (`closeBuyoutsOf`).
+  if (![byId, toId].every((id) => (c.shares[id] ?? 0) > 0 && (id === w.playerId || (w.persons[id]?.deathDay ?? null) === null))) return 'left';
   return c.holding.blockedSince === null ? 'agreed' : w.day < until ? null : 'late';
 }
 

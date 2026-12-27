@@ -8,7 +8,7 @@ import { loadDataPack } from '../../src/engine/datapack';
 import { fameOf } from '../../src/engine/fame';
 import { beginWedding, endWedding } from '../../src/engine/household';
 import { livePast, liveYear } from '../../src/engine/houseLives';
-import { countsMost, foundHouses, houseOf, isHouse, membersOf, stepHousesMonth } from '../../src/engine/houses';
+import { countsMost, endHouse, foundHouses, houseOf, isHouse, membersOf, stepHousesMonth } from '../../src/engine/houses';
 import { makeTie, tieBetween } from '../../src/engine/houseTies';
 import { checkInvariants } from '../../src/engine/invariants';
 import { kinOf, spouseOf } from '../../src/engine/kin';
@@ -436,6 +436,21 @@ describe('how they come and go', () => {
     w.cash[head] = 0;
     tidyMemory(w);
     for (const id of near) expect(w.persons[id], String(id)).toBeDefined();
+  });
+
+  it('once it is a great one no more a child still goes only when no parent is there to lose them', () => {
+    const { w, ally, heads: [head], children: [[grown, small]] } = scene(), spouse = spouseOf(w, head)!;
+    endHouse(w, ally, 'faded');
+    tidyMemory(w);
+    // The head has a company still; nobody else of them has anything.
+    for (const id of [head, spouse, grown, small]) expect(w.persons[id], String(id)).toBeDefined();
+    expect(checkInvariants(w)).toEqual([]);
+    for (const id of companiesOf(w, head)) transferShares(w, id, head, mkPerson(w).id, w.companies[id]!.shares[head]!);
+    leaveAllPosts(w, head, 'resigned');
+    for (const id of [head, spouse, grown, small]) transfer(w, id, WORLD, balance(w, id), 'living');
+    for (const id of [head, spouse]) die(w, id);
+    tidyMemory(w);
+    expect([w.persons[grown], w.persons[small]]).toEqual([undefined, undefined]);
   });
 
   it('with as many as are kept they have no more children, unless there are few young', () => {

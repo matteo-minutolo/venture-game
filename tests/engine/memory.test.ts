@@ -20,7 +20,7 @@ import type { Company, Id, World } from '../../src/engine/types';
 import type { NewsKind } from '../../src/engine/types';
 import { newsView, personView, rankingsView } from '../../src/engine/views';
 import { createWorld } from '../../src/engine/worldgen';
-import { mkCompany, mkInvestor, mkPerson, mkWorld, smallWorld, withPlayer, setSkill, withOneAbility } from './helpers';
+import { mkCompany, mkInvestor, mkPerson, mkWorld, smallWorld, withPlayer, setSkill, withoutGroups, withOneAbility } from './helpers';
 
 const give = (w: World, id: Id, amount: number) => transfer(w, WORLD, id, amount, 'seed');
 
@@ -358,7 +358,8 @@ describe('a world that lives on', () => {
   });
 
   it('opens a grown game of the version before with no dead among the living, and lighter', () => {
-    const w = createWorld(loadDataPack(rawFittizioIt), { seed: 703, scale: 0.05 });
+    // As worlds were then: nobody had come into it for a family.
+    const w = createWorld(withoutGroups(loadDataPack(rawFittizioIt)), { seed: 703, scale: 0.05 });
     const { ceoId, id } = w.companies[w.companyIds.find((c) => w.companies[c]!.stage === 'mature')!]!;
     // A family of long ago, whose last member led a large company and is in its story.
     const old = mkPerson(w, { firstName: 'Elsa', lastName: 'Antica', deathDay: w.day - 900, birthDay: w.day - 30_000, repIndustry: 0.3 });

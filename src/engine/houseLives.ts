@@ -9,6 +9,7 @@ import { bearChild, formBefore } from './children';
 import { tellHouse } from './greatHouses';
 import { beginWedding, endWedding } from './household';
 import { isHouse, membersOf } from './houses';
+import { isReal } from './identities';
 import { makeTie, tieBetween } from './houseTies';
 import { isCloseKin, isMinor, kinOf, spouseOf } from './kin';
 import { HOUSE_DRAW } from './kinIds';
@@ -26,10 +27,6 @@ const OF_AGE = 18;
 const YOUNGEST_SPOUSE = 20, MOST_APART = 12;
 /** Up to this age somebody may still have children in the years to come. */
 const YOUNG = 40;
-
-/** Whether the name of somebody, or of their family, is that of a real person. */
-export const isReal = ({ identities, persons }: World, id: Id): boolean =>
-  identities !== undefined && (identities.personIds.includes(id) || identities.familyIds.includes(persons[id]!.familyId));
 
 /** Whether the world decides how they live: alive, of age, and nobody whose life is seen to with the family of who is played (`isSeenTo`). It is not asked whether a deal with them would be one with oneself: that is so of whoever is of a family the player has married into, for ever, and they go on living. */
 export const livesByThemself = (w: World, id: Id): boolean => w.persons[id]?.deathDay === null && !isMinor(w, id) && !isReal(w, id) && !isSeenTo(w, id);

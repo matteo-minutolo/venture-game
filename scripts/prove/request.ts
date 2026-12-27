@@ -10,7 +10,8 @@
  *   }
  *
  * `minutes` (50 if left out) is how long a machine may play: near the end it begins no game that would not fit, and gives back what it has
- * done. `resume` is written by `prove.ts --riprendi`: the runs whose games are taken as they are, so that only the others are played.
+ * done. `resume` is written by `prove.ts --riprendi`: the runs whose games are taken as they are, so that only the others are played. `again`, with it: the worlds
+ * whose games are not taken, for a mend has changed them since.
  *
  * `soak` is the whole suite, always with the parameters of the commit; `screens` are the games of
  * scripts/screen.ts and `worlds` the statistics of scripts/soak.ts, both once for each variant.
@@ -40,6 +41,7 @@ const Request = z.strictObject({
   finale: z.boolean().default(false),
   minutes: z.int().min(1).max(300).default(50),
   resume: z.array(z.int().positive()).default([]),
+  again: z.array(z.int().positive()).default([]),
   check: Check.optional(),
   soak: z.strictObject({ firstSeed: z.int().positive(), files: z.array(z.string().regex(/^\w+$/)).min(1).optional() }).optional(),
   variants: z.record(z.string(), z.array(z.string().regex(/^[\w.]+=.+$/))).default({ base: [] })
@@ -88,6 +90,9 @@ export function overlapOf(one: Request, other: Request): string | null {
   }
   return null;
 }
+
+/** Whether that game is of one of those worlds, by its key. */
+export const isOfWorlds = (key: string, seeds: readonly number[]): boolean => [...key.matchAll(/\bseed (\d+)\b/g)].some(([, seed]) => seeds.includes(Number(seed)));
 
 /** The branches of the final runs on the same worlds: the bare name, and those of its parts. */
 export const isFinaleOf = (branch: string, firstSeed: number): boolean => new RegExp(`^${FINALE}${firstSeed}(-[a-z0-9]+)*$`).test(branch);

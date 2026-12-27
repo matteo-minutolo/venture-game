@@ -8,6 +8,10 @@
 import { everyCompany } from './holdings';
 import type { Company, Id, Identities, World } from './types';
 
+/** Whether somebody the world still has bears the name of a real person, or only the surname, as a relative of one: nothing is made up about either, and they never come to be of the player's family. */
+export const isReal = ({ identities, persons }: World, id: Id): boolean =>
+  identities !== undefined && (identities.personIds.includes(id) || identities.familyIds.includes(persons[id]!.familyId));
+
 /** What companies are, at the end of their names: `Alfa S.p.A.` and `Alfa` are the same name. */
 const LEGAL_FORMS = new Set([
   'spa', 'srl', 'sapa', 'scpa', 'scarl', 'inc', 'corp', 'corporation', 'co', 'company', 'ltd', 'limited', 'llc', 'plc',

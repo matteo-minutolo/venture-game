@@ -89,8 +89,8 @@ describe(V15, () => {
   });
   /* eslint-enable @typescript-eslint/no-explicit-any */
 
-  /** What the engine of version 15 (2f283c1) makes of its own save, with a player who does all that one could: with no reload and with one every 97 days. */
-  const EXPECTED = '187802e972f9c07d9f5e9a1228b008c9941e6defae632052eed64122826d82b9';
+  /** What the engine of version 15 (that of dd26bf9, with the fame of who sells a company as R249 has it) makes of its own save, with a player who does all that one could: with no reload and with one every 97 days. */
+  const EXPECTED = 'a399799ddc59a1d24555bcf11b21256b581647cbe579163cf839ec8095263540';
 
   it.each([null, 97])('goes on for 800 days as with its own engine, opened again every so many days: %s', (reloadEvery) => {
     const { w, answers } = playOn({ deserialize, serialize, advanceDays, applyCommand }, textOf(V15), 800, reloadEvery, undefined, estateMovesOf);

@@ -46,7 +46,10 @@ import { stepDiscovery } from './discovery';
 import { noteChange } from './remembered';
 import { closeStudyOf, stepStudyDay } from './study';
 import { passSeats, sayAgain, saidByDead } from './heirVotes';
+import { closeHousesOf, stepGreatHousesMonth } from './greatHouses';
+import { endHouse } from './houses';
 import { closeLegacyOf, stepLegacyMonth } from './legacy';
+import { stepPrestigeYear } from './prestige';
 import { closeLifeOf, stepLifeDay } from './lifeEvents';
 import { closeAffairs, goOnAsFirst, hasBeenPlayed, isHeadDead, openPassing } from './succession';
 import { closeSetbacksOf, stepSetbacksDay, stepSetbacksMonth } from './setbacks';
@@ -363,6 +366,7 @@ function stepMonth(w: World): void {
   stepLegacyMonth(w);
   // Of who is played the day goes on to its end first (see `passHead`).
   buryToday(w, died.filter((id) => id !== w.playerId));
+  stepGreatHousesMonth(w);
 }
 
 /**
@@ -385,6 +389,7 @@ export function buryDead(w: World, personId: Id): EstatePart[] {
   closeBondsOf(w, personId);
   closeStudyOf(w, personId);
   closeFamilyOf(w, personId);
+  closeHousesOf(w, personId);
   closeLegacyOf(w, personId);
   for (const id of [...concerned].sort((a, b) => a - b)) {
     const company = w.companies[id];
@@ -404,6 +409,8 @@ function passHead(w: World): void {
   closeAffairs(w, deadId);
   closeMotionsOf(w, deadId);
   openPassing(w, deadId, buryDead(w, deadId));
+  // With nobody to go on as, theirs is a great family no more.
+  if (w.dynasty?.ended !== undefined) endHouse(w, w.dynasty.familyId, 'died');
 }
 
 /** Whoever has died on a day that is not that of the others: remembered, buried and let go at once, as on each 1 January. */
@@ -424,6 +431,7 @@ function stepYear(w: World): void {
   stepSpendingYear(w);
   stepSuccessYear(w);
   stepAbilitiesYear(w);
+  stepPrestigeYear(w);
   stepFameYear(w);
   stepFundsYear(w);
   forEachCompany(w, (c) => maybeProposeDividend(w, c));

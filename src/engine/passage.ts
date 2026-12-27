@@ -29,7 +29,7 @@ interface Records {
   Company: T.Company; Holding: T.Holding; Books: T.Books; Buyout: T.Buyout; Exec: T.Exec; Board: T.Board; Seat: T.Seat; InvestorRight: T.InvestorRight; Challenge: T.Challenge; LastingEffect: T.LastingEffect;
   MonthPoint: T.MonthPoint; Tombstone: T.Tombstone; Motion: T.Motion; MotionResult: T.MotionResult; Lean: T.Lean; Round: T.Round; Fund: T.Fund; InvestorProfile: T.InvestorProfile;
   Listing: T.Listing; BuyOffer: T.BuyOffer; Bid: T.Bid; JobOffer: T.JobOffer; Application: T.Application; Delegation: T.Delegation; Setback: T.Setback; FoundedCompany: T.FoundedCompany;
-  LifeCard: T.LifeCard; LifeLoan: T.LifeLoan; LifeBusy: T.LifeBusy; Courtship: T.Courtship; Will: T.Will; Gift: T.Gift; TaxDue: T.TaxDue; Pact: T.Pact; Passing: T.Passing; EstatePart: T.EstatePart;
+  LifeCard: T.LifeCard; LifeLoan: T.LifeLoan; LifeBusy: T.LifeBusy; Courtship: T.Courtship; Will: T.Will; Gift: T.Gift; TaxDue: T.TaxDue; Pact: T.Pact; Passing: T.Passing; EstatePart: T.EstatePart; House: T.House; HouseTie: T.HouseTie;
   News: T.News; StoryEvent: T.StoryEvent; Rng: T.Rng; Macro: T.Macro; SectorMarket: T.SectorMarket; Settings: T.Settings; Attention: T.Attention; Identities: T.Identities;
 }
 
@@ -67,6 +67,9 @@ export const PASSAGE = {
     gifts: line('passes', 'they count in the estate that has just been taxed, and no more after it; those of the dead that still answer for debts are over with them', 'estateTax.taxParts', 'they go on counting: a second estate comes'),
     taxDue: line('divided', 'what the dead still owed is owed by their heirs, each for their part', 'estateTax.passDues'),
     pacts: line('passes', 'the dead are out of them; who has most of the others leads', 'legacy.closeLegacyOf', 'the same: they have no shares any more'),
+    houses: line('passes', 'that of the dynasty goes on, led by the heir, and is no more if there is nobody left; those of the world stay', 'houses.passHouse'),
+    houseTies: line('passes', 'they are between families, and not of who is played', undefined),
+    nextHouseKinId: line('stays', WORLD_GOES_ON),
     passing: line('ends', 'there from the death to the choice', 'succession.passOn', 'never there: who retires has said as whom to go on'),
   },
   PlayerState: {
@@ -263,6 +266,12 @@ export const PASSAGE = {
     ...each(['id', 'companyId', 'since', 'until'], 'stays', 'it goes on among the others'),
     leadId: line('passes', 'who has most of the others', 'pacts.leavePactsOf'), memberIds: line('ends', 'the dead; an heir is in none until they ask or are asked', 'pacts.leavePactsOf'),
   },
+  House: {
+    headId: line('passes', 'the heir, whatever their surname', 'houses.passHouse'),
+    since: line('stays', 'from the first of those played'), prestige: line('passes', 'the name is of the family: what it gives the heir as fame is never added to what passes from the dead', 'prestige.fameOfName'),
+    fadingSince: line('stays', 'never of the family of who is played'),
+  },
+  HouseTie: { ...each(['a', 'b', 'kind', 'since', 'until', 'why'], 'passes', 'an alliance or a feud outlives who made it, until its end', undefined), personIds: line('remembered', 'who it began with', undefined) },
   Passing: each(['deadId', 'day', 'parts', 'playable'], 'ends', 'with the choice', 'succession.passOn'),
   EstatePart: each(['personId', 'cash', 'shares', 'value', 'tax'], 'ends', 'with the choice: it only tells the page', 'succession.passOn'),
   News: { ...each(['id', 'day', 'kind', 'companyId', 'personId', 'data'], 'remembered', 'what has been'), concernsPlayer: line('remembered', 'of the dynasty: who was played then') },

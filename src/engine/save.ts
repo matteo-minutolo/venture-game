@@ -20,6 +20,7 @@ import { toFiveAbilities } from './migrations/abilities';
 import { toCharacters } from './migrations/character';
 import { toFamilies } from './migrations/family';
 import { toEstates } from './migrations/estate';
+import { toHouses } from './migrations/houses';
 import { toHoldings } from './migrations/holding';
 import { toRelations } from './migrations/relations';
 import { toFounding } from './migrations/founding';
@@ -257,6 +258,8 @@ export const migrations: Record<number, (raw: any) => any> = {
    * the new rules, and who plays somebody already old has some years for sure (see `migrations/estate.ts`).
    */
   14: toEstates,
+  /** 16: there are great families. In a game begun before, that of who is played alone (see `migrations/houses.ts`). */
+  15: toHouses,
 };
 
 /**
@@ -398,6 +401,9 @@ const SHAPE: Record<Exclude<keyof World, 'identities'>, Kind> = {
   taxDue: 'array',
   pacts: 'record',
   passing: 'recordOrNull',
+  houses: 'record',
+  houseTies: 'array',
+  nextHouseKinId: 'integer',
 };
 
 const IS: Record<Kind, (x: unknown) => boolean> = {

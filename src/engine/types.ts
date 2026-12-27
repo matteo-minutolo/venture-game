@@ -14,7 +14,7 @@ export type Day = number;
 export type Cents = number;
 
 /** The version of a saved world: raised when its shape changes, with a step for the saves of before (see save.ts). */
-export const SAVE_VERSION = 15;
+export const SAVE_VERSION = 16;
 
 /** Special accounts; the first free id is 10. */
 export const WORLD = 0, PUBLIC = 1, ESCROW = 2;
@@ -281,10 +281,10 @@ export interface Past {
   /**
    * Why they are remembered: they were the player, of the player's family, had to do with
    * the player, led a listed or established company, owned a tenth or more of a listed one,
-   * were famous, or among the richest who died that year. With no reason, the record
+   * were famous, or among the richest who died that year, or of a great family. With no reason, the record
    * stays only while something in the world names them.
    */
-  why: ('player' | 'kin' | 'met' | 'leader' | 'owner' | 'famous' | 'rich')[];
+  why: ('player' | 'kin' | 'met' | 'leader' | 'owner' | 'famous' | 'rich' | 'house')[];
   /** The face they had chosen or inherited; absent for the one they were born with. */
   look?: Look;
   deeds?: Deed[];
@@ -773,8 +773,8 @@ export interface Motion {
 export interface Lean {
   who: Id;
   way: 'helped' | 'hurt';
-  /** What they think of the player, or how much more famous the player is. */
-  why: 'opinion' | 'awe';
+  /** What they think of the player, how much more famous the player is, or what there is between their families. */
+  why: 'opinion' | 'awe' | 'house';
 }
 
 /** The count on the day a motion closed, which later trades do not change; in shares. */
@@ -907,6 +907,8 @@ export type NewsKind =
   | HoldingNews
   /** Of what somebody leaves: see `EstateNews`. */
   | EstateNews
+  /** Of the great families: see `HouseNews`. */
+  | HouseNews
   /** Of the player alone: a course finished or left, which passes (`studied` keeps it); and a trait that life has given them, which marks it. */
   | 'courseEnded' | 'traitGained';
 
@@ -942,6 +944,13 @@ export const ESTATE_NEWS: readonly EstateNews[] = [
   'seatsPassed', 'leaderless', 'affairsClosed', 'promiseCut', 'contactsPassed', 'estateTax', 'taxPart', 'taxOver', 'taxSale',
   'pactMade', 'pactRenewed', 'pactLeft', 'pactLed', 'pactOver', 'yearsAhead', 'descendantsCame', 'dynastyEnded',
 ];
+
+/**
+ * Of the great families, written by greatHouses.ts (`tellHouse`), which says what each has; `data.houseId` and `data.house` are the family and its name, `data.withId` and `data.with` the other: one has become
+ * great, or is no more; two are joined by a wedding; one has another head; what one had is divided; an alliance, a feud, and the end of either; and, of that of the player alone, a star more or less of prestige.
+ */
+export type HouseNews = 'houseRose' | 'houseFell' | 'houseWedding' | 'houseHead' | 'houseDivided' | 'allianceMade' | 'feudBegun' | 'houseTieOver' | 'prestigeChanged';
+export const HOUSE_NEWS: readonly HouseNews[] = ['houseRose', 'houseFell', 'houseWedding', 'houseHead', 'houseDivided', 'allianceMade', 'feudBegun', 'houseTieOver', 'prestigeChanged'];
 
 /** An entry of the event log (kept by news.ts). */
 export interface News {
@@ -1308,6 +1317,43 @@ export const HEAD_WHYS: readonly Head['why'][] = ['founded', 'inherited', 'retir
 /** A larger world would take minutes for a day; those of the game are of 1, and the tests go up to 25. */
 export const MAX_SCALE = 100;
 
+/**
+ * A great family: one of the world's, in games begun with them, or that of who is played (kept by houses.ts). Who is of it is not written: its living members (`Family.memberIds`), and who these have married
+ * (`membersOf`). All of it is public.
+ */
+export interface House {
+  /** Who decides for it: alive; of the player's, who is played. */
+  headId: Id;
+  /** The day it became one. */
+  since: Day;
+  /** 0..1, shown as fame is, from one star to five (kept by prestige.ts). */
+  prestige: number;
+  /** Since when nothing holds it up any more: neither a company, nor wealth, nor a name; after some years it is a family as any other (`HouseParams.fall`). Never of the player's. */
+  fadingSince?: Day;
+}
+
+/** Between two great families: one a pair, with a reason, a day and an end. Public from the first day, for so is what it comes from (kept by houseTies.ts). */
+export interface HouseTie {
+  /** By family; `a` is the lesser id. */
+  a: Id;
+  b: Id;
+  kind: 'alliance' | 'feud';
+  since: Day;
+  /** Then it is over, unless something has kept it alive. */
+  until: Day;
+  why: HouseReason;
+  /** Who it began with: they may be no more, and nobody is remembered for this. */
+  personIds: Id[];
+}
+
+/**
+ * A wedding between the two; years as partners without a quarrel; something the player asked for; a life card. And: a company taken against the votes of the other; the head of one sent away by the other; a
+ * separation; an heir who felt left out for one of the other.
+ */
+export type HouseReason = 'wedding' | 'partners' | 'asked' | 'card' | 'takeover' | 'dismissal' | 'separation' | 'slight';
+export const ALLIANCE_REASONS: readonly HouseReason[] = ['wedding', 'partners', 'asked', 'card'];
+export const FEUD_REASONS: readonly HouseReason[] = ['takeover', 'dismissal', 'separation', 'slight', 'card'];
+
 export interface World {
   version: number;
   seed: number;
@@ -1389,6 +1435,12 @@ export interface World {
   pacts: Record<Id, Pact>;
   /** Null but for the hours between the death of who was played and the choice of who goes on. */
   passing: Passing | null;
+  /** The great families, by the id of the family; that of the dynasty is one for as long as it goes on. In a game begun before them there is no other. */
+  houses: Record<Id, House>;
+  /** By `a`, then `b`. */
+  houseTies: HouseTie[];
+  /** Next id for who comes into the world for the great families of the world (see kinIds.ts). */
+  nextHouseKinId: Id;
   /** Who is real, in a world begun with a file of real names; absent in all the others. */
   identities?: Identities;
 }
@@ -1672,6 +1724,13 @@ export type PassageCommand =
 export type EstateBlock = 'notOfAge' | 'mustChoose' | 'notAnHeir' | 'willParts' | 'enoughGifts' | 'notOldEnough' | 'hasPact' | 'wontAgree' | 'nobodyToFind';
 export const ESTATE_BLOCKS: readonly EstateBlock[] = ['notOfAge', 'mustChoose', 'notAnHeir', 'willParts', 'enoughGifts', 'notOldEnough', 'hasPact', 'wontAgree', 'nobodyToFind'];
 
+/** Between the family of who is played and another great one: to be allies, where something already joins the two; and to end a feud, with money, `cost` as it was shown (answered by houseTies.ts). */
+export type HouseCommand = { c: 'proposeAlliance'; familyId: Id } | { c: 'offerPeace'; familyId: Id; cost: Cents };
+
+/** Why not: it is no great family, or their own; there is something between the two already; nothing joins them that an alliance could stand on; there is no feud; they do not want to hear of it, for now. */
+export type HouseBlock = 'notAHouse' | 'houseTied' | 'nothingInCommon' | 'noFeud' | 'wontHear';
+export const HOUSE_BLOCKS: readonly HouseBlock[] = ['notAHouse', 'houseTied', 'nothingInCommon', 'noFeud', 'wontHear'];
+
 /** Once, in a game begun before characters: a face and some traits, which change nothing of what they can do (answered by creation.ts). */
 export type CharacterCommand = { c: 'chooseCharacter'; look: Look; traits: TraitId[] };
 
@@ -1709,6 +1768,7 @@ export type Command =
   | FamilyCommand
   | HoldingCommand
   | EstateCommand
+  | HouseCommand
   /** Whether time stops for what happens in their life, their family included. */
   | { c: 'setLifePause'; on: boolean }
   | { c: 'setAutoPause'; on: boolean }
@@ -1748,6 +1808,7 @@ export type ErrorCode =
   | FamilyBlock
   | HoldingBlock
   | EstateBlock
+  | HouseBlock
   | AddMoneyBlock
   | PowerBlock;
 

@@ -18,6 +18,7 @@ import type { PriceByAmount } from './roundPrice';
 import type { RiskWord } from './setbacks';
 import type { CourseEnd, CourseOffer } from './study';
 import type {
+  HouseReason, HouseTie,
   Ability, Access, Bloc, BoardBlocs, BoardSketch, Care, Cents, ConditionId, Course, CourseBlock, CourtGesture, Day, Delegation, ErrorCode, EstateBlock, Estimate, ExecArea, FamilyBlock, FamilyKind, Head, HoldingDeed,
   Id, JobOffer, Motion, MotionBody, MotionKind, NewsKind, NoteKind, PartnerCommand, PostRef, Power, PowerBlock, ProposableKind, ProposalBlock, RefusalWhy,
   Relation, ReshapeCommand, RoleKind, Round, SavedShape, SchoolId, SchoolLevel, Schooling, SeatKind, SectorPhase, Stage, StandingBlock, StoryKind, Tie, Tombstone, TradingBlock, TraitId,
@@ -821,7 +822,7 @@ export interface NewsView {
 export interface LeanView {
   /** `sex` of a person alone, as the words need it. */
   who: { id: Id; name: string; isPerson: boolean; sex?: 'm' | 'f' };
-  way: 'helped' | 'hurt'; why: 'opinion' | 'awe';
+  way: 'helped' | 'hurt'; why: 'opinion' | 'awe' | 'house';
   /** The weightiest of what they have in mind that pulls that way, as far as the player may know; absent if there is none left, for awe, and for a fund or a company. */
   reason?: OpinionView['reasons'][number]['kind'];
 }
@@ -1832,4 +1833,42 @@ export interface StoryView {
     led: CompanyRef[];
     lost: CompanyRef[];
   }[];
+}
+
+// ---- Great families (views/houses.ts)
+
+export type HouseSort = 'prestige' | 'worth' | 'companies' | 'name';
+
+/** What there is between a great family and another; `isMine`: the other is that of who asks. */
+export interface HouseTieView { familyId: Id; name: string; kind: HouseTie['kind']; why: HouseReason; sinceIso: string; untilIso: string; isMine: boolean }
+
+/** A great family as the list shows it: all of it is public, and what it is worth is what anybody could tell. */
+export interface HouseRow {
+  familyId: Id;
+  name: string;
+  isMine: boolean;
+  sinceIso: string;
+  /** From one star to five, by halves. */
+  prestige: number;
+  /** Nothing holds it up any more, for now. */
+  isFading: boolean;
+  head: { person: LifePerson; age: number; fame: number };
+  members: number;
+  worth: { low: Cents; high: Cents };
+  /** How many companies that work somebody of theirs decides for. */
+  companies: number;
+  /** With that of the player; null for none. */
+  tie: HouseTieView | null;
+}
+
+/** `areThereOthers`: false in a game begun before them, where the only one is that of the player. */
+export interface HousesView { total: number; areThereOthers: boolean; mine: HouseRow | null; rows: HouseRow[] }
+
+export interface HouseView extends HouseRow {
+  ties: HouseTieView[];
+  led: (CompanyRef & { isHolding: boolean })[];
+  /** What each is to the head. */
+  people: { person: LifePerson; age: number; relation: Relation | 'self'; isMinor: boolean; isHead: boolean }[];
+  /** What the player may ask of them: why not, or null if they may; and what peace would cost, null where there is no feud. */
+  may: { alliance: ErrorCode | null; peace: { cost: Cents; block: ErrorCode | null } | null };
 }

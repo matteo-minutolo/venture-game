@@ -64,12 +64,13 @@ function did({ what, way }: Extract<MarkView, { who: unknown }>, { isBid = false
     case 'post': return isFor ? 'ti ha voluto lì' : 'ha preferito altri a te';
   }
 }
+const ofHouses: Record<Way, readonly string[]> = { helped: ['le vostre famiglie sono alleate'], hurt: ['le vostre famiglie sono in lite'] };
 const MAY: Record<Way, string> = { helped: 'potrebbe votare a tuo favore', hurt: 'potrebbe votare contro di te' };
 
 const inWords = (text: string, sex: 'm' | 'f' | undefined) => text.replace(/\{([^{}|]+)\|([^{}|]+)\}/g, (_, him: string, her: string) => (sex === 'f' ? her : him));
 
 function whyOf({ way, why, reason }: LeanView, which: number): string {
-  const lines = why === 'awe' ? awe : (reason === undefined ? undefined : because[way][reason]) ?? [plain[way]];
+  const lines = why === 'awe' ? awe : why === 'house' ? ofHouses[way] : (reason === undefined ? undefined : because[way][reason]) ?? [plain[way]];
   return lines[Math.abs(which) % lines.length]!;
 }
 

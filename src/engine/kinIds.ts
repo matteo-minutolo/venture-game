@@ -6,9 +6,22 @@ import type { Id, World } from './types';
 
 /** Far above any id of the world, and below 2^32 - 1, up to which the keys of a record come in ascending order. From `KIN_TO` on they are of the great families. */
 export const KIN_FROM = 3_000_000_000, KIN_TO = 3_500_000_000;
+/** The last that may be the key of a record in its place. */
+export const LAST_KEY = 2 ** 32 - 2;
 
 /** Whether they came into the world that way: no draw of the world is ever taken for them. */
 export const isKinId = (id: Id): boolean => id >= KIN_FROM && id < KIN_TO;
+
+/**
+ * Who comes into the world for one of the great families of the world, and the families of who marries into them: a range of its own (`World.nextHouseKinId`), so that the children of the player are the same
+ * whatever is born to the others.
+ */
+export const isHouseKinId = (id: Id): boolean => id >= KIN_TO;
+
+/** Of either range: nobody whose life is drawn by `hash01` ever takes a draw of the world, nor is anything of the world done in the order of such ids. */
+export const isFamilyKinId = (id: Id): boolean => id >= KIN_FROM;
+
+export const newHouseKinId = (w: World): Id => w.nextHouseKinId++;
 
 /** For a person, and for the family of who has none in the world. */
 export function newKinId(w: World): Id {

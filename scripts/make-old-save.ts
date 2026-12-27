@@ -1,6 +1,6 @@
 /**
  * Makes a save with the engine of another checkout, for the fixtures of the published
- * versions: `npx tsx scripts/make-old-save.ts <path-to-a-checkout> <out.vgsave> [names | work | founder | character | family | holding | <older.vgsave>]`.
+ * versions: `npx tsx scripts/make-old-save.ts <path-to-a-checkout> <out.vgsave> [names | work | founder | character | family | holding | estate | <older.vgsave>]`.
  * A year and a bit of a small world, with a player who holds listed shares; the file
  * has the format of `src/storage/file.ts`. With `names`, some of the world is called as in a file
  * of the player's: names made up here, for no real one may be in a fixture. With `work` (from version 9 on), it goes on
@@ -9,7 +9,8 @@
  * they have closed. With `character` (from version 11 on), the player has made their own character, has finished a course and follows another, leads a
  * company of theirs, has sold all they had of one, and has been changed by a failure. With `family` (from version 13 on), that player goes on
  * until they are married, have a child they have adopted and wait for one of their own. With `holding` (from version 14 on), that player has
- * founded a holding, another above it and a company that is still an idea. With an older save, it is that game,
+ * founded a holding, another above it and a company that is still an idea. With `estate` (from version 15 on), that player has written a will, given money and
+ * shares to who they are married to, and votes with them by a pact. With an older save, it is that game,
  * opened by the engine of the checkout and played for a month more, whose player has come to chair a listed company
  * and may not trade its shares. Fixtures are made this way, never by hand.
  */
@@ -20,7 +21,7 @@ import { gunzipSync, gzipSync } from 'node:zlib';
 
 const [checkout, out, more] = process.argv.slice(2);
 if (checkout === undefined || out === undefined) {
-  console.error('usage: npx tsx scripts/make-old-save.ts <path-to-a-checkout> <out.vgsave> [names | work | founder | character | family | holding | <older.vgsave>]');
+  console.error('usage: npx tsx scripts/make-old-save.ts <path-to-a-checkout> <out.vgsave> [names | work | founder | character | family | holding | estate | <older.vgsave>]');
   process.exit(1);
 }
 
@@ -200,6 +201,25 @@ async function holding(): Promise<any> {
   return w;
 }
 
+/** That game, whose player has then seen to what they leave: a will, two gifts, and a pact with who has been given shares. */
+async function estate(): Promise<any> {
+  const { giftTerms }: any = await from('src/engine/gifts.ts');
+  const w = await holding();
+  const me = w.playerId, { wed, kin } = w.persons[me];
+  const run = (command: any) => {
+    const result = engine.applyCommand(w, command);
+    if (!result.ok) throw new Error(`${command.c}: ${result.error}`);
+  };
+  const [child] = kin.children, companyId = w.companyIds.find((id: number) => w.companies[id].listed && (w.companies[id].shares[me] ?? 0) >= 20);
+  if (companyId === undefined) throw new Error('no listed shares left to give');
+  run({ c: 'writeWill', will: { heirId: child, shares: { [companyId]: [[child, 700], [wed.to, 300]] }, cash: [[wed.to, 1000]], rest: [] } });
+  for (const [id, amount] of [[null, 5_000_00], [companyId, 5]]) run({ c: 'give', to: wed.to, companyId: id, amount, tax: giftTerms(w, me, wed.to, id, amount).tax });
+  run({ c: 'offerPact', companyId, memberIds: [wed.to] });
+  engine.advanceDays(w, 60);
+  if (w.wills[me] === undefined || w.gifts.length !== 2 || Object.keys(w.pacts).length !== 1 || w.persons[wed.to].basis === undefined) throw new Error('not all that was to be left');
+  return w;
+}
+
 /** That game, a month on, with its player in the chair of the first listed company with a board they can come to have. */
 async function chaired(older: string): Promise<any> {
   const { onPlayerPurchase }: any = await from('src/engine/playerBooks.ts');
@@ -221,7 +241,7 @@ async function chaired(older: string): Promise<any> {
   return w;
 }
 
-const w = more === undefined || more === 'names' ? newGame() : more === 'work' ? await atWork() : more === 'founder' ? await founder() : more === 'character' ? await character() : more === 'family' ? await family() : more === 'holding' ? await holding() : await chaired(more);
+const w = more === undefined || more === 'names' ? newGame() : more === 'work' ? await atWork() : more === 'founder' ? await founder() : more === 'character' ? await character() : more === 'family' ? await family() : more === 'holding' ? await holding() : more === 'estate' ? await estate() : await chaired(more);
 /* eslint-enable @typescript-eslint/no-explicit-any */
 
 const text: string = engine.serialize(w);

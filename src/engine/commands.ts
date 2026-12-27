@@ -6,6 +6,7 @@ import { carryOutGesture } from './gestures';
 import { chooseCharacter } from './creation';
 import { discoverAtOnce } from './discovery';
 import { carryOutFamily, tidyFamily } from './household';
+import { carryOutHouse } from './greatHouses';
 import { carryOutEstate, isChoosing, mayWhileChoosing, tidyLegacy } from './legacy';
 import { answerLife, tidyLife } from './lifeEvents';
 import { carryOutPartner, tidyPartners } from './partners';
@@ -186,6 +187,9 @@ function carryOut(w: World, cmd: Command): CommandResult {
     case 'chooseHeir':
     case 'recogniseHeirs':
       return carryOutEstate(w, id, cmd);
+    case 'proposeAlliance':
+    case 'offerPeace':
+      return carryOutHouse(w, id, cmd);
     case 'setLifePause':
       if (typeof cmd.on !== 'boolean') return refuse('notAllowed');
       w.settings.pauseOnLife = cmd.on;

@@ -12,6 +12,7 @@ import { BIRTH_DRAW, GIFT_DRAW, NAME_DRAW } from './kinIds';
 import { balance, transfer } from './ledger';
 import { bornLook, lookOf, mixLooks, natureOf, NATURES } from './looks';
 import { bringKin } from './people';
+import type { NewKin } from './people';
 import { hash01 } from './rng';
 import { broughtUpFrom } from './schooling';
 import { discover, growInto, inheritedPull, inheritTraits, traitsOf, traitThatForms } from './traits';
@@ -76,9 +77,9 @@ function natureOfNext(w: World, parents: readonly Id[]): number {
 
 /**
  * The child of those one or two people, born that day, with all that they are: name, face, traits and gifts. Written as each other's; nobody is told, and how they are brought
- * up is for who asked (`broughtUpFrom`, of a child of the player).
+ * up is for who asked (`broughtUpFrom`, of a child of the player). `of`: for which family they come, see `NewKin`.
  */
-export function bearChild(w: World, parents: readonly Id[], birthDay: Day): Id {
+export function bearChild(w: World, parents: readonly Id[], birthDay: Day, of: NewKin['of'] = 'player'): Id {
   const known = parents.flatMap((id) => w.persons[id] ?? []);
   const { familyId, lastName } = whoseFamily(w, known);
   const nature = natureOfNext(w, parents);
@@ -89,7 +90,7 @@ export function bearChild(w: World, parents: readonly Id[], birthDay: Day): Id {
   const ids = known.map((parent) => parent.id);
   const gifts = [0, 1].map((i) => (known[i] === undefined ? null : giftsOf(w, known[i]))) as [number[] | null, number[] | null];
   const child = bringKin(w, {
-    familyId, lastName, sex, birthDay, firstName: childName(w, sex, lastName, taken, hash01(w.seed, nature, NAME_DRAW)),
+    of, familyId, lastName, sex, birthDay, firstName: childName(w, sex, lastName, taken, hash01(w.seed, nature, NAME_DRAW)),
     look: mixLooks(w.seed, ...looks, nature), traits: inheritTraits(w, nature, ids), kin: { parents: [...parents], partners: [], children: [] },
     ...(w.pack.params.abilities.grows && { gifts: giftsAtBirth(w, nature, gifts, inheritedPull(w, ids)) }),
   });

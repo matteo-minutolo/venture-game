@@ -1,0 +1,103 @@
+/**
+ * The great families as one thing: the only door by which the rest of the engine reaches them. Who answers what the player asks, when their modules are stepped, who closes what a death or the end of the dynasty
+ * leaves open, what is told, and what must always hold. What each part does is in houses.ts, houseTies.ts and prestige.ts.
+ */
+import { ymd } from './calendar';
+import { familyGoesOn } from './household';
+import { KIN_TO } from './kinIds';
+import { followHead, playedHouse, stepHousesMonth } from './houses';
+import { carryOutTie, stepTiesMonth, tieBetween } from './houseTies';
+import { HOUSE_NEWS } from './types';
+import type { CommandResult, HouseCommand, HouseNews, HouseReason, HouseTie, Id, World } from './types';
+import { addWorkNews } from './workIds';
+
+// ---- What the player asks
+
+export function carryOutHouse(w: World, playerId: Id, cmd: HouseCommand): CommandResult {
+  return familyGoesOn(w) ? carryOutTie(w, playerId, cmd) : { ok: false, error: 'notAllowed' };
+}
+
+// ---- When they are stepped
+
+/** Each first of the month, after what people leave and once who has died today is buried: how those of the world live, then what there is between them. The year is prestige.ts, before anybody's fame moves (`stepPrestigeYear`). */
+export function stepGreatHousesMonth(w: World): void {
+  stepHousesMonth(w);
+  stepTiesMonth(w);
+}
+
+// ---- What is told
+
+/** What each entry says besides which families it is about, and whom (`personId`). */
+export interface HouseTold {
+  /** What made it one: its wealth, or its name. */
+  houseRose: { why: 'rich' | 'name' };
+  houseFell: { why: 'faded' | 'died' };
+  /** `personId` is who is of the first, `otherId` and `other` who they have married, of the second. */
+  houseWedding: { otherId: Id; other: string };
+  houseHead: { how: 'died' };
+  /** Among how many heirs. */
+  houseDivided: { n: number };
+  allianceMade: { why: HouseReason };
+  feudBegun: { why: HouseReason };
+  houseTieOver: { tie: HouseTie['kind']; how: 'time' | 'peace' | 'gone' };
+  prestigeChanged: { stars: number; way: 'up' | 'down' };
+}
+
+const isOfPlayer = (w: World, ...familyIds: (Id | undefined)[]): boolean => {
+  const mine = playedHouse(w);
+  return mine !== null && familyIds.some((id) => id !== undefined && (id === mine || tieBetween(w, id, mine) !== null));
+};
+
+/** Of those that are none of the player's business only the first are told of, by prestige. */
+const isAmongTheFirst = (w: World, familyId: Id): boolean => {
+  const theirs = w.houses[familyId]?.prestige ?? 0, { first } = w.pack.params.houses.news;
+  return Object.values(w.houses).filter(({ prestige }) => prestige > theirs).length < first;
+};
+
+function toldThisYear(w: World): number {
+  const { y } = ymd(w.day);
+  let told = 0;
+  for (let i = w.news.length - 1; i >= 0 && ymd(w.news[i]!.day).y === y; i--) if ((HOUSE_NEWS as readonly string[]).includes(w.news[i]!.kind)) told++;
+  return told;
+}
+
+/** Tells something of a great family, with its name, for it may be forgotten: to who plays, if it is about theirs or one tied to it, always; of the first of the others, so many a year at most; of the rest nothing. Takes no id of the world. */
+export function tellHouse<K extends HouseNews>(w: World, kind: K, familyId: Id, data: HouseTold[K], { withId, personId = null }: { withId?: Id; personId?: Id | null } = {}): void {
+  const isOurs = isOfPlayer(w, familyId, withId);
+  if (!isOurs && (!(isAmongTheFirst(w, familyId) || (withId !== undefined && isAmongTheFirst(w, withId))) || toldThisYear(w) >= w.pack.params.houses.news.aYear)) return;
+  addWorkNews(w, {
+    kind, companyId: null, personId,
+    data: { ...(data as unknown as Record<string, string | number>), houseId: familyId, house: w.families[familyId]?.name ?? '', ...(withId !== undefined && { withId, with: w.families[withId]?.name ?? '' }) },
+  }, isOurs);
+}
+
+// ---- Who closes what is open
+
+/** Of who has died, once their estate is settled and before their will is let go, for it may say who comes after them. */
+export const closeHousesOf = (w: World, personId: Id): void => followHead(w, personId);
+
+// ---- What must hold
+
+/** Each a family there is, led by somebody alive of it; that of who is played, led by them, for as long as the dynasty goes on; ties of two of them, one a pair, in order, and with an end. */
+export function checkHouses(w: World, report: (problem: string) => void): void {
+  const { dynasty, playerId, passing } = w;
+  const isPlayed = (familyId: Id) => familyId === dynasty?.familyId;
+  for (const key in w.houses) {
+    const familyId = Number(key), { headId, fadingSince } = w.houses[familyId]!, head = w.persons[headId];
+    if (w.families[familyId] === undefined) report(`house ${key}: of a family that is not there`);
+    if (head === undefined || (head.deathDay !== null && passing?.deadId !== headId)) report(`house ${key}: led by ${headId}, dead or missing`);
+    if (isPlayed(familyId) ? headId !== playerId : head?.familyId !== familyId) report(`house ${key}: led by ${headId}, who is not of it`);
+    if (isPlayed(familyId) && fadingSince !== undefined) report(`house ${key}: that of who is played, and fading`);
+  }
+  if (dynasty !== null && (w.houses[dynasty.familyId] === undefined) !== (dynasty.ended !== undefined)) report('the family of who is played is a great one for as long as the dynasty goes on');
+  w.houseTies.forEach(({ a, b, since, until }, i) => {
+    const what = `tie between houses ${a} and ${b}`, before = w.houseTies[i - 1];
+    if (a >= b || w.houses[a] === undefined || w.houses[b] === undefined) report(`${what}: not two of them`);
+    if (until <= since) report(`${what}: until ${until}, since ${since}`);
+    if (before !== undefined && (before.a > a || (before.a === a && before.b >= b))) report(`${what}: out of order, or there twice`);
+  });
+  let last = KIN_TO - 1;
+  for (const record of [w.persons, w.past, w.families]) for (const key in record) last = Math.max(last, Number(key));
+  if (w.nextHouseKinId <= last) report(`the next id of the great families is ${w.nextHouseKinId}, and ${last} is taken`);
+}
+

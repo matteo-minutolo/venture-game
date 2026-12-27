@@ -18,6 +18,8 @@ export const MAY_A_MINOR: Record<Command['c'], boolean> = {
   chooseSchool: true, chooseStudies: true, chooseMentor: true, putToWork: false, chooseCare: true,
   foundHolding: false, contribute: true, handUp: true, mergeHoldings: true, dissolveHolding: true, takeBranch: true, askToJoin: true, offerBuyout: true, answerBuyout: true,
   writeWill: false, give: false, payTaxDue: true, offerPact: false, leavePact: true, retire: false, chooseHeir: true, recogniseHeirs: true,
+  // The head of a family speaks for it once they are of age.
+  proposeAlliance: false, offerPeace: false,
   setLifePause: true, setAutoPause: true, setOfferPause: true, setPauseThreshold: true,
 };
 

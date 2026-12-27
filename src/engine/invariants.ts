@@ -12,8 +12,9 @@ import { balance, totalCash } from './ledger';
 import { isHoldingId } from './holdingIds';
 import { checkHoldings } from './holdings';
 import { checkFamily } from './household';
+import { checkHouses } from './greatHouses';
 import { checkLegacy } from './legacy';
-import { KIN_FROM } from './kinIds';
+import { KIN_FROM, KIN_TO } from './kinIds';
 import { checkLife } from './lifeEvents';
 import { MAX_NET_WORTH_POINTS } from './player';
 import { checkSetbacks } from './setbacks';
@@ -64,7 +65,7 @@ function checkIds(report: Report, what: string, ids: Id[], record: Record<Id, un
   if (ids.length !== Object.keys(record).length) report(`${what} does not list everything`);
 }
 
-/** The next id is above every one there is, or two things would come to have the same; the same of who comes into the world for the family of the player and of holdings, in ranges of their own. */
+/** The next id is above every one there is, or two things would come to have the same; the same of who comes into the world for the family of the player and of holdings, in ranges of their own; of the great families, see `checkHouses`. */
 function checkIdsLeft(w: World, report: Report): void {
   let last = 0;
   const { nextKinId = KIN_FROM } = w.dynasty ?? {};
@@ -72,7 +73,7 @@ function checkIdsLeft(w: World, report: Report): void {
     for (const key in record) {
       const id = Number(key);
       if (id < KIN_FROM) last = Math.max(last, id);
-      else if (id >= nextKinId) report(`the next id of the family is ${nextKinId}, and ${id} is taken`);
+      else if (id < KIN_TO && id >= nextKinId) report(`the next id of the family is ${nextKinId}, and ${id} is taken`);
     }
   }
   const records = [w.companies, w.tombstones, w.funds, w.rounds, w.motions, w.player?.listings, w.player?.offers, w.player?.bids];
@@ -590,6 +591,7 @@ export function checkInvariants(w: World): string[] {
   checkLife(w, report);
   checkFamily(w, report);
   checkLegacy(w, report);
+  checkHouses(w, report);
   checkHoldings(w, report);
   // Those of holdings are above all the others.
   checkIds(report, 'companyIds', [...w.companyIds, ...w.holdingIds], w.companies);

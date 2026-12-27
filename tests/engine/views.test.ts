@@ -13,8 +13,8 @@ import { applyCommand } from '../../src/engine/player';
 import { openRound } from '../../src/engine/rounds';
 import { advanceDays } from '../../src/engine/tick';
 import { PUBLIC, WORLD } from '../../src/engine/types';
-import { ESTATE_NEWS, FAMILY_NEWS } from '../../src/engine/types';
-import type { Id, MonthPoint, EstateNews, NewsKind, World } from '../../src/engine/types';
+import { ESTATE_NEWS, FAMILY_NEWS, HOUSE_NEWS } from '../../src/engine/types';
+import type { Id, MonthPoint, EstateNews, HouseNews, NewsKind, World } from '../../src/engine/types';
 import { trueValuation } from '../../src/engine/valuation';
 import {
   characterView, companiesView, companyView, dealsView, headerView, newsView, overviewView,
@@ -412,6 +412,11 @@ describe('views', () => {
   });
 
   it('passes on only the allowed details of every kind of news', () => {
+    const both = ['houseId', 'house', 'withId', 'with'];
+    const HOUSE_KEYS: Record<HouseNews, string[]> = {
+      houseRose: [...both, 'why'], houseFell: [...both, 'why'], houseWedding: [...both, 'otherId', 'other'], houseHead: [...both, 'how'], houseDivided: [...both, 'n'],
+      allianceMade: [...both, 'why'], feudBegun: [...both, 'why'], houseTieOver: [...both, 'tie', 'how'], prestigeChanged: [],
+    };
     const PUBLIC_KEYS: Record<NewsKind, string[]> = {
       founded: ['name'],
       roundOpened: ['name', 'roundId', 'label'],
@@ -456,6 +461,8 @@ describe('views', () => {
       seatChanged: ['change', 'seats'],
       courseEnded: ['courseId', 'ability', 'sectorId', 'outcome', 'before', 'after', 'upTo', 'level'],
       traitGained: ['trait', 'why'],
+      // Of the great families all is public; of its own the player alone is told how much its name is worth.
+      ...(Object.fromEntries(HOUSE_NEWS.map((kind) => [kind, HOUSE_KEYS[kind]])) as Record<HouseNews, string[]>),
       // Of the life of the player: nobody else is told that it is there.
       lifeSettled: [], lifeClosed: [], loanEnded: [], tieChanged: [], approached: [],
       courtshipEnded: [], proposalReceived: [], married: [], parted: [], marriageCold: [], childCame: [], cameOfAge: [], healthChanged: [], relativeDied: [], studiesOver: [],
@@ -470,6 +477,7 @@ describe('views', () => {
       'kind', 'payM', 'offerId', 'def', 'option', 'result', 'by', 'why', 'delegated', 'founder', 'yourVote', 'nobody', 'belowZero', 'mine', 'lost', 'back', 'alone', 'targetId', 'target',
       'courseId', 'ability', 'before', 'after', 'upTo', 'level', 'trait',
     ];
+    KEYS.push('houseId', 'house', 'withId', 'with', 'other', 'otherId', 'n', 'tie', 'stars', 'way');
     const data = Object.fromEntries(KEYS.map((k) => [k, 1]));
     const { w, outsider, priv } = setup();
     for (const kind of [...Object.keys(PUBLIC_KEYS), 'unheardOf'] as NewsKind[]) {
@@ -477,7 +485,7 @@ describe('views', () => {
       const expected = PUBLIC_KEYS[kind] ?? [];
       // Only who holds shares or works there hears that something has happened.
       const obs = kind === 'setbackOpened' ? priv.ceoId : outsider;
-      if (['lifeSettled', 'lifeClosed', 'loanEnded', 'tieChanged', 'approached', ...FAMILY_NEWS, ...ESTATE_NEWS].includes(kind)) {
+      if (['lifeSettled', 'lifeClosed', 'loanEnded', 'tieChanged', 'approached', ...FAMILY_NEWS, ...ESTATE_NEWS, 'prestigeChanged'].includes(kind)) {
         for (const { rows } of [newsView(w, obs, 0, 1, false), { rows: companyView(w, obs, priv.id).news }]) expect(rows[0]!.kind, kind).not.toBe(kind);
         continue;
       }

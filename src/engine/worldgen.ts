@@ -25,6 +25,8 @@ import { overlayIdentities } from './overlay';
 import { recordStory } from './story';
 import { hireBest, refillTalent, salaryFor, setCourse, wantedCourse } from './team';
 import { advanceDays } from './tick';
+import { foundHouses } from './houses';
+import { KIN_TO } from './kinIds';
 import { DEFAULT_PAUSE_THRESHOLD, MAX_SCALE, PUBLIC, SAVE_VERSION, WORLD } from './types';
 import type {
   Cents, Company, Day, Fund, Id, InvestorProfile, MonthPoint, Person, Stage, World,
@@ -98,6 +100,9 @@ function emptyWorld(pack: DataPack, seed: number, scale: number, day: Day, start
     taxDue: [],
     pacts: {},
     passing: null,
+    houses: {},
+    houseTies: [],
+    nextHouseKinId: KIN_TO,
   };
 }
 
@@ -454,5 +459,6 @@ export function createWorld(pack: DataPack, o: NewGameOptions): World {
   if (o.source?.kind === 'pack') overlayIdentities(w, identitiesOf(o.source.pack));
   // Once it is known who is real: of them nothing is made up.
   foundGroups(w);
+  foundHouses(w);
   return w;
 }

@@ -14,10 +14,10 @@ import { MOST_OF_PLAYER, PARTS } from './deeds';
 import { WHOLE } from './legacy';
 import { MOST_HEIRS } from './will';
 import { HOLDING_FROM, HOLDING_TO, isHoldingId } from './holdingIds';
-import { isKinId, KIN_FROM, KIN_TO } from './kinIds';
+import { isFamilyKinId, KIN_FROM, KIN_TO, LAST_KEY } from './kinIds';
 import { TRAIT_WHATS } from './marks';
-import { ABILITIES, CONDITIONS, DEED_KINDS, FAMILY_KINDS, HEAD_WHYS, HOLDING_SECTOR, NOTE_KINDS, SCHOOL_LEVELS, SCHOOLS, TIES } from './types';
-import type { DeedKind, LeaveHow, Motion, RefusalWhy, RoleKind, RoundOver, VoidWhy, World } from './types';
+import { ABILITIES, ALLIANCE_REASONS, CONDITIONS, DEED_KINDS, FAMILY_KINDS, FEUD_REASONS, HEAD_WHYS, HOLDING_SECTOR, NOTE_KINDS, SCHOOL_LEVELS, SCHOOLS, TIES } from './types';
+import type { DeedKind, House, HouseTie, LeaveHow, Motion, RefusalWhy, RoleKind, RoundOver, VoidWhy, World } from './types';
 
 export const isRecord = (x: unknown): x is Record<string, unknown> =>
   typeof x === 'object' && x !== null && !Array.isArray(x);
@@ -236,7 +236,7 @@ function foundingDamage(w: World, problems: string[]): void {
   const { year, ids } = isRecord(earlyBuyers) ? earlyBuyers : {};
   if (!Number.isSafeInteger(year) || (year as number) > ymd(w.day).y) problems.push('player.earlyBuyers.year: not a year up to this one');
   // Each takes one of those still to come off the year. They may be no more, but there have been.
-  const isHolder = (id: unknown) => Number.isSafeInteger(id) && (id as number) > 0 && ((id as number) < w.nextId || isKinId(id as number));
+  const isHolder = (id: unknown) => Number.isSafeInteger(id) && (id as number) > 0 && ((id as number) < w.nextId || isFamilyKinId(id as number));
   if (!Array.isArray(ids) || !ids.every(isHolder) || new Set(ids).size < ids.length) problems.push('player.earlyBuyers.ids: not a list of holders');
 }
 
@@ -289,7 +289,7 @@ const VOID_REASONS: readonly VoidWhy[] = ['companyEnded', 'ceoChanged', 'candida
 
 /** That somebody was inclined towards the player, or against them. */
 const isLean = (lean: unknown): boolean => isRecord(lean) && Number.isSafeInteger(lean.who)
-  && ((lean.way === 'helped' && (lean.why === 'opinion' || lean.why === 'awe')) || (lean.way === 'hurt' && lean.why === 'opinion'));
+  && ((lean.way === 'helped' && (lean.why === 'opinion' || lean.why === 'awe' || lean.why === 'house')) || (lean.way === 'hurt' && (lean.why === 'opinion' || lean.why === 'house')));
 
 /** Which body votes a motion, from when, and what a Chair and the directors may have done to it. */
 function motionDamage(
@@ -669,6 +669,25 @@ const areBequests = (x: unknown): boolean => Array.isArray(x) && x.length <= MOS
 /** A year or two beyond the time for which each is kept, for whoever is a month late. */
 const LATE_DAYS = 2 * 366;
 
+/** Until when a tie may last, whatever the pack says. */
+const MOST_TIE_YEARS = 100;
+
+/** The great families, and what there is between them. That those they name are there is for `checkHouses`. */
+function housesDamage(w: World, problems: string[]): void {
+  for (const [key, house] of Object.entries<unknown>(w.houses)) {
+    const { headId, since, prestige, fadingSince }: Partial<Record<keyof House, unknown>> = isRecord(house) ? house : {};
+    if (!Number.isSafeInteger(headId) || !isPastDay(since, w.day) || !isPart(prestige) || (fadingSince !== undefined && !isPastDay(fadingSince, w.day))) problems.push(`houses.${key}: not a great family`);
+  }
+  w.houseTies.forEach((tie: unknown, i) => {
+    const { a, b, kind, since, until, why, personIds }: Partial<Record<keyof HouseTie, unknown>> = isRecord(tie) ? tie : {};
+    const reasons: readonly unknown[] = kind === 'alliance' ? ALLIANCE_REASONS : kind === 'feud' ? FEUD_REASONS : [];
+    const isWhole = Number.isSafeInteger(a) && Number.isSafeInteger(b) && isPastDay(since, w.day) && Number.isSafeInteger(until) && (until as number) <= w.day + MOST_TIE_YEARS * 366
+      && reasons.includes(why) && Array.isArray(personIds) && personIds.every((id) => Number.isSafeInteger(id));
+    if (!isWhole) problems.push(`houseTies.${i}: not a tie between two of them`);
+  });
+  if (!Number.isSafeInteger(w.nextHouseKinId) || w.nextHouseKinId < KIN_TO || w.nextHouseKinId > LAST_KEY) problems.push('nextHouseKinId: not an id of the great families');
+}
+
 /** Wills, gifts, taxes still to be paid, pacts, and who is to be gone on as. That those they name are there, or may be missing, is for `checkLegacy`. */
 function legacyDamage(w: World, problems: string[]): void {
   const { tax, gifts: { countYears }, pact } = w.pack.params.estate;
@@ -780,6 +799,7 @@ export function damageIn(w: World): string[] {
   familyDamage(w, problems);
   holdingDamage(w, problems);
   legacyDamage(w, problems);
+  housesDamage(w, problems);
   for (const list of ['met', 'everHeld', 'received'] as const) {
     if (w.player === null) continue;
     if (!isRecord(w.player[list])) problems.push(`player.${list}: not a record`);

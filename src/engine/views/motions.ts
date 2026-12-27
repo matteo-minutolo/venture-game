@@ -23,6 +23,7 @@ import { COURSES, PUBLIC, RESHAPES } from '../types';
 import type { Company, Day, Id, Motion, ProposableKind, RelatedDeal, Reshape, World } from '../types';
 import type { AgendaView, AskedView, ChallengeView, CompanyView, DecisionsView, MotionView, ProposalOption, SetbackView } from '../viewTypes';
 import { acquirerOf, holderOf, roundViewsAwaiting, setbacksAwaiting, stateOf } from './common';
+import { mainReason } from '../sways';
 import { buyoutViews } from './group';
 import { lifeCardViews } from './life';
 import { leanViews } from './news';
@@ -264,10 +265,9 @@ function leaningViews(w: World, obs: Id, m: Motion, counted: boolean): Pick<Moti
   // Of a company that is well nobody is told to be ready to change its head for that: they hardly are (see `leadFavour`).
   const isSafe = m.kind === 'replaceCeo' && !isInTrouble(w, c);
   const inclined = [...new Set(waiting)].filter((who) => who !== obs && who !== PUBLIC).flatMap((who) => {
-    const { opinion, awe } = m.kind === 'replaceCeo' ? { opinion: seenTilt(w, who).opinion, awe: 0 } : seenTilt(w, who);
-    const by = opinion + awe;
+    const tilt = seenTilt(w, who), isHead = m.kind === 'replaceCeo', by = tilt.opinion + (isHead ? 0 : tilt.awe + tilt.house);
     if (Math.abs(by) < LIKELY || (isSafe && sideOf(w, c, m) * by > 0)) return [];
-    return [{ by, who, way: by > 0 ? 'helped' as const : 'hurt' as const, why: by < 0 || opinion >= awe ? 'opinion' as const : 'awe' as const }];
+    return [{ by, who, way: by > 0 ? 'helped' as const : 'hurt' as const, why: mainReason(isHead ? { ...tilt, awe: 0, house: 0 } : tilt, by)! }];
   }).sort((a, b) => Math.abs(b.by) - Math.abs(a.by) || a.who - b.who).slice(0, MOST_TOLD);
   const leanings = leanViews(w, inclined);
   return { ...told, ...(leanings.length > 0 && { leanings }) };

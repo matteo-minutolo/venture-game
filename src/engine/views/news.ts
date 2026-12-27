@@ -8,7 +8,7 @@ import { hasPartOf } from '../news';
 import { personName, whoIs } from '../people';
 import { holdsPost } from '../roles';
 import { courseCounts } from '../teamViews';
-import { ESTATE_NEWS, FAMILY_NEWS, HOLDING_NEWS } from '../types';
+import { ESTATE_NEWS, FAMILY_NEWS, HOLDING_NEWS, HOUSE_NEWS } from '../types';
 import type { Ability, Company, Day, Id, Lean, News, NewsKind, World } from '../types';
 import type { HolderRef, LeanView, LifeChange, NewsView, LifePerson, MarkView } from '../viewTypes';
 import { acquirerOf, holderOf } from './common';
@@ -19,6 +19,8 @@ const COMPANY_NEWS = 10;
  * The details of each kind of news that may be shown: `open` to anyone, `money`
  * only to who may read the company's amounts. Anything not listed is never shown.
  */
+/** Which families an entry is about, with their names. */
+const OF_HOUSES = ['houseId', 'house', 'withId', 'with'];
 const NEWS_KEYS: Record<NewsKind, { open: string[]; money: string[] }> = {
   founded: { open: ['name'], money: [] },
   roundOpened: { open: ['name', 'roundId', 'label'], money: ['targetAmount'] },
@@ -116,6 +118,16 @@ const NEWS_KEYS: Record<NewsKind, { open: string[]; money: string[] }> = {
   yearsAhead: { open: ['date'], money: [] },
   descendantsCame: { open: ['n', 'names'], money: [] },
   dynastyEnded: { open: [], money: [] },
+  // Of the great families: what each has is in `HouseTold` (greatHouses.ts), and all of it is public.
+  houseRose: { open: [...OF_HOUSES, 'why'], money: [] },
+  houseFell: { open: [...OF_HOUSES, 'why'], money: [] },
+  houseWedding: { open: [...OF_HOUSES, 'otherId', 'other'], money: [] },
+  houseHead: { open: [...OF_HOUSES, 'how'], money: [] },
+  houseDivided: { open: [...OF_HOUSES, 'n'], money: [] },
+  allianceMade: { open: [...OF_HOUSES, 'why'], money: [] },
+  feudBegun: { open: [...OF_HOUSES, 'why'], money: [] },
+  houseTieOver: { open: [...OF_HOUSES, 'tie', 'how'], money: [] },
+  prestigeChanged: { open: [...OF_HOUSES, 'stars', 'way'], money: [] },
   playerYear: { open: ['year', 'net', 'tax', 'bought', 'sold', 'forced'], money: [] },
 };
 
@@ -156,6 +168,8 @@ function newsDetails(w: World, obs: Id, n: News): News['data'] {
   const { open, money } = NEWS_KEYS[n.kind];
   const allowed = maySeeMoney(w, obs, n) ? [...open, ...money] : open;
   const details = Object.fromEntries(Object.entries(n.data).filter(([key]) => allowed.includes(key)));
+  // Of a great family why and how are public, and are no reason why somebody left a post.
+  if ((HOUSE_NEWS as readonly NewsKind[]).includes(n.kind)) return details;
   if ((HOLDING_NEWS as readonly NewsKind[]).includes(n.kind)) {
     // Its `how` is no reason why somebody left a post: it is what there is to tell.
     for (const key of ['fromId', 'toId', 'intoId', 'otherId']) if (Number(details[key] ?? 0) > 0) {
@@ -184,7 +198,7 @@ function hearsOfSetback(w: World, obs: Id, n: News): boolean {
 }
 
 /** Of the life of the player: told to them alone, and not on the page of a company, though it may be about one. */
-const OF_LIFE: readonly NewsKind[] = ['lifeSettled', 'lifeClosed', 'loanEnded', 'tieChanged', 'approached', ...FAMILY_NEWS, ...ESTATE_NEWS];
+const OF_LIFE: readonly NewsKind[] = ['lifeSettled', 'lifeClosed', 'loanEnded', 'tieChanged', 'approached', ...FAMILY_NEWS, ...ESTATE_NEWS, 'prestigeChanged'];
 
 /**
  * Whether an entry of the log is told to the observer at all. Not a change of course in a game
@@ -218,7 +232,7 @@ export function foundersOf(w: World, c: Company, since = c.foundedDay): HolderRe
 }
 
 /** Of what they think of the player what weighs most that way, of all that had happened by that day: as they see it now, for the log does not keep it. */
-const reasonOf = (w: World, { who, way, why }: Lean, day: Day): LeanView['reason'] => (why === 'awe' ? undefined
+const reasonOf = (w: World, { who, way, why }: Lean, day: Day): LeanView['reason'] => (why !== 'opinion' ? undefined
   : seenOpinion(w, who)?.reasons.find(({ value, day: since }) => (value > 0) === (way === 'helped') && (since === null || since <= day))?.kind);
 
 /** With their names, and why; nobody the world no longer knows. `day`: when it was. */

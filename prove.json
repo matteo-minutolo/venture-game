@@ -1,12 +1,1 @@
-{
-  "check": {
-    "parts": [
-      "lint",
-      "typecheck",
-      "build",
-      "unit",
-      "e2e"
-    ],
-    "repeat": 1
-  }
-}
+{ "minutes": 90, "soak": { "firstSeed": 1, "files": ["jobs", "leaders", "team", "world", "holdingPartners"] } }

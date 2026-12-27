@@ -15,7 +15,8 @@ import { PersonLink } from '../PersonLink';
 
 const starsText = (n: number) => (n === 1 ? t.star : fill(t.stars, { n: fmtStars(n) }));
 
-function Fact({ line: { kind, companyId, name, n, personId, post, course, trait, cardId }, isMine, sex }: { line: LifeLine; isMine: boolean; sex: 'm' | 'f' }) {
+/** One thing that happened, in words; `isPlain`: with no links, where there is no going anywhere. */
+export function LifeFact({ line: { kind, companyId, name, n, personId, post, course, trait, cardId }, isMine, sex, isPlain = false }: { line: LifeLine; isMine: boolean; sex: 'm' | 'f'; isPlain?: boolean }) {
   const words = post !== undefined ? (isMine ? t.myLeftPost : t.leftPost)[post] : (isMine ? t.myLife : t.life)[kind];
   if (course !== undefined) return <>{fill(words, { name: `${courseName(course.courseId)}, ${aboutText(course)}` })}</>;
   if (cardId !== undefined) return <>{fill(words, { name: lifeCardText(cardId, { person: null, company: null })?.title ?? t.forgotten })}</>;
@@ -25,7 +26,7 @@ function Fact({ line: { kind, companyId, name, n, personId, post, course, trait,
   return (
     <>
       {before}
-      {name === null ? t.forgotten : personId !== undefined ? <PersonLink id={personId} name={name} /> : companyId === null ? name : <Link to="company" params={{ companyId }}>{name}</Link>}
+      {name === null ? t.forgotten : isPlain ? name : personId !== undefined ? <PersonLink id={personId} name={name} /> : companyId === null ? name : <Link to="company" params={{ companyId }}>{name}</Link>}
       {after}
     </>
   );
@@ -51,7 +52,7 @@ export function Life({ id, lines: all, isMine, toldFrom }: { id: Id; lines: read
             <li key={year}>
               <span className="life-year num">{year}</span>
               <ul>
-                {lines.filter((line) => line.year === year).map((line, i) => <li key={i}><Fact line={line} isMine={isMine} sex={sex} /></li>)}
+                {lines.filter((line) => line.year === year).map((line, i) => <li key={i}><LifeFact line={line} isMine={isMine} sex={sex} /></li>)}
               </ul>
             </li>
           ))}

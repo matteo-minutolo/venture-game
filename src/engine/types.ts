@@ -1304,6 +1304,8 @@ export interface Head {
   to: Day | null;
   /** How they came to be: the first, or as the heir of who died or retired, or as somebody chosen where there was no heir. */
   why: 'founded' | 'inherited' | 'retired' | 'chosen';
+  /** Who else had something of what the one before left, cash included; absent for nobody. Some may be forgotten since. */
+  heirs?: Id[];
 }
 export const HEAD_WHYS: readonly Head['why'][] = ['founded', 'inherited', 'retired', 'chosen'];
 

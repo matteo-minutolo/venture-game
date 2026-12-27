@@ -3,6 +3,7 @@ import { fmtDate } from '../../i18n/format';
 import { fill, it } from '../../i18n/it';
 import { newestOf, useLibrary } from '../library';
 import type { NewsView, PortfolioRow } from '../../engine/viewTypes';
+import { DynastyEnd } from '../components/estate/StoryPage';
 import { useStore } from '../store';
 import { useSimQuery } from '../useSimQuery';
 import { Opening } from './NewGame';
@@ -21,8 +22,12 @@ function useHadHoldings(): boolean | null {
   return left.value.length > 0 || (last !== undefined && daysBetween(last.dateIso, today) <= CRISIS_DAYS);
 }
 
-/** The end of the player's game, in place of everything else. */
+/** The end of the game of the player, in place of everything else: there is nobody left to go on as, and their story can be read; or their money is over. */
 export function GameOver() {
+  return useStore((s) => s.header?.ended === true) ? <DynastyEnd /> : <OutOfMoney />;
+}
+
+function OutOfMoney() {
   const leaveGame = useStore((s) => s.leaveGame);
   const gameId = useStore((s) => s.gameId);
   const loadSave = useStore((s) => s.loadSave);

@@ -37,7 +37,7 @@ export type LifeWho =
   /**
    * Of what somebody has left, and of age: another who has received a part of what the player has inherited, and who had in the will so much less than their part that they hold it against
    * the player, neither of them somebody the player is married to or courts; who was played before the player, and has retired; a relative in a pact that the player leads, on the company or
-   * holding which is `{azienda}`. Nobody is any of these before 4C.
+   * holding which is `{azienda}`.
    */
   | 'coHeir' | 'slighted' | 'retired' | 'pactKin'
   /**
@@ -92,7 +92,7 @@ export type LifeNeed =
   | 'holdingInLine' | 'underTwoHoldings' | 'childrenLead' | 'kinTogether'
   /**
    * Of the player: they have written no will; they have; who was played before them has died, less than a year ago. Of a child of theirs: the player has given something to another relative in
-   * these years, and nothing to them. Of the company the player leads, `{azienda}`: who was played before them led it, until the player came to be who is played. None is true before 4C.
+   * these years, and nothing to them. Of the company the player leads, `{azienda}`: who was played before them led it, until the player came to be who is played.
    */
   | 'noWill' | 'hasWill' | 'afterADeath' | 'gaveToAnother' | 'ledByTheLast';
 /** Those of them that the family alone answers. */

@@ -777,6 +777,12 @@ async function carryOut(command: Command, { quiet = false }: { quiet?: boolean }
     // The marks already known are not asked for again.
     if (result.ok && command.c === 'setLogo' && marks !== null) set({ marks: withLogo(marks, command.companyId, command.logo) });
     set({ commands: get().commands + 1 });
+    // Somebody else is played: what is said of the player is of them, and what was asked of the one before is asked no more.
+    if (result.ok && (command.c === 'chooseHeir' || command.c === 'retire')) {
+      set({ mySex: null, roundNews: [], bidNews: [], seatNews: [], offerNews: [], setbackNews: [], cardNews: [], familyNews: [], workNews: [] });
+      const me = await client.query<CharacterView | null>('character').catch(() => null);
+      if (me !== null && get().client === client) set({ mySex: me.sex });
+    }
     // They have another face from now on.
     if (result.ok && command.c === 'chooseCharacter') set({ faces: new Map() });
     // That it was short of cash is no longer how it is: its page, where they are, says what the money has changed.

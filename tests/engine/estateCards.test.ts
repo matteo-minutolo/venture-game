@@ -1,17 +1,25 @@
 /**
- * The cards of what one leaves and of who comes after, not in the game yet: nothing in them that is not true of whom they are about, no choice that is always right and none that pays.
+ * The cards of what one leaves and of who comes after: nothing in them that is not true of whom they are about, no choice that is always right and none that pays.
  * Of illness and death few and sober lines, and nobody is told how to grieve.
  */
 import { describe, expect, it } from 'vitest';
 import { rawFittizioIt, rawFittizioItLifeEventTexts } from '../../src/datapacks/fittizio-it';
 import rawCards from '../../src/datapacks/fittizio-it/estateEvents.json';
 import rawTexts from '../../src/datapacks/fittizio-it/estateEventTexts.json';
+import { note } from '../../src/engine/bonds';
+import { setExtra } from '../../src/engine/columns';
+import { applyCommand } from '../../src/engine/commands';
 import { DataPackError, loadDataPack } from '../../src/engine/datapack';
 import { ESTATE_NEEDS, ESTATE_WHO, hasCompany, isOfEstate, lifeProblems, loadLifeCards, loadLifeCardTexts } from '../../src/engine/lifeCatalogue';
 import type { LifeCardDef, LifeCardTexts, LifeEffect } from '../../src/engine/lifeCatalogue';
+import { deserialize, serialize } from '../../src/engine/save';
 import { subjectsOf } from '../../src/engine/lifeFits';
+import { passOn } from '../../src/engine/succession';
+import { appointCeo } from '../../src/engine/team';
+import { advanceDay } from '../../src/engine/tick';
+import type { Id, World } from '../../src/engine/types';
 import { withNames } from '../../src/i18n/lifeEvents';
-import { withPlayer } from './helpers';
+import { addLegacy, smallWorld, withPlayer } from './helpers';
 import { BADLY_WRITTEN, EVEN, bestForSomebody, effectsOf, fameIn, learntIn, mean, openIn, valueOf, worth } from './lifeChoices';
 
 const cards = loadLifeCards(rawCards);
@@ -32,10 +40,10 @@ describe('the cards of what one leaves', () => {
     for (const need of ESTATE_NEEDS) expect(cards.some((one) => one.needs.includes(need)), need).toBe(true);
   });
 
-  it('are not in the game, and those that ask for a will, a gift or a heir would find nobody in it', () => {
-    expect(cards.filter(({ id }) => lifeEvents.some((one) => one.id === id))).toEqual([]);
-    expect(lifeEvents.filter(isOfEstate)).toEqual([]);
-    // These ask for nothing that is not there already.
+  it('come after all the others, and most of them to nobody who has nothing of the sort', () => {
+    expect(lifeEvents.slice(-12)).toEqual(cards);
+    expect(lifeEvents.slice(0, -12).filter(isOfEstate)).toEqual([]);
+    // These ask for nothing that was not there already; and who is married, and grown, may well have written no will.
     expect(cards.filter((one) => !isOfEstate(one)).map(({ id }) => id)).toEqual(['orologioDaRegalare', 'riunioneSenzaDiTe', 'fuoriDalloStudio']);
     const w = withPlayer('medium');
     expect(cards.filter((one) => isOfEstate(one) && subjectsOf(w, one).length > 0)).toEqual([]);
@@ -89,6 +97,69 @@ describe('the cards of what one leaves', () => {
   });
 });
 
+describe('whom they are about', () => {
+  const whom = (w: World, id: string): Id[] => subjectsOf(w, def(id)).map(({ personId }) => personId!);
+
+  it('who is about to leave: whether there is a will, what was given to whom, who votes with the player', () => {
+    const w = withPlayer('medium', { world: smallWorld(5, 0.05) }), { son, daughter, companyId, spouse } = addLegacy(w);
+    w.persons[w.playerId!]!.birthDay = w.day - 62 * 366;
+    for (const id of [son, daughter]) w.persons[id]!.birthDay = w.day - 30 * 366;
+    expect(whom(w, 'rigaSulFoglio')).toEqual([]);
+    expect(whom(w, 'domandaSulTestamento')).toEqual(expect.arrayContaining([son, daughter]));
+    // He has had two gifts, and she none.
+    expect(whom(w, 'cappottoSullaPorta')).toEqual([daughter]);
+    expect(subjectsOf(w, def('pattoEParereDiverso'))).toMatchObject([{ personId: son, companyId }]);
+    w.wills = {};
+    // Nothing of the sort is asked while one of the two is seriously ill.
+    for (const id of [spouse, w.playerId!]) setExtra(w.persons[id]!, 'ills', undefined);
+    expect(whom(w, 'domandaSulTestamento')).toEqual([]);
+    expect(whom(w, 'rigaSulFoglio')).toEqual([spouse]);
+  }, 60_000);
+
+  it('who has just inherited: the other heirs, who holds it against them, and who worked for the one before; for a year', () => {
+    const w = withPlayer('medium', { world: smallWorld(5, 0.05) }), { son, daughter, spouse } = addLegacy(w), dead = w.playerId!;
+    for (const id of [son, daughter]) w.persons[id]!.birthDay = w.day - 30 * 366;
+    const c = Object.values(w.companies).find(({ execs, ceoId, stage }) => stage !== 'idea' && ceoId !== dead && Object.values(execs).some((exec) => exec !== null))!;
+    appointCeo(w, c, dead, 'resigned');
+    w.persons[dead]!.deathDay = w.day + 1;
+    advanceDay(w);
+    expect(w.passing?.playable).toContain(son);
+    expect(applyCommand(w, { c: 'chooseHeir', personId: son })).toEqual({ ok: true });
+    // Who the dead was married to has had only money: they are an heir as much as she is.
+    expect(whom(w, 'cassettiDaVuotare').sort()).toEqual([spouse, daughter].sort());
+    expect(whom(w, 'partePiuPiccola')).toEqual([]);
+    note(w, daughter, son, 'slighted');
+    expect(whom(w, 'partePiuPiccola')).toEqual([daughter]);
+    // Nobody works for them where the other did until they lead it themselves.
+    expect(whom(w, 'tazzaConLeMatite')).toEqual([]);
+    appointCeo(w, c, son, 'resigned');
+    const team = Object.values(c.execs).flatMap((exec) => exec?.personId ?? []);
+    expect(team).toEqual(expect.arrayContaining(whom(w, 'tazzaConLeMatite')));
+    w.day += 366;
+    expect(cards.filter(({ needs }) => needs.includes('afterADeath')).flatMap(({ id }) => whom(w, id))).toEqual([]);
+  }, 60_000);
+
+  it('another heir is one who has had only money too', () => {
+    const w = withPlayer('medium', { world: smallWorld(5, 0.05) }), { son, daughter } = addLegacy(w), me = w.playerId!;
+    for (const id of [son, daughter]) w.persons[id]!.birthDay = w.day - 30 * 366;
+    w.wills[me] = { day: w.day, heirId: son, shares: {}, cash: [[daughter, 1000]], rest: [[son, 1000]] };
+    w.persons[me]!.deathDay = w.day + 1;
+    advanceDay(w);
+    expect(applyCommand(w, { c: 'chooseHeir', personId: son })).toEqual({ ok: true });
+    expect(w.dynasty!.heads.at(-1)!.heirs).toEqual([daughter]);
+    expect(whom(w, 'cassettiDaVuotare')).toEqual([daughter]);
+    expect(JSON.stringify(deserialize(serialize(w)))).toBe(JSON.stringify(w));
+  }, 60_000);
+
+  it('who has retired is somebody who calls, and nobody has died', () => {
+    const w = withPlayer('medium', { world: smallWorld(5, 0.05) }), { son } = addLegacy(w), me = w.playerId!;
+    w.persons[son]!.birthDay = w.day - 30 * 366;
+    passOn(w, son, 'retired');
+    expect(whom(w, 'telefonataDelleSette')).toEqual([me]);
+    expect(whom(w, 'postoVuotoATavola')).toEqual([]);
+  }, 60_000);
+});
+
 describe('their words', () => {
   const HIM = { firstName: 'Massimiliano', lastName: 'Quattropani Bellini', sex: 'm' as const };
   const HER = { firstName: 'Alessandra', lastName: 'Quattropani Bellini', sex: 'f' as const };
@@ -120,7 +191,8 @@ describe('their words', () => {
   });
 
   it('are never the same line twice, nor one of the cards of the game', () => {
-    const every = [...Object.values(texts), ...Object.values(rawFittizioItLifeEventTexts as LifeCardTexts)].flatMap(linesOf);
+    const every = Object.values(rawFittizioItLifeEventTexts as LifeCardTexts).flatMap(linesOf);
+    expect(rawFittizioItLifeEventTexts).toMatchObject(texts);
     expect(new Set(every).size).toBe(every.length);
   });
 

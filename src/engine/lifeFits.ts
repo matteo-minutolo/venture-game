@@ -21,7 +21,7 @@ import { ADULT_AGE, age } from './people';
 import { seatFeeM } from './jobs';
 import { attentionOf, directorsOf, rolesOf } from './roles';
 import { ABILITIES } from './types';
-import type { Ability, Cents, Company, Day, Id, Tie, TraitId, World } from './types';
+import type { Ability, Cents, Company, Day, Head, Id, Pact, Tie, TraitId, World } from './types';
 
 /** Whom and which company a card is about. */
 export interface Subject { personId: Id | null; companyId: Id | null }
@@ -116,6 +116,17 @@ const myGroup = (w: World): Company[] => once('group', null, () => [...new Set(m
 
 /** The holdings with a part of the company, or of the holding, for which the player decides. */
 const mineOver = (w: World, { shares }: Company): Company[] => myHoldings(w).filter(({ id }) => shares[id] !== undefined && isTheirs(w, w.playerId!, id));
+/** Who was played before the player; undefined for the first of them. */
+const lastHead = (w: World): Head | undefined => w.dynasty?.heads.at(-2);
+/** The day on which that head died; null if they live, or if it is not known any more. */
+const diedOn = (w: World, { personId }: Head): Day | null => (w.persons[personId] ?? w.past[personId])?.deathDay ?? null;
+/** Of the pacts that the player leads, each with its company. */
+const myPacts = (w: World): Pact[] => Object.values(w.pacts).filter(({ leadId }) => leadId === w.playerId);
+/** Whether they had something too, shares or only money, of what who was played before the player left. */
+const isCoHeir = (w: World, id: Id): boolean => w.dynasty?.heads.at(-1)?.heirs?.includes(id) ?? false;
+/** Whether they hold it against the player that they have had so much less. */
+const isSlighted = (w: World, id: Id): boolean => w.bonds[id]?.some(({ to, notes }) => to === w.playerId && notes.some(([kind]) => kind === 'slighted')) ?? false;
+
 /** Whether there is a warmth between them and the player, and no opinion: they are married, or court each other. */
 const isClose = (w: World, id: Id): boolean => spouseOf(w, w.playerId!) === id || w.player!.courtship?.withId === id;
 /** Whether they are a relative of the player's, but for those. */
@@ -185,12 +196,14 @@ function isKind(w: World, who: LifeWho, id: Id, companyId: Id | null): boolean {
       return companyId !== null && !isClose(w, id) && (w.companies[companyId]?.shares[id] ?? 0) > 0 && myHoldings(w).some((one) => one.id === companyId);
     case 'groupKin':
       return isRelative(w, id) && isKind(w, 'groupPartner', id, companyId);
-    // Nobody leaves anything to anybody before 4C, which is to say who these are (the rules are at `LifeWho`).
     case 'coHeir':
+      return isRelative(w, id) && isCoHeir(w, id);
     case 'slighted':
+      return isRelative(w, id) && isSlighted(w, id);
     case 'retired':
+      return isRelative(w, id) && (w.dynasty?.heads ?? []).some(({ personId }, i, all) => personId === id && all[i + 1]?.why === 'retired');
     case 'pactKin':
-      return false;
+      return isRelative(w, id) && myPacts(w).some((pact) => pact.companyId === companyId && pact.memberIds.includes(id));
     case 'groupLeader':
       return companyId !== null && !isClose(w, id) && myGroup(w).some((one) => one.id === companyId && one.ceoId === id);
     default:
@@ -276,9 +289,11 @@ function lookFor(w: World, who: LifeWho): Subject[] {
       return inThem(myHoldings(w), (c) => peopleWithShares(w, c));
     case 'coHeir':
     case 'slighted':
+      return all(relativesOf(w, w.playerId!, KIN_STEPS));
     case 'retired':
+      return all((w.dynasty?.heads ?? []).slice(0, -1).map(({ personId }) => personId));
     case 'pactKin':
-      return [];
+      return myPacts(w).flatMap(({ memberIds, companyId }) => memberIds.map((personId) => ({ personId, companyId })));
     case 'groupLeader':
       return inThem(myGroup(w), ({ ceoId }) => [ceoId]);
     case 'parent':
@@ -342,13 +357,14 @@ function mayTeach(w: World, who: LifeWho, id: Id): boolean {
 function isTrueOfPlayer(w: World, need: LifeNeed): boolean {
   const player = w.playerId!;
   switch (need) {
-    // As with `coHeir`: for 4C to say.
     case 'noWill':
+      return w.wills[player] === undefined;
     case 'hasWill':
-    case 'afterADeath':
-    case 'gaveToAnother':
-    case 'ledByTheLast':
-      return false;
+      return w.wills[player] !== undefined;
+    case 'afterADeath': {
+      const last = lastHead(w), day = last === undefined ? null : diedOn(w, last);
+      return day !== null && yearsBetween(day, w.day) < 1;
+    }
     case 'post':
       return rolesOf(w, player).length > 0;
     case 'noPost':
@@ -405,6 +421,14 @@ function isTrueOf(w: World, need: LifeNeed, { personId, companyId }: Subject): b
       return c?.ceoId === w.playerId;
     case 'team':
       return c !== undefined && execsOf(c).filter((id) => id !== w.playerId).length >= 2;
+    case 'ledByTheLast': {
+      const last = lastHead(w);
+      return last !== undefined && (w.past[last.personId]?.posts ?? w.careers[last.personId] ?? []).some((post) => post.kind === 'ceo' && post.companyId === companyId && post.to === last.to);
+    }
+    case 'gaveToAnother': {
+      const given = w.gifts.filter(({ from }) => from === w.playerId);
+      return given.length > 0 && !given.some(({ to }) => to === personId);
+    }
     case 'theyAreIdle':
       return rolesOf(w, personId!).length === 0 && age(w, w.persons[personId!]!) < w.pack.params.team.retireAge;
     case 'theyArePoorer':

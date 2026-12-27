@@ -244,7 +244,8 @@ export function passOn(w: World, heirId: Id, why: Exclude<Head['why'], 'founded'
   [before.isPlayer, heir.isPlayer] = [false, true];
   const heads = w.dynasty!.heads;
   heads.at(-1)!.to = w.day;
-  heads.push({ personId: heirId, from: w.day, to: null, why });
+  const others = parts.filter(({ personId, cash, shares }) => personId !== heirId && (cash > 0 || shares.length > 0)).map(({ personId }) => personId);
+  heads.push({ personId: heirId, from: w.day, to: null, why, ...(others.length > 0 && { heirs: others }) });
   delete w.dynasty!.grace;
   delete w.wills[beforeId];
 

@@ -289,7 +289,7 @@ function deepen(w: World, headId: Id, c: Company): void {
   if (sub === null) return;
   const bring = (holdingId: Id, companyId: Id, giverId: Id, via?: Id) => {
     const shares = companyOf(w, companyId).shares[giverId]!;
-    carryOutReshape(w, headId, { c: 'contribute', holdingId, companyId, shares, newShares: termsOf(w, holdingId, companyId, shares), ...(via !== undefined && { via }) });
+    carryOutReshape(w, headId, { c: 'contribute', holdingId, companyId, shares, newShares: termsOf(w, holdingId, companyId, shares, giverId), ...(via !== undefined && { via }) });
   };
   bring(c.id, sub, headId);
   if ((companyOf(w, sub).shares[c.id] ?? 0) > 0) for (const { id } of moved) bring(sub, id, c.id, c.id);

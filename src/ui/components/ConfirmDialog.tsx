@@ -44,7 +44,7 @@ function useFocusInside() {
 }
 
 function keepTabInside(e: KeyboardEvent<HTMLElement>): void {
-  const stops = [...e.currentTarget.querySelectorAll<HTMLElement>('input:not(:disabled), button:not(:disabled)')];
+  const stops = [...e.currentTarget.querySelectorAll<HTMLElement>('input:not(:disabled), select:not(:disabled), button:not(:disabled)')];
   const [first, last] = [stops[0], stops.at(-1)];
   const at = document.activeElement;
   if (first === undefined || last === undefined) {

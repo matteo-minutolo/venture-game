@@ -1501,8 +1501,11 @@ export type HoldingCommand = ReshapeCommand | PartnerCommand;
 
 /** Founding one, and changing a group (answered by reshape.ts). */
 export type ReshapeCommand =
-  /** With so much cash of theirs and those shares, which go into it at the middle of what anybody can tell. */
-  | { c: 'foundHolding'; name: string; capital: Cents; shares: [companyId: Id, shares: number][]; logo: SavedShape | null }
+  /**
+   * With so much cash of theirs and those shares, which go into it at the middle of what anybody can tell. `under`: a holding that is all theirs, under which it is born; the
+   * shares are then of what that one has, and the new one gets them from it.
+   */
+  | { c: 'foundHolding'; name: string; capital: Cents; shares: [companyId: Id, shares: number][]; logo: SavedShape | null; under?: Id }
   /** Shares of theirs, or of a holding they decide for (`via`), go into the holding for new shares of it: `newShares` are the terms they were shown, `termsChanged` if they are others by now. */
   | { c: 'contribute'; holdingId: Id; companyId: Id; shares: number; newShares: number; via?: Id }
   /** The holding gives its holders those shares, to each their part. */
@@ -1528,10 +1531,10 @@ export type PartnerCommand =
  */
 export type OwnBlock = 'circle' | 'tooManyLevels' | 'stillAnIdea' | 'ownShares' | 'worksItself';
 export type ListBlock = 'tooYoung' | 'tooFewCompanies' | 'tooSmall' | 'tooManyListed' | 'listedLately';
-export type HoldingBlock = OwnBlock | ListBlock | 'notInCharge' | 'groupBlocked' | 'notAHolding' | 'isHolding' | 'paidLately' | 'namedLately' | 'nobodyElse' | 'unfairPrice' | 'hasPrivate' | 'wontJoin' | 'dealtLately' | 'nothingInside' | 'inAgreement';
+export type HoldingBlock = OwnBlock | ListBlock | 'notInCharge' | 'groupBlocked' | 'notAHolding' | 'isHolding' | 'paidLately' | 'namedLately' | 'nobodyElse' | 'unfairPrice' | 'hasPrivate' | 'wontJoin' | 'dealtLately' | 'nothingInside' | 'inAgreement' | 'partnerBarred';
 export const HOLDING_BLOCKS: readonly HoldingBlock[] = [
   'circle', 'tooManyLevels', 'stillAnIdea', 'ownShares', 'worksItself', 'tooYoung', 'tooFewCompanies', 'tooSmall', 'tooManyListed', 'listedLately', 'notInCharge', 'groupBlocked', 'notAHolding', 'isHolding', 'paidLately',
-  'namedLately', 'nobodyElse', 'unfairPrice', 'hasPrivate', 'wontJoin', 'dealtLately', 'nothingInside', 'inAgreement',
+  'namedLately', 'nobodyElse', 'unfairPrice', 'hasPrivate', 'wontJoin', 'dealtLately', 'nothingInside', 'inAgreement', 'partnerBarred',
 ];
 
 /** What there is to do with a holding, on its page: `list` is to propose its listing. */

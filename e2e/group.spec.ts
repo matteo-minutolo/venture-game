@@ -1,7 +1,7 @@
 /** The group of the player: the first holding is founded, thirty companies on five levels are read in one window and walked with the arrows, and nothing is changed before it is seen what changes. */
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
-import { openWorld, watchErrors } from './helpers';
+import { openWorld, runTill, watchErrors } from './helpers';
 
 const go = (page: Page, name: RegExp) => page.getByRole('navigation').getByRole('link', { name }).click();
 const dialog = (page: Page) => page.getByRole('dialog');
@@ -111,5 +111,108 @@ test('where the holders disagree, a price that waits is answered', async ({ page
   await expect(page.getByTestId('holding-blocked')).toHaveCount(0);
   await go(page, /^Gruppo/);
   await expect(page.locator('.crown-one')).toHaveCount(1);
+  expect(errors).toEqual([]);
+});
+
+/** To the page of the first holding of theirs. */
+const toHolding = async (page: Page) => {
+  await go(page, /^Gruppo/);
+  await page.getByRole('link', { name: 'Apri la pagina' }).click();
+  await expect(page.getByTestId('holding-owned')).toBeVisible();
+};
+
+test('a holding is born under another with what is in her, and its page opens', async ({ page }) => {
+  const errors = watchErrors(page);
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await openWorld(page, 'group');
+  await toHolding(page);
+  await page.getByRole('button', { name: /^Crea una sotto-holding/ }).click();
+  await page.getByRole('textbox', { name: 'Nome', exact: true }).fill('Bruni Tecnica');
+  await page.getByRole('button', { name: 'Scegli che cosa metterci' }).click();
+  // Under the one it was asked from, with nothing chosen among what she has.
+  await expect(page.getByText('Quello che c’è in Bruni Holding')).toBeVisible();
+  await expect(page.getByRole('checkbox', { checked: true })).toHaveCount(0);
+  await page.getByRole('checkbox').first().check();
+  await page.getByRole('button', { name: 'Guarda com’è' }).click();
+  await page.getByRole('button', { name: 'Crea Bruni Tecnica' }).click();
+  await expect(page.getByText('Benvenuta, Bruni Tecnica! Sta sotto Bruni Holding')).toBeVisible();
+  // The keyboard is on what was born, and opens it.
+  await expect.poll(() => onFocus(page)).toMatch(/^b-/);
+  await page.keyboard.press('Enter');
+  await expect(page.getByTestId('company-name')).toContainText('Bruni Tecnica');
+  await expect(page.getByRole('main')).toContainText('Fondatori: Bruni Holding');
+  await expect(page.getByRole('navigation').getByRole('link', { name: /^Gruppo/ })).toBeVisible();
+  // It is not united with the one above: it is dissolved into her.
+  await expect(page.getByRole('button', { name: /^Unisci due holding/ })).toBeDisabled();
+  await page.getByRole('button', { name: /^Scioglila/ }).click();
+  await expect(page.getByTestId('change-preview')).toContainText('vanno a Bruni Holding, che le sta sopra');
+  expect(errors).toEqual([]);
+});
+
+test('a holding pays just the dividend that it has shown', async ({ page }) => {
+  const errors = watchErrors(page);
+  await openWorld(page, 'groupFriend', /apr 2027/);
+  await toHolding(page);
+  await page.locator('#power-dividend').click();
+  const form = page.locator('.mandate-form');
+  await form.getByRole('button', { name: 'Un quarto' }).click();
+  await expect(form).toContainText('Ai soci, in tutto');
+  const keeps = (await form.locator('.fact', { hasText: 'Resta in cassa' }).locator('dd').innerText()).trim();
+  await form.getByRole('button', { name: 'Continua' }).click();
+  await confirm(page);
+  await expect(page.locator('.figures .fact', { hasText: 'In cassa' }).locator('dd')).toHaveText(keeps);
+  expect(errors).toEqual([]);
+});
+
+test('whoever is invited in changes the holding, and that is said first', async ({ page }) => {
+  const errors = watchErrors(page);
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await openWorld(page, 'groupFriend', /apr 2027/);
+  await toHolding(page);
+  await page.getByRole('button', { name: /^Invita un socio/ }).click();
+  await dialog(page).getByLabel('Chi', { exact: true }).selectOption({ index: 1 });
+  const preview = page.getByTestId('change-preview');
+  await expect(preview.locator('.change-of').first()).toHaveText('Bruni Holding');
+  await expect(preview).toContainText('non sei più solo tu. Per cambiare il gruppo servirà anche il sì degli altri soci. Nasce un consiglio');
+  const after = (await preview.locator('tbody').first().locator('tr').nth(1).locator('td').last().innerText()).trim();
+  await confirm(page);
+  await expect(page.getByTestId('done-notice')).toContainText('il gruppo è cambiato');
+  await expect(page.locator('.figures .fact', { hasText: 'La tua parte' }).locator('dd')).toContainText(new RegExp(`^${after.slice(0, 1)}\\d,\\d%`));
+  expect(errors).toEqual([]);
+});
+
+test('a holding with little money stops time before it has to sell, and says what can be done', async ({ page }) => {
+  const errors = watchErrors(page);
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await openWorld(page, 'groupShort');
+  await runTill(page, () => page.getByTestId('work-notice').isVisible());
+  await expect(page.getByTestId('work-notice')).toContainText(/Bruni Holding ha soldi per meno di sei mesi\. Se non ne arrivano altri, il .* dovrà vendere/);
+  await expect(page.getByTestId('work-notice')).toContainText('Il tempo è in pausa.');
+  await page.getByTestId('work-notice').getByRole('link').first().click();
+  const short = page.getByTestId('holding-short');
+  await expect(short).toContainText('Che cosa puoi fare');
+  await short.getByRole('button', { name: 'Metti altri soldi tuoi' }).click();
+  await short.getByLabel('Totale').fill('100.000');
+  await short.getByRole('button', { name: 'Metti altri soldi tuoi' }).last().click();
+  await confirm(page);
+  await expect(short).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
+test('a price named to a partner is answered, in large, and time stands still', async ({ page }) => {
+  const errors = watchErrors(page);
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await openWorld(page, 'groupQuarrel');
+  await toHolding(page);
+  await page.getByRole('button', { name: /^Fai un prezzo/ }).click();
+  await dialog(page).getByLabel('Prezzo di un’azione').fill('9');
+  await confirm(page);
+  await expect(page.getByTestId('holding-blocked')).toContainText('risponde: compra le tue quote, ti vende le sue, oppure dice di no');
+  await go(page, /^Mercato/);
+  await runTill(page, () => page.getByTestId('buyout-notice').isVisible());
+  await expect(page.getByTestId('buyout-notice')).toContainText('Il tempo è in pausa.');
+  await expect(page.getByTestId('buyout-notice')).toContainText('Non ha i soldi per comprare, e il prezzo è troppo basso per vendere.');
+  await page.getByTestId('buyout-notice').getByRole('link', { name: 'Vedi la holding' }).click();
+  await expect(page.getByTestId('change-group')).toContainText('dopo tre mesi se ne può fare un altro');
   expect(errors).toEqual([]);
 });

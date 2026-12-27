@@ -21,7 +21,7 @@ import type { Company, Id, World } from '../types';
 import type { ActingView, CompanyView, PositionView } from '../viewTypes';
 import { acquirerOf, blockView, heldFor, holderOf, listingView, offerView, roundView, rowOf, stateOf, tradesLeftView } from './common';
 import { foundedView } from './founding';
-import { holdingView, ownersOf, viaOf } from './group';
+import { holdingView, ownersOf, saleTaxView, viaOf } from './group';
 import { mandateView, NO_MANDATE } from './mandate';
 import { agendaViews, asCarriedOut, askedViews, motionView, proposalsView } from './motions';
 import { companyNews, foundersOf } from './news';
@@ -101,7 +101,7 @@ export function actingView(w: World, obs: Id, companyId: Id, holdingId: Id): Act
   const back = (way: 'in' | 'out') => backFrom(w, holdingId, companyId, way), [backIn, backOut] = [back('in'), back('out')];
   return position && {
     ...(backIn !== null && { backIn: isoFromDay(backIn) }), ...(backOut !== null && { backOut: isoFromDay(backOut) }),
-    via: viaOf(w, obs, holding), position, openRound: roundView(w, obs, c, holdingId), taxRate: saleRate(w, holdingId, companyId), block: mayOwn(w, holdingId, companyId),
+    via: viaOf(w, obs, holding), position, openRound: roundView(w, obs, c, holdingId), taxRate: saleRate(w, holdingId, companyId), saleTax: saleTaxView(w, holdingId, companyId), block: mayOwn(w, holdingId, companyId),
   };
 }
 

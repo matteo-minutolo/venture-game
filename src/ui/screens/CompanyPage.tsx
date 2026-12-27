@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { isoFromDay, yearsBetween } from '../../engine/calendar';
+import { isHoldingId } from '../../engine/holdingIds';
 import type { Estimate, Id, Tombstone } from '../../engine/types';
 import type {
   AcquirerView, CharacterView, CompanyRow, CompanyView, HoldingView, NewsView, RoundView, RulesView, Sureness,
@@ -15,7 +16,7 @@ import { CompanyMark } from '../components/CompanyMark';
 import { CourseControl } from '../components/CourseControl';
 import { EstimateText } from '../components/EstimateText';
 import { Governance } from '../components/Governance';
-import { Blocked, ChangeGroup, Discount, HoldingFigures, HoldingMoney, Owned, Whose } from '../components/group/HoldingPage';
+import { Blocked, ChangeGroup, Discount, HoldingFigures, HoldingMoney, Owned, ShortOfMoney, Whose } from '../components/group/HoldingPage';
 import { LineChart } from '../components/LineChart';
 import { Link } from '../components/Link';
 import { hasOperativePost, isLeader, Mandate } from '../components/Mandate';
@@ -24,7 +25,7 @@ import { InsidePicture } from '../components/InsidePicture';
 import { OpenMotions } from '../components/OpenMotions';
 import { ChangeLogo, FounderDesk } from '../components/FounderDesk';
 import { Fact, Panel } from '../components/Panel';
-import { FacedLink, HolderName, PersonNames } from '../components/PersonLink';
+import { FacedLink, HolderName, HolderNames } from '../components/PersonLink';
 import { Profile } from '../components/Profile';
 import { ProposeVote } from '../components/ProposeVote';
 import { RealCompanyNote } from '../components/RealNames';
@@ -186,7 +187,7 @@ function Holders({ holders, founders }: Pick<CompanyView, 'holders' | 'founders'
   const shown = all ? holders : holders.slice(0, MAIN_HOLDERS);
   return (
     <Panel title={t.holders}>
-      {founders.length > 0 && <p className="quiet"><Sentence template={t.founders} words={{ names: <PersonNames people={founders} /> }} /></p>}
+      {founders.length > 0 && <p className="quiet"><Sentence template={t.founders} words={{ names: <HolderNames people={founders} /> }} /></p>}
       <ul className="holders">
         {shown.map((h) => (
           <li key={h.holderId}>
@@ -343,6 +344,7 @@ function LiveHolding({ row, view, holding, meId }: { row: CompanyRow; view: Comp
       </header>
       <HoldingFigures {...all} meId={meId} />
       <Blocked {...all} />
+      <ShortOfMoney {...all} />
       <div className="company-grid">
         <div>
           <OpenMotions title={t.motions} motions={cannotWait} />
@@ -398,7 +400,8 @@ function EndedCompany({ tombstone, view }: { tombstone: Tombstone; view: Company
   const { fate } = tombstone;
   // What it was to the player is in the news of its end.
   const end = view.news.find(({ kind, data }) => kind === fate && data.mine !== undefined)?.data;
-  const costs = end === undefined ? [] : fate === 'bankrupt' ? [[founding.ended.lost, end.lost]] as const : [[founding.ended.paid, end.paid], [founding.ended.back, end.back]] as const;
+  const isHolding = isHoldingId(tombstone.id);
+  const costs = end === undefined ? [] : fate === 'bankrupt' ? [[founding.ended.lost, end.lost]] as const : [[isHolding ? founding.ended.holdingPaid : founding.ended.paid, end.paid], [isHolding ? founding.ended.holdingBack : founding.ended.back, end.back]] as const;
   const isAlone = fate === 'liquidated' && end?.alone === 1;
   return (
     <>
@@ -432,6 +435,7 @@ function EndedCompany({ tombstone, view }: { tombstone: Tombstone; view: Company
             </Fact>
           )))}
         </dl>
+        {isHolding && fate === 'liquidated' && <p className="quiet">{founding.ended.holding}</p>}
       </section>
       <News news={view.news} />
     </>

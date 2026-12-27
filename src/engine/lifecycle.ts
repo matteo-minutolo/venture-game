@@ -429,7 +429,8 @@ export function endCompany(
   const isAlone = w.playerId !== null && company.shares[w.playerId] === company.sharesOutstanding;
 
   // While the company still says who was at its top.
-  const marks = fate === 'bankrupt' || fate === 'liquidated' ? onCompanyEvent(w, company, fate) : [];
+  // To close a holding is no fall: what it had goes on in other hands.
+  const marks = fate === 'bankrupt' || (fate === 'liquidated' && !isHolding(company)) ? onCompanyEvent(w, company, fate) : [];
   if (fate === 'bankrupt') {
     onBankruptcy(w, company);
     markFailure(w, company);

@@ -10,7 +10,7 @@ import { DealBoardPreview } from '../BoardPreview';
 import { Dialog, ProposalButton } from '../ConfirmDialog';
 import type { Proposal } from '../ConfirmDialog';
 import { costFacts, dividendFact, gainFacts, lockedText, taxText } from '../SaleFacts';
-import { rateText } from './ActionForm';
+import { saleTaxText, theRate } from './ActionForm';
 
 const t = it.deals.bid;
 const a = it.action;
@@ -77,7 +77,7 @@ function AcceptDialog({ bid, rules, onClose }: { bid: BidView; rules: RulesView;
         ...dividendFact(bid.dividends),
         { label: t.left, value: fmtNumber(figures.left) },
       ]}
-      note={fill(a.taxLaterNote, { rate: rateText(bid.taxRate) })}
+      note={[fill(a.taxLaterNote, { rate: theRate(bid.taxRate) }), bid.saleTax !== undefined && saleTaxText(bid.saleTax, { name: bid.via!.name, company: bid.companyName })].filter(Boolean).join(' ')}
       action={t.sell}
       disabled={shares === null}
       act={act}

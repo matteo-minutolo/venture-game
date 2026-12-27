@@ -2,10 +2,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { isHoldingId } from '../../engine/holdingIds';
 import type { Id } from '../../engine/types';
-import type { GroupView, HoldingTermsView, PortfolioRow, RulesView } from '../../engine/viewTypes';
+import type { GroupView, HoldingTermsView, PortfolioRow } from '../../engine/viewTypes';
 import { fmtExactMoney, fmtNumber } from '../../i18n/format';
 import { groupPage as t } from '../../i18n/groupPage';
 import { fill, it } from '../../i18n/it';
+import { focusOnMap } from '../components/group/focusOnMap';
 import { useChangeDialog } from '../components/group/ChangeDialog';
 import { FirstHolding } from '../components/group/FirstHolding';
 import { columnsOf, joinGroups } from '../components/group/groupLayout';
@@ -16,6 +17,7 @@ import { KnotDetail } from '../components/group/KnotDetail';
 import { aboutMoney, LENSES, middleOf, partText } from '../components/group/knots';
 import type { Lens } from '../components/group/knots';
 import '../components/group/group.css';
+import { WhyHolding } from '../components/group/WhyHolding';
 import { Link } from '../components/Link';
 import { Segmented } from '../components/Segmented';
 import { useStore } from '../store';
@@ -81,7 +83,7 @@ function useRoom() {
 
 const LOOSE_MOST = 5;
 /** What the player has in person, out of any holding: the first of these, and what there is to be done about it. */
-function Loose({ rows, onMove }: { rows: PortfolioRow[]; onMove(row: PortfolioRow): void }) {
+function Loose({ rows, why, onMove }: { rows: PortfolioRow[]; /** Of those that may not go in one today. */ why: ReadonlyMap<Id, string>; onMove(row: PortfolioRow): void }) {
   return (
     <>
       <h3>{t.map.loose}</h3>
@@ -89,7 +91,8 @@ function Loose({ rows, onMove }: { rows: PortfolioRow[]; onMove(row: PortfolioRo
         {rows.slice(0, LOOSE_MOST).map((row) => (
           <li key={row.companyId}>
             <Link to="company" params={{ companyId: row.companyId }}>{row.name}</Link><span className="num">{partText(row.stake)}</span>
-            <button type="button" className="plain" aria-label={fill(t.map.putOne, { name: row.name })} onClick={() => onMove(row)}>{t.map.putIn}</button>
+            {why.has(row.companyId) ? <span className="quiet" title={why.get(row.companyId)}>{t.map.notYet}</span>
+              : <button type="button" className="plain" aria-label={fill(t.map.putOne, { name: row.name })} onClick={() => onMove(row)}>{t.map.putIn}</button>}
           </li>
         ))}
       </ul>
@@ -101,11 +104,12 @@ function Loose({ rows, onMove }: { rows: PortfolioRow[]; onMove(row: PortfolioRo
 /** The holding that has just been founded, for as long as its birth is on show. */
 function useBorn(): Id | null {
   const [born] = useState(() => { const id = useStore.getState().justFounded; return id !== null && isHoldingId(id) ? id : null; });
-  useEffect(() => { if (born !== null) useStore.setState({ justFounded: null }); }, [born]);
+  // The button that founded it has gone, and the keyboard with it: on to what was born.
+  useEffect(() => { if (born !== null) { useStore.setState({ justFounded: null }); focusOnMap(); } }, [born]);
   return born;
 }
 
-function OneGroup({ shown, how, at, loose }: { shown: Shown; how: How; at: Id | undefined; loose: PortfolioRow[] }) {
+function OneGroup({ shown, how, at, loose, why }: { shown: Shown; how: How; at: Id | undefined; loose: PortfolioRow[]; why: ReadonlyMap<Id, string> }) {
   const go = useStore((s) => s.go);
   const [lens, setLens] = useState<Lens>('mine');
   const { view, roots, meId } = shown;
@@ -117,6 +121,7 @@ function OneGroup({ shown, how, at, loose }: { shown: Shown; how: How; at: Id | 
   const forMap = isBeside ? room - SIDE.width - SIDE.gap : room;
   const onOpen = useCallback((companyId: Id) => go('company', { companyId }), [go]);
   const born = useBorn(), bornName = view.nodes.find(({ id }) => id === born)?.name;
+  const bornUnder = view.links.filter(({ companyId }) => companyId === born).map(({ ownerId }) => view.nodes.find(({ id }) => id === ownerId)?.name)[0];
   const { open, dialog } = useChangeDialog();
   const nameOf = useCallback((id: Id) => view.nodes.find((node) => node.id === id)?.name ?? '', [view]);
   const onMove = useCallback(({ companyId, fromId, toId }: Move) => open({ kind: 'move', companyId, name: nameOf(companyId), fromId, fromName: nameOf(fromId), toId }), [open, nameOf]);
@@ -135,7 +140,7 @@ function OneGroup({ shown, how, at, loose }: { shown: Shown; how: How; at: Id | 
   return (
     <>
       <div className="group-bar">
-        {bornName === undefined ? <p className="group-sum">{sumText(shown)}</p> : <p className="group-sum born">{fill(t.sum.born, { name: bornName })}</p>}
+        {bornName === undefined ? <p className="group-sum">{sumText(shown)}</p> : <p className="group-sum born">{bornUnder !== undefined ? fill(t.sum.bornUnder, { name: bornName, over: bornUnder }) : fill(view.links.some(({ ownerId }) => ownerId === born) ? t.sum.born : t.sum.bornEmpty, { name: bornName })}</p>}
         {how === 'map' && isTight && <Segmented<Lens> label={t.lens.label} options={LENS_OPTIONS} value={lens} onChange={setLens} />}
       </div>
       <div ref={box} className="group-room" />
@@ -143,7 +148,7 @@ function OneGroup({ shown, how, at, loose }: { shown: Shown; how: How; at: Id | 
         <div className={isBeside ? 'group-body beside' : 'group-body'}>
           <GroupMap
             roots={roots} view={view} meId={meId} lens={lens} room={forMap} here={start} onHere={setHere} onOpen={onOpen} bornId={born} onMove={shown.isMine ? onMove : undefined}
-            loose={shown.isMine && loose.length > 0 ? { height: 56 + 24 * Math.min(LOOSE_MOST, loose.length), content: <Loose rows={loose} onMove={({ companyId, name }) => open({ kind: 'move', companyId, name, fromId: null, fromName: '' })} /> } : null}
+            loose={shown.isMine && loose.length > 0 ? { height: 56 + 24 * Math.min(LOOSE_MOST, loose.length), content: <Loose rows={loose} why={why} onMove={({ companyId, name }) => open({ kind: 'move', companyId, name, fromId: null, fromName: '' })} /> } : null}
           />
           {chosen !== undefined && <KnotDetail view={view} node={chosen} meId={chosen.mine > 0 ? meId : null} isBeside={isBeside}>
             {shown.isMine && owner !== undefined && <button type="button" className="control" onClick={() => open({ kind: 'move', companyId: chosen.id, name: chosen.name, fromId: owner.id, fromName: owner.name })}>{t.knot.move}</button>}
@@ -165,13 +170,13 @@ export function Group({ at }: { at?: Id | undefined }) {
   const foreign = at !== undefined && other.answer?.args[0] === at ? other.answer.value : null;
   const all = isOwn || foreign === null ? own : [...own, ...shownOf([foreign])];
   const [how, setHow] = useState<How>('map');
-  const [tab, setTab] = useState<string | null>(null);
+  const [tab, setTab] = useState<string | null>(null), [isWhy, setWhy] = useState(false);
   const shown = all.find(({ key }) => key === tab) ?? all.find(({ view }) => view.nodes.some(({ id }) => id === at)) ?? all[0];
   const portfolio = useSimQuery<PortfolioRow[]>('portfolio').answer?.value ?? [];
   const terms = useSimQuery<HoldingTermsView | null>('holdingTerms').answer?.value ?? null;
-  const taxRate = useSimQuery<RulesView>('rules').answer?.value.taxRate;
   const inGroups = new Set(all.flatMap(({ view }) => view.nodes.map(({ id }) => id)));
   const loose = portfolio.filter(({ companyId }) => !inGroups.has(companyId));
+  const why = useMemo(() => new Map((terms?.companies ?? []).flatMap(({ companyId, block }) => (block === null ? [] : [[companyId, it.errors[block]] as const]))), [terms]);
   const isKnown = answer !== null && (isOwn || other.answer !== null);
   return (
     <section className="screen group-screen">
@@ -179,11 +184,16 @@ export function Group({ at }: { at?: Id | undefined }) {
         <h1>{t.title}</h1>
         {all.length > 1 && <Segmented label={t.tabs.label} options={all.map(({ key, label }) => ({ value: key, label }))} value={shown?.key ?? ''} onChange={setTab} />}
         {shown !== undefined && <p className="count num">{sizeText(shown)}</p>}
+        {shown !== undefined && terms !== null && <button type="button" className="plain" aria-expanded={isWhy} onClick={() => setWhy(!isWhy)}>{isWhy ? t.whyHide : t.whyHave}</button>}
         {shown !== undefined && <Segmented<How> label={t.views.label} options={HOWS} value={how} onChange={setHow} />}
         {all.length > 0 && terms !== null && <Link to="foundHolding" className="control found-link">{t.create}</Link>}
       </header>
-      {isKnown && shown !== undefined && <OneGroup key={shown.key} shown={shown} how={how} at={at} loose={loose} />}
-      {isKnown && shown === undefined && (terms === null || taxRate === undefined ? <p className="empty">{t.failed}</p> : <FirstHolding terms={terms} taxRate={taxRate} rows={loose} />)}
+      {isWhy && isKnown && shown !== undefined && terms !== null && (
+        <section className="why-have" aria-label={t.whyHave}><WhyHolding terms={terms} companies={shown.isMine ? shown.view.nodes.filter(({ isHolding }) => !isHolding).length : 0} /></section>
+      )}
+      {isKnown && shown !== undefined && <OneGroup key={shown.key} shown={shown} how={how} at={at} loose={loose} why={why} />}
+
+      {isKnown && shown === undefined && (terms === null ? <p className="empty">{t.failed}</p> : <FirstHolding terms={terms} rows={loose} />)}
       {!isKnown && failed && <p className="empty">{it.common.failed}</p>}
     </section>
   );

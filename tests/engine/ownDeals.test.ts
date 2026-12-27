@@ -70,7 +70,7 @@ describe('whoever has lost by a deal of the holding with who commands it', () =>
     advanceDay(w);
     expect(other.votes[partner]).toBe('yes');
     // And a change of the group with who commands it is one of the kind.
-    const change = openMotion(w, h.id, 'reshape', me(w), { what: RESHAPES.indexOf('contribute'), companyId: b!.id, otherId: h.id, shares: 10, newShares: termsOf(w, h.id, b!.id, 10), fromId: me(w) });
+    const change = openMotion(w, h.id, 'reshape', me(w), { what: RESHAPES.indexOf('contribute'), companyId: b!.id, otherId: h.id, shares: 10, newShares: termsOf(w, h.id, b!.id, 10, me(w)), fromId: me(w) });
     advanceDay(w);
     expect(change.votes[partner]).toBe('no');
     while (h.pendingMotionIds.length > 0) advanceDay(w);
@@ -150,7 +150,7 @@ describe('whoever has lost by a deal of the holding with who commands it', () =>
     const { w, works: [a], partner, h } = scene();
     transferShares(w, h.id, partner, me(w), 400_000);
     syncBoard(w, h);
-    expect(applyCommand(w, { c: 'contribute', holdingId: h.id, companyId: a!.id, shares: 100, newShares: termsOf(w, h.id, a!.id, 100) })).toEqual(OK);
+    expect(applyCommand(w, { c: 'contribute', holdingId: h.id, companyId: a!.id, shares: 100, newShares: termsOf(w, h.id, a!.id, 100, me(w)) })).toEqual(OK);
     expect(h.holding.lastDeal).toBeUndefined();
   });
 });

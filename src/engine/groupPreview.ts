@@ -36,7 +36,7 @@ export interface ChangePreview {
 }
 
 /** A copy of the world on which a change can be made: the accounts of the past, which no change touches, are those of the world itself. */
-function copyOf(w: World): World {
+export function copyOf(w: World): World {
   const { pack, past, news, companies, ...rest } = w;
   const light = (c: Company): Company => {
     const { history, ...others } = c;

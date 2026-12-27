@@ -8,7 +8,7 @@ import { AmountInput } from '../AmountInput';
 import type { Proposal } from '../ConfirmDialog';
 import { Fact } from '../Panel';
 import { costFacts, dividendFact, gainFacts } from '../SaleFacts';
-import { ActionForm, rateText } from './ActionForm';
+import { ActionForm, useTaxNote, useWhyTax } from './ActionForm';
 import type { ActionProps } from './ActionForm';
 import { TradingBlock } from './TradingBlock';
 
@@ -43,7 +43,7 @@ function purchase({ view, row, position, rules, price }: Trade, shares: number):
   };
 }
 
-function sale({ view, row, position, rules, price }: Trade, shares: number): Proposal {
+function sale({ view, row, position, rules, price }: Trade, shares: number, taxNote: ReturnType<typeof useTaxNote>): Proposal {
   const figures = saleFigures(position, shares, price, rules);
   const { fees: cost, proceeds: total, tax } = figures;
   const words = { shares: fmtShares(shares), company: row.name, price: fmtExactMoney(price) };
@@ -60,7 +60,7 @@ function sale({ view, row, position, rules, price }: Trade, shares: number): Pro
       { label: t.stakeAfter, value: fmtStake((position.shares - shares) / view.sharesOutstanding) },
       { label: t.cashAfter, value: fmtExactMoney(position.cash + total - tax) },
     ],
-    note: fill(t.taxNote, { rate: rateText(rules.taxRate) }),
+    note: taxNote(t.taxNote, rules.taxRate, row.name),
     command: { c: 'tradeListed', companyId: row.id, side: 'sell', shares },
     board: boardOf(row.id, -shares, rules.stakePerSeat),
     done: fill(t.doneSell, { shares: fmtShares(shares), total: fmtExactMoney(total) }),
@@ -87,7 +87,8 @@ export function MarketAction({ side, price, onDone, ...rest }: ActionProps & { s
     if (!isBuying || affordable > cap || cap === 0) return it.errors.volumeCap;
     return affordable === 0 ? it.errors.insufficientCash : fill(t.affordable, { n: fmtNumber(affordable) });
   };
-  const propose = isBuying ? purchase : sale;
+  const taxNote = useTaxNote(), whyTax = useWhyTax(rest.row.name);
+  const trade = { ...rest, price };
   const { tradingBlock } = rest.view;
   return (
     <>
@@ -99,12 +100,13 @@ export function MarketAction({ side, price, onDone, ...rest }: ActionProps & { s
           <span className="num">{fmtNumber(cap)}</span>
         </Fact>
       </dl>
+      {!isBuying && whyTax}
       {tradingBlock !== null ? (
         <TradingBlock block={tradingBlock} isListed submit={isBuying ? t.buy : t.sell} />
       ) : (
         <ActionForm
           submit={isBuying ? t.buy : t.sell}
-          proposal={shares === null ? null : propose({ ...rest, price }, shares)}
+          proposal={shares === null ? null : isBuying ? purchase(trade, shares) : sale(trade, shares, taxNote)}
           onDone={onDone}
           note={rest.rules.dealingCost > 0 ? `${t.capHelp} ${fill(t.dealingCostNote, { rate: fmtStake(rest.rules.dealingCost) })}` : t.capHelp}
         >

@@ -47,7 +47,7 @@ const found = (w: World, shares: [Id, number][], capital = 1_000_000_00, name = 
 };
 /** Does it on the terms of the day, as the screens do. */
 const contribute = (w: World, holdingId: Id, companyId: Id, shares: number, via?: Id): Command =>
-  ({ c: 'contribute', holdingId, companyId, shares, newShares: termsOf(w, holdingId, companyId, shares), ...(via !== undefined && { via }) });
+  ({ c: 'contribute', holdingId, companyId, shares, newShares: termsOf(w, holdingId, companyId, shares, via ?? w.playerId!), ...(via !== undefined && { via }) });
 const costs = (w: World): Cents => Object.values(w.player!.costBasis).reduce((sum, cost) => sum + cost, 0);
 const all = (w: World, holderId: Id, companyId: Id) => w.companies[companyId]!.shares[holderId] ?? 0;
 /** The votes are of blocs.ts and governance.ts: here it is what is done with a yes. */

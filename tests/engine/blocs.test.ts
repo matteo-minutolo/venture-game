@@ -393,7 +393,7 @@ describe('the others stop a bargain to myself', () => {
     for (const [value, status] of [[3, 'rejected'], [1, 'passed']] as const) {
       const { w, c, h, m: old } = deal(1);
       old.status = 'rejected';
-      const newShares = value * termsOf(w, h.id, c.id, 1_000);
+      const newShares = value * termsOf(w, h.id, c.id, 1_000, me(w));
       const partner = Object.keys(h.shares).map(Number).find((id) => id !== me(w))!;
       transferShares(w, h.id, partner, me(w), 20);
       const m = openMotion(w, h.id, 'reshape', me(w), { what: RESHAPES.indexOf('contribute'), companyId: c.id, otherId: h.id, shares: 1_000, newShares, fromId: me(w) });

@@ -1,11 +1,17 @@
-/** The numbers of relations, of life events and of families, as the pack has them: those of families, and those of holdings, add new kinds of notes to those that people keep in mind; and what never fades. */
+/** The numbers of relations, of life events, of families, of holdings and of what they leave, as the pack has them: the last three add new kinds of notes to those that people keep in mind; and what never fades is of families. */
+import estateAndNotes from './estate.json';
 import family from './family.json';
 import holdingNotes from './holdingNotes.json';
 import relations from './relations.json';
 
 const { notes, ...families } = family;
+const { notes: ofEstates, ...estate } = estateAndNotes;
 const { bonds } = relations;
 
 export const relationsAndFamilies = {
-  ...relations, ...families, bonds: { ...bonds, weights: { ...bonds.weights, ...notes.weights, ...holdingNotes.weights }, years: { ...bonds.years, ...notes.years, ...holdingNotes.years }, kin: notes.kin, childhood: notes.childhood },
+  ...relations, ...families, estate,
+  bonds: {
+    ...bonds, weights: { ...bonds.weights, ...notes.weights, ...holdingNotes.weights, ...ofEstates.weights }, years: { ...bonds.years, ...notes.years, ...holdingNotes.years, ...ofEstates.years },
+    kin: notes.kin, childhood: notes.childhood,
+  },
 };

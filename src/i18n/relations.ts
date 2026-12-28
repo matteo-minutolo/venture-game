@@ -21,7 +21,7 @@ const reasons: Record<NoteKind | 'fame' | 'kin', string> = {
   madeRich: 'Con te ha guadagnato molto', lostMoney: 'Con te ha perso soldi', keptWord: 'Hai mantenuto la parola', brokeWord: 'Non hai mantenuto la parola', timeTogether: 'Avete passato del tempo insieme',
   madePeace: 'Avete fatto pace', event: 'Più cose che vi sono successe', marriedIn: 'Con un matrimonio siete diventati parenti', left: 'Vi siete separati',
   wishDenied: 'Hai deciso contro quello che voleva per sé', wishHelped: 'Hai favorito quello che voleva per sé', passedOver: 'Hai messo un tuo parente al posto che poteva essere suo',
-  ownDeal: 'Ha perso soldi per un affare fra te e la vostra holding', fame: 'La tua fama',
+  ownDeal: 'Ha perso soldi per un affare fra te e la vostra holding', slighted: 'Dell’eredità ha avuto molto meno di te', heirOf: 'Era in buoni rapporti con chi c’era prima di te', fame: 'La tua fama',
 };
 /** Of an `event` the title of its card says it, where there is one: where there is none, the memory of more than one has become a single one (`folded`, bonds.ts); of character no more than this is told. */
 export const reasonText = ({ kind, value, cardId }: OpinionView['reasons'][number], titleOf: (cardId: string) => string | null): string =>

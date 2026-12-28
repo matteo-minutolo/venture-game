@@ -13,7 +13,7 @@ import { joinBranches } from '../../src/ui/components/family/Tree';
 import { useStore } from '../../src/ui/store';
 import type { Params, Screen } from '../../src/ui/store';
 import { FakeWorker, HEADER, RULES, character, giveSize, personView } from './helpers';
-import { ADOPTION, BRUNO, FAMILY, FAMILY_ALONE, FAMILY_ASKS, FAMILY_COURTING, FAMILY_TOLD, FOUR_BY_SIX, GREAT_DAYS, LEO, NINA, PARTNERS, PLACES, TREE, treeOf } from './samples/family';
+import { ADOPTION, BRUNO, FAMILY, FAMILY_ALONE, FAMILY_ASKS, FAMILY_COURTING, FAMILY_TOLD, FAMILY_YOUNG, FOUR_BY_SIX, GREAT_DAYS, LEO, NINA, PARTNERS, PLACES, TREE, treeOf } from './samples/family';
 
 const initial = useStore.getState();
 const ANNA = { firstName: 'Anna', lastName: 'Bruni', sex: 'f', age: 30, start: 'medium' } as const;
@@ -66,6 +66,18 @@ describe('the home', () => {
     expect(screen.getByRole('tabpanel').textContent).toContain('Tra voi c’è freddo.');
     expect(within(screen.getByTestId('family-asks')).getAllByRole('listitem')).toHaveLength(FAMILY_ASKS.length);
     expect(screen.queryByText(/in arrivo/i)).toBeNull();
+  });
+
+  test('of who is played before they are of age: their own school is theirs to choose, and that of a sister says who pays for it', async () => {
+    FakeWorker.answers.family = FAMILY_YOUNG;
+    FakeWorker.answers.character = { ...character(), id: TREE.rootId, name: 'Anna Bruni', age: 14 };
+    const w = await play();
+    expect(screen.getAllByRole('tab').map((el) => el.textContent)).toEqual(['AAnnaTu14 anni', 'ZZoeTua sorella11 anni']);
+    expect(screen.getByTestId('family-asks').textContent).toContain('C’è da scegliere la tua scuola.');
+    await doIt('Scegli: Scuola privata');
+    expect(commands(w).at(-1)).toMatchObject({ c: 'chooseSchool', personId: TREE.rootId, school: 'private' });
+    await click(tab(/^Zoe/));
+    expect(screen.getByTestId('family-school').textContent).toContain('La paga Zoe, con la sua parte di eredità.');
   });
 
   test('is walked with the arrows, all around', async () => {

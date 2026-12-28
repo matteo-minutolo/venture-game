@@ -10,9 +10,10 @@ import { isYearStart } from './calendar';
 import { isTheirs } from './blocs';
 import { onPurchase } from './books';
 import { companiesOf, isFounder, transferShares } from './captable';
-import { meet } from './careers';
+import { meet, tidyBound } from './careers';
 import { setExtra } from './columns';
 import { characterOf, checkCharacter } from './creation';
+import { isMinor } from './kin';
 import { noteDeal } from './remembered';
 import { countIn, leverOf } from './traits';
 import { addContacts, addParents, meetParents } from './family';
@@ -33,7 +34,7 @@ import { attach, count, isMuchMoney, marksOf, movedBy } from './marks';
 import type { TraitMark } from './marks';
 import { addNews } from './news';
 import { wasPaidToday } from './pay';
-import { cancelListing, cancelOffer } from './pending';
+import { cancelListing, cancelOffer, toTakeBack } from './pending';
 import { isInOwnHands } from './success';
 import { swayOf, WORTH_TELLING } from './sways';
 import { tiltOf } from './bonds';
@@ -446,7 +447,7 @@ function sellListings(w: World, { id: player, state }: { id: Id; state: PlayerSt
 }
 
 /** Notes since when the player has seen each company from within; it starts again after falling below. */
-function noteInsider(w: World, { id: player, state }: { id: Id; state: PlayerState }): void {
+export function noteWithin(w: World, { id: player, state }: { id: Id; state: PlayerState }): void {
   const { insiderSince } = state;
   for (const companyId of Object.keys(insiderSince).map(Number)) {
     if (w.companies[companyId] === undefined || !seesFromWithin(w, player, companyId)) {
@@ -469,7 +470,7 @@ export function stepPlayerDay(w: World): void {
     if (player.state.offers[offer.id] !== offer) continue;
     if (w.day >= offer.decidesDay) resolveOffer(w, player, offer);
   }
-  noteInsider(w, player);
+  noteWithin(w, player);
   if (w.day % LISTING_CHECK_DAYS === 0) sellListings(w, player);
   stepBidsDay(w);
 }
@@ -495,9 +496,15 @@ export function stepPlayerMonth(w: World): void {
   const player = playerOf(w);
   if (player === null || player.state.gameOver) return;
   const { id, state } = player;
-  if (!wasPaidToday(w)) transfer(w, WORLD, id, state.salaryM, 'salary');
-  transfer(w, id, WORLD, livingCostM(w), 'living');
-  state.negativeMonths = playerShortfall(w) > 0 ? state.negativeMonths + 1 : 0;
+  tidyBound(w);
+  // Whoever is not of age earns nothing yet, and lives on what there is: they owe nobody for it, and do not go bankrupt (R224).
+  const isYoung = isMinor(w, id);
+  if (!isYoung && !wasPaidToday(w)) transfer(w, WORLD, id, state.salaryM, 'salary');
+  const costs = livingCostM(w);
+  // What they have promised elsewhere is there too, or they would live for nothing by promising it on the last day of each month.
+  if (isYoung) for (const { takeBack } of toTakeBack(w, id, costs - balance(w, id), 'living')) takeBack();
+  transfer(w, id, WORLD, isYoung ? Math.min(costs, Math.max(0, balance(w, id))) : costs, 'living');
+  state.negativeMonths = !isYoung && playerShortfall(w) > 0 ? state.negativeMonths + 1 : 0;
   if (state.negativeMonths >= FORCED_SALE_MONTHS) settleShortfall(w);
   stepBidsMonth(w);
   recordNetWorth(w, id, state, w.day);

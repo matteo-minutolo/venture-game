@@ -14,6 +14,8 @@ import { publicStakes } from '../knowledge';
 import { lifeDefOf } from '../lifeEvents';
 import { lookOf } from '../looks';
 import { age, personName, whoIs } from '../people';
+import { hasFoundedIn, isInReign, isLeftThatDay, reignsOf } from '../reigns';
+import type { Reign } from '../reigns';
 import { rolesOf } from '../roles';
 import { traitsSeen } from '../traits';
 import { beganFor, personFacts, realNameOf } from '../teamViews';
@@ -81,14 +83,17 @@ function familyOf(w: World, person: Person | Past): PersonView['family'] {
  * What happened in their family, of whom it is written: children born, or adopted, on the day they came; and from what the player was told, weddings and separations, and an illness of the
  * player's own that was serious. Those of the others pass after some years, and a line would go with them.
  */
-function ofFamily(w: World, person: Person | Past): Fact[] {
+function ofFamily(w: World, person: Person | Past, reigns: readonly Reign[]): Fact[] {
   const { id } = person;
   const named = (day: Day, kind: LifeKind, personId: Id, name = personName(w, personId)): Fact => ({ day, kind, personId, name: name ?? undefined });
   const adopted = new Map<Id, Day>();
   const facts: Fact[] = [];
-  const isPlayer = id === w.playerId;
-  for (const { kind, day, personId, data } of w.news) {
+  let reign = 0;
+  for (const [i, { kind, day, personId, data }] of w.news.entries()) {
+    while (reign < reigns.length - 1 && i >= reigns[reign]!.end) reign++;
     if (personId === null) continue;
+    // Who was played when it was told: to them, and of them, it was said.
+    const playedId = reigns[reign]?.personId ?? w.playerId!, isPlayer = id === playedId;
     if (kind === 'childCame' && data.how === 'adopted') adopted.set(personId, day);
     if (kind === 'healthChanged' && isPlayer && data.mine === 1 && data.how === 'began' && data.condition === 'serious') facts.push({ day, kind: 'ill' });
     // Of the others the player reads the great days, by what somebody was to them; whom they courted was nothing yet that has a name.
@@ -98,7 +103,7 @@ function ofFamily(w: World, person: Person | Past): Fact[] {
     if (kind !== 'married' && kind !== 'parted') continue;
     const told: LifeKind = kind === 'married' ? 'wed' : 'parted';
     // Of a relative with whom it was is in the line; of the player it is who the line is about.
-    const [one, other] = data.by === 'relative' ? [personId, Number(data.otherId)] : [w.playerId!, personId];
+    const [one, other] = data.by === 'relative' ? [personId, Number(data.otherId)] : [playedId, personId];
     if (id === one) facts.push(named(day, told, other, data.by === 'relative' && typeof data.other === 'string' ? data.other : undefined));
     else if (id === other) facts.push(named(day, told, one));
   }
@@ -164,7 +169,7 @@ function ofDeeds(w: World, person: Person | Past): Fact[] {
     const c = w.companies[companyId]!;
     // It may have been written down when they put what they have in a holding of theirs, and be in their own hands again.
     const isWritten = written.some((fact) => fact.kind === 'founded' && fact.companyId === companyId);
-    return isFounder(w, c, person.id) && isNoted(w, c) && !isWritten ? [{ day: c.foundedDay, kind: 'founded', companyId, name: c.name }] : [];
+    return isFounder(w, c, person.id) && isNoted(w, c) && !isWritten && !isLeftThatDay(w, c) ? [{ day: c.foundedDay, kind: 'founded', companyId, name: c.name }] : [];
   });
   return [...written, ...held];
 }
@@ -203,17 +208,17 @@ const ENDED_WITH: Partial<Record<LostWhy, LifeKind>> = { bankrupt: 'bankrupt', l
 const ENDS: readonly LifeKind[] = ['takenOver', 'bankrupt', 'closed'];
 
 /**
- * The life of the player as the player reads it: from what they founded, from their fame each year, and from those of their news
+ * The life of who is played, or was, as the player reads it, for the days in which they were (`reign`): from what they founded, from their fame each year, and from those of their news
  * that are kept for ever (see `foldPlayerNews`). Sales are told by the year, for after ten years that is all the news says. The news
  * says that they were hired as an executive only where they held shares: the posts themselves, and what is written of them, tell the rest.
  */
-function ofThePlayer(w: World, person: Person | Past): Fact[] {
+function ofThePlayer(w: World, person: Person | Past, reign: Reign): Fact[] {
   const { id } = person;
   const { founded = {}, careerHistory = [] } = w.player ?? {};
   const { deeds = [] } = person;
   // Of a small company they never held only this keeps the name.
   const nameOf = (companyId: Id) => nameIn(w, companyId) ?? deeds.find(([, , id, name]) => id === companyId && name !== undefined)?.[3];
-  const facts: Fact[] = Object.values(founded).map(({ id: companyId, day, lead }) =>
+  const facts: Fact[] = Object.values(founded).filter((one) => hasFoundedIn(w, reign, one)).map(({ id: companyId, day, lead }) =>
     ({ day, kind: lead === undefined ? 'foundedLed' : 'founded', companyId, name: nameOf(companyId) }));
   const bought = new Set<Id>(facts.map(({ companyId }) => companyId!));
   const sold = new Set<Id>();
@@ -221,18 +226,18 @@ function ofThePlayer(w: World, person: Person | Past): Fact[] {
   let hirings: { day: Day; companyId: Id; area: unknown }[] = [];
   const soldOut = new Map<Id, Day>();
   for (const [kind, day, companyId] of deeds) {
-    if (companyId === undefined || kind === 'founded') continue;
+    if (companyId === undefined || kind === 'founded' || !isInReign(reign, day)) continue;
     facts.push({ day, kind: kind === 'hired' ? 'exec' : kind, companyId, name: nameOf(companyId) });
     if (kind === 'hired') hirings.push({ day, companyId, area: null });
     if (kind === 'soldOut') soldOut.set(companyId, day);
   }
   for (const { companyId, companyName: name, kind, area, from: day } of stretchesOf(w, person)) {
-    if (kind !== 'cLevel') continue;
+    if (kind !== 'cLevel' || !isInReign(reign, day)) continue;
     facts.push({ day, kind: 'exec', companyId, name });
     hirings.push({ day, companyId, area });
   }
-  for (const { day, courseId, ability, sectorId } of 'studied' in person ? person.studied ?? [] : []) facts.push({ day, kind: 'studied', course: { courseId, ability, sectorId } });
-  for (const { day, kind, companyId, personId, data, concernsPlayer } of w.news) {
+  for (const { day, courseId, ability, sectorId } of 'studied' in person ? person.studied ?? [] : []) if (isInReign(reign, day)) facts.push({ day, kind: 'studied', course: { courseId, ability, sectorId } });
+  for (const { day, kind, companyId, personId, data, concernsPlayer } of w.news.slice(reign.start, reign.end)) {
     // As with the rest, that it is over later does not take it back.
     if (kind === 'tieChanged' && data.how === 'made' && personId !== null) facts.push({ day, kind: data.tie as Tie, personId, name: personName(w, personId) ?? undefined });
     // Of who has died it is no peace.
@@ -288,7 +293,7 @@ function ofThePlayer(w: World, person: Person | Past): Fact[] {
       companyId === sale.companyId && ENDS.includes(kind) && ymd(day).y === ymd(sale.day).y);
     if (end !== undefined) sale.day = end.day;
   }
-  const mine = careerHistory.filter(({ personId }) => personId === id).map(({ day, fame }) => ({ day, stars: Math.floor(fameStars(fame)) }));
+  const mine = careerHistory.filter(({ personId, day }) => personId === id && isInReign(reign, day)).map(({ day, fame }) => ({ day, stars: Math.floor(fameStars(fame)) }));
   let most = mine[0]?.stars ?? 0;
   for (const { day, stars } of mine) {
     if (stars > most) facts.push({ day, kind: 'fame', n: stars });
@@ -297,14 +302,19 @@ function ofThePlayer(w: World, person: Person | Past): Fact[] {
   return facts;
 }
 
+/** What the day of a death, or on which they retire, does with what they had: it is no deed of theirs. */
+const OF_A_DEATH: readonly LifeKind[] = ['sold', 'soldOut', 'left', 'leftSeat'];
+
 /** Each line is told once, and stays as it is: what the world will not remember is left out from the start. */
 function lifeOf(w: World, obs: Id, person: Person | Past): LifeLine[] {
   const { id, birthDay, deathDay } = person;
-  const from = beganFor(w, person);
+  const from = beganFor(w, person), reigns = reignsOf(w), reign = obs !== w.playerId ? undefined : reigns.find(({ personId }) => personId === id) ?? (id === obs ? { personId: id, from: -Infinity, to: null, isFirst: true, start: 0, end: w.news.length } : undefined);
+  const asOthers = [...ofWork(w, person), ...ofChairs(w, person), ...ofDeeds(w, person)];
   const facts: Fact[] = [
     { day: birthDay, kind: 'born' },
-    ...(id === w.playerId && id === obs ? ofThePlayer(w, person) : [...ofWork(w, person), ...ofChairs(w, person), ...ofDeeds(w, person)]),
-    ...ofFamily(w, person),
+    // Before they were played, and after, what everybody knows; of who began the story what came before is not the game’s to say.
+    ...(reign === undefined ? asOthers : [...ofThePlayer(w, person, reign), ...asOthers.filter(({ day }) => (!reign.isFirst && day <= reign.from) || (reign.to !== null && day > reign.to))]),
+    ...ofFamily(w, person, reigns),
     ...(deathDay === null ? [] : [{ day: deathDay, kind: 'died' as const, n: age(w, person) }]),
   ];
   const seen = new Set<string>();
@@ -312,7 +322,7 @@ function lifeOf(w: World, obs: Id, person: Person | Past): LifeLine[] {
     .filter(({ day, kind, companyId, personId, cardId }) => {
       const key = [day, kind, companyId, personId, cardId].join();
       // A company they led and held shares of fails once.
-      return (from === null || day >= from) && !seen.has(key) && seen.add(key);
+      return (from === null || day >= from) && !((day === deathDay || day === reign?.to) && OF_A_DEATH.includes(kind)) && !seen.has(key) && seen.add(key);
     })
     .sort((a, b) => a.day - b.day || IN_A_DAY.indexOf(a.kind) - IN_A_DAY.indexOf(b.kind) || (a.companyId ?? 0) - (b.companyId ?? 0))
     .map(({ day, kind, companyId = null, name = null, n, post, course, trait, personId, cardId, relation, sex }) => ({

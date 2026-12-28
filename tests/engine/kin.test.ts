@@ -1,5 +1,6 @@
 /** Who is what to whom; the three questions; who inherits; how relatives live by themselves; and that none of it moves the rest of the world. */
 import { beforeAll, describe, expect, it } from 'vitest';
+import { addMonths } from '../../src/engine/calendar';
 import { companiesOf, issueShares } from '../../src/engine/captable';
 import { bearChild } from '../../src/engine/children';
 import { setExtra } from '../../src/engine/columns';
@@ -116,12 +117,12 @@ describe('who is what to whom', () => {
 describe('what a relative leaves', () => {
   const rich = (w: World, id: Id, cash = 5_000_00) => transfer(w, WORLD, id, cash, 'seed');
 
-  it('goes to who they were married to, then to their children; never to the player', () => {
+  it('goes to who they were married to and to their children; never to the player (the parts are in estate.test.ts)', () => {
     const { w, me, first, sonInLaw, grandchild } = clan();
     const mine = balance(w, me);
     rich(w, first);
     die(w, first);
-    expect(balance(w, sonInLaw)).toBe(5_000_00);
+    expect([balance(w, sonInLaw), balance(w, grandchild)]).toEqual([2_500_00, 2_500_00]);
     die(w, sonInLaw);
     expect(balance(w, grandchild)).toBe(5_000_00);
     expect(balance(w, me)).toBe(mine);
@@ -141,16 +142,17 @@ describe('what a relative leaves', () => {
     expect(balance(w, first)).toBe(5_000_00);
   });
 
-  it('shares must be somebody’s: for them a relative is found, without a draw or an id of the world', () => {
+  it('shares must be somebody’s: with nobody to have them they are bought by somebody who is no relative (R231), without a draw or an id of the world', () => {
     const { w } = clan();
     const alone = born(w, 40);
     const c = mkCompany(w);
     issueShares(w, c.id, alone, 10);
     const [rng, nextId] = [{ ...w.rng }, w.nextId];
     die(w, alone);
-    const [heir] = Object.keys(c.shares).map(Number);
-    expect(isKinId(heir!)).toBe(true);
-    expect(w.persons[heir!]!.familyId).toBe(w.persons[alone]!.familyId);
+    const [buyer] = Object.keys(c.shares).map(Number);
+    expect(isKinId(buyer!)).toBe(true);
+    expect(w.persons[buyer!]!.familyId).not.toBe(w.persons[alone]!.familyId);
+    expect(relationOf(w, w.playerId!, buyer!)).toBeNull();
     expect(companiesOf(w, alone)).toEqual([]);
     expect(w.nextId - nextId).toBe(0);
     expect(w.rng).toEqual(rng);
@@ -257,6 +259,8 @@ describe('relatives live by themselves', () => {
     const seen = new Set<Id>();
     const living: number[] = [], told: number[] = [];
     for (let year = 0; year < 300; year++) {
+      // Who is played does not die in the meantime: it is of the others that it is asked how they live.
+      w.dynasty!.grace = { until: addMonths(w.day, 24), came: true };
       for (let i = 0; i < 365; i++) advanceDay(w);
       for (const key in w.persons) if (isKinId(Number(key))) seen.add(Number(key));
       living.push(Object.keys(w.persons).length);

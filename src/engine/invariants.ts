@@ -12,6 +12,7 @@ import { balance, totalCash } from './ledger';
 import { isFarId, isHoldingId } from './holdingIds';
 import { checkHoldings } from './holdings';
 import { checkFamily } from './household';
+import { checkLegacy } from './legacy';
 import { KIN_FROM } from './kinIds';
 import { checkLife } from './lifeEvents';
 import { MAX_NET_WORTH_POINTS } from './player';
@@ -120,7 +121,7 @@ function checkFamilies(w: World, report: Report): void {
 /** The dead who are remembered are nobody among the living, and have a family still. */
 function checkMemory(w: World, report: Report): void {
   for (const p of Object.values(w.past)) {
-    if (w.persons[p.id] !== undefined) report(`person ${p.id} is both remembered and there`);
+    if (w.persons[p.id] !== undefined && p.id !== w.passing?.deadId && !(w.dynasty?.ended !== undefined && p.id === w.playerId)) report(`person ${p.id} is both remembered and there`);
     if (w.families[p.familyId] === undefined) report(`person ${p.id} is remembered without their family`);
     if (!(p.birthDay <= p.deathDay && p.deathDay <= w.day)) report(`person ${p.id} lived from ${p.birthDay} to ${p.deathDay}`);
     if (!(p.fame >= 0 && p.fame <= 1)) report(`person ${p.id}: fame is ${p.fame}`);
@@ -128,7 +129,7 @@ function checkMemory(w: World, report: Report): void {
     if (p.posts.length > MAX_POSTS) report(`person ${p.id} is remembered for ${p.posts.length} posts`);
   }
   for (const [key, posts] of Object.entries(w.careers)) {
-    if (!isAlive(w, Number(key))) report(`career of ${key}: dead or missing`);
+    if (!isAlive(w, Number(key)) && Number(key) !== w.passing?.deadId) report(`career of ${key}: dead or missing`);
     const most = Number(key) === w.playerId ? MAX_PLAYER_POSTS : MAX_POSTS;
     if (posts.length === 0 || posts.length > most) report(`career of ${key}: ${posts.length} posts`);
   }
@@ -335,12 +336,15 @@ function checkRounds(w: World, report: Report): void {
 function checkPlayer(w: World, report: Report): void {
   const { player, playerId } = w;
   if (player === null) return;
-  if (playerId === null || !isAlive(w, playerId)) {
+  // Dead and still played: today only, until it is said as whom they go on; and for good, with nobody left.
+  if (playerId === null || (!isAlive(w, playerId) && w.passing?.deadId !== playerId && w.dynasty?.ended === undefined)) {
     report(`the player ${playerId} is not a living person`);
     return;
   }
   const { salaryM, lossCarry, taxPaidTotal, negativeMonths, costBasis, netWorthHistory } = player;
   const held = (companyId: Id) => w.companies[companyId]?.shares[playerId] ?? 0;
+  // The shares have gone to the heirs, and it is not said yet who takes up the rest (`passOn`).
+  const isBetween = w.passing !== null;
   const isPrivate = (companyId: Id) => w.companies[companyId]?.listed === false;
   checkIntegers(report, 'player', { salaryM, lossCarry, taxPaidTotal, negativeMonths });
   if (salaryM < 0) report(`player: the salary is ${salaryM}`);
@@ -349,7 +353,7 @@ function checkPlayer(w: World, report: Report): void {
 
   for (const [id, cost] of Object.entries(costBasis)) {
     if (!Number.isSafeInteger(cost) || cost < 0) report(`player: cost of company ${id} is ${cost}`);
-    if (held(Number(id)) === 0) report(`player: cost of company ${id}, but no shares`);
+    if (held(Number(id)) === 0 && !isBetween) report(`player: cost of company ${id}, but no shares`);
   }
   const heldBy = (holderId: Id, companyId: Id) => w.companies[companyId]?.shares[holderId] ?? 0;
   const forSale: Record<string, number> = {};
@@ -388,7 +392,7 @@ function checkPlayer(w: World, report: Report): void {
   }
   for (const [id, sums] of Object.entries(player.received)) {
     checkIntegers(report, `player: dividends of company ${id}`, sums);
-    if (held(Number(id)) === 0) report(`player: dividends of company ${id}, but no shares`);
+    if (held(Number(id)) === 0 && !isBetween) report(`player: dividends of company ${id}, but no shares`);
   }
 }
 
@@ -587,6 +591,7 @@ export function checkInvariants(w: World): string[] {
   checkBonds(w, report);
   checkLife(w, report);
   checkFamily(w, report);
+  checkLegacy(w, report);
   checkHoldings(w, report);
   // Those of holdings are above all the others.
   checkIds(report, 'companyIds', [...w.companyIds, ...w.holdingIds], w.companies);

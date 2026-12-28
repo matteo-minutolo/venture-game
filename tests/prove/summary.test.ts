@@ -14,6 +14,13 @@ it('tells how far from its limit a value is, on either side', () => {
   expect(worstOf([check(0.3), check(1.8), check(1.6), check(1)])).toEqual([{ check: check(1.8), times: 4, failed: 2 }]);
 });
 
+it('says of what is no number that it is none, and goes on with the rest', () => {
+  // As it comes back from a file: there is no other way to write it there.
+  const none = JSON.parse(JSON.stringify(check(NaN))) as ReturnType<typeof check>;
+  const text = summaryOf({ ...results, tests: [{ file: 'a.test.ts', test: 'none', passed: false, error: null, checks: [none, check(0.1)], lacks: 0 }] });
+  expect(text).toContain('expect(x) | nessun numero (il peggiore di 2, 1 fuori) | ≤ 1.5 | - |');
+});
+
 const request = readRequest(JSON.stringify({
   soak: { firstSeed: 1 }, variants: { prima: [], dopo: ['a.b=1'] }, screens: [{ plays: ['flipper'], seeds: [1, 2], years: 5 }],
 }), 'prove/x');

@@ -1,0 +1,222 @@
+/** The tax on what somebody leaves or gives: what it is worth for it, how much it is, and how it is paid. Everything of it is read through `estateRules`, which one day will ask in which country they lived. */
+import { addMonths, isoFromDay } from './calendar';
+import { companiesOf } from './captable';
+import type { EstateParams } from './estatePack';
+import { publicWorth } from './fairPrice';
+import { sellForCash } from './holdingMoney';
+import { familyGoesOn, livingCostM } from './household';
+import { isMinor, isTold } from './kin';
+import { isKinId } from './kinIds';
+import { balance, transfer } from './ledger';
+import { tellEstate } from './legacy';
+import { promisedBy, toTakeBack } from './pending';
+import { ADULT_AGE } from './people';
+import { WORLD } from './types';
+import type { Cents, CommandResult, Day, EstatePart, Gift, Id, Person, TaxCommand, TaxDue, World } from './types';
+import { companyOf, mulDiv } from './util';
+
+export type EstateRules = Pick<EstateParams, 'tax' | 'split' | 'gifts' | 'slighted'>;
+
+/**
+ * By which rules what that person leaves is divided and taxed; null for whoever's goes to their nearest relative untaxed, as it always has. Who is played, and who is kin of theirs, where `estate.reach` is
+ * `player`; everybody where it is `world` (4D); never who has the name of a real person, nor in a game begun before characters without one.
+ */
+export function estateRules(w: World, { id }: Pick<Person, 'id'>): EstateRules | null {
+  if (w.identities?.personIds.includes(id) === true || !familyGoesOn(w)) return null;
+  const { estate } = w.pack.params;
+  return estate.reach === 'world' || id === w.playerId || isKinId(id) || isTold(w, id) ? estate : null;
+}
+
+/** So much, to the cent or to the share, in proportion to those weights; what does not divide goes to the first who has any. */
+export function shareOut(total: number, weights: readonly bigint[]): number[] {
+  const all = weights.reduce((sum, one) => sum + one, 0n);
+  if (all === 0n) return weights.map((_, i) => (i === 0 ? total : 0));
+  const parts = weights.map((one) => Number((BigInt(total) * one) / all));
+  const first = weights.findIndex((one) => one > 0n);
+  parts[first]! += total - parts.reduce((sum, one) => sum + one, 0);
+  return parts;
+}
+
+/** What so many shares of the company are worth for the tax: by what everybody can tell and never the truth, or the tax would say it; a holding, what is under it with no discount (`publicWorth`, fairPrice.ts). */
+export function worthForTax(w: World, companyId: Id, shares: number): Cents {
+  const c = companyOf(w, companyId);
+  return shares === 0 ? 0 : mulDiv(Math.max(0, publicWorth(w, c)), shares, c.sharesOutstanding).quotient;
+}
+
+/** What a part was worth before what the dead owed is taken off it. */
+export const hadBy = (w: World, { cash, shares }: Pick<EstatePart, 'cash' | 'shares'>): Cents => cash + shares.reduce((sum, [id, n]) => sum + worthForTax(w, id, n), 0);
+
+const MILLION = 1_000_000;
+/** The tax on what one person has had of another: nothing up to so much, then so much of what is above. To the nearest cent. */
+export function taxOn({ exemptEach, rate }: EstateParams['tax'], had: Cents): Cents {
+  const inMillionths = BigInt(Math.max(0, had - exemptEach)) * BigInt(Math.round(rate * MILLION));
+  return Number((2n * inMillionths + BigInt(MILLION)) / BigInt(2 * MILLION));
+}
+
+/** What somebody has given in the years that still count. */
+export const givenBy = (w: World, fromId: Id): Gift[] => w.gifts.filter(({ from, day }) => from === fromId && addMonths(day, 12 * w.pack.params.estate.gifts.countYears) > w.day);
+
+/** What that person has had of them in those years, with the tax on it that was paid by who gave: it had left them too; and how much that tax was. */
+function hadBefore(w: World, fromId: Id, toId: Id): { had: Cents; paid: Cents } {
+  const theirs = givenBy(w, fromId).filter(({ to }) => to === toId), paid = theirs.reduce((sum, { tax }) => sum + tax, 0);
+  return { had: theirs.reduce((sum, { value }) => sum + value, paid), paid };
+}
+
+/** The tax on so much more that they have of them, on top of what they have had and of what was paid for that; where more was paid, by other rates, nothing comes back. */
+const taxOnMore = (w: World, { had, paid }: ReturnType<typeof hadBefore>, value: Cents): Cents => Math.max(0, taxOn(w.pack.params.estate.tax, had + value) - paid);
+
+/**
+ * The tax on something worth so much that somebody gives while alive: what whoever has it would pay on it as an heir, and on this tax itself, on top of all they were given in these years. So whoever gives
+ * today what they would have left tomorrow leaves no more and no less.
+ */
+export function taxOnGift(w: World, fromId: Id, toId: Id, value: Cents): Cents {
+  const before = hadBefore(w, fromId, toId);
+  for (let tax = 0; ;) {
+    // Each time a part of what was added the time before: it ends at the sum that pays for itself.
+    const next = Math.max(tax, taxOnMore(w, before, value + tax));
+    if (next === tax) return tax;
+    tax = next;
+  }
+}
+
+/** Works out the tax on each part, and writes it there: together with what they had been given in the years before, less what was paid for that. To give it away the day before changes nothing. */
+export function taxParts(w: World, deadId: Id, parts: readonly EstatePart[]): void {
+  for (const part of parts) part.tax = Math.min(part.value, taxOnMore(w, hadBefore(w, deadId, part.personId), part.value));
+}
+
+// ---- How it is paid
+
+/** What they still owe of other taxes. */
+export const duesOf = (w: World, personId: Id): Cents => w.taxDue.reduce((sum, due) => (due.personId === personId ? sum + due.left : sum), 0);
+
+/** What the dead still owed of a tax is owed by who has had something of theirs, in proportion, as it was to be paid, and no more than `most` in all; by nobody if there is nobody. Says how much each owes of it. */
+export function passDues(w: World, deadId: Id, parts: readonly Pick<EstatePart, 'personId' | 'value'>[], most = Infinity): Map<Id, Cents> {
+  const owed = new Map<Id, Cents>();
+  if (!w.taxDue.some(({ personId }) => personId === deadId)) return owed;
+  let room = most;
+  w.taxDue = w.taxDue.flatMap((due) => {
+    if (due.personId !== deadId) return [due];
+    const left = Math.min(due.left, room), each = shareOut(left, parts.map(({ value }) => BigInt(value)));
+    room -= left;
+    return parts.flatMap(({ personId }, i): TaxDue[] => {
+      if (each[i]! === 0) return [];
+      owed.set(personId, (owed.get(personId) ?? 0) + each[i]!);
+      return [{ ...due, personId, left: each[i]! }];
+    });
+  });
+  return owed;
+}
+
+/** What somebody still has to pay of what they inherited, against the cash there is for it. */
+export interface TaxNeed {
+  /** All of it, and what of it is asked for within a year. */
+  left: Cents;
+  part: Cents;
+  /** What they have in cash, the money promised to rounds and offers included: it can be taken back. */
+  cash: Cents;
+  /** The first day on which that cash is not enough, with every part paid on its day; null if there is enough for all of them. What they live on, and what they earn, is not counted. */
+  shortFrom: Day | null;
+}
+/** Null for who owes nothing. It holds of who is played, of whom they could go on as while it is asked, and of the heirs of a will in the world as it would be (`willPreview`). */
+export function taxNeedOf(w: World, personId: Id): TaxNeed | null {
+  const theirs = w.taxDue.filter((due) => due.personId === personId);
+  if (theirs.length === 0) return null;
+  const asked = theirs.flatMap(({ left, parts, nextDay }) => Array.from({ length: parts }, (_, i) => ({ day: addMonths(nextDay, 12 * i), sum: Math.min(Math.ceil(left / parts), Math.max(0, left - i * Math.ceil(left / parts))) })))
+    .sort((a, b) => a.day - b.day);
+  const cash = Math.max(0, balance(w, personId)) + promisedBy(w, personId);
+  let paid = 0;
+  const short = asked.find(({ sum }) => (paid += sum) > cash);
+  return { left: duesOf(w, personId), part: asked.reduce((sum, one) => (one.day <= addMonths(w.day, 12) ? sum + one.sum : sum), 0), cash, shortFrom: short?.day ?? null };
+}
+
+/** What they live on a month: of the player what it is, of the others the usual way of life. */
+const spentM = (w: World, id: Id): Cents => (id === w.playerId ? livingCostM(w) : w.pack.params.lifestyles[1]);
+
+/** They pay so much of the tax; of who is played it is kept count of. */
+export function payTaxOf(w: World, id: Id, amount: Cents): void {
+  transfer(w, id, WORLD, amount, 'tax');
+  if (id === w.playerId && w.player !== null) w.player.taxPaidTotal += amount;
+}
+
+/** The day on which they are eighteen. */
+const comesOfAge = (w: World, id: Id): Day => addMonths(w.persons[id]!.birthDay, 12 * ADULT_AGE);
+
+/** What they may spend and still live for a while. */
+const spareOf = (w: World, id: Id): Cents => Math.max(0, balance(w, id) - w.pack.params.estate.tax.keepMonths * spentM(w, id));
+
+/**
+ * An heir pays the tax on their part, and `debt`, their part of what the dead had below zero. At once if most of what they have had is in cash, for then there always is enough; and if it is a small sum, no more
+ * than what they live on for a while. Or in equal yearly parts, the first a year from now: of who is played, or may be from today on, all of it, for them to pay sooner if they like (`payTaxDue`, R227); of
+ * anybody else what the cash they have is not enough for.
+ */
+export function payAtOnce(w: World, part: EstatePart, fromId: Id, debt: Cents): void {
+  const { personId, cash, tax } = part, { keepMonths, sharesPart, years } = w.pack.params.estate.tax;
+  const owed = tax + debt, all = hadBy(w, part), spare = spareOf(w, personId), isChoice = personId === w.playerId || fromId === w.playerId;
+  const waits = all - cash >= sharesPart * all && (spare < owed || (isChoice && owed > keepMonths * spentM(w, personId)));
+  const now = !waits ? Math.min(owed, Math.max(0, balance(w, personId))) : isChoice ? 0 : Math.min(owed, spare), left = owed - now;
+  payTaxOf(w, personId, now);
+  if (left > 0) w.taxDue.push({ personId, fromId, left, parts: years, nextDay: addMonths(w.day, 12) });
+  if (personId === w.playerId && tax > 0) tellEstate(w, 'estateTax', { personId: fromId }, { tax, ...(left > 0 && { n: years, part: Math.ceil(left / years) }) });
+}
+
+/** Who is played pays at once all they still owe on what that person left. */
+export function carryOutTax(w: World, playerId: Id, { fromId }: TaxCommand): CommandResult {
+  const theirs = w.taxDue.filter((due) => due.personId === playerId && due.fromId === fromId), left = theirs.reduce((sum, due) => sum + due.left, 0);
+  if (left === 0) return { ok: false, error: 'notFound' };
+  if (balance(w, playerId) < left) return { ok: false, error: 'insufficientCash' };
+  payTaxOf(w, playerId, left);
+  w.taxDue = w.taxDue.filter((due) => !theirs.includes(due));
+  tellEstate(w, 'taxOver', {}, {});
+  return { ok: true };
+}
+
+/** How many months before a part of it is due the player is told that there is not enough for it. */
+const WARNED_MONTHS = 3;
+/** Once for each part, when it is so many months away. Of a minor with nothing to sell it waits by itself: there is nothing for them to do. */
+function warnOfDue(w: World): void {
+  const isAhead = ({ personId, nextDay }: TaxDue) => personId === w.playerId && nextDay > addMonths(w.day, WARNED_MONTHS - 1) && nextDay <= addMonths(w.day, WARNED_MONTHS);
+  const ahead = w.taxDue.filter(isAhead).sort((a, b) => a.nextDay - b.nextDay);
+  if (ahead.length === 0) return;
+  const part = ahead.reduce((sum, { left, parts }) => sum + Math.ceil(left / parts), 0), cash = Math.max(0, balance(w, w.playerId!)) + promisedBy(w, w.playerId!);
+  const hasNothing = companiesOf(w, w.playerId!).length === 0;
+  if (cash < part && !(hasNothing && isMinor(w, w.playerId!))) tellEstate(w, 'taxShort', {}, { part, cash, date: isoFromDay(ahead[0]!.nextDay), ...(hasNothing && { none: 1 as const }) });
+}
+
+/**
+ * Each first of the month: a relative pays ahead with the cash they can do without; then whoever has a part of a tax due by now pays it, with money they have promised elsewhere too, for it is still theirs
+ * (R231). Who is played, and is of age, pays it whatever they have: if it is not there they are in the red, with all that follows. Anybody else sells for it what they have to, and pays what they can: the
+ * rest is asked for again the month after. A relative who has nothing left is asked no more; who is played goes on owing it: under age they are only asked again a year later, or as soon as they are eighteen.
+ */
+export function stepTaxDueMonth(w: World): void {
+  warnOfDue(w);
+  for (const due of w.taxDue) {
+    if (due.personId === w.playerId) continue;
+    const ahead = Math.min(due.left, spareOf(w, due.personId));
+    payTaxOf(w, due.personId, ahead);
+    due.left -= ahead;
+  }
+  for (const due of w.taxDue.filter(({ nextDay, left }) => nextDay <= w.day && left > 0)) {
+    const { personId } = due, isPlayer = personId === w.playerId, part = Math.ceil(due.left / due.parts);
+    const mayOwe = isPlayer && !isMinor(w, personId);
+    for (const { takeBack } of toTakeBack(w, personId, part - balance(w, personId), 'tax')) takeBack();
+    if (!mayOwe && balance(w, personId) < part) {
+      sellForCash(w, personId, part, (companyId, sum) => isPlayer && tellEstate(w, 'taxSale', { companyId }, { sum }));
+    }
+    const paid = mayOwe ? part : Math.min(part, Math.max(0, balance(w, personId)));
+    payTaxOf(w, personId, paid);
+    due.left -= paid;
+    if (paid === part) {
+      due.parts -= 1;
+      due.nextDay = addMonths(due.nextDay, 12);
+    } else {
+      const hasNoMore = companiesOf(w, personId).length === 0;
+      if (hasNoMore && !isPlayer) due.left = 0;
+      due.nextDay = hasNoMore ? Math.min(addMonths(w.day, 12), comesOfAge(w, personId)) : addMonths(w.day, 1);
+    }
+    if (!isPlayer) continue;
+    if (due.left === 0) tellEstate(w, 'taxOver', {}, {});
+    else if (paid > 0) tellEstate(w, 'taxPart', {}, { part: paid, left: due.left });
+    if (paid < part && due.nextDay > addMonths(w.day, 1)) tellEstate(w, 'taxWaits', {}, { left: due.left });
+  }
+  if (w.taxDue.some(({ left }) => left === 0)) w.taxDue = w.taxDue.filter(({ left }) => left > 0);
+}

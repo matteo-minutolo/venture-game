@@ -5,9 +5,10 @@
  */
 import { rawFittizioIt } from '../../src/datapacks/fittizio-it';
 import {
-  addPlayer, advanceDay, applyCommand, characterView, checkInvariants, companiesView, companyView, createWorld,
+  addMonths, addPlayer, advanceDay, applyCommand, characterView, checkInvariants, companiesView, companyView, createWorld,
   dealsView, decisionsView, deserialize, hash01, headerView, loadDataPack, portfolioView, sectorsView, serialize,
 } from '../../src/engine';
+import { setExtra } from '../../src/engine/columns';
 import { transfer } from '../../src/engine/ledger';
 import { WORLD } from '../../src/engine/types';
 import { game, now } from './games';
@@ -192,6 +193,8 @@ export interface CarefulRules {
   leaveAlone?: (companyId: Id) => boolean;
   /** If given, they put money only in companies whose revenue is seen to go one of these ways. */
   trends?: Trend[];
+  /** Whether they keep what they have for ever, and sell only what it takes to live. */
+  keeps?: boolean;
 }
 
 /** The first stake, relative to the least that shows a company from within; and what they offer for it, relative to the round. */
@@ -341,7 +344,7 @@ export function careful(rules: CarefulRules = CAREFUL): Week {
       if (starsOf(company) >= rules.outsiderStars) buyALook(w, me, r, company, worth);
     }
 
-    for (const row of mine.values()) {
+    for (const row of rules.keeps === true ? [] : mine.values()) {
       // Those bought on the market are not a matter for this strategy.
       if (!row.listed) wasPrivate.add(row.companyId);
       if (isLeft(row.companyId)) continue;
@@ -450,6 +453,18 @@ export interface GameOptions {
   watch?: (w: World, me: Id, day: number) => void;
 }
 
+/** Whoever is played does not die by themself from now on, as in the first years of an old game: for what is measured not to end with them. */
+export const promiseYears = (w: World): void => { w.dynasty!.grace = { until: Number.MAX_SAFE_INTEGER, came: true }; };
+
+/** What is measured is one pair of hands: with the signs of the end they get well, and have the years that an old game promises. Until then nothing is different. Who goes on after a death is for dynasties.ts. */
+export function staysPlayed(w: World, me: Id): void {
+  const person = w.persons[me]!;
+  if (person.ills?.some(({ id }) => id === 'lastStretch') !== true) return;
+  const others = person.ills.filter(({ id }) => id !== 'lastStretch');
+  setExtra(person, 'ills', others.length > 0 ? others : undefined);
+  w.dynasty!.grace = { until: addMonths(w.day, 12 * w.pack.params.estate.grace.years), came: true };
+}
+
 /** Plays a whole game in a full-size world and tells how each year ended. */
 export function playGame(
   strategy: StrategyName | ((seed: number, startCash: Cents) => Week),
@@ -467,6 +482,7 @@ export function playGame(
   for (let year = 1; year <= years; year++) {
     for (const last = Math.round(year * DAYS_PER_YEAR); day < last; day++) {
       advanceDay(w);
+      staysPlayed(w, me);
       if (day % 7 === 0) act(w, me, day / 7);
       watch?.(w, me, day + 1);
     }

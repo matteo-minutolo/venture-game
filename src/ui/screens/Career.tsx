@@ -1,5 +1,7 @@
 /** The working life of the player: their posts, what they can do, how famous they are, and how it all went. */
 import type { CareerView, ResignView, RulesView } from '../../engine/viewTypes';
+import { career as careerText } from '../../i18n/career';
+import { estatePage } from '../../i18n/estatePage';
 import { fmtDate, fmtExactMoney, fmtNumber, fmtPay, fmtPctWithArticle, fmtStars } from '../../i18n/format';
 import { fill, it } from '../../i18n/it';
 import { lifeCardText, pointsText } from '../../i18n/lifeEvents';
@@ -10,6 +12,7 @@ import { CareerHistory } from '../components/CareerHistory';
 import { MarkedLink } from '../components/CompanyMark';
 import { ProposalButton } from '../components/ConfirmDialog';
 import type { Proposal } from '../components/ConfirmDialog';
+import { useTooYoung } from '../components/estate/TooYoung';
 import { FoundLink } from '../components/founding/FoundLink';
 import { Fame } from '../components/Governance';
 import { JobOffers, named } from '../components/JobOffers';
@@ -184,12 +187,13 @@ export function Career() {
   const career = answer?.value;
   const [done, setDone] = useSaidToday();
   const rules = useSimQuery<RulesView>('rules').answer?.value;
+  const isTooYoung = useTooYoung();
   const isStill = rules?.stillAbilities === true;
   const todayIso = useStore((s) => s.header?.dateIso ?? null);
   return (
     <section className="screen page">
       <header className="company-head" data-testid="career-head">
-        {career && <FoundLink />}
+        {career && !isTooYoung && <FoundLink />}
         <h1>{t.title}</h1>
         <p className="quiet">{t.lead}</p>
         {career && (
@@ -214,9 +218,9 @@ export function Career() {
       {career && (
         <div className="company-grid">
           <div>
-            <JobSearch career={career} onDone={setDone} />
-            <Abilities views={career.abilities} isMine note={isStill ? t.still : undefined} />
-            <Studies career={career} rules={rules} todayIso={todayIso} onDone={setDone} />
+            {isTooYoung ? <Panel title={careerText.jobs.search.title} testId="career-too-young"><p className="quiet">{estatePage.tooYoungToWork}</p></Panel> : <JobSearch career={career} onDone={setDone} />}
+            {(!isTooYoung || career.abilities.length > 0) && <Abilities views={career.abilities} isMine note={isStill ? t.still : undefined} />}
+            {!isTooYoung && <Studies career={career} rules={rules} todayIso={todayIso} onDone={setDone} />}
             <CareerHistory history={career.history} grows={!isStill} />
           </div>
           <div>

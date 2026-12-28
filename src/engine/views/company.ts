@@ -20,6 +20,7 @@ import { PUBLIC } from '../types';
 import type { Company, Id, World } from '../types';
 import type { ActingView, CompanyView, PositionView } from '../viewTypes';
 import { acquirerOf, blockView, heldFor, holderOf, listingView, offerView, roundView, rowOf, stateOf, tradesLeftView } from './common';
+import { pactOn } from './estate';
 import { foundedView } from './founding';
 import { holdingView, ownersOf, saleTaxView, viaOf } from './group';
 import { mandateView, NO_MANDATE } from './mandate';
@@ -121,7 +122,7 @@ function liveView(w: World, obs: Id, c: Company): CompanyView {
   const eyes = eyesOn(w, obs, c);
   const employees = employeesSeen(w, eyes, c);
   const row = rowOf(w, obs, c);
-  const red = redView(w, obs, c);
+  const red = redView(w, obs, c), pact = pactOn(w, obs, c);
   return {
     status: 'live',
     row,
@@ -178,6 +179,7 @@ function liveView(w: World, obs: Id, c: Company): CompanyView {
     founded: foundedView(w, obs, c),
     ...(red !== null && { red }),
     ...(holding !== null && { holding }),
+    ...(pact !== null && { pact }),
     ...(owners.length > 0 && { owners }),
   };
 }

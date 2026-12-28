@@ -1,11 +1,13 @@
 /**
  * Who decides on the shares that a company has: whoever has more than half of it, by themself or through others, and so on up to a person, a fund or nobody. Every limit
- * that is somebody's holds for all that speaks with their voice, and a majority may be made of what they have themself and through several holdings.
+ * that is somebody's holds for all that speaks with their voice, and a majority may be made of what they have themself and through several holdings. Relatives in a pact on a
+ * company count there as one holder, who leads it (pacts.ts): for its votes alone, and not for what is in the hands of each (`waysOf`, `heldBy`).
  */
 import { controllerOf } from './board';
 import { companiesOf } from './captable';
 import { isHoldingId } from './holdingIds';
 import { isHolding } from './holdings';
+import { boundBy, pactOf } from './pacts';
 import { rolesOf } from './roles';
 import { PUBLIC } from './types';
 import type { Company, Holding, Id, World } from './types';
@@ -27,7 +29,7 @@ function climb(w: World, c: Company & { holding: Holding }, known: Map<Id, Id | 
   asked(c);
   known.set(c.id, null);
   if (c.holding.blockedSince !== null) return null;
-  const by = gathered(holdingsIn(w, c.id), c.shares, (id) => climb(w, w.companies[id] as Company & { holding: Holding }, known, asked));
+  const by = gathered(w, c.id, holdingsIn(w, c.id), c.shares, (id) => climb(w, w.companies[id] as Company & { holding: Holding }, known, asked));
   const controller = controllerOf(by, c.sharesOutstanding);
   // Whoever has most of it may be a holding on which nobody decides: then nobody does on this one either.
   const voice = controller !== null ? (isHoldingId(controller) ? null : controller) : w.persons[c.ceoId] !== undefined && mayDecide(c, by) ? c.ceoId : null;
@@ -52,8 +54,29 @@ export const isHeadless = (w: World, c: Company): boolean => {
   return controllerOf(by, c.sharesOutstanding) === null && !mayDecide(c, by);
 };
 
-/** Those shares by who decides on them, where `through` are the holdings that have some; the very same object where none has any. Those on which nobody decides stay with the holding that has them. */
-function gathered(through: readonly Id[], shares: Record<Id, number>, voice: (holdingId: Id) => Id | null): Record<Id, number> {
+/** Those shares of the company by who decides on them, where `through` are the holdings that have some; the very same object where none has any and nobody is in a pact. Those on which nobody decides stay with the holding that has them. */
+function gathered(w: World, companyId: Id, through: readonly Id[], shares: Record<Id, number>, voice: (holdingId: Id) => Id | null): Record<Id, number> {
+  return agreed(w, companyId, shares, inHand(through, shares, voice));
+}
+
+/** The same with those of whoever is in a pact on the company given to who leads it, those of their holdings too. */
+function agreed(w: World, companyId: Id, shares: Record<Id, number>, by: Record<Id, number>): Record<Id, number> {
+  let all = by;
+  for (const key in w.pacts) {
+    const bound = w.pacts[key]!.companyId === companyId ? boundBy(w.pacts[key]!, shares) : null;
+    if (bound === null) continue;
+    if (all === by) all = { ...by };
+    for (const id of bound.memberIds) {
+      if (id === bound.leadId || all[id] === undefined) continue;
+      all[bound.leadId] = (all[bound.leadId] ?? 0) + all[id];
+      delete all[id];
+    }
+  }
+  return all;
+}
+
+/** Those shares by in whose hands they are, whoever they vote with. */
+function inHand(through: readonly Id[], shares: Record<Id, number>, voice: (holdingId: Id) => Id | null): Record<Id, number> {
   if (through.length === 0) return shares;
   const by: Record<Id, number> = {};
   // The others first, as they are: to take out of a copy what is counted elsewhere would make it slow to read.
@@ -65,13 +88,26 @@ function gathered(through: readonly Id[], shares: Record<Id, number>, voice: (ho
   return by;
 }
 
-/** Those shares of a company, today's or what they would be, by who decides on them (`voiceOf`). */
-export const byVoice = (w: World, shares: Record<Id, number>): Record<Id, number> => gathered(w.holdingIds.length === 0 ? [] : Object.keys(shares).map(Number).filter(isHoldingId), shares, (id) => voiceOf(w, id));
+/** The holdings among those holders, whatever the shares are: today's, or what they would be. */
+const holdingsAmong = (w: World, shares: Record<Id, number>): readonly Id[] => (w.holdingIds.length === 0 ? [] : Object.keys(shares).map(Number).filter(isHoldingId));
+
+/** Those shares of the company, today's or what they would be, by who decides on them (`voiceIn`). */
+export const byVoice = (w: World, companyId: Id, shares: Record<Id, number>): Record<Id, number> => gathered(w, companyId, holdingsAmong(w, shares), shares, (id) => voiceOf(w, id));
+
+/** Who has shares of the company in their hands, by themself or through holdings, and how many: relatives in a pact each their own, for what is won or lost on them is theirs (`heldBy`). */
+export const byHand = (w: World, c: Company): Record<Id, number> => inHand(holdingsIn(w, c.id), c.shares, (id) => voiceOf(w, id));
+
+/** Who decides how the shares that holder has of the company are voted: who decides for the holder (`voiceOf`), or who leads the pact in which these are on it. Null if nobody does. */
+export function voiceIn(w: World, { id, shares }: Pick<Company, 'id' | 'shares'>, holderId: Id): Id | null {
+  const voice = voiceOf(w, holderId), pact = voice === null ? null : pactOf(w, { id }, voice);
+  const bound = pact === null ? null : boundBy(pact, shares);
+  return bound?.memberIds.includes(voice!) === true ? bound.leadId : voice;
+}
 
 /** The shares of the company by who decides on them; its very `shares` where no holding has any. */
-export const blocOf = (w: World, c: Company): Record<Id, number> => gathered(holdingsIn(w, c.id), c.shares, (id) => voiceOf(w, id));
+export const blocOf = (w: World, c: Company): Record<Id, number> => gathered(w, c.id, holdingsIn(w, c.id), c.shares, (id) => voiceOf(w, id));
 
-/** Through whom somebody decides on shares of the company, and on how many: themself first, then holdings by ascending id. */
+/** In whose hands somebody has shares of the company that are theirs to buy and sell, and how many: themself first, then holdings by ascending id. Never those of who is in a pact with them. */
 export function waysOf(w: World, c: Company, personId: Id): { holderId: Id; shares: number }[] {
   const own = isHoldingId(personId) ? 0 : c.shares[personId] ?? 0;
   return [
@@ -80,8 +116,15 @@ export function waysOf(w: World, c: Company, personId: Id): { holderId: Id; shar
   ];
 }
 
-/** On how many shares of the company somebody decides, by themself and through holdings; a holding on none, for it has no mind of its own. */
+/** On how many shares of the company somebody votes: their own, those of their holdings, and those of who is in a pact that they lead; none if somebody else leads it. */
 export function decidedBy(w: World, c: Company, personId: Id): number {
+  const pact = pactOf(w, c, personId), bound = pact === null ? null : boundBy(pact, c.shares);
+  if (bound?.memberIds.includes(personId) !== true) return heldBy(w, c, personId);
+  return bound.leadId === personId ? bound.memberIds.reduce((sum, id) => sum + heldBy(w, c, id), 0) : 0;
+}
+
+/** How many shares of the company are in somebody's hands, their own and those of their holdings; of a holding none, for it has no mind of its own. */
+export function heldBy(w: World, c: Company, personId: Id): number {
   if (holdingsIn(w, c.id).length === 0) return isHoldingId(personId) ? 0 : c.shares[personId] ?? 0;
   return waysOf(w, c, personId).reduce((sum, { shares }) => sum + shares, 0);
 }

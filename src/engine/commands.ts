@@ -6,6 +6,7 @@ import { carryOutGesture } from './gestures';
 import { chooseCharacter } from './creation';
 import { discoverAtOnce } from './discovery';
 import { carryOutFamily, tidyFamily } from './household';
+import { carryOutEstate, isChoosing, mayWhileChoosing, tidyLegacy } from './legacy';
 import { answerLife, tidyLife } from './lifeEvents';
 import { carryOutPartner, tidyPartners } from './partners';
 import { carryOutReshape } from './reshape';
@@ -14,6 +15,7 @@ import { carryOutFounding } from './founding';
 import { companiesWithAVote, isBoardVoting, refreshAttention } from './governance';
 import { carryOutJob, retakeSeat, tidyJobs } from './jobs';
 import { carryOutMandate, tidyMandates } from './mandate';
+import { isTooYoungFor } from './minors';
 import { refundOffer } from './pending';
 import { cancelSubscriptionTo, listForSale, offerBuyPrivate, subscribeRound, themself, tradeOnMarket } from './player';
 import { playerOf } from './playerBooks';
@@ -34,6 +36,7 @@ export function tidyWork(w: World): void {
   tidyLife(w);
   tidyFamily(w);
   tidyPartners(w);
+  tidyLegacy(w);
 }
 
 /** The boards that are voting on an item now, among those of the companies the player holds or sits in; ascending. */
@@ -69,6 +72,8 @@ function carryOut(w: World, cmd: Command): CommandResult {
   if (player === null) return refuse('notAllowed');
   const { id, state } = player;
   if (state.gameOver) return refuse('gameOver');
+  if (isChoosing(w) && !mayWhileChoosing(cmd)) return refuse('mustChoose');
+  if (isTooYoungFor(w, id, cmd)) return refuse('notOfAge');
   if (isThrough(cmd)) return carryOutThrough(w, id, cmd);
   switch (cmd.c) {
     case 'subscribeRound':
@@ -172,6 +177,15 @@ function carryOut(w: World, cmd: Command): CommandResult {
     case 'offerBuyout':
     case 'answerBuyout':
       return carryOutPartner(w, id, cmd);
+    case 'writeWill':
+    case 'give':
+    case 'payTaxDue':
+    case 'offerPact':
+    case 'leavePact':
+    case 'retire':
+    case 'chooseHeir':
+    case 'recogniseHeirs':
+      return carryOutEstate(w, id, cmd);
     case 'setLifePause':
       if (typeof cmd.on !== 'boolean') return refuse('notAllowed');
       w.settings.pauseOnLife = cmd.on;

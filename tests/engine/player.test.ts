@@ -136,9 +136,14 @@ describe('a world without a player', () => {
     delete (w as Partial<World>).holdingIds;
     delete (w as Partial<World>).nextHoldingId;
     delete (w as Partial<World>).holdingCash;
+    // Nor does anybody leave anything by rules of its own.
+    for (const part of ['wills', 'gifts', 'taxDue', 'pacts', 'passing'] as const) {
+      expect(w[part] === null || Object.keys(w[part]).length === 0).toBe(true);
+      delete (w as Partial<World>)[part];
+    }
     delete (w.pack as Partial<World['pack']>).traits;
     delete (w.pack as Partial<World['pack']>).lifeEvents;
-    for (const part of ['traits', 'creation', 'study', 'bonds', 'lifeEvents', 'dynasty', 'marriage', 'children', 'upbringing', 'placing', 'health', 'holding'] as const) delete (w.pack.params as Partial<World['pack']['params']>)[part];
+    for (const part of ['traits', 'creation', 'study', 'bonds', 'lifeEvents', 'dynasty', 'marriage', 'children', 'upbringing', 'placing', 'health', 'holding', 'estate'] as const) delete (w.pack.params as Partial<World['pack']['params']>)[part];
     expect(createHash('sha256').update(JSON.stringify(w, withoutLastPosts)).digest('hex')).toBe(hash);
   }, 30_000);
 });

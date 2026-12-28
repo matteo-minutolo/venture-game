@@ -4,6 +4,7 @@
  */
 import { addMonths } from './calendar';
 import type { Cents, Company, Day, FoundedCompany, Id, World } from './types';
+import { isInHand } from './kin';
 import { mulDiv } from './util';
 
 /** What is kept of a company for having been founded by the player; null if it was not. */
@@ -21,7 +22,8 @@ export function promisedPayM(w: World, c: Company): Cents {
  */
 export function trimPool(w: World, companyId: Id, held: number): void {
   const founded = foundedOf(w, companyId);
-  if (founded === null) return;
+  // Of a founder who has died what they had promised is for their heir to keep, as far as the shares go (`takeUpFounded`).
+  if (founded === null || (w.playerId !== null && w.persons[w.playerId]?.deathDay != null)) return;
   const { lead } = founded;
   if (lead?.sharesDue !== undefined && lead.sharesDue > held) {
     if (held > 0) lead.sharesDue = held;
@@ -30,6 +32,39 @@ export function trimPool(w: World, companyId: Id, held: number): void {
   if (founded.pool === undefined) return;
   founded.pool = Math.min(founded.pool, held - (lead?.sharesDue ?? 0));
   if (founded.pool <= 0) delete founded.pool;
+}
+
+/** What is kept and promised of each company they founded, for a founder who hands their shares on and has sold nothing. */
+export const promisesOf = (w: World): { id: Id; pool: number | undefined; due: number | undefined }[] =>
+  Object.values(w.player?.founded ?? {}).map(({ id, pool, lead }) => ({ id, pool, due: lead?.sharesDue }));
+export function promiseAgain(w: World, promises: ReturnType<typeof promisesOf>): void {
+  for (const { id, pool, due } of promises) {
+    const founded = foundedOf(w, id)!;
+    if (pool !== undefined) founded.pool = pool;
+    if (due !== undefined && founded.lead !== undefined) founded.lead.sharesDue = due;
+  }
+}
+
+/**
+ * Somebody else is played, and what the one before founded is of the dynasty, with all its limits: shares they had paid for themself are the founder's now; what was kept or promised is cut to the shares they
+ * have, and `onCut` hears to whom less is due; and none spends less for being led by who founded it, unless they lead it.
+ */
+export function takeUpFounded(w: World, onCut: (personId: Id, companyId: Id) => void): void {
+  const me = w.playerId!;
+  for (const founded of Object.values(w.player?.founded ?? {})) {
+    const { id, lead, payers } = founded, c = w.companies[id];
+    if (payers?.[me] !== undefined) {
+      founded.own += payers[me].paid;
+      delete payers[me];
+      if (Object.keys(payers).length === 0) delete founded.payers;
+    }
+    // Nobody promises anything to themself.
+    if (lead?.personId === me) delete lead.sharesDue;
+    const due = lead?.sharesDue ?? 0;
+    trimPool(w, id, c?.shares[me] ?? 0);
+    if (lead !== undefined && due > (lead.sharesDue ?? 0)) onCut(lead.personId, id);
+    if (c?.ceoId !== me) delete founded.lean;
+  }
 }
 
 /** What that holder has paid for shares of a company the player founded, and how many; null if they paid for none they still have. */
@@ -87,6 +122,15 @@ export function keepNothing(w: World, companyId: Id): void {
   if (founded.lead !== undefined) delete founded.lead.sharesDue;
 }
 
+/** Nobody comes after its founder: nothing more is promised of it. */
+export function letGoOf(w: World, companyId: Id): void {
+  const founded = foundedOf(w, companyId);
+  if (founded === null) return;
+  delete founded.pool;
+  delete founded.lean;
+  if (founded.lead !== undefined) delete founded.lead.sharesDue;
+}
+
 /**
  * Until when at the latest the player may not sell the shares of a company they founded: the first day on which they may,
  * sooner if the company leaves the stages of `founder.lock`. Null if they may already. `lockedShares` (playerBooks.ts)
@@ -100,6 +144,6 @@ export function founderLock(w: World, c: Company): { until: Day } | null {
   return w.day < until ? { until } : null;
 }
 
-/** Whether that holder has shares the founder gave them, to lead the company or as an executive, which are not to be sold sooner than the founder's own. */
+/** Whether that holder has shares the founder gave them, to lead the company or as an executive, or left them, as to any relative, which are not to be sold sooner than the founder's own. */
 export const holdsLockedGift = (w: World, c: Company, holderId: Id): boolean =>
-  founderLock(w, c) !== null && (foundedOf(w, c.id)!.lead?.personId === holderId || c.grants.some(({ to }) => to === holderId));
+  founderLock(w, c) !== null && (foundedOf(w, c.id)!.lead?.personId === holderId || c.grants.some(({ to }) => to === holderId) || (holderId !== w.playerId && isInHand(w, holderId)));

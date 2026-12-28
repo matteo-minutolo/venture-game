@@ -2,7 +2,7 @@
  * Whoever is in a holding with others: relatives who put what they have in it, investors, the market; what they want of it, and what happens when they disagree. Nothing here
  * draws from the generator of the world: whoever plays with no holdings sees nothing move.
  */
-import { blocOf, decidedBy, voiceOf } from './blocs';
+import { blocOf, decidedBy, voiceIn } from './blocs';
 import { controllerOf, syncBoard } from './board';
 import { note, opinionAtQuarter, opinionOf } from './bonds';
 import { onProceeds, onPurchase } from './books';
@@ -196,7 +196,7 @@ function isFedUp(w: World, c: HoldingCompany, holderId: Id): boolean {
 
 /** Whether a holder of the holding is against who leads it: they have voted otherwise lately, or think badly of them, or have waited too long for a dividend. */
 export function isAgainstLeader(w: World, c: Company, holderId: Id): boolean {
-  const who = voiceOf(w, holderId) ?? holderId;
+  const who = voiceIn(w, c, holderId) ?? holderId;
   if (!isHolding(c) || who === c.ceoId || who === PUBLIC) return false;
   if (votedApart(w, c, who, c.ceoId) === true) return true;
   // What the player thinks nobody knows: they say it by voting.
@@ -247,15 +247,20 @@ function judge(w: World, c: HoldingCompany): void {
   if (isPlayers || isFamous) addNews(w, { kind: 'holdingBlocked', companyId: c.id, personId: null, data: { name: c.name, on: split ? 1 : 0 } }, isPlayers);
 }
 
+/** The same at once, where the votes have come to be counted otherwise; nothing for a company that works. */
+export function judgeHolding(w: World, c: Company): void {
+  if (isHolding(c)) judge(w, c);
+}
+
 // ---- One names a price, the other chooses
 
 /** The other half of a holding, for one of its holders: who has most of the rest; null if there is nobody, for the public is nobody. */
 function otherHalf(w: World, c: Company, holderId: Id): Id | null {
-  const mine = voiceOf(w, holderId);
+  const mine = voiceIn(w, c, holderId);
   let best: Id | null = null;
   for (const key in c.shares) {
     const id = Number(key);
-    if (id === PUBLIC || id === holderId || voiceOf(w, id) === mine) continue;
+    if (id === PUBLIC || id === holderId || voiceIn(w, c, id) === mine) continue;
     if (best === null || c.shares[id]! > c.shares[best]!) best = id;
   }
   return best;
@@ -362,10 +367,18 @@ function answerBuyout(w: World, playerId: Id, holdingId: Id, how: 'buy' | 'sell'
   return carryOutBuyout(w, c, how) ? OK : refuse(how === 'buy' ? 'insufficientCash' : 'buyerShort');
 }
 
+/** Somebody who is played dies, or retires: the prices they have named, or that wait for their answer, are no more, and whoever comes after them hears of it with all the rest that is closed (`closeAffairs`, succession.ts). How many they were. */
+export function closeBuyoutsOf(w: World, personId: Id): number {
+  const theirs = holdingsById(w).filter(({ holding: { buyout } }) => buyout?.byId === personId || buyout?.toId === personId);
+  for (const { holding } of theirs) holding.buyout = null;
+  return theirs.length;
+}
+
 /** Why the price named stands no more: one of the two has no shares or is dead, somebody decides again, or it has waited too long; null if it stands. */
 function whyGone(w: World, c: HoldingCompany): 'left' | 'agreed' | 'late' | null {
   const { byId, toId, until } = c.holding.buyout!;
-  if (![byId, toId].every((id) => (c.shares[id] ?? 0) > 0 && (w.persons[id]?.deathDay ?? null) === null)) return 'left';
+  // Of who is played, on the day they die it is closed with all the rest that is theirs (`closeBuyoutsOf`).
+  if (![byId, toId].every((id) => (c.shares[id] ?? 0) > 0 && (id === w.playerId || (w.persons[id]?.deathDay ?? null) === null))) return 'left';
   return c.holding.blockedSince === null ? 'agreed' : w.day < until ? null : 'late';
 }
 

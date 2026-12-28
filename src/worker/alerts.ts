@@ -66,15 +66,19 @@ const STOPPING: readonly TickNotice['kind'][] = ['setback', 'postLost', 'shortOf
 
 /** An answer does only if it is a yes: the player has a post, or is being voted for one, from today. */
 const stopsTime = (notice: TickNotice): boolean =>
-  STOPPING.includes(notice.kind) || (notice.kind === 'applicationAnswered' && notice.answers.some(({ outcome }) => outcome === 'accepted'));
+  STOPPING.includes(notice.kind) || (notice.kind === 'lifeNews' && notice.rows.some(({ kind }) => WARNINGS.includes(kind))) || (notice.kind === 'applicationAnswered' && notice.answers.some(({ outcome }) => outcome === 'accepted'));
 
 /** What the operative posts of the player are worth for the time they have, 0..1: below 1, they have more to do than anybody can. */
 export const focusOfPlayer = (w: World): number => (w.playerId === null ? 1 : focusOf(w, w.playerId));
 
 const nameOf = (w: World, companyId: Id): string => w.companies[companyId]?.name ?? w.tombstones[companyId]?.name ?? '';
 
+/** Of what one leaves, what comes by itself: not what the player has just done, nor what the page of the passage has told. */
+const LEFT_NEWS: readonly NewsKind[] = ['giftAnswers', 'inherited', 'slighted', 'reconciled', 'promiseCut', 'taxShort', 'taxPart', 'taxOver', 'taxSale', 'pactRenewed', 'pactLeft', 'pactLed', 'pactOver', 'yearsAhead', 'lineEnds'];
+/** Of these, what there is still time to do something about, and so is worth stopping for. */
+export const WARNINGS: readonly NewsKind[] = ['taxShort', 'lineEnds'];
 /** What is told of the life of the player on the day itself: a tie is only in the news. */
-const LIFE_NEWS: readonly NewsKind[] = ['lifeSettled', 'lifeClosed', 'loanEnded', 'approached', ...FAMILY_NEWS];
+const LIFE_NEWS: readonly NewsKind[] = ['lifeSettled', 'lifeClosed', 'loanEnded', 'approached', ...FAMILY_NEWS, ...LEFT_NEWS];
 /** The same of their group, where it is of theirs: not what they have just done themself, nor what a page says better. */
 const isGroupNews = ({ kind, data, concernsPlayer }: News): boolean => concernsPlayer && (kind === 'holdingBlocked' || kind === 'othersJoined' || (kind === 'groupChanged' && data.what === 'forced'));
 
@@ -138,6 +142,7 @@ export function workToday(w: World): Work {
   work.family = familyAskViews(w, w.playerId!).filter(({ sinceIso }) => sinceIso === isoFromDay(day));
   for (let i = w.news.length - 1; i >= 0 && w.news[i]!.day === day; i--) {
     const { kind, companyId, data } = w.news[i]!;
+    if (kind === 'inherited' && w.dynasty?.heads.at(-1)?.from === day) continue;
     if (isBuyoutNews(w.news[i]!)) {
       work.buyouts.unshift(newsItem(w, w.playerId!, w.news[i]!));
       continue;
@@ -253,7 +258,7 @@ export function alertsOf(w: World, focusBefore = focusOfPlayer(w)): { stops: boo
   const opened = waiting.filter((r) => r.openedDay === w.day);
   const closing = waiting.filter((r) => r.openedDay !== w.day && r.closesDay - w.day === REMINDER_DAYS);
 
-  const notices: TickNotice[] = [];
+  const notices: TickNotice[] = w.passing === null ? [] : [{ kind: 'passing' }];
   if (hasDecision) notices.push({ kind: 'decision' });
   for (const [stage, rounds] of [['opened', opened], ['closing', closing]] as const) {
     if (rounds.length > 0) notices.push({ kind: 'round', stage, rounds: rounds.map((r) => alertOf(w, r)) });
@@ -269,7 +274,7 @@ export function alertsOf(w: World, focusBefore = focusOfPlayer(w)): { stops: boo
   if (seats.length > 0) notices.push({ kind: 'seat', changes: seats });
   notices.push(...work);
   const asks = bids.length > 0 || work.some(stopsTime);
-  const stops = hasDecision || opened.some((r) => counts(r.companyId)) || (autoPauseOnDecision && asks)
+  const stops = w.passing !== null || hasDecision || opened.some((r) => counts(r.companyId)) || (autoPauseOnDecision && asks)
     || work.some((n) => (n.kind === 'jobOffer' || n.kind === 'life' || n.kind === 'family' || n.kind === 'greatDay') && n.stops);
   return { stops, notices };
 }

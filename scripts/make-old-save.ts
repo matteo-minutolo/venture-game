@@ -1,6 +1,6 @@
 /**
  * Makes a save with the engine of another checkout, for the fixtures of the published
- * versions: `npx tsx scripts/make-old-save.ts <path-to-a-checkout> <out.vgsave> [names | work | founder | character | family | <older.vgsave>]`.
+ * versions: `npx tsx scripts/make-old-save.ts <path-to-a-checkout> <out.vgsave> [names | work | founder | character | family | holding | <older.vgsave>]`.
  * A year and a bit of a small world, with a player who holds listed shares; the file
  * has the format of `src/storage/file.ts`. With `names`, some of the world is called as in a file
  * of the player's: names made up here, for no real one may be in a fixture. With `work` (from version 9 on), it goes on
@@ -8,7 +8,8 @@
  * on), the player has founded three companies: one they lead, with a logo and shares kept for its executives, one led by somebody else, and one
  * they have closed. With `character` (from version 11 on), the player has made their own character, has finished a course and follows another, leads a
  * company of theirs, has sold all they had of one, and has been changed by a failure. With `family` (from version 13 on), that player goes on
- * until they are married, have a child they have adopted and wait for one of their own. With an older save, it is that game,
+ * until they are married, have a child they have adopted and wait for one of their own. With `holding` (from version 14 on), that player has
+ * founded a holding, another above it and a company that is still an idea. With an older save, it is that game,
  * opened by the engine of the checkout and played for a month more, whose player has come to chair a listed company
  * and may not trade its shares. Fixtures are made this way, never by hand.
  */
@@ -19,7 +20,7 @@ import { gunzipSync, gzipSync } from 'node:zlib';
 
 const [checkout, out, more] = process.argv.slice(2);
 if (checkout === undefined || out === undefined) {
-  console.error('usage: npx tsx scripts/make-old-save.ts <path-to-a-checkout> <out.vgsave> [names | work | founder | character | family | <older.vgsave>]');
+  console.error('usage: npx tsx scripts/make-old-save.ts <path-to-a-checkout> <out.vgsave> [names | work | founder | character | family | holding | <older.vgsave>]');
   process.exit(1);
 }
 
@@ -171,6 +172,35 @@ async function family(): Promise<any> {
   throw new Error('no family after six years');
 }
 
+/** That game, whose player has then put shares they have bought in a holding, and that holding under another. */
+async function holding(): Promise<any> {
+  const { termsOf }: any = await from('src/engine/reshape.ts');
+  const { minCapital }: any = await from('src/engine/founding.ts');
+  const w = await family();
+  const me = w.playerId;
+  const run = (command: any) => {
+    const result = engine.applyCommand(w, command);
+    if (!result.ok) throw new Error(`${command.c}: ${result.error}`);
+    return result;
+  };
+  // What a player of six years has not earned yet: a group costs money.
+  engine.transfer(w, 0, me, 2_000_000_00, 'seed');
+  const listed = w.companyIds.filter((id: number) => w.companies[id].listed).slice(0, 2);
+  for (const companyId of listed) run({ c: 'tradeListed', companyId, side: 'buy', shares: 50 });
+  engine.advanceDays(w, 400);
+  const low = run({ c: 'foundHolding', name: 'Bruni Partecipazioni', capital: 200_000_00, shares: [[listed[0], 50]], logo: null }).companyId;
+  run({ c: 'contribute', holdingId: low, companyId: listed[1], shares: 30, newShares: termsOf(w, low, listed[1], 30, w.playerId) });
+  const top = run({ c: 'foundHolding', name: 'Bruni e Figli', capital: 150_000_00, shares: [[low, 900_000]], logo: null }).companyId;
+  engine.advanceDays(w, 100);
+  const sectorId = w.pack.sectors[1].id;
+  run({ c: 'foundCompany', sectorId, name: 'Bottega Seconda', capital: 3 * minCapital(w, sectorId), lead: null, poolPermille: 0, logo: null });
+  engine.advanceDays(w, 40);
+  // The world may have holdings of its own.
+  const isWhole = [low, top].every((id) => w.holdingIds.includes(id)) && w.companies[low].shares[top] === 900_000 && w.persons[me].wed && w.persons[me].kin.children.length > 0;
+  if (!isWhole) throw new Error('not the group that was to be there');
+  return w;
+}
+
 /** That game, a month on, with its player in the chair of the first listed company with a board they can come to have. */
 async function chaired(older: string): Promise<any> {
   const { onPlayerPurchase }: any = await from('src/engine/playerBooks.ts');
@@ -192,7 +222,7 @@ async function chaired(older: string): Promise<any> {
   return w;
 }
 
-const w = more === undefined || more === 'names' ? newGame() : more === 'work' ? await atWork() : more === 'founder' ? await founder() : more === 'character' ? await character() : more === 'family' ? await family() : await chaired(more);
+const w = more === undefined || more === 'names' ? newGame() : more === 'work' ? await atWork() : more === 'founder' ? await founder() : more === 'character' ? await character() : more === 'family' ? await family() : more === 'holding' ? await holding() : await chaired(more);
 /* eslint-enable @typescript-eslint/no-explicit-any */
 
 const text: string = engine.serialize(w);

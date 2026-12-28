@@ -18,7 +18,7 @@ export const familyPage = {
   myTree: 'Il tuo albero di famiglia',
   /** `{name}` is the surname. */
   of: 'Famiglia {name}',
-  tabs: { label: 'Che cosa guardare', home: 'Casa', tree: 'Albero' },
+  tabs: { label: 'Che cosa guardare', home: 'Casa', tree: 'Albero', estate: 'Eredità', story: 'Storia' },
   you: 'Tu',
   age: '{n} anni',
   ageOne: 'un anno',
@@ -27,7 +27,7 @@ export const familyPage = {
   choose: 'Per avere una famiglia in questa partita, scegli prima il tuo personaggio: bastano un volto e qualche tratto.',
   waits: 'Da decidere',
   /** What the button beside each thing that waits says. */
-  see: { proposal: 'Rispondi', cold: 'Vai da {name}', name: 'Scegli il nome', school: 'Scegli la scuola', studies: 'Scegli gli studi', care: 'Scegli le cure' } satisfies Record<FamilyAskKind, string>,
+  see: { proposal: 'Rispondi', cold: 'Vai da {name}', name: 'Scegli il nome', school: 'Scegli la scuola', studies: 'Scegli gli studi', care: 'Scegli le cure', heirs: 'Cerca chi discende da te' } satisfies Record<FamilyAskKind, string>,
   until: 'Entro il {date}.',
   untilCold: 'Se niente cambia, se ne va il {date}.',
 
@@ -104,6 +104,8 @@ export const familyPage = {
 
   // Children
   child: { m: 'Tuo figlio', f: 'Tua figlia' } satisfies BySex,
+  /** Of a brother, a sister, a cousin: {relation} in a word. */
+  ofYours: { m: 'Tuo {relation}', f: 'Tua {relation}' } satisfies BySex,
   /** On the wall, apart: who has grown and left. */
   away: 'Per conto loro', wedTo: 'Con {name}',
   thinks: 'Che cosa pensa di te', reasons: 'Leggi perché',
@@ -159,6 +161,7 @@ export const familyPage = {
     /** At any other time only to one that costs less. */
     change: 'Cambia scuola', changeHelp: 'Può passare solo a una scuola che costa meno. Per tornare a una più cara bisogna aspettare la prossima scelta.',
     choose: 'Scegli: {name}',
+    pays: { them: 'La paga {name}, con la sua parte di eredità. Se non basta e scegli una scuola che costa, la paghi tu.', you: 'La paghi tu.' },
     text: '{name}: {school}.', note: 'La scuola cambia quanto del suo talento si vede da giovane, non quanto ne ha.', done: '{name}: {school}.',
     cost: 'Costo', keeps: 'Se non scegli, resta alla scuola di oggi.',
   },
@@ -209,9 +212,9 @@ export const familyPage = {
     since: 'dal {date}', attention: 'Ti toglie {points} di attenzione.',
     advice: { tired: 'Fai più di quanto si può: rallentare aiuta.', ailment: null, mild: null, serious: null, lastStretch: null } satisfies Record<ConditionId, string | null>,
     care: 'Cure', cares: { 0: 'Cure ordinarie', 1: 'Specialisti', 2: 'I migliori centri' } satisfies Record<Care, string>, free: 'Senza costi', month: '{sum} al mese',
-    careText: '{name}: {care}.', careTextMine: 'Per te: {care}.', /** What it buys: of the player to heal sooner, of anybody else more chances. */
+    careText: '{name}: {care}.', careTextMine: 'Per te: {care}.', /** What it buys: more chances; and of the player to heal sooner too. */
     buys: {
-      time: 'Con cure migliori guarisci prima e ti resta più attenzione.',
+      both: 'Con cure migliori hai più probabilità di guarire, ma nessuna certezza; e se guarisci, guarisci prima. Conta ogni mese di cure, non solo l’ultimo.',
       odds: 'Con cure migliori ha più probabilità di guarire, ma nessuna certezza. Conta ogni mese di cure, non solo l’ultimo.',
     },
     takes: 'Ti toglie {points}', takesNone: 'Non ti toglie attenzione',
@@ -226,7 +229,7 @@ export const familyPage = {
 
   // What it costs
   costs: {
-    title: 'Le spese di casa', lead: 'ogni mese', own: 'Il tuo tenore di vita', spouse: 'La vita in due', children: 'I figli', schools: 'Le scuole', care: 'Le cure', total: 'In tutto', month: '{sum} al mese',
+    title: 'Le spese di casa', lead: 'ogni mese', own: 'Il tuo tenore di vita', spouse: 'La vita in due', children: 'I figli', schools: 'Le scuole', care: 'Le cure', house: 'La casa di famiglia', total: 'In tutto', month: '{sum} al mese',
     change: 'Cambia tenore di vita', comesIn: 'Entrano', goesOut: 'Escono',
   },
 

@@ -4,18 +4,24 @@ import { personCame } from './beside';
 import { addMonths, yearsBetween } from './calendar';
 import { companiesOf, transferShares } from './captable';
 import { setExtra } from './columns';
+import { askThoseGiven, divide, settleEstate } from './estate';
+import { estateRules, passDues } from './estateTax';
 import { initialFame } from './fame';
+import { basisOf } from './basis';
+import { takeWithCost } from './gifts';
+import { sellEstate } from './holdingMoney';
 import { freeFirstName } from './identities';
 import { balance, newId, transfer } from './ledger';
 import { ownsDeath } from './health';
 import { isMinor, isTold, relationOf, relativesOf, sharesFamily, spendsAsPlayer } from './kin';
 import { isKinId, newKinId } from './kinIds';
+import { tellEstate } from './legacy';
 import { payLoansOf } from './lifeEvents';
 import { ramp } from './longRun';
 import { chance, hash01, pick, randInt, randNormal } from './rng';
 import { withdrawAll } from './rounds';
 import { WORLD } from './types';
-import type { Cents, Day, Family, Id, Past, Person, Relation, World } from './types';
+import type { Cents, Day, EstatePart, Family, Id, Past, Person, Relation, World } from './types';
 
 export const ADULT_AGE = 18;
 /** [youngest, oldest] age of a newly created person, and of a newly created heir. */
@@ -144,8 +150,8 @@ export function yearlyMortality(w: World, years: number): number {
 
 /** Whether the draw that a relative of the player has for themself, and not of the world, falls on them on that 1 January: it can be asked before the day comes. */
 export const diesInYear = (w: World, id: Id, day: Day): boolean =>
-  // Of who has married into the family since the signs of that year were felt, nobody would have had any.
-  !(isKinId(id) && (w.persons[id]!.wed?.day ?? -Infinity) > addMonths(day, -SIGN_MONTHS)) && hash01(w.seed, id, KIN_DRAW, DEATH, day) < yearlyMortality(w, yearsBetween(w.persons[id]!.birthDay, day));
+  // Of who has married into the family since the signs of that year were felt, or was played until then, nobody would have had any.
+  !(isKinId(id) && (w.persons[id]!.wed?.day ?? -Infinity) > addMonths(day, -SIGN_MONTHS)) && !(w.dynasty?.heads.some(({ personId, to }) => personId === id && to !== null && to > addMonths(day, -SIGN_MONTHS)) ?? false) && hash01(w.seed, id, KIN_DRAW, DEATH, day) < yearlyMortality(w, yearsBetween(w.persons[id]!.birthDay, day));
 
 /**
  * Decides who dies this year and returns their ids, ascending. The caller
@@ -197,8 +203,7 @@ function callsForHeir(w: World, dead: Person): boolean {
 const HEIRS: readonly Relation[] = ['spouse', 'child', 'grandchild', 'descendant', 'parent', 'sibling', 'nephew'];
 
 /**
- * Until there are wills and taxes (4C), whoever is nearest by kin takes all that a relative of the player leaves, the grown before the others and then the eldest: never the player, for money does
- * not go up the generations nor sideways to them. Undefined if there is nobody.
+ * Of who is not under the rules of estates (`estateRules`), whoever is nearest by kin takes all they leave, the grown before the others and then the eldest: never the player. Undefined if there is nobody.
  */
 function heirByKin(w: World, dead: Person): Person | undefined {
   const rank = (id: Id): number => {
@@ -210,15 +215,22 @@ function heirByKin(w: World, dead: Person): Person | undefined {
     .sort((a, b) => a.rank - b.rank || a.young - b.young || a.p.birthDay - b.p.birthDay || a.p.id - b.p.id)[0]?.p;
 }
 
-/** Shares must be somebody's: for who has come into the world for the family of the player and leaves nobody, a relative of theirs whom the world had not heard of, without a draw or an id of it. */
-function unknownRelative(w: World, dead: Person): Person {
+/** Somebody of an age to have what others leave, whom the world had not heard of, of that family or of one of their own; without a draw of the world, or an id of it. */
+function unheardOf(w: World, dead: Person, familyId: Id | null, lastName: string): Person {
   const u = (which: number) => hash01(w.seed, dead.id, KIN_DRAW, HEIR, which);
   const sex = u(0) < 0.5 ? 'm' : 'f';
   const names = sex === 'm' ? w.pack.names.male : w.pack.names.female;
   const [youngest, oldest] = NEW_HEIR_AGE;
-  return bringKin(w, {
-    familyId: dead.familyId, lastName: dead.lastName, sex, firstName: names[Math.floor(u(1) * names.length)]!, birthDay: w.day - Math.ceil((youngest + (oldest - youngest) * u(2)) * DAYS_PER_YEAR),
-  });
+  return bringKin(w, { familyId, lastName, sex, firstName: names[Math.floor(u(1) * names.length)]!, birthDay: w.day - Math.ceil((youngest + (oldest - youngest) * u(2)) * DAYS_PER_YEAR) });
+}
+
+/** Shares must be somebody's: where estates are not divided, for who has come into the world for the family of the player and leaves nobody, a relative of theirs. */
+const unknownRelative = (w: World, dead: Person): Person => unheardOf(w, dead, dead.familyId, dead.lastName);
+
+/** Whoever buys what nobody else has the cash for: of no family of anybody's. */
+function newcomer(w: World, dead: Person): Person {
+  const { last } = w.pack.names, at = Math.floor(hash01(w.seed, dead.id, KIN_DRAW, HEIR, 3) * last.length);
+  return unheardOf(w, dead, null, last[at] === dead.lastName ? last[(at + 1) % last.length]! : last[at]!);
 }
 
 /**
@@ -243,21 +255,22 @@ function heirOf(w: World, dead: Person): Person | null {
 }
 
 /** An angel's heir takes over as investor, unless they already invest. */
-function passInvestorProfile(w: World, dead: Person, heir: Person): void {
+function passInvestorProfile(w: World, dead: Person, heir: Person | undefined): void {
   const profile = w.investorProfiles[dead.id];
   if (profile === undefined) return;
   delete w.investorProfiles[dead.id];
   // Nobody who is not of age goes about looking for companies.
-  if (w.investorProfiles[heir.id] !== undefined || isMinor(w, heir.id)) return;
+  if (heir === undefined || w.investorProfiles[heir.id] !== undefined || isMinor(w, heir.id)) return;
   w.investorProfiles[heir.id] = { ...profile, holderId: heir.id };
 }
 
 /**
  * Passes everything a dead person holds to an heir, or, where the line ends, their
  * savings to the world: there is nothing else then. The posts they held are not
- * touched here: the caller then calls `leaveAllPosts` (team.ts) for them.
+ * touched here: the caller then calls `leaveAllPosts` (team.ts) for them. Of who is under the rules of estates (`estateRules`) it is divided and taxed instead, by estate.ts; returns
+ * what each has had of it, and nothing of the others.
  */
-export function settleDeath(w: World, personId: Id): void {
+export function settleDeath(w: World, personId: Id): EstatePart[] {
   const dead = w.persons[personId];
   if (dead === undefined) throw new Error(`unknown person ${personId}`);
   if (dead.deathDay === null) throw new Error(`person ${personId} is alive`);
@@ -267,21 +280,51 @@ export function settleDeath(w: World, personId: Id): void {
   // The dead subscribe to nothing: what they had in escrow is inherited as cash.
   withdrawAll(w, dead.id);
   payLoansOf(w, dead.id);
+  // Of whose family nothing is written, but that they have one, it goes to the eldest of it as in all the others.
+  if (estateRules(w, dead) !== null && dead.kin !== undefined) {
+    askThoseGiven(w, dead.id);
+    const parts = divide(w, dead.id);
+    if (parts.length === 0) return leaveToNobody(w, dead);
+    passInvestorProfile(w, dead, parts.map((part) => w.persons[part.personId]!).find(({ id }) => id !== w.playerId && !isMinor(w, id)));
+    return settleEstate(w, dead.id, parts);
+  }
   const heir = heirOf(w, dead);
+  passDues(w, dead.id, heir === null ? [] : [{ personId: heir.id, value: 1 }]);
   if (heir === null) {
-    const left = balance(w, dead.id);
-    // Only the player can owe money.
-    if (left >= 0) transfer(w, dead.id, WORLD, left, 'inheritance');
-    else transfer(w, WORLD, dead.id, -left, 'inheritance');
-    return;
+    payOff(w, dead.id);
+    return [];
   }
   passInvestorProfile(w, dead, heir);
   const cash = balance(w, dead.id);
   if (cash >= 0) transfer(w, dead.id, heir.id, cash, 'inheritance');
   else transfer(w, heir.id, dead.id, -cash, 'inheritance');
-  for (const companyId of companiesOf(w, dead.id)) {
-    transferShares(w, companyId, dead.id, heir.id, w.companies[companyId]!.shares[dead.id]!);
+  passShares(w, dead.id, heir.id);
+  return [];
+}
+
+/** What is left goes back to the world; or what is missing comes from it: only the player can owe money. */
+function payOff(w: World, deadId: Id): void {
+  const left = balance(w, deadId);
+  if (left >= 0) transfer(w, deadId, WORLD, left, 'inheritance');
+  else transfer(w, WORLD, deadId, -left, 'inheritance');
+}
+
+function passShares(w: World, deadId: Id, heirId: Id): void {
+  for (const companyId of companiesOf(w, deadId)) {
+    const shares = w.companies[companyId]!.shares[deadId]!;
+    takeWithCost(w, heirId, companyId, shares, basisOf(w, deadId, companyId));
+    transferShares(w, companyId, deadId, heirId, shares);
   }
+}
+
+/** Nobody is there to have it: the shares are sold (R231), and the money, and what they owed, are the world's. */
+function leaveToNobody(w: World, dead: Person): EstatePart[] {
+  passInvestorProfile(w, dead, undefined);
+  passDues(w, dead.id, []);
+  const companies = sellEstate(w, dead.id, () => newcomer(w, dead).id);
+  if (companies > 0 && isTold(w, dead.id)) tellEstate(w, 'estateSold', { personId: dead.id }, { companies });
+  payOff(w, dead.id);
+  return [];
 }
 
 // What a person is worth is worked out with the rankings; kept here for those who ask people.ts for it.

@@ -9,6 +9,7 @@ import type {
 } from '../engine/types';
 import { career } from './career';
 import { chair } from './chair';
+import { estateBlocks, estatePlain, estateTags } from './estate';
 import { holdingBlocks, holdingNews, holdingTags } from './group';
 
 const stage: Record<Stage, string> = {
@@ -158,6 +159,7 @@ const newsTag: Record<NewsKind, string> = {
   relativeDied: 'Lutto',
   studiesOver: 'Famiglia',
   ...holdingTags,
+  ...estateTags,
   traitFormed: 'Famiglia',
 };
 
@@ -244,6 +246,7 @@ const newsText: Record<NewsKind, { plain: string; withAmount?: string }> = {
   relativeDied: { plain: 'Hai perso un parente.' },
   studiesOver: { plain: 'Un parente ha finito gli studi.' },
   ...holdingNews,
+  ...estatePlain,
   traitFormed: { plain: 'Il carattere di tuo figlio prende forma.' },
 };
 
@@ -532,6 +535,7 @@ const errors: Record<
   stillStudies: 'Prima deve finire gli studi.',
   tooGood: 'È troppo in gamba per questa azienda: non verrebbe, nemmeno per te.',
   ...holdingBlocks,
+  ...estateBlocks,
   tooManyGames: 'Hai già 10 partite, il massimo. Elimina una partita per fare posto a un’altra.',
   openElsewhere: 'Questa partita è già aperta in un’altra scheda. Continua da lì, oppure chiudi quella scheda e riprova.',
 };
@@ -1921,11 +1925,15 @@ export const it = {
         company: 'La tua offerta per {company} non è più possibile: ti tornano {amount}.',
         outOfCash: 'Eri in rosso: la tua offerta per {company} è ritirata e ti tornano {amount}.',
         separation: 'Con la separazione i soldi in mano non bastavano: la tua offerta per {company} è ritirata e ti tornano {amount}.',
+        tax: 'Per la tassa di successione i soldi in mano non bastavano: la tua offerta per {company} è ritirata e ti tornano {amount}.',
+        living: 'Per le spese del mese i soldi in mano non bastavano: la tua offerta per {company} è ritirata e ti tornano {amount}.',
       },
       subscription: {
         company: 'La tua sottoscrizione all’aumento di capitale di {company} è annullata: ti tornano {amount}.',
         outOfCash: 'Eri in rosso: la tua sottoscrizione in {company} è ritirata e ti tornano {amount}.',
         separation: 'Con la separazione i soldi in mano non bastavano: la tua sottoscrizione in {company} è ritirata e ti tornano {amount}.',
+        tax: 'Per la tassa di successione i soldi in mano non bastavano: la tua sottoscrizione in {company} è ritirata e ti tornano {amount}.',
+        living: 'Per le spese del mese i soldi in mano non bastavano: la tua sottoscrizione in {company} è ritirata e ti tornano {amount}.',
       },
       listing: {
         company: 'La messa in vendita di {shares} di {company} non è più possibile ed è annullata.',

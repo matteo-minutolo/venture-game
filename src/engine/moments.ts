@@ -22,12 +22,25 @@ export function keepMoment(w: World, personId: Id, moment: Moment): void {
   if (all.length > MOST_MOMENTS) all.splice(all.reduce((least, one, i) => (one[5] <= all[least]![5] ? i : least), 0), 1);
 }
 
-/** Of who is not even remembered nothing is kept: asked once the world has let go of whom it does (memory.ts). */
+/** Of who is not even remembered nothing is kept, by who is played nor in the story of who was: asked once the world has let go of whom it does (memory.ts). */
 export function forgetMoments(w: World): void {
-  const moments = w.player?.moments;
-  if (moments === undefined) return;
-  for (const key in moments) if (w.persons[Number(key)] === undefined && w.past[Number(key)] === undefined) delete moments[Number(key)];
-  if (Object.keys(moments).length === 0) delete w.player!.moments;
+  for (const of of [w.player, ...(w.dynasty?.heads ?? [])]) {
+    const moments = of?.moments;
+    if (moments === undefined) continue;
+    for (const key in moments) if (w.persons[Number(key)] === undefined && w.past[Number(key)] === undefined) delete moments[Number(key)];
+    if (Object.keys(moments).length === 0) delete of!.moments;
+  }
+}
+
+/** What goes into the story of who is played, once they are so no more (`Head.moments`): of all they have lived with everybody, as much as is kept with one person, what counted most; null for nothing. */
+export function momentsOfALife(w: World): Record<Id, Moment[]> | null {
+  const all = Object.entries(w.player?.moments ?? {}).flatMap(([key, moments]) => moments.map((moment) => ({ id: Number(key), moment })));
+  if (all.length === 0) return null;
+  const most = all.sort((a, b) => b.moment[5] - a.moment[5] || b.moment[0] - a.moment[0] || a.id - b.id).slice(0, MOST_MOMENTS);
+  const kept: Record<Id, Moment[]> = {};
+  for (const { id, moment } of most) (kept[id] ??= []).push(moment);
+  for (const key in kept) kept[key]!.sort(([a], [b]) => a - b);
+  return kept;
 }
 
 const isDay = (moment: Moment): moment is DayMoment => typeof moment[2] === 'string';
@@ -38,7 +51,8 @@ interface What { detail?: string; otherId?: Id | null; /** The player has chosen
 
 /** One of those days, of a child of the player's; nothing of anybody else. */
 export function keepDay(w: World, childId: Id, kind: MilestoneKind, { detail = '', otherId = null, mine = false, against = false, day = w.day }: What = {}): void {
-  if (!isChild(w, childId)) return;
+  // What came before they were played is of who was played then, or of nobody: whoever comes after them begins with none (R225).
+  if (!isChild(w, childId) || day < (w.dynasty?.heads.at(-1)?.from ?? -Infinity)) return;
   keepMoment(w, childId, [day, kind, detail, against ? 0 : 1, mine ? 1 : 0, COUNTS[kind], otherId]);
 }
 

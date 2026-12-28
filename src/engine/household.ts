@@ -8,14 +8,16 @@
 import { addMonths } from './calendar';
 import { carryOutChild, childrenCostM, stepChildrenMonth } from './children';
 import { setExtra } from './columns';
+import { wouldEnd } from './arrivals';
 import { careCostM, carryOutHealth, stepHealthMonth, waitsForCare } from './health';
-import { isCloseKin, isMinor, isTold, kinOf, relationOf } from './kin';
+import { isCloseKin, isMinor, isTold, kinOf, relationOf, spouseOf } from './kin';
 import { isKinId } from './kinIds';
 import { carryOutMarriage, spouseCostM, stepMarriageMonth } from './marriage';
 import { carryOutPlacing } from './placing';
 import { stepMomentsMonth } from './moments';
 import { letGoOfFar, stepRelativesMonth } from './relatives';
-import { asksStudies, carryOutSchooling, schoolingCostM, stepSchoolingMonth } from './schooling';
+import { asksStudies, carryOutSchooling, inCareOf, schoolingCostM, stepSchoolingMonth } from './schooling';
+import { houseCostM } from './succession';
 import { countIn } from './traits';
 import type { Cents, CommandResult, Day, FamilyCommand, FamilyNews, Id, PlayerState, Wedding, World } from './types';
 import { addWorkNews } from './workIds';
@@ -73,10 +75,10 @@ export function stepFamilyYear(w: World): void {
 // ---- What it costs
 
 /** What the family of the player costs them a month, part by part: with that way of life, or the player's own of today. */
-export function livingCosts(w: World, lifestyle = w.player?.lifestyle): { own: Cents; spouse: Cents; children: Cents; schools: Cents; care: Cents } {
+export function livingCosts(w: World, lifestyle = w.player?.lifestyle): { own: Cents; spouse: Cents; children: Cents; schools: Cents; care: Cents; house: Cents } {
   const own = lifestyle === undefined ? 0 : w.pack.params.lifestyles[lifestyle];
-  if (!familyGoesOn(w)) return { own, spouse: 0, children: 0, schools: 0, care: 0 };
-  return { own, spouse: spouseCostM(w, lifestyle), children: childrenCostM(w, lifestyle), schools: schoolingCostM(w), care: careCostM(w) };
+  if (!familyGoesOn(w)) return { own, spouse: 0, children: 0, schools: 0, care: 0, house: 0 };
+  return { own, spouse: spouseCostM(w, lifestyle), children: childrenCostM(w, lifestyle), schools: schoolingCostM(w), care: careCostM(w), house: houseCostM(w) };
 }
 
 /** What the player spends a month to live, all together: whoever takes it, foresees it or shows it asks here. */
@@ -85,9 +87,9 @@ export const livingCostM = (w: World, lifestyle = w.player?.lifestyle): Cents =>
 // ---- What waits for a choice
 
 /** The player has been asked to marry; who they are married to thinks of leaving; a child has just come and may be given another name; a school, or what to study, is to be chosen; somebody at home, the player included, is seriously ill, and how they are looked after is. */
-export type FamilyAskKind = 'proposal' | 'cold' | 'name' | 'school' | 'studies' | 'care';
-/** `since`: the day it came up; `until`: the last day on which the answer counts, after which things go on as they are. */
-export interface FamilyAsk { kind: FamilyAskKind; personId: Id; since: Day; until: Day }
+export type FamilyAskKind = 'proposal' | 'cold' | 'name' | 'school' | 'studies' | 'care' | 'heirs';
+/** `since`: the day it came up; `until`: the last day on which the answer counts, after which things go on as they are. Null where nobody can say: of `heirs`, that nobody would go on, there is time while they live. */
+export interface FamilyAsk { kind: FamilyAskKind; personId: Id; since: Day; until: Day | null }
 
 /** Oldest first. All of it is read off what is kept for other reasons: nothing waits by itself, and nothing has to be closed. */
 export function familyAsks(w: World): FamilyAsk[] {
@@ -99,14 +101,15 @@ export function familyAsks(w: World): FamilyAsk[] {
   // It stands for as long as they are courting; that they ask is told once.
   if (courtship?.proposed !== undefined) asks.push({ kind: 'proposal', personId: courtship.withId, since: courtship.proposed, until: addMonths(courtship.proposed, marriage.cold.months) });
   if (wed?.coldSince !== undefined) asks.push({ kind: 'cold', personId: wed.to, since: wed.coldSince, until: addMonths(wed.coldSince, marriage.cold.months) });
-  for (const personId of kinOf(w, w.playerId!).children) {
-    const child = w.persons[personId];
-    if (child === undefined || child.deathDay !== null) continue;
+  for (const personId of inCareOf(w)) {
+    const child = w.persons[personId]!;
     if (child.upbringing !== undefined && child.upbringing.named !== true && child.birthDay + nameDays > w.day) asks.push({ kind: 'name', personId, since: child.birthDay, until: child.birthDay + nameDays });
     const since = child.upbringing?.asks;
     if (since !== undefined) asks.push({ kind: asksStudies(w, personId) ? 'studies' : 'school', personId, since, until: since + answerDays });
   }
   for (const { id, ill } of waitsForCare(w)) asks.push({ kind: 'care', personId: id, since: ill.since, until: addMonths(ill.since, 1) });
+  // Until the day on which it is told, which stops time, it is as if it had always been there.
+  if (wouldEnd(w)) asks.push({ kind: 'heirs', personId: w.playerId!, since: w.dynasty!.grace!.told ?? w.startDay, until: null });
   return asks.sort((a, b) => a.since - b.since || a.personId - b.personId);
 }
 
@@ -149,8 +152,6 @@ export function tellFamily<K extends FamilyNews>(w: World, kind: K, personId: Id
 
 // ---- Who closes what is open
 
-/** The children the player still brings up: who is not of age, and who is and studies. */
-const broughtUp = (w: World): Id[] => (w.playerId === null ? [] : kinOf(w, w.playerId).children.filter((id) => w.persons[id]?.upbringing !== undefined));
 
 /** The player courts them no more. */
 export function endCourtship(w: World, why: CourtshipEnd): void {
@@ -165,7 +166,7 @@ export function endCourtship(w: World, why: CourtshipEnd): void {
  */
 export function endWedding(w: World, id: Id, how: 'parted' | 'died'): void {
   const person = w.persons[id];
-  const other = person?.wed === undefined ? undefined : w.persons[person.wed.to];
+  const other = w.persons[spouseOf(w, id) ?? -1];
   if (person === undefined || other === undefined) return;
   for (const [one, was] of [[person, other.id], [other, person.id]] as const) {
     setExtra(one, 'wed', undefined);
@@ -178,13 +179,39 @@ export function endWedding(w: World, id: Id, how: 'parted' | 'died'): void {
   if (w.player != null && (id === w.playerId || other.id === w.playerId)) delete w.player.wantsChild;
 }
 
+/** From this age on, at the soonest, two of whom no wedding is written are said to have married. */
+const WED_FROM = 20;
+
+/**
+ * Of two who are married and of whom no wedding is written, as the parents of who began the game (`spouseOf`), it is written now, as of a year before their first child: for who comes to be played, and has pages that
+ * say since when. Nothing else changes for them.
+ */
+export function writeWedding(w: World, id: Id): void {
+  const to = spouseOf(w, id), person = w.persons[id];
+  if (to === null || person === undefined || person.wed !== undefined) return;
+  const other = w.persons[to]!, ofAge = addMonths(Math.max(person.birthDay, other.birthDay), 12 * WED_FROM);
+  const first = Math.min(w.day, ...kinOf(w, id).children.filter((child) => kinOf(w, to).children.includes(child)).map((child) => (w.persons[child] ?? w.past[child])?.birthDay ?? w.day));
+  const day = Math.min(first, Math.max(ofAge, addMonths(first, -12)));
+  setExtra(person, 'wed', { to, day });
+  setExtra(other, 'wed', { to: id, day });
+}
+
+/** In a game saved before, whoever has come to be played after a child of theirs may be married with no wedding written: it is written once, on opening it; whom they were courting hears that they are not free. */
+export function mendWedding(w: World): void {
+  const { playerId, player } = w;
+  if (playerId === null || player == null || player.gameOver || w.persons[playerId]?.deathDay !== null || w.persons[playerId].wed !== undefined || spouseOf(w, playerId) === null) return;
+  if (player.courtship !== null) endCourtship(w, 'married');
+  writeWedding(w, playerId);
+}
+
 /** The two are married from today: each has the other, and says so for ever; `mine` only of the player's. */
 export function beginWedding(w: World, a: Id, b: Id, mine: Pick<Wedding, 'ownWorth' | 'warmth' | 'lately'> = {}): void {
   for (const [id, to] of [[a, b], [b, a]] as const) {
     const person = w.persons[id]!;
-    const { parents, partners, children, former = [] } = kinOf(w, id);
+    // Whoever else they come from stays written: by it alone they may be somebody's heir.
+    const { former = [], ...kin } = kinOf(w, id);
     const others = former.filter((one) => one !== to);
-    setExtra(person, 'kin', { parents, partners: partners.includes(to) ? partners : [...partners, to], children, ...(others.length > 0 && { former: others }) });
+    setExtra(person, 'kin', { ...kin, partners: kin.partners.includes(to) ? kin.partners : [...kin.partners, to], ...(others.length > 0 && { former: others }) });
     setExtra(person, 'wed', { to, day: w.day, ...(id === w.playerId && { lately: [], ...mine }) });
   }
 }
@@ -201,7 +228,7 @@ export function closeFamilyOf(w: World, personId: Id): void {
   if (goesOn && player.courtship?.withId === personId) endCourtship(w, 'died');
   endWedding(w, personId, 'died');
   delete player.parted?.[personId];
-  for (const childId of broughtUp(w)) {
+  for (const childId of inCareOf(w)) {
     const upbringing = w.persons[childId]!.upbringing!;
     if (upbringing.mentorId === personId) upbringing.mentorId = null;
   }
@@ -209,7 +236,8 @@ export function closeFamilyOf(w: World, personId: Id): void {
   for (const key of ['upbringing', 'ills', 'placed'] as const) if (dead[key] !== undefined) setExtra(dead, key, undefined);
   // In a game begun before families only of who has come into it since: of the others it told nothing, and goes on as it did.
   const isNew = w.pack.params.dynasty.reach === 'world' || isKinId(personId) || relation === 'spouse' || relation === 'child';
-  if (goesOn && isNew && (relation !== null || isTold(w, personId))) {
+  // Of who was played it is told as what it is: the passage (`headDied`, succession.ts).
+  if (goesOn && isNew && personId !== w.playerId && (relation !== null || isTold(w, personId))) {
     tellFamily(w, 'relativeDied', personId, { relation: relation ?? 'relative', age: Math.floor((w.day - dead.birthDay) / 365.2425) });
   }
 }
@@ -219,7 +247,7 @@ const closeAll = (w: World, player: PlayerState): void => {
   delete player.wantsChild;
   delete player.parted;
   // Nobody brings them up any more: they would come of age with something still to choose.
-  for (const id of broughtUp(w)) setExtra(w.persons[id]!, 'upbringing', undefined);
+  for (const id of inCareOf(w)) setExtra(w.persons[id]!, 'upbringing', undefined);
 };
 
 /**
@@ -245,7 +273,7 @@ export function namedByFamily(w: World): Id[] {
   const { parents, partners, children } = kinOf(w, w.playerId);
   return [
     ...(w.player.courtship === null ? [] : [w.player.courtship.withId]), ...Object.keys(w.player.parted ?? {}).map(Number),
-    ...parents, ...partners, ...children, ...broughtUp(w).flatMap((id) => w.persons[id]!.upbringing!.mentorId ?? []),
+    ...parents, ...partners, ...children, ...inCareOf(w).flatMap((id) => w.persons[id]!.upbringing!.mentorId ?? []),
   ];
 }
 
@@ -257,7 +285,8 @@ export function checkFamily(w: World, report: (problem: string) => void): void {
   if ((dynasty === null) !== (w.player == null)) report(dynasty === null ? 'there is a player, and no dynasty' : 'there is a dynasty, and no player');
   if (dynasty !== null) {
     const last = dynasty.heads.at(-1);
-    if (last?.personId !== playerId || last.to !== null) report(`the head of the dynasty is ${last?.personId}, and the player is ${playerId}`);
+    // Until somebody goes on after who has died today, they are still the last.
+    if (last?.personId !== playerId || (last.to !== null) !== (dynasty.ended !== undefined)) report(`the head of the dynasty is ${last?.personId}, and the player is ${playerId}`);
     if (dynasty.heads[0]?.personId !== dynasty.founderId) report('the dynasty was not founded by its first head');
     if (dynasty.heads.slice(0, -1).some(({ to }) => to === null)) report('two heads of the dynasty at once');
     if (w.families[dynasty.familyId] === undefined) report(`the dynasty is of family ${dynasty.familyId}, which is not there`);

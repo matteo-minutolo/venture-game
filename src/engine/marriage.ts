@@ -10,6 +10,7 @@ import { syncBoard } from './board';
 import { addMonths, monthsBetween, quarterStart, yearsBetween, ymd } from './calendar';
 import { companiesOf } from './captable';
 import { meet } from './careers';
+import { setExtra } from './columns';
 import { fameOf, fameStars } from './fame';
 import { beginWedding, endCourtship, endWedding, livingCostM, tellFamily } from './household';
 import { freeFirstName, isReal } from './identities';
@@ -21,7 +22,7 @@ import { estimate, middle, throughEstimate } from './knowledge';
 import { balance, transfer } from './ledger';
 import { bornLook, lookOf } from './looks';
 import { ADULT_AGE, bringKin } from './people';
-import { cancelOffer, cancelSubscription } from './pending';
+import { toTakeBack } from './pending';
 import { handOver, mayHandOver, playerEscrow, whollyTheirs } from './playerBooks';
 import { hash01 } from './rng';
 import { attentionOf, rolesOf } from './roles';
@@ -258,32 +259,20 @@ const shareValue = (w: World, c: Company): number => Math.max(0, middle(isHoldin
  * promised to who leads a company of theirs too, but not those they may still have to give back. Only of them: what the other has, or has grown by, does not enter (R199).
  */
 function ownWorth(w: World, me: Id): Cents {
+  // What is still to be paid on what they have inherited is not theirs: or paying it would hide what they have grown by.
+  const due = w.taxDue.reduce((sum, { personId, left }) => (personId === me ? sum + left : sum), 0);
   const lent = Object.values(w.player!.lifeLoans).reduce((sum, loan) => sum + loan.sum, 0);
   return balance(w, me) + playerEscrow(w, { isWhole: true }) + lent + companiesOf(w, me).reduce((sum, companyId) => {
     const c = w.companies[companyId]!;
     return sum + Math.round(whollyTheirs(w, c) * shareValue(w, c));
-  }, 0);
+  }, 0) - due;
 }
 
-/** The money of the player that waits elsewhere and can be taken back today, one thing at a time: what is offered for shares, then what is promised to rounds. */
-function promises(w: World, me: Id): { amount: Cents; takeBack: () => void }[] {
-  // What a holding of theirs has offered is its own, and goes back to it.
-  const offers = Object.values(w.player!.offers).filter(({ via }) => via === undefined).map((offer) => ({ amount: offer.shares * offer.pricePerShare, takeBack: () => cancelOffer(w, offer, 'separation') }));
-  const rounds = w.roundIds.flatMap((id) => {
-    const { status, commitments } = w.rounds[id]!;
-    const amount = commitments[me];
-    return status !== 'open' || amount === undefined ? [] : [{ amount, takeBack: () => cancelSubscription(w, id, 'separation') }];
-  });
-  return [...offers, ...rounds];
-}
-/** As many of them as it takes to make up `missing`, or all. */
-function toTakeBack(w: World, me: Id, missing: Cents): ReturnType<typeof promises> {
-  let left = missing;
-  return promises(w, me).filter(({ amount }) => {
-    if (left <= 0) return false;
-    left -= amount;
-    return true;
-  });
+/** The marriage of who has just come to be played, if there is one, has from today what only the player's has: it is a happy one, and what they are worth on this day is no growth of the two. */
+export function beginAsPlayer(w: World): void {
+  const heir = w.persons[w.playerId!]!, { wed } = heir;
+  if (wed === undefined) return;
+  setExtra(heir, 'wed', { to: wed.to, day: wed.day, ownWorth: ownWorth(w, heir.id), warmth: within(w.pack.params.marriage.warmth.yes + seenAffinity(w, wed.to) / 3), lately: [] });
 }
 
 /** Those of the player's companies, the ones they have named first; the others by what the player has in them, the least first: a company they decide for goes last. */
@@ -310,7 +299,7 @@ export function separationTerms(w: World, first: readonly Id[] = []): Separation
   const mine = ownWorth(w, me);
   const grown = Math.max(0, mine - (wed.ownWorth ?? mine));
   const due = Math.min(Math.floor(part * grown), Math.floor(most * Math.max(0, mine)));
-  const released = due === 0 ? 0 : toTakeBack(w, me, due + LEFT_MONTHS * livingCostM(w) - balance(w, me)).reduce((sum, { amount }) => sum + amount, 0);
+  const released = due === 0 ? 0 : toTakeBack(w, me, due + LEFT_MONTHS * livingCostM(w) - balance(w, me), 'separation').reduce((sum, { amount }) => sum + amount, 0);
   const hand = Math.max(0, balance(w, me) + released);
   let cash = Math.min(due, toSpare(w, hand));
   const shares: SeparationTerms['shares'] = [];
@@ -333,7 +322,7 @@ export function separationTerms(w: World, first: readonly Id[] = []): Separation
 /** The two are no more together: what is due passes to the other, and nothing to the player. */
 function part(w: World, me: Id, by: 'player' | 'them', terms: SeparationTerms): void {
   const { to } = w.persons[me]!.wed!;
-  for (const { takeBack } of toTakeBack(w, me, terms.released ?? 0)) takeBack();
+  for (const { takeBack } of toTakeBack(w, me, terms.released ?? 0, 'separation')) takeBack();
   transfer(w, me, to, terms.cash, 'settlement');
   for (const { companyId, shares } of terms.shares) {
     handOver(w, companyId, to, shares);

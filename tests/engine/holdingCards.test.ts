@@ -28,10 +28,11 @@ const def = (id: string) => cards.find((one) => one.id === id)!;
 const whom = (w: World, id: string): Id[] => subjectsOf(w, def(id)).map(({ personId }) => personId!);
 
 describe('the cards of a group', () => {
-  it('are sixteen, after all the others, and ask for nothing that the pack does not have', () => {
+  it('are sixteen, together, and ask for nothing that the pack does not have', () => {
     const { lifeEvents, traits, params } = loadDataPack(rawFittizioIt);
     expect(cards).toHaveLength(16);
-    expect(lifeEvents.slice(-16)).toEqual(cards);
+    const first = lifeEvents.findIndex(({ id }) => id === cards[0]!.id);
+    expect(lifeEvents.slice(first, first + 16)).toEqual(cards);
     expect(lifeProblems({ lifeEvents: cards, traits, params })).toEqual([]);
   });
 

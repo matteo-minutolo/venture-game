@@ -6,7 +6,7 @@ import { dayText, moments as t } from '../../../i18n/relations';
 type Who = Pick<LifePerson, 'firstName' | 'lastName' | 'sex'>;
 
 /** Its title, and how it ended; null for a card without words. */
-function wordsOf(moment: MomentView, person: Who): { title: string; said: string | undefined } | null {
+export function wordsOf(moment: MomentView, person: Who): { title: string; said: string | undefined } | null {
   if ('day' in moment) return dayText(moment, person);
   const words = lifeCardText(moment.cardId, { person, company: moment.companyName });
   if (words === null) return null;

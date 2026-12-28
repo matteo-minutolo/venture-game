@@ -6,6 +6,7 @@ import type { SectorPhase } from '../../engine/types';
 import type { GainWhy } from '../../engine/traits';
 import type { CourseEnd, NewsView } from '../../engine/viewTypes';
 import { fmtMoney, fmtNames, fmtNumber, fmtShares, fmtStake } from '../../i18n/format';
+import { estateLineOf } from '../../i18n/estateNews';
 import { familyNewsText } from '../../i18n/family';
 import { useMySex } from '../reach';
 import { founding } from '../../i18n/founding';
@@ -271,14 +272,14 @@ function LifeLine({ news }: { news: NewsView }) {
   const at = name === null ? -1 : said.indexOf(name);
   return (
     <span className="news-line">
-      {name === null ? <NewsMark id={null} name={null} /> : <NewsFace id={about!.id} name={name} dead={data.why === 'died' || kind === 'relativeDied'} />}
+      {name === null ? <NewsMark id={news.companyId} name={companyName} /> : <NewsFace id={about!.id} name={name} dead={data.why === 'died' || kind === 'relativeDied' || kind === 'headDied'} />}
       {title !== undefined && <strong>{/[.?!]$/.test(title) ? title : `${title}.`} </strong>}
       {at < 0 ? said : <>{said.slice(0, at)}<PersonLink id={about!.id} name={name!} />{said.slice(at + name!.length)}</>}
       {news.met !== undefined && <> <Met met={news.met} /></>}
     </span>
   );
 }
-const wordsOf = (news: NewsView, mySex: 'm' | 'f' | null = null): string | null => lifeNewsText(news) ?? tieText(news) ?? approachText(news) ?? familyNewsText(news, mySex);
+const wordsOf = (news: NewsView, mySex: 'm' | 'f' | null = null): string | null => lifeNewsText(news) ?? tieText(news) ?? approachText(news) ?? familyNewsText(news, mySex) ?? estateLineOf(news);
 /** Only of what is about the life of the player and their family there are words of that kind. */
 const hasWords = (news: NewsView) => news.about !== undefined && wordsOf(news) !== null;
 

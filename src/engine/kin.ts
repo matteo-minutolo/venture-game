@@ -11,22 +11,37 @@ export function kinOf(w: World, id: Id): Kin {
   const person = w.persons[id];
   if (person !== undefined) return person.kin ?? { parents: [], partners: [], children: [] };
   const past = w.past[id];
-  return { parents: past?.parentIds ?? [], partners: past?.spouseIds ?? [], children: past?.childIds ?? [], ...(past?.formerIds !== undefined && { former: past.formerIds }) };
+  return { parents: past?.parentIds ?? [], partners: past?.spouseIds ?? [], children: past?.childIds ?? [], ...(past?.formerIds !== undefined && { former: past.formerIds }), ...(past?.fromId !== undefined && { from: past.fromId }) };
 }
 
-/** Whom they are married to today; null for nobody. */
-export const spouseOf = (w: World, id: Id): Id | null => w.persons[id]?.wed?.to ?? null;
+/**
+ * Whom they are married to today; null for nobody. The one place where it is said: of the parents of who begins a game no wedding is written (`addParents`, family.ts), but they are married as any other two are, by
+ * their tree, as long as both are there and have not parted (R267). Who is played has always one written (`writeWedding`, household.ts).
+ */
+export function spouseOf(w: World, id: Id): Id | null {
+  const person = w.persons[id];
+  if (person?.wed !== undefined) return person.wed.to;
+  if (person?.kin === undefined || person.kin.partners.length === 0) return null;
+  return lastingPartners(w, id).find((other) => w.persons[other]?.deathDay === null && w.persons[other].wed === undefined) ?? null;
+}
 
 /** Who is married to them or was until death; never who they have separated from, by what either of the two says. */
-const lastingPartners = (w: World, id: Id): Id[] => {
+export const lastingPartners = (w: World, id: Id): Id[] => {
   const { partners, former = [] } = kinOf(w, id);
   return partners.filter((other) => !former.includes(other) && kinOf(w, other).former?.includes(id) !== true);
 };
 
+/** How many steps up somebody is counted from whom they were found to come from (`Kin.from`): further than a grandchild, and nobody knows how much. */
+const FAR_STEPS = 3;
+
 /** Those somebody comes from, themself included, with how many steps up they are; as far as the world remembers. */
 function ancestorsOf(w: World, id: Id): Map<Id, number> {
   const found = new Map([[id, 0]]);
-  for (const [one, steps] of found) for (const parent of kinOf(w, one).parents) if (!found.has(parent)) found.set(parent, steps + 1);
+  for (const [one, steps] of found) {
+    const { parents, from } = kinOf(w, one);
+    for (const parent of parents) if (!found.has(parent)) found.set(parent, steps + 1);
+    if (from !== undefined && !found.has(from)) found.set(from, steps + FAR_STEPS);
+  }
   return found;
 }
 
@@ -62,7 +77,7 @@ const NAMES: Record<Path['by'], Partial<Record<string, Relation>>> = {
 };
 
 /** Whether anything is written of who their relatives are: of almost nobody in the world, and nothing else needs to be asked of the others. */
-const hasKin = (w: World, id: Id): boolean => (w.persons[id] !== undefined ? w.persons[id].kin !== undefined : w.past[id] !== undefined && [w.past[id].parentIds, w.past[id].spouseIds, w.past[id].childIds].some((ids) => ids.length > 0));
+const hasKin = (w: World, id: Id): boolean => (w.persons[id] !== undefined ? w.persons[id].kin !== undefined : w.past[id] !== undefined && (w.past[id].fromId !== undefined || [w.past[id].parentIds, w.past[id].spouseIds, w.past[id].childIds].some((ids) => ids.length > 0))) || foundOf(w, id).length > 0;
 const familyOf = (w: World, id: Id): Id | undefined => (w.persons[id] ?? w.past[id])?.familyId;
 
 /** What `other` is to `id`, alive or remembered; null for a stranger, and for themself. Of who has the same family and no more is written, a `relative`. */
@@ -79,13 +94,32 @@ export function relationOf(w: World, id: Id, other: Id): Relation | null {
   return path.by === 'blood' && path.down === 0 ? 'ancestor' : path.by === 'blood' && path.up === 0 ? 'descendant' : 'relative';
 }
 
-/** Those within so many steps of them, with how many: up, down, or to who one is married to. Themself left out, the nearest first. Ids may be of nobody the world remembers. */
+/** Whoever was found to come from somebody by some steps that nobody knows (`Kin.from`), of each world, kept beside it and never saved: they all come on one day (arrivals.ts), and it is asked many times a month. Ascending, so that it does not matter when it was looked for. */
+const found = new WeakMap<World, Id[]>();
+/** To be told when somebody else is found: they are looked for again. */
+export const forgetFound = (w: World): void => void found.delete(w);
+
+/** Those who were found to come from them, alive or remembered: of who has been played alone, and none in nearly every game. */
+export function foundOf(w: World, id: Id): Id[] {
+  if (w.dynasty?.heads.some(({ personId }) => personId === id) !== true) return [];
+  let all = found.get(w);
+  if (all === undefined) {
+    all = [];
+    for (const key in w.persons) if (w.persons[key]!.kin?.from !== undefined) all.push(Number(key));
+    for (const key in w.past) if (w.persons[key] === undefined && w.past[key]!.fromId !== undefined) all.push(Number(key));
+    all.sort((one, other) => one - other);
+    found.set(w, all);
+  }
+  return all.filter((one) => kinOf(w, one).from === id);
+}
+
+/** Those within so many steps of them, with how many: up, down, or to who one is married to; whoever was found to come from somebody is one step away. Themself left out, the nearest first. Ids may be of nobody the world remembers. */
 export function stepsFrom(w: World, id: Id, most: number): Map<Id, number> {
   const found = new Map([[id, 0]]);
   for (const [one, steps] of found) {
     if (steps >= most) continue;
-    const { parents, children } = kinOf(w, one);
-    for (const near of [...parents, ...lastingPartners(w, one), ...children]) if (!found.has(near)) found.set(near, steps + 1);
+    const { parents, children, from } = kinOf(w, one);
+    for (const near of [...parents, ...(from === undefined ? [] : [from]), ...lastingPartners(w, one), ...children, ...foundOf(w, one)]) if (!found.has(near)) found.set(near, steps + 1);
   }
   found.delete(id);
   return found;
@@ -139,7 +173,9 @@ export const spendsAsPlayer = (w: World, id: Id): boolean =>
 /** Whether they have the family of the player, the player included: only of these the year asks a draw of their own and not one of the world (`stepPeopleYear`), whoever else has come to be a relative. */
 export const sharesFamily = (w: World, id: Id): boolean => {
   const player = w.playerId === null ? undefined : w.persons[w.playerId];
-  return player !== undefined && w.persons[id]?.familyId === player.familyId;
+  const familyId = w.persons[id]?.familyId;
+  // That of who began the dynasty too: who takes a draw of the world must not change with who is played.
+  return player !== undefined && (familyId === player.familyId || (w.dynasty !== null && familyId === w.dynasty.familyId));
 };
 
 /** The line of the player: those they come from, those who come from them, and who has been played before; and all who are one step from any of these. Alive or remembered. */
@@ -147,8 +183,13 @@ export function nearTheLine(w: World): Set<Id> {
   const heads = [...(w.dynasty?.heads.map(({ personId }) => personId) ?? []), ...(w.playerId === null ? [] : [w.playerId])];
   const line = new Set(heads.flatMap((id) => [...ancestorsOf(w, id).keys()]));
   const below = new Set(heads);
-  for (const id of below) for (const child of kinOf(w, id).children) below.add(child);
+  for (const id of below) for (const child of [...kinOf(w, id).children, ...foundOf(w, id)]) below.add(child);
   for (const id of below) line.add(id);
+  // And the dead by whom alone somebody alive is a relative: who inherits must not change because they are forgotten.
+  if (w.playerId !== null) for (const id of stepsFrom(w, w.playerId, Infinity).keys()) {
+    if (w.persons[id]?.deathDay !== null) continue;
+    for (const between of ancestorsOf(w, id).keys()) if ([...ancestorsOf(w, between).keys()].some((one) => line.has(one))) line.add(between);
+  }
   return new Set([...line].flatMap((id) => {
     const { parents, partners, children } = kinOf(w, id);
     return [id, ...parents, ...partners, ...children];

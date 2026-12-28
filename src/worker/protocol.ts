@@ -154,6 +154,8 @@ export type TickNotice =
   | { kind: 'lifeNews'; rows: NewsView[] }
   /** Something of their family has come up today and waits for their choice; `stops`: as for `life`. What else has happened there is in `lifeNews`. */
   | { kind: 'family'; asks: FamilyAskView[]; stops: boolean }
+  /** Who was played has died today: time stops, whatever has been chosen, until it is said as whom to go on (`Header.choosing`, query `passing`). */
+  | { kind: 'passing' }
   /** What one remembers of a family: a death near the player, a wedding, a birth. Not in `lifeNews`; `stops`: as for `life`. `rows` are the same days as the news tell them. */
   | { kind: 'greatDay'; days: GreatDayView[]; rows: NewsView[]; stops: boolean }
   | { kind: 'postLost'; posts: (PostAlert & { how: LeaveHow; why: LostWhy | null })[] }

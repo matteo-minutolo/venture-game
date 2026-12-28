@@ -3,12 +3,13 @@
  * they may not. A matter of the shareholders is voted at once; a matter of the board
  * is an item the board discusses at its next meeting.
  */
-import { decidedBy, isHeadless } from './blocs';
+import { decidedBy, heldBy, isHeadless } from './blocs';
 import { nextQuarterStart } from './calendar';
 import { castVote, canPropose, isConflicted, isDecidingExit, isDecidingListing, knowsItem, openMotion, pendingMotions, weightOf } from './governance';
 import { founderLock } from './founded';
 import { holeOf, payerOf, payOutBlock } from './holdingMoney';
 import { hasPrivateFor, isHolding } from './holdings';
+import { isMinor } from './kin';
 import { dividendOf, dividendPerShare, dividendReserve } from './lifecycle';
 import { balance } from './ledger';
 import { isRaising, isRoundOpen } from './rounds';
@@ -154,7 +155,7 @@ function hasAsked(w: World, m: Motion, holderId: Id): boolean {
  * there. By ascending id.
  */
 export function askedOf(w: World, c: Company, holderId: Id): Motion[] {
-  if (decidedBy(w, c, holderId) === 0 || seatOf(c, holderId) !== null) return [];
+  if (heldBy(w, c, holderId) === 0 || seatOf(c, holderId) !== null) return [];
   return pendingMotions(w, c.id).filter((m) => m.status === 'open' && m.body === 'board' && hasAsked(w, m, holderId));
 }
 
@@ -273,7 +274,7 @@ function proposeSuccessor(w: World, player: Id, companyId: Id, successorId: Id):
   const block = successorBlock(w, companyId, player);
   if (block !== null) return refusalOf(block);
   const company = w.companies[companyId]!;
-  const comes = successorId === player || candidatesFor(w, company, 'ceo', player).includes(successorId);
+  const comes = (successorId === player && !isMinor(w, player)) || candidatesFor(w, company, 'ceo', player).includes(successorId);
   if (successorId === company.ceoId || !comes) return { ok: false, error: 'notAllowed' };
   openProposal(w, companyId, player, 'replaceCeo', { successorId });
   return { ok: true };

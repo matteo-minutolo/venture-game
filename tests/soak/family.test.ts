@@ -10,7 +10,7 @@ import { leader } from './characters';
 import { adopter, alone, besides, divorcer, dowry, headWithFamily, home, lineOf, payrollFamily, playHomes, timesAtHome, triedAtHome } from './family';
 import type { HomeGame } from './family';
 import { game, whole } from './games';
-import { careful, median, soakSeeds } from './players';
+import { careful, median, soakSeeds, staysPlayed } from './players';
 import { oneJob } from './work';
 
 const LONG = 3_000_000;
@@ -124,6 +124,7 @@ it.each([120, 300])('a family of %i years stays whole and light', (years) => who
   for (let year = 1; year <= years; year++) {
     for (let day = 0; day < 365; day++) {
       advanceDay(w);
+      staysPlayed(w, me);
       if (day % 7 === 0) act(w, me, year * 52 + day / 7);
     }
     expect(checkInvariants(w), `year ${year}`).toEqual([]);

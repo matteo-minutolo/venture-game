@@ -15,7 +15,7 @@ import { appointCeo } from '../../src/engine/team';
 import { advanceDay, buryDead } from '../../src/engine/tick';
 import type { World } from '../../src/engine/types';
 import type {
-  ActingView, AdoptionView, CandidateView, CareerView, CharacterView, CompanyView, CourseOffer, DecisionsView, FacesView, FamilyView, FoundingView, GroupPreview, GroupView, JoinerView, LeaderView, MarksView, MoneyMonthsView, NewsView, OpenPostView, PartnersView, PeopleView, PersonView, PlacesView, TreeView,
+  ActingView, AdoptionView, CandidateView, CareerView, CharacterView, CompanyView, CourseOffer, DecisionsView, FacesView, FamilyView, FoundingView, GroupPreview, GroupView, JoinerView, LeaderView, MarksView, MoneyMonthsView, NewsView, OpenPostView, PartnersView, PeopleView, EstateView, GiftTerms, HeirDayView, LifeLine, PactOffer, PassingView, RetirementView, PersonView, PlacesView, TreeView, StoryView,
 } from '../../src/engine/viewTypes';
 import { newWorkId } from '../../src/engine/workIds';
 import { createWorld } from '../../src/engine/worldgen';
@@ -27,7 +27,7 @@ import { nameOf } from '../../src/ui/components/family/words';
 import { gestures, reasonText, tieText } from '../../src/i18n/relations';
 import { createSimHandler } from '../../src/worker/handler';
 import { FAMILIES, previewOf, problemsOf } from '../../src/worker/starts';
-import { addGroups, addCharacter, addFamily, addFounded, addLife, asBeforeCharacters, mkPerson, smallWorld, withPlayer } from '../engine/helpers';
+import { addGroups, addCharacter, addFamily, addLegacy, addPassing, addFounded, addLife, asBeforeCharacters, mkPerson, smallWorld, withPlayer } from '../engine/helpers';
 import { CANDIDATES, CAREER } from './samples/career';
 import { COMPANY_BLOCKED, COMPANY_FROM_INSIDE } from './samples/company';
 import { COMPANY_FOUNDED, MARKS_WITH_LOGOS } from './samples/founded';
@@ -38,7 +38,8 @@ import { CAREER_WITH_LOANS, LIFE_CARD, LIFE_CARD_LATE, LIFE_NEWS, TIE_NEWS } fro
 import {
   GROUP_BLOCKED, GROUP_OF_A_FRIEND, HOLDING, HOLDING_BLOCKED, HOLDING_OF_OTHERS, HOLDING_TERMS, LARGE_GROUP, OWNERS, GROUP_PREVIEW, GROUP_REFUSED, SMALL_GROUP, VIA,
 } from './samples/group';
-import { HOLDING_DEEDS } from '../../src/engine/types';
+import { ESTATE_BLOCKS, HOLDING_DEEDS } from '../../src/engine/types';
+import { ESTATE, ESTATE_NO_WILL, ESTATE_REFUSED, GIFT, GIFT_REFUSED, HEIR_DAY, PACT_OFFERS, PASSING, RETIREMENT, STORY, STORY_ENDED } from './samples/estate';
 import { ADOPTION, FAMILY, FAMILY_ALONE, FAMILY_ASKS, FAMILY_COURTING, FAMILY_TOLD, PARTNERS, PLACES, TREE } from './samples/family';
 import { ITEM_FOR_CHAIR } from './samples/motion';
 import { FACES, PERSON } from './samples/person';
@@ -303,6 +304,49 @@ describe('the samples of the interface are like the answers of the game', () => 
       const text = row.kind === 'tieChanged' ? tieText(row) : lifeNewsText(row);
       expect(text, JSON.stringify(row.data)).toMatch(/^[A-ZÈ][^{}]*[.…]$/);
     }
+  });
+
+  it('the day somebody dies and the story of the dynasty', () => {
+    const w = withPlayer('large', { world: smallWorld(5, 0.05) });
+    addPassing(w);
+    const { ask } = asking(w);
+    // What a day of a life has beside its name goes by its kind.
+    const plain = (life: LifeLine[]) => life.map(({ year, kind, companyId, name }) => ({ year, kind, companyId, name }));
+    const passing = (one: PassingView) => ({ ...one, life: plain(one.life) }), story = (one: StoryView) => ({ ...one, chapters: one.chapters.map((chapter) => ({ ...chapter, life: plain(chapter.life) })) });
+    expect(differences(passing(PASSING), passing(ask<PassingView>('passing')))).toEqual([]);
+    expect(differences(story(STORY), story(ask<StoryView>('story')))).toEqual([]);
+    expect(PASSING.choices.map(({ person: { id } }) => id)).toEqual(PASSING.parts.map(({ person: { id } }) => id));
+    // The figures of the samples come to the whole, as a reader would count them.
+    for (const sample of [ESTATE, ESTATE_NO_WILL]) {
+      expect(sample.heirs.reduce((sum, { part }) => sum + part, 0)).toBeCloseTo(1, 3);
+      expect(sample.heirs.reduce((sum, { tax }) => sum + tax, 0)).toBe(sample.tax);
+      expect(sample.heirs.reduce((sum, { value }) => sum + value, 0)).toBe(sample.total);
+      for (const { person, relation, takes } of sample.heirs) expect([takes !== undefined, relationWord(relation, person.sex)]).toEqual([true, expect.stringMatching(/^[a-z ]+$/)]);
+    }
+    for (const block of [ESTATE_REFUSED.block, GIFT_REFUSED.block, ...PACT_OFFERS.map((one) => one.block)]) if (block !== null) expect(words.errors[block]).toMatch(/\.$/);
+    for (const block of ESTATE_BLOCKS) expect(words.errors[block], block).toMatch(/^[A-ZÈ][^{}]*\.$/);
+    expect([STORY_ENDED.endedIso, GIFT.block]).toEqual(['2101-03-01', null]);
+  });
+
+  it('what the player leaves, gives and agrees', () => {
+    const w = withPlayer('medium', { world: smallWorld(5, 0.05) }), { son, companyId } = addLegacy(w), me = w.playerId!;
+    w.taxDue.push({ personId: me, fromId: son, left: 90_00, parts: 3, nextDay: w.day + 50 });
+    w.persons[me]!.birthDay = w.day - 70 * 366;
+    w.persons[son]!.birthDay = w.day - 30 * 366;
+    const { ask } = asking(w), estate = ask<EstateView>('estate');
+    // The parts of a will go by the company.
+    const plain = (view: EstateView) => ({ ...view, will: view.will && { ...view.will, shares: Object.values(view.will.shares) } });
+    expect(differences(plain(ESTATE), plain(estate))).toEqual([]);
+    expect(differences(plain(ESTATE_NO_WILL), plain(ask<EstateView>('estate', null)))).toEqual([]);
+    expect(differences(GIFT, ask<GiftTerms>('gift', son, null, 100_00))).toEqual([]);
+    const { day, ...terms } = ask<RetirementView>('retirement'), [heirId] = terms.heirs;
+    expect(differences({ ...RETIREMENT, day: null }, { ...terms, day: null })).toEqual([]);
+    expect([day.person.id, ask<HeirDayView>('heirDay', heirId)]).toEqual([heirId, day]);
+    // What a day of a life has beside its name goes by its kind.
+    expect(differences({ ...HEIR_DAY, gone: { ...HEIR_DAY.gone, life: null } }, { ...day, gone: { ...day.gone, life: null } })).toEqual([]);
+    const offers = ask<PactOffer[]>('pact', companyId);
+    expect(offers.length).toBeGreaterThan(0);
+    expect(differences(PACT_OFFERS, offers)).toEqual([]);
   });
 
   it('the family of the player, who may come into it, and the tree', () => {

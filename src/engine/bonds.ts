@@ -8,7 +8,7 @@ import { quarterStart } from './calendar';
 import { meet } from './careers';
 import { fameOf, fameStars } from './fame';
 import { addMonths } from './calendar';
-import { isMinor, kinOf } from './kin';
+import { isMinor, kinOf, relationOf } from './kin';
 import { countIn, countedOf, foretelling, leverAmong, leverOf, matchOf, traitsOf } from './traits';
 import type { Ability, Bond, Company, Day, Id, Note, NoteKind, Tie, TraitId, World } from './types';
 import { addWorkNews } from './workIds';
@@ -149,7 +149,7 @@ function isQuarrel(w: World, { notes }: Bond, by: Minds): boolean {
  * the usual weight it has, 1 if not said. Whoever thinks very badly of the player becomes a rival, if it is for something serious or for more than one thing.
  */
 export function note(w: World, from: Id, to: Id, kind: NoteKind, companyId?: Id, event?: { weight: number; cardId: string }, part = 1): void {
-  const { weights, again, ties } = w.pack.params.bonds;
+  const { weights, again } = w.pack.params.bonds;
   if ((event?.weight ?? weights[kind]) === 0 || from === to || !isThere(w, from) || !isThere(w, to) || !countIn(w)) return;
   if (from === w.playerId) meet(w, to);
   if (to === w.playerId) meet(w, from);
@@ -163,7 +163,20 @@ export function note(w: World, from: Id, to: Id, kind: NoteKind, companyId?: Id,
   if (weight === 0 || (event === undefined && Math.sign(weight) !== Math.sign(weights[kind]))) return;
   bond.notes.push([kind, w.day, weight, companyId ?? null, ...(event === undefined ? [] : [event.cardId])] as Note);
   tidyNotes(w, from, bond);
-  if (to === w.playerId && weight < 0 && bond.tie !== 'rival' && mayTurn(w, from) && isQuarrel(w, bond, plain) && opinionOf(w, from, to) <= ties.rivalAt) setTie(w, from, 'rival', 'affront');
+  if (to === w.playerId && weight < 0) fallOut(w, from, bond);
+}
+
+/** Whoever holds enough against the player to be a rival is one from today; but not who is what they are whatever they hold (`mayTurn`). */
+function fallOut(w: World, from: Id, bond: Bond): void {
+  if (bond.tie !== 'rival' && mayTurn(w, from) && isQuarrel(w, bond, plainMinds(w, from, bond.to)) && opinionOf(w, from, bond.to) <= w.pack.params.bonds.ties.rivalAt) setTie(w, from, 'rival', 'affront');
+}
+
+/** Who feels left out today of what somebody has left, for the player has had the most: written before the player was who is played (`settleEstate`, estate.ts), they may be a rival only now. Ascending. */
+export function slightedToday(w: World): Id[] {
+  return whoKnows(w, w.playerId!).filter(({ bond }) => bond.notes.some(([kind, day]) => kind === 'slighted' && day === w.day)).map(({ from, bond }) => {
+    fallOut(w, from, bond);
+    return from;
+  });
 }
 
 // ---- What comes of them
@@ -403,6 +416,8 @@ export const isFamilyFriend = (w: World, from: Id, to: Id): boolean =>
 
 /** Somebody has died, or is no longer in the world: nobody keeps them in mind, nor do they anybody, and what the player had discovered of them goes. */
 export function closeBondsOf(w: World, personId: Id): void {
+  // Of who is played, only once somebody else is: what was thought of them says who will know their heir (`handOnContacts`).
+  if (personId === w.playerId) return;
   const lost = tieWith(w, personId);
   if (lost !== null && !w.player!.gameOver) tellTie(w, personId, lost.tie, 'ended', 'died');
   delete w.bonds[personId];
@@ -416,14 +431,53 @@ export function closeBondsOf(w: World, personId: Id): void {
   }
 }
 
+/** What each of those who have met the player thinks of them, as far as the player may know. */
+export const opinionsOfPlayer = (w: World): Map<Id, number> =>
+  new Map(Object.keys(w.player?.met ?? {}).map(Number).flatMap((id) => { const value = seenOpinion(w, id)?.value; return value === undefined ? [] : [[id, value] as const]; }));
+
+/**
+ * Who thought well enough of who was played before, or was as much against them, knows the heir from today, and has a part of that in mind (`heirOf`): no more people than may have the player in mind, those
+ * who thought most of it first, and none in the place of who the heir knew already. Not their relatives, who know them well enough. Returns how many they are.
+ */
+export function handOnContacts(w: World, beforeId: Id, opinions: ReadonlyMap<Id, number>): number {
+  const { contactsFrom, contactsPart, contactsMost } = w.pack.params.estate.passage;
+  const me = w.playerId!;
+  if (!countIn(w)) return 0;
+  const known = new Set(whoKnows(w, me).map(({ from }) => from));
+  const mayCome = [...opinions].filter(([id, value]) => Math.abs(value) >= contactsFrom && id !== me && id !== beforeId && isThere(w, id) && relationOf(w, me, id) === null)
+    .sort(([a, x], [b, y]) => Math.abs(y) - Math.abs(x) || a - b);
+  let passed = 0;
+  for (const [id, value] of mayCome) {
+    if (!known.has(id) && known.size >= w.pack.params.bonds.people) break;
+    const bond = bondBetween(w, id, me);
+    const weight = Math.sign(value) * Math.min(contactsMost, Math.round(Math.abs(value) * contactsPart));
+    if (bond === null || weight === 0) continue;
+    known.add(id);
+    meet(w, id);
+    bond.notes.push(['heirOf', w.day, weight, null]);
+    tidyNotes(w, id, bond);
+    passed += 1;
+  }
+  return passed;
+}
+
+/** Whoever was something to that person, who is played no more, is so no longer: ties are of who is played alone. What they think of them stays. */
+export function loosenTies(w: World, personId: Id): void {
+  for (const key in w.bonds) for (const bond of w.bonds[key]!) {
+    if (bond.to !== personId) continue;
+    for (const field of ['tie', 'tieSince', 'teaches', 'friendSince'] as const) delete bond[field];
+  }
+}
+
 /** What must hold of them: only between people who are alive, each once. And the same of those whose traits the player knows. */
 export function checkBonds(w: World, report: (problem: string) => void): void {
   for (const [key, bonds] of Object.entries(w.bonds)) {
-    if (!isThere(w, Number(key))) report(`bonds of person ${key}: dead or missing`);
+    // Who is played may be dead for some hours, or for good with nobody left (`World.passing`, `Dynasty.ended`).
+    if (!isThere(w, Number(key)) && Number(key) !== w.playerId) report(`bonds of person ${key}: dead or missing`);
     if (bonds.length === 0 || bonds.length > MOST_BONDS) report(`bonds of person ${key}: ${bonds.length} of them`);
     if (new Set(bonds.map(({ to }) => to)).size < bonds.length) report(`bonds of person ${key}: two with the same person`);
     if (Number(key) === w.playerId && bonds.some(({ tie }) => tie !== undefined)) report('bonds of the player: a tie, which only the others keep');
-    for (const { to } of bonds) if (to === Number(key) || !isThere(w, to)) report(`bond of person ${key} with ${to}: with themself, or dead or missing`);
+    for (const { to } of bonds) if (to === Number(key) || (!isThere(w, to) && to !== w.playerId)) report(`bond of person ${key} with ${to}: with themself, or dead or missing`);
   }
   if (w.playerId !== null) {
     const about = whoKnows(w, w.playerId);

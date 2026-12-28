@@ -41,7 +41,7 @@ import { leverOf } from './traits';
 import { ABILITIES, COURSES, PUBLIC, WORLD } from './types';
 import type { Company, Course, Day, Exec, ExecArea, Id, LeaveHow, Person, Role, World } from './types';
 import { insertAscending } from './util';
-import { annualProfit } from './valuation';
+import { annualProfit, marketValue } from './valuation';
 
 export { EXEC_AREAS, payTeamMonth, salaryFor, teamPayM } from './pay';
 export { areaSkill, leadSkill } from './atWork';
@@ -388,6 +388,9 @@ export function hireBest(w: World, c: Company, area: ExecArea, grant = true): Ex
   return best === null ? null : hireExec(w, c, area, best, grant);
 }
 
+/** Who is played leaves everything, and somebody else is played from today: that they have lost a post is news to nobody. */
+const isForGood = (how: LeaveHow | 'founded'): boolean => how === 'died' || how === 'retired';
+
 /** Leaves the seat; if it was somebody's by right, whoever has the right sends another at once. */
 function giveUpSeat(w: World, c: Company, personId: Id): void {
   leaveSeat(w, c, personId);
@@ -420,6 +423,23 @@ export function shedOverload(w: World, personId: Id): void {
 }
 
 /**
+ * Somebody who was played, and is so no more, may keep no more than anybody else (the player alone answers for their own excess): they leave seats until they are within the limit, first those in the companies in
+ * which they have least. To be asked once somebody else is played; how many they have left. Whatever they worked at they have left already (`leaveAllPosts`).
+ */
+export function leaveBeyondLimit(w: World, personId: Id): number {
+  if (personId === w.playerId) return 0;
+  const theirs = (companyId: Id) => { const c = w.companies[companyId]!; return ((c.shares[personId] ?? 0) / c.sharesOutstanding) * marketValue(w, c); };
+  let left = 0;
+  const seats = rolesOf(w, personId).filter((role) => !isOperative(role) && attentionCost(w, role) > 0).map(({ companyId }) => ({ companyId, worth: theirs(companyId) })).sort((a, b) => a.worth - b.worth || b.companyId - a.companyId);
+  for (const { companyId } of seats) {
+    if (attentionOf(w, personId) <= w.pack.params.team.attentionLimit) break;
+    giveUpSeat(w, w.companies[companyId]!, personId);
+    left += 1;
+  }
+  return left;
+}
+
+/**
  * Empties the post: the fame it costs who leaves that way, the news for who holds
  * shares, and the person back among those open to a post, if they still are. The
  * CEO covers the post from now on, and gives up seats if that is too much.
@@ -437,7 +457,7 @@ export function vacate(w: World, c: Company, area: ExecArea, how: LeaveHow, byIt
   if (how === 'dismissed') noteStaff(w, c, personId, 'dismissed', doesPoorly(w, c, personId, area));
   const isYours = byItself && exec.chosen === true && c.ceoId === w.playerId;
   tellHolders(w, c, 'execLeft', personId, { area, how, ...(isYours && { yours: 1 }) });
-  if (personId === w.playerId && how !== 'died') {
+  if (personId === w.playerId && !isForGood(how)) {
     // A company lets somebody go only for want of cash.
     reportPostLost(w, c, { kind: 'cLevel', area }, how, how === 'laidOff' ? 'noCash' : undefined);
     attach(w, 'postLost', c.id, marks);
@@ -517,7 +537,7 @@ export function appointCeo(
     const proposed = insteadOf === null ? null : personName(w, insteadOf);
     const data = { name: fullName(ceo), how, ...(proposed !== null && { proposed }) };
     addNews(w, { kind: 'ceoChanged', companyId: c.id, personId: ceo.id, data });
-    if (outgoing === w.playerId && how !== 'died') {
+    if (outgoing === w.playerId && !isForGood(how)) {
       reportPostLost(w, c, { kind: 'ceo', area: null }, how);
       attach(w, 'postLost', c.id, marks);
     }
@@ -554,7 +574,7 @@ const FOR_HEAD = 2;
  * player too; or else who its board has at its head. To lead one is no work: it costs no fame to leave it, and nobody is sought elsewhere for that. Where nobody has more than half
  * of it, whoever leads it decides for all it has: the boards under it follow at once.
  */
-function appointHead(w: World, c: Company, personId: Id | null, how: LeaveHow | 'founded'): Person {
+function appointHead(w: World, c: Company, personId: Id | null, how: LeaveHow | 'founded', isFollowed = true): Person {
   const outgoing = c.ceoId;
   if (personId !== null) mustBeAbleToTake(w, c, personId, 'ceo');
   const anybody = () => Object.keys(w.persons).map(Number).filter((id) => id !== w.playerId && couldHead(w, c, id))
@@ -568,16 +588,27 @@ function appointHead(w: World, c: Company, personId: Id | null, how: LeaveHow | 
   if (how === 'dismissed') c.holding!.votedIn = head.id;
   else if (c.holding!.votedIn !== head.id) delete c.holding!.votedIn;
   voidFormerCeoMotions(w, c);
-  syncBoard(w, c);
+  if (isFollowed) syncBoard(w, c);
   if (head.id === w.playerId) noteTable(w, c);
   if (how !== 'founded') {
     addNews(w, { kind: 'ceoChanged', companyId: c.id, personId: head.id, data: { name: fullName(head), how } });
-    if (outgoing === w.playerId && how !== 'died') reportPostLost(w, c, { kind: 'ceo', area: null }, how);
+    if (outgoing === w.playerId && !isForGood(how)) reportPostLost(w, c, { kind: 'ceo', area: null }, how);
   }
   shedOverload(w, head.id);
   // Whoever led it keeps their seat there, which cost them nothing until now.
   shedOverload(w, outgoing);
   return head;
+}
+
+/**
+ * Somebody else leads the holdings that the person did, before anything else of theirs goes: who leads one may be who decides for it, and so whose the seats under it are (`passSeats`, heirVotes.ts). The boards
+ * are not to follow yet: whoever calls it sees to that.
+ */
+export function leaveHoldings(w: World, personId: Id, how: LeaveHow): void {
+  for (const { kind, companyId } of [...rolesOf(w, personId)]) {
+    const c = w.companies[companyId]!;
+    if (kind === 'ceo' && isHolding(c)) appointHead(w, c, null, how, false);
+  }
 }
 
 /**

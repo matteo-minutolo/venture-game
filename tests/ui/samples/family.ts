@@ -24,36 +24,37 @@ export const FAMILY_ASKS: FamilyAskView[] = [
 
 /** Married, with a baby, a girl at school and a boy who studies; the other is ill and is thinking of leaving. */
 export const FAMILY: FamilyView = {
-  name: 'Bruni', courtship: null,
+  name: 'Bruni', courtship: null, arrivals: null,
   spouse: {
     person: BRUNO, age: 41, sinceIso: '2031-06-14', closeness: 'cold', gestures: GESTURES, coldUntilIso: '2042-02-01',
     separation: { grown: 400_000_00, settlement: 100_000_00, cash: 60_000_00, esteem: -30, hasChildren: true, shares: [{ companyId: 20, companyName: 'Alfa', shares: 400, value: 40_000_00 }] },
   },
   children: [
     {
-      person: LEO, age: 18, otherParent: UGO, words: ['handy'], traits: ['leale', 'metodico'], isHome: true, spouse: null, post: null,
+      person: LEO, relation: 'child', age: 18, otherParent: UGO, words: ['handy'], traits: ['leale', 'metodico'], isHome: true, spouse: null, post: null,
       abilities: (['lead', 'finance', 'operations', 'commercial', 'product'] as const).map((ability) => ({ ability, range: { low: 1.5, high: 3.5 }, at: 2.5, upTo: 3.5, sureness: 'uncertain' })),
       upbringing: {
-        school: 'state', sinceIso: '2037-09-01', fromIso: null, mayHaveMentor: false, mentor: LIA, studies: null, schools: [],
+        school: 'state', sinceIso: '2037-09-01', fromIso: null, mayHaveMentor: false, pays: 'you', mentor: LIA, studies: null, schools: [],
         studiesOffers: [{ level: 'diploma', field: 'finance', years: 0, cost: 0 }, { level: 'degree', field: 'finance', years: 5, cost: 0 }, { level: 'top', field: 'finance', years: 7, cost: 150_000_00 }],
         mentors: [{ mentorId: LIA.id, ability: 'finance', person: LIA }],
       },
     },
     {
-      person: NINA, age: 11, otherParent: BRUNO, words: ['sociable'], traits: ['generoso'], abilities: null, isHome: true, spouse: null, post: null,
-      upbringing: { school: 'private', sinceIso: '2036-09-01', fromIso: null, mayHaveMentor: false, mentor: null, studies: null, schools: [{ school: 'state', costY: 0 }, { school: 'private', costY: 12_000_00 }, { school: 'abroad', costY: 45_000_00 }], studiesOffers: [], mentors: [] },
+      person: NINA, relation: 'child', age: 11, otherParent: BRUNO, words: ['sociable'], traits: ['generoso'], abilities: null, isHome: true, spouse: null, post: null,
+      upbringing: { school: 'private', sinceIso: '2036-09-01', fromIso: null, mayHaveMentor: false, pays: 'you', mentor: null, studies: null, schools: [{ school: 'state', costY: 0 }, { school: 'private', costY: 12_000_00 }, { school: 'abroad', costY: 45_000_00 }], studiesOffers: [], mentors: [] },
     },
-    { person: ZOE, age: 0, otherParent: null, words: [], traits: [], abilities: null, isHome: true, spouse: null, post: null, upbringing: { school: 'state', sinceIso: null, fromIso: null, mayHaveMentor: false, mentor: null, studies: null, schools: [], studiesOffers: [], mentors: [] } },
+    { person: ZOE, relation: 'child', age: 0, otherParent: null, words: [], traits: [], abilities: null, isHome: true, spouse: null, post: null, upbringing: { school: 'state', sinceIso: null, fromIso: null, mayHaveMentor: false, pays: 'you', mentor: null, studies: null, schools: [], studiesOffers: [], mentors: [] } },
   ],
+  wards: [], found: [],
   child: { wants: true, wishedIso: '2041-01-10', block: null },
   health: [
     { person: BRUNO, relation: 'spouse', conditions: [{ condition: 'serious', sinceIso: '2041-03-01', attention: 0, care: { level: 1, costsM: [0, 3_000_00, 15_000_00], buys: 'odds', attention: null }, rest: null }] },
     { person: person(900, 'Anna', 'Bruni', 'f'), relation: null, conditions: [
       { condition: 'tired', sinceIso: '2041-04-01', attention: 5, care: null, rest: null },
-      { condition: 'serious', sinceIso: '2041-05-01', attention: 15, care: { level: 1, costsM: [0, 3_000_00, 15_000_00], buys: 'time', attention: [20, 15, 10] }, rest: { upTo: 40, isResting: false } },
+      { condition: 'serious', sinceIso: '2041-05-01', attention: 15, care: { level: 1, costsM: [0, 3_000_00, 15_000_00], buys: 'both', attention: [20, 15, 10] }, rest: { upTo: 40, isResting: false } },
     ] },
   ],
-  costs: { own: 4_000_00, spouse: 1_600_00, children: 2_700_00, schools: 1_000_00, care: 3_000_00, total: 12_300_00 },
+  costs: { own: 4_000_00, spouse: 1_600_00, children: 2_700_00, schools: 1_000_00, care: 3_000_00, house: 0, total: 12_300_00 },
   incomeM: 8_500_00, asks: FAMILY_ASKS, greatDays: [],
 };
 
@@ -68,7 +69,7 @@ export const GREAT_DAYS: GreatDayView[] = [
 
 /** Alone, and courting somebody who has just proposed. */
 export const FAMILY_COURTING: FamilyView = {
-  ...FAMILY, spouse: null, children: [], child: { wants: false, wishedIso: null, block: 'notWed' }, health: [], costs: { own: 4_000_00, spouse: 0, children: 0, schools: 0, care: 0, total: 4_000_00 },
+  ...FAMILY, spouse: null, children: [], wards: [], child: { wants: false, wishedIso: null, block: 'notWed' }, health: [], costs: { own: 4_000_00, spouse: 0, children: 0, schools: 0, care: 0, house: 0, total: 4_000_00 },
   courtship: { person: BRUNO, age: 33, sinceIso: '2030-02-10', closeness: 'inLove', gestures: GESTURES, hasProposed: true, wedding: { cost: 25_000_00, answer: 'yes', block: null } },
   asks: [{ kind: 'proposal', person: BRUNO, sinceIso: '2030-12-01', untilIso: '2031-12-01' }],
 };
@@ -152,3 +153,13 @@ export const FAMILY_TOLD: NewsView[] = [
   line(-30, 'childCame', NINA, { how: 'born', otherId: BRUNO.id, other: 'Bruno Costa' }), line(-31, 'childCame', LEO, { how: 'adopted' }), line(-32, 'childCame', ZOE, { how: 'relative', otherId: LEO.id, other: 'Leo Bruni' }),
   line(-33, 'cameOfAge', LEO), line(-36, 'studiesOver', LEO), line(-34, 'relativeDied', MOTHER, { relation: 'parent', age: 84 }), line(-35, 'relativeDied', FATHER, { relation: 'boh', age: 84 }), ...health,
 ];
+
+/** Who is played is fourteen, and has come after their mother: they go to school, and so does a brother, on what he was left. */
+export const FAMILY_YOUNG: FamilyView = {
+  ...FAMILY_ALONE,
+  wards: [
+    { ...FAMILY.children[1]!, person: person(900, 'Anna', 'Bruni', 'f'), relation: 'self', otherParent: null },
+    { ...FAMILY.children[1]!, person: ZOE, relation: 'sibling', otherParent: null, upbringing: { ...FAMILY.children[1]!.upbringing!, pays: 'them' } },
+  ],
+  asks: [{ kind: 'school', person: person(900, 'Anna', 'Bruni', 'f'), sinceIso: '2041-05-20', untilIso: '2041-06-19', mine: true }],
+};

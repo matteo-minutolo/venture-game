@@ -1,10 +1,11 @@
 /**
  * What the engine keeps beside a world, so as not to work it out each time, is what working it out would say: day after day of a world where people are born, die and take posts, shares pass from hand to hand,
- * and the player has a family and holdings and does a little of everything; saved and opened again too.
+ * and the player has a family and holdings and does a little of everything; relatives agree to vote as one, and fall out; saved and opened again too.
  */
 import { describe, expect, it } from 'vitest';
 import { everyPerson, personOf, postsHeld } from '../../src/engine/beside';
 import { hasOutsideHolder, planSeats, seatClaims, stands, syncBoard } from '../../src/engine/board';
+import { note } from '../../src/engine/bonds';
 import { hash01 } from '../../src/engine/rng';
 import { transferShares } from '../../src/engine/captable';
 import { isInOrderStill } from '../../src/engine/inOrder';
@@ -18,8 +19,8 @@ import { buryDead, advanceDay } from '../../src/engine/tick';
 import { annualProfit, annualRevenue, trueValuation } from '../../src/engine/valuation';
 import { WORLD } from '../../src/engine/types';
 import type { Command, Company, World } from '../../src/engine/types';
-import { addFamily, addGroups, smallWorld, withPlayer } from './helpers';
-import { familyMovesOf, movesOf } from './playOn';
+import { addGroups, addLegacy, smallWorld, withPlayer } from './helpers';
+import { holdingMovesOf, movesOf } from './playOn';
 
 /** People and posts by id and in order; and nobody who is no more. */
 function checkPeople(w: World, gone: readonly number[]): void {
@@ -65,15 +66,15 @@ function checkFigures(w: World): void {
 }
 
 describe('beside a world there is what is in it', () => {
-  it('with a family, holdings, trades, deaths and a player who does a little of everything', () => {
+  it('with a family, holdings, trades, pacts, deaths and what they leave, and a player who does a little of everything', () => {
     let w = withPlayer('large', { world: smallWorld(877, 0.08) });
-    addFamily(w);
+    const { son, spouse } = addLegacy(w);
     addGroups(w);
     const everMet = new Set(Object.keys(w.persons).map(Number));
     const u = (...key: number[]) => hash01(w.seed, w.day, ...key, 994);
-    let [known, deaths] = [0, 0];
+    let [known, deaths, agreed, over] = [0, 0, 0, 0];
     for (let day = 1; day <= 800; day++) {
-      const commands: Command[] = [...movesOf(w, day), ...familyMovesOf(w, day)];
+      const commands: Command[] = [...movesOf(w, day), ...holdingMovesOf(w, day)];
       for (const command of commands) applyCommand(w, command);
       const c = w.companies[w.companyIds[Math.floor(u(1) * w.companyIds.length)]!]!, holders = Object.keys(c.shares).map(Number);
       if (u(2) < 0.3 && holders.length > 1) {
@@ -83,6 +84,25 @@ describe('beside a world there is what is in it', () => {
           expect(isInOrderStill(c, w.playerId)).toBe(false);
           syncBoard(w, c);
         }
+      }
+      const kin = u(7) < 0.5 ? son : spouse, me = w.playerId!;
+      if (u(8) < 0.15 && w.persons[kin]?.deathDay === null && (c.shares[me] ?? 0) > 0 && holders.some((id) => id !== me && c.shares[id]! > 1)) {
+        // A relative has some shares of it too, thinks well of the player, and they vote as one from today.
+        transferShares(w, c.id, holders.find((id) => id !== me && c.shares[id]! > 1)!, kin, 1);
+        syncBoard(w, c);
+        note(w, kin, me, 'event', undefined, { weight: 25, cardId: 'festa' });
+        delete w.player!.pactsLeft;
+        checkBoards(w);
+        if (applyCommand(w, { c: 'offerPact', companyId: c.id, memberIds: [kin] }).ok) {
+          expect(isInOrderStill(c, me)).toBe(false);
+          agreed += 1;
+          checkBoards(w);
+        }
+      }
+      if (u(9) < 0.08) for (const pact of Object.values(w.pacts).slice(-1)) {
+        expect(applyCommand(w, { c: 'leavePact', pactId: pact.id })).toEqual({ ok: true });
+        over += 1;
+        checkBoards(w);
       }
       if (u(5) < 0.05) {
         const someone = w.persons[w.companies[w.companyIds[Math.floor(u(6) * w.companyIds.length)]!]!.ceoId]!;
@@ -109,6 +129,7 @@ describe('beside a world there is what is in it', () => {
     // It has been put to the test.
     expect(known).toBeGreaterThan(1_000);
     expect(deaths).toBeGreaterThan(10);
+    expect([agreed > 10, over > 5]).toEqual([true, true]);
     expect(Object.keys(w.persons).length).toBeLessThan(everMet.size);
   }, 300_000);
 });

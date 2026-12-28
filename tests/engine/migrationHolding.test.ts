@@ -12,19 +12,21 @@ import { loadDataPack } from '../../src/engine/datapack';
 import { HOLDING_FROM } from '../../src/engine/holdingIds';
 import { levelsUnder } from '../../src/engine/holdings';
 import { checkInvariants } from '../../src/engine/invariants';
+import { ESTATE_CARDS_FOR_OLD_GAMES } from '../../src/engine/migrations/estate';
 import { HOLDING_CARDS_FOR_OLD_GAMES, HOLDINGS_FOR_OLD_GAMES, NOTES_OF_HOLDINGS } from '../../src/engine/migrations/holding';
 import { deserialize, problemsInSave, SAVE_VERSION, SaveError, serialize } from '../../src/engine/save';
 import { advanceDays } from '../../src/engine/tick';
 import type { World } from '../../src/engine/types';
-import { addGroups, mkHolding, NO_HOLDINGS, smallWorld, withPlayer, withHoldings } from './helpers';
+import { addGroups, mkHolding, NO_HOLDINGS, NO_LEGACY, smallWorld, withHoldings, withPlayer } from './helpers';
 import { familyMovesOf, fingerprintOf13, playOn } from './playOn';
 
 const folder = new URL('../fixtures/', import.meta.url);
-const names = readdirSync(folder).filter((name) => /^v\d+-/.test(name)).sort();
+/** From version 14 on they may have holdings: see migrationEstate.test.ts. */
+const names = readdirSync(folder).filter((name) => /^v\d+-/.test(name) && Number(name.slice(1).split('-')[0]) < 14).sort();
 const textOf = (name: string) => gunzipSync(readFileSync(new URL(name, folder))).toString('utf8');
 
-/** Made with `scripts/make-old-save.ts … family` by the engine of version 13, as it is published (e6756f9). */
-const V13 = 'v13-e6756f9.vgsave';
+/** Made with `scripts/make-old-save.ts … family` by the engine of version 13, as it is published (71640c5). */
+const V13 = 'v13-71640c5.vgsave';
 
 /* eslint-disable @typescript-eslint/no-explicit-any -- old saves have no type */
 describe.each(names)('%s', (name) => {
@@ -53,12 +55,12 @@ describe(V13, () => {
     const w = deserialize(textOf(V13));
     const { pack: { params, ...pack }, version, ...others } = before;
     expect(version).toBe(13);
-    expect(Object.keys(w)).toEqual([...Object.keys(before), 'holdingIds', 'nextHoldingId', 'holdingCash']);
-    expect({ ...w, pack: null, version: null }).toEqual({ ...others, pack: null, version: null, ...NO_HOLDINGS });
-    expect(w.pack).toEqual({ ...pack, params: withHoldings(params), lifeEvents: [...pack.lifeEvents, ...HOLDING_CARDS_FOR_OLD_GAMES] });
+    expect(Object.keys(w)).toEqual([...Object.keys(before), 'holdingIds', 'nextHoldingId', ...Object.keys(NO_LEGACY), 'holdingCash']);
+    expect({ ...w, pack: null, version: null }).toEqual({ ...others, pack: null, version: null, ...NO_HOLDINGS, ...NO_LEGACY });
+    expect(w.pack).toEqual({ ...pack, params: withHoldings(params), lifeEvents: [...pack.lifeEvents, ...HOLDING_CARDS_FOR_OLD_GAMES, ...ESTATE_CARDS_FOR_OLD_GAMES] });
   });
 
-  /** What the engine of version 13 (e6756f9) makes of its own save, with a player who works, founds, studies and has a family: with no reload and with one every 97 days. */
+  /** What the engine of version 13 (71640c5) makes of its own save, with a player who works, founds, studies and has a family: with no reload and with one every 97 days. */
   const EXPECTED = '6937e86c2338d3949d4047feed59794c7de53873d3d64875c5c5c6a0d872b74b';
 
   it.each([null, 97])('goes on for 800 days as with its own engine, opened again every so many days: %s', (reloadEvery) => {

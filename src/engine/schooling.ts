@@ -15,7 +15,7 @@ import { natureOf } from './looks';
 import { keepDay, keepSchool, keepTeacher } from './moments';
 import { hash01 } from './rng';
 import { ABILITIES, SCHOOL_LEVELS, SCHOOLS, WORLD } from './types';
-import type { Ability, Cents, CommandResult, Day, ErrorCode, Id, Person, Schooling, SchoolingCommand, SchoolLevel, Upbringing, World } from './types';
+import type { Ability, Cents, CommandResult, Day, ErrorCode, Id, Person, SchoolId, Schooling, SchoolingCommand, SchoolLevel, Upbringing, World } from './types';
 import type { MentorOffer, SchoolOffer, StudiesOffer } from './viewTypes';
 
 const OF_AGE = 18;
@@ -38,12 +38,28 @@ const nextMonth = (day: Day): Day => addMonths(day - ymd(day).d + 1, 1);
 const ageSoon = ({ birthDay }: Person, day: Day): number => yearsBetween(birthDay, nextMonth(day));
 const firstAge = (w: World): number => w.pack.params.upbringing.ages[0]!;
 
-/** That child of the player, with how they are brought up; null for anybody else, and once they are not any more. */
+/**
+ * Who grows up in the care of who is played: their children; the children of who was played before, who go to school on what they were left (`isWard`); and themself, if they are played before they are grown.
+ * Of each there is an `upbringing`; the eldest of the dynasty first.
+ */
+export function inCareOf(w: World): Id[] {
+  if (w.playerId === null) return [];
+  const all = new Set([...(w.dynasty?.heads ?? []).flatMap(({ personId }) => kinOf(w, personId).children), ...kinOf(w, w.playerId).children, w.playerId]);
+  return [...all].filter((id) => w.persons[id]?.upbringing !== undefined && w.persons[id].deathDay === null);
+}
+
+/** Whether they are neither a child of who is played nor themself: a brother or a sister, most often, left by who was played before. */
+export const isWard = (w: World, id: Id): boolean => id !== w.playerId && w.playerId !== null && !kinOf(w, w.playerId).children.includes(id) && inCareOf(w).includes(id);
+
+/** Somebody who grows up in the care of who is played, with how; null for anybody else, and once they are not any more. */
 function childOf(w: World, childId: Id): { child: Person; upbringing: Upbringing } | null {
   const child = w.persons[childId];
-  if (w.playerId === null || child?.upbringing === undefined || child.deathDay !== null || !kinOf(w, w.playerId).children.includes(childId)) return null;
-  return { child, upbringing: child.upbringing };
+  return child?.upbringing === undefined || !inCareOf(w).includes(childId) ? null : { child, upbringing: child.upbringing };
 }
+
+const monthly = (w: World, { school }: Pick<Upbringing, 'school'>): Cents => Math.round(w.pack.params.upbringing.schools[school].costY / 12);
+/** Whether what they have pays for that school for a year: what they were left, and nobody else's money. */
+const canPayFor = (w: World, id: Id, school: SchoolId): boolean => balance(w, id) >= w.pack.params.upbringing.schools[school].costY;
 
 const isTaught = (w: World): boolean => w.pack.params.abilities.grows;
 
@@ -152,6 +168,9 @@ function chooseSchool(w: World, { personId, school, costY }: Extract<SchoolingCo
   // The question that comes before the first of all may be answered some days after it has begun.
   const isFirst = upbringing.since > w.day || (asks !== undefined && ageSoon(child, asks) === firstAge(w));
   goOn(child, upbringing, school === upbringing.school || upbringing.since > w.day ? { school } : { school, since: w.day });
+  // To choose for a brother or a sister a school that their part does not pay for is to pay for it (R224).
+  const { helped, ...by } = child.upbringing!, isHelped = isWard(w, personId) && !canPayFor(w, personId, school);
+  if (isHelped !== (helped === true)) setExtra(child, 'upbringing', isHelped ? { ...by, helped: true } : by);
   if (isFirst || school !== upbringing.school) keepSchool(w, personId, school, isFirst, true);
   return OK;
 }
@@ -168,8 +187,10 @@ function chooseStudies(w: World, playerId: Id, { personId, level, field, cost }:
   const offer = studiesOffers(w, personId).find((each) => each.level === level && each.field === field);
   if (offer === undefined) return refuse('notFound');
   if (cost !== offer.cost) return refuse('termsChanged');
-  if (cost > Math.max(0, balance(w, playerId))) return refuse('insufficientCash');
-  if (cost > 0) transfer(w, playerId, WORLD, cost, 'living');
+  // Of who was left something, from that as long as it is enough.
+  const payerId = isWard(w, personId) && balance(w, personId) >= cost ? personId : playerId;
+  if (cost > Math.max(0, balance(w, payerId))) return refuse('insufficientCash');
+  if (cost > 0) transfer(w, payerId, WORLD, cost, 'living');
   begin(w, one.child, { level, field });
   note(w, personId, playerId, offer.isWished === true ? 'wishHelped' : 'wishDenied');
   keepDay(w, personId, 'studies', { detail: `${level} ${field}`, mine: true, against: offer.isWished !== true });
@@ -231,7 +252,26 @@ function finish(w: World, child: Person): void {
   keepDay(w, child.id, 'studiesOver', { detail: `${studies!.level} ${studies!.field}` });
 }
 
+/**
+ * A month of school of a brother or a sister is paid from what they were left; once that does not pay for a year of it, nor does who is played, who is asked about it, they go to the school of everybody. So
+ * does who is played, if they are not of age and have not enough.
+ */
+function payOwnSchool(w: World, child: Person): void {
+  const { upbringing } = child, isPlayed = child.id === w.playerId;
+  if (upbringing === undefined || upbringing.studies !== undefined || upbringing.since > w.day || upbringing.helped === true || (!isPlayed && !isWard(w, child.id))) return;
+  const cost = monthly(w, upbringing);
+  if (cost === 0) return;
+  if (balance(w, child.id) >= cost) {
+    // Of who is played it is among what living costs (`schoolingCostM`).
+    if (!isPlayed) transfer(w, child.id, WORLD, cost, 'living');
+    return;
+  }
+  const { asks } = upbringing;
+  setExtra(child, 'upbringing', { ...upbringing, school: 'state', since: w.day, asks: asks ?? w.day });
+}
+
 function stepChild(w: World, child: Person): void {
+  payOwnSchool(w, child);
   const upbringing = child.upbringing!;
   if (upbringing.studies === undefined && upbringing.asks !== undefined && w.day >= upbringing.asks + w.pack.params.upbringing.answerDays) {
     if (asksStudies(w, child.id)) {
@@ -261,16 +301,28 @@ function stepChild(w: World, child: Person): void {
 
 /** Each first of the month: a choice comes, or goes unanswered; a year of school ends; so do the studies, and `upbringing` with them. */
 export function stepSchoolingMonth(w: World): void {
-  if (w.playerId === null) return;
-  for (const id of kinOf(w, w.playerId).children) if (childOf(w, id) !== null) stepChild(w, w.persons[id]!);
+  for (const id of inCareOf(w)) stepChild(w, w.persons[id]!);
 }
 
-/** What the schools of the children cost a month. */
+/** What the schools of the children cost who is played a month, their own among them; and that of a brother or a sister they have chosen to pay for. */
 export function schoolingCostM(w: World): Cents {
-  if (w.playerId === null) return 0;
-  return kinOf(w, w.playerId).children.reduce((sum, id) => {
-    const one = childOf(w, id);
-    if (one === null || one.upbringing.studies !== undefined || one.upbringing.since > w.day || !isMinor(w, id)) return sum;
-    return sum + Math.round(w.pack.params.upbringing.schools[one.upbringing.school].costY / 12);
+  return inCareOf(w).reduce((sum, id) => {
+    const { upbringing } = w.persons[id]!;
+    if (upbringing!.studies !== undefined || upbringing!.since > w.day || !isMinor(w, id) || (upbringing!.helped !== true && isWard(w, id))) return sum;
+    return sum + monthly(w, upbringing!);
   }, 0);
+}
+
+/**
+ * Who is played has changed. Whoever the one before brought up goes on growing up, on what they were left (`payOwnSchool`): a choice that waited goes on waiting, for who is played now. Somebody who is played
+ * before they are grown goes to school by themself, also if nobody had said to which, as of a nephew.
+ */
+export function takeInCharge(w: World, beforeId: Id): void {
+  const me = w.persons[w.playerId!]!;
+  if (me.upbringing === undefined && isMinor(w, me.id)) setExtra(me, 'upbringing', broughtUpFrom(w, me.birthDay));
+  for (const id of [...kinOf(w, beforeId).children, me.id]) {
+    const { upbringing } = w.persons[id] ?? {};
+    // Nobody else gives them another name.
+    if (upbringing !== undefined) setExtra(w.persons[id]!, 'upbringing', { ...upbringing, named: true });
+  }
 }

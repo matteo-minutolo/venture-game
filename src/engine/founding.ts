@@ -118,7 +118,8 @@ export function ideaQuality(w: World, playerId: Id, sectorId: string): number {
   const quality = mean
     + byAbility * (can * focusOf(w, playerId) - averageAbility(w))
     + perSectorYear * years
-    + luck * (2 * hash01(w.seed, playerId, LUCK_DRAW, period) - 1)
+    // Of the dynasty, and not of who is played now: a new head has no new luck.
+    + luck * (2 * hash01(w.seed, w.dynasty?.founderId ?? playerId, LUCK_DRAW, period) - 1)
     - perYoung * young;
   return Math.min(most, Math.max(least, quality));
 }
@@ -298,7 +299,8 @@ export function checkFounded(w: World, report: (problem: string) => void): void 
     // Later they may have died, and been forgotten.
     if (lead?.sharesDue !== undefined && w.persons[lead.personId] === undefined) report(`founded company ${id}: shares are promised to a lead who is nobody`);
     const [toGive, held] = [pool + (lead?.sharesDue ?? 0), c?.shares[w.playerId!] ?? 0];
-    if (toGive > held) report(`founded company ${id}: ${toGive} shares are kept or promised, and the player has ${held}`);
+    // With the founder dead, until somebody goes on: then it is cut to what they have (`takeUpFounded`).
+    if (toGive > held && w.passing === null) report(`founded company ${id}: ${toGive} shares are kept or promised, and the player has ${held}`);
     for (const [holderId, { shares }] of Object.entries(payers)) {
       const has = c?.shares[Number(holderId)] ?? 0;
       if (shares > has || Number(holderId) === w.playerId) report(`founded company ${id}: payers.${holderId} paid for ${shares} shares, and has ${has}`);

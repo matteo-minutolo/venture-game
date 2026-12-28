@@ -27,7 +27,7 @@ function Naming({ child: { person }, ask, say }: Props & { ask: FamilyAskView })
   return (
     <section className="family-part family-asked" data-testid="family-naming">
       <h3>{n.title}</h3>
-      <p>{fill(person.sex === 'f' ? n.textF : n.text, { date: fmtDate(ask.untilIso) })} {fill(n.keep, { name: person.firstName })}</p>
+      <p>{fill(person.sex === 'f' ? n.textF : n.text, { date: fmtDate(ask.untilIso!) })} {fill(n.keep, { name: person.firstName })}</p>
       <div className="family-actions">
         <ProposalButton label={fill(n.keepIt, { name: person.firstName })} className="primary" onDone={say} proposal={proposalOf(person.firstName)} />
         <label htmlFor={id}>{n.label}</label>
@@ -62,8 +62,8 @@ function Likeness({ child: { person: { id, sex }, words, traits, abilities, upbr
   );
 }
 
-function School({ child: { person, upbringing }, ask, say }: Props & { ask: FamilyAskView | undefined }) {
-  const { school, sinceIso, fromIso, schools } = upbringing!, s = t.school;
+function School({ child: { person, relation, upbringing }, ask, say }: Props & { ask: FamilyAskView | undefined }) {
+  const { school, sinceIso, fromIso, schools, pays } = upbringing!, s = t.school, isWard = relation !== 'child' && relation !== 'self';
   const priceOf = (cost: number) => (cost === 0 ? s.free : fill(s.year, { sum: fmtExactMoney(cost) }));
   const isAsked = ask !== undefined;
   // The first is chosen some weeks before it begins: what has been chosen is said at once.
@@ -94,7 +94,8 @@ function School({ child: { person, upbringing }, ask, say }: Props & { ask: Fami
     <section className={`family-part${isAsked ? ' family-asked' : ''}`} data-testid="family-school">
       <h3>{s.title}</h3>
       <p>{now}</p>
-      {isAsked && <p>{fill(t.until, { date: fmtDate(ask.untilIso) })} {sinceIso === null ? s.keepsFirst : s.keeps}</p>}
+      {isAsked && <p>{fill(t.until, { date: fmtDate(ask.untilIso!) })} {sinceIso === null ? s.keepsFirst : s.keeps}</p>}
+      {isWard && <p className="quiet">{fill(s.pays[pays], { name: person.firstName })}</p>}
       {/* Not in sight when nothing is asked: it would undo what was chosen, and there is no way back for years. */}
       {isAsked ? options : options !== false && (
         <details className="family-change">
@@ -128,7 +129,7 @@ function Studies({ child: { person, upbringing }, ask, say }: Props & { ask: Fam
     <section className="family-part family-asked" data-testid="family-studies">
       <h3>{s.title}</h3>
       <p>{s.lead}</p>
-      {ask !== undefined && <p>{fill(t.until, { date: fmtDate(ask.untilIso) })} {s.keeps}</p>}
+      {ask !== undefined && <p>{fill(t.until, { date: fmtDate(ask.untilIso!) })} {s.keeps}</p>}
       {fields.length > 1 && (
         <p className="family-actions">
           <label htmlFor={id}>{s.field}</label>
@@ -199,9 +200,9 @@ export function Child({ child, asks, say }: Props & { asks: FamilyAskView[] }) {
       {naming !== undefined && <Naming child={child} ask={naming} say={say} />}
       {child.upbringing !== null && child.upbringing.studies === null && askOf('studies') === undefined && <School child={child} ask={askOf('school')} say={say} />}
       {child.upbringing !== null && <Studies child={child} ask={askOf('studies')} say={say} />}
-      <Likeness child={child} />
+      {child.relation !== 'self' && <Likeness child={child} />}
       {child.upbringing !== null && <Mentor child={child} say={say} />}
-      {child.upbringing === null && <Work personId={child.person.id} say={say} />}
+      {child.upbringing === null && child.relation !== 'self' && <Work personId={child.person.id} say={say} />}
     </>
   );
 }

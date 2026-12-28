@@ -3,7 +3,7 @@
  * marrying and parting, by marrying who has shares to sell, or by filling the company they lead with relatives. Like everyone in this folder they read views and send commands,
  * nothing else; what is measured beside them (`playHome`) is the truth, which they never see.
  */
-import { addPlayer, adoptionView, advanceDays, applyCommand, careerView, checkInvariants, companiesOf, createWorld, companyView, dealsView, EXEC_AREAS, familyView, headerView, isMinor, loadDataPack, monthsBetween, partnersView, personView, placesView, relationOf, spouseOf, transfer, trueValuePerShare, WORLD, ymd } from '../../src/engine';
+import { addPlayer, adoptionView, advanceDay, applyCommand, careerView, checkInvariants, companiesOf, createWorld, companyView, dealsView, EXEC_AREAS, familyView, headerView, isMinor, loadDataPack, monthsBetween, partnersView, personView, placesView, relationOf, spouseOf, transfer, trueValuePerShare, WORLD, ymd } from '../../src/engine';
 import type { Cents, Command, CourtGestureView, FamilyView, Id, MeetingPlace, PartnersView, Relation, SchoolId, World } from '../../src/engine';
 import { rawFittizioIt } from '../../src/datapacks/fittizio-it';
 import { bearChild } from '../../src/engine/children';
@@ -12,7 +12,7 @@ import { middle, spare } from './board';
 import type { Rule, Week } from './board';
 import { headOfThree } from './foundlife';
 import { game, now } from './games';
-import { DAYS_PER_YEAR, playGame } from './players';
+import { DAYS_PER_YEAR, playGame, staysPlayed } from './players';
 import type { GameOptions } from './players';
 
 // ---- What is seen of a life
@@ -368,7 +368,11 @@ export function lineOf(seed: number, years: number): { grown: number[]; most: nu
   const grown: number[] = [];
   let most = 0;
   for (let year = 1; year <= years; year++) {
-    advanceDays(w, 365);
+    // Nobody who is played marries by themself: it is about those who come from them, and that they do not die.
+    for (let day = 0; day < 365; day++) {
+      advanceDay(w);
+      staysPlayed(w, me);
+    }
     const alive = Object.values(w.persons).filter(({ deathDay, kin }) => deathDay === null && kin !== undefined);
     most = Math.max(most, alive.length);
     if (year % 100 === 0) grown.push(alive.filter(({ id }) => !isMinor(w, id) && OF_LINE.includes(relationOf(w, me, id))).length);

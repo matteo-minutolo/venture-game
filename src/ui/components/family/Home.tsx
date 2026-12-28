@@ -2,8 +2,8 @@
 import { useId, useRef, useState } from 'react';
 import type { KeyboardEvent, ReactNode } from 'react';
 import type { Id } from '../../../engine/types';
-import type { CharacterView, FamilyAskView, FamilyView } from '../../../engine/viewTypes';
-import { askText, coupleText, illText } from '../../../i18n/family';
+import type { CharacterView, ChildView, FamilyAskView, FamilyView } from '../../../engine/viewTypes';
+import { askText, coupleText, illText, relationWord } from '../../../i18n/family';
 import { familyPage as t } from '../../../i18n/familyPage';
 import { fmtDate, fmtExactMoney } from '../../../i18n/format';
 import { fill } from '../../../i18n/it';
@@ -14,6 +14,7 @@ import { PersonFace } from '../person/Portrait';
 import { Said } from '../Said';
 import { Child } from './Child';
 import { Closeness, Parting, Together, Wedding } from './Couple';
+import { Arrivals } from '../estate/Arrivals';
 import { Days } from './Days';
 import { Feels } from './Feels';
 import { GreatDays } from './GreatDays';
@@ -30,7 +31,7 @@ const SPEAKS_FROM = 4;
 interface Frame { key: Chosen; name: string; what: string; age: number; asks: boolean; isAway?: boolean }
 
 function Costs({ costs }: { costs: FamilyView['costs'] }) {
-  const c = t.costs, parts = (['own', 'spouse', 'children', 'schools', 'care'] as const).filter((part) => part === 'own' || costs[part] > 0);
+  const c = t.costs, parts = (['own', 'spouse', 'children', 'schools', 'care', 'house'] as const).filter((part) => part === 'own' || costs[part] > 0);
   return (
     <section className="family-part" data-testid="family-costs">
       <h3>{c.title}</h3>
@@ -44,7 +45,7 @@ function Costs({ costs }: { costs: FamilyView['costs'] }) {
 }
 
 /** What waits for a choice, and the way to it. */
-function Waiting({ asks, ill, onSee }: { asks: FamilyAskView[]; ill: FamilyView['health']; onSee(id: Id): void }) {
+function Waiting({ asks, ill, onSee, onFind }: { asks: FamilyAskView[]; ill: FamilyView['health']; onSee(id: Id): void; onFind(): void }) {
   if (asks.length + ill.length === 0) return null;
   return (
     <section className="family-waits" aria-label={t.waits} data-testid="family-asks">
@@ -53,9 +54,9 @@ function Waiting({ asks, ill, onSee }: { asks: FamilyAskView[]; ill: FamilyView[
           <li key={`${kind} ${person.id}`}>
             <span>
               <strong>{askText({ kind, mine }, person.firstName)}</strong>{' '}
-              <span className="quiet num">{fill(kind === 'cold' ? t.untilCold : t.until, { date: fmtDate(untilIso) })}</span>
+              {untilIso !== null && <span className="quiet num">{fill(kind === 'cold' ? t.untilCold : t.until, { date: fmtDate(untilIso) })}</span>}
             </span>
-            <button type="button" className="control small" onClick={() => onSee(person.id)}>{fill(t.see[kind], { name: person.firstName })}</button>
+            <button type="button" className="control small" onClick={() => (kind === 'heirs' ? onFind() : onSee(person.id))}>{fill(t.see[kind], { name: person.firstName })}</button>
           </li>
         ))}
         {/* Nothing to choose, but not to be found out by chance. */}
@@ -71,20 +72,23 @@ function Waiting({ asks, ill, onSee }: { asks: FamilyAskView[]; ill: FamilyView[
 }
 
 export function Home({ family, me }: { family: FamilyView; me: CharacterView }) {
-  const { courtship, spouse, children, asks, health, costs, incomeM, greatDays } = family;
+  const { courtship, spouse, children, wards, found, asks, health, costs, incomeM, greatDays, arrivals } = family, [isFinding, setFinding] = useState(false);
+  const others = wards.filter(({ relation }) => relation !== 'self'), self = wards.find(({ relation }) => relation === 'self');
+  const whatOf = ({ person: { sex }, relation }: ChildView) => (relation === 'child' || relation === 'self' ? t.child[sex] : fill(t.ofYours[sex], { relation: relationWord(relation, sex) }));
   const partner = spouse ?? courtship;
   const waits = (id: Id) => asks.some(({ person }) => person.id === id);
   const frames: Frame[] = [
     { key: me.id, name: me.name.split(' ')[0]!, what: t.you, age: me.age, asks: waits(me.id) },
     ...(partner === null ? [] : [{ key: partner.person.id, name: partner.person.firstName, what: spouse === null ? t.courted : t.spouse[partner.person.sex], age: partner.age, asks: waits(partner.person.id) }]),
-    // Who has gone to live by themselves is still there, a little apart.
-    ...[...children].sort((a, b) => Number(b.isHome) - Number(a.isHome)).map(({ person, age, isHome, spouse: theirs }): Frame => ({
-      key: person.id, name: person.firstName, what: theirs === null ? t.child[person.sex] : fill(t.wedTo, { name: theirs.firstName }), age, asks: waits(person.id), ...(!isHome && { isAway: true }),
+    ...others.map((one): Frame => ({ key: one.person.id, name: one.person.firstName, what: whatOf(one), age: one.age, asks: waits(one.person.id) })),
+    // Who has gone to live by themselves is still there, a little apart; whoever else is brought up in the house comes before them.
+    ...[...children, ...found].sort((a, b) => Number(b.isHome) - Number(a.isHome)).map((one): Frame => ({
+      key: one.person.id, name: one.person.firstName, what: one.spouse === null ? whatOf(one) : fill(t.wedTo, { name: one.spouse.firstName }), age: one.age, asks: waits(one.person.id), ...(!one.isHome && { isAway: true }),
     })),
   ];
-  // Only of a woman and a man one may be born; the button says what it leads to.
+  // Only of a woman and a man one may be born; the button says what it leads to. Whoever is not of age yet courts nobody, and has no children.
   const mayBear = spouse !== null && spouse.person.sex !== me.sex;
-  const more: { key: Chosen; label: string }[] = [...(partner === null ? [{ key: 'meet' as const, label: t.meet.tab }] : []), { key: 'wish', label: mayBear ? t.wish.tab : t.wish.alone.tab }];
+  const more: { key: Chosen; label: string }[] = me.age < 18 ? [] : [...(partner === null ? [{ key: 'meet' as const, label: t.meet.tab }] : []), { key: 'wish', label: mayBear ? t.wish.tab : t.wish.alone.tab }];
   const keys: Chosen[] = [...frames.map(({ key }) => key), ...more.map(({ key }) => key)];
   const [picked, setPicked] = useState<Chosen | null>(null);
   // Whoever waits for an answer first, then who is closest.
@@ -104,7 +108,7 @@ export function Home({ family, me }: { family: FamilyView; me: CharacterView }) 
     type: 'button', role: 'tab', 'data-key': key, id: `${id}-${key}`, 'aria-selected': key === chosen, 'aria-controls': `${id}-panel`, tabIndex: key === chosen ? 0 : -1, onClick: () => look(key),
   } as const);
 
-  const child = children.find(({ person }) => person.id === chosen);
+  const child = [...children, ...others, ...found].find(({ person }) => person.id === chosen);
   const ills = health.find(({ person }) => person.id === chosen);
   const illness = ills && <Health person={ills.person} conditions={ills.conditions} isMine={chosen === me.id} ask={asks.find(({ kind, person }) => kind === 'care' && person.id === chosen)} say={say} />;
   const told = (head: ReactNode, body: ReactNode) => <section className="family-told"><header>{head}</header>{illness}{body}</section>;
@@ -131,7 +135,7 @@ export function Home({ family, me }: { family: FamilyView; me: CharacterView }) 
       return told(
         <>
           <h2><PersonLink id={child.person.id} name={nameOf(child.person)} /></h2>
-          <p className="quiet num">{t.child[child.person.sex]}, {ageText(child.age)}.{child.otherParent !== null && ` ${fill(t.withParent, { name: nameOf(child.otherParent) })}.`}</p>
+          <p className="quiet num">{whatOf(child)}, {ageText(child.age)}.{child.otherParent !== null && ` ${fill(t.withParent, { name: nameOf(child.otherParent) })}.`}</p>
         </>,
         <>
           <Child key={child.person.id} child={child} asks={asks} say={say} />
@@ -139,12 +143,13 @@ export function Home({ family, me }: { family: FamilyView; me: CharacterView }) 
         </>,
       );
     }
-    return told(<><h2><PersonLink id={me.id} name={me.name} /></h2>{ills === undefined && <p className="quiet">{t.health.well}</p>}</>, <Costs costs={costs} />);
+    return told(<><h2><PersonLink id={me.id} name={me.name} /></h2>{ills === undefined && <p className="quiet">{t.health.well}</p>}</>, <>{self !== undefined && <Child child={self} asks={asks} say={say} />}<Costs costs={costs} /></>);
   };
   return (
     <div className="family-home">
       <GreatDays days={greatDays} meId={me.id} mySex={me.sex} />
-      <Waiting asks={asks} ill={health.filter(({ person }) => person.id !== me.id && !keys.includes(person.id))} onSee={look} />
+      <Waiting asks={asks} ill={health.filter(({ person }) => person.id !== me.id && !keys.includes(person.id))} onSee={look} onFind={() => setFinding(!isFinding)} />
+      {isFinding && arrivals !== null && <Arrivals arrivals={arrivals} isSaid />}
       <div className={`family-wall${frames.length > 6 ? ' many' : ''}`}>
         <div ref={wall} className="family-frames" role="tablist" aria-label={t.atHome} onKeyDown={onKeyDown}>
         {frames.map(({ key, name, what, age, asks: isAsking, isAway = false }, i) => (

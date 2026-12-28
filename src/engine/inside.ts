@@ -8,7 +8,7 @@ import { averageAbility } from './abilities';
 import { growthPush, productPush, withTeam } from './atWork';
 import { nextQuarterStart, quarterStart } from './calendar';
 import { holdingsDecidedBy, voiceOf, waysOf } from './blocs';
-import { boundUntil, isNoted } from './careers';
+import { boundUntil, isNoted, postsLeft } from './careers';
 import { sectorPush } from './cycles';
 import { sectorById } from './datapack';
 import { fameOf, fameStars } from './fame';
@@ -23,6 +23,7 @@ import { EXEC_AREAS } from './pay';
 import { focusOf, holdsPost, rolesOf, seatOf } from './roles';
 import { proRataOf } from './rounds';
 import { hasSettledSince, openCardOf } from './setbacks';
+import { hasBeenPlayed } from './succession';
 import { foretelling } from './traits';
 import { WORLD } from './types';
 import type { Ability, Cents, Company, Day, ExecArea, Id, RoleKind, Round, TradingBlock, World } from './types';
@@ -186,7 +187,7 @@ const isAtRisk = ({ challenge }: Company) => challenge !== undefined && !challen
 
 /** The last day on which a post that the person had in the company ended; null if none is remembered. */
 function lastLeft(w: World, personId: Id, c: Company): Day | null {
-  const days = (w.careers[personId] ?? [])
+  const days = postsLeft(w, personId)
     .filter((post) => post.companyId === c.id)
     .map((post) => post.to);
   return days.length === 0 ? null : Math.max(...days);
@@ -201,7 +202,7 @@ function knowsOfSettled(w: World, personId: Id, c: Company): boolean {
   if (personId !== w.playerId) return false;
   const since = quarterStart(w.day);
   return hasSettledSince(w, personId, c, since)
-    || (w.careers[personId] ?? []).some(({ companyId, to, card }) => companyId === c.id && card !== undefined && to >= since);
+    || postsLeft(w, personId).some(({ companyId, to, card }) => companyId === c.id && card !== undefined && to >= since);
 }
 
 /**
@@ -229,9 +230,9 @@ function knowsOfItems(w: World, personId: Id, c: Company): boolean {
   const pending = pendingMotions(w, c.id);
   if (pending.some((m) => m.body === 'board' && knowsItem(w, personId, m))) return true;
   const lastDay = holdsPost(w, personId, c.id) ? w.day : lastLeft(w, personId, c);
-  if (lastDay !== null && pending.some((m) => m.proposerId === personId && m.openedDay <= lastDay)) return true;
+  if (lastDay !== null && pending.some((m) => (m.proposerId === personId || (personId === w.playerId && m.proposerId !== null && hasBeenPlayed(w, m.proposerId))) && m.openedDay <= lastDay)) return true;
   if (personId !== w.playerId) return false;
-  const left = (w.careers[personId] ?? []).filter(({ companyId, to }) => companyId === c.id && w.day < boundUntil(w, to));
+  const left = postsLeft(w, personId).filter(({ companyId, to }) => companyId === c.id && w.day < boundUntil(w, to));
   return pending.some((m) => m.body === 'board' && left.some(({ kind, area, to }) =>
     (ON_THE_BOARD.includes(kind) ? m.playerSaw === true : m.openedDay <= to && isToldOf(kind, area, m.kind))));
 }

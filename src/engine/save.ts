@@ -13,6 +13,7 @@
 import { packColumns, unpackColumns } from './columns';
 import { loadDataPack, DataPackError } from './datapack';
 import { checkInvariants } from './invariants';
+import { mendWedding } from './household';
 import { holdingsById } from './holdings';
 import { isLogoShape } from './logoShape';
 import { isLook } from './looks';
@@ -20,6 +21,7 @@ import { loosen } from './loosen';
 import { toFiveAbilities } from './migrations/abilities';
 import { toCharacters } from './migrations/character';
 import { toFamilies } from './migrations/family';
+import { toEstates, toOneRate } from './migrations/estate';
 import { toHoldings } from './migrations/holding';
 import { toRelations } from './migrations/relations';
 import { toFounding } from './migrations/founding';
@@ -252,6 +254,11 @@ export const migrations: Record<number, (raw: any) => any> = {
    * have (see `migrations/holding.ts`).
    */
   13: toHoldings,
+  /**
+   * 15: who is played may die, and the game goes on as somebody of their family, who has what the rules and the will say. In a game begun before, only what the player and their relatives leave follows
+   * the new rules, and who plays somebody already old has some years for sure (see `migrations/estate.ts`).
+   */
+  14: toEstates,
 };
 
 /**
@@ -388,6 +395,11 @@ const SHAPE: Record<Exclude<keyof World, 'identities' | 'holdingCash'>, Kind> = 
   dynasty: 'recordOrNull',
   holdingIds: 'array',
   nextHoldingId: 'integer',
+  wills: 'record',
+  gifts: 'array',
+  taxDue: 'array',
+  pacts: 'record',
+  passing: 'recordOrNull',
 };
 
 const IS: Record<Kind, (x: unknown) => boolean> = {
@@ -482,15 +494,16 @@ export function deserialize(json: string): World {
   } catch (error) {
     throw invalid([String(error)]);
   }
-  const raw = migrate(save, fromVersion);
-  // Those that there are have been taken out of the rest already (columns.ts).
-  if (!isRecord(raw.holdingCash)) raw.holdingCash = {};
+  // Those that there are have been taken out of the rest already (columns.ts): last of all, as in a new world, whatever the migrations have put after them.
+  const { holdingCash, ...rest } = toOneRate(migrate(save, fromVersion));
+  const raw: Record<string, unknown> = { ...rest, holdingCash: isRecord(holdingCash) ? holdingCash : {} };
   const problems = problemsOf(raw, fromVersion);
   if (problems.length > 0) throw invalid(problems);
   const w = raw as unknown as World;
   for (const id in w.companies) loosen(w.companies[id]!);
   dropBrokenLogos(w);
   dropBrokenLooks(w);
+  mendWedding(w);
   return w;
 }
 

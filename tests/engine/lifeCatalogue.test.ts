@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import rawCards from '../../src/datapacks/fittizio-it/lifeEvents.json';
 import rawTexts from '../../src/datapacks/fittizio-it/lifeEventTexts.json';
 import { DataPackError } from '../../src/engine/datapack';
-import { FAMILY_WHO, GROUP_WHO, LIFE_THEMES, LIFE_WHO, hasCompany, loadLifeCards, loadLifeCardTexts } from '../../src/engine/lifeCatalogue';
+import { ESTATE_WHO, FAMILY_WHO, GROUP_WHO, LIFE_THEMES, LIFE_WHO, hasCompany, loadLifeCards, loadLifeCardTexts } from '../../src/engine/lifeCatalogue';
 import type { LifeCardDef, LifeCardTexts, LifeEffect, LifeNeed, LifeWho } from '../../src/engine/lifeCatalogue';
 import { lifeCardText } from '../../src/i18n/lifeEvents';
 import { BADLY_WRITTEN, EVEN, bestForSomebody, effectsOf, fameIn, learntIn, mean, openIn, valueOf, worth } from './lifeChoices';
@@ -51,7 +51,7 @@ describe('the catalogue', () => {
   });
 
   it('has a card for each kind of person, and no kind takes it all', () => {
-    for (const who of LIFE_WHO.filter((one) => !FAMILY_WHO.includes(one) && !GROUP_WHO.includes(one))) {
+    for (const who of LIFE_WHO.filter((one) => !FAMILY_WHO.includes(one) && !GROUP_WHO.includes(one) && !ESTATE_WHO.includes(one))) {
       const about = cards.filter((def) => def.who.includes(who)).length;
       expect(about, who).toBeGreaterThanOrEqual(1);
       expect(about, who).toBeLessThanOrEqual(24);

@@ -27,6 +27,8 @@ export type Reason =
   | 'life' | 'loan'
   /** What goes to who the player separates from. */
   | 'settlement'
+  /** Given to a relative, or asked back for debts. */
+  | 'gift'
   | 'seed';
 
 /** `_reason` documents the movement at the call site; it is not stored. */

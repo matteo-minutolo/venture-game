@@ -139,6 +139,22 @@ export function carryDeals(w: World, from: Holding, into: Holding): void {
   if (from.deals !== undefined) into.deals = tidy(w, [...into.deals ?? [], ...from.deals].sort((a, b) => a.day - b.day));
 }
 
+/** Who is played is somebody else from today: those who have lost by a deal with the one before say no to the heir too, and what the one before had lost it is now the heir's to remember. */
+export function passDealsOn(w: World, beforeId: Id, heirId: Id): void {
+  for (const id of w.holdingIds) {
+    const holding = w.companies[id]!.holding!;
+    if (holding.deals === undefined) continue;
+    const deals = holding.deals.flatMap((deal) => {
+      const withId = deal.withId === beforeId ? heirId : deal.withId;
+      const who = [...new Set(deal.who.map((one) => (one === beforeId ? heirId : one)))].filter((one) => one !== withId).sort((a, b) => a - b);
+      // Nobody is left to remember it but who has come to answer for it.
+      return who.length === 0 ? [] : [{ ...deal, withId, who }];
+    });
+    if (deals.length > 0) holding.deals = deals;
+    else delete holding.deals;
+  }
+}
+
 // ---- Two holdings that become one
 
 /** Who decides for the two, if it is one person, or one side; null if not, or if one of them is no holding. */

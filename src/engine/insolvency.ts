@@ -1,6 +1,7 @@
 /** What happens to a player out of cash for too long: forced sales and, in the end, game over. */
 import { syncBoard } from './board';
 import { companiesOf, holdersOf } from './captable';
+import { callBackGifts } from './gifts';
 import { payTheirOwner } from './holdingMoney';
 import { livingCostM } from './household';
 import { mostToTake } from './ideaWorth';
@@ -12,6 +13,7 @@ import { addNews } from './news';
 import { cancelBid, cancelListing, cancelOffer, cancelSubscription, trimListings } from './pending';
 import { maySellTo, playerOf, playerShortfall, sellPrivate } from './playerBooks';
 import { closeStudyOf } from './study';
+import { isInOwnHands } from './success';
 import { PUBLIC } from './types';
 import type { Cents, Company, Id, PlayerState, World } from './types';
 import { companyOf } from './util';
@@ -88,14 +90,14 @@ function sellListed(w: World, player: Id, c: Company): Sale {
   return { companyId: c.id, shares: sold, amount: sold * price };
 }
 
-/** Who may be asked to take private shares: the other holders, largest first, then investors. */
+/** Who may be asked to take private shares: the other holders, largest first, then investors. No relative of the player, nor a fund of their family: they would have them at half price, and keep the votes for the player with a pact (R256). */
 function possibleBuyers(w: World, player: Id, c: Company): Set<Id> {
   const holders = holdersOf(w, c.id).map(({ holderId }) => holderId);
   const investors = matchingInvestors(w, c).map(({ holderId }) => holderId);
   const buyers = new Set([...holders, ...investors]);
   buyers.delete(player);
   buyers.delete(PUBLIC);
-  return new Set([...buyers].filter((id) => maySellTo(w, c, id)));
+  return new Set([...buyers].filter((id) => maySellTo(w, c, id) && (w.companies[id] !== undefined || !isInOwnHands(w, player, id))));
 }
 
 /**
@@ -160,14 +162,15 @@ export function settleShortfall(w: World): void {
     sales.push(sellPrivately(w, player, c));
     trimListings(w, c);
   }
+  const isLost = () => companiesOf(w, player).length === 0 || (sales.every(({ shares }) => shares === 0) && state.negativeMonths >= LAST_MONTH);
   // And whatever is in it before they lose the game.
   if (playerShortfall(w) > 0 && state.negativeMonths >= LAST_MONTH - 1) payTheirOwner(w, () => stillNeeded(w), true);
+  // And what they had given away lately, if nothing else is left.
+  if (playerShortfall(w) > 0 && isLost()) callBackGifts(w, player, () => playerShortfall(w));
   report(w, sales);
   if (playerShortfall(w) === 0) {
     state.negativeMonths = 0;
     return;
   }
-  const isOver = companiesOf(w, player).length === 0
-    || (sales.every(({ shares }) => shares === 0) && state.negativeMonths >= LAST_MONTH);
-  if (isOver) endGame(w, state);
+  if (isLost()) endGame(w, state);
 }

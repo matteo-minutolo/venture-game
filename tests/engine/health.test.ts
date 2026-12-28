@@ -11,6 +11,7 @@ import { bringKin, yearlyMortality } from '../../src/engine/people';
 import { applyCommand } from '../../src/engine/player';
 import { attentionOf } from '../../src/engine/roles';
 import { deserialize, serialize } from '../../src/engine/save';
+import { passOn } from '../../src/engine/succession';
 import { advanceDay, advanceDays } from '../../src/engine/tick';
 import { WORLD } from '../../src/engine/types';
 import type { Care, Day, Id, World } from '../../src/engine/types';
@@ -182,22 +183,89 @@ describe('how it ends', () => {
     expect(half.size / none.size).toBeCloseTo(0.6, 0);
     expect([half.size < lastOnly.size, all.size < half.size]).toEqual([true, true]);
   }, 60_000);
+});
 
-  it('the player heals each time, however old, and is not ill all the time', () => {
-    const w2 = quietWorld(33);
-    const me = w2.playerId!;
-    w2.persons[me]!.birthDay -= 90 * 366;
-    let ill = 0;
-    for (let month = 0; month < 600; month++) {
-      w2.day = addMonths(w2.day, 1);
-      expect(stepHealthMonth(w2)).toEqual([]);
-      const ids = (w2.persons[me]!.ills ?? []).map(({ id }) => id);
-      expect(ids).not.toContain('lastStretch');
-      if (ids.includes('serious')) ill++;
+describe('who is played', () => {
+
+  /** Whole lives of the player from thirty on, each with the draws of another seed. */
+  function played(howMany: number, care: Care = 0, from = 30): (Life & { felt: number })[] {
+    const w = quietWorld(41), me = w.playerId!, start = w.day;
+    return Array.from({ length: howMany }, (_, n) => {
+      Object.assign(w, { day: start, seed: 5_000 + n, news: [], playerNewsCount: 0 });
+      w.persons[me]!.birthDay = start - Math.ceil(from * 365.2425) - 3;
+      setExtra(w.persons[me]!, 'ills', undefined);
+      w.player!.lifeBusy = [{ points: 60, until: 9_999_999, defId: null, personId: null }];
+      let [serious, last, felt] = [0, 0, 0];
+      for (let isDead = false; !isDead;) {
+        w.day = addMonths(w.day, 1);
+        w.player!.strain = { inARow: 0, inAll: 0 };
+        isDead = stepHealthMonth(w).includes(me);
+        w.persons[me]!.deathDay = null;
+        for (const ill of w.persons[me]!.ills ?? []) {
+          if (ill.id === 'serious') [serious, ill.care, felt] = [ill.since, care, felt + 1];
+          if (ill.id === 'lastStretch') last = ill.since;
+        }
+        Object.assign(w, { news: [], playerNewsCount: 0 });
+      }
+      return { id: me, from: start, died: w.day, age: yearsBetween(w.persons[me]!.birthDay, w.day), signs: { serious, last }, felt };
+    });
+  }
+
+  it.each([0, 1, 2] as const)('nobody is taken without a sign, whatever care they have had: %d', (care) => {
+    for (const { died, age, signs } of played(250, care)) {
+      expect(died - signs.serious).toBeGreaterThanOrEqual(age >= 90 ? 58 : 180);
+      expect(signs.last).toBeGreaterThan(signs.serious);
+      expect(died).toBeGreaterThan(signs.last);
     }
-    expect(ill).toBeGreaterThan(10);
-    expect(ill / 600).toBeLessThan(0.5);
-    expect(w2.persons[me]!.ills!.filter(({ id }) => id === 'ailment')).toHaveLength(2);
+  }, 60_000);
+
+  it('they live as long as anybody, and care gives months and not decades', () => {
+    const [plain, best] = [played(250), played(250, 2)], others = lives(quietWorld(42), 250);
+    expect(Math.abs(mean(plain.map(({ age }) => age)) - mean(others.map(({ age }) => age)))).toBeLessThan(2.5);
+    const gained = mean(best.map(({ died }, i) => died - plain[i]!.died)) / 365.2425;
+    expect(gained).toBeGreaterThan(0.4);
+    expect(gained).toBeLessThan(3);
+    // But for a few who, healed sooner, are free to fall ill again.
+    expect(best.filter(({ died }, i) => died >= plain[i]!.died).length / best.length).toBeGreaterThan(0.95);
+  }, 60_000);
+
+  it('who has years promised is not seriously ill in them, however old; and is as anybody after', () => {
+    for (let seed = 0; seed < 40; seed++) {
+      const w = quietWorld(43), me = w.playerId!;
+      w.seed = 9_000 + seed;
+      w.persons[me]!.birthDay = w.day - 160 * 366;
+      w.dynasty!.grace = { until: addMonths(w.day, 60) };
+      setExtra(w.persons[me]!, 'ills', [{ id: 'serious', since: w.day, until: addMonths(w.day, 3), care: 0 }]);
+      let months = 0;
+      for (let isDead = false; !isDead; months++) {
+        w.day = addMonths(w.day, 1);
+        isDead = stepHealthMonth(w).includes(me);
+        const ids = (w.persons[me]!.ills ?? []).map(({ id }) => id);
+        if (months >= 3 && months < 59) expect(ids.filter((id) => id === 'serious' || id === 'lastStretch')).toEqual([]);
+      }
+      expect(months).toBeGreaterThanOrEqual(62);
+      expect(months).toBeLessThan(75);
+    }
+  }, 60_000);
+
+  it('what had begun when they left everything goes on to its end, though they are played no more', () => {
+    const w = quietWorld(44), me = w.playerId!, heir = born(w, 40, { parents: [me] });
+    setExtra(w.persons[me]!, 'kin', { ...kinOf(w, me), children: [heir] });
+    setExtra(w.persons[me]!, 'ills', [{ id: 'lastStretch', since: w.day - 40, until: addMonths(w.day, 2), care: 0 }]);
+    w.persons[me]!.birthDay = w.day - 70 * 366;
+    passOn(w, heir, 'retired');
+    expect(ownsDeath(w, me)).toBe(true);
+    advanceDays(w, addMonths(w.day, 2) - w.day);
+    expect([w.persons[me], w.past[me]?.deathDay]).toEqual([undefined, w.day]);
+    expect(checkInvariants(w)).toEqual([]);
+  });
+
+  it('it is said that care gives both, and never when it ends', () => {
+    const w = quietWorld(45), me = w.playerId!;
+    setExtra(w.persons[me]!, 'ills', [{ id: 'serious', since: w.day, until: addMonths(w.day, 8), care: 0 }]);
+    const text = JSON.stringify(familyView(w, me)!.health);
+    expect(text).toContain('"buys":"both"');
+    expect(text).not.toContain('until');
   });
 });
 
@@ -288,7 +356,7 @@ describe('what is felt meanwhile', () => {
     const { w, me } = withIllSpouse();
     setExtra(w.persons[me]!, 'ills', [{ id: 'serious', since: w.day, until: addMonths(w.day, 8), care: 0 }]);
     const { health } = familyView(w, me)!;
-    expect(health.map(({ conditions: [one] }) => [one!.care!.buys, one!.care!.attention, one!.rest])).toEqual([['time', [20, 15, 10], { upTo: 40, isResting: true }], ['odds', null, null]]);
+    expect(health.map(({ conditions: [one] }) => [one!.care!.buys, one!.care!.attention, one!.rest])).toEqual([['both', [20, 15, 10], { upTo: 40, isResting: true }], ['odds', null, null]]);
   });
 
   it('whoever leaves the player while so ill goes on being so, at their own expense, to the end', () => {

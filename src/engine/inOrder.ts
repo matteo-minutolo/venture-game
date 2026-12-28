@@ -1,6 +1,6 @@
 /**
  * The companies whose board is known to follow its shares already, kept beside the world and never saved: it is asked of every company each month, and of nearly all of them nothing has changed since. It is
- * known by what it was seen from: the stage, the seats, the rights and the player, which are looked at each time, and the shares, of which captable.ts tells every change.
+ * known by what it was seen from: the stage, the seats, the rights and the player, which are looked at each time, and the shares, of which captable.ts tells every change; pacts.ts tells of who votes with whom.
  */
 import type { Board, Company, Id, InvestorRight, Seat, Stage } from './types';
 
@@ -8,7 +8,7 @@ interface Seen { shares: Company['shares']; stage: Stage; playerId: Id | null; b
 
 const inOrder = new WeakMap<Company, Seen>();
 
-/** Its board is as it should be: or it has none, for nobody from outside has shares. Not to be told of a company of which a holding has shares, for who speaks for it may be another tomorrow. */
+/** Its board is as it should be: or it has none, for nobody from outside has shares. Not to be told of a company of which a holding has shares, or on which there is a pact, for who speaks for these may be another tomorrow. */
 export function noteInOrder(c: Company, playerId: Id | null): void {
   const { board, shares, stage } = c;
   inOrder.set(c, { shares, stage, playerId, board, seats: board?.seats ?? null, seated: board?.seats.length ?? 0, rights: board?.investorRights ?? null, right: board?.investorRights.length ?? 0 });
@@ -24,3 +24,5 @@ export function isInOrderStill(c: Company, playerId: Id | null): boolean {
 
 /** Shares of the company have moved. */
 export const sharesMoved = (c: Company): boolean => inOrder.delete(c);
+/** Those shares are voted otherwise, for a pact, or a seat or a right to one is of somebody else in the same place: of the heirs of who had it. */
+export const votesMoved = sharesMoved;

@@ -1,6 +1,6 @@
 /** What the player has: the top bar, holdings, their own page and the first page. */
 import { familyFriendsOf } from '../bonds';
-import { isoFromDay } from '../calendar';
+import { addMonths, isoFromDay } from '../calendar';
 import { companiesOf, stake } from '../captable';
 import { characterToChoose } from '../creation';
 import { livingCostM } from '../household';
@@ -11,10 +11,11 @@ import { balance } from '../ledger';
 import { age } from '../people';
 import { playerEscrow } from '../playerBooks';
 import { mainPostOf, personRef, traitsKnown } from '../teamViews';
-import type { Estimate, Id, PlayerState, World } from '../types';
+import type { Cents, Estimate, Id, PlayerState, World } from '../types';
 import type { CharacterView, Header, OverviewView, PlayerWarning, PortfolioRow } from '../viewTypes';
 import { buyoutsAwaiting } from './group';
 import { byItalian, heldFor, holdingValue, roundsAwaiting, roundViewsAwaiting, setbacksAwaiting, stateOf } from './common';
+import { duesView } from './dues';
 import { familyAskViews } from './family';
 import { lifeAwaiting } from './life';
 import { motionsAwaiting, motionView } from './motions';
@@ -60,6 +61,8 @@ export function headerView(w: World, obs: Id): Header {
     pendingLifeIds,
     pendingFamily,
     gameOver: w.player?.gameOver ?? false,
+    ...(w.passing !== null && { choosing: true as const }),
+    ...(w.dynasty?.ended !== undefined && { ended: true as const }),
     ...(hasNewRules(w) && { newRules: true as const }),
   };
   // The observer of a world without a player owns nothing.
@@ -97,13 +100,33 @@ export function portfolioView(w: World, obs: Id): PortfolioRow[] {
   });
 }
 
+/** As far as one looks ahead for that. */
+const FAR_MONTHS = 600;
+/** `monthly`: what comes in, less what goes out. */
+function cashLasts(w: World, obs: Id, monthly: Cents): CharacterView['cashLasts'] {
+  let cash = balance(w, obs);
+  if (cash < 0) return null;
+  const parts = w.taxDue.filter(({ personId }) => personId === obs).flatMap(({ left, parts: n, nextDay }) => Array.from({ length: n }, (_, i) => ({ day: addMonths(nextDay, 12 * i), part: Math.min(Math.ceil(left / n), left - i * Math.ceil(left / n)) })));
+  if (monthly >= 0 && parts.length === 0) return null;
+  for (let months = 0; months < FAR_MONTHS; months++) {
+    const [from, to] = [addMonths(w.day, months), addMonths(w.day, months + 1)];
+    for (const { day, part } of parts.filter((one) => (one.day > from || months === 0) && one.day <= to)) {
+      if (part > cash) return { months, tax: { part, dayIso: isoFromDay(day) } };
+      cash -= part;
+    }
+    cash += monthly;
+    if (cash < 0) return { months };
+  }
+  return null;
+}
+
 /** Null in a world without a player. */
 export function characterView(w: World, obs: Id): CharacterView | null {
   const state = stateOf(w, obs);
   const person = w.persons[obs];
   if (state === null || person === undefined) return null;
   const { net, generic } = incomeM(w, obs);
-  const { lifestyle, lossCarry, taxPaidTotal, negativeMonths } = state;
+  const { lifestyle, lossCarry, taxPaidTotal, negativeMonths } = state, due = duesView(w, obs);
   return {
     id: obs,
     name: `${person.firstName} ${person.lastName}`,
@@ -116,6 +139,7 @@ export function characterView(w: World, obs: Id): CharacterView | null {
     livingM: livingCostM(w), livingAtM: [livingCostM(w, 0), livingCostM(w, 1), livingCostM(w, 2)],
     lossCarry,
     taxPaidTotal,
+    ...(due.length > 0 && { taxDue: due }), cashLasts: cashLasts(w, obs, net + (generic ?? 0) - livingCostM(w)),
     negativeMonths,
     choose: characterToChoose(w),
     contacts: familyFriendsOf(w, obs)

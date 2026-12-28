@@ -1,4 +1,4 @@
-import { expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { benchSummaryOf, readBench } from '../../scripts/prove/bench';
 import { piecesOf, readBrowser, readUnit } from '../../scripts/prove/check';
 import type { PieceReport } from '../../scripts/prove/check';
@@ -83,22 +83,51 @@ it('tells a flaky test from a broken one', () => {
   expect(text).toContain('passa sempre (20 su 20) — c');
 });
 
-it('judges speed by the ratio, not by seconds', () => {
+describe('speed', () => {
   const bench = (year: number, notes: string[] = []) => ({ ok: true, notes, times: readBench([
-    'Full scale: 1 companies', '  created in 2.00 s (processor 2.00 s)', `  year 1: ${year}.00 s (processor ${year}.00 s)`, `  year 2: ${year}.00 s (processor ${year}.00 s)`,
-    '', 'Scale 25: 9 companies', '  created in 20.00 s (processor 20.00 s)', '  first year: 50.00 s (processor 50.00 s)',
+    'Full scale: 1 companies', '  created in 2.00 s (processor 2.00 s)', '  year 1: 9.00 s (processor 9.00 s)',
+    '', 'Scale 25: 9 companies', '  created in 20.00 s (processor 20.00 s)', `  first year: ${year}.00 s (processor ${year}.00 s)`,
   ].join('\n')) });
-  expect(bench(3).times['dieci anni']).toEqual({ elapsed: 6, processor: 6 });
-  const slowMachine = ['average year 6.00 s, target under 3 s'];
   const speed = (before: ReturnType<typeof bench>, after: ReturnType<typeof bench>) => ({ cpu: 'cpu', reference: before, commit: after });
-  expect(benchSummaryOf(reference, [speed(bench(6, slowMachine), bench(6, slowMachine))]).ok).toBe(true);
-  const slower = benchSummaryOf(reference, [speed(bench(2), bench(3)), speed(bench(4), bench(6))]);
-  expect(slower.ok).toBe(false);
-  expect(slower.text).toContain('PIÙ LENTO in dieci anni');
-  expect(slower.text).toContain('| 1.50x |');
-  expect(slower.text).toContain('1.50x, 1.50x');
-  expect(benchSummaryOf(reference, [speed(bench(2), bench(2, ['the world is in order (checkInvariants)']))]).ok).toBe(false);
-  // One machine that has not come back is said, and the other is enough; none is no measure.
-  expect(benchSummaryOf(reference, [speed(bench(2), bench(2))], 2)).toMatchObject({ ok: true, text: expect.stringContaining('Manca 1 macchina su 2') as string });
-  expect(benchSummaryOf(reference, [], 2).ok).toBe(false);
+  const decade = (seed: number, seconds: number, companies: number) => ({ seed, elapsed: seconds, processor: seconds, companies });
+  /** Two worlds, twice each: so many seconds for each of them, and companies, before and after. */
+  const decades = (before: [number, number][], after: [number, number][]) => {
+    const twice = (all: [number, number][]) => [...all, ...all].map(([seconds, companies], i) => decade(1 + (i % all.length), seconds, companies));
+    return { cpu: 'cpu', reference: twice(before), commit: twice(after) };
+  };
+  const even = decades([[10, 2_000], [10, 1_000]], [[10, 2_000], [10, 1_000]]);
+  const judge = (over: Partial<Parameters<typeof benchSummaryOf>[0]> = {}) => benchSummaryOf({ reference, speeds: [speed(bench(2), bench(2))], decades: [even], asked: { speeds: 1, decades: 1 }, ...over });
+
+  it('is judged by the ratio, not by seconds', () => {
+    const slowMachine = ['average year 6.00 s, target under 3 s'];
+    expect(judge({ speeds: [speed(bench(6, slowMachine), bench(6, slowMachine))] }).ok).toBe(true);
+    const slower = judge({ speeds: [speed(bench(2), bench(3)), speed(bench(4), bench(6))], asked: { speeds: 2, decades: 1 } });
+    expect(slower.ok).toBe(false);
+    expect(slower.text).toContain('PIÙ LENTO in un anno del mondo grande');
+    expect(slower.text).toContain('| 1.50x |');
+    expect(slower.text).toContain('1.50x, 1.50x');
+    expect(judge({ speeds: [speed(bench(2), bench(2, ['the world is in order (checkInvariants)']))] }).ok).toBe(false);
+  });
+
+  it('in ten years is that of all the worlds together, and says of each how much more it has in it', () => {
+    // The first is half as long again, with half as many companies again; the second is shorter by as much.
+    const lucky = judge({ decades: [decades([[10, 20_000], [10, 20_000]], [[15, 30_000], [5, 10_000]])] });
+    expect(lucky.ok).toBe(true);
+    expect(lucky.text).toContain('| dieci anni, semi 1, 2 | 20.00 | 20.00 | 1.00x | 1.00x | 1.00x |');
+    expect(lucky.text).toContain('| 1 | 1.50x | 1.50x | 2000 | 3000 |');
+    expect(lucky.text).toContain('| 2 | 0.50x | 0.50x | 2000 | 1000 |');
+    // Beyond the limit on the sum, it is slower whatever there is in them.
+    const slow = judge({ decades: [decades([[10, 20_000], [10, 20_000]], [[14, 30_000], [10, 20_000]])] });
+    expect([slow.ok, slow.text.includes('PIÙ LENTO in dieci anni')]).toEqual([false, true]);
+    // The one world of scripts/bench.ts is no more among what is judged.
+    expect(judge({ speeds: [speed(readBenchOf(10), readBenchOf(30))] }).ok).toBe(true);
+  });
+  const readBenchOf = (year: number) => ({ ...bench(2), times: { ...bench(2).times, 'dieci anni': { elapsed: year, processor: year } } });
+
+  it('says which machine has not come back: the other is enough, none is no measure', () => {
+    expect(judge({ asked: { speeds: 2, decades: 1 } })).toMatchObject({ ok: true, text: expect.stringContaining('Manca 1 macchina su 3') as string });
+    expect(judge({ asked: { speeds: 1, decades: 2 } })).toMatchObject({ ok: true, text: expect.stringContaining('Manca 1 macchina su 3') as string });
+    expect(judge({ speeds: [] })).toMatchObject({ ok: false, text: expect.stringContaining('NON misurata') as string });
+    expect(judge({ decades: [] })).toMatchObject({ ok: false, text: expect.stringContaining('NON misurata') as string });
+  });
 });

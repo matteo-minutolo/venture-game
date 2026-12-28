@@ -29,8 +29,11 @@ export interface Results {
   asked: number;
 }
 
-/** Part of the limit left before it is crossed; negative beyond it. */
+/** Whether it is a number at all: what is not comes back as null from the file where it was written. */
+const isNumber = (x: number | null): x is number => x !== null && Number.isFinite(x);
+/** Part of the limit left before it is crossed; negative beyond it. Of what is no number, the worst there is. */
 export function marginOf({ matcher, value, limit }: Check): number {
+  if (!isNumber(value)) return -Infinity;
   const left = matcher.startsWith('toBeLess') ? limit - value : value - limit;
   return limit === 0 ? left : left / Math.abs(limit);
 }
@@ -38,7 +41,7 @@ export function marginOf({ matcher, value, limit }: Check): number {
 const SIGNS: Record<string, string> = { toBeLessThan: '<', toBeLessThanOrEqual: '≤', toBeGreaterThan: '>', toBeGreaterThanOrEqual: '≥' };
 /** Within this part of its limit, a value is called near. */
 const NEAR = 0.1;
-const short = (x: number) => (Number.isInteger(x) ? String(x) : Math.abs(x) >= 100 ? x.toFixed(1) : String(Number(x.toPrecision(4))));
+const short = (x: number | null) => (!isNumber(x) ? 'nessun numero' : Number.isInteger(x) ? String(x) : Math.abs(x) >= 100 ? x.toFixed(1) : String(Number(x.toPrecision(4))));
 
 function groupBy<T>(all: readonly T[], keyOf: (x: T) => string): Map<string, T[]> {
   const groups = new Map<string, T[]>();
@@ -68,7 +71,7 @@ const checkRow = ({ check, times, failed }: ReturnType<typeof worstOf>[number]) 
   check.what,
   short(check.value) + (times > 1 ? ` (il peggiore di ${times}${failed > 0 ? `, ${failed} fuori` : ''})` : ''),
   `${SIGNS[check.matcher]} ${short(check.limit)}`,
-  `${(100 * marginOf(check)).toFixed(0)}%`,
+  isNumber(check.value) ? `${(100 * marginOf(check)).toFixed(0)}%` : '-',
 ];
 const HEAD = ['passa', 'controllo', 'misurato', 'limite', 'margine'];
 

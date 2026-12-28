@@ -117,7 +117,8 @@ function endingOf(w: World): number {
 
 function mayBear(w: World, id: Id, spouse: Id, most: number): boolean {
   const children = kinOf(w, id).children;
-  if (children.length >= most || addMonths(w.persons[id]!.wed!.day, FIRST_MONTHS) > w.day) return false;
+  const { wed } = w.persons[id]!;
+  if (children.length >= most || (wed !== undefined && addMonths(wed.day, FIRST_MONTHS) > w.day)) return false;
   const youngest = Math.max(-Infinity, ...[...children, ...kinOf(w, spouse).children].map((child) => (w.persons[child] ?? w.past[child])?.birthDay ?? -Infinity));
   return youngest === -Infinity || addMonths(youngest, NEXT_MONTHS) <= w.day;
 }

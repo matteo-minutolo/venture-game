@@ -1,7 +1,7 @@
 /** The state of the interface: the running game, the time controls and the screen on show. */
 import { create } from 'zustand';
 import type { GainWhy } from '../engine/traits';
-import type { CharacterView, CompanyFilter, CompanySort, FamilyAskView, GreatDayView, Header, IdentitiesView, MarksView, NewsView, PeopleGroup, PeopleSort, RulesView } from '../engine/viewTypes';
+import type { CharacterView, CompanyFilter, CompanySort, FamilyAskView, GreatDayView, Header, HeirDayView, IdentitiesView, MarksView, NewsView, PeopleGroup, PeopleSort, RulesView } from '../engine/viewTypes';
 import { isHoldingId } from '../engine/holdingIds';
 import type { Command, Day, Id, LeaveHow, LostWhy, PlayerSetup, SavedShape, TraitId, World } from '../engine/types';
 import type { Look } from '../engine/looks';
@@ -219,6 +219,8 @@ interface State {
   offerNews: readonly OfferNews[];
   /** The company whose page is about to open for the first time: its title takes the focus, as those of the steps did. */
   justFounded: Id | null;
+  /** What whoever goes on after who has just retired has found, until it has been read. */
+  justRetired: HeirDayView | null;
   setbackNews: readonly SetbackAlert[];
   /** The same for what has happened in their life. */
   cardNews: readonly CardNews[];
@@ -331,7 +333,7 @@ const NO_GAME = {
   keeper: null, autosave: null, gameId: null, saving: 'idle', savingByHand: false, saveProblem: null, copyProblem: null, isTaken: false, lastSlot: null,
   crisisNote: null,
   done: null, loadProblem: null,
-  params: {}, justFounded: null, market: FIRST_MARKET, news: FIRST_NEWS, rankings: FIRST_RANKINGS, people: FIRST_PEOPLE, dealsTab: 'rounds', commands: 0,
+  params: {}, justFounded: null, justRetired: null as HeirDayView | null, market: FIRST_MARKET, news: FIRST_NEWS, rankings: FIRST_RANKINGS, people: FIRST_PEOPLE, dealsTab: 'rounds', commands: 0,
 } as const;
 
 /** Written in the browser's history, where the screens of earlier games also remain. */
@@ -793,6 +795,12 @@ async function carryOut(command: Command, { quiet = false }: { quiet?: boolean }
     // The marks already known are not asked for again.
     if (result.ok && command.c === 'setLogo' && marks !== null) set({ marks: withLogo(marks, command.companyId, command.logo) });
     set({ commands: get().commands + 1 });
+    // Somebody else is played: what is said of the player is of them, and what was asked of the one before is asked no more.
+    if (result.ok && (command.c === 'chooseHeir' || command.c === 'retire')) {
+      set({ mySex: null, roundNews: [], bidNews: [], seatNews: [], offerNews: [], setbackNews: [], cardNews: [], familyNews: [], workNews: [] });
+      const me = await client.query<CharacterView | null>('character').catch(() => null);
+      if (me !== null && get().client === client) set({ mySex: me.sex });
+    }
     // They have another face from now on.
     if (result.ok && command.c === 'chooseCharacter') set({ faces: new Map() });
     // That it was short of cash is no longer how it is: its page, where they are, says what the money has changed.
@@ -996,6 +1004,11 @@ export function saveOnLeaving(): () => void {
 
 /** Says why time has stopped. */
 function stop(client: SimClient, notices: TickNotice[]): void {
+  // Until it is said as whom to go on, and after: whoever comes next begins with time standing still.
+  if (notices.some((n) => n.kind === 'passing')) {
+    client.setSpeed(0);
+    useStore.setState({ speed: 0 });
+  }
   if (notices.some((n) => n.kind === 'decision')) stopToDecide(client);
   if (notices.some((n) => n.kind === 'round' && n.stage === 'opened')) {
     client.setSpeed(0);
@@ -1029,7 +1042,7 @@ function greatNewsOf(before: readonly GreatNews[], notices: TickNotice[], autoPa
 function familyNewsOf(before: readonly FamilyAskNews[], notices: TickNotice[], today: Header, autoPaused: boolean): readonly FamilyAskNews[] {
   const fresh = notices.flatMap((n) => (n.kind === 'family' ? n.asks.map((ask) => ({ ...ask, stopped: autoPaused && n.stops })) : []));
   if (today.pendingFamily === 0) return before.length === 0 ? before : [];
-  return fresh.length === 0 ? before : [...before.filter((b) => b.untilIso >= today.dateIso && !fresh.some((f) => f.kind === b.kind && f.person.id === b.person.id)), ...fresh];
+  return fresh.length === 0 ? before : [...before.filter((b) => (b.untilIso === null || b.untilIso >= today.dateIso) && !fresh.some((f) => f.kind === b.kind && f.person.id === b.person.id)), ...fresh];
 }
 
 const WORK_NEWS: TickNotice['kind'][] = ['postLost', 'applicationAnswered', 'overload', 'shortOfCash', 'failed', 'execLet', 'purchaseEnded', 'courseEnded', 'traitGained', 'lifeNews', 'buyout'];
@@ -1078,9 +1091,12 @@ function toldOf(notice: TickNotice): (WorkNews extends infer N ? N extends WorkN
 /** What has come of a price named in a holding of theirs, or one that is for them to answer. */
 export const isBuyoutTold = (news: { kind: string; news?: NewsView }): boolean => news.kind === 'told' && news.news?.kind === 'buyoutNamed';
 
+/** What there is still time to do something about. */
+export const isWarning = ({ kind }: Pick<NewsView, 'kind'>): boolean => kind === 'taxShort' || kind === 'lineEnds';
+
 /** What of it is worth stopping for: the game stops for the same (`alertsOf`). */
 const stopsForWork = (news: ReturnType<typeof toldOf>[number]): boolean =>
-  isBuyoutTold(news) || news.kind === 'postLost' || news.kind === 'shortOfCash' || news.kind === 'failed' || (news.kind === 'answer' && news.outcome === 'accepted');
+  isBuyoutTold(news) || (news.kind === 'told' && isWarning(news.news)) || news.kind === 'postLost' || news.kind === 'shortOfCash' || news.kind === 'failed' || (news.kind === 'answer' && news.outcome === 'accepted');
 
 /** The companies whose money is no longer for the player to think of: they have failed, or somebody else leads them from today. */
 const settledToday = (notices: TickNotice[]): Set<Id> => new Set(notices.flatMap((notice) => {

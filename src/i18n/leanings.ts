@@ -26,6 +26,7 @@ const because: Record<Way, Partial<Record<Why, readonly string[]>>> = {
     marriedIn: ['ora siete parenti'],
     wishHelped: ['ricorda che hai favorito quello che voleva per sé'],
     kin: ['siete della stessa famiglia', 'in famiglia ci si dà una mano'],
+    heirOf: ['voleva bene a chi c’era prima di te'],
     character: ['per carattere vi prendete', 'fra voi ci si capisce al volo'],
   },
   hurt: {
@@ -40,6 +41,8 @@ const because: Record<Way, Partial<Record<Why, readonly string[]>>> = {
     wishDenied: ['ricorda che hai deciso contro quello che voleva per sé'],
     passedOver: ['ricorda il posto che hai dato a un tuo parente'],
     ownDeal: ['non dimentica l’affare che hai fatto con la vostra holding'],
+    slighted: ['non dimentica com’è stata divisa l’eredità'],
+    heirOf: ['non era in buoni rapporti con chi c’era prima di te'],
     character: ['per carattere non vi prendete', 'fra voi non c’è mai stata simpatia'],
   },
 };

@@ -22,6 +22,7 @@ const ADDED: Record<number, { world: string[]; player: string[] }> = {
   12: { world: [], player: ['lifeCards', 'lifeSince', 'lifeLast', 'favours', 'lifeLoans', 'lifeBusy'] },
   13: { world: ['dynasty'], player: ['courtship', 'wantsChild', 'parted', 'strain', 'moments'] },
   14: { world: ['holdingIds', 'nextHoldingId', 'holdingCash'], player: [] },
+  15: { world: ['wills', 'gifts', 'taxDue', 'pacts', 'passing'], player: [] },
 };
 
 /**
@@ -56,6 +57,7 @@ export const fingerprintOf10 = (w: World): string => fingerprintOf(10, w);
 export const fingerprintOf11 = (w: World): string => fingerprintOf(11, w);
 export const fingerprintOf12 = (w: World): string => fingerprintOf(12, w);
 export const fingerprintOf13 = (w: World): string => fingerprintOf(13, w);
+export const fingerprintOf14 = (w: World): string => fingerprintOf(14, w);
 
 /** What the player does on the nth day; the answers are part of what is compared. */
 export function movesOf(w: World, n: number): Command[] {
@@ -119,6 +121,20 @@ export function familyMovesOf(w: World, n: number): Command[] {
   if (n % 30 === 10) for (const gesture of ['evening', 'relatives'] as const) moves.push({ c: 'court', gesture, cost: gestures[gesture].cost[w.player!.lifestyle] });
   if (n % 50 === 25) for (const personId of w.persons[w.playerId!]!.kin?.children ?? []) moves.push({ c: 'nameChild', personId, firstName: 'Ada' });
   if (n === 450) moves.push({ c: 'tryForChild', on: false });
+  return moves;
+}
+
+/** What a player with holdings does on the nth day, besides all that: trades through the lower one, has it give up some shares, and in the end does without the higher one. */
+export function holdingMovesOf(w: World, n: number): Command[] {
+  const moves = familyMovesOf(w, n);
+  // The world may have some of its own.
+  const [low, top] = w.holdingIds.filter((id) => w.companies[id]!.ceoId === w.playerId);
+  if (low === undefined) return moves;
+  const [under] = (w.holdings[low] ?? []).filter((id) => w.companies[id]!.listed);
+  if (n % 60 === 15 && under !== undefined) moves.push({ c: 'tradeListed', companyId: under, side: n % 120 === 15 ? 'buy' : 'sell', shares: 3, via: low });
+  if (n === 200 && under !== undefined) moves.push({ c: 'handUp', holdingId: low, companyId: under, shares: 5 });
+  if (n % 90 === 45 && top !== undefined) moves.push({ c: 'askDividend', companyId: top, payout: 0.5 });
+  if (n === 640 && top !== undefined) moves.push({ c: 'dissolveHolding', holdingId: top });
   return moves;
 }
 

@@ -6,17 +6,18 @@ import { rawFittizioIt } from '../../src/datapacks/fittizio-it';
 import { applyCommand } from '../../src/engine/commands';
 import { unpackColumns } from '../../src/engine/columns';
 import { loadDataPack } from '../../src/engine/datapack';
-import { familyGoesOn } from '../../src/engine/household';
+import { endWedding, familyGoesOn } from '../../src/engine/household';
 import { checkInvariants } from '../../src/engine/invariants';
 import { KIN_FROM } from '../../src/engine/kinIds';
 import rawFamilyCards from '../../src/datapacks/fittizio-it/familyEvents.json';
 import { FAMILIES_FOR_OLD_GAMES, FAMILY_CARDS_FOR_OLD_GAMES, NOTES_OF_FAMILIES } from '../../src/engine/migrations/family';
+import { ESTATE_CARDS_FOR_OLD_GAMES } from '../../src/engine/migrations/estate';
 import { HOLDING_CARDS_FOR_OLD_GAMES } from '../../src/engine/migrations/holding';
 import { bringKin } from '../../src/engine/people';
 import { deserialize, problemsInSave, SAVE_VERSION, SaveError, serialize } from '../../src/engine/save';
 import { advanceDay, advanceDays } from '../../src/engine/tick';
 import type { World } from '../../src/engine/types';
-import { addFamily, NO_HOLDINGS, smallWorld, withFamilies, withPlayer } from './helpers';
+import { addFamily, NO_HOLDINGS, NO_LEGACY, smallWorld, withFamilies, withPlayer } from './helpers';
 import { characterMovesOf, fingerprintOf12, playOn } from './playOn';
 
 const folder = new URL('../fixtures/', import.meta.url);
@@ -52,10 +53,10 @@ describe(V12, () => {
     const w = deserialize(textOf(V12));
     const { pack: { params, ...pack }, version, player, ...others } = before;
     expect(version).toBe(12);
-    expect(Object.keys(w)).toEqual([...Object.keys(before), 'dynasty', 'holdingIds', 'nextHoldingId', 'holdingCash']);
-    expect({ ...w, pack: null, version: null, player: null }).toEqual({ ...others, pack: null, version: null, player: null, dynasty: w.dynasty, ...NO_HOLDINGS });
+    expect(Object.keys(w)).toEqual([...Object.keys(before), 'dynasty', 'holdingIds', 'nextHoldingId', ...Object.keys(NO_LEGACY), 'holdingCash']);
+    expect({ ...w, pack: null, version: null, player: null }).toEqual({ ...others, pack: null, version: null, player: null, dynasty: w.dynasty, ...NO_HOLDINGS, ...NO_LEGACY });
     expect(w.player).toEqual({ ...player, courtship: null });
-    expect(w.pack).toEqual({ ...pack, params: withFamilies(params), lifeEvents: [...pack.lifeEvents, ...FAMILY_CARDS_FOR_OLD_GAMES, ...HOLDING_CARDS_FOR_OLD_GAMES] });
+    expect(w.pack).toEqual({ ...pack, params: withFamilies(params), lifeEvents: [...pack.lifeEvents, ...FAMILY_CARDS_FOR_OLD_GAMES, ...HOLDING_CARDS_FOR_OLD_GAMES, ...ESTATE_CARDS_FOR_OLD_GAMES] });
   });
 
   /** What the engine of version 12 as it was published (6465d7e) makes of its own save, with a player who works, founds and studies and to whom life brings what it does: with no reload and with one every 97 days. */
@@ -117,7 +118,7 @@ describe('what a save may hold of a family', () => {
   const player = (w: World) => w.player! as any;
   /** Courts somebody, and is married to nobody. */
   const courting = structuredClone(good);
-  for (const id of [courting.playerId!, spouse]) delete courting.persons[id]!.wed;
+  endWedding(courting, courting.playerId!, 'parted');
   delete courting.player!.wantsChild;
   const loved = bringKin(courting, { firstName: 'Elio', lastName: 'Neri', sex: 'm', birthDay: courting.day - 14_000, familyId: null }).id;
   courting.player!.courtship = { withId: loved, since: courting.day - 90, warmth: 44, lately: [courting.day - 1], proposed: courting.day };

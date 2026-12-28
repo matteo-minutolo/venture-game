@@ -1348,7 +1348,7 @@ export interface WhatWouldDo { friend?: true; fameStars?: number }
 
 export type SoughtAnswerView =
   /** `leaves`: the post they would leave that day, to come; `seats`: on how many boards they would give up their place, for want of time. `isEarly`: a relative for whom it is too high. */
-  | { comes: true; leaves: CandidateView['post']; seats: number; isEarly?: true }
+  | { comes: true; leaves: CandidateView['post']; seats: number; isEarly?: true; /** They wished for another life, and will keep it in mind. */ isUnwanted?: true }
   | { comes: false; why: WhyNot; unless: WhatWouldDo };
 
 /** Somebody the player has found: what they ask is what the command has to say, also of who says no. */

@@ -711,6 +711,10 @@ it('a grown child comes as when they are put to work, also to a post too high fo
   expect(denied(son)).toBe(isUnwanted(w, son) ? 1 : 0);
   const others = Array.from({ length: 12 }, () => bearChild(w, [me], w.day - 9_000));
   for (const id of others) setExtra(w.persons[id]!, 'upbringing', undefined);
+  // It is said before they are chosen.
+  const told = soughtView(w, me, asked({ among: 'known', post: { kind: 'ceo', companyId: mine.id } })).rows.filter(({ person, answer }) => others.includes(person.id) && answer.comes);
+  expect(told.length).toBeGreaterThan(0);
+  for (const { person, answer } of told) expect(answer.comes && answer.isUnwanted === true, person.name).toBe(isUnwanted(w, person.id));
   const other = others.find((id) => isUnwanted(w, id))!;
   setSkill(w.persons[other]!, 0);
   const { id: sectorId } = w.pack.sectors[0]!;

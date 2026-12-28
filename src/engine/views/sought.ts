@@ -7,7 +7,7 @@ import { relationOf } from '../kin';
 import { abilityStars, abilityView } from '../knowledge';
 import { EXEC_AREAS } from '../pay';
 import { age } from '../people';
-import { isTooEarly, roadToLead } from '../placing';
+import { isTooEarly, isUnwanted, roadToLead } from '../placing';
 import { answerIfComing, answerOf, isSomebody, placeIn } from '../sought';
 import type { Answer, Place } from '../sought';
 import { mainPostOf, personRef, traitsKnown } from '../teamViews';
@@ -66,7 +66,7 @@ function viewOf(w: World, obs: Id, place: Place, { id, answer, opinion }: Found)
     answer: !answer.comes ? { comes: false, why: answer.why, unless: answer.unless } : {
       comes: true, seats: answer.seats.length,
       leaves: answer.leaves === null ? null : { kind: answer.leaves.kind, companyId: answer.leaves.companyId, companyName: w.companies[answer.leaves.companyId]!.name },
-      ...(c !== null && isTooEarly(w, c, id, post) && { isEarly: true as const }),
+      ...(c !== null && isTooEarly(w, c, id, post) && { isEarly: true as const }), ...(isUnwanted(w, id) && { isUnwanted: true as const }),
     },
   };
 }

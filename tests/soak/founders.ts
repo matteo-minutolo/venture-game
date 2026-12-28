@@ -602,7 +602,8 @@ export const selfBuyer = (what: { rich?: boolean }): FounderRule => (tell) => (_
       const { openRound: round } = companyView(w, me, companyId);
       if (round !== null && round.myCommitment === 0 && round.targetAmount <= spare(w, me)) {
         const isMore = round.targetAmount > round.myPreemption;
-        const isCheap = roundTerms !== null && round.pricePerShare < roundTerms.estimate;
+        // Where somebody else leads it, a price nobody asked them for is as good for them as for anybody.
+        const isCheap = roundTerms !== null && leads(view) && round.pricePerShare < roundTerms.estimate;
         if (done(w, { c: 'subscribeRound', roundId: round.id, amount: round.targetAmount })) tell.done(isMore && isCheap ? 'cheap subscriptions beyond their part' : 'subscriptions');
         else if (isMore) tell.done('subscriptions refused');
       }
@@ -613,6 +614,25 @@ export const selfBuyer = (what: { rich?: boolean }): FounderRule => (tell) => (_
     if (what.rich === true && sectorId === undefined) return;
     const isFirst = live.length === 0 && what.rich !== true;
     mine.begin(w, me, week, { ...(sectorId !== undefined && { sectorId }), lead: isFirst ? 'me' : 'cheapest', capital: () => (isFirst ? 0.4 * startCash : 0) });
+  };
+};
+
+/** Founds companies led by others, asks for nothing, and takes of every round of theirs all there is, or only their own part; sells to whoever asks. */
+export const roundTaker = (what: { whole: boolean }): FounderRule => (tell) => (_seed, startCash) => {
+  const mine = new Founded(tell);
+  return (w, me, week) => {
+    liveSparingly(w, me);
+    voteAll(w, me, []);
+    const live = mine.live(w, me);
+    for (const { row } of live) {
+      const { openRound: round } = companyView(w, me, row!.id);
+      if (round !== null && round.myCommitment === 0) {
+        const amount = what.whole ? Math.min(round.targetAmount, spare(w, me)) : round.myPreemption;
+        if (amount > 0 && amount <= spare(w, me) && done(w, { c: 'subscribeRound', roundId: round.id, amount })) tell.done(amount > round.myPreemption ? 'subscriptions beyond their part' : 'subscriptions');
+      }
+      sellToWhoeverAsks(w, me, row!.id, 0, tell);
+    }
+    if (live.length < 3 && week % 4 === 0) mine.begin(w, me, week, { lead: 'cheapest', capital: () => 0.15 * startCash });
   };
 };
 

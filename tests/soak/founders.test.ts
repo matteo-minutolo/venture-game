@@ -7,7 +7,7 @@
  */
 import { expect, it } from 'vitest';
 import {
-  buyBackAndClose, decideOnARound, flipFounder, founder, founderInvestor, handsOff, hastyFounder, ideaSeller, ideaShopper, neverBroke, ownMoneyAdder, ownPayer, poolPlayer, raiseAndClose, raiseAndWalk, relativesSeller, resumeFounder, selfBuyer, serialFounder,
+  buyBackAndClose, decideOnARound, flipFounder, founder, founderInvestor, handsOff, hastyFounder, ideaSeller, ideaShopper, neverBroke, ownMoneyAdder, ownPayer, poolPlayer, raiseAndClose, raiseAndWalk, relativesSeller, resumeFounder, roundTaker, selfBuyer, serialFounder,
 } from './founders';
 import type { BeforeRound, FounderRule, Serial } from './founders';
 import { able, famous, playFounders, tellOfHonest, timesDone, triedIn, wellConnected } from './foundlife';
@@ -193,6 +193,16 @@ it.each([
   expect(games.reduce((sum, { toOwnHands }) => sum + toOwnHands, 0)).toBe(0);
   expect(timesDone(games, 'cheap subscriptions beyond their part')).toBe(0);
   expectTried(games, { founded: 2, 'purchases asked for': 5 });
+}, LONG);
+
+it('who takes every round of the companies they founded and do not lead makes no fortune by it', () => {
+  const [whole, part] = [true, false].map((all) => playFounders(`round taker, ${all ? 'all there is' : 'their part'}`, roundTaker({ whole: all }), soakSeeds(SEEDS), { start: 'large', arrange: famous }));
+  expectNoFortune(whole!, 'fromIdeas');
+  // Against the same who take their part only: what is on paper counts too.
+  const worth = (games: readonly FounderGame[]) => games.reduce((sum, { years, start }) => sum + (years[4]!.inHand + years[4]!.onPaper + years[4]!.grown) / start, 0) / Math.max(1, games.length);
+  console.log('round taker, all worth after five years, all there is and their part:', worth(whole!).toFixed(2), worth(part!).toFixed(2));
+  if (whole!.length > 0 && part!.length > 0) expect(worth(whole!)).toBeLessThanOrEqual(1.5 * worth(part!));
+  expectTried(whole!, { founded: 2, 'subscriptions beyond their part': 1 });
 }, LONG);
 
 it.each([['for a day', false], ['until its money ends', true]])('who founds a company only to have led one %s is given no post by it that makes a fortune', (how, stays) => {

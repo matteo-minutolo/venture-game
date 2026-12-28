@@ -253,7 +253,7 @@ describe('what a founder reads on the page', () => {
   test('in a round priced below their estimate they take their part alone, and may put in less than before', async () => {
     const openRound = round({ most: 2_000_00, myPreemption: 2_000_00, myShares: 100_000, myCommitment: 1_500_00, cheapForFounder: true });
     await open({ ...own, openRound });
-    expect(text()).toContain('l’azienda l’hai fondata tu: puoi sottoscrivere solo la tua parte, fino a € 2.000');
+    expect(text()).toContain('l’azienda l’hai fondata e la guidi tu: puoi sottoscrivere solo la tua parte, fino a € 2.000');
     expect(text()).not.toContain('Il prezzo lo hai chiesto tu');
     const field = screen.getByLabelText('Importo');
     fireEvent.change(field, { target: { value: '2.500' } });

@@ -415,13 +415,15 @@ const withinProRata = (w: World, round: Round, holderId: Id, amount: Cents): boo
   amount > 0 && amount <= proRataOf(w, round, holderId);
 
 /**
- * Whether the round, of a company the player founded, sells a share for less than they think it goes for, and `holderId` is the player or
- * somebody in their hands: beyond their own part they would take from the others what the price leaves out.
+ * Whether the round, of a company the player founded and leads, sells a share for less than they think it goes for, and `holderId` is the player or
+ * somebody in their hands: beyond their own part they would take from the others what the price leaves out. Where somebody else leads it the price is not
+ * theirs, and they subscribe as anybody may; if it is because they asked for it, `mostToSubscribe` (inside.ts) holds them to their part.
  */
 export function isCheapForFounder(w: World, round: Round, holderId: Id): boolean {
   const { playerId } = w;
-  if (playerId === null || foundedOf(w, round.companyId) === null || !isInOwnHands(w, playerId, holderId)) return false;
-  return round.pricePerShare * companyOf(w, round.companyId).sharesOutstanding < aiEstimateValue(w, playerId, round.companyId);
+  const c = companyOf(w, round.companyId);
+  if (playerId === null || c.ceoId !== playerId || foundedOf(w, c.id) === null || !isInOwnHands(w, playerId, holderId)) return false;
+  return round.pricePerShare * c.sharesOutstanding < aiEstimateValue(w, playerId, c.id);
 }
 
 type CommitBlock = 'belowMinTicket' | 'insufficientCash' | 'roundClosed' | 'notAllowed' | 'cheapForFounder' | OwnBlock;

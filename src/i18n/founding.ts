@@ -150,11 +150,11 @@ export const founding = {
 
   /** As `cheapRound` (mandate.ts), where the price is not theirs. */
   cheapRound: {
-    only: 'Queste azioni costano meno di quanto valgono secondo la tua stima, e l’azienda l’hai fondata tu: puoi sottoscrivere solo la tua parte, fino a {amount}. Così la tua quota non scende.',
-    above: 'L’azienda l’hai fondata tu e il prezzo è sotto la tua stima: puoi sottoscrivere al massimo {amount}, cioè la tua parte.',
-    none: 'L’azienda l’hai fondata tu e il prezzo è sotto la tua stima: puoi sottoscrivere solo la tua parte, e adesso non ti spetta nemmeno un’azione.',
-    done: 'L’azienda l’hai fondata tu e il prezzo è sotto la tua stima: hai già sottoscritto tutta la tua parte, e di più non puoi.',
-    short: 'L’hai fondata tu e il prezzo è sotto la tua stima: puoi sottoscrivere solo la tua parte.',
+    only: 'Queste azioni costano meno di quanto valgono secondo la tua stima, e l’azienda l’hai fondata e la guidi tu: puoi sottoscrivere solo la tua parte, fino a {amount}. Così la tua quota non scende.',
+    above: 'L’azienda l’hai fondata e la guidi tu, e il prezzo è sotto la tua stima: puoi sottoscrivere al massimo {amount}, cioè la tua parte.',
+    none: 'L’azienda l’hai fondata e la guidi tu, e il prezzo è sotto la tua stima: puoi sottoscrivere solo la tua parte, e adesso non ti spetta nemmeno un’azione.',
+    done: 'L’azienda l’hai fondata e la guidi tu, e il prezzo è sotto la tua stima: hai già sottoscritto tutta la tua parte, e di più non puoi.',
+    short: 'L’hai fondata e la guidi tu, e il prezzo è sotto la tua stima: puoi sottoscrivere solo la tua parte.',
   },
 
   steps: {

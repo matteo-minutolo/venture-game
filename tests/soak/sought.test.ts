@@ -51,9 +51,9 @@ const befriended = (w: World, me: Id): void => {
 };
 
 /** No more than the others in the same worlds, but for chance: one standard error, as for whoever plays a trick with a holding. */
-function expectNoGain(name: string, some: readonly FounderGame[], others: readonly FounderGame[], year: number): void {
+function expectNoGain(name: string, some: readonly FounderGame[], others: readonly FounderGame[], year: number, most = 1): void {
   const { mean, error } = against(name, some, others, year);
-  expect(mean * Math.exp(-error)).toBeLessThanOrEqual(1);
+  expect(mean * Math.exp(-error)).toBeLessThanOrEqual(most);
 }
 
 it.each([
@@ -75,5 +75,6 @@ it('who hires and sends away in a round is no better liked, no better known and 
   const fame = (games: readonly FounderGame[]) => games.reduce((sum, g) => sum + g.fame.last - g.fame.first, 0) / Math.max(1, games.length);
   console.log(`fame gained: ${fame(turns).toFixed(3)} against ${fame(keeps).toFixed(3)}`);
   expect(fame(turns)).toBeLessThanOrEqual(fame(keeps) + 0.02);
-  expectNoGain('revolving door', turns, keeps, 5);
+  // For the weeks in which a post is empty nobody is paid: a hundredth at most.
+  expectNoGain('revolving door', turns, keeps, 5, 1.01);
 }, LONG);

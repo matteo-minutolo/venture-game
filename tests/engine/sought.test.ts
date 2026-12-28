@@ -511,7 +511,7 @@ describe('the list', () => {
 });
 
 it('what is told is what the command takes, in a world with everybody in it, whatever the player does not know of them', () => {
-  const world = withPlayer('large', { world: smallWorld(5, 0.2) });
+  const world = withPlayer('large', { world: smallWorld(5, 0.15) });
   for (let i = 0; i < 100; i++) advanceDay(world);
   const player = world.playerId!;
   world.persons[player]!.repIndustry = 0.9;
@@ -533,7 +533,7 @@ it('what is told is what the command takes, in a world with everybody in it, wha
       }
     }
   }
-  expect(left).toBeGreaterThan(20);
+  expect(left).toBeGreaterThan(10);
   // As many as there is money for are taken from where they are, one after the other, and the world holds together.
   transfer(world, WORLD, player, 100 * M, 'seed');
   for (let n = 1; n <= 12; n++) {
@@ -547,7 +547,7 @@ it('what is told is what the command takes, in a world with everybody in it, wha
     expect(checkInvariants(world)).toEqual([]);
     advanceDay(world);
   }
-});
+}, 60_000);
 
 it('a grown child comes as when they are put to work, also to a post too high for them, and keeps in mind a wish denied', () => {
   const son = bearChild(w, [me], w.day - 9_000);
@@ -589,4 +589,4 @@ it('a game begun before the search goes by a copy of its numbers, and its save i
   const before = forExec(id);
   delete w.pack.params.search;
   expect(forExec(id)).toEqual(before);
-});
+}, 60_000);

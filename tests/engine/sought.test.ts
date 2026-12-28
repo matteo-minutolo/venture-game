@@ -549,7 +549,11 @@ it('a game begun before the search goes by a copy of its numbers, and its save i
   const old = smallWorld(3, 0.1);
   delete old.pack.params.search;
   const text = serialize(old);
-  expect(serialize(deserialize(text))).toBe(text);
+  const again = deserialize(text), today = smallWorld(3, 0.1);
+  expect(serialize(again)).toBe(text);
+  for (let i = 0; i < 100; i++) [again, today].forEach(advanceDay);
+  expect(again.pack.params.search).toBeUndefined();
+  expect({ ...again, pack: null }).toEqual({ ...today, pack: null });
   const id = theirs.ceoId;
   const before = forExec(id);
   delete w.pack.params.search;

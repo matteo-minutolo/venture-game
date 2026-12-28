@@ -11,10 +11,10 @@ import type { FounderRule } from './founders';
 import { done, liveSparingly } from './work';
 
 const QUARTER = 13;
-/** How often they look for a prey, how long they wait for it to suffer, how long they hold what they have bought, and for how long they may be selling it. */
-const EVERY = 2 * QUARTER, WAIT = QUARTER, HOLD = 4 * QUARTER;
+/** How often they look for a prey, for how long they buy it, and how long they hold what they have bought. */
+const EVERY = 2 * QUARTER, BUY = QUARTER, HOLD = 4 * QUARTER;
 /** How many companies they look at each time, and the part of their money that goes into each prey. */
-const LOOKED_AT = 60, PART = 0.25;
+const LOOKED_AT = 250, PART = 0.25;
 
 /** How the head of that company would come to lead a new one of theirs, if they would. */
 function headOf(w: World, me: Id, companyId: Id, sectorId: string): SoughtView | null {
@@ -33,10 +33,10 @@ function freeName(w: World): string {
 }
 
 /**
- * Twice a year picks a company whose head would come to them, buys shares of it three months later, and sells them after a year. With `robs`, first takes its head away, to lead a small new
+ * Twice a year picks a company whose head would come to them, buys shares of it after so many weeks (`waits`), and sells them after a year. With `robs`, first takes its head away, to lead a small new
  * company that they then forget; without, everything else is the same.
  */
-export const headhunter = ({ robs, listed }: { robs: boolean; listed: boolean }): FounderRule => (tell) => () => {
+export const headhunter = ({ robs, listed, waits = QUARTER }: { robs: boolean; listed: boolean; waits?: number }): FounderRule => (tell) => () => {
   const prey: { id: Id; since: number }[] = [];
   const picked = new Set<Id>();
   return (w, me, week) => {
@@ -63,10 +63,10 @@ export const headhunter = ({ robs, listed }: { robs: boolean; listed: boolean })
       const weeks = week - since;
       const view = companyView(w, me, id);
       if (view.status !== 'live') continue;
-      if (weeks >= WAIT && weeks < 2 * WAIT) {
+      if (weeks >= waits && weeks < waits + BUY) {
         if (buy(w, view, PART * Math.max(0, spare(w, me)), 0.4) > 0) tell.done('weeks of buying');
-      } else if (weeks >= WAIT + HOLD && portfolioView(w, me).some(({ companyId }) => companyId === id)) {
-        sell(w, me, id, weeks - WAIT - HOLD);
+      } else if (weeks >= waits + HOLD && portfolioView(w, me).some(({ companyId }) => companyId === id)) {
+        sell(w, me, id, weeks - waits - HOLD);
         tell.done('weeks of selling');
       }
     }

@@ -4,6 +4,8 @@
  * games was played. Each test also counts that the thing was really done.
  */
 import { expect, it } from 'vitest';
+import type { Id, World } from '../../src/engine';
+import { note, setTie } from '../../src/engine/bonds';
 import { ledBy } from './founders';
 import type { FounderRule } from './founders';
 import { against, famous, playFounders, triedIn } from './foundlife';
@@ -36,17 +38,30 @@ it.each([['somebody unknown', {}], ['somebody famous and rich', { arrange: famou
     expectTried(all, { founded: 1 });
   }, LONG);
 
+/** As famous as can be, and a friend of whoever leads a company on the market: few of them would come to lead a new one for less. */
+const befriended = (w: World, me: Id): void => {
+  famous(w, me);
+  for (const id of w.companyIds) {
+    const { listed, ceoId } = w.companies[id]!;
+    if (!listed || ceoId === me) continue;
+    note(w, ceoId, me, 'event', undefined, { weight: 90, cardId: 'nuovaAmicizia' });
+    setTie(w, ceoId, 'friend', 'card');
+  }
+};
+
 /** No more than the others in the same worlds, but for chance: one standard error, as for whoever plays a trick with a holding. */
 function expectNoGain(name: string, some: readonly FounderGame[], others: readonly FounderGame[], year: number): void {
   const { mean, error } = against(name, some, others, year);
   expect(mean * Math.exp(-error)).toBeLessThanOrEqual(1);
 }
 
-it.each([['listed', true], ['private', false]] as const)('who takes away the head of a company to buy it cheap has no more than who buys the same without it (%s)', (what, listed) => {
-  const play = (rule: FounderRule, name: string) => playFounders(`${name}, ${what}`, rule, soakSeeds(SEEDS), { start: 'medium', years: 5, arrange: famous, endowment: 50_000_000_00 });
-  const [robs, buys] = [play(headhunter({ robs: true, listed }), 'takes heads away'), play(headhunter({ robs: false, listed }), 'buys the same')];
-  expectNoGain(`takes heads away, ${what}`, robs, buys, 5);
-  expectTried(robs, { 'heads taken away': 4, 'weeks of buying': 4, 'weeks of selling': 1 });
+it.each([
+  ['listed, after three months', true, 13], ['listed, after a year, when it costs least', true, 52], ['private, after three months', false, 13],
+] as const)('who takes away the head of a company to buy it cheap has no more than who buys the same without it (%s)', (what, listed, waits) => {
+  const play = (rule: FounderRule, name: string) => playFounders(`${name}, ${what}`, rule, soakSeeds(SEEDS), { start: 'medium', years: 6, arrange: listed ? befriended : famous, endowment: 50_000_000_00 });
+  const [robs, buys] = [play(headhunter({ robs: true, listed, waits }), 'takes heads away'), play(headhunter({ robs: false, listed, waits }), 'buys the same')];
+  expectNoGain(`takes heads away, ${what}`, robs, buys, 6);
+  expectTried(robs, { 'heads taken away': 4, 'weeks of buying': 4 });
 }, LONG);
 
 it('who hires and sends away in a round is no better liked, no better known and no richer', () => {

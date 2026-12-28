@@ -801,16 +801,25 @@ export const hastyFounder = (what: { capital: 'least' | 'most' }): FounderRule =
   };
 };
 
+/** Stars of a leader worth waiting for. */
+const GOOD = 3.25;
+/** How good the best of this month's few looks. */
+function looksOfBest(w: World, me: Id): number {
+  const [sector] = sectorsNow(w, me), best = sector === undefined ? undefined : leadersView(w, me, sector.id)[0];
+  return best === undefined ? 0 : center(best.ability.range);
+}
+
 /**
  * Founds a company with most of what they have, and has somebody else lead it: the best of the month's few, or of all who would come. They keep their part of each round, put more in
- * when the money ends while somebody still likes the idea, and leave the rest to who leads it.
+ * when the money ends while somebody still likes the idea, and leave the rest to who leads it. With `waits`, for so many weeks they look at the offers of each month, until one of them
+ * is good.
  */
-export const ledBy = (lead: 'best' | 'anybody'): FounderRule => (tell) => () => {
+export const ledBy = (lead: 'best' | 'anybody', waits = 0): FounderRule => (tell) => () => {
   const mine = new Founded(tell);
   let begun = false;
   return (w, me, week) => {
     liveSparingly(w, me);
-    if (!begun) {
+    if (!begun && (week >= waits || looksOfBest(w, me) >= GOOD)) {
       const id = mine.begin(w, me, week, { lead, capital: () => 0.6 * characterView(w, me)!.cash });
       begun = id !== null;
       if (id !== null) tell.done(`stars of who leads it: ${center(companyView(w, me, id).governance!.ceo!.ability.range).toFixed(1)}`);

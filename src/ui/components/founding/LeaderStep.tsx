@@ -1,15 +1,18 @@
 import type { ReactNode } from 'react';
-import type { FoundingView, LeaderView } from '../../../engine/viewTypes';
+import type { FoundingView, LeaderView, SoughtAmong, SoughtView } from '../../../engine/viewTypes';
 import { fmtPay } from '../../../i18n/format';
 import { founding } from '../../../i18n/founding';
 import { fill } from '../../../i18n/it';
+import { search } from '../../../i18n/search';
 import { AttentionChange, salaryText } from '../JobOffers';
 import { Link } from '../Link';
 import { PersonFace } from '../person/Portrait';
 import { TraitBadges } from '../person/Traits';
 import { Stars } from '../Stars';
 import '../../screens/career.css';
-import { fmtPermille, isAccepted } from './draft';
+import { SearchButton } from '../search/SearchButton';
+import { FoundingConfirm } from '../search/SoughtConfirm';
+import { fmtPermille, isAccepted, poolOf } from './draft';
 import type { Draft } from './draft';
 
 const t = founding.leader;
@@ -33,8 +36,9 @@ function Choice({ id, name, face, about, isChosen, onChoose, children }: {
   );
 }
 
-function Person({ leader: { person, age, ability, payM, sharesPermille, traits }, isChosen, onChoose }: {
-  leader: LeaderView; isChosen: boolean; onChoose(): void;
+/** `note`: of who was not among the month's few. */
+function Person({ leader: { person, age, ability, payM, sharesPermille, traits }, isChosen, onChoose, note }: {
+  leader: LeaderView; isChosen: boolean; onChoose(): void; note?: string;
 }) {
   return (
     <li>
@@ -47,6 +51,7 @@ function Person({ leader: { person, age, ability, payM, sharesPermille, traits }
             {fill(t.age, { n: String(age) })}{' · '}
             <Link to="person" params={{ personId: person.id }} label={fill(t.cardOf, { name: person.name })}>{t.card}</Link>
             <TraitBadges id={person.id} traits={traits} />
+            {note !== undefined && <span className="found-sought">{note}</span>}
           </>
         )}
         isChosen={isChosen}
@@ -70,12 +75,17 @@ interface Props {
   draft: Draft;
   /** Null until they are known. */
   leaders: LeaderView[] | null;
+  /** Whom the player has found by themself, as they answer now; null for nobody. */
+  sought: SoughtView | null;
   failed: boolean;
   onChange(part: Partial<Draft>): void;
 }
 
-export function LeaderStep({ view: { lead }, draft, leaders, failed, onChange }: Props) {
-  const salary = salaryText(0, lead);
+export function LeaderStep({ view, draft, leaders, sought, failed, onChange }: Props) {
+  const { lead } = view, salary = salaryText(0, lead), { sectorId } = draft;
+  const accept = ({ person, payM, sharesPermille }: LeaderView, among?: SoughtAmong) => onChange({ lead: { id: person.id, name: person.name, payM, sharesPermille, ...(among !== undefined && { among }) } });
+  // One of the month's few is in their own list, however they were found.
+  const mine = sought !== null && sought.answer.comes && leaders?.some(({ person }) => person.id === sought.person.id) !== true ? sought : null, among = draft.lead !== null && draft.lead !== 'me' ? draft.lead.among : undefined;
   return (
     <fieldset className="found-set">
       <legend className="found-unseen">{t.legend}</legend>
@@ -88,18 +98,27 @@ export function LeaderStep({ view: { lead }, draft, leaders, failed, onChange }:
       >
         <div id="leader-me-asks"><AttentionChange preview={lead} now={lead.after - lead.attention} /></div>
       </Choice>
-      <h3>{t.others}</h3>
-      <p className="quiet">{leaders?.length === 0 ? t.none : t.othersHelp}</p>
+      <div className="found-others">
+        <div>
+          <h3>{t.others}</h3>
+          <p className="quiet">{leaders?.length === 0 ? t.none : t.othersHelp}</p>
+        </div>
+        {sectorId !== null && (
+            <SearchButton
+              key={sectorId} post={{ kind: 'founding', sectorId }} title={search.title.lead}
+              confirm={({ row, among: found, close, cancel }) => <FoundingConfirm row={row} pool={poolOf(draft, view)} onCancel={cancel} onDone={() => { accept(row, found); close(); }} />}
+            />
+        )}
+      </div>
       {leaders === null && failed && <p className="quiet">{t.failed}</p>}
       <ul className="found-leaders">
+        {mine !== null && <Person leader={mine} isChosen={isAccepted(draft.lead, mine)} onChoose={() => accept(mine, among)} note={search.chosen} />}
         {leaders?.map((leader) => (
           <Person
             key={leader.person.id}
             leader={leader}
             isChosen={isAccepted(draft.lead, leader)}
-            onChoose={() => onChange({
-              lead: { id: leader.person.id, name: leader.person.name, payM: leader.payM, sharesPermille: leader.sharesPermille },
-            })}
+            onChoose={() => accept(leader)}
           />
         ))}
       </ul>

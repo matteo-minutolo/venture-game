@@ -104,11 +104,15 @@ interface Props {
   onDone(done: string): void;
   /** Another way to fill it, next to the button. */
   children?: ReactNode;
+  /** Under the month's few: the way to everybody else. */
+  more?: ReactNode;
+  /** They are on show already. */
+  startsOpen?: boolean;
 }
 
 /** Asked for only when the player wants to see them. */
-export function Candidates({ company, opening, outgoing, block, onDone, children }: Props) {
-  const [isOpen, setOpen] = useState(false);
+export function Candidates({ company, opening, outgoing, block, onDone, children, more, startsOpen = false }: Props) {
+  const [isOpen, setOpen] = useState(startsOpen);
   const id = useId();
   const shown = isOpen && block === null;
   return (
@@ -145,6 +149,7 @@ export function Candidates({ company, opening, outgoing, block, onDone, children
           }}
         />
       )}
+      {shown && more !== undefined && <p className="search-more">{more}</p>}
     </section>
   );
 }

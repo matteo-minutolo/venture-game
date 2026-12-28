@@ -7,13 +7,17 @@ import { fmtNumber, fmtPay } from '../../i18n/format';
 import { fill, it } from '../../i18n/it';
 import { areaInText, mandate } from '../../i18n/mandate';
 import { willMind, willNotForgive } from '../../i18n/relations';
+import { search } from '../../i18n/search';
 import { useRelationsCount } from '../reach';
+import { useStore } from '../store';
 import { useSimQuery } from '../useSimQuery';
 import { PostNow } from './Candidates';
 import { ProposalButton } from './ConfirmDialog';
 import type { Proposal } from './ConfirmDialog';
 import { FacedLink } from './PersonLink';
 import { TraitBadges } from './person/Traits';
+import { SearchButton, searchLeft } from './search/SearchButton';
+import { ExecConfirm } from './search/SoughtConfirm';
 import { Stars } from './Stars';
 
 const t = mandate.team;
@@ -60,7 +64,7 @@ function dismissal(company: CompanyRow, area: ExecArea, { person, noCause }: Exe
   };
 }
 
-function Candidates({ company, area, hire, onDone }: { company: CompanyRow; area: ExecArea; hire: FoundedView['hire'] | undefined; onDone(done: string): void }) {
+function MonthsFew({ company, area, hire, onDone }: { company: CompanyRow; area: ExecArea; hire: FoundedView['hire'] | undefined; onDone(done: string): void }) {
   const { answer, failed } = useSimQuery<CandidateView[]>('candidates', company.id, area);
   if (answer === null) return failed ? <p className="quiet">{it.common.failed}</p> : null;
   if (answer.value.length === 0) return <p className="quiet">{tc.none}</p>;
@@ -104,6 +108,22 @@ function Candidates({ company, area, hire, onDone }: { company: CompanyRow; area
   );
 }
 
+/** The month's few first, for who is in a hurry; and under them the way to everybody else. */
+function Candidates(props: { company: CompanyRow; area: ExecArea; hire: FoundedView['hire'] | undefined; onDone(done: string): void }) {
+  const { company, area, hire, onDone } = props;
+  return (
+    <>
+      <MonthsFew {...props} />
+      <p className="search-more">
+        <SearchButton
+          post={{ kind: 'cLevel', companyId: company.id, area }} title={fill(search.title.join, { area: areaInText[area] })}
+          confirm={({ row, close, cancel }) => <ExecConfirm row={row} company={company} area={area} note={sharesNote(company, hire)} onCancel={cancel} onDone={(done) => { close(); onDone(done); }} />}
+        />
+      </p>
+    </>
+  );
+}
+
 interface Props {
   view: CompanyView;
   row: CompanyRow;
@@ -117,7 +137,11 @@ interface Props {
 
 export function Team({ view, row, hireBlock, dismissBlock, onDone, children }: Props) {
   const id = useId();
-  const [open, setOpen] = useState<ExecArea | null>(null);
+  // Whoever comes back to a search that was open finds it where it was.
+  const [open, setOpen] = useState<ExecArea | null>(() => {
+    const left = searchLeft(useStore.getState().params.search, (post) => post.kind === 'cLevel' && post.companyId === row.id);
+    return left?.post.kind === 'cLevel' ? left.post.area : null;
+  });
   const relationsCount = useRelationsCount();
   const execs = view.governance?.execs;
   if (execs === undefined) return null;

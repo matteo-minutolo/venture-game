@@ -5,12 +5,14 @@ import type { CharacterView, ClosingAsks, CompanyRow, CompanyView, MotionView, P
 import { fmtMoney, fmtMonths, fmtStake } from '../../i18n/format';
 import { founding } from '../../i18n/founding';
 import { fill, it } from '../../i18n/it';
+import { search } from '../../i18n/search';
 import { willMindIfPassed } from '../../i18n/relations';
 import { useRelationsCount } from '../reach';
 import { useSaidToday } from '../useSaidToday';
 import { useSimQuery } from '../useSimQuery';
 import { ProposalButton } from './ConfirmDialog';
 import type { Proposal } from './ConfirmDialog';
+import { LeadSearch } from './search/LeadSearch';
 import { Panel } from './Panel';
 
 const t = it.decisions;
@@ -127,6 +129,8 @@ export function ProposeVote({ row, view }: { row: CompanyRow; view: CompanyView 
   /** Not the player themself. */
   const whoLoses = (kind: ProposableKind) =>
     (kind === 'replaceCeo' ? (ceo?.id === playerId ? null : ceo?.name) : kind === 'revokeIndependent' ? named?.name : null) ?? null;
+  // Whoever sits on the board, or leads the company, names somebody from there; of a holding it is another matter.
+  const canName = view.holding === undefined && row.myStake > 0.5 && (view.delegation === null || board !== null) && !(board?.seats ?? []).some((seat) => seat.isMe);
   const stake = fmtStake(row.myStake);
   const lead = !view.canPropose ? t.belowThreshold : hasDirectors ? t.proposeLeadBoard : row.myStake === 1 ? t.proposeLeadAlone : t.proposeLead;
   return (
@@ -165,6 +169,7 @@ export function ProposeVote({ row, view }: { row: CompanyRow; view: CompanyView 
                   setDone(toBoard ? null : { text, kind, id: null });
                 }}
               />
+              {canName && kind === 'replaceCeo' && !disabled && <LeadSearch view={view} row={row} label={search.openHand} onDone={(text) => { setAsked(toBoard ? text : null); setDone(toBoard ? null : { text, kind, id: null }); }} />}
               {choosing && (
                 <label className="choice proposal-whom">
                   {t.whom}

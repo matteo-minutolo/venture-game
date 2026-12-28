@@ -16,6 +16,7 @@ import { Dialog, ProposalButton } from './ConfirmDialog';
 import type { Proposal } from './ConfirmDialog';
 import { AttentionChange } from './JobOffers';
 import { hasOperativePost, isLeader } from './Mandate';
+import { isLeadSearched, LeadSearch } from './search/LeadSearch';
 import { Panel } from './Panel';
 import { Said } from './Said';
 import './chairDesk.css';
@@ -194,6 +195,7 @@ export function ChairDesk({ view, row, board }: Props) {
     );
   }
   const { isChair } = me;
+  const isSearching = isLeadSearched(row.id);
   const outgoing = isLeader(view) ? null : view.governance?.ceo?.person.name ?? null;
   const reason = view.governance?.standing?.reason ?? null;
   const block = reason === null ? null : it.career.standing[reason];
@@ -209,7 +211,10 @@ export function ChairDesk({ view, row, board }: Props) {
       )}
       {/* Who leads it does not look for somebody in their own place: to go, they resign. */}
       {!isLeader(view) && (
-        <Candidates company={row} opening="ceo" outgoing={outgoing} block={successorBlock(view)} onDone={setDone}>
+        <Candidates
+          company={row} opening="ceo" outgoing={outgoing} block={successorBlock(view)} onDone={setDone} startsOpen={isSearching}
+          more={<LeadSearch view={view} row={row} onDone={setDone} />}
+        >
           <MyselfButton row={row} outgoing={outgoing} playerId={me.person.id} onDone={setDone} />
         </Candidates>
       )}

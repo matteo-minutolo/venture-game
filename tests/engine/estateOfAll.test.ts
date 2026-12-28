@@ -1,4 +1,4 @@
-/** What everybody in the world leaves, and not only who is of a great family, divided and taxed where `estate.reach` is `world` (Task 24b): in a commit of its own, to be taken out if the world does not bear it. */
+/** What everybody in the world leaves, and not only who is of a great family, divided and taxed where `estate.reach` is `world`: by the same tax as who is played (R271). */
 import { describe, expect, it } from 'vitest';
 import { companiesOf, issueShares } from '../../src/engine/captable';
 import { estateRules, stepTaxDueMonth, taxOn, worthForTax } from '../../src/engine/estateTax';
@@ -15,8 +15,8 @@ import { addFamily, mkEarning, mkInvestor, mkPerson, mkWorld, smallWorld, withPl
 
 const M = 1_000_000_00;
 const sum = (all: readonly number[]) => all.reduce((total, one) => total + one, 0);
-/** A world in which only the people of the test have anything, and it goes by the rules for everybody, or for great families alone. */
-function world(reach: 'world' | 'houses' = 'world'): World {
+/** A world in which only the people of the test have anything, and it goes by the rules for everybody, or for nobody but who is played. */
+function world(reach: 'world' | 'player' = 'world'): World {
   const w = mkWorld(9);
   for (const sector of w.pack.sectors) sector.foundingRate = 0;
   w.pack.params.estate.reach = reach;
@@ -49,15 +49,15 @@ describe('where everybody is under the rules', () => {
     expect([balance(w, young.id) - sum(w.taxDue.map(({ left }) => left)), c.shares[young.id], companiesOf(w, other.id)]).toEqual([80 * M - tax, 600, []]);
     expect(totalCash(w)).toBe(before);
     expect(checkInvariants(w)).toEqual([]);
-    // With great families alone nothing is asked of them.
-    plain.pack.params.estate.reach = 'houses';
+    // As it was before nothing is asked of them.
+    plain.pack.params.estate.reach = 'player';
     expect(die(plain, old.id)).toEqual([]);
     expect(balance(plain, young.id)).toBe(80 * M);
   });
 
   it('who comes after them is who came before the rules: nobody else is made up, and the world draws as much as it did', () => {
     for (const cash of [1_00, 900 * M]) {
-      const both = (['world', 'houses'] as const).map((reach) => {
+      const both = (['world', 'player'] as const).map((reach) => {
         const w = world(reach), alone = mkPerson(w), c = mkEarning(w, 5 * M);
         aged(w, alone.id, 80);
         if (cash > M) issueShares(w, c.id, alone.id, 1_000);

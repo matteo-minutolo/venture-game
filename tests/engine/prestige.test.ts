@@ -202,7 +202,7 @@ describe('a name', () => {
       endCompany(w, c.id, 'bankrupt');
       expect(w.houses[ally]!.prestige).toBeCloseTo(before - falls * bankrupt, 9);
     }
-    w.pack.params.estate.reach = 'houses';
+    w.pack.params.estate.reach = 'world';
     transfer(w, WORLD, head, 1_000 * M, 'seed');
     w.wills[head] = { day: w.day, heirId: null, shares: {}, cash: [[small, 1000]], rest: [[small, 1000]] };
     w.persons[head]!.deathDay = w.day;

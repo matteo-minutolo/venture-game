@@ -2,7 +2,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { leansTowards, tiltOf, unmoved } from '../../src/engine/bonds';
 import { addMonths } from '../../src/engine/calendar';
-import { companiesOf, issueShares } from '../../src/engine/captable';
+import { companiesOf, issueShares, transferShares } from '../../src/engine/captable';
 import { bearChild } from '../../src/engine/children';
 import { setExtra } from '../../src/engine/columns';
 import * as estateTax from '../../src/engine/estateTax';
@@ -16,6 +16,7 @@ import { kinOf } from '../../src/engine/kin';
 import { GREAT_FROM, GREAT_TO, isFamilyKinId, isHouseKinId, isKinId } from '../../src/engine/kinIds';
 import { possibleFounders } from '../../src/engine/lifecycle';
 import { reasonsToRemember, tidyMemory } from '../../src/engine/memory';
+import { transfer } from '../../src/engine/ledger';
 import { bringKin, settleDeath, stepPeopleYear } from '../../src/engine/people';
 import { applyCommand } from '../../src/engine/player';
 import * as prestige from '../../src/engine/prestige';
@@ -25,7 +26,7 @@ import { passOn } from '../../src/engine/succession';
 import { mainReason } from '../../src/engine/sways';
 import { rejoinTalent } from '../../src/engine/team';
 import { advanceDays, buryDead } from '../../src/engine/tick';
-import { HOUSE_BLOCKS, HOUSE_NEWS } from '../../src/engine/types';
+import { HOUSE_BLOCKS, HOUSE_NEWS, WORLD } from '../../src/engine/types';
 import type { Id, World } from '../../src/engine/types';
 import { housesView, houseView, newsView } from '../../src/engine/views';
 import { houseNewsText } from '../../src/i18n/houseNews';
@@ -415,14 +416,14 @@ describe('what there is between two of them', () => {
 });
 
 describe('what somebody leaves', () => {
-  const reach = (w: World, to: 'world' | 'houses' | 'player') => (w.pack.params.estate.reach = to);
+  const reach = (w: World, to: 'world' | 'player') => (w.pack.params.estate.reach = to);
   it('goes by the rules of estates for whom the pack says, once a game has begun, and also when nobody plays it any more; never for real people', () => {
     const { w, heads: [head], children: [[grown]] } = scene();
     const stranger = w.talent[0]!, ruled = (id: Id) => estateTax.estateRules(w, w.persons[id]!) !== null;
     w.day += 1;
-    for (const [to, theirs, others] of [['player', false, false], ['houses', true, false], ['world', true, true]] as const) {
+    for (const [to, isAll] of [['player', false], ['world', true]] as const) {
       reach(w, to);
-      expect([ruled(w.playerId!), ruled(head), ruled(grown), ruled(stranger)], to).toEqual([true, theirs, theirs, others]);
+      expect([ruled(w.playerId!), ruled(head), ruled(grown), ruled(stranger)], to).toEqual([true, isAll, isAll, isAll]);
     }
     w.player!.gameOver = true;
     expect([ruled(head), ruled(stranger)]).toEqual([true, true]);
@@ -434,7 +435,7 @@ describe('what somebody leaves', () => {
 
   it('of a great family is divided among who they were married to and their children, to the cent, and the seats follow the same day', () => {
     const { w, heads: [head], children: [[grown, small]], companyIds: [companyId] } = scene();
-    reach(w, 'houses');
+    reach(w, 'world');
     w.day += 1;
     const held = w.companies[companyId]!.shares[head]!, spouse = w.persons[head]!.wed!.to;
     w.persons[head]!.deathDay = w.day;
@@ -444,13 +445,28 @@ describe('what somebody leaves', () => {
     expect(checkInvariants(w)).toEqual([]);
   });
 
+  it('is taxed as what the player leaves: each heir on what they have themself, nothing up to so much and one rate above (R271)', () => {
+    const { w, heads: [head], children: [[grown, small]] } = scene(), M = 1_000_000_00, spouse = w.persons[head]!.wed!.to;
+    w.day += 1;
+    for (const id of companiesOf(w, head)) transferShares(w, id, head, mkPerson(w).id, w.companies[id]!.shares[head]!);
+    transfer(w, head, WORLD, w.cash[head] ?? 0, 'living');
+    transfer(w, WORLD, head, 12 * M, 'seed');
+    w.wills[head] = { day: w.day, heirId: grown, shares: {}, cash: [[grown, 834], [small, 83], [spouse, 83]], rest: [[grown, 1000]] };
+    w.persons[head]!.deathDay = w.day;
+    const parts = buryDead(w, head), of = (id: Id) => parts.find(({ personId }) => personId === id)!;
+    expect(w.pack.params.estate.tax).toMatchObject({ exemptEach: M, rate: 0.05 });
+    expect([of(small).tax, of(spouse).tax, of(grown).tax]).toEqual([0, 0, Math.round(0.05 * (of(grown).value - M))]);
+    expect(of(grown).value).toBeGreaterThan(10 * M);
+    expect(checkInvariants(w)).toEqual([]);
+  });
+
   it('with nobody left is sold (R231); and whoever comes to buy what nobody has the cash for is of the range of the great families, and of none of them', () => {
     const { w, heads: [head], children: [both] } = scene();
     // Of what is listed the public has it: of something else somebody must.
     const c = mkCompany(w, { stage: 'mature', revenueM: 1_000_000_00, ceoId: w.talent[0]! });
     issueShares(w, c.id, head, 1_000);
     expect(companiesOf(w, head)).toContain(c.id);
-    reach(w, 'houses');
+    reach(w, 'world');
     w.day += 1;
     const spouse = w.persons[head]!.wed!.to;
     for (const id of [...both, spouse]) {

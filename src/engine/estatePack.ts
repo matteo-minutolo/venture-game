@@ -4,10 +4,10 @@ import type { Cents } from './types';
 
 export interface EstateParams {
   /**
-   * Whose estates go by these rules, besides those of who is played and of their relatives: nobody else's (`player`); those of the great families, divided and taxed (`houses`); or everybody's (`world`), and then
-   * who is of no great family goes on leaving all to one heir, who is taxed. Never those of real people.
+   * Whose estates go by these rules, besides those of who is played and of their relatives: nobody else's (`player`), as in games begun before the great families; or everybody's (`world`): theirs are divided, and
+   * who is of no great family goes on leaving all to one heir, who is taxed as anybody. Never those of real people.
    */
-  reach: 'world' | 'houses' | 'player';
+  reach: 'world' | 'player';
   /**
    * Of what each has, whoever they are: nothing up to so much, and one rate on what is above (R271). Paid in so many years if at least `sharesPart` of what was received is in shares; and never so that less is
    * left than what so many months cost.
@@ -37,7 +37,7 @@ const part = z.number().min(0).max(1);
 const years = z.int().min(1).max(50);
 
 export const estateSchema = z.strictObject({
-  reach: z.enum(['world', 'houses', 'player']),
+  reach: z.enum(['world', 'player']),
   tax: z.strictObject({ exemptEach: cents, rate: z.number().min(0).max(0.9), years, keepMonths: z.int().min(0).max(120), sharesPart: part }),
   split: z.strictObject({ spouseY: part }),
   gifts: z.strictObject({ countYears: years, answerYears: years, aYear: z.int().min(1).max(100) }).refine(({ countYears, answerYears }) => answerYears <= countYears, { error: 'gifts answer for longer than they are remembered' }),

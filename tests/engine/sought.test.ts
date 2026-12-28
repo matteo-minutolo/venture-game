@@ -141,6 +141,9 @@ describe('who would come, and what they ask', () => {
     issueShares(w, own.id, founder, 100);
     likes(founder, 100, true);
     expect(why(toFound(founder))).toBe('ownCompany');
+    // Whoever has founded it stays, however little of it is left to them.
+    issueShares(w, own.id, mkPerson(w).id, 10_000);
+    expect(why(toFound(founder))).toBe('ownCompany');
     likes(rival, 20);
     w.bonds[rival]!.find(({ to }) => to === me)!.tie = 'rival';
     expect(why(forExec(rival))).toBe('rival');
@@ -312,11 +315,11 @@ describe('what comes of it', () => {
 
   it('who asks for no more than the post pays is promised nothing', () => {
     const id = w.talent[0]!;
+    // The terms say something of that proposal alone.
+    expect(applyCommand(w, { ...lead(id), kind: 'revokeIndependent' } as Command)).toEqual(no('notAllowed'));
+    expect(mine.ceoId).toBe(me);
     expect(applyCommand(w, lead(id))).toEqual({ ok: true });
     expect([mine.ceoId, mine.ceoAsked]).toEqual([id, undefined]);
-    // The terms say something of that proposal alone.
-    expect(applyCommand(w, { ...lead(w.talent[1]!), kind: 'revokeIndependent' } as Command)).toEqual(no('notAllowed'));
-    expect(w.motionIds).toEqual([]);
   });
 
   it('a board says no to who asks for more than the post pays, where the company could not pay it', () => {

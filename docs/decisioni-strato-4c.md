@@ -87,10 +87,13 @@ I numeri con l'asterisco (*) possono cambiare con la taratura.
 
 ### Che cosa hanno detto le prove
 
-- **Con il 5% chi continua resta al comando.** Con il 70% o più di un'azienda media o grande comanda ancora dopo dieci anni almeno 97 volte su 100. Con il 55% capita solo 23 – 30 volte su 100: quasi sempre per aumenti di capitale, non per la tassa.
+- **Con il 5% chi continua resta al comando.** Con il 70% o più di un'azienda media o grande comanda ancora dopo dieci anni almeno 93 volte su 100. Con il 55% capita solo 23 – 43 volte su 100: quasi sempre per aumenti di capitale, non per la tassa.
 - **Sui 12 trucchi provati nessuno rende**: donare il giorno prima, passare da chi hai sposato, nascondere tutto sotto cinque holding.
-- **Una famiglia che non fa niente adesso non si rimpicciolisce più.** Con una tassa così leggera, da dieci a cent'anni dopo passa da 1 a 1,37 volte la sua parte di ricchezza del mondo. È una conseguenza della tua scelta: con la tassa pesante scendeva a 0,74.
+- **Una famiglia che non fa niente adesso non si rimpicciolisce più.** Con una tassa così leggera, la sua parte di ricchezza del mondo, fra il decimo e il centesimo anno, cresce di 1,4 – 1,6 volte. È una conseguenza della tua scelta: con la tassa pesante scendeva a 0,74.
 - **Comprare aziende giovani e non venderle mai è quello che rende di più in un secolo**: 27 volte chi le vende quando sono cresciute. Nei primi vent'anni non c'è differenza. Non dipende dall'eredità.
+
+- **Dare un lavoro ai figli nelle tue aziende costa.** Dopo quarant'anni chi lo fa ha circa un quarto in meno.
+- **Prova finale: 281 controlli superati su 302**, su mondi mai visti. Tre sono fuori di più del 20%: due riguardano chi fonda e poi trova un posto ben pagato, uno chi litiga con un socio senza soldi. C'erano già.
 
 Misure e trucchi provati sono in `docs/calibrazione-strato-4c.md`.
 

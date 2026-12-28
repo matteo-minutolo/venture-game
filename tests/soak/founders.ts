@@ -11,6 +11,8 @@ import {
 import type { Cents, CompanyView, FoundingSector, Id, SectorPhase, World } from '../../src/engine';
 import type { SoughtSort, SoughtView } from '../../src/engine/viewTypes';
 import type { SoughtPost } from '../../src/engine/types';
+import { answerOf, placeIn } from '../../src/engine/sought';
+import { candidatesFor } from '../../src/engine/team';
 import { center, middle, spare, voteAll } from './board';
 import type { Rule, Week } from './board';
 import { careful, CAREFUL } from './players';
@@ -829,17 +831,31 @@ function looksOfBest(w: World, me: Id): number {
   return best === undefined ? 0 : center(best.ability.range);
 }
 
+/** Leaves the lead of their company to the best of the month's few, or of all who would come. The page has no list of the few where there is no board: they are asked one by one. */
+function putAtHead(w: World, me: Id, companyId: Id, lead: 'best' | 'anybody', tell: Tell): void {
+  const c = w.companies[companyId]!;
+  const few = () => candidatesFor(w, c, 'ceo', me).map((personId) => ({ personId, answer: answerOf(w, placeIn(w, c, 'ceo'), personId) })).filter(({ answer }) => answer.comes)
+    .map(({ personId, answer: { payM } }) => ({ personId, payM }));
+  const [one] = lead === 'best' ? few() : bestOfAll(w, me, { kind: 'ceo', companyId }).map(({ person, payM }) => ({ personId: person.id, payM }));
+  if (one === undefined || !done(w, { c: 'proposeMotion', companyId, kind: 'replaceCeo', personId: one.personId, payM: one.payM })) return;
+  tell.done(c.ceoId === one.personId ? 'head put there' : 'head voted on');
+  tell.done(`stars of who leads it: ${center(companyView(w, me, companyId).governance!.ceo!.ability.range).toFixed(1)}`);
+}
+
 /**
  * Founds a company with most of what they have, and has somebody else lead it: the best of the month's few, or of all who would come. They keep their part of each round, put more in
  * when the money ends while somebody still likes the idea, and leave the rest to who leads it. With `waits`, for so many weeks they look at the offers of each month, until one of them
- * is good.
+ * is good. With `later`, they lead it themself for so many weeks, and then put that head there, at once, while there is nobody else to ask.
  */
-export const ledBy = (lead: 'best' | 'anybody', waits = 0): FounderRule => (tell) => () => {
+export const ledBy = (lead: 'best' | 'anybody', { waits = 0, later }: { waits?: number; later?: number } = {}): FounderRule => (tell) => () => {
   const mine = new Founded(tell);
   let begun = false;
   return (w, me, week) => {
     liveSparingly(w, me);
-    if (!begun && (week >= waits || looksOfBest(w, me) >= GOOD)) {
+    if (later !== undefined) {
+      if (!begun) begun = mine.begin(w, me, week, { lead: 'me', capital: () => 0.6 * characterView(w, me)!.cash }) !== null;
+      for (const view of mine.live(w, me)) if (leads(view) && week - mine.weekOf(view.row!.id) >= later) putAtHead(w, me, view.row!.id, lead, tell);
+    } else if (!begun && (week >= waits || looksOfBest(w, me) >= GOOD)) {
       const id = mine.begin(w, me, week, { lead, capital: () => 0.6 * characterView(w, me)!.cash });
       begun = id !== null;
       if (id !== null) tell.done(`stars of who leads it: ${center(companyView(w, me, id).governance!.ceo!.ability.range).toFixed(1)}`);

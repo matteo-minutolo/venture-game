@@ -115,7 +115,7 @@ describe('who would come, and what they ask', () => {
     const { id } = mkPerson(w, { repIndustry: 0.25 });
     // A little too good: what the month adds for no reason, and a tenth of a star more than the fame of the player brings them.
     const { reach } = w.pack.params.search!;
-    const little = (): Answer => answerOf(w, { ...placeToFound(w, me, w.pack.sectors[0]!.id)!, reach: standingFor(w, id, 'ceo') - reach.mood - reach.fame * 1.1, comesAnyway: () => false }, id);
+    const little = (): Answer => answerOf(w, { ...placeIn(w, mine, 'ceo'), reach: standingFor(w, id, 'ceo') - reach.mood - reach.fame * 2.1, comesAnyway: () => false }, id);
     const alone = little();
     expect(alone).toMatchObject({ comes: false, why: 'tooGood', unless: { friend: true } });
     const { fameStars } = (alone as Extract<Answer, { comes: false }>).unless;
@@ -195,15 +195,17 @@ describe('who would come, and what they ask', () => {
 
 describe('the finer points of who would come', () => {
   /** The same post, for whom they are too good by that much: 0..1. */
-  const above = (id: Id, by: number): Answer => {
-    const place = placeToFound(w, me, w.pack.sectors[0]!.id)!;
+  const above = (id: Id, by: number, place = placeIn(w, mine, 'ceo')): Answer => {
     return answerOf(w, { ...place, reach: standingFor(w, id, 'ceo') - by, comesAnyway: () => false }, id);
   };
 
-  it('fame counts up to three stars of difference, and a relative of the player’s comes from no further than when they are put to work', () => {
+  it('fame counts up to three stars of difference, less for an idea, and a relative of the player’s comes from no further than when they are put to work', () => {
     const { id } = mkPerson(w, { repIndustry: 0 });
     w.persons[me]!.repIndustry = 1;
-    expect([above(id, 0.11).comes, above(id, 0.18).comes]).toEqual([true, false]);
+    expect([above(id, 0.14).comes, above(id, 0.19).comes]).toEqual([true, false]);
+    // To an idea it brings them from much less far.
+    const idea = placeToFound(w, me, w.pack.sectors[0]!.id)!;
+    expect([above(id, 0.05, idea).comes, above(id, 0.1, idea).comes]).toEqual([true, false]);
     const { son } = addFamily(w);
     setExtra(w.persons[son]!, 'upbringing', undefined);
     expect(above(son, 0.2)).toMatchObject({ comes: false, why: 'tooGood', unless: {} });

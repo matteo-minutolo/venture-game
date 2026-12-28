@@ -831,6 +831,8 @@ export interface SearchParams {
   reach: {
     /** What the best opinion of the player adds, and being their friend; and each star of fame that the player has more than they, up to so many. */
     opinion: number; friend: number; fame: number; fameStarsMost: number;
+    /** The part of what fame adds that counts for a company still to be founded: a great name brings people to what is there already, to an idea only friends come from far. */
+    fameForNew: number;
     /** The most that a month adds for no reason, to each person and each post. */
     mood: number;
     /** How much worse a company an executive goes to if it is to lead it, and how much better it has to be for who leads one to be an executive there. */
@@ -1511,7 +1513,7 @@ const permille = z.int().min(0).max(1_000);
 
 const searchSchema: z.ZodType<SearchParams> = z.strictObject({
   reach: z.strictObject({
-    opinion: fraction, friend: fraction, fame: fraction, fameStarsMost: z.number().min(0).max(4), mood: fraction, stepUp: fraction, stepDown: fraction,
+    opinion: fraction, friend: fraction, fame: fraction, fameStarsMost: z.number().min(0).max(4), fameForNew: fraction, mood: fraction, stepUp: fraction, stepDown: fraction,
   }),
   over: z.tuple([nonNegative, nonNegative]).refine(([least, most]) => least <= most, { error: 'who thinks well of the player asks for more than a stranger' }),
   shares: z.strictObject({ least: permille, perReach: nonNegative, most: permille, friendly: fraction }),

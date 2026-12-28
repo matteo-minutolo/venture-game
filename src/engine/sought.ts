@@ -134,19 +134,19 @@ function esteemOf(w: World, personId: Id): number {
 }
 
 /** How much further than this month's few somebody comes from, who thinks so of the player, is a friend or not, and is so many stars less famous. */
-function furtherBy(w: World, esteem: number, isFriend: boolean, starsAbove: number): number {
+function furtherBy(w: World, { c }: Place, esteem: number, isFriend: boolean, starsAbove: number): number {
   const { reach } = searchRules(w);
-  return reach.opinion * Math.max(0, esteem) + (isFriend ? reach.friend : 0) + reach.fame * Math.min(reach.fameStarsMost, Math.max(0, starsAbove));
+  return reach.opinion * Math.max(0, esteem) + (isFriend ? reach.friend : 0) + (c === null ? reach.fameForNew : 1) * reach.fame * Math.min(reach.fameStarsMost, Math.max(0, starsAbove));
 }
 
 /** What would have somebody come who is so far, each by itself; nothing if neither would. */
-function whatWouldDo(w: World, personId: Id, gap: number, esteem: number, isFriend: boolean): Unless {
+function whatWouldDo(w: World, place: Place, personId: Id, gap: number, esteem: number, isFriend: boolean): Unless {
   const theirs = fameStars(fameOf(w, personId)), mine = fameStars(fameOf(w, w.playerId));
   const asFriend = Math.max(esteem, w.pack.params.bonds.ties.friendFrom / 100);
   const unless: Unless = {};
-  if (!isFriend && furtherBy(w, asFriend, true, mine - theirs) >= gap) unless.friend = true;
+  if (!isFriend && furtherBy(w, place, asFriend, true, mine - theirs) >= gap) unless.friend = true;
   for (let stars = mine + 0.5; stars <= 5; stars += 0.5) {
-    if (furtherBy(w, esteem, isFriend, stars - theirs) < gap) continue;
+    if (furtherBy(w, place, esteem, isFriend, stars - theirs) < gap) continue;
     unless.fameStars = stars;
     break;
   }
@@ -212,13 +212,13 @@ function verdictOf(w: World, place: Place, { personId, work, esteem, gaps, relat
   const isFriend = tie === 'friend' || relative;
   const { y, m } = ymd(w.day);
   const mood = rules.reach.mood * hash01(w.seed, SOUGHT_DRAW, place.key, 12 * y + m, personId);
-  const further = furtherBy(w, esteem, isFriend, fameStars(fameOf(w, w.playerId)) - fameStars(fameOf(w, personId)));
+  const further = furtherBy(w, place, esteem, isFriend, fameStars(fameOf(w, w.playerId)) - fameStars(fameOf(w, personId)));
   const tooGoodBy = gaps.ability - mood, betterBy = gaps.company - mood;
   // Of the relatives it is as it is where they are put to work (placing.ts): no company is better for being of the family.
   if (relative ? tooGoodBy > w.pack.params.bonds.moves.reach * Math.max(0, esteem) : tooGoodBy > further) {
-    return no('tooGood', relative ? {} : whatWouldDo(w, personId, tooGoodBy, esteem, isFriend));
+    return no('tooGood', relative ? {} : whatWouldDo(w, place, personId, tooGoodBy, esteem, isFriend));
   }
-  if (betterBy > further) return no('betterPlace', whatWouldDo(w, personId, betterBy, esteem, isFriend));
+  if (betterBy > further) return no('betterPlace', whatWouldDo(w, place, personId, betterBy, esteem, isFriend));
   return { comes: true, anyway: false, leaves: work[0] ?? null, seats };
 }
 
@@ -249,7 +249,7 @@ export function answerOf(w: World, place: Place, personId: Id): Answer {
 export function answerIfComing(w: World, place: Place, personId: Id): Answer | null {
   // Most have better places, and a stranger is not brought closer by anything but fame: seen at once, before all the rest.
   if (w.player!.met[personId] === undefined && !isRelative(w, personId)) {
-    const further = furtherBy(w, 0, false, fameStars(fameOf(w, w.playerId)) - fameStars(fameOf(w, personId)));
+    const further = furtherBy(w, place, 0, false, fameStars(fameOf(w, w.playerId)) - fameStars(fameOf(w, personId)));
     if (companyGap(w, place, workOf(w, personId)) > further + searchRules(w).reach.mood) return null;
   }
   const one = caseOf(w, place, personId), verdict = verdictOf(w, place, one);

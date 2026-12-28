@@ -1,6 +1,5 @@
 /** What the rules of what people leave, the views and the screens have agreed on, whoever builds each of them; and what a passage does to every field there is. */
-import { existsSync, readFileSync } from 'node:fs';
-import ts from 'typescript';
+import { existsSync } from 'node:fs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import * as arrivals from '../../src/engine/arrivals';
 import { companiesOf, returnShares, transferShares } from '../../src/engine/captable';
@@ -34,6 +33,7 @@ import { estateNewsText } from '../../src/i18n/estateNews';
 import { alertsOf } from '../../src/worker/alerts';
 import { ESTATE_TOLD } from '../ui/samples/estate';
 import { addFamily, addLegacy, addPassing, mkCompany, smallWorld, withPlayer } from './helpers';
+import { savedRecords } from './savedRecords';
 
 vi.mock('../../src/engine/arrivals', { spy: true });
 vi.mock('../../src/engine/estate', { spy: true });
@@ -53,32 +53,7 @@ const scene = () => {
 
 describe('the table of a passage', () => {
   /** Every record that a save is made of, with its fields, as types.ts has them today: found by going from `World` to whatever it names. */
-  const records = (() => {
-    const text = readFileSync(new URL('../../src/engine/types.ts', import.meta.url), 'utf8');
-    const file = ts.createSourceFile('types.ts', text, ts.ScriptTarget.Latest, true);
-    const all = new Map<string, ts.InterfaceDeclaration | ts.TypeAliasDeclaration>();
-    file.forEachChild((node) => {
-      if (ts.isInterfaceDeclaration(node) || ts.isTypeAliasDeclaration(node)) all.set(node.name.text, node);
-    });
-    const fields = (one: ts.InterfaceDeclaration): string[] => [
-      ...one.members.map((member) => (member.name as ts.Identifier).text),
-      ...(one.heritageClauses ?? []).flatMap(({ types }) => types.flatMap(({ expression }) => fields(all.get((expression as ts.Identifier).text) as ts.InterfaceDeclaration))),
-    ];
-    const found = new Map<string, string[]>(), seen = new Set<string>();
-    const visit = (name: string): void => {
-      const one = all.get(name);
-      if (one === undefined || seen.has(name)) return;
-      seen.add(name);
-      if (ts.isInterfaceDeclaration(one)) found.set(name, fields(one));
-      const walk = (node: ts.Node): void => {
-        if (ts.isTypeReferenceNode(node) && ts.isIdentifier(node.typeName)) visit(node.typeName.text);
-        node.forEachChild(walk);
-      };
-      one.forEachChild(walk);
-    };
-    visit('World');
-    return found;
-  })();
+  const records = new Map([...savedRecords().records].map(([name, fields]) => [name, [...fields.keys()]]));
   const table: Record<string, Record<string, Line>> = PASSAGE;
   const lines = Object.entries(table).flatMap(([name, fields]) => Object.entries(fields).map(([field, line]) => ({ where: `${name}.${field}`, ...line })));
 

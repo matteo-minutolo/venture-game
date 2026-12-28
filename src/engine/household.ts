@@ -13,6 +13,7 @@ import { careCostM, carryOutHealth, stepHealthMonth, waitsForCare } from './heal
 import { isCloseKin, isMinor, isTold, kinOf, relationOf, spouseOf } from './kin';
 import { isKinId } from './kinIds';
 import { carryOutMarriage, spouseCostM, stepMarriageMonth } from './marriage';
+import { boundPeople } from './memory';
 import { carryOutPlacing } from './placing';
 import { stepMomentsMonth } from './moments';
 import { letGoOfFar, stepRelativesMonth } from './relatives';
@@ -69,7 +70,7 @@ export function stepFamilyMonth(w: World): Id[] {
 
 /** Each 1 January, once the dead are buried and before anybody is let go: the furthest relatives leave the scene, if there are too many. */
 export function stepFamilyYear(w: World): void {
-  if (familyGoesOn(w)) letGoOfFar(w, new Set(namedByFamily(w)));
+  if (familyGoesOn(w)) letGoOfFar(w, boundPeople(w));
 }
 
 // ---- What it costs

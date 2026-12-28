@@ -2,7 +2,7 @@
 import type { CareerView, ResignView, RulesView } from '../../engine/viewTypes';
 import { career as careerText } from '../../i18n/career';
 import { estatePage } from '../../i18n/estatePage';
-import { fmtDate, fmtExactMoney, fmtNumber, fmtPay, fmtPctWithArticle, fmtStars } from '../../i18n/format';
+import { fmtDate, fmtExactMoney, fmtNumber, fmtPay, fmtPctWithArticle } from '../../i18n/format';
 import { fill, it } from '../../i18n/it';
 import { lifeCardText, pointsText } from '../../i18n/lifeEvents';
 import { busy as busyWords, owes } from '../../i18n/relations';
@@ -23,17 +23,14 @@ import { TraitYear } from '../components/person/TraitSaid';
 import { Said } from '../components/Said';
 import { Studies } from '../components/Studies';
 import { schoolingText } from '../schooling';
+import { isOperative, resignNote } from '../resignWords';
 import { useStore } from '../store';
-import { tradesOnceLeft } from '../tradesOnceLeft';
 import { useSaidToday } from '../useSaidToday';
 import { useSimQuery } from '../useSimQuery';
 import './career.css';
 
 const t = it.career;
 type Post = CareerView['posts'][number];
-
-/** Whether they work there: only these posts are paid in place of the salary they have without one. */
-const isOperative = ({ kind }: Post) => kind === 'ceo' || kind === 'cLevel';
 
 /** How much of what a person can follow is taken: each post its own piece, and the limit marked once it is passed. */
 function Attention({ posts, study, busy, attention, attentionLimit, focus }: CareerView) {
@@ -102,26 +99,14 @@ function Pay({ salaryM: { gross, net, generic } }: CareerView) {
   );
 }
 
-/** What it costs them in fame, and why. */
-function fameText({ fameLost, leftEarly, inCrisis }: ResignView): string {
-  const { fame, fameWhy, noFame } = t.jobs.resign;
-  // To the hundredth: less than a tenth of a star is common.
-  const stars = Math.round(fameLost * 100) / 100;
-  return stars === 0 ? noFame : fill(fame, { stars: fmtStars(stars), why: fameWhy[leftEarly && inCrisis ? 'both' : inCrisis ? 'inCrisis' : 'leftEarly'] });
-}
-
 function resignation(post: Post, resign: ResignView, posts: Post[]): Proposal {
-  const { confirm, text, pay, genericBack, shares, sharesOne, gone, done } = t.jobs.resign;
+  const { confirm, text, gone, done } = t.jobs.resign;
   const words = { role: roleText(post), company: post.companyName };
-  const isLastPaid = post.payM > 0 && !posts.some((other) => other !== post && isOperative(other) && other.payM > 0);
   return {
     title: confirm,
     text: fill(text, words),
     facts: [],
-    note: [
-      post.payM > 0 && fill(pay, { amount: fmtPay(post.payM) }), isLastPaid && genericBack, fameText(resign),
-      resign.sharesBack > 0 && (resign.sharesBack === 1 ? sharesOne : fill(shares, { n: fmtNumber(resign.sharesBack) })), tradesOnceLeft(resign.trades),
-    ].filter(Boolean).join(' '),
+    note: resignNote(post, resign, posts),
     command: { c: 'resign', post: { companyId: post.companyId, kind: post.kind as 'ceo' | 'cLevel', area: post.area } },
     refusals: { noPost: gone, notFound: gone },
     done: fill(done, words),

@@ -22,7 +22,7 @@ import { applyCommand } from '../../src/engine/player';
 import { rolesOf, seatOf } from '../../src/engine/roles';
 import { deserialize, serialize } from '../../src/engine/save';
 import { passOn } from '../../src/engine/succession';
-import { answerOf, placeIn } from '../../src/engine/sought';
+import { answerIfComing, answerOf, placeIn } from '../../src/engine/sought';
 import type { Answer } from '../../src/engine/sought';
 import { appointCeo, candidatesFor, hireExec, leaveAllPosts, standingFor } from '../../src/engine/team';
 import { foretelling } from '../../src/engine/traits';
@@ -112,15 +112,18 @@ describe('who would come, and what they ask', () => {
   });
 
   it('somebody too good for the company comes for a friend, or for who is much more famous, and is told so', () => {
-    const { id } = mkPerson(w, { skill: 0.75, repIndustry: 0.25 });
-    const alone = toFound(id);
+    const { id } = mkPerson(w, { repIndustry: 0.25 });
+    // A little too good: what the month adds for no reason, and a tenth of a star more than the fame of the player brings them.
+    const { reach } = w.pack.params.search!;
+    const little = (): Answer => answerOf(w, { ...placeToFound(w, me, w.pack.sectors[0]!.id)!, reach: standingFor(w, id, 'ceo') - reach.mood - reach.fame * 1.1, comesAnyway: () => false }, id);
+    const alone = little();
     expect(alone).toMatchObject({ comes: false, why: 'tooGood', unless: { friend: true } });
     const { fameStars } = (alone as Extract<Answer, { comes: false }>).unless;
     expect(fameStars).toBeGreaterThan(3);
     w.persons[me]!.repIndustry = (fameStars! - 1) / 4;
-    expect(why(toFound(id))).toBe('comes');
+    expect(why(little())).toBe('comes');
     w.persons[me]!.repIndustry = (fameStars! - 1.5) / 4;
-    expect(why(toFound(id))).toBe('tooGood');
+    expect(why(little())).toBe('tooGood');
     // The best of all come to an idea for a friend alone.
     const { id: best } = mkPerson(w, { skill: 1, repIndustry: 0.25 });
     w.persons[me]!.repIndustry = 1;
@@ -200,7 +203,7 @@ describe('the finer points of who would come', () => {
   it('fame counts up to three stars of difference, and a relative of the player’s comes from no further than when they are put to work', () => {
     const { id } = mkPerson(w, { repIndustry: 0 });
     w.persons[me]!.repIndustry = 1;
-    expect([above(id, 0.14).comes, above(id, 0.21).comes]).toEqual([true, false]);
+    expect([above(id, 0.11).comes, above(id, 0.18).comes]).toEqual([true, false]);
     const { son } = addFamily(w);
     setExtra(w.persons[son]!, 'upbringing', undefined);
     expect(above(son, 0.2)).toMatchObject({ comes: false, why: 'tooGood', unless: {} });
@@ -518,6 +521,9 @@ it('what is told is what the command takes, in a world with everybody in it, wha
     for (let offset = 0, total = 1; offset < total; offset += 100) {
       const page = foretelling(player, () => soughtView(world, player, asked({ post: { kind: 'founding', sectorId }, among, offset })));
       total = page.total;
+      const coming = page.rows.filter(({ answer }) => answer.comes);
+      for (const row of coming.slice(0, 5)) expect(answerIfComing(world, place, row.person.id)).toEqual(answerOf(world, place, row.person.id));
+      for (const { person: { id }, answer } of page.rows) expect(answerIfComing(world, place, id) !== null).toBe(answer.comes);
       for (const { person: { id }, payM, sharesPermille, answer } of page.rows) {
         expect(leadProblem(world, player, sectorId, { personId: id, payM, sharesPermille })).toBe(answer.comes ? null : 'candidateGone');
         if (answer.comes && answer.leaves !== null) left += 1;

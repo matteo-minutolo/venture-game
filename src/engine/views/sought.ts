@@ -8,7 +8,7 @@ import { abilityStars, abilityView } from '../knowledge';
 import { EXEC_AREAS } from '../pay';
 import { age } from '../people';
 import { isTooEarly, roadToLead } from '../placing';
-import { answerOf, isSomebody, placeIn } from '../sought';
+import { answerIfComing, answerOf, isSomebody, placeIn } from '../sought';
 import type { Answer, Place } from '../sought';
 import { mainPostOf, personRef, traitsKnown } from '../teamViews';
 import type { Id, SoughtPost, World } from '../types';
@@ -82,9 +82,9 @@ export function soughtView(w: World, obs: Id, { post, among, name, sort, onlyCom
   for (const id of amongWhom(w, obs, among)) {
     const { firstName, lastName } = w.persons[id]!;
     if (wanted !== '' && !bare(`${firstName} ${lastName}`).includes(wanted)) continue;
-    const answer = answerOf(w, place, id);
+    const answer = onlyComing ? answerIfComing(w, place, id) : answerOf(w, place, id);
+    if (answer === null) continue;
     if (answer.comes) coming += 1;
-    else if (onlyComing) continue;
     const { low, high } = abilityStars(w, obs, id, ability);
     found.push({ id, answer, looks: low + high, opinion: seenOpinion(w, id)?.value ?? null });
   }

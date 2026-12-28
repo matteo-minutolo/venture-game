@@ -47,8 +47,8 @@ export interface Place {
   reach: number;
   appeal: number;
   load: number;
-  /** Whether that person would come as this month's few do, by the rule of every company. */
-  comesAnyway(personId: Id): boolean;
+  /** Whether that person would come as this month's few do, by the rule of every company; `ability`: by how much they are held to be better than those who come (`Case`). */
+  comesAnyway(personId: Id, ability: number): boolean;
   /** Of a new company, whose head has a part of it: the month's few, who look for such a post themself; whoever is sought by name knows that they are wanted (`shareAsked`). */
   few?: ReadonlySet<Id>;
   /** What they would ask if they had no post to leave. */
@@ -162,15 +162,16 @@ function paidNow(w: World, { personId, companyId, kind, area }: Role): Cents {
   return kind === 'ceo' ? c.ceoPayM : c.execs[area!]!.salaryM;
 }
 
-/**
- * How far from the company somebody stands, both ways, 0..1: how much better they are held to be than those who come to it, and how much better the company they work in looks, a
- * little less if they would rise to lead one, more if they would lead no more. Below nothing for who would come of their own.
- */
-function gapsOf(w: World, { c, post, reach, appeal: attraction }: Place, personId: Id, work: readonly Role[]): { ability: number; company: number } {
+/** By how much the company they work in looks better than that of the post, a little less if they would rise to lead one, more if they would lead no more; -1 for who has no work to leave. */
+function companyGap(w: World, { c, post, appeal: attraction }: Place, work: readonly Role[]): number {
   const { stepUp, stepDown } = searchRules(w).reach;
-  const company = work.filter(({ companyId }) => companyId !== c?.id).map(({ companyId, kind }) => (
-    appealSeen(w, w.companies[companyId]!) + (kind === 'ceo' && post !== 'ceo' ? stepDown : kind !== 'ceo' && post === 'ceo' ? -stepUp : 0) - attraction));
-  return { ability: standingFor(w, personId, post) - reach, company: Math.max(-1, ...company) };
+  let most = -1;
+  for (const { companyId, kind } of work) {
+    if (companyId === c?.id) continue;
+    const step = kind === 'ceo' && post !== 'ceo' ? stepDown : kind !== 'ceo' && post === 'ceo' ? -stepUp : 0;
+    most = Math.max(most, appealSeen(w, w.companies[companyId]!) + step - attraction);
+  }
+  return most;
 }
 
 /** The part of a new company, in thousandths, that somebody asks who is sought by name: more the further they come from, and a friend less; a relative and the month's few what is usual. */
@@ -183,33 +184,23 @@ function shareAsked(w: World, usual: number, far: number, esteem: number): numbe
 export const isSomebody = (w: World, personId: Id): boolean =>
   w.persons[personId]?.deathDay === null && personId !== w.playerId && !isMinor(w, personId);
 
-/**
- * Whether that person would come to the post, what they ask for it, and what they would leave; or why they would not, and what would change their mind. The same all month, as long
- * as nothing happens to them, to the company or between them and the player. Only of somebody (`isSomebody`), and for a player who is there.
- */
-export function answerOf(w: World, place: Place, personId: Id): Answer {
+/** What decides of somebody, worked out once: thousands are asked about for a page. `gaps`: how far they stand, by how good they are held to be against who comes to the company, and by the company they are in. */
+interface Case { personId: Id; work: Role[]; esteem: number; gaps: { ability: number; company: number }; relative: boolean }
+/** Whether they come; `anyway`: as this month's few would, or rising in the company itself, on the usual terms. */
+type Verdict = { comes: true; anyway: boolean; leaves: Role | null; seats: Role[] } | { comes: false; why: WhyNot; unless: Unless };
+
+function caseOf(w: World, place: Place, personId: Id): Case {
+  const work = workOf(w, personId);
+  return { personId, work, esteem: esteemOf(w, personId), gaps: { ability: standingFor(w, personId, place.post) - place.reach, company: companyGap(w, place, work) }, relative: isRelative(w, personId) };
+}
+
+function verdictOf(w: World, place: Place, { personId, work, esteem, gaps, relative }: Case): Verdict {
   const { c } = place;
   const rules = searchRules(w);
-  const work = workOf(w, personId);
-  const esteem = esteemOf(w, personId);
-  // Of the relatives it is as it is where they are put to work (placing.ts): no company is better for being of the family.
-  const relative = isRelative(w, personId);
-  const gaps = gapsOf(w, place, personId, work);
-
-  // Nobody asks less than they have now, and who thinks well of the player not much more.
-  const usual = place.usual(personId);
-  const [least, most] = rules.over;
-  const paid = work.reduce((sum, role) => sum + paidNow(w, role), 0);
-  const isWanted = place.few !== undefined && !relative && !place.few.has(personId);
-  const terms = {
-    payM: Math.min(mostAsked(w), Math.max(usual.payM, upToStep(paid * (1 + most - (most - least) * Math.max(0, esteem))))),
-    sharesPermille: isWanted ? shareAsked(w, usual.sharesPermille, Math.max(gaps.ability, gaps.company), esteem) : usual.sharesPermille,
-  };
-  const no = (why: WhyNot, unless: Unless = {}): Answer => ({ ...terms, comes: false, why, unless });
-
+  const no = (why: WhyNot, unless: Unless = {}): Verdict => ({ comes: false, why, unless });
   // Of the player's children alone: the month's few are never asked among them.
   if (w.persons[personId]!.upbringing !== undefined) return no('stillStudies');
-  if (place.comesAnyway(personId)) return { ...terms, ...(work.length > 0 && usual), comes: true, leaves: work[0] ?? null, seats: [] };
+  if (place.comesAnyway(personId, gaps.ability)) return { comes: true, anyway: true, leaves: work[0] ?? null, seats: [] };
   if (c !== null && work.some(({ companyId }) => companyId === c.id)) return no('alreadyThere');
   if (age(w, w.persons[personId]!) >= w.pack.params.team.retireAge) return no('tooOld');
   const tie = tieWith(w, personId)?.tie;
@@ -223,11 +214,48 @@ export function answerOf(w: World, place: Place, personId: Id): Answer {
   const mood = rules.reach.mood * hash01(w.seed, SOUGHT_DRAW, place.key, 12 * y + m, personId);
   const further = furtherBy(w, esteem, isFriend, fameStars(fameOf(w, w.playerId)) - fameStars(fameOf(w, personId)));
   const tooGoodBy = gaps.ability - mood, betterBy = gaps.company - mood;
+  // Of the relatives it is as it is where they are put to work (placing.ts): no company is better for being of the family.
   if (relative ? tooGoodBy > w.pack.params.bonds.moves.reach * Math.max(0, esteem) : tooGoodBy > further) {
     return no('tooGood', relative ? {} : whatWouldDo(w, personId, tooGoodBy, esteem, isFriend));
   }
   if (betterBy > further) return no('betterPlace', whatWouldDo(w, personId, betterBy, esteem, isFriend));
-  return { ...terms, comes: true, leaves: work[0] ?? null, seats };
+  return { comes: true, anyway: false, leaves: work[0] ?? null, seats };
+}
+
+/** What they ask: nobody less than they have now, and who thinks well of the player not much more. */
+function termsOf(w: World, place: Place, { personId, work, esteem, gaps, relative }: Case, isRising: boolean): { payM: Cents; sharesPermille: number } {
+  const usual = place.usual(personId);
+  const [least, most] = searchRules(w).over;
+  const paid = isRising ? 0 : work.reduce((sum, role) => sum + paidNow(w, role), 0);
+  const isWanted = place.few !== undefined && !relative && !place.few.has(personId);
+  return {
+    payM: paid === 0 ? usual.payM : Math.min(mostAsked(w), Math.max(usual.payM, upToStep(paid * (1 + most - (most - least) * Math.max(0, esteem))))),
+    sharesPermille: isWanted ? shareAsked(w, usual.sharesPermille, Math.max(gaps.ability, gaps.company), esteem) : usual.sharesPermille,
+  };
+}
+
+/**
+ * Whether that person would come to the post, what they ask for it, and what they would leave; or why they would not, and what would change their mind. The same all month, as long
+ * as nothing happens to them, to the company or between them and the player. Only of somebody (`isSomebody`), and for a player who is there.
+ */
+export function answerOf(w: World, place: Place, personId: Id): Answer {
+  const one = caseOf(w, place, personId), verdict = verdictOf(w, place, one);
+  if (!verdict.comes) return { ...termsOf(w, place, one, false), ...verdict };
+  const { anyway, ...yes } = verdict;
+  return { ...termsOf(w, place, one, anyway), ...yes };
+}
+
+/** The same, or null for who would not come: of them nothing else is worked out. */
+export function answerIfComing(w: World, place: Place, personId: Id): Answer | null {
+  // Most have better places, and a stranger is not brought closer by anything but fame: seen at once, before all the rest.
+  if (w.player!.met[personId] === undefined && !isRelative(w, personId)) {
+    const further = furtherBy(w, 0, false, fameStars(fameOf(w, w.playerId)) - fameStars(fameOf(w, personId)));
+    if (companyGap(w, place, workOf(w, personId)) > further + searchRules(w).reach.mood) return null;
+  }
+  const one = caseOf(w, place, personId), verdict = verdictOf(w, place, one);
+  if (!verdict.comes) return null;
+  const { anyway, ...yes } = verdict;
+  return { ...termsOf(w, place, one, anyway), ...yes };
 }
 
 /** Why that person may not be taken for the post on those terms today; null if they may. */

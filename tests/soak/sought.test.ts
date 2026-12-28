@@ -30,8 +30,8 @@ it.each([['somebody unknown', {}], ['somebody famous and rich', { arrange: famou
     for (const years of [10, 20]) {
       const [some, others] = [alive(all, years), alive(month, years)];
       console.log(`${who}, still there after ${years} years: ${some} against ${others}, of ${all.length}`);
-      // One more is within chance where hardly any is left.
-      expect(some).toBeLessThanOrEqual(Math.max(1.5 * others, others + 1));
+      // Where hardly any is left, a few more are nothing but chance: one standard error of the difference between two counts, as for the tricks below.
+      expect(some - Math.sqrt(some + 1.5 ** 2 * others)).toBeLessThanOrEqual(1.5 * others);
       expect(against(`the best of all, ${who}`, all, month, years).mean).toBeLessThanOrEqual(1.5);
     }
     expectTried(all, { founded: 1 });

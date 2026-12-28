@@ -1,0 +1,40 @@
+/** How many years the family of who is played takes to become a great one, by what they do and where they begin; and, year by year, which of the things that it takes is missing. */
+import { describe, expect, it } from 'vitest';
+import { alone } from './family';
+import type { HomeRule } from './family';
+import { founder, founderInvestor } from './founders';
+import { BEGINNINGS, climbs, keepsFirst, rises, worksThenFounds } from './houseTricks';
+import type { Rise } from './houseTricks';
+import { careful, median, soakSeeds } from './players';
+
+const LONG = 6_000_000;
+const WORLDS = 10;
+const QUIET = { done: () => undefined, of: () => undefined };
+
+/**
+ * Asked for by the coordinator while the others were being tried, and written before any of these was played: a good player from nothing in 15 to 35 years, and never in under five; a careful one within two generations.
+ * Who counts as good was changed after ONE world (seed 1), before all the others: of who founds with nothing hardly anybody keeps the company, so the good one is who does what the page of the families asks for
+ * (`climbs`). The others are told, and held to the five years alone.
+ */
+describe('to become a great family', () => {
+  const YEARS = 60, SOONEST = 5;
+  /** Those of whom it is told how it goes from a better beginning, too. */
+  const TOLD = ['climbs', 'keeps their first good company'];
+  const lives: Record<string, HomeRule> = {
+    careful: alone(() => careful()), climbs: alone(climbs), 'keeps their first good company': alone(keepsFirst), 'works, then founds': alone(worksThenFounds),
+    'founds and leads': alone(founder({ capital: 'least' })(QUIET)), 'founds and invests': alone(founderInvestor(QUIET)),
+  };
+  it.each(Object.keys(lives))('who %s', (name) => {
+    const all = Object.entries(BEGINNINGS).filter(([from]) => from === 'from nothing' || TOLD.includes(name)).map(([from, beginning]) => ({ from, rises: rises(`${name}, ${from}`, lives[name]!, beginning, soakSeeds(WORLDS), YEARS) }));
+    if (all[0]!.rises.length === 0) return;
+    const yearsOf = (some: readonly Rise[]): number => median(some.map(({ after }) => after ?? Infinity));
+    console.log(`${name}, in the middle of the worlds: ${all.map((one) => `${one.from} ${yearsOf(one.rises).toFixed(1)}`).join(', ')}`);
+    const poor = all[0]!.rises;
+    for (const { after } of poor) if (after !== null) expect(after).toBeGreaterThanOrEqual(SOONEST);
+    if (name === 'careful') expect(yearsOf(poor)).toBeLessThanOrEqual(YEARS);
+    if (name === 'climbs') {
+      expect(yearsOf(poor)).toBeGreaterThanOrEqual(15);
+      expect(yearsOf(poor)).toBeLessThanOrEqual(35);
+    }
+  }, LONG);
+});

@@ -16,6 +16,18 @@ I numeri con l'asterisco (*) possono cambiare con la taratura.
 
 ## Cose che devi sapere
 
+### Scegliere chi guida e chi assumere
+
+- **Puoi cercare fra tutti, anche fra le persone con un nome vero.** Le proposte del mese restano, per chi ha fretta.
+- **Chi cerchi può dire di no.** Leggi sempre perché, e se l'amicizia o la tua fama gli farebbero cambiare idea.
+- **Un amico viene anche in un'azienda appena nata**, anche se è molto più bravo di chi ci verrebbe di solito.
+- **La fama da sola porta una stella solo in un'azienda cresciuta.** In **Idea** e in **Avvio** conta poco (il 40%*), in **Prima crescita** di più (il 70%*), dopo tutta. Con la fama piena da subito, chi era già ricco e famoso, dopo vent'anni, aveva circa quattro volte i soldi che avrebbe avuto scegliendo fra le proposte del mese.
+- **Chi viene a guidare un'azienda piccola vuole una parte delle tue quote.** Fino al 45%* in **Idea** e in **Avvio**, la metà in **Prima crescita**, niente dopo. Gli altri soci non perdono nulla. Un amico chiede meno.
+- **Se eri l'unico socio, da quel giorno non lo sei più**: nasce un consiglio, che decide rotta e capitale.
+- **Chi ha già un posto lo lascia il giorno in cui arriva da te**, e la sua azienda cerca qualcun altro.
+- **Se c'è un consiglio decide lui**, alla riunione dopo. Senza consiglio, e se l'azienda la guidi tu, vale da subito.
+- **Le persone con un nome vero non hanno un volto**, come nel resto del gioco.
+
 ### Il testamento
 
 - **Puoi scriverlo dai 18 anni e cambiarlo quando vuoi.** Vale solo dopo che lo firmi.

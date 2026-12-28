@@ -8,7 +8,18 @@ Una partita cominciata prima tiene i numeri di allora.
 Fondare è un rischio vero: nelle prove uno sconosciuto che comincia con il minimo perde quasi sempre l'azienda entro cinque anni.
 Con più soldi e scelte sensate se ne salvano circa quattro su dieci; a chi è già famoso va bene circa tre volte su quattro.
 
-## Novità da provare per prima: l'eredità
+## Novità da provare per prima: scegli tu chi guida
+
+**Puoi mettere alla guida di un'azienda, o assumere come dirigente, chiunque ci sia nel gioco**, e non solo le poche persone proposte ogni mese.
+
+1. Premi **Cerca qualcun altro**. Lo trovi in tre posti: quando fondi un'azienda, al passo **Chi la guida**; dove leggi **Scegli chi assumere**; e dove il consiglio sceglie chi deve guidarla. Se un'azienda la guidi tu, il bottone è **Cerca chi la guidi**.
+2. Scegli fra **Persone che conosci** e **Tutto il mercato**. Puoi cercare un nome, cambiare l'ordine e togliere **Solo chi verrebbe**: così leggi anche chi direbbe di no, perché, e che cosa gli farebbe cambiare idea.
+3. Premi un nome per aprire la sua scheda. Quando torni indietro ritrovi la ricerca com'era.
+4. Premi **Scegli** e leggi prima di confermare. **Chi viene a guidare un'azienda piccola vuole una parte delle tue quote, fino al 45%***: c'è scritto quanto ti resta.
+
+Dimmi soprattutto: capisci perché qualcuno dice di no? La parte che chiedono ti sembra giusta?
+
+## Già uscito prima: l'eredità
 
 **Il tuo personaggio può morire o ritirarsi, e la partita continua con un parente.** Trovi tutto in *Famiglia*, nel menu, alle voci **Eredità** e **Storia**.
 

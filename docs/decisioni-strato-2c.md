@@ -56,7 +56,7 @@ Che cosa provare è in `docs/come-provare.md`.
 - **Nelle aziende che hai fondato conta solo chi ha pagato le sue azioni.** Le quote regalate a chi guida o ai dirigenti votano, ma non ti bloccano. [R144]
 - **Gli investitori dicono di sì in due casi**: se riprendono almeno quanto hanno pagato, o se i soldi rimasti bastano per meno di tre mesi. In ogni caso dicono di no se tu ti riprendi più di quanto ci hai messo. [R144]
 - **Non si chiude un'azienda mentre raccoglie capitale**, e non si raccoglie capitale mentre si vota se chiuderla. Altrimenti chi ha appena pagato vedrebbe i suoi soldi divisi fra tutti. [R156]
-- **Se un aumento costa meno della tua stima, puoi comprare solo la tua parte.** Vale per te, i tuoi parenti e le tue altre aziende. Così la parte degli altri non scende a poco prezzo. [R147]
+- **Se guidi tu l'azienda che hai fondato, e un aumento costa meno della tua stima, puoi comprare solo la tua parte.** Vale per te, i tuoi parenti e le tue altre aziende. Così la parte degli altri non scende a poco prezzo. Se la guida un altro, e il prezzo non lo hai chiesto tu, puoi comprare quanto vuoi. [R147, cambiata su tua richiesta]
 - **Chi ha pagato in un aumento non ti rivende le azioni a meno**, finché l'azienda è piccola. La finestra di acquisto te lo dice prima. [R144]
 
 ### I loghi

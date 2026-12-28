@@ -1,12 +1,1 @@
-{
-  "check": {
-    "parts": [
-      "lint",
-      "typecheck",
-      "build",
-      "unit",
-      "e2e"
-    ],
-    "repeat": 1
-  }
-}
+{ "finale": true, "minutes": 285, "soak": { "firstSeed": 1251 } }

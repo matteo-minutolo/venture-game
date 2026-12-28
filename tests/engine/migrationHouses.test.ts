@@ -26,11 +26,8 @@ const folder = new URL('../fixtures/', import.meta.url);
 const names = readdirSync(folder).filter((name) => /^v\d+-/.test(name)).sort();
 const textOf = (name: string) => gunzipSync(readFileSync(new URL(name, folder))).toString('utf8');
 
-/**
- * Made with `scripts/make-old-save.ts … estate` by the engine of version 15 (2f283c1), before it was published: to be made again, with its fingerprints here and in
- * idleSaves.test.ts, from the code that is.
- */
-const V15 = 'v15-2f283c1.vgsave';
+/** Made with `scripts/make-old-save.ts … estate` by the engine of version 15 as it was published (9d68d9a). */
+const V15 = 'v15-9d68d9a.vgsave';
 
 describe.each(names)('%s', (name) => {
   it('opens with the family of who is played for the only great one, plays on with others and is saved', () => {
@@ -67,7 +64,6 @@ describe(V15, () => {
   };
 
   it('keeps everything there was, and has only what is new besides', () => {
-    // It was saved with a tax that was never published: that of today takes its place as it is opened (R271).
     const before = toOneRate(opened()), w = deserialize(textOf(V15));
     const { pack: { params, ...pack }, version, ...others } = before;
     expect(version).toBe(15);
@@ -91,8 +87,8 @@ describe(V15, () => {
   });
   /* eslint-enable @typescript-eslint/no-explicit-any */
 
-  /** What the engine of version 15 (that of dd26bf9, with the fame of who sells a company as R249 has it) makes of its own save, with a player who does all that one could: with no reload and with one every 97 days. */
-  const EXPECTED = 'a399799ddc59a1d24555bcf11b21256b581647cbe579163cf839ec8095263540';
+  /** What the engine of version 15 (9d68d9a) makes of its own save, with a player who does all that one could: with no reload and with one every 97 days. */
+  const EXPECTED = '4f54e743ea97dde5fc260f79b51ba5868cb36da9f390dd3e7873ff63c03f7ee9';
 
   it.each([null, 97])('goes on for 800 days as with its own engine, opened again every so many days: %s', (reloadEvery) => {
     const { w, answers } = playOn({ deserialize, serialize, advanceDays, applyCommand }, textOf(V15), 800, reloadEvery, undefined, estateMovesOf);

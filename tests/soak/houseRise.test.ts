@@ -5,7 +5,8 @@ import type { HomeRule } from './family';
 import { founder, founderInvestor } from './founders';
 import { BEGINNINGS, climbs, keepsFirst, rises, worksThenFounds } from './houseTricks';
 import type { Rise } from './houseTricks';
-import { careful, median, soakSeeds } from './players';
+import { median, soakSeeds } from './players';
+import { worker } from './characters';
 
 const LONG = 6_000_000;
 const WORLDS = 10;
@@ -21,7 +22,8 @@ describe('to become a great family', () => {
   /** Those of whom it is told how it goes from a better beginning, too. */
   const TOLD = ['climbs', 'keeps their first good company'];
   const lives: Record<string, HomeRule> = {
-    careful: alone(() => careful()), climbs: alone(climbs), 'keeps their first good company': alone(keepsFirst), 'works, then founds': alone(worksThenFounds),
+    // With a post, as whoever begins with nothing has to have: with the investments alone, none of ten worlds had anything left after twenty years.
+    careful: alone(worker(QUIET)), climbs: alone(climbs), 'keeps their first good company': alone(keepsFirst), 'works, then founds': alone(worksThenFounds),
     'founds and leads': alone(founder({ capital: 'least' })(QUIET)), 'founds and invests': alone(founderInvestor(QUIET)),
   };
   it.each(Object.keys(lives))('who %s', (name) => {

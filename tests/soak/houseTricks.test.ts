@@ -98,7 +98,7 @@ describe('allies', () => {
 describe('a wedding', () => {
   it('with the richest there is, at twenty-five, and then to wait, is worth no more than to work', () => {
     const options: HouseOptions = { start: 'large', years: 40, who: { age: 25 }, arrange: promiseYears };
-    const games = played('marriesRich', marriesRich, options), rest = played('founds, with a family', ({ count }) => besides(founderInvestor(QUIET), home({ children: 2 }))(count), options);
+    const games = played('marriesRich, with cash in hand', marriesRich, options), rest = played('founds, with a family', ({ count }) => besides(founderInvestor(QUIET), home({ children: 2 }))(count), options);
     if (games.length === 0) return;
     // Not of the plan: in the middle of the worlds no more than who founds and invests, all of the line counted, who they have married included.
     for (const year of [20, 30, 40]) expect(against('marriesRich against who founds', games, rest, 'line', year).middle).toBeLessThanOrEqual(1);

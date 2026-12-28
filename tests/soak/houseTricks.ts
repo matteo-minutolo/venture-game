@@ -268,15 +268,18 @@ export const allianceFarmer: HouseRule = with_(invests, (tell) => (seed, cash) =
   };
 });
 
+const SINGLE_WEEKS = 416;
 /** One door, the richest they are introduced to, two children, and then a comfortable life until somebody dies. */
-export const marriesRich: HouseRule = with_(() => STRATEGIES.index, (tell) => (seed, cash) => {
-  const opened = new Set<Id>();
+export const marriesRich: HouseRule = (tell) => (seed, cash) => {
+  const opened = new Set<Id>(), invests = STRATEGIES.index(seed, cash);
   const live = home({ children: 2, sex: null, places: ['friends'], pick: ofAFamily(true), givesWork: false })(tell.count)(seed, cash);
   return (w, me, week) => {
+    // Nobody spends more than a tenth of their cash to go out or to marry: it is all put to work once they are married, or after eight years if it has not come to it.
+    if (week > SINGLE_WEEKS || familyView(w, me)?.spouse != null) invests(w, me, week);
     if (week % 13 === 0) opensDoors(w, me, 2, opened, tell);
     live(w, me, week);
   };
-});
+};
 
 /** Weeks they stay married before they part. */
 const STAYS = 26;

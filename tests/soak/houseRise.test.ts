@@ -9,7 +9,7 @@ import { median, soakSeeds } from './players';
 import { worker } from './characters';
 
 const LONG = 6_000_000;
-const WORLDS = 10;
+const WORLDS = 30;
 const QUIET = { done: () => undefined, of: () => undefined };
 
 /**

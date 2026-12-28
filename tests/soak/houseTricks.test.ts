@@ -16,7 +16,9 @@ import { median, promiseYears, soakSeeds, STRATEGIES } from './players';
 import { ruthless } from './relations';
 
 const LONG = 6_000_000;
-const WORLDS = 10;
+const WORLDS = 30;
+/** Of a hundred years, which are the longest to play. */
+const CENTURIES = 10;
 const QUIET = { done: () => undefined, of: () => undefined };
 
 const lives = new Map<string, HouseGame[]>();
@@ -85,8 +87,8 @@ describe('allies', () => {
   }, LONG);
 
   it('after a century make no more of a family than it makes of itself', () => {
-    const options = { years: 100, endowment: 50_000_000_00 }, seeds = soakSeeds(WORLDS);
-    const games = playDynasties('allianceFarmer', { ...dynast, life: (count) => allianceFarmer({ count, from: new Set() }) }, seeds, options), rest = playDynasties('dynast', dynast, seeds, options);
+    const options = { years: 100, endowment: 50_000_000_00 }, seeds = soakSeeds(CENTURIES);
+    const games = playDynasties('allianceFarmer, with nobody let go who decides for a family', { ...dynast, life: (count) => allianceFarmer({ count, from: new Set() }) }, seeds, options), rest = playDynasties('dynast', dynast, seeds, options);
     if (games.length === 0) return;
     // Of the plan.
     const ratio = dynastyRatio(games, rest, 100);

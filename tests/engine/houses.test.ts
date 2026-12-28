@@ -16,6 +16,8 @@ import { isHouseKinId } from '../../src/engine/kinIds';
 import { balance, totalCash, transfer } from '../../src/engine/ledger';
 import { letGoOfDead, rememberThoseWhoDied, tidyMemory } from '../../src/engine/memory';
 import { bringKin } from '../../src/engine/people';
+import { letGoOfFar } from '../../src/engine/relatives';
+import { bearChild } from '../../src/engine/children';
 import { nameSoFar } from '../../src/engine/prestige';
 import { deserialize, serialize } from '../../src/engine/save';
 import { leaveAllPosts } from '../../src/engine/team';
@@ -389,6 +391,24 @@ describe('how they come and go', () => {
     for (const id of [me, son, spouse]) expect(othersOf(w)).not.toContain(w.persons[id]!.familyId);
     for (const id of all) expect(w.houses[id]).toMatchObject({ since: w.day });
     expect(checkInvariants(w)).toEqual([]);
+  });
+
+  it('who decides for a great family never leaves the scene for being a far relative of who is played: another would have to decide first', () => {
+    const { w, me, ally, heads: [head], children: [[grown]] } = scene();
+    const child = bearChild(w, [me], w.day - 25 * 366), kept = grown!;
+    if (spouseOf(w, kept) === null) beginWedding(w, child, kept);
+    expect(spouseOf(w, child)).toBe(kept);
+    // Nothing in any company, and no money: anybody else of so far would go.
+    leaveAllPosts(w, head!, 'resigned');
+    for (const id of [head!, spouseOf(w, head!)!]) {
+      for (const companyId of [...companiesOf(w, id)]) transferShares(w, companyId, id, PUBLIC, w.companies[companyId]!.shares[id]!);
+      if (balance(w, id) > 0) transfer(w, id, WORLD, balance(w, id), 'living');
+    }
+    w.pack.params.dynasty.living = 1;
+    letGoOfFar(w, new Set());
+    expect(w.persons[head!]).toBeDefined();
+    expect(w.houses[ally]!.headId).toBe(head);
+    expect(membersOf(w, ally)).toContain(head);
   });
 
   it('beyond so many living the furthest branches leave the scene, whole, but not where somebody has a part in something, or a parent who stays', () => {

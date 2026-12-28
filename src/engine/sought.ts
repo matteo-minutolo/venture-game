@@ -14,6 +14,7 @@ import type { SearchParams } from './datapack';
 import { fameOf, fameStars, leadFame } from './fame';
 import { foundedOf, mostAsked, trimPool } from './founded';
 import { askedToLead } from './founding';
+import { runwayMonths } from './financials';
 import { isHolding } from './holdings';
 import { handOver } from './jobs';
 import { isMinor, relationOf } from './kin';
@@ -47,6 +48,8 @@ export interface Place {
   key: number;
   /** As good as somebody may be and still come, 0..1; how attractive the company is; and the attention that the post takes. */
   reach: number;
+  /** As good at leading as somebody may be and still come to lead it: for the lead the same. */
+  leadReach: number;
   appeal: number;
   load: number;
   /** Whether that person would come as this month's few do, by the rule of every company; `ability`: by how much they are held to be better than those who come, at the post or, of an executive, at leading (`Case`). */
@@ -59,18 +62,30 @@ export interface Place {
   usual(personId: Id): { payM: Cents; sharesPermille: number };
 }
 
-/** The head of a company there is, or one of its executives. */
+/** What makes a company attractive beside its stage and its money: the fame of who leads it, and the shares its founder keeps for who comes. */
+function appealBeyond(w: World, c: Company): number {
+  const { appeal: { byStage, perRunwayYear } } = w.pack.params.team;
+  return Math.max(0, appeal(w, c) - byStage[c.stage] - perRunwayYear * Math.min(APPEAL_RUNWAY_YEARS, runwayMonths(w, c) / 12));
+}
+
+/**
+ * The head of a company there is, or one of its executives. Where all is still to be made, whoever is to lead it does not come for the fame of who leaves its lead, nor for what is kept
+ * for its executives: as if it were founded today.
+ */
 export function placeIn(w: World, c: Company, post: ExecArea | 'ceo'): Place {
-  const reach = withinReach(w, c);
   const young = searchRules(w).young[c.stage];
+  const withLead = appealBeyond(w, c), whole = appeal(w, c), toLead = whole - young * withLead, slack = withinReach(w, c) - whole;
+  const [attraction, leadReach] = [post === 'ceo' ? toLead : whole, toLead + slack];
   // Who is to lead one that is still small asks what they would to lead it had it been founded today: nobody gets round it by founding it alone and putting them there after.
   const asksPart = post === 'ceo' && young > 0;
-  const monthly = post === 'ceo' ? null : new Set(candidatesFor(w, c, post, w.playerId!));
+  const own = EXEC_AREAS.map((area) => c.execs[area]?.personId);
+  const few = new Set(candidatesFor(w, c, post, w.playerId!).filter((id) => !own.includes(id)));
+  const rises = (id: Id) => post === 'ceo' && own.includes(id);
+  const would = (id: Id) => (post === 'ceo' ? wouldLead(w, c, id) : wouldJoin(w, c, post, id, whole + slack));
   const role = (personId: Id) => ({ personId, companyId: c.id, kind: post === 'ceo' ? 'ceo' as const : 'cLevel' as const });
   return {
-    post, c, key: c.id, reach, appeal: appeal(w, c), load: attentionCost(w, role(0)), young,
-    ...(asksPart && { few: new Set(candidatesFor(w, c, 'ceo', w.playerId!).filter((id) => !EXEC_AREAS.some((area) => c.execs[area]?.personId === id))) }),
-    comesAnyway: (id, ability) => (post === 'ceo' ? wouldLead(w, c, id) : wouldJoin(w, c, post, id, reach) && (monthly!.has(id) || ability <= w.pack.params.bonds.moves.reach * likingSeen(w, id))),
+    post, c, key: c.id, reach: attraction + slack, leadReach, appeal: attraction, load: attentionCost(w, role(0)), young, ...(asksPart && { few }),
+    comesAnyway: (id, ability) => would(id) && (few.has(id) || rises(id) || ability <= w.pack.params.bonds.moves.reach * likingSeen(w, id)),
     usual: (id) => {
       const payM = salaryFor(w, c, id, post);
       if (!asksPart || isRelative(w, id)) return { payM, sharesPermille: 0 };
@@ -207,7 +222,7 @@ function caseOf(w: World, place: Place, personId: Id): Case {
   const work = workOf(w, personId), relative = isRelative(w, personId);
   const good = standingFor(w, personId, place.post);
   // An executive may rise to lead the company, on the usual terms: whoever is too good to lead it does not come as one either.
-  const best = place.post === 'ceo' || relative ? good : Math.max(good, standingFor(w, personId, 'ceo'));
+  const best = place.post === 'ceo' || relative ? good : Math.max(good, standingFor(w, personId, 'ceo') - place.leadReach + place.reach);
   return { personId, work, esteem: esteemOf(w, personId), gaps: { ability: best - place.reach, company: companyGap(w, place, work) }, relative };
 }
 

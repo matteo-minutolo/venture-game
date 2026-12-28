@@ -24,7 +24,7 @@ import { deserialize, serialize } from '../../src/engine/save';
 import { passOn } from '../../src/engine/succession';
 import { answerIfComing, answerOf, placeIn } from '../../src/engine/sought';
 import type { Answer } from '../../src/engine/sought';
-import { appointCeo, candidatesFor, hireExec, leaveAllPosts, standingFor } from '../../src/engine/team';
+import { appointCeo, candidatesFor, hireExec, leaveAllPosts, standingFor, withinReach } from '../../src/engine/team';
 import { foretelling } from '../../src/engine/traits';
 import { advanceDay } from '../../src/engine/tick';
 import { ABILITIES, WORLD } from '../../src/engine/types';
@@ -431,6 +431,31 @@ describe('a company of the player’s that is still small', () => {
     for (const [stage, near, far] of [['idea', 0.05, 0.1], ['seed', 0.05, 0.1], ['early', 0.1, 0.14], ['growth', 0.14, 0.19], ['mature', 0.14, 0.19]] as const) {
       expect([comes(stage, near), comes(stage, far)], stage).toEqual([true, false]);
     }
+  });
+
+  it('the fame of the player who leaves its lead brings nobody to it, nor of who might rise from a lower post', () => {
+    const c = small('idea');
+    const reaches = () => (['ceo', 'finance'] as const).map((post) => placeIn(w, c, post));
+    w.persons[me]!.repIndustry = 0.5;
+    const before = reaches();
+    w.persons[me]!.repIndustry = 1;
+    const [ceo, finance] = reaches();
+    expect([ceo!.leadReach, finance!.leadReach]).toEqual([before[0]!.leadReach, before[1]!.leadReach]);
+    // Whoever comes to work for them does come for it.
+    expect(finance!.reach).toBeGreaterThan(before[1]!.reach + 0.1);
+    c.stage = 'growth';
+    expect(placeIn(w, c, 'ceo').leadReach).toBe(withinReach(w, c));
+    // Too good for a company founded by anybody, and good enough for one led by somebody so famous: only as one of the month's few.
+    c.stage = 'idea';
+    const { leadReach } = placeIn(w, c, 'ceo');
+    const between = Array.from({ length: 200 }, (_, i) => mkPerson(w, { skill: 0.5 + i / 500, repIndustry: 1 }).id).filter((id) => {
+      const standing = standingFor(w, id, 'ceo');
+      return standing > leadReach + 0.05 && standing < withinReach(w, c);
+    });
+    w.talent.push(...between);
+    const few = candidatesFor(w, c, 'ceo', me);
+    expect(between.length).toBeGreaterThan(few.length);
+    for (const id of between) expect(toLead(c, id).comes, String(id)).toBe(few.includes(id));
   });
 
   it('who is sought to lead it asks what they would to lead one just founded, half of that part once it is young, and none once it has grown', () => {

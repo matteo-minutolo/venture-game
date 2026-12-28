@@ -5,7 +5,6 @@ import type { EstateParams } from './estatePack';
 import { publicWorth } from './fairPrice';
 import { sellForCash } from './holdingMoney';
 import { familyGoesOn, livingCostM } from './household';
-import { houseOf } from './houses';
 import { isReal } from './identities';
 import { isMinor, isTold } from './kin';
 import { isKinId } from './kinIds';
@@ -21,7 +20,7 @@ export type EstateRules = Pick<EstateParams, 'tax' | 'split' | 'gifts' | 'slight
 
 /**
  * By which rules what that person leaves is divided and taxed; null for whoever's goes to their nearest relative untaxed, as it always has. Who is played, and who is kin of theirs, as long as their family goes
- * on; and, once a game has begun and whether or not anybody plays it, who is of a great family, or everybody, as `estate.reach` says. Never who has the name of a real person, nor, of those who are
+ * on; and, once a game has begun and whether or not anybody plays it, everybody, where `estate.reach` says so. Never who has the name of a real person, nor, of those who are
  * no kin of who is played, who has only their surname (R256).
  */
 export function estateRules(w: World, { id }: Pick<Person, 'id'>): EstateRules | null {
@@ -29,8 +28,7 @@ export function estateRules(w: World, { id }: Pick<Person, 'id'>): EstateRules |
   const { estate } = w.pack.params;
   if (familyGoesOn(w) && (id === w.playerId || isKinId(id) || isTold(w, id))) return estate;
   // Not in the years before a game begins, when nobody knows yet who has a real name.
-  if (estate.reach === 'player' || w.day <= w.startDay || isReal(w, id)) return null;
-  return estate.reach === 'world' || houseOf(w, id) !== null ? estate : null;
+  return estate.reach === 'player' || w.day <= w.startDay || isReal(w, id) ? null : estate;
 }
 
 /** So much, to the cent or to the share, in proportion to those weights; what does not divide goes to the first who has any. */
@@ -53,56 +51,41 @@ export function worthForTax(w: World, companyId: Id, shares: number): Cents {
 export const hadBy = (w: World, { cash, shares }: Pick<EstatePart, 'cash' | 'shares'>): Cents => cash + shares.reduce((sum, [id, n]) => sum + worthForTax(w, id, n), 0);
 
 const MILLION = 1_000_000;
-/** What of it goes untaxed: so much for each, but no more than they have, or a cent to a cousin would be worth as much as an heir; and so much in all. */
-const exemptOf = ({ exemptEach, exemptMost }: EstateParams['tax'], had: readonly Cents[]): Cents => Math.min(exemptMost, had.reduce((sum, one) => sum + Math.min(exemptEach, one), 0));
-
-/** The tax on an estate of which each has had so much: on the whole of it, or many heirs would each pay the low rates. Rounded once, to the nearest cent. */
-export function taxOnEstate(rules: EstateParams['tax'], had: readonly Cents[]): Cents {
-  const { brackets } = rules, taxed = had.reduce((sum, one) => sum + one, 0) - exemptOf(rules, had);
-  const inMillionths = brackets.reduce((sum, [from, rate], i) => {
-    const upTo = Math.min(taxed, brackets[i + 1]?.[0] ?? Infinity);
-    return upTo <= from ? sum : sum + BigInt(upTo - from) * BigInt(Math.round(rate * MILLION));
-  }, 0n);
+/** The tax on what one person has had of another: nothing up to so much, then so much of what is above. To the nearest cent. */
+export function taxOn({ exemptEach, rate }: EstateParams['tax'], had: Cents): Cents {
+  const inMillionths = BigInt(Math.max(0, had - exemptEach)) * BigInt(Math.round(rate * MILLION));
   return Number((2n * inMillionths + BigInt(MILLION)) / BigInt(2 * MILLION));
 }
 
 /** What somebody has given in the years that still count. */
 export const givenBy = (w: World, fromId: Id): Gift[] => w.gifts.filter(({ from, day }) => from === fromId && addMonths(day, 12 * w.pack.params.estate.gifts.countYears) > w.day);
 
-/** What each has had of somebody, by what they leave and by what they had given, with the tax that was paid for it: it had left them too. */
-function hadOf(w: World, fromId: Id, more: readonly Pick<EstatePart, 'personId' | 'value'>[]): Cents[] {
-  const had = new Map<Id, Cents>();
-  for (const { to, value, tax } of givenBy(w, fromId)) had.set(to, (had.get(to) ?? 0) + value + tax);
-  for (const { personId, value } of more) had.set(personId, (had.get(personId) ?? 0) + value);
-  return [...had.values()];
+/** What that person has had of them in those years, with the tax on it that was paid by who gave: it had left them too; and how much that tax was. */
+function hadBefore(w: World, fromId: Id, toId: Id): { had: Cents; paid: Cents } {
+  const theirs = givenBy(w, fromId).filter(({ to }) => to === toId), paid = theirs.reduce((sum, { tax }) => sum + tax, 0);
+  return { had: theirs.reduce((sum, { value }) => sum + value, paid), paid };
 }
 
-/** Up to what sum, gifts included, those who have those parts would pay nothing. */
-export const untaxedOf = (w: World, deadId: Id, parts: readonly EstatePart[]): Cents => exemptOf(w.pack.params.estate.tax, hadOf(w, deadId, parts));
+/** The tax on so much more that they have of them, on top of what they have had and of what was paid for that; where more was paid, by other rates, nothing comes back. */
+const taxOnMore = (w: World, { had, paid }: ReturnType<typeof hadBefore>, value: Cents): Cents => Math.max(0, taxOn(w.pack.params.estate.tax, had + value) - paid);
 
 /**
- * The tax on something worth so much that somebody gives while alive: what their estate would pay for it, and for this tax itself, on top of all they have given in these years. So whoever gives today what
- * they would have left tomorrow leaves no more and no less.
+ * The tax on something worth so much that somebody gives while alive: what whoever has it would pay on it as an heir, and on this tax itself, on top of all they were given in these years. So whoever gives
+ * today what they would have left tomorrow leaves no more and no less.
  */
 export function taxOnGift(w: World, fromId: Id, toId: Id, value: Cents): Cents {
-  const paid = givenBy(w, fromId).reduce((sum, one) => sum + one.tax, 0);
+  const before = hadBefore(w, fromId, toId);
   for (let tax = 0; ;) {
     // Each time a part of what was added the time before: it ends at the sum that pays for itself.
-    const next = Math.max(tax, taxOnEstate(w.pack.params.estate.tax, hadOf(w, fromId, [{ personId: toId, value: value + tax }])) - paid);
+    const next = Math.max(tax, taxOnMore(w, before, value + tax));
     if (next === tax) return tax;
     tax = next;
   }
 }
 
-/**
- * Works out the tax on each part, and writes it there: on the whole of them, together with what the dead had given in the years before and the tax they had paid for it, less that tax: to give it away the day
- * before changes nothing. Shared in proportion to what each has now, and never more than that.
- */
-export function taxParts(w: World, deadId: Id, parts: EstatePart[]): void {
-  const left = parts.reduce((sum, { value }) => sum + value, 0), paid = givenBy(w, deadId).reduce((sum, one) => sum + one.tax, 0);
-  const due = Math.min(left, Math.max(0, taxOnEstate(w.pack.params.estate.tax, hadOf(w, deadId, parts)) - paid));
-  const each = shareOut(due, parts.map(({ value }) => BigInt(value)));
-  parts.forEach((part, i) => (part.tax = Math.min(part.value, each[i]!)));
+/** Works out the tax on each part, and writes it there: together with what they had been given in the years before, less what was paid for that. To give it away the day before changes nothing. */
+export function taxParts(w: World, deadId: Id, parts: readonly EstatePart[]): void {
+  for (const part of parts) part.tax = Math.min(part.value, taxOnMore(w, hadBefore(w, deadId, part.personId), part.value));
 }
 
 // ---- How it is paid

@@ -3,7 +3,7 @@
  * themself are divided: what is under them does not move. Called by people.ts once their loans are paid and what they had promised has come back.
  */
 import { note } from './bonds';
-import { yearsBetween } from './calendar';
+import { addMonths, yearsBetween } from './calendar';
 import { companiesOf, transferShares } from './captable';
 import { duesOf, givenBy, hadBy, passDues, payAtOnce, shareOut, taxParts, worthForTax } from './estateTax';
 import { basisOf } from './basis';
@@ -15,7 +15,7 @@ import { tellEstate } from './legacy';
 import type { EstateTold } from './legacy';
 import { WORLD } from './types';
 import type { Bequest, Cents, EstatePart, Id, Relation, World } from './types';
-import { companyOf } from './util';
+import { companyOf, mulDiv } from './util';
 
 /** A part of the whole, exact: three children of three children have a ninth, and not nearly. */
 interface Part { num: bigint; den: bigint }
@@ -89,8 +89,9 @@ function byRule(w: World, deadId: Id): Parts {
   let left = ALL;
   if (spouseId !== null && spouseId !== w.playerId && isAlive(w, spouseId)) {
     const together = childrenOf(w, deadId).some((id) => kinOf(w, id).parents.includes(spouseId));
-    const years = yearsBetween(w.persons[deadId]!.wed!.day, w.day);
-    const whole = together ? 1000 : Math.min(1000, Math.round(1000 * years * w.pack.params.estate.split.spouseY));
+    const wed = w.persons[deadId]!.wed, years = wed === undefined ? 0 : yearsBetween(wed.day, w.day);
+    // Of whom no wedding is written it was before the game began, and they have a child who began it.
+    const whole = together || wed === undefined ? 1000 : Math.min(1000, Math.round(1000 * years * w.pack.params.estate.split.spouseY));
     const theirs = outOf(whole, 1000 * (children.length + 1));
     left = { num: theirs.den - theirs.num, den: theirs.den };
     const others: Parts = new Map();
@@ -173,7 +174,7 @@ export function divide(w: World, deadId: Id, onlyId: Id | null = whoHasTheRest(w
   for (const companyId of companiesOf(w, deadId)) {
     const held = companyOf(w, companyId).shares[deadId]!;
     const had = [...divideUp(held, sayOf(will?.shares[companyId]), order)].filter(([, shares]) => shares > 0);
-    // What all of them were worth is divided, and not worked out for each: the tax is the same however many they are.
+    // What all of them were worth is divided, and not worked out for each: together they have neither more nor less.
     const worth = shareOut(worthForTax(w, companyId, held), had.map(([, shares]) => BigInt(shares)));
     had.forEach(([id, shares], i) => {
       of(id).shares.push([companyId, shares]);
@@ -187,9 +188,36 @@ export function divide(w: World, deadId: Id, onlyId: Id | null = whoHasTheRest(w
 }
 
 /**
+ * To be asked before anything is moved: what the dead owe beyond all they have is owed by whoever they gave something to in the last years, when they retired too, each in proportion to what it was worth and
+ * never beyond it, in yearly parts as a tax; or who gives everything away the day before they die would take their debts with them. As it is for who is about to lose the game (`callBackGifts`), but nobody
+ * has to sell on that day.
+ */
+export function askThoseGiven(w: World, deadId: Id): void {
+  const { gifts: { answerYears }, tax: { years } } = w.pack.params.estate;
+  const beyond = Math.max(0, -balance(w, deadId)) + duesOf(w, deadId) - Math.max(0, balance(w, deadId)) - companiesOf(w, deadId).reduce((sum, id) => sum + worthForTax(w, id, companyOf(w, id).shares[deadId]!), 0);
+  if (beyond <= 0) return;
+  const had = new Map<Id, Cents>();
+  for (const { from, to, day, value } of w.gifts) if (from === deadId && addMonths(day, 12 * answerYears) > w.day && isAlive(w, to)) had.set(to, (had.get(to) ?? 0) + value);
+  const all = [...had.values()].reduce((sum, one) => sum + one, 0), asked = Math.min(beyond, all);
+  if (asked === 0) return;
+  // The few cents that do not divide are of the first who can still bear one: so nobody is asked for more than they had.
+  const each = [...had].map(([to, value]) => ({ to, value, left: mulDiv(asked, value, all).quotient }));
+  let rest = asked - each.reduce((sum, { left }) => sum + left, 0);
+  for (const one of each) {
+    if (rest > 0 && one.left < one.value) {
+      one.left += 1;
+      rest -= 1;
+    }
+    if (one.left === 0) continue;
+    w.taxDue.push({ personId: one.to, fromId: deadId, left: one.left, parts: years, nextDay: addMonths(w.day, 12) });
+    if (one.to === w.playerId) tellEstate(w, 'giftAnswers', { personId: deadId }, { owed: one.left, n: years });
+  }
+}
+
+/**
  * Moves it: cash, then shares, then the tax from each; what the shares had cost goes along (`Person.basis`), the part of who is to be played included, for `passOn` to take from there. Returns the parts as
  * they came to be, the tax written in them. What the dead had below zero, and what they still owed of another tax, is owed by the heirs, each for their part and never for more than they have had: what
- * is beyond that is owed by nobody any more (R231).
+ * is beyond that is owed by nobody any more (R231), but for who was given something lately (`askThoseGiven`).
  */
 export function settleEstate(w: World, deadId: Id, parts: EstatePart[]): EstatePart[] {
   if (isMended(w, deadId, new Set(companiesOf(w, deadId)))) tellEstate(w, 'willMended', { personId: deadId }, {});
@@ -230,13 +258,13 @@ export function settleEstate(w: World, deadId: Id, parts: EstatePart[]): EstateP
 export interface Slight { personId: Id; against: Id; weight: number }
 
 /**
- * Who feels left out by those parts: by what each would have had without a will, what they were given in these years included, or it would be enough to give it all away before. Not a small child, who does not
- * reckon; and nobody where nothing is.
+ * Who feels left out by those parts: by what each would have had without a will, what they were given in these years included, or it would be enough to give it all away before; but for what was divided when
+ * they retired, that was reckoned on that day. Not a small child, who does not reckon; and nobody where nothing is.
  */
 export function slightsOf(w: World, deadId: Id, parts: readonly EstatePart[]): Slight[] {
   const { slighted: { below, most } } = w.pack.params.estate, least = w.pack.params.bonds.weights.slighted;
-  const had = new Map<Id, Cents>();
-  for (const { to, value } of givenBy(w, deadId)) had.set(to, (had.get(to) ?? 0) + value);
+  const had = new Map<Id, Cents>(), retired = w.dynasty?.heads.find(({ personId }) => personId === deadId)?.to ?? null;
+  for (const { to, value, day } of givenBy(w, deadId)) if (retired === null || day > retired) had.set(to, (had.get(to) ?? 0) + value);
   for (const { personId, value } of parts) had.set(personId, (had.get(personId) ?? 0) + value);
   const all = [...had.values()].reduce((sum, one) => sum + one, 0);
   const against = [...had].reduce<[Id, Cents] | null>((first, one) => (first === null || one[1] > first[1] ? one : first), null)?.[0];

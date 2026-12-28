@@ -2,6 +2,7 @@
  * Who is what to whom, and the three questions that hang on it: of whom the player is told, with whom a deal is one with themself, and who lives on their money.
  * It walks `Person.kin` and the ids kept in `Past`, and nothing else; it asks nobody's surname.
  */
+import { personOf } from './beside';
 import { yearsBetween } from './calendar';
 import type { Id, Kin, Relation, World } from './types';
 
@@ -13,8 +14,16 @@ export function kinOf(w: World, id: Id): Kin {
   return { parents: past?.parentIds ?? [], partners: past?.spouseIds ?? [], children: past?.childIds ?? [], ...(past?.formerIds !== undefined && { former: past.formerIds }), ...(past?.fromId !== undefined && { from: past.fromId }) };
 }
 
-/** Whom they are married to today; null for nobody. */
-export const spouseOf = (w: World, id: Id): Id | null => w.persons[id]?.wed?.to ?? null;
+/**
+ * Whom they are married to today; null for nobody. The one place where it is said: of the parents of who begins a game no wedding is written (`addParents`, family.ts), but they are married as any other two are, by
+ * their tree, as long as both are there and have not parted (R267). Who is played has always one written (`writeWedding`, household.ts).
+ */
+export function spouseOf(w: World, id: Id): Id | null {
+  const person = w.persons[id];
+  if (person?.wed !== undefined) return person.wed.to;
+  if (person?.kin === undefined || person.deathDay !== null || person.kin.partners.length === 0) return null;
+  return lastingPartners(w, id).find((other) => w.persons[other]?.deathDay === null && w.persons[other].wed === undefined) ?? null;
+}
 
 /** Who is married to them or was until death; never who they have separated from, by what either of the two says. */
 export const lastingPartners = (w: World, id: Id): Id[] => {
@@ -194,7 +203,7 @@ const DAYS_OF_AGE = 366 * OF_AGE;
 
 /** Whether they are alive and not of age yet; a list of the world that is of grown people asks it of who was born while it went on. */
 export function isMinor(w: World, id: Id): boolean {
-  const person = w.persons[id];
+  const person = personOf(w, id);
   return person !== undefined && person.deathDay === null && w.day - person.birthDay < DAYS_OF_AGE && yearsBetween(person.birthDay, w.day) < OF_AGE;
 }
 

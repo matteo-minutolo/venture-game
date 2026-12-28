@@ -11,7 +11,7 @@ import { ActionForm } from '../actions/ActionForm';
 import { AmountInput } from '../AmountInput';
 import { Fact, Panel } from '../Panel';
 import { PickPerson } from './Heirs';
-import { moneyText, nameOf } from './words';
+import { moneyText, nameOf, ruleOf } from './words';
 
 const t = estatePage.gifts;
 
@@ -75,7 +75,7 @@ export function Gifts({ view }: { view: EstateNowView }) {
       </Panel>
       <div>
         <Panel title={t.back}>
-          <ul className="estate-notes"><li>{years.counts}</li><li>{years.answers}</li><li>{left === 0 ? t.leftNone : left === 1 ? t.leftOne : fill(t.left, { n: fmtNumber(left) })}</li></ul>
+          <ul className="estate-notes"><li>{fill(t.taxRule, ruleOf(view.taxRule))}</li><li>{years.counts}</li><li>{years.answers}</li><li>{left === 0 ? t.leftNone : left === 1 ? t.leftOne : fill(t.left, { n: fmtNumber(left) })}</li></ul>
         </Panel>
         <Made gifts={view.gifts} />
       </div>

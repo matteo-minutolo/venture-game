@@ -14,7 +14,7 @@ const heir = (person: LifePerson, relation: HeirView['relation'], more: Partial<
 /** With no will: equal parts, and nobody left who decides for the group. */
 export const ESTATE_NO_WILL: EstateView = {
   isOfAge: true, held: [{ company: ALFA, isHolding: false, part: 0.6, isMine: true }, { company: GROUP, isHolding: true, part: 1, isMine: true }],
-  total: 12_000_000_00, cash: 1_500_000_00, tax: 900_000_00, taxYears: 5, untaxed: 3_000_000_00,
+  total: 12_000_000_00, cash: 1_500_000_00, tax: 900_000_00, taxYears: 5, taxRule: { exempt: 1_000_000_00, rate: 0.05 },
   heirs: [heir(LEO, 'child', { part: 0.3334 }), heir(NINA, 'child', { isMinor: true }), heir(BRUNO, 'spouse', {})],
   rules: [
     { company: ALFA, isHolding: false, value: 2_400_000_00, part: 0.6, inside: 0, now: { id: ANNA.id, name: 'Anna Bruni', kind: 'person' }, after: null, isSure: false, isMine: false },
@@ -68,7 +68,7 @@ export const HEIR_DAY: HeirDayView = {
   held: [
     { company: GROUP, isHolding: true, inside: 3, part: 0.5, ruler: null, leader: ruler(NINA) }, { company: ALFA, isHolding: false, inside: 0, part: 0.6, ruler: ruler(LEO), leader: ruler(LEO) },
   ],
-  value: 6_000_000_00, tax: 450_000_00, firstMonth: null, seats: [ALFA], ways: [{ company: ALFA, most: 120_000_00 }], pacts: [], houseM: 0, others: [{ person: NINA, value: 6_000_000_00, tax: 450_000_00 }],
+  isLeftOut: false, value: 6_000_000_00, tax: 450_000_00, firstMonth: null, seats: [ALFA], ways: [{ company: ALFA, most: 120_000_00 }], pacts: [], houseM: 0, others: [{ person: NINA, value: 6_000_000_00, tax: 450_000_00 }],
   need: { dues: [{ fromId: ANNA.id, from: ANNA, left: 360_000_00, parts: 4, nextIso: '2061-06-01' }], left: 360_000_00, part: 90_000_00, parts: 4, cash: 410_000_00, earnedY: 60_000_00, shortIso: null },
   posts: [{ companyId: ALFA.id, companyName: 'Alfa', kind: 'ceo', area: null }, { companyId: GROUP.id, companyName: 'Bruni Partecipazioni', kind: 'chair', area: null }],
   gone: { person: ANNA, bornIso: '1991-04-02', dayIso: '2060-06-01', age: 69, years: 35, life: LIFE_OF_ANNA },
@@ -109,7 +109,7 @@ const line = (id: number, kind: NewsView['kind'], about: LifePerson | null, data
 export const ESTATE_TOLD = [
   line(-1, 'willWritten', null, { how: 'first' }), line(-2, 'willMended', ANNA), line(-3, 'giftMade', LEO, { companies: 1, tax: 20_000_00 }), line(-4, 'giftAnswers', LEO, { cash: 40_000_00 }),
   line(-5, 'headDied', ANNA, { age: 69 }), line(-6, 'headRetired', ANNA, { age: 66 }), line(-7, 'inherited', ANNA, { cash: 500_000_00, companies: 2 }), line(-8, 'slighted', NINA), line(-9, 'reconciled', NINA),
-  line(-10, 'seatsPassed', ANNA, { n: 1 }, ALFA), line(-11, 'leaderless', ANNA, {}, ALFA), line(-12, 'affairsClosed', ANNA, { sum: 60_000_00 }), line(-13, 'promiseCut', RITA, {}, ALFA), line(-14, 'contactsPassed', ANNA, { n: 4 }),
+  line(-10, 'seatsPassed', ANNA, { n: 1 }, ALFA), line(-11, 'leaderless', ANNA, {}, ALFA), line(-11, 'seatsLeft', ANNA, { n: 14 }), line(-12, 'affairsClosed', ANNA, { sum: 60_000_00 }), line(-13, 'promiseCut', RITA, {}, ALFA), line(-14, 'contactsPassed', ANNA, { n: 4 }),
   line(-15, 'estateTax', null, { tax: 450_000_00, n: 5, part: 90_000_00 }), line(-16, 'taxPart', null, { part: 90_000_00, left: 360_000_00 }), line(-17, 'taxOver', null), line(-18, 'taxSale', null, { sum: 90_000_00 }, ALFA),
   line(-19, 'pactMade', RITA, {}, ALFA), line(-20, 'pactRenewed', null, { n: 5 }, ALFA), line(-21, 'pactLeft', RITA, { why: 'esteem' }, ALFA), line(-22, 'pactLed', RITA, {}, ALFA), line(-23, 'pactOver', null, {}, ALFA),
   line(-27, 'taxWaits', null, { left: 270_000_00 }), line(-28, 'estateSold', NINA, { companies: 2 }),
@@ -146,7 +146,7 @@ export const ESTATE_LARGE: EstateView = (() => {
   const now = { id: ANNA.id, name: 'Anna Bruni', kind: 'person' };
   const rules = [{ company: GROUP, isHolding: true, value: 62_000_000_00, part: 0.9, inside: 9, now, after: null, isSure: false, isMine: false }, ...names.map((name, i) => ({ company: { id: 40 + i, name }, isHolding: false, value: (19 - i) * 700_000_00, part: i % 3 === 0 ? 1 : i % 3 === 1 ? 0.55 : 0.24, inside: 0, now: i % 3 === 2 ? null : now, after: null, isSure: false, isMine: false }))];
   const cash = 9_400_000_00, total = cash + rules.reduce((sum, { value }) => sum + value, 0);
-  return divided({ ...ESTATE_NO_WILL, total, cash, tax: Math.round(total * 0.17), untaxed: 3_000_000_00, rules, relatives, heirs: [], held: rules.map(({ company, isHolding, part, now }) => ({ company, isHolding, part, isMine: now !== null })) }, null, relatives.slice(0, 5).map(({ person }) => person.id));
+  return divided({ ...ESTATE_NO_WILL, total, cash, tax: Math.round(total * 0.17), rules, relatives, heirs: [], held: rules.map(({ company, isHolding, part, now }) => ({ company, isHolding, part, isMine: now !== null })) }, null, relatives.slice(0, 5).map(({ person }) => person.id));
 })();
 
 /** Many generations: the first half of a book of three hundred years. */

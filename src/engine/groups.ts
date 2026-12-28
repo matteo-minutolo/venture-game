@@ -10,7 +10,7 @@ import { holdingCostsM, holdingsById, isHolding, levelsUnder, moneyPart, topHold
 import { isByIdea } from './ideaWorth';
 import { isHoldingId } from './holdingIds';
 import { isHouse } from './houses';
-import { isReal } from './identities';
+import { isReal, isRealCompany } from './identities';
 import { addNews } from './news';
 import { leaveTalent } from './team';
 import { yearsBetween, ymd } from './calendar';
@@ -108,7 +108,7 @@ function mayHaveOne(w: World, personId: Id): boolean {
 function owners(w: World): { ownerId: Id; companies: Company[] }[] {
   const byOwner = new Map<Id, Company[]>();
   for (const c of companiesById(w)) {
-    if (!isGrown(c) || w.identities?.companies[c.id] !== undefined || isByIdea(w, c)) continue;
+    if (!isGrown(c) || isRealCompany(w, c.id) || isByIdea(w, c)) continue;
     const ownerId = controllerOf(c.shares, c.sharesOutstanding);
     if (ownerId === null || !mayHaveOne(w, ownerId)) continue;
     const theirs = byOwner.get(ownerId);
@@ -217,7 +217,7 @@ function makePacts(w: World, families: Set<Id>, isTurnOf: (id: Id) => boolean): 
   const { pact } = w.pack.params.holding.groups;
   for (const c of companiesById(w)) {
     if (!isGrown(c) || !isTurnOf(c.id) || hash01(w.seed, GROUP_DRAW, EACH_YEAR, w.day, c.id, FOR.pact) >= pact) continue;
-    if (w.identities?.companies[c.id] !== undefined || isByIdea(w, c) || controllerOf(c.shares, c.sharesOutstanding) !== null || !isFree(w, c)) continue;
+    if (isRealCompany(w, c.id) || isByIdea(w, c) || controllerOf(c.shares, c.sharesOutstanding) !== null || !isFree(w, c)) continue;
     const members = whoTogether(w, c), [first, second] = members, ids = members.map(({ holderId }) => holderId);
     if (first === undefined || second === undefined || roomIn(w) <= 0 || !ids.every((id) => mayHaveOne(w, id) && !families.has(w.persons[id]!.familyId))) continue;
     const isOfTwo = members.length === 2 && first.shares <= NEARLY_AS_MUCH * second.shares;

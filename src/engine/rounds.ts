@@ -76,7 +76,18 @@ function commitmentsById(round: Round): { holderId: Id; amount: Cents }[] {
 }
 
 function committedTotal(round: Round): Cents {
-  return Object.values(round.commitments).reduce((sum, amount) => sum + amount, 0);
+  let sum = 0;
+  for (const key in round.commitments) sum += round.commitments[key as unknown as Id]!;
+  return sum;
+}
+
+/** What has been put in each open round so far, kept beside the world and never saved: it is asked every day, and changes when somebody commits or takes it back. */
+const soFar = new WeakMap<Round, Cents>();
+
+function putInSoFar(round: Round): Cents {
+  let sum = soFar.get(round);
+  if (sum === undefined) soFar.set(round, sum = committedTotal(round));
+  return sum;
 }
 
 /** The company's latest round, or undefined if it had none lately. */
@@ -440,6 +451,7 @@ export function commit(w: World, roundId: Id, holderId: Id, amount: Cents): 'ok'
   withdraw(w, roundId, holderId);
   transfer(w, holderId, ESCROW, amount, 'investment');
   round.commitments[holderId] = amount;
+  soFar.delete(round);
   return 'ok';
 }
 
@@ -453,6 +465,7 @@ export function withdraw(w: World, roundId: Id, holderId: Id): void {
   if (round.status !== 'open' || amount === undefined) return;
   transfer(w, ESCROW, holderId, amount, 'refund');
   delete round.commitments[holderId];
+  soFar.delete(round);
   if (round.seatRequests.includes(holderId)) round.seatRequests = round.seatRequests.filter((id) => id !== holderId);
 }
 
@@ -645,10 +658,10 @@ function forgetOldRounds(w: World): void {
  * Whether newcomers no longer bother to ask: the target is covered and, the better
  * the reputation of the company, asked for beyond that.
  */
-function isFull(w: World, round: Round): boolean {
+export function isFull(w: World, round: Round): boolean {
   const { crowding } = w.pack.params.model.reputation;
   const renown = Math.max(0, companyOf(w, round.companyId).nameFactor - 1);
-  return committedTotal(round) >= round.targetAmount * (1 + crowding * renown);
+  return putInSoFar(round) >= round.targetAmount * (1 + crowding * renown);
 }
 
 /**

@@ -94,9 +94,8 @@ test('somebody says yes to teaching the player, and is mourned when they die', a
   await go(page, /^Persone/);
   await page.getByRole('button', { name: 'Mentore e allievi 1' }).click();
   await expect(page.getByTestId('known-person')).toHaveCount(1);
-  await runTill(page, async () => /2028/.test((await page.getByTestId('date').textContent())!), '4', 120_000);
-  // While time runs at its most a page is asked again only now and then; once it stands still, at once.
-  await page.getByRole('button', { name: 'Pausa', exact: true }).click();
+  // And no further: at full speed years go by while the page is looked at, and what is told of that January is no longer among the latest news.
+  await runUntil(page, '2028-01-01', '4', 120_000);
   await expect(page.getByRole('button', { name: 'Mentore e allievi 0' })).toBeVisible();
   await go(page, /^Panoramica/);
   await expect(page.locator('.news-line').filter({ hasText: /^Hai perso .+, che ti faceva da mentore\.$/ })).toBeVisible();
@@ -166,7 +165,7 @@ test('who loses their company to the player becomes a rival, and peace is made i
       await expect(panel).toContainText(/Potrai chiedere di nuovo dal \d+ \p{L}+ \d{4}/u);
     }
     return (await panel.locator('.tie-rival').count()) === 0;
-  }, '3', 360_000);
+  }, '4', 360_000);
   await expect(panel).toContainText('Avete fatto pace');
   await go(page, /^Panoramica/);
   await expect(page.locator('.news-line').filter({ hasText: `La rivalità con ${name} è finita.` })).toBeVisible();
@@ -186,6 +185,8 @@ test('money lent to a friend is told of when its months are over, with what it h
   await expect(loans).toHaveCount(2);
   // The one of the ready-made world is over first, then this one.
   await runTill(page, async () => (await loans.count()) === 0, '3', 120_000);
+  // And no further: on a slow machine two months go by before the page is looked at, and what is over is no longer among the latest.
+  await page.getByRole('button', { name: 'Pausa', exact: true }).click();
   await go(page, /^Decisioni/);
   const over = page.getByTestId('life-ends').getByRole('listitem').filter({ hasText: /restituisce|perduti/ }).first();
   await expect(over).toContainText('Piero Bruno');

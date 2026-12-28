@@ -8,11 +8,13 @@ import { issueShares, transferShares } from '../../src/engine/captable';
 import { boundUntil } from '../../src/engine/careers';
 import { setExtra } from '../../src/engine/columns';
 import * as estate from '../../src/engine/estate';
-import { duesOf, worthForTax } from '../../src/engine/estateTax';
+import { divide, slightsOf } from '../../src/engine/estate';
+import { settleDeath } from '../../src/engine/people';
+import { duesOf, taxParts, worthForTax } from '../../src/engine/estateTax';
 import { fameOf } from '../../src/engine/fame';
 import { ideaQuality } from '../../src/engine/founding';
 import { openMotion } from '../../src/engine/governance';
-import { livingCosts } from '../../src/engine/household';
+import { livingCostM, livingCosts } from '../../src/engine/household';
 import { mayTrade } from '../../src/engine/inside';
 import { checkInvariants } from '../../src/engine/invariants';
 import { applicationBlock, incomeM } from '../../src/engine/jobs';
@@ -20,7 +22,7 @@ import { kinOf } from '../../src/engine/kin';
 import { balance, totalCash, transfer } from '../../src/engine/ledger';
 import { tradableToday } from '../../src/engine/listed';
 import { separationTerms } from '../../src/engine/marriage';
-import { applyCommand } from '../../src/engine/player';
+import { applyCommand, stepPlayerMonth } from '../../src/engine/player';
 import { playerEscrow } from '../../src/engine/playerBooks';
 import { canTake, rolesOf } from '../../src/engine/roles';
 import { deserialize, serialize } from '../../src/engine/save';
@@ -288,7 +290,7 @@ describe('what passes', () => {
     goOnAs(w, son);
     expect(totalCash(w)).toBe(before);
     const left = w.taxDue.filter(({ personId, fromId }) => personId === son && fromId === w.dynasty!.founderId).reduce((sum, due) => sum + due.left, 0);
-    expect(tax).toBeGreaterThan(1_000_000_00);
+    expect(tax).toBeGreaterThan(100_000_00);
     expect(w.player!.taxPaidTotal - taxPaidTotal).toBe(tax - left);
     expect(said(w, 'estateTax')).toMatchObject([{ data: { tax } }]);
     expect(w.persons[w.dynasty!.heads[0]!.personId]).toBeUndefined();
@@ -496,6 +498,19 @@ describe('a child who is played', () => {
     whole(w);
   }, 60_000);
 
+  it('lives on money they have promised elsewhere too: it is taken back for what living costs', () => {
+    const { w, daughter } = young();
+    const c = mkCompany(w), seller = mkPerson(w).id;
+    issueShares(w, c.id, seller, 1_000);
+    transfer(w, WORLD, daughter, Math.max(0, 50_000_00 - balance(w, daughter)), 'seed');
+    const all = balance(w, daughter);
+    expect(applyCommand(w, { c: 'offerBuyPrivate', companyId: c.id, sellerId: seller, shares: 1, pricePerShare: all })).toEqual({ ok: true });
+    const costs = livingCostM(w);
+    stepPlayerMonth(w);
+    expect([balance(w, daughter), w.player!.offers]).toEqual([all - costs, {}]);
+    expect(said(w, 'pendingCancelled').map(({ data }) => data.reason)).toEqual(['living']);
+  });
+
   it('does not go bankrupt before eighteen, however poor: living costs what there is; then they earn as who begins', () => {
     const { w, daughter } = young();
     transfer(w, WORLD, daughter, 100_00, 'seed');
@@ -623,6 +638,63 @@ describe('retiring', () => {
     whole(w);
     expect(w.persons[me]).toBeDefined();
   }, 60_000);
+
+  it('what somebody has had of who retires counts with what they are left later: there is not another million untaxed; nor is anybody slighted twice', () => {
+    const { w, me, son } = ready();
+    w.wills = {};
+    transfer(w, WORLD, me, 30_000_000_00, 'seed');
+    const { parts } = retirementTerms(w)!, { tax: theirs, value } = parts.find(({ personId }) => personId === son)!;
+    expect(value).toBeGreaterThan(1_000_000_00);
+    expect(applyCommand(w, { c: 'retire', heirId: son, tax: parts.reduce((sum, { tax }) => sum + tax, 0) })).toEqual({ ok: true });
+    expect(w.gifts).toContainEqual({ from: me, to: son, day: w.day, companyId: null, shares: 0, value: value - theirs, tax: theirs });
+    whole(w);
+    // Of what each is left later all is taxed, where they have had their million already.
+    w.persons[me]!.deathDay = w.day;
+    const last = divide(w, me);
+    expect(slightsOf(w, me, last)).toEqual([]);
+    taxParts(w, me, last);
+    for (const part of last) {
+      const had = w.gifts.filter(({ from, to }) => from === me && to === part.personId).reduce((sum, one) => sum + one.value + one.tax, 0);
+      if (had > 1_000_000_00) expect(Math.abs(part.tax - 0.05 * part.value)).toBeLessThanOrEqual(1);
+    }
+    expect(last.some(({ personId, tax }) => personId === son && tax > 0)).toBe(true);
+  });
+
+  it('nobody is slighted twice by the same person: what was divided on the day they retired is not reckoned again on the day they die', () => {
+    const { w, me, son, spouse } = ready();
+    w.wills = { [me]: { day: w.day, heirId: son, shares: {}, cash: [], rest: [[son, 1000]] } };
+    transfer(w, WORLD, me, 30_000_000_00, 'seed');
+    // One of before they retired was reckoned on that day too.
+    w.gifts.push({ from: me, to: son, day: w.day - 30, companyId: null, shares: 0, value: 5_000_000_00, tax: 0 });
+    const notes = () => (w.bonds[spouse] ?? []).flatMap(({ notes: all }) => all.filter(([kind]) => kind === 'slighted')).length;
+    expect(applyCommand(w, { c: 'retire', heirId: son, tax: retirementTerms(w)!.tax })).toEqual({ ok: true });
+    expect(notes()).toBe(1);
+    w.day += 40;
+    w.persons[me]!.deathDay = w.day;
+    expect(slightsOf(w, me, divide(w, me))).toEqual([]);
+    settleDeath(w, me);
+    expect(notes()).toBe(1);
+  });
+
+  it('who retired and dies owing more than they have: all who had something of them answer for it, each in proportion, and who is played is told that it is theirs to pay', () => {
+    const { w, me, son } = ready();
+    w.wills = {};
+    transfer(w, WORLD, me, 50_000_000_00, 'seed');
+    expect(applyCommand(w, { c: 'retire', heirId: son, tax: retirementTerms(w)!.tax })).toEqual({ ok: true });
+    w.taxDue = [{ personId: me, fromId: 1, left: 20_000_000_00, parts: 5, nextDay: w.day + 100 }];
+    w.day += 40;
+    w.persons[me]!.deathDay = w.day;
+    const had = new Map<Id, number>();
+    for (const { from, to, value } of w.gifts) if (from === me) had.set(to, (had.get(to) ?? 0) + value);
+    const beyond = 20_000_000_00 - balance(w, me), all = [...had.values()].reduce((sum, one) => sum + one, 0);
+    settleDeath(w, me);
+    const asked = w.taxDue.filter(({ fromId }) => fromId === me);
+    expect(asked.reduce((sum, { left }) => sum + left, 0)).toBe(beyond);
+    expect(asked.map(({ personId }) => personId).sort()).toEqual([...had.keys()].sort());
+    for (const { personId, left } of asked) expect(Math.abs(left - (beyond * had.get(personId)!) / all)).toBeLessThanOrEqual(1);
+    const mine = asked.find(({ personId }) => personId === son)!.left;
+    expect(said(w, 'giftAnswers').map(({ personId, data }) => [personId, data])).toEqual([[me, { owed: mine, n: 5 }]]);
+  });
 
   it('is once for each: who has been played is not played again, whoever dies or retires', () => {
     const { w, me, son, spouse } = ready();

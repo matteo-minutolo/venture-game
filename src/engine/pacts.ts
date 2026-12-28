@@ -5,6 +5,7 @@
 import { syncBoard } from './board';
 import { opinionOf, seenOpinion } from './bonds';
 import { addMonths } from './calendar';
+import { votesMoved } from './inOrder';
 import { isMinor, relationOf } from './kin';
 import { tellEstate } from './legacy';
 import type { PactLeft } from './legacy';
@@ -126,6 +127,7 @@ export function carryOutPact(w: World, playerId: Id, cmd: PactCommand): CommandR
 /** The votes of the company are counted otherwise from now on: its board follows, if it is not voting, and those under it; and of a holding it is seen at once whether its holders still disagree. */
 function follow(w: World, c: Company): void {
   forgetVoices(w, c.id);
+  votesMoved(c);
   judgeHolding(w, c);
   syncBoard(w, c);
 }

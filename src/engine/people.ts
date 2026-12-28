@@ -1,9 +1,10 @@
 /** People: generation, ageing, death and succession. */
 import { averageAbility } from './abilities';
+import { personCame } from './beside';
 import { addMonths, yearsBetween } from './calendar';
 import { companiesOf, transferShares } from './captable';
 import { setExtra } from './columns';
-import { divide, settleEstate } from './estate';
+import { askThoseGiven, divide, settleEstate } from './estate';
 import { estateRules, passDues } from './estateTax';
 import { initialFame } from './fame';
 import { basisOf } from './basis';
@@ -13,7 +14,7 @@ import { freeFirstName } from './identities';
 import { balance, newId, transfer } from './ledger';
 import { ownsDeath } from './health';
 import { isMinor, isTold, relationOf, relativesOf, sharesFamily, spendsAsPlayer } from './kin';
-import { houseOf } from './houses';
+import { bornHouseOf, houseOf } from './houses';
 import { isFamilyKinId, isKinId, newHouseKinId, newKinId } from './kinIds';
 import { tellEstate } from './legacy';
 import { payLoansOf } from './lifeEvents';
@@ -64,6 +65,12 @@ function createFamily(w: World, name: string): Family {
   return family;
 }
 
+/** Ascending also where the family has somebody who came into the world for one: their ids are higher than those of anybody the world has made since. */
+function joinFamily({ memberIds }: Family, id: Id): void {
+  memberIds.push(id);
+  if ((memberIds.at(-2) ?? 0) > id) memberIds.sort((a, b) => a - b);
+}
+
 /** Adds an adult to the world; without `familyId`, the first of a new family. */
 export function createPerson(
   w: World,
@@ -98,12 +105,13 @@ export function createPerson(
     ...(flat !== undefined && { flat }),
   };
   w.persons[person.id] = person;
-  w.families[person.familyId]!.memberIds.push(person.id);
+  personCame(w, person);
+  joinFamily(w.families[person.familyId]!, person.id);
   return person;
 }
 
 /** Who comes into the world for the family of the player, with all that they are already decided: nothing here is drawn. */
-export interface NewKin extends Pick<Person, 'firstName' | 'lastName' | 'sex' | 'birthDay' | 'look' | 'traits' | 'gifts' | 'kin'> {
+export interface NewKin extends Pick<Person, 'firstName' | 'lastName' | 'sex' | 'birthDay' | 'look' | 'traits' | 'gifts' | 'kin' | 'adopted'> {
   /** Null for who has a family of their own that the world does not know. */
   familyId: Id | null;
   /** For which family they come: that of the player, if not said, or one of the great ones of the world, and then with an id of that range. */
@@ -125,13 +133,15 @@ export function bringKin(w: World, { familyId, firstName, lastName, sex, birthDa
   if (family === undefined) throw new Error(`unknown family ${familyId}`);
   const { country, currency } = w.pack;
   const person: Person = {
-    id, firstName, lastName, sex, birthDay, deathDay: null, familyId: family.id, country, currency, repIndustry: startingFame(w, id, family.id), repPublic: 0, isPlayer: false,
+    id, firstName, lastName, sex, birthDay, deathDay: null, familyId: family.id, country, currency, repIndustry: 0, repPublic: 0, isPlayer: false,
     // Where abilities do not grow each has one for ever: as good as anybody.
     ...(!w.pack.params.abilities.grows && { flat: averageAbility(w) }),
   };
-  for (const key of ['look', 'traits', 'kin', 'gifts'] as const) if (extras[key] !== undefined) setExtra(person, key, extras[key]);
+  for (const key of ['look', 'traits', 'kin', 'gifts', 'adopted'] as const) if (extras[key] !== undefined) setExtra(person, key, extras[key]);
   w.persons[id] = person;
-  family.memberIds.push(id);
+  personCame(w, person);
+  joinFamily(family, id);
+  person.repIndustry = startingFame(w, id, bornHouseOf(w, id) ?? family.id);
   return person;
 }
 
@@ -287,6 +297,7 @@ export function settleDeath(w: World, personId: Id): EstatePart[] {
   payLoansOf(w, dead.id);
   // Of whose family nothing is written, but that they have one, it goes to the eldest of it as in all the others.
   if (estateRules(w, dead) !== null && dead.kin !== undefined) {
+    askThoseGiven(w, dead.id);
     const parts = divide(w, dead.id);
     if (parts.length === 0) return leaveToNobody(w, dead);
     passInvestorProfile(w, dead, parts.map((part) => w.persons[part.personId]!).find(({ id }) => id !== w.playerId && !isMinor(w, id)));

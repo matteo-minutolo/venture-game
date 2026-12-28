@@ -4,7 +4,7 @@
  * the heir they have named, by the same roads and at the same price.
  */
 import { giftsOf, ownStudies, startCareer } from './abilities';
-import { forgetSeatNews, syncBoard } from './board';
+import { forgetSeatNews, seatClaims, syncBoard } from './board';
 import { handOnContacts, loosenTies, opinionsOfPlayer, slightedToday } from './bonds';
 import { companiesOf } from './captable';
 import { bindingPosts, meet, meetThoseOf, mostImportant } from './careers';
@@ -14,11 +14,11 @@ import { divide, settleEstate, toldOf } from './estate';
 import { duesOf, worthForTax } from './estateTax';
 import { fameOf } from './fame';
 import { promiseAgain, promisesOf, takeUpFounded } from './founded';
-import { closeMotionsOf, pendingMotions } from './governance';
+import { closeMotionsOf, isBoardVoting, pendingMotions } from './governance';
 import { copyOf } from './groupPreview';
 import { passSeats, sayAgain, saidByDead, speakAfterPassage } from './heirVotes';
 import { everyCompany, isHolding } from './holdings';
-import { livingCosts } from './household';
+import { livingCosts, writeWedding } from './household';
 import { passHouse } from './houses';
 import { discardOffers, giveBackAll } from './jobs';
 import { isMinor, isTold, relationOf, stepsFrom } from './kin';
@@ -38,7 +38,7 @@ import { rolesOf, seatOf } from './roles';
 import { withdrawAll } from './rounds';
 import { takeInCharge } from './schooling';
 import { tidySetbacks } from './setbacks';
-import { leaveAllPosts, leaveTalent, rejoinTalent } from './team';
+import { leaveAllPosts, leaveBeyondLimit, leaveTalent, rejoinTalent } from './team';
 import { countIn, traitsOf } from './traits';
 import { ESCROW } from './types';
 import type { Cents, CommandResult, ErrorCode, EstatePart, Head, Id, PassageCommand, Person, World } from './types';
@@ -214,11 +214,18 @@ function whoTheyKnow(w: World, heirId: Id): void {
 /** The first thing that is told of it, before anything is closed or divided: who dies, or retires. */
 export const tellGone = (w: World, id: Id, how: 'headDied' | 'headRetired'): void => tellEstate(w, how, { personId: id }, { age: age(w, w.persons[id]!) });
 
+/**
+ * Whether whoever goes on has had nothing of what there was, for by the law and by the will it is not theirs: others have had it, or strangers have bought it, or who has retired keeps it. Not so where there was
+ * nothing but debts. It is said before, and on the day: nobody goes on with nothing without a word of it (R267).
+ */
+export const isLeftOut = (w: World, beforeId: Id, heirId: Id, parts: readonly EstatePart[]): boolean => !parts.some(({ personId }) => personId === heirId)
+  && (parts.length > 0 || w.persons[beforeId]?.deathDay === null || w.news.some(({ kind, day, personId }) => kind === 'estateSold' && day === w.day && personId === beforeId));
+
 /** What the player reads of it on that day, in the order in which they will ask it; of their seats, last of all, `tellSeats`. */
-function tellPassage(w: World, beforeId: Id, part: EstatePart | undefined, contacts: number): void {
-  const heirId = w.playerId!;
+function tellPassage(w: World, beforeId: Id, parts: readonly EstatePart[], contacts: number): void {
+  const heirId = w.playerId!, part = parts.find(({ personId }) => personId === heirId);
   const left = w.taxDue.reduce((sum, due) => (due.personId === heirId && due.fromId === beforeId ? sum + due.left : sum), 0), { years } = w.pack.params.estate.tax;
-  tellEstate(w, 'inherited', { personId: beforeId }, part === undefined ? {} : toldOf(part));
+  tellEstate(w, 'inherited', { personId: beforeId }, part === undefined ? { ...(isLeftOut(w, beforeId, heirId, parts) && { none: 1 as const }) } : toldOf(part));
   if (part !== undefined && part.tax > 0) tellEstate(w, 'estateTax', { personId: beforeId }, { tax: part.tax, ...(left > 0 && { n: years, part: Math.ceil(left / years) }) });
   if (contacts > 0) tellEstate(w, 'contactsPassed', { personId: beforeId }, { n: contacts });
   for (const personId of slightedToday(w)) tellEstate(w, 'slighted', { personId }, {});
@@ -285,12 +292,13 @@ export function passOn(w: World, heirId: Id, why: Exclude<Head['why'], 'founded'
   const contacts = handOnContacts(w, beforeId, opinions);
   for (const key in knownTraits) if (state.met[Number(key)] !== undefined) state.knownTraits[Number(key)] = knownTraits[Number(key)]!;
   takeInCharge(w, beforeId);
+  writeWedding(w, heirId);
   beginAsPlayer(w);
   noteWithin(w, { id: heirId, state });
   const part = parts.find(({ personId }) => personId === heirId);
   // What they paid of it that day they paid as who is played: it was theirs to be.
   if (part !== undefined) state.taxPaidTotal += Math.max(0, part.tax - w.taxDue.reduce((sum, due) => (due.personId === heirId && due.fromId === beforeId ? sum + due.left : sum), 0));
-  tellPassage(w, beforeId, part, contacts);
+  tellPassage(w, beforeId, parts, contacts);
   if (before.deathDay !== null) letGoOfDead(w, [beforeId]);
   else goOnUnplayed(w, before);
 }
@@ -336,6 +344,8 @@ function layDown(w: World, me: Id): { parts: EstatePart[]; keeps: Cents } {
   transfer(w, me, ESCROW, keeps, 'inheritance');
   const promised = promisesOf(w), { deeds } = w.persons[me]!;
   const parts = settleEstate(w, me, divide(w, me));
+  // They live on, and leave what they keep to the same people: for the tax it is all one (R271).
+  for (const { personId, value, tax } of parts) if (value > 0) w.gifts.push({ from: me, to: personId, day: w.day, companyId: null, shares: 0, value: value - tax, tax });
   // They have sold nothing, and what they had promised is for the heir to keep (`takeUpFounded`).
   promiseAgain(w, promised);
   setExtra(w.persons[me]!, 'deeds', deeds);
@@ -343,12 +353,15 @@ function layDown(w: World, me: Id): { parts: EstatePart[]; keeps: Cents } {
   return { parts, keeps };
 }
 
+/** To whom one may retire: of those who may go on, whoever is of age and a relative, as whoever is named in a will is; not at the end of a long chain of weddings. */
+const heirsOfAge = (w: World, me: Id, parts: readonly EstatePart[]): Id[] => heirsToPlay(w, me, parts).filter((id) => !isMinor(w, id) && relationOf(w, me, id) !== null);
+
 /** Worked out on a copy: nothing of the world changes. Null if they may not retire. */
 export function retirementTerms(w: World): RetirementTerms | null {
   if (retirementBlock(w) !== null) return null;
   const copy = copyOf(w), me = w.playerId!;
   const { parts, keeps } = layDown(copy, me);
-  return { parts, keeps, tax: parts.reduce((sum, part) => sum + part.tax, 0), heirs: heirsToPlay(copy, me, parts).filter((id) => !isMinor(copy, id)) };
+  return { parts, keeps, tax: parts.reduce((sum, part) => sum + part.tax, 0), heirs: heirsOfAge(copy, me, parts) };
 }
 
 function retire(w: World, me: Id, { heirId, tax }: Extract<PassageCommand, { c: 'retire' }>): CommandResult {
@@ -371,7 +384,8 @@ export function leaveTo(w: World, me: Id, heirId: Id | null): { parts: EstatePar
   closeMotionsOf(w, me);
   const said = saidByDead(w, me);
   for (const { companyId } of said) if (!concerned.includes(companyId)) concerned.push(companyId);
-  const { parts, keeps } = layDown(w, me), heirs = heirsToPlay(w, me, parts).filter((id) => !isMinor(w, id)), next = heirId ?? heirs[0] ?? null;
+  const seated = rolesOf(w, me).filter(({ kind }) => kind === 'director' || kind === 'chair').map(({ companyId }) => companyId);
+  const { parts, keeps } = layDown(w, me), heirs = heirsOfAge(w, me, parts), next = heirId ?? heirs[0] ?? null;
   if (next === null) return { parts, keeps, heirs, heirId: null };
   passSeats(w, me, 'retired', said, parts);
   leaveAllPosts(w, me, 'retired');
@@ -379,7 +393,12 @@ export function leaveTo(w: World, me: Id, heirId: Id | null): { parts: EstatePar
   for (const id of concerned) if (w.companies[id] !== undefined) syncBoard(w, w.companies[id]);
   sayAgain(w, me, said, parts);
   passOn(w, next, 'retired', parts);
-  // Now that they are nobody's player: open to a post as anybody else.
+  // Now that they are nobody's player: with as much to do as anybody may, and open to a post as anybody else.
+  const n = leaveBeyondLimit(w, me);
+  if (n > 0) tellEstate(w, 'seatsLeft', { personId: me }, { n });
+  // On a board that is voting nobody takes a seat, not even one that is theirs by right.
+  const voting = seated.filter((id) => { const c = w.companies[id]; return c !== undefined && isBoardVoting(w, c) && seatOf(c, me) === null && seatClaims(w, c).some(({ holderId }) => holderId === me); }).length;
+  if (voting > 0) tellEstate(w, 'seatsLeft', { personId: me }, { n: voting, voting: 1 });
   rejoinTalent(w, me);
   closeLegacyOf(w, me);
   speakAfterPassage(w, parts);

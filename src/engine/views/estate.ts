@@ -19,7 +19,7 @@ import { pactAgainOn, pactBlock, pactOf } from '../pacts';
 import { age } from '../people';
 import { taxOn } from '../playerBooks';
 import { rolesOf } from '../roles';
-import { retirementBlock } from '../succession';
+import { isLeftOut, retirementBlock } from '../succession';
 import { traitsOf } from '../traits';
 import type { Cents, Company, Day, EstatePart, Id, Pact, Will, World } from '../types';
 import { companyOf } from '../util';
@@ -108,7 +108,7 @@ export function estateNowView(w: World, obs: Id): EstateNowView | null {
     cash: Math.max(0, balance(w, obs)), relatives: relativesOfPlayer(w, obs), isOfAge: !isTooYoungFor(w, obs, { c: 'writeWill', will: null }),
     held: companiesOf(w, obs).map((id) => { const c = companyOf(w, id); return { company: refOf(w, id), isHolding: isHolding(c), part: c.shares[obs]! / c.sharesOutstanding, isMine: whoDecides(w, id) === obs }; }),
     will: mine === null ? null : { heirId: mine.heirId, shares: mine.shares, cash: mine.cash, rest: mine.rest, writtenIso: isoFromDay(mine.day) },
-    retirement: { block: retirementBlock(w), fromAge: estate.retirement.fromAge },
+    retirement: { block: retirementBlock(w), fromAge: estate.retirement.fromAge }, taxRule: { exempt: estate.tax.exemptEach, rate: estate.tax.rate },
     gifts: {
       left: Math.max(0, estate.gifts.aYear - w.gifts.filter(({ from, day }) => from === obs && addMonths(day, 12) > w.day).length), countYears: estate.gifts.countYears, answerYears: estate.gifts.answerYears,
       made: w.gifts.filter(({ from }) => from === obs).map(({ to, day, companyId, value, tax: paid }) => ({ to: lifePerson(w, to), iso: isoFromDay(day), company: companyId === null ? null : refOf(w, companyId), value, tax: paid })).reverse(),
@@ -126,7 +126,7 @@ export function estateView(w: World, obs: Id, will?: Omit<Will, 'day'> | null): 
   const { estate } = w.pack.params, mine = w.wills[obs] ?? null;
   const block = !now.isOfAge ? 'notOfAge' as const : will == null ? null : willBlock(w, obs, will);
   const asked = block !== null || will === undefined ? mine : will;
-  const { parts, total, tax, untaxed, due, slights, needs, omitted, after: day } = willPreview(w, asked, die), paid = needs.length > 0 ? paidLastYear(w) : new Map<Id, Cents>();
+  const { parts, total, tax, due, slights, needs, omitted, after: day } = willPreview(w, asked, die), paid = needs.length > 0 ? paidLastYear(w) : new Map<Id, Cents>();
   const theirs = needs.map(({ personId }) => ({ personId, ...needView(day, personId, paid, obs)! }));
   // Who decides is seen once all is done: somebody else leads what the player led, and may decide by that alone.
   const first = goOnAsFirst(day) ?? parts[0]?.personId ?? null;
@@ -134,7 +134,7 @@ export function estateView(w: World, obs: Id, will?: Omit<Will, 'day'> | null): 
   const person = (id: Id) => lifePerson(w, id)!, held = new Set(companiesOf(w, obs));
   const partOf = (companyId: Id, shares: number) => shares / companyOf(w, companyId).sharesOutstanding;
   return {
-    ...now, total, tax, taxYears: due.length > 0 ? estate.tax.years : 1, untaxed,
+    ...now, total, tax, taxYears: due.length > 0 ? estate.tax.years : 1,
     heirs: parts.map(({ personId, cash, shares, value, debt = 0, tax: theirs }) => ({
       person: person(personId), relation: relationOf(w, obs, personId) ?? 'relative', isMinor: isMinor(w, personId), part: total === 0 ? 0 : value / total, value, debt, tax: theirs, cash,
       shares: shares.map(([id, n]) => ({ ...refOf(w, id), shares: n, part: partOf(id, n) })), takes: hurt.has(personId) ? 'badly' : value < LESS * most ? 'less' : 'well',
@@ -213,7 +213,7 @@ function dayOf(w: World, obs: Id, heirId: Id, after: World, parts: readonly Esta
     }),
     seats: held.flatMap(({ id }) => (after.companies[id]!.board?.seats.some(({ holderId, sinceDay }) => holderId === heirId && sinceDay === w.day) === true ? [refOf(after, id)] : [])),
     need: needView(after, heirId, paidLastYear(after), obs), ways: waysOf(after, heirId), pacts: pactWays(after, heirId), houseM: livingCosts(after).house,
-    value: own?.value ?? 0, tax: own?.tax ?? 0, firstMonth: cashLasts?.months === 0 && cashLasts.tax === undefined ? { comesIn: salaryM, goesOut: livingM } : null,
+    isLeftOut: isLeftOut(after, obs, heirId, parts), value: own?.value ?? 0, tax: own?.tax ?? 0, firstMonth: cashLasts?.months === 0 && cashLasts.tax === undefined ? { comesIn: salaryM, goesOut: livingM } : null,
     others: parts.filter(({ personId }) => personId !== heirId).flatMap(({ personId, value, tax }) => { const person = lifePerson(w, personId); return person === null ? [] : [{ person, value, tax }]; }),
     posts: postsLeft(w, obs), gone: goneView(w, obs, obs, w.day),
   };

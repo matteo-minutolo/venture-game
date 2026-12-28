@@ -89,8 +89,8 @@ export async function runTill(page: Page, isOver: () => Promise<boolean>, key: S
 }
 
 /** Lets time run until the day, or a little after: at one month a second, or with another key at another speed. */
-export async function runUntil(page: Page, iso: string, key: Speed = '3'): Promise<void> {
-  await runTill(page, async () => (await dateOf(page)) >= iso, key);
+export async function runUntil(page: Page, iso: string, key: Speed = '3', timeout = 60_000): Promise<void> {
+  await runTill(page, async () => (await dateOf(page)) >= iso, key, timeout);
   // It may have stopped by itself on that very day, and Space would start it again.
   if (!(await isStill(page))) await page.keyboard.press('Space');
 }

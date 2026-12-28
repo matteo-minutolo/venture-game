@@ -58,16 +58,20 @@ export interface EstateTold {
   willWritten: { how: 'first' | 'changed' };
   willMended: Record<string, never>;
   giftMade: { cash?: number; companies?: number; tax?: number };
-  giftAnswers: { cash?: number; companies?: number };
+  /** What comes back to who gave; or, `owed`, what who was given has to pay, in `n` years, of the debts of who gave and has died. */
+  giftAnswers: { cash?: number; companies?: number; owed?: number; n?: number };
   /** `last`: with nobody to go on as. */
   headDied: { age: number; last?: 1 };
   headRetired: { age: number };
   /** Nothing of the first two: they owed more than they had. `debt`: what is owed with it. */
-  inherited: { cash?: number; companies?: number; debt?: number };
+  /** `none`: it was not theirs to have (`isLeftOut`, succession.ts). */
+  inherited: { cash?: number; companies?: number; debt?: number; none?: 1 };
   slighted: Record<string, never>;
   reconciled: Record<string, never>;
   /** With one, `companyId` says where. */
   seatsPassed: { n: number };
+  /** Of who has retired and had more seats than anybody but the player may keep: how many they have left. `voting`: those which are still theirs by right, on boards that were voting: they may have them again. */
+  seatsLeft: { n: number; voting?: 1 };
   leaderless: Record<string, never>;
   affairsClosed: { sum?: number };
   promiseCut: Record<string, never>;

@@ -136,7 +136,7 @@ describe('a feud begins', () => {
 
   it('when an heir of one is left with little, for one of the other', () => {
     const { w, ally, foe, children: [[one, small], [other]] } = scene();
-    w.pack.params.estate.reach = 'houses';
+    w.pack.params.estate.reach = 'world';
     // For so long that a part of it would have been theirs.
     w.day -= 20 * 365;
     beginWedding(w, one, other);

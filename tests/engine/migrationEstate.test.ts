@@ -21,11 +21,8 @@ const folder = new URL('../fixtures/', import.meta.url);
 const names = readdirSync(folder).filter((name) => /^v\d+-/.test(name)).sort();
 const textOf = (name: string) => gunzipSync(readFileSync(new URL(name, folder))).toString('utf8');
 
-/**
- * Made with `scripts/make-old-save.ts … holding` by the engine of version 14 (705ac99), before it was published: to be made again, with its two fingerprints here and in
- * idleSaves.test.ts, from the code that is.
- */
-const V14 = 'v14-705ac99.vgsave';
+/** Made with `scripts/make-old-save.ts … holding` by the engine of version 14 as it was published (83a0a19). */
+const V14 = 'v14-83a0a19.vgsave';
 
 /* eslint-disable @typescript-eslint/no-explicit-any -- old saves have no type */
 describe.each(names.filter((name) => !name.startsWith('v15-')))('%s', (name) => {
@@ -64,14 +61,14 @@ describe(V14, () => {
     });
   });
 
-  /** What the engine of version 14 (that of 72bd23a, with the fame of who sells a company as R249 has it) makes of its own save, with a player who works, founds, studies, has a family and two holdings: with no reload and with one every 97 days. */
-  const EXPECTED = 'fe93bae6fc5c8c62c5b072a2548009628cd7dc42aef8b285c9565ef66030cdd9';
+  /** What the engine of version 14 makes of its own save, with a player who works, founds, studies, has a family and two holdings: with no reload and with one every 97 days. */
+  const EXPECTED = '60a25ad7fc48499f492d9a40ce7720a5650b3689ad053f7a2a07653b16392be4';
 
   it.each([null, 97])('goes on for 800 days as with its own engine, opened again every so many days: %s', (reloadEvery) => {
     const { w, answers } = playOn({ deserialize, serialize, advanceDays, applyCommand }, textOf(V14), 800, reloadEvery, undefined, holdingMovesOf);
     expect(checkInvariants(w)).toEqual([]);
     expect(fingerprintOf14(w)).toBe(EXPECTED);
-    expect(answers).toMatchObject({ 'court ok': 52, 'handUp ok': 1, 'dissolveHolding ok': 1, 'askDividend ok': 1, 'castVote ok': 10 });
+    expect(answers).toMatchObject({ 'court ok': 52, 'handUp ok': 1, 'dissolveHolding ok': 1, 'askDividend ok': 2, 'castVote ok': 11 });
   }, 120_000);
 });
 
@@ -190,8 +187,8 @@ describe('what a save may hold of what people leave', () => {
   it('spoils of the numbers of the pack are refused one at a time', () => {
     const { estate } = good.pack.params;
     const spoil: [string, (params: any) => void][] = [
-      ['reach', (p) => (p.reach = 'nobody')], ['tax', (p) => (p.tax.exemptEach = p.tax.exemptMost + 1)], ['tax', (p) => (p.tax.brackets[0][0] = 5)], ['tax', (p) => p.tax.brackets.reverse()], ['tax', (p) => (p.tax.brackets = [])],
-      ['tax', (p) => (p.tax.brackets[2][1] = 0.05)], ['tax', (p) => (p.tax.years = 0)], ['tax', (p) => (p.tax.keepMonths = -1)], ['tax', (p) => (p.tax.sharesPart = 2)], ['split', (p) => (p.split.spouseY = -0.1)],
+      ['reach', (p) => (p.reach = 'nobody')], ['tax', (p) => (p.tax.exemptEach = -1)], ['tax', (p) => (p.tax.exemptEach = 0.5)], ['tax', (p) => (p.tax.rate = 0.95)], ['tax', (p) => (p.tax.rate = -0.05)],
+      ['tax', (p) => (p.tax.brackets = [[0, 0.1]])], ['tax', (p) => (p.tax.years = 0)], ['tax', (p) => (p.tax.keepMonths = -1)], ['tax', (p) => (p.tax.sharesPart = 2)], ['split', (p) => (p.split.spouseY = -0.1)],
       ['gifts', (p) => (p.gifts.answerYears = 11)], ['gifts', (p) => (p.gifts.aYear = 0)], ['slighted', (p) => (p.slighted.most = 5)], ['slighted', (p) => (p.slighted.below = 1.5)], ['retirement', (p) => (p.retirement.fromAge = 12)],
       ['retirement', (p) => delete p.retirement.keepYears], ['pact', (p) => (p.pact.leaveBelow = 50)], ['pact', (p) => (p.pact.years = 0.5)], ['passage', (p) => (p.passage.famePart = 1.1)], ['passage', (p) => (p.passage.fameStars = 9)],
       ['passage', (p) => (p.passage.houseY = -1)], ['passage', (p) => (p.passage.contactsMost = 101)], ['grace', (p) => (p.grace.descendants = 4)], ['grace', (p) => (p.grace.ages = [50, 20])], ['grace', (p) => (p.grace.fromAge = '60')],
@@ -202,4 +199,18 @@ describe('what a save may hold of what people leave', () => {
       expect(problemsInSave(w).join('\n'), where).toContain(where);
     }
   });
+});
+
+it('a game saved with the rates of before (R271) opens with those of today, and with what was due already as it was', () => {
+  const w = withPlayer('medium', { world: smallWorld(820, 0.02) }), { son: personId } = addLegacy(w);
+  w.taxDue = [{ personId, fromId: w.playerId!, left: 123_456_78, parts: 4, nextDay: w.day + 50 }];
+  const raw = JSON.parse(serialize(w)), { exemptEach, years, keepMonths, sharesPart } = raw.pack.params.estate.tax;
+  raw.pack.params.estate.tax = { exemptEach, exemptMost: 300_000_000, brackets: [[0, 0.1], [1_000_000_000, 0.2], [10_000_000_000, 0.3]], years, keepMonths, sharesPart };
+  const opened = deserialize(JSON.stringify(raw));
+  expect(opened.pack.params.estate.tax).toEqual(rawEstate.tax);
+  expect(opened.taxDue).toEqual(w.taxDue);
+  expect(serialize(opened)).toBe(serialize(w));
+  // One that waited for who commanded, or in ten parts, by rules that were only tried: it is paid as any other.
+  raw.taxDue = [{ ...w.taxDue[0], parts: 10, held: { companyId: 1, until: w.day + 900 } }];
+  expect(deserialize(JSON.stringify(raw)).taxDue).toEqual([{ ...w.taxDue[0], parts: 5 }]);
 });

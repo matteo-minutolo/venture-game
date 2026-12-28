@@ -1,7 +1,7 @@
 /** How the pages of what one leaves say names, parts and sums. */
 import type { Cents } from '../../../engine/types';
-import type { LifePerson } from '../../../engine/viewTypes';
-import { fmtNumber, fmtPct, fmtShortMoney } from '../../../i18n/format';
+import type { EstateNowView, LifePerson } from '../../../engine/viewTypes';
+import { fmtNumber, fmtPct, fmtPctWithArticle, fmtShortMoney } from '../../../i18n/format';
 import { fill, it } from '../../../i18n/it';
 
 export type Sex = 'm' | 'f';
@@ -12,6 +12,11 @@ export const say = (line: string, sex: Sex, words: Record<string, string> = {}):
 export const nameOf = ({ firstName, lastName }: Pick<LifePerson, 'firstName' | 'lastName'>): string => `${firstName} ${lastName}`;
 /** An amount as people say it: «€ 4,3 mln». */
 export const moneyText = (c: Cents): string => (c === 0 ? `${it.format.currency}\u00a00` : `${it.format.currency}\u00a0${fmtShortMoney(c)}`);
+const MILLION = 1_000_000_00;
+/** The words of the one rule of the tax: «1 milione di euro», «il 5%». */
+export const ruleOf = ({ exempt, rate }: EstateNowView['taxRule']): Record<'exempt' | 'rate', string> => ({
+  exempt: exempt % MILLION === 0 && exempt > 0 ? `${fmtNumber(exempt / MILLION)} ${exempt === MILLION ? 'milione' : 'milioni'} di euro` : moneyText(exempt), rate: fmtPctWithArticle(rate),
+});
 /** A part, 0..1, in whole hundredths where that says it, and never a whole that is not one. */
 export function partText(part: number): string {
   const n = part * 100;

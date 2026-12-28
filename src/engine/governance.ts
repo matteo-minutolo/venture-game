@@ -259,11 +259,14 @@ function forgetOldMotions(w: World): void {
   // Ids ascend with the opening day; a candidacy may stay longer than those opened after it.
   const first = w.motionIds.find((id) => !isKeptLonger(w.motions[id]!) || isOld(id));
   if (first === undefined || !isOld(first)) return;
-  w.motionIds = w.motionIds.filter((id) => {
+  // None is old from the first that was opened within that time.
+  const end = w.motionIds.findIndex((id) => w.day - w.motions[id]!.openedDay <= RETENTION_DAYS), late = end === -1 ? w.motionIds.length : end;
+  const kept = w.motionIds.slice(0, late).filter((id) => {
     if (!isOld(id)) return true;
     delete w.motions[id];
     return false;
   });
+  w.motionIds = [...kept, ...w.motionIds.slice(late)];
 }
 
 /** Whether the motion is a director's own request to chair the board, and not the game's choice for a vacant chair. */

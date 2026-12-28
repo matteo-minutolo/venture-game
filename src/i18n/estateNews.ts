@@ -23,15 +23,18 @@ export const estateNews = {
   willWritten: { first: 'Hai scritto il tuo testamento. Puoi cambiarlo quando vuoi.', changed: 'Hai cambiato il tuo testamento. Vale quello nuovo.' },
   willMended: 'Nel testamento di {name} c’era qualcosa che non esiste più. Quella parte si divide come se non ci fosse un testamento.',
   giftMade: { gift: 'Hai donato a {name} {what}.', tax: 'La tassa è di {tax}.' },
-  giftAnswers: '{name} ti restituisce {what} di quello che avevi donato: serve a pagare i tuoi debiti.',
+  /** `owe`: to who had something of somebody who has died with debts. */
+  giftAnswers: { back: '{name} ti restituisce {what} di quello che avevi donato: serve a pagare i tuoi debiti.', owe: '{name} è {morto|morta} con dei debiti. Per quello che ti aveva dato ne paghi una parte: {owed}, in {n} anni.' },
   /** `on`: unless nobody is left to go on as. */
   headDied: { said: '{name} è {morto|morta}, a {age} anni.', on: 'Continui tu.' },
   headRetired: '{name} si ritira, a {age} anni, e lascia il comando. Continui tu.',
   /** `nothing`: they owed more than they had. */
-  inherited: { some: '{name} ti ha lasciato {what}.', debt: 'Restano da pagare i suoi debiti, {debt}: di più non devi.', nothing: '{name} aveva più debiti che beni. Non ricevi niente, e non devi niente.' },
+  inherited: { some: '{name} ti ha lasciato {what}.', debt: 'Restano da pagare i suoi debiti, {debt}: di più non devi.', nothing: '{name} aveva più debiti che beni. Non ricevi niente, e non devi niente.', none: 'Quello che aveva {name} non viene a te: non eri tra i suoi eredi. Continui con quello che è già tuo.' },
   slighted: '{name} ha avuto molto meno di te, e ci è {rimasto|rimasta} molto male.',
   reconciled: 'Fra te e {name} l’eredità non è più un problema.',
   seatsPassed: { one: 'Il posto in consiglio che aveva {name} passa a te: {company}.', many: 'I posti in consiglio che aveva {name} passano a te, in {n} aziende.' },
+  seatsLeft: { one: '{name} lascia un posto in consiglio: da oggi ne può seguire solo quanti ne segue chiunque.', many: '{name} lascia {n} posti in consiglio: da oggi ne può seguire solo quanti ne segue chiunque.',
+    votingOne: '{name} lascia il posto in un consiglio che sta votando: finito il voto può riaverlo, se non ha già troppo da seguire.', votingMany: '{name} lascia {n} posti in consigli che stanno votando: finito il voto può riaverne, se non ha già troppo da seguire.' },
   leaderless: '{name} guidava {company}: adesso la guida un’altra persona.',
   affairsClosed: { said: 'Quello che {name} aveva lasciato in sospeso si chiude qui.', back: 'Ti tornano {sum}.' },
   promiseCut: '{name} aspettava delle quote di {company}. Quelle rimaste non bastano: ne riceverà di meno.',
@@ -74,7 +77,7 @@ export function estateNewsText({ kind, about, companyName, data }: EstateNews): 
   const what = whatOf(data);
   const known: Record<string, string> = {
     ...(about !== null && { name: `${about.firstName} ${about.lastName}`, family: about.lastName }), ...(companyName !== null && { company: companyName }), ...(what !== null && { what }),
-    ...Object.fromEntries(['tax', 'part', 'left', 'sum', 'debt', 'cash'].flatMap((key) => (data[key] === undefined ? [] : [[key, fmtMoney(Number(data[key]))]]))),
+    ...Object.fromEntries(['tax', 'part', 'left', 'sum', 'debt', 'cash', 'owed'].flatMap((key) => (data[key] === undefined ? [] : [[key, fmtMoney(Number(data[key]))]]))),
     ...Object.fromEntries(['age', 'n', 'names'].flatMap((key) => (data[key] === undefined ? [] : [[key, String(data[key])]]))),
   };
   if (data.date !== undefined) known.date = fmtDate(String(data.date));
@@ -91,8 +94,10 @@ export function estateNewsText({ kind, about, companyName, data }: EstateNews): 
       const said = say(estateNews.giftMade.gift);
       return said === null || !(Number(data.tax ?? 0) > 0) ? said : `${said} ${say(estateNews.giftMade.tax)!}`;
     }
+    case 'giftAnswers':
+      return say(data.owed === undefined ? estateNews.giftAnswers.back : estateNews.giftAnswers.owe);
     case 'inherited': {
-      const said = say(what === null ? estateNews.inherited.nothing : estateNews.inherited.some);
+      const said = say(what !== null ? estateNews.inherited.some : data.none === 1 ? estateNews.inherited.none : estateNews.inherited.nothing);
       return said === null || !(Number(data.debt ?? 0) > 0) ? said : `${said} ${say(estateNews.inherited.debt)!}`;
     }
     case 'affairsClosed': {
@@ -103,6 +108,8 @@ export function estateNewsText({ kind, about, companyName, data }: EstateNews): 
       const said = say(estateNews.headDied.said);
       return said === null || data.last !== undefined ? said : `${said} ${estateNews.headDied.on}`;
     }
+    case 'seatsLeft':
+      return data.voting === 1 ? say(Number(data.n) === 1 ? estateNews.seatsLeft.votingOne : estateNews.seatsLeft.votingMany) : byCount(estateNews.seatsLeft);
     case 'seatsPassed':
     case 'contactsPassed':
     case 'descendantsCame':

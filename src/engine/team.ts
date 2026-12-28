@@ -6,6 +6,7 @@
  * reaches prices only through the accounts and the slow opinions that follow.
  */
 import { abilityFor, abilityOf } from './abilities';
+import { personOf } from './beside';
 import { isPlayersTeam, leansTowards, likingSeen } from './bonds';
 import { isYearStart, monthsBetween, quarterStart, ymd } from './calendar';
 import { blocOf } from './blocs';
@@ -42,7 +43,7 @@ import { leverOf } from './traits';
 import { ABILITIES, COURSES, PUBLIC, WORLD } from './types';
 import type { Company, Course, Day, Exec, ExecArea, Id, LeaveHow, Person, Role, World } from './types';
 import { insertAscending } from './util';
-import { annualProfit } from './valuation';
+import { annualProfit, marketValue } from './valuation';
 
 export { EXEC_AREAS, payTeamMonth, salaryFor, teamPayM } from './pay';
 export { areaSkill, leadSkill } from './atWork';
@@ -70,7 +71,7 @@ function hasOperativePost(w: World, personId: Id): boolean {
 
 /** Whether the person could be offered a post: alive, run by the game, young enough and holding no operative post. */
 export function isOpenToPosts(w: World, personId: Id): boolean {
-  const person = w.persons[personId];
+  const person = personOf(w, personId);
   if (person === undefined || person.deathDay !== null || personId === w.playerId || isMinor(w, personId)) return false;
   return age(w, person) < w.pack.params.team.retireAge && !hasOperativePost(w, personId);
 }
@@ -424,6 +425,23 @@ export function shedOverload(w: World, personId: Id): void {
 }
 
 /**
+ * Somebody who was played, and is so no more, may keep no more than anybody else (the player alone answers for their own excess): they leave seats until they are within the limit, first those in the companies in
+ * which they have least. To be asked once somebody else is played; how many they have left. Whatever they worked at they have left already (`leaveAllPosts`).
+ */
+export function leaveBeyondLimit(w: World, personId: Id): number {
+  if (personId === w.playerId) return 0;
+  const theirs = (companyId: Id) => { const c = w.companies[companyId]!; return ((c.shares[personId] ?? 0) / c.sharesOutstanding) * marketValue(w, c); };
+  let left = 0;
+  const seats = rolesOf(w, personId).filter((role) => !isOperative(role) && attentionCost(w, role) > 0).map(({ companyId }) => ({ companyId, worth: theirs(companyId) })).sort((a, b) => a.worth - b.worth || b.companyId - a.companyId);
+  for (const { companyId } of seats) {
+    if (attentionOf(w, personId) <= w.pack.params.team.attentionLimit) break;
+    giveUpSeat(w, w.companies[companyId]!, personId);
+    left += 1;
+  }
+  return left;
+}
+
+/**
  * Empties the post: the fame it costs who leaves that way, the news for who holds
  * shares, and the person back among those open to a post, if they still are. The
  * CEO covers the post from now on, and gives up seats if that is too much.
@@ -536,7 +554,7 @@ export function appointCeo(
 
 /** Whether somebody could be at the head of that holding: it takes nobody away from their work. */
 const couldHead = (w: World, c: Company, id: Id): boolean =>
-  id !== c.ceoId && w.persons[id]?.deathDay === null && !isMinor(w, id) && (id === w.playerId || canTake(w, id, 'ceo', c.id));
+  id !== c.ceoId && personOf(w, id)?.deathDay === null && !isMinor(w, id) && (id === w.playerId || canTake(w, id, 'ceo', c.id));
 
 /**
  * Who could come to lead a holding, best placed first: who decides on more than half of it; who chairs its board, or would, and the other directors; and who decides on some of it,

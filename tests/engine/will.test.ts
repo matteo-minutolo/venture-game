@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { addMonths, quarterStart } from '../../src/engine/calendar';
 import { companiesOf, issueShares, transferShares } from '../../src/engine/captable';
 import { setExtra } from '../../src/engine/columns';
-import { divide } from '../../src/engine/estate';
+import { askThoseGiven, divide } from '../../src/engine/estate';
 import { stepTaxDueMonth, taxNeedOf, taxParts, worthForTax } from '../../src/engine/estateTax';
 import { giftTerms, stepGiftsMonth } from '../../src/engine/gifts';
 import { beginWedding, livingCostM } from '../../src/engine/household';
@@ -160,12 +160,12 @@ it('says beforehand whether whoever has it will have the cash for the tax, and f
     firm(w, [[me, 900], [mkPerson(w).id, 100]], 20 * M);
     return { w, one, shown: willPreview(w, willOf({ heirId: one, rest: only(one) })) };
   };
-  const { w, one, shown } = heirOf(8 * M);
+  const { w, one, shown } = heirOf(3 * M);
   const [need] = shown.needs;
-  expect(need).toEqual({ personId: one, left: shown.tax, part: Math.ceil(shown.tax / 5), cash: 8 * M, shortFrom: expect.any(Number) });
-  expect(need!.left).toBeGreaterThan(8 * M);
+  expect(need).toEqual({ personId: one, left: shown.tax, part: Math.ceil(shown.tax / 5), cash: 3 * M, shortFrom: expect.any(Number) });
+  expect(need!.left).toBeGreaterThan(3 * M);
   // As many parts as the cash is enough for are paid, and then one is not.
-  const paid = Math.floor(8 * M / need!.part);
+  const paid = Math.floor(3 * M / need!.part);
   expect(need!.shortFrom).toBe(addMonths(w.day, 12 * (paid + 1)));
   // Once it has happened it is the same of who is played, their promises included.
   const after = shown.after;
@@ -225,7 +225,7 @@ describe('giving while alive', () => {
     const { w, me, one, small } = parent(20 * M);
     const c = firm(w, [[me, 1_000], [mkPerson(w).id, 200]], 2 * M);
     w.player!.costBasis[c.id] = 9_000_00;
-    const all = sum(Object.values(w.cash)), terms = giftTerms(w, me, small, c.id, 600);
+    const all = sum([...Object.values(w.cash), ...Object.values(w.holdingCash)]), terms = giftTerms(w, me, small, c.id, 600);
     expect(terms).toMatchObject({ value: worthForTax(w, c.id, 600), block: null });
     expect(terms.tax).toBeGreaterThan(0);
     expect(applyCommand(w, { c: 'give', to: small, companyId: c.id, amount: 600, tax: terms.tax })).toEqual(OK);
@@ -236,7 +236,7 @@ describe('giving while alive', () => {
     expect(w.gifts).toEqual([{ from: me, to: small, day: w.day, companyId: c.id, shares: 600, value: terms.value, tax: terms.tax }]);
     expect(applyCommand(w, { c: 'give', to: one, companyId: null, amount: 1 * M, tax: giftTerms(w, me, one, null, 1 * M).tax })).toEqual(OK);
     expect(balance(w, one)).toBe(1 * M);
-    expect(sum(Object.values(w.cash))).toBe(all);
+    expect(sum([...Object.values(w.cash), ...Object.values(w.holdingCash)])).toBe(all);
     expect(w.news.filter(({ kind }) => kind === 'giftMade').map(({ personId, data }) => [personId, data.cash ?? data.companies])).toEqual([[small, 1], [one, 1 * M]]);
     expect(checkInvariants(w)).toEqual([]);
   });
@@ -418,8 +418,8 @@ describe('what R227 decides', () => {
 it('taxes a gift as a part of an estate: what is given and what is paid for it, together', () => {
   const { w, me, one } = parent(100 * M);
   const { tax } = giftTerms(w, me, one, null, 20 * M);
-  // Twenty and the tax on it, by the rates: (20 + t - 1) at a tenth up to ten, a fifth above.
-  expect(tax).toBe(Math.round((1 * M + 0.2 * (9 * M)) / 0.8));
+  // Of twenty and of the tax itself, but for the first million: t = 5% of (19 + t).
+  expect(tax).toBe(1 * M);
   applyCommand(w, { c: 'give', to: one, companyId: null, amount: 20 * M, tax });
   const parts = divide(w, me);
   taxParts(w, me, parts);
@@ -437,4 +437,29 @@ it('the page says beforehand who has what the will does not say, where nobody ha
   expect(said(null)).toBeNull();
   // All of what they have is money.
   expect([said({ ...none, cash: line }), said({ ...none, heirId: inLaw }), said({ ...none, rest: line })]).toEqual([null, inLaw, null]);
+});
+
+it('for the debts of who has died, whoever was given something answers in proportion, to the cent and never beyond it', () => {
+  const answer = (given: readonly Cents[], debt: Cents) => {
+    const { w, me } = parent(0);
+    const people = given.map(() => mkPerson(w).id);
+    given.forEach((value, i) => w.gifts.push({ from: me, to: people[i]!, day: w.day - 10, companyId: null, shares: 0, value, tax: 0 }));
+    w.taxDue = [{ personId: me, fromId: people[0]!, left: debt, parts: 5, nextDay: w.day + 100 }];
+    w.persons[me]!.deathDay = w.day;
+    askThoseGiven(w, me);
+    return people.map((id) => w.taxDue.filter(({ personId, fromId }) => personId === id && fromId === me).reduce((sum, { left }) => sum + left, 0));
+  };
+  expect(answer([30, 20, 10], 6)).toEqual([3, 2, 1]);
+  expect(sum(answer([100, 100, 100], 200))).toBe(200);
+  expect(answer([100, 100, 100], 200).every((one) => one === 66 || one === 67)).toBe(true);
+  // No more than there was: the rest is owed by nobody.
+  expect(answer([100, 1, 50], 1_000)).toEqual([100, 1, 50]);
+  expect(answer([1, 1, 1], 2).sort()).toEqual([0, 1, 1]);
+  // Of two gifts to the same person, together.
+  const { w, me, one, other } = parent(0);
+  for (const [to, value] of [[one, 10], [other, 20], [one, 30]] as const) w.gifts.push({ from: me, to, day: w.day - 10, companyId: null, shares: 0, value, tax: 0 });
+  w.taxDue = [{ personId: me, fromId: one, left: 30, parts: 5, nextDay: w.day + 100 }];
+  w.persons[me]!.deathDay = w.day;
+  askThoseGiven(w, me);
+  expect(w.taxDue.filter(({ fromId }) => fromId === me).map(({ personId, left }) => [personId, left])).toEqual([[one, 20], [other, 10]]);
 });

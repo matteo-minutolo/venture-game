@@ -5,7 +5,7 @@
  * `serialize` and `deserialize`, and what goes in comes out the same.
  */
 import { addMonths } from './calendar';
-import { isHoldingId } from './holdingIds';
+import { isFarId } from './holdingIds';
 import { ABILITIES, DEED_KINDS } from './types';
 import type { Company, Day, Deed, Family, Id, MonthPoint, Past, PastPost, Person, World } from './types';
 
@@ -224,11 +224,11 @@ const isRecord = (x: unknown): x is Record<string, unknown> => typeof x === 'obj
 const unpackPosts = (posts: unknown) => (Array.isArray(posts)
   ? posts.map((post: unknown) => (Array.isArray(post) ? fromRow(post as PostRow) : post)) : posts);
 
-/** The cash of holdings goes apart (`World.holdingCash`), in tables made anew: one that has had their ids in it stays slow. A world that comes as it is in memory has it apart already. */
+/** The cash of holdings and of families goes apart (`World.holdingCash`), in tables made anew: one that has had their ids in it stays slow. A world that comes as it is in memory has it apart already. */
 function partCash(raw: Record<string, unknown>): void {
-  if (!isRecord(raw.cash) || !Object.keys(raw.cash).some((id) => isHoldingId(Number(id)))) return;
+  if (!isRecord(raw.cash) || !Object.keys(raw.cash).some((id) => isFarId(Number(id)))) return;
   const [cash, holdingCash]: Record<string, unknown>[] = [{}, isRecord(raw.holdingCash) ? raw.holdingCash : {}];
-  for (const id in raw.cash) (isHoldingId(Number(id)) ? holdingCash : cash)![id] = raw.cash[id];
+  for (const id in raw.cash) (isFarId(Number(id)) ? holdingCash : cash)![id] = raw.cash[id];
   [raw.cash, raw.holdingCash] = [cash, holdingCash];
 }
 

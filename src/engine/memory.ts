@@ -5,6 +5,7 @@
  * whoever is still named by something the player can read, for as long as it is named.
  * Runs each 1 January, and draws nothing at random.
  */
+import { everyPerson, personLeft } from './beside';
 import { closeBondsOf } from './bonds';
 import { everyCompany } from './holdings';
 import { meetThoseOf, mostImportant, postOf } from './careers';
@@ -15,7 +16,7 @@ import { isTold, kinOf, spouseOf } from './kin';
 import { isFamilyKinId, isHouseKinId } from './kinIds';
 import { forgetOldHouses, houseOf } from './houses';
 import { estimate, publicNetWorth } from './knowledge';
-import { balance, transfer } from './ledger';
+import { balance, closeAccount, transfer } from './ledger';
 import { dropTombstone } from './lifecycle';
 import { namedByLegacy } from './legacy';
 import { forgetLifeOf, namedByLife } from './lifeEvents';
@@ -142,7 +143,7 @@ export function rememberThoseWhoDied(w: World, died: readonly Id[]): void {
 /** Who was in the league table of the richest that everybody can read, that very day and those who have just died included. */
 function tableOf(w: World, worthOf: (id: Id) => { rank: number }): Set<Id> {
   const all: { id: Id; rank: number }[] = [];
-  for (const key in w.persons) all.push({ id: Number(key), rank: worthOf(Number(key)).rank });
+  for (const { id } of everyPerson(w)) all.push({ id, rank: worthOf(id).rank });
   all.sort((a, b) => b.rank - a.rank || a.id - b.id);
   return new Set(all.slice(0, TABLE_LENGTH).map(({ id }) => id));
 }
@@ -193,8 +194,9 @@ function forget(w: World, personId: Id): void {
   const { familyId } = w.persons[personId]!;
   const cash = balance(w, personId);
   if (cash !== 0) throw new Error(`person ${personId} goes with ${cash} to their name`);
-  delete w.cash[personId];
+  closeAccount(w, personId);
   delete w.persons[personId];
+  personLeft(w, personId);
   delete w.careers[personId];
   delete w.player?.met[personId];
   // Of who has died it has been carried out; of who only leaves the scene there is nothing left to leave.

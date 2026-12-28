@@ -12,6 +12,7 @@ import { checkInvariants } from '../../src/engine/invariants';
 import { GREAT_FROM } from '../../src/engine/kinIds';
 import { isOfHouses, loadLifeCards } from '../../src/engine/lifeCatalogue';
 import { subjectsOf } from '../../src/engine/lifeFits';
+import { toOneRate } from '../../src/engine/migrations/estate';
 import { HOUSES_FOR_OLD_GAMES, toHouses } from '../../src/engine/migrations/houses';
 import { deserialize, problemsInSave, SAVE_VERSION, SaveError, serialize } from '../../src/engine/save';
 import { advanceDays } from '../../src/engine/tick';
@@ -66,7 +67,8 @@ describe(V15, () => {
   };
 
   it('keeps everything there was, and has only what is new besides', () => {
-    const before = opened(), w = deserialize(textOf(V15));
+    // It was saved with a tax that was never published: that of today takes its place as it is opened (R271).
+    const before = toOneRate(opened()), w = deserialize(textOf(V15));
     const { pack: { params, ...pack }, version, ...others } = before;
     expect(version).toBe(15);
     expect(Object.keys(w)).toEqual([...Object.keys(before).filter((key) => key !== 'holdingCash'), ...HOUSE_FIELDS, 'holdingCash']);

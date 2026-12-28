@@ -3,7 +3,8 @@
  * for shareholders and for who has a post there and, a quarter late, for everyone once it is listed. Looking
  * changes nothing: the errors come from `hash01`, never from `world.rng`.
  */
-import { abilityOf, averageAbility } from './abilities';
+import { abilityNow, abilityOf, averageAbility } from './abilities';
+import { personOf } from './beside';
 import { quarterStart, yearsBetween, ymd } from './calendar';
 import { companiesOf, stake } from './captable';
 import { decidedShares, discountOf, isHolding, mayDissolveAlone } from './holdings';
@@ -426,7 +427,7 @@ function lookAt(w: World, observerId: Id, personId: Id, byPost = true): { level:
 
 /** The player looking at themself: the only one who is told a truth. */
 const isPlayerThemself = (w: World, observerId: Id, personId: Id) =>
-  observerId === personId && personId === w.playerId && w.persons[personId] !== undefined;
+  observerId === personId && personId === w.playerId && personOf(w, personId) !== undefined;
 
 /**
  * One of a person's abilities as a range of 1 to 5 stars, at least one star wide, as far as
@@ -440,7 +441,7 @@ const isPlayerThemself = (w: World, observerId: Id, personId: Id) =>
  * see: what companies of a game begun before posts let one see still choose by.
  */
 export function abilityStars(w: World, observerId: Id, personId: Id, ability: Ability, byPost = true): StarRange {
-  const { now } = abilityOf(w, personId, ability);
+  const now = abilityNow(w, personId, ability);
   // The player is told their own. Nobody else knows theirs: what they do with it (a
   // vote on their own removal, for one) would give the truth away to who watches.
   if (isPlayerThemself(w, observerId, personId)) {
@@ -457,7 +458,7 @@ export function abilityStars(w: World, observerId: Id, personId: Id, ability: Ab
 }
 
 /** Whether the person has one value for every ability and its potential, as in a game where abilities do not grow. */
-const isFlat = (w: World, personId: Id) => w.persons[personId]?.flat !== undefined;
+const isFlat = (w: World, personId: Id) => personOf(w, personId)?.flat !== undefined;
 
 /**
  * How far that ability may go, as the observer can tell: a wider range, with a draw of its

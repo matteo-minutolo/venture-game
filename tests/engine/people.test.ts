@@ -3,7 +3,8 @@ import { dayFromIso } from '../../src/engine/calendar';
 import { assertCapTableConsistent, companiesOf, issueShares } from '../../src/engine/captable';
 import { balance, totalCash, transfer } from '../../src/engine/ledger';
 import { initialFame } from '../../src/engine/fame';
-import { age, createPerson, netWorth, settleDeath, stepPeopleYear } from '../../src/engine/people';
+import { checkInvariants } from '../../src/engine/invariants';
+import { age, bringKin, createPerson, netWorth, settleDeath, stepPeopleYear } from '../../src/engine/people';
 import { addRole, rolesOf } from '../../src/engine/roles';
 import { leaveAllPosts } from '../../src/engine/team';
 import { WORLD } from '../../src/engine/types';
@@ -90,6 +91,14 @@ describe('createPerson', () => {
     });
     expect(Object.keys(w.families)).toHaveLength(families);
     expect(() => createPerson(w, { familyId: 9999 })).toThrowError(/9999/);
+  });
+
+  it('puts a relative in their place where the family has somebody who came into the world for a great one, with a higher id', () => {
+    const w = mkWorld(5), { id, familyId } = bringKin(w, { of: 'house', firstName: 'Nora', lastName: 'Valli', sex: 'f', birthDay: bornYearsAgo(w, 60), familyId: null });
+    const child = createPerson(w, { familyId });
+    expect(child.id).toBeLessThan(id);
+    expect(w.families[familyId]!.memberIds).toEqual([child.id, id]);
+    expect(checkInvariants(w)).toEqual([]);
   });
 
   it('counts age in completed years, stopping at death', () => {

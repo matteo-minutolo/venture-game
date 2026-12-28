@@ -13,6 +13,7 @@
 import { packColumns, unpackColumns } from './columns';
 import { loadDataPack, DataPackError } from './datapack';
 import { checkInvariants } from './invariants';
+import { mendWedding } from './household';
 import { holdingsById } from './holdings';
 import { isLogoShape } from './logoShape';
 import { isLook } from './looks';
@@ -20,7 +21,7 @@ import { loosen } from './loosen';
 import { toFiveAbilities } from './migrations/abilities';
 import { toCharacters } from './migrations/character';
 import { toFamilies } from './migrations/family';
-import { toEstates } from './migrations/estate';
+import { toEstates, toOneRate } from './migrations/estate';
 import { toHouses } from './migrations/houses';
 import { toHoldings } from './migrations/holding';
 import { toRelations } from './migrations/relations';
@@ -500,7 +501,7 @@ export function deserialize(json: string): World {
     throw invalid([String(error)]);
   }
   // Those that there are have been taken out of the rest already (columns.ts): last of all, as in a new world, whatever the migrations have put after them.
-  const { holdingCash, ...rest } = migrate(save, fromVersion);
+  const { holdingCash, ...rest } = toOneRate(migrate(save, fromVersion));
   const raw: Record<string, unknown> = { ...rest, holdingCash: isRecord(holdingCash) ? holdingCash : {} };
   const problems = problemsOf(raw, fromVersion);
   if (problems.length > 0) throw invalid(problems);
@@ -508,6 +509,7 @@ export function deserialize(json: string): World {
   for (const id in w.companies) loosen(w.companies[id]!);
   dropBrokenLogos(w);
   dropBrokenLooks(w);
+  mendWedding(w);
   return w;
 }
 

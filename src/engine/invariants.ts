@@ -9,7 +9,7 @@ import { checkFounded } from './founding';
 import { awaitsPlayer, isBoardVoting } from './governance';
 import { checkJobs } from './jobs';
 import { balance, totalCash } from './ledger';
-import { isHoldingId } from './holdingIds';
+import { isFarId, isHoldingId } from './holdingIds';
 import { checkHoldings } from './holdings';
 import { checkFamily } from './household';
 import { checkHouses } from './greatHouses';
@@ -91,7 +91,7 @@ function checkCash(w: World, report: Report): void {
   if (total !== 0) report(`total cash is ${total}`);
   checkIntegers(report, 'cash', w.cash);
   checkIntegers(report, 'cash of a holding', w.holdingCash);
-  for (const id in w.cash) if (isHoldingId(Number(id))) report(`the cash of holding ${id} is among that of the others`);
+  for (const id in w.cash) if (isFarId(Number(id))) report(`the cash of ${isHoldingId(Number(id)) ? 'holding' : 'person'} ${id} is among that of the others`);
   for (const [name, holders] of [['person', w.persons], ['fund', w.funds]] as const) {
     for (const id in holders) {
       const cash = balance(w, Number(id));

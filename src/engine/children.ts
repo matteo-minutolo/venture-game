@@ -171,9 +171,8 @@ function adopt(w: World, me: Id, { year, index, cost }: Extract<ChildCommand, { 
   const nature = natureOf({ id: 0, look });
   const { id } = bringKin(w, {
     familyId, firstName, lastName, sex, birthDay, look, traits: inheritTraits(w, nature, []), kin: { parents, partners: [], children: [] },
-    ...(w.pack.params.abilities.grows && { gifts: giftsAtBirth(w, nature, [null, null], inheritedPull(w, [])) }),
+    ...(w.pack.params.abilities.grows && { gifts: giftsAtBirth(w, nature, [null, null], inheritedPull(w, [])) }), adopted: true,
   });
-  setExtra(w.persons[id]!, 'adopted', true);
   writeKin(w, id, parents);
   formBefore(w, id);
   setExtra(w.persons[id]!, 'upbringing', { ...broughtUpFrom(w, birthDay), named: true });

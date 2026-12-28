@@ -6,7 +6,7 @@ import { bearChild } from './children';
 import { greatDayOf } from './greatDays';
 import { beginWedding, endWedding, familyGoesOn, tellFamily } from './household';
 import { among } from './houseLives';
-import { playedHouse } from './houses';
+import { bornHouseOf, playedHouse } from './houses';
 import { joinByWedding } from './houseTies';
 import { isMinor, isTold, kinOf, nearTheLine, relationOf, spouseOf, stepsFrom } from './kin';
 import { BIRTH_DRAW, MEETING_DRAW, NAME_DRAW } from './kinIds';
@@ -101,7 +101,7 @@ const tell = (w: World, ...news: Parameters<typeof tellFamily<FamilyNews>>) => {
 /** Somebody of a great family of the world for them to marry, if they are of that of who is played: one time in so many, and up to twice as often the more its name is worth; null for nobody. */
 function marriesInto(w: World, id: Id, sex: 'm' | 'f', u: (which: number) => number): Id | null {
   const mine = playedHouse(w);
-  if (mine === null || w.persons[id]!.familyId !== mine || u(INTO) >= w.pack.params.houses.ways.ours * (1 + prestigeOf(w, mine))) return null;
+  if (mine === null || bornHouseOf(w, id) !== mine || u(INTO) >= w.pack.params.houses.ways.ours * (1 + prestigeOf(w, mine))) return null;
   const all = among(w, id, sex);
   return all[Math.floor(u(WHOM) * all.length)] ?? null;
 }
@@ -150,7 +150,8 @@ function endingOf(w: World): number {
 
 function mayBear(w: World, id: Id, spouse: Id, most: number): boolean {
   const children = kinOf(w, id).children;
-  if (children.length >= most || addMonths(w.persons[id]!.wed!.day, FIRST_MONTHS) > w.day) return false;
+  const { wed } = w.persons[id]!;
+  if (children.length >= most || (wed !== undefined && addMonths(wed.day, FIRST_MONTHS) > w.day)) return false;
   const youngest = Math.max(-Infinity, ...[...children, ...kinOf(w, spouse).children].map((child) => (w.persons[child] ?? w.past[child])?.birthDay ?? -Infinity));
   return youngest === -Infinity || addMonths(youngest, NEXT_MONTHS) <= w.day;
 }

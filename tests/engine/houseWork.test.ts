@@ -1,5 +1,6 @@
 /** Who of a great family of the world comes to lead its companies: whom, when, how early, and what comes of it for the company. */
 import { describe, expect, it } from 'vitest';
+import { personLeft } from '../../src/engine/beside';
 import { addMonths, ymd } from '../../src/engine/calendar';
 import { issueShares } from '../../src/engine/captable';
 import { setExtra } from '../../src/engine/columns';
@@ -177,6 +178,7 @@ describe('who does not wait', () => {
       let n = 0;
       for (let id = 1; id <= 4000; id++) {
         w.persons[id] = { ...w.persons[w.playerId!]!, id, isPlayer: false, traits: traits as never };
+        personLeft(w, id);
         if (isHasty(w, id)) n += 1;
       }
       return n / 4000;

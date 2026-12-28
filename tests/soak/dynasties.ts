@@ -324,6 +324,9 @@ export const parker: Line = {
   },
 };
 
+/** Marries as anybody does, and has no children. */
+export const withoutChildren: Line = { life: besides(() => careful(), home({ children: 0 })) };
+
 /** Marries whoever is oldest, for what they leave. */
 export const serialWidow: Line = {
   life: besides(() => careful(), home({ children: 0, sex: null, pick: (_, __, offers) => [...offers].sort((a, b) => b.age - a.age)[0] })),

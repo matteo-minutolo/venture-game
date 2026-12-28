@@ -8,7 +8,70 @@ Una partita cominciata prima tiene i numeri di allora.
 Fondare è un rischio vero: nelle prove uno sconosciuto che comincia con il minimo perde quasi sempre l'azienda entro cinque anni.
 Con più soldi e scelte sensate se ne salvano circa quattro su dieci; a chi è già famoso va bene circa tre volte su quattro.
 
-## Novità da provare per prima: le holding
+## Novità da provare per prima: l'eredità
+
+**Il tuo personaggio può morire o ritirarsi, e la partita continua con un parente.** Trovi tutto in *Famiglia*, nel menu, alle voci **Eredità** e **Storia**.
+
+I numeri con l'asterisco (*) possono cambiare con la taratura.
+
+### 1. Per arrivarci in fretta
+
+- **Apri una partita con un personaggio che ha dei figli.** Se ha già 60 anni puoi provare tutto oggi.
+- **Oppure comincia una partita nuova**: scegli un personaggio di 60 anni, e in *Famiglia* premi **Adottare un bambino**. Con un figlio piccolo provi anche che cosa succede se chi continua non ha 18 anni.
+
+### 2. Scrivi il testamento
+
+1. Apri *Famiglia*, poi **Eredità**. In alto leggi quanto lasci oggi e la tassa.
+2. **La tassa è semplice.** Ogni erede non paga niente fino a 1 milione di euro. Su quello che riceve in più paga il 5%.
+3. Ogni colonna è un parente, ogni riga una cosa tua. Premi una casella per dare o togliere, oppure scrivi una parte precisa.
+4. Guarda a destra **Chi comanda dopo**, e in basso come la prenderebbe ognuno. Se un avviso dice che un'azienda resterebbe divisa, premi **Lascia più di metà a…**.
+5. Sotto un volto premi **scegli** per dire con chi continui la partita. Poi **Firma il testamento**.
+
+### 3. Dona qualcosa
+
+1. Apri **Donazioni**. Scegli a chi e che cosa: prima di confermare leggi la tassa e quello che ti resta.
+2. Donare in fretta non fa risparmiare: per dieci anni* quello che doni a una persona si somma a quello che le lascerai.
+
+### 4. Votate insieme
+
+1. Se un parente ha quote di una tua azienda o di una tua holding, apri **Patti** e premi **Proponi il patto**.
+2. Prima leggi quanta parte avreste insieme, e chi non vuole, con il motivo.
+
+### 5. Ritirati
+
+1. Dai 60 anni apri **Ritirarsi**. Scegli chi continua: deve avere almeno 18 anni.
+2. Leggi **Che cosa trova**: soldi, aziende, chi comanda, tassa da pagare.
+3. Premi **Ritirati, e continua come…**. Da quel momento giochi con quella persona. Il personaggio di prima resta in famiglia.
+
+### 6. Il giorno della morte
+
+1. Fai passare gli anni. Prima c'è sempre una malattia grave: il gioco non dice mai quando finirà.
+2. Quel giorno il tempo si ferma. Prima saluti chi se n'è andato, poi scegli con chi continui.
+3. Leggi **È tuo da oggi**, **Ti aspetta** e **È finito con…**. Capacità e incarichi non passano: chi continua ha i suoi.
+4. Se la tassa è tanta e i soldi sono pochi, la pagina dice da che anno non bastano e che cosa puoi fare. Si paga in cinque anni*, senza interessi.
+
+### 7. Leggi il libro
+
+1. In *Famiglia* premi **Storia**. C'è un capitolo per ogni persona che hai giocato. Giri le pagine con le frecce.
+2. Premi **Conserva il libro** per scaricarlo: si apre anche senza il gioco.
+3. Se dopo di te non resta nessuno la partita finisce, e il libro si chiude lì. Il gioco ti avvisa in tempo.
+
+### 8. In una partita già iniziata
+
+- **Se il tuo personaggio ha già 60 anni**, per cinque anni* la salute lo regge.
+- **Se non ha nessuno**, la pagina ti fa ritrovare fino a tre discendenti*. Si fa una volta sola: premi **Cerca chi discende da te**.
+
+Dimmi soprattutto:
+
+- prima di firmare, avevi capito chi avrebbe avuto che cosa e chi avrebbe comandato?
+- il giorno della morte è raccontato con il tono giusto?
+- quando continui con un'altra persona ti sembra la stessa partita, o un'altra?
+- la tassa ti fa pensare prima, o non la senti?
+- il libro ti fa venire voglia di andare avanti?
+
+Scelte fatte al posto tuo e cose da sapere: `docs/decisioni-strato-4c.md`.
+
+## Già uscito prima: le holding
 
 Una holding è una società che non vende niente: **possiede altre aziende**. Trovi tutto in *Gruppo*, nel menu.
 
@@ -460,7 +523,7 @@ Nei primi trent'anni di gioco non cambia nulla. Poi, poco alla volta:
 
 Non puoi ancora fare debiti. Altre cose arrivano con gli strati seguenti:
 
-4. Il resto di **Dinastia**: eredi e successione, poi le grandi famiglie.
+4. Le **grandi famiglie**: matrimoni, alleanze e liti fra le famiglie più importanti del mondo.
 5. **Popolarità pubblica**: media, social, trattamento VIP.
 6. **Mondo reale**: aziende, marchi e persone vere, e cura grafica.
 

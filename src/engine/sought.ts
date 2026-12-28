@@ -7,7 +7,7 @@
  */
 import { blocOf } from './blocs';
 import { leaveSeat, syncBoard } from './board';
-import { mayTurn, note, opinionAsOf, seenOpinion, tieWith } from './bonds';
+import { note, opinionAsOf, seenOpinion, tieWith } from './bonds';
 import { ymd } from './calendar';
 import { isFounder } from './captable';
 import type { SearchParams } from './datapack';
@@ -23,7 +23,7 @@ import { isUnwanted, roadToLead } from './placing';
 import { openProposal } from './proposals';
 import { hash01 } from './rng';
 import { attentionCost, attentionOf, rolesOf, weighsOn } from './roles';
-import { APPEAL_RUNWAY_YEARS, appeal, appointCeo, leaveTalent, standingFor, vacate, withinReach, wouldJoin, wouldLead } from './team';
+import { APPEAL_RUNWAY_YEARS, appeal, appointCeo, standingFor, vacate, withinReach, wouldJoin, wouldLead } from './team';
 import { foretelling } from './traits';
 import type { Cents, CommandResult, Company, ExecArea, Id, Motion, Role, WhyNot, World } from './types';
 
@@ -141,7 +141,7 @@ function whatWouldDo(w: World, personId: Id, gap: number, esteem: number, isFrie
   const theirs = fameStars(fameOf(w, personId)), mine = fameStars(fameOf(w, w.playerId));
   const asFriend = Math.max(esteem, w.pack.params.bonds.ties.friendFrom / 100);
   const unless: Unless = {};
-  if (!isFriend && mayTurn(w, personId) && furtherBy(w, asFriend, true, mine - theirs) >= gap) unless.friend = true;
+  if (!isFriend && furtherBy(w, asFriend, true, mine - theirs) >= gap) unless.friend = true;
   for (let stars = mine + 0.5; stars <= 5; stars += 0.5) {
     if (furtherBy(w, esteem, isFriend, stars - theirs) < gap) continue;
     unless.fameStars = stars;
@@ -171,7 +171,9 @@ export function answerOf(w: World, place: Place, personId: Id): Answer {
   const { c, post } = place;
   const work = workOf(w, personId);
   const usual = place.usual(personId);
-  if (place.comesAnyway(personId)) return { ...usual, comes: true, leaves: work[0] ?? null, seats: [] };
+  // Of the player's children alone: the month's few are never asked among them.
+  const studies = w.persons[personId]!.upbringing !== undefined;
+  if (!studies && place.comesAnyway(personId)) return { ...usual, comes: true, leaves: work[0] ?? null, seats: [] };
   const rules = searchRules(w);
   const esteem = esteemOf(w, personId);
   const tie = tieWith(w, personId)?.tie;
@@ -182,7 +184,7 @@ export function answerOf(w: World, place: Place, personId: Id): Answer {
   const no = (why: WhyNot, unless: Unless = {}): Answer => ({ ...terms, comes: false, why, unless });
 
   if (c !== null && work.some(({ companyId }) => companyId === c.id)) return no('alreadyThere');
-  if (w.persons[personId]!.upbringing !== undefined) return no('stillStudies');
+  if (studies) return no('stillStudies');
   if (age(w, w.persons[personId]!) >= w.pack.params.team.retireAge) return no('tooOld');
   if (tie === 'rival') return no('rival');
   if (work.some((role) => isTheirs(w, w.companies[role.companyId]!, role))) return no('ownCompany');
@@ -229,7 +231,6 @@ export function leaveFor(w: World, personId: Id, place: Pick<Place, 'c' | 'load'
   }
   const left = (seatsToLeave(w, personId, workOf(w, personId), place.load) ?? []).map(({ companyId }) => w.companies[companyId]!);
   for (const c of left) leaveSeat(w, c, personId);
-  leaveTalent(w, personId);
   return () => left.forEach((c) => syncBoard(w, c));
 }
 

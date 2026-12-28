@@ -831,8 +831,6 @@ export interface SearchParams {
   reach: {
     /** What the best opinion of the player adds, and being their friend; and each star of fame that the player has more than they, up to so many. */
     opinion: number; friend: number; fame: number; fameStarsMost: number;
-    /** The part of what fame adds that counts for a company still to be founded: a great name brings people to what is there already, to an idea only friends come from far. */
-    fameForNew: number;
     /** The most that a month adds for no reason, to each person and each post. */
     mood: number;
     /** How much worse a company an executive goes to if it is to lead it, and how much better it has to be for who leads one to be an executive there. */
@@ -840,6 +838,12 @@ export interface SearchParams {
   };
   /** How much more than they are paid they ask, as a part of it: who thinks the best of the player, and a stranger. */
   over: [number, number];
+  /**
+   * How much a company of each stage is one that has all still to be made, 0..1, as one to be founded is whole. As much as it is, a great name brings people to it from less far
+   * (`fameForYoung`: the part of what fame adds that counts where it is wholly so), for only friends come from far to an idea; and who is to lead it asks for a part of it (`shares`).
+   */
+  young: Record<Stage, number>;
+  fameForYoung: number;
   /**
    * What somebody sought by name to lead a new company asks of it beside what the month's few do, in thousandths: at least, and for a whole point of reach that they come from beyond them; up to so
    * much in all. `friendly`: the part of that which who thinks the best of the player does without.
@@ -1513,9 +1517,11 @@ const permille = z.int().min(0).max(1_000);
 
 const searchSchema: z.ZodType<SearchParams> = z.strictObject({
   reach: z.strictObject({
-    opinion: fraction, friend: fraction, fame: fraction, fameStarsMost: z.number().min(0).max(4), fameForNew: fraction, mood: fraction, stepUp: fraction, stepDown: fraction,
+    opinion: fraction, friend: fraction, fame: fraction, fameStarsMost: z.number().min(0).max(4), mood: fraction, stepUp: fraction, stepDown: fraction,
   }),
   over: z.tuple([nonNegative, nonNegative]).refine(([least, most]) => least <= most, { error: 'who thinks well of the player asks for more than a stranger' }),
+  young: byStage(fraction),
+  fameForYoung: fraction,
   shares: z.strictObject({ least: permille, perReach: nonNegative, most: permille, friendly: fraction }),
 });
 

@@ -12,19 +12,21 @@ import { ymd } from './calendar';
 import { isFounder } from './captable';
 import type { SearchParams } from './datapack';
 import { fameOf, fameStars, leadFame } from './fame';
-import { mostAsked } from './founded';
+import { foundedOf, mostAsked, trimPool } from './founded';
+import { askedToLead } from './founding';
 import { isHolding } from './holdings';
 import { handOver } from './jobs';
 import { isMinor, relationOf } from './kin';
 import { accessOf } from './knowledge';
 import { SEARCH_OF_BEFORE } from './migrations/search';
-import { salaryFor } from './pay';
+import { EXEC_AREAS, salaryFor } from './pay';
 import { age } from './people';
 import { isUnwanted, roadToLead } from './placing';
+import { giveAway, mayHandOver } from './playerBooks';
 import { openProposal } from './proposals';
 import { hash01 } from './rng';
 import { attentionCost, attentionOf, rolesOf, weighsOn } from './roles';
-import { APPEAL_RUNWAY_YEARS, appeal, appointCeo, standingFor, vacate, withinReach, wouldJoin, wouldLead } from './team';
+import { APPEAL_RUNWAY_YEARS, appeal, appointCeo, candidatesFor, standingFor, vacate, withinReach, wouldJoin, wouldLead } from './team';
 import { foretelling } from './traits';
 import type { Cents, CommandResult, Company, ExecArea, Id, Motion, Role, WhyNot, World } from './types';
 
@@ -49,7 +51,9 @@ export interface Place {
   load: number;
   /** Whether that person would come as this month's few do, by the rule of every company; `ability`: by how much they are held to be better than those who come (`Case`). */
   comesAnyway(personId: Id, ability: number): boolean;
-  /** Of a new company, whose head has a part of it: the month's few, who look for such a post themself; whoever is sought by name knows that they are wanted (`shareAsked`). */
+  /** How much the company has all still to be made, 0..1 (`SearchParams.young`): 1 for one to be founded, and 0 for any post that is not the lead when it comes to what they ask. */
+  young: number;
+  /** Where who leads has a part of the company: the month's few, who look for such a post themself; whoever is sought by name knows that they are wanted (`shareAsked`). */
   few?: ReadonlySet<Id>;
   /** What they would ask if they had no post to leave. */
   usual(personId: Id): { payM: Cents; sharesPermille: number };
@@ -58,11 +62,20 @@ export interface Place {
 /** The head of a company there is, or one of its executives. */
 export function placeIn(w: World, c: Company, post: ExecArea | 'ceo'): Place {
   const reach = withinReach(w, c);
+  const young = searchRules(w).young[c.stage];
+  // Who is to lead one that is still small asks what they would to lead it had it been founded today: nobody gets round it by founding it alone and putting them there after.
+  const asksPart = post === 'ceo' && young > 0;
   const role = (personId: Id) => ({ personId, companyId: c.id, kind: post === 'ceo' ? 'ceo' as const : 'cLevel' as const });
   return {
-    post, c, key: c.id, reach, appeal: appeal(w, c), load: attentionCost(w, role(0)),
+    post, c, key: c.id, reach, appeal: appeal(w, c), load: attentionCost(w, role(0)), young,
+    ...(asksPart && { few: new Set(candidatesFor(w, c, 'ceo', w.playerId!).filter((id) => !EXEC_AREAS.some((area) => c.execs[area]?.personId === id))) }),
     comesAnyway: (id) => (post === 'ceo' ? wouldLead(w, c, id) : wouldJoin(w, c, post, id, reach)),
-    usual: (id) => ({ payM: salaryFor(w, c, id, post), sharesPermille: 0 }),
+    usual: (id) => {
+      const payM = salaryFor(w, c, id, post);
+      if (!asksPart || isRelative(w, id)) return { payM, sharesPermille: 0 };
+      const asked = askedToLead(w, w.playerId!, id);
+      return { payM: Math.max(payM, asked.payM), sharesPermille: Math.round(young * asked.sharesPermille) };
+    },
   };
 }
 
@@ -134,9 +147,9 @@ function esteemOf(w: World, personId: Id): number {
 }
 
 /** How much further than this month's few somebody comes from, who thinks so of the player, is a friend or not, and is so many stars less famous. */
-function furtherBy(w: World, { c }: Place, esteem: number, isFriend: boolean, starsAbove: number): number {
-  const { reach } = searchRules(w);
-  return reach.opinion * Math.max(0, esteem) + (isFriend ? reach.friend : 0) + (c === null ? reach.fameForNew : 1) * reach.fame * Math.min(reach.fameStarsMost, Math.max(0, starsAbove));
+function furtherBy(w: World, { young }: Place, esteem: number, isFriend: boolean, starsAbove: number): number {
+  const { reach, fameForYoung } = searchRules(w);
+  return reach.opinion * Math.max(0, esteem) + (isFriend ? reach.friend : 0) + (1 - (1 - fameForYoung) * young) * reach.fame * Math.min(reach.fameStarsMost, Math.max(0, starsAbove));
 }
 
 /** What would have somebody come who is so far, each by itself; nothing if neither would. */
@@ -174,10 +187,10 @@ function companyGap(w: World, { c, post, appeal: attraction }: Place, work: read
   return most;
 }
 
-/** The part of a new company, in thousandths, that somebody asks who is sought by name: more the further they come from, and a friend less; a relative and the month's few what is usual. */
-function shareAsked(w: World, usual: number, far: number, esteem: number): number {
+/** The part of a new or a small company, in thousandths, that somebody asks who is sought by name: more the further they come from, and a friend less; a relative and the month's few what is usual. */
+function shareAsked(w: World, { young }: Place, usual: number, far: number, esteem: number): number {
   const { least, perReach, most, friendly } = searchRules(w).shares;
-  return Math.min(most, usual + Math.round((least + perReach * Math.max(0, far)) * (1 - friendly * Math.max(0, esteem))));
+  return Math.min(most, usual + Math.round(young * (least + perReach * Math.max(0, far)) * (1 - friendly * Math.max(0, esteem))));
 }
 
 /** Whether somebody may be thought of for a post at all: alive, of age, and not who is played. */
@@ -194,13 +207,23 @@ function caseOf(w: World, place: Place, personId: Id): Case {
   return { personId, work, esteem: esteemOf(w, personId), gaps: { ability: standingFor(w, personId, place.post) - place.reach, company: companyGap(w, place, work) }, relative: isRelative(w, personId) };
 }
 
-function verdictOf(w: World, place: Place, { personId, work, esteem, gaps, relative }: Case): Verdict {
+/** The shares of the company there is that make that part of it. */
+const partOf = (c: Company, permille: number): number => Math.floor((permille * c.sharesOutstanding) / 1000);
+
+/** Whether what they ask of the company is more than the player has to give: nobody else gives anything. */
+function lacksPart(w: World, place: Place, one: Case, isRising: boolean): boolean {
+  if (place.c === null || place.few === undefined) return false;
+  return partOf(place.c, termsOf(w, place, one, isRising).sharesPermille) > mayHandOver(w, place.c);
+}
+
+function verdictOf(w: World, place: Place, one: Case): Verdict {
+  const { personId, work, esteem, gaps, relative } = one;
   const { c } = place;
   const rules = searchRules(w);
   const no = (why: WhyNot, unless: Unless = {}): Verdict => ({ comes: false, why, unless });
   // Of the player's children alone: the month's few are never asked among them.
   if (w.persons[personId]!.upbringing !== undefined) return no('stillStudies');
-  if (place.comesAnyway(personId, gaps.ability)) return { comes: true, anyway: true, leaves: work[0] ?? null, seats: [] };
+  if (place.comesAnyway(personId, gaps.ability)) return lacksPart(w, place, one, true) ? no('wantsPart') : { comes: true, anyway: true, leaves: work[0] ?? null, seats: [] };
   if (c !== null && work.some(({ companyId }) => companyId === c.id)) return no('alreadyThere');
   if (age(w, w.persons[personId]!) >= w.pack.params.team.retireAge) return no('tooOld');
   const tie = tieWith(w, personId)?.tie;
@@ -219,6 +242,7 @@ function verdictOf(w: World, place: Place, { personId, work, esteem, gaps, relat
     return no('tooGood', relative ? {} : whatWouldDo(w, place, personId, tooGoodBy, esteem, isFriend));
   }
   if (betterBy > further) return no('betterPlace', whatWouldDo(w, place, personId, betterBy, esteem, isFriend));
+  if (lacksPart(w, place, one, false)) return no('wantsPart');
   return { comes: true, anyway: false, leaves: work[0] ?? null, seats };
 }
 
@@ -230,7 +254,7 @@ function termsOf(w: World, place: Place, { personId, work, esteem, gaps, relativ
   const isWanted = place.few !== undefined && !relative && !place.few.has(personId);
   return {
     payM: paid === 0 ? usual.payM : Math.min(mostAsked(w), Math.max(usual.payM, upToStep(paid * (1 + most - (most - least) * Math.max(0, esteem))))),
-    sharesPermille: isWanted ? shareAsked(w, usual.sharesPermille, Math.max(gaps.ability, gaps.company), esteem) : usual.sharesPermille,
+    sharesPermille: isWanted ? shareAsked(w, place, usual.sharesPermille, Math.max(gaps.ability, gaps.company), esteem) : usual.sharesPermille,
   };
 }
 
@@ -283,12 +307,21 @@ export function leaveFor(w: World, personId: Id, place: Pick<Place, 'c' | 'load'
   return () => left.forEach((c) => syncBoard(w, c));
 }
 
-/** What was agreed with somebody who has come to lead the company is kept, if it is more than the post pays. */
-function settleIn(w: World, c: Company, payM: Cents): void {
-  const personId = c.ceoId;
-  if (personId === w.playerId || payM <= salaryFor(w, c, personId, 'ceo')) return;
-  c.ceoPayM = payM;
-  c.ceoAsked = payM;
+/** What was agreed with somebody who has come to lead the company is kept, if it is more than the post pays; and they have the part of it they asked for, out of the player's. */
+function settleIn(w: World, c: Company, payM: Cents, sharesPermille: number): void {
+  const personId = c.ceoId, shares = Math.min(partOf(c, sharesPermille), mayHandOver(w, c));
+  if (personId === w.playerId) return;
+  if (payM > salaryFor(w, c, personId, 'ceo')) [c.ceoPayM, c.ceoAsked] = [payM, payM];
+  if (shares <= 0) return;
+  const founded = foundedOf(w, c.id);
+  if (founded !== null && w.day === c.foundedDay) {
+    // The day after, as whoever was to lead it from the first moment: today they would count as one of its founders.
+    founded.lead = { personId, payM, sharesDue: shares };
+    trimPool(w, c.id, c.shares[w.playerId!] ?? 0);
+    return;
+  }
+  giveAway(w, c.id, personId, shares);
+  syncBoard(w, c);
 }
 
 /** To be told when the player has put somebody to a post: a child of theirs who wanted another life keeps it in mind. */
@@ -297,19 +330,19 @@ export function noteWish(w: World, personId: Id): void {
 }
 
 /** The player asks for somebody they have found to lead a company there is: at once where there is nobody to ask, by a vote where there is. */
-export function proposeSought(w: World, playerId: Id, companyId: Id, personId: Id, payM: Cents): CommandResult {
+export function proposeSought(w: World, playerId: Id, companyId: Id, personId: Id, payM: Cents, sharesPermille: number): CommandResult {
   const c = w.companies[companyId];
   if (c === undefined) return { ok: false, error: 'notFound' };
   const road = isHolding(c) || personId === playerId ? null : roadToLead(w, c);
   if (road === null) return { ok: false, error: 'notAllowed' };
-  const problem = soughtProblem(w, placeIn(w, c, 'ceo'), personId, payM);
+  const problem = soughtProblem(w, placeIn(w, c, 'ceo'), personId, payM, sharesPermille);
   if (problem !== null) return { ok: false, error: problem };
-  if (road === 'vote') openProposal(w, companyId, playerId, 'replaceCeo', { successorId: personId, payM });
+  if (road === 'vote') openProposal(w, companyId, playerId, 'replaceCeo', { successorId: personId, payM, ...(sharesPermille > 0 && { sharesPermille }) });
   else {
     const settle = leaveFor(w, personId, placeIn(w, c, 'ceo'));
     handOver(w, playerId, c, personId);
     settle();
-    settleIn(w, c, payM);
+    settleIn(w, c, payM, sharesPermille);
   }
   noteWish(w, personId);
   return { ok: true };
@@ -327,5 +360,5 @@ export function bringSought(w: World, c: Company, m: Motion, appoint: () => void
   const settle = payM === undefined ? null : leaveFor(w, successorId!, placeIn(w, c, 'ceo'));
   appoint();
   settle?.();
-  if (payM !== undefined) settleIn(w, c, payM);
+  if (payM !== undefined) settleIn(w, c, payM, m.payload.sharesPermille ?? 0);
 }

@@ -1551,9 +1551,10 @@ export type SoughtPost =
 
 /**
  * Why somebody would not come: they look for no post at their age; still study; are there already; are a rival of the player's; lead or work in a company that is theirs,
- * for they founded it or have the largest part of it; have too much else to do; are too good for a company like that; or have a post in a better one.
+ * for they founded it or have the largest part of it; have too much else to do; are too good for a company like that; have a post in a better one; or would come for a part of it
+ * that the player has not to give.
  */
-export type WhyNot = 'tooOld' | 'stillStudies' | 'alreadyThere' | 'rival' | 'ownCompany' | 'noTime' | 'tooGood' | 'betterPlace';
+export type WhyNot = 'tooOld' | 'stillStudies' | 'alreadyThere' | 'rival' | 'ownCompany' | 'noTime' | 'tooGood' | 'betterPlace' | 'wantsPart';
 
 /** Somebody who would lead a company to be founded, and what they ask for it. */
 export interface LeadOffer {
@@ -1754,8 +1755,11 @@ export type Command =
   | { c: 'setLifestyle'; level: 0 | 1 | 2 }
   | { c: 'castVote'; motionId: Id; vote: 'yes' | 'no'; via?: Id }
   /** `personId`: the independent to remove; whom to appoint as CEO; and, from a Chair, whom to appoint as independent. */
-  /** With `payM`, of who is to be CEO: found among everybody, on the terms shown, as for `hireExec`. Where there is nobody to ask they lead from today, and it opens no motion. */
-  | { c: 'proposeMotion'; companyId: Id; kind: ProposableKind; personId?: Id; payM?: Cents; via?: Id }
+  /**
+   * With `payM`, of who is to be CEO: found among everybody, on the terms shown, as for `hireExec`; `sharesPermille` if they ask for a part of the company too, which is given out of the
+   * player's own. Where there is nobody to ask they lead from today, and it opens no motion.
+   */
+  | { c: 'proposeMotion'; companyId: Id; kind: ProposableKind; personId?: Id; payM?: Cents; sharesPermille?: number; via?: Id }
   | { c: 'proposeCourse'; companyId: Id; course: Course }
   | { c: 'standForChair'; companyId: Id }
   | { c: 'leaveSeat'; companyId: Id; what: 'chair' | 'seat' }

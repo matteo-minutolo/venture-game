@@ -1353,7 +1353,7 @@ export type SoughtAnswerView =
 
 /** Somebody the player has found: what they ask is what the command has to say, also of who says no. */
 export interface SoughtView extends CandidateView {
-  /** Of a company to be founded; 0 for any other post. */
+  /** Of a company to be founded, or out of the player's own part of one that is still small, which they are to lead; 0 for any other post. */
   sharesPermille: number;
   /** As far as the player may know; null for who has never met them. */
   opinion: number | null;

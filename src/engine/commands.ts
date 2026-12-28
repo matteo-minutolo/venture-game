@@ -76,7 +76,7 @@ function carryOut(w: World, cmd: Command): CommandResult {
   if (isChoosing(w) && !mayWhileChoosing(cmd)) return refuse('mustChoose');
   if (isTooYoungFor(w, id, cmd)) return refuse('notOfAge');
   // Whoever asks for somebody by name does it as themself, whatever they have it through.
-  if (cmd.c === 'proposeMotion' && cmd.payM !== undefined && cmd.personId !== undefined && cmd.kind === 'replaceCeo') return proposeSought(w, id, cmd.companyId, cmd.personId, cmd.payM);
+  if (cmd.c === 'proposeMotion' && cmd.payM !== undefined && cmd.personId !== undefined && cmd.kind === 'replaceCeo') return proposeSought(w, id, cmd.companyId, cmd.personId, cmd.payM, cmd.sharesPermille ?? 0);
   if (isThrough(cmd)) return carryOutThrough(w, id, cmd);
   switch (cmd.c) {
     case 'subscribeRound':

@@ -835,9 +835,9 @@ function looksOfBest(w: World, me: Id): number {
 function putAtHead(w: World, me: Id, companyId: Id, lead: 'best' | 'anybody', tell: Tell): void {
   const c = w.companies[companyId]!;
   const few = () => candidatesFor(w, c, 'ceo', me).map((personId) => ({ personId, answer: answerOf(w, placeIn(w, c, 'ceo'), personId) })).filter(({ answer }) => answer.comes)
-    .map(({ personId, answer: { payM } }) => ({ personId, payM }));
-  const [one] = lead === 'best' ? few() : bestOfAll(w, me, { kind: 'ceo', companyId }).map(({ person, payM }) => ({ personId: person.id, payM }));
-  if (one === undefined || !done(w, { c: 'proposeMotion', companyId, kind: 'replaceCeo', personId: one.personId, payM: one.payM })) return;
+    .map(({ personId, answer: { payM, sharesPermille } }) => ({ personId, payM, sharesPermille }));
+  const [one] = lead === 'best' ? few() : bestOfAll(w, me, { kind: 'ceo', companyId }).map(({ person, payM, sharesPermille }) => ({ personId: person.id, payM, sharesPermille }));
+  if (one === undefined || !done(w, { c: 'proposeMotion', companyId, kind: 'replaceCeo', ...one })) return;
   tell.done(c.ceoId === one.personId ? 'head put there' : 'head voted on');
   tell.done(`stars of who leads it: ${center(companyView(w, me, companyId).governance!.ceo!.ability.range).toFixed(1)}`);
 }

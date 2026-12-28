@@ -42,7 +42,7 @@ it('somebody found in it leads a company of the player on the terms shown, and g
     return page.road !== 'atOnce' ? [] : page.rows.filter(({ person, payM }) => payM > salaryFor(w, w.companies[id]!, person.id, 'ceo')).map((row) => ({ id, row }));
   });
   const { id, row } = found[0]!;
-  expect(applyCommand(w, { c: 'proposeMotion', companyId: id, kind: 'replaceCeo', personId: row.person.id, payM: row.payM })).toEqual({ ok: true });
+  expect(applyCommand(w, { c: 'proposeMotion', companyId: id, kind: 'replaceCeo', personId: row.person.id, payM: row.payM, sharesPermille: row.sharesPermille })).toEqual({ ok: true });
   const c = w.companies[id]!;
   expect([c.ceoId, c.ceoPayM, c.ceoAsked]).toEqual([row.person.id, row.payM, row.payM]);
   expect(w.pack.params.search).toBeUndefined();

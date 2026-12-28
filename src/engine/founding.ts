@@ -282,21 +282,24 @@ export function leadersFor(w: World, playerId: Id, sectorId: string): LeadOffer[
     .map(({ id, looks }) => asks(w, rules, id, looks));
 }
 
+/** What somebody asks to lead a company founded today, as the player sees them. */
+export function askedToLead(w: World, playerId: Id, personId: Id): Pick<LeadOffer, 'payM' | 'sharesPermille'> {
+  const { payM, sharesPermille } = asks(w, founderRules(w), personId, looksAs(w, playerId, personId));
+  return { payM, sharesPermille };
+}
+
 /** The head of a company of that sector to be founded by the player; null if there is no such sector. */
 export function placeToFound(w: World, playerId: Id, sectorId: string): Place | null {
-  const [rules, sector] = [founderRules(w), sectorOf(w, sectorId)];
+  const sector = sectorOf(w, sectorId);
   if (sector === undefined) return null;
   const c = newborn(w, sector), load = attentionToLead(w), reach = withinReach(w, c);
   const room = w.pack.params.team.attentionLimit - load;
   return {
-    post: 'ceo', c: null, key: -1 - w.pack.sectors.indexOf(sector), reach, appeal: appeal(w, c), load,
+    post: 'ceo', c: null, young: 1, key: -1 - w.pack.sectors.indexOf(sector), reach, appeal: appeal(w, c), load,
     few: new Set(leadersFor(w, playerId, sectorId).map(({ personId }) => personId)),
     // The same that is asked of the month's few.
     comesAnyway: (id, ability) => isOpenToPosts(w, id) && attentionOf(w, id) <= room && ability <= w.pack.params.bonds.moves.reach * likingSeen(w, id),
-    usual: (id) => {
-      const { payM, sharesPermille } = asks(w, rules, id, looksAs(w, playerId, id));
-      return { payM, sharesPermille };
-    },
+    usual: (id) => askedToLead(w, playerId, id),
   };
 }
 

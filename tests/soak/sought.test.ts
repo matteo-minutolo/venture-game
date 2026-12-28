@@ -26,7 +26,8 @@ const alive = (games: readonly FounderGame[], years: number) =>
 it.each([['somebody unknown', {}], ['somebody famous and rich', { arrange: famous, endowment: 10_000_000_00 }]] as const)(
   'to found with the best of all who would come, and not of the month’s few, helps %s and does not win the game', (who, options) => {
     const play = (lead: 'best' | 'anybody'): FounderGame[] =>
-      playFounders(`led by ${lead === 'best' ? 'the best of the month' : 'the best of all'}, ${who}`, ledBy(lead), soakSeeds(SEEDS), { start: 'medium', years: 20, ...options });
+      // One company in a life, which grows or does not: with thirty worlds the same comparison gives anything between 1 and 2.
+      playFounders(`led by ${lead === 'best' ? 'the best of the month' : 'the best of all'}, ${who}`, ledBy(lead), soakSeeds(2 * SEEDS), { start: 'medium', years: 20, ...options });
     const [all, month] = [play('anybody'), play('best')];
     for (const years of [10, 20]) {
       const [some, others] = [alive(all, years), alive(month, years)];

@@ -14,7 +14,7 @@ const heir = (person: LifePerson, relation: HeirView['relation'], more: Partial<
 /** With no will: equal parts, and nobody left who decides for the group. */
 export const ESTATE_NO_WILL: EstateView = {
   isOfAge: true, held: [{ company: ALFA, isHolding: false, part: 0.6, isMine: true }, { company: GROUP, isHolding: true, part: 1, isMine: true }],
-  total: 12_000_000_00, cash: 1_500_000_00, tax: 900_000_00, taxYears: 5, untaxed: 3_000_000_00,
+  total: 12_000_000_00, cash: 1_500_000_00, tax: 900_000_00, taxYears: 5, taxRule: { exempt: 1_000_000_00, rate: 0.05 },
   heirs: [heir(LEO, 'child', { part: 0.3334 }), heir(NINA, 'child', { isMinor: true }), heir(BRUNO, 'spouse', {})],
   rules: [
     { company: ALFA, isHolding: false, value: 2_400_000_00, part: 0.6, inside: 0, now: { id: ANNA.id, name: 'Anna Bruni', kind: 'person' }, after: null, isSure: false, isMine: false },
@@ -146,7 +146,7 @@ export const ESTATE_LARGE: EstateView = (() => {
   const now = { id: ANNA.id, name: 'Anna Bruni', kind: 'person' };
   const rules = [{ company: GROUP, isHolding: true, value: 62_000_000_00, part: 0.9, inside: 9, now, after: null, isSure: false, isMine: false }, ...names.map((name, i) => ({ company: { id: 40 + i, name }, isHolding: false, value: (19 - i) * 700_000_00, part: i % 3 === 0 ? 1 : i % 3 === 1 ? 0.55 : 0.24, inside: 0, now: i % 3 === 2 ? null : now, after: null, isSure: false, isMine: false }))];
   const cash = 9_400_000_00, total = cash + rules.reduce((sum, { value }) => sum + value, 0);
-  return divided({ ...ESTATE_NO_WILL, total, cash, tax: Math.round(total * 0.17), untaxed: 3_000_000_00, rules, relatives, heirs: [], held: rules.map(({ company, isHolding, part, now }) => ({ company, isHolding, part, isMine: now !== null })) }, null, relatives.slice(0, 5).map(({ person }) => person.id));
+  return divided({ ...ESTATE_NO_WILL, total, cash, tax: Math.round(total * 0.17), rules, relatives, heirs: [], held: rules.map(({ company, isHolding, part, now }) => ({ company, isHolding, part, isMine: now !== null })) }, null, relatives.slice(0, 5).map(({ person }) => person.id));
 })();
 
 /** Many generations: the first half of a book of three hundred years. */

@@ -4,7 +4,7 @@ import { blocOf, companiesDecidedBy, voiceOf } from './blocs';
 import { companiesOf } from './captable';
 import { slightsOf, whoHasTheRest } from './estate';
 import type { Slight } from './estate';
-import { taxNeedOf, untaxedOf } from './estateTax';
+import { taxNeedOf } from './estateTax';
 import type { TaxNeed } from './estateTax';
 import { mayInherit } from './gifts';
 import { copyToDieIn } from './groupPreview';
@@ -65,10 +65,9 @@ export function whoDecides(w: World, companyId: Id): Id | null {
 export interface WillPreview {
   /** What each would have, the first who is offered first to go on as; empty for nobody. */
   parts: EstatePart[];
-  /** All of it before the tax; the tax; and up to what sum there would be none. */
+  /** All of it before the tax; and the tax. */
   total: Cents;
   tax: Cents;
-  untaxed: Cents;
   /** What of the tax, and of other taxes still due, would be paid later, and by whom. */
   due: TaxDue[];
   /** Of each heir with something to pay later: how much, and whether the cash they would have is enough for it (`shortFrom`). */
@@ -103,7 +102,7 @@ export function willPreview(w: World, will: Omit<Will, 'day'> | null, bury: (aft
   });
   const ids = [...new Set([...(w.holdings[me] ?? []), ...companiesDecidedBy(w, me)])].sort((a, b) => a - b);
   return {
-    parts, total: parts.reduce((sum, { value }) => sum + value, 0), tax: parts.reduce((sum, { tax }) => sum + tax, 0), untaxed: untaxedOf(after, me, parts),
+    parts, total: parts.reduce((sum, { value }) => sum + value, 0), tax: parts.reduce((sum, { tax }) => sum + tax, 0),
     due: after.taxDue.filter(({ personId, fromId }) => !known.has(`${personId}:${fromId}`)), rules: ids.map((companyId) => ({ companyId, now: whoDecides(w, companyId), after: whoDecides(after, companyId) })),
     omitted, needs, slights: slightsOf(w, me, parts), after,
   };

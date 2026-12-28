@@ -8,7 +8,8 @@ import { issueShares, transferShares } from '../../src/engine/captable';
 import { boundUntil } from '../../src/engine/careers';
 import { setExtra } from '../../src/engine/columns';
 import * as estate from '../../src/engine/estate';
-import { duesOf, worthForTax } from '../../src/engine/estateTax';
+import { divide, slightsOf } from '../../src/engine/estate';
+import { duesOf, taxParts, worthForTax } from '../../src/engine/estateTax';
 import { fameOf } from '../../src/engine/fame';
 import { ideaQuality } from '../../src/engine/founding';
 import { openMotion } from '../../src/engine/governance';
@@ -288,7 +289,7 @@ describe('what passes', () => {
     goOnAs(w, son);
     expect(totalCash(w)).toBe(before);
     const left = w.taxDue.filter(({ personId, fromId }) => personId === son && fromId === w.dynasty!.founderId).reduce((sum, due) => sum + due.left, 0);
-    expect(tax).toBeGreaterThan(1_000_000_00);
+    expect(tax).toBeGreaterThan(100_000_00);
     expect(w.player!.taxPaidTotal - taxPaidTotal).toBe(tax - left);
     expect(said(w, 'estateTax')).toMatchObject([{ data: { tax } }]);
     expect(w.persons[w.dynasty!.heads[0]!.personId]).toBeUndefined();
@@ -636,6 +637,27 @@ describe('retiring', () => {
     whole(w);
     expect(w.persons[me]).toBeDefined();
   }, 60_000);
+
+  it('what somebody has had of who retires counts with what they are left later: there is not another million untaxed; nor is anybody slighted twice', () => {
+    const { w, me, son } = ready();
+    w.wills = {};
+    transfer(w, WORLD, me, 30_000_000_00, 'seed');
+    const { parts } = retirementTerms(w)!, { tax: theirs, value } = parts.find(({ personId }) => personId === son)!;
+    expect(value).toBeGreaterThan(1_000_000_00);
+    expect(applyCommand(w, { c: 'retire', heirId: son, tax: parts.reduce((sum, { tax }) => sum + tax, 0) })).toEqual({ ok: true });
+    expect(w.gifts).toContainEqual({ from: me, to: son, day: w.day, companyId: null, shares: 0, value: value - theirs, tax: theirs });
+    whole(w);
+    // Of what each is left later all is taxed, where they have had their million already.
+    w.persons[me]!.deathDay = w.day;
+    const last = divide(w, me);
+    expect(slightsOf(w, me, last)).toEqual([]);
+    taxParts(w, me, last);
+    for (const part of last) {
+      const had = w.gifts.filter(({ from, to }) => from === me && to === part.personId).reduce((sum, one) => sum + one.value + one.tax, 0);
+      if (had > 1_000_000_00) expect(Math.abs(part.tax - 0.05 * part.value)).toBeLessThanOrEqual(1);
+    }
+    expect(last.some(({ personId, tax }) => personId === son && tax > 0)).toBe(true);
+  });
 
   it('is once for each: who has been played is not played again, whoever dies or retires', () => {
     const { w, me, son, spouse } = ready();

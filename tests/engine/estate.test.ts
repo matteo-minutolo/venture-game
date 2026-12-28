@@ -5,7 +5,7 @@ import { addMonths } from '../../src/engine/calendar';
 import { companiesOf, issueShares, transferShares } from '../../src/engine/captable';
 import { setExtra } from '../../src/engine/columns';
 import { divide, whoHasTheRest } from '../../src/engine/estate';
-import { estateRules, stepTaxDueMonth, taxOnEstate, taxParts, worthForTax } from '../../src/engine/estateTax';
+import { estateRules, stepTaxDueMonth, taxOn, taxOnGift, taxParts, worthForTax } from '../../src/engine/estateTax';
 import { publicWorth } from '../../src/engine/fairPrice';
 import { giftTerms } from '../../src/engine/gifts';
 import { beginWedding, livingCostM } from '../../src/engine/household';
@@ -267,59 +267,94 @@ describe('what comes to who is played (R224)', () => {
 });
 
 describe('the tax', () => {
-  it('takes nothing of a small estate, then a tenth, a fifth, three tenths of what is above', () => {
+  it('is nothing up to a million for each, and five in a hundred of what is above', () => {
     const { w } = alone();
-    const { tax: rules } = w.pack.params.estate;
-    const of = (worth: number, heirs: number) => taxOnEstate(rules, Array.from({ length: heirs }, () => (worth * M) / heirs)) / M;
-    expect([of(1, 1), of(3, 3), of(0, 0)]).toEqual([0, 0, 0]);
-    expect([of(2, 1), of(11, 1), of(101, 1), of(201, 1)]).toEqual([0.1, 1, 19, 49]);
-    // Rounded once, on the whole.
-    expect(taxOnEstate(rules, [1 * M + 5])).toBe(1);
-    // A cent to somebody more is no more than a cent untaxed.
-    expect(taxOnEstate(rules, [50 * M, 1, 1])).toBe(taxOnEstate(rules, [50 * M]));
-    for (let worth = 3; worth < 300; worth += 9) expect(of(worth + 3, 3) - of(worth, 3)).toBeLessThanOrEqual(0.9 + 1e-9);
+    const { tax: rules } = w.pack.params.estate, of = (worth: number) => taxOn(rules, worth * M) / M;
+    expect([of(0), of(0.5), of(1), of(2), of(11), of(201)]).toEqual([0, 0, 0, 0.05, 0.5, 10]);
+    // Rounded once, to the nearest cent.
+    expect([taxOn(rules, 1 * M + 9), taxOn(rules, 1 * M + 10), taxOn(rules, 1 * M + 30)]).toEqual([0, 1, 2]);
   });
 
-  it('six heirs pay as much as three, to the cent, each for what they have had', () => {
-    const paid = [3, 6].map((n) => {
+  it('is of what each has had: who shares among six pays less than who shares among three, and whoever has had little pays nothing', () => {
+    const paid = [1, 3, 6, 60].map((n) => {
       const { w } = alone();
       const dead = born(w, 80);
-      const children = Array.from({ length: n }, (_, i) => born(w, 50 - i, [dead]));
-      give(w, dead, 50 * M);
+      const children = Array.from({ length: n }, (_, i) => born(w, 60 - i / 2, [dead]));
+      give(w, dead, 60 * M);
       const parts = die(w, dead);
       expect(parts.map(({ personId }) => personId)).toEqual(children);
-      expect(sum(children.map((id) => balance(w, id))) + sum(parts.map(({ tax }) => tax))).toBe(50 * M);
-      expect(Math.max(...parts.map(({ tax }) => tax)) - Math.min(...parts.map(({ tax }) => tax))).toBeLessThanOrEqual(n);
-      return sum(parts.map(({ tax }) => tax));
+      expect(sum(children.map((id) => balance(w, id))) + sum(parts.map(({ tax }) => tax))).toBe(60 * M);
+      expect(new Set(parts.map(({ tax }) => tax)).size).toBe(1);
+      return sum(parts.map(({ tax }) => tax)) / M;
     });
-    expect(paid[0]).toBe(paid[1]);
-    expect(paid[0]).toBe(1 * M + 7.4 * M);
+    expect(paid).toEqual([2.95, 2.85, 2.7, 0]);
   });
 
-  it('a gift of the ten years before changes nothing, and one of before is forgotten', () => {
+  it('is the same for whoever has it: a child, a cousin, a child in law', () => {
+    const taxes = [0, 1, 2].map((whom) => {
+      const { w, me } = alone();
+      const child = born(w, 40, [me]), inLaw = born(w, 41), grandchild = born(w, 19, [child]);
+      wed(w, child, inLaw, 10);
+      give(w, me, 30 * M);
+      w.wills[me] = { day: w.day, heirId: null, shares: {}, cash: [], rest: [[[child, inLaw, grandchild][whom]!, 1000]] };
+      const parts = divide(w, me);
+      taxParts(w, me, parts);
+      return parts.map(({ tax }) => tax);
+    });
+    expect(taxes).toEqual([[1.45 * M], [1.45 * M], [1.45 * M]]);
+  });
+
+  it('what somebody was given in the ten years before counts with what they are left, for them and for nobody else; what they were given before is forgotten', () => {
     const { w, me } = alone();
     const [one, other] = [born(w, 30, [me]), born(w, 28, [me])];
     give(w, me, 60 * M);
-    const whole = divide(w, me);
-    taxParts(w, me, whole);
-    const all = sum(whole.map(({ tax }) => tax));
-    // Twenty million leave the giver: what is given, and the tax on it as if it were all of an estate.
-    const tax = taxOnEstate(w.pack.params.estate.tax, [20 * M]), value = 20 * M - tax;
+    const taxed = () => {
+      const parts = divide(w, me);
+      taxParts(w, me, parts);
+      return parts.map(({ personId, tax }) => [personId, tax]);
+    };
+    const { tax: rules } = w.pack.params.estate;
+    // What is given, and the tax on it: that too leaves the giver.
+    const value = 19 * M, tax = taxOnGift(w, me, one, value);
+    expect(tax).toBe(taxOn(rules, value + tax));
     transfer(w, me, one, value, 'inheritance');
     transfer(w, me, WORLD, tax, 'tax');
     w.gifts.push({ from: me, to: one, day: w.day - 360, companyId: null, shares: 0, value, tax });
-    const after = divide(w, me);
-    taxParts(w, me, after);
-    expect(Math.abs(sum(after.map((part) => part.tax)) + tax - all)).toBeLessThanOrEqual(100);
+    const half = (60 * M - value - tax) / 2;
+    expect(taxed()).toEqual([[one, taxOn(rules, half + value + tax) - tax], [other, taxOn(rules, half)]]);
+    // The million was used up: of all they are left now, five in a hundred.
+    expect(Math.abs(taxed()[0]![1]! - 0.05 * half)).toBeLessThanOrEqual(1);
     w.gifts[0]!.day = addMonths(w.day, -121);
-    const later = divide(w, me);
-    taxParts(w, me, later);
-    expect(sum(later.map((part) => part.tax))).toBe(taxOnEstate(w.pack.params.estate.tax, [20 * M, 20 * M]));
+    expect(taxed()).toEqual([[one, taxOn(rules, half)], [other, taxOn(rules, half)]]);
     // Those of somebody else are not of this estate.
     Object.assign(w.gifts[0]!, { day: w.day - 10, from: other });
-    const of = divide(w, me);
-    taxParts(w, me, of);
-    expect(sum(of.map((part) => part.tax))).toBe(taxOnEstate(w.pack.params.estate.tax, [20 * M, 20 * M]));
+    expect(taxed()).toEqual([[one, taxOn(rules, half)], [other, taxOn(rules, half)]]);
+  });
+
+  it('a gift under the million pays nothing, and the second one to the same person pays for both; to somebody else there is another million', () => {
+    const { w, me } = alone();
+    const [one, other] = [born(w, 30, [me]), born(w, 28, [me])];
+    give(w, me, 60 * M);
+    const gift = (to: Id, amount: Cents) => {
+      const { tax } = giftTerms(w, me, to, null, amount);
+      expect(applyCommand(w, { c: 'give', to, companyId: null, amount, tax })).toEqual({ ok: true });
+      w.day += 30;
+      return tax;
+    };
+    expect([gift(one, 0.6 * M), gift(one, 0.4 * M), gift(other, 1 * M)]).toEqual([0, 0, 0]);
+    // The tax on a gift is a gift too, or who gives would leave more than who dies.
+    const third = gift(one, 1 * M);
+    expect(third).toBe(taxOn(w.pack.params.estate.tax, 2 * M + third));
+  });
+
+  it('a tax that gifts have paid by the old rates is never given back', () => {
+    const { w, me } = alone();
+    const one = born(w, 30, [me]);
+    give(w, me, 2 * M);
+    w.gifts.push({ from: me, to: one, day: w.day - 360, companyId: null, shares: 0, value: 20 * M, tax: 3 * M });
+    const parts = divide(w, me);
+    taxParts(w, me, parts);
+    expect(parts.map(({ tax }) => tax)).toEqual([0]);
   });
 
   it('a holding does not lower it, however many there are one above the other; nor does its discount', () => {
@@ -521,11 +556,11 @@ describe('how it is paid', () => {
       const { w, me, mother, father } = alone();
       die(w, father);
       const c = mkCompany(w, { listed: true, price: 1_00, ceoId: mkPerson(w).id });
-      issueShares(w, c.id, mother, 1_050_000);
+      issueShares(w, c.id, mother, 1_100_000);
       issueShares(w, c.id, PUBLIC, 2_000_000);
       give(w, me, cash);
       const [part] = die(w, mother);
-      // A tenth of what is above a million.
+      // Five in a hundred of what is above a million.
       expect(part!.tax).toBe(5_000_00);
       expect(part!.tax).toBeLessThan(6 * livingCostM(w));
       expect([balance(w, me), w.taxDue.length]).toEqual(cash === 0 ? [0, 1] : [cash - 5_000_00, 0]);

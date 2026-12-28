@@ -5,7 +5,7 @@
 import { note } from './bonds';
 import { addMonths, yearsBetween } from './calendar';
 import { companiesOf, transferShares } from './captable';
-import { addTaxToCost, duesOf, givenBy, hadBy, longHeld, passDues, payAtOnce, putOffTax, shareOut, taxParts, worthForTax } from './estateTax';
+import { duesOf, givenBy, hadBy, passDues, payAtOnce, shareOut, taxParts, worthForTax } from './estateTax';
 import { basisOf } from './basis';
 import { takeWithCost } from './gifts';
 import { foundOf, isMinor, kinOf, relationOf, relativesOf, spouseOf } from './kin';
@@ -174,7 +174,7 @@ export function divide(w: World, deadId: Id, onlyId: Id | null = whoHasTheRest(w
   for (const companyId of companiesOf(w, deadId)) {
     const held = companyOf(w, companyId).shares[deadId]!;
     const had = [...divideUp(held, sayOf(will?.shares[companyId]), order)].filter(([, shares]) => shares > 0);
-    // What all of them were worth is divided, and not worked out for each: the tax is the same however many they are.
+    // What all of them were worth is divided, and not worked out for each: together they have neither more nor less.
     const worth = shareOut(worthForTax(w, companyId, held), had.map(([, shares]) => BigInt(shares)));
     had.forEach(([id, shares], i) => {
       of(id).shares.push([companyId, shares]);
@@ -213,7 +213,7 @@ export function settleEstate(w: World, deadId: Id, parts: EstatePart[]): EstateP
   if (isMended(w, deadId, new Set(companiesOf(w, deadId)))) tellEstate(w, 'willMended', { personId: deadId }, {});
   const slights = slightsOf(w, deadId, parts);
   taxParts(w, deadId, parts);
-  const hole = Math.max(0, -balance(w, deadId)), old = longHeld(w, deadId);
+  const hole = Math.max(0, -balance(w, deadId));
   // By what each has had, and not by what is left of it: where that is next to nothing, some would owe more than they have had.
   const had = parts.map((part) => ({ personId: part.personId, value: hadBy(w, part) }));
   const all = had.reduce((sum, { value }) => sum + value, 0), theirs = Math.min(hole, all);
@@ -231,10 +231,6 @@ export function settleEstate(w: World, deadId: Id, parts: EstatePart[]): EstateP
       transferShares(w, companyId, deadId, personId, n);
     }
   });
-  for (const part of parts) {
-    putOffTax(w, part, deadId, old);
-    addTaxToCost(w, part);
-  }
   const dues = passDues(w, deadId, had, all - theirs);
   parts.forEach((part, i) => {
     const debt = debts[i]! + (dues.get(part.personId) ?? 0);
@@ -252,13 +248,13 @@ export function settleEstate(w: World, deadId: Id, parts: EstatePart[]): EstateP
 export interface Slight { personId: Id; against: Id; weight: number }
 
 /**
- * Who feels left out by those parts: by what each would have had without a will, what they were given in these years included, or it would be enough to give it all away before. Not a small child, who does not
- * reckon; and nobody where nothing is.
+ * Who feels left out by those parts: by what each would have had without a will, what they were given in these years included, or it would be enough to give it all away before; but for what was divided when
+ * they retired, that was reckoned on that day. Not a small child, who does not reckon; and nobody where nothing is.
  */
 export function slightsOf(w: World, deadId: Id, parts: readonly EstatePart[]): Slight[] {
   const { slighted: { below, most } } = w.pack.params.estate, least = w.pack.params.bonds.weights.slighted;
-  const had = new Map<Id, Cents>();
-  for (const { to, value } of givenBy(w, deadId)) had.set(to, (had.get(to) ?? 0) + value);
+  const had = new Map<Id, Cents>(), retired = w.dynasty?.heads.find(({ personId }) => personId === deadId)?.to ?? null;
+  for (const { to, value, day } of givenBy(w, deadId)) if (retired === null || day > retired) had.set(to, (had.get(to) ?? 0) + value);
   for (const { personId, value } of parts) had.set(personId, (had.get(personId) ?? 0) + value);
   const all = [...had.values()].reduce((sum, one) => sum + one, 0);
   const against = [...had].reduce<[Id, Cents] | null>((first, one) => (first === null || one[1] > first[1] ? one : first), null)?.[0];

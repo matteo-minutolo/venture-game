@@ -1,7 +1,7 @@
 /** What everybody in the world leaves, and not only who is of a great family, divided and taxed where `estate.reach` is `world` (Task 24b): in a commit of its own, to be taken out if the world does not bear it. */
 import { describe, expect, it } from 'vitest';
 import { companiesOf, issueShares } from '../../src/engine/captable';
-import { estateRules, stepTaxDueMonth, taxOnEstate, worthForTax } from '../../src/engine/estateTax';
+import { estateRules, stepTaxDueMonth, taxOn, worthForTax } from '../../src/engine/estateTax';
 import { checkInvariants } from '../../src/engine/invariants';
 import { isFamilyKinId } from '../../src/engine/kinIds';
 import { balance, totalCash, transfer } from '../../src/engine/ledger';
@@ -43,7 +43,7 @@ describe('where everybody is under the rules', () => {
     issueShares(w, c.id, old.id, 600);
     issueShares(w, c.id, stranger, 400);
     give(w, old.id, 80 * M);
-    const worth = 80 * M + worthForTax(w, c.id, 600), tax = taxOnEstate(w.pack.params.estate.tax, [worth]), before = totalCash(w);
+    const worth = 80 * M + worthForTax(w, c.id, 600), tax = taxOn(w.pack.params.estate.tax, worth), before = totalCash(w);
     const plain = structuredClone(w);
     expect(die(w, old.id)).toMatchObject([{ personId: young.id, cash: 80 * M, value: worth, tax }]);
     expect([balance(w, young.id) - sum(w.taxDue.map(({ left }) => left)), c.shares[young.id], companiesOf(w, other.id)]).toEqual([80 * M - tax, 600, []]);

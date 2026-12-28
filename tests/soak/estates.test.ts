@@ -9,6 +9,8 @@ import { median, soakSeeds } from './players';
 
 const LONG = 6_000_000;
 const SEEDS = 30;
+/** One world in thirty, and no more: all that a tax of five in a hundred may change (R271). */
+const LIGHT = 0.05;
 const sizes = Object.keys(SIZES) as Size[];
 type Play = Omit<Passage, 'seed'>;
 type Lives = ReturnType<typeof livePassages>;
@@ -34,32 +36,40 @@ describe('a founder with shares and little cash', () => {
     it(`leaves a ${size} company to one of the children`, () => {
       const base: Play = { size, cashPart: 0.04, will: 'all', heir: 'still' };
       const lives = livePassages(`${size}, all to one, 4% in cash`, soakSeeds(SEEDS), {
-        silent: { ...base, heir: 'silent' }, still: base, advised: { ...base, heir: 'advised' }, 'still, no tax': { ...base, rates: [0, 0, 0] },
+        silent: { ...base, heir: 'silent' }, still: base, advised: { ...base, heir: 'advised' }, 'still, no tax': { ...base, rate: 0 },
       });
       if (lives.length === 0) return;
       tell(size, lives);
       // Whoever does what the page says does better than who does nothing, and seldom loses the company for the tax.
       expect(part(of(lives, 'advised'), lost)).toBeLessThanOrEqual(part(of(lives, 'still'), lost));
-      expect(part(of(lives, 'advised'), lost) - part(of(lives, 'still, no tax'), lost)).toBeLessThanOrEqual(0.15);
+      expect(part(of(lives, 'advised'), lost) - part(of(lives, 'still, no tax'), lost)).toBeLessThanOrEqual(LIGHT);
     }, LONG);
   }
 
-  it('of a large company keeps it or not by the rate, by how much of it there was and by how long there is to pay', () => {
-    const rich = (stake: number, more: Partial<Play> = {}): Play => ({ size: 'large', cashPart: 0.04, will: 'all', heir: 'advised', stake, ...more });
-    const lives = livePassages('how heavy', soakSeeds(SEEDS), {
-      ...Object.fromEntries([0.55, 0.7, 0.9].flatMap((stake) => [
-        [`${percent(stake)} of it, 30%`, rich(stake)], [`${percent(stake)} of it, 25%`, rich(stake, { rates: [0.1, 0.2, 0.25] })], [`${percent(stake)} of it, 20%`, rich(stake, { rates: [0.1, 0.2, 0.2] })],
-      ])),
-      '70% of it, 30%, ten years on': rich(0.7, { years: 10 }), '70% of it, 30% in ten parts, ten years on': rich(0.7, { years: 10, parts: 10 }), '70% of it, 20%, ten years on': rich(0.7, { years: 10, rates: [0.1, 0.2, 0.2] }),
-    });
-    if (lives.length > 0) tell('large, advised', lives);
+  it('keeps it or not by how much of it there was, five and ten years on, with the tax and without', () => {
+    const rich = (size: Size, stake: number): Play => ({ size, cashPart: 0.04, will: 'all', heir: 'advised', stake, years: 10 });
+    for (const size of ['middle', 'large'] as const) {
+      const plays = Object.fromEntries([0.55, 0.7, 0.9].flatMap((stake) => [[percent(stake), rich(size, stake)], [`${percent(stake)}, no tax`, { ...rich(size, stake), rate: 0 }]]));
+      const lives = livePassages(`${size}, by how much of it`, soakSeeds(SEEDS), plays);
+      if (lives.length === 0) continue;
+      tell(`${size}, advised`, lives);
+      for (const key of Object.keys(plays)) {
+        const all = of(lives, key), is = (year: number, what: 'commands' | 'first') => percent(part(all, ({ at }) => at[year]?.[what] === true));
+        console.log(`${size}, ${key} of it: after five years decides ${is(5, 'commands')}, nobody has more votes ${is(5, 'first')}; after ten ${is(10, 'commands')}, ${is(10, 'first')}`);
+      }
+      // Whoever had just more than half has nothing to spare, and may lose it by one sale; whoever had more does not.
+      for (const [stake, most] of [['55%', 0.15], ['70%', LIGHT], ['90%', LIGHT]] as const) {
+        const decides = (key: string) => part(of(lives, key), ({ at }) => at[10]?.commands === true);
+        expect(decides(`${stake}, no tax`) - decides(stake), `${size}, ${stake}`).toBeLessThanOrEqual(most);
+      }
+    }
   }, LONG);
 
   it('with a fifth in cash the tax is paid without selling anything', () => {
     const lives = livePassages('all to one, 25% in cash', soakSeeds(SEEDS), Object.fromEntries(sizes.map((size) => [size, { size, cashPart: 0.25, will: 'all', heir: 'still' } satisfies Play])));
     if (lives.length === 0) return;
     tell('a fifth in cash', lives);
-    for (const size of sizes) expect(part(of(lives, size), ({ forced }) => forced > 0)).toBeLessThanOrEqual(0.1);
+    for (const size of sizes) expect(part(of(lives, size), ({ forced }) => forced > 0)).toBeLessThanOrEqual(LIGHT);
   }, LONG);
 });
 

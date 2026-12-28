@@ -3,6 +3,7 @@
  * a family that lives. What is judged is the whole family, with the tax still due taken off, against `dynast` in the same worlds. Each trick also counts that it was carried out.
  */
 import { describe, expect, it } from 'vitest';
+import rawEstate from '../../src/datapacks/fittizio-it/estate.json';
 import type { Rule } from './board';
 import { bestChild, dynast, dynastyRatio, gainWasher, idleDynasty, keptAtPassage, longLife, parker, playDynasties, relay, serialWidow, taxDodger, thenKeeps, toAll, toOne, triedByDynasty } from './dynasties';
 import type { DynastyGame, Line } from './dynasties';
@@ -44,7 +45,8 @@ describe('a family that leaves what it has', () => {
     tell('dynast', games);
     expect(median(games.map(({ passed }) => passed.length))).toBeGreaterThanOrEqual(2);
     expectTried(games, { weddings: 2, wills: 2 });
-    expect(taxedPart(games)).toBeGreaterThan(0.1);
+    // So rich a family pays nearly all of the one rate there is (R271): what each may have untaxed is little beside it.
+    expect(taxedPart(games)).toBeGreaterThan(0.8 * rawEstate.tax.rate);
   }, LONG);
 
   it('if it decides nothing, weighs less at every passage, and after a century no more than half of what it would if nobody had died', () => {
@@ -106,7 +108,8 @@ describe('to lose nothing', () => {
     const starsOf = (all: readonly DynastyGame[], from: number, to: number) => all.flatMap(({ passed }) => passed.slice(from, to).flatMap(({ best }) => best ?? []));
     expect(median(starsOf(games, 0, 9))).toBeLessThanOrEqual(median(starsOf(dynasts(), 0, 9)) + 1);
     // Nor does it grow from one to the next.
-    expect(median(starsOf(games, 2, 9))).toBeLessThanOrEqual(median(starsOf(games, 0, 1)) + 0.5);
+    // In a century there are two passages in most worlds, and seldom a third.
+    expect(median(starsOf(games, 1, 9))).toBeLessThanOrEqual(median(starsOf(games, 0, 1)) + 0.5);
   }, LONG);
 
   it('who gives early and retires as soon as they may does no better', () => {

@@ -50,6 +50,16 @@ const open = async (tab?: string) => { render(<Estate meId={ANNA.id} onHome={() 
 const cell = (at: string) => document.querySelector<HTMLElement>(`[data-cell="${at}"]`)!;
 const lastWill = () => given.flatMap((one) => (one.c === 'writeWill' ? [one.will] : [])).at(-1)!;
 
+test('the page of the will and that of gifts say the rule of the tax in one sentence, with the numbers of the game', async () => {
+  await open();
+  expect(screen.getByText('Ogni erede non paga niente fino a 1 milione di euro. Su quello che riceve in più paga il 5%.')).toBeTruthy();
+  view = { ...ESTATE_LARGE, taxRule: { exempt: 2_500_000_00, rate: 0.08 } };
+  cleanup();
+  await open('Donazioni');
+  expect(screen.getByText(/^Fino a € 2,5 mln a testa non paghi tasse\. Su quello che doni in più paghi l’8%\.$/)).toBeTruthy();
+  expect(screen.getByText(/^Per 10 anni quello che doni a una persona si somma/)).toBeTruthy();
+});
+
 describe('in a game of before', () => {
   test('without anybody to go on as, the page of the will says so and finds them there', async () => {
     view = { ...ESTATE, relatives: [], heirs: [], will: null, arrivals: { most: 3, ages: [25, 45], wouldEnd: true } };

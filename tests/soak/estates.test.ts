@@ -9,6 +9,8 @@ import { median, soakSeeds } from './players';
 
 const LONG = 6_000_000;
 const SEEDS = 30;
+/** One world in thirty, and no more: all that a tax of five in a hundred may change (R271). */
+const LIGHT = 0.05;
 const sizes = Object.keys(SIZES) as Size[];
 type Play = Omit<Passage, 'seed'>;
 type Lives = ReturnType<typeof livePassages>;
@@ -40,7 +42,7 @@ describe('a founder with shares and little cash', () => {
       tell(size, lives);
       // Whoever does what the page says does better than who does nothing, and seldom loses the company for the tax.
       expect(part(of(lives, 'advised'), lost)).toBeLessThanOrEqual(part(of(lives, 'still'), lost));
-      expect(part(of(lives, 'advised'), lost) - part(of(lives, 'still, no tax'), lost)).toBeLessThanOrEqual(0.15);
+      expect(part(of(lives, 'advised'), lost) - part(of(lives, 'still, no tax'), lost)).toBeLessThanOrEqual(LIGHT);
     }, LONG);
   }
 
@@ -55,6 +57,11 @@ describe('a founder with shares and little cash', () => {
         const all = of(lives, key), is = (year: number, what: 'commands' | 'first') => percent(part(all, ({ at }) => at[year]?.[what] === true));
         console.log(`${size}, ${key} of it: after five years decides ${is(5, 'commands')}, nobody has more votes ${is(5, 'first')}; after ten ${is(10, 'commands')}, ${is(10, 'first')}`);
       }
+      // Whoever had just more than half has nothing to spare, and may lose it by one sale; whoever had more does not.
+      for (const [stake, most] of [['55%', 0.15], ['70%', LIGHT], ['90%', LIGHT]] as const) {
+        const decides = (key: string) => part(of(lives, key), ({ at }) => at[10]?.commands === true);
+        expect(decides(`${stake}, no tax`) - decides(stake), `${size}, ${stake}`).toBeLessThanOrEqual(most);
+      }
     }
   }, LONG);
 
@@ -62,7 +69,7 @@ describe('a founder with shares and little cash', () => {
     const lives = livePassages('all to one, 25% in cash', soakSeeds(SEEDS), Object.fromEntries(sizes.map((size) => [size, { size, cashPart: 0.25, will: 'all', heir: 'still' } satisfies Play])));
     if (lives.length === 0) return;
     tell('a fifth in cash', lives);
-    for (const size of sizes) expect(part(of(lives, size), ({ forced }) => forced > 0)).toBeLessThanOrEqual(0.1);
+    for (const size of sizes) expect(part(of(lives, size), ({ forced }) => forced > 0)).toBeLessThanOrEqual(LIGHT);
   }, LONG);
 });
 

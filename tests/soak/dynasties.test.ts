@@ -108,7 +108,8 @@ describe('to lose nothing', () => {
     const starsOf = (all: readonly DynastyGame[], from: number, to: number) => all.flatMap(({ passed }) => passed.slice(from, to).flatMap(({ best }) => best ?? []));
     expect(median(starsOf(games, 0, 9))).toBeLessThanOrEqual(median(starsOf(dynasts(), 0, 9)) + 1);
     // Nor does it grow from one to the next.
-    expect(median(starsOf(games, 2, 9))).toBeLessThanOrEqual(median(starsOf(games, 0, 1)) + 0.5);
+    // In a century there are two passages in most worlds, and seldom a third.
+    expect(median(starsOf(games, 1, 9))).toBeLessThanOrEqual(median(starsOf(games, 0, 1)) + 0.5);
   }, LONG);
 
   it('who gives early and retires as soon as they may does no better', () => {

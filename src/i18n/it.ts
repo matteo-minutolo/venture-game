@@ -1955,6 +1955,7 @@ export const it = {
     ceoChanged: {
       dismissed: '{company} cambia amministratore delegato: chi c’era è stato rimosso con un voto. Arriva {person}.',
       resigned: '{company} cambia amministratore delegato: chi c’era ha dato le dimissioni. Arriva {person}.',
+      poached: '{company} cambia amministratore delegato: chi c’era passa a un’altra azienda. Arriva {person}.',
       retired: '{company} cambia amministratore delegato: chi c’era va in pensione. Arriva {person}.',
       died: '{company} cambia amministratore delegato: chi c’era è morto. Arriva {person}.',
     },

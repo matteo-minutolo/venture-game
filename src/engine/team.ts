@@ -49,7 +49,7 @@ export { areaSkill, leadSkill } from './atWork';
 export type { LeaveHow } from './types';
 
 /** Years of cash beyond which a company is no more attractive. */
-const APPEAL_RUNWAY_YEARS = 2;
+export const APPEAL_RUNWAY_YEARS = 2;
 /** With fewer months of cash, whoever resigns is leaving a company in trouble. */
 const CRISIS_RUNWAY_MONTHS = 3;
 /** Companies that hear of an executive who wants to leave. */
@@ -392,7 +392,7 @@ export function hireBest(w: World, c: Company, area: ExecArea, grant = true): Ex
 const isForGood = (how: LeaveHow | 'founded'): boolean => how === 'died' || how === 'retired';
 
 /** Leaves the seat; if it was somebody's by right, whoever has the right sends another at once. */
-function giveUpSeat(w: World, c: Company, personId: Id): void {
+export function giveUpSeat(w: World, c: Company, personId: Id): void {
   leaveSeat(w, c, personId);
   syncBoard(w, c);
 }
@@ -518,6 +518,7 @@ export function appointCeo(
   if (w.persons[outgoing] !== undefined) removeRole(w, outgoing, c.id, 'ceo');
   addRole(w, { personId: ceo.id, companyId: c.id, kind: 'ceo', area: null, sinceDay: w.day });
   c.ceoId = ceo.id;
+  delete c.ceoAsked;
   endLean(w, c.id);
   c.ceoSinceDay = w.day;
   // A board that was voting on whoever led had kept its seats as they were: it follows the shares again.

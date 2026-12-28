@@ -22,7 +22,7 @@ import type {
   Ability, Access, Bloc, BoardBlocs, BoardSketch, Care, Cents, ConditionId, Course, CourseBlock, CourtGesture, Day, Delegation, ErrorCode, EstateBlock, Estimate, ExecArea, FamilyBlock, FamilyKind, Head, HoldingDeed,
   Id, JobOffer, MilestoneKind, Motion, MotionBody, MotionKind, NewsKind, NoteKind, PartnerCommand, PostRef, Power, PowerBlock, ProposableKind, ProposalBlock, RefusalWhy,
   Relation, ReshapeCommand, RoleKind, Round, SavedShape, SchoolId, SchoolLevel, Schooling, SeatKind, SectorPhase, Stage, StandingBlock, StoryKind, Tie, Tombstone, TradingBlock, TraitId,
-  Trend, VoidWhy, Will,
+  SoughtPost, Trend, VoidWhy, WhyNot, Will,
 } from './types';
 
 export type { InsidePicture } from './inside';
@@ -1325,6 +1325,49 @@ export interface CandidateView {
   post: { kind: RoleKind; companyId: Id; companyName: string } | null;
   /** What the player knows of their character; left out if nothing. */
   traits?: TraitId[];
+}
+
+/** Among whom the player looks: those they know, or all who work or look for a post. */
+export type SoughtAmong = 'known' | 'market';
+/** Best first by what they can do, as the player sees it; least first by what they ask; and most first by what they think of the player. */
+export type SoughtSort = 'ability' | 'pay' | 'opinion';
+
+export interface SoughtQuery {
+  post: SoughtPost;
+  among: SoughtAmong;
+  /** Part of a name, whatever its capitals and accents; empty for everybody. */
+  name: string;
+  sort: SoughtSort;
+  onlyComing: boolean;
+  offset: number;
+  limit: number;
+}
+
+/** What would change their mind, each by itself: a friend they are not yet, or a player with so many stars of fame. Neither if nothing the player does would. */
+export interface WhatWouldDo { friend?: true; fameStars?: number }
+
+export type SoughtAnswerView =
+  /** `leaves`: the post they would leave that day, to come; `seats`: on how many boards they would give up their place, for want of time. `isEarly`: a relative for whom it is too high. */
+  | { comes: true; leaves: CandidateView['post']; seats: number; isEarly?: true }
+  | { comes: false; why: WhyNot; unless: WhatWouldDo };
+
+/** Somebody the player has found: what they ask is what the command has to say, also of who says no. */
+export interface SoughtView extends CandidateView {
+  /** Of a company to be founded; 0 for any other post. */
+  sharesPermille: number;
+  /** As far as the player may know; null for who has never met them. */
+  opinion: number | null;
+  tie: Tie | 'relative' | null;
+  answer: SoughtAnswerView;
+}
+
+/** `total`: how many there are for what was asked; `coming`: how many of them would come. */
+export interface SoughtPage {
+  total: number;
+  coming: number;
+  /** How they come to the post: from that very day, or if the board or the shareholders vote for them. */
+  road: 'atOnce' | 'vote';
+  rows: SoughtView[];
 }
 
 export interface DecisionsView {

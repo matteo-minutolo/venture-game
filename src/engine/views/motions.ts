@@ -100,7 +100,7 @@ function termsOf(w: World, m: Motion, myShares: number): MotionView['summary'] {
       // Whom they would appoint, if the item names somebody.
       const { successorId } = m.payload;
       const successorName = successorId === undefined ? null : personName(w, successorId);
-      return successorId === undefined || successorName === null ? {} : { successorId, successorName };
+      return successorId === undefined || successorName === null ? {} : { successorId, successorName, ...(m.payload.payM !== undefined && { payM: m.payload.payM }) };
     }
     case 'electChair':
     case 'appointIndependent':

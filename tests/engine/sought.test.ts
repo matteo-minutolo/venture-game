@@ -1,0 +1,425 @@
+/** Somebody for a post, chosen among everybody: who would come and why not, what they ask, and what comes of it. */
+import { beforeEach, describe, expect, it } from 'vitest';
+import { note, opinionOf, seenOpinion } from '../../src/engine/bonds';
+import { addMonths, ymd } from '../../src/engine/calendar';
+import { issueShares } from '../../src/engine/captable';
+import { bearChild } from '../../src/engine/children';
+import { setExtra } from '../../src/engine/columns';
+import { loadDataPack } from '../../src/engine/datapack';
+import { rawFittizioIt } from '../../src/datapacks/fittizio-it';
+import { leadersFor, leadProblem, minCapital, placeToFound } from '../../src/engine/founding';
+import { checkInvariants } from '../../src/engine/invariants';
+import { abilityStars } from '../../src/engine/knowledge';
+import { transfer } from '../../src/engine/ledger';
+import { SEARCH_OF_BEFORE } from '../../src/engine/migrations/search';
+import { openMotion } from '../../src/engine/governance';
+import { salaryFor } from '../../src/engine/pay';
+import { applyCommand } from '../../src/engine/player';
+import { rolesOf } from '../../src/engine/roles';
+import { deserialize, serialize } from '../../src/engine/save';
+import { passOn } from '../../src/engine/succession';
+import { answerOf, placeIn } from '../../src/engine/sought';
+import type { Answer } from '../../src/engine/sought';
+import { appointCeo, candidatesFor, hireExec } from '../../src/engine/team';
+import { foretelling } from '../../src/engine/traits';
+import { advanceDay } from '../../src/engine/tick';
+import { WORLD } from '../../src/engine/types';
+import type { Command, Company, ExecArea, Id, World } from '../../src/engine/types';
+import { soughtView } from '../../src/engine/views';
+import type { SoughtQuery, SoughtView } from '../../src/engine/viewTypes';
+import { addFamily, mkBoard, mkCompany, mkHolding, mkPerson, setSkill, smallWorld, withPlayer } from './helpers';
+
+const M = 1_000_000_00;
+const no = (error: string) => ({ ok: false, error });
+
+/** A company that earns and lasts, led by somebody, with all its shares of `ownerId`, or of who has nothing to do with its work. */
+function working(w: World, change: Partial<Company> = {}, ownerId = mkPerson(w, { birthDay: w.day - 27_000 }).id): Company {
+  const c = mkCompany(w, { stage: 'growth', ceoId: mkPerson(w).id, revenueM: M, costsM: 0.8 * M, employees: 50, foundedDay: w.day - 3000, ceoSinceDay: w.day - 900, ...change });
+  issueShares(w, c.id, ownerId, 10_000);
+  transfer(w, WORLD, c.id, 60 * M, 'seed');
+  for (let i = 0; i < 24; i++) c.history.push({ day: addMonths(w.day, i - 24), revenue: M, profit: 0.2 * M, cash: 60 * M, valuation: 0 });
+  c.ceoPayM = salaryFor(w, c, c.ceoId, 'ceo');
+  return c;
+}
+
+let w: World, me: Id, mine: Company, theirs: Company;
+/** The player leads `mine`, which is theirs, and there is another as good: `theirs`. Ten years after the beginning: whoever has been met has been for long. */
+beforeEach(() => {
+  w = withPlayer('large');
+  me = w.playerId!;
+  w.persons[me]!.repIndustry = 0.5;
+  mine = working(w, {}, me);
+  w.player!.insiderSince[mine.id] = w.day;
+  appointCeo(w, mine, me, 'retired');
+  theirs = working(w);
+  w.talent.push(...Array.from({ length: 20 }, () => mkPerson(w).id));
+});
+
+/** They think that well of the player, 0..100, and have for a year; a friend, if they are to be one. */
+function likes(id: Id, value: number, isFriend = false): void {
+  w.player!.met[id] = w.day - 400;
+  note(w, id, me, 'event', undefined, { weight: value, cardId: 'nuovaAmicizia' });
+  const bond = w.bonds[id]!.find(({ to }) => to === me)!;
+  bond.notes = bond.notes.map(([kind, , ...rest]) => [kind, w.day - 40, ...rest] as (typeof bond.notes)[number]);
+  if (isFriend) Object.assign(bond, { tie: 'friend', tieSince: w.day - 40 });
+}
+const forExec = (id: Id, area: ExecArea = 'finance'): Answer => answerOf(w, placeIn(w, mine, area), id);
+const toFound = (id: Id): Answer => answerOf(w, placeToFound(w, me, w.pack.sectors[0]!.id)!, id);
+const why = (answer: Answer) => (answer.comes ? 'comes' : answer.why);
+const execAt = (c: Company, skill = 0.5): Id => {
+  const { id } = mkPerson(w, { skill });
+  hireExec(w, c, 'finance', id, false);
+  return id;
+};
+const asked = (more: Partial<SoughtQuery> = {}): SoughtQuery =>
+  ({ post: { kind: 'cLevel', companyId: mine.id, area: 'finance' }, among: 'market', name: '', sort: 'ability', onlyComing: false, offset: 0, limit: 100, ...more });
+
+describe('who would come, and what they ask', () => {
+  it('the month’s few would, on the very terms they have there', () => {
+    const { id: sector } = w.pack.sectors[0]!;
+    const leaders = leadersFor(w, me, sector);
+    expect(leaders.length).toBeGreaterThan(0);
+    for (const { personId, ...terms } of leaders) expect(toFound(personId)).toEqual({ ...terms, comes: true, leaves: null, seats: [] });
+    const few = candidatesFor(w, mine, 'finance', me);
+    expect(few.length).toBeGreaterThan(0);
+    for (const id of few) expect(forExec(id)).toEqual({ comes: true, leaves: null, seats: [], payM: salaryFor(w, mine, id, 'finance'), sharesPermille: 0 });
+  });
+
+  it('who has a post asks for more than it pays, less the better they think of the player, and never less than that', () => {
+    const id = execAt(theirs);
+    const a = forExec(id);
+    likes(id, 90, true);
+    const b = forExec(id);
+    const paid = salaryFor(w, theirs, id, 'finance');
+    expect([a.comes, b.comes]).toEqual([true, true]);
+    expect(a.payM).toBeGreaterThanOrEqual(paid * 1.3);
+    expect(b.payM).toBeGreaterThan(paid);
+    expect(b.payM).toBeLessThan(a.payM);
+    expect(a).toMatchObject({ leaves: { companyId: theirs.id, kind: 'cLevel', area: 'finance' } });
+  });
+
+  it('what they are paid is told only where the player may read it', () => {
+    const id = execAt(theirs);
+    const before = forExec(id).payM;
+    theirs.execs.finance!.salaryM *= 4;
+    expect(forExec(id).payM).toBe(before);
+    theirs.listed = true;
+    expect(forExec(id).payM).toBeGreaterThan(4 * salaryFor(w, theirs, id, 'finance'));
+  });
+
+  it('somebody too good for the company comes for a friend, or for who is much more famous, and is told so', () => {
+    const { id } = mkPerson(w, { skill: 1, repIndustry: 0.25 });
+    const alone = toFound(id);
+    expect(alone).toMatchObject({ comes: false, why: 'tooGood', unless: { friend: true } });
+    const { fameStars } = (alone as Extract<Answer, { comes: false }>).unless;
+    w.persons[me]!.repIndustry = (fameStars! - 1) / 4;
+    expect(why(toFound(id))).toBe('comes');
+    w.persons[me]!.repIndustry = (fameStars! - 1.5) / 4;
+    expect(why(toFound(id))).toBe('tooGood');
+    w.persons[me]!.repIndustry = 0.5;
+    likes(id, 70);
+    expect(why(toFound(id))).toBe('tooGood');
+    w.bonds[id]!.find(({ to }) => to === me)!.tie = 'friend';
+    expect(why(toFound(id))).toBe('comes');
+  });
+
+  it('nobody goes to a worse company for a stranger, and a friend does', () => {
+    const giant = working(w, { stage: 'mature', listed: true });
+    const id = execAt(giant, 0.4);
+    expect(toFound(id)).toMatchObject({ comes: false, why: 'betterPlace', unless: { friend: true } });
+    likes(id, 80, true);
+    expect(toFound(id)).toMatchObject({ comes: true, leaves: { companyId: giant.id } });
+  });
+
+  it('says no who has a company of their own, is a rival, too old, still studies or is there already', () => {
+    const [founder, rival, old, there] = [mkPerson(w).id, execAt(theirs), mkPerson(w, { birthDay: w.day - 27_000 }).id, mkPerson(w).id];
+    const own = mkCompany(w, { stage: 'seed', ceoId: founder });
+    issueShares(w, own.id, founder, 100);
+    likes(founder, 100, true);
+    expect(why(toFound(founder))).toBe('ownCompany');
+    likes(rival, 20);
+    w.bonds[rival]!.find(({ to }) => to === me)!.tie = 'rival';
+    expect(why(forExec(rival))).toBe('rival');
+    expect(why(forExec(old))).toBe('tooOld');
+    hireExec(w, mine, 'product', there, false);
+    expect(why(forExec(there))).toBe('alreadyThere');
+    // They may rise to lead it, as today, on the usual terms.
+    expect(answerOf(w, placeIn(w, mine, 'ceo'), there)).toMatchObject({ comes: true, payM: salaryFor(w, mine, there, 'ceo'), leaves: { companyId: mine.id } });
+  });
+
+  it('who has the largest part of the company they work in does not leave it, through a holding of theirs either', () => {
+    const boss = theirs.ceoId;
+    expect(why(forExec(boss))).not.toBe('ownCompany');
+    const big = working(w, { sharesOutstanding: 0 });
+    issueShares(w, big.id, big.ceoId, 9_999);
+    expect(why(forExec(big.ceoId))).toBe('betterPlace');
+    issueShares(w, big.id, big.ceoId, 2);
+    expect(why(forExec(big.ceoId))).toBe('ownCompany');
+    const group = working(w);
+    mkHolding(w, { ceoId: group.ceoId, holders: [[group.ceoId, 100]] });
+    // To lead a holding is no work, and keeps nobody.
+    expect(why(forExec(group.ceoId))).not.toBe('noTime');
+  });
+
+  it('is the same all month, and what they were told by the player’s doing counts at once', () => {
+    const people = [...w.talent, ...Array.from({ length: 6 }, (_, i) => mkPerson(w, { skill: 0.5 + i / 12 }).id)];
+    likes(people[0]!, 60);
+    while (ymd(w.day).d !== 2) w.day += 1;
+    const told = people.map((id) => toFound(id));
+    w.day += 20;
+    expect(people.map((id) => toFound(id))).toEqual(told);
+    const { id: gem } = mkPerson(w, { skill: 0.9 });
+    likes(gem, 80, true);
+    expect(why(toFound(gem))).toBe('comes');
+    note(w, gem, me, 'pushedOut');
+    note(w, gem, me, 'dismissed');
+    expect(opinionOf(w, gem, me)).toBeLessThan(30);
+    expect(toFound(gem).comes).toBe(false);
+  });
+});
+
+describe('what comes of it', () => {
+  const found = (id: Id, more = {}): Command => {
+    const { payM, sharesPermille } = toFound(id);
+    return { c: 'foundCompany', sectorId: w.pack.sectors[0]!.id, name: 'Prova', capital: 3 * minCapital(w, w.pack.sectors[0]!.id), lead: { personId: id, payM, sharesPermille, ...more }, poolPermille: 0, logo: null };
+  };
+
+  it('a new company is led by who had a post elsewhere, who has left it the same day and is replaced there', () => {
+    const { id } = w.persons[theirs.ceoId]!;
+    likes(id, 90, true);
+    expect(leadersFor(w, me, w.pack.sectors[0]!.id).map(({ personId }) => personId)).not.toContain(id);
+    expect(applyCommand(w, found(id, { payM: 1 }))).toEqual(no('termsChanged'));
+    const { payM } = toFound(id);
+    const result = applyCommand(w, found(id));
+    expect(result).toMatchObject({ ok: true });
+    const c = w.companies[(result as { companyId: Id }).companyId]!;
+    expect([c.ceoId, c.ceoPayM]).toEqual([id, payM]);
+    expect(theirs.ceoId).not.toBe(id);
+    expect(rolesOf(w, id).filter(({ kind }) => kind === 'ceo').map(({ companyId }) => companyId)).toEqual([c.id]);
+    expect(w.news.filter(({ personId, companyId }) => personId === theirs.ceoId && companyId === theirs.id)).toMatchObject([{ kind: 'ceoChanged', data: { how: 'poached' } }]);
+    expect(checkInvariants(w)).toEqual([]);
+    for (let i = 0; i < 70; i++) advanceDay(w);
+    expect([c.ceoId, c.ceoPayM]).toEqual([id, payM]);
+  });
+
+  it('an executive comes on the terms shown, or it is said what has changed', () => {
+    const id = execAt(theirs);
+    const { payM } = forExec(id);
+    const hire = (pay?: number): Command => ({ c: 'hireExec', companyId: mine.id, area: 'finance', personId: id, ...(pay !== undefined && { payM: pay }) });
+    // Without the terms it is still for the month's few alone.
+    expect(applyCommand(w, hire())).toEqual(no('notAllowed'));
+    expect(applyCommand(w, hire(payM - 1))).toEqual(no('termsChanged'));
+    expect(applyCommand(w, hire(payM))).toEqual({ ok: true });
+    expect(mine.execs.finance).toMatchObject({ personId: id, salaryM: payM, chosen: true });
+    expect([theirs.execs.finance, w.talent.includes(id)]).toEqual([null, false]);
+    expect(checkInvariants(w)).toEqual([]);
+    const dead = execAt(working(w));
+    const offer = answerOf(w, placeIn(w, mine, 'product'), dead).payM;
+    w.persons[dead]!.birthDay = w.day - 27_000;
+    expect(applyCommand(w, { c: 'hireExec', companyId: mine.id, area: 'product', personId: dead, payM: offer })).toEqual(no('candidateGone'));
+  });
+
+  const lead = (id: Id): Command => ({ c: 'proposeMotion', companyId: mine.id, kind: 'replaceCeo', personId: id, payM: answerOf(w, placeIn(w, mine, 'ceo'), id).payM });
+
+  it('where there is nobody to ask, they lead from today, and what was agreed holds as long as they do', () => {
+    const id = theirs.ceoId;
+    likes(id, 80, true);
+    const cmd = lead(id) as { payM: number };
+    expect(cmd.payM).toBeGreaterThan(salaryFor(w, mine, id, 'ceo'));
+    expect(applyCommand(w, cmd as unknown as Command)).toEqual({ ok: true });
+    expect([mine.ceoId, mine.ceoPayM, mine.ceoAsked]).toEqual([id, cmd.payM, cmd.payM]);
+    for (let i = 0; i < 70; i++) advanceDay(w);
+    expect([mine.ceoId, mine.ceoPayM]).toEqual([id, cmd.payM]);
+    expect(serialize(deserialize(serialize(w)))).toBe(serialize(w));
+    appointCeo(w, mine, null, 'died');
+    expect(mine.ceoAsked).toBeUndefined();
+  });
+
+  it('with a board it is voted, and they come on that day if they still would', () => {
+    for (const goes of [true, false]) {
+      const c = working(w, {}, me);
+      appointCeo(w, c, me, 'retired');
+      mkBoard(w, c, [me, mkPerson(w).id, mkPerson(w).id]);
+      for (const role of w.roles[me]!) role.sinceDay = w.day - 1_000;
+      c.ceoSinceDay = w.day - 1_000;
+      const id = working(w).ceoId;
+      likes(id, 90, true);
+      const { payM } = answerOf(w, placeIn(w, c, 'ceo'), id);
+      expect(soughtView(w, me, asked({ among: 'known', post: { kind: 'ceo', companyId: c.id } }))).toMatchObject({ road: 'vote' });
+      expect(applyCommand(w, { c: 'proposeMotion', companyId: c.id, kind: 'replaceCeo', personId: id, payM })).toEqual({ ok: true });
+      const motion = w.motions[w.motionIds.at(-1)!]!;
+      expect(motion).toMatchObject({ kind: 'replaceCeo', body: 'board', payload: { successorId: id, payM } });
+      expect([c.ceoId, rolesOf(w, id).length]).toEqual([me, 1]);
+      if (!goes) w.persons[id]!.birthDay = w.day - 27_000;
+      votedBy(c, motion.id, () => c.ceoId === me);
+      expect([c.ceoId === id, c.ceoAsked]).toEqual([goes, goes ? payM : undefined]);
+      if (goes) expect(c.ceoPayM).toBe(payM);
+    }
+  });
+});
+
+/** Every director says yes to it as soon as they may, and the days pass until it is carried out. */
+function votedBy(c: Company, motionId: Id, waits: () => boolean): void {
+  for (let i = 0; i < 200 && waits(); i++) {
+    const motion = w.motions[motionId];
+    if (motion !== undefined && w.day >= motion.votingFromDay) for (const { personId } of c.board!.seats) motion.votes[personId] ??= 'yes';
+    advanceDay(w);
+  }
+}
+
+describe('what was promised to who leads', () => {
+  const promised = (): Id => {
+    const { id } = mkPerson(w);
+    appointCeo(w, mine, id, 'resigned');
+    [mine.ceoPayM, mine.ceoAsked] = [5 * M, 5 * M];
+    return id;
+  };
+
+  it('ends with their post, whichever way they leave it', () => {
+    for (const how of ['dismissed', 'resigned', 'retired', 'died', 'poached'] as const) {
+      promised();
+      appointCeo(w, mine, null, how);
+      expect(mine.ceoAsked, how).toBeUndefined();
+    }
+  });
+
+  it('gives way to a pay that is voted', () => {
+    mkBoard(w, mine, [me, mkPerson(w).id, mkPerson(w).id], me);
+    promised();
+    const motion = openMotion(w, mine.id, 'ceoPay', me, { payM: 2_000_00, ceoId: mine.ceoId });
+    votedBy(mine, motion.id, () => mine.ceoPayM === 5 * M);
+    expect([mine.ceoPayM, mine.ceoAsked]).toEqual([2_000_00, undefined]);
+  });
+
+  it('counts for nothing where the post usually pays more', () => {
+    promised();
+    mine.ceoAsked = 1;
+    while (ymd(w.day).d !== 1) advanceDay(w);
+    expect(mine.ceoPayM).toBeGreaterThan(1_000_00);
+  });
+
+  it('is nothing to an heir who leads and is played now', () => {
+    const { son } = addFamily(w);
+    appointCeo(w, mine, son, 'resigned');
+    mine.ceoAsked = 9_000_00;
+    passOn(w, son, 'retired');
+    expect(mine.ceoAsked).toBeUndefined();
+  });
+
+  it.each([0, -5, 1.5, '3', null])('a save with %s for it does not open', (amount) => {
+    promised();
+    mine.ceoAsked = amount as number;
+    expect(() => deserialize(serialize(w))).toThrow();
+  });
+
+  it('a save in which it is promised to the player does not open', () => {
+    mine.ceoAsked = 5_000_00;
+    expect(checkInvariants(w)).toEqual([expect.stringContaining('ceoAsked')]);
+    expect(() => deserialize(serialize(w))).toThrow();
+  });
+});
+
+describe('people with the name of somebody real', () => {
+  it('are taken like anybody, and nothing else is made up about them', () => {
+    const id = theirs.ceoId;
+    w.identities = { packId: 'finto', title: 'Nomi finti', companies: {}, personIds: [id], familyIds: [w.persons[id]!.familyId], drawnNames: {}, taken: [] } as unknown as World['identities'];
+    likes(id, 90, true);
+    const before = structuredClone(w.persons[id]!);
+    const { payM } = forExec(id);
+    expect(applyCommand(w, { c: 'hireExec', companyId: mine.id, area: 'finance', personId: id, payM })).toEqual({ ok: true });
+    expect(w.persons[id]).toEqual(before);
+    const told = w.news.filter(({ personId, data }) => personId === id || data.name === `${before.firstName} ${before.lastName}`);
+    expect(told.map(({ kind }) => kind)).toEqual(['execHired']);
+  });
+});
+
+describe('the list', () => {
+  it('has everybody at work or looking for it, a page at a time, in the order asked', () => {
+    const all = soughtView(w, me, asked());
+    expect(all.total).toBe(new Set([...w.talent, theirs.ceoId]).size);
+    expect(all).toMatchObject({ road: 'atOnce', coming: all.rows.filter(({ answer }) => answer.comes).length });
+    const looks = all.rows.map(({ person: { id } }) => abilityStars(w, me, id, 'finance')).map(({ low, high }) => low + high);
+    expect(looks).toEqual([...looks].sort((a, b) => b - a));
+    const pays = soughtView(w, me, asked({ sort: 'pay' })).rows.map(({ payM }) => payM);
+    expect(pays).toEqual([...pays].sort((a, b) => a - b));
+    expect([...soughtView(w, me, asked({ limit: 7 })).rows, ...soughtView(w, me, asked({ offset: 7 })).rows]).toEqual(all.rows);
+    expect(soughtView(w, me, asked({ onlyComing: true })).total).toBe(all.coming);
+  });
+
+  it('finds a name whatever its accents, and those the player knows', () => {
+    const { id } = mkPerson(w, { firstName: 'Niccolò', lastName: "Dell'Òrto" });
+    w.talent.push(id);
+    expect(soughtView(w, me, asked({ name: 'niccolo dell’orto' })).rows.map(({ person }) => person.id)).toEqual([id]);
+    expect(soughtView(w, me, asked({ among: 'known' })).rows.some(({ person }) => person.id === id)).toBe(false);
+    likes(id, 50);
+    expect(soughtView(w, me, asked({ among: 'known', sort: 'opinion' })).rows[0]).toMatchObject({ person: { id }, opinion: seenOpinion(w, id)!.value, tie: null });
+  });
+
+  it('is empty where the player has no say, and changes nothing in the world', () => {
+    const before = serialize(w);
+    expect(soughtView(w, me, asked({ post: { kind: 'cLevel', companyId: theirs.id, area: 'finance' } })).rows).toEqual([]);
+    expect(soughtView(w, me, asked({ post: { kind: 'ceo', companyId: theirs.id } })).rows).toEqual([]);
+    expect(soughtView(w, me, asked({ post: { kind: 'founding', sectorId: 'nessuno' } })).rows).toEqual([]);
+    for (const post of [{ kind: 'founding', sectorId: w.pack.sectors[0]!.id }, { kind: 'ceo', companyId: mine.id }] as const) expect(soughtView(w, me, asked({ post })).total).toBeGreaterThan(0);
+    expect(serialize(w)).toBe(before);
+  });
+});
+
+it('what is told is what the command takes, in a world with everybody in it, whatever the player does not know of them', () => {
+  const world = withPlayer('large', { world: smallWorld(5, 0.2) });
+  for (let i = 0; i < 100; i++) advanceDay(world);
+  const player = world.playerId!;
+  world.persons[player]!.repIndustry = 0.9;
+  for (const id of Object.keys(world.persons).map(Number).filter((one) => one !== player).slice(0, 60)) note(world, id, player, 'savedCompany');
+  const { id: sectorId } = world.pack.sectors[1]!;
+  const place = placeToFound(world, player, sectorId)!;
+  let left = 0;
+  for (const among of ['known', 'market'] as const) {
+    for (let offset = 0, total = 1; offset < total; offset += 100) {
+      const page = foretelling(player, () => soughtView(world, player, asked({ post: { kind: 'founding', sectorId }, among, offset })));
+      total = page.total;
+      for (const { person: { id }, payM, sharesPermille, answer } of page.rows) {
+        expect(leadProblem(world, player, sectorId, { personId: id, payM, sharesPermille })).toBe(answer.comes ? null : 'candidateGone');
+        if (answer.comes && answer.leaves !== null) left += 1;
+        if (!answer.comes) expect(answerOf(world, place, id)).toMatchObject({ why: answer.why });
+      }
+    }
+  }
+  expect(left).toBeGreaterThan(20);
+  // As many as there is money for are taken from where they are, one after the other, and the world holds together.
+  transfer(world, WORLD, player, 100 * M, 'seed');
+  for (let n = 1; n <= 12; n++) {
+    const all: SoughtView[] = [];
+    for (let offset = 0; offset === all.length; offset += 100) all.push(...soughtView(world, player, asked({ post: { kind: 'founding', sectorId }, onlyComing: true, sort: n % 2 === 0 ? 'ability' : 'pay', offset })).rows);
+    const row = all.find(({ answer }) => answer.comes && answer.leaves !== null)!;
+    expect(applyCommand(world, {
+      c: 'foundCompany', sectorId, name: `Prova ${'abcdefghijkl'[n - 1]}`, capital: minCapital(world, sectorId), poolPermille: 0, logo: null,
+      lead: { personId: row.person.id, payM: row.payM, sharesPermille: row.sharesPermille },
+    })).toMatchObject({ ok: true });
+    expect(checkInvariants(world)).toEqual([]);
+    advanceDay(world);
+  }
+});
+
+it('a grown child comes as when they are put to work, also to a post too high for them, and keeps in mind a wish denied', () => {
+  const son = bearChild(w, [me], w.day - 9_000);
+  setSkill(w.persons[son]!, 0);
+  setExtra(w.persons[son]!, 'traits', []);
+  setExtra(w.persons[son]!, 'upbringing', undefined);
+  const row = soughtView(w, me, asked({ among: 'known', post: { kind: 'ceo', companyId: mine.id } })).rows.find(({ person }) => person.id === son)!;
+  expect(row).toMatchObject({ tie: 'relative', answer: { comes: true, isEarly: true } });
+  expect(applyCommand(w, { c: 'hireExec', companyId: mine.id, area: 'finance', personId: son, payM: forExec(son).payM })).toEqual({ ok: true });
+  expect(w.persons[son]!.placed).toMatchObject({ companyId: mine.id });
+});
+
+it('a game begun before the search goes by a copy of its numbers, and its save is not touched', () => {
+  expect(loadDataPack(rawFittizioIt).params.search).toEqual(SEARCH_OF_BEFORE);
+  const old = smallWorld(3, 0.1);
+  delete old.pack.params.search;
+  const text = serialize(old);
+  expect(serialize(deserialize(text))).toBe(text);
+  const id = theirs.ceoId;
+  const before = forExec(id);
+  delete w.pack.params.search;
+  expect(forExec(id)).toEqual(before);
+});

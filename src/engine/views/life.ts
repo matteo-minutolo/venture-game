@@ -150,6 +150,10 @@ const IN_ORDER: Record<PeopleSort, (a: Row, b: Row) => number> = {
   name: () => 0,
 };
 
+/** Whom the player knows, living: who they have met, and their kin. */
+export const knownTo = (w: World, obs: Id, family = kinOf(w, obs)): Id[] =>
+  [...new Set([...Object.keys(stateOf(w, obs)?.met ?? {}).map(Number), ...family])].filter((id) => id !== obs && w.persons[id]?.deathDay === null);
+
 /**
  * Whom the player knows, living, a page at a time: who they have met, and their kin. In a game begun before characters they are told
  * all the same, but with no opinion until the player has chosen one (see `opinionView`).
@@ -159,7 +163,7 @@ export function peopleView(w: World, obs: Id, group: PeopleGroup, sort: PeopleSo
   if (state === null || w.persons[obs] === undefined) return { total: 0, counts: { ...NOBODY }, rows: [] };
   const family = kinOf(w, obs), partners = partnersOf(w, obs), friends = new Set(familyFriendsOf(w, obs));
   const colleagues = new Set(besidePlayer(w, obs).map(({ id }) => id));
-  const known = [...new Set([...Object.keys(state.met).map(Number), ...family])].filter((id) => id !== obs && w.persons[id]?.deathDay === null);
+  const known = knownTo(w, obs, family);
   const groupsOf = (id: Id): PeopleGroup[] => {
     const tie = isPlaying(w, obs) ? tieWith(w, id)?.tie : undefined;
     return [

@@ -826,6 +826,20 @@ export interface SetbackParams {
   silence: { growthM: number; months: number };
 }
 
+/** From how far people come to whoever looks for them by name, and what they ask to leave a post (see sought.ts). Reach is in points of 0..1, as `team.appeal`. */
+export interface SearchParams {
+  reach: {
+    /** What the best opinion of the player adds, and being their friend; and each star of fame that the player has more than they, up to so many. */
+    opinion: number; friend: number; fame: number; fameStarsMost: number;
+    /** The most that a month adds for no reason, to each person and each post. */
+    mood: number;
+    /** How much worse a company an executive goes to if it is to lead it, and how much better it has to be for who leads one to be an executive there. */
+    stepUp: number; stepDown: number;
+  };
+  /** How much more than they are paid they ask, as a part of it: who thinks the best of the player, and a stranger. */
+  over: [number, number];
+}
+
 /** What it takes to found a company, and what its founder may not do yet (see founding.ts). */
 export interface FounderParams {
   /** The least a founder puts in: `base` × (1 + `perIntensity` × the capital intensity of the sector), to the nearest `roundTo`. */
@@ -973,6 +987,8 @@ export interface Params {
   health: FamilyLifeParams['health'];
   holding: HoldingParams;
   estate: EstateParams;
+  /** Absent in games begun before there was a search: see `searchRules`. */
+  search?: SearchParams;
 }
 
 export interface DataPack {
@@ -1488,6 +1504,13 @@ const setbackSchema: z.ZodType<SetbackDef> = z
 
 const permille = z.int().min(0).max(1_000);
 
+const searchSchema: z.ZodType<SearchParams> = z.strictObject({
+  reach: z.strictObject({
+    opinion: fraction, friend: fraction, fame: fraction, fameStarsMost: z.number().min(0).max(4), mood: fraction, stepUp: fraction, stepDown: fraction,
+  }),
+  over: z.tuple([nonNegative, nonNegative]).refine(([least, most]) => least <= most, { error: 'who thinks well of the player asks for more than a stranger' }),
+});
+
 const fiveStars = z
   .tuple([nonNegative, nonNegative, nonNegative, nonNegative, nonNegative])
   .refine((table) => table.every((x, i) => i === 0 || x >= table[i - 1]!), { error: 'more stars must not bring less' });
@@ -1575,6 +1598,7 @@ const paramsSchema: z.ZodType<Params> = z.strictObject({
   ...familyLifeSchemas,
   holding: holdingSchema,
   estate: estateSchema,
+  search: searchSchema.optional(),
 });
 
 const packSchema: z.ZodType<DataPack> = z.strictObject({

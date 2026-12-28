@@ -254,8 +254,11 @@ export const opinionOf = (w: World, from: Id, to: Id): number =>
  * What they thought of the player when the quarter began, by all that had happened until the day before: for an answer that nothing done meanwhile is to change (R216). 0 for who had not
  * met them yet.
  */
-export function opinionAtQuarter(w: World, from: Id): number {
-  const { playerId } = w, day = quarterStart(w.day);
+export const opinionAtQuarter = (w: World, from: Id): number => opinionAsOf(w, from, quarterStart(w.day));
+
+/** The same on another day of late: by all that had happened until the day before it. */
+export function opinionAsOf(w: World, from: Id, day: Day): number {
+  const { playerId } = w;
   if (playerId === null || (w.player?.met[from] ?? w.day) >= day) return 0;
   const bonds = (w.bonds[from] ?? []).map((bond) => ({ ...bond, notes: bond.notes.filter(([, noted]) => noted < day) }));
   return opinionOf({ ...w, day, bonds: { ...w.bonds, [from]: bonds } }, from, playerId);

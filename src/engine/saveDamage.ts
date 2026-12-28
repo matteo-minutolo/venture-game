@@ -38,6 +38,7 @@ function teamDamage(
   numbers: (what: string, record: unknown, fields: string[]) => void,
 ): void {
   numbers(what, company, ['ceoSinceDay', 'ceoPayM', 'courseSinceDay']);
+  if (company.ceoAsked !== undefined) numbers(what, company, ['ceoAsked']);
   const { execs, board, grants } = company;
   if (!Array.isArray(grants)) problems.push(`${what}.grants: not a list`);
   else grants.forEach((grant: unknown, i) => {

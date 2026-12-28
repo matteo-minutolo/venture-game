@@ -26,6 +26,7 @@ import { hasDirectors, seatOf } from './roles';
 import { askCostsM, failedLately, hasOpenRound, ideaRound, isBelievedIn, isRaising, leastTarget, moneyLasts, openDecidedRound, usualTarget } from './rounds';
 import { priceLimits } from './roundPrice';
 import type { PriceByAmount } from './roundPrice';
+import { leaveFor, noteWish, placeIn, soughtProblem } from './sought';
 import { candidatesFor, hireExec, mayChangeCourse, setCourse, vacate } from './team';
 import { COURSES } from './types';
 import type {
@@ -296,11 +297,21 @@ function isPutToOthers(
   return true;
 }
 
-function hire(w: World, player: Id, c: Company, area: ExecArea, personId: Id): CommandResult {
+function hire(w: World, player: Id, c: Company, { area, personId, payM }: Extract<MandateCommand, { c: 'hireExec' }>): CommandResult {
   if (!EXEC_AREAS.includes(area)) return refuse('notAllowed');
   if (c.ceoId === player && (c.execs[area] !== null || heldForOffer(w, c, area))) return refuse('postTaken');
   const block = powerBlock(w, player, c.id, 'hire', area);
   if (block !== null) return refuse(block);
+  if (payM !== undefined) {
+    // Somebody found among everybody, on the terms they were shown.
+    const place = placeIn(w, c, area), problem = soughtProblem(w, place, personId, payM);
+    if (problem !== null) return refuse(problem);
+    leaveFor(w, personId, place);
+    const found = hireExec(w, c, area, personId);
+    [found.salaryM, found.chosen] = [payM, true];
+    noteWish(w, personId);
+    return OK;
+  }
   // Among those who would come this month: the others have not said why they would not.
   if (!candidatesFor(w, c, area, player).includes(personId)) return refuse('notAllowed');
   const exec = hireExec(w, c, area, personId);
@@ -474,7 +485,7 @@ export function carryOutMandate(w: World, player: Id, cmd: MandateCommand): Comm
   const c = w.companies[cmd.companyId];
   if (c === undefined) return refuse('notFound');
   switch (cmd.c) {
-    case 'hireExec': return hire(w, player, c, cmd.area, cmd.personId);
+    case 'hireExec': return hire(w, player, c, cmd);
     case 'dismissExec': return dismiss(w, player, c, cmd.area);
     case 'setCourse': return chooseCourse(w, player, c, cmd.course);
     case 'askRound': return askForRound(w, player, c, cmd.targetAmount, cmd.pricePerShare);

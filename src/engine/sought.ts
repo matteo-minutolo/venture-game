@@ -1,0 +1,276 @@
+/**
+ * Whom the player may have for a post among everybody, and not only among the month's few (`candidatesFor`, `leadersFor`): whether they would come, what they ask, and what they
+ * would leave. One rule for a company to be founded, for one there is and for its executives. All of it is told beforehand, and says nothing that the player may not know: of the pay
+ * in a company they have no part in only what such a post usually pays; of what somebody thinks of them only what they can tell; of another company only what everybody sees.
+ *
+ * The companies of the world go on looking for people as they did: nobody asks here but the player, and nothing takes a number from the generator of the world.
+ */
+import { blocOf } from './blocs';
+import { mayTurn, note, opinionAsOf, seenOpinion, tieWith } from './bonds';
+import { ymd } from './calendar';
+import { isFounder } from './captable';
+import type { SearchParams } from './datapack';
+import { fameOf, fameStars, leadFame } from './fame';
+import { isHolding } from './holdings';
+import { handOver } from './jobs';
+import { isMinor, relationOf } from './kin';
+import { accessOf } from './knowledge';
+import { SEARCH_OF_BEFORE } from './migrations/search';
+import { salaryFor } from './pay';
+import { age } from './people';
+import { isUnwanted, roadToLead } from './placing';
+import { openProposal } from './proposals';
+import { hash01 } from './rng';
+import { attentionCost, attentionOf, rolesOf, weighsOn } from './roles';
+import { APPEAL_RUNWAY_YEARS, appeal, appointCeo, giveUpSeat, leaveTalent, standingFor, vacate, withinReach, wouldJoin, wouldLead } from './team';
+import { foretelling } from './traits';
+import type { Cents, CommandResult, Company, ExecArea, Id, Motion, Role, WhyNot, World } from './types';
+
+/** Keeps what is drawn here apart from the other draws about the same person. */
+const SOUGHT_DRAW = 71;
+/** What somebody asks to leave a post is in steps of as much as what they ask to lead a new company. */
+const PAY_STEP = 50_00;
+
+/** The numbers of the search; those of a game begun before there was one are not in its pack, and are read from a copy that never changes. */
+export const searchRules = (w: World): SearchParams => w.pack.params.search ?? SEARCH_OF_BEFORE;
+
+/** What there is to say of a post, whoever it is for. */
+export interface Place {
+  post: ExecArea | 'ceo';
+  /** Null for a company still to be founded. */
+  c: Company | null;
+  /** Tells it from the others, in what is drawn of who would come. */
+  key: number;
+  /** As good as somebody may be and still come, 0..1; how attractive the company is; and the attention that the post takes. */
+  reach: number;
+  appeal: number;
+  load: number;
+  /** Whether that person would come as this month's few do, by the rule of every company. */
+  comesAnyway(personId: Id): boolean;
+  /** What they would ask if they had no post to leave. */
+  usual(personId: Id): { payM: Cents; sharesPermille: number };
+}
+
+/** The head of a company there is, or one of its executives. */
+export function placeIn(w: World, c: Company, post: ExecArea | 'ceo'): Place {
+  const reach = withinReach(w, c);
+  const role = (personId: Id) => ({ personId, companyId: c.id, kind: post === 'ceo' ? 'ceo' as const : 'cLevel' as const });
+  return {
+    post, c, key: c.id, reach, appeal: appeal(w, c), load: attentionCost(w, role(0)),
+    comesAnyway: (id) => (post === 'ceo' ? wouldLead(w, c, id) : wouldJoin(w, c, post, id, reach)),
+    usual: (id) => ({ payM: salaryFor(w, c, id, post), sharesPermille: 0 }),
+  };
+}
+
+/** What would have them come, each by itself: that they were a friend, or that the player had so many stars of fame. */
+export interface Unless { friend?: true; fameStars?: number }
+
+export type Answer = { payM: Cents; sharesPermille: number } & (
+  /** `leaves`: the post they work in now, elsewhere or in the company itself; `seats`: those on boards that they would give up, for want of time. */
+  | { comes: true; leaves: Role | null; seats: Role[] }
+  | { comes: false; why: WhyNot; unless: Unless }
+);
+
+/** The posts somebody works in: to lead a holding takes nobody away from their work, and they go on doing it. */
+const workOf = (w: World, personId: Id): Role[] =>
+  rolesOf(w, personId).filter(({ kind, companyId }) => (kind === 'ceo' || kind === 'cLevel') && !isHolding(w.companies[companyId]!));
+
+/** Whether a company is of who works there: they founded it, or nobody decides on more of it. */
+function isTheirs(w: World, c: Company, { personId, sinceDay }: Role): boolean {
+  if (isFounder(w, c, personId) || (c.ceoId === personId && sinceDay <= c.foundedDay)) return true;
+  const by = blocOf(w, c), own = by[personId] ?? 0;
+  return own > 0 && Object.keys(by).every((id) => w.persons[Number(id)] === undefined || by[Number(id)]! <= own);
+}
+
+/** The seats on boards they would have to give up to have so much attention free once out of those posts, the newest first; null if not even all of them would do. */
+function seatsToLeave(w: World, personId: Id, leaving: readonly Role[], load: number): Role[] | null {
+  const { attention, attentionLimit } = w.pack.params.team;
+  let points = attentionOf(w, personId) + load;
+  const seats: { role: Role; cost: number }[] = [];
+  for (const role of rolesOf(w, personId)) {
+    if (leaving.includes(role)) points -= attentionCost(w, role);
+    else if (role.kind === 'director' || role.kind === 'chair') {
+      // A plain seat where they lead costs nothing until they lead it no more.
+      const cost = weighsOn(w, personId, attention[role.kind]), today = attentionCost(w, role);
+      const isFreed = today < cost && leaving.some(({ companyId, kind }) => kind === 'ceo' && companyId === role.companyId);
+      if (isFreed) points += cost - today;
+      if (isFreed || today > 0) seats.push({ role, cost: isFreed ? cost : today });
+    }
+  }
+  seats.sort((a, b) => b.role.sinceDay - a.role.sinceDay || b.role.companyId - a.role.companyId);
+  const given: Role[] = [];
+  for (const { role, cost } of seats) {
+    if (points <= attentionLimit) break;
+    given.push(role);
+    points -= cost;
+  }
+  return points <= attentionLimit ? given : null;
+}
+
+/** How attractive a company is to who sees it from outside: of its cash nobody is told. */
+function appealSeen(w: World, c: Company): number {
+  const { byStage, perRunwayYear, perFame } = w.pack.params.team.appeal;
+  return Math.min(1, byStage[c.stage] + perRunwayYear * APPEAL_RUNWAY_YEARS + perFame * Math.max(0, leadFame(w, c) - w.pack.params.fame.centre));
+}
+
+/** The relatives of the player are what they are to them, whatever they think. */
+const isRelative = (w: World, personId: Id): boolean => {
+  const relation = relationOf(w, w.playerId!, personId);
+  return relation !== null && relation !== 'former';
+};
+
+/** What they think of the player, -1..1, as far as the player can tell: as the month began, or worse if something has happened since. 0 for a stranger. */
+function esteemOf(w: World, personId: Id): number {
+  const today = seenOpinion(w, personId)?.value;
+  if (today === undefined) return 0;
+  const first = w.day - ymd(w.day).d + 1;
+  // Whoever they have met since, or have known from birth, has thought nothing of them before.
+  if ((w.player!.met[personId] ?? first) >= first) return today / 100;
+  return Math.min(today, foretelling(w.playerId!, () => opinionAsOf(w, personId, first))) / 100;
+}
+
+/** How much further than this month's few somebody comes from, who thinks so of the player, is a friend or not, and is so many stars less famous. */
+function furtherBy(w: World, esteem: number, isFriend: boolean, starsAbove: number): number {
+  const { reach } = searchRules(w);
+  return reach.opinion * Math.max(0, esteem) + (isFriend ? reach.friend : 0) + reach.fame * Math.min(reach.fameStarsMost, Math.max(0, starsAbove));
+}
+
+/** What would have somebody come who is so far, each by itself; nothing if neither would. */
+function whatWouldDo(w: World, personId: Id, gap: number, esteem: number, isFriend: boolean): Unless {
+  const theirs = fameStars(fameOf(w, personId)), mine = fameStars(fameOf(w, w.playerId));
+  const asFriend = Math.max(esteem, w.pack.params.bonds.ties.friendFrom / 100);
+  const unless: Unless = {};
+  if (!isFriend && mayTurn(w, personId) && furtherBy(w, asFriend, true, mine - theirs) >= gap) unless.friend = true;
+  for (let stars = mine + 0.5; stars <= 5; stars += 0.5) {
+    if (furtherBy(w, esteem, isFriend, stars - theirs) < gap) continue;
+    unless.fameStars = stars;
+    break;
+  }
+  return unless;
+}
+
+const upToStep = (amount: Cents): Cents => Math.ceil(amount / PAY_STEP) * PAY_STEP;
+
+/** What the post they would leave pays, as far as the player can tell: what it pays indeed where they may read it, what such a post usually pays elsewhere. */
+function paidNow(w: World, { personId, companyId, kind, area }: Role): Cents {
+  const c = w.companies[companyId]!;
+  if (accessOf(w, w.playerId!, c) === 'outsider') return salaryFor(w, c, personId, kind === 'ceo' ? 'ceo' : area!);
+  return kind === 'ceo' ? c.ceoPayM : c.execs[area!]!.salaryM;
+}
+
+/** Whether somebody may be thought of for a post at all: alive, of age, and not who is played. */
+export const isSomebody = (w: World, personId: Id): boolean =>
+  w.persons[personId]?.deathDay === null && personId !== w.playerId && !isMinor(w, personId);
+
+/**
+ * Whether that person would come to the post, what they ask for it, and what they would leave; or why they would not, and what would change their mind. The same all month, as long
+ * as nothing happens to them, to the company or between them and the player. Only of somebody (`isSomebody`), and for a player who is there.
+ */
+export function answerOf(w: World, place: Place, personId: Id): Answer {
+  const { c, post } = place;
+  const work = workOf(w, personId);
+  const usual = place.usual(personId);
+  if (place.comesAnyway(personId)) return { ...usual, comes: true, leaves: work[0] ?? null, seats: [] };
+  const rules = searchRules(w);
+  const esteem = esteemOf(w, personId);
+  const tie = tieWith(w, personId)?.tie;
+  // Nobody asks less than they have now, and who thinks well of the player not much more.
+  const [least, most] = rules.over;
+  const paid = work.reduce((sum, role) => sum + paidNow(w, role), 0);
+  const terms = work.length === 0 ? usual : { ...usual, payM: Math.max(usual.payM, upToStep(paid * (1 + most - (most - least) * Math.max(0, esteem)))) };
+  const no = (why: WhyNot, unless: Unless = {}): Answer => ({ ...terms, comes: false, why, unless });
+
+  if (c !== null && work.some(({ companyId }) => companyId === c.id)) return no('alreadyThere');
+  if (w.persons[personId]!.upbringing !== undefined) return no('stillStudies');
+  if (age(w, w.persons[personId]!) >= w.pack.params.team.retireAge) return no('tooOld');
+  if (tie === 'rival') return no('rival');
+  if (work.some((role) => isTheirs(w, w.companies[role.companyId]!, role))) return no('ownCompany');
+  const seats = seatsToLeave(w, personId, work, place.load);
+  if (seats === null) return no('noTime');
+
+  // Of the relatives it is as it is where they are put to work (placing.ts): no company is better for being of the family.
+  const relative = isRelative(w, personId);
+  const isFriend = tie === 'friend' || relative;
+  const { y, m } = ymd(w.day);
+  const mood = rules.reach.mood * hash01(w.seed, SOUGHT_DRAW, place.key, 12 * y + m, personId);
+  const further = furtherBy(w, esteem, isFriend, fameStars(fameOf(w, w.playerId)) - fameStars(fameOf(w, personId)));
+  const tooGoodBy = standingFor(w, personId, post) - place.reach - mood;
+  if (relative ? tooGoodBy > w.pack.params.bonds.moves.reach * Math.max(0, esteem) : tooGoodBy > further) {
+    return no('tooGood', relative ? {} : whatWouldDo(w, personId, tooGoodBy, esteem, isFriend));
+  }
+  const betterBy = Math.max(0, ...work.map(({ companyId, kind }) => {
+    const step = kind === 'ceo' && post !== 'ceo' ? rules.reach.stepDown : kind !== 'ceo' && post === 'ceo' ? -rules.reach.stepUp : 0;
+    return appealSeen(w, w.companies[companyId]!) + step - place.appeal - mood;
+  }));
+  if (betterBy > further) return no('betterPlace', whatWouldDo(w, personId, betterBy, esteem, isFriend));
+  return { ...terms, comes: true, leaves: work[0] ?? null, seats };
+}
+
+/** Why that person may not be taken for the post on those terms today; null if they may. */
+export function soughtProblem(w: World, place: Place, personId: Id, payM: Cents, sharesPermille = 0): 'candidateGone' | 'termsChanged' | null {
+  if (!isSomebody(w, personId)) return 'candidateGone';
+  const answer = answerOf(w, place, personId);
+  if (!answer.comes) return 'candidateGone';
+  return answer.payM === payM && answer.sharesPermille === sharesPermille ? null : 'termsChanged';
+}
+
+/**
+ * Somebody who has said yes leaves, the same day, the post they work in, and the seats for which they would have no time: their company finds somebody else by its own rules, and
+ * the news says no more than that they have gone to another. What they rise from in the company itself is seen to by whoever appoints them.
+ */
+export function leaveFor(w: World, personId: Id, place: Pick<Place, 'c' | 'load'>): void {
+  for (const { companyId, kind, area } of workOf(w, personId)) {
+    const from = w.companies[companyId]!;
+    if (companyId === place.c?.id) continue;
+    if (kind === 'ceo') appointCeo(w, from, null, 'poached');
+    else vacate(w, from, area!, 'poached');
+  }
+  const own = workOf(w, personId);
+  for (const { companyId } of seatsToLeave(w, personId, own, place.load) ?? []) giveUpSeat(w, w.companies[companyId]!, personId);
+  leaveTalent(w, personId);
+}
+
+/** What was agreed with somebody who has come to lead the company is kept, if it is more than the post pays. */
+function settleIn(w: World, c: Company, payM: Cents): void {
+  const personId = c.ceoId;
+  if (personId === w.playerId || payM <= salaryFor(w, c, personId, 'ceo')) return;
+  c.ceoPayM = payM;
+  c.ceoAsked = payM;
+}
+
+/** To be told when the player has put somebody to a post: a child of theirs who wanted another life keeps it in mind. */
+export function noteWish(w: World, personId: Id): void {
+  if (isUnwanted(w, personId)) note(w, personId, w.playerId!, 'wishDenied');
+}
+
+/** The player asks for somebody they have found to lead a company there is: at once where there is nobody to ask, by a vote where there is. */
+export function proposeSought(w: World, playerId: Id, companyId: Id, personId: Id, payM: Cents): CommandResult {
+  const c = w.companies[companyId];
+  if (c === undefined) return { ok: false, error: 'notFound' };
+  const road = isHolding(c) || personId === playerId ? null : roadToLead(w, c);
+  if (road === null) return { ok: false, error: 'notAllowed' };
+  const problem = soughtProblem(w, placeIn(w, c, 'ceo'), personId, payM);
+  if (problem !== null) return { ok: false, error: problem };
+  if (road === 'vote') openProposal(w, companyId, playerId, 'replaceCeo', { successorId: personId, payM });
+  else {
+    leaveFor(w, personId, placeIn(w, c, 'ceo'));
+    handOver(w, playerId, c, personId);
+    settleIn(w, c, payM);
+  }
+  noteWish(w, personId);
+  return { ok: true };
+}
+
+/** Whether whoever was voted for, found among everybody, would still come: they have given their word on what they ask, but may have changed their life since. */
+export function stillComes(w: World, c: Company, m: Motion): boolean {
+  const { successorId, payM } = m.payload;
+  return payM !== undefined && successorId !== undefined && !isHolding(c) && isSomebody(w, successorId) && answerOf(w, placeIn(w, c, 'ceo'), successorId).comes;
+}
+
+/** Carries out what was voted: they leave what they have, `appoint` puts them at the head of the company, and they are paid what was agreed. */
+export function bringSought(w: World, c: Company, m: Motion, appoint: () => void): void {
+  const { successorId, payM } = m.payload;
+  if (payM !== undefined && successorId !== w.playerId) leaveFor(w, successorId!, placeIn(w, c, 'ceo'));
+  appoint();
+  if (payM !== undefined) settleIn(w, c, payM);
+}

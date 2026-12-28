@@ -180,6 +180,7 @@ export const PASSAGE = {
     holding: line('stays', 'see `Holding`'),
     ceoId: line('ends', 'if the dead led it: somebody comes the same day, for a company is never without; who has the majority may choose another at once, for this is no change they had made', 'team.leaveAllPosts'),
     ceoSinceDay: line('begins', 'of who comes', 'team.leaveAllPosts'), ceoPayM: line('begins', 'of who comes', 'team.leaveAllPosts'),
+    ceoAsked: line('begins', 'gone with who led it, and nothing is promised to an heir who does: they are who is played now', 'succession.passOn'),
     grants: line('passes', '`to` the dead is taken away: they left by no choice of theirs, and nothing is to be given back; what was given to others goes on', 'succession.closeAffairs', 'as on resigning: what came with a post too little ago is given back first'),
     execs: line('ends', 'the post of the dead is free', 'team.leaveAllPosts'),
     board: line('stays', 'see `Board`'),

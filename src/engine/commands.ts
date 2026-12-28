@@ -20,6 +20,7 @@ import { refundOffer } from './pending';
 import { cancelSubscriptionTo, listForSale, offerBuyPrivate, subscribeRound, themself, tradeOnMarket } from './player';
 import { playerOf } from './playerBooks';
 import { proposeCourse, proposeMotion, voteOnMotion } from './proposals';
+import { proposeSought } from './sought';
 import { carryOutSetback, tidySetbacks } from './setbacks';
 import { carryOutStudy } from './study';
 import type { Command, CommandResult, ErrorCode, Id, World } from './types';
@@ -74,6 +75,8 @@ function carryOut(w: World, cmd: Command): CommandResult {
   if (state.gameOver) return refuse('gameOver');
   if (isChoosing(w) && !mayWhileChoosing(cmd)) return refuse('mustChoose');
   if (isTooYoungFor(w, id, cmd)) return refuse('notOfAge');
+  // Whoever asks for somebody by name does it as themself, whatever they have it through.
+  if (cmd.c === 'proposeMotion' && cmd.payM !== undefined && cmd.personId !== undefined && cmd.kind === 'replaceCeo') return proposeSought(w, id, cmd.companyId, cmd.personId, cmd.payM);
   if (isThrough(cmd)) return carryOutThrough(w, id, cmd);
   switch (cmd.c) {
     case 'subscribeRound':

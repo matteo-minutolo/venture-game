@@ -10,10 +10,10 @@ import { mulDiv } from './util';
 /** What is kept of a company for having been founded by the player; null if it was not. */
 export const foundedOf = (w: World, companyId: Id): FoundedCompany | null => w.player?.founded?.[companyId] ?? null;
 
-/** What the player promised a month to whom they chose to lead the company, as long as that person does; 0 otherwise. It is paid also where the post pays less. */
+/** What the player promised a month to whom they chose to lead the company, when they founded it or later (`Company.ceoAsked`), as long as that person does; 0 otherwise. It is paid also where the post pays less. */
 export function promisedPayM(w: World, c: Company): Cents {
   const lead = foundedOf(w, c.id)?.lead;
-  return lead !== undefined && lead.personId === c.ceoId ? lead.payM : 0;
+  return Math.max(c.ceoAsked ?? 0, lead !== undefined && lead.personId === c.ceoId ? lead.payM : 0);
 }
 
 /**

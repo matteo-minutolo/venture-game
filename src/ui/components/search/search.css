@@ -1,0 +1,32 @@
+/* The search for people: a window as large as the page allows, whose list alone scrolls. */
+.dialog.search {
+  width: min(1240px, calc(100vw - 40px));
+  height: min(780px, calc(100vh - 32px));
+  max-height: none;
+  padding: 18px 22px 14px;
+}
+
+.dialog.search > header { display: flex; flex: none; align-items: flex-start; justify-content: space-between; gap: 24px; }
+.dialog.search h2 { margin-bottom: 2px; }
+
+.search-filters { display: flex; flex: none; flex-wrap: wrap; align-items: center; gap: 10px 18px; margin-top: 12px; }
+.search-name { width: 210px; height: 34px; padding: 0 10px; background: var(--ground); border: 1px solid var(--line-strong); color: var(--ink); font: 14px var(--sans); }
+.search-sort select { height: 34px; padding: 0 8px; background: var(--ground); border: 1px solid var(--line-strong); color: var(--ink); font: 14px var(--sans); }
+.search-count { flex: none; min-height: 18px; margin: 8px 0 6px; }
+
+.dialog.search .table-scroll { flex: 1; min-height: 0; border: 1px solid var(--line); }
+.dialog.search .empty { padding: 28px 0; }
+.search .table-row { font-size: 13px; line-height: 1.35; }
+.search-asks, .search-answer { display: grid; gap: 1px; white-space: normal; }
+.search-answer strong { font-weight: 500; }
+.search-answer.comes strong { color: var(--good); }
+/* Said to who listens; its row holds it, and nothing is pushed beyond the window. */
+.search .stars-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.search .table-row > div:last-child { text-align: right; }
+
+.search-more { margin: 10px 0 0; }
+.hand-over { margin-top: 16px; }
+.found-sought { display: block; color: var(--brass); }
+.found-others { display: flex; align-items: center; justify-content: space-between; gap: 18px; }
+.found-others .control { flex: none; }
+.proposals li > .control[aria-haspopup='dialog'] { grid-column: 1 / -1; justify-self: start; }

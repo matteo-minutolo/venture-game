@@ -6,7 +6,7 @@ import { companiesOf, holdersOf, issueShares, transferShares } from '../../src/e
 import { setExtra } from '../../src/engine/columns';
 import { loadDataPack } from '../../src/engine/datapack';
 import { fameOf } from '../../src/engine/fame';
-import { beginWedding, endWedding } from '../../src/engine/household';
+import { beginWedding, endWedding, stepFamilyYear } from '../../src/engine/household';
 import { livePast, liveYear } from '../../src/engine/houseLives';
 import { countsMost, endHouse, foundHouses, houseOf, isHouse, membersOf, stepHousesMonth } from '../../src/engine/houses';
 import { makeTie, tieBetween } from '../../src/engine/houseTies';
@@ -16,7 +16,6 @@ import { isHouseKinId } from '../../src/engine/kinIds';
 import { balance, totalCash, transfer } from '../../src/engine/ledger';
 import { letGoOfDead, rememberThoseWhoDied, tidyMemory } from '../../src/engine/memory';
 import { bringKin } from '../../src/engine/people';
-import { letGoOfFar } from '../../src/engine/relatives';
 import { bearChild } from '../../src/engine/children';
 import { nameSoFar } from '../../src/engine/prestige';
 import { deserialize, serialize } from '../../src/engine/save';
@@ -405,7 +404,7 @@ describe('how they come and go', () => {
       if (balance(w, id) > 0) transfer(w, id, WORLD, balance(w, id), 'living');
     }
     w.pack.params.dynasty.living = 1;
-    letGoOfFar(w, new Set());
+    stepFamilyYear(w);
     expect(w.persons[head!]).toBeDefined();
     expect(w.houses[ally]!.headId).toBe(head);
     expect(membersOf(w, ally)).toContain(head);

@@ -184,7 +184,7 @@ export function stepRelativesMonth(w: World): void {
 
 /** Whether they may leave the scene: they have no part in a company, no more than a common sum, decide for no great family, and nothing that is open names them. */
 export const mayLeave = (w: World, id: Id, named: ReadonlySet<Id>): boolean => w.roles[id] === undefined && w.holdings[id] === undefined && w.investorProfiles[id] === undefined
-  && balance(w, id) < ESTATE_FOR_AN_HEIR && !named.has(id) && !Object.values(w.houses).some(({ headId }) => headId === id);
+  && balance(w, id) < ESTATE_FOR_AN_HEIR && !named.has(id);
 
 /**
  * Each 1 January, before anybody else is let go: once there are more than `DynastyParams.living` relatives alive, the furthest leave the scene, the oldest first among those

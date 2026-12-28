@@ -148,24 +148,23 @@ function tableOf(w: World, worthOf: (id: Id) => { rank: number }): Set<Id> {
   return new Set(all.slice(0, TABLE_LENGTH).map(({ id }) => id));
 }
 
-/** Everybody whom something in the save names: a story, the log, a vote, a round, a seat, an offer. */
-function namedPeople(w: World): Set<Id> {
-  const named = new Set<Id>();
+/**
+ * Everybody whom something names that is still open, or owed, or to be carried out: a vote, a round, a seat, an offer, a post that is looked for, what waits in the life of the player, a tax, a will, a pact. Nobody of them may leave the
+ * scene until it is over, or it would be about nobody, and the save would not open again: whoever lets people go asks here. A field that may name a person has its line in tests/engine/namedPeople.test.ts.
+ */
+export function boundPeople(w: World): Set<Id> {
+  const named = new Set<Id>(w.talent.filter((id) => w.persons[id]?.deathDay === null));
   const name = (id: unknown) => {
     if (typeof id === 'number') named.add(id);
   };
-  for (const key in w.stories) for (const { kind, ref } of w.stories[key]!) if (kind === 'ceo') name(ref);
-  for (const { personId, data } of w.news) {
-    name(personId);
-    name(data.buyerId);
-    name(data.otherId);
-  }
   for (const id of w.motionIds) {
     const { proposerId, payload, votes, backers } = w.motions[id]!;
     name(proposerId);
     name(payload.personId);
     name(payload.ceoId);
     name(payload.successorId);
+    // Of a deal of a holding, or a change of a group: who asked for it, and whose shares they are to be.
+    for (const id of [payload.askedBy, payload.fromId, payload.toId, payload.otherId]) if (id !== undefined && w.persons[id]?.deathDay === null) named.add(id);
     for (const voter in votes) named.add(Number(voter));
     backers.forEach(name);
   }
@@ -177,7 +176,26 @@ function namedPeople(w: World): Set<Id> {
   }
   for (const { sellerId } of Object.values(w.player?.offers ?? {})) name(sellerId);
   for (const { buyerId } of Object.values(w.player?.bids ?? {})) name(buyerId);
+  // What was given counts for years for who gave it and for who has it; and of who has been played the story of the family says who they were, as long as they live.
+  for (const { from, to } of w.gifts) for (const id of [from, to]) if (w.persons[id]?.deathDay === null) named.add(id);
+  for (const { personId } of w.dynasty?.heads ?? []) if (w.persons[personId]?.deathDay === null) named.add(personId);
+  for (const { headId } of Object.values(w.houses)) if (w.persons[headId]?.deathDay === null) named.add(headId);
   for (const id of [...namedByLife(w).people, ...namedByFamily(w), ...namedByLegacy(w)]) named.add(id);
+  return named;
+}
+
+/** Everybody whom something in the save names: those, and whoever a story or the log tells of. */
+function namedPeople(w: World): Set<Id> {
+  const named = boundPeople(w);
+  const name = (id: unknown) => {
+    if (typeof id === 'number') named.add(id);
+  };
+  for (const key in w.stories) for (const { kind, ref } of w.stories[key]!) if (kind === 'ceo') name(ref);
+  for (const { personId, data } of w.news) {
+    name(personId);
+    name(data.buyerId);
+    name(data.otherId);
+  }
   return named;
 }
 

@@ -6,6 +6,7 @@
  * The companies of the world go on looking for people as they did: nobody asks here but the player, and nothing takes a number from the generator of the world.
  */
 import { blocOf } from './blocs';
+import { leaveSeat, syncBoard } from './board';
 import { mayTurn, note, opinionAsOf, seenOpinion, tieWith } from './bonds';
 import { ymd } from './calendar';
 import { isFounder } from './captable';
@@ -22,7 +23,7 @@ import { isUnwanted, roadToLead } from './placing';
 import { openProposal } from './proposals';
 import { hash01 } from './rng';
 import { attentionCost, attentionOf, rolesOf, weighsOn } from './roles';
-import { APPEAL_RUNWAY_YEARS, appeal, appointCeo, giveUpSeat, leaveTalent, standingFor, vacate, withinReach, wouldJoin, wouldLead } from './team';
+import { APPEAL_RUNWAY_YEARS, appeal, appointCeo, leaveTalent, standingFor, vacate, withinReach, wouldJoin, wouldLead } from './team';
 import { foretelling } from './traits';
 import type { Cents, CommandResult, Company, ExecArea, Id, Motion, Role, WhyNot, World } from './types';
 
@@ -216,18 +217,20 @@ export function soughtProblem(w: World, place: Place, personId: Id, payM: Cents,
 
 /**
  * Somebody who has said yes leaves, the same day, the post they work in, and the seats for which they would have no time: their company finds somebody else by its own rules, and
- * the news says no more than that they have gone to another. What they rise from in the company itself is seen to by whoever appoints them.
+ * the news says no more than that they have gone to another. What they rise from in the company itself is seen to by whoever appoints them. Gives what is to be done once they have
+ * the new post: only then those boards take somebody else, for whoever sits there by right would be sent back to the seat as long as they had time for it.
  */
-export function leaveFor(w: World, personId: Id, place: Pick<Place, 'c' | 'load'>): void {
+export function leaveFor(w: World, personId: Id, place: Pick<Place, 'c' | 'load'>): () => void {
   for (const { companyId, kind, area } of workOf(w, personId)) {
     const from = w.companies[companyId]!;
     if (companyId === place.c?.id) continue;
     if (kind === 'ceo') appointCeo(w, from, null, 'poached');
     else vacate(w, from, area!, 'poached');
   }
-  const own = workOf(w, personId);
-  for (const { companyId } of seatsToLeave(w, personId, own, place.load) ?? []) giveUpSeat(w, w.companies[companyId]!, personId);
+  const left = (seatsToLeave(w, personId, workOf(w, personId), place.load) ?? []).map(({ companyId }) => w.companies[companyId]!);
+  for (const c of left) leaveSeat(w, c, personId);
   leaveTalent(w, personId);
+  return () => left.forEach((c) => syncBoard(w, c));
 }
 
 /** What was agreed with somebody who has come to lead the company is kept, if it is more than the post pays. */
@@ -253,8 +256,9 @@ export function proposeSought(w: World, playerId: Id, companyId: Id, personId: I
   if (problem !== null) return { ok: false, error: problem };
   if (road === 'vote') openProposal(w, companyId, playerId, 'replaceCeo', { successorId: personId, payM });
   else {
-    leaveFor(w, personId, placeIn(w, c, 'ceo'));
+    const settle = leaveFor(w, personId, placeIn(w, c, 'ceo'));
     handOver(w, playerId, c, personId);
+    settle();
     settleIn(w, c, payM);
   }
   noteWish(w, personId);
@@ -270,7 +274,8 @@ export function stillComes(w: World, c: Company, m: Motion): boolean {
 /** Carries out what was voted: they leave what they have, `appoint` puts them at the head of the company, and they are paid what was agreed. */
 export function bringSought(w: World, c: Company, m: Motion, appoint: () => void): void {
   const { successorId, payM } = m.payload;
-  if (payM !== undefined && successorId !== w.playerId) leaveFor(w, successorId!, placeIn(w, c, 'ceo'));
+  const settle = payM === undefined ? null : leaveFor(w, successorId!, placeIn(w, c, 'ceo'));
   appoint();
+  settle?.();
   if (payM !== undefined) settleIn(w, c, payM);
 }

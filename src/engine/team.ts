@@ -392,7 +392,7 @@ export function hireBest(w: World, c: Company, area: ExecArea, grant = true): Ex
 const isForGood = (how: LeaveHow | 'founded'): boolean => how === 'died' || how === 'retired';
 
 /** Leaves the seat; if it was somebody's by right, whoever has the right sends another at once. */
-export function giveUpSeat(w: World, c: Company, personId: Id): void {
+function giveUpSeat(w: World, c: Company, personId: Id): void {
   leaveSeat(w, c, personId);
   syncBoard(w, c);
 }

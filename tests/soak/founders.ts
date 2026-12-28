@@ -6,9 +6,11 @@
  */
 import {
   applyCommand, candidatesView, careerView, characterView, companiesView, companyView, dealsView, decisionsView, EXEC_AREAS, foundingView, headerView, jobPreviewView,
-  leadersView, nameProblem, portfolioView,
+  leadersView, nameProblem, portfolioView, soughtView,
 } from '../../src/engine';
 import type { Cents, CompanyView, FoundingSector, Id, SectorPhase, World } from '../../src/engine';
+import type { SoughtSort, SoughtView } from '../../src/engine/viewTypes';
+import type { SoughtPost } from '../../src/engine/types';
 import { center, middle, spare, voteAll } from './board';
 import type { Rule, Week } from './board';
 import { careful, CAREFUL } from './players';
@@ -37,17 +39,22 @@ interface Founding {
   sectorId?: string;
   /** What they put in, given the least that is asked; never less than that. */
   capital?: (least: Cents) => Cents;
-  /** Whether they lead it, or the cheapest or the best looking of those who would come. */
-  lead: 'me' | 'cheapest' | 'best';
+  /** Whether they lead it, or the cheapest or the best looking of those who would come this month, or the best looking of all who would (`soughtView`). */
+  lead: 'me' | 'cheapest' | 'best' | 'anybody';
   poolPermille?: number;
 }
+
+/** Who would come to a post among all there are and all they know, the best looking first. */
+export const bestOfAll = (w: World, me: Id, post: SoughtPost, sort: SoughtSort = 'ability'): SoughtView[] =>
+  (['known', 'market'] as const).flatMap((among) => soughtView(w, me, { post, among, name: '', sort, onlyComing: true, offset: 0, limit: 20 }).rows)
+    .sort((a, b) => (sort === 'ability' ? center(b.ability.range) - center(a.ability.range) : 0) || a.payM - b.payM);
 
 /** Founds a company, if there is the money and somebody to lead it; gives its id, or null. */
 function found(w: World, me: Id, { sectorId, capital = (least) => least, lead, poolPermille = 0 }: Founding): Id | null {
   const { cash } = headerView(w, me);
   const sector = sectorsNow(w, me).find(({ id, minCapital }) => minCapital <= cash && (sectorId === undefined || id === sectorId));
   if (sector === undefined) return null;
-  const leaders = lead === 'me' ? [] : leadersView(w, me, sector.id);
+  const leaders = lead === 'me' ? [] : lead === 'anybody' ? bestOfAll(w, me, { kind: 'founding', sectorId: sector.id }) : leadersView(w, me, sector.id);
   const one = lead === 'cheapest' ? [...leaders].sort((a, b) => a.payM - b.payM || a.sharesPermille - b.sharesPermille)[0] : leaders[0];
   if (lead !== 'me' && one === undefined) return null;
   let n = 1;
@@ -791,6 +798,31 @@ export const hastyFounder = (what: { capital: 'least' | 'most' }): FounderRule =
     }
     doTheJob(w, me);
     for (const view of mine.live(w, me)) putIn(w, me, view, 1, tell, true);
+  };
+};
+
+/**
+ * Founds a company with most of what they have, and has somebody else lead it: the best of the month's few, or of all who would come. They keep their part of each round, put more in
+ * when the money ends while somebody still likes the idea, and leave the rest to who leads it.
+ */
+export const ledBy = (lead: 'best' | 'anybody'): FounderRule => (tell) => () => {
+  const mine = new Founded(tell);
+  let begun = false;
+  return (w, me, week) => {
+    liveSparingly(w, me);
+    if (!begun) {
+      const id = mine.begin(w, me, week, { lead, capital: () => 0.6 * characterView(w, me)!.cash });
+      begun = id !== null;
+      if (id !== null) tell.done(`stars of who leads it: ${center(companyView(w, me, id).governance!.ceo!.ability.range).toFixed(1)}`);
+    }
+    voteAsFounder(w, me, mine.has);
+    for (const view of mine.live(w, me)) {
+      putIn(w, me, view, 1, tell, true);
+      const { addMoney, interest } = view.founded ?? {};
+      if (monthsOf(view) >= SHORT.own || addMoney?.block !== null || interest?.expected === 'nobody') continue;
+      const amount = Math.floor(Math.min(ADDED * headerView(w, me).cash, SHORT.adds * addMoney.burnM));
+      if (amount >= addMoney.burnM && done(w, { c: 'addOwnMoney', companyId: view.row!.id, amount })) tell.done('own money added');
+    }
   };
 };
 

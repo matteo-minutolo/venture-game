@@ -394,9 +394,10 @@ function found(w: World, playerId: Id, cmd: Founding): CommandResult {
   const ceoId = lead?.personId ?? playerId;
   // Before it is there: a company is not judged as one more of those its founder has to follow.
   const quality = ideaQuality(w, playerId, sectorId);
-  if (lead !== null) leaveFor(w, ceoId, { c: null, load: attentionToLead(w) });
+  const settle = lead === null ? null : leaveFor(w, ceoId, { c: null, load: attentionToLead(w) });
   leaveTalent(w, ceoId);
   const c = bornCompany(w, { sectorId, name: cmd.name.trim(), quality, ceoId });
+  settle?.();
   if (lead !== null) c.ceoPayM = lead.payM;
 
   const spent = Math.round(capital * rules.cost);

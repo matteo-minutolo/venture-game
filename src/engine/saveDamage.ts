@@ -231,7 +231,8 @@ function foundingDamage(w: World, problems: string[]): void {
       if (lead === undefined) continue;
       const { personId, payM, sharesDue } = isRecord(lead) ? lead : {};
       if (!Number.isSafeInteger(personId)) problems.push(`${what}.lead.personId: not a person`);
-      if (!isAmount(payM) || (payM as number) > w.pack.params.founder.leaders.payM[1]) problems.push(`${what}.lead.payM: not what anybody asks`);
+      // Of the month's few nobody asks much; who leaves a post for it may ask for any amount (sought.ts).
+      if (!isAmount(payM)) problems.push(`${what}.lead.payM: not a sum of money`);
       if (sharesDue !== undefined && !isAmount(sharesDue)) problems.push(`${what}.lead.sharesDue: not a number of shares`);
     }
   }

@@ -2,7 +2,8 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { note, opinionOf, seenOpinion } from '../../src/engine/bonds';
 import { addMonths, ymd } from '../../src/engine/calendar';
-import { issueShares } from '../../src/engine/captable';
+import { syncBoard } from '../../src/engine/board';
+import { issueShares, transferShares } from '../../src/engine/captable';
 import { bearChild } from '../../src/engine/children';
 import { setExtra } from '../../src/engine/columns';
 import { loadDataPack } from '../../src/engine/datapack';
@@ -15,7 +16,7 @@ import { SEARCH_OF_BEFORE } from '../../src/engine/migrations/search';
 import { openMotion } from '../../src/engine/governance';
 import { salaryFor } from '../../src/engine/pay';
 import { applyCommand } from '../../src/engine/player';
-import { rolesOf } from '../../src/engine/roles';
+import { rolesOf, seatOf } from '../../src/engine/roles';
 import { deserialize, serialize } from '../../src/engine/save';
 import { passOn } from '../../src/engine/succession';
 import { answerOf, placeIn } from '../../src/engine/sought';
@@ -200,6 +201,22 @@ describe('what comes of it', () => {
     expect(checkInvariants(w)).toEqual([]);
     for (let i = 0; i < 70; i++) advanceDay(w);
     expect([c.ceoId, c.ceoPayM]).toEqual([id, payM]);
+  });
+
+  it('they give up the seats for which they would have no time, and are not sent back to one of theirs', () => {
+    const id = execAt(theirs), other = working(w);
+    transferShares(w, other.id, Number(Object.keys(other.shares)[0]), id, 4_000);
+    other.board = { size: 3, seats: [], chairId: null, chairSinceDay: null, investorRights: [] };
+    syncBoard(w, other);
+    expect(seatOf(other, id)).toMatchObject({ kind: 'stake' });
+    likes(id, 90, true);
+    const answer = toFound(id);
+    expect(answer).toMatchObject({ comes: true, seats: [{ companyId: other.id }] });
+    const result = applyCommand(w, found(id));
+    expect(result).toMatchObject({ ok: true });
+    expect(rolesOf(w, id).filter(({ kind }) => kind !== 'shareholder')).toMatchObject([{ kind: 'ceo', companyId: (result as { companyId: Id }).companyId }]);
+    expect(other.board.seats).toHaveLength(other.board.size);
+    expect(checkInvariants(w)).toEqual([]);
   });
 
   it('an executive comes on the terms shown, or it is said what has changed', () => {

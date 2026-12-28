@@ -9,6 +9,7 @@ import {
 import type { Cents, Command, FamilyKind, HouseRow, Id, World } from '../../src/engine';
 import { decidedBy } from '../../src/engine/blocs';
 import { meet } from '../../src/engine/careers';
+import { fameOf, fameStars } from '../../src/engine/fame';
 import { isGreat, membersOf, meritsOf, playedHouse } from '../../src/engine/houses';
 import { joinByWedding, tiesWith } from '../../src/engine/houseTies';
 import { beginWedding } from '../../src/engine/household';
@@ -23,7 +24,8 @@ import { netOf } from './estates';
 import { home } from './family';
 import type { HomeRule, HomeRules } from './family';
 import { game, now } from './games';
-import { careful, DAYS_PER_YEAR, playGame, STRATEGIES } from './players';
+import { CAREFUL, careful, DAYS_PER_YEAR, playGame, STRATEGIES } from './players';
+import { oneJob } from './work';
 import type { GameOptions } from './players';
 
 /** What a rule says of itself: that it has done something so many times, and of whom it is buying. */
@@ -393,15 +395,49 @@ export interface Rise {
   counts: number | null;
   rich: number | null;
   named: number | null;
+  /** The most stars of a name that a head has had; what they have in millions, all together, every ten years; whether they lost it all. */
+  fame: number;
+  net: number[];
+  bankrupt: boolean;
+  /** At the end of each year, of the head: the place among the richest, null beyond the thousandth; the stars of their name; whether they count in a grown company. So that it can be seen what another measure would have given. */
+  yearly: [place: number | null, stars: number, counts: boolean][];
 }
+/** As the page of the families says that it takes: the most votes in an established company, and a name. They work and lead for others, which pays and makes them known, put the rest with care in young companies, and with
+ * half of what they can spare buy a fifth of the cheapest listed company in which nobody has as much; that they never sell. */
+export const climbs: Rule = (seed, cash) => {
+  const chosen = new Set<Id>(), works = oneJob({})(seed, cash), invests = careful({ ...CAREFUL, leaveAlone: (id) => chosen.has(id) });
+  return (w, me, week) => {
+    works(w, me, week);
+    for (const id of chosen) if (companyView(w, me, id).row?.listed !== true) chosen.delete(id);
+    if (week % 13 === 0 && chosen.size === 0) {
+      const most = 0.5 * spare(w, me);
+      for (const { id, valuation } of companiesView(w, me, { listed: true }, { by: 'valuation', dir: 'asc' }, 0, 60).rows) {
+        if (FIFTH * middle(valuation) > most) break;
+        if (companyView(w, me, id).holders.some(({ kind, stake: theirs }) => kind !== 'public' && theirs >= FIFTH - 0.02)) continue;
+        chosen.add(id);
+        break;
+      }
+    }
+    for (const companyId of chosen) {
+      const { row, position, sharesOutstanding } = companyView(w, me, companyId), shares = Math.min(Math.ceil((FIFTH - row!.myStake) * sharesOutstanding), position?.buyableToday ?? 0);
+      if (shares > 0) done(w, { c: 'tradeListed', companyId, side: 'buy', shares });
+    }
+    invests(w, me, week);
+  };
+};
+
+const PLACES = 1000;
 export function riseOf(life: HomeRule, { family, start }: Beginning, { seed, years }: { seed: number; years: number }): Rise {
-  const seen: Rise = { seed, after: null, years: 0, heads: 1, counts: null, rich: null, named: null };
+  const seen: Rise = { seed, after: null, years: 0, heads: 1, counts: null, rich: null, named: null, fame: 0, net: [], bankrupt: false, yearly: [] };
   let began: number | null = null;
-  playDynasty({ ...dynast, life: withLife(life) }, {
+  const { net, start: had, bankrupt } = playDynasty({ ...dynast, life: withLife(life) }, {
     seed, years, start, // A family of business is one with a trade.
     ...playedBy({ ...PLAIN, family, ...(family === 'business' && { trade: 'finance' }) }), arrange: (w) => { began = w.day; },
     look: (w, year) => {
       const { counts, known } = meritsOf(w, w.playerId!);
+      const stars = fameStars(fameOf(w, w.playerId!)), place = richestPersons(w, PLACES).findIndex(({ personId }) => personId === w.playerId) + 1;
+      seen.fame = Math.max(seen.fame, stars);
+      seen.yearly.push([place === 0 ? null : place, stars, counts]);
       if (counts) seen.counts ??= year;
       if (known === 'rich') seen.rich ??= year;
       else if (known === 'name') seen.named ??= year;
@@ -412,13 +448,14 @@ export function riseOf(life: HomeRule, { family, start }: Beginning, { seed, yea
       if (isGreat(w, w.dynasty!.familyId)) seen.years += 1;
     },
   });
-  return seen;
+  return { ...seen, bankrupt, net: net.map((one) => Math.round((one * had) / 1_000_000) / 100) };
 }
 /** With a family of their own besides, for somebody has to come after. */
 const withLife = (life: HomeRule): HomeRule => (count) => (seed, cash) => { const all = [life(count)(seed, cash), home({ children: 3 })(count)(seed, cash)]; return (w, me, week) => { for (const act of all) act(w, me, week); }; };
 export function rises(name: string, life: HomeRule, from: Beginning, seeds: readonly number[], years: number): Rise[] {
   const all = seeds.flatMap((seed) => game(`${now.file()} > how long until a great family, ${name}, ${from.family}, ${from.start}, ${years} years, seed ${seed}`, () => riseOf(life, from, { seed, years })) ?? []);
-  if (all.length > 0) console.log(`${name}: a great family after ${all.map(({ after }) => after?.toFixed(1) ?? '-').join(' ')} years; for how many of ${years} it was one: ${all.map((one) => one.years).join(' ')}; heads ${all.map(({ heads }) => heads).join(' ')}; counts in a grown company/rich/of a name from year ${all.map(({ counts, rich, named }) => [counts, rich, named].map((one) => one ?? '-').join('/')).join(' ')}`);
+  if (all.length > 0) console.log(`${name}: a great family after ${all.map(({ after }) => after?.toFixed(1) ?? '-').join(' ')} years; for how many of ${years} it was one: ${all.map((one) => one.years).join(' ')}; heads ${all.map(({ heads }) => heads).join(' ')}; counts in a grown company/rich/of a name from year ${all.map(({ counts, rich, named }) => [counts, rich, named].map((one) => one ?? '-').join('/')).join(' ')}; stars at most ${all.map(({ fame }) => fame.toFixed(1)).join(' ')}; millions after 20, 40 and 60 years ${all.map(({ net }) => [1, 3, 5].map((i) => net[i]?.toFixed(1) ?? '-').join('/')).join(' ')}; lost it all ${all.filter(({ bankrupt }) => bankrupt).length}`);
+  for (const { seed, yearly } of all) console.log(`${name}, seed ${seed}, place/stars/counts, year by year: ${yearly.map(([place, stars, counts]) => `${place ?? '-'}/${stars.toFixed(2)}/${counts ? 1 : 0}`).join(' ')}`);
   return all;
 }
 

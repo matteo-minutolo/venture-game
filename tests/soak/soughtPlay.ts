@@ -2,7 +2,7 @@
  * Players who use the search for people (sought.ts) for something else than a good company: who takes away the head of a company to buy it once it is worth less, and who hires and sends
  * away, over and over, to be liked or to be known. Like everyone in this folder they read views and send commands, nothing else.
  */
-import { applyCommand, companiesView, companyView, EXEC_AREAS, foundingView, headerView, nameProblem, peopleView, portfolioView, soughtView } from '../../src/engine';
+import { applyCommand, companiesView, companyView, EXEC_AREAS, foundingView, headerView, nameProblem, personView, portfolioView, soughtView } from '../../src/engine';
 import type { Cents, Id, World } from '../../src/engine';
 import type { SoughtView } from '../../src/engine/viewTypes';
 import { buy, sell, spare, voteAll } from './board';
@@ -75,6 +75,8 @@ export const headhunter = ({ robs, listed }: { robs: boolean; listed: boolean })
 
 /** How long who is hired stays, in weeks. */
 const STAYS = 8;
+/** Points of an opinion, of a hundred, by which it is clearly another. */
+const CLEARLY = 5;
 
 /**
  * Leads a company of their own, and fills its posts with whoever of all there are thinks least of them. With `turns`, sends each away after two months and hires another, never the same;
@@ -84,7 +86,8 @@ export const revolvingDoor = ({ turns, capital }: { turns: boolean; capital: Cen
   let mine: Id | null = null;
   const had = new Set<Id>();
   const inside = new Map<Id, { since: number; before: number }>();
-  const thinks = (w: World, me: Id, id: Id) => peopleView(w, me, 'all', 'name', 0, 400).rows.find(({ person }) => person.id === id)?.opinion ?? 0;
+  /** What they think of the player for what has happened between them: whoever has met them thinks something of what they are like, too, and would have it from any other meeting. */
+  const thinks = (w: World, me: Id, id: Id) => (personView(w, me, id)?.opinion?.reasons ?? []).reduce((sum, { kind, value }) => (kind === 'character' ? sum : sum + value), 0);
   return (w, me, week) => {
     liveSparingly(w, me);
     voteAll(w, me, ['replaceCeo']);
@@ -101,9 +104,10 @@ export const revolvingDoor = ({ turns, capital }: { turns: boolean; capital: Cen
       const exec = view.governance.execs[area];
       if (exec === null) {
         const one = bestOfAll(w, me, { kind: 'cLevel', companyId: mine, area }, 'pay').find(({ person }) => !had.has(person.id));
+        const before = one === undefined ? 0 : thinks(w, me, one.person.id);
         if (one === undefined || !done(w, { c: 'hireExec', companyId: mine, area, personId: one.person.id, payM: one.payM })) continue;
         had.add(one.person.id);
-        inside.set(one.person.id, { since: week, before: one.opinion ?? 0 });
+        inside.set(one.person.id, { since: week, before });
         tell.done('hired');
         continue;
       }
@@ -111,7 +115,7 @@ export const revolvingDoor = ({ turns, capital }: { turns: boolean; capital: Cen
       if (!turns || one === undefined || week - one.since < STAYS || !done(w, { c: 'dismissExec', companyId: mine, area })) continue;
       const after = thinks(w, me, id);
       tell.done('sent away');
-      tell.done(after > one.before ? 'they think better of them' : after < one.before ? 'they think worse of them' : 'they think as before');
+      tell.done(after > one.before + CLEARLY ? 'they think better of them' : after < one.before - CLEARLY ? 'they think worse of them' : 'they think as before');
     }
   };
 };

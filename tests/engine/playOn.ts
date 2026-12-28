@@ -58,6 +58,7 @@ export const fingerprintOf11 = (w: World): string => fingerprintOf(11, w);
 export const fingerprintOf12 = (w: World): string => fingerprintOf(12, w);
 export const fingerprintOf13 = (w: World): string => fingerprintOf(13, w);
 export const fingerprintOf14 = (w: World): string => fingerprintOf(14, w);
+export const fingerprintOf15 = (w: World): string => fingerprintOf(15, w);
 
 /** What the player does on the nth day; the answers are part of what is compared. */
 export function movesOf(w: World, n: number): Command[] {
@@ -135,6 +136,17 @@ export function holdingMovesOf(w: World, n: number): Command[] {
   if (n === 200 && under !== undefined) moves.push({ c: 'handUp', holdingId: low, companyId: under, shares: 5 });
   if (n % 90 === 45 && top !== undefined) moves.push({ c: 'askDividend', companyId: top, payout: 0.5 });
   if (n === 640 && top !== undefined) moves.push({ c: 'dissolveHolding', holdingId: top });
+  return moves;
+}
+
+/** What a player who sees to what they leave does on the nth day, besides all that: gives a little, writes another will, and in the end votes alone again. */
+export function estateMovesOf(w: World, n: number): Command[] {
+  const moves = holdingMovesOf(w, n);
+  const me = w.playerId!, to = w.persons[me]?.wed?.to, [child] = w.persons[me]?.kin?.children ?? [];
+  // A little money is under what is taxed.
+  if (n % 100 === 35 && to !== undefined) moves.push({ c: 'give', to, companyId: null, amount: 1_000_00, tax: 0 });
+  if (n === 250 && child !== undefined) moves.push({ c: 'writeWill', will: { heirId: child, shares: {}, cash: [], rest: [[child, 1000]] } });
+  if (n === 550) for (const pactId of Object.keys(w.pacts).map(Number)) moves.push({ c: 'leavePact', pactId });
   return moves;
 }
 

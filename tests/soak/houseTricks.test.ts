@@ -8,13 +8,12 @@ import { describe, expect, it } from 'vitest';
 import { alone, besides, home } from './family';
 import type { HomeRule } from './family';
 import { dynast, dynastyRatio, playDynasties } from './dynasties';
-import { promiseYears } from './estates';
 import { founder, founderInvestor } from './founders';
 import { headOfThree } from './foundlife';
 import { allianceFarmer, BEGINNINGS, feudMaker, fiveFifths, houseHopper, marriedInto, marriesRich, ordinary, playAll, rises, takeoverHeirs, triedBy, withAName } from './houseTricks';
 import type { HouseGame, HouseOptions, HouseRule, Rise } from './houseTricks';
 import { leader } from './characters';
-import { careful, median, soakSeeds, STRATEGIES } from './players';
+import { careful, median, promiseYears, soakSeeds, STRATEGIES } from './players';
 import { ruthless } from './relations';
 
 const LONG = 6_000_000;

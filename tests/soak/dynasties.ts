@@ -16,11 +16,11 @@ import { age } from '../../src/engine/people';
 import { retirementTerms } from '../../src/engine/succession';
 import { basisOf } from '../../src/engine/basis';
 import type { Rule, Week } from './board';
-import { netOf, netOfFamily, promiseYears } from './estates';
+import { netOf, netOfFamily } from './estates';
 import { besides, home } from './family';
 import type { Count, HomeRule } from './family';
 import { game, now } from './games';
-import { careful, DAYS_PER_YEAR, soakSeeds, STRATEGIES } from './players';
+import { careful, DAYS_PER_YEAR, soakSeeds, STRATEGIES, promiseYears } from './players';
 import type { GameOptions } from './players';
 
 const done = (w: World, cmd: Command): boolean => applyCommand(w, cmd).ok;
@@ -325,6 +325,9 @@ export const parker: Line = {
     if (month % 12 === 2 && done(w, { c: 'setLifestyle', level: 2 })) count('years of living beyond their means');
   },
 };
+
+/** Marries as anybody does, and has no children. */
+export const withoutChildren: Line = { life: besides(() => careful(), home({ children: 0 })) };
 
 /** Marries whoever is oldest, for what they leave. */
 export const serialWidow: Line = {

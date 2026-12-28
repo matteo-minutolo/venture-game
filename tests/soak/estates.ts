@@ -23,7 +23,7 @@ import { appointCeo } from '../../src/engine/team';
 import { estateView } from '../../src/engine/views/estate';
 import { familyOf } from './dynasties';
 import { game, now } from './games';
-import { DAYS_PER_YEAR } from './players';
+import { DAYS_PER_YEAR, promiseYears } from './players';
 
 // ---- The scene
 
@@ -124,9 +124,6 @@ export function passTo(w: World, heirId?: Id): EstatePart | null {
   if (!result.ok) throw new Error(`cannot go on as ${personId}: ${result.error}`);
   return part;
 }
-
-/** Whoever is played does not die by themself from now on, as in the first years of an old game: for what is measured not to end with them. */
-export const promiseYears = (w: World): void => { w.dynasty!.grace = { until: Number.MAX_SAFE_INTEGER, came: true }; };
 
 // ---- What the heir does
 

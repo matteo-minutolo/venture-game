@@ -360,10 +360,11 @@ it('a share left for sale does not put off the split for ever', () => {
 });
 
 describe('a round of a company they founded, at less than a share is worth to them', () => {
-  /** A grown company of the player's, of which somebody else has a quarter, with a round open at that part of the estimate that nobody asked for. */
-  function cheap(times: number) {
+  /** A grown company of the player's, which they lead or not, of which somebody else has a quarter, with a round open at that part of the estimate that nobody asked for. */
+  function cheap(times: number, { leads = true } = {}) {
     const w = withPlayer('large');
     const c = addFounded(w);
+    if (leads) appointCeo(w, c, me(w), 'dismissed');
     delete kept(w, c).pool;
     delete kept(w, c).lead!.sharesDue;
     Object.assign(c, { stage: 'growth', quality: 0.6, costsM: 10_000_00, revenueM: 60_000_00 });
@@ -387,6 +388,26 @@ describe('a round of a company they founded, at less than a share is worth to th
     const fair = cheap(1);
     expect(roundView(fair.w, me(fair.w), fair.c)).toMatchObject({ most: null });
     expect(applyCommand(fair.w, { c: 'subscribeRound', roundId: fair.round.id, amount: fair.round.targetAmount })).toEqual({ ok: true });
+  });
+
+  it('is theirs as anybody else\'s where somebody else leads it: the price is not theirs', () => {
+    const { w, c, round, part } = cheap(0.8, { leads: false });
+    expect(part).toBeLessThan(round.targetAmount);
+    const view = roundView(w, me(w), c)!;
+    expect(view.most).toBeNull();
+    expect(view.cheapForFounder).toBeUndefined();
+    expect(applyCommand(w, { c: 'subscribeRound', roundId: round.id, amount: round.targetAmount })).toEqual({ ok: true });
+    closeNow(w, round);
+    expect(c.shares[me(w)]! / c.sharesOutstanding).toBeGreaterThan(0.75);
+    expect(checkInvariants(w)).toEqual([]);
+  });
+
+  it('but not where they asked for that price, whoever leads it', () => {
+    const { w, c, round, part } = cheap(0.8, { leads: false });
+    round.askedBelow = me(w);
+    expect(roundView(w, me(w), c)!.most).toBe(part);
+    expect(applyCommand(w, { c: 'subscribeRound', roundId: round.id, amount: round.targetAmount }).ok).toBe(false);
+    expect(applyCommand(w, { c: 'subscribeRound', roundId: round.id, amount: part })).toEqual({ ok: true });
   });
 
   it('nor is it for a relative, a company or a fund of theirs; it is for anybody else, and in a company they did not found', () => {

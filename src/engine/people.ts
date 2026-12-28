@@ -65,6 +65,12 @@ function createFamily(w: World, name: string): Family {
   return family;
 }
 
+/** Ascending also where the family has somebody who came into the world for one: their ids are higher than those of anybody the world has made since. */
+function joinFamily({ memberIds }: Family, id: Id): void {
+  memberIds.push(id);
+  if ((memberIds.at(-2) ?? 0) > id) memberIds.sort((a, b) => a - b);
+}
+
 /** Adds an adult to the world; without `familyId`, the first of a new family. */
 export function createPerson(
   w: World,
@@ -100,7 +106,7 @@ export function createPerson(
   };
   w.persons[person.id] = person;
   personCame(w, person);
-  w.families[person.familyId]!.memberIds.push(person.id);
+  joinFamily(w.families[person.familyId]!, person.id);
   return person;
 }
 
@@ -134,9 +140,7 @@ export function bringKin(w: World, { familyId, firstName, lastName, sex, birthDa
   for (const key of ['look', 'traits', 'kin', 'gifts', 'adopted'] as const) if (extras[key] !== undefined) setExtra(person, key, extras[key]);
   w.persons[id] = person;
   personCame(w, person);
-  family.memberIds.push(id);
-  // Ascending also where a child of who is played has the surname of a great family of the world, whose own have higher ids.
-  if ((family.memberIds.at(-2) ?? 0) > id) family.memberIds.sort((a, b) => a - b);
+  joinFamily(family, id);
   person.repIndustry = startingFame(w, id, bornHouseOf(w, id) ?? family.id);
   return person;
 }

@@ -12,6 +12,7 @@ import { ymd } from './calendar';
 import { isFounder } from './captable';
 import type { SearchParams } from './datapack';
 import { fameOf, fameStars, leadFame } from './fame';
+import { mostAsked } from './founded';
 import { isHolding } from './holdings';
 import { handOver } from './jobs';
 import { isMinor, relationOf } from './kin';
@@ -180,7 +181,7 @@ export function answerOf(w: World, place: Place, personId: Id): Answer {
   // Nobody asks less than they have now, and who thinks well of the player not much more.
   const [least, most] = rules.over;
   const paid = work.reduce((sum, role) => sum + paidNow(w, role), 0);
-  const terms = work.length === 0 ? usual : { ...usual, payM: Math.max(usual.payM, upToStep(paid * (1 + most - (most - least) * Math.max(0, esteem)))) };
+  const terms = work.length === 0 ? usual : { ...usual, payM: Math.min(mostAsked(w), Math.max(usual.payM, upToStep(paid * (1 + most - (most - least) * Math.max(0, esteem))))) };
   const no = (why: WhyNot, unless: Unless = {}): Answer => ({ ...terms, comes: false, why, unless });
 
   if (c !== null && work.some(({ companyId }) => companyId === c.id)) return no('alreadyThere');

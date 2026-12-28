@@ -10,6 +10,11 @@ import { mulDiv } from './util';
 /** What is kept of a company for having been founded by the player; null if it was not. */
 export const foundedOf = (w: World, companyId: Id): FoundedCompany | null => w.player?.founded?.[companyId] ?? null;
 
+/** The most that anybody asks a month to lead a company, whoever they are and whatever they leave: for a save to be believed. */
+export function mostAsked({ pack: { params: { team, founder } } }: World): Cents {
+  return 50 * Math.max(founder.leaders.payM[1], ...Object.values(team.ceoPayM));
+}
+
 /** What the player promised a month to whom they chose to lead the company, when they founded it or later (`Company.ceoAsked`), as long as that person does; 0 otherwise. It is paid also where the post pays less. */
 export function promisedPayM(w: World, c: Company): Cents {
   const lead = foundedOf(w, c.id)?.lead;

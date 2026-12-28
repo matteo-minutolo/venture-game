@@ -423,7 +423,7 @@ describe('what was promised to who leads', () => {
     expect(mine.ceoAsked).toBeUndefined();
   });
 
-  it.each([0, -5, 1.5, '3', null])('a save with %s for it does not open', (amount) => {
+  it.each([0, -5, 1.5, '3', null, 1e15])('a save with %s for it does not open', (amount) => {
     promised();
     mine.ceoAsked = amount as number;
     expect(() => deserialize(serialize(w))).toThrow();

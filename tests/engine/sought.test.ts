@@ -27,7 +27,7 @@ import type { Answer } from '../../src/engine/sought';
 import { appointCeo, candidatesFor, hireExec, leaveAllPosts, standingFor } from '../../src/engine/team';
 import { foretelling } from '../../src/engine/traits';
 import { advanceDay } from '../../src/engine/tick';
-import { WORLD } from '../../src/engine/types';
+import { ABILITIES, WORLD } from '../../src/engine/types';
 import type { Command, Company, ExecArea, Id, World } from '../../src/engine/types';
 import { soughtView } from '../../src/engine/views';
 import type { SoughtQuery, SoughtView } from '../../src/engine/viewTypes';
@@ -484,6 +484,21 @@ describe('a company of the player’s that is still small', () => {
     for (let i = 0; i < 70; i++) advanceDay(w);
     expect([c.ceoId, c.ceoPayM, c.shares[id]]).toEqual([id, payM, due]);
     expect(checkInvariants(w)).toEqual([]);
+  });
+
+  it('nobody who is too good to lead it comes as one of its executives, to lead it a month later: but for one of the month’s few, as today', () => {
+    const c = small('idea');
+    // Good at leading, and at nothing else; the few of a month are drawn, and these are not among them.
+    const gems = Array.from({ length: 6 }, () => mkPerson(w).id);
+    for (const one of gems) w.persons[one]!.abilities = [...ABILITIES, ...ABILITIES].map((ability) => (ability === 'lead' ? 1 : 0));
+    w.talent.push(...gems);
+    const id = gems.find((one) => !candidatesFor(w, c, 'finance', me).includes(one))!;
+    const place = placeIn(w, c, 'finance');
+    expect(standingFor(w, id, 'finance')).toBeLessThan(place.reach);
+    expect(standingFor(w, id, 'ceo')).toBeGreaterThan(place.reach);
+    expect(answerOf(w, place, id)).toMatchObject({ comes: false, why: 'tooGood', unless: { friend: true } });
+    w.talent = [id];
+    expect(answerOf(w, placeIn(w, c, 'finance'), id)).toMatchObject({ comes: true, payM: salaryFor(w, c, id, 'finance') });
   });
 
   it('where others are asked it is given on the day of the vote', () => {

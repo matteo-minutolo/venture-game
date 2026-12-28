@@ -7,7 +7,7 @@
  */
 import { blocOf } from './blocs';
 import { leaveSeat, syncBoard } from './board';
-import { note, opinionAsOf, seenOpinion, tieWith } from './bonds';
+import { likingSeen, note, opinionAsOf, seenOpinion, tieWith } from './bonds';
 import { ymd } from './calendar';
 import { isFounder } from './captable';
 import type { SearchParams } from './datapack';
@@ -49,7 +49,7 @@ export interface Place {
   reach: number;
   appeal: number;
   load: number;
-  /** Whether that person would come as this month's few do, by the rule of every company; `ability`: by how much they are held to be better than those who come (`Case`). */
+  /** Whether that person would come as this month's few do, by the rule of every company; `ability`: by how much they are held to be better than those who come, at the post or, of an executive, at leading (`Case`). */
   comesAnyway(personId: Id, ability: number): boolean;
   /** How much the company has all still to be made, 0..1 (`SearchParams.young`): 1 for one to be founded, and 0 for any post that is not the lead when it comes to what they ask. */
   young: number;
@@ -65,11 +65,12 @@ export function placeIn(w: World, c: Company, post: ExecArea | 'ceo'): Place {
   const young = searchRules(w).young[c.stage];
   // Who is to lead one that is still small asks what they would to lead it had it been founded today: nobody gets round it by founding it alone and putting them there after.
   const asksPart = post === 'ceo' && young > 0;
+  const monthly = post === 'ceo' ? null : new Set(candidatesFor(w, c, post, w.playerId!));
   const role = (personId: Id) => ({ personId, companyId: c.id, kind: post === 'ceo' ? 'ceo' as const : 'cLevel' as const });
   return {
     post, c, key: c.id, reach, appeal: appeal(w, c), load: attentionCost(w, role(0)), young,
     ...(asksPart && { few: new Set(candidatesFor(w, c, 'ceo', w.playerId!).filter((id) => !EXEC_AREAS.some((area) => c.execs[area]?.personId === id))) }),
-    comesAnyway: (id) => (post === 'ceo' ? wouldLead(w, c, id) : wouldJoin(w, c, post, id, reach)),
+    comesAnyway: (id, ability) => (post === 'ceo' ? wouldLead(w, c, id) : wouldJoin(w, c, post, id, reach) && (monthly!.has(id) || ability <= w.pack.params.bonds.moves.reach * likingSeen(w, id))),
     usual: (id) => {
       const payM = salaryFor(w, c, id, post);
       if (!asksPart || isRelative(w, id)) return { payM, sharesPermille: 0 };
@@ -203,8 +204,11 @@ interface Case { personId: Id; work: Role[]; esteem: number; gaps: { ability: nu
 type Verdict = { comes: true; anyway: boolean; leaves: Role | null; seats: Role[] } | { comes: false; why: WhyNot; unless: Unless };
 
 function caseOf(w: World, place: Place, personId: Id): Case {
-  const work = workOf(w, personId);
-  return { personId, work, esteem: esteemOf(w, personId), gaps: { ability: standingFor(w, personId, place.post) - place.reach, company: companyGap(w, place, work) }, relative: isRelative(w, personId) };
+  const work = workOf(w, personId), relative = isRelative(w, personId);
+  const good = standingFor(w, personId, place.post);
+  // An executive may rise to lead the company, on the usual terms: whoever is too good to lead it does not come as one either.
+  const best = place.post === 'ceo' || relative ? good : Math.max(good, standingFor(w, personId, 'ceo'));
+  return { personId, work, esteem: esteemOf(w, personId), gaps: { ability: best - place.reach, company: companyGap(w, place, work) }, relative };
 }
 
 /** The shares of the company there is that make that part of it. */

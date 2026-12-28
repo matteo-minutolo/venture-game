@@ -290,6 +290,7 @@ export function placeToFound(w: World, playerId: Id, sectorId: string): Place | 
   const room = w.pack.params.team.attentionLimit - load;
   return {
     post: 'ceo', c: null, key: -1 - w.pack.sectors.indexOf(sector), reach, appeal: appeal(w, c), load,
+    few: new Set(leadersFor(w, playerId, sectorId).map(({ personId }) => personId)),
     // The same that is asked of the month's few.
     comesAnyway: (id) => isOpenToPosts(w, id) && attentionOf(w, id) <= room && standingFor(w, id, 'ceo') <= reach + w.pack.params.bonds.moves.reach * likingSeen(w, id),
     usual: (id) => {

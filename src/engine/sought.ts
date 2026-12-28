@@ -49,6 +49,8 @@ export interface Place {
   load: number;
   /** Whether that person would come as this month's few do, by the rule of every company. */
   comesAnyway(personId: Id): boolean;
+  /** Of a new company, whose head has a part of it: the month's few, who look for such a post themself; whoever is sought by name knows that they are wanted (`shareAsked`). */
+  few?: ReadonlySet<Id>;
   /** What they would ask if they had no post to leave. */
   usual(personId: Id): { payM: Cents; sharesPermille: number };
 }
@@ -160,6 +162,23 @@ function paidNow(w: World, { personId, companyId, kind, area }: Role): Cents {
   return kind === 'ceo' ? c.ceoPayM : c.execs[area!]!.salaryM;
 }
 
+/**
+ * How far from the company somebody stands, both ways, 0..1: how much better they are held to be than those who come to it, and how much better the company they work in looks, a
+ * little less if they would rise to lead one, more if they would lead no more. Below nothing for who would come of their own.
+ */
+function gapsOf(w: World, { c, post, reach, appeal: attraction }: Place, personId: Id, work: readonly Role[]): { ability: number; company: number } {
+  const { stepUp, stepDown } = searchRules(w).reach;
+  const company = work.filter(({ companyId }) => companyId !== c?.id).map(({ companyId, kind }) => (
+    appealSeen(w, w.companies[companyId]!) + (kind === 'ceo' && post !== 'ceo' ? stepDown : kind !== 'ceo' && post === 'ceo' ? -stepUp : 0) - attraction));
+  return { ability: standingFor(w, personId, post) - reach, company: Math.max(-1, ...company) };
+}
+
+/** The part of a new company, in thousandths, that somebody asks who is sought by name: more the further they come from, and a friend less; a relative and the month's few what is usual. */
+function shareAsked(w: World, usual: number, far: number, esteem: number): number {
+  const { least, perReach, most, friendly } = searchRules(w).shares;
+  return Math.min(most, usual + Math.round((least + perReach * Math.max(0, far)) * (1 - friendly * Math.max(0, esteem))));
+}
+
 /** Whether somebody may be thought of for a post at all: alive, of age, and not who is played. */
 export const isSomebody = (w: World, personId: Id): boolean =>
   w.persons[personId]?.deathDay === null && personId !== w.playerId && !isMinor(w, personId);
@@ -169,43 +188,44 @@ export const isSomebody = (w: World, personId: Id): boolean =>
  * as nothing happens to them, to the company or between them and the player. Only of somebody (`isSomebody`), and for a player who is there.
  */
 export function answerOf(w: World, place: Place, personId: Id): Answer {
-  const { c, post } = place;
-  const work = workOf(w, personId);
-  const usual = place.usual(personId);
-  // Of the player's children alone: the month's few are never asked among them.
-  const studies = w.persons[personId]!.upbringing !== undefined;
-  if (!studies && place.comesAnyway(personId)) return { ...usual, comes: true, leaves: work[0] ?? null, seats: [] };
+  const { c } = place;
   const rules = searchRules(w);
+  const work = workOf(w, personId);
   const esteem = esteemOf(w, personId);
-  const tie = tieWith(w, personId)?.tie;
+  // Of the relatives it is as it is where they are put to work (placing.ts): no company is better for being of the family.
+  const relative = isRelative(w, personId);
+  const gaps = gapsOf(w, place, personId, work);
+
   // Nobody asks less than they have now, and who thinks well of the player not much more.
+  const usual = place.usual(personId);
   const [least, most] = rules.over;
   const paid = work.reduce((sum, role) => sum + paidNow(w, role), 0);
-  const terms = work.length === 0 ? usual : { ...usual, payM: Math.min(mostAsked(w), Math.max(usual.payM, upToStep(paid * (1 + most - (most - least) * Math.max(0, esteem))))) };
+  const isWanted = place.few !== undefined && !relative && !place.few.has(personId);
+  const terms = {
+    payM: Math.min(mostAsked(w), Math.max(usual.payM, upToStep(paid * (1 + most - (most - least) * Math.max(0, esteem))))),
+    sharesPermille: isWanted ? shareAsked(w, usual.sharesPermille, Math.max(gaps.ability, gaps.company), esteem) : usual.sharesPermille,
+  };
   const no = (why: WhyNot, unless: Unless = {}): Answer => ({ ...terms, comes: false, why, unless });
 
+  // Of the player's children alone: the month's few are never asked among them.
+  if (w.persons[personId]!.upbringing !== undefined) return no('stillStudies');
+  if (place.comesAnyway(personId)) return { ...terms, ...(work.length > 0 && usual), comes: true, leaves: work[0] ?? null, seats: [] };
   if (c !== null && work.some(({ companyId }) => companyId === c.id)) return no('alreadyThere');
-  if (studies) return no('stillStudies');
   if (age(w, w.persons[personId]!) >= w.pack.params.team.retireAge) return no('tooOld');
+  const tie = tieWith(w, personId)?.tie;
   if (tie === 'rival') return no('rival');
   if (work.some((role) => isTheirs(w, w.companies[role.companyId]!, role))) return no('ownCompany');
   const seats = seatsToLeave(w, personId, work, place.load);
   if (seats === null) return no('noTime');
 
-  // Of the relatives it is as it is where they are put to work (placing.ts): no company is better for being of the family.
-  const relative = isRelative(w, personId);
   const isFriend = tie === 'friend' || relative;
   const { y, m } = ymd(w.day);
   const mood = rules.reach.mood * hash01(w.seed, SOUGHT_DRAW, place.key, 12 * y + m, personId);
   const further = furtherBy(w, esteem, isFriend, fameStars(fameOf(w, w.playerId)) - fameStars(fameOf(w, personId)));
-  const tooGoodBy = standingFor(w, personId, post) - place.reach - mood;
+  const tooGoodBy = gaps.ability - mood, betterBy = gaps.company - mood;
   if (relative ? tooGoodBy > w.pack.params.bonds.moves.reach * Math.max(0, esteem) : tooGoodBy > further) {
     return no('tooGood', relative ? {} : whatWouldDo(w, personId, tooGoodBy, esteem, isFriend));
   }
-  const betterBy = Math.max(0, ...work.map(({ companyId, kind }) => {
-    const step = kind === 'ceo' && post !== 'ceo' ? rules.reach.stepDown : kind !== 'ceo' && post === 'ceo' ? -rules.reach.stepUp : 0;
-    return appealSeen(w, w.companies[companyId]!) + step - place.appeal - mood;
-  }));
   if (betterBy > further) return no('betterPlace', whatWouldDo(w, personId, betterBy, esteem, isFriend));
   return { ...terms, comes: true, leaves: work[0] ?? null, seats };
 }

@@ -112,19 +112,24 @@ describe('who would come, and what they ask', () => {
   });
 
   it('somebody too good for the company comes for a friend, or for who is much more famous, and is told so', () => {
-    const { id } = mkPerson(w, { skill: 1, repIndustry: 0.25 });
+    const { id } = mkPerson(w, { skill: 0.75, repIndustry: 0.25 });
     const alone = toFound(id);
     expect(alone).toMatchObject({ comes: false, why: 'tooGood', unless: { friend: true } });
     const { fameStars } = (alone as Extract<Answer, { comes: false }>).unless;
+    expect(fameStars).toBeGreaterThan(3);
     w.persons[me]!.repIndustry = (fameStars! - 1) / 4;
     expect(why(toFound(id))).toBe('comes');
     w.persons[me]!.repIndustry = (fameStars! - 1.5) / 4;
     expect(why(toFound(id))).toBe('tooGood');
+    // The best of all come to an idea for a friend alone.
+    const { id: best } = mkPerson(w, { skill: 1, repIndustry: 0.25 });
+    w.persons[me]!.repIndustry = 1;
+    expect(toFound(best)).toMatchObject({ comes: false, why: 'tooGood', unless: { friend: true } });
     w.persons[me]!.repIndustry = 0.5;
-    likes(id, 70);
-    expect(why(toFound(id))).toBe('tooGood');
-    w.bonds[id]!.find(({ to }) => to === me)!.tie = 'friend';
-    expect(why(toFound(id))).toBe('comes');
+    likes(best, 70);
+    expect(why(toFound(best))).toBe('tooGood');
+    w.bonds[best]!.find(({ to }) => to === me)!.tie = 'friend';
+    expect(why(toFound(best))).toBe('comes');
   });
 
   it('nobody goes to a worse company for a stranger, and a friend does', () => {
@@ -195,10 +200,28 @@ describe('the finer points of who would come', () => {
   it('fame counts up to three stars of difference, and a relative of the player’s comes from no further than when they are put to work', () => {
     const { id } = mkPerson(w, { repIndustry: 0 });
     w.persons[me]!.repIndustry = 1;
-    expect([above(id, 0.29).comes, above(id, 0.36).comes]).toEqual([true, false]);
+    expect([above(id, 0.14).comes, above(id, 0.21).comes]).toEqual([true, false]);
     const { son } = addFamily(w);
     setExtra(w.persons[son]!, 'upbringing', undefined);
     expect(above(son, 0.2)).toMatchObject({ comes: false, why: 'tooGood', unless: {} });
+  });
+
+  it('whoever is sought by name for a new company asks for more of it than the month’s few: more the further they come from, and less as a friend', () => {
+    const few = leadersFor(w, me, w.pack.sectors[0]!.id).map(({ personId }) => personId);
+    const place = placeToFound(w, me, w.pack.sectors[0]!.id)!;
+    const id = w.talent.find((one) => !few.includes(one))!;
+    const { least, perReach, most, friendly } = w.pack.params.search!.shares;
+    const usual = place.usual(id).sharesPermille;
+    const asks = (by: number) => answerOf(w, { ...place, reach: standingFor(w, id, 'ceo') - by }, id).sharesPermille;
+    expect([asks(-0.1), asks(0.1)]).toEqual([usual + least, usual + least + 0.1 * perReach]);
+    expect(asks(0.9)).toBe(most);
+    expect(answerOf(w, { ...place, few: new Set([id]) }, id).sharesPermille).toBe(usual);
+    // A post in a company there is brings no part of it.
+    expect(forExec(id).sharesPermille).toBe(0);
+    likes(id, 100, true);
+    const part = asks(0.1) - place.usual(id).sharesPermille;
+    expect(part).toBeLessThan(0.8 * (least + 0.1 * perReach));
+    expect(part).toBeGreaterThan((1 - friendly) * (least + 0.1 * perReach));
   });
 
   it('whoever still studies does not come', () => {

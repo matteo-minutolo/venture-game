@@ -838,6 +838,11 @@ export interface SearchParams {
   };
   /** How much more than they are paid they ask, as a part of it: who thinks the best of the player, and a stranger. */
   over: [number, number];
+  /**
+   * What somebody sought by name to lead a new company asks of it beside what the month's few do, in thousandths: at least, and for a whole point of reach that they come from beyond them; up to so
+   * much in all. `friendly`: the part of that which who thinks the best of the player does without.
+   */
+  shares: { least: number; perReach: number; most: number; friendly: number };
 }
 
 /** What it takes to found a company, and what its founder may not do yet (see founding.ts). */
@@ -1509,6 +1514,7 @@ const searchSchema: z.ZodType<SearchParams> = z.strictObject({
     opinion: fraction, friend: fraction, fame: fraction, fameStarsMost: z.number().min(0).max(4), mood: fraction, stepUp: fraction, stepDown: fraction,
   }),
   over: z.tuple([nonNegative, nonNegative]).refine(([least, most]) => least <= most, { error: 'who thinks well of the player asks for more than a stranger' }),
+  shares: z.strictObject({ least: permille, perReach: nonNegative, most: permille, friendly: fraction }),
 });
 
 const fiveStars = z

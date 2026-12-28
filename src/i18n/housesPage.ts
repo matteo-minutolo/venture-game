@@ -39,6 +39,8 @@ export const housesPage = {
   whyMine: { them: 'La tua famiglia {reasons}.', one: 'ha la parte più grande dei voti in un’azienda', many: 'ha la parte più grande dei voti in {n} aziende', worth: 'possiede circa {worth}' },
   whyNone: 'Oggi in nessuna azienda contano più degli altri, e di loro resta soprattutto il nome: {stars} su 5.',
   fading: 'Il loro nome si sta spegnendo: se niente cambia, fra qualche anno non saranno più fra le grandi famiglie.',
+  /** Of the player's own, with what would hold it up. */
+  fadingMine: 'Il nome della tua famiglia si sta spegnendo: se niente cambia, fra qualche anno non sarà più fra le grandi. Per restarci basta una di queste cose: avere, tutti insieme, più voti di chiunque altro in un’azienda matura o in borsa, e almeno {part}; oppure uno di voi fra le {n} persone più ricche; oppure un nome che vale {stars} stelle.',
   name: 'Il nome della tua famiglia', nameWorth: 'Vale {stars} stelle su 5. Sale negli anni in cui vanno bene le aziende mature o in borsa che guidate voi, o dove avete la parte più grande dei voti: il doppio, se le guida uno di voi. Più sono, più in alto può arrivare. Scende con i fallimenti, con i litigi in famiglia e se per anni nessuno combina niente.', nameWorthOne: 'Vale una stella su 5. Sale negli anni in cui vanno bene le aziende mature o in borsa che guidate voi, o dove avete la parte più grande dei voti: il doppio, se le guida uno di voi. Più sono, più in alto può arrivare. Scende con i fallimenti, con i litigi in famiglia e se per anni nessuno combina niente.',
 
   between: 'Fra voi', none: 'Fra le vostre famiglie non c’è né un’alleanza né una lite.',

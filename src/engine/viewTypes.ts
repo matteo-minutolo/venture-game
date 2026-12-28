@@ -2092,8 +2092,8 @@ export interface HouseView extends HouseRow {
   people: { person: LifePerson; age: number; relation: Relation | 'self'; isMinor: boolean; isHead: boolean }[];
   /** Of a family led by somebody under age: who answers for it, whoever looks after them; null if there is nobody, and then nobody hears. Absent where who leads it answers. */
   speaker?: LifePerson | null;
-  /** Of the player's, in a game with great families: what it takes to be one, and which of it there is. `lost`: it has been one. */
-  rise?: { votes: number; richest: number; stars: number; counts: boolean; known: boolean; fame: number; lost: boolean };
+  /** Of the player's, in a game with great families: what it takes to be one, and which of it there is. `lost`: it has been one; `keeps`: among how many of the richest one of them has to be for that alone to hold it up. */
+  rise?: { votes: number; richest: number; keeps: number; stars: number; counts: boolean; known: boolean; fame: number; lost: boolean };
   /** The same, of how one begins with the others: from what part of a company in which they have one, and after how many years as partners there may be an alliance. */
   begin?: { part: number; years: number; /** Of all the others with which there is nothing, that whose door costs least today; absent if there is none. */ nearest?: { familyId: Id; name: string; company: CompanyRef; cost: Cents; isListed: boolean } };
   /** Of another with which there is nothing: how one comes to know them without a wedding. A part of so much of a company in which they have one; in which, and for about how much, on the exchange or from a holder; or the one that both have, since when, and from when it is a reason for an alliance. */

@@ -13,8 +13,11 @@ export interface HouseParams {
    * prestige. Not only those with more than half: as companies grow old their shares are of ever more people, and after a century nobody has more than half of any.
    */
   rise: { votes: number; richest: number; stars: number };
-  /** After how many years with nothing to hold it up one is a family as any other. */
-  fall: { years: number };
+  /**
+   * After how many years with nothing to hold it up one is a family as any other. What holds it up: to count as above, all together; a name of so many stars (`rise.stars`); or one of them among so many of the richest:
+   * fewer than it takes to rise, or once great they would hardly ever fall (R279).
+   */
+  fall: { years: number; richest: number };
   /** How many living members a family has, more or less: with as many it has no more children while its line is not short, and beyond the furthest branches from the head leave the scene, unless somebody of them has shares or a post, or a parent who stays: so they are about ten, for eight. And for how many years the dead of theirs are remembered for that alone. */
   members: number;
   rememberedYears: number;
@@ -97,7 +100,7 @@ export const housesSchema = z.strictObject({
   reach: z.enum(['world', 'player']),
   perScale: z.number().min(0).max(100), most: z.int().min(0).max(200),
   rise: z.strictObject({ votes: part, richest: z.int().min(1).max(1000), stars }),
-  fall: z.strictObject({ years }),
+  fall: z.strictObject({ years, richest: z.int().min(1).max(1000) }),
   members: z.int().min(2).max(40), rememberedYears: years,
   ways: z.strictObject({ among: part, ours: part, wills: part, early: part, pacts: part, quarrelY: part }),
   ties: z.strictObject({

@@ -313,7 +313,7 @@ describe('who counts for more than anybody', () => {
     expect([isHouse(w, w.persons[one!]!.familyId), isHouse(w, w.persons[other!]!.familyId)]).toEqual([true, false]);
     w.persons[one!]!.repIndustry = 0;
     w.houses[w.persons[one!]!.familyId]!.prestige = 0;
-    w.pack.params.houses.rise.richest = 0;
+    w.pack.params.houses.rise.richest = w.pack.params.houses.fall.richest = 0;
     look(w);
     expect(w.houses[w.persons[one!]!.familyId]!.fadingSince).toBeUndefined();
     transferShares(w, c.id, one!, PUBLIC, 6);
@@ -326,7 +326,7 @@ describe('how they come and go', () => {
   it('with nothing left to hold it up it is one no more after ten years, unless something does again', () => {
     const { w, ally, heads: [head], companyIds: [companyId] } = scene(), c = w.companies[companyId]!;
     // Nobody else comes, and nothing else happens.
-    Object.assign(w.pack.params.houses, { reach: 'world', perScale: 0, rise: { votes: 0.2, richest: 1, stars: 5 } });
+    Object.assign(w.pack.params.houses, { reach: 'world', perScale: 0, rise: { votes: 0.2, richest: 1, stars: 5 }, fall: { years: 10, richest: 1 } });
     look(w);
     expect(w.houses[ally]).not.toHaveProperty('fadingSince');
     const held = c.shares[head]!, buyer = mkPerson(w).id;

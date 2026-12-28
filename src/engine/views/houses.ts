@@ -73,10 +73,10 @@ export function housesView(w: World, obs: Id, sort: HouseSort = 'worth', offset 
 
 /** What a family has to be to be a great one, and what of it that of the player is. */
 function riseView(w: World, familyId: Id): Pick<HouseView, 'rise' | 'begin'> {
-  const { reach, rise: { votes, richest, stars }, ties: { partnersPart, partnersYears } } = w.pack.params.houses, { headId, great } = w.houses[familyId]!;
+  const { reach, rise: { votes, richest, stars }, fall: { richest: keeps }, ties: { partnersPart, partnersYears } } = w.pack.params.houses, { headId, great } = w.houses[familyId]!;
   if (reach !== 'world') return {};
   const { counts, known } = meritsOf(w, headId);
-  return { rise: { votes, richest, stars, counts, known: known !== null, fame: fameStars(fameOf(w, headId)), lost: great?.until !== undefined }, begin: { part: partnersPart, years: partnersYears, ...nearestDoor(w, familyId) } };
+  return { rise: { votes, richest, keeps, stars, counts, known: known !== null, fame: fameStars(fameOf(w, headId)), lost: great?.until !== undefined }, begin: { part: partnersPart, years: partnersYears, ...nearestDoor(w, familyId) } };
 }
 
 /** The door that costs least, of the families with which there is nothing yet. */

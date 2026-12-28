@@ -166,10 +166,14 @@ function worthy(w: World, rich: readonly Id[]): { headId: Id; why: 'rich' | 'nam
     .map(({ headId, place }) => ({ headId, why: place < Infinity ? 'rich' : 'name' }));
 }
 
-/** The richest of the world, from the first down: it is asked of everybody, so once, and only if it is needed. */
-function richestOf(w: World): () => readonly Id[] {
-  let known: Id[] | null = null;
-  return () => (known ??= richestPersons(w, w.pack.params.houses.rise.richest).map(({ personId }) => personId));
+/** So many of the richest of the world, from the first down: how many depends on whether it is to rise or not to fall. */
+type Richest = (when: 'rise' | 'fall') => readonly Id[];
+
+/** It is asked of everybody, so once, and only if it is needed. */
+function richestOf(w: World): Richest {
+  const { rise, fall } = w.pack.params.houses, known: { [when in 'rise' | 'fall']?: readonly Id[] } = {};
+  let all: Id[] | null = null;
+  return (when) => (known[when] ??= (all ??= richestPersons(w, Math.max(rise.richest, fall.richest)).map(({ personId }) => personId)).slice(0, { rise, fall }[when].richest));
 }
 
 /** How many more there may be: of that of who is played nobody takes the place, nor does it take that of another. */
@@ -179,12 +183,12 @@ function roomFor(w: World): number {
 }
 
 /** Those who deserve it most, as many as there is room for, are great families from that day, with the relatives they would have by then (`livePast`). `isTold`: not on the first day of a world. */
-function raise(w: World, rich: () => readonly Id[], sinceOf: (headId: Id) => Day, isNews: boolean): void {
+function raise(w: World, rich: Richest, sinceOf: (headId: Id) => Day, isNews: boolean): void {
   const room = roomFor(w);
   if (room <= 0) return;
   // On the first day no two of one surname: the next in line takes the place. Later one is told from the other by its head (`houseName`).
   const names = new Set<string>(), isFresh = ({ headId }: { headId: Id }) => { const name = w.families[w.persons[headId]!.familyId]?.name ?? '', isNew = !names.has(name); names.add(name); return isNews || isNew; };
-  for (const { headId, why } of worthy(w, rich()).filter(isFresh).slice(0, room)) {
+  for (const { headId, why } of worthy(w, rich('rise')).filter(isFresh).slice(0, room)) {
     const { familyId } = w.persons[headId]!;
     const since = sinceOf(headId), house = { headId, since, prestige: 0 };
     w.houses[familyId] = house;
@@ -217,14 +221,14 @@ export function countsInGrown(w: World, members: readonly Id[]): boolean {
   return false;
 }
 
-/** Whether something still holds the family up: all together they count for more than anybody in an established company, or one of them is among the richest, or its name is known. */
-function holdsUp(w: World, familyId: Id, rich: () => readonly Id[]): boolean {
+/** Whether something still holds the family up: all together they count for more than anybody in an established company, or one of them is among the richest (`HouseParams.fall`), or its name is known. */
+function holdsUp(w: World, familyId: Id, rich: Richest): boolean {
   const members = membersOf(w, familyId);
-  return countsInGrown(w, members) || prestigeStars(w, familyId) >= w.pack.params.houses.rise.stars || members.some((id) => rich().includes(id));
+  return countsInGrown(w, members) || prestigeStars(w, familyId) >= w.pack.params.houses.rise.stars || members.some((id) => rich('fall').includes(id));
 }
 
 /** Once a year, whether a great family is one no more: nothing has held it up for so many years. */
-function hasFaded(w: World, familyId: Id, rich: () => readonly Id[]): boolean {
+function hasFaded(w: World, familyId: Id, rich: Richest): boolean {
   const house = w.houses[familyId]!;
   if (holdsUp(w, familyId, rich)) delete house.fadingSince;
   else house.fadingSince ??= w.day;
@@ -232,15 +236,15 @@ function hasFaded(w: World, familyId: Id, rich: () => readonly Id[]): boolean {
 }
 
 /** What the head of a family has of what makes one great (`worthy`): whether they count for more than anybody in an established company; and whether for their wealth, or else for their own name, they are known. */
-export function meritsOf(w: World, headId: Id, rich: () => readonly Id[] = richestOf(w)): { counts: boolean; known: 'rich' | 'name' | null } {
-  return { counts: countsInGrown(w, [headId]), known: rich().includes(headId) ? 'rich' : fameStars(fameOf(w, headId)) >= w.pack.params.houses.rise.stars ? 'name' : null };
+export function meritsOf(w: World, headId: Id, rich: Richest = richestOf(w)): { counts: boolean; known: 'rich' | 'name' | null } {
+  return { counts: countsInGrown(w, [headId]), known: rich('rise').includes(headId) ? 'rich' : fameStars(fameOf(w, headId)) >= w.pack.params.houses.rise.stars ? 'name' : null };
 }
 
 /**
  * That of who is played is great by the same measure as the others, but takes nobody's place: it is seen each month whether it has come to be one, and, as of the others, once a year whether it is one still. Of what
  * it has besides (its name, its ties, whom it marries) nothing changes with it.
  */
-function lookAtPlayed(w: World, rich: () => readonly Id[], isYearly: boolean): void {
+function lookAtPlayed(w: World, rich: Richest, isYearly: boolean): void {
   const familyId = playedHouse(w);
   if (familyId === null || w.persons[w.houses[familyId]!.headId]?.deathDay !== null) return;
   const house = w.houses[familyId]!;

@@ -165,13 +165,18 @@ describe('the great families', () => {
     expect(page()).toContain('Non è ancora una grande famiglia.');
     expect(page()).not.toMatch(/Una grande famiglia dal/);
     expect(screen.getByTestId('house-start').textContent).toMatch(/può far pendere un voto o un prezzo.*Perché contano.*Che cosa fa un’alleata.*Come si comincia.*almeno il 5% di un’azienda.*10 anni da soci.*Oggi la meno cara è Alfa, dove hanno una parte gli Aldrovandi: da un socio che venda, circa €.37.*\./);
-    expect(screen.getByTestId('house-rise').textContent).toMatch(/Fatto Avere più voti.*almeno il 20%.*Manca Essere fra le 100 persone più ricche, oppure avere 3 stelle di fama: oggi ne hai 2,5/);
+    expect(screen.getByTestId('house-rise').textContent).toMatch(/Fatto Avere più voti.*almeno il 20%.*Manca Essere fra le 500 persone più ricche, oppure avere 3 stelle di fama: oggi ne hai 2,5/);
     cleanup();
     [list, PAGES[901]] = [HOUSES_GREAT, { ...HOUSE_MINE, isGreat: true, sinceIso: '2044-03-01', rise: { ...HOUSE_MINE.rise!, known: true } }];
     await open();
     expect(row(/Bruni/).closest('.house-apart')).toBeNull();
     expect(page()).toContain('Una grande famiglia dal 2044.');
     expect(screen.queryByTestId('house-rise')).toBeNull();
+    // With nothing to hold it up it is said what would: of the richest, fewer than it took to rise.
+    cleanup();
+    PAGES[901] = { ...PAGES[901]!, isFading: true };
+    await open();
+    expect(page()).toMatch(/Il nome della tua famiglia si sta spegnendo.*tutti insieme, più voti.*almeno il 20%.*uno di voi fra le 100 persone più ricche.*3 stelle/);
     PAGES[901] = HOUSE_MINE;
   });
 

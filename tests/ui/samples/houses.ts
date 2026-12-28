@@ -54,7 +54,7 @@ export const HOUSE_FAR: HouseView = {
 export const HOUSE_MINE: HouseView = {
   ...MINE, countsFrom: 0.2, ties: [{ ...ALLY.tie!, familyId: 77, name: 'Serpieri', isMine: false }], led: [{ id: 21, name: 'Beta', isHolding: false }],
   people: [{ person: ANNA, age: 61, relation: 'self', isMinor: false, isHead: true }, { person: LEO, age: 26, relation: 'child', isMinor: false, isHead: false }], may: { alliance: 'notAHouse', peace: null },
-  rise: { votes: 0.2, richest: 100, stars: 3, counts: true, known: false, fame: 2.5, lost: false }, begin: { part: 0.05, years: 10, nearest: { familyId: 200, name: 'Aldrovandi', company: { id: 20, name: 'Alfa' }, cost: 37_000_00, isListed: false } },
+  rise: { votes: 0.2, richest: 500, keeps: 100, stars: 3, counts: true, known: false, fame: 2.5, lost: false }, begin: { part: 0.05, years: 10, nearest: { familyId: 200, name: 'Aldrovandi', company: { id: 20, name: 'Alfa' }, cost: 37_000_00, isListed: false } },
 };
 export const HOUSE_AT_FEUD: HouseView = {
   ...FOE, countsFrom: 0.2, ties: [FOE.tie!], led: [], people: [{ person: IVO, age: 43, relation: 'self', isMinor: false, isHead: true }], may: { alliance: 'houseTied', peace: { cost: 300_000_00, block: null } },

@@ -3,11 +3,13 @@
  * away, over and over, to be liked or to be known. Like everyone in this folder they read views and send commands, nothing else.
  */
 import { applyCommand, companiesView, companyView, EXEC_AREAS, foundingView, headerView, nameProblem, personView, portfolioView, soughtView } from '../../src/engine';
-import type { Cents, Id, World } from '../../src/engine';
+import type { Cents, Id, Stage, World } from '../../src/engine';
+import { note, setTie } from '../../src/engine/bonds';
 import type { SoughtView } from '../../src/engine/viewTypes';
 import { buy, sell, spare, voteAll } from './board';
 import { bestOfAll } from './founders';
 import type { FounderRule } from './founders';
+import { famous } from './foundlife';
 import { done, liveSparingly } from './work';
 
 const QUARTER = 13;
@@ -15,6 +17,21 @@ const QUARTER = 13;
 const EVERY = 2 * QUARTER, BUY = QUARTER, HOLD = 4 * QUARTER;
 /** How many companies they look at each time, and the part of their money that goes into each prey. */
 const LOOKED_AT = 250, PART = 0.25;
+/** The private companies they are after. */
+const PRIVATE: Stage[] = ['growth', 'early'];
+
+/** So many friends of those heads: there is room in mind for no more than some hundreds of people. */
+const FRIENDS = 200;
+/** As famous as can be, and a friend of whoever leads the companies they are after: hardly any of them would come to lead a new one for less. */
+export const friendOfHeads = (listed: boolean) => (w: World, me: Id): void => {
+  famous(w, me);
+  const heads = companiesView(w, me, listed ? { listed } : { listed, stages: PRIVATE }, { by: 'valuation', dir: 'desc' }, 0, FRIENDS).rows.map(({ id }) => w.companies[id]!.ceoId);
+  for (const id of heads) {
+    if (id === me) continue;
+    note(w, id, me, 'event', undefined, { weight: 90, cardId: 'nuovaAmicizia' });
+    setTie(w, id, 'friend', 'card');
+  }
+};
 
 /** How the head of that company would come to lead a new one of theirs, if they would. */
 function headOf(w: World, me: Id, companyId: Id, sectorId: string): SoughtView | null {
@@ -44,7 +61,7 @@ export const headhunter = ({ robs, listed, waits = QUARTER }: { robs: boolean; l
     voteAll(w, me, ['replaceCeo']);
     if (week % EVERY === 0) {
       const sector = cheapest(w, me);
-      const rows = companiesView(w, me, listed ? { listed } : { listed, stages: ['growth', 'early'] }, { by: 'valuation', dir: 'desc' }, 0, LOOKED_AT).rows;
+      const rows = companiesView(w, me, listed ? { listed } : { listed, stages: PRIVATE }, { by: 'valuation', dir: 'desc' }, 0, LOOKED_AT).rows;
       for (const { id } of rows) {
         if (picked.has(id)) continue;
         const head = headOf(w, me, id, sector.id);

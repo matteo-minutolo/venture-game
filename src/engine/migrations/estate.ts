@@ -63,12 +63,14 @@ export function toEstates(raw: any): any {
 }
 
 /**
- * A game of version 15 may have been saved with the rates of before it was published (R271): from now on it goes by those of today. What is due already stays as it was, and so does the tax that was paid on a gift.
+ * A game of version 15 may have been saved with the rates of before it was published (R271): from now on it goes by those of today. What is due already stays as it was, and so does the tax that was paid on a gift;
+ * but for what only rules that were tried and never chosen could make, which is paid as any other.
  */
 export function toOneRate(raw: any): any {
   const estate = raw.pack?.params?.estate;
   if (estate?.tax?.brackets === undefined) return raw;
   const { exemptEach, years, keepMonths, sharesPart } = estate.tax, { rate } = ESTATES_FOR_OLD_GAMES.tax;
-  return { ...raw, pack: { ...raw.pack, params: { ...raw.pack.params, estate: { ...estate, tax: { exemptEach, rate, years, keepMonths, sharesPart } } } } };
+  const taxDue = raw.taxDue?.map?.(({ held, ...due }: any) => (held === undefined && due.parts <= years ? due : { ...due, parts: Math.min(due.parts, years) }));
+  return { ...raw, ...(taxDue !== undefined && { taxDue }), pack: { ...raw.pack, params: { ...raw.pack.params, estate: { ...estate, tax: { exemptEach, rate, years, keepMonths, sharesPart } } } } };
 }
 /* eslint-enable @typescript-eslint/no-explicit-any */

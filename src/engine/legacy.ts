@@ -58,7 +58,8 @@ export interface EstateTold {
   willWritten: { how: 'first' | 'changed' };
   willMended: Record<string, never>;
   giftMade: { cash?: number; companies?: number; tax?: number };
-  giftAnswers: { cash?: number; companies?: number };
+  /** What comes back to who gave; or, `owed`, what who was given has to pay, in `n` years, of the debts of who gave and has died. */
+  giftAnswers: { cash?: number; companies?: number; owed?: number; n?: number };
   /** `last`: with nobody to go on as. */
   headDied: { age: number; last?: 1 };
   headRetired: { age: number };

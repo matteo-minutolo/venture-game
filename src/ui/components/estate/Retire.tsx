@@ -4,6 +4,7 @@ import type { Id } from '../../../engine/types';
 import type { EstateNowView, HeirDayView, LifePerson, RetirementView } from '../../../engine/viewTypes';
 import { estatePage } from '../../../i18n/estatePage';
 import { bySex } from '../../../i18n/family';
+import { fmtNumber } from '../../../i18n/format';
 import { fill, it } from '../../../i18n/it';
 import { useStore } from '../../store';
 import { useSimQuery } from '../../useSimQuery';
@@ -49,7 +50,7 @@ export function Retire({ view, onWill }: { view: EstateNowView; onWill(): void }
   const todayIso = useStore((s) => s.header?.dateIso ?? ''), words = { name: heir === undefined ? '' : nameOf(heir), tax: moneyText(tax), sum: moneyText(keeps) };
   // With no heir at all nothing is divided, and nothing changes hands.
   const isKept = day !== null && day.isLeftOut && day.others.length === 0;
-  const lines = [...(isKept ? [t.keepsAll] : [fill(view.will === null ? t.dividesLaw : t.divides, words), fill(t.keeps, words)]), t.loses];
+  const lines = [...(isKept ? [t.keepsAll] : [fill(view.will === null ? t.dividesLaw : t.divides, words), fill(t.keeps, words), fill(t.answers, { years: fmtNumber(view.gifts.answerYears) })]), t.loses];
   return (
     <div className="estate-two even">
       <Panel title={t.title} testId="retire">

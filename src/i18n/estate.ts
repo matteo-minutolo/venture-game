@@ -23,7 +23,7 @@ export const estateTags: Record<EstateNews, string> = {
 
 export const estatePlain: Record<EstateNews, { plain: string }> = {
   willWritten: { plain: 'Hai scritto il tuo testamento.' }, willMended: { plain: 'Una parte del testamento non valeva più.' },
-  giftMade: { plain: 'Hai fatto una donazione.' }, giftAnswers: { plain: 'Una donazione torna indietro.' },
+  giftMade: { plain: 'Hai fatto una donazione.' }, giftAnswers: { plain: 'Una donazione risponde dei debiti di chi l’ha fatta.' },
   headDied: { plain: 'È finita una vita, e la partita continua.' }, headRetired: { plain: 'Qualcuno si è ritirato, e la partita continua.' },
   inherited: { plain: 'Hai ricevuto un’eredità.' }, slighted: { plain: 'Un erede è scontento di quello che ha avuto.' }, reconciled: { plain: 'Un vecchio malumore per l’eredità è passato.' },
   seatsPassed: { plain: 'Hai ereditato dei posti in consiglio.' }, seatsLeft: { plain: 'Chi si è ritirato ha lasciato dei posti in consiglio.' }, leaderless: { plain: '{company} ha cambiato guida.' }, affairsClosed: { plain: 'Si chiude quello che era in sospeso.' },

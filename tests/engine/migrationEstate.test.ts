@@ -21,11 +21,8 @@ const folder = new URL('../fixtures/', import.meta.url);
 const names = readdirSync(folder).filter((name) => /^v\d+-/.test(name)).sort();
 const textOf = (name: string) => gunzipSync(readFileSync(new URL(name, folder))).toString('utf8');
 
-/**
- * Made with `scripts/make-old-save.ts … holding` by the engine of version 14 (705ac99), before it was published: to be made again, with its two fingerprints here and in
- * idleSaves.test.ts, from the code that is.
- */
-const V14 = 'v14-705ac99.vgsave';
+/** Made with `scripts/make-old-save.ts … holding` by the engine of version 14 as it was published (83a0a19). */
+const V14 = 'v14-83a0a19.vgsave';
 
 /* eslint-disable @typescript-eslint/no-explicit-any -- old saves have no type */
 describe.each(names.filter((name) => !name.startsWith('v15-')))('%s', (name) => {
@@ -64,14 +61,14 @@ describe(V14, () => {
     });
   });
 
-  /** What the engine of version 14 (that of 72bd23a, with the fame of who sells a company as R249 has it) makes of its own save, with a player who works, founds, studies, has a family and two holdings: with no reload and with one every 97 days. */
-  const EXPECTED = 'fe93bae6fc5c8c62c5b072a2548009628cd7dc42aef8b285c9565ef66030cdd9';
+  /** What the engine of version 14 makes of its own save, with a player who works, founds, studies, has a family and two holdings: with no reload and with one every 97 days. */
+  const EXPECTED = '60a25ad7fc48499f492d9a40ce7720a5650b3689ad053f7a2a07653b16392be4';
 
   it.each([null, 97])('goes on for 800 days as with its own engine, opened again every so many days: %s', (reloadEvery) => {
     const { w, answers } = playOn({ deserialize, serialize, advanceDays, applyCommand }, textOf(V14), 800, reloadEvery, undefined, holdingMovesOf);
     expect(checkInvariants(w)).toEqual([]);
     expect(fingerprintOf14(w)).toBe(EXPECTED);
-    expect(answers).toMatchObject({ 'court ok': 52, 'handUp ok': 1, 'dissolveHolding ok': 1, 'askDividend ok': 1, 'castVote ok': 10 });
+    expect(answers).toMatchObject({ 'court ok': 52, 'handUp ok': 1, 'dissolveHolding ok': 1, 'askDividend ok': 2, 'castVote ok': 11 });
   }, 120_000);
 });
 
@@ -213,4 +210,7 @@ it('a game saved with the rates of before (R271) opens with those of today, and 
   expect(opened.pack.params.estate.tax).toEqual(rawEstate.tax);
   expect(opened.taxDue).toEqual(w.taxDue);
   expect(serialize(opened)).toBe(serialize(w));
+  // One that waited for who commanded, or in ten parts, by rules that were only tried: it is paid as any other.
+  raw.taxDue = [{ ...w.taxDue[0], parts: 10, held: { companyId: 1, until: w.day + 900 } }];
+  expect(deserialize(JSON.stringify(raw)).taxDue).toEqual([{ ...w.taxDue[0], parts: 5 }]);
 });

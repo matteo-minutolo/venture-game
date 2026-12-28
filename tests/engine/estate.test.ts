@@ -687,9 +687,10 @@ describe('by whose death it is', () => {
       return { w, one, other, values, owes: (id: Id) => sum(w.taxDue.filter(({ personId }) => personId === id).map(({ left }) => left)) };
     };
     const lately = owing(1, true);
-    // The last gift first, up to what it was worth, and then the one before.
-    expect(lately.values[1]).toBeGreaterThan(30 * M);
-    expect([lately.owes(lately.one), lately.owes(lately.other)]).toEqual([30 * M, 0]);
+    // Each in proportion to what they had: eight parts of it and one.
+    expect(sum(lately.values)).toBeGreaterThan(30 * M);
+    expect(lately.owes(lately.one) + lately.owes(lately.other)).toBe(30 * M);
+    expect(Math.abs(lately.owes(lately.one) - 8 * lately.owes(lately.other))).toBeLessThanOrEqual(10);
     const long = owing(6, true);
     expect(long.w.taxDue).toEqual([]);
     const kept = owing(1, false);

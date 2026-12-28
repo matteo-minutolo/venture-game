@@ -15,7 +15,7 @@ import { tellEstate } from './legacy';
 import type { EstateTold } from './legacy';
 import { WORLD } from './types';
 import type { Bequest, Cents, EstatePart, Id, Relation, World } from './types';
-import { companyOf } from './util';
+import { companyOf, mulDiv } from './util';
 
 /** A part of the whole, exact: three children of three children have a ninth, and not nearly. */
 interface Part { num: bigint; den: bigint }
@@ -188,19 +188,29 @@ export function divide(w: World, deadId: Id, onlyId: Id | null = whoHasTheRest(w
 }
 
 /**
- * To be asked before anything is moved: what the dead owe beyond all they have is owed by whoever they gave something to in the last years, the last first and up to what it was worth, in yearly parts as a tax;
- * or who gives everything away the day before they die would take their debts with them. As it is for who is about to lose the game (`callBackGifts`), but nobody has to sell on that day.
+ * To be asked before anything is moved: what the dead owe beyond all they have is owed by whoever they gave something to in the last years, when they retired too, each in proportion to what it was worth and
+ * never beyond it, in yearly parts as a tax; or who gives everything away the day before they die would take their debts with them. As it is for who is about to lose the game (`callBackGifts`), but nobody
+ * has to sell on that day.
  */
 export function askThoseGiven(w: World, deadId: Id): void {
   const { gifts: { answerYears }, tax: { years } } = w.pack.params.estate;
-  let beyond = Math.max(0, -balance(w, deadId)) + duesOf(w, deadId) - Math.max(0, balance(w, deadId)) - companiesOf(w, deadId).reduce((sum, id) => sum + worthForTax(w, id, companyOf(w, id).shares[deadId]!), 0);
-  for (const { from, to, day, value } of [...w.gifts].reverse()) {
-    if (beyond <= 0) return;
-    if (from !== deadId || addMonths(day, 12 * answerYears) <= w.day || w.persons[to]?.deathDay !== null) continue;
-    const left = Math.min(value, beyond);
-    beyond -= left;
-    w.taxDue.push({ personId: to, fromId: deadId, left, parts: years, nextDay: addMonths(w.day, 12) });
-    if (to === w.playerId) tellEstate(w, 'giftAnswers', { personId: deadId }, { cash: left });
+  const beyond = Math.max(0, -balance(w, deadId)) + duesOf(w, deadId) - Math.max(0, balance(w, deadId)) - companiesOf(w, deadId).reduce((sum, id) => sum + worthForTax(w, id, companyOf(w, id).shares[deadId]!), 0);
+  if (beyond <= 0) return;
+  const had = new Map<Id, Cents>();
+  for (const { from, to, day, value } of w.gifts) if (from === deadId && addMonths(day, 12 * answerYears) > w.day && isAlive(w, to)) had.set(to, (had.get(to) ?? 0) + value);
+  const all = [...had.values()].reduce((sum, one) => sum + one, 0), asked = Math.min(beyond, all);
+  if (asked === 0) return;
+  // The few cents that do not divide are of the first who can still bear one: so nobody is asked for more than they had.
+  const each = [...had].map(([to, value]) => ({ to, value, left: mulDiv(asked, value, all).quotient }));
+  let rest = asked - each.reduce((sum, { left }) => sum + left, 0);
+  for (const one of each) {
+    if (rest > 0 && one.left < one.value) {
+      one.left += 1;
+      rest -= 1;
+    }
+    if (one.left === 0) continue;
+    w.taxDue.push({ personId: one.to, fromId: deadId, left: one.left, parts: years, nextDay: addMonths(w.day, 12) });
+    if (one.to === w.playerId) tellEstate(w, 'giftAnswers', { personId: deadId }, { owed: one.left, n: years });
   }
 }
 

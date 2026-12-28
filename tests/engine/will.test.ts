@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { addMonths, quarterStart } from '../../src/engine/calendar';
 import { companiesOf, issueShares, transferShares } from '../../src/engine/captable';
 import { setExtra } from '../../src/engine/columns';
-import { divide } from '../../src/engine/estate';
+import { askThoseGiven, divide } from '../../src/engine/estate';
 import { stepTaxDueMonth, taxNeedOf, taxParts, worthForTax } from '../../src/engine/estateTax';
 import { giftTerms, stepGiftsMonth } from '../../src/engine/gifts';
 import { beginWedding, livingCostM } from '../../src/engine/household';
@@ -437,4 +437,29 @@ it('the page says beforehand who has what the will does not say, where nobody ha
   expect(said(null)).toBeNull();
   // All of what they have is money.
   expect([said({ ...none, cash: line }), said({ ...none, heirId: inLaw }), said({ ...none, rest: line })]).toEqual([null, inLaw, null]);
+});
+
+it('for the debts of who has died, whoever was given something answers in proportion, to the cent and never beyond it', () => {
+  const answer = (given: readonly Cents[], debt: Cents) => {
+    const { w, me } = parent(0);
+    const people = given.map(() => mkPerson(w).id);
+    given.forEach((value, i) => w.gifts.push({ from: me, to: people[i]!, day: w.day - 10, companyId: null, shares: 0, value, tax: 0 }));
+    w.taxDue = [{ personId: me, fromId: people[0]!, left: debt, parts: 5, nextDay: w.day + 100 }];
+    w.persons[me]!.deathDay = w.day;
+    askThoseGiven(w, me);
+    return people.map((id) => w.taxDue.filter(({ personId, fromId }) => personId === id && fromId === me).reduce((sum, { left }) => sum + left, 0));
+  };
+  expect(answer([30, 20, 10], 6)).toEqual([3, 2, 1]);
+  expect(sum(answer([100, 100, 100], 200))).toBe(200);
+  expect(answer([100, 100, 100], 200).every((one) => one === 66 || one === 67)).toBe(true);
+  // No more than there was: the rest is owed by nobody.
+  expect(answer([100, 1, 50], 1_000)).toEqual([100, 1, 50]);
+  expect(answer([1, 1, 1], 2).sort()).toEqual([0, 1, 1]);
+  // Of two gifts to the same person, together.
+  const { w, me, one, other } = parent(0);
+  for (const [to, value] of [[one, 10], [other, 20], [one, 30]] as const) w.gifts.push({ from: me, to, day: w.day - 10, companyId: null, shares: 0, value, tax: 0 });
+  w.taxDue = [{ personId: me, fromId: one, left: 30, parts: 5, nextDay: w.day + 100 }];
+  w.persons[me]!.deathDay = w.day;
+  askThoseGiven(w, me);
+  expect(w.taxDue.filter(({ fromId }) => fromId === me).map(({ personId, left }) => [personId, left])).toEqual([[one, 20], [other, 10]]);
 });

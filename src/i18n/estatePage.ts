@@ -91,7 +91,7 @@ export const estatePage = {
     whom: 'A chi', what: 'Che cosa', cash: 'Soldi', howMuch: 'Quanto', howMany: 'Quante azioni', all: 'Tutte',
     value: 'Vale', tax: 'Tassa, la paghi tu', noTax: 'Niente', youKeep: 'Te ne resta', leaves: 'Ti restano in cassa',
     loses: 'Con questa donazione non avrai più la maggioranza di {company}.',
-    taxRule: 'Fino a {exempt} a testa non paghi tasse. Su quello che doni in più paghi {rate}.',
+    taxRule: 'Fino a {exempt} a testa non paghi tasse. Su quello che doni in più paghi {rate}, e anche la tassa conta come donata.',
     counts: 'Per {years} anni quello che doni a una persona si somma a quello che le lascerai: donare in fretta non fa risparmiare.',
     answers: 'Se nei prossimi {years} anni finisci in rosso, chi ha ricevuto risponde dei tuoi debiti.',
     go: 'Dona', title: 'Vuoi fare questa donazione?', text: 'Dai a {name} {what}.', back: 'Non si torna indietro.', done: 'Hai donato a {name} {what}.',
@@ -118,7 +118,7 @@ export const estatePage = {
     finds: 'Che cosa trova {name}', cure: 'Con un testamento puoi decidere chi comanda dopo di te.', toWill: 'Vai al testamento',
     leftOut: 'A {name} non arriva niente di tuo: per legge non è fra i tuoi eredi. Continuerebbe solo con quello che ha già. Con un testamento puoi lasciargli tutto, o una parte.',
     whom: 'Chi continua', divides: 'Tutto si divide come nel tuo testamento, e si paga la stessa tassa: {tax}.', dividesLaw: 'Non hai un testamento: tutto si divide in parti uguali, e si paga la stessa tassa: {tax}.',
-    keeps: 'Ti restano {sum} per vivere.', keepsAll: 'Nessuno è tuo erede, né per legge né per testamento: quello che hai resta a te.', loses: 'I tuoi incarichi finiscono, e le tue capacità restano a te: chi continua ha le sue.', back: 'Non si torna indietro.',
+    keeps: 'Ti restano {sum} per vivere.', answers: 'Se muori con dei debiti nei prossimi {years} anni, ne risponde chi ha ricevuto da te, ognuno per la sua parte.', keepsAll: 'Nessuno è tuo erede, né per legge né per testamento: quello che hai resta a te.', loses: 'I tuoi incarichi finiscono, e le tue capacità restano a te: chi continua ha le sue.', back: 'Non si torna indietro.',
     go: 'Ritirati, e continua come {name}', ask: 'Vuoi ritirarti?', askText: 'Da oggi giochi come {name}.', done: 'Continui come {name}.', minors: 'Chi continua deve avere almeno 18 anni.',
   },
 

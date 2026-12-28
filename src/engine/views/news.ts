@@ -96,7 +96,7 @@ const NEWS_KEYS: Record<NewsKind, { open: string[]; money: string[] }> = {
   willWritten: { open: ['how'], money: [] },
   willMended: { open: [], money: [] },
   giftMade: { open: ['cash', 'companies', 'tax'], money: [] },
-  giftAnswers: { open: ['cash', 'companies'], money: [] },
+  giftAnswers: { open: ['cash', 'companies', 'owed', 'n'], money: [] },
   headDied: { open: ['age', 'last'], money: [] },
   headRetired: { open: ['age'], money: [] },
   inherited: { open: ['cash', 'companies', 'debt', 'none'], money: [] },

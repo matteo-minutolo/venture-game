@@ -9,7 +9,7 @@ const M = 100_000_00;
 /** Each kind, in each of the ways it can be. */
 const DATA: Record<EstateNewsKind, EstateNews['data'][]> = {
   willWritten: [{ how: 'first' }, { how: 'changed' }], willMended: [{}],
-  giftMade: [{ cash: M }, { companies: 1, tax: M }, { cash: M, companies: 3, tax: 0 }], giftAnswers: [{ cash: M }],
+  giftMade: [{ cash: M }, { companies: 1, tax: M }, { cash: M, companies: 3, tax: 0 }], giftAnswers: [{ cash: M }, { owed: M, n: 5 }],
   headDied: [{ age: 87 }, { age: 87, last: 1 }], headRetired: [{ age: 66 }], inherited: [{ cash: M, companies: 2 }, { companies: 1 }, { companies: 12, debt: 5 * M }, {}, { none: 1 }], slighted: [{}], reconciled: [{}],
   seatsPassed: [{ n: 1 }, { n: 3 }], seatsLeft: [{ n: 1 }, { n: 14 }], leaderless: [{}], affairsClosed: [{}, { sum: M }], promiseCut: [{}], contactsPassed: [{ n: 1 }, { n: 12 }],
   estateTax: [{ tax: M }, { tax: 5 * M, n: 5, part: M }], taxPart: [{ part: M, left: 2 * M }], taxOver: [{}], taxWaits: [{ left: 2 * M }], taxShort: [{ part: 2 * M, cash: M, date: '2043-04-01' }, { part: 2 * M, cash: M, date: '2043-04-01', none: 1 }], taxSale: [{ sum: M }], estateSold: [{ companies: 1 }, { companies: 4 }],

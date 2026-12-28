@@ -23,7 +23,8 @@ export const estateNews = {
   willWritten: { first: 'Hai scritto il tuo testamento. Puoi cambiarlo quando vuoi.', changed: 'Hai cambiato il tuo testamento. Vale quello nuovo.' },
   willMended: 'Nel testamento di {name} c’era qualcosa che non esiste più. Quella parte si divide come se non ci fosse un testamento.',
   giftMade: { gift: 'Hai donato a {name} {what}.', tax: 'La tassa è di {tax}.' },
-  giftAnswers: '{name} ti restituisce {what} di quello che avevi donato: serve a pagare i tuoi debiti.',
+  /** `owe`: to who had something of somebody who has died with debts. */
+  giftAnswers: { back: '{name} ti restituisce {what} di quello che avevi donato: serve a pagare i tuoi debiti.', owe: '{name} è {morto|morta} con dei debiti. Per quello che ti aveva dato ne paghi una parte: {owed}, in {n} anni.' },
   /** `on`: unless nobody is left to go on as. */
   headDied: { said: '{name} è {morto|morta}, a {age} anni.', on: 'Continui tu.' },
   headRetired: '{name} si ritira, a {age} anni, e lascia il comando. Continui tu.',
@@ -75,7 +76,7 @@ export function estateNewsText({ kind, about, companyName, data }: EstateNews): 
   const what = whatOf(data);
   const known: Record<string, string> = {
     ...(about !== null && { name: `${about.firstName} ${about.lastName}`, family: about.lastName }), ...(companyName !== null && { company: companyName }), ...(what !== null && { what }),
-    ...Object.fromEntries(['tax', 'part', 'left', 'sum', 'debt', 'cash'].flatMap((key) => (data[key] === undefined ? [] : [[key, fmtMoney(Number(data[key]))]]))),
+    ...Object.fromEntries(['tax', 'part', 'left', 'sum', 'debt', 'cash', 'owed'].flatMap((key) => (data[key] === undefined ? [] : [[key, fmtMoney(Number(data[key]))]]))),
     ...Object.fromEntries(['age', 'n', 'names'].flatMap((key) => (data[key] === undefined ? [] : [[key, String(data[key])]]))),
   };
   if (data.date !== undefined) known.date = fmtDate(String(data.date));
@@ -92,6 +93,8 @@ export function estateNewsText({ kind, about, companyName, data }: EstateNews): 
       const said = say(estateNews.giftMade.gift);
       return said === null || !(Number(data.tax ?? 0) > 0) ? said : `${said} ${say(estateNews.giftMade.tax)!}`;
     }
+    case 'giftAnswers':
+      return say(data.owed === undefined ? estateNews.giftAnswers.back : estateNews.giftAnswers.owe);
     case 'inherited': {
       const said = say(what !== null ? estateNews.inherited.some : data.none === 1 ? estateNews.inherited.none : estateNews.inherited.nothing);
       return said === null || !(Number(data.debt ?? 0) > 0) ? said : `${said} ${say(estateNews.inherited.debt)!}`;

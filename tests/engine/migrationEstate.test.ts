@@ -209,4 +209,7 @@ it('a game saved with the rates of before (R271) opens with those of today, and 
   expect(opened.pack.params.estate.tax).toEqual(rawEstate.tax);
   expect(opened.taxDue).toEqual(w.taxDue);
   expect(serialize(opened)).toBe(serialize(w));
+  // One that waited for who commanded, or in ten parts, by rules that were only tried: it is paid as any other.
+  raw.taxDue = [{ ...w.taxDue[0], parts: 10, held: { companyId: 1, until: w.day + 900 } }];
+  expect(deserialize(JSON.stringify(raw)).taxDue).toEqual([{ ...w.taxDue[0], parts: 5 }]);
 });

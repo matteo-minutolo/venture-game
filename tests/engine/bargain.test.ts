@@ -10,9 +10,10 @@ import { leadersFor } from '../../src/engine/founding';
 import { checkInvariants } from '../../src/engine/invariants';
 import { transfer } from '../../src/engine/ledger';
 import { BARGAIN_OF_BEFORE } from '../../src/engine/migrations/bargain';
-import { salaryFor } from '../../src/engine/pay';
+import { EXEC_AREAS, salaryFor } from '../../src/engine/pay';
 import { placesFor } from '../../src/engine/placing';
 import { applyCommand } from '../../src/engine/player';
+import { hash01 } from '../../src/engine/rng';
 import { deserialize, serialize } from '../../src/engine/save';
 import { matterOf } from '../../src/engine/sought';
 import { passOn } from '../../src/engine/succession';
@@ -443,4 +444,39 @@ it.each<[string, (one: Talks) => unknown]>([
   expect(deserialize(serialize(w)).player!.talks).toEqual(w.player!.talks);
   spoil(w.player!.talks![0]!);
   expect(() => deserialize(serialize(w))).toThrow();
+});
+
+it.each([1, 2, 3])('whoever bargains at random with everybody, hires, sends away and founds, leaves the world whole, and a save of it (%s)', (seed) => {
+  let drawn = 0;
+  const some = <T>(of: readonly T[]): T => of[Math.floor(hash01(seed, ++drawn) * of.length)]!;
+  const said = { agreed: 0, shut: 0, signed: 0 };
+  transfer(w, WORLD, me, 500 * M, 'seed');
+  for (let day = 0; day < 240; day++) {
+    if (day % 2 === 0) {
+      const area = some(EXEC_AREAS), post = some([forFinance, toLead, toFound, { kind: 'cLevel', companyId: mine.id, area }] as const), id = some([...coming(post), 999_999]);
+      const view = bargainView(w, me, post, id);
+      for (let i = 0; view !== null && i < 3; i++) name(post, id, { payM: Math.round(view.first.payM * some([0.7, 0.9, 0.95, 1.05, 1.5])), sharesPermille: Math.round(view.first.sharesPermille * some([0.5, 0.9, 0.95, 1])) });
+      if (some([0, 1, 2, 3, 4]) === 0) applyCommand(w, { c: 'leaveTalks', post, personId: id });
+      const agreed = agreedWith(w, post, id);
+      said.shut += Number(areTalksShut(w, post, id));
+      said.agreed += Number(agreed !== null);
+      if (agreed !== null) {
+        const { ok } = post.kind === 'cLevel' ? applyCommand(w, { c: 'hireExec', companyId: mine.id, area: post.area, personId: id, payM: agreed.payM })
+          : post.kind === 'ceo' ? applyCommand(w, { c: 'proposeMotion', companyId: mine.id, kind: 'replaceCeo', personId: id, ...agreed })
+            : applyCommand(w, { c: 'foundCompany', sectorId: post.sectorId, name: `Officina ${day}`, capital: 2 * M, lead: { personId: id, ...agreed }, poolPermille: 0, logo: null });
+        said.signed += Number(ok);
+      }
+      applyCommand(w, { c: 'dismissExec', companyId: mine.id, area: some(EXEC_AREAS) });
+      expect(checkInvariants(w)).toEqual([]);
+    }
+    advanceDay(w);
+    if (day % 30 === 0) {
+      expect(checkInvariants(w)).toEqual([]);
+      const saved = serialize(w);
+      w = deserialize(saved);
+      mine = w.companies[mine.id] ?? mine;
+      expect(serialize(w)).toBe(saved);
+    }
+  }
+  expect(Math.min(said.agreed, said.shut, said.signed)).toBeGreaterThan(5);
 });

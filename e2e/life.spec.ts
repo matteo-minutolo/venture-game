@@ -162,7 +162,7 @@ test('who loses their company to the player becomes a rival, and peace is made i
       await ask.click();
       await dialog.getByRole('button', { name: 'Conferma' }).click();
       await expect(panel.getByRole('status')).toContainText(/fare pace|fatto pace/);
-      await expect(panel).toContainText(/Potrai chiedere di nuovo dal \d+ \p{L}+ \d{4}/u);
+      await expect(panel).toContainText(/Potrai chiedere di nuovo dal(?: |l’)\d+ \p{L}+ \d{4}/u);
     }
     return (await panel.locator('.tie-rival').count()) === 0;
   }, '4', 360_000);

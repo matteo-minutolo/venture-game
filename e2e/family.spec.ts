@@ -177,7 +177,7 @@ for (const size of [{ width: 1280, height: 720 }, { width: 1920, height: 1080 }]
     await openWorld(page, 'lifeGreatDays');
     await go(page, /^Famiglia/);
     const days = page.getByTestId('great-day');
-    await expect(days.getByRole('heading')).toHaveText([/^È morta tua madre, \p{L}+\.$/u, 'Tuo figlio Vito si è sposato.', 'È nata Zoe, tua figlia.']);
+    await expect(days.getByRole('heading')).toHaveText([/^È morta tua madre, \p{L}+\.$/u, /^Tuo figlio Vito ha sposato Vera \p{L}+\.$/u, 'È nata Zoe, tua figlia.']);
     await expect(days.first()).toBeInViewport({ ratio: 1 });
     await expect(days.first().locator('.portrait-dead .face:not(.waiting)')).toHaveCount(1, { timeout: 60_000 });
     for (let left = 3; left > 0; left--) {

@@ -66,8 +66,8 @@ test('shares really bought bring most of the heads of a board; the vote that fol
   await expect(preview).not.toContainText('Se il consiglio sta votando');
   await dialog.getByRole('button', { name: 'Conferma' }).click();
   await expect(dialog).toHaveCount(0);
-  const waiting = page.getByTestId('action-panel').getByText(/Risponde entro il \d+ gen 2027\./);
-  const answerDay = /entro il (\d+) gen/.exec((await waiting.textContent())!)![1]!.padStart(2, '0');
+  const waiting = page.getByTestId('action-panel').getByText(/Risponde entro (?:il |l’)\d+ gen 2027\./);
+  const answerDay = /entro (?:il |l’)(\d+) gen/.exec((await waiting.textContent())!)![1]!.padStart(2, '0');
 
   // The fund accepts: the board is the one that was shown, and a notice says so without stopping time.
   await runUntil(page, `2027-01-${answerDay}`, '2');

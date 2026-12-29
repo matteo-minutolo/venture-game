@@ -390,7 +390,7 @@ describe('what they ask for', () => {
     expect(args.slice(0, 3)).toEqual([20, '', 200]);
     const row = { ...companyView().row!, stage: 'early' as const };
     await answerAll(asked, { purchaseTargets: { total: 3, rows: [
-      { row: { ...row, id: 40, name: 'Gamma' }, canPay: true, block: null },
+      { row: { ...row, id: 40, name: 'Gamma' }, canPay: true, block: null, feud: { names: ['Capobianco'], isSure: false, tie: null, years: 15 } },
       { row: { ...row, id: 30, name: 'Beta', myStake: 0.1 }, canPay: true, block: 'conflict' },
       { row: { ...row, id: 41, name: 'Delta' }, canPay: false, block: 'noCash' },
     ] } });
@@ -399,6 +399,10 @@ describe('what they ask for', () => {
     expect(radios[2]!.parentElement!.textContent).toContain('costa più di quanto c’è in cassa');
     expect(screen.getByTestId('mandate').textContent).toContain('non puoi farla comprare');
     fireEvent.click(radios[0]!);
+    press('Continua');
+    // A family with a part of it may take offence: it is said before it is asked.
+    expect(screen.getByRole('dialog').textContent).toContain('Ne hanno una parte i Capobianco. Se votano contro e la vendita passa lo stesso, le vostre famiglie entrano in lite');
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Annulla' }));
     press('30%');
     press('Continua');
     expect(screen.getByRole('dialog').textContent).toContain('Gamma');

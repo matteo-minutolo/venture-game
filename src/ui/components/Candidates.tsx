@@ -3,6 +3,7 @@ import { useId, useState } from 'react';
 import type { ReactNode } from 'react';
 import type { CandidateView, CompanyRow, CompanyView } from '../../engine/viewTypes';
 import { fmtPay } from '../../i18n/format';
+import { feudText } from '../../i18n/houseFeuds';
 import { fill, it } from '../../i18n/it';
 import { willMindIfPassed } from '../../i18n/relations';
 import { useRelationsCount } from '../reach';
@@ -27,7 +28,7 @@ function proposalOf(company: CompanyRow, view: CompanyView, opening: Opening, { 
   const words = { name: person.name, company: company.name };
   // Of a small company of the player's, an executive asks for a part to lead it: said here as in the search.
   const part = partTerms(company, view, sharesPermille ?? 0);
-  const { confirm, text, done } = t[opening];
+  const { confirm, text, done } = t[opening], feud = opening === 'ceo' && view.dismissFeud !== undefined ? feudText('dismissal', view.dismissFeud) : null;
   return {
     title: fill(confirm, words),
     text: [fill(text, words), ...part.text].join(' '),
@@ -38,7 +39,7 @@ function proposalOf(company: CompanyRow, view: CompanyView, opening: Opening, { 
     command: {
       c: 'proposeMotion', companyId: company.id, kind: opening === 'ceo' ? 'replaceCeo' : 'appointIndependent', personId: person.id, ...(sharesPermille !== undefined && { payM, sharesPermille }),
     },
-    ...(hurts !== null && { note: fill(willMindIfPassed, { name: hurts }) }),
+    ...((hurts !== null || feud !== null) && { note: [hurts !== null && fill(willMindIfPassed, { name: hurts }), feud].filter(Boolean).join(' ') }),
     // Nothing to vote on before the meeting: time goes on.
     quiet: true,
     refusals: {

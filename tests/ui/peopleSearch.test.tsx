@@ -2,7 +2,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import type { Command, CommandResult } from '../../src/engine/types';
-import type { CompanyView, SoughtQuery, SoughtView, WhatWouldDo } from '../../src/engine/viewTypes';
+import type { CompanyView, MotionView, SoughtQuery, SoughtView, WhatWouldDo } from '../../src/engine/viewTypes';
 import { CompanyPage } from '../../src/ui/screens/CompanyPage';
 import { FoundCompany } from '../../src/ui/screens/FoundCompany';
 import { answerWords, whatHelps } from '../../src/ui/components/search/words';
@@ -253,6 +253,16 @@ describe('the window', () => {
     expect(useStore.getState().params.search).toBeUndefined();
   });
 
+  test('who is of a great family is told from who has only its surname', async () => {
+    const [one, two] = [{ ...FREE, person: { id: 691, name: 'Rosa Badalamenti', fameStars: 2 }, house: { familyId: 9, name: 'Badalamenti' } }, { ...FREE, person: { id: 692, name: 'Ada Badalamenti', fameStars: 2 } }];
+    await open({ sought: soughtIn([one, two]) });
+    const [of, not] = box().getAllByTestId('sought');
+    expect(of!.textContent).toContain('I Badalamenti sono una grande famiglia');
+    expect(of!.querySelector('.family-mark')).not.toBeNull();
+    expect(not!.textContent).not.toContain('grande famiglia');
+    expect(not!.querySelector('.family-mark')).toBeNull();
+  });
+
   test('somebody with a real name and no face is there like anybody', async () => {
     const real: SoughtView = { ...FRIEND, person: { id: 690, name: 'Ernesto Valdarni', fameStars: 5 } };
     await open({ sought: soughtIn([real]) });
@@ -350,6 +360,27 @@ describe('before it is done', () => {
     cleanup();
     await ask({ ...view, leadAsksPart: true });
     expect(text(dialog())).not.toContain('Non sceglierà i dirigenti');
+  });
+
+  test('if who leads it is at the head of a great family, the feud that would begin is said on every road, and on none where there is none', async () => {
+    const feud = { names: ['Capobianco'], isSure: true, tie: null, years: 15 }, words = 'la tua famiglia e i Capobianco entrano in lite, fino a 15 anni';
+    const view = { ...SEATED, dismissFeud: feud }, holder = { canPropose: true, proposals: { ...companyView().proposals, replaceCeo: free } };
+    const roads: ((page: Page) => Promise<void>)[] = [
+      async (page) => { await press(page, 'Vedi chi verrebbe a guidarla'); await press(page, 'Cerca qualcun altro'); await press(page, 'Scegli Aldo Pini', box()); },
+      async (page) => { await press(page, 'Vedi chi verrebbe a guidarla'); await press(page, `Proponi: ${CANDIDATES[0]!.person.name}`); },
+      async (page) => { await press(page, 'Proponi te'); },
+      async (page) => { await press(page, 'Proponi: Cambio dell’amministratore delegato'); },
+    ];
+    for (const [i, road] of roads.entries()) {
+      for (const one of [view, SEATED]) {
+        const page = await company({ ...one, ...(i === 3 && holder) }, { sought: soughtIn(KNOWN, MARKET, 'vote') });
+        page.known.jobPreview = null;
+        await road(page);
+        if (one === view) expect(text(dialog()), `road ${i}`).toContain(words);
+        else expect(text(dialog()), `road ${i}`).not.toContain('in lite');
+        cleanup();
+      }
+    }
   });
 
   test('where the board decides it is only asked, with the pay they want', async () => {
@@ -511,6 +542,13 @@ test('at the last step half of it may go with the shares kept for executives', a
   expect(text(document.body)).toContain(half);
   await press(page, '0%');
   expect(text(document.body)).not.toContain(half);
+});
+
+test('a vote that may begin a feud says so, beside what is voted', () => {
+  const card = (feud?: MotionView['feud']) => render(<MotionCard holding={undefined} showCompany={false} onVote={() => {}} motion={motion({ ...(feud !== undefined && { feud }) })} />).container;
+  expect(text(card({ what: 'dismissal', names: ['Capobianco'], isSure: false, tie: null, years: 15 }))).toContain('potrebbero entrare in lite');
+  cleanup();
+  expect(text(card())).not.toContain('in lite');
 });
 
 test('a vote on who is to lead says what they ask, and from whose shares', () => {

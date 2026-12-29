@@ -329,6 +329,16 @@ describe('the day somebody who is played dies', () => {
     expect(screen.getByRole('alert').textContent).toBe('Non si può.');
     expect((button('Continua come Leo') as HTMLButtonElement).disabled).toBe(false);
   });
+  test('alliances and feuds of the family are said to go on, by name', async () => {
+    const tie = { why: 'wedding', sinceIso: '2055-05-12', untilIso: '2070-05-12', isMine: false } as const;
+    day = { ...HEIR_DAY, ties: [{ ...tie, familyId: 1, name: 'Urso', kind: 'alliance' }, { ...tie, familyId: 2, name: 'Nanni', kind: 'alliance' }, { ...tie, familyId: 3, name: 'Capobianco', kind: 'feud', why: 'dismissal' }] };
+    await show(PASSING);
+    await click(button('Continua'));
+    const waits = document.querySelector('.block-waits')!.textContent;
+    expect(waits).toContain('La tua famiglia resta alleata con gli Urso e i Nanni.');
+    expect(waits).toContain('La tua famiglia resta in lite con i Capobianco.');
+  });
+
   test('says what is theirs, by the figure of every other page, and what is owed beside it and not taken from it', async () => {
     day = HEIR_DAY_SHORT;
     await show(PASSING);

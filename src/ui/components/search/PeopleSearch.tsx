@@ -8,9 +8,11 @@ import { createPortal } from 'react-dom';
 import type { Id, SoughtPost } from '../../../engine/types';
 import type { SoughtAmong, SoughtPage, SoughtQuery, SoughtSort, SoughtView } from '../../../engine/viewTypes';
 import { fmtDate, fmtNumber, fmtPay } from '../../../i18n/format';
+import { housesPage } from '../../../i18n/housesPage';
 import { fill, it } from '../../../i18n/it';
 import { people, tieWord } from '../../../i18n/relations';
 import { search as t } from '../../../i18n/search';
+import { fillFamily } from '../../../i18n/surnames';
 import { useFace } from '../../faces';
 import { useRelationsCount } from '../../reach';
 import { isOfTime } from '../../shortcuts';
@@ -23,6 +25,7 @@ import { DataTable } from '../DataTable';
 import type { Column } from '../DataTable';
 import { Link } from '../Link';
 import { signed } from '../person/Opinion';
+import { FamilyMark } from '../person/FamilyMark';
 import { PersonFace } from '../person/Portrait';
 import { Segmented } from '../Segmented';
 import { Stars } from '../Stars';
@@ -46,7 +49,7 @@ function useSought(asked: Asked, first: number) {
   return { page: answer?.value ?? null, of: of ?? null, at: (index: number) => answer?.value.rows[index - of!.offset], failed };
 }
 
-function Who({ row: { person, age, post, tie }, onOpen }: { row: SoughtView; onOpen(id: Id): void }) {
+function Who({ row: { person, age, post, tie, house }, onOpen }: { row: SoughtView; onOpen(id: Id): void }) {
   const sex = useFace(person.id)?.sex;
   return (
     <span className="people-who" data-person={person.id}>
@@ -55,6 +58,7 @@ function Who({ row: { person, age, post, tie }, onOpen }: { row: SoughtView; onO
         <span className="people-first">
           <Link to="person" params={{ personId: person.id }} className="people-name" onFollow={() => onOpen(person.id)}>{person.name}</Link>
           <span className="quiet num">{fill(it.person.age, { n: fmtNumber(age) })}</span>
+          {house !== undefined && <span className="search-house" title={fillFamily(housesPage.card, { name: house.name })}><FamilyMark id={house.familyId} name={house.name} size={16} /><span className="found-unseen">{fillFamily(housesPage.card, { name: house.name })}</span></span>}
           {tie !== null && sex !== undefined && <span className={`life-tie tie-${tie}`}>{tieWord(tie, sex)}</span>}
         </span>
         <span className="quiet">{post === null ? t.noPost : fill(people.postAt, { role: it.roleKind[post.kind], company: post.companyName })}</span>

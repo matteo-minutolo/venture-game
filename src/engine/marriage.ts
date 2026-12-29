@@ -16,7 +16,7 @@ import { beginWedding, endCourtship, endWedding, livingCostM, tellFamily } from 
 import { freeFirstName, isReal } from './identities';
 import { introducedToPlayer, joinByWedding } from './houseTies';
 import { incomeM } from './jobs';
-import { isCloseKin, kinOf, relationOf, spouseOf } from './kin';
+import { isCloseKin, kinOf, relationOf, spouseOf, isMinor } from './kin';
 import { MEETING_DRAW, isKinId } from './kinIds';
 import { isHolding } from './holdings';
 import { estimate, middle, throughEstimate } from './knowledge';
@@ -68,6 +68,10 @@ function mayMeet(w: World, person: Person, quarter: Day): boolean {
     && !isReal(w, id) && w.player!.parted?.[id] === undefined && tieWith(w, id)?.tie !== 'rival'
     && relationOf(w, me.id, id) === null && !isCloseKin(w, me.id, id);
 }
+
+/** Whether who is played may marry at all today; and whether that is somebody of the world whom they could meet and marry, if anybody made them known to each other. */
+export const mayMarry = (w: World): boolean => { const me = w.persons[w.playerId!]; return me !== undefined && me.wed === undefined && !isMinor(w, me.id); };
+export const couldMeet = (w: World, id: Id): boolean => mayMeet(w, w.persons[id]!, quarterStart(w.day));
 
 /** Whether that is a place for them: friends of friends are known already, or `introduced` by a great family that is an ally of theirs or a partner; at work are those who have a post; at a charity there is everybody, elsewhere who is not too famous. */
 function isThere(w: World, id: Id, place: MeetingPlace, introduced: ReadonlyMap<Id, unknown>): boolean {

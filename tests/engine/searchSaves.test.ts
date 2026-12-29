@@ -22,7 +22,7 @@ it('opens as it was, with nothing added', () => {
   expect(w.pack.params.search).toBeUndefined();
   // But for the great families, which came with version 16 (see migrationHouses.test.ts).
   const again = JSON.parse(serialize(w)) as Partial<World>, before = JSON.parse(text) as World;
-  for (const part of ['houses', 'houseTies', 'nextHouseKinId'] as const) delete again[part];
+  for (const part of ['houses', 'houseTies', 'houseNews', 'nextHouseKinId'] as const) delete again[part];
   expect({ ...again, version: 15 }).toEqual({ ...before, pack: { ...before.pack, params: { ...before.pack.params, houses: w.pack.params.houses } } });
 });
 

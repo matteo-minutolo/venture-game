@@ -9,6 +9,7 @@ import {
   outcomeWithout, pendingMotions, THRESHOLDS, weightOf,
 } from '../governance';
 import { foundedOf } from '../founded';
+import { feudIfAgainst, feudIfDismissed, feudsIfTaken } from '../houseTies';
 import { isByIdea } from '../ideaWorth';
 import { accessOf, estimate, isInside, stars } from '../knowledge';
 import { dividendDue, dividendPerShare } from '../lifecycle';
@@ -25,6 +26,7 @@ import type { AgendaView, AskedView, ChallengeView, CompanyView, DecisionsView, 
 import { acquirerOf, holderOf, roundViewsAwaiting, setbacksAwaiting, stateOf } from './common';
 import { mainReason } from '../sways';
 import { buyoutViews } from './group';
+import { feudView } from './houses';
 import { lifeCardViews } from './life';
 import { leanViews } from './news';
 import { closingAsks } from './founding';
@@ -280,6 +282,17 @@ function leaningViews(w: World, obs: Id, m: Motion, counted: boolean): Pick<Moti
  * ended and nothing of the room: no heads, no names, no terms, not who asked for it.
  * The company of a closed motion may be gone.
  */
+/** What an open vote may set between the family of the player and others. */
+function feudOf(w: World, obs: Id, m: Motion): Pick<MotionView, 'feud'> {
+  const c = w.companies[m.companyId], { targetId, acquirerId } = m.payload;
+  if (m.status !== 'open' || obs !== w.playerId || c === undefined) return {};
+  const target = targetId === undefined ? undefined : w.companies[targetId];
+  const [what, ahead] = m.kind === 'replaceCeo' ? ['dismissal' as const, feudIfDismissed(w, c)] : m.kind === 'acquire' && target !== undefined ? ['takeover' as const, feudsIfTaken(w, target, c.id)]
+    : m.kind === 'acquisition' ? (feudsIfTaken(w, c, acquirerId!) !== null ? ['takeover' as const, feudsIfTaken(w, c, acquirerId!)] : ['against' as const, feudIfAgainst(w, m)]) : ['dismissal' as const, null];
+  const feud = feudView(w, ahead);
+  return feud === null ? {} : { feud: { what, ...feud } };
+}
+
 export function motionView(w: World, obs: Id, m: Motion): MotionView {
   const company = w.companies[m.companyId];
   const isOpen = m.status === 'open';
@@ -330,7 +343,7 @@ export function motionView(w: World, obs: Id, m: Motion): MotionView {
     seats: inRoom ? outstanding : null,
     heads: inRoom ? { yes, no } : null,
     myVotes: isBoard ? myPart : 0,
-    ...leaningViews(w, obs, m, counted),
+    ...leaningViews(w, obs, m, counted), ...feudOf(w, obs, m),
     boardVotes: inRoom && isOpen
       ? seats.map(({ personId, holderId }) => ({
           person: personRef(w, personId),

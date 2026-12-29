@@ -165,7 +165,7 @@ describe('a feud begins', () => {
     tieByCard(w, head, null);
     expect(tieBetween(w, mine, foe)!.until - w.day).toBeCloseTo(before / 2, -1);
     // Eight years of fifteen, with the one begun.
-    expect(tieTerms(w, me, foe).peace!.cost / cost).toBeCloseTo(8 / 15, 4);
+    expect(tieTerms(w, me, foe).peace!.cost / cost).toBeCloseTo(8 / 15, 2);
     expect(newsView(w, me, 0, 1, true, ['houseTieOver']).rows).toEqual([]);
     w.houseTies = [];
     tieByCard(w, head, 'alliance');
@@ -314,7 +314,10 @@ describe('a feud has an end', () => {
     // A part of what all of them have, not of what who decides alone has; and never next to nothing.
     const { peacePart, peaceLeast } = w.pack.params.houses.ties, { worth } = houseView(w, me, foe)!;
     // One year of fifteen is over.
-    expect(cost).toBeCloseTo((14 / 15) * peacePart * (worth.low + worth.high) / 2, -2);
+    const exact = (14 / 15) * peacePart * (worth.low + worth.high) / 2;
+    // To three figures, for it is said as it is paid.
+    expect(Math.abs(cost - exact) / exact).toBeLessThan(0.005);
+    expect(String(cost)).toMatch(/^\d{3}0*$/);
     expect([tieBetween(w, mine, foe), balance(w, me), balance(w, head)]).toEqual([null, had[0]! - cost, had[1]! + cost]);
     expect(newsView(w, me, 0, 1, true, ['houseTieOver']).rows[0]!.data).toMatchObject({ how: 'peace' });
     void peaceLeast;
@@ -526,7 +529,7 @@ describe('what comes of it', () => {
     const dir = new URL('../../src/engine/', import.meta.url);
     const who = (word: RegExp) => readdirSync(dir).filter((name) => name.endsWith('.ts') && word.test(readFileSync(new URL(name, dir), 'utf8'))).sort();
     expect(who(/\bhouseLean\(/)).toEqual(['bonds.ts', 'houseTies.ts']);
-    expect(who(/\b(prestigeOf|prestigeStars|fameOfName|startingFame)\(/)).toEqual(['houses.ts', 'people.ts', 'prestige.ts', 'relatives.ts', 'succession.ts']);
+    expect(who(/\b(prestigeOf|prestigeStars|fameOfName|startingFame)\(/)).toEqual(['people.ts', 'prestige.ts', 'relatives.ts', 'succession.ts']);
   }, 60_000);
 });
 

@@ -92,6 +92,8 @@ export interface PurchaseTarget {
   canPay: boolean;
   /** Why this one cannot be bought today; null if it can. The same as the command answers. */
   block: ErrorCode | null;
+  /** If they took it against the vote of a great family (`feudsIfTaken`). Absent where none has a part of it that counts. */
+  feud?: FeudAheadView;
 }
 
 /** How a sector is going: all of it is public. */
@@ -233,6 +235,8 @@ export interface CompanyView {
   founded: FoundedView | null;
   /** Of a small company that the player founded or leads: whoever is sought by name asks for a part of it to lead it, also once they are one of its executives. Absent otherwise. */
   leadAsksPart?: true;
+  /** If who leads it were sent away, the feud that would begin with their family (`feudIfDismissed`). Absent where there would be none. */
+  dismissFeud?: FeudAheadView;
   /** And some of its executives today are such: the company itself puts none of these at its head. */
   someAskPart?: true;
   /**
@@ -1098,6 +1102,8 @@ export interface MotionView {
    * those who have not voted, the most inclined first. Only of what the player asks for or is about.
    */
   leanings?: LeanView[];
+  /** While it is open, the feud that may come of it for the family of who asks: if who leads the company is sent away; if one is taken against the vote of others; if they vote against, and it is sold all the same. */
+  feud?: FeudAheadView & { what: 'dismissal' | 'takeover' | 'against' };
   /** Who has voted otherwise than they would have, for the same reasons. Only if there is somebody. */
   leans?: LeanView[];
   /**
@@ -1376,6 +1382,8 @@ export interface SoughtView extends CandidateView {
   opinion: number | null;
   tie: Tie | 'relative' | null;
   answer: SoughtAnswerView;
+  /** The great family they are of, for whoever has its surname and is not of it stands beside them. Not that of the player. */
+  house?: { familyId: Id; name: string };
   /** They would come for nothing, neither pay nor shares: a relative, to lead what is still an idea. */
   asksNothing?: true;
 }
@@ -2053,6 +2061,8 @@ export interface HeirDayView {
   firstMonth: { comesIn: Cents; goesOut: Cents } | null;
   /** What the others have had, before the tax on it. */
   others: { person: LifePerson; value: Cents; tax: Cents }[];
+  /** Alliances and feuds of the family, which go on with them; absent where there is none. */
+  ties?: HouseTieView[];
   /** What was led, chaired or answered for until that day by who has gone. */
   posts: { companyId: Id; companyName: string; kind: RoleKind; area: ExecArea | null }[];
   gone: GoneView;
@@ -2111,6 +2121,9 @@ export type HouseSort = 'prestige' | 'worth' | 'companies' | 'name';
 /** What there is between a great family and another; `isMine`: the other is that of who asks. */
 export interface HouseTieView { familyId: Id; name: string; kind: HouseTie['kind']; why: HouseReason; sinceIso: string; untilIso: string; isMine: boolean; /** Over which market, or which has worn it; a company that nobody remembers has no name. */ market?: { sectorId: string; taker: string | null; loser: string | null; isFirst: boolean } }
 
+/** A feud that something would begin, before it is done (`FeudAhead`): with whom, by name; and for how many years at most. */
+export interface FeudAheadView { names: string[]; isSure: boolean; tie: HouseTie['kind'] | null; years: number }
+
 /** A great family as the list shows it: all of it is public, and what it is worth is what anybody could tell. */
 export interface HouseRow {
   familyId: Id;
@@ -2131,25 +2144,34 @@ export interface HouseRow {
   companies: number;
   /** With that of the player; null for none. */
   tie: HouseTieView | null;
+  /** They have been partners of the player's for as long as it takes, and an alliance has only to be asked for. */
+  mayAlly?: true;
+  /** Of the player's: what of `worth` is of who is played. */
+  own?: { low: Cents; high: Cents };
 }
 
 /** `rows`: the great ones, and `total` how many they are; `mine`: that of the player, great or not. `areThereOthers`: false in a game begun before them, where the only one is that of the player. */
 export interface HousesView { total: number; areThereOthers: boolean; mine: HouseRow | null; rows: HouseRow[] }
 
+/** A company in which a great family has a part, and what a part that counts would cost. `isYoung`: it is still small, and may fail or have others put money in. `hasFree`: whether the player could meet and marry somebody of theirs today; absent for who may not marry anybody. */
+export interface DoorView { familyId: Id; name: string; company: CompanyRef; cost: Cents; isListed: boolean; isYoung?: true; hasFree?: boolean }
+
 export interface HouseView extends HouseRow {
   ties: HouseTieView[];
   /** Those of `companies`, and the holdings of theirs. */
-  led: (CompanyRef & { isHolding: boolean })[];
+  led: (CompanyRef & { isHolding: boolean; /** Of the player's: it weighs too little in its sector to make a family great, or to hold it up. */ isLight?: true })[];
   /** With what part of the votes one counts in a company where nobody has more, 0..1. */
   countsFrom: number;
   /** What each is to the head. */
   people: { person: LifePerson; age: number; relation: Relation | 'self'; isMinor: boolean; isHead: boolean }[];
   /** Of a family led by somebody under age: who answers for it, whoever looks after them; null if there is nobody, and then nobody hears. Absent where who leads it answers. */
   speaker?: LifePerson | null;
-  /** Of the player's, in a game with great families: what it takes to be one, and which of it there is. `lost`: it has been one; `keeps`: among how many of the richest one of them has to be for that alone to hold it up. */
-  rise?: { votes: number; richest: number; keeps: number; stars: number; counts: boolean; known: boolean; fame: number; lost: boolean };
+  /** Of the player's, in a game with great families: what it takes to be one, and which of it there is. `weight`: what part of its sector the company has to have, 0..1; `keeps`: and that which holds a great one up; `lost`: it has been one. */
+  rise?: { votes: number; weight: number; keeps: number; richest: number; stars: number; counts: boolean; known: boolean; fame: number; lost: boolean; /** Of all the companies that would do, that where it costs least today: with what part, and for about how much; absent if there is none. */ nearest?: { company: CompanyRef; part: number; cost: Cents; isListed: boolean } };
   /** The same, of how one begins with the others: from what part of a company in which they have one, and after how many years as partners there may be an alliance. */
-  begin?: { part: number; years: number; /** Of all the others with which there is nothing, that whose door costs least today; absent if there is none. */ nearest?: { familyId: Id; name: string; company: CompanyRef; cost: Cents; isListed: boolean } };
+  begin?: { part: number; years: number; /** Of all the others with which there is nothing, that whose door costs least today; absent if there is none. And if it is that of a company still small, the cheapest of one that has grown. */ nearest?: DoorView; grown?: DoorView };
+  /** Of the player's: up to how many stars the companies of today can take its name, if they do well; null if there is none that counts. */
+  nameLimit?: number | null;
   /** Of another with which there is nothing: how one comes to know them without a wedding. A part of so much of a company in which they have one; in which, and for about how much, on the exchange or from a holder; or the one that both have, since when, and from when it is a reason for an alliance. */
   way?: { part: number; years: number; companies: (CompanyRef & { cost: Cents; isListed: boolean })[]; partner: (CompanyRef & { sinceIso: string; allyFromIso: string }) | null };
   /** Of another with which there is nothing today: what there was last, and how it ended. */

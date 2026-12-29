@@ -3,6 +3,7 @@ import { abilityFor } from '../abilities';
 import { seenOpinion, tieWith } from '../bonds';
 import { placeToFound } from '../founding';
 import { isHolding } from '../holdings';
+import { playedHouse } from '../houses';
 import { houseName, houseOf } from '../houses';
 import { relationOf } from '../kin';
 import { abilityStars, abilityView } from '../knowledge';
@@ -16,6 +17,7 @@ import { mainPostOf, personRef, traitsKnown } from '../teamViews';
 import type { Id, SoughtPost, World } from '../types';
 import type { SoughtAmong, SoughtPage, SoughtQuery, SoughtView } from '../viewTypes';
 import { stateOf } from './common';
+import { houseRefOf } from './houses';
 import { knownTo } from './life';
 
 /** Rows given at once. */
@@ -77,11 +79,12 @@ const IN_ORDER: Record<SoughtQuery['sort'], (a: Found, b: Found) => number> = {
 };
 
 function viewOf(w: World, obs: Id, place: Place, { id, answer, opinion }: Found): SoughtView {
-  const relation = relationOf(w, obs, id);
+  const relation = relationOf(w, obs, id), ref = houseRefOf(w, id), house = ref === null || ref.familyId === playedHouse(w) ? null : { familyId: ref.familyId, name: ref.name };
   const { c, post } = place, familyId = houseOf(w, id);
   return {
     person: personRef(w, id), age: age(w, w.persons[id]!), ability: abilityView(w, obs, id, abilityFor(post)), post: mainPostOf(w, id), ...traitsKnown(w, obs, id),
     payM: answer.payM, sharesPermille: answer.sharesPermille, opinion,
+    ...(house !== null && { house }),
     ...(answer.comes && answer.payM === 0 && answer.sharesPermille === 0 && { asksNothing: true as const }),
     tie: tieWith(w, id)?.tie ?? (relation !== null && relation !== 'former' ? 'relative' : null),
     answer: !answer.comes ? { comes: false, why: answer.why, unless: answer.unless, ...(answer.why === 'feud' && familyId !== null && { house: { familyId, name: houseName(w, familyId) } }) } : {

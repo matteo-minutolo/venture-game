@@ -2,7 +2,7 @@
  * The great families as one thing: the only door by which the rest of the engine reaches them. Who answers what the player asks, when their modules are stepped, who closes what a death or the end of the dynasty
  * leaves open, what is told, and what must always hold. What each part does is in houses.ts, houseEstates.ts, houseTies.ts and prestige.ts.
  */
-import { ymd } from './calendar';
+import { addMonths, ymd } from './calendar';
 import { familyGoesOn } from './household';
 import { GREAT_FROM, isHouseKinId } from './kinIds';
 import { agreeAmongHeirs, stepHouseEstatesMonth } from './houseEstates';
@@ -10,7 +10,7 @@ import { followHead, houseName, isGreat, playedHouse, stepHousesMonth } from './
 import { carryOutTie, stepTiesMonth, tieBetween } from './houseTies';
 import { stepPrestigeYear } from './prestige';
 import { HOUSE_NEWS } from './types';
-import type { CommandResult, EstatePart, HouseCommand, HouseNews, HouseReason, HouseTie, Id, World } from './types';
+import type { CommandResult, EstatePart, HouseCommand, HouseNews, HouseReason, HouseTie, Id, NewsKind, World } from './types';
 import { addWorkNews } from './workIds';
 
 // ---- What the player asks
@@ -35,6 +35,9 @@ export function stepGreatHousesMonth(w: World): void {
 /** Each 1 January, before anybody's fame moves: what their names are worth. */
 export function stepGreatHousesYear(w: World): void {
   if (haveBegun(w)) stepPrestigeYear(w);
+  // What the log has let go of them (`keepOfHouses`) is kept for so many years more.
+  const from = addMonths(w.day, -12 * w.pack.params.houses.news.keptYears);
+  if (w.houseNews.some(({ day }) => day < from)) w.houseNews = w.houseNews.filter(({ day }) => day >= from);
 }
 
 // ---- What is told
@@ -60,6 +63,8 @@ export interface HouseTold {
   allianceWorn: MarketTold & { over?: 1 };
   houseTieOver: { tie: HouseTie['kind']; how: 'time' | 'peace' | 'gone' };
   prestigeChanged: { stars: number; way: 'up' | 'down' };
+  /** They have been partners in a company of who is played for as long as an alliance takes: it may be asked. */
+  mayAlly: { company: string };
 }
 
 const isOfPlayer = (w: World, ...familyIds: (Id | undefined)[]): boolean => {
@@ -73,17 +78,20 @@ const isAmongTheFirst = (w: World, familyId: Id): boolean => {
   return Object.values(w.houses).filter(({ prestige }) => prestige > theirs).length < first;
 };
 
+/** Which of them there are: told of all, for it is one every few years, and it takes nothing from what else is told in a year. */
+const isOfList = (kind: NewsKind): boolean => kind === 'houseRose' || kind === 'houseFell';
+
 function toldThisYear(w: World): number {
   const { y } = ymd(w.day);
   let told = 0;
-  for (let i = w.news.length - 1; i >= 0 && ymd(w.news[i]!.day).y === y; i--) if ((HOUSE_NEWS as readonly string[]).includes(w.news[i]!.kind)) told++;
+  for (let i = w.news.length - 1; i >= 0 && ymd(w.news[i]!.day).y === y; i--) if ((HOUSE_NEWS as readonly string[]).includes(w.news[i]!.kind) && !isOfList(w.news[i]!.kind)) told++;
   return told;
 }
 
-/** Tells something of a great family, with its name, for it may be forgotten: to who plays, if it is about theirs or one tied to it, always; of the first of the others, so many a year at most; of the rest nothing. Takes no id of the world. */
+/** Tells something of a great family, with its name, for it may be forgotten: to who plays, if it is about theirs or one tied to it, always; and of all, that they have become one or are one no more; of the first of the others, so many a year at most; of the rest nothing. Takes no id of the world. */
 export function tellHouse<K extends HouseNews>(w: World, kind: K, familyId: Id, data: HouseTold[K], { withId, personId = null }: { withId?: Id; personId?: Id | null } = {}): void {
   const isOurs = isOfPlayer(w, familyId, withId);
-  if (!isOurs && (!(isAmongTheFirst(w, familyId) || (withId !== undefined && isAmongTheFirst(w, withId))) || toldThisYear(w) >= w.pack.params.houses.news.aYear)) return;
+  if (!isOurs && !isOfList(kind) && (!(isAmongTheFirst(w, familyId) || (withId !== undefined && isAmongTheFirst(w, withId))) || toldThisYear(w) >= w.pack.params.houses.news.aYear)) return;
   addWorkNews(w, {
     kind, companyId: null, personId,
     data: { ...(data as unknown as Record<string, string | number>), houseId: familyId, house: houseName(w, familyId), ...(withId !== undefined && { withId, with: houseName(w, withId) }) },

@@ -415,7 +415,7 @@ describe('views', () => {
     const both = ['houseId', 'house', 'withId', 'with'];
     const HOUSE_KEYS: Record<HouseNews, string[]> = {
       houseRose: [...both, 'why'], houseFell: [...both, 'why'], houseWedding: [...both, 'otherId', 'other'], houseHead: [...both, 'how'], houseDivided: [...both, 'n'],
-      allianceMade: [...both, 'why'], feudBegun: [...both, 'why', 'sectorId'], houseTieOver: [...both, 'tie', 'how'], prestigeChanged: [], allianceWorn: [...both, 'sectorId'],
+      allianceMade: [...both, 'why'], feudBegun: [...both, 'why', 'sectorId'], houseTieOver: [...both, 'tie', 'how'], prestigeChanged: [], mayAlly: [], allianceWorn: [...both, 'sectorId'],
     };
     const PUBLIC_KEYS: Record<NewsKind, string[]> = {
       founded: ['name'],
@@ -485,7 +485,7 @@ describe('views', () => {
       const expected = PUBLIC_KEYS[kind] ?? [];
       // Only who holds shares or works there hears that something has happened.
       const obs = kind === 'setbackOpened' ? priv.ceoId : outsider;
-      if (['lifeSettled', 'lifeClosed', 'loanEnded', 'tieChanged', 'approached', ...FAMILY_NEWS, ...ESTATE_NEWS, 'prestigeChanged'].includes(kind)) {
+      if (['lifeSettled', 'lifeClosed', 'loanEnded', 'tieChanged', 'approached', ...FAMILY_NEWS, ...ESTATE_NEWS, 'prestigeChanged', 'mayAlly'].includes(kind)) {
         for (const { rows } of [newsView(w, obs, 0, 1, false), { rows: companyView(w, obs, priv.id).news }]) expect(rows[0]!.kind, kind).not.toBe(kind);
         continue;
       }

@@ -575,7 +575,7 @@ describe('what is told', () => {
     ties.makeTie(w, mine, foe, 'feud', 'card');
     great.tellHouse(w, 'houseHead', foe, { how: 'died' });
     expect(count()).toBe(aYear + 1);
-    w.pack.params.houses.news = { aYear: 99, first: 1 };
+    Object.assign(w.pack.params.houses.news, { aYear: 99, first: 1 });
     great.tellHouse(w, 'houseHead', ally, { how: 'died' });
     expect(count()).toBe(aYear + 1 + Number(w.houses[ally]!.prestige >= w.houses[mine]!.prestige));
     expect(w.nextId).toBe(nextId);

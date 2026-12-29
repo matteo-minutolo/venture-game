@@ -980,8 +980,8 @@ export type Moment = CardMoment | DayMoment;
  * Of the great families, written by greatHouses.ts (`tellHouse`), which says what each has; `data.houseId` and `data.house` are the family and its name, `data.withId` and `data.with` the other: one has become
  * great, or is no more; two are joined by a wedding; one has another head; what one had is divided; an alliance, a feud, an alliance that a market has worn, and the end of either; and, of that of the player alone, a star more or less of prestige.
  */
-export type HouseNews = 'houseRose' | 'houseFell' | 'houseWedding' | 'houseHead' | 'houseDivided' | 'allianceMade' | 'feudBegun' | 'houseTieOver' | 'prestigeChanged' | 'allianceWorn';
-export const HOUSE_NEWS: readonly HouseNews[] = ['houseRose', 'houseFell', 'houseWedding', 'houseHead', 'houseDivided', 'allianceMade', 'feudBegun', 'houseTieOver', 'prestigeChanged', 'allianceWorn'];
+export type HouseNews = 'houseRose' | 'houseFell' | 'houseWedding' | 'houseHead' | 'houseDivided' | 'allianceMade' | 'feudBegun' | 'houseTieOver' | 'prestigeChanged' | 'allianceWorn' | 'mayAlly';
+export const HOUSE_NEWS: readonly HouseNews[] = ['houseRose', 'houseFell', 'houseWedding', 'houseHead', 'houseDivided', 'allianceMade', 'feudBegun', 'houseTieOver', 'prestigeChanged', 'allianceWorn', 'mayAlly'];
 
 /** An entry of the event log (kept by news.ts). */
 export interface News {
@@ -1503,6 +1503,8 @@ export interface World {
   houses: Record<Id, House>;
   /** By `a`, then `b`. */
   houseTies: HouseTie[];
+  /** What the log told of the great families and has let go of since, by day (kept by news.ts). */
+  houseNews: News[];
   /** Next id for who comes into the world for the great families of the world (see kinIds.ts). */
   nextHouseKinId: Id;
   /** Who is real, in a world begun with a file of real names; absent in all the others. */

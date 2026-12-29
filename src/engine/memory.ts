@@ -191,6 +191,11 @@ function namedPeople(w: World): Set<Id> {
     if (typeof id === 'number') named.add(id);
   };
   for (const key in w.stories) for (const { kind, ref } of w.stories[key]!) if (kind === 'ceo') name(ref);
+  // What is kept of the great families for longer names them too.
+  for (const { personId, data } of w.houseNews) {
+    name(personId);
+    name(data.otherId);
+  }
   for (const { personId, data } of w.news) {
     name(personId);
     name(data.buyerId);

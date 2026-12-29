@@ -100,7 +100,7 @@ export function mkWorld(seed: number): World {
     pacts: {},
     passing: null,
     houses: {},
-    houseTies: [],
+    houseTies: [], houseNews: [],
     nextHouseKinId: GREAT_FROM,
     holdingCash: {},
   };
@@ -176,8 +176,8 @@ export const NO_HOLDINGS = { holdingIds: [], nextHoldingId: HOLDING_FROM, holdin
 /** Of what people leave, what a world has where nobody has thought of it. */
 export const NO_LEGACY = { wills: {}, gifts: [], taxDue: [], pacts: {}, passing: null };
 /** The same of the great families, but for that of who is played, which there always is. */
-export const HOUSE_FIELDS = ['houses', 'houseTies', 'nextHouseKinId'];
-export const NO_OTHER_HOUSES = { houseTies: [], nextHouseKinId: GREAT_FROM };
+export const HOUSE_FIELDS = ['houses', 'houseTies', 'houseNews', 'nextHouseKinId'];
+export const NO_OTHER_HOUSES = { houseTies: [], houseNews: [], nextHouseKinId: GREAT_FROM };
 
 /** Inserts a minimal valid company, with no shares issued, and returns it; whoever leads it, if a person already there, has the post. */
 export function mkCompany(w: World, overrides: Partial<Company> = {}): Company {

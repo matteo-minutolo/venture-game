@@ -309,11 +309,17 @@ describe('who counts for more than anybody', () => {
     // Of the fourth nobody has heard, and nobody is as rich.
     expect([isHouse(w, w.persons[one!]!.familyId), isHouse(w, w.persons[other!]!.familyId)]).toEqual([false, false]);
     transferShares(w, c.id, most!, PUBLIC, 37);
+    // Of one that weighs too little in its sector neither is anybody a great family.
+    const { weight } = w.pack.params.houses.rise;
+    c.marketShare = weight / 2;
+    look(w);
+    expect(isHouse(w, w.persons[one!]!.familyId)).toBe(false);
+    c.marketShare = weight;
     look(w);
     expect([isHouse(w, w.persons[one!]!.familyId), isHouse(w, w.persons[other!]!.familyId)]).toEqual([true, false]);
     w.persons[one!]!.repIndustry = 0;
     w.houses[w.persons[one!]!.familyId]!.prestige = 0;
-    w.pack.params.houses.rise.richest = w.pack.params.houses.fall.richest = 0;
+    w.pack.params.houses.rise.richest = 0;
     look(w);
     expect(w.houses[w.persons[one!]!.familyId]!.fadingSince).toBeUndefined();
     transferShares(w, c.id, one!, PUBLIC, 6);
@@ -326,7 +332,7 @@ describe('how they come and go', () => {
   it('with nothing left to hold it up it is one no more after ten years, unless something does again', () => {
     const { w, ally, heads: [head], companyIds: [companyId] } = scene(), c = w.companies[companyId]!;
     // Nobody else comes, and nothing else happens.
-    Object.assign(w.pack.params.houses, { reach: 'world', perScale: 0, rise: { votes: 0.2, richest: 1, stars: 5 }, fall: { years: 10, richest: 1 } });
+    Object.assign(w.pack.params.houses, { reach: 'world', perScale: 0, rise: { votes: 0.2, weight: 0.0025, richest: 1, stars: 5 }, fall: { years: 10, weight: 0.0025 } });
     look(w);
     expect(w.houses[ally]).not.toHaveProperty('fadingSince');
     const held = c.shares[head]!, buyer = mkPerson(w).id;
@@ -363,9 +369,9 @@ describe('how they come and go', () => {
     // Two of one family who have the most: of the two only who has more.
     const rich = mkPerson(w, { familyId: w.nextId + 1 }), sister = mkPerson(w, { familyId: rich.familyId });
     for (const [id, cash] of [[rich.id, 9e13], [sister.id, 8e13], [spouse, 7e13]] as const) transfer(w, WORLD, id, cash, 'seed');
-    for (const [id, revenueM] of [[rich.id, 800_000_000_00], [sister.id, 700_000_000_00]] as const) issueShares(w, mkCompany(w, { stage: 'mature', revenueM, ceoId: id }).id, id, 1_000);
+    for (const [id, revenueM] of [[rich.id, 800_000_000_00], [sister.id, 700_000_000_00]] as const) issueShares(w, mkCompany(w, { stage: 'mature', revenueM, marketShare: 0.1, ceoId: id }).id, id, 1_000);
     for (const id of [me, son, spouse]) {
-      const c = mkCompany(w, { stage: 'mature', revenueM: 900_000_000_00, ceoId: id });
+      const c = mkCompany(w, { stage: 'mature', revenueM: 900_000_000_00, marketShare: 0.1, ceoId: id });
       issueShares(w, c.id, id, 1_000);
     }
     const before = othersOf(w);

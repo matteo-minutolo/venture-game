@@ -70,6 +70,7 @@ export const PASSAGE = {
     pacts: line('passes', 'the dead are out of them; who has most of the others leads', 'legacy.closeLegacyOf', 'the same: they have no shares any more'),
     houses: line('passes', 'that of the dynasty goes on, led by the heir, and is no more if there is nobody left; those of the world stay', 'houses.passHouse'),
     houseTies: line('passes', 'they are between families, and not of who is played', undefined),
+    houseNews: line('passes', 'as the log does'),
     nextHouseKinId: line('stays', WORLD_GOES_ON),
     passing: line('ends', 'there from the death to the choice', 'succession.passOn', 'never there: who retires has said as whom to go on'),
   },

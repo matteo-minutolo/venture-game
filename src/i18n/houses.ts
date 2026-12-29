@@ -14,7 +14,7 @@ export const houseBlocks: Record<HouseBlock, string> = {
 };
 
 export const houseTags: Record<HouseNews, string> = {
-  houseRose: 'Famiglie', houseFell: 'Famiglie', houseWedding: 'Nozze', houseHead: 'Famiglie', houseDivided: 'Eredità', allianceMade: 'Alleanza', feudBegun: 'Lite', houseTieOver: 'Famiglie', prestigeChanged: 'Prestigio', allianceWorn: 'Alleanza',
+  houseRose: 'Famiglie', houseFell: 'Famiglie', houseWedding: 'Nozze', houseHead: 'Famiglie', houseDivided: 'Eredità', allianceMade: 'Alleanza', feudBegun: 'Lite', houseTieOver: 'Famiglie', prestigeChanged: 'Prestigio', allianceWorn: 'Alleanza', mayAlly: 'Alleanza',
 };
 
 export const housePlain: Record<HouseNews, { plain: string }> = {
@@ -22,4 +22,5 @@ export const housePlain: Record<HouseNews, { plain: string }> = {
   houseHead: { plain: 'Una grande famiglia ha una nuova guida.' }, houseDivided: { plain: 'Il patrimonio di una grande famiglia è stato diviso.' }, allianceMade: { plain: 'Due grandi famiglie sono alleate.' },
   feudBegun: { plain: 'Due grandi famiglie sono in lite.' }, houseTieOver: { plain: 'Fra due grandi famiglie è finita un’alleanza, o una lite.' }, prestigeChanged: { plain: 'Il prestigio della tua famiglia è cambiato.' },
   allianceWorn: { plain: 'Un’alleanza fra due grandi famiglie si è incrinata per un mercato.' },
+  mayAlly: { plain: 'Ora puoi proporre un’alleanza a una grande famiglia.' },
 };

@@ -5,12 +5,15 @@ import type { CharacterView, ClosingAsks, CompanyRow, CompanyView, MotionView, P
 import { fmtMoney, fmtMonths, fmtStake } from '../../i18n/format';
 import { founding } from '../../i18n/founding';
 import { fill, it } from '../../i18n/it';
+import { search } from '../../i18n/search';
 import { willMindIfPassed } from '../../i18n/relations';
 import { useRelationsCount } from '../reach';
 import { useSaidToday } from '../useSaidToday';
 import { useSimQuery } from '../useSimQuery';
 import { ProposalButton } from './ConfirmDialog';
 import type { Proposal } from './ConfirmDialog';
+import { Said } from './Said';
+import { LeadSearch } from './search/LeadSearch';
 import { Panel } from './Panel';
 
 const t = it.decisions;
@@ -56,9 +59,11 @@ interface Asking {
   closeAsks: ClosingAsks | undefined;
   /** Who loses a place by it, and will hold it against the player. */
   hurts: string | null;
+  /** The company itself would put none of its executives at its head. */
+  noneRises: boolean;
 }
 
-function proposalOf({ row, kind, threshold, toBoard, person, closeAsks, hurts }: Asking): Proposal {
+function proposalOf({ row, kind, threshold, toBoard, person, closeAsks, hurts, noneRises }: Asking): Proposal {
   const { what, toBoard: whatToBoard } = t.proposal[kind];
   const words = { company: row.name, person: person?.name ?? '' };
   const minds = hurts === null ? '' : `${fill(willMindIfPassed, { name: hurts })} `;
@@ -66,7 +71,7 @@ function proposalOf({ row, kind, threshold, toBoard, person, closeAsks, hurts }:
   if (toBoard) {
     return {
       title: t.confirmToBoard,
-      text: fill(whatToBoard ?? what, words),
+      text: [fill(whatToBoard ?? what, words), noneRises && search.noneRises].filter(Boolean).join(' '),
       facts: [],
       note: minds + t.confirmToBoardNote,
       command,
@@ -79,7 +84,7 @@ function proposalOf({ row, kind, threshold, toBoard, person, closeAsks, hurts }:
   const effect = kind === 'dividend' && row.listed && t.dividendListed;
   return {
     title: t.confirm,
-    text: [fill(what, words), effect, t.confirmRules[threshold], kind === 'liquidation' && (closeAsks === undefined ? founding.closing : founding.closingAsks[closeAsks])].filter(Boolean).join(' '),
+    text: [fill(what, words), noneRises && search.noneRises, effect, t.confirmRules[threshold], kind === 'liquidation' && (closeAsks === undefined ? founding.closing : founding.closingAsks[closeAsks])].filter(Boolean).join(' '),
     facts: [],
     note: minds + t.confirmNote,
     command,
@@ -127,6 +132,8 @@ export function ProposeVote({ row, view }: { row: CompanyRow; view: CompanyView 
   /** Not the player themself. */
   const whoLoses = (kind: ProposableKind) =>
     (kind === 'replaceCeo' ? (ceo?.id === playerId ? null : ceo?.name) : kind === 'revokeIndependent' ? named?.name : null) ?? null;
+  // Whoever sits on the board, or leads the company, names somebody from there; of a holding it is another matter.
+  const canName = view.holding === undefined && row.myStake > 0.5 && (view.delegation === null || board !== null) && !(board?.seats ?? []).some((seat) => seat.isMe);
   const stake = fmtStake(row.myStake);
   const lead = !view.canPropose ? t.belowThreshold : hasDirectors ? t.proposeLeadBoard : row.myStake === 1 ? t.proposeLeadAlone : t.proposeLead;
   return (
@@ -134,11 +141,7 @@ export function ProposeVote({ row, view }: { row: CompanyRow; view: CompanyView 
       <p className="quiet" id={`${id}-lead`}>
         {fill(lead, { stake })}
       </p>
-      {said !== null && (
-        <p className="done" role="status">
-          {said}
-        </p>
-      )}
+      {said !== null && <Said text={said} />}
       <ul className="proposals">
         {KINDS.filter(isHere).map((kind) => {
           const option = view.proposals[kind];
@@ -159,12 +162,14 @@ export function ProposeVote({ row, view }: { row: CompanyRow; view: CompanyView 
                 name={fill(t.proposeLabel, { name })}
                 describedBy={isTooSmall ? `${id}-lead` : why !== null || toBoard ? `${id}-${kind}` : undefined}
                 disabled={disabled}
-                proposal={proposalOf({ row, kind, threshold, toBoard, person: kind === 'revokeIndependent' ? named : null, closeAsks: view.founded?.closeAsks, hurts: relationsCount ? whoLoses(kind) : null })}
+                proposal={proposalOf({ row, kind, threshold, toBoard, person: kind === 'revokeIndependent' ? named : null, closeAsks: view.founded?.closeAsks, hurts: relationsCount ? whoLoses(kind) : null,
+                  noneRises: kind === 'replaceCeo' && view.someAskPart === true })}
                 onDone={(text) => {
                   setAsked(toBoard ? text : null);
                   setDone(toBoard ? null : { text, kind, id: null });
                 }}
               />
+              {canName && kind === 'replaceCeo' && !disabled && <LeadSearch view={view} row={row} label={search.openHand} onDone={(text) => { setAsked(toBoard ? text : null); setDone(toBoard ? null : { text, kind, id: null }); }} />}
               {choosing && (
                 <label className="choice proposal-whom">
                   {t.whom}

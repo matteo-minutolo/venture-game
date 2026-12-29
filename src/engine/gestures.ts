@@ -1,5 +1,5 @@
 /** What the player may ask of somebody they know, or of somebody who knows whom they want to meet; what it takes; and what they answer. And when what came of it ends. */
-import { hasMentor, note, opinionOf, seenOpinion, setTie, tiesOf, tieWith } from './bonds';
+import { familiarOpinion, familiarSeen, friendsByTime, hasMentor, isUnlike, note, opinionOf, seenOpinion, setTie, tiesOf, tieWith } from './bonds';
 import { addMonths, isoFromDay, monthsBetween, yearsBetween } from './calendar';
 import { meet } from './careers';
 import { abilityStars } from './knowledge';
@@ -16,12 +16,16 @@ import { addWorkNews } from './workIds';
 
 /** Keeps these draws apart from the others that start from an id. */
 const GESTURE_DRAW = 32;
+/** Among those draws, that of whether time together makes a friend: apart from those of who says yes (`GESTURE_KINDS`). */
+const FRIEND_DRAW = 10;
 /** How likely a yes is from who thinks nothing of the player, and how much more for each point of opinion. */
 const YES: Record<GestureKind, number> = { time: 0.75, peace: 0.8, mentor: 0.3, introduction: 0.5 };
 const A_POINT = 0.01;
 /** Nobody is sure to say yes, nor to say no. */
 const [LEAST, MOST] = [0.05, 0.95];
 const LIKELY = 0.7, OPEN = 0.4;
+
+export type Friendship = 'unlike' | 'distant' | 'recent' | 'possible' | 'spread' | 'near';
 
 /** Something the player may ask of somebody today, or why not; said to them whole, but for how it is likely to end, in a word. */
 export interface Gesture {
@@ -129,7 +133,36 @@ function becomesFriend(w: World, personId: Id): boolean {
   const { friendFrom, friendYears } = w.pack.params.bonds.ties;
   // Of their own family they are what they are, and that says more.
   const relation = relationOf(w, w.playerId!, personId);
-  return (relation === null || relation === 'former') && opinionOf(w, personId, w.playerId!) >= friendFrom && yearsBetween(w.player!.met[personId]!, w.day) >= friendYears;
+  if (!(relation === null || relation === 'former') || yearsBetween(w.player!.met[personId]!, w.day) < friendYears) return false;
+  if (opinionOf(w, personId, w.playerId!) >= friendFrom) return true;
+  // Or for who has insisted: seeing one or two people often, and not everybody now and then.
+  const { opinion: enough, chance } = friendsByTime(w);
+  const part = Math.max(0, Math.min(1, familiarOpinion(w, personId) / enough));
+  return hash01(w.seed, personId, GESTURE_DRAW, FRIEND_DRAW, monthsBetween(w.startDay, w.day)) < (chance * part ** 2) / seenThisYear(w);
+}
+
+/** With how many people the player has spent time in the last year, today's included; but for `butFor`. */
+const seenThisYear = (w: World, butFor?: Id): number => Object.entries(w.bonds)
+  .filter(([id, bonds]) => Number(id) !== butFor && bonds.some(({ to, notes }) => to === w.playerId && notes.some(([kind, day]) => kind === 'timeTogether' && w.day - day < 365))).length;
+
+/** Below such a part of the opinion that is enough, a friendship is said to be far: a quarter as likely each time, or less. */
+const HARDLY = 0.5;
+/** Whoever sees so many others is said to see many: a friendship is then a third as likely, or less. */
+const MANY_OTHERS = 2;
+/**
+ * How near time together is to make a friend of somebody (`becomesFriend`), as far as the player can tell: for how the two are it seldom would (`isUnlike`); they do not think well enough of the player; have known them for too short a while; may
+ * become one each time, or as well, but the player sees many; or a yes is enough. Null of who is one already, of a rival, and of who can be none.
+ */
+export function friendshipSeen(w: World, personId: Id): Friendship | null {
+  const met = w.player?.met[personId], tie = tieWith(w, personId)?.tie;
+  const relation = relationOf(w, w.playerId!, personId);
+  if (met === undefined || tie === 'friend' || tie === 'rival' || (relation !== null && relation !== 'former')) return null;
+  const { friendFrom, friendYears } = w.pack.params.bonds.ties, opinion = seenBy(w, personId);
+  if (isUnlike(w, personId)) return 'unlike';
+  if (familiarSeen(w, personId) < HARDLY * friendsByTime(w).opinion) return 'distant';
+  if (yearsBetween(met, w.day) < friendYears) return 'recent';
+  if (opinion >= friendFrom) return 'near';
+  return seenThisYear(w, personId) >= MANY_OTHERS ? 'spread' : 'possible';
 }
 
 /** Asks it, and tells the player what they answer (`approached`). A no costs neither money nor time, but they are not to be asked again for a while. */
@@ -174,7 +207,7 @@ export function stepTies(w: World): void {
   for (const { personId, tie } of tiesOf(w, w.playerId)) {
     if (tie === 'rival') continue;
     const teaches = tieWith(w, personId)!.teaches;
-    if (opinionOf(w, personId, w.playerId) < 0) setTie(w, personId, null, 'cooled');
+    if ((tie === 'friend' ? familiarOpinion(w, personId) : opinionOf(w, personId, w.playerId)) < 0) setTie(w, personId, null, 'cooled');
     else if (teaches !== undefined && (tie === 'mentor' ? 1 : -1) * starsOverPlayer(w, personId, teaches) <= 0) setTie(w, personId, null, 'learnt');
   }
 }

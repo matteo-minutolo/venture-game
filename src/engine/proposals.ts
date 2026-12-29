@@ -16,6 +16,7 @@ import { isRaising, isRoundOpen } from './rounds';
 import { hasDirectors, seatOf } from './roles';
 import { candidatesFor, mayChangeCourse } from './team';
 import { COURSES } from './types';
+import { asksToRise } from './sought';
 import type {
   Cents, CommandResult, Company, Course, CourseBlock, Id, Motion, MotionKind, ProposableKind, ProposalBlock, World,
 } from './types';
@@ -276,6 +277,8 @@ function proposeSuccessor(w: World, player: Id, companyId: Id, successorId: Id):
   const company = w.companies[companyId]!;
   const comes = (successorId === player && !isMinor(w, player)) || candidatesFor(w, company, 'ceo', player).includes(successorId);
   if (successorId === company.ceoId || !comes) return { ok: false, error: 'notAllowed' };
+  // Of a small company of the player's an executive leads for a part of it, and on terms that the player has seen (`proposeSought`).
+  if (asksToRise(w, company, successorId)) return { ok: false, error: 'termsChanged' };
   openProposal(w, companyId, player, 'replaceCeo', { successorId });
   return { ok: true };
 }

@@ -1,7 +1,7 @@
 /** The company as it is being put together: what has been chosen so far, and what follows from it. */
 import { useState } from 'react';
 import type { Cents, Id } from '../../../engine/types';
-import type { FoundingSector, FoundingView, LeaderView, MoneyMonthsView } from '../../../engine/viewTypes';
+import type { FoundingSector, FoundingView, LeaderView, MoneyMonthsView, SoughtAmong, SoughtPage, SoughtQuery, SoughtView } from '../../../engine/viewTypes';
 import { fmtHeld, fmtMonths, fmtStars } from '../../../i18n/format';
 import { founding } from '../../../i18n/founding';
 import { fill } from '../../../i18n/it';
@@ -33,6 +33,8 @@ export interface AcceptedLeader {
   name: string;
   payM: Cents;
   sharesPermille: number;
+  /** Found by the player, and among whom; absent for one of the month's few. */
+  among?: SoughtAmong;
 }
 export const isAccepted = (lead: Draft['lead'], { person, payM, sharesPermille }: LeaderView) =>
   lead !== null && lead !== 'me' && lead.id === person.id && lead.payM === payM && lead.sharesPermille === sharesPermille;
@@ -155,6 +157,18 @@ export function useMoneyMonths(sectorId: string, capital: Cents, payM: Cents | n
   const isOfThese = answer?.args[0] === sectorId && answer.args[1] === capital && answer.args[2] === payM;
   if (isOfThese) return answer.value;
   return failed ? 'unknown' : null;
+}
+
+/** Asked for nobody: nothing is looked up. */
+const NOBODY = '\u0000';
+/** Whoever the player has found by themself, as they answer now: null for nobody, and `waiting` until it is known. Those of the month's few are in their own list. */
+export function useSoughtLead(sectorId: string, lead: Draft['lead']): { row: SoughtView | null; isWaiting: boolean; failed: boolean } {
+  const sought = lead !== null && lead !== 'me' && lead.among !== undefined ? lead : null;
+  const query: SoughtQuery = { post: { kind: 'founding', sectorId }, among: sought?.among ?? 'known', name: sought?.name ?? NOBODY, sort: 'ability', onlyComing: false, offset: 0, limit: 100 };
+  const { answer, failed } = useSimQuery<SoughtPage>('sought', query);
+  if (sought === null) return { row: null, isWaiting: false, failed: false };
+  const isOfThis = JSON.stringify(answer?.args[0]) === JSON.stringify(query);
+  return { row: isOfThis ? answer!.value.rows.find(({ person }) => person.id === sought.id) ?? null : null, isWaiting: !isOfThis && !failed, failed };
 }
 
 /** The least, and so many times as much: amounts ready to be chosen. */

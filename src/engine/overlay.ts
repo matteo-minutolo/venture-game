@@ -137,6 +137,7 @@ function namePeople(
   const sizes = new Map(ranked.map((r, i) => [r.id, i]));
   const placed = new Set<RealPerson>();
   const taken = new Set<Id>();
+  const hired: Id[] = [];
   /** By family, once somebody real is in it. */
   const surnames = new Map<Id, string>();
   const before = (p: Person | Past) => {
@@ -171,10 +172,15 @@ function namePeople(
       const posts = real.roles
         .filter(({ kind, companyId }) => (kinds as readonly string[]).includes(kind) && companies.has(companyId))
         .sort((a, b) => sizes.get(a.companyId)! - sizes.get(b.companyId)!);
-      posts.some(({ companyId, kind }) => charactersFor(w, companies.get(companyId)!, kind).some((id) => place(real, id)));
+      posts.some(({ companyId, kind }) => charactersFor(w, companies.get(companyId)!, kind).some((id) => {
+        if (!place(real, id)) return false;
+        if (kind === 'ceo' && !real.roles.some((role) => role.companyId === companyId && (role.kind === 'owner' || role.kind === 'founder'))) hired.push(id);
+        return true;
+      }));
     }
   }
   identities.personIds = [...taken].sort((a, b) => a - b);
+  identities.hired = hired.sort((a, b) => a - b);
   identities.familyIds = [...surnames.keys()].sort((a, b) => a - b);
 }
 

@@ -111,6 +111,8 @@ export function aiBoardVote(w: World, m: Motion, directorId: Id): 'yes' | 'no' |
     case 'replaceCeo':
       if (directorId === c.ceoId || seat.holderId === c.ceoId) return 'no';
       if (isHeadless(w, c)) return answer(holderFavours(w, c, m, voter));
+      // Whoever asks for more than the post pays is for a company that can pay it.
+      if (m.payload.payM !== undefined && m.payload.payM > salaryFor(w, c, m.payload.successorId!, 'ceo') && !canBeGenerous(w, c)) return 'no';
       if (isMuchBetter(w, c, m, voter)) return 'yes';
       if (seat.holderId !== null) return answer(holderFavours(w, c, m, seat.holderId));
       return answer(mid(abilityStars(w, directorId, c.ceoId, 'lead')) - leadFavour(w, c, m, voter) < board.poorCeoStars && poorIsEnough(w, c));

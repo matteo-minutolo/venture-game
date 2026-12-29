@@ -3,7 +3,7 @@ import { familyFriendsOf, seenOpinion, tieWith } from '../bonds';
 import { addMonths, isoFromDay, ymd } from '../calendar';
 import { companiesOf, holdersOf } from '../captable';
 import { besidePlayer } from '../discovery';
-import { gesturesFor } from '../gestures';
+import { friendshipSeen, gesturesFor } from '../gestures';
 import type { LifeEffect } from '../lifeCatalogue';
 import { relationOf } from '../kin';
 import { balance } from '../ledger';
@@ -120,11 +120,11 @@ export function gestureViews(w: World, obs: Id, personId: Id): PersonView['gestu
   const { gestures: { restMonths }, ties: { mentorFrom } } = w.pack.params.bonds;
   const thinks = seenOpinion(w, personId)?.value ?? 0;
   return gesturesFor(w, personId).map(({ via, ...gesture }) => {
-    const last = w.player!.favours[via ?? personId];
+    const last = w.player!.favours[via ?? personId], friendship = gesture.how === 'time' ? friendshipSeen(w, personId) : null;
     return {
       ...gesture, via: via === null ? null : { id: via, name: personName(w, via) ?? '' },
       ...(gesture.block === 'askedLately' && last !== undefined && { againIso: isoFromDay(addMonths(last, restMonths)) }),
-      ...(gesture.how === 'mentor' && gesture.ability !== null && thinks < mentorFrom && { needs: mentorFrom }),
+      ...(gesture.how === 'mentor' && gesture.ability !== null && thinks < mentorFrom && { needs: mentorFrom }), ...(friendship !== null && { friendship }),
     };
   });
 }
@@ -152,6 +152,10 @@ const IN_ORDER: Record<PeopleSort, (a: Row, b: Row) => number> = {
   name: () => 0,
 };
 
+/** Whom the player knows, living: who they have met, and their kin. */
+export const knownTo = (w: World, obs: Id, family = kinOf(w, obs)): Id[] =>
+  [...new Set([...Object.keys(stateOf(w, obs)?.met ?? {}).map(Number), ...family])].filter((id) => id !== obs && w.persons[id]?.deathDay === null);
+
 /**
  * Whom the player knows, living, a page at a time: who they have met, and their kin. In a game begun before characters they are told
  * all the same, but with no opinion until the player has chosen one (see `opinionView`).
@@ -161,7 +165,7 @@ export function peopleView(w: World, obs: Id, group: PeopleGroup, sort: PeopleSo
   if (state === null || w.persons[obs] === undefined) return { total: 0, counts: { ...NOBODY }, rows: [] };
   const family = kinOf(w, obs), partners = partnersOf(w, obs), friends = new Set(familyFriendsOf(w, obs));
   const colleagues = new Set(besidePlayer(w, obs).map(({ id }) => id));
-  const known = [...new Set([...Object.keys(state.met).map(Number), ...family])].filter((id) => id !== obs && w.persons[id]?.deathDay === null);
+  const known = knownTo(w, obs, family);
   const groupsOf = (id: Id): PeopleGroup[] => {
     const tie = isPlaying(w, obs) ? tieWith(w, id)?.tie : undefined;
     return [

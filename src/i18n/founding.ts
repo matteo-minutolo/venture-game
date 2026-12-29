@@ -163,7 +163,7 @@ export const founding = {
     of: 'Passo {n} di 4: {step}',
     names: ['Settore e nome', 'Logo', 'Chi la guida', 'Soldi e quote'],
     titles: ['Che azienda vuoi creare?', 'Dalle una faccia', 'Chi la guida ogni giorno?', 'Quanti soldi le dai?'],
-    back: 'Indietro',
+    back: 'Indietro', backToLeader: 'Torna a scegliere chi la guida',
     next: ['Avanti: il logo', 'Avanti: chi la guida', 'Avanti: i soldi'],
     found: 'Fonda {name}',
     founding: 'Un momento…',

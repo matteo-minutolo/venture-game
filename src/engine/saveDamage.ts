@@ -7,6 +7,7 @@ import { ymd } from './calendar';
 import { MAX_PLAYER_POSTS } from './careers';
 import { EFFECT_BOUNDS } from './datapack';
 import type { AbilityParams } from './datapack';
+import { mostAsked } from './founded';
 import { THRESHOLDS } from './governance';
 import { identityProblems } from './identities';
 import { REST_DAYS } from './jobs';
@@ -38,6 +39,7 @@ function teamDamage(
   numbers: (what: string, record: unknown, fields: string[]) => void,
 ): void {
   numbers(what, company, ['ceoSinceDay', 'ceoPayM', 'courseSinceDay']);
+  if (company.ceoAsked !== undefined) numbers(what, company, ['ceoAsked']);
   const { execs, board, grants } = company;
   if (!Array.isArray(grants)) problems.push(`${what}.grants: not a list`);
   else grants.forEach((grant: unknown, i) => {
@@ -53,6 +55,7 @@ function teamDamage(
       else {
         numbers(`${what}.execs.${area}`, exec, ['personId', 'sinceDay', 'salaryM']);
         if (exec.chosen !== undefined && exec.chosen !== true) problems.push(`${what}.execs.${area}.chosen: not true`);
+        if (exec.sought !== undefined && exec.sought !== true) problems.push(`${what}.execs.${area}.sought: not true`);
       }
     }
   }
@@ -230,7 +233,7 @@ function foundingDamage(w: World, problems: string[]): void {
       if (lead === undefined) continue;
       const { personId, payM, sharesDue } = isRecord(lead) ? lead : {};
       if (!Number.isSafeInteger(personId)) problems.push(`${what}.lead.personId: not a person`);
-      if (!isAmount(payM) || (payM as number) > w.pack.params.founder.leaders.payM[1]) problems.push(`${what}.lead.payM: not what anybody asks`);
+      if (!isAmount(payM) || (payM as number) > mostAsked(w)) problems.push(`${what}.lead.payM: not what anybody asks`);
       if (sharesDue !== undefined && !isAmount(sharesDue)) problems.push(`${what}.lead.sharesDue: not a number of shares`);
     }
   }

@@ -15,10 +15,10 @@ import { advanceDay } from '../engine/tick';
 import { foretelling } from '../engine/traits';
 import { WORLD } from '../engine/types';
 import type { Cents, Command, ExecArea, Id, MeetingPlace, NewsKind, PostRef, Will, World } from '../engine/types';
-import type { BoardPreviewChange, CompanyFilter, CompanySort, HouseSort, OpenPostFilter, PeopleGroup, PeopleSort } from '../engine/viewTypes';
+import type { BoardPreviewChange, CompanyFilter, CompanySort, HouseSort, OpenPostFilter, PeopleGroup, PeopleSort, SoughtQuery } from '../engine/viewTypes';
 import {
   actingView, adoptionView, boardPreviewView, characterView, companiesView, companyView, dealsView, decisionsView, estateNowView, estateView, facesView, fameRankingView, familyView, foundingView, giftView, groupPreviewView, groupsView, groupView, headerView, holdingTermsView, housesView, houseView, joinersView,
-  heirDayView, identitiesView, retirementView, leadersView, marksView, newsView, overviewView, pactView, partnersView, passingView, payOutView, peopleView, personView, placesView, portfolioView, purchaseTargetsView, rankingsView, rulesView, sectorsView, storyView, treeView, viaView,
+  heirDayView, identitiesView, retirementView, leadersView, marksView, newsView, overviewView, pactView, partnersView, passingView, payOutView, peopleView, personView, placesView, portfolioView, purchaseTargetsView, rankingsView, rulesView, sectorsView, soughtView, storyView, treeView, viaView,
 } from '../engine/views';
 import { candidatesView, careerView, jobPreviewView, openPostsView } from '../engine/views/career';
 import { createWorld } from '../engine/worldgen';
@@ -108,6 +108,7 @@ const QUERIES: Record<string, Query> = {
   story: (w, obs) => storyView(w, obs),
   houses: (w, obs, [sort, offset, limit]) => housesView(w, obs, sort as HouseSort | undefined, offset as number | undefined, limit as number | undefined),
   house: (w, obs, [familyId]) => houseView(w, obs, familyId as Id),
+  sought: (w, obs, [asked]) => soughtView(w, obs, asked as SoughtQuery),
   leaders: (w, obs, [sectorId]) => leadersView(w, obs, sectorId as string),
   moneyMonths: (w, _obs, [sectorId, capital, payM]) => monthsOfMoney(w, sectorId as string, capital as Cents, payM as Cents | null),
   nameProblem: (w, _obs, [name]) => nameProblem(w, name as string),

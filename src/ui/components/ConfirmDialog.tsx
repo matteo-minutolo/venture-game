@@ -30,7 +30,7 @@ export interface Proposal {
 }
 
 /** Keeps the focus inside, and gives it back at the end. */
-function useFocusInside() {
+export function useFocusInside() {
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const before = document.activeElement;
@@ -43,8 +43,8 @@ function useFocusInside() {
   return box;
 }
 
-function keepTabInside(e: KeyboardEvent<HTMLElement>): void {
-  const stops = [...e.currentTarget.querySelectorAll<HTMLElement>('input:not(:disabled), select:not(:disabled), button:not(:disabled)')];
+export function keepTabInside(e: KeyboardEvent<HTMLElement>): void {
+  const stops = [...e.currentTarget.querySelectorAll<HTMLElement>('input:not(:disabled), select:not(:disabled), button:not(:disabled), a[href]')];
   const [first, last] = [stops[0], stops.at(-1)];
   const at = document.activeElement;
   if (first === undefined || last === undefined) {

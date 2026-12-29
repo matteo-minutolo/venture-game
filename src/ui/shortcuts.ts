@@ -11,12 +11,16 @@ function takesKeys(target: EventTarget | null): boolean {
 
 /** While the player is confirming something, keys belong to the dialog. */
 function isConfirming(): boolean {
-  return document.querySelector('[aria-modal="true"]') !== null;
+  // Some windows are only to look at: time is left as it was, and obeys the keyboard.
+  return document.querySelector('[aria-modal="true"]:not([data-time-goes-on])') !== null;
 }
 
 function isSpace(e: KeyboardEvent): boolean {
   return e.key === ' ' && !takesKeys(e.target);
 }
+
+/** A key that stops time, starts it or sets its speed. */
+export const isOfTime = ({ key }: { key: string }): boolean => key === ' ' || RUNNING_SPEEDS[Number(key) - 1] !== undefined;
 
 function onKeyDown(e: KeyboardEvent): void {
   const { client, togglePause, setSpeed, quickSave } = useStore.getState();

@@ -1,13 +1,14 @@
 /** What somebody thinks of the player, with every reason and what it weighs; and what may be asked of them. */
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { Id } from '../../../engine/types';
 import type { GestureView, NewsView, OpinionView, PersonView } from '../../../engine/viewTypes';
 import { fmtDate, fmtExactMoney, fmtNumber, fmtPctWithArticle } from '../../../i18n/format';
 import { fill, it } from '../../../i18n/it';
 import { lifeCardText, pointsText } from '../../../i18n/lifeEvents';
-import { approachText, gestures, moodText, opinion as t, owes, reasonText, tieWord } from '../../../i18n/relations';
+import { approachText, friendshipText, gestures, moodText, opinion as t, owes, reasonText, tieWord } from '../../../i18n/relations';
 import { fillFamily } from '../../../i18n/surnames';
 import { useFace } from '../../faces';
+import { useStore } from '../../store';
 import { useSimQuery } from '../../useSimQuery';
 import { ProposalButton } from '../ConfirmDialog';
 import { Link } from '../Link';
@@ -86,9 +87,16 @@ function Gestures({ person: { id, name, gestures: all, house } }: { person: Pers
   /** Said once, and not of each thing that may be asked. */
   const again = all.find(({ againIso }) => againIso !== undefined);
   const lesson = all.find(({ how, ability }) => how === 'mentor' && ability !== null);
+  /** Whoever has come for what may be asked (`Params.ask`) finds it, wherever it is on the card. */
+  const isCalled = useStore((s) => s.params.ask === true && s.params.personId === id), heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    if (!isCalled) return;
+    heading.current?.focus({ preventScroll: true });
+    heading.current?.parentElement?.scrollIntoView?.({ block: 'center' });
+  }, [isCalled]);
   return (
     <div className="gestures" data-testid="person-gestures">
-      <h3>{t.can}</h3>
+      <h3 ref={heading} tabIndex={-1}>{t.can}</h3>
       {said !== null && <Said text={said} isRefusal={answer?.data.result === 'no'} />}
       {again !== undefined && <p className="quiet">{fill(t.askedLately, { name: again.via?.name ?? name, date: fmtDate(again.againIso!) })}</p>}
       {lesson !== undefined && <p className="quiet">{t.gives}{lesson.needs !== undefined && ` ${fill(t.needs, { n: signed(lesson.needs) })}`}</p>}
@@ -105,6 +113,7 @@ function Gestures({ person: { id, name, gestures: all, house } }: { person: Pers
                     <span className="quiet num">{priceOf(one)}</span>
                   </span>
                 ) : one.block === 'noWay' ? <NoWay house={house} /> : one.block !== 'askedLately' && <span className="gesture-signs quiet">{one.block === 'nothingToTeach' && one.ability === null ? t.nothingToTeach : it.errors[one.block]}</span>}
+                {one.friendship !== undefined && <p className="quiet gesture-friendship">{friendshipText[one.friendship]}</p>}
               </div>
               {one.block === null && (
                 <ProposalButton

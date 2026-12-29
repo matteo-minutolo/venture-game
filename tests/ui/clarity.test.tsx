@@ -129,7 +129,7 @@ describe('a vote that comes to nothing', () => {
 });
 
 describe('who comes to a post and who leaves it', () => {
-  const told = (kind: 'ceoChanged' | 'execLeft' | 'execHired' | 'courseChanged' | 'chairElected', data: Record<string, string>) => {
+  const told = (kind: 'ceoChanged' | 'execLeft' | 'execHired' | 'courseChanged' | 'chairElected', data: Record<string, string | number>) => {
     const { container, unmount } = render(<NewsLine news={news(kind, { personId: 7, personName: 'Lia Sala', data })} />);
     const text = container.textContent;
     unmount();
@@ -154,6 +154,12 @@ describe('who comes to a post and who leaves it', () => {
     // News of a game saved before the details were told keep their plain sentence.
     expect(told('execLeft', {})).toBe('Un dirigente lascia Alfa.');
     expect(told('courseChanged', {})).toBe('Alfa cambia rotta.');
+  });
+
+  test('who leaves for a company of the player’s is named, with where they go', () => {
+    const to = { toId: 21, toName: 'Beta' };
+    expect(told('execLeft', { area: 'product', how: 'poached', ...to })).toBe('Lia Sala lascia Alfa, dove seguiva il prodotto, e passa a Beta.');
+    expect(told('ceoChanged', { how: 'poached', leftId: 9, leftName: 'Ugo Riva', ...to })).toBe('Ugo Riva lascia la guida di Alfa e passa a Beta. Arriva Lia Sala.');
   });
 
   test('every reason for leaving has its words', () => {

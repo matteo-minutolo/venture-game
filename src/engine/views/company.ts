@@ -15,6 +15,7 @@ import { sharesForSale } from '../pending';
 import { age } from '../people';
 import { redView } from './red';
 import { hash01 } from '../rng';
+import { asksToRise, leadAsksPart } from '../sought';
 import { governanceView } from '../teamViews';
 import { PUBLIC } from '../types';
 import type { Company, Id, World } from '../types';
@@ -177,6 +178,7 @@ function liveView(w: World, obs: Id, c: Company): CompanyView {
     asked: askedViews(w, obs, [c.id]),
     ...mandateView(w, obs, c),
     founded: foundedView(w, obs, c),
+    ...(obs === w.playerId && leadAsksPart(w, c) && { leadAsksPart: true as const, ...(Object.values(c.execs).some((exec) => exec !== null && asksToRise(w, c, exec.personId)) && { someAskPart: true as const }) }),
     ...(red !== null && { red }),
     ...(holding !== null && { holding }),
     ...(pact !== null && { pact }),

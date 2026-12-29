@@ -51,6 +51,8 @@ export interface Params {
   companyId?: Id;
   /** Whose card is on show. */
   personId?: Id;
+  /** Of a card: they have come for what may be asked of that person. */
+  ask?: true;
   /** The vote to bring into view. */
   motionId?: Id;
   /** The search for people that was open on that page: whoever comes back from the card of one of them finds it as it was. */

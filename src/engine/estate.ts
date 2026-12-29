@@ -121,10 +121,10 @@ const goesOnWith = (w: World, familyId: Id, deadId: Id, id: Id): boolean => carr
  * Of what the rule gives, the companies: a family leaves them to who goes on with its name, and to who has married into another a part of theirs (`HouseParams.ways.marriedOut`), or none; what they would have had is of
  * the others, each by their part. As the rule has it where nobody goes on with it.
  */
-function ofCompanies(w: World, deadId: Id, rule: Parts): Parts {
+function ofCompanies(w: World, deadId: Id, rule: Parts, less = w.pack.params.houses.ways.marriedOut): Parts {
   const familyId = nameOf(w, deadId);
   if (familyId === null) return rule;
-  const weights = new Map([...rule.keys()].map((id) => [id, goesOnWith(w, familyId, deadId, id) ? 1000 : Math.round(1000 * w.pack.params.houses.ways.marriedOut)]));
+  const weights = new Map([...rule.keys()].map((id) => [id, goesOnWith(w, familyId, deadId, id) ? 1000 : Math.round(1000 * less)]));
   if (new Set(weights.values()).size === 1) return rule;
   const den = [...rule.values()].reduce((all, one) => all * one.den, 1n), partOf = (id: Id): bigint => ((rule.get(id)!.num * den) / rule.get(id)!.den) * BigInt(weights.get(id)!);
   const all = [...rule.keys()].reduce((sum, id) => sum + partOf(id), 0n), parts: Parts = new Map();
@@ -167,7 +167,7 @@ function divideUp(total: number, parts: Parts, order: readonly Id[]): Map<Id, nu
 export function divide(w: World, deadId: Id, onlyId: Id | null = whoHasTheRest(w, deadId)): EstatePart[] {
   const will = w.wills[deadId];
   const rule: Parts = onlyId === null ? byRule(w, deadId) : new Map([[onlyId, ALL]]);
-  const companies = onlyId === null ? ofCompanies(w, deadId, rule) : rule;
+  const companies = onlyId === null ? ofCompanies(w, deadId, rule) : rule, money = onlyId === null ? ofCompanies(w, deadId, rule, w.pack.params.houses.ways.marriedOutMoney) : rule;
   /** What a line of the will says, whoever is no more replaced by the rule. */
   const parted = (line: readonly Bequest[], rule: Parts): Parts => {
     if (line.length === 0) return rule;
@@ -190,7 +190,7 @@ export function divide(w: World, deadId: Id, onlyId: Id | null = whoHasTheRest(w
   };
   const cash = balance(w, deadId);
   if (cash > 0) {
-    for (const [id, sum] of divideUp(cash, sayOf(will?.cash, rule), order)) {
+    for (const [id, sum] of divideUp(cash, sayOf(will?.cash, money), order)) {
       if (sum === 0) continue;
       of(id).cash = sum;
       of(id).gross += sum;
@@ -297,8 +297,8 @@ export function slightsOf(w: World, deadId: Id, parts: readonly EstatePart[]): S
   const familyId = nameOf(w, deadId), cash = parts.reduce((sum, part) => sum + part.cash, 0);
   return [...byRule(w, deadId)].flatMap(([personId, { num, den }]): Slight[] => {
     // Whoever has married into another family knows that the companies stay with the name: theirs is a part of the money.
-    const whole = familyId !== null && !goesOnWith(w, familyId, deadId, personId) ? cash : all;
-    const enough = below * Number((BigInt(whole) * num) / den), theirs = had.get(personId) ?? 0;
+    const whole = familyId !== null && !goesOnWith(w, familyId, deadId, personId) ? cash * w.pack.params.houses.ways.marriedOutMoney : all;
+    const enough = below * Number((BigInt(Math.floor(whole)) * num) / den), theirs = had.get(personId) ?? 0;
     if (theirs >= enough || personId === against || isMinor(w, personId)) return [];
     return [{ personId, against, weight: Math.round(least + (most - least) * (1 - theirs / enough)) }];
   });

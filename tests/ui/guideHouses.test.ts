@@ -1,0 +1,50 @@
+/** The figures that the guide, the decisions and the page say of the great families are those of the rules: a text cannot read them, so this does. Those with an asterisk may move with the calibration: then this says which sentences go with them. */
+import { readFileSync } from 'node:fs';
+import { describe, expect, test } from 'vitest';
+import events from '../../src/datapacks/fittizio-it/houseEvents.json';
+import houses from '../../src/datapacks/fittizio-it/houses.json';
+import { fmtMoney } from '../../src/i18n/format';
+import { housesPage } from '../../src/i18n/housesPage';
+
+const guide = readFileSync('docs/come-provare.md', 'utf8'), said = readFileSync('docs/decisioni-strato-4d.md', 'utf8');
+const NUMBERS: Record<number, string> = { 1: 'primo', 2: 'due', 4: 'quattro', 6: 'sei', 10: 'dieci', 15: 'quindici', 20: 'venti' };
+const { rise, fall, ties, prestige, news, perScale } = houses, part = `${Math.round(100 * rise.votes)}%`;
+
+describe('the figures of the great families', () => {
+  test('how many there are, and what makes one', () => {
+    expect(said).toContain(`Nel mondo ci sono ${NUMBERS[perScale]}* famiglie`);
+    expect(guide).toContain(`ci sono ${NUMBERS[perScale]} famiglie`);
+    expect(said).toContain(`almeno il ${part}* dei voti`);
+    expect(guide).toContain(`almeno il ${part}* dei voti`);
+    for (const text of [guide, said]) expect(text).toContain(`fra le ${rise.richest}* persone più ricche`);
+    expect(guide).toContain(`${rise.stars} stelle*`);
+    expect(said).toContain(`almeno ${rise.stars} stelle*`);
+    expect(said).toContain(`fra le ${fall.richest}* persone più ricche`);
+    expect(said).toContain(`per ${NUMBERS[fall.years]} anni* non ha più niente`);
+  });
+
+  test('that to lead makes more than three times as much of a name as to have the largest part', () => {
+    expect(1 / prestige.heldPart).toBeGreaterThan(3);
+    for (const text of [housesPage.nameWorth, housesPage.nameWorthOne]) expect(text).toContain('più del triplo, se le guida uno di voi');
+    expect(said).toContain('sale più del triplo*');
+  });
+
+  test('how ties begin, how long they last, and what peace costs', () => {
+    expect(said).toContain(`da ${NUMBERS[ties.partnersYears]} anni* da soci`);
+    expect(guide).toContain(`dopo ${NUMBERS[ties.partnersYears]} anni* da soci`);
+    expect(said).toContain(`Durano almeno ${NUMBERS[ties.allianceYears]} anni*`);
+    expect(said).toContain(`Durano ${NUMBERS[ties.feudYears]} anni*`);
+    expect(said).toContain(`${NUMBERS[ties.mostOurs]}* alleanze e ${NUMBERS[ties.mostOurs]}* liti insieme.** Le altre ${NUMBERS[ties.most]}*`);
+    expect(said).toContain(`l'${100 * ties.peacePart}%* di quello che possiede l'altra famiglia, e almeno ${fmtMoney(ties.peaceLeast).replaceAll('\u00a0', ' ')}*`);
+    expect(ties.restMonths).toBe(12);
+    for (const text of [guide, said]) {
+      expect(text).toContain('er il primo anno* non');
+      expect(text).toContain(`almeno il ${100 * ties.partnersPart}%* di`);
+    }
+  });
+
+  test('how much one hears of them', () => {
+    expect(said).toContain(`al massimo ${NUMBERS[news.aYear]}* notizie l'anno`);
+    expect(said).toContain(`Ci sono ${events.length} eventi nuovi`);
+  });
+});

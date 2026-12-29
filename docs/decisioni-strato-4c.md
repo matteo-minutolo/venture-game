@@ -12,6 +12,8 @@ I numeri con l'asterisco (*) possono cambiare con la taratura.
 - **La tassa è come nella realtà.** Ogni erede non paga niente fino a 1 milione di euro. Su quello che riceve in più paga il 5%.
 - **Senza testamento si divide in parti uguali** fra chi hai sposato e i figli.
 - **Capacità e incarichi non si ereditano.** Chi continua ha i suoi.
+- **Nessun altro freno per le famiglie che non fanno niente.** Resta la tassa leggera.
+- **Il tono del giorno della morte va bene così.**
 - **Nessuna morte improvvisa.** Prima c'è sempre un segno: almeno sei mesi, due dopo i 90 anni. Il gioco non dice mai il giorno.
 
 ## Cose che devi sapere
@@ -106,11 +108,6 @@ Misure e trucchi provati sono in `docs/calibrazione-strato-4c.md`.
 - **Il patto non obbliga a offrire le quote agli altri** prima di venderle. Se è sbagliata: un parente fa entrare un estraneo.
 - **Mentre il tempo corre, la pagina Eredità si aggiorna più di rado.** Rifare i conti è pesante e rallenterebbe il gioco. Se è sbagliata: una cifra ti sembra in ritardo.
 
-## Domande per te
-
-- **Vuoi un altro freno per le famiglie che non fanno niente?** Non l'abbiamo aggiunto: la tassa leggera l'hai scelta tu.
-- **Il tono del giorno della morte è giusto?**
-
 ## Difetti minori lasciati aperti
 
 - Donare quote fa piacere a chi le riceve; donare soldi oggi non cambia che cosa pensa di te.
@@ -118,4 +115,4 @@ Misure e trucchi provati sono in `docs/calibrazione-strato-4c.md`.
 
 ## Rimandato
 
-- **«Grandi famiglie»**: matrimoni, alleanze e liti fra le famiglie più importanti del mondo. Da lì queste regole varranno per tutti.
+- **«Grandi famiglie»**: matrimoni, alleanze e liti fra le famiglie più importanti del mondo. Con quella consegna, nelle partite nuove, queste regole valgono per tutti: `docs/decisioni-strato-4d.md`.

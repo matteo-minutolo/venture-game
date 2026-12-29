@@ -1,0 +1,84 @@
+# Decisioni dello strato 4, quarta consegna: «Grandi famiglie»
+
+**Nel mondo ci sono venti* famiglie importanti. Si sposano, si alleano, litigano, salgono e cadono. Anche la tua può diventare una di loro.**
+
+Qui trovi che cosa è bene sapere prima di provare, le scelte fatte al posto tuo e i difetti rimasti. Ogni scelta si può cambiare: basta chiederlo.
+Che cosa provare è in `docs/come-provare.md`.
+
+I numeri con l'asterisco (*) possono cambiare con la taratura.
+
+## Cose che devi sapere
+
+### Chi sono
+
+- **Una grande famiglia conta in un'azienda importante.** In un'azienda matura o in borsa ha almeno il 20%* dei voti, e nessuno ne ha di più.
+- **In più chi la guida è ricco o famoso**: è fra le 500* persone più ricche, o ha almeno 3 stelle* di fama.
+- **I posti sono venti***. Quando una cade, il posto va a chi lo merita di più.
+- **Cade chi per dieci anni* non ha più niente che la regga.** Bastano una di queste tre cose: il 20% di un'azienda importante, uno di loro fra le 100* persone più ricche, o un nome da 3 stelle.
+- **Le trovi in *Famiglia*, alla voce Grandi famiglie**, e in *Classifiche*. Di ognuna vedi chi la guida, chi ne fa parte, le aziende, l'albero.
+
+### La tua famiglia
+
+- **Diventa grande con la stessa misura delle altre**, e non toglie il posto a nessuna. La pagina ti dice che cosa hai già e che cosa manca.
+- **Quel giorno il gioco si ferma e te lo dice.**
+- **Il suo nome vale da una a cinque stelle.** Sale negli anni in cui vanno bene le aziende importanti dove contate di più. Se le guida uno di voi, sale più del triplo*.
+- **Il nome scende** con i fallimenti, con i litigi e se per anni non fate niente.
+- **Un nome famoso aiuta i figli**: da grandi partono già conosciuti. Non cambia capacità, prezzi o voti.
+
+### Alleanze
+
+- **Nascono da un matrimonio, o da dieci anni* da soci.** Dopo dieci anni da soci puoi proporla tu: non costa niente.
+- **Durano almeno quindici anni***, e comunque finché dura il matrimonio.
+- **Che cosa ti danno**: quando un alleato è in dubbio su un voto, un prezzo o una persona da scegliere, sta più facilmente dalla tua parte. Mai contro un suo interesse chiaro.
+- **Un'alleata ti presenta la sua gente**, e anche quella delle altre grandi famiglie.
+- **La tua famiglia può avere quattro* alleanze e quattro* liti insieme.** Le altre due* per tipo.
+
+### Liti
+
+- **Cominciano** quando ti separi, quando prendi un'azienda contro il voto di una di loro, quando mandi via chi la guida, o quando un erede si sente messo da parte.
+- **Fra le altre famiglie** nascono soprattutto quando una toglie all'altra un mercato.
+- **Durano quindici anni*** e poi si spengono da sole.
+- **La pace si compra**: costa l'1%* di quello che possiede l'altra famiglia, e almeno € 100.000*. Per il primo anno* non ne vogliono sentir parlare. Poi costa meno, anno dopo anno.
+
+### Come le conosci
+
+- **Compra almeno il 5%* di un'azienda dove una di loro ha almeno altrettanto.** Da quel giorno ti presentano la loro gente. La pagina dice qual è oggi la strada che costa meno.
+- **Poi le incontri in *Conoscere qualcuno*, alla voce Tra amici.** Prima delle nozze leggi che cosa cambia fra le due famiglie, e che cosa succede se vi separate.
+
+### Il resto
+
+- **Nelle partite nuove la tassa di successione la pagano tutti**: niente fino a 1 milione per ogni erede, il 5% su quello che riceve in più. Anche le altre famiglie scrivono testamenti e dividono.
+- **Ci sono 12 eventi nuovi.** Ne arriva al massimo uno l'anno.
+- **Sulle famiglie degli altri leggi al massimo sei* notizie l'anno.** Quelle che riguardano te arrivano sempre.
+- **Nelle tue vecchie partite c'è solo la tua famiglia.** Il loro mondo resta com'era, e la pagina lo spiega.
+- **Chi ha il nome di una persona vera non entra in nessuna famiglia.** Il gioco non gli inventa parenti, matrimoni o malattie.
+
+## Che cosa hanno detto le prove
+
+PROVE
+
+## Decisioni prese al posto tuo
+
+- **Basta un quinto dei voti, non più di metà.** Dopo un secolo quasi nessuno ha più della metà di una grande azienda: con quella regola le famiglie sparivano, da venti a cinque. Se è sbagliata: ti sembra grande chi conta poco.
+- **Per salire bastano i primi 500, per restare con i soli soldi servono i primi 100.** Con 100 anche per salire non ci riusciva quasi nessuno. Con 500 anche per restare non cadeva quasi mai nessuno. Se è sbagliata: ti sembra troppo facile, o troppo lento.
+- **Guidare vale più che possedere.** Se è sbagliata: hai tante quote, e il nome non cresce.
+- **Un'alleanza non fa mai regali.** Sposta solo chi era in dubbio. Se è sbagliata: sposarsi con una grande famiglia ti sembra inutile.
+- **Separarsi fa nascere una lite**, e costa un po' di prestigio a tutte e due. Se è sbagliata: ti sembra una punizione.
+- **Sposare bene è una strada del gioco.** È lenta: serve una vita, e quello che eredita chi hai sposato arriva ai vostri figli, non a te. Se è sbagliata: chi sposa bene va più lontano di chi fonda bene.
+- **Al posto di un bambino che guida la famiglia risponde un adulto.** Se è sbagliata: non capisci con chi parli.
+
+## Domande per te
+
+- **Vedere le altre famiglie salire e cadere ti interessa, o resta sullo sfondo?** Possiamo raccontarle di più o di meno.
+- **Diventare una grande famiglia richiede circa quarant'anni a chi parte da niente. Ti sembra giusto?**
+
+## Difetti minori lasciati aperti
+
+- Le notizie sulle famiglie non hanno un filtro loro: dopo molti anni è difficile ritrovarle.
+- Se una lista di famiglie ha due cognomi uguali, le distingui da chi le guida.
+- Se un'azienda viene comprata in borsa un po' alla volta, non nasce nessuna lite: nessuno ha votato.
+
+## Rimandato
+
+- **«Popolarità pubblica»**: giornali, social, trattamento VIP.
+- **Mondo reale**: aziende, marchi e persone vere.

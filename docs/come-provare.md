@@ -8,7 +8,57 @@ Una partita cominciata prima tiene i numeri di allora.
 Fondare è un rischio vero: nelle prove uno sconosciuto che comincia con il minimo perde quasi sempre l'azienda entro cinque anni.
 Con più soldi e scelte sensate se ne salvano circa quattro su dieci; a chi è già famoso va bene circa tre volte su quattro.
 
-## Novità da provare per prima: l'eredità
+## Novità da provare per prima: le grandi famiglie
+
+**Nel mondo ci sono venti famiglie importanti: si sposano, si alleano, litigano, salgono e cadono. Puoi conoscerle, sposarne una, o diventare una di loro.** Trovi tutto in *Famiglia*, nel menu, alla voce **Grandi famiglie**.
+
+I numeri con l'asterisco (*) possono cambiare con la taratura.
+
+**Serve una partita nuova.** In quelle vecchie c'è solo la tua famiglia, e il loro mondo resta com'era.
+
+### 1. Guarda chi sono
+
+1. Comincia una partita con un personaggio ricco: arrivi prima alle cose da provare.
+2. Apri *Famiglia*, poi **Grandi famiglie**. A sinistra c'è l'elenco. Lo puoi ordinare per nome, prestigio, quanto possiedono o aziende.
+3. Scegli una famiglia. A destra leggi perché conta, chi ne fa parte, le sue aziende e come sta con la tua.
+4. Premi **Albero** per vedere nonni, figli e matrimoni.
+
+### 2. Fatti presentare
+
+1. Nella pagina della tua famiglia leggi **A che cosa servono**. In fondo c'è la famiglia che oggi è meno cara da conoscere, e l'azienda.
+2. Compra almeno il 5%* di quell'azienda.
+3. Apri *Famiglia*, premi **Conoscere qualcuno** e scegli **Tra amici**: adesso c'è anche la loro gente.
+
+### 3. Sposa qualcuno di loro
+
+1. Invita una persona di una grande famiglia, e fai passare qualche mese insieme.
+2. Prima delle nozze leggi che cosa cambia: le due famiglie diventano alleate.
+3. Torna su **Grandi famiglie**: trovi da quando siete alleati, perché, e che cosa vi dà.
+4. **Senza matrimonio** si può lo stesso: dopo dieci anni* da soci premi **Proponi un'alleanza**.
+
+### 4. Litiga, e fai pace
+
+1. Il modo più rapido è separarsi. Prima di confermare leggi che comincia una lite, quanto può durare e quanto costerebbe la pace.
+2. Per il primo anno* non vogliono sentir parlare di pace. Dopo, sulla loro pagina, premi **Offri la pace**: il prezzo scende con gli anni.
+3. Guarda i voti nelle loro aziende: quando sono in dubbio, chi è in lite con te è più facile che stia contro.
+
+### 5. Diventa una grande famiglia
+
+1. Nella pagina della tua famiglia leggi **Che cosa serve per diventarlo**: accanto a ogni cosa c'è scritto **Fatto** o **Manca**.
+2. Servono almeno il 20%* dei voti di un'azienda matura o in borsa, dove nessuno ne ha di più. E devi essere fra le 500* persone più ricche, o avere 3 stelle* di fama.
+3. **Ci vuole tempo**: nelle prove, a chi parte da niente e gioca bene, quasi quarant'anni. Chi parte ricco ci arriva prima.
+4. Quel giorno il gioco si ferma. Da lì guarda **Il nome della tua famiglia**: sale più in fretta se le aziende le guida uno di voi.
+
+Dimmi soprattutto:
+
+- dopo cinque minuti sulla pagina, hai capito a che cosa serve conoscere queste famiglie?
+- un'alleanza o una lite ti ha fatto cambiare una decisione?
+- diventare una grande famiglia ti sembra un traguardo, o succede senza che tu ci pensi?
+- le notizie sugli altri ti incuriosiscono, o le salti?
+
+Scelte fatte al posto tuo e cose da sapere: `docs/decisioni-strato-4d.md`.
+
+## Già uscito prima: l'eredità
 
 **Il tuo personaggio può morire o ritirarsi, e la partita continua con un parente.** Trovi tutto in *Famiglia*, nel menu, alle voci **Eredità** e **Storia**.
 
@@ -63,9 +113,6 @@ I numeri con l'asterisco (*) possono cambiare con la taratura.
 
 Dimmi soprattutto:
 
-- prima di firmare, avevi capito chi avrebbe avuto che cosa e chi avrebbe comandato?
-- il giorno della morte è raccontato con il tono giusto?
-- quando continui con un'altra persona ti sembra la stessa partita, o un'altra?
 - la tassa ti fa pensare prima, o non la senti?
 - il libro ti fa venire voglia di andare avanti?
 
@@ -523,7 +570,6 @@ Nei primi trent'anni di gioco non cambia nulla. Poi, poco alla volta:
 
 Non puoi ancora fare debiti. Altre cose arrivano con gli strati seguenti:
 
-4. Le **grandi famiglie**: matrimoni, alleanze e liti fra le famiglie più importanti del mondo.
 5. **Popolarità pubblica**: media, social, trattamento VIP.
 6. **Mondo reale**: aziende, marchi e persone vere, e cura grafica.
 
@@ -537,7 +583,7 @@ Non puoi ancora fare debiti. Altre cose arrivano con gli strati seguenti:
 - **Partite lunghissime.** Il salvataggio che si bloccava nell'anno 2155 è corretto, e una partita ora arriva all'anno 300 senza problemi: circa 29 MB di salvataggio, da 3 a 4 secondi di calcolo per ogni anno di gioco. Dal trentesimo anno entrano poco alla volta alcune regole nuove, spiegate qui sopra. Se una partita si danneggia, un riquadro rosso lo dice: puoi tornare all’ultimo salvataggio buono, o scaricare una copia da mandare a chi deve esaminarla.
 - Nelle partite cominciate prima che esistessero il Profilo e i conti sulle offerte, la Storia di un'azienda riporta solo ciò che il gioco ricordava ancora (non gli aumenti di capitale di molti anni fa), e per le azioni che avevi già il rendimento annuo è «non disponibile»: il gioco non sapeva quando le avevi comprate, e non inventa una data. Per quelle che compri da ora in poi c'è.
 
-L'elenco completo delle scelte fatte e dei difetti minori è in `docs/decisioni-strato-4b.md`, `docs/decisioni-strato-4a.md`, `docs/decisioni-strato-3c.md`, `docs/decisioni-strato-3b.md`, `docs/decisioni-strato-3a.md`, `docs/decisioni-strato-2c.md`, `docs/decisioni-strato-2b.md` e `docs/decisioni-strato-2a.md`.
+L'elenco completo delle scelte fatte e dei difetti minori è in `docs/decisioni-strato-4d.md`, `docs/decisioni-strato-4c.md`, `docs/decisioni-strato-4b.md`, `docs/decisioni-strato-4a.md`, `docs/decisioni-strato-3c.md`, `docs/decisioni-strato-3b.md`, `docs/decisioni-strato-3a.md`, `docs/decisioni-strato-2c.md`, `docs/decisioni-strato-2b.md` e `docs/decisioni-strato-2a.md`.
 
 ## Segnalare un problema
 

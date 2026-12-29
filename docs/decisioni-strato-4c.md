@@ -30,6 +30,7 @@ I numeri con l'asterisco (*) possono cambiare con la taratura.
 - **Se eri l'unico socio, da quel giorno non lo sei più**: nasce un consiglio, che decide rotta e capitale.
 - **Chi ha già un posto lo lascia il giorno in cui arriva da te**, e la sua azienda cerca qualcun altro.
 - **Se c'è un consiglio decide lui**, alla riunione dopo. Senza consiglio, e se l'azienda la guidi tu, vale da subito.
+- **La parte che chiede va data tutta**, il giorno in cui arriva. Contano anche le quote che hai in una holding tutta tua. Se nel frattempo le hai vendute, regalate o messe in una holding con altri soci, non viene: la votazione si annulla, te lo dice, e l'azienda resta a chi la guida.
 - **Le persone con un nome vero non hanno un volto**, come nel resto del gioco.
 
 ### Il testamento

@@ -49,7 +49,7 @@ export const search = {
   confirm: { founding: '{name} alla guida?', ceo: '{name} alla guida di {company}?', cLevel: 'Assumi {name}?' },
   text: {
     founding: '{name} guiderà l’azienda dal giorno in cui la fondi.', ceo: '{name} guida {company} da oggi.', cLevel: '{name} comincia oggi in {company}, area {area}.',
-    board: 'Proponi {name} per guidare {company}. Decide il consiglio, alla prossima riunione. Se passa, comincia quel giorno.', shareholders: 'Proponi {name} per guidare {company}. Decidono i soci, con un voto. Se passa, comincia quel giorno.',
+    board: 'Proponi {name} per guidare {company}. Decide il consiglio, alla prossima riunione. Se passa, comincia quel giorno. Se intanto cambia idea, l’azienda sceglie qualcun altro.', shareholders: 'Proponi {name} per guidare {company}. Decidono i soci, con un voto. Se passa, comincia quel giorno. Se intanto cambia idea, l’azienda sceglie qualcun altro.',
   },
   /** That day: today, the day the company is founded, or that of the vote. */
   leavesThen: { today: 'Oggi stesso lascia {company}, che cercherà qualcun altro.', founding: 'Quel giorno lascia {company}, che cercherà qualcun altro.', vote: 'Quel giorno lascia {company}, che cercherà qualcun altro.' },
@@ -57,7 +57,7 @@ export const search = {
   seatsThen: 'Non avrà più tempo per {n} posti in consiglio, e li lascia.', seatThen: 'Non avrà più tempo per un posto in consiglio, e lo lascia.',
   pay: 'Compenso al mese', aMonth: '{pay} al mese', paidBy: 'Lo paga l’azienda.',
   asksPart: 'Quote che chiede', left: 'Quote che ti restano', pool: 'Messe da parte per i dirigenti', fromTo: 'da {now} a {after}',
-  mine: 'Le tue quote', givesPart: 'Le quote che chiede escono dalle tue.',
+  mine: 'Le tue quote', givesPart: 'Le quote che chiede escono dalle tue.', givesThrough: 'Le quote che chiede escono dalle tue, e da quelle della tua holding.',
   losesHalf: 'Non avrai più della metà delle quote: gli altri soci insieme potranno mettere qualcun altro alla guida.',
   losesHalfWithPool: 'Quando avrai dato via anche le quote messe da parte per i dirigenti, non avrai più della metà: gli altri soci insieme potranno mettere qualcun altro alla guida.',
   startsBoard: 'Non sarai più l’unico socio, e nasce un consiglio: rotta e capitale li decide lui, non più tu da solo.',

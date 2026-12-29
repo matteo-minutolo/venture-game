@@ -84,7 +84,7 @@ const LIFE_NEWS: readonly NewsKind[] = ['lifeSettled', 'lifeClosed', 'loanEnded'
 const isGroupNews = ({ kind, data, concernsPlayer }: News): boolean => concernsPlayer && (kind === 'holdingBlocked' || kind === 'othersJoined' || (kind === 'groupChanged' && data.what === 'forced'));
 
 /** Of the great families only what comes to be, or ends, between that of the player and another, what their name is worth, and whether theirs is one: not what they have just asked for, paid or chosen. */
-const isHouseNews = (w: World, { kind, data }: News): boolean => (kind === 'prestigeChanged' || ((kind === 'houseRose' || kind === 'houseFell') && data.ours === 1) || ((kind === 'allianceMade' || kind === 'feudBegun' || kind === 'houseTieOver' || kind === 'allianceWorn') && data.why !== 'asked' && data.why !== 'card' && data.how !== 'peace'))
+const isHouseNews = (w: World, { kind, data }: News): boolean => (kind === 'prestigeChanged' || kind === 'mayAlly' || ((kind === 'houseRose' || kind === 'houseFell') && data.ours === 1) || ((kind === 'allianceMade' || kind === 'feudBegun' || kind === 'houseTieOver' || kind === 'allianceWorn') && data.why !== 'asked' && data.why !== 'card' && data.how !== 'peace'))
   && [data.houseId, data.withId].includes(playedHouse(w) ?? -1);
 
 /** A price that somebody has named to them, or what has come of one: not one that they have just named. */

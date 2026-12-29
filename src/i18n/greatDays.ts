@@ -13,6 +13,10 @@ export const greatDays = {
 
 const ageOf = (age: number): string => (age === 0 ? familyPage.ageNone : age === 1 ? familyPage.ageOne : fill(familyPage.age, { n: fmtNumber(age) }));
 
+/** After the title, in a notice: that a wedding has made allies of the two families. */
+export const alliedText = ({ kind, house, allianceYears }: GreatDayView): string | null =>
+  (kind === 'greatHouse' || house === undefined || allianceYears === undefined ? null : fillFamily('La tua famiglia e i {family} ora sono alleati.', { family: house.name }));
+
 /** `title` alone says all of it, in a notice too; `mySex`: of the player, for what is said of the two together. */
 export function greatDayText({ kind, person, other, relation, age, how, house, allianceYears, why }: GreatDayView, mySex: 'm' | 'f' | null): { title: string; text: string | null } {
   const { firstName: name, sex } = person;
@@ -32,7 +36,7 @@ export function greatDayText({ kind, person, other, relation, age, how, house, a
       return how === 'adopted' ? { title: say('{name} è a casa: è tu{o figlio|a figlia}.'), text: say('Benvenut{o|a}.') }
         : { title: say('È nat{o|a} {name}, tu{o figlio|a figlia}.'), text: say('Benvenut{o|a}. Per un po’ dormirete poco.') };
     case 'childWedding':
-      return { title: say('{who} {name} si è sposat{o|a}.', { who: capital(yourRelation('child', sex)) }), text: other === null ? null : [say('{other} entra in famiglia.'), ...allied].join(' ') };
+      return { title: say(other === null ? '{who} {name} si è sposat{o|a}.' : '{who} {name} ha sposato {other}.', { who: capital(yourRelation('child', sex)) }), text: other === null ? null : [say('{other} entra in famiglia.'), ...allied].join(' ') };
     case 'grandchild':
       return { title: say('È nat{o|a} {name}, {who}.', { who: yourRelation('grandchild', sex) }), text: other === null ? null : say('È figli{o|a} di {parent}.', { parent: other.firstName }) };
   }

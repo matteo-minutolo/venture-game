@@ -10,6 +10,7 @@ import { relationWord } from '../../../i18n/family';
 import { estatePage } from '../../../i18n/estatePage';
 import { fmtNames, fmtNumber } from '../../../i18n/format';
 import { fill } from '../../../i18n/it';
+import { fillFamily } from '../../../i18n/surnames';
 import { ageText } from '../family/words';
 import { LifeFact } from '../person/Life';
 import { PersonFace } from '../person/Portrait';
@@ -85,6 +86,7 @@ function Rest({ day, isAlive }: { day: HeirDayView; isAlive: boolean }) {
           {seats.length > 0 && <li>{fill(isMinor ? t.seatMinor : seats.length === 1 ? t.seat : t.seats, { companies: someOf(seats) })}</li>}
           {firstMonth !== null && <li className="weak" data-testid="first-month">{firstMonthOf(firstMonth)}</li>}
           {houseM > 0 && <li>{fill(t.house, { sum: moneyText(houseM) })}</li>}
+          {(['alliance', 'feud'] as const).map((kind) => { const names = (day.ties ?? []).filter((tie) => tie.kind === kind).map((tie) => fillFamily('i {name}', { name: tie.name })); return names.length > 0 && <li key={kind}>{fill(t.houseTies[kind], { names: fmtNames(names) })}</li>; })}
           <li>{t.yoursToDo}</li>
           <li>{say(t.friends, person.sex)}</li>
         </ul>

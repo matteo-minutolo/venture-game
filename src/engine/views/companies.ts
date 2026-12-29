@@ -1,6 +1,7 @@
 /** The list of companies: what of each is told in a row, and how the list is filtered and sorted. */
 import { stake } from '../captable';
 import { estimate, eyesOn, growthTrend } from '../knowledge';
+import { feudsIfTaken } from '../houseTies';
 import { isOnTheMarket, targetBlock } from '../mandate';
 import { canPayAsked } from '../mna';
 import { hasOpenRound } from '../rounds';
@@ -8,6 +9,7 @@ import type { Company, Id, SectorPhase, Stage, Trend, World } from '../types';
 import { companiesById } from '../util';
 import type { CompanyFilter, CompanyRow, CompanySort, PurchaseTarget } from '../viewTypes';
 import { byItalian, offerOf, phaseOf, rowOf, stateOf } from './common';
+import { feudView } from './houses';
 
 const STAGE_ORDER: Record<Stage, number> = {
   idea: 0, seed: 1, early: 2, growth: 3, mature: 4, decline: 5,
@@ -112,8 +114,9 @@ export function purchaseTargetsView(
   const from = Math.max(0, offset);
   return {
     total: found.length,
-    rows: found.slice(from, from + Math.max(0, limit)).map(({ target, canPay }) => ({
-      row: rowOf(w, obs, target), canPay, block: targetBlock(w, obs, c, target.id, premiumPermille),
-    })),
+    rows: found.slice(from, from + Math.max(0, limit)).map(({ target, canPay }) => {
+      const feud = feudView(w, feudsIfTaken(w, target, c.id));
+      return { row: rowOf(w, obs, target), canPay, block: targetBlock(w, obs, c, target.id, premiumPermille), ...(feud !== null && { feud }) };
+    }),
   };
 }

@@ -100,7 +100,7 @@ export function mkWorld(seed: number): World {
     pacts: {},
     passing: null,
     houses: {},
-    houseTies: [],
+    houseTies: [], houseNews: [],
     nextHouseKinId: GREAT_FROM,
     holdingCash: {},
   };

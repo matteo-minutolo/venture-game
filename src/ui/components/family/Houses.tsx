@@ -15,7 +15,7 @@ import { EstimateText } from '../EstimateText';
 import { Fame } from '../Governance';
 import { nameOf, yearOf } from '../estate/words';
 import { PersonFace } from '../person/Portrait';
-import { House, HouseAlone } from './House';
+import { House, HouseAlone, ownText } from './House';
 import { ageText } from './words';
 import { Tree } from './Tree';
 import './houses.css';
@@ -25,20 +25,20 @@ const MOST = 100;
 const SORTS: readonly HouseSort[] = ['name', 'worth', 'prestige', 'companies'];
 
 /** «Alleati dal 2055», for that of the player and the family. */
-const tieText = ({ tie, isMine }: HouseRow): string => (isMine ? t.mine : tie === null ? t.noTie : fill(t.tie[tie.kind], { year: yearOf(tie.sinceIso) }));
+const tieText = ({ tie, isMine, mayAlly }: HouseRow): string => (isMine ? t.mine : tie === null ? mayAlly === true ? t.mayAlly : t.noTie : fill(t.tie[tie.kind], { year: yearOf(tie.sinceIso) }));
 
 function Row({ row, isChosen, tab }: { row: HouseRow; isChosen: boolean; tab: Record<string, unknown> }) {
-  const { name, head, prestige, worth, companies, tie, isMine } = row;
+  const { name, head, prestige, worth, companies, tie, isMine, mayAlly } = row, own = ownText(row);
   return (
     <button {...tab} type="button" className={`house-row${isChosen ? ' chosen' : ''}${isMine ? ' mine' : ''}`}>
       <span className="house-who">
         <PersonFace id={head.person.id} name={nameOf(head.person)} size="card" />
         <span><strong>{name}</strong><small className="quiet">{fill(t.head, { name: head.person.firstName, age: ageText(head.age) })}</small></span>
       </span>
-      <span className="house-worth"><EstimateText value={{ ...worth, exact: worth.low === worth.high }} /></span>
+      <span className="house-worth"><EstimateText value={{ ...worth, exact: worth.low === worth.high }} />{own !== null && <small className="quiet">{own}</small>}</span>
       <span><Fame stars={prestige} /></span>
       <span className="num house-count">{fmtNumber(companies)}</span>
-      <span className={`house-tie${isMine ? ' mine' : tie === null ? ' quiet' : ` ${tie.kind}`}`} aria-label={!isMine && tie === null ? t.noTieSaid : undefined}>{tieText(row)}</span>
+      <span className={`house-tie${isMine ? ' mine' : tie === null ? mayAlly === true ? ' may' : ' quiet' : ` ${tie.kind}`}`} aria-label={!isMine && tie === null && mayAlly !== true ? t.noTieSaid : undefined}>{tieText(row)}</span>
     </button>
   );
 }

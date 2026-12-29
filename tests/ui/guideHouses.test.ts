@@ -8,7 +8,7 @@ import { housesPage } from '../../src/i18n/housesPage';
 
 const guide = readFileSync('docs/come-provare.md', 'utf8'), said = readFileSync('docs/decisioni-strato-4d.md', 'utf8');
 const NUMBERS: Record<number, string> = { 1: 'primo', 2: 'due', 4: 'quattro', 6: 'sei', 10: 'dieci', 15: 'quindici', 20: 'venti' };
-const { rise, fall, ties, prestige, news, perScale } = houses, part = `${Math.round(100 * rise.votes)}%`;
+const { rise, fall, market, ties, prestige, news, perScale } = houses, part = `${Math.round(100 * rise.votes)}%`;
 
 describe('the figures of the great families', () => {
   test('how many there are, and what makes one', () => {
@@ -19,7 +19,7 @@ describe('the figures of the great families', () => {
     for (const text of [guide, said]) expect(text).toContain(`fra le ${rise.richest}* persone più ricche`);
     expect(guide).toContain(`${rise.stars} stelle*`);
     expect(said).toContain(`almeno ${rise.stars} stelle*`);
-    expect(said).toContain(`fra le ${fall.richest}* persone più ricche`);
+    for (const text of [guide, said]) expect(text).toContain(`almeno lo ${String(100 * market.weight).replace('.', ',')}%*`);
     expect(said).toContain(`per ${NUMBERS[fall.years]} anni* non ha più niente`);
   });
 

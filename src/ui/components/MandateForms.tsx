@@ -6,6 +6,7 @@ import { priceLimits } from '../../engine/roundPrice';
 import type { CompanyRow, CompanyView, PurchaseTarget } from '../../engine/viewTypes';
 import { fmtEstimate, fmtExactMoney, fmtNumber, fmtPay, fmtPct } from '../../i18n/format';
 import { founding } from '../../i18n/founding';
+import { feudText } from '../../i18n/houseFeuds';
 import { fill, it } from '../../i18n/it';
 import { mandate } from '../../i18n/mandate';
 import { valuePerShare } from '../deals';
@@ -247,7 +248,7 @@ export function PurchaseForm({ view, row, done, onDone }: FormProps) {
     title: fill(t.confirm, { target: target.name }),
     text: fill(t.text, { company: row.name, target: target.name }),
     facts,
-    note: t.premiumNote,
+    note: now?.feud === undefined ? t.premiumNote : `${t.premiumNote} ${feudText('takeover', now.feud)}`,
     command: { c: 'askPurchase', companyId: row.id, targetId: target.id, premiumPermille: Number(premium) },
     refusals: {
       ...mandate.block, notAllowed: t.refused, notFound: t.refused, noCash: t.noCash, conflict: t.conflict, cooldown: t.cooldown, outOfRange: t.range,

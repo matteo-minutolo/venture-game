@@ -22,8 +22,8 @@ import { balance, transfer } from './ledger';
 import { bumpPrestige } from './prestige';
 import { hash01 } from './rng';
 import { characterPull } from './traits';
-import { seatOf } from './roles';
-import { WORLD } from './types';
+import { hasDirectors, seatOf } from './roles';
+import { PUBLIC, WORLD } from './types';
 import type { Cents, CommandResult, Company, Day, ErrorCode, Estimate, HouseCommand, HouseMarket, HouseReason, HouseTie, Id, Motion, World } from './types';
 import { companyOf } from './util';
 
@@ -168,6 +168,42 @@ export function takenAgainst(w: World, { companyId, votes, payload }: Motion): (
   return () => { for (const { personId, familyId } of against) makeTie(w, familyId, buyer!.familyId, 'feud', 'takeover', [personId, buyer!.personId]); };
 }
 
+/** A feud that something would begin between the family of who is played and others, said before it is done: with whom; whether it is certain once it is done; and what there is between them today, if it is one. */
+export interface FeudAhead { familyIds: Id[]; isSure: boolean; tie: HouseTie['kind'] | null }
+
+function aheadWith(w: World, familyIds: readonly Id[], isSure: boolean): FeudAhead | null {
+  const mine = playedHouse(w)!, others = [...new Set(familyIds)].filter((id) => id !== mine).sort((a, b) => a - b), [first] = others;
+  return first === undefined ? null : { familyIds: others, isSure, tie: others.length > 1 ? null : tieBetween(w, mine, first)?.kind ?? null };
+}
+
+/**
+ * If who leads the company were sent away (`headSentAway`): certain where it is the player who has more than half of it, or who would weigh the most of all who vote, if they are for it; possible where somebody else
+ * weighs more, who may be against it. Null where it would be the doing of others, or of no matter to anybody.
+ */
+export function feudIfDismissed(w: World, c: Company): FeudAhead | null {
+  const mine = playedHouse(w), familyId = houseOf(w, c.ceoId);
+  if (mine === null || familyId === null || familyId === mine || w.houses[familyId]!.headId !== c.ceoId) return null;
+  const by = blocOf(w, c), controller = controllerOf(by, c.sharesOutstanding);
+  if (controller !== null) return rulerOf(w, controller)?.familyId === mine ? aheadWith(w, [familyId], true) : null;
+  const voters = hasDirectors(c) ? c.board!.seats.map(({ personId, holderId }) => holderId ?? personId) : Object.keys(by).map(Number).filter((id) => id !== PUBLIC);
+  const rulers = [...new Set(voters)].sort((a, b) => decidedBy(w, c, b) - decidedBy(w, c, a) || a - b).map((id) => rulerOf(w, id));
+  return rulers.some((ruler) => ruler?.familyId === mine) ? aheadWith(w, [familyId], rulers[0]?.personId === w.playerId) : null;
+}
+
+/** If that buyer took the company (`takenAgainst`), and it is who is played who decides for the buyer: the families with a part of it that counts, if they were against it. How they will vote nobody knows. */
+export function feudsIfTaken(w: World, target: Company, buyerId: Id): FeudAhead | null {
+  const mine = playedHouse(w), least = w.pack.params.houses.ties.partnersPart * target.sharesOutstanding, by = blocOf(w, target);
+  if (mine === null || rulerOf(w, buyerId)?.familyId !== mine) return null;
+  return aheadWith(w, Object.keys(by).map(Number).filter((id) => by[id]! >= least).flatMap((id) => rulerOf(w, id)?.familyId ?? []), false);
+}
+
+/** And if who is played, with a part of it that counts, votes against the sale of a company to somebody of another family, and it is sold all the same. */
+export function feudIfAgainst(w: World, { companyId, payload }: Motion): FeudAhead | null {
+  const c = w.companies[companyId], mine = playedHouse(w), buyer = rulerOf(w, payload.acquirerId!);
+  if (c === undefined || mine === null || buyer === null || decidedBy(w, c, w.playerId!) < w.pack.params.houses.ties.partnersPart * c.sharesOutstanding) return null;
+  return aheadWith(w, [buyer.familyId], true);
+}
+
 /** Whose doing it is that who leads the company goes: who has more than half of it, or else whoever weighed most among those who voted so. */
 function whoSentAway(w: World, c: Company): Id | null {
   const controller = controllerOf(blocOf(w, c), c.sharesOutstanding);
@@ -258,7 +294,8 @@ export function housePartnersOf(w: World, familyId: Id): { withId: Id; companyId
 }
 
 /** Whether they have been partners for as long as it takes to become more than that. */
-const forLong = (w: World, since: Day): boolean => addMonths(since, 12 * w.pack.params.houses.ties.partnersYears) <= w.day;
+const forLongAt = (day: Day, w: World, since: Day): boolean => addMonths(since, 12 * w.pack.params.houses.ties.partnersYears) <= day;
+const forLong = (w: World, since: Day): boolean => forLongAt(w.day, w, since);
 
 /** Whether somebody of the one is married to somebody of the other: looked for among those of both, for who is played may be of theirs with the surname of another. */
 const isJoined = (w: World, one: Id, other: Id): boolean => ([[one, other], [other, one]] as const).some(([a, b]) => (w.families[a]?.memberIds ?? []).some((id) => {
@@ -281,6 +318,10 @@ export function stepTiesMonth(w: World): void {
   }
   if (w.pack.params.houses.reach !== 'world') return;
   const { y, m } = ymd(w.day), mine = playedHouse(w);
+  // The month in which they have been partners of the player's for as long as it takes.
+  for (const { withId, companyId, since } of partnersOfPlayed(w)) {
+    if (forLong(w, since) && !forLongAt(addMonths(w.day, -1), w, since) && tieBetween(w, mine!, withId) === null) tellHouse(w, 'mayAlly', withId, { company: companyOf(w, companyId).name }, { withId: mine! });
+  }
   for (const familyId of Object.keys(w.houses).map(Number)) {
     if (familyId % 12 !== m - 1) continue;
     for (const fight of fightsLost(w, familyId)) fightOver(w, familyId, fight);
@@ -327,7 +368,13 @@ function costOfPeace(w: World, familyId: Id, tie?: HouseTie): Cents {
   const { peacePart, peaceLeast, feudYears } = w.pack.params.houses.ties, left = tie === undefined ? 1 : Math.min(1, yearsLeft(w, tie) / feudYears), known = new Map<Id, Estimate>();
   const valueOf = (id: Id): Estimate => known.get(id) ?? known.set(id, estimate(w, WORLD, companyOf(w, id), 'valuation')).get(id)!;
   const worth = membersOf(w, familyId).reduce((sum, id) => sum + middle(publicNetWorth(w, id, valueOf).value), 0);
-  return Math.max(peaceLeast, Math.round(peacePart * left * worth));
+  return Math.max(peaceLeast, rounded(peacePart * left * worth));
+}
+
+/** To three figures, and to the euro: the sum that is said is the one that is paid. */
+function rounded(sum: Cents): Cents {
+  const step = Math.max(100, 10 ** (String(Math.round(sum)).length - 3));
+  return Math.round(sum / step) * step;
 }
 
 /**
@@ -376,6 +423,9 @@ export function weddingTieOf(w: World, personId: Id): WeddingTie | null {
 
 /** Those of the family of who is played: asked once for many families. */
 export const partnersOfPlayed = (w: World): ReturnType<typeof housePartnersOf> => { const mine = playedHouse(w); return mine === null ? [] : housePartnersOf(w, mine); };
+
+/** Those with which who is played may be allies today, for having been their partners for long enough: they have only to ask (`tieTerms`). */
+export const mayAllyNow = (w: World): Id[] => partnersOfPlayed(w).filter(({ withId, since }) => forLong(w, since) && tieBetween(w, playedHouse(w)!, withId) === null && tieTerms(w, w.playerId!, withId).alliance === null).map(({ withId }) => withId);
 
 /**
  * How one comes to know them without a wedding: a part of a company in which they have one (`housePartnersOf`). `companies`: those in which they have one that counts and who is played has not, first where

@@ -7,6 +7,7 @@ import { fill, it } from '../../i18n/it';
 import { useStore } from '../store';
 import { tradesOnceLeft } from '../tradesOnceLeft';
 import { useSaidToday } from '../useSaidToday';
+import { feudText } from '../../i18n/houseFeuds';
 import { willMindIfPassed } from '../../i18n/relations';
 import { useRelationsCount } from '../reach';
 import { useSimQuery } from '../useSimQuery';
@@ -98,7 +99,7 @@ function BackDialog({ row, onDone, onCancel }: { row: CompanyRow; onDone(done: s
 }
 
 /** They put themself forward to lead it: says first what it takes, as for any post. */
-function MyselfButton({ row, playerId, outgoing, onDone }: { row: CompanyRow; playerId: Id; outgoing: string | null; onDone(done: string): void }) {
+function MyselfButton({ row, playerId, outgoing, feud, onDone }: { row: CompanyRow; playerId: Id; outgoing: string | null; feud: string | null; onDone(done: string): void }) {
   const [asking, setAsking] = useState(false);
   return (
     <>
@@ -110,6 +111,7 @@ function MyselfButton({ row, playerId, outgoing, onDone }: { row: CompanyRow; pl
           row={row}
           playerId={playerId}
           outgoing={outgoing}
+          feud={feud}
           onCancel={() => setAsking(false)}
           onDone={() => {
             setAsking(false);
@@ -121,7 +123,7 @@ function MyselfButton({ row, playerId, outgoing, onDone }: { row: CompanyRow; pl
   );
 }
 
-function MyselfDialog({ row, playerId, outgoing, onDone, onCancel }: { row: CompanyRow; playerId: Id; outgoing: string | null; onDone(): void; onCancel(): void }) {
+function MyselfDialog({ row, playerId, outgoing, feud, onDone, onCancel }: { row: CompanyRow; playerId: Id; outgoing: string | null; feud: string | null; onDone(): void; onCancel(): void }) {
   const relationsCount = useRelationsCount();
   const run = useStore((s) => s.run);
   const preview = useSimQuery<PostPreviewView | null>('jobPreview', { companyId: row.id, kind: 'ceo', area: null });
@@ -135,7 +137,7 @@ function MyselfDialog({ row, playerId, outgoing, onDone, onCancel }: { row: Comp
     return why && (why === 'alreadyOpen' ? t.candidate.waiting : why === 'notAllowed' ? refused : it.errors[why]);
   };
   return (
-    <Dialog title={confirm} text={fill(text, { company: row.name })} note={outgoing !== null && relationsCount ? `${pay} ${fill(willMindIfPassed, { name: outgoing })}` : pay} act={act} onDone={onDone} onCancel={onCancel}>
+    <Dialog title={confirm} text={fill(text, { company: row.name })} note={[pay, outgoing !== null && relationsCount && fill(willMindIfPassed, { name: outgoing }), feud].filter(Boolean).join(' ')} act={act} onDone={onDone} onCancel={onCancel}>
       {change !== null && now !== undefined && <AttentionChange preview={change} now={now} />}
       {change !== null && change.salaryLost > 0 && <p className="dialog-line">{fill(t.ceo.me.salary, { amount: fmtPay(change.salaryLost) })}</p>}
     </Dialog>
@@ -215,7 +217,7 @@ export function ChairDesk({ view, row, board }: Props) {
           company={row} view={view} opening="ceo" outgoing={outgoing} block={successorBlock(view)} onDone={setDone} startsOpen={isSearching}
           more={<LeadSearch view={view} row={row} onDone={setDone} />}
         >
-          <MyselfButton row={row} outgoing={outgoing} playerId={me.person.id} onDone={setDone} />
+          <MyselfButton row={row} outgoing={outgoing} feud={view.dismissFeud === undefined ? null : feudText('dismissal', view.dismissFeud)} playerId={me.person.id} onDone={setDone} />
         </Candidates>
       )}
       {isChair && board.blocs.vacant > 0 && <Candidates company={row} view={view} opening="director" outgoing={null} block={null} onDone={setDone} />}

@@ -19,8 +19,8 @@ import { GREAT_FROM, GREAT_TO, isFamilyKinId, KIN_FROM, KIN_TO } from './kinIds'
 import { TRAIT_WHATS } from './marks';
 import { MOST_DEALS } from './ownDeals';
 import { EXEC_AREAS } from './pay';
-import { ABILITIES, ALLIANCE_REASONS, CONDITIONS, DEED_KINDS, FAMILY_KINDS, FEUD_REASONS, HEAD_WHYS, HOLDING_SECTOR, MILESTONES, NOTE_KINDS, SCHOOL_LEVELS, SCHOOLS, TIES } from './types';
-import type { DeedKind, House, HouseTie, LeaveHow, MilestoneKind, Motion, RefusalWhy, RoleKind, RoundOver, VoidWhy, World } from './types';
+import { ABILITIES, ALLIANCE_REASONS, CONDITIONS, DEED_KINDS, FAMILY_KINDS, FEUD_REASONS, HEAD_WHYS, HOLDING_SECTOR, HOUSE_NEWS, MILESTONES, NOTE_KINDS, SCHOOL_LEVELS, SCHOOLS, TIES } from './types';
+import type { DeedKind, House, HouseTie, LeaveHow, MilestoneKind, Motion, News, RefusalWhy, RoleKind, RoundOver, VoidWhy, World } from './types';
 
 export const isRecord = (x: unknown): x is Record<string, unknown> =>
   typeof x === 'object' && x !== null && !Array.isArray(x);
@@ -703,6 +703,10 @@ function housesDamage(w: World, problems: string[]): void {
       && (market === undefined ? why !== 'market' : isRecord(market) && typeof market.sectorId === 'string' && Number.isSafeInteger(market.companyId) && Number.isSafeInteger(market.lostId) && typeof market.isFirst === 'boolean')
       && (worn === undefined || (kind === 'alliance' && Number.isSafeInteger(worn) && (worn as number) > 0 && (worn as number) < MOST_TIE_YEARS));
     if (!isWhole) problems.push(`houseTies.${i}: not a tie between two of them`);
+  });
+  w.houseNews.forEach((entry: unknown, i) => {
+    const { id, day, kind, data, concernsPlayer }: Partial<Record<keyof News, unknown>> = isRecord(entry) ? entry : {};
+    if (!Number.isSafeInteger(id) || !isPastDay(day, w.day) || !(HOUSE_NEWS as readonly unknown[]).includes(kind) || !isRecord(data) || typeof concernsPlayer !== 'boolean') problems.push(`houseNews.${i}: no entry about the great families`);
   });
   if (!Number.isSafeInteger(w.nextHouseKinId) || w.nextHouseKinId < GREAT_FROM || w.nextHouseKinId > GREAT_TO) problems.push('nextHouseKinId: not an id of the great families');
 }

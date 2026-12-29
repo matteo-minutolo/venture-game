@@ -4,7 +4,7 @@ import { dayFromIso, ymd } from './calendar';
 import { newId } from './ledger';
 import { isOfPassage, reignsOf } from './reigns';
 import type { Reign } from './reigns';
-import { FAMILY_NEWS } from './types';
+import { FAMILY_NEWS, HOUSE_NEWS } from './types';
 import type { Id, News, NewsKind, World } from './types';
 import { hasPartBeneath } from './voices';
 
@@ -30,7 +30,16 @@ export function concernsPlayer(w: World, companyId: Id | null, personId: Id | nu
 /** Drops the oldest entry not about the player when there are too many. */
 function trim(w: World): void {
   if (w.news.length - w.playerNewsCount <= KEPT_ENTRIES) return;
-  w.news.splice(w.news.findIndex((n) => !n.concernsPlayer), 1);
+  const [gone] = w.news.splice(w.news.findIndex((n) => !n.concernsPlayer), 1);
+  keepOfHouses(w, gone!);
+}
+
+/** What is about the great families, once the log lets go of it, is kept apart for many years (`HouseParams.news.keptYears`): few lines, and what they tell goes on for longer than anything else. By day. */
+function keepOfHouses(w: World, n: News): void {
+  if (!(HOUSE_NEWS as readonly NewsKind[]).includes(n.kind)) return;
+  let at = w.houseNews.length;
+  while (at > 0 && w.houseNews[at - 1]!.day > n.day) at--;
+  w.houseNews.splice(at, 0, n);
 }
 
 /**
@@ -120,7 +129,10 @@ export function foldPlayerNews(w: World): void {
     const sold = n.kind === 'playerTrade' && n.data.side === 'sell' ? Number(n.data.shares) * Number(n.data.pricePerShare) : 0;
     const [net, tax] = n.kind === 'playerDividend' ? [Number(n.data.net), Number(n.data.tax)] : [0, 0];
     const forced = n.kind === 'playerForcedSale' ? Number(n.data.amount) : 0;
-    if (bought + sold + forced + net + tax === 0) continue;
+    if (bought + sold + forced + net + tax === 0) {
+      keepOfHouses(w, n);
+      continue;
+    }
     const ended = endedIn(year, reign), id = -(YEAR_NEWS + ended * PLAYED_SPAN + year * YEAR_SPAN + n.companyId!);
     let entry = years.get(id);
     if (entry === undefined) {

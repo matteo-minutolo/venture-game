@@ -6,6 +6,7 @@ import type { MotionView, PortfolioRow } from '../../engine/viewTypes';
 import { fmtDate, fmtExactMoney, fmtMoney, fmtNumber, fmtPay, fmtPct, fmtPctWithArticle, fmtShares, fmtStake } from '../../i18n/format';
 import { founding } from '../../i18n/founding';
 import { holdingMotions, reshapes } from '../../i18n/group';
+import { feudText } from '../../i18n/houseFeuds';
 import { fill, it } from '../../i18n/it';
 import { search } from '../../i18n/search';
 import { saleFigures } from '../deals';
@@ -430,6 +431,7 @@ export function MotionCard({ motion, holding, showCompany, onVote }: Props) {
           {kind === 'dividend' && holding?.listed && t.dividendListed}
         </p>
         {motion.dealDay !== undefined && <p className="deal-day">{dealDayText(motion.dealDay, true)}</p>}
+        {motion.feud !== undefined && <p className="weak">{feudText(motion.feud.what, motion.feud)}</p>}
         <LeansSaid leans={motion.leans} which={id} />
         <Leanings leanings={motion.leanings} which={id} />
         <p className="quiet motion-rules">

@@ -405,6 +405,7 @@ const SHAPE: Record<Exclude<keyof World, 'identities' | 'holdingCash'>, Kind> = 
   passing: 'recordOrNull',
   houses: 'record',
   houseTies: 'array',
+  houseNews: 'array',
   nextHouseKinId: 'integer',
 };
 

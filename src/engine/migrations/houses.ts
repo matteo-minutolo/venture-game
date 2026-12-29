@@ -9,7 +9,7 @@ export const HOUSES_FOR_OLD_GAMES = {
   perScale: 20,
   most: 40,
   rise: { votes: 0.2, richest: 500, stars: 3 },
-  fall: { years: 10, richest: 100 },
+  fall: { years: 10 },
   members: 8,
   rememberedYears: 60,
   ways: { among: 0.08, ours: 0.33, wills: 0.5, early: 0.25, pacts: 0.6, quarrelY: 0.05 },
@@ -19,7 +19,7 @@ export const HOUSES_FOR_OLD_GAMES = {
     start: { unknown: 0, comfortable: 0.05, business: 0.15, famous: 0.5 },
     ledY: 0.016, mostLed: 4, heldPart: 0.3, half: 0.7, founder: 0.05, bankrupt: 0.08, quarrel: 0.03, fadeY: 0.045, fadeStars: 3, childPart: 0.5, childStars: 3,
   },
-  news: { aYear: 6, first: 10 },
+  news: { aYear: 6, first: 10, keptYears: 40 },
 };
 
 /** The first of the ids of who comes into the world for the great families of the world. */
@@ -36,6 +36,7 @@ export function toHouses(raw: any): any {
     // As much of a name as the first of them came from, where the game knows it: what they have done since is told by their fame.
     houses: goesOn ? { [dynasty.familyId]: { headId: raw.playerId, since: dynasty.heads[0].from, prestige: start[raw.persons[dynasty.founderId]?.origin?.family ?? raw.past[dynasty.founderId]?.origin?.family ?? 'unknown'] } } : {},
     houseTies: [],
+    houseNews: [],
     nextHouseKinId: FIRST_HOUSE_KIN_ID,
   };
 }

@@ -526,7 +526,7 @@ describe('what comes of it', () => {
     const dir = new URL('../../src/engine/', import.meta.url);
     const who = (word: RegExp) => readdirSync(dir).filter((name) => name.endsWith('.ts') && word.test(readFileSync(new URL(name, dir), 'utf8'))).sort();
     expect(who(/\bhouseLean\(/)).toEqual(['bonds.ts', 'houseTies.ts']);
-    expect(who(/\b(prestigeOf|prestigeStars|fameOfName|startingFame)\(/)).toEqual(['houses.ts', 'people.ts', 'prestige.ts', 'relatives.ts', 'succession.ts']);
+    expect(who(/\b(prestigeOf|prestigeStars|fameOfName|startingFame)\(/)).toEqual(['people.ts', 'prestige.ts', 'relatives.ts', 'succession.ts']);
   }, 60_000);
 });
 

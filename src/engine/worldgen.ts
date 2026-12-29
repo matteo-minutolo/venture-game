@@ -102,6 +102,7 @@ function emptyWorld(pack: DataPack, seed: number, scale: number, day: Day, start
     passing: null,
     houses: {},
     houseTies: [],
+    houseNews: [],
     nextHouseKinId: GREAT_FROM,
     holdingCash: {},
   };

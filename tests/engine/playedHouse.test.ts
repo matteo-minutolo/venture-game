@@ -10,7 +10,6 @@ import { separationTerms, weddingTerms } from '../../src/engine/marriage';
 import { applyCommand } from '../../src/engine/player';
 import { checkInvariants } from '../../src/engine/invariants';
 import { balance, transfer } from '../../src/engine/ledger';
-import { richestPersons } from '../../src/engine/rankings';
 import { bumpPrestige } from '../../src/engine/prestige';
 import { deserialize, problemsInSave, serialize } from '../../src/engine/save';
 import { WORLD } from '../../src/engine/types';
@@ -56,8 +55,8 @@ describe('the family of who is played', () => {
     expect(own).toMatchObject({ familyId: mine, isGreat: false, isMine: true });
     expect(rows.map(({ familyId }) => familyId)).not.toContain(mine);
     expect(total).toBe(Object.keys(w.houses).length - 1);
-    const { rise: { votes, richest, stars }, fall: { richest: keeps } } = w.pack.params.houses;
-    expect(houseView(w, me, mine)!.rise).toEqual({ votes, richest, keeps, stars, counts: false, known: expect.any(Boolean) as boolean, fame: expect.any(Number) as number, lost: false });
+    const { rise: { votes, richest, stars }, market: { weight } } = w.pack.params.houses;
+    expect(houseView(w, me, mine)!.rise).toEqual({ votes, weight, richest, stars, counts: false, known: expect.any(Boolean) as boolean, fame: expect.any(Number) as number, lost: false });
     expect(houseView(w, me, ally)!.rise).toBeUndefined();
     // Ties, and what a wedding would make, are there as if it were.
     expect([tieBetween(w, mine, ally)!.kind, tieBetween(w, mine, foe)!.kind]).toEqual(['alliance', 'feud']);
@@ -65,7 +64,7 @@ describe('the family of who is played', () => {
 
   it('becomes one the month in which it counts for more than anybody in an established company and is rich, or known: once it is told in large, and time stops; and falls as the others do', () => {
     const { w, me, mine, companyIds } = scene();
-    w.pack.params.houses.rise.richest = w.pack.params.houses.fall.richest = 1;
+    w.pack.params.houses.rise.richest = 1;
     transfer(w, me, WORLD, balance(w, me), 'life');
     w.persons[me]!.repIndustry = 0.1;
     const id = give(w, me, 0.4, companyIds);
@@ -109,31 +108,42 @@ describe('the family of who is played', () => {
     expect(checkInvariants(w).filter((line) => line.includes('house'))).toEqual([]);
   }, 60_000);
 
-  it('takes less wealth to become one than to stay one by wealth alone; and with its part of a grown company it stays, however many are richer', () => {
-    const { w, me, mine, companyIds } = scene(), { rise, fall } = w.pack.params.houses;
-    expect(rise.richest).toBeGreaterThan(fall.richest);
-    w.persons[me]!.repIndustry = 0.1;
-    const id = give(w, me, 0.4, companyIds), place = richestPersons(w, Infinity).findIndex(({ personId }) => personId === me) + 1;
-    expect(place).toBeGreaterThan(1);
-    Object.assign(rise, { richest: place + 20 });
-    Object.assign(fall, { richest: 1 });
+  it('is held up by its part of a company of weight alone: with that, however many are richer or better known; without it, it begins to fade at once, whatever its stars and its wealth (R288)', () => {
+    const { w, me, mine, companyIds } = scene(), { rise } = w.pack.params.houses;
+    w.persons[me]!.repIndustry = 1;
+    const id = give(w, me, 0.4, companyIds), c = w.companies[id]!;
     months(w, 1);
     expect(isGreat(w, mine)).toBe(true);
-    expect(told(w, 'houseRose').map(({ data }) => data.why)).toEqual(['rich']);
+    w.persons[me]!.repIndustry = 0;
+    Object.assign(rise, { richest: 1 });
     Object.assign(w.houses[mine]!, { prestige: 0 });
     months(w, 12);
     expect(w.houses[mine]).not.toHaveProperty('fadingSince');
-    // Without it, to be among those who may rise is not enough.
-    const c = w.companies[id]!;
-    transferShares(w, id, me, w.companies[companyIds[0]]!.ceoId, c.shares[me]!);
-    syncBoard(w, c);
+    // The best known there is, with the best name, and the richest: but what they have no longer weighs.
+    w.persons[me]!.repIndustry = 1;
     Object.assign(rise, { richest: 1000 });
-    Object.assign(w.houses[mine]!, { prestige: 0 });
-    months(w, 13);
+    Object.assign(w.houses[mine]!, { prestige: 1 });
+    transfer(w, WORLD, me, 9e14, 'seed');
+    c.marketShare = w.pack.params.houses.market.weight * 0.99;
+    months(w, 12);
     expect(w.houses[mine]).toHaveProperty('fadingSince');
-    Object.assign(fall, { richest: 1000 });
+    expect(houseView(w, me, mine)!).toMatchObject({ isFading: true });
+    c.marketShare = w.pack.params.houses.market.weight;
     months(w, 12);
     expect(w.houses[mine]).not.toHaveProperty('fadingSince');
+  }, 60_000);
+
+  it('is not made great by a grown company that weighs nothing, though everybody knows them: nor is any other (R288)', () => {
+    const { w, me, mine, companyIds } = scene(), { market: { weight } } = w.pack.params.houses;
+    w.persons[me]!.repIndustry = 1;
+    const c = w.companies[give(w, me, 0.4, companyIds)]!;
+    c.marketShare = weight * 0.99;
+    months(w, 12);
+    expect(isGreat(w, mine)).toBe(false);
+    expect(houseView(w, me, mine)!.rise).toMatchObject({ weight, counts: false, known: true });
+    c.marketShare = weight;
+    months(w, 1);
+    expect(isGreat(w, mine)).toBe(true);
   }, 60_000);
 
   it('goes on being what it was with who comes after, and is never one in a game begun before the great families', () => {

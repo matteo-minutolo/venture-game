@@ -6,7 +6,7 @@ import { askText } from '../../i18n/family';
 import { groupPage } from '../../i18n/groupPage';
 import { familyPage } from '../../i18n/familyPage';
 import { housesPage } from '../../i18n/housesPage';
-import { greatDayText } from '../../i18n/greatDays';
+import { alliedText, greatDayText } from '../../i18n/greatDays';
 import { lifeCard, lifeCardText } from '../../i18n/lifeEvents';
 import { personCard } from '../../i18n/person';
 import { useMySex, useTraitsReach } from '../reach';
@@ -338,7 +338,7 @@ function GreatDayNotice({ isTogether }: { isTogether: boolean }) {
           <p key={day.newsId}>
             {day.kind === 'greatHouse' && day.house !== undefined ? <><FamilyMark id={day.house.familyId} name={day.house.name} size={18} /> </>
               : <span className="notice-face"><PersonFace id={day.person.id} name={`${day.person.firstName} ${day.person.lastName}`} size="row" dead={day.kind === 'death'} /></span>}
-            {greatDayText(day, mySex).title}
+            {greatDayText(day, mySex).title}{alliedText(day) !== null && ` ${alliedText(day)}`}
           </p>
         ))}
       </div>

@@ -138,7 +138,7 @@ const NEWS_KEYS: Record<NewsKind, { open: string[]; money: string[] }> = {
   houseDivided: { open: [...OF_HOUSES, 'n'], money: [] },
   allianceMade: { open: [...OF_HOUSES, 'why'], money: [] },
   feudBegun: { open: [...OF_HOUSES, 'why', 'again', ...OF_MARKETS], money: [] },
-  allianceWorn: { open: [...OF_HOUSES, ...OF_MARKETS, 'over'], money: [] },
+  allianceWorn: { open: [...OF_HOUSES, ...OF_MARKETS, 'over'], money: [] }, mayAlly: { open: [...OF_HOUSES, 'company'], money: [] },
   houseTieOver: { open: [...OF_HOUSES, 'tie', 'how'], money: [] },
   prestigeChanged: { open: [...OF_HOUSES, 'stars', 'way'], money: [] },
   playerYear: { open: ['year', 'net', 'tax', 'bought', 'sold', 'forced'], money: [] },
@@ -338,9 +338,15 @@ export function newsView(
   const found = w.news
     .flatMap((n, i) => ((!onlyMine || (n.concernsPlayer && i >= own)) && (!kinds.length || kinds.includes(n.kind)) && told(n, i) ? [{ n, i }] : []))
     .reverse();
+  // Who asks for the great families alone reads also what the log has let go of them since: older than all the rest, but for what is of the player.
+  const isOfHouses = kinds.length > 0 && kinds.every((kind) => (HOUSE_NEWS as readonly NewsKind[]).includes(kind)), since = w.dynasty?.heads.at(-1)?.from ?? 0;
+  const old = !isOfHouses ? [] : w.houseNews.filter(({ kind, day, concernsPlayer }) => kinds.includes(kind) && (!onlyMine || (concernsPlayer && day >= since)) && (kind !== 'prestigeChanged' || (concernsPlayer && day >= since && obs === w.playerId)))
+    .map((n) => ({ n, isOwn: n.day >= since }));
+  const all = found.map(({ n, i }) => ({ n, isOwn: i >= own }));
+  if (old.length > 0) all.push(...old.reverse()), all.sort((a, b) => b.n.day - a.n.day);
   const from = Math.max(0, offset);
-  const page = found.slice(from, from + Math.max(0, limit));
-  return { total: found.length, rows: page.map(({ n, i }) => newsItem(w, obs, n, i >= own)) };
+  const page = all.slice(from, from + Math.max(0, limit));
+  return { total: all.length, rows: page.map(({ n, isOwn }) => newsItem(w, obs, n, isOwn)) };
 }
 
 export function companyNews(w: World, obs: Id, companyId: Id): NewsView[] {

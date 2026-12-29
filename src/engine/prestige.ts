@@ -50,6 +50,20 @@ export function creditOf(w: World, members: readonly Id[]): number {
   return Math.min(mostLed, credit);
 }
 
+/** How far, in stars, those that are to the credit of those people today could take a name, if each did well every year: as `yearsGain` has it, which never quite gets to that. Null with none. */
+export function nameLimit(w: World, members: readonly Id[]): number | null {
+  const { mostLed, heldPart, half } = w.pack.params.houses.prestige;
+  let credit = 0;
+  for (const id of new Set([...members.flatMap((one) => rolesOf(w, one).filter(({ kind }) => kind === 'ceo').map(({ companyId }) => companyId)), ...members.flatMap((one) => companiesDecidedBy(w, one))])) {
+    const c = companyOf(w, id);
+    if (isHolding(c) || !isEstablished(c)) continue;
+    if (members.includes(c.ceoId)) credit += 1;
+    else if (countsMost(w, c, members)) credit += heldPart;
+  }
+  const most = Math.min(mostLed, credit);
+  return most === 0 ? null : fameStars(most / (most + half) - 1e-9);
+}
+
 /** What a year with so many of them adds to a name: less and less, up to how far so many take one. */
 function yearsGain(w: World, prestige: number, credit: number): number {
   const { ledY, half } = w.pack.params.houses.prestige;

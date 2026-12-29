@@ -2,6 +2,7 @@
 import type { ExecArea, Id } from '../../../engine/types';
 import type { CareerView, CompanyRow, CompanyView, SoughtPage, SoughtView } from '../../../engine/viewTypes';
 import { fmtNumber, fmtPay } from '../../../i18n/format';
+import { feudText } from '../../../i18n/houseFeuds';
 import { fill } from '../../../i18n/it';
 import { areaInText, mandate } from '../../../i18n/mandate';
 import { willMindIfPassed } from '../../../i18n/relations';
@@ -72,7 +73,7 @@ export function LeadConfirm({ row, road, view, company, onDone, onCancel }: Aski
     ]),
     facts: [...payFacts(row), ...facts],
     note: said([paidBy(row), ...mindText(row), // Once a board is born their seat there has its own rules on when they may trade.
-      mine?.resign != null && resignNote(mine, startsBoard ? { ...mine.resign, trades: null } : mine.resign, career.answer!.value!.posts), outgoing !== null && relationsCount && fill(willMindIfPassed, { name: outgoing })]),
+      mine?.resign != null && resignNote(mine, startsBoard ? { ...mine.resign, trades: null } : mine.resign, career.answer!.value!.posts), outgoing !== null && relationsCount && fill(willMindIfPassed, { name: outgoing }), view.dismissFeud !== undefined && feudText('dismissal', view.dismissFeud)]),
     command: { c: 'proposeMotion', companyId: company.id, kind: 'replaceCeo', personId: id, payM, ...(sharesPermille > 0 && { sharesPermille }) },
     quiet: how !== 'shareholders', refusals: t.refused, done: fill(t.done[how], words),
   };

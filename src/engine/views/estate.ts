@@ -26,6 +26,7 @@ import { companyOf } from '../util';
 import { whoDecides, willBlock, willPreview } from '../will';
 import type { CashWay, CompanyRef, EstateNowView, EstateView, GiftTerms, GoneView, HeirDayView, HolderRef, LifePerson, PactOffer, PactView, PactWay, PassingView, RetirementView, StoryView, TaxNeedView } from '../viewTypes';
 import { holderOf, stateOf } from './common';
+import { playedTies } from './houses';
 import { duesView } from './dues';
 import { arrivalsView } from './family';
 import { lifePerson } from './news';
@@ -203,7 +204,7 @@ export function heirDayView(w: World, obs: Id, heirId: Id): HeirDayView | null {
 
 /** `after`: the world in which they are the one played. */
 function dayOf(w: World, obs: Id, heirId: Id, after: World, parts: readonly EstatePart[]): HeirDayView {
-  const own = parts.find(({ personId }) => personId === heirId), { cashLasts, salaryM, livingM } = characterView(after, heirId)!;
+  const own = parts.find(({ personId }) => personId === heirId), { cashLasts, salaryM, livingM } = characterView(after, heirId)!, ties = playedTies(after);
   const held = companiesOf(after, heirId).map((id) => ({ id, worth: worthForTax(after, id, companyOf(after, id).shares[heirId]!) })).sort((a, b) => b.worth - a.worth || a.id - b.id);
   return {
     person: lifePerson(after, heirId)!, relation: relationOf(w, obs, heirId) ?? 'relative', age: age(after, after.persons[heirId]!), isMinor: isMinor(after, heirId), worth: knownNetWorth(after, heirId), cash: balance(after, heirId),
@@ -215,7 +216,7 @@ function dayOf(w: World, obs: Id, heirId: Id, after: World, parts: readonly Esta
     need: needView(after, heirId, paidLastYear(after), obs), ways: waysOf(after, heirId), pacts: pactWays(after, heirId), houseM: livingCosts(after).house,
     isLeftOut: isLeftOut(after, obs, heirId, parts), value: own?.value ?? 0, tax: own?.tax ?? 0, firstMonth: cashLasts?.months === 0 && cashLasts.tax === undefined ? { comesIn: salaryM, goesOut: livingM } : null,
     others: parts.filter(({ personId }) => personId !== heirId).flatMap(({ personId, value, tax }) => { const person = lifePerson(w, personId); return person === null ? [] : [{ person, value, tax }]; }),
-    posts: postsLeft(w, obs), gone: goneView(w, obs, obs, w.day),
+    ...(ties.length > 0 && { ties }), posts: postsLeft(w, obs), gone: goneView(w, obs, obs, w.day),
   };
 }
 

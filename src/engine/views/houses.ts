@@ -4,17 +4,19 @@ import { decidedBy } from '../blocs';
 import { isoFromDay } from '../calendar';
 import { companiesOf } from '../captable';
 import { fameOf, fameStars } from '../fame';
-import { countsMost, houseName, houseOf, isGreat, isHouse, membersOf, meritsOf, playedHouse } from '../houses';
+import { countsMost, houseName, houseOf, isEstablished, isGreat, isHouse, membersOf, meritsOf, playedHouse } from '../houses';
 import { isHolding } from '../holdings';
-import { partnersOfPlayed, speakerOf, tieBetween, tieTerms, tiesWith, wayInto, weddingTieOf } from '../houseTies';
+import { mayAllyNow, partnersOfPlayed, speakerOf, tieBetween, tieTerms, tiesWith, wayInto, weddingTieOf } from '../houseTies';
+import type { FeudAhead } from '../houseTies';
 import { isMinor, relationOf } from '../kin';
 import { estimate, publicNetWorth } from '../knowledge';
 import { age } from '../people';
-import { prestigeStars } from '../prestige';
+import { couldMeet, mayMarry } from '../marriage';
+import { nameLimit, prestigeStars } from '../prestige';
 import { WORLD } from '../types';
 import type { Cents, Estimate, Id, World } from '../types';
 import { companyOf } from '../util';
-import type { CompanyRef, HouseRow, HouseSort, HousesView, HouseTieView, HouseView, WeddingTieView } from '../viewTypes';
+import type { CompanyRef, DoorView, FeudAheadView, HouseRow, HouseSort, HousesView, HouseTieView, HouseView, WeddingTieView } from '../viewTypes';
 import { stateOf } from './common';
 import { lifePerson } from './news';
 
@@ -35,6 +37,9 @@ const knownName = (w: World, companyId: Id): string | null => (w.companies[compa
 const tieViews = (w: World, familyId: Id): HouseTieView[] => tiesWith(w, familyId).map(({ withId, tie: { kind, since, until, why, market } }) => (
   { ...(market !== undefined && { market: { sectorId: market.sectorId, taker: knownName(w, market.companyId), loser: knownName(w, market.lostId), isFirst: market.isFirst } }), familyId: withId, name: nameOf(w, withId), kind, why, sinceIso: isoFromDay(since), untilIso: isoFromDay(until), isMine: withId === playedHouse(w) }));
 
+/** Those of the family of who is played: they pass with it to whoever comes after. */
+export const playedTies = (w: World): HouseTieView[] => { const mine = playedHouse(w); return mine === null || w.pack.params.houses.reach !== 'world' ? [] : tieViews(w, mine); };
+
 /** What everybody can tell of each company is worked out once, however many have shares of it. */
 type ValueOf = (companyId: Id) => Estimate;
 function valuer(w: World): ValueOf {
@@ -49,12 +54,13 @@ function worthOf(w: World, members: readonly Id[], valueOf: ValueOf): { low: Cen
   return members.map((id) => publicNetWorth(w, id, valueOf).value).reduce((sum, { low, high }) => ({ low: sum.low + low, high: sum.high + high }), { low: 0, high: 0 });
 }
 
-function rowOf(w: World, familyId: Id, valueOf = valuer(w)): HouseRow {
+function rowOf(w: World, familyId: Id, valueOf = valuer(w), allies: readonly Id[] = mayAllyNow(w)): HouseRow {
   const house = w.houses[familyId]!, members = membersOf(w, familyId), head = w.persons[house.headId]!;
   return {
     familyId, name: nameOf(w, familyId), isMine: familyId === playedHouse(w), isGreat: isGreat(w, familyId), sinceIso: isoFromDay(isGreat(w, familyId) ? house.great?.since ?? house.since : house.since), prestige: prestigeStars(w, familyId), isFading: house.fadingSince !== undefined,
     head: { person: lifePerson(w, head.id)!, age: age(w, head), fame: fameStars(fameOf(w, head.id)) }, members: members.length, worth: worthOf(w, members, valueOf),
-    companies: companiesLed(w, members).filter((id) => !isHolding(companyOf(w, id))).length, tie: tieViews(w, familyId).find(({ isMine }) => isMine) ?? null,
+    companies: companiesLed(w, members).filter((id) => !isHolding(companyOf(w, id))).length, tie: tieViews(w, familyId).find(({ isMine }) => isMine) ?? null, ...(allies.includes(familyId) && { mayAlly: true as const }),
+    ...(familyId === playedHouse(w) && { own: worthOf(w, [w.playerId!], valueOf) }),
   };
 }
 
@@ -64,27 +70,34 @@ const BY: Record<HouseSort, (row: HouseRow) => number> = { prestige: ({ prestige
 /** Of who watches nobody's family is theirs. In a game begun before the great families there is that of the player alone. */
 export function housesView(w: World, obs: Id, sort: HouseSort = 'worth', offset = 0, limit = MOST_ROWS): HousesView {
   const by = Object.hasOwn(BY, sort) ? BY[sort] : BY.worth;
-  const valueOf = valuer(w);
-  const all = Object.keys(w.houses).map((id) => rowOf(w, Number(id), valueOf));
+  const valueOf = valuer(w), allies = mayAllyNow(w);
+  const all = Object.keys(w.houses).map((id) => rowOf(w, Number(id), valueOf, allies));
   const rows = all.filter((row) => row.isGreat).sort((a, b) => by(b) - by(a) || a.name.localeCompare(b.name, 'it') || a.familyId - b.familyId);
   const from = Math.max(0, Math.floor(offset) || 0), mine = stateOf(w, obs) === null ? null : playedHouse(w);
   return { total: rows.length, areThereOthers: w.pack.params.houses.reach === 'world', mine: all.find(({ familyId }) => familyId === mine) ?? null, rows: rows.slice(from, from + Math.min(MOST_ROWS, Math.max(0, Math.floor(limit) || 0))) };
 }
 
 /** What a family has to be to be a great one, and what of it that of the player is. */
-function riseView(w: World, familyId: Id): Pick<HouseView, 'rise' | 'begin'> {
-  const { reach, rise: { votes, richest, stars }, fall: { richest: keeps }, ties: { partnersPart, partnersYears } } = w.pack.params.houses, { headId, great } = w.houses[familyId]!;
+function riseView(w: World, familyId: Id): Pick<HouseView, 'rise' | 'begin' | 'nameLimit'> {
+  const { reach, rise: { votes, richest, stars }, market: { weight }, ties: { partnersPart, partnersYears } } = w.pack.params.houses, { headId, great } = w.houses[familyId]!;
   if (reach !== 'world') return {};
   const { counts, known } = meritsOf(w, headId);
-  return { rise: { votes, richest, keeps, stars, counts, known: known !== null, fame: fameStars(fameOf(w, headId)), lost: great?.until !== undefined }, begin: { part: partnersPart, years: partnersYears, ...nearestDoor(w, familyId) } };
+  return { rise: { votes, weight, richest, stars, counts, known: known !== null, fame: fameStars(fameOf(w, headId)), lost: great?.until !== undefined }, begin: { part: partnersPart, years: partnersYears, ...nearestDoor(w, familyId) }, nameLimit: nameLimit(w, membersOf(w, familyId)) };
 }
 
-/** The door that costs least, of the families with which there is nothing yet. */
-function nearestDoor(w: World, mine: Id): Pick<NonNullable<HouseView['begin']>, 'nearest'> {
+/** Still so small that it may fail, or have others put money in: a part of it may not last. */
+const isYoung = (w: World, companyId: Id): boolean => ['idea', 'seed', 'early'].includes(companyOf(w, companyId).stage);
+
+/** The door that costs least, of the families with which there is nothing yet; and, if that is of a company still small, the cheapest of one that has grown. */
+function nearestDoor(w: World, mine: Id): Pick<NonNullable<HouseView['begin']>, 'nearest' | 'grown'> {
   const partners = partnersOfPlayed(w);
-  const doors = Object.keys(w.houses).map(Number).filter((id) => id !== mine && tieBetween(w, mine, id) === null).flatMap((familyId) => wayInto(w, familyId, partners).companies.slice(0, 1).map((one) => ({ familyId, ...one })));
-  const [first] = doors.sort((a, b) => a.cost - b.cost || a.familyId - b.familyId);
-  return first === undefined ? {} : { nearest: { familyId: first.familyId, name: nameOf(w, first.familyId), company: { id: first.companyId, name: companyOf(w, first.companyId).name }, cost: first.cost, isListed: first.isListed } };
+  const doors = Object.keys(w.houses).map(Number).filter((id) => id !== mine && tieBetween(w, mine, id) === null).flatMap((familyId) => wayInto(w, familyId, partners).companies.map((one) => ({ familyId, ...one }))).sort((a, b) => a.cost - b.cost || a.familyId - b.familyId);
+  const viewOf = ({ familyId, companyId, cost, isListed }: typeof doors[number]): DoorView => ({
+    familyId, name: nameOf(w, familyId), company: { id: companyId, name: companyOf(w, companyId).name }, cost, isListed, ...(isYoung(w, companyId) && { isYoung: true as const }),
+    ...(mayMarry(w) && { hasFree: membersOf(w, familyId).some((id) => couldMeet(w, id)) }),
+  });
+  const [first] = doors, grown = first === undefined || !isYoung(w, first.companyId) ? undefined : doors.find(({ companyId }) => isEstablished(companyOf(w, companyId)));
+  return first === undefined ? {} : { nearest: viewOf(first), ...(grown !== undefined && { grown: viewOf(grown) }) };
 }
 
 /** So many companies are named: one to begin with, and another. */
@@ -103,13 +116,19 @@ function wayView(w: World, familyId: Id): Pick<HouseView, 'way'> {
 function pastView(w: World, familyId: Id): Pick<HouseView, 'past'> {
   const mine = playedHouse(w);
   if (mine === null) return {};
-  for (let i = w.news.length - 1; i >= 0; i--) {
-    const { kind, day, data } = w.news[i]!;
+  // The oldest of them are kept apart (`World.houseNews`).
+  const told = [...w.houseNews, ...w.news.filter(({ kind }) => kind === 'houseTieOver' || kind === 'allianceWorn')].sort((a, b) => a.day - b.day);
+  for (let i = told.length - 1; i >= 0; i--) {
+    const { kind, day, data } = told[i]!;
     if ((kind !== 'houseTieOver' && !(kind === 'allianceWorn' && data.over === 1)) || !(data.houseId === familyId ? data.withId === mine : data.withId === familyId && data.houseId === mine)) continue;
     return { past: kind === 'allianceWorn' ? { kind: 'alliance', how: 'worn', dateIso: isoFromDay(day) } : { kind: data.tie === 'feud' ? 'feud' : 'alliance', how: data.how as 'time' | 'peace' | 'gone', dateIso: isoFromDay(day) } };
   }
   return {};
 }
+
+/** With their names; nothing where there would be none. */
+export const feudView = (w: World, ahead: FeudAhead | null): FeudAheadView | null =>
+  ahead && { names: ahead.familyIds.map((id) => nameOf(w, id)), isSure: ahead.isSure, tie: ahead.tie, years: w.pack.params.houses.ties.feudYears };
 
 /** What a wedding, or a separation, with that person does between the families; nothing for who is of none. */
 export function weddingTieView(w: World, personId: Id): { house?: WeddingTieView } {

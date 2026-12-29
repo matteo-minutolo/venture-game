@@ -6,6 +6,7 @@ import { fmtMoney, fmtMonths, fmtStake } from '../../i18n/format';
 import { founding } from '../../i18n/founding';
 import { fill, it } from '../../i18n/it';
 import { search } from '../../i18n/search';
+import { feudText } from '../../i18n/houseFeuds';
 import { willMindIfPassed } from '../../i18n/relations';
 import { useRelationsCount } from '../reach';
 import { useSaidToday } from '../useSaidToday';
@@ -59,14 +60,16 @@ interface Asking {
   closeAsks: ClosingAsks | undefined;
   /** Who loses a place by it, and will hold it against the player. */
   hurts: string | null;
+  /** The feud that may come of it, in words. */
+  feud: string | null;
   /** The company itself would put none of its executives at its head. */
   noneRises: boolean;
 }
 
-function proposalOf({ row, kind, threshold, toBoard, person, closeAsks, hurts, noneRises }: Asking): Proposal {
+function proposalOf({ row, kind, threshold, toBoard, person, closeAsks, hurts, feud, noneRises }: Asking): Proposal {
   const { what, toBoard: whatToBoard } = t.proposal[kind];
   const words = { company: row.name, person: person?.name ?? '' };
-  const minds = hurts === null ? '' : `${fill(willMindIfPassed, { name: hurts })} `;
+  const minds = [hurts !== null && fill(willMindIfPassed, { name: hurts }), feud].filter(Boolean).map((line) => `${line} `).join('');
   const command = { c: 'proposeMotion', companyId: row.id, kind, ...(person !== null && { personId: person.id }) } as const;
   if (toBoard) {
     return {
@@ -162,7 +165,7 @@ export function ProposeVote({ row, view }: { row: CompanyRow; view: CompanyView 
                 name={fill(t.proposeLabel, { name })}
                 describedBy={isTooSmall ? `${id}-lead` : why !== null || toBoard ? `${id}-${kind}` : undefined}
                 disabled={disabled}
-                proposal={proposalOf({ row, kind, threshold, toBoard, person: kind === 'revokeIndependent' ? named : null, closeAsks: view.founded?.closeAsks, hurts: relationsCount ? whoLoses(kind) : null,
+                proposal={proposalOf({ row, kind, threshold, toBoard, person: kind === 'revokeIndependent' ? named : null, closeAsks: view.founded?.closeAsks, hurts: relationsCount ? whoLoses(kind) : null, feud: kind === 'replaceCeo' && view.dismissFeud !== undefined ? feudText('dismissal', view.dismissFeud) : null,
                   noneRises: kind === 'replaceCeo' && view.someAskPart === true })}
                 onDone={(text) => {
                   setAsked(toBoard ? text : null);

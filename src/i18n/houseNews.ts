@@ -27,6 +27,7 @@ export const houseNews = {
     alliance: 'L’alleanza fra i {house} e i {with} è finita.',
     feud: { time: 'La lite fra i {house} e i {with} si è spenta con gli anni.', peace: 'I {house} e i {with} hanno fatto pace.', gone: 'La lite fra i {house} e i {with} non ha più ragione d’essere.' },
   },
+  mayAlly: 'Sei socio dei {house} da abbastanza tempo in {company}: ora puoi proporre un’alleanza.',
   prestigeChanged: { up: 'Il nome della tua famiglia vale di più: {stars} di prestigio.', down: 'Il nome della tua famiglia vale di meno: {stars} di prestigio.' },
 } as const;
 
@@ -43,7 +44,7 @@ export interface HouseEntry { kind: Kind; about: LifePerson | null; data: Record
 export function houseNewsText({ kind, about, data }: HouseEntry): string | null {
   const known: Record<string, string> = {
     ...(about !== null && { name: `${about.firstName} ${about.lastName}` }),
-    ...Object.fromEntries(['house', 'with', 'other', 'n'].flatMap((key) => (data[key] === undefined || data[key] === '' ? [] : [[key, String(data[key])]]))),
+    ...Object.fromEntries(['house', 'with', 'other', 'n', 'company'].flatMap((key) => (data[key] === undefined || data[key] === '' ? [] : [[key, String(data[key])]]))),
     ...(data.stars !== undefined && { stars: Number(data.stars) === 1 ? 'una stella' : `${String(data.stars).replace('.', ',')} stelle` }),
   };
   const say = (line: string | undefined, more: Record<string, string> = {}): string | null => {

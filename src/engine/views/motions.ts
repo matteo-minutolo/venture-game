@@ -21,7 +21,7 @@ import { defOf, riskWord, shownOrder, subjectOf, sureCostOf } from '../setbacks'
 import { personRef } from '../teamViews';
 import { barOfDeal } from '../through';
 import { COURSES, PUBLIC, RESHAPES } from '../types';
-import type { Company, Day, Id, Motion, ProposableKind, RelatedDeal, Reshape, World } from '../types';
+import type { Cents, Company, Day, Id, Motion, ProposableKind, RelatedDeal, Reshape, World } from '../types';
 import type { AgendaView, AskedView, ChallengeView, CompanyView, DecisionsView, MotionView, ProposalOption, SetbackView } from '../viewTypes';
 import { acquirerOf, holderOf, roundViewsAwaiting, setbacksAwaiting, stateOf } from './common';
 import { mainReason } from '../sways';
@@ -111,6 +111,10 @@ function termsOf(w: World, m: Motion, myShares: number): MotionView['summary'] {
       const personId = m.payload.personId!;
       const name = personName(w, personId);
       return name === null ? {} : { personId, personName: name };
+    }
+    case 'face': {
+      const { personId, feeM } = m.payload as { personId: Id; feeM: Cents }, name = personName(w, personId);
+      return name === null ? {} : { personId, personName: name, payM: feeM };
     }
     case 'related': {
       const { companyId, fromId, toId, shares, pricePerShare } = m.payload as RelatedDeal;

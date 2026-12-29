@@ -14,6 +14,8 @@ import { endWedding, namedByFamily } from './household';
 import { tidyIdentities } from './identities';
 import { isTold, kinOf, spouseOf } from './kin';
 import { isFamilyKinId, isHouseKinId } from './kinIds';
+import { namedByTalks } from './bargain';
+import { namedByFaces } from './faces';
 import { forgetOldHouses, houseOf } from './houses';
 import { estimate, publicNetWorth } from './knowledge';
 import { balance, closeAccount, transfer } from './ledger';
@@ -180,6 +182,8 @@ export function boundPeople(w: World): Set<Id> {
   for (const { from, to } of w.gifts) for (const id of [from, to]) if (w.persons[id]?.deathDay === null) named.add(id);
   for (const { personId } of w.dynasty?.heads ?? []) if (w.persons[personId]?.deathDay === null) named.add(personId);
   for (const { headId } of Object.values(w.houses)) if (w.persons[headId]?.deathDay === null) named.add(headId);
+  // Who lends their face to a company, and whom the player is bargaining with.
+  for (const id of [...namedByFaces(w), ...namedByTalks(w)]) if (w.persons[id]?.deathDay === null) named.add(id);
   for (const id of [...namedByLife(w).people, ...namedByFamily(w), ...namedByLegacy(w)]) named.add(id);
   return named;
 }

@@ -13,6 +13,10 @@ import type { FamilyLifeParams } from './familyPack';
 import { estateSchema } from './estatePack';
 import { housesSchema } from './housePack';
 import type { HouseParams } from './housePack';
+import { bargainSchema } from './bargainPack';
+import type { BargainParams } from './bargainPack';
+import { publicProblems, publicSchema } from './publicPack';
+import type { PublicParams } from './publicPack';
 import type { EstateParams } from './estatePack';
 import { holdingSchema } from './holdingPack';
 import type { HoldingParams } from './holdingPack';
@@ -1010,6 +1014,8 @@ export interface Params {
   holding: HoldingParams;
   estate: EstateParams;
   houses: HouseParams;
+  publicLife: PublicParams;
+  bargain: BargainParams;
   /** Absent in games begun before there was a search: see `searchRules`. */
   search?: SearchParams;
 }
@@ -1628,6 +1634,8 @@ const paramsSchema: z.ZodType<Params> = z.strictObject({
   holding: holdingSchema,
   estate: estateSchema,
   houses: housesSchema,
+  publicLife: publicSchema,
+  bargain: bargainSchema,
   search: searchSchema.optional(),
 });
 
@@ -1748,7 +1756,7 @@ export function loadDataPack(raw: unknown): DataPack {
       (issue) => `${issue.path.join('.') || '(root)'}: ${issue.message}`,
     ),
     ...duplicateSectorIds(raw),
-    ...(result.success ? [...readyProblems(result.data), ...strayChoices(result.data), ...lifeProblems(result.data)] : []),
+    ...(result.success ? [...readyProblems(result.data), ...strayChoices(result.data), ...lifeProblems(result.data), ...publicProblems(result.data.params.publicLife, result.data.sectors, result.data.traits)] : []),
   ];
   if (!result.success || problems.length > 0) throw new DataPackError(problems);
   return result.data;

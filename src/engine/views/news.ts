@@ -11,7 +11,7 @@ import { personName, whoIs } from '../people';
 import { ownFrom } from '../reigns';
 import { holdsPost } from '../roles';
 import { courseCounts } from '../teamViews';
-import { ESTATE_NEWS, FAMILY_NEWS, HOLDING_NEWS, HOUSE_NEWS } from '../types';
+import { ESTATE_NEWS, FAMILY_NEWS, HOLDING_NEWS, HOUSE_NEWS, PUBLIC_NEWS } from '../types';
 import type { Ability, Company, Day, Id, Lean, News, NewsKind, World } from '../types';
 import type { HolderRef, LeanView, LifeChange, NewsView, LifePerson, MarkView } from '../viewTypes';
 import { acquirerOf, holderOf } from './common';
@@ -139,6 +139,10 @@ const NEWS_KEYS: Record<NewsKind, { open: string[]; money: string[] }> = {
   allianceMade: { open: [...OF_HOUSES, 'why'], money: [] },
   feudBegun: { open: [...OF_HOUSES, 'why', 'again', ...OF_MARKETS], money: [] },
   allianceWorn: { open: [...OF_HOUSES, ...OF_MARKETS, 'over'], money: [] }, mayAlly: { open: [...OF_HOUSES, 'company'], money: [] },
+  talksOver: { open: ['name', 'how', 'post'], money: [] },
+  // Of public life everything is public but what is paid, which is for who is close to the company, or is paid.
+  popularityChanged: { open: ['stars', 'way'], money: [] }, faceSigned: { open: ['name'], money: ['feeM'] }, faceOver: { open: ['name', 'how'], money: [] },
+  publicTalk: { open: ['fact', 'name', 'beyond'], money: [] }, publicAnswer: { open: ['how', 'went'], money: [] }, publicPrize: { open: ['name'], money: [] },
   houseTieOver: { open: [...OF_HOUSES, 'tie', 'how'], money: [] },
   prestigeChanged: { open: [...OF_HOUSES, 'stars', 'way'], money: [] },
   playerYear: { open: ['year', 'net', 'tax', 'bought', 'sold', 'forced'], money: [] },
@@ -182,7 +186,7 @@ function newsDetails(w: World, obs: Id, n: News, isPlayers: boolean): News['data
   const allowed = maySeeMoney(w, obs, n) ? [...open, ...money] : open;
   const details = Object.fromEntries(Object.entries(n.data).filter(([key]) => allowed.includes(key)));
   // Of a great family why and how are public, and are no reason why somebody left a post.
-  if ((HOUSE_NEWS as readonly NewsKind[]).includes(n.kind)) return details;
+  if ([...HOUSE_NEWS, ...PUBLIC_NEWS].includes(n.kind as never)) return details;
   if ((HOLDING_NEWS as readonly NewsKind[]).includes(n.kind)) {
     // Its `how` is no reason why somebody left a post: it is what there is to tell.
     for (const key of ['fromId', 'toId', 'intoId', 'otherId']) if (Number(details[key] ?? 0) > 0) {
@@ -211,7 +215,7 @@ function hearsOfSetback(w: World, obs: Id, n: News): boolean {
 }
 
 /** Of the life of the player: told to them alone, and not on the page of a company, though it may be about one. */
-const OF_LIFE: readonly NewsKind[] = ['lifeSettled', 'lifeClosed', 'loanEnded', 'tieChanged', 'approached', ...FAMILY_NEWS, ...ESTATE_NEWS, 'prestigeChanged', 'mayAlly'];
+const OF_LIFE: readonly NewsKind[] = ['lifeSettled', 'lifeClosed', 'loanEnded', 'tieChanged', 'approached', ...FAMILY_NEWS, ...ESTATE_NEWS, 'prestigeChanged', 'mayAlly', 'talksOver'];
 
 /** Said to who did it, or to whom it happened: whoever comes after them is not told that it was they. */
 const TO_ONE: readonly NewsKind[] = [

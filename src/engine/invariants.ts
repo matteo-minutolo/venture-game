@@ -14,6 +14,8 @@ import { isFarId, isHoldingId } from './holdingIds';
 import { checkHoldings } from './holdings';
 import { checkFamily } from './household';
 import { checkHouses } from './greatHouses';
+import { checkPublic } from './publicLife';
+import { checkTalks } from './bargain';
 import { checkLegacy } from './legacy';
 import { isHouseKinId, isKinId, KIN_FROM } from './kinIds';
 import { checkLife } from './lifeEvents';
@@ -143,6 +145,7 @@ function checkMemory(w: World, report: Report): void {
 function checkFame(w: World, report: Report): void {
   for (const p of Object.values(w.persons)) {
     if (!(p.repIndustry >= 0 && p.repIndustry <= 1)) report(`person ${p.id}: fame is ${p.repIndustry}`);
+    if (!(Number.isFinite(p.repPublic) && p.repPublic >= 0 && p.repPublic <= 1)) report(`person ${p.id}: popularity is ${p.repPublic}`);
   }
 }
 
@@ -599,6 +602,8 @@ export function checkInvariants(w: World): string[] {
   checkFamily(w, report);
   checkLegacy(w, report);
   checkHouses(w, report);
+  checkPublic(w, report);
+  checkTalks(w, report);
   checkHoldings(w, report);
   // Those of holdings are above all the others.
   checkIds(report, 'companyIds', [...w.companyIds, ...w.holdingIds], w.companies);

@@ -14,7 +14,7 @@ export type Day = number;
 export type Cents = number;
 
 /** The version of a saved world: raised when its shape changes, with a step for the saves of before (see save.ts). */
-export const SAVE_VERSION = 16;
+export const SAVE_VERSION = 17;
 
 /** Special accounts; the first free id is 10. */
 export const WORLD = 0, PUBLIC = 1, ESCROW = 2;
@@ -77,7 +77,7 @@ export interface Person {
   currency: string;
   /** 0..1: fame in the business world, public (see fame.ts). */
   repIndustry: number;
-  /** 0..1, stored, unused in this layer. */
+  /** 0..1: popularity, how well everybody knows them (see publicLife.ts). In games begun before public life, 0 for all but who is played. */
   repPublic: number;
   isPlayer: boolean;
   // What follows is there only for who has it, and hidden but for the schooling. Without it
@@ -571,6 +571,8 @@ export interface Company {
   challenge?: Challenge;
   /** What setbacks have left behind and is still felt; absent until the first of them, then empty if nothing (kept by setbacks.ts). */
   effects?: LastingEffect[];
+  /** Who lends their face to it, by the day they began; absent until the first, then empty if nobody (kept by faces.ts). */
+  faces?: FaceDeal[];
   /** Last 120 months. */
   history: MonthPoint[];
 }
@@ -613,7 +615,9 @@ export type MotionKind =
   | 'dividend' | 'replaceCeo'
   | 'course' | 'ceoPay' | 'electChair' | 'acquire' | 'appointIndependent' | 'revokeIndependent'
   /** Of a holding: a deal with who decides for it, or who is in their hands (`RelatedDeal`), on which the others vote; and a change of the group (`Reshape`). */
-  | 'related' | 'reshape';
+  | 'related' | 'reshape'
+  /** Who leads the company, or a relative of theirs, is to be paid to lend it their face (`FaceDeal`): `personId`, `feeM`. The other shareholders vote. */
+  | 'face';
 
 /** What `Motion.payload` holds of a `related` deal: which shares, from whom to whom (one of the two is the holding), at what price each. */
 export type RelatedDeal = {
@@ -699,6 +703,21 @@ export interface LastingEffect {
   growthM?: number;
   /** What all its costs are multiplied by. */
   costs?: number;
+}
+
+/**
+ * Somebody known by everybody lends their face to a company, and its till pays them: one a person for each company. It is the one contract of public life, whoever has asked for it: a sponsor of who is played is a company
+ * that has them here, and a testimonial of theirs is whoever is here in a company of their own.
+ */
+export interface FaceDeal {
+  personId: Id;
+  feeM: Cents;
+  since: Day;
+  until: Day;
+  /** So far, before tax. */
+  paid: Cents;
+  /** It goes on for another year when it is over, if both still want it. */
+  renews?: true;
 }
 
 /** What somebody may do in a company for the post they have there (see mandate.ts). */
@@ -925,6 +944,10 @@ export type NewsKind =
   | EstateNews
   /** Of the great families: see `HouseNews`. */
   | HouseNews
+  /** Of public life: see `PublicNews`. */
+  | PublicNews
+  /** The player and `personId` have talked about what it takes to have them, or to be had, in a company, and it came to nothing (`data.how`). */
+  | 'talksOver'
   /** Of the player alone: a course finished or left, which passes (`studied` keeps it); and a trait that life has given them, which marks it. */
   | 'courseEnded' | 'traitGained';
 
@@ -982,6 +1005,13 @@ export type Moment = CardMoment | DayMoment;
  */
 export type HouseNews = 'houseRose' | 'houseFell' | 'houseWedding' | 'houseHead' | 'houseDivided' | 'allianceMade' | 'feudBegun' | 'houseTieOver' | 'prestigeChanged' | 'allianceWorn' | 'mayAlly';
 export const HOUSE_NEWS: readonly HouseNews[] = ['houseRose', 'houseFell', 'houseWedding', 'houseHead', 'houseDivided', 'allianceMade', 'feudBegun', 'houseTieOver', 'prestigeChanged', 'allianceWorn', 'mayAlly'];
+
+/**
+ * Of public life (publicLife.ts, `tellPublic`, which says what each has); `personId` is whom it is about. How popular somebody is has changed by a star; somebody lends their face to a company, or does no more;
+ * what they have done is talked about, by a fact of the game (`PublicFact`); what they have answered; a prize. Of who has a real name only that they lend their face to a company, and that they do no more.
+ */
+export type PublicNews = 'popularityChanged' | 'faceSigned' | 'faceOver' | 'publicTalk' | 'publicAnswer' | 'publicPrize';
+export const PUBLIC_NEWS: readonly PublicNews[] = ['popularityChanged', 'faceSigned', 'faceOver', 'publicTalk', 'publicAnswer', 'publicPrize'];
 
 /** An entry of the event log (kept by news.ts). */
 export interface News {
@@ -1244,7 +1274,72 @@ export interface PlayerState {
   bound?: PastPost[];
   /** Months above the limit of attention: how many in a row until now, and in their whole life (kept by health.ts). Absent until the first. */
   strain?: { inARow: number; inAll: number };
+  /** What is being bargained about, by the day it began (kept by bargain.ts). */
+  talks: Talks[];
+  /** By company and person, `companyId:personId`, 0 for one still to be founded: until when that person, or that company, hears no more of it, for they have talked and it came to nothing. */
+  talksShut: Record<string, Day>;
+  /** What they are for everybody (kept by publicLife.ts). */
+  publicLife: PublicLife;
 }
+
+/** What somebody does something for: so much a month, and such a part of the company, in thousandths, where they ask for one (0 for none). */
+export interface AskTerms { payM: Cents; sharesPermille: number }
+
+/**
+ * What the player and somebody else are agreeing on: the pay and the part of who is to lead a company, or one of its areas, and what a face is lent for, whichever of the two is paid. The other has figures in mind that are
+ * never told: they come from who they are and the season, and not from when, or how often, one asks, so that naming a price again and again finds out nothing (bargain.ts).
+ */
+export interface Talks {
+  /** What it is for. Of a face, `personId` is the player where it is they who are paid. */
+  post: SoughtPost;
+  personId: Id;
+  /** What the other says they would do it for, today; and what the player has last named, absent until they have. */
+  theirs: AskTerms;
+  mine?: AskTerms;
+  /** How many times the player has named their terms: after `BargainParams.rounds` they take it or leave it. */
+  rounds: number;
+  since: Day;
+  /** The last day on which it may be signed. */
+  until: Day;
+}
+
+/** How much one shows oneself: hardly ever, as anybody known does, as much as one can. */
+export type Presence = 'reserved' | 'normal' | 'bold';
+export const PRESENCES: readonly Presence[] = ['reserved', 'normal', 'bold'];
+/** Who sees to the profile: they themself, with some of their attention, or somebody paid. */
+export type ProfileCare = 'self' | 'paid';
+export const PROFILE_CARES: readonly ProfileCare[] = ['self', 'paid'];
+
+/** Of who is played. How popular they are is `Person.repPublic`, as of anybody; who follows them, and what was said of them are only here. Reserved until they say otherwise. */
+export interface PublicLife {
+  presence: Presence;
+  care: ProfileCare;
+  /** The day they last changed presence; absent until they do. */
+  since?: Day;
+  /** The one they had before, which still counts for what is said until that day; absent where it does not. */
+  before?: { presence: Presence; until: Day };
+  followers: number;
+  /** 0..1: how much people believe them; told in words. */
+  credit: number;
+  /** What all this has brought them, before tax, ever. */
+  earned: Cents;
+  /** One point each 1 January, for ever. */
+  years: PublicYear[];
+  /** By kind of fact and whom or what it is about, `kind:id`, the day it was talked about: the same is not talked about twice, for as long as it is kept. */
+  told: Record<string, Day>;
+}
+
+/** Whom it is about, for a dynasty is played by several people; `popularity` 0..1. */
+export interface PublicYear { day: Day; personId: Id; popularity: number; followers: number }
+
+/**
+ * What may be talked about: only what has happened in the game, and is in the log. Who worked for them was sent away; a company they led failed; who had put money in it lost it; they were paid well by a company that
+ * lost money; a feud of their family; a marriage that ended; one of their family put too high.
+ */
+export type PublicFactKind = 'dismissal' | 'bankruptcy' | 'ruinedPartners' | 'highPay' | 'feud' | 'separation' | 'tooHigh';
+export const PUBLIC_FACTS: readonly PublicFactKind[] = ['dismissal', 'bankruptcy', 'ruinedPartners', 'highPay', 'feud', 'separation', 'tooHigh'];
+/** The day it happened; `isBeyond`: more is said than what is true, about something that is. */
+export interface PublicFact { kind: PublicFactKind; day: Day; isBeyond?: true }
 
 export interface Courtship {
   withId: Id;
@@ -1611,18 +1706,20 @@ export type SetbackCommand =
   /** How much a company that may be overtaken spends against it: nothing, something, or all it can. */
   | { c: 'answerChallenge'; companyId: Id; effort: 0 | 1 | 2 };
 
-/** A post the player looks for somebody for: the head of a company to be founded in that sector, or of one there is, or one of its executives. */
+/** What the player looks for somebody for: the head of a company to be founded in that sector, or of one there is, or one of its executives. */
 export type SoughtPost =
   | { kind: 'founding'; sectorId: string }
   | { kind: 'ceo'; companyId: Id }
-  | { kind: 'cLevel'; companyId: Id; area: ExecArea };
+  | { kind: 'cLevel'; companyId: Id; area: ExecArea }
+  /** Who is to lend their face to it (`FaceDeal`): among the most popular. */
+  | { kind: 'face'; companyId: Id };
 
 /**
  * Why somebody would not come: they look for no post at their age; still study; are there already; are a rival of the player's; lead or work in a company that is theirs,
  * for they founded it or have the largest part of it; are of a great family at feud with that of the player; have too much else to do; are too good for a company like that; have a post in a better one; or would come for a part of it
- * that the player has not to give.
+ * that the player has not to give. Of who is to lend their face: they work for a company of the same sector, or lend it to one; or too many of them already.
  */
-export type WhyNot = 'tooOld' | 'stillStudies' | 'alreadyThere' | 'rival' | 'ownCompany' | 'noTime' | 'tooGood' | 'betterPlace' | 'wantsPart' | 'dislikes' | 'feud';
+export type WhyNot = 'tooOld' | 'stillStudies' | 'alreadyThere' | 'rival' | 'ownCompany' | 'noTime' | 'tooGood' | 'betterPlace' | 'wantsPart' | 'dislikes' | 'feud' | 'worksForRival' | 'faceElsewhere' | 'facesEnough';
 
 /** Somebody who would lead a company to be founded, and what they ask for it. */
 export interface LeadOffer {
@@ -1661,7 +1758,13 @@ export const GESTURE_KINDS: readonly GestureKind[] = ['time', 'peace', 'mentor',
  * Something that has happened in the life of the player and asks for a choice. `cash`: what they had at hand that day, of which the
  * sums of its options are parts (`amountOf`): what is shown is what is paid. `theirM`: of a card in which somebody asks for money, what they earned or lived on a month.
  */
-export interface LifeCard { id: Id; defId: string; personId: Id | null; companyId: Id | null; openedDay: Day; deadlineDay: Day; cash: Cents; theirM?: Cents }
+export interface LifeCard {
+  id: Id; defId: string; personId: Id | null; companyId: Id | null; openedDay: Day; deadlineDay: Day; cash: Cents; theirM?: Cents;
+  /** Of a company that would pay who is played, which is `companyId`: what it offers a month. */
+  feeM?: Cents;
+  /** Of a criticism: what it is about. */
+  fact?: PublicFact;
+}
 
 /** Money the player has lent by a choice, until `endDay`: `option` is that of the card, by its place in the pack, which says how much comes back. Of nobody the world knows if `personId` is null. */
 export interface LifeLoan { id: Id; defId: string; option: number; personId: Id | null; companyId: Id | null; sum: Cents; openedDay: Day; endDay: Day }
@@ -1813,6 +1916,31 @@ export type HouseCommand = { c: 'proposeAlliance'; familyId: Id } | { c: 'offerP
 export type HouseBlock = 'notAHouse' | 'houseTied' | 'nothingInCommon' | 'noFeud' | 'houseUnsure' | 'alliesFull' | 'feudFresh' | 'houseBitter' | 'nobodyAnswers';
 export const HOUSE_BLOCKS: readonly HouseBlock[] = ['notAHouse', 'houseTied', 'nothingInCommon', 'noFeud', 'houseUnsure', 'alliesFull', 'feudFresh', 'houseBitter', 'nobodyAnswers'];
 
+/** Public life (answered by publicLife.ts and faces.ts): what presence to have, and who sees to it; to sign a `FaceDeal` at what the other says today, or has said yes to; whether it goes on after its year; and to end it today. */
+export type PublicCommand =
+  | { c: 'setProfile'; presence: Presence; care: ProfileCare }
+  | { c: 'signFace'; companyId: Id; personId: Id; feeM: Cents }
+  | { c: 'keepFace'; companyId: Id; personId: Id; renews: boolean }
+  | { c: 'leaveFace'; companyId: Id; personId: Id };
+
+/**
+ * Why not: there is no public life in this game; they have changed presence too little ago; the company has as many faces as there may be; that person lends theirs to another company of the sector, or to this one
+ * already, or to enough of them; nobody has any interest in it; who leads a company is paid less than anybody else for lending it their own (`PublicParams.faces.own`).
+ */
+export type PublicBlock = 'noPublicLife' | 'presenceFresh' | 'facesFull' | 'faceTaken' | 'noInterest' | 'ownTooDear';
+export const PUBLIC_BLOCKS: readonly PublicBlock[] = ['noPublicLife', 'presenceFresh', 'facesFull', 'faceTaken', 'noInterest', 'ownTooDear'];
+
+/**
+ * Bargaining (answered by bargain.ts). To name one's terms, which also begins to talk: the other says yes, comes some of the way, or leaves. What they have come to is then signed by the command of the thing itself, with those terms:
+ * `hireExec`, `proposeMotion`, `foundCompany`, `signFace`. And to leave it there.
+ */
+export type BargainCommand =
+  | { c: 'nameTerms'; post: SoughtPost; personId: Id; payM: Cents; sharesPermille: number }
+  | { c: 'leaveTalks'; post: SoughtPost; personId: Id };
+/** Why not: there is nothing to bargain about; they have talked about it already, and it came to nothing; they have named their terms as many times as they may. */
+export type BargainBlock = 'noTalks' | 'talksShut' | 'talksSpent';
+export const BARGAIN_BLOCKS: readonly BargainBlock[] = ['noTalks', 'talksShut', 'talksSpent'];
+
 /** Once, in a game begun before characters: a face and some traits, which change nothing of what they can do (answered by creation.ts). */
 export type CharacterCommand = { c: 'chooseCharacter'; look: Look; traits: TraitId[] };
 
@@ -1855,6 +1983,8 @@ export type Command =
   | HoldingCommand
   | EstateCommand
   | HouseCommand
+  | PublicCommand
+  | BargainCommand
   /** Whether time stops for what happens in their life, their family included. */
   | { c: 'setLifePause'; on: boolean }
   | { c: 'setAutoPause'; on: boolean }
@@ -1895,6 +2025,8 @@ export type ErrorCode =
   | HoldingBlock
   | EstateBlock
   | HouseBlock
+  | PublicBlock
+  | BargainBlock
   | AddMoneyBlock
   | PowerBlock;
 

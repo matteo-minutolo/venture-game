@@ -25,6 +25,7 @@ import { toFamilies } from './migrations/family';
 import { toEstates, toOneRate } from './migrations/estate';
 import { toHouses } from './migrations/houses';
 import { toHoldings } from './migrations/holding';
+import { toPublicLife } from './migrations/publicLife';
 import { toRelations } from './migrations/relations';
 import { toFounding } from './migrations/founding';
 import { toJobs } from './migrations/jobs';
@@ -263,6 +264,8 @@ export const migrations: Record<number, (raw: any) => any> = {
   14: toEstates,
   /** 16: there are great families. In a game begun before, that of who is played alone (see `migrations/houses.ts`). */
   15: toHouses,
+  /** 17: people are known by everybody, more or less, and it brings and costs something. In a game begun before, of who is played alone (see `migrations/publicLife.ts`). */
+  16: toPublicLife,
 };
 
 /**

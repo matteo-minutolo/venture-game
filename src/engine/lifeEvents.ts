@@ -23,6 +23,7 @@ import { DAYS_PER_MONTH } from './longRun';
 import { warm } from './marriage';
 import { personName } from './people';
 import { hash01 } from './rng';
+import { isPublic, publicByCard } from './publicLife';
 import type { RiskWord } from './setbacks';
 import { countIn, gainTrait } from './traits';
 import { ABILITIES, WORLD } from './types';
@@ -165,8 +166,8 @@ const isWorthAsking = (w: World, asked: readonly MoneyEffect[], cash: Cents, { p
 function hasRested(w: World, def: LifeCardDef): boolean {
   const last = w.player!.lifeLast[def.id];
   if (last === undefined) return true;
-  const years = w.pack.params.lifeEvents.againYears * (1 + SPREAD * drawFor(w, RETURN, last, w.pack.lifeEvents.indexOf(def)));
-  return w.day >= addMonths(last, Math.ceil(12 * years));
+  const months = def.everyMonths ?? 12 * w.pack.params.lifeEvents.againYears;
+  return w.day >= addMonths(last, Math.ceil(months * (1 + SPREAD * drawFor(w, RETURN, last, w.pack.lifeEvents.indexOf(def)))));
 }
 
 /** Whether the card belongs to the life they lead today, now or once it has rested: not too dear, not one that comes once and has come, and bringing only who there is. */
@@ -190,10 +191,10 @@ function isTooSoon(w: World, howMany: number): boolean {
   return w.day - last < apart * (1 + UNEVEN * (2 * drawFor(w, PACE, last) - 1)) - DAYS_PER_MONTH / 2;
 }
 
-/** Those that have never come to the player; or, if they all have, the few that came longest ago: which of them is drawn, or they would come in the same order for ever. */
+/** Those that have never come to the player, or that come again and again (`everyMonths`); or, if they all have, the few that came longest ago: which of them is drawn, or they would come in the same order for ever. */
 function freshest<T extends { def: LifeCardDef }>(w: World, all: readonly T[]): readonly T[] {
   const { lifeLast } = w.player!;
-  const never = all.filter(({ def }) => lifeLast[def.id] === undefined);
+  const never = all.filter(({ def }) => lifeLast[def.id] === undefined || def.everyMonths !== undefined);
   return never.length > 0 ? never : [...all].sort((a, b) => lifeLast[a.def.id]! - lifeLast[b.def.id]!).slice(0, OLD_ONES);
 }
 
@@ -212,6 +213,12 @@ function isTimeForFamily(w: World): boolean {
 
 /** Whether something about another great family may come today: once a year. */
 const isTimeForHouses = (w: World): boolean => !w.pack.lifeEvents.some((def) => isOfHouses(def) && w.player!.lifeLast[def.id] !== undefined && addMonths(w.player!.lifeLast[def.id]!, 12) > w.day);
+
+/** Whether something about their public life may come today: only so many a year. */
+function isTimeForPublic(w: World): boolean {
+  const lately = w.pack.lifeEvents.filter(({ id, theme }) => theme === 'public' && w.player!.lifeLast[id] !== undefined && addMonths(w.player!.lifeLast[id], 12) > w.day);
+  return lately.length < w.pack.params.publicLife.cards.aYear;
+}
 
 /** Whether one of the family, or who the player courted, has died so little ago that nothing is asked of them. */
 function isMourning(w: World): boolean {
@@ -239,18 +246,21 @@ function openCard(w: World): void {
     const [defId, id] = [key.slice(0, at), Number(key.slice(at + 1))];
     hadBy.set(defId, (hadBy.get(defId) ?? new Set()).add(id));
   }
-  const hasFamily = countsFamily(w);
+  const hasFamily = countsFamily(w), showsThemself = isPublic(w) && player.publicLife.presence !== 'reserved';
   const ofThisLife = w.pack.lifeEvents.flatMap((def, i) => {
-    if ((def.theme === 'family' && !hasFamily) || !mayCome(w, def, cash)) return [];
+    // Of public life nothing for who stays private: as if there were no such cards.
+    if ((def.theme === 'family' && !hasFamily) || (def.theme === 'public' && !showsThemself) || !mayCome(w, def, cash)) return [];
     const asked = moneyIn(def).filter((money) => money.asked === true);
     const had = hadBy.get(def.id);
     const subjects = subjectsOf(w, def)
       .filter((one) => one.personId === null || (had?.has(one.personId) !== true && isWorthAsking(w, asked, cash, one)));
     return subjects.length === 0 ? [] : [{ def, i, subjects }];
   });
-  if (isTooSoon(w, ofThisLife.length)) return;
-  const ofFamily = isTimeForFamily(w), ofHouses = isTimeForHouses(w);
-  const fitting = ofThisLife.filter(({ def }) => hasRested(w, def) && (ofFamily || def.theme !== 'family') && (ofHouses || !isOfHouses(def)));
+  // One that comes again and again counts as many times as it may in the years the others rest.
+  const years = Math.max(REMEMBERED_YEARS, w.pack.params.lifeEvents.againYears);
+  if (isTooSoon(w, ofThisLife.reduce((sum, { def }) => sum + (def.everyMonths === undefined ? 1 : 12 * years / def.everyMonths), 0))) return;
+  const ofFamily = isTimeForFamily(w), ofHouses = isTimeForHouses(w), ofPublic = isTimeForPublic(w);
+  const fitting = ofThisLife.filter(({ def }) => hasRested(w, def) && (ofFamily || def.theme !== 'family') && (ofHouses || !isOfHouses(def)) && (ofPublic || def.theme !== 'public'));
   const chosen = drawOne(freshest(w, fitting), ({ def }) => def.weight * (def.theme === lastTheme ? AGAIN : 1), ({ i }) => drawFor(w, WHICH, w.day, i));
   if (chosen === undefined) return;
   const { def, subjects } = chosen;
@@ -301,7 +311,7 @@ function meetSomebody(w: World, effects: readonly LifeEffect[]): Id | null {
 }
 
 /** Everything a choice does, at once, but the money it takes and whom it brings. */
-function takeEffect(w: World, { defId, personId, companyId }: Pick<LifeCard, 'defId' | 'personId' | 'companyId'>, effects: readonly LifeEffect[]): void {
+function takeEffect(w: World, { defId, personId, companyId, feeM }: Pick<LifeCard, 'defId' | 'personId' | 'companyId' | 'feeM'>, effects: readonly LifeEffect[]): void {
   const player = w.playerId!;
   // One thing has happened, and one thing is kept in mind.
   const weight = effects.reduce((sum, e) => (e.k === 'opinion' ? sum + e.delta : sum), 0);
@@ -332,6 +342,12 @@ function takeEffect(w: World, { defId, personId, companyId }: Pick<LifeCard, 'de
       case 'house':
         tieByCard(w, personId!, effect.tie);
         break;
+      case 'followers':
+      case 'popularity':
+      case 'credit':
+      case 'face':
+        publicByCard(w, effect, companyId, feeM);
+        break;
       case 'learn':
         learn(w, player, effect.ability === 'theirs' ? bestOf(w, personId!) : effect.ability, effect.part);
         break;
@@ -356,7 +372,7 @@ function measured(w: World, personId: Id | null): { esteem: number; fame: number
  * Does what a choice does (`takeEffect`), and writes beside what has just been told of it how much has really changed: `changed`, such as `esteem:8,fame:-2,learn:finance:5,trait:ispirato`.
  * What a card promises may come to nothing: a trait they had already, a lesson with nothing left to learn, a fame that can go no lower.
  */
-function takeAndTell(w: World, about: Pick<LifeCard, 'defId' | 'personId' | 'companyId'>, effects: readonly LifeEffect[]): void {
+function takeAndTell(w: World, about: Pick<LifeCard, 'defId' | 'personId' | 'companyId' | 'feeM'>, effects: readonly LifeEffect[]): void {
   const entry = w.news.at(-1)!;
   // Whoever is to keep something of it in mind is met by it: what they think of the player for who they are is not what the choice has changed.
   if (about.personId !== null && effects.some(({ k }) => k === 'opinion' || k === 'tie')) meet(w, about.personId);

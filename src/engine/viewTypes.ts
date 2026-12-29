@@ -24,7 +24,7 @@ import type {
   Ability, Access, Bloc, BoardBlocs, BoardSketch, Care, Cents, ConditionId, Course, CourseBlock, CourtGesture, Day, Delegation, ErrorCode, EstateBlock, Estimate, ExecArea, FamilyBlock, FamilyKind, Head, HoldingDeed,
   Id, JobOffer, MilestoneKind, Motion, MotionBody, MotionKind, NewsKind, NoteKind, PartnerCommand, PostRef, Power, PowerBlock, ProposableKind, ProposalBlock, RefusalWhy,
   Relation, ReshapeCommand, RoleKind, Round, SavedShape, SchoolId, SchoolLevel, Schooling, SeatKind, SectorPhase, Stage, StandingBlock, StoryKind, Tie, Tombstone, TradingBlock, TraitId,
-  SoughtPost, Trend, VoidWhy, WhyNot, Will,
+  SoughtPost, Trend, VoidWhy, WhyNot, Will, Presence, ProfileCare, AskTerms,
 } from './types';
 
 export type { InsidePicture } from './inside';
@@ -1388,6 +1388,8 @@ export interface SoughtView extends CandidateView {
   house?: { familyId: Id; name: string };
   /** They would come for nothing, neither pay nor shares: a relative, to lead what is still an idea. */
   asksNothing?: true;
+  /** Of who is to lend their face to a company: how known they are and by how many followed, how much they are believed, how well they go with it, and how many customers more to expect in a year. */
+  face?: { popularity: number; followers: number; belief: Belief; fit: Fit; more: { low: number; high: number } };
 }
 
 /** `total`: how many there are for what was asked; `coming`: how many of them would come. */
@@ -2181,3 +2183,39 @@ export interface HouseView extends HouseRow {
   /** What the player may ask of them: why not, or null if they may; and what peace would cost, null where there is no feud. */
   may: { alliance: ErrorCode | null; peace: { cost: Cents; block: ErrorCode | null } | null };
 }
+
+/** A contract by which somebody lends their face to a company (`FaceDeal`), as either of the two reads it. */
+export interface FaceDealView { companyId: Id; companyName: string; sectorId: string; person: PersonRef; feeM: Cents; paid: Cents; sinceIso: string; untilIso: string; renews: boolean }
+/** What is being bargained about (`Talks`), whatever it is for: what the other says, what the player has last named, how many more times they may, and until when it may be signed. Never the figures that the other has in mind. */
+export interface TalksView { post: SoughtPost; companyName: string | null; person: PersonRef; theirs: AskTerms; mine: AskTerms | null; roundsLeft: number; untilIso: string }
+/**
+ * Before the player names their terms (query `bargain` [post, personId, terms]): what the other says today, how a yes to those would look, if any are asked about, and why there is nothing to talk about. The same whenever it is asked in a
+ * season, and however often. Null for who is not there.
+ */
+export interface BargainView { theirs: AskTerms; likely: RiskWord | null; roundsLeft: number; block: ErrorCode | null }
+/** How much people believe somebody who has a profile, how well they go with the companies of a sector, in a word. */
+export type Belief = 'high' | 'fair' | 'low';
+export type Fit = 'good' | 'fair' | 'little';
+
+/** The page «Vita pubblica» (query `publicLife`). `isOpen`: false in a game where there is none, and then nothing else says anything. */
+export interface PublicLifeView {
+  isOpen: boolean;
+  /** Stars, from none to five by halves; and followers. One point a year, the oldest first. */
+  popularity: number;
+  followers: number;
+  years: { iso: string; popularity: number; followers: number }[];
+  presence: Presence;
+  care: ProfileCare;
+  /** From when they may change presence again; null if today. */
+  changesIso: string | null;
+  /** What each would take of their attention if they saw to it themself, and if somebody paid does, who costs so much a month. */
+  choices: { presence: Presence; attention: number; attentionPaid: number; costM: Cents }[];
+  belief: Belief;
+  /** The companies to which they lend their face, and what all of it has brought them, ever. */
+  deals: FaceDealView[];
+  earned: Cents;
+}
+
+/** Who is known by everybody, the most first (query `popular` [offset, limit]); `followers` as anybody could count them. */
+export interface PopularRow { person: PersonRef; popularity: number; followers: number; post: CandidateView['post'] }
+export interface PopularPage { total: number; rows: PopularRow[] }

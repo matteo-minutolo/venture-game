@@ -418,6 +418,7 @@ describe('views', () => {
       allianceMade: [...both, 'why'], feudBegun: [...both, 'why', 'sectorId'], houseTieOver: [...both, 'tie', 'how'], prestigeChanged: [], mayAlly: [], allianceWorn: [...both, 'sectorId'],
     };
     const PUBLIC_KEYS: Record<NewsKind, string[]> = {
+      popularityChanged: ['stars', 'way'], faceSigned: ['name'], faceOver: ['name', 'how'], talksOver: [], publicTalk: ['fact', 'name', 'beyond'], publicAnswer: ['how', 'went'], publicPrize: ['name'],
       founded: ['name'],
       roundOpened: ['name', 'roundId', 'label'],
       roundClosed: ['name', 'roundId', 'label'],
@@ -477,7 +478,7 @@ describe('views', () => {
       'kind', 'payM', 'offerId', 'def', 'option', 'result', 'by', 'why', 'delegated', 'founder', 'yourVote', 'nobody', 'belowZero', 'mine', 'lost', 'back', 'alone', 'targetId', 'target',
       'courseId', 'ability', 'before', 'after', 'upTo', 'level', 'trait',
     ];
-    KEYS.push('houseId', 'house', 'withId', 'with', 'other', 'otherId', 'n', 'tie', 'stars', 'way');
+    KEYS.push('houseId', 'house', 'withId', 'with', 'other', 'otherId', 'n', 'tie', 'stars', 'way', 'fact', 'beyond', 'went', 'post');
     const data = Object.fromEntries(KEYS.map((k) => [k, 1]));
     const { w, outsider, priv } = setup();
     for (const kind of [...Object.keys(PUBLIC_KEYS), 'unheardOf'] as NewsKind[]) {
@@ -485,7 +486,7 @@ describe('views', () => {
       const expected = PUBLIC_KEYS[kind] ?? [];
       // Only who holds shares or works there hears that something has happened.
       const obs = kind === 'setbackOpened' ? priv.ceoId : outsider;
-      if (['lifeSettled', 'lifeClosed', 'loanEnded', 'tieChanged', 'approached', ...FAMILY_NEWS, ...ESTATE_NEWS, 'prestigeChanged', 'mayAlly'].includes(kind)) {
+      if (['lifeSettled', 'lifeClosed', 'loanEnded', 'tieChanged', 'approached', ...FAMILY_NEWS, ...ESTATE_NEWS, 'prestigeChanged', 'mayAlly', 'talksOver'].includes(kind)) {
         for (const { rows } of [newsView(w, obs, 0, 1, false), { rows: companyView(w, obs, priv.id).news }]) expect(rows[0]!.kind, kind).not.toBe(kind);
         continue;
       }

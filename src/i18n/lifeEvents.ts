@@ -94,7 +94,7 @@ export function lifeNewsText(news: NewsView): string | null {
 /** The card itself: what is around its words. */
 export const lifeCard = {
   title: 'La tua vita',
-  themes: { friends: 'Amici', work: 'Lavoro', rivals: 'Rivali', teachers: 'Chi insegna e chi impara', home: 'Casa', money: 'Soldi', leisure: 'Tempo libero', family: 'Famiglia' } satisfies Record<LifeTheme, string>,
+  themes: { friends: 'Amici', work: 'Lavoro', rivals: 'Rivali', teachers: 'Chi insegna e chi impara', home: 'Casa', money: 'Soldi', leisure: 'Tempo libero', family: 'Famiglia', public: 'Vita pubblica' } satisfies Record<LifeTheme, string>,
   /** Under the name of who it is about. */
   parent: { m: 'tuo padre', f: 'tua madre' },
   courted: { m: 'vi frequentate', f: 'vi frequentate' }, spouse: { m: 'tuo marito', f: 'tua moglie' }, child: { m: 'tuo figlio', f: 'tua figlia' }, relative: { m: 'tuo parente', f: 'tua parente' },

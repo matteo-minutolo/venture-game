@@ -130,6 +130,7 @@ export function aiBoardVote(w: World, m: Motion, directorId: Id): 'yes' | 'no' |
     case 'revokeIndependent':
     case 'related':
     case 'reshape':
+    case 'face':
       return null;
   }
 }

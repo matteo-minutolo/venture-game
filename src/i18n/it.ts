@@ -11,6 +11,7 @@ import { career } from './career';
 import { chair } from './chair';
 import { estateBlocks, estatePlain, estateTags } from './estate';
 import { houseBlocks, housePlain, houseTags } from './houses';
+import { bargainBlocks, publicBlocks, publicPlain, publicTags } from './publicLife';
 import { holdingBlocks, holdingNews, holdingTags } from './group';
 
 const stage: Record<Stage, string> = {
@@ -58,6 +59,7 @@ const motion: Record<MotionKind, string> = {
   revokeIndependent: 'revoca di un consigliere indipendente',
   related: 'affare della holding',
   reshape: 'cambiamento del gruppo',
+  face: 'compenso a chi la guida, o a un parente, per fare pubblicità',
 };
 
 /**
@@ -163,6 +165,8 @@ const newsTag: Record<NewsKind, string> = {
   ...estateTags,
   traitFormed: 'Famiglia',
   ...houseTags,
+  ...publicTags,
+  talksOver: 'Trattativa',
 };
 
 /** `withAmount` is used only when the amount is known. */
@@ -251,6 +255,8 @@ const newsText: Record<NewsKind, { plain: string; withAmount?: string }> = {
   ...estatePlain,
   traitFormed: { plain: 'Il carattere di tuo figlio prende forma.' },
   ...housePlain,
+  ...publicPlain,
+  talksOver: { plain: 'Una trattativa è finita senza accordo.' },
 };
 
 const column: Record<Exclude<CompanySort['by'], 'myStake'>, string> = {
@@ -540,6 +546,8 @@ const errors: Record<
   ...holdingBlocks,
   ...estateBlocks,
   ...houseBlocks,
+  ...publicBlocks,
+  ...bargainBlocks,
   tooManyGames: 'Hai già 10 partite, il massimo. Elimina una partita per fare posto a un’altra.',
   openElsewhere: 'Questa partita è già aperta in un’altra scheda. Continua da lì, oppure chiudi quella scheda e riprova.',
 };
@@ -615,6 +623,11 @@ const motionText: Record<MotionKind, { title: string; what: string; then: string
     title: 'Affare della holding',
     what: 'I soci decidono se la holding può fare questo affare: perché è grande, o perché è con chi la controlla.',
     then: 'Se passa l’affare si fa al prezzo indicato, se è ancora possibile. Chi è dall’altra parte dell’affare non vota.',
+  },
+  face: {
+    title: 'Pubblicità in famiglia',
+    what: '{person} chiede {pay} al mese per fare pubblicità all’azienda. È chi la guida, o un suo parente.',
+    then: 'Decidono gli altri soci. Se passa, l’azienda paga per un anno.',
   },
   reshape: {
     title: 'Cambiamento del gruppo',

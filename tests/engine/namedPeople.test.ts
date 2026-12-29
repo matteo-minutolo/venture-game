@@ -91,6 +91,9 @@ const NAMES: Record<string, Record<string, How>> = {
   Family: { id: 'none', memberIds: ['gone', ({ far }) => far] },
   Past: { id: 'said', familyId: 'none', parentIds: 'said', spouseIds: 'said', childIds: 'said', formerIds: 'said', fromId: 'said' },
   PastPost: { companyId: 'none', card: 'none' }, Role: { personId: 'part', companyId: 'none' },
+  FaceDeal: { personId: ['bound', ({ w, far }) => { led(w).faces = [{ personId: far, feeM: 100, since: w.day, until: w.day + 400, paid: 0 }]; return far; }] },
+  PublicYear: { personId: 'said' },
+  Talks: { personId: ['bound', ({ w, far }) => { w.player!.talks = [{ post: { kind: 'ceo', companyId: led(w).id }, personId: far, theirs: { payM: 100, sharesPermille: 0 }, rounds: 0, since: w.day, until: w.day + 900 }]; return far; }] },
   Company: { id: 'none', ceoId: 'part', grants: 'part', shares: 'part', savedByVote: 'none', pendingMotionIds: 'none', lastRoundId: 'none' },
   Holding: { dealt: 'none', votedIn: 'part' }, Books: { costBasis: 'none', costDay: 'none' }, Buyout: { byId: 'part', toId: 'part' }, OwnDeal: { companyId: 'none', withId: 'said', who: 'said' }, Exec: { personId: 'part' },
   Board: { chairId: 'part' }, Seat: { personId: 'part', holderId: ['bound', ({ w, far }) => { const c = led(w); mkBoard(w, c, [mkPerson(w).id, mkPerson(w).id, mkPerson(w).id]); Object.assign(c.board!.seats[0]!, { kind: 'stake', holderId: far }); openMotion(w, c.id, 'replaceCeo', c.board!.seats[1]!.personId, { personId: c.board!.seats[2]!.personId }); return far; }] },
@@ -121,7 +124,7 @@ const NAMES: Record<string, Record<string, How>> = {
   Pact: { id: 'none', companyId: 'none', leadId: 'part', memberIds: 'part' },
   Passing: { deadId: ['bound', 'from a death to the choice no year turns'], playable: ['bound', 'the same'] }, EstatePart: { personId: ['bound', 'the same'], shares: 'none' },
   Identities: { companies: 'none', personIds: ['gone', ({ w, far }) => { w.identities = { packId: 'x', title: 'x', companies: {}, personIds: [far], familyIds: [], drawnNames: {}, taken: { companies: [], people: [] } }; return far; }], hired: ['gone', ({ w, far }) => { w.identities = { packId: 'x', title: 'x', companies: {}, personIds: [far], hired: [far], familyIds: [], drawnNames: {}, taken: { companies: [], people: [] } }; return far; }], familyIds: 'none', drawnNames: 'none' },
-  type: { Deed: 'none', CardMoment: 'none', DayMoment: 'said', Note: 'none', Bequest: ['bound', inWill] },
+  type: { Deed: 'none', CardMoment: 'none', DayMoment: 'said', Note: 'none', SoughtPost: 'none', Bequest: ['bound', inWill] },
   /** Where an id stands in the text of a key, or among numbers: no type says so. */
   untold: { 'Motion.payload': ['bound', inVote('payload')], 'Motion.payload.askedBy': ['bound', inVote('askedBy')], 'World.heldSince': 'part', 'World.tradedToday': 'said', 'PlayerState.lifeLast': ['gone', ({ w, far }) => { w.player!.lifeLast = { [`prestitoAmico:${far}`]: w.day }; return far; }], 'News.data': ['said', ({ w, far }) => { w.news.at(-1)!.data = { ...w.news.at(-1)!.data, otherId: far }; return far; }] },
 };

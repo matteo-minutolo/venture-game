@@ -19,8 +19,8 @@ import { GREAT_FROM, GREAT_TO, isFamilyKinId, KIN_FROM, KIN_TO } from './kinIds'
 import { TRAIT_WHATS } from './marks';
 import { MOST_DEALS } from './ownDeals';
 import { EXEC_AREAS } from './pay';
-import { ABILITIES, ALLIANCE_REASONS, CONDITIONS, DEED_KINDS, FAMILY_KINDS, FEUD_REASONS, HEAD_WHYS, HOLDING_SECTOR, HOUSE_NEWS, MILESTONES, NOTE_KINDS, SCHOOL_LEVELS, SCHOOLS, TIES } from './types';
-import type { Cents, DeedKind, House, HouseTie, LeaveHow, MilestoneKind, Motion, News, RefusalWhy, RoleKind, RoundOver, VoidWhy, World } from './types';
+import { ABILITIES, ALLIANCE_REASONS, CONDITIONS, DEED_KINDS, FAMILY_KINDS, FEUD_REASONS, HEAD_WHYS, HOLDING_SECTOR, HOUSE_NEWS, MILESTONES, NOTE_KINDS, PRESENCES, PROFILE_CARES, PUBLIC_FACTS, SCHOOL_LEVELS, SCHOOLS, TIES } from './types';
+import type { Cents, DeedKind, House, HouseTie, LeaveHow, MilestoneKind, Motion, PublicLife, News, RefusalWhy, RoleKind, RoundOver, VoidWhy, World } from './types';
 
 export const isRecord = (x: unknown): x is Record<string, unknown> =>
   typeof x === 'object' && x !== null && !Array.isArray(x);
@@ -695,6 +695,41 @@ const LATE_DAYS = 2 * 366;
 /** Until when a tie may last, whatever the pack says. */
 const MOST_TIE_YEARS = 100;
 
+/** The years a contract may last, whatever the pack says. */
+const MOST_CONTRACT_YEARS = 10;
+/** Who lends their face to a company; the profile of who is played; and what they are bargaining about. That those they name are there, and in order, is for `checkPublic` and `checkTalks`. */
+function publicDamage(w: World, problems: string[]): void {
+  const isSoon = (day: unknown) => Number.isSafeInteger(day) && (day as number) >= 0 && (day as number) <= w.day + MOST_CONTRACT_YEARS * 366;
+  const isPost = (one: unknown) => isRecord(one) && (one.kind === 'founding' ? w.pack.sectors.some(({ id }) => id === one.sectorId)
+    : Number.isSafeInteger(one.companyId) && (one.kind === 'ceo' || one.kind === 'face' || (one.kind === 'cLevel' && (EXEC_AREAS as readonly unknown[]).includes(one.area))));
+  const areTerms = (one: unknown) => isRecord(one) && isAmount(one.payM) && isAmount(one.sharesPermille) && (one.sharesPermille as number) <= 1000;
+  const isDeal = (one: unknown) => isRecord(one) && Number.isSafeInteger(one.personId) && isAmount(one.feeM) && isAmount(one.paid) && isPastDay(one.since, w.day) && isSoon(one.until) && (one.renews === undefined || one.renews === true);
+  const isTalk = (one: unknown) => isRecord(one) && isPost(one.post) && Number.isSafeInteger(one.personId) && areTerms(one.theirs) && (one.mine === undefined || areTerms(one.mine)) && isAmount(one.rounds) && isPastDay(one.since, w.day) && isSoon(one.until);
+  for (const [key, company] of Object.entries<unknown>(w.companies)) {
+    const faces = isRecord(company) ? company.faces : undefined;
+    if (faces !== undefined && !(Array.isArray(faces) && faces.every(isDeal))) problems.push(`companies.${key}.faces: not who lends their face to it`);
+  }
+  if (w.player === null) return;
+  const { publicLife: kept, talks, talksShut }: Record<'publicLife' | 'talks' | 'talksShut', unknown> = w.player;
+  const isOf = (record: unknown, keyIs: (key: string) => boolean, dayIs: (day: unknown) => boolean) => isRecord(record) && Object.entries(record).every(([key, day]) => keyIs(key) && dayIs(day));
+  if (!Array.isArray(talks) || !talks.every(isTalk)) problems.push('player.talks: not what is being bargained about');
+  if (!isOf(talksShut, (key) => /^\d+:\d+$/.test(key), isSoon)) problems.push('player.talksShut: not until when they hear no more of it');
+  if (!isRecord(kept)) {
+    problems.push('player.publicLife: not a record');
+    return;
+  }
+  const { presence, care, since, before, followers, credit, earned, years, told }: Partial<Record<keyof PublicLife, unknown>> = kept;
+  const isPresence = (x: unknown) => (PRESENCES as readonly unknown[]).includes(x);
+  const wrong: [keyof PublicLife, boolean, string][] = [
+    ['presence', !isPresence(presence), 'no such presence'], ['care', !(PROFILE_CARES as readonly unknown[]).includes(care), 'nobody who sees to it'], ['since', since !== undefined && !isPastDay(since, w.day), 'not a day up to today'],
+    ['before', before !== undefined && !(isRecord(before) && isPresence(before.presence) && isSoon(before.until)), 'not a presence, until a day'], ['followers', !isAmount(followers), 'not so many people'], ['credit', !isPart(credit), 'not a part of 1'],
+    ['earned', !isAmount(earned), 'not a sum of money'],
+    ['years', !(Array.isArray(years) && years.every((one) => isRecord(one) && isPastDay(one.day, w.day) && Number.isSafeInteger(one.personId) && isPart(one.popularity) && isAmount(one.followers))), 'not how it went by the year'],
+    ['told', !isOf(told, (key) => /^\w+:\d+$/.test(key) && (PUBLIC_FACTS as readonly string[]).includes(key.slice(0, key.indexOf(':'))), (day) => isPastDay(day, w.day)), 'not what has been said'],
+  ];
+  for (const [field, isWrong, what] of wrong) if (isWrong) problems.push(`player.publicLife.${field}: ${what}`);
+}
+
 /** The great families, and what there is between them. That those they name are there is for `checkHouses`. */
 function housesDamage(w: World, problems: string[]): void {
   for (const [key, house] of Object.entries<unknown>(w.houses)) {
@@ -857,6 +892,7 @@ export function damageIn(w: World): string[] {
   holdingDamage(w, problems);
   legacyDamage(w, problems);
   housesDamage(w, problems);
+  publicDamage(w, problems);
   for (const list of ['met', 'everHeld', 'received'] as const) {
     if (w.player === null) continue;
     if (!isRecord(w.player[list])) problems.push(`player.${list}: not a record`);

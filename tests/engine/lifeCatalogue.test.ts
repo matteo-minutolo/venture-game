@@ -47,7 +47,7 @@ describe('the catalogue', () => {
   it('has a hundred and four cards: the forty-eight of the plan, twelve for the first years, twenty for the later ones and twenty-four for the middle', () => {
     expect(cards).toHaveLength(104);
     const shares = Object.fromEntries(LIFE_THEMES.map((theme) => [theme, cards.filter((def) => def.theme === theme).length]));
-    expect(shares).toEqual({ friends: 21, work: 23, rivals: 11, teachers: 8, home: 15, money: 11, leisure: 15, family: 0 });
+    expect(shares).toEqual({ friends: 21, work: 23, rivals: 11, teachers: 8, home: 15, money: 11, leisure: 15, family: 0, public: 0 });
   });
 
   it('has a card for each kind of person, and no kind takes it all', () => {

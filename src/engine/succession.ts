@@ -34,6 +34,7 @@ import { refundOffer } from './pending';
 import { noteWithin } from './player';
 import { playerEscrow } from './playerBooks';
 import { fameOfName } from './prestige';
+import { passPublic } from './publicLife';
 import { rolesOf, seatOf } from './roles';
 import { withdrawAll } from './rounds';
 import { takeInCharge } from './schooling';
@@ -272,6 +273,9 @@ export function passOn(w: World, heirId: Id, why: Exclude<Head['why'], 'founded'
   for (const { companyId, kind } of rolesOf(w, heirId)) if (kind === 'ceo') delete w.companies[companyId]!.ceoAsked;
   asksOfThemself(w);
   delete w.investorProfiles[heirId];
+  passPublic(w);
+  // Nobody waits for the answer of who was there before.
+  Object.assign(state, { talks: [], talksShut: {} });
   for (const key of ['worked', 'inRed', 'lifeSince', 'traitYears', 'wantsChild', 'parted', 'pactsLeft', 'strain'] as const) delete state[key];
   Object.assign(state, {
     salaryM: w.pack.params.starts.modest.salary, lossCarry: 0, negativeMonths: 0, insiderSince: {}, met: {}, delegated: {}, knownTraits: {}, lifeLast: {}, favours: {}, lifeBusy: [], courtship: null,

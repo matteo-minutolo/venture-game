@@ -10,8 +10,8 @@ import { ABILITIES, CONDITIONS, GESTURE_KINDS, NOTE_KINDS } from './types';
 import type { Ability, Cents, ConditionId, GestureKind, NoteKind, TraitId } from './types';
 import type { Closeness } from './viewTypes';
 
-export type LifeTheme = 'friends' | 'work' | 'rivals' | 'teachers' | 'home' | 'money' | 'leisure' | 'family';
-export const LIFE_THEMES: readonly LifeTheme[] = ['friends', 'work', 'rivals', 'teachers', 'home', 'money', 'leisure', 'family'];
+export type LifeTheme = 'friends' | 'work' | 'rivals' | 'teachers' | 'home' | 'money' | 'leisure' | 'family' | 'public';
+export const LIFE_THEMES: readonly LifeTheme[] = ['friends', 'work', 'rivals', 'teachers', 'home', 'money', 'leisure', 'family', 'public'];
 
 /** Whom a card is about: somebody alive, never with a real name. */
 export type LifeWho =
@@ -103,7 +103,9 @@ export type LifeNeed =
    */
   | 'noWill' | 'hasWill' | 'afterADeath' | 'gaveToAnother' | 'ledByTheLast'
   /** Of the player: a child of theirs, of age, is not married. Of the family of who the card is about: there is a reason for an alliance with that of the player (`tieTerms`); the feud between the two has gone on for years. */
-  | 'childToMatch' | 'mayAlly' | 'oldFeud';
+  | 'childToMatch' | 'mayAlly' | 'oldFeud'
+  /** Of the player: everybody has heard of them, by a star of popularity at least; a company would pay them to lend it their face, and is `{azienda}`; something they have done could be talked about (`PublicFact`). */
+  | 'known' | 'offerWaits' | 'talkedAbout';
 /** Those of them that the family alone answers. */
 export const FAMILY_NEEDS: readonly LifeNeed[] = ['wed', 'courts', 'otherKin', 'theyLiveHere', 'twoAtHome', 'theyAreNotWed', 'theyWorkForMe', 'theyStudyNoMore', 'theyAreWedLong'];
 /** And those that the group of the player does. */
@@ -112,9 +114,11 @@ export const GROUP_NEEDS: readonly LifeNeed[] = ['group', 'groupUnpaid', 'namedP
 export const ESTATE_NEEDS: readonly LifeNeed[] = ['noWill', 'hasWill', 'afterADeath', 'gaveToAnother', 'ledByTheLast'];
 /** And those of the great families. */
 export const HOUSE_NEEDS: readonly LifeNeed[] = ['childToMatch', 'mayAlly', 'oldFeud'];
+/** And those of public life. */
+export const PUBLIC_NEEDS: readonly LifeNeed[] = ['known', 'offerWaits', 'talkedAbout'];
 export const LIFE_NEEDS: readonly LifeNeed[] = [
   'leads', 'team', 'post', 'noPost', 'livesSimply', 'notRich', 'holds', 'works', 'holdsOthers', 'rival', 'noMentor', 'noPupil', 'roomForTrait', 'tired', 'theyAreIdle', 'theyArePoorer', 'knownForYears', 'neverTalked', 'theyCouldNeed', 'theyMayBorrow', 'theyAreNoHead', 'theyAreNewToFinance', 'thirdPartner', 'hasCustomers',
-  ...FAMILY_NEEDS, ...GROUP_NEEDS, ...ESTATE_NEEDS, ...HOUSE_NEEDS,
+  ...FAMILY_NEEDS, ...GROUP_NEEDS, ...ESTATE_NEEDS, ...HOUSE_NEEDS, ...PUBLIC_NEEDS,
 ];
 
 /** A sum by how much it weighs on the player: a present; a holiday; what one thinks over for a week. */
@@ -150,7 +154,12 @@ export type LifeEffect =
   /** What forms the character of a child: nothing if they have it, its opposite, or no room; so the words tell what the child does, and never that it has. */
   | { k: 'childTrait'; trait: TraitId }
   /** Between the family of who the card is about and that of the player: an alliance, a feud, or, for null, less of the feud there is (`tieByCard`). */
-  | { k: 'house'; tie: 'alliance' | 'feud' | null };
+  | { k: 'house'; tie: 'alliance' | 'feud' | null }
+  /** Of the public life of the player: so much of those who follow them more, or less; how well they are known, and how much they are believed, 0..1; and the company of the card, with which they sign at what it offers, or begin to talk (`FaceTalks`). */
+  | { k: 'followers'; part: number }
+  | { k: 'popularity'; delta: number }
+  | { k: 'credit'; delta: number }
+  | { k: 'face'; how: 'signs' | 'talks' };
 
 export interface LifeOption {
   /** Seen only by a player with this trait. */
@@ -190,6 +199,8 @@ export interface LifeCardDef {
   needs: LifeNeed[];
   /** What it tells happens once in a life: not even years later does it come again, whoever it would be about. */
   once?: true;
+  /** Of public life alone: after so many months it may come again, and not after as many years as the others (`LifeParams.againYears`): another company, another fact. */
+  everyMonths?: number;
   /** Whoever it is about lives by themself from then on, however it ends. */
   leavesHome?: true;
   /** How often it comes, relative to the others that fit. */
@@ -215,7 +226,7 @@ export type LifeCardTexts = Record<string, {
 export const OLDEST = 120;
 
 /** No effect is larger than this. */
-export const LIFE_BOUNDS = { opinion: 25, betrayal: 80, fame: 0.015, points: 20, months: 6, loanMonths: 24, learn: 0.04, warmth: 20 } as const;
+export const LIFE_BOUNDS = { opinion: 25, betrayal: 80, fame: 0.015, points: 20, months: 6, loanMonths: 24, learn: 0.04, warmth: 20, followers: 0.3, popularity: 0.05, credit: 0.2 } as const;
 
 const text = z.string().min(1);
 const upTo = (most: number) => z.number().min(-most).max(most).refine((x) => x !== 0, { error: 'does nothing' });
@@ -239,6 +250,10 @@ const effect: z.ZodType<LifeEffect> = z.discriminatedUnion('k', [
   z.strictObject({ k: z.literal('warmth'), delta: z.int().min(-LIFE_BOUNDS.warmth).max(LIFE_BOUNDS.warmth).refine((x) => x !== 0, { error: 'does nothing' }) }),
   z.strictObject({ k: z.literal('childTrait'), trait: text }),
   z.strictObject({ k: z.literal('house'), tie: z.enum(['alliance', 'feud']).nullable() }),
+  z.strictObject({ k: z.literal('followers'), part: upTo(LIFE_BOUNDS.followers) }),
+  z.strictObject({ k: z.literal('popularity'), delta: upTo(LIFE_BOUNDS.popularity) }),
+  z.strictObject({ k: z.literal('credit'), delta: upTo(LIFE_BOUNDS.credit) }),
+  z.strictObject({ k: z.literal('face'), how: z.enum(['signs', 'talks']) }),
 ]);
 const someOf = <K extends string>(all: readonly K[]) => z.array(z.enum(all)).min(1).refine((some) => new Set(some).size === some.length, { error: 'the same twice' }).optional();
 const CLOSENESS: readonly Closeness[] = ['cold', 'distant', 'close', 'inLove'];
@@ -257,6 +272,7 @@ const cardSchema: z.ZodType<LifeCardDef> = z.strictObject({
   fame: z.number().min(1).max(5).optional(),
   needs: z.array(z.enum(LIFE_NEEDS)),
   once: z.literal(true).optional(),
+  everyMonths: z.int().min(3).max(96).optional(),
   leavesHome: z.literal(true).optional(),
   weight: z.number().positive(),
   options: z.array(z.strictObject({
@@ -343,6 +359,10 @@ function problemsOf(def: LifeCardDef): string[] {
   if (has(def, 'mayAlly') && !isOnly(def, 'houseKin')) problems.push('needs: a reason for an alliance, of who is of no other great family, or of one that has it');
   if (has(def, 'oldFeud') && !isOnly(def, 'foeKin')) problems.push('needs: an old feud, with who is at none');
   if (has(def, 'noWill') && has(def, 'hasWill')) problems.push('needs: a will, and none');
+  const isPublic = def.theme === 'public', effects = def.options.flatMap(({ always, good, bad }) => [...always, ...good, ...bad]);
+  if (!isPublic && (def.everyMonths !== undefined || PUBLIC_NEEDS.some((need) => has(def, need)) || effects.some(({ k }) => k === 'followers' || k === 'popularity' || k === 'credit' || k === 'face'))) problems.push('theme: of public life, and says that it is not');
+  if (isPublic && !has(def, 'known')) problems.push('needs: public life, of who may be known by nobody');
+  if (effects.some(({ k }) => k === 'face') !== has(def, 'offerWaits')) problems.push('needs: a contract where nobody offers one, or an offer that is never taken');
   if (has(def, 'theyWorkForMe') && !has(def, 'leads')) problems.push('needs: somebody who works for the player, who leads nothing');
   return problems;
 }

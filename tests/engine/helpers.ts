@@ -20,6 +20,7 @@ import { FAMILIES_FOR_OLD_GAMES, NOTES_OF_FAMILIES } from '../../src/engine/migr
 import { ESTATES_FOR_OLD_GAMES, NOTES_OF_ESTATES } from '../../src/engine/migrations/estate';
 import { HOLDINGS_FOR_OLD_GAMES, NOTES_OF_HOLDINGS } from '../../src/engine/migrations/holding';
 import { HOUSES_FOR_OLD_GAMES } from '../../src/engine/migrations/houses';
+import { BARGAIN_FOR_OLD_GAMES, PUBLIC_LIFE_FOR_OLD_GAMES } from '../../src/engine/migrations/publicLife';
 import { bringKin } from '../../src/engine/people';
 import type { NewKin } from '../../src/engine/people';
 import { TRAIT_CHOICES_FOR_OLD_GAMES } from '../../src/engine/migrations/character';
@@ -490,13 +491,18 @@ export function addCharacter(w: World): { parent: Id } {
 }
 
 /** What a player has of all that before anything has happened. */
-export const NO_LIFE = { lifeCards: {}, lifeLast: {}, favours: {}, lifeLoans: {}, lifeBusy: [], courtship: null };
+/** Of public life, and of bargaining: private, and with nothing on the table. */
+export const NO_PUBLIC = { talks: [], talksShut: {}, publicLife: { presence: 'reserved', care: 'self', followers: 0, credit: 0.7, earned: 0, years: [], told: {} } };
+export const NO_LIFE = { lifeCards: {}, lifeLast: {}, favours: {}, lifeLoans: {}, lifeBusy: [], courtship: null, ...NO_PUBLIC };
+
+/** What version 17 adds to the numbers of an old game (see migrations/publicLife.ts). */
+export const PUBLIC_NUMBERS = { publicLife: PUBLIC_LIFE_FOR_OLD_GAMES, bargain: BARGAIN_FOR_OLD_GAMES };
 
 type WithNotes = { bonds: { weights: object; years: object } };
 const noted = <P extends WithNotes>({ bonds }: P, { weights, years }: P['bonds']) => ({ ...bonds, weights: { ...bonds.weights, ...weights }, years: { ...bonds.years, ...years } });
 
 /** The parameters of an old game with those of what people leave, as version 15 gives them (see migrations/estate.ts). */
-export const withEstates = <P extends WithNotes>(params: P) => ({ ...params, estate: ESTATES_FOR_OLD_GAMES, houses: HOUSES_FOR_OLD_GAMES, bonds: noted(params, NOTES_OF_ESTATES) });
+export const withEstates = <P extends WithNotes>(params: P) => ({ ...params, estate: ESTATES_FOR_OLD_GAMES, houses: HOUSES_FOR_OLD_GAMES, ...PUBLIC_NUMBERS, bonds: noted(params, NOTES_OF_ESTATES) });
 /** The same with those of holdings too, as version 14 gives them (see migrations/holding.ts). */
 export const withHoldings = <P extends WithNotes>(params: P) => withEstates({ ...params, holding: HOLDINGS_FOR_OLD_GAMES, bonds: noted(params, NOTES_OF_HOLDINGS) });
 /** The same with those of families too, as version 13 gives them (see migrations/family.ts). */

@@ -2,6 +2,7 @@
  * The fictional Italian world: raw data only. Pass it through `loadDataPack`
  * (engine) before use.
  */
+import bargain from './bargain.json';
 import character from './creation.json';
 import { relationsAndFamilies } from './families';
 import founder from './founder.json';
@@ -19,6 +20,7 @@ import lifeEventTexts from './lifeEventTexts.json';
 import names from './names.json';
 import params from './params.json';
 import profiles from './profiles.json';
+import publicLife from './publicLife.json';
 import search from './search.json';
 import sectors from './sectors.json';
 import setbacks from './setbacks.json';
@@ -48,7 +50,7 @@ export const rawFittizioIt = {
   sectors,
   names,
   // The numbers of who founds a company have a file of their own; so have those of characters and studies, those of relations and of life events, and those of families and of holdings, provisional until they are tuned.
-  params: { ...params, founder, traits: traits.params, creation: character.creation, study: character.study, ...relationsAndFamilies, holding, search },
+  params: { ...params, founder, traits: traits.params, creation: character.creation, study: character.study, ...relationsAndFamilies, holding, search, publicLife, bargain },
   setbacks,
   traits: traits.catalogue,
   // Those of a family after the others, those of a group after them, and so on: which of them comes is drawn by its place.

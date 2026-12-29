@@ -53,6 +53,7 @@ export const THRESHOLDS: Record<MotionKind, Motion['threshold']> = {
   revokeIndependent: 'simple',
   related: 'simple',
   reshape: 'twoThirds',
+  face: 'simple',
 };
 
 /** What the board decides, where there is one. */
@@ -1012,6 +1013,9 @@ export function holderFavours(w: World, c: Company, m: Judged, holderId: Id): bo
     case 'reshape':
       if (isOwnDeal(w, c, m) && lostByDeals(w, c, holderId)) return false;
       return (answeredBefore(w, { ...m, companyId: c.id }, holderId) ?? (losesNothing(w, c, m) && suitsThem(w, c, m.payload as unknown as Reshape, holderId, m.proposerId) ? 'yes' : 'no')) === 'yes';
+    // Until there is public life nobody puts it to them (faces.ts).
+    case 'face':
+      return false;
     // Matters of a board alone: its directors have rules of their own (meetings.ts).
     case 'course':
     case 'ceoPay':

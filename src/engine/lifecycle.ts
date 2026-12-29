@@ -31,6 +31,7 @@ import { mineIs } from './red';
 import { isSpared, noteSavingVote, voidRoundsOf } from './rounds';
 import { closeLegacyOn } from './legacy';
 import { closeLifeOf } from './lifeEvents';
+import { closeTalksOf } from './bargain';
 import { closeSetbacksOf } from './setbacks';
 import { forgetStory, recordStory } from './story';
 import { onBankruptcy } from './success';
@@ -448,6 +449,7 @@ export function endCompany(
   closeJobsOf(w, { companyId, fate });
   closeSetbacksOf(w, { companyId });
   closeLifeOf(w, { companyId });
+  closeTalksOf(w, { companyId });
   closeLegacyOn(w, companyId);
   cancelPendingOn(w, companyId);
   tellOfferLost(w, companyId);

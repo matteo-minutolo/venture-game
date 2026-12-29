@@ -22,6 +22,7 @@ import { closenessOf } from './marriage';
 import { EXEC_AREAS, operativePayM, salaryFor } from './pay';
 import { ADULT_AGE, age } from './people';
 import { seatFeeM } from './jobs';
+import { popularityOf, popularityStars } from './publicLife';
 import { attentionOf, directorsOf, rolesOf } from './roles';
 import { ABILITIES } from './types';
 import type { Ability, Cents, Company, Day, Head, Id, Pact, Tie, TraitId, World } from './types';
@@ -417,6 +418,12 @@ function isTrueOfPlayer(w: World, need: LifeNeed): boolean {
       return !hasTie(w, 'mentor');
     case 'noPupil':
       return !hasTie(w, 'pupil');
+    case 'known':
+      return popularityStars(popularityOf(w, player)) >= 1;
+    // Which company, and what fact: Tasks 4 and 9 of the plan of layer 5.
+    case 'offerWaits':
+    case 'talkedAbout':
+      return false;
     case 'wed':
       return spouseOf(w, player) !== null;
     case 'courts':

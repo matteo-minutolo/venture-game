@@ -19,6 +19,7 @@ import { count, inStars, movedBy } from './marks';
 import { addNews } from './news';
 import { onGrown } from './prestige';
 import { EXEC_AREAS, payTeamMonth, salaryFor } from './pay';
+import { publicSalesM } from './publicLife';
 import { lasting } from './setbacks';
 import { recordStory } from './story';
 import { hash01, randNormal } from './rng';
@@ -80,7 +81,7 @@ export function growthPartsFrom(
     ceo: p.ceoGrowth * (seen.lead - average),
     commercial: effects.commercialGrowth * (seen.commercial - average),
     // Being known brings customers: more or less than somebody of average fame would.
-    fame: fameSalesM(w, seen.fame) - fameSalesM(w, w.pack.params.fame.centre),
+    fame: fameSalesM(w, seen.fame) - fameSalesM(w, w.pack.params.fame.centre) + publicSalesM(w, c),
     course: steers ? course[c.course].growthM : 0,
   };
 }

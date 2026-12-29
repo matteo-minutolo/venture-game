@@ -9,6 +9,7 @@ import { postsChanged, postsHeld } from './beside';
 import { dayFromIso, ymd } from './calendar';
 import { meet, meetThoseOf, noteCareer } from './careers';
 import { healthAttention } from './health';
+import { publicAttention } from './publicLife';
 import { holdingAttention, isHolding } from './holdings';
 import { isMinor } from './kin';
 import { lifeAttention } from './lifeEvents';
@@ -282,9 +283,9 @@ export function weighsOn(w: World, personId: Id, points: number): number {
   return personId === w.playerId ? Math.round(points * (1 + leverOf(w, personId, 'attention', null))) : points;
 }
 
-/** The points of all their posts, of the course they follow, and of what life takes of them. */
+/** The points of all their posts, of the course they follow, of what life takes of them, and of the profile they see to. */
 export function attentionOf(w: World, personId: Id): number {
-  let points = studyAttention(w, personId) + lifeAttention(w, personId) + healthAttention(w, personId);
+  let points = studyAttention(w, personId) + lifeAttention(w, personId) + healthAttention(w, personId) + publicAttention(w, personId);
   for (const role of rolesOf(w, personId)) points += attentionCost(w, role);
   return points;
 }

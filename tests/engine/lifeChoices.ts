@@ -33,6 +33,11 @@ export function valueOf(effects: LifeEffect[], taste: Taste): number {
       case 'childTrait': return total + 0.2 * taste.growth;
       // For years, and for a whole family.
       case 'house': return total + (e.tie === 'feud' ? -1.5 : 1.5) * taste.people;
+      case 'followers': return total + 5 * e.part * taste.name;
+      case 'popularity': return total + 50 * e.delta * taste.name;
+      case 'credit': return total + 10 * e.delta * taste.name;
+      // A year of pay: what it comes to is told by the card, and not here.
+      case 'face': return total + taste.money;
     }
   }, 0);
 }

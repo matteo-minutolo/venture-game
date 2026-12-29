@@ -6,7 +6,7 @@ import { applyCommand } from '../../src/engine/commands';
 import { checkInvariants } from '../../src/engine/invariants';
 import { transfer } from '../../src/engine/ledger';
 import { salaryFor } from '../../src/engine/pay';
-import { deserialize, serialize } from '../../src/engine/save';
+import { deserialize, SAVE_VERSION, serialize } from '../../src/engine/save';
 import { advanceDays } from '../../src/engine/tick';
 import { WORLD } from '../../src/engine/types';
 import type { World } from '../../src/engine/types';
@@ -23,7 +23,8 @@ it('opens as it was, with nothing added', () => {
   // But for the great families, which came with version 16 (see migrationHouses.test.ts).
   const again = JSON.parse(serialize(w)) as Partial<World>, before = JSON.parse(text) as World;
   for (const part of ['houses', 'houseTies', 'houseNews', 'nextHouseKinId'] as const) delete again[part];
-  expect({ ...again, version: 15 }).toEqual({ ...before, pack: { ...before.pack, params: { ...before.pack.params, houses: w.pack.params.houses } } });
+  for (const part of ['talks', 'talksShut', 'publicLife'] as const) delete (again.player as Partial<World['player'] & object>)[part];
+  expect({ ...again, version: 15 }).toEqual({ ...before, pack: { ...before.pack, params: { ...before.pack.params, houses: w.pack.params.houses, publicLife: w.pack.params.publicLife, bargain: w.pack.params.bargain } } });
 });
 
 /** What the published engine makes of it, with a player who works, founds, has a family and holdings and sees to what they leave: with no reload and with one every 97 days. */
@@ -71,7 +72,7 @@ describe('a game of version 15 in which people were sought already', () => {
     expect(w.identities).toEqual(before.identities);
     expect(w.pack.params.search).toEqual(before.pack.params.search);
     expect(w.pack.params.bonds.ties.byTime).toEqual(before.pack.params.bonds.ties.byTime);
-    expect(w.version).toBe(16);
+    expect(w.version).toBe(SAVE_VERSION);
     expect(checkInvariants(w)).toEqual([]);
   });
 

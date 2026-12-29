@@ -14,6 +14,7 @@ import { meet, tidyBound } from './careers';
 import { setExtra } from './columns';
 import { characterOf, checkCharacter } from './creation';
 import { beginPlayedHouse } from './houses';
+import { beginPublic } from './publicLife';
 import { isMinor } from './kin';
 import { noteDeal } from './remembered';
 import { countIn, leverOf } from './traits';
@@ -136,6 +137,9 @@ export function addPlayer(w: World, s: PlayerSetup): Id {
     lifeLoans: {},
     lifeBusy: [],
     courtship: null,
+    talks: [],
+    talksShut: {},
+    publicLife: beginPublic(params.publicLife.credit.start),
   };
   w.dynasty = { familyId: person.familyId, founderId: person.id, nextKinId: KIN_FROM, heads: [{ personId: person.id, from: w.day, to: null, why: 'founded' }] };
   beginPlayedHouse(w);

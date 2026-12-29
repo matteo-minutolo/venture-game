@@ -19,11 +19,11 @@ import { advanceDays } from '../../src/engine/tick';
 import { HOUSE_NEWS } from '../../src/engine/types';
 import type { World } from '../../src/engine/types';
 import { housesView } from '../../src/engine/views/houses';
-import { addHouses, HOUSE_FIELDS, NO_OTHER_HOUSES, smallWorld, withPlayer } from './helpers';
+import { addHouses, HOUSE_FIELDS, NO_OTHER_HOUSES, NO_PUBLIC, PUBLIC_NUMBERS, smallWorld, withPlayer } from './helpers';
 import { estateMovesOf, fingerprintOf15, playOn } from './playOn';
 
 const folder = new URL('../fixtures/', import.meta.url);
-const names = readdirSync(folder).filter((name) => /^v\d+-/.test(name)).sort();
+const names = readdirSync(folder).filter((name) => /^v\d+-/.test(name) && parseInt(name.slice(1), 10) < 16).sort();
 const textOf = (name: string) => gunzipSync(readFileSync(new URL(name, folder))).toString('utf8');
 
 /** Made with `scripts/make-old-save.ts … estate` by the engine of version 15 as it was published (9d68d9a). */
@@ -68,8 +68,8 @@ describe(V15, () => {
     const { pack: { params, ...pack }, version, ...others } = before;
     expect(version).toBe(15);
     expect(Object.keys(w)).toEqual([...Object.keys(before).filter((key) => key !== 'holdingCash'), ...HOUSE_FIELDS, 'holdingCash']);
-    expect({ ...w, pack: null, version: null }).toEqual({ ...others, pack: null, version: null, houses: w.houses, ...NO_OTHER_HOUSES });
-    expect(w.pack).toEqual({ ...pack, params: { ...params, houses: HOUSES_FOR_OLD_GAMES } });
+    expect({ ...w, pack: null, version: null }).toEqual({ ...others, pack: null, version: null, player: { ...others.player, ...NO_PUBLIC }, houses: w.houses, ...NO_OTHER_HOUSES });
+    expect(w.pack).toEqual({ ...pack, params: { ...params, houses: HOUSES_FOR_OLD_GAMES, ...PUBLIC_NUMBERS } });
   });
 
   it('has as much of a name as who began the dynasty came from; with nobody played, or a dynasty that has ended, there is none', () => {

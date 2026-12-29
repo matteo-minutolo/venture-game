@@ -7,6 +7,7 @@ import { heldBy } from './blocs';
 import { followRound, removeIndependent, seatIndependent, setChair, syncBoard } from './board';
 import { isMonthStart, isQuarterStart, isYearStart } from './calendar';
 import { companiesOf } from './captable';
+import { closeTalksOf } from './bargain';
 import { stepFameYear } from './fame';
 import { stepCompanyMonth } from './financials';
 import { splitGrown, stepFoundingDay } from './founding';
@@ -51,6 +52,7 @@ import { closeHousesOf, settleHeirsOf, stepGreatHousesMonth, stepGreatHousesYear
 import { endHouse } from './houses';
 import { closeLegacyOf, stepLegacyMonth } from './legacy';
 import { closeLifeOf, stepLifeDay } from './lifeEvents';
+import { closePublicOf, stepPublicMonth, stepPublicYear } from './publicLife';
 import { closeAffairs, goOnAsFirst, hasBeenPlayed, isHeadDead, openPassing, tellGone } from './succession';
 import { closeSetbacksOf, stepSetbacksDay, stepSetbacksMonth } from './setbacks';
 import { stepRedDay } from './red';
@@ -396,6 +398,7 @@ function stepMonth(w: World): void {
   // Of who is played the day goes on to its end first (see `passHead`).
   buryToday(w, died.filter((id) => id !== w.playerId));
   stepGreatHousesMonth(w);
+  stepPublicMonth(w);
 }
 
 /**
@@ -415,6 +418,8 @@ export function buryDead(w: World, personId: Id): EstatePart[] {
   closeJobsOf(w, { personId });
   closeSetbacksOf(w, { personId });
   closeLifeOf(w, { personId });
+  closePublicOf(w, { personId });
+  closeTalksOf(w, { personId });
   closeBondsOf(w, personId);
   closeStudyOf(w, personId);
   closeFamilyOf(w, personId);
@@ -464,6 +469,7 @@ function stepYear(w: World): void {
   stepAbilitiesYear(w);
   stepGreatHousesYear(w);
   stepFameYear(w);
+  stepPublicYear(w);
   stepFundsYear(w);
   forEachCompany(w, (c) => maybeProposeDividend(w, c));
 }

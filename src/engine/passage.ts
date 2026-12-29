@@ -29,7 +29,7 @@ interface Records {
   Company: T.Company; Holding: T.Holding; Books: T.Books; OwnDeal: T.OwnDeal; Buyout: T.Buyout; Exec: T.Exec; Board: T.Board; Seat: T.Seat; InvestorRight: T.InvestorRight; Challenge: T.Challenge; LastingEffect: T.LastingEffect;
   MonthPoint: T.MonthPoint; Tombstone: T.Tombstone; Motion: T.Motion; MotionResult: T.MotionResult; Lean: T.Lean; Round: T.Round; Fund: T.Fund; InvestorProfile: T.InvestorProfile;
   Listing: T.Listing; BuyOffer: T.BuyOffer; Bid: T.Bid; JobOffer: T.JobOffer; Application: T.Application; Delegation: T.Delegation; Setback: T.Setback; FoundedCompany: T.FoundedCompany;
-  LifeCard: T.LifeCard; LifeLoan: T.LifeLoan; LifeBusy: T.LifeBusy; Courtship: T.Courtship; Will: T.Will; Gift: T.Gift; TaxDue: T.TaxDue; Pact: T.Pact; Passing: T.Passing; EstatePart: T.EstatePart; House: T.House; HouseTie: T.HouseTie; HouseMarket: T.HouseMarket;
+  PublicLife: T.PublicLife; PublicYear: T.PublicYear; PublicFact: T.PublicFact; Talks: T.Talks; AskTerms: T.AskTerms; FaceDeal: T.FaceDeal; LifeCard: T.LifeCard; LifeLoan: T.LifeLoan; LifeBusy: T.LifeBusy; Courtship: T.Courtship; Will: T.Will; Gift: T.Gift; TaxDue: T.TaxDue; Pact: T.Pact; Passing: T.Passing; EstatePart: T.EstatePart; House: T.House; HouseTie: T.HouseTie; HouseMarket: T.HouseMarket;
   News: T.News; StoryEvent: T.StoryEvent; Rng: T.Rng; Macro: T.Macro; SectorMarket: T.SectorMarket; Settings: T.Settings; Attention: T.Attention; Identities: T.Identities;
 }
 
@@ -112,13 +112,15 @@ export const PASSAGE = {
     pactsLeft: line('ends', 'the heir has left no pact', 'succession.passOn'),
     bound: line('passes', 'the posts of the one before that still keep from trading, with those that did already: each until its own rule lets go of it', 'succession.closeAffairs'),
     strain: line('ends', 'it was their health', 'succession.passOn'),
+    publicLife: line('begins', 'see `PublicLife`', 'publicLife.passPublic'),
+    talks: line('ends', 'nobody waits for an answer', 'succession.passOn'), talksShut: line('ends', 'it was with the one before that they had not come to terms', 'succession.passOn'),
     moments: line('begins', 'none: what the one before had lived with others goes into their story (`Head.moments`), and nothing of before that day is written of the children of the heir', 'succession.passOn'),
   },
   Person: {
     ...each(['id', 'firstName', 'lastName', 'sex', 'birthDay', 'familyId', 'country', 'currency'], 'begins', OWN),
     deathDay: line('remembered', OF_THE_DEAD, undefined, 'null: they live on, and what they die of is then for the draws of relatives'),
     repIndustry: line('begins', 'the heir’s own, or that and a part of what the dead had more, whichever is greater; up to so many stars', 'succession.passOn', 'they keep theirs'),
-    repPublic: line('begins', OWN),
+    repPublic: line('begins', 'the heir’s own: who is known for whom they come from is known as anybody is for what they are', undefined, 'they keep theirs'),
     isPlayer: line('passes', 'true of the heir and of nobody else; before it is, all that is worked out otherwise for who is played is written of them: schooling, gifts, traits, abilities', 'succession.passOn', 'false again, and the same is written of them first'),
     schooling: line('begins', 'written if it was not: what they studied by themself (`ownStudies`)', 'succession.passOn'),
     flat: line('begins', OWN),
@@ -187,6 +189,7 @@ export const PASSAGE = {
     ceoAsked: line('begins', 'gone with who led it, and nothing is promised to an heir who does: they are who is played now', 'succession.passOn'),
     grants: line('passes', '`to` the dead is taken away: they left by no choice of theirs, and nothing is to be given back; what was given to others goes on', 'succession.closeAffairs', 'as on resigning: what came with a post too little ago is given back first'),
     execs: line('ends', 'the post of the dead is free', 'team.leaveAllPosts'),
+    faces: line('ends', 'that of the dead; the others go on, for the company pays them', 'publicLife.closePublicOf', 'they go on being the face of it'),
     board: line('stays', 'see `Board`'),
     shares: line('divided', 'in whole numbers, the remainder to who is offered first; for sale or promised to a round no more', 'estate.settleEstate'),
     lastRefusedRoundDay: line('passes', 'a limit'), savedByVote: line('passes', 'a limit: one vote alone, whoever is played'),
@@ -257,10 +260,21 @@ export const PASSAGE = {
     payers: line('passes', 'without the heir, who is on the founder’s side now; the other heirs have paid for nothing, and are not here', 'succession.passOn'),
     lean: line('ends', 'the dead led it, and it spent less for that', 'founded.endLean'),
   },
-  LifeCard: each(['id', 'defId', 'personId', 'companyId', 'openedDay', 'deadlineDay', 'cash', 'theirM'], 'ends', 'it was their life', 'succession.closeAffairs'),
+  LifeCard: each(['id', 'defId', 'personId', 'companyId', 'openedDay', 'deadlineDay', 'cash', 'theirM', 'feeM', 'fact'], 'ends', 'it was their life', 'succession.closeAffairs'),
   LifeLoan: each(['id', 'defId', 'option', 'personId', 'companyId', 'sum', 'openedDay', 'endDay'], 'passes', 'owed to who is played', 'succession.passOn'),
   LifeBusy: each(['points', 'until', 'defId', 'personId'], 'ends', 'it was their time', 'succession.passOn'),
   Courtship: each(['withId', 'since', 'warmth', 'lately', 'proposed'], 'ends', 'the other is free', 'household.endCourtship'),
+  PublicLife: {
+    ...each(['presence', 'care', 'credit', 'since', 'before'], 'begins', 'private, and believed as anybody, until they say otherwise', 'publicLife.passPublic'),
+    followers: line('passes', 'a part of them (`PublicParams.heir`)', 'publicLife.passPublic'),
+    earned: line('passes', 'of the dynasty', 'publicLife.passPublic'), years: line('passes', 'each says whom it is about', 'publicLife.passPublic'),
+    told: line('ends', 'what was said was of the one before', 'publicLife.passPublic'),
+  },
+  PublicYear: each(['day', 'personId', 'popularity', 'followers'], 'remembered', WITH_IT),
+  PublicFact: each(['kind', 'day', 'isBeyond'], 'ends', 'with the card', 'succession.closeAffairs'),
+  Talks: each(['post', 'personId', 'theirs', 'mine', 'rounds', 'since', 'until'], 'ends', 'nobody waits for an answer', 'succession.passOn'),
+  AskTerms: each(['payM', 'sharesPermille'], 'ends', 'with what was being talked about', 'succession.passOn'),
+  FaceDeal: each(['personId', 'feeM', 'since', 'until', 'paid', 'renews'], 'ends', 'of the dead; those of anybody else go on', 'publicLife.closePublicOf', 'it goes on, and pays who has retired'),
   Will: each(['day', 'heirId', 'shares', 'cash', 'rest'], 'ends', 'carried out; what cannot be goes as if there were none', 'estate.divide'),
   Gift: {
     ...each(['from', 'to'], 'remembered', 'who gave, and to whom'), ...each(['day', 'companyId', 'shares'], 'remembered', WITH_IT),

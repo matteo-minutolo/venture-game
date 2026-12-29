@@ -25,6 +25,8 @@ const A_POINT = 0.01;
 const [LEAST, MOST] = [0.05, 0.95];
 const LIKELY = 0.7, OPEN = 0.4;
 
+export type Friendship = 'distant' | 'recent' | 'possible' | 'spread' | 'near';
+
 /** Something the player may ask of somebody today, or why not; said to them whole, but for how it is likely to end, in a word. */
 export interface Gesture {
   how: GestureKind;
@@ -138,9 +140,26 @@ function becomesFriend(w: World, personId: Id): boolean {
   return opinion >= enough && hash01(w.seed, personId, GESTURE_DRAW, FRIEND_DRAW, monthsBetween(w.startDay, w.day)) < chance / seenThisYear(w);
 }
 
-/** With how many people the player has spent time in the last year, today's included. */
-const seenThisYear = (w: World): number => Object.values(w.bonds)
-  .filter((bonds) => bonds.some(({ to, notes }) => to === w.playerId && notes.some(([kind, day]) => kind === 'timeTogether' && w.day - day < 365))).length;
+/** With how many people the player has spent time in the last year, today's included; but for `butFor`. */
+const seenThisYear = (w: World, butFor?: Id): number => Object.entries(w.bonds)
+  .filter(([id, bonds]) => Number(id) !== butFor && bonds.some(({ to, notes }) => to === w.playerId && notes.some(([kind, day]) => kind === 'timeTogether' && w.day - day < 365))).length;
+
+/** Whoever sees so many others is said to see many: a friendship is then a third as likely, or less. */
+const MANY_OTHERS = 2;
+/**
+ * How near time together is to make a friend of somebody (`becomesFriend`), as far as the player can tell: they do not think well enough of the player; have known them for too short a while; may
+ * become one each time, or as well, but the player sees many; or a yes is enough. Null of who is one already, of a rival, and of who can be none.
+ */
+export function friendshipSeen(w: World, personId: Id): Friendship | null {
+  const met = w.player?.met[personId], tie = tieWith(w, personId)?.tie;
+  const relation = relationOf(w, w.playerId!, personId);
+  if (met === undefined || tie === 'friend' || tie === 'rival' || (relation !== null && relation !== 'former')) return null;
+  const { friendFrom, friendYears } = w.pack.params.bonds.ties, opinion = seenBy(w, personId);
+  if (opinion < friendsByTime(w).opinion) return 'distant';
+  if (yearsBetween(met, w.day) < friendYears) return 'recent';
+  if (opinion >= friendFrom) return 'near';
+  return seenThisYear(w, personId) >= MANY_OTHERS ? 'spread' : 'possible';
+}
 
 /** Asks it, and tells the player what they answer (`approached`). A no costs neither money nor time, but they are not to be asked again for a while. */
 export function carryOutGesture(w: World, playerId: Id, cmd: GestureCommand): CommandResult {

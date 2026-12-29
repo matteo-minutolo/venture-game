@@ -3,7 +3,7 @@ import { familyFriendsOf, seenOpinion, tieWith } from '../bonds';
 import { addMonths, isoFromDay, ymd } from '../calendar';
 import { companiesOf, holdersOf } from '../captable';
 import { besidePlayer } from '../discovery';
-import { gesturesFor } from '../gestures';
+import { friendshipSeen, gesturesFor } from '../gestures';
 import type { LifeEffect } from '../lifeCatalogue';
 import { relationOf } from '../kin';
 import { balance } from '../ledger';
@@ -118,11 +118,11 @@ export function gestureViews(w: World, obs: Id, personId: Id): PersonView['gestu
   const { gestures: { restMonths }, ties: { mentorFrom } } = w.pack.params.bonds;
   const thinks = seenOpinion(w, personId)?.value ?? 0;
   return gesturesFor(w, personId).map(({ via, ...gesture }) => {
-    const last = w.player!.favours[via ?? personId];
+    const last = w.player!.favours[via ?? personId], friendship = gesture.how === 'time' ? friendshipSeen(w, personId) : null;
     return {
       ...gesture, via: via === null ? null : { id: via, name: personName(w, via) ?? '' },
       ...(gesture.block === 'askedLately' && last !== undefined && { againIso: isoFromDay(addMonths(last, restMonths)) }),
-      ...(gesture.how === 'mentor' && gesture.ability !== null && thinks < mentorFrom && { needs: mentorFrom }),
+      ...(gesture.how === 'mentor' && gesture.ability !== null && thinks < mentorFrom && { needs: mentorFrom }), ...(friendship !== null && { friendship }),
     };
   });
 }

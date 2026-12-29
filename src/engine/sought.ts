@@ -351,12 +351,16 @@ export function answerIfComing(w: World, place: Place, personId: Id): Answer | n
   return verdict.comes ? { ...termsOf(w, place, one), ...verdict } : null;
 }
 
+/** Whether that is a small company that the player founded or leads: whoever is to lead it asks for a part of it. */
+export const leadAsksPart = (w: World, c: Company): boolean =>
+  w.playerId !== null && w.player?.gameOver === false && !isHolding(c) && isPlayersTeam(w, c) && searchRules(w).young[c.stage] > 0;
+
 /**
  * Whether that is an executive of a small company that the player founded or leads who, to lead it, asks for a part of it as whoever is sought does: whatever the road they come by, and on
  * those terms alone. Not one of the relatives, nor in a company of the world's own.
  */
 export function asksToRise(w: World, c: Company, personId: Id): boolean {
-  return w.playerId !== null && w.player?.gameOver === false && !isHolding(c) && isPlayersTeam(w, c) && searchRules(w).young[c.stage] > 0
+  return leadAsksPart(w, c)
     && EXEC_AREAS.some((area) => c.execs[area]?.personId === personId) && !isRelative(w, personId);
 }
 

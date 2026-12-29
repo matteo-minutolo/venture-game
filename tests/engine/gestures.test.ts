@@ -10,6 +10,7 @@ import { attentionOf } from '../../src/engine/roles';
 import { advanceDays } from '../../src/engine/tick';
 import { ABILITIES, WORLD } from '../../src/engine/types';
 import type { CommandResult, GestureKind, Id, World } from '../../src/engine/types';
+import { gestureViews } from '../../src/engine/views/life';
 import { addFamily, mkBoard, mkCompany, mkPerson, smallWorld, withPlayer } from './helpers';
 
 const DAYS_A_MONTH = 31;
@@ -91,6 +92,47 @@ describe('time together', () => {
     untilAnswered(w, other, 'time', 'yes');
     expect(tieWith(w, other)?.tie).toBe('friend');
     expect(w.news.at(-1)).toMatchObject({ kind: 'tieChanged', data: { tie: 'friend', how: 'made', why: 'gesture' } });
+  });
+
+  it('says how near a friendship is, as far as the player can tell, and never of who is a friend, a rival or of the family', () => {
+    const { w, me, other } = scene();
+    const now = (id = other) => gestureViews(w, me, id).find(({ how }) => how === 'time')?.friendship;
+    expect(now()).toBe('distant');
+    expect(gestureViews(w, me, other).filter(({ how, friendship }) => how !== 'time' && friendship !== undefined)).toEqual([]);
+    think(w, other, 9);
+    expect(now()).toBe('distant');
+    think(w, other, 11);
+    expect(now()).toBe('recent');
+    w.player!.met[other] = w.day - 731;
+    expect(now()).toBe('possible');
+    // With whom they have spent time in the last year counts, but for that person: two others are many.
+    const others = [mkPerson(w).id, mkPerson(w).id, mkPerson(w).id];
+    note(w, other, me, 'timeTogether');
+    note(w, others[0]!, me, 'timeTogether');
+    expect(now()).toBe('possible');
+    note(w, others[1]!, me, 'timeTogether');
+    expect(now()).toBe('spread');
+    w.day += 366;
+    expect(now()).toBe('possible');
+    think(w, other, 60);
+    expect(now()).toBe('near');
+    setTie(w, other, 'friend', 'gesture');
+    expect(now()).toBeUndefined();
+    w.player!.met[others[2]!] = w.day - 900;
+    think(w, others[2]!, -90);
+    expect(tieWith(w, others[2]!)?.tie).toBe('rival');
+    expect(now(others[2]!)).toBeUndefined();
+    const { son } = addFamily(w);
+    w.player!.met[son] = w.day - 900;
+    expect(now(son)).toBeUndefined();
+  });
+
+  it('that a friendship is a step away is true: who says yes is a friend', () => {
+    const { w, other } = scene();
+    think(w, other, 75);
+    w.player!.met[other] = w.day - 900;
+    untilAnswered(w, other, 'time', 'yes');
+    expect(tieWith(w, other)?.tie).toBe('friend');
   });
 
   it('is asked on the terms that were shown, and with money for it', () => {

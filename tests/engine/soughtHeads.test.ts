@@ -21,7 +21,7 @@ import { advanceDay } from '../../src/engine/tick';
 import { ABILITIES, WORLD } from '../../src/engine/types';
 import type { Command, Company, ExecArea, Id, World } from '../../src/engine/types';
 import { candidatesView } from '../../src/engine/views/career';
-import { newsView, soughtView } from '../../src/engine/views';
+import { companyView, newsView, soughtView } from '../../src/engine/views';
 import type { SoughtQuery } from '../../src/engine/viewTypes';
 import { mkBoard, mkCompany, mkPerson, smallWorld, withPlayer } from './helpers';
 
@@ -336,6 +336,8 @@ describe('an executive who is to lead a small company of the player’s', () => 
 
   it('is not taken by the company of its own accord, for nobody can give that part in the name of the player', () => {
     const { c, exec } = withBoard('seed');
+    expect(companyView(w, me, c.id).leadAsksPart).toBe(true);
+    expect(companyView(w, exec, c.id).leadAsksPart).toBeUndefined();
     expect(findCandidates(w, c, 'ceo')).not.toContain(exec);
     appointCeo(w, c, null, 'dismissed');
     expect(c.ceoId).not.toBe(exec);
@@ -343,11 +345,13 @@ describe('an executive who is to lead a small company of the player’s', () => 
 
   it('rises as today in a company that has grown, and in any of the world’s own', () => {
     const { c, exec } = withBoard('growth');
+    expect(companyView(w, me, c.id).leadAsksPart).toBeUndefined();
     expect(findCandidates(w, c, 'ceo')).toContain(exec);
     expect(applyCommand(w, { c: 'proposeMotion', companyId: c.id, kind: 'replaceCeo', personId: exec })).toEqual({ ok: true });
     const other = working({ stage: 'seed' }), theirs = mkPerson(w).id;
     hireExec(w, other, 'product', theirs, false);
     expect(findCandidates(w, other, 'ceo')).toContain(theirs);
+    expect(companyView(w, me, other.id).leadAsksPart).toBeUndefined();
     expect(candidatesFor(w, other, 'ceo', WORLD)[0]).toBe(theirs);
   });
 

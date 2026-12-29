@@ -143,7 +143,7 @@ test('an executive found by name, with the keyboard alone', async ({ page }) => 
   expect(errors).toEqual([]);
 });
 
-test('a company of one’s own is handed over today, and the board is told whom to choose for another', async ({ page }) => {
+test('a company of one’s own is handed over today', async ({ page }) => {
   const errors = watchErrors(page);
   await openWorld(page, 'wantedIdea', /./);
   await openFirst(page);
@@ -158,7 +158,11 @@ test('a company of one’s own is handed over today, and the board is told whom 
   // Their desk is no longer there: it is said over the page, and the keyboard goes on from its top.
   await expect(page.getByTestId('done-notice')).toContainText(`${lead} guida ora Verde Oro.`);
   await isHeard(page, 'Verde Oro');
+  expect(errors).toEqual([]);
+});
 
+test('whoever sits on a board tells it whom to choose', async ({ page }) => {
+  const errors = watchErrors(page);
   await openWorld(page, 'chair');
   await openFirst(page);
   await page.getByRole('button', { name: 'Vedi chi verrebbe a guidarla' }).click();
@@ -171,8 +175,11 @@ test('a company of one’s own is handed over today, and the board is told whom 
   await expect(page.getByTestId('waiting-motions')).toContainText(name);
   await expect(page.getByTestId('waiting-motions')).toContainText('al mese');
   await isHeard(page, `Hai proposto ${name}`);
+  expect(errors).toEqual([]);
+});
 
-  // Whoever has most of it and sits there no more asks the board for somebody by name.
+test('whoever has most of a company and sits on its board no more asks it for somebody by name', async ({ page }) => {
+  const errors = watchErrors(page);
   await openWorld(page, 'chair');
   await openFirst(page);
   await page.getByRole('button', { name: 'Lascia il consiglio' }).click();

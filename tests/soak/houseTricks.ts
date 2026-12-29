@@ -10,7 +10,7 @@ import type { Cents, Command, FamilyKind, HouseRow, Id, World } from '../../src/
 import { companiesDecidedBy, decidedBy } from '../../src/engine/blocs';
 import { meet } from '../../src/engine/careers';
 import { fameOf, fameStars } from '../../src/engine/fame';
-import { isGreat, membersOf, isEstablished, meritsOf, playedHouse } from '../../src/engine/houses';
+import { isGreat, membersOf, isEstablished, meritsOf, openToCount, playedHouse } from '../../src/engine/houses';
 import { joinByWedding, tiesWith } from '../../src/engine/houseTies';
 import { beginWedding } from '../../src/engine/household';
 import { isMinor, kinOf } from '../../src/engine/kin';
@@ -408,27 +408,31 @@ export interface Rise {
   /** How they came to have less than a fifth of a company of which they had it: the year, how, and what company it was by then. */
   lost: string[];
 }
-/** As the page of the families says that it takes: the most votes in an established company, and a name. They work and lead for others, which pays and makes them known, put the rest with care in young companies, and with
- * half of what they can spare buy a fifth of the cheapest listed company in which nobody has as much; that they never sell. */
+/** As the page of the families says that it takes: the most votes in an established company, and a name. They work and lead for others, which pays and makes them known, put the rest with care in young companies, and
+ * once the company that the page names as the cheapest costs no more than half of what they have, buy nothing else until they have the part of it that it takes; that they never sell. */
 export const climbs: Rule = (seed, cash) => {
-  const chosen = new Set<Id>(), works = oneJob({})(seed, cash), invests = careful({ ...CAREFUL, leaveAlone: (id) => chosen.has(id) });
+  const works = oneJob({})(seed, cash);
+  let goal: { companyId: Id; part: number } | null = null, isSaving = false;
+  const invests = careful({ ...CAREFUL, leaveAlone: (id) => id === goal?.companyId });
   return (w, me, week) => {
     works(w, me, week);
-    for (const id of chosen) if (companyView(w, me, id).row?.listed !== true) chosen.delete(id);
-    if (week % 13 === 0 && chosen.size === 0) {
-      const most = 0.5 * spare(w, me);
-      for (const { id, valuation } of companiesView(w, me, { listed: true }, { by: 'valuation', dir: 'asc' }, 0, 60).rows) {
-        if (FIFTH * middle(valuation) > most) break;
-        if (companyView(w, me, id).holders.some(({ kind, stake: theirs }) => kind !== 'public' && theirs >= FIFTH - 0.02)) continue;
-        chosen.add(id);
-        break;
-      }
+    if (goal !== null && w.companies[goal.companyId]?.listed !== true) goal = null;
+    if (week % 13 === 0) {
+      const costOf = ({ companyId, part }: { companyId: Id; part: number }) => 1.03 * part * middle(companyView(w, me, companyId).row!.valuation);
+      const has = goal !== null && decidedBy(w, w.companies[goal.companyId]!, me) >= goal.part * w.companies[goal.companyId]!.sharesOutstanding;
+      if (goal === null || !has) {
+        // The one that the page names, among those that anybody may buy: once it is within reach nothing else is bought until it is theirs.
+        const open = openToCount(w).filter(({ companyId }) => w.companies[companyId]!.listed).map((one) => ({ ...one, cost: costOf(one) })).sort((a, b) => a.cost - b.cost)[0];
+        const cost = open?.cost ?? Infinity, worth = middle(headerView(w, me).netWorth);
+        isSaving = cost <= 0.5 * worth || spare(w, me) >= cost;
+        goal = open !== undefined && spare(w, me) >= cost ? open : goal;
+      } else isSaving = false;
     }
-    for (const companyId of chosen) {
-      const { row, position, sharesOutstanding } = companyView(w, me, companyId), shares = Math.min(Math.ceil((FIFTH - row!.myStake) * sharesOutstanding), position?.buyableToday ?? 0);
+    if (goal !== null) {
+      const { companyId, part } = goal, { row, position, sharesOutstanding } = companyView(w, me, companyId), shares = Math.min(Math.ceil((part + 0.005 - row!.myStake) * sharesOutstanding), position?.buyableToday ?? 0);
       if (shares > 0) done(w, { c: 'tradeListed', companyId, side: 'buy', shares });
     }
-    invests(w, me, week);
+    if (!isSaving) invests(w, me, week);
   };
 };
 

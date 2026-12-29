@@ -15,10 +15,10 @@ import { EXEC_AREAS } from '../src/engine/pay';
 import { note, setTie, tieWith } from '../src/engine/bonds';
 import { gesturesFor } from '../src/engine/gestures';
 import { isFounder } from '../src/engine/captable';
-import { houseOf, membersOf } from '../src/engine/houses';
-import { makeTie, tieBetween, wayInto } from '../src/engine/houseTies';
+import { houseOf, isOfWeight, membersOf } from '../src/engine/houses';
+import { housePartnersOf, makeTie, tieBetween, wayInto } from '../src/engine/houseTies';
 import { beginWedding, tellFamily } from '../src/engine/household';
-import { kinOf, spouseOf } from '../src/engine/kin';
+import { kinOf, spouseOf, isMinor } from '../src/engine/kin';
 import { weddingTerms } from '../src/engine/marriage';
 import { age, bringKin } from '../src/engine/people';
 import { broughtUpFrom } from '../src/engine/schooling';
@@ -29,7 +29,7 @@ import { onPlayerPurchase } from '../src/engine/playerBooks';
 import { letGoOfDead, rememberThoseWhoDied } from '../src/engine/memory';
 import { buryDead } from '../src/engine/tick';
 import type { Moment } from '../src/engine/types';
-import { appointCeo, vacate } from '../src/engine/team';
+import { appointCeo, vacate, leaveAllPosts } from '../src/engine/team';
 import type { Company, Id, MotionKind, World } from '../src/engine';
 import { useStore } from '../src/ui/store';
 
@@ -772,13 +772,27 @@ export const WORLDS: Record<string, () => World> = {
   courting,
   /** With a part of a company in which a great family has one, so that they introduce their own; and at feud with another. */
   houses: () => amongHouses().w,
+  /** Three fifths of a company, with a seat on its board, led by who decides for a great family: to send them away would begin a feud; and partners of another for ten years in some days. */
+  houseHeads() {
+    const { w, player, c } = seatedWithMost();
+    neverStop(w);
+    const mine = w.dynasty!.familyId, all = Object.keys(w.houses).map(Number).filter((id) => id !== mine);
+    const partner = all.find((id) => { const way = wayInto(w, id).companies.find(({ isListed }) => isListed); return way !== undefined && take(w, player, w.companies[way.companyId]!, 0.06); })!;
+    for (const { companyId } of housePartnersOf(w, mine).filter(({ withId }) => withId === partner)) for (const { holderId } of holdersOf(w, companyId)) w.heldSince[`${holderId}:${companyId}`] = addMonths(w.day, -119);
+    const head = all.filter((id) => id !== partner).map((id) => w.houses[id]!.headId).find((id) => !isMinor(w, id) && age(w, w.persons[id]!) < 60)!;
+    leaveAllPosts(w, head, 'resigned');
+    appointCeo(w, c, head, 'founded');
+    c.ceoSinceDay = w.day - 3_000;
+    for (const role of w.roles[head]!) role.sinceDay = c.ceoSinceDay;
+    return w;
+  },
   /** The same, courting one of them, who would say yes; and in a month theirs is a great family, for it counts for more than anybody in a listed company and the player is known. */
   lifeHouses() {
     const { w, player, grown } = amongHouses();
     meet(w, grown);
     w.player!.courtship = { withId: grown, since: addMonths(w.day, -30), warmth: 95, lately: [] };
     w.persons[player]!.repIndustry = 0.6;
-    if (!w.companyIds.map((id) => w.companies[id]!).some((c) => c.listed && c.holding === undefined && take(w, player, c, 0.52))) throw new Error('nobody has so much of a listed company');
+    if (!w.companyIds.map((id) => w.companies[id]!).some((c) => c.listed && c.holding === undefined && isOfWeight(w, c) && take(w, player, c, 0.52))) throw new Error('nobody has so much of a listed company');
     return w;
   },
   /** Of all that one remembers something has just happened: a mother has died, a child was born, one who has grown and left has married. */

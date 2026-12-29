@@ -47,6 +47,34 @@ test('who has a part of a company with them meets their own, and is told of whic
   await expect(page.getByTestId('partner').filter({ hasText: 'una grande famiglia' }).first()).toBeVisible();
 });
 
+test('to send away who decides for a great family is said to begin a feud, before it is asked and on the card of the vote; and after ten years as partners an alliance has only to be asked for', async ({ page }) => {
+  const errors = watchErrors(page);
+  await openWorld(page, 'houseHeads');
+  await page.getByRole('link', { name: 'Portafoglio', exact: true }).click();
+  // Where they have the most of the votes, and a seat; the other is that in which they are partners.
+  for (let i = 0; i < 2; i++) {
+    await page.locator('.company-link').nth(i).click();
+    await expect(page.getByTestId('propose-vote')).toBeVisible();
+    if (await page.getByTestId('chair-desk').count() > 0) break;
+    await page.goBack();
+  }
+  const feud = /a capo di una grande famiglia\. Se passa con il tuo sì, la tua famiglia e (i|gli) .+ entrano in lite, fino a 15 anni\./;
+  await page.getByRole('button', { name: 'Proponi: Cambio dell’amministratore delegato' }).click();
+  await expect(page.getByRole('dialog')).toContainText(feud);
+  await page.getByRole('dialog').getByRole('button', { name: 'Conferma' }).click();
+  await expect(page.getByTestId('waiting-motions')).toContainText(feud);
+  await go(page, /^Panoramica/);
+  await runTill(page, async () => (await page.getByTestId('date').textContent())!.includes('feb'), '2');
+  await go(page, /^Famiglia/);
+  await page.getByRole('button', { name: 'Grandi famiglie', exact: true }).click();
+  await page.getByRole('tab', { name: /Potete allearvi/ }).click();
+  await page.getByRole('button', { name: 'Proponi un’alleanza' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Conferma' }).click();
+  await expect(page.getByTestId('house')).toContainText('Siete alleati dal');
+  await expect(page.getByRole('heading', { name: 'Fra voi' })).toBeFocused();
+  expect(errors).toEqual([]);
+});
+
 test('a wedding and a separation say what they do between the families; and one’s own becomes a great one, once, with a stop', async ({ page }) => {
   const errors = watchErrors(page);
   await openWorld(page, 'lifeHouses');

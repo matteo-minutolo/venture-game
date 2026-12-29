@@ -1233,6 +1233,34 @@ export interface PlayerState {
   bound?: PastPost[];
   /** Months above the limit of attention: how many in a row until now, and in their whole life (kept by health.ts). Absent until the first. */
   strain?: { inARow: number; inAll: number };
+  /** What the player has bargained about, by the day it began (kept by bargain.ts). Absent if there is nothing. */
+  talks?: Talks[];
+}
+
+/** What somebody is to be paid a month, before tax, and the part of the company they are to have, in thousandths. */
+export interface AskTerms { payM: Cents; sharesPermille: number }
+
+/**
+ * What the player and somebody else are agreeing on: the pay and the part of who is to lead a company, or one of its areas. The other has in mind how much they would give up, which is never told: it comes from who they are and the
+ * season, and not from when, or how often, one asks, so that naming a price again and again finds out nothing (bargain.ts).
+ */
+export interface Talks {
+  /** What it is for. */
+  post: SoughtPost;
+  personId: Id;
+  /** What they asked before anything was said; what they say they would do it for, today; and what the player has last named. */
+  first: AskTerms;
+  theirs: AskTerms;
+  mine?: AskTerms;
+  /** How many times the player has named their terms: after `BargainParams.rounds` they take it or leave it. */
+  rounds: number;
+  since: Day;
+  /** The last day on which it may be signed; or, once it is over, on which they will hear nothing of it. */
+  until: Day;
+  /** They have been asked for more than they had in mind to give, and are still there. */
+  isPushed?: true;
+  /** It came to nothing; or it was signed, and what was agreed holds as long as they lead the company. Absent while they talk. */
+  how?: 'over' | 'signed';
 }
 
 export interface Courtship {
@@ -1556,9 +1584,20 @@ export type SoughtPost =
 /**
  * Why somebody would not come: they look for no post at their age; still study; are there already; are a rival of the player's; lead or work in a company that is theirs,
  * for they founded it or have the largest part of it; have too much else to do; are too good for a company like that; have a post in a better one; or would come for a part of it
- * that the player has not to give.
+ * that the player has not to give; or have talked about it with the player, and not come to terms.
  */
-export type WhyNot = 'tooOld' | 'stillStudies' | 'alreadyThere' | 'rival' | 'ownCompany' | 'noTime' | 'tooGood' | 'betterPlace' | 'wantsPart' | 'dislikes';
+export type WhyNot = 'tooOld' | 'stillStudies' | 'alreadyThere' | 'rival' | 'ownCompany' | 'noTime' | 'tooGood' | 'betterPlace' | 'wantsPart' | 'dislikes' | 'noDeal';
+
+/**
+ * Bargaining (answered by bargain.ts). To name one's terms, which also begins to talk: the other says yes, comes some of the way, or leaves. What they have come to is then signed by the command of the thing itself, with those terms:
+ * `foundCompany`, `proposeMotion`, `hireExec`. To leave it there, too, is to have talked about it.
+ */
+export type BargainCommand =
+  | { c: 'nameTerms'; post: SoughtPost; personId: Id; payM: Cents; sharesPermille: number }
+  | { c: 'leaveTalks'; post: SoughtPost; personId: Id };
+/** Why not: there is nothing to bargain about; they have talked about it already, and it came to nothing; they have named their terms as many times as they may. */
+export type BargainBlock = 'noTalks' | 'talksShut' | 'talksSpent';
+export const BARGAIN_BLOCKS: readonly BargainBlock[] = ['noTalks', 'talksShut', 'talksSpent'];
 
 /** Somebody who would lead a company to be founded, and what they ask for it. */
 export interface LeadOffer {
@@ -1783,6 +1822,7 @@ export type Command =
   | FamilyCommand
   | HoldingCommand
   | EstateCommand
+  | BargainCommand
   /** Whether time stops for what happens in their life, their family included. */
   | { c: 'setLifePause'; on: boolean }
   | { c: 'setAutoPause'; on: boolean }
@@ -1822,6 +1862,7 @@ export type ErrorCode =
   | FamilyBlock
   | HoldingBlock
   | EstateBlock
+  | BargainBlock
   | AddMoneyBlock
   | PowerBlock;
 

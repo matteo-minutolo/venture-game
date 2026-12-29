@@ -16,10 +16,12 @@ import { abilityStars, averagePersonStars } from './knowledge';
 import { powerBlock } from './mandate';
 import { EXEC_AREAS, salaryFor } from './pay';
 import { openProposal, proposalBlock, successorBlock } from './proposals';
+import { agreedWith, areTalksShut, signTalks } from './bargain';
+import { proposeSought } from './sought';
 import { canTake, rolesOf, seatOf } from './roles';
 import { wishOf } from './schooling';
 import { candidatesFor, hireExec, isOpenToPosts, withinReach, wouldJoin, wouldLead } from './team';
-import type { CommandResult, Company, ErrorCode, ExecArea, FamilyBlock, Id, PlacingCommand, PostRef, World } from './types';
+import type { CommandResult, Company, ErrorCode, ExecArea, FamilyBlock, Id, PlacingCommand, PostRef, SoughtPost, World } from './types';
 import type { PlaceOffer } from './viewTypes';
 
 const OK: CommandResult = { ok: true };
@@ -112,6 +114,9 @@ export function roadToLead(w: World, c: Company): 'atOnce' | 'vote' | null {
   return null;
 }
 
+/** A post as the player asks for somebody for it. */
+const askedPost = ({ companyId, area }: PostRef): SoughtPost => (area === null ? { kind: 'ceo', companyId } : { kind: 'cLevel', companyId, area });
+
 /** The posts the player may name that relative for, and on what terms: the company as they came to have it, its head first and then its executives. And those they are too good for. */
 export function lookForPlaces(w: World, personId: Id): { offers: PlaceOffer[]; tooGoodFor: PostRef[] } {
   if (placingBlock(w, personId) !== null) return { offers: [], tooGoodFor: [] };
@@ -124,8 +129,9 @@ export function lookForPlaces(w: World, personId: Id): { offers: PlaceOffer[]; t
     const c = w.companies[id];
     if (c === undefined || offers.length >= MOST_OFFERS) continue;
     const offer = (area: ExecArea | null, isVoted: boolean) => {
-      const post: PostRef = { companyId: id, kind: area === null ? 'ceo' : 'cLevel', area };
-      offers.push({ post, payM: salaryFor(w, c, personId, area ?? 'ceo'), isEarly: isTooEarly(w, c, personId, area ?? 'ceo'), isVoted, ...(unwanted && { isUnwanted: true as const }) });
+      const post: PostRef = { companyId: id, kind: area === null ? 'ceo' : 'cLevel', area }, asked = askedPost(post);
+      if (areTalksShut(w, asked, personId)) return;
+      offers.push({ post, payM: agreedWith(w, asked, personId)?.payM ?? salaryFor(w, c, personId, area ?? 'ceo'), isEarly: isTooEarly(w, c, personId, area ?? 'ceo'), isVoted, ...(unwanted && { isUnwanted: true as const }) });
     };
     const road = c.ceoId === personId ? null : roadToLead(w, c);
     if (road !== null && wouldLead(w, c, personId)) offer(null, road === 'vote');
@@ -151,7 +157,13 @@ export function carryOutPlacing(w: World, playerId: Id, { personId, post, payM }
   const offer = offers.find((one) => one.post.companyId === c.id && one.post.kind === post.kind && one.post.area === post.area);
   if (offer === undefined) return refuse(tooGoodFor.some((one) => one.companyId === c.id && one.kind === post.kind && one.area === post.area) ? 'tooGood' : 'notAllowed');
   if (payM !== offer.payM) return refuse('termsChanged');
-  if (post.area !== null) hireExec(w, c, post.area, personId).chosen = true;
+  const agreed = agreedWith(w, askedPost(post), personId);
+  if (post.area !== null) {
+    const exec = hireExec(w, c, post.area, personId);
+    exec.chosen = true;
+    if (agreed !== null) exec.salaryM = agreed.payM;
+    signTalks(w, askedPost(post), personId, null);
+  } else if (agreed !== null) return proposeSought(w, playerId, c.id, personId, agreed.payM, agreed.sharesPermille);
   else if (offer.isVoted) openProposal(w, c.id, playerId, 'replaceCeo', { successorId: personId });
   else handOver(w, playerId, c, personId);
   if (offer.isUnwanted === true) note(w, personId, playerId, 'wishDenied');

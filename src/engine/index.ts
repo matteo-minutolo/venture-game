@@ -71,6 +71,8 @@ export * from './succession';
 export * from './arrivals';
 export * from './dynastyStory';
 export * from './minors';
+export * from './bargain';
+export * from './bargainPack';
 export * from './careers';
 export * from './memory';
 export * from './team';

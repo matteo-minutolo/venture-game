@@ -29,7 +29,7 @@ interface Records {
   Company: T.Company; Holding: T.Holding; Books: T.Books; OwnDeal: T.OwnDeal; Buyout: T.Buyout; Exec: T.Exec; Board: T.Board; Seat: T.Seat; InvestorRight: T.InvestorRight; Challenge: T.Challenge; LastingEffect: T.LastingEffect;
   MonthPoint: T.MonthPoint; Tombstone: T.Tombstone; Motion: T.Motion; MotionResult: T.MotionResult; Lean: T.Lean; Round: T.Round; Fund: T.Fund; InvestorProfile: T.InvestorProfile;
   Listing: T.Listing; BuyOffer: T.BuyOffer; Bid: T.Bid; JobOffer: T.JobOffer; Application: T.Application; Delegation: T.Delegation; Setback: T.Setback; FoundedCompany: T.FoundedCompany;
-  LifeCard: T.LifeCard; LifeLoan: T.LifeLoan; LifeBusy: T.LifeBusy; Courtship: T.Courtship; Will: T.Will; Gift: T.Gift; TaxDue: T.TaxDue; Pact: T.Pact; Passing: T.Passing; EstatePart: T.EstatePart;
+  LifeCard: T.LifeCard; LifeLoan: T.LifeLoan; LifeBusy: T.LifeBusy; Talks: T.Talks; AskTerms: T.AskTerms; Courtship: T.Courtship; Will: T.Will; Gift: T.Gift; TaxDue: T.TaxDue; Pact: T.Pact; Passing: T.Passing; EstatePart: T.EstatePart;
   News: T.News; StoryEvent: T.StoryEvent; Rng: T.Rng; Macro: T.Macro; SectorMarket: T.SectorMarket; Settings: T.Settings; Attention: T.Attention; Identities: T.Identities;
 }
 
@@ -108,6 +108,7 @@ export const PASSAGE = {
     pactsLeft: line('ends', 'the heir has left no pact', 'succession.passOn'),
     bound: line('passes', 'the posts of the one before that still keep from trading, with those that did already: each until its own rule lets go of it', 'succession.closeAffairs'),
     strain: line('ends', 'it was their health', 'succession.passOn'),
+    talks: line('passes', 'what was agreed with who leads a company holds as long as they do; nobody waits for an answer', 'bargain.passTalksOn'),
     moments: line('begins', 'none: what the one before had lived with others goes into their story (`Head.moments`), and nothing of before that day is written of the children of the heir', 'succession.passOn'),
   },
   Person: {
@@ -197,6 +198,8 @@ export const PASSAGE = {
   },
   Books: each(['costBasis', 'costDay', 'lossCarry'], 'stays', 'of the holding, which goes on; those of who is played are in `PlayerState`'),
   OwnDeal: { ...each(['companyId', 'way', 'shares', 'value', 'day', 'felt'], 'stays', WITH_IT), withId: line('passes', 'the heir', 'ownDeals.passDealsOn'), who: line('passes', 'the heir in the place of the dead, and never against themself', 'ownDeals.passDealsOn') },
+  Talks: each(['post', 'personId', 'first', 'theirs', 'mine', 'rounds', 'since', 'until', 'isPushed', 'how'], 'passes', 'what was agreed with who leads a company holds as long as they do; what was still being talked about is over', 'bargain.passTalksOn'),
+  AskTerms: each(['payM', 'sharesPermille'], 'passes', 'see `Talks`'),
   Buyout: each(['byId', 'toId', 'pricePerShare', 'openedDay', 'until'], 'ends', 'with who named the price, or was to answer', 'partners.closeBuyoutsOf'),
   Exec: { ...each(['personId', 'sinceDay', 'salaryM'], 'ends', 'if it was the dead', 'team.leaveAllPosts'), chosen: line('remembered', 'who chose them is no more, and answers for nothing', 'succession.closeAffairs'), sought: line('ends', 'if it was who is played now, for nobody asks anything of themself; of anybody else what they ask is asked of whoever is played', 'founded.asksOfThemself') },
   Board: {

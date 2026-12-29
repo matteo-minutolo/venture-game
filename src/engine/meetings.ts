@@ -12,7 +12,7 @@ import { chairCandidate, recruitDirector } from './board';
 import { addMonths } from './calendar';
 import { fameOf } from './fame';
 import { runwayMonths } from './financials';
-import { promisedPayM } from './founded';
+import { duePayM } from './founded';
 import {
   addBacker, aiVote, canPropose, deferItem, fameFavour, favourOf, holderFavours, isCandidacy, isConflicted, isDecidingExit, isFairPrice, isInTrouble, isPlayersWish, leadFavour, needsMoney, openMotion, readinessFor, pendingMotions,
   poorIsEnough,
@@ -240,7 +240,7 @@ function openItems(
   }
   if (!pending.has('ceoPay')) {
     // Too much by now: what the post pays, or nobody would ever ask for less.
-    const payM = agreedPayM(w, c) === null ? Math.max(salaryFor(w, c, c.ceoId, 'ceo'), promisedPayM(w, c)) : keepsPay(w, c) ? agreedPayM(w, c)! : salaryFor(w, c, c.ceoId, 'ceo');
+    const payM = agreedPayM(w, c) === null ? duePayM(w, c, salaryFor(w, c, c.ceoId, 'ceo')) : keepsPay(w, c) ? agreedPayM(w, c)! : salaryFor(w, c, c.ceoId, 'ceo');
     if (payM !== c.ceoPayM && !wasRefusedPay(w, c)) openMotion(w, c.id, 'ceoPay', null, { payM });
   }
   // A board that has said no does not ask itself again every quarter: the rest holds for it as for a shareholder.

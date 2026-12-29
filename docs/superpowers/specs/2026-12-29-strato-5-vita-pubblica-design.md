@@ -37,6 +37,17 @@ Oggi si è conosciuti solo fra gli imprenditori. Qui si diventa qualcuno per tut
 - Sui guadagni si paga il 26%, come sempre.
 - **Ordini di grandezza [Scelta mia]**, l'anno e prima delle tasse: con 50 mila follower qualche migliaio di euro, con 500 mila circa 50 mila, con 3 milioni circa 300 mila, con 15 milioni oltre un milione. All'inizio aiuta davvero; per chi ha aziende grandi non è mai la fonte principale.
 
+## Farsi pubblicità con una persona famosa **[Deciso]**
+
+- Dalla pagina di un'azienda che guidi: **Cerca un testimonial**. Si sceglie fra le persone popolari, anche con un nome vero, con la stessa ricerca che c'è per chi guida un'azienda.
+- Di ognuno si legge prima: follower, quanto gli credono, quanto è adatto al settore, quanto chiede l'anno, quanti clienti in più ci si può aspettare (un intervallo, non una promessa), e se direbbe di sì o di no e perché.
+- Paga la cassa dell'azienda, un anno per volta. Poi finisce, o si rinnova. Al massimo tre per azienda, e uno solo per persona nello stesso settore.
+- Rende nei settori che vendono al pubblico; negli altri quasi niente, e lo si legge prima. Il secondo e il terzo rendono meno del primo.
+- **Il rischio**: se una persona inventata finisce in uno scandalo, ne risente anche l'azienda. Si può sciogliere il contratto. Di una persona vera non succede mai.
+- Un amico chiede meno; chi è in lite con te, o già lavora per un concorrente, dice di no.
+- **Tu puoi essere il volto della tua azienda, ma senza farti pagare**: non è un modo per portare fuori i soldi. Lo stesso per i parenti: al prezzo di tutti, e con il voto degli altri soci.
+- Anche le altre aziende del mondo lo fanno, poche e grandi.
+
 ## Le occasioni
 
 - Da **tre a cinque l'anno in tutto**, sponsor compresi, e solo se si è conosciuti. Il tempo si ferma solo per scegliere, e c'è un interruttore. Stanno nelle carte che ci sono già, con lo stesso limite: non si sommano. 
@@ -60,7 +71,7 @@ Oggi si è conosciuti solo fra gli imprenditori. Qui si diventa qualcuno per tut
 ## Gli altri
 
 - Tutti hanno una popolarità, ricavata da chi sono; si tiene a mente solo quella di chi conta. I personaggi inventati hanno sponsor, premi e critiche, sempre da fatti della partita, e se ne legge nelle notizie.
-- **Persone vere**: una popolarità ricavata da incarico e azienda, e basta. Mai critiche, scandali, frasi, sponsor o fatti inventati, nemmeno come protagonisti di una carta del giocatore. Lo stesso per le aziende con un nome vero: non propongono contratti e non sono coinvolte in scandali.
+- **Persone vere**: una popolarità ricavata da incarico e azienda, e basta. Mai critiche, scandali, frasi o fatti inventati, nemmeno come protagonisti di una carta del giocatore. Possono fare da testimonial a un'azienda del giocatore, come possono guidarla: si dice solo che c'è il contratto. **Le aziende con un nome vero invece propongono contratti di sponsor come tutte le altre [Deciso]**; non finiscono mai in critiche o scandali inventati.
 
 ## Famiglia
 
@@ -76,11 +87,11 @@ Nel menu: in alto popolarità e follower con il loro andamento; il profilo e chi
 
 ## Consegne
 
-- **5A**: popolarità, profilo, follower, guadagni, clienti, pagina.
+- **5A**: popolarità, profilo, follower, guadagni, testimonial per le tue aziende, clienti, pagina.
 - **5B**: critiche e scandali, porte aperte, gli altri, notizie.
 
 ## Si prova
 
-- Chi vive di follower: mai più ricco di chi lavora e investe, dopo 10 e 20 anni. Chi compra popolarità per le aziende: al massimo 1,3 volte. Chi si fa famoso per farsi assumere o sposare: nei limiti di oggi.
+- Chi vive di follower: mai più ricco di chi lavora e investe, dopo 10 e 20 anni. Chi compra popolarità per le aziende, o prende sempre i testimonial migliori: al massimo 1,3 volte. Chi si fa pagare dalla propria azienda, da solo o con un parente: niente. Chi si fa famoso per farsi assumere o sposare: nei limiti di oggi.
 - Chi resta riservato gioca la partita di prima, a parte quello che succede agli altri.
 - Medie del mondo stabili per 200 anni; al massimo sei notizie l'anno sugli altri; dieci anni non più lenti di 1,15 volte.

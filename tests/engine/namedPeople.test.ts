@@ -106,6 +106,7 @@ const NAMES: Record<string, Record<string, How>> = {
   FoundedCompany: { id: 'none', lead: 'said', payers: 'part' },
   LifeCard: { id: 'none', personId: ['bound', ofLife('lifeCards')], companyId: 'none' }, LifeLoan: { id: 'none', personId: ['bound', ofLife('lifeLoans')], companyId: 'none' },
   LifeBusy: { personId: ['bound', ({ w, far }) => { w.player!.lifeBusy = [{ points: 5, until: w.day + 20, defId: null, personId: far }]; return far; }] },
+  Talks: { personId: ['bound', ({ w, far }) => { const terms = { payM: 100, sharesPermille: 0 }; w.player!.talks = [{ post: { kind: 'ceo', companyId: led(w).id }, personId: far, first: terms, theirs: terms, rounds: 1, since: w.day, until: w.day + 900 }]; return far; }] },
   Courtship: { withId: ['bound', 'whom one may court is no relative'] },
   Motion: { id: 'none', companyId: 'none', proposerId: ['bound', inVote('proposerId')], backers: 'part', votes: ['bound', inVote('votes')] }, Lean: { who: 'said' },
   Fund: { id: 'none', familyId: 'none' }, InvestorProfile: { holderId: 'part' },
@@ -119,7 +120,7 @@ const NAMES: Record<string, Record<string, How>> = {
   Pact: { id: 'none', companyId: 'none', leadId: 'part', memberIds: 'part' },
   Passing: { deadId: ['bound', 'from a death to the choice no year turns'], playable: ['bound', 'the same'] }, EstatePart: { personId: ['bound', 'the same'], shares: 'none' },
   Identities: { companies: 'none', personIds: ['gone', ({ w, far }) => { w.identities = { packId: 'x', title: 'x', companies: {}, personIds: [far], familyIds: [], drawnNames: {}, taken: { companies: [], people: [] } }; return far; }], hired: ['gone', ({ w, far }) => { w.identities = { packId: 'x', title: 'x', companies: {}, personIds: [far], hired: [far], familyIds: [], drawnNames: {}, taken: { companies: [], people: [] } }; return far; }], familyIds: 'none', drawnNames: 'none' },
-  type: { Deed: 'none', CardMoment: 'none', DayMoment: 'said', Note: 'none', Bequest: ['bound', inWill] },
+  type: { SoughtPost: 'none', Deed: 'none', CardMoment: 'none', DayMoment: 'said', Note: 'none', Bequest: ['bound', inWill] },
   /** Where an id stands in the text of a key, or among numbers: no type says so. */
   untold: { 'Motion.payload': ['bound', inVote('payload')], 'Motion.payload.askedBy': ['bound', inVote('askedBy')], 'World.heldSince': 'part', 'World.tradedToday': 'said', 'PlayerState.lifeLast': ['gone', ({ w, far }) => { w.player!.lifeLast = { [`prestitoAmico:${far}`]: w.day }; return far; }], 'News.data': ['said', ({ w, far }) => { w.news.at(-1)!.data = { ...w.news.at(-1)!.data, otherId: far }; return far; }] },
 };

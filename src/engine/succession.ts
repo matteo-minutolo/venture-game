@@ -4,6 +4,7 @@
  * the heir they have named, by the same roads and at the same price.
  */
 import { giftsOf, ownStudies, startCareer } from './abilities';
+import { passTalksOn } from './bargain';
 import { forgetSeatNews, syncBoard } from './board';
 import { handOnContacts, loosenTies, opinionsOfPlayer, slightedToday } from './bonds';
 import { companiesOf } from './captable';
@@ -273,6 +274,7 @@ export function passOn(w: World, heirId: Id, why: Exclude<Head['why'], 'founded'
   Object.assign(state, {
     salaryM: w.pack.params.starts.modest.salary, lossCarry: 0, negativeMonths: 0, insiderSince: {}, met: {}, delegated: {}, knownTraits: {}, lifeLast: {}, favours: {}, lifeBusy: [], courtship: null,
   });
+  passTalksOn(w, heirId);
   if (countIn(w)) state.lifeSince = w.day;
   takeUpCosts(w, heir);
   takeUpFounded(w, (personId, companyId) => tellEstate(w, 'promiseCut', { personId, companyId }, {}));

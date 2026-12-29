@@ -22,7 +22,7 @@ import type {
   Ability, Access, Bloc, BoardBlocs, BoardSketch, Care, Cents, ConditionId, Course, CourseBlock, CourtGesture, Day, Delegation, ErrorCode, EstateBlock, Estimate, ExecArea, FamilyBlock, FamilyKind, Head, HoldingDeed,
   Id, JobOffer, MilestoneKind, Motion, MotionBody, MotionKind, NewsKind, NoteKind, PartnerCommand, PostRef, Power, PowerBlock, ProposableKind, ProposalBlock, RefusalWhy,
   Relation, ReshapeCommand, RoleKind, Round, SavedShape, SchoolId, SchoolLevel, Schooling, SeatKind, SectorPhase, Stage, StandingBlock, StoryKind, Tie, Tombstone, TradingBlock, TraitId,
-  SoughtPost, Trend, VoidWhy, WhyNot, Will,
+  SoughtPost, Trend, VoidWhy, WhyNot, Will, AskTerms,
 } from './types';
 
 export type { InsidePicture } from './inside';
@@ -1329,6 +1329,8 @@ export interface CandidateView {
   payM: Cents;
   /** The part they ask for besides, out of the player's own: there only for an executive of a small company of the player's who is to lead it, and to be said by the command as `payM` is. */
   sharesPermille?: number;
+  /** The player has bargained with them, and this is what they have come to: it holds until `TalksView.untilIso`. */
+  isAgreed?: true;
   /** Where they work now, if anywhere. */
   post: { kind: RoleKind; companyId: Id; companyName: string } | null;
   /** What the player knows of their character; left out if nothing. */
@@ -2083,4 +2085,27 @@ export interface StoryView {
     /** What they lived with others, what counted most first: a dozen at most. */
     lived: { person: LifePerson; moment: MomentView }[];
   }[];
+}
+
+/** What is being bargained about (`Talks`), whatever it is for: what the other says, what the player has last named, how many more times they may, and until when it may be signed. Never how much the other has in mind to give. */
+export interface TalksView { post: SoughtPost; companyName: string | null; person: PersonRef; theirs: AskTerms; mine: AskTerms | null; roundsLeft: number; untilIso: string }
+/**
+ * Before the player names their terms (query `bargain` [post, personId, terms]). Null for who is not there. The same whenever it is asked in a day, and however often.
+ */
+export interface BargainView {
+  /** What they asked before anything was said, and what they say today: the same, as long as the player has named nothing. */
+  first: AskTerms;
+  theirs: AskTerms;
+  /** What the player has last named; null for nothing. It is what they say today, if they have said yes to it. */
+  mine: AskTerms | null;
+  /** How far one may go: nobody comes for less than `least` of either of the two, and no more than `most` of either may be named. */
+  least: AskTerms;
+  most: AskTerms;
+  /** How a yes to those terms looks, if any are asked about and may be named; null otherwise. */
+  likely: RiskWord | null;
+  roundsLeft: number;
+  /** Until when what they say today holds, or they will hear nothing more of it; null if nothing has been said. */
+  untilIso: string | null;
+  /** Why no terms may be named today; null if they may. */
+  block: ErrorCode | null;
 }

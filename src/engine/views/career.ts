@@ -1,5 +1,6 @@
 /** What the interface reads about the working life of the player, and about whom a post could go to. */
 import { abilityFor } from '../abilities';
+import { agreedWith, areTalksShut } from '../bargain';
 import { isoFromDay } from '../calendar';
 import { fameChange, fameStars } from '../fame';
 import { ifWorkLeft, limitsOfPost } from '../inside';
@@ -15,7 +16,7 @@ import { answerOf, asksToRise, placeIn } from '../sought';
 import { studyOf } from '../study';
 import { candidatesFor, postsToFill } from '../team';
 import { fameRankingView, heldSince, mainPostOf, personRef, personFacts, traitsKnown } from '../teamViews';
-import type { Cents, Company, ErrorCode, ExecArea, Id, PlayerState, PostRef, Role, World } from '../types';
+import type { Cents, Company, ErrorCode, ExecArea, Id, PlayerState, PostRef, Role, SoughtPost, World } from '../types';
 import type {
   ApplicationView, CandidateView, CareerView, JobOfferView, JobPreviewView, OpenPostFilter, OpenPostView, PostPreviewView, ResignView,
   StudyView,
@@ -232,9 +233,11 @@ export function candidatesView(w: World, obs: Id, companyId: Id, post: Post): Ca
   const c = w.companies[companyId];
   const state = stateOf(w, obs);
   if (c === undefined || state === null || state.gameOver || !hasSay(c, obs, post)) return [];
+  const asked: SoughtPost | null = post === 'director' || obs !== w.playerId ? null : post === 'ceo' ? { kind: 'ceo', companyId } : { kind: 'cLevel', companyId, area: post };
   return candidatesFor(w, c, post, obs).flatMap((id) => {
     const person = w.persons[id];
-    if (person === undefined) return [];
+    if (person === undefined || (asked !== null && areTalksShut(w, asked, id))) return [];
+    const agreed = asked === null ? null : agreedWith(w, asked, id);
     const now = mainPostOf(w, id);
     // One of its executives, who asks for a part of a small company to lead it: nobody who would say no is put forward.
     const answer = post === 'ceo' && asksToRise(w, c, id) ? answerOf(w, placeIn(w, c, 'ceo'), id) : null;
@@ -245,6 +248,8 @@ export function candidatesView(w: World, obs: Id, companyId: Id, post: Post): Ca
       ability: abilityView(w, obs, id, post === 'director' ? 'lead' : abilityFor(post)),
       payM: answer !== null ? answer.payM : post === 'director' ? 0 : salaryFor(w, c, id, post),
       ...(answer !== null && { sharesPermille: answer.sharesPermille }),
+      // For the lead both are to be said by the command: it is what is agreed that is voted.
+      ...(agreed !== null && { payM: agreed.payM, ...(post === 'ceo' && { sharesPermille: agreed.sharesPermille }), isAgreed: true as const }),
       post: now,
       ...traitsKnown(w, obs, id),
     }];

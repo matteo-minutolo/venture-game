@@ -143,7 +143,7 @@ describe('a world without a player', () => {
     }
     delete (w.pack as Partial<World['pack']>).traits;
     delete (w.pack as Partial<World['pack']>).lifeEvents;
-    for (const part of ['traits', 'creation', 'study', 'bonds', 'lifeEvents', 'dynasty', 'marriage', 'children', 'upbringing', 'placing', 'health', 'holding', 'estate', 'search'] as const) delete (w.pack.params as Partial<World['pack']['params']>)[part];
+    for (const part of ['traits', 'creation', 'study', 'bonds', 'lifeEvents', 'dynasty', 'marriage', 'children', 'upbringing', 'placing', 'health', 'holding', 'estate', 'search', 'bargain'] as const) delete (w.pack.params as Partial<World['pack']['params']>)[part];
     expect(createHash('sha256').update(JSON.stringify(w, withoutLastPosts)).digest('hex')).toBe(hash);
   }, 30_000);
 });

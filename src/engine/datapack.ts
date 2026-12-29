@@ -12,6 +12,8 @@ import { familyLifeSchemas } from './familyPack';
 import type { FamilyLifeParams } from './familyPack';
 import { estateSchema } from './estatePack';
 import type { EstateParams } from './estatePack';
+import { bargainSchema } from './bargainPack';
+import type { BargainParams } from './bargainPack';
 import { holdingSchema } from './holdingPack';
 import type { HoldingParams } from './holdingPack';
 import { DataPackError } from './packError';
@@ -1009,6 +1011,8 @@ export interface Params {
   estate: EstateParams;
   /** Absent in games begun before there was a search: see `searchRules`. */
   search?: SearchParams;
+  /** Absent in games begun before there was any bargaining: see `bargainRules`. */
+  bargain?: BargainParams;
 }
 
 export interface DataPack {
@@ -1625,6 +1629,7 @@ const paramsSchema: z.ZodType<Params> = z.strictObject({
   holding: holdingSchema,
   estate: estateSchema,
   search: searchSchema.optional(),
+  bargain: bargainSchema.optional(),
 });
 
 const packSchema: z.ZodType<DataPack> = z.strictObject({

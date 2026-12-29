@@ -13,6 +13,7 @@ import { balance, totalCash } from './ledger';
 import { isFarId, isHoldingId } from './holdingIds';
 import { checkHoldings } from './holdings';
 import { checkFamily } from './household';
+import { checkTalks } from './bargain';
 import { checkLegacy } from './legacy';
 import { KIN_FROM } from './kinIds';
 import { checkLife } from './lifeEvents';
@@ -596,6 +597,7 @@ export function checkInvariants(w: World): string[] {
   checkLife(w, report);
   checkFamily(w, report);
   checkLegacy(w, report);
+  checkTalks(w, report);
   checkHoldings(w, report);
   // Those of holdings are above all the others.
   checkIds(report, 'companyIds', [...w.companyIds, ...w.holdingIds], w.companies);

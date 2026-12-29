@@ -12,6 +12,7 @@ import { meetThoseOf, mostImportant, postOf } from './careers';
 import { companiesOf, rememberFounder, stake } from './captable';
 import { endWedding, namedByFamily } from './household';
 import { tidyIdentities } from './identities';
+import { namedByTalks } from './bargain';
 import { isTold } from './kin';
 import { isKinId } from './kinIds';
 import { estimate, publicNetWorth } from './knowledge';
@@ -177,6 +178,8 @@ export function boundPeople(w: World): Set<Id> {
   // What was given counts for years for who gave it and for who has it; and of who has been played the story of the family says who they were, as long as they live.
   for (const { from, to } of w.gifts) for (const id of [from, to]) if (w.persons[id]?.deathDay === null) named.add(id);
   for (const { personId } of w.dynasty?.heads ?? []) if (w.persons[personId]?.deathDay === null) named.add(personId);
+  // Whom the player is bargaining with.
+  for (const id of namedByTalks(w)) if (w.persons[id]?.deathDay === null) named.add(id);
   for (const id of [...namedByLife(w).people, ...namedByFamily(w), ...namedByLegacy(w)]) named.add(id);
   return named;
 }

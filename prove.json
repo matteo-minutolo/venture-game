@@ -5,8 +5,10 @@
       "typecheck",
       "build",
       "unit",
-      "e2e"
+      "e2e",
+      "bench"
     ],
-    "repeat": 1
+    "repeat": 1,
+    "reference": "e493390176f44d84e96cd0d07c2d185e897d25cf"
   }
 }

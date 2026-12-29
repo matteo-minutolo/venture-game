@@ -117,8 +117,9 @@ describe('a wedding', () => {
     if (games.length === 0) return;
     for (const what of ['mine', 'net'] as const) for (const year of [20, 40, 60, 80, 100]) {
       const at = year / 10 - 1, logs = games.flatMap(({ seed, [what]: all }) => {
-        const other = rest.find((one) => one.seed === seed)?.[what][at];
-        return all[at] === undefined || other === undefined ? [] : [Math.log(Math.max(0.01, all[at]) / Math.max(0.01, other))];
+        // Whoever has gone bankrupt has nothing: left out, the road would look better than it is.
+        const other = rest.find((one) => one.seed === seed);
+        return other === undefined ? [] : [Math.log(Math.max(0.01, all[at] ?? 0) / Math.max(0.01, other[what][at] ?? 0))];
       });
       const mean = logs.reduce((sum, x) => sum + x, 0) / logs.length, error = Math.sqrt(logs.reduce((sum, x) => sum + (x - mean) ** 2, 0) / Math.max(1, logs.length - 1) / logs.length);
       console.log(`marriesRich against who founds, going on as the heirs, ${what === 'mine' ? 'who is played' : 'all of the family'}, after ${year} years, world by world: ${logs.map((x) => Math.exp(x).toFixed(2)).join(' ')}; mean ${Math.exp(mean).toFixed(2)}, give or take ${Math.exp(error).toFixed(2)} times, middle ${Math.exp(median(logs)).toFixed(2)}`);

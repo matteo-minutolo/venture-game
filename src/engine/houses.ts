@@ -237,9 +237,15 @@ function countIn(w: World, members: readonly Id[], isOne: (c: Company) => boolea
 export const countsInGrown = (w: World, members: readonly Id[]): boolean => countIn(w, members, isEstablished);
 /** In one of weight: what makes a great family, and alone holds it up. Stars and wealth say who may rise, and not who stays (R288). */
 export const countsInWeighty = (w: World, members: readonly Id[]): boolean => countIn(w, members, (c) => isOfWeight(w, c));
-export const lab = { rise: 0.005, keep: 0.005 };
+export const lab = { rise: 0.005, keep: 0.005, votes: 0.2 };
 function keeps(w: World, members: readonly Id[]): boolean {
-  return countIn(w, members, (c) => isEstablished(c) && c.marketShare >= lab.keep);
+  for (const id of new Set(members.flatMap((one) => companiesDecidedBy(w, one)))) {
+    const c = companyOf(w, id);
+    if (isHolding(c) || !isEstablished(c) || c.marketShare < lab.keep) continue;
+    const by = blocOf(w, c), theirs = members.reduce((sum, one) => sum + (by[one] ?? 0), 0);
+    if (theirs >= lab.votes * c.sharesOutstanding && Object.keys(by).map(Number).every((one) => one === PUBLIC || members.includes(one) || by[one]! <= theirs)) return true;
+  }
+  return false;
 }
 
 /** Once a year, whether a great family is one no more: nothing has held it up for so many years. */

@@ -111,8 +111,12 @@ describe('who has the name of somebody real', () => {
   }
 
   it('is a hired manager if the file gives them as head and not as owner, whatever shares the world has given them', () => {
-    const { id } = named('ceo');
+    const { id, c } = named('ceo');
     expect(w.identities!.hired).toEqual([id]);
+    expect(why(toFound(id))).not.toBe('ownCompany');
+    // Nor do they have it for having founded it lately, if that is what the world has made up.
+    Object.assign(c, { foundedDay: w.startDay - 1_000 });
+    w.heldSince[`${id}:${c.id}`] = c.foundedDay;
     expect(why(toFound(id))).not.toBe('ownCompany');
     // But a company that they found in the game is theirs.
     const own = mkCompany(w, { ceoId: id, foundedDay: w.day + 1, ceoSinceDay: w.day + 1 });
@@ -152,7 +156,8 @@ describe('the fame of the player', () => {
     const gapTo = (gap: number) => ({ ...easy, appeal: appealOfGiant() - gap });
     expect([comes(3.5, gapTo(0.1)), comes(5, gapTo(star.most - 0.02))]).toEqual([false, true]);
     expect(comes(5, gapTo(star.most + 0.05))).toBe(false);
-    expect(comes(4, gapTo(star.most / 2))).toBe(false);
+    // Slowly at first: at four stars little more than a tenth of it.
+    expect([comes(4, gapTo(star.most * 0.2)), comes(4, gapTo(star.most * 0.05))]).toEqual([false, true]);
     // Not for who is too good.
     expect(comes(5, { reach: standingFor(w, head, 'ceo') - 0.2 })).toBe(false);
   });
@@ -263,8 +268,8 @@ describe('friends by insisting', () => {
 });
 
 describe('an executive who is to lead a small company of the player’s', () => {
-  function small(stage: Company['stage'] = 'idea'): Company {
-    const { companyId } = applyCommand(w, { c: 'foundCompany', sectorId: sector(), name: 'Prova', capital: 6 * minCapital(w, sector()), lead: null, poolPermille: 0, logo: null }) as { companyId: Id };
+  function small(stage: Company['stage'] = 'idea', name = 'Prova'): Company {
+    const { companyId } = applyCommand(w, { c: 'foundCompany', sectorId: sector(), name, capital: 6 * minCapital(w, sector()), lead: null, poolPermille: 0, logo: null }) as { companyId: Id };
     for (let i = 0; i < 40; i++) advanceDay(w);
     w.companies[companyId]!.stage = stage;
     return w.companies[companyId]!;
@@ -283,6 +288,8 @@ describe('an executive who is to lead a small company of the player’s', () => 
     expect(hire(c, head)).toEqual({ ok: true });
     const inside = toLead(c, head);
     expect(inside).toMatchObject({ comes: true, leaves: { companyId: c.id } });
+    // All the company is still to be covered, and the post they leave too: they give up every seat they have elsewhere.
+    expect((inside as Extract<Answer, { comes: true }>).seats).toHaveLength(3);
     // Hired, they think a little better still of the player, and nothing else has changed.
     expect(inside.sharesPermille).toBeLessThanOrEqual(outside.sharesPermille);
     expect(inside.sharesPermille).toBeGreaterThan(0.88 * outside.sharesPermille);
@@ -313,6 +320,17 @@ describe('an executive who is to lead a small company of the player’s', () => 
     const cmd: Command = { c: 'proposeMotion', companyId: c.id, kind: 'replaceCeo', personId: exec };
     expect(applyCommand(w, cmd)).toEqual(no('termsChanged'));
     expect(applyCommand(w, { ...cmd, payM: terms.payM, sharesPermille: terms.sharesPermille })).toEqual({ ok: true });
+  });
+
+  it('is not put forward where the player has not that part to give; and a relative rises for nothing, as today', () => {
+    const { c, exec } = withBoard('seed');
+    transferShares(w, c.id, me, mkPerson(w).id, Math.round(0.8 * c.sharesOutstanding));
+    expect(toLead(c, exec)).toMatchObject({ comes: false, why: 'wantsPart' });
+    expect(candidatesView(w, me, c.id, 'ceo').map(({ person }) => person.id)).not.toContain(exec);
+    const idea = small('idea', 'Altra'), son = bearChild(w, [me], w.day - 9_000);
+    setExtra(w.persons[son]!, 'upbringing', undefined);
+    hireExec(w, idea, 'product', son, false).salaryM = 3_000_00;
+    expect(toLead(idea, son)).toMatchObject({ comes: true, payM: 0, sharesPermille: 0 });
   });
 
   it('is not taken by the company of its own accord, for nobody can give that part in the name of the player', () => {

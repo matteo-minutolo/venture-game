@@ -1,8 +1,9 @@
 /** The family of who is played, which is a great one only once it deserves it by the measure of the others: before, it has a name, ties and marriages all the same, and is in no list. */
 import { describe, expect, it } from 'vitest';
+import { blocOf } from '../../src/engine/blocs';
 import { transferShares, holdersOf } from '../../src/engine/captable';
 import { greatDayOf } from '../../src/engine/greatDays';
-import { followHead, foundHouses, houseName, isGreat, stepHousesMonth } from '../../src/engine/houses';
+import { followHead, foundHouses, houseName, isGreat, isOfWeight, stepHousesMonth } from '../../src/engine/houses';
 import { endTie, joinByWedding, makeTie, tieBetween, weddingTieOf } from '../../src/engine/houseTies';
 import { addMonths } from '../../src/engine/calendar';
 import { meet } from '../../src/engine/careers';
@@ -12,7 +13,7 @@ import { checkInvariants } from '../../src/engine/invariants';
 import { balance, transfer } from '../../src/engine/ledger';
 import { bumpPrestige } from '../../src/engine/prestige';
 import { deserialize, problemsInSave, serialize } from '../../src/engine/save';
-import { WORLD } from '../../src/engine/types';
+import { PUBLIC, WORLD } from '../../src/engine/types';
 import type { Id, World } from '../../src/engine/types';
 import { syncBoard } from '../../src/engine/board';
 import { greatDayViews, houseView, housesView } from '../../src/engine/views';
@@ -56,7 +57,7 @@ describe('the family of who is played', () => {
     expect(rows.map(({ familyId }) => familyId)).not.toContain(mine);
     expect(total).toBe(Object.keys(w.houses).length - 1);
     const { rise: { votes, richest, stars }, market: { weight } } = w.pack.params.houses;
-    expect(houseView(w, me, mine)!.rise).toEqual({ votes, weight, richest, stars, counts: false, known: expect.any(Boolean) as boolean, fame: expect.any(Number) as number, lost: false });
+    expect(houseView(w, me, mine)!.rise).toEqual({ votes, weight, richest, stars, counts: false, known: expect.any(Boolean) as boolean, fame: expect.any(Number) as number, lost: false, nearest: expect.any(Object) as object });
     expect(houseView(w, me, ally)!.rise).toBeUndefined();
     // Ties, and what a wedding would make, are there as if it were.
     expect([tieBetween(w, mine, ally)!.kind, tieBetween(w, mine, foe)!.kind]).toEqual(['alliance', 'feud']);
@@ -141,6 +142,12 @@ describe('the family of who is played', () => {
     months(w, 12);
     expect(isGreat(w, mine)).toBe(false);
     expect(houseView(w, me, mine)!.rise).toMatchObject({ weight, counts: false, known: true });
+    expect(houseView(w, me, mine)!.led).toEqual([expect.objectContaining({ id: c.id, isLight: true })]);
+    // Where it could be done today, and what it takes: a fifth, or as much as who has the most there.
+    const { nearest } = houseView(w, me, mine)!.rise!, there = w.companies[nearest!.company.id]!, others = Object.entries(blocOf(w, there)).filter(([id]) => ![PUBLIC, me].includes(Number(id))).map(([, n]) => n / there.sharesOutstanding);
+    expect(isOfWeight(w, there)).toBe(true);
+    expect(nearest!.part).toBeCloseTo(Math.max(0.2, ...others));
+    expect(nearest!.part).toBeLessThan(0.5);
     c.marketShare = weight;
     months(w, 1);
     expect(isGreat(w, mine)).toBe(true);

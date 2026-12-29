@@ -4,12 +4,12 @@ import { decidedBy } from '../blocs';
 import { isoFromDay } from '../calendar';
 import { companiesOf } from '../captable';
 import { fameOf, fameStars } from '../fame';
-import { countsMost, houseName, houseOf, isEstablished, isGreat, isHouse, membersOf, meritsOf, playedHouse } from '../houses';
+import { countsMost, houseName, houseOf, isEstablished, isGreat, isHouse, isOfWeight, membersOf, meritsOf, openToCount, playedHouse } from '../houses';
 import { isHolding } from '../holdings';
 import { mayAllyNow, partnersOfPlayed, speakerOf, tieBetween, tieTerms, tiesWith, wayInto, weddingTieOf } from '../houseTies';
 import type { FeudAhead } from '../houseTies';
 import { isMinor, relationOf } from '../kin';
-import { estimate, publicNetWorth } from '../knowledge';
+import { estimate, middle, publicNetWorth } from '../knowledge';
 import { age } from '../people';
 import { couldMeet, mayMarry } from '../marriage';
 import { nameLimit, prestigeStars } from '../prestige';
@@ -82,7 +82,17 @@ function riseView(w: World, familyId: Id): Pick<HouseView, 'rise' | 'begin' | 'n
   const { reach, rise: { votes, richest, stars }, market: { weight }, ties: { partnersPart, partnersYears } } = w.pack.params.houses, { headId, great } = w.houses[familyId]!;
   if (reach !== 'world') return {};
   const { counts, known } = meritsOf(w, headId);
-  return { rise: { votes, weight, richest, stars, counts, known: known !== null, fame: fameStars(fameOf(w, headId)), lost: great?.until !== undefined }, begin: { part: partnersPart, years: partnersYears, ...nearestDoor(w, familyId) }, nameLimit: nameLimit(w, membersOf(w, familyId)) };
+  return { rise: { votes, weight, richest, stars, counts, known: known !== null, fame: fameStars(fameOf(w, headId)), lost: great?.until !== undefined, ...nearestToCount(w) }, begin: { part: partnersPart, years: partnersYears, ...nearestDoor(w, familyId) }, nameLimit: nameLimit(w, membersOf(w, familyId)) };
+}
+
+/** Where it costs least to come to count in a company of weight, by what anybody could tell of what it is worth. */
+function nearestToCount(w: World): Pick<NonNullable<HouseView['rise']>, 'nearest'> {
+  const all = openToCount(w).map(({ companyId, part }) => {
+    const c = companyOf(w, companyId), worth = c.listed && c.price !== null ? c.price * c.sharesOutstanding : middle(estimate(w, WORLD, c, 'valuation'));
+    return { company: { id: companyId, name: c.name }, part, cost: Math.round(part * worth), isListed: c.listed };
+  });
+  const [nearest] = all.sort((a, b) => a.cost - b.cost || a.company.id - b.company.id);
+  return nearest === undefined ? {} : { nearest };
 }
 
 /** Still so small that it may fail, or have others put money in: a part of it may not last. */
@@ -140,7 +150,7 @@ export function weddingTieView(w: World, personId: Id): { house?: WeddingTieView
 export function houseView(w: World, obs: Id, familyId: Id): HouseView | null {
   if (!isHouse(w, familyId)) return null;
   const members = membersOf(w, familyId), { headId } = w.houses[familyId]!, speaker = speakerOf(w, familyId);
-  const refs = companiesLed(w, members).map((id): CompanyRef & { isHolding: boolean } => ({ id, name: companyOf(w, id).name, isHolding: isHolding(companyOf(w, id)) }));
+  const refs = companiesLed(w, members).map((id): HouseView['led'][number] => { const c = companyOf(w, id); return { id, name: c.name, isHolding: isHolding(c), ...(familyId === playedHouse(w) && !isHolding(c) && !isOfWeight(w, c) && { isLight: true as const }) }; });
   return {
     ...rowOf(w, familyId), countsFrom: w.pack.params.houses.rise.votes, ties: tieViews(w, familyId), led: refs,
     people: members.map((id) => ({ person: lifePerson(w, id)!, age: age(w, w.persons[id]!), relation: id === headId ? 'self' : relationOf(w, headId, id) ?? 'relative', isMinor: isMinor(w, id), isHead: id === headId })),

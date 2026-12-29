@@ -130,7 +130,7 @@ function Companies({ house: { led, isMine, countsFrom } }: { house: HouseView })
       <h3>{isMine ? t.companiesMine : t.companies}</h3>
       {all.length === 0 ? <p className="quiet">{t.noCompanies}</p> : (
         <ul className="house-companies">
-          {shown.map(({ id, name, isHolding }) => <li key={id}><MarkedLink id={id} name={name} /> {isHolding && <small className="quiet">{t.holding}</small>}</li>)}
+          {shown.map(({ id, name, isHolding, isLight }) => <li key={id}><MarkedLink id={id} name={name} /> {(isHolding || isLight === true) && <small className="quiet">{isHolding ? t.holding : t.rise.light}</small>}</li>)}
           {all.length > shown.length && <li className="quiet">{fill(t.moreCompanies, { n: fmtNumber(all.length - shown.length) })}</li>}
         </ul>
       )}
@@ -183,14 +183,14 @@ const limitText = (prestige: number, limit: number | null): string =>
   (limit === null ? t.limit.none : prestige >= limit && prestige > 1 ? t.limit.there : limit === 1 ? t.limit.canOne : fill(t.limit.can, { stars: fmtStars(limit) }));
 
 /** What makes a family great, and what of it that of the player has. */
-function Rise({ rise: { votes, weight, richest, stars, counts, known, fame } }: { rise: NonNullable<HouseView['rise']> }) {
+function Rise({ rise: { votes, weight, richest, stars, counts, known, fame, nearest } }: { rise: NonNullable<HouseView['rise']> }) {
   const words = { part: fmtPctWithArticle(votes), weight: weightText(weight), n: fmtNumber(richest), stars: fmtStars(stars), fame: fmtStars(fame) };
   return (
     <section className="house-between" data-testid="house-rise">
       <h3>{t.rise.title}</h3>
       <ul className="house-rise">
-        {([[counts, t.rise.counts], [known, fame === 1 ? t.rise.knownOne : t.rise.known]] as const).map(([isDone, line]) => (
-          <li key={line} className={isDone ? 'is-there' : 'is-missing'}><strong>{isDone ? t.rise.done : t.rise.todo}</strong> <span>{fill(line, words)}</span></li>
+        {([[counts, t.rise.counts], [known, fame === 1 ? t.rise.knownOne : t.rise.known]] as const).map(([isDone, line], i) => (
+          <li key={line} className={isDone ? 'is-there' : 'is-missing'}><strong>{isDone ? t.rise.done : t.rise.todo}</strong> <span>{fill(line, words)}{i === 0 && !isDone && nearest !== undefined && <> {t.rise.nearest[0]} <MarkedLink id={nearest.company.id} name={nearest.company.name} />: {fill(t.rise.nearest[nearest.isListed ? 1 : 2], { part: fmtPctWithArticle(nearest.part), cost: moneyText(nearest.cost) })}</>}</span></li>
         ))}
       </ul>
     </section>

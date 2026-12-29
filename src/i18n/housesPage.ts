@@ -26,6 +26,8 @@ export const housesPage = {
     notYet: 'Non è ancora una grande famiglia.', lost: 'Non è più una grande famiglia, ma può tornare a esserlo.', row: 'La tua famiglia, che oggi non è fra le grandi',
     title: 'Che cosa serve per diventarlo', done: 'Fatto', todo: 'Manca',
     counts: 'Avere più voti di chiunque altro in un’azienda matura o in borsa, e almeno {part}. L’azienda deve contare nel suo settore: almeno {weight} di quello che si vende.',
+    /** After the company; `{part}` with its article. */
+    nearest: ['Oggi la meno cara è', '{part} costa circa {cost}, in borsa.', '{part} costa circa {cost}, da più soci.'], light: 'pesa ancora poco nel suo settore',
     known: 'Essere fra le {n} persone più ricche, oppure avere {stars} stelle di fama: oggi ne hai {fame}.', knownOne: 'Essere fra le {n} persone più ricche, oppure avere {stars} stelle di fama: oggi ne hai una.',
   },
   sortBy: 'Metti in ordine per', sorts: { name: 'Famiglia', prestige: 'Prestigio', worth: 'Quanto possiedono', companies: 'Aziende' } satisfies Record<HouseSort, string>,

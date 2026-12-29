@@ -209,6 +209,19 @@ export function foundHouses(w: World): void {
   raise(w, richestOf(w), (id) => { const from = addMonths(w.persons[id]!.birthDay, 12 * MADE_AT); return Math.min(w.day, from + Math.floor(hash01(w.seed, id, HOUSE_DRAW, FROM) * Math.max(0, w.day - from))); }, false);
 }
 
+/**
+ * The companies of weight in which somebody who is not there yet could come to count for more than anybody (`countsMost`), and with what part of the votes: a fifth, or more than whoever has the most. Not where somebody has
+ * more than half, and nobody could.
+ */
+export function openToCount(w: World): { companyId: Id; part: number }[] {
+  const { votes } = w.pack.params.houses.rise;
+  return companiesById(w).flatMap((c) => {
+    if (isHolding(c) || !isOfWeight(w, c)) return [];
+    const by = blocOf(w, c), most = Object.keys(by).map(Number).reduce((x, id) => (id === PUBLIC || id === w.playerId ? x : Math.max(x, by[id]!)), 0) / c.sharesOutstanding;
+    return most >= 0.5 ? [] : [{ companyId: c.id, part: Math.max(votes, most) }];
+  });
+}
+
 // ---- As the years go by
 
 /** Whether those people all together count for more than anybody in a company as it is asked to be, by themselves or through holdings. */

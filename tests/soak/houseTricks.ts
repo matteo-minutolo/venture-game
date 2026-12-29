@@ -10,7 +10,7 @@ import type { Cents, Command, FamilyKind, HouseRow, Id, World } from '../../src/
 import { companiesDecidedBy, decidedBy } from '../../src/engine/blocs';
 import { meet } from '../../src/engine/careers';
 import { fameOf, fameStars } from '../../src/engine/fame';
-import { isGreat, membersOf, isEstablished, meritsOf, playedHouse } from '../../src/engine/houses';
+import { isGreat, membersOf, isEstablished, isOfWeight, meritsOf, playedHouse } from '../../src/engine/houses';
 import { joinByWedding, tiesWith } from '../../src/engine/houseTies';
 import { beginWedding } from '../../src/engine/household';
 import { isMinor, kinOf } from '../../src/engine/kin';
@@ -409,7 +409,7 @@ export interface Rise {
   lost: string[];
 }
 /** As the page of the families says that it takes: the most votes in an established company, and a name. They work and lead for others, which pays and makes them known, put the rest with care in young companies, and with
- * half of what they can spare buy a fifth of the cheapest listed company in which nobody has as much; that they never sell. */
+ * half of what they can spare buy a fifth of the cheapest listed company of weight in which nobody has as much; that they never sell. */
 export const climbs: Rule = (seed, cash) => {
   const chosen = new Set<Id>(), works = oneJob({})(seed, cash), invests = careful({ ...CAREFUL, leaveAlone: (id) => chosen.has(id) });
   return (w, me, week) => {
@@ -417,8 +417,10 @@ export const climbs: Rule = (seed, cash) => {
     for (const id of chosen) if (companyView(w, me, id).row?.listed !== true) chosen.delete(id);
     if (week % 13 === 0 && chosen.size === 0) {
       const most = 0.5 * spare(w, me);
-      for (const { id, valuation } of companiesView(w, me, { listed: true }, { by: 'valuation', dir: 'asc' }, 0, 60).rows) {
+      for (const { id, valuation } of companiesView(w, me, { listed: true }, { by: 'valuation', dir: 'asc' }, 0, 1000).rows) {
         if (FIFTH * middle(valuation) > most) break;
+        // As the page says: one that weighs nothing in its sector would not do.
+        if (!isOfWeight(w, w.companies[id]!)) continue;
         if (companyView(w, me, id).holders.some(({ kind, stake: theirs }) => kind !== 'public' && theirs >= FIFTH - 0.02)) continue;
         chosen.add(id);
         break;

@@ -142,7 +142,7 @@ const mayLead = (w: World, id: Id): boolean => {
 export const isEstablished = ({ stage, listed }: Company): boolean => stage === 'mature' || listed;
 
 /** Whether it is one that makes a family great and holds it up (R288): established, and of weight in its sector (`HouseParams.market.weight`), as those that two of them fight over. */
-export const isOfWeight = (w: World, c: Company): boolean => isEstablished(c) && c.marketShare >= w.pack.params.houses.market.weight;
+export const isOfWeight = (w: World, c: Company): boolean => isEstablished(c) && c.marketShare >= lab.rise;
 
 /** Whether nobody has more votes in that company than those people have together, and theirs are enough to count (`HouseParams.rise.votes`): whoever has more than half always does. The public never votes as one. */
 export function countsMost(w: World, c: Company, ids: readonly Id[]): boolean {
@@ -237,13 +237,9 @@ function countIn(w: World, members: readonly Id[], isOne: (c: Company) => boolea
 export const countsInGrown = (w: World, members: readonly Id[]): boolean => countIn(w, members, isEstablished);
 /** In one of weight: what makes a great family, and alone holds it up. Stars and wealth say who may rise, and not who stays (R288). */
 export const countsInWeighty = (w: World, members: readonly Id[]): boolean => countIn(w, members, (c) => isOfWeight(w, c));
-export const lab: { keep: 'one' | 'sum' | 'grown' } = { keep: 'one' };
+export const lab = { rise: 0.005, keep: 0.005 };
 function keeps(w: World, members: readonly Id[]): boolean {
-  if (lab.keep === 'one') return countsInWeighty(w, members);
-  if (lab.keep === 'grown') return countsInGrown(w, members);
-  let sum = 0;
-  for (const id of new Set(members.flatMap((one) => companiesDecidedBy(w, one)))) { const c = companyOf(w, id); if (!isHolding(c) && isEstablished(c) && countsMost(w, c, members)) sum += c.marketShare; }
-  return sum >= w.pack.params.houses.market.weight;
+  return countIn(w, members, (c) => isEstablished(c) && c.marketShare >= lab.keep);
 }
 
 /** Once a year, whether a great family is one no more: nothing has held it up for so many years. */

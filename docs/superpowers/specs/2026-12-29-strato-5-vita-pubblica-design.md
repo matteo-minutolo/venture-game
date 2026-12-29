@@ -30,12 +30,14 @@ Oggi si è conosciuti solo fra gli imprenditori. Qui si diventa qualcuno per tut
 
 ## Guadagnare con i follower **[Deciso]**
 
-- **Sponsor**: ogni tanto un'azienda propone un contratto, un anno per volta. Quanto paga dipende dai follower e da quanto ti credono. Accetti, rifiuti, o lo lasci scadere. Se è di un settore in cui hai aziende tue, è un conflitto e te lo dice.
+- **I guadagni vengono da offerte vere, non da una tabella per numero di follower. [Deciso]** Ogni offerta è di un'azienda che c'è nel mondo, anche con un nome vero: ha una cassa, vende al pubblico, e in quel momento vuole farsi conoscere. Quanto offre dipende da quello che **a lei** conviene: quanta gente raggiungi, quanto ti credono, quanto sei adatto al suo settore, se si parla bene di te adesso, quanti soldi ha, se un concorrente ti vuole. Due aziende offrono cifre diverse; nessuna interessata, nessuna offerta.
+- Un contratto dura di solito un anno. Accetti, tratti, rifiuti, o lo lasci scadere. Puoi anche proporti tu a un'azienda. Se è di un settore in cui hai aziende tue, è un conflitto e te lo dice.
+- **I prezzi si trattano sempre [Deciso]**, sia quando ti pagano sia quando paghi: chiedi di più, o di meno, e l'altro accetta, propone una cifra in mezzo o si alza dal tavolo. Al massimo due giri, senza fermare il tempo. Contano quanto gli conviene, se ha alternative, il suo carattere, che cosa pensa di te e quanto sei bravo a trattare. Prima di chiedere leggi se è probabile, incerto o rischioso, mai la cifra che ha in testa.
 - **Altri incassi**: discorsi, un libro, una trasmissione. Rari, uno per volta.
 - **Per le tue aziende**: invece di vendere lo spazio a uno sponsor, puoi usare il profilo per una tua azienda che vende al pubblico.
 - Troppi sponsor e ti credono meno: scendono clienti e contratti.
 - Sui guadagni si paga il 26%, come sempre.
-- **Ordini di grandezza [Scelta mia]**, l'anno e prima delle tasse: con 50 mila follower qualche migliaio di euro, con 500 mila circa 50 mila, con 3 milioni circa 300 mila, con 15 milioni oltre un milione. All'inizio aiuta davvero; per chi ha aziende grandi non è mai la fonte principale.
+- **Ordini di grandezza [Scelta mia]**, solo per controllare che le offerte siano credibili, mai come formula: in un anno, prima delle tasse, con 50 mila follower qualche migliaio di euro, con 500 mila circa 50 mila, con 3 milioni circa 300 mila, con 15 milioni oltre un milione; da una persona all'altra anche tre volte di più o di meno, e qualche anno niente.
 
 ## Farsi pubblicità con una persona famosa **[Deciso]**
 
@@ -45,7 +47,7 @@ Oggi si è conosciuti solo fra gli imprenditori. Qui si diventa qualcuno per tut
 - Rende nei settori che vendono al pubblico; negli altri quasi niente, e lo si legge prima. Il secondo e il terzo rendono meno del primo.
 - **Il rischio**: se una persona inventata finisce in uno scandalo, ne risente anche l'azienda. Si può sciogliere il contratto. Di una persona vera non succede mai.
 - Un amico chiede meno; chi è in lite con te, o già lavora per un concorrente, dice di no.
-- **Tu puoi essere il volto della tua azienda, ma senza farti pagare**: non è un modo per portare fuori i soldi. Lo stesso per i parenti: al prezzo di tutti, e con il voto degli altri soci.
+- **Tu puoi essere il volto della tua azienda, pagato a prezzo ridotto [Deciso]**, perché è comunque una prestazione: al massimo la metà di quello che chiederebbe un altro con lo stesso seguito, e se ci sono altri soci lo votano loro. Senza farti pagare lo puoi fare sempre. Un parente al prezzo di tutti, trattabile, e con lo stesso voto. Conta come uno dei tre.
 - Anche le altre aziende del mondo lo fanno, poche e grandi.
 
 ## Le occasioni
@@ -92,6 +94,6 @@ Nel menu: in alto popolarità e follower con il loro andamento; il profilo e chi
 
 ## Si prova
 
-- Chi vive di follower: mai più ricco di chi lavora e investe, dopo 10 e 20 anni. Chi compra popolarità per le aziende, o prende sempre i testimonial migliori: al massimo 1,3 volte. Chi si fa pagare dalla propria azienda, da solo o con un parente: niente. Chi si fa famoso per farsi assumere o sposare: nei limiti di oggi.
+- Chi vive di follower: mai più ricco di chi lavora e investe, dopo 10 e 20 anni. Chi compra popolarità per le aziende, o prende sempre i testimonial migliori: al massimo 1,3 volte. Chi si fa pagare dalla propria azienda, da solo o con un parente: mai più di quanto le rende in clienti. Chi tratta sempre al massimo: al più il 15% in più di chi accetta la prima offerta, e perde qualche contratto. Chi si fa famoso per farsi assumere o sposare: nei limiti di oggi.
 - Chi resta riservato gioca la partita di prima, a parte quello che succede agli altri.
 - Medie del mondo stabili per 200 anni; al massimo sei notizie l'anno sugli altri; dieci anni non più lenti di 1,15 volte.

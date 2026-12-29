@@ -605,10 +605,10 @@ describe('what was promised to who leads', () => {
     expect(() => deserialize(serialize(w))).toThrow();
   });
 
-  it('a save in which it is promised to the player does not open', () => {
-    mine.ceoAsked = 5_000_00;
-    expect(checkInvariants(w)).toEqual([expect.stringContaining('ceoAsked')]);
-    expect(() => deserialize(serialize(w))).toThrow();
+  it('of the player it is what they were granted for themself (see mandate.test.ts), and the save opens', () => {
+    [mine.ceoPayM, mine.ceoAsked] = [5_000_00, 5_000_00];
+    expect(checkInvariants(w)).toEqual([]);
+    expect(deserialize(serialize(w)).companies[mine.id]!.ceoAsked).toBe(5_000_00);
   });
 });
 

@@ -10,12 +10,14 @@ import type { Cents, Command, FamilyKind, HouseRow, Id, World } from '../../src/
 import { companiesDecidedBy, decidedBy } from '../../src/engine/blocs';
 import { meet } from '../../src/engine/careers';
 import { fameOf, fameStars } from '../../src/engine/fame';
+import { isHolding } from '../../src/engine/holdings';
 import { isGreat, membersOf, isEstablished, meritsOf, playedHouse } from '../../src/engine/houses';
 import { joinByWedding, tiesWith } from '../../src/engine/houseTies';
 import { beginWedding } from '../../src/engine/household';
 import { isMinor, kinOf } from '../../src/engine/kin';
 import { houseRefOf } from '../../src/engine/views/houses';
 import { prestigeOf } from '../../src/engine/prestige';
+import { companiesById } from '../../src/engine/util';
 import { middle, spare } from './board';
 import type { Rule, Week } from './board';
 import { PLAIN, playedBy } from './characters';
@@ -429,6 +431,57 @@ export const climbs: Rule = (seed, cash) => {
       if (shares > 0) done(w, { c: 'tradeListed', companyId, side: 'buy', shares });
     }
     invests(w, me, week);
+  };
+};
+
+/** For how many weeks they are after one company before they look for another. */
+const PATIENCE = 26;
+/**
+ * Puts all there is, from the first week, into the cheapest company that may make a family great: a fifth of it, or as much as it takes to have more than whoever has the most, on the exchange or from who has it, at a price
+ * that rises at each no. Then keeps it, and lives on the rest. Which companies count is asked of the engine: the page says by what rule. The road of who begins with a name (second played review of 4D, G1).
+ */
+export const buysGreatness: Rule = () => {
+  let after: { companyId: Id; since: number } | null = null, times = 0;
+  const left = new Set<Id>(), mayMake = (w: World, id: Id) => { const c = w.companies[id]; return c !== undefined && !isHolding(c) && isEstablished(c); };
+  /** How much of it they still have to buy, as a part: from the one with the most, half of the difference is enough. */
+  const wants = (w: World, me: Id, id: Id): number => {
+    const { row, holders } = companyView(w, me, id), most = Math.max(0, ...holders.filter(({ kind, holderId }) => kind !== 'public' && holderId !== me).map(({ stake: theirs }) => theirs));
+    return Math.max(FIFTH - row!.myStake, (most - row!.myStake) / 2 + 0.01, 0);
+  };
+  return (w, me, week) => {
+    for (const m of [...decisionsView(w, me).open, ...decisionsView(w, me).board]) {
+      if (m.myVote === null && !m.waitsForMeeting) done(w, { c: 'castVote', motionId: m.id, vote: ['acquisition', 'seekSale', 'liquidation', 'capitalIncrease'].includes(m.kind) ? 'no' : 'yes' });
+    }
+    const money = spare(w, me);
+    if (after !== null && (!mayMake(w, after.companyId) || (week - after.since > PATIENCE && wants(w, me, after.companyId) > 0))) {
+      left.add(after.companyId);
+      after = null;
+    }
+    if (after === null) {
+      const costs = companiesById(w).filter(({ id }) => !left.has(id) && mayMake(w, id)).flatMap(({ id }) => {
+        const { row, position, tradingBlock } = companyView(w, me, id), part = row === null || position === null || tradingBlock !== null ? 0 : wants(w, me, id);
+        return part > 0 && 1.2 * part * middle(row!.valuation) <= money ? [{ id, cost: part * middle(row!.valuation) }] : [];
+      });
+      const [first] = costs.sort((a, b) => a.cost - b.cost || a.id - b.id);
+      if (first === undefined) return;
+      [after, times] = [{ companyId: first.id, since: week }, 0];
+    }
+    const { companyId } = after, { row, position, sharesOutstanding, dealFrozen } = companyView(w, me, companyId), wanted = Math.ceil(wants(w, me, companyId) * sharesOutstanding);
+    if (wanted <= 0 || row === null || position === null || dealFrozen) return;
+    if (row.listed) {
+      const shares = Math.min(wanted, position.buyableToday);
+      if (shares > 0) done(w, { c: 'tradeListed', companyId, side: 'buy', shares });
+      return;
+    }
+    if (dealsView(w, me).myOffers.some((one) => one.companyId === companyId)) return;
+    const pricePerShare = Math.max(1, Math.ceil(((1 + 0.05 * Math.min(8, times)) * middle(row.valuation)) / sharesOutstanding));
+    let [missing, cash] = [wanted, money];
+    for (const { holderId, shares: had } of [...position.sellers].sort((a, b) => b.shares - a.shares)) {
+      const shares = Math.min(missing, had, Math.floor(cash / pricePerShare));
+      if (shares <= 0 || !done(w, { c: 'offerBuyPrivate', companyId, sellerId: holderId, shares, pricePerShare })) continue;
+      [missing, cash] = [missing - shares, cash - shares * pricePerShare];
+    }
+    times += 1;
   };
 };
 

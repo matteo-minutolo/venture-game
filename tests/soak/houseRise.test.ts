@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { alone } from './family';
 import type { HomeRule } from './family';
 import { founder, founderInvestor } from './founders';
-import { BEGINNINGS, climbs, keepsFirst, rises, worksThenFounds } from './houseTricks';
+import { BEGINNINGS, buysGreatness, climbs, keepsFirst, rises, worksThenFounds } from './houseTricks';
 import type { Rise } from './houseTricks';
 import { median, soakSeeds } from './players';
 import { worker } from './characters';
@@ -20,10 +20,10 @@ const QUIET = { done: () => undefined, of: () => undefined };
 describe('to become a great family', () => {
   const YEARS = 60, SOONEST = 5;
   /** Those of whom it is told how it goes from a better beginning, too. */
-  const TOLD = ['climbs', 'keeps their first good company'];
+  const TOLD = ['climbs', 'keeps their first good company', 'buys the cheapest that counts'];
   const lives: Record<string, HomeRule> = {
     // With a post, as whoever begins with nothing has to have: with the investments alone, none of ten worlds had anything left after twenty years.
-    careful: alone(worker(QUIET)), climbs: alone(climbs), 'keeps their first good company': alone(keepsFirst), 'works, then founds': alone(worksThenFounds),
+    careful: alone(worker(QUIET)), climbs: alone(climbs), 'keeps their first good company': alone(keepsFirst), 'buys the cheapest that counts': alone(buysGreatness), 'works, then founds': alone(worksThenFounds),
     'founds and leads': alone(founder({ capital: 'least' })(QUIET)), 'founds and invests': alone(founderInvestor(QUIET)),
   };
   it.each(Object.keys(lives))('who %s', (name) => {
@@ -32,7 +32,8 @@ describe('to become a great family', () => {
     const yearsOf = (some: readonly Rise[]): number => median(some.map(({ after }) => after ?? Infinity));
     console.log(`${name}, in the middle of the worlds: ${all.map((one) => `${one.from} ${yearsOf(one.rises).toFixed(1)}`).join(', ')}`);
     const poor = all[0]!.rises;
-    for (const { after } of poor) if (after !== null) expect(after).toBeGreaterThanOrEqual(SOONEST);
+    // From whatever beginning: who starts famous was great in a month, for two million (R288).
+    for (const { after } of all.flatMap((one) => one.rises)) if (after !== null) expect(after).toBeGreaterThanOrEqual(SOONEST);
     if (name === 'careful') expect(yearsOf(poor)).toBeLessThanOrEqual(YEARS);
     if (name === 'climbs') {
       expect(yearsOf(poor)).toBeGreaterThanOrEqual(15);

@@ -88,6 +88,8 @@ describe('the great families of a world', () => {
     for (const what of ['families', 'first', 'alliances', 'feuds', 'rose', 'fell'] as const) console.log(`${what}, world by world, every ten years: ${worlds.map(({ decades }) => decades.map((one) => one[what]).join(',')).join(' ')}`);
     for (const what of ['onePercent', 'theirs'] as const) console.log(`${what === 'theirs' ? 'part of all there is that is of the great families' : 'part of the richest one in a hundred'}, after 10, 50, 100, 150, 200 years: ${[10, 50, 100, 150, 200].map((year) => `${(100 * median(at(what, year))).toFixed(1)}% (${at(what, year).map((x) => (100 * x).toFixed(0)).join(' ')})`).join('; ')}`);
     const shrunk = (after: 1 | 2) => worlds.map(({ parts }) => parts.filter((one) => one[after] <= one[0] / 2).length / parts.length);
+    const fallen = worlds.map(({ decades }) => decades.slice(0, 4).reduce((sum, { fell }) => sum + fell, 0));
+    console.log(`fallen in forty years, world by world: ${fallen.join(' ')}, in the middle ${median(fallen)}; of the first, left after 100 and 200 years, on average ${[100, 200].map((year) => mean(at('first', year)).toFixed(1)).join(' and ')}`);
     console.log(`of the first, gone or with half the part they had: after 60 years ${shrunk(1).map((x) => x.toFixed(2)).join(' ')}; after ${GENERATIONS} ${shrunk(2).map((x) => x.toFixed(2)).join(' ')}`);
     console.log(`votes between families with a tie: ${worlds.map(({ votes, tied }) => `${tied} of ${votes}`).join(', ')}`);
     console.log(`alliances ${over('alliances').map((x) => x.toFixed(1)).join(' ')}; feuds ${over('feuds').map((x) => x.toFixed(1)).join(' ')}, on average over the years, world by world`);
@@ -107,7 +109,7 @@ describe('the great families of a world', () => {
 
   it('are told in a few lines a year to who plays, for a century', () => {
     const worlds = soakSeeds(WORLDS / 2).flatMap((seed) => game(`news of the great families, ${READ} years, seed ${seed}`, () => {
-      const w = createWorld(loadDataPack(rawFittizioIt), { seed }), byYear = new Map<number, number>(), kinds: Record<string, number> = {};
+      const w = createWorld(loadDataPack(rawFittizioIt), { seed }), byYear = new Map<number, number>(), withRises = new Map<number, number>(), kinds: Record<string, number> = {};
       addPlayer(w, { firstName: 'Anna', lastName: 'Bruni', sex: 'f', age: 25, start: 'large' });
       let ours = 0;
       for (let day = 0; day < READ * DAYS_PER_YEAR; day++) {
@@ -118,15 +120,16 @@ describe('the great families of a world', () => {
           if (!(HOUSE_NEWS as readonly string[]).includes(kind)) continue;
           if (concernsPlayer || data.houseId === mine || data.withId === mine) { ours++; continue; }
           kinds[kind] = (kinds[kind] ?? 0) + 1;
+          withRises.set(ymd(w.day).y, (withRises.get(ymd(w.day).y) ?? 0) + 1);
           // Who rises and who falls is always told, and is not of the six a year (R288).
           if (kind === 'houseRose' || kind === 'houseFell') continue;
           byYear.set(ymd(w.day).y, (byYear.get(ymd(w.day).y) ?? 0) + 1);
         }
       }
-      return { most: Math.max(0, ...byYear.values()), all: [...byYear.values()].reduce((sum, one) => sum + one, 0), ours, kinds };
+      return { fullest: Math.max(0, ...withRises.values()), most: Math.max(0, ...byYear.values()), all: [...byYear.values()].reduce((sum, one) => sum + one, 0), ours, kinds };
     }) ?? []);
     if (worlds.length === 0) return;
-    console.log(`lines about others in ${READ} years beside who rises and who falls, the fullest year, about theirs: ${worlds.map(({ all, most, ours }) => `${all}/${most}/${ours}`).join(' ')}; of what: ${worlds.map(({ kinds }) => JSON.stringify(kinds)).join(' ')}`);
+    console.log(`lines about others in ${READ} years beside who rises and who falls, the fullest year, the fullest with those too, about theirs: ${worlds.map(({ all, most, fullest, ours }) => `${all}/${most}/${fullest}/${ours}`).join(' ')}; of what: ${worlds.map(({ kinds }) => JSON.stringify(kinds)).join(' ')}`);
     expect(Math.max(...worlds.map(({ most }) => most))).toBeLessThanOrEqual(6);
     expect(Math.min(...worlds.map(({ all }) => all))).toBeGreaterThan(READ / 4);
   }, LONG);

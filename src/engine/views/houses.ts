@@ -79,10 +79,10 @@ export function housesView(w: World, obs: Id, sort: HouseSort = 'worth', offset 
 
 /** What a family has to be to be a great one, and what of it that of the player is. */
 function riseView(w: World, familyId: Id): Pick<HouseView, 'rise' | 'begin' | 'nameLimit'> {
-  const { reach, rise: { votes, weight, richest, stars }, fall: { weight: keeps }, ties: { partnersPart, partnersYears } } = w.pack.params.houses, { headId, great } = w.houses[familyId]!;
+  const { reach, rise: { votes, weight, richest, stars }, ties: { partnersPart, partnersYears } } = w.pack.params.houses, { headId, great } = w.houses[familyId]!;
   if (reach !== 'world') return {};
   const { counts, known } = meritsOf(w, headId);
-  return { rise: { votes, weight, keeps, richest, stars, counts, known: known !== null, fame: fameStars(fameOf(w, headId)), lost: great?.until !== undefined, ...nearestToCount(w) }, begin: { part: partnersPart, years: partnersYears, ...nearestDoor(w, familyId) }, nameLimit: nameLimit(w, membersOf(w, familyId)) };
+  return { rise: { votes, weight, richest, stars, counts, known: known !== null, fame: fameStars(fameOf(w, headId)), lost: great?.until !== undefined, ...nearestToCount(w) }, begin: { part: partnersPart, years: partnersYears, ...nearestDoor(w, familyId) }, nameLimit: nameLimit(w, membersOf(w, familyId)) };
 }
 
 /** Where it costs least to come to count in a company of weight, by what anybody could tell of what it is worth. */

@@ -9,7 +9,7 @@ export const HOUSES_FOR_OLD_GAMES = {
   perScale: 20,
   most: 40,
   rise: { votes: 0.2, weight: 0.0025, richest: 500, stars: 3 },
-  fall: { years: 10, weight: 0.0025 },
+  fall: { years: 10, weight: 0 },
   members: 8,
   rememberedYears: 60,
   ways: { among: 0.08, ours: 0.33, wills: 0.5, early: 0.25, pacts: 0.6, quarrelY: 0.05 },

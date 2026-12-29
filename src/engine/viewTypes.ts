@@ -2168,8 +2168,8 @@ export interface HouseView extends HouseRow {
   people: { person: LifePerson; age: number; relation: Relation | 'self'; isMinor: boolean; isHead: boolean }[];
   /** Of a family led by somebody under age: who answers for it, whoever looks after them; null if there is nobody, and then nobody hears. Absent where who leads it answers. */
   speaker?: LifePerson | null;
-  /** Of the player's, in a game with great families: what it takes to be one, and which of it there is. `weight`: what part of its sector the company has to have, 0..1; `keeps`: and that which holds a great one up; `lost`: it has been one. */
-  rise?: { votes: number; weight: number; keeps: number; richest: number; stars: number; counts: boolean; known: boolean; fame: number; lost: boolean; /** Of all the companies that would do, that where it costs least today: with what part, and for about how much; absent if there is none. */ nearest?: { company: CompanyRef; part: number; cost: Cents; isListed: boolean } };
+  /** Of the player's, in a game with great families: what it takes to be one, and which of it there is. `weight`: what part of its sector the company has to have, 0..1; `lost`: it has been one. */
+  rise?: { votes: number; weight: number; richest: number; stars: number; counts: boolean; known: boolean; fame: number; lost: boolean; /** Of all the companies that would do, that where it costs least today: with what part, and for about how much; absent if there is none. */ nearest?: { company: CompanyRef; part: number; cost: Cents; isListed: boolean } };
   /** The same, of how one begins with the others: from what part of a company in which they have one, and after how many years as partners there may be an alliance. */
   begin?: { part: number; years: number; /** Of all the others with which there is nothing, that whose door costs least today; absent if there is none. And if it is that of a company still small, the cheapest of one that has grown. */ nearest?: DoorView; grown?: DoorView };
   /** Of the player's: up to how many stars the companies of today can take its name, if they do well; null if there is none that counts. */

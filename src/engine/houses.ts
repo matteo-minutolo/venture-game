@@ -235,7 +235,7 @@ function countIn(w: World, members: readonly Id[], isOne: (c: Company) => boolea
 }
 /** In an established one: enough for a name not to fade (`stepPrestigeYear`). */
 export const countsInGrown = (w: World, members: readonly Id[]): boolean => countIn(w, members, isEstablished);
-/** In one of weight: what makes a great family, and alone holds it up. Stars and wealth say who may rise, and not who stays (R288). */
+/** In one of so much weight as it takes to rise, or not to fall (any that has grown, R291): what makes a great family, and alone holds it up. Stars and wealth say who may rise, and not who stays (R288). */
 export const countsInWeighty = (w: World, members: readonly Id[], when: 'rise' | 'fall' = 'rise'): boolean => countIn(w, members, (c) => isOfWeight(w, c, when));
 
 /** Once a year, whether a great family is one no more: nothing has held it up for so many years. */

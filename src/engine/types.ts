@@ -1377,7 +1377,7 @@ export interface House {
   since: Day;
   /** 0..1, shown as fame is, from one star to five (kept by prestige.ts). */
   prestige: number;
-  /** Since when nothing holds it up any more: neither a company, nor wealth, nor a name; after some years it is a family as any other (`HouseParams.fall`). Of the player's only while it is a great one. */
+  /** Since when nothing holds it up any more: there is no grown company in which they count for more than anybody, whatever they have and are known for; after some years it is a family as any other (`HouseParams.fall`). Of the player's only while it is a great one. */
   fadingSince?: Day;
   /** Of the player's alone: since when it is a great one by the measure of the others, and until when it was. Absent until it has been one; `until` while it is one no more. */
   great?: { since: Day; until?: Day };

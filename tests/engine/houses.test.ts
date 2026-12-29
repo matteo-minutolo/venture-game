@@ -332,7 +332,7 @@ describe('how they come and go', () => {
   it('with nothing left to hold it up it is one no more after ten years, unless something does again', () => {
     const { w, ally, heads: [head], companyIds: [companyId] } = scene(), c = w.companies[companyId]!;
     // Nobody else comes, and nothing else happens.
-    Object.assign(w.pack.params.houses, { reach: 'world', perScale: 0, rise: { votes: 0.2, weight: 0.0025, richest: 1, stars: 5 }, fall: { years: 10, weight: 0.0025 } });
+    Object.assign(w.pack.params.houses, { reach: 'world', perScale: 0, rise: { votes: 0.2, weight: 0.0025, richest: 1, stars: 5 }, fall: { years: 10, weight: 0 } });
     look(w);
     expect(w.houses[ally]).not.toHaveProperty('fadingSince');
     const held = c.shares[head]!, buyer = mkPerson(w).id;

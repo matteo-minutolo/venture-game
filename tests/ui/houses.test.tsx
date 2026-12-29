@@ -178,7 +178,7 @@ describe('the great families', () => {
     cleanup();
     PAGES[901] = { ...PAGES[901]!, isFading: true };
     await open();
-    expect(page()).toMatch(/Il nome della tua famiglia si sta spegnendo.*tutti insieme, più voti.*almeno il 20%.*Soldi e fama non bastano/);
+    expect(page()).toMatch(/Il nome della tua famiglia si sta spegnendo.*tutti insieme, più voti.*almeno il 20%.*Va bene anche un’azienda che pesa poco.*Soldi e fama non bastano/);
     PAGES[901] = HOUSE_MINE;
   });
 
@@ -190,7 +190,7 @@ describe('the great families', () => {
     expect(screen.queryByRole('button', { name: /alleanza|pace/i })).toBeNull();
   });
 
-  test('the page of the player’s says what the company has to weigh, and that nothing else holds a name up', async () => {
+  test('the page of the player’s says what the company has to weigh, and that any grown one holds the family up, and nothing else', async () => {
     PAGES[HOUSE_MINE.familyId] = { ...HOUSE_MINE, isGreat: false };
     await open();
     expect(page()).toContain('almeno lo 0,25% di quello che si vende');
@@ -204,7 +204,7 @@ describe('the great families', () => {
     cleanup();
     PAGES[HOUSE_MINE.familyId] = { ...HOUSE_MINE, isGreat: true, isFading: true };
     await open();
-    expect(page()).toContain('almeno lo 0,25% delle vendite del suo settore. Soldi e fama non bastano.');
+    expect(page()).toContain('Va bene anche un’azienda che pesa poco nel suo settore. Soldi e fama non bastano.');
     PAGES[HOUSE_MINE.familyId] = HOUSE_MINE;
   });
 

@@ -212,7 +212,7 @@ export function House({ house, start, onTree, onSee }: { house: HouseView; start
       </header>
       {start !== null && <Start {...start} />}
       <p className="house-why">{whyText(house)}</p>
-      {isFading && <p className="weak">{isMine && rise !== undefined ? fill(t.fadingMine, { part: fmtPctWithArticle(rise.votes), weight: weightText(rise.keeps) }) : t.fading}</p>}
+      {isFading && <p className="weak">{isMine && rise !== undefined ? fill(t.fadingMine, { part: fmtPctWithArticle(rise.votes) }) : t.fading}</p>}
       {rise !== undefined && !isGreat && <Rise rise={rise} />}
       {isMine ? <section className="house-between"><h3>{t.name}</h3><p>{prestige === 1 ? t.nameWorthOne : fill(t.nameWorth, { stars: fmtStars(prestige) })}{nameLimit !== undefined && ` ${limitText(prestige, nameLimit)}`}</p></section> : <Between house={house} />}
       <div className="house-two">

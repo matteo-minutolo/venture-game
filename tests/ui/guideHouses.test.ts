@@ -20,9 +20,11 @@ describe('the figures of the great families', () => {
     expect(guide).toContain(`${rise.stars} stelle*`);
     expect(said).toContain(`almeno ${rise.stars} stelle*`);
     for (const text of [guide, said]) expect(text).toContain(`almeno lo ${String(100 * rise.weight).replace('.', ',')}%*`);
-    // One number for both: what makes one holds it up.
-    expect(fall.weight).toBe(rise.weight);
-    expect(said).toContain(`per ${NUMBERS[fall.years]} anni* non ha più un'azienda così`);
+    // Any that has grown holds one up: the page and both texts say so.
+    expect(fall.weight).toBe(0);
+    expect(housesPage.fadingMine).toContain('Va bene anche un’azienda che pesa poco');
+    for (const text of [guide, said]) expect(text).toContain('anche se pesa poco');
+    expect(said).toContain(`per ${NUMBERS[fall.years]} anni* non conta più in nessuna azienda matura o in borsa`);
   });
 
   test('that to lead makes more than three times as much of a name as to have the largest part', () => {

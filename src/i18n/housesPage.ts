@@ -50,7 +50,7 @@ export const housesPage = {
   ownPart: 'di cui tuoi circa {worth}', mayAlly: 'Potete allearvi',
   fading: 'Il loro nome si sta spegnendo: se niente cambia, fra qualche anno non saranno più fra le grandi famiglie.',
   /** Of the player's own, with what would hold it up. */
-  fadingMine: 'Il nome della tua famiglia si sta spegnendo: se niente cambia, fra qualche anno non sarà più fra le grandi. Per restarci dovete avere, tutti insieme, più voti di chiunque altro in un’azienda matura o in borsa, e almeno {part}. L’azienda deve fare almeno {weight} delle vendite del suo settore. Soldi e fama non bastano.',
+  fadingMine: 'Il nome della tua famiglia si sta spegnendo: se niente cambia, fra qualche anno non sarà più fra le grandi. Per restarci dovete avere, tutti insieme, più voti di chiunque altro in un’azienda matura o in borsa, e almeno {part}. Va bene anche un’azienda che pesa poco nel suo settore. Soldi e fama non bastano.',
   name: 'Il nome della tua famiglia', nameWorth: 'Vale {stars} stelle su 5. Sale negli anni in cui vanno bene le aziende mature o in borsa che guidate voi, o dove avete la parte più grande dei voti: più del triplo, se le guida uno di voi. Scende con i fallimenti, con i litigi in famiglia e se per anni nessuno combina niente.', nameWorthOne: 'Vale una stella su 5. Sale negli anni in cui vanno bene le aziende mature o in borsa che guidate voi, o dove avete la parte più grande dei voti: più del triplo, se le guida uno di voi. Scende con i fallimenti, con i litigi in famiglia e se per anni nessuno combina niente.',
 
   between: 'Fra voi', none: 'Fra le vostre famiglie non c’è né un’alleanza né una lite.',

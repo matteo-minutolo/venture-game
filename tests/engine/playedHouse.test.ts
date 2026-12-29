@@ -56,8 +56,8 @@ describe('the family of who is played', () => {
     expect(own).toMatchObject({ familyId: mine, isGreat: false, isMine: true });
     expect(rows.map(({ familyId }) => familyId)).not.toContain(mine);
     expect(total).toBe(Object.keys(w.houses).length - 1);
-    const { rise: { votes, weight, richest, stars }, fall: { weight: keeps } } = w.pack.params.houses;
-    expect(houseView(w, me, mine)!.rise).toEqual({ votes, weight, keeps, richest, stars, counts: false, known: expect.any(Boolean) as boolean, fame: expect.any(Number) as number, lost: false, nearest: expect.any(Object) as object });
+    const { rise: { votes, weight, richest, stars } } = w.pack.params.houses;
+    expect(houseView(w, me, mine)!.rise).toEqual({ votes, weight, richest, stars, counts: false, known: expect.any(Boolean) as boolean, fame: expect.any(Number) as number, lost: false, nearest: expect.any(Object) as object });
     expect(houseView(w, me, ally)!.rise).toBeUndefined();
     // Ties, and what a wedding would make, are there as if it were.
     expect([tieBetween(w, mine, ally)!.kind, tieBetween(w, mine, foe)!.kind]).toEqual(['alliance', 'feud']);
@@ -109,7 +109,7 @@ describe('the family of who is played', () => {
     expect(checkInvariants(w).filter((line) => line.includes('house'))).toEqual([]);
   }, 60_000);
 
-  it('is held up by its part of a company of weight alone: with that, however many are richer or better known; without it, it begins to fade at once, whatever its stars and its wealth (R288)', () => {
+  it('is held up by its part of a grown company alone: with that, however little it weighs, and however many are richer or better known; without it, it begins to fade at once, whatever its stars and its wealth (R288, R291)', () => {
     const { w, me, mine, companyIds } = scene(), { rise } = w.pack.params.houses;
     w.persons[me]!.repIndustry = 1;
     const id = give(w, me, 0.4, companyIds), c = w.companies[id]!;
@@ -118,18 +118,21 @@ describe('the family of who is played', () => {
     w.persons[me]!.repIndustry = 0;
     Object.assign(rise, { richest: 1 });
     Object.assign(w.houses[mine]!, { prestige: 0 });
+    c.marketShare = 0;
     months(w, 12);
     expect(w.houses[mine]).not.toHaveProperty('fadingSince');
-    // The best known there is, with the best name, and the richest: but what they have no longer weighs.
+    expect(houseView(w, me, mine)!.led).toEqual([expect.not.objectContaining({ isLight: true })]);
+    // The best known there is, with the best name, and the richest: but no company of theirs has grown.
+    const part = c.shares[me]!, buyer = w.companies[companyIds[0]]!.ceoId;
     w.persons[me]!.repIndustry = 1;
     Object.assign(rise, { richest: 1000 });
     Object.assign(w.houses[mine]!, { prestige: 1 });
     transfer(w, WORLD, me, 9e14, 'seed');
-    c.marketShare = w.pack.params.houses.fall.weight * 0.99;
+    transferShares(w, id, me, buyer, part);
     months(w, 12);
     expect(w.houses[mine]).toHaveProperty('fadingSince');
     expect(houseView(w, me, mine)!).toMatchObject({ isFading: true });
-    c.marketShare = w.pack.params.houses.fall.weight;
+    transferShares(w, id, buyer, me, part);
     months(w, 12);
     expect(w.houses[mine]).not.toHaveProperty('fadingSince');
   }, 60_000);

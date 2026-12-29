@@ -14,7 +14,7 @@ I numeri con l'asterisco (*) possono cambiare con la taratura.
 - **Una grande famiglia conta in un'azienda importante.** In un'azienda matura o in borsa ha almeno il 20%* dei voti, e nessuno ne ha di più. L'azienda fa almeno lo 0,25%* delle vendite del suo settore.
 - **In più chi la guida è ricco o famoso**: è fra le 500* persone più ricche, o ha almeno 3 stelle* di fama.
 - **I posti sono venti***. Quando una cade, il posto va a chi lo merita di più.
-- **Cade chi per dieci anni* non ha più un'azienda così.** Comincia a spegnersi subito, anche con tanti soldi e tanta fama: quelli servono per salire, non per restare.
+- **Cade chi per dieci anni* non conta più in nessuna azienda matura o in borsa.** Per restare ne basta una, anche se pesa poco. Senza, si comincia a spegnersi subito, anche con tanti soldi e tanta fama: quelli servono per salire, non per restare.
 - **Le trovi in *Famiglia*, alla voce Grandi famiglie**, e in *Classifiche*. Di ognuna vedi chi la guida, chi ne fa parte, le aziende, l'albero.
 
 ### La tua famiglia

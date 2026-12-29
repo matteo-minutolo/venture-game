@@ -26,7 +26,7 @@ I numeri con l'asterisco (*) possono cambiare con la taratura.
 ### 2. Fatti presentare
 
 1. Nella pagina della tua famiglia leggi **A che cosa servono**. In fondo c'è la famiglia che oggi è meno cara da conoscere, e l'azienda.
-2. Compra almeno il 5%* di quell'azienda.
+2. Compra almeno il 5%* di quell'azienda. **Se è ancora piccola, fai in fretta**: può fallire, o la tua parte può scendere quando entrano altri soci. Accanto trovi anche la meno cara fra quelle già cresciute.
 3. Apri *Famiglia*, premi **Conoscere qualcuno** e scegli **Tra amici**: adesso c'è anche la loro gente.
 
 ### 3. Sposa qualcuno di loro
@@ -34,11 +34,12 @@ I numeri con l'asterisco (*) possono cambiare con la taratura.
 1. Invita una persona di una grande famiglia, e fai passare qualche mese insieme.
 2. Prima delle nozze leggi che cosa cambia: le due famiglie diventano alleate.
 3. Torna su **Grandi famiglie**: trovi da quando siete alleati, perché, e che cosa vi dà.
-4. **Senza matrimonio** si può lo stesso: dopo dieci anni* da soci premi **Proponi un'alleanza**.
+4. **Senza matrimonio** si può lo stesso: dopo dieci anni* da soci il gioco te lo dice, e premi **Proponi un'alleanza**. Vale solo se l'azienda dura.
 
 ### 4. Litiga, e fai pace
 
 1. Il modo più rapido è separarsi. Prima di confermare leggi che comincia una lite, quanto può durare e quanto costerebbe la pace.
+   Lo leggi anche prima di mandare via chi guida una di queste famiglie, e prima di comprare un'azienda dove ne hanno una parte.
 2. Per il primo anno* non vogliono sentir parlare di pace. Dopo, sulla loro pagina, premi **Offri la pace**: il prezzo scende con gli anni.
 3. Guarda i voti nelle loro aziende: quando sono in dubbio, chi è in lite con te è più facile che stia contro.
 4. Premi **Cerca qualcun altro** e cerca uno di loro per nome: leggi perché dice di no.
@@ -46,9 +47,11 @@ I numeri con l'asterisco (*) possono cambiare con la taratura.
 ### 5. Diventa una grande famiglia
 
 1. Nella pagina della tua famiglia leggi **Che cosa serve per diventarlo**: accanto a ogni cosa c'è scritto **Fatto** o **Manca**.
-2. Servono almeno il 20%* dei voti di un'azienda matura o in borsa, dove nessuno ne ha di più. E devi essere fra le 500* persone più ricche, o avere 3 stelle* di fama.
+2. Servono almeno il 20%* dei voti di un'azienda matura o in borsa, dove nessuno ne ha di più. **L'azienda deve contare**: fa almeno lo 0,25%* delle vendite del suo settore. La pagina dice qual è oggi la meno cara: all'inizio servono fra 10 e 30 milioni*. E devi essere fra le 500* persone più ricche, o avere 3 stelle* di fama.
 3. **Ci vuole tempo**: nelle prove, a chi parte da niente e gioca bene, quasi quarant'anni. Chi parte ricco ci arriva prima.
-4. Quel giorno il gioco si ferma. Da lì guarda **Il nome della tua famiglia**: sale più in fretta se le aziende le guida uno di voi.
+4. Quel giorno il gioco si ferma. Da lì guarda **Il nome della tua famiglia**: leggi fin dove può arrivare con le aziende di oggi. Sale più in fretta se le guida uno di voi.
+5. **Per restare grande serve sempre un'azienda così.** Se la perdi, il nome comincia subito a spegnersi: soldi e fama non bastano.
+6. In *Notizie*, alla voce **Grandi famiglie**, ritrovi chi è salito e chi è caduto negli ultimi quarant'anni*.
 
 Dimmi soprattutto:
 

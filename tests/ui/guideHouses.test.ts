@@ -19,8 +19,10 @@ describe('the figures of the great families', () => {
     for (const text of [guide, said]) expect(text).toContain(`fra le ${rise.richest}* persone più ricche`);
     expect(guide).toContain(`${rise.stars} stelle*`);
     expect(said).toContain(`almeno ${rise.stars} stelle*`);
-    expect(said).toContain(`fra le ${fall.richest}* persone più ricche`);
-    expect(said).toContain(`per ${NUMBERS[fall.years]} anni* non ha più niente`);
+    for (const text of [guide, said]) expect(text).toContain(`almeno lo ${String(100 * rise.weight).replace('.', ',')}%*`);
+    // One number for both: what makes one holds it up.
+    expect(fall.weight).toBe(rise.weight);
+    expect(said).toContain(`per ${NUMBERS[fall.years]} anni* non ha più un'azienda così`);
   });
 
   test('that to lead makes more than three times as much of a name as to have the largest part', () => {
@@ -46,5 +48,11 @@ describe('the figures of the great families', () => {
   test('how much one hears of them', () => {
     expect(said).toContain(`al massimo ${NUMBERS[news.aYear]}* notizie l'anno`);
     expect(said).toContain(`Ci sono ${events.length} eventi nuovi`);
+    expect(news.keptYears).toBe(40);
+    for (const text of [guide, said]) expect(text).toContain('quarant\'anni*');
+    // How far one company takes a name, held or led (`nameLimit`): 1 to 5 stars, by halves.
+    const starsOf = (credit: number) => Math.round(2 * (1 + (4 * credit) / (credit + prestige.half))) / 2;
+    expect([starsOf(prestige.heldPart), starsOf(1)]).toEqual([2, 3.5]);
+    expect(said).toContain('porta a 2 stelle*. Una guidata da voi a 3 e mezzo*');
   });
 });

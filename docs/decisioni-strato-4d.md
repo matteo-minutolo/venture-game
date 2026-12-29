@@ -11,10 +11,10 @@ I numeri con l'asterisco (*) possono cambiare con la taratura.
 
 ### Chi sono
 
-- **Una grande famiglia conta in un'azienda importante.** In un'azienda matura o in borsa ha almeno il 20%* dei voti, e nessuno ne ha di più.
+- **Una grande famiglia conta in un'azienda importante.** In un'azienda matura o in borsa ha almeno il 20%* dei voti, e nessuno ne ha di più. L'azienda fa almeno lo 0,25%* delle vendite del suo settore.
 - **In più chi la guida è ricco o famoso**: è fra le 500* persone più ricche, o ha almeno 3 stelle* di fama.
 - **I posti sono venti***. Quando una cade, il posto va a chi lo merita di più.
-- **Cade chi per dieci anni* non ha più niente che la regga.** Bastano una di queste tre cose: il 20% di un'azienda importante, uno di loro fra le 100* persone più ricche, o un nome da 3 stelle.
+- **Cade chi per dieci anni* non ha più un'azienda così.** Comincia a spegnersi subito, anche con tanti soldi e tanta fama: quelli servono per salire, non per restare.
 - **Le trovi in *Famiglia*, alla voce Grandi famiglie**, e in *Classifiche*. Di ognuna vedi chi la guida, chi ne fa parte, le aziende, l'albero.
 
 ### La tua famiglia
@@ -22,6 +22,7 @@ I numeri con l'asterisco (*) possono cambiare con la taratura.
 - **Diventa grande con la stessa misura delle altre**, e non toglie il posto a nessuna. La pagina ti dice che cosa hai già e che cosa manca.
 - **Quel giorno il gioco si ferma e te lo dice.**
 - **Il suo nome vale da una a cinque stelle.** Sale negli anni in cui vanno bene le aziende importanti dove contate di più. Se le guida uno di voi, sale più del triplo*.
+- **La pagina dice fin dove può arrivare il nome** con le aziende di oggi. Una sola, guidata da altri, porta a 2 stelle*. Una guidata da voi a 3 e mezzo*.
 - **Il nome scende** con i fallimenti, con i litigi e se per anni non fate niente.
 - **Un nome famoso aiuta i figli**: da grandi partono già conosciuti. Non cambia capacità, prezzi o voti.
 
@@ -36,6 +37,7 @@ I numeri con l'asterisco (*) possono cambiare con la taratura.
 ### Liti
 
 - **Cominciano** quando ti separi, quando prendi un'azienda contro il voto di una di loro, quando mandi via chi la guida, o quando un erede si sente messo da parte.
+- **Prima leggi se comincerebbe una lite**: quando chiedi di mandare via chi guida una di loro, quando voti, e quando vuoi comprare un'azienda dove hanno una parte.
 - **Fra le altre famiglie** nascono soprattutto quando una toglie all'altra un mercato.
 - **Durano quindici anni*** e poi si spengono da sole.
 - **La pace si compra**: costa l'1%* di quello che possiede l'altra famiglia, e almeno € 100.000*. Per il primo anno* non ne vogliono sentir parlare. Poi costa meno, anno dopo anno.
@@ -43,14 +45,15 @@ I numeri con l'asterisco (*) possono cambiare con la taratura.
 
 ### Come le conosci
 
-- **Compra almeno il 5%* di un'azienda dove una di loro ha almeno altrettanto.** Da quel giorno ti presentano la loro gente. La pagina dice qual è oggi la strada che costa meno.
+- **Compra almeno il 5%* di un'azienda dove una di loro ha almeno altrettanto.** Da quel giorno ti presentano la loro gente. La pagina dice qual è oggi la strada che costa meno. Di solito è un'azienda appena nata: può fallire, o la tua parte può scendere sotto il 5%. Per questo c'è anche la meno cara fra quelle cresciute, e se oggi fra loro qualcuno è libero.
 - **Poi le incontri in *Conoscere qualcuno*, alla voce Tra amici.** Prima delle nozze leggi che cosa cambia fra le due famiglie, e che cosa succede se vi separate.
 
 ### Il resto
 
 - **Nelle partite nuove la tassa di successione la pagano tutti**: niente fino a 1 milione per ogni erede, il 5% su quello che riceve in più. Anche le altre famiglie scrivono testamenti e dividono.
 - **Ci sono 12 eventi nuovi.** Ne arriva al massimo uno l'anno.
-- **Sulle famiglie degli altri leggi al massimo sei* notizie l'anno.** Quelle che riguardano te arrivano sempre.
+- **Sulle famiglie degli altri leggi al massimo sei* notizie l'anno.** Quelle che riguardano te arrivano sempre, e anche ogni famiglia che sale o che cade.
+- **Le notizie sulle famiglie restano quarant'anni***, le altre circa uno.
 - **Nelle tue vecchie partite c'è solo la tua famiglia.** Il loro mondo resta com'era, e la pagina lo spiega.
 - **Chi ha il nome di una persona vera non entra in nessuna famiglia.** Il gioco non gli inventa parenti, matrimoni o malattie.
 
@@ -61,7 +64,8 @@ PROVE
 ## Decisioni prese al posto tuo
 
 - **Basta un quinto dei voti, non più di metà.** Dopo un secolo quasi nessuno ha più della metà di una grande azienda: con quella regola le famiglie sparivano, da venti a cinque. Se è sbagliata: ti sembra grande chi conta poco.
-- **Per salire bastano i primi 500, per restare con i soli soldi servono i primi 100.** Con 100 anche per salire non ci riusciva quasi nessuno. Con 500 anche per restare non cadeva quasi mai nessuno. Se è sbagliata: ti sembra troppo facile, o troppo lento.
+- **L'azienda deve pesare nel suo settore.** Prima bastava la più piccola fra quelle in borsa: chi cominciava famoso diventava una grande famiglia in un mese, con 2 milioni. Con lo 0,5% ci riusciva solo la metà di chi parte da niente e gioca bene. Se è sbagliata: ti sembra troppo caro.
+- **Per restare non bastano i soldi o la fama.** Così in quarant'anni cambia circa metà delle venti famiglie, prima ne cadevano da 2 a 7. Se è sbagliata: non fai in tempo a conoscerle.
 - **Guidare vale più che possedere.** Se è sbagliata: hai tante quote, e il nome non cresce.
 - **Un'alleanza non fa mai regali.** Sposta solo chi era in dubbio. Se è sbagliata: sposarsi con una grande famiglia ti sembra inutile.
 - **Separarsi fa nascere una lite**, e costa un po' di prestigio a tutte e due. Se è sbagliata: ti sembra una punizione.
@@ -75,7 +79,6 @@ PROVE
 
 ## Difetti minori lasciati aperti
 
-- Le notizie sulle famiglie non hanno un filtro loro: dopo molti anni è difficile ritrovarle.
 - Se una lista di famiglie ha due cognomi uguali, le distingui da chi le guida.
 - Se un'azienda viene comprata in borsa un po' alla volta, non nasce nessuna lite: nessuno ha votato.
 

@@ -6,6 +6,7 @@ import { rightsOnFrozen, seatClaims } from './board';
 import { checkBonds } from './bonds';
 import { MAX_PLAYER_POSTS, MAX_POSTS } from './careers';
 import { checkFounded } from './founding';
+import { mostAsked } from './founded';
 import { awaitsPlayer, isBoardVoting } from './governance';
 import { checkJobs } from './jobs';
 import { balance, totalCash } from './ledger';
@@ -526,6 +527,9 @@ function checkRoles(w: World, report: Report): void {
         report(`${what}: grants.${i} is of ${grant.shares} shares on day ${grant.day}`);
       }
     });
+    if (c.ceoAsked !== undefined && !(Number.isSafeInteger(c.ceoAsked) && c.ceoAsked > 0 && c.ceoAsked <= mostAsked(w) && c.ceoId !== w.playerId && c.holding === undefined)) {
+      report(`${what}: ceoAsked is ${c.ceoAsked}, promised to ${c.ceoId}`);
+    }
     const pay: Record<string, number> = { ceoPayM: c.ceoPayM };
     for (const [area, exec] of Object.entries(c.execs) as [ExecArea, Company['execs'][ExecArea]][]) {
       if (exec === null) continue;

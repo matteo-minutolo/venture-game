@@ -30,6 +30,7 @@ import type { MoneyMonths } from './moneyAhead';
 import { addNews } from './news';
 import { EXEC_AREAS } from './pay';
 import { cancelPendingOn } from './pending';
+import { isTooEarly, putEarly } from './placing';
 import { giveAway } from './playerBooks';
 import { proposalBlock } from './proposals';
 import { noteRescue } from './remembered';
@@ -38,7 +39,9 @@ import { hasOpenRound, isRoundOpen, openRoundPrice, withdrawNeedless } from './r
 import { attentionOf, focusOf, rolesOf, weighsOn } from './roles';
 import { studiedYears } from './study';
 import { isInOwnHands } from './success';
-import { giveFromPool, isOpenToPosts, leaveTalent, standingFor, withinReach } from './team';
+import { leaveFor, noteWish, soughtProblem } from './sought';
+import type { Place } from './sought';
+import { appeal, giveFromPool, isOpenToPosts, leaveTalent, standingFor, withinReach } from './team';
 import { publicLever } from './traits';
 import { WORLD } from './types';
 import type {
@@ -249,6 +252,12 @@ function asks(w: World, rules: FounderParams, personId: Id, looks: number): Lead
   };
 }
 
+/** How good at leading somebody looks to the player, 0..1. */
+function looksAs(w: World, playerId: Id, personId: Id): number {
+  const { low, high } = abilityStars(w, playerId, personId, 'lead');
+  return ((low + high) / 2 - 1) / 4;
+}
+
 /**
  * Who would come to lead a company of the sector founded this month, at most five, best looking first: the same all month.
  * As `candidatesFor` (team.ts) does for a company there is: each month and sector has its own order of the people of the
@@ -268,19 +277,42 @@ export function leadersFor(w: World, playerId: Id, sectorId: string): LeadOffer[
     .sort((a, b) => a.at - b.at || a.id - b.id)
     .slice(0, candidatesPerSearch)
     .filter(({ id }) => standingFor(w, id, 'ceo') <= reach + w.pack.params.bonds.moves.reach * likingSeen(w, id))
-    .map(({ id }) => {
-      const { low, high } = abilityStars(w, playerId, id, 'lead');
-      return { id, looks: ((low + high) / 2 - 1) / 4 };
-    })
+    .map(({ id }) => ({ id, looks: looksAs(w, playerId, id) }))
     .sort((a, b) => b.looks - a.looks || a.id - b.id)
     .map(({ id, looks }) => asks(w, rules, id, looks));
+}
+
+/** What somebody asks to lead a company founded today, as the player sees them. */
+export function askedToLead(w: World, playerId: Id, personId: Id): Pick<LeadOffer, 'payM' | 'sharesPermille'> {
+  const { payM, sharesPermille } = asks(w, founderRules(w), personId, looksAs(w, playerId, personId));
+  return { payM, sharesPermille };
+}
+
+/** The head of a company of that sector to be founded by the player; null if there is no such sector. */
+export function placeToFound(w: World, playerId: Id, sectorId: string): Place | null {
+  const sector = sectorOf(w, sectorId);
+  if (sector === undefined) return null;
+  const c = newborn(w, sector), load = attentionToLead(w), reach = withinReach(w, c);
+  const room = w.pack.params.team.attentionLimit - load;
+  const few = new Set(leadersFor(w, playerId, sectorId).map(({ personId }) => personId));
+  return {
+    post: 'ceo', c: null, young: 1, key: -1 - w.pack.sectors.indexOf(sector), reach, leadReach: reach, appeal: appeal(w, c), load,
+    few, monthly: few,
+    // The same that is asked of the month's few.
+    comesAnyway: (id, ability) => isOpenToPosts(w, id) && attentionOf(w, id) <= room && ability <= w.pack.params.bonds.moves.reach * likingSeen(w, id),
+    usual: (id) => askedToLead(w, playerId, id),
+  };
 }
 
 /** Why a company of the sector may not be founded today with that person at its head on those terms; null if it may, or if the player leads it. */
 export function leadProblem(w: World, playerId: Id, sectorId: string, lead: LeadOffer | null): 'candidateGone' | 'termsChanged' | null {
   if (lead === null) return null;
   const today = leadersFor(w, playerId, sectorId).find(({ personId }) => personId === lead.personId);
-  if (today === undefined) return 'candidateGone';
+  if (today === undefined) {
+    // Not one of the month's few: found among everybody.
+    const place = placeToFound(w, playerId, sectorId);
+    return place === null ? 'candidateGone' : soughtProblem(w, place, lead.personId, lead.payM, lead.sharesPermille);
+  }
   return today.payM === lead.payM && today.sharesPermille === lead.sharesPermille ? null : 'termsChanged';
 }
 
@@ -367,8 +399,10 @@ function found(w: World, playerId: Id, cmd: Founding): CommandResult {
   const ceoId = lead?.personId ?? playerId;
   // Before it is there: a company is not judged as one more of those its founder has to follow.
   const quality = ideaQuality(w, playerId, sectorId);
+  const settle = lead === null ? null : leaveFor(w, ceoId, { c: null, load: attentionToLead(w), post: 'ceo' });
   leaveTalent(w, ceoId);
   const c = bornCompany(w, { sectorId, name: cmd.name.trim(), quality, ceoId });
+  settle?.(c);
   if (lead !== null) c.ceoPayM = lead.payM;
 
   const spent = Math.round(capital * rules.cost);
@@ -388,6 +422,8 @@ function found(w: World, playerId: Id, cmd: Founding): CommandResult {
     ...(lead !== null && { lead: { personId: ceoId, payM: lead.payM, ...(sharesDue > 0 && { sharesDue }) } }),
   };
   if (lead === null) keepPowers(w, c.id);
+  else if (isTooEarly(w, c, ceoId, 'ceo')) putEarly(w, c, ceoId);
+  if (lead !== null) noteWish(w, ceoId);
   addNews(w, { kind: 'founded', companyId: c.id, personId: null, data: { name: c.name } });
   return { ok: true, companyId: c.id };
 }

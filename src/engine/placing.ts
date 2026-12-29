@@ -94,6 +94,9 @@ export function placedLesson(w: World, personId: Id): number {
 
 // ---- Where
 
+/** Whether that is a child of the player's who wants to do something else in life. */
+export const isUnwanted = (w: World, personId: Id): boolean => kinOf(w, w.playerId!).children.includes(personId) && !wishOf(w, personId).inBusiness;
+
 /** Whether they have nothing against the post but that the company is not good enough for them: as for anybody else, and the player is told why (R197). */
 const isTooGood = (w: World, c: Company, personId: Id, area: ExecArea | null): boolean =>
   isOpenToPosts(w, personId) && canTake(w, personId, area === null ? 'ceo' : 'cLevel', c.id) && !wouldJoin(w, c, area ?? 'ceo', personId, withinReach(w, c));
@@ -102,7 +105,7 @@ const isTooGood = (w: World, c: Company, personId: Id, area: ExecArea | null): b
  * How the player may have somebody lead the company, whoever they are: where there is a board it is the board that decides, at its next meeting, also if it is the player who leaves (R197);
  * where there is none, and they have more than half, there is nobody to ask, and who leaves the lead hands it over at once; or not at all.
  */
-function roadToLead(w: World, c: Company): 'atOnce' | 'vote' | null {
+export function roadToLead(w: World, c: Company): 'atOnce' | 'vote' | null {
   const me = w.playerId!;
   if (c.ceoId === me && c.board === null) return hasMajority(w, c) ? 'atOnce' : null;
   if (seatOf(c, me) !== null ? successorBlock(w, c.id, me) === null : hasMajority(w, c) && proposalBlock(w, c.id, me, 'replaceCeo') === null) return 'vote';
@@ -114,7 +117,7 @@ export function lookForPlaces(w: World, personId: Id): { offers: PlaceOffer[]; t
   if (placingBlock(w, personId) !== null) return { offers: [], tooGoodFor: [] };
   const me = w.playerId!;
   const ids = [...new Set([...rolesOf(w, me).map(({ companyId }) => companyId), ...workingOf(w, me)])].filter((id) => !isHoldingId(id)).sort((a, b) => a - b);
-  const isUnwanted = kinOf(w, me).children.includes(personId) && !wishOf(w, personId).inBusiness;
+  const unwanted = isUnwanted(w, personId);
   const offers: PlaceOffer[] = [];
   const tooGoodFor: PostRef[] = [];
   for (const id of ids) {
@@ -122,7 +125,7 @@ export function lookForPlaces(w: World, personId: Id): { offers: PlaceOffer[]; t
     if (c === undefined || offers.length >= MOST_OFFERS) continue;
     const offer = (area: ExecArea | null, isVoted: boolean) => {
       const post: PostRef = { companyId: id, kind: area === null ? 'ceo' : 'cLevel', area };
-      offers.push({ post, payM: salaryFor(w, c, personId, area ?? 'ceo'), isEarly: isTooEarly(w, c, personId, area ?? 'ceo'), isVoted, ...(isUnwanted && { isUnwanted: true as const }) });
+      offers.push({ post, payM: salaryFor(w, c, personId, area ?? 'ceo'), isEarly: isTooEarly(w, c, personId, area ?? 'ceo'), isVoted, ...(unwanted && { isUnwanted: true as const }) });
     };
     const road = c.ceoId === personId ? null : roadToLead(w, c);
     if (road !== null && wouldLead(w, c, personId)) offer(null, road === 'vote');

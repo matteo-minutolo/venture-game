@@ -2,9 +2,9 @@
 /** What happens in the life of the player, on the page of the decisions and in the notices; whom they know, and what those think of them. */
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
-import type { DecisionsView, LifeCardView, NewsView, PersonView } from '../../src/engine/viewTypes';
+import type { DecisionsView, GestureView, LifeCardView, NewsView, PersonView } from '../../src/engine/viewTypes';
 import { lifeNewsText } from '../../src/i18n/lifeEvents';
-import { approachText } from '../../src/i18n/relations';
+import { approachText, friendshipText } from '../../src/i18n/relations';
 import { App } from '../../src/ui/App';
 import { priceText } from '../../src/ui/components/LifeCard';
 import { moodOf, signed } from '../../src/ui/components/person/Opinion';
@@ -221,6 +221,22 @@ describe('what somebody thinks of the player', () => {
     expect(list).toHaveLength(8);
     expect(list[0]!.textContent).toContain('Probabile sì');
     expect(list.filter((li) => within(li).queryByRole('button') !== null)).toHaveLength(1);
+  });
+
+  test('says in words how near a friendship is beside the time together, and who comes for it finds what to ask', async () => {
+    const of = (friendship?: GestureView['friendship']) => ({ ...PERSON_WHO_THINKS, gestures: PERSON_WHO_THINKS.gestures.map((one, i) => (i === 0 && friendship !== undefined ? { ...one, friendship } : one)) });
+    const said = Object.keys(friendshipText).map((one) => {
+      const { unmount } = show(of(one as NonNullable<GestureView['friendship']>));
+      const [first, second] = within(screen.getByTestId('person-gestures')).getAllByRole('listitem').map((li) => li.textContent!);
+      expect(first).toMatch(/amicizia/);
+      expect(second).not.toMatch(/amicizia/);
+      unmount();
+      return first;
+    });
+    expect(new Set(said).size).toBe(6);
+    useStore.setState({ params: { personId: PERSON_WHO_THINKS.id, ask: true } });
+    show(of('possible'));
+    expect(document.activeElement?.textContent).toBe('Che cosa puoi fare');
   });
 
   test('of a rival it is against, and nothing is told of who has no opinion', () => {

@@ -8,7 +8,24 @@ Una partita cominciata prima tiene i numeri di allora.
 Fondare è un rischio vero: nelle prove uno sconosciuto che comincia con il minimo perde quasi sempre l'azienda entro cinque anni.
 Con più soldi e scelte sensate se ne salvano circa quattro su dieci; a chi è già famoso va bene circa tre volte su quattro.
 
-## Novità da provare per prima: l'eredità
+## Novità da provare per prima: scegli tu chi guida
+
+**Puoi mettere alla guida di un'azienda, o assumere come dirigente, chiunque ci sia nel gioco**, e non solo le poche persone proposte ogni mese.
+
+1. Premi **Cerca qualcun altro**. Lo trovi in tre posti: quando fondi un'azienda, al passo **Chi la guida**; dove leggi **Scegli chi assumere**; e dove il consiglio sceglie chi deve guidarla. Se un'azienda la guidi tu, il bottone è **Cerca chi la guidi**.
+2. Scegli fra **Persone che conosci** e **Tutto il mercato**. Scrivi un nome, **o il nome di un'azienda**: trovi chi la guida e chi ci lavora. Togli **Solo chi verrebbe** per leggere anche chi direbbe di no, perché, e che cosa gli farebbe cambiare idea.
+   Se servirebbe l'amicizia, premi **Come si fa**: ti porta dove puoi chiedere di passare del tempo insieme.
+3. Premi un nome per aprire la sua scheda. Quando torni indietro ritrovi la ricerca com'era.
+4. Premi **Scegli** e leggi prima di confermare. **Chi viene a guidare un'azienda piccola vuole una parte delle tue quote, fino al 45%***: c'è scritto quanto ti resta.
+
+**Vuoi chi guida una grande azienda?** Ci sono due strade:
+
+- **Diventare amici.** Dalla sua scheda premi **Chiedi** accanto a «Passate del tempo insieme», e rifallo appena si può: ogni sei mesi*. Vedi poche persone, sempre le stesse. Lì sotto leggi se l'amicizia è lontana o vicina. **Ci vogliono almeno due anni, e nelle prove entro cinque anni è riuscita circa una volta su due.** Un amico viene più volentieri, ma non sempre.
+- **Diventare famosi.** Con 5 stelle qualcuno viene anche in un'azienda appena nata. Con 4 quasi nessuno; in un'azienda cresciuta ne bastano meno.
+
+Dimmi soprattutto: capisci perché qualcuno dice di no? La parte che chiedono ti sembra giusta? Farsi un amico è troppo lungo?
+
+## Già uscito prima: l'eredità
 
 **Il tuo personaggio può morire o ritirarsi, e la partita continua con un parente.** Trovi tutto in *Famiglia*, nel menu, alle voci **Eredità** e **Storia**.
 
@@ -197,7 +214,8 @@ Ognuno **si fa un'idea di te**, e se la ricorda. Hai amici, rivali, maestri. E o
 ### 2. Chiedi qualcosa
 
 1. Sulla scheda di chi conosci, sotto **Che cosa puoi fare**, premi **Chiedi** accanto a «Passate del tempo insieme». Prima leggi quanto costa e che cosa è probabile che risponda.
-2. Se dice no, non spendi niente. Ma alla stessa persona non puoi chiedere altro per sei mesi: la scheda dice da che giorno. **Insisti**: il primo amico arriva di solito dopo due o tre anni.
+2. Se dice no, non spendi niente. Ma alla stessa persona non puoi chiedere altro per sei mesi: la scheda dice da che giorno.
+   **Per avere un amico insisti con una o due persone**, invece di vederne tante. Serve che pensi un po' bene di te, che vi conosciate da due anni, e un po' di fortuna: nelle prove, entro cinque anni, è riuscito circa una volta su due. Sotto la richiesta leggi quanto è vicina l'amicizia.
 3. Cerca qualcuno più bravo di te che pensi di te almeno +30, e chiedigli di insegnarti.
 4. Apri la scheda di una persona famosa che non conosci. Se qualcuno può presentarvi, lo leggi lì.
 

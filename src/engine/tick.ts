@@ -60,6 +60,7 @@ import { rolesOf, seatOf, stepExperienceYear } from './roles';
 import { stepSuccessYear } from './success';
 import { COURSES } from './types';
 import type { Company, EstatePart, Id, Motion, News, World } from './types';
+import { bringSought, stillComes } from './sought';
 import { insertAscending } from './util';
 
 /** Days for which a company stays up for sale after its shareholders decide so. */
@@ -119,13 +120,17 @@ function applyMotion(w: World, m: Motion, later: Motion[]): boolean {
         // Whoever was named may have died, or found another post, since: then the company chooses as it always does.
         const named = m.payload.successorId ?? null;
         const comes = named !== null && named !== company.ceoId
-          && (named === w.playerId ? isInGame(w) && !isMinor(w, named) : wouldLead(w, company, named));
+          && (named === w.playerId ? isInGame(w) && !isMinor(w, named) : wouldLead(w, company, named) || stillComes(w, company, m));
         // With nobody named, the player may be asked first: until they answer, whoever leads the company stays.
         if (named === null && !isHolding(company) && succession(w, company, 'dismissed')) break;
         if (comes && isHolding(company)) company.holding.votedIn = named;
         // Whoever leads the company and has asked for somebody in their place leaves it by choice: nobody has put them out.
-        if (comes && company.ceoId === w.playerId && m.proposerId === w.playerId) handOver(w, w.playerId, company, named);
-        else appointCeo(w, company, comes ? named : null, 'dismissed', comes ? null : named);
+        const appoint = () => {
+          if (comes && company.ceoId === w.playerId && m.proposerId === w.playerId) handOver(w, w.playerId, company, named);
+          else appointCeo(w, company, comes ? named : null, 'dismissed', comes ? null : named);
+        };
+        if (comes) bringSought(w, company, m, appoint);
+        else appoint();
         if (comes) noteChange(w, m, company, named, 'comes');
       }
       break;
@@ -163,7 +168,11 @@ function applyMotion(w: World, m: Motion, later: Motion[]): boolean {
     case 'ceoPay':
       // Voted for somebody who has gone since: the successor's pay is another item.
       if (namesFormerCeo(company, m)) voidMotion(w, m, 'ceoChanged');
-      else company.ceoPayM = m.payload.payM!;
+      else {
+        company.ceoPayM = m.payload.payM!;
+        // What was promised to have them come holds until another pay is voted.
+        if (company.ceoPayM !== company.ceoAsked) delete company.ceoAsked;
+      }
       break;
     case 'electChair': {
       const person = w.persons[m.payload.personId!];

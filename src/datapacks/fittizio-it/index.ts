@@ -17,6 +17,7 @@ import lifeEventTexts from './lifeEventTexts.json';
 import names from './names.json';
 import params from './params.json';
 import profiles from './profiles.json';
+import search from './search.json';
 import sectors from './sectors.json';
 import setbacks from './setbacks.json';
 import setbackTexts from './setbackTexts.json';
@@ -45,7 +46,7 @@ export const rawFittizioIt = {
   sectors,
   names,
   // The numbers of who founds a company have a file of their own; so have those of characters and studies, those of relations and of life events, and those of families and of holdings, provisional until they are tuned.
-  params: { ...params, founder, traits: traits.params, creation: character.creation, study: character.study, ...relationsAndFamilies, holding },
+  params: { ...params, founder, traits: traits.params, creation: character.creation, study: character.study, ...relationsAndFamilies, holding, search },
   setbacks,
   traits: traits.catalogue,
   // Those of a family after the others, and those of a group after them: which of them comes is drawn by its place.

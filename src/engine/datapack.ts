@@ -826,6 +826,40 @@ export interface SetbackParams {
   silence: { growthM: number; months: number };
 }
 
+/** From how far people come to whoever looks for them by name, and what they ask to leave a post (see sought.ts). Reach is in points of 0..1, as `team.appeal`. */
+export interface SearchParams {
+  reach: {
+    /** What the best opinion of the player adds, and being their friend; and each star of fame that the player has more than they, up to so many. */
+    opinion: number; friend: number; fame: number; fameStarsMost: number;
+    /** The most that a month adds for no reason, to each person and each post. */
+    mood: number;
+    /** How much worse a company an executive goes to if it is to lead it, and how much better it has to be for who leads one to be an executive there. */
+    stepUp: number; stepDown: number;
+    /**
+     * What a player who is a star adds by themself, beyond those stars and up to so much at five: slowly at first (`curve`, a power). To whoever has a good place, also for a company still to
+     * be founded, but never to who is too good to come: with it come great names, and not the best there are.
+     */
+    star: { from: number; most: number; curve: number };
+  };
+  /** How much more than they are paid they ask, as a part of it: who thinks the best of the player, and a stranger. */
+  over: [number, number];
+  /** What more they ask who think badly of the player, for the worst opinion, as a part of what they are paid; and the opinion, -1..0, from which they do not come at all. */
+  dislike: { over: number; never: number };
+  /** For how many years who has founded a company does not leave it, however little of it is theirs; and what more they ask who leave one of which they have shares, for all of it, as a part of their pay. */
+  theirs: { founderYears: number; over: number };
+  /**
+   * How much a company of each stage is one that has all still to be made, 0..1, as one to be founded is whole. As much as it is, a great name brings people to it from less far
+   * (`fameForYoung`: the part of what fame adds that counts where it is wholly so), for only friends come from far to an idea; and who is to lead it asks for a part of it (`shares`).
+   */
+  young: Record<Stage, number>;
+  fameForYoung: number;
+  /**
+   * What somebody sought by name to lead a new company asks of it beside what the month's few do, in thousandths: at least, and for a whole point of reach that they come from beyond them; up to so
+   * much in all. `friendly`: the part of that which who thinks the best of the player does without.
+   */
+  shares: { least: number; perReach: number; most: number; friendly: number; /** For how many years an executive who came from a better company still asks what they would from there. */ cameYears: number };
+}
+
 /** What it takes to found a company, and what its founder may not do yet (see founding.ts). */
 export interface FounderParams {
   /** The least a founder puts in: `base` × (1 + `perIntensity` × the capital intensity of the sector), to the nearest `roundTo`. */
@@ -973,6 +1007,8 @@ export interface Params {
   health: FamilyLifeParams['health'];
   holding: HoldingParams;
   estate: EstateParams;
+  /** Absent in games begun before there was a search: see `searchRules`. */
+  search?: SearchParams;
 }
 
 export interface DataPack {
@@ -1488,6 +1524,19 @@ const setbackSchema: z.ZodType<SetbackDef> = z
 
 const permille = z.int().min(0).max(1_000);
 
+const searchSchema: z.ZodType<SearchParams> = z.strictObject({
+  reach: z.strictObject({
+    opinion: fraction, friend: fraction, fame: fraction, fameStarsMost: z.number().min(0).max(4), mood: fraction, stepUp: fraction, stepDown: fraction,
+    star: z.strictObject({ from: z.number().min(1).lt(5), most: fraction, curve: z.number().min(1) }),
+  }),
+  over: z.tuple([nonNegative, nonNegative]).refine(([least, most]) => least <= most, { error: 'who thinks well of the player asks for more than a stranger' }),
+  young: byStage(fraction),
+  fameForYoung: fraction,
+  shares: z.strictObject({ least: permille, perReach: nonNegative, most: permille, friendly: fraction, cameYears: nonNegative }),
+  dislike: z.strictObject({ over: nonNegative, never: z.number().min(-1).max(0) }),
+  theirs: z.strictObject({ founderYears: nonNegative, over: nonNegative }),
+});
+
 const fiveStars = z
   .tuple([nonNegative, nonNegative, nonNegative, nonNegative, nonNegative])
   .refine((table) => table.every((x, i) => i === 0 || x >= table[i - 1]!), { error: 'more stars must not bring less' });
@@ -1575,6 +1624,7 @@ const paramsSchema: z.ZodType<Params> = z.strictObject({
   ...familyLifeSchemas,
   holding: holdingSchema,
   estate: estateSchema,
+  search: searchSchema.optional(),
 });
 
 const packSchema: z.ZodType<DataPack> = z.strictObject({

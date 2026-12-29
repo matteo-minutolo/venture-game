@@ -519,7 +519,7 @@ const errors: Record<
   hasMentor: 'Hai già un mentore: se ne ha uno alla volta.',
   noQuarrel: 'Non c’è nessuna lite da chiudere con questa persona.',
   nothingToTeach: 'In questo campo non ha niente da insegnarti.',
-  noWay: 'Nessuno di quelli che conosci può presentarti, oppure vi conoscete già.',
+  noWay: 'Nessuno di quelli che conosci può presentarti. Si conoscono persone lavorando, sedendo in un consiglio e nelle aziende di cui hai quote.',
   alreadyWed: 'Una delle due persone è già sposata.',
   closeKin: 'La parentela è troppo stretta.',
   courtsNobody: 'In questo momento non frequenti nessuno.',
@@ -1955,9 +1955,12 @@ export const it = {
     ceoChanged: {
       dismissed: '{company} cambia amministratore delegato: chi c’era è stato rimosso con un voto. Arriva {person}.',
       resigned: '{company} cambia amministratore delegato: chi c’era ha dato le dimissioni. Arriva {person}.',
+      poached: '{company} cambia amministratore delegato: chi c’era passa a un’altra azienda. Arriva {person}.',
       retired: '{company} cambia amministratore delegato: chi c’era va in pensione. Arriva {person}.',
       died: '{company} cambia amministratore delegato: chi c’era è morto. Arriva {person}.',
     },
+    /** Whoever led it goes to a company of the player's, for which they have been asked: only the post left and where they go. */
+    ceoGoesTo: '{left} lascia la guida di {company} e passa a {to}. Arriva {person}.',
     /** The board had voted for somebody by name, who could no longer come. */
     ceoInstead: '{company} cambia amministratore delegato: chi c’era è stato rimosso con un voto. Era stato scelto il nome di {proposed}, che non è più disponibile: arriva {person}.',
     /** An executive who leaves, by why; `{area}` is what they looked after. */
@@ -1967,6 +1970,8 @@ export const it = {
       laidOff: '{company} rinuncia a {person}, che seguiva {area}: in cassa restano pochi soldi.',
       resigned: '{person} dà le dimissioni da {company}, dove seguiva {area}.',
       poached: '{person} lascia {company}, dove seguiva {area}, per un’altra azienda.',
+      /** Where they go: a company of the player's, for which they have been asked. */
+      poachedBy: '{person} lascia {company}, dove seguiva {area}, e passa a {to}.',
       retired: '{person} va in pensione e lascia {company}, dove seguiva {area}.',
       died: 'Muore {person}, che in {company} seguiva {area}.',
     },

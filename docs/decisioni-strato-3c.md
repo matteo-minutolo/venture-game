@@ -43,7 +43,7 @@ I numeri sono quelli definitivi. Le misure sono in `docs/calibrazione-strato-3c.
 
 ### Amici, rivali, maestri
 
-- **Un amico** lo diventa chi pensa molto bene di te e ti conosce da almeno due anni, quando passate del tempo insieme. Oppure per qualcosa che vi succede.
+- **Un amico** lo diventa chi ti conosce da almeno due anni, quando passate del tempo insieme: di sicuro se pensa molto bene di te, altrimenti con la costanza e un po' di fortuna. Oppure per qualcosa che vi succede.
 - **Un rivale** lo diventa chi pensa molto male di te, per una cosa grave o per più di una. Mandare via senza motivo chi lavora bene è una cosa grave: prima di confermare, il gioco ti avverte. Puoi proporgli di fare pace.
 - **Un maestro** è uno solo per volta. Deve saperne più di te, almeno una stella, e pensare bene di te. Con lui impari di più in quella materia: circa un quarto.
 - **Puoi chiedere due cose al mese, e alla stessa persona una ogni sei mesi.** Un no non costa niente.

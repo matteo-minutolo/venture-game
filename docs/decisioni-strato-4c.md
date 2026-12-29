@@ -16,6 +16,22 @@ I numeri con l'asterisco (*) possono cambiare con la taratura.
 
 ## Cose che devi sapere
 
+### Scegliere chi guida e chi assumere
+
+- **Puoi cercare fra tutti, anche fra le persone con un nome vero.** Le proposte del mese restano, per chi ha fretta.
+- **Chi cerchi può dire di no.** Leggi sempre perché, e se l'amicizia o la tua fama gli farebbero cambiare idea.
+- **Un amico può venire anche in un'azienda appena nata.** Non sempre: se hai 3 stelle, circa uno su tre* fra chi guida una grande azienda e può lasciarla.
+- **Un amico si fa con la costanza.** Chi insiste con una persona sola, che pensa un po' bene di lui, ci riesce entro cinque anni circa una volta su due*. Vedere tutti serve a poco. Con certi caratteri, come Avida e Instancabile insieme, è raro ma non impossibile: la scheda lo dice.
+- **Chi pensa molto male di te dice di no.** Chi pensa un po' male chiede di più.
+- **Chi ha più di metà di un'azienda non la lascia**, e nemmeno chi l'ha fondata da meno di dieci anni*.
+- **La fama da sola porta un grande nome in un'azienda nuova solo con una fama enorme.** Con 5 stelle verrebbe circa uno su quattro* di chi guida una grande azienda e può lasciarla; con 4 quasi nessuno. In un'azienda cresciuta bastano meno stelle. Porta grandi nomi, non per forza i più bravi: quelli in un'azienda piccola non ci vanno. Altrimenti chi è già ricco e famoso diventerebbe troppo ricco.
+- **Chi viene a guidare un'azienda piccola vuole una parte delle tue quote.** Fino al 45%* in **Idea** e in **Avvio**, la metà in **Prima crescita**, niente dopo. Gli altri soci non perdono nulla. Un amico chiede meno, e un parente non ne chiede.
+- **Lo chiede anche un dirigente che avevi cercato per nome**, quando vuoi metterlo alla guida. Quelli assunti fra le proposte del mese no: chiedono poco o niente, come sempre.
+- **Se eri l'unico socio, da quel giorno non lo sei più**: nasce un consiglio, che decide rotta e capitale.
+- **Chi ha già un posto lo lascia il giorno in cui arriva da te**, e la sua azienda cerca qualcun altro.
+- **Se c'è un consiglio decide lui**, alla riunione dopo. Senza consiglio, e se l'azienda la guidi tu, vale da subito.
+- **Le persone con un nome vero non hanno un volto**, come nel resto del gioco.
+
 ### Il testamento
 
 - **Puoi scriverlo dai 18 anni e cambiarlo quando vuoi.** Vale solo dopo che lo firmi.
@@ -80,6 +96,8 @@ I numeri con l'asterisco (*) possono cambiare con la taratura.
 - **Chi ha già 60 anni ne ha cinque* sicuri** prima che la salute conti.
 - **Puoi ritrovare fino a tre discendenti*** fra i 25 e i 45 anni, una volta sola. Così la famiglia non finisce per caso.
 - **Il resto del mondo va avanti come prima.** Queste regole valgono per te e per i tuoi parenti.
+- **Chi insiste con una persona può diventarne amico anche nelle partite di prima.** Il gioco lo prometteva già, e non succedeva quasi mai.
+- **I dirigenti che hai già assunto non cambiano**: per guidare una tua azienda chiedono quello che chiedevano prima.
 
 ### Un cambiamento che riguarda anche «Famiglia»
 

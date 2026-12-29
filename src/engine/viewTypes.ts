@@ -7,7 +7,7 @@ import type { Interest } from './ideaWorth';
 import type { InsidePicture } from './inside';
 import type { JobPreview, MoneySeen } from './jobs';
 import type { AbilityView } from './knowledge';
-import type { Gesture } from './gestures';
+import type { Friendship, Gesture } from './gestures';
 import type { LifeTheme } from './lifeCatalogue';
 import type { GreatDayKind } from './greatDays';
 import type { FamilyAskKind } from './household';
@@ -22,7 +22,7 @@ import type {
   Ability, Access, Bloc, BoardBlocs, BoardSketch, Care, Cents, ConditionId, Course, CourseBlock, CourtGesture, Day, Delegation, ErrorCode, EstateBlock, Estimate, ExecArea, FamilyBlock, FamilyKind, Head, HoldingDeed,
   Id, JobOffer, MilestoneKind, Motion, MotionBody, MotionKind, NewsKind, NoteKind, PartnerCommand, PostRef, Power, PowerBlock, ProposableKind, ProposalBlock, RefusalWhy,
   Relation, ReshapeCommand, RoleKind, Round, SavedShape, SchoolId, SchoolLevel, Schooling, SeatKind, SectorPhase, Stage, StandingBlock, StoryKind, Tie, Tombstone, TradingBlock, TraitId,
-  Trend, VoidWhy, Will,
+  SoughtPost, Trend, VoidWhy, WhyNot, Will,
 } from './types';
 
 export type { InsidePicture } from './inside';
@@ -229,6 +229,10 @@ export interface CompanyView {
   seatBack: { fromIso: string | null } | null;
   /** What only its founder reads; null for a company the player has not founded, and for an ended one. Until when they may not sell is in `position.locked`. */
   founded: FoundedView | null;
+  /** Of a small company that the player founded or leads: whoever is sought by name asks for a part of it to lead it, also once they are one of its executives. Absent otherwise. */
+  leadAsksPart?: true;
+  /** And some of its executives today are such: the company itself puts none of these at its head. */
+  someAskPart?: true;
   /**
    * Only if its cash is below zero, or will be again when the month closes, and the player leads it, founded it or has more than half of it.
    */
@@ -1321,10 +1325,57 @@ export interface CandidateView {
   /** The one that post asks for. */
   ability: AbilityView;
   payM: Cents;
+  /** The part they ask for besides, out of the player's own: there only for an executive of a small company of the player's who is to lead it, and to be said by the command as `payM` is. */
+  sharesPermille?: number;
   /** Where they work now, if anywhere. */
   post: { kind: RoleKind; companyId: Id; companyName: string } | null;
   /** What the player knows of their character; left out if nothing. */
   traits?: TraitId[];
+}
+
+/** Among whom the player looks: those they know, or all who work or look for a post. */
+export type SoughtAmong = 'known' | 'market';
+/** Best first by what they can do, as the player sees it; least first by what they ask; and most first by what they think of the player. */
+export type SoughtSort = 'ability' | 'pay' | 'opinion';
+
+export interface SoughtQuery {
+  post: SoughtPost;
+  among: SoughtAmong;
+  /** Part of a name, whatever its capitals and accents; empty for everybody. */
+  name: string;
+  sort: SoughtSort;
+  onlyComing: boolean;
+  offset: number;
+  limit: number;
+}
+
+/** What would change their mind, each by itself: a friend they are not yet, or a player with so many stars of fame. Neither if nothing the player does would. */
+export interface WhatWouldDo { friend?: true; fameStars?: number; /** The two together, with those stars: there only if neither alone would do. */ together?: number; /** But for how the two are, as far as the player knows, a friendship between them is rare. */ isRare?: true }
+
+export type SoughtAnswerView =
+  /** `leaves`: the post they would leave that day, to come; `seats`: on how many boards they would give up their place, for want of time. `isEarly`: a relative for whom it is too high. */
+  | { comes: true; leaves: CandidateView['post']; seats: number; isEarly?: true; /** They wished for another life, and will keep it in mind. */ isUnwanted?: true }
+  | { comes: false; why: WhyNot; unless: WhatWouldDo };
+
+/** Somebody the player has found: what they ask is what the command has to say, also of who says no. */
+export interface SoughtView extends CandidateView {
+  /** Of a company to be founded, or out of the player's own part of one that is still small, which they are to lead; 0 for any other post. */
+  sharesPermille: number;
+  /** As far as the player may know; null for who has never met them. */
+  opinion: number | null;
+  tie: Tie | 'relative' | null;
+  answer: SoughtAnswerView;
+  /** They would come for nothing, neither pay nor shares: a relative, to lead what is still an idea. */
+  asksNothing?: true;
+}
+
+/** `total`: how many there are for what was asked; `coming`: how many of them would come. */
+export interface SoughtPage {
+  total: number;
+  coming: number;
+  /** How they come to the post: from that very day, or if the board or the shareholders vote for them. */
+  road: 'atOnce' | 'vote';
+  rows: SoughtView[];
 }
 
 export interface DecisionsView {
@@ -1413,6 +1464,8 @@ export interface GestureView extends Omit<Gesture, 'via'> {
   againIso?: string;
   /** Of lessons, what they have to think of the player at least, where they do not as far as the player can tell. */
   needs?: number;
+  /** Of time together: how near it is to make a friend of them; left out of who is one already or can be none. */
+  friendship?: Friendship;
 }
 /** `esteem`: they will think worse of the player; `talk`: it moves the fame of the player; `trait`: it changes their character for good; `ends`: what the two are to each other is over. */
 export type LifeStake = 'esteem' | 'fame' | 'talk' | 'trait' | 'ends' | 'rival' | 'mayRival';

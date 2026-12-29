@@ -5,7 +5,7 @@ import { fmtMoney } from '../../i18n/format';
 import { founding } from '../../i18n/founding';
 import { fill, it } from '../../i18n/it';
 import { CompanyCard } from '../components/founding/CompanyCard';
-import { isAccepted, isForAnother, poolOf, PROPOSALS, useDraft, useMoneyMonths } from '../components/founding/draft';
+import { isAccepted, isForAnother, poolOf, PROPOSALS, useDraft, useMoneyMonths, useSoughtLead } from '../components/founding/draft';
 import type { Step } from '../components/founding/draft';
 import '../components/founding/founding.css';
 import { LeaderStep } from '../components/founding/LeaderStep';
@@ -17,6 +17,7 @@ import { WhatToFound } from '../components/founding/WhatToFound';
 import { useLogoKit } from '../components/founding/useLogoKit';
 import { useStore } from '../store';
 import type { FoundCommand, Founded, Refusal } from '../store';
+import { useSettled } from '../useSettled';
 import { useSimQuery } from '../useSimQuery';
 
 const t = founding.steps;
@@ -29,14 +30,6 @@ const WHERE: Partial<Record<Refusal, Step>> = { invalidName: 0, nameTaken: 0, no
 
 /** While a name is being written, the logo waits for it. */
 const WRITING_MS = 400;
-function useSettled(text: string): string {
-  const [settled, setSettled] = useState(text);
-  useEffect(() => {
-    const timer = setTimeout(() => setSettled(text), WRITING_MS);
-    return () => clearTimeout(timer);
-  }, [text]);
-  return settled;
-}
 
 /** Time stands still, so that who would lead the company, and the cash, do not change under the choice. The player may start it again. */
 function useStillTime(): void {
@@ -77,14 +70,16 @@ function Steps({ view, found }: Props & { view: FoundingView }) {
   const [outdated, setOutdated] = useState<typeof asked.answer>(null);
   const leaders = asked.answer !== null && asked.answer !== outdated && asked.answer.args[0] === sectorId ? asked.answer.value : null;
   // Only on the terms the player has said yes to.
-  const leader = leaders?.find((one) => isAccepted(lead, one)) ?? null;
+  const sought = useSoughtLead(sectorId ?? view.sectors[0]!.id, lead);
+  const comes = sought.row !== null && sought.row.answer.comes && isAccepted(lead, sought.row) ? sought.row : null;
+  const leader = leaders?.find((one) => isAccepted(lead, one)) ?? comes;
 
   // Of the least, until there is an amount to ask about.
   const least = sector ?? view.sectors[0]!;
   const monthsOf = useMoneyMonths(least.id, capital ?? least.minCapital, leader?.payM ?? null);
   const months = sector === null || capital === null ? null : monthsOf;
 
-  const settled = useSettled(name);
+  const settled = useSettled(name, WRITING_MS);
   const logoName = step === 0 ? settled : name;
   const logo = useMemo(() => {
     if (chosen !== null) return chosen.logo;
@@ -114,6 +109,11 @@ function Steps({ view, found }: Props & { view: FoundingView }) {
     2: () => {
       if (lead === null) return founding.leader.missing;
       if (lead === 'me' || leader !== null) return null;
+      if (lead.among !== undefined) {
+        if (sought.isWaiting) return 'waiting';
+        if (sought.failed) return founding.leader.failed;
+        return fill(sought.row?.answer.comes === true ? founding.leader.changed : founding.leader.gone, { name: lead.name });
+      }
       if (leaders === null) return asked.failed ? founding.leader.failed : 'waiting';
       const isThere = leaders.some(({ person }) => person.id === lead.id);
       return fill(isThere ? founding.leader.changed : founding.leader.gone, { name: lead.name });
@@ -213,7 +213,9 @@ function Steps({ view, found }: Props & { view: FoundingView }) {
     setRefusal(null);
     setGoing(true);
   };
-  const said = refusal ?? (isTold && lack !== null && lack !== 'waiting' ? lack : '');
+  /** At the last step, who was to lead it comes no more, or asks for something else: said at once, for nothing can be founded before somebody else is chosen. */
+  const leaderGone = step === 3 && lack !== 'waiting' && lacking === 2 && lead !== null ? lack : null;
+  const said = refusal ?? leaderGone ?? (isTold && lack !== null && lack !== 'waiting' ? lack : '');
   return (
     <>
       <header className="found-head">
@@ -239,7 +241,7 @@ function Steps({ view, found }: Props & { view: FoundingView }) {
             {step === 1 && (kit !== null && logo !== null && sectorId !== null && seed !== undefined
               ? <LogoStep draft={draft} name={name} sectorId={sectorId} seed={seed} shown={logo} kit={kit} onChange={edit} />
               : <p className="quiet" role="status">{kitFailed ? founding.logo.failed : founding.logo.loading}</p>)}
-            {step === 2 && <LeaderStep view={view} draft={draft} leaders={leaders} failed={asked.failed} onChange={edit} />}
+            {step === 2 && <LeaderStep view={view} draft={draft} leaders={leaders} sought={sought.row} failed={asked.failed} onChange={edit} />}
             {/* Kept while the others are seen, so that an amount refused for now stays written. */}
             {draft.reached === 3 && sector !== null && (
               <div hidden={step !== 3}>
@@ -249,10 +251,10 @@ function Steps({ view, found }: Props & { view: FoundingView }) {
           </div>
           <footer className="found-foot">
             {step > 0 && (
-              <button type="button" className="control" disabled={isSending} onClick={() => open((step - 1) as Step)}>{t.back}</button>
+              <button type="button" className="control" disabled={isSending} onClick={() => { open((step - 1) as Step); setTold(leaderGone !== null); }}>{leaderGone === null ? t.back : t.backToLeader}</button>
             )}
             <p className="loss" role="alert" data-testid="found-problem">{said}</p>
-            <button ref={next} type="button" className="primary" disabled={isSending} onClick={onNext}>
+            <button ref={next} type="button" className="primary" disabled={isSending || leaderGone !== null} onClick={onNext}>
               {isSending ? t.founding : step === 3 ? fill(t.found, { name }) : t.next[step]}
             </button>
           </footer>

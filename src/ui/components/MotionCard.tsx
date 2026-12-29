@@ -7,6 +7,7 @@ import { fmtDate, fmtExactMoney, fmtMoney, fmtNumber, fmtPay, fmtPct, fmtPctWith
 import { founding } from '../../i18n/founding';
 import { holdingMotions, reshapes } from '../../i18n/group';
 import { fill, it } from '../../i18n/it';
+import { search } from '../../i18n/search';
 import { saleFigures } from '../deals';
 import { useStore } from '../store';
 import { ProposalButton } from './ConfirmDialog';
@@ -19,6 +20,7 @@ import { Money } from './Money';
 import { Fact } from './Panel';
 import { PersonFace } from './person/Portrait';
 import { Leanings, LeansSaid } from './person/PersonSaid';
+import { fmtPart } from './search/words';
 import { PersonLink } from './PersonLink';
 import { daysLeft } from './RoundTerms';
 import { costFacts, dividendFact, gainFacts } from './SaleFacts';
@@ -424,6 +426,7 @@ export function MotionCard({ motion, holding, showCompany, onVote }: Props) {
           {kind === 'replaceCeo' && motion.summary.successorName !== undefined ? (
             <Sentence template={t.successor} words={{ successor: <Successor summary={motion.summary} /> }} />
           ) : text.then}{' '}
+          {kind === 'replaceCeo' && motion.summary.payM !== undefined && fill(motion.summary.sharesPermille === undefined ? search.motion.pay : search.motion.payPart, { pay: fmtPay(Number(motion.summary.payM)), part: fmtPart(Number(motion.summary.sharesPermille ?? 0)) })}
           {kind === 'dividend' && holding?.listed && t.dividendListed}
         </p>
         {motion.dealDay !== undefined && <p className="deal-day">{dealDayText(motion.dealDay, true)}</p>}

@@ -10,6 +10,7 @@
  *   allowed, for the 50,000 companies expected then (births have since come to follow the size of
  *   the world, which holds more of them). Creating it takes no longer, for each company it makes,
  *   than it took the version published before the rules for long games: 100 s for 44,177, on the machines of GitHub;
+ * - in a world of ten years at full size, a page of the search for people (sought.ts) takes less than a tenth of a second;
  * - at full size, holdings add no more than a twentieth to a year: those of the world, and one group of the player's with thirty companies on five levels (see groups.ts).
  *
  * Times are elapsed times, so run it with nothing else running. The time the
@@ -18,7 +19,7 @@
 import { gzipSync } from 'node:zlib';
 import { rawFittizioIt } from '../src/datapacks/fittizio-it';
 import {
-  addMonths, advanceDays, checkInvariants, createWorld, loadDataPack, serialize,
+  addMonths, addPlayer, advanceDays, checkInvariants, createWorld, loadDataPack, serialize, soughtView,
 } from '../src/engine';
 import type { World } from '../src/engine';
 import { meanOf, measureGroups, tell } from './groups';
@@ -36,6 +37,8 @@ const TARGET = {
   largeCreation: 100_000 / 44_177,
   /** How many times a year without them. */
   groups: 1.05,
+  /** Milliseconds a page of the search may take. */
+  searchMs: 100,
 };
 
 /** Enough of them for the mean to tell: from one to the other it moves by a hundredth. */
@@ -137,6 +140,21 @@ function benchLargeScale(): void {
   printSizes(w);
 }
 
+/** Looking for somebody among everybody (sought.ts): what the page waits for each time it asks, in a world of ten years. */
+function benchSearch(): void {
+  const w = newWorld(1);
+  for (let year = 0; year < YEARS; year++) runYear(w);
+  const plain = { name: '', sort: 'ability' as const, onlyComing: false, offset: 0 };
+  const me = addPlayer(w, { firstName: 'Anna', lastName: 'Bruni', sex: 'f', age: 35, start: 'large' });
+  console.log(`\nLooking for who leads a new company, among ${census(w)}`);
+  for (const [how, more] of [['who would come', { onlyComing: true }], ['everybody, by pay, from the thousandth', { sort: 'pay' as const, offset: 1000 }], ['a name', { name: 'ros' }]] as const) {
+    const ask = () => soughtView(w, me, { post: { kind: 'founding', sectorId: w.pack.sectors[0]!.id }, among: 'market', limit: 50, ...plain, ...more });
+    const times = Array.from({ length: 9 }, () => 1000 * timed(ask).seconds), first = times[0]!;
+    const middle = times.sort((a, b) => a - b)[4]!;
+    check(`${how}: ${middle.toFixed(0)} ms, the first time ${first.toFixed(0)}, target under ${TARGET.searchMs}`, middle < TARGET.searchMs);
+  }
+}
+
 /** What holdings add, in several worlds at full size; how fast the machine is does not count, for it is a part of the same year. */
 function benchGroups(): void {
   const all = measureGroups(GROUP_WORLDS.scale, GROUP_WORLDS.worlds), mean = meanOf(all);
@@ -145,6 +163,7 @@ function benchGroups(): void {
 }
 
 benchFullScale();
+benchSearch();
 benchGroups();
 benchAged();
 benchLargeScale();

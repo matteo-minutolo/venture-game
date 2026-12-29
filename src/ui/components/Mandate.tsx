@@ -12,6 +12,7 @@ import { founding } from '../../i18n/founding';
 import { groupPage } from '../../i18n/groupPage';
 import { fill, it } from '../../i18n/it';
 import { mandate as t } from '../../i18n/mandate';
+import { search } from '../../i18n/search';
 import { agendaTerms, agendaWhen } from '../agenda';
 import { useStore } from '../store';
 import { useSaidToday } from '../useSaidToday';
@@ -22,6 +23,7 @@ import { HoldingDividendForm, holdingListing } from './group/HoldingForms';
 import { CourseForm, DividendForm, PayForm, PurchaseForm, RoundForm } from './MandateForms';
 import type { FormProps } from './MandateForms';
 import { Panel } from './Panel';
+import { LeadSearch } from './search/LeadSearch';
 import { Team } from './Team';
 import './mandate.css';
 
@@ -253,6 +255,23 @@ function Desk({ view, row, title, lead, commands, children }: Omit<Props, 'teamC
   );
 }
 
+/** Somebody else may lead it in their place: from today where there is no board, or if the board says so (`roadToLead`). */
+function HandOver({ view, row, onDone }: { view: CompanyView; row: CompanyRow; onDone(done: string): void }) {
+  const id = useId(), reason = view.governance?.board == null ? null : view.governance.successor?.reason ?? null;
+  const why = reason === null ? null : reason === 'cooldown' ? it.decisions.cooldown.replaceCeo : it.decisions.block[reason];
+  // Without a seat on the board, which decides, there is nothing for them to ask.
+  if (view.governance?.board != null && view.governance.successor === null) return null;
+  return (
+    <div className="desk-row hand-over" data-testid="hand-over">
+      <div>
+        <h3>{search.hand.title}</h3>
+        <p className="quiet" id={id}>{why ?? search.hand.lead}</p>
+      </div>
+      <LeadSearch view={view} row={row} label={search.openHand} disabled={why !== null} describedBy={id} onDone={onDone} />
+    </div>
+  );
+}
+
 function LeaderDesk({ view, row, teamCounts, hireMonths }: Props) {
   const board = view.governance?.board ?? null;
   if (view.holding !== undefined && view.holding.blockedSinceIso !== null) return <Desk view={view} row={row} title={h.title} lead={`${h.leadNobody} ${h.allStopped}`} commands={[]} />;
@@ -263,6 +282,7 @@ function LeaderDesk({ view, row, teamCounts, hireMonths }: Props) {
       {(say) => (
         <Team view={view} row={row} hireBlock={whyNot(view, 'hire', hireMonths)} dismissBlock={whyNot(view, 'dismiss')} onDone={say}>
           <Alone view={view} companyId={row.id} what="hiring" />
+          <HandOver view={view} row={row} onDone={say} />
         </Team>
       )}
     </Desk>

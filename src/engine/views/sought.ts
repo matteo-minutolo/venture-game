@@ -10,7 +10,7 @@ import { EXEC_AREAS } from '../pay';
 import { age } from '../people';
 import { rolesOf } from '../roles';
 import { isTooEarly, isUnwanted, roadToLead } from '../placing';
-import { answerIfComing, answerOf, isSomebody, placeIn } from '../sought';
+import { answerIfComing, answerInShort, answerOf, isSomebody, placeIn } from '../sought';
 import type { Answer, Place } from '../sought';
 import { mainPostOf, personRef, traitsKnown } from '../teamViews';
 import type { Id, SoughtPost, World } from '../types';
@@ -105,7 +105,7 @@ export function soughtView(w: World, obs: Id, { post, among, name, sort, onlyCom
       const words = wordsOf(w, id);
       if (!wanted.every((word) => words.includes(word))) continue;
     }
-    const answer = onlyComing ? answerIfComing(w, place, id) : answerOf(w, place, id);
+    const answer = onlyComing ? answerIfComing(w, place, id) : answerInShort(w, place, id);
     if (answer === null) continue;
     if (answer.comes) coming += 1;
     const { low, high } = abilityStars(w, obs, id, ability);
@@ -116,6 +116,6 @@ export function soughtView(w: World, obs: Id, { post, among, name, sort, onlyCom
   const from = Math.max(0, Math.trunc(offset) || 0);
   return {
     total: found.length, coming, road,
-    rows: found.slice(from, from + Math.min(MOST_AT_ONCE, Math.max(0, Math.trunc(limit) || 0))).map((one) => viewOf(w, obs, place, one)),
+    rows: found.slice(from, from + Math.min(MOST_AT_ONCE, Math.max(0, Math.trunc(limit) || 0))).map((one) => viewOf(w, obs, place, one.answer.comes ? one : { ...one, answer: answerOf(w, place, one.id) })),
   };
 }

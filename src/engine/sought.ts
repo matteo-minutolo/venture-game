@@ -300,10 +300,12 @@ function whatWouldDo(w: World, place: Place, one: Case): Unless {
   return { ...friendly, ...(fameStarsNeeded !== undefined && { fameStars: fameStarsNeeded }) };
 }
 
-function verdictOf(w: World, place: Place, one: Case): Verdict {
+/** `inShort`: without what would change their mind, which takes longer to say than all the rest. */
+function verdictOf(w: World, place: Place, one: Case, inShort = false): Verdict {
   const { personId, work, stands } = one;
   const { c } = place;
   const no = (why: WhyNot, unless: Unless = {}): Verdict => ({ comes: false, why, unless });
+  const would = (): Unless => (inShort ? {} : whatWouldDo(w, place, one));
   // Of the player's children alone: the month's few are never asked among them.
   if (w.persons[personId]!.upbringing !== undefined) return no('stillStudies');
   const isOld = age(w, w.persons[personId]!) >= w.pack.params.team.retireAge;
@@ -311,7 +313,7 @@ function verdictOf(w: World, place: Place, one: Case): Verdict {
     // They work there already: whoever would have come to lead it does as well now, and leaves the seats they would have left.
     const seats = seatsToLeave(w, personId, work, loadOf(w, place, true));
     if (isOld || seats === null) return no(isOld ? 'tooOld' : 'noTime');
-    return lacksPart(w, place, one) ? no('wantsPart', whatWouldDo(w, place, one)) : { comes: true, leaves: work[0] ?? null, seats };
+    return lacksPart(w, place, one) ? no('wantsPart', would()) : { comes: true, leaves: work[0] ?? null, seats };
   }
   const isMonthly = place.monthly.has(personId), dislikes = stands.esteem <= searchRules(w).dislike.never && !isMonthly, atFeud = stands.house < 0 && !isMonthly;
   if (!dislikes && !atFeud && place.comesAnyway(personId, one.gaps.ability)) {
@@ -326,7 +328,7 @@ function verdictOf(w: World, place: Place, one: Case): Verdict {
   const seats = seatsToLeave(w, personId, work, place.load);
   if (seats === null) return no('noTime');
   const kept = whatKeeps(w, place, one, stands);
-  return kept === null ? { comes: true, leaves: work[0] ?? null, seats } : no(kept, whatWouldDo(w, place, one));
+  return kept === null ? { comes: true, leaves: work[0] ?? null, seats } : no(kept, would());
 }
 
 /** The attention that the post takes; of an executive who rises to lead the company, also what it takes to cover the post they leave. */
@@ -358,6 +360,12 @@ function termsOf(w: World, place: Place, { personId, work, gaps, relative, risin
 export function answerOf(w: World, place: Place, personId: Id): Answer {
   const one = caseOf(w, place, personId);
   return { ...termsOf(w, place, one), ...verdictOf(w, place, one) };
+}
+
+/** The same without what would change their mind: for who is only counted, and put in order among the others. */
+export function answerInShort(w: World, place: Place, personId: Id): Answer {
+  const one = caseOf(w, place, personId);
+  return { ...termsOf(w, place, one), ...verdictOf(w, place, one, true) };
 }
 
 /** The same, or null for who would not come: of them nothing else is worked out. */

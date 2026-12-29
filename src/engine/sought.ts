@@ -158,6 +158,9 @@ function appealSeen(w: World, c: Company): number {
 
 /** The relatives of the player are what they are to them, whatever they think. */
 const isRelative = (w: World, personId: Id): boolean => {
+  // Most have no family that is told: seen at once, for thousands are asked about.
+  const person = w.persons[personId];
+  if (person !== undefined && person.kin === undefined && person.familyId !== w.persons[w.playerId!]?.familyId) return false;
   const relation = relationOf(w, w.playerId!, personId);
   return relation !== null && relation !== 'former';
 };

@@ -213,7 +213,9 @@ function Steps({ view, found }: Props & { view: FoundingView }) {
     setRefusal(null);
     setGoing(true);
   };
-  const said = refusal ?? (isTold && lack !== null && lack !== 'waiting' ? lack : '');
+  /** At the last step, who was to lead it comes no more, or asks for something else: said at once, for nothing can be founded before somebody else is chosen. */
+  const leaderGone = step === 3 && lack !== 'waiting' && lacking === 2 && lead !== null ? lack : null;
+  const said = refusal ?? leaderGone ?? (isTold && lack !== null && lack !== 'waiting' ? lack : '');
   return (
     <>
       <header className="found-head">
@@ -249,10 +251,10 @@ function Steps({ view, found }: Props & { view: FoundingView }) {
           </div>
           <footer className="found-foot">
             {step > 0 && (
-              <button type="button" className="control" disabled={isSending} onClick={() => open((step - 1) as Step)}>{t.back}</button>
+              <button type="button" className="control" disabled={isSending} onClick={() => { open((step - 1) as Step); setTold(leaderGone !== null); }}>{leaderGone === null ? t.back : t.backToLeader}</button>
             )}
             <p className="loss" role="alert" data-testid="found-problem">{said}</p>
-            <button ref={next} type="button" className="primary" disabled={isSending} onClick={onNext}>
+            <button ref={next} type="button" className="primary" disabled={isSending || leaderGone !== null} onClick={onNext}>
               {isSending ? t.founding : step === 3 ? fill(t.found, { name }) : t.next[step]}
             </button>
           </footer>

@@ -3,6 +3,7 @@ import type { FoundingSector, FoundingView, LeaderView } from '../../../engine/v
 import { fmtExactMoney, fmtMoney, fmtNumber, fmtPay, fmtPctWithArticle } from '../../../i18n/format';
 import { founding } from '../../../i18n/founding';
 import { fill } from '../../../i18n/it';
+import { search } from '../../../i18n/search';
 import { AmountInput } from '../AmountInput';
 import { Segmented } from '../Segmented';
 import { fmtPermille, lastsText, mineOf, monthsText, netOf, poolChoices, poolOf, readyAmounts, spendM, useMoneyMonths } from './draft';
@@ -37,6 +38,7 @@ function Ready({ amount, sector, leader, isChosen, isOut, onChoose }: Pick<Props
 }
 
 function Amount({ view, sector, leader, draft, months, onChange }: Props) {
+  const isMe = draft.lead === 'me';
   // Written by a button, the field begins again from there.
   const [written, setWritten] = useState({ times: 0, text: draft.amountText });
   const { capital } = draft;
@@ -77,7 +79,7 @@ function Amount({ view, sector, leader, draft, months, onChange }: Props) {
       <p className={isShort ? 'found-lasts loss num' : 'found-lasts num'} role="status" data-testid="money-lasts">
         {lasts()}
       </p>
-      {leader === null && <p className="quiet">{t.lean}</p>}
+      {isMe && <p className="quiet">{t.lean}</p>}
     </div>
   );
 }
@@ -87,7 +89,7 @@ function Summary({ view, leader, draft }: Props & { draft: Draft & { capital: nu
   const { cash, lead, lockMonths } = view;
   const { capital } = draft;
   const pool = poolOf(draft, view);
-  const isTired = leader === null && lead.after > lead.limit;
+  const isMe = draft.lead === 'me', isTired = isMe && lead.after > lead.limit;
   const mine = mineOf(draft, view, leader);
   const isAllMine = mine === 1000;
   const has = [
@@ -102,9 +104,11 @@ function Summary({ view, leader, draft }: Props & { draft: Draft & { capital: nu
     `${fill(t.loseAll, { amount: fmtMoney(capital) })} ${fill(t.fees, { amount: fmtMoney(capital - netOf(capital, view)) })}`,
     lockMonths > 0 ? fill(founding.noSelling, { time: monthsText(lockMonths) }) : founding.selling,
     leader !== null && fill(t.pays, { amount: fmtPay(leader.payM), leader: leader.person.name }),
-    leader === null && lead.salaryLost > 0 && fill(t.salary, { amount: fmtPay(lead.salaryLost) }),
+    isMe && lead.salaryLost > 0 && fill(t.salary, { amount: fmtPay(lead.salaryLost) }),
     isTired && fill(t.tired, { part: fmtPctWithArticle(lead.focusAfter / lead.focus) }),
-    leader === null && t.control,
+    isMe && t.control,
+    // Half of it goes with the shares kept for executives, once they are given.
+    leader !== null && 2 * mine <= 1000 && 2 * (mine + pool) > 1000 && search.losesHalfWithPool,
   ];
   const list = (lines: (string | false)[]) => (
     <ul className="num">{lines.map((line) => line !== false && <li key={line}>{line}</li>)}</ul>

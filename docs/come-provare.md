@@ -48,7 +48,7 @@ I numeri con l'asterisco (*) possono cambiare con la taratura.
 
 1. Nella pagina della tua famiglia leggi **Che cosa serve per diventarlo**: accanto a ogni cosa c'è scritto **Fatto** o **Manca**.
 2. Servono almeno il 20%* dei voti di un'azienda matura o in borsa, dove nessuno ne ha di più. **L'azienda deve contare**: fa almeno lo 0,25%* delle vendite del suo settore. La pagina dice qual è oggi la meno cara: all'inizio servono fra 10 e 30 milioni*. E devi essere fra le 500* persone più ricche, o avere 3 stelle* di fama.
-3. **Ci vuole tempo**: nelle prove, a chi parte da niente e gioca bene, quasi quarant'anni. Chi parte ricco ci arriva prima.
+3. **Ci vuole tempo**: nelle prove, a chi parte da niente e gioca bene, quasi quarant'anni. Chi parte ricco ci mette di solito poco meno.
 4. Quel giorno il gioco si ferma. Da lì guarda **Il nome della tua famiglia**: leggi fin dove può arrivare con le aziende di oggi. Sale più in fretta se le guida uno di voi.
 5. **Per restare grande serve sempre un'azienda così.** Se la perdi, il nome comincia subito a spegnersi: soldi e fama non bastano.
 6. In *Notizie*, alla voce **Grandi famiglie**, ritrovi chi è salito e chi è caduto negli ultimi quarant'anni*.

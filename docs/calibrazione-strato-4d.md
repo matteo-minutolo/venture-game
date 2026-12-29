@@ -2,14 +2,16 @@
 
 **È una bozza.** Le misure sono sui mondi 1 – 30, quelli su cui abbiamo tarato. La prova finale, su mondi mai guardati, deve ancora essere fatta.
 
+**A misure quasi finite abbiamo cambiato una regola**: adesso l'azienda che fa grande una famiglia, e la tiene tale, deve pesare nel suo settore. Con la regola nuova abbiamo rifatto due parti: «Il mondo delle grandi famiglie» e le prime tre righe di «Quanto ci vuole». Le altre misure sono di prima.
+
 I numeri con l'asterisco stanno in `src/datapacks/fittizio-it/houses.json`: si cambiano lì. Come si rifanno le misure: `docs/calibrazione-strato-2a.md`; per le grandi famiglie, le prove `houseWorld`, `houseRise`, `houseTricks` e `houses` in `tests/soak`.
 
 ## In breve
 
-- **Ci sono sempre circa venti grandi famiglie, e non sono sempre le stesse.** Dopo un secolo ne restano in media cinque delle prime venti, dopo due quasi nessuna.
-- **Alleanze e liti restano poche**: in media fra 2,5 e 4,5 alleanze e fra 0,9 e 1,9 liti alla volta.
+- **Ci sono sempre circa venti grandi famiglie, e non sono sempre le stesse.** Dopo un secolo ne restano in media meno di due delle prime venti: prima della regola nuova erano cinque.
+- **Alleanze e liti restano poche**: in media fra 1,5 e 4,6 alleanze e fra 1,6 e 3,9 liti alla volta.
 - **I più ricchi non diventano sempre più ricchi.**
-- **La tua famiglia può diventare grande.** Chi parte da niente e gioca bene ci mette in media 38 anni.
+- **La tua famiglia può diventare grande.** Chi parte da niente e gioca bene ci mette di solito 39 anni.
 - **Conoscerle, sposarle o litigarci non è una scorciatoia per fare soldi in fretta.**
 - **Sposare qualcuno di molto ricco paga dopo una vita intera**, e paga ai figli. L'abbiamo accettato.
 
@@ -19,37 +21,39 @@ Dieci mondi interi, duecento anni, nessuno che gioca. Il numero è quello di met
 
 | Che cosa | Misura | Volevamo |
 |---|---|---|
-| Famiglie alla volta | 19 o 20 | 20* |
-| Delle prime venti, rimaste dopo 100 anni | in media 4,8 (da 1 a 9) | da 3 a 6 |
-| Delle prime venti, rimaste dopo 200 anni | in media 0,6 (da 0 a 2) | da 1 a 3 |
-| Delle prime venti, sparite o dimezzate dopo 60 anni | da 60 a 95 su 100 | almeno 50 |
-| Le stesse, dopo 90 anni (tre generazioni) | da 75 a 100 su 100 | più di 50 |
-| Alleanze alla volta, in media | da 2,5 a 4,5 | da 2 a 6 |
-| Liti alla volta, in media | da 0,9 a 1,9 | da 1 a 4 |
+| Famiglie alla volta | da 18 a 20; in un mondo su dieci 13, alla fine dei duecento anni | 20* |
+| Cadute in quarant'anni | da 8 a 20, di solito 12 | da 2 a 6 |
+| Delle prime venti, rimaste dopo 100 anni | in media 1,7 (da 0 a 4) | da 3 a 6 |
+| Delle prime venti, rimaste dopo 200 anni | in media 0,2 (da 0 a 1) | da 1 a 3 |
+| Delle prime venti, sparite o dimezzate dopo 60 anni | da 65 a 95 su 100 | almeno 50 |
+| Le stesse, dopo 90 anni (tre generazioni) | da 90 a 100 su 100 | più di 50 |
+| Alleanze alla volta, in media | da 1,5 a 4,6 | da 2 a 6 |
+| Liti alla volta, in media | da 1,6 a 3,9 | da 1 a 4 |
 | Voti in cui un'alleanza o una lite poteva contare | meno di 3 su un milione | meno di 1 su 20 |
-| Quello che ha l'uno per cento più ricco, dopo 50, 100, 150 e 200 anni | 88, 87, 88 e 87 su 100 | che non cresca |
-| Quello che hanno le grandi famiglie, dopo 50, 100, 150 e 200 anni | 24, 23, 19 e 13 su 100 | – |
-| Notizie sulle altre famiglie, in cent'anni | da 121 a 140, mai più di 6 l'anno | al massimo 6 l'anno |
+| Quello che ha l'uno per cento più ricco, dopo 50, 100, 150 e 200 anni | 87, 85, 86 e 87 su 100 | che non cresca |
+| Quello che hanno le grandi famiglie, dopo 50, 100, 150 e 200 anni | 28, 23, 17 e 13 su 100 | – |
+| Notizie sulle altre famiglie, in cent'anni | circa 200, fino a 11 in un anno: chi sale e chi cade si racconta sempre | al massimo 6 l'anno, oltre a quelle |
 
-- **Dopo due secoli ne restano un po' meno di quante volevamo.** Lo lasciamo: tenerle di più vuol dire vedere sempre gli stessi nomi.
-- **Nel secondo secolo le liti sono più rare**: spesso ce n'è una, o nessuna.
+- **Cadono più famiglie di quante volevamo.** Succede perché i soldi e la fama non bastano più per restare. È da decidere: contare in un'azienda cresciuta di qualunque peso le terrebbe di più.
 - **Un'alleanza fra due famiglie del mondo non decide quasi mai niente.** Hanno di rado quote della stessa azienda. Conta quando riguarda te.
 
 ## Quanto ci vuole per diventare una grande famiglia
 
-Trenta mondi, sessant'anni. L'anno di mezzo conta anche i mondi in cui non succede.
+Sessant'anni. L'anno di mezzo conta anche i mondi in cui non succede. Le prime tre righe sono di dodici mondi con la regola nuova; le altre di trenta mondi, con quella di prima.
 
 | Come si gioca | Da dove si parte | Ci riescono | Il primo | L'anno di mezzo |
 |---|---|---|---|---|
-| Lavora, investe con cura, poi compra un quinto di un'azienda in borsa | da niente | 25 su 30 | anno 23 | 38 |
-| Lo stesso | famiglia di imprenditori | 28 | anno 21 | 32 |
-| Lo stesso | famosi e molto ricchi | 28 | anno 11 | 24 |
-| Tiene la prima buona azienda che trova | da niente | 23 | anno 22 | 45 |
+| Lavora, investe con cura, poi mette da parte per l'azienda che la pagina indica | da niente | 11 su 12 | anno 27 | 39 |
+| Lo stesso | famiglia di imprenditori | 12 su 12 | anno 33 | 38 |
+| Lo stesso | famosi e molto ricchi | 10 su 12 | anno 19 | 38 |
+| Tiene la prima buona azienda che trova | da niente | 23 su 30 | anno 22 | 45 |
 | Lavora, poi fonda | da niente | 21 | anno 27 | 49 |
 | Lavora e investe con cura, senza cercarlo | da niente | 20 | anno 29 | 49 |
 | Fonda subito, con quasi niente | da niente | nessuno | – | – |
 
-- **Il limite era 35 anni per chi gioca bene.** Siamo a 38: il 9% in più. L'abbiamo accettato.
+- **Il limite era 35 anni per chi gioca bene.** Siamo a 39: il 12% in più. Con la regola di prima erano 38.
+- **Partire ricchi e famosi aiuta poco.** Prima bastavano 24 anni.
+- **Nessuno ci arriva subito.** Con la regola di prima, chi partiva famoso ci riusciva in un mese con 2 milioni. Adesso all'inizio ne servono circa 10, di solito 15 o più.
 - **Prima servivano i primi 100 per ricchezza.** Con quella regola, da niente, ci riusciva poco più di metà, e a metà strada erano passati 59 anni.
 - **Chi fonda subito con quasi niente fallisce** quasi sempre nei primi anni. È così anche senza grandi famiglie.
 
@@ -59,7 +63,8 @@ Trenta mondi, sessant'anni. L'anno di mezzo conta anche i mondi in cui non succe
 |---|---|---|---|
 | Quanti voti servono per contare | più di metà | almeno il 20%*, e nessuno di più | dopo due secoli restavano 5 famiglie su 20 |
 | Quanto ricchi per salire | fra i primi 100 | fra i primi 500* | non ci arrivava quasi nessuno |
-| Quanto ricchi per restare | fra i primi 100 | fra i primi 100* | con 500 non cadeva più nessuno |
+| Quanto pesa l'azienda | non contava | almeno lo 0,25%* delle vendite del settore | si diventava grandi in un mese, con 2 milioni |
+| Che cosa serve per restare | un'azienda, o i soldi, o la fama | solo un'azienda così | chi era famoso non cadeva mai |
 | Il nome di chi possiede senza guidare | metà di chi guida | meno di un terzo* | guidare deve valere di più |
 | Il nome di chi guida | 1,4 punti l'anno | 1,6 punti l'anno* | senza, chi costruisce bene ci metteva 5 anni in più |
 | Liti per un mercato | non c'erano | 30%* delle volte che una toglie all'altra un mercato | c'erano quasi solo separazioni |
@@ -114,7 +119,7 @@ Nelle partite nuove la tassa la pagano tutti, anche le altre famiglie. Abbiamo r
 
 - **Velocità:** 1,00 – 1,07 volte il gioco pubblicato. Il limite è 1,15.
 - **Peso di un salvataggio dopo 200 anni:** 35,0 MB. Prima erano 33,3; il limite è 30.
-- **Quanto ne prendono le grandi famiglie:** al massimo 0,74 su 100, in dieci mondi interi. Il limite è 0,8.
+- **Quanto ne prendono le grandi famiglie:** al massimo 0,87 su 100, in dieci mondi interi. Il limite è 0,8. Con la regola di prima erano 0,74.
 
 ## Errori trovati strada facendo
 
@@ -163,7 +168,8 @@ Sui mondi 1 – 30. «Prima» è la prova finale di «Eredità», su altri mondi
 | Tre morti in 66 anni | 1,11 | 1 | 11% |
 | Un nome famoso lasciato a sé, dopo cinquant'anni | 1,66 stelle | 1,5 | 11% |
 | Un corso dopo l'altro per dieci anni | +0,28 stelle | +0,25 | 11% |
-| Anni per diventare una grande famiglia, da niente | 38 | 35 | 9% |
+| Anni per diventare una grande famiglia, da niente | 39 | 35 | 12% |
+| Quanto prendono le grandi famiglie in un salvataggio | 0,87 su 100 | 0,80 | 9% |
 | Chi studia e aspetta, dopo cinque anni | 1,11 volte | almeno 1,2 | 8% |
 
 - **Altri nove sono fuori del 5% o meno, o per un caso solo**: tre scommesse in borsa, due modi di fondare o investire a caso, quanto toglie in media chi litiga, una carriera onesta (6 mondi su 12, ne servivano 7), quante volte si scambia da consigliere, chi si sposa e si separa (un mondo su venti).

@@ -59,9 +59,9 @@ I numeri con l'asterisco (*) possono cambiare con la taratura.
 
 ## Che cosa hanno detto le prove
 
-- **Il mondo resta vivo.** Ci sono sempre circa venti grandi famiglie. Dopo un secolo ne restano in media cinque delle prime venti, dopo due quasi nessuna.
+- **Il mondo resta vivo.** Ci sono sempre circa venti grandi famiglie. Dopo un secolo ne restano in media meno di due delle prime venti.
 - **I più ricchi non diventano sempre più ricchi.**
-- **Diventare una grande famiglia richiede una vita.** A chi parte da niente e gioca bene ci vogliono in media 38 anni; a chi parte molto ricco 24.
+- **Diventare una grande famiglia richiede una vita.** A chi parte da niente e gioca bene ci vogliono di solito 39 anni. Partire ricchi aiuta poco: 38.
 - **Farsi alleati, litigare o passare da una famiglia all'altra non fa guadagnare in fretta.** Dai parenti acquisiti non si compra a buon prezzo, e i loro voti non bastano per comandare.
 - **Sposare il più ricco che c'è è una scommessa.** Per quarant'anni non rende. Se poi continui con vostro figlio, dopo un secolo in 4 mondi su 10 hai molto più di chi fonda, in 3 un po' meno, e in 3 sei fallito.
 - **La prova finale, su mondi mai visti, deve ancora essere fatta.**

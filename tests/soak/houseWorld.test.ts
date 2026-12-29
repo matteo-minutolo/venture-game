@@ -118,13 +118,15 @@ describe('the great families of a world', () => {
           if (!(HOUSE_NEWS as readonly string[]).includes(kind)) continue;
           if (concernsPlayer || data.houseId === mine || data.withId === mine) { ours++; continue; }
           kinds[kind] = (kinds[kind] ?? 0) + 1;
+          // Who rises and who falls is always told, and is not of the six a year (R288).
+          if (kind === 'houseRose' || kind === 'houseFell') continue;
           byYear.set(ymd(w.day).y, (byYear.get(ymd(w.day).y) ?? 0) + 1);
         }
       }
       return { most: Math.max(0, ...byYear.values()), all: [...byYear.values()].reduce((sum, one) => sum + one, 0), ours, kinds };
     }) ?? []);
     if (worlds.length === 0) return;
-    console.log(`lines about others in ${READ} years, the fullest year, about theirs: ${worlds.map(({ all, most, ours }) => `${all}/${most}/${ours}`).join(' ')}; of what: ${worlds.map(({ kinds }) => JSON.stringify(kinds)).join(' ')}`);
+    console.log(`lines about others in ${READ} years beside who rises and who falls, the fullest year, about theirs: ${worlds.map(({ all, most, ours }) => `${all}/${most}/${ours}`).join(' ')}; of what: ${worlds.map(({ kinds }) => JSON.stringify(kinds)).join(' ')}`);
     expect(Math.max(...worlds.map(({ most }) => most))).toBeLessThanOrEqual(6);
     expect(Math.min(...worlds.map(({ all }) => all))).toBeGreaterThan(READ / 4);
   }, LONG);

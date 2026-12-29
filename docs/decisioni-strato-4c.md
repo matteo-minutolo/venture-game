@@ -20,9 +20,13 @@ I numeri con l'asterisco (*) possono cambiare con la taratura.
 
 - **Puoi cercare fra tutti, anche fra le persone con un nome vero.** Le proposte del mese restano, per chi ha fretta.
 - **Chi cerchi può dire di no.** Leggi sempre perché, e se l'amicizia o la tua fama gli farebbero cambiare idea.
-- **Un amico viene anche in un'azienda appena nata**, anche se è molto più bravo di chi ci verrebbe di solito.
-- **La fama da sola porta una stella solo in un'azienda cresciuta.** In **Idea** e in **Avvio** conta poco (il 40%*), in **Prima crescita** di più (il 70%*), dopo tutta. Con la fama piena da subito, chi era già ricco e famoso, dopo vent'anni, aveva circa quattro volte i soldi che avrebbe avuto scegliendo fra le proposte del mese.
-- **Chi viene a guidare un'azienda piccola vuole una parte delle tue quote.** Fino al 45%* in **Idea** e in **Avvio**, la metà in **Prima crescita**, niente dopo. Gli altri soci non perdono nulla. Un amico chiede meno.
+- **Un amico può venire anche in un'azienda appena nata.** Non sempre: se hai 3 stelle, circa uno su tre* fra chi guida una grande azienda e può lasciarla.
+- **Un amico si fa con la costanza.** Chi insiste con una persona sola, che pensa un po' bene di lui, ci riesce entro cinque anni circa una volta su due*. Vedere tutti serve a poco.
+- **Chi pensa molto male di te dice di no.** Chi pensa un po' male chiede di più.
+- **Chi ha più di metà di un'azienda non la lascia**, e nemmeno chi l'ha fondata da meno di dieci anni*.
+- **La fama da sola porta un grande nome in un'azienda nuova solo con una fama enorme.** Con 5 stelle verrebbe circa uno su quattro* di chi guida una grande azienda e può lasciarla; con 4 quasi nessuno. In un'azienda cresciuta bastano meno stelle. Porta grandi nomi, non per forza i più bravi: quelli in un'azienda piccola non ci vanno. Altrimenti chi è già ricco e famoso diventerebbe troppo ricco.
+- **Chi viene a guidare un'azienda piccola vuole una parte delle tue quote.** Fino al 45%* in **Idea** e in **Avvio**, la metà in **Prima crescita**, niente dopo. Gli altri soci non perdono nulla. Un amico chiede meno, e un parente non ne chiede.
+- **Lo chiede anche un dirigente che lavora già lì**, quando vuoi metterlo alla guida.
 - **Se eri l'unico socio, da quel giorno non lo sei più**: nasce un consiglio, che decide rotta e capitale.
 - **Chi ha già un posto lo lascia il giorno in cui arriva da te**, e la sua azienda cerca qualcun altro.
 - **Se c'è un consiglio decide lui**, alla riunione dopo. Senza consiglio, e se l'azienda la guidi tu, vale da subito.
@@ -92,6 +96,8 @@ I numeri con l'asterisco (*) possono cambiare con la taratura.
 - **Chi ha già 60 anni ne ha cinque* sicuri** prima che la salute conti.
 - **Puoi ritrovare fino a tre discendenti*** fra i 25 e i 45 anni, una volta sola. Così la famiglia non finisce per caso.
 - **Il resto del mondo va avanti come prima.** Queste regole valgono per te e per i tuoi parenti.
+- **Chi insiste con una persona può diventarne amico anche nelle partite di prima.** Il gioco lo prometteva già, e non succedeva quasi mai.
+- **Un dirigente di una tua azienda ancora piccola, per guidarla, ora chiede una parte delle tue quote**, anche se l'avevi assunto prima. Lo leggi prima di confermare, e l'azienda non lo mette più alla guida da sola.
 
 ### Un cambiamento che riguarda anche «Famiglia»
 

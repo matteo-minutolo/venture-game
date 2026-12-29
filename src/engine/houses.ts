@@ -237,11 +237,19 @@ function countIn(w: World, members: readonly Id[], isOne: (c: Company) => boolea
 export const countsInGrown = (w: World, members: readonly Id[]): boolean => countIn(w, members, isEstablished);
 /** In one of weight: what makes a great family, and alone holds it up. Stars and wealth say who may rise, and not who stays (R288). */
 export const countsInWeighty = (w: World, members: readonly Id[]): boolean => countIn(w, members, (c) => isOfWeight(w, c));
+export const lab: { keep: 'one' | 'sum' | 'grown' } = { keep: 'one' };
+function keeps(w: World, members: readonly Id[]): boolean {
+  if (lab.keep === 'one') return countsInWeighty(w, members);
+  if (lab.keep === 'grown') return countsInGrown(w, members);
+  let sum = 0;
+  for (const id of new Set(members.flatMap((one) => companiesDecidedBy(w, one)))) { const c = companyOf(w, id); if (!isHolding(c) && isEstablished(c) && countsMost(w, c, members)) sum += c.marketShare; }
+  return sum >= w.pack.params.houses.market.weight;
+}
 
 /** Once a year, whether a great family is one no more: nothing has held it up for so many years. */
 function hasFaded(w: World, familyId: Id): boolean {
   const house = w.houses[familyId]!;
-  if (countsInWeighty(w, membersOf(w, familyId))) delete house.fadingSince;
+  if (keeps(w, membersOf(w, familyId))) delete house.fadingSince;
   else house.fadingSince ??= w.day;
   return house.fadingSince !== undefined && addMonths(house.fadingSince, 12 * w.pack.params.houses.fall.years) <= w.day;
 }

@@ -13,4 +13,4 @@ export const SEARCH_OF_BEFORE = {
 };
 
 /** How time spent together makes friends (`BondParams.ties.byTime`), for a game begun before it did: a copy of what `relations.json` had when it began to. */
-export const FRIENDS_BY_TIME = { opinion: 15, chance: 0.15 };
+export const FRIENDS_BY_TIME = { opinion: 10, chance: 0.22 };

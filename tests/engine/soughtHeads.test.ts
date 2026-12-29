@@ -252,11 +252,12 @@ describe('friends by insisting', () => {
     return friends / people;
   }
 
-  it('who insists with one gets there in about half of the cases in four or five years; who sees ten more, seldom', () => {
+  it('who insists with one who likes them gets there most of the times within five years; who sees ten more, seldom', () => {
     const one = courted(120, 0);
-    expect(one).toBeGreaterThan(0.4);
-    expect(one).toBeLessThan(0.75);
-    expect(courted(120, 10)).toBeLessThan(0.15);
+    // These think well of the player all along; in a game many do not, all the time, and it is about half of them (measured in the report of R280).
+    expect(one).toBeGreaterThan(0.6);
+    expect(one).toBeLessThan(0.95);
+    expect(courted(120, 10)).toBeLessThan(0.2);
   });
 
   it('goes by the same numbers in a game begun before', () => {

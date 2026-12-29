@@ -2,7 +2,7 @@
 import { z } from 'zod';
 
 /** The two things that are bargained about: who lends their face to a company, and who is hired to lead one or an area of it. */
-export type BargainKind = 'face' | 'hire';
+export type BargainKind = 'advert' | 'hire';
 
 export interface BargainParams {
   /** How many times the player may name terms, and for how many days what the other says stays on the table. */
@@ -23,8 +23,8 @@ export interface BargainParams {
 const part = z.number().min(0).max(1);
 export const bargainSchema = z.strictObject({
   rounds: z.int().min(1).max(5), days: z.int().min(1).max(180),
-  shutMonths: z.strictObject({ face: z.int().min(1).max(60), hire: z.int().min(1).max(60) }),
+  shutMonths: z.strictObject({ advert: z.int().min(1).max(60), hire: z.int().min(1).max(60) }),
   halfway: part, leaves: z.number().positive().max(5),
-  room: z.strictObject({ face: part, hire: part }),
+  room: z.strictObject({ advert: part, hire: part }),
   moves: z.strictObject({ drawn: part, opinion: part, character: part, others: part, skill: part }),
 }) satisfies z.ZodType<BargainParams>;

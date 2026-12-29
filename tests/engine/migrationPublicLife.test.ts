@@ -101,7 +101,7 @@ describe('what a save may hold of it', () => {
       ['publicLife.presence', ({ publicLife: p }) => (p.presence!.reserved = { follow: 0.1, talk: 0, attention: 0 })], ['publicLife.clients', ({ publicLife: p }) => (p.clients!.sectors = { spazio: 1 })], ['publicLife.clients', ({ publicLife: p }) => (p.clients!.part = 2)],
       ['publicLife.faces', ({ publicLife: p }) => (p.faces!.again = [1])], ['publicLife.faces', ({ publicLife: p }) => (p.faces!.own = 1.1)], ['publicLife.market', ({ publicLife: p }) => (p.market!.want = { idea: 0 })], ['publicLife.traits', ({ publicLife: p }) => (p.traits!.nessuno = { follow: 0, talk: 0 })],
       ['publicLife.talk', ({ publicLife: p }) => (p.talk!.facts = { feud: 1 })], ['publicLife.cards', ({ publicLife: p }) => (p.cards!.aYear = 6)], ['publicLife.fame', ({ publicLife: p }) => (p.fame!.upTo = 1.5)],
-      ['bargain.rounds', ({ bargain: b }) => ((b as Loose).rounds = 0)], ['bargain.shutMonths', ({ bargain: b }) => delete b.shutMonths!.hire], ['bargain.room', ({ bargain: b }) => (b.room!.face = -0.1)], ['bargain.moves', ({ bargain: b }) => delete b.moves!.skill], ['bargain.leaves', ({ bargain: b }) => ((b as Loose).leaves = 0)],
+      ['bargain.rounds', ({ bargain: b }) => ((b as Loose).rounds = 0)], ['bargain.shutMonths', ({ bargain: b }) => delete b.shutMonths!.hire], ['bargain.room', ({ bargain: b }) => (b.room!.advert = -0.1)], ['bargain.moves', ({ bargain: b }) => delete b.moves!.skill], ['bargain.leaves', ({ bargain: b }) => ((b as Loose).leaves = 0)],
     ];
     for (const [where, damage] of spoil) {
       const raw = structuredClone(rawFittizioIt) as unknown as { params: { publicLife: Raw; bargain: Raw } };

@@ -328,7 +328,9 @@ const LOOPS: Record<string, [times: number, what: string]> = {
   'invariants.ts': [7, 'every'],
   'pending.ts': [1, 'every holding: a price named to one that ends'],
   'save.ts': [2, 'every, for the way they are kept (loosen.ts); and every holding, for its logo'],
-  'saveDamage.ts': [4, 'every'],
+  'saveDamage.ts': [5, 'every'],
+  'faces.ts': [3, 'every: a holding sells nothing, and nobody lends it their face'],
+  'publicLife.ts': [1, 'every, to see that what there is holds'],
   'succession.ts': [1, 'every: whom the one played before had chosen for a post, and what they had with one'],
 };
 

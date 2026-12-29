@@ -35,10 +35,10 @@ export const PUBLIC_LIFE_FOR_OLD_GAMES = {
 export const BARGAIN_FOR_OLD_GAMES = {
   rounds: 2,
   days: 30,
-  shutMonths: { face: 6, hire: 1 },
+  shutMonths: { advert: 6, hire: 1 },
   halfway: 0.5,
   leaves: 0.35,
-  room: { face: 0.35, hire: 0.12 },
+  room: { advert: 0.35, hire: 0.12 },
   moves: { drawn: 0.4, opinion: 0.2, character: 0.2, others: 0.2, skill: 0.2 },
 };
 

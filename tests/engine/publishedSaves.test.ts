@@ -14,6 +14,7 @@ import { loadDataPack } from '../../src/engine/datapack';
 import { fameSalesM } from '../../src/engine/fame';
 import { isBoardVoting } from '../../src/engine/governance';
 import { checkInvariants } from '../../src/engine/invariants';
+import { isHouseKinId } from '../../src/engine/kinIds';
 import { applyCommand } from '../../src/engine/player';
 import { deserialize, SAVE_VERSION, serialize } from '../../src/engine/save';
 import { advanceDays } from '../../src/engine/tick';
@@ -247,6 +248,7 @@ it.each(readdirSync(new URL('../fixtures/', import.meta.url)).map((file) => file
   expect(before).not.toMatch(/"(face|life)"/);
   // Only a player who has chosen a character has a face of their own, and their parents, who they married and their children one that goes with it.
   const { kin } = w.persons[me]!;
-  const chosen = Object.values({ ...w.past, ...w.persons }).filter(({ look }) => look !== undefined).map(({ id }) => id);
+  // So have those born to the great families of the world.
+  const chosen = Object.values({ ...w.past, ...w.persons }).filter(({ id, look }) => look !== undefined && !isHouseKinId(id)).map(({ id }) => id);
   expect(chosen).toEqual(kin === undefined ? [] : [me, ...kin.parents, ...kin.partners, ...kin.children].sort((a, b) => a - b));
 });

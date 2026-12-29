@@ -229,8 +229,10 @@ export interface CompanyView {
   seatBack: { fromIso: string | null } | null;
   /** What only its founder reads; null for a company the player has not founded, and for an ended one. Until when they may not sell is in `position.locked`. */
   founded: FoundedView | null;
-  /** Of a small company that the player founded or leads: one of its executives asks for a part of it to lead it, and the company itself puts none of them at its head. Absent otherwise. */
+  /** Of a small company that the player founded or leads: whoever is sought by name asks for a part of it to lead it, also once they are one of its executives. Absent otherwise. */
   leadAsksPart?: true;
+  /** And some of its executives today are such: the company itself puts none of these at its head. */
+  someAskPart?: true;
   /**
    * Only if its cash is below zero, or will be again when the month closes, and the player leads it, founded it or has more than half of it.
    */
@@ -1348,7 +1350,7 @@ export interface SoughtQuery {
 }
 
 /** What would change their mind, each by itself: a friend they are not yet, or a player with so many stars of fame. Neither if nothing the player does would. */
-export interface WhatWouldDo { friend?: true; fameStars?: number; /** The two together, with those stars: there only if neither alone would do. */ together?: number }
+export interface WhatWouldDo { friend?: true; fameStars?: number; /** The two together, with those stars: there only if neither alone would do. */ together?: number; /** But for how the two are, as far as the player knows, a friendship between them is rare. */ isRare?: true }
 
 export type SoughtAnswerView =
   /** `leaves`: the post they would leave that day, to come; `seats`: on how many boards they would give up their place, for want of time. `isEarly`: a relative for whom it is too high. */

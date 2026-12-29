@@ -79,8 +79,9 @@ export const gestures: Record<GestureKind, string> = {
 
 /** Beside time together, how near it is to make a friend of them, as far as the player can tell: nothing is promised. */
 export const friendshipText: Record<Friendship, string> = {
+  unlike: 'Per carattere non vi prendete: passare del tempo insieme basterà di rado per un’amicizia.',
   distant: 'L’amicizia è ancora lontana: prima deve farsi un’opinione migliore di te.',
-  recent: 'Per l’amicizia è presto: vi conoscete da poco.',
+  recent: 'Per l’amicizia è presto: serve conoscersi da almeno due anni.',
   possible: 'L’amicizia è possibile: ogni volta che vi vedete può nascere, ma ci vuole costanza.',
   spread: 'L’amicizia è possibile, ma quest’anno hai visto molte persone: nasce più facilmente se ne vedi poche.',
   near: 'Siete a un passo dall’amicizia: può nascere la prossima volta che vi vedete.',

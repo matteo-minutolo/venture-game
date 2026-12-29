@@ -99,7 +99,7 @@ describe('time together', () => {
     const now = (id = other) => gestureViews(w, me, id).find(({ how }) => how === 'time')?.friendship;
     expect(now()).toBe('distant');
     expect(gestureViews(w, me, other).filter(({ how, friendship }) => how !== 'time' && friendship !== undefined)).toEqual([]);
-    think(w, other, 9);
+    think(w, other, 4);
     expect(now()).toBe('distant');
     think(w, other, 11);
     expect(now()).toBe('recent');

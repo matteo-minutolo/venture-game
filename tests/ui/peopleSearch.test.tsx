@@ -332,11 +332,11 @@ describe('before it is done', () => {
       const page = await company(one);
       await press(page, 'Proponi: Cambio dell’amministratore delegato');
     };
-    await ask({ ...view, leadAsksPart: true });
-    expect(text(dialog())).toContain('Non sceglierà uno dei dirigenti di oggi: per guidarla chiederebbe una parte delle tue quote, e quella la puoi dare solo tu.');
+    await ask({ ...view, leadAsksPart: true, someAskPart: true });
+    expect(text(dialog())).toContain('Non sceglierà i dirigenti che avevi cercato per nome: per guidarla chiederebbero una parte delle tue quote, e quella la puoi dare solo tu.');
     cleanup();
-    await ask(view);
-    expect(text(dialog())).not.toContain('Non sceglierà uno dei dirigenti');
+    await ask({ ...view, leadAsksPart: true });
+    expect(text(dialog())).not.toContain('Non sceglierà i dirigenti');
   });
 
   test('where the board decides it is only asked, with the pay they want', async () => {
@@ -386,7 +386,7 @@ describe('before it is done', () => {
     expect(page.commands.at(-1)).toMatchObject({ c: 'hireExec', companyId: 20, personId: 602, payM: 2_000_00 });
   });
 
-  test('of a small company it is said, before hiring, that to lead it they would ask for a part', async () => {
+  test('of a small company it is said, before hiring who is sought by name, that to lead it they would ask for a part; not of the month’s few', async () => {
     const empty: CompanyView = { ...LED, leadAsksPart: true, governance: governance({ board: null, ceo: null, execs: { finance: null, operations: null, commercial: null, product: null } }) };
     const words = 'Per guidarla, un giorno, chiederebbe una parte delle tue quote.';
     const page = await company(empty);
@@ -394,7 +394,7 @@ describe('before it is done', () => {
     await page.reply();
     fireEvent.click(screen.getAllByRole('button', { name: /^Assumi: / })[0]!);
     await page.reply();
-    expect(text(dialog())).toContain(words);
+    expect(text(dialog())).not.toContain(words);
     await press(page, 'Annulla', within(dialog()));
     await press(page, 'Cerca qualcun altro');
     await press(page, 'Scegli Aldo Pini', box());

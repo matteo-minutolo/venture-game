@@ -1,11 +1,13 @@
 /** The head of a great company comes to lead that of the player, for they are friends or for the player is famous: who may, on what conditions, and what is said of it (R280). */
 import { beforeEach, describe, expect, it } from 'vitest';
-import { note, seenOpinion, setTie, tieWith } from '../../src/engine/bonds';
+import { note, opinionOf, seenOpinion, setTie, tieWith } from '../../src/engine/bonds';
 import { bearChild } from '../../src/engine/children';
 import { setExtra } from '../../src/engine/columns';
 import { addMonths } from '../../src/engine/calendar';
 import { issueShares, transferShares } from '../../src/engine/captable';
 import { placeToFound, minCapital } from '../../src/engine/founding';
+import { traitsSeen } from '../../src/engine/traits';
+import { stepTies } from '../../src/engine/gestures';
 import { checkInvariants } from '../../src/engine/invariants';
 import { transfer } from '../../src/engine/ledger';
 import { overlayIdentities } from '../../src/engine/overlay';
@@ -19,7 +21,8 @@ import type { Answer, Place } from '../../src/engine/sought';
 import { appointCeo, candidatesFor, findCandidates, hireExec, standingFor } from '../../src/engine/team';
 import { advanceDay } from '../../src/engine/tick';
 import { ABILITIES, WORLD } from '../../src/engine/types';
-import type { Command, Company, ExecArea, Id, World } from '../../src/engine/types';
+import type { Command, Company, ExecArea, Id, TraitId, World } from '../../src/engine/types';
+import { gestureViews } from '../../src/engine/views/life';
 import { candidatesView } from '../../src/engine/views/career';
 import { companyView, newsView, soughtView } from '../../src/engine/views';
 import type { SoughtQuery } from '../../src/engine/viewTypes';
@@ -215,7 +218,7 @@ describe('friends by insisting', () => {
     note(w, id, me, 'event', undefined, { weight: 40, cardId: 'nuovaAmicizia' });
     return id;
   };
-  const always = (chance = 1) => { w.pack.params.bonds.ties.byTime = { opinion: 15, chance }; };
+  const always = (chance = 1) => { w.pack.params.bonds.ties.byTime = { opinion: 15, chance, cold: 1 }; };
 
   it('time together may make a friend of who likes the player, once they have known each other for two years', () => {
     always();
@@ -237,6 +240,7 @@ describe('friends by insisting', () => {
     delete w.pack.params.bonds.ties.byTime;
     const others = Array.from({ length: beside }, () => known());
     let friends = 0;
+    transfer(w, WORLD, me, 100 * M, 'seed');
     for (let i = 0; i < people; i++) {
       const id = known(0);
       const from = w.day;
@@ -252,12 +256,88 @@ describe('friends by insisting', () => {
     return friends / people;
   }
 
-  it('who insists with one who likes them gets there most of the times within five years; who sees ten more, seldom', () => {
+  it('who insists with one who likes them gets there about half of the times within five years; who sees ten more, seldom', () => {
     const one = courted(120, 0);
-    // These think well of the player all along; in a game many do not, all the time, and it is about half of them (measured in the report of R280).
-    expect(one).toBeGreaterThan(0.6);
-    expect(one).toBeLessThan(0.95);
+    expect(one).toBeGreaterThan(0.35);
+    expect(one).toBeLessThan(0.75);
     expect(courted(120, 10)).toBeLessThan(0.2);
+  });
+
+  /** The player is like that, and so are they. */
+  const between = (mine: TraitId[], theirs: TraitId[] = []): Id => {
+    setExtra(w.persons[me]!, 'traits', mine);
+    const { id } = mkPerson(w, { traits: theirs });
+    w.player!.met[id] = w.day - 900;
+    return id;
+  };
+  const near = (id: Id) => gestureViews(w, me, id).find(({ how }) => how === 'time')!.friendship;
+
+  it('of whom time together would seldom bring near, for how the two are, it is said; by what the player knows of them alone', () => {
+    expect(near(between(['avido', 'instancabile']))).toBe('unlike');
+    expect(near(between(['generoso', 'conviviale']))).toBe('possible');
+    // Of traits that are at odds nothing is said until the player knows them: the words are those of any other.
+    const id = between(['prudente', 'metodico', 'diplomatico'], ['temerario', 'visionario', 'schietto']);
+    const plain = near(between(['prudente', 'metodico', 'diplomatico']));
+    expect(near(id)).toBe(plain);
+    w.player!.knownTraits[id] = 3;
+    expect(traitsSeen(w, me, id).known).toHaveLength(3);
+    expect(near(id)).not.toBe(plain);
+    // Something else between them may make up for it.
+    const helped = between(['avido', 'instancabile']);
+    note(w, helped, me, 'savedCompany');
+    note(w, helped, me, 'gaveShares');
+    expect(near(helped)).not.toBe('unlike');
+  });
+
+  /** How many of so many such people, each seen alone twice a year, are friends after ten years. */
+  function patient(mine: TraitId[], people = 150): number {
+    let friends = 0;
+    transfer(w, WORLD, me, 100 * M, 'seed');
+    for (let i = 0; i < people; i++) {
+      const id = between(mine), from = w.day;
+      while (w.day < from + 10 * YEAR && tieWith(w, id) === null) {
+        w.player!.favours = {};
+        askTime(id);
+        w.day += 184;
+      }
+      if (tieWith(w, id)?.tie === 'friend') friends += 1;
+      delete w.bonds[id];
+    }
+    return friends / people;
+  }
+
+  it('with a character that few take to, it is rare and not impossible', () => {
+    const cold = patient(['avido', 'instancabile']);
+    expect(cold).toBeGreaterThan(0.02);
+    expect(cold).toBeLessThan(0.35);
+    expect(patient(['prudente', 'leale'])).toBeGreaterThan(2 * cold);
+  });
+
+  it('a friend by insisting is one as long as they see each other, also if they are not much alike', () => {
+    const id = between(['avido', 'instancabile']);
+    for (let i = 0; i < 8; i++) {
+      note(w, id, me, 'timeTogether');
+      w.day += 184;
+    }
+    expect(opinionOf(w, id, me)).toBeLessThan(0);
+    setTie(w, id, 'friend', 'gesture');
+    stepTies(w);
+    expect(tieWith(w, id)?.tie).toBe('friend');
+    w.day += 5 * 366;
+    stepTies(w);
+    expect(tieWith(w, id)).toBeNull();
+  });
+
+  it('the search says where a friendship would do, and that it is rare: it sends nobody after it', () => {
+    setExtra(w.persons[me]!, 'traits', ['avido', 'instancabile']);
+    const { reach } = w.pack.params.search!;
+    const near = () => answerOf(w, { ...placeToFound(w, me, sector())!, reach: standingFor(w, head, 'ceo') - reach.friend / 2, comesAnyway: () => false }, head);
+    w.companies[giant.id]!.stage = 'idea';
+    expect(near()).toMatchObject({ comes: false, unless: { friend: true, isRare: true } });
+    setExtra(w.persons[me]!, 'traits', ['generoso', 'conviviale']);
+    const { unless } = near() as Extract<Answer, { comes: false }>;
+    expect(unless.friend).toBe(true);
+    expect(unless.isRare).toBeUndefined();
   });
 
   it('goes by the same numbers in a game begun before', () => {
@@ -300,10 +380,11 @@ describe('an executive who is to lead a small company of the player’s', () => 
     expect(checkInvariants(w)).toEqual([]);
   });
 
-  /** The same with a board, and long enough in the lead for it to be asked. */
-  function withBoard(stage: Company['stage']): { c: Company; exec: Id } {
+  /** The same with a board, and long enough in the lead for it to be asked; with an executive who was sought by name, or is one of the month's few. */
+  function withBoard(stage: Company['stage'], isSought = true): { c: Company; exec: Id } {
     const c = small(stage), exec = mkPerson(w).id;
-    hireExec(w, c, 'product', exec, false);
+    if (isSought) hireExec(w, c, 'product', exec, false).sought = true;
+    else hireExec(w, c, 'product', exec, false).chosen = true;
     transferShares(w, c.id, me, mkPerson(w).id, 1_000);
     mkBoard(w, c, [me, mkPerson(w).id, mkPerson(w).id]);
     for (const role of w.roles[me]!) if (role.companyId === c.id) role.sinceDay = c.foundedDay;
@@ -323,6 +404,38 @@ describe('an executive who is to lead a small company of the player’s', () => 
     expect(applyCommand(w, { ...cmd, payM: terms.payM, sharesPermille: terms.sharesPermille })).toEqual({ ok: true });
   });
 
+  it('who was hired by the search is marked, and one of the month’s few is not, whatever the page they were hired from', () => {
+    const c = small();
+    transfer(w, WORLD, c.id, 5 * M, 'seed');
+    likes(head, 90, true);
+    expect(hire(c, head)).toEqual({ ok: true });
+    expect(c.execs.finance).toMatchObject({ chosen: true, sought: true });
+    const few = Array.from({ length: 2 }, () => mkPerson(w, { skill: 0.2 }).id);
+    w.talent = [...few];
+    expect(candidatesFor(w, c, 'product', me)).toEqual(expect.arrayContaining(few));
+    expect(hire(c, few[0]!, 'product')).toEqual({ ok: true });
+    expect(applyCommand(w, { c: 'hireExec', companyId: c.id, area: 'operations', personId: few[1]! })).toEqual({ ok: true });
+    expect([c.execs.product, c.execs.operations].map((exec) => exec!.sought)).toEqual([undefined, undefined]);
+    expect(serialize(deserialize(serialize(w)))).toBe(serialize(w));
+    c.execs.finance!.sought = 1 as unknown as true;
+    expect(() => deserialize(serialize(w))).toThrow();
+  });
+
+  it('one of the month’s few, or hired before anybody could be sought, asks to lead it what the month’s few ask: on the page of the board nothing, and the company may choose them', () => {
+    const { c, exec } = withBoard('seed', false);
+    const { least } = w.pack.params.search!.shares;
+    expect(companyView(w, me, c.id)).toMatchObject({ leadAsksPart: true });
+    expect(companyView(w, me, c.id).someAskPart).toBeUndefined();
+    const terms = toLead(c, exec);
+    expect(terms.comes).toBe(true);
+    expect(terms.sharesPermille).toBeGreaterThan(0);
+    expect(terms.sharesPermille).toBeLessThan(least);
+    expect(terms.sharesPermille).toBeLessThanOrEqual(w.pack.params.founder.leaders.sharesPermille[1]);
+    expect(candidatesView(w, me, c.id, 'ceo').find(({ person }) => person.id === exec)!.sharesPermille).toBeUndefined();
+    expect(findCandidates(w, c, 'ceo')).toContain(exec);
+    expect(applyCommand(w, { c: 'proposeMotion', companyId: c.id, kind: 'replaceCeo', personId: exec })).toEqual({ ok: true });
+  });
+
   it('is not put forward where the player has not that part to give; and a relative rises for nothing, as today', () => {
     const { c, exec } = withBoard('seed');
     transferShares(w, c.id, me, mkPerson(w).id, Math.round(0.8 * c.sharesOutstanding));
@@ -336,7 +449,7 @@ describe('an executive who is to lead a small company of the player’s', () => 
 
   it('is not taken by the company of its own accord, for nobody can give that part in the name of the player', () => {
     const { c, exec } = withBoard('seed');
-    expect(companyView(w, me, c.id).leadAsksPart).toBe(true);
+    expect(companyView(w, me, c.id)).toMatchObject({ leadAsksPart: true, someAskPart: true });
     expect(companyView(w, exec, c.id).leadAsksPart).toBeUndefined();
     expect(findCandidates(w, c, 'ceo')).not.toContain(exec);
     appointCeo(w, c, null, 'dismissed');
@@ -407,6 +520,22 @@ describe('looking for them, and hearing of it', () => {
     expect(found('dorica mara')).toEqual([head]);
     expect(found('tessuti dorica verri')).toEqual([director]);
     expect(found('dorica nessuno')).toEqual([]);
+  });
+
+  it('a company’s name lists who leads it first, then its executives, then who sits on its board, whatever the order asked', () => {
+    giant.name = 'Dorica Tessuti';
+    const [exec, chair, plain] = [1, 1, 0.9].map((skill) => mkPerson(w, { skill }).id) as [Id, Id, Id];
+    hireExec(w, giant, 'finance', exec, false);
+    mkBoard(w, giant, [plain, chair, head], chair);
+    // Somebody else, called as the company is.
+    const { id: namesake } = mkPerson(w, { firstName: 'Dorica', lastName: 'Neri', skill: 1 });
+    w.talent.push(namesake);
+    for (const sort of ['ability', 'pay', 'opinion'] as const) {
+      const ids = soughtView(w, me, asked({ name: 'dorica', sort })).rows.map(({ person }) => person.id);
+      expect(ids.slice(0, 2).sort()).toEqual([head, namesake].sort());
+      expect(ids[2]).toBe(exec);
+      expect(ids.slice(3).sort()).toEqual([plain, chair].sort());
+    }
   });
 
   it('who only sits on boards is in the market too', () => {

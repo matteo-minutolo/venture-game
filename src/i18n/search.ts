@@ -39,7 +39,7 @@ export const search = {
     ownCompany: 'lavora in un’azienda che è sua, e non la lascia.', noTime: 'ha già troppi impegni.', tooGood: 'cerca un’azienda più importante.', betterPlace: 'sta meglio dov’è adesso.',
     dislikes: 'non ha una buona opinione di te.', wantsPart: 'vuole una parte dell’azienda, e tu non hai abbastanza quote da dare.',
   } satisfies Record<WhyNot, string>,
-  unless: { both: 'Verrebbe se ci fosse amicizia fra voi, o se tu avessi {stars} stelle di fama.', friend: 'Verrebbe se ci fosse amicizia fra voi.', fame: 'Verrebbe se tu avessi {stars} stelle di fama.', together: 'Ci vorrebbero tutte e due le cose: amicizia fra voi, e {stars} stelle di fama per te.', peace: 'Prima dovreste fare pace.', none: 'Né l’amicizia né la fama basterebbero, per ora.' },
+  unless: { rare: 'Ma per carattere non vi prendete, e succede di rado.', both: 'Verrebbe se ci fosse amicizia fra voi, o se tu avessi {stars} stelle di fama.', friend: 'Verrebbe se ci fosse amicizia fra voi.', fame: 'Verrebbe se tu avessi {stars} stelle di fama.', together: 'Ci vorrebbero tutte e due le cose: amicizia fra voi, e {stars} stelle di fama per te.', peace: 'Prima dovreste fare pace.', none: 'Né l’amicizia né la fama basterebbero, per ora.' },
   /** Said once, over the list, where one of the two would do for somebody on show. Nothing is promised: half of those who insist for five years do not become a friend. */
   how: { friend: 'L’amicizia nasce passando del tempo insieme, con costanza e con poche persone: quando riesce, di solito servono da due a cinque anni.', fame: 'La fama cresce con i risultati delle tue aziende.' },
   /** The way there is on their card. */
@@ -62,7 +62,7 @@ export const search = {
   losesHalfWithPool: 'Quando avrai dato via anche le quote messe da parte per i dirigenti, non avrai più della metà: gli altri soci insieme potranno mettere qualcun altro alla guida.',
   startsBoard: 'Non sarai più l’unico socio, e nasce un consiglio: rotta e capitale li decide lui, non più tu da solo.',
   /** Of an executive hired by a small company of the player's; and of the company, when it chooses by itself. */
-  wouldAsk: 'Per guidarla, un giorno, chiederebbe una parte delle tue quote.', noneRises: 'Non sceglierà uno dei dirigenti di oggi: per guidarla chiederebbe una parte delle tue quote, e quella la puoi dare solo tu.',
+  wouldAsk: 'Per guidarla, un giorno, chiederebbe una parte delle tue quote.', noneRises: 'Non sceglierà i dirigenti che avevi cercato per nome: per guidarla chiederebbero una parte delle tue quote, e quella la puoi dare solo tu.',
   /** The player leads it today. */
   youLeave: { today: 'Tu lasci la guida oggi.', vote: 'Se passa, tu lasci la guida.' },
   propose: 'Proponi',

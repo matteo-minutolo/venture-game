@@ -382,6 +382,8 @@ export interface Exec {
   salaryM: Cents;
   /** The player, who led the company, chose them. */
   chosen?: true;
+  /** The player had sought them by name, among everybody: they were not one of the month's few, and to lead a small company they ask for what they would from outside. */
+  sought?: true;
 }
 
 /** A seat on a board, and who sits there. */

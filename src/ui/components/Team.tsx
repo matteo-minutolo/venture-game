@@ -28,7 +28,7 @@ const AREAS: ExecArea[] = ['finance', 'operations', 'commercial', 'product'];
 /** As many as can be compared at a glance. */
 const MOST = 5;
 
-/** How it is with the shares of the company: what an executive has of them (`FoundedView.hire`), and whether to lead it they would ask for a part (`leadAsksPart`). */
+/** How it is with the shares of the company: what an executive has of them (`FoundedView.hire`), and whether, sought by name, they would ask for a part to lead it (`leadAsksPart`). */
 type Terms = Pick<CompanyView, 'leadAsksPart'> & { hire: FoundedView['hire'] | undefined };
 
 /** Whose shares whoever comes may have, and that a board is born with the first other shareholder: of a company they founded it is known. */
@@ -41,7 +41,7 @@ function sharesNote({ listed, stage }: CompanyRow, hire: FoundedView['hire'] | u
 const notesOf = (company: CompanyRow, { hire, leadAsksPart }: Terms): string | null => [sharesNote(company, hire), leadAsksPart === true && search.wouldAsk].filter(Boolean).join(' ') || null;
 
 function hiring(company: CompanyRow, area: ExecArea, { person, payM }: CandidateView, terms: Terms): Proposal {
-  const note = notesOf(company, terms);
+  const note = sharesNote(company, terms.hire);
   const words = { name: person.name, company: company.name, area: areaInText[area] };
   return {
     title: fill(tc.confirm, words),

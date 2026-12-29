@@ -163,7 +163,7 @@ export function ProposeVote({ row, view }: { row: CompanyRow; view: CompanyView 
                 describedBy={isTooSmall ? `${id}-lead` : why !== null || toBoard ? `${id}-${kind}` : undefined}
                 disabled={disabled}
                 proposal={proposalOf({ row, kind, threshold, toBoard, person: kind === 'revokeIndependent' ? named : null, closeAsks: view.founded?.closeAsks, hurts: relationsCount ? whoLoses(kind) : null,
-                  noneRises: kind === 'replaceCeo' && view.leadAsksPart === true && Object.values(view.governance?.execs ?? {}).some((exec) => exec !== null) })}
+                  noneRises: kind === 'replaceCeo' && view.someAskPart === true })}
                 onDone={(text) => {
                   setAsked(toBoard ? text : null);
                   setDone(toBoard ? null : { text, kind, id: null });

@@ -481,7 +481,7 @@ describe('a company of the player’s that is still small', () => {
     const [one] = candidatesFor(w, c, 'ceo', me);
     expect(toLead(c, one!).sharesPermille).toBeLessThanOrEqual(120);
     const { id: exec } = mkPerson(w);
-    hireExec(w, c, 'product', exec, false);
+    hireExec(w, c, 'product', exec, false).sought = true;
     expect(toLead(c, exec)).toMatchObject({ comes: true, leaves: { companyId: c.id } });
     expect(toLead(c, exec).sharesPermille).toBeGreaterThan(200);
   });

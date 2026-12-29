@@ -519,7 +519,7 @@ const errors: Record<
   hasMentor: 'Hai già un mentore: se ne ha uno alla volta.',
   noQuarrel: 'Non c’è nessuna lite da chiudere con questa persona.',
   nothingToTeach: 'In questo campo non ha niente da insegnarti.',
-  noWay: 'Nessuno di quelli che conosci può presentarti, oppure vi conoscete già.',
+  noWay: 'Nessuno di quelli che conosci può presentarti. Si conoscono persone lavorando, sedendo in un consiglio e nelle aziende di cui hai quote.',
   alreadyWed: 'Una delle due persone è già sposata.',
   closeKin: 'La parentela è troppo stretta.',
   courtsNobody: 'In questo momento non frequenti nessuno.',

@@ -55,6 +55,7 @@ function teamDamage(
       else {
         numbers(`${what}.execs.${area}`, exec, ['personId', 'sinceDay', 'salaryM']);
         if (exec.chosen !== undefined && exec.chosen !== true) problems.push(`${what}.execs.${area}.chosen: not true`);
+        if (exec.sought !== undefined && exec.sought !== true) problems.push(`${what}.execs.${area}.sought: not true`);
       }
     }
   }

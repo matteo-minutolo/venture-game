@@ -9,6 +9,7 @@ import { meet } from './careers';
 import { fameOf, fameStars } from './fame';
 import { addMonths } from './calendar';
 import { isMinor, kinOf, relationOf } from './kin';
+import type { BondParams } from './lifeCatalogue';
 import { FRIENDS_BY_TIME } from './migrations/search';
 import { countIn, countedOf, foretelling, leverAmong, leverOf, matchOf, traitsOf } from './traits';
 import type { Ability, Bond, Company, Day, Id, Note, NoteKind, Tie, TraitId, World } from './types';
@@ -331,7 +332,49 @@ export const leansTowards = (w: World, holderId: Id, towards: Id, what: 'vote' |
 // ---- Ties
 
 /** How time together makes friends; those of a game begun before it did are not in its pack. */
-export const friendsByTime = (w: World): { opinion: number; chance: number } => w.pack.params.bonds.ties.byTime ?? FRIENDS_BY_TIME;
+export const friendsByTime = (w: World): { opinion: number; chance: number; cold: number } => w.pack.params.bonds.ties.byTime ?? FRIENDS_BY_TIME;
+
+/** What somebody thinks of the player as whoever sees them often does: what their characters take away counts for a part (`cold`). With an opinion as the player sees it, what they see. */
+const asOneSeen = (w: World, { value, reasons }: Opinion): number => {
+  const { value: character } = reasons.find(({ kind }) => kind === 'character') ?? { value: 0 };
+  return value - Math.min(0, character) * (1 - friendsByTime(w).cold);
+};
+/** The same of what they really think: what makes a friend by time, and keeps one. */
+export const familiarOpinion = (w: World, personId: Id): number =>
+  (haveMet(w, personId) ? asOneSeen(w, opinionWith(w, personId, w.playerId!, mindsOf(w, personId, w.playerId!))) : 0);
+export const familiarSeen = (w: World, personId: Id): number => {
+  const opinion = seenOpinion(w, personId);
+  return opinion === null ? 0 : asOneSeen(w, opinion);
+};
+
+/** The most that time together comes to, for who sees the player as often as may be asked, one time after the other. */
+const mostByTime = ({ years, weights, again }: BondParams, restMonths: number): number => {
+  const times: [at: number, weight: number][] = [];
+  let most = 0;
+  for (let at = 0; at < 2 * years.timeTogether; at += restMonths / 12) {
+    const had = times.reduce((sum, [then, weight]) => sum + weight * Math.max(0, 1 - (at - then) / years.timeTogether), 0);
+    const weight = Math.max(0, Math.round(weights.timeTogether - had * (1 - again)));
+    times.push([at, weight]);
+    most = Math.max(most, had + weight);
+  }
+  return most;
+};
+/** Below such a part of the opinion that is enough, time together seldom makes a friend: one time in two at the most, of when it is enough. */
+const SELDOM = 0.7;
+
+/**
+ * Whether time together would seldom make a friend of that person, for how the two are: what it may come to at best, with all else there is between them today, is far from enough, and it is
+ * their characters that take it away. As far as the player may know: the traits of theirs that the player has not discovered count for nothing, and nothing says so.
+ */
+export function isUnlike(w: World, personId: Id): boolean {
+  if (w.playerId === null || !countIn(w)) return false;
+  const { cold, opinion } = friendsByTime(w), against = seenAffinity(w, personId);
+  if (against >= 0) return false;
+  const warmth = leverAmong(w, traitsOf(w, w.playerId), 'warmth');
+  const others = (seenOpinion(w, personId)?.reasons ?? []).reduce((sum, { kind, value }) => (kind === 'character' || kind === 'timeTogether' ? sum : sum + value), 0);
+  const { bonds } = w.pack.params;
+  return others + cold * against + mostByTime(bonds, bonds.gestures.restMonths) * (1 + warmth) < SELDOM * opinion;
+}
 
 /**
  * Why a tie began or ended; `died`: with who had it; `affront`: something the player did against them; `cooled`: they no longer think well of the player;

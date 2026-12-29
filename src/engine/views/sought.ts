@@ -56,7 +56,18 @@ function wordsOf(w: World, id: Id): string {
   return bare([firstName, lastName, ...rolesOf(w, id).map(({ companyId }) => w.companies[companyId]?.name ?? '')].join(' '));
 }
 
-interface Found { id: Id; answer: Answer; looks: number; opinion: number | null }
+/** Of who is found by the name of a company: its head first, then its executives, then its board; whoever is called so themself is first too. */
+function rankOf(w: World, id: Id, wanted: readonly string[]): number {
+  const { firstName, lastName } = w.persons[id]!, own = bare(`${firstName} ${lastName}`), rest = wanted.filter((word) => !own.includes(word));
+  if (rest.length === 0) return 0;
+  const ranks = rolesOf(w, id).flatMap(({ kind, companyId }) => {
+    const name = bare(w.companies[companyId]?.name ?? '');
+    return rest.every((word) => name.includes(word)) ? [kind === 'ceo' ? 0 : kind === 'cLevel' ? 1 : 2] : [];
+  });
+  return Math.min(3, ...ranks);
+}
+
+interface Found { rank: number; id: Id; answer: Answer; looks: number; opinion: number | null }
 
 const IN_ORDER: Record<SoughtQuery['sort'], (a: Found, b: Found) => number> = {
   ability: (a, b) => b.looks - a.looks || a.answer.payM - b.answer.payM,
@@ -97,10 +108,10 @@ export function soughtView(w: World, obs: Id, { post, among, name, sort, onlyCom
     if (answer === null) continue;
     if (answer.comes) coming += 1;
     const { low, high } = abilityStars(w, obs, id, ability);
-    found.push({ id, answer, looks: low + high, opinion: seenOpinion(w, id)?.value ?? null });
+    found.push({ rank: wanted.length === 0 ? 0 : rankOf(w, id, wanted), id, answer, looks: low + high, opinion: seenOpinion(w, id)?.value ?? null });
   }
   const by = IN_ORDER[sort] ?? IN_ORDER.ability;
-  found.sort((a, b) => by(a, b) || a.id - b.id);
+  found.sort((a, b) => a.rank - b.rank || by(a, b) || a.id - b.id);
   const from = Math.max(0, Math.trunc(offset) || 0);
   return {
     total: found.length, coming, road,

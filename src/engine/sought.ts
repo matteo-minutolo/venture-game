@@ -7,7 +7,7 @@
  */
 import { blocOf } from './blocs';
 import { leaveSeat, syncBoard } from './board';
-import { friendsByTime, isPlayersTeam, likingSeen, note, opinionAsOf, seenOpinion, tieWith } from './bonds';
+import { isPlayersTeam, isUnlike, likingSeen, note, opinionAsOf, seenOpinion, tieWith } from './bonds';
 import { yearsBetween, ymd } from './calendar';
 import { isFounder } from './captable';
 import type { SearchParams } from './datapack';
@@ -30,7 +30,7 @@ import { hash01 } from './rng';
 import { attentionCost, attentionOf, rolesOf, weighsOn } from './roles';
 import { APPEAL_RUNWAY_YEARS, appeal, appointCeo, candidatesFor, standingFor, vacate, withinReach, wouldJoin, wouldLead } from './team';
 import { foretelling } from './traits';
-import type { Cents, CommandResult, Company, ExecArea, Id, Motion, News, Role, WhyNot, World } from './types';
+import type { Cents, CommandResult, Company, Exec, ExecArea, Id, Motion, News, Role, WhyNot, World } from './types';
 
 /** Keeps what is drawn here apart from the other draws about the same person. */
 const SOUGHT_DRAW = 71;
@@ -101,7 +101,7 @@ export function placeIn(w: World, c: Company, post: ExecArea | 'ceo'): Place {
  * What would have them come, whatever else stands between today: each by itself, that they were a friend, or that the player had so many stars of fame; or, if neither alone would do, the two
  * together (`together`, those stars). Nothing if nothing of that would.
  */
-export interface Unless { friend?: true; fameStars?: number; together?: number }
+export interface Unless { friend?: true; fameStars?: number; together?: number; /** For how the two are, as far as the player knows, time together seldom makes a friend of them (`isUnlike`). */ isRare?: true }
 
 export type Answer = { payM: Cents; sharesPermille: number } & (
   /** `leaves`: the post they work in now, elsewhere or in the company itself; `seats`: those on boards that they would give up, for want of time. */
@@ -209,10 +209,13 @@ function companyGap(w: World, { c, post, appeal: attraction }: Place, work: read
   return most;
 }
 
-/** The post that an executive of the company left to come there, if it is not long ago and of a company that everybody knows (`isNoted`, careers.ts): what they were worth outside. */
+/** An executive of the company; undefined for whoever is none. */
+const execOf = (c: Company, personId: Id): Exec | undefined => EXEC_AREAS.map((area) => c.execs[area]).find((exec) => exec?.personId === personId) ?? undefined;
+
+/** The post that an executive of the company, sought by name, left to come there, if it is not long ago and of a company that everybody knows (`isNoted`, careers.ts): what they were worth outside. */
 function leftFor(w: World, c: Company, personId: Id): Pick<Role, 'companyId' | 'kind'>[] {
-  const came = EXEC_AREAS.map((area) => c.execs[area]).find((exec) => exec?.personId === personId);
-  if (came == null || yearsBetween(came.sinceDay, w.day) >= searchRules(w).shares.cameYears) return [];
+  const came = execOf(c, personId);
+  if (came?.sought !== true || yearsBetween(came.sinceDay, w.day) >= searchRules(w).shares.cameYears) return [];
   return (w.careers[personId] ?? []).filter(({ to, kind }) => to === came.sinceDay && (kind === 'ceo' || kind === 'cLevel'));
 }
 
@@ -269,18 +272,30 @@ function whatKeeps(w: World, place: Place, one: Case, stands: Standing): 'tooGoo
   return lacksPart(w, place, { ...one, stands }) ? 'wantsPart' : null;
 }
 
+/** The least that a friend may think of the player, -1..1 (`familiarOpinion`): in spite of how the two are, and where nothing much stands between them. */
+const COLDEST_FRIEND = -0.15, COOLEST_FRIEND = -0.05;
+
 /** What would have them come, with nothing left between: a friend is thought of as whoever has just become one. */
 function whatWouldDo(w: World, place: Place, one: Case): Unless {
   const { stands, relative } = one;
-  const asFriend = { ...stands, isFriend: true, esteem: Math.max(stands.esteem, friendsByTime(w).opinion / 100) };
+  const asFriend = (least: number): Standing => ({ ...stands, isFriend: true, esteem: Math.max(stands.esteem, least) });
   const starsFor = (how: Standing): number | undefined => {
     for (let stars = stands.stars + 0.5; stars <= 5; stars += 0.5) if (whatKeeps(w, place, one, { ...how, stars }) === null) return stars;
     return undefined;
   };
-  const fameStarsNeeded = starsFor(stands), mayBeFriend = !stands.isFriend && !relative;
-  const friend = mayBeFriend && whatKeeps(w, place, one, asFriend) === null;
-  const together = friend || fameStarsNeeded !== undefined || !mayBeFriend ? undefined : starsFor(asFriend);
-  return { ...(friend && { friend }), ...(fameStarsNeeded !== undefined && { fameStars: fameStarsNeeded }), ...(together !== undefined && { together }) };
+  const fameStarsNeeded = starsFor(stands);
+  const byFriendship = (how: Standing): Unless | null => {
+    if (whatKeeps(w, place, one, how) === null) return { friend: true };
+    const together = fameStarsNeeded === undefined ? starsFor(how) : undefined;
+    return together === undefined ? null : { together };
+  };
+  let friendly = stands.isFriend || relative ? null : byFriendship(asFriend(COOLEST_FRIEND));
+  // Whether the two would seldom be friends is asked only of whom it matters for: it takes longer to say than all the rest.
+  if (friendly !== null && isUnlike(w, one.personId)) {
+    friendly = byFriendship(asFriend(COLDEST_FRIEND));
+    if (friendly !== null) friendly.isRare = true;
+  }
+  return { ...friendly, ...(fameStarsNeeded !== undefined && { fameStars: fameStarsNeeded }) };
 }
 
 function verdictOf(w: World, place: Place, one: Case): Verdict {
@@ -324,7 +339,9 @@ function termsOf(w: World, place: Place, { personId, work, gaps, relative, risin
   const more = esteem < 0 ? most - dislike.over * esteem : most - (most - least) * esteem;
   const paid = rising && relative ? 0 : work.reduce((sum, role) => (
     sum + paidNow(w, role) * (rising ? 1 : 1 + more + theirs.over * partHeld(w, w.companies[role.companyId]!, personId))), 0);
-  const isWanted = place.few !== undefined && !relative && !place.few.has(personId);
+  // An executive who came as one of the month's few asks what these ask; so does whoever was there before anybody could be sought.
+  const isOneOfFew = place.few?.has(personId) === true || (rising && execOf(place.c!, personId)?.sought !== true);
+  const isWanted = place.few !== undefined && !relative && !isOneOfFew;
   return {
     payM: paid === 0 ? usual.payM : Math.min(mostAsked(w), Math.max(usual.payM, upToStep(paid))),
     sharesPermille: isWanted ? shareAsked(w, place, usual.sharesPermille, Math.max(gaps.ability, gaps.company), esteem) : usual.sharesPermille,
@@ -351,17 +368,16 @@ export function answerIfComing(w: World, place: Place, personId: Id): Answer | n
   return verdict.comes ? { ...termsOf(w, place, one), ...verdict } : null;
 }
 
-/** Whether that is a small company that the player founded or leads: whoever is to lead it asks for a part of it. */
+/** Whether that is a small company that the player founded or leads: whoever is sought to lead it asks for a part of it. */
 export const leadAsksPart = (w: World, c: Company): boolean =>
   w.playerId !== null && w.player?.gameOver === false && !isHolding(c) && isPlayersTeam(w, c) && searchRules(w).young[c.stage] > 0;
 
 /**
- * Whether that is an executive of a small company that the player founded or leads who, to lead it, asks for a part of it as whoever is sought does: whatever the road they come by, and on
- * those terms alone. Not one of the relatives, nor in a company of the world's own.
+ * Whether that is an executive of a small company that the player founded or leads who had been sought by name (`Exec.sought`) and, to lead it, asks for a part of it as they would from
+ * outside: whatever the road they come by, and on those terms alone. Not who was hired as one of the month's few, nor a relative, nor in a company of the world's own.
  */
 export function asksToRise(w: World, c: Company, personId: Id): boolean {
-  return leadAsksPart(w, c)
-    && EXEC_AREAS.some((area) => c.execs[area]?.personId === personId) && !isRelative(w, personId);
+  return leadAsksPart(w, c) && execOf(c, personId)?.sought === true && !isRelative(w, personId);
 }
 
 /** Why that person may not be taken for the post on those terms today; null if they may. */

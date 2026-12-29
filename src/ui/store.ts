@@ -1,9 +1,9 @@
 /** The state of the interface: the running game, the time controls and the screen on show. */
 import { create } from 'zustand';
 import type { GainWhy } from '../engine/traits';
-import type { CharacterView, CompanyFilter, CompanySort, FamilyAskView, GreatDayView, Header, HeirDayView, IdentitiesView, MarksView, NewsView, PeopleGroup, PeopleSort, RulesView } from '../engine/viewTypes';
+import type { CharacterView, CompanyFilter, CompanySort, FamilyAskView, GreatDayView, Header, HeirDayView, IdentitiesView, MarksView, NewsView, PeopleGroup, PeopleSort, RulesView, SoughtAmong, SoughtSort } from '../engine/viewTypes';
 import { isHoldingId } from '../engine/holdingIds';
-import type { Command, Day, Id, LeaveHow, LostWhy, PlayerSetup, SavedShape, TraitId, World } from '../engine/types';
+import type { Command, Day, Id, LeaveHow, LostWhy, PlayerSetup, SavedShape, TraitId, World, SoughtPost } from '../engine/types';
 import type { Look } from '../engine/looks';
 import type { WorldSource } from '../engine/worldSource';
 import { readWorld } from '../storage/packs';
@@ -53,8 +53,24 @@ export interface Params {
   personId?: Id;
   /** Of the page of the family: whose page among the great families, by family. */
   houseId?: Id;
+  /** Of a card: they have come for what may be asked of that person. */
+  ask?: true;
   /** The vote to bring into view. */
   motionId?: Id;
+  /** The search for people that was open on that page: whoever comes back from the card of one of them finds it as it was. */
+  search?: SearchState;
+}
+
+/** What the player was looking for, and how far down they were. */
+export interface SearchState {
+  post: SoughtPost;
+  among: SoughtAmong;
+  name: string;
+  sort: SoughtSort;
+  onlyComing: boolean;
+  scroll: KeptScroll;
+  /** Whose card they have opened. */
+  personId: Id | null;
 }
 
 /** What the player was looking at in the market, kept while they visit other screens. */
@@ -247,6 +263,8 @@ interface State {
   commands: number;
   /** `instead`: the screen being left is not one to come back to. */
   go(screen: Screen, params?: Params, how?: { instead?: boolean }): void;
+  /** Keeps with the screen on show, for whoever comes back to it, the search that is open there; null once it is closed. */
+  keepSearch(search: SearchState | null): void;
   setSpeed(speed: Speed): void;
   /** Stops time while something is being decided; returns the function that lets it go on as before. */
   holdTime(): () => void;
@@ -404,6 +422,14 @@ export const useStore = create<State>()((set, get) => ({
         workNews: get().workNews.filter((n) => !(ABOUT_COMPANY.includes(n.kind) && 'companyId' in n && n.companyId === params.companyId) && !(n.kind === 'told' && isBuyoutTold(n) && n.news.companyId === params.companyId)),
       }),
     });
+  },
+
+  keepSearch(search) {
+    const { screen, params: { search: before, ...params }, client } = get();
+    if (client === null || (search === null && before === undefined)) return;
+    const next = search === null ? params : { ...params, search };
+    visit(screen, next, true);
+    set({ params: next });
   },
 
   setSpeed(speed) {

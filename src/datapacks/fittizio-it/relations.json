@@ -11,7 +11,7 @@
     "again": 0.5,
     "affinity": 15,
     "people": 300,
-    "ties": { "friendFrom": 60, "friendYears": 2, "rivalAt": -50, "mentorFrom": 30, "mentorStars": 1, "mentorHelp": 0.25, "pupilYears": 10 },
+    "ties": { "friendFrom": 60, "friendYears": 2, "rivalAt": -50, "mentorFrom": 30, "mentorStars": 1, "mentorHelp": 0.25, "pupilYears": 10, "byTime": { "opinion": 10, "chance": 0.1, "cold": 0.35 } },
     "tilt": { "opinion": 0.7, "awe": 0.3, "aweStars": 3 },
     "moves": { "vote": 0.25, "judgment": 1, "lead": [0.25, 0.5], "premium": 0.5, "reach": 0.08, "pay": 0.08, "offers": 0.5, "rounds": 0.15, "resign": 0.25 },
     "gestures": {

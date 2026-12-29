@@ -12,6 +12,7 @@ import { lifeGoesOn } from '../../src/engine/lifeEvents';
 import { FAMILY_CARDS_FOR_OLD_GAMES } from '../../src/engine/migrations/family';
 import { ESTATE_CARDS_FOR_OLD_GAMES } from '../../src/engine/migrations/estate';
 import { HOLDING_CARDS_FOR_OLD_GAMES } from '../../src/engine/migrations/holding';
+import { FRIENDS_BY_TIME } from '../../src/engine/migrations/search';
 import { LIFE_EVENTS_FOR_OLD_GAMES, RELATIONS_FOR_OLD_GAMES } from '../../src/engine/migrations/relations';
 import { deserialize, problemsInSave, SAVE_VERSION, SaveError, serialize } from '../../src/engine/save';
 import { advanceDays } from '../../src/engine/tick';
@@ -95,7 +96,10 @@ it('gives old games the numbers and the cards of the pack as they were', () => {
   // While 3C is not published, the two go together: whoever changes relations.json or lifeEvents.json changes the copy too.
   const { lifeEvents, params } = loadDataPack(rawFittizioIt);
   // But for the kinds of notes that came with families: version 13 gives them (see migrationFamily.test.ts).
-  expect(withFamilies(RELATIONS_FOR_OLD_GAMES)).toMatchObject({ bonds: params.bonds, lifeEvents: params.lifeEvents });
+  // Nor how time together makes friends, which came later and is read from a copy of its own (`friendsByTime`).
+  const { byTime, ...ties } = params.bonds.ties;
+  expect(byTime).toEqual(FRIENDS_BY_TIME);
+  expect(withFamilies(RELATIONS_FOR_OLD_GAMES)).toMatchObject({ bonds: { ...params.bonds, ties }, lifeEvents: params.lifeEvents });
   // Nor the cards of a family, of a group, or of the great families.
   expect(LIFE_EVENTS_FOR_OLD_GAMES).toEqual(lifeEvents.filter((def) => def.theme !== 'family' && !isOfGroup(def) && !isOfHouses(def)));
 });

@@ -249,7 +249,8 @@ describe('what was accepted is what is sent', () => {
     game.tick();
     await new Promise((r) => setTimeout(r, 600));
     await game.reply();
-    await game.press('Fonda Alfa');
+    expect(button('Fonda Alfa').disabled).toBe(true);
+    await game.press('Torna a scegliere chi la guida');
     expect(game.found).not.toHaveBeenCalled();
     expect(title()).toBe('Chi la guida ogni giorno?');
     expect(problem()).toBe('Nora Galli ha cambiato quello che chiede: guarda le nuove condizioni, poi scegli.');

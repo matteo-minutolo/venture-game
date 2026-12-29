@@ -40,6 +40,8 @@ interface Props<Row, By> {
   isMarked?(row: Row): boolean;
   /** `tall`: with room for a few lines of text; `dense`: with less room between many columns; `packed`: with the least. */
   layout?: 'tall' | 'dense' | 'packed';
+  /** Where neither of the usual heights would do. */
+  rowHeight?: number;
   /** Marks each row for the tests in a browser. */
   rowTestId?: string;
   /** Tells which row is the first in view. */
@@ -63,7 +65,7 @@ function moveFocus(e: KeyboardEvent<HTMLElement>): void {
 
 export function DataTable<Row, By extends string>(props: Props<Row, By>) {
   const { label, columns, total, rowAt, sort, onSort, onOpen, onScrollTo } = props;
-  const { rowsKey = '', scroll, onLeave, rowTestId, isMarked, layout } = props;
+  const { rowsKey = '', scroll, onLeave, rowTestId, isMarked, layout, rowHeight } = props;
   const scroller = useRef<HTMLDivElement>(null);
   /** Rows may change under the pointer between press and release: the one pressed counts. */
   const pressed = useRef<Row | undefined>(undefined);
@@ -71,7 +73,7 @@ export function DataTable<Row, By extends string>(props: Props<Row, By>) {
   const virtual = useVirtualizer({
     count: total,
     getScrollElement: () => scroller.current,
-    estimateSize: () => (layout === 'tall' ? TALL_ROW_HEIGHT : ROW_HEIGHT),
+    estimateSize: () => rowHeight ?? (layout === 'tall' ? TALL_ROW_HEIGHT : ROW_HEIGHT),
     initialOffset: initialScroll,
     paddingStart: HEADER_HEIGHT,
     scrollPaddingStart: HEADER_HEIGHT,

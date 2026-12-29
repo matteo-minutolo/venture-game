@@ -16,7 +16,7 @@ import { appointCeo } from '../../src/engine/team';
 import { advanceDay, buryDead } from '../../src/engine/tick';
 import type { World } from '../../src/engine/types';
 import type {
-  ActingView, AdoptionView, CandidateView, CareerView, CharacterView, CompanyView, CourseOffer, DecisionsView, FacesView, FamilyView, FoundingView, GroupPreview, GroupView, HousesView, HouseView, JoinerView, LeaderView, MarksView, MoneyMonthsView, NewsView, OpenPostView, PartnersView, PeopleView, EstateView, GiftTerms, HeirDayView, LifeLine, PactOffer, PassingView, RetirementView, PersonView, PlacesView, TreeView, StoryView,
+  ActingView, AdoptionView, CandidateView, CareerView, CharacterView, CompanyView, CourseOffer, DecisionsView, FacesView, FamilyView, FoundingView, GroupPreview, GroupView, HousesView, HouseView, JoinerView, LeaderView, MarksView, MoneyMonthsView, NewsView, OpenPostView, PartnersView, PeopleView, EstateView, GiftTerms, HeirDayView, LifeLine, PactOffer, PassingView, RetirementView, PersonView, PlacesView, TreeView, StoryView, SoughtPage, SoughtQuery,
 } from '../../src/engine/viewTypes';
 import { newWorkId } from '../../src/engine/workIds';
 import { createWorld } from '../../src/engine/worldgen';
@@ -45,6 +45,7 @@ import { ESTATE, ESTATE_NO_WILL, ESTATE_REFUSED, GIFT, GIFT_REFUSED, HEIR_DAY, P
 import { ADOPTION, FAMILY, FAMILY_ALONE, FAMILY_ASKS, FAMILY_COURTING, FAMILY_TOLD, PARTNERS, PLACES, TREE } from './samples/family';
 import { ITEM_FOR_CHAIR } from './samples/motion';
 import { FACES, PERSON } from './samples/person';
+import { KNOWN, soughtIn } from './samples/search';
 import { GESTURES, OPINION, OPINION_AGAINST, PEOPLE, PERSON_WHO_THINKS } from './samples/relations';
 import { PREVIEW, PROBLEMS, SETUP } from './samples/creation';
 import { CHALLENGE, SETBACK_LATE } from './samples/setbacks';
@@ -228,6 +229,21 @@ describe('the samples of the interface are like the answers of the game', () => 
     const months = ask<MoneyMonthsView>('moneyMonths', w.pack.sectors[0]!.id, 100_000_00, 2_000_00);
     expect(differences(moneyMonths(['software', 100_000_00, 2_000_00]), months)).toEqual([]);
   }, 30_000);
+
+  it('who would lead a company to be founded, among whom they know and everybody', () => {
+    const w = withPlayer('medium', { world: smallWorld(5, 0.2) });
+    const { ask } = asking(w), post = { kind: 'founding', sectorId: w.pack.sectors[0]!.id } as const;
+    const query = { post, among: 'market', name: '', sort: 'ability', onlyComing: false, offset: 0, limit: 100 } satisfies SoughtQuery, found = ask<SoughtPage>('sought', query);
+    const { rows, ...page } = soughtIn()([query]);
+    expect(differences(page, { ...found, rows: undefined })).toEqual(['.rows: only in the answer']);
+    // What may be there or not has tests of its own.
+    const plain = [...found.rows, ...ask<SoughtPage>('sought', { ...query, onlyComing: true }).rows].filter((row) => row.traits === undefined && (!row.answer.comes || (row.answer.isEarly === undefined && row.answer.isUnwanted === undefined)));
+    for (const comes of [true, false]) {
+      const [sample, answers] = [[...KNOWN, ...rows].filter((row) => row.answer.comes === comes), plain.filter((row) => row.answer.comes === comes)];
+      expect(answers.length).toBeGreaterThan(0);
+      expect(differences([{ ...sample[0]!, answer: comes ? sample[0]!.answer : { ...sample[0]!.answer, unless: null } }], answers)).toEqual([]);
+    }
+  });
 
   it('a company the player has founded and leads, and its logo', () => {
     const w = withPlayer('medium', { world: smallWorld(5, 0.2) });

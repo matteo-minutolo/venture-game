@@ -11,6 +11,7 @@ import { EXEC_AREAS, salaryFor } from '../pay';
 import { age } from '../people';
 import { taxOn } from '../playerBooks';
 import { attentionCost, focusOf, rolesOf, seatOf } from '../roles';
+import { answerOf, asksToRise, placeIn } from '../sought';
 import { studyOf } from '../study';
 import { candidatesFor, postsToFill } from '../team';
 import { fameRankingView, heldSince, mainPostOf, personRef, personFacts, traitsKnown } from '../teamViews';
@@ -235,11 +236,15 @@ export function candidatesView(w: World, obs: Id, companyId: Id, post: Post): Ca
     const person = w.persons[id];
     if (person === undefined) return [];
     const now = mainPostOf(w, id);
+    // One of its executives, who asks for a part of a small company to lead it: nobody who would say no is put forward.
+    const answer = post === 'ceo' && asksToRise(w, c, id) ? answerOf(w, placeIn(w, c, 'ceo'), id) : null;
+    if (answer?.comes === false) return [];
     return [{
       person: personRef(w, id),
       age: age(w, person),
       ability: abilityView(w, obs, id, post === 'director' ? 'lead' : abilityFor(post)),
-      payM: post === 'director' ? 0 : salaryFor(w, c, id, post),
+      payM: answer !== null ? answer.payM : post === 'director' ? 0 : salaryFor(w, c, id, post),
+      ...(answer !== null && { sharesPermille: answer.sharesPermille }),
       post: now,
       ...traitsKnown(w, obs, id),
     }];

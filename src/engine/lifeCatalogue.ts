@@ -464,6 +464,12 @@ export interface BondParams {
     mentorFrom: number; mentorStars: number; mentorHelp: number;
     /** How many years younger a pupil is. */
     pupilYears: number;
+    /**
+     * Time together may make a friend also of who thinks no more than that of the player, once they have known each other for `friendYears`: with such a chance each time, shared among
+     * all those with whom the player has spent some in the last year, for who sees everybody is nobody's friend. Who thinks less of them may as well, with a
+     * chance that falls fast down to nothing. `cold`: the part that counts of what two characters that do not go together take away, for people get used to each other. Absent in games begun before (`friendsByTime`).
+     */
+    byTime?: { opinion: number; chance: number; cold: number };
   };
   /** How much an opinion and awe count in `tiltOf`, together 1; and how many stars of fame above somebody give all of it. */
   tilt: { opinion: number; awe: number; aweStars: number };
@@ -523,7 +529,7 @@ export const bondParamsSchema: z.ZodType<BondParams> = z.strictObject({
   people: whole,
   ties: z.strictObject({
     friendFrom: z.int().min(1).max(100), friendYears: z.number().nonnegative(), rivalAt: z.int().min(-100).max(-1),
-    mentorFrom: z.int().min(0).max(100), mentorStars: positive, mentorHelp: fraction, pupilYears: whole,
+    mentorFrom: z.int().min(0).max(100), mentorStars: positive, mentorHelp: fraction, pupilYears: whole, byTime: z.strictObject({ opinion: z.int().min(0).max(100), chance: fraction, cold: fraction }).optional(),
   }),
   tilt: z.strictObject({ opinion: fraction, awe: fraction, aweStars: positive }).refine(({ opinion, awe }) => Math.abs(opinion + awe - 1) < 1e-9, { error: 'do not add up to 1' }),
   moves: z.strictObject({ vote: fraction, judgment: positive, lead: z.tuple([z.number().nonnegative(), z.number().nonnegative()]), premium: fraction, reach: fraction, pay: fraction, offers: positive, rounds: fraction, resign: fraction }),

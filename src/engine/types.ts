@@ -382,6 +382,8 @@ export interface Exec {
   salaryM: Cents;
   /** The player, who led the company, chose them. */
   chosen?: true;
+  /** The player had sought them by name, among everybody: they were not one of the month's few, and to lead a small company they ask for what they would from outside. */
+  sought?: true;
 }
 
 /** A seat on a board, and who sits there. */
@@ -526,6 +528,11 @@ export interface Company {
   ceoSinceDay: Day;
   /** Monthly, paid by the company; decided by the board where there is one. */
   ceoPayM: Cents;
+  /**
+   * What who leads it was promised to come, a month, where it was more than the post pays: found among everybody (sought.ts). They are paid no less until another
+   * pay is voted, and it goes with them. Absent if nothing was, and never of the player.
+   */
+  ceoAsked?: Cents;
   course: Course;
   /** The day it took that course: it may not take another too soon (`team.courseCooldownQuarters`). */
   courseSinceDay: Day;
@@ -1511,6 +1518,8 @@ export interface Identities {
   companies: Record<Id, { city: string | null; logo: string | null }>;
   /** Characters with the name of a real person, ascending. */
   personIds: Id[];
+  /** Of those, whom the file gives as head of the company they lead and not as its owner or founder, ascending: whatever shares the world has given them, they are a hired manager there. Absent in games begun before. */
+  hired?: Id[];
   /** The families with their surname, relatives made up by the game included. */
   familyIds: Id[];
   /** By company called otherwise, ended ones included, the name the game drew for it. */
@@ -1581,7 +1590,8 @@ export type JobCommand =
 
 /** What the player does for the post they have in a company (answered by mandate.ts). */
 export type MandateCommand =
-  | { c: 'hireExec'; companyId: Id; area: ExecArea; personId: Id }
+  /** `payM`: what they were shown to ask, for somebody found among everybody (`soughtView`): `termsChanged` if it is another by now, `candidateGone` if they would come no more. Absent for one of the month's few. */
+  | { c: 'hireExec'; companyId: Id; area: ExecArea; personId: Id; payM?: Cents }
   | { c: 'dismissExec'; companyId: Id; area: ExecArea }
   | { c: 'setCourse'; companyId: Id; course: Course }
   | { c: 'askRound'; companyId: Id; targetAmount: Cents; pricePerShare: Cents }
@@ -1598,6 +1608,19 @@ export type SetbackCommand =
   | { c: 'answerSetback'; setbackId: Id; option: number }
   /** How much a company that may be overtaken spends against it: nothing, something, or all it can. */
   | { c: 'answerChallenge'; companyId: Id; effort: 0 | 1 | 2 };
+
+/** A post the player looks for somebody for: the head of a company to be founded in that sector, or of one there is, or one of its executives. */
+export type SoughtPost =
+  | { kind: 'founding'; sectorId: string }
+  | { kind: 'ceo'; companyId: Id }
+  | { kind: 'cLevel'; companyId: Id; area: ExecArea };
+
+/**
+ * Why somebody would not come: they look for no post at their age; still study; are there already; are a rival of the player's; lead or work in a company that is theirs,
+ * for they founded it or have the largest part of it; have too much else to do; are too good for a company like that; have a post in a better one; or would come for a part of it
+ * that the player has not to give.
+ */
+export type WhyNot = 'tooOld' | 'stillStudies' | 'alreadyThere' | 'rival' | 'ownCompany' | 'noTime' | 'tooGood' | 'betterPlace' | 'wantsPart' | 'dislikes';
 
 /** Somebody who would lead a company to be founded, and what they ask for it. */
 export interface LeadOffer {
@@ -1805,7 +1828,11 @@ export type Command =
   | { c: 'setLifestyle'; level: 0 | 1 | 2 }
   | { c: 'castVote'; motionId: Id; vote: 'yes' | 'no'; via?: Id }
   /** `personId`: the independent to remove; whom to appoint as CEO; and, from a Chair, whom to appoint as independent. */
-  | { c: 'proposeMotion'; companyId: Id; kind: ProposableKind; personId?: Id; via?: Id }
+  /**
+   * With `payM`, of who is to be CEO: found among everybody, on the terms shown, as for `hireExec`; `sharesPermille` if they ask for a part of the company too, which is given out of the
+   * player's own. Where there is nobody to ask they lead from today, and it opens no motion.
+   */
+  | { c: 'proposeMotion'; companyId: Id; kind: ProposableKind; personId?: Id; payM?: Cents; sharesPermille?: number; via?: Id }
   | { c: 'proposeCourse'; companyId: Id; course: Course }
   | { c: 'standForChair'; companyId: Id }
   | { c: 'leaveSeat'; companyId: Id; what: 'chair' | 'seat' }

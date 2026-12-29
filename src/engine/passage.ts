@@ -183,6 +183,7 @@ export const PASSAGE = {
     holding: line('stays', 'see `Holding`'),
     ceoId: line('ends', 'if the dead led it: somebody comes the same day, for a company is never without; who has the majority may choose another at once, for this is no change they had made', 'team.leaveAllPosts'),
     ceoSinceDay: line('begins', 'of who comes', 'team.leaveAllPosts'), ceoPayM: line('begins', 'of who comes', 'team.leaveAllPosts'),
+    ceoAsked: line('begins', 'gone with who led it, and nothing is promised to an heir who does: they are who is played now', 'succession.passOn'),
     grants: line('passes', '`to` the dead is taken away: they left by no choice of theirs, and nothing is to be given back; what was given to others goes on', 'succession.closeAffairs', 'as on resigning: what came with a post too little ago is given back first'),
     execs: line('ends', 'the post of the dead is free', 'team.leaveAllPosts'),
     board: line('stays', 'see `Board`'),
@@ -200,7 +201,7 @@ export const PASSAGE = {
   Books: each(['costBasis', 'costDay', 'lossCarry'], 'stays', 'of the holding, which goes on; those of who is played are in `PlayerState`'),
   OwnDeal: { ...each(['companyId', 'way', 'shares', 'value', 'day', 'felt'], 'stays', WITH_IT), withId: line('passes', 'the heir', 'ownDeals.passDealsOn'), who: line('passes', 'the heir in the place of the dead, and never against themself', 'ownDeals.passDealsOn') },
   Buyout: each(['byId', 'toId', 'pricePerShare', 'openedDay', 'until'], 'ends', 'with who named the price, or was to answer', 'partners.closeBuyoutsOf'),
-  Exec: { ...each(['personId', 'sinceDay', 'salaryM'], 'ends', 'if it was the dead', 'team.leaveAllPosts'), chosen: line('remembered', 'who chose them is no more, and answers for nothing', 'succession.closeAffairs') },
+  Exec: { ...each(['personId', 'sinceDay', 'salaryM'], 'ends', 'if it was the dead', 'team.leaveAllPosts'), chosen: line('remembered', 'who chose them is no more, and answers for nothing', 'succession.closeAffairs'), sought: line('stays', 'what they ask to lead it is asked of whoever is played') },
   Board: {
     size: line('stays', 'who counts the heads does not change while they vote'),
     seats: line('passes', 'those by right are of who has the shares now, the same day and during a vote too', 'board.syncBoard'),
@@ -288,5 +289,5 @@ export const PASSAGE = {
   SectorMarket: each(['size', 'growth', 'phase', 'phaseSince', 'heat', 'mood', 'sold', 'index'], 'stays', WORLD_GOES_ON),
   Settings: each(['autoPauseOnDecision', 'pauseThreshold', 'pauseOnOffers', 'pauseOnLife'], 'passes', 'of who plays'),
   Attention: each(['motionIds', 'bidIds'], 'begins', 'worked out again', 'governance.refreshAttention'),
-  Identities: each(['packId', 'title', 'companies', 'personIds', 'familyIds', 'drawnNames', 'taken'], 'stays', WORLD_GOES_ON),
+  Identities: each(['packId', 'title', 'companies', 'personIds', 'hired', 'familyIds', 'drawnNames', 'taken'], 'stays', WORLD_GOES_ON),
 } satisfies { [K in keyof Records]: Record<keyof Records[K], Line> };

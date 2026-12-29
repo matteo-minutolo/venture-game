@@ -62,7 +62,7 @@ export const chair = {
     proposeName: 'Proponi: {name}',
     now: 'oggi {role} in',
     free: 'senza incarichi',
-    pay: 'chiede {amount} al mese',
+    pay: 'chiede {amount} al mese', payPart: 'chiede {amount} al mese e {part} dell’azienda',
     asked: 'Compenso al mese',
     unavailable: 'Adesso non si può proporre: forse quella persona non è più disponibile.',
     waiting: 'Una proposta di questo tipo aspetta già la decisione del consiglio.',

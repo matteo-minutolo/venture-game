@@ -114,6 +114,7 @@ Nelle partite nuove la tassa la pagano tutti, anche le altre famiglie. Abbiamo r
 
 - **Velocità:** 1,00 – 1,07 volte il gioco pubblicato. Il limite è 1,15.
 - **Peso di un salvataggio dopo 200 anni:** 35,0 MB. Prima erano 33,3; il limite è 30.
+- **Quanto ne prendono le grandi famiglie:** al massimo 0,74 su 100, in dieci mondi interi. Il limite è 0,8.
 
 ## Errori trovati strada facendo
 

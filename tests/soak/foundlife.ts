@@ -8,18 +8,21 @@
  */
 import { characterView, checkInvariants, headerView, holdersOf, isInHand, portfolioView } from '../../src/engine';
 import { abilityOf } from '../../src/engine/abilities';
+import { blocOf } from '../../src/engine/blocs';
 import { syncBoard } from '../../src/engine/board';
 import { issueShares } from '../../src/engine/captable';
 import { fameOf } from '../../src/engine/fame';
+import { isHolding } from '../../src/engine/holdings';
+import { isEstablished } from '../../src/engine/houses';
 import { fadeOf } from '../../src/engine/ideaWorth';
 import { newId, transfer } from '../../src/engine/ledger';
 import { createPerson } from '../../src/engine/people';
 import { onPlayerPurchase, playerEscrow } from '../../src/engine/playerBooks';
 import { hash01 } from '../../src/engine/rng';
 import { appointCeo } from '../../src/engine/team';
-import { ABILITIES, WORLD } from '../../src/engine/types';
+import { ABILITIES, PUBLIC, WORLD } from '../../src/engine/types';
 import { trueValuation } from '../../src/engine/valuation';
-import type { Cents, Id, Stage, Tombstone, World } from '../../src/engine';
+import type { Cents, Company, Id, Stage, Tombstone, World } from '../../src/engine';
 import type { FounderRule } from './founders';
 import { middle } from './board';
 import { game, now } from './games';
@@ -264,23 +267,28 @@ export const able: Arrange = (w, me) => {
 
 /** How many companies they are put at the head of, their part of each, and what these are worth at least and at most. */
 const HEADED = 3, HEAD_PART = 0.3, HEADED_WORTH: readonly [number, number] = [1_000_000_00, 40_000_000_00];
+/** A fifth of it is what fifths of five may cost who has three hundred million (houseTricks.ts). */
+const GROWN_WORTH: readonly [number, number] = [HEADED_WORTH[0], 285_000_000_00];
 
 /**
  * Puts them at the head of three growing companies of others, with a part of each: what they are like as a leader shows there from the first day,
  * while hardly anybody comes to lead one by themself in ten years, and most of those who found one lose it. There is time for three.
  */
-export const headOfThree: Arrange = (w, me) => {
+export const headOfThree: Arrange = (w, me) => headOf(w, me, HEAD_PART, HEADED_WORTH, (c) => !c.listed && c.stage === 'growth');
+/** The same of three that have grown, with that part of each and nobody who has as much: their good years are to the credit of a name (prestige.ts), and those of companies still growing are not. */
+export const headOfThreeGrown = (part: number): Arrange => (w, me) => headOf(w, me, part, GROWN_WORTH, (c) => isEstablished(c) && !isHolding(c) && Object.entries(blocOf(w, c)).every(([id, shares]) => Number(id) === PUBLIC || shares < part * c.sharesOutstanding));
+function headOf(w: World, me: Id, part: number, [least, most]: readonly [number, number], isOne: (c: Company) => boolean): void {
   w.pack.params.team.attentionLimit *= HEADED;
-  const all = Object.values(w.companies).filter((c) => !c.listed && c.stage === 'growth' && trueValuation(w, c) >= HEADED_WORTH[0] && trueValuation(w, c) <= HEADED_WORTH[1]);
+  const all = Object.values(w.companies).filter((c) => isOne(c) && trueValuation(w, c) >= least && trueValuation(w, c) <= most);
   const drawn = all.map((c) => ({ c, u: hash01(w.seed, c.id, 717) })).sort((a, b) => a.u - b.u).slice(0, HEADED);
   for (const { c } of drawn) {
     const worth = trueValuation(w, c);
-    issueShares(w, c.id, me, Math.round((c.sharesOutstanding * HEAD_PART) / (1 - HEAD_PART)));
-    onPlayerPurchase(w, me, c.id, Math.round(HEAD_PART * worth));
+    issueShares(w, c.id, me, Math.round((c.sharesOutstanding * part) / (1 - part)));
+    onPlayerPurchase(w, me, c.id, Math.round(part * worth));
     appointCeo(w, c, me, 'founded');
     syncBoard(w, c);
   }
-};
+}
 
 const RELATIVES = 80, FAMILY_FUNDS = 5;
 

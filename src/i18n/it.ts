@@ -1970,6 +1970,8 @@ export const it = {
       laidOff: '{company} rinuncia a {person}, che seguiva {area}: in cassa restano pochi soldi.',
       resigned: '{person} dà le dimissioni da {company}, dove seguiva {area}.',
       poached: '{person} lascia {company}, dove seguiva {area}, per un’altra azienda.',
+      /** Where they go: a company of the player's, for which they have been asked. */
+      poachedBy: '{person} lascia {company}, dove seguiva {area}, e passa a {to}.',
       retired: '{person} va in pensione e lascia {company}, dove seguiva {area}.',
       died: 'Muore {person}, che in {company} seguiva {area}.',
     },

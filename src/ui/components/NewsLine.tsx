@@ -123,6 +123,7 @@ function teamTemplateOf({ kind, data, personName }: NewsView): string | undefine
   if (kind === 'ceoChanged') return (it.news.ceoChanged as Record<string, string>)[data.how as string];
   if (kind === 'execLeft' && named && area !== undefined) {
     const byReason: Record<string, string> = it.news.execLeft;
+    if (data.how === 'poached' && data.toName !== undefined) return byReason.poachedBy;
     return byReason[data.how as string] ?? byReason.unknown;
   }
   if (kind === 'execHired' && named && area !== undefined) return it.news.execHired;

@@ -5,6 +5,7 @@
 import { addMonths } from './calendar';
 import type { Cents, Company, Day, FoundedCompany, Id, World } from './types';
 import { isInHand } from './kin';
+import { rolesOf } from './roles';
 import { mulDiv } from './util';
 
 /** What is kept of a company for having been founded by the player; null if it was not. */
@@ -13,6 +14,24 @@ export const foundedOf = (w: World, companyId: Id): FoundedCompany | null => w.p
 /** The most that anybody asks a month to lead a company, whoever they are and whatever they leave: for a save to be believed. */
 export function mostAsked({ pack: { params: { team, founder } } }: World): Cents {
   return 50 * Math.max(founder.leaders.payM[1], ...Object.values(team.ceoPayM));
+}
+
+/**
+ * Whoever is played asks nothing of themself to lead a company (sought.ts): neither as an executive of theirs who had been sought by name, nor in a vote open on them. To be told when somebody comes to be
+ * played; and of a game saved before that was done, on opening it.
+ */
+export function asksOfThemself(w: World): void {
+  const { playerId } = w;
+  if (playerId === null) return;
+  for (const { companyId, kind, area } of rolesOf(w, playerId)) {
+    const exec = kind === 'cLevel' ? w.companies[companyId]?.execs[area!] : null;
+    if (exec?.personId === playerId) delete exec.sought;
+  }
+  for (const { id, companyId, kind, payload } of Object.values(w.motions)) {
+    if (kind !== 'replaceCeo' || payload.successorId !== playerId || w.companies[companyId]?.pendingMotionIds.includes(id) !== true) continue;
+    delete payload.payM;
+    delete payload.sharesPermille;
+  }
 }
 
 /** What the player promised a month to whom they chose to lead the company, when they founded it or later (`Company.ceoAsked`), as long as that person does; 0 otherwise. It is paid also where the post pays less. */

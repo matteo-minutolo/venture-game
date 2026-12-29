@@ -201,7 +201,7 @@ export const PASSAGE = {
   Books: each(['costBasis', 'costDay', 'lossCarry'], 'stays', 'of the holding, which goes on; those of who is played are in `PlayerState`'),
   OwnDeal: { ...each(['companyId', 'way', 'shares', 'value', 'day', 'felt'], 'stays', WITH_IT), withId: line('passes', 'the heir', 'ownDeals.passDealsOn'), who: line('passes', 'the heir in the place of the dead, and never against themself', 'ownDeals.passDealsOn') },
   Buyout: each(['byId', 'toId', 'pricePerShare', 'openedDay', 'until'], 'ends', 'with who named the price, or was to answer', 'partners.closeBuyoutsOf'),
-  Exec: { ...each(['personId', 'sinceDay', 'salaryM'], 'ends', 'if it was the dead', 'team.leaveAllPosts'), chosen: line('remembered', 'who chose them is no more, and answers for nothing', 'succession.closeAffairs'), sought: line('stays', 'what they ask to lead it is asked of whoever is played') },
+  Exec: { ...each(['personId', 'sinceDay', 'salaryM'], 'ends', 'if it was the dead', 'team.leaveAllPosts'), chosen: line('remembered', 'who chose them is no more, and answers for nothing', 'succession.closeAffairs'), sought: line('ends', 'if it was who is played now, for nobody asks anything of themself; of anybody else what they ask is asked of whoever is played', 'founded.asksOfThemself') },
   Board: {
     size: line('stays', 'who counts the heads does not change while they vote'),
     seats: line('passes', 'those by right are of who has the shares now, the same day and during a vote too', 'board.syncBoard'),
@@ -225,7 +225,7 @@ export const PASSAGE = {
     proposerId: line('remembered', 'who had asked for it; a deal of the dead with a holding, a change of a group they had asked for, or their candidacy, come to nothing (`termsChanged`, `candidateGone`)', 'governance.closeMotionsOf'),
     backers: line('ends', 'the dead among them', 'team.leaveAllPosts'),
     votes: line('passes', 'what the dead had said stands, said by each heir for the shares they have had, and by who sits in their seat; who had voted already has voted', 'heirVotes.sayAgain'),
-    payload: line('remembered', '`askedBy`, `personId`, `successorId`, `fromId`, `toId` may name the dead: see `proposerId`; who is named for a post and is no more is found out when it is carried out', 'governance.closeMotionsOf'),
+    payload: line('remembered', '`askedBy`, `personId`, `successorId`, `fromId`, `toId` may name the dead: see `proposerId`; who is named for a post and is no more is found out when it is carried out; what who is played now had asked to come is asked no more (`asksOfThemself`)', 'governance.closeMotionsOf'),
     asked: line('ends', 'nobody waits for that answer', 'governance.closeMotionsOf'),
     playerKnows: line('passes', 'who plays has read it, whoever is played: until the item is closed and carried out'), playerSaw: line('passes', 'the same: with the seat, into `PlayerState.bound`', 'succession.closeAffairs'),
     swayed: line('remembered', 'what traits had moved'), leans: line('remembered', 'who had leant, and why'),

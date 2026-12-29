@@ -326,6 +326,15 @@ describe('before it is done', () => {
     expect(text(dialog())).not.toMatch(/[Nn]on avrai più della metà/);
   });
 
+  test('what is in a holding all theirs counts as theirs, and it is said that the part comes out of it too', async () => {
+    await take({ ...LED, row: { ...LED.row!, myStake: 0.1 }, partThrough: 0.85 }, 'Livia Serra');
+    for (const part of ['Le quote che chiede escono dalle tue, e da quelle della tua holding.', 'da 95,0% a 50,0%', 'Non avrai più della metà delle quote']) expect(text(dialog())).toContain(part);
+    cleanup();
+    await take({ ...LED, row: { ...LED.row!, myStake: 0.6 }, partThrough: 0.3 }, 'Livia Serra');
+    expect(text(dialog())).toContain('Le quote che chiede escono dalle tue. ');
+    expect(text(dialog())).toContain('da 90,0% a 45,0%');
+  });
+
   test('an executive put forward by the board asks for a part of a small company: all of it is said before, as in the search', async () => {
     const rising = { ...CANDIDATES[0]!, payM: 4_000_00, sharesPermille: 120, post: { kind: 'cLevel' as const, companyId: 20, companyName: 'Alfa' } };
     const page = await company(SEATED, { candidates: [rising] });

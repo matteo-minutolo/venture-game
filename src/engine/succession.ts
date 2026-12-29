@@ -13,7 +13,7 @@ import { endDynasty } from './dynastyStory';
 import { divide, settleEstate, toldOf } from './estate';
 import { duesOf, worthForTax } from './estateTax';
 import { fameOf } from './fame';
-import { promiseAgain, promisesOf, takeUpFounded } from './founded';
+import { asksOfThemself, promiseAgain, promisesOf, takeUpFounded } from './founded';
 import { closeMotionsOf, isBoardVoting, pendingMotions } from './governance';
 import { copyOf } from './groupPreview';
 import { passSeats, sayAgain, saidByDead, speakAfterPassage } from './heirVotes';
@@ -270,6 +270,7 @@ export function passOn(w: World, heirId: Id, why: Exclude<Head['why'], 'founded'
   leaveTalent(w, heirId);
   // What the one before had promised them, to have them come, nobody owes to themself.
   for (const { companyId, kind } of rolesOf(w, heirId)) if (kind === 'ceo') delete w.companies[companyId]!.ceoAsked;
+  asksOfThemself(w);
   delete w.investorProfiles[heirId];
   for (const key of ['worked', 'inRed', 'lifeSince', 'traitYears', 'wantsChild', 'parted', 'pactsLeft', 'strain'] as const) delete state[key];
   Object.assign(state, {

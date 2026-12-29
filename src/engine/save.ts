@@ -13,6 +13,7 @@
 import { packColumns, unpackColumns } from './columns';
 import { loadDataPack, DataPackError } from './datapack';
 import { checkInvariants } from './invariants';
+import { asksOfThemself } from './founded';
 import { mendWedding } from './household';
 import { holdingsById } from './holdings';
 import { isLogoShape } from './logoShape';
@@ -510,6 +511,7 @@ export function deserialize(json: string): World {
   dropBrokenLogos(w);
   dropBrokenLooks(w);
   mendWedding(w);
+  asksOfThemself(w);
   return w;
 }
 

@@ -83,6 +83,30 @@ export function isAllTheirs(w: World, personId: Id, holdingId: Id): boolean {
   return true;
 }
 
+/**
+ * The holdings that are all theirs, they decide for, and could hand up today shares they have of that company, to whoever has them, all the way up to who is played; with how many. Nobody else has a part
+ * of what these have: it is given as if it were in their own hands (sought.ts).
+ */
+export function throughWhole(w: World, playerId: Id, companyId: Id): { holdingId: Id; shares: number }[] {
+  return Object.entries(companyOf(w, companyId).shares).flatMap(([key, shares]) => {
+    const holdingId = Number(key);
+    if (!isHoldingId(holdingId) || shares <= 0 || !isAllTheirs(w, playerId, holdingId)) return [];
+    const over = new Set([holdingId]);
+    for (const one of over) for (const id of holderIds(w, one)) if (isHoldingId(id)) over.add(id);
+    const isFree = [...over].every((id) => chargeBlock(w, playerId, id) === null && !isShort(w, id) && busyBlock(w, id) === null);
+    return isFree && giveBlock(w, holdingId, companyId, shares) === null ? [{ holdingId, shares }] : [];
+  });
+}
+
+/** Has those holdings hand up as many shares of the company as are missing, level by level, until who is played has them; or all there are. */
+export function bringUp(w: World, playerId: Id, companyId: Id, missing: number): void {
+  const wanted = (companyOf(w, companyId).shares[playerId] ?? 0) + missing;
+  for (;;) {
+    const left = wanted - (companyOf(w, companyId).shares[playerId] ?? 0), [first] = left > 0 ? throughWhole(w, playerId, companyId) : [];
+    if (first === undefined || !carryOutReshape(w, playerId, { c: 'handUp', holdingId: first.holdingId, companyId, shares: Math.min(left, first.shares) }).ok) return;
+  }
+}
+
 /** Why the player may not act for that holding; null if they may. */
 export function chargeBlock(w: World, playerId: Id, holdingId: Id): ErrorCode | null {
   const c = w.companies[holdingId];

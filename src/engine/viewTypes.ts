@@ -233,6 +233,8 @@ export interface CompanyView {
   founded: FoundedView | null;
   /** Of a small company that the player founded or leads: whoever is sought by name asks for a part of it to lead it, also once they are one of its executives. Absent otherwise. */
   leadAsksPart?: true;
+  /** Of the same: the part of it that the player has through holdings that are all theirs, 0..1, which may be given too. Absent if there is none. */
+  partThrough?: number;
   /** And some of its executives today are such: the company itself puts none of these at its head. */
   someAskPart?: true;
   /**

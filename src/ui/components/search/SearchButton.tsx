@@ -27,9 +27,9 @@ export function SearchButton({ post, title, label = t.open, disabled = false, de
   const close = () => {
     setOpen(false);
     keepSearch(null);
-    // Whoever had come back to it was on no button before.
-    if (wasReopened.current) requestAnimationFrame(() => button.current?.focus());
     wasReopened.current = false;
+    // Whoever had come back to it was on no button before; and what was done may have been said meanwhile, and be where the focus is.
+    requestAnimationFrame(() => document.activeElement === document.body && button.current?.focus());
   };
   return (
     <>

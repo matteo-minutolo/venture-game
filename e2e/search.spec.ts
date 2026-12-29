@@ -27,7 +27,8 @@ async function isWhole(page: Page): Promise<void> {
       const list = box.querySelector('.table-scroll')!, root = document.documentElement;
       return [box.scrollWidth - box.clientWidth, box.scrollHeight - box.clientHeight, list.scrollWidth - list.clientWidth, root.scrollWidth - innerWidth, root.scrollHeight - innerHeight];
     })).toEqual([0, 0, 0, 0, 0]);
-    // The rows on show, and what each cell says.
+    // The rows on show, and what each cell says: nothing of who they are is cut.
+    expect(await rows(page).evaluateAll((all) => all.flatMap((row) => [...row.querySelectorAll('.people-who span, .search-answer *')].filter((el) => el.scrollWidth > el.clientWidth + 1 && getComputedStyle(el).display !== 'inline').map((el) => el.textContent)))).toEqual([]);
     expect(await rows(page).evaluateAll((all) => all.flatMap((row) => [...row.children].filter((cell) => cell.scrollHeight > row.clientHeight).map((cell) => cell.textContent)))).toEqual([]);
   }
   await page.setViewportSize(SIZES[0]!);
@@ -47,7 +48,10 @@ test('whoever founds a company looks for who leads it among everybody, reads of 
   await expect(search(page).getByRole('status')).toContainText('persone verrebbero');
   await isWhole(page);
 
+  // The other order is on show before anybody is looked for down the list: it begins from its top.
+  const first = (await rows(page).first().textContent())!;
   await search(page).getByRole('combobox').selectOption({ label: 'Quanto chiede' });
+  await expect(rows(page).first()).not.toHaveText(first);
   await search(page).locator('.table-scroll').evaluate((list) => list.scrollTo(0, 74 * 60));
   const one = search(page).locator('[data-index="62"] a');
   const name = (await one.textContent())!;
@@ -74,6 +78,42 @@ test('whoever founds a company looks for who leads it among everybody, reads of 
   expect(errors).toEqual([]);
 });
 
+/** What was done is said, and the keyboard goes on from there: still so once the page has settled. */
+async function isHeard(page: Page, words: string): Promise<void> {
+  await expect(page.locator(':focus')).toContainText(words);
+  await page.waitForTimeout(700);
+  await expect(page.locator(':focus')).toContainText(words);
+}
+
+test('whoever is remembered by their company is found by it, and how to make a friend of them is said, with the way there', async ({ page }) => {
+  const errors = watchErrors(page);
+  await openWorld(page, 'wantedIdea', /./);
+  await openFirst(page);
+  await page.getByRole('button', { name: 'Cerca chi la guidi' }).click();
+  await search(page).getByRole('button', { name: 'Tutto il mercato' }).click();
+  await search(page).getByLabel('Solo chi verrebbe').uncheck();
+  await expect(search(page)).toContainText('Direbbe di no');
+  await isWhole(page);
+  const [, company] = /delegato di (.+)$/.exec((await rows(page).locator('.people-who > span > .quiet').filter({ hasText: 'delegato di' }).first().textContent())!)!;
+  await search(page).getByLabel('Cerca una persona o un’azienda').fill(company!);
+  await expect(search(page).getByRole('status')).not.toContainText('.');
+  for (const row of await rows(page).all()) await expect(row.getByRole('link').first()).toBeVisible();
+  await expect(rows(page).filter({ hasText: company! }).first()).toBeVisible();
+  await search(page).getByLabel('Cerca una persona o un’azienda').fill('');
+  await expect(search(page).getByRole('status')).toContainText('.');
+  await search(page).getByRole('button', { name: 'Persone che conosci' }).click();
+  await expect(search(page).getByRole('status')).not.toContainText('.');
+  await expect(search(page)).toContainText('L’amicizia nasce passando del tempo insieme');
+  await isWhole(page);
+  await search(page).getByRole('link', { name: /^Come si fa con / }).first().click();
+  await expect(page.locator(':focus')).toHaveText('Che cosa puoi fare');
+  await expect(page.getByTestId('person-gestures')).toBeInViewport({ ratio: 1 });
+  await expect(page.getByTestId('person-gestures')).toContainText(/amicizia/);
+  await page.goBack();
+  await expect(search(page).getByLabel('Solo chi verrebbe')).not.toBeChecked();
+  expect(errors).toEqual([]);
+});
+
 test('an executive found by name, with the keyboard alone', async ({ page }) => {
   const errors = watchErrors(page);
   await openWorld(page, 'leading');
@@ -81,7 +121,7 @@ test('an executive found by name, with the keyboard alone', async ({ page }) => 
   await page.getByRole('button', { name: /^Scegli chi assumere/ }).first().click();
   await page.getByRole('button', { name: 'Cerca qualcun altro' }).focus();
   await page.keyboard.press('Enter');
-  await expect(search(page).getByLabel('Cerca un nome')).toBeFocused();
+  await expect(search(page).getByLabel('Cerca una persona o un’azienda')).toBeFocused();
   await isWhole(page);
   const name = await nameOf(chosen(page).first());
   await page.keyboard.type(name);
@@ -115,6 +155,9 @@ test('a company of one’s own is handed over today, and the board is told whom 
   await asked(page).getByRole('button', { name: 'Conferma' }).click();
   await expect(search(page)).toHaveCount(0);
   await expect(page.locator('main')).toContainText(`${lead} diventa amministratore delegato`);
+  // Their desk is no longer there: it is said over the page, and the keyboard goes on from its top.
+  await expect(page.getByTestId('done-notice')).toContainText(`${lead} guida ora Verde Oro.`);
+  await isHeard(page, 'Verde Oro');
 
   await openWorld(page, 'chair');
   await openFirst(page);
@@ -127,10 +170,22 @@ test('a company of one’s own is handed over today, and the board is told whom 
   await asked(page).getByRole('button', { name: 'Conferma' }).click();
   await expect(page.getByTestId('waiting-motions')).toContainText(name);
   await expect(page.getByTestId('waiting-motions')).toContainText('al mese');
+  await isHeard(page, `Hai proposto ${name}`);
+
+  // Whoever has most of it and sits there no more asks the board for somebody by name.
+  await openWorld(page, 'chair');
+  await openFirst(page);
+  await page.getByRole('button', { name: 'Lascia il consiglio' }).click();
+  await asked(page).getByRole('button', { name: 'Conferma' }).click();
+  await page.getByRole('button', { name: 'Cerca chi la guidi' }).click();
+  const other = await nameOf(chosen(page).first());
+  await chosen(page).first().click();
+  await asked(page).getByRole('button', { name: 'Conferma' }).click();
+  await isHeard(page, `Hai proposto ${other}`);
   expect(errors).toEqual([]);
 });
 
-test('while time runs the search stays open, and the days go by', async ({ page }) => {
+test('while time runs the search stays open, and the days go by; Space stops it from there', async ({ page }) => {
   await openWorld(page, 'leading');
   await openFirst(page);
   await page.getByRole('button', { name: /^Scegli chi assumere/ }).first().click();
@@ -140,4 +195,12 @@ test('while time runs the search stays open, and the days go by', async ({ page 
   const day = await page.getByTestId('date').textContent();
   await expect(page.getByTestId('date')).not.toHaveText(day!, { timeout: 20_000 });
   await expect(rows(page).first()).toBeVisible();
+  await expect(search(page).getByTestId('search-time')).toContainText('il tempo corre');
+  await page.keyboard.press(' ');
+  await expect(search(page).getByTestId('search-time')).toContainText('il tempo è fermo');
+  await expect(search(page)).toBeVisible();
+  await page.keyboard.press('2');
+  await expect(search(page).getByTestId('search-time')).toContainText('il tempo corre');
+  await page.keyboard.press(' ');
+  await expect(search(page).getByTestId('search-time')).toContainText('il tempo è fermo');
 });

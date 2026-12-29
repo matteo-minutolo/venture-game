@@ -5,17 +5,19 @@ import type { WhyNot } from '../engine/types';
 export const search = {
   open: 'Cerca qualcun altro', openHand: 'Cerca chi la guidi',
   title: { lead: 'Chi vuoi alla guida?', join: 'Chi vuoi assumere per l’area {area}?' },
+  /** The window leaves time as it was: it is said there, for what says it elsewhere is under it. */
+  time: { still: '{date}, il tempo è fermo', runs: '{date}, il tempo corre' },
   /** The answers are the same all month. */
   lead: 'Per ognuno leggi se verrebbe e che cosa chiede. Le risposte valgono per tutto il mese.',
   close: 'Chiudi la ricerca',
   among: { label: 'Dove cercare', known: 'Persone che conosci', market: 'Tutto il mercato' } satisfies Record<SoughtAmong | 'label', string>,
-  name: 'Cerca un nome', sort: 'Ordina per',
+  name: 'Cerca una persona o un’azienda', sort: 'Ordina per',
   sorts: { ability: 'Quanto è capace', pay: 'Quanto chiede', opinion: 'Quanto ti stima' } satisfies Record<SoughtSort, string>,
   onlyComing: 'Solo chi verrebbe',
   count: { coming: '{n} persone verrebbero', one: 'Una persona verrebbe', all: '{total} persone, {n} verrebbero', allOne: '{total} persone, una verrebbe', allNone: '{total} persone, nessuna verrebbe', single: { yes: 'Una persona, e verrebbe', no: 'Una persona, e non verrebbe' } },
   list: 'Chi hai trovato',
   empty: {
-    name: 'Nessuno si chiama così, fra {where}.', nameComing: 'Nessuno con questo nome verrebbe. Togli «Solo chi verrebbe» per leggere perché.',
+    name: 'Fra {where} non c’è nessuno che si chiami così, o che lavori in un’azienda con questo nome.', nameComing: 'Nessuno con questo nome, o di un’azienda che si chiama così, verrebbe. Togli «Solo chi verrebbe» per leggere perché.',
     known: 'Fra le persone che conosci oggi nessuna verrebbe. Togli «Solo chi verrebbe» per leggere perché, o guarda in tutto il mercato.',
     market: 'Oggi nel mercato nessuno verrebbe. Togli «Solo chi verrebbe» per leggere perché.', nobody: 'Non conosci ancora nessuno a cui chiederlo.',
   },
@@ -23,7 +25,7 @@ export const search = {
   notNow: 'Adesso questo posto non lo puoi dare tu.',
   columns: { person: 'Persona', ability: 'Capacità', opinion: 'Ti stima', asks: 'Chiede', answer: 'Verrebbe?', act: 'Scelta' },
   noPost: 'Senza incarichi', unknown: 'Non vi conoscete',
-  part: '{part} dell’azienda',
+  part: '{part} dell’azienda', nothing: 'Non chiede niente',
   choose: 'Scegli', chooseName: 'Scegli {name}',
 
   yes: 'Verrebbe.', leaves: 'Lascerebbe {company}.', leavesSeats: 'Lascerebbe {company} e {n} posti in consiglio.', leavesSeat: 'Lascerebbe {company} e un posto in consiglio.', seats: 'Verrebbe, ma lascerebbe {n} posti in consiglio.', seat: 'Verrebbe, ma lascerebbe un posto in consiglio.',
@@ -33,11 +35,15 @@ export const search = {
   early: 'È presto per questo posto: imparerebbe in fretta, ma l’azienda ne risentirebbe.', unwanted: 'Avrebbe voluto un’altra vita: accetterebbe, ma se lo ricorderebbe.',
   no: 'Direbbe di no: {why}',
   why: {
-    tooOld: 'alla sua età non cerca più un posto.', stillStudies: 'sta ancora studiando.', alreadyThere: 'ha già un incarico in questa azienda.', rival: 'fra voi c’è una rivalità. Prima dovreste fare pace.',
-    ownCompany: 'lavora in un’azienda che è sua, e non la lascia.', noTime: 'ha già troppi impegni.', tooGood: 'cerca un’azienda più importante di questa.', betterPlace: 'sta meglio dov’è adesso.',
-    dislikes: 'non pensa bene di te.', wantsPart: 'vuole una parte dell’azienda, e tu non hai abbastanza quote da dare.',
+    tooOld: 'alla sua età non cerca più un posto.', stillStudies: 'sta ancora studiando.', alreadyThere: 'ha già un incarico in questa azienda.', rival: 'fra voi c’è una rivalità.',
+    ownCompany: 'lavora in un’azienda che è sua, e non la lascia.', noTime: 'ha già troppi impegni.', tooGood: 'cerca un’azienda più importante.', betterPlace: 'sta meglio dov’è adesso.',
+    dislikes: 'non ha una buona opinione di te.', wantsPart: 'vuole una parte dell’azienda, e tu non hai abbastanza quote da dare.',
   } satisfies Record<WhyNot, string>,
-  unless: { both: 'Verrebbe se ci fosse amicizia fra voi, o se tu avessi {stars} stelle di fama.', friend: 'Verrebbe se ci fosse amicizia fra voi.', fame: 'Verrebbe se tu avessi {stars} stelle di fama.', together: 'Verrebbe se ci fosse amicizia fra voi e tu avessi {stars} stelle di fama.', none: 'Per ora niente di quello che puoi fare cambierebbe la risposta.' },
+  unless: { both: 'Verrebbe se ci fosse amicizia fra voi, o se tu avessi {stars} stelle di fama.', friend: 'Verrebbe se ci fosse amicizia fra voi.', fame: 'Verrebbe se tu avessi {stars} stelle di fama.', together: 'Ci vorrebbero tutte e due le cose: amicizia fra voi, e {stars} stelle di fama per te.', peace: 'Prima dovreste fare pace.', none: 'Né l’amicizia né la fama basterebbero, per ora.' },
+  /** Said once, over the list, where one of the two would do for somebody on show. Nothing is promised: half of those who insist for five years do not become a friend. */
+  how: { friend: 'L’amicizia nasce passando del tempo insieme, con costanza e con poche persone: quando riesce, di solito servono da due a cinque anni.', fame: 'La fama cresce con i risultati delle tue aziende.' },
+  /** The way there is on their card. */
+  way: 'Come si fa', wayWith: 'Come si fa con {name}',
 
   // ---- Before it is done
   confirm: { founding: '{name} alla guida?', ceo: '{name} alla guida di {company}?', cLevel: 'Assumi {name}?' },
@@ -55,6 +61,8 @@ export const search = {
   losesHalf: 'Non avrai più della metà delle quote: gli altri soci insieme potranno mettere qualcun altro alla guida.',
   losesHalfWithPool: 'Quando avrai dato via anche le quote messe da parte per i dirigenti, non avrai più della metà: gli altri soci insieme potranno mettere qualcun altro alla guida.',
   startsBoard: 'Non sarai più l’unico socio, e nasce un consiglio: rotta e capitale li decide lui, non più tu da solo.',
+  /** Of an executive hired by a small company of the player's; and of the company, when it chooses by itself. */
+  wouldAsk: 'Per guidarla, un giorno, chiederebbe una parte delle tue quote.', noneRises: 'Non sceglierà uno dei dirigenti di oggi: per guidarla chiederebbe una parte delle tue quote, e quella la puoi dare solo tu.',
   /** The player leads it today. */
   youLeave: { today: 'Tu lasci la guida oggi.', vote: 'Se passa, tu lasci la guida.' },
   propose: 'Proponi',

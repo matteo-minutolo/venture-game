@@ -7,12 +7,13 @@ import type { KeyboardEvent, ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import type { Id, SoughtPost } from '../../../engine/types';
 import type { SoughtAmong, SoughtPage, SoughtQuery, SoughtSort, SoughtView } from '../../../engine/viewTypes';
-import { fmtNumber, fmtPay } from '../../../i18n/format';
+import { fmtDate, fmtNumber, fmtPay } from '../../../i18n/format';
 import { fill, it } from '../../../i18n/it';
 import { people, tieWord } from '../../../i18n/relations';
 import { search as t } from '../../../i18n/search';
 import { useFace } from '../../faces';
 import { useRelationsCount } from '../../reach';
+import { isOfTime } from '../../shortcuts';
 import { useStore } from '../../store';
 import type { SearchState } from '../../store';
 import { useSettled } from '../../useSettled';
@@ -25,7 +26,7 @@ import { signed } from '../person/Opinion';
 import { PersonFace } from '../person/Portrait';
 import { Segmented } from '../Segmented';
 import { Stars } from '../Stars';
-import { answerWords, fmtPart } from './words';
+import { answerWords, fmtPart, whatHelps } from './words';
 import './search.css';
 
 /** While a name is being written nobody is looked for. */
@@ -62,12 +63,16 @@ function Who({ row: { person, age, post, tie }, onOpen }: { row: SoughtView; onO
   );
 }
 
-function Verdict({ row, companyId }: { row: SoughtView; companyId: Id | null }) {
-  const { verdict, more } = answerWords(row, companyId);
+function Verdict({ row, companyId, onOpen }: { row: SoughtView; companyId: Id | null; onOpen(id: Id): void }) {
+  const { id, name } = row.person, { verdict, more, way } = answerWords(row, companyId);
   return (
     <span className={row.answer.comes ? 'search-answer comes' : 'search-answer'}>
       <strong>{verdict}</strong>
-      {more !== '' && <span className="quiet">{more}</span>}
+      {more !== '' && (
+        <span className="quiet">
+          {more}{way !== undefined && <> <Link to="person" params={{ personId: id, ask: true }} label={fill(t.wayWith, { name })} onFollow={() => onOpen(id)}>{t.way}</Link></>}
+        </span>
+      )}
     </span>
   );
 }
@@ -132,28 +137,31 @@ export function PeopleSearch({ post, title, kept, confirm, onClose }: Props) {
     ...(relationsCount ? [{ id: 'opinion', title: t.columns.opinion, width: '72px', cell: ({ opinion }: SoughtView) => <Opinion value={opinion} /> }] : []),
     {
       id: 'asks', title: t.columns.asks, width: '150px',
-      cell: ({ payM, sharesPermille }) => <span className="search-asks num"><span>{payM > 0 ? fill(t.aMonth, { pay: fmtPay(payM) }) : it.common.none}</span>{sharesPermille > 0 && <span>{fill(t.part, { part: fmtPart(sharesPermille) })}</span>}</span>,
+      cell: ({ payM, sharesPermille, asksNothing }) => <span className="search-asks num">{payM === 0 && sharesPermille === 0 ? (asksNothing === true ? t.nothing : it.common.none) : payM > 0 && <span>{fill(t.aMonth, { pay: fmtPay(payM) })}</span>}{sharesPermille > 0 && <span>{fill(t.part, { part: fmtPart(sharesPermille) })}</span>}</span>,
     },
-    { id: 'answer', title: t.columns.answer, width: 'minmax(250px, 1.5fr)', cell: (row) => <Verdict row={row} companyId={'companyId' in post ? post.companyId : null} /> },
+    { id: 'answer', title: t.columns.answer, width: 'minmax(250px, 1.5fr)', cell: (row) => <Verdict row={row} companyId={'companyId' in post ? post.companyId : null} onOpen={keep} /> },
     {
       id: 'act', title: t.columns.act, width: '88px',
       cell: (row) => row.answer.comes && <button type="button" className="control small" aria-label={fill(t.chooseName, { name: row.person.name })} onClick={(e) => { e.stopPropagation(); setPicked(row); }}>{t.choose}</button>,
     },
   ];
+  const helps = useMemo(() => whatHelps(page?.rows ?? []), [page]);
   const sorts = useMemo(() => (Object.keys(t.sorts) as SoughtSort[]).filter((one) => relationsCount || one !== 'opinion').map((value) => ({ value, label: t.sorts[value] })), [relationsCount]);
   const onKeyDown = (e: KeyboardEvent<HTMLElement>) => {
-    e.stopPropagation();
+    // Time obeys the keyboard here as everywhere (shortcuts.ts); what moves in the window is of nobody else.
+    if (!isOfTime(e)) e.stopPropagation();
     if (e.key === 'Escape') onClose();
     if (e.key === 'Tab') keepTabInside(e);
   };
   return createPortal(
     <div className="veil" onClick={(e) => e.stopPropagation()} onPointerDown={(e) => e.stopPropagation()} onMouseDown={(e) => e.target === e.currentTarget && e.preventDefault()}>
-      <div ref={box} className="dialog search" role="dialog" aria-modal="true" aria-labelledby={`${id}-title`} aria-describedby={`${id}-lead`} tabIndex={-1} onKeyDown={onKeyDown} data-testid="people-search">
+      <div ref={box} className="dialog search" role="dialog" aria-modal="true" data-time-goes-on aria-labelledby={`${id}-title`} aria-describedby={`${id}-lead`} tabIndex={-1} onKeyDown={onKeyDown} data-testid="people-search">
         <header>
           <div>
             <h2 id={`${id}-title`}>{title}</h2>
             <p id={`${id}-lead`} className="quiet">{t.lead}</p>
           </div>
+          <TimeNow />
           <button type="button" className="control" onClick={onClose}>{t.close}</button>
         </header>
         <div className="search-filters">
@@ -163,6 +171,7 @@ export function PeopleSearch({ post, title, kept, confirm, onClose }: Props) {
           <label className="check"><input type="checkbox" checked={onlyComing} onChange={(e) => choose(setOnlyComing)(e.target.checked)} />{t.onlyComing}</label>
         </div>
         <p className="quiet num search-count" role="status">{page !== null && of !== null && page.total > 0 && countText(page, of.onlyComing)}</p>
+        {(helps.friend || helps.fame) && <p className="quiet search-how">{[helps.friend && t.how.friend, helps.fame && t.how.fame].filter(Boolean).join(' ')}</p>}
         {page !== null && of !== null && (page.total === 0 ? <p className="empty">{emptyText(of)}</p> : (
           <DataTable
             label={t.list} columns={columns} total={page.total} rowAt={at} layout="tall" rowHeight={ROW_HEIGHT} rowTestId="sought" onScrollTo={setFirst} rowsKey={keyOf(of)}
@@ -175,6 +184,12 @@ export function PeopleSearch({ post, title, kept, confirm, onClose }: Props) {
     </div>,
     document.body,
   );
+}
+
+/** The bar that says it is under the window. */
+function TimeNow() {
+  const dateIso = useStore((s) => s.header?.dateIso), isStill = useStore((s) => s.speed === 0);
+  return dateIso === undefined ? null : <span className="quiet num search-time" data-testid="search-time">{fill(isStill ? t.time.still : t.time.runs, { date: fmtDate(dateIso) })}</span>;
 }
 
 function Opinion({ value }: { value: number | null }) {

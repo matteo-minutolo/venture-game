@@ -10,7 +10,7 @@
 .dialog.search h2 { margin-bottom: 2px; }
 
 .search-filters { display: flex; flex: none; flex-wrap: wrap; align-items: center; gap: 10px 18px; margin-top: 12px; }
-.search-name { width: 210px; height: 34px; padding: 0 10px; background: var(--ground); border: 1px solid var(--line-strong); color: var(--ink); font: 14px var(--sans); }
+.search-name { width: 270px; height: 34px; padding: 0 10px; background: var(--ground); border: 1px solid var(--line-strong); color: var(--ink); font: 14px var(--sans); }
 .search-sort select { height: 34px; padding: 0 8px; background: var(--ground); border: 1px solid var(--line-strong); color: var(--ink); font: 14px var(--sans); }
 .search-count { flex: none; min-height: 18px; margin: 8px 0 6px; }
 
@@ -30,3 +30,10 @@
 .found-others { display: flex; align-items: center; justify-content: space-between; gap: 18px; }
 .found-others .control { flex: none; }
 .proposals li > .control[aria-haspopup='dialog'] { grid-column: 1 / -1; justify-self: start; }
+
+/* The name of a company tells who somebody is: it is never cut, and takes a second line if it must. */
+.search .people-who > span:last-child > * { overflow: visible; white-space: normal; }
+.search .people-first { flex-wrap: wrap; gap: 0 10px; }
+.search-time { margin-left: auto; align-self: center; white-space: nowrap; }
+.dialog.search > .search-how { flex: none; margin: -2px 0 8px; font-size: 13px; }
+.gesture-friendship { font-size: 13px; }

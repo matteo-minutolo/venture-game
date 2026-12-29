@@ -37,6 +37,7 @@ import { isNoted } from './careers';
 import { noteDeed } from './deeds';
 import { recordStory } from './story';
 import { swayOf } from './sways';
+import { asksToRise } from './sought';
 import { leverOf } from './traits';
 import { ABILITIES, COURSES, PUBLIC, WORLD } from './types';
 import type { Company, Course, Day, Exec, ExecArea, Id, LeaveHow, Person, Role, World } from './types';
@@ -213,7 +214,8 @@ export function findCandidates(w: World, c: Company, post: ExecArea | 'ceo'): Id
   const reach = withinReach(w, c);
   const found = drawDistinct(w, w.talent, w.pack.params.team.candidatesPerSearch)
     .filter((id) => wouldJoin(w, c, post, id, reach));
-  if (post === 'ceo') found.push(...whoCouldRise(w, c));
+  // For a small company of the player's nobody can give in their name what one of its executives asks to lead it: it finds somebody else by itself.
+  if (post === 'ceo') found.push(...whoCouldRise(w, c).filter((id) => !asksToRise(w, c, id)));
   return found.sort((a, b) => a - b);
 }
 

@@ -7,6 +7,7 @@ import { relationOf } from '../kin';
 import { abilityStars, abilityView } from '../knowledge';
 import { EXEC_AREAS } from '../pay';
 import { age } from '../people';
+import { rolesOf } from '../roles';
 import { isTooEarly, isUnwanted, roadToLead } from '../placing';
 import { answerIfComing, answerOf, isSomebody, placeIn } from '../sought';
 import type { Answer, Place } from '../sought';
@@ -32,13 +33,14 @@ function soughtPlace(w: World, obs: Id, post: SoughtPost): { place: Place; road:
   return road === null ? null : { place: placeIn(w, c, 'ceo'), road };
 }
 
-/** Everybody who works at the top of a company, or looks for such a post, ascending. */
+/** Everybody who works at the top of a company or sits on its board, or looks for such a post, ascending. */
 function marketOf(w: World): Id[] {
   const ids = new Set(w.talent);
   for (const id of w.companyIds) {
     const c = w.companies[id]!;
     ids.add(c.ceoId);
     for (const area of EXEC_AREAS) if (c.execs[area] !== null) ids.add(c.execs[area].personId);
+    for (const { personId } of c.board?.seats ?? []) ids.add(personId);
   }
   return [...ids].sort((a, b) => a - b);
 }
@@ -47,6 +49,12 @@ const amongWhom = (w: World, obs: Id, among: SoughtAmong): Id[] => (among === 'k
 
 /** A text as it is looked for: whatever its accents and capitals. */
 const bare = (text: string): string => text.normalize('NFD').replace(/\p{M}/gu, '').replace(/[’`]/g, '\'').toLowerCase().trim();
+
+/** What somebody is found by: their name, and those of the companies where they have a post. */
+function wordsOf(w: World, id: Id): string {
+  const { firstName, lastName } = w.persons[id]!;
+  return bare([firstName, lastName, ...rolesOf(w, id).map(({ companyId }) => w.companies[companyId]?.name ?? '')].join(' '));
+}
 
 interface Found { id: Id; answer: Answer; looks: number; opinion: number | null }
 
@@ -62,6 +70,7 @@ function viewOf(w: World, obs: Id, place: Place, { id, answer, opinion }: Found)
   return {
     person: personRef(w, id), age: age(w, w.persons[id]!), ability: abilityView(w, obs, id, abilityFor(post)), post: mainPostOf(w, id), ...traitsKnown(w, obs, id),
     payM: answer.payM, sharesPermille: answer.sharesPermille, opinion,
+    ...(answer.comes && answer.payM === 0 && answer.sharesPermille === 0 && { asksNothing: true as const }),
     tie: tieWith(w, id)?.tie ?? (relation !== null && relation !== 'former' ? 'relative' : null),
     answer: !answer.comes ? { comes: false, why: answer.why, unless: answer.unless } : {
       comes: true, seats: answer.seats.length,
@@ -76,12 +85,14 @@ export function soughtView(w: World, obs: Id, { post, among, name, sort, onlyCom
   const where = stateOf(w, obs)?.gameOver === false ? soughtPlace(w, obs, post) : null;
   if (where === null) return { total: 0, coming: 0, road: 'atOnce', rows: [] };
   const { place, road } = where;
-  const wanted = bare(name), ability = abilityFor(place.post);
+  const wanted = bare(name).split(/\s+/).filter(Boolean), ability = abilityFor(place.post);
   const found: Found[] = [];
   let coming = 0;
   for (const id of amongWhom(w, obs, among)) {
-    const { firstName, lastName } = w.persons[id]!;
-    if (wanted !== '' && !bare(`${firstName} ${lastName}`).includes(wanted)) continue;
+    if (wanted.length > 0) {
+      const words = wordsOf(w, id);
+      if (!wanted.every((word) => words.includes(word))) continue;
+    }
     const answer = onlyComing ? answerIfComing(w, place, id) : answerOf(w, place, id);
     if (answer === null) continue;
     if (answer.comes) coming += 1;

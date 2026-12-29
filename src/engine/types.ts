@@ -1454,6 +1454,8 @@ export interface Identities {
   companies: Record<Id, { city: string | null; logo: string | null }>;
   /** Characters with the name of a real person, ascending. */
   personIds: Id[];
+  /** Of those, whom the file gives as head of the company they lead and not as its owner or founder, ascending: whatever shares the world has given them, they are a hired manager there. Absent in games begun before. */
+  hired?: Id[];
   /** The families with their surname, relatives made up by the game included. */
   familyIds: Id[];
   /** By company called otherwise, ended ones included, the name the game drew for it. */
@@ -1554,7 +1556,7 @@ export type SoughtPost =
  * for they founded it or have the largest part of it; have too much else to do; are too good for a company like that; have a post in a better one; or would come for a part of it
  * that the player has not to give.
  */
-export type WhyNot = 'tooOld' | 'stillStudies' | 'alreadyThere' | 'rival' | 'ownCompany' | 'noTime' | 'tooGood' | 'betterPlace' | 'wantsPart';
+export type WhyNot = 'tooOld' | 'stillStudies' | 'alreadyThere' | 'rival' | 'ownCompany' | 'noTime' | 'tooGood' | 'betterPlace' | 'wantsPart' | 'dislikes';
 
 /** Somebody who would lead a company to be founded, and what they ask for it. */
 export interface LeadOffer {

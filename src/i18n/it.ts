@@ -1959,6 +1959,8 @@ export const it = {
       retired: '{company} cambia amministratore delegato: chi c’era va in pensione. Arriva {person}.',
       died: '{company} cambia amministratore delegato: chi c’era è morto. Arriva {person}.',
     },
+    /** Whoever led it goes to a company of the player's, for which they have been asked: only the post left and where they go. */
+    ceoGoesTo: '{left} lascia la guida di {company} e passa a {to}. Arriva {person}.',
     /** The board had voted for somebody by name, who could no longer come. */
     ceoInstead: '{company} cambia amministratore delegato: chi c’era è stato rimosso con un voto. Era stato scelto il nome di {proposed}, che non è più disponibile: arriva {person}.',
     /** An executive who leaves, by why; `{area}` is what they looked after. */

@@ -1321,6 +1321,8 @@ export interface CandidateView {
   /** The one that post asks for. */
   ability: AbilityView;
   payM: Cents;
+  /** The part they ask for besides, out of the player's own: there only for an executive of a small company of the player's who is to lead it, and to be said by the command as `payM` is. */
+  sharesPermille?: number;
   /** Where they work now, if anywhere. */
   post: { kind: RoleKind; companyId: Id; companyName: string } | null;
   /** What the player knows of their character; left out if nothing. */
@@ -1344,7 +1346,7 @@ export interface SoughtQuery {
 }
 
 /** What would change their mind, each by itself: a friend they are not yet, or a player with so many stars of fame. Neither if nothing the player does would. */
-export interface WhatWouldDo { friend?: true; fameStars?: number }
+export interface WhatWouldDo { friend?: true; fameStars?: number; /** The two together, with those stars: there only if neither alone would do. */ together?: number }
 
 export type SoughtAnswerView =
   /** `leaves`: the post they would leave that day, to come; `seats`: on how many boards they would give up their place, for want of time. `isEarly`: a relative for whom it is too high. */
@@ -1359,6 +1361,8 @@ export interface SoughtView extends CandidateView {
   opinion: number | null;
   tie: Tie | 'relative' | null;
   answer: SoughtAnswerView;
+  /** They would come for nothing, neither pay nor shares: a relative, to lead what is still an idea. */
+  asksNothing?: true;
 }
 
 /** `total`: how many there are for what was asked; `coming`: how many of them would come. */

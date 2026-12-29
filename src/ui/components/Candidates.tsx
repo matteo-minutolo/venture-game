@@ -4,6 +4,8 @@ import type { ReactNode } from 'react';
 import type { CandidateView, CompanyRow } from '../../engine/viewTypes';
 import { fmtPay } from '../../i18n/format';
 import { fill, it } from '../../i18n/it';
+import { search } from '../../i18n/search';
+import { fmtPart } from './search/words';
 import { willMindIfPassed } from '../../i18n/relations';
 import { useRelationsCount } from '../reach';
 import { useSimQuery } from '../useSimQuery';
@@ -21,15 +23,19 @@ const t = it.chair;
 /** Each is also the name of its texts. */
 export type Opening = 'ceo' | 'director';
 
-function proposalOf(company: CompanyRow, opening: Opening, { person, payM }: CandidateView, hurts: string | null): Proposal {
+function proposalOf(company: CompanyRow, opening: Opening, { person, payM, sharesPermille }: CandidateView, hurts: string | null): Proposal {
   const words = { name: person.name, company: company.name };
   const { confirm, text, done } = t[opening];
   return {
     title: fill(confirm, words),
     text: fill(text, words),
-    facts: payM > 0 ? [{ label: t.candidate.asked, value: fmtPay(payM) }] : [],
+    facts: [
+      ...(payM > 0 ? [{ label: t.candidate.asked, value: fmtPay(payM) }] : []),
+      // Of a small company of the player's, an executive asks for a part to lead it: out of theirs, and said before.
+      ...(sharesPermille !== undefined ? [{ label: search.asksPart, value: fmtPart(sharesPermille) }, { label: search.mine, value: search.givesPart }] : []),
+    ],
     command: {
-      c: 'proposeMotion', companyId: company.id, kind: opening === 'ceo' ? 'replaceCeo' : 'appointIndependent', personId: person.id,
+      c: 'proposeMotion', companyId: company.id, kind: opening === 'ceo' ? 'replaceCeo' : 'appointIndependent', personId: person.id, ...(sharesPermille !== undefined && { payM, sharesPermille }),
     },
     ...(hurts !== null && { note: fill(willMindIfPassed, { name: hurts }) }),
     // Nothing to vote on before the meeting: time goes on.

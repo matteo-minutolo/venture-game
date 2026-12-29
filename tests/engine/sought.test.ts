@@ -341,13 +341,13 @@ describe('what comes of it', () => {
     expect(mine.ceoAsked).toBeUndefined();
   });
 
-  it('who asks for no more than the post pays is promised nothing', () => {
+  it('who asks for no more than the post pays is paid that, whatever it usually pays by then', () => {
     const id = w.talent[0]!;
     // The terms say something of that proposal alone.
     expect(applyCommand(w, { ...lead(id), kind: 'revokeIndependent' } as Command)).toEqual(no('notAllowed'));
     expect(mine.ceoId).toBe(me);
     expect(applyCommand(w, lead(id))).toEqual({ ok: true });
-    expect([mine.ceoId, mine.ceoAsked]).toEqual([id, undefined]);
+    expect([mine.ceoId, mine.ceoAsked, mine.ceoPayM]).toEqual([id, salaryFor(w, mine, id, 'ceo'), salaryFor(w, mine, id, 'ceo')]);
   });
 
   it('a board says no to who asks for more than the post pays, where the company could not pay it', () => {

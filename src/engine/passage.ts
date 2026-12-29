@@ -279,5 +279,5 @@ export const PASSAGE = {
   SectorMarket: each(['size', 'growth', 'phase', 'phaseSince', 'heat', 'mood', 'sold', 'index'], 'stays', WORLD_GOES_ON),
   Settings: each(['autoPauseOnDecision', 'pauseThreshold', 'pauseOnOffers', 'pauseOnLife'], 'passes', 'of who plays'),
   Attention: each(['motionIds', 'bidIds'], 'begins', 'worked out again', 'governance.refreshAttention'),
-  Identities: each(['packId', 'title', 'companies', 'personIds', 'familyIds', 'drawnNames', 'taken'], 'stays', WORLD_GOES_ON),
+  Identities: each(['packId', 'title', 'companies', 'personIds', 'hired', 'familyIds', 'drawnNames', 'taken'], 'stays', WORLD_GOES_ON),
 } satisfies { [K in keyof Records]: Record<keyof Records[K], Line> };

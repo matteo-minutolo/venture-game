@@ -1,5 +1,5 @@
 /** What the player may ask of somebody they know, or of somebody who knows whom they want to meet; what it takes; and what they answer. And when what came of it ends. */
-import { hasMentor, note, opinionOf, seenOpinion, setTie, tiesOf, tieWith } from './bonds';
+import { friendsByTime, hasMentor, note, opinionOf, seenOpinion, setTie, tiesOf, tieWith } from './bonds';
 import { addMonths, isoFromDay, monthsBetween, yearsBetween } from './calendar';
 import { meet } from './careers';
 import { abilityStars } from './knowledge';
@@ -16,6 +16,8 @@ import { addWorkNews } from './workIds';
 
 /** Keeps these draws apart from the others that start from an id. */
 const GESTURE_DRAW = 32;
+/** Among those draws, that of whether time together makes a friend: apart from those of who says yes (`GESTURE_KINDS`). */
+const FRIEND_DRAW = 10;
 /** How likely a yes is from who thinks nothing of the player, and how much more for each point of opinion. */
 const YES: Record<GestureKind, number> = { time: 0.75, peace: 0.8, mentor: 0.3, introduction: 0.5 };
 const A_POINT = 0.01;
@@ -129,8 +131,16 @@ function becomesFriend(w: World, personId: Id): boolean {
   const { friendFrom, friendYears } = w.pack.params.bonds.ties;
   // Of their own family they are what they are, and that says more.
   const relation = relationOf(w, w.playerId!, personId);
-  return (relation === null || relation === 'former') && opinionOf(w, personId, w.playerId!) >= friendFrom && yearsBetween(w.player!.met[personId]!, w.day) >= friendYears;
+  if (!(relation === null || relation === 'former') || yearsBetween(w.player!.met[personId]!, w.day) < friendYears) return false;
+  const opinion = opinionOf(w, personId, w.playerId!), { opinion: enough, chance } = friendsByTime(w);
+  if (opinion >= friendFrom) return true;
+  // Or for who has insisted: seeing one or two people often, and not everybody now and then.
+  return opinion >= enough && hash01(w.seed, personId, GESTURE_DRAW, FRIEND_DRAW, monthsBetween(w.startDay, w.day)) < chance / seenThisYear(w);
 }
+
+/** With how many people the player has spent time in the last year, today's included. */
+const seenThisYear = (w: World): number => Object.values(w.bonds)
+  .filter((bonds) => bonds.some(({ to, notes }) => to === w.playerId && notes.some(([kind, day]) => kind === 'timeTogether' && w.day - day < 365))).length;
 
 /** Asks it, and tells the player what they answer (`approached`). A no costs neither money nor time, but they are not to be asked again for a while. */
 export function carryOutGesture(w: World, playerId: Id, cmd: GestureCommand): CommandResult {

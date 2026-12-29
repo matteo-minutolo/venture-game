@@ -35,9 +35,9 @@ export const search = {
   why: {
     tooOld: 'alla sua età non cerca più un posto.', stillStudies: 'sta ancora studiando.', alreadyThere: 'ha già un incarico in questa azienda.', rival: 'fra voi c’è una rivalità. Prima dovreste fare pace.',
     ownCompany: 'lavora in un’azienda che è sua, e non la lascia.', noTime: 'ha già troppi impegni.', tooGood: 'cerca un’azienda più importante di questa.', betterPlace: 'sta meglio dov’è adesso.',
-    wantsPart: 'vuole una parte dell’azienda, e tu non hai abbastanza quote da dare.',
+    dislikes: 'non pensa bene di te.', wantsPart: 'vuole una parte dell’azienda, e tu non hai abbastanza quote da dare.',
   } satisfies Record<WhyNot, string>,
-  unless: { both: 'Verrebbe se ci fosse amicizia fra voi, o se tu avessi {stars} stelle di fama.', friend: 'Verrebbe se ci fosse amicizia fra voi.', fame: 'Verrebbe se tu avessi {stars} stelle di fama.', none: 'Per ora niente di quello che puoi fare cambierebbe la risposta.' },
+  unless: { both: 'Verrebbe se ci fosse amicizia fra voi, o se tu avessi {stars} stelle di fama.', friend: 'Verrebbe se ci fosse amicizia fra voi.', fame: 'Verrebbe se tu avessi {stars} stelle di fama.', together: 'Verrebbe se ci fosse amicizia fra voi e tu avessi {stars} stelle di fama.', none: 'Per ora niente di quello che puoi fare cambierebbe la risposta.' },
 
   // ---- Before it is done
   confirm: { founding: '{name} alla guida?', ceo: '{name} alla guida di {company}?', cLevel: 'Assumi {name}?' },

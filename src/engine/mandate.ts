@@ -307,7 +307,7 @@ function hire(w: World, player: Id, c: Company, { area, personId, payM }: Extrac
     const place = placeIn(w, c, area), problem = soughtProblem(w, place, personId, payM);
     if (problem !== null) return refuse(problem);
     const settle = leaveFor(w, personId, place), found = hireExec(w, c, area, personId);
-    settle();
+    settle(c);
     [found.salaryM, found.chosen] = [payM, true];
     noteWish(w, personId);
     return OK;

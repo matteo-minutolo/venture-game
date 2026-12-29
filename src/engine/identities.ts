@@ -12,6 +12,15 @@ import type { Company, Id, Identities, World } from './types';
 export const isReal = ({ identities, persons }: World, id: Id): boolean =>
   identities !== undefined && (identities.personIds.includes(id) || identities.familyIds.includes(persons[id]!.familyId));
 
+/**
+ * Whether somebody with a real name leads that company as a hired manager, whatever shares the world has given them: the file says so; or does not say, of a game begun before that was
+ * written down, and then nobody is said to have what was there when it began.
+ */
+export function isHiredByName({ identities, startDay }: World, c: Company, id: Id): boolean {
+  if (identities === undefined || c.foundedDay >= startDay || !identities.personIds.includes(id)) return false;
+  return identities.hired?.includes(id) ?? true;
+}
+
 /** What companies are, at the end of their names: `Alfa S.p.A.` and `Alfa` are the same name. */
 const LEGAL_FORMS = new Set([
   'spa', 'srl', 'sapa', 'scpa', 'scarl', 'inc', 'corp', 'corporation', 'co', 'company', 'ltd', 'limited', 'llc', 'plc',
@@ -99,6 +108,7 @@ export function tidyIdentities(w: World): void {
   const { identities } = w;
   if (identities === undefined) return;
   identities.personIds = identities.personIds.filter((id) => w.persons[id] !== undefined || w.past[id] !== undefined);
+  if (identities.hired !== undefined) identities.hired = identities.hired.filter((id) => identities.personIds.includes(id));
   identities.familyIds = identities.familyIds.filter((id) => w.families[id] !== undefined);
 }
 
@@ -111,13 +121,14 @@ export function identityProblems(w: World): string[] {
   const raw: unknown = w.identities;
   if (raw === undefined) return [];
   if (!isRecord(raw)) return ['identities: not a record'];
-  const { packId, title, companies, personIds, familyIds, drawnNames, taken } = raw;
+  const { packId, title, companies, personIds, hired = [], familyIds, drawnNames, taken } = raw;
   const problems: string[] = [];
   if (typeof packId !== 'string' || typeof title !== 'string') problems.push('identities: no name of a pack');
   if (!isRecord(companies) || !Object.values(companies).every((c) => isRecord(c) && isTextOrNull(c.city) && isTextOrNull(c.logo))) {
     problems.push('identities.companies: not all are identities');
   }
   if (!isListOf('number', personIds)) problems.push('identities.personIds: not a list of ids');
+  if (!isListOf('number', hired)) problems.push('identities.hired: not a list of ids');
   if (!isListOf('number', familyIds)) problems.push('identities.familyIds: not a list of ids');
   if (!isRecord(drawnNames) || !isListOf('string', Object.values(drawnNames))) problems.push('identities.drawnNames: not all are names');
   if (!isRecord(taken) || !isListOf('string', taken.companies) || !isListOf('string', taken.people)) {
@@ -133,6 +144,8 @@ export function identityProblems(w: World): string[] {
   const isCompany = (id: number) => w.companies[id] !== undefined || w.tombstones[id] !== undefined;
   unknown('companies', Object.keys(real), isCompany);
   unknown('personIds', people, (id) => w.persons[id] !== undefined || w.past[id] !== undefined);
+  const managers = (hired as Id[]);
+  if (managers.some((id, i) => !people.includes(id) || managers.indexOf(id) !== i)) problems.push('identities.hired: not each once, of who has a real name');
   unknown('familyIds', families, (id) => w.families[id] !== undefined);
   unknown('drawnNames', Object.keys(drawn), isCompany);
   // Without it the names drawn from here on would not be those of the same world.

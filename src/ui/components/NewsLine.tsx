@@ -119,6 +119,7 @@ function teamTemplateOf({ kind, data, personName }: NewsView): string | undefine
   const named = personName !== null || data.name !== undefined;
   const area = (it.news.area as Record<string, string>)[data.area as string];
   if (kind === 'ceoChanged' && data.how === 'dismissed' && data.proposed !== undefined) return it.news.ceoInstead;
+  if (kind === 'ceoChanged' && data.leftName !== undefined && data.toName !== undefined) return it.news.ceoGoesTo;
   if (kind === 'ceoChanged') return (it.news.ceoChanged as Record<string, string>)[data.how as string];
   if (kind === 'execLeft' && named && area !== undefined) {
     const byReason: Record<string, string> = it.news.execLeft;
@@ -206,6 +207,8 @@ function wordOf(n: NewsView, key: string): ReactNode {
       return setbackOf(n.data, n.companyName ?? it.common.none);
     case 'proposed':
       return n.data.proposed ?? it.common.none;
+    case 'left':
+      return <PersonLink id={Number(n.data.leftId)} name={String(n.data.leftName)} />;
     case 'founders':
       return <HolderNames people={n.founders} />;
     case 'amount':

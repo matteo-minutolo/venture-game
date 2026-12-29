@@ -9,6 +9,7 @@ import { meet } from './careers';
 import { fameOf, fameStars } from './fame';
 import { addMonths } from './calendar';
 import { isMinor, kinOf, relationOf } from './kin';
+import { FRIENDS_BY_TIME } from './migrations/search';
 import { countIn, countedOf, foretelling, leverAmong, leverOf, matchOf, traitsOf } from './traits';
 import type { Ability, Bond, Company, Day, Id, Note, NoteKind, Tie, TraitId, World } from './types';
 import { addWorkNews } from './workIds';
@@ -328,6 +329,9 @@ export const leansTowards = (w: World, holderId: Id, towards: Id, what: 'vote' |
   (towards === w.playerId ? w.pack.params.bonds.moves[what] * tiltOf(w, holderId, towards) : leverOf(w, towards, 'warmth', companyId));
 
 // ---- Ties
+
+/** How time together makes friends; those of a game begun before it did are not in its pack. */
+export const friendsByTime = (w: World): { opinion: number; chance: number } => w.pack.params.bonds.ties.byTime ?? FRIENDS_BY_TIME;
 
 /**
  * Why a tie began or ended; `died`: with who had it; `affront`: something the player did against them; `cooled`: they no longer think well of the player;

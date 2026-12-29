@@ -16,10 +16,10 @@ export function answerWords({ answer }: Pick<SoughtView, 'answer'>, companyId: I
     const isFromHere = leaves !== null && leaves.companyId === companyId;
     return { verdict: isFromHere ? t.fromHere : fill(verdict, words), more: [isEarly === true && t.early, isUnwanted === true && t.unwanted].filter(Boolean).join(' ') };
   }
-  const { why, unless: { friend, fameStars } } = answer;
-  const words = { stars: fameStars === undefined ? '' : fmtStars(fameStars) };
+  const { why, unless: { friend, fameStars, together } } = answer;
+  const needed = fameStars ?? together, words = { stars: needed === undefined ? '' : fmtStars(needed) };
   // Of a post they cannot have at all there is nothing that would do, and it is plain from the reason.
   const isOpen = why === 'tooGood' || why === 'betterPlace';
-  const unless = friend === true ? (fameStars === undefined ? t.unless.friend : t.unless.both) : fameStars !== undefined ? t.unless.fame : isOpen ? t.unless.none : '';
+  const unless = friend === true ? (fameStars === undefined ? t.unless.friend : t.unless.both) : fameStars !== undefined ? t.unless.fame : together !== undefined ? t.unless.together : isOpen ? t.unless.none : '';
   return { verdict: fill(t.no, { why: t.why[why] }), more: fill(unless, words) };
 }

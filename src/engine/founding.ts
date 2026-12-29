@@ -294,9 +294,10 @@ export function placeToFound(w: World, playerId: Id, sectorId: string): Place | 
   if (sector === undefined) return null;
   const c = newborn(w, sector), load = attentionToLead(w), reach = withinReach(w, c);
   const room = w.pack.params.team.attentionLimit - load;
+  const few = new Set(leadersFor(w, playerId, sectorId).map(({ personId }) => personId));
   return {
     post: 'ceo', c: null, young: 1, key: -1 - w.pack.sectors.indexOf(sector), reach, leadReach: reach, appeal: appeal(w, c), load,
-    few: new Set(leadersFor(w, playerId, sectorId).map(({ personId }) => personId)),
+    few, monthly: few,
     // The same that is asked of the month's few.
     comesAnyway: (id, ability) => isOpenToPosts(w, id) && attentionOf(w, id) <= room && ability <= w.pack.params.bonds.moves.reach * likingSeen(w, id),
     usual: (id) => askedToLead(w, playerId, id),
@@ -398,10 +399,10 @@ function found(w: World, playerId: Id, cmd: Founding): CommandResult {
   const ceoId = lead?.personId ?? playerId;
   // Before it is there: a company is not judged as one more of those its founder has to follow.
   const quality = ideaQuality(w, playerId, sectorId);
-  const settle = lead === null ? null : leaveFor(w, ceoId, { c: null, load: attentionToLead(w) });
+  const settle = lead === null ? null : leaveFor(w, ceoId, { c: null, load: attentionToLead(w), post: 'ceo' });
   leaveTalent(w, ceoId);
   const c = bornCompany(w, { sectorId, name: cmd.name.trim(), quality, ceoId });
-  settle?.();
+  settle?.(c);
   if (lead !== null) c.ceoPayM = lead.payM;
 
   const spent = Math.round(capital * rules.cost);

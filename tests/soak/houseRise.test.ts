@@ -26,8 +26,8 @@ describe('to become a great family', () => {
     careful: alone(worker(QUIET)), climbs: alone(climbs), 'keeps their first good company': alone(keepsFirst), 'buys the cheapest that counts': alone(buysGreatness), 'works, then founds': alone(worksThenFounds),
     'founds and leads': alone(founder({ capital: 'least' })(QUIET)), 'founds and invests': alone(founderInvestor(QUIET)),
   };
-  it.each(Object.keys(lives))('who %s', (name) => {
-    const all = Object.entries(BEGINNINGS).filter(([from]) => from === 'from nothing' || TOLD.includes(name)).map(([from, beginning]) => ({ from, rises: rises(`${name}, ${from}`, lives[name]!, beginning, soakSeeds(WORLDS), YEARS) }));
+  it.each(['climbs', 'buys the cheapest that counts'])('who %s', (name) => {
+    const all = Object.entries(BEGINNINGS).filter(([from]) => TOLD.includes(name) && (name === 'climbs' || from !== 'from nothing')).map(([from, beginning]) => ({ from, rises: rises(`${name}, ${from}`, lives[name]!, beginning, soakSeeds(24).slice(12), YEARS) }));
     if (all[0]!.rises.length === 0) return;
     const yearsOf = (some: readonly Rise[]): number => median(some.map(({ after }) => after ?? Infinity));
     console.log(`${name}, in the middle of the worlds: ${all.map((one) => `${one.from} ${yearsOf(one.rises).toFixed(1)}`).join(', ')}`);

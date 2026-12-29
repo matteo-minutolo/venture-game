@@ -233,6 +233,9 @@ export function setRate(w: World, rate = w.pack.params.estate.tax.rate): void {
 export function liveGenerations({ rate, dies, ...setup }: Omit<Passage, 'will' | 'heir' | 'years'> & { dies: boolean }): { net: Cents; start: Cents; commands: boolean; there: boolean; taxPaid: Cents; asked: number[]; bankrupt: boolean } {
   const { w, me, companyId, children } = founderOf(setup);
   setRate(w, rate);
+  // Nobody of theirs marries into a great family, whose fortune would be counted with their own (see dynasties.test.ts).
+  const { houses } = w.pack.params;
+  w.pack = { ...w.pack, params: { ...w.pack.params, houses: { ...houses, ways: { ...houses.ways, ours: 0 } } } };
   const start = netOfFamily(w), act = advised(companyId), asked: number[] = [];
   if (dies) writeWill(w, 'all', children);
   else appointCeo(w, w.companies[companyId]!, null, 'resigned');

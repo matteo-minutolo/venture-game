@@ -4,6 +4,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import rawEstate from '../../src/datapacks/fittizio-it/estate.json';
+import type { World } from '../../src/engine/types';
 import type { Rule } from './board';
 import { bestChild, dynast, dynastyRatio, gainWasher, idleDynasty, keptAtPassage, longLife, parker, playDynasties, relay, serialWidow, taxDodger, thenKeeps, toAll, toOne, triedByDynasty, withoutChildren } from './dynasties';
 import type { DynastyGame, Line } from './dynasties';
@@ -14,7 +15,14 @@ import { CAREFUL, careful, median, soakSeeds, STRATEGIES } from './players';
 const LONG = 6_000_000;
 const SEEDS = 10, YEARS = 100;
 /** Rich enough on the first day for the tax to be more than a trifle. */
-const RICH = { years: YEARS, endowment: 50_000_000_00 };
+const RICH = { years: YEARS, endowment: 50_000_000_00, adjust: amongOrdinaryPeople };
+/**
+ * What is measured here is what it costs to die and what is left by it, with all that the family has together. Since there are great families one child in three marries into one, and those they have married were counted with
+ * the rest: a family that did nothing had a hundred times the start after a century, and who was played no more than before. What such a wedding brings is measured in houseTricks.test.ts; here nobody has one.
+ */
+function amongOrdinaryPeople(w: World): void {
+  w.pack.params.houses.ways.ours = 0;
+}
 
 /** Played once for all the tests that ask for it. */
 let ordinary: DynastyGame[] | undefined;
@@ -72,7 +80,7 @@ describe('a family that leaves what it has', () => {
 describe('three generations against one long life', () => {
   const lives: Record<string, Rule> = { invests: () => careful(), founds: founderInvestor({ done: () => undefined, of: () => undefined }) };
   it.each(Object.keys(lives))('who %s ends with less for dying, whoever has it', (name) => {
-    const begins = { years: YEARS, endowment: name === 'founds' ? 5_000_000_00 : 50_000_000_00 };
+    const begins = { years: YEARS, endowment: name === 'founds' ? 5_000_000_00 : 50_000_000_00, adjust: amongOrdinaryPeople };
     const [long, one] = ([['one long life', longLife], ['all to one', toOne]] as const).map(([how, line]) => playDynasties(`${name}, ${how}`, line(lives[name]!), soakSeeds(SEEDS), begins)) as [DynastyGame[], DynastyGame[]];
     // Who invests and leaves it to all alike is `dynast`.
     const many = name === 'invests' ? dynasts() : playDynasties(`${name}, to all alike`, toAll(lives[name]!), soakSeeds(SEEDS), begins);

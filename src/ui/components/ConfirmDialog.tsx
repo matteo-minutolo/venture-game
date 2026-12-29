@@ -18,6 +18,8 @@ export interface Proposal {
   /** `help` explains a figure to whoever asks. */
   facts: { label: string; value: ReactNode; help?: string }[];
   note?: string;
+  /** What it may cost for years, and is not to be missed among the rest. */
+  warning?: string;
   command: Command;
   /** A deal on shares: how it would change the board of the company is shown, if it would, or `always`. */
   board?: { companyId: Id; change: BoardPreviewChange; stakePerSeat: number; conditional?: boolean; always?: boolean };
@@ -60,6 +62,8 @@ interface DialogProps {
   text: string;
   facts?: Proposal['facts'];
   note?: ReactNode;
+  /** As in `Proposal`. */
+  warning?: string;
   /** What the button that does it says. */
   action?: string;
   /** Says what is missing before it can be done. */
@@ -76,7 +80,7 @@ interface DialogProps {
 
 /** Asks before doing something, while time waits, and stays open if it could not be done. */
 export function Dialog({
-  title, text, facts = [], note, action = it.common.confirm, disabled = false, isWide = false, children, act, onDone, onCancel,
+  title, text, facts = [], note, warning, action = it.common.confirm, disabled = false, isWide = false, children, act, onDone, onCancel,
 }: DialogProps) {
   const sending = useRef(false);
   const [busy, setBusy] = useState(false);
@@ -141,6 +145,7 @@ export function Dialog({
             </dl>
           )}
           {children}
+          {warning !== undefined && <p className="dialog-warning">{warning}</p>}
           {note !== undefined && <div className="quiet dialog-note">{note}</div>}
           {refusal !== null && (
             <p className="refusal" role="alert">
@@ -169,13 +174,13 @@ export function ConfirmDialog({ proposal, onDone, onCancel }: {
   onCancel(): void;
 }) {
   const run = useStore((s) => s.run);
-  const { title, text, facts, note, command, refusals, board, quiet } = proposal;
+  const { title, text, facts, note, warning, command, refusals, board, quiet } = proposal;
   const act = async () => {
     const refusal = await run(command, { quiet });
     return refusal && (refusals?.[refusal] ?? it.errors[refusal]);
   };
   return (
-    <Dialog title={title} text={text} facts={facts} note={note} act={act} onDone={onDone} onCancel={onCancel}>
+    <Dialog title={title} text={text} facts={facts} note={note} warning={warning} act={act} onDone={onDone} onCancel={onCancel}>
       {board !== undefined && <DealBoardPreview {...board} />}
     </Dialog>
   );

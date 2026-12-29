@@ -248,7 +248,7 @@ export function PurchaseForm({ view, row, done, onDone }: FormProps) {
     title: fill(t.confirm, { target: target.name }),
     text: fill(t.text, { company: row.name, target: target.name }),
     facts,
-    note: now?.feud === undefined ? t.premiumNote : `${t.premiumNote} ${feudText('takeover', now.feud)}`,
+    note: t.premiumNote, ...(now?.feud !== undefined && { warning: feudText('takeover', now.feud) }),
     command: { c: 'askPurchase', companyId: row.id, targetId: target.id, premiumPermille: Number(premium) },
     refusals: {
       ...mandate.block, notAllowed: t.refused, notFound: t.refused, noCash: t.noCash, conflict: t.conflict, cooldown: t.cooldown, outOfRange: t.range,

@@ -401,7 +401,7 @@ describe('what they ask for', () => {
     fireEvent.click(radios[0]!);
     press('Continua');
     // A family with a part of it may take offence: it is said before it is asked.
-    expect(screen.getByRole('dialog').textContent).toContain('Ne hanno una parte i Capobianco. Se votano contro e la vendita passa lo stesso, le vostre famiglie entrano in lite');
+    expect(screen.getByRole('dialog').querySelector('.dialog-warning')!.textContent).toContain('Ne hanno una parte i Capobianco. Se votano contro e la vendita passa lo stesso, le vostre famiglie entrano in lite');
     fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Annulla' }));
     press('30%');
     press('Continua');

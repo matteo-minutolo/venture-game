@@ -385,7 +385,8 @@ describe('before it is done', () => {
         const page = await company({ ...one, ...(i === 3 && holder) }, { sought: soughtIn(KNOWN, MARKET, 'vote') });
         page.known.jobPreview = null;
         await road(page);
-        if (one === view) expect(text(dialog()), `road ${i}`).toContain(words);
+        // On a line of its own, as a warning: not among the grey ones.
+        if (one === view) expect(text(dialog().querySelector('.dialog-warning')!), `road ${i}`).toContain(words);
         else expect(text(dialog()), `road ${i}`).not.toContain('in lite');
         cleanup();
       }

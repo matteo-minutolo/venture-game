@@ -39,7 +39,7 @@ function proposalOf(company: CompanyRow, view: CompanyView, opening: Opening, { 
     command: {
       c: 'proposeMotion', companyId: company.id, kind: opening === 'ceo' ? 'replaceCeo' : 'appointIndependent', personId: person.id, ...(sharesPermille !== undefined && { payM, sharesPermille }),
     },
-    ...((hurts !== null || feud !== null) && { note: [hurts !== null && fill(willMindIfPassed, { name: hurts }), feud].filter(Boolean).join(' ') }),
+    ...(hurts !== null && { note: fill(willMindIfPassed, { name: hurts }) }), ...(feud !== null && { warning: feud }),
     // Nothing to vote on before the meeting: time goes on.
     quiet: true,
     refusals: {

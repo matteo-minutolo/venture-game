@@ -137,7 +137,7 @@ function MyselfDialog({ row, playerId, outgoing, feud, onDone, onCancel }: { row
     return why && (why === 'alreadyOpen' ? t.candidate.waiting : why === 'notAllowed' ? refused : it.errors[why]);
   };
   return (
-    <Dialog title={confirm} text={fill(text, { company: row.name })} note={[pay, outgoing !== null && relationsCount && fill(willMindIfPassed, { name: outgoing }), feud].filter(Boolean).join(' ')} act={act} onDone={onDone} onCancel={onCancel}>
+    <Dialog title={confirm} text={fill(text, { company: row.name })} note={[pay, outgoing !== null && relationsCount && fill(willMindIfPassed, { name: outgoing })].filter(Boolean).join(' ')} warning={feud ?? undefined} act={act} onDone={onDone} onCancel={onCancel}>
       {change !== null && now !== undefined && <AttentionChange preview={change} now={now} />}
       {change !== null && change.salaryLost > 0 && <p className="dialog-line">{fill(t.ceo.me.salary, { amount: fmtPay(change.salaryLost) })}</p>}
     </Dialog>

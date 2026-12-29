@@ -69,14 +69,14 @@ interface Asking {
 function proposalOf({ row, kind, threshold, toBoard, person, closeAsks, hurts, feud, noneRises }: Asking): Proposal {
   const { what, toBoard: whatToBoard } = t.proposal[kind];
   const words = { company: row.name, person: person?.name ?? '' };
-  const minds = [hurts !== null && fill(willMindIfPassed, { name: hurts }), feud].filter(Boolean).map((line) => `${line} `).join('');
+  const minds = hurts === null ? '' : `${fill(willMindIfPassed, { name: hurts })} `, warning = feud === null ? {} : { warning: feud };
   const command = { c: 'proposeMotion', companyId: row.id, kind, ...(person !== null && { personId: person.id }) } as const;
   if (toBoard) {
     return {
       title: t.confirmToBoard,
       text: [fill(whatToBoard ?? what, words), noneRises && search.noneRises].filter(Boolean).join(' '),
       facts: [],
-      note: minds + t.confirmToBoardNote,
+      note: minds + t.confirmToBoardNote, ...warning,
       command,
       // Nothing to vote on now: time goes on.
       quiet: true,
@@ -89,7 +89,7 @@ function proposalOf({ row, kind, threshold, toBoard, person, closeAsks, hurts, f
     title: t.confirm,
     text: [fill(what, words), noneRises && search.noneRises, effect, t.confirmRules[threshold], kind === 'liquidation' && (closeAsks === undefined ? founding.closing : founding.closingAsks[closeAsks])].filter(Boolean).join(' '),
     facts: [],
-    note: minds + t.confirmNote,
+    note: minds + t.confirmNote, ...warning,
     command,
     refusals: { alreadyOpen: t.alreadyOpen },
     done: t.proposed,

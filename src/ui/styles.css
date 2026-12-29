@@ -294,6 +294,11 @@ button:disabled {
   margin-top: 8px;
 }
 
+.dialog-warning {
+  margin: 8px 0 12px;
+  color: var(--weak);
+}
+
 .opening {
   position: relative;
   display: flex;

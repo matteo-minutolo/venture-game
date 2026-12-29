@@ -62,7 +62,7 @@ import { rolesOf, seatOf, stepExperienceYear } from './roles';
 import { stepSuccessYear } from './success';
 import { COURSES } from './types';
 import type { Company, EstatePart, Id, Motion, News, World } from './types';
-import { bringSought, stillComes } from './sought';
+import { bringSought, partIsThere, stillComes } from './sought';
 import { insertAscending } from './util';
 
 /** Days for which a company stays up for sale after its shareholders decide so. */
@@ -123,6 +123,11 @@ function applyMotion(w: World, m: Motion, later: Motion[]): boolean {
         const named = m.payload.successorId ?? null;
         const comes = named !== null && named !== company.ceoId
           && (named === w.playerId ? isInGame(w) && !isMinor(w, named) : wouldLead(w, company, named) || stillComes(w, company, m));
+        // Who has asked for a part of the company comes for that part: without it nothing of what was voted is done, and who leads it stays.
+        if (comes && named !== w.playerId && !partIsThere(w, company, m)) {
+          voidMotion(w, m, 'partGone');
+          break;
+        }
         // With nobody named, the player may be asked first: until they answer, whoever leads the company stays.
         if (named === null && !isHolding(company) && succession(w, company, 'dismissed')) break;
         if (comes && isHolding(company)) company.holding.votedIn = named;

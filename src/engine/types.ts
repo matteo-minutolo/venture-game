@@ -724,7 +724,7 @@ export type PowerBlock =
  * CEO it was about had gone; whoever it named for a seat or for the chair could not
  * take it; nobody sat on the board any more.
  */
-export type VoidWhy = 'companyEnded' | 'ceoChanged' | 'candidateGone' | 'boardEmpty' | 'notNeeded' | 'raising' | 'cashChanged' | 'termsChanged' | 'priceChanged' | 'notInTime';
+export type VoidWhy = 'companyEnded' | 'ceoChanged' | 'candidateGone' | 'boardEmpty' | 'notNeeded' | 'raising' | 'cashChanged' | 'termsChanged' | 'priceChanged' | 'notInTime' | 'partGone';
 
 /** Why a round that was decided does not open: nobody would come, they would put in less, they would not pay that price, the shares are no longer as many, or closing the company is being voted on. */
 export type NotOpened = 'nobody' | 'less' | 'price' | 'shares' | 'closing';

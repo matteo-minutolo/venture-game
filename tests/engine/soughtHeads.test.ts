@@ -1,5 +1,6 @@
 /** The head of a great company comes to lead that of the player, for they are friends or for the player is famous: who may, on what conditions, and what is said of it (R280). */
 import { beforeEach, describe, expect, it } from 'vitest';
+import { syncBoard } from '../../src/engine/board';
 import { note, opinionOf, seenOpinion, setTie, tieWith } from '../../src/engine/bonds';
 import { bearChild } from '../../src/engine/children';
 import { setExtra } from '../../src/engine/columns';
@@ -21,12 +22,12 @@ import type { Answer, Place } from '../../src/engine/sought';
 import { appointCeo, candidatesFor, findCandidates, hireExec, standingFor } from '../../src/engine/team';
 import { advanceDay } from '../../src/engine/tick';
 import { ABILITIES, WORLD } from '../../src/engine/types';
-import type { Command, Company, ExecArea, Id, TraitId, World } from '../../src/engine/types';
+import type { Command, Company, ExecArea, Id, Motion, TraitId, World } from '../../src/engine/types';
 import { gestureViews } from '../../src/engine/views/life';
 import { candidatesView } from '../../src/engine/views/career';
-import { companyView, newsView, soughtView } from '../../src/engine/views';
+import { companyView, newsView, retirementView, soughtView } from '../../src/engine/views';
 import type { SoughtQuery } from '../../src/engine/viewTypes';
-import { mkBoard, mkCompany, mkPerson, smallWorld, withPlayer } from './helpers';
+import { mkBoard, mkCompany, mkHolding, mkPerson, smallWorld, withPlayer } from './helpers';
 
 const M = 1_000_000_00, YEAR = 365.2425;
 const no = (error: string) => ({ ok: false, error });
@@ -466,6 +467,143 @@ describe('an executive who is to lead a small company of the player’s', () => 
     expect(findCandidates(w, other, 'ceo')).toContain(theirs);
     expect(companyView(w, me, other.id).leadAsksPart).toBeUndefined();
     expect(candidatesFor(w, other, 'ceo', WORLD)[0]).toBe(theirs);
+  });
+
+  describe('and the part of the company it asks for', () => {
+    /** An early company with a board, led by the player, who has put to it somebody without a post, on the terms they ask. */
+    function proposed(): { c: Company; id: Id; m: Motion; part: number } {
+      const c = small('early');
+      delete w.player!.founded![c.id]!.lean;
+      transfer(w, WORLD, c.id, 5 * M, 'seed');
+      transferShares(w, c.id, me, mkPerson(w).id, Math.round(0.1 * c.sharesOutstanding));
+      mkBoard(w, c, [me, mkPerson(w).id, mkPerson(w).id]);
+      const id = mkPerson(w, { skill: 0.3 }).id;
+      likes(id, 60, true);
+      const { payM, sharesPermille } = toLead(c, id);
+      expect(sharesPermille).toBeGreaterThan(50);
+      expect(applyCommand(w, { c: 'proposeMotion', companyId: c.id, kind: 'replaceCeo', personId: id, payM, sharesPermille })).toEqual({ ok: true });
+      const m = Object.values(w.motions).find((one) => one.companyId === c.id && one.payload.successorId === id)!;
+      return { c, id, m, part: Math.floor((sharesPermille * c.sharesOutstanding) / 1000) };
+    }
+    /** Day after day, with a yes of all who sit there, until it is settled. */
+    function voted(c: Company, { id }: Motion): void {
+      for (let day = 0; day < 200 && (w.motions[id]!.status === 'open' || c.pendingMotionIds.includes(id)); day++) {
+        for (const { personId } of c.board!.seats) if (w.day >= w.motions[id]!.votingFromDay) w.motions[id]!.votes[personId] ??= 'yes';
+        advanceDay(w);
+        expect(checkInvariants(w)).toEqual([]);
+      }
+    }
+    const own = (c: Company) => c.shares[me] ?? 0;
+    const mine = (name: string, others: [Id, number][] = [], ceoId = me) => mkHolding(w, { name, ceoId, holders: [[ceoId, 100], ...others], cash: M });
+    const into = (holdingId: Id, c: Company, shares: number, from = me) => { transferShares(w, c.id, from, holdingId, shares); syncBoard(w, c); };
+
+    it('is given whole on the day of the vote, also out of the holdings that are all the player’s, however many there are one over the other', () => {
+      for (const levels of [0, 1, 2]) {
+        const { c, id, m, part } = proposed(), before = own(c);
+        let to = levels === 0 ? null : mine(`Cima ${levels}`).id;
+        if (levels === 2) to = mkHolding(w, { name: 'Fondo', ceoId: me, holders: [[to!, 100]], cash: M }).id;
+        if (to !== null) into(to, c, before - 1);
+        voted(c, m);
+        expect([c.ceoId, c.shares[id], w.motions[m.id]!.status], `${levels}`).toEqual([id, part, 'passed']);
+        expect(own(c) + (to === null ? 0 : c.shares[to] ?? 0)).toBe(before - part);
+        w.companies[c.id]!.name = `Prima ${levels}`;
+      }
+    });
+
+    it('or they do not come, whatever has become of those shares since, and it is said why; who leads it stays', () => {
+      const others = mkPerson(w).id;
+      const ways: [string, (c: Company) => void][] = [
+        ['in a holding with others in it', (c) => into(mine('Con altri', [[others, 1]]).id, c, own(c) - 1)],
+        ['given', (c) => { const son = bearChild(w, [me], w.day - 9_000); transferShares(w, c.id, me, son, own(c) - 1); syncBoard(w, c); }],
+        ['sold', (c) => { transferShares(w, c.id, me, others, own(c) - 1); syncBoard(w, c); }],
+        ['one short', (c) => { const m = Object.values(w.motions).find((one) => one.companyId === c.id && one.payload.sharesPermille !== undefined)!; transferShares(w, c.id, me, others, own(c) - Math.floor((m.payload.sharesPermille! * c.sharesOutstanding) / 1000) + 1); syncBoard(w, c); }],
+      ];
+      for (const [what, away] of ways) {
+        const { c, id, m } = proposed();
+        away(c);
+        voted(c, m);
+        expect([c.ceoId, c.shares[id] ?? 0], what).toEqual([me, 0]);
+        expect(w.motions[m.id], what).toMatchObject({ status: 'void', voidWhy: 'partGone' });
+        expect(JSON.stringify(deserialize(serialize(w)))).toBe(JSON.stringify(w));
+        c.name = `Dopo ${what}`;
+      }
+    });
+
+    it('is counted, when it is asked, on what the player has through those holdings too, and on no other', () => {
+      const { c, id } = proposed(), all = own(c), whole = mine('Tutta mia').id, shared = mine('Con altri', [[mkPerson(w).id, 1]]).id;
+      into(whole, c, all - 1);
+      expect(toLead(c, id)).toMatchObject({ comes: true });
+      expect(companyView(w, me, c.id).partThrough).toBeCloseTo((all - 1) / c.sharesOutstanding, 6);
+      into(shared, c, all - 1, whole);
+      expect(toLead(c, id)).toMatchObject({ comes: false, why: 'wantsPart' });
+      expect(companyView(w, me, c.id).partThrough).toBeUndefined();
+    });
+
+    it('is as it was after two holdings have become one, or with a pact among relatives', () => {
+      const { c, id, m, part } = proposed(), [one, other] = [mine('Una').id, mine('Altra').id];
+      into(one, c, own(c) - 1);
+      expect(applyCommand(w, { c: 'mergeHoldings', fromId: one, intoId: other })).toEqual({ ok: true });
+      voted(c, m);
+      expect([c.ceoId, c.shares[id]]).toEqual([id, part]);
+    });
+  });
+
+  describe('for a relative who then is played', () => {
+    /** A grown son hired by the search in a small company with a board; and the player has died, or retired, and he is played. */
+    function heir(how: 'died' | 'retired'): { c: Company; son: Id } {
+      const c = small('seed'), son = bearChild(w, [me], w.day - 11_000);
+      setExtra(w.persons[son]!, 'upbringing', undefined);
+      expect(hire(c, son)).toEqual({ ok: true });
+      expect(c.execs.finance!.sought).toBe(true);
+      transferShares(w, c.id, me, mkPerson(w).id, Math.round(0.1 * c.sharesOutstanding));
+      mkBoard(w, c, [me, mkPerson(w).id, mkPerson(w).id]);
+      w.wills[me] = { day: w.day, heirId: son, shares: {}, cash: [], rest: [[son, 1000]] };
+      if (how === 'died') {
+        w.persons[me]!.deathDay = w.day + 1;
+        advanceDay(w);
+        expect(applyCommand(w, { c: 'chooseHeir', personId: son })).toEqual({ ok: true });
+      } else {
+        w.persons[me]!.birthDay = w.day - 26_000;
+        expect(applyCommand(w, { c: 'retire', heirId: son, tax: retirementView(w, me, son)!.tax })).toEqual({ ok: true });
+      }
+      expect(w.playerId).toBe(son);
+      return { c, son };
+    }
+
+    it.each(['died', 'retired'] as const)('there is no part to ask of themself: they may propose themself (%s)', (how) => {
+      const { c, son } = heir(how);
+      expect(c.execs.finance).toMatchObject({ personId: son });
+      expect(c.execs.finance!.sought).toBeUndefined();
+      for (let i = 0; i < 400 && c.ceoId === me; i++) advanceDay(w);
+      w.day += 400;
+      expect(applyCommand(w, { c: 'proposeMotion', companyId: c.id, kind: 'replaceCeo', personId: son })).toEqual({ ok: true });
+    });
+
+    it('nor in a game saved with the mark still there', () => {
+      const { c } = heir('retired');
+      c.execs.finance!.sought = true;
+      const again = deserialize(serialize(w));
+      expect(again.companies[c.id]!.execs.finance!.sought).toBeUndefined();
+      delete c.execs.finance!.sought;
+      expect(JSON.stringify(again)).toBe(JSON.stringify(w));
+    });
+
+    it('a vote open on him, on the terms he had asked, is on no terms once he is played', () => {
+      const c = small('seed'), son = bearChild(w, [me], w.day - 11_000);
+      setExtra(w.persons[son]!, 'upbringing', undefined);
+      w.day += 1_000;
+      appointCeo(w, c, mkPerson(w).id, 'resigned');
+      w.day += 1_000;
+      transferShares(w, c.id, me, mkPerson(w).id, Math.round(0.1 * c.sharesOutstanding));
+      mkBoard(w, c, [me, mkPerson(w).id, mkPerson(w).id]);
+      const { payM, sharesPermille } = toLead(c, son);
+      expect(applyCommand(w, { c: 'proposeMotion', companyId: c.id, kind: 'replaceCeo', personId: son, payM, sharesPermille })).toEqual({ ok: true });
+      w.persons[me]!.birthDay = w.day - 26_000;
+      expect(applyCommand(w, { c: 'retire', heirId: son, tax: retirementView(w, me, son)!.tax })).toEqual({ ok: true });
+      const votes = Object.values(w.motions).filter(({ id, payload }) => payload.successorId === son && c.pendingMotionIds.includes(id));
+      expect(votes).toHaveLength(1);
+      expect(votes[0]!.payload).not.toHaveProperty('payM');
+    });
   });
 
   it('is paid what was agreed, also if the post would usually pay a little more or less by then', () => {

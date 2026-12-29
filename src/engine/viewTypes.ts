@@ -237,6 +237,8 @@ export interface CompanyView {
   leadAsksPart?: true;
   /** If who leads it were sent away, the feud that would begin with their family (`feudIfDismissed`). Absent where there would be none. */
   dismissFeud?: FeudAheadView;
+  /** Of the same: the part of it that the player has through holdings that are all theirs, 0..1, which may be given too. Absent if there is none. */
+  partThrough?: number;
   /** And some of its executives today are such: the company itself puts none of these at its head. */
   someAskPart?: true;
   /**

@@ -20,7 +20,7 @@ import { TRAIT_WHATS } from './marks';
 import { MOST_DEALS } from './ownDeals';
 import { EXEC_AREAS } from './pay';
 import { ABILITIES, ALLIANCE_REASONS, CONDITIONS, DEED_KINDS, FAMILY_KINDS, FEUD_REASONS, HEAD_WHYS, HOLDING_SECTOR, HOUSE_NEWS, MILESTONES, NOTE_KINDS, SCHOOL_LEVELS, SCHOOLS, TIES } from './types';
-import type { DeedKind, House, HouseTie, LeaveHow, MilestoneKind, Motion, News, RefusalWhy, RoleKind, RoundOver, VoidWhy, World } from './types';
+import type { Cents, DeedKind, House, HouseTie, LeaveHow, MilestoneKind, Motion, News, RefusalWhy, RoleKind, RoundOver, VoidWhy, World } from './types';
 
 export const isRecord = (x: unknown): x is Record<string, unknown> =>
   typeof x === 'object' && x !== null && !Array.isArray(x);
@@ -290,7 +290,7 @@ function postsDamage(
 }
 
 const MOTION_STATES: readonly Motion['status'][] = ['open', 'passed', 'rejected', 'void'];
-const VOID_REASONS: readonly VoidWhy[] = ['companyEnded', 'ceoChanged', 'candidateGone', 'boardEmpty', 'notNeeded', 'raising', 'cashChanged', 'termsChanged', 'priceChanged', 'notInTime'];
+const VOID_REASONS: readonly VoidWhy[] = ['companyEnded', 'ceoChanged', 'candidateGone', 'boardEmpty', 'notNeeded', 'raising', 'cashChanged', 'termsChanged', 'priceChanged', 'notInTime', 'partGone'];
 
 /** That somebody was inclined towards the player, or against them; or, for their families, towards somebody else. */
 const isLean = (lean: unknown): boolean => isRecord(lean) && Number.isSafeInteger(lean.who) && (lean.towards === undefined || (Number.isSafeInteger(lean.towards) && lean.why === 'house'))
@@ -302,6 +302,7 @@ function motionDamage(
   motion: Record<string, unknown>,
   problems: string[],
   numbers: (what: string, record: unknown, fields: string[]) => void,
+  mostPayM: Cents,
 ): void {
   const { body, deferredOnce, backers, votes, status, kind, payload, voidWhy, asked, playerKnows, playerSaw, swayed, leans, waitsSince } = motion;
   if (waitsSince !== undefined && !Number.isSafeInteger(waitsSince)) problems.push(`${what}.waitsSince: not a day`);
@@ -323,7 +324,13 @@ function motionDamage(
     }
   }
   if (!isRecord(payload)) problems.push(`${what}.payload: not a record`);
-  else numbers(`${what}.payload`, payload, Object.keys(payload));
+  else {
+    numbers(`${what}.payload`, payload, Object.keys(payload));
+    // What who is to lead the company has asked: it is paid, and given, as it stands.
+    const { payM, sharesPermille } = kind === 'replaceCeo' ? payload : {};
+    if (payM !== undefined && (!isAmount(payM) || (payM as number) > mostPayM)) problems.push(`${what}.payload.payM: not what anybody asks`);
+    if (sharesPermille !== undefined && (!isAmount(sharesPermille) || (sharesPermille as number) > 1000)) problems.push(`${what}.payload.sharesPermille: not a part of a company`);
+  }
   if (voidWhy !== undefined && !VOID_REASONS.includes(voidWhy as VoidWhy)) problems.push(`${what}.voidWhy: not a reason`);
   numbers(what, motion, ['votingFromDay', 'deadlineDay', 'order']);
   if (typeof deferredOnce !== 'boolean') problems.push(`${what}.deferredOnce: neither true nor false`);
@@ -823,7 +830,7 @@ export function damageIn(w: World): string[] {
     if (isRecord(round)) roundDamage(`rounds.${key}`, round, problems);
   }
   for (const [key, motion] of Object.entries<unknown>(w.motions)) {
-    if (isRecord(motion)) motionDamage(`motions.${key}`, motion, problems, numbers);
+    if (isRecord(motion)) motionDamage(`motions.${key}`, motion, problems, numbers, mostAsked(w));
   }
   // Read by the page of a person, and each 1 January by who is remembered.
   for (const [key, past] of Object.entries<unknown>(w.past)) {

@@ -24,6 +24,7 @@ import { SEARCH_OF_BEFORE } from './migrations/search';
 import { EXEC_AREAS, salaryFor } from './pay';
 import { age, personName } from './people';
 import { isUnwanted, roadToLead } from './placing';
+import { bringUp, throughWhole } from './reshape';
 import { giveAway, mayHandOver } from './playerBooks';
 import { openProposal } from './proposals';
 import { hash01 } from './rng';
@@ -61,6 +62,8 @@ export interface Place {
   monthly: ReadonlySet<Id>;
   /** Where who leads has a part of the company: the month's few, who look for such a post themself; whoever is sought by name knows that they are wanted (`shareAsked`). */
   few?: ReadonlySet<Id>;
+  /** How many shares of the company the player has to give, worked out once (`mayGive`). */
+  gives?: number;
   /** What they would ask if they had no post to leave. */
   usual(personId: Id): { payM: Cents; sharesPermille: number };
 }
@@ -251,13 +254,16 @@ function caseOf(w: World, place: Place, personId: Id): Case {
   };
 }
 
+/** How many shares of the company the player has to give: their own, but for those they may have to give back or have promised, and those of the holdings that are all theirs. */
+const mayGive = (w: World, c: Company): number => mayHandOver(w, c) + throughWhole(w, w.playerId!, c.id).reduce((sum, { shares }) => sum + shares, 0);
+
 /** The shares of the company there is that make that part of it. */
 const partOf = (c: Company, permille: number): number => Math.floor((permille * c.sharesOutstanding) / 1000);
 
 /** Whether what they ask of the company is more than the player has to give: nobody else gives anything. */
 function lacksPart(w: World, place: Place, one: Case): boolean {
   if (place.c === null || place.few === undefined) return false;
-  return partOf(place.c, termsOf(w, place, one).sharesPermille) > mayHandOver(w, place.c);
+  return partOf(place.c, termsOf(w, place, one).sharesPermille) > (place.gives ??= mayGive(w, place.c));
 }
 
 /** What still keeps somebody who could come, if they stand so with the player; null if nothing does. */
@@ -379,6 +385,9 @@ export function answerIfComing(w: World, place: Place, personId: Id): Answer | n
   return verdict.comes ? { ...termsOf(w, place, one), ...verdict } : null;
 }
 
+/** The part of the company, 0..1, that the player has through holdings that are all theirs, and may give as if it were in their own hands. */
+export const partThrough = (w: World, c: Company): number => throughWhole(w, w.playerId!, c.id).reduce((sum, { shares }) => sum + shares, 0) / c.sharesOutstanding;
+
 /** Whether that is a small company that the player founded or leads: whoever is sought to lead it asks for a part of it. */
 export const leadAsksPart = (w: World, c: Company): boolean =>
   w.playerId !== null && w.player?.gameOver === false && !isHolding(c) && isPlayersTeam(w, c) && searchRules(w).young[c.stage] > 0;
@@ -431,9 +440,12 @@ export function leaveFor(w: World, personId: Id, place: Pick<Place, 'c' | 'load'
 
 /** What was agreed with somebody who has come to lead the company is what they are paid, also where the post would usually pay less; and they have the part of it they asked for, out of the player's. */
 function settleIn(w: World, c: Company, payM: Cents, sharesPermille: number): void {
-  const personId = c.ceoId, shares = Math.min(partOf(c, sharesPermille), mayHandOver(w, c));
+  const personId = c.ceoId, part = partOf(c, sharesPermille);
   if (personId === w.playerId) return;
   if (payM > 0) [c.ceoPayM, c.ceoAsked] = [payM, payM];
+  const missing = part - mayHandOver(w, c);
+  if (missing > 0) bringUp(w, w.playerId!, c.id, missing);
+  const shares = Math.min(part, mayHandOver(w, c));
   if (shares <= 0) return;
   const founded = foundedOf(w, c.id);
   if (founded !== null && w.day === c.foundedDay) {
@@ -470,11 +482,20 @@ export function proposeSought(w: World, playerId: Id, companyId: Id, personId: I
   return { ok: true };
 }
 
-/** Whether whoever was voted for, found among everybody, would still come: they have given their word on what they ask, but may have changed their life since. */
+/**
+ * Whether whoever was voted for, found among everybody, would still come: they have given their word on what they ask, but may have changed their life since. Whether the part they asked for is still there
+ * is another matter (`partIsThere`).
+ */
 export function stillComes(w: World, c: Company, m: Motion): boolean {
   const { successorId, payM } = m.payload;
-  return payM !== undefined && successorId !== undefined && !isHolding(c) && isSomebody(w, successorId) && answerOf(w, placeIn(w, c, 'ceo'), successorId).comes;
+  if (payM === undefined || successorId === undefined || isHolding(c) || !isSomebody(w, successorId)) return false;
+  const answer = answerOf(w, placeIn(w, c, 'ceo'), successorId);
+  return answer.comes || answer.why === 'wantsPart';
 }
+
+/** Whether the part of the company that whoever was voted for has asked can be given whole today: they come for all of it, or not at all. */
+export const partIsThere = (w: World, c: Company, { payload: { payM, sharesPermille = 0 } }: Motion): boolean =>
+  payM === undefined || sharesPermille === 0 || (w.playerId !== null && partOf(c, sharesPermille) <= mayGive(w, c));
 
 /** Carries out what was voted: they leave what they have, `appoint` puts them at the head of the company, and they are paid what was agreed. */
 export function bringSought(w: World, c: Company, m: Motion, appoint: () => void): void {

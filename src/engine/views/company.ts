@@ -16,7 +16,7 @@ import { age } from '../people';
 import { redView } from './red';
 import { hash01 } from '../rng';
 import { feudIfDismissed } from '../houseTies';
-import { asksToRise, leadAsksPart } from '../sought';
+import { asksToRise, leadAsksPart, partThrough } from '../sought';
 import { governanceView } from '../teamViews';
 import { PUBLIC } from '../types';
 import type { Company, Id, World } from '../types';
@@ -182,7 +182,7 @@ function liveView(w: World, obs: Id, c: Company): CompanyView {
     ...mandateView(w, obs, c),
     founded: foundedView(w, obs, c),
     ...(dismissFeud !== null && { dismissFeud }),
-    ...(obs === w.playerId && leadAsksPart(w, c) && { leadAsksPart: true as const, ...(Object.values(c.execs).some((exec) => exec !== null && asksToRise(w, c, exec.personId)) && { someAskPart: true as const }) }),
+    ...(obs === w.playerId && leadAsksPart(w, c) && { leadAsksPart: true as const, ...(partThrough(w, c) > 0 && { partThrough: partThrough(w, c) }), ...(Object.values(c.execs).some((exec) => exec !== null && asksToRise(w, c, exec.personId)) && { someAskPart: true as const }) }),
     ...(red !== null && { red }),
     ...(holding !== null && { holding }),
     ...(pact !== null && { pact }),

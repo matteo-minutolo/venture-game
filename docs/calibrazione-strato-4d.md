@@ -84,16 +84,37 @@ Trenta mondi, salvo dove è scritto. «Volte» vuol dire: rispetto a chi vive la
 
 - **Per quarant'anni non rende.** Tu hai circa quello che avevi all'inizio. Poi chi hai sposato eredita: in 20 mondi su 30 la famiglia ha più di cinquanta volte l'inizio.
 - **Quei soldi non sono tuoi.** Li avrà vostro figlio, se la partita continua con lui.
-- **SECOLO**
+- **Se poi giochi con vostro figlio, è una scommessa.** Dieci mondi, cent'anni, e tutti sposano sempre il più ricco. Contro una famiglia che fonda e continua con i figli:
+
+| Che cosa succede dopo cent'anni a chi si gioca | Mondi |
+|---|---|
+| Ha da 6,6 a 47 volte tanto | 4 |
+| Ha da 0,24 a 0,71 volte tanto | 3 |
+| È fallito prima | 3 |
+
+- **Dopo quarant'anni ha 0,02 volte quello di chi fonda.** Chi vince, vince tardi.
+- **Lo lasciamo così**: è la strada di chi cresce una dinastia, ed è lenta e incerta. La famiglia paga la tassa a ogni morte.
 
 ## Morire, con le grandi famiglie
 
-MORIRE
+Nelle partite nuove la tassa la pagano tutti, anche le altre famiglie. Abbiamo rifatto le prove di «Eredità», su dieci mondi, con i figli che non sposano grandi famiglie: così si vede solo che cosa costa morire.
+
+| Che cosa si prova | Ora | In «Eredità» | Limite |
+|---|---|---|---|
+| Investe, tutto a un figlio, dopo cent'anni | 0,45 volte chi non muore mai | 0,65 | 1 |
+| Fonda, tutto a un figlio, dopo cent'anni | 0,54 | 0,72 | 1 |
+| La famiglia che non fa niente, dopo cent'anni | 0,70 | 0,66 | 0,60 |
+| Dona presto e si ritira appena può | 0,49 volte chi tiene tutto | 0,22 | 1 |
+| Tre morti in 66 anni, trenta mondi | 1,11 (da 0,68 a 2,17) | 0,62 (da 0,48 a 0,94) | 1 |
+
+- **Morire non è diventato un affare.** Sulle tre morti trenta mondi non bastano: il valore vero può stare sotto uno o sopra. Lo dirà meglio la prova finale.
+- **Con i matrimoni veri, la famiglia tutta insieme ha molto di più.** Ma sono soldi di chi i figli hanno sposato. Chi si gioca, a metà strada fra i mondi, ha più o meno quanto aveva prima.
 
 ## Quanto rallenta
 
 - **Velocità:** 1,00 – 1,07 volte il gioco pubblicato. Il limite è 1,15.
 - **Peso di un salvataggio dopo 200 anni:** 35,0 MB. Prima erano 33,3; il limite è 30.
+- **Quanto ne prendono le grandi famiglie:** al massimo 0,74 su 100, in dieci mondi interi. Il limite è 0,8.
 
 ## Errori trovati strada facendo
 
@@ -111,4 +132,38 @@ MORIRE
 
 ## Che cosa resta fuori dai limiti
 
-FUORI
+Sui mondi 1 – 30. «Prima» è la prova finale di «Eredità», su altri mondi.
+
+### Di più del 20%
+
+| Controllo | Ora | Prima | Limite | Scarto |
+|---|---|---|---|---|
+| Sposare il più ricco e aspettare, dopo quarant'anni, contando chi hai sposato | 5,9 volte | – | 1 | 493% |
+| Fondare per un giorno, poi un posto ben pagato: il caso migliore dopo cinque anni | 8,5 volte | 3,6 | 3 | 185% |
+| Farsi alleati per un secolo, dieci mondi | 1,47 volte | – | 1,2 | 22% |
+| Investire a caso nelle aziende nuove, dopo dieci anni: il mondo migliore | 1,25 volte | 1,05 | 1 | 25% |
+| In un mondo vecchio, seguire le vendite che crescono di più: il caso migliore dopo cinque anni | 3,7 volte | 2,3 | 3 | 24% |
+| Sposarsi per comprare le quote dell'altro: il caso migliore dopo cinque anni | 3,7 volte | 1,2 | 3 | 25% |
+| In un mondo piccolo, le venti famiglie più ricche che lo sono ancora dopo un secolo | 10 | – | 8 | 25% |
+| Litigare con un socio che non ha soldi: il caso migliore | 18% della sua metà | 21% | 15% | 21% |
+
+- **Il primo l'abbiamo accettato**: vedi «Sposare bene».
+- **Fondare per un giorno** sono tutti stipendi, in due mondi su trenta. Lo sapevamo già.
+- **Farsi alleati** va da un decimo a otto volte secondo il mondo: con dieci mondi non si può dire. La prova finale ne userà trenta.
+- **Investire a caso e seguire le vendite sono mondi fortunati, non il gioco che è cambiato.** Abbiamo rigiocato più mondi, con le grandi famiglie e senza. Investire a caso, 12 mondi per parte: a metà strada 0,65 contro 0,69. Seguire le vendite, 23 mondi contro 24: 1,80 contro 1,73; oltre 3 ci sono due mondi con le famiglie e nessuno senza.
+- **Sposarsi per le quote** è un mondo su venti. Le quote comprate valevano 0,81 di quello che erano costate: il guadagno viene da altro.
+- **Il mondo piccolo** è un terzo di quello che si gioca, e ha sei grandi famiglie invece di venti.
+
+### Di meno del 20%
+
+| Controllo | Ora | Limite | Scarto |
+|---|---|---|---|
+| Peso di un salvataggio in 200 anni | 35,0 MB | 30 MB | 17% |
+| La famiglia che non fa niente, dopo cent'anni, contro chi non muore mai | 0,70 | 0,60 | 17% |
+| Tre morti in 66 anni | 1,11 | 1 | 11% |
+| Un nome famoso lasciato a sé, dopo cinquant'anni | 1,66 stelle | 1,5 | 11% |
+| Un corso dopo l'altro per dieci anni | +0,28 stelle | +0,25 | 11% |
+| Anni per diventare una grande famiglia, da niente | 38 | 35 | 9% |
+| Chi studia e aspetta, dopo cinque anni | 1,11 volte | almeno 1,2 | 8% |
+
+- **Altri nove sono fuori del 5% o meno, o per un caso solo**: tre scommesse in borsa, due modi di fondare o investire a caso, quanto toglie in media chi litiga, una carriera onesta (6 mondi su 12, ne servivano 7), quante volte si scambia da consigliere, chi si sposa e si separa (un mondo su venti).

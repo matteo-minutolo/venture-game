@@ -9,7 +9,7 @@ import { yearsBetween, ymd } from './calendar';
 import { companiesOf, holdersOf } from './captable';
 import { holdingsById, isHolding } from './holdings';
 import { livesByThemself } from './houseLives';
-import { bornHouseOf, houseOf } from './houses';
+import { bornHouseOf, carriesOn, houseOf } from './houses';
 import { tieBetween } from './houseTies';
 import { isRealCompany } from './identities';
 import { isMinor, kinOf, relationOf, spouseOf } from './kin';
@@ -53,7 +53,7 @@ function willFor(w: World, headId: Id): Omit<Will, 'day'> | null {
   if (!livesByThemself(w, headId) || yearsBetween(w.persons[headId]!.birthDay, w.day) < WILL_FROM) return null;
   if (!isTheirWay(w, headId, w.pack.params.houses.ways.wills, leverOf(w, headId, 'patience', null), WRITES)) return null;
   const { familyId } = w.persons[headId]!, children = alive(w, kinOf(w, headId).children);
-  const own = children.filter((id) => bornHouseOf(w, id) === familyId && !isMinor(w, id)).sort((a, b) => w.persons[a]!.birthDay - w.persons[b]!.birthDay || a - b);
+  const own = children.filter((id) => bornHouseOf(w, id) === familyId && !isMinor(w, id) && carriesOn(w, familyId, id)).sort((a, b) => w.persons[a]!.birthDay - w.persons[b]!.birthDay || a - b);
   const [eldest] = own;
   if (eldest === undefined) return null;
   if (!isTheirWay(w, headId, 0.5, -leverOf(w, headId, 'loyalty', null), TO_ONE)) return { heirId: eldest, shares: {}, cash: [], rest: [] };

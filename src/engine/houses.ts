@@ -115,6 +115,18 @@ function whoMayBe(w: World, familyId: Id): Id[] {
   return [...new Set([...born, w.playerId!, ...children, ...children.flatMap((id) => kinOf(w, id).children)])];
 }
 
+/**
+ * Whether somebody goes on with the name of that great family: born to it or married into it, and not gone by a wedding into another, whose name their children have. Of a couple of two great ones that is known once they have a
+ * child; whoever is married into the family that is played has gone into that from the first day.
+ */
+export function carriesOn(w: World, familyId: Id, id: Id): boolean {
+  if (houseOf(w, id) !== familyId) return false;
+  if (w.persons[id]!.familyId !== familyId) return true;
+  const spouseId = spouseOf(w, id), mine = playedHouse(w), children = kinOf(w, id).children.map((one) => (w.persons[one] ?? w.past[one])?.familyId);
+  if (mine !== null && mine !== familyId && ((spouseId !== null && bornHouseOf(w, spouseId) === mine) || children.includes(mine))) return false;
+  return children.length === 0 || children.includes(familyId);
+}
+
 /** Those of a family who were born to it, or are of it for who is played (`bornHouseOf`), alive: not who has married into it. */
 export const bornTo = (w: World, familyId: Id): Id[] => whoMayBe(w, familyId).filter((id) => w.persons[id]?.deathDay === null && (bornHouseOf(w, id) ?? familyId) === familyId);
 
@@ -339,7 +351,7 @@ export function forgetOldHouses(w: World, named: ReadonlySet<Id> = new Set()): v
 /** Who decides for that family after them: whom their will says, if they are of the family; or else their eldest child of age, the eldest of the family who is, and with nobody of age the eldest; null if nobody is left. Never who is played, who may be of it by birth: they decide for that of the dynasty, and nobody for two. */
 export function headAfter(w: World, familyId: Id, leaverId: Id): Id | null {
   const children = kinOf(w, leaverId).children, named = w.wills[leaverId]?.heirId;
-  const rank = (id: Id) => (id === named ? 0 : isMinor(w, id) ? 3 : children.includes(id) ? 1 : 2);
+  const rank = (id: Id) => (id === named ? 0 : isMinor(w, id) ? 3 : children.includes(id) && carriesOn(w, familyId, id) ? 1 : 2);
   const own = bornTo(w, familyId).filter((id) => id !== leaverId && id !== w.playerId);
   return own.sort((a, b) => rank(a) - rank(b) || w.persons[a]!.birthDay - w.persons[b]!.birthDay || a - b)[0] ?? null;
 }

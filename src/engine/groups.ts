@@ -9,7 +9,7 @@ import { isClosing, isDecidingExit, openMotion } from './governance';
 import { holdingCostsM, holdingsById, isHolding, levelsUnder, moneyPart, topHoldings } from './holdings';
 import { isByIdea } from './ideaWorth';
 import { isHoldingId } from './holdingIds';
-import { isHouse } from './houses';
+import { carriesOn, isHouse } from './houses';
 import { isReal, isRealCompany } from './identities';
 import { addNews } from './news';
 import { leaveTalent } from './team';
@@ -315,7 +315,7 @@ function deepen(w: World, headId: Id, c: Company): void {
 function heirTo(w: World, headId: Id): Id | null {
   const head = w.persons[headId]!;
   const [eldest] = w.families[head.familyId]!.memberIds
-    .filter((id) => id !== headId && mayHaveOne(w, id) && yearsBetween(head.birthDay, w.persons[id]!.birthDay) >= A_GENERATION)
+    .filter((id) => id !== headId && mayHaveOne(w, id) && yearsBetween(head.birthDay, w.persons[id]!.birthDay) >= A_GENERATION && (!isHouse(w, head.familyId) || carriesOn(w, head.familyId, id)))
     .sort((a, b) => w.persons[a]!.birthDay - w.persons[b]!.birthDay || a - b);
   if (eldest !== undefined) return eldest;
   // Of a great family everybody is known: with no child there is nobody to give it to.

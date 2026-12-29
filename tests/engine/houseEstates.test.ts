@@ -441,6 +441,18 @@ describe('who goes on with the name', () => {
     for (const id of [old.daughter, old.son, old.spouse]) for (const part of old.parts(id)) expect(part).toBeCloseTo(1 / 3, 1);
   });
 
+  it('who has married into a family leaves what they have in it: also once it is great no more, a widow does not leave her companies to nobody but her husband', () => {
+    for (const isGreat of [true, false]) {
+      const { w, familyId, headId, spouse, daughter, son } = scene();
+      expect(w.persons[spouse]!.familyId).not.toBe(familyId);
+      const [companyId] = companiesOf(w, headId) as [Id], n = w.companies[companyId]!.shares[headId]!;
+      transferShares(w, companyId, headId, spouse, n);
+      if (!isGreat) endHouse(w, familyId, 'faded');
+      die(w, spouse);
+      for (const id of [headId, daughter, son]) expect(w.companies[companyId]!.shares[id]! / n).toBeCloseTo(1 / 3, 1);
+    }
+  });
+
   it('of a couple of two great families it is told by the name of their children', () => {
     const { w, familyId, foe, headId, daughter, children: [, [theirs]] } = scene();
     if (spouseOf(w, theirs) !== null) endWedding(w, theirs, 'parted');

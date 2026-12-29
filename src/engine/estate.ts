@@ -109,10 +109,12 @@ function byRule(w: World, deadId: Id): Parts {
 }
 const othersByBloodOf = (w: World, [deadId]: readonly Id[], whole: Part, into: Parts): void => othersByBlood(w, deadId!, whole, into);
 
-/** The family of the world whose name goes on, or not, with the heirs of who has died: the great one they were of, or else that of their surname, which may have been one. Null in a game begun before, and for that of who is played, who divides as they say. */
+/** The family of the world whose name goes on, or not, with the heirs of who has died: the great one they were of, or else that of their surname, which may have been one; or that of their children, where these have
+ * another: whoever has gone into a family by a wedding leaves what they have in it. Null in a game begun before, and for that of who is played, who divides as they say. */
 function nameOf(w: World, deadId: Id): Id | null {
   if (w.pack.params.houses.reach !== 'world') return null;
-  const familyId = houseOf(w, deadId) ?? w.persons[deadId]!.familyId;
+  const own = houseOf(w, deadId) ?? w.persons[deadId]!.familyId, children = kinOf(w, deadId).children.flatMap((id) => (w.persons[id] ?? w.past[id])?.familyId ?? []);
+  const familyId = children.length === 0 || children.includes(own) ? own : children[0]!;
   return familyId === playedHouse(w) ? null : familyId;
 }
 /** Whether that heir goes on with the name; who was married to the dead does too, unless they are of another great family. */

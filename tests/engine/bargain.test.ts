@@ -75,6 +75,12 @@ function trying<T>(work: () => T): T {
   mine = w.companies[mine.id]!;
   try { return work(); } finally { [w, mine] = kept; }
 }
+/** The same where it is only talked about: of the world nothing else changes, and hundreds are tried. */
+function saying<T>(work: () => T): T {
+  const { player, bonds } = w;
+  Object.assign(w, structuredClone({ player, bonds }));
+  try { return work(); } finally { Object.assign(w, { player, bonds }); }
+}
 
 describe('what they say', () => {
   it('yes to what is not under what they have in mind, and that is what they ask from then on, everywhere', () => {
@@ -96,7 +102,7 @@ describe('what they say', () => {
     let halfway = 0, left = 0;
     for (const id of coming(forFinance)) {
       const asked = first(forFinance, id), mind = gives(forFinance, id);
-      trying(() => {
+      saying(() => {
         name(forFinance, id, less(asked, mind + 0.5 * LEAVES * ROOM));
         const { theirs } = talksOf(w, forFinance, id)!;
         expect(theirs.payM).toBeLessThan(asked.payM);
@@ -104,7 +110,7 @@ describe('what they say', () => {
         expect(areTalksShut(w, forFinance, id)).toBe(false);
         halfway++;
       });
-      trying(() => {
+      saying(() => {
         expect(name(forFinance, id, less(asked, mind + 1.2 * LEAVES * ROOM))).toEqual(OK);
         expect(areTalksShut(w, forFinance, id)).toBe(true);
         expect(agreedWith(w, forFinance, id)).toBeNull();
@@ -181,7 +187,7 @@ describe('what a yes looks like beforehand', () => {
   /** A hundred and more people, and what they say to so much less. */
   const tried = (off: number) => coming(forFinance).map((id) => {
     const asked = first(forFinance, id), named = less(asked, off), { likely } = bargainView(w, me, forFinance, id, named)!;
-    return trying(() => {
+    return saying(() => {
       name(forFinance, id, named);
       const theirs = agreedWith(w, forFinance, id);
       return { likely, said: theirs === null ? 'leaves' : theirs.payM === named.payM ? 'yes' : 'halfway' };

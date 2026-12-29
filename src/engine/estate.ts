@@ -291,11 +291,11 @@ export function slightsOf(w: World, deadId: Id, parts: readonly EstatePart[]): S
   const all = [...had.values()].reduce((sum, one) => sum + one, 0);
   const against = [...had].reduce<[Id, Cents] | null>((first, one) => (first === null || one[1] > first[1] ? one : first), null)?.[0];
   if (against === undefined || all === 0) return [];
-  const familyId = nameOf(w, deadId);
+  const familyId = nameOf(w, deadId), cash = parts.reduce((sum, part) => sum + part.cash, 0);
   return [...byRule(w, deadId)].flatMap(([personId, { num, den }]): Slight[] => {
-    // Whoever has married into another family knows that the companies stay with the name.
-    if (familyId !== null && !carriesOn(w, familyId, personId)) return [];
-    const enough = below * Number((BigInt(all) * num) / den), theirs = had.get(personId) ?? 0;
+    // Whoever has married into another family knows that the companies stay with the name: theirs is a part of the money.
+    const whole = familyId !== null && !carriesOn(w, familyId, personId) ? cash : all;
+    const enough = below * Number((BigInt(whole) * num) / den), theirs = had.get(personId) ?? 0;
     if (theirs >= enough || personId === against || isMinor(w, personId)) return [];
     return [{ personId, against, weight: Math.round(least + (most - least) * (1 - theirs / enough)) }];
   });

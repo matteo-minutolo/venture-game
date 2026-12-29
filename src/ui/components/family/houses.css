@@ -91,9 +91,9 @@
 .house-none { padding: 14px 10px; }
 
 .house-start { margin-top: 14px; }
-.house-start > p { font: 17px/1.45 var(--serif); }
+.house-start > p { font: 16px/1.35 var(--serif); }
 .house-start dl { display: grid; gap: 7px; margin: 10px 0 0; }
-.house-start dl > div { display: grid; grid-template-columns: 128px minmax(0, 1fr); gap: 12px; line-height: 1.4; }
+.house-start dl > div { display: grid; grid-template-columns: 104px minmax(0, 1fr); gap: 12px; line-height: 1.35; }
 .house-start dt { color: var(--brass); font-size: 13px; }
 .house-start dd { margin: 0; }
 .house-rise { display: grid; gap: 6px; }
@@ -155,3 +155,8 @@
   .house-why { font-size: 19px; }
   .house-two, .house-between { font-size: 15px; }
 }
+
+/* Of the family of who plays, what of it is theirs. */
+.house-worth small { display: block; font-size: 12px; }
+.house-tie.may { color: var(--good); }
+.search-house { flex: none; align-self: center; line-height: 0; }

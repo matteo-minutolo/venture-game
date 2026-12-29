@@ -3,7 +3,9 @@
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import type { Id } from '../../src/engine/types';
-import type { HousesView, HouseView } from '../../src/engine/viewTypes';
+import type { GreatDayView, HousesView, HouseView } from '../../src/engine/viewTypes';
+import { alliedText, greatDayText } from '../../src/i18n/greatDays';
+import { feudText } from '../../src/i18n/houseFeuds';
 import { houseNewsText } from '../../src/i18n/houseNews';
 import { App } from '../../src/ui/App';
 import { useStore } from '../../src/ui/store';
@@ -164,7 +166,7 @@ describe('the great families', () => {
     expect(row(/Bruni/).closest('.house-apart')!.textContent).toContain('La tua famiglia, che oggi non è fra le grandi');
     expect(page()).toContain('Non è ancora una grande famiglia.');
     expect(page()).not.toMatch(/Una grande famiglia dal/);
-    expect(screen.getByTestId('house-start').textContent).toMatch(/può far pendere un voto o un prezzo.*Perché contano.*Che cosa fa un’alleata.*Come si comincia.*almeno il 5% di un’azienda.*10 anni da soci.*Oggi la meno cara è Alfa, dove hanno una parte gli Aldrovandi: da un socio che venda, circa €.37.*\./);
+    expect(screen.getByTestId('house-start').textContent).toMatch(/può far pendere un voto o un prezzo.*Perché contano.*Che cosa fa un’alleata.*Come si comincia.*almeno il 5% di un’azienda.*Con un matrimonio siete subito alleati, da soci dopo 10 anni.*La meno cara oggi.*Alfa, degli Aldrovandi: da un socio che venda, circa €.37.*\./);
     expect(screen.getByTestId('house-rise').textContent).toMatch(/Fatto Avere più voti.*almeno il 20%.*Manca Essere fra le 500 persone più ricche, oppure avere 3 stelle di fama: oggi ne hai 2,5/);
     cleanup();
     [list, PAGES[901]] = [HOUSES_GREAT, { ...HOUSE_MINE, isGreat: true, sinceIso: '2044-03-01', rise: { ...HOUSE_MINE.rise!, known: true } }];
@@ -172,11 +174,11 @@ describe('the great families', () => {
     expect(row(/Bruni/).closest('.house-apart')).toBeNull();
     expect(page()).toContain('Una grande famiglia dal 2044.');
     expect(screen.queryByTestId('house-rise')).toBeNull();
-    // With nothing to hold it up it is said what would: of the richest, fewer than it took to rise.
+    // With nothing to hold it up it is said what would, and that wealth and fame do not.
     cleanup();
     PAGES[901] = { ...PAGES[901]!, isFading: true };
     await open();
-    expect(page()).toMatch(/Il nome della tua famiglia si sta spegnendo.*tutti insieme, più voti.*almeno il 20%.*uno di voi fra le 100 persone più ricche.*3 stelle/);
+    expect(page()).toMatch(/Il nome della tua famiglia si sta spegnendo.*tutti insieme, più voti.*almeno il 20%.*Soldi e fama non bastano/);
     PAGES[901] = HOUSE_MINE;
   });
 
@@ -186,6 +188,72 @@ describe('the great families', () => {
     expect(page()).toMatch(/La tua famiglia/);
     expect(page()).toMatch(/2,5 stelle su 5/);
     expect(screen.queryByRole('button', { name: /alleanza|pace/i })).toBeNull();
+  });
+
+  test('the page of the player’s says what the company has to weigh, and that nothing else holds a name up', async () => {
+    PAGES[HOUSE_MINE.familyId] = { ...HOUSE_MINE, isGreat: false };
+    await open();
+    expect(page()).toContain('almeno lo 0,25% di quello che si vende');
+    // Where it would cost least, only while it is what is missing.
+    expect(page()).not.toContain('costa circa');
+    cleanup();
+    PAGES[HOUSE_MINE.familyId] = { ...HOUSE_MINE, isGreat: false, rise: { ...HOUSE_MINE.rise!, counts: false }, led: [{ id: 21, name: 'Beta', isHolding: false, isLight: true }] };
+    await open();
+    expect(page()).toMatch(/Oggi la meno cara è Beta: il 20% costa circa €.61.*mln, in borsa\./);
+    expect(page()).toContain('Beta pesa ancora poco nel suo settore');
+    cleanup();
+    PAGES[HOUSE_MINE.familyId] = { ...HOUSE_MINE, isGreat: true, isFading: true };
+    await open();
+    expect(page()).toContain('almeno lo 0,25% delle vendite del suo settore. Soldi e fama non bastano.');
+    PAGES[HOUSE_MINE.familyId] = HOUSE_MINE;
+  });
+
+  test('how far the name can go is said by its stars, with the companies of today', async () => {
+    for (const [prestige, nameLimit, line] of [[1, 2, 'Con le aziende di oggi, se vanno bene, può arrivare a 2 stelle.'], [3, 2, 'Con le aziende di oggi non può salire di più'], [3.5, 3.5, 'non può salire di più'], [1, 1, 'resta a una stella'], [2, null, 'Oggi nessuna azienda lo fa salire.']] as const) {
+      PAGES[HOUSE_MINE.familyId] = { ...HOUSE_MINE, prestige, nameLimit };
+      await open();
+      expect(page()).toContain(line);
+      cleanup();
+    }
+    PAGES[HOUSE_MINE.familyId] = HOUSE_MINE;
+  });
+
+  test('the cheapest way in says what may become of it, the cheapest that has grown, and whether anybody of theirs is free', async () => {
+    const door = { familyId: 200, name: 'Aldrovandi', company: { id: 20, name: 'Alfa' }, cost: 27_000_00, isListed: false };
+    PAGES[HOUSE_MINE.familyId] = { ...HOUSE_MINE, begin: { part: 0.05, years: 10, nearest: { ...door, isYoung: true, hasFree: false }, grown: { ...door, familyId: 77, name: 'Serpieri', company: { id: 21, name: 'Beta' }, cost: 120_000_00, hasFree: true } } };
+    await open();
+    for (const line of ['È ancora piccola: può fallire, o la tua parte può scendere sotto il 5% quando entrano altri soci.', 'Fra gli Aldrovandi oggi nessuno è libero di sposarti.', 'Già cresciutaBeta, dei Serpieri', 'Fra i Serpieri oggi c’è qualcuno che potresti sposare.']) expect(page()).toContain(line);
+    expect(page()).not.toMatch(/[{}]|undefined/);
+    cleanup();
+    PAGES[HOUSE_MINE.familyId] = { ...HOUSE_MINE, begin: { part: 0.05, years: 10, nearest: door } };
+    await open();
+    expect(page()).not.toMatch(/ancora piccola|Già cresciuta|sposar/);
+    PAGES[HOUSE_MINE.familyId] = HOUSE_MINE;
+  });
+
+  test('in the list it is said with whom an alliance has only to be asked for, and how much of theirs is of who plays', async () => {
+    list = { ...HOUSES, mine: { ...HOUSES.mine!, worth: { low: 500_000_000_00, high: 520_000_000_00 }, own: { low: 16_000_000_00, high: 18_000_000_00 } }, rows: HOUSES_MANY.rows.map((one) => (one.tie === null && !one.isMine ? { ...one, mayAlly: true } : one)) };
+    await open();
+    expect(screen.getAllByText('Potete allearvi').length).toBeGreaterThan(0);
+    expect(row(/Bruni/).textContent).toMatch(/di cui tuoi circa €.17(,0)?.mln/);
+    cleanup();
+    list = { ...HOUSES, mine: { ...HOUSES.mine!, worth: { low: 500, high: 520 }, own: { low: 500, high: 500 } } };
+    await open();
+    expect(row(/Bruni/).textContent).not.toContain('di cui tuoi');
+  });
+
+  test('once an alliance is made the keyboard goes on from what there is between the two', async () => {
+    list = HOUSES_MANY;
+    await see(/Aldrovandi/);
+    PAGES[HOUSE_FREE.familyId] = { ...HOUSE_FREE, tie: { ...HOUSE.tie!, familyId: HOUSE_FREE.familyId, sinceIso: '2061-01-08', untilIso: '2076-01-11' }, may: { alliance: 'houseTied', peace: null } };
+    await click(button('Proponi un’alleanza'));
+    await click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Conferma' }));
+    await settle();
+    expect(document.activeElement?.textContent).toBe('Fra voi');
+    // And before the eighth, or the eleventh, the article loses its vowel.
+    expect(page()).toContain('Siete alleati dall’8 gennaio 2061');
+    expect(page()).toContain('almeno fino all’11 gennaio 2076');
+    PAGES[HOUSE_FREE.familyId] = HOUSE_FREE;
   });
 
   test('are walked with the arrows, and put in another order', async () => {
@@ -272,6 +340,25 @@ describe('the great families', () => {
     await play('person', { personId: 410 });
     expect(screen.getByRole('link', { name: 'Gli Orlandi sono una grande famiglia' })).toBeTruthy();
     expect(screen.getByTestId('person-gestures').textContent).toMatch(/Può farlo chi lavora con questa persona.*compra almeno il 5% di un’azienda dove gli Orlandi hanno una parte anche loro/);
+  });
+
+  test('a feud that something would begin is said before it: with whom, whether it is sure, and what it would put an end to', () => {
+    const one = { names: ['Capobianco'], isSure: true, tie: null, years: 15 };
+    expect(feudText('dismissal', one)).toBe('Chi la guida è a capo di una grande famiglia. Se passa con il tuo sì, la tua famiglia e i Capobianco entrano in lite, fino a 15 anni.');
+    expect(feudText('dismissal', { ...one, isSure: false })).toContain('potrebbero entrare in lite');
+    expect(feudText('takeover', { ...one, isSure: false, names: ['Capobianco', 'Aldrovandi'] })).toBe('Ne hanno una parte i Capobianco e gli Aldrovandi. Se votano contro e la vendita passa lo stesso, le vostre famiglie entrano in lite, fino a 15 anni.');
+    expect(feudText('against', { ...one, tie: 'alliance' })).toBe('A comprare sono i Capobianco, una grande famiglia. Se voti contro e la vendita passa lo stesso, le vostre famiglie entrano in lite, fino a 15 anni, e la vostra alleanza finisce.');
+    expect(feudText('against', { ...one, tie: 'feud' })).toContain('ricomincia da capo');
+  });
+
+  test('that an alliance may be asked for, who has married, and that their families are allies, are said in a line', () => {
+    expect(houseNewsText({ kind: 'mayAlly', about: null, data: { houseId: 1, house: 'Orlandi', withId: 2, with: 'Bruni', company: 'Alfa' } })).toBe('Sei socio degli Orlandi da abbastanza tempo in Alfa: ora puoi proporre un’alleanza.');
+    const person = { id: 1, firstName: 'Vito', lastName: 'Bruni', sex: 'm' } as const, other = { id: 2, firstName: 'Celeste', lastName: 'Urso', sex: 'f' } as const;
+    const day: GreatDayView = { newsId: 1, kind: 'childWedding', dateIso: '2061-05-25', person, other, relation: 'child', age: null, how: null, house: { familyId: 9, name: 'Urso' }, allianceYears: 15 };
+    expect(greatDayText(day, 'f').title).toBe('Tuo figlio Vito ha sposato Celeste Urso.');
+    expect(alliedText(day)).toBe('La tua famiglia e gli Urso ora sono alleati.');
+    expect(alliedText({ ...day, house: undefined })).toBeNull();
+    expect(greatDayText({ ...day, other: null }, 'f').title).toBe('Tuo figlio Vito si è sposato.');
   });
 
   test('a name is said to be worth one star, or so many', () => {

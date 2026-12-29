@@ -2116,6 +2116,14 @@ export const withAd = (template: string, words: Record<string, string>): string 
 
 /** Fills in the words in {braces}. */
 export function fill(template: string, words: Record<string, string>): string {
-  return withAd(template, words)
-    .replace(/\{(\w+)\}/g, (whole, key: string) => words[key] ?? whole);
+  return withElision(withAd(template, words)
+    .replace(/\{(\w+)\}/g, (whole, key: string) => words[key] ?? whole));
 }
+
+/** Before the eighth and the eleventh of a month the article loses its vowel: «dall’8 gennaio», «l’11 mar». */
+const BEFORE_EIGHT: Record<string, string> = { il: 'l’', al: 'all’', dal: 'dall’', del: 'dell’', nel: 'nell’', sul: 'sull’' };
+const DAY_OF_MONTH = /(^|[^\p{L}])([dDaAnNsS]?[iIaAeEuU]l) (?=(?:8|11)[ \u00a0](?:gen|feb|mar|apr|mag|giu|lug|ago|set|ott|nov|dic))/gu;
+const withElision = (text: string): string => (/[ ](?:8|11)[ \u00a0]/.test(text) ? text.replace(DAY_OF_MONTH, (whole, before: string, article: string) => {
+  const other = BEFORE_EIGHT[article.toLowerCase()];
+  return other === undefined ? whole : `${before}${article[0] === article[0]!.toLowerCase() ? other : other[0]!.toUpperCase() + other.slice(1)}`;
+}) : text);

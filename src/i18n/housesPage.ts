@@ -11,16 +11,22 @@ export const housesPage = {
     lines: [
       ['Perché contano', 'Nelle loro aziende nessuno ha più voti di loro, e lì si vota anche su quello che chiedi tu.'],
       ['Che cosa fa un’alleata', 'Quando è in dubbio sta più facilmente dalla tua parte, e ti presenta la sua gente.'],
-      ['Come si comincia', 'Compra almeno {part} di un’azienda dove una di loro ha almeno altrettanto: da quel giorno ti presentano i loro. Dopo {years} anni da soci, o con un matrimonio, potete allearvi.'],
+      ['Come si comincia', 'Compra almeno {part} di un’azienda dove una di loro ha almeno altrettanto: da quel giorno ti presentano i loro. Con un matrimonio siete subito alleati, da soci dopo {years} anni.'],
     ],
-    /** Before and after the company; then for how much (`way`). */
-    nearest: ['Oggi la meno cara è', 'dove hanno una parte i {name}:'],
+    /** Before the company, of whom it is; then for how much (`way`). */
+    nearest: 'La meno cara oggi', grown: 'Già cresciuta', of: 'dei {name}:',
+    /** Of one still small: what may become of a part of it. */
+    young: 'È ancora piccola: può fallire, o la tua parte può scendere sotto {part} quando entrano altri soci.',
+    /** Whether somebody of theirs could be met and married today. */
+    free: { yes: 'Fra i {name} oggi c’è qualcuno che potresti sposare.', no: 'Fra i {name} oggi nessuno è libero di sposarti.' },
   },
   /** What it takes to be one, by the measure of the others. */
   rise: {
     notYet: 'Non è ancora una grande famiglia.', lost: 'Non è più una grande famiglia, ma può tornare a esserlo.', row: 'La tua famiglia, che oggi non è fra le grandi',
     title: 'Che cosa serve per diventarlo', done: 'Fatto', todo: 'Manca',
-    counts: 'Avere più voti di chiunque altro in un’azienda matura o in borsa, e almeno {part}.',
+    counts: 'Avere più voti di chiunque altro in un’azienda matura o in borsa, e almeno {part}. L’azienda deve contare nel suo settore: almeno {weight} di quello che si vende.',
+    /** After the company; `{part}` with its article. */
+    nearest: ['Oggi la meno cara è', '{part} costa circa {cost}, in borsa.', '{part} costa circa {cost}, da più soci.'], light: 'pesa ancora poco nel suo settore',
     known: 'Essere fra le {n} persone più ricche, oppure avere {stars} stelle di fama: oggi ne hai {fame}.', knownOne: 'Essere fra le {n} persone più ricche, oppure avere {stars} stelle di fama: oggi ne hai una.',
   },
   sortBy: 'Metti in ordine per', sorts: { name: 'Famiglia', prestige: 'Prestigio', worth: 'Quanto possiedono', companies: 'Aziende' } satisfies Record<HouseSort, string>,
@@ -38,10 +44,14 @@ export const housesPage = {
   why: { them: 'Contano perché {reasons}.', one: 'hanno la parte più grande dei voti in un’azienda', many: 'hanno la parte più grande dei voti in {n} aziende', worth: 'possiedono circa {worth}', name: 'il loro nome vale {stars} stelle su 5' },
   whyMine: { them: 'La tua famiglia {reasons}.', one: 'ha la parte più grande dei voti in un’azienda', many: 'ha la parte più grande dei voti in {n} aziende', worth: 'possiede circa {worth}' },
   whyNone: 'Oggi in nessuna azienda contano più degli altri, e di loro resta soprattutto il nome: {stars} su 5.',
+  /** Of the player's: how far its name can go. */
+  limit: { can: 'Con le aziende di oggi, se vanno bene, può arrivare a {stars} stelle.', canOne: 'Con le aziende di oggi, anche se vanno bene, resta a una stella.', there: 'Con le aziende di oggi non può salire di più: servono altre aziende importanti, o guidarne una.', none: 'Oggi nessuna azienda lo fa salire.' },
+  /** Of what the family has, what is of who plays. */
+  ownPart: 'di cui tuoi circa {worth}', mayAlly: 'Potete allearvi',
   fading: 'Il loro nome si sta spegnendo: se niente cambia, fra qualche anno non saranno più fra le grandi famiglie.',
   /** Of the player's own, with what would hold it up. */
-  fadingMine: 'Il nome della tua famiglia si sta spegnendo: se niente cambia, fra qualche anno non sarà più fra le grandi. Per restarci basta una di queste cose: avere, tutti insieme, più voti di chiunque altro in un’azienda matura o in borsa, e almeno {part}; oppure uno di voi fra le {n} persone più ricche; oppure un nome che vale {stars} stelle.',
-  name: 'Il nome della tua famiglia', nameWorth: 'Vale {stars} stelle su 5. Sale negli anni in cui vanno bene le aziende mature o in borsa che guidate voi, o dove avete la parte più grande dei voti: più del triplo, se le guida uno di voi. Più sono, più in alto può arrivare. Scende con i fallimenti, con i litigi in famiglia e se per anni nessuno combina niente.', nameWorthOne: 'Vale una stella su 5. Sale negli anni in cui vanno bene le aziende mature o in borsa che guidate voi, o dove avete la parte più grande dei voti: più del triplo, se le guida uno di voi. Più sono, più in alto può arrivare. Scende con i fallimenti, con i litigi in famiglia e se per anni nessuno combina niente.',
+  fadingMine: 'Il nome della tua famiglia si sta spegnendo: se niente cambia, fra qualche anno non sarà più fra le grandi. Per restarci dovete avere, tutti insieme, più voti di chiunque altro in un’azienda matura o in borsa, e almeno {part}. L’azienda deve fare almeno {weight} delle vendite del suo settore. Soldi e fama non bastano.',
+  name: 'Il nome della tua famiglia', nameWorth: 'Vale {stars} stelle su 5. Sale negli anni in cui vanno bene le aziende mature o in borsa che guidate voi, o dove avete la parte più grande dei voti: più del triplo, se le guida uno di voi. Scende con i fallimenti, con i litigi in famiglia e se per anni nessuno combina niente.', nameWorthOne: 'Vale una stella su 5. Sale negli anni in cui vanno bene le aziende mature o in borsa che guidate voi, o dove avete la parte più grande dei voti: più del triplo, se le guida uno di voi. Scende con i fallimenti, con i litigi in famiglia e se per anni nessuno combina niente.',
 
   between: 'Fra voi', none: 'Fra le vostre famiglie non c’è né un’alleanza né una lite.',
   how: 'Un’alleanza nasce da un matrimonio fra le due famiglie, o da {years} anni da soci nella stessa azienda.',

@@ -213,7 +213,7 @@ describe('the home', () => {
     await play();
     expect(screen.getAllByTestId('great-day').map((card) => [...card.querySelectorAll('h2, h2 + p')].map((el) => el.textContent))).toEqual([
       ['È morta tua madre, Fulvia.', 'Aveva 60 anni.'], ['Tu e Bruno vi siete sposati.', 'Da oggi avete una casa in comune, e tutto il resto da decidere insieme.'],
-      ['È nata Zoe, tua figlia.', 'Benvenuta. Per un po’ dormirete poco.'], ['Leo è a casa: è tuo figlio.', 'Benvenuto.'], ['Tuo figlio Leo si è sposato.', 'Lia Sala entra in famiglia.'],
+      ['È nata Zoe, tua figlia.', 'Benvenuta. Per un po’ dormirete poco.'], ['Leo è a casa: è tuo figlio.', 'Benvenuto.'], ['Tuo figlio Leo ha sposato Lia Sala.', 'Lia Sala entra in famiglia.'],
       ['È nata Ingrid, tua nipote.', 'È figlia di Leo.'], ['È morto Bruno.', 'Vi frequentavate. Aveva 41 anni.'],
     ]);
     const [first] = screen.getAllByTestId('great-day');

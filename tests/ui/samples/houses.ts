@@ -8,7 +8,7 @@ const DINO: LifePerson = { id: 410, firstName: 'Dino', lastName: 'Serpieri', sex
 const PIA: LifePerson = { id: 3_500_000_002, firstName: 'Pia', lastName: 'Serpieri', sex: 'f' }, IVO: LifePerson = { id: 512, firstName: 'Ivo', lastName: 'Morandi', sex: 'm' };
 
 const MINE: HouseRow = {
-  familyId: 901, name: 'Bruni', isMine: true, isGreat: false, sinceIso: '2027-01-01', prestige: 2.5, isFading: false, head: { person: ANNA, age: 61, fame: 3.5 }, members: 5, worth: { low: 90_000_000_00, high: 140_000_000_00 }, companies: 3, tie: null,
+  familyId: 901, name: 'Bruni', isMine: true, isGreat: false, sinceIso: '2027-01-01', prestige: 2.5, isFading: false, head: { person: ANNA, age: 61, fame: 3.5 }, members: 5, worth: { low: 90_000_000_00, high: 140_000_000_00 }, own: { low: 85_000_000_00, high: 135_000_000_00 }, companies: 3, tie: null,
 };
 const ALLY: HouseRow = {
   familyId: 77, name: 'Serpieri', isMine: false, isGreat: true, sinceIso: '1998-06-01', prestige: 4, isFading: false, head: { person: DINO, age: 66, fame: 4 }, members: 4, worth: { low: 800_000_000_00, high: 1_100_000_000_00 }, companies: 6,
@@ -54,7 +54,7 @@ export const HOUSE_FAR: HouseView = {
 export const HOUSE_MINE: HouseView = {
   ...MINE, countsFrom: 0.2, ties: [{ ...ALLY.tie!, familyId: 77, name: 'Serpieri', isMine: false }], led: [{ id: 21, name: 'Beta', isHolding: false }],
   people: [{ person: ANNA, age: 61, relation: 'self', isMinor: false, isHead: true }, { person: LEO, age: 26, relation: 'child', isMinor: false, isHead: false }], may: { alliance: 'notAHouse', peace: null },
-  rise: { votes: 0.2, richest: 500, keeps: 100, stars: 3, counts: true, known: false, fame: 2.5, lost: false }, begin: { part: 0.05, years: 10, nearest: { familyId: 200, name: 'Aldrovandi', company: { id: 20, name: 'Alfa' }, cost: 37_000_00, isListed: false } },
+  rise: { votes: 0.2, weight: 0.0025, keeps: 0.0025, richest: 500, stars: 3, counts: true, known: false, fame: 2.5, lost: false, nearest: { company: { id: 21, name: 'Beta' }, part: 0.2, cost: 61_000_000_00, isListed: true } }, nameLimit: 3, begin: { part: 0.05, years: 10, nearest: { familyId: 200, name: 'Aldrovandi', company: { id: 20, name: 'Alfa' }, cost: 37_000_00, isListed: false, hasFree: true } },
 };
 export const HOUSE_AT_FEUD: HouseView = {
   ...FOE, countsFrom: 0.2, ties: [FOE.tie!], led: [], people: [{ person: IVO, age: 43, relation: 'self', isMinor: false, isHead: true }], may: { alliance: 'houseTied', peace: { cost: 300_000_00, block: null } },
@@ -73,6 +73,7 @@ export const HOUSE_TOLD: { kind: HouseNews; about: LifePerson | null; data: Reco
   ...(['wedding', 'partners', 'asked', 'card'] as const).map((why) => ({ kind: 'allianceMade' as const, about: LEO, data: { why, ...TWO } })),
   ...(['takeover', 'dismissal', 'separation', 'slight', 'card'] as const).map((why) => ({ kind: 'feudBegun' as const, about: null, data: { why, ...TWO } })),
   ...([{ first: 1 }, {}] as Record<string, number>[]).map((how) => ({ kind: 'feudBegun' as const, about: null, data: { why: 'market', ...TWO, ...A_MARKET, ...how } })),
+  { kind: 'mayAlly', about: null, data: { ...TWO, company: 'Alfa' } },
   ...([{ over: 1 }, { first: 1 }] as Record<string, number>[]).map((how) => ({ kind: 'allianceWorn' as const, about: null, data: { ...TWO, ...A_MARKET, ...how } })),
   ...(['time', 'peace', 'gone'] as const).flatMap((how) => (['alliance', 'feud'] as const).map((tie) => ({ kind: 'houseTieOver' as const, about: null, data: { tie, how, ...TWO } }))),
   { kind: 'prestigeChanged', about: null, data: { stars: 3, way: 'up', ...FAMILIES } }, { kind: 'prestigeChanged', about: null, data: { stars: 1.5, way: 'down', ...FAMILIES } },

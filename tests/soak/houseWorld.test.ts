@@ -11,6 +11,7 @@ import { tieBetween } from '../../src/engine/houseTies';
 import { HOUSE_NEWS } from '../../src/engine/types';
 import type { Id, World } from '../../src/engine/types';
 import { game } from './games';
+import { weightOf } from './houseWeight';
 import { DAYS_PER_YEAR, median, soakSeeds } from './players';
 
 const LONG = 6_000_000;
@@ -18,7 +19,7 @@ const WORLDS = 10, YEARS = 200, READ = 100;
 /** Three generations. */
 const GENERATIONS = 90;
 
-interface Decade { families: number; first: number; alliances: number; feuds: number; onePercent: number; theirs: number; rose: number; fell: number }
+interface Decade { families: number; first: number; alliances: number; feuds: number; onePercent: number; theirs: number; weight: number; rose: number; fell: number }
 interface GreatWorld {
   decades: Decade[];
   /** Of the first of them, which part of the wealth of all each had: on the first day, after sixty years, and after three generations; of who is no great family any more, zero. */
@@ -69,6 +70,7 @@ function live(seed: number): GreatWorld {
       alliances: w.houseTies.filter(({ kind }) => kind === 'alliance').length, feuds: w.houseTies.filter(({ kind }) => kind === 'feud').length,
       onePercent: worth.slice(0, Math.ceil(worth.length / 100)).reduce((sum, one) => sum + one, 0) / all,
       theirs: partsOf([...now]).reduce((sum, one) => sum + one, 0),
+      weight: weightOf(w),
     });
     [rose, fell] = [0, 0];
   }
@@ -89,6 +91,9 @@ describe('the great families of a world', () => {
     console.log(`of the first, gone or with half the part they had: after 60 years ${shrunk(1).map((x) => x.toFixed(2)).join(' ')}; after ${GENERATIONS} ${shrunk(2).map((x) => x.toFixed(2)).join(' ')}`);
     console.log(`votes between families with a tie: ${worlds.map(({ votes, tied }) => `${tied} of ${votes}`).join(', ')}`);
     console.log(`alliances ${over('alliances').map((x) => x.toFixed(1)).join(' ')}; feuds ${over('feuds').map((x) => x.toFixed(1)).join(' ')}, on average over the years, world by world`);
+    console.log(`their part of the save, at its most, world by world: ${worlds.map(({ decades }) => `${(100 * Math.max(...decades.map(({ weight }) => weight))).toFixed(2)}%`).join(' ')}`);
+    // The limit is that of Task 24; it was asked of a world of a third of this size, where the same families weigh more (R287).
+    expect(Math.max(...worlds.flatMap(({ decades }) => decades.map(({ weight }) => weight)))).toBeLessThan(0.008);
     expect(median(shrunk(1))).toBeGreaterThanOrEqual(0.5);
     expect(median(shrunk(2))).toBeGreaterThan(0.5);
     expect(median(over('alliances'))).toBeGreaterThanOrEqual(2);

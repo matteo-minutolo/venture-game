@@ -80,7 +80,7 @@ function watching(seen: Seen): (w: World, me: Id, day: number) => void {
     if (view === null) return;
     seen.spent += view.costs.total - view.costs.own;
     seen.children = view.children.length;
-    if (ymd(w.day).m === 1) seen.relatives = Math.max(seen.relatives, Object.values(w.persons).filter(({ deathDay, kin }) => deathDay === null && kin !== undefined).length);
+    if (ymd(w.day).m === 1) seen.relatives = Math.max(seen.relatives, Object.values(w.persons).filter(({ id, deathDay, kin }) => deathDay === null && kin !== undefined && (id === me || relationOf(w, me, id) !== null)).length);
     seen.notices = Math.max(0, ...Object.values(byYear));
   };
 }

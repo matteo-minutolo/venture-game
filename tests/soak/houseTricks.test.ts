@@ -88,7 +88,8 @@ describe('allies', () => {
   }, LONG);
 
   it('after a century make no more of a family than it makes of itself', () => {
-    const options = { years: 100, endowment: 50_000_000_00 }, seeds = soakSeeds(CENTURIES);
+    // Ten worlds went from a tenth to ten times and said nothing (R282).
+    const options = { years: 100, endowment: 50_000_000_00 }, seeds = soakSeeds(WORLDS);
     const games = playDynasties('allianceFarmer, with nobody let go who decides for a family', { ...dynast, life: (count) => allianceFarmer({ count, from: new Set() }) }, seeds, options), rest = playDynasties('dynast', dynast, seeds, options);
     if (games.length === 0) return;
     // Of the plan.

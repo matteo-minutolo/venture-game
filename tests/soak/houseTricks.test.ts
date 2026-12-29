@@ -7,8 +7,9 @@
 import { describe, expect, it } from 'vitest';
 import { besides, home } from './family';
 import { dynast, dynastyRatio, playDynasties } from './dynasties';
+import type { Line } from './dynasties';
 import { founderInvestor } from './founders';
-import { headOfThree } from './foundlife';
+import { headOfThree, headOfThreeGrown } from './foundlife';
 import { allianceFarmer, feudMaker, fiveFifths, houseHopper, marriedInto, marriesRich, ordinary, playAll, takeoverHeirs, triedBy, withAName } from './houseTricks';
 import type { HouseGame, HouseOptions, HouseRule } from './houseTricks';
 import { leader } from './characters';
@@ -108,6 +109,22 @@ describe('a wedding', () => {
     expectTried(games, { 'doors opened': 1, weddings: 1 });
   }, LONG);
 
+  it('with the richest, and again for the children, by who goes on as one of them for a century: it is told against the dynasty of who founds', () => {
+    const options = { years: 100, start: 'large', age: 25 } as const, seeds = soakSeeds(CENTURIES);
+    const leaves = (life: Line['life']): Line => ({ ...dynast, life });
+    const games = playDynasties('marriesRich, and so do their heirs', leaves((count) => marriesRich({ count, from: new Set() })), seeds, options);
+    const rest = playDynasties('founds, and so do their heirs', leaves(besides(founderInvestor(QUIET), home({ children: 2 }))), seeds, options);
+    if (games.length === 0) return;
+    for (const what of ['mine', 'net'] as const) for (const year of [20, 40, 60, 80, 100]) {
+      const at = year / 10 - 1, logs = games.flatMap(({ seed, [what]: all }) => {
+        const other = rest.find((one) => one.seed === seed)?.[what][at];
+        return all[at] === undefined || other === undefined ? [] : [Math.log(Math.max(0.01, all[at]) / Math.max(0.01, other))];
+      });
+      const mean = logs.reduce((sum, x) => sum + x, 0) / logs.length, error = Math.sqrt(logs.reduce((sum, x) => sum + (x - mean) ** 2, 0) / Math.max(1, logs.length - 1) / logs.length);
+      console.log(`marriesRich against who founds, going on as the heirs, ${what === 'mine' ? 'who is played' : 'all of the family'}, after ${year} years, world by world: ${logs.map((x) => Math.exp(x).toFixed(2)).join(' ')}; mean ${Math.exp(mean).toFixed(2)}, give or take ${Math.exp(error).toFixed(2)} times, middle ${Math.exp(median(logs)).toFixed(2)}`);
+    }
+  }, LONG);
+
   it('into one family after another, with peace bought or without, does the name no good, and costs money', () => {
     const [games, atPeace] = [played('houseHopper', houseHopper({ peace: false }), RICH), played('houseHopper, who buys peace', houseHopper({ peace: true }), RICH)], rest = plain();
     if (games.length === 0) return;
@@ -138,11 +155,16 @@ it('a quarrel with a great family sells nothing cheap, and sends nobody away who
 describe('a name', () => {
   it('fed by a fifth of five companies is worth no more than that of who leads them, and makes nobody rich', () => {
     const options: HouseOptions = { start: 'large', years: 20, endowment: 300_000_000_00 };
-    const games = played('fiveFifths', fiveFifths, options), index = played('index, as rich', () => STRATEGIES.index, options), leads = played('leads three companies', () => leader()(QUIET), { ...options, arrange: headOfThree });
+    const games = played('fiveFifths', fiveFifths, options), index = played('index, as rich', () => STRATEGIES.index, options), leads = played('leads three grown companies', () => leader()(QUIET), { ...options, arrange: headOfThreeGrown(0.21) });
     if (games.length === 0) return;
     console.log(`the name after 10 and 20 years, in the middle: five fifths ${nameAt(games, 10).toFixed(2)} ${nameAt(games, 20).toFixed(2)}, who leads three ${nameAt(leads, 10).toFixed(2)} ${nameAt(leads, 20).toFixed(2)}, the index ${nameAt(index, 20).toFixed(2)}`);
-    // Not of the plan: a tenth of the whole, which is less than half a star.
+    // Not of the plan: a tenth of the whole, which is less than half a star. Who leads has as much of three grown companies as who holds has of five: until Task 29 they led three that were still growing, whose good years
+    // are to the credit of no name, and most of what was measured was that.
     expect(nameAt(games, 20)).toBeLessThanOrEqual(nameAt(leads, 20) + 0.1);
+    // R282: to lead makes more of a name than to hold, in more worlds than not.
+    const both = games.flatMap((one) => { const other = leads.find(({ seed }) => seed === one.seed); return other === undefined ? [] : [[one.name[19] ?? 0, other.name[19] ?? 0] as const]; });
+    console.log(`the name after 20 years, world by world, five fifths/who leads three: ${both.map(([held, led]) => `${held.toFixed(2)}/${led.toFixed(2)}`).join(' ')}`);
+    expect(both.filter(([held, led]) => led > held).length).toBeGreaterThan(both.length / 2);
     expectHardlyAhead('fiveFifths against the index', games, index, 'mine', 20, 1.2);
     expectNoFortune(games);
     expectTried(games, { 'companies of the family, year by year': 20 });

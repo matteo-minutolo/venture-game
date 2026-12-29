@@ -109,19 +109,22 @@ function byRule(w: World, deadId: Id): Parts {
 }
 const othersByBloodOf = (w: World, [deadId]: readonly Id[], whole: Part, into: Parts): void => othersByBlood(w, deadId!, whole, into);
 
-/** The great family of the world whose name goes on, or not, with the heirs of who has died; null for anybody else, and for that of who is played, who divides as they say. */
+/** The family of the world whose name goes on, or not, with the heirs of who has died: the great one they were of, or else that of their surname, which may have been one. Null in a game begun before, and for that of who is played, who divides as they say. */
 function nameOf(w: World, deadId: Id): Id | null {
-  const familyId = w.pack.params.houses.reach === 'world' ? houseOf(w, deadId) : null;
+  if (w.pack.params.houses.reach !== 'world') return null;
+  const familyId = houseOf(w, deadId) ?? w.persons[deadId]!.familyId;
   return familyId === playedHouse(w) ? null : familyId;
 }
+/** Whether that heir goes on with the name; who was married to the dead does too, unless they are of another great family. */
+const goesOnWith = (w: World, familyId: Id, deadId: Id, id: Id): boolean => carriesOn(w, familyId, id) || (id === spouseOf(w, deadId) && houseOf(w, id) === null);
 /**
- * Of what the rule gives, the companies: a great family leaves them to who goes on with its name, and to who has married into another a part of theirs (`HouseParams.ways.marriedOut`), or none; what they would have had is of
+ * Of what the rule gives, the companies: a family leaves them to who goes on with its name, and to who has married into another a part of theirs (`HouseParams.ways.marriedOut`), or none; what they would have had is of
  * the others, each by their part. As the rule has it where nobody goes on with it.
  */
 function ofCompanies(w: World, deadId: Id, rule: Parts): Parts {
   const familyId = nameOf(w, deadId);
   if (familyId === null) return rule;
-  const weights = new Map([...rule.keys()].map((id) => [id, carriesOn(w, familyId, id) ? 1000 : Math.round(1000 * w.pack.params.houses.ways.marriedOut)]));
+  const weights = new Map([...rule.keys()].map((id) => [id, goesOnWith(w, familyId, deadId, id) ? 1000 : Math.round(1000 * w.pack.params.houses.ways.marriedOut)]));
   if (new Set(weights.values()).size === 1) return rule;
   const den = [...rule.values()].reduce((all, one) => all * one.den, 1n), partOf = (id: Id): bigint => ((rule.get(id)!.num * den) / rule.get(id)!.den) * BigInt(weights.get(id)!);
   const all = [...rule.keys()].reduce((sum, id) => sum + partOf(id), 0n), parts: Parts = new Map();
@@ -294,7 +297,7 @@ export function slightsOf(w: World, deadId: Id, parts: readonly EstatePart[]): S
   const familyId = nameOf(w, deadId), cash = parts.reduce((sum, part) => sum + part.cash, 0);
   return [...byRule(w, deadId)].flatMap(([personId, { num, den }]): Slight[] => {
     // Whoever has married into another family knows that the companies stay with the name: theirs is a part of the money.
-    const whole = familyId !== null && !carriesOn(w, familyId, personId) ? cash : all;
+    const whole = familyId !== null && !goesOnWith(w, familyId, deadId, personId) ? cash : all;
     const enough = below * Number((BigInt(whole) * num) / den), theirs = had.get(personId) ?? 0;
     if (theirs >= enough || personId === against || isMinor(w, personId)) return [];
     return [{ personId, against, weight: Math.round(least + (most - least) * (1 - theirs / enough)) }];

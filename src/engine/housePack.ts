@@ -31,7 +31,7 @@ export interface HouseParams {
     /** Where heirs would lose what the family decides for, how often they agree to vote as one; and how often in a year those who have something together fall out. */
     pacts: number;
     quarrelY: number;
-    /** What part of an equal part of the companies an heir has who has married into another family, 0..1: a great family keeps them with those who go on with its name, and of the money everybody has their part (R292). */
+    /** What part of an equal part of the companies an heir has who has married into another family, 0..1: a family of the world, great or not, keeps them with those who go on with its name, and of the money everybody has their part (R292). */
     marriedOut: number;
   };
   ties: {

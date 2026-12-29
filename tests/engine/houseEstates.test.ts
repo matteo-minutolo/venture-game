@@ -431,9 +431,12 @@ describe('who goes on with the name', () => {
     expect(w.persons[daughter]?.deathDay ?? 0).not.toBeNull();
   });
 
-  it('with nobody else left it all goes to them; and in another family, or in a game begun before the great ones, nothing is different', () => {
+  it('with nobody else left it all goes to them; it is the same in a family that is great no more; and in a game begun before the great ones nothing is different', () => {
     const alone = dowry(({ w, son, spouse, headId }) => { die(w, son); die(w, spouse); expect(spouseOf(w, headId)).toBeNull(); });
     expect(alone.parts(alone.daughter).every((part) => part === 1)).toBe(true);
+    const fallen = dowry(({ w, familyId }) => endHouse(w, familyId, 'faded'));
+    expect(fallen.parts(fallen.daughter).every((part) => part === 0)).toBe(true);
+    for (const id of [fallen.son, fallen.spouse]) for (const part of fallen.parts(id)) expect(part).toBeCloseTo(0.5, 2);
     const old = dowry(({ w }) => void (w.pack.params.houses.reach = 'player'));
     for (const id of [old.daughter, old.son, old.spouse]) for (const part of old.parts(id)) expect(part).toBeCloseTo(1 / 3, 1);
   });

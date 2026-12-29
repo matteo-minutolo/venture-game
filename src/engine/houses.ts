@@ -116,12 +116,12 @@ function whoMayBe(w: World, familyId: Id): Id[] {
 }
 
 /**
- * Whether somebody goes on with the name of that great family: born to it or married into it, and not gone by a wedding into another, whose name their children have. Of a couple of two great ones that is known once they have a
- * child; whoever is married into the family that is played has gone into that from the first day.
+ * Whether somebody goes on with the name of that family, a great one or not: born to it, or married into it if it is a great one, and not gone by a wedding into another, whose name their children have. Of a couple of two great
+ * ones that is known once they have a child; whoever is married into the family that is played has gone into that from the first day.
  */
 export function carriesOn(w: World, familyId: Id, id: Id): boolean {
-  if (houseOf(w, id) !== familyId) return false;
-  if (w.persons[id]!.familyId !== familyId) return true;
+  if (w.persons[id]!.familyId !== familyId) return houseOf(w, id) === familyId;
+  if (bornHouseOf(w, id) !== null && houseOf(w, id) !== familyId) return false;
   const spouseId = spouseOf(w, id), mine = playedHouse(w), children = kinOf(w, id).children.map((one) => (w.persons[one] ?? w.past[one])?.familyId);
   if (mine !== null && mine !== familyId && ((spouseId !== null && bornHouseOf(w, spouseId) === mine) || children.includes(mine))) return false;
   return children.length === 0 || children.includes(familyId);

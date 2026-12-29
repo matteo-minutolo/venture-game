@@ -212,13 +212,13 @@ export function ChairDesk({ view, row, board }: Props) {
       {/* Who leads it does not look for somebody in their own place: to go, they resign. */}
       {!isLeader(view) && (
         <Candidates
-          company={row} opening="ceo" outgoing={outgoing} block={successorBlock(view)} onDone={setDone} startsOpen={isSearching}
+          company={row} view={view} opening="ceo" outgoing={outgoing} block={successorBlock(view)} onDone={setDone} startsOpen={isSearching}
           more={<LeadSearch view={view} row={row} onDone={setDone} />}
         >
           <MyselfButton row={row} outgoing={outgoing} playerId={me.person.id} onDone={setDone} />
         </Candidates>
       )}
-      {isChair && board.blocs.vacant > 0 && <Candidates company={row} opening="director" outgoing={null} block={null} onDone={setDone} />}
+      {isChair && board.blocs.vacant > 0 && <Candidates company={row} view={view} opening="director" outgoing={null} block={null} onDone={setDone} />}
       <section className="desk-row">
         <div>
           <h3>{t.post.title}</h3>

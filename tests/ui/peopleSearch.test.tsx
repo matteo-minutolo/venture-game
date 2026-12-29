@@ -2,14 +2,16 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import type { Command, CommandResult } from '../../src/engine/types';
-import type { CompanyView, SoughtQuery, SoughtView } from '../../src/engine/viewTypes';
+import type { CompanyView, SoughtQuery, SoughtView, WhatWouldDo } from '../../src/engine/viewTypes';
 import { CompanyPage } from '../../src/ui/screens/CompanyPage';
 import { FoundCompany } from '../../src/ui/screens/FoundCompany';
-import { answerWords } from '../../src/ui/components/search/words';
+import { answerWords, whatHelps } from '../../src/ui/components/search/words';
 import { MotionCard } from '../../src/ui/components/MotionCard';
 import { useStore } from '../../src/ui/store';
-import { answerAll, companyView, fakeClient, giveSize, governance, motion, position, RULES, seat, settle } from './helpers';
+import { listenToShortcuts } from '../../src/ui/shortcuts';
+import { HEADER, answerAll, companyView, fakeClient, giveSize, governance, motion, position, RULES, seat, settle } from './helpers';
 import { CANDIDATES, CAREER } from './samples/career';
+import { COMPANY_FOUNDED } from './samples/founded';
 import { FOUNDING, LEADERS, moneyMonths } from './samples/founding';
 import { COMPANY_LED } from './samples/mandate';
 import { KNOWN, MARKET, soughtIn } from './samples/search';
@@ -30,7 +32,7 @@ afterEach(() => {
 const [FRIEND, FREE, NOT_NOW] = KNOWN as [SoughtView, SoughtView, SoughtView];
 const text = (element: Element) => element.textContent!.replaceAll('\u00a0', ' ');
 const box = () => within(screen.getByTestId('people-search'));
-const names = () => box().getAllByTestId('sought').map((row) => within(row).getByRole('link').textContent);
+const names = () => box().getAllByTestId('sought').map((row) => within(row).getAllByRole('link')[0]!.textContent);
 const dialog = () => screen.getAllByRole('dialog').at(-1)!;
 const clean = () => expect(text(document.body)).not.toMatch(/[{}]|undefined|NaN/);
 
@@ -44,9 +46,9 @@ const free = { available: true, reason: null, threshold: 'simple' } as const;
 const yes = { available: true, reason: null } as const;
 const SEATED = companyView({ access: 'insider', governance: governance({ board: onBoard, successor: yes }), row: { ...companyView().row!, myStake: 0.55 }, position: position({ shares: 55_000 }) });
 
-async function company(view: CompanyView, { answers = [] as CommandResult[], sought = soughtIn() } = {}) {
+async function company(view: CompanyView, { answers = [] as CommandResult[], sought = soughtIn(), candidates = CANDIDATES } = {}) {
   const client = fakeClient(answers);
-  const known: Record<string, unknown> = { company: view, rules: RULES, portfolio: [], candidates: CANDIDATES, news: { total: 0, rows: [] }, career: CAREER, character: { choose: null }, sought };
+  const known: Record<string, unknown> = { company: view, rules: RULES, portfolio: [], candidates, news: { total: 0, rows: [] }, career: CAREER, character: { choose: null }, sought };
   render(<CompanyPage id={20} />);
   const reply = () => answerAll(client.asked, known);
   await reply();
@@ -59,7 +61,7 @@ const press = async ({ reply }: Page, name: string | RegExp, where: { getByRole:
 };
 /** Once whoever writes has stopped. */
 const write = async ({ reply }: Page, name: string) => {
-  fireEvent.change(box().getByLabelText('Cerca un nome'), { target: { value: name } });
+  fireEvent.change(box().getByLabelText('Cerca una persona o un’azienda'), { target: { value: name } });
   await act(() => new Promise((done) => setTimeout(done, 300)));
   await reply();
 };
@@ -75,11 +77,24 @@ describe('the words of the answers', () => {
     expect(say({ answer: { comes: true, leaves: null, seats: 0, isUnwanted: true } }).more).toBe('Avrebbe voluto un’altra vita: accetterebbe, ma se lo ricorderebbe.');
   });
 
+  test('what helps is said if anybody on show needs it, by itself or with the other', () => {
+    const no = (unless: WhatWouldDo) => ({ answer: { comes: false, why: 'tooGood', unless } as const });
+    expect(whatHelps([FRIEND, no({})])).toEqual({ friend: false, fame: false });
+    expect(whatHelps([FRIEND, no({ friend: true })])).toEqual({ friend: true, fame: false });
+    expect(whatHelps([no({ fameStars: 4 })])).toEqual({ friend: false, fame: true });
+    expect(whatHelps([no({ together: 4 })])).toEqual({ friend: true, fame: true });
+  });
+
   test('of who does not: why, and what would change their mind', () => {
-    expect(say(NOT_NOW)).toEqual({ verdict: 'Direbbe di no: sta meglio dov’è adesso.', more: 'Verrebbe se ci fosse amicizia fra voi, o se tu avessi 3,5 stelle di fama.' });
+    expect(say(NOT_NOW)).toEqual({ verdict: 'Direbbe di no: sta meglio dov’è adesso.', more: 'Verrebbe se ci fosse amicizia fra voi, o se tu avessi 3,5 stelle di fama.', way: 'friend' });
     const no = (answer: Extract<SoughtView['answer'], { comes: false }>) => say({ answer });
     expect(no({ comes: false, why: 'tooGood', unless: { fameStars: 4 } }).more).toBe('Verrebbe se tu avessi 4 stelle di fama.');
-    expect(no({ comes: false, why: 'tooGood', unless: {} }).more).toBe('Per ora niente di quello che puoi fare cambierebbe la risposta.');
+    expect(no({ comes: false, why: 'tooGood', unless: {} }).more).toBe('Né l’amicizia né la fama basterebbero, per ora.');
+    // The one and the other together, and what is between them now comes before both.
+    expect(no({ comes: false, why: 'tooGood', unless: { together: 4.5 } })).toMatchObject({ more: 'Ci vorrebbero tutte e due le cose: amicizia fra voi, e 4,5 stelle di fama per te.', way: 'friend' });
+    expect(no({ comes: false, why: 'dislikes', unless: {} })).toEqual({ verdict: 'Direbbe di no: non ha una buona opinione di te.', more: 'Prima dovreste fare pace.', way: 'peace' });
+    expect(no({ comes: false, why: 'rival', unless: {} })).toEqual({ verdict: 'Direbbe di no: fra voi c’è una rivalità.', more: 'Prima dovreste fare pace.', way: 'peace' });
+    expect(no({ comes: false, why: 'tooGood', unless: { fameStars: 4 } }).way).toBeUndefined();
     expect(no({ comes: false, why: 'wantsPart', unless: {} })).toEqual({ verdict: 'Direbbe di no: vuole una parte dell’azienda, e tu non hai abbastanza quote da dare.', more: '' });
     expect(no({ comes: false, why: 'tooOld', unless: {} }).more).toBe('');
   });
@@ -121,7 +136,7 @@ describe('the window', () => {
 
   test('a name, an order: asked once the writing stops, and from the top', async () => {
     const page = await open();
-    fireEvent.change(box().getByLabelText('Cerca un nome'), { target: { value: 'ald' } });
+    fireEvent.change(box().getByLabelText('Cerca una persona o un’azienda'), { target: { value: 'ald' } });
     await settle();
     expect(wasAsked(page.asked)).toEqual([]);
     await write(page, 'aldo');
@@ -131,7 +146,7 @@ describe('the window', () => {
     expect(wasAsked(page.asked)).toMatchObject([{ among: 'known', name: 'aldo', sort: 'pay', onlyComing: true, offset: 0, post: { kind: 'ceo', companyId: 20 } }]);
     await page.reply();
     await write(page, 'nessuno');
-    expect(text(screen.getByTestId('people-search'))).toContain('Nessuno con questo nome verrebbe.');
+    expect(text(screen.getByTestId('people-search'))).toContain('Nessuno con questo nome, o di un’azienda che si chiama così, verrebbe.');
   });
 
   test('of a long list only what is near the rows on show is asked for', async () => {
@@ -145,21 +160,64 @@ describe('the window', () => {
     expect(names()).toContain('Persona 151');
   });
 
-  test('is left with Escape, and the focus is back on what opened it; the keys of the game do not hear it', async () => {
-    const page = await company(LED), heard = vi.fn();
+  test('is left with Escape, and the focus is back on what opened it; Tab and Escape are of nobody else', async () => {
+    const page = await company(LED), heard = vi.fn((e: KeyboardEvent) => e.key);
     window.addEventListener('keydown', heard);
     const button = screen.getByRole('button', { name: 'Cerca chi la guidi' });
     button.focus();
     fireEvent.click(button);
     await page.reply();
-    const field = box().getByLabelText('Cerca un nome');
-    fireEvent.keyDown(field, { key: ' ' });
+    const field = box().getByLabelText('Cerca una persona o un’azienda');
+    fireEvent.keyDown(field, { key: 'Tab' });
     fireEvent.keyDown(field, { key: 'Escape' });
     await settle();
     expect(screen.queryByTestId('people-search')).toBeNull();
     expect(heard).not.toHaveBeenCalled();
     expect(document.activeElement).toBe(button);
     window.removeEventListener('keydown', heard);
+  });
+
+  test('time is stopped, started and hurried from here too, and it is said; not while something is being confirmed, nor by who writes', async () => {
+    const page = await open(), stop = listenToShortcuts();
+    const said = () => text(box().getByTestId('search-time'));
+    act(() => useStore.setState({ speed: 0, header: { ...HEADER, dateIso: '2027-02-01' } }));
+    expect(said()).toBe('1 feb 2027, il tempo è fermo');
+    const at = screen.getByTestId('people-search');
+    const press = (target: Element, key: string) => act(() => void fireEvent.keyDown(target, { key }));
+    press(at, '2');
+    expect(page.speeds.at(-1)).toBe(7);
+    expect(said()).toBe('1 feb 2027, il tempo corre');
+    press(at, ' ');
+    expect(page.speeds.at(-1)).toBe(0);
+    const before = page.speeds.length;
+    press(box().getByLabelText('Cerca una persona o un’azienda'), '3');
+    press(box().getByLabelText('Solo chi verrebbe'), ' ');
+    fireEvent.click(box().getByRole('button', { name: 'Scegli Aldo Pini' }));
+    await page.reply();
+    press(dialog(), '3');
+    press(dialog(), ' ');
+    expect(page.speeds.slice(before).filter((speed) => speed !== 0)).toEqual([]);
+    stop();
+  });
+
+  test('says once how a friendship is born, only where it would do, and the way there is on their card', async () => {
+    const page = await open();
+    const how = () => text(screen.getByTestId('people-search')).includes('L’amicizia nasce passando del tempo insieme');
+    expect(how()).toBe(false);
+    fireEvent.click(box().getByLabelText('Solo chi verrebbe'));
+    await page.reply();
+    expect(how()).toBe(true);
+    expect(text(screen.getByTestId('people-search'))).toContain('quando riesce');
+    fireEvent.click(box().getByRole('link', { name: 'Come si fa con Rita Mori' }));
+    expect(useStore.getState()).toMatchObject({ screen: 'person', params: { personId: 603, ask: true } });
+  });
+
+  test('of who asks for nothing it is said in words, in the list and before it is done', async () => {
+    const page = await open({ sought: soughtIn([{ ...FREE, payM: 0, sharesPermille: 0, asksNothing: true }]) });
+    expect(text(box().getAllByTestId('sought')[0]!)).toContain('Non chiede niente');
+    await press(page, 'Scegli Aldo Pini', box());
+    expect(text(dialog())).toContain('Non chiede niente');
+    expect(text(dialog())).not.toMatch(/€ 0|Lo paga l’azienda|Compenso/);
   });
 
   test('whoever opens the card of somebody finds the search as it was on coming back', async () => {
@@ -173,7 +231,7 @@ describe('the window', () => {
     render(<CompanyPage id={20} />);
     await page.reply();
     await page.reply();
-    expect(box().getByLabelText<HTMLInputElement>('Cerca un nome').value).toBe('r');
+    expect(box().getByLabelText<HTMLInputElement>('Cerca una persona o un’azienda').value).toBe('r');
     expect(box().getByLabelText<HTMLInputElement>('Solo chi verrebbe').checked).toBe(false);
     expect(box().getByRole<HTMLSelectElement>('combobox').value).toBe('pay');
     await waitFor(() => expect(document.activeElement?.textContent).toBe('Rita Mori'));
@@ -214,7 +272,7 @@ describe('before it is done', () => {
     await press(page, 'Conferma', within(dialog()));
     expect(page.commands.at(-1)).toEqual({ c: 'proposeMotion', companyId: 20, kind: 'replaceCeo', personId: 601, payM: 9_000_00, sharesPermille: 450 } satisfies Command);
     expect(screen.queryByTestId('people-search')).toBeNull();
-    expect(text(document.body)).toContain('Livia Serra guida ora Alfa.');
+    expect(useStore.getState().done).toEqual({ kind: 'done', text: 'Livia Serra guida ora Alfa.' });
   });
 
   test('says that they leave the head of it, and that most of it would no longer be theirs', async () => {
@@ -240,6 +298,45 @@ describe('before it is done', () => {
     const button = screen.getByRole<HTMLButtonElement>('button', { name: 'Cerca chi la guidi' });
     expect(button.disabled).toBe(true);
     expect(document.getElementById(button.getAttribute('aria-describedby')!)!.textContent).not.toMatch(/Oggi la guidi tu|^$/);
+  });
+
+  test('half of it may go also with the shares kept for executives, and it is said', async () => {
+    const view = { ...LED, founded: { ...COMPANY_FOUNDED.founded!, pool: { shares: 5_000, stake: 0.05 } }, row: { ...LED.row!, myStake: 0.6 } };
+    await take(view, 'Aldo Pini');
+    expect(text(dialog())).toContain('Quando avrai dato via anche le quote messe da parte per i dirigenti, non avrai più della metà');
+    cleanup();
+    await take({ ...view, row: { ...view.row, myStake: 0.7 } }, 'Aldo Pini');
+    expect(text(dialog())).not.toContain('non avrai più della metà');
+    cleanup();
+    // Whoever has less than half of it already loses nothing of the kind.
+    await take({ ...view, row: { ...view.row, myStake: 0.4 } }, 'Aldo Pini');
+    expect(text(dialog())).not.toMatch(/[Nn]on avrai più della metà/);
+  });
+
+  test('an executive put forward by the board asks for a part of a small company: all of it is said before, as in the search', async () => {
+    const rising = { ...CANDIDATES[0]!, payM: 4_000_00, sharesPermille: 120, post: { kind: 'cLevel' as const, companyId: 20, companyName: 'Alfa' } };
+    const page = await company(SEATED, { candidates: [rising] });
+    await press(page, 'Vedi chi verrebbe a guidarla');
+    expect(text(screen.getByTestId('candidates-ceo'))).toContain('chiede € 4.000 al mese e 12% dell’azienda');
+    await press(page, `Proponi: ${rising.person.name}`);
+    for (const part of ['€ 4.000', '12%', 'da 55,0% a 43,0%', 'Le quote che chiede escono dalle tue.', 'Non avrai più della metà delle quote']) expect(text(dialog())).toContain(part);
+    await press(page, 'Conferma', within(dialog()));
+    expect(page.commands.at(-1)).toEqual({ c: 'proposeMotion', companyId: 20, kind: 'replaceCeo', personId: rising.person.id, payM: 4_000_00, sharesPermille: 120 });
+  });
+
+  test('where the company chooses by itself it is said that no executive of a small one is chosen, and how to have one', async () => {
+    const view = companyView({
+      row: { ...companyView().row!, myStake: 0.6 }, position: position({ shares: 60_000 }), canPropose: true, governance: governance({ board: { ...onBoard, seats: [seats[0]!] } }), proposals: { ...companyView().proposals, replaceCeo: free },
+    });
+    const ask = async (one: CompanyView) => {
+      const page = await company(one);
+      await press(page, 'Proponi: Cambio dell’amministratore delegato');
+    };
+    await ask({ ...view, leadAsksPart: true });
+    expect(text(dialog())).toContain('Non sceglierà uno dei dirigenti di oggi: per guidarla chiederebbe una parte delle tue quote, e quella la puoi dare solo tu.');
+    cleanup();
+    await ask(view);
+    expect(text(dialog())).not.toContain('Non sceglierà uno dei dirigenti');
   });
 
   test('where the board decides it is only asked, with the pay they want', async () => {
@@ -288,25 +385,48 @@ describe('before it is done', () => {
     await press(page, 'Conferma', within(dialog()));
     expect(page.commands.at(-1)).toMatchObject({ c: 'hireExec', companyId: 20, personId: 602, payM: 2_000_00 });
   });
+
+  test('of a small company it is said, before hiring, that to lead it they would ask for a part', async () => {
+    const empty: CompanyView = { ...LED, leadAsksPart: true, governance: governance({ board: null, ceo: null, execs: { finance: null, operations: null, commercial: null, product: null } }) };
+    const words = 'Per guidarla, un giorno, chiederebbe una parte delle tue quote.';
+    const page = await company(empty);
+    fireEvent.click(screen.getAllByRole('button', { name: /^Scegli chi assumere/ })[0]!);
+    await page.reply();
+    fireEvent.click(screen.getAllByRole('button', { name: /^Assumi: / })[0]!);
+    await page.reply();
+    expect(text(dialog())).toContain(words);
+    await press(page, 'Annulla', within(dialog()));
+    await press(page, 'Cerca qualcun altro');
+    await press(page, 'Scegli Aldo Pini', box());
+    expect(text(dialog())).toContain(words);
+    cleanup();
+    // Not of a relative, who asks for nothing.
+    const again = await company(empty, { sought: soughtIn([{ ...FREE, tie: 'relative' }]) });
+    fireEvent.click(screen.getAllByRole('button', { name: /^Scegli chi assumere/ })[0]!);
+    await again.reply();
+    await press(again, 'Cerca qualcun altro');
+    await press(again, 'Scegli Aldo Pini', box());
+    expect(text(dialog())).not.toContain(words);
+  });
 });
 
-describe('a company to be founded', () => {
-  async function toLeader(sought = soughtIn()) {
-    useStore.setState({ marks: { seed: 2027, sectors: [], byId: new Map(), upTo: 1_000, upToHolding: 0 } });
-    const client = fakeClient(), found = vi.fn(() => Promise.resolve({ companyId: 77 }));
-    const known: Record<string, unknown> = { founding: FOUNDING, leaders: LEADERS, moneyMonths: moneyMonths as (args: unknown[]) => unknown, nameProblem: null, sought };
-    render(<FoundCompany found={found} />);
-    const page = { ...client, known, found, reply: () => answerAll(client.asked, known) };
-    await page.reply();
-    fireEvent.change(screen.getByLabelText('Come si chiama?'), { target: { value: 'Alfa' } });
-    fireEvent.click(screen.getByRole('radio', { name: /Software/ }));
-    await page.reply();
-    await press(page, 'Avanti: il logo');
-    await screen.findByRole('radio', { name: 'Proposta 1' }, { timeout: 10_000 });
-    await press(page, 'Avanti: chi la guida');
-    return page;
-  }
+async function toLeader(sought = soughtIn()) {
+  useStore.setState({ marks: { seed: 2027, sectors: [], byId: new Map(), upTo: 1_000, upToHolding: 0 } });
+  const client = fakeClient(), found = vi.fn(() => Promise.resolve({ companyId: 77 }));
+  const known: Record<string, unknown> = { founding: FOUNDING, leaders: LEADERS, moneyMonths: moneyMonths as (args: unknown[]) => unknown, nameProblem: null, sought };
+  render(<FoundCompany found={found} />);
+  const page = { ...client, known, found, reply: () => answerAll(client.asked, known) };
+  await page.reply();
+  fireEvent.change(screen.getByLabelText('Come si chiama?'), { target: { value: 'Alfa' } });
+  fireEvent.click(screen.getByRole('radio', { name: /Software/ }));
+  await page.reply();
+  await press(page, 'Avanti: il logo');
+  await screen.findByRole('radio', { name: 'Proposta 1' }, { timeout: 10_000 });
+  await press(page, 'Avanti: chi la guida');
+  return page;
+}
 
+describe('a company to be founded', () => {
   test('whoever is found is chosen beside the few of the month, and leads it on their terms', async () => {
     const page = await toLeader();
     expect(screen.getAllByRole('radio').length).toBe(1 + LEADERS.length);
@@ -344,6 +464,40 @@ describe('a company to be founded', () => {
       cleanup();
     }
   });
+});
+
+test('at the last step who comes no more is said at once, and nothing can be founded until somebody else is chosen', async () => {
+  const page = await toLeader();
+  await press(page, 'Cerca qualcun altro');
+  await press(page, 'Scegli Aldo Pini', box());
+  await press(page, 'Scegli', within(dialog()));
+  await page.reply();
+  await press(page, 'Avanti: i soldi');
+  const found = () => screen.getByRole<HTMLButtonElement>('button', { name: 'Fonda Alfa' });
+  expect(found().disabled).toBe(false);
+  page.known.sought = soughtIn([{ ...FREE, answer: NOT_NOW.answer }]);
+  page.tick();
+  await act(() => new Promise((done) => setTimeout(done, 600)));
+  await page.reply();
+  expect(text(screen.getByTestId('found-problem'))).toBe('Aldo Pini non è più disponibile: scegli di nuovo.');
+  expect(found().disabled).toBe(true);
+  await press(page, 'Torna a scegliere chi la guida');
+  expect(screen.getByRole('heading', { level: 2 }).textContent).toBe('Chi la guida ogni giorno?');
+});
+
+test('at the last step half of it may go with the shares kept for executives', async () => {
+  const half = 'non avrai più della metà';
+  const page = await toLeader(soughtIn([{ ...FREE, sharesPermille: 420 }]));
+  await press(page, 'Cerca qualcun altro');
+  await press(page, 'Scegli Aldo Pini', box());
+  await press(page, 'Scegli', within(dialog()));
+  await page.reply();
+  await press(page, 'Avanti: i soldi');
+  fireEvent.change(screen.getByLabelText('Quanto ci metti di tasca tua'), { target: { value: '100.000' } });
+  await page.reply();
+  expect(text(document.body)).toContain(half);
+  await press(page, '0%');
+  expect(text(document.body)).not.toContain(half);
 });
 
 test('a vote on who is to lead says what they ask, and from whose shares', () => {

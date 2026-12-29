@@ -28,6 +28,9 @@ const AREAS: ExecArea[] = ['finance', 'operations', 'commercial', 'product'];
 /** As many as can be compared at a glance. */
 const MOST = 5;
 
+/** How it is with the shares of the company: what an executive has of them (`FoundedView.hire`), and whether to lead it they would ask for a part (`leadAsksPart`). */
+type Terms = Pick<CompanyView, 'leadAsksPart'> & { hire: FoundedView['hire'] | undefined };
+
 /** Whose shares whoever comes may have, and that a board is born with the first other shareholder: of a company they founded it is known. */
 function sharesNote({ listed, stage }: CompanyRow, hire: FoundedView['hire'] | undefined): string | null {
   if (hire === undefined) return !listed && stage !== 'mature' && stage !== 'decline' ? tc.mayGiveShares : null;
@@ -35,8 +38,10 @@ function sharesNote({ listed, stage }: CompanyRow, hire: FoundedView['hire'] | u
   return [shares, hire.startsBoard && (hire.gives === 'pool' ? tc.startsBoard : tc.mayStartBoard)].filter(Boolean).join(' ') || null;
 }
 
-function hiring(company: CompanyRow, area: ExecArea, { person, payM }: CandidateView, hire: FoundedView['hire'] | undefined): Proposal {
-  const note = sharesNote(company, hire);
+const notesOf = (company: CompanyRow, { hire, leadAsksPart }: Terms): string | null => [sharesNote(company, hire), leadAsksPart === true && search.wouldAsk].filter(Boolean).join(' ') || null;
+
+function hiring(company: CompanyRow, area: ExecArea, { person, payM }: CandidateView, terms: Terms): Proposal {
+  const note = notesOf(company, terms);
   const words = { name: person.name, company: company.name, area: areaInText[area] };
   return {
     title: fill(tc.confirm, words),
@@ -64,7 +69,7 @@ function dismissal(company: CompanyRow, area: ExecArea, { person, noCause }: Exe
   };
 }
 
-function MonthsFew({ company, area, hire, onDone }: { company: CompanyRow; area: ExecArea; hire: FoundedView['hire'] | undefined; onDone(done: string): void }) {
+function MonthsFew({ company, area, terms, onDone }: { company: CompanyRow; area: ExecArea; terms: Terms; onDone(done: string): void }) {
   const { answer, failed } = useSimQuery<CandidateView[]>('candidates', company.id, area);
   if (answer === null) return failed ? <p className="quiet">{it.common.failed}</p> : null;
   if (answer.value.length === 0) return <p className="quiet">{tc.none}</p>;
@@ -97,7 +102,7 @@ function MonthsFew({ company, area, hire, onDone }: { company: CompanyRow; area:
                 </td>
                 <td className="num">{payM > 0 ? fmtPay(payM) : it.common.none}</td>
                 <td>
-                  <ProposalButton label={tc.hire} name={fill(tc.hireName, { name: person.name })} proposal={hiring(company, area, candidate, hire)} onDone={onDone} />
+                  <ProposalButton label={tc.hire} name={fill(tc.hireName, { name: person.name })} proposal={hiring(company, area, candidate, terms)} onDone={onDone} />
                 </td>
               </tr>
             );
@@ -109,15 +114,15 @@ function MonthsFew({ company, area, hire, onDone }: { company: CompanyRow; area:
 }
 
 /** The month's few first, for who is in a hurry; and under them the way to everybody else. */
-function Candidates(props: { company: CompanyRow; area: ExecArea; hire: FoundedView['hire'] | undefined; onDone(done: string): void }) {
-  const { company, area, hire, onDone } = props;
+function Candidates(props: { company: CompanyRow; area: ExecArea; terms: Terms; onDone(done: string): void }) {
+  const { company, area, terms, onDone } = props;
   return (
     <>
       <MonthsFew {...props} />
       <p className="search-more">
         <SearchButton
           post={{ kind: 'cLevel', companyId: company.id, area }} title={fill(search.title.join, { area: areaInText[area] })}
-          confirm={({ row, close, cancel }) => <ExecConfirm row={row} company={company} area={area} note={sharesNote(company, hire)} onCancel={cancel} onDone={(done) => { close(); onDone(done); }} />}
+          confirm={({ row, close, cancel }) => <ExecConfirm row={row} company={company} area={area} note={row.tie === 'relative' ? sharesNote(company, terms.hire) : notesOf(company, terms)} onCancel={cancel} onDone={(done) => { close(); onDone(done); }} />}
         />
       </p>
     </>
@@ -200,7 +205,7 @@ export function Team({ view, row, hireBlock, dismissBlock, onDone, children }: P
               </li>
               {shown && (
                 <li className="mandate-candidates">
-                  <Candidates hire={view.founded?.hire} company={row} area={area} onDone={say} />
+                  <Candidates terms={{ hire: view.founded?.hire, leadAsksPart: view.leadAsksPart }} company={row} area={area} onDone={say} />
                 </li>
               )}
             </Fragment>

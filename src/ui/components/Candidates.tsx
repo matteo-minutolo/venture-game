@@ -1,11 +1,9 @@
 /** Who would come to a post this month, side by side, for who may propose one of them by name. */
 import { useId, useState } from 'react';
 import type { ReactNode } from 'react';
-import type { CandidateView, CompanyRow } from '../../engine/viewTypes';
+import type { CandidateView, CompanyRow, CompanyView } from '../../engine/viewTypes';
 import { fmtPay } from '../../i18n/format';
 import { fill, it } from '../../i18n/it';
-import { search } from '../../i18n/search';
-import { fmtPart } from './search/words';
 import { willMindIfPassed } from '../../i18n/relations';
 import { useRelationsCount } from '../reach';
 import { useSimQuery } from '../useSimQuery';
@@ -17,22 +15,25 @@ import { Fact } from './Panel';
 import { FacedLink } from './PersonLink';
 import { TraitBadges } from './person/Traits';
 import { roleText } from './RoleList';
+import { partTerms } from './search/partTerms';
+import { fmtPart } from './search/words';
 import { Stars } from './Stars';
 
 const t = it.chair;
 /** Each is also the name of its texts. */
 export type Opening = 'ceo' | 'director';
 
-function proposalOf(company: CompanyRow, opening: Opening, { person, payM, sharesPermille }: CandidateView, hurts: string | null): Proposal {
+function proposalOf(company: CompanyRow, view: CompanyView, opening: Opening, { person, payM, sharesPermille }: CandidateView, hurts: string | null): Proposal {
   const words = { name: person.name, company: company.name };
+  // Of a small company of the player's, an executive asks for a part to lead it: said here as in the search.
+  const part = partTerms(company, view, sharesPermille ?? 0);
   const { confirm, text, done } = t[opening];
   return {
     title: fill(confirm, words),
-    text: fill(text, words),
+    text: [fill(text, words), ...part.text].join(' '),
     facts: [
       ...(payM > 0 ? [{ label: t.candidate.asked, value: fmtPay(payM) }] : []),
-      // Of a small company of the player's, an executive asks for a part to lead it: out of theirs, and said before.
-      ...(sharesPermille !== undefined ? [{ label: search.asksPart, value: fmtPart(sharesPermille) }, { label: search.mine, value: search.givesPart }] : []),
+      ...part.facts,
     ],
     command: {
       c: 'proposeMotion', companyId: company.id, kind: opening === 'ceo' ? 'replaceCeo' : 'appointIndependent', personId: person.id, ...(sharesPermille !== undefined && { payM, sharesPermille }),
@@ -58,7 +59,7 @@ export function PostNow({ post }: Pick<CandidateView, 'post'>) {
   );
 }
 
-function List({ company, opening, outgoing, onDone }: Pick<Props, 'company' | 'opening' | 'outgoing' | 'onDone'>) {
+function List({ company, view, opening, outgoing, onDone }: Pick<Props, 'company' | 'view' | 'opening' | 'outgoing' | 'onDone'>) {
   const relationsCount = useRelationsCount();
   const { answer, failed } = useSimQuery<CandidateView[]>('candidates', company.id, opening);
   if (answer === null) return failed ? <p className="quiet">{it.common.failed}</p> : null;
@@ -66,7 +67,7 @@ function List({ company, opening, outgoing, onDone }: Pick<Props, 'company' | 'o
   return (
     <ul className="candidates" data-testid={`candidates-${opening}`}>
       {answer.value.map((candidate) => {
-        const { person, age, ability, payM } = candidate;
+        const { person, age, ability, payM, sharesPermille = 0 } = candidate;
         return (
           <li key={person.id}>
             <div className="candidate-who">
@@ -85,11 +86,11 @@ function List({ company, opening, outgoing, onDone }: Pick<Props, 'company' | 'o
               </Fact>
             </dl>
             <div className="candidate-do">
-              {payM > 0 && <span className="quiet num">{fill(t.candidate.pay, { amount: fmtPay(payM) })}</span>}
+              {payM > 0 && <span className="quiet num">{fill(sharesPermille > 0 ? t.candidate.payPart : t.candidate.pay, { amount: fmtPay(payM), part: fmtPart(sharesPermille) })}</span>}
               <ProposalButton
                 label={t.candidate.propose}
                 name={fill(t.candidate.proposeName, { name: person.name })}
-                proposal={proposalOf(company, opening, candidate, relationsCount ? outgoing : null)}
+                proposal={proposalOf(company, view, opening, candidate, relationsCount ? outgoing : null)}
                 onDone={onDone}
               />
             </div>
@@ -102,6 +103,7 @@ function List({ company, opening, outgoing, onDone }: Pick<Props, 'company' | 'o
 
 interface Props {
   company: CompanyRow;
+  view: CompanyView;
   opening: Opening;
   /** Who loses the place to whoever comes, and is not the player; null for nobody. */
   outgoing: string | null;
@@ -117,7 +119,7 @@ interface Props {
 }
 
 /** Asked for only when the player wants to see them. */
-export function Candidates({ company, opening, outgoing, block, onDone, children, more, startsOpen = false }: Props) {
+export function Candidates({ company, view, opening, outgoing, block, onDone, children, more, startsOpen = false }: Props) {
   const [isOpen, setOpen] = useState(startsOpen);
   const id = useId();
   const shown = isOpen && block === null;
@@ -147,6 +149,7 @@ export function Candidates({ company, opening, outgoing, block, onDone, children
       {shown && (
         <List
           company={company}
+          view={view}
           opening={opening}
           outgoing={outgoing}
           onDone={(done) => {

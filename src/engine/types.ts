@@ -530,7 +530,7 @@ export interface Company {
   ceoPayM: Cents;
   /**
    * What who leads it was promised to come, a month, where it was more than the post pays: found among everybody (sought.ts). They are paid no less until another
-   * pay is voted, and it goes with them. Absent if nothing was, and never of the player.
+   * pay is voted, and it goes with them. Of the player who leads it, in a holding too, what they have asked for and were granted (`agreedPayM`). Absent if nothing was.
    */
   ceoAsked?: Cents;
   course: Course;

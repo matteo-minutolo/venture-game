@@ -246,7 +246,7 @@ export const mandate = {
     between: 'Deve stare tra {min} e {max}.',
     submit: 'Continua',
     confirm: 'Chiedi questo compenso?',
-    text: 'Il tuo compenso a {company} diventa {amount} al mese, prima delle tasse.',
+    text: 'Il tuo compenso a {company} diventa {amount} al mese, prima delle tasse. Resta questo finché guidi l’azienda, o finché non ne chiedi un altro.',
     note: 'Su questo punto tu non voti.',
     range: 'È troppo lontano da quanto si paga di solito per questo posto: prova una cifra più vicina a quella di oggi.',
   },

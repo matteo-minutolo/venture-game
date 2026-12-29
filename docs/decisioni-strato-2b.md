@@ -30,6 +30,7 @@ Che cosa provare è in `docs/come-provare.md`.
 
 ### Gli imprevisti
 
+- **Il compenso che hai ottenuto resta tuo finché guidi l'azienda**, o finché non ne chiedi un altro. Prima, dopo un po', tornava quello di sempre. Il consiglio può proporre di ridurlo solo se diventa più di una volta e mezza quello che il posto paga di solito.
 - **Un acquisto proposto da te finisce sempre con una notizia**: comprata, rifiutata dai suoi soci, o non più possibile e perché.
 - **Ogni scelta dice quanto costa di sicuro e quanto è rischiosa**, in tre parole: «Buon esito probabile», «Esito incerto», «Rischioso». È una stima: conta quanto sei capace, chi lavora con te e quanti impegni hai. L'esito non è mai sicuro.
 - **Se non rispondi, si fa la scelta più prudente, e l'attesa costa.** Quella scelta è segnata prima che tu decida. L'azienda perde un po' di vendite nei sei mesi dopo: la scheda te lo dice prima, la notizia dopo. Vale solo dove decidi tu. [R131]

@@ -41,6 +41,7 @@ I numeri con l'asterisco (*) possono cambiare con la taratura.
 1. Il modo più rapido è separarsi. Prima di confermare leggi che comincia una lite, quanto può durare e quanto costerebbe la pace.
 2. Per il primo anno* non vogliono sentir parlare di pace. Dopo, sulla loro pagina, premi **Offri la pace**: il prezzo scende con gli anni.
 3. Guarda i voti nelle loro aziende: quando sono in dubbio, chi è in lite con te è più facile che stia contro.
+4. Premi **Cerca qualcun altro** e cerca uno di loro per nome: leggi perché dice di no.
 
 ### 5. Diventa una grande famiglia
 

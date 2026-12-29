@@ -39,13 +39,15 @@ const OF_13 = ['v13-71640c5.vgsave', '4ce5a28d3ed409061fc68608a878ca612daef4154a
 const OF_14 = ['v14-83a0a19.vgsave', '40bb1f88ad6c2d12feb6445ac528a5d8a326d44442a5ef497491668e020b2dcd'] as const;
 /** And that of version 15 (9d68d9a), whose player has seen to what they leave. */
 const OF_15 = ['v15-9d68d9a.vgsave', '801811536fec7b3a98e9cc9797813c2260438abb213d2f7b8bb7b139d3b23d97'] as const;
+/** And that of the engine published last with that version (31540167), whose player has found people by name among everybody. */
+const OF_SEARCH = ['v15-ricerca.vgsave', '666c54da7ac84ae3b02c9931390a6f66f2a7f43a11efee3089ca91d5709b5e03'] as const;
 
 it('is held to every save there is', () => {
   const names = readdirSync(folder).filter((name) => /^v\d+-/.test(name));
-  expect([...EXPECTED, OF_11, OF_12, OF_13, OF_14, OF_15].map(([name]) => name).sort()).toEqual(names.sort());
+  expect([...EXPECTED, OF_11, OF_12, OF_13, OF_14, OF_15, OF_SEARCH].map(([name]) => name).sort()).toEqual(names.sort());
 });
 
-it.each([...EXPECTED.map(([name, expected]) => [name, expected, fingerprintOf10] as const), [...OF_11, fingerprintOf11] as const, [...OF_12, fingerprintOf12] as const, [...OF_13, fingerprintOf13] as const, [...OF_14, fingerprintOf14] as const, [...OF_15, fingerprintOf15] as const])('%s goes on as it did', (name, expected, fingerprintOf) => {
+it.each([...EXPECTED.map(([name, expected]) => [name, expected, fingerprintOf10] as const), [...OF_11, fingerprintOf11] as const, [...OF_12, fingerprintOf12] as const, [...OF_13, fingerprintOf13] as const, [...OF_14, fingerprintOf14] as const, [...OF_15, fingerprintOf15] as const, [...OF_SEARCH, fingerprintOf15] as const])('%s goes on as it did', (name, expected, fingerprintOf) => {
   const w = deserialize(gunzipSync(readFileSync(new URL(name, folder))).toString('utf8'));
   // What life brings to a player with a character is new, and moves nothing but them (see lifeEvents.test.ts); to the others it brings nothing.
   if (name === OF_11[0]) {

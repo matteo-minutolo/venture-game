@@ -7,7 +7,7 @@
  */
 import { blocOf } from './blocs';
 import { leaveSeat, syncBoard } from './board';
-import { isPlayersTeam, isUnlike, likingSeen, note, opinionAsOf, seenOpinion, tieWith } from './bonds';
+import { houseSeen, isPlayersTeam, isUnlike, likingSeen, note, opinionAsOf, seenOpinion, tieWith } from './bonds';
 import { yearsBetween, ymd } from './calendar';
 import { isFounder } from './captable';
 import type { SearchParams } from './datapack';
@@ -175,14 +175,15 @@ function esteemOf(w: World, personId: Id): number {
   return Math.min(today, foretelling(w.playerId!, () => opinionAsOf(w, personId, first))) / 100;
 }
 
-/** How the player stands with somebody, as it is or as it might be: what they think of them (`esteemOf`), whether they are a friend, and the stars of fame of the player. */
-interface Standing { esteem: number; isFriend: boolean; stars: number }
+/** How the player stands with somebody, as it is or as it might be: what they think of them (`esteemOf`), whether they are a friend, the stars of fame of the player, and what there is between their families (`houseSeen`): more than 0 of allies, less of who is at feud. */
+interface Standing { esteem: number; isFriend: boolean; stars: number; house: number }
 
 /** How much further than this month's few somebody comes from who stands so with the player: `ability`, being too good for the company; `company`, having a better place. */
-function furtherBy(w: World, { young }: Place, personId: Id, { esteem, isFriend, stars }: Standing): { ability: number; company: number } {
+function furtherBy(w: World, { young }: Place, personId: Id, { esteem, isFriend, stars, house }: Standing): { ability: number; company: number } {
   const { reach, fameForYoung } = searchRules(w);
   const above = stars - fameStars(fameOf(w, personId));
-  const ability = reach.opinion * esteem + (isFriend ? reach.friend : 0) + (1 - (1 - fameForYoung) * young) * reach.fame * Math.min(reach.fameStarsMost, Math.max(0, above));
+  // Of allies as much as in any hiring (`tiltOf`); of who is at feud nothing need be said, for they do not come.
+  const ability = reach.opinion * esteem + w.pack.params.bonds.moves.reach * Math.max(0, house) + (isFriend ? reach.friend : 0) + (1 - (1 - fameForYoung) * young) * reach.fame * Math.min(reach.fameStarsMost, Math.max(0, above));
   const { from, most, curve } = reach.star;
   return { ability, company: ability + most * Math.max(0, (stars - from) / (5 - from)) ** curve };
 }
@@ -243,9 +244,10 @@ function caseOf(w: World, place: Place, personId: Id): Case {
   const good = standingFor(w, personId, post);
   // An executive may rise to lead the company: whoever is too good to lead it does not come as one either.
   const best = post === 'ceo' || relative ? good : Math.max(good, standingFor(w, personId, 'ceo') - place.leadReach + place.reach);
+  const esteem = esteemOf(w, personId);
   return {
     personId, work, relative, rising, gaps: { ability: best - place.reach, company: companyGap(w, place, rising ? leftFor(w, c, personId) : work) },
-    stands: { esteem: esteemOf(w, personId), isFriend: relative || tieWith(w, personId)?.tie === 'friend', stars: fameStars(fameOf(w, w.playerId)) },
+    stands: { esteem, isFriend: relative || tieWith(w, personId)?.tie === 'friend', stars: fameStars(fameOf(w, w.playerId)), house: relative ? 0 : houseSeen(w, personId, 100 * esteem) },
   };
 }
 
@@ -311,8 +313,8 @@ function verdictOf(w: World, place: Place, one: Case): Verdict {
     if (isOld || seats === null) return no(isOld ? 'tooOld' : 'noTime');
     return lacksPart(w, place, one) ? no('wantsPart', whatWouldDo(w, place, one)) : { comes: true, leaves: work[0] ?? null, seats };
   }
-  const dislikes = stands.esteem <= searchRules(w).dislike.never && !place.monthly.has(personId);
-  if (!dislikes && place.comesAnyway(personId, one.gaps.ability)) {
+  const isMonthly = place.monthly.has(personId), dislikes = stands.esteem <= searchRules(w).dislike.never && !isMonthly, atFeud = stands.house < 0 && !isMonthly;
+  if (!dislikes && !atFeud && place.comesAnyway(personId, one.gaps.ability)) {
     return lacksPart(w, place, one) ? no('wantsPart') : { comes: true, leaves: work[0] ?? null, seats: [] };
   }
   if (c !== null && work.some(({ companyId }) => companyId === c.id)) return no('alreadyThere');
@@ -320,6 +322,7 @@ function verdictOf(w: World, place: Place, one: Case): Verdict {
   if (tieWith(w, personId)?.tie === 'rival') return no('rival');
   if (dislikes) return no('dislikes');
   if (work.some((role) => isTheirs(w, w.companies[role.companyId]!, role))) return no('ownCompany');
+  if (atFeud) return no('feud');
   const seats = seatsToLeave(w, personId, work, place.load);
   if (seats === null) return no('noTime');
   const kept = whatKeeps(w, place, one, stands);
@@ -361,7 +364,7 @@ export function answerOf(w: World, place: Place, personId: Id): Answer {
 export function answerIfComing(w: World, place: Place, personId: Id): Answer | null {
   // Most have better places, and a stranger is not brought closer by anything but fame: seen at once, before all the rest.
   if (w.player!.met[personId] === undefined && !isRelative(w, personId)) {
-    const further = furtherBy(w, place, personId, { esteem: 0, isFriend: false, stars: fameStars(fameOf(w, w.playerId)) });
+    const further = furtherBy(w, place, personId, { esteem: 0, isFriend: false, stars: fameStars(fameOf(w, w.playerId)), house: houseSeen(w, personId) });
     if (companyGap(w, place, workOf(w, personId)) > further.company + searchRules(w).reach.mood) return null;
   }
   const one = caseOf(w, place, personId), verdict = verdictOf(w, place, one);

@@ -65,12 +65,13 @@ function Who({ row: { person, age, post, tie }, onOpen }: { row: SoughtView; onO
 
 function Verdict({ row, companyId, onOpen }: { row: SoughtView; companyId: Id | null; onOpen(id: Id): void }) {
   const { id, name } = row.person, { verdict, more, way } = answerWords(row, companyId);
+  const houseId = row.answer.comes ? undefined : row.answer.house?.familyId;
   return (
     <span className={row.answer.comes ? 'search-answer comes' : 'search-answer'}>
       <strong>{verdict}</strong>
       {more !== '' && (
         <span className="quiet">
-          {more}{way !== undefined && <> <Link to="person" params={{ personId: id, ask: true }} label={fill(t.wayWith, { name })} onFollow={() => onOpen(id)}>{t.way}</Link></>}
+          {more}{way !== undefined && <> <Link {...(houseId === undefined ? { to: 'person', params: { personId: id, ask: true } } : { to: 'family', params: { houseId } })} label={fill(t.wayWith, { name })} onFollow={() => onOpen(id)}>{t.way}</Link></>}
         </span>
       )}
     </span>

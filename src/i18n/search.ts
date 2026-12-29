@@ -37,9 +37,9 @@ export const search = {
   why: {
     tooOld: 'alla sua età non cerca più un posto.', stillStudies: 'sta ancora studiando.', alreadyThere: 'ha già un incarico in questa azienda.', rival: 'fra voi c’è una rivalità.',
     ownCompany: 'lavora in un’azienda che è sua, e non la lascia.', noTime: 'ha già troppi impegni.', tooGood: 'cerca un’azienda più importante.', betterPlace: 'sta meglio dov’è adesso.',
-    dislikes: 'non ha una buona opinione di te.', wantsPart: 'vuole una parte dell’azienda, e tu non hai abbastanza quote da dare.',
+    feud: 'i {family}, la sua famiglia, sono in lite con la tua.', dislikes: 'non ha una buona opinione di te.', wantsPart: 'vuole una parte dell’azienda, e tu non hai abbastanza quote da dare.',
   } satisfies Record<WhyNot, string>,
-  unless: { rare: 'Ma per carattere non vi prendete, e succede di rado.', both: 'Verrebbe se ci fosse amicizia fra voi, o se tu avessi {stars} stelle di fama.', friend: 'Verrebbe se ci fosse amicizia fra voi.', fame: 'Verrebbe se tu avessi {stars} stelle di fama.', together: 'Ci vorrebbero tutte e due le cose: amicizia fra voi, e {stars} stelle di fama per te.', peace: 'Prima dovreste fare pace.', none: 'Né l’amicizia né la fama basterebbero, per ora.' },
+  unless: { rare: 'Ma per carattere non vi prendete, e succede di rado.', both: 'Verrebbe se ci fosse amicizia fra voi, o se tu avessi {stars} stelle di fama.', friend: 'Verrebbe se ci fosse amicizia fra voi.', fame: 'Verrebbe se tu avessi {stars} stelle di fama.', together: 'Ci vorrebbero tutte e due le cose: amicizia fra voi, e {stars} stelle di fama per te.', peace: 'Prima dovreste fare pace.', housePeace: 'Prima devono fare pace le vostre famiglie.', none: 'Né l’amicizia né la fama basterebbero, per ora.' },
   /** Said once, over the list, where one of the two would do for somebody on show. Nothing is promised: half of those who insist for five years do not become a friend. */
   how: { friend: 'L’amicizia nasce passando del tempo insieme, con costanza e con poche persone: quando riesce, di solito servono da due a cinque anni.', fame: 'La fama cresce con i risultati delle tue aziende.' },
   /** The way there is on their card. */

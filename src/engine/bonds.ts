@@ -318,6 +318,9 @@ export function tiltOf(w: World, holderId: Id, towards: Id): number {
 /** What somebody thinks of the player as a part of the most, -1..1, with no awe; 0 for a fund or a company. Counts and is told as `tiltOf` is. */
 export const likingOf = (w: World, personId: Id): number => (w.playerId === null || isUnmoved ? 0 : opinionOf(w, personId, w.playerId) / MOST_WEIGHT);
 
+/** What there is between their family and that of the player, more than 0 for allies and less at feud: a part of `seenTilt`, for who knows already what they `think`. */
+export const houseSeen = (w: World, personId: Id, thinks = 0): number => (countIn(w) ? houseLean(w, personId, w.playerId!, thinks) : 0);
+
 /** Whether who comes to work there comes to the player: they lead the company, or founded it. */
 export const isPlayersTeam = (w: World, c: Company): boolean => w.playerId !== null && (c.ceoId === w.playerId || w.player?.founded?.[c.id] !== undefined);
 

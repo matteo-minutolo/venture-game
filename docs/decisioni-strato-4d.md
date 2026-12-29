@@ -29,7 +29,7 @@ I numeri con l'asterisco (*) possono cambiare con la taratura.
 
 - **Nascono da un matrimonio, o da dieci anni* da soci.** Dopo dieci anni da soci puoi proporla tu: non costa niente.
 - **Durano almeno quindici anni***, e comunque finché dura il matrimonio.
-- **Che cosa ti danno**: quando un alleato è in dubbio su un voto, un prezzo o una persona da scegliere, sta più facilmente dalla tua parte. Mai contro un suo interesse chiaro.
+- **Che cosa ti danno**: quando un alleato è in dubbio su un voto, un prezzo o una persona da scegliere, sta più facilmente dalla tua parte. Mai contro un suo interesse chiaro. Vale anche per chi cerchi per nome, ma pesa poco.
 - **Un'alleata ti presenta la sua gente**, e anche quella delle altre grandi famiglie.
 - **La tua famiglia può avere quattro* alleanze e quattro* liti insieme.** Le altre due* per tipo.
 
@@ -39,6 +39,7 @@ I numeri con l'asterisco (*) possono cambiare con la taratura.
 - **Fra le altre famiglie** nascono soprattutto quando una toglie all'altra un mercato.
 - **Durano quindici anni*** e poi si spengono da sole.
 - **La pace si compra**: costa l'1%* di quello che possiede l'altra famiglia, e almeno € 100.000*. Per il primo anno* non ne vogliono sentir parlare. Poi costa meno, anno dopo anno.
+- **Se cerchi per nome qualcuno di una famiglia in lite con la tua, dice di no**, e leggi il perché. Fanno eccezione i parenti, chi ti stima molto e chi è già fra le proposte del mese.
 
 ### Come le conosci
 

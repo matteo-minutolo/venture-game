@@ -3,6 +3,7 @@ import { abilityFor } from '../abilities';
 import { seenOpinion, tieWith } from '../bonds';
 import { placeToFound } from '../founding';
 import { isHolding } from '../holdings';
+import { houseName, houseOf } from '../houses';
 import { relationOf } from '../kin';
 import { abilityStars, abilityView } from '../knowledge';
 import { EXEC_AREAS } from '../pay';
@@ -77,13 +78,13 @@ const IN_ORDER: Record<SoughtQuery['sort'], (a: Found, b: Found) => number> = {
 
 function viewOf(w: World, obs: Id, place: Place, { id, answer, opinion }: Found): SoughtView {
   const relation = relationOf(w, obs, id);
-  const { c, post } = place;
+  const { c, post } = place, familyId = houseOf(w, id);
   return {
     person: personRef(w, id), age: age(w, w.persons[id]!), ability: abilityView(w, obs, id, abilityFor(post)), post: mainPostOf(w, id), ...traitsKnown(w, obs, id),
     payM: answer.payM, sharesPermille: answer.sharesPermille, opinion,
     ...(answer.comes && answer.payM === 0 && answer.sharesPermille === 0 && { asksNothing: true as const }),
     tie: tieWith(w, id)?.tie ?? (relation !== null && relation !== 'former' ? 'relative' : null),
-    answer: !answer.comes ? { comes: false, why: answer.why, unless: answer.unless } : {
+    answer: !answer.comes ? { comes: false, why: answer.why, unless: answer.unless, ...(answer.why === 'feud' && familyId !== null && { house: { familyId, name: houseName(w, familyId) } }) } : {
       comes: true, seats: answer.seats.length,
       leaves: answer.leaves === null ? null : { kind: answer.leaves.kind, companyId: answer.leaves.companyId, companyName: w.companies[answer.leaves.companyId]!.name },
       ...(c !== null && isTooEarly(w, c, id, post) && { isEarly: true as const }), ...(isUnwanted(w, id) && { isUnwanted: true as const }),

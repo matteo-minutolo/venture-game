@@ -1,6 +1,6 @@
 /**
  * Makes a save with the engine of another checkout, for the fixtures of the published
- * versions: `npx tsx scripts/make-old-save.ts <path-to-a-checkout> <out.vgsave> [names | work | founder | character | family | holding | estate | <older.vgsave>]`.
+ * versions: `npx tsx scripts/make-old-save.ts <path-to-a-checkout> <out.vgsave> [names | work | founder | character | family | holding | estate | search | <older.vgsave>]`.
  * A year and a bit of a small world, with a player who holds listed shares; the file
  * has the format of `src/storage/file.ts`. With `names`, some of the world is called as in a file
  * of the player's: names made up here, for no real one may be in a fixture. With `work` (from version 9 on), it goes on
@@ -10,7 +10,8 @@
  * company of theirs, has sold all they had of one, and has been changed by a failure. With `family` (from version 13 on), that player goes on
  * until they are married, have a child they have adopted and wait for one of their own. With `holding` (from version 14 on), that player has
  * founded a holding, another above it and a company that is still an idea. With `estate` (from version 15 on), that player has written a will, given money and
- * shares to who they are married to, and votes with them by a pact. With an older save, it is that game,
+ * shares to who they are married to, and votes with them by a pact. With `search` (from version 15 on, but not of the first), some of the world is called as with `names`, and the
+ * player has found by name who leads a company of theirs and an executive of another, and sees somebody often. With an older save, it is that game,
  * opened by the engine of the checkout and played for a month more, whose player has come to chair a listed company
  * and may not trade its shares. Fixtures are made this way, never by hand.
  */
@@ -21,7 +22,7 @@ import { gunzipSync, gzipSync } from 'node:zlib';
 
 const [checkout, out, more] = process.argv.slice(2);
 if (checkout === undefined || out === undefined) {
-  console.error('usage: npx tsx scripts/make-old-save.ts <path-to-a-checkout> <out.vgsave> [names | work | founder | character | family | holding | estate | <older.vgsave>]');
+  console.error('usage: npx tsx scripts/make-old-save.ts <path-to-a-checkout> <out.vgsave> [names | work | founder | character | family | holding | estate | search | <older.vgsave>]');
   process.exit(1);
 }
 
@@ -30,21 +31,25 @@ const from = (path: string) => import(pathToFileURL(resolve(checkout, path)).hre
 const engine: any = await from('src/engine/index.ts');
 const { rawFittizioIt }: any = await from('src/datapacks/fittizio-it/index.ts');
 
+/** Some of the world called by names made up here; of who leads those companies every other one is, as the file says, their `owner` too. */
+function named(w: any, also?: string): any {
+  const numbers = Array.from({ length: 12 }, (_, n) => n);
+  engine.overlayIdentities(w, {
+    packId: 'mondo-di-prova', title: 'Mondo di prova',
+    companies: numbers.map((n) => ({
+      id: `zorb-${n}`, name: `Zorblax ${n} S.p.A.`, shortName: `Zorblax ${n}`, sectorId: null, city: 'Vattelapesca',
+      logo: n % 2 === 0 ? `logos/zorb-${n}.png` : null,
+    })),
+    people: numbers.map((n) => ({
+      id: `quix-${n}`, firstName: `Quixo${n}`, lastName: `Brambazza${n}`, sex: null, roles: [{ companyId: `zorb-${n}`, kind: 'ceo' }, ...(also !== undefined && n % 2 === 0 ? [{ companyId: `zorb-${n}`, kind: also }] : [])],
+    })),
+  });
+  return w;
+}
+
 function newGame(): any {
   const w = engine.createWorld(engine.loadDataPack(rawFittizioIt), { seed: 77, scale: 0.05 });
-  if (more === 'names') {
-    const numbers = Array.from({ length: 12 }, (_, n) => n);
-    engine.overlayIdentities(w, {
-      packId: 'mondo-di-prova', title: 'Mondo di prova',
-      companies: numbers.map((n) => ({
-        id: `zorb-${n}`, name: `Zorblax ${n} S.p.A.`, shortName: `Zorblax ${n}`, sectorId: null, city: 'Vattelapesca',
-        logo: n % 2 === 0 ? `logos/zorb-${n}.png` : null,
-      })),
-      people: numbers.map((n) => ({
-        id: `quix-${n}`, firstName: `Quixo${n}`, lastName: `Brambazza${n}`, sex: null, roles: [{ companyId: `zorb-${n}`, kind: 'ceo' }],
-      })),
-    });
-  }
+  if (more === 'names') named(w);
   engine.addPlayer(w, { firstName: 'Anna', lastName: 'Bruni', sex: 'f', age: 35, start: 'large' });
   const companyId = w.companyIds.find((id: number) => w.companies[id].listed);
   if (companyId === undefined) throw new Error('no listed company to buy shares of');
@@ -221,6 +226,42 @@ async function estate(): Promise<any> {
   return w;
 }
 
+/** Another game, whose player looks for people by name among everybody. */
+async function search(): Promise<any> {
+  const { minCapital }: any = await from('src/engine/founding.ts');
+  const { gesturesFor }: any = await from('src/engine/gestures.ts');
+  const { soughtView }: any = await from('src/engine/views/sought.ts');
+  const { candidatesView }: any = await from('src/engine/views/career.ts');
+  const w = named(engine.createWorld(engine.loadDataPack(rawFittizioIt), { seed: 77, scale: 0.05 }), 'owner');
+  const { bornLook }: any = await from('src/engine/looks.ts');
+  const me = engine.addPlayer(w, {
+    firstName: 'Anna', lastName: 'Bruni', sex: 'f', age: 35, start: 'large',
+    character: { place: 4, look: bornLook(78, 1, 2), family: 'business', trade: 'finance', schooling: { level: 'degree', field: 'lead' }, traits: ['prudente', 'leale', 'diplomatico'] },
+  });
+  engine.transfer(w, 0, me, 20_000_000_00, 'seed');
+  const run = (command: any) => {
+    const result = engine.applyCommand(w, command);
+    if (!result.ok) throw new Error(`${command.c}: ${result.error}`);
+    return result;
+  };
+  const find = (post: object) => soughtView(w, me, { post, among: 'market', name: '', sort: 'pay', onlyComing: true, offset: 0, limit: 100 }).rows;
+  const [first, second] = w.pack.sectors.map(({ id }: any) => id), found = (name: string, sectorId: string): number => run({ c: 'foundCompany', sectorId, name, capital: 12 * minCapital(w, sectorId), lead: null, poolPermille: 0, logo: null }).companyId;
+  engine.advanceDays(w, 40);
+  const lead = found('Bottega Prima', first), own = found('Bottega Seconda', second);
+  engine.advanceDays(w, 20);
+  const leader = find({ kind: 'ceo', companyId: lead }).at(-1);
+  run({ c: 'proposeMotion', companyId: lead, kind: 'replaceCeo', personId: leader.person.id, payM: leader.payM, sharesPermille: leader.sharesPermille });
+  const few = new Set(candidatesView(w, me, own, 'finance').map(({ person }: any) => person.id));
+  const exec = find({ kind: 'cLevel', companyId: own, area: 'finance' }).find(({ person }: any) => !few.has(person.id));
+  run({ c: 'hireExec', companyId: own, area: 'finance', personId: exec.person.id, payM: exec.payM });
+  const { cost } = gesturesFor(w, leader.person.id).find(({ how }: any) => how === 'time');
+  run({ c: 'approach', personId: leader.person.id, how: 'time', ability: null, via: null, cost });
+  engine.advanceDays(w, 100);
+  const isWhole = w.companies[lead]?.ceoAsked !== undefined && w.companies[own]?.execs.finance?.sought === true && w.identities.hired.length > 0 && w.pack.params.search !== undefined && w.pack.params.bonds.ties.byTime !== undefined;
+  if (!isWhole) throw new Error(`not all that was to be found: ${JSON.stringify([w.companies[lead]?.ceoAsked, w.companies[own]?.execs, w.identities])}`);
+  return w;
+}
+
 /** That game, a month on, with its player in the chair of the first listed company with a board they can come to have. */
 async function chaired(older: string): Promise<any> {
   const { onPlayerPurchase }: any = await from('src/engine/playerBooks.ts');
@@ -242,7 +283,7 @@ async function chaired(older: string): Promise<any> {
   return w;
 }
 
-const w = more === undefined || more === 'names' ? newGame() : more === 'work' ? await atWork() : more === 'founder' ? await founder() : more === 'character' ? await character() : more === 'family' ? await family() : more === 'holding' ? await holding() : more === 'estate' ? await estate() : await chaired(more);
+const w = more === undefined || more === 'names' ? newGame() : more === 'work' ? await atWork() : more === 'founder' ? await founder() : more === 'character' ? await character() : more === 'search' ? await search() : more === 'family' ? await family() : more === 'holding' ? await holding() : more === 'estate' ? await estate() : await chaired(more);
 /* eslint-enable @typescript-eslint/no-explicit-any */
 
 const text: string = engine.serialize(w);

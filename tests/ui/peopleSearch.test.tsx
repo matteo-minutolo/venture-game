@@ -97,6 +97,10 @@ describe('the words of the answers', () => {
     expect(no({ comes: false, why: 'tooGood', unless: { fameStars: 4 } }).way).toBeUndefined();
     expect(no({ comes: false, why: 'wantsPart', unless: {} })).toEqual({ verdict: 'Direbbe di no: vuole una parte dell’azienda, e tu non hai abbastanza quote da dare.', more: '' });
     expect(no({ comes: false, why: 'tooOld', unless: {} }).more).toBe('');
+    // Of a feud, which family it is, with the article its name asks for.
+    for (const [name, of] of [['Benedetti', 'i Benedetti'], ['Orlandi', 'gli Orlandi']] as const) {
+      expect(no({ comes: false, why: 'feud', unless: {}, house: { familyId: 77, name } })).toEqual({ verdict: `Direbbe di no: ${of}, la sua famiglia, sono in lite con la tua.`, more: 'Prima devono fare pace le vostre famiglie.', way: 'feud' });
+    }
   });
 });
 
@@ -210,6 +214,15 @@ describe('the window', () => {
     expect(text(screen.getByTestId('people-search'))).toContain('quando riesce');
     fireEvent.click(box().getByRole('link', { name: 'Come si fa con Rita Mori' }));
     expect(useStore.getState()).toMatchObject({ screen: 'person', params: { personId: 603, ask: true } });
+  });
+
+  test('of who is of a family at feud with that of the player, the way there is on the page of that family', async () => {
+    const page = await open({ sought: soughtIn([FRIEND, { ...NOT_NOW, answer: { comes: false, why: 'feud', unless: {}, house: { familyId: 77, name: 'Orlandi' } } }]) });
+    fireEvent.click(box().getByLabelText('Solo chi verrebbe'));
+    await page.reply();
+    expect(text(screen.getByTestId('people-search'))).toContain('Direbbe di no: gli Orlandi, la sua famiglia, sono in lite con la tua.');
+    fireEvent.click(box().getByRole('link', { name: 'Come si fa con Rita Mori' }));
+    expect(useStore.getState()).toMatchObject({ screen: 'family', params: { houseId: 77 } });
   });
 
   test('of who asks for nothing it is said in words, in the list and before it is done', async () => {

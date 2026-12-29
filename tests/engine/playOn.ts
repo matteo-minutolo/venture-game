@@ -5,6 +5,7 @@
  */
 import { createHash } from 'node:crypto';
 import { isHoldingId } from '../../src/engine/holdingIds';
+import { answerOf, placeIn } from '../../src/engine/sought';
 import type { Command, CommandResult, World } from '../../src/engine/types';
 
 export interface AnyEngine {
@@ -148,6 +149,19 @@ export function estateMovesOf(w: World, n: number): Command[] {
   if (n % 100 === 35 && to !== undefined) moves.push({ c: 'give', to, companyId: null, amount: 1_000_00, tax: 0 });
   if (n === 250 && child !== undefined) moves.push({ c: 'writeWill', will: { heirId: child, shares: {}, cash: [], rest: [[child, 1000]] } });
   if (n === 550) for (const pactId of Object.keys(w.pacts).map(Number)) moves.push({ c: 'leavePact', pactId });
+  return moves;
+}
+
+/** What a player who looks for people by name does on the nth day, besides all that: sees often those they know, and has somebody they had sought lead a company of theirs, on the terms they ask. */
+export function soughtMovesOf(w: World, n: number): Command[] {
+  const me = w.playerId!, moves: Command[] = [], { cost } = w.pack.params.bonds.gestures.each.time;
+  if (n % 190 === 10) for (const personId of Object.keys(w.player!.met).map(Number).slice(0, 3)) moves.push({ c: 'approach', personId, how: 'time', ability: null, via: null, cost: cost[w.player!.lifestyle] });
+  if (n === 50) for (const c of Object.values(w.companies)) {
+    const exec = c.ceoId === me ? Object.values(c.execs).find((one) => one?.sought) : undefined;
+    if (exec == null) continue;
+    const { payM, sharesPermille } = answerOf(w, placeIn(w, c, 'ceo'), exec.personId);
+    moves.push({ c: 'proposeMotion', companyId: c.id, kind: 'replaceCeo', personId: exec.personId, payM, sharesPermille });
+  }
   return moves;
 }
 

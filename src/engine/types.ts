@@ -1617,10 +1617,10 @@ export type SoughtPost =
 
 /**
  * Why somebody would not come: they look for no post at their age; still study; are there already; are a rival of the player's; lead or work in a company that is theirs,
- * for they founded it or have the largest part of it; have too much else to do; are too good for a company like that; have a post in a better one; or would come for a part of it
+ * for they founded it or have the largest part of it; are of a great family at feud with that of the player; have too much else to do; are too good for a company like that; have a post in a better one; or would come for a part of it
  * that the player has not to give.
  */
-export type WhyNot = 'tooOld' | 'stillStudies' | 'alreadyThere' | 'rival' | 'ownCompany' | 'noTime' | 'tooGood' | 'betterPlace' | 'wantsPart' | 'dislikes';
+export type WhyNot = 'tooOld' | 'stillStudies' | 'alreadyThere' | 'rival' | 'ownCompany' | 'noTime' | 'tooGood' | 'betterPlace' | 'wantsPart' | 'dislikes' | 'feud';
 
 /** Somebody who would lead a company to be founded, and what they ask for it. */
 export interface LeadOffer {

@@ -87,10 +87,8 @@ export const founding = {
     /** Of new capital that would leave them half of it, or less. */
     losesHalf: 'Dopo questo aumento non avresti più la metà delle azioni: gli altri soci potrebbero mettere un altro alla guida, e non potresti più mettere soldi tuoi quando vuoi.',
     /** While its money lasts too long for investors to listen; the last word is a number. */
-    lastsStill: 'I soldi bastano ancora per circa {time}: gli investitori ti ascolteranno quando basteranno per meno di {below}.',
-    lastsAlways: 'L’azienda per ora non perde soldi: gli investitori ti ascolteranno se la cassa basterà per meno di {below}.',
-    /** While it has not closed its first month. */
-    firstMonth: 'L’azienda è appena nata: per chiedere soldi agli investitori aspetta che passi il primo mese.',
+    lastsStill: 'I soldi bastano ancora per circa {time}: di solito gli investitori ascoltano quando bastano per meno di {below}.',
+    lastsAlways: 'L’azienda per ora non perde soldi: di solito gli investitori ascoltano quando la cassa basta per meno di {below}.',
     done: 'Fatto: {amount} sono nella cassa di {company}.',
     withdrawn: 'I soldi ora bastano: la richiesta di nuovo capitale su cui si votava è ritirata.',
     block: {

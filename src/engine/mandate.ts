@@ -23,7 +23,8 @@ import { EXEC_AREAS, salaryFor } from './pay';
 import { cancelPendingOn } from './pending';
 import { askCourse, courseRefusal, hadDividendThisYear, rejectedLately } from './proposals';
 import { hasDirectors, seatOf } from './roles';
-import { askCostsM, failedLately, hasOpenRound, ideaRound, isBelievedIn, isRaising, leastTarget, moneyLasts, openDecidedRound, usualTarget } from './rounds';
+import { askCostsM, boldRound, failedLately, hasOpenRound, ideaRound, isRaising, leastTarget, openDecidedRound, usualCostsM, usualTarget } from './rounds';
+import type { BoldRound } from './rounds';
 import { priceLimits } from './roundPrice';
 import type { PriceByAmount } from './roundPrice';
 import { leaveFor, noteWish, placeIn, soughtProblem } from './sought';
@@ -134,10 +135,8 @@ function blockOfDay(w: World, c: Company, personId: Id, power: Power, area?: Exe
       if (isClosing(w, c.id)) return 'closing';
       if (failedLately(w, c)) return 'cooldown';
       if (c.sharesOutstanding === 0) return 'notReady';
-      // Investors would put nothing in it today: `interestIn` says why.
-      if (!isByIdea(w, c)) return null;
-      if (moneyLasts(w, c) !== null && isBelievedIn(w, c)) return 'moneyLasts';
-      return ideaRound(w, c, mostToAsk(w, c)) === null ? 'notReady' : null;
+      // Also where investors would put nothing in it today: they are told so, and may ask all the same (`boldRound`).
+      return null;
     case 'dividend':
       if (isPending(w, c, 'dividend') || isRaising(w, c.id) || isDecidingExit(w, c.id)) return 'pending';
       if (hadDividendThisYear(w, c.id) || rejectedLately(w, c.id, 'dividend')) return 'cooldown';
@@ -186,17 +185,17 @@ const mostToAsk = (w: World, c: Company): Cents => Math.max(leastTarget(w), Math
  * than the company is worth to them, or than what it spends in the months a round is to last. For a company
  * valued for its idea, what investors would put in, and pay (`ideaRound`): `price` is then for the most money, and `priceLimits` says it for less.
  */
-export function roundTerms(w: World, personId: Id, c: Company): { estimate: number; price: [Cents, Cents]; target: [Cents, Cents]; byAmount?: PriceByAmount } {
+export function roundTerms(w: World, personId: Id, c: Company): { estimate: number; price: [Cents, Cents]; target: [Cents, Cents]; byAmount?: PriceByAmount; bold?: BoldRound } {
   const { jobs: { roundPrice: [low, high] }, roundTargetMonths } = w.pack.params;
   const worth = aiEstimateValue(w, personId, c.id);
   const estimate = Math.max(1, worth / c.sharesOutstanding);
   const least = leastTarget(w);
   if (isByIdea(w, c)) {
-    const round = ideaRound(w, c, mostToAsk(w, c));
-    // Nobody would come: `powerBlock` refuses whatever is asked.
-    if (round === null) return { estimate, price: [Math.ceil(estimate), Math.ceil(estimate)], target: [least, least] };
-    const byAmount = { ...round.byAmount, least: Math.ceil(low * estimate) };
-    return { estimate, price: priceLimits({ minPrice: 1, maxPrice: 1, byAmount }, round.target), target: [least, round.target], byAmount };
+    // Against the odds as much as such a company usually spends in the months a round is to last, also before its first month has closed.
+    const bold = boldRound(w, c, Math.max(mostToAsk(w, c), Math.round(roundTargetMonths * usualCostsM(w, c)))), round = bold ?? ideaRound(w, c, mostToAsk(w, c))!;
+    // Against the odds any price may be asked for, down to a cent: it is what may bring somebody.
+    const byAmount = { ...round.byAmount, least: bold === null ? Math.ceil(low * estimate) : 1 };
+    return { estimate, price: priceLimits({ minPrice: 1, maxPrice: 1, byAmount }, round.target), target: [least, round.target], byAmount, ...(bold !== null && { bold }) };
   }
   return {
     estimate,
@@ -410,14 +409,14 @@ function askForRound(w: World, player: Id, c: Company, targetAmount: Cents, pric
   const block = blockOfHolding(w, c, 'round') ?? powerBlock(w, player, c.id, 'round');
   if (block !== null) return refuse(block);
   if (!isPositiveInteger(targetAmount) || !isPositiveInteger(pricePerShare)) return refuse('invalidAmount');
-  const { price: [minPrice, maxPrice], target, byAmount } = roundTerms(w, player, c);
+  const { price: [minPrice, maxPrice], target, byAmount, bold } = roundTerms(w, player, c);
   const price = priceLimits({ minPrice, maxPrice, ...(byAmount && { byAmount }) }, targetAmount);
   if (!isWithin(pricePerShare, price) || !isWithin(targetAmount, target) || targetAmount < pricePerShare) return refuse('outOfRange');
   const wasBelow = isBelow(w, player, c, pricePerShare);
   const over = overOf(w, player, c, targetAmount, pricePerShare);
-  const payload = { targetAmount, pricePerShare, askedBy: player, ...(over !== null && { over: OVERS.indexOf(over) + 1 }), ...(wasBelow && { wasBelow: 1 }), ...(isByIdea(w, c) && { ofShares: c.sharesOutstanding, ...(byAmount && { counted: byAmount.before }) }) };
+  const payload = { targetAmount, pricePerShare, askedBy: player, ...(over !== null && { over: OVERS.indexOf(over) + 1 }), ...(wasBelow && { wasBelow: 1 }), ...(isByIdea(w, c) && { ofShares: c.sharesOutstanding, ...(byAmount && { counted: byAmount.before }) }), ...(bold !== undefined && { bold: 1 }) };
   if (!isPutToOthers(w, c, player, 'capitalIncrease', payload, monthsOfCash(w, c) < URGENT_RUNWAY_MONTHS)) {
-    const round = openDecidedRound(w, c, targetAmount, pricePerShare);
+    const round = openDecidedRound(w, c, targetAmount, pricePerShare, undefined, 0, bold !== undefined);
     if (round !== null) {
       noteAsked(w, c, round, player, w.day, wasBelow);
       noteOver(round, payload.over);

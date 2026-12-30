@@ -31,3 +31,13 @@ export function priceLimits({ minPrice, maxPrice, byAmount }: PriceTerms, target
   const highest = Math.max(lowest, Math.floor(before / shares));
   return [Math.min(highest, Math.max(lowest, least)), highest];
 }
+
+/** What more a price as low as nothing adds to the chance that somebody comes to a round that investors would not hear of. */
+const CHEAPER = 0.15;
+/** However well all goes, it is no more than this. */
+const MOST_CHANCE = 0.5;
+
+/** The chance that investors come to a round asked for against the odds (`boldRound`, rounds.ts), 0..1, at that price of a share: more the less it is than the highest. The page and the opening go by this one rule. */
+export function boldChance(base: number, price: Cents, highest: Cents): number {
+  return Math.min(MOST_CHANCE, base + CHEAPER * Math.max(0, 1 - price / highest));
+}

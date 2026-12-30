@@ -339,8 +339,11 @@ export interface RoundTermsView {
   maxTarget: Cents;
   /** What it would ask for by itself, at a price near `estimate`: money for about so many months; and for how many days it may not ask again after a no. Absent of an idea. */
   usual?: { target: Cents; months: number; restDays: number };
-  /** Only if they may not ask because the money still lasts (`moneyLasts`): for how many whole months, null if it loses nothing, and below how many investors listen. */
-  moneyLasts?: { months: number | null; below: number };
+  /**
+   * Only if investors would not hear of it today: why, and the chance that somebody comes all the same before the price counts (`boldChance`). `lasts`, if its money still does: for how many whole
+   * months, null if it loses nothing, and below how many investors listen.
+   */
+  bold?: { base: number; why: 'lasts' | 'nobody'; lasts?: { months: number | null; below: number } };
 }
 
 export interface ChallengeAnswer {

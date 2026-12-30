@@ -70,7 +70,8 @@ I numeri con l'asterisco (*) possono cambiare con la taratura.
 - **I più ricchi non diventano sempre più ricchi.**
 - **Diventare una grande famiglia richiede una vita.** A chi parte da niente e gioca bene ci vogliono di solito 40 anni. Partire ricchi e famosi aiuta poco: 36. Bisogna volerlo: chi investe bene senza cercarlo ci riesce di rado.
 - **Farsi alleati, litigare o passare da una famiglia all'altra non fa guadagnare in fretta.** Dai parenti acquisiti non si compra a buon prezzo, e i loro voti non bastano per comandare.
-- **Sposare il più ricco che c'è è una scommessa.** Per quarant'anni non rende. Se poi continui con vostro figlio, dopo un secolo in 7 mondi su 10 hai più di chi fonda, a volte molto di più, e in 2 sei fallito.
+- **Sposare il più ricco che c'è è una scommessa.** Per quarant'anni non rende. Se poi continui con vostro figlio, dopo un secolo in 4 mondi su 10 hai più di chi fonda, a volte molto di più, e in 3 sei fallito.
+- **Farsi alleati con i matrimoni rende, ma dopo generazioni.** Per quarant'anni non cambia quasi niente. Dopo un secolo hai circa il doppio di chi non lo fa.
 - **La prova finale, su mondi mai visti, deve ancora essere fatta.**
 
 Misure e trucchi provati sono in `docs/calibrazione-strato-4d.md`.
@@ -83,7 +84,8 @@ Misure e trucchi provati sono in `docs/calibrazione-strato-4d.md`.
 - **Guidare vale più che possedere.** Se è sbagliata: hai tante quote, e il nome non cresce.
 - **Un'alleanza non fa mai regali.** Sposta solo chi era in dubbio. Se è sbagliata: sposarsi con una grande famiglia ti sembra inutile.
 - **Separarsi fa nascere una lite**, e costa un po' di prestigio a tutte e due. Se è sbagliata: ti sembra una punizione.
-- **Sposare bene è una strada del gioco.** È lenta: serve una vita, e quello che eredita chi hai sposato arriva ai vostri figli, non a te. Se è sbagliata: chi sposa bene va più lontano di chi fonda bene.
+- **Le aziende restano a chi porta avanti il nome.** Quando le ereditava anche chi si sposava in un'altra famiglia, i matrimoni rendevano più di tutto il resto. Se è sbagliata: ti sembra ingiusto con chi se ne va.
+- **Sposare bene è una strada del gioco.** È lenta: serve una vita, e quello che eredita chi hai sposato arriva ai vostri figli, non a te. Sono soldi, non aziende. Se è sbagliata: chi sposa bene va più lontano di chi fonda bene.
 - **Al posto di un bambino che guida la famiglia risponde un adulto.** Se è sbagliata: non capisci con chi parli.
 
 ## Domande per te
@@ -94,7 +96,7 @@ Misure e trucchi provati sono in `docs/calibrazione-strato-4d.md`.
 ## Difetti minori lasciati aperti
 
 - Se una lista di famiglie ha due cognomi uguali, le distingui da chi le guida.
-- Se un'azienda viene comprata in borsa un po' alla volta, non nasce nessuna lite: nessuno ha votato.
+- Se un'azienda viene comprata in borsa un po' alla volta, non nasce nessuna lite: nessuno ha votato. Lo stesso se chi l'ha fondata si compra tante azioni nuove: chi ha una quota più piccola se lo ricorda, ma le famiglie non entrano in lite.
 
 ## Rimandato
 

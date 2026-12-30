@@ -83,7 +83,7 @@ describe('a card of life', () => {
     expect(said).toContain('E si racconta anche di più di quello che è successo.');
     expect(said).toContain('può costarti follower, fiducia e clienti');
     expect(optionsOf(card())).toHaveLength(4);
-    expect(card().textContent).toContain('Se non rispondi: «Non dire niente».');
+    expect(card().textContent).toContain('Se non rispondi: «Aspetta che passi».');
     expect(card().textContent).not.toMatch(/[{}]|undefined/);
   });
 

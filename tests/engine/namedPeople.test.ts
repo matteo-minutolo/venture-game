@@ -92,7 +92,7 @@ const NAMES: Record<string, Record<string, How>> = {
   Past: { id: 'said', familyId: 'none', parentIds: 'said', spouseIds: 'said', childIds: 'said', formerIds: 'said', fromId: 'said' },
   PastPost: { companyId: 'none', card: 'none' }, Role: { personId: 'part', companyId: 'none' },
   FaceDeal: { personId: ['bound', ({ w, far }) => { led(w).faces = [{ personId: far, feeM: 100, since: w.day, until: w.day + 400, paid: 0 }]; return far; }] },
-  PublicYear: { personId: 'said' },
+  PublicYear: { personId: 'said' }, PublicFact: { aboutId: 'said' },
   Company: { id: 'none', ceoId: 'part', grants: 'part', shares: 'part', savedByVote: 'none', pendingMotionIds: 'none', lastRoundId: 'none' },
   Holding: { dealt: 'none', votedIn: 'part' }, Books: { costBasis: 'none', costDay: 'none' }, Buyout: { byId: 'part', toId: 'part' }, OwnDeal: { companyId: 'none', withId: 'said', who: 'said' }, Exec: { personId: 'part' },
   Board: { chairId: 'part' }, Seat: { personId: 'part', holderId: ['bound', ({ w, far }) => { const c = led(w); mkBoard(w, c, [mkPerson(w).id, mkPerson(w).id, mkPerson(w).id]); Object.assign(c.board!.seats[0]!, { kind: 'stake', holderId: far }); openMotion(w, c.id, 'replaceCeo', c.board!.seats[1]!.personId, { personId: c.board!.seats[2]!.personId }); return far; }] },

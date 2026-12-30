@@ -746,6 +746,21 @@ describe('it is no way to take money out of one’s own companies', () => {
     expect(facedBy(w, me)).toEqual([]);
   });
 
+  it('who dies on a 1 January among many others is the face of nobody any more, of one company or of two; the others still are', () => {
+    const { w, me } = open(), [a, b, c] = [selling(w, 'media', 80 * M), selling(w, 'moda', 80 * M, me), selling(w, 'moda', 80 * M)];
+    // At that age nobody lives another year, and at any other everybody does.
+    w.pack.params.model.mortality = [{ fromAge: 0, probability: 0 }, { fromAge: 100, probability: 1 }];
+    while (!isoFromDay(w.day).endsWith('-10-01')) advanceDay(w);
+    for (const { id } of [a, b, c]) transfer(w, WORLD, id, 50 * M, 'seed');
+    const old = () => star(w, 3, { birthDay: w.day - 101 * 366 }), [first, second, third, young] = [old(), old(), old(), star(w, 3)];
+    for (const [company, id] of [[a, first], [a, young], [b, second], [c, first]] as const) signFace(w, company.id, id, 100);
+    while (!isoFromDay(w.day).endsWith('-01-01')) advanceDay(w);
+    expect([first, second, third, young].map((id) => w.persons[id]?.deathDay === null)).toEqual([false, false, false, true]);
+    expect([a, b, c].map((one) => facesOf(w.companies[one.id]!).map(({ personId }) => personId))).toEqual([[young], [], []]);
+    expect(w.news.filter(({ kind, data }) => kind === 'faceOver' && data.how === 'gone').map(({ companyId, personId }) => [companyId, personId])).toEqual([[b.id, second]]);
+    sound(w);
+  });
+
   it('what is voted is not done where the player leads it no more, or who was named has gone elsewhere', () => {
     const { w, me } = open(3_000_000), { c } = shared(w, me);
     expect(sign(w, c, me, ownMost(w, c))).toEqual({ ok: true });

@@ -9,7 +9,7 @@ import { followRound, removeIndependent, seatIndependent, setChair, syncBoard } 
 import { isMonthStart, isQuarterStart, isYearStart } from './calendar';
 import { companiesOf } from './captable';
 import { closeTalksOf } from './bargain';
-import { signVoted } from './faces';
+import { namedByFaces, signVoted } from './faces';
 import { stepFameYear } from './fame';
 import { stepCompanyMonth } from './financials';
 import { splitGrown, stepFoundingDay } from './founding';
@@ -416,8 +416,9 @@ function stepMonth(w: World): void {
  * What somebody who has just died leaves: money and shares to the heir, every post to
  * somebody else. The boards of the companies they held shares of or sat in follow at
  * once: the seats that were theirs by right are the heir's, and what they had said in a vote still open goes on being said. Returns what each has had, if it was divided.
+ * `lending`: who lends their face to a company, for who buries many to ask it once (`buryAll`).
  */
-export function buryDead(w: World, personId: Id): EstatePart[] {
+export function buryDead(w: World, personId: Id, lending: ReadonlySet<Id> = new Set(namedByFaces(w))): EstatePart[] {
   const concerned = new Set(companiesOf(w, personId));
   for (const role of rolesOf(w, personId)) concerned.add(role.companyId);
   const said = saidByDead(w, personId);
@@ -429,7 +430,7 @@ export function buryDead(w: World, personId: Id): EstatePart[] {
   closeJobsOf(w, { personId });
   closeSetbacksOf(w, { personId });
   closeLifeOf(w, { personId });
-  closePublicOf(w, { personId });
+  if (lending.has(personId)) closePublicOf(w, { personId });
   closeTalksOf(w, { personId });
   closeBondsOf(w, personId);
   closeStudyOf(w, personId);
@@ -460,11 +461,17 @@ export function passHead(w: World): void {
   if (w.dynasty?.ended !== undefined) endHouse(w, w.dynasty.familyId, 'died');
 }
 
+/** One after the other. Who lends their face to a company is asked of all the companies once, and not at each death: nobody comes to lend it while the dead are buried. */
+function buryAll(w: World, died: readonly Id[]): void {
+  const lending = new Set(namedByFaces(w));
+  for (const personId of died) buryDead(w, personId, lending);
+}
+
 /** Whoever has died on a day that is not that of the others: remembered, buried and let go at once, as on each 1 January. */
 function buryToday(w: World, died: readonly Id[]): void {
   if (died.length === 0) return;
   rememberThoseWhoDied(w, died);
-  for (const personId of died) buryDead(w, personId);
+  buryAll(w, died);
   letGoOfDead(w, died);
 }
 
@@ -472,7 +479,7 @@ function stepYear(w: World): void {
   const died = stepPeopleYear(w);
   // Before any estate is settled: what each of them held and led is still theirs.
   rememberThoseWhoDied(w, died);
-  for (const personId of died) buryDead(w, personId);
+  buryAll(w, died);
   stepFamilyYear(w);
   tidyMemory(w);
   stepSpendingYear(w);

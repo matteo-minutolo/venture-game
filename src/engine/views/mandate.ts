@@ -90,7 +90,7 @@ export function mandateView(w: World, obs: Id, c: Company): MandateView {
       ...(!isByIdea(w, c) && {
         usual: { target: Math.min(round.target[1], Math.max(round.target[0], usualTarget(w, c))), months: w.pack.params.roundTargetMonths, restDays: RETRY_DAYS },
       }),
-      ...(powerBlock(w, obs, c.id, 'round') === 'moneyLasts' && { moneyLasts: lastingView(w, c) }),
+      ...(round.bold && { bold: { base: round.bold.base, why: round.bold.why, ...(round.bold.why === 'lasts' && { lasts: lastingView(w, c) }) } }),
     },
     payTerms: pay && { usual: pay.usual, min: pay.band[0], max: pay.band[1] },
     delegation: leads ? { ...(state.delegated[c.id] ?? { hiring: true, funding: true }) } : null,

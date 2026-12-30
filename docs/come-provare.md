@@ -32,7 +32,7 @@ I numeri con l'asterisco (*) possono cambiare con la taratura.
 ### 3. Sposa qualcuno di loro
 
 1. Invita una persona di una grande famiglia, e fai passare qualche mese insieme.
-2. Prima delle nozze leggi che cosa cambia: le due famiglie diventano alleate.
+2. Prima delle nozze leggi che cosa cambia: le due famiglie diventano alleate. Le loro aziende però restano a chi porta il loro nome: a chi sposi va solo la sua parte dei soldi.
 3. Torna su **Grandi famiglie**: trovi da quando siete alleati, perché, e che cosa vi dà.
 4. **Senza matrimonio** si può lo stesso: dopo dieci anni* da soci il gioco te lo dice, e premi **Proponi un'alleanza**. Vale solo se l'azienda dura.
 
@@ -61,6 +61,20 @@ Dimmi soprattutto:
 - le notizie sugli altri ti incuriosiscono, o le salti?
 
 Scelte fatte al posto tuo e cose da sapere: `docs/decisioni-strato-4d.md`.
+
+## Già uscito prima: tratta sul compenso
+
+**Quello che chiede chi assumi si può trattare**: il compenso e, se le vuole, le quote dell'azienda. Vale per chi guida, per i dirigenti e per i parenti.
+
+1. Scegli una persona, come sempre. Accanto a **Conferma** premi **Tratta**. Quando fondi un'azienda, **Tratta** è accanto a ogni nome.
+2. Scrivi la tua proposta. Mentre scrivi leggi se è **probabile che accetti**, **incerto** o **rischioso**. Poi premi **Fai la proposta**.
+3. Può accettare, venirti incontro o lasciar perdere. Hai due proposte*. **Si risparmia al massimo il 12%***.
+4. Se lascia perdere, ne riparlate il mese dopo. Lo leggi sotto l'elenco e sulla sua scheda, con la data.
+5. Se siete d'accordo, premi **Conferma**. Puoi anche chiudere e pensarci: quello che ha detto vale fino alla fine del mese.
+
+**Hai fretta?** Premi **Conferma** subito, come prima: paghi quello che chiede.
+
+Dimmi soprattutto: trattare è veloce, o ti stanca? Capisci perché qualcuno dice di sì o lascia perdere?
 
 ## Già uscito prima: scegli tu chi guida
 
@@ -169,9 +183,9 @@ Sei sulla **mappa del gruppo**: chi possiede che cosa, chi comanda, e quanto è 
 
 ### 4. Usa i suoi soldi
 
-1. Sulla pagina di un'azienda, in **Investi**, scegli **Con quali soldi**: i tuoi o quelli della holding.
+1. Sulla pagina di un'azienda, in **Investi**, scegli **Con quali soldi**: i tuoi o quelli della holding. Se nella holding ci sono altri soci e l'aumento è di un'azienda che comandi tu, glielo chiedi sempre: dicono di sì se il prezzo non è sopra la stima, e la risposta la leggi nelle notizie.
 2. Se vendi troppo presto, il riquadro dice **da che giorno pagheresti meno**.
-3. Per portare soldi a te apri la pagina della holding, poi **Dividendo**. Scegli un quarto, metà o tutto: leggi quanto esce, le tasse e quanto ti arriva in tasca. Si può una volta l'anno.
+3. Per portare soldi a te apri la pagina della holding, poi **Dividendo**. Scegli un quarto, metà o tutto: leggi quanto esce, le tasse e quanto ti arriva in tasca. Si può una volta per anno solare.
 
 ### 5. Fai entrare un socio
 
@@ -386,7 +400,7 @@ Sei sulla pagina della tua azienda. Solo ora scopri quanto è buona l'idea, in s
 ### 3. Falla vivere
 
 - **Assumi un dirigente**: in **La tua guida** premi **Scegli chi assumere**. L'azienda deve avere in cassa soldi per nove mesi: con € 100.000 di solito ci riesci solo appena fondata, dopo il primo mese servono altri soldi. Se hai tenuto da parte delle quote, una parte va a chi arriva: sono tue, quindi scende solo la tua. Con il primo altro socio nasce un consiglio, e da quel giorno rotta e capitale li decide il consiglio. Si riunisce ogni tre mesi, quindi una richiesta può dover aspettare. Se preferisci non pensarci, spunta **Lascia che l'azienda assuma e mandi via da sola**: nelle aziende che fondi e guidi nasce spenta.
-- **Chiedi capitale agli investitori.** Ti ascoltano quando all'azienda restano soldi per meno di nove mesi, e mai nel primo mese. In **La tua guida** premi **Chiedi capitale** e scrivi quanto vuoi raccogliere: accanto leggi tra quali cifre deve stare. Poi compare il prezzo, già scritto; se ne sono possibili altri, lo puoi cambiare. Quando l'azienda è cresciuta trovi già scritti l'importo che chiederebbe da sola e un prezzo vicino alla tua stima; se poi l'aumento fallisce, il messaggio dice se può aver pesato la cifra o il prezzo. Prima di confermare leggi quanta parte dell'azienda va a chi investe, e se perdi la maggioranza. Dopo circa due mesi vedi com'è finita. Il prezzo e la voglia di entrare dipendono dall'idea e dal momento del settore: spesso non viene nessuno, e la pagina lo dice. Puoi riprovare più avanti. Se preferisci non pensarci, spunta **Lascia che l'azienda chieda capitale da sola**: quando i soldi stanno per finire apre lei un voto, e tu voti nella stessa pagina o in *Decisioni*. Nelle aziende che fondi e guidi la casella nasce spenta. Con un'idea normale, circa una volta su due il primo aumento arriva entro quattro mesi, e di solito porta tra € 80.000 e € 150.000. Un'idea da una stella non trova nessuno.
+- **Chiedi capitale agli investitori.** Di solito ti ascoltano quando all'azienda restano soldi per meno di nove mesi. Puoi chiedere anche prima, o se non credono nell'idea: leggi quanto è rischioso, e qualcuno potrebbe metterli lo stesso. In **La tua guida** premi **Chiedi capitale** e scrivi quanto vuoi raccogliere: accanto leggi tra quali cifre deve stare. Poi compare il prezzo, già scritto; se ne sono possibili altri, lo puoi cambiare. Quando l'azienda è cresciuta trovi già scritti l'importo che chiederebbe da sola e un prezzo vicino alla tua stima; se poi l'aumento fallisce, il messaggio dice se può aver pesato la cifra o il prezzo. Prima di confermare leggi quanta parte dell'azienda va a chi investe, e se perdi la maggioranza. Dopo circa due mesi vedi com'è finita. Il prezzo e la voglia di entrare dipendono dall'idea e dal momento del settore: spesso non viene nessuno, e la pagina lo dice. Puoi riprovare più avanti. Se preferisci non pensarci, spunta **Lascia che l'azienda chieda capitale da sola**: quando i soldi stanno per finire apre lei un voto, e tu voti nella stessa pagina o in *Decisioni*. Nelle aziende che fondi e guidi la casella nasce spenta. Con un'idea normale, circa una volta su due il primo aumento arriva entro quattro mesi, e di solito porta tra € 80.000 e € 150.000. Un'idea da una stella non trova nessuno.
 - **Se le vendite non crescono**, leggi il **Quadro riservato**, in fondo a **La tua guida**. Dice che cosa frena l'azienda e che cosa puoi fare, con il pulsante che ti porta lì. Se da un anno spende molto più di quanto vende, dice anche quanto costa andare avanti e quanto ti tornerebbe chiudendo.
 - **Metti altri soldi tuoi**: il pulsante è in **La tua azienda**. Scrivi l'importo e leggi quanti mesi compra e quanta parte avrai dopo. Si può finché hai più di metà dell'azienda e l'azienda è ancora piccola. Quando i soldi bastano per meno di sei mesi il gioco si ferma e te lo ricorda. Si ferma anche se la cassa va sotto zero: leggi quanto serve, contando anche le spese del mese, entro quando, e il giorno in cui l'azienda fallirebbe. Un voto su un aumento di capitale può rimandare quel giorno, ma una volta sola: dopo sei mesi sotto zero fallisce comunque. Se il voto dice di no, passano tre mesi prima di poter chiedere ancora.
 - **Vendi una parte delle tue azioni**: nel riquadro **Investi** premi **Vendi azioni**, scrivi quante e a che prezzo, poi **Metti in vendita**. Se l'azienda è tutta tua il modulo è già aperto. Puoi farlo dal primo giorno, ma all'inizio chi compra guarda soprattutto all'idea. Dopo un imprevisto le vendite restano ferme fino ai conti del trimestre: la pagina ti dice da quando si riparte.

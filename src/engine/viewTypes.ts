@@ -13,6 +13,7 @@ import type { GreatDayKind } from './greatDays';
 import type { WeddingTie } from './houseTies';
 import type { FamilyAskKind } from './household';
 import type { Look } from './looks';
+import type { BargainWhys } from './bargain';
 import type { PersonMark, TraitLine, TraitMark } from './marks';
 import type { MoneyMonths } from './moneyAhead';
 import type { RedNeeds } from './red';
@@ -27,6 +28,7 @@ import type {
   SoughtPost, Trend, VoidWhy, WhyNot, Will, Presence, ProfileCare, AskTerms,
 } from './types';
 
+export type { BargainWhy, BargainWhys } from './bargain';
 export type { InsidePicture } from './inside';
 export type { TraitLine, TraitMark, TraitWhat } from './marks';
 export type { RiskWord } from './setbacks';
@@ -339,8 +341,11 @@ export interface RoundTermsView {
   maxTarget: Cents;
   /** What it would ask for by itself, at a price near `estimate`: money for about so many months; and for how many days it may not ask again after a no. Absent of an idea. */
   usual?: { target: Cents; months: number; restDays: number };
-  /** Only if they may not ask because the money still lasts (`moneyLasts`): for how many whole months, null if it loses nothing, and below how many investors listen. */
-  moneyLasts?: { months: number | null; below: number };
+  /**
+   * Only if investors would not hear of it today: why, and the chance that somebody comes all the same before the price counts (`boldChance`). `lasts`, if its money still does: for how many whole
+   * months, null if it loses nothing, and below how many investors listen.
+   */
+  bold?: { base: number; why: 'lasts' | 'nobody'; lasts?: { months: number | null; below: number } };
 }
 
 export interface ChallengeAnswer {
@@ -812,8 +817,6 @@ export interface RoundView extends ThroughView {
    * raise up to it, and neither lower nor take back. Null if nothing limits them.
    */
   most: Cents | null;
-  /** They founded the company, and a share costs less than they think it is worth: `most` is their own part, which they can lower or take back. Only if so, and if no post keeps them from trading. */
-  cheapForFounder?: true;
   myShares: number;
   /** Before the round. */
   sharesOutstanding: number;
@@ -1345,6 +1348,8 @@ export interface CandidateView {
   payM: Cents;
   /** The part they ask for besides, out of the player's own: there only for an executive of a small company of the player's who is to lead it, and to be said by the command as `payM` is. */
   sharesPermille?: number;
+  /** The player has bargained with them, and this is what they have come to: it holds until `TalksView.untilIso`. */
+  isAgreed?: true;
   /** Where they work now, if anywhere. */
   post: { kind: RoleKind; companyId: Id; companyName: string } | null;
   /** What the player knows of their character; left out if nothing. */
@@ -1842,6 +1847,8 @@ export interface ActingView {
   /** The first day on which the player may sell it shares of that company again, or have some from it, if they went the other way less than two years ago. */
   backIn?: string;
   backOut?: string;
+  /** The others in the holding are asked for any new share of the company, however few: the player decides for it too. */
+  asksForNew?: true;
 }
 
 /** What the player is shown before they found a holding. */
@@ -2167,7 +2174,7 @@ export interface HouseView extends HouseRow {
   /** With what part of the votes one counts in a company where nobody has more, 0..1. */
   countsFrom: number;
   /** What each is to the head. */
-  people: { person: LifePerson; age: number; relation: Relation | 'self'; isMinor: boolean; isHead: boolean }[];
+  people: { person: LifePerson; age: number; relation: Relation | 'self'; isMinor: boolean; isHead: boolean; /** Born to it, and gone by a wedding into another: no company of theirs will come to them (`carriesOn`). Not said of the player's own, who divide as they say. */ hasLeft?: true }[];
   /** Of a family led by somebody under age: who answers for it, whoever looks after them; null if there is nobody, and then nobody hears. Absent where who leads it answers. */
   speaker?: LifePerson | null;
   /** Of the player's, in a game with great families: what it takes to be one, and which of it there is. `weight`: what part of its sector the company has to have, 0..1; `lost`: it has been one. */
@@ -2184,15 +2191,34 @@ export interface HouseView extends HouseRow {
   may: { alliance: ErrorCode | null; peace: { cost: Cents; block: ErrorCode | null } | null };
 }
 
+/** What is being bargained about (`Talks`), whatever it is for: what the other says, what the player has last named, how many more times they may, and until when it may be signed. Never how much the other has in mind to give. */
+export interface TalksView { post: SoughtPost; companyName: string | null; person: PersonRef; theirs: AskTerms; mine: AskTerms | null; roundsLeft: number; untilIso: string }
+/** Who has left the table (query `talksShut`): of anything of that company, or of founding one where `companyName` is null, they hear no more until the day after `untilIso`. */
+export interface TalksShutView { post: SoughtPost; companyName: string | null; person: PersonRef; untilIso: string }
+/**
+ * Before the player names their terms (query `bargain` [post, personId, terms]). Null for who is not there. The same whenever it is asked in a day, and however often.
+ */
+export interface BargainView {
+  /** What they asked before anything was said, and what they say today: the same, as long as the player has named nothing. */
+  first: AskTerms;
+  theirs: AskTerms;
+  /** What the player has last named; null for nothing. It is what they say today, if they have said yes to it. */
+  mine: AskTerms | null;
+  /** How far one may go: nobody comes for less than `least` of either of the two, and no more than `most` of either may be named. */
+  least: AskTerms;
+  most: AskTerms;
+  /** How a yes to those terms looks, if any are asked about and may be named; null otherwise. */
+  likely: RiskWord | null;
+  roundsLeft: number;
+  /** Until when what they say today holds, or they will hear nothing more of it; null if nothing has been said. */
+  untilIso: string | null;
+  /** Why no terms may be named today; null if they may. */
+  block: ErrorCode | null;
+  /** What makes them give up more, and what makes them hold on, as far as the player can tell: what counts most first. */
+  why: BargainWhys;
+}
 /** A contract by which somebody lends their face to a company (`FaceDeal`), as either of the two reads it. */
 export interface FaceDealView { companyId: Id; companyName: string; sectorId: string; person: PersonRef; feeM: Cents; paid: Cents; sinceIso: string; untilIso: string; renews: boolean }
-/** What is being bargained about (`Talks`), whatever it is for: what the other says, what the player has last named, how many more times they may, and until when it may be signed. Never the figures that the other has in mind. */
-export interface TalksView { post: SoughtPost; companyName: string | null; person: PersonRef; theirs: AskTerms; mine: AskTerms | null; roundsLeft: number; untilIso: string }
-/**
- * Before the player names their terms (query `bargain` [post, personId, terms]): what the other says today, how a yes to those would look, if any are asked about, and why there is nothing to talk about. The same whenever it is asked in a
- * season, and however often. Null for who is not there.
- */
-export interface BargainView { theirs: AskTerms; likely: RiskWord | null; roundsLeft: number; block: ErrorCode | null }
 /** How much people believe somebody who has a profile, how well they go with the companies of a sector, in a word. */
 export type Belief = 'high' | 'fair' | 'low';
 export type Fit = 'good' | 'fair' | 'little';

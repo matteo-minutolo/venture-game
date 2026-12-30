@@ -58,7 +58,7 @@ export function publicByCard(w: World, effect: Extract<LifeEffect, { k: 'followe
     case 'face':
       if (companyId === null || feeM === undefined) return;
       if (effect.how === 'signs') signFace(w, companyId, me.id, feeM);
-      else beginTalks(w, { kind: 'face', companyId }, me.id, { payM: feeM, sharesPermille: 0 });
+      else beginTalks(w, companyId, me.id, { payM: feeM, sharesPermille: 0 });
   }
 }
 

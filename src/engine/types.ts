@@ -530,7 +530,7 @@ export interface Company {
   ceoPayM: Cents;
   /**
    * What who leads it was promised to come, a month, where it was more than the post pays: found among everybody (sought.ts). They are paid no less until another
-   * pay is voted, and it goes with them. Absent if nothing was, and never of the player.
+   * pay is voted, and it goes with them. Of the player who leads it, in a holding too, what they have asked for and were granted (`agreedPayM`). Absent if nothing was.
    */
   ceoAsked?: Cents;
   course: Course;
@@ -736,7 +736,7 @@ export const POWERS: readonly Power[] = [
  */
 export type PowerBlock =
   | 'noPost' | 'otherArea' | 'boardDecides' | 'pending' | 'cooldown' | 'noCash' | 'noProfit' | 'conflict' | 'notReady' | 'outOfRange'
-  | 'inDecline' | 'moneyLasts' | 'hireMonths' | 'idea' | 'closing';
+  | 'inDecline' | 'hireMonths' | 'idea' | 'closing';
 
 /**
  * Why a motion came to nothing: the company was sold or ended, or changed hands; the
@@ -894,6 +894,8 @@ export interface Round {
    * Absent otherwise. Who asked is in `payload.askedBy` of the motion, if others had to vote.
    */
   askedBelow?: Id;
+  /** Asked for by who leads the company though investors would not hear of it, and none will come. Absent otherwise: also where it was, and somebody will. */
+  unheard?: true;
   /** Asked by the player for more money than such a company usually asks for, at a price above all their estimate, or both, by what they knew that day. Absent otherwise. */
   over?: RoundOver;
 }
@@ -1274,33 +1276,36 @@ export interface PlayerState {
   bound?: PastPost[];
   /** Months above the limit of attention: how many in a row until now, and in their whole life (kept by health.ts). Absent until the first. */
   strain?: { inARow: number; inAll: number };
-  /** What is being bargained about, by the day it began (kept by bargain.ts). */
-  talks: Talks[];
-  /** By company and person, `companyId:personId`, 0 for one still to be founded: until when that person, or that company, hears no more of it, for they have talked and it came to nothing. */
-  talksShut: Record<string, Day>;
   /** What they are for everybody (kept by publicLife.ts). */
   publicLife: PublicLife;
+  /** What the player has bargained about, by the day it began (kept by bargain.ts). Absent if there is nothing. */
+  talks?: Talks[];
 }
 
-/** What somebody does something for: so much a month, and such a part of the company, in thousandths, where they ask for one (0 for none). */
+/** What somebody is to be paid a month, before tax, and the part of the company they are to have, in thousandths. */
 export interface AskTerms { payM: Cents; sharesPermille: number }
 
 /**
- * What the player and somebody else are agreeing on: the pay and the part of who is to lead a company, or one of its areas, and what a face is lent for, whichever of the two is paid. The other has figures in mind that are
- * never told: they come from who they are and the season, and not from when, or how often, one asks, so that naming a price again and again finds out nothing (bargain.ts).
+ * What the player and somebody else are agreeing on: the pay and the part of who is to lead a company, or one of its areas, and what a face is lent for, whichever of the two is paid. The other has in mind how much they would give up, which is never told: it comes from who they are and the
+ * season, and not from when, or how often, one asks, so that naming a price again and again finds out nothing (bargain.ts).
  */
 export interface Talks {
   /** What it is for. Of a face, `personId` is the player where it is they who are paid. */
   post: SoughtPost;
   personId: Id;
-  /** What the other says they would do it for, today; and what the player has last named, absent until they have. */
+  /** What they asked before anything was said; what they say they would do it for, today; and what the player has last named. */
+  first: AskTerms;
   theirs: AskTerms;
   mine?: AskTerms;
   /** How many times the player has named their terms: after `BargainParams.rounds` they take it or leave it. */
   rounds: number;
   since: Day;
-  /** The last day on which it may be signed. */
+  /** The last day on which it may be signed; or, once it is over, on which they will hear nothing of it. */
   until: Day;
+  /** They have been asked for more than they had in mind to give, and are still there. */
+  isPushed?: true;
+  /** It came to nothing; or it was signed, and what was agreed holds as long as they lead the company. Absent while they talk. */
+  how?: 'over' | 'signed';
 }
 
 /** How much one shows oneself: hardly ever, as anybody known does, as much as one can. */
@@ -1717,9 +1722,20 @@ export type SoughtPost =
 /**
  * Why somebody would not come: they look for no post at their age; still study; are there already; are a rival of the player's; lead or work in a company that is theirs,
  * for they founded it or have the largest part of it; are of a great family at feud with that of the player; have too much else to do; are too good for a company like that; have a post in a better one; or would come for a part of it
- * that the player has not to give. Of who is to lend their face: they work for a company of the same sector, or lend it to one; or too many of them already.
+ * that the player has not to give; or have talked about it with the player, and not come to terms. Of who is to lend their face: they work for a company of the same sector, or lend it to one; or too many of them already.
  */
-export type WhyNot = 'tooOld' | 'stillStudies' | 'alreadyThere' | 'rival' | 'ownCompany' | 'noTime' | 'tooGood' | 'betterPlace' | 'wantsPart' | 'dislikes' | 'feud' | 'worksForRival' | 'faceElsewhere' | 'facesEnough';
+export type WhyNot = 'tooOld' | 'stillStudies' | 'alreadyThere' | 'rival' | 'ownCompany' | 'noTime' | 'tooGood' | 'betterPlace' | 'wantsPart' | 'dislikes' | 'feud' | 'noDeal' | 'worksForRival' | 'faceElsewhere' | 'facesEnough';
+
+/**
+ * Bargaining (answered by bargain.ts). To name one's terms, which also begins to talk: the other says yes, comes some of the way, or leaves. What they have come to is then signed by the command of the thing itself, with those terms:
+ * `foundCompany`, `proposeMotion`, `hireExec`, `signFace`. To leave it there, too, is to have talked about it.
+ */
+export type BargainCommand =
+  | { c: 'nameTerms'; post: SoughtPost; personId: Id; payM: Cents; sharesPermille: number }
+  | { c: 'leaveTalks'; post: SoughtPost; personId: Id };
+/** Why not: there is nothing to bargain about; they have talked about it already, and it came to nothing; they have named their terms as many times as they may. */
+export type BargainBlock = 'noTalks' | 'talksShut' | 'talksSpent';
+export const BARGAIN_BLOCKS: readonly BargainBlock[] = ['noTalks', 'talksShut', 'talksSpent'];
 
 /** Somebody who would lead a company to be founded, and what they ask for it. */
 export interface LeadOffer {
@@ -1929,17 +1945,6 @@ export type PublicCommand =
  */
 export type PublicBlock = 'noPublicLife' | 'presenceFresh' | 'facesFull' | 'faceTaken' | 'noInterest' | 'ownTooDear';
 export const PUBLIC_BLOCKS: readonly PublicBlock[] = ['noPublicLife', 'presenceFresh', 'facesFull', 'faceTaken', 'noInterest', 'ownTooDear'];
-
-/**
- * Bargaining (answered by bargain.ts). To name one's terms, which also begins to talk: the other says yes, comes some of the way, or leaves. What they have come to is then signed by the command of the thing itself, with those terms:
- * `hireExec`, `proposeMotion`, `foundCompany`, `signFace`. And to leave it there.
- */
-export type BargainCommand =
-  | { c: 'nameTerms'; post: SoughtPost; personId: Id; payM: Cents; sharesPermille: number }
-  | { c: 'leaveTalks'; post: SoughtPost; personId: Id };
-/** Why not: there is nothing to bargain about; they have talked about it already, and it came to nothing; they have named their terms as many times as they may. */
-export type BargainBlock = 'noTalks' | 'talksShut' | 'talksSpent';
-export const BARGAIN_BLOCKS: readonly BargainBlock[] = ['noTalks', 'talksShut', 'talksSpent'];
 
 /** Once, in a game begun before characters: a face and some traits, which change nothing of what they can do (answered by creation.ts). */
 export type CharacterCommand = { c: 'chooseCharacter'; look: Look; traits: TraitId[] };

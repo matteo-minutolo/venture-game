@@ -19,8 +19,9 @@ import { advanceDay, advanceDays, buryDead } from '../../src/engine/tick';
 import { BARGAIN_BLOCKS, PUBLIC_BLOCKS, PUBLIC_NEWS } from '../../src/engine/types';
 import type { Command, World } from '../../src/engine/types';
 import { bargainView, newsView, popularView, publicLifeView, soughtView, talksView } from '../../src/engine/views';
+import { bargainBlocks } from '../../src/i18n/bargain';
 import { it as words } from '../../src/i18n/it';
-import { bargainBlocks, publicBlocks, publicPlain, publicTags } from '../../src/i18n/publicLife';
+import { publicBlocks, publicPlain, publicTags } from '../../src/i18n/publicLife';
 import { mkCompany, mkPerson, NO_PUBLIC, smallWorld, withPlayer } from './helpers';
 
 const world = (seed = 797) => withPlayer('large', { world: smallWorld(seed, 0.05) });
@@ -103,57 +104,66 @@ describe('the one contract', () => {
     const w = open(), me = w.playerId!, lia = mkPerson(w).id, [a, b] = w.companyIds;
     signFace(w, a!, lia, 1);
     signFace(w, b!, me, 1);
-    beginTalks(w, { kind: 'face', companyId: b! }, lia, { payM: 5, sharesPermille: 0 });
-    beginTalks(w, { kind: 'ceo', companyId: a! }, lia, { payM: 5, sharesPermille: 0 });
-    beginTalks(w, { kind: 'face', companyId: b! }, me, { payM: 5, sharesPermille: 0 });
-    w.player!.talksShut = { [`0:${lia}`]: w.day + 9, [`${b}:${me}`]: w.day + 9 };
+    beginTalks(w, a!, lia, { payM: 5, sharesPermille: 0 });
+    beginTalks(w, w.companyIds[2]!, lia, { payM: 5, sharesPermille: 0 });
+    beginTalks(w, a!, me, { payM: 5, sharesPermille: 0 });
+    beginTalks(w, b!, me, { payM: 5, sharesPermille: 0 });
     w.persons[lia]!.deathDay = w.day;
     buryDead(w, lia);
     expect(facesOf(w.companies[a!]!)).toEqual([]);
-    expect(w.player!.talks.map(({ personId }) => personId)).toEqual([me]);
-    expect(Object.keys(w.player!.talksShut)).toEqual([`${b}:${me}`]);
+    expect(w.player!.talks!.map(({ personId }) => personId)).toEqual([me, me]);
     endCompany(w, b!, 'liquidated');
-    expect([facedBy(w, me), w.player!.talks, w.player!.talksShut]).toEqual([[], [], {}]);
+    expect([facedBy(w, me), w.player!.talks!.map(({ post }) => post)]).toEqual([[], [{ kind: 'face', companyId: a }]]);
   });
 
   it('of who has retired goes on, and pays them; what they were for everybody goes on by a third', () => {
     const w = open(), me = w.playerId!, heir = bearChild(w, [me], w.day - 30 * 366), [a] = w.companyIds;
     setExtra(w.persons[heir]!, 'upbringing', undefined);
     signFace(w, a!, me, 1);
-    beginTalks(w, { kind: 'face', companyId: w.companyIds[1]! }, me, { payM: 5, sharesPermille: 0 });
+    beginTalks(w, w.companyIds[1]!, me, { payM: 5, sharesPermille: 0 });
     Object.assign(w.player!.publicLife, { presence: 'bold', followers: 300_000, credit: 0.2, earned: 7, told: { 'feud:5': w.day } });
     passOn(w, heir, 'retired');
     expect(facesOf(w.companies[a!]!).map(({ personId }) => personId)).toEqual([me]);
-    expect(w.player).toMatchObject({ talks: [], talksShut: {}, publicLife: { presence: 'reserved', followers: 99_000, credit: 0.7, earned: 7, told: {} } });
+    expect(w.player!.talks).toBeUndefined();
+    expect(w.player).toMatchObject({ publicLife: { presence: 'reserved', followers: 99_000, credit: 0.7, earned: 7, told: {} } });
     sound(w);
   });
 });
 
 describe('what is on the table', () => {
-  it('is one for each thing and person, and the day after its last it is not there any more', () => {
-    const w = world(), me = w.playerId!, lia = mkPerson(w).id, post = { kind: 'founding' as const, sectorId: w.pack.sectors[0]!.id }, theirs = { payM: 4_000_00, sharesPermille: 60 };
-    beginTalks(w, post, lia, theirs);
-    beginTalks(w, post, lia, { payM: 1, sharesPermille: 0 });
-    beginTalks(w, { ...post, sectorId: w.pack.sectors[1]!.id }, lia, theirs);
+  it('of a face begins with what the other says, before the player has said anything; once a company, and a day after its last it is not there any more', () => {
+    const w = open(), me = w.playerId!, [a, b] = w.companyIds, first = { payM: 4_000_00, sharesPermille: 0 }, post = { kind: 'face' as const, companyId: a! }, { days } = w.pack.params.bargain!;
+    beginTalks(w, a!, me, first);
+    beginTalks(w, a!, me, { payM: 1, sharesPermille: 0 });
+    beginTalks(w, b!, me, first);
     expect(w.player!.talks).toHaveLength(2);
-    expect(talksOf(w, post, lia)!.theirs).toEqual(theirs);
-    expect(talksView(w, me)[0]).toMatchObject({ post, companyName: null, theirs, mine: null, roundsLeft: 2 });
-    expect(bargainView(w, me, post, lia)).toMatchObject({ theirs, block: 'noTalks' });
-    w.player!.talksShut[`0:${lia}`] = w.day + 40;
-    expect(bargainView(w, me, post, lia)!.block).toBe('talksShut');
+    expect(talksOf(w, post, me)).toEqual({ post, personId: me, first, theirs: first, rounds: 0, since: w.day, until: w.day + days });
+    expect(talksView(w, me)[0]).toMatchObject({ post, companyName: w.companies[a!]!.name, theirs: first, mine: null, roundsLeft: 2 });
+    // Until faces are there (Task 4) nobody can say what it is worth to them.
+    expect(bargainView(w, me, post, me)).toMatchObject({ theirs: first, block: 'noTalks' });
     sound(w);
-    for (let i = 0; i < 31; i++) advanceDay(w);
-    expect(w.player!.talks).toEqual([]);
-    for (let i = 0; i < 10; i++) advanceDay(w);
-    expect(w.player!.talksShut).toEqual({});
+    for (let i = 0; i <= days; i++) advanceDay(w);
+    expect(w.player!.talks).toBeUndefined();
   });
 
   it('is nobody’s once the company is led by somebody else', () => {
     const w = open(), c = mkCompany(w, { ceoId: w.playerId!, stage: 'mature' }), lia = mkPerson(w).id;
-    beginTalks(w, { kind: 'face', companyId: c.id }, lia, { payM: 5, sharesPermille: 0 });
-    c.ceoId = lia;
+    beginTalks(w, c.id, lia, { payM: 5, sharesPermille: 0 });
     applyCommand(w, { c: 'setLifestyle', level: 1 });
-    expect(w.player!.talks).toEqual([]);
+    expect(w.player!.talks).toHaveLength(1);
+    c.ceoId = lia;
+    applyCommand(w, { c: 'setLifestyle', level: 2 });
+    expect(w.player!.talks).toBeUndefined();
+  });
+
+  it('left there, a company hears no more of it for longer than who was to be hired', () => {
+    const w = open(), me = w.playerId!, [a] = w.companyIds, post = { kind: 'face' as const, companyId: a! };
+    beginTalks(w, a!, me, { payM: 5, sharesPermille: 0 });
+    expect(applyCommand(w, { c: 'leaveTalks', post, personId: me })).toEqual({ ok: true });
+    const { until, how } = w.player!.talks![0]!;
+    expect(how).toBe('over');
+    expect(until).toBeGreaterThan(w.day + 5 * 28);
+    sound(w);
   });
 });
 
@@ -212,7 +222,7 @@ describe('the cards', () => {
     publicByCard(w, { k: 'face', how: 'signs' }, a!, 60_000);
     publicByCard(w, { k: 'face', how: 'talks' }, b!, 70_000);
     expect(facesOf(w.companies[a!]!)).toMatchObject([{ personId: me, feeM: 60_000 }]);
-    expect(w.player!.talks).toMatchObject([{ post: { kind: 'face', companyId: b }, personId: me, theirs: { payM: 70_000, sharesPermille: 0 }, rounds: 0 }]);
+    expect(w.player!.talks).toMatchObject([{ post: { kind: 'face', companyId: b }, personId: me, first: { payM: 70_000, sharesPermille: 0 }, theirs: { payM: 70_000, sharesPermille: 0 }, rounds: 0 }]);
     sound(w);
   });
 });

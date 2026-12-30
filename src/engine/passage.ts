@@ -113,7 +113,7 @@ export const PASSAGE = {
     bound: line('passes', 'the posts of the one before that still keep from trading, with those that did already: each until its own rule lets go of it', 'succession.closeAffairs'),
     strain: line('ends', 'it was their health', 'succession.passOn'),
     publicLife: line('begins', 'see `PublicLife`', 'publicLife.passPublic'),
-    talks: line('ends', 'nobody waits for an answer', 'succession.passOn'), talksShut: line('ends', 'it was with the one before that they had not come to terms', 'succession.passOn'),
+    talks: line('passes', 'what was agreed with who leads a company holds as long as they do; nobody waits for an answer', 'bargain.passTalksOn'),
     moments: line('begins', 'none: what the one before had lived with others goes into their story (`Head.moments`), and nothing of before that day is written of the children of the heir', 'succession.passOn'),
   },
   Person: {
@@ -204,6 +204,8 @@ export const PASSAGE = {
   },
   Books: each(['costBasis', 'costDay', 'lossCarry'], 'stays', 'of the holding, which goes on; those of who is played are in `PlayerState`'),
   OwnDeal: { ...each(['companyId', 'way', 'shares', 'value', 'day', 'felt'], 'stays', WITH_IT), withId: line('passes', 'the heir', 'ownDeals.passDealsOn'), who: line('passes', 'the heir in the place of the dead, and never against themself', 'ownDeals.passDealsOn') },
+  Talks: each(['post', 'personId', 'first', 'theirs', 'mine', 'rounds', 'since', 'until', 'isPushed', 'how'], 'passes', 'what was agreed with who leads a company holds as long as they do; what was still being talked about is over', 'bargain.passTalksOn'),
+  AskTerms: each(['payM', 'sharesPermille'], 'passes', 'see `Talks`'),
   Buyout: each(['byId', 'toId', 'pricePerShare', 'openedDay', 'until'], 'ends', 'with who named the price, or was to answer', 'partners.closeBuyoutsOf'),
   Exec: { ...each(['personId', 'sinceDay', 'salaryM'], 'ends', 'if it was the dead', 'team.leaveAllPosts'), chosen: line('remembered', 'who chose them is no more, and answers for nothing', 'succession.closeAffairs'), sought: line('ends', 'if it was who is played now, for nobody asks anything of themself; of anybody else what they ask is asked of whoever is played', 'founded.asksOfThemself') },
   Board: {
@@ -237,7 +239,7 @@ export const PASSAGE = {
   MotionResult: { ...each(['day', 'yes', 'no', 'outstanding'], 'stays', 'counted'), playerShares: line('remembered', 'those of who was played then') },
   Lean: each(['who', 'way', 'why', 'towards'], 'remembered', 'of a vote that has been'),
   Round: {
-    ...each(['id', 'companyId', 'label', 'targetAmount', 'pricePerShare', 'minTicket', 'openedDay', 'closesDay', 'status', 'raised', 'seatOffered', 'over'], 'stays', 'it goes on without them'),
+    ...each(['id', 'companyId', 'label', 'targetAmount', 'pricePerShare', 'minTicket', 'openedDay', 'closesDay', 'status', 'raised', 'seatOffered', 'over', 'unheard'], 'stays', 'it goes on without them'),
     commitments: line('ends', 'while it is open the money is back, before anything is divided; of a closed one it is a record', 'rounds.withdrawAll'),
     seatRequests: line('ends', 'with the money', 'rounds.withdrawAll'),
     askedBelow: line('passes', 'the heir who is played: who had asked for a low price does not come to buy at it by dying', 'succession.passOn'),
@@ -272,8 +274,6 @@ export const PASSAGE = {
   },
   PublicYear: each(['day', 'personId', 'popularity', 'followers'], 'remembered', WITH_IT),
   PublicFact: each(['kind', 'day', 'isBeyond'], 'ends', 'with the card', 'succession.closeAffairs'),
-  Talks: each(['post', 'personId', 'theirs', 'mine', 'rounds', 'since', 'until'], 'ends', 'nobody waits for an answer', 'succession.passOn'),
-  AskTerms: each(['payM', 'sharesPermille'], 'ends', 'with what was being talked about', 'succession.passOn'),
   FaceDeal: each(['personId', 'feeM', 'since', 'until', 'paid', 'renews'], 'ends', 'of the dead; those of anybody else go on', 'publicLife.closePublicOf', 'it goes on, and pays who has retired'),
   Will: each(['day', 'heirId', 'shares', 'cash', 'rest'], 'ends', 'carried out; what cannot be goes as if there were none', 'estate.divide'),
   Gift: {

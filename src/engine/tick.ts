@@ -24,7 +24,7 @@ import { stepCycles } from './cycles';
 import { stepChallengesMonth } from './challenges';
 import { noteSectorShares } from './longRun';
 import { stepMacro, stepMarkets } from './macro';
-import { noteAsked, noteOver } from './mandate';
+import { noteAsked, noteOver, settlePay } from './mandate';
 import { stepBoardsQuarter, voteOfAnyone } from './meetings';
 import { letGoOfDead, tidyMemory, rememberThoseWhoDied } from './memory';
 import { putOffer, settleOffer, stepAcquisitionsMonth } from './mna';
@@ -99,8 +99,8 @@ function applyMotion(w: World, m: Motion, later: Motion[]): boolean {
   switch (m.kind) {
     case 'capitalIncrease':
       if (!hasOpenRound(w, company.id)) {
-        const { targetAmount, pricePerShare, askedBy, wasBelow, ofShares, counted, over } = m.payload;
-        const round = openDecidedRound(w, company, targetAmount!, pricePerShare, ofShares, counted);
+        const { targetAmount, pricePerShare, askedBy, wasBelow, ofShares, counted, over, bold } = m.payload;
+        const round = openDecidedRound(w, company, targetAmount!, pricePerShare, ofShares, counted, bold === 1);
         // Who had asked for it may have gone: it is of who is played now.
         if (round !== null && askedBy !== undefined) noteAsked(w, company, round, hasBeenPlayed(w, askedBy) ? w.playerId! : askedBy, m.openedDay, wasBelow === 1);
         if (round !== null) noteOver(round, over);
@@ -178,9 +178,7 @@ function applyMotion(w: World, m: Motion, later: Motion[]): boolean {
       // Voted for somebody who has gone since: the successor's pay is another item.
       if (namesFormerCeo(company, m)) voidMotion(w, m, 'ceoChanged');
       else {
-        company.ceoPayM = m.payload.payM!;
-        // What was promised to have them come holds until another pay is voted.
-        if (company.ceoPayM !== company.ceoAsked) delete company.ceoAsked;
+        settlePay(w, company, m.payload.payM!, m.proposerId);
       }
       break;
     case 'electChair': {
@@ -306,6 +304,12 @@ function voteAndSway(w: World, m: Motion, voterId: Id): 'yes' | 'no' | null {
   return vote;
 }
 
+/** Of a deal of a holding, the company whose shares it is about, and whether they are new ones. */
+function dealTold(w: World, { kind, payload }: Motion): Record<string, number | string> {
+  const c = kind === 'related' ? w.companies[payload.companyId!] : undefined;
+  return c === undefined ? {} : { dealId: c.id, dealName: c.name, ...(payload.fromId === c.id && { isNew: 1 }) };
+}
+
 /**
  * Tells the player how a vote ended in a company on whose shares they decide, by themself or through a holding, or on whose board
  * they sit or are sat for; returns the entry of the log, if there is one.
@@ -320,7 +324,7 @@ function reportMotion(w: World, m: Motion): News | null {
   // How each director has voted is for who sits with them.
   const leans = m.body === 'board' && !sits ? [] : (m.leans ?? []).slice(-MOST_LEANS).map((lean) => ({ what: 'vote' as const, ...lean }));
   const marks = noted(w, 'vote', Object.entries(m.swayed ?? {}).map(([trait, by]) => ({ trait, by })));
-  const data = { motionId: m.id, motion: m.kind, outcome: m.status, body: m.body, ...written([...marks, ...leans]) };
+  const data = { motionId: m.id, motion: m.kind, outcome: m.status, body: m.body, ...dealTold(w, m), ...written([...marks, ...leans]) };
   addNews(w, { kind: 'motionResolved', companyId: m.companyId, personId: null, data }, true);
   return w.news[w.news.length - 1]!;
 }

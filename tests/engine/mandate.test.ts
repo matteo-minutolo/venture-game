@@ -12,6 +12,8 @@ import { checkInvariants } from '../../src/engine/invariants';
 import { aiEstimateValue } from '../../src/engine/investors';
 import { balance, totalCash, transfer } from '../../src/engine/ledger';
 import { endCompany } from '../../src/engine/lifecycle';
+import { salaryFor } from '../../src/engine/pay';
+import { stepCompanyMonth } from '../../src/engine/financials';
 import { hiresAlone, keepsCourse, keepsPay, payTerms, powerBlock, raisesAlone, roundTerms } from '../../src/engine/mandate';
 import { aiBoardVote, stepBoardsQuarter } from '../../src/engine/meetings';
 import { askAcquirerBoard, stepAcquisitionsMonth } from '../../src/engine/mna';
@@ -573,6 +575,63 @@ describe('their own pay', () => {
     shortOfCash(poor);
     ask(poor.w, pay(poor, high));
     expect(aiBoardVote(poor.w, only(poor.w, poor.c, 'ceoPay'), poor.others[0]!)).toBe('no');
+  });
+
+  /** Forgets what was voted, as the world does after about a year. */
+  const forget = ({ w, c }: Scene) => {
+    const old = new Set(w.motionIds.filter((id) => w.motions[id]!.companyId === c.id));
+    expect(old.size).toBeGreaterThan(0);
+    w.motionIds = w.motionIds.filter((id) => !old.has(id));
+    for (const id of old) delete w.motions[id];
+  };
+
+  it.each([['high', 1], ['low', 0]] as const)('is what they asked for as long as they lead it, also once the vote is forgotten and the post pays another sum: %s', (_name, at) => {
+    const s = led();
+    const { w, c, player } = s;
+    const asked = payTerms(w, player, c).band[at];
+    expect(ask(w, pay(s, asked))).toEqual(OK);
+    forget(s);
+    c.stage = 'mature';
+    for (let month = 0; month < 3; month++) stepCompanyMonth(w, c);
+    expect(salaryFor(w, c, player, 'ceo')).not.toBe(asked);
+    expect(c.ceoPayM).toBe(asked);
+    expect(checkInvariants(w)).toEqual([]);
+    expect(deserialize(serialize(w)).companies[c.id]!.ceoAsked).toBe(asked);
+    // Whoever comes after them has what the post pays.
+    appointCeo(w, c, s.founder, 'resigned');
+    stepCompanyMonth(w, c);
+    expect(c.ceoAsked).toBeUndefined();
+    expect(c.ceoPayM).toBe(salaryFor(w, c, s.founder, 'ceo'));
+  });
+
+  it('with a board too, which asks for another only once the post is worth much less', () => {
+    const s = withBoard(led({ stage: 'mature' }), true);
+    const { w, c, player } = s;
+    const { band: [, high] } = payTerms(w, player, c);
+    expect(ask(w, pay(s, high))).toEqual(OK);
+    only(w, c, 'ceoPay').votingFromDay = w.day;
+    advanceDays(w, 2);
+    expect(c.ceoPayM).toBe(high);
+    forget(s);
+    stepBoardsQuarter(w);
+    expect(items(w, c).filter(({ kind }) => kind === 'ceoPay')).toEqual([]);
+    c.stage = 'seed';
+    stepBoardsQuarter(w);
+    expect(only(w, c, 'ceoPay').payload.payM).toBe(salaryFor(w, c, player, 'ceo'));
+  });
+
+  it('may be asked for again at once by who was granted one and has lost it', () => {
+    const s = led();
+    const { w, c, player } = s;
+    const { usual, band: [, high] } = payTerms(w, player, c);
+    expect(ask(w, pay(s, high))).toEqual(OK);
+    expect(powerBlock(w, player, c.id, 'ownPay')).toBe('cooldown');
+    // As a game of before found it: back to what the post pays, and nothing written down.
+    delete c.ceoAsked;
+    c.ceoPayM = usual;
+    expect(powerBlock(w, player, c.id, 'ownPay')).toBeNull();
+    expect(ask(w, pay(s, high))).toEqual(OK);
+    expect(c.ceoPayM).toBe(high);
   });
 
   it('is refused where only they, and who sits for them, would vote', () => {

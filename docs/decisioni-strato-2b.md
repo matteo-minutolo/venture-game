@@ -30,6 +30,7 @@ Che cosa provare è in `docs/come-provare.md`.
 
 ### Gli imprevisti
 
+- **Il compenso che hai ottenuto resta tuo finché guidi l'azienda**, o finché non ne chiedi un altro. Prima, dopo un po', tornava quello di sempre. Il consiglio può proporre di ridurlo solo se diventa più di una volta e mezza quello che il posto paga di solito.
 - **Un acquisto proposto da te finisce sempre con una notizia**: comprata, rifiutata dai suoi soci, o non più possibile e perché.
 - **Ogni scelta dice quanto costa di sicuro e quanto è rischiosa**, in tre parole: «Buon esito probabile», «Esito incerto», «Rischioso». È una stima: conta quanto sei capace, chi lavora con te e quanti impegni hai. L'esito non è mai sicuro.
 - **Se non rispondi, si fa la scelta più prudente, e l'attesa costa.** Quella scelta è segnata prima che tu decida. L'azienda perde un po' di vendite nei sei mesi dopo: la scheda te lo dice prima, la notizia dopo. Vale solo dove decidi tu. [R131]
@@ -40,7 +41,7 @@ Che cosa provare è in `docs/come-provare.md`.
 - **Le azioni ricevute con un incarico non si vendono per un anno.** Se ti dimetti prima, tornano all'azienda. Se l'azienda viene venduta, te le pagano. [R117, R123]
 - **Dopo un imprevisto non compri e non vendi le azioni di quell'azienda** fino ai conti trimestrali seguenti: sai una cosa che gli altri non sanno. Vale anche se non è in borsa. [R116, R119]
 - **Un'offerta di lavoro aperta di un'azienda in borsa blocca le sue azioni** finché non rispondi. [R117]
-- **Se chiedi capitale a un prezzo sotto la tua stima, puoi comprare solo la tua parte.** Così nessuno si vende azioni a poco. Conta il prezzo il giorno in cui l'aumento si apre, e vale anche se intanto hai lasciato l'incarico. [R119, R120]
+- **Se chiedi capitale a un prezzo sotto la tua stima, puoi comprare solo la tua parte**, ma non nelle aziende che hai fondato: lì compri quanto vuoi. Così nessuno si vende azioni a poco. Conta il prezzo il giorno in cui l'aumento si apre, e vale anche se intanto hai lasciato l'incarico. [R119, R120]
 
 ### Il posto lasciato a una persona di fiducia
 

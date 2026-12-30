@@ -4,7 +4,7 @@ import { decidedBy } from '../blocs';
 import { isoFromDay } from '../calendar';
 import { companiesOf } from '../captable';
 import { fameOf, fameStars } from '../fame';
-import { countsMost, houseName, houseOf, isEstablished, isGreat, isHouse, isOfWeight, membersOf, meritsOf, openToCount, playedHouse } from '../houses';
+import { carriesOn, countsMost, houseName, houseOf, isEstablished, isGreat, isHouse, isOfWeight, membersOf, meritsOf, openToCount, playedHouse } from '../houses';
 import { isHolding } from '../holdings';
 import { mayAllyNow, partnersOfPlayed, speakerOf, tieBetween, tieTerms, tiesWith, wayInto, weddingTieOf } from '../houseTies';
 import type { FeudAhead } from '../houseTies';
@@ -153,7 +153,7 @@ export function houseView(w: World, obs: Id, familyId: Id): HouseView | null {
   const refs = companiesLed(w, members).map((id): HouseView['led'][number] => { const c = companyOf(w, id); return { id, name: c.name, isHolding: isHolding(c), ...(familyId === playedHouse(w) && !isHolding(c) && !isOfWeight(w, c, isGreat(w, familyId) ? 'fall' : 'rise') && { isLight: true as const }) }; });
   return {
     ...rowOf(w, familyId), countsFrom: w.pack.params.houses.rise.votes, ties: tieViews(w, familyId), led: refs,
-    people: members.map((id) => ({ person: lifePerson(w, id)!, age: age(w, w.persons[id]!), relation: id === headId ? 'self' : relationOf(w, headId, id) ?? 'relative', isMinor: isMinor(w, id), isHead: id === headId })),
+    people: members.map((id) => ({ person: lifePerson(w, id)!, age: age(w, w.persons[id]!), relation: id === headId ? 'self' : relationOf(w, headId, id) ?? 'relative', isMinor: isMinor(w, id), isHead: id === headId, ...(familyId !== playedHouse(w) && !carriesOn(w, familyId, id) && { hasLeft: true as const }) })),
     ...(isMinor(w, headId) && { speaker: speaker === null ? null : lifePerson(w, speaker) }),
     ...(stateOf(w, obs) !== null && (familyId === playedHouse(w) ? riseView(w, familyId) : tieBetween(w, playedHouse(w) ?? -1, familyId) === null ? { ...wayView(w, familyId), ...pastView(w, familyId) } : {})),
     may: stateOf(w, obs) === null ? { alliance: 'notAHouse', peace: null } : tieTerms(w, obs, familyId),

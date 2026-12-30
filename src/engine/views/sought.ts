@@ -1,8 +1,7 @@
 /** What the interface reads of the search for people: among those the player knows, or among all who work or look for a post, a page at a time (see sought.ts). */
 import { abilityFor } from '../abilities';
+import { agreedWith } from '../bargain';
 import { seenOpinion, tieWith } from '../bonds';
-import { placeToFound } from '../founding';
-import { isHolding } from '../holdings';
 import { playedHouse } from '../houses';
 import { houseName, houseOf } from '../houses';
 import { relationOf } from '../kin';
@@ -10,11 +9,11 @@ import { abilityStars, abilityView } from '../knowledge';
 import { EXEC_AREAS } from '../pay';
 import { age } from '../people';
 import { rolesOf } from '../roles';
-import { isTooEarly, isUnwanted, roadToLead } from '../placing';
-import { answerIfComing, answerInShort, answerOf, isSomebody, placeIn } from '../sought';
+import { isTooEarly, isUnwanted } from '../placing';
+import { answerIfComing, answerInShort, answerOf, isSomebody, soughtPlace } from '../sought';
 import type { Answer, Place } from '../sought';
 import { mainPostOf, personRef, traitsKnown } from '../teamViews';
-import type { Id, SoughtPost, World } from '../types';
+import type { Id, World } from '../types';
 import type { SoughtAmong, SoughtPage, SoughtQuery, SoughtView } from '../viewTypes';
 import { stateOf } from './common';
 import { houseRefOf } from './houses';
@@ -22,19 +21,6 @@ import { knownTo } from './life';
 
 /** Rows given at once. */
 const MOST_AT_ONCE = 100;
-
-/** The post, and how whoever is chosen comes to it; null where the player may choose nobody. */
-function soughtPlace(w: World, obs: Id, post: SoughtPost): { place: Place; road: SoughtPage['road'] } | null {
-  if (post.kind === 'founding') {
-    const place = placeToFound(w, obs, post.sectorId);
-    return place === null ? null : { place, road: 'atOnce' };
-  }
-  const c = w.companies[post.companyId];
-  if (c === undefined || isHolding(c)) return null;
-  if (post.kind === 'cLevel') return c.ceoId === obs && EXEC_AREAS.includes(post.area) && c.execs[post.area] === null ? { place: placeIn(w, c, post.area), road: 'atOnce' } : null;
-  const road = post.kind === 'ceo' ? roadToLead(w, c) : null;
-  return road === null ? null : { place: placeIn(w, c, 'ceo'), road };
-}
 
 /** Everybody who works at the top of a company or sits on its board, or looks for such a post, ascending. */
 function marketOf(w: World): Id[] {
@@ -85,6 +71,7 @@ function viewOf(w: World, obs: Id, place: Place, { id, answer, opinion }: Found)
     person: personRef(w, id), age: age(w, w.persons[id]!), ability: abilityView(w, obs, id, abilityFor(post)), post: mainPostOf(w, id), ...traitsKnown(w, obs, id),
     payM: answer.payM, sharesPermille: answer.sharesPermille, opinion,
     ...(house !== null && { house }),
+    ...(agreedWith(w, place.asked, id) !== null && { isAgreed: true as const }),
     ...(answer.comes && answer.payM === 0 && answer.sharesPermille === 0 && { asksNothing: true as const }),
     tie: tieWith(w, id)?.tie ?? (relation !== null && relation !== 'former' ? 'relative' : null),
     answer: !answer.comes ? { comes: false, why: answer.why, unless: answer.unless, ...(answer.why === 'feud' && familyId !== null && { house: { familyId, name: houseName(w, familyId) } }) } : {
@@ -97,7 +84,7 @@ function viewOf(w: World, obs: Id, place: Place, { id, answer, opinion }: Found)
 
 /** Whom the player finds for a post, a page at a time; nobody where they have no say in who has it. */
 export function soughtView(w: World, obs: Id, { post, among, name, sort, onlyComing, offset, limit }: SoughtQuery): SoughtPage {
-  const where = stateOf(w, obs)?.gameOver === false ? soughtPlace(w, obs, post) : null;
+  const where = stateOf(w, obs)?.gameOver === false ? soughtPlace(w, post) : null;
   if (where === null) return { total: 0, coming: 0, road: 'atOnce', rows: [] };
   const { place, road } = where;
   const wanted = bare(name).split(/\s+/).filter(Boolean), ability = abilityFor(place.post);

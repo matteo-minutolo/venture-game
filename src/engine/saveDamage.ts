@@ -249,7 +249,8 @@ const ROUND_OVERS: readonly RoundOver[] = ['amount', 'price', 'both'];
 
 /** Whether a round offers a seat on the board, and who asks for it. */
 function roundDamage(what: string, round: Record<string, unknown>, problems: string[]): void {
-  const { seatOffered, seatRequests, askedBelow, over } = round;
+  const { seatOffered, seatRequests, askedBelow, over, unheard } = round;
+  if (unheard !== undefined && unheard !== true) problems.push(`${what}.unheard: neither true nor absent`);
   if (over !== undefined && !ROUND_OVERS.includes(over as RoundOver)) problems.push(`${what}.over: not what a round may ask too much of`);
   if (askedBelow !== undefined && !Number.isSafeInteger(askedBelow)) problems.push(`${what}.askedBelow: not a person`);
   if (typeof seatOffered !== 'boolean') problems.push(`${what}.seatOffered: neither true nor false`);
@@ -523,7 +524,7 @@ function familyDamage(w: World, problems: string[]): void {
     });
   }
   if (w.player === null) return;
-  const { courtship, wantsChild, parted, pactsLeft, strain }: { courtship: unknown; wantsChild?: unknown; parted?: unknown; pactsLeft?: unknown; strain?: unknown } = w.player;
+  const { courtship, wantsChild, parted, pactsLeft, strain, talks }: { courtship: unknown; wantsChild?: unknown; parted?: unknown; pactsLeft?: unknown; strain?: unknown; talks?: unknown } = w.player;
   if (courtship !== null) {
     const { withId, since, warmth, lately, proposed } = isRecord(courtship) ? courtship : {};
     if (!Number.isSafeInteger(withId)) problems.push('player.courtship.withId: not a person');
@@ -541,6 +542,13 @@ function familyDamage(w: World, problems: string[]): void {
     if (!isRecord(pactsLeft)) problems.push('player.pactsLeft: not a record');
     for (const [key, day] of Object.entries(isRecord(pactsLeft) ? pactsLeft : {})) if (!Number.isSafeInteger(Number(key)) || !isPastDay(day, w.day)) problems.push(`player.pactsLeft.${key}: not a day up to today`);
   }
+  const areTerms = (one: unknown) => isRecord(one) && isAmount(one.payM) && isAmount(one.sharesPermille) && (one.sharesPermille as number) <= 1000;
+  const isPost = (one: unknown) => isRecord(one) && (one.kind === 'founding' ? w.pack.sectors.some(({ id }) => id === one.sectorId)
+    : Number.isSafeInteger(one.companyId) && (one.kind === 'ceo' || one.kind === 'face' || (one.kind === 'cLevel' && (EXEC_AREAS as readonly unknown[]).includes(one.area))));
+  // That those they name are there, and in order, is for `checkTalks`.
+  const isTalk = (one: unknown) => isRecord(one) && isPost(one.post) && Number.isSafeInteger(one.personId) && areTerms(one.first) && areTerms(one.theirs) && (one.mine === undefined || areTerms(one.mine)) && isAmount(one.rounds)
+    && isPastDay(one.since, w.day) && Number.isSafeInteger(one.until) && (one.isPushed === undefined || one.isPushed === true) && (one.how === undefined || one.how === 'over' || one.how === 'signed');
+  if (talks !== undefined && !(Array.isArray(talks) && talks.every(isTalk))) problems.push('player.talks: not what is being bargained about');
   if (strain !== undefined) {
     const { inARow, inAll } = isRecord(strain) ? strain : {};
     if (!isAmount(inARow) || !isAmount(inAll) || (inARow as number) > (inAll as number)) problems.push('player.strain: not months in a row and in all');
@@ -697,23 +705,17 @@ const MOST_TIE_YEARS = 100;
 
 /** The years a contract may last, whatever the pack says. */
 const MOST_CONTRACT_YEARS = 10;
-/** Who lends their face to a company; the profile of who is played; and what they are bargaining about. That those they name are there, and in order, is for `checkPublic` and `checkTalks`. */
+/** Who lends their face to a company, and the profile of who is played. That those they name are there, and in order, is for `checkPublic`. */
 function publicDamage(w: World, problems: string[]): void {
   const isSoon = (day: unknown) => Number.isSafeInteger(day) && (day as number) >= 0 && (day as number) <= w.day + MOST_CONTRACT_YEARS * 366;
-  const isPost = (one: unknown) => isRecord(one) && (one.kind === 'founding' ? w.pack.sectors.some(({ id }) => id === one.sectorId)
-    : Number.isSafeInteger(one.companyId) && (one.kind === 'ceo' || one.kind === 'face' || (one.kind === 'cLevel' && (EXEC_AREAS as readonly unknown[]).includes(one.area))));
-  const areTerms = (one: unknown) => isRecord(one) && isAmount(one.payM) && isAmount(one.sharesPermille) && (one.sharesPermille as number) <= 1000;
   const isDeal = (one: unknown) => isRecord(one) && Number.isSafeInteger(one.personId) && isAmount(one.feeM) && isAmount(one.paid) && isPastDay(one.since, w.day) && isSoon(one.until) && (one.renews === undefined || one.renews === true);
-  const isTalk = (one: unknown) => isRecord(one) && isPost(one.post) && Number.isSafeInteger(one.personId) && areTerms(one.theirs) && (one.mine === undefined || areTerms(one.mine)) && isAmount(one.rounds) && isPastDay(one.since, w.day) && isSoon(one.until);
   for (const [key, company] of Object.entries<unknown>(w.companies)) {
     const faces = isRecord(company) ? company.faces : undefined;
     if (faces !== undefined && !(Array.isArray(faces) && faces.every(isDeal))) problems.push(`companies.${key}.faces: not who lends their face to it`);
   }
   if (w.player === null) return;
-  const { publicLife: kept, talks, talksShut }: Record<'publicLife' | 'talks' | 'talksShut', unknown> = w.player;
+  const kept: unknown = w.player.publicLife;
   const isOf = (record: unknown, keyIs: (key: string) => boolean, dayIs: (day: unknown) => boolean) => isRecord(record) && Object.entries(record).every(([key, day]) => keyIs(key) && dayIs(day));
-  if (!Array.isArray(talks) || !talks.every(isTalk)) problems.push('player.talks: not what is being bargained about');
-  if (!isOf(talksShut, (key) => /^\d+:\d+$/.test(key), isSoon)) problems.push('player.talksShut: not until when they hear no more of it');
   if (!isRecord(kept)) {
     problems.push('player.publicLife: not a record');
     return;

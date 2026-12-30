@@ -63,13 +63,14 @@ describe(V14, () => {
   });
 
   /** What the engine of version 14 makes of its own save, with a player who works, founds, studies, has a family and two holdings: with no reload and with one every 97 days. */
-  const EXPECTED = '60a25ad7fc48499f492d9a40ce7720a5650b3689ad053f7a2a07653b16392be4';
+  // But for the dividends of what the player leads, one in each calendar year since the owner asked for it: with twelve months between two it was 60a25ad7….
+  const EXPECTED = 'ab6b3b277d2962d7f665baf6ec21b38ba7eb025d602e5d28294e3c5c166f1388';
 
   it.each([null, 97])('goes on for 800 days as with its own engine, opened again every so many days: %s', (reloadEvery) => {
     const { w, answers } = playOn({ deserialize, serialize, advanceDays, applyCommand }, textOf(V14), 800, reloadEvery, undefined, holdingMovesOf);
     expect(checkInvariants(w)).toEqual([]);
     expect(fingerprintOf14(w)).toBe(EXPECTED);
-    expect(answers).toMatchObject({ 'court ok': 52, 'handUp ok': 1, 'dissolveHolding ok': 1, 'askDividend ok': 2, 'castVote ok': 11 });
+    expect(answers).toMatchObject({ 'court ok': 52, 'handUp ok': 1, 'dissolveHolding ok': 1, 'askDividend ok': 2, 'castVote ok': 12 });
   }, 120_000);
 });
 

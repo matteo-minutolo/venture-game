@@ -87,10 +87,8 @@ export const founding = {
     /** Of new capital that would leave them half of it, or less. */
     losesHalf: 'Dopo questo aumento non avresti più la metà delle azioni: gli altri soci potrebbero mettere un altro alla guida, e non potresti più mettere soldi tuoi quando vuoi.',
     /** While its money lasts too long for investors to listen; the last word is a number. */
-    lastsStill: 'I soldi bastano ancora per circa {time}: gli investitori ti ascolteranno quando basteranno per meno di {below}.',
-    lastsAlways: 'L’azienda per ora non perde soldi: gli investitori ti ascolteranno se la cassa basterà per meno di {below}.',
-    /** While it has not closed its first month. */
-    firstMonth: 'L’azienda è appena nata: per chiedere soldi agli investitori aspetta che passi il primo mese.',
+    lastsStill: 'I soldi bastano ancora per circa {time}: di solito gli investitori ascoltano quando bastano per meno di {below}.',
+    lastsAlways: 'L’azienda per ora non perde soldi: di solito gli investitori ascoltano quando la cassa basta per meno di {below}.',
     done: 'Fatto: {amount} sono nella cassa di {company}.',
     withdrawn: 'I soldi ora bastano: la richiesta di nuovo capitale su cui si votava è ritirata.',
     block: {
@@ -148,13 +146,12 @@ export const founding = {
   /** To who takes most of a round of the company they founded: where more is asked for than there is, what they take is not for the others. */
   mostlyYours: 'Così l’aumento lo compri in gran parte tu. Se anche altri vogliono investire, i tuoi soldi prendono il posto dei loro. Per avere nell’azienda soldi di altri, metti meno.',
 
-  /** As `cheapRound` (mandate.ts), where the price is not theirs. */
-  cheapRound: {
-    only: 'Queste azioni costano meno di quanto valgono secondo la tua stima, e l’azienda l’hai fondata e la guidi tu: puoi sottoscrivere solo la tua parte, fino a {amount}. Così la tua quota non scende.',
-    above: 'L’azienda l’hai fondata e la guidi tu, e il prezzo è sotto la tua stima: puoi sottoscrivere al massimo {amount}, cioè la tua parte.',
-    none: 'L’azienda l’hai fondata e la guidi tu, e il prezzo è sotto la tua stima: puoi sottoscrivere solo la tua parte, e adesso non ti spetta nemmeno un’azione.',
-    done: 'L’azienda l’hai fondata e la guidi tu, e il prezzo è sotto la tua stima: hai già sottoscritto tutta la tua parte, e di più non puoi.',
-    short: 'L’hai fondata e la guidi tu, e il prezzo è sotto la tua stima: puoi sottoscrivere solo la tua parte.',
+  /** As `round.effect` (mandate.ts), for who founded the company: they may buy beyond their part. */
+  roundEffect: {
+    below: 'Più facile trovare i soldi, ma l’azienda cede una parte più grande. Puoi comprare quanto vuoi, anche con una holding: i soci che non comprano perdono una parte, e se la prendono con te.',
+    lower: 'È un po’ meno di quanto pensi che valga. Puoi comprare quanto vuoi, anche con una holding.',
+    within: 'Un prezzo che per te è giusto.',
+    above: 'L’azienda cede meno, ma è più difficile trovare i soldi: se ne arrivano troppo pochi non se ne fa niente.',
   },
 
   steps: {

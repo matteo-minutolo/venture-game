@@ -4,7 +4,7 @@
  * is an item the board discusses at its next meeting.
  */
 import { decidedBy, heldBy, isHeadless } from './blocs';
-import { nextQuarterStart } from './calendar';
+import { nextQuarterStart, ymd } from './calendar';
 import { castVote, canPropose, isConflicted, isDecidingExit, isDecidingListing, knowsItem, openMotion, pendingMotions, weightOf } from './governance';
 import { founderLock } from './founded';
 import { holeOf, payerOf, payOutBlock } from './holdingMoney';
@@ -16,7 +16,8 @@ import { isRaising, isRoundOpen } from './rounds';
 import { hasDirectors, seatOf } from './roles';
 import { candidatesFor, mayChangeCourse } from './team';
 import { COURSES } from './types';
-import { asksToRise } from './sought';
+import { agreedWith, areTalksShut } from './bargain';
+import { asksToRise, proposeSought } from './sought';
 import type {
   Cents, CommandResult, Company, Course, CourseBlock, Id, Motion, MotionKind, ProposableKind, ProposalBlock, World,
 } from './types';
@@ -98,7 +99,13 @@ const isLateDividend = (w: World, m: Motion): boolean => m.kind === 'dividend' &
 /** Whether a dividend was approved in the last year, by the board or the shareholders, whoever proposed it. */
 export const hadDividendLately = (w: World, companyId: Id): boolean => w.motionIds.some((id) => w.motions[id]!.companyId === companyId && isLateDividend(w, w.motions[id]!));
 
-/** The companies of which that is so: every motion is read once, for who asks about many. */
+/** Whether one was approved since 1 January: what holds for the player, who may ask for one in each calendar year. The companies of the world go by the last twelve months, as above. */
+export const hadDividendThisYear = (w: World, companyId: Id): boolean => w.motionIds.some((id) => {
+  const m = w.motions[id]!;
+  return m.companyId === companyId && m.kind === 'dividend' && m.status === 'passed' && ymd(m.result?.day ?? m.openedDay).y === ymd(w.day).y;
+});
+
+/** The companies of which one was approved in the last year: every motion is read once, for who asks about many. */
 export const lateDividends = (w: World): Set<Id> => new Set(w.motionIds.flatMap((id) => (isLateDividend(w, w.motions[id]!) ? [w.motions[id]!.companyId] : [])));
 
 function hasNewCeo(w: World, c: Company): boolean {
@@ -209,11 +216,12 @@ function blockOfKind(
   if (kind === 'seekSale' && holderId === w.playerId && founderLock(w, company) !== null) return 'cooldown';
   if (kind === 'liquidation' && isHolding(company) && hasPrivateFor(w, company)) return 'hasPrivate';
   if (kind === 'liquidation' && isHolding(company) && holeOf(w, company) > 0 && payerOf(w, holderId, company) === null) return 'belowZero';
+  const hadOne = kind === 'dividend' && (holderId === w.playerId ? hadDividendThisYear : hadDividendLately)(w, companyId);
   if (kind === 'dividend' && isHolding(company)) {
-    const block = payOutBlock(w, company);
+    const block = payOutBlock(w, company, hadOne);
     if (block !== null) return block === 'paidLately' ? 'cooldown' : 'cashBelowReserve';
   } else if (kind === 'dividend') {
-    if (hadDividendLately(w, companyId)) return 'cooldown';
+    if (hadOne) return 'cooldown';
     if (profitToShare(company) < company.sharesOutstanding) return 'noProfit';
     if (proposedDividend(w, company) === 0) return 'cashBelowReserve';
   }
@@ -279,6 +287,10 @@ function proposeSuccessor(w: World, player: Id, companyId: Id, successorId: Id):
   if (successorId === company.ceoId || !comes) return { ok: false, error: 'notAllowed' };
   // Of a small company of the player's an executive leads for a part of it, and on terms that the player has seen (`proposeSought`).
   if (asksToRise(w, company, successorId)) return { ok: false, error: 'termsChanged' };
+  // On what they have been bargained down to, if they have, it is what is agreed that is voted.
+  const post = { kind: 'ceo', companyId } as const, agreed = successorId === player ? null : agreedWith(w, post, successorId);
+  if (areTalksShut(w, post, successorId)) return { ok: false, error: 'notAllowed' };
+  if (agreed !== null) return proposeSought(w, player, companyId, successorId, agreed.payM, agreed.sharesPermille);
   openProposal(w, companyId, player, 'replaceCeo', { successorId });
   return { ok: true };
 }

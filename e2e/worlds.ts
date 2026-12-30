@@ -947,8 +947,8 @@ export const WORLDS: Record<string, () => World> = {
     const founded = applyCommand(w, { c: 'foundCompany', sectorId: 'software', name: 'Verde Oro', capital: 100_000_00, lead: null, poolPermille: 0, logo: null });
     const c = Object.values(w.companies).find(({ name }) => name === 'Verde Oro');
     if (!founded.ok || c === undefined) throw new Error('the player cannot found a company');
-    for (let days = 0; days < 400 && companyView(w, player, c.id).mandate?.round !== null; days++) advanceDays(w, 1);
-    if (companyView(w, player, c.id).mandate?.round !== null) throw new Error('nobody would put money in the idea of the player');
+    for (let days = 0; days < 400 && companyView(w, player, c.id).roundTerms?.bold !== undefined; days++) advanceDays(w, 1);
+    if (companyView(w, player, c.id).roundTerms?.bold !== undefined) throw new Error('nobody would put money in the idea of the player');
     return w;
   },
 

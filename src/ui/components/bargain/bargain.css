@@ -1,0 +1,41 @@
+/* Bargaining, beside what is to be confirmed: neither of the two hides the other. */
+.dialog.two-sided { width: min(920px, calc(100vw - 40px)); }
+.two-sided > .dialog-body { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); gap: 0 28px; }
+.dialog-main > p:empty { display: none; }
+
+.bargain { min-width: 0; padding: 14px 18px 12px; background: var(--raised); }
+.dialog:not(.two-sided) .bargain { margin-top: 8px; }
+.bargain-who { display: flex; align-items: center; gap: 14px; min-height: 60px; }
+.bargain-who > :first-child { flex: none; }
+.bargain-says { font: 18px/1.35 var(--serif); }
+.bargain-said { display: grid; gap: 4px; padding: 6px 0 6px 12px; border-left: 3px solid var(--brass); outline: none; }
+.bargain-said:focus-visible { outline: 1px solid var(--line-strong); outline-offset: 3px; }
+.bargain-said strong { font: 18px/1.35 var(--serif); }
+.bargain-said.said-yes { border-color: var(--good); }
+.bargain-said.said-left { border-color: var(--weak); }
+
+.bargain-naming { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); }
+.bargain-field { display: grid; grid-template-columns: minmax(0, 1fr) 132px; align-items: center; gap: 4px 12px; margin-top: 8px; }
+.bargain-figure { position: relative; }
+.bargain-figure > input.num { width: 100%; height: 34px; padding-right: 28px; text-align: right; }
+.bargain-figure > input[aria-invalid='true'] { border-color: var(--bad); }
+.bargain-figure > span { position: absolute; right: 11px; line-height: 34px; color: var(--ink-soft); }
+.bargain-field > input[type='range'] { grid-column: 1 / -1; width: 100%; height: 20px; min-width: 0; margin: 0; padding: 0; border: 0; accent-color: var(--brass); }
+.bargain-field > .error { grid-column: 1 / -1; color: var(--bad); font-size: 13px; }
+
+/* Two lines, so that the button does not move with the word. */
+.bargain-go { display: flex; align-items: center; justify-content: space-between; gap: 14px; min-height: 48px; margin: 12px 0 8px; }
+.bargain-go > .primary { flex: none; }
+.bargain-go > .primary[aria-disabled='true'] { opacity: 0.45; cursor: default; }
+.bargain-likely { font-weight: 600; line-height: 1.3; }
+.bargain-likely.likely { color: var(--good); }
+.bargain-likely.open { color: var(--brass); }
+.bargain-likely.risky { color: var(--weak); }
+.bargain-likely.none { color: var(--ink-soft); font-weight: 400; font-size: 13px; }
+.bargain-before { font-size: 12px; }
+
+.agreed-tag { display: block; color: var(--good); font-size: 12px; }
+.talks-shut { margin-top: 8px; outline-offset: 3px; }
+.dialog.search > .talks-shut { flex: none; margin: -2px 0 6px; font-size: 13px; }
+.person-talks { margin-top: 10px; padding-left: 10px; border-left: 3px solid var(--brass); font-size: 14px; }
+.person-talks { outline-offset: 3px; }

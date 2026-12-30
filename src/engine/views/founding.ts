@@ -2,6 +2,7 @@
  * What the interface reads to found a company, and of a company the player has founded. How good an idea would be is
  * said nowhere; once the company is there it is seen in stars, as that of any other, and what outsiders make of it is told in words.
  */
+import { agreedWith, areTalksShut } from '../bargain';
 import { isRoundOpen } from '../rounds';
 import { addMoneyTerms, burnSeen, closingOf, costsAhead, founderRules, ideaCostsM, interestIn, leadersFor, leadPreview, mayChangeLogo, minCapital, outsideInvestors, sectorYears } from '../founding';
 import { foundedOf } from '../founded';
@@ -37,9 +38,10 @@ export function foundingView(w: World, obs: Id): FoundingView | null {
 /** Who would lead a company of that sector, as the player sees them, in the order of `leadersFor`. */
 export function leadersView(w: World, obs: Id, sectorId: string): LeaderView[] {
   if (!isPlaying(w, obs)) return [];
-  return leadersFor(w, obs, sectorId).map(({ personId, payM, sharesPermille }) => ({
+  const post = { kind: 'founding', sectorId } as const;
+  return leadersFor(w, obs, sectorId).filter(({ personId }) => !areTalksShut(w, post, personId)).map(({ personId, ...asked }) => ({
     person: personRef(w, personId), age: age(w, w.persons[personId]!), ability: abilityView(w, obs, personId, 'lead'),
-    payM, sharesPermille, post: mainPostOf(w, personId), ...traitsKnown(w, obs, personId),
+    ...(agreedWith(w, post, personId) ?? asked), ...(agreedWith(w, post, personId) !== null && { isAgreed: true as const }), post: mainPostOf(w, personId), ...traitsKnown(w, obs, personId),
   }));
 }
 

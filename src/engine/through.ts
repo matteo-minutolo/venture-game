@@ -11,6 +11,7 @@ import { isBarred } from './dealDay';
 import type { Bar } from './dealDay';
 import { FAIR_WITHIN, isEvenPrice, publicWorth } from './fairPrice';
 import { isDecidingExit, isSideOf, openMotion, pendingMotions } from './governance';
+import { foundedOf } from './founded';
 import { isHoldingId } from './holdingIds';
 import { mayOwn } from './holdings';
 import { isByIdea } from './ideaWorth';
@@ -62,6 +63,9 @@ export function carryOutThrough(w: World, playerId: Id, cmd: ThroughCommand & { 
 /** Beyond how much, bought or sold at once, the others in the holding must agree. */
 export const asksFrom = (w: World, c: Company): Cents => Math.floor(w.pack.params.holding.boardPart * publicWorth(w, c));
 
+/** Whether the others in the holding are asked for any new share of that company, however few: it is one for which who decides for the holding decides too. */
+export const asksForNew = (w: World, playerId: Id, holdingId: Id, companyId: Id): boolean => !isAllTheirs(w, playerId, holdingId) && isTheirSide(w, playerId, companyId);
+
 /** Buys or sells, or asks the others first where they must agree: only for what could be done today. */
 function trade(w: World, actor: Actor, cmd: Trade): CommandResult {
   const { id: playerId, holder } = actor;
@@ -106,12 +110,13 @@ const isTheirSide = (w: World, playerId: Id, otherId: Id): boolean => otherId !=
 
 /**
  * Why the player, or a holding of theirs (`holderId`), may not buy new shares of a company for which they decide too, at the price of that round; null if they may. Within a group,
- * where others are in the one or in the other, new shares are sold as those there are: at the middle of what everybody can tell (R211).
+ * where others are in the one or in the other, new shares are sold as those there are: at the middle of what everybody can tell (R211). Not of a company the player founded: of that
+ * they may buy as much as they like at the price of its round, themself or through a holding, and who shares the holding with them votes on it.
  */
 export function newSharesBlock(w: World, playerId: Id, holderId: Id, { companyId, pricePerShare }: Round): 'unfairPrice' | null {
   const c = companyOf(w, companyId);
   if (!isHoldingId(holderId) && !isHoldingId(companyId)) return null;
-  if (!isTheirSide(w, playerId, companyId) || isEvenPrice(w, c, pricePerShare)) return null;
+  if (foundedOf(w, companyId) !== null || !isTheirSide(w, playerId, companyId) || isEvenPrice(w, c, pricePerShare)) return null;
   const isAlone = isAllTheirs(w, playerId, companyId) && (holderId === playerId || isAllTheirs(w, playerId, holderId));
   return isAlone ? null : 'unfairPrice';
 }

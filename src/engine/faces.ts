@@ -3,7 +3,7 @@
  * Found with the search there is (`SoughtPost` of kind `face`), or offered to the player by a company that wants to be known. Between companies and people with a real name the world makes nothing up by itself: those contracts are
  * only of the player.
  */
-import { endTalks } from './bargain';
+import { signTalks } from './bargain';
 import { addMonths } from './calendar';
 import { personName } from './people';
 import { tellPublic } from './publicLife';
@@ -20,7 +20,7 @@ export function signFace(w: World, companyId: Id, personId: Id, feeM: Cents): vo
   if (c === undefined || facesOf(c).length >= faces.most || facesOf(c).some((one) => one.personId === personId) || facedBy(w, personId).length >= faces.most) return;
   (c.faces ??= []).push({ personId, feeM, since: w.day, until: addMonths(w.day, 12 * faces.years), paid: 0 });
   const isOurs = personId === w.playerId || c.ceoId === w.playerId;
-  endTalks(w, { kind: 'face', companyId }, personId);
+  signTalks(w, { kind: 'face', companyId }, personId, null);
   tellPublic(w, 'faceSigned', { name: personName(w, personId) ?? '', feeM }, { personId, companyId, isOurs });
 }
 

@@ -65,7 +65,7 @@ const partWords = ({ name, feudYears, restMonths, peace }: WeddingTieView) => ({
 function makesText(house: WeddingTieView): string {
   const { makes, ifParted, ifPartedFull } = t.ofHouse, { tie, isFull, allianceYears } = house;
   const made = isFull ? [makes.full, ...(tie === 'feud' ? [makes.fullFeud] : [])] : [fill(makes[tie ?? 'none'], { years: fmtNumber(allianceYears) })];
-  return [...made, fill(isFull ? ifPartedFull : ifParted, partWords(house))].join(' ');
+  return [...made, t.ofHouse.leaves, fill(isFull ? ifPartedFull : ifParted, partWords(house))].join(' ');
 }
 const partsText = (house: WeddingTieView): string => [t.ofHouse.parting[house.tie ?? 'none'], t.ofHouse.peace].map((line) => fillFamily(line, partWords(house))).join(' ');
 

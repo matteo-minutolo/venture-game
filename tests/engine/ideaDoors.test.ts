@@ -190,14 +190,14 @@ describe('a round of an idea', () => {
     expect(valueOf(w, c)).toBe(before + round.raised);
   });
 
-  it('is asked of nobody when nobody would come', () => {
+  it('is asked of nobody by the company itself when nobody would come', () => {
     const w = game();
     const c = founded(w, POOR);
     c.history.push({ day: w.day, revenue: 0, profit: -12_000_00, cash: 0, valuation: 0 });
     expect(maybeProposeRound(w, c)).toBeNull();
     expect(w.motionIds).toEqual([]);
-    expect(powerBlock(w, me(w), c.id, 'round')).toBe('notReady');
-    expect(applyCommand(w, { c: 'askRound', companyId: c.id, targetAmount: 20_000_00, pricePerShare: 1 })).toEqual({ ok: false, error: 'notReady' });
+    // Whoever leads it may ask all the same (ideaAsks.test.ts).
+    expect(powerBlock(w, me(w), c.id, 'round')).toBeNull();
     expect(interestIn(w, c, outsideInvestors(w, c))).toMatchObject({ expected: 'nobody' });
     // Decided while they would have come, and carried out when they would not.
     expect(openDecidedRound(w, c, 50_000_00)).toBeNull();

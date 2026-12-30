@@ -75,7 +75,7 @@ export const housesPage = {
   ally: { act: 'Proponi un’alleanza', title: 'Un’alleanza con i {name}', text: 'Da oggi le vostre famiglie sono alleate: quando sono in dubbio, i {name} stanno più volentieri dalla tua parte, e tu puoi conoscere chi conoscono loro. Non costa niente.', done: 'Tu e i {name} siete alleati.', can: 'Avete già qualcosa in comune: puoi proporre un’alleanza.' },
   peace: { act: 'Offri la pace: {cost}', title: 'Fare pace con i {name}', text: 'Paghi {cost} alla famiglia, e la lite finisce oggi.', done: 'Hai fatto pace con i {name}.', note: 'La pace costa {cost}: vanno alla famiglia. Con gli anni costa meno.', short: 'In cassa non ne hai abbastanza.' },
 
-  people: 'Chi sono', ofHead: '{relation} di {name}', theHead: 'guida la famiglia', more: 'e altri {n}',
+  people: 'Chi sono', ofHead: '{relation} di {name}', leftBy: { m: 'sposato in un’altra famiglia', f: 'sposata in un’altra famiglia' }, theHead: 'guida la famiglia', more: 'e altri {n}',
   companies: 'Le aziende dove contano di più', companiesMine: 'Le aziende dove conta di più',
   /** Why with less than half. */
   countsFrom: 'Per contare non serve più di metà dei voti: basta averne almeno {part}, se nessun altro ne ha di più. Gli altri, divisi, di rado votano tutti insieme.',

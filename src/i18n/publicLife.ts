@@ -1,5 +1,5 @@
 /** The words of public life: refusals, labels, and what each entry of the log says where nothing more is known. The entries in full, and the page, have theirs here too once they are built. */
-import type { BargainBlock, PublicBlock, PublicNews } from '../engine/types';
+import type { PublicBlock, PublicNews } from '../engine/types';
 
 export const publicBlocks: Record<PublicBlock, string> = {
   noPublicLife: 'In questa partita non c’è ancora una vita pubblica.',
@@ -20,9 +20,3 @@ export const publicPlain: Record<PublicNews, { plain: string }> = {
   publicTalk: { plain: 'Si parla di quello che ha fatto una persona nota.' }, publicAnswer: { plain: 'Una persona nota ha risposto alle critiche.' }, publicPrize: { plain: 'Una persona nota ha vinto un premio.' },
 };
 
-/** Of bargaining, whatever it is for. */
-export const bargainBlocks: Record<BargainBlock, string> = {
-  noTalks: 'Su questo non si può trattare.',
-  talksShut: 'Ne avete già parlato, e non vi siete accordati: per ora non se ne riparla.',
-  talksSpent: 'Questa è l’ultima proposta: accetti, o lasci stare.',
-};

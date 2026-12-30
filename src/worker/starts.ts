@@ -1,11 +1,11 @@
 /** How a player can start, for the interface to show before there is a world to ask. */
-import bargain from '../datapacks/fittizio-it/bargain.json';
 import character from '../datapacks/fittizio-it/creation.json';
 import { relationsAndFamilies } from '../datapacks/fittizio-it/families';
 import founder from '../datapacks/fittizio-it/founder.json';
 import holding from '../datapacks/fittizio-it/holding.json';
 import publicLife from '../datapacks/fittizio-it/publicLife.json';
 import search from '../datapacks/fittizio-it/search.json';
+import bargain from '../datapacks/fittizio-it/bargain.json';
 import params, { lifestyles, starts } from '../datapacks/fittizio-it/params.json';
 import traits from '../datapacks/fittizio-it/traits.json';
 import type { CreationParams, ReadyCharacter, TraitDef } from '../engine/characterPack';

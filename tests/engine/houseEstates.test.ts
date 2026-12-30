@@ -4,13 +4,14 @@ import { blocOf, voiceOf } from '../../src/engine/blocs';
 import { controllerOf, syncBoard } from '../../src/engine/board';
 import { addMonths, ymd } from '../../src/engine/calendar';
 import { companiesOf, holdersOf, issueShares, transferShares } from '../../src/engine/captable';
+import { bearChild } from '../../src/engine/children';
 import { setExtra } from '../../src/engine/columns';
 import { worthForTax } from '../../src/engine/estateTax';
 import { stepGroupsMonth } from '../../src/engine/groups';
 import { stepGreatHousesMonth } from '../../src/engine/greatHouses';
 import { stepHouseEstatesMonth, stepHouseEstatesOf } from '../../src/engine/houseEstates';
 import { beginWedding, endWedding } from '../../src/engine/household';
-import { endHouse, houseOf } from '../../src/engine/houses';
+import { carriesOn, endHouse, houseOf } from '../../src/engine/houses';
 import { makeTie } from '../../src/engine/houseTies';
 import { checkInvariants } from '../../src/engine/invariants';
 import { kinOf, spouseOf } from '../../src/engine/kin';
@@ -120,8 +121,9 @@ describe('the wills of their heads', () => {
       endWedding(w, headId, 'died');
       beginWedding(w, w.playerId!, headId);
     });
-    // Whoever is only of a family the player has married into has their own affairs, and sees to them (R253).
+    // Whoever is only of a family the player has married into has their own affairs, and sees to them (R253), as long as somebody of age goes on with the name (R292).
     const inLaw = scene(seed);
+    child(inLaw.w, inLaw.headId, 22);
     beginWedding(inLaw.w, inLaw.w.playerId!, inLaw.daughter);
     stepHouseEstatesOf(inLaw.w, inLaw.familyId);
     expect(Object.keys(inLaw.w.wills)).toEqual([String(inLaw.headId)]);
@@ -371,5 +373,92 @@ describe('the rest of the engine', () => {
     expect([w.taxDue.map(({ personId }) => personId), w.gifts.map(({ from }) => from)]).toEqual([[daughter], [headId]]);
     expect(son in w.persons).toBe(true);
     expect(isHouseKinId(daughter)).toBe(true);
+  });
+});
+
+describe('who goes on with the name', () => {
+  /** The daughter is married to who is played; the head has as much money as shares, and dies. */
+  function dowry(change: (one: ReturnType<typeof scene>) => void = () => {}) {
+    const one = scene(), { w, headId, daughter } = one;
+    beginWedding(w, w.playerId!, daughter);
+    transfer(w, WORLD, headId, 90 * M, 'seed');
+    change(one);
+    const cash = balance(w, headId), before = new Map([one.spouse, daughter, one.son].map((id) => [id, balance(w, id)])), had = companiesOf(w, headId);
+    const held = had.map((id) => [id, w.companies[id]!.shares[headId]!] as const);
+    die(w, headId);
+    return { ...one, cash, held, got: (id: Id) => balance(w, id) - before.get(id)!, parts: (id: Id) => held.map(([companyId, all]) => (w.companies[companyId]!.shares[id] ?? 0) / all) };
+  }
+
+  it('has the companies of a great family: who has married into another has their part of the money, and nobody holds it against anybody', () => {
+    const { w, daughter, son, spouse, cash, got, parts, familyId, held } = dowry(), before = w.houseTies.length;
+    expect(held.length).toBeGreaterThan(0);
+    expect(parts(daughter).every((part) => part === 0)).toBe(true);
+    for (const id of [son, spouse]) for (const part of parts(id)) expect(part).toBeCloseTo(0.5, 2);
+    // A third of the money, the tax on it taken.
+    expect(got(daughter)).toBeGreaterThan((cash / 3) * 0.94);
+    expect(got(daughter)).toBeLessThanOrEqual(Math.ceil(cash / 3));
+    expect((w.bonds[daughter] ?? []).flatMap(({ notes }) => notes.map(([kind]) => kind))).not.toContain('slighted');
+    expect(w.houseTies.length).toBe(before);
+    // Whoever decides next is who goes on with it, and with nobody of age but her it is she.
+    expect(w.houses[familyId]!.headId).toBe(daughter);
+    const grown = dowry((one) => void child(one.w, one.headId, 22));
+    expect(grown.w.houses[grown.familyId]!.headId).not.toBe(grown.daughter);
+    sound(w);
+  });
+
+  it('nor does a will of theirs name who has gone, though the eldest and the best', () => {
+    for (let seed = 1; seed < 40; seed++) {
+      const { w, familyId, headId, daughter } = scene(seed), other = child(w, headId, 22);
+      beginWedding(w, w.playerId!, daughter);
+      stepHouseEstatesOf(w, familyId);
+      const will = w.wills[headId];
+      if (will === undefined) continue;
+      expect(will.heirId).toBe(other);
+      expect(will.rest.map(([id]) => id)).not.toContain(daughter);
+    }
+  });
+
+  it('those who come from who has gone have what they would have had: money, and no company', () => {
+    const { w, son, spouse, parts, daughter } = dowry((one) => {
+      const grandchild = bearChild(one.w, [one.w.playerId!, one.daughter], one.w.day - 9 * 366);
+      expect(one.w.persons[grandchild]!.familyId).toBe(one.w.dynasty!.familyId);
+      die(one.w, one.daughter);
+    });
+    const [grandchild] = kinOf(w, w.playerId!).children.slice(-1) as [Id];
+    expect(balance(w, grandchild)).toBeGreaterThan(20 * M);
+    expect(companiesOf(w, grandchild)).toEqual([]);
+    for (const id of [son, spouse]) for (const part of parts(id)) expect(part).toBeCloseTo(0.5, 2);
+    expect(w.persons[daughter]?.deathDay ?? 0).not.toBeNull();
+  });
+
+  it('with nobody else left it all goes to them; it is the same in a family that is great no more; and in a game begun before the great ones nothing is different', () => {
+    const alone = dowry(({ w, son, spouse, headId }) => { die(w, son); die(w, spouse); expect(spouseOf(w, headId)).toBeNull(); });
+    expect(alone.parts(alone.daughter).every((part) => part === 1)).toBe(true);
+    const fallen = dowry(({ w, familyId }) => endHouse(w, familyId, 'faded'));
+    expect(fallen.parts(fallen.daughter).every((part) => part === 0)).toBe(true);
+    for (const id of [fallen.son, fallen.spouse]) for (const part of fallen.parts(id)) expect(part).toBeCloseTo(0.5, 2);
+    const old = dowry(({ w }) => void (w.pack.params.houses.reach = 'player'));
+    for (const id of [old.daughter, old.son, old.spouse]) for (const part of old.parts(id)) expect(part).toBeCloseTo(1 / 3, 1);
+  });
+
+  it('who has married into a family leaves what they have in it: also once it is great no more, a widow does not leave her companies to nobody but her husband', () => {
+    for (const isGreat of [true, false]) {
+      const { w, familyId, headId, spouse, daughter, son } = scene();
+      expect(w.persons[spouse]!.familyId).not.toBe(familyId);
+      const [companyId] = companiesOf(w, headId) as [Id], n = w.companies[companyId]!.shares[headId]!;
+      transferShares(w, companyId, headId, spouse, n);
+      if (!isGreat) endHouse(w, familyId, 'faded');
+      die(w, spouse);
+      for (const id of [headId, daughter, son]) expect(w.companies[companyId]!.shares[id]! / n).toBeCloseTo(1 / 3, 1);
+    }
+  });
+
+  it('of a couple of two great families it is told by the name of their children', () => {
+    const { w, familyId, foe, headId, daughter, children: [, [theirs]] } = scene();
+    if (spouseOf(w, theirs) !== null) endWedding(w, theirs, 'parted');
+    beginWedding(w, daughter, theirs);
+    expect([carriesOn(w, familyId, daughter), carriesOn(w, foe, theirs)]).toEqual([true, true]);
+    bearChild(w, [theirs, daughter], w.day - 400, 'house');
+    expect([carriesOn(w, familyId, daughter), carriesOn(w, foe, theirs), carriesOn(w, familyId, headId)]).toEqual([false, true, true]);
   });
 });

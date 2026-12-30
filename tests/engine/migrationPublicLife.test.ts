@@ -1,8 +1,7 @@
-/** Games saved before there was public life, and before prices were bargained about. And what a save may hold of either. */
+/** Games saved before there was public life. And what a save may hold of it. */
 import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
-import rawBargain from '../../src/datapacks/fittizio-it/bargain.json';
 import rawPublicLife from '../../src/datapacks/fittizio-it/publicLife.json';
 import { rawFittizioIt } from '../../src/datapacks/fittizio-it';
 import { applyCommand } from '../../src/engine/commands';
@@ -10,19 +9,19 @@ import { unpackColumns } from '../../src/engine/columns';
 import { DataPackError, loadDataPack } from '../../src/engine/datapack';
 import { checkInvariants } from '../../src/engine/invariants';
 import { toOneRate } from '../../src/engine/migrations/estate';
-import { BARGAIN_FOR_OLD_GAMES, PUBLIC_LIFE_FOR_OLD_GAMES, toPublicLife } from '../../src/engine/migrations/publicLife';
+import { PUBLIC_LIFE_FOR_OLD_GAMES, toPublicLife } from '../../src/engine/migrations/publicLife';
 import { deserialize, problemsInSave, SaveError, serialize } from '../../src/engine/save';
 import { advanceDays } from '../../src/engine/tick';
 import type { World } from '../../src/engine/types';
 import { mkPerson, NO_PUBLIC, PUBLIC_NUMBERS, smallWorld, withPlayer } from './helpers';
 import { estateMovesOf, fingerprintOf16, playOn } from './playOn';
 
-/** Made with `scripts/make-old-save.ts … estate` by the engine of version 16 as it was before the great families were published (85ed018b): to be made again by the one that is. */
-const text = gunzipSync(readFileSync(new URL('../fixtures/v16-85ed018.vgsave', import.meta.url))).toString('utf8');
+/** Made with `scripts/make-old-save.ts … estate` by the engine of version 16 as it was before the great families were published (3485e87e): to be made again by the one that is. */
+const text = gunzipSync(readFileSync(new URL('../fixtures/v16-3485e87.vgsave', import.meta.url))).toString('utf8');
 /* eslint-disable @typescript-eslint/no-explicit-any -- old saves have no type */
 const opened = (): any => { const raw = JSON.parse(text); unpackColumns(raw); return raw; };
 
-describe('v16-85ed018.vgsave', () => {
+describe('v16-3485e87.vgsave', () => {
   it('keeps everything there was, and has only what is new besides', () => {
     const before = toOneRate(opened()), w = deserialize(text), { pack: { params, ...pack }, version, player, ...others } = before;
     expect(version).toBe(16);
@@ -35,8 +34,8 @@ describe('v16-85ed018.vgsave', () => {
 
   it('has nothing of a player where nobody plays', () => expect(toPublicLife({ ...opened(), player: null }).player).toBeNull());
 
-  /** What the engine of version 16 (85ed018b) makes of its own save, with a player who does all that one could: with no reload and with one every 97 days. */
-  const EXPECTED = 'b55ca35b9c89322d7034dec53c0d8d1e012afa1f13d2218528c9c7b2fc1fca65';
+  /** What the engine of version 16 (3485e87e) makes of its own save, with a player who does all that one could: with no reload and with one every 97 days. */
+  const EXPECTED = 'f24e3af0f86dcbe40a55129051d67aa9afb3f1c4f3f666090f853e4ac5adfde7';
 
   it.each([null, 97])('goes on for 800 days as with its own engine, opened again every so many days: %s', (reloadEvery) => {
     const { w, answers } = playOn({ deserialize, serialize, advanceDays, applyCommand }, text, 800, reloadEvery, undefined, estateMovesOf);
@@ -47,18 +46,16 @@ describe('v16-85ed018.vgsave', () => {
 });
 
 it('gives old games the numbers of the pack as they were', () => {
-  // While layer 5 is not published, the two go together: whoever changes publicLife.json or bargain.json changes the copy too.
-  const { params } = loadDataPack(rawFittizioIt);
-  expect([params.publicLife, params.bargain]).toEqual([rawPublicLife, rawBargain]);
-  expect([PUBLIC_LIFE_FOR_OLD_GAMES, BARGAIN_FOR_OLD_GAMES]).toEqual([rawPublicLife, rawBargain]);
+  // While layer 5 is not published, the two go together: whoever changes publicLife.json changes the copy too. Of bargaining, which came before, see `BARGAIN_OF_BEFORE`.
+  expect(loadDataPack(rawFittizioIt).params.publicLife).toEqual(rawPublicLife);
+  expect(PUBLIC_LIFE_FOR_OLD_GAMES).toEqual(rawPublicLife);
 });
 
 describe('what a save may hold of it', () => {
   const good = withPlayer('large', { world: smallWorld(796, 0.05) }), me = good.playerId!, [first, second] = good.companyIds.map((id) => good.companies[id]!), other = mkPerson(good).id;
   first!.faces = [{ personId: other, feeM: 50_000, since: good.day - 30, until: good.day + 300, paid: 50_000 }, { personId: me, feeM: 90_000, since: good.day, until: good.day + 365, paid: 0, renews: true }];
   Object.assign(good.player!, {
-    talks: [{ post: { kind: 'face', companyId: second!.id }, personId: me, theirs: { payM: 40_000, sharesPermille: 0 }, mine: { payM: 60_000, sharesPermille: 0 }, rounds: 1, since: good.day, until: good.day + 30 }],
-    talksShut: { [`0:${other}`]: good.day + 20 },
+    talks: [{ post: { kind: 'face', companyId: second!.id }, personId: me, first: { payM: 30_000, sharesPermille: 0 }, theirs: { payM: 40_000, sharesPermille: 0 }, mine: { payM: 60_000, sharesPermille: 0 }, rounds: 1, since: good.day, until: good.day + 30 }],
     publicLife: {
       presence: 'bold', care: 'paid', since: good.day - 40, before: { presence: 'normal', until: good.day + 140 }, followers: 120_000, credit: 0.6, earned: 900_000,
       years: [{ day: good.day - 100, personId: me, popularity: 0.3, followers: 40_000 }], told: { [`dismissal:${first!.id}`]: good.day - 10 },
@@ -71,7 +68,7 @@ describe('what a save may hold of it', () => {
   });
 
   type Loose = Record<string, unknown>;
-  const life = (w: World) => w.player!.publicLife as unknown as Loose, talk = (w: World) => w.player!.talks[0] as unknown as Loose, face = (w: World, i = 0) => w.companies[first!.id]!.faces![i] as unknown as Loose;
+  const life = (w: World) => w.player!.publicLife as unknown as Loose, talk = (w: World) => w.player!.talks![0] as unknown as Loose, face = (w: World, i = 0) => w.companies[first!.id]!.faces![i] as unknown as Loose;
   it.each<[string, (w: World) => void, string]>([
     ['no public life', (w) => delete (w.player as unknown as Loose).publicLife, 'player.publicLife'], ['a presence there is not', (w) => (life(w).presence = 'loud'), 'publicLife.presence'], ['nobody who sees to it', (w) => (life(w).care = null), 'publicLife.care'],
     ['a change tomorrow', (w) => (life(w).since = w.day + 1), 'publicLife.since'], ['a presence of before with no end', (w) => (life(w).before = { presence: 'bold' }), 'publicLife.before'],
@@ -79,10 +76,10 @@ describe('what a save may hold of it', () => {
     ['more belief than there is', (w) => (life(w).credit = 1.1), 'publicLife.credit'], ['a debt for what it brought', (w) => (life(w).earned = -5), 'publicLife.earned'], ['a year that is none', (w) => (life(w).years = [{ day: w.day }]), 'publicLife.years'],
     ['a fact there is not', (w) => (life(w).told = { 'murder:5': w.day }), 'publicLife.told'], ['a fact of tomorrow', (w) => (life(w).told = { 'feud:5': w.day + 1 }), 'publicLife.told'], ['a fact about nothing', (w) => (life(w).told = { feud: w.day }), 'publicLife.told'],
     ['popularity beyond all', (w) => (w.persons[me]!.repPublic = 1.2), 'popularity is 1.2'], ['popularity that is no number', (w) => ((w.persons[me] as unknown as Loose).repPublic = null), 'popularity'],
-    ['no talks', (w) => delete (w.player as unknown as Loose).talks, 'player.talks'], ['talks about nothing', (w) => (talk(w).post = { kind: 'dinner' }), 'player.talks'], ['talks of an area there is not', (w) => (talk(w).post = { kind: 'cLevel', companyId: 1, area: 'space' }), 'player.talks'],
+    ['talks that are no list', (w) => ((w.player as unknown as Loose).talks = {}), 'player.talks'], ['talks with nothing first said', (w) => delete talk(w).first, 'player.talks'], ['talks about nothing', (w) => (talk(w).post = { kind: 'dinner' }), 'player.talks'], ['talks of an area there is not', (w) => (talk(w).post = { kind: 'cLevel', companyId: 1, area: 'space' }), 'player.talks'],
     ['talks of a sector there is not', (w) => (talk(w).post = { kind: 'founding', sectorId: 'x' }), 'player.talks'], ['terms that are none', (w) => (talk(w).theirs = { payM: 5 }), 'player.talks'], ['more than all of a company', (w) => (talk(w).mine = { payM: 5, sharesPermille: 1001 }), 'player.talks'],
     ['more rounds than there are', (w) => (talk(w).rounds = 3), 'longer than they may be'], ['talks with who is no more', (w) => (talk(w).personId = 424_242), 'one of them is no more'], ['talks about a company that is no more', (w) => (talk(w).post = { kind: 'face', companyId: 424_242 }), 'one of them is no more'],
-    ['talks there twice', (w) => w.player!.talks.push(structuredClone(w.player!.talks[0]!)), 'twice'], ['what is shut for ever', (w) => (w.player!.talksShut['0:5'] = w.day + 99_999), 'player.talksShut'], ['what is shut with nobody', (w) => (w.player!.talksShut.x = w.day), 'player.talksShut'],
+    ['talks there twice', (w) => w.player!.talks!.push(structuredClone(w.player!.talks![0]!)), 'twice'],
     ['a face that is nobody’s', (w) => (face(w).personId = 424_242), 'dead or missing'], ['a face paid less than nothing', (w) => (face(w).feeM = -1), 'faces'], ['a face for ever', (w) => (face(w).until = w.day + 99_999), 'faces'], ['a face that goes on perhaps', (w) => (face(w, 1).renews = 1), 'faces'],
     ['faces that are no list', (w) => ((w.companies[first!.id] as unknown as Loose).faces = {}), 'faces'], ['the same face twice', (w) => (face(w, 1).personId = other), 'twice'], ['a contract over before it began', (w) => (face(w).until = w.day - 60), 'over before it began'],
     ['more faces than there may be', (w) => w.companies[first!.id]!.faces!.push(...[1, 2].map(() => ({ personId: mkPerson(w).id, feeM: 1, since: w.day, until: w.day + 9, paid: 0 }))), '4 faces'],

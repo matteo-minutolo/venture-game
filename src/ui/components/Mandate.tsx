@@ -8,7 +8,6 @@ import type { ReactNode } from 'react';
 import type { Delegation, MotionKind, Power, PowerBlock } from '../../engine/types';
 import type { AgendaView, CareerView, CompanyRow, CompanyView, HoldingView } from '../../engine/viewTypes';
 import { fmtMonths, fmtPay } from '../../i18n/format';
-import { founding } from '../../i18n/founding';
 import { groupPage } from '../../i18n/groupPage';
 import { fill, it } from '../../i18n/it';
 import { mandate as t } from '../../i18n/mandate';
@@ -71,16 +70,6 @@ export function whyNot(view: CompanyView, power: Power, hireMonths?: number): st
   const isToVote = view.openMotions.some(({ kind, status, waitsForMeeting, myVote }) => kind === 'capitalIncrease' && status === 'open' && !waitsForMeeting && myVote === null);
   if (power === 'round' && block === 'pending' && isToVote) return t.round.toVote;
   if (block === 'pending' && onTheTable(view, power).length > 0) return t.onTable;
-  if (power === 'round' && block === 'notReady' && view.founded?.byIdea && view.history?.length === 0) return founding.addMoney.firstMonth;
-  const lasting = power === 'round' && block === 'moneyLasts' ? view.roundTerms?.moneyLasts : undefined;
-  if (lasting !== undefined) {
-    const { lastsStill, lastsAlways } = founding.addMoney;
-    const below = fmtMonths(lasting.below);
-    return lasting.months === null ? fill(lastsAlways, { below }) : fill(lastsStill, { time: fmtMonths(lasting.months), below });
-  }
-  // Nobody else would: they still can.
-  const isTheirs = power === 'round' && block === 'notReady' && view.founded?.addMoney?.block === null;
-  if (isTheirs) return `${t.blockOf.round?.notReady ?? t.block.notReady} ${founding.addMoney.instead}`;
   return block === null ? null : (t.blockOf[power]?.[block] ?? t.block[block]);
 }
 

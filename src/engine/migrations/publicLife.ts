@@ -1,5 +1,5 @@
 /**
- * The step to version 17, in which there is public life, and prices are bargained about. In a game begun before, public life is of who is played alone. Frozen once released: it imports nothing, and the numbers it gives old games are
+ * The step to version 17, in which there is public life. In a game begun before, public life is of who is played alone. Frozen once released: it imports nothing, and the numbers it gives old games are
  * written out here.
  */
 
@@ -31,25 +31,14 @@ export const PUBLIC_LIFE_FOR_OLD_GAMES = {
   news: { aYear: 6, first: 20 },
 };
 
-/** And of `bargain.json`. */
-export const BARGAIN_FOR_OLD_GAMES = {
-  rounds: 2,
-  days: 30,
-  shutMonths: { advert: 6, hire: 1 },
-  halfway: 0.5,
-  leaves: 0.35,
-  room: { advert: 0.35, hire: 0.12 },
-  moves: { drawn: 0.4, opinion: 0.2, character: 0.2, others: 0.2, skill: 0.2 },
-};
-
 /* eslint-disable @typescript-eslint/no-explicit-any -- old shapes have no type */
 export function toPublicLife(raw: any): any {
   const publicLife = { presence: 'reserved', care: 'self', followers: 0, credit: PUBLIC_LIFE_FOR_OLD_GAMES.credit.start, earned: 0, years: [], told: {} };
   return {
     ...raw,
-    pack: { ...raw.pack, params: { ...raw.pack.params, publicLife: structuredClone(PUBLIC_LIFE_FOR_OLD_GAMES), bargain: structuredClone(BARGAIN_FOR_OLD_GAMES) } },
+    pack: { ...raw.pack, params: { ...raw.pack.params, publicLife: structuredClone(PUBLIC_LIFE_FOR_OLD_GAMES) } },
     // Whoever is played stays private until they say otherwise, and goes on as they did.
-    player: raw.player === null ? null : { ...raw.player, talks: [], talksShut: {}, publicLife },
+    player: raw.player === null ? null : { ...raw.player, publicLife },
   };
 }
 /* eslint-enable @typescript-eslint/no-explicit-any */

@@ -86,6 +86,8 @@ export const familyPage = {
   /** Of who is of a great family: which, what a wedding makes between the two, what a separation does. */
   ofHouse: {
     who: 'Dei {family}, una grande famiglia',
+    /** What a wedding with one of theirs does not bring (R298): said where one invites them, where one marries, and on the page of a great family. */
+    leaves: 'Le famiglie lasciano le aziende a chi porta avanti il loro nome: a chi si sposa in un’altra famiglia va la sua parte dei soldi.',
     makes: {
       none: 'Con il matrimonio le vostre famiglie diventano alleate: per almeno {years} anni, e finché dura il matrimonio.',
       feud: 'Con il matrimonio la lite fra le vostre famiglie finisce, e diventano alleate: per almeno {years} anni, e finché dura il matrimonio.',
@@ -203,7 +205,7 @@ export const familyPage = {
   },
   work: {
     title: 'Un posto in una tua azienda',
-    lead: 'Puoi dare un incarico dove hai la maggioranza o guidi tu. Lo stipendio è quello di chiunque altro.',
+    lead: 'Puoi dare un incarico dove hai la maggioranza o guidi tu. Lo stipendio è quello di chiunque altro, e si può trattare.',
     none: 'Oggi non c’è un posto che tu possa dare. Serve un’azienda che guidi, o di cui hai più di metà, con un posto libero.',
     early: 'È presto per questo posto: imparerà in fretta, ma l’azienda ne risentirà. Se ci sono altri dirigenti, ci resteranno male.',
     voted: 'Non decidi da solo: serve un voto.',

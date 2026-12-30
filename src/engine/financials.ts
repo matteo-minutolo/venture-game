@@ -7,14 +7,14 @@ import { sectorPush } from './cycles';
 import { sectorById } from './datapack';
 import type { Sector } from './datapack';
 import { fameSalesM, leadFame } from './fame';
-import { endLean, promisedPayM } from './founded';
+import { endLean, duePayM } from './founded';
 import { isByIdea, noteGrown, noteWork, valueOf } from './ideaWorth';
 import { isHolding } from './holdings';
 import { stepMarketView, stepNameFactor } from './knowledge';
 import { seatFeeM } from './jobs';
 import { balance, transfer } from './ledger';
 import { customersLost, productAgeing, roomPush } from './longRun';
-import { keepsPay } from './mandate';
+import { agreedPayM } from './mandate';
 import { count, inStars, movedBy } from './marks';
 import { addNews } from './news';
 import { onGrown } from './prestige';
@@ -243,7 +243,7 @@ export function lossAhead(w: World, c: Company, fall: number): Cents {
   const sector = sectorById(w.pack, c.sectorId);
   const next = { ...c, revenueM: Math.round(c.revenueM * (1 - fall)) };
   next.employees = nextEmployees(w, next, sector);
-  if (!hasDirectors(c) && !keepsPay(w, c)) next.ceoPayM = Math.max(salaryFor(w, c, c.ceoId, 'ceo'), promisedPayM(w, c));
+  if (!hasDirectors(c)) next.ceoPayM = agreedPayM(w, c) ?? duePayM(w, c, salaryFor(w, c, c.ceoId, 'ceo'));
   return Math.max(0, monthlyCosts(w, next, sector) + teamPayM(w, next) - next.revenueM);
 }
 
@@ -253,7 +253,7 @@ export function stepCompanyMonth(w: World, c: Company): void {
 
   // Without directors the CEO sets their own pay, which is the usual one unless the player has chosen
   // another; where a board sits, only the board changes it.
-  if (!hasDirectors(c) && !keepsPay(w, c)) c.ceoPayM = Math.max(salaryFor(w, c, c.ceoId, 'ceo'), promisedPayM(w, c));
+  if (!hasDirectors(c)) c.ceoPayM = agreedPayM(w, c) ?? duePayM(w, c, salaryFor(w, c, c.ceoId, 'ceo'));
   stepChallengeMonth(w, c);
   c.revenueM = nextRevenue(w, c, sector);
   c.employees = nextEmployees(w, c, sector);

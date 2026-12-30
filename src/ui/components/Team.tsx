@@ -1,7 +1,7 @@
 /** The first-level posts of a company the player leads: who holds them, who would come, who goes. */
 import { Fragment, useId, useState } from 'react';
 import type { ReactNode } from 'react';
-import type { ExecArea } from '../../engine/types';
+import type { Cents, ExecArea } from '../../engine/types';
 import type { CandidateView, CompanyRow, CompanyView, ExecView, FoundedView } from '../../engine/viewTypes';
 import { fmtNumber, fmtPay } from '../../i18n/format';
 import { fill, it } from '../../i18n/it';
@@ -11,6 +11,9 @@ import { search } from '../../i18n/search';
 import { useRelationsCount } from '../reach';
 import { useStore } from '../store';
 import { useSimQuery } from '../useSimQuery';
+import { BargainConfirm } from './bargain/BargainConfirm';
+import type { Figure } from './bargain/BargainConfirm';
+import { AgreedTag, TalksShut } from './bargain/TalksLines';
 import { PostNow } from './Candidates';
 import { ProposalButton } from './ConfirmDialog';
 import type { Proposal } from './ConfirmDialog';
@@ -40,13 +43,13 @@ function sharesNote({ listed, stage }: CompanyRow, hire: FoundedView['hire'] | u
 
 const notesOf = (company: CompanyRow, { hire, leadAsksPart }: Terms): string | null => [sharesNote(company, hire), leadAsksPart === true && search.wouldAsk].filter(Boolean).join(' ') || null;
 
-function hiring(company: CompanyRow, area: ExecArea, { person, payM }: CandidateView, terms: Terms): Proposal {
+function hiring(company: CompanyRow, area: ExecArea, person: CandidateView['person'], payM: Cents, figureOf: Figure, terms: Terms): Proposal {
   const note = sharesNote(company, terms.hire);
   const words = { name: person.name, company: company.name, area: areaInText[area] };
   return {
     title: fill(tc.confirm, words),
     text: fill(tc.text, words),
-    facts: payM > 0 ? [{ label: tc.pay, value: fmtPay(payM) }] : [],
+    facts: payM > 0 ? [{ label: tc.pay, value: figureOf('payM') }] : [],
     ...(note !== null && { note }),
     command: { c: 'hireExec', companyId: company.id, area, personId: person.id },
     quiet: true,
@@ -71,12 +74,13 @@ function dismissal(company: CompanyRow, area: ExecArea, { person, noCause }: Exe
 
 function MonthsFew({ company, area, terms, onDone }: { company: CompanyRow; area: ExecArea; terms: Terms; onDone(done: string): void }) {
   const { answer, failed } = useSimQuery<CandidateView[]>('candidates', company.id, area);
+  // Whoever leaves while they bargain is in the list no more: what is asked of them is not in their row.
+  const [asking, setAsking] = useState<CandidateView | null>(null);
   if (answer === null) return failed ? <p className="quiet">{it.common.failed}</p> : null;
-  if (answer.value.length === 0) return <p className="quiet">{tc.none}</p>;
   return (
     <>
-      <p className="quiet">{tc.lead}</p>
-      <table className="hiring" aria-label={fill(tc.label, { area: it.execArea[area] })}>
+      <p className="quiet">{answer.value.length === 0 ? tc.none : tc.lead}</p>
+      {answer.value.length > 0 && <table className="hiring" aria-label={fill(tc.label, { area: it.execArea[area] })}>
         <thead>
           <tr>
             {[tc.person, tc.age, tc.ability, tc.pay, tc.action].map((name) => (
@@ -100,15 +104,22 @@ function MonthsFew({ company, area, terms, onDone }: { company: CompanyRow; area
                 <td>
                   <Stars {...ability} />
                 </td>
-                <td className="num">{payM > 0 ? fmtPay(payM) : it.common.none}</td>
+                <td className="num">{payM > 0 ? fmtPay(payM) : it.common.none} <AgreedTag isAgreed={candidate.isAgreed} /></td>
                 <td>
-                  <ProposalButton label={tc.hire} name={fill(tc.hireName, { name: person.name })} proposal={hiring(company, area, candidate, terms)} onDone={onDone} />
+                  <button type="button" className="control" aria-label={fill(tc.hireName, { name: person.name })} onClick={() => setAsking(candidate)}>{tc.hire}</button>
                 </td>
               </tr>
             );
           })}
         </tbody>
-      </table>
+      </table>}
+      <TalksShut companyId={company.id} />
+      {asking !== null && (
+        <BargainConfirm
+          post={{ kind: 'cLevel', companyId: company.id, area }} person={asking.person} asked={{ payM: asking.payM, sharesPermille: 0 }}
+          about={({ payM }, figureOf) => hiring(company, area, asking.person, payM, figureOf, terms)} onDone={(done) => { setAsking(null); onDone(done); }} onCancel={() => setAsking(null)}
+        />
+      )}
     </>
   );
 }

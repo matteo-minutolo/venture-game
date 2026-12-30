@@ -250,11 +250,11 @@ describe('the home', () => {
     expect(offer!.textContent).toContain('Degli Stefanelli, una grande famiglia');
     expect(other!.textContent).not.toContain('grande famiglia');
     await click(within(offer!).getByRole('button', { name: /^Invita/ }));
-    expect(screen.getByRole('dialog').textContent).toContain('Degli Stefanelli, una grande famiglia. Se un giorno vi sposate, le vostre famiglie diventano alleate. Se poi vi separate, entrano in lite.');
+    expect(screen.getByRole('dialog').textContent).toContain('Degli Stefanelli, una grande famiglia. Se un giorno vi sposate, le vostre famiglie diventano alleate. Se poi vi separate, entrano in lite. Le famiglie lasciano le aziende a chi porta avanti il loro nome: a chi si sposa in un’altra famiglia va la sua parte dei soldi.');
     cleanup();
     FakeWorker.answers.family = { ...FAMILY_COURTING, asks: [], courtship: { ...FAMILY_COURTING.courtship!, house } };
     await play();
-    const says = /le vostre famiglie diventano alleate: per almeno 15 anni, e finché dura il matrimonio\. Se poi vi separate, l’alleanza finisce e comincia una lite che può durare 15 anni\. Fare pace, oggi, costerebbe €.11,0?.?mln\./;
+    const says = /le vostre famiglie diventano alleate: per almeno 15 anni, e finché dura il matrimonio\. Le famiglie lasciano le aziende a chi porta avanti il loro nome: a chi si sposa in un’altra famiglia va la sua parte dei soldi\. Se poi vi separate, l’alleanza finisce e comincia una lite che può durare 15 anni\. Fare pace, oggi, costerebbe €.11,0?.?mln\./;
     expect(screen.getByRole('tabpanel').textContent).toMatch(says);
     await click(button('Di’ di sì'));
     expect(screen.getByRole('dialog').textContent).toMatch(says);

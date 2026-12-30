@@ -353,10 +353,13 @@ export const groupPage = {
     has: 'In cassa: {cash}',
     holds: '{name} ha {shares} ({part}), comprate per {cost}.',
     board: 'Oltre {amount} devono essere d’accordo anche gli altri soci di {name}: glielo chiedi, e si fa se dicono di sì.',
+    /** Where a round is open of a company for which they decide too. */
+    boardNew: 'Per mettere soldi in questo aumento devono essere d’accordo anche gli altri soci di {name}, perché comandi tu di qua e di là: dicono di sì se il prezzo non è sopra la stima.',
     block: '{name} non può averne: {why}',
     leftAfter: 'In cassa a {name} dopo',
     toAsk: 'Devono essere d’accordo anche gli altri soci di {name}: glielo chiedi, e si fa se dicono di sì.',
     asked: 'Lo hai chiesto agli altri soci di {name}: si fa se dicono di sì.',
+    askedRound: 'Lo hai chiesto agli altri soci di {name}: i soldi vanno nell’aumento solo se dicono di sì. Rispondono di solito il giorno dopo.',
     back: 'Queste quote sono passate da {name} a te da meno di due anni: puoi rivendergliele dal {date}.',
     by: 'con {name}',
     backTo: 'Tornano a {name}',

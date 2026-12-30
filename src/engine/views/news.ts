@@ -38,7 +38,7 @@ const NEWS_KEYS: Record<NewsKind, { open: string[]; money: string[] }> = {
   liquidated: { open: ['name', 'mine', 'paid', 'back', 'alone'], money: [] },
   ceoChanged: { open: ['name', 'how', 'proposed', 'leftId', 'leftName', 'toId', 'toName'], money: [] },
   motionOpened: { open: ['motionId', 'motion'], money: [] },
-  motionResolved: { open: ['motionId', 'motion', 'outcome', 'body'], money: [] },
+  motionResolved: { open: ['motionId', 'motion', 'outcome', 'body', 'dealId', 'dealName', 'isNew'], money: [] },
   death: { open: ['name'], money: [] },
   // The player's own doings, which nobody else reads about.
   playerTrade: { open: ['side', 'shares', 'pricePerShare', 'viaId'], money: [] },

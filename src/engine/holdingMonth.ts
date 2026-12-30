@@ -7,7 +7,7 @@ import { sellToStay } from './holdingMoney';
 import { holdingCostsM, holdingsById, isHolding, isPaidBy, priceOfHolding, throughValue } from './holdings';
 import { balance, transfer } from './ledger';
 import { endCompany } from './lifecycle';
-import { keepsPay } from './mandate';
+import { agreedPayM } from './mandate';
 import { payTeamMonth, salaryFor, teamPayM } from './pay';
 import { warnOfHolding } from './red';
 import { hasDirectors, seatOf } from './roles';
@@ -41,7 +41,7 @@ function stepMonth(w: World, c: Company & { holding: Holding }, valueOf: Values)
   c.stage = sizeOf(w, c, valueOf);
   // As for any company, but that one holding alone pays them: also where a board had granted it before they came to another.
   if (!isPaidBy(w, c.ceoId, c.id)) c.ceoPayM = 0;
-  else if (!hasDirectors(c) && !keepsPay(w, c)) c.ceoPayM = salaryFor(w, c, c.ceoId, 'ceo');
+  else if (!hasDirectors(c)) c.ceoPayM = agreedPayM(w, c) ?? salaryFor(w, c, c.ceoId, 'ceo');
   const costs = holdingCostsM(w, companiesOf(w, c.id).length), due = teamPayM(w, c);
   // Nobody takes a pay out of one that would then be short of what it owes in the months ahead (R205).
   const pay = balance(w, c.id) >= (w.pack.params.holding.reserveMonths + 1) * (costs + due) ? due : 0;

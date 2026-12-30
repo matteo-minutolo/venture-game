@@ -14,11 +14,11 @@ import { courseOffers } from '../engine/study';
 import { advanceDay } from '../engine/tick';
 import { foretelling } from '../engine/traits';
 import { WORLD } from '../engine/types';
-import type { Cents, Command, ExecArea, Id, MeetingPlace, NewsKind, PostRef, SoughtPost, Will, World } from '../engine/types';
+import type { AskTerms, Cents, Command, ExecArea, Id, MeetingPlace, NewsKind, PostRef, SoughtPost, Will, World } from '../engine/types';
 import type { BoardPreviewChange, CompanyFilter, CompanySort, HouseSort, OpenPostFilter, PeopleGroup, PeopleSort, SoughtQuery } from '../engine/viewTypes';
 import {
   actingView, adoptionView, bargainView, boardPreviewView, characterView, companiesView, companyView, dealsView, decisionsView, estateNowView, estateView, facesView, fameRankingView, familyView, foundingView, giftView, groupPreviewView, groupsView, groupView, headerView, holdingTermsView, housesView, houseView, joinersView,
-  heirDayView, identitiesView, retirementView, leadersView, marksView, newsView, overviewView, pactView, partnersView, passingView, payOutView, peopleView, personView, placesView, popularView, portfolioView, publicLifeView, purchaseTargetsView, rankingsView, rulesView, sectorsView, soughtView, storyView, talksView, treeView, viaView,
+  heirDayView, identitiesView, retirementView, leadersView, marksView, newsView, overviewView, pactView, partnersView, passingView, payOutView, peopleView, personView, placesView, popularView, portfolioView, publicLifeView, purchaseTargetsView, rankingsView, rulesView, sectorsView, soughtView, storyView, talksShutView, talksView, treeView, viaView,
 } from '../engine/views';
 import { candidatesView, careerView, jobPreviewView, openPostsView } from '../engine/views/career';
 import { createWorld } from '../engine/worldgen';
@@ -111,7 +111,8 @@ const QUERIES: Record<string, Query> = {
   publicLife: (w, obs) => publicLifeView(w, obs),
   popular: (w, obs, [offset, limit]) => popularView(w, obs, offset as number | undefined, limit as number | undefined),
   talks: (w, obs) => talksView(w, obs),
-  bargain: (w, obs, [post, personId]) => bargainView(w, obs, post as SoughtPost, personId as Id),
+  talksShut: (w, obs) => talksShutView(w, obs),
+  bargain: (w, obs, [post, personId, terms]) => bargainView(w, obs, post as SoughtPost, personId as Id, terms as AskTerms | null | undefined),
   sought: (w, obs, [asked]) => soughtView(w, obs, asked as SoughtQuery),
   leaders: (w, obs, [sectorId]) => leadersView(w, obs, sectorId as string),
   moneyMonths: (w, _obs, [sectorId, capital, payM]) => monthsOfMoney(w, sectorId as string, capital as Cents, payM as Cents | null),

@@ -5,14 +5,14 @@ import { z } from 'zod';
 export type BargainKind = 'advert' | 'hire';
 
 export interface BargainParams {
-  /** How many times the player may name terms, and for how many days what the other says stays on the table. */
+  /** How many times the player may name terms, and for how many days at most what the other says stays on the table: never beyond the month. */
   rounds: number;
   days: number;
-  /** For how many months neither hears of it again once it came to nothing: of who was to be hired until the next month. */
+  /** For how many months, the present one included, neither hears of it again once it came to nothing: of who was to be hired until the next month. */
   shutMonths: Record<BargainKind, number>;
   /** How much of the way to what the player has named the other comes, who neither says yes nor leaves. */
   halfway: number;
-  /** How far beyond the figure in their mind, as a part of it, they get up and leave. */
+  /** How far beyond the figure in their mind, as a part of the most that anybody gives up (`room`), they get up and leave. */
   leaves: number;
   /** The most that the figure in their mind can be from what they first say, as a part of it. */
   room: Record<BargainKind, number>;

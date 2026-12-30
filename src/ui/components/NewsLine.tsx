@@ -144,6 +144,8 @@ function teamTemplateOf({ kind, data, personName }: NewsView): string | undefine
 function templateOf(n: NewsView): string {
   if (n.kind === 'acquired' && n.acquirer === null) return it.news.acquiredByUnknown;
   if (n.kind === 'motionResolved') {
+    const deal = n.data.dealName === undefined ? undefined : it.news.holdingDeal[n.data.isNew === 1 ? 'newShares' : 'shares'];
+    if (deal !== undefined && (n.data.outcome === 'passed' || n.data.outcome === 'rejected')) return deal[n.data.outcome];
     if (n.data.outcome === 'passed') return it.news.motionPassed;
     if (n.data.outcome === 'waits') return it.news.motionWaits;
     if (n.data.outcome === 'rejected') return it.news.motionRejected;
@@ -187,6 +189,7 @@ function wordOf(n: NewsView, key: string): ReactNode {
     case 'to':
     case 'from':
     case 'into':
+    case 'deal':
     case 'other': {
       const [id, name] = [Number(n.data[`${key}Id`]), String(n.data[`${key}Name`] ?? it.common.none)];
       return key === 'other' ? <HolderName id={id} name={name} kind={String(n.data.otherKind)} /> : companyLink(id, name);

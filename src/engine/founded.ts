@@ -34,6 +34,15 @@ export function asksOfThemself(w: World): void {
   }
 }
 
+/**
+ * What whoever leads the company is paid a month, given what such a post pays (`usual`): that, or what they were promised if it is more. With whoever has settled for less than they had asked, when they came, the post is paid less
+ * by as much for as long as they lead it, also as the company grows: that is what was agreed (`Talks`, signed).
+ */
+export function duePayM(w: World, c: Company, usual: Cents): Cents {
+  const agreed = w.player?.talks?.find(({ how, post, personId }) => how === 'signed' && post.kind === 'ceo' && post.companyId === c.id && personId === c.ceoId);
+  return Math.max(agreed === undefined ? usual : Math.round(usual * (agreed.theirs.payM / agreed.first.payM)), promisedPayM(w, c));
+}
+
 /** What the player promised a month to whom they chose to lead the company, when they founded it or later (`Company.ceoAsked`), as long as that person does; 0 otherwise. It is paid also where the post pays less. */
 export function promisedPayM(w: World, c: Company): Cents {
   const lead = foundedOf(w, c.id)?.lead;

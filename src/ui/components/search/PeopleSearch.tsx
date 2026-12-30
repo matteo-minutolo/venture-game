@@ -20,6 +20,7 @@ import { useStore } from '../../store';
 import type { SearchState } from '../../store';
 import { useSettled } from '../../useSettled';
 import { useSimQuery } from '../../useSimQuery';
+import { AgreedTag, TalksShut } from '../bargain/TalksLines';
 import { keepTabInside, useFocusInside } from '../ConfirmDialog';
 import { DataTable } from '../DataTable';
 import type { Column } from '../DataTable';
@@ -142,7 +143,7 @@ export function PeopleSearch({ post, title, kept, confirm, onClose }: Props) {
     ...(relationsCount ? [{ id: 'opinion', title: t.columns.opinion, width: '72px', cell: ({ opinion }: SoughtView) => <Opinion value={opinion} /> }] : []),
     {
       id: 'asks', title: t.columns.asks, width: '150px',
-      cell: ({ payM, sharesPermille, asksNothing }) => <span className="search-asks num">{payM === 0 && sharesPermille === 0 ? (asksNothing === true ? t.nothing : it.common.none) : payM > 0 && <span>{fill(t.aMonth, { pay: fmtPay(payM) })}</span>}{sharesPermille > 0 && <span>{fill(t.part, { part: fmtPart(sharesPermille) })}</span>}</span>,
+      cell: ({ payM, sharesPermille, asksNothing, isAgreed }) => <span className="search-asks num">{payM === 0 && sharesPermille === 0 ? (asksNothing === true ? t.nothing : it.common.none) : payM > 0 && <span>{fill(t.aMonth, { pay: fmtPay(payM) })}</span>}{sharesPermille > 0 && <span>{fill(t.part, { part: fmtPart(sharesPermille) })}</span>}<AgreedTag isAgreed={isAgreed} /></span>,
     },
     { id: 'answer', title: t.columns.answer, width: 'minmax(250px, 1.5fr)', cell: (row) => <Verdict row={row} companyId={'companyId' in post ? post.companyId : null} onOpen={keep} /> },
     {
@@ -177,6 +178,7 @@ export function PeopleSearch({ post, title, kept, confirm, onClose }: Props) {
         </div>
         <p className="quiet num search-count" role="status">{page !== null && of !== null && page.total > 0 && countText(page, of.onlyComing)}</p>
         {(helps.friend || helps.fame) && <p className="quiet search-how">{[helps.friend && t.how.friend, helps.fame && t.how.fame].filter(Boolean).join(' ')}</p>}
+        <TalksShut companyId={'companyId' in post ? post.companyId : null} />
         {page !== null && of !== null && (page.total === 0 ? <p className="empty">{emptyText(of)}</p> : (
           <DataTable
             label={t.list} columns={columns} total={page.total} rowAt={at} layout="tall" rowHeight={ROW_HEIGHT} rowTestId="sought" onScrollTo={setFirst} rowsKey={keyOf(of)}

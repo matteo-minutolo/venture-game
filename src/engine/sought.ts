@@ -5,6 +5,8 @@
  *
  * The companies of the world go on looking for people as they did: nobody asks here but the player, and nothing takes a number from the generator of the world.
  */
+import { agreedWith, areTalksShut, signTalks, talksOf } from './bargain';
+import type { Matter } from './bargain';
 import { blocOf } from './blocs';
 import { leaveSeat, syncBoard } from './board';
 import { houseSeen, isPlayersTeam, isUnlike, likingSeen, note, opinionAsOf, seenOpinion, tieWith } from './bonds';
@@ -13,13 +15,14 @@ import { isFounder } from './captable';
 import type { SearchParams } from './datapack';
 import { fameOf, fameStars, leadFame } from './fame';
 import { foundedOf, mostAsked, trimPool } from './founded';
-import { askedToLead } from './founding';
+import { askedToLead, leadersFor, placeToFound } from './founding';
 import { runwayMonths } from './financials';
 import { isHolding } from './holdings';
 import { isHiredByName } from './identities';
 import { handOver } from './jobs';
 import { isMinor, relationOf } from './kin';
 import { accessOf } from './knowledge';
+import { powerBlock } from './mandate';
 import { SEARCH_OF_BEFORE } from './migrations/search';
 import { EXEC_AREAS, salaryFor } from './pay';
 import { age, personName } from './people';
@@ -28,10 +31,10 @@ import { bringUp, throughWhole } from './reshape';
 import { giveAway, mayHandOver } from './playerBooks';
 import { openProposal } from './proposals';
 import { hash01 } from './rng';
-import { attentionCost, attentionOf, rolesOf, weighsOn } from './roles';
+import { attentionCost, attentionOf, rolesOf, seatOf, weighsOn } from './roles';
 import { APPEAL_RUNWAY_YEARS, appeal, appointCeo, candidatesFor, standingFor, vacate, withinReach, wouldJoin, wouldLead } from './team';
 import { foretelling } from './traits';
-import type { Cents, CommandResult, Company, Exec, ExecArea, Id, Motion, News, Role, WhyNot, World } from './types';
+import type { AskTerms, Cents, CommandResult, Company, Exec, ExecArea, Id, Motion, News, Role, SoughtPost, WhyNot, World } from './types';
 
 /** Keeps what is drawn here apart from the other draws about the same person. */
 const SOUGHT_DRAW = 71;
@@ -44,6 +47,8 @@ export const searchRules = (w: World): SearchParams => w.pack.params.search ?? S
 /** What there is to say of a post, whoever it is for. */
 export interface Place {
   post: ExecArea | 'ceo';
+  /** The same as the player asks for it. */
+  asked: SoughtPost;
   /** Null for a company still to be founded. */
   c: Company | null;
   /** Tells it from the others, in what is drawn of who would come. */
@@ -89,7 +94,7 @@ export function placeIn(w: World, c: Company, post: ExecArea | 'ceo'): Place {
   const would = (id: Id) => (post === 'ceo' ? wouldLead(w, c, id) : wouldJoin(w, c, post, id, whole + slack));
   const role = (personId: Id) => ({ personId, companyId: c.id, kind: post === 'ceo' ? 'ceo' as const : 'cLevel' as const });
   return {
-    post, c, key: c.id, reach: attraction + slack, leadReach, appeal: attraction, load: attentionCost(w, role(0)), young, monthly: few, ...(asksPart && { few }),
+    post, asked: post === 'ceo' ? { kind: 'ceo', companyId: c.id } : { kind: 'cLevel', companyId: c.id, area: post }, c, key: c.id, reach: attraction + slack, leadReach, appeal: attraction, load: attentionCost(w, role(0)), young, monthly: few, ...(asksPart && { few }),
     comesAnyway: (id, ability) => would(id) && (few.has(id) || ability <= w.pack.params.bonds.moves.reach * likingSeen(w, id)),
     usual: (id) => {
       const payM = salaryFor(w, c, id, post);
@@ -342,9 +347,13 @@ const loadOf = (w: World, { load }: Pick<Place, 'load'>, isRising: boolean): num
 
 /**
  * What they ask: nobody less than they have now, who thinks well of the player not much more, who does not a good deal more, and more also who leaves a company of which they have a large part.
- * An executive who rises asks no less than they are paid there.
+ * An executive who rises asks no less than they are paid there. With whoever has bargained about it, what they have come to.
  */
-function termsOf(w: World, place: Place, { personId, work, gaps, relative, rising, stands: { esteem } }: Case): { payM: Cents; sharesPermille: number } {
+function termsOf(w: World, place: Place, one: Case): AskTerms {
+  const agreed = agreedWith(w, place.asked, one.personId);
+  return agreed === null ? asksFor(w, place, one) : { ...agreed };
+}
+function asksFor(w: World, place: Place, { personId, work, gaps, relative, rising, stands: { esteem } }: Case): AskTerms {
   const usual = place.usual(personId);
   const { over: [least, most], dislike, theirs } = searchRules(w);
   const more = esteem < 0 ? most - dislike.over * esteem : most - (most - least) * esteem;
@@ -365,17 +374,20 @@ function termsOf(w: World, place: Place, { personId, work, gaps, relative, risin
  */
 export function answerOf(w: World, place: Place, personId: Id): Answer {
   const one = caseOf(w, place, personId);
+  if (areTalksShut(w, place.asked, personId)) return { ...termsOf(w, place, one), comes: false, why: 'noDeal', unless: {} };
   return { ...termsOf(w, place, one), ...verdictOf(w, place, one) };
 }
 
 /** The same without what would change their mind: for who is only counted, and put in order among the others. */
 export function answerInShort(w: World, place: Place, personId: Id): Answer {
   const one = caseOf(w, place, personId);
+  if (areTalksShut(w, place.asked, personId)) return { ...termsOf(w, place, one), comes: false, why: 'noDeal', unless: {} };
   return { ...termsOf(w, place, one), ...verdictOf(w, place, one, true) };
 }
 
 /** The same, or null for who would not come: of them nothing else is worked out. */
 export function answerIfComing(w: World, place: Place, personId: Id): Answer | null {
+  if (areTalksShut(w, place.asked, personId)) return null;
   // Most have better places, and a stranger is not brought closer by anything but fame: seen at once, before all the rest.
   if (w.player!.met[personId] === undefined && !isRelative(w, personId)) {
     const further = furtherBy(w, place, personId, { esteem: 0, isFriend: false, stars: fameStars(fameOf(w, w.playerId)), house: houseSeen(w, personId) });
@@ -398,6 +410,53 @@ export const leadAsksPart = (w: World, c: Company): boolean =>
  */
 export function asksToRise(w: World, c: Company, personId: Id): boolean {
   return leadAsksPart(w, c) && execOf(c, personId)?.sought === true && !isRelative(w, personId);
+}
+
+/** The post, and how whoever is chosen comes to it; null where the player may choose nobody. */
+export function soughtPlace(w: World, post: SoughtPost): { place: Place; road: 'atOnce' | 'vote' } | null {
+  const me = w.playerId!;
+  if (post.kind === 'founding') {
+    const place = placeToFound(w, me, post.sectorId);
+    return place === null ? null : { place, road: 'atOnce' };
+  }
+  const c = w.companies[post.companyId];
+  if (c === undefined || isHolding(c)) return null;
+  // Whose face a company may have is for faces.ts (Task 4 of the plan of layer 5).
+  if (post.kind === 'face') return null;
+  if (post.kind === 'cLevel') return c.ceoId === me && EXEC_AREAS.includes(post.area) && c.execs[post.area] === null ? { place: placeIn(w, c, post.area), road: 'atOnce' } : null;
+  const road = post.kind === 'ceo' ? roadToLead(w, c) : null;
+  return road === null ? null : { place: placeIn(w, c, 'ceo'), road };
+}
+
+/** What one of the month's few asks on the page that shows them; null for whoever is not one, or is not there to be chosen by the player. */
+function askedAsFew(w: World, post: SoughtPost, road: 'atOnce' | 'vote', personId: Id): AskTerms | null {
+  const me = w.playerId!;
+  if (post.kind === 'founding') {
+    const offer = leadersFor(w, me, post.sectorId).find((one) => one.personId === personId);
+    return offer === undefined ? null : { payM: offer.payM, sharesPermille: offer.sharesPermille };
+  }
+  if (post.kind === 'face') return null;
+  const c = w.companies[post.companyId]!, at = post.kind === 'ceo' ? 'ceo' : post.area;
+  if (post.kind === 'ceo' && (road === 'atOnce' || seatOf(c, me) === null || asksToRise(w, c, personId))) return null;
+  return candidatesFor(w, c, at, me).includes(personId) ? { payM: salaryFor(w, c, personId, at), sharesPermille: 0 } : null;
+}
+
+/** What there is to agree on with somebody the player would have for that post (bargain.ts); null if they would not come, or it is not the player's to give. A relative is somebody like any other. */
+export function matterOf(w: World, post: SoughtPost, personId: Id): Matter | null {
+  const where = isSomebody(w, personId) ? soughtPlace(w, post) : null;
+  if (where === null) return null;
+  // Whom the company may not hire today is asked nothing: there would be no time to sign.
+  if (post.kind === 'cLevel' && powerBlock(w, w.playerId!, post.companyId, 'hire', post.area) !== null) return null;
+  const { place, road } = where, one = caseOf(w, place, personId), few = askedAsFew(w, post, road, personId);
+  if (few === null && !verdictOf(w, place, one).comes) return null;
+  const talks = talksOf(w, post, personId), first = talks?.first ?? few ?? asksFor(w, place, one);
+  const ratio = (what: keyof AskTerms, terms: AskTerms) => (first[what] === 0 ? 1 : terms[what] / first[what]);
+  return {
+    kind: 'hire', post, otherId: personId, first, since: talks?.since ?? w.day,
+    // Of the two, in proportion, each counts for as much.
+    worth: (terms) => (first.sharesPermille === 0 ? ratio('payM', terms) : first.payM === 0 ? ratio('sharesPermille', terms) : (ratio('payM', terms) + ratio('sharesPermille', terms)) / 2),
+    others: (Number(one.work.length > 0) + standingFor(w, personId, place.post)) / 2,
+  };
 }
 
 /** Why that person may not be taken for the post on those terms today; null if they may. */
@@ -471,6 +530,7 @@ export function proposeSought(w: World, playerId: Id, companyId: Id, personId: I
   if (road === null) return { ok: false, error: 'notAllowed' };
   const problem = soughtProblem(w, placeIn(w, c, 'ceo'), personId, payM, sharesPermille);
   if (problem !== null) return { ok: false, error: problem };
+  signTalks(w, { kind: 'ceo', companyId }, personId, companyId);
   if (road === 'vote') openProposal(w, companyId, playerId, 'replaceCeo', { successorId: personId, payM, ...(sharesPermille > 0 && { sharesPermille }) });
   else {
     const settle = leaveFor(w, personId, placeIn(w, c, 'ceo'));
@@ -489,8 +549,9 @@ export function proposeSought(w: World, playerId: Id, companyId: Id, personId: I
 export function stillComes(w: World, c: Company, m: Motion): boolean {
   const { successorId, payM } = m.payload;
   if (payM === undefined || successorId === undefined || isHolding(c) || !isSomebody(w, successorId)) return false;
-  const answer = answerOf(w, placeIn(w, c, 'ceo'), successorId);
-  return answer.comes || answer.why === 'wantsPart';
+  // Whatever they have said since of another post there: they had given their word on this one.
+  const place = placeIn(w, c, 'ceo'), verdict = verdictOf(w, place, caseOf(w, place, successorId));
+  return verdict.comes || verdict.why === 'wantsPart';
 }
 
 /** Whether the part of the company that whoever was voted for has asked can be given whole today: they come for all of it, or not at all. */

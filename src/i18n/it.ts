@@ -11,7 +11,8 @@ import { career } from './career';
 import { chair } from './chair';
 import { estateBlocks, estatePlain, estateTags } from './estate';
 import { houseBlocks, housePlain, houseTags } from './houses';
-import { bargainBlocks, publicBlocks, publicPlain, publicTags } from './publicLife';
+import { publicBlocks, publicPlain, publicTags } from './publicLife';
+import { bargainBlocks } from './bargain';
 import { holdingBlocks, holdingNews, holdingTags } from './group';
 
 const stage: Record<Stage, string> = {
@@ -478,7 +479,6 @@ const errors: Record<
   idea: 'È ancora un’idea: nessuno compra un’azienda intera così presto.',
   noProfit: 'L’azienda non ha un utile da distribuire.',
   conflict: 'Non puoi decidere per l’azienda un affare che riguarda te.',
-  moneyLasts: 'L’azienda ha ancora abbastanza soldi: gli investitori ti ascolteranno quando staranno per finire.',
   notReady: 'L’azienda non ha ancora quello che serve per farlo.',
   outOfRange: 'Questa cifra è fuori dai limiti permessi.',
   inDecline: 'L’azienda è in calo: per ora non può farlo.',
@@ -544,6 +544,7 @@ const errors: Record<
   stillStudies: 'Prima deve finire gli studi.',
   tooGood: 'È troppo in gamba per questa azienda: non verrebbe, nemmeno per te.',
   ...holdingBlocks,
+  ...bargainBlocks,
   ...estateBlocks,
   ...houseBlocks,
   ...publicBlocks,
@@ -1028,6 +1029,7 @@ export const it = {
     none: '—',
     failed: 'Dati non disponibili.',
     cancel: 'Annulla',
+    close: 'Chiudi',
     confirm: 'Conferma',
     confirming: 'Un momento…',
     withdraw: 'Ritira',
@@ -1968,6 +1970,17 @@ export const it = {
     motionPassed: 'Votazione conclusa: approvata. {company}, {motion}.',
     motionWaits: 'Votazione conclusa: approvata, ma si applica il primo giorno in cui quelle azioni si possono scambiare. {company}, {motion}.',
     motionRejected: 'Votazione conclusa: respinta. {company}, {motion}.',
+    /** What the others in a holding have said of a deal, where it is known of which company the shares are. */
+    holdingDeal: {
+      newShares: {
+        passed: '{company}: gli altri soci hanno detto di sì, e la holding mette i soldi nell’aumento di capitale di {deal}.',
+        rejected: '{company}: gli altri soci hanno detto di no. La holding non mette soldi nell’aumento di capitale di {deal}.',
+      },
+      shares: {
+        passed: '{company}: gli altri soci hanno detto di sì all’affare con le quote di {deal}.',
+        rejected: '{company}: gli altri soci hanno detto di no all’affare con le quote di {deal}. Non se ne fa niente.',
+      },
+    },
     motionVoid: 'Decade il voto dei soci di {company}: {motion}.',
     motionVoidBoard: 'Decade la decisione del consiglio di {company}: {motion}.',
     /** Somebody new at the head of a company, by why whoever was there has gone, where that is known. */

@@ -38,7 +38,7 @@ export const HOUSE: HouseView = {
   ...ALLY, countsFrom: 0.2, ties: [{ ...ALLY.tie!, familyId: 901, name: 'Bruni' }, { familyId: 88, name: 'Morandi', kind: 'feud', why: 'slight', sinceIso: '2049-01-01', untilIso: '2064-01-01', isMine: false }],
   led: [{ id: 20, name: 'Alfa', isHolding: false }, { id: 2_000_000_004, name: 'Serpieri Holding', isHolding: true }],
   people: [
-    { person: DINO, age: 66, relation: 'self', isMinor: false, isHead: true }, { person: NORA, age: 61, relation: 'spouse', isMinor: false, isHead: false }, { person: PIA, age: 34, relation: 'child', isMinor: false, isHead: false },
+    { person: DINO, age: 66, relation: 'self', isMinor: false, isHead: true }, { person: NORA, age: 61, relation: 'spouse', isMinor: false, isHead: false }, { person: PIA, age: 34, relation: 'child', isMinor: false, isHead: false, hasLeft: true },
     { person: { ...PIA, id: 3_500_000_009, firstName: 'Ugo', sex: 'm' }, age: 9, relation: 'grandchild', isMinor: true, isHead: false },
   ],
   may: { alliance: 'houseTied', peace: null },

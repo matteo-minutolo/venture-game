@@ -2,18 +2,24 @@
 
 **È una bozza.** Le misure sono sui mondi 1 – 30, quelli su cui abbiamo tarato. La prova finale, su mondi mai guardati, deve ancora essere fatta.
 
-**A misure quasi finite abbiamo cambiato una regola**: per salire, l'azienda che fa grande una famiglia deve pesare nel suo settore. Per restare basta una qualunque azienda cresciuta. Con questa regola abbiamo rifatto «Il mondo», «Quanto ci vuole» e «Trucchi provati». «Morire» e «Che cosa resta fuori» sono di prima, dove non è scritto altro.
+**A misure quasi finite abbiamo cambiato due regole:**
+
+- Per salire, l'azienda che fa grande una famiglia deve pesare nel suo settore. Per restare basta una qualunque azienda cresciuta.
+- Le famiglie lasciano le aziende a chi porta avanti il loro nome, e solo soldi a chi si sposa in un'altra famiglia.
+
+«Il mondo» e «Trucchi provati» hanno tutte e due le regole, «Quanto ci vuole» la prima. «Morire» e «Che cosa resta fuori» sono di prima, dove non è scritto altro.
 
 I numeri con l'asterisco stanno in `src/datapacks/fittizio-it/houses.json`: si cambiano lì. Come si rifanno le misure: `docs/calibrazione-strato-2a.md`; per le grandi famiglie, le prove `houseWorld`, `houseRise`, `houseTricks` e `houses` in `tests/soak`.
 
 ## In breve
 
 - **Ci sono sempre circa venti grandi famiglie, e non sono sempre le stesse.** Dopo un secolo ne restano in media quattro delle prime venti, dopo due quasi nessuna.
-- **Alleanze e liti restano poche**: in media fra 1,9 e 4,5 alleanze e fra 1,4 e 2,9 liti alla volta.
+- **Alleanze e liti restano poche**: in media fra 2,4 e 4,5 alleanze e fra 1,4 e 3,4 liti alla volta.
 - **I più ricchi non diventano sempre più ricchi.**
 - **La tua famiglia può diventare grande.** Chi parte da niente e gioca bene ci mette di solito 40 anni.
 - **Conoscerle, sposarle o litigarci non è una scorciatoia per fare soldi in fretta.**
-- **Sposare qualcuno di molto ricco paga dopo una vita intera**, e paga ai figli. L'abbiamo accettato.
+- **Sposare qualcuno di molto ricco è una scommessa**: per quarant'anni non rende, poi può pagare ai figli.
+- **Farsi alleati con i matrimoni, per un secolo, rende circa il doppio** che non farlo. L'abbiamo accettato.
 
 ## Il mondo delle grandi famiglie
 
@@ -21,18 +27,18 @@ Dieci mondi interi, duecento anni, nessuno che gioca. Il numero è quello di met
 
 | Che cosa | Misura | Volevamo |
 |---|---|---|
-| Famiglie alla volta | da 18 a 20 | 20* |
+| Famiglie alla volta | da 19 a 20 | 20* |
 | Cadute in quarant'anni | da 4 a 14, a metà strada 8,5 | da 2 a 8 |
-| Delle prime venti, rimaste dopo 100 anni | in media 3,9 (da 2 a 9) | da 3 a 6 |
+| Delle prime venti, rimaste dopo 100 anni | in media 3,5 (da 2 a 6) | da 3 a 6 |
 | Delle prime venti, rimaste dopo 200 anni | in media 0,2 (da 0 a 1) | da 1 a 3 |
 | Delle prime venti, sparite o dimezzate dopo 60 anni | da 55 a 95 su 100 | almeno 50 |
-| Le stesse, dopo 90 anni (tre generazioni) | da 70 a 95 su 100 | più di 50 |
-| Alleanze alla volta, in media | da 1,9 a 4,5 | da 2 a 6 |
-| Liti alla volta, in media | da 1,4 a 2,9 | da 1 a 4 |
-| Voti in cui un'alleanza o una lite poteva contare | al massimo 6 su un milione | meno di 1 su 20 |
-| Quello che ha l'uno per cento più ricco, dopo 50, 100, 150 e 200 anni | 88, 86, 88 e 86 su 100 | che non cresca |
-| Quello che hanno le grandi famiglie, dopo 50, 100, 150 e 200 anni | 24, 23, 17 e 11 su 100 | – |
-| Notizie sulle altre famiglie, in cent'anni | da 107 a 138, mai più di 6 l'anno. Con chi sale e chi cade, fino a 10 in un anno | al massimo 6 l'anno, oltre a chi sale e chi cade |
+| Le stesse, dopo 90 anni (tre generazioni) | da 80 a 100 su 100 | più di 50 |
+| Alleanze alla volta, in media | da 2,4 a 4,5 | da 2 a 6 |
+| Liti alla volta, in media | da 1,4 a 3,4 | da 1 a 4 |
+| Voti in cui un'alleanza o una lite poteva contare | al massimo 2 su un milione | meno di 1 su 20 |
+| Quello che ha l'uno per cento più ricco, dopo 50, 100, 150 e 200 anni | 87, 86, 87 e 87 su 100 | che non cresca |
+| Quello che hanno le grandi famiglie, dopo 50, 100, 150 e 200 anni | 24, 23, 17 e 14 su 100 | – |
+| Notizie sulle altre famiglie, in cent'anni | da 103 a 138, mai più di 6 l'anno. Con chi sale e chi cade, fino a 10 in un anno | al massimo 6 l'anno, oltre a chi sale e chi cade |
 
 - **Cade qualche famiglia in più di quante volevamo.** Succede perché i soldi e la fama non bastano più per restare. Quando per restare serviva un'azienda di peso ne cadevano 12.
 - **Un'alleanza fra due famiglie del mondo non decide quasi mai niente.** Hanno di rado quote della stessa azienda. Conta quando riguarda te.
@@ -72,6 +78,7 @@ Trenta mondi, sessant'anni. L'anno di mezzo conta anche i mondi in cui non succe
 | Il nome di chi guida | 1,4 punti l'anno | 1,6 punti l'anno* | senza, chi costruisce bene ci metteva 5 anni in più |
 | Liti per un mercato | non c'erano | 30%* delle volte che una toglie all'altra un mercato | c'erano quasi solo separazioni |
 | Alleanze di una famiglia | quattro | due*, la tua quattro* | nel mondo erano fino a 24 |
+| Che cosa eredita chi si è sposato in un'altra famiglia | la sua parte di tutto | la sua parte dei soldi, nessuna azienda* | dopo un secolo i matrimoni rendevano più di tre volte |
 
 ## Trucchi provati
 
@@ -80,29 +87,38 @@ Trenta mondi, salvo dove è scritto. «Volte» vuol dire: rispetto a chi vive la
 | Che cosa si prova | Che cosa succede | Limite |
 |---|---|---|
 | Farsi presentare e sposare per comprare dai parenti acquisiti | le quote valgono 0,86 di quello che costano | 1 |
-| Lo stesso, dopo trent'anni, con chi si è sposato | 4,1 volte (da 1,5 a 11,5) | 1,2 oltre il caso |
-| **Lo stesso per un secolo, continuando con i figli** | chi si gioca ha quanto gli altri per quarant'anni, poi 1,85 volte dopo sessanta e **3,4 dopo cento** (da 1,9 a 6,4). Tutta la famiglia 4,5 | 1,2 |
+| Lo stesso, dopo trent'anni, con chi si è sposato | 2,7 volte (da 1,3 a 5,6) | 1,2 oltre il caso |
+| **Lo stesso per un secolo, continuando con i figli** | chi si gioca ha 1,1 volte dopo quarant'anni, 1,6 dopo sessanta e **2,2 dopo cento** (da 1,1 a 4,4). Tutta la famiglia almeno 4,1 | 1,2 |
 | Comandare con i voti di chi si è sposato, e una quota sola | 0 mondi su 30 | 6 |
-| Sposarsi e separarsi da una famiglia all'altra | 0,79 volte, e 0,32 se si compra anche la pace. Il nome non sale | 1 |
-| Litigare apposta | 0,81 volte. Le quote comprate valgono 0,82 di quello che costano | 1 |
-| Un quinto di cinque aziende, per il nome | nome 0,50 contro 0,69 di chi ne guida tre. Soldi: 0,61 volte l'indice | – |
-| Aspettare le morti per comprare dagli eredi | le quote valgono 0,89 di quello che costano; 1,26 volte dopo trent'anni (da 0,7 a 2,2) | 1,2 oltre il caso |
-| **Sposare il più ricco che c'è, e aspettare** | con chi hai sposato: 0,13 volte chi fonda dopo trent'anni, **8,2 dopo quaranta**. Da solo: 0,03 | 1 |
+| Sposarsi e separarsi da una famiglia all'altra | 0,85 volte, e 0,32 se si compra anche la pace. Il nome non sale | 1 |
+| Litigare apposta | 0,87 volte. Le quote comprate valgono 0,82 di quello che costano | 1 |
+| Un quinto di cinque aziende, per il nome | nome 0,50 contro 0,69 di chi ne guida tre. Soldi: 0,60 volte l'indice | – |
+| Aspettare le morti per comprare dagli eredi | le quote valgono 0,89 di quello che costano; 1,30 volte dopo trent'anni (da 0,7 a 2,3) | 1,2 oltre il caso |
+| **Sposare il più ricco che c'è, e aspettare** | con chi hai sposato: 0,12 volte chi fonda dopo trent'anni, **1,8 dopo quaranta**. Da solo: 0,03 | 1 |
+
+### A chi restano le aziende
+
+**L'ultima regola cambiata.** Le famiglie lasciano le aziende a chi porta avanti il loro nome. A chi si sposa in un'altra famiglia va la sua parte dei soldi, uguale a quella degli altri. Prima ereditava anche le aziende.
+
+- **Con la regola di prima** chi si faceva alleati con i matrimoni, dopo un secolo, aveva 3,4 volte quello che ha chi vive la stessa vita senza farlo.
+- **Adesso ne ha circa il doppio, e lo abbiamo accettato.** La misura è incerta: il valore vero può stare fra 1,1 e 4,4. Per quarant'anni non cambia quasi niente (1,1 volte).
+- **Anche togliendo a chi se ne va tutta l'eredità resterebbe 1,9.** Quindi il resto non viene quasi mai da lì. Da dove venga non l'abbiamo trovato: comprare dagli alleati ne spiega al massimo una parte.
+- **Il mondo non se ne accorge**: le famiglie cadono, si alleano e litigano come prima.
 
 ### Sposare bene
 
-- **Per quarant'anni non rende.** Tu hai circa quello che avevi all'inizio. Poi chi hai sposato eredita: in 20 mondi su 30 la famiglia ha più di cinquanta volte l'inizio.
+- **Per quarant'anni non rende.** Tu hai poco più di quello che avevi all'inizio. Poi chi hai sposato eredita dei soldi: in 18 mondi su 30 la famiglia ha più di cinquanta volte l'inizio.
 - **Quei soldi non sono tuoi.** Li avrà vostro figlio, se la partita continua con lui.
 - **Se poi giochi con vostro figlio, è una scommessa.** Dieci mondi, cent'anni, e tutti sposano sempre il più ricco. Contro una famiglia che fonda e continua con i figli:
 
 | Che cosa succede dopo cent'anni a chi si gioca | Mondi |
 |---|---|
-| Ha da 1,5 a 130 volte tanto | 7 |
-| Ha 0,16 volte tanto | 1 |
-| È fallito prima | 2 |
+| Ha da 2 a 23 volte tanto | 4 |
+| Ha meno della metà | 3 |
+| È fallito prima | 3 |
 
-- **Dopo quarant'anni ha 0,03 volte quello di chi fonda.** Chi vince, vince tardi.
-- **L'abbiamo accettato quando vinceva in 4 mondi su 10**: è la strada di chi cresce una dinastia, ed è lenta e incerta. La famiglia paga la tassa a ogni morte.
+- **Dopo quarant'anni ha 0,04 volte quello di chi fonda.** Chi vince, vince tardi. A metà strada fra i mondi, dopo un secolo ha un quarto di chi fonda.
+- **L'abbiamo accettato**: è la strada di chi cresce una dinastia, ed è lenta e incerta. La famiglia paga la tassa a ogni morte.
 
 ## Morire, con le grandi famiglie
 
@@ -121,9 +137,9 @@ Nelle partite nuove la tassa la pagano tutti, anche le altre famiglie. Abbiamo r
 
 ## Quanto rallenta
 
-- **Velocità:** 1,08 volte il gioco pubblicato, su sei mondi. Il limite è 1,15.
+- **Velocità:** 1,09 volte il gioco pubblicato, su sei mondi. Il limite è 1,15.
 - **Peso di un salvataggio dopo 200 anni:** 35,0 MB. Prima erano 33,3; il limite è 30.
-- **Quanto ne prendono le grandi famiglie:** al massimo 0,87 su 100, in dieci mondi interi. Il limite è 0,8. Con la regola di prima erano 0,74.
+- **Quanto ne prendono le grandi famiglie:** al massimo 0,84 su 100, in dieci mondi interi. Il limite è 0,8.
 
 ## Errori trovati strada facendo
 
@@ -147,9 +163,9 @@ Sui mondi 1 – 30. «Prima» è la prova finale di «Eredità», su altri mondi
 
 | Controllo | Ora | Prima | Limite | Scarto |
 |---|---|---|---|---|
-| Sposare il più ricco e aspettare, dopo quarant'anni, contando chi hai sposato | 5,9 volte | – | 1 | 493% |
+| Sposare il più ricco e aspettare, dopo quarant'anni, contando chi hai sposato | 1,8 volte | – | 1 | 80% |
 | Fondare per un giorno, poi un posto ben pagato: il caso migliore dopo cinque anni | 8,5 volte | 3,6 | 3 | 185% |
-| Farsi alleati per un secolo, dieci mondi | 1,47 volte | – | 1,2 | 22% |
+| Farsi alleati per un secolo: chi si gioca | circa 2,2 volte | – | 1,2 | – |
 | Investire a caso nelle aziende nuove, dopo dieci anni: il mondo migliore | 1,25 volte | 1,05 | 1 | 25% |
 | In un mondo vecchio, seguire le vendite che crescono di più: il caso migliore dopo cinque anni | 3,7 volte | 2,3 | 3 | 24% |
 | Sposarsi per comprare le quote dell'altro: il caso migliore dopo cinque anni | 3,7 volte | 1,2 | 3 | 25% |
@@ -158,7 +174,7 @@ Sui mondi 1 – 30. «Prima» è la prova finale di «Eredità», su altri mondi
 
 - **Il primo l'abbiamo accettato**: vedi «Sposare bene».
 - **Fondare per un giorno** sono tutti stipendi, in due mondi su trenta. Lo sapevamo già.
-- **Farsi alleati** va da un decimo a otto volte secondo il mondo: con dieci mondi non si può dire. La prova finale ne userà trenta.
+- **Anche farsi alleati**: vedi «A chi restano le aziende». La prova finale dirà il numero su trenta mondi mai visti.
 - **Investire a caso e seguire le vendite sono mondi fortunati, non il gioco che è cambiato.** Abbiamo rigiocato più mondi, con le grandi famiglie e senza. Investire a caso, 12 mondi per parte: a metà strada 0,65 contro 0,69. Seguire le vendite, 23 mondi contro 24: 1,80 contro 1,73; oltre 3 ci sono due mondi con le famiglie e nessuno senza.
 - **Sposarsi per le quote** è un mondo su venti. Le quote comprate valevano 0,81 di quello che erano costate: il guadagno viene da altro.
 - **Il mondo piccolo** è un terzo di quello che si gioca, e ha sei grandi famiglie invece di venti.
@@ -172,8 +188,8 @@ Sui mondi 1 – 30. «Prima» è la prova finale di «Eredità», su altri mondi
 | Tre morti in 66 anni | 1,11 | 1 | 11% |
 | Un nome famoso lasciato a sé, dopo cinquant'anni | 1,66 stelle | 1,5 | 11% |
 | Un corso dopo l'altro per dieci anni | +0,28 stelle | +0,25 | 11% |
-| Anni per diventare una grande famiglia, da niente | 39 | 35 | 12% |
-| Quanto prendono le grandi famiglie in un salvataggio | 0,87 su 100 | 0,80 | 9% |
+| Anni per diventare una grande famiglia, da niente | 40 | 35 | 16% |
+| Quanto prendono le grandi famiglie in un salvataggio | 0,84 su 100 | 0,80 | 5% |
 | Chi studia e aspetta, dopo cinque anni | 1,11 volte | almeno 1,2 | 8% |
 
 - **Altri nove sono fuori del 5% o meno, o per un caso solo**: tre scommesse in borsa, due modi di fondare o investire a caso, quanto toglie in media chi litiga, una carriera onesta (6 mondi su 12, ne servivano 7), quante volte si scambia da consigliere, chi si sposa e si separa (un mondo su venti).

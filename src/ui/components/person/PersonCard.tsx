@@ -25,6 +25,7 @@ import { PersonLink } from '../PersonLink';
 import { RealPersonNote } from '../RealNames';
 import { PastRoles, roleText } from '../RoleList';
 import { ageText } from '../family/words';
+import { TalksWith } from '../bargain/TalksLines';
 import { FamilyMark } from './FamilyMark';
 import { OpinionPanel } from './Opinion';
 import { Life } from './Life';
@@ -105,6 +106,7 @@ function Head({ person }: { person: PersonView }) {
             })}
           </p>
         )}
+        {!isDead && !isPlayer && <TalksWith personId={person.id} />}
         <RealPersonNote realName={person.realName} />
       </div>
     </header>

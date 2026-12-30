@@ -249,7 +249,8 @@ const ROUND_OVERS: readonly RoundOver[] = ['amount', 'price', 'both'];
 
 /** Whether a round offers a seat on the board, and who asks for it. */
 function roundDamage(what: string, round: Record<string, unknown>, problems: string[]): void {
-  const { seatOffered, seatRequests, askedBelow, over } = round;
+  const { seatOffered, seatRequests, askedBelow, over, unheard } = round;
+  if (unheard !== undefined && unheard !== true) problems.push(`${what}.unheard: neither true nor absent`);
   if (over !== undefined && !ROUND_OVERS.includes(over as RoundOver)) problems.push(`${what}.over: not what a round may ask too much of`);
   if (askedBelow !== undefined && !Number.isSafeInteger(askedBelow)) problems.push(`${what}.askedBelow: not a person`);
   if (typeof seatOffered !== 'boolean') problems.push(`${what}.seatOffered: neither true nor false`);

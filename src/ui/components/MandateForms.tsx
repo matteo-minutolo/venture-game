@@ -2,9 +2,9 @@
 import { useId, useState } from 'react';
 import { COURSES } from '../../engine/types';
 import type { Cents, Course, ErrorCode, Estimate, Id } from '../../engine/types';
-import { priceLimits } from '../../engine/roundPrice';
+import { boldChance, priceLimits } from '../../engine/roundPrice';
 import type { CompanyRow, CompanyView, PurchaseTarget } from '../../engine/viewTypes';
-import { fmtEstimate, fmtExactMoney, fmtNumber, fmtPay, fmtPct } from '../../i18n/format';
+import { fmtEstimate, fmtExactMoney, fmtMonths, fmtNumber, fmtPay, fmtPct } from '../../i18n/format';
 import { founding } from '../../i18n/founding';
 import { fill, it } from '../../i18n/it';
 import { mandate } from '../../i18n/mandate';
@@ -77,6 +77,17 @@ const inEuros = (min: Cents, max: Cents): [Cents, Cents] => {
 /** An amount as it is written in a field. */
 const inField = (amount: Cents): string => fmtExactMoney(amount).replace(/[^\d.,]/g, '');
 
+/** From which chance on it is called uncertain, and no longer risky. */
+const OPEN_FROM = 0.3;
+
+/** Why investors would not hear of new capital for a company valued for its idea, and what may bring somebody all the same. */
+function whyBold({ why, lasts }: NonNullable<NonNullable<CompanyView['roundTerms']>['bold']>, view: CompanyView): string {
+  const { lastsStill, lastsAlways, instead } = founding.addMoney;
+  const reason = why === 'nobody' || lasts === undefined ? mandate.round.bold.nobody
+    : lasts.months === null ? fill(lastsAlways, { below: fmtMonths(lasts.below) }) : fill(lastsStill, { time: fmtMonths(lasts.months), below: fmtMonths(lasts.below) });
+  return [reason, mandate.round.bold.anyway, view.founded?.addMoney?.block === null && instead].filter(Boolean).join(' ');
+}
+
 export function RoundForm({ view, row, done, onDone }: FormProps) {
   const t = mandate.round;
   const [target, setTarget] = useState<Cents | null>(null);
@@ -112,6 +123,9 @@ export function RoundForm({ view, row, done, onDone }: FormProps) {
     refusals: { ...mandate.block, ...mandate.blockOf.round, outOfRange: t.range },
     done,
   };
+  // Investors would not hear of it: why, how likely it is that somebody comes all the same at that price, and that they can put in money of their own.
+  const bold = terms?.bold;
+  const chance = bold === undefined ? null : boldChance(bold.base, price ?? limits?.[1] ?? 1, limits?.[1] ?? 1);
   const between = ([min, max]: [Cents, Cents]) => fill(t.fromTo, { min: fmtExactMoney(min), max: fmtExactMoney(max) });
   const targets = terms === null ? null : inEuros(terms.minTarget, terms.maxTarget);
   const usual = terms?.usual;
@@ -119,6 +133,11 @@ export function RoundForm({ view, row, done, onDone }: FormProps) {
     <ActionForm submit={t.submit} proposal={proposal} onDone={onDone}>
       <p className="quiet">{t.lead}</p>
       {usual !== undefined && <p>{fill(t.usual, { months: fmtNumber(usual.months), days: fmtNumber(usual.restDays) })}</p>}
+      {bold !== undefined && (
+        <p data-testid="bold-round">
+          <strong>{t.bold.word[chance! >= OPEN_FROM ? 'open' : 'risky']}</strong> {whyBold(bold, view)}
+        </p>
+      )}
       <div className="mandate-fields">
         <AmountInput
           label={t.target}

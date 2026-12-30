@@ -305,6 +305,7 @@ export function chooseTicket(
   known?: Cents,
   fame?: number,
 ): Cents | null {
+  if (round.unheard === true) return null;
   const { holderId } = profile;
   const company = companyOf(w, round.companyId);
   const least = Math.max(profile.ticketMin, round.minTicket);

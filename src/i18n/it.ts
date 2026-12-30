@@ -469,7 +469,6 @@ const errors: Record<
   idea: 'È ancora un’idea: nessuno compra un’azienda intera così presto.',
   noProfit: 'L’azienda non ha un utile da distribuire.',
   conflict: 'Non puoi decidere per l’azienda un affare che riguarda te.',
-  moneyLasts: 'L’azienda ha ancora abbastanza soldi: gli investitori ti ascolteranno quando staranno per finire.',
   notReady: 'L’azienda non ha ancora quello che serve per farlo.',
   outOfRange: 'Questa cifra è fuori dai limiti permessi.',
   inDecline: 'L’azienda è in calo: per ora non può farlo.',

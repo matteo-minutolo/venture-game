@@ -3,6 +3,8 @@
  * commit cash that waits in escrow, and on the closing day the shares are
  * issued and what was not spent is given back.
  */
+import { tieWith } from './bonds';
+import { ymd } from './calendar';
 import { monthsOfCash } from './founding';
 import { voiceOf } from './blocs';
 import { holdersOf, issueShares } from './captable';
@@ -11,9 +13,9 @@ import { mayOwn } from './holdings';
 import { BURN_MONTHS, monthlyBurn, wantedStaff } from './financials';
 import { isClosing, isDecidingExit, openMotion, pendingMotions, voidLapsed } from './governance';
 import { sectorById } from './datapack';
-import { leadFame } from './fame';
+import { fameOf, fameStars, leadFame } from './fame';
 import { endLean, foundedOf, leanPart, notePaid } from './founded';
-import { firstMoney, hasBackers, isByIdea, noteRoundPrice, putIn } from './ideaWorth';
+import { firstMoney, foundedValue, hasBackers, isByIdea, noteRoundPrice, putIn } from './ideaWorth';
 import { aiEstimateValue, allInvestors, chooseTicket, investorChoosiness, lookersToday } from './investors';
 import { balance, newId, transfer } from './ledger';
 import { addNews, concernsPlayer } from './news';
@@ -26,7 +28,7 @@ import { hash01 } from './rng';
 import { averageAbility } from './abilities';
 import { areaSkill } from './atWork';
 import { raisesAlone, warnOfCash } from './mandate';
-import { priceLimits } from './roundPrice';
+import { boldChance, priceLimits } from './roundPrice';
 import type { PriceByAmount } from './roundPrice';
 import { isInOwnHands } from './success';
 import { isSeenRaising, mayBeTold } from './proposals';
@@ -281,6 +283,41 @@ export function ideaRound(w: World, c: Company, wanted: Cents): IdeaRound | null
   return { target, price: priceLimits({ minPrice: 1, maxPrice: most, byAmount }, target), byAmount };
 }
 
+/** The most of the company that may be asked for against the odds: who comes all the same wants a larger part. */
+const BOLD_PART = 0.4;
+/** The chance that somebody comes all the same: where nobody believes in the idea, and where they do but its money still lasts; what the fame of who leads it adds at the most, and each friend who invests, up to two. */
+const BOLD = { nobody: 0.12, lasts: 0.3, fame: 0.1, friend: 0.1 };
+const BOLD_DRAW = 61;
+
+/** What a company valued for its idea may ask for when investors would not hear of it: `why`, and the chance that somebody comes all the same, before the price counts (`boldChance`). */
+export interface BoldRound extends IdeaRound {
+  why: 'lasts' | 'nobody';
+  base: number;
+}
+
+/** Null where investors would come as things are (`ideaRound`), or if it is valued as any other. Whoever leads it may ask for capital in any case: whether it is worth trying is theirs to judge. */
+export function boldRound(w: World, c: Company, wanted: Cents): BoldRound | null {
+  if (!isByIdea(w, c) || c.sharesOutstanding === 0 || ideaRound(w, c, wanted) !== null) return null;
+  const least = leastTarget(w);
+  const before = Math.max(foundedValue(w, c, trueValuation(w, c)), Math.ceil((least * (1 - BOLD_PART)) / BOLD_PART));
+  const byAmount: PriceByAmount = { least: 1, before, shares: c.sharesOutstanding, newMost: Math.max(1, Math.floor((c.sharesOutstanding * BOLD_PART) / (1 - BOLD_PART))), partMost: BOLD_PART };
+  const most = Math.max(1, Math.ceil(before / c.sharesOutstanding));
+  const target = Math.max(least, Math.min(wanted, most * byAmount.newMost));
+  const why = moneyLasts(w, c) !== null && isBelievedIn(w, c) ? 'lasts' : 'nobody';
+  const friends = allInvestors(w).filter(({ holderId }) => w.persons[holderId] !== undefined && tieWith(w, holderId)?.tie === 'friend').length;
+  const base = BOLD[why] + (BOLD.fame * (fameStars(fameOf(w, c.ceoId)) - 1)) / 4 + BOLD.friend * Math.min(2, friends);
+  return { target, price: priceLimits({ minPrice: 1, maxPrice: most, byAmount }, target), byAmount, why, base };
+}
+
+/** Whether somebody comes to a round of that company asked for against the odds, at that price: the same answer for half a year, so that asking again at the same price does not change it. */
+function hearsOfIt(w: World, c: Company, targetAmount: Cents, pricePerShare: Cents): boolean {
+  const bold = boldRound(w, c, targetAmount);
+  if (bold === null) return true;
+  const { y, m } = ymd(w.day);
+  const [, highest] = priceLimits({ minPrice: 1, maxPrice: 1, byAmount: bold.byAmount }, targetAmount);
+  return hash01(w.seed, BOLD_DRAW, c.id, y, m > 6 ? 1 : 0) < boldChance(bold.base, pricePerShare, highest);
+}
+
 /**
  * Why the round of a company valued for its idea cannot open today as it was confirmed; null if it can. Investors stand by what they took it
  * for on the day it was asked for (`counted`): its costs change a little every month.
@@ -309,12 +346,17 @@ function tellNotNeeded(w: World, c: Company, targetAmount: Cents): null {
 /**
  * Opens the round that the company has decided on. With a price that was confirmed (`asked`), when the shares were so many (`ofShares`) and the company counted for that much (`counted`), it
  * opens at that price and for that much, or not at all: null then, and it is told why. One valued for its idea, with no price confirmed,
- * asks for what investors would put in today at the most they would pay.
+ * asks for what investors would put in today at the most they would pay. `isBold`: whoever leads it asked for it knowing that investors would not hear of it: it opens, and may find nobody.
  */
-export function openDecidedRound(w: World, c: Company, targetAmount: Cents, asked?: Cents, ofShares?: number, counted: Cents = 0): Round | null {
+export function openDecidedRound(w: World, c: Company, targetAmount: Cents, asked?: Cents, ofShares?: number, counted: Cents = 0, isBold = false): Round | null {
   if (isClosing(w, c.id)) return tellNotOpened(w, c, targetAmount, 'closing');
   if (ofShares !== undefined && ofShares !== c.sharesOutstanding) return tellNotOpened(w, c, targetAmount, 'shares');
   if (!isByIdea(w, c)) return openRound(w, c.id, targetAmount, asked);
+  if (isBold && asked !== undefined) {
+    const isHeard = hearsOfIt(w, c, targetAmount, asked), round = openRound(w, c.id, targetAmount, asked);
+    if (!isHeard) round.unheard = true;
+    return round;
+  }
   if (moneyLasts(w, c) !== null && isBelievedIn(w, c)) return tellNotNeeded(w, c, targetAmount);
   if (asked === undefined) {
     const round = ideaRound(w, c, targetAmount);
@@ -326,7 +368,7 @@ export function openDecidedRound(w: World, c: Company, targetAmount: Cents, aske
 
 /** Withdraws what a company valued for its idea has asked its shareholders, or its board, once its money is enough again. True if there was anything. Only who may know of it is told. */
 export function withdrawNeedless(w: World, c: Company): boolean {
-  const asks = (m: Motion) => m.kind === 'capitalIncrease' && m.status !== 'rejected';
+  const asks = (m: Motion) => m.kind === 'capitalIncrease' && m.status !== 'rejected' && m.payload.bold !== 1;
   const needless = pendingMotions(w, c.id).filter(asks);
   if (needless.length === 0 || moneyLasts(w, c) === null) return false;
   voidLapsed(w, c, 'notNeeded', asks);

@@ -230,7 +230,7 @@ export const PASSAGE = {
   MotionResult: { ...each(['day', 'yes', 'no', 'outstanding'], 'stays', 'counted'), playerShares: line('remembered', 'those of who was played then') },
   Lean: each(['who', 'way', 'why'], 'remembered', 'of a vote that has been'),
   Round: {
-    ...each(['id', 'companyId', 'label', 'targetAmount', 'pricePerShare', 'minTicket', 'openedDay', 'closesDay', 'status', 'raised', 'seatOffered', 'over'], 'stays', 'it goes on without them'),
+    ...each(['id', 'companyId', 'label', 'targetAmount', 'pricePerShare', 'minTicket', 'openedDay', 'closesDay', 'status', 'raised', 'seatOffered', 'over', 'unheard'], 'stays', 'it goes on without them'),
     commitments: line('ends', 'while it is open the money is back, before anything is divided; of a closed one it is a record', 'rounds.withdrawAll'),
     seatRequests: line('ends', 'with the money', 'rounds.withdrawAll'),
     askedBelow: line('passes', 'the heir who is played: who had asked for a low price does not come to buy at it by dying', 'succession.passOn'),

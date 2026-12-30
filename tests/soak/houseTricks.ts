@@ -270,6 +270,15 @@ export const allianceFarmer: HouseRule = with_(invests, (tell) => (seed, cash) =
   };
 });
 
+/** The same doors, wedding and home, and nothing bought from anybody, nor a vote asked for: what is left is what a wedding brings. */
+export const allyWhoBuysNothing: HouseRule = with_(invests, (tell) => (seed, cash) => {
+  const opened = new Set<Id>(), live = home({ children: 4, sex: null, places: ['friends'], pick: ofAFamily(false) })(tell.count)(seed, cash);
+  return (w, me, week) => {
+    live(w, me, week);
+    if (week % 13 === 0) opensDoors(w, me, 4, opened, tell);
+  };
+});
+
 const SINGLE_WEEKS = 416;
 /** One door, the richest they are introduced to, two children, and then a comfortable life until somebody dies. */
 export const marriesRich: HouseRule = (tell) => (seed, cash) => {

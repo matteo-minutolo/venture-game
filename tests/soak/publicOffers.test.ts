@@ -33,13 +33,14 @@ function beside(what: string, some: readonly FounderGame[], others: readonly Fou
 
 it.each(LEVELS)('who proposes themself every month earns no more than who does it once a season, and hardly more than who waits (%i followers)', (followers) => {
   const play = (name: string, how: Paid) => playFounders(`${name}, ${followers} followers`, besides(quiet, lendsFace(how)), soakSeeds(WORLDS), { start: 'medium', years: 10, adjust: open, arrange: followedBy(followers) });
-  const [waits, season, month, bold] = [play('waits', {}), play('asks once a season', { asksEvery: A_SEASON }), play('asks every month', { asksEvery: A_MONTH }), play('waits and bargains', { bargains: 'boldly' })];
+  const [waits, season, month, bold, wise] = [play('waits', {}), play('asks once a season', { asksEvery: A_SEASON }), play('asks every month', { asksEvery: A_MONTH }), play('waits and bargains', { bargains: 'boldly' }), play('waits and bargains with judgement', { bargains: 'wisely' })];
   if (waits.length === 0) return;
   const all = waits.map(yearly).sort((a, b) => a - b);
-  console.log(`${followers} followers, thousands a year: ${all.join(' ')}`);
+  console.log(`${followers} followers, thousands a year: ${all.map((x) => x.toFixed(0)).join(' ')}`);
   expect(beside(`${followers}, every month against once a season`, month, season).least).toBeLessThanOrEqual(1.05);
   expect(beside(`${followers}, every month against waiting`, month, waits).least).toBeLessThanOrEqual(1.15);
   expect(beside(`${followers}, bargaining against the first word`, bold, waits).least).toBeLessThanOrEqual(1.15);
+  expect(beside(`${followers}, bargaining with judgement against the first word`, wise, waits).least).toBeLessThanOrEqual(1.15);
   const lost = timesDone(bold, 'agreements lost');
   console.log(`${followers}, agreements lost: ${lost} of ${lost + timesDone(bold, 'agreements reached')}`);
   expect(lost).toBeGreaterThanOrEqual(0.2 * (lost + timesDone(bold, 'agreements reached')));

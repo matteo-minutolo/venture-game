@@ -10,11 +10,12 @@ import { balance, transfer } from '../../src/engine/ledger';
 import { stepMacro, stepMarkets } from '../../src/engine/macro';
 import { drawnFlowM, popularityStars, pullOfAll } from '../../src/engine/publicLife';
 import { WORLD } from '../../src/engine/types';
-import type { Cents, Company, Id, World } from '../../src/engine/types';
+import type { Cents, Company, Id, Stage, World } from '../../src/engine/types';
 import { annualRevenue, trueValuation } from '../../src/engine/valuation';
 
 export interface AfterYears {
   value: Cents;
+  stage: Stage;
   sales: Cents;
   /** What it has made in all, before paying whoever lends it their face; what these have had; and what had to be put in for it never to be below zero. */
   made: Cents;
@@ -45,7 +46,7 @@ export function stepsAlone(w: World, companyId: Id, months: number, change: (u: 
     transfer(u, WORLD, companyId, -cash, 'seed');
     added -= cash;
   }
-  return { value: trueValuation(u, c), sales: annualRevenue(c), made, paid, added };
+  return { value: trueValuation(u, c), stage: c.stage, sales: annualRevenue(c), made, paid, added };
 }
 
 /** Of so many of the best known, those who are looked at: beyond them nobody brings as much. */

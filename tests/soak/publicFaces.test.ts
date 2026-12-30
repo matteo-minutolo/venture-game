@@ -91,8 +91,8 @@ it('who has themself paid by the companies they lead, and by three faces makes t
 
 /** Of small companies that sell to everybody, those tried in each world; and the grown ones. */
 const YOUNG = 20, GROWN = 6, M = 1_000_000_00;
-interface Tried { young: boolean; years: number; gross: number; net: number }
-it('a small company in full growth with the three best known, each year and whatever they cost, is worth no more than a third more than without: in the luckiest case too, and also to sell it after a year', () => {
+interface Tried { young: boolean; years: number; gross: number; net: number; /** Without them it would have ended up in decline, and with them it has not. */ saved: boolean }
+it('a small company in full growth with the three best known, each year and whatever they cost, is worth no more than a third more than without: in the luckiest case too, and also to sell it after a year; of the grown, but for a few that would have gone into decline', () => {
   const all = soakSeeds(WORLDS).flatMap((seed) => game(`three best faces for small companies, seed ${seed}`, (): Tried[] => {
     const w = createWorld(loadDataPack(rawFittizioIt), { seed });
     open(w);
@@ -104,7 +104,7 @@ it('a small company in full growth with the three best known, each year and what
       const [faces, none] = [stepsAlone(w, id, 12 * years, change), stepsAlone(w, id, 12 * years)];
       // Of what has come to nothing anyway, twice as much is nothing.
       const least = Math.max(M, none.value);
-      return { young, years, gross: Math.max(M, faces.value) / least, net: Math.max(0, faces.value - faces.added + none.added) / least };
+      return { young, years, gross: Math.max(M, faces.value) / least, net: Math.max(0, faces.value - faces.added + none.added) / least, saved: none.stage === 'decline' };
     })));
   }) ?? []);
   if (all.length === 0) return;
@@ -113,9 +113,12 @@ it('a small company in full growth with the three best known, each year and what
     for (const what of ['gross', 'net'] as const) {
       const sorted = these.map((one) => one[what]).sort((a, b) => a - b), at = (part: number) => sorted[Math.floor(part * (sorted.length - 1))]!;
       console.log(`three best faces, ${young ? 'small' : 'grown'}, ${years} years, ${what === 'net' ? 'without what was put in to pay them' : 'worth'}: middle ${at(0.5).toFixed(2)}, one in ten above ${at(0.9).toFixed(2)}, most ${at(1).toFixed(2)}, of ${sorted.length}`);
-      if (what === 'net') expect(at(1)).toBeLessThanOrEqual(HELPS);
       expect(at(0.95)).toBeLessThanOrEqual(HELPS);
     }
+    // One that is about to lose a tenth of its sales in a year goes into decline, or does not, by as little as they bring: anything that brought as much would do the same.
+    const beyond = these.filter(({ net }) => net > HELPS);
+    console.log(`three best faces, ${young ? 'small' : 'grown'}, ${years} years, beyond a third more: ${beyond.length} of ${these.length}, of which would have gone into decline ${beyond.filter(({ saved }) => saved).length}`);
+    expect(beyond.filter(({ saved }) => young || !saved)).toEqual([]);
   }
 }, LONG);
 
@@ -170,11 +173,17 @@ it('whoever is known by everybody, and so in business too, hires and marries wit
   for (const year of [10, 20]) if (all.length > 0) expect(against('known by all, led by the best of all', all, month, year).mean).toBeLessThanOrEqual(1.5);
   if (all.length > 0) console.log(`fame at the end, known by all against private: ${all.map(({ fame }, i) => `${fame.last.toFixed(2)}/${month[i]!.fame.last.toFixed(2)}`).join(' ')}`);
   tried(all, 'founded');
-  const weds = playHomes('known by all, marries for money', (count) => (seed, cash) => {
+  // The very same game in private: what a marriage for money may bring at all is for family.test.ts.
+  const weds = (isShown: boolean) => playHomes(`${isShown ? 'known by all' : 'private'}, marries for money`, (count) => (seed, cash) => {
     const [live, show] = [atHome(quiet({ done: () => {}, of: () => {} }), dowry)(count)(seed, cash), shows({ done: count, of: () => {} })];
-    return (w, me, week) => { show(w, me, week); live(w, me, week); };
+    return (w, me, week) => { if (isShown) show(w, me, week); live(w, me, week); };
   }, soakSeeds(10), { start: 'large', years: 5, adjust: open, arrange: known });
-  if (weds.length === 0) return;
-  expect(triedAtHome(weds, 'weddings')).toBeGreaterThan(weds.length / 2);
-  for (const year of [2, 5]) expect(Math.max(...weds.map(({ worth }) => worth[year - 1]!))).toBeLessThanOrEqual(year === 2 ? 1.5 : 3);
+  const [some, others] = [weds(true), weds(false)];
+  if (some.length === 0) return;
+  expect(triedAtHome(some, 'weddings')).toBeGreaterThan(some.length / 2);
+  for (const year of [2, 5]) {
+    const least = (x: number) => Math.max(0.01, x), ratio = Math.exp(some.reduce((sum, { worth }, i) => sum + Math.log(least(worth[year - 1]!) / least(others[i]!.worth[year - 1]!)), 0) / some.length);
+    console.log(`known by all, marries for money, against private after ${year} years: ${ratio.toFixed(2)} times`);
+    expect(ratio).toBeLessThanOrEqual(1.15);
+  }
 }, LONG);

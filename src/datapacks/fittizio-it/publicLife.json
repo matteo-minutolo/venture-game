@@ -1,5 +1,5 @@
 {
-  "reach": "none",
+  "reach": "world",
   "known": {
     "company": { "sales": [2000000000, 1000000000000], "most": 0.93, "chair": 0.5, "trade": 0.5 },
     "fame": 0.45, "rich": { "first": 100, "most": 0.75 }, "house": 0.5,

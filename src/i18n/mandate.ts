@@ -15,7 +15,6 @@ const block: Record<PowerBlock, string> = {
   closing: 'I soci stanno votando se chiudere l’azienda: prima si aspetta la loro risposta.',
   noProfit: 'Non c’è un utile da distribuire: nell’ultimo anno l’azienda non ha guadagnato.',
   conflict: 'Riguarda i tuoi interessi, quindi non puoi deciderlo tu.',
-  moneyLasts: 'L’azienda ha ancora abbastanza soldi: gli investitori ti ascolteranno quando staranno per finire.',
   notReady: 'L’azienda non ha ancora quello che serve.',
   outOfRange: 'Questa cifra è troppo lontana da quella che ci si aspetta.',
   inDecline: 'L’azienda è in calo: finché è così non compra altre aziende.',
@@ -31,7 +30,7 @@ const blockOf: Partial<Record<Power, Partial<Record<PowerBlock, string>>>> = {
   round: {
     pending: 'C’è già un aumento di capitale in corso o su cui si deve votare, oppure i soci stanno decidendo una vendita o la borsa.',
     cooldown: 'L’ultimo aumento di capitale è stato respinto o non ha trovato abbastanza soldi: si può riprovare dopo tre mesi.',
-    notReady: 'Per ora nessun investitore metterebbe soldi in questa azienda: riprova più avanti.',
+    notReady: 'Questa azienda non ha ancora azioni da vendere.',
   },
   dividend: {
     pending: 'C’è già un dividendo da votare, un aumento di capitale in corso, o i soci stanno decidendo una vendita o la borsa.',
@@ -143,6 +142,12 @@ export const mandate = {
     lead: 'L’azienda crea nuove azioni e le vende a chi vuole investire. I soldi vanno in cassa, e la parte di chi non compra diventa più piccola.',
     /** What the fields hold at first, by the rules of the game. */
     usual: 'Le aziende chiedono di solito quanto basta per circa {months} mesi, a un prezzo vicino alla stima. Più chiedi e più alto è il prezzo, più è facile che nessuno risponda: dopo un no passano {days} giorni.',
+    /** Where investors would not hear of it: before the reason, by how likely it is that somebody comes. */
+    bold: {
+      word: { open: 'Esito incerto.', risky: 'Rischioso.' },
+      nobody: 'Oggi gli investitori non credono abbastanza in questa azienda.',
+      anyway: 'Puoi chiedere lo stesso, e qualcuno potrebbe metterli: aiutano un prezzo più basso, la tua fama e gli amici che investono. Se non viene nessuno, per tre mesi si può richiedere solo se intanto cominciano a crederci.',
+    },
     target: 'Quanto raccogliere',
     price: 'Prezzo per azione',
     /** `{price}` compared with the player's own estimate. */

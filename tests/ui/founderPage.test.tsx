@@ -245,9 +245,18 @@ describe('what a founder reads on the page', () => {
     expect(screen.queryByRole('button', { name: 'Chiudi l’azienda' })).toBeNull();
   });
 
-  test('where nobody else would put money in it, it points to their own', async () => {
-    await open({ ...own, mandate: { ...own.mandate!, round: 'notReady' } });
-    expect(screen.getByTestId('mandate').textContent).toContain('Intanto puoi mettere altri soldi tuoi: il pulsante è in «La tua azienda».');
+  test('where nobody believes in it, new capital may be asked for all the same: it says how risky it is, by the price, and points to their own money', async () => {
+    const terms = { ...own.roundTerms!, byAmount: undefined, minPrice: 1_00, maxPrice: 10_00 };
+    await open({ ...own, roundTerms: { ...terms, bold: { base: 0.2, why: 'nobody' } } });
+    fireEvent.click(screen.getByRole('button', { name: 'Chiedi capitale' }));
+    const said = () => screen.getByTestId('bold-round').textContent;
+    expect(said()).toContain('Oggi gli investitori non credono abbastanza in questa azienda.');
+    expect(said()).toContain('Intanto puoi mettere altri soldi tuoi: il pulsante è in «La tua azienda».');
+    const price = within(screen.getByTestId('mandate')).getByLabelText('Prezzo per azione');
+    fireEvent.change(price, { target: { value: '10' } });
+    expect(said()).toContain('Rischioso.');
+    fireEvent.change(price, { target: { value: '1' } });
+    expect(said()).toContain('Esito incerto.');
   });
 
   test('who takes most of a round of their own company is told that it leaves no room for the money of others', async () => {
@@ -275,9 +284,13 @@ describe('what a founder reads on the page', () => {
     expect(screen.getByRole('dialog').textContent).not.toContain('non avresti più la metà');
   });
 
-  test.each([[14, 'I soldi bastano ancora per circa 14 mesi: gli investitori ti ascolteranno quando basteranno per meno di 6 mesi.'], [null, 'per ora non perde soldi']])('while its money lasts, investors do not listen: %s', async (months, words) => {
-    await open({ ...own, mandate: { ...own.mandate!, round: 'moneyLasts' }, roundTerms: { ...own.roundTerms!, moneyLasts: { months, below: 6 } } });
-    expect(screen.getByTestId('mandate').textContent!.replaceAll('\u00a0', ' ')).toContain(words);
+  test.each([[14, 'I soldi bastano ancora per circa 14 mesi: di solito gli investitori ascoltano quando bastano per meno di 6 mesi.'], [null, 'per ora non perde soldi']])('while its money lasts, new capital may be asked for all the same, and it says why it is risky: %s', async (months, words) => {
+    await open({ ...own, roundTerms: { ...own.roundTerms!, bold: { base: 0.12, why: 'lasts', lasts: { months, below: 6 } } } });
+    fireEvent.click(screen.getByRole('button', { name: 'Chiedi capitale' }));
+    const said = screen.getByTestId('bold-round').textContent!.replaceAll('\u00a0', ' ');
+    expect(said).toContain('Rischioso.');
+    expect(said).toContain(words);
+    expect(said).toContain('Puoi chiedere lo stesso, e qualcuno potrebbe metterli');
   });
 
   test('in the red: what it takes to get past the end of the month, by when, when it fails, and that less than that does not save it', async () => {
@@ -303,12 +316,6 @@ describe('what a founder reads on the page', () => {
   ])('and once the debt is paid, where it loses nothing, or where it cannot be told', async (needs, words) => {
     await open({ ...own, red: { needs, dueIso: '2027-12-01', failsIso: '2028-01-01' } });
     expect(screen.getByTestId('in-red').textContent!.replaceAll('\u00a0', ' ')).toContain(words);
-  });
-
-  test('in its first month it says to wait, not that nobody would', async () => {
-    await open({ ...own, history: [], mandate: { ...own.mandate!, round: 'notReady' } });
-    expect(screen.getByTestId('mandate').textContent).toContain('aspetta che passi il primo mese');
-    expect(screen.getByTestId('mandate').textContent).not.toContain('nessun investitore');
   });
 
   test('whoever paid for their shares does not sell them for less, and it is said before asking', async () => {

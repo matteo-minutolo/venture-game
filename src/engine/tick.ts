@@ -96,8 +96,8 @@ function applyMotion(w: World, m: Motion, later: Motion[]): boolean {
   switch (m.kind) {
     case 'capitalIncrease':
       if (!hasOpenRound(w, company.id)) {
-        const { targetAmount, pricePerShare, askedBy, wasBelow, ofShares, counted, over } = m.payload;
-        const round = openDecidedRound(w, company, targetAmount!, pricePerShare, ofShares, counted);
+        const { targetAmount, pricePerShare, askedBy, wasBelow, ofShares, counted, over, bold } = m.payload;
+        const round = openDecidedRound(w, company, targetAmount!, pricePerShare, ofShares, counted, bold === 1);
         // Who had asked for it may have gone: it is of who is played now.
         if (round !== null && askedBy !== undefined) noteAsked(w, company, round, hasBeenPlayed(w, askedBy) ? w.playerId! : askedBy, m.openedDay, wasBelow === 1);
         if (round !== null) noteOver(round, over);

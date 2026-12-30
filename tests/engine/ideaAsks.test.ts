@@ -1,15 +1,20 @@
 /** How much money, and when, investors are asked for by a company valued for its idea (R151). */
 import { describe, expect, it } from 'vitest';
 import { founderRules } from '../../src/engine/founding';
+import { note } from '../../src/engine/bonds';
+import { openMotion } from '../../src/engine/governance';
+import { checkInvariants } from '../../src/engine/invariants';
 import { balance, transfer } from '../../src/engine/ledger';
 import { powerBlock, roundTerms } from '../../src/engine/mandate';
 import { applyCommand } from '../../src/engine/player';
-import { askCostsM, ideaRound, maybeProposeRound, openDecidedRound, usualCostsM } from '../../src/engine/rounds';
+import { boldChance, priceLimits } from '../../src/engine/roundPrice';
+import { askCostsM, boldRound, ideaRound, maybeProposeRound, openDecidedRound, stepRoundsDay, usualCostsM, withdrawNeedless } from '../../src/engine/rounds';
+import { deserialize, serialize } from '../../src/engine/save';
 import { appointCeo } from '../../src/engine/team';
 import { WORLD } from '../../src/engine/types';
 import type { Company, World } from '../../src/engine/types';
 import { companyView } from '../../src/engine/views/company';
-import { addFounded, withPlayer } from './helpers';
+import { addFounded, mkInvestor, mkPerson, withPlayer } from './helpers';
 
 const me = (w: World) => w.playerId!;
 const COSTS = 8_000_00;
@@ -93,7 +98,7 @@ describe('what a company valued for its idea asks for', () => {
     c.history = [];
     c.costsM = 0;
     expect(askCostsM(w, c)).toBe(0);
-    expect(powerBlock(w, me(w), c.id, 'round')).toBe('notReady');
+    expect(roundTerms(w, me(w), c).bold).toMatchObject({ why: 'nobody' });
   });
 });
 
@@ -104,14 +109,17 @@ describe('while the money lasts longer than that at which investors listen', () 
     return applyCommand(w, { c: 'askRound', companyId: c.id, targetAmount: target[1], pricePerShare: price[1] });
   };
 
-  it('it asks nobody, and says for how long', () => {
+  it('it asks nobody by itself; the player may all the same, and is told for how long it lasts', () => {
     const { w, c } = game(below * COSTS);
-    expect(powerBlock(w, me(w), c.id, 'round')).toBe('moneyLasts');
-    expect(ask(w, c)).toEqual({ ok: false, error: 'moneyLasts' });
-    expect(companyView(w, me(w), c.id).roundTerms!.moneyLasts).toEqual({ months: below, below });
+    expect(maybeProposeRound(w, c)).toBeNull();
+    expect(powerBlock(w, me(w), c.id, 'round')).toBeNull();
+    expect(companyView(w, me(w), c.id).roundTerms!.bold).toMatchObject({ why: 'lasts', lasts: { months: below, below } });
+    const bold = structuredClone(w);
+    expect(ask(bold, bold.companies[c.id]!)).toEqual({ ok: true });
+    expect(bold.companies[c.id]!.lastRoundId).not.toBeNull();
     setCash(w, c, below * COSTS - 1);
     expect(powerBlock(w, me(w), c.id, 'round')).toBeNull();
-    expect(companyView(w, me(w), c.id).roundTerms!.moneyLasts).toBeUndefined();
+    expect(companyView(w, me(w), c.id).roundTerms!.bold).toBeUndefined();
     expect(ask(w, c)).toEqual({ ok: true });
   });
 
@@ -119,8 +127,7 @@ describe('while the money lasts longer than that at which investors listen', () 
     const { w, c } = game(30_000_00);
     c.stage = 'seed';
     c.history.forEach((month) => { Object.assign(month, { revenue: COSTS, profit: 0 }); });
-    expect(powerBlock(w, me(w), c.id, 'round')).toBe('moneyLasts');
-    expect(companyView(w, me(w), c.id).roundTerms!.moneyLasts).toEqual({ months: null, below });
+    expect(companyView(w, me(w), c.id).roundTerms!.bold).toMatchObject({ why: 'lasts', lasts: { months: null, below } });
   });
 
   it('nor when who was hired leads it, or when a vote had said yes', () => {
@@ -135,18 +142,106 @@ describe('while the money lasts longer than that at which investors listen', () 
   it('an idea in which nobody believes is told that, not to wait', () => {
     const { w, c } = game(20 * COSTS);
     founderRules(w).idea.rounds.chance = [0, 0, 0, 0, 0];
-    expect(powerBlock(w, me(w), c.id, 'round')).toBe('notReady');
+    expect(roundTerms(w, me(w), c).bold).toMatchObject({ why: 'nobody' });
   });
 
   it('for how many months is a number of the pack', () => {
     const { w, c } = game(4 * COSTS);
     founderRules(w).idea.rounds.askBelowMonths = 3;
-    expect(powerBlock(w, me(w), c.id, 'round')).toBe('moneyLasts');
+    expect(roundTerms(w, me(w), c).bold).toMatchObject({ why: 'lasts' });
   });
 
   it('a company nobody founded asks as it always has', () => {
     const { w, c } = game(20 * COSTS);
     delete w.player!.founded;
     expect(powerBlock(w, me(w), c.id, 'round')).toBeNull();
+  });
+});
+
+describe('capital asked for though investors would not hear of it', () => {
+  /** An idea in which nobody believes, with little money, and investors who look for such companies; asked at that part of the highest price. */
+  const tried = (seed: number, part = 1) => {
+    const { w, c } = game(2 * COSTS);
+    w.seed = seed;
+    founderRules(w).idea.rounds.chance = [0, 0, 0, 0, 0];
+    const { target, byAmount, bold } = roundTerms(w, me(w), c);
+    const targetAmount = target[0], [, highest] = priceLimits({ minPrice: 1, maxPrice: 1, byAmount: byAmount! }, targetAmount);
+    expect(bold).toMatchObject({ why: 'nobody' });
+    const pricePerShare = Math.max(Math.ceil(targetAmount / byAmount!.newMost), Math.round(part * highest));
+    expect(applyCommand(w, { c: 'askRound', companyId: c.id, targetAmount, pricePerShare })).toEqual({ ok: true });
+    return { w, c, round: w.rounds[c.lastRoundId!]! };
+  };
+  const heard = (part: number) =>
+    Array.from({ length: 120 }, (_, seed) => tried(seed + 1, part).round.unheard).filter((unheard) => unheard === undefined).length / 120;
+
+  it('opens at once, and somebody comes one time in about eight', () => {
+    const often = heard(1);
+    expect(often).toBeGreaterThan(0.05);
+    expect(often).toBeLessThan(0.25);
+  });
+
+  it('is likelier for who is well known, for less, with a friend who invests, and where only the money lasts; never more than one time in two', () => {
+    const chance = (part: number, change: (w: World, c: Company) => void = () => {}) => {
+      const { w, c } = game(2 * COSTS);
+      founderRules(w).idea.rounds.chance = [0, 0, 0, 0, 0];
+      change(w, c);
+      return boldChance(boldRound(w, c, 100_000_00)!.base, part, 1);
+    };
+    const plain = chance(1);
+    const known = chance(1, (w) => { w.persons[me(w)]!.repIndustry = 1; });
+    const liked = chance(1, (w) => {
+      const { id } = mkPerson(w);
+      mkInvestor(w, id, { ticketMin: 5_000_00, ticketMax: 1e9 });
+      note(w, id, me(w), 'hired');
+      Object.assign(w.bonds[id]![0]!, { tie: 'friend', tieSince: w.day });
+    });
+    const lasting = chance(1, (w, c) => { founderRules(w).idea.rounds.chance = [1, 1, 1, 1, 1]; setCash(w, c, 40 * COSTS); });
+    for (const better of [known, liked, lasting, chance(0.2)]) expect(better).toBeGreaterThan(plain);
+    expect(chance(0, (w) => { w.persons[me(w)]!.repIndustry = 1; })).toBeLessThanOrEqual(0.5);
+    expect(boldChance(0.45, 0, 1)).toBe(0.5);
+  });
+
+  it('where nobody hears of it no investor puts anything in, it fails, and it may not be asked for again for three months; the save keeps it', () => {
+    const seed = Array.from({ length: 50 }, (_, i) => i + 1).find((one) => tried(one).round.unheard === true)!;
+    const { w, c, round } = tried(seed);
+    expect(deserialize(serialize(w)).rounds[round.id]!.unheard).toBe(true);
+    while (w.day < round.closesDay) stepRoundsDay((w.day += 1, w));
+    expect(round).toMatchObject({ status: 'failed', commitments: {} });
+    expect(powerBlock(w, me(w), c.id, 'round')).toBe('cooldown');
+    expect(checkInvariants(w)).toEqual([]);
+  });
+
+  it('does not keep the company from asking on the day investors begin to believe in it', () => {
+    const seed = Array.from({ length: 50 }, (_, i) => i + 1).find((one) => tried(one).round.unheard === true)!;
+    const { w, c, round } = tried(seed);
+    while (w.day < round.closesDay) stepRoundsDay((w.day += 1, w));
+    expect(powerBlock(w, me(w), c.id, 'round')).toBe('cooldown');
+    founderRules(w).idea.rounds.chance = [1, 1, 1, 1, 1];
+    expect(powerBlock(w, me(w), c.id, 'round')).toBeNull();
+    expect(roundTerms(w, me(w), c).bold).toBeUndefined();
+    // One that they were asked for and did not fill does.
+    delete round.unheard;
+    expect(powerBlock(w, me(w), c.id, 'round')).toBe('cooldown');
+  });
+
+  it('is the same answer for half a year, asked again at the same price', () => {
+    for (let seed = 1; seed <= 20; seed++) {
+      const { w, c, round } = tried(seed);
+      const again = structuredClone(w);
+      again.day += 1;
+      again.rounds[round.id]!.status = 'failed';
+      const { target } = roundTerms(again, me(again), again.companies[c.id]!);
+      applyCommand(again, { c: 'askRound', companyId: c.id, targetAmount: target[0], pricePerShare: round.pricePerShare });
+      expect(again.rounds[again.companies[c.id]!.lastRoundId!]!.unheard).toBe(round.unheard);
+    }
+  });
+
+  it('put to others, it is not called off because the money lasts', () => {
+    const { w, c } = game(founderRules(withPlayer('large')).idea.rounds.askBelowMonths * COSTS);
+    const m = openMotion(w, c.id, 'capitalIncrease', me(w), { targetAmount: 50_000_00, pricePerShare: 1, askedBy: me(w), bold: 1 });
+    expect(withdrawNeedless(w, c)).toBe(false);
+    expect(m.status).toBe('open');
+    delete m.payload.bold;
+    expect(withdrawNeedless(w, c)).toBe(true);
   });
 });

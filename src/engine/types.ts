@@ -717,7 +717,7 @@ export const POWERS: readonly Power[] = [
  */
 export type PowerBlock =
   | 'noPost' | 'otherArea' | 'boardDecides' | 'pending' | 'cooldown' | 'noCash' | 'noProfit' | 'conflict' | 'notReady' | 'outOfRange'
-  | 'inDecline' | 'moneyLasts' | 'hireMonths' | 'idea' | 'closing';
+  | 'inDecline' | 'hireMonths' | 'idea' | 'closing';
 
 /**
  * Why a motion came to nothing: the company was sold or ended, or changed hands; the
@@ -873,6 +873,8 @@ export interface Round {
    * Absent otherwise. Who asked is in `payload.askedBy` of the motion, if others had to vote.
    */
   askedBelow?: Id;
+  /** Asked for by who leads the company though investors would not hear of it, and none will come. Absent otherwise: also where it was, and somebody will. */
+  unheard?: true;
   /** Asked by the player for more money than such a company usually asks for, at a price above all their estimate, or both, by what they knew that day. Absent otherwise. */
   over?: RoundOver;
 }

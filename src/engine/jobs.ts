@@ -8,6 +8,7 @@
  * company judges the player is told by what everybody makes of them: they can ask again and again, and
  * would otherwise measure the truth.
  */
+import { companyAt, isAtWork, tallyOfPosts } from './beside';
 import { abilityFor } from './abilities';
 import { chairCandidate, syncBoard, takeBackSeat } from './board';
 import { isQuarterStart, ymd } from './calendar';
@@ -188,12 +189,12 @@ function feeFor(w: World, c: Company, kind: 'chair' | 'director'): Cents {
 
 /** What the seat the person has in the company would pay them if it were the only one: nothing to who sits for a stake or already works there. */
 function feeDue(w: World, companyId: Id, personId: Id): Cents {
-  const c = w.companies[companyId];
+  const c = companyAt(w, companyId);
   const seat = c === undefined ? null : seatOf(c, personId);
   if (c === undefined || seat === null) return 0;
   const isChair = c.board!.chairId === personId;
   // Said at once of most, who sit there for what they own of it.
-  if ((!isChair && seat.kind !== 'independent') || worksIn(w, personId, c) || (isHolding(c) && !isPaidBy(w, personId, companyId))) return 0;
+  if ((!isChair && seat.kind !== 'independent') || (isAtWork(tallyOfPosts(w, personId)) && worksIn(w, personId, c)) || (isHolding(c) && !isPaidBy(w, personId, companyId))) return 0;
   return feeFor(w, c, isChair ? 'chair' : 'director');
 }
 

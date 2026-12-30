@@ -4,6 +4,7 @@
  * started) are only ever changed here, together.
  * Holders with no shares and holders with no companies have no entry at all.
  */
+import { personOf } from './beside';
 import { isNoted } from './careers';
 import { noteDeed } from './deeds';
 import { foundedOf, keepNothing, movePaid, trimPool } from './founded';
@@ -199,7 +200,7 @@ export function rememberFounder(w: World, holderId: Id, c: Company): void {
 
 /** Whether the holder has been there since the company was founded; only founders have, and holdings of theirs alone, through which they are founders still (`staysFounder`). */
 export function isFounder(w: World, c: Company, holderId: Id): boolean {
-  if (w.persons[holderId] === undefined) return isHoldingId(holderId) && isSinceFounded(w, c, holderId);
+  if (personOf(w, holderId) === undefined) return isHoldingId(holderId) && isSinceFounded(w, c, holderId);
   return isSinceFounded(w, c, holderId) || holdingsIn(w, c.id).some((id) => isSinceFounded(w, c, id) && ownersAtTop(w, id).includes(holderId));
 }
 

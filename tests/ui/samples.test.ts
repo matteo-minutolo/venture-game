@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { rawFittizioIt } from '../../src/datapacks/fittizio-it';
 import { setChair, syncBoard } from '../../src/engine/board';
 import { endTie, tieBetween } from '../../src/engine/houseTies';
-import { dayFromIso } from '../../src/engine/calendar';
+import { addMonths, dayFromIso } from '../../src/engine/calendar';
 import { issueShares } from '../../src/engine/captable';
 import { setExtra } from '../../src/engine/columns';
 import { loadDataPack } from '../../src/engine/datapack';
@@ -387,6 +387,8 @@ describe('the samples of the interface are like the answers of the game', () => 
   it('the great families: the list, a game with no others, the page of one', () => {
     const w = withPlayer('large', { world: smallWorld(5, 0.05) });
     const { ally, foe } = addHouses(w);
+    // Of a feud that is too fresh it is said from when peace may be offered: not of this one.
+    for (const tie of w.houseTies) tie.since = addMonths(w.day, -12 * 8);
     const { ask } = asking(w);
     for (const sample of [HOUSES, HOUSES_ALONE]) expect(differences(sample, ask<HousesView>('houses'))).toEqual([]);
     for (const [sample, id] of [[HOUSE, ally], [HOUSE_AT_FEUD, foe]] as const) {

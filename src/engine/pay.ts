@@ -7,7 +7,7 @@ import { isPlayersTeam, likingSeen } from './bonds';
 import { abilityFor } from './abilities';
 import { personOf } from './beside';
 import { isHolding, isPaidBy } from './holdings';
-import { seatFeeM } from './jobs';
+import { seatFeeM, seatFeesM } from './jobs';
 import { abilityStars, averagePersonStars } from './knowledge';
 import { transfer } from './ledger';
 import { payTax } from './playerBooks';
@@ -70,21 +70,22 @@ function paySalary(w: World, c: Company, personId: Id, pay: Cents): void {
 /** Pays whoever lends their face to the company (faces.ts), as any other pay: taxed, if it is the player's. `stepCompanyMonth` has counted it (`facesPayM`). */
 export function payFacesMonth(w: World, c: Company): void {
   for (const deal of c.faces ?? []) {
-    if (deal.feeM === 0) continue;
-    paySalary(w, c, deal.personId, deal.feeM);
-    deal.paid += deal.feeM;
-    if (deal.personId === w.playerId) w.player!.publicLife.earned += deal.feeM;
+    const { personId, feeM, nowM = feeM } = deal;
+    if (nowM === 0) continue;
+    paySalary(w, c, personId, nowM);
+    deal.paid += nowM;
+    if (personId === w.playerId) w.player!.publicLife.earned += nowM;
   }
 }
 
 /** Pays the CEO, the executives, the Chair and the independent directors; `stepCompanyMonth` calls it, having counted `teamPayM` in the month's costs. */
-export function payTeamMonth(w: World, c: Company): void {
+export function payTeamMonth(w: World, c: Company, inFees = seatFeesM(w, c)): void {
   const { playerId } = w;
   const paysPlayer = playerId !== null
     && ((c.ceoId === playerId && c.ceoPayM > 0) || EXEC_AREAS.some((area) => c.execs[area]?.personId === playerId && c.execs[area]!.salaryM > 0));
   if (paysPlayer) lastPaid.set(w, w.day);
   // Before anybody is paid: what each of them is due does not depend on the others.
-  const fees = (c.board?.seats ?? []).map(({ personId }) => ({ personId, fee: seatFeeM(w, c, personId) }));
+  const fees = inFees === 0 ? [] : (c.board?.seats ?? []).map(({ personId }) => ({ personId, fee: seatFeeM(w, c, personId) }));
   paySalary(w, c, c.ceoId, c.ceoPayM);
   for (const area of EXEC_AREAS) {
     const exec = c.execs[area];

@@ -274,7 +274,7 @@ export const PASSAGE = {
   },
   PublicYear: each(['day', 'personId', 'popularity', 'followers'], 'remembered', WITH_IT),
   PublicFact: each(['kind', 'day', 'isBeyond'], 'ends', 'with the card', 'succession.closeAffairs'),
-  FaceDeal: each(['personId', 'feeM', 'since', 'until', 'paid', 'renews'], 'ends', 'of the dead; those of anybody else go on', 'publicLife.closePublicOf', 'it goes on, and pays who has retired'),
+  FaceDeal: each(['personId', 'feeM', 'since', 'until', 'paid', 'nowM', 'renews'], 'ends', 'of the dead; those of anybody else go on', 'publicLife.closePublicOf', 'it goes on, and pays who has retired'),
   Will: each(['day', 'heirId', 'shares', 'cash', 'rest'], 'ends', 'carried out; what cannot be goes as if there were none', 'estate.divide'),
   Gift: {
     ...each(['from', 'to'], 'remembered', 'who gave, and to whom'), ...each(['day', 'companyId', 'shares'], 'remembered', WITH_IT),

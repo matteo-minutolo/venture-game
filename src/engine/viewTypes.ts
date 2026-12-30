@@ -512,9 +512,9 @@ export interface PersonView {
   family: { id: Id; name: string; relatives: { id: Id; name: string; sex: 'm' | 'f'; tie: Relation; isDead?: true }[] };
   /** Their parts of live companies, as the page of each company tells them; the largest first, none for the dead. */
   owns: { companyId: Id; companyName: string; stake: Estimate | number }[];
-  /** Of who is in the league table, what it says; of the others only what their shares are worth (`wealthOf`), null if they have none; the player's own as they know it. Null for the dead. */
+  /** Of who is in the league table, what it says; of the others only what their shares are worth (`wealthOf`), null if they have none; of who the player is married to all they have, for the two live in one house; the player's own as they know it. Null for the dead. */
   wealth: Estimate | null;
-  wealthOf: 'all' | 'shares';
+  wealthOf: 'all' | 'shares' | 'spouse';
   life: LifeLine[];
   /** The traits whoever looks has discovered, in the order they came to know them; all of them for the player's own. None for the dead and for who has the name of a real person. */
   traits: TraitId[];
@@ -558,7 +558,9 @@ export type LifeKind =
   /** Of anybody who is told of: a wedding, the end of it, a child, a serious illness; the last of the player alone. */
   | 'wed' | 'parted' | 'child' | 'ill'
   /** Of the player alone, of the days of their family: somebody near has died; a child of theirs has married; a grandchild was born. */
-  | 'lost' | 'childWed' | 'grandchild';
+  | 'lost' | 'childWed' | 'grandchild'
+  /** The same: their family has become a great one; and husband or wife has inherited much, which in the life of these is `heir`. */
+  | 'greatHouse' | 'spouseHeir' | 'heir';
 
 /** A fact of a life. The oldest first; once told it stays as it is. */
 export interface LifeLine {
@@ -581,6 +583,8 @@ export interface LifeLine {
   /** Of `lost`, `childWed` and `grandchild`: what `personId` was to the player that day, and their sex, for the words. */
   relation?: Relation;
   sex?: 'm' | 'f';
+  /** Of `heir` and `spouseHeir`: how much, as it was told that day. */
+  sum?: Cents;
 }
 
 /**
@@ -1019,6 +1023,8 @@ export interface OverviewView {
   /** The latest about the player. */
   news: NewsView[];
   warnings: PlayerWarning[];
+  /** The family of the player, for the way to its page among the great ones; absent where there are none, as in a game begun before them. */
+  houseId?: Id;
 }
 
 export interface RankRow {
@@ -1596,6 +1602,8 @@ export interface CoupleView {
 }
 export interface CourtshipView extends CoupleView { hasProposed: boolean; wedding: WeddingTerms }
 export interface SpouseView extends CoupleView {
+  /** What they have, as on their card (`PersonView.wealth`). */
+  worth: Estimate;
   /** They have said that they think of leaving, and when they do if nothing changes. */
   coldUntilIso: string | null;
   /** `esteem`: what being left takes from what they think of the player. */
@@ -2184,7 +2192,7 @@ export interface HouseView extends HouseRow {
   /** Of the player's, in a game with great families: what it takes to be one, and which of it there is. `weight`: what part of its sector the company has to have, 0..1; `lost`: it has been one. */
   rise?: { votes: number; weight: number; richest: number; stars: number; counts: boolean; known: boolean; fame: number; lost: boolean; /** Of all the companies that would do, that where it costs least today: with what part, and for about how much; absent if there is none. */ nearest?: { company: CompanyRef; part: number; cost: Cents; isListed: boolean } };
   /** The same, of how one begins with the others: from what part of a company in which they have one, and after how many years as partners there may be an alliance. */
-  begin?: { part: number; years: number; /** Of all the others with which there is nothing, that whose door costs least today; absent if there is none. And if it is that of a company still small, the cheapest of one that has grown. */ nearest?: DoorView; grown?: DoorView };
+  begin?: { part: number; years: number; /** Of all the others with which there is nothing, that whose door costs least today; absent if there is none. And if it is that of a company still small, the cheapest of one that has grown. */ nearest?: DoorView; grown?: DoorView; /** Where neither of the two is of a family with somebody to marry, the cheapest that is. */ free?: DoorView };
   /** Of the player's: up to how many stars the companies of today can take its name, if they do well; null if there is none that counts. */
   nameLimit?: number | null;
   /** Of another with which there is nothing: how one comes to know them without a wedding. A part of so much of a company in which they have one; in which, and for about how much, on the exchange or from a holder; or the one that both have, since when, and from when it is a reason for an alliance. */
@@ -2192,7 +2200,7 @@ export interface HouseView extends HouseRow {
   /** Of another with which there is nothing today: what there was last, and how it ended. */
   past?: { kind: HouseTie['kind']; how: 'time' | 'peace' | 'gone' | 'worn'; dateIso: string };
   /** What the player may ask of them: why not, or null if they may; and what peace would cost, null where there is no feud. */
-  may: { alliance: ErrorCode | null; peace: { cost: Cents; block: ErrorCode | null } | null };
+  may: { alliance: ErrorCode | null; peace: { cost: Cents; block: ErrorCode | null; /** While the feud is too fresh: from when. */ fromIso?: string } | null };
 }
 
 /** What is being bargained about (`Talks`), whatever it is for: what the other says, what the player has last named, how many more times they may, and until when it may be signed. Never how much the other has in mind to give. */
@@ -2224,7 +2232,7 @@ export interface BargainView {
   isPushed?: true;
 }
 /** A contract by which somebody lends their face to a company (`FaceDeal`), as either of the two reads it. */
-export interface FaceDealView { companyId: Id; companyName: string; sectorId: string; person: PersonRef; feeM: Cents; paid: Cents; sinceIso: string; untilIso: string; renews: boolean }
+export interface FaceDealView { companyId: Id; companyName: string; sectorId: string; person: PersonRef; feeM: Cents; /** What was agreed, where the company pays less today: it is worth no more to it. */ agreedM?: Cents; paid: Cents; sinceIso: string; untilIso: string; renews: boolean }
 /** How much people believe somebody who has a profile, how well they go with the companies of a sector, in a word. */
 export type Belief = 'high' | 'fair' | 'low';
 export type Fit = 'good' | 'fair' | 'little';

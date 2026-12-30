@@ -3,6 +3,7 @@
  * anybody: who leads a company names its executives, more than half of the shares, or a seat, names who leads it; for the same pay, and with the same limits. The company pays
  * the price of who is not good enough by its own rules (atWork.ts); here is only what they learn from it, and what those who were passed over think.
  */
+import { personOf } from './beside';
 import { decidedBy } from './blocs';
 import { abilityFor } from './abilities';
 import { note } from './bonds';
@@ -55,7 +56,7 @@ const middleOf = (w: World, personId: Id, post: ExecArea | 'ceo'): number => {
  * most people. As far as the player can see, so that what comes of it tells nothing that is hidden. Never of who is no relative, nor where it is not the player's doing.
  */
 export function isTooEarly(w: World, c: Company, personId: Id, post: ExecArea | 'ceo'): boolean {
-  if (w.playerId === null || personId === w.playerId || w.persons[personId]?.kin === undefined || !hasSay(w, c) || placingBlock(w, personId) !== null) return false;
+  if (w.playerId === null || personId === w.playerId || personOf(w, personId)?.kin === undefined || !hasSay(w, c) || placingBlock(w, personId) !== null) return false;
   const best = candidatesFor(w, c, post, w.playerId).find((id) => id !== personId);
   const found = best === undefined ? averagePersonStars(w) : middleOf(w, best, post);
   return found - middleOf(w, personId, post) > w.pack.params.placing.tooHighBy;
@@ -76,7 +77,7 @@ export function putEarly(w: World, c: Company, personId: Id): void {
 
 /** Whether they are still in the years in which that post of theirs is too high for them. */
 export function isStillEarly(w: World, personId: Id, companyId: Id): boolean {
-  const placed = w.persons[personId]?.placed;
+  const placed = personOf(w, personId)?.placed;
   return placed !== undefined && placed.companyId === companyId && w.day < placed.until;
 }
 
@@ -89,7 +90,7 @@ export function unrestIn(w: World, c: Company, personId: Id): number {
 
 /** How many times as fast somebody learns from the post they have: more, for a while, for who was put too high too early (`Person.placed`). Read by `creditFrom` (roles.ts). */
 export function placedLesson(w: World, personId: Id): number {
-  const placed = w.persons[personId]?.placed;
+  const placed = personOf(w, personId)?.placed;
   const isThere = placed !== undefined && isStillEarly(w, personId, placed.companyId) && (w.roles[personId] ?? []).some(({ companyId }) => companyId === placed.companyId);
   return isThere ? w.pack.params.placing.lesson : 1;
 }

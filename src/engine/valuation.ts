@@ -95,14 +95,14 @@ export function annualProfit(c: Company, known = c.history.length): Cents {
 }
 
 /** What those at the top cost the company a month, as they are paid today: the CEO, the executives, and who is paid to sit on its board. */
-export function teamPayM(w: World, c: Company): Cents {
-  let pay = c.ceoPayM + seatFeesM(w, c);
+export function teamPayM(w: World, c: Company, fees = seatFeesM(w, c)): Cents {
+  let pay = c.ceoPayM + fees;
   for (const area in c.execs) pay += c.execs[area as ExecArea]?.salaryM ?? 0;
   return pay;
 }
 
 /** And whoever lends their face to it (faces.ts). */
-export const facesPayM = ({ faces }: Pick<Company, 'faces'>): Cents => (faces === undefined ? 0 : faces.reduce((sum, { feeM }) => sum + feeM, 0));
+export const facesPayM = ({ faces }: Pick<Company, 'faces'>): Cents => (faces === undefined ? 0 : faces.reduce((sum, { feeM, nowM = feeM }) => sum + nowM, 0));
 
 /**
  * What the month's costs are multiplied by: the overhead for how good finance is, and

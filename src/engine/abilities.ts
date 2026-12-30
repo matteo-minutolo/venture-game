@@ -92,7 +92,7 @@ export const ownStudies = (w: World, personId: Id): Schooling => drawnSchooling(
 
 /** Null in a game where abilities do not grow, and for nobody. */
 export function originOf(w: World, personId: Id): Origin | null {
-  const person = w.persons[personId];
+  const person = personOf(w, personId);
   return person === undefined || !w.pack.params.abilities.grows ? null : originOfPerson(w, person);
 }
 
@@ -263,7 +263,7 @@ export function abilityFor(post: ExecArea | 'ceo'): Ability {
 
 /** The five potentials somebody is born with, before age or a career has told on them. */
 export function bornPotential(w: World, personId: Id): number[] {
-  const person = w.persons[personId];
+  const person = personOf(w, personId);
   if (person === undefined) throw new Error(`unknown person ${personId}`);
   if (person.flat !== undefined) return ABILITIES.map(() => person.flat!);
   const origin = originOfPerson(w, person);
@@ -280,7 +280,7 @@ export interface Learnt { ahead: number; taught: { ability: Ability; adds: numbe
  * and never for somebody of a game where abilities do not grow. How they have grown up counts for what they can do, never for how far they may go.
  */
 export function startCareer(w: World, personId: Id, learnt: Learnt = { ahead: 0, taught: null }): void {
-  const person = w.persons[personId];
+  const person = personOf(w, personId);
   if (person === undefined || person.flat !== undefined || person.abilities !== undefined) return;
   const origin = originOfPerson(w, person);
   const all = ABILITIES.map((ability, index) => {
@@ -301,7 +301,7 @@ const downToTenThousandths = (x: number) => Math.floor(x * 10_000 + 1e-6) / 10_0
 
 /** The ten numbers of somebody alive, written down if they were not yet; null in a game where abilities do not grow. */
 function growing(w: World, personId: Id): { person: Person; abilities: number[] } | null {
-  const person = w.persons[personId];
+  const person = personOf(w, personId);
   if (!w.pack.params.abilities.grows || person === undefined || person.deathDay !== null) return null;
   startCareer(w, personId);
   return person.abilities === undefined ? null : { person, abilities: person.abilities };

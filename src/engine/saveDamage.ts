@@ -348,6 +348,12 @@ const isPart = (x: unknown) => typeof x === 'number' && x >= 0 && x <= 1;
 /** Whether it is a list of that many numbers from 0 to 1. */
 const areParts = (x: unknown, howMany: number): x is number[] => Array.isArray(x) && x.length === howMany && x.every(isPart);
 
+/**
+ * What somebody was born with. It is a part of 1 for nearly everybody, and a little less than nothing or more than all for one in seven hundred: what they can do is a part of 1 only once studies and
+ * traits are added (`bornWith`), and that is written of whoever comes to be played, or is played no more, as it is.
+ */
+const areGifts = (x: unknown): boolean => Array.isArray(x) && x.length === ABILITIES.length && x.every((gift) => typeof gift === 'number' && gift >= -1 && gift <= 2);
+
 /** The abilities of a person, however they are kept, and their schooling: only what is there. */
 function abilityDamage(what: string, person: Record<string, unknown>, { success }: AbilityParams, problems: string[]): void {
   const { abilities, flat, raises, schooling } = person;
@@ -450,7 +456,7 @@ function studiedDamage(what: string, studied: unknown, w: World, problems: strin
 function kinDamage(what: string, person: Record<string, unknown>, w: World, problems: string[]): void {
   const { gifts, adopted, wed, upbringing, ills, placed } = person;
   const { health } = w.pack.params;
-  if (gifts !== undefined && !areParts(gifts, ABILITIES.length)) problems.push(`${what}.gifts: not ${ABILITIES.length} parts of 1`);
+  if (gifts !== undefined && !areGifts(gifts)) problems.push(`${what}.gifts: not ${ABILITIES.length} gifts`);
   if (adopted !== undefined && adopted !== true) problems.push(`${what}.adopted: not true`);
   if (wed !== undefined) {
     const { to, day, ownWorth, warmth, lately, coldSince } = isRecord(wed) ? wed : {};
@@ -629,9 +635,11 @@ function lifeDamage(w: World, problems: string[]): void {
     if (!isRecord(record)) problems.push(`player.${name}: not a record`);
     else for (const [key, one] of Object.entries(record)) if (!isRecord(one) || !isSound(key, one)) problems.push(`player.${name}.${key}: not whole`);
   };
-  each('lifeCards', lifeCards, (key, { id, defId, personId, companyId, openedDay, deadlineDay, cash, theirM }) => isOwn(key, id) && defOf(defId) !== undefined && isId(companyId)
+  each('lifeCards', lifeCards, (key, { id, defId, personId, companyId, openedDay, deadlineDay, cash, theirM, feeM }) => isOwn(key, id) && defOf(defId) !== undefined && isId(companyId)
     // With nobody to name, the words of one about somebody would have a gap.
-    && isId(personId) && (personId === null) === (defOf(defId)!.who.length === 0) && isPastDay(openedDay, w.day) && Number.isSafeInteger(deadlineDay) && (deadlineDay as number) >= (openedDay as number) && (deadlineDay as number) <= (openedDay as number) + w.pack.params.lifeEvents.answerDays && isMoney(cash) && (theirM === undefined || isMoney(theirM)));
+    && isId(personId) && (personId === null) === (defOf(defId)!.who.length === 0) && isPastDay(openedDay, w.day) && Number.isSafeInteger(deadlineDay) && (deadlineDay as number) >= (openedDay as number) && (deadlineDay as number) <= (openedDay as number) + w.pack.params.lifeEvents.answerDays && isMoney(cash) && (theirM === undefined || isMoney(theirM))
+    // An offer says how much, and nothing else does.
+    && (defOf(defId)!.needs.includes('offerWaits') ? isMoney(feeM) && companyId !== null : feeM === undefined));
   each('lifeLoans', lifeLoans, (key, { id, defId, option, personId, companyId, sum, openedDay, endDay }) => {
     const loan = defOf(defId)?.options[option as number]?.always.find((effect) => effect.k === 'loan');
     return isOwn(key, id) && loan !== undefined && isId(personId) && (personId === null) === (defOf(defId)!.who.length === 0) && isId(companyId) && isMoney(sum) && isPastDay(openedDay, w.day)
@@ -708,7 +716,7 @@ const MOST_CONTRACT_YEARS = 10;
 /** Who lends their face to a company, and the profile of who is played. That those they name are there, and in order, is for `checkPublic`. */
 function publicDamage(w: World, problems: string[]): void {
   const isSoon = (day: unknown) => Number.isSafeInteger(day) && (day as number) >= 0 && (day as number) <= w.day + MOST_CONTRACT_YEARS * 366;
-  const isDeal = (one: unknown) => isRecord(one) && Number.isSafeInteger(one.personId) && isAmount(one.feeM) && isAmount(one.paid) && isPastDay(one.since, w.day) && isSoon(one.until) && (one.renews === undefined || one.renews === true);
+  const isDeal = (one: unknown) => isRecord(one) && Number.isSafeInteger(one.personId) && isAmount(one.feeM) && isAmount(one.paid) && (one.nowM === undefined || (isAmount(one.nowM) && (one.nowM as number) <= (one.feeM as number))) && isPastDay(one.since, w.day) && isSoon(one.until) && (one.renews === undefined || one.renews === true);
   for (const [key, company] of Object.entries<unknown>(w.companies)) {
     const { faces, drawn } = isRecord(company) ? company : {};
     if (drawn !== undefined && !(Number.isFinite(drawn) && (drawn as number) > 0)) problems.push(`companies.${key}.drawn: not the customers that somebody known has brought`);

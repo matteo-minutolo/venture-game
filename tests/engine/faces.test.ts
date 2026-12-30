@@ -586,7 +586,7 @@ describe('it is no way to take money out of one’s own companies', () => {
     expect(facesOf(c)[0]!.feeM).toBe(4 * worth);
     transferShares(w, c.id, c.ceoId, me, 800);
     stepPublicMonth(w);
-    expect(facesOf(c)[0]!.feeM).toBeLessThanOrEqual(worth);
+    expect(facesOf(c)[0]!.nowM).toBeLessThanOrEqual(worth);
     // An heir who lent their face to a company of the family, at the price of who was well known.
     const { son } = addFamily(w), own = shared(w, me, 600, mkPerson(w).id).c;
     w.persons[son]!.repPublic = 0.8;
@@ -594,8 +594,49 @@ describe('it is no way to take money out of one’s own companies', () => {
     passOn(w, son, 'retired');
     stepPublicMonth(w);
     // Private from the first day, with nobody who follows them: the company has nothing to pay for.
-    expect(facesOf(own).map(({ feeM }) => feeM)).toEqual([0]);
+    expect(facesOf(own).map(({ nowM }) => nowM)).toEqual([0]);
     sound(w);
+  });
+
+  it('a cut is told once, lasts as long as its reason, and what was agreed is still what was agreed', () => {
+    const { w, me } = open(3_000_000), { c } = shared(w, me, 1_000), agreed = Math.floor(0.7 * faceWorth(w, c, me)), from = w.news.length, follow = (n: number) => { w.player!.publicLife.followers = n; stepPublicMonth(w); };
+    signFace(w, c.id, me, agreed);
+    const told = () => w.news.slice(from).filter(({ kind }) => kind === 'faceCut');
+    stepPublicMonth(w);
+    expect([facesOf(c)[0]!.nowM, told()]).toEqual([undefined, []]);
+    follow(300_000);
+    const cut = facesOf(c)[0]!.nowM!;
+    expect(cut).toBeLessThan(agreed);
+    expect(told().map(({ data, companyId, concernsPlayer }) => [companyId, data.feeM, concernsPlayer])).toEqual([[c.id, cut, true]]);
+    stepCompanyMonth(w, c);
+    expect([facesOf(c)[0]!.paid, w.player!.publicLife.earned]).toEqual([cut, cut]);
+    expect(publicLifeView(w, me)!.deals).toMatchObject([{ feeM: cut, agreedM: agreed }]);
+    follow(200_000);
+    follow(3_000_000);
+    expect(facesOf(c)[0]).toMatchObject({ feeM: agreed, nowM: agreed });
+    expect(publicLifeView(w, me)!.deals[0]!.agreedM).toBeUndefined();
+    follow(200_000);
+    expect(told()).toHaveLength(1);
+    sound(w);
+  });
+
+  it('nobody goes on for another year for nothing who was to be paid', () => {
+    const { w, me } = open(), { spouse } = addFamily(w), { c } = shared(w, me, 1_000);
+    w.persons[spouse]!.repPublic = 0.7;
+    w.pack.params.publicLife.market.spread = 0;
+    const { payM } = faceAnswer(w, c, spouse);
+    for (const isRed of [false, true]) {
+      c.faces = [];
+      signFace(w, c.id, spouse, payM);
+      expect(applyCommand(w, { c: 'keepFace', companyId: c.id, personId: spouse, renews: true })).toEqual({ ok: true });
+      if (isRed) c.history.forEach((month) => (month.profit = -1));
+      w.day += 40;
+      stepPublicMonth(w);
+      expect(facesOf(c)[0]!.nowM ?? payM).toBe(isRed ? 0 : payM);
+      w.day = facesOf(c)[0]!.until;
+      stepPublicMonth(w);
+      expect(facesOf(c)).toHaveLength(isRed ? 0 : 1);
+    }
   });
 
   it('closed, bought or broke, it pays nobody any more; and the player is told', () => {
@@ -734,6 +775,15 @@ describe('what the pages read', () => {
       expect(row(invented), asked.kind).toMatchObject({ tie: 'rival', answer: { comes: false, why: 'rival' } });
       expect(row(invented).opinion).not.toBeNull();
     }
+    // Nor does their place, sorted by what they think of the player: whatever that is, they stand where who is not known to think anything does.
+    const order = () => soughtView(w, me, { ...asking, post: post(c), sort: 'opinion', among: 'known' }).rows.map(({ person }) => person.id), was = order();
+    note(w, real, me, 'savedCompany');
+    note(w, cold, me, 'lostMoney');
+    note(w, real, me, 'madeRich');
+    expect(order()).toEqual(was);
+    const hired = () => soughtView(w, me, { ...asking, post: { kind: 'cLevel', companyId: c.id, area: 'commercial' }, sort: 'opinion', among: 'known' }).rows.map(({ person }) => person.id), stood = hired();
+    for (let i = 0; i < 3; i++) note(w, cold, me, 'lostMoney');
+    expect(hired()).toEqual(stood);
     // Nor do the reasons of an answer to a bargain, whoever is asked.
     w.pack.params.search!.dislike.never = -1;
     const [lia, pia] = [star(w, 4), star(w, 4)];

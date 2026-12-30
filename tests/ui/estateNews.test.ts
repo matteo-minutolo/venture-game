@@ -10,7 +10,7 @@ const M = 100_000_00;
 const DATA: Record<EstateNewsKind, EstateNews['data'][]> = {
   willWritten: [{ how: 'first' }, { how: 'changed' }], willMended: [{}],
   giftMade: [{ cash: M }, { companies: 1, tax: M }, { cash: M, companies: 3, tax: 0 }], giftAnswers: [{ cash: M }, { owed: M, n: 5 }],
-  headDied: [{ age: 87 }, { age: 87, last: 1 }], headRetired: [{ age: 66 }], inherited: [{ cash: M, companies: 2 }, { companies: 1 }, { companies: 12, debt: 5 * M }, {}, { none: 1 }], slighted: [{}], reconciled: [{}],
+  headDied: [{ age: 87 }, { age: 87, last: 1 }], headRetired: [{ age: 66 }], inherited: [{ cash: M, companies: 2 }, { companies: 1 }, { companies: 12, debt: 5 * M }, {}, { none: 1 }], spouseInherited: [{ sum: 702 * M, from: 'Rinaldo Sanna', fromId: 9, fromSex: 'm', relation: 'parent', large: 1 }, { sum: M, from: 'Ada Sanna', fromId: 9, fromSex: 'f', companies: 2 }], slighted: [{}], reconciled: [{}],
   seatsPassed: [{ n: 1 }, { n: 3 }], seatsLeft: [{ n: 1 }, { n: 14 }, { n: 1, voting: 1 }, { n: 12, voting: 1 }], leaderless: [{}], affairsClosed: [{}, { sum: M }], promiseCut: [{}], contactsPassed: [{ n: 1 }, { n: 12 }],
   estateTax: [{ tax: M }, { tax: 5 * M, n: 5, part: M }], taxPart: [{ part: M, left: 2 * M }], taxOver: [{}], taxWaits: [{ left: 2 * M }], taxShort: [{ part: 2 * M, cash: M, date: '2043-04-01' }, { part: 2 * M, cash: M, date: '2043-04-01', none: 1 }], taxSale: [{ sum: M }], estateSold: [{ companies: 1 }, { companies: 4 }],
   pactMade: [{}], pactRenewed: [{ n: 5 }], pactLeft: ['chose', 'esteem', 'sold', 'parted', 'died'].map((why) => ({ why })), pactLed: [{}], pactOver: [{}],
@@ -49,6 +49,8 @@ describe('the news of what one leaves', () => {
     expect(say('estateSold', { companies: 2 })).toBe('Elena Ferri non ha lasciato nessuno che possa ereditare: le quote di 2 aziende vanno in vendita, e le comprano altri.');
     expect(say('inherited', {})).toBe('Elena Ferri aveva più debiti che beni. Non ricevi niente, e non devi niente.');
     expect(say('giftMade', { companies: 1 })).toBe('Hai donato a Elena Ferri le quote di un’azienda.');
+    expect(say('spouseInherited', { sum: 7_023 * M, from: 'Rinaldo Sanna', fromSex: 'm', relation: 'parent' })!.replaceAll('\u00a0', ' ')).toBe('Tua moglie Elena Ferri ha ereditato € 702,3 mln da suo padre, Rinaldo Sanna. È tutto suo.');
+    expect(say('spouseInherited', { sum: M, from: 'Ada Sanna', fromSex: 'f', companies: 1 }, HIM)!.replaceAll('\u00a0', ' ')).toBe('Tuo marito Dario Conti ha ereditato € 100.000 da Ada Sanna, contando le quote di un’azienda. È tutto suo.');
     expect(say('pactLed', {}, null)).toBe('Ora guidi tu il patto su Officine Alba.');
   });
 

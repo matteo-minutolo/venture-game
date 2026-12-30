@@ -1338,10 +1338,11 @@ export const it = {
     round: 'Aumento di capitale',
     toRound: 'Vedi e sottoscrivi',
     begin: 'Da dove cominciare',
-    beginLinks: { deals: 'Vedi gli aumenti aperti', market: 'Cerca un’azienda' },
+    beginLinks: { deals: 'Vedi gli aumenti aperti', market: 'Cerca un’azienda', houses: 'Vedi le grandi famiglie' },
     beginSteps: {
       deals: 'Guarda gli aumenti di capitale aperti: entri in un’azienda mettendoci soldi nuovi.',
       market: 'Cerca nel mercato: le aziende in borsa si comprano e si rivendono subito, le altre no.',
+      houses: 'Conosci le grandi famiglie: con un matrimonio, o dopo anni da soci, diventano tue alleate.',
       time: 'Fai scorrere il tempo. Le spese personali escono dalla cassa ogni mese.',
     },
     warning: {

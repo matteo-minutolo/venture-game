@@ -12,8 +12,9 @@ import { divide, slightsOf } from '../../src/engine/estate';
 import { settleDeath } from '../../src/engine/people';
 import { duesOf, taxParts, worthForTax } from '../../src/engine/estateTax';
 import { fameOf } from '../../src/engine/fame';
+import { notePaid } from '../../src/engine/founded';
 import { ideaQuality } from '../../src/engine/founding';
-import { openMotion } from '../../src/engine/governance';
+import { isBoardVoting, openMotion } from '../../src/engine/governance';
 import { livingCostM, livingCosts } from '../../src/engine/household';
 import { mayTrade } from '../../src/engine/inside';
 import { checkInvariants } from '../../src/engine/invariants';
@@ -36,7 +37,7 @@ import { ABILITIES, ESTATE_NEWS, WORLD } from '../../src/engine/types';
 import type { Id, NewsKind, World } from '../../src/engine/types';
 import { headerView } from '../../src/engine/views';
 import { createSimHandler } from '../../src/worker/handler';
-import { addCharacter, addFounded, addLegacy, addLife, addWork, mkBoard, mkCompany, mkPerson, smallWorld, withPlayer } from './helpers';
+import { addCharacter, addFounded, addLegacy, addLife, addWork, mkBoard, mkCompany, mkFund, mkHolding, mkPerson, smallWorld, withPlayer } from './helpers';
 
 vi.mock('../../src/engine/estate', { spy: true });
 beforeEach(() => void vi.resetAllMocks());
@@ -192,6 +193,77 @@ describe('what passes', () => {
     expect(founded).not.toHaveProperty('payers');
     expect(founded.lead).toEqual({ personId: son, payM: 2_000_00 });
     whole(w);
+  });
+
+  it('a board whose vote is ended by another heir on the day somebody is chosen follows the shares that day, and the game can be saved', () => {
+    const ended = { groups: 0, companies: 0 };
+    for (const kind of ['electChair', 'ceoPay', 'course'] as const) for (const said of ['yes', 'no'] as const) for (const isGroup of [false, true]) {
+      // Of a holding the board sees to its chair and seats alone.
+      if (isGroup && kind !== 'electChair') continue;
+      const { w, me, son } = scene();
+      const [fund, other] = [mkFund(w).id, mkFund(w).id];
+      const holders: [Id, number][] = [[me, 8_000], [fund, 2_000]];
+      const c = isGroup ? mkHolding(w, { ceoId: me, holders }) : mkCompany(w, { stage: 'growth', ceoId: mkPerson(w).id, foundedDay: w.day - 3_000 });
+      if (!isGroup) for (const [id, n] of holders) issueShares(w, c.id, id, n);
+      syncBoard(w, c, { direct: true });
+      if (c.board === null) continue;
+      const seats = c.board.seats.filter(({ holderId }) => holderId !== me);
+      const m = openMotion(w, c.id, kind, null, kind === 'course' ? { course: 0 } : kind === 'ceoPay' ? { payM: 5_000_00 } : { personId: seats.at(-1)!.personId });
+      // While it votes, the seat of who has sold stays where it is.
+      transferShares(w, c.id, fund, other, 2_000);
+      for (const { personId } of seats) m.votes[personId] = said;
+      // Everybody has been asked already.
+      w.day += 3;
+      die(w);
+      if (m.status !== 'open') continue;
+      goOnAs(w, son);
+      if (!isBoardVoting(w, c)) ended[isGroup ? 'groups' : 'companies'] += 1;
+      whole(w);
+    }
+    expect(Math.min(ended.groups, ended.companies)).toBeGreaterThan(0);
+  });
+
+  it('somebody born with a little less than nothing for an ability is who they were, and the game opens again', () => {
+    const { w, son } = scene();
+    const person = w.persons[son]!, rest = { ...person };
+    delete rest.gifts;
+    // Of the world, and so with what they were born with worked out and not written: one in seven hundred is out of the scale by a little.
+    const found = Array.from({ length: 20_000 }, (_unused, i) => 500_000 + i).find((id) => giftsOf(w, { ...rest, id, familyId: id }).some((gift) => gift < 0 || gift > 1));
+    expect(found).toBeDefined();
+    setExtra(person, 'gifts', giftsOf(w, { ...rest, id: found!, familyId: found! }));
+    const can = () => ABILITIES.flatMap((ability) => Object.values(abilityOf(w, son, ability))), before = can();
+    die(w);
+    goOnAs(w, son);
+    can().forEach((x, i) => expect(x).toBeCloseTo(before[i]!, 3));
+    whole(w);
+  });
+
+  it.each(['dead', 'retired'] as const)('shares the heir had bought from the founder brought nothing into the company: the game goes on, and opens again, once the founder is %s', (how) => {
+    const { w, me, son } = scene();
+    const c = addFounded(w), founded = w.player!.founded![c.id]!, before = founded.own;
+    aged(w, me, 66);
+    transfer(w, WORLD, son, 80_000_00, 'seed');
+    transfer(w, son, me, 60_000_00, 'purchase');
+    transferShares(w, c.id, me, son, 2_000);
+    notePaid(w, c.id, son, 2_000, 60_000_00);
+    expect(founded.payers).toEqual({ [son]: { shares: 2_000, paid: 60_000_00 } });
+    if (how === 'retired') expect(applyCommand(w, { c: 'retire', heirId: son, tax: retirementTerms(w)!.tax })).toEqual({ ok: true });
+    else {
+      die(w);
+      goOnAs(w, son);
+    }
+    expect(founded).toMatchObject({ own: Math.min(before + 60_000_00, founded.paidIn) });
+    expect(founded.own).toBeLessThanOrEqual(founded.paidIn);
+    whole(w);
+    expect(deserialize(serialize(w)).player!.founded![c.id]).toMatchObject({ own: founded.own });
+  });
+
+  it('a game saved with more of the founder\'s in a company than was paid in opens, with no more than that', () => {
+    const { w } = scene();
+    const c = addFounded(w), { paidIn } = w.player!.founded![c.id]!;
+    const saved = serialize(w).replace(`"own":${paidIn}`, `"own":${paidIn + 60_000_00}`);
+    expect(saved).toContain(`"own":${paidIn + 60_000_00}`);
+    expect(deserialize(saved).player!.founded![c.id]).toMatchObject({ own: paidIn, paidIn });
   });
 
   it('nobody who has inherited shares of an idea sells them sooner than the founder could', () => {

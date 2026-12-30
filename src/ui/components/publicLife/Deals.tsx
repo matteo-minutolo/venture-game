@@ -16,7 +16,7 @@ const t = publicPage.deals;
 
 /** `other`: whom it is with, as the other side reads it. `ending`: what is asked before it is ended. */
 export function DealRow({ deal, mark, who, other, worth, ending, onSaid }: { deal: FaceDealView; mark: ReactNode; who: ReactNode; other: string; worth: ReactNode; ending: Pick<Proposal, 'title' | 'text' | 'note' | 'done'>; onSaid(text: string): void }) {
-  const run = useStore((s) => s.run), [refusal, setRefusal] = useState<string | null>(null), { companyId, person, feeM, untilIso, renews } = deal, on = { companyId, personId: person.id };
+  const run = useStore((s) => s.run), [refusal, setRefusal] = useState<string | null>(null), { companyId, person, feeM, agreedM, untilIso, renews } = deal, on = { companyId, personId: person.id };
   const keep = async (goesOn: boolean) => {
     const why = await run({ c: 'keepFace', ...on, renews: goesOn }, { quiet: true });
     setRefusal(why === null ? null : it.errors[why]);
@@ -27,6 +27,7 @@ export function DealRow({ deal, mark, who, other, worth, ending, onSaid }: { dea
       <div>
         <p className="public-who">{who}</p>
         <p className="num">{fill(t.terms, { pay: fmtPay(feeM), date: fmtDate(untilIso) })}</p>
+        {agreedM !== undefined && <p className="quiet num">{fill(t.cut, { agreed: fmtPay(agreedM) })}</p>}
         <p className="quiet num">{worth}</p>
         {refusal !== null && <p className="refusal" role="alert">{refusal}</p>}
       </div>

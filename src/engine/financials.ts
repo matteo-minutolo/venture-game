@@ -11,7 +11,7 @@ import { endLean, duePayM } from './founded';
 import { isByIdea, noteGrown, noteWork, valueOf } from './ideaWorth';
 import { isHolding } from './holdings';
 import { stepMarketView, stepNameFactor } from './knowledge';
-import { seatFeeM } from './jobs';
+import { seatFeeM, seatFeesM } from './jobs';
 import { balance, transfer } from './ledger';
 import { customersLost, productAgeing, roomPush } from './longRun';
 import { agreedPayM } from './mandate';
@@ -269,13 +269,13 @@ export function stepCompanyMonth(w: World, c: Company): void {
   // The pay of those at the top is a cost like the others: in the accounts, hence in
   // the burn, the runway, the yearly profit and the value of an established company.
   // So is who is paid to be in its advertising.
-  const pay = teamPayM(w, c) + facesPayM(c);
+  const fees = seatFeesM(w, c), pay = teamPayM(w, c, fees) + facesPayM(c);
   if (isRunByPlayer(w, c)) count(w, 'costs', movedBy(w, () => -monthlyCosts(w, c, sector)));
   c.costsM = monthlyCosts(w, c, sector) + pay;
   transfer(w, WORLD, c.id, c.revenueM, 'revenue');
   transfer(w, c.id, WORLD, c.costsM - pay, 'costs');
   if (isByIdea(w, c)) noteWork(w, c.id, c.costsM - payOfTheirs(w, c) - c.revenueM);
-  payTeamMonth(w, c);
+  payTeamMonth(w, c, fees);
   payFacesMonth(w, c);
   improveProduct(w, c);
 

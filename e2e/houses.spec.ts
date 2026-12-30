@@ -1,7 +1,7 @@
 /** The great families in the browser: the page stays within the window, what a wedding does is said before it is done, and one's own becomes one of them. */
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
-import { openWorld, runTill, watchErrors } from './helpers';
+import { newGame, openWorld, runTill, watchErrors } from './helpers';
 
 const go = (page: Page, name: RegExp) => page.getByRole('navigation').getByRole('link', { name }).click();
 /** What the browser would have to scroll to show: nothing, for each part of the game scrolls by itself. */
@@ -99,5 +99,44 @@ test('a wedding and a separation say what they do between the families; and one�
   await page.getByRole('link', { name: 'Vedi le grandi famiglie' }).click();
   await expect(page.getByRole('tab', { name: /Bruni/ })).toHaveAttribute('aria-selected', 'true');
   await expect(page.getByTestId('house')).toContainText('Una grande famiglia dal 2027.');
+  expect(errors).toEqual([]);
+});
+
+test('a new game names them among the first things to do, with the way there', async ({ page }) => {
+  await newGame(page, { start: 'medium' });
+  const steps = page.locator('.steps').getByRole('listitem');
+  await expect(steps).toHaveCount(4);
+  for (const size of [{ width: 1920, height: 1080 }, { width: 1280, height: 720 }]) {
+    await page.setViewportSize(size);
+    expect(await beyond(page)).toEqual([0, 0]);
+  }
+  await steps.getByRole('link', { name: 'Vedi le grandi famiglie' }).click();
+  await expect(page.getByTestId('house-start')).toBeInViewport({ ratio: 1 });
+});
+
+test('what husband or wife inherits is told with its sum; it is in the house, on their card, and in what the family has', async ({ page }) => {
+  test.setTimeout(180_000);
+  const errors = watchErrors(page);
+  await openWorld(page, 'lifeInLaws');
+  const told = page.getByText(/ha ereditato €\s[\d.,]+\s(mln|mld) da su[oa] (padre|madre), /);
+  // On 1 January, a year from the beginning.
+  await runTill(page, async () => (await told.count()) > 0, '3', 120_000);
+  await page.keyboard.press('Space');
+  const [, sum] = /ha ereditato (€\s[\d.,]+\s\p{L}+) da/u.exec((await told.first().textContent())!)!;
+  expect(sum).toBeTruthy();
+  await expect(told.first()).toContainText('È tutto suo.');
+  await go(page, /^Famiglia/);
+  for (const close of await page.getByTestId('great-day').getByRole('button', { name: 'Chiudi' }).all()) await close.click();
+  await page.getByRole('tab').nth(1).click();
+  await expect(page.locator('.family-told')).toContainText(/Ha circa €\s[\d.,]+\s(mln|mld), fra soldi e quote: è tutto suo/);
+  expect(await beyond(page)).toEqual([0, 0]);
+  await page.getByRole('button', { name: 'Grandi famiglie', exact: true }).click();
+  await expect(page.getByTestId('house')).toContainText(/possiede circa €\s[\d.,]+\s(mln|mld) \(di cui tuoi circa/);
+  await page.getByRole('button', { name: 'Casa', exact: true }).click();
+  await page.getByRole('tab').nth(1).click();
+  await page.locator('.family-told h2 a').click();
+  await expect(page.getByTestId('person-wealth')).toContainText(/€\s[\d.,]+/);
+  await expect(page.getByTestId('person-story')).toContainText('Eredita €');
+  await expect(page.getByRole('main')).not.toContainText(/[{}]|undefined|NaN/);
   expect(errors).toEqual([]);
 });

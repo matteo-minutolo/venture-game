@@ -167,12 +167,18 @@ describe('what a save may hold of who has founded', () => {
     ['a company nobody remembers', (w) => { const { [id]: c } = w.player!.founded!; w.player!.founded = { 99999: { ...c!, id: 99999 } }; }, 'neither there nor remembered'],
     ['more shares kept than the player has', (w) => (kept(w).pool = 9_501), 'shares are kept or promised'],
     ['more spent than was paid in', (w) => (kept(w).worked = kept(w).paidIn + 1), 'more than was paid in'],
-    ['more of the player\'s than was paid in', (w) => (kept(w).own = kept(w).paidIn + 1), 'more than was paid in'],
   ])('refuses %s', (_, damage, named) => {
     const w = structuredClone(good);
     damage(w);
     expect(problemsInSave(w).join('\n')).toContain(named);
     expect(() => deserialize(serialize(w))).toThrow(SaveError);
+  });
+
+  it('mends, on opening, more of the player\'s than was paid in: a fault of ours left it so in games already saved; the engine must not make another', () => {
+    const w = structuredClone(good);
+    kept(w).own = kept(w).paidIn + 1;
+    expect(problemsInSave(w).join('\n')).toContain('more than was paid in');
+    expect(kept(deserialize(serialize(w))).own).toBe(kept(w).paidIn);
   });
 
   it.each<[string, unknown]>([

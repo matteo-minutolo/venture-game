@@ -2,6 +2,7 @@
  * The passage of time: calls the steps of every module in a fixed order.
  * Changing the order changes the history of every seed.
  */
+import { companyAt } from './beside';
 import { stepAbilitiesYear } from './abilities';
 import { heldBy } from './blocs';
 import { followRound, removeIndependent, seatIndependent, setChair, syncBoard } from './board';
@@ -74,7 +75,7 @@ const SEEKING_SALE_DAYS = 365;
 /** Runs the step for every company of today that works, by ascending id, skipping those that end meanwhile. */
 function forEachCompany(w: World, step: (c: Company) => void): void {
   for (const id of [...w.companyIds]) {
-    const company = w.companies[id];
+    const company = companyAt(w, id);
     if (company !== undefined) step(company);
   }
 }

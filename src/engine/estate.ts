@@ -12,7 +12,7 @@ import { foundOf, isMinor, kinOf, relationOf, relativesOf, spouseOf } from './ki
 import { balance, transfer } from './ledger';
 import { carriesOn, houseOf, playedHouse } from './houses';
 import { slightHouses } from './houseTies';
-import { tellEstate } from './legacy';
+import { tellEstate, tellSpouseHeir } from './legacy';
 import type { EstateTold } from './legacy';
 import { WORLD } from './types';
 import type { Bequest, Cents, EstatePart, Id, Relation, World } from './types';
@@ -273,6 +273,7 @@ export function settleEstate(w: World, deadId: Id, parts: EstatePart[]): EstateP
     const debt = debts[i]! + (dues.get(part.personId) ?? 0);
     if (debt > 0) part.debt = debt;
     if (part.personId === w.playerId) tellPlayer(w, deadId, part);
+    else tellSpouseHeir(w, deadId, part.personId, () => ({ sum: hadBy(w, part) - part.tax - debt, companies: part.shares.length }));
     payAtOnce(w, part, deadId, debts[i]!);
   });
   // The weight of the kind is that of who has just less than enough: a part of it, and three times it for nothing at all.

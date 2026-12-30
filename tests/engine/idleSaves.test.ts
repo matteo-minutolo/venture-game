@@ -41,8 +41,8 @@ const OF_14 = ['v14-83a0a19.vgsave', '40bb1f88ad6c2d12feb6445ac528a5d8a326d44442
 const OF_15 = ['v15-9d68d9a.vgsave', '801811536fec7b3a98e9cc9797813c2260438abb213d2f7b8bb7b139d3b23d97'] as const;
 /** And that of the engine published last with that version (31540167), whose player has found people by name among everybody. */
 const OF_SEARCH = ['v15-ricerca.vgsave', '666c54da7ac84ae3b02c9931390a6f66f2a7f43a11efee3089ca91d5709b5e03'] as const;
-/** And that of version 16 as it was before it was published (3485e87e), whose world has great families. */
-const OF_16 = ['v16-3485e87.vgsave', '8e2142ec0eeb443343466e5ad778ebe6b955bed0ec4c15b92ea1b8e6b97650f4'] as const;
+/** And that of version 16 as it was published (dab9501a), whose world has great families. */
+const OF_16 = ['v16-dab9501.vgsave', '8e2142ec0eeb443343466e5ad778ebe6b955bed0ec4c15b92ea1b8e6b97650f4'] as const;
 
 it('is held to every save there is', () => {
   const names = readdirSync(folder).filter((name) => /^v\d+-/.test(name));

@@ -5,7 +5,7 @@
  * it, and each has taught them something by then.
  */
 import { learn, startCareer } from './abilities';
-import { postsChanged, postsHeld } from './beside';
+import { companyAt, howMany, postsChanged, postsHeld, tallyOfPosts } from './beside';
 import { dayFromIso, ymd } from './calendar';
 import { meet, meetThoseOf, noteCareer } from './careers';
 import { healthAttention } from './health';
@@ -77,6 +77,7 @@ export function addRole(w: World, role: Role): void {
   }
   const at = posts.findIndex((r) => compareRoles(r, role) > 0);
   posts.splice(at === -1 ? posts.length : at, 0, { ...role });
+  postsChanged(w, personId);
   startCareer(w, personId);
   const { playerId } = w;
   const company = w.companies[companyId];
@@ -100,10 +101,8 @@ export function removeRole(
   if (!stays) creditExperience(w, personId, [posts[at]!]);
   if (company !== undefined) noteCareer(w, posts[at]!, company);
   if (posts.length > 1) posts.splice(at, 1);
-  else {
-    delete w.roles[personId];
-    postsChanged(w, personId);
-  }
+  else delete w.roles[personId];
+  postsChanged(w, personId);
 }
 
 /** Drops every post held in the company by the people it names (CEO, executives, directors). */
@@ -155,7 +154,7 @@ interface Lesson {
  */
 function lessonsOf(w: World, { personId, companyId, kind, area, sinceDay }: Role): Lesson[] {
   const { abilities: { experienceY }, team: { attention } } = w.pack.params;
-  const c = w.companies[companyId];
+  const c = companyAt(w, companyId);
   // Who has a group does no work there that teaches anything: it is done in its companies.
   if (c !== undefined && isHolding(c)) return [];
   const isHard = c !== undefined && (HARD_STAGES.includes(c.stage) || c.distressMonths > 0);
@@ -266,7 +265,7 @@ export function attentionCost(
   const { attention, attentionPerVacantPost } = w.pack.params.team;
   // Of most posts nothing else has to be known.
   if (role.kind === 'cLevel' || role.kind === 'chair') return weighsOn(w, role.personId, attention[role.kind]);
-  const c = w.companies[role.companyId];
+  const c = companyAt(w, role.companyId);
   if (role.kind === 'director' && c?.ceoId === role.personId) return 0;
   if (role.kind !== 'ceo' || c === undefined) return weighsOn(w, role.personId, attention[role.kind]);
   if (isHolding(c)) return weighsOn(w, role.personId, holdingAttention(w, role.personId, c));
@@ -285,6 +284,11 @@ export function weighsOn(w: World, personId: Id, points: number): number {
 
 /** The points of all their posts, of the course they follow, of what life takes of them, and of the profile they see to. */
 export function attentionOf(w: World, personId: Id): number {
+  const { attention } = w.pack.params.team, tally = tallyOfPosts(w, personId);
+  // Whoever leads no company, nearly everybody: so many posts of each kind, each of which takes the same wherever it is.
+  if (personId !== w.playerId && howMany(tally, 'ceo') === 0 && Number.isInteger(attention.cLevel + attention.chair + attention.director)) {
+    return studyAttention(w, personId) + howMany(tally, 'cLevel') * attention.cLevel + howMany(tally, 'chair') * attention.chair + howMany(tally, 'director') * attention.director;
+  }
   let points = studyAttention(w, personId) + lifeAttention(w, personId) + healthAttention(w, personId) + publicAttention(w, personId);
   for (const role of rolesOf(w, personId)) points += attentionCost(w, role);
   return points;

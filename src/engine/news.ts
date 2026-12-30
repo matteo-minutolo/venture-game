@@ -30,8 +30,9 @@ export function concernsPlayer(w: World, companyId: Id | null, personId: Id | nu
 /** Drops the oldest entry not about the player when there are too many. */
 function trim(w: World): void {
   if (w.news.length - w.playerNewsCount <= KEPT_ENTRIES) return;
-  const [gone] = w.news.splice(w.news.findIndex((n) => !n.concernsPlayer), 1);
-  keepOfHouses(w, gone!);
+  const at = w.news.findIndex((n) => !n.concernsPlayer);
+  // The first of all goes without moving the thousands after it.
+  keepOfHouses(w, (at === 0 ? w.news.shift() : w.news.splice(at, 1)[0])!);
 }
 
 /** What is about the great families, once the log lets go of it, is kept apart for many years (`HouseParams.news.keptYears`): few lines, and what they tell goes on for longer than anything else. By day. */
@@ -66,6 +67,8 @@ const MILESTONES: readonly NewsKind[] = [
   'seatChanged', 'acquired', 'ipo', 'bankrupt', 'liquidated', 'overtaken', 'playerYear', 'tieChanged', 'married', 'parted', 'childCame', 'relativeDied',
   'holdingFounded', 'holdingEnded',
 ];
+/** What husband or wife has inherited, if it was much. */
+const isFortune = ({ kind, data }: News): boolean => kind === 'spouseInherited' && data.large === 1;
 /** Of what changes in a group, that somebody left with a branch of it. */
 const isBreakUp = ({ kind, data }: News): boolean => kind === 'groupChanged' && data.what === 'branch';
 /**
@@ -122,7 +125,7 @@ export function foldPlayerNews(w: World): void {
     const isFirst = bought > 0 && !known.has(purchase);
     if (isFirst) known.add(purchase);
     // What stays whole is told once: it is in no sum.
-    if (isFirst || MILESTONES.includes(n.kind) || isBreakUp(n) || isOfPassage(w, n) || ((n.personId === played || n.personId === w.playerId) && !passes(n))) {
+    if (isFirst || MILESTONES.includes(n.kind) || isBreakUp(n) || isFortune(n) || isOfPassage(w, n) || ((n.personId === played || n.personId === w.playerId) && !passes(n))) {
       kept.push(n);
       continue;
     }

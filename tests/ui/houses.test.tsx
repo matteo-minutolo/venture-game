@@ -3,7 +3,7 @@
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import type { Id } from '../../src/engine/types';
-import type { GreatDayView, HousesView, HouseView } from '../../src/engine/viewTypes';
+import type { GreatDayView, HousesView, HouseView, OverviewView } from '../../src/engine/viewTypes';
 import { alliedText, greatDayText } from '../../src/i18n/greatDays';
 import { feudText } from '../../src/i18n/houseFeuds';
 import { houseNewsText } from '../../src/i18n/houseNews';
@@ -108,13 +108,41 @@ describe('the great families', () => {
     expect(commands(w)).toEqual([{ c: 'offerPeace', familyId: 88, cost: 300_000_00 }]);
   });
 
-  test.each([['feudFresh', /troppo fresca/], ['houseBitter', /ti stima troppo poco per fare la pace/], [null, /in cassa/i]] as const)('peace that cannot be made says why (%s)', async (block, says) => {
-    PAGES[88] = { ...HOUSE_AT_FEUD, may: { alliance: 'houseTied', peace: { cost: block === null ? 9_000_000_00 : 300_000_00, block } } };
+  test.each([['feudFresh', /troppo fresca.*Potrai offrirla dal 1º febbraio 2059/], ['houseBitter', /ti stima troppo poco per fare la pace.*Prima bisogna che cambi idea.*chiedi di fare pace, o di passare del tempo insieme/], [null, /in cassa/i]] as const)('peace that cannot be made says why (%s)', async (block, says) => {
+    PAGES[88] = { ...HOUSE_AT_FEUD, may: { alliance: 'houseTied', peace: { cost: block === null ? 9_000_000_00 : 300_000_00, block, ...(block === 'feudFresh' && { fromIso: '2059-02-01' }) } } };
     await open();
     await click(row(/Morandi/));
     expect((button(/^Offri la pace/) as HTMLButtonElement).disabled).toBe(true);
     expect(page()).toMatch(says);
+    // A price is no use to who may not pay it yet: it is there only where it is the money that is missing.
+    expect(button(/^Offri la pace/).textContent!.includes('€')).toBe(block === null);
     PAGES[88] = HOUSE_AT_FEUD;
+  });
+
+  test('where it is their esteem that is missing, the way there is their card, where one may ask', async () => {
+    PAGES[88] = { ...HOUSE_AT_FEUD, may: { alliance: 'houseTied', peace: { cost: 300_000_00, block: 'houseBitter' } } };
+    await open();
+    await click(row(/Morandi/));
+    await click(within(screen.getByTestId('house')).getByRole('link', { name: 'Vai alla scheda di Ivo Morandi' }));
+    expect(useStore.getState()).toMatchObject({ screen: 'person', params: { personId: HOUSE_AT_FEUD.head.person.id, ask: true } });
+    PAGES[88] = HOUSE_AT_FEUD;
+  });
+
+  test('a new game names them among the first things to do, with the way there; one of before does not', async () => {
+    const QUIET = FakeWorker.answers.overview as OverviewView;
+    FakeWorker.answers.overview = { ...QUIET, houseId: HOUSE_MINE.familyId };
+    await play('overview');
+    const steps = screen.getByText('Da dove cominciare').closest('section')!;
+    expect(within(steps).getAllByRole('listitem')).toHaveLength(4);
+    expect(steps.textContent).toContain('Conosci le grandi famiglie');
+    await click(within(steps).getByRole('link', { name: 'Vedi le grandi famiglie' }));
+    expect(screen.getAllByRole('tab').length).toBeGreaterThan(1);
+    expect(screen.getByTestId('house')).toBeTruthy();
+    cleanup();
+    FakeWorker.answers.overview = QUIET;
+    await play('overview');
+    expect(within(screen.getByText('Da dove cominciare').closest('section')!).getAllByRole('listitem')).toHaveLength(3);
+    expect(document.body.textContent).not.toContain('grandi famiglie');
   });
 
   test('a feud over a market says which, and between which companies; an alliance that one has worn says so too', async () => {
@@ -167,6 +195,26 @@ describe('the great families', () => {
     await click(row(/Aldrovandi/));
     expect(page()).toMatch(/Siete soci in Alfa dal 2055: ti presentano la loro gente.*allearvi dal 2065/);
     PAGES[200] = HOUSE_FREE;
+  });
+
+  test('of the doors a third is there where neither of the two opens on somebody to marry', async () => {
+    const door = { familyId: 88, name: 'Morandi', company: { id: 20, name: 'Alfa' }, cost: 40_000_00, isListed: false, isYoung: true as const, hasFree: false };
+    PAGES[HOUSE_MINE.familyId] = { ...HOUSE_MINE, begin: { part: 0.05, years: 10, nearest: door, free: { ...door, familyId: 77, name: 'Serpieri', company: { id: 21, name: 'Beta' }, cost: 58_000_00, hasFree: true } } };
+    await open();
+    const start = screen.getByTestId('house-start').textContent!;
+    expect(start).toMatch(/Con qualcuno da sposareBeta, dei Serpieri: da un socio che venda, circa €.58.mila/);
+    expect(start).toContain('Fra i Serpieri oggi c’è qualcuno che potresti sposare.');
+    PAGES[HOUSE_MINE.familyId] = HOUSE_MINE;
+  });
+
+  test('with all that it takes, it is said when it will be one; and with something missing it is not', async () => {
+    PAGES[HOUSE_MINE.familyId] = { ...HOUSE_MINE, rise: { ...HOUSE_MINE.rise!, counts: true, known: true } };
+    await open();
+    expect(screen.getByTestId('house-rise').textContent).toContain('Se niente cambia, lo diventa il primo giorno del mese prossimo.');
+    cleanup();
+    PAGES[HOUSE_MINE.familyId] = HOUSE_MINE;
+    await open();
+    expect(screen.getByTestId('house-rise').textContent).not.toContain('mese prossimo');
   });
 
   test('open with that of the player, apart from the list while it is not a great one: why the others matter, how one begins, and what it still takes', async () => {
@@ -244,7 +292,7 @@ describe('the great families', () => {
     list = { ...HOUSES, mine: { ...HOUSES.mine!, worth: { low: 500_000_000_00, high: 520_000_000_00 }, own: { low: 16_000_000_00, high: 18_000_000_00 } }, rows: HOUSES_MANY.rows.map((one) => (one.tie === null && !one.isMine ? { ...one, mayAlly: true } : one)) };
     await open();
     expect(screen.getAllByText('Potete allearvi').length).toBeGreaterThan(0);
-    expect(row(/Bruni/).textContent).toMatch(/di cui tuoi circa €.17(,0)?.mln/);
+    expect(row(/Bruni/).textContent).toMatch(/tuoi circa €.17(,0)?.mln/);
     cleanup();
     list = { ...HOUSES, mine: { ...HOUSES.mine!, worth: { low: 500, high: 520 }, own: { low: 500, high: 500 } } };
     await open();

@@ -106,6 +106,7 @@ const NEWS_KEYS: Record<NewsKind, { open: string[]; money: string[] }> = {
   headDied: { open: ['age', 'last'], money: [] },
   headRetired: { open: ['age'], money: [] },
   inherited: { open: ['cash', 'companies', 'debt', 'none'], money: [] },
+  spouseInherited: { open: ['sum', 'fromId', 'from', 'fromSex', 'relation', 'companies', 'large'], money: [] },
   slighted: { open: [], money: [] },
   reconciled: { open: [], money: [] },
   seatsPassed: { open: ['n'], money: [] },
@@ -141,7 +142,7 @@ const NEWS_KEYS: Record<NewsKind, { open: string[]; money: string[] }> = {
   allianceWorn: { open: [...OF_HOUSES, ...OF_MARKETS, 'over'], money: [] }, mayAlly: { open: [...OF_HOUSES, 'company'], money: [] },
   talksOver: { open: ['name', 'how', 'post'], money: [] },
   // Of public life everything is public but what is paid, which is for who is close to the company, or is paid.
-  popularityChanged: { open: ['stars', 'way'], money: [] }, faceSigned: { open: ['name'], money: ['feeM'] }, faceOver: { open: ['name', 'how'], money: [] },
+  popularityChanged: { open: ['stars', 'way'], money: [] }, faceSigned: { open: ['name'], money: ['feeM'] }, faceCut: { open: ['name'], money: ['feeM'] }, faceOver: { open: ['name', 'how'], money: [] },
   publicTalk: { open: ['fact', 'name', 'beyond'], money: [] }, publicAnswer: { open: ['how', 'went'], money: [] }, publicPrize: { open: ['name'], money: [] },
   houseTieOver: { open: [...OF_HOUSES, 'tie', 'how'], money: [] },
   prestigeChanged: { open: [...OF_HOUSES, 'stars', 'way'], money: [] },

@@ -298,6 +298,7 @@ const LOOPS: Record<string, [times: number, what: string]> = {
   'memory.ts': [3, 'every: who sits on a board is named; works: how many idle people a world keeps, and who led companies in saves of before'],
   'family.ts': [1, 'works: people with a post, on the first day'],
   'lifeFits.ts': [2, 'works: strangers who lead or direct; every holding for which the player decides: who is in it with them'],
+  'commands.ts': [1, 'every: which boards are voting on the day somebody else is played'],
   'challenges.ts': [1, 'works: a product that is overtaken'],
   'identities.ts': [1, 'every: two companies have never the same name'],
   'mna.ts': [4, 'works: buyers of a sector, and who is bought by chance; every holding: who buys as one of the world, and who is bought whole by a fund, as it is (`offerForHoldings`)'],
@@ -336,7 +337,7 @@ const LOOPS: Record<string, [times: number, what: string]> = {
 
 it('every loop over companies has said what it does with holdings', () => {
   const root = new URL('../../src/engine/', import.meta.url);
-  const GOES_THROUGH = /w\.companyIds|companiesById\(w|everyCompany\(w|holdingsById\(w|w\.holdingIds(?!\.length)|Object\.(values|keys|entries)(<[^>]*>)?\(w\.companies\)|in w\.companies\b/;
+  const GOES_THROUGH = /w\.companyIds|companiesById\(w|companiesInOrder\(w|everyCompany\(w|holdingsById\(w|w\.holdingIds(?!\.length)|Object\.(values|keys|entries)(<[^>]*>)?\(w\.companies\)|in w\.companies\b/;
   const found = Object.fromEntries(readdirSync(root, { recursive: true }).map(String).filter((name) => name.endsWith('.ts') && !name.startsWith('migrations')).flatMap((name) => {
     const times = readFileSync(new URL(name, root), 'utf8').split('\n').filter((line) => GOES_THROUGH.test(line)).length;
     return times === 0 ? [] : [[name, times]];

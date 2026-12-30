@@ -14,6 +14,7 @@ export const relations: Record<Relation, { m: string; f: string }> = {
   siblingInLaw: { m: 'cognato', f: 'cognata' }, stepParent: { m: 'patrigno', f: 'matrigna' }, stepChild: { m: 'figliastro', f: 'figliastra' },
   ancestor: { m: 'antenato', f: 'antenata' }, descendant: { m: 'discendente', f: 'discendente' }, relative: { m: 'parente', f: 'parente' },
 };
+export { relations as relationWords };
 /** «tua madre», «tuo nipote». */
 export const yourRelation = (relation: Relation, sex: 'm' | 'f'): string => `${sex === 'm' ? 'tuo' : 'tua'} ${relations[relation][sex]}`;
 export const relationWord = (relation: Relation, sex: 'm' | 'f'): string => relations[relation][sex];

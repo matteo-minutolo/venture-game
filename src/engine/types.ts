@@ -718,6 +718,8 @@ export interface FaceDeal {
   until: Day;
   /** So far, before tax. */
   paid: Cents;
+  /** What is paid today in place of `feeM`, by a company of the player's to them or to a relative: no more than it is worth to it (faces.ts). As much as `feeM` once it is worth that again; absent if it has never been less. */
+  nowM?: Cents;
   /** It goes on for another year when it is over, if both still want it. */
   renews?: true;
 }
@@ -979,11 +981,11 @@ export const HOLDING_NEWS: readonly HoldingNews[] = ['holdingFounded', 'holdingE
  * (seats, companies left without who led them, what waited for an answer, shares promised, contacts); the tax; pacts; and, of old games, the years that are certain, who has come, and the end.
  */
 export type EstateNews =
-  | 'willWritten' | 'willMended' | 'giftMade' | 'giftAnswers' | 'headDied' | 'headRetired' | 'inherited' | 'slighted' | 'reconciled'
+  | 'willWritten' | 'willMended' | 'giftMade' | 'giftAnswers' | 'headDied' | 'headRetired' | 'inherited' | 'spouseInherited' | 'slighted' | 'reconciled'
   | 'seatsPassed' | 'seatsLeft' | 'leaderless' | 'affairsClosed' | 'promiseCut' | 'contactsPassed' | 'estateTax' | 'taxShort' | 'taxPart' | 'taxOver' | 'taxWaits' | 'taxSale' | 'estateSold'
   | 'pactMade' | 'pactRenewed' | 'pactLeft' | 'pactLed' | 'pactOver' | 'yearsAhead' | 'lineEnds' | 'descendantsCame' | 'dynastyEnded';
 export const ESTATE_NEWS: readonly EstateNews[] = [
-  'willWritten', 'willMended', 'giftMade', 'giftAnswers', 'headDied', 'headRetired', 'inherited', 'slighted', 'reconciled',
+  'willWritten', 'willMended', 'giftMade', 'giftAnswers', 'headDied', 'headRetired', 'inherited', 'spouseInherited', 'slighted', 'reconciled',
   'seatsPassed', 'seatsLeft', 'leaderless', 'affairsClosed', 'promiseCut', 'contactsPassed', 'estateTax', 'taxShort', 'taxPart', 'taxOver', 'taxWaits', 'taxSale', 'estateSold',
   'pactMade', 'pactRenewed', 'pactLeft', 'pactLed', 'pactOver', 'yearsAhead', 'lineEnds', 'descendantsCame', 'dynastyEnded',
 ];
@@ -1014,8 +1016,8 @@ export const HOUSE_NEWS: readonly HouseNews[] = ['houseRose', 'houseFell', 'hous
  * Of public life (publicLife.ts, `tellPublic`, which says what each has); `personId` is whom it is about. How popular somebody is has changed by a star; somebody lends their face to a company, or does no more;
  * what they have done is talked about, by a fact of the game (`PublicFact`); what they have answered; a prize. Of who has a real name only that they lend their face to a company, and that they do no more.
  */
-export type PublicNews = 'popularityChanged' | 'faceSigned' | 'faceOver' | 'publicTalk' | 'publicAnswer' | 'publicPrize';
-export const PUBLIC_NEWS: readonly PublicNews[] = ['popularityChanged', 'faceSigned', 'faceOver', 'publicTalk', 'publicAnswer', 'publicPrize'];
+export type PublicNews = 'popularityChanged' | 'faceSigned' | 'faceCut' | 'faceOver' | 'publicTalk' | 'publicAnswer' | 'publicPrize';
+export const PUBLIC_NEWS: readonly PublicNews[] = ['popularityChanged', 'faceSigned', 'faceCut', 'faceOver', 'publicTalk', 'publicAnswer', 'publicPrize'];
 
 /** An entry of the event log (kept by news.ts). */
 export interface News {

@@ -1,7 +1,7 @@
 /** The home of the player: the portraits of who lives in it, one beside the other as on a wall, and under them what there is to know and to do for the one chosen. */
 import { useId, useRef, useState } from 'react';
 import type { KeyboardEvent, ReactNode } from 'react';
-import type { Id } from '../../../engine/types';
+import type { Estimate, Id } from '../../../engine/types';
 import type { CharacterView, ChildView, FamilyAskView, FamilyView } from '../../../engine/viewTypes';
 import { askText, coupleText, illText, relationWord } from '../../../i18n/family';
 import { familyPage as t } from '../../../i18n/familyPage';
@@ -15,6 +15,7 @@ import { Said } from '../Said';
 import { Child } from './Child';
 import { Closeness, Parting, Together, Wedding, OfHouse } from './Couple';
 import { Arrivals } from '../estate/Arrivals';
+import { moneyText } from '../estate/words';
 import { Days } from './Days';
 import { Feels } from './Feels';
 import { GreatDays } from './GreatDays';
@@ -28,6 +29,9 @@ import { Wish } from './Wish';
 type Chosen = Id | 'meet' | 'wish';
 /** Before this nobody asks what a child thinks of them. */
 const SPEAKS_FROM = 4;
+/** Of less than this nothing is said of what husband or wife has. */
+const WORTH_TELLING = 1_000_00;
+const middleOf = ({ low, high }: Estimate): number => (low + high) / 2;
 interface Frame { key: Chosen; name: string; what: string; age: number; asks: boolean; isAway?: boolean }
 
 function Costs({ costs }: { costs: FamilyView['costs'] }) {
@@ -121,6 +125,7 @@ export function Home({ family, me }: { family: FamilyView; me: CharacterView }) 
           <h2><PersonLink id={partner.person.id} name={nameOf(partner.person)} /></h2>
           <p className="quiet num">{fill(coupleText(t.since[spouse === null ? 'courted' : 'wed'], me.sex, partner.person.sex), { date: fmtDate(partner.sinceIso) })}</p>
           <OfHouse house={partner.house} />
+          {spouse !== null && middleOf(spouse.worth) >= WORTH_TELLING && <p className="quiet num">{fill(t.spouseWorth, { worth: moneyText(middleOf(spouse.worth)) })}</p>}
           <Closeness couple={partner} mySex={me.sex} coldUntilIso={spouse?.coldUntilIso ?? null} />
         </>,
         <>

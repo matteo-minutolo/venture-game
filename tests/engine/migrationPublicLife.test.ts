@@ -17,12 +17,12 @@ import type { World } from '../../src/engine/types';
 import { mkPerson, NO_PUBLIC, PUBLIC_NUMBERS, smallWorld, withPlayer } from './helpers';
 import { estateMovesOf, fingerprintOf16, playOn } from './playOn';
 
-/** Made with `scripts/make-old-save.ts … estate` by the engine of version 16 as it was before the great families were published (3485e87e): to be made again by the one that is. */
-const text = gunzipSync(readFileSync(new URL('../fixtures/v16-3485e87.vgsave', import.meta.url))).toString('utf8');
+/** Made with `scripts/make-old-save.ts … estate` by the engine of version 16 as it was published (dab9501a). */
+const text = gunzipSync(readFileSync(new URL('../fixtures/v16-dab9501.vgsave', import.meta.url))).toString('utf8');
 /* eslint-disable @typescript-eslint/no-explicit-any -- old saves have no type */
 const opened = (): any => { const raw = JSON.parse(text); unpackColumns(raw); return raw; };
 
-describe('v16-3485e87.vgsave', () => {
+describe('v16-dab9501.vgsave', () => {
   it('keeps everything there was, and has only what is new besides', () => {
     const before = toOneRate(opened()), w = deserialize(text), { pack: { params, ...pack }, version, player, ...others } = before;
     expect(version).toBe(16);
@@ -35,7 +35,7 @@ describe('v16-3485e87.vgsave', () => {
 
   it('has nothing of a player where nobody plays', () => expect(toPublicLife({ ...opened(), player: null }).player).toBeNull());
 
-  /** What the engine of version 16 (3485e87e) makes of its own save, with a player who does all that one could: with no reload and with one every 97 days. */
+  /** What the engine of version 16 (dab9501a) makes of its own save, with a player who does all that one could: with no reload and with one every 97 days. */
   const EXPECTED = 'f24e3af0f86dcbe40a55129051d67aa9afb3f1c4f3f666090f853e4ac5adfde7';
 
   it.each([null, 97])('goes on for 800 days as with its own engine, opened again every so many days: %s', (reloadEvery) => {
@@ -91,6 +91,14 @@ describe('what a save may hold of it', () => {
     damage(w);
     expect(problemsInSave(w).join('\n')).toContain(named);
     expect(() => deserialize(serialize(w))).toThrow(SaveError);
+  });
+
+  it.each(['x', -5, 1.5, null])('refuses a card that offers %s a month', (feeM) => {
+    const w = structuredClone(good), id = 9_001;
+    w.player!.lifeCards = { [id]: { id, defId: 'unVoltoPerUnAnno', personId: null, companyId: second!.id, openedDay: w.day, deadlineDay: w.day + 10, cash: 5, feeM: 5_000_00 } };
+    expect(problemsInSave(w).filter((problem) => problem.includes('lifeCards'))).toEqual([]);
+    (w.player!.lifeCards[id] as unknown as Loose).feeM = feeM;
+    expect(problemsInSave(w).join('\n')).toContain('lifeCards');
   });
 
   it('spoils of the numbers of the pack are refused one at a time', () => {

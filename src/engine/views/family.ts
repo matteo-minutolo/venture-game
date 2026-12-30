@@ -25,7 +25,7 @@ import type {
   ArrivalsView, AdoptionView, ChildView, ChildWord, ConditionView, CourtGestureView, CourtshipView, CoupleView, FamilyAskView, FamilyView, GreatDayView, PartnersView, PlacesView, SpouseView, TreeNode, TreeView,
 } from '../viewTypes';
 import { stateOf } from './common';
-import { weddingTieView } from './houses';
+import { publicWealth, weddingTieView } from './houses';
 import { lifePerson } from './news';
 
 const isPlaying = (w: World, obs: Id): boolean => stateOf(w, obs) !== null && familyGoesOn(w);
@@ -57,7 +57,7 @@ function spouseView(w: World, me: Id): SpouseView | null {
   if (wed === undefined) return null;
   const { shares, ...terms } = separationTerms(w) ?? { grown: 0, settlement: 0, cash: 0, shares: [] };
   return {
-    ...coupleView(w, wed.to, wed.day, wed.warmth ?? 0, wed.lately ?? []),
+    ...coupleView(w, wed.to, wed.day, wed.warmth ?? 0, wed.lately ?? []), worth: publicWealth(w, wed.to),
     coldUntilIso: wed.coldSince === undefined ? null : isoFromDay(addMonths(wed.coldSince, w.pack.params.marriage.cold.months)),
     separation: { ...terms, esteem: w.pack.params.bonds.weights.left, hasChildren: kinOf(w, w.playerId!).children.some((id) => kinOf(w, wed.to).children.includes(id)), shares: shares.map((one) => ({ ...one, companyName: w.companies[one.companyId]?.name ?? '' })) },
   };

@@ -6,7 +6,7 @@
  * reaches prices only through the accounts and the slow opinions that follow.
  */
 import { abilityFor, abilityOf } from './abilities';
-import { personOf } from './beside';
+import { isAtWork, personOf, tallyOfPosts } from './beside';
 import { isPlayersTeam, leansTowards, likingSeen } from './bonds';
 import { isYearStart, monthsBetween, quarterStart, ymd } from './calendar';
 import { blocOf } from './blocs';
@@ -67,7 +67,7 @@ const fullName = (p: Person) => `${p.firstName} ${p.lastName}`;
 const isOperative = (role: Role) => role.kind === 'ceo' || role.kind === 'cLevel';
 
 function hasOperativePost(w: World, personId: Id): boolean {
-  return rolesOf(w, personId).some(isOperative);
+  return isAtWork(tallyOfPosts(w, personId));
 }
 
 /** Whether the person could be offered a post: alive, run by the game, young enough and holding no operative post. */
@@ -788,11 +788,11 @@ function stepLeaving(w: World, c: Company): boolean {
     if (c.ceoId === w.playerId) swayed = [...noted(w, 'team', movedBy(w, () => (goes() ? -1 : 0))), ...swayOf(w, 'team', personId, () => (goes() ? -1 : 0))];
     return goes();
   };
-  const tooOld = (personId: Id) => age(w, w.persons[personId]!) >= t.retireAge && retiresNow(w, personId, newYear);
+  const tooOld = (personId: Id) => age(w, personOf(w, personId)!) >= t.retireAge && retiresNow(w, personId, newYear);
   const alone = hiresAlone(w, c);
   let left = false;
 
-  if (w.persons[c.ceoId] !== undefined && decides(c.ceoId)) {
+  if (personOf(w, c.ceoId) !== undefined && decides(c.ceoId)) {
     const how = tooOld(c.ceoId) ? 'retired' : quits(c.ceoId, t.ceoQuitYearly) ? 'resigned' : null;
     if (how !== null && !succession(w, c, how)) appointCeo(w, c, null, how);
   }

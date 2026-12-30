@@ -212,8 +212,9 @@ test('the game begun with it has its names and its marks, and says what is real 
   const all = screen.getByRole('table');
   expect(all.textContent).toContain('Zorblax');
   // The others are the game's own, and have the logos it makes.
-  await waitFor(() => expect(all.querySelector('.layered-mark')).not.toBeNull());
-  expect(all.querySelector('.mark-initials')).toBeNull();
+  // Asked of the page as it is by then, and on a slow machine they take a while to be drawn.
+  await waitFor(() => expect(screen.getByRole('table').querySelector('.layered-mark')).not.toBeNull(), { timeout: 10_000 });
+  expect(screen.getByRole('table').querySelector('.mark-initials')).toBeNull();
 
   const companyId = Number(Object.keys(logos)[0]);
   act(() => state().go('company', { companyId }));

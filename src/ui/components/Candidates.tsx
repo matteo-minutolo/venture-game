@@ -110,7 +110,7 @@ function List({ company, view, opening, outgoing, onDone }: Pick<Props, 'company
       {asking !== null && (opening === 'ceo' ? (
         <BargainConfirm
           post={{ kind: 'ceo', companyId: company.id }} person={asking.person} asked={{ payM: asking.payM, sharesPermille: asking.sharesPermille ?? 0 }} onDone={close} onCancel={() => setAsking(null)}
-          about={(terms, figureOf, hasTalked) => proposalOf(company, view, opening, asking.person, terms, figureOf, hasTalked || asking.sharesPermille !== undefined, relationsCount ? outgoing : null)}
+          about={(terms, figureOf, hasTalked) => ({ ...proposalOf(company, view, opening, asking.person, terms, figureOf, hasTalked || asking.sharesPermille !== undefined, relationsCount ? outgoing : null), isVoted: true })}
         />
       ) : <ConfirmDialog proposal={toSit(asking)} onDone={() => close(toSit(asking).done)} onCancel={() => setAsking(null)} />)}
     </>

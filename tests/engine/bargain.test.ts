@@ -1,6 +1,6 @@
 /** Bargaining with whoever is to be hired: what they say to the terms the player names, what a yes looks like beforehand, and what holds once it is agreed. */
 import { beforeEach, describe, expect, it } from 'vitest';
-import { agreedWith, areTalksShut, bargainRules, checkTalks, mindOf, talksOf, whysOf } from '../../src/engine/bargain';
+import { agreedWith, areTalksShut, bargainRules, checkTalks, mindOf, patienceOf, talksOf, whysOf } from '../../src/engine/bargain';
 import { note, opinionOf } from '../../src/engine/bonds';
 import { addMonths, isoFromDay, ymd } from '../../src/engine/calendar';
 import { issueShares } from '../../src/engine/captable';
@@ -56,13 +56,15 @@ beforeEach(() => {
   toFound = { kind: 'founding', sectorId: w.pack.sectors[0]!.id };
 });
 
-const { room: { hire: ROOM }, leaves: LEAVES } = rawFittizioIt.params.bargain;
+const { room: { hire: ROOM }, named: { hire: NAMED } } = rawFittizioIt.params.bargain;
 /** The part of what they first ask that is `off` of it less. */
 const less = ({ payM, sharesPermille }: AskTerms, off: number): AskTerms => ({ payM: Math.round(payM * (1 - off)), sharesPermille: Math.round(sharesPermille * (1 - off)) });
 const name = (post: SoughtPost, personId: Id, terms: AskTerms): CommandResult => applyCommand(w, { c: 'nameTerms', post, personId, ...terms });
 const first = (post: SoughtPost, id: Id): AskTerms => matterOf(w, post, id)!.first;
 /** How much of what they ask first they would give up, 0..1: what the player is never told. */
 const gives = (post: SoughtPost, id: Id): number => ROOM * mindOf(w, matterOf(w, post, id)!);
+/** How much beyond that they bear to be asked, as a part of the same. */
+const bears = (post: SoughtPost, id: Id): number => ROOM * patienceOf(w, matterOf(w, post, id)!);
 const row = (post: SoughtPost, id: Id): SoughtView | undefined =>
   soughtView(w, me, { post, among: 'market', name: '', sort: 'ability', onlyComing: false, offset: 0, limit: 100 }).rows.find(({ person }) => person.id === id);
 const coming = (post: SoughtPost): Id[] =>
@@ -103,7 +105,7 @@ describe('what they say', () => {
     for (const id of coming(forFinance)) {
       const asked = first(forFinance, id), mind = gives(forFinance, id);
       saying(() => {
-        name(forFinance, id, less(asked, mind + 0.5 * LEAVES * ROOM));
+        name(forFinance, id, less(asked, mind + 0.9 * bears(forFinance, id)));
         const { theirs } = talksOf(w, forFinance, id)!;
         expect(theirs.payM).toBeLessThan(asked.payM);
         expect(theirs.payM).toBeGreaterThanOrEqual(Math.floor(asked.payM * (1 - mind)));
@@ -111,7 +113,7 @@ describe('what they say', () => {
         halfway++;
       });
       saying(() => {
-        expect(name(forFinance, id, less(asked, mind + 1.2 * LEAVES * ROOM))).toEqual(OK);
+        expect(name(forFinance, id, less(asked, mind + 1.1 * bears(forFinance, id)))).toEqual(OK);
         expect(areTalksShut(w, forFinance, id)).toBe(true);
         expect(agreedWith(w, forFinance, id)).toBeNull();
         left++;
@@ -122,7 +124,7 @@ describe('what they say', () => {
 
   it('two rounds, then take it or leave it', () => {
     const [id] = coming(forFinance) as [Id];
-    const asked = first(forFinance, id), beyond = less(asked, gives(forFinance, id) + 0.3 * LEAVES * ROOM);
+    const asked = first(forFinance, id), beyond = less(asked, gives(forFinance, id) + 0.3 * bears(forFinance, id));
     expect(name(forFinance, id, beyond)).toEqual(OK);
     expect(name(forFinance, id, beyond)).toEqual(OK);
     const { theirs } = talksOf(w, forFinance, id)!;
@@ -194,16 +196,40 @@ describe('what a yes looks like beforehand', () => {
     });
   });
 
-  it('likely is mostly a yes, and who may well leave is risky', () => {
+  const EACH = Array.from({ length: Math.round(100 * NAMED) }, (_, i) => (i + 1) / 100);
+  const part = <T>(group: readonly T[], is: (one: T) => boolean): number => group.filter(is).length / Math.max(1, group.length);
+
+  it('likely is mostly a yes, and who may well leave is risky; and each is seen in a tenth of what may be named', () => {
     w.talent.push(...Array.from({ length: 60 }, () => mkPerson(w).id));
-    const all = [0.02, 0.04, 0.05, 0.06, 0.07, 0.08, 0.09, 0.1, 0.12, 0.15].flatMap(tried);
-    const [likely, open, risky] = (['likely', 'open', 'risky'] as const).map((word) => all.filter((one) => one.likely === word));
-    for (const group of [likely!, open!, risky!]) expect(group.length).toBeGreaterThan(30);
-    const part = (group: typeof all, said: string) => group.filter((one) => one.said === said).length / group.length;
-    expect(part(likely!, 'yes')).toBeGreaterThan(0.65);
-    expect(part(likely!, 'leaves')).toBeLessThan(0.02);
-    expect(part(risky!, 'leaves')).toBeGreaterThan(0.4);
-    expect(part(open!, 'leaves')).toBeLessThan(0.4);
+    const all = EACH.flatMap(tried);
+    const [likely, open, risky] = (['likely', 'open', 'risky'] as const).map((word) => all.filter((one) => one.likely === word)) as [typeof all, typeof all, typeof all];
+    for (const group of [likely, open, risky]) expect(group.length).toBeGreaterThan(all.length / 10);
+    expect(part(likely, ({ said }) => said === 'yes')).toBeGreaterThan(0.65);
+    expect(part(likely, ({ said }) => said === 'leaves')).toBeLessThan(0.02);
+    expect(part(risky, ({ said }) => said === 'leaves')).toBeGreaterThan(0.25);
+    expect(part(open, ({ said }) => said === 'leaves')).toBeLessThan(0.15);
+  });
+
+  it('at the least that may be named many leave, a little under what they ask nobody; and who always names it has less for it than who judges', () => {
+    w.talent.push(...Array.from({ length: 160 }, () => mkPerson(w).id));
+    const left = (off: number) => part(tried(off), ({ said }) => said === 'leaves');
+    expect(left(0.06)).toBeLessThanOrEqual(0.02);
+    expect(left(NAMED)).toBeGreaterThanOrEqual(0.25);
+    expect(left(NAMED)).toBeLessThanOrEqual(0.6);
+    /** What is saved on who was wanted, two rounds each: nothing on who has left. */
+    const saves = (off: (id: Id) => number) => {
+      const all = coming(forFinance).map((id) => saying(() => {
+        const asked = first(forFinance, id);
+        for (let i = 0; i < 2; i++) name(forFinance, id, less(asked, off(id)));
+        const agreed = agreedWith(w, forFinance, id);
+        return agreed === null ? 0 : 1 - agreed.payM / asked.payM;
+      }));
+      return all.reduce((sum, x) => sum + x, 0) / all.length;
+    };
+    const judged = saves((id) => Math.max(0, ...EACH.filter((off) => bargainView(w, me, forFinance, id, less(first(forFinance, id), off))!.likely === 'likely')));
+    expect(judged).toBeGreaterThan(1.1 * saves(() => NAMED));
+    expect(judged).toBeGreaterThan(0.045);
+    expect(judged).toBeLessThan(0.075);
   });
 
   it('says nothing of a trait not discovered, though it counts', () => {
@@ -211,7 +237,7 @@ describe('what a yes looks like beforehand', () => {
     const greedy = structuredClone(w), easy = structuredClone(w);
     greedy.persons[id]!.traits = ['avido', 'negoziatore'];
     easy.persons[id]!.traits = ['accomodante', 'generoso'];
-    const seen = (world: World) => Array.from({ length: 13 }, (_, i) => bargainView(world, me, forFinance, id, less(first(forFinance, id), i / 100)));
+    const seen = (world: World) => Array.from({ length: 21 }, (_, i) => bargainView(world, me, forFinance, id, less(first(forFinance, id), i / 100)));
     expect(seen(greedy)).toEqual(seen(easy));
     const mind = (world: World) => mindOf(world, matterOf(world, forFinance, id)!);
     expect(mind(greedy)).toBeLessThan(mind(easy));
@@ -326,7 +352,7 @@ describe('what is agreed', () => {
   it('never below the least that somebody is asked by all that count together', () => {
     for (const id of coming(forFinance)) {
       const asked = first(forFinance, id);
-      for (let i = 0; i < 2; i++) name(forFinance, id, less(asked, ROOM));
+      for (let i = 0; i < 2; i++) name(forFinance, id, less(asked, i === 0 ? NAMED : 0.15));
       const agreed = agreedWith(w, forFinance, id);
       if (agreed !== null) expect(agreed.payM).toBeGreaterThanOrEqual(Math.round(asked.payM * (1 - ROOM)));
     }
@@ -465,6 +491,29 @@ it('a game begun before there was any goes by a copy of its numbers', () => {
   const old = structuredClone(w);
   delete old.pack.params.bargain;
   expect(bargainRules(old)).toEqual(rawFittizioIt.params.bargain);
+});
+
+it('a game of the first days of bargaining, with what was on the table, opens and goes on with the numbers of today', () => {
+  const [id, other, third] = coming(forFinance) as [Id, Id, Id], { rounds, days, shutMonths, halfway, room, moves } = structuredClone(rawFittizioIt.params.bargain);
+  w.pack.params.bargain = { rounds, days, shutMonths, halfway, leaves: 0.5, room, moves };
+  const asked = first(forFinance, id), said = { payM: Math.ceil((asked.payM * 0.95) / 5000) * 5000, sharesPermille: 0 };
+  w.player!.talks = [
+    { post: forFinance, personId: id, first: asked, theirs: said, mine: less(asked, 0.1), rounds: 1, since: w.day, until: w.day + 20, isPushed: true },
+    { post: forFinance, personId: other, first: first(forFinance, other), theirs: first(forFinance, other), rounds: 1, since: w.day, until: w.day + 20, how: 'over' },
+  ];
+  const text = serialize(w);
+  w = deserialize(text);
+  mine = w.companies[mine.id]!;
+  expect(serialize(w)).toBe(text);
+  const { leaves, ...now } = bargainRules(w) as ReturnType<typeof bargainRules> & { leaves?: number };
+  expect([now, leaves]).toEqual([rawFittizioIt.params.bargain, 0.5]);
+  expect(bargainView(w, me, forFinance, id)).toMatchObject({ theirs: said, roundsLeft: 1, block: null, isPushed: true, least: { payM: Math.ceil(asked.payM * (1 - NAMED)) } });
+  expect(areTalksShut(w, forFinance, other)).toBe(true);
+  expect(name(forFinance, id, { payM: said.payM - 100, sharesPermille: 0 })).toEqual(OK);
+  expect(applyCommand(w, { c: 'hireExec', companyId: mine.id, area: 'finance', personId: id, payM: agreedWith(w, forFinance, id)!.payM })).toEqual(OK);
+  expect(name(toLead, third, less(first(toLead, third), 0.05))).toEqual(OK);
+  for (let i = 0; i < 40; i++) advanceDay(w);
+  expect(checkInvariants(w)).toEqual([]);
 });
 
 it('what is wrong with it is found', () => {

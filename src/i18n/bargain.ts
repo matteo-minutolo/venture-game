@@ -25,11 +25,11 @@ export const bargain = {
   range: 'Scegli da {least} a {most}.',
   risk: 'Può accettare, venirti incontro o lasciar perdere. Se lascia perdere, potrete riparlarne solo {again}.', again: 'il mese prossimo',
   rounds: 'Puoi fare ancora {n} proposte.', lastRound: 'Puoi fare ancora una proposta.', noRounds: 'Non puoi fare altre proposte: accetti, o lasci stare.',
-  propose: 'Fai la proposta', take: { us: 'Accetta quello che chiede', them: 'Accetta quello che offre' } satisfies Record<Payer, string>,
+  propose: 'Fai la proposta', waiting: 'Ci pensa…', take: { us: 'Accetta quello che chiede', them: 'Accetta quello che offre' } satisfies Record<Payer, string>,
   /** What they have said. */
   said: {
     yes: '{name} accetta: {terms}.', halfway: '{name} ti viene incontro: {terms}.', stays: { us: '{name} non scende oltre: {terms}.', them: '{name} non sale oltre: {terms}.' } satisfies Record<Payer, string>,
-    left: '{name} lascia perdere. Potrete riparlarne dopo il {date}.', leftRemembers: 'Se ne ricorderà un po’.',
+    left: '{name} lascia perdere. Potrete riparlarne dopo il {date}.', leftRemembers: 'Se ne ricorderà un po’.', pushed: 'Se vi accordate, si ricorderà un po’ che hai tirato sul prezzo.',
   },
   /** What may have moved them, one way or the other: only what the player can tell. */
   why: {
@@ -38,6 +38,8 @@ export const bargain = {
     says: 'Può aver contato questo: {why}.',
   } satisfies { helps: Record<BargainWhy, string>; hinders: Record<BargainWhy, string>; says: string },
   until: 'Vale fino al {date}.',
+  /** Where others vote on it, on a day that may come later. */
+  untilVoted: 'Se lo proponi entro il {date}, vale anche dopo.',
   /** Beside what somebody asks, wherever it is shown. */
   tag: 'dopo aver trattato',
   /** Under a list from which who has left is gone; and on their card, by company. */

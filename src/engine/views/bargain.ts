@@ -28,12 +28,12 @@ export function bargainView(w: World, obs: Id, post: SoughtPost, personId: Id, t
   const state = stateOf(w, obs);
   if (state === null || state.gameOver || w.persons[personId] === undefined) return null;
   const matter = matterOf(w, post, personId), talks = talksOf(w, post, personId) ?? shutWith(w, post, personId), block = bargainBlock(w, post, personId, matter);
-  const first = talks?.first ?? matter?.first ?? NOTHING, theirs = talks?.theirs ?? first, room = bargainRules(w).room[kindOf(post)];
+  const first = talks?.first ?? matter?.first ?? NOTHING, theirs = talks?.theirs ?? first, { room, named } = bargainRules(w), kind = kindOf(post);
   const times = (part: number, round: (x: number) => number): AskTerms => ({ payM: round(first.payM * part), sharesPermille: round(first.sharesPermille * part) });
   return {
-    first, theirs, mine: talks?.mine ?? null, least: times(1 - room, Math.ceil), most: times(1 + room, Math.floor),
+    first, theirs, mine: talks?.mine ?? null, least: times(1 - named[kind], Math.ceil), most: times(1 + room[kind], Math.floor),
     likely: block === null && terms != null && areTerms(w, matter!, theirs, terms) ? likelyOf(w, matter!, terms) : null,
     roundsLeft: block === 'noTalks' || block === 'talksShut' ? 0 : bargainRules(w).rounds - (talks?.rounds ?? 0), untilIso: talks === null ? null : isoFromDay(talks.until), block,
-    why: matter === null ? { helps: [], hinders: [] } : whysOf(w, matter),
+    why: matter === null ? { helps: [], hinders: [] } : whysOf(w, matter), ...(talks?.isPushed === true && { isPushed: true as const }),
   };
 }

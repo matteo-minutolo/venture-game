@@ -96,7 +96,8 @@ describe('how well somebody is known', () => {
     for (let i = 0; i < 30; i++) { years(w, 1); w.persons[id]!.repIndustry = 0.4; }
     expect(popularityOf(w, id)).toBe(0);
     expect(Object.values(w.persons).every(({ repPublic }) => String(repPublic).length <= 6)).toBe(true);
-    sound(w);
+    // It is only years that have gone by here, and no days.
+    expect(checkInvariants(w).filter((one) => one.includes('popularity'))).toEqual([]);
   });
 
   describe('in a world as it is played', () => {

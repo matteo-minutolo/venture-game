@@ -13,6 +13,7 @@ import { careCostM, carryOutHealth, stepHealthMonth, waitsForCare } from './heal
 import { setApart } from './houseTies';
 import { isCloseKin, isMinor, isTold, kinOf, relationOf, spouseOf } from './kin';
 import { isKinId } from './kinIds';
+import { profileCostM } from './publicLife';
 import { carryOutMarriage, spouseCostM, stepMarriageMonth } from './marriage';
 import { boundPeople } from './memory';
 import { carryOutPlacing } from './placing';
@@ -76,11 +77,12 @@ export function stepFamilyYear(w: World): void {
 
 // ---- What it costs
 
-/** What the family of the player costs them a month, part by part: with that way of life, or the player's own of today. */
-export function livingCosts(w: World, lifestyle = w.player?.lifestyle): { own: Cents; spouse: Cents; children: Cents; schools: Cents; care: Cents; house: Cents } {
+/** What the family of the player costs them a month, and who sees to their profile, part by part: with that way of life, or the player's own of today. */
+export function livingCosts(w: World, lifestyle = w.player?.lifestyle): { own: Cents; spouse: Cents; children: Cents; schools: Cents; care: Cents; house: Cents; profile: Cents } {
   const own = lifestyle === undefined ? 0 : w.pack.params.lifestyles[lifestyle];
-  if (!familyGoesOn(w)) return { own, spouse: 0, children: 0, schools: 0, care: 0, house: 0 };
-  return { own, spouse: spouseCostM(w, lifestyle), children: childrenCostM(w, lifestyle), schools: schoolingCostM(w), care: careCostM(w), house: houseCostM(w) };
+  const profile = profileCostM(w);
+  if (!familyGoesOn(w)) return { own, spouse: 0, children: 0, schools: 0, care: 0, house: 0, profile };
+  return { own, spouse: spouseCostM(w, lifestyle), children: childrenCostM(w, lifestyle), schools: schoolingCostM(w), care: careCostM(w), house: houseCostM(w), profile };
 }
 
 /** What the player spends a month to live, all together: whoever takes it, foresees it or shows it asks here. */

@@ -1705,7 +1705,7 @@ export interface FamilyView {
   /** The player's own health, and that of who lives with them where it is known. */
   health: { person: LifePerson; /** Null for the player. */ relation: Relation | null; conditions: ConditionView[] }[];
   /** What living costs a month, part by part. */
-  costs: { own: Cents; spouse: Cents; children: Cents; schools: Cents; care: Cents; house: Cents; total: Cents };
+  costs: { own: Cents; spouse: Cents; children: Cents; schools: Cents; care: Cents; house: Cents; profile: Cents; total: Cents };
   /** What comes in each month for the work of the player, net. */
   incomeM: Cents;
   asks: FamilyAskView[];

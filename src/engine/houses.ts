@@ -15,6 +15,7 @@ import { isInHand, isMinor, kinOf, spouseOf, stepsFrom } from './kin';
 import { HOUSE_DRAW } from './kinIds';
 import { leaveScene } from './memory';
 import { nameSoFar } from './prestige';
+import { publicEvent } from './publicLife';
 import { richestPersons } from './rankings';
 import { mayLeave } from './relatives';
 import { hash01 } from './rng';
@@ -283,6 +284,7 @@ function lookAtPlayed(w: World, rich: Richest, isYearly: boolean): void {
   const { known } = meritsOf(w, house.headId, rich), isFirst = house.great === undefined;
   if (known === null) return;
   house.great = { since: w.day };
+  if (isFirst) publicEvent(w, 'greatHouse');
   tellHouse(w, 'houseRose', familyId, { why: known, ours: 1, ...(isFirst && { first: 1 as const }) }, { personId: house.headId });
 }
 

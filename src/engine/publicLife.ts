@@ -4,12 +4,22 @@
  * always hold. Who lends their face to a company, for how much and how it is agreed is in faces.ts. While `PublicParams.reach` is `none` nothing of it is there, and whoever stays private (`reserved`) plays as if it were not.
  */
 import { beginTalks } from './bargain';
-import { personOf } from './beside';
+import { everyPerson, personOf } from './beside';
+import { addMonths } from './calendar';
 import { closeFacesOf, facesOf, signFace } from './faces';
 import type { Gone } from './jobs';
 import type { LifeEffect } from './lifeCatalogue';
 import type { PublicParams } from './publicPack';
-import type { Cents, Company, CommandResult, ErrorCode, Id, PublicCommand, PublicLife, PublicNews, World } from './types';
+import { fameSalesM, leadFame } from './fame';
+import { everyCompany, isHolding } from './holdings';
+import { bornTo } from './houses';
+import { isReal } from './identities';
+import { isMinor } from './kin';
+import { prestigeOf } from './prestige';
+import { richestPersons } from './rankings';
+import { PRESENCES, PROFILE_CARES } from './types';
+import type { Cents, Company, CommandResult, Day, ErrorCode, Id, Presence, ProfileCare, PublicCommand, PublicEventKind, PublicLife, PublicNews, World } from './types';
+import { annualRevenue } from './valuation';
 import { addWorkNews } from './workIds';
 
 /** As many facts already talked about as are kept in mind. */
@@ -34,23 +44,100 @@ export function followersAt({ followers }: PublicParams, popularity: number): nu
   return Math.round(from <= 0 ? (at - star) * to : from * (to / from) ** (at - star));
 }
 
+const within = (x: number): number => Math.max(0, Math.min(1, x));
+/** Popularity as it is kept: to the ten thousandth, for it is written of many; and of who is next to nothing, nothing. */
+const kept = (x: number): number => (x < LEAST ? 0 : Math.round(10_000 * within(x)) / 10_000);
+/** Below this somebody is known by nobody. */
+const LEAST = 0.005;
+
+/** How much of a company is known by everybody, 0..1: by how much it sells, and whether to them. */
+function knownFor(w: World, c: Company): number {
+  const { known: { company: { sales: [from, to], most, trade } } } = rules(w), yearly = annualRevenue(c);
+  if (yearly <= from || isHolding(c)) return 0;
+  return most * Math.min(1, Math.log(yearly / from) / Math.log(to / from)) * (trade + (1 - trade) * sellsToPublic(w, c));
+}
+
+/** Whether who is played shows themself: nothing of all this is of who stays private. */
+const isShown = (w: World): boolean => w.player !== null && w.player.publicLife.presence !== 'reserved';
+/** How much more, or less, somebody like that is followed, by what is known of their character: 1 for anybody. */
+const pull = (w: World, personId: Id): number => Math.max(0, 1 + (w.persons[personId]!.traits ?? []).reduce((sum, id) => sum + (rules(w).traits[id]?.follow ?? 0), 0));
+
+/**
+ * How popular everybody would come to be, being what they are today, 0..1; whoever is not in it, nothing. The largest company somebody leads or chairs; and, but for who has a real name, of whom only that is said, their fame among
+ * entrepreneurs, a place among the richest, and the name of a great family. Of who is played, also that they show themself. Each on what the others leave. Nobody who is under age.
+ */
+export function popularityGoal(w: World): Map<Id, number> {
+  const { known: { company: { chair }, fame, rich, house, shown } } = rules(w), goal = new Map<Id, number>(), posts = new Map<Id, number>();
+  const holds = (id: Id | null | undefined, part: number) => { if (id != null && part > (posts.get(id) ?? 0)) posts.set(id, part); };
+  for (const c of everyCompany(w)) {
+    const part = knownFor(w, c);
+    if (part === 0) continue;
+    holds(c.ceoId, part);
+    holds(c.board?.chairId, chair * part);
+  }
+  const add = (id: Id, part: number) => { if (part > 0 && w.persons[id]?.deathDay === null && !isMinor(w, id)) goal.set(id, 1 - (1 - (goal.get(id) ?? 0)) * (1 - part)); };
+  const addOfInvented = (id: Id, part: number) => { if (part > 0 && !isReal(w, id)) add(id, part); };
+  for (const [id, part] of posts) add(id, part);
+  for (const { id, repIndustry } of everyPerson(w)) if (repIndustry > 0.5) addOfInvented(id, fame * 2 * (repIndustry - 0.5));
+  if (rich.first > 0) richestPersons(w, rich.first).forEach(({ personId }, i) => addOfInvented(personId, rich.most * (1 - i / rich.first)));
+  for (const familyId of Object.keys(w.houses).map(Number)) for (const id of bornTo(w, familyId)) addOfInvented(id, house * prestigeOf(w, familyId));
+  if (isShown(w)) add(w.playerId!, shown[w.player!.publicLife.presence] * pull(w, w.playerId!));
+  return goal;
+}
+
+/** On the first day of a world, and of a game begun before there was any of this as it is opened: everybody is already as popular as what they are makes them. */
+export function beginPopularity(w: World): void {
+  if (!isPublic(w)) return;
+  const goal = popularityGoal(w);
+  for (const person of everyPerson(w)) person.repPublic = kept(goal.get(person.id) ?? 0);
+}
+
+/** And who begins to play, by themself. */
+export const beginKnown = (w: World, personId: Id): void => { if (isPublic(w)) w.persons[personId]!.repPublic = kept(popularityGoal(w).get(personId) ?? 0); };
+
+/** Something has happened to who is played: if they show themself, more people know them, each time a part of those who did not. */
+export function publicEvent(w: World, kind: PublicEventKind): void {
+  if (!isPublic(w) || !isShown(w)) return;
+  const me = w.persons[w.playerId!]!;
+  me.repPublic = kept(me.repPublic + rules(w).known.happens[kind] * (1 - me.repPublic));
+}
+
 // ---- What the player asks
 
 /** What they begin with, and each heir after them: private, with nobody who follows. */
 export const beginPublic = (credit: number): PublicLife => ({ presence: 'reserved', care: 'self', followers: 0, credit, earned: 0, years: [], told: {} });
 
-/** Until there is any (`reach`), none of it: Tasks 3 to 5 of the plan answer them. */
-export const carryOutPublic: (w: World, playerId: Id, cmd: PublicCommand) => CommandResult = (w) => refuse(isPublic(w) ? 'notAllowed' : 'noPublicLife');
+/** From today they show themself so much, and this is who sees to it. Presence is not changed again for some months, and the one of before is kept for as long: who has been talked about does not become private overnight. */
+function setProfile(w: World, { presence, care }: Extract<PublicCommand, { c: 'setProfile' }>): CommandResult {
+  const { publicLife } = w.player!;
+  // A message the types do not allow.
+  if (!PRESENCES.includes(presence) || !PROFILE_CARES.includes(care)) return refuse('notAllowed');
+  if (presence === publicLife.presence && care === publicLife.care) return refuse('alreadySo');
+  if (presence !== publicLife.presence) {
+    if (mayChangeFrom(w) > w.day) return refuse('presenceFresh');
+    Object.assign(publicLife, { since: w.day, before: { presence: publicLife.presence, until: addMonths(w.day, rules(w).restMonths) }, presence });
+  }
+  publicLife.care = care;
+  return { ok: true };
+}
+/** From what day who is played may change how much they show themself; today, if they may. */
+export const mayChangeFrom = (w: World): Day => { const { since } = w.player!.publicLife; return since === undefined ? w.day : Math.max(w.day, addMonths(since, rules(w).restMonths)); };
+
+export function carryOutPublic(w: World, _playerId: Id, cmd: PublicCommand): CommandResult {
+  if (!isPublic(w)) return refuse('noPublicLife');
+  // Of the contracts, Task 4 of the plan.
+  return cmd.c === 'setProfile' ? setProfile(w, cmd) : refuse('notAllowed');
+}
 
 /** What the choice of a life card does to the public life of who is played (`LifeEffect`); `face`, with the company of the card, at what it offered. */
 export function publicByCard(w: World, effect: Extract<LifeEffect, { k: 'followers' | 'popularity' | 'credit' | 'face' }>, companyId: Id | null, feeM: Cents | undefined): void {
-  const me = w.persons[w.playerId!]!, { publicLife } = w.player!, within = (x: number) => Math.max(0, Math.min(1, x));
+  const me = w.persons[w.playerId!]!, { publicLife } = w.player!;
   switch (effect.k) {
     case 'followers':
       publicLife.followers = Math.min(followersAt(rules(w), 1), Math.round(publicLife.followers * (1 + effect.part)));
       return;
     case 'popularity':
-      me.repPublic = within(me.repPublic + effect.delta);
+      me.repPublic = kept(me.repPublic + effect.delta);
       return;
     case 'credit':
       publicLife.credit = within(publicLife.credit + effect.delta);
@@ -64,15 +151,79 @@ export function publicByCard(w: World, effect: Extract<LifeEffect, { k: 'followe
 
 // ---- When it is stepped, and what it adds elsewhere
 
-/** The first of each month, after the companies have paid. */
-export const stepPublicMonth: (w: World) => void = () => {};
-/** Each 1 January, once fame has moved. */
-export const stepPublicYear: (w: World) => void = () => {};
+/** The part of the way that is gone in a month by who goes so much of it in a year. */
+const inAMonth = (yearly: number): number => 1 - (1 - yearly) ** (1 / 12);
 
-/** What those who are known by everybody bring to a company that sells to the public, added to the monthly growth of its sales beside what fame brings (`growthPartsFrom`). */
-export const publicSalesM: (w: World, c: Company) => number = () => 0;
+/** The first of each month, after the companies have paid: who follows who is played, on the way to as many as somebody so popular has whose profile is seen to like theirs; up fast, and down slowly. */
+export function stepPublicMonth(w: World): void {
+  if (!isPublic(w) || w.player === null || w.player.gameOver) return;
+  const { publicLife } = w.player, { presence, pace } = rules(w), me = w.playerId!, most = followersAt(rules(w), 1);
+  if (publicLife.before !== undefined && publicLife.before.until <= w.day) delete publicLife.before;
+  const goal = Math.min(most, Math.round(followersAt(rules(w), popularityOf(w, me)) * presence[publicLife.presence].follow * pull(w, me))), left = goal - publicLife.followers;
+  // At least one a month, or the last few would never come, nor go.
+  publicLife.followers += left > 0 ? Math.ceil(left * inAMonth(pace.growY)) : Math.floor(left * inAMonth(pace.fadeY));
+}
+
+/** Each 1 January, once fame has moved: who is known by everybody comes to be known among entrepreneurs too, up to four stars; and everybody goes a part of the way to being as popular as what they are makes them. */
+export function stepPublicYear(w: World): void {
+  // Not in the years before a game begins, which are played as any others while the world is made: nobody knows yet who has a real name.
+  if (!isPublic(w) || w.day <= w.startDay) return;
+  const { reach, pace, fame } = rules(w), me = w.playerId, before = popularityOf(w, me), goal = popularityGoal(w);
+  for (const person of everyPerson(w)) {
+    const { id, deathDay, repPublic } = person, to = goal.get(id) ?? 0;
+    if (deathDay !== null || (repPublic === 0 && to === 0)) continue;
+    // As many stars among entrepreneurs as with everybody: the one goes from one to five, and the other from none.
+    const known = Math.min(fame.upTo, (5 * repPublic - 1) / 4);
+    if (known > person.repIndustry && (id === me ? isShown(w) : reach === 'world')) person.repIndustry += fame.upY * (known - person.repIndustry);
+    person.repPublic = kept(repPublic + pace.popularityY * (to - repPublic));
+  }
+  if (me === null || w.player === null || w.player.gameOver) return;
+  const { publicLife } = w.player, after = popularityOf(w, me), [was, is] = [before, after].map((x) => Math.floor(popularityStars(x))) as [number, number], { start, backY } = rules(w).credit;
+  publicLife.credit = within(publicLife.credit + backY * (start - publicLife.credit));
+  publicLife.years.push({ day: w.day, personId: me, popularity: after, followers: publicLife.followers });
+  // Nothing is told to who stays private: they play as if there were none of it.
+  if (is !== was && isShown(w)) tellPublic(w, 'popularityChanged', { stars: popularityStars(after), way: is > was ? 'up' : 'down' }, { personId: me });
+}
+
+/** How much of what a company sells it sells to the public, 0..1, by its sector. */
+export const sellsToPublic = (w: World, { sectorId }: Pick<Company, 'sectorId'>): number => rules(w).clients.sectors[sectorId] ?? rules(w).clients.others;
+
+/** How much better known somebody is than what a company alone would make them, 0..1: what they bring to it, and not the other way round. Without this whoever leads the largest would make it grow for being large. */
+const beyond = (popularity: number, byCompany: number): number => Math.max(0, 1 - (1 - popularity) / (1 - byCompany));
+
+/** The same of those at the head of the company: mostly who leads it, partly who chairs it, as with fame (`leadFame`). Of who is played nothing while they are private; and of nobody else in a game begun before. */
+function leadBeyond(w: World, c: Company, byCompany: number): number {
+  const { chairFameWeight } = w.pack.params.team.effects, chairId = c.board?.chairId ?? null;
+  const of = (id: Id, part: number) => ((id === w.playerId ? isShown(w) : rules(w).reach === 'world') ? beyond(popularityOf(w, id), part) : 0);
+  return chairId === null ? of(c.ceoId, byCompany) : (1 - chairFameWeight) * of(c.ceoId, byCompany) + chairFameWeight * of(chairId, rules(w).known.company.chair * byCompany);
+}
+
+/**
+ * What those who are known by everybody bring to a company that sells to the public, added to the monthly growth of its sales beside what fame brings (`growthPartsFrom`): the two of them never more than fame at its most. Whoever is no
+ * better known than those who lead a company like that as a rule are brings it a little less than the others have (`clients.centre`), so that all together they sell as much as if there were none of this; but for the companies that who is
+ * played leads, which lose nothing by it.
+ */
+export function publicSalesM(w: World, c: Company, fame = leadFame(w, c)): number {
+  if (!isPublic(w) || w.day <= w.startDay) return 0;
+  const { reach, clients: { part, centre: [unknown, known] }, known: { company: { most } } } = rules(w), weight = part * sellsToPublic(w, c), byCompany = knownFor(w, c);
+  const usual = unknown + (known - unknown) * Math.sqrt(most === 0 ? 0 : byCompany / most), less = reach === 'world' && c.ceoId !== w.playerId ? weight * salesOf(w, usual) : 0;
+  return Math.min(weight * salesOf(w, leadBeyond(w, c, byCompany)), fameSalesM(w, 1) - fameSalesM(w, fame)) - less;
+}
+/** What as many stars of fame bring; nothing for none. */
+const salesOf = (w: World, popularity: number): number => (popularity <= 0 ? 0 : fameSalesM(w, popularity));
+
 /** The attention that the profile takes of who is played; nothing of anybody else. */
-export const publicAttention: (w: World, personId: Id) => number = () => 0;
+export function publicAttention(w: World, personId: Id): number {
+  if (personId !== w.playerId || w.player === null || !isPublic(w)) return 0;
+  const { presence, care } = w.player.publicLife;
+  return attentionFor(w, presence, care);
+}
+/** What it takes to show oneself so much, seeing to it oneself or paying somebody. */
+export const attentionFor = (w: World, presence: Presence, care: ProfileCare): number => Math.round((care === 'paid' ? rules(w).care.attention : 1) * rules(w).presence[presence].attention);
+/** What somebody paid to see to it costs a month, for somebody as popular as who is played. */
+export const careFor = (w: World, presence: Presence): Cents => (presence === 'reserved' ? 0 : rules(w).care.costM[Math.round(popularityStars(popularityOf(w, w.playerId)))]!);
+/** What who is played pays a month for it: nothing, if they see to it themself or are private. */
+export const profileCostM = (w: World): Cents => (w.player !== null && isPublic(w) && w.player.publicLife.care === 'paid' ? careFor(w, w.player.publicLife.presence) : 0);
 
 // ---- Who closes what is open
 
@@ -80,12 +231,12 @@ export const publicAttention: (w: World, personId: Id) => number = () => 0;
 export const closePublicOf = (w: World, gone: Gone): void => { if ('personId' in gone) closeFacesOf(w, gone.personId); };
 
 /**
- * Somebody else is played, and begins private: a part of the followers goes on with them (`PublicParams.heir`); what was said and how much they were believed do not. The contracts of who has died have
+ * Somebody else is played, and begins private: a part of the followers goes on with them (`PublicParams.heir`), if they are of age; what was said and how much they were believed do not. The contracts of who has died have
  * ended with them, and those of who has retired are theirs.
  */
 export function passPublic(w: World): void {
   const { followers, earned, years } = w.player!.publicLife;
-  w.player!.publicLife = { ...beginPublic(rules(w).credit.start), followers: Math.round(rules(w).heir * followers), earned, years };
+  w.player!.publicLife = { ...beginPublic(rules(w).credit.start), followers: isMinor(w, w.playerId!) ? 0 : Math.round(rules(w).heir * followers), earned, years };
 }
 
 // ---- What is told

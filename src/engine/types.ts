@@ -1337,6 +1337,9 @@ export interface PublicLife {
 /** Whom it is about, for a dynasty is played by several people; `popularity` 0..1. */
 export interface PublicYear { day: Day; personId: Id; popularity: number; followers: number }
 
+/** What happens to who is played and makes them known, if they show themself: a company they lead or chair is listed; they marry; theirs has come to be a great family. */
+export type PublicEventKind = 'listing' | 'wedding' | 'greatHouse';
+
 /**
  * What may be talked about: only what has happened in the game, and is in the log. Who worked for them was sent away; a company they led failed; who had put money in it lost it; they were paid well by a company that
  * lost money; a feud of their family; a marriage that ended; one of their family put too high.

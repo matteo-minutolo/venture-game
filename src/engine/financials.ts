@@ -81,7 +81,7 @@ export function growthPartsFrom(
     ceo: p.ceoGrowth * (seen.lead - average),
     commercial: effects.commercialGrowth * (seen.commercial - average),
     // Being known brings customers: more or less than somebody of average fame would.
-    fame: fameSalesM(w, seen.fame) - fameSalesM(w, w.pack.params.fame.centre) + publicSalesM(w, c),
+    fame: fameSalesM(w, seen.fame) - fameSalesM(w, w.pack.params.fame.centre) + publicSalesM(w, c, seen.fame),
     course: steers ? course[c.course].growthM : 0,
   };
 }

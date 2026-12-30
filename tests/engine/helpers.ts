@@ -1,6 +1,7 @@
 import { rawFittizioIt } from '../../src/datapacks/fittizio-it';
 import { addMonths, dayFromIso, ymd } from '../../src/engine/calendar';
 import { setExtra, unpackColumns } from '../../src/engine/columns';
+import { personCame } from '../../src/engine/beside';
 import { syncBoard } from '../../src/engine/board';
 import { holdersOf, issueShares, transferShares } from '../../src/engine/captable';
 import { loadDataPack } from '../../src/engine/datapack';
@@ -257,7 +258,7 @@ export function mkPerson(w: World, { skill = 0.5, ...overrides }: Partial<Person
     country: 'IT',
     currency: 'EUR',
     repIndustry: 0.5,
-    repPublic: 0.5,
+    repPublic: 0,
     isPlayer: false,
     ...(w.pack.params.abilities.grows ? {} : { flat: skill }),
     ...overrides,
@@ -265,6 +266,7 @@ export function mkPerson(w: World, { skill = 0.5, ...overrides }: Partial<Person
   if (person.abilities === undefined) setSkill(person, skill);
   if (!('traits' in overrides)) setExtra(person, 'traits', []);
   w.persons[id] = person;
+  personCame(w, person);
   w.families[person.familyId] ??= { id: person.familyId, name: person.lastName, memberIds: [] };
   if (person.deathDay === null) insertAscending(w.families[person.familyId]!.memberIds, id);
   return person;

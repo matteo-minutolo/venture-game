@@ -25,6 +25,7 @@ import { bornLook, lookOf } from './looks';
 import { ADULT_AGE, bringKin } from './people';
 import { toTakeBack } from './pending';
 import { handOver, mayHandOver, playerEscrow, whollyTheirs } from './playerBooks';
+import { publicEvent } from './publicLife';
 import { hash01 } from './rng';
 import { attentionOf, rolesOf } from './roles';
 import { countIn, discover, pairsToChoose, traitsSeen } from './traits';
@@ -249,6 +250,7 @@ function marry(w: World, me: Id, cost: Cents): CommandResult {
   beginWedding(w, me, withId, { ownWorth: ownWorth(w, me), warmth, lately });
   discover(w, withId, ALL);
   tellFamily(w, 'married', withId, { by: 'player' });
+  publicEvent(w, 'wedding');
   joinByWedding(w, me, withId);
   for (const id of theirRelatives(w, withId)) note(w, id, me, 'marriedIn');
   return DONE;

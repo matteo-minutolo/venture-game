@@ -12,6 +12,7 @@ import { written } from './marks';
 import { addNews, concernsPlayer } from './news';
 import { onGrown } from './prestige';
 import { cancelPendingOn } from './pending';
+import { publicEvent } from './publicLife';
 import { onMoneyIn, onProceeds, onPurchase } from './books';
 import { chance, rand, randNormal } from './rng';
 import { isRaising, voidRoundsOf } from './rounds';
@@ -77,6 +78,7 @@ export function executeIpo(w: World, companyId: Id): void {
   // To list what one owns teaches nothing, and is no success of who leads a company.
   const marks = isHolding(company) ? [] : onCompanyEvent(w, company, 'ipo');
   if (!isHolding(company)) onSaleOrListing(w, company, null);
+  if (w.playerId !== null && (company.ceoId === w.playerId || company.board?.chairId === w.playerId)) publicEvent(w, 'listing');
   addNews(w, { kind: 'ipo', companyId, personId: null, data: { price, shares, raised, ...written(marks) } });
 }
 

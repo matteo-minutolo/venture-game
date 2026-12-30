@@ -26,6 +26,7 @@ import { recordStory } from './story';
 import { hireBest, refillTalent, salaryFor, setCourse, wantedCourse } from './team';
 import { advanceDays } from './tick';
 import { foundHouses } from './houses';
+import { beginPopularity } from './publicLife';
 import { GREAT_FROM } from './kinIds';
 import { DEFAULT_PAUSE_THRESHOLD, MAX_SCALE, PUBLIC, SAVE_VERSION, WORLD } from './types';
 import type {
@@ -462,5 +463,6 @@ export function createWorld(pack: DataPack, o: NewGameOptions): World {
   // Once it is known who is real: of them nothing is made up.
   foundGroups(w);
   foundHouses(w);
+  beginPopularity(w);
   return w;
 }

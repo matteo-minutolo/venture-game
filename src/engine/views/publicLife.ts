@@ -1,8 +1,8 @@
 /** What the interface reads of public life (publicLife.ts, faces.ts): the profile of who is played, whom they lend their face to, and who is known by everybody. */
 import { everyPerson } from '../beside';
-import { addMonths, isoFromDay } from '../calendar';
+import { isoFromDay } from '../calendar';
 import { facedBy, facesOf } from '../faces';
-import { followersAt, isPublic, popularityOf, popularityStars } from '../publicLife';
+import { attentionFor, careFor, followersAt, isPublic, mayChangeFrom, popularityOf, popularityStars } from '../publicLife';
 import { mainPostOf, personRef } from '../teamViews';
 import { PRESENCES } from '../types';
 import type { FaceDeal, Id, World } from '../types';
@@ -22,12 +22,12 @@ export const faceDealView = (w: World, companyId: Id, { personId, feeM, paid, si
 export function publicLifeView(w: World, obs: Id): PublicLifeView | null {
   const state = stateOf(w, obs);
   if (state === null) return null;
-  const { presence, care, since, followers, credit, earned, years } = state.publicLife, rules = w.pack.params.publicLife, popularity = popularityOf(w, obs);
-  const free = since === undefined ? w.day : addMonths(since, rules.restMonths), costM = rules.care.costM[Math.round(popularityStars(popularity))]!;
+  const { presence, care, followers, credit, earned, years } = state.publicLife, popularity = popularityOf(w, obs);
+  const free = mayChangeFrom(w);
   return {
     isOpen: isPublic(w), popularity: popularityStars(popularity), followers, years: years.map(({ day, popularity: then, followers: had }) => ({ iso: isoFromDay(day), popularity: popularityStars(then), followers: had })),
     presence, care, changesIso: free <= w.day ? null : isoFromDay(free),
-    choices: PRESENCES.map((one) => { const { attention } = rules.presence[one]; return { presence: one, attention, attentionPaid: Math.round(rules.care.attention * attention), costM: one === 'reserved' ? 0 : costM }; }),
+    choices: PRESENCES.map((one) => ({ presence: one, attention: attentionFor(w, one, 'self'), attentionPaid: attentionFor(w, one, 'paid'), costM: careFor(w, one) })),
     belief: BELIEF.find(([least]) => credit >= least)![1],
     deals: facedBy(w, obs).flatMap((c) => facesOf(c).filter(({ personId }) => personId === obs).map((deal) => faceDealView(w, c.id, deal))),
     earned,

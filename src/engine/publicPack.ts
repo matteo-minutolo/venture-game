@@ -1,6 +1,6 @@
 /** What a data pack says of public life: how many follow whom, what a profile takes and brings, who is talked about, and what popularity opens. Apart from datapack.ts as housePack.ts is, and like it provisional until it is tuned. */
 import { z } from 'zod';
-import type { Cents, Presence, PublicFactKind, Stage, TraitId } from './types';
+import type { Cents, Presence, PublicEventKind, PublicFactKind, Stage, TraitId } from './types';
 
 /** One number for each star from none to five; between two of them, in proportion. */
 export type ByStar = [number, number, number, number, number, number];
@@ -11,6 +11,19 @@ export interface PublicParams {
    * come. `none`: there is no public life at all.
    */
   reach: 'none' | 'player' | 'world';
+  /**
+   * What makes somebody known by everybody, each up to such a part of the way (0..1), and each on what the others leave: the largest company they lead (`company`: nothing up to the first of the two sums sold in a year, all of `most` from
+   * the second on, by the logarithm), of which whoever chairs it has the part `chair`, and one that sells nothing to the public (`clients.sectors`) the part `trade`; fame in the business world beyond three stars; a place among so many
+   * of the richest, from the first down; and the name of a great family. `shown`: what who is played adds by showing themself. `happens`: what each of the things that may happen to them adds on the day.
+   */
+  known: {
+    company: { sales: [from: Cents, to: Cents]; most: number; chair: number; trade: number };
+    fame: number;
+    rich: { first: number; most: number };
+    house: number;
+    shown: Record<Presence, number>;
+    happens: Record<PublicEventKind, number>;
+  };
   /** How many follow somebody so popular, whose profile goes at its best. */
   followers: ByStar;
   /** `follow`: how much of those followers it can reach; `talk`: how much of what is said of them there is, for good and for bad; `attention`: the points that it takes who sees to it themself. All 0 for who stays private. */
@@ -25,9 +38,11 @@ export interface PublicParams {
   fame: { upY: number; upTo: number };
   /**
    * What popularity brings to who sells to the public, as a part of what as many stars of fame bring (`team.effects.fameSalesY`): never more than that table at its most, the two together. `sectors`: by sector, how much of it
-   * counts; `others`: in all the rest.
+   * counts; `others`: in all the rest. It counts by how much whoever leads a company is better
+   * known than the company alone would make them. `centre`: how much that is, as a rule, of who leads one that nobody knows, and the best known there is: there it brings neither more nor less, so that the world as a whole does not
+   * sell more for it.
    */
-  clients: { part: number; sectors: Record<string, number>; others: number };
+  clients: { part: number; sectors: Record<string, number>; others: number; centre: [unknown: number, known: number] };
   /**
    * What a face is worth to a company, which is what it would pay at most: so much of what it would earn by the customers it brings (`ofGain`), by how much it wants to be known at that stage (`want`), and no more than such a part
    * of its cash and of its sales in a year. Nobody below so many stars is worth anything. `spread`: how much what they first say is moved, both ways, by who they are; `asks`: the part of what the best of
@@ -65,6 +80,11 @@ const presence = z.strictObject({ follow: part, talk: part, attention: z.int().m
 
 export const publicSchema = z.strictObject({
   reach: z.enum(['none', 'player', 'world']),
+  known: z.strictObject({
+    company: z.strictObject({ sales: z.tuple([z.int().min(1), z.int().min(1)]).refine(([from, to]) => from < to, { error: 'no way to go' }), most: part, chair: part, trade: part }),
+    fame: part, rich: z.strictObject({ first: z.int().min(0).max(10_000), most: part }), house: part,
+    shown: z.strictObject({ reserved: part.max(0), normal: part, bold: part }), happens: z.strictObject({ listing: part, wedding: part, greatHouse: part }),
+  }),
   followers: byStar,
   presence: z.strictObject({ reserved: presence, normal: presence, bold: presence })
     .refine(({ reserved }) => reserved.follow === 0 && reserved.talk === 0 && reserved.attention === 0, { error: 'who stays private has something of it' }),
@@ -72,7 +92,7 @@ export const publicSchema = z.strictObject({
   care: z.strictObject({ costM: costs, attention: part }),
   pace: z.strictObject({ growY: part, fadeY: part, popularityY: part }),
   fame: z.strictObject({ upY: part, upTo: part }),
-  clients: z.strictObject({ part, sectors: z.record(z.string(), part), others: part }),
+  clients: z.strictObject({ part, sectors: z.record(z.string(), part), others: part, centre: z.tuple([part, part]) }),
   market: z.strictObject({
     ofGain: part, ofCash: part, ofSales: part, want: z.strictObject({ idea: part, seed: part, early: part, growth: part, mature: part, decline: part }), leastStars: z.number().min(0).max(5), spread: part.max(0.9), asks: part,
   }),

@@ -24,7 +24,7 @@ export interface ActionProps {
 }
 
 /** The holding whose money and shares are used, for whatever is asked under it; null for the player's own. */
-export const Through = createContext<{ via: ViaOption; price: Cents | null; near: readonly Id[]; saleTax?: SaleTaxView; /** From which day the player may sell it shares of theirs again. */ backIn?: string | undefined } | null>(null);
+export const Through = createContext<{ via: ViaOption; price: Cents | null; near: readonly Id[]; saleTax?: SaleTaxView; /** From which day the player may sell it shares of theirs again. */ backIn?: string | undefined; /** The others are asked for any new share of the company. */ asksForNew?: boolean } | null>(null);
 
 /** What a deal comes to, where its size decides whether the others in the holding are asked. */
 function sizeOf(command: Command, price: Cents | null): Cents {
@@ -41,10 +41,10 @@ function sizeOf(command: Command, price: Cents | null): Cents {
 export function useThrough(proposal: Proposal): Proposal {
   const through = useContext(Through);
   if (through === null) return proposal;
-  const { via: { holdingId, name, boardFrom }, price, near, backIn } = through, { command, facts, note, board, done } = proposal;
+  const { via: { holdingId, name, boardFrom }, price, near, backIn, asksForNew = false } = through, { command, facts, note, board, done } = proposal;
   // What is called off is known by its own number, but for what was put in a round.
   const command2 = command.c === 'cancelOffer' || command.c === 'cancelListing' ? command : { ...command, via: holdingId } as Command;
-  const isAsked = boardFrom !== null && (sizeOf(command, price) > boardFrom || (command.c === 'offerBuyPrivate' && near.includes(command.sellerId)));
+  const isAsked = boardFrom !== null && (sizeOf(command, price) > boardFrom || (command.c === 'offerBuyPrivate' && near.includes(command.sellerId)) || (command.c === 'subscribeRound' && asksForNew));
   const words = { name, amount: boardFrom === null ? '' : fmtExactMoney(boardFrom) };
   const { title, text } = proposal, refusals = backIn === undefined ? proposal.refusals : { ...proposal.refusals, dealtLately: fill(groupPage.via.back, { ...words, date: fmtDate(backIn) }) }, isQuiet = isAsked || proposal.quiet === true;
   return {
@@ -52,7 +52,7 @@ export function useThrough(proposal: Proposal): Proposal {
     ...((note !== undefined || isAsked) && { note: [note, isAsked && fill(groupPage.via.toAsk, words)].filter(Boolean).join(' ') }),
     // Of what the holding sells the player may have none themself.
     ...(board !== undefined && board.change.sharesDelta >= 0 && { board }),
-    done: isAsked ? fill(groupPage.via.asked, words) : done,
+    done: !isAsked ? done : fill(command.c === 'subscribeRound' ? groupPage.via.askedRound : groupPage.via.asked, words),
   };
 }
 

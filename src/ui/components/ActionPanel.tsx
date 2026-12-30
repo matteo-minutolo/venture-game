@@ -123,12 +123,12 @@ function WithHolding({ view, row, holdingId, choice }: Props & { holdingId: Id; 
   const acting = useSimQuery<ActingView | null>('acting', row.id, holdingId).answer?.value ?? null;
   if (acting === null) return <Panel title={t.title} className="actions" testId="action-panel">{choice}</Panel>;
   const words = { name: acting.via.name, amount: fmtMoney(acting.via.boardFrom ?? 0), cash: fmtMoney(acting.via.cash) };
-  const note = <p className="quiet num">{fill(v.has, words)}{acting.via.boardFrom !== null && `. ${fill(v.board, words)}`}</p>;
+  const note = <p className="quiet num">{fill(v.has, words)}{acting.via.boardFrom !== null && `. ${fill(acting.asksForNew === true && acting.openRound !== null ? v.boardNew : v.board, words)}`}</p>;
   if (acting.block !== null && acting.position.shares === 0) {
     return <Panel title={t.title} className="actions" testId="action-panel">{choice}<p className="quiet">{fill(v.block, { ...words, why: it.errors[acting.block].charAt(0).toLocaleLowerCase('it') + it.errors[acting.block].slice(1) })}</p></Panel>;
   }
   return (
-    <Through.Provider value={{ via: acting.via, saleTax: acting.saleTax, backIn: acting.backIn, price: view.price, near: acting.position.sellers.filter(({ isNear }) => isNear).map(({ holderId }) => holderId) }}>
+    <Through.Provider value={{ via: acting.via, saleTax: acting.saleTax, backIn: acting.backIn, price: view.price, asksForNew: acting.asksForNew === true, near: acting.position.sellers.filter(({ isNear }) => isNear).map(({ holderId }) => holderId) }}>
       <Panels view={{ ...view, position: acting.position, openRound: acting.openRound, founded: null }} row={row} position={acting.position} acting={acting} choice={<>{choice}{note}</>} />
     </Through.Provider>
   );

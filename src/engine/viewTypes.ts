@@ -12,6 +12,7 @@ import type { LifeTheme } from './lifeCatalogue';
 import type { GreatDayKind } from './greatDays';
 import type { FamilyAskKind } from './household';
 import type { Look } from './looks';
+import type { BargainWhys } from './bargain';
 import type { PersonMark, TraitLine, TraitMark } from './marks';
 import type { MoneyMonths } from './moneyAhead';
 import type { RedNeeds } from './red';
@@ -25,6 +26,7 @@ import type {
   SoughtPost, Trend, VoidWhy, WhyNot, Will, AskTerms,
 } from './types';
 
+export type { BargainWhy, BargainWhys } from './bargain';
 export type { InsidePicture } from './inside';
 export type { TraitLine, TraitMark, TraitWhat } from './marks';
 export type { RiskWord } from './setbacks';
@@ -2087,6 +2089,8 @@ export interface StoryView {
 
 /** What is being bargained about (`Talks`), whatever it is for: what the other says, what the player has last named, how many more times they may, and until when it may be signed. Never how much the other has in mind to give. */
 export interface TalksView { post: SoughtPost; companyName: string | null; person: PersonRef; theirs: AskTerms; mine: AskTerms | null; roundsLeft: number; untilIso: string }
+/** Who has left the table (query `talksShut`): of anything of that company, or of founding one where `companyName` is null, they hear no more until the day after `untilIso`. */
+export interface TalksShutView { post: SoughtPost; companyName: string | null; person: PersonRef; untilIso: string }
 /**
  * Before the player names their terms (query `bargain` [post, personId, terms]). Null for who is not there. The same whenever it is asked in a day, and however often.
  */
@@ -2106,4 +2110,6 @@ export interface BargainView {
   untilIso: string | null;
   /** Why no terms may be named today; null if they may. */
   block: ErrorCode | null;
+  /** What makes them give up more, and what makes them hold on, as far as the player can tell: what counts most first. */
+  why: BargainWhys;
 }

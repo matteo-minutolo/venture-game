@@ -1,8 +1,8 @@
 /** Bargaining with whoever is to be hired: what they say to the terms the player names, what a yes looks like beforehand, and what holds once it is agreed. */
 import { beforeEach, describe, expect, it } from 'vitest';
-import { agreedWith, areTalksShut, bargainRules, checkTalks, mindOf, talksOf } from '../../src/engine/bargain';
+import { agreedWith, areTalksShut, bargainRules, checkTalks, mindOf, talksOf, whysOf } from '../../src/engine/bargain';
 import { note, opinionOf } from '../../src/engine/bonds';
-import { addMonths, ymd } from '../../src/engine/calendar';
+import { addMonths, isoFromDay, ymd } from '../../src/engine/calendar';
 import { issueShares } from '../../src/engine/captable';
 import { rawFittizioIt } from '../../src/datapacks/fittizio-it';
 import { stepCompanyMonth } from '../../src/engine/financials';
@@ -21,7 +21,7 @@ import { appointCeo, candidatesFor, hireExec, leaveAllPosts } from '../../src/en
 import { advanceDay, buryDead } from '../../src/engine/tick';
 import { WORLD } from '../../src/engine/types';
 import type { AskTerms, Company, CommandResult, Id, SoughtPost, Talks, World } from '../../src/engine/types';
-import { bargainView, leadersView, soughtView, talksView } from '../../src/engine/views';
+import { bargainView, leadersView, soughtView, talksShutView, talksView } from '../../src/engine/views';
 import { candidatesView } from '../../src/engine/views/career';
 import type { SoughtView } from '../../src/engine/viewTypes';
 import { addFamily, mkBoard, mkCompany, mkPerson, withPlayer } from './helpers';
@@ -231,6 +231,49 @@ describe('what a yes looks like beforehand', () => {
     hireExec(w, elsewhere, 'finance', id, false);
     expect(mindOf(w, matterOf(w, forFinance, id)!)).toBeLessThan(liked);
   });
+});
+
+describe('why, as far as one can tell', () => {
+  const why = (id: Id) => bargainView(w, me, forFinance, id)!.why;
+  it('of who thinks well of the player, or ill; who has no post, or a good one; and how the player deals', () => {
+    const [id] = coming(forFinance) as [Id];
+    expect(why(id).helps).not.toContain('opinion');
+    expect(why(id).hinders).not.toContain('opinion');
+    w.player!.met[id] = w.day - 400;
+    // Who thinks very ill of the player does not come at all: asked of the same thing, as it was to be agreed on before.
+    const thinking = (weight: number) => trying(() => { const matter = matterOf(w, forFinance, id)!; note(w, id, me, 'event', undefined, { weight, cardId: 'nuovaAmicizia' }); return whysOf(w, matter); });
+    expect(thinking(80).helps).toContain('opinion');
+    expect(thinking(-80).hinders).toContain('opinion');
+    expect(why(id).helps).toContain('others');
+    const elsewhere = working(w, { stage: 'early' }, mkPerson(w).id);
+    hireExec(w, elsewhere, 'finance', id, false);
+    expect(why(id).hinders).toContain('others');
+    const dealing = (commercial: number) => trying(() => { w.persons[me]!.abilities = Array.from({ length: 10 }, () => commercial); return why(id); });
+    expect(dealing(0.95).helps).toContain('skill');
+    expect(dealing(0.05).hinders).toContain('skill');
+  });
+
+  it('of their character only what has been discovered; and what counts most first', () => {
+    const [id] = coming(forFinance) as [Id];
+    w.persons[id]!.traits = ['avido', 'negoziatore'];
+    expect(why(id).hinders).not.toContain('character');
+    w.player!.knownTraits[id] = 9;
+    expect(why(id).hinders).toContain('character');
+    w.persons[id]!.traits = ['accomodante', 'generoso'];
+    expect(why(id).helps[0]).toBe('character');
+  });
+});
+
+it('who has left is told by name and until when, as long as it is so, and nobody else is', () => {
+  const [id, other] = coming(forFinance) as [Id, Id], post = forFinance;
+  name(post, other, less(first(post, other), 0.01));
+  expect(talksShutView(w, me)).toEqual([]);
+  name(post, id, less(first(post, id), 0.6));
+  const { until } = w.player!.talks!.find(({ how }) => how === 'over')!;
+  expect(talksShutView(w, me)).toEqual([{ post, companyName: mine.name, person: expect.objectContaining({ id }), untilIso: isoFromDay(until) }]);
+  expect(talksView(w, me).map(({ person }) => person.id)).toEqual([other]);
+  nextMonth();
+  expect(talksShutView(w, me)).toEqual([]);
 });
 
 describe('what is agreed', () => {

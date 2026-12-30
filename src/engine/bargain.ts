@@ -31,6 +31,10 @@ const AS_GOOD = 0.005;
 /** The part of what a hard deal weighs, to whoever has left, and to whoever came to it after having been asked too much. */
 const LEFT = 0.5, PUSHED = 0.25;
 
+/** What makes somebody give up more or less of what they ask, but for what is drawn (`BargainParams.moves`). */
+export type BargainWhy = 'opinion' | 'character' | 'others' | 'skill';
+export interface BargainWhys { helps: BargainWhy[]; hinders: BargainWhy[] }
+
 /** What whoever has something to agree on must say; nothing else is asked here. */
 export interface Matter {
   kind: BargainKind;
@@ -95,13 +99,31 @@ function pullOf(w: World, personId: Id, lever: Lever, post: SoughtPost): number 
   return most === 0 ? 0 : clamp(leverOf(w, personId, lever, companyOfPost(post) || null, true) / most, -1, 1);
 }
 
-/** The part of the room there is that they would give up whatever is drawn: for what they think of the player, what they are like, how they could do elsewhere and how the player deals. Told as `foretelling` says, as far as the player knows. */
-function inclined(w: World, { post, otherId, others }: Matter): number {
-  const { moves } = bargainRules(w), me = w.playerId!;
-  return moves.opinion * (1 + opinionOf(w, otherId, me) / 100) / 2
-    + moves.character * clamp(0.5 - (pullOf(w, otherId, 'greed', post) + pullOf(w, otherId, 'bargain', post)) / 2, 0, 1)
-    + moves.others * (1 - others)
-    + moves.skill * clamp(abilityOf(w, me, 'commercial').now + pullOf(w, me, 'bargain', post) / 4, 0, 1);
+/** Each of the things that make them give up something, but for what is drawn, 0..1: what they think of the player, what they are like, how they could do elsewhere and how the player deals. Told as `foretelling` says, as far as the player knows. */
+function leanings(w: World, { post, otherId, others }: Matter): Record<BargainWhy, number> {
+  const me = w.playerId!;
+  return {
+    opinion: (1 + opinionOf(w, otherId, me) / 100) / 2,
+    character: clamp(0.5 - (pullOf(w, otherId, 'greed', post) + pullOf(w, otherId, 'bargain', post)) / 2, 0, 1),
+    others: 1 - others,
+    skill: clamp(abilityOf(w, me, 'commercial').now + pullOf(w, me, 'bargain', post) / 4, 0, 1),
+  };
+}
+const WHYS: readonly BargainWhy[] = ['opinion', 'character', 'others', 'skill'];
+
+/** The part of the room there is that they would give up whatever is drawn. */
+function inclined(w: World, matter: Matter): number {
+  const { moves } = bargainRules(w), of = leanings(w, matter);
+  return moves.opinion * of.opinion + moves.character * of.character + moves.others * of.others + moves.skill * of.skill;
+}
+
+/** From the middle, how far one of those things has to be to be worth telling. */
+const WORTH_TELLING = 0.1;
+/** What the player can tell of why they would give up something, or would not: what counts most first. Nothing of a trait not discovered. */
+export function whysOf(w: World, matter: Matter): BargainWhys {
+  const { moves } = bargainRules(w), of = foretelling(w.playerId!, () => leanings(w, matter));
+  const told = WHYS.map((why) => ({ why, by: of[why] - 0.5 })).filter(({ by }) => Math.abs(by) >= WORTH_TELLING).sort((a, b) => moves[b.why] * Math.abs(b.by) - moves[a.why] * Math.abs(a.by));
+  return { helps: told.filter(({ by }) => by > 0).map(({ why }) => why), hinders: told.filter(({ by }) => by < 0).map(({ why }) => why) };
 }
 
 /** How much they would give up of what they first ask, 0..1 of the room there is (`BargainParams.room`). It is theirs alone: no page may tell it. */

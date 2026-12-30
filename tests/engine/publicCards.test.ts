@@ -21,7 +21,7 @@ import { newsView } from '../../src/engine/views';
 import { lifeCardViews } from '../../src/engine/views/life';
 import { newWorkId } from '../../src/engine/workIds';
 import { withNames } from '../../src/i18n/lifeEvents';
-import { addHouses, mkEarning, mkPerson, smallWorld, withPlayer } from './helpers';
+import { addFamily, addHouses, mkEarning, mkPerson, smallWorld, withPlayer } from './helpers';
 import { BADLY_WRITTEN, EVEN, bestForSomebody, effectsOf, fameIn, learntIn, mean, openIn, valueOf, worth } from './lifeChoices';
 
 const M = 1_000_000_00;
@@ -234,6 +234,12 @@ describe('whom one meets', () => {
     w.persons[star]!.deathDay = w.day;
     expect([strangers(w, 'greatLeader').includes(big), strangers(w, 'known').includes(star)]).toEqual([false, false]);
     expect(membersOf(w, ally)).toContain(head);
+    // A child of theirs is no stranger, however known, and whatever they lead.
+    const { daughter } = addFamily(w);
+    Object.assign(w.persons[daughter]!, { birthDay: w.day - 30 * 366, repPublic: 0.9 });
+    leader(w, 300 * M, daughter);
+    expect(w.player!.met[daughter]).toBeUndefined();
+    expect(INVITED_METS.flatMap((who) => strangers(w, who))).not.toContain(daughter);
   }, 60_000);
 
   it('somebody with a real name too, but not who has only the surname of one; and by no other card of a life', () => {

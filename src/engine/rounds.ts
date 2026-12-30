@@ -127,9 +127,16 @@ export function isRaising(w: World, companyId: Id): boolean {
   );
 }
 
-/** Whether investors have turned the company down, or those who decide on it an increase, too lately for it to ask again. */
+/**
+ * Whether investors have turned the company down, or those who decide on it an increase, too lately for it to ask again. A round asked for against the odds, to which nobody came
+ * (`Round.unheard`), keeps it from asking again only as long as investors would not hear of it: whoever has tried too early must not miss the day on which they would come.
+ */
 export function failedLately(w: World, c: Company): boolean {
-  return [c.lastFailedRoundDay, c.lastRefusedRoundDay ?? null].some((day) => day !== null && w.day - day < RETRY_DAYS);
+  const isLate = (day: Day | null) => day !== null && w.day - day < RETRY_DAYS;
+  if (isLate(c.lastRefusedRoundDay ?? null)) return true;
+  if (!isLate(c.lastFailedRoundDay)) return false;
+  const wasUnheard = c.lastRoundId !== null && w.rounds[c.lastRoundId]?.unheard === true;
+  return !(wasUnheard && ideaRound(w, c, Math.max(leastTarget(w), usualTarget(w, c))) !== null);
 }
 
 /** The increase that is being voted on, or was approved and is not carried out yet; undefined if there is none. */

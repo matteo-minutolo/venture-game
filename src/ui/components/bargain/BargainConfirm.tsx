@@ -59,7 +59,7 @@ export function BargainConfirm({ post, person, asked, about, payer = 'us', face,
     const was = view?.first[what] ?? terms[what], is = figure(what, terms[what]), before = figure(what, was);
     return !hasTalked || is === before ? is : <>{is} <span className="quiet bargain-before">{fill(t.before[payer], { was: before })}</span></>;
   };
-  const { title, text, facts, note, command, refusals, quiet, done, action = it.common.confirm } = about(terms, figureOf, hasTalked);
+  const { title, text, facts, note, warning, command, refusals, quiet, done, action = it.common.confirm } = about(terms, figureOf, hasTalked);
   const act = async () => {
     if (command === undefined) return null;
     const refusal = await run(command, { quiet });
@@ -70,7 +70,7 @@ export function BargainConfirm({ post, person, asked, about, payer = 'us', face,
   const until = hasTalked && view.untilIso !== null ? fill(t.until, { date: fmtDate(view.untilIso) }) : null;
   return (
     <Dialog
-      title={title} text={!hasLeft ? text : said === null ? bargainBlocks.talksShut : ''} facts={hasLeft ? [] : facts} note={hasLeft ? undefined : [until, note].filter(Boolean).join(' ') || undefined}
+      title={title} text={!hasLeft ? text : said === null ? bargainBlocks.talksShut : ''} facts={hasLeft ? [] : facts} note={hasLeft ? undefined : [until, note].filter(Boolean).join(' ') || undefined} warning={hasLeft ? undefined : warning}
       action={isNaming ? t.take[payer] : action} act={act} onDone={() => onDone(done, terms)} onCancel={onCancel} isOver={hasLeft} isSecond={isNaming}
       {...(isNaming && { onEnter: () => onEnter.current?.() })}
       {...(!isShown && view !== null && view.block === null && { other: <button type="button" className="control" aria-label={fill(t.openName, { name: person.name })} onClick={() => setOpen(true)}>{t.open}</button> })}

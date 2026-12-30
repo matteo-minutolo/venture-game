@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import * as abilities from '../../src/engine/abilities';
 import { syncBoard } from '../../src/engine/board';
 import { carryIn, onMoneyIn, onPurchase } from '../../src/engine/books';
-import { addMonths, quarterStart } from '../../src/engine/calendar';
+import { addMonths, dayFromIso, quarterStart, ymd } from '../../src/engine/calendar';
 import { issueShares, transferShares } from '../../src/engine/captable';
 import { stepHoldingsMonth } from '../../src/engine/holdingMonth';
 import { keptOf, mostToPayOut, payOutBlock, reserveOf, sellToStay, stepHoldingDividends } from '../../src/engine/holdingMoney';
@@ -225,6 +225,34 @@ describe('a dividend', () => {
     expect(payOutBlock(w, h)).toBe('paidLately');
     h.holding.blockedSince = w.day;
     expect(mostToPayOut(w, h)).toBe(0);
+  });
+
+  it('once in each calendar year: paid in October, it may be again from 1 January, and not twice in the same year', () => {
+    const w = game(), me = w.playerId!;
+    w.day = dayFromIso(`${ymd(w.day).y}-10-14`);
+    const h = mkHolding(w, { ceoId: me, holders: [[me, 1_000]], cash: 100_000_00 });
+    const pay = () => {
+      expect(applyCommand(w, { c: 'askDividend', companyId: h.id, payout: 0.25 })).toEqual({ ok: true });
+      const m = w.motions[h.pendingMotionIds[0] ?? w.motionIds.at(-1)!]!;
+      Object.assign(m, { status: 'passed', reported: true, result: { day: w.day, yes: 1, no: 0 } });
+      h.pendingMotionIds = [];
+    };
+    const { y } = ymd(w.day);
+    pay();
+    expect(payOutBlock(w, h)).toBe('paidLately');
+    w.day = dayFromIso(`${y}-12-31`);
+    expect(payOutBlock(w, h)).toBe('paidLately');
+    w.day = dayFromIso(`${y + 1}-01-01`);
+    expect(payOutBlock(w, h)).toBeNull();
+    // What came in January keeps nobody waiting in July.
+    h.holding.lastReceived = w.day;
+    expect(payOutBlock(w, h)).toBe('paidLately');
+    w.day = dayFromIso(`${y + 1}-07-01`);
+    expect(payOutBlock(w, h)).toBeNull();
+    pay();
+    expect(applyCommand(w, { c: 'askDividend', companyId: h.id, payout: 0.25 }).ok).toBe(false);
+    w.day = dayFromIso(`${y + 1}-12-31`);
+    expect(payOutBlock(w, h)).toBe('paidLately');
   });
 });
 

@@ -15,7 +15,7 @@ import { balance, transfer } from './ledger';
 import { trimListings } from './pending';
 import { payDividend } from './lifecycle';
 import { tradableToday, tradeListed } from './listed';
-import { hadDividendLately, lateDividends } from './proposals';
+import { hadDividendThisYear, lateDividends } from './proposals';
 import { isInOwnHands } from './success';
 import { PUBLIC, WORLD } from './types';
 import type { Cents, Company, Holding, Id, World } from './types';
@@ -34,10 +34,10 @@ export const mostToPayOut = (w: World, c: Company): Cents =>
   (c.holding?.blockedSince != null ? 0 : Math.max(0, balance(w, c.id) - reserveOf(w, c)));
 
 /**
- * Why the holding may not pay a dividend now; null if it may: once a year, and not in the quarter in which one of its companies has paid it. What comes from five levels below
- * takes more than a year to come to a person. `hadOne`: whether one was approved in the last year, from who has asked for all of them (`lateDividends`).
+ * Why the holding may not pay a dividend now; null if it may: once in each calendar year, and not in the quarter in which one of its companies has paid it. What comes from five levels below
+ * takes more than a year to come to a person. `hadOne`: whether it has had its own; for the groups of the world, in the last twelve months, from who has asked for all of them (`lateDividends`).
  */
-export function payOutBlock(w: World, c: Company, hadOne = hadDividendLately(w, c.id)): 'paidLately' | 'noCash' | null {
+export function payOutBlock(w: World, c: Company, hadOne = hadDividendThisYear(w, c.id)): 'paidLately' | 'noCash' | null {
   const last = c.holding?.lastReceived ?? null;
   if ((last !== null && last >= quarterStart(w.day)) || hadOne) return 'paidLately';
   return mostToPayOut(w, c) < Math.max(1, c.sharesOutstanding) ? 'noCash' : null;

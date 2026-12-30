@@ -171,7 +171,7 @@ Sei sulla **mappa del gruppo**: chi possiede che cosa, chi comanda, e quanto è 
 
 1. Sulla pagina di un'azienda, in **Investi**, scegli **Con quali soldi**: i tuoi o quelli della holding.
 2. Se vendi troppo presto, il riquadro dice **da che giorno pagheresti meno**.
-3. Per portare soldi a te apri la pagina della holding, poi **Dividendo**. Scegli un quarto, metà o tutto: leggi quanto esce, le tasse e quanto ti arriva in tasca. Si può una volta l'anno.
+3. Per portare soldi a te apri la pagina della holding, poi **Dividendo**. Scegli un quarto, metà o tutto: leggi quanto esce, le tasse e quanto ti arriva in tasca. Si può una volta per anno solare.
 
 ### 5. Fai entrare un socio
 

@@ -23,7 +23,7 @@ import { stepCycles } from './cycles';
 import { stepChallengesMonth } from './challenges';
 import { noteSectorShares } from './longRun';
 import { stepMacro, stepMarkets } from './macro';
-import { noteAsked, noteOver } from './mandate';
+import { noteAsked, noteOver, settlePay } from './mandate';
 import { stepBoardsQuarter, voteOfAnyone } from './meetings';
 import { letGoOfDead, tidyMemory, rememberThoseWhoDied } from './memory';
 import { putOffer, settleOffer, stepAcquisitionsMonth } from './mna';
@@ -176,9 +176,7 @@ function applyMotion(w: World, m: Motion, later: Motion[]): boolean {
       // Voted for somebody who has gone since: the successor's pay is another item.
       if (namesFormerCeo(company, m)) voidMotion(w, m, 'ceoChanged');
       else {
-        company.ceoPayM = m.payload.payM!;
-        // What was promised to have them come holds until another pay is voted.
-        if (company.ceoPayM !== company.ceoAsked) delete company.ceoAsked;
+        settlePay(w, company, m.payload.payM!, m.proposerId);
       }
       break;
     case 'electChair': {

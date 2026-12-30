@@ -40,7 +40,7 @@ I numeri con l'asterisco (*) possono cambiare con la taratura.
 ### I soldi
 
 - **Compri e vendi con i soldi della holding** dalle stesse pagine di sempre: scegli con quali soldi.
-- **Il dividendo che leggi è quello che esce.** Scegli un quarto, metà o tutto di quello che può dare. Tiene sempre i soldi per sei* mesi di spese, e paga una volta l'anno.
+- **Il dividendo che leggi è quello che esce.** Scegli un quarto, metà o tutto di quello che può dare. Tiene sempre i soldi per sei* mesi di spese, e paga una volta per anno solare: se lo fa a ottobre, può farlo di nuovo dal 1° gennaio. Lo stesso vale per le aziende.
 - **Quando ha soldi per meno di sei mesi il gioco si ferma e te lo dice**, con il giorno in cui dovrebbe vendere, o fallire se non possiede niente. Puoi metterci soldi tuoi, farle arrivare un dividendo, vendere qualcosa con calma, o scioglierla.
 - **Se va sotto zero vende**: prima azioni in borsa, poi quote di aziende private, a metà di quello che valgono.
 
@@ -49,7 +49,7 @@ I numeri con l'asterisco (*) possono cambiare con la taratura.
 - **Da quel giorno nasce un consiglio**, che decide su soldi nuovi, dividendi e compenso.
 - **Per cambiare il gruppo serve il sì dei due terzi dei voti.** Se l'affare è fra te e la tua holding, serve anche il sì di più della metà degli altri.
 - **Oltre un quinto* di quello che vale la holding**, anche un acquisto o una vendita ha bisogno del loro sì.
-- **Fra te e la tua holding il prezzo è quello di mezzo della stima pubblica**, al più il 3% sopra o sotto. E le stesse quote non possono tornare indietro prima di due anni.
+- **Fra te e la tua holding il prezzo è quello di mezzo della stima pubblica**, al più il 3% sopra o sotto. Non vale per gli aumenti di capitale delle aziende che hai fondato: lì la holding compra quanto vuoi, al prezzo dell'aumento. E le stesse quote non possono tornare indietro prima di due anni.
 - **Prima di fare entrare qualcuno leggi quanta parte ti resta e chi comanderà.** Se perdi il comando il gioco te lo dice in alto.
 - **Uno sconosciuto quasi sempre dice di no.** Conta quello che pensa di te. La risposta vale fino alla fine del trimestre.
 

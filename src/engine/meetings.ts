@@ -20,7 +20,7 @@ import {
 import { abilityStars, averagePersonStars } from './knowledge';
 import { aiEstimateValue } from './investors';
 import { offerSeats } from './jobs';
-import { keepsCourse, keepsPay } from './mandate';
+import { agreedPayM, keepsCourse, keepsPay } from './mandate';
 import { askedPerShare, canStillAsk, canStillOffer } from './mna';
 import { salaryFor } from './pay';
 import { openProposal, proposalBlock, recentRejections } from './proposals';
@@ -224,7 +224,7 @@ function wasRefusedPay(w: World, c: Company): boolean {
  * the chair; the course, if the company would take another and may; the pay of the
  * CEO, if it is not what the post pays; the removal of a CEO who is failing, unless it
  * said no to that lately. What the board has granted to a player who leads the company, a
- * course or their pay, is left as it is for a while. Nobody is put forward to chair it for a year after a no. Nobody is put forward for a chair that has been offered to the player.
+ * course for a while, their pay for as long as the post is not worth much less, is left as it is. Nobody is put forward to chair it for a year after a no. Nobody is put forward for a chair that has been offered to the player.
  */
 function openItems(
   w: World, c: Company, pending: Set<MotionKind>, rejections: RecentRejections, refused: Id[], isChairOffered: boolean,
@@ -238,8 +238,9 @@ function openItems(
     const wanted = wantedCourse(w, c);
     if (wanted !== c.course) openMotion(w, c.id, 'course', null, { course: COURSES.indexOf(wanted) });
   }
-  if (!pending.has('ceoPay') && !keepsPay(w, c)) {
-    const payM = Math.max(salaryFor(w, c, c.ceoId, 'ceo'), promisedPayM(w, c));
+  if (!pending.has('ceoPay')) {
+    // Too much by now: what the post pays, or nobody would ever ask for less.
+    const payM = agreedPayM(w, c) === null ? Math.max(salaryFor(w, c, c.ceoId, 'ceo'), promisedPayM(w, c)) : keepsPay(w, c) ? agreedPayM(w, c)! : salaryFor(w, c, c.ceoId, 'ceo');
     if (payM !== c.ceoPayM && !wasRefusedPay(w, c)) openMotion(w, c.id, 'ceoPay', null, { payM });
   }
   // A board that has said no does not ask itself again every quarter: the rest holds for it as for a shareholder.

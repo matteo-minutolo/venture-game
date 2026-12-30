@@ -21,7 +21,7 @@ import { isReadyToList } from './listed';
 import { askedPerShare, canPayAsked, isBuyer, isPossibleTarget, putOffer } from './mna';
 import { EXEC_AREAS, salaryFor } from './pay';
 import { cancelPendingOn } from './pending';
-import { askCourse, courseRefusal, hadDividendLately, rejectedLately } from './proposals';
+import { askCourse, courseRefusal, hadDividendThisYear, rejectedLately } from './proposals';
 import { hasDirectors, seatOf } from './roles';
 import { askCostsM, failedLately, hasOpenRound, ideaRound, isBelievedIn, isRaising, leastTarget, moneyLasts, openDecidedRound, usualTarget } from './rounds';
 import { priceLimits } from './roundPrice';
@@ -65,6 +65,12 @@ const wasAnswered = (w: World, c: Company, kind: MotionKind, personId: Id) =>
     const m = w.motions[id]!;
     return m.companyId === c.id && m.kind === kind && m.proposerId === personId && (m.status === 'passed' || m.status === 'rejected');
   });
+
+/** Whether the pay they were last granted there is no more what they are paid: they need not wait to ask again. */
+function hasLostPay(w: World, c: Company, personId: Id): boolean {
+  const last = w.motionIds.map((id) => w.motions[id]!).filter((m) => m.companyId === c.id && m.kind === 'ceoPay' && m.proposerId === personId && (m.status === 'passed' || m.status === 'rejected')).at(-1);
+  return last?.status === 'passed' && last.payload.payM !== c.ceoPayM;
+}
 
 /** Whether the company has made an offer to the shareholders of that company, or of any, that stands in that state. */
 const hasOffered = (w: World, c: Company, isSo: (status: 'waits' | 'refused') => boolean, targetId?: Id) =>
@@ -134,7 +140,7 @@ function blockOfDay(w: World, c: Company, personId: Id, power: Power, area?: Exe
       return ideaRound(w, c, mostToAsk(w, c)) === null ? 'notReady' : null;
     case 'dividend':
       if (isPending(w, c, 'dividend') || isRaising(w, c.id) || isDecidingExit(w, c.id)) return 'pending';
-      if (hadDividendLately(w, c.id) || rejectedLately(w, c.id, 'dividend')) return 'cooldown';
+      if (hadDividendThisYear(w, c.id) || rejectedLately(w, c.id, 'dividend')) return 'cooldown';
       if (c.sharesOutstanding === 0 || annualProfit(c) < c.sharesOutstanding) return 'noProfit';
       return dividendPerShare(w, c, dividendOf(w, c, 1)) > 0 ? null : 'noCash';
     case 'purchase':
@@ -160,7 +166,7 @@ function blockOfDay(w: World, c: Company, personId: Id, power: Power, area?: Exe
       // With nobody else in the room, nobody could say yes.
       if (hasDirectors(c) && c.board!.seats.every((seat) => seat.personId === personId || seat.holderId === personId)) return 'conflict';
       if (isPending(w, c, 'ceoPay')) return 'pending';
-      return wasAnswered(w, c, 'ceoPay', personId) ? 'cooldown' : null;
+      return wasAnswered(w, c, 'ceoPay', personId) && !hasLostPay(w, c, personId) ? 'cooldown' : null;
   }
 }
 
@@ -273,9 +279,24 @@ const wasGranted = (w: World, c: Company, kind: MotionKind) =>
 /** Whether the company stays on its course because the player who leads it has chosen it lately: nobody takes another by habit. */
 export const keepsCourse = (w: World, c: Company): boolean => wasGranted(w, c, 'course');
 
-/** Whether the player who leads the company goes on being paid what they were lately granted, as long as it is within what they may ask for. */
-export const keepsPay = (w: World, c: Company): boolean =>
-  wasGranted(w, c, 'ceoPay') && isWithin(c.ceoPayM, payTerms(w, c.ceoId, c).band);
+/**
+ * What the player who leads the company has asked to be paid and was granted, for as long as they lead it or until another pay is asked for or voted; null if nothing was, and
+ * they are paid what the post pays. In a game in which it was granted before that was written down (`Company.ceoAsked`), what they are paid, while the motion is remembered.
+ */
+export function agreedPayM(w: World, c: Company): Cents | null {
+  if (!isLedByPlayer(w, c)) return null;
+  if (c.ceoAsked !== undefined) return c.ceoAsked;
+  return wasGranted(w, c, 'ceoPay') && isWithin(c.ceoPayM, payTerms(w, c.ceoId, c).band) ? c.ceoPayM : null;
+}
+
+/** How many times what the post pays the player may go on being paid before the board of itself puts another pay to the vote: more than they may ask for, or it would be taken back at once. */
+const TOO_WELL_PAID = 1.5;
+
+/** Whether the board leaves the pay of who leads the company as it is: what it has granted the player, unless the post has come to be worth much less. */
+export function keepsPay(w: World, c: Company): boolean {
+  const agreed = agreedPayM(w, c);
+  return agreed !== null && agreed <= TOO_WELL_PAID * salaryFor(w, c, c.ceoId, 'ceo');
+}
 
 /**
  * Puts what the person asks for to who decides it: the board, at its next meeting unless it is urgent;
@@ -363,7 +384,8 @@ function hasStayedSince(c: Company, personId: Id, day: Day): boolean {
  * it is today, or they have left the post they asked with, and nobody can say what they know.
  */
 export function noteAsked(w: World, c: Company, round: Round, personId: Id, askedDay: Day, wasBelow: boolean): void {
-  if (w.persons[personId] === undefined) return;
+  // The founder may take of it as much as they like (`isCheapForFounder`).
+  if (w.persons[personId] === undefined || (personId === w.playerId && foundedOf(w, c.id) !== null)) return;
   if (wasBelow || !hasStayedSince(c, personId, askedDay) || isBelow(w, personId, c, round.pricePerShare)) round.askedBelow = personId;
 }
 
@@ -461,12 +483,20 @@ function askTheShareholders(w: World, player: Id, c: Company, kind: 'seekSale' |
   return OK;
 }
 
+/** Sets another pay for who leads the company. What the player has asked for is written down, or it would last only as long as the motion is remembered; whatever was promised before is over. */
+export function settlePay(w: World, c: Company, payM: Cents, askedBy: Id | null): void {
+  c.ceoPayM = payM;
+  if (payM > 0 && askedBy !== null && askedBy === c.ceoId && isLedByPlayer(w, c)) c.ceoAsked = payM;
+  // What was promised to have them come holds until another pay is voted.
+  else if (payM !== c.ceoAsked) delete c.ceoAsked;
+}
+
 function askForPay(w: World, player: Id, c: Company, payM: Cents): CommandResult {
   const block = powerBlock(w, player, c.id, 'ownPay');
   if (block !== null) return refuse(block);
   if (!Number.isSafeInteger(payM) || payM < 0) return refuse('invalidAmount');
   if (!isWithin(payM, payTerms(w, player, c).band)) return refuse('outOfRange');
-  if (!isPutToOthers(w, c, player, 'ceoPay', { payM })) c.ceoPayM = payM;
+  if (!isPutToOthers(w, c, player, 'ceoPay', { payM })) settlePay(w, c, payM, player);
   return OK;
 }
 

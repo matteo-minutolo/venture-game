@@ -4,6 +4,7 @@
  * read anyway (their own estimates in stars, the accounts, the course, fame, and what
  * everybody knows of the sector), and is worked out by the rules of the game.
  */
+import { foundedOf } from './founded';
 import { averageAbility } from './abilities';
 import { growthPush, productPush, withTeam } from './atWork';
 import { nextQuarterStart, quarterStart } from './calendar';
@@ -364,7 +365,8 @@ export function limitsOfPost(c: Company): 'window' | 'atRisk' | null {
 export function mostToSubscribe(w: World, round: Round, holderId: Id): Cents | null {
   const { askedBelow } = round;
   const personId = whoTrades(w, holderId);
-  const isTheirPrice = askedBelow !== undefined && (askedBelow === personId || isInvestedIn(w, askedBelow, holderId));
+  // Not in a company the player founded: a round of before may still say who asked.
+  const isTheirPrice = askedBelow !== undefined && !(askedBelow === w.playerId && foundedOf(w, round.companyId) !== null) && (askedBelow === personId || isInvestedIn(w, askedBelow, holderId));
   const c = companyOf(w, round.companyId);
   if (!isTheirPrice && mayTrade(w, personId, c).ok) return null;
   const ways = waysOf(w, c, personId).map((way) => way.holderId);

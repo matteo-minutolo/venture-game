@@ -41,7 +41,7 @@ Che cosa provare è in `docs/come-provare.md`.
 - **Le azioni ricevute con un incarico non si vendono per un anno.** Se ti dimetti prima, tornano all'azienda. Se l'azienda viene venduta, te le pagano. [R117, R123]
 - **Dopo un imprevisto non compri e non vendi le azioni di quell'azienda** fino ai conti trimestrali seguenti: sai una cosa che gli altri non sanno. Vale anche se non è in borsa. [R116, R119]
 - **Un'offerta di lavoro aperta di un'azienda in borsa blocca le sue azioni** finché non rispondi. [R117]
-- **Se chiedi capitale a un prezzo sotto la tua stima, puoi comprare solo la tua parte.** Così nessuno si vende azioni a poco. Conta il prezzo il giorno in cui l'aumento si apre, e vale anche se intanto hai lasciato l'incarico. [R119, R120]
+- **Se chiedi capitale a un prezzo sotto la tua stima, puoi comprare solo la tua parte**, ma non nelle aziende che hai fondato: lì compri quanto vuoi. Così nessuno si vende azioni a poco. Conta il prezzo il giorno in cui l'aumento si apre, e vale anche se intanto hai lasciato l'incarico. [R119, R120]
 
 ### Il posto lasciato a una persona di fiducia
 

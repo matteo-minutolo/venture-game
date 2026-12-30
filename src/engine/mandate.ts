@@ -384,7 +384,8 @@ function hasStayedSince(c: Company, personId: Id, day: Day): boolean {
  * it is today, or they have left the post they asked with, and nobody can say what they know.
  */
 export function noteAsked(w: World, c: Company, round: Round, personId: Id, askedDay: Day, wasBelow: boolean): void {
-  if (w.persons[personId] === undefined) return;
+  // The founder may take of it as much as they like (`isCheapForFounder`).
+  if (w.persons[personId] === undefined || (personId === w.playerId && foundedOf(w, c.id) !== null)) return;
   if (wasBelow || !hasStayedSince(c, personId, askedDay) || isBelow(w, personId, c, round.pricePerShare)) round.askedBelow = personId;
 }
 

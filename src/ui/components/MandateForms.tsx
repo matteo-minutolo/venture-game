@@ -90,7 +90,9 @@ export function RoundForm({ view, row, done, onDone }: FormProps) {
   const only = limits !== null && limits[0] === limits[1] ? limits[0] : null;
   const price = only ?? written;
   const verdict = price === null ? null : verdictOf(price, each, middle);
-  const isCheap = verdict === 'below' || verdict === 'lower';
+  // Of the new shares of a company they founded they may buy as many as they like, whatever the price they ask for.
+  const isFounder = view.founded != null;
+  const isCheap = !isFounder && (verdict === 'below' || verdict === 'lower');
   /** What it would take to buy more than their part is more than anybody pays. */
   const isTooDear = isCheap && limits !== null && middle > limits[1];
   const isTooSmall = target !== null && price !== null && target < price;
@@ -153,7 +155,7 @@ export function RoundForm({ view, row, done, onDone }: FormProps) {
           {/* Whoever pays for an idea does not mind the most it may cost: it is among the prices they would pay. */}
           {byAmount !== undefined && fill(t.lessForLess, { price: fmtExactMoney(limits![1]) })}{' '}
           {isTooDear ? fill(t.fromTooDear, { least: fmtExactMoney(middle), most: fmtExactMoney(limits![1]) })
-            : byAmount === undefined ? t.effect[verdict] : verdict === 'above' ? fill(t.whyAbove, { range: guess }) : isCheap ? t.cheap : ''}{' '}
+            : byAmount === undefined ? (isFounder ? founding.roundEffect : t.effect)[verdict] : verdict === 'above' ? fill(t.whyAbove, { range: guess }) : isCheap ? t.cheap : ''}{' '}
           {isCheap && !isTooDear && fill(t.from, { price: fmtExactMoney(middle) })}
         </p>
       )}

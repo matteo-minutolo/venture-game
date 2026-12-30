@@ -5,7 +5,7 @@
  */
 import { monthsOfCash } from './founding';
 import { voiceOf } from './blocs';
-import { issueShares } from './captable';
+import { holdersOf, issueShares } from './captable';
 import { isHoldingId } from './holdingIds';
 import { mayOwn } from './holdings';
 import { BURN_MONTHS, monthlyBurn, wantedStaff } from './financials';
@@ -20,7 +20,7 @@ import { addNews, concernsPlayer } from './news';
 import { onMoneyIn, onPurchase } from './books';
 import { keepInMind } from './ownDeals';
 import { openOffersTotal } from './playerBooks';
-import { noteRescue } from './remembered';
+import { noteRescue, noteWatered } from './remembered';
 import { recordStory } from './story';
 import { hash01 } from './rng';
 import { averageAbility } from './abilities';
@@ -31,7 +31,7 @@ import type { PriceByAmount } from './roundPrice';
 import { isInOwnHands } from './success';
 import { isSeenRaising, mayBeTold } from './proposals';
 import { isPlayersCare } from './red';
-import { ESCROW } from './types';
+import { ESCROW, WORLD } from './types';
 import type { Cents, Company, Day, Id, Motion, NotOpened, OwnBlock, Round, World } from './types';
 import { companyOf, insertAscending, mulDiv } from './util';
 import { annualProfit, teamPayM, trueValuation } from './valuation';
@@ -414,15 +414,17 @@ export function proRataOf(w: World, round: Round, holderId: Id): Cents {
 const withinProRata = (w: World, round: Round, holderId: Id, amount: Cents): boolean =>
   amount > 0 && amount <= proRataOf(w, round, holderId);
 
+/** Whether that is the player, or a holding for which they decide: in a round they may put as much as they like, at whatever price. */
+const isTheirOwn = (w: World, holderId: Id): boolean => holderId === w.playerId || (isHoldingId(holderId) && voiceOf(w, holderId) === w.playerId);
+
 /**
- * Whether the round, of a company the player founded and leads, sells a share for less than they think it goes for, and `holderId` is the player or
- * somebody in their hands: beyond their own part they would take from the others what the price leaves out. Where somebody else leads it the price is not
- * theirs, and they subscribe as anybody may; if it is because they asked for it, `mostToSubscribe` (inside.ts) holds them to their part.
+ * Whether the round, of a company the player founded and leads, sells a share for less than they think it goes for, and `holderId` is somebody in their hands who is not the player nor a
+ * holding of theirs: a relative, a company they lead, the fund of their family. Beyond their own part these would take from the others what the price leaves out.
  */
 export function isCheapForFounder(w: World, round: Round, holderId: Id): boolean {
   const { playerId } = w;
   const c = companyOf(w, round.companyId);
-  if (playerId === null || c.ceoId !== playerId || foundedOf(w, c.id) === null || !isInOwnHands(w, playerId, holderId)) return false;
+  if (playerId === null || c.ceoId !== playerId || foundedOf(w, c.id) === null || isTheirOwn(w, holderId) || !isInOwnHands(w, playerId, holderId)) return false;
   return round.pricePerShare * c.sharesOutstanding < aiEstimateValue(w, playerId, c.id);
 }
 
@@ -556,6 +558,12 @@ function closeRound(w: World, round: Round): SeatWon | null {
     reportRound(w, company, round, 'roundFailed');
     for (const id in round.commitments) reportAllotment(w, round, 0, Number(id));
     return null;
+  }
+  if (w.playerId !== null && company.ceoId === w.playerId && foundedOf(w, company.id) !== null) {
+    const theirs = results.filter(({ holderId }) => isTheirOwn(w, holderId)), took = new Set(results.filter(({ won }) => won > 0).map(({ holderId }) => holderId));
+    const isBeyond = theirs.reduce((sum, { won }) => sum + won * round.pricePerShare, 0) > theirs.reduce((sum, { holderId }) => sum + proRataOf(w, round, holderId), 0);
+    const others = holdersOf(w, company.id).map(({ holderId }) => holderId).filter((id) => !took.has(id) && !isInOwnHands(w, w.playerId!, id));
+    if (isBeyond) noteWatered(w, company, round.pricePerShare, aiEstimateValue(w, WORLD, company.id) / company.sharesOutstanding, others);
   }
   for (const { holderId, amount, won } of results) {
     const paid = won * round.pricePerShare;

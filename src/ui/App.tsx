@@ -27,6 +27,7 @@ import { NewsScreen } from './screens/NewsScreen';
 import { Overview } from './screens/Overview';
 import { Family } from './components/family/Family';
 import { People } from './screens/People';
+import { PublicLife } from './screens/PublicLife';
 import { PersonPage } from './screens/PersonPage';
 import { Portfolio } from './screens/Portfolio';
 import { Rankings } from './screens/Rankings';
@@ -93,6 +94,8 @@ function CurrentScreen() {
       return <Character />;
     case 'career':
       return <Career />;
+    case 'publicLife':
+      return <PublicLife />;
     case 'people':
       return <People />;
     case 'family':

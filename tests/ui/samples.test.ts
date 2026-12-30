@@ -12,12 +12,13 @@ import { setExtra } from '../../src/engine/columns';
 import { loadDataPack } from '../../src/engine/datapack';
 import { openMotion } from '../../src/engine/governance';
 import { tidyMemory } from '../../src/engine/memory';
+import { signFace } from '../../src/engine/faces';
 import { applyCommand } from '../../src/engine/player';
 import { appointCeo } from '../../src/engine/team';
 import { advanceDay, buryDead } from '../../src/engine/tick';
 import type { World } from '../../src/engine/types';
 import type {
-  ActingView, AdoptionView, BargainView, TalksShutView, CandidateView, CareerView, CharacterView, CompanyView, CourseOffer, DecisionsView, FacesView, FamilyView, FoundingView, GroupPreview, GroupView, HousesView, HouseView, JoinerView, LeaderView, MarksView, MoneyMonthsView, NewsView, OpenPostView, PartnersView, PeopleView, EstateView, GiftTerms, HeirDayView, LifeLine, PactOffer, PassingView, RetirementView, PersonView, PlacesView, TreeView, StoryView, SoughtPage, SoughtQuery,
+  ActingView, AdoptionView, BargainView, TalksShutView, CandidateView, CareerView, CharacterView, CompanyView, CourseOffer, DecisionsView, FacesView, FamilyView, FoundingView, GroupPreview, GroupView, HousesView, HouseView, JoinerView, LeaderView, MarksView, MoneyMonthsView, NewsView, OpenPostView, PartnersView, PeopleView, EstateView, GiftTerms, HeirDayView, LifeLine, PactOffer, PassingView, RetirementView, PersonView, PlacesView, PopularPage, PublicLifeView, TreeView, StoryView, SoughtPage, SoughtQuery,
 } from '../../src/engine/viewTypes';
 import { newWorkId } from '../../src/engine/workIds';
 import { createWorld } from '../../src/engine/worldgen';
@@ -47,6 +48,7 @@ import { ESTATE, ESTATE_NO_WILL, ESTATE_REFUSED, GIFT, GIFT_REFUSED, HEIR_DAY, P
 import { ADOPTION, FAMILY, FAMILY_ALONE, FAMILY_ASKS, FAMILY_COURTING, FAMILY_TOLD, PARTNERS, PLACES, TREE } from './samples/family';
 import { ITEM_FOR_CHAIR } from './samples/motion';
 import { FACES, PERSON } from './samples/person';
+import { POPULAR, PRIVATE_LIFE, PUBLIC_LIFE } from './samples/publicLife';
 import { KNOWN, soughtIn } from './samples/search';
 import { GESTURES, OPINION, OPINION_AGAINST, PEOPLE, PERSON_WHO_THINKS } from './samples/relations';
 import { PREVIEW, PROBLEMS, SETUP } from './samples/creation';
@@ -474,6 +476,28 @@ describe('the samples of the interface are like the answers of the game', () => 
     for (const ask of FAMILY_ASKS) expect(askText(ask, nameOf(ask.person))).toContain(nameOf(ask.person));
     expect(askText({ kind: 'care', mine: true }, 'Anna Bruni')).toBe('C’è da scegliere come curarti.');
     expect(familyNewsText(FAMILY_TOLD.find(({ data }) => data.paid !== undefined)!)!.replaceAll('\u00a0', ' ')).toBe('Tu e Bruno Costa vi siete separati. Con la separazione passano a lui € 60.000 e le quote di 2 aziende.');
+  });
+
+  it('public life: a private player, one with contracts, and who is known by everybody', () => {
+    const w = withPlayer('medium', { world: smallWorld(5, 0.1) }), me = w.playerId!, { publicLife: rules } = w.pack.params;
+    const ask = <T>(q: string, ...args: unknown[]): T => asking(w).ask<T>(q, ...args);
+    expect(ask<PublicLifeView>('publicLife').isOpen).toBe(false);
+    rules.reach = 'world';
+    expect(differences(PRIVATE_LIFE, ask('publicLife'))).toEqual([]);
+    expect(ask<PublicLifeView>('publicLife').presence).toBe('reserved');
+    expect(applyCommand(w, { c: 'setProfile', presence: 'normal', care: 'self' })).toEqual({ ok: true });
+    const c = w.companyIds.map((id) => w.companies[id]!).find(({ ceoId }) => ceoId !== null)!;
+    signFace(w, c.id, me, 2_000_00);
+    w.player!.publicLife.years.push({ personId: me, day: w.day, popularity: 0.3, followers: 900 });
+    const life = ask<PublicLifeView>('publicLife');
+    expect(life.deals).toHaveLength(1);
+    expect(differences(PUBLIC_LIFE, life)).toEqual([]);
+    // What each choice takes is of the data pack, whatever its cost for who is so popular.
+    for (const [i, { presence, attention, attentionPaid }] of PUBLIC_LIFE.choices.entries()) expect(life.choices[i]).toMatchObject({ presence, attention, attentionPaid });
+    w.persons[c.ceoId!]!.repPublic = 0.9;
+    const popular = ask<PopularPage>('popular', 0, 5);
+    expect(popular.rows.length).toBeGreaterThan(0);
+    expect(differences(POPULAR, popular)).toEqual([]);
   });
 
   it('what somebody thinks of the player, and what may be asked of them', () => {

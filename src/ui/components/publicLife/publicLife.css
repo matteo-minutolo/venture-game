@@ -1,0 +1,144 @@
+/* Public life: a theatre for who knows them, and beside it what it brings. The page is measured by itself, not by the window. */
+.public-life > .screen-head { justify-content: space-between; padding-bottom: 10px; }
+.public-page { flex: 1; min-height: 0; overflow-y: auto; container-type: inline-size; padding: 0 var(--gutter) 20px; }
+.public-page > .done { margin-bottom: 10px; }
+
+/* The theatre */
+.audience { position: relative; width: 384px; max-width: 100%; margin: 0; }
+.audience svg { display: block; width: 100%; height: auto; }
+.audience circle:not(.glow) { fill: #213945; }
+.audience circle.lit:not(.glow) { fill: var(--brass); }
+.audience circle.lit[data-row='0'], .audience circle.lit[data-row='1'] { fill: #ecca86; }
+.audience-stage { position: absolute; bottom: 0; left: 50%; translate: -50% 0; }
+.audience-stage .portrait { width: 76px; height: 76px; border-radius: 50%; box-shadow: 0 0 0 2px var(--brass), 0 0 0 7px var(--panel); }
+
+/* How known they are */
+.public-known { display: grid; grid-template-columns: 284px minmax(0, 1fr) minmax(232px, 0.6fr); gap: 0 24px; padding: 14px 20px 12px; background: var(--panel); }
+.public-known > .audience { align-self: end; }
+.public-says > header { display: flex; align-items: center; justify-content: space-between; gap: 18px; }
+.public-says h2 { font-size: 25px; line-height: 1.15; }
+.public-says dl { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 16px; margin: 9px 0 8px; }
+.public-says dt { color: var(--ink-soft); font-size: 13px; }
+.public-says dd { display: flex; align-items: center; min-height: 31px; }
+.public-followers dd { display: grid; gap: 0; }
+.public-followers dd > span { font-size: 13px; }
+.public-says .stars-text { display: none; }
+.public-says dd strong { font: 25px/1.2 var(--serif); }
+.public-says dd > [class^='belief-'] { font-size: 16px; }
+.public-years { flex: none; width: 104px; height: 30px; }
+.public-years polygon { fill: var(--brass); fill-opacity: 0.16; }
+.public-years polyline { fill: none; stroke: var(--brass); stroke-width: 1.6; vector-effect: non-scaling-stroke; }
+.since-up { color: var(--good); }
+.since-down { color: var(--weak); }
+.belief-high { color: var(--good); }
+.belief-low { color: var(--weak); }
+.public-now { display: grid; align-content: center; gap: 10px; padding-left: 22px; border-left: 1px solid var(--line); }
+.public-now h3 { margin: 0 0 3px; color: var(--ink-soft); font: 400 13px/1.3 var(--sans); }
+.public-now p { line-height: 1.4; }
+
+/* Offers and contracts at the left, the rest at the right */
+.public-columns { display: grid; grid-template-columns: minmax(0, 1fr) 356px; gap: 14px; margin-top: 14px; }
+.public-columns > div { display: grid; align-content: start; gap: 14px; min-width: 0; }
+.public-columns section { padding: 10px 18px 11px; background: var(--panel); }
+.public-columns header { display: flex; align-items: center; justify-content: space-between; gap: 14px; min-height: 30px; margin-bottom: 4px; }
+.public-columns li, .company-faces li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 4px 14px; padding: 7px 0; }
+.public-columns li + li, .company-faces li + li { border-top: 1px solid var(--line); }
+.public-who { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 12px; }
+.public-who > a, .public-who > b { font: 17px/1.3 var(--serif); }
+.public-who .sector { font-size: 13px; }
+.public-price strong { color: var(--brass); font-weight: 600; }
+.public-clash { color: var(--weak); }
+.public-answers { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+.public-answers .primary { width: auto; min-width: 0; height: 34px; padding: 0 16px; }
+.public-price > span { white-space: nowrap; }
+.public-until { display: block; }
+.public-ends { display: flex; align-items: center; gap: 14px; }
+.public-ends .check { font-size: 13px; }
+
+.public-popular li { padding: 5px 0; }
+.public-popular ol { margin: 0; padding: 0; list-style: none; }
+.public-popular li > span:nth-child(2) { display: grid; line-height: 1.3; }
+.public-popular li > span:nth-child(2) .quiet { font-size: 13px; }
+.public-popular .portrait-card { width: 36px; height: 36px; }
+/* On a low window the first three are enough: all of them are one press away. */
+@media (max-height: 800px) { .public-popular li:nth-child(n + 4) { display: none; } }
+
+/* Whom to propose oneself to */
+.public-listening { margin-top: 10px; }
+.public-listening li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center; gap: 4px 14px; padding: 8px 0; border-top: 1px solid var(--line); }
+.public-listening .public-clash { display: block; font-size: 13px; }
+
+/* The one choice */
+.profile-choice { container-type: inline-size; }
+.profile-choice fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
+.profile-choice legend { padding: 0; color: var(--ink-soft); font-size: 13px; }
+.presences { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-top: 6px; }
+.presence { display: flex; flex-direction: column; gap: 5px; padding: 13px 16px; border: 1px solid var(--line-strong); border-radius: 3px; cursor: pointer; }
+.presence:hover:not(.off, .chosen) { background: var(--raised); }
+.presence.chosen { background: var(--brass-dim); border-color: var(--brass); }
+.presence.off { opacity: 0.5; cursor: default; }
+.presence-name { display: flex; align-items: center; gap: 9px; }
+.presence-name b { font: 19px/1.2 var(--serif); }
+.presence-takes { margin-top: auto; padding-top: 6px; }
+.presence.chosen .quiet { color: var(--ink); }
+.profile-choice input[type='radio'] { width: 16px; height: 16px; margin: 0; accent-color: var(--brass); }
+.profile-choice .cares { margin-top: 14px; }
+.dialog .profile-choice { margin: 10px 0 12px; }
+.cares > div { display: flex; flex-wrap: wrap; gap: 6px 30px; margin-top: 5px; }
+.cares label { display: flex; align-items: center; gap: 9px; cursor: pointer; }
+.cares b { font-weight: 600; }
+
+/* A private life: the choice, and nothing else */
+.public-private { max-width: 940px; margin: 0 auto; padding-top: 6px; }
+.public-calm { display: flex; align-items: center; gap: 34px; margin-bottom: 18px; }
+.public-calm > .audience { flex: none; width: 330px; }
+.public-calm .audience-stage .portrait { box-shadow: 0 0 0 2px var(--line-strong), 0 0 0 7px var(--ground); }
+.public-calm h2 { margin-bottom: 8px; font-size: 27px; line-height: 1.2; }
+.public-calm p { max-width: 46ch; font-size: 15px; }
+.public-begin { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px 18px; min-height: 40px; margin-top: 14px; }
+.public-companies { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--line); }
+.public-companies > p { flex: 1 0 100%; }
+
+/* All of them */
+.public-table { flex: 1; display: flex; flex-direction: column; min-height: 0; padding: 0 var(--gutter) 16px; }
+.public-table > p { margin-bottom: 10px; }
+.public-table .table-scroll { flex: 1; }
+.public-face { display: flex; align-items: center; gap: 12px; }
+.public-post { white-space: normal; line-height: 1.3; }
+.public-table .stars { vertical-align: middle; }
+.public-table .stars-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+/* On the page of a company */
+.company-faces { container-type: inline-size; }
+.company-faces .public-ways { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; }
+.company-faces > .quiet + .quiet, .company-faces .public-clash { margin-top: 6px; }
+
+.search-face { display: grid; gap: 2px; white-space: normal; line-height: 1.3; }
+
+@media (min-width: 1700px) {
+  .public-page { padding-bottom: 32px; }
+  .public-known { grid-template-columns: 440px minmax(0, 1fr) minmax(300px, 0.8fr); gap: 0 44px; padding: 26px 34px 28px; }
+  .public-known > .audience { width: 440px; }
+  .public-says h2 { font-size: 33px; }
+  .public-says dl { gap: 14px 40px; margin: 18px 0 16px; }
+  .public-years { width: 170px; height: 44px; }
+  .public-now { gap: 20px; padding-left: 34px; }
+  .public-columns { grid-template-columns: minmax(0, 1fr) 460px; gap: 22px; margin-top: 22px; }
+  .public-columns section { padding: 18px 24px 20px; }
+  .public-page > .public-private { max-width: 1060px; padding-top: 34px; }
+}
+
+@container (max-width: 860px) {
+  .public-known { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  .public-known > .audience { justify-self: center; }
+  .public-now { padding: 14px 0 0; border-top: 1px solid var(--line); border-left: 0; }
+  .public-columns { grid-template-columns: minmax(0, 1fr); }
+  .public-calm { flex-direction: column; gap: 14px; text-align: center; }
+}
+@container (max-width: 560px) {
+  .presences { grid-template-columns: minmax(0, 1fr); }
+  .public-offer, .public-deal { grid-template-columns: auto minmax(0, 1fr) !important; }
+  .public-answers, .public-ends { grid-column: 1 / -1; justify-content: flex-start; flex-wrap: wrap; }
+}
+.own-face { display: grid; gap: 8px; margin: 12px 0 6px; padding: 0; border: 0; }
+.own-face legend { padding: 0 0 4px; color: var(--ink-soft); }

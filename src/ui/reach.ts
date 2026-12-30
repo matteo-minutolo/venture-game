@@ -1,6 +1,6 @@
 /** Where traits count in the game being played (`RulesView.traits`), for the small marks beside many names: asked for once in each game. */
 import { useEffect } from 'react';
-import type { CharacterView, RulesView } from '../engine/viewTypes';
+import type { CharacterView, PublicLifeView, RulesView } from '../engine/viewTypes';
 import type { SimClient } from '../worker/client';
 import { useStore } from './store';
 import { useSimQuery } from './useSimQuery';
@@ -46,4 +46,23 @@ export function useMySex(): 'm' | 'f' | null {
     if (client !== null && sex === null) void askWho(client);
   }, [client, sex]);
   return sex;
+}
+
+const askedPublic = new WeakSet<SimClient>();
+async function askPublic(client: SimClient): Promise<void> {
+  if (askedPublic.has(client)) return;
+  askedPublic.add(client);
+  // Null for who is not played, where there is nothing to show either.
+  const life = await client.query<PublicLifeView | null | undefined>('publicLife').catch(() => undefined);
+  if (life !== undefined && useStore.getState().client === client) useStore.setState({ hasPublicLife: life?.isOpen === true });
+  else askedPublic.delete(client);
+}
+
+/** Whether this game has a public life (`PublicParams.reach`), which never changes in a game: asked for once, by the first that would show any of it. False until it is known. */
+export function useHasPublicLife(): boolean {
+  const client = useStore((s) => s.client), has = useStore((s) => s.hasPublicLife);
+  useEffect(() => {
+    if (client !== null && has === null) void askPublic(client);
+  }, [client, has]);
+  return has === true;
 }

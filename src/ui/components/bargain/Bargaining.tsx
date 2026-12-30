@@ -2,12 +2,14 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import type { ReactNode, RefObject } from 'react';
 import type { AskTerms, Id, SoughtPost } from '../../../engine/types';
-import type { BargainView } from '../../../engine/viewTypes';
+import type { BargainView, BargainWhy } from '../../../engine/viewTypes';
 import { bargain as t } from '../../../i18n/bargain';
 import type { Payer } from '../../../i18n/bargain';
 import { fmtDate, fmtNumber } from '../../../i18n/format';
 import { fill, it } from '../../../i18n/it';
+import { useFace } from '../../faces';
 import { useRelationsCount } from '../../reach';
+import { useStore } from '../../store';
 import { useSimQuery } from '../../useSimQuery';
 import { beginning, figure, linesOf, orTheirs, read, termsText, written } from './terms';
 import type { Line, What } from './terms';
@@ -17,11 +19,19 @@ import './bargain.css';
 const LABEL: Record<What, string> = { payM: t.pay, sharesPermille: t.part };
 const UNIT: Record<What, string> = { payM: '€', sharesPermille: '%' };
 
+/** What is told of the mind of somebody: of a real name it would be made up. */
+const OF_THE_MIND: readonly BargainWhy[] = ['opinion', 'character'];
+/** Whether whoever answers about a face has a real name: the person who is asked for it, or the company that would pay for that of who is played. */
+function useIsReal(post: SoughtPost, personId: Id, payer: Payer): boolean {
+  const face = useFace(personId), logos = useStore((s) => s.identities?.logos);
+  return post.kind === 'face' && (payer === 'us' ? face?.look === null : logos !== undefined && Object.hasOwn(logos, post.companyId));
+}
+
 /** What they have said, with who they are and what may have moved them. */
-function Answer({ said, name, payer, box }: { said: Said; name: string; payer: Payer; box: RefObject<HTMLDivElement> }) {
-  const remembers = useRelationsCount();
+function Answer({ said, name, payer, post, personId, box }: { said: Said; name: string; payer: Payer; post: SoughtPost; personId: Id; box: RefObject<HTMLDivElement> }) {
+  const remembers = useRelationsCount(), isReal = useIsReal(post, personId, payer);
   const { how, terms, why, untilIso, isPushed } = said, words = { name, terms: termsText(terms), date: untilIso === null ? '' : fmtDate(untilIso) };
-  const reasons = why.map(({ side, what }) => t.why[side][what]);
+  const reasons = why.filter(({ what }) => !isReal || !OF_THE_MIND.includes(what)).map(({ side, what }) => (post.kind === 'face' ? t.whyFace[payer] : t.why)[side][what]);
   return (
     <div ref={box} className={`bargain-said said-${how}`} role="status" tabIndex={-1}>
       <strong>{fill(how === 'stays' ? t.said.stays[payer] : t.said[how], words)}</strong>
@@ -113,7 +123,7 @@ export function Bargaining({ post, person: { id, name }, face, payer, again = t.
     <section className="bargain" data-testid="bargain">
       <div className="bargain-who">
         {face}
-        {said === null ? <p className="bargain-says">{fill(t.says[payer], { terms: termsText(view.theirs) })}</p> : <Answer said={said} name={name} payer={payer} box={answer} />}
+        {said === null ? <p className="bargain-says">{fill(t.says[payer], { terms: termsText(view.theirs) })}</p> : <Answer said={said} name={name} payer={payer} post={post} personId={id} box={answer} />}
       </div>
       {mayName && <Naming key={view.roundsLeft} post={post} personId={id} view={view} payer={payer} again={again} onPropose={propose} onEnter={onEnter} isFirst={said === null} isWaiting={isWaiting} />}
       {view.block === 'talksSpent' && said?.how !== 'yes' && <p className="quiet">{t.noRounds}</p>}

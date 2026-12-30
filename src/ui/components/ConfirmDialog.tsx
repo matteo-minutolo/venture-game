@@ -21,6 +21,8 @@ export interface Proposal {
   /** What it may cost for years, and is not to be missed among the rest. */
   warning?: string;
   command: Command;
+  /** What its button says, if not the usual. */
+  action?: string;
   /** A deal on shares: how it would change the board of the company is shown, if it would, or `always`. */
   board?: { companyId: Id; change: BoardPreviewChange; stakePerSeat: number; conditional?: boolean; always?: boolean };
   /** True for what leaves nothing for the player to vote on: time is not stopped for it. */
@@ -190,13 +192,13 @@ export function ConfirmDialog({ proposal, onDone, onCancel }: {
   onCancel(): void;
 }) {
   const run = useStore((s) => s.run);
-  const { title, text, facts, note, warning, command, refusals, board, quiet } = proposal;
+  const { title, text, facts, note, warning, command, refusals, board, quiet, action } = proposal;
   const act = async () => {
     const refusal = await run(command, { quiet });
     return refusal && (refusals?.[refusal] ?? it.errors[refusal]);
   };
   return (
-    <Dialog title={title} text={text} facts={facts} note={note} warning={warning} act={act} onDone={onDone} onCancel={onCancel}>
+    <Dialog title={title} text={text} facts={facts} note={note} warning={warning} {...(action !== undefined && { action })} act={act} onDone={onDone} onCancel={onCancel}>
       {board !== undefined && <DealBoardPreview {...board} />}
     </Dialog>
   );

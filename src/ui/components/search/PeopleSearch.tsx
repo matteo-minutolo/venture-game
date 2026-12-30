@@ -1,5 +1,5 @@
 /**
- * The search for somebody to lead a company or to join its executives, among those the player knows or everybody who works or looks for a post: of each, whether they would come and why not. One window for every
+ * The search for somebody to lead a company, to join its executives or to lend it their face, among those the player knows or everybody who works or looks for a post: of each, whether they would come and why not. One window for every
  * place that asks for it; whoever opens the card of somebody finds it, on coming back, as it was.
  */
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
@@ -11,6 +11,7 @@ import { fmtDate, fmtNumber, fmtPay } from '../../../i18n/format';
 import { housesPage } from '../../../i18n/housesPage';
 import { fill, it } from '../../../i18n/it';
 import { people, tieWord } from '../../../i18n/relations';
+import { publicPage } from '../../../i18n/publicPage';
 import { search as t } from '../../../i18n/search';
 import { fillFamily } from '../../../i18n/surnames';
 import { useFace } from '../../faces';
@@ -30,7 +31,8 @@ import { FamilyMark } from '../person/FamilyMark';
 import { PersonFace } from '../person/Portrait';
 import { Segmented } from '../Segmented';
 import { Stars } from '../Stars';
-import { answerWords, fmtPart, whatHelps } from './words';
+import { bringsText, followersText } from '../publicLife/words';
+import { answerWords, faceAnswerWords, fmtPart, whatHelps, wordsFor } from './words';
 import './search.css';
 
 /** While a name is being written nobody is looked for. */
@@ -68,8 +70,8 @@ function Who({ row: { person, age, post, tie, house }, onOpen }: { row: SoughtVi
   );
 }
 
-function Verdict({ row, companyId, onOpen }: { row: SoughtView; companyId: Id | null; onOpen(id: Id): void }) {
-  const { id, name } = row.person, { verdict, more, way } = answerWords(row, companyId);
+function Verdict({ row, companyId, isFace, onOpen }: { row: SoughtView; companyId: Id | null; isFace: boolean; onOpen(id: Id): void }) {
+  const { id, name } = row.person, { verdict, more, way } = isFace ? faceAnswerWords(row) : answerWords(row, companyId);
   const houseId = row.answer.comes ? undefined : row.answer.house?.familyId;
   return (
     <span className={row.answer.comes ? 'search-answer comes' : 'search-answer'}>
@@ -81,6 +83,14 @@ function Verdict({ row, companyId, onOpen }: { row: SoughtView; companyId: Id | 
       )}
     </span>
   );
+}
+
+/** How known they are by everybody; and how much they are believed, and how well they go with what the company sells. */
+const Known = ({ face }: { face: NonNullable<SoughtView['face']> }) => <span className="search-face"><Stars at={face.popularity} /><span className="quiet num">{followersText(face.followers)}</span></span>;
+/** Of somebody with a real name nothing is said of what people think of them: it would be made up. */
+function Suits({ id, face }: { id: Id; face: NonNullable<SoughtView['face']> }) {
+  const isReal = useFace(id)?.look === null;
+  return <span className="search-face"><span>{publicPage.search.fits[face.fit]}</span>{!isReal && <span className="quiet">{publicPage.search.beliefs[face.belief]}</span>}</span>;
 }
 
 /** Rows are drawn a moment after they are known: for how many frames they are waited for. */
@@ -119,7 +129,7 @@ export function PeopleSearch({ post, title, kept, confirm, onClose }: Props) {
   const [among, setAmong] = useState<SoughtAmong>(kept?.among ?? 'known'), [sort, setSort] = useState<SoughtSort>(kept?.sort ?? 'ability');
   const [written, setWritten] = useState(kept?.name ?? ''), [onlyComing, setOnlyComing] = useState(kept?.onlyComing ?? true);
   const [first, setFirst] = useState(0), [picked, setPicked] = useState<SoughtView | null>(null);
-  const relationsCount = useRelationsCount();
+  const relationsCount = useRelationsCount(), w = useMemo(() => wordsFor(post), [post.kind]);
   const name = useSettled(written, WRITING_MS).trim();
   const asked: Asked = { post, among, name, sort, onlyComing }, rowsKey = keyOf(asked);
   const { page, of, at, failed } = useSought(asked, first);
@@ -138,21 +148,25 @@ export function PeopleSearch({ post, title, kept, confirm, onClose }: Props) {
   const keep = (personId: Id) => keepSearch({ post, among, name: written, sort, onlyComing, personId, scroll: { key: rowsKey, top: box.current?.querySelector('.table-scroll')?.scrollTop ?? 0 } });
   const open = (personId: Id) => { keep(personId); go('person', { personId }); };
   const columns: Column<SoughtView, never>[] = [
-    { id: 'person', title: t.columns.person, width: 'minmax(270px, 1.25fr)', cell: (row) => <Who row={row} onOpen={keep} /> },
-    { id: 'ability', title: t.columns.ability, width: '128px', cell: ({ ability }) => <Stars {...ability} /> },
-    ...(relationsCount ? [{ id: 'opinion', title: t.columns.opinion, width: '72px', cell: ({ opinion }: SoughtView) => <Opinion value={opinion} /> }] : []),
+    { id: 'person', title: t.columns.person, width: w.isFace ? 'minmax(236px, 1.4fr)' : 'minmax(270px, 1.25fr)', cell: (row) => <Who row={row} onOpen={keep} /> },
+    ...(w.isFace ? [
+      { id: 'known', title: publicPage.search.columns.known, width: '138px', cell: ({ face }: SoughtView) => face !== undefined && <Known face={face} /> },
+      { id: 'suits', title: publicPage.search.columns.suits, width: 'minmax(150px, 0.8fr)', cell: ({ person, face }: SoughtView) => face !== undefined && <Suits id={person.id} face={face} /> },
+      { id: 'brings', title: publicPage.search.columns.brings, width: '122px', cell: ({ face }: SoughtView) => face !== undefined && <span className="num">{bringsText(face.more)}</span> },
+    ] : [{ id: 'ability', title: t.columns.ability, width: '128px', cell: ({ ability }: SoughtView) => <Stars {...ability} /> }]),
+    ...(relationsCount && !w.isFace ? [{ id: 'opinion', title: t.columns.opinion, width: '72px', cell: ({ opinion }: SoughtView) => <Opinion value={opinion} /> }] : []),
     {
-      id: 'asks', title: t.columns.asks, width: '150px',
+      id: 'asks', title: t.columns.asks, width: w.isFace ? '134px' : '150px',
       cell: ({ payM, sharesPermille, asksNothing, isAgreed }) => <span className="search-asks num">{payM === 0 && sharesPermille === 0 ? (asksNothing === true ? t.nothing : it.common.none) : payM > 0 && <span>{fill(t.aMonth, { pay: fmtPay(payM) })}</span>}{sharesPermille > 0 && <span>{fill(t.part, { part: fmtPart(sharesPermille) })}</span>}<AgreedTag isAgreed={isAgreed} /></span>,
     },
-    { id: 'answer', title: t.columns.answer, width: 'minmax(250px, 1.5fr)', cell: (row) => <Verdict row={row} companyId={'companyId' in post ? post.companyId : null} onOpen={keep} /> },
+    { id: 'answer', title: w.columns.answer, width: w.isFace ? 'minmax(164px, 1.2fr)' : 'minmax(250px, 1.5fr)', cell: (row) => <Verdict row={row} isFace={w.isFace} companyId={'companyId' in post ? post.companyId : null} onOpen={keep} /> },
     {
       id: 'act', title: t.columns.act, width: '88px',
       cell: (row) => row.answer.comes && <button type="button" className="control small" aria-label={fill(t.chooseName, { name: row.person.name })} onClick={(e) => { e.stopPropagation(); setPicked(row); }}>{t.choose}</button>,
     },
   ];
   const helps = useMemo(() => whatHelps(page?.rows ?? []), [page]);
-  const sorts = useMemo(() => (Object.keys(t.sorts) as SoughtSort[]).filter((one) => relationsCount || one !== 'opinion').map((value) => ({ value, label: t.sorts[value] })), [relationsCount]);
+  const sorts = useMemo(() => (Object.keys(t.sorts) as SoughtSort[]).filter((one) => relationsCount || one !== 'opinion').map((value) => ({ value, label: w.sorts[value] })), [relationsCount, w]);
   const onKeyDown = (e: KeyboardEvent<HTMLElement>) => {
     // Time obeys the keyboard here as everywhere (shortcuts.ts); what moves in the window is of nobody else.
     if (!isOfTime(e)) e.stopPropagation();
@@ -165,21 +179,21 @@ export function PeopleSearch({ post, title, kept, confirm, onClose }: Props) {
         <header>
           <div>
             <h2 id={`${id}-title`}>{title}</h2>
-            <p id={`${id}-lead`} className="quiet">{t.lead}</p>
+            <p id={`${id}-lead`} className="quiet">{w.lead}</p>
           </div>
           <TimeNow />
           <button type="button" className="control" onClick={onClose}>{t.close}</button>
         </header>
         <div className="search-filters">
-          <Segmented<SoughtAmong> label={t.among.label} value={among} onChange={choose(setAmong)} options={(['known', 'market'] as const).map((value) => ({ value, label: t.among[value] }))} />
+          <Segmented<SoughtAmong> label={t.among.label} value={among} onChange={choose(setAmong)} options={(['known', 'market'] as const).map((value) => ({ value, label: w.among[value] }))} />
           <input type="search" className="search-name" aria-label={t.name} placeholder={t.name} value={written} onChange={(e) => choose(setWritten)(e.target.value)} />
           <label className="search-sort">{t.sort} <select value={sort} onChange={(e) => setSort(e.target.value as SoughtSort)}>{sorts.map(({ value, label }) => <option key={value} value={value}>{label}</option>)}</select></label>
-          <label className="check"><input type="checkbox" checked={onlyComing} onChange={(e) => choose(setOnlyComing)(e.target.checked)} />{t.onlyComing}</label>
+          <label className="check"><input type="checkbox" checked={onlyComing} onChange={(e) => choose(setOnlyComing)(e.target.checked)} />{w.onlyComing}</label>
         </div>
-        <p className="quiet num search-count" role="status">{page !== null && of !== null && page.total > 0 && countText(page, of.onlyComing)}</p>
-        {(helps.friend || helps.fame) && <p className="quiet search-how">{[helps.friend && t.how.friend, helps.fame && t.how.fame].filter(Boolean).join(' ')}</p>}
+        <p className="quiet num search-count" role="status">{page !== null && of !== null && page.total > 0 && countText(page, of.onlyComing, w)}</p>
+        {!w.isFace && (helps.friend || helps.fame) && <p className="quiet search-how">{[helps.friend && t.how.friend, helps.fame && t.how.fame].filter(Boolean).join(' ')}</p>}
         <TalksShut companyId={'companyId' in post ? post.companyId : null} />
-        {page !== null && of !== null && (page.total === 0 ? <p className="empty">{emptyText(of)}</p> : (
+        {page !== null && of !== null && (page.total === 0 ? <p className="empty">{emptyText(of, w)}</p> : (
           <DataTable
             label={t.list} columns={columns} total={page.total} rowAt={at} layout="tall" rowHeight={ROW_HEIGHT} rowTestId="sought" onScrollTo={setFirst} rowsKey={keyOf(of)}
             onOpen={({ person }) => open(person.id)} {...(kept !== null && { scroll: kept.scroll })}
@@ -203,14 +217,15 @@ function Opinion({ value }: { value: number | null }) {
   return value === null ? <span className="quiet" title={t.unknown}>{it.common.none}</span> : <strong className={`num ${value > 0 ? 'opinion-for' : value < 0 ? 'opinion-against' : 'opinion-even'}`}>{signed(value)}</strong>;
 }
 
-function countText({ total, coming }: SoughtPage, onlyComing: boolean): string {
-  const words = { total: fmtNumber(total), n: fmtNumber(coming) }, c = t.count;
+type Words = ReturnType<typeof wordsFor>;
+function countText({ total, coming }: SoughtPage, onlyComing: boolean, { count: c }: Words): string {
+  const words = { total: fmtNumber(total), n: fmtNumber(coming) };
   if (onlyComing) return coming === 1 ? c.one : fill(c.coming, words);
   if (total === 1) return coming === 1 ? c.single.yes : c.single.no;
   return fill(coming === 0 ? c.allNone : coming === 1 ? c.allOne : c.all, words);
 }
 
-function emptyText({ among, name, onlyComing }: SoughtQuery): string {
-  if (name !== '') return onlyComing ? t.empty.nameComing : fill(t.empty.name, { where: t.where[among] });
-  return onlyComing ? t.empty[among] : among === 'known' ? t.empty.nobody : t.notNow;
+function emptyText({ among, name, onlyComing }: SoughtQuery, { empty, where, notNow }: Words): string {
+  if (name !== '') return onlyComing ? empty.nameComing : fill(empty.name, { where: where[among] });
+  return onlyComing ? empty[among] : among === 'known' ? empty.nobody : notNow;
 }

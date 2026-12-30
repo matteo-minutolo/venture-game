@@ -1012,6 +1012,7 @@ export const it = {
     character: 'Personaggio',
     career: 'Carriera',
     people: 'Persone',
+    publicLife: 'Vita pubblica',
     family: 'Famiglia',
     market: 'Mercato',
     news: 'Notizie',

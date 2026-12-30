@@ -29,6 +29,7 @@ import { ChangeLogo, FounderDesk } from '../components/FounderDesk';
 import { Fact, Panel } from '../components/Panel';
 import { FacedLink, HolderName, HolderNames } from '../components/PersonLink';
 import { Profile } from '../components/Profile';
+import { CompanyFaces } from '../components/publicLife/CompanyFaces';
 import { ProposeVote } from '../components/ProposeVote';
 import { RealCompanyNote } from '../components/RealNames';
 import { RoundTerms } from '../components/RoundTerms';
@@ -292,6 +293,7 @@ function LiveCompany({ row, view, meId }: { row: CompanyRow; view: CompanyView; 
           {showsLead && (
             <>
               {works && <Mandate view={view} row={row} teamCounts={rules?.teamCounts ?? true} hireMonths={rules?.hireMonths} />}
+              {leads && <CompanyFaces company={row} />}
               {board !== null && <ChairDesk view={view} row={row} board={board} />}
               <OpenMotions title={it.chair.waiting} testId="waiting-motions" motions={canWait} />
               {view.inside !== null && <InsidePicture picture={view.inside} view={view} row={row} hireMonths={rules?.hireMonths} teamCounts={rules?.teamCounts ?? true} />}

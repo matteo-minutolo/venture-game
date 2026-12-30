@@ -88,7 +88,8 @@ describe(V15, () => {
   /* eslint-enable @typescript-eslint/no-explicit-any */
 
   /** What the engine of version 15 (9d68d9a) makes of its own save, with a player who does all that one could: with no reload and with one every 97 days. */
-  const EXPECTED = '4f54e743ea97dde5fc260f79b51ba5868cb36da9f390dd3e7873ff63c03f7ee9';
+  // But for the dividends of what the player leads, one in each calendar year since the owner asked for it, as in searchSaves.test.ts, where it is the same: with twelve months between two it was 4f54e743….
+  const EXPECTED = '9b332897da9b46f8c1eb656f5e2e1b4efe495d791a26d4cffa10add442d838c7';
 
   it.each([null, 97])('goes on for 800 days as with its own engine, opened again every so many days: %s', (reloadEvery) => {
     const { w, answers } = playOn({ deserialize, serialize, advanceDays, applyCommand }, textOf(V15), 800, reloadEvery, undefined, estateMovesOf);

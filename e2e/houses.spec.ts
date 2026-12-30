@@ -81,7 +81,7 @@ test('a wedding and a separation say what they do between the families; and one�
   await go(page, /^Famiglia/);
   await page.getByRole('button', { name: /^Chiedi a .* di sposarvi$/ }).click();
   const dialog = page.getByRole('dialog');
-  await expect(dialog).toContainText(/diventano alleate: per almeno 15 anni, e finché dura il matrimonio\. Se poi vi separate, l’alleanza finisce e comincia una lite/);
+  await expect(dialog).toContainText(/diventano alleate: per almeno 15 anni, e finché dura il matrimonio\. Le famiglie lasciano le aziende a chi porta avanti il loro nome: a chi si sposa in un’altra famiglia va la sua parte dei soldi\. Se poi vi separate, l’alleanza finisce e comincia una lite/);
   await dialog.getByRole('button', { name: 'Conferma' }).click();
   await expect(page.getByTestId('great-day')).toContainText(/La tua famiglia e (i|gli) .* sono alleati/);
   await page.getByTestId('great-day').getByRole('button', { name: 'Chiudi' }).click();

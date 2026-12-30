@@ -1,6 +1,6 @@
 # Calibrazione dell'economia — Strato 4, quarta consegna: «Grandi famiglie»
 
-**È una bozza.** Le misure sono sui mondi 1 – 30, quelli su cui abbiamo tarato. La prova finale, su mondi mai guardati, deve ancora essere fatta.
+Le misure sono sui mondi 1 – 30, quelli su cui abbiamo tarato. La prova finale è sui mondi 1281 – 1310, mai guardati prima: **314 controlli su 339 sono passati**, il 93%, come in «Eredità». La trovi qui sotto; dove dice qualcosa di diverso dal resto, vale lei.
 
 **A misure quasi finite abbiamo cambiato due regole:**
 
@@ -11,12 +11,49 @@
 
 I numeri con l'asterisco stanno in `src/datapacks/fittizio-it/houses.json`: si cambiano lì. Come si rifanno le misure: `docs/calibrazione-strato-2a.md`; per le grandi famiglie, le prove `houseWorld`, `houseRise`, `houseTricks` e `houses` in `tests/soak`.
 
+## La prova finale
+
+| Che cosa | Tarando | Prova finale | Volevamo |
+|---|---|---|---|
+| Famiglie alla volta | da 19 a 20 | da 19 a 20 | 20* |
+| Cadute in quarant'anni, a metà strada | 8,5 | 6,5 (da 1 a 10) | da 2 a 8 |
+| Delle prime venti, rimaste dopo 100 e 200 anni | 3,5 e 0,2 | 3,8 e 0,6 | da 3 a 6, da 1 a 3 |
+| Alleanze alla volta, in media | da 2,4 a 4,5 | da 1,9 a 5,2 | da 2 a 6 |
+| Liti alla volta, in media | da 1,4 a 3,4 | da 1,4 a 2,4 | da 1 a 4 |
+| Quello che hanno le grandi famiglie, dopo 50, 100 e 200 anni | 24, 23 e 14 su 100 | 28, 24 e 14 su 100 | – |
+| Diventare una grande famiglia, da niente e giocando bene | 27 su 30, anno 40 | 25 su 30, anno 42 | anno 35 |
+| Lo stesso, partendo molto ricchi | 28 su 30, anno 36 | 27 su 30, anno 41 | – |
+| Chi investe con cura, senza cercarlo | 3 su 30 | 1 su 30 | – |
+| Tre morti in 66 anni, contro chi non muore mai | 1,11 | 0,73 (da 0,39 a 0,98) | 1 |
+| Farsi alleati per un secolo, tutta la famiglia insieme | almeno 4,1 volte | 3,7 volte | 1,2 |
+| Sposare il più ricco e aspettare quarant'anni, contando chi hai sposato | 1,8 volte | 2,1 volte | 1 |
+| Lo stesso, da solo | 0,03 | 0,04 | 1 |
+| Se poi si gioca con il figlio, dopo cent'anni, contro chi fonda | 0,25 volte | 1,0 volte; su dieci mondi due falliti e tre con più di quattro volte tanto | – |
+
+- **Il mondo delle grandi famiglie è venuto come volevamo**, anche nelle cadute, che tarando erano una in più.
+- **Morire costa**: la prova lo conferma, e il dubbio che ci era rimasto è tolto.
+- **Diventare grandi richiede più di quarant'anni**, il 21% in più di quello che volevamo. L'abbiamo accettato: è il traguardo di una vita.
+- **Alleanze e matrimoni ricchi restano una strada lenta e incerta**, come avevamo già accettato.
+
+**Fuori dai limiti di più del 20%**, oltre ai tre qui sopra (alleanze, matrimonio ricco, anni per salire):
+
+| Controllo | Prova finale | Limite | Perché lo accettiamo |
+|---|---|---|---|
+| Donare prima che i debiti chiedano conto, dopo cinquant'anni | 2,07 volte | 1 | sono i soli tre mondi su dieci in cui si arriva a cinquant'anni: poi falliscono tutti e dieci |
+| Fondare in molti settori per tenere l'idea migliore | +0,075 | +0,05 | è sempre stato fra +0,05 e +0,07 |
+| Un fondatore con poca cassa che lascia l'azienda a un figlio: aziende perse in più | 6,7 su 100 | 5 | due mondi su trenta |
+| Investire a caso nelle aziende nuove, dopo vent'anni | 1,3 volte | 1 | venti mondi molto diversi fra loro, da 0,4 a 3,3 |
+| Litigare con un socio che non ha soldi: il caso migliore | 19% della sua metà | 15% | come in «Eredità», dove era 21% |
+| In un mondo piccolo, le venti famiglie più ricche che lo sono ancora dopo un secolo | 10 | 8 | come tarando; il mondo che si gioca è tre volte più grande |
+
+**Fuori di meno del 20%**: il peso di un salvataggio oltre i 130 anni (34,9 MB, limite 30), un corso dopo l'altro per dieci anni (+0,29 stelle, limite +0,25), quante volte si scambia da consigliere, quanto rende guardare da vicino, un nome famoso lasciato a sé, i parenti ricordati dopo tre secoli (55, limite 50), un consiglio di amici, tre scommesse in borsa, il personaggio più comodo, il migliore di tutto il mercato alla guida, chi si paga quanto può, e una carriera onesta (6 mondi su 12, ne servivano 7).
+
 ## In breve
 
 - **Ci sono sempre circa venti grandi famiglie, e non sono sempre le stesse.** Dopo un secolo ne restano in media quattro delle prime venti, dopo due quasi nessuna.
 - **Alleanze e liti restano poche**: in media fra 2,4 e 4,5 alleanze e fra 1,4 e 3,4 liti alla volta.
 - **I più ricchi non diventano sempre più ricchi.**
-- **La tua famiglia può diventare grande.** Chi parte da niente e gioca bene ci mette di solito 40 anni.
+- **La tua famiglia può diventare grande.** Chi parte da niente e gioca bene ci mette di solito poco più di 40 anni.
 - **Conoscerle, sposarle o litigarci non è una scorciatoia per fare soldi in fretta.**
 - **Sposare qualcuno di molto ricco è una scommessa**: per quarant'anni non rende, poi può pagare ai figli.
 - **Farsi alleati con i matrimoni, per un secolo, rende circa il doppio** che non farlo. L'abbiamo accettato.
@@ -132,12 +169,12 @@ Nelle partite nuove la tassa la pagano tutti, anche le altre famiglie. Abbiamo r
 | Dona presto e si ritira appena può | 0,49 volte chi tiene tutto | 0,22 | 1 |
 | Tre morti in 66 anni, trenta mondi | 1,11 (da 0,68 a 2,17) | 0,62 (da 0,48 a 0,94) | 1 |
 
-- **Morire non è diventato un affare.** Sulle tre morti trenta mondi non bastano: il valore vero può stare sotto uno o sopra. Lo dirà meglio la prova finale.
+- **Morire non è diventato un affare.** Sulle tre morti trenta mondi non bastano: il valore vero può stare sotto uno o sopra. La prova finale dice 0,73: sotto uno.
 - **Con i matrimoni veri, la famiglia tutta insieme ha molto di più.** Ma sono soldi di chi i figli hanno sposato. Chi si gioca, a metà strada fra i mondi, ha più o meno quanto aveva prima.
 
 ## Quanto rallenta
 
-- **Velocità:** 1,09 volte il gioco pubblicato, su sei mondi. Il limite è 1,15.
+- **Velocità:** 0,98 volte il gioco pubblicato, su sei mondi: non rallenta più. Prima dell'ultima ripulitura era 1,08; il limite è 1,15.
 - **Peso di un salvataggio dopo 200 anni:** 35,0 MB. Prima erano 33,3; il limite è 30.
 - **Quanto ne prendono le grandi famiglie:** al massimo 0,84 su 100, in dieci mondi interi. Il limite è 0,8.
 
@@ -174,7 +211,7 @@ Sui mondi 1 – 30. «Prima» è la prova finale di «Eredità», su altri mondi
 
 - **Il primo l'abbiamo accettato**: vedi «Sposare bene».
 - **Fondare per un giorno** sono tutti stipendi, in due mondi su trenta. Lo sapevamo già.
-- **Anche farsi alleati**: vedi «A chi restano le aziende». La prova finale dirà il numero su trenta mondi mai visti.
+- **Anche farsi alleati**: vedi «A chi restano le aziende».
 - **Investire a caso e seguire le vendite sono mondi fortunati, non il gioco che è cambiato.** Abbiamo rigiocato più mondi, con le grandi famiglie e senza. Investire a caso, 12 mondi per parte: a metà strada 0,65 contro 0,69. Seguire le vendite, 23 mondi contro 24: 1,80 contro 1,73; oltre 3 ci sono due mondi con le famiglie e nessuno senza.
 - **Sposarsi per le quote** è un mondo su venti. Le quote comprate valevano 0,81 di quello che erano costate: il guadagno viene da altro.
 - **Il mondo piccolo** è un terzo di quello che si gioca, e ha sei grandi famiglie invece di venti.

@@ -293,10 +293,10 @@ function LiveCompany({ row, view, meId }: { row: CompanyRow; view: CompanyView; 
           {showsLead && (
             <>
               {works && <Mandate view={view} row={row} teamCounts={rules?.teamCounts ?? true} hireMonths={rules?.hireMonths} />}
-              {leads && <CompanyFaces company={row} />}
               {board !== null && <ChairDesk view={view} row={row} board={board} />}
               <OpenMotions title={it.chair.waiting} testId="waiting-motions" motions={canWait} />
               {view.inside !== null && <InsidePicture picture={view.inside} view={view} row={row} hireMonths={rules?.hireMonths} teamCounts={rules?.teamCounts ?? true} />}
+              {leads && <CompanyFaces company={row} />}
             </>
           )}
           {showsCompany && (

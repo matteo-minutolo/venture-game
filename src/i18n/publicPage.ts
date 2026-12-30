@@ -26,7 +26,7 @@ export const publicPage = {
   /** What there is to gain and to risk now. */
   now: {
     gain: 'Che cosa ci guadagni adesso', risk: 'Che cosa rischi adesso',
-    offers: { one: '{company} ti offre {pay} al mese.', many: '{n} aziende ti vogliono: la più generosa offre {pay} al mese.' },
+    offers: { one: '{company} ti offre {pay} al mese.', many: '{n} aziende ti vogliono, fino a {pay} al mese.' },
     deals: { one: 'Un contratto ti rende {pay} al mese.', many: '{n} contratti ti rendono {pay} al mese.' },
     clients: '{company} vende circa il {part} in più ogni anno, perché ti conoscono.',
     nothing: 'Per ora niente: nessuna azienda si è fatta avanti.',
@@ -58,7 +58,7 @@ export const publicPage = {
   },
 
   offers: {
-    title: 'Offerte', none: 'Oggi non c’è nessuna offerta. Quando un’azienda ti vuole, la trovi qui.', pay: '{pay} al mese', years: { one: 'per un anno', many: 'per {n} anni' }, until: 'Vale fino al {date}',
+    title: 'Offerte', none: 'Oggi non c’è nessuna offerta. Quando un’azienda ti vuole, la trovi qui.', pay: '{pay} al mese', years: { one: 'per un anno', many: 'per {n} anni' }, until: 'Vale fino al {date}', short: { until: 'fino al {date}', clash: 'Conflitto con {company}, dello stesso settore.' },
     asks: 'Vuole il tuo volto nella sua pubblicità, e il tuo nome.', take: 'Accetta', bargain: 'Tratta', refuse: 'Rifiuta',
     takeName: 'Accetta l’offerta di {company}', bargainName: 'Tratta con {company}', refuseName: 'Rifiuta l’offerta di {company}', clash: 'È dello stesso settore di {company}, che è tua: ti crederebbero meno.', falls: 'Con un altro contratto ti crederebbero meno.',
     refuseTitle: 'Rifiuti l’offerta di {company}?', refuseText: '{company} cercherà qualcun altro.', refused: 'Hai rifiutato l’offerta di {company}.',
@@ -81,8 +81,8 @@ export const publicPage = {
 
   // ---- Whoever lends their face to a company of the player's
   company: {
-    title: 'Pubblicità con una persona nota', count: '{n} su {most}', text: 'Una persona nota fa pubblicità a {company}: chi la segue compra di più. La paga l’azienda, {years} per volta.',
-    sells: { good: '', fair: 'In questo settore si vende solo in parte al pubblico: conta meno che altrove.', little: 'Questa azienda non vende al pubblico: porterebbe quasi nessun cliente.' } satisfies Record<Fit, string>,
+    title: 'Pubblicità con una persona nota', count: '{n} su {most}',
+    sells: { good: 'Chi segue una persona nota compra di più.', fair: 'In questo settore una persona nota aiuta meno che altrove.', little: 'Questa azienda non vende al pubblico: servirebbe a poco.' } satisfies Record<Fit, string>,
     search: 'Cerca un testimonial', searchTitle: 'Chi vuoi per la pubblicità di {company}?',
     brings: 'Vendite in più in un anno: {range}', more: 'Porta {range} di vendite in più', paid: 'Finora ha avuto {sum}', nothingYet: 'Non ha ancora avuto niente',
     leaveTitle: 'Sciogli il contratto con {name}?', leaveText: 'Da oggi {name} non fa più pubblicità a {company}, e l’azienda smette di pagare. Le vendite in più finiscono.', leaveNote: 'Quello che ha già avuto non torna indietro.', left: '{name} non fa più pubblicità a {company}.',

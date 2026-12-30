@@ -1,4 +1,4 @@
-/** On the page of a company that who is played leads: who lends it their face, and the way to somebody else, or to do it themself. Nothing of it where there is no public life, nor for whoever stays private until they have somebody. */
+/** On the page of a company that who is played leads: who lends it their face, and the way to somebody else, or to do it themself. Nothing of it where there is no public life. */
 import { useId, useState } from 'react';
 import type { CharacterView, RulesView } from '../../../engine/viewTypes';
 import { fmtExactMoney, fmtNumber, fmtPay } from '../../../i18n/format';
@@ -46,13 +46,13 @@ function OwnFace({ own, company, years, meId, onDone, onCancel }: { own: NonNull
   );
 }
 
-function Faces({ faces, company, me, onSaid }: { faces: CompanyFacesView; company: Company; me: CharacterView; onSaid(text: string): void }) {
-  const [isOwn, setOwn] = useState(false), whyId = useId(), { sells, most, years, deals, block, own } = faces, words = { company: company.name, years: yearsText(years) };
+/** Somebody else, or the player themself: who stays private is shown nowhere, and is not asked to be. */
+function Faces({ faces, company, me, isPrivate, onSaid }: { faces: CompanyFacesView; company: Company; me: CharacterView; isPrivate: boolean; onSaid(text: string): void }) {
+  const [isOwn, setOwn] = useState(false), whyId = useId(), { sells, most, years, deals, block, own } = faces;
   const why = block === null ? null : (it.errors as Record<string, string>)[block] ?? (mandate.block as Record<string, string>)[block] ?? null;
   return (
     <>
-      {deals.length === 0 && <p className="quiet">{fill(t.text, words)}</p>}
-      {t.sells[sells] !== '' && <p className={sells === 'little' ? 'public-clash' : 'quiet'}>{t.sells[sells]}</p>}
+      <p className={sells === 'little' ? 'public-clash' : 'quiet'}>{t.sells[sells]}</p>
       {deals.length > 0 && (
         <ul>
           {deals.map((deal) => {
@@ -69,7 +69,7 @@ function Faces({ faces, company, me, onSaid }: { faces: CompanyFacesView; compan
       )}
       <div className="public-ways">
         <FaceSearch company={company} faces={faces} disabled={block !== null} {...(why !== null && { describedBy: whyId })} onSaid={onSaid} />
-        {own !== null && <button type="button" className="control" onClick={() => setOwn(true)}>{o.open}</button>}
+        {own !== null && !isPrivate && <button type="button" className="control" onClick={() => setOwn(true)}>{o.open}</button>}
       </div>
       {why !== null && <p id={whyId} className="quiet">{why}</p>}
       {isOwn && own !== null && <OwnFace own={own} company={company} years={years} meId={me.id} onCancel={() => setOwn(false)} onDone={(done) => { setOwn(false); onSaid(done); }} />}
@@ -82,12 +82,11 @@ function Faces({ faces, company, me, onSaid }: { faces: CompanyFacesView; compan
 function OfCompany({ company }: { company: Company }) {
   const faces = useSimQuery<CompanyFacesView | null>('companyFaces', company.id).answer?.value ?? null, life = useSimQuery<LifeInPublic | null>('publicLife').answer?.value ?? null, me = useSimQuery<CharacterView | null>('character').answer?.value ?? null;
   const [said, setSaid] = useState<string | null>(null);
-  // Whoever stays private finds the way to it on their own page: here only what they have already.
-  if (faces === null || life === null || me === null || (life.presence === 'reserved' && faces.deals.length === 0 && said === null)) return null;
+  if (faces === null || life === null || me === null) return null;
   return (
-    <Panel title={t.title} testId="company-faces" className="company-faces" side={faces.deals.length > 0 && <span className="quiet num" aria-hidden="true">{fill(t.count, { n: fmtNumber(faces.deals.length), most: fmtNumber(faces.most) })}</span>}>
+    <Panel title={t.title} testId="company-faces" className={faces.deals.length === 0 ? 'company-faces none-yet' : 'company-faces'} side={faces.deals.length > 0 && <span className="quiet num" aria-hidden="true">{fill(t.count, { n: fmtNumber(faces.deals.length), most: fmtNumber(faces.most) })}</span>}>
       {said !== null && <Said text={said} />}
-      <Faces faces={faces} company={company} me={me} onSaid={setSaid} />
+      <Faces faces={faces} company={company} me={me} isPrivate={life.presence === 'reserved'} onSaid={setSaid} />
     </Panel>
   );
 }

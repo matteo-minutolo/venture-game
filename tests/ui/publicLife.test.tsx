@@ -212,6 +212,15 @@ describe('a public life', () => {
     expect(text(dialog())).toContain(said);
   });
 
+  test('two offers take a line each, with their price, their day and a conflict; alone, one is told in full', async () => {
+    await page({ life: { ...PUBLIC_LIFE, ...PUBLIC_MORE, offers: [OFFER_CLASHING, OFFER] } });
+    const [clashing, plain] = screen.getAllByTestId('public-offer').map(text);
+    expect(clashing).toContain('Codice Aperto€ 2.600 al mesefino al 20 mar 2031Conflitto con Alfa, dello stesso settore.');
+    expect(plain).toContain('Viaggi Mirto€ 1.900 al mesefino al 2 apr 2031');
+    expect(screen.getByRole('button', { name: 'Accetta l’offerta di Viaggi Mirto' })).toBeTruthy();
+    clean();
+  });
+
   test('a contract: what it has brought, whether it goes on, and to end it', async () => {
     const g = await page();
     const deals = within(screen.getByTestId('public-deals'));
@@ -308,11 +317,11 @@ describe('where there is none', () => {
     expect(screen.getByRole('link', { name: 'Vita pubblica' })).toBeTruthy();
   });
 
-  test.each([['there is no public life', NO_PUBLIC_LIFE], ['the player is private', { ...PRIVATE_LIFE, ...PRIVATE_MORE }]])('the page of a company says nothing of it while %s', async (_, life) => {
-    const g = await company({ life });
+  test('the page of a company says nothing of it, and asks nothing', async () => {
+    const g = await company({ life: NO_PUBLIC_LIFE });
     expect(screen.queryByTestId('company-faces')).toBeNull();
     expect(all()).not.toContain('testimonial');
-    if (!life.isOpen) expect(g.asked.some(({ q }) => q === 'companyFaces')).toBe(false);
+    expect(g.asked.some(({ q }) => q === 'companyFaces')).toBe(false);
   });
 });
 
@@ -382,6 +391,17 @@ describe('somebody known for a company of the player', () => {
     expect(text(dialog())).not.toContain('dirigente');
     await press(g, 'Firma', inside());
     expect(g.commands.at(-1)).toEqual({ c: 'signFace', companyId: 20, personId: 803, feeM: 19_000_00 });
+  });
+
+  test('a private player looks for one there too: one line and the button, after all that the company is led by, and nothing of themself', async () => {
+    const g = await company({ life: { ...PRIVATE_LIFE, ...PRIVATE_MORE } });
+    const here = screen.getByTestId('company-faces');
+    expect(within(here).getAllByRole('button').map((one) => one.textContent)).toEqual(['Cerca un testimonial']);
+    const others = [...here.parentElement!.children];
+    expect(others.indexOf(here)).toBe(others.length - 1);
+    expect(others.length).toBeGreaterThan(2);
+    await search(g);
+    expect(rows().length).toBeGreaterThan(0);
   });
 
   test('the window asks for a face, for that company', async () => {

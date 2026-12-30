@@ -45,21 +45,27 @@ export function SignConfirm({ offer, me, life, startsOpen, onDone, onCancel }: {
   );
 }
 
-function OfferRow({ offer, me, life, onAnswer, onSaid }: { offer: Offer; me: Me; life: LifeInPublic; onAnswer(offer: Offer, startsOpen: boolean): void; onSaid(text: string): void }) {
-  const { companyId, companyName, sectorId, payM, years = YEARS, untilIso } = offer, words = { company: companyName }, belief = beliefText(offer, life);
+/** `isShort`: one of some, on one line; a conflict takes another, for it is read before anything is pressed. The rest is in the window that asks. */
+function OfferRow({ offer, isShort, me, life, onAnswer, onSaid }: { offer: Offer; isShort: boolean; me: Me; life: LifeInPublic; onAnswer(offer: Offer, startsOpen: boolean): void; onSaid(text: string): void }) {
+  const { companyId, companyName, sectorId, payM, years = YEARS, untilIso } = offer, words = { company: companyName }, belief = beliefText(offer, life), size = isShort ? 'control small' : 'control';
   return (
-    <li className="public-offer" data-testid="public-offer">
-      <CompanyMark id={companyId} name={companyName} size="page" />
-      <div>
+    <li className={isShort ? 'public-offer short' : 'public-offer'} data-testid="public-offer">
+      <CompanyMark id={companyId} name={companyName} size={isShort ? 'row' : 'page'} />
+      {isShort ? (
+        <div>
+          <p className="public-who"><Link to="company" params={{ companyId }}>{companyName}</Link><strong className="num">{fill(t.pay, { pay: fmtPay(payM) })}</strong>{untilIso !== null && <span className="quiet num">{fill(t.short.until, { date: fmtDate(untilIso) })}</span>}</p>
+          {offer.clash != null && <p className="public-clash">{fill(t.short.clash, { company: offer.clash.companyName })}</p>}
+        </div>
+      ) : <div>
         <p className="public-who"><Link to="company" params={{ companyId }}>{companyName}</Link>{sectorId !== undefined && <SectorTag sectorId={sectorId} />}</p>
         <p className="public-price num"><span><strong>{fill(t.pay, { pay: fmtPay(payM) })}</strong> {years === 1 ? t.years.one : fill(t.years.many, { n: fmtNumber(years) })}</span>{untilIso !== null && <span className="quiet public-until">{fill(t.until, { date: fmtDate(untilIso) })}</span>}</p>
         {belief !== null && <p className={offer.clash == null ? 'quiet' : 'public-clash'}>{belief}</p>}
-      </div>
+      </div>}
       <div className="public-answers">
         <button type="button" className="primary" aria-label={fill(t.takeName, words)} onClick={() => onAnswer(offer, false)}>{t.take}</button>
-        <button type="button" className="control" aria-label={fill(t.bargainName, words)} onClick={() => onAnswer(offer, true)}>{t.bargain}</button>
+        <button type="button" className={size} aria-label={fill(t.bargainName, words)} onClick={() => onAnswer(offer, true)}>{t.bargain}</button>
         <ProposalButton
-          label={t.refuse} name={fill(t.refuseName, words)} onDone={onSaid}
+          label={t.refuse} className={size} name={fill(t.refuseName, words)} onDone={onSaid}
           proposal={{ title: fill(t.refuseTitle, words), text: fill(t.refuseText, words), facts: [], action: t.refuse, command: { c: 'leaveTalks', post: { kind: 'face', companyId }, personId: me.id }, quiet: true, done: fill(t.refused, words) }}
         />
       </div>
@@ -94,7 +100,7 @@ export function Offers({ life, me, offers, onSaid }: { life: LifeInPublic; me: M
         <h2>{t.title}</h2>
         {listening !== undefined && <button type="button" className="control small" onClick={() => setProposing(true)}>{t.propose}</button>}
       </header>
-      {offers.length === 0 ? <p className="quiet">{t.none}</p> : <ul>{offers.map((offer) => <OfferRow key={offer.companyId} offer={offer} me={me} life={life} onAnswer={answer} onSaid={onSaid} />)}</ul>}
+      {offers.length === 0 ? <p className="quiet">{t.none}</p> : <ul>{offers.map((offer) => <OfferRow key={offer.companyId} offer={offer} isShort={offers.length > 1} me={me} life={life} onAnswer={answer} onSaid={onSaid} />)}</ul>}
       {isProposing && <Propose listening={listening ?? []} onChoose={(offer) => answer(offer, false)} onCancel={() => setProposing(false)} />}
       {answering !== null && <SignConfirm {...answering} me={me} life={life} onCancel={() => setAnswering(null)} onDone={(done) => { setAnswering(null); onSaid(done); }} />}
     </section>

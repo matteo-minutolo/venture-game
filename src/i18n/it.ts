@@ -1013,6 +1013,7 @@ export const it = {
     none: '—',
     failed: 'Dati non disponibili.',
     cancel: 'Annulla',
+    close: 'Chiudi',
     confirm: 'Conferma',
     confirming: 'Un momento…',
     withdraw: 'Ritira',

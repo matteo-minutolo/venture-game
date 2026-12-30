@@ -328,6 +328,10 @@
   padding: 3px 14px;
 }
 
+.found-leader:has(.found-bargain) {
+  grid-template-columns: minmax(0, 1fr) 252px 112px auto;
+}
+
 .found-leader:has(.attention-change) {
   grid-template-columns: minmax(0, 1fr);
 }

@@ -4,6 +4,7 @@ import { describe, expect, test } from 'vitest';
 import { minCapital } from '../../src/engine/founding';
 import { URGENT_RUNWAY_MONTHS } from '../../src/engine/mandate';
 import { MOST_MONTHS_BELOW } from '../../src/engine/rounds';
+import { rawFittizioIt } from '../../src/datapacks/fittizio-it';
 import family from '../../src/datapacks/fittizio-it/family.json';
 import familyEvents from '../../src/datapacks/fittizio-it/familyEvents.json';
 import founder from '../../src/datapacks/fittizio-it/founder.json';
@@ -36,6 +37,15 @@ describe('the figures of who founds, in the guide', () => {
   test('what it takes to hire', () => {
     expect(guide).toContain(`soldi per ${WORDS[params.team.hireMinRunwayMonths]} mesi`);
   });
+});
+
+test('the figures of bargaining, in the guide and in the decisions', () => {
+  const said = readFileSync('docs/decisioni-strato-4c.md', 'utf8'), { rounds, room, shutMonths } = rawFittizioIt.params.bargain;
+  for (const text of [guide, said]) expect(text).toMatch(new RegExp(`risparmia al massimo il ${room.hire * 100}%`));
+  expect(guide).toContain(`Hai ${WORDS[rounds]} proposte*`);
+  expect(said).toContain(`Puoi fare ${WORDS[rounds]} proposte`);
+  // «Il mese dopo», here and on the page.
+  expect(shutMonths.hire).toBe(1);
 });
 
 /** Those with an asterisk may move with the calibration: then this says which sentences are to be written again. */

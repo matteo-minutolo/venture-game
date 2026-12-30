@@ -68,6 +68,16 @@ interface DialogProps {
   isWide?: boolean;
   /** Between the text and the buttons. */
   children?: ReactNode;
+  /** At the side of all that is said: the window is then as wide as the two. */
+  beside?: ReactNode;
+  /** Another way to go on, before the button that does it. */
+  other?: ReactNode;
+  /** There is nothing left to do, but to close it. */
+  isOver?: boolean;
+  /** Something at the side is what is being done now: the button that does it steps back. */
+  isSecond?: boolean;
+  /** What Enter does in a field, in place of doing it. */
+  onEnter?(): void;
   /** Does it; returns why it was not done, or null. */
   act(): Promise<string | null>;
   onDone(): void;
@@ -76,7 +86,7 @@ interface DialogProps {
 
 /** Asks before doing something, while time waits, and stays open if it could not be done. */
 export function Dialog({
-  title, text, facts = [], note, action = it.common.confirm, disabled = false, isWide = false, children, act, onDone, onCancel,
+  title, text, facts = [], note, action = it.common.confirm, disabled = false, isWide = false, children, beside, other, isOver = false, isSecond = false, onEnter, act, onDone, onCancel,
 }: DialogProps) {
   const sending = useRef(false);
   const [busy, setBusy] = useState(false);
@@ -87,7 +97,7 @@ export function Dialog({
   useEffect(() => useStore.getState().holdTime(), []);
 
   const confirm = async () => {
-    if (sending.current || disabled) return;
+    if (sending.current || disabled || isOver) return;
     sending.current = true;
     // The button is about to be disabled, and would drop the focus outside the dialog.
     box.current?.focus();
@@ -106,7 +116,7 @@ export function Dialog({
     e.stopPropagation();
     if (e.key === 'Escape' && !busy) onCancel();
     if (e.key === 'Tab') keepTabInside(e);
-    if (e.key === 'Enter' && e.target instanceof HTMLInputElement) void confirm();
+    if (e.key === 'Enter' && e.target instanceof HTMLInputElement) (onEnter ?? (() => void confirm()))();
   };
 
   return createPortal(
@@ -119,7 +129,7 @@ export function Dialog({
     >
       <div
         ref={box}
-        className={isWide ? 'dialog wide' : 'dialog'}
+        className={beside !== undefined && !isOver ? 'dialog two-sided' : isWide ? 'dialog wide' : 'dialog'}
         role="dialog"
         aria-modal="true"
         aria-labelledby={`${id}-title`}
@@ -130,31 +140,37 @@ export function Dialog({
         <h2 id={`${id}-title`}>{title}</h2>
         {/* What is said scrolls, if the window is too low for it; the buttons below never leave it. */}
         <div className="dialog-body">
-          <p id={`${id}-text`}>{text}</p>
-          {facts.length > 0 && (
-            <dl className="pairs">
-              {facts.map(({ label, value, help }) => (
-                <Fact key={label} label={label} help={help}>
-                  {value}
-                </Fact>
-              ))}
-            </dl>
-          )}
-          {children}
-          {note !== undefined && <div className="quiet dialog-note">{note}</div>}
-          {refusal !== null && (
-            <p className="refusal" role="alert">
-              {refusal}
-            </p>
-          )}
+          <div className="dialog-main">
+            <p id={`${id}-text`}>{text}</p>
+            {facts.length > 0 && (
+              <dl className="pairs">
+                {facts.map(({ label, value, help }) => (
+                  <Fact key={label} label={label} help={help}>
+                    {value}
+                  </Fact>
+                ))}
+              </dl>
+            )}
+            {children}
+            {note !== undefined && <div className="quiet dialog-note">{note}</div>}
+            {refusal !== null && (
+              <p className="refusal" role="alert">
+                {refusal}
+              </p>
+            )}
+          </div>
+          {beside}
         </div>
         <div className="dialog-buttons">
           <button type="button" className="control" disabled={busy} onClick={onCancel}>
-            {it.common.cancel}
+            {isOver ? it.common.close : it.common.cancel}
           </button>
-          <button type="button" className="primary" disabled={busy || disabled} onClick={() => void confirm()}>
-            {busy ? it.common.confirming : action}
-          </button>
+          {other}
+          {!isOver && (
+            <button type="button" className={isSecond ? 'control' : 'primary'} disabled={busy || disabled} onClick={() => void confirm()}>
+              {busy ? it.common.confirming : action}
+            </button>
+          )}
         </div>
       </div>
     </div>,

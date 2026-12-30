@@ -1,0 +1,59 @@
+/** What is on the table with somebody: what they say today, what the player names, and what they have answered. The same whatever it is about, and whoever pays. */
+import { useEffect, useRef, useState } from 'react';
+import type { AskTerms, Id, SoughtPost } from '../../../engine/types';
+import type { BargainView, BargainWhy } from '../../../engine/viewTypes';
+import { it } from '../../../i18n/it';
+import { useStore } from '../../store';
+import { useSimQuery } from '../../useSimQuery';
+import { isSame } from './terms';
+
+/** `stays`: they are still there, and have come no nearer. */
+export interface Said { how: 'yes' | 'halfway' | 'stays' | 'left'; terms: AskTerms; why: { side: 'helps' | 'hinders'; what: BargainWhy }[]; untilIso: string | null }
+
+export interface Table {
+  /** Null until it is known, and for who is not there. */
+  view: BargainView | null;
+  /** The last they have said, since the confirmation was opened. */
+  said: Said | null;
+  refusal: string | null;
+  propose(terms: AskTerms): Promise<void>;
+}
+
+/** Reasons are for whoever wants to know how to do better: what counts most, and no more. */
+const REASONS = 2;
+
+function whatWasSaid(named: AskTerms, before: BargainView, now: BargainView): Said {
+  const how = now.block === 'talksShut' ? 'left' : isSame(now.theirs, named) ? 'yes' : isSame(now.theirs, before.theirs) ? 'stays' : 'halfway', side = how === 'yes' ? 'helps' : 'hinders';
+  // What moved them is what was so when they were asked: who has left is asked no more.
+  return { how, terms: now.theirs, why: before.why[side].slice(0, REASONS).map((what) => ({ side, what })), untilIso: now.untilIso };
+}
+
+export function useTable(post: SoughtPost, personId: Id): Table {
+  const run = useStore((s) => s.run), client = useStore((s) => s.client);
+  const { answer } = useSimQuery<BargainView | null>('bargain', post, personId, null);
+  const [last, setLast] = useState<{ said: Said; view: BargainView } | null>(null), [refusal, setRefusal] = useState<string | null>(null);
+  const isAsking = useRef(false), isThere = useRef(true);
+  useEffect(() => {
+    isThere.current = true;
+    return () => { isThere.current = false; };
+  }, []);
+  const view = last?.view ?? answer?.value ?? null;
+
+  const propose = async (terms: AskTerms) => {
+    if (isAsking.current || view === null || client === null) return;
+    isAsking.current = true;
+    setRefusal(null);
+    try {
+      const why = await run({ c: 'nameTerms', post, personId, ...terms }, { quiet: true });
+      if (!isThere.current) return;
+      if (why !== null) return setRefusal(it.errors[why]);
+      const now = await client.query<BargainView | null>('bargain', post, personId, null);
+      if (isThere.current && now != null) setLast({ said: whatWasSaid(terms, view, now), view: now });
+    } catch {
+      if (isThere.current) setRefusal(it.common.failed);
+    } finally {
+      isAsking.current = false;
+    }
+  };
+  return { view, said: last?.said ?? null, refusal, propose };
+}

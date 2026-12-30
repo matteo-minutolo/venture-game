@@ -87,7 +87,8 @@ export function takeUpFounded(w: World, onCut: (personId: Id, companyId: Id) => 
   for (const founded of Object.values(w.player?.founded ?? {})) {
     const { id, lead, payers } = founded, c = w.companies[id];
     if (payers?.[me] !== undefined) {
-      founded.own += payers[me].paid;
+      // They may have paid another shareholder, and nothing came into the company then: of what did it is never more than all.
+      founded.own = Math.min(founded.paidIn, founded.own + payers[me].paid);
       delete payers[me];
       if (Object.keys(payers).length === 0) delete founded.payers;
     }
@@ -97,6 +98,13 @@ export function takeUpFounded(w: World, onCut: (personId: Id, companyId: Id) => 
     trimPool(w, id, c?.shares[me] ?? 0);
     if (lead !== undefined && due > (lead.sharesDue ?? 0)) onCut(lead.personId, id);
     if (c?.ceoId !== me) delete founded.lean;
+  }
+}
+
+/** Before a save is judged: until 30 December an heir who had bought shares from another holder left more of the founder's in the company than was ever paid in, and such a game would not open. */
+export function mendOwn(founded: unknown): void {
+  for (const one of Object.values((founded ?? {}) as Record<string, Partial<FoundedCompany> | null>)) {
+    if (typeof one?.own === 'number' && typeof one.paidIn === 'number' && one.own > one.paidIn) one.own = one.paidIn;
   }
 }
 

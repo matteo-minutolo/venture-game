@@ -348,6 +348,12 @@ const isPart = (x: unknown) => typeof x === 'number' && x >= 0 && x <= 1;
 /** Whether it is a list of that many numbers from 0 to 1. */
 const areParts = (x: unknown, howMany: number): x is number[] => Array.isArray(x) && x.length === howMany && x.every(isPart);
 
+/**
+ * What somebody was born with. It is a part of 1 for nearly everybody, and a little less than nothing or more than all for one in seven hundred: what they can do is a part of 1 only once studies and
+ * traits are added (`bornWith`), and that is written of whoever comes to be played, or is played no more, as it is.
+ */
+const areGifts = (x: unknown): boolean => Array.isArray(x) && x.length === ABILITIES.length && x.every((gift) => typeof gift === 'number' && gift >= -1 && gift <= 2);
+
 /** The abilities of a person, however they are kept, and their schooling: only what is there. */
 function abilityDamage(what: string, person: Record<string, unknown>, { success }: AbilityParams, problems: string[]): void {
   const { abilities, flat, raises, schooling } = person;
@@ -450,7 +456,7 @@ function studiedDamage(what: string, studied: unknown, w: World, problems: strin
 function kinDamage(what: string, person: Record<string, unknown>, w: World, problems: string[]): void {
   const { gifts, adopted, wed, upbringing, ills, placed } = person;
   const { health } = w.pack.params;
-  if (gifts !== undefined && !areParts(gifts, ABILITIES.length)) problems.push(`${what}.gifts: not ${ABILITIES.length} parts of 1`);
+  if (gifts !== undefined && !areGifts(gifts)) problems.push(`${what}.gifts: not ${ABILITIES.length} gifts`);
   if (adopted !== undefined && adopted !== true) problems.push(`${what}.adopted: not true`);
   if (wed !== undefined) {
     const { to, day, ownWorth, warmth, lately, coldSince } = isRecord(wed) ? wed : {};

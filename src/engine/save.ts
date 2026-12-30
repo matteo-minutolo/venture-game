@@ -13,7 +13,7 @@
 import { packColumns, unpackColumns } from './columns';
 import { loadDataPack, DataPackError } from './datapack';
 import { checkInvariants } from './invariants';
-import { asksOfThemself } from './founded';
+import { asksOfThemself, mendOwn } from './founded';
 import { mendWedding } from './household';
 import { holdingsById } from './holdings';
 import { isLogoShape } from './logoShape';
@@ -505,6 +505,7 @@ export function deserialize(json: string): World {
   // Those that there are have been taken out of the rest already (columns.ts): last of all, as in a new world, whatever the migrations have put after them.
   const { holdingCash, ...rest } = toOneRate(migrate(save, fromVersion));
   const raw: Record<string, unknown> = { ...rest, holdingCash: isRecord(holdingCash) ? holdingCash : {} };
+  if (isRecord(raw.player)) mendOwn(raw.player.founded);
   const problems = problemsOf(raw, fromVersion);
   if (problems.length > 0) throw invalid(problems);
   const w = raw as unknown as World;

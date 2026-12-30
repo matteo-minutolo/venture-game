@@ -12,6 +12,7 @@ import { divide, slightsOf } from '../../src/engine/estate';
 import { settleDeath } from '../../src/engine/people';
 import { duesOf, taxParts, worthForTax } from '../../src/engine/estateTax';
 import { fameOf } from '../../src/engine/fame';
+import { notePaid } from '../../src/engine/founded';
 import { ideaQuality } from '../../src/engine/founding';
 import { openMotion } from '../../src/engine/governance';
 import { livingCostM, livingCosts } from '../../src/engine/household';
@@ -192,6 +193,49 @@ describe('what passes', () => {
     expect(founded).not.toHaveProperty('payers');
     expect(founded.lead).toEqual({ personId: son, payM: 2_000_00 });
     whole(w);
+  });
+
+  it('somebody born with a little less than nothing for an ability is who they were, and the game opens again', () => {
+    const { w, son } = scene();
+    const person = w.persons[son]!, rest = { ...person };
+    delete rest.gifts;
+    // Of the world, and so with what they were born with worked out and not written: one in seven hundred is out of the scale by a little.
+    const found = Array.from({ length: 20_000 }, (_unused, i) => 500_000 + i).find((id) => giftsOf(w, { ...rest, id, familyId: id }).some((gift) => gift < 0 || gift > 1));
+    expect(found).toBeDefined();
+    setExtra(person, 'gifts', giftsOf(w, { ...rest, id: found!, familyId: found! }));
+    const can = () => ABILITIES.flatMap((ability) => Object.values(abilityOf(w, son, ability))), before = can();
+    die(w);
+    goOnAs(w, son);
+    can().forEach((x, i) => expect(x).toBeCloseTo(before[i]!, 3));
+    whole(w);
+  });
+
+  it.each(['dead', 'retired'] as const)('shares the heir had bought from the founder brought nothing into the company: the game goes on, and opens again, once the founder is %s', (how) => {
+    const { w, me, son } = scene();
+    const c = addFounded(w), founded = w.player!.founded![c.id]!, before = founded.own;
+    aged(w, me, 66);
+    transfer(w, WORLD, son, 80_000_00, 'seed');
+    transfer(w, son, me, 60_000_00, 'purchase');
+    transferShares(w, c.id, me, son, 2_000);
+    notePaid(w, c.id, son, 2_000, 60_000_00);
+    expect(founded.payers).toEqual({ [son]: { shares: 2_000, paid: 60_000_00 } });
+    if (how === 'retired') expect(applyCommand(w, { c: 'retire', heirId: son, tax: retirementTerms(w)!.tax })).toEqual({ ok: true });
+    else {
+      die(w);
+      goOnAs(w, son);
+    }
+    expect(founded).toMatchObject({ own: Math.min(before + 60_000_00, founded.paidIn) });
+    expect(founded.own).toBeLessThanOrEqual(founded.paidIn);
+    whole(w);
+    expect(deserialize(serialize(w)).player!.founded![c.id]).toMatchObject({ own: founded.own });
+  });
+
+  it('a game saved with more of the founder\'s in a company than was paid in opens, with no more than that', () => {
+    const { w } = scene();
+    const c = addFounded(w), { paidIn } = w.player!.founded![c.id]!;
+    const saved = serialize(w).replace(`"own":${paidIn}`, `"own":${paidIn + 60_000_00}`);
+    expect(saved).toContain(`"own":${paidIn + 60_000_00}`);
+    expect(deserialize(saved).player!.founded![c.id]).toMatchObject({ own: paidIn, paidIn });
   });
 
   it('nobody who has inherited shares of an idea sells them sooner than the founder could', () => {

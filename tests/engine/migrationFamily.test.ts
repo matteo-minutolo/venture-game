@@ -156,7 +156,7 @@ describe('what a save may hold of a family', () => {
       w.families[of(w, daughter).familyId]!.memberIds.sort((a, b) => a - b);
     }, 'the next id is'],
     ['gifts that are four', (w) => of(w, daughter).gifts.pop(), 'gifts'],
-    ['a gift of more than anybody has', (w) => (of(w, daughter).gifts[0] = 2), 'gifts'],
+    ['a gift of more than anybody has', (w) => (of(w, daughter).gifts[0] = 2.1), 'gifts'],
     ['a marriage to who is not there', (w) => (me(w).wed.to = 99_999), 'is married to'],
     ['a marriage to themself', (w) => (me(w).wed.to = w.playerId), 'wed.to'],
     ['a marriage of one', (w) => delete of(w, spouse).wed, 'who is not to them'],

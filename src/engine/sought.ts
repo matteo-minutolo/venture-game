@@ -32,6 +32,7 @@ import { bringUp, throughWhole } from './reshape';
 import { giveAway, mayHandOver } from './playerBooks';
 import { openProposal } from './proposals';
 import { hash01 } from './rng';
+import { knownStars } from './publicLife';
 import { attentionCost, attentionOf, rolesOf, seatOf, weighsOn } from './roles';
 import { APPEAL_RUNWAY_YEARS, appeal, appointCeo, candidatesFor, standingFor, vacate, withinReach, wouldJoin, wouldLead } from './team';
 import { foretelling } from './traits';
@@ -192,7 +193,9 @@ function furtherBy(w: World, { young }: Place, personId: Id, { esteem, isFriend,
   const { reach, fameForYoung } = searchRules(w);
   const above = stars - fameStars(fameOf(w, personId));
   // Of allies as much as in any hiring (`tiltOf`); of who is at feud nothing need be said, for they do not come.
-  const ability = reach.opinion * esteem + w.pack.params.bonds.moves.reach * Math.max(0, house) + (isFriend ? reach.friend : 0) + (1 - (1 - fameForYoung) * young) * reach.fame * Math.min(reach.fameStarsMost, Math.max(0, above));
+  // Who is known by everybody is heard out a little more readily, as if they had so much more fame: the two together never do more than fame alone may.
+  const known = knownStars(w), asFame = known === 0 ? 0 : (w.pack.params.publicLife.doors.hiring / reach.fame) * known;
+  const ability = reach.opinion * esteem + w.pack.params.bonds.moves.reach * Math.max(0, house) + (isFriend ? reach.friend : 0) + (1 - (1 - fameForYoung) * young) * reach.fame * Math.min(reach.fameStarsMost, Math.max(0, above) + asFame);
   const { from, most, curve } = reach.star;
   return { ability, company: ability + most * Math.max(0, (stars - from) / (5 - from)) ** curve };
 }

@@ -592,6 +592,8 @@ describe('the offers that come by themselves', () => {
     const { w, me } = open(followers, seed), days: number[] = [], cards: string[] = [];
     let fees = 0;
     w.player!.lifeSince = w.day - 400;
+    // Of public life the offers alone: what the other occasions do to the profile is theirs (publicCards.test.ts).
+    w.pack.lifeEvents = w.pack.lifeEvents.filter(({ theme, needs }) => theme !== 'public' || needs.includes('offerWaits'));
     for (let day = 0; day < years * 365; day++) {
       w.day += 1;
       stepLifeDay(w);
@@ -618,7 +620,7 @@ describe('the offers that come by themselves', () => {
   it('say who, how much, until when and what it would do; and are signed as they are, or begin to be talked about', () => {
     for (const option of [2, 1]) {
       const { w, me } = open(3_000_000);
-      Object.assign(w.pack, { lifeEvents: w.pack.lifeEvents.filter(({ theme }) => theme === 'public') });
+      Object.assign(w.pack, { lifeEvents: w.pack.lifeEvents.filter(({ needs }) => needs.includes('offerWaits')) });
       w.pack.params.lifeEvents = { ...w.pack.params.lifeEvents, restDays: 1, firstDays: 1, perYear: 12 };
       while (Object.keys(w.player!.lifeCards).length === 0) { w.day += 1; stepLifeDay(w); }
       const [view] = lifeCardViews(w, me), [card] = Object.values(w.player!.lifeCards);
@@ -637,7 +639,7 @@ describe('the offers that come by themselves', () => {
 
   it('is taken back if the company can offer it no more', () => {
     const { w } = open(3_000_000);
-    Object.assign(w.pack, { lifeEvents: w.pack.lifeEvents.filter(({ theme }) => theme === 'public') });
+    Object.assign(w.pack, { lifeEvents: w.pack.lifeEvents.filter(({ needs }) => needs.includes('offerWaits')) });
     w.pack.params.lifeEvents = { ...w.pack.params.lifeEvents, restDays: 1, firstDays: 1, perYear: 12 };
     while (Object.keys(w.player!.lifeCards).length === 0) { w.day += 1; stepLifeDay(w); }
     const c = w.companies[Object.values(w.player!.lifeCards)[0]!.companyId!]!;

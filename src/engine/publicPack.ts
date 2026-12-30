@@ -14,7 +14,7 @@ export interface PublicParams {
   /**
    * What makes somebody known by everybody, each up to such a part of the way (0..1), and each on what the others leave: the largest company they lead (`company`: nothing up to the first of the two sums sold in a year, all of `most` from
    * the second on, by the logarithm), of which whoever chairs it has the part `chair`, and one that sells nothing to the public (`clients.sectors`) the part `trade`; fame in the business world beyond three stars; a place among so many
-   * of the richest, from the first down; and the name of a great family. `shown`: what who is played adds by showing themself. `happens`: what each of the things that may happen to them adds on the day.
+   * of the richest, from the first down; and the name of a great family. `shown`: what who is played adds by showing themself. `happens`: what each of the things that may happen to them adds on the day; `setbacks`: the same of what happens to a company of theirs and is told by everybody, once it has ended well.
    */
   known: {
     company: { sales: [from: Cents, to: Cents]; most: number; chair: number; trade: number };
@@ -23,6 +23,7 @@ export interface PublicParams {
     house: number;
     shown: Record<Presence, number>;
     happens: Record<PublicEventKind, number>;
+    setbacks: Record<string, number>;
   };
   /** How many follow somebody so popular, whose profile goes at its best. */
   followers: ByStar;
@@ -70,8 +71,11 @@ export interface PublicParams {
     answers: Record<AnswerHow, [isTrue: number, isMore: number]>;
     byTrait: Record<TraitId, Partial<Record<AnswerHow, number>>>;
   };
-  /** What each star adds to how far somebody comes who is sought by name (`SearchParams.reach`), and to how warm who has just met the player is, 0..100. */
-  doors: { hiring: number; wedding: number };
+  /**
+   * What each star adds to how far somebody comes who is sought by name (`SearchParams.reach`), and to how warm who has just met the player is, 0..100. And whom an invitation lets them meet: who leads a company that sells at least so
+   * much a year (`sales`), and who is known by so many stars.
+   */
+  doors: { hiring: number; wedding: number; sales: Cents; stars: number };
   /** By trait, how much more follow them, and how much more is said. */
   traits: Record<TraitId, { follow: number; talk: number }>;
   /** The part of the followers that go on with the heir. */
@@ -94,7 +98,7 @@ export const publicSchema = z.strictObject({
   known: z.strictObject({
     company: z.strictObject({ sales: z.tuple([z.int().min(1), z.int().min(1)]).refine(([from, to]) => from < to, { error: 'no way to go' }), most: part, chair: part, trade: part }),
     fame: part, rich: z.strictObject({ first: z.int().min(0).max(10_000), most: part }), house: part,
-    shown: z.strictObject({ reserved: part.max(0), normal: part, bold: part }), happens: z.strictObject({ listing: part, wedding: part, greatHouse: part }),
+    shown: z.strictObject({ reserved: part.max(0), normal: part, bold: part }), happens: z.strictObject({ listing: part, wedding: part, greatHouse: part }), setbacks: z.record(z.string(), part),
   }),
   followers: byStar,
   presence: z.strictObject({ reserved: presence, normal: presence, bold: presence })
@@ -119,7 +123,7 @@ export const publicSchema = z.strictObject({
     answers: z.strictObject({ sorry: chances, explains: chances, denies: chances, silent: chances }),
     byTrait: z.record(z.string(), z.strictObject({ sorry: signed.optional(), explains: signed.optional(), denies: signed.optional(), silent: signed.optional() })),
   }),
-  doors: z.strictObject({ hiring: part, wedding: z.int().min(0).max(20) }),
+  doors: z.strictObject({ hiring: part, wedding: z.int().min(0).max(20), sales: z.int().min(1), stars: z.number().min(0).max(5) }),
   traits: z.record(z.string(), z.strictObject({ follow: signed, talk: signed })),
   heir: part,
   news: z.strictObject({ aYear: z.int().min(0).max(52), first: z.int().min(0).max(1000) }),

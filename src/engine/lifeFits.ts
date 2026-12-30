@@ -3,6 +3,7 @@
  * asked of the world as it is. Nothing is drawn or changed here (see lifeEvents.ts). What the player could not know decides nothing, for a card
  * that comes would tell it: how good and how rich somebody is are what the player can see of it.
  */
+import { everyPerson } from './beside';
 import { isFamilyFriend, seenOpinion, tieWith } from './bonds';
 import { addMonths, yearsBetween } from './calendar';
 import { holdersOf } from './captable';
@@ -18,13 +19,14 @@ import { isMinor, isTold, kinOf, minorsOf, relationOf, relativesOf, spouseOf } f
 import { abilityView, estimate, publicNetWorth } from './knowledge';
 import { balance } from './ledger';
 import { OLDEST, WITH_COMPANY } from './lifeCatalogue';
-import type { LifeCardDef, LifeNeed, LifeWho } from './lifeCatalogue';
+import type { InvitedMet, LifeCardDef, LifeNeed, LifeWho, Met } from './lifeCatalogue';
 import { closenessOf } from './marriage';
 import { EXEC_AREAS, operativePayM, salaryFor } from './pay';
 import { ADULT_AGE, age } from './people';
 import { seatFeeM } from './jobs';
 import { popularityOf, popularityStars } from './publicLife';
 import { attentionOf, directorsOf, rolesOf } from './roles';
+import { annualRevenue } from './valuation';
 import { ABILITIES } from './types';
 import type { Ability, Cents, Company, Day, Head, Id, Pact, Tie, TraitId, World } from './types';
 
@@ -572,7 +574,7 @@ const offering = (w: World) => once('offers', null, () => {
 /** Whom, and which company, the card may be about today; empty if it may not come. One that is about nobody has a single entry, of nobody. */
 export function subjectsOf(w: World, def: LifeCardDef): Subject[] {
   const player = w.playerId!;
-  if (!isWithin(yearsOf(w, player), def.age) || starsOf(w, player) < (def.fame ?? 1)) return [];
+  if (!isWithin(yearsOf(w, player), def.age) || starsOf(w, player) < (def.fame ?? 1) || popularityStars(popularityOf(w, player)) < (def.popular ?? 0)) return [];
   if (!def.needs.every((need) => isTrueOfPlayer(w, need)) || !givesWhatItMay(w, def) || !isAsClose(w, def)) return [];
   const isRight = ({ personId, years, stars, thinks }: Someone, who: LifeWho) => isWithin(years, def.theirAge) && isWithin(years, def.childAge) && isWell(w, def, personId) && isWithin(stars, def.theirFame)
     && isWithin(thinks, def.opinion) && mayTeach(w, who, personId);
@@ -595,9 +597,26 @@ export function isStillTrue(w: World, def: LifeCardDef, { personId, companyId }:
     && def.needs.every((need) => PASSING.includes(need) || (isTrueOfPlayer(w, need) && isTrueOf(w, need, { personId, companyId })));
 }
 
-/** Whom the player has never met, of those who lead a company, invest by profession, or direct an area of a company; each once, ascending. */
-export const strangers = (w: World, who: 'leader' | 'investor' | 'executive'): Id[] => once('strangers', who, () => {
+/**
+ * Whom the player may meet at an evening to which they are invited for being known: whoever leads a company that sells so much, somebody of a great family that is neither theirs nor at feud with it, or who is known by everybody
+ * (`PublicParams.doors`). Of all that there are, whoever they are: somebody with a real name too (R294), but not who has only the surname of one, and is made up; nobody under age, and no relative.
+ */
+const guests = (w: World, who: InvitedMet): Id[] => {
+  const { sales, stars } = w.pack.params.publicLife.doors, mine = playedHouse(w);
+  const all = who === 'greatLeader' ? w.companyIds.flatMap((id) => (annualRevenue(w.companies[id]!) >= sales ? [w.companies[id]!.ceoId] : []))
+    : who === 'greatHouse' ? Object.keys(w.houses).map(Number).filter((id) => id !== mine && (mine === null || tieBetween(w, mine, id)?.kind !== 'feud')).flatMap((id) => membersOf(w, id))
+    : everyPerson(w).flatMap(({ id, repPublic }) => (popularityStars(repPublic) >= stars ? [id] : []));
+  return all.filter((id) => {
+    const person = w.persons[id];
+    return person !== undefined && person.deathDay === null && id !== w.playerId && !isMinor(w, id) && (!isReal(w, id) || w.identities!.personIds.includes(id)) && relationOf(w, w.playerId!, id) === null;
+  });
+};
+
+/** Whom the player has never met, of those who lead a company, invest by profession, or direct an area of a company, or are met at an evening for who is known; each once, ascending. */
+export const strangers = (w: World, who: Met): Id[] => once('strangers', who, () => {
+  const isNew = (id: Id) => !isMet(w, id) && !parentsOf(w).includes(id);
+  if (who === 'greatLeader' || who === 'greatHouse' || who === 'known') return [...new Set(guests(w, who))].filter(isNew).sort((a, b) => a - b);
   const all = who === 'investor' ? Object.keys(w.investorProfiles).map(Number)
     : w.companyIds.flatMap((id) => (who === 'leader' ? [w.companies[id]!.ceoId] : execsOf(w.companies[id]!)));
-  return [...new Set(all)].filter((id) => isFit(w, id) && !isMet(w, id) && !parentsOf(w).includes(id)).sort((a, b) => a - b);
+  return [...new Set(all)].filter((id) => isFit(w, id) && isNew(id)).sort((a, b) => a - b);
 });

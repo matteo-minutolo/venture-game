@@ -92,6 +92,26 @@ test('what is said of the player says what it is about, and is answered once', a
   expect(errors).toEqual([]);
 });
 
+test('an invitation says whom they have met there, and no more of them than that', async ({ page }) => {
+  const errors = watchErrors(page);
+  await openWorld(page, 'lifeInvite', /./);
+  await page.getByRole('link', { name: /^Decisioni/ }).click();
+  const card = page.getByTestId('life-card');
+  await expect(card).toContainText('Un cartellino con il tuo nome');
+  await expect(card).not.toContainText(/[{}]|undefined|NaN/);
+  await card.getByRole('button', { name: /^Vai, e siediti al tuo posto/ }).click();
+  await asked(page).getByRole('button', { name: 'Conferma', exact: true }).click();
+  await expect(card).toHaveCount(0);
+  const cards = page.getByTestId('life-cards'), met = cards.getByTestId('life-met');
+  await expect(cards).toContainText('hai conosciuto una persona che guida una grande azienda.');
+  await expect(met).toHaveText(/^Hai conosciuto \S.+\.$/);
+  // From there to who they are.
+  await met.getByRole('button').or(met.getByRole('link')).last().click();
+  await expect(page.locator('main')).toContainText('Passate del tempo insieme');
+  await expect(page.locator('body')).not.toContainText(/[{}]|undefined|NaN/);
+  expect(errors).toEqual([]);
+});
+
 test('a company that would pay for the player’s face is asked for more, and what it comes to is what is signed', async ({ page }) => {
   const errors = watchErrors(page);
   await openWorld(page, 'popular');

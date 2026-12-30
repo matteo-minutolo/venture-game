@@ -297,7 +297,7 @@ const LOOPS: Record<string, [times: number, what: string]> = {
   'fame.ts': [2, 'works: the year of a company, and as many of the rich as there are companies'],
   'memory.ts': [3, 'every: who sits on a board is named; works: how many idle people a world keeps, and who led companies in saves of before'],
   'family.ts': [1, 'works: people with a post, on the first day'],
-  'lifeFits.ts': [2, 'works: strangers who lead or direct; every holding for which the player decides: who is in it with them'],
+  'lifeFits.ts': [3, 'works: strangers who lead or direct, and who leads a large company; every holding for which the player decides: who is in it with them'],
   'commands.ts': [1, 'every: which boards are voting on the day somebody else is played'],
   'challenges.ts': [1, 'works: a product that is overtaken'],
   'identities.ts': [1, 'every: two companies have never the same name'],

@@ -25,7 +25,7 @@ import { bornLook, lookOf } from './looks';
 import { ADULT_AGE, bringKin } from './people';
 import { toTakeBack } from './pending';
 import { handOver, mayHandOver, playerEscrow, whollyTheirs } from './playerBooks';
-import { publicEvent } from './publicLife';
+import { knownStars, publicEvent } from './publicLife';
 import { hash01 } from './rng';
 import { attentionOf, rolesOf } from './roles';
 import { countIn, discover, pairsToChoose, traitsSeen } from './traits';
@@ -159,7 +159,8 @@ function meetSomebody(w: World, me: Id, cmd: Extract<MarriageCommand, { c: 'meet
   meet(w, withId);
   discover(w, withId, AT_FIRST_SIGHT);
   const { warmth: { first } } = w.pack.params.marriage;
-  w.player!.courtship = { withId, since: w.day, warmth: within(first + seenAffinity(w, withId) / 3), lately: [] };
+  // They have heard of who is known by everybody, and begin a little warmer: the rest is up to the two.
+  w.player!.courtship = { withId, since: w.day, warmth: within(first + seenAffinity(w, withId) / 3 + w.pack.params.publicLife.doors.wedding * knownStars(w)), lately: [] };
   return DONE;
 }
 

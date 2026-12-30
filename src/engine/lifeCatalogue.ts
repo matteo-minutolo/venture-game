@@ -130,6 +130,15 @@ export type LifeSum = 'small' | 'medium' | 'large';
  */
 export interface LifeMoney { sum: LifeSum; price?: [Cents, Cents]; asked?: true }
 
+/**
+ * Whom a card may bring: who leads a company, invests by profession, or directs an area of a company; and, by an invitation that comes to who is known (theme `public`), who leads a large one, somebody of another great family, and
+ * who is known by everybody. Those of an invitation may have a real name: nothing is said of them but that the two have met.
+ */
+export type Met = 'leader' | 'investor' | 'executive' | InvitedMet;
+export type InvitedMet = 'greatLeader' | 'greatHouse' | 'known';
+export const INVITED_METS: readonly InvitedMet[] = ['greatLeader', 'greatHouse', 'known'];
+const METS: readonly Met[] = ['leader', 'investor', 'executive', ...INVITED_METS];
+
 export type LifeEffect =
   /** Added to what they think of the player, as a note that fades like the others. */
   | { k: 'opinion'; delta: number }
@@ -146,7 +155,7 @@ export type LifeEffect =
   /** Those that only life gives, but for the one of bankruptcies. */
   | { k: 'trait'; trait: 'disilluso' | 'ispirato' }
   /** The player gets to know somebody new. */
-  | { k: 'meets'; who: 'leader' | 'investor' | 'executive' }
+  | { k: 'meets'; who: Met }
   /** This part of the distance from what the player may reach, closed; `theirs`: in what the other teaches the player, or else is best at, for all the player can tell. */
   | { k: 'learn'; ability: Ability | 'theirs'; part: number }
   /** How close the player and who they court, or are married to, are: of them there is this and never `opinion`. */
@@ -199,6 +208,8 @@ export interface LifeCardDef {
   theirCondition?: ConditionId[];
   /** The fewest stars of fame of the player. */
   fame?: number;
+  /** And of popularity, from the one that `known` asks for: of public life alone. */
+  popular?: number;
   needs: LifeNeed[];
   /** What it tells happens once in a life: not even years later does it come again, whoever it would be about. */
   once?: true;
@@ -250,7 +261,7 @@ const effect: z.ZodType<LifeEffect> = z.discriminatedUnion('k', [
   z.strictObject({ k: z.literal('attention'), points: z.int().min(1).max(LIFE_BOUNDS.points), months: z.int().min(1).max(LIFE_BOUNDS.months) }),
   z.strictObject({ k: z.literal('tie'), tie: z.enum(['friend', 'rival', 'mentor', 'pupil']).nullable() }),
   z.strictObject({ k: z.literal('trait'), trait: z.enum(['disilluso', 'ispirato']) }),
-  z.strictObject({ k: z.literal('meets'), who: z.enum(['leader', 'investor', 'executive']) }),
+  z.strictObject({ k: z.literal('meets'), who: z.enum(METS) }),
   z.strictObject({ k: z.literal('learn'), ability: z.enum([...ABILITIES, 'theirs']), part: z.number().positive().max(LIFE_BOUNDS.learn) }),
   z.strictObject({ k: z.literal('warmth'), delta: z.int().min(-LIFE_BOUNDS.warmth).max(LIFE_BOUNDS.warmth).refine((x) => x !== 0, { error: 'does nothing' }) }),
   z.strictObject({ k: z.literal('childTrait'), trait: text }),
@@ -276,6 +287,7 @@ const cardSchema: z.ZodType<LifeCardDef> = z.strictObject({
   myCondition: someOf(CONDITIONS),
   theirCondition: someOf(CONDITIONS),
   fame: z.number().min(1).max(5).optional(),
+  popular: z.number().min(1).max(5).multipleOf(0.5).optional(),
   needs: z.array(z.enum(LIFE_NEEDS)),
   once: z.literal(true).optional(),
   everyMonths: z.int().min(3).max(96).optional(),
@@ -368,7 +380,7 @@ function problemsOf(def: LifeCardDef): string[] {
   if (has(def, 'oldFeud') && !isOnly(def, 'foeKin')) problems.push('needs: an old feud, with who is at none');
   if (has(def, 'noWill') && has(def, 'hasWill')) problems.push('needs: a will, and none');
   const isPublic = def.theme === 'public', effects = def.options.flatMap(({ always, good, bad }) => [...always, ...good, ...bad]);
-  if (!isPublic && (def.everyMonths !== undefined || PUBLIC_NEEDS.some((need) => has(def, need)) || effects.some(({ k }) => k === 'followers' || k === 'popularity' || k === 'credit' || k === 'face'))) problems.push('theme: of public life, and says that it is not');
+  if (!isPublic && (def.everyMonths !== undefined || def.popular !== undefined || effects.some((e) => e.k === 'meets' && INVITED_METS.some((who) => who === e.who)) || PUBLIC_NEEDS.some((need) => has(def, need)) || effects.some(({ k }) => k === 'followers' || k === 'popularity' || k === 'credit' || k === 'face'))) problems.push('theme: of public life, and says that it is not');
   if (isPublic && !has(def, 'known')) problems.push('needs: public life, of who may be known by nobody');
   if (effects.some(({ k }) => k === 'face') !== has(def, 'offerWaits')) problems.push('needs: a contract where nobody offers one, or an offer that is never taken');
   const isSaid = has(def, 'talkedAbout');

@@ -27,6 +27,7 @@ import { attach, count, isMuchMoney, isWorthTelling, movedBy } from './marks';
 import type { TraitMark } from './marks';
 import { concernsPlayer } from './news';
 import { EXEC_AREAS, salaryFor } from './pay';
+import { publicSetback } from './publicLife';
 import { recentRejections } from './proposals';
 import type { RecentRejections } from './proposals';
 import { hash01, hashWithLast } from './rng';
@@ -505,6 +506,8 @@ function settle(
   // A company whose head decides nothing loses customers in the wait, whatever is done in the end.
   const waited: SetbackEffect[] = by === 'silence' && monthly !== 0 ? [{ k: 'growth', monthly, months }] : [];
   for (const effect of [...always, ...came, ...waited]) takeEffect(w, c, effect, deciderId, subject, rejections, marks);
+  // Who has made a name by it, before everybody: not who has chosen to keep out of sight.
+  if (deciderId === w.playerId && endsWell && good.some((effect) => effect.k === 'fame' && effect.delta > 0)) publicSetback(w, def.id);
   attach(w, 'setbackSettled', c.id, marks);
 }
 

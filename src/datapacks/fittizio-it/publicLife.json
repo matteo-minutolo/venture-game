@@ -3,7 +3,8 @@
   "known": {
     "company": { "sales": [2000000000, 1000000000000], "most": 0.93, "chair": 0.5, "trade": 0.5 },
     "fame": 0.6, "rich": { "first": 100, "most": 0.75 }, "house": 0.5,
-    "shown": { "reserved": 0, "normal": 0.06, "bold": 0.15 }, "happens": { "listing": 0.05, "wedding": 0.02, "greatHouse": 0.05 }
+    "shown": { "reserved": 0, "normal": 0.06, "bold": 0.15 }, "happens": { "listing": 0.05, "wedding": 0.02, "greatHouse": 0.05 },
+    "setbacks": { "premioInatteso": 0.02, "vetrinaNazionale": 0.01, "intervistaScomoda": 0.01 }
   },
   "followers": [0, 5000, 50000, 500000, 3000000, 15000000],
   "presence": {
@@ -33,7 +34,7 @@
       "carismatico": { "explains": 0.1, "denies": 0.05 }, "schietto": { "sorry": 0.1, "denies": -0.1 }, "diplomatico": { "explains": 0.1, "sorry": 0.05 }, "temerario": { "sorry": -0.1, "denies": 0.05 }, "schivo": { "explains": -0.1 }
     }
   },
-  "doors": { "hiring": 0.0125, "wedding": 3 },
+  "doors": { "hiring": 0.0125, "wedding": 3, "sales": 25000000000, "stars": 2 },
   "traits": {
     "carismatico": { "follow": 0.3, "talk": 0 }, "conviviale": { "follow": 0.15, "talk": 0 }, "schivo": { "follow": -0.3, "talk": -0.2 },
     "schietto": { "follow": 0.1, "talk": 0.3 }, "diplomatico": { "follow": 0, "talk": -0.3 }, "temerario": { "follow": 0.1, "talk": 0.2 }

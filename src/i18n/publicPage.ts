@@ -29,6 +29,7 @@ export const publicPage = {
     offers: { one: '{company} ti offre {pay} al mese.', many: '{n} aziende ti vogliono, fino a {pay} al mese.' },
     deals: { one: 'Un contratto ti rende {pay} al mese.', many: '{n} contratti ti rendono {pay} al mese.' },
     clients: '{company} vende circa il {part} in più ogni anno, perché ti conoscono.',
+    doors: 'Chi cerchi per un posto ti ascolta un po’ più volentieri.',
     nothing: 'Per ora niente: nessuna azienda si è fatta avanti.',
     clash: '{company} è del settore di una tua azienda: se firmi, ti crederanno meno.',
     low: 'Ti credono poco, e i prossimi contratti valgono meno. Con il tempo la fiducia torna.', fair: 'Ti credono un po’ meno di prima. Ogni altro contratto pesa.',

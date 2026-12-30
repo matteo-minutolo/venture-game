@@ -124,11 +124,20 @@ export function beginPopularity(w: World): void {
 export const beginKnown = (w: World, personId: Id): void => { if (isPublic(w)) w.persons[personId]!.repPublic = kept(popularityGoal(w).get(personId) ?? 0); };
 
 /** Something has happened to who is played: if they show themself, more people know them, each time a part of those who did not. */
-export function publicEvent(w: World, kind: PublicEventKind): void {
-  if (!isPublic(w) || !isShown(w)) return;
+export const publicEvent = (w: World, kind: PublicEventKind): void => moreKnown(w, rules(w).known.happens[kind]);
+/** The same of what has happened to a company of theirs and gone well, where it is told by everybody: a prize, a fair, an interview (`known.setbacks`). */
+export const publicSetback = (w: World, setbackId: string): void => moreKnown(w, rules(w).known.setbacks[setbackId] ?? 0);
+function moreKnown(w: World, part: number): void {
+  if (part === 0 || !isPublic(w) || !isShown(w)) return;
   const me = w.persons[w.playerId!]!;
-  me.repPublic = kept(me.repPublic + rules(w).known.happens[kind] * (1 - me.repPublic));
+  me.repPublic = kept(me.repPublic + part * (1 - me.repPublic));
 }
+
+/**
+ * The stars of who is played, for the two doors that being known opens a little (`PublicParams.doors`): how far whoever is sought by name comes, and how a first meeting begins. Nothing for who stays private. No door is a better price, nor
+ * a friend: that is still up to what the two do.
+ */
+export const knownStars = (w: World): number => (isPublic(w) && isShown(w) ? popularityStars(popularityOf(w, w.playerId)) : 0);
 
 // ---- What the player asks
 

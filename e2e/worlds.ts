@@ -1005,6 +1005,14 @@ export const WORLDS: Record<string, () => World> = {
     if (Object.keys(w.player!.lifeCards).length === 0) throw new Error('nobody talks about it');
     return w;
   },
+  /** Known by everybody, and invited where there are those who lead large companies: this time it goes well. */
+  lifeInvite() {
+    const { w, player } = known(), id = newWorkId(w), defId = 'ilNomeSulPiatto';
+    w.pack.lifeEvents.find((def) => def.id === defId)!.options[1]!.base = 1;
+    w.player!.lifeCards[id] = { id, defId, personId: null, companyId: null, openedDay: w.day, deadlineDay: w.day + 14, cash: balance(w, player) };
+    w.player!.lifeLast[defId] = w.day;
+    return w;
+  },
   /** The same, and the offer is a card of their life. */
   lifeOffer() {
     const { w, player } = known(), { c, payM } = offersFor(w, player)[0]!, id = newWorkId(w);

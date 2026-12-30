@@ -64,6 +64,7 @@ export function nowTexts(life: PublicLifeView, clash: string | null): { gain: st
     best !== undefined && fill(offers.length === 1 ? n.offers.one : n.offers.many, { company: best.companyName, pay: fmtPay(best.payM), n: fmtNumber(offers.length) }),
     deals.length > 0 && fill(deals.length === 1 ? n.deals.one : n.deals.many, { pay: fmtPay(feesM), n: fmtNumber(deals.length) }),
     clients !== null && fill(n.clients, { company: clients.companyName, part: salesPart(clients.partY) }),
+    life.popularity >= 1 && n.doors,
   ].filter((text): text is string => text !== false);
   return {
     // An offer waits for them, and is said with what they have already; the rest is told below.

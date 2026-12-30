@@ -48,6 +48,17 @@ const SENSE: Record<string, Rule> = {
   // A company that would pay the player: not one of theirs.
   unVoltoPerUnAnno: ({ player, company }) => company !== null && !player.ledIds.includes(company.id),
   laFotografiaGiusta: ({ player, company }) => company !== null && !player.ledIds.includes(company.id),
+  // Of who is known, whatever they do; of a company, of who leads one.
+  laPaginaIntera: anybody,
+  laSediaRossa: anybody,
+  ilNomeSulPiatto: anybody,
+  laSeraDelQuadro: anybody,
+  inPrimaFila: anybody,
+  unaTargaPerTe: anybody,
+  ilLibroDelMestiere: ({ player, company }) => company !== null && player.ledIds.includes(company.id),
+  dieciMinutiInPiazza: anybody,
+  treGiorniDiRiprese: ({ player, company }) => company !== null && player.ledIds.includes(company.id),
+  unDoppioInRete: anybody,
   amicoCercaLavoro: ({ them, company }) => mayNeed(them) && them.posts === 0 && them.age <= 60 && company !== null,
   matrimonioLontano: anybody,
   compagniDiScuola: ({ player }) => player.age <= 80,

@@ -5,8 +5,9 @@
  * In a line `{name}` is whom it is about, and `{him|her}` goes by their sex; the player is spoken to, and what is said of them holds for anybody.
  */
 import { ESTATE_NEWS } from '../engine/types';
-import type { EstateNews as EstateNewsOfTypes } from '../engine/types';
+import type { EstateNews as EstateNewsOfTypes, Relation } from '../engine/types';
 import type { NewsView } from '../engine/viewTypes';
+import { relationWords } from './family';
 import { fmtDate, fmtMoney } from './format';
 import { fill } from './it';
 
@@ -30,6 +31,8 @@ export const estateNews = {
   headRetired: '{name} si ritira, a {age} anni, e lascia il comando. Continui tu.',
   /** `nothing`: they owed more than they had. */
   inherited: { some: '{name} ti ha lasciato {what}.', debt: 'Restano da pagare i suoi debiti, {debt}: di più non devi.', nothing: '{name} aveva più debiti che beni. Non ricevi niente, e non devi niente.', none: 'Quello che aveva {name} non viene a te: non eri tra i suoi eredi. Continui con quello che è già tuo.' },
+  /** Of who the player is married to. `{who}`: «suo padre, Rinaldo Sanna», or the name alone. */
+  spouseInherited: { money: '{Tuo marito|Tua moglie} {name} ha ereditato {sum} da {who}. È tutto suo.', companies: '{Tuo marito|Tua moglie} {name} ha ereditato {sum} da {who}, contando {what}. È tutto suo.' },
   slighted: '{name} ha avuto molto meno di te, e ci è {rimasto|rimasta} molto male.',
   reconciled: 'Fra te e {name} l’eredità non è più un problema.',
   seatsPassed: { one: 'Il posto in consiglio che aveva {name} passa a te: {company}.', many: 'I posti in consiglio che aveva {name} passano a te, in {n} aziende.' },
@@ -80,6 +83,7 @@ export function estateNewsText({ kind, about, companyName, data }: EstateNews): 
     ...Object.fromEntries(['tax', 'part', 'left', 'sum', 'debt', 'cash', 'owed'].flatMap((key) => (data[key] === undefined ? [] : [[key, fmtMoney(Number(data[key]))]]))),
     ...Object.fromEntries(['age', 'n', 'names'].flatMap((key) => (data[key] === undefined ? [] : [[key, String(data[key])]]))),
   };
+  if (typeof data.from === 'string') known.who = Object.hasOwn(relationWords, String(data.relation)) ? `${data.fromSex === 'f' ? 'sua' : 'suo'} ${relationWords[data.relation as Relation][data.fromSex === 'f' ? 'f' : 'm']}, ${data.from}` : data.from;
   if (data.date !== undefined) known.date = fmtDate(String(data.date));
   const say = (line: string | undefined): string | null => {
     if (line === undefined) return null;
@@ -100,6 +104,8 @@ export function estateNewsText({ kind, about, companyName, data }: EstateNews): 
       const said = say(what !== null ? estateNews.inherited.some : data.none === 1 ? estateNews.inherited.none : estateNews.inherited.nothing);
       return said === null || !(Number(data.debt ?? 0) > 0) ? said : `${said} ${say(estateNews.inherited.debt)!}`;
     }
+    case 'spouseInherited':
+      return say(what === null ? estateNews.spouseInherited.money : estateNews.spouseInherited.companies);
     case 'affairsClosed': {
       const said = say(estateNews.affairsClosed.said);
       return said === null || !(Number(data.sum ?? 0) > 0) ? said : `${said} ${say(estateNews.affairsClosed.back)!}`;

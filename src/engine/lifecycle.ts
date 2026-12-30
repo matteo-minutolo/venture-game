@@ -1,5 +1,5 @@
 /** Birth, yearly dividends, distress and death of companies. */
-import { everyPerson, postsHeld } from './beside';
+import { companyCame, companyLeft, everyPerson, isAtWork, tallyOfPosts } from './beside';
 import { isMajor } from './careers';
 import { handDown, onPayOut, onProceeds } from './books';
 import { cancelAllShares, holdersOf, issueShares } from './captable';
@@ -24,7 +24,7 @@ import { cancelPendingOf, cancelPendingOn } from './pending';
 import { createPerson } from './people';
 import { noteFailure } from './remembered';
 import { chance, pick, randInt, randNormal } from './rng';
-import { addRole, clearCompanyRoles, rolesOf } from './roles';
+import { addRole, clearCompanyRoles } from './roles';
 import { onFailure } from './prestige';
 import { tellOfferLost } from './purchases';
 import { mineIs } from './red';
@@ -190,6 +190,7 @@ export function bornCompany(
 ): Company {
   const company = blankCompany(w, newId(w), { sectorId, name, quality, ceoId, employees });
   w.companies[company.id] = company;
+  companyCame(w, company.id);
   w.companyIds.push(company.id);
   if (name !== drawn) w.identities!.drawnNames[company.id] = drawn;
   countName(w, drawn, 1);
@@ -253,14 +254,13 @@ export function foundCompany(w: World, sectorId: string, founders: Id[]): Compan
 
 /** Living people who may found again: not the player, their relatives or who has come into the world for them, no child of a great family, nobody who leads a company or works at the top of one. */
 export function possibleFounders(w: World): Id[] {
-  const works = (id: Id) => rolesOf(w, id).some((r) => r.kind === 'ceo' || r.kind === 'cLevel');
   // Whoever is told of is kin of the player's or has their family: of the relatives of all the others, who are many, it need not be asked.
   const player = w.playerId === null ? undefined : w.persons[w.playerId], near = new Set(player === undefined ? [] : stepsFrom(w, player.id, Infinity).keys());
   const isTheirs = (id: Id, familyId: Id) => player !== undefined && (near.has(id) || familyId === player.familyId) && isTold(w, id);
   const found: Id[] = [];
   // By ascending id.
   for (const { id, familyId, deathDay, isPlayer } of everyPerson(w)) {
-    if (deathDay === null && !isPlayer && id !== w.playerId && !isKinId(id) && !(isFamilyKinId(id) && isMinor(w, id)) && !isTheirs(id, familyId) && (postsHeld(w, id) === undefined || !works(id))) found.push(id);
+    if (deathDay === null && !isPlayer && id !== w.playerId && !isKinId(id) && !(isFamilyKinId(id) && isMinor(w, id)) && !isTheirs(id, familyId) && !isAtWork(tallyOfPosts(w, id))) found.push(id);
   }
   return found;
 }
@@ -473,6 +473,7 @@ export function endCompany(
     id: companyId, name, sectorId, foundedDay, endedDay: w.day, fate, ...acquirer, ...(isMajor(company) && { major: true as const }),
   };
   delete w.companies[companyId];
+  companyLeft(w, companyId);
   forgetStory(w, companyId);
   // A company that buys another goes on: it is part of its story.
   if (acquirerId !== undefined && w.companies[acquirerId] !== undefined) {

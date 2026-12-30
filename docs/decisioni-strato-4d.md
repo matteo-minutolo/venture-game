@@ -20,7 +20,7 @@ I numeri con l'asterisco (*) possono cambiare con la taratura.
 ### La tua famiglia
 
 - **Diventa grande con la stessa misura delle altre**, e non toglie il posto a nessuna. La pagina ti dice che cosa hai già e che cosa manca.
-- **Quel giorno il gioco si ferma e te lo dice.**
+- **Quel giorno il gioco si ferma e te lo dice**, e resta nella storia della famiglia. Si guarda il primo di ogni mese.
 - **Il suo nome vale da una a cinque stelle.** Sale negli anni in cui vanno bene le aziende importanti dove contate di più. Se le guida uno di voi, sale più del triplo*.
 - **La pagina dice fin dove può arrivare il nome** con le aziende di oggi. Una sola, guidata da altri, porta a 2 stelle*. Una guidata da voi a 3 e mezzo*.
 - **Il nome scende** con i fallimenti, con i litigi e se per anni non fate niente.
@@ -41,18 +41,20 @@ I numeri con l'asterisco (*) possono cambiare con la taratura.
 - **Fra le altre famiglie** nascono soprattutto quando una toglie all'altra un mercato.
 - **Durano quindici anni*** e poi si spengono da sole.
 - **La pace si compra**: costa l'1%* di quello che possiede l'altra famiglia, e almeno € 100.000*. Per il primo anno* non ne vogliono sentir parlare. Poi costa meno, anno dopo anno.
+- **Se chi guida quella famiglia ti stima troppo poco, la pace non si può comprare.** Prima deve cambiare idea: dalla sua scheda puoi chiedere di fare pace. Può dire di no per anni.
 - **Se cerchi per nome qualcuno di una famiglia in lite con la tua, dice di no**, e leggi il perché. Fanno eccezione i parenti, chi ti stima molto e chi è già fra le proposte del mese.
 
 ### Che cosa lasciano
 
 - **Le famiglie lasciano le aziende a chi porta avanti il loro nome.** A chi si sposa in un'altra famiglia va la sua parte dei soldi, uguale a quella degli altri.
 - **Vale anche per chi sposi tu**, e per i vostri figli: portano il tuo nome. Se però non resta nessun altro, va tutto a loro.
+- **Quando eredita chi hai sposato, il gioco te lo dice**: quanto e da chi. Quello che ha lo leggi in *Famiglia* e sulla sua scheda. Sono soldi suoi, non si sommano ai tuoi. Se sono più di 1 milione restano anche nella storia della famiglia.
 - **Sulla pagina di una famiglia leggi chi si è sposato in un'altra.** Lo stesso te lo dice il gioco quando inviti qualcuno e prima delle nozze.
 - **Nella tua famiglia decidi tu**, come prima: con il testamento, o in parti uguali.
 
 ### Come le conosci
 
-- **Compra almeno il 5%* di un'azienda dove una di loro ha almeno altrettanto.** Da quel giorno ti presentano la loro gente. La pagina dice qual è oggi la strada che costa meno. Di solito è un'azienda appena nata: può fallire, o la tua parte può scendere sotto il 5%. Per questo c'è anche la meno cara fra quelle cresciute, e se oggi fra loro qualcuno è libero.
+- **Compra almeno il 5%* di un'azienda dove una di loro ha almeno altrettanto.** Da quel giorno ti presentano la loro gente. La pagina dice qual è oggi la strada che costa meno. Di solito è un'azienda appena nata: può fallire, o la tua parte può scendere sotto il 5%. Per questo c'è anche la meno cara fra quelle cresciute, e se oggi fra loro qualcuno è libero. Se in quelle due non c'è nessuno da sposare, trovi anche la meno cara dove c'è.
 - **Poi le incontri in *Conoscere qualcuno*, alla voce Tra amici.** Prima delle nozze leggi che cosa cambia fra le due famiglie, e che cosa succede se vi separate.
 
 ### Il resto

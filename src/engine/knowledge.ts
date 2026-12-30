@@ -4,7 +4,7 @@
  * changes nothing: the errors come from `hash01`, never from `world.rng`.
  */
 import { abilityNow, abilityOf, averageAbility } from './abilities';
-import { personOf } from './beside';
+import { companyAt, personOf } from './beside';
 import { quarterStart, yearsBetween, ymd } from './calendar';
 import { companiesOf, stake } from './captable';
 import { decidedShares, discountOf, isHolding, mayDissolveAlone } from './holdings';
@@ -264,7 +264,7 @@ export function growthTrend(w: World, observerId: Id, c: Company): Trend | null 
 
 /** Whether the holder's stake is enough to see the company's stars from within. */
 export function seesFromWithin(w: World, holderId: Id, companyId: Id): boolean {
-  const c = w.companies[companyId]!;
+  const c = companyAt(w, companyId)!;
   // Said at once: nearly all who look at a company have nothing of it.
   if (c.shares[holderId] === undefined && holdingsIn(w, companyId).length === 0) return false;
   const held = c.sharesOutstanding === 0 ? 0 : decidedShares(w, holderId, c) / c.sharesOutstanding;
@@ -410,7 +410,8 @@ function starRange(value: number, u: number, half: number): StarRange {
 function lookAt(w: World, observerId: Id, personId: Id, byPost = true): { level: number; eyes: Id } {
   // They see themself as anybody who has long been beside them would, wherever they work.
   let level: number = observerId === personId ? LEVEL.seniorHolder : LEVEL.outsider;
-  if (observerId !== personId) {
+  // Nobody in particular is within no company: it is asked for every salary.
+  if (observerId !== personId && observerId !== WORLD) {
     if (observerId === w.playerId && isKinId(personId) && kinOf(w, observerId).children.includes(personId)) {
       // The player knows their children: as they grow up a little, then as somebody they have worked with.
       if (isMinor(w, personId)) return { level: LEVEL.parent, eyes: observerId };

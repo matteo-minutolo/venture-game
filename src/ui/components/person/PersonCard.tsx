@@ -55,7 +55,7 @@ function Head({ person }: { person: PersonView }) {
   const isDead = diedIso !== null;
   const wealth = isDead ? person.wealthAtDeath : person.wealth;
   const [wealthLabel, wealthHelp] = isDead ? [p.wealth, p.wealthHelp] : isPlayer ? [t.wealthMine]
-    : person.wealthOf === 'shares' ? [t.wealthShares, t.wealthSharesHelp] : [t.wealth, t.wealthHelp];
+    : person.wealthOf === 'shares' ? [t.wealthShares, t.wealthSharesHelp] : [t.wealth, person.wealthOf === 'spouse' ? t.wealthSpouseHelp : t.wealthHelp];
   return (
     <header className="person-head">
       <PersonFace id={id} name={name} size="page" dead={isDead} {...outfitOf(person)} />

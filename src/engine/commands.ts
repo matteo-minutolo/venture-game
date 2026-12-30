@@ -44,9 +44,13 @@ export function tidyWork(w: World): void {
   tidyTalks(w);
 }
 
-/** The boards that are voting on an item now, among those of the companies the player holds or sits in; ascending. */
-function boardsVotingNear(w: World, player: Id): Id[] {
-  return companiesWithAVote(w, player).filter((id) => isBoardVoting(w, w.companies[id]!));
+/**
+ * The boards that are voting on an item now, among those of the companies the player holds or sits in; ascending. Where somebody else is about to be played, all there are: the heirs who are not vote there on that
+ * day (heirVotes.ts), in companies of which the dead has nothing any more.
+ */
+function boardsVotingNear(w: World, player: Id, cmd: Command): Id[] {
+  const near = cmd.c === 'chooseHeir' || cmd.c === 'retire' ? [...w.companyIds, ...w.holdingIds] : companiesWithAVote(w, player);
+  return near.filter((id) => isBoardVoting(w, w.companies[id]!));
 }
 
 /**
@@ -58,7 +62,7 @@ function boardsVotingNear(w: World, player: Id): Id[] {
  */
 export function applyCommand(w: World, cmd: Command): CommandResult {
   const player = playerOf(w);
-  const voting = player === null ? [] : boardsVotingNear(w, player.id);
+  const voting = player === null ? [] : boardsVotingNear(w, player.id, cmd);
   const result = carryOut(w, cmd);
   if (!result.ok) return result;
   for (const id of voting) {

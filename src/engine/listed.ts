@@ -1,4 +1,5 @@
 /** The stock market: listing, daily prices and trades against the public. */
+import { companiesInOrder } from './beside';
 import { holdingsDecidedBy, voiceOf } from './blocs';
 import { syncBoard } from './board';
 import { ymd } from './calendar';
@@ -90,8 +91,7 @@ export function executeIpo(w: World, companyId: Id): void {
 export function stepPricesDay(w: World): void {
   const { mna: { priceDailyVol }, stockMarket: { halfLifeDays } } = w.pack.params.model;
   const pull = Math.LN2 / halfLifeDays;
-  for (const id of w.companyIds) {
-    const c = w.companies[id]!;
+  for (const c of companiesInOrder(w)) {
     if (!c.listed || c.price === null) continue;
     const gap = Math.log(trueValuePerShare(w, c) / c.price);
     const change = pull * gap + priceDailyVol * randNormal(w, 0, 1);

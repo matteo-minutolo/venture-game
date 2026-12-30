@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { bringKin } from '../../src/engine/people';
 import { rawFittizioIt } from '../../src/datapacks/fittizio-it';
 import { note } from '../../src/engine/bonds';
-import { addMonths, quarterStart } from '../../src/engine/calendar';
+import { addMonths, isoFromDay, quarterStart } from '../../src/engine/calendar';
 import { issueShares, transferShares } from '../../src/engine/captable';
 import { setExtra } from '../../src/engine/columns';
 import { applyCommand } from '../../src/engine/commands';
@@ -302,7 +302,7 @@ describe('a feud has an end', () => {
     const terms = () => tieTerms(w, me, foe).peace!;
     const offer = (cost: number) => applyCommand(w, { c: 'offerPeace', familyId: foe, cost });
     // Not the same year.
-    expect([terms().block, houseView(w, me, foe)!.may.peace, offer(terms().cost)]).toEqual(['feudFresh', terms(), refused('feudFresh')]);
+    expect([terms().block, houseView(w, me, foe)!.may.peace, offer(terms().cost)]).toEqual(['feudFresh', { ...terms(), fromIso: isoFromDay(addMonths(w.day, w.pack.params.houses.ties.restMonths)) }, refused('feudFresh')]);
     w.day = addMonths(w.day, w.pack.params.houses.ties.restMonths);
     const { cost, block } = terms(), had = [balance(w, me), balance(w, head)];
     expect([block, cost > 0, houseView(w, me, foe)!.may]).toEqual([null, true, { alliance: 'houseTied', peace: { cost, block: null } }]);

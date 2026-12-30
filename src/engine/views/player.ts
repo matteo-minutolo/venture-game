@@ -159,7 +159,7 @@ function worthSeries({ netWorthHistory, longWorth }: PlayerState): PlayerState['
 export function overviewView(w: World, obs: Id): OverviewView {
   const state = stateOf(w, obs);
   if (state === null) return { netWorthSeries: [], pending: [], pendingRounds: [], news: [], warnings: [] };
-  const warnings: PlayerWarning[] = [];
+  const warnings: PlayerWarning[] = [], familyId = w.dynasty?.familyId;
   if (balance(w, obs) < 0) {
     warnings.push('negativeCash');
     if (state.negativeMonths >= FORCED_SALE_MONTHS - 1) warnings.push('forcedSaleNext');
@@ -171,6 +171,6 @@ export function overviewView(w: World, obs: Id): OverviewView {
     pending: motionsAwaiting(w, obs).map((m) => motionView(w, obs, m)),
     pendingRounds: roundViewsAwaiting(w, obs),
     news: newsView(w, obs, 0, OVERVIEW_NEWS, true).rows,
-    warnings,
+    warnings, ...(familyId !== undefined && w.pack.params.houses.reach === 'world' && { houseId: familyId }),
   };
 }

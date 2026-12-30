@@ -7,11 +7,13 @@ import { carryOutArrival, stepArrivalsMonth } from './arrivals';
 import { carryOutTax, stepTaxDueMonth } from './estateTax';
 import { carryOutGift, stepGiftsMonth } from './gifts';
 import { familyGoesOn } from './household';
-import { isTold } from './kin';
+import { isTold, relationOf, spouseOf } from './kin';
 import { isKinId } from './kinIds';
 import { carryOutPact, endPact, endPactsOn, leavePactsOf, pactsOn, stepPactsMonth, tidyPacts } from './pacts';
+import { addNews } from './news';
+import { personName } from './people';
 import { carryOutPassage } from './succession';
-import type { Command, CommandResult, EstateCommand, EstateNews, Id, World } from './types';
+import type { Cents, Command, CommandResult, EstateCommand, EstateNews, Id, World } from './types';
 import { carryOutWill } from './will';
 import { addWorkNews } from './workIds';
 
@@ -66,6 +68,8 @@ export interface EstateTold {
   /** Nothing of the first two: they owed more than they had. `debt`: what is owed with it. */
   /** `none`: it was not theirs to have (`isLeftOut`, succession.ts). */
   inherited: { cash?: number; companies?: number; debt?: number; none?: 1 };
+  /** Of `personId`, who is played is married to: what is theirs once tax and debts are off it, from whom, and what that one was to them; `companies`: of how many there are shares in it; `large`: it is told in their lives, too, and for ever. */
+  spouseInherited: { sum: number; fromId: Id; from: string; fromSex: 'm' | 'f'; relation?: string; companies?: number; large?: 1 };
   slighted: Record<string, never>;
   reconciled: Record<string, never>;
   /** With one, `companyId` says where. */
@@ -106,6 +110,21 @@ export type PactLeft = 'chose' | 'esteem' | 'sold' | 'parted' | 'died';
 /** Tells the player something of what is left, or was: takes no id of the world. */
 export function tellEstate<K extends EstateNews>(w: World, kind: K, { personId = null, companyId = null }: { personId?: Id | null; companyId?: Id | null }, data: EstateTold[K]): void {
   addWorkNews(w, { kind, companyId, personId, data: { ...(data as Record<string, string | number>) } }, true);
+}
+
+/** Keeps the ids of these entries apart from the others that take none of the world's (workIds.ts), by who has died. */
+const HEIR_NEWS = 2 ** 52 + 2 ** 51 + 2 ** 50 + 2 ** 49;
+/**
+ * Tells the player what who they are married to has had of somebody, if there is something. It has an id of its own: the next of their work (`newWorkId`) is what a good deal of what comes to them is drawn from, and nothing may go
+ * another way for having been told.
+ */
+export function tellSpouseHeir(w: World, deadId: Id, heirId: Id, had: () => { sum: Cents; companies: number }): void {
+  if (w.playerId === null || deadId === w.playerId || heirId === w.playerId || spouseOf(w, w.playerId) !== heirId) return;
+  const { sum, companies } = had();
+  if (sum <= 0) return;
+  const relation = relationOf(w, heirId, deadId);
+  const data: EstateTold['spouseInherited'] = { sum, fromId: deadId, from: personName(w, deadId) ?? '', fromSex: w.persons[deadId]!.sex, ...(relation !== null && { relation }), ...(companies > 0 && { companies }), ...(sum >= w.pack.params.estate.tax.exemptEach && { large: 1 }) };
+  addNews(w, { kind: 'spouseInherited', companyId: null, personId: heirId, data: { ...data } as Record<string, string | number> }, true, -(HEIR_NEWS + deadId));
 }
 
 // ---- Who closes what is open

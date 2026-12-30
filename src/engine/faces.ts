@@ -30,7 +30,7 @@ import { annualProfit, annualRevenue } from './valuation';
 const NOBODY: readonly FaceDeal[] = [];
 export const facesOf = ({ faces }: Pick<Company, 'faces'>): readonly FaceDeal[] => faces ?? NOBODY;
 /** The companies to which somebody lends their face, ascending. */
-export const facedBy = (w: World, personId: Id): Company[] => Object.values(w.companies).filter((c) => facesOf(c).some((one) => one.personId === personId));
+export const facedBy = (w: World, personId: Id): Company[] => everyCompany(w).filter((c) => facesOf(c).some((one) => one.personId === personId));
 
 /** Tells what a company looks for in a season, and what somebody is worth to it, from the other draws about the two. */
 const FACE_DRAW = 51;
@@ -403,7 +403,7 @@ export function stepFaces(w: World): void {
 }
 
 /** Whom the contracts there are need to find. */
-export const namedByFaces = (w: World): Id[] => Object.values(w.companies).flatMap((c) => facesOf(c).map(({ personId }) => personId));
+export const namedByFaces = (w: World): Id[] => everyCompany(w).flatMap((c) => facesOf(c).map(({ personId }) => personId));
 
 /** Whoever has died is the face of nobody. Once empty the list stays, as that of `Company.effects`. */
 export function closeFacesOf(w: World, personId: Id): void {

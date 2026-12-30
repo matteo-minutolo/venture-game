@@ -114,6 +114,7 @@ export const ESTATE_TOLD = [
   line(-19, 'pactMade', RITA, {}, ALFA), line(-20, 'pactRenewed', null, { n: 5 }, ALFA), line(-21, 'pactLeft', RITA, { why: 'esteem' }, ALFA), line(-22, 'pactLed', RITA, {}, ALFA), line(-23, 'pactOver', null, {}, ALFA),
   line(-27, 'taxWaits', null, { left: 270_000_00 }), line(-28, 'estateSold', NINA, { companies: 2 }),
   line(-24, 'yearsAhead', null, { date: '2065-06-01' }), line(-25, 'descendantsCame', null, { n: 2, names: 'Ada ed Elio' }), line(-26, 'dynastyEnded', LEO), line(-29, 'taxShort', null, { part: 820_000_00, cash: 300_000_00, date: '2061-06-01' }), line(-30, 'lineEnds', ANNA),
+  line(-31, 'spouseInherited', ANNA, { sum: 702_300_000_00, fromId: 9, from: 'Rinaldo Sanna', fromSex: 'm', relation: 'parent', companies: 2, large: 1 }),
 ];
 
 /** What a will would come to, near enough to try the page with: the figures of a sample, and not those of the engine. `byRule`: who has equal parts of what it does not say. */

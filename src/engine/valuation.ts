@@ -95,8 +95,8 @@ export function annualProfit(c: Company, known = c.history.length): Cents {
 }
 
 /** What those at the top cost the company a month, as they are paid today: the CEO, the executives, and who is paid to sit on its board. */
-export function teamPayM(w: World, c: Company): Cents {
-  let pay = c.ceoPayM + seatFeesM(w, c);
+export function teamPayM(w: World, c: Company, fees = seatFeesM(w, c)): Cents {
+  let pay = c.ceoPayM + fees;
   for (const area in c.execs) pay += c.execs[area as ExecArea]?.salaryM ?? 0;
   return pay;
 }

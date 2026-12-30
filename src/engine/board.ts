@@ -4,6 +4,7 @@
  * and then for life. Seats and posts are all this module writes: no price and no
  * belief of the market (`nameFactor`, `marketView`, `maturity`, `price`).
  */
+import { personOf } from './beside';
 import { blocOf, byVoice, voiceIn } from './blocs';
 import { companiesOf, isFounder, ownersAtTop } from './captable';
 import { fameOf } from './fame';
@@ -45,6 +46,9 @@ const ROUNDING = 1e-9;
  * at whatever level: who puts what they have founded in a holding of their own has let nobody in.
  */
 export function hasOutsideHolder(w: World, c: Company, shares: Record<Id, number> = c.shares): boolean {
+  // Said at once of most: the public, or whoever has sent somebody to the board and is no person, is no founder.
+  const isStranger = (id: Id | null) => id !== null && !isHoldingId(id) && (shares[id] ?? 0) > 0 && personOf(w, id) === undefined;
+  if (isStranger(PUBLIC) || (c.board?.seats.some(({ holderId }) => isStranger(holderId)) ?? false)) return true;
   for (const key in shares) {
     const id = Number(key);
     if (isFounder(w, c, id)) continue;

@@ -142,7 +142,7 @@ describe('where everybody is under the rules', () => {
 });
 
 it('a world where everybody is taxed holds together for forty years, and opens again as it was', () => {
-  const w = smallWorld(31, 0.1);
+  const w = smallWorld(34, 0.1);
   w.pack.params.estate.reach = 'world';
   const before = totalCash(w);
   let taxed = 0;

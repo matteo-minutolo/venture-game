@@ -525,11 +525,11 @@ describe('what comes of it', () => {
     for (let i = 0; i < 10_000; i++) expect(buyersPart(w, me, head, hash01(i, 2))).toBeLessThanOrEqual(1);
   }, 120_000);
 
-  it('is read in one place, and what a name is worth in none that decides a price, a vote or what somebody can do', () => {
+  it('is read in one place, and what a name is worth in none that decides a price, a vote or what somebody can do; but it makes them known by everybody', () => {
     const dir = new URL('../../src/engine/', import.meta.url);
     const who = (word: RegExp) => readdirSync(dir).filter((name) => name.endsWith('.ts') && word.test(readFileSync(new URL(name, dir), 'utf8'))).sort();
     expect(who(/\bhouseLean\(/)).toEqual(['bonds.ts', 'houseTies.ts']);
-    expect(who(/\b(prestigeOf|prestigeStars|fameOfName|startingFame)\(/)).toEqual(['people.ts', 'prestige.ts', 'relatives.ts', 'succession.ts']);
+    expect(who(/\b(prestigeOf|prestigeStars|fameOfName|startingFame)\(/)).toEqual(['people.ts', 'prestige.ts', 'publicLife.ts', 'relatives.ts', 'succession.ts']);
   }, 60_000);
 });
 

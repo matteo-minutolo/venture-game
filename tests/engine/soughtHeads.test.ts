@@ -472,6 +472,8 @@ describe('an executive who is to lead a small company of the player’s', () => 
   describe('and the part of the company it asks for', () => {
     /** An early company with a board, led by the player, who has put to it somebody without a post, on the terms they ask. */
     function proposed(): { c: Company; id: Id; m: Motion; part: number } {
+      // Whoever has no post may found a company of their own while the others vote, and then they do not come.
+      for (const sector of w.pack.sectors) sector.foundingRate = 0;
       const c = small('early');
       delete w.player!.founded![c.id]!.lean;
       transfer(w, WORLD, c.id, 5 * M, 'seed');

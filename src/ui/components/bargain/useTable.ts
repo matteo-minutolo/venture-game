@@ -49,13 +49,15 @@ export function useTable(post: SoughtPost, personId: Id): Table {
     setAsked(view);
     setRefusal(null);
     try {
-      const why = await run({ c: 'nameTerms', post, personId, ...terms }, { quiet: true });
+      // Both at once, so that the answer comes before the save that follows and not after it: of a long game the save takes a while.
+      const naming = run({ c: 'nameTerms', post, personId, ...terms }, { quiet: true }), answering = client.query<BargainView | null>('bargain', post, personId, null).catch(() => null);
+      const why = await naming;
       if (!isThere.current) return;
       if (why !== null) return setRefusal(it.errors[why]);
-      const now = await client.query<BargainView | null>('bargain', post, personId, null);
       // Whoever has read the answer is not to undo it by opening the page again.
-      await keptByNow();
-      if (isThere.current && now != null) setLast({ said: whatWasSaid(terms, view, now), view: now });
+      const [now] = await Promise.all([answering, keptByNow()]);
+      if (now === null) return setRefusal(it.common.failed);
+      if (isThere.current) setLast({ said: whatWasSaid(terms, view, now), view: now });
     } catch {
       if (isThere.current) setRefusal(it.common.failed);
     } finally {

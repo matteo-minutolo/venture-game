@@ -3,9 +3,9 @@ import { describe, expect, it } from 'vitest';
 import { agreedWith, bargainRules, likelyOf, mindOf, talksOf } from '../../src/engine/bargain';
 import { note, setTie } from '../../src/engine/bonds';
 import { meet } from '../../src/engine/careers';
-import { addMonths } from '../../src/engine/calendar';
+import { addMonths, isoFromDay } from '../../src/engine/calendar';
 import { issueShares, transferShares } from '../../src/engine/captable';
-import { asksOf, beliefOf, clashOf, facedBy, facesOf, faceAnswer, faceMarket, faceMatter, faceWorth, fitOf, gainOf, isVoted, moreFrom, offersFor, ownMost, signFace, stillOffers } from '../../src/engine/faces';
+import { asksOf, beliefOf, clashOf, facedBy, facesOf, faceAnswer, faceMarket, faceMatter, faceWorth, fitOf, gainOf, isVoted, moreFrom, nextFaceFrom, offersFor, ownMost, signFace, stillOffers } from '../../src/engine/faces';
 import { stepCompanyMonth } from '../../src/engine/financials';
 import { checkInvariants } from '../../src/engine/invariants';
 import { balance, transfer } from '../../src/engine/ledger';
@@ -20,6 +20,7 @@ import { passOn } from '../../src/engine/succession';
 import { advanceDay, advanceDays, buryDead } from '../../src/engine/tick';
 import { PUBLIC, WORLD } from '../../src/engine/types';
 import type { Company, Id, World } from '../../src/engine/types';
+import { annualRevenue } from '../../src/engine/valuation';
 import { bargainView, companyFacesView, newsView, popularView, publicLifeView, soughtView } from '../../src/engine/views';
 import { lifeCardViews } from '../../src/engine/views/life';
 import { addFamily, mkEarning, mkHolding, mkPerson, passed, smallWorld, withPlayer } from './helpers';
@@ -149,6 +150,8 @@ describe('who would pay the player', () => {
   it('a company below zero stops paying, and it is over; whoever ends it is not taken again the day after', () => {
     const { w, me } = open();
     allLook(w);
+    // The two contracts on the same day.
+    w.pack.params.publicLife.cards.offerMonths = 0;
     const [poor, left] = [selling(w, 'moda', 400 * M), selling(w, 'alimentare', 400 * M)];
     signFace(w, poor.id, me, 100_000);
     const { payM } = offersFor(w, me).find(({ c }) => c === left)!;
@@ -161,6 +164,7 @@ describe('who would pay the player', () => {
     expect(facedBy(w, me)).toEqual([]);
     expect(offersFor(w, me).some(({ c }) => c === left)).toBe(false);
     expect(sign(w, left, me, payM).ok).toBe(false);
+    w.pack.params.publicLife.cards.offerMonths = 9;
     sound(w);
   });
 
@@ -183,6 +187,93 @@ describe('who would pay the player', () => {
     expect(faceWorth(w, second, me)).toBeLessThan(before);
     signFace(w, second.id, me, 100_000);
     expect(offersFor(w, me)).toEqual([]);
+  });
+});
+
+describe('how often', () => {
+  it('there is one more contract every nine months, whoever has asked for it: whoever proposes themself in the meantime is heard by nobody; and what they do for a company of their own does not count', () => {
+    const { w, me } = open(), own = selling(w, 'media', 40 * M, me);
+    allLook(w);
+    const [first, second] = [selling(w, 'alimentare', 400 * M), selling(w, 'moda', 400 * M)], wants = () => offersFor(w, me).some(({ c }) => c === second);
+    expect(sign(w, own, me, 0)).toEqual({ ok: true });
+    expect([wants(), stillOffers(w, second.id), nextFaceFrom(w)]).toEqual([true, true, w.day]);
+    expect(sign(w, first, me, offersFor(w, me).find(({ c }) => c === first)!.payM)).toEqual({ ok: true });
+    const from = addMonths(w.day, w.pack.params.publicLife.cards.offerMonths);
+    expect(nextFaceFrom(w)).toBe(from);
+    expect([wants(), stillOffers(w, second.id), publicLifeView(w, me)!.listening]).toEqual([false, false, []]);
+    expect(sign(w, second, me, 50_00)).toEqual({ ok: false, error: 'noInterest' });
+    expect(publicLifeView(w, me)!.listensIso).toBe(isoFromDay(from));
+    w.day = from - 1;
+    expect(wants()).toBe(false);
+    w.day = from;
+    expect([wants(), stillOffers(w, second.id), publicLifeView(w, me)!.listensIso]).toEqual([true, true, null]);
+  });
+});
+
+describe('the customers that somebody known brings', () => {
+  /** That company alone, month after month, with nothing left to chance. */
+  const go = (w: World, c: Company, months: number, each = () => {}) => {
+    for (const stage in w.pack.params.model.noiseSd) w.pack.params.model.noiseSd[stage as Company['stage']] = 0;
+    for (let i = 0; i < months; i++) { each(); w.day = addMonths(w.day, 1); stepCompanyMonth(w, c); stepPublicMonth(w); }
+    return annualRevenue(c);
+  };
+  /** The same company in the same world with those faces, and without. */
+  const beside = (stars: number[], years: number, leaves?: number) => {
+    const of = (faces: boolean) => {
+      const { w, me } = open(), c = selling(w, 'moda', 20 * M, mkPerson(w).id, { stage: 'growth' }), ids = stars.map((n) => star(w, n));
+      w.player!.publicLife.presence = 'reserved';
+      transfer(w, WORLD, c.id, 1_000 * M, 'seed');
+      if (faces) c.faces = ids.map((personId) => ({ personId, feeM: 0, since: w.day, until: 1e6, paid: 0 }));
+      const sales = Array.from({ length: years }, (_, y) => { if (y === leaves) c.faces = []; return go(w, c, 12); });
+      return { w, me, c, sales };
+    };
+    const [some, none] = [of(true), of(false)];
+    return { ...some, ratio: some.sales.map((x, i) => x / none.sales[i]!) };
+  };
+
+  it('come within a year, and stay as long as there is whom they know: after ten years a small company with the three best has not a third more than without', () => {
+    const { ratio, c } = beside([5, 5, 5], 10);
+    // The first year they are coming, the second they are all there.
+    expect(ratio[0]).toBeGreaterThan(1.03);
+    expect(ratio[1]).toBeGreaterThan(ratio[0]!);
+    expect(Math.max(...ratio)).toBeLessThanOrEqual(1.3);
+    expect(Math.abs(ratio[9]! / ratio[2]! - 1)).toBeLessThan(0.05);
+    expect(c.drawn).toBeGreaterThan(0);
+  });
+
+  it('and leave once nobody is there any more, most of them within a year', () => {
+    const { ratio, c } = beside([5, 5, 5], 6, 2);
+    expect(ratio[1]).toBeGreaterThan(1.1);
+    expect(ratio[3]! - 1).toBeLessThan(0.5 * (ratio[1]! - 1));
+    expect(Math.abs(ratio[5]! - 1)).toBeLessThan(0.03);
+    expect(c.drawn === undefined || c.drawn < 0.02).toBe(true);
+  });
+
+  it('are counted month after month, and saved', () => {
+    const { w, me } = open(), c = selling(w, 'moda', 20 * M, me);
+    signFace(w, c.id, star(w, 5), 0);
+    advanceDays(w, 40);
+    const { drawn } = c;
+    expect(drawn).toBeGreaterThan(0);
+    advanceDays(w, 31);
+    expect(c.drawn).toBeGreaterThan(drawn!);
+    sound(w);
+  });
+
+  it('it is the same of who is played, known by everybody, and leads it; private, nothing of it is there', () => {
+    const of = (presence: 'bold' | 'reserved') => {
+      const { w, me } = open(), c = selling(w, 'moda', 20 * M, me, { stage: 'growth' });
+      transfer(w, WORLD, c.id, 1_000 * M, 'seed');
+      Object.assign(w.pack.params.publicLife.pace, { growY: 0, fadeY: 0 });
+      w.player!.publicLife.presence = presence;
+      w.persons[me]!.repPublic = 0.9;
+      return { c, sales: [1, 9].map((years) => go(w, c, 12 * years)) };
+    };
+    const [bold, reserved] = [of('bold'), of('reserved')], ratio = bold.sales.map((x, i) => x / reserved.sales[i]!);
+    expect(ratio[0]).toBeGreaterThan(1.02);
+    expect(Math.max(...ratio)).toBeLessThanOrEqual(1.3);
+    expect(bold.c.drawn).toBeGreaterThan(0);
+    expect(reserved.c.drawn).toBeUndefined();
   });
 });
 

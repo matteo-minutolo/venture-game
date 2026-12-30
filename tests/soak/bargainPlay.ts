@@ -17,8 +17,8 @@ const between = (first: AskTerms, least: AskTerms, part: number): AskTerms => ({
   payM: Math.ceil(first.payM + part * (least.payM - first.payM)), sharesPermille: Math.ceil(first.sharesPermille + part * (least.sharesPermille - first.sharesPermille)),
 });
 
-/** What they come to with that person: the terms, those asked where there was nothing to bargain about, or null if they have left. */
-function comeToTerms(w: World, me: Id, post: SoughtPost, personId: Id, asked: AskTerms, how: Bargains, tell?: Tell): AskTerms | null {
+/** What they come to with that person, or, about their own face, with the company that would pay for it: the terms, those asked where there was nothing to bargain about, or null if they have left. */
+export function comeToTerms(w: World, me: Id, post: SoughtPost, personId: Id, asked: AskTerms, how: Bargains, tell?: Tell): AskTerms | null {
   let named = false;
   for (;;) {
     const view = bargainView(w, me, post, personId);
@@ -30,8 +30,10 @@ function comeToTerms(w: World, me: Id, post: SoughtPost, personId: Id, asked: As
     if (named) tell?.done('terms named');
     if (view.block !== null) return view.theirs;
     const likely = (terms: AskTerms) => bargainView(w, me, post, personId, terms)!.likely;
-    let terms = how === 'boldly' ? view.least : null;
-    for (let i = PARTS; terms === null && i > 0; i--) if (likely(between(view.first, view.least, i / PARTS)) === 'likely') terms = between(view.first, view.least, i / PARTS);
+    // Whoever is paid goes up from what is offered, and not down.
+    const far = personId === me ? view.most : view.least;
+    let terms = how === 'boldly' ? far : null;
+    for (let i = PARTS; terms === null && i > 0; i--) if (likely(between(view.first, far, i / PARTS)) === 'likely') terms = between(view.first, far, i / PARTS);
     if (terms === null || !applyCommand(w, { c: 'nameTerms', post, personId, ...terms }).ok) return view.theirs;
     named = true;
   }

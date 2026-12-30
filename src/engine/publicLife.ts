@@ -230,28 +230,42 @@ export const sellsToPublic = (w: World, { sectorId }: Pick<Company, 'sectorId'>)
 export const beyond = (popularity: number, byCompany: number): number => Math.max(0, 1 - (1 - popularity) / (1 - byCompany));
 
 /** The same of those at the head of the company: mostly who leads it, partly who chairs it, as with fame (`leadFame`). Of who is played nothing while they are private; and of nobody else in a game begun before. */
-function leadBeyond(w: World, c: Company, byCompany: number): number {
+function leadBeyond(w: World, c: Company, byCompany: number, counts: (id: Id) => boolean = () => true): number {
   const { chairFameWeight } = w.pack.params.team.effects, chairId = c.board?.chairId ?? null;
-  const of = (id: Id, part: number) => ((id === w.playerId ? isShown(w) : rules(w).reach === 'world') ? beyond(popularityOf(w, id), part) : 0);
+  const of = (id: Id, part: number) => (counts(id) && (id === w.playerId ? isShown(w) : rules(w).reach === 'world') ? beyond(popularityOf(w, id), part) : 0);
   return chairId === null ? of(c.ceoId, byCompany) : (1 - chairFameWeight) * of(c.ceoId, byCompany) + chairFameWeight * of(chairId, rules(w).known.company.chair * byCompany);
 }
+
+/** Whether who is played is known by everybody, or may come to be, and leads the company or chairs it. */
+export const isKnownByPlayer = (w: World, c: Company): boolean => isShown(w) && (c.ceoId === w.playerId || c.board?.chairId === w.playerId);
 
 /**
  * What those who are known by everybody bring to a company that sells to the public, added to the monthly growth of its sales beside what fame brings (`growthPartsFrom`): the two of them never more than fame at its most. Whoever is no
  * better known than those who lead a company like that as a rule are brings it a little less than the others have (`clients.centre`), so that all together they sell as much as if there were none of this; but for the companies that who is
- * played leads, which lose nothing by it. Whoever lends their face to it brings theirs on top, up to the same most: of those there is nothing as a rule, for the others have none.
+ * played leads, which lose nothing by it. What who is played brings, and whoever lends their face to it, is on top, up to the same most, and comes once (`drawnFlowM`): of those there is nothing as a rule, for the others have none.
  */
 export function publicSalesM(w: World, c: Company, fame = leadFame(w, c)): number {
   if (!isPublic(w) || w.day <= w.startDay) return 0;
-  const { reach, clients: { centre: [unknown, known] }, known: { company: { most } } } = rules(w), { weight, byCompany, byLead, room } = pullOfAll(w, c, fame);
+  const { reach, clients: { centre: [unknown, known] }, known: { company: { most } } } = rules(w), pull = pullOfAll(w, c, fame), { weight, byCompany, byOthers, room } = pull;
   const usual = unknown + (known - unknown) * Math.sqrt(most === 0 ? 0 : byCompany / most), less = reach === 'world' && c.ceoId !== w.playerId ? weight * salesOf(w, usual) : 0;
-  return Math.min(byLead + facesSalesM(w, c, weight, byCompany), room) - less;
+  return Math.min(byOthers, room) + drawnFlowM(w, c, pull) - less;
 }
-/** What popularity may do for a company: how much of it counts for what it sells, how well known it is by itself, what who leads it brings, and the most that there may be with what fame does. */
-export function pullOfAll(w: World, c: Company, fame = leadFame(w, c)): { weight: number; byCompany: number; byLead: number; room: number } {
-  const weight = rules(w).clients.part * sellsToPublic(w, c), byCompany = knownFor(w, c);
-  return { weight, byCompany, byLead: weight * salesOf(w, leadBeyond(w, c, byCompany)), room: fameSalesM(w, 1) - fameSalesM(w, fame) };
+/** What popularity may do for a company: how much of it counts for what it sells, how well known it is by itself, what those who lead it bring, `byOthers` without who is played, and the most that there may be with what fame does. */
+export interface Pull { weight: number; byCompany: number; byLead: number; byOthers: number; room: number }
+export function pullOfAll(w: World, c: Company, fame = leadFame(w, c)): Pull {
+  const weight = rules(w).clients.part * sellsToPublic(w, c), byCompany = knownFor(w, c), byLead = weight * salesOf(w, leadBeyond(w, c, byCompany));
+  return { weight, byCompany, byLead, byOthers: isKnownByPlayer(w, c) ? weight * salesOf(w, leadBeyond(w, c, byCompany, (id) => id !== w.playerId)) : byLead, room: fameSalesM(w, 1) - fameSalesM(w, fame) };
 }
+/**
+ * Of what is on top of that, how much there is in this month: whoever buys because they know who is played, or who is in the advertising, has come within a year, stays as long as there is somebody they know as well, and then goes as they
+ * came, a part each month. `Company.drawn` is all that has come and has not gone. Were it a growth for as long as they are there, a small company would sell seven times as much after ten years, each year for the price of the customers of one.
+ */
+export function drawnFlowM(w: World, c: Company, { weight, byCompany, byLead, byOthers, room }: Pull): number {
+  const { drawn = 0 } = c, monthly = Math.min(byLead - byOthers + facesSalesM(w, c, weight, byCompany), room - Math.min(byOthers, room)), all = COMES_IN * monthly;
+  return all < drawn ? (all - drawn) / COMES_IN : Math.min(monthly, all - drawn);
+}
+/** Months. */
+const COMES_IN = 12;
 /** What as many stars of fame bring; nothing for none. */
 export const salesOf = (w: World, popularity: number): number => (popularity <= 0 ? 0 : fameSalesM(w, popularity));
 

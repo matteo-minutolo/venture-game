@@ -20,7 +20,7 @@ import { TRAIT_WHATS } from './marks';
 import { MOST_DEALS } from './ownDeals';
 import { EXEC_AREAS } from './pay';
 import { ABILITIES, ALLIANCE_REASONS, CONDITIONS, DEED_KINDS, FAMILY_KINDS, FEUD_REASONS, HEAD_WHYS, HOLDING_SECTOR, HOUSE_NEWS, MILESTONES, NOTE_KINDS, PRESENCES, PROFILE_CARES, PUBLIC_FACTS, SCHOOL_LEVELS, SCHOOLS, TIES } from './types';
-import type { Cents, DeedKind, House, HouseTie, LeaveHow, MilestoneKind, Motion, PublicLife, News, RefusalWhy, RoleKind, RoundOver, VoidWhy, World } from './types';
+import type { Cents, DeedKind, House, HouseTie, LeaveHow, MilestoneKind, Motion, PublicLife, News, RefusalWhy, RoleKind, RoundOver, VoidWhy, World, PublicFact } from './types';
 
 export const isRecord = (x: unknown): x is Record<string, unknown> =>
   typeof x === 'object' && x !== null && !Array.isArray(x);
@@ -635,11 +635,15 @@ function lifeDamage(w: World, problems: string[]): void {
     if (!isRecord(record)) problems.push(`player.${name}: not a record`);
     else for (const [key, one] of Object.entries(record)) if (!isRecord(one) || !isSound(key, one)) problems.push(`player.${name}.${key}: not whole`);
   };
-  each('lifeCards', lifeCards, (key, { id, defId, personId, companyId, openedDay, deadlineDay, cash, theirM, feeM }) => isOwn(key, id) && defOf(defId) !== undefined && isId(companyId)
+  const isText = (x: unknown) => typeof x === 'string' && x !== '';
+  const isSaid = (x: unknown): x is PublicFact => isRecord(x) && (PUBLIC_FACTS as readonly unknown[]).includes(x.kind) && isPastDay(x.day, w.day) && isMoney(x.aboutId) && isText(x.name) && (x.company === undefined || isText(x.company)) && (x.isBeyond === undefined || x.isBeyond === true);
+  each('lifeCards', lifeCards, (key, { id, defId, personId, companyId, openedDay, deadlineDay, cash, theirM, feeM, fact }) => isOwn(key, id) && defOf(defId) !== undefined && isId(companyId)
     // With nobody to name, the words of one about somebody would have a gap.
     && isId(personId) && (personId === null) === (defOf(defId)!.who.length === 0) && isPastDay(openedDay, w.day) && Number.isSafeInteger(deadlineDay) && (deadlineDay as number) >= (openedDay as number) && (deadlineDay as number) <= (openedDay as number) + w.pack.params.lifeEvents.answerDays && isMoney(cash) && (theirM === undefined || isMoney(theirM))
     // An offer says how much, and nothing else does.
-    && (defOf(defId)!.needs.includes('offerWaits') ? isMoney(feeM) && companyId !== null : feeM === undefined));
+    && (defOf(defId)!.needs.includes('offerWaits') ? isMoney(feeM) && companyId !== null : feeM === undefined)
+    // And what is said, what it is about.
+    && (defOf(defId)!.facts === undefined ? fact === undefined : isSaid(fact) && defOf(defId)!.facts!.includes(fact.kind)));
   each('lifeLoans', lifeLoans, (key, { id, defId, option, personId, companyId, sum, openedDay, endDay }) => {
     const loan = defOf(defId)?.options[option as number]?.always.find((effect) => effect.k === 'loan');
     return isOwn(key, id) && loan !== undefined && isId(personId) && (personId === null) === (defOf(defId)!.who.length === 0) && isId(companyId) && isMoney(sum) && isPastDay(openedDay, w.day)

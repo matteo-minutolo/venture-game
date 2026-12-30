@@ -16,7 +16,7 @@ import { it, withAd } from '../../i18n/it';
 import { lifeCardText, lifeNewsText } from '../../i18n/lifeEvents';
 import { approachText, tieText } from '../../i18n/relations';
 import { setbackText } from '../../i18n/setbacks';
-import { publicNews } from '../../i18n/publicLife';
+import { publicNews, said, saidText } from '../../i18n/publicLife';
 import { gainWhy, traitText } from '../../i18n/traits';
 import { useFace } from '../faces';
 import { courseEndText } from '../studyWords';
@@ -68,6 +68,8 @@ function publicTemplateOf({ kind, data, personName, companyName }: NewsView): st
   const isNamed = (personName !== null || data.name !== undefined) && companyName !== null;
   if (kind === 'popularityChanged' && data.stars !== undefined) return publicNews.popularityChanged[data.way === 'down' ? 'down' : 'up'];
   if (kind === 'faceSigned' && isNamed) return Number(data.feeM ?? 0) > 0 ? publicNews.faceSigned.withFee : publicNews.faceSigned.plain;
+  if (kind === 'publicTalk' && data.name !== undefined) return [saidText({ kind: String(data.fact), name: String(data.name), ...(data.company !== undefined && { companyName: String(data.company) }) }), data.beyond === 1 && said.beyond].filter(Boolean).join(' ') || undefined;
+  if (kind === 'publicAnswer') return (publicNews.publicAnswer as Record<string, Record<string, string>>)[String(data.how)]?.[String(data.went)];
   if (kind === 'faceCut' && isNamed && data.feeM !== undefined) return Number(data.feeM) > 0 ? publicNews.faceCut.less : publicNews.faceCut.nothing;
   if (kind === 'faceOver' && isNamed) return (publicNews.faceOver as Record<string, string>)[String(data.how)];
   return undefined;

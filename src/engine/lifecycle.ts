@@ -31,7 +31,7 @@ import { mineIs } from './red';
 import { isSpared, noteSavingVote, voidRoundsOf } from './rounds';
 import { closeLegacyOn } from './legacy';
 import { closeLifeOf } from './lifeEvents';
-import { closePublicOf } from './publicLife';
+import { closePublicOf, isPublic } from './publicLife';
 import { closeTalksOf } from './bargain';
 import { closeSetbacksOf } from './setbacks';
 import { forgetStory, recordStory } from './story';
@@ -433,6 +433,8 @@ export function endCompany(
   const mine = mineIs(w, company);
   const aboutPlayer = concernsPlayer(w, companyId, null) || mine !== null;
   // With what founding it cost, if they did: all they have put in and not had back by selling.
+  /** Somebody else had paid for shares they still have: with it goes what they had put in. Written only where it may be talked about. */
+  const others = fate === 'bankrupt' && isPublic(w) && Object.keys(foundedOf(w, companyId)?.payers ?? {}).length > 0;
   const paid = (w.player?.costBasis[companyId] ?? 0) + (foundedOf(w, companyId)?.cost ?? 0);
   const isAlone = w.playerId !== null && company.shares[w.playerId] === company.sharesOutstanding;
 
@@ -486,6 +488,7 @@ export function endCompany(
   if (acquirerId !== undefined) data.acquirerId = acquirerId;
   if (mine !== null && fate === 'bankrupt') Object.assign(data, { mine, lost: paid });
   if (mine !== null && fate === 'liquidated') Object.assign(data, { mine, paid, back, ...(isAlone && { alone: 1 }) });
+  if (others) data.others = 1;
   addNews(w, { kind: fate, companyId, personId: null, data: { ...data, ...written(marks) } }, aboutPlayer);
 }
 

@@ -75,6 +75,23 @@ test('an offer is read whole on its card, and turned down: nothing comes of it',
   expect(errors).toEqual([]);
 });
 
+test('what is said of the player says what it is about, and is answered once', async ({ page }) => {
+  const errors = watchErrors(page);
+  await openWorld(page, 'lifeSaid', /./);
+  await page.getByRole('link', { name: /^Decisioni/ }).click();
+  const card = page.getByTestId('life-card');
+  await expect(card.getByTestId('life-said')).toContainText(/^Si parla di .+, che ha perso il posto in .+ quando guidavi tu\./);
+  await expect(card).not.toContainText(/[{}]|undefined|NaN/);
+  await card.getByRole('button', { name: /^Spiega come sono andate le cose/ }).click();
+  await asked(page).getByRole('button', { name: 'Conferma', exact: true }).click();
+  await expect(card).toHaveCount(0);
+  await expect(page.getByTestId('life-cards')).toContainText(/Hai spiegato/);
+  await page.getByRole('link', { name: 'Notizie', exact: true }).click();
+  await expect(page.locator('main')).toContainText('che ha perso il posto in');
+  await expect(page.locator('main')).not.toContainText(/[{}]|undefined|NaN/);
+  expect(errors).toEqual([]);
+});
+
 test('a company that would pay for the player’s face is asked for more, and what it comes to is what is signed', async ({ page }) => {
   const errors = watchErrors(page);
   await openWorld(page, 'popular');

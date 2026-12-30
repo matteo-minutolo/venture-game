@@ -355,14 +355,16 @@ function askForBuyer(w: World, c: Company, rejections: () => RecentRejections): 
   openMotion(w, c.id, 'seekSale', null);
 }
 
+/** Something is felt in the company for so many months: from the next on, for the accounts of this one are written. */
+export function leaveBehind(w: World, c: Company, months: number, what: Pick<LastingEffect, 'growthM' | 'costs'>): void {
+  const from = addMonths(w.day - ymd(w.day).d + 1, 1);
+  (c.effects ??= []).push({ from, until: addMonths(from, months), ...what });
+}
+
 function takeEffect(
   w: World, c: Company, effect: SetbackEffect, deciderId: Id, subject: ReturnType<typeof subjectOf>, rejections: () => RecentRejections, marks: TraitMark[],
 ): void {
-  // From the next month on: the accounts of this one are written.
-  const lasts = (months: number, what: Pick<LastingEffect, 'growthM' | 'costs'>) => {
-    const from = addMonths(w.day - ymd(w.day).d + 1, 1);
-    (c.effects ??= []).push({ from, until: addMonths(from, months), ...what });
-  };
+  const lasts = (months: number, what: Pick<LastingEffect, 'growthM' | 'costs'>) => leaveBehind(w, c, months, what);
   switch (effect.k) {
     case 'growth':
       return lasts(effect.months, { growthM: effect.monthly });

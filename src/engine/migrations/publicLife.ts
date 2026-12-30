@@ -22,7 +22,12 @@ export const PUBLIC_LIFE_FOR_OLD_GAMES = {
   credit: { start: 0.7, each: 0.08, clash: 0.15, backY: 0.2 },
   faces: { most: 3, years: 1, again: [1, 0.5, 0.25], own: 0.5, friend: 0.2, scandalMonths: 6 },
   cards: { aYear: 2, offerMonths: 9 },
-  talk: { aYear: 1, months: 6, facts: { dismissal: 0.3, bankruptcy: 1, ruinedPartners: 1, highPay: 0.6, feud: 0.4, separation: 0.4, tooHigh: 0.6 } },
+  talk: { aYear: 1, months: 6, facts: { dismissal: 0.3, bankruptcy: 1, ruinedPartners: 1, highPay: 0.6, feud: 0.4, separation: 0.4, tooHigh: 0.6 }, beyond: 0.25,
+    takes: { followers: 0.25, credit: 0.2, fame: 0.03, clientsM: 0.01 }, answers: { sorry: [0.7, 0.45], explains: [0.55, 0.6], denies: [0.25, 0.75], silent: [1, 1] },
+    byTrait: {
+      carismatico: { explains: 0.1, denies: 0.05 }, schietto: { sorry: 0.1, denies: -0.1 }, diplomatico: { explains: 0.1, sorry: 0.05 }, temerario: { sorry: -0.1, denies: 0.05 }, schivo: { explains: -0.1 },
+    },
+  },
   doors: { hiring: 0.0125, wedding: 3 },
   traits: {
     carismatico: { follow: 0.3, talk: 0 },
@@ -40,6 +45,10 @@ export const PUBLIC_LIFE_FOR_OLD_GAMES = {
 export const PUBLIC_CARDS_FOR_OLD_GAMES: readonly unknown[] = [
   {"id": "unVoltoPerUnAnno", "theme": "public", "who": [], "age": [18, 120], "needs": ["known", "offerWaits"], "everyMonths": 9, "weight": 30, "options": [{"base": 1, "always": [], "good": [], "bad": []}, {"base": 1, "always": [{"k": "face", "how": "talks"}], "good": [], "bad": []}, {"base": 1, "always": [{"k": "face", "how": "signs"}], "good": [], "bad": []}], "prudent": 0},
   {"id": "laFotografiaGiusta", "theme": "public", "who": [], "age": [18, 120], "needs": ["known", "offerWaits"], "everyMonths": 9, "weight": 30, "options": [{"base": 1, "always": [], "good": [], "bad": []}, {"base": 1, "always": [{"k": "face", "how": "talks"}], "good": [], "bad": []}, {"base": 1, "always": [{"k": "face", "how": "signs"}], "good": [], "bad": []}], "prudent": 0},
+  {"id": "laPortaDellUfficio", "theme": "public", "who": [], "age": [18, 120], "needs": ["known", "talkedAbout"], "facts": ["dismissal", "tooHigh"], "weight": 1, "options": [{"base": 1, "answer": "silent", "always": [{"k": "harm", "times": 1}], "good": [], "bad": []}, {"base": 0.6, "answer": "sorry", "always": [], "good": [{"k": "harm", "times": 0.5}], "bad": [{"k": "harm", "times": 1}]}, {"base": 0.6, "answer": "explains", "always": [], "good": [{"k": "harm", "times": 0.3}], "bad": [{"k": "harm", "times": 1.2}]}, {"base": 0.5, "answer": "denies", "always": [], "good": [], "bad": [{"k": "harm", "times": 2}]}], "prudent": 0},
+  {"id": "iContiInPubblico", "theme": "public", "who": [], "age": [18, 120], "needs": ["known", "talkedAbout"], "facts": ["bankruptcy", "ruinedPartners"], "weight": 1, "options": [{"base": 1, "answer": "silent", "always": [{"k": "harm", "times": 1}], "good": [], "bad": []}, {"base": 0.6, "answer": "sorry", "always": [], "good": [{"k": "harm", "times": 0.5}], "bad": [{"k": "harm", "times": 1}]}, {"base": 0.6, "answer": "explains", "always": [], "good": [{"k": "harm", "times": 0.3}], "bad": [{"k": "harm", "times": 1.2}]}, {"base": 0.5, "answer": "denies", "always": [], "good": [], "bad": [{"k": "harm", "times": 2}]}], "prudent": 0},
+  {"id": "quantoGuadagni", "theme": "public", "who": [], "age": [18, 120], "needs": ["known", "talkedAbout"], "facts": ["highPay"], "weight": 1, "options": [{"base": 1, "answer": "silent", "always": [{"k": "harm", "times": 1}], "good": [], "bad": []}, {"base": 0.6, "answer": "sorry", "always": [], "good": [{"k": "harm", "times": 0.5}], "bad": [{"k": "harm", "times": 1}]}, {"base": 0.6, "answer": "explains", "always": [], "good": [{"k": "harm", "times": 0.3}], "bad": [{"k": "harm", "times": 1.2}]}, {"base": 0.5, "answer": "denies", "always": [], "good": [], "bad": [{"k": "harm", "times": 2}]}], "prudent": 0},
+  {"id": "fattiDiCasa", "theme": "public", "who": [], "age": [18, 120], "needs": ["known", "talkedAbout"], "facts": ["feud", "separation"], "weight": 1, "options": [{"base": 1, "answer": "silent", "always": [{"k": "harm", "times": 1}], "good": [], "bad": []}, {"base": 0.6, "answer": "sorry", "always": [], "good": [{"k": "harm", "times": 0.5}], "bad": [{"k": "harm", "times": 1}]}, {"base": 0.6, "answer": "explains", "always": [], "good": [{"k": "harm", "times": 0.3}], "bad": [{"k": "harm", "times": 1.2}]}, {"base": 0.5, "answer": "denies", "always": [], "good": [], "bad": [{"k": "harm", "times": 2}]}], "prudent": 0},
 ];
 
 /* eslint-disable @typescript-eslint/no-explicit-any -- old shapes have no type */

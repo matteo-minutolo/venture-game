@@ -26,9 +26,10 @@ import { personName } from './people';
 import { hash01 } from './rng';
 import { isPublic, publicByCard } from './publicLife';
 import type { RiskWord } from './setbacks';
+import { answerChance, noteAnswer, takeHarm } from './talk';
 import { countIn, gainTrait } from './traits';
 import { ABILITIES, WORLD } from './types';
-import type { Cents, CommandResult, Day, ErrorCode, Id, LifeCard, LifeCommand, LifeLoan, NewsKind, PlayerState, TraitId, World } from './types';
+import type { Cents, CommandResult, Day, ErrorCode, Id, LifeCard, LifeCommand, PublicFact, LifeLoan, NewsKind, PlayerState, TraitId, World } from './types';
 import { addWorkNews, newWorkId } from './workIds';
 
 /** Who has chosen: the player, or nobody in time. In the news. */
@@ -86,9 +87,15 @@ export function moneyOf(w: World, card: LifeCard, option: number): { how: 'spend
   return null;
 }
 
+/** The chance that it ends well: of an answer to what is said of them, by what is said and what they are like. */
+function baseOf(w: World, card: Pick<LifeCard, 'defId' | 'fact'>, option: number): number {
+  const { base = 1, answer } = lifeDefOf(w, card)?.options[option] ?? {};
+  return answer === undefined || answer === 'silent' || card.fact === undefined ? base : answerChance(w, card.fact, answer);
+}
+
 /** How that option is likely to end, in a word; `sure` where it can end in one way alone. The chance itself is told to nobody. */
 export function lifeRisk(w: World, card: LifeCard, option: number): RiskWord | 'sure' {
-  const base = lifeDefOf(w, card)?.options[option]?.base ?? 1;
+  const base = baseOf(w, card, option);
   const [open, likely] = w.pack.params.setbacks.words;
   return base === 1 ? 'sure' : base >= likely ? 'likely' : base >= open ? 'open' : 'risky';
 }
@@ -276,6 +283,18 @@ function openCard(w: World): void {
   if (personId !== null) player.lifeLast[`${def.id}:${personId}`] = w.day;
 }
 
+/** Whether something may be asked of them today about their public life that has not been drawn among the cards: nothing waits, nobody is mourned, and it is neither too soon after the last nor too many of them in a year. */
+export function mayBeAsked(w: World): boolean {
+  const last = lifeGoesOn(w) ? lastOf(w)?.day ?? -Infinity : Infinity;
+  return w.day >= last + w.pack.params.lifeEvents.restDays && openLifeCards(w).length === 0 && isTimeForPublic(w) && !isMourning(w);
+}
+/** That card comes today, for what is said of them. */
+export function openAbout(w: World, def: LifeCardDef, fact: PublicFact): void {
+  const player = w.player!, id = newWorkId(w);
+  player.lifeCards[id] = { id, defId: def.id, personId: null, companyId: null, openedDay: w.day, deadlineDay: w.day + w.pack.params.lifeEvents.answerDays, cash: Math.max(0, balance(w, w.playerId!)), fact };
+  player.lifeLast[def.id] = w.day;
+}
+
 /** Whether today is the day of this month on which something may happen: another one each month, so that nobody can tell. */
 function isDayOfLife(w: World): boolean {
   const { y, m, d } = ymd(w.day);
@@ -313,7 +332,7 @@ function meetSomebody(w: World, effects: readonly LifeEffect[]): Id | null {
 }
 
 /** Everything a choice does, at once, but the money it takes and whom it brings. */
-function takeEffect(w: World, { defId, personId, companyId, feeM }: Pick<LifeCard, 'defId' | 'personId' | 'companyId' | 'feeM'>, effects: readonly LifeEffect[]): void {
+function takeEffect(w: World, { defId, personId, companyId, feeM, fact }: Pick<LifeCard, 'defId' | 'personId' | 'companyId' | 'feeM' | 'fact'>, effects: readonly LifeEffect[]): void {
   const player = w.playerId!;
   // One thing has happened, and one thing is kept in mind.
   const weight = effects.reduce((sum, e) => (e.k === 'opinion' ? sum + e.delta : sum), 0);
@@ -350,6 +369,9 @@ function takeEffect(w: World, { defId, personId, companyId, feeM }: Pick<LifeCar
       case 'face':
         publicByCard(w, effect, companyId, feeM);
         break;
+      case 'harm':
+        if (fact !== undefined) takeHarm(w, fact, effect.times);
+        break;
       case 'learn':
         learn(w, player, effect.ability === 'theirs' ? bestOf(w, personId!) : effect.ability, effect.part);
         break;
@@ -374,7 +396,7 @@ function measured(w: World, personId: Id | null): { esteem: number; fame: number
  * Does what a choice does (`takeEffect`), and writes beside what has just been told of it how much has really changed: `changed`, such as `esteem:8,fame:-2,learn:finance:5,trait:ispirato`.
  * What a card promises may come to nothing: a trait they had already, a lesson with nothing left to learn, a fame that can go no lower.
  */
-function takeAndTell(w: World, about: Pick<LifeCard, 'defId' | 'personId' | 'companyId' | 'feeM'>, effects: readonly LifeEffect[]): void {
+function takeAndTell(w: World, about: Pick<LifeCard, 'defId' | 'personId' | 'companyId' | 'feeM' | 'fact'>, effects: readonly LifeEffect[]): void {
   const entry = w.news.at(-1)!;
   // Whoever is to keep something of it in mind is met by it: what they think of the player for who they are is not what the choice has changed.
   if (about.personId !== null && effects.some(({ k }) => k === 'opinion' || k === 'tie')) meet(w, about.personId);
@@ -395,7 +417,7 @@ function takeAndTell(w: World, about: Pick<LifeCard, 'defId' | 'personId' | 'com
 /** Carries out that choice about a card, and tells how it ended; of money lent, that it is lent: the rest when it is due. */
 function settle(w: World, card: LifeCard, option: number, by: LifeSettledBy): void {
   const player = w.player!;
-  const { always, good, bad, base } = lifeDefOf(w, card)!.options[option]!;
+  const { always, good, bad, answer } = lifeDefOf(w, card)!.options[option]!, base = baseOf(w, card, option);
   const { defId, personId, companyId, openedDay } = card;
   const money = moneyOf(w, card, option);
   delete player.lifeCards[card.id];
@@ -418,6 +440,7 @@ function settle(w: World, card: LifeCard, option: number, by: LifeSettledBy): vo
   });
   remember(w, card, option, isGood, by === 'player', effects);
   takeAndTell(w, card, effects);
+  if (answer !== undefined) noteAnswer(w, answer, isGood ? 'good' : 'bad');
 }
 
 /**

@@ -6,8 +6,8 @@
 import { z } from 'zod';
 import type { TraitDef } from './characterPack';
 import { DataPackError } from './packError';
-import { ABILITIES, CONDITIONS, GESTURE_KINDS, NOTE_KINDS } from './types';
-import type { Ability, Cents, ConditionId, GestureKind, NoteKind, TraitId } from './types';
+import { ABILITIES, ANSWERS, CONDITIONS, GESTURE_KINDS, NOTE_KINDS, PUBLIC_FACTS } from './types';
+import type { Ability, AnswerHow, Cents, ConditionId, GestureKind, NoteKind, PublicFactKind, TraitId } from './types';
 import type { Closeness } from './viewTypes';
 
 export type LifeTheme = 'friends' | 'work' | 'rivals' | 'teachers' | 'home' | 'money' | 'leisure' | 'family' | 'public';
@@ -159,13 +159,16 @@ export type LifeEffect =
   | { k: 'followers'; part: number }
   | { k: 'popularity'; delta: number }
   | { k: 'credit'; delta: number }
-  | { k: 'face'; how: 'signs' | 'talks' };
+  | { k: 'face'; how: 'signs' | 'talks' }
+  /** Of what is said of them (`LifeCard.fact`): so many times what such a thing takes (talk.ts). */
+  | { k: 'harm'; times: number };
 
 export interface LifeOption {
   /** Seen only by a player with this trait. */
   trait?: TraitId;
-  /** The chance that it ends well, hidden; 1 for what can end in one way alone. */
+  /** The chance that it ends well, hidden; 1 for what can end in one way alone. Where it is an answer to what is said of them (`answer`), that is worked out from what is said (`answerChance`, talk.ts). */
   base: number;
+  answer?: AnswerHow;
   always: LifeEffect[];
   good: LifeEffect[];
   bad: LifeEffect[];
@@ -201,6 +204,8 @@ export interface LifeCardDef {
   once?: true;
   /** Of public life alone: after so many months it may come again, and not after as many years as the others (`LifeParams.againYears`): another company, another fact. */
   everyMonths?: number;
+  /** Of what is said of who is played, the kinds that the words are for: such a card comes with one of them, and never by itself (talk.ts). */
+  facts?: PublicFactKind[];
   /** Whoever it is about lives by themself from then on, however it ends. */
   leavesHome?: true;
   /** How often it comes, relative to the others that fit. */
@@ -226,7 +231,7 @@ export type LifeCardTexts = Record<string, {
 export const OLDEST = 120;
 
 /** No effect is larger than this. */
-export const LIFE_BOUNDS = { opinion: 25, betrayal: 80, fame: 0.015, points: 20, months: 6, loanMonths: 24, learn: 0.04, warmth: 20, followers: 0.3, popularity: 0.05, credit: 0.2 } as const;
+export const LIFE_BOUNDS = { opinion: 25, betrayal: 80, fame: 0.015, points: 20, months: 6, loanMonths: 24, learn: 0.04, warmth: 20, followers: 0.3, popularity: 0.05, credit: 0.2, harm: 2 } as const;
 
 const text = z.string().min(1);
 const upTo = (most: number) => z.number().min(-most).max(most).refine((x) => x !== 0, { error: 'does nothing' });
@@ -254,6 +259,7 @@ const effect: z.ZodType<LifeEffect> = z.discriminatedUnion('k', [
   z.strictObject({ k: z.literal('popularity'), delta: upTo(LIFE_BOUNDS.popularity) }),
   z.strictObject({ k: z.literal('credit'), delta: upTo(LIFE_BOUNDS.credit) }),
   z.strictObject({ k: z.literal('face'), how: z.enum(['signs', 'talks']) }),
+  z.strictObject({ k: z.literal('harm'), times: z.number().positive().max(LIFE_BOUNDS.harm) }),
 ]);
 const someOf = <K extends string>(all: readonly K[]) => z.array(z.enum(all)).min(1).refine((some) => new Set(some).size === some.length, { error: 'the same twice' }).optional();
 const CLOSENESS: readonly Closeness[] = ['cold', 'distant', 'close', 'inLove'];
@@ -273,11 +279,13 @@ const cardSchema: z.ZodType<LifeCardDef> = z.strictObject({
   needs: z.array(z.enum(LIFE_NEEDS)),
   once: z.literal(true).optional(),
   everyMonths: z.int().min(3).max(96).optional(),
+  facts: someOf(PUBLIC_FACTS),
   leavesHome: z.literal(true).optional(),
   weight: z.number().positive(),
   options: z.array(z.strictObject({
     trait: text.optional(),
     base: z.number().gt(0).max(1),
+    answer: z.enum(ANSWERS).optional(),
     always: z.array(effect),
     good: z.array(effect),
     bad: z.array(effect),
@@ -363,6 +371,10 @@ function problemsOf(def: LifeCardDef): string[] {
   if (!isPublic && (def.everyMonths !== undefined || PUBLIC_NEEDS.some((need) => has(def, need)) || effects.some(({ k }) => k === 'followers' || k === 'popularity' || k === 'credit' || k === 'face'))) problems.push('theme: of public life, and says that it is not');
   if (isPublic && !has(def, 'known')) problems.push('needs: public life, of who may be known by nobody');
   if (effects.some(({ k }) => k === 'face') !== has(def, 'offerWaits')) problems.push('needs: a contract where nobody offers one, or an offer that is never taken');
+  const isSaid = has(def, 'talkedAbout');
+  if (isSaid !== (def.facts !== undefined) || (isSaid && def.everyMonths !== undefined)) problems.push('facts: of what is said, without what it is about, or as often as it likes');
+  if (def.options.some(({ answer, base }) => (answer !== undefined) !== isSaid || (answer === 'silent') !== (isSaid && base === 1)) || (!isSaid && effects.some(({ k }) => k === 'harm'))) problems.push('options: an answer where nothing is said, or none where it is; or silence that may end in two ways');
+  if (isSaid && new Set(def.options.map(({ answer }) => answer)).size !== ANSWERS.length) problems.push('options: not one for each answer there is');
   if (has(def, 'theyWorkForMe') && !has(def, 'leads')) problems.push('needs: somebody who works for the player, who leads nothing');
   return problems;
 }

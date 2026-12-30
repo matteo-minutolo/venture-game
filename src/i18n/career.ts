@@ -71,6 +71,7 @@ const tradingBlock: Record<'inPost' | 'left', Record<TradeBlock | 'atRiskPrivate
     setbackSettledPrivate: 'Di un imprevisto di questa azienda hai saputo prima degli altri, e gli effetti non sono ancora nei conti: puoi comprare e vendere queste azioni solo dopo i prossimi conti trimestrali.',
     jobOffer: 'Questa azienda ti ha offerto un lavoro, e gli altri ancora non lo sanno: finché l’offerta è aperta non puoi comprare o vendere le sue azioni.',
     purchase: 'Sai che un’altra azienda sta per fare un’offerta per comprarla, e gli altri ancora non lo sanno: per ora non puoi comprarne o venderne le azioni.',
+    talk: 'Si parla di te, e questa azienda ne perde clienti: i conti ancora non lo dicono. Puoi comprare e vendere queste azioni solo dopo i prossimi conti trimestrali.',
   },
   left: {
     quarter: 'Hai lasciato da poco un incarico qui: per ora vale ancora la regola di chi ce l’ha, e queste azioni si comprano e si vendono solo nei primi 30 giorni di ogni trimestre.',
@@ -82,6 +83,7 @@ const tradingBlock: Record<'inPost' | 'left', Record<TradeBlock | 'atRiskPrivate
     setbackSettledPrivate: 'Quando avevi un incarico qui hai saputo di un imprevisto prima degli altri, e gli effetti non sono ancora nei conti: per comprare o vendere queste azioni aspetta i prossimi conti trimestrali.',
     jobOffer: 'Questa azienda ti ha offerto un lavoro, e gli altri ancora non lo sanno: finché l’offerta è aperta non puoi comprare o vendere le sue azioni.',
     purchase: 'Sai che un’altra azienda sta per fare un’offerta per comprarla, e gli altri ancora non lo sanno: per ora non puoi comprarne o venderne le azioni.',
+    talk: 'Si parla di te, e questa azienda ne perde clienti: i conti ancora non lo dicono. Puoi comprare e vendere queste azioni solo dopo i prossimi conti trimestrali.',
   },
 };
 
@@ -97,6 +99,7 @@ const tradingWhen = {
   setbackSettled: 'Potrai farlo dopo i prossimi conti trimestrali.',
   jobOffer: 'Potrai farlo dopo avere risposto, se non ci sono altri limiti.',
   purchase: 'Potrai farlo quando si saprà com’è finita.',
+  talk: 'Potrai farlo dopo i prossimi conti trimestrali.',
 } as const;
 
 const standing: Record<StandingBlock, string> = {

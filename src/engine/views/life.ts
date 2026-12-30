@@ -9,9 +9,10 @@ import { relationOf } from '../kin';
 import { balance } from '../ledger';
 import { lifeDefOf, lifeGoesOn, lifeRisk, moneyOf, openLifeCards, openOptions } from '../lifeEvents';
 import { age, personName } from '../people';
+import { weightOfFact } from '../talk';
 import { mainPostOf, personRef } from '../teamViews';
-import type { DayMoment, Id, LifeCard, Moment, World } from '../types';
-import type { BusyView, LifeCardView, LifeOptionView, LifeStake, LoanView, MomentView, OpinionView, PeopleGroup, PeopleSort, PeopleView, PersonView } from '../viewTypes';
+import type { DayMoment, Id, LifeCard, Moment, PublicFact, World } from '../types';
+import type { BusyView, LifeCardView, LifeOptionView, LifeStake, LoanView, MomentView, OpinionView, PeopleGroup, PeopleSort, PeopleView, PersonView, SaidView } from '../viewTypes';
 import { byItalian, stateOf } from './common';
 import { lifePerson } from './news';
 import { faceOfferView } from './publicLife';
@@ -65,6 +66,16 @@ function kinTieOf(w: World, me: Id, id: Id, relation = relationOf(w, me, id)): L
   return relation === null || relation === 'former' ? null : relation === 'parent' || relation === 'child' || relation === 'spouse' ? relation : 'relative';
 }
 
+/** From how much of 1 it takes something, or a great deal, of who it is about. */
+const SOME = 0.15, MUCH = 0.45;
+function saidView(w: World, fact: PublicFact): SaidView {
+  const weight = weightOfFact(w, fact);
+  return {
+    kind: fact.kind, name: fact.name, ...(fact.company !== undefined && { companyName: fact.company }), dateIso: isoFromDay(fact.day), weight: weight >= MUCH ? 'much' : weight >= SOME ? 'some' : 'little',
+    ...(fact.isBeyond === true && { isBeyond: true as const }),
+  };
+}
+
 export function lifeCardViews(w: World, obs: Id): LifeCardView[] {
   return lifeAwaiting(w, obs).map((card) => ({
     id: card.id, defId: card.defId, theme: lifeDefOf(w, card)!.theme, prudent: lifeDefOf(w, card)!.prudent,
@@ -73,6 +84,7 @@ export function lifeCardViews(w: World, obs: Id): LifeCardView[] {
     relation: card.personId === null ? null : relationOf(w, obs, card.personId),
     company: card.companyId === null ? null : { id: card.companyId, name: nameOf(w, card.companyId) ?? '' },
     ...(card.feeM !== undefined && card.companyId !== null && w.companies[card.companyId] !== undefined && { offer: faceOfferView(w, w.companies[card.companyId]!, card.feeM, card.deadlineDay) }),
+    ...(card.fact !== undefined && { fact: saidView(w, card.fact) }),
     openedIso: isoFromDay(card.openedDay), deadlineIso: isoFromDay(card.deadlineDay), daysLeft: Math.max(0, card.deadlineDay - w.day),
     options: openOptions(w, card).map((option) => optionView(w, card, option)),
   }));

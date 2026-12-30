@@ -16,6 +16,19 @@ export const LIFE_CARD: LifeCardView = {
   ],
 };
 
+/** Of what is said of the player: more of it than is true. */
+export const LIFE_CARD_SAID: LifeCardView = {
+  relation: null,
+  id: 5003, defId: 'laPortaDellUfficio', theme: 'public', person: null, tie: null, company: null, prudent: 0, openedIso: '2030-03-01', deadlineIso: '2030-03-15', daysLeft: 11,
+  fact: { kind: 'dismissal', name: 'Ugo Prati', companyName: 'Alfa', dateIso: '2029-11-20', weight: 'some', isBeyond: true },
+  options: [
+    { option: 2, trait: null, risk: 'open', money: null, attention: null, stakes: [], block: null },
+    { option: 0, trait: null, risk: 'sure', money: null, attention: null, stakes: [], block: null },
+    { option: 3, trait: null, risk: 'likely', money: null, attention: null, stakes: [], block: null },
+    { option: 1, trait: null, risk: 'open', money: null, attention: null, stakes: [], block: null },
+  ],
+};
+
 /** About nobody the world knows, on its last day. */
 export const LIFE_CARD_LATE: LifeCardView = {
   relation: null,

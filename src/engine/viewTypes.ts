@@ -23,7 +23,7 @@ import type { CourseEnd, CourseOffer } from './study';
 import type {
   HouseReason, HouseTie,
   Ability, Access, Bloc, BoardBlocs, BoardSketch, Care, Cents, ConditionId, Course, CourseBlock, CourtGesture, Day, Delegation, ErrorCode, EstateBlock, Estimate, ExecArea, FamilyBlock, FamilyKind, Head, HoldingDeed,
-  Id, JobOffer, MilestoneKind, Motion, MotionBody, MotionKind, NewsKind, NoteKind, PartnerCommand, PostRef, Power, PowerBlock, PublicBlock, ProposableKind, ProposalBlock, RefusalWhy,
+  Id, JobOffer, MilestoneKind, Motion, MotionBody, MotionKind, NewsKind, NoteKind, PartnerCommand, PostRef, Power, PowerBlock, PublicBlock, PublicFactKind, ProposableKind, ProposalBlock, RefusalWhy,
   Relation, ReshapeCommand, RoleKind, Round, SavedShape, SchoolId, SchoolLevel, Schooling, SeatKind, SectorPhase, Stage, StandingBlock, StoryKind, Tie, Tombstone, TradingBlock, TraitId,
   SoughtPost, Trend, VoidWhy, WhyNot, Will, Presence, ProfileCare, AskTerms,
 } from './types';
@@ -1458,6 +1458,8 @@ export interface LifeCardView {
   company: { id: Id; name: string } | null;
   /** Of a company that would pay for the player's face: what it offers, until when, and what it would do to how much they are believed. */
   offer?: FaceOfferView;
+  /** Of what is said of the player: what it is about, how much it takes from them, in a word, and whether more is said than what is true. */
+  fact?: SaidView;
   openedIso: string;
   deadlineIso: string;
   daysLeft: number;
@@ -1466,6 +1468,8 @@ export interface LifeCardView {
   /** The option taken for who does not answer in time: always among those open. */
   prudent: number;
 }
+
+export interface SaidView { kind: PublicFactKind; name: string; companyName?: string; dateIso: string; weight: 'little' | 'some' | 'much'; isBeyond?: true }
 
 export interface LifeOptionView {
   /** The number to answer with, and that of its words. */

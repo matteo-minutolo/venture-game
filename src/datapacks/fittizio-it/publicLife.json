@@ -26,7 +26,12 @@
   "cards": { "aYear": 2, "offerMonths": 9 },
   "talk": {
     "aYear": 1, "months": 6,
-    "facts": { "dismissal": 0.3, "bankruptcy": 1, "ruinedPartners": 1, "highPay": 0.6, "feud": 0.4, "separation": 0.4, "tooHigh": 0.6 }
+    "facts": { "dismissal": 0.3, "bankruptcy": 1, "ruinedPartners": 1, "highPay": 0.6, "feud": 0.4, "separation": 0.4, "tooHigh": 0.6 },
+    "beyond": 0.25, "takes": { "followers": 0.25, "credit": 0.2, "fame": 0.03, "clientsM": 0.01 },
+    "answers": { "sorry": [0.7, 0.45], "explains": [0.55, 0.6], "denies": [0.25, 0.75], "silent": [1, 1] },
+    "byTrait": {
+      "carismatico": { "explains": 0.1, "denies": 0.05 }, "schietto": { "sorry": 0.1, "denies": -0.1 }, "diplomatico": { "explains": 0.1, "sorry": 0.05 }, "temerario": { "sorry": -0.1, "denies": 0.05 }, "schivo": { "explains": -0.1 }
+    }
   },
   "doors": { "hiring": 0.0125, "wedding": 3 },
   "traits": {

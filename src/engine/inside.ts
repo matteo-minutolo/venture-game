@@ -24,6 +24,7 @@ import { EXEC_AREAS } from './pay';
 import { focusOf, holdsPost, rolesOf, seatOf } from './roles';
 import { proRataOf } from './rounds';
 import { hasSettledSince, openCardOf } from './setbacks';
+import { isToldOn } from './talk';
 import { hasBeenPlayed } from './succession';
 import { foretelling } from './traits';
 import { WORLD } from './types';
@@ -310,7 +311,9 @@ export function mayTrade(w: World, traderId: Id, c: Company): { ok: true } | ({ 
     card: openCardOf(w, personId, c) !== null, settled: knowsOfSettled(w, personId, c),
     offerUntil: offeredUntil(w, personId, c),
   });
-  return block === null ? { ok: true } : { ok: false, ...block };
+  if (block !== null) return { ok: false, ...block };
+  // Of what is said of them they know first how it ends, whether they have a post there or only lend it their face.
+  return isToldOn(w, personId, c, quarterStart(w.day)) ? { ok: false, why: 'talk', left: false, day: nextQuarterStart(w.day), dayIs: 'earliest' } : { ok: true };
 }
 
 /** The trades of who leaves a post: the block they would find, or, if none, until which day they could go on and from which they could again. */

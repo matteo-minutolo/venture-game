@@ -13,7 +13,7 @@ import { useStore } from '../../src/ui/store';
 import type { Params, Screen } from '../../src/ui/store';
 import type { TickNotice } from '../../src/worker/protocol';
 import { FakeWorker, HEADER, RULES, character, giveSize } from './helpers';
-import { LIA, LIFE_CARD, LIFE_CARD_LATE, LIFE_NEWS } from './samples/life';
+import { LIA, LIFE_CARD, LIFE_CARD_LATE, LIFE_CARD_SAID, LIFE_NEWS } from './samples/life';
 import { OPINION_AGAINST, PEOPLE, PERSON_WHO_THINKS } from './samples/relations';
 
 const initial = useStore.getState();
@@ -73,6 +73,18 @@ describe('a card of life', () => {
     expect(said[1]).toContain('Né soldi né tempo.Ci resterà male. Se ne parlerà in giro.');
     expect(said[2]).toContain('Puoi farlo per il tuo carattere: generosa.');
     expect(card().textContent).toContain('Se non rispondi: «Di’ che agli amici non presti soldi».');
+  });
+
+  test('of what is said of the player it tells what it is about, whether it is more than what is true, and how much it may cost', async () => {
+    FakeWorker.answers.decisions = decisions([LIFE_CARD_SAID]);
+    await play('decisions');
+    const said = within(card()).getByTestId('life-said').textContent!;
+    expect(said).toContain('Si parla di Ugo Prati, che ha perso il posto in Alfa quando guidavi tu.');
+    expect(said).toContain('E si racconta anche di più di quello che è successo.');
+    expect(said).toContain('può costarti follower, fiducia e clienti');
+    expect(optionsOf(card())).toHaveLength(4);
+    expect(card().textContent).toContain('Se non rispondi: «Non dire niente».');
+    expect(card().textContent).not.toMatch(/[{}]|undefined/);
   });
 
   test('what they cannot pay is there, says why and cannot be chosen', async () => {

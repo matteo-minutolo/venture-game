@@ -304,6 +304,9 @@ describe('what the news say of it', () => {
     // Of the contracts of others nobody knows the price.
     expect(line('faceSigned', { name: 'Livia Serra' })).toContain('Livia Serra fa ora pubblicità a Viaggi Mirto.');
     expect(line('faceCut', { name: 'Livia Serra', feeM: 4_000_00 })).toContain('Viaggi Mirto paga € 4.000 al mese a Livia Serra per la pubblicità, meno di quanto deciso');
+    expect(line('publicTalk', { fact: 'bankruptcy', name: 'Alfa' })).toContain('Si parla del fallimento di Alfa, che guidavi tu.');
+    expect(line('publicTalk', { fact: 'feud', name: 'Marini', beyond: 1 })).toContain('la famiglia Marini. E si racconta anche di più di quello che è successo.');
+    expect(line('publicAnswer', { how: 'denies', went: 'bad' })).toContain('Hai negato, e se ne parla il doppio.');
     expect(line('faceCut', { name: 'Livia Serra', feeM: 0 })).toContain('Viaggi Mirto per ora non paga Livia Serra per la pubblicità');
     expect(line('faceOver', { name: 'Livia Serra', how: 'over' })).toContain('È finito il contratto: Livia Serra non fa più pubblicità a Viaggi Mirto.');
     expect(line('popularityChanged', { stars: 2.5, way: 'up' })).toContain('La tua popolarità sale: 2,5 stelle su 5.');

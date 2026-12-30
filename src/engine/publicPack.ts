@@ -1,6 +1,6 @@
 /** What a data pack says of public life: how many follow whom, what a profile takes and brings, who is talked about, and what popularity opens. Apart from datapack.ts as housePack.ts is, and like it provisional until it is tuned. */
 import { z } from 'zod';
-import type { Cents, Presence, PublicEventKind, PublicFactKind, Stage, TraitId } from './types';
+import type { AnswerHow, Cents, Presence, PublicEventKind, PublicFactKind, Stage, TraitId } from './types';
 
 /** One number for each star from none to five; between two of them, in proportion. */
 export type ByStar = [number, number, number, number, number, number];
@@ -59,8 +59,17 @@ export interface PublicParams {
   faces: { most: number; years: number; again: number[]; own: number; friend: number; scandalMonths: number };
   /** Of the life cards of a year, at most so many about all this; and after how many months, at the least, another company may offer something. */
   cards: { aYear: number; offerMonths: number };
-  /** How often at most somebody is criticised in a year; for how many months it is felt; and how much each kind of fact makes people talk. */
-  talk: { aYear: number; months: number; facts: Record<PublicFactKind, number> };
+  /**
+   * How often at most somebody is criticised in a year; for how many months it is felt; and how much each kind of fact makes people talk. `beyond`: how often more is said than what is true. `takes`: what the gravest thing takes of who is
+   * known by all and never out of sight: parts of their followers, of belief and of fame, and so much a month of the growth of sales to the public. `answers`: the chance that each goes well if what is said is true, and if it is more than
+   * that; and by trait, how much more or less.
+   */
+  talk: {
+    aYear: number; months: number; facts: Record<PublicFactKind, number>; beyond: number;
+    takes: { followers: number; credit: number; fame: number; clientsM: number };
+    answers: Record<AnswerHow, [isTrue: number, isMore: number]>;
+    byTrait: Record<TraitId, Partial<Record<AnswerHow, number>>>;
+  };
   /** What each star adds to how far somebody comes who is sought by name (`SearchParams.reach`), and to how warm who has just met the player is, 0..100. */
   doors: { hiring: number; wedding: number };
   /** By trait, how much more follow them, and how much more is said. */
@@ -77,6 +86,7 @@ const rising = (list: readonly number[]) => list.every((x, i) => i === 0 || x >=
 const byStar = z.tuple([part.max(0), z.int().min(0), z.int().min(0), z.int().min(0), z.int().min(0), z.int().min(0)]).refine(rising, { error: 'less with more stars' });
 const cents: z.ZodType<Cents> = z.int().min(0);
 const costs = z.tuple([cents, cents, cents, cents, cents, cents]).refine(rising, { error: 'less with more stars' });
+const chances = z.tuple([part, part]);
 const presence = z.strictObject({ follow: part, talk: part, attention: z.int().min(0).max(50) });
 
 export const publicSchema = z.strictObject({
@@ -105,6 +115,9 @@ export const publicSchema = z.strictObject({
   talk: z.strictObject({
     aYear: z.int().min(0).max(5), months: z.int().min(1).max(60),
     facts: z.strictObject({ dismissal: part, bankruptcy: part, ruinedPartners: part, highPay: part, feud: part, separation: part, tooHigh: part }),
+    beyond: part, takes: z.strictObject({ followers: part, credit: part, fame: part, clientsM: part.max(0.05) }),
+    answers: z.strictObject({ sorry: chances, explains: chances, denies: chances, silent: chances }),
+    byTrait: z.record(z.string(), z.strictObject({ sorry: signed.optional(), explains: signed.optional(), denies: signed.optional(), silent: signed.optional() })),
   }),
   doors: z.strictObject({ hiring: part, wedding: z.int().min(0).max(20) }),
   traits: z.record(z.string(), z.strictObject({ follow: signed, talk: signed })),
@@ -113,10 +126,11 @@ export const publicSchema = z.strictObject({
 }) satisfies z.ZodType<PublicParams>;
 
 /** What it names that is not in the pack: sectors, and traits. */
-export function publicProblems({ clients, traits }: PublicParams, sectors: readonly { id: string }[], catalogue: readonly { id: string }[]): string[] {
+export function publicProblems({ clients, traits, talk }: PublicParams, sectors: readonly { id: string }[], catalogue: readonly { id: string }[]): string[] {
   const strangers = (names: string[], all: readonly { id: string }[]) => names.filter((id) => !all.some((one) => one.id === id));
   return [
     ...strangers(Object.keys(clients.sectors), sectors).map((id) => `params.publicLife.clients.sectors.${id}: no such sector`),
     ...strangers(Object.keys(traits), catalogue).map((id) => `params.publicLife.traits.${id}: no such trait`),
+    ...strangers(Object.keys(talk.byTrait), catalogue).map((id) => `params.publicLife.talk.byTrait.${id}: no such trait`),
   ];
 }

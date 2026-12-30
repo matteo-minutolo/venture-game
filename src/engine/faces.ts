@@ -412,6 +412,12 @@ export function stepFaces(w: World): void {
   }
 }
 
+/** Of a company that is not of the player's, once they have been talked about badly: if it has less to gain from their face than it pays, it ends the contract. */
+export function endBySaid(w: World, c: Company): void {
+  const deal = facesOf(c).find((one) => one.personId === w.playerId);
+  if (deal !== undefined && faceWorth(w, c, deal.personId) < deal.feeM) end(w, c, deal, 'scandal');
+}
+
 /** Whom the contracts there are need to find. */
 export const namedByFaces = (w: World): Id[] => everyCompany(w).flatMap((c) => facesOf(c).map(({ personId }) => personId));
 

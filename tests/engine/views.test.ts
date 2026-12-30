@@ -418,7 +418,7 @@ describe('views', () => {
       allianceMade: [...both, 'why'], feudBegun: [...both, 'why', 'sectorId'], houseTieOver: [...both, 'tie', 'how'], prestigeChanged: [], mayAlly: [], allianceWorn: [...both, 'sectorId'],
     };
     const PUBLIC_KEYS: Record<NewsKind, string[]> = {
-      popularityChanged: ['stars', 'way'], faceSigned: ['name'], faceCut: ['name'], faceOver: ['name', 'how'], talksOver: [], publicTalk: ['fact', 'name', 'beyond'], publicAnswer: ['how', 'went'], publicPrize: ['name'],
+      popularityChanged: ['stars', 'way'], faceSigned: ['name'], faceCut: ['name'], faceOver: ['name', 'how'], talksOver: [], publicTalk: ['fact', 'name', 'company', 'beyond'], publicAnswer: ['how', 'went'], publicPrize: ['name'],
       founded: ['name'],
       roundOpened: ['name', 'roundId', 'label'],
       roundClosed: ['name', 'roundId', 'label'],
@@ -478,7 +478,7 @@ describe('views', () => {
       'kind', 'payM', 'offerId', 'def', 'option', 'result', 'by', 'why', 'delegated', 'founder', 'yourVote', 'nobody', 'belowZero', 'mine', 'lost', 'back', 'alone', 'targetId', 'target',
       'courseId', 'ability', 'before', 'after', 'upTo', 'level', 'trait',
     ];
-    KEYS.push('houseId', 'house', 'withId', 'with', 'other', 'otherId', 'n', 'tie', 'stars', 'way', 'fact', 'beyond', 'went', 'post');
+    KEYS.push('houseId', 'house', 'withId', 'with', 'other', 'otherId', 'n', 'tie', 'stars', 'way', 'fact', 'beyond', 'went', 'post', 'company');
     const data = Object.fromEntries(KEYS.map((k) => [k, 1]));
     const { w, outsider, priv } = setup();
     for (const kind of [...Object.keys(PUBLIC_KEYS), 'unheardOf'] as NewsKind[]) {

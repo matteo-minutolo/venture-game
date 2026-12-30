@@ -19,7 +19,7 @@ import { prestigeOf } from './prestige';
 import { richestPersons } from './rankings';
 import { rolesOf } from './roles';
 import { PRESENCES, PROFILE_CARES } from './types';
-import type { Cents, Company, CommandResult, Day, ErrorCode, Id, Presence, ProfileCare, PublicCommand, PublicEventKind, PublicLife, PublicNews, World } from './types';
+import type { AnswerHow, Cents, Company, CommandResult, Day, ErrorCode, Id, Presence, ProfileCare, PublicCommand, PublicEventKind, PublicLife, PublicNews, World } from './types';
 import { annualRevenue } from './valuation';
 import { addWorkNews } from './workIds';
 
@@ -285,8 +285,8 @@ export interface PublicTold {
   /** Its year is over; one of the two has ended it; the company cannot pay any more; one of the two is no more. */
   faceOver: { name: string; how: 'over' | 'left' | 'unpaid' | 'scandal' | 'gone' };
   /** `beyond`: more is said than what is true. */
-  publicTalk: { fact: string; name: string; beyond?: 1 };
-  publicAnswer: { how: 'sorry' | 'explains' | 'denies' | 'silent'; went: 'good' | 'bad' };
+  publicTalk: { fact: string; name: string; company?: string; beyond?: 1 };
+  publicAnswer: { how: AnswerHow; went: 'good' | 'bad' };
   publicPrize: { name: string };
 }
 /** Tells something of public life; to who plays, if it is about them or a company of theirs (`isOurs`). Takes no id of the world. Who has a real name only as the face of a company: whoever tells anything else of them is wrong. */

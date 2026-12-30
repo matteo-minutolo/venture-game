@@ -13,6 +13,7 @@ import { setExtra } from '../src/engine/columns';
 import { ABILITIES, COURSES } from '../src/engine/types';
 import { offersFor } from '../src/engine/faces';
 import { beginPopularity, popularityWith } from '../src/engine/publicLife';
+import { stepTalkMonth } from '../src/engine/talk';
 import { previewOf } from '../src/engine/groupPreview';
 import { EXEC_AREAS } from '../src/engine/pay';
 import { note, setTie, tieWith } from '../src/engine/bonds';
@@ -990,6 +991,18 @@ export const WORLDS: Record<string, () => World> = {
   popular() {
     const { w, player } = known(), { c, payM } = offersFor(w, player)[0]!;
     beginTalks(w, c.id, player, { payM, sharesPermille: 0 });
+    return w;
+  },
+  /** Known by everybody, and talked about: for somebody who has lost their post in a company of theirs. */
+  lifeSaid() {
+    const { w, player, c } = known(), area = EXEC_AREAS.find((one) => c.execs[one] !== null)!;
+    vacate(w, c, area, 'dismissed');
+    const { facts } = w.pack.params.publicLife.talk;
+    facts.dismissal = 1;
+    w.persons[player]!.repPublic = 1;
+    w.player!.lifeSince = w.day;
+    for (let i = 0; i < 12 && Object.keys(w.player!.lifeCards).length === 0; i++) { advanceDays(w, 30); stepTalkMonth(w); }
+    if (Object.keys(w.player!.lifeCards).length === 0) throw new Error('nobody talks about it');
     return w;
   },
   /** The same, and the offer is a card of their life. */

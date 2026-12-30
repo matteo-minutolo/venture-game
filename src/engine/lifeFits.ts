@@ -421,7 +421,7 @@ function isTrueOfPlayer(w: World, need: LifeNeed): boolean {
       return !hasTie(w, 'pupil');
     case 'known':
       return popularityStars(popularityOf(w, player)) >= 1;
-    // What fact: Task 9 of the plan of layer 5.
+    // Such a card comes with what is said, and never by itself (talk.ts).
     case 'talkedAbout':
       return false;
     case 'wed':
@@ -587,7 +587,7 @@ export function subjectsOf(w: World, def: LifeCardDef): Subject[] {
 }
 
 /** What changes from a day to the next, and makes no card false. */
-const PASSING: readonly LifeNeed[] = ['tired', 'theyArePoorer', 'theyCouldNeed', 'theyMayBorrow', 'theyAreNewToFinance', 'livesSimply', 'notRich', 'knownForYears', 'neverTalked'];
+const PASSING: readonly LifeNeed[] = ['tired', 'theyArePoorer', 'theyCouldNeed', 'theyMayBorrow', 'theyAreNewToFinance', 'livesSimply', 'notRich', 'knownForYears', 'neverTalked', 'talkedAbout'];
 
 /** Whether an open card still says the truth: they are to the player what they were, where they were, and it may still give what it promises. */
 export function isStillTrue(w: World, def: LifeCardDef, { personId, companyId }: Subject): boolean {

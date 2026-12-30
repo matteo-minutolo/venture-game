@@ -7,6 +7,7 @@ import { fill } from '../../i18n/it';
 import { yourRelation } from '../../i18n/family';
 import { lifeCard as t, lifeCardText, lifeNewsText, pointsText } from '../../i18n/lifeEvents';
 import { myTraitText } from '../../i18n/myTraits';
+import { said, saidText } from '../../i18n/publicLife';
 import { publicPage } from '../../i18n/publicPage';
 import { tieWord } from '../../i18n/relations';
 import { useTraitsReach } from '../reach';
@@ -163,6 +164,15 @@ function Offered({ offer: { payM, years, clash, beliefAfter } }: { offer: NonNul
   );
 }
 
+/** Of what is said of the player: what it is about, for the words of the card say it of none, and how much it may cost them. */
+function About({ fact }: { fact: NonNullable<LifeCardView['fact']> }) {
+  return (
+    <p className="life-offer num" data-testid="life-said">
+      <strong>{saidText(fact)}</strong> {fact.isBeyond === true && `${said.beyond} `}<span className={fact.weight === 'little' ? 'quiet' : 'public-clash'}>{said.weight[fact.weight]}</span>
+    </p>
+  );
+}
+
 function LifeCard({ card, onAnswered }: { card: LifeCardView; onAnswered(): void }) {
   const id = useId();
   const { title, situation, labelOf } = wordsOf(card);
@@ -177,6 +187,7 @@ function LifeCard({ card, onAnswered }: { card: LifeCardView; onAnswered(): void
         <h3 id={id}>{title}</h3>
         <p className="life-situation">{situation}</p>
         {card.offer !== undefined && <Offered offer={card.offer} />}
+        {card.fact !== undefined && <About fact={card.fact} />}
         {/* As they come: the order says nothing of them, and `option` is the number to answer with. */}
         <ol className="life-options" aria-label={t.options}>
           {card.options.map((one) => <Option key={one.option} one={one} label={labelOf(one.option)} cardId={card.id} onAnswered={onAnswered} />)}

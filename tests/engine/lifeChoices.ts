@@ -27,6 +27,7 @@ export function valueOf(effects: LifeEffect[], taste: Taste): number {
       case 'tie': return total + { friend: 1, mentor: 2, pupil: 0.5, rival: -1, none: 0 }[e.tie ?? 'none'] * taste.people;
       case 'trait': return total + taste.growth;
       case 'meets': return total + 0.5 * taste.growth;
+      case 'harm': return total - e.times * taste.name;
       case 'learn': return total + 50 * e.part * taste.growth;
       case 'warmth': return total + (e.delta / 10) * taste.people;
       // Something of theirs, and none of the player's: little, whatever one looks at.

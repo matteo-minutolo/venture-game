@@ -1348,8 +1348,13 @@ export type PublicEventKind = 'listing' | 'wedding' | 'greatHouse';
  */
 export type PublicFactKind = 'dismissal' | 'bankruptcy' | 'ruinedPartners' | 'highPay' | 'feud' | 'separation' | 'tooHigh';
 export const PUBLIC_FACTS: readonly PublicFactKind[] = ['dismissal', 'bankruptcy', 'ruinedPartners', 'highPay', 'feud', 'separation', 'tooHigh'];
-/** The day it happened; `isBeyond`: more is said than what is true, about something that is. */
-export interface PublicFact { kind: PublicFactKind; day: Day; isBeyond?: true }
+/**
+ * The day it happened; who or what it is about (somebody, a company, a family), with their name, for they may be forgotten, and the company where it was. `isBeyond`: more is said than what is true, about something that is.
+ */
+export interface PublicFact { kind: PublicFactKind; day: Day; aboutId: Id; name: string; company?: string; isBeyond?: true }
+/** What whoever is talked about may say to it. */
+export type AnswerHow = 'sorry' | 'explains' | 'denies' | 'silent';
+export const ANSWERS: readonly AnswerHow[] = ['sorry', 'explains', 'denies', 'silent'];
 
 export interface Courtship {
   withId: Id;
@@ -2047,9 +2052,9 @@ export type ErrorCode =
  * company that may be overtaken, listed or not, a setback there that waits for their choice, or one
  * of a listed company that is settled and not yet in the accounts everybody reads; or the offer to lead
  * a listed company, or to work there, which tells them alone what is about to change. `purchase`, for whoever knows, from the
- * company that means to buy, that a private one is about to be offered for: they need have no post in it.
+ * company that means to buy, that a private one is about to be offered for: they need have no post in it. `talk`: something is said of them that takes customers from it, and its accounts do not say so yet.
  */
-export type TradeBlock = 'quarter' | 'item' | 'atRisk' | 'setback' | 'setbackSettled' | 'jobOffer' | 'purchase';
+export type TradeBlock = 'quarter' | 'item' | 'atRisk' | 'setback' | 'setbackSettled' | 'jobOffer' | 'purchase' | 'talk';
 
 /**
  * That somebody may not trade the shares of a company now, and why. `left`: they have no post

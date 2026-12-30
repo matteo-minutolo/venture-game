@@ -2,11 +2,13 @@
 import { describe, expect, it } from 'vitest';
 import { addMonths, isoFromDay, nextQuarterStart, ymd } from '../../src/engine/calendar';
 import { issueShares } from '../../src/engine/captable';
-import { signFace } from '../../src/engine/faces';
+import { isOurs, signFace } from '../../src/engine/faces';
 import { transfer } from '../../src/engine/ledger';
+import { personName } from '../../src/engine/people';
 import { applyCommand } from '../../src/engine/player';
+import { deserialize, problemsInSave, serialize } from '../../src/engine/save';
 import { stepTalkMonth } from '../../src/engine/talk';
-import { hireExec, vacate } from '../../src/engine/team';
+import { appointCeo, hireExec, vacate } from '../../src/engine/team';
 import { OTHER_FACTS, WORLD } from '../../src/engine/types';
 import type { Company, Id, LifeCard, PublicFactKind, World } from '../../src/engine/types';
 import { addNews } from '../../src/engine/news';
@@ -14,6 +16,9 @@ import { companyView, newsView } from '../../src/engine/views';
 import { lifeCardViews } from '../../src/engine/views/life';
 import { companyFacesView, publicLifeView } from '../../src/engine/views/publicLife';
 import { stepWorldPublicMonth } from '../../src/engine/worldPublic';
+import { alertsOf, workAfterCommand, workToday } from '../../src/worker/alerts';
+import { createSimHandler } from '../../src/worker/handler';
+import type { FromWorker } from '../../src/worker/protocol';
 import { mkEarning, mkPerson, smallWorld, withPlayer } from './helpers';
 
 const M = 1_000_000_00;
@@ -23,6 +28,8 @@ function open(seed = 799): { w: World; me: Id } {
   w.day = addMonths(w.day - ymd(w.day).d + 1, 12 - (ymd(w.day).m - 1));
   publicLife.reach = 'world';
   for (const one of Object.values(w.persons)) one.repPublic = 0;
+  // The days have not been lived: what weighed on others would be of too long ago.
+  for (const one of Object.values(w.companies)) delete one.effects;
   for (const kind in publicLife.talk.facts) publicLife.talk.facts[kind as PublicFactKind] = 1;
   for (const kind of OTHER_FACTS) publicLife.others.facts[kind] = 1;
   publicLife.others.every = { said: 1, prize: 1 };
@@ -123,12 +130,76 @@ describe('what is said of who is played', () => {
   });
 });
 
+/** Somebody known, in the advertising of a company of the player's; on the day before one on which something may be told, and it has gone badly in the company they lead. */
+function criticised(change: (w: World, mine: Company, me: Id) => void = () => {}) {
+  const { w, me } = open(), { id: who } = mkPerson(w), theirs = led(w, who, 'moda', true), mine = led(w, me, 'alimentare');
+  w.persons[who]!.repPublic = 1;
+  signFace(w, mine.id, who, 100_00);
+  addNews(w, { kind: 'setbackSettled', companyId: theirs.id, personId: null, data: { def: 'scioperoInVista', option: 0, result: 'bad', by: 'ceo' } }, false);
+  change(w, mine, me);
+  return { w, me, who, theirs, mine };
+}
+
+describe('the notice of it', () => {
+  const ofFaces = (w: World) => alertsOf(w).notices.filter(({ kind }) => kind === 'faceSaid');
+  it('one, on the day: who, which company and until when; and time never stops for it', () => {
+    const { w, me, who, mine } = criticised();
+    expect(ofFaces(w)).toEqual([]);
+    const before = alertsOf(w).stops;
+    stepWorldPublicMonth(w);
+    const { stops } = alertsOf(w), untilIso = isoFromDay(mine.effects![0]!.until);
+    expect(ofFaces(w)).toEqual([{ kind: 'faceSaid', faces: [{ companyId: mine.id, companyName: mine.name, personId: who, personName: personName(w, who), untilIso }] }]);
+    expect(stops).toBe(before);
+    // Of the same day what a command brings is told, and this has been.
+    const today = workToday(w);
+    expect(applyCommand(w, { c: 'leaveFace', companyId: mine.id, personId: who })).toEqual({ ok: true });
+    expect(workAfterCommand(w, today).filter(({ kind }) => kind === 'faceSaid')).toEqual([]);
+    w.day += 1;
+    expect(ofFaces(w)).toEqual([]);
+    expect(said(w, me, mine)).toHaveLength(1);
+  });
+
+  it('not again when the game is opened', () => {
+    const { w } = criticised(), sent: FromWorker[] = [], handler = createSimHandler((m) => sent.push(m));
+    stepWorldPublicMonth(w);
+    handler.handle({ t: 'load', world: serialize(w) });
+    handler.handle({ t: 'speed', speed: 0 });
+    expect(sent.some(({ t }) => t === 'tick')).toBe(true);
+    expect(sent.flatMap((m) => (m.t === 'tick' ? m.notices ?? [] : []))).toEqual([]);
+  });
+
+  it('nothing of a company that is in their hands and that somebody else leads: they may not end the contract there', () => {
+    const { w, me, mine } = criticised((world, c) => { appointCeo(world, c, mkPerson(world).id, 'founded'); });
+    expect(isOurs(w, mine)).toBe(true);
+    stepWorldPublicMonth(w);
+    expect(w.news.some(({ kind, data }) => kind === 'publicTalk' && data.face === 1)).toBe(true);
+    expect(companyFacesView(w, me, mine.id)).toBeNull();
+    expect(ofFaces(w)).toEqual([]);
+  });
+});
+
+describe('what an effect is of', () => {
+  it('of whom it is said, and nothing on the others; two of the same person are told together, and nobody else’s', () => {
+    const { w, me } = open(), c = led(w, me), { card } = talked(w, c), like = addMonths(w.day - ymd(w.day).d + 1, 1);
+    // As long, of the same month and as small as one that comes of what is said: only what it is of tells them apart.
+    c.effects = [{ from: like, until: addMonths(like, 6), growthM: -0.004 }];
+    answer(w, card, 'silent');
+    expect(c.effects!.map(({ saidOf }) => saidOf)).toEqual([undefined, me]);
+    expect(talk(w, me)!.companies).toMatchObject([{ lostM: -c.effects![1]!.growthM! }]);
+    c.effects!.push({ from: like, until: addMonths(like, 8), growthM: -0.002, saidOf: me }, { from: like, until: addMonths(like, 9), growthM: -0.01, saidOf: me + 1 });
+    const [one] = talk(w, me)!.companies;
+    expect(one!.lostM).toBeCloseTo(0.002 - c.effects![1]!.growthM!, 12);
+    expect(one!.untilIso).toBe(isoFromDay(addMonths(like, 8)));
+    expect(problemsInSave(w)).toEqual([]);
+    expect(JSON.stringify(deserialize(serialize(w)))).toBe(JSON.stringify(w));
+    Object.assign(c.effects![1]!, { saidOf: 'lei' });
+    expect(problemsInSave(w).join()).toContain('saidOf');
+  });
+});
+
 describe('what is said of who is in the advertising of a company of the player’s', () => {
   it('who, why, what it takes, and that the contract is there or not; the block on its shares is not of the player', () => {
-    const { w, me } = open(), { id: who } = mkPerson(w), theirs = led(w, who, 'moda', true), mine = led(w, me, 'alimentare');
-    w.persons[who]!.repPublic = 1;
-    signFace(w, mine.id, who, 100_00);
-    addNews(w, { kind: 'setbackSettled', companyId: theirs.id, personId: null, data: { def: 'scioperoInVista', option: 0, result: 'bad', by: 'ceo' } }, false);
+    const { w, me, who, theirs, mine } = criticised();
     stepWorldPublicMonth(w);
     const [of] = said(w, me, mine), effect = mine.effects![0]!;
     expect(of).toMatchObject({ who: { id: who }, isThere: true, loss: { lostM: -effect.growthM!, untilIso: isoFromDay(effect.until) }, tradesIso: isoFromDay(nextQuarterStart(w.day)), told: { fact: 'badChoice', company: theirs.name } });

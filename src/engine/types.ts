@@ -705,6 +705,8 @@ export interface LastingEffect {
   growthM?: number;
   /** What all its costs are multiplied by. */
   costs?: number;
+  /** Of what comes of something that is said (talk.ts, worldPublic.ts): of whom it is said, the player or who is in its advertising. Absent for all the rest. */
+  saidOf?: Id;
 }
 
 /**

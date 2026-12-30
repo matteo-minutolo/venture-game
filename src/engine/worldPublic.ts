@@ -111,7 +111,7 @@ function say(w: World, { kind, whoId, companyId, name, def }: OtherFact): void {
   if (!lent.some((c) => isOurs(w, c))) tellPublic(w, 'publicTalk', told, { personId: whoId, companyId, isOurs: false });
   for (const c of lent) {
     if (!isOurs(w, c)) { endBySaid(w, c, whoId); continue; }
-    leaveBehind(w, c, scandalMonths, { growthM: -takes.clientsM * size * sellsToPublic(w, c) });
+    leaveBehind(w, c, scandalMonths, { growthM: -takes.clientsM * size * sellsToPublic(w, c), saidOf: whoId });
     tellPublic(w, 'publicTalk', { ...told, ...(companyId !== null && { company: name }), face: 1 }, { personId: whoId, companyId: c.id });
   }
 }

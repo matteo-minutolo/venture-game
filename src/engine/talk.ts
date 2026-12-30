@@ -153,7 +153,7 @@ export function takeHarm(w: World, fact: SaidFact, times: number): void {
   bumpFame(w, me, -takes.fame * size);
   for (const c of toldOn(w, me)) {
     const growthM = -takes.clientsM * size * sellsToPublic(w, c);
-    if (growthM !== 0) leaveBehind(w, c, c.ceoId === me ? months : w.pack.params.publicLife.faces.scandalMonths, { growthM });
+    if (growthM !== 0) leaveBehind(w, c, c.ceoId === me ? months : w.pack.params.publicLife.faces.scandalMonths, { growthM, saidOf: me });
   }
 }
 

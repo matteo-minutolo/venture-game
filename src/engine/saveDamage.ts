@@ -120,6 +120,7 @@ function effectsDamage(what: string, effects: unknown, today: number, problems: 
       const figure = effect[field] as number;
       if (figure < least || figure > most) problems.push(`${what}.${i}.${field}: ${figure} is more than anything that happens does`);
     }
+    if (effect.saidOf !== undefined) numbers(`${what}.${i}`, effect, ['saidOf']);
     // From the month after the choice, for a year at most; and forgotten in the month it ends.
     for (const field of ['from', 'until']) {
       const day = effect[field] as number;

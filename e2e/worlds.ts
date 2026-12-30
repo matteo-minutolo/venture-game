@@ -14,7 +14,6 @@ import { ABILITIES, COURSES } from '../src/engine/types';
 import { offersFor, signFace } from '../src/engine/faces';
 import { beginPopularity, popularityWith } from '../src/engine/publicLife';
 import { stepTalkMonth } from '../src/engine/talk';
-import { stepWorldPublicMonth } from '../src/engine/worldPublic';
 import { addNews } from '../src/engine/news';
 import { previewOf } from '../src/engine/groupPreview';
 import { EXEC_AREAS } from '../src/engine/pay';
@@ -1017,17 +1016,22 @@ export const WORLDS: Record<string, () => World> = {
   },
   /** Who is in the advertising of the player's company is criticised, for what has happened to the one they lead. */
   faceSaid() {
+    const w = WORLDS.faceSaidTomorrow!();
+    advanceDays(w, 1);
+    if (!w.news.some(({ kind, data }) => kind === 'publicTalk' && data.face === 1)) throw new Error('nobody talks about them');
+    return w;
+  },
+  /** The same, on the day before. */
+  faceSaidTomorrow() {
     const { w, player, c } = known(), { others } = w.pack.params.publicLife;
     const theirs = w.companyIds.map((id) => w.companies[id]!).filter((one) => one.listed && one.id !== c.id && one.ceoId !== player && relationOf(w, player, one.ceoId) === null).at(-1)!;
     Object.assign(others, { every: { said: 1, prize: 1 }, facts: { ...others.facts, badChoice: 1 }, grew: 1 });
-    // The first of a month in which something may be told of the others.
-    do advanceDays(w, 1); while (ymd(w.day).d !== 1 || ymd(w.day).m % 2 === 0);
+    // The day before the first of a month in which something may be told of the others.
+    do advanceDays(w, 1); while (ymd(w.day + 1).d !== 1 || ymd(w.day + 1).m % 2 === 0);
     for (const one of Object.values(w.persons)) if (one.id !== player) one.repPublic = 0;
     w.persons[theirs.ceoId]!.repPublic = 1;
     signFace(w, c.id, theirs.ceoId, 1_000_00);
     addNews(w, { kind: 'setbackSettled', companyId: theirs.id, personId: null, data: { def: 'scioperoInVista', option: 0, result: 'bad', by: 'ceo' } }, false);
-    stepWorldPublicMonth(w);
-    if (!w.news.some(({ kind, data }) => kind === 'publicTalk' && data.face === 1)) throw new Error('nobody talks about them');
     return w;
   },
   /** The same, and the offer is a card of their life. */

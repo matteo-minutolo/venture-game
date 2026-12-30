@@ -172,6 +172,33 @@ test('of who is in the advertising of a company of the player’s it is read wha
   expect(errors).toEqual([]);
 });
 
+test('the day somebody in their advertising is criticised a notice says it, once, while time goes on; and it leads to the company', async ({ page }) => {
+  const errors = watchErrors(page);
+  await openWorld(page, 'faceSaidTomorrow', /./);
+  const date = page.getByTestId('date'), day = page.getByRole('button', { name: '1 giorno/s' }), notice = page.getByTestId('work-notice').filter({ hasText: 'Critiche a' });
+  const eve = await date.textContent();
+  await expect(notice).toHaveCount(0);
+  await day.click();
+  await expect(notice).toHaveCount(1);
+  await expect(notice).toContainText(/^Critiche ad? .+, che fa pubblicità ad? .+: l’azienda perde un po’ di clienti fino al .+\d{4}\./);
+  await expect(page.locator('body')).not.toContainText(/[{}]|undefined|NaN/);
+  for (const size of SIZES) {
+    await page.setViewportSize(size);
+    await expect(notice).toBeInViewport({ ratio: 1 });
+  }
+  await page.setViewportSize(SIZES[0]!);
+  // Days go by, and it is not said again.
+  const then = await date.textContent();
+  expect(then).not.toBe(eve);
+  await expect(date).not.toHaveText(then!);
+  await expect(day).toHaveAttribute('aria-pressed', 'true');
+  await expect(notice).toHaveCount(1);
+  await notice.getByRole('link', { name: 'Vai all’azienda' }).click();
+  await expect(page.getByTestId('company-said')).toContainText('Per questo ');
+  await expect(notice).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
 test('a company that would pay for the player’s face is asked for more, and what it comes to is what is signed', async ({ page }) => {
   const errors = watchErrors(page);
   await openWorld(page, 'popular');

@@ -357,7 +357,7 @@ function askForBuyer(w: World, c: Company, rejections: () => RecentRejections): 
 }
 
 /** Something is felt in the company for so many months: from the next on, for the accounts of this one are written. */
-export function leaveBehind(w: World, c: Company, months: number, what: Pick<LastingEffect, 'growthM' | 'costs'>): void {
+export function leaveBehind(w: World, c: Company, months: number, what: Pick<LastingEffect, 'growthM' | 'costs' | 'saidOf'>): void {
   const from = addMonths(w.day - ymd(w.day).d + 1, 1);
   (c.effects ??= []).push({ from, until: addMonths(from, months), ...what });
 }

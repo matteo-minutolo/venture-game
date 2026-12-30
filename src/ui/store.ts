@@ -12,7 +12,7 @@ import { listSaves, MAX_MANUAL, readPacked } from '../storage/saves';
 import type { SaveMeta, Slot } from '../storage/saves';
 import type { SimClient } from '../worker/client';
 import type {
-  AnswerAlert, BidAlert, CashAlert, CourseAlert, ExecLetAlert, FailedAlert, LifeAlert, OfferAlert, PurchaseAlert, PostAlert, RoundAlert, SeatAlert, SetbackAlert, Speed, TickNotice,
+  AnswerAlert, BidAlert, CashAlert, CourseAlert, ExecLetAlert, FaceSaidAlert, FailedAlert, LifeAlert, OfferAlert, PurchaseAlert, PostAlert, RoundAlert, SeatAlert, SetbackAlert, Speed, TickNotice,
 } from '../worker/protocol';
 import { Autosave } from './autosave';
 import type { SaveReport } from './autosave';
@@ -134,6 +134,7 @@ export type WorkNews = {
   | ({ kind: 'failed' } & FailedAlert)
   | ({ kind: 'execLet' } & ExecLetAlert)
   | ({ kind: 'purchase' } & PurchaseAlert)
+  | ({ kind: 'faceSaid' } & FaceSaidAlert)
   | { kind: 'course'; end: CourseAlert }
   | { kind: 'trait'; trait: TraitId; why: GainWhy }
   /** What has come of something in their life, in the words of the news. */
@@ -1089,9 +1090,9 @@ function familyNewsOf(before: readonly FamilyAskNews[], notices: TickNotice[], t
   return fresh.length === 0 ? before : [...before.filter((b) => (b.untilIso === null || b.untilIso >= today.dateIso) && !fresh.some((f) => f.kind === b.kind && f.person.id === b.person.id)), ...fresh];
 }
 
-const WORK_NEWS: TickNotice['kind'][] = ['postLost', 'applicationAnswered', 'overload', 'shortOfCash', 'failed', 'execLet', 'purchaseEnded', 'courseEnded', 'traitGained', 'lifeNews', 'buyout'];
+const WORK_NEWS: TickNotice['kind'][] = ['postLost', 'applicationAnswered', 'overload', 'shortOfCash', 'failed', 'execLet', 'purchaseEnded', 'faceSaid', 'courseEnded', 'traitGained', 'lifeNews', 'buyout'];
 /** What the page of a company says more of than the notice, and that of the career nothing. */
-const ABOUT_COMPANY: WorkNews['kind'][] = ['shortOfCash', 'failed', 'execLet'];
+const ABOUT_COMPANY: WorkNews['kind'][] = ['shortOfCash', 'failed', 'execLet', 'faceSaid'];
 /** At most so many are told at once: the rest is in the news. */
 const MAX_WORK_NEWS = 4;
 
@@ -1119,6 +1120,8 @@ function toldOf(notice: TickNotice): (WorkNews extends infer N ? N extends WorkN
       return notice.people.map((one) => ({ ...one, kind: 'execLet', key: `let ${one.companyId} ${one.area}` }));
     case 'purchaseEnded':
       return notice.purchases.map((purchase) => ({ ...purchase, kind: 'purchase', key: `purchase ${purchase.companyId} ${purchase.targetId}` }));
+    case 'faceSaid':
+      return notice.faces.map((one) => ({ ...one, kind: 'faceSaid', key: `said ${one.companyId} ${one.personId}` }));
     case 'courseEnded':
       return [{ kind: 'course', end: notice.course, key: 'course' }];
     case 'traitGained':

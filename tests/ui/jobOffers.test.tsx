@@ -470,6 +470,21 @@ describe('what is told while the days pass', () => {
     expect(screen.queryByTestId('offer-notice')).toBeNull();
   });
 
+  test('the criticism of who is in the advertising of their company: who, which company and until when; the way there; and never a reason to stop', async () => {
+    const w = await play();
+    const face = { companyId: 20, companyName: 'Alfa', personId: 301, personName: 'Ada Riva', untilIso: '2031-10-01' };
+    await tick(w, false, [{ kind: 'faceSaid', faces: [face] }]);
+    expect(useStore.getState().speed).toBe(30);
+    expect(told()).toEqual(['Critiche ad Ada Riva, che fa pubblicità ad Alfa: l’azienda perde un po’ di clienti fino al 1 ott 2031.']);
+    // Come with something that stops time, it is not given as the reason.
+    await tick(w, true, [lost]);
+    expect(told().filter((one) => one.includes('in pausa'))).toHaveLength(1);
+    expect(told().find((one) => one.startsWith('Critiche'))).not.toContain('in pausa');
+    fireEvent.click(within(screen.getAllByTestId('work-notice')[0]!).getByRole('link', { name: 'Vai all’azienda' }));
+    expect(useStore.getState()).toMatchObject({ screen: 'company', params: { companyId: 20 } });
+    expect(told().some((one) => one.startsWith('Critiche'))).toBe(false);
+  });
+
   test('an offer that does not stop time, come with something that does, is not given as the reason', async () => {
     const w = await play();
     await tick(w, true, [{ ...offered, stops: false } as TickNotice, lost]);

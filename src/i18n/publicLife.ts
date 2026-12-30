@@ -53,6 +53,8 @@ export const said = {
     title: 'Che cosa si dice di te', since: 'dal {date}', was: 'Che cosa si è detto di te', answers: 'Che cosa rispondi', deadline: 'Rispondi entro il {date}. Se non rispondi: «{option}».', answered: '{date}: {what}', again: 'Quello che si perde così non torna da sé.',
     loses: '{company} vende {part} in meno ogni mese, fino al {date}.', lost: 'Ti è costato circa {n}.', over: 'Adesso non ti costa più niente.', done: 'Hai risposto: qui sotto leggi com’è andata.',
   },
+  /** At the foot of the window, on the day of it. */
+  notice: { loses: 'Critiche a {person}, che fa pubblicità a {company}: l’azienda perde un po’ di clienti fino al {date}.', saidOnly: 'Critiche a {person}, che fa pubblicità a {company}.' },
   /** On the page of a company that the player leads. */
   company: {
     waits: 'Si parla di te: {company} può perdere clienti. Dipende da che cosa rispondi.', mine: 'Si è parlato di te, e {company} perde clienti: vende {part} in meno ogni mese, fino al {date}.', mineNew: 'Si è parlato di te.', go: 'Vai a «Vita pubblica»',

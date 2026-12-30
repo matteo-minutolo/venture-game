@@ -1,7 +1,8 @@
 /** What the player is told while they look at something else: it covers nothing they need and asks for no answer. */
 import type { CharacterView } from '../../engine/viewTypes';
 import { fmtDate, fmtExactMoney, fmtNames, fmtNumber, fmtPctWithArticle } from '../../i18n/format';
-import { fill, it } from '../../i18n/it';
+import { fill, it, withAd } from '../../i18n/it';
+import { said } from '../../i18n/publicLife';
 import { askText } from '../../i18n/family';
 import { groupPage } from '../../i18n/groupPage';
 import { familyPage } from '../../i18n/familyPage';
@@ -381,6 +382,10 @@ function workText(news: AboutPosts): string {
   if (news.kind === 'shortOfCash') return fill(cashText(news, { alone: shortOfCashAlone, notAlone: shortOfCash }), { company });
   if (news.kind === 'failed') return fill(failedText(news), { company });
   if (news.kind === 'execLet') return `${fill(execLet[news.how], { company, person: news.personName, area: it.news.area[news.area] })} ${execLet.keep}`;
+  if (news.kind === 'faceSaid') {
+    const words = { company, person: news.personName, date: news.untilIso === null ? '' : fmtDate(news.untilIso) }, { loses, saidOnly } = said.notice;
+    return fill(withAd(news.untilIso === null ? saidOnly : loses, words), words);
+  }
   if (news.kind === 'purchase') return fill(purchaseText(news.outcome), { company, target: news.targetName, why: purchaseWhy(news.why) });
   const role = roleInText({ kind: news.post, area: news.area });
   if (news.kind === 'postLost') return fill(lostText(news.how, news.why), { company, role });
@@ -402,7 +407,7 @@ function WorkNotices({ isTogether }: { isTogether: boolean }) {
         {one.stopped && <Stopped />}
         {one.kind === 'failed' && <TraitSaid marks={one.marks} which={one.companyId} />}
       </p>
-      {one.kind === 'shortOfCash' || one.kind === 'failed' || one.kind === 'execLet' || one.kind === 'purchase' || (one.kind === 'answer' && one.outcome === 'accepted') ? (
+      {one.kind === 'shortOfCash' || one.kind === 'failed' || one.kind === 'execLet' || one.kind === 'purchase' || one.kind === 'faceSaid' || (one.kind === 'answer' && one.outcome === 'accepted') ? (
         <Link to="company" params={{ companyId: one.companyId }} className="control">
           {t.seatNotice.toCompany}
         </Link>

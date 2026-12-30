@@ -223,7 +223,7 @@ export const PASSAGE = {
     ...each(['roundId', 'shares', 'sinceDay'], 'stays', WITH_IT),
   },
   Challenge: each(['sinceDay', 'fallsOn', 'endsOn', 'keep', 'fallen', 'answer', 'seen', 'effort'], 'stays', 'of the company'),
-  LastingEffect: each(['from', 'until', 'growthM', 'costs'], 'stays', 'of the company'),
+  LastingEffect: each(['from', 'until', 'growthM', 'costs', 'saidOf'], 'stays', 'of the company'),
   MonthPoint: each(['day', 'revenue', 'profit', 'cash', 'valuation'], 'stays', 'of the company'),
   Tombstone: each(['id', 'name', 'sectorId', 'foundedDay', 'endedDay', 'fate', 'acquirerId', 'major'], 'stays', 'of a company that is no more'),
   Motion: {

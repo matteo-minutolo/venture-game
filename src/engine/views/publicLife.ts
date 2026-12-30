@@ -21,8 +21,8 @@ const BELIEF: readonly [least: number, Belief][] = [[0.6, 'high'], [0.35, 'fair'
 export const beliefIn = (credit: number): Belief => BELIEF.find(([least]) => credit >= least)![1];
 
 const companyIn = (w: World, companyId: Id) => { const { name, sectorId } = w.companies[companyId]!; return { companyId, companyName: name, sectorId }; };
-export const faceDealView = (w: World, companyId: Id, { personId, feeM, paid, since, until, renews }: FaceDeal): FaceDealView =>
-  ({ ...companyIn(w, companyId), person: personRef(w, personId), feeM, paid, sinceIso: isoFromDay(since), untilIso: isoFromDay(until), renews: renews === true });
+export const faceDealView = (w: World, companyId: Id, { personId, feeM, nowM = feeM, paid, since, until, renews }: FaceDeal): FaceDealView =>
+  ({ ...companyIn(w, companyId), person: personRef(w, personId), feeM: nowM, ...(nowM < feeM && { agreedM: feeM }), paid, sinceIso: isoFromDay(since), untilIso: isoFromDay(until), renews: renews === true });
 
 /** What a company that is not theirs offers the player, at so much a month, until that day; and what they should know before they sign. */
 export function faceOfferView(w: World, c: Company, payM: Cents, until: Day | null): FaceOfferView {

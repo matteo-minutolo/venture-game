@@ -93,6 +93,14 @@ describe('what a save may hold of it', () => {
     expect(() => deserialize(serialize(w))).toThrow(SaveError);
   });
 
+  it.each(['x', -5, 1.5, null])('refuses a card that offers %s a month', (feeM) => {
+    const w = structuredClone(good), id = 9_001;
+    w.player!.lifeCards = { [id]: { id, defId: 'unVoltoPerUnAnno', personId: null, companyId: second!.id, openedDay: w.day, deadlineDay: w.day + 10, cash: 5, feeM: 5_000_00 } };
+    expect(problemsInSave(w).filter((problem) => problem.includes('lifeCards'))).toEqual([]);
+    (w.player!.lifeCards[id] as unknown as Loose).feeM = feeM;
+    expect(problemsInSave(w).join('\n')).toContain('lifeCards');
+  });
+
   it('spoils of the numbers of the pack are refused one at a time', () => {
     type Raw = Record<string, Record<string, unknown>>;
     const spoil: [string, (params: { publicLife: Raw; bargain: Raw }) => void][] = [

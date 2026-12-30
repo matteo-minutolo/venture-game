@@ -70,10 +70,11 @@ function paySalary(w: World, c: Company, personId: Id, pay: Cents): void {
 /** Pays whoever lends their face to the company (faces.ts), as any other pay: taxed, if it is the player's. `stepCompanyMonth` has counted it (`facesPayM`). */
 export function payFacesMonth(w: World, c: Company): void {
   for (const deal of c.faces ?? []) {
-    if (deal.feeM === 0) continue;
-    paySalary(w, c, deal.personId, deal.feeM);
-    deal.paid += deal.feeM;
-    if (deal.personId === w.playerId) w.player!.publicLife.earned += deal.feeM;
+    const { personId, feeM, nowM = feeM } = deal;
+    if (nowM === 0) continue;
+    paySalary(w, c, personId, nowM);
+    deal.paid += nowM;
+    if (personId === w.playerId) w.player!.publicLife.earned += nowM;
   }
 }
 

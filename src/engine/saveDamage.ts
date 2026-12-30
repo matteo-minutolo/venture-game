@@ -635,9 +635,11 @@ function lifeDamage(w: World, problems: string[]): void {
     if (!isRecord(record)) problems.push(`player.${name}: not a record`);
     else for (const [key, one] of Object.entries(record)) if (!isRecord(one) || !isSound(key, one)) problems.push(`player.${name}.${key}: not whole`);
   };
-  each('lifeCards', lifeCards, (key, { id, defId, personId, companyId, openedDay, deadlineDay, cash, theirM }) => isOwn(key, id) && defOf(defId) !== undefined && isId(companyId)
+  each('lifeCards', lifeCards, (key, { id, defId, personId, companyId, openedDay, deadlineDay, cash, theirM, feeM }) => isOwn(key, id) && defOf(defId) !== undefined && isId(companyId)
     // With nobody to name, the words of one about somebody would have a gap.
-    && isId(personId) && (personId === null) === (defOf(defId)!.who.length === 0) && isPastDay(openedDay, w.day) && Number.isSafeInteger(deadlineDay) && (deadlineDay as number) >= (openedDay as number) && (deadlineDay as number) <= (openedDay as number) + w.pack.params.lifeEvents.answerDays && isMoney(cash) && (theirM === undefined || isMoney(theirM)));
+    && isId(personId) && (personId === null) === (defOf(defId)!.who.length === 0) && isPastDay(openedDay, w.day) && Number.isSafeInteger(deadlineDay) && (deadlineDay as number) >= (openedDay as number) && (deadlineDay as number) <= (openedDay as number) + w.pack.params.lifeEvents.answerDays && isMoney(cash) && (theirM === undefined || isMoney(theirM))
+    // An offer says how much, and nothing else does.
+    && (defOf(defId)!.needs.includes('offerWaits') ? isMoney(feeM) && companyId !== null : feeM === undefined));
   each('lifeLoans', lifeLoans, (key, { id, defId, option, personId, companyId, sum, openedDay, endDay }) => {
     const loan = defOf(defId)?.options[option as number]?.always.find((effect) => effect.k === 'loan');
     return isOwn(key, id) && loan !== undefined && isId(personId) && (personId === null) === (defOf(defId)!.who.length === 0) && isId(companyId) && isMoney(sum) && isPastDay(openedDay, w.day)
@@ -714,7 +716,7 @@ const MOST_CONTRACT_YEARS = 10;
 /** Who lends their face to a company, and the profile of who is played. That those they name are there, and in order, is for `checkPublic`. */
 function publicDamage(w: World, problems: string[]): void {
   const isSoon = (day: unknown) => Number.isSafeInteger(day) && (day as number) >= 0 && (day as number) <= w.day + MOST_CONTRACT_YEARS * 366;
-  const isDeal = (one: unknown) => isRecord(one) && Number.isSafeInteger(one.personId) && isAmount(one.feeM) && isAmount(one.paid) && isPastDay(one.since, w.day) && isSoon(one.until) && (one.renews === undefined || one.renews === true);
+  const isDeal = (one: unknown) => isRecord(one) && Number.isSafeInteger(one.personId) && isAmount(one.feeM) && isAmount(one.paid) && (one.nowM === undefined || (isAmount(one.nowM) && (one.nowM as number) <= (one.feeM as number))) && isPastDay(one.since, w.day) && isSoon(one.until) && (one.renews === undefined || one.renews === true);
   for (const [key, company] of Object.entries<unknown>(w.companies)) {
     const faces = isRecord(company) ? company.faces : undefined;
     if (faces !== undefined && !(Array.isArray(faces) && faces.every(isDeal))) problems.push(`companies.${key}.faces: not who lends their face to it`);

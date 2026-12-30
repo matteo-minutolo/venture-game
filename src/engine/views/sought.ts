@@ -62,6 +62,9 @@ function rankOf(w: World, id: Id, wanted: readonly string[]): number {
   return Math.min(3, ...ranks);
 }
 
+/** What they think of the player, as far as it may be said: of who has a real name and would not come nothing is, not even by the place they are put in (R304). */
+const opinionToSay = (w: World, id: Id, comes: boolean): number | null => (!comes && isReal(w, id) ? null : seenOpinion(w, id)?.value ?? null);
+
 interface Found { rank: number; id: Id; answer: Answer; looks: number; opinion: number | null }
 
 const IN_ORDER: Record<SoughtQuery['sort'], (a: Found, b: Found) => number> = {
@@ -87,8 +90,8 @@ function refusalOf(w: World, id: Id, { why, unless: { isRare, ...unless }, house
   if (!isReal(w, id)) return { comes: false, why, unless: { ...unless, ...(isRare === true && { isRare }) }, ...(house !== undefined && { house }) };
   return OF_THE_MIND.includes(why) ? { comes: false, why: 'unavailable', unless: {} } : { comes: false, why, unless };
 }
-/** What they think of the player, and what they are to them, beside a refusal: the same. */
-const untold = (w: World, id: Id): Partial<Pick<SoughtView, 'opinion' | 'tie'>> => (!isReal(w, id) ? {} : { opinion: null, ...(tieWith(w, id)?.tie === 'rival' && { tie: null }) });
+/** And what they are to the player, beside a refusal: the same. */
+const untold = (w: World, id: Id): Partial<Pick<SoughtView, 'tie'>> => (isReal(w, id) && tieWith(w, id)?.tie === 'rival' ? { tie: null } : {});
 
 function viewOf(w: World, obs: Id, place: Place, { id, answer, opinion }: Found): SoughtView {
   const { c, post } = place, familyId = houseOf(w, id);
@@ -118,7 +121,7 @@ function facesSought(w: World, obs: Id, companyId: Id, { among, name, sort, only
   const found = all.flatMap((id) => {
     if (wanted.length > 0) { const words = wordsOf(w, id); if (!wanted.every((word) => words.includes(word))) return []; }
     const answer = faceAnswer(w, c, id, market, isHere(id) ? undefined : forIt);
-    return onlyComing && answer.why !== null ? [] : [{ id, answer, rank: wanted.length === 0 ? 0 : rankOf(w, id, wanted), more: moreFrom(w, c, id, market.lent.get(id) ?? [], isHere(id) ? undefined : forIt), opinion: seenOpinion(w, id)?.value ?? null }];
+    return onlyComing && answer.why !== null ? [] : [{ id, answer, rank: wanted.length === 0 ? 0 : rankOf(w, id, wanted), more: moreFrom(w, c, id, market.lent.get(id) ?? [], isHere(id) ? undefined : forIt), opinion: opinionToSay(w, id, answer.why === null) }];
   });
   const by: Record<SoughtQuery['sort'], (a: (typeof found)[number], b: (typeof found)[number]) => number> = {
     ability: (a, b) => b.more.high - a.more.high || a.answer.payM - b.answer.payM, pay: (a, b) => a.answer.payM - b.answer.payM || b.more.high - a.more.high,
@@ -156,7 +159,7 @@ export function soughtView(w: World, obs: Id, { post, among, name, sort, onlyCom
     if (answer === null) continue;
     if (answer.comes) coming += 1;
     const { low, high } = abilityStars(w, obs, id, ability);
-    found.push({ rank: wanted.length === 0 ? 0 : rankOf(w, id, wanted), id, answer, looks: low + high, opinion: seenOpinion(w, id)?.value ?? null });
+    found.push({ rank: wanted.length === 0 ? 0 : rankOf(w, id, wanted), id, answer, looks: low + high, opinion: opinionToSay(w, id, answer.comes) });
   }
   const by = IN_ORDER[sort] ?? IN_ORDER.ability;
   found.sort((a, b) => a.rank - b.rank || by(a, b) || a.id - b.id);

@@ -102,7 +102,7 @@ export function teamPayM(w: World, c: Company, fees = seatFeesM(w, c)): Cents {
 }
 
 /** And whoever lends their face to it (faces.ts). */
-export const facesPayM = ({ faces }: Pick<Company, 'faces'>): Cents => (faces === undefined ? 0 : faces.reduce((sum, { feeM }) => sum + feeM, 0));
+export const facesPayM = ({ faces }: Pick<Company, 'faces'>): Cents => (faces === undefined ? 0 : faces.reduce((sum, { feeM, nowM = feeM }) => sum + nowM, 0));
 
 /**
  * What the month's costs are multiplied by: the overhead for how good finance is, and

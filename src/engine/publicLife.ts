@@ -280,6 +280,8 @@ export interface PublicTold {
   popularityChanged: { stars: number; way: 'up' | 'down' };
   /** `name`: theirs, for they may be forgotten; `feeM`: for who is close to the company, or is paid. */
   faceSigned: { name: string; feeM: number };
+  /** The company of the player's pays them, or a relative, less than was agreed: `feeM`, which is what it is worth to it. Once for each contract. */
+  faceCut: { name: string; feeM: number };
   /** Its year is over; one of the two has ended it; the company cannot pay any more; one of the two is no more. */
   faceOver: { name: string; how: 'over' | 'left' | 'unpaid' | 'scandal' | 'gone' };
   /** `beyond`: more is said than what is true. */

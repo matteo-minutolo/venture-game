@@ -221,6 +221,14 @@ describe('a public life', () => {
     clean();
   });
 
+  test('where a company of theirs pays less than was agreed it says how much it was, and why', async () => {
+    await page({ life: { ...PUBLIC_LIFE, deals: [{ ...PUBLIC_LIFE.deals[0]!, feeM: 1_000_00, agreedM: 2_400_00 }] } });
+    const deals = text(screen.getByTestId('public-deals'));
+    expect(deals).toContain('€ 1.000 al mese');
+    expect(deals).toContain('Erano € 2.400: oggi per l’azienda non vale di più.');
+    clean();
+  });
+
   test('a contract: what it has brought, whether it goes on, and to end it', async () => {
     const g = await page();
     const deals = within(screen.getByTestId('public-deals'));
@@ -295,6 +303,8 @@ describe('what the news say of it', () => {
     expect(line('faceSigned', { name: 'Livia Serra', feeM: 9_000_00 })).toContain('Livia Serra fa ora pubblicità a Viaggi Mirto, per € 9.000 al mese.');
     // Of the contracts of others nobody knows the price.
     expect(line('faceSigned', { name: 'Livia Serra' })).toContain('Livia Serra fa ora pubblicità a Viaggi Mirto.');
+    expect(line('faceCut', { name: 'Livia Serra', feeM: 4_000_00 })).toContain('Viaggi Mirto paga € 4.000 al mese a Livia Serra per la pubblicità, meno di quanto deciso');
+    expect(line('faceCut', { name: 'Livia Serra', feeM: 0 })).toContain('Viaggi Mirto per ora non paga Livia Serra per la pubblicità');
     expect(line('faceOver', { name: 'Livia Serra', how: 'over' })).toContain('È finito il contratto: Livia Serra non fa più pubblicità a Viaggi Mirto.');
     expect(line('popularityChanged', { stars: 2.5, way: 'up' })).toContain('La tua popolarità sale: 2,5 stelle su 5.');
     expect(line('popularityChanged', { stars: 0, way: 'down' })).toContain('La tua popolarità scende: nessuna stella.');

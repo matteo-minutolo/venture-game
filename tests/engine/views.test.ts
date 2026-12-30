@@ -418,7 +418,7 @@ describe('views', () => {
       allianceMade: [...both, 'why'], feudBegun: [...both, 'why', 'sectorId'], houseTieOver: [...both, 'tie', 'how'], prestigeChanged: [], mayAlly: [], allianceWorn: [...both, 'sectorId'],
     };
     const PUBLIC_KEYS: Record<NewsKind, string[]> = {
-      popularityChanged: ['stars', 'way'], faceSigned: ['name'], faceOver: ['name', 'how'], talksOver: [], publicTalk: ['fact', 'name', 'beyond'], publicAnswer: ['how', 'went'], publicPrize: ['name'],
+      popularityChanged: ['stars', 'way'], faceSigned: ['name'], faceCut: ['name'], faceOver: ['name', 'how'], talksOver: [], publicTalk: ['fact', 'name', 'beyond'], publicAnswer: ['how', 'went'], publicPrize: ['name'],
       founded: ['name'],
       roundOpened: ['name', 'roundId', 'label'],
       roundClosed: ['name', 'roundId', 'label'],

@@ -170,10 +170,11 @@ export function faceMarket(w: World): Market {
 
 /**
  * What they ask a company a month: a part of what the two that would pay them most would, of all those there are and of that one; a friend less. Who leads it, at the most a part of that. There is no price by followers. Of a relative
- * of the player, or of the player, in a company of theirs: no more than it is worth to it.
+ * of the player, or of the player, in a company of theirs: no more than it is worth to it. Of who is
+ * its face already, what they would ask if they were not.
  */
 export function asksOf(w: World, personId: Id, c: Company, market = faceMarket(w), forIt = buyerOf(w, c, personId)): Cents {
-  const { market: { asks }, faces: { own, friend } } = rules(w), face = faceOf(w, personId, market.lent.get(personId) ?? []), here = paysM(w, forIt, face, market.season);
+  const { market: { asks }, faces: { own, friend } } = rules(w), face = faceOf(w, personId, (market.lent.get(personId) ?? []).filter((one) => one !== c)), here = paysM(w, forIt, face, market.season);
   let [best, next] = [here, 0];
   for (const buyer of market.buyers) {
     if (buyer.c.id === c.id) continue;
@@ -376,18 +377,27 @@ function end(w: World, c: Company, deal: FaceDeal, how: PublicTold['faceOver']['
   tellPublic(w, 'faceOver', { name: personName(w, deal.personId) ?? '', how }, { personId: deal.personId, companyId: c.id, isOurs: isAboutPlayer(w, c, deal.personId) });
 }
 
+/** What is paid from today: of what was agreed no more than it is worth to a company of the player's, if it goes to them or to a relative. The player is told the first time. */
+function cut(w: World, c: Company, deal: FaceDeal): void {
+  const now = isWithin(w, c, deal.personId) ? Math.min(deal.feeM, faceWorth(w, c, deal.personId)) : deal.feeM, isFirst = deal.nowM === undefined;
+  if (now === (deal.nowM ?? deal.feeM)) return;
+  deal.nowM = now;
+  if (isFirst) tellPublic(w, 'faceCut', { name: personName(w, deal.personId) ?? '', feeM: now }, { personId: deal.personId, companyId: c.id });
+}
+
 /** Whether both would go on for another year at that price: the company if it is worth it, whoever leads it but the player, who has said so; and the other if it is not less than they would come for. */
 function goesOn(w: World, c: Company, { personId, feeM }: FaceDeal): boolean {
   const others = facedBy(w, personId).filter((one) => one !== c), isMe = personId === w.playerId;
   if (keptBy(w, c, personId, others) !== null || (isMe && !isShown(w))) return false;
-  if (isWithin(w, c, personId)) return feeM <= asksOf(w, personId, c) && othersWould(w, c, personId, feeM);
+  const asks = asksOf(w, personId, c);
+  if (isWithin(w, c, personId) && (feeM > asks || !othersWould(w, c, personId, feeM))) return false;
   if (c.ceoId !== w.playerId && faceWorth(w, c, personId) < feeM) return false;
-  return isMe || asksOf(w, personId, c) * (1 - bargainRules(w).room.advert) <= feeM;
+  return isMe || asks * (1 - bargainRules(w).room.advert) <= feeM;
 }
 
 /**
  * The first of each month, after everybody has been paid: a company below zero pays nobody for this any more; a year that is over is over, or goes on if both want it; and a company of the player's gives them, or a relative, no more than
- * it is worth to it today, whatever was agreed and whoever it was of then.
+ * it is worth to it today, whatever was agreed and whoever it was of then (`cut`).
  */
 export function stepFaces(w: World): void {
   for (const c of everyCompany(w)) {
@@ -397,7 +407,7 @@ export function stepFaces(w: World): void {
       else if (deal.until <= w.day) {
         if (deal.renews !== true || !goesOn(w, c, deal)) end(w, c, deal, 'over');
         else deal.until = addMonths(w.day, 12 * rules(w).faces.years);
-      } else if (deal.feeM > 0 && isWithin(w, c, deal.personId)) deal.feeM = Math.min(deal.feeM, faceWorth(w, c, deal.personId));
+      } else if (deal.feeM > 0) cut(w, c, deal);
     }
   }
 }

@@ -68,6 +68,7 @@ function publicTemplateOf({ kind, data, personName, companyName }: NewsView): st
   const isNamed = (personName !== null || data.name !== undefined) && companyName !== null;
   if (kind === 'popularityChanged' && data.stars !== undefined) return publicNews.popularityChanged[data.way === 'down' ? 'down' : 'up'];
   if (kind === 'faceSigned' && isNamed) return Number(data.feeM ?? 0) > 0 ? publicNews.faceSigned.withFee : publicNews.faceSigned.plain;
+  if (kind === 'faceCut' && isNamed && data.feeM !== undefined) return Number(data.feeM) > 0 ? publicNews.faceCut.less : publicNews.faceCut.nothing;
   if (kind === 'faceOver' && isNamed) return (publicNews.faceOver as Record<string, string>)[String(data.how)];
   return undefined;
 }

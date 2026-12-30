@@ -74,6 +74,15 @@ export function noteDeal(w: World, c: Company, who: Id, { shares, had, pricePerS
   if (!done && better <= -FAR) note(w, who, w.playerId, 'hardDeal', c.id);
 }
 
+/**
+ * The player, who founded the company and leads it, has bought more than their part of its new shares for clearly less than they are thought to be worth (`estimate`, by what everybody can
+ * tell): of the `others`, who bought none, each has a smaller part now, and remembers if it is one that counts.
+ */
+export function noteWatered(w: World, c: Company, pricePerShare: Cents, estimate: number, others: readonly Id[]): void {
+  if (w.playerId === null || pricePerShare > (1 - FAR) * estimate) return;
+  for (const id of others) if (w.persons[id] !== undefined && (c.shares[id] ?? 0) * LOSS_PART >= c.sharesOutstanding) note(w, id, w.playerId, 'hardDeal', c.id);
+}
+
 /** The player has put money in a company that could not pay its way, enough for a month at least: who leads it, and who founded it and still has shares, remember. */
 export function noteRescue(w: World, c: Company, paid: Cents): void {
   if (w.playerId === null || c.distressMonths === 0 || paid < c.costsM) return;

@@ -148,13 +148,12 @@ export const founding = {
   /** To who takes most of a round of the company they founded: where more is asked for than there is, what they take is not for the others. */
   mostlyYours: 'Così l’aumento lo compri in gran parte tu. Se anche altri vogliono investire, i tuoi soldi prendono il posto dei loro. Per avere nell’azienda soldi di altri, metti meno.',
 
-  /** As `cheapRound` (mandate.ts), where the price is not theirs. */
-  cheapRound: {
-    only: 'Queste azioni costano meno di quanto valgono secondo la tua stima, e l’azienda l’hai fondata e la guidi tu: puoi sottoscrivere solo la tua parte, fino a {amount}. Così la tua quota non scende.',
-    above: 'L’azienda l’hai fondata e la guidi tu, e il prezzo è sotto la tua stima: puoi sottoscrivere al massimo {amount}, cioè la tua parte.',
-    none: 'L’azienda l’hai fondata e la guidi tu, e il prezzo è sotto la tua stima: puoi sottoscrivere solo la tua parte, e adesso non ti spetta nemmeno un’azione.',
-    done: 'L’azienda l’hai fondata e la guidi tu, e il prezzo è sotto la tua stima: hai già sottoscritto tutta la tua parte, e di più non puoi.',
-    short: 'L’hai fondata e la guidi tu, e il prezzo è sotto la tua stima: puoi sottoscrivere solo la tua parte.',
+  /** As `round.effect` (mandate.ts), for who founded the company: they may buy beyond their part. */
+  roundEffect: {
+    below: 'Più facile trovare i soldi, ma l’azienda cede una parte più grande. Puoi comprare quanto vuoi, anche con una holding: i soci che non comprano perdono una parte, e se la prendono con te.',
+    lower: 'È un po’ meno di quanto pensi che valga. Puoi comprare quanto vuoi, anche con una holding.',
+    within: 'Un prezzo che per te è giusto.',
+    above: 'L’azienda cede meno, ma è più difficile trovare i soldi: se ne arrivano troppo pochi non se ne fa niente.',
   },
 
   steps: {

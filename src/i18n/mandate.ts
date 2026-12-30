@@ -35,7 +35,7 @@ const blockOf: Partial<Record<Power, Partial<Record<PowerBlock, string>>>> = {
   },
   dividend: {
     pending: 'C’è già un dividendo da votare, un aumento di capitale in corso, o i soci stanno decidendo una vendita o la borsa.',
-    cooldown: 'Se n’è deciso uno da poco: riprova più avanti.',
+    cooldown: 'Se ne decide uno per anno solare: dopo un sì si può di nuovo dal 1° gennaio, dopo un no fra qualche mese. Una holding che ha appena ricevuto un dividendo aspetta il trimestre seguente.',
   },
   purchase: {
     noCash: 'In cassa ci sono solo i soldi che servono per le spese dei prossimi mesi.',

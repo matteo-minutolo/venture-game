@@ -86,7 +86,7 @@ function termsOf(w: World, m: Motion, myShares: number): MotionView['summary'] {
         targetAmount: m.payload.targetAmount!,
         // The price is there if somebody has asked for one; below what the player thinks, it binds them.
         ...(m.payload.pricePerShare !== undefined && { pricePerShare: m.payload.pricePerShare }),
-        ...(m.payload.wasBelow === 1 && m.payload.askedBy === w.playerId && { onlyMyPart: 1 }),
+        ...(m.payload.wasBelow === 1 && m.payload.askedBy === w.playerId && foundedOf(w, m.companyId) === null && { onlyMyPart: 1 }),
       };
     case 'dividend':
       return { total: m.payload.total! };

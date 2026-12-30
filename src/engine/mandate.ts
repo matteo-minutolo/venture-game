@@ -22,7 +22,7 @@ import { isReadyToList } from './listed';
 import { askedPerShare, canPayAsked, isBuyer, isPossibleTarget, putOffer } from './mna';
 import { EXEC_AREAS, salaryFor } from './pay';
 import { cancelPendingOn } from './pending';
-import { askCourse, courseRefusal, hadDividendLately, rejectedLately } from './proposals';
+import { askCourse, courseRefusal, hadDividendThisYear, rejectedLately } from './proposals';
 import { hasDirectors, seatOf } from './roles';
 import { askCostsM, failedLately, hasOpenRound, ideaRound, isBelievedIn, isRaising, leastTarget, moneyLasts, openDecidedRound, usualTarget } from './rounds';
 import { priceLimits } from './roundPrice';
@@ -141,7 +141,7 @@ function blockOfDay(w: World, c: Company, personId: Id, power: Power, area?: Exe
       return ideaRound(w, c, mostToAsk(w, c)) === null ? 'notReady' : null;
     case 'dividend':
       if (isPending(w, c, 'dividend') || isRaising(w, c.id) || isDecidingExit(w, c.id)) return 'pending';
-      if (hadDividendLately(w, c.id) || rejectedLately(w, c.id, 'dividend')) return 'cooldown';
+      if (hadDividendThisYear(w, c.id) || rejectedLately(w, c.id, 'dividend')) return 'cooldown';
       if (c.sharesOutstanding === 0 || annualProfit(c) < c.sharesOutstanding) return 'noProfit';
       return dividendPerShare(w, c, dividendOf(w, c, 1)) > 0 ? null : 'noCash';
     case 'purchase':
@@ -389,7 +389,8 @@ function hasStayedSince(c: Company, personId: Id, day: Day): boolean {
  * it is today, or they have left the post they asked with, and nobody can say what they know.
  */
 export function noteAsked(w: World, c: Company, round: Round, personId: Id, askedDay: Day, wasBelow: boolean): void {
-  if (w.persons[personId] === undefined) return;
+  // The founder may take of it as much as they like (`isCheapForFounder`).
+  if (w.persons[personId] === undefined || (personId === w.playerId && foundedOf(w, c.id) !== null)) return;
   if (wasBelow || !hasStayedSince(c, personId, askedDay) || isBelow(w, personId, c, round.pricePerShare)) round.askedBelow = personId;
 }
 

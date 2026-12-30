@@ -250,19 +250,6 @@ describe('what a founder reads on the page', () => {
     expect(screen.getByTestId('mandate').textContent).toContain('Intanto puoi mettere altri soldi tuoi: il pulsante è in «La tua azienda».');
   });
 
-  test('in a round priced below their estimate they take their part alone, and may put in less than before', async () => {
-    const openRound = round({ most: 2_000_00, myPreemption: 2_000_00, myShares: 100_000, myCommitment: 1_500_00, cheapForFounder: true });
-    await open({ ...own, openRound });
-    expect(text()).toContain('l’azienda l’hai fondata e la guidi tu: puoi sottoscrivere solo la tua parte, fino a € 2.000');
-    expect(text()).not.toContain('Il prezzo lo hai chiesto tu');
-    const field = screen.getByLabelText('Importo');
-    fireEvent.change(field, { target: { value: '2.500' } });
-    expect(text()).toContain('puoi sottoscrivere al massimo € 2.000, cioè la tua parte.');
-    fireEvent.change(field, { target: { value: '1.000' } });
-    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Sottoscrivi' }).disabled).toBe(false);
-    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Ritira' }).disabled).toBe(false);
-  });
-
   test('who takes most of a round of their own company is told that it leaves no room for the money of others', async () => {
     await open({ ...own, openRound: round({ myShares: 100_000 }) });
     const field = screen.getByLabelText('Importo');

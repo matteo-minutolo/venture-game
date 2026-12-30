@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { rawFittizioIt } from '../../src/datapacks/fittizio-it';
-import { isoFromDay, nextQuarterStart } from '../../src/engine/calendar';
+import { dayFromIso, isoFromDay, nextQuarterStart, ymd } from '../../src/engine/calendar';
 import { syncBoard } from '../../src/engine/board';
 import { issueShares, transferShares } from '../../src/engine/captable';
 import { loadDataPack } from '../../src/engine/datapack';
@@ -558,19 +558,19 @@ describe('a dividend proposed by the player', () => {
     expect(seen()).toEqual(before);
   });
 
-  it('is refused for 365 days after one that passed was opened, whoever proposed it', () => {
+  it('is refused until the end of the year in which one was approved, whoever proposed it', () => {
     const { w, c, propose, option, vote, latest } = setup(600_000);
-    const { day } = w;
     propose('dividend');
     vote(latest(), 'yes');
     advanceDay(w);
     expect(newsOf(w, 'dividend')).toHaveLength(1);
     expect(propose('dividend')).toEqual(refused('notAllowed'));
     expect(option('dividend')).toEqual({ available: false, reason: 'cooldown' });
-    w.day = day + 363;
-    advanceDay(w); // which forgets old motions, but not this one yet
+    const { y } = ymd(w.day);
+    w.day = dayFromIso(`${y}-12-30`);
+    advanceDay(w);
     expect(option('dividend').reason).toBe('cooldown');
-    w.day = day + 365;
+    w.day = dayFromIso(`${y + 1}-01-01`);
     expect(option('dividend').reason).not.toBe('cooldown');
 
     const own = setup(600_000);

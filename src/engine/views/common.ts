@@ -9,7 +9,7 @@ import { estimate, eyesOn, growthTrend, middle, worthEstimate } from '../knowled
 import { personName } from '../people';
 import { waitMarks } from '../player';
 import { lockedShares, playerEscrow, playerOf } from '../playerBooks';
-import { isCheapForFounder, proRataOf } from '../rounds';
+import { proRataOf } from '../rounds';
 import { PUBLIC, WORLD } from '../types';
 import type { BuyOffer, Cents, Company, Estimate, Id, Listing, PlayerState, Round, SectorPhase, Setback, TradingBlock, World } from '../types';
 import { companyOf, mulDiv } from '../util';
@@ -70,7 +70,7 @@ export function roundsAwaiting(w: World, obs: Id): Round[] {
       const round = openRoundOf(w, companyOf(w, id)), ways = round === null ? [] : waysOf(w, companyOf(w, id), obs).map(({ holderId }) => holderId);
       if (round === null || ways.some((one) => round.commitments[one] !== undefined)) return [];
       const holder = holderFor(w, obs, id);
-      const most = mostToSubscribe(w, round, holder) ?? (isCheapForFounder(w, round, holder) ? proRataOf(w, round, holder) : null);
+      const most = mostToSubscribe(w, round, holder);
       // Kept from trading by a post, and with too few shares for the part that is theirs to buy one more.
       return most === null || most >= round.pricePerShare ? [round] : [];
     })
@@ -131,7 +131,6 @@ export function roundView(w: World, obs: Id, c: Company, holder: Id = obs): Roun
   if (round === null) return null;
   const held = c.shares[holder] ?? 0;
   const most = obs === w.playerId ? mostToSubscribe(w, round, holder) : null;
-  const isCheap = obs === w.playerId && most === null && isCheapForFounder(w, round, holder) && proRataOf(w, round, holder) < round.targetAmount;
   return {
     id: round.id,
     companyId: c.id,
@@ -148,8 +147,7 @@ export function roundView(w: World, obs: Id, c: Company, holder: Id = obs): Roun
     ...throughOf(w, holder === obs ? undefined : holder),
     myCommitment: round.commitments[holder] ?? 0,
     myPreemption: proRataOf(w, round, holder),
-    most: isCheap ? proRataOf(w, round, holder) : most,
-    ...(isCheap && { cheapForFounder: true as const }),
+    most,
     myShares: held,
     sharesOutstanding: c.sharesOutstanding,
     offer: offerOf(w, obs, c)!,

@@ -2,7 +2,6 @@ import type { ReactNode } from 'react';
 import type { Id } from '../../engine/types';
 import type { AgendaView, AskedView, DecisionsView, MotionView, RoundView } from '../../engine/viewTypes';
 import { fmtDate, fmtExactMoney, fmtMoney, fmtNumber, fmtPct } from '../../i18n/format';
-import { founding } from '../../i18n/founding';
 import { groupPage } from '../../i18n/groupPage';
 import { fill, it } from '../../i18n/it';
 import { Agenda, boardItems, canOrder } from '../components/Agenda';
@@ -191,7 +190,7 @@ function OpenRounds({ rounds }: { rounds: RoundView[] }) {
             <p className="quiet num">
               {fill(t.myPart, { amount: fmtMoney(r.myPreemption) })},{' '}
               {fill(t.closesOn, { date: fmtDate(r.closesIso), left: daysLeft(r.daysLeft) })}
-              {r.most !== null && `. ${r.cheapForFounder ? founding.cheapRound.short : t.onlyMyPart}`}
+              {r.most !== null && `. ${t.onlyMyPart}`}
             </p>
           </li>
         ))}

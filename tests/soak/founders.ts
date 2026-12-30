@@ -182,6 +182,8 @@ function raise(w: World, { row, mandate, roundTerms }: CompanyView, tell: Tell):
  */
 function raiseFairly(w: World, view: CompanyView, tell: Tell): void {
   const { row, mandate, roundTerms } = view;
+  // Not while investors would not hear of it: a try that fails is remembered.
+  if (roundTerms?.bold !== undefined) return;
   if (isYoung(view)) return raise(w, view, tell);
   if (mandate?.round !== null || roundTerms === null) return;
   const { estimate, minPrice, maxPrice, minTarget, maxTarget, usual } = roundTerms;

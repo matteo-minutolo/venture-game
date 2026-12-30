@@ -16,7 +16,7 @@ import { figureOf, partText } from '../../src/ui/components/group/knots';
 import { useStore } from '../../src/ui/store';
 import type { Params, Screen } from '../../src/ui/store';
 import { FOUNDING } from './samples/founding';
-import { FakeWorker, HEADER, RULES, character, companyView, giveSize, motion, news, position } from './helpers';
+import { FakeWorker, HEADER, RULES, character, companyView, giveSize, motion, news, position, round } from './helpers';
 import { GROUP_BLOCKED, GROUP_OF_A_FRIEND, GROUP_PREVIEW, GROUP_REFUSED, HOLDING, HOLDING_BLOCKED, HOLDING_TERMS, LARGE_GROUP, OWNERS, SMALL_GROUP, VIA } from './samples/group';
 
 const initial = useStore.getState();
@@ -567,6 +567,34 @@ describe('with whose money', () => {
     await play('company', { companyId: 20 });
     await offer('1000');
     expect(plain(dialog())).toContain('Devono essere d’accordo anche gli altri soci di Bruni Moda');
+  });
+
+  test('says that the others are asked for any new share of a company of the player\'s, before and after, and never that the money is set aside', async () => {
+    const open = round({ companyId: 20, minTicket: 1_000_00, targetAmount: 200_000_00 });
+    FakeWorker.answers.company = companyView({ openRound: open, position: position() });
+    FakeWorker.answers.acting = { ...acting, position: position({ cash: 1_500_000_00 }), openRound: open, asksForNew: true };
+    const w = await play('company', { companyId: 20 });
+    const panel = () => screen.getByTestId('action-panel');
+    await type(within(panel()).getByLabelText('Con quali soldi'), String(VIA[1]!.holdingId));
+    expect(plain(panel())).toContain('Per mettere soldi in questo aumento devono essere d’accordo anche gli altri soci di Bruni Moda');
+    expect(plain(panel())).not.toContain('Oltre €');
+    await type(within(panel()).getByLabelText(words.action.amount), '10000');
+    await click(within(panel()).getByRole('button', { name: words.action.subscribe }));
+    expect(plain(dialog())).toContain('Devono essere d’accordo anche gli altri soci di Bruni Moda');
+    await click(confirm());
+    expect(commands(w)).toEqual([{ c: 'subscribeRound', roundId: open.id, amount: 10_000_00, via: VIA[1]!.holdingId }]);
+    expect(plain(panel())).toContain('Lo hai chiesto agli altri soci di Bruni Moda: i soldi vanno nell’aumento solo se dicono di sì.');
+    expect(plain(panel())).not.toContain('hai messo da parte');
+  });
+
+  test('tells what the others have answered, by the name of the company it was about', () => {
+    const told = (data: NewsView['data']) => plain(render(<NewsLine news={news('motionResolved', { companyId: TOP, companyName: 'Bruni Holding', data: { motion: 'related', ...data } })} />).container);
+    const alfa = { dealId: 20, dealName: 'Alfa Tessuti' };
+    expect(told({ outcome: 'rejected', isNew: 1, ...alfa })).toContain('Bruni Holding: gli altri soci hanno detto di no. La holding non mette soldi nell’aumento di capitale di Alfa Tessuti.');
+    expect(told({ outcome: 'passed', isNew: 1, ...alfa })).toContain('la holding mette i soldi nell’aumento di capitale di Alfa Tessuti.');
+    expect(told({ outcome: 'rejected', ...alfa })).toContain('hanno detto di no all’affare con le quote di Alfa Tessuti.');
+    // A game saved before does not say of what.
+    expect(told({ outcome: 'rejected' })).toContain('Votazione conclusa: respinta. Bruni Holding, affare della holding.');
   });
 
   test('says why the holding may not have any', async () => {

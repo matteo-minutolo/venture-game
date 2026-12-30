@@ -12,6 +12,7 @@ import { accessOf, employeesSeen, estimate, eyesOn, isInside, nameCounts, stars 
 import { balance } from '../ledger';
 import { tradableToday } from '../listed';
 import { sharesForSale } from '../pending';
+import { asksForNew } from '../through';
 import { age } from '../people';
 import { redView } from './red';
 import { hash01 } from '../rng';
@@ -104,7 +105,7 @@ export function actingView(w: World, obs: Id, companyId: Id, holdingId: Id): Act
   const position = positionView(w, obs, c, holdingId);
   const back = (way: 'in' | 'out') => backFrom(w, holdingId, companyId, way), [backIn, backOut] = [back('in'), back('out')];
   return position && {
-    ...(backIn !== null && { backIn: isoFromDay(backIn) }), ...(backOut !== null && { backOut: isoFromDay(backOut) }),
+    ...(backIn !== null && { backIn: isoFromDay(backIn) }), ...(backOut !== null && { backOut: isoFromDay(backOut) }), ...(asksForNew(w, obs, holdingId, companyId) && { asksForNew: true as const }),
     via: viaOf(w, obs, holding), position, openRound: roundView(w, obs, c, holdingId), taxRate: saleRate(w, holdingId, companyId), saleTax: saleTaxView(w, holdingId, companyId), block: mayOwn(w, holdingId, companyId),
   };
 }

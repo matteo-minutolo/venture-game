@@ -183,7 +183,7 @@ Sei sulla **mappa del gruppo**: chi possiede che cosa, chi comanda, e quanto è 
 
 ### 4. Usa i suoi soldi
 
-1. Sulla pagina di un'azienda, in **Investi**, scegli **Con quali soldi**: i tuoi o quelli della holding.
+1. Sulla pagina di un'azienda, in **Investi**, scegli **Con quali soldi**: i tuoi o quelli della holding. Se nella holding ci sono altri soci e l'aumento è di un'azienda che comandi tu, glielo chiedi sempre: dicono di sì se il prezzo non è sopra la stima, e la risposta la leggi nelle notizie.
 2. Se vendi troppo presto, il riquadro dice **da che giorno pagheresti meno**.
 3. Per portare soldi a te apri la pagina della holding, poi **Dividendo**. Scegli un quarto, metà o tutto: leggi quanto esce, le tasse e quanto ti arriva in tasca. Si può una volta per anno solare.
 

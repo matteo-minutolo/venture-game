@@ -1845,6 +1845,8 @@ export interface ActingView {
   /** The first day on which the player may sell it shares of that company again, or have some from it, if they went the other way less than two years ago. */
   backIn?: string;
   backOut?: string;
+  /** The others in the holding are asked for any new share of the company, however few: the player decides for it too. */
+  asksForNew?: true;
 }
 
 /** What the player is shown before they found a holding. */

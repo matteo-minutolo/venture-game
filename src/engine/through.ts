@@ -63,6 +63,9 @@ export function carryOutThrough(w: World, playerId: Id, cmd: ThroughCommand & { 
 /** Beyond how much, bought or sold at once, the others in the holding must agree. */
 export const asksFrom = (w: World, c: Company): Cents => Math.floor(w.pack.params.holding.boardPart * publicWorth(w, c));
 
+/** Whether the others in the holding are asked for any new share of that company, however few: it is one for which who decides for the holding decides too. */
+export const asksForNew = (w: World, playerId: Id, holdingId: Id, companyId: Id): boolean => !isAllTheirs(w, playerId, holdingId) && isTheirSide(w, playerId, companyId);
+
 /** Buys or sells, or asks the others first where they must agree: only for what could be done today. */
 function trade(w: World, actor: Actor, cmd: Trade): CommandResult {
   const { id: playerId, holder } = actor;

@@ -741,7 +741,7 @@ describe('rankings', () => {
     const living = Object.values(w.persons).filter((p) => p.deathDay === null && !isMinor(w, p.id));
     expect(all).toHaveLength(living.length);
     expect(all.every((r, i) => i === 0 || r.netWorth <= all[i - 1]!.netWorth)).toBe(true);
-    expect(all[0]!.netWorth).toBe(netWorth(w, all[0]!.personId));
+    for (const { personId, netWorth: worth } of all) expect(worth).toBe(netWorth(w, personId));
     expect(richestPersons(w, 3)).toEqual(all.slice(0, 3));
     w.persons[all[0]!.personId]!.deathDay = w.day;
     expect(richestPersons(w, 1)).toEqual([all[1]]);

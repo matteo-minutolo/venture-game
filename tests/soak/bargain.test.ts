@@ -41,7 +41,8 @@ const savings = (games: readonly FounderGame[]): number[] => games.flatMap(({ di
   .sort((a, b) => a - b);
 
 it('the companies of who always bargains with their executives cost a little less, and no more than that; and who asks for the least loses one in five', () => {
-  const play = (bargains?: Bargains) => playFounders(`a new team${bargains === undefined ? '' : `, bargained with ${bargains}`}`, newTeam(bargains), soakSeeds(WORLDS / 2), { start: 'medium', years: 5, arrange: headOfThree });
+  // In half as many, a few worlds that part by chance decided it: 1.22 in the first thirty, and 0.92 in a hundred and twenty others.
+  const play = (bargains?: Bargains) => playFounders(`a new team${bargains === undefined ? '' : `, bargained with ${bargains}`}`, newTeam(bargains), soakSeeds(WORLDS), { start: 'medium', years: 5, arrange: headOfThree });
   const asked = play();
   for (const how of HOWS) {
     const games = play(how), all = savings(games), at = (part: number) => all[Math.floor(part * (all.length - 1))]! / 10;

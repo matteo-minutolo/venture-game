@@ -96,4 +96,25 @@ Con la vita pubblica accesa per tutti.
 
 ## Che cosa resta fuori dai limiti
 
-FUORI
+Abbiamo rifatto 156 controlli delle consegne di prima e di questa, con la vita pubblica accesa: **140 passano**. Per capire se c'entra lei ne abbiamo rifatti 105 anche con la vita pubblica spenta: ne mancano 16, contro 15 degli stessi con la vita pubblica accesa. **Quindi non è lei a farli mancare**: sono quasi tutti quelli già noti, che cambiano da un gruppo di mondi all'altro.
+
+| Controllo | Accesa | Spenta | Limite |
+|---|---|---|---|
+| Chi è famoso e ricco fonda con il migliore di tutti, dopo vent'anni | 1,60 volte (0,23) | 1,69 | 1,5 |
+| Lo stesso, trattando sul compenso | 1,75 (0,22) | 1,94 | 1,5 |
+| Lo stesso, un mese dopo | 1,51 | 1,67 | 1,5 |
+| Fondare solo per avere un posto da capo: il caso più fortunato, dopo cinque anni | 10,2 volte | 8,2 | 3 |
+| Far comprare alla propria azienda quello che è tuo: il caso più fortunato | 1,84 | 1,74 | 1,5 |
+| Fondare in molti settori per tenere l'idea migliore | +0,055 | +0,054 | +0,05 |
+| Scommettere in borsa in tre modi: il caso più fortunato | 1,57 | 1,74 | 1,5 |
+| Investire con cura, dopo cinque anni | 1,16 volte | 1,10 | almeno 1,2 |
+| Famiglie più ricche che lo sono ancora dopo un secolo, in un mondo piccolo | 10 | 11 | 8 |
+| Quanto pesano le grandi famiglie in un salvataggio, al massimo | 0,82% | 0,84% | 0,8% |
+
+**Tre mancano solo con la vita pubblica accesa.** Le ultime due di poco. Non sembrano dipendere da lei, ma non ne abbiamo la prova:
+
+- la fama che resta a chi si paga quanto può e poi se ne va: +0,10 nel mondo peggiore, limite +0,05. Chi gioca lì è riservato, e la vita pubblica non tocca la sua fama;
+- le notizie sulle grandi famiglie: 7 in un anno in un mondo, limite 6;
+- le persone di maggior talento: una su 150,2, limite una su 150.
+
+**Il peso di un salvataggio** dopo più di un secolo resta oltre il limite, come nella consegna di prima: 35 MB, limite 30.

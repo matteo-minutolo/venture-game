@@ -14,7 +14,7 @@ import { duesOf, taxParts, worthForTax } from '../../src/engine/estateTax';
 import { fameOf } from '../../src/engine/fame';
 import { notePaid } from '../../src/engine/founded';
 import { ideaQuality } from '../../src/engine/founding';
-import { openMotion } from '../../src/engine/governance';
+import { isBoardVoting, openMotion } from '../../src/engine/governance';
 import { livingCostM, livingCosts } from '../../src/engine/household';
 import { mayTrade } from '../../src/engine/inside';
 import { checkInvariants } from '../../src/engine/invariants';
@@ -37,7 +37,7 @@ import { ABILITIES, ESTATE_NEWS, WORLD } from '../../src/engine/types';
 import type { Id, NewsKind, World } from '../../src/engine/types';
 import { headerView } from '../../src/engine/views';
 import { createSimHandler } from '../../src/worker/handler';
-import { addCharacter, addFounded, addLegacy, addLife, addWork, mkBoard, mkCompany, mkPerson, smallWorld, withPlayer } from './helpers';
+import { addCharacter, addFounded, addLegacy, addLife, addWork, mkBoard, mkCompany, mkFund, mkPerson, smallWorld, withPlayer } from './helpers';
 
 vi.mock('../../src/engine/estate', { spy: true });
 beforeEach(() => void vi.resetAllMocks());
@@ -193,6 +193,30 @@ describe('what passes', () => {
     expect(founded).not.toHaveProperty('payers');
     expect(founded.lead).toEqual({ personId: son, payM: 2_000_00 });
     whole(w);
+  });
+
+  it('a board whose vote is ended by another heir on the day somebody is chosen follows the shares that day, and the game can be saved', () => {
+    let ended = 0;
+    for (const kind of ['electChair', 'ceoPay', 'course'] as const) for (const said of ['yes', 'no'] as const) {
+      const { w, me, son } = scene();
+      const [fund, other] = [mkFund(w).id, mkFund(w).id];
+      const c = mkCompany(w, { stage: 'growth', ceoId: mkPerson(w).id, foundedDay: w.day - 3_000 });
+      for (const [id, n] of [[me, 8_000], [fund, 2_000]] as const) issueShares(w, c.id, id, n);
+      syncBoard(w, c, { direct: true });
+      const seats = c.board!.seats.filter(({ holderId }) => holderId !== me);
+      const m = openMotion(w, c.id, kind, null, kind === 'course' ? { course: 0 } : kind === 'ceoPay' ? { payM: 5_000_00 } : { personId: seats.at(-1)!.personId });
+      // While it votes, the seat of who has sold stays where it is.
+      transferShares(w, c.id, fund, other, 2_000);
+      for (const { personId } of seats) m.votes[personId] = said;
+      // Everybody has been asked already.
+      w.day += 3;
+      die(w);
+      if (m.status !== 'open') continue;
+      goOnAs(w, son);
+      if (!isBoardVoting(w, c)) ended += 1;
+      whole(w);
+    }
+    expect(ended).toBeGreaterThan(0);
   });
 
   it('somebody born with a little less than nothing for an ability is who they were, and the game opens again', () => {

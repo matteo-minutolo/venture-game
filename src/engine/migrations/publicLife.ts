@@ -9,7 +9,7 @@ export const PUBLIC_LIFE_FOR_OLD_GAMES = {
   known: {
     company: { sales: [2000000000, 1000000000000], most: 0.93, chair: 0.5, trade: 0.5 },
     fame: 0.6, rich: { first: 100, most: 0.75 }, house: 0.5,
-    shown: { reserved: 0, normal: 0.06, bold: 0.15 }, happens: { listing: 0.05, wedding: 0.02, greatHouse: 0.05 },
+    shown: { reserved: 0, normal: 0.06, bold: 0.15 }, happens: { listing: 0.05, wedding: 0.02, greatHouse: 0.05, prize: 0.02 },
     setbacks: { premioInatteso: 0.02, vetrinaNazionale: 0.01, intervistaScomoda: 0.01 },
   },
   followers: [0, 5000, 50000, 500000, 3000000, 15000000],
@@ -39,6 +39,7 @@ export const PUBLIC_LIFE_FOR_OLD_GAMES = {
     temerario: { follow: 0.1, talk: 0.2 },
   },
   heir: 0.33,
+  others: { facts: { bankruptcy: 1, feud: 0.4, badChoice: 0.5, fallingSales: 0.5 }, fell: 0.1, loses: 0.05, grew: 0.1, contracts: 0.4, companies: 30, every: { said: 2, prize: 4 } },
   news: { aYear: 6, first: 20 },
 };
 

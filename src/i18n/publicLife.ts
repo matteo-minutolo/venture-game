@@ -1,5 +1,6 @@
 /** The words of public life: refusals, labels, and what each entry of the log says. Those of the page are in publicPage.ts. */
-import type { AnswerHow, PublicBlock, PublicFactKind, PublicNews } from '../engine/types';
+import { OTHER_FACTS } from '../engine/types';
+import type { AnswerHow, OtherFactKind, PublicBlock, PublicFactKind, PublicNews } from '../engine/types';
 
 export const publicBlocks: Record<PublicBlock, string> = {
   noPublicLife: 'In questa partita non c’è ancora una vita pubblica.',
@@ -44,6 +45,32 @@ export const said = {
   beyond: 'E si racconta anche di più di quello che è successo.',
   weight: { little: 'Se ne parla poco: ti costerebbe qualche follower.', some: 'Se ne parla: può costarti follower, fiducia e clienti.', much: 'Ne parlano tutti: può costarti molti follower, fiducia e clienti.' },
 };
+/**
+ * And of the others, by what has happened to them: said as anything else that happens in the world, in one of two ways. `{company}` is where it was, `{name}` the other family, `{setback}` what it had come to.
+ */
+export const saidOfOthers = {
+  bankruptcy: ['{company} è fallita, e si discute di come la guidava {person}.', 'Dopo il fallimento di {company} arrivano critiche a chi la guidava, {person}.'],
+  feud: ['La famiglia di {person} e la famiglia {name} sono in lite, e ormai se ne discute anche fuori.', 'Si discute della lite fra la famiglia di {person} e la famiglia {name}.'],
+  badChoice: ['«{setback}»: per {company} è finita male, e arrivano critiche a {person}.', 'Critiche a {person}, che guida {company}. «{setback}»: non è finita bene.'],
+  fallingSales: ['In un anno {company} ha perso più di un decimo delle vendite, e arrivano critiche a {person}.', 'Critiche a {person}: le vendite di {company} scendono da un anno.'],
+  /** Of a setback without words. */
+  plain: 'Critiche a {person}, che guida {company}, per come è finito un imprevisto.',
+  /** After it, where they are in the advertising of a company of the player's: that one is `{ours}`. */
+  face: 'È nella pubblicità di {ours}, che per qualche mese può perdere clienti.',
+} satisfies Record<OtherFactKind, readonly [string, string]> & Record<'plain' | 'face', string>;
+const prizes = ['{person} riceve un premio per i risultati di {company}.', '{company} cresce, e {person} riceve un premio per come la guida.'] as const;
+/** Which of two ways: always the same for the same entry. The ids of what comes of work are below zero (workIds.ts). */
+const oneOf = (ways: readonly [string, string], id: number): string => ways[Math.abs(id) % 2]!;
+export const prizeText = (id: number): string => oneOf(prizes, id);
+/** The sentence, with `{person}` and `{company}` still to be filled in; `hasWords`: whether the setback has a name. Undefined for something this version has never heard of. */
+export function saidOfOther({ id, data }: { id: number; data: Record<string, string | number> }, hasWords: boolean): string | undefined {
+  const fact = String(data.fact) as OtherFactKind;
+  if (!OTHER_FACTS.includes(fact)) return undefined;
+  const words = fact === 'badChoice' && !hasWords ? saidOfOthers.plain : oneOf(saidOfOthers[fact], id), about = words.replace('{name}', String(data.name));
+  // There the company of the entry is the player's, and the other is named without a way to it.
+  return data.face !== 1 ? about : `${about.replace('{company}', String(data.company ?? ''))} ${saidOfOthers.face.replace('{ours}', '{company}')}`;
+}
+
 /** The sentence for one of them. */
 export function saidText({ kind, name, companyName }: { kind: string; name: string; companyName?: string }): string | undefined {
   const words: { plain: string; company?: string } | undefined = Object.hasOwn(said.about, kind) ? said.about[kind as PublicFactKind] : undefined;

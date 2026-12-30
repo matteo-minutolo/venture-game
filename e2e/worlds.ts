@@ -8,12 +8,14 @@ import {
   openMotion, openRound, setChair, syncBoard, transfer, transferShares, voidMotionsOf, votersOf, WORLD,
 } from '../src/engine';
 import { beginTalks } from '../src/engine/bargain';
-import { addMonths, dayFromIso } from '../src/engine/calendar';
+import { addMonths, dayFromIso, ymd } from '../src/engine/calendar';
 import { setExtra } from '../src/engine/columns';
 import { ABILITIES, COURSES } from '../src/engine/types';
-import { offersFor } from '../src/engine/faces';
+import { offersFor, signFace } from '../src/engine/faces';
 import { beginPopularity, popularityWith } from '../src/engine/publicLife';
 import { stepTalkMonth } from '../src/engine/talk';
+import { stepWorldPublicMonth } from '../src/engine/worldPublic';
+import { addNews } from '../src/engine/news';
 import { previewOf } from '../src/engine/groupPreview';
 import { EXEC_AREAS } from '../src/engine/pay';
 import { note, setTie, tieWith } from '../src/engine/bonds';
@@ -22,7 +24,7 @@ import { isFounder } from '../src/engine/captable';
 import { houseOf, isOfWeight, membersOf } from '../src/engine/houses';
 import { housePartnersOf, makeTie, tieBetween, wayInto } from '../src/engine/houseTies';
 import { beginWedding, tellFamily } from '../src/engine/household';
-import { kinOf, spouseOf, isMinor } from '../src/engine/kin';
+import { kinOf, spouseOf, isMinor, relationOf } from '../src/engine/kin';
 import { weddingTerms } from '../src/engine/marriage';
 import { age, bringKin } from '../src/engine/people';
 import { broughtUpFrom } from '../src/engine/schooling';
@@ -1011,6 +1013,21 @@ export const WORLDS: Record<string, () => World> = {
     w.pack.lifeEvents.find((def) => def.id === defId)!.options[1]!.base = 1;
     w.player!.lifeCards[id] = { id, defId, personId: null, companyId: null, openedDay: w.day, deadlineDay: w.day + 14, cash: balance(w, player) };
     w.player!.lifeLast[defId] = w.day;
+    return w;
+  },
+  /** Who is in the advertising of the player's company is criticised, for what has happened to the one they lead. */
+  faceSaid() {
+    const { w, player, c } = known(), { others } = w.pack.params.publicLife;
+    const theirs = w.companyIds.map((id) => w.companies[id]!).filter((one) => one.listed && one.id !== c.id && one.ceoId !== player && relationOf(w, player, one.ceoId) === null).at(-1)!;
+    Object.assign(others, { every: { said: 1, prize: 1 }, facts: { ...others.facts, badChoice: 1 }, grew: 1 });
+    // The first of a month in which something may be told of the others.
+    do advanceDays(w, 1); while (ymd(w.day).d !== 1 || ymd(w.day).m % 2 === 0);
+    for (const one of Object.values(w.persons)) if (one.id !== player) one.repPublic = 0;
+    w.persons[theirs.ceoId]!.repPublic = 1;
+    signFace(w, c.id, theirs.ceoId, 1_000_00);
+    addNews(w, { kind: 'setbackSettled', companyId: theirs.id, personId: null, data: { def: 'scioperoInVista', option: 0, result: 'bad', by: 'ceo' } }, false);
+    stepWorldPublicMonth(w);
+    if (!w.news.some(({ kind, data }) => kind === 'publicTalk' && data.face === 1)) throw new Error('nobody talks about them');
     return w;
   },
   /** The same, and the offer is a card of their life. */

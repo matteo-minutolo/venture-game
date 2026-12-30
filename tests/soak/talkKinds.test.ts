@@ -92,7 +92,7 @@ describe.each(PUBLIC_FACTS)('%s', (kind) => {
     const c = led(w);
     BEGINS[kind](w, c);
     expect(factsOf(w).map((fact) => fact.kind)).toContain(kind);
-    const u = (...key: number[]) => hash01(w.seed, w.day, ...key, 4_443), at = () => w.news.filter((entry) => entry.kind === 'publicTalk');
+    const u = (...key: number[]) => hash01(w.seed, w.day, ...key, 4_443), at = () => w.news.filter((entry) => entry.kind === 'publicTalk' && entry.data.who === undefined);
     let saidOn: number | null = null, key = '';
     // It has a year to be said, for it is of the last one: and a year follows.
     for (let day = 0; day < 800; day++) {

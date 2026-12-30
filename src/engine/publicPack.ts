@@ -1,6 +1,6 @@
 /** What a data pack says of public life: how many follow whom, what a profile takes and brings, who is talked about, and what popularity opens. Apart from datapack.ts as housePack.ts is, and like it provisional until it is tuned. */
 import { z } from 'zod';
-import type { AnswerHow, Cents, Presence, PublicEventKind, PublicFactKind, Stage, TraitId } from './types';
+import type { AnswerHow, Cents, Presence, OtherFactKind, PublicEventKind, PublicFactKind, Stage, TraitId } from './types';
 
 /** One number for each star from none to five; between two of them, in proportion. */
 export type ByStar = [number, number, number, number, number, number];
@@ -80,6 +80,11 @@ export interface PublicParams {
   traits: Record<TraitId, { follow: number; talk: number }>;
   /** The part of the followers that go on with the heir. */
   heir: number;
+  /**
+   * What happens to the others (worldPublic.ts). `facts`: how much each makes people talk, and how dear it is, as in `talk`; `fell`: from how much less sold in a year it is a fact; `loses`: the part of those who know them that the gravest thing
+   * takes; `grew`: from how much more there may be a prize; `contracts`: how often, when nothing else has happened, there is one, and `companies`: with how many of the largest. `every`: the same person is criticised, or has a prize, in one year of so many.
+   */
+  others: { facts: Record<OtherFactKind, number>; fell: number; loses: number; grew: number; contracts: number; companies: number; every: { said: number; prize: number } };
   /** How many entries about others a year, at most, and of how many of the most popular. */
   news: { aYear: number; first: number };
 }
@@ -98,7 +103,7 @@ export const publicSchema = z.strictObject({
   known: z.strictObject({
     company: z.strictObject({ sales: z.tuple([z.int().min(1), z.int().min(1)]).refine(([from, to]) => from < to, { error: 'no way to go' }), most: part, chair: part, trade: part }),
     fame: part, rich: z.strictObject({ first: z.int().min(0).max(10_000), most: part }), house: part,
-    shown: z.strictObject({ reserved: part.max(0), normal: part, bold: part }), happens: z.strictObject({ listing: part, wedding: part, greatHouse: part }), setbacks: z.record(z.string(), part),
+    shown: z.strictObject({ reserved: part.max(0), normal: part, bold: part }), happens: z.strictObject({ listing: part, wedding: part, greatHouse: part, prize: part }), setbacks: z.record(z.string(), part),
   }),
   followers: byStar,
   presence: z.strictObject({ reserved: presence, normal: presence, bold: presence })
@@ -126,7 +131,11 @@ export const publicSchema = z.strictObject({
   doors: z.strictObject({ hiring: part, wedding: z.int().min(0).max(20), sales: z.int().min(1), stars: z.number().min(0).max(5) }),
   traits: z.record(z.string(), z.strictObject({ follow: signed, talk: signed })),
   heir: part,
-  news: z.strictObject({ aYear: z.int().min(0).max(52), first: z.int().min(0).max(1000) }),
+  others: z.strictObject({
+    facts: z.strictObject({ bankruptcy: part, feud: part, badChoice: part, fallingSales: part }), fell: part, loses: part, grew: part, contracts: part, companies: z.int().min(0).max(1000),
+    every: z.strictObject({ said: z.int().min(1).max(20), prize: z.int().min(1).max(20) }),
+  }),
+  news: z.strictObject({ aYear: z.int().min(0).max(12), first: z.int().min(0).max(1000) }),
 }) satisfies z.ZodType<PublicParams>;
 
 /** What it names that is not in the pack: sectors, and traits. */

@@ -36,7 +36,7 @@ const TOO_WELL_PAID = 1.1;
 const playedSince = (w: World): Day => w.dynasty?.heads.at(-1)?.from ?? 0;
 
 /** Whether they led that company on that day, as far as it is remembered. */
-const hasLed = (w: World, personId: Id, companyId: Id, day: Day): boolean =>
+export const hasLed = (w: World, personId: Id, companyId: Id, day: Day): boolean =>
   rolesOf(w, personId).some((role) => role.kind === 'ceo' && role.companyId === companyId && role.sinceDay <= day)
   || (w.careers[personId] ?? []).some((post) => post.kind === 'ceo' && post.companyId === companyId && post.from <= day && day <= post.to);
 
@@ -165,7 +165,10 @@ export function noteAnswer(w: World, how: AnswerHow, went: 'good' | 'bad'): void
 
 /** Whether something has been said of the player, since that day, that tells on that company: they know it before its accounts do. */
 export const isToldOn = (w: World, personId: Id, c: Company, since: Day): boolean => {
-  if (personId !== w.playerId || w.player === null || !toldOn(w, personId).includes(c)) return false;
+  if (personId !== w.playerId || w.player === null) return false;
+  // So do they of who is in the advertising of a company of theirs (worldPublic.ts).
+  if (c.faces !== undefined && isOurs(w, c)) for (let i = w.news.length - 1; i >= 0 && w.news[i]!.day >= since; i--) if (w.news[i]!.kind === 'publicTalk' && w.news[i]!.companyId === c.id && w.news[i]!.data.face === 1) return true;
+  if (!toldOn(w, personId).includes(c)) return false;
   for (let i = w.news.length - 1; i >= 0 && w.news[i]!.day >= since; i--) if ((w.news[i]!.kind === 'publicTalk' || w.news[i]!.kind === 'publicAnswer') && w.news[i]!.personId === personId) return true;
   return Object.values(w.player.lifeCards).some(({ fact }) => fact !== undefined);
 };

@@ -343,6 +343,30 @@ function sign(w: World, { companyId, personId, feeM }: Extract<PublicCommand, { 
   return OK;
 }
 
+/**
+ * A contract of the world's own, between two that it has made up: that person signs with the one of those companies that would pay them most, for nearly as much as they are worth to it (`NEARLY`), if it is what they ask. It goes on for
+ * as long as both want it, as any other. Whether anybody signed. `u`: what is drawn of the price, 0..1.
+ */
+export function signOfWorld(w: World, personId: Id, companies: readonly Company[], u: number): boolean {
+  const market = faceMarket(w), face = faceOf(w, personId, market.lent.get(personId) ?? []);
+  if (face.lent.length > 0) return false;
+  let best: { c: Company; pays: number } | null = null;
+  for (const buyer of market.buyers) {
+    const { c } = buyer;
+    if (!companies.includes(c) || c.ceoId === personId || keptBy(w, c, personId, face.lent) !== null) continue;
+    const pays = paysM(w, buyer, face, market.season);
+    if (pays > (best?.pays ?? 0)) best = { c, pays };
+  }
+  if (best === null) return false;
+  const { c, pays } = best, feeM = downTo(Math.max(asksOf(w, personId, c, market), pays * (1 - NEARLY * u)));
+  if (feeM === 0 || feeM > pays) return false;
+  signFace(w, c.id, personId, feeM);
+  facesOf(c).find((one) => one.personId === personId)!.renews = true;
+  return true;
+}
+/** At most so much less than they are worth. */
+const NEARLY = 0.2;
+
 /** The deal, if it is there and the player is one of the two. */
 const dealWith = (w: World, companyId: Id, personId: Id): { c: Company; deal: FaceDeal } | null => {
   const c = w.companies[companyId], deal = c === undefined ? undefined : facesOf(c).find((one) => one.personId === personId);
@@ -393,7 +417,8 @@ export function signVoted(w: World, m: Motion): 'candidateGone' | 'ceoChanged' |
 
 function end(w: World, c: Company, deal: FaceDeal, how: PublicTold['faceOver']['how']): void {
   c.faces = facesOf(c).filter((one) => one !== deal);
-  tellPublic(w, 'faceOver', { name: personName(w, deal.personId) ?? '', how }, { personId: deal.personId, companyId: c.id, isOurs: isAboutPlayer(w, c, deal.personId) });
+  // Between two others that it is over is no news: of the world only so much is told (worldPublic.ts).
+  if (isAboutPlayer(w, c, deal.personId)) tellPublic(w, 'faceOver', { name: personName(w, deal.personId) ?? '', how }, { personId: deal.personId, companyId: c.id });
 }
 
 /** What is paid from today: of what was agreed no more than it is worth to a company of the player's, if it goes to them or to a relative. The player is told the first time. */
@@ -432,9 +457,9 @@ export function stepFaces(w: World): void {
   }
 }
 
-/** Of a company that is not of the player's, once they have been talked about badly: if it has less to gain from their face than it pays, it ends the contract. */
-export function endBySaid(w: World, c: Company): void {
-  const deal = facesOf(c).find((one) => one.personId === w.playerId);
+/** Of a company that is not of the player's, once whoever is its face has been talked about badly: if it has less to gain from it than it pays, it ends the contract. */
+export function endBySaid(w: World, c: Company, personId = w.playerId!): void {
+  const deal = facesOf(c).find((one) => one.personId === personId);
   if (deal !== undefined && faceWorth(w, c, deal.personId) < deal.feeM) end(w, c, deal, 'scandal');
 }
 

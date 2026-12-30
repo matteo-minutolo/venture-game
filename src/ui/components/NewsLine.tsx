@@ -16,7 +16,7 @@ import { it, withAd } from '../../i18n/it';
 import { lifeCardText, lifeNewsText } from '../../i18n/lifeEvents';
 import { approachText, tieText } from '../../i18n/relations';
 import { setbackText } from '../../i18n/setbacks';
-import { publicNews, said, saidText } from '../../i18n/publicLife';
+import { prizeText, publicNews, said, saidOfOther, saidText } from '../../i18n/publicLife';
 import { gainWhy, traitText } from '../../i18n/traits';
 import { useFace } from '../faces';
 import { courseEndText } from '../studyWords';
@@ -64,10 +64,12 @@ function holdingTemplateOf({ kind, data }: NewsView): string | undefined {
 }
 
 /** What happens in public life, where it is known of whom. */
-function publicTemplateOf({ kind, data, personName, companyName }: NewsView): string | undefined {
+function publicTemplateOf({ id, kind, data, personName, companyName }: NewsView): string | undefined {
   const isNamed = (personName !== null || data.name !== undefined) && companyName !== null;
   if (kind === 'popularityChanged' && data.stars !== undefined) return publicNews.popularityChanged[data.way === 'down' ? 'down' : 'up'];
   if (kind === 'faceSigned' && isNamed) return Number(data.feeM ?? 0) > 0 ? publicNews.faceSigned.withFee : publicNews.faceSigned.plain;
+  if (kind === 'publicTalk' && data.who !== undefined) return saidOfOther({ id, data }, setbackOf(data) !== null);
+  if (kind === 'publicPrize' && isNamed) return prizeText(id);
   if (kind === 'publicTalk' && data.name !== undefined) return [saidText({ kind: String(data.fact), name: String(data.name), ...(data.company !== undefined && { companyName: String(data.company) }) }), data.beyond === 1 && said.beyond].filter(Boolean).join(' ') || undefined;
   if (kind === 'publicAnswer') return (publicNews.publicAnswer as Record<string, Record<string, string>>)[String(data.how)]?.[String(data.went)];
   if (kind === 'faceCut' && isNamed && data.feeM !== undefined) return Number(data.feeM) > 0 ? publicNews.faceCut.less : publicNews.faceCut.nothing;
@@ -218,7 +220,7 @@ function wordOf(n: NewsView, key: string): ReactNode {
       if (n.acquirer === null) return it.common.none;
       return companyLink(n.acquirer.isCompany ? n.acquirer.id : null, n.acquirer.name);
     case 'person': {
-      const name = n.personName ?? n.data.name ?? it.common.none;
+      const name = n.personName ?? n.data.who ?? n.data.name ?? it.common.none;
       // Whoever is still known by id has a card to go to.
       return n.personId === null ? name : <PersonLink id={n.personId} name={String(name)} />;
     }
@@ -318,7 +320,7 @@ export function NewsLine({ news, isBrief = false }: { news: NewsView; isBrief?: 
 
 function PlainLine({ news, isBrief }: { news: NewsView; isBrief: boolean }) {
   // Splitting on a group keeps it: odd parts are the words in braces.
-  const names = { company: news.companyName ?? '', person: String(news.personName ?? news.data.name ?? '') };
+  const names = { company: news.companyName ?? '', person: String(news.personName ?? news.data.who ?? news.data.name ?? '') };
   const parts = withAd(templateOf(news), names).split(/\{(\w+)\}/);
   // Of what was asked for and did not come, the other side said no.
   const around = { isRefusal: news.kind === 'pendingCancelled', isBid: news.kind === 'bidReceived', ...(news.kind === 'setbackSettled' && { ended: news.data.result === 'good' ? 'good' as const : 'bad' as const }) };

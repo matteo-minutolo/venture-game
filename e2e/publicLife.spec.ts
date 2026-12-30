@@ -112,6 +112,19 @@ test('an invitation says whom they have met there, and no more of them than that
   expect(errors).toEqual([]);
 });
 
+test('of who is in the advertising of a company of the player’s it is read what has happened, and what it may cost', async ({ page }) => {
+  const errors = watchErrors(page);
+  await openWorld(page, 'faceSaid', /./);
+  await page.getByRole('link', { name: 'Notizie', exact: true }).click();
+  const main = page.locator('main'), of = main.locator('.news-line').filter({ hasText: 'È nella pubblicità di' });
+  await expect(of).toHaveCount(1);
+  await expect(of).toContainText(/critiche a .+che per qualche mese può perdere clienti\./i);
+  // Once, and not of them alone too.
+  await expect(main.locator('.news-line').filter({ hasText: /critiche a /i })).toHaveCount(1);
+  await expect(main).not.toContainText(/[{}]|undefined|NaN/);
+  expect(errors).toEqual([]);
+});
+
 test('a company that would pay for the player’s face is asked for more, and what it comes to is what is signed', async ({ page }) => {
   const errors = watchErrors(page);
   await openWorld(page, 'popular');

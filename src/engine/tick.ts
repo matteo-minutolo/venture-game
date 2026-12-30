@@ -56,6 +56,7 @@ import { closeLegacyOf, stepLegacyMonth } from './legacy';
 import { closeLifeOf, stepLifeDay } from './lifeEvents';
 import { closePublicOf, stepPublicMonth, stepPublicYear } from './publicLife';
 import { stepTalkMonth } from './talk';
+import { stepWorldPublicMonth } from './worldPublic';
 import { closeAffairs, goOnAsFirst, hasBeenPlayed, isHeadDead, openPassing, tellGone } from './succession';
 import { closeSetbacksOf, stepSetbacksDay, stepSetbacksMonth } from './setbacks';
 import { stepRedDay } from './red';
@@ -412,6 +413,7 @@ function stepMonth(w: World): void {
   stepGreatHousesMonth(w);
   stepPublicMonth(w);
   stepTalkMonth(w);
+  stepWorldPublicMonth(w);
 }
 
 /**

@@ -314,6 +314,38 @@ describe('what the news say of it', () => {
   });
 });
 
+describe('what they say of the others', () => {
+  const PERSON = { personId: 412, personName: 'Ada Riva' };
+  const line = (id: number, kind: NewsKind, data: NewsView['data'], more = {}) => {
+    fakeClient();
+    const { container } = render(<NewsLine news={{ id, dateIso: '2031-03-01', kind, companyId: 92, companyName: 'Viaggi Mirto', ...PERSON, acquirer: null, founders: [], marks: [], data, ...more } as unknown as NewsView} />), said = text(container);
+    cleanup();
+    return said;
+  };
+  test('what has happened, of whom and where, in one of two ways that are always the same for the same entry; as of the rest of the world, and never as of who is played', () => {
+    const facts = { bankruptcy: { name: 'Viaggi Mirto' }, feud: { name: 'Marini' }, badChoice: { name: 'Viaggi Mirto', def: 'scioperoInVista' }, fallingSales: { name: 'Viaggi Mirto' } };
+    const all = Object.entries(facts).flatMap(([fact, data]) => [-7_881_299_347_898_755, -7_881_299_347_898_756].map((id) => { const said = line(id, 'publicTalk', { fact, who: 'Ada Riva', ...data }); expect(line(id - 2, 'publicTalk', { fact, who: 'Ada Riva', ...data })).toBe(said); return [fact, said] as const; }));
+    expect(new Set(all.map(([, said]) => said)).size).toBe(8);
+    for (const [fact, said] of all) {
+      expect(said).toContain('Ada Riva');
+      expect(said).toContain(fact === 'feud' ? 'la famiglia Marini' : 'Viaggi Mirto');
+      expect(said).not.toMatch(/[{}]|undefined|guidavi|\btu\b/);
+      expect(said.length).toBeLessThanOrEqual(150);
+    }
+    expect(line(1, 'publicTalk', { fact: 'badChoice', who: 'Ada Riva', name: 'Viaggi Mirto', def: 'mai scritto' })).toContain('per come è finito un imprevisto');
+    // Who is no longer remembered is still called by their name, and not by that of the company.
+    expect(line(2, 'publicTalk', { fact: 'fallingSales', who: 'Ada Riva', name: 'Viaggi Mirto' }, { personId: null, personName: null })).toContain('Ada Riva');
+  });
+  test('of a face of a company of the player’s, also what it may cost them', () => {
+    const said = line(2, 'publicTalk', { fact: 'fallingSales', who: 'Ada Riva', name: 'Forno Alba', company: 'Forno Alba', face: 1 });
+    expect(said).toContain('Forno Alba ha perso più di un decimo delle vendite');
+    expect(said).toContain('È nella pubblicità di Viaggi Mirto, che per qualche mese può perdere clienti.');
+  });
+  test('a prize, with what it is for', () => {
+    expect([1, 2, -1, -2].map((id) => line(id, 'publicPrize', { name: 'Ada Riva' })).every((said) => said.includes('Ada Riva') && said.includes('Viaggi Mirto') && said.includes('premio'))).toBe(true);
+  });
+});
+
 describe('where there is none', () => {
   const nav = async (life: PublicLifeView) => {
     const g = game({ life });

@@ -124,14 +124,13 @@ export function beginPopularity(w: World): void {
 export const beginKnown = (w: World, personId: Id): void => { if (isPublic(w)) w.persons[personId]!.repPublic = kept(popularityGoal(w).get(personId) ?? 0); };
 
 /** Something has happened to who is played: if they show themself, more people know them, each time a part of those who did not. */
-export const publicEvent = (w: World, kind: PublicEventKind): void => moreKnown(w, rules(w).known.happens[kind]);
+export const publicEvent = (w: World, kind: PublicEventKind): void => moreKnownPlayer(w, rules(w).known.happens[kind]);
 /** The same of what has happened to a company of theirs and gone well, where it is told by everybody: a prize, a fair, an interview (`known.setbacks`). */
-export const publicSetback = (w: World, setbackId: string): void => moreKnown(w, rules(w).known.setbacks[setbackId] ?? 0);
-function moreKnown(w: World, part: number): void {
-  if (part === 0 || !isPublic(w) || !isShown(w)) return;
-  const me = w.persons[w.playerId!]!;
-  me.repPublic = kept(me.repPublic + part * (1 - me.repPublic));
-}
+export const publicSetback = (w: World, setbackId: string): void => moreKnownPlayer(w, rules(w).known.setbacks[setbackId] ?? 0);
+const moreKnownPlayer = (w: World, part: number): void => { if (part !== 0 && isPublic(w) && isShown(w)) moreKnown(w, w.playerId!, part); };
+/** So many more, as a part of those who did not know them; and as many fewer, of those who did. */
+export const moreKnown = (w: World, personId: Id, part: number): void => { const one = w.persons[personId]!; one.repPublic = kept(one.repPublic + part * (1 - one.repPublic)); };
+export const loseKnown = (w: World, personId: Id, part: number): void => { const one = w.persons[personId]!; one.repPublic = kept(one.repPublic * (1 - part)); };
 
 /**
  * The stars of who is played, for the two doors that being known opens a little (`PublicParams.doors`): how far whoever is sought by name comes, and how a first meeting begins. Nothing for who stays private. No door is a better price, nor
@@ -308,8 +307,10 @@ export interface PublicTold {
   /** Its year is over; one of the two has ended it; the company cannot pay any more; one of the two is no more. */
   faceOver: { name: string; how: 'over' | 'left' | 'unpaid' | 'scandal' | 'gone' };
   /** `beyond`: more is said than what is true. */
-  publicTalk: { fact: string; name: string; company?: string; beyond?: 1 };
+  /** Of another (worldPublic.ts): `who`, their name; `def`, the setback; `face`: they are in the advertising of a company of the player's, which is the one of the entry. */
+  publicTalk: { fact: string; name: string; company?: string; beyond?: 1; who?: string; def?: string; face?: 1 };
   publicAnswer: { how: AnswerHow; went: 'good' | 'bad' };
+  /** For what the company of the entry has done. */
   publicPrize: { name: string };
 }
 /** Tells something of public life; to who plays, if it is about them or a company of theirs (`isOurs`). Takes no id of the world. Who has a real name only as the face of a company: whoever tells anything else of them is wrong. */

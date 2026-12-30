@@ -1,12 +1,1 @@
-{
-  "check": {
-    "parts": [
-      "lint",
-      "typecheck",
-      "build",
-      "unit",
-      "e2e"
-    ],
-    "repeat": 1
-  }
-}
+{"soak":{"firstSeed":1,"files":["world","market","early","careful","player","team","founders","jobs","leaders","longWorld","longGame","fortunes","abilities","houseWorld","bargain","sought","soughtLater","boardSeats","patience","prelisting","publicOffers","publicFaces","publicLife"]},"minutes":170}

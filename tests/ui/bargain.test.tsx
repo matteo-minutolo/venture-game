@@ -209,6 +209,12 @@ describe('the confirmation', () => {
     expect(page.commands).toMatchObject([{ payM: 5_700_00, sharesPermille: 285 }]);
   });
 
+  test('of somebody who had left already it is said, and there is nothing to confirm', async () => {
+    await table([], { change: { block: 'talksShut', roundsLeft: 0, untilIso: '2027-01-31' } });
+    expect(text(dialog())).toContain('Ne avete già parlato, e non vi siete accordati');
+    expect(inside().getAllByRole('button').map((one) => one.textContent)).toEqual(['Chiudi']);
+  });
+
   test('where nothing can be bargained about there is no way in; and a refusal of the game is said', async () => {
     const shut = await table([], { change: { block: 'noTalks' } });
     expect(inside().queryByRole('button', { name: /^Tratta/ })).toBeNull();

@@ -5,7 +5,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import type { AskTerms, Command, Id, SoughtPost } from '../../../engine/types';
-import { bargain as t } from '../../../i18n/bargain';
+import { bargain as t, bargainBlocks } from '../../../i18n/bargain';
 import type { Payer } from '../../../i18n/bargain';
 import { fmtDate } from '../../../i18n/format';
 import { fill, it } from '../../../i18n/it';
@@ -70,7 +70,7 @@ export function BargainConfirm({ post, person, asked, about, payer = 'us', face,
   const until = hasTalked && view.untilIso !== null ? fill(t.until, { date: fmtDate(view.untilIso) }) : null;
   return (
     <Dialog
-      title={title} text={hasLeft ? '' : text} facts={hasLeft ? [] : facts} note={hasLeft ? undefined : [until, note].filter(Boolean).join(' ') || undefined}
+      title={title} text={!hasLeft ? text : said === null ? bargainBlocks.talksShut : ''} facts={hasLeft ? [] : facts} note={hasLeft ? undefined : [until, note].filter(Boolean).join(' ') || undefined}
       action={isNaming ? t.take[payer] : action} act={act} onDone={() => onDone(done, terms)} onCancel={onCancel} isOver={hasLeft} isSecond={isNaming}
       {...(isNaming && { onEnter: () => onEnter.current?.() })}
       {...(!isShown && view !== null && view.block === null && { other: <button type="button" className="control" aria-label={fill(t.openName, { name: person.name })} onClick={() => setOpen(true)}>{t.open}</button> })}

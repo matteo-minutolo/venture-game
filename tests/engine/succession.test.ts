@@ -195,6 +195,21 @@ describe('what passes', () => {
     whole(w);
   });
 
+  it('somebody born with a little less than nothing for an ability is who they were, and the game opens again', () => {
+    const { w, son } = scene();
+    const person = w.persons[son]!, rest = { ...person };
+    delete rest.gifts;
+    // Of the world, and so with what they were born with worked out and not written: one in seven hundred is out of the scale by a little.
+    const found = Array.from({ length: 20_000 }, (_unused, i) => 500_000 + i).find((id) => giftsOf(w, { ...rest, id, familyId: id }).some((gift) => gift < 0 || gift > 1));
+    expect(found).toBeDefined();
+    setExtra(person, 'gifts', giftsOf(w, { ...rest, id: found!, familyId: found! }));
+    const can = () => ABILITIES.flatMap((ability) => Object.values(abilityOf(w, son, ability))), before = can();
+    die(w);
+    goOnAs(w, son);
+    can().forEach((x, i) => expect(x).toBeCloseTo(before[i]!, 3));
+    whole(w);
+  });
+
   it.each(['dead', 'retired'] as const)('shares the heir had bought from the founder brought nothing into the company: the game goes on, and opens again, once the founder is %s', (how) => {
     const { w, me, son } = scene();
     const c = addFounded(w), founded = w.player!.founded![c.id]!, before = founded.own;

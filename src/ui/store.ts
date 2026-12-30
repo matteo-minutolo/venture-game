@@ -803,7 +803,7 @@ function stopForGood(client: SimClient, error: string): void {
 }
 
 /** The longest one waits for a save before something is shown. */
-const KEPT_WITHIN_MS = 1_000;
+const KEPT_WITHIN_MS = 2_000;
 /** Resolves once what has just been done is saved, or as soon as that has taken too long: nobody waits for the disk. */
 export async function keptByNow(): Promise<void> {
   const { autosave } = useStore.getState();

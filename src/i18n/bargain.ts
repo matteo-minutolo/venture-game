@@ -25,7 +25,7 @@ export const bargain = {
   range: 'Scegli da {least} a {most}.',
   risk: 'Può accettare, venirti incontro o lasciar perdere. Se lascia perdere, potrete riparlarne solo {again}.', again: 'il mese prossimo',
   rounds: 'Puoi fare ancora {n} proposte.', lastRound: 'Puoi fare ancora una proposta.', noRounds: 'Non puoi fare altre proposte: accetti, o lasci stare.',
-  propose: 'Fai la proposta', take: { us: 'Accetta quello che chiede', them: 'Accetta quello che offre' } satisfies Record<Payer, string>,
+  propose: 'Fai la proposta', waiting: 'Ci pensa…', take: { us: 'Accetta quello che chiede', them: 'Accetta quello che offre' } satisfies Record<Payer, string>,
   /** What they have said. */
   said: {
     yes: '{name} accetta: {terms}.', halfway: '{name} ti viene incontro: {terms}.', stays: { us: '{name} non scende oltre: {terms}.', them: '{name} non sale oltre: {terms}.' } satisfies Record<Payer, string>,

@@ -16,6 +16,8 @@ export interface Table {
   /** The last they have said, since the confirmation was opened. */
   said: Said | null;
   refusal: string | null;
+  /** They have been asked, and have not answered yet: until then all is as it was. */
+  isWaiting: boolean;
   propose(terms: AskTerms): Promise<void>;
 }
 
@@ -32,16 +34,19 @@ export function useTable(post: SoughtPost, personId: Id): Table {
   const run = useStore((s) => s.run), client = useStore((s) => s.client);
   const { answer } = useSimQuery<BargainView | null>('bargain', post, personId, null);
   const [last, setLast] = useState<{ said: Said; view: BargainView } | null>(null), [refusal, setRefusal] = useState<string | null>(null);
+  const [asked, setAsked] = useState<BargainView | null>(null);
   const isAsking = useRef(false), isThere = useRef(true);
   useEffect(() => {
     isThere.current = true;
     return () => { isThere.current = false; };
   }, []);
-  const view = last?.view ?? answer?.value ?? null;
+  // What they say now is known a moment before it may be told.
+  const view = asked ?? last?.view ?? answer?.value ?? null;
 
   const propose = async (terms: AskTerms) => {
     if (isAsking.current || view === null || client === null) return;
     isAsking.current = true;
+    setAsked(view);
     setRefusal(null);
     try {
       const why = await run({ c: 'nameTerms', post, personId, ...terms }, { quiet: true });
@@ -55,7 +60,8 @@ export function useTable(post: SoughtPost, personId: Id): Table {
       if (isThere.current) setRefusal(it.common.failed);
     } finally {
       isAsking.current = false;
+      if (isThere.current) setAsked(null);
     }
   };
-  return { view, said: last?.said ?? null, refusal, propose };
+  return { view, said: last?.said ?? null, refusal, isWaiting: asked !== null, propose };
 }

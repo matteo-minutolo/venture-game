@@ -48,10 +48,10 @@ function Field({ line: { what, min, max, step }, text, value, onText, inputRef }
   );
 }
 
-interface NamingProps { post: SoughtPost; personId: Id; view: BargainView; payer: Payer; again: string; onPropose(terms: AskTerms): Promise<void>; onEnter: { current: (() => void) | null }; isFirst: boolean }
+interface NamingProps { post: SoughtPost; personId: Id; view: BargainView; payer: Payer; again: string; onPropose(terms: AskTerms): Promise<void>; onEnter: { current: (() => void) | null }; isFirst: boolean; isWaiting: boolean }
 
 /** What the player names, and how a yes to it looks. A new one for each round. */
-function Naming({ post, personId, view, payer, again, onPropose, onEnter, isFirst }: NamingProps) {
+function Naming({ post, personId, view, payer, again, onPropose, onEnter, isFirst, isWaiting }: NamingProps) {
   const lines = linesOf(view, payer), riskId = useId();
   const [texts, setTexts] = useState(() => { const from = beginning(view, payer); return { payM: written('payM', from.payM), sharesPermille: written('sharesPermille', from.sharesPermille) }; });
   const field = useRef<HTMLInputElement>(null);
@@ -71,7 +71,7 @@ function Naming({ post, personId, view, payer, again, onPropose, onEnter, isFirs
   const isOfThis = JSON.stringify(answer?.args[2]) === JSON.stringify(terms), likely = terms === null ? null : answer?.value?.likely ?? null;
   const gains = lines.some(({ what }) => { const value = values[what] ?? null; return value !== null && (payer === 'us' ? value < view.theirs[what] : value > view.theirs[what]); });
   // How it looks may take a moment to be known, while the game is being saved: that stops nobody.
-  const isReady = terms !== null && gains && !(isOfThis && likely === null);
+  const isReady = !isWaiting && terms !== null && gains && !(isOfThis && likely === null);
   const propose = () => { if (isReady) void onPropose(terms); };
   onEnter.current = propose;
   return (
@@ -82,7 +82,7 @@ function Naming({ post, personId, view, payer, again, onPropose, onEnter, isFirs
       ))}
       <div className="bargain-go">
         <span className={`bargain-likely ${gains && likely !== null ? likely : 'none'}`} role="note" data-testid="likely">{terms === null ? '' : !gains || (isOfThis && likely === null) ? t.noGain[payer] : likely === null ? it.common.confirming : t.likely[likely]}</span>
-        <button type="button" className="primary" aria-disabled={!isReady} aria-describedby={riskId} onClick={propose}>{t.propose}</button>
+        <button type="button" className="primary" aria-disabled={!isReady} aria-describedby={riskId} onClick={propose}>{isWaiting ? t.waiting : t.propose}</button>
       </div>
       <p id={riskId} className="quiet">{fill(t.risk, { again })} {view.roundsLeft === 1 ? t.lastRound : fill(t.rounds, { n: fmtNumber(view.roundsLeft) })}</p>
     </div>
@@ -102,7 +102,7 @@ export interface BargainingProps {
   onEnter: { current: (() => void) | null };
 }
 
-export function Bargaining({ post, person: { id, name }, face, payer, again = t.again, table: { view, said, refusal, propose }, onEnter }: BargainingProps) {
+export function Bargaining({ post, person: { id, name }, face, payer, again = t.again, table: { view, said, refusal, isWaiting, propose }, onEnter }: BargainingProps) {
   const answer = useRef<HTMLDivElement>(null);
   // Each answer has the keyboard: it is read, and what comes next is one Tab away.
   useEffect(() => { if (said !== null) answer.current?.focus(); }, [said]);
@@ -115,7 +115,7 @@ export function Bargaining({ post, person: { id, name }, face, payer, again = t.
         {face}
         {said === null ? <p className="bargain-says">{fill(t.says[payer], { terms: termsText(view.theirs) })}</p> : <Answer said={said} name={name} payer={payer} box={answer} />}
       </div>
-      {mayName && <Naming key={view.roundsLeft} post={post} personId={id} view={view} payer={payer} again={again} onPropose={propose} onEnter={onEnter} isFirst={said === null} />}
+      {mayName && <Naming key={view.roundsLeft} post={post} personId={id} view={view} payer={payer} again={again} onPropose={propose} onEnter={onEnter} isFirst={said === null} isWaiting={isWaiting} />}
       {view.block === 'talksSpent' && said?.how !== 'yes' && <p className="quiet">{t.noRounds}</p>}
       {refusal !== null && <p className="refusal" role="alert">{refusal}</p>}
     </section>

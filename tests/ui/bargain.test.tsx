@@ -9,6 +9,7 @@ import { TalksWith } from '../../src/ui/components/bargain/TalksLines';
 import { Work, WorkOnCard } from '../../src/ui/components/family/Work';
 import { CompanyPage } from '../../src/ui/screens/CompanyPage';
 import { FoundCompany } from '../../src/ui/screens/FoundCompany';
+import type { Autosave } from '../../src/ui/autosave';
 import { useStore } from '../../src/ui/store';
 import { answerAll, companyView, fakeClient, giveSize, governance, position, RULES, seat, settle } from './helpers';
 import { LEFT, tableIn } from './samples/bargain';
@@ -168,6 +169,25 @@ describe('the confirmation', () => {
     await page.press('Conferma');
     expect(page.commands.at(-1)).toMatchObject({ c: 'proposeMotion', payM: 5_700_00, sharesPermille: 280 });
     expect(page.onDone).toHaveBeenCalledWith('Fatto.', { payM: 5_700_00, sharesPermille: 280 });
+  });
+
+  test('until the answer is saved nothing of it is seen, and nothing else may be named', async () => {
+    let saved = () => {};
+    useStore.setState({ autosave: { settled: () => new Promise<void>((resolve) => { saved = resolve; }), acted() {}, atOnce() {}, paused() {} } as unknown as Autosave });
+    const page = await table(['halfway']);
+    await page.press('Tratta con Aldo Pini');
+    await page.write(pay(), '5.400');
+    await page.press('Fai la proposta');
+    expect(text(dialog())).toContain('Chiede € 6.000 al mese e il 30% dell’azienda.');
+    expect(text(dialog())).not.toContain('5.700');
+    expect(pay().value).toBe('5.400');
+    expect(button('Ci pensa…').getAttribute('aria-disabled')).toBe('true');
+    fireEvent.click(button('Ci pensa…'));
+    saved();
+    await page.reply();
+    expect(text(inside().getByRole('status'))).toContain('Aldo Pini ti viene incontro: € 5.700 al mese');
+    expect(button('Fai la proposta').getAttribute('aria-disabled')).toBe('false');
+    expect(named(page.commands)).toHaveLength(1);
   });
 
   test('halfway, and a second round; then take it or leave it', async () => {

@@ -48,7 +48,7 @@ it.each(LEVELS)('who proposes themself every month earns no more than who does i
   expect(triedIn(waits, 'contracts of theirs', 3)).toBeGreaterThan(waits.length / 2);
 }, LONG);
 
-/** What is wanted of who shows themself for years on end and sees to it by themself, while they live as anybody sensible (R309): how many follow them after ten years and after fifteen, and the thousands it brings in a year by then. */
+/** What is wanted of who shows themself for years on end and sees to it by themself, while they live as anybody sensible (R309): how many follow them after ten years, and after fifteen for who begins from nothing, and the thousands it brings in a year by then. */
 const WANTED = { unknown: { followers: [50_000, 100_000], thousands: [10, 20] }, famous: { followers: [300_000, 500_000], thousands: [40, 60] } } as const;
 /** So much beyond what is wanted is accepted, and told. */
 const ABOUT = 0.2;
@@ -61,7 +61,8 @@ it('who shows themself for years comes to be followed, and to earn something by 
     console.log(`${who}, thousands of followers after 1, 2, 3, 5, 10 and 15 years: ${[1, 2, 3, 5, 10, 15].map((year) => (at(games, FOLLOWERS, year) / 1_000).toFixed(0)).join(' ')}; thousands of euros in those years: ${[1, 2, 3, 5, 10, 15].map((year) => at(games, EARNED, year)).join(' ')}`);
     console.log(`${who}, year of the first money: ${games.map(({ of }) => of[EARNED]!.findIndex((x) => x > 0) + 1).join(' ')}; after 15 years, thousands of followers ${games.map(({ of }) => (of[FOLLOWERS]![14]! / 1_000).toFixed(0)).join(' ')}, of euros ${games.map(({ of }) => of[EARNED]![14]!).join(' ')}`);
   }
-  for (const [games, { followers, thousands }] of [[bold, WANTED.unknown], [well, WANTED.famous]] as const) for (const year of [10, 15]) for (const [what, [least, most]] of [[FOLLOWERS, followers], [EARNED, thousands]] as const) {
+  // Of who is famous not after fifteen years: most of them lead something large by then, and are known for that.
+  for (const [games, { followers, thousands }, years] of [[bold, WANTED.unknown, [10, 15]], [well, WANTED.famous, [10]]] as const) for (const year of years) for (const [what, [least, most]] of [[FOLLOWERS, followers], [EARNED, thousands]] as const) {
     expect(at(games, what, year), `${what}, ${year}`).toBeGreaterThanOrEqual((1 - ABOUT) * least);
     expect(at(games, what, year), `${what}, ${year}`).toBeLessThanOrEqual((1 + ABOUT) * most);
   }

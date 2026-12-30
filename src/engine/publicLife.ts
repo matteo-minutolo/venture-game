@@ -84,7 +84,7 @@ function placesOfRich(w: World): Map<Id, number> {
 
 /**
  * How popular everybody would come to be, being what they are today, 0..1; whoever is not in it, nothing. The largest company somebody leads or chairs; and, but for who has a real name, of whom only that is said, their fame among
- * entrepreneurs, a place among the richest, and the name of a great family. Of who is played, also that they show themself. Each on what the others leave. Nobody who is under age.
+ * entrepreneurs, a place among the richest, and the name of a great family. Of who is played, also that they show themself (`addsByShowing`). Each on what the others leave. Nobody who is under age.
  */
 export function popularityGoal(w: World): Map<Id, number> {
   const { known: { company: { chair }, fame, rich, house, shown } } = rules(w), goal = new Map<Id, number>(), posts = new Map<Id, number>();
@@ -101,9 +101,14 @@ export function popularityGoal(w: World): Map<Id, number> {
   for (const { id, repIndustry } of everyPerson(w)) if (repIndustry > 0.5) addOfInvented(id, fame * 2 * (repIndustry - 0.5));
   for (const [id, place] of placesOfRich(w)) addOfInvented(id, rich.most * (1 - place / rich.first));
   for (const familyId of Object.keys(w.houses).map(Number)) for (const id of bornTo(w, familyId)) addOfInvented(id, house * prestigeOf(w, familyId));
-  if (isShown(w)) add(w.playerId!, shown[w.player!.publicLife.presence]);
+  if (isShown(w)) add(w.playerId!, addsByShowing(shown[w.player!.publicLife.presence], goal.get(w.playerId!) ?? 0));
   return goal;
 }
+
+/** Each on what the others leave. */
+const together = (parts: Record<'company' | 'fame' | 'rich' | 'house', number>): number => 1 - Object.values(parts).reduce((left, part) => left * (1 - Math.min(1, part)), 1);
+/** To show oneself adds the less the better known one is already: it is the way of who begins from nothing. */
+const addsByShowing = (shown: number, others: number): number => shown * (1 - others);
 
 /** What makes who is played as known as they are, by itself; and what they would come to if they showed themself so much. Told to them alone. */
 export function partsOfMine(w: World): { company: number; companyId: Id | null; fame: number; rich: number; house: number; shown: number } {
@@ -114,15 +119,15 @@ export function partsOfMine(w: World): { company: number; companyId: Id | null; 
     if (part > company) [company, companyId] = [part, id];
   }
   const place = placesOfRich(w).get(me), familyId = Object.keys(w.houses).map(Number).find((id) => bornTo(w, id).includes(me));
-  return {
-    company, companyId, fame: Math.max(0, fame * 2 * (w.persons[me]!.repIndustry - 0.5)), rich: place === undefined ? 0 : rich.most * (1 - place / rich.first),
-    house: familyId === undefined ? 0 : house * prestigeOf(w, familyId), shown: isShown(w) ? shown[w.player!.publicLife.presence] : 0,
+  const others = {
+    company, fame: Math.max(0, fame * 2 * (w.persons[me]!.repIndustry - 0.5)), rich: place === undefined ? 0 : rich.most * (1 - place / rich.first), house: familyId === undefined ? 0 : house * prestigeOf(w, familyId),
   };
+  return { ...others, companyId, shown: isShown(w) ? addsByShowing(shown[w.player!.publicLife.presence], together(others)) : 0 };
 }
 /** To how many followers each presence would lead, being who they are today. */
 export function towardsBy(w: World, presence: Presence, { company, fame, rich, house } = partsOfMine(w)): number {
   const { presence: by, known: { shown } } = rules(w), follows = pull(w, w.playerId!);
-  const goal = 1 - [company, fame, rich, house, shown[presence]].reduce((left, part) => left * (1 - Math.min(1, part)), 1);
+  const others = together({ company, fame, rich, house }), goal = 1 - (1 - others) * (1 - addsByShowing(shown[presence], others));
   return Math.min(followersAt(rules(w), 1), Math.round(followersAt(rules(w), goal) * by[presence].follow * follows));
 }
 

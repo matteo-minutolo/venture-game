@@ -238,7 +238,9 @@ describe('the profile of who is played', () => {
     w.persons[me]!.traits = [];
     const goal = () => popularityGoal(w).get(me) ?? 0, alone = goal();
     show(w, 'bold');
-    expect(goal()).toBeCloseTo(1 - (1 - alone) * (1 - rules.known.shown.bold), 6);
+    // The less, the better known they are already: all of it for who begins from nothing.
+    expect(goal()).toBeCloseTo(1 - (1 - alone) * (1 - rules.known.shown.bold * (1 - alone)), 6);
+    expect([alone > 0, goal() - alone < rules.known.shown.bold * (1 - alone)]).toEqual([true, true]);
     show(w, 'bold', 0.2);
     publicEvent(w, 'listing');
     const once = popularityOf(w, me) - 0.2;

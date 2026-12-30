@@ -23,13 +23,14 @@ it('opens as it was, with nothing added', () => {
 });
 
 /** What the published engine makes of it, with a player who works, founds, has a family and holdings and sees to what they leave: with no reload and with one every 97 days. */
-const EXPECTED = '4f54e743ea97dde5fc260f79b51ba5868cb36da9f390dd3e7873ff63c03f7ee9';
+// But for the dividends of what the player leads, one in each calendar year since the owner asked for it: with twelve months between two it was 4f54e743….
+const EXPECTED = '9b332897da9b46f8c1eb656f5e2e1b4efe495d791a26d4cffa10add442d838c7';
 
 it.each([null, 97])('goes on for 800 days as with its own engine, opened again every so many days: %s', (reloadEvery) => {
   const { w, answers } = playOn({ deserialize, serialize, advanceDays, applyCommand }, text, 800, reloadEvery, undefined, estateMovesOf);
   expect(checkInvariants(w)).toEqual([]);
   expect(fingerprintOf15(w)).toBe(EXPECTED);
-  expect(answers).toMatchObject({ 'court ok': 52, 'give ok': 8, 'writeWill ok': 1, 'leavePact ok': 1, 'handUp ok': 1, 'castVote ok': 13 });
+  expect(answers).toMatchObject({ 'court ok': 52, 'give ok': 8, 'writeWill ok': 1, 'leavePact ok': 1, 'handUp ok': 1, 'castVote ok': 12 });
 }, 120_000);
 
 it('somebody found in it leads a company of the player on the terms shown, and goes on being paid so once saved and opened again', () => {

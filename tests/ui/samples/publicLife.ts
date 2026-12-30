@@ -15,7 +15,7 @@ const CHOICES: PublicLifeView['choices'] = [
 /** Nobody has asked for anything yet: where every game begins, those begun before too. */
 export const PRIVATE_LIFE: PublicLifeView = {
   isOpen: true, popularity: 1, followers: 0, years: [], presence: 'reserved', care: 'self', changesIso: null, choices: CHOICES, belief: 'high', deals: [], earned: 0,
-  moves: [], towards: { reserved: 0, normal: 2_500, bold: 5_000 }, restMonths: 6, offers: [], listening: [], clients: null,
+  moves: [], towards: { reserved: 0, normal: 2_500, bold: 5_000 }, restMonths: 6, offers: [], listening: [], listensIso: null, clients: null,
 };
 export const NO_PUBLIC_LIFE: PublicLifeView = { ...PRIVATE_LIFE, isOpen: false, popularity: 0 };
 
@@ -42,7 +42,7 @@ export const LISTENING = [offer(94, 'Onda Media', 'media', 1_700_00, { untilIso:
 const MOVES: PopularityMove[] = [{ why: 'company', way: 'up', companyName: 'Alfa' }, { why: 'shown', way: 'up' }];
 const TOWARDS = { reserved: 0, normal: 180_000, bold: 360_000 };
 const PUBLIC_MORE = {
-  moves: MOVES, towards: TOWARDS, restMonths: 6, offers: [OFFER], listening: LISTENING, clients: { companyId: 20, companyName: 'Alfa', partY: 0.021 },
+  moves: MOVES, towards: TOWARDS, restMonths: 6, offers: [OFFER], listening: LISTENING, listensIso: null, clients: { companyId: 20, companyName: 'Alfa', partY: 0.021 },
 };
 /** Some years on, and known by many: two contracts, and a company that wants a third. */
 export const PUBLIC_LIFE: PublicLifeView = { ...YEARS_ON, ...PUBLIC_MORE };

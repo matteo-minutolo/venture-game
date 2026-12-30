@@ -182,7 +182,7 @@ export const PASSAGE = {
   Head: { ...each(['personId', 'from', 'why'], 'remembered', 'for the story of the dynasty'), to: line('remembered', 'today', 'succession.passOn'), heirs: line('begins', 'of who begins today: the others who had something', 'succession.passOn'), moments: line('remembered', 'what they had lived that counted most', 'moments.momentsOfALife') },
   Company: {
     ...each(['id', 'name', 'sectorId', 'country', 'currency', 'stage', 'foundedDay', 'employees', 'revenueM', 'costsM', 'debt', 'quality', 'polish', 'nameFactor', 'marketView', 'maturity', 'marketShare', 'course', 'courseSinceDay', 'sharesOutstanding', 'listed', 'price',
-      'distressMonths', 'badYears', 'roundsClosed', 'lastFailedRoundDay', 'seekingSaleUntil', 'pendingMotionIds', 'lastRoundId', 'challenge', 'effects', 'history'], 'stays', 'a company does not die with who owns it'),
+      'distressMonths', 'badYears', 'roundsClosed', 'lastFailedRoundDay', 'seekingSaleUntil', 'pendingMotionIds', 'lastRoundId', 'challenge', 'effects', 'drawn', 'history'], 'stays', 'a company does not die with who owns it'),
     holding: line('stays', 'see `Holding`'),
     ceoId: line('ends', 'if the dead led it: somebody comes the same day, for a company is never without; who has the majority may choose another at once, for this is no change they had made', 'team.leaveAllPosts'),
     ceoSinceDay: line('begins', 'of who comes', 'team.leaveAllPosts'), ceoPayM: line('begins', 'of who comes', 'team.leaveAllPosts'),

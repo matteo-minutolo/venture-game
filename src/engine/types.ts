@@ -573,6 +573,8 @@ export interface Company {
   effects?: LastingEffect[];
   /** Who lends their face to it, by the day they began; absent until the first, then empty if nobody (kept by faces.ts). */
   faces?: FaceDeal[];
+  /** The customers it has because they know its faces, or who is played and leads it: the growth of its sales that brought them, month upon month; absent for none (kept by faces.ts). */
+  drawn?: number;
   /** Last 120 months. */
   history: MonthPoint[];
 }

@@ -28,7 +28,7 @@ export const publicPage = {
     gain: 'Che cosa ci guadagni adesso', risk: 'Che cosa rischi adesso',
     offers: { one: '{company} ti offre {pay} al mese.', many: '{n} aziende ti vogliono, fino a {pay} al mese.' },
     deals: { one: 'Un contratto ti rende {pay} al mese.', many: '{n} contratti ti rendono {pay} al mese.' },
-    clients: '{company} vende circa il {part} in più ogni anno, perché ti conoscono.',
+    clients: '{company} vende circa il {part} in più, perché ti conoscono.',
     nothing: 'Per ora niente: nessuna azienda si è fatta avanti.',
     clash: '{company} è del settore di una tua azienda: se firmi, ti crederanno meno.',
     low: 'Ti credono poco, e i prossimi contratti valgono meno. Con il tempo la fiducia torna.', fair: 'Ti credono un po’ meno di prima. Ogni altro contratto pesa.',
@@ -62,7 +62,7 @@ export const publicPage = {
     asks: 'Vuole il tuo volto nella sua pubblicità, e il tuo nome.', take: 'Accetta', bargain: 'Tratta', refuse: 'Rifiuta',
     takeName: 'Accetta l’offerta di {company}', bargainName: 'Tratta con {company}', refuseName: 'Rifiuta l’offerta di {company}', clash: 'È dello stesso settore di {company}, che è tua: ti crederebbero meno.', falls: 'Con un altro contratto ti crederebbero meno.',
     refuseTitle: 'Rifiuti l’offerta di {company}?', refuseText: '{company} cercherà qualcun altro.', refused: 'Hai rifiutato l’offerta di {company}.',
-    propose: 'Proponiti a un’azienda', proposeTitle: 'A chi vuoi proporti?', proposeLead: 'Oggi queste aziende ti ascolterebbero.', proposeNone: 'Oggi nessuna azienda ti ascolterebbe. Conta quanta gente ti segue, quanto ti credono e che cosa serve a loro.', chooseName: 'Proponiti a {company}', choose: 'Proponiti',
+    propose: 'Proponiti a un’azienda', proposeTitle: 'A chi vuoi proporti?', proposeLead: 'Oggi queste aziende ti ascolterebbero.', proposeNone: 'Oggi nessuna azienda ti ascolterebbe. Conta quanta gente ti segue, quanto ti credono e che cosa serve a loro.', proposeLater: 'Hai firmato un contratto da poco: troppa pubblicità stanca. Puoi proporti di nuovo dal {date}.', chooseName: 'Proponiti a {company}', choose: 'Proponiti',
   },
   sign: {
     title: 'Vuoi fare pubblicità a {company}?', text: 'Per {years} il tuo volto e il tuo nome sono nella pubblicità di {company}. Con un’altra azienda dello stesso settore non potrai farlo.', years: { one: 'un anno', many: '{n} anni' },

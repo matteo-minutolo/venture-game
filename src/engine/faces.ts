@@ -18,13 +18,13 @@ import { sectorById } from './datapack';
 import { balance } from './ledger';
 import { personName } from './people';
 import { rejectedLately } from './proposals';
-import { beyond, isPublic, isShown, popularityOf, popularityStars, popularityWith, pullOfAll, salesOf, sellsToPublic, tellPublic } from './publicLife';
+import { isKnownByPlayer, beyond, drawnFlowM, isPublic, isShown, popularityOf, popularityStars, popularityWith, pullOfAll, salesOf, sellsToPublic, tellPublic } from './publicLife';
 import type { PublicTold } from './publicLife';
 import { hash01 } from './rng';
 import { rolesOf } from './roles';
 import { esteemOf, searchRules } from './sought';
 import { houseSeen, tieWith } from './bonds';
-import type { Cents, CommandResult, Company, ErrorCode, FaceDeal, Id, Motion, PublicCommand, SoughtPost, WhyNot, World } from './types';
+import type { Cents, CommandResult, Company, Day, ErrorCode, FaceDeal, Id, Motion, PublicCommand, SoughtPost, WhyNot, World } from './types';
 import { annualProfit, annualRevenue } from './valuation';
 
 const NOBODY: readonly FaceDeal[] = [];
@@ -105,6 +105,19 @@ function pullOf(w: World, c: Company, { id, popularity, sectors, lent, own, fits
 export function facesSalesM(w: World, c: Company, weight: number, byCompany: number): number {
   const faces = facesOf(c);
   return faces.length === 0 ? 0 : together(w, faces.map(({ personId }) => pullOf(w, c, faceOf(w, personId), weight, byCompany)));
+}
+
+/** So little that it is none. */
+const HARDLY_ANY = 1e-5;
+/**
+ * The companies have sold what they have this month: the customers have come, or gone, who buy because they know whoever is in the advertising, or who is played and leads it (`drawnFlowM`).
+ */
+function countDrawn(w: World, c: Company): void {
+  const flow = drawnFlowM(w, c, pullOfAll(w, c));
+  if (flow === 0 && c.drawn === undefined) return;
+  const drawn = (c.drawn ?? 0) + flow;
+  if (drawn > HARDLY_ANY) c.drawn = drawn;
+  else delete c.drawn;
 }
 
 // ---- What it is worth
@@ -217,10 +230,16 @@ export const isKnownFace = (w: World, personId: Id): boolean =>
 /** What a company that is not theirs first says to the player: less than it would come to, and that is never more than it is worth to it. */
 const firstSaid = (w: World, pays: number): Cents => downTo(pays * Math.min(rules(w).market.asks, 1 / (1 + bargainRules(w).room.advert)));
 
+/** From what day who is played may be in one more advertising, for which they are paid; today, if they may. Whether they are looked for or propose themself there is one more every so many months, so that asking around every month is worth no more than waiting. */
+export function nextFaceFrom(w: World): Day {
+  const since = facedBy(w, w.playerId!).flatMap((c) => (isOurs(w, c) ? [] : facesOf(c).filter(({ personId }) => personId === w.playerId).map((one) => one.since)));
+  return since.length === 0 ? w.day : Math.max(w.day, addMonths(Math.max(...since), rules(w).cards.offerMonths));
+}
+
 export interface FaceOffer { c: Company; payM: Cents }
 /** Who would pay who is played to lend it their face, the most first: the companies that look for somebody in this season, by what they would get from it themselves. None if nobody is interested. */
 export function offersFor(w: World, personId: Id, market = faceMarket(w)): FaceOffer[] {
-  if (personId !== w.playerId || !isShown(w) || isMinor(w, personId)) return [];
+  if (personId !== w.playerId || !isShown(w) || isMinor(w, personId) || nextFaceFrom(w) > w.day) return [];
   const face = faceOf(w, personId), { now } = rules(w).market;
   return market.buyers.flatMap((buyer) => {
     const { c } = buyer;
@@ -235,7 +254,7 @@ const isFree = (w: World, c: Company, { id, lent }: Face): boolean =>
 /** Whether a company that has made the player an offer would still sign: it is not theirs, nothing keeps either of the two, and it has something to gain and to pay with. */
 export function stillOffers(w: World, companyId: Id | null): boolean {
   const c = companyId === null ? undefined : w.companies[companyId], me = w.playerId!;
-  if (c === undefined || isHolding(c) || !isPublic(w) || !isShown(w) || isOurs(w, c)) return false;
+  if (c === undefined || isHolding(c) || !isPublic(w) || !isShown(w) || isOurs(w, c) || nextFaceFrom(w) > w.day) return false;
   const face = faceOf(w, me);
   return isFree(w, c, face) && paysM(w, buyerOf(w, c), face) > 0;
 }
@@ -391,6 +410,7 @@ function goesOn(w: World, c: Company, { personId, feeM }: FaceDeal): boolean {
  */
 export function stepFaces(w: World): void {
   for (const c of everyCompany(w)) {
+    if (c.drawn !== undefined || facesOf(c).length > 0 || isKnownByPlayer(w, c)) countDrawn(w, c);
     if (c.faces === undefined || c.faces.length === 0) continue;
     for (const deal of [...c.faces]) {
       if (deal.feeM > 0 && balance(w, c.id) < 0) end(w, c, deal, 'unpaid');

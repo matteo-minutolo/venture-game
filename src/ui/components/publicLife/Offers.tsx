@@ -71,9 +71,9 @@ function OfferRow({ offer, isShort, me, life, onAnswer, onSaid }: { offer: FaceO
 }
 
 /** Whom to propose themself to: one is chosen, and it goes on as with any offer. */
-function Propose({ listening, onChoose, onCancel }: { listening: readonly FaceOfferView[]; onChoose(offer: FaceOfferView): void; onCancel(): void }) {
+function Propose({ listening, listensIso, onChoose, onCancel }: Pick<PublicLifeView, 'listening' | 'listensIso'> & { onChoose(offer: FaceOfferView): void; onCancel(): void }) {
   return (
-    <Dialog title={t.proposeTitle} text={listening.length === 0 ? t.proposeNone : t.proposeLead} facts={[]} act={() => Promise.resolve(null)} onDone={onCancel} onCancel={onCancel} isOver>
+    <Dialog title={t.proposeTitle} text={listensIso !== null ? fill(t.proposeLater, { date: fmtDate(listensIso) }) : listening.length === 0 ? t.proposeNone : t.proposeLead} facts={[]} act={() => Promise.resolve(null)} onDone={onCancel} onCancel={onCancel} isOver>
       <ul className="public-listening">
         {listening.map((one) => (
           <li key={one.companyId}>
@@ -90,7 +90,7 @@ function Propose({ listening, onChoose, onCancel }: { listening: readonly FaceOf
 
 export function Offers({ life, me, onSaid }: { life: PublicLifeView; me: Me; onSaid(text: string): void }) {
   const [answering, setAnswering] = useState<{ offer: FaceOfferView; startsOpen: boolean } | null>(null), [isProposing, setProposing] = useState(false);
-  const { listening, offers } = life, answer = (offer: FaceOfferView, startsOpen: boolean) => { setProposing(false); setAnswering({ offer, startsOpen }); };
+  const { listening, listensIso, offers } = life, answer = (offer: FaceOfferView, startsOpen: boolean) => { setProposing(false); setAnswering({ offer, startsOpen }); };
   return (
     <section className="public-offers" data-testid="public-offers">
       <header>
@@ -98,7 +98,7 @@ export function Offers({ life, me, onSaid }: { life: PublicLifeView; me: Me; onS
         <button type="button" className="control small" onClick={() => setProposing(true)}>{t.propose}</button>
       </header>
       {offers.length === 0 ? <p className="quiet">{t.none}</p> : <ul>{offers.map((offer) => <OfferRow key={offer.companyId} offer={offer} isShort={offers.length > 1} me={me} life={life} onAnswer={answer} onSaid={onSaid} />)}</ul>}
-      {isProposing && <Propose listening={listening} onChoose={(offer) => answer(offer, false)} onCancel={() => setProposing(false)} />}
+      {isProposing && <Propose listening={listening} listensIso={listensIso} onChoose={(offer) => answer(offer, false)} onCancel={() => setProposing(false)} />}
       {answering !== null && <SignConfirm {...answering} me={me} life={life} onCancel={() => setAnswering(null)} onDone={(done) => { setAnswering(null); onSaid(done); }} />}
     </section>
   );

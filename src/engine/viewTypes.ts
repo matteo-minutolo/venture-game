@@ -2288,6 +2288,8 @@ export interface PublicLifeView {
   /** On the table; and, for whoever proposes themself, those that would listen today, the most first. */
   offers: FaceOfferView[];
   listening: FaceOfferView[];
+  /** From when somebody would again, for whoever has signed too little ago; null if today. */
+  listensIso: string | null;
   /** What being known brings today to the largest company they lead that sells to the public, as a part of its sales in a year; null where there is none, or it brings nothing. */
   clients: { companyId: Id; companyName: string; partY: number } | null;
 }

@@ -710,7 +710,8 @@ function publicDamage(w: World, problems: string[]): void {
   const isSoon = (day: unknown) => Number.isSafeInteger(day) && (day as number) >= 0 && (day as number) <= w.day + MOST_CONTRACT_YEARS * 366;
   const isDeal = (one: unknown) => isRecord(one) && Number.isSafeInteger(one.personId) && isAmount(one.feeM) && isAmount(one.paid) && isPastDay(one.since, w.day) && isSoon(one.until) && (one.renews === undefined || one.renews === true);
   for (const [key, company] of Object.entries<unknown>(w.companies)) {
-    const faces = isRecord(company) ? company.faces : undefined;
+    const { faces, drawn } = isRecord(company) ? company : {};
+    if (drawn !== undefined && !(Number.isFinite(drawn) && (drawn as number) > 0)) problems.push(`companies.${key}.drawn: not the customers that somebody known has brought`);
     if (faces !== undefined && !(Array.isArray(faces) && faces.every(isDeal))) problems.push(`companies.${key}.faces: not who lends their face to it`);
   }
   if (w.player === null) return;

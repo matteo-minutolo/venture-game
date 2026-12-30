@@ -18,6 +18,7 @@ import { fadeOf } from '../../src/engine/ideaWorth';
 import { newId, transfer } from '../../src/engine/ledger';
 import { createPerson } from '../../src/engine/people';
 import { onPlayerPurchase, playerEscrow } from '../../src/engine/playerBooks';
+import { sellsToPublic } from '../../src/engine/publicLife';
 import { hash01 } from '../../src/engine/rng';
 import { appointCeo } from '../../src/engine/team';
 import { ABILITIES, PUBLIC, WORLD } from '../../src/engine/types';
@@ -275,6 +276,8 @@ const GROWN_WORTH: readonly [number, number] = [HEADED_WORTH[0], 285_000_000_00]
  * while hardly anybody comes to lead one by themself in ten years, and most of those who found one lose it. There is time for three.
  */
 export const headOfThree: Arrange = (w, me) => headOf(w, me, HEAD_PART, HEADED_WORTH, (c) => !c.listed && c.stage === 'growth');
+/** The same of three that sell to everybody: what is known of who leads them, and of whoever is in their advertising, counts there more than anywhere. With that part of each. */
+export const headOfThreeShops = (part = HEAD_PART): Arrange => (w, me) => headOf(w, me, part, HEADED_WORTH, (c) => !c.listed && c.stage === 'growth' && sellsToPublic(w, c) >= 0.8);
 /** The same of three that have grown, with that part of each and nobody who has as much: their good years are to the credit of a name (prestige.ts), and those of companies still growing are not. */
 export const headOfThreeGrown = (part: number): Arrange => (w, me) => headOf(w, me, part, GROWN_WORTH, (c) => isEstablished(c) && !isHolding(c) && Object.entries(blocOf(w, c)).every(([id, shares]) => Number(id) === PUBLIC || shares < part * c.sharesOutstanding));
 function headOf(w: World, me: Id, part: number, [least, most]: readonly [number, number], isOne: (c: Company) => boolean): void {

@@ -1,7 +1,8 @@
 /** How well everybody is known by who is no entrepreneur: whom, and why; what it brings to companies that sell to the public, and to fame; and the profile of who is played, with who follows it. */
 import { beforeAll, describe, expect, it } from 'vitest';
 import { rawFittizioIt } from '../../src/datapacks/fittizio-it';
-import { addMonths, ymd } from '../../src/engine/calendar';
+import { addMonths, quarterStart, ymd } from '../../src/engine/calendar';
+import { issueShares } from '../../src/engine/captable';
 import { bearChild } from '../../src/engine/children';
 import { setExtra } from '../../src/engine/columns';
 import { loadDataPack } from '../../src/engine/datapack';
@@ -10,7 +11,9 @@ import { growthParts } from '../../src/engine/financials';
 import { livingCostM } from '../../src/engine/household';
 import { checkInvariants } from '../../src/engine/invariants';
 import { transfer } from '../../src/engine/ledger';
-import { applyCommand } from '../../src/engine/player';
+import { executeIpo } from '../../src/engine/listed';
+import { partnersFor, weddingTerms } from '../../src/engine/marriage';
+import { addPlayer, applyCommand } from '../../src/engine/player';
 import { beginPopularity, followersAt, popularityGoal, popularityOf, popularityStars, publicAttention, publicEvent, publicSalesM, stepPublicMonth, stepPublicYear } from '../../src/engine/publicLife';
 import { attentionOf } from '../../src/engine/roles';
 import { deserialize, serialize } from '../../src/engine/save';
@@ -19,6 +22,7 @@ import { appointCeo } from '../../src/engine/team';
 import { advanceDays } from '../../src/engine/tick';
 import { WORLD } from '../../src/engine/types';
 import type { Company, Id, Presence, World } from '../../src/engine/types';
+import { upgradeLoaded } from '../../src/engine/upgrade';
 import { newsView, publicLifeView } from '../../src/engine/views';
 import { createWorld } from '../../src/engine/worldgen';
 import { addHouses, mkEarning, mkPerson, smallWorld, withPlayer } from './helpers';
@@ -31,6 +35,11 @@ const open = (reach: 'world' | 'player' = 'world', seed = 798) => {
   w.day += 1;
   w.pack.params.publicLife.reach = reach;
   return { w, me: w.playerId!, rules: w.pack.params.publicLife };
+};
+const packOf = (reach: 'none' | 'world') => {
+  const raw = structuredClone(rawFittizioIt) as unknown as { params: { publicLife: { reach: string } } };
+  raw.params.publicLife.reach = reach;
+  return loadDataPack(raw);
 };
 const sound = (w: World) => { expect(checkInvariants(w)).toEqual([]); expect(JSON.stringify(deserialize(serialize(w)))).toBe(JSON.stringify(w)); };
 /** Somebody who leads a grown company that sells so much a year. */
@@ -62,12 +71,12 @@ describe('how well somebody is known', () => {
     // Wealth, by the place it gives among all.
     transfer(w, WORLD, plain, 900_000 * M, 'seed');
     expect(goal(plain)).toBeGreaterThan(0.2);
-    const { ally, heads: [head], children: [[, small]] } = addHouses(w);
+    const { ally, heads: [head], children: [[pia, small]] } = addHouses(w);
     const named = goal(head);
+    // Nobody under age is anything for the public, whatever their name.
+    expect([goal(small), goal(pia) > 0.1]).toEqual([0, true]);
     w.houses[ally]!.prestige = 0;
     expect(named).toBeGreaterThan(goal(head));
-    // Nobody under age is anything for the public.
-    expect(goal(small)).toBe(0);
     expect([...popularityGoal(w).values()].every((x) => x > 0 && x <= 1)).toBe(true);
   });
 
@@ -100,12 +109,20 @@ describe('how well somebody is known', () => {
     expect(checkInvariants(w).filter((one) => one.includes('popularity'))).toEqual([]);
   });
 
+  it('changes nothing of how a world is made: it is the same, but for how well everybody is known', () => {
+    const made = (['none', 'world'] as const).map((reach) => {
+      const w = createWorld(packOf(reach), { seed: 5, scale: 0.2 }), known = Object.values(w.persons).filter(({ repPublic }) => repPublic > 0).length;
+      for (const person of Object.values(w.persons)) person.repPublic = 0;
+      w.pack.params.publicLife.reach = 'none';
+      return { known, bytes: serialize(w) };
+    });
+    expect([made[0]!.known, made[1]!.known > 20, made[0]!.bytes === made[1]!.bytes]).toEqual([0, true, true]);
+  }, 120_000);
+
   describe('in a world as it is played', () => {
     let w: World;
     beforeAll(() => {
-      const raw = structuredClone(rawFittizioIt) as unknown as { params: { publicLife: { reach: string } } };
-      raw.params.publicLife.reach = 'world';
-      w = createWorld(loadDataPack(raw), { seed: 1, scale: 1 });
+      w = createWorld(packOf('world'), { seed: 1, scale: 1 });
     }, 120_000);
     it('the best known are few on the first day', () => {
       const stars = Object.values(w.persons).map(({ repPublic }) => popularityStars(repPublic)), least = (n: number) => stars.filter((one) => one >= n).length;
@@ -233,6 +250,38 @@ describe('the profile of who is played', () => {
     show(w, 'reserved', 0.2);
     publicEvent(w, 'wedding');
     expect(popularityOf(w, me)).toBe(0.2);
+  });
+
+  it('what happens to them is a company of theirs that is listed, and their wedding; and nothing of it to who is private', () => {
+    for (const presence of ['normal', 'reserved'] as const) {
+      const { w, me, rules } = open(), c = leader(w, 'moda', 50 * M, me);
+      issueShares(w, c.id, me, 1_000);
+      transfer(w, WORLD, c.id, 10 * M, 'seed');
+      show(w, presence, 0.2);
+      executeIpo(w, c.id);
+      const listed = popularityOf(w, me);
+      expect(listed).toBeCloseTo(presence === 'normal' ? 0.2 + 0.8 * rules.known.happens.listing : 0.2, 4);
+      const offer = partnersFor(w, 'town', null).find(({ id }) => id === null)!;
+      expect(applyCommand(w, { c: 'meetSomebody', place: 'town', quarter: quarterStart(w.day), sex: null, index: offer.index, cost: offer.cost })).toEqual({ ok: true });
+      Object.assign(w.player!.courtship!, { since: addMonths(w.day, -20), warmth: 95 });
+      expect(applyCommand(w, { c: 'marry', cost: weddingTerms(w)!.cost })).toEqual({ ok: true });
+      expect(popularityOf(w, me) > listed).toBe(presence === 'normal');
+    }
+  });
+
+  it('they begin as known as what they come from makes them; and in a game begun before, everybody does on the day it is opened', () => {
+    const w = createWorld(packOf('world'), { seed: 5, scale: 0.05 });
+    const { start } = w.pack.params.houses.prestige;
+    for (const from of Object.keys(start) as (keyof typeof start)[]) start[from] = 0.8;
+    const me = addPlayer(w, { firstName: 'Ada', lastName: 'Prova', sex: 'f', age: 30, start: 'medium' });
+    expect(popularityOf(w, me)).toBeCloseTo(popularityGoal(w).get(me)!, 4);
+    expect(popularityOf(w, me)).toBeGreaterThan(0.3);
+    const old = open('player').w;
+    expect(Object.values(old.persons).some(({ repPublic }) => repPublic > 0)).toBe(false);
+    upgradeLoaded(old, 17);
+    expect(Object.values(old.persons).some(({ repPublic }) => repPublic > 0)).toBe(false);
+    upgradeLoaded(old, 16);
+    expect(Object.values(old.persons).filter(({ repPublic }) => repPublic > 0).length).toBeGreaterThan(5);
   });
 
   it('is told when it makes a star more or less, and has a point for each year; how much they are believed goes back to what it was', () => {

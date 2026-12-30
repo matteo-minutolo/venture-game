@@ -268,7 +268,7 @@ export const PASSAGE = {
   Courtship: each(['withId', 'since', 'warmth', 'lately', 'proposed'], 'ends', 'the other is free', 'household.endCourtship'),
   PublicLife: {
     ...each(['presence', 'care', 'credit', 'since', 'before'], 'begins', 'private, and believed as anybody, until they say otherwise', 'publicLife.passPublic'),
-    followers: line('passes', 'a part of them (`PublicParams.heir`)', 'publicLife.passPublic'),
+    followers: line('passes', 'a part of them (`PublicParams.heir`); none to who is under age', 'publicLife.passPublic'),
     earned: line('passes', 'of the dynasty', 'publicLife.passPublic'), years: line('passes', 'each says whom it is about', 'publicLife.passPublic'),
     told: line('ends', 'what was said was of the one before', 'publicLife.passPublic'),
   },

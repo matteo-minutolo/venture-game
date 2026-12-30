@@ -17,7 +17,7 @@ export const PUBLIC_LIFE_FOR_OLD_GAMES = {
   care: { costM: [0, 20000, 50000, 200000, 600000, 1500000], attention: 0.25 },
   pace: { growY: 0.45, fadeY: 0.12, popularityY: 0.25 },
   fame: { upY: 0.05, upTo: 0.75 },
-  clients: { part: 0.5, sectors: { alimentare: 1, moda: 1, media: 1, distribuzione: 0.8, turismo: 1, automotive: 0.5, software: 0.3 }, others: 0.05, centre: [0.007, 0.13] },
+  clients: { part: 0.5, sectors: { alimentare: 1, moda: 1, media: 1, distribuzione: 0.8, turismo: 1, automotive: 0.5, software: 0.3 }, others: 0.05, centre: [0.005, 0.09] },
   market: { ofGain: 0.4, ofCash: 0.05, ofSales: 0.01, want: { idea: 0, seed: 0.3, early: 0.8, growth: 1, mature: 0.7, decline: 0.3 }, leastStars: 1, spread: 0.25, asks: 0.7 },
   credit: { start: 0.7, each: 0.08, clash: 0.15, backY: 0.2 },
   faces: { most: 3, years: 1, again: [1, 0.5, 0.25], own: 0.5, friend: 0.2, scandalMonths: 6 },

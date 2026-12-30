@@ -74,8 +74,12 @@ describe('the family of who is played', () => {
     expect(isGreat(w, mine)).toBe(false);
     expect(houseView(w, me, mine)!.rise).toMatchObject({ counts: true, known: false });
     w.persons[me]!.repIndustry = 0.55;
+    // Where there is public life, and they show themself, more people know them for it.
+    w.pack.params.publicLife.reach = 'world';
+    w.player!.publicLife.presence = 'normal';
     months(w, 1);
     expect(isGreat(w, mine)).toBe(true);
+    expect(w.persons[me]!.repPublic).toBeCloseTo(w.pack.params.publicLife.known.happens.greatHouse, 4);
     expect(told(w, 'houseRose').map(({ data }) => [data.why, data.first])).toEqual([['name', 1]]);
     expect(greatDayOf(w.news.at(-1)!)).toBe('greatHouse');
     expect(workToday(w).great.days).toEqual([expect.objectContaining({ kind: 'greatHouse', house: { familyId: mine, name: w.families[mine]!.name }, why: 'name', relation: 'self' })]);

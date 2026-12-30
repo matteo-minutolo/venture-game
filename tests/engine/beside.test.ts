@@ -3,7 +3,7 @@
  * and the player has a family and holdings, is one of the great families and does a little of everything; people agree to vote as one, and fall out; saved and opened again too.
  */
 import { describe, expect, it } from 'vitest';
-import { everyPerson, personOf, postsHeld } from '../../src/engine/beside';
+import { companiesInOrder, companyAt, everyPerson, howMany, isAtWork, personOf, postsHeld, tallyOfPosts } from '../../src/engine/beside';
 import { hasOutsideHolder, planSeats, seatClaims, stands, syncBoard } from '../../src/engine/board';
 import { hash01 } from '../../src/engine/rng';
 import { issueShares, transferShares } from '../../src/engine/captable';
@@ -20,7 +20,9 @@ import { agreeOn, endPact, pactOf } from '../../src/engine/pacts';
 import { applyCommand } from '../../src/engine/player';
 import { transfer } from '../../src/engine/ledger';
 import { commit, isFull, withdraw } from '../../src/engine/rounds';
+import { attentionCost, attentionOf } from '../../src/engine/roles';
 import { deserialize, serialize } from '../../src/engine/save';
+import { studyAttention } from '../../src/engine/study';
 import { whatHappens } from '../../src/engine/setbacks';
 import { buryDead, advanceDay } from '../../src/engine/tick';
 import { annualProfit, annualRevenue, trueValuation } from '../../src/engine/valuation';
@@ -29,8 +31,26 @@ import type { Command, Company, World } from '../../src/engine/types';
 import { addGroups, addHouses, addLegacy, smallWorld, withPlayer } from './helpers';
 import { estateMovesOf, movesOf } from './playOn';
 
-/** People and posts by id and in order; and nobody who is no more. */
+/** Companies by id and in order, and those of every id there has been; then it is asked of ids that nobody has yet, and of funds, who have no posts: there is nothing there today, and may be tomorrow. */
+function checkCompanies(w: World): void {
+  expect(companiesInOrder(w)).toEqual(w.companyIds.map((id) => w.companies[id]));
+  for (const table of [w.companies, w.tombstones, w.funds]) for (const key in table) if (companyAt(w, Number(key)) !== w.companies[Number(key)]) throw new Error(`company ${key} is not that of the world`);
+  for (let id = w.nextId; id < w.nextId + 400; id++) expect([companyAt(w, id), personOf(w, id), postsHeld(w, id), tallyOfPosts(w, id)]).toEqual([undefined, undefined, undefined, 0]);
+  for (const key in w.funds) expect([personOf(w, Number(key)), postsHeld(w, Number(key))]).toEqual([undefined, undefined]);
+}
+
+/** The points of their posts, one after the other. */
+const pointsOf = (w: World, id: number) => (w.roles[id] ?? []).reduce((sum, role) => sum + attentionCost(w, role), studyAttention(w, id));
+
+/** People and posts by id and in order, and how many posts of each kind; and nobody who is no more. */
 function checkPeople(w: World, gone: readonly number[]): void {
+  checkCompanies(w);
+  for (const key in w.persons) {
+    const id = Number(key), posts = w.roles[id] ?? [], tally = tallyOfPosts(w, id);
+    for (const kind of ['ceo', 'cLevel', 'chair', 'director'] as const) if (howMany(tally, kind) !== posts.filter((post) => post.kind === kind).length) throw new Error(`person ${id}: not so many posts of ${kind}`);
+    if (isAtWork(tally) !== posts.some(({ kind }) => kind === 'ceo' || kind === 'cLevel')) throw new Error(`person ${id}: at work or not`);
+    if (id !== w.playerId && attentionOf(w, id) !== pointsOf(w, id)) throw new Error(`person ${id}: their posts take ${pointsOf(w, id)}`);
+  }
   expect(everyPerson(w)).toEqual(Object.values(w.persons));
   for (const key in w.persons) {
     const id = Number(key);

@@ -211,7 +211,6 @@ export function bornHolding(w: World, { name, ceoId, logo }: { name: string; ceo
     },
   };
   w.companies[c.id] = c;
-  companyCame(w, c.id);
   w.holdingIds.push(c.id);
   countName(w, name, 1);
   addRole(w, { personId: ceoId, companyId: c.id, kind: 'ceo', area: null, sinceDay: w.day });

@@ -410,7 +410,8 @@ function starRange(value: number, u: number, half: number): StarRange {
 function lookAt(w: World, observerId: Id, personId: Id, byPost = true): { level: number; eyes: Id } {
   // They see themself as anybody who has long been beside them would, wherever they work.
   let level: number = observerId === personId ? LEVEL.seniorHolder : LEVEL.outsider;
-  if (observerId !== personId) {
+  // Nobody in particular is within no company: it is asked for every salary.
+  if (observerId !== personId && observerId !== WORLD) {
     if (observerId === w.playerId && isKinId(personId) && kinOf(w, observerId).children.includes(personId)) {
       // The player knows their children: as they grow up a little, then as somebody they have worked with.
       if (isMinor(w, personId)) return { level: LEVEL.parent, eyes: observerId };

@@ -5,7 +5,7 @@ import { everyPerson } from '../beside';
 import { seenOpinion, tieWith } from '../bonds';
 import { playedHouse } from '../houses';
 import { houseName, houseOf } from '../houses';
-import { isReal } from '../identities';
+import { hasRealName } from '../identities';
 import { relationOf } from '../kin';
 import { abilityStars, abilityView } from '../knowledge';
 import { beliefOf, buyerOf, faceAnswer, facesOf, facesBlock, fitOf, isKnownFace, isVoted, faceMarket, moreFrom } from '../faces';
@@ -63,7 +63,7 @@ function rankOf(w: World, id: Id, wanted: readonly string[]): number {
 }
 
 /** What they think of the player, as far as it may be said: of who has a real name and would not come nothing is, not even by the place they are put in (R304). */
-const opinionToSay = (w: World, id: Id, comes: boolean): number | null => (!comes && isReal(w, id) ? null : seenOpinion(w, id)?.value ?? null);
+const opinionToSay = (w: World, id: Id, comes: boolean): number | null => (!comes && hasRealName(w, id) ? null : seenOpinion(w, id)?.value ?? null);
 
 interface Found { rank: number; id: Id; answer: Answer; looks: number; opinion: number | null }
 
@@ -87,11 +87,11 @@ const OF_THE_MIND: readonly WhyNot[] = ['dislikes', 'rival', 'feud'];
 type No = Extract<SoughtView['answer'], { comes: false }>;
 /** Of who has a real name, no more than that they are not there to be had now; nor that friendship between the two would be rare (R304). */
 function refusalOf(w: World, id: Id, { why, unless: { isRare, ...unless }, house }: No): No {
-  if (!isReal(w, id)) return { comes: false, why, unless: { ...unless, ...(isRare === true && { isRare }) }, ...(house !== undefined && { house }) };
+  if (!hasRealName(w, id)) return { comes: false, why, unless: { ...unless, ...(isRare === true && { isRare }) }, ...(house !== undefined && { house }) };
   return OF_THE_MIND.includes(why) ? { comes: false, why: 'unavailable', unless: {} } : { comes: false, why, unless };
 }
 /** And what they are to the player, beside a refusal: the same. */
-const untold = (w: World, id: Id): Partial<Pick<SoughtView, 'tie'>> => (isReal(w, id) && tieWith(w, id)?.tie === 'rival' ? { tie: null } : {});
+const untold = (w: World, id: Id): Partial<Pick<SoughtView, 'tie'>> => (hasRealName(w, id) && tieWith(w, id)?.tie === 'rival' ? { tie: null } : {});
 
 function viewOf(w: World, obs: Id, place: Place, { id, answer, opinion }: Found): SoughtView {
   const { c, post } = place, familyId = houseOf(w, id);

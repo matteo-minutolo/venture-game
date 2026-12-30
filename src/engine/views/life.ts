@@ -4,12 +4,13 @@ import { addMonths, isoFromDay, ymd } from '../calendar';
 import { companiesOf, holdersOf } from '../captable';
 import { besidePlayer } from '../discovery';
 import { friendshipSeen, gesturesFor } from '../gestures';
+import { hasRealName } from '../identities';
 import type { LifeEffect } from '../lifeCatalogue';
 import { relationOf } from '../kin';
 import { balance } from '../ledger';
 import { lifeDefOf, lifeGoesOn, lifeRisk, moneyOf, openLifeCards, openOptions } from '../lifeEvents';
 import { age, personName } from '../people';
-import { mainPostOf, personRef } from '../teamViews';
+import { mainPostOf, personRef, reasonsToTell } from '../teamViews';
 import type { DayMoment, Id, LifeCard, Moment, World } from '../types';
 import type { BusyView, LifeCardView, LifeOptionView, LifeStake, LoanView, MomentView, OpinionView, PeopleGroup, PeopleSort, PeopleView, PersonView } from '../viewTypes';
 import { byItalian, stateOf } from './common';
@@ -111,7 +112,7 @@ export function opinionView(w: World, obs: Id, personId: Id): OpinionView | null
   return {
     value: opinion.value,
     tie: tie === null ? null : { tie: tie.tie, sinceIso: isoFromDay(tie.since), teaches: tie.teaches ?? null },
-    reasons: opinion.reasons.map(({ kind, value, day, companyId, cardId }) => ({
+    reasons: reasonsToTell(w, personId, opinion.reasons).map(({ kind, value, day, companyId, cardId }) => ({
       kind, value, dateIso: day === null ? null : isoFromDay(day), companyName: nameOf(w, companyId), cardId,
     })),
   };
@@ -122,7 +123,7 @@ export function gestureViews(w: World, obs: Id, personId: Id): PersonView['gestu
   const { gestures: { restMonths }, ties: { mentorFrom } } = w.pack.params.bonds;
   const thinks = seenOpinion(w, personId)?.value ?? 0;
   return gesturesFor(w, personId).map(({ via, ...gesture }) => {
-    const last = w.player!.favours[via ?? personId], friendship = gesture.how === 'time' ? friendshipSeen(w, personId) : null;
+    const last = w.player!.favours[via ?? personId], seen = gesture.how === 'time' ? friendshipSeen(w, personId) : null, friendship = seen === 'unlike' && hasRealName(w, personId) ? 'rare' : seen;
     return {
       ...gesture, via: via === null ? null : { id: via, name: personName(w, via) ?? '' },
       ...(gesture.block === 'askedLately' && last !== undefined && { againIso: isoFromDay(addMonths(last, restMonths)) }),

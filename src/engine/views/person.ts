@@ -17,8 +17,7 @@ import { age, personName, whoIs } from '../people';
 import { hasFoundedIn, isInReign, isLeftThatDay, reignsOf } from '../reigns';
 import type { Reign } from '../reigns';
 import { rolesOf } from '../roles';
-import { traitsSeen } from '../traits';
-import { beganFor, personFacts, realNameOf } from '../teamViews';
+import { beganFor, personFacts, realNameOf, traitsTold } from '../teamViews';
 import type { Day, Id, LostWhy, Past, PastPost, Person, Relation, Tie, World } from '../types';
 import type { FacesView, LifeKind, LifeLine, PersonView } from '../viewTypes';
 import { byItalian, publicValue, stateOf } from './common';
@@ -43,11 +42,10 @@ export function personView(w: World, obs: Id, id: Id): PersonView | null {
   const person = whoIs(w, id);
   const facts = personFacts(w, obs, id);
   if (person === null || facts === null) return null;
-  const isTold = person.deathDay === null && realNameOf(w, person) !== 'whole';
   const owes = loanViews(w, obs, id);
   const relation = stateOf(w, obs) === null || realNameOf(w, person) === 'whole' ? null : relationOf(w, obs, id);
   const house = person.deathDay === null ? houseRefOf(w, id) : null;
-  const { known, more } = isTold ? traitsSeen(w, obs, id) : { known: [], more: false };
+  const { known, more } = person.deathDay === null ? traitsTold(w, obs, id) : { known: [], more: false };
   return {
     ...facts, family: familyOf(w, person), owns: ownsOf(w, person), ...wealthOf(w, obs, person), life: lifeOf(w, obs, person),
     ...(relation !== null && { relation }), traits: known, moreTraits: more, origin: originOf(w, person),

@@ -25,7 +25,8 @@ const A_POINT = 0.01;
 const [LEAST, MOST] = [0.05, 0.95];
 const LIKELY = 0.7, OPEN = 0.4;
 
-export type Friendship = 'unlike' | 'distant' | 'recent' | 'possible' | 'spread' | 'near';
+/** `rare`: as `unlike`, of who has a real name, of whom it is not said for what (views/life.ts). */
+export type Friendship = 'unlike' | 'rare' | 'distant' | 'recent' | 'possible' | 'spread' | 'near';
 
 /** Something the player may ask of somebody today, or why not; said to them whole, but for how it is likely to end, in a word. */
 export interface Gesture {

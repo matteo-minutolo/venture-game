@@ -84,7 +84,7 @@ Misure e trucchi provati sono in `docs/calibrazione-strato-4d.md`.
 - **Guidare vale più che possedere.** Se è sbagliata: hai tante quote, e il nome non cresce.
 - **Un'alleanza non fa mai regali.** Sposta solo chi era in dubbio. Se è sbagliata: sposarsi con una grande famiglia ti sembra inutile.
 - **Separarsi fa nascere una lite**, e costa un po' di prestigio a tutte e due. Se è sbagliata: ti sembra una punizione.
-- **Le aziende restano a chi porta avanti il nome.** Quando le ereditava anche chi si sposava in un'altra famiglia, i matrimoni rendevano più di tutto il resto. Se è sbagliata: ti sembra ingiusto con chi se ne va.
+- **Le aziende restano a chi porta avanti il nome.** Quando le ereditava anche chi si sposava in un'altra famiglia, dopo un secolo i matrimoni rendevano più di tre volte tanto. Se è sbagliata: ti sembra ingiusto con chi se ne va.
 - **Sposare bene è una strada del gioco.** È lenta: serve una vita, e quello che eredita chi hai sposato arriva ai vostri figli, non a te. Sono soldi, non aziende. Se è sbagliata: chi sposa bene va più lontano di chi fonda bene.
 - **Al posto di un bambino che guida la famiglia risponde un adulto.** Se è sbagliata: non capisci con chi parli.
 

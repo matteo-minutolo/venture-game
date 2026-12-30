@@ -78,7 +78,7 @@ Trenta mondi, sessant'anni. L'anno di mezzo conta anche i mondi in cui non succe
 | Il nome di chi guida | 1,4 punti l'anno | 1,6 punti l'anno* | senza, chi costruisce bene ci metteva 5 anni in più |
 | Liti per un mercato | non c'erano | 30%* delle volte che una toglie all'altra un mercato | c'erano quasi solo separazioni |
 | Alleanze di una famiglia | quattro | due*, la tua quattro* | nel mondo erano fino a 24 |
-| Che cosa eredita chi si è sposato in un'altra famiglia | la sua parte di tutto | la sua parte dei soldi, nessuna azienda* | sposarsi bene rendeva più di tutto il resto |
+| Che cosa eredita chi si è sposato in un'altra famiglia | la sua parte di tutto | la sua parte dei soldi, nessuna azienda* | dopo un secolo i matrimoni rendevano più di tre volte |
 
 ## Trucchi provati
 
@@ -100,9 +100,9 @@ Trenta mondi, salvo dove è scritto. «Volte» vuol dire: rispetto a chi vive la
 
 **L'ultima regola cambiata.** Le famiglie lasciano le aziende a chi porta avanti il loro nome. A chi si sposa in un'altra famiglia va la sua parte dei soldi, uguale a quella degli altri. Prima ereditava anche le aziende.
 
-- **Con la regola di prima, sposarsi bene era la strada migliore di tutte.** Chi si faceva alleati con i matrimoni, dopo un secolo aveva 3,4 volte quello che ha chi vive la stessa vita senza farlo.
+- **Con la regola di prima** chi si faceva alleati con i matrimoni, dopo un secolo, aveva 3,4 volte quello che ha chi vive la stessa vita senza farlo.
 - **Adesso ne ha circa il doppio, e lo abbiamo accettato.** La misura è incerta: il valore vero può stare fra 1,1 e 4,4. Per quarant'anni non cambia quasi niente (1,1 volte).
-- **Anche togliendo loro tutta l'eredità resterebbe 1,9.** Il resto viene dai matrimoni stessi: figli, inviti, conoscenze.
+- **Anche togliendo a chi se ne va tutta l'eredità resterebbe 1,9.** Quindi il resto non viene quasi mai da lì. Da dove venga non l'abbiamo trovato: comprare dagli alleati ne spiega al massimo una parte.
 - **Il mondo non se ne accorge**: le famiglie cadono, si alleano e litigano come prima.
 
 ### Sposare bene

@@ -160,3 +160,5 @@
 .house-worth small { display: block; font-size: 12px; }
 .house-tie.may { color: var(--good); }
 .search-house { flex: none; align-self: center; line-height: 0; }
+
+.house-rise + p { margin-top: 8px; font-weight: 600; }

@@ -28,7 +28,7 @@ const SORTS: readonly HouseSort[] = ['name', 'worth', 'prestige', 'companies'];
 const tieText = ({ tie, isMine, mayAlly }: HouseRow): string => (isMine ? t.mine : tie === null ? mayAlly === true ? t.mayAlly : t.noTie : fill(t.tie[tie.kind], { year: yearOf(tie.sinceIso) }));
 
 function Row({ row, isChosen, tab }: { row: HouseRow; isChosen: boolean; tab: Record<string, unknown> }) {
-  const { name, head, prestige, worth, companies, tie, isMine, mayAlly } = row, own = ownText(row);
+  const { name, head, prestige, worth, companies, tie, isMine, mayAlly } = row, own = ownText(row, t.ownShort);
   return (
     <button {...tab} type="button" className={`house-row${isChosen ? ' chosen' : ''}${isMine ? ' mine' : ''}`}>
       <span className="house-who">

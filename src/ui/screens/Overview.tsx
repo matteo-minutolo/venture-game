@@ -1,3 +1,4 @@
+import type { Id } from '../../engine/types';
 import type {
   CharacterView, DealsView, DecisionsView, LifeCardView, MotionView, OverviewView, PortfolioRow, RoundView, RulesView, SetbackView,
 } from '../../engine/viewTypes';
@@ -129,7 +130,7 @@ function CanChoose() {
 }
 
 /** The first steps, until the player has taken one. */
-function Begin() {
+function Begin({ houseId }: { houseId: Id | undefined }) {
   return (
     <Panel title={t.begin}>
       <ol className="steps">
@@ -139,6 +140,7 @@ function Begin() {
         <li>
           {t.beginSteps.market} <Link to="market">{t.beginLinks.market}</Link>
         </li>
+        {houseId !== undefined && <li>{t.beginSteps.houses} <Link to="family" params={{ houseId }}>{t.beginLinks.houses}</Link></li>}
         <li>{t.beginSteps.time}</li>
       </ol>
     </Panel>
@@ -238,7 +240,7 @@ export function Overview() {
         </div>
         <div>
           {life.length + setbacks.length + pending.length + pendingRounds.length > 0 && <Pending life={life} setbacks={setbacks} motions={pending} rounds={pendingRounds} />}
-          {isNew ? <Begin /> : <Ongoing deals={going} />}
+          {isNew ? <Begin houseId={overview.answer!.value.houseId} /> : <Ongoing deals={going} />}
         </div>
       </div>
     </section>

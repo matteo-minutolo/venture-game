@@ -18,12 +18,12 @@ export const housesPage = {
     /** Of one still small: what may become of a part of it. */
     young: 'È ancora piccola: può fallire, o la tua parte può scendere sotto {part} quando entrano altri soci.',
     /** Whether somebody of theirs could be met and married today. */
-    free: { yes: 'Fra i {name} oggi c’è qualcuno che potresti sposare.', no: 'Fra i {name} oggi nessuno è libero di sposarti.' },
+    free: { title: 'Con qualcuno da sposare', yes: 'Fra i {name} oggi c’è qualcuno che potresti sposare.', no: 'Fra i {name} oggi nessuno è libero di sposarti.' },
   },
   /** What it takes to be one, by the measure of the others. */
   rise: {
     notYet: 'Non è ancora una grande famiglia.', lost: 'Non è più una grande famiglia, ma può tornare a esserlo.', row: 'La tua famiglia, che oggi non è fra le grandi',
-    title: 'Che cosa serve per diventarlo', done: 'Fatto', todo: 'Manca',
+    title: 'Che cosa serve per diventarlo', done: 'Fatto', todo: 'Manca', soon: 'Se niente cambia, lo diventa il primo giorno del mese prossimo.',
     counts: 'Avere più voti di chiunque altro in un’azienda matura o in borsa, e almeno {part}. L’azienda deve contare nel suo settore: almeno {weight} di quello che si vende.',
     /** After the company; `{part}` with its article. */
     nearest: ['Oggi la meno cara è', '{part} costa circa {cost}, in borsa.', '{part} costa circa {cost}, da più soci.'], light: 'pesa ancora poco nel suo settore',
@@ -47,7 +47,7 @@ export const housesPage = {
   /** Of the player's: how far its name can go. */
   limit: { can: 'Con le aziende di oggi, se vanno bene, può arrivare a {stars} stelle.', canOne: 'Con le aziende di oggi, anche se vanno bene, resta a una stella.', there: 'Con le aziende di oggi non può salire di più: servono altre aziende importanti, o guidarne una.', none: 'Oggi nessuna azienda lo fa salire.' },
   /** Of what the family has, what is of who plays. */
-  ownPart: 'di cui tuoi circa {worth}', mayAlly: 'Potete allearvi',
+  ownPart: 'di cui tuoi circa {worth}', /** The same in a row, where there is little room. */ ownShort: 'tuoi circa {worth}', mayAlly: 'Potete allearvi',
   fading: 'Il loro nome si sta spegnendo: se niente cambia, fra qualche anno non saranno più fra le grandi famiglie.',
   /** Of the player's own, with what would hold it up. */
   fadingMine: 'Il nome della tua famiglia si sta spegnendo: se niente cambia, fra qualche anno non sarà più fra le grandi. Per restarci dovete avere, tutti insieme, più voti di chiunque altro in un’azienda matura o in borsa, e almeno {part}. Va bene anche un’azienda che pesa poco nel suo settore. Soldi e fama non bastano.',
@@ -73,7 +73,11 @@ export const housesPage = {
   } satisfies Record<HouseTie['kind'], string>,
   until: { alliance: 'Dura almeno fino al {date}: un matrimonio fra voi la tiene viva più a lungo.', feud: 'Se non succede altro, si spegne da sola il {date}.' } satisfies Record<HouseTie['kind'], string>,
   ally: { act: 'Proponi un’alleanza', title: 'Un’alleanza con i {name}', text: 'Da oggi le vostre famiglie sono alleate: quando sono in dubbio, i {name} stanno più volentieri dalla tua parte, e tu puoi conoscere chi conoscono loro. Non costa niente.', done: 'Tu e i {name} siete alleati.', can: 'Avete già qualcosa in comune: puoi proporre un’alleanza.' },
-  peace: { act: 'Offri la pace: {cost}', title: 'Fare pace con i {name}', text: 'Paghi {cost} alla famiglia, e la lite finisce oggi.', done: 'Hai fatto pace con i {name}.', note: 'La pace costa {cost}: vanno alla famiglia. Con gli anni costa meno.', short: 'In cassa non ne hai abbastanza.' },
+  peace: {
+    /** While it cannot be offered; from when; or what to do first, with who decides for them. */
+    plain: 'Offri la pace', from: 'Potrai offrirla dal {date}.', first: 'Prima bisogna che cambi idea: dalla scheda di {name} chiedi di fare pace, o di passare del tempo insieme. Può dire di no, e volerci qualche anno.', toCard: 'Vai alla scheda di {name}',
+    act: 'Offri la pace: {cost}', title: 'Fare pace con i {name}', text: 'Paghi {cost} alla famiglia, e la lite finisce oggi.', done: 'Hai fatto pace con i {name}.', note: 'La pace costa {cost}: vanno alla famiglia. Con gli anni costa meno.', short: 'In cassa non ne hai abbastanza.',
+  },
 
   people: 'Chi sono', ofHead: '{relation} di {name}', leftBy: { m: 'sposato in un’altra famiglia', f: 'sposata in un’altra famiglia' }, theHead: 'guida la famiglia', more: 'e altri {n}',
   companies: 'Le aziende dove contano di più', companiesMine: 'Le aziende dove conta di più',

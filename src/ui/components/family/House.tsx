@@ -12,6 +12,7 @@ import { fillFamily } from '../../../i18n/surnames';
 import { useStore } from '../../store';
 import { MarkedLink } from '../CompanyMark';
 import { ProposalButton } from '../ConfirmDialog';
+import { Link } from '../Link';
 import { longDate, moneyText, nameOf, yearOf } from '../estate/words';
 import { FamilyMark } from '../person/FamilyMark';
 import { PersonFace } from '../person/Portrait';
@@ -30,8 +31,8 @@ const placeOf = (relation: string): number => { const at = NEAREST.indexOf(relat
 const reasonOf = ({ kind, why, market }: HouseTieView): string => (why === 'market' ? marketText(market!) : t.reasons[why === 'card' && kind === 'feud' ? 'insult' : why]);
 
 /** Of what the player's family has, what is of who plays, where the others have a good part of it; nothing for any other. */
-export function ownText({ own, worth: { low, high } }: HouseRow): string | null {
-  return own === undefined || own.low + own.high >= MOSTLY * (low + high) ? null : fill(t.ownPart, { worth: moneyText(Math.max(0, own.low + own.high) / 2) });
+export function ownText({ own, worth: { low, high } }: HouseRow, words: string = t.ownPart): string | null {
+  return own === undefined || own.low + own.high >= MOSTLY * (low + high) ? null : fill(words, { worth: moneyText(Math.max(0, own.low + own.high) / 2) });
 }
 const ownPart = (house: HouseRow): string => { const own = ownText(house); return own === null ? '' : ` (${own})`; };
 
@@ -63,7 +64,7 @@ function Way({ way: { part, companies, partner } }: { way: NonNullable<HouseView
 }
 
 /** How the two stand, since when and why, what comes of it, how long it lasts, and what may be asked. */
-function Between({ house: { familyId, name, tie, may, way, past } }: { house: HouseView }) {
+function Between({ house: { familyId, name, tie, may, way, past, head, speaker } }: { house: HouseView }) {
   const cash = useStore((s) => s.header?.cash ?? 0), tellDone = useStore((s) => s.tellDone), words = { name };
   // The button that did it goes, once what it has done is on the page: the keyboard begins again from what there is between the two.
   const heading = useRef<HTMLHeadingElement>(null), hasAsked = useRef(false);
@@ -74,6 +75,8 @@ function Between({ house: { familyId, name, tie, may, way, past } }: { house: Ho
     heading.current?.focus();
   });
   const { alliance, peace } = may, isShort = peace !== null && peace.cost > cash, price = peace === null ? '' : fmtExactMoney(peace.cost);
+  /** Who answers for them, and would have to think better of the player. */
+  const answers = speaker ?? head.person;
   return (
     <section className={`house-between${tie === null ? '' : ` ${tie.kind}`}`}>
       <h3 ref={heading} tabIndex={-1}>{t.between}</h3>
@@ -95,10 +98,11 @@ function Between({ house: { familyId, name, tie, may, way, past } }: { house: Ho
       {peace !== null && (
         <div className="house-peace">
           <ProposalButton
-            label={fill(t.peace.act, { cost: moneyText(peace.cost) })} disabled={peace.block !== null || isShort} onDone={said}
+            label={peace.block !== null ? t.peace.plain : fill(t.peace.act, { cost: moneyText(peace.cost) })} disabled={peace.block !== null || isShort} onDone={said}
             proposal={{ title: fillFamily(t.peace.title, words), text: fill(t.peace.text, { cost: price }), facts: [{ label: it.action.cashAfter, value: fmtExactMoney(cash - peace.cost) }], command: { c: 'offerPeace', familyId, cost: peace.cost }, quiet: true, done: fillFamily(t.peace.done, words) }}
           />
-          <p className="quiet">{peace.block !== null ? it.errors[peace.block] : isShort ? t.peace.short : fill(t.peace.note, { cost: price })}</p>
+          <p className="quiet">{peace.block !== null ? [it.errors[peace.block], peace.fromIso !== undefined && fill(t.peace.from, { date: longDate(peace.fromIso) }), peace.block === 'houseBitter' && fill(t.peace.first, { name: nameOf(answers) })].filter(Boolean).join(' ') : isShort ? t.peace.short : fill(t.peace.note, { cost: price })}</p>
+          {peace.block === 'houseBitter' && <p><Link to="person" params={{ personId: answers.id, ask: true }}>{fill(t.peace.toCard, { name: nameOf(answers) })}</Link></p>}
         </div>
       )}
     </section>
@@ -155,7 +159,7 @@ function Others({ ties, isMine, onSee }: { ties: readonly HouseTieView[]; isMine
 }
 
 /** Why these families matter, what an ally does and how one begins: on the page with which all of it opens. */
-function Start({ part, years, nearest, grown }: NonNullable<HouseView['begin']>) {
+function Start({ part, years, nearest, grown, free }: NonNullable<HouseView['begin']>) {
   const words = { part: fmtPctWithArticle(part), years: fmtNumber(years) };
   const costOf = ({ isListed, cost }: DoorView) => fill(isListed ? t.way.listed : t.way.private, { cost: moneyText(cost) });
   const isFree = ({ hasFree, name }: DoorView) => hasFree !== undefined && ` ${fillFamily(hasFree ? t.start.free.yes : t.start.free.no, { name })}`;
@@ -170,7 +174,7 @@ function Start({ part, years, nearest, grown }: NonNullable<HouseView['begin']>)
           </dd>
         </div>
       ))}
-        {([[t.start.nearest, nearest], [t.start.grown, grown]] as const).map(([head, door]) => door !== undefined && (
+        {([[t.start.nearest, nearest], [t.start.grown, grown], [t.start.free.title, free]] as const).map(([head, door]) => door !== undefined && (
           <div key={head}>
             <dt>{head}</dt>
             <dd><MarkedLink id={door.company.id} name={door.company.name} />, {fillFamily(t.start.of, { name: door.name })} {costOf(door)}.{door.isYoung === true && ` ${fill(t.start.young, words)}`}{(door === nearest || door.familyId !== nearest?.familyId) && isFree(door)}</dd>
@@ -185,7 +189,7 @@ function Start({ part, years, nearest, grown }: NonNullable<HouseView['begin']>)
 const limitText = (prestige: number, limit: number | null): string =>
   (limit === null ? t.limit.none : prestige >= limit && prestige > 1 ? t.limit.there : limit === 1 ? t.limit.canOne : fill(t.limit.can, { stars: fmtStars(limit) }));
 
-/** What makes a family great, and what of it that of the player has. */
+/** What makes a family great, and what of it that of the player has; and, if it lacks nothing, when it will be one: it is looked at on the first of each month. */
 function Rise({ rise: { votes, weight, richest, stars, counts, known, fame, nearest } }: { rise: NonNullable<HouseView['rise']> }) {
   const words = { part: fmtPctWithArticle(votes), weight: weightText(weight), n: fmtNumber(richest), stars: fmtStars(stars), fame: fmtStars(fame) };
   return (
@@ -196,6 +200,7 @@ function Rise({ rise: { votes, weight, richest, stars, counts, known, fame, near
           <li key={line} className={isDone ? 'is-there' : 'is-missing'}><strong>{isDone ? t.rise.done : t.rise.todo}</strong> <span>{fill(line, words)}{i === 0 && !isDone && nearest !== undefined && <> {t.rise.nearest[0]} <MarkedLink id={nearest.company.id} name={nearest.company.name} />: {fill(t.rise.nearest[nearest.isListed ? 1 : 2], { part: fmtPctWithArticle(nearest.part), cost: moneyText(nearest.cost) })}</>}</span></li>
         ))}
       </ul>
+      {counts && known && <p>{t.rise.soon}</p>}
     </section>
   );
 }

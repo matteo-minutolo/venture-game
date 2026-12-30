@@ -7,6 +7,9 @@
 import { isFarId } from './holdingIds';
 import type { Company, Id, Person, Role, RoleKind, World } from './types';
 
+/** How long to make a list that has to hold that id: ids only grow, and after a century most of the places are of who is no more. */
+export const roomFrom = (id: Id): number => Math.max(1_024, Math.ceil(1.25 * id));
+
 /** What is known of a table: what has been asked of it, by id, but for the ids far above the others; also that there is nothing, which is asked of every fund that looks at a company. */
 class Beside<T> {
   private byId: (T | null | undefined)[] = [];
@@ -23,7 +26,7 @@ class Beside<T> {
     const one = this.table[id];
     if (id >= this.byId.length) {
       // Made with room for more: a list that is written far beyond its end becomes a dictionary as well.
-      const longer = new Array<T | null | undefined>(Math.max(1_024, 2 * id));
+      const longer = new Array<T | null | undefined>(roomFrom(id));
       for (let i = 0; i < this.byId.length; i++) longer[i] = this.byId[i];
       this.byId = longer;
     }
@@ -110,7 +113,7 @@ class Posts extends Beside<Role[]> {
     for (const { kind } of this.get(id) ?? []) sum += EACH[kind];
     if (!isKept) return sum;
     if (id >= this.tallies.length) {
-      const longer = new Int32Array(2 * id);
+      const longer = new Int32Array(roomFrom(id));
       longer.set(this.tallies);
       this.tallies = longer;
     }

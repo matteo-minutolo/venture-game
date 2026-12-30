@@ -8,7 +8,7 @@
  * their own, and then only in what regards the player; and nobody's abilities ever come from them. Asked here, and by no caller.
  */
 import { shiftAbilities } from './abilities';
-import { personOf } from './beside';
+import { personOf, roomFrom } from './beside';
 import { isFarId } from './holdingIds';
 import { LEVERS } from './characterPack';
 import type { Lever, TraitDef } from './characterPack';
@@ -159,7 +159,7 @@ function characterOf(w: World, person: Person): Character {
   else {
     // Made with room for more: a list that is written far beyond its end is slow to read.
     if (id >= characters.byId.length) {
-      const longer = new Array<Character | undefined>(Math.max(1_024, 2 * id));
+      const longer = new Array<Character | undefined>(roomFrom(id));
       characters.byId.forEach((one, i) => (longer[i] = one));
       characters.byId = longer;
     }

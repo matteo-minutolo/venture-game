@@ -68,13 +68,13 @@ I numeri con l'asterisco (*) possono cambiare con la taratura.
 
 ## Che cosa hanno detto le prove
 
-- **Il mondo resta vivo.** Ci sono sempre circa venti grandi famiglie. In quarant'anni ne cambiano di solito otto o nove. Dopo un secolo ne restano in media quattro delle prime venti.
+- **Il mondo resta vivo.** Ci sono sempre circa venti grandi famiglie. In quarant'anni ne cambiano di solito sei o sette. Dopo un secolo ne restano in media quattro delle prime venti.
 - **I più ricchi non diventano sempre più ricchi.**
-- **Diventare una grande famiglia richiede una vita.** A chi parte da niente e gioca bene ci vogliono di solito 40 anni. Partire ricchi e famosi aiuta poco: 36. Bisogna volerlo: chi investe bene senza cercarlo ci riesce di rado.
+- **Diventare una grande famiglia richiede una vita.** A chi parte da niente e gioca bene ci vogliono di solito poco più di 40 anni. Partire ricchi e famosi non aiuta quasi per niente. Bisogna volerlo: chi investe bene senza cercarlo ci riesce di rado.
 - **Farsi alleati, litigare o passare da una famiglia all'altra non fa guadagnare in fretta.** Dai parenti acquisiti non si compra a buon prezzo, e i loro voti non bastano per comandare.
 - **Sposare il più ricco che c'è è una scommessa.** Per quarant'anni non rende. Se poi continui con vostro figlio, dopo un secolo in 4 mondi su 10 hai più di chi fonda, a volte molto di più, e in 3 sei fallito.
 - **Farsi alleati con i matrimoni rende, ma dopo generazioni.** Per quarant'anni non cambia quasi niente. Dopo un secolo hai circa il doppio di chi non lo fa.
-- **La prova finale, su mondi mai visti, deve ancora essere fatta.**
+- **Nella prova finale, su mondi mai visti, 314 controlli su 339 sono passati.** Quelli mancati, e perché li accettiamo, sono in `docs/calibrazione-strato-4d.md`.
 
 Misure e trucchi provati sono in `docs/calibrazione-strato-4d.md`.
 

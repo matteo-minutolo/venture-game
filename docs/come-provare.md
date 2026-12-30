@@ -28,7 +28,7 @@ I numeri con l'asterisco (*) possono cambiare con la taratura.
 1. Quando un'azienda ti vuole nella sua pubblicità, il gioco si ferma e te lo dice. Puoi firmare, trattare o lasciar perdere: lasciar perdere non costa niente.
 2. Prova a trattare. Scrivi quanto vuoi e, prima di confermare, leggi se è probabile, incerto o rischioso.
 3. Con **Proponiti a un'azienda** vedi chi ti ascolterebbe oggi. **Dopo ogni firma passano nove mesi***: la pagina dice da quando puoi riprovarci.
-4. Sotto **Contratti** spunta **Rinnova quando finisce**. Al rinnovo il compenso è quello che ti offrirebbero quel giorno: se sei più conosciuto, sale.
+4. Sotto **Contratti** spunta **Rinnova, al prezzo di allora**. Al rinnovo il compenso è quello che ti offrirebbero quel giorno: se sei più conosciuto, sale.
 
 ### 3. Cerca una persona nota per una tua azienda
 

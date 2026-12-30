@@ -15,6 +15,7 @@ import { beginPopularity, followersAt, popularityGoal, popularityOf, popularityS
 import { attentionOf } from '../../src/engine/roles';
 import { deserialize, serialize } from '../../src/engine/save';
 import { passOn } from '../../src/engine/succession';
+import { appointCeo } from '../../src/engine/team';
 import { advanceDays } from '../../src/engine/tick';
 import { WORLD } from '../../src/engine/types';
 import type { Company, Id, Presence, World } from '../../src/engine/types';
@@ -86,7 +87,7 @@ describe('how well somebody is known', () => {
     beginPopularity(w);
     const at = popularityOf(w, id);
     expect(at).toBeCloseTo(popularityGoal(w).get(id)!, 4);
-    c.ceoId = mkPerson(w).id;
+    appointCeo(w, c, mkPerson(w).id, 'resigned');
     years(w, 1);
     expect(popularityOf(w, id)).toBeCloseTo(at * (1 - rules.pace.popularityY), 3);
     expect(popularityOf(w, c.ceoId)).toBeGreaterThan(0);

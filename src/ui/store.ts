@@ -33,7 +33,7 @@ export type { Refusal } from './refusals';
 
 export type Screen =
   | 'title' | 'newGame' | 'overview' | 'portfolio' | 'market' | 'company' | 'deals' | 'decisions'
-  | 'news' | 'sectors' | 'rankings' | 'character' | 'career' | 'found' | 'games' | 'person' | 'people' | 'family' | 'group' | 'foundHolding';
+  | 'news' | 'sectors' | 'rankings' | 'character' | 'career' | 'found' | 'games' | 'person' | 'people' | 'family' | 'group' | 'foundHolding' | 'publicLife';
 
 /** What the list of operations can show. */
 export type DealsTab = 'rounds' | 'subscriptions' | 'offers' | 'received' | 'listings';
@@ -208,6 +208,8 @@ interface State {
   faces: ReadonlyMap<Id, KnownFace>;
   /** Where traits count in this game: see reach.ts. Null until it is asked. */
   traitsReach: RulesView['traits'] | null;
+  /** Whether there is public life in the game being played; null until it is known. */
+  hasPublicLife: boolean | null;
   /** Of the player; null until somebody asks (`useMySex`). */
   mySex: 'm' | 'f' | null;
   /** False when only watching. */
@@ -346,7 +348,7 @@ const FIRST_RANKINGS: RankingsState = { persons: AT_TOP, companies: AT_TOP, grou
 
 /** What changes from one game to the next. */
 const NO_GAME = {
-  client: null, gameName: '', identities: null, marks: null, faces: new Map() as ReadonlyMap<Id, KnownFace>, traitsReach: null as RulesView['traits'] | null, mySex: null as 'm' | 'f' | null, hasPlayer: false, header: null, speed: 0, lastSpeed: 7, hasRun: false,
+  client: null, gameName: '', identities: null, marks: null, faces: new Map() as ReadonlyMap<Id, KnownFace>, traitsReach: null as RulesView['traits'] | null, hasPublicLife: null as boolean | null, mySex: null as 'm' | 'f' | null, hasPlayer: false, header: null, speed: 0, lastSpeed: 7, hasRun: false,
   stoppedToDecide: false, stoppedForRound: false, roundNews: [], stoppedForBid: false, bidNews: [], seatNews: [],
   stoppedForWork: false, offerNews: [], setbackNews: [], cardNews: [], familyNews: [], greatNews: [], closedDays: [], workNews: [], rulesNews: false,
   crash: null,
@@ -385,6 +387,7 @@ const PATHS: Record<Screen, string> = {
   family: 'famiglia',
   group: 'gruppo',
   foundHolding: 'fonda-holding',
+  publicLife: 'vita-pubblica',
 };
 
 /** The address of a screen. Only for show: after a reload the player starts from the list of games. */

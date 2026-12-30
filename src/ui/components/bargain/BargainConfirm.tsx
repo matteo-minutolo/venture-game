@@ -19,7 +19,7 @@ import type { What } from './terms';
 import { useTable } from './useTable';
 
 /** `command`: absent where to confirm is only to choose; `action`: what its button says, if not the usual; `isVoted`: it is others who decide, later. */
-export type About = Omit<Proposal, 'command' | 'board'> & { command?: Command; action?: string; isVoted?: boolean };
+export type About = Omit<Proposal, 'command' | 'board'> & { command?: Command; isVoted?: boolean };
 /** A figure of the terms as it is now, and beside it what it was. */
 export type Figure = (what: What) => ReactNode;
 

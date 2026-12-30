@@ -37,6 +37,17 @@ export const bargain = {
     hinders: { opinion: 'non ha una buona opinione di te', character: 'per carattere tiene molto ai soldi', others: 'ha già un posto da dirigente, e può trovarne altri', skill: 'non hai molta esperienza nel trattare' },
     says: 'Può aver contato questo: {why}.',
   } satisfies { helps: Record<BargainWhy, string>; hinders: Record<BargainWhy, string>; says: string },
+  /** The same where it is about lending one's face: of whoever asks for it, or of the company that would pay who is played. */
+  whyFace: {
+    us: {
+      helps: { opinion: 'ha una buona opinione di te', character: 'per carattere viene incontro agli altri', others: 'oggi poche altre aziende vogliono questa persona', skill: 'te la cavi bene quando si tratta' },
+      hinders: { opinion: 'non ha una buona opinione di te', character: 'per carattere tiene molto ai soldi', others: 'anche altre aziende vogliono questa persona', skill: 'non hai molta esperienza nel trattare' },
+    },
+    them: {
+      helps: { opinion: 'chi guida l’azienda ha una buona opinione di te', character: 'chi guida l’azienda viene incontro agli altri', others: 'anche altre aziende ti vorrebbero', skill: 'te la cavi bene quando si tratta' },
+      hinders: { opinion: 'chi guida l’azienda non ha una buona opinione di te', character: 'chi guida l’azienda tiene molto ai soldi', others: 'per ora poche altre aziende ti vorrebbero', skill: 'non hai molta esperienza nel trattare' },
+    },
+  } satisfies Record<Payer, { helps: Record<BargainWhy, string>; hinders: Record<BargainWhy, string> }>,
   until: 'Vale fino al {date}.',
   /** Where others vote on it, on a day that may come later. */
   untilVoted: 'Se lo proponi entro il {date}, vale anche dopo.',

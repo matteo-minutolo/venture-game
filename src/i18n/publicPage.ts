@@ -1,0 +1,112 @@
+/** The words of the page «Vita pubblica», and of whoever lends their face to a company of the player's. Facts and no mockery; of a real person or company nothing but that there is a contract. */
+import type { Belief, Fit, SoughtSort } from '../engine/viewTypes';
+import type { Presence, ProfileCare, WhyNot } from '../engine/types';
+
+export const publicPage = {
+  title: 'Vita pubblica',
+  views: { label: 'Che cosa guardare', mine: 'La tua', popular: 'I più popolari' },
+
+  /** How known they are, by stars: from so many on. */
+  levels: [[4.5, 'Ti conoscono tutti'], [3.5, 'Ti conosce quasi tutto il paese'], [2.5, 'Ti conosce molta gente'], [1.5, 'C’è chi ti riconosce per strada'], [0.5, 'Ti conosce poca gente'], [0, 'Ti conosce solo chi lavora con te']] as const,
+  audience: 'Quanta gente ti conosce: {stars} stelle su 5.', audienceNone: 'Quanta gente ti conosce: per ora nessuna stella.',
+  followers: 'Follower', popularity: 'Popolarità', belief: 'Quanto ti credono', noStar: 'Nessuna stella',
+  beliefs: { high: 'Molto', fair: 'Abbastanza', low: 'Poco' } satisfies Record<Belief, string>,
+  since: { up: '{n} in più da gennaio', down: '{n} in meno da gennaio', same: 'come a gennaio' },
+  thousand: '{n} mila', million: '{n} milioni', oneMillion: '1 milione', 
+  someFollowers: '{n} follower', millionFollowers: '{n} di follower',
+  years: 'I tuoi follower, anno per anno: {first} nel {from}, {last} oggi.',
+  moves: {
+    up: 'La tua popolarità sale: {why}.', down: 'La tua popolarità scende: {why}.', still: 'La tua popolarità è stabile.',
+    why: {
+      up: { company: 'guidi {company}, che conoscono in molti', fame: 'fra gli imprenditori hai molta fama', rich: 'il tuo patrimonio è fra i più grandi', house: 'la tua è una grande famiglia', shown: 'ti fai vedere' },
+      down: { company: 'non guidi più un’azienda conosciuta come prima', fame: 'fra gli imprenditori la tua fama è scesa', rich: 'il tuo patrimonio non è più fra i più grandi', house: 'la tua famiglia conta meno di prima', shown: 'ti fai vedere meno di prima' },
+    },
+  },
+
+  /** What there is to gain and to risk now. */
+  now: {
+    gain: 'Che cosa ci guadagni adesso', risk: 'Che cosa rischi adesso',
+    offers: { one: '{company} ti offre {pay} al mese.', many: '{n} aziende ti vogliono, fino a {pay} al mese.' },
+    deals: { one: 'Un contratto ti rende {pay} al mese.', many: '{n} contratti ti rendono {pay} al mese.' },
+    clients: '{company} vende circa il {part} in più ogni anno, perché ti conoscono.',
+    nothing: 'Per ora niente: nessuna azienda si è fatta avanti.',
+    clash: '{company} è del settore di una tua azienda: se firmi, ti crederanno meno.',
+    low: 'Ti credono poco, e i prossimi contratti valgono meno. Con il tempo la fiducia torna.', fair: 'Ti credono un po’ meno di prima. Ogni altro contratto pesa.',
+    second: 'Poco. Ma con altri contratti ti crederebbero un po’ meno.', little: 'Quasi niente: per ora ci metti solo {cost}.', points: { one: 'un punto di attenzione', many: '{n} punti di attenzione' },
+  },
+
+  /** For who stays private. */
+  private: {
+    title: 'La tua è una vita riservata', text: 'Va bene così: giochi come sempre, e nessuna azienda ti cerca per la pubblicità. Se vuoi, qui puoi farti conoscere: si sceglie una volta, e poi va avanti da sé.',
+    searchFor: 'Cerca un testimonial per {company}',
+    companies: 'Anche con una vita riservata, le tue aziende possono pagare una persona nota per la loro pubblicità:',
+  },
+
+  profile: {
+    title: 'Il tuo profilo', change: 'Cambia', choose: 'Come vuoi presentarti?', lead: 'Si sceglie una volta e va avanti da sé. Non c’è niente da scrivere.',
+    presence: 'Presenza', care: 'Chi lo cura',
+    names: { reserved: 'Riservata', normal: 'Normale', bold: 'Molto presente' } satisfies Record<Presence, string>,
+    is: { reserved: 'Vita riservata', normal: 'Ti fai vedere ogni tanto', bold: 'Ti fai vedere spesso' } satisfies Record<Presence, string>,
+    gives: { reserved: 'Nessuna offerta, nessuna distrazione.', normal: 'Qualche azienda può volerti nella sua pubblicità.', bold: 'Più gente ti segue, e le aziende offrono di più.' } satisfies Record<Presence, string>,
+    towards: 'Verso {followers}, col tempo', noFollowers: 'Senza follower', losing: 'I follower che hai calano piano',
+    takes: { none: 'Non ti toglie attenzione', one: '1 punto di attenzione', many: '{n} punti di attenzione' }, free: 'Non costa niente', costs: '{pay} al mese', attentionHelp: 'È la stessa attenzione che dai ai tuoi incarichi.',
+    cares: { self: 'Tu', paid: 'Una persona pagata' } satisfies Record<ProfileCare, string>,
+    careHelp: { self: 'Non costa soldi, solo attenzione.', paid: 'Costa {pay} al mese e ti lascia più attenzione.', paidFree: 'Per ora non costa quasi niente, e ti lascia più attenzione.' },
+    kept: { self: 'Lo curi tu: {points}.', paid: 'Lo cura una persona pagata: {pay} al mese, {points}.' } satisfies Record<ProfileCare, string>,
+    rests: 'Poi la presenza resta così per {months}.', restsSome: 'Poi la presenza resta così per qualche mese.', fresh: 'La presenza potrai cambiarla dal {date}. Chi cura il profilo, quando vuoi.', months: '{n} mesi', month: 'un mese',
+    begin: 'Comincia così', confirm: 'Da oggi è così', now: 'Oggi è così', done: { reserved: 'Da oggi la tua è una vita riservata.', other: 'Fatto. Il tuo profilo va avanti da sé.' },
+  },
+
+  offers: {
+    title: 'Offerte', none: 'Oggi non c’è nessuna offerta. Quando un’azienda ti vuole, la trovi qui.', pay: '{pay} al mese', years: { one: 'per un anno', many: 'per {n} anni' }, until: 'Vale fino al {date}', short: { until: 'fino al {date}', clash: 'Conflitto con {company}, dello stesso settore.' },
+    asks: 'Vuole il tuo volto nella sua pubblicità, e il tuo nome.', take: 'Accetta', bargain: 'Tratta', refuse: 'Rifiuta',
+    takeName: 'Accetta l’offerta di {company}', bargainName: 'Tratta con {company}', refuseName: 'Rifiuta l’offerta di {company}', clash: 'È dello stesso settore di {company}, che è tua: ti crederebbero meno.', falls: 'Con un altro contratto ti crederebbero meno.',
+    refuseTitle: 'Rifiuti l’offerta di {company}?', refuseText: '{company} cercherà qualcun altro.', refused: 'Hai rifiutato l’offerta di {company}.',
+    propose: 'Proponiti a un’azienda', proposeTitle: 'A chi vuoi proporti?', proposeLead: 'Oggi queste aziende ti ascolterebbero.', proposeNone: 'Oggi nessuna azienda ti ascolterebbe. Conta quanta gente ti segue, quanto ti credono e che cosa serve a loro.', chooseName: 'Proponiti a {company}', choose: 'Proponiti',
+  },
+  sign: {
+    title: 'Vuoi fare pubblicità a {company}?', text: 'Per {years} il tuo volto e il tuo nome sono nella pubblicità di {company}. Con un’altra azienda dello stesso settore non potrai farlo.', years: { one: 'un anno', many: '{n} anni' },
+    pay: 'Compenso al mese', whole: { one: 'In un anno', many: 'In tutto' }, net: 'Ti restano al mese, dopo le tasse', belief: 'Quanto ti crederanno', action: 'Firma', done: 'Hai firmato con {company}.', again: 'fra qualche mese',
+  },
+
+  deals: {
+    title: 'Contratti', none: 'Non fai pubblicità a nessuno.', terms: '{pay} al mese, fino al {date}', paid: 'Finora ti ha dato {sum}', nothingYet: 'Non ti ha ancora dato niente', renews: 'Rinnova quando finisce', renewsName: 'Rinnova il contratto con {name} quando finisce', leave: 'Sciogli', leaveName: 'Sciogli il contratto con {name}',
+    earned: 'In tutto ti hanno dato {sum}, prima delle tasse', leaveTitle: 'Sciogli il contratto con {company}?', leaveText: 'Da oggi non fai più pubblicità a {company}, e {company} smette di pagarti.', leaveNote: 'Quello che hai già ricevuto resta tuo.', left: 'Non fai più pubblicità a {company}.',
+  },
+
+  popular: {
+    title: 'I più popolari', lead: 'Le persone che conoscono tutti, non solo gli imprenditori.', all: 'Vedi i primi cento', columns: { rank: 'Posto', person: 'Persona', post: 'Che cosa fa', popularity: 'Popolarità', followers: 'Follower' }, none: 'Per ora nessuno è conosciuto da tutti.',
+    mine: 'Tu sei al posto {n}.', free: 'Senza incarichi',
+  },
+
+  // ---- Whoever lends their face to a company of the player's
+  company: {
+    title: 'Pubblicità con una persona nota', count: '{n} su {most}',
+    sells: { good: 'Chi segue una persona nota compra di più.', fair: 'In questo settore una persona nota aiuta meno che altrove.', little: 'Questa azienda non vende al pubblico: servirebbe a poco.' } satisfies Record<Fit, string>,
+    search: 'Cerca un testimonial', searchTitle: 'Chi vuoi per la pubblicità di {company}?',
+    brings: 'Vendite in più in un anno: {range}', more: 'Porta {range} di vendite in più', paid: 'Finora ha avuto {sum}', nothingYet: 'Non ha ancora avuto niente',
+    leaveTitle: 'Sciogli il contratto con {name}?', leaveText: 'Da oggi {name} non fa più pubblicità a {company}, e l’azienda smette di pagare. Le vendite in più finiscono.', leaveNote: 'Quello che ha già avuto non torna indietro.', left: '{name} non fa più pubblicità a {company}.',
+    you: 'Tu',
+    own: { open: 'Fai tu la pubblicità', title: 'Vuoi fare tu la pubblicità di {company}?', text: 'Per {years} il volto della pubblicità è il tuo. Se ti fai pagare, costi al massimo la metà di un’altra persona.', pay: 'Compenso', free: 'Gratis', paid: 'Fatti pagare, fino a {most} al mese', amount: 'Compenso al mese', tooMuch: 'Puoi chiedere al massimo {most} al mese.', tax: 'Ti restano {net} al mese, dopo le tasse.', voted: 'Se ti fai pagare, decidono gli altri soci con un voto.', done: 'Sei il volto della pubblicità di {company}.', asked: 'Hai chiesto un compenso: decidono gli altri soci, con un voto.' },
+    sign: {
+      title: '{name} per la pubblicità di {company}?', text: 'Per {years} {name} fa pubblicità a {company}.', brings: 'Vendite in più in un anno', sum: 'Cioè, più o meno', note: 'È una stima, non una promessa, e le vendite non sono tutte guadagno. Paga l’azienda.', voted: 'È della tua famiglia: decidono gli altri soci, con un voto.', loses: 'Costa più di quello che può portare di vendite.', second: 'Hai già {n} in pubblicità: questa volta rende meno.', secondOne: 'un’altra persona', secondMany: 'altre {n} persone',
+      action: 'Firma', done: '{name} fa ora pubblicità a {company}.', asked: 'Hai proposto {name}: decidono gli altri soci.',
+    },
+  },
+
+  /** What the search says where it is a face that is sought, in place of its own words for a post. */
+  search: {
+    lead: 'Per ognuno leggi quanto è conosciuto, quanto chiede e che cosa può portare in un anno. Le risposte valgono tutto il mese.', onlyComing: 'Solo chi direbbe di sì',
+    sorts: { ability: 'Quanti clienti porta', pay: 'Quanto chiede', opinion: 'Quanto ti stima' } satisfies Record<SoughtSort, string>,
+    columns: { known: 'Quanto è conosciuto', suits: 'Per questa azienda', brings: 'Vendite in più', answer: 'Direbbe di sì?' },
+    count: { coming: '{n} persone direbbero di sì', one: 'Una persona direbbe di sì', all: '{total} persone, {n} direbbero di sì', allOne: '{total} persone, una direbbe di sì', allNone: '{total} persone, nessuna direbbe di sì', single: { yes: 'Una persona, e direbbe di sì', no: 'Una persona, e direbbe di no' } },
+    empty: {
+      nameComing: 'Nessuno con questo nome direbbe di sì. Togli «Solo chi direbbe di sì» per leggere perché.', known: 'Fra le persone che conosci oggi nessuna direbbe di sì. Togli «Solo chi direbbe di sì» per leggere perché, o guarda fra tutti.', market: 'Oggi nessuno direbbe di sì. Togli «Solo chi direbbe di sì» per leggere perché.',
+      nobody: 'Fra le persone che conosci non c’è nessuno di conosciuto.',
+    },
+    notNow: 'Adesso questa azienda non può cercare un testimonial.', market: 'Tutte le persone note',
+    fits: { good: 'Va bene per il settore', fair: 'Va abbastanza bene per il settore', little: 'C’entra poco con il settore' } satisfies Record<Fit, string>, beliefs: { high: 'Ispira molta fiducia', fair: 'Ispira abbastanza fiducia', low: 'Ispira poca fiducia' } satisfies Record<Belief, string>,
+    yes: 'Direbbe di sì.', no: { rival: 'fra voi c’è una rivalità.', betterPlace: 'per ora non ha interesse a farlo.' } satisfies Partial<Record<WhyNot, string>>,
+    unless: { friend: 'Direbbe di sì se ci fosse amicizia fra voi.', fame: 'Direbbe di sì se tu avessi {stars} stelle di fama.', both: 'Direbbe di sì se ci fosse amicizia fra voi, o se tu avessi {stars} stelle di fama.' },
+  },
+};

@@ -1,4 +1,4 @@
-/** The words of public life: refusals, labels, and what each entry of the log says where nothing more is known. The entries in full, and the page, have theirs here too once they are built. */
+/** The words of public life: refusals, labels, and what each entry of the log says. Those of the page are in publicPage.ts. */
 import type { PublicBlock, PublicNews } from '../engine/types';
 
 export const publicBlocks: Record<PublicBlock, string> = {
@@ -20,3 +20,10 @@ export const publicPlain: Record<PublicNews, { plain: string }> = {
   publicTalk: { plain: 'Si parla di quello che ha fatto una persona nota.' }, publicAnswer: { plain: 'Una persona nota ha risposto alle critiche.' }, publicPrize: { plain: 'Una persona nota ha vinto un premio.' },
 };
 
+/** The same where it is known who, and why. Of a contract nothing is said but that there is one, and that it is over. */
+export const publicNews = {
+  popularityChanged: { up: 'La tua popolarità sale: {stars}.', down: 'La tua popolarità scende: {stars}.' },
+  faceSigned: { plain: '{person} fa ora pubblicità a {company}.', withFee: '{person} fa ora pubblicità a {company}, per {fee} al mese.' },
+  faceOver: { over: 'È finito il contratto: {person} non fa più pubblicità a {company}.', left: '{person} non fa più pubblicità a {company}: il contratto è stato sciolto.', gone: '{person} non fa più pubblicità a {company}.', scandal: '{person} non fa più pubblicità a {company}.' },
+  stars: { none: 'nessuna stella', one: 'una stella su 5', many: '{n} stelle su 5' },
+};

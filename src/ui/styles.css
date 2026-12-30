@@ -704,6 +704,12 @@ input[aria-invalid='true'] {
     padding-top: 6px;
     padding-bottom: 6px;
   }
+
+  /* With public life there is one more. */
+  .side ul:has(> :nth-child(15)) a {
+    padding-top: 5px;
+    padding-bottom: 5px;
+  }
 }
 
 .side a:hover {
@@ -2979,6 +2985,7 @@ a.bell {
   display: flex;
   flex-direction: column;
   max-height: calc(100vh - 24px);
+  max-width: calc(100vw - 24px);
 }
 
 /* The shades at its edges say that there is more above or below: they go where it ends. */

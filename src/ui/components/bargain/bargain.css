@@ -39,3 +39,6 @@
 .dialog.search > .talks-shut { flex: none; margin: -2px 0 6px; font-size: 13px; }
 .person-talks { margin-top: 10px; padding-left: 10px; border-left: 3px solid var(--brass); font-size: 14px; }
 .person-talks { outline-offset: 3px; }
+
+/* In a narrow window one above the other. */
+@media (max-width: 760px) { .two-sided > .dialog-body { grid-template-columns: minmax(0, 1fr); gap: 14px; } }

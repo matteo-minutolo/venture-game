@@ -12,8 +12,15 @@ export interface BargainParams {
   shutMonths: Record<BargainKind, number>;
   /** How much of the way to what the player has named the other comes, who neither says yes nor leaves. */
   halfway: number;
-  /** How far beyond the figure in their mind, as a part of the most that anybody gives up (`room`), they get up and leave. */
-  leaves: number;
+  /** Of games begun in the first days of bargaining, and read no more: `patience` says it. */
+  leaves?: number;
+  /**
+   * How far beyond the figure in their mind one may ask before they get up and leave, as a part of the most that anybody gives up (`room`): from who bears least to who bears most, each by a draw of their own. Absent, as `named`, in the
+   * games of those first days: `bargainRules` has them.
+   */
+  patience?: [number, number];
+  /** How much less than what they first ask the player may name, as a part of it: more than anybody gives up, for whoever wants to try. */
+  named?: Record<BargainKind, number>;
   /** The most that the figure in their mind can be from what they first say, as a part of it. */
   room: Record<BargainKind, number>;
   /** How much of that room each thing makes, and never more than all of it together: who they are, drawn once for the season; what they think of the player; how fond they are of money; what else they could have; how well the player deals. */
@@ -24,7 +31,9 @@ const part = z.number().min(0).max(1);
 export const bargainSchema = z.strictObject({
   rounds: z.int().min(1).max(5), days: z.int().min(1).max(180),
   shutMonths: z.strictObject({ advert: z.int().min(1).max(60), hire: z.int().min(1).max(60) }),
-  halfway: part, leaves: z.number().positive().max(5),
+  halfway: part, leaves: z.number().positive().max(5).optional(),
+  patience: z.tuple([z.number().min(0).max(5), z.number().positive().max(10)]).refine(([least, most]) => least < most).optional(),
+  named: z.strictObject({ advert: part, hire: part }).optional(),
   room: z.strictObject({ advert: part, hire: part }),
   moves: z.strictObject({ drawn: part, opinion: part, character: part, others: part, skill: part }),
 }) satisfies z.ZodType<BargainParams>;

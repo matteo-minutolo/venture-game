@@ -87,6 +87,11 @@ export class Autosave {
     this.now = { ...this.now, acts: this.now.acts + 1 };
   }
 
+  /** What has just been done is not to be undone by opening the page again: saved at once, whether time runs or not. */
+  atOnce(): void {
+    this.request();
+  }
+
   /** The player has stopped time, or done something since. If a save has just ended, this one is only put off. */
   paused(): void {
     this.isPaused = true;

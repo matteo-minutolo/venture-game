@@ -56,7 +56,7 @@ export function Work({ personId, say, isAlone = false }: { personId: Id; say(tex
           post={askedFor(asking.post)} person={{ id: personId, name: nameOf(person) }} asked={{ payM: asking.payM, sharesPermille: 0 }} onCancel={() => setAsking(null)} onDone={(done) => { setAsking(null); say(done); }}
           about={({ payM }, figureOf) => ({
             title: w.title, text: fill(w.text, { name: nameOf(person), role: lower(roleOf(asking.post)), company: asking.companyName }), facts: [{ label: w.cost, value: figureOf('payM') }], note: notesOf(asking) || undefined,
-            command: { c: 'putToWork', personId, post: asking.post, payM }, done: fill(asking.isVoted ? w.doneVoted : w.done, { name: person.firstName }),
+            command: { c: 'putToWork', personId, post: asking.post, payM }, done: fill(asking.isVoted ? w.doneVoted : w.done, { name: person.firstName }), isVoted: asking.isVoted,
           })}
         />
       )}

@@ -96,7 +96,7 @@ export function LeadConfirm({ row, road, view, company, onDone, onCancel }: Aski
           ...(view.dismissFeud !== undefined && { warning: feudText('dismissal', view.dismissFeud) }),
           // Among the month's few they are proposed for what they ask there, which is not to be said.
           command: { c: 'proposeMotion', companyId: company.id, kind: 'replaceCeo', personId: id, ...(!isAsFew && { payM }), ...(sharesPermille > 0 && { sharesPermille }) },
-          quiet: how !== 'shareholders', refusals: t.refused, done: fill(t.done[how], words),
+          quiet: how !== 'shareholders', refusals: t.refused, done: fill(t.done[how], words), isVoted: road === 'vote',
         };
       }}
     />

@@ -33,19 +33,22 @@ export function linesOf({ theirs, first, least, most }: BargainView, payer: Paye
   const isTrade = first.payM > 0 && first.sharesPermille > 0;
   return (['payM', 'sharesPermille'] as const).filter((what) => first[what] > 0).map((what) => {
     const [min, max] = payer === 'us' ? [least[what], isTrade ? most[what] : theirs[what]] : [isTrade ? least[what] : theirs[what], most[what]];
-    // In whole euros, as they are written.
-    if (what === 'payM') return { what, min: Math.ceil(min / 100) * 100, max: Math.floor(max / 100) * 100, step: stepOf(max - min, EUROS) };
-    return { what, min, max, step: stepOf(max - min, PERMILLES) };
+    const step = stepOf(max - min, what === 'payM' ? EUROS : PERMILLES), isLow = min === least[what];
+    // From a round figure, the same for who writes it and for who moves it; and in whole euros, as they are written.
+    return { what, min: isLow ? Math.ceil(min / step) * step : what === 'payM' ? Math.ceil(min / 100) * 100 : min, max: what === 'payM' ? Math.floor(max / 100) * 100 : max, step };
   });
 }
 
-/** Where a proposal begins: half of the way from what they say to what has been named already, or to as far as one may go. */
+/** How much of the way to as far as one may go a first proposal begins with: where it is still likely, or nearly. */
+const AT_FIRST = 0.3;
+
+/** Where a proposal begins: some of the way from what they say to as far as one may go, or half of it to what has been named already. */
 export function beginning(view: BargainView, payer: Payer): AskTerms {
   const { theirs, mine, least, most, first } = view, end = payer === 'us' ? least : most;
   const at = (what: What): number => {
     if (first[what] === 0) return 0;
-    const { step } = linesOf(view, payer).find((line) => line.what === what)!, to = mine !== null && mine[what] !== theirs[what] ? mine[what] : end[what];
-    const grain = what === 'payM' ? step / 2 : step, half = Math.round((theirs[what] + to) / 2 / grain) * grain;
+    const { step } = linesOf(view, payer).find((line) => line.what === what)!, isSecond = mine !== null && mine[what] !== theirs[what], to = isSecond ? mine[what] : end[what];
+    const grain = what === 'payM' ? step / 2 : step, half = Math.round((theirs[what] + (isSecond ? 0.5 : AT_FIRST) * (to - theirs[what])) / grain) * grain;
     return Math.min(Math.max(half, Math.min(theirs[what], to)), Math.max(theirs[what], to));
   };
   return { payM: at('payM'), sharesPermille: at('sharesPermille') };

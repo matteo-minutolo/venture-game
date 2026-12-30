@@ -68,7 +68,7 @@ Scelte fatte al posto tuo e cose da sapere: `docs/decisioni-strato-4d.md`.
 
 1. Scegli una persona, come sempre. Accanto a **Conferma** premi **Tratta**. Quando fondi un'azienda, **Tratta** è accanto a ogni nome.
 2. Scrivi la tua proposta. Mentre scrivi leggi se è **probabile che accetti**, **incerto** o **rischioso**. Poi premi **Fai la proposta**.
-3. Può accettare, venirti incontro o lasciar perdere. Hai due proposte*. **Si risparmia al massimo il 12%***.
+3. Può accettare, venirti incontro o lasciar perdere. Hai due proposte*. Puoi chiedere fino al 20%* in meno, ma **si risparmia al massimo il 12%***: chi chiede subito il minimo perde circa quattro persone su dieci*.
 4. Se lascia perdere, ne riparlate il mese dopo. Lo leggi sotto l'elenco e sulla sua scheda, con la data.
 5. Se siete d'accordo, premi **Conferma**. Puoi anche chiudere e pensarci: quello che ha detto vale fino alla fine del mese.
 

@@ -4,6 +4,7 @@ import familyTexts from '../datapacks/fittizio-it/familyEventTexts.json';
 import holdingTexts from '../datapacks/fittizio-it/holdingEventTexts.json';
 import houseTexts from '../datapacks/fittizio-it/houseEventTexts.json';
 import texts from '../datapacks/fittizio-it/lifeEventTexts.json';
+import publicTexts from '../datapacks/fittizio-it/publicEventTexts.json';
 import type { LifeCardTexts, LifeTheme } from '../engine/lifeCatalogue';
 import type { LifeEnd } from '../engine/lifeEvents';
 import type { LifeChange, LifeStake, NewsView } from '../engine/viewTypes';
@@ -11,7 +12,7 @@ import { fmtMoney, fmtNumber } from './format';
 import { fill, it } from './it';
 
 /** Checked with the cards they belong to (see `loadLifeCardTexts`). */
-const words: LifeCardTexts = { ...texts, ...familyTexts, ...holdingTexts, ...estateTexts, ...houseTexts };
+const words: LifeCardTexts = { ...texts, ...familyTexts, ...holdingTexts, ...estateTexts, ...houseTexts, ...publicTexts };
 
 /** «e» becomes «ed» before a name that begins with it, as `withAd` does for «a». */
 const withEd = (text: string, names: Record<string, string>): string =>

@@ -4,13 +4,14 @@
  * that comes would tell it: how good and how rich somebody is are what the player can see of it.
  */
 import { isFamilyFriend, seenOpinion, tieWith } from './bonds';
-import { yearsBetween } from './calendar';
+import { addMonths, yearsBetween } from './calendar';
 import { holdersOf } from './captable';
 import { isTheirs } from './blocs';
 import { isHoldingId } from './holdingIds';
 import { houseOf, membersOf, playedHouse } from './houses';
 import { tieBetween, tieTerms } from './houseTies';
 import { holdingsById, workingOf } from './holdings';
+import { offersFor, stillOffers } from './faces';
 import { fameOf, fameStars } from './fame';
 import { isReal } from './identities';
 import { isMinor, isTold, kinOf, minorsOf, relationOf, relativesOf, spouseOf } from './kin';
@@ -420,8 +421,7 @@ function isTrueOfPlayer(w: World, need: LifeNeed): boolean {
       return !hasTie(w, 'pupil');
     case 'known':
       return popularityStars(popularityOf(w, player)) >= 1;
-    // Which company, and what fact: Tasks 4 and 9 of the plan of layer 5.
-    case 'offerWaits':
+    // What fact: Task 9 of the plan of layer 5.
     case 'talkedAbout':
       return false;
     case 'wed':
@@ -521,6 +521,8 @@ function isTrueOf(w: World, need: LifeNeed, { personId, companyId }: Subject): b
       const tie = tieBetween(w, playedHouse(w)!, houseOf(w, personId!)!);
       return tie !== null && yearsBetween(tie.since, w.day) >= OLD_FEUD_YEARS;
     }
+    case 'offerWaits':
+      return stillOffers(w, companyId);
     case 'hasCustomers':
       return c !== undefined && c.stage !== 'idea';
     case 'thirdPartner':
@@ -560,6 +562,13 @@ const isAsClose = (w: World, { closeness }: LifeCardDef): boolean => {
   return closeness === undefined || (warmth !== undefined && closeness.includes(closenessOf(w, warmth)));
 };
 
+/** The companies that would pay the player for their face, and may say so today: one makes an offer only some months after another has (`PublicParams.cards`), whatever the words. The one that would pay most: what the others say is for who proposes themself. */
+const offering = (w: World) => once('offers', null, () => {
+  const { cards: { offerMonths } } = w.pack.params.publicLife, last = w.player!.lifeLast;
+  const isFresh = w.pack.lifeEvents.some(({ id, needs }) => needs.includes('offerWaits') && last[id] !== undefined && w.day < addMonths(last[id], offerMonths));
+  return isFresh ? [] : offersFor(w, w.playerId!).slice(0, 1);
+});
+
 /** Whom, and which company, the card may be about today; empty if it may not come. One that is about nobody has a single entry, of nobody. */
 export function subjectsOf(w: World, def: LifeCardDef): Subject[] {
   const player = w.playerId!;
@@ -572,6 +581,7 @@ export function subjectsOf(w: World, def: LifeCardDef): Subject[] {
   // Of a company that the player leads, unless there is one in common already.
   const all = def.needs.includes('leads') && !def.who.some((who) => WITH_COMPANY.includes(who))
     ? people.flatMap(({ personId }) => ledBy(w).map(({ id: companyId }) => ({ personId, companyId })))
+    : def.needs.includes('offerWaits') ? people.flatMap(({ personId }) => offering(w).map(({ c }) => ({ personId, companyId: c.id })))
     : people;
   return all.filter((one) => def.needs.every((need) => isTrueOf(w, need, one)));
 }

@@ -36,7 +36,7 @@ import { isPlayersCare } from './red';
 import { ESCROW, WORLD } from './types';
 import type { Cents, Company, Day, Id, Motion, NotOpened, OwnBlock, Round, World } from './types';
 import { companyOf, insertAscending, mulDiv } from './util';
-import { annualProfit, teamPayM, trueValuation } from './valuation';
+import { annualProfit, facesPayM, teamPayM, trueValuation } from './valuation';
 
 /** Smallest ticket as a fraction of the target. */
 const MIN_TICKET_SHARE = 0.005;
@@ -244,7 +244,7 @@ export function usualCostsM(w: World, c: Company): Cents {
 export function askCostsM(w: World, c: Company): Cents {
   const recent = c.history.slice(-BURN_MONTHS);
   const spent = recent.length === 0 ? c.costsM : recent.reduce((sum, { revenue, profit }) => sum + revenue - profit, 0) / recent.length;
-  const pay = Math.min(spent, teamPayM(w, c));
+  const pay = Math.min(spent, teamPayM(w, c) + facesPayM(c));
   return Math.round(Math.min(pay + (spent - pay) / leanPart(w, c), usualCostsM(w, c)));
 }
 

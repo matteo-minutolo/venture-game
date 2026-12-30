@@ -8,6 +8,7 @@ import { followRound, removeIndependent, seatIndependent, setChair, syncBoard } 
 import { isMonthStart, isQuarterStart, isYearStart } from './calendar';
 import { companiesOf } from './captable';
 import { closeTalksOf } from './bargain';
+import { signVoted } from './faces';
 import { stepFameYear } from './fame';
 import { stepCompanyMonth } from './financials';
 import { splitGrown, stepFoundingDay } from './founding';
@@ -206,6 +207,11 @@ function applyMotion(w: World, m: Motion, later: Motion[]): boolean {
       else if (!seatIndependent(w, company, m.payload.personId!)) voidMotion(w, m, 'candidateGone');
       else noteChange(w, m, company, m.payload.personId!, 'comes');
       break;
+    case 'face': {
+      const why = signVoted(w, m);
+      if (why !== null) voidMotion(w, m, why);
+      break;
+    }
     case 'related':
     case 'reshape':
       if (settleReshape(w, m)) hold(w, company, m);

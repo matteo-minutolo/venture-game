@@ -41,8 +41,8 @@ describe('the cards of what one leaves', () => {
   });
 
   it('come after all the others, and most of them to nobody who has nothing of the sort', () => {
-    // But for those of the great families, which came later.
-    const all = lifeEvents.filter((one) => !isOfHouses(one));
+    // But for those of the great families, and of public life, which came later.
+    const all = lifeEvents.filter((one) => !isOfHouses(one) && one.theme !== 'public');
     expect(all.slice(-12)).toEqual(cards);
     expect(all.slice(0, -12).filter(isOfEstate)).toEqual([]);
     // These ask for nothing that was not there already; and who is married, and grown, may well have written no will.

@@ -39,7 +39,7 @@ describe('while there is none', () => {
     expect(Object.values(w.persons).every(({ repPublic }) => repPublic === 0)).toBe(true);
     expect(w.news.some(({ kind }) => (PUBLIC_NEWS as readonly string[]).includes(kind))).toBe(false);
     expect(publicLifeView(w, me)).toMatchObject({ isOpen: false, popularity: 0, followers: 0, deals: [] });
-    expect(popularView(w, me)).toEqual({ total: 0, rows: [] });
+    expect(popularView(w, me)).toEqual({ total: 0, rows: [], mine: null });
   });
 
   it('every command is refused with a reason in words, and changes nothing', () => {
@@ -139,7 +139,7 @@ describe('what is on the table', () => {
     expect(w.player!.talks).toHaveLength(2);
     expect(talksOf(w, post, me)).toEqual({ post, personId: me, first, theirs: first, rounds: 0, since: w.day, until: w.day + days });
     expect(talksView(w, me)[0]).toMatchObject({ post, companyName: w.companies[a!]!.name, theirs: first, mine: null, roundsLeft: 2 });
-    // Until faces are there (Task 4) nobody can say what it is worth to them.
+    // Of who stays private nobody wants anything any more.
     expect(bargainView(w, me, post, me)).toMatchObject({ theirs: first, block: 'noTalks' });
     sound(w);
     for (let i = 0; i <= days; i++) advanceDay(w);

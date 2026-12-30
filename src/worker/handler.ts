@@ -17,7 +17,7 @@ import { WORLD } from '../engine/types';
 import type { AskTerms, Cents, Command, ExecArea, Id, MeetingPlace, NewsKind, PostRef, SoughtPost, Will, World } from '../engine/types';
 import type { BoardPreviewChange, CompanyFilter, CompanySort, HouseSort, OpenPostFilter, PeopleGroup, PeopleSort, SoughtQuery } from '../engine/viewTypes';
 import {
-  actingView, adoptionView, bargainView, boardPreviewView, characterView, companiesView, companyView, dealsView, decisionsView, estateNowView, estateView, facesView, fameRankingView, familyView, foundingView, giftView, groupPreviewView, groupsView, groupView, headerView, holdingTermsView, housesView, houseView, joinersView,
+  actingView, adoptionView, bargainView, boardPreviewView, characterView, companiesView, companyFacesView, companyView, dealsView, decisionsView, estateNowView, estateView, facesView, fameRankingView, familyView, foundingView, giftView, groupPreviewView, groupsView, groupView, headerView, holdingTermsView, housesView, houseView, joinersView,
   heirDayView, identitiesView, retirementView, leadersView, marksView, newsView, overviewView, pactView, partnersView, passingView, payOutView, peopleView, personView, placesView, popularView, portfolioView, publicLifeView, purchaseTargetsView, rankingsView, rulesView, sectorsView, soughtView, storyView, talksShutView, talksView, treeView, viaView,
 } from '../engine/views';
 import { candidatesView, careerView, jobPreviewView, openPostsView } from '../engine/views/career';
@@ -109,6 +109,7 @@ const QUERIES: Record<string, Query> = {
   houses: (w, obs, [sort, offset, limit]) => housesView(w, obs, sort as HouseSort | undefined, offset as number | undefined, limit as number | undefined),
   house: (w, obs, [familyId]) => houseView(w, obs, familyId as Id),
   publicLife: (w, obs) => publicLifeView(w, obs),
+  companyFaces: (w, obs, [companyId]) => companyFacesView(w, obs, companyId as Id),
   popular: (w, obs, [offset, limit]) => popularView(w, obs, offset as number | undefined, limit as number | undefined),
   talks: (w, obs) => talksView(w, obs),
   talksShut: (w, obs) => talksShutView(w, obs),

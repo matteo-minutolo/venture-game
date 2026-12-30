@@ -1,12 +1,16 @@
 /** What the interface reads of the search for people: among those the player knows, or among all who work or look for a post, a page at a time (see sought.ts). */
 import { abilityFor } from '../abilities';
 import { agreedWith } from '../bargain';
+import { everyPerson } from '../beside';
 import { seenOpinion, tieWith } from '../bonds';
 import { playedHouse } from '../houses';
 import { houseName, houseOf } from '../houses';
 import { relationOf } from '../kin';
 import { abilityStars, abilityView } from '../knowledge';
+import { beliefOf, buyerOf, faceAnswer, facesOf, facesBlock, fitOf, isKnownFace, isVoted, faceMarket, moreFrom } from '../faces';
+import { isHolding } from '../holdings';
 import { EXEC_AREAS } from '../pay';
+import { isPublic, popularityOf, popularityStars } from '../publicLife';
 import { age } from '../people';
 import { rolesOf } from '../roles';
 import { isTooEarly, isUnwanted } from '../placing';
@@ -18,6 +22,7 @@ import type { SoughtAmong, SoughtPage, SoughtQuery, SoughtView } from '../viewTy
 import { stateOf } from './common';
 import { houseRefOf } from './houses';
 import { knownTo } from './life';
+import { beliefIn, followersOf } from './publicLife';
 
 /** Rows given at once. */
 const MOST_AT_ONCE = 100;
@@ -64,16 +69,21 @@ const IN_ORDER: Record<SoughtQuery['sort'], (a: Found, b: Found) => number> = {
   opinion: (a, b) => (b.opinion ?? 0) - (a.opinion ?? 0) || b.looks - a.looks,
 };
 
-function viewOf(w: World, obs: Id, place: Place, { id, answer, opinion }: Found): SoughtView {
+/** Who they are, whatever they are sought for. */
+function whoIs(w: World, obs: Id, id: Id, post: Place['post']): Pick<SoughtView, 'person' | 'age' | 'ability' | 'post' | 'traits' | 'house' | 'tie'> {
   const relation = relationOf(w, obs, id), ref = houseRefOf(w, id), house = ref === null || ref.familyId === playedHouse(w) ? null : { familyId: ref.familyId, name: ref.name };
+  return {
+    person: personRef(w, id), age: age(w, w.persons[id]!), ability: abilityView(w, obs, id, abilityFor(post)), post: mainPostOf(w, id), ...traitsKnown(w, obs, id), ...(house !== null && { house }),
+    tie: tieWith(w, id)?.tie ?? (relation !== null && relation !== 'former' ? 'relative' : null),
+  };
+}
+
+function viewOf(w: World, obs: Id, place: Place, { id, answer, opinion }: Found): SoughtView {
   const { c, post } = place, familyId = houseOf(w, id);
   return {
-    person: personRef(w, id), age: age(w, w.persons[id]!), ability: abilityView(w, obs, id, abilityFor(post)), post: mainPostOf(w, id), ...traitsKnown(w, obs, id),
-    payM: answer.payM, sharesPermille: answer.sharesPermille, opinion,
-    ...(house !== null && { house }),
+    ...whoIs(w, obs, id, post), payM: answer.payM, sharesPermille: answer.sharesPermille, opinion,
     ...(agreedWith(w, place.asked, id) !== null && { isAgreed: true as const }),
     ...(answer.comes && answer.payM === 0 && answer.sharesPermille === 0 && { asksNothing: true as const }),
-    tie: tieWith(w, id)?.tie ?? (relation !== null && relation !== 'former' ? 'relative' : null),
     answer: !answer.comes ? { comes: false, why: answer.why, unless: answer.unless, ...(answer.why === 'feud' && familyId !== null && { house: { familyId, name: houseName(w, familyId) } }) } : {
       comes: true, seats: answer.seats.length,
       leaves: answer.leaves === null ? null : { kind: answer.leaves.kind, companyId: answer.leaves.companyId, companyName: w.companies[answer.leaves.companyId]!.name },
@@ -82,8 +92,40 @@ function viewOf(w: World, obs: Id, place: Place, { id, answer, opinion }: Found)
   };
 }
 
+/**
+ * Whom the player finds to be in the advertising of a company they lead: among those the player knows, or all who are known by everybody; those who would bring most first. Of who has a real name too, and of them nothing but what they
+ * are known for already. Nobody for a company that may have no more.
+ */
+function facesSought(w: World, obs: Id, companyId: Id, { among, name, sort, onlyComing, offset, limit }: SoughtQuery): SoughtPage {
+  const c = w.companies[companyId], none: SoughtPage = { total: 0, coming: 0, road: 'atOnce', rows: [] };
+  if (c === undefined || stateOf(w, obs)?.gameOver !== false || c.ceoId !== obs || isHolding(c) || !isPublic(w) || facesBlock(w, c) !== null) return none;
+  const market = faceMarket(w), forIt = buyerOf(w, c), wanted = bare(name).split(/\s+/).filter(Boolean);
+  const isHere = (id: Id) => facesOf(c).some(({ personId }) => personId === id);
+  const all = (among === 'known' ? knownTo(w, obs) : everyPerson(w).flatMap(({ id, repPublic }) => (repPublic > 0 ? [id] : []))).filter((id) => isKnownFace(w, id));
+  const found = all.flatMap((id) => {
+    if (wanted.length > 0) { const words = wordsOf(w, id); if (!wanted.every((word) => words.includes(word))) return []; }
+    const answer = faceAnswer(w, c, id, market, isHere(id) ? undefined : forIt);
+    return onlyComing && answer.why !== null ? [] : [{ id, answer, rank: wanted.length === 0 ? 0 : rankOf(w, id, wanted), more: moreFrom(w, c, id, market.lent.get(id) ?? [], isHere(id) ? undefined : forIt), opinion: seenOpinion(w, id)?.value ?? null }];
+  });
+  const by: Record<SoughtQuery['sort'], (a: (typeof found)[number], b: (typeof found)[number]) => number> = {
+    ability: (a, b) => b.more.high - a.more.high || a.answer.payM - b.answer.payM, pay: (a, b) => a.answer.payM - b.answer.payM || b.more.high - a.more.high,
+    opinion: (a, b) => (b.opinion ?? 0) - (a.opinion ?? 0) || b.more.high - a.more.high,
+  };
+  found.sort((a, b) => a.rank - b.rank || (by[sort] ?? by.ability)(a, b) || a.id - b.id);
+  const from = Math.max(0, Math.trunc(offset) || 0), rows = found.slice(from, from + Math.min(MOST_AT_ONCE, Math.max(0, Math.trunc(limit) || 0)));
+  return {
+    ...none, total: found.length, coming: found.filter(({ answer }) => answer.why === null).length,
+    rows: rows.map(({ id, answer: { payM, why, isAgreed }, more, opinion }) => ({
+      ...whoIs(w, obs, id, 'ceo'), payM, sharesPermille: 0, opinion, ...(isAgreed && { isAgreed: true as const }), ...(payM === 0 && why === null && { asksNothing: true as const }), ...(isVoted(w, c, id) && { isVoted: true as const }),
+      answer: why === null ? { comes: true, leaves: null, seats: 0 } : { comes: false, why, unless: {}, ...(why === 'feud' && houseOf(w, id) !== null && { house: { familyId: houseOf(w, id)!, name: houseName(w, houseOf(w, id)!) } }) },
+      face: { popularity: popularityStars(popularityOf(w, id)), followers: followersOf(w, id), belief: beliefIn(beliefOf(w, id, c)), fit: fitOf(w, id, c.sectorId), more },
+    })),
+  };
+}
+
 /** Whom the player finds for a post, a page at a time; nobody where they have no say in who has it. */
 export function soughtView(w: World, obs: Id, { post, among, name, sort, onlyComing, offset, limit }: SoughtQuery): SoughtPage {
+  if (post.kind === 'face') return facesSought(w, obs, post.companyId, { post, among, name, sort, onlyComing, offset, limit });
   const where = stateOf(w, obs)?.gameOver === false ? soughtPlace(w, post) : null;
   if (where === null) return { total: 0, coming: 0, road: 'atOnce', rows: [] };
   const { place, road } = where;

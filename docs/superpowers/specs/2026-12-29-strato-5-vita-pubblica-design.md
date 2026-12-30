@@ -47,7 +47,7 @@ Oggi si è conosciuti solo fra gli imprenditori. Qui si diventa qualcuno per tut
 - Rende nei settori che vendono al pubblico; negli altri quasi niente, e lo si legge prima. Il secondo e il terzo rendono meno del primo.
 - **Il rischio**: se una persona inventata finisce in uno scandalo, ne risente anche l'azienda. Si può sciogliere il contratto. Di una persona vera non succede mai.
 - Un amico chiede meno; chi è in lite con te, o già lavora per un concorrente, dice di no.
-- **Tu puoi essere il volto della tua azienda, pagato a prezzo ridotto [Deciso]**, perché è comunque una prestazione: al massimo la metà di quello che chiederebbe un altro con lo stesso seguito, e se ci sono altri soci lo votano loro. Senza farti pagare lo puoi fare sempre. Un parente al prezzo di tutti, trattabile, e con lo stesso voto. Conta come uno dei tre.
+- **Tu puoi essere il volto della tua azienda, pagato a prezzo ridotto [Deciso]**, perché è comunque una prestazione: al massimo la metà di quello che chiederebbe un altro con lo stesso seguito, e se ci sono altri soci lo votano loro. Senza farti pagare lo puoi fare sempre. Un parente al prezzo di tutti, trattabile, e con lo stesso voto. Conta come uno dei tre. **Mai più di quello che rende all’azienda in quel momento, qualunque cosa si fosse firmato [Scelta mia]**: vale anche per un parente, e anche se l’azienda diventa tua dopo.
 - Anche le altre aziende del mondo lo fanno, poche e grandi.
 
 ## Le occasioni
@@ -69,6 +69,7 @@ Oggi si è conosciuti solo fra gli imprenditori. Qui si diventa qualcuno per tut
 ## Clienti
 
 - Conta solo per i settori che vendono al pubblico (alimentare, moda, media, distribuzione, turismo, automotive, una parte del software). Al massimo la metà di quello che dà la fama nel settore, e le due insieme non superano il massimo di oggi.
+- **La popolarità di chi guida porta clienti solo per quanto è più conosciuto di quello che la sua azienda da sola lo farebbe. [Confermato, R301]** Senza questo, chi guida la più grande la farebbe crescere solo perché è grande. Lo stesso vale per un testimonial: a un’azienda che conoscono già tutti, una persona poco nota non porta niente.
 
 ## Gli altri
 

@@ -381,7 +381,7 @@ export const isOfEstate = ({ who, needs }: Pick<LifeCardDef, 'who' | 'needs'>): 
 export const isOfHouses = ({ who, needs }: Pick<LifeCardDef, 'who' | 'needs'>): boolean => who.some((one) => HOUSE_WHO.includes(one)) || needs.some((need) => HOUSE_NEEDS.includes(need));
 
 /** Whether `{azienda}` stands for a company. */
-export const hasCompany = (def: Pick<LifeCardDef, 'who' | 'needs'>): boolean => isOnly(def, ...WITH_COMPANY) || def.needs.includes('leads');
+export const hasCompany = (def: Pick<LifeCardDef, 'who' | 'needs'>): boolean => isOnly(def, ...WITH_COMPANY) || def.needs.includes('leads') || def.needs.includes('offerWaits');
 
 const issuesOf = (what: string, error: z.ZodError | undefined): string[] =>
   (error?.issues ?? []).map(({ path, message }) => `${what}.${path.join('.') || '(root)'}: ${message}`);

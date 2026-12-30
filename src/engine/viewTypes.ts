@@ -23,7 +23,7 @@ import type { CourseEnd, CourseOffer } from './study';
 import type {
   HouseReason, HouseTie,
   Ability, Access, Bloc, BoardBlocs, BoardSketch, Care, Cents, ConditionId, Course, CourseBlock, CourtGesture, Day, Delegation, ErrorCode, EstateBlock, Estimate, ExecArea, FamilyBlock, FamilyKind, Head, HoldingDeed,
-  Id, JobOffer, MilestoneKind, Motion, MotionBody, MotionKind, NewsKind, NoteKind, PartnerCommand, PostRef, Power, PowerBlock, ProposableKind, ProposalBlock, RefusalWhy,
+  Id, JobOffer, MilestoneKind, Motion, MotionBody, MotionKind, NewsKind, NoteKind, PartnerCommand, PostRef, Power, PowerBlock, PublicBlock, ProposableKind, ProposalBlock, RefusalWhy,
   Relation, ReshapeCommand, RoleKind, Round, SavedShape, SchoolId, SchoolLevel, Schooling, SeatKind, SectorPhase, Stage, StandingBlock, StoryKind, Tie, Tombstone, TradingBlock, TraitId,
   SoughtPost, Trend, VoidWhy, WhyNot, Will, Presence, ProfileCare, AskTerms,
 } from './types';
@@ -1393,8 +1393,10 @@ export interface SoughtView extends CandidateView {
   house?: { familyId: Id; name: string };
   /** They would come for nothing, neither pay nor shares: a relative, to lead what is still an idea. */
   asksNothing?: true;
-  /** Of who is to lend their face to a company: how known they are and by how many followed, how much they are believed, how well they go with it, and how many customers more to expect in a year. */
-  face?: { popularity: number; followers: number; belief: Belief; fit: Fit; more: { low: number; high: number } };
+  /** Of who is to lend their face to a company: how known they are and by how many followed, how much they are believed, how well they go with it, and what they may be expected to bring in a year. */
+  face?: { popularity: number; followers: number; belief: Belief; fit: Fit; more: Brings };
+  /** Of a relative who would be in the advertising of a company of the player's: the other shareholders vote on it. */
+  isVoted?: true;
 }
 
 /** `total`: how many there are for what was asked; `coming`: how many of them would come. */
@@ -1448,6 +1450,8 @@ export interface LifeCardView {
   /** Which relative, where they are one. */
   relation: Relation | null;
   company: { id: Id; name: string } | null;
+  /** Of a company that would pay for the player's face: what it offers, until when, and what it would do to how much they are believed. */
+  offer?: FaceOfferView;
   openedIso: string;
   deadlineIso: string;
   daysLeft: number;
@@ -2224,6 +2228,39 @@ export interface FaceDealView { companyId: Id; companyName: string; sectorId: st
 /** How much people believe somebody who has a profile, how well they go with the companies of a sector, in a word. */
 export type Belief = 'high' | 'fair' | 'low';
 export type Fit = 'good' | 'fair' | 'little';
+/** What somebody may be expected to bring in a year to a company whose face they are, as a part of its sales: nearly always between the two. */
+export interface Brings { low: number; high: number }
+
+/** What moves how known who is played is: the largest company they lead, their fame among entrepreneurs, a place among the richest, the name of a great family, that they show themself. */
+export type MoveWhy = 'company' | 'fame' | 'rich' | 'house' | 'shown';
+export interface PopularityMove { why: MoveWhy; way: 'up' | 'down'; /** Of `company`. */ companyName?: string }
+
+/** A company that would pay who is played for their face, for so many years, at what it says today: `payM` is `theirs` of the talks, and `untilIso` null for one that has offered nothing yet. */
+export interface FaceOfferView {
+  companyId: Id;
+  companyName: string;
+  sectorId: string;
+  payM: Cents;
+  years: number;
+  untilIso: string | null;
+  /** The company of theirs of the same sector: it is a conflict, and people see it. */
+  clash: { companyId: Id; companyName: string } | null;
+  /** How much people would believe them once it is signed. */
+  beliefAfter: Belief;
+}
+
+/** Who lends their face to a company that the player leads (query `companyFaces` [companyId]); null for any other. */
+export interface CompanyFacesView {
+  /** How much of what its sector sells goes to the public: `little` where a face is worth next to nothing. */
+  sells: Fit;
+  most: number;
+  years: number;
+  deals: (FaceDealView & { more: Brings })[];
+  /** Why no more may be looked for today; null if they may. */
+  block: PublicBlock | PowerBlock | null;
+  /** The player themself, who may always do it for nothing: at most what they may be paid a month, what they would bring, and whether the other shareholders vote on it if they are paid. Null while they are one of `deals`, stay private, or may not. */
+  own: { most: Cents; more: Brings; isVoted: boolean } | null;
+}
 
 /** The page «Vita pubblica» (query `publicLife`). `isOpen`: false in a game where there is none, and then nothing else says anything. */
 export interface PublicLifeView {
@@ -2242,8 +2279,20 @@ export interface PublicLifeView {
   /** The companies to which they lend their face, and what all of it has brought them, ever. */
   deals: FaceDealView[];
   earned: Cents;
+  /** Two at most, what counts most first; none if it stays as it is. */
+  moves: PopularityMove[];
+  /** To about how many followers each presence would lead, being who they are today; 0 for who stays private. */
+  towards: Record<Presence, number>;
+  /** For how many months presence is not changed again. */
+  restMonths: number;
+  /** On the table; and, for whoever proposes themself, those that would listen today, the most first. */
+  offers: FaceOfferView[];
+  listening: FaceOfferView[];
+  /** What being known brings today to the largest company they lead that sells to the public, as a part of its sales in a year; null where there is none, or it brings nothing. */
+  clients: { companyId: Id; companyName: string; partY: number } | null;
 }
 
 /** Who is known by everybody, the most first (query `popular` [offset, limit]); `followers` as anybody could count them. */
 export interface PopularRow { person: PersonRef; popularity: number; followers: number; post: CandidateView['post'] }
-export interface PopularPage { total: number; rows: PopularRow[] }
+/** `mine`: the place of who is played among all those with a star, from 1; null for none. */
+export interface PopularPage { total: number; rows: PopularRow[]; mine: number | null }

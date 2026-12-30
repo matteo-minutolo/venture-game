@@ -18,7 +18,7 @@ export const PUBLIC_LIFE_FOR_OLD_GAMES = {
   pace: { growY: 0.45, fadeY: 0.12, popularityY: 0.25 },
   fame: { upY: 0.05, upTo: 0.75 },
   clients: { part: 0.5, sectors: { alimentare: 1, moda: 1, media: 1, distribuzione: 0.8, turismo: 1, automotive: 0.5, software: 0.3 }, others: 0.05, centre: [0.005, 0.09] },
-  market: { ofGain: 0.4, ofCash: 0.05, ofSales: 0.01, want: { idea: 0, seed: 0.3, early: 0.8, growth: 1, mature: 0.7, decline: 0.3 }, leastStars: 1, spread: 0.25, asks: 0.7 },
+  market: { ofGain: 0.3, ofCash: 0.05, ofSales: 0.01, want: { idea: 0, seed: 0.1, early: 0.2, growth: 0.25, mature: 0.7, decline: 0.3 }, leastStars: 1, spread: 0.25, asks: 0.7, now: 0.1, fit: { good: 1, fair: 0.85, little: 0.65 } },
   credit: { start: 0.7, each: 0.08, clash: 0.15, backY: 0.2 },
   faces: { most: 3, years: 1, again: [1, 0.5, 0.25], own: 0.5, friend: 0.2, scandalMonths: 6 },
   cards: { aYear: 2, offerMonths: 9 },
@@ -36,12 +36,18 @@ export const PUBLIC_LIFE_FOR_OLD_GAMES = {
   news: { aYear: 6, first: 20 },
 };
 
+/** The same of `publicEvents.json`: they come only to who has chosen to be known. */
+export const PUBLIC_CARDS_FOR_OLD_GAMES: readonly unknown[] = [
+  {"id": "unVoltoPerUnAnno", "theme": "public", "who": [], "age": [18, 120], "needs": ["known", "offerWaits"], "everyMonths": 9, "weight": 30, "options": [{"base": 1, "always": [], "good": [], "bad": []}, {"base": 1, "always": [{"k": "face", "how": "talks"}], "good": [], "bad": []}, {"base": 1, "always": [{"k": "face", "how": "signs"}], "good": [], "bad": []}], "prudent": 0},
+  {"id": "laFotografiaGiusta", "theme": "public", "who": [], "age": [18, 120], "needs": ["known", "offerWaits"], "everyMonths": 9, "weight": 30, "options": [{"base": 1, "always": [], "good": [], "bad": []}, {"base": 1, "always": [{"k": "face", "how": "talks"}], "good": [], "bad": []}, {"base": 1, "always": [{"k": "face", "how": "signs"}], "good": [], "bad": []}], "prudent": 0},
+];
+
 /* eslint-disable @typescript-eslint/no-explicit-any -- old shapes have no type */
 export function toPublicLife(raw: any): any {
   const publicLife = { presence: 'reserved', care: 'self', followers: 0, credit: PUBLIC_LIFE_FOR_OLD_GAMES.credit.start, earned: 0, years: [], told: {} };
   return {
     ...raw,
-    pack: { ...raw.pack, params: { ...raw.pack.params, publicLife: structuredClone(PUBLIC_LIFE_FOR_OLD_GAMES) } },
+    pack: { ...raw.pack, params: { ...raw.pack.params, publicLife: structuredClone(PUBLIC_LIFE_FOR_OLD_GAMES) }, lifeEvents: [...raw.pack.lifeEvents, ...structuredClone(PUBLIC_CARDS_FOR_OLD_GAMES)] },
     // Whoever is played stays private until they say otherwise, and goes on as they did.
     player: raw.player === null ? null : { ...raw.player, publicLife },
   };

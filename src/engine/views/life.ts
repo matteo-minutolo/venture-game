@@ -14,6 +14,7 @@ import type { DayMoment, Id, LifeCard, Moment, World } from '../types';
 import type { BusyView, LifeCardView, LifeOptionView, LifeStake, LoanView, MomentView, OpinionView, PeopleGroup, PeopleSort, PeopleView, PersonView } from '../viewTypes';
 import { byItalian, stateOf } from './common';
 import { lifePerson } from './news';
+import { faceOfferView } from './publicLife';
 
 const isPlaying = (w: World, obs: Id): boolean => stateOf(w, obs) !== null && lifeGoesOn(w);
 const nameOf = (w: World, companyId: Id | null): string | null =>
@@ -71,6 +72,7 @@ export function lifeCardViews(w: World, obs: Id): LifeCardView[] {
     tie: card.personId === null ? null : kinTieOf(w, obs, card.personId) ?? tieWith(w, card.personId)?.tie ?? null,
     relation: card.personId === null ? null : relationOf(w, obs, card.personId),
     company: card.companyId === null ? null : { id: card.companyId, name: nameOf(w, card.companyId) ?? '' },
+    ...(card.feeM !== undefined && card.companyId !== null && w.companies[card.companyId] !== undefined && { offer: faceOfferView(w, w.companies[card.companyId]!, card.feeM, card.deadlineDay) }),
     openedIso: isoFromDay(card.openedDay), deadlineIso: isoFromDay(card.deadlineDay), daysLeft: Math.max(0, card.deadlineDay - w.day),
     options: openOptions(w, card).map((option) => optionView(w, card, option)),
   }));

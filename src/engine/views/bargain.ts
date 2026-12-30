@@ -31,7 +31,8 @@ export function bargainView(w: World, obs: Id, post: SoughtPost, personId: Id, t
   const first = talks?.first ?? matter?.first ?? NOTHING, theirs = talks?.theirs ?? first, { room, named } = bargainRules(w), kind = kindOf(post);
   const times = (part: number, round: (x: number) => number): AskTerms => ({ payM: round(first.payM * part), sharesPermille: round(first.sharesPermille * part) });
   return {
-    first, theirs, mine: talks?.mine ?? null, least: times(1 - named[kind], Math.ceil), most: times(1 + room[kind], Math.floor),
+    first, theirs, mine: talks?.mine ?? null, // Whoever is paid asks for more than is offered, and not for less.
+    ...(matter?.isPaid === true ? { least: theirs, most: times(1 + named[kind], Math.floor) } : { least: times(1 - named[kind], Math.ceil), most: times(1 + room[kind], Math.floor) }),
     likely: block === null && terms != null && areTerms(w, matter!, theirs, terms) ? likelyOf(w, matter!, terms) : null,
     roundsLeft: block === 'noTalks' || block === 'talksShut' ? 0 : bargainRules(w).rounds - (talks?.rounds ?? 0), untilIso: talks === null ? null : isoFromDay(talks.until), block,
     why: matter === null ? { helps: [], hinders: [] } : whysOf(w, matter), ...(talks?.isPushed === true && { isPushed: true as const }),

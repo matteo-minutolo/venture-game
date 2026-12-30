@@ -35,8 +35,10 @@ const scene = () => {
 describe('the cards of the great families', () => {
   it('are twelve, after all the others, and there is one of each kind', () => {
     expect(cards).toHaveLength(12);
-    expect(lifeEvents.slice(-12)).toEqual(cards);
-    expect(lifeEvents.slice(0, -12).filter(isOfHouses)).toEqual([]);
+    // But for those of public life, which came later.
+    const all = lifeEvents.filter(({ theme }) => theme !== 'public');
+    expect(all.slice(-12)).toEqual(cards);
+    expect(all.slice(0, -12).filter(isOfHouses)).toEqual([]);
     expect(cards.every(isOfHouses)).toBe(true);
     for (const who of HOUSE_WHO) expect(cards.some((one) => one.who.includes(who)), who).toBe(true);
     for (const need of HOUSE_NEEDS) expect(cards.some((one) => one.needs.includes(need)), need).toBe(true);

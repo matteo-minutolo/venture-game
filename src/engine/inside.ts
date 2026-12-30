@@ -29,7 +29,7 @@ import { foretelling } from './traits';
 import { WORLD } from './types';
 import type { Ability, Cents, Company, Day, ExecArea, Id, RoleKind, Round, TradingBlock, World } from './types';
 import { companyOf } from './util';
-import { annualRevenue, teamPayM } from './valuation';
+import { annualRevenue, facesPayM, teamPayM } from './valuation';
 
 /** How sales are expected to go in the next twelve months. */
 export type Outlook = 'strong' | 'up' | 'flat' | 'down';
@@ -145,7 +145,7 @@ function brakeOf(w: World, c: Company, seen: Seen): Brake | null {
     ['idea', inAYear * parts.quality],
     ['lead', inAYear * parts.ceo],
     ['finance', effects.financeOverhead * (seen.areas.finance - average) * perSale(overhead)],
-    ['operations', effects.operationsCosts * (seen.areas.operations - average) * perSale(Math.max(0, c.costsM - teamPayM(w, c)))],
+    ['operations', effects.operationsCosts * (seen.areas.operations - average) * perSale(Math.max(0, c.costsM - teamPayM(w, c) - facesPayM(c)))],
     ['commercial', inAYear * parts.commercial],
     ['product', inAYear * model.qualityGrowth * built * (seen.areas.product - average)],
     ['fame', inAYear * parts.fame],

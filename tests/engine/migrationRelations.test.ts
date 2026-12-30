@@ -11,6 +11,7 @@ import { checkInvariants } from '../../src/engine/invariants';
 import { lifeGoesOn } from '../../src/engine/lifeEvents';
 import { FAMILY_CARDS_FOR_OLD_GAMES } from '../../src/engine/migrations/family';
 import { ESTATE_CARDS_FOR_OLD_GAMES } from '../../src/engine/migrations/estate';
+import { PUBLIC_CARDS_FOR_OLD_GAMES } from '../../src/engine/migrations/publicLife';
 import { HOLDING_CARDS_FOR_OLD_GAMES } from '../../src/engine/migrations/holding';
 import { FRIENDS_BY_TIME } from '../../src/engine/migrations/search';
 import { LIFE_EVENTS_FOR_OLD_GAMES, RELATIONS_FOR_OLD_GAMES } from '../../src/engine/migrations/relations';
@@ -62,7 +63,7 @@ describe(V11, () => {
     const parents = w.persons[w.playerId!]!.kin!.parents.filter((id) => w.persons[id] !== undefined);
     expect(parents.length).toBeGreaterThan(0);
     expect(w.player).toEqual({ ...player, ...NO_LIFE, met: { ...player.met, ...Object.fromEntries(parents.map((id) => [id, w.day])) } });
-    expect(w.pack).toEqual({ ...pack, params: withFamilies({ ...params, ...RELATIONS_FOR_OLD_GAMES }), lifeEvents: [...LIFE_EVENTS_FOR_OLD_GAMES, ...FAMILY_CARDS_FOR_OLD_GAMES, ...HOLDING_CARDS_FOR_OLD_GAMES, ...ESTATE_CARDS_FOR_OLD_GAMES] });
+    expect(w.pack).toEqual({ ...pack, params: withFamilies({ ...params, ...RELATIONS_FOR_OLD_GAMES }), lifeEvents: [...LIFE_EVENTS_FOR_OLD_GAMES, ...FAMILY_CARDS_FOR_OLD_GAMES, ...HOLDING_CARDS_FOR_OLD_GAMES, ...ESTATE_CARDS_FOR_OLD_GAMES, ...PUBLIC_CARDS_FOR_OLD_GAMES] });
     expect(Object.keys(w.bonds).length).toBeGreaterThan(0);
   });
 
@@ -100,8 +101,8 @@ it('gives old games the numbers and the cards of the pack as they were', () => {
   const { byTime, ...ties } = params.bonds.ties;
   expect(byTime).toEqual(FRIENDS_BY_TIME);
   expect(withFamilies(RELATIONS_FOR_OLD_GAMES)).toMatchObject({ bonds: { ...params.bonds, ties }, lifeEvents: params.lifeEvents });
-  // Nor the cards of a family, of a group, or of the great families.
-  expect(LIFE_EVENTS_FOR_OLD_GAMES).toEqual(lifeEvents.filter((def) => def.theme !== 'family' && !isOfGroup(def) && !isOfHouses(def)));
+  // Nor the cards of a family, of a group, of the great families, or of public life.
+  expect(LIFE_EVENTS_FOR_OLD_GAMES).toEqual(lifeEvents.filter((def) => def.theme !== 'family' && !isOfGroup(def) && !isOfHouses(def) && def.theme !== 'public'));
 });
 
 describe('what a save may hold of a life', () => {

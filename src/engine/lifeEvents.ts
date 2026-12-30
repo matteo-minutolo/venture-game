@@ -9,6 +9,7 @@ import { MOST_WEIGHT, note, seenFeeling, setTie } from './bonds';
 import { addMonths, ymd } from './calendar';
 import { meet } from './careers';
 import { formTrait } from './children';
+import { offersFor } from './faces';
 import { bumpFame } from './fame';
 import type { Gone } from './jobs';
 import { balance, transfer } from './ledger';
@@ -268,8 +269,9 @@ function openCard(w: World): void {
   const weigh = ({ personId }: Subject) => (personId === null ? 1 : (1 + Math.abs(seenFeeling(w, personId)) / 10) ** 2 * (about(personId) ? AGAIN : 1));
   const { personId, companyId } = drawOne(subjects, weigh, (one) => drawFor(w, WHOM, w.day, one.personId ?? 0, one.companyId ?? 0))!;
   const isAsked = moneyIn(def).some(({ asked }) => asked === true);
+  const offer = def.needs.includes('offerWaits') ? offersFor(w, w.playerId!).find(({ c }) => c.id === companyId) : undefined;
   const id = newWorkId(w);
-  player.lifeCards[id] = { id, defId: def.id, personId, companyId, openedDay: w.day, deadlineDay: w.day + w.pack.params.lifeEvents.answerDays, cash, ...(isAsked && { theirM: theirMonth(w, personId!) }) };
+  player.lifeCards[id] = { id, defId: def.id, personId, companyId, openedDay: w.day, deadlineDay: w.day + w.pack.params.lifeEvents.answerDays, cash, ...(isAsked && { theirM: theirMonth(w, personId!) }), ...(offer !== undefined && { feeM: offer.payM }) };
   player.lifeLast[def.id] = w.day;
   if (personId !== null) player.lifeLast[`${def.id}:${personId}`] = w.day;
 }

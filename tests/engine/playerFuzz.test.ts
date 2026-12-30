@@ -27,6 +27,7 @@ import { moves as jobs } from './fuzz/jobs';
 import { moves as life } from './fuzz/life';
 import { moves as mandate } from './fuzz/mandate';
 import { moves as proposals } from './fuzz/proposals';
+import { moves as publicLife } from './fuzz/publicLife';
 import { moves as setbacks } from './fuzz/setbacks';
 import { moves as study } from './fuzz/study';
 import { moves as trades } from './fuzz/trades';
@@ -34,15 +35,19 @@ import { moves as votes } from './fuzz/votes';
 import { PLAYER } from './helpers';
 
 /** What the player does each day, in this order: a new kind of command joins with a file of its own in `fuzz/`. */
-const TOPICS = [votes, trades, proposals, chair, jobs, mandate, setbacks, founding, study, character, life, bonds, family, holding, estate, houses];
+const TOPICS = [votes, trades, proposals, chair, jobs, mandate, setbacks, founding, study, character, life, bonds, family, holding, estate, houses, publicLife];
 
 /** Plays `days` days; returns how many commands of each kind were carried out, and what the player ended with. */
-function play(seed: number, days: number, offersPerYear?: number) {
-  const w: World = createWorld(loadDataPack(rawFittizioIt), { seed, scale: 0.04 });
+function play(seed: number, days: number, offersPerYear?: number, isPublic = false) {
+  const pack = loadDataPack(rawFittizioIt);
+  if (isPublic) pack.params.publicLife.reach = 'world';
+  const w: World = createWorld(pack, { seed, scale: 0.04 });
   if (offersPerYear !== undefined) w.pack.params.jobs.offersPerYear = offersPerYear;
   const player = addPlayer(w, { ...PLAYER, start: 'large' });
   transfer(w, WORLD, player, 200_000_000_00, 'seed');
   w.pack.params.lifestyles = [0, 0, 0];
+  // Known by many: or nobody would want them.
+  if (isPublic) Object.assign(w.persons[player]!, { repPublic: 0.8 });
   const done: Record<string, number> = {};
   let boardVotes = 0;
   let withDelegates = 0;
@@ -123,6 +128,13 @@ describe('invariants hold after every command', () => {
     for (const c of ['startCourse', 'leaveCourse'] as const) expect(done[c] ?? 0, c).toBeGreaterThan(0);
     expect(w.persons[w.playerId!]!.studied?.length ?? 0).toBeGreaterThan(0);
     expect(JSON.stringify(deserialize(serialize(w)))).toBe(JSON.stringify(w));
+  }, 300_000);
+
+  it('as somebody known by everybody, who sells their face and buys that of others', () => {
+    const games = [play(722, 500, undefined, true).done, play(724, 500, undefined, true).done];
+    for (const c of ['setProfile', 'nameTerms', 'signFace', 'keepFace', 'leaveFace'] as const) {
+      expect(games.reduce((sum, done) => sum + (done[c] ?? 0), 0), c).toBeGreaterThan(0);
+    }
   }, 300_000);
 
   it('and the same commands give the same world', () => {

@@ -18,7 +18,7 @@ import { agreedPayM } from './mandate';
 import { count, inStars, movedBy } from './marks';
 import { addNews } from './news';
 import { onGrown } from './prestige';
-import { EXEC_AREAS, payTeamMonth, salaryFor } from './pay';
+import { EXEC_AREAS, payFacesMonth, payTeamMonth, salaryFor } from './pay';
 import { publicSalesM } from './publicLife';
 import { lasting } from './setbacks';
 import { recordStory } from './story';
@@ -27,7 +27,7 @@ import { hasDirectors } from './roles';
 import { isInOwnHands } from './success';
 import { WORLD } from './types';
 import type { Cents, Company, Id, MonthPoint, World } from './types';
-import { annualRevenue, costFactors, noteYear, revenueByYear, teamPayM } from './valuation';
+import { annualRevenue, costFactors, facesPayM, noteYear, revenueByYear, teamPayM } from './valuation';
 
 export const HISTORY_MONTHS = 120;
 export const BURN_MONTHS = 3;
@@ -84,6 +84,15 @@ export function growthPartsFrom(
     fame: fameSalesM(w, seen.fame) - fameSalesM(w, w.pack.params.fame.centre) + publicSalesM(w, c, seen.fame),
     course: steers ? course[c.course].growthM : 0,
   };
+}
+
+/**
+ * How much more it sells in a year, as a part of what it sells, for each hundredth a month that something adds to the growth of its sales beside those of who leads it: less in a grown company, and in one that has much of its market.
+ * As everybody could count it: without what the moment of its sector does to it.
+ */
+export function yearOfGrowth(w: World, c: Company): number {
+  const p = w.pack.params.model, less = p.edgeHalvedAtRevenueY === null ? 1 : 1 + annualRevenue(c) / p.edgeHalvedAtRevenueY;
+  return c.revenueM === 0 ? 0 : (12 * p.traitWeight[c.stage] * (1 - c.marketShare) ** p.shareDamping) / less;
 }
 
 /** Whether the player leads the company, or one of its areas: what they are like tells on its accounts. */
@@ -244,7 +253,7 @@ export function lossAhead(w: World, c: Company, fall: number): Cents {
   const next = { ...c, revenueM: Math.round(c.revenueM * (1 - fall)) };
   next.employees = nextEmployees(w, next, sector);
   if (!hasDirectors(c)) next.ceoPayM = agreedPayM(w, c) ?? duePayM(w, c, salaryFor(w, c, c.ceoId, 'ceo'));
-  return Math.max(0, monthlyCosts(w, next, sector) + teamPayM(w, next) - next.revenueM);
+  return Math.max(0, monthlyCosts(w, next, sector) + teamPayM(w, next) + facesPayM(next) - next.revenueM);
 }
 
 /** Advances a company by one month; cash may go negative. */
@@ -259,13 +268,15 @@ export function stepCompanyMonth(w: World, c: Company): void {
   c.employees = nextEmployees(w, c, sector);
   // The pay of those at the top is a cost like the others: in the accounts, hence in
   // the burn, the runway, the yearly profit and the value of an established company.
-  const pay = teamPayM(w, c);
+  // So is who is paid to be in its advertising.
+  const pay = teamPayM(w, c) + facesPayM(c);
   if (isRunByPlayer(w, c)) count(w, 'costs', movedBy(w, () => -monthlyCosts(w, c, sector)));
   c.costsM = monthlyCosts(w, c, sector) + pay;
   transfer(w, WORLD, c.id, c.revenueM, 'revenue');
   transfer(w, c.id, WORLD, c.costsM - pay, 'costs');
   if (isByIdea(w, c)) noteWork(w, c.id, c.costsM - payOfTheirs(w, c) - c.revenueM);
   payTeamMonth(w, c);
+  payFacesMonth(w, c);
   improveProduct(w, c);
 
   const point = {

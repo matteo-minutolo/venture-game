@@ -13,6 +13,7 @@ import { houseSeen, isPlayersTeam, isUnlike, likingSeen, note, opinionAsOf, seen
 import { yearsBetween, ymd } from './calendar';
 import { isFounder } from './captable';
 import type { SearchParams } from './datapack';
+import { faceMatter } from './faces';
 import { fameOf, fameStars, leadFame } from './fame';
 import { foundedOf, mostAsked, trimPool } from './founded';
 import { askedToLead, leadersFor, placeToFound } from './founding';
@@ -174,7 +175,7 @@ const isRelative = (w: World, personId: Id): boolean => {
 };
 
 /** What they think of the player, -1..1, as far as the player can tell: as the month began, or worse if something has happened since. 0 for a stranger. */
-function esteemOf(w: World, personId: Id): number {
+export function esteemOf(w: World, personId: Id): number {
   const today = seenOpinion(w, personId)?.value;
   if (today === undefined) return 0;
   const first = w.day - ymd(w.day).d + 1;
@@ -421,7 +422,7 @@ export function soughtPlace(w: World, post: SoughtPost): { place: Place; road: '
   }
   const c = w.companies[post.companyId];
   if (c === undefined || isHolding(c)) return null;
-  // Whose face a company may have is for faces.ts (Task 4 of the plan of layer 5).
+  // Whose face a company may have is no post: see faces.ts.
   if (post.kind === 'face') return null;
   if (post.kind === 'cLevel') return c.ceoId === me && EXEC_AREAS.includes(post.area) && c.execs[post.area] === null ? { place: placeIn(w, c, post.area), road: 'atOnce' } : null;
   const road = post.kind === 'ceo' ? roadToLead(w, c) : null;
@@ -443,6 +444,7 @@ function askedAsFew(w: World, post: SoughtPost, road: 'atOnce' | 'vote', personI
 
 /** What there is to agree on with somebody the player would have for that post (bargain.ts); null if they would not come, or it is not the player's to give. A relative is somebody like any other. */
 export function matterOf(w: World, post: SoughtPost, personId: Id): Matter | null {
+  if (post.kind === 'face') return faceMatter(w, post, personId);
   const where = isSomebody(w, personId) ? soughtPlace(w, post) : null;
   if (where === null) return null;
   // Whom the company may not hire today is asked nothing: there would be no time to sign.

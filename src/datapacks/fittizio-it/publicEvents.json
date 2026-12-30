@@ -1,0 +1,4 @@
+[
+  {"id": "unVoltoPerUnAnno", "theme": "public", "who": [], "age": [18, 120], "needs": ["known", "offerWaits"], "everyMonths": 9, "weight": 30, "options": [{"base": 1, "always": [], "good": [], "bad": []}, {"base": 1, "always": [{"k": "face", "how": "talks"}], "good": [], "bad": []}, {"base": 1, "always": [{"k": "face", "how": "signs"}], "good": [], "bad": []}], "prudent": 0},
+  {"id": "laFotografiaGiusta", "theme": "public", "who": [], "age": [18, 120], "needs": ["known", "offerWaits"], "everyMonths": 9, "weight": 30, "options": [{"base": 1, "always": [], "good": [], "bad": []}, {"base": 1, "always": [{"k": "face", "how": "talks"}], "good": [], "bad": []}, {"base": 1, "always": [{"k": "face", "how": "signs"}], "good": [], "bad": []}], "prudent": 0}
+]

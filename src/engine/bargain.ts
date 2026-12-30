@@ -50,6 +50,8 @@ export interface Matter {
   others: number;
   /** The day they began to talk about it: today, if they have not. */
   since: Day;
+  /** It is the player who is paid (`post` is of kind `face`, and `otherId` who answers for the company): the other goes up from what they first offer, and not down. */
+  isPaid?: true;
 }
 
 // ---- What is kept of it (`PlayerState.talks`)
@@ -99,7 +101,8 @@ export function signTalks(w: World, post: SoughtPost, personId: Id, leads: Id | 
   const rest = w.player!.talks!.filter((one) => one !== over), { isPushed, ...signed } = over;
   if (leads !== null && over.theirs.payM < over.first.payM) rest.push({ ...signed, post: { kind: 'ceo', companyId: leads }, how: 'signed' });
   keep(w, rest.sort((a, b) => a.since - b.since));
-  if (isPushed === true && personId !== w.playerId) note(w, personId, w.playerId!, 'hardDeal', leads ?? (companyOfPost(post) || undefined), undefined, PUSHED);
+  const otherId = personId !== w.playerId ? personId : w.companies[companyOfPost(post)]?.ceoId;
+  if (isPushed === true && otherId !== undefined && otherId !== w.playerId) note(w, otherId, w.playerId!, 'hardDeal', leads ?? (companyOfPost(post) || undefined), undefined, PUSHED);
 }
 
 // ---- What they would do
@@ -153,14 +156,16 @@ export function patienceOf(w: World, matter: Matter): number {
   return least + (most - least) * drawnOf(w, matter, 1);
 }
 
+/** By how much `x`, of what was 1, asks for more than that: less of what they ask, or more of what they offer. */
+const given = (x: number, isPaid: boolean): number => (isPaid ? x - 1 : 1 - x);
 /** How much those terms ask them to give up, in the same measure: over 1 nobody says yes, as when one of the two alone is cut by more than the room there is, whatever is given on the other: it is asked too much by as much as that one counts for. */
-function askedToGive(w: World, { kind, first, worth }: Matter, terms: AskTerms): number {
-  const room = bargainRules(w).room[kind];
-  const cut = (what: keyof AskTerms) => (first[what] === 0 ? 0 : 1 - terms[what] / first[what]);
+function askedToGive(w: World, { kind, first, worth, ...rest }: Matter, terms: AskTerms): number {
+  const room = bargainRules(w).room[kind], isPaid = rest.isPaid === true;
+  const cut = (what: keyof AskTerms) => (first[what] === 0 ? 0 : given(terms[what] / first[what], isPaid));
   // A figure is rounded to what can be paid, or given.
   const beyond = Math.max(cut('payM'), cut('sharesPermille') - (first.sharesPermille === 0 ? 0 : 0.5 / first.sharesPermille)) - room;
   const counts = first.payM > 0 && first.sharesPermille > 0 ? 0.5 : 1;
-  return Math.max((1 - worth(terms)) / room, beyond > 1e-9 ? 1 + (counts * beyond) / room : 0);
+  return Math.max(given(worth(terms), isPaid) / room, beyond > 1e-9 ? 1 + (counts * beyond) / room : 0);
 }
 
 /** What may be drawn of them, in as many parts as tell one word from another. */
@@ -178,7 +183,7 @@ export function likelyOf(w: World, matter: Matter, terms: AskTerms): RiskWord {
   return leave >= RISKY ? 'risky' : 'open';
 }
 
-/** What they come down to, going some of the way to what was named and never under what they have in mind. */
+/** What they come down to, or up to, going some of the way to what was named and never beyond what they have in mind. */
 function someOfTheWay(w: World, matter: Matter, theirs: AskTerms, named: AskTerms, mind: number): AskTerms {
   const at = (part: number): AskTerms => ({
     payM: Math.ceil((theirs.payM + part * (named.payM - theirs.payM)) / PAY_STEP) * PAY_STEP,
@@ -187,7 +192,7 @@ function someOfTheWay(w: World, matter: Matter, theirs: AskTerms, named: AskTerm
   const STEPS = 100;
   for (let step = STEPS; step > 0; step--) {
     const terms = at((bargainRules(w).halfway * step) / STEPS);
-    if (askedToGive(w, matter, terms) <= mind && matter.worth(terms) < matter.worth(theirs)) return terms;
+    if (askedToGive(w, matter, terms) <= mind && given(matter.worth(terms), matter.isPaid === true) > given(matter.worth(theirs), matter.isPaid === true)) return terms;
   }
   return theirs;
 }
@@ -196,6 +201,8 @@ function someOfTheWay(w: World, matter: Matter, theirs: AskTerms, named: AskTerm
 export function areTerms(w: World, matter: Matter, theirs: AskTerms, terms: AskTerms): boolean {
   const { payM, sharesPermille } = terms, most = 1 + bargainRules(w).room[matter.kind];
   if (!Number.isSafeInteger(payM) || !Number.isInteger(sharesPermille) || payM < 0 || sharesPermille < 0 || sharesPermille > 1000) return false;
+  // Who is paid asks for more than is offered: as much as they like, at their own risk.
+  if (matter.isPaid === true) return payM > theirs.payM && sharesPermille === 0;
   if (payM >= theirs.payM && sharesPermille >= theirs.sharesPermille) return false;
   return payM <= Math.ceil(matter.first.payM * most) && sharesPermille <= Math.ceil(matter.first.sharesPermille * most) && matter.worth(terms) <= 1 + AS_GOOD;
 }
@@ -214,6 +221,17 @@ function shut(w: World, talks: Talks, kind: BargainKind): void {
   talks.until = monthEnd(w.day, bargainRules(w).shutMonths[kind] - 1);
 }
 
+/** They will not hear of it again for so long, whatever had been said: who has ended a contract with them. */
+export function shutOff(w: World, post: SoughtPost, personId: Id): void {
+  if (w.persons[personId]?.deathDay !== null || areTalksShut(w, post, personId)) return;
+  let talks = talksOf(w, post, personId);
+  if (talks === null) {
+    const nothing: AskTerms = { payM: 0, sharesPermille: 0 };
+    (w.player!.talks ??= []).push(talks = { post, personId, first: nothing, theirs: nothing, rounds: 0, since: w.day, until: w.day });
+  }
+  shut(w, talks, kindOf(post));
+}
+
 function nameTerms(w: World, { post, personId, payM, sharesPermille }: Extract<BargainCommand, { c: 'nameTerms' }>): CommandResult {
   const matter = matterOf(w, post, personId), block = bargainBlock(w, post, personId, matter);
   if (block !== null) return { ok: false, error: block };
@@ -228,7 +246,7 @@ function nameTerms(w: World, { post, personId, payM, sharesPermille }: Extract<B
   if (wanted <= mind) talks.theirs = { ...named };
   else if (wanted - mind > patienceOf(w, matter!)) {
     shut(w, talks, kind);
-    note(w, personId, w.playerId!, 'hardDeal', companyOfPost(post) || undefined, undefined, LEFT);
+    note(w, matter!.otherId, w.playerId!, 'hardDeal', companyOfPost(post) || undefined, undefined, LEFT);
   } else {
     talks.theirs = someOfTheWay(w, matter!, talks.theirs, named, mind);
     talks.isPushed = true;

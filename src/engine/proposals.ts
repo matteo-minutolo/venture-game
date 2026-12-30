@@ -399,9 +399,9 @@ export function courseRefusal(w: World, company: Company, holderId: Id, course: 
   return mayChangeCourse(w, company, nextQuarterStart(w.day)) ? null : 'cooldown';
 }
 
-/** Whether they have shares of the holding, and do not vote with them because the deal is with them or somebody of theirs. */
+/** Whether they have shares of the company, and do not vote with them because the deal is with them or somebody of theirs. */
 const isTheirOwnDeal = (w: World, m: Motion, player: Id): boolean =>
-  m.kind === 'related' && weightOf(w, m, player) === 0 && decidedBy(w, w.companies[m.companyId]!, player) > 0;
+  (m.kind === 'related' || m.kind === 'face') && weightOf(w, m, player) === 0 && decidedBy(w, w.companies[m.companyId]!, player) > 0;
 
 /**
  * The player's vote, in place of any earlier one: it weighs their shares in the

@@ -46,9 +46,10 @@ export interface PublicParams {
   /**
    * What a face is worth to a company, which is what it would pay at most: so much of what it would earn by the customers it brings (`ofGain`), by how much it wants to be known at that stage (`want`), and no more than such a part
    * of its cash and of its sales in a year. Nobody below so many stars is worth anything. `spread`: how much what they first say is moved, both ways, by who they are; `asks`: the part of what the best of
-   * those companies would pay for which somebody lends their face to one. There is no price by followers: with nobody interested there is no offer.
+   * those companies would pay for which somebody lends their face to one. There is no price by followers: with nobody interested there is no offer. `now`: in a season, the part of those companies that looks for somebody. `fit`: how much
+   * of it they bring who have worked at the top of a company of the sector, of none or of another that sells to everybody, and only of others.
    */
-  market: { ofGain: number; ofCash: number; ofSales: number; want: Record<Stage, number>; leastStars: number; spread: number; asks: number };
+  market: { ofGain: number; ofCash: number; ofSales: number; want: Record<Stage, number>; leastStars: number; spread: number; asks: number; now: number; fit: Record<'good' | 'fair' | 'little', number> };
   /** How much people believe who has a profile, 0..1: where it starts, and goes back to by `backY` of the way a year; what each company beyond the first to which they lend their face takes, and what one of a sector in which they have a company of theirs. */
   credit: { start: number; each: number; clash: number; backY: number };
   /**
@@ -95,6 +96,7 @@ export const publicSchema = z.strictObject({
   clients: z.strictObject({ part, sectors: z.record(z.string(), part), others: part, centre: z.tuple([part, part]) }),
   market: z.strictObject({
     ofGain: part, ofCash: part, ofSales: part, want: z.strictObject({ idea: part, seed: part, early: part, growth: part, mature: part, decline: part }), leastStars: z.number().min(0).max(5), spread: part.max(0.9), asks: part,
+    now: part, fit: z.strictObject({ good: part, fair: part, little: part }),
   }),
   credit: z.strictObject({ start: part, each: part, clash: part, backY: part }),
   faces: z.strictObject({ most: z.int().min(1).max(10), years: z.int().min(1).max(5), again: z.array(part), own: part, friend: part, scandalMonths: z.int().min(1).max(60) })

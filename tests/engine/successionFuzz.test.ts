@@ -9,6 +9,7 @@ import { deserialize, serialize } from '../../src/engine/save';
 import * as health from '../../src/engine/health';
 import { isMonthStart } from '../../src/engine/calendar';
 import * as succession from '../../src/engine/succession';
+import { beginPopularity } from '../../src/engine/publicLife';
 import { advanceDay } from '../../src/engine/tick';
 import { WORLD } from '../../src/engine/types';
 import type { Command, World } from '../../src/engine/types';
@@ -24,6 +25,7 @@ import { moves as jobs } from './fuzz/jobs';
 import { moves as life } from './fuzz/life';
 import { moves as mandate } from './fuzz/mandate';
 import { moves as proposals } from './fuzz/proposals';
+import { moves as publicLife } from './fuzz/publicLife';
 import { moves as setbacks } from './fuzz/setbacks';
 import { moves as study } from './fuzz/study';
 import { moves as trades } from './fuzz/trades';
@@ -48,11 +50,12 @@ function dieTomorrow(w: World): void {
   });
 }
 
-const ALL = [votes, trades, proposals, chair, jobs, mandate, setbacks, founding, study, life, bonds, family, holding, estates, houses];
+const ALL = [votes, trades, proposals, chair, jobs, mandate, setbacks, founding, study, life, bonds, family, holding, estates, houses, publicLife];
 const DAYS = Number(process.env.SUCCESSION_DAYS ?? 400);
 
-it.each([841, 842, 843])('seed %d', (seed) => {
+it.each([[841, false], [842, false], [843, false], [844, true]])('seed %d, and public life: %s', (seed, isPublic) => {
   let w: World = withPlayer('large', { world: smallWorld(seed, 0.04) });
+  if (isPublic) { w.pack.params.publicLife.reach = 'world'; beginPopularity(w); }
   const { daughter } = addLegacy(w);
   // The first who comes after is three years old.
   w.persons[daughter]!.birthDay = w.day - 3 * 366;

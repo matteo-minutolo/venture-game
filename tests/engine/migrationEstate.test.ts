@@ -10,6 +10,7 @@ import { unpackColumns } from '../../src/engine/columns';
 import { loadDataPack } from '../../src/engine/datapack';
 import { checkInvariants } from '../../src/engine/invariants';
 import { ESTATE_CARDS_FOR_OLD_GAMES, ESTATES_FOR_OLD_GAMES, NOTES_OF_ESTATES, toEstates } from '../../src/engine/migrations/estate';
+import { PUBLIC_CARDS_FOR_OLD_GAMES } from '../../src/engine/migrations/publicLife';
 import { HOUSES_FOR_OLD_GAMES } from '../../src/engine/migrations/houses';
 import { deserialize, problemsInSave, SAVE_VERSION, SaveError, serialize } from '../../src/engine/save';
 import { advanceDays } from '../../src/engine/tick';
@@ -58,7 +59,7 @@ describe(V14, () => {
     expect(Object.keys(w)).toEqual([...Object.keys(before).filter((key) => key !== 'holdingCash'), 'wills', 'gifts', 'taxDue', 'pacts', 'passing', ...HOUSE_FIELDS, 'holdingCash']);
     expect({ ...w, pack: null, version: null }).toEqual({ ...others, pack: null, version: null, player: { ...others.player, ...NO_PUBLIC }, ...NO_LEGACY, houses: w.houses, ...NO_OTHER_HOUSES });
     expect(w.pack).toEqual({
-      ...pack, lifeEvents: [...pack.lifeEvents, ...ESTATE_CARDS_FOR_OLD_GAMES], params: { ...params, bonds: { ...bonds, weights: { ...bonds.weights, ...NOTES_OF_ESTATES.weights }, years: { ...bonds.years, ...NOTES_OF_ESTATES.years } }, estate: ESTATES_FOR_OLD_GAMES, houses: HOUSES_FOR_OLD_GAMES, ...PUBLIC_NUMBERS },
+      ...pack, lifeEvents: [...pack.lifeEvents, ...ESTATE_CARDS_FOR_OLD_GAMES, ...PUBLIC_CARDS_FOR_OLD_GAMES], params: { ...params, bonds: { ...bonds, weights: { ...bonds.weights, ...NOTES_OF_ESTATES.weights }, years: { ...bonds.years, ...NOTES_OF_ESTATES.years } }, estate: ESTATES_FOR_OLD_GAMES, houses: HOUSES_FOR_OLD_GAMES, ...PUBLIC_NUMBERS },
     });
   });
 

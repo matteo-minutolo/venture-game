@@ -101,6 +101,9 @@ export function teamPayM(w: World, c: Company): Cents {
   return pay;
 }
 
+/** And whoever lends their face to it (faces.ts). */
+export const facesPayM = ({ faces }: Pick<Company, 'faces'>): Cents => (faces === undefined ? 0 : faces.reduce((sum, { feeM }) => sum + feeM, 0));
+
 /**
  * What the month's costs are multiplied by: the overhead for how good finance is, and
  * all of them for the course the company holds and for how good operations are. Both
@@ -136,7 +139,7 @@ function staffFor(
  * rough one. Hidden things go into it: it is for who may know them (see `staffFromOutside`).
  */
 export function staffIn(w: World, c: Company, point: MonthPoint): number {
-  return staffFor(w, c, point, teamPayM(w, c), costFactors(w, c));
+  return staffFor(w, c, point, teamPayM(w, c) + facesPayM(c), costFactors(w, c));
 }
 
 /**

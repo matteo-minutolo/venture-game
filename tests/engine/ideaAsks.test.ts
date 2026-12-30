@@ -211,6 +211,19 @@ describe('capital asked for though investors would not hear of it', () => {
     expect(checkInvariants(w)).toEqual([]);
   });
 
+  it('does not keep the company from asking on the day investors begin to believe in it', () => {
+    const seed = Array.from({ length: 50 }, (_, i) => i + 1).find((one) => tried(one).round.unheard === true)!;
+    const { w, c, round } = tried(seed);
+    while (w.day < round.closesDay) stepRoundsDay((w.day += 1, w));
+    expect(powerBlock(w, me(w), c.id, 'round')).toBe('cooldown');
+    founderRules(w).idea.rounds.chance = [1, 1, 1, 1, 1];
+    expect(powerBlock(w, me(w), c.id, 'round')).toBeNull();
+    expect(roundTerms(w, me(w), c).bold).toBeUndefined();
+    // One that they were asked for and did not fill does.
+    delete round.unheard;
+    expect(powerBlock(w, me(w), c.id, 'round')).toBe('cooldown');
+  });
+
   it('is the same answer for half a year, asked again at the same price', () => {
     for (let seed = 1; seed <= 20; seed++) {
       const { w, c, round } = tried(seed);

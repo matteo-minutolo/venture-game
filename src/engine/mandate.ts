@@ -23,7 +23,7 @@ import { EXEC_AREAS, salaryFor } from './pay';
 import { cancelPendingOn } from './pending';
 import { askCourse, courseRefusal, hadDividendThisYear, rejectedLately } from './proposals';
 import { hasDirectors, seatOf } from './roles';
-import { askCostsM, boldRound, failedLately, hasOpenRound, ideaRound, isRaising, leastTarget, openDecidedRound, usualTarget } from './rounds';
+import { askCostsM, boldRound, failedLately, hasOpenRound, ideaRound, isRaising, leastTarget, openDecidedRound, usualCostsM, usualTarget } from './rounds';
 import type { BoldRound } from './rounds';
 import { priceLimits } from './roundPrice';
 import type { PriceByAmount } from './roundPrice';
@@ -191,7 +191,8 @@ export function roundTerms(w: World, personId: Id, c: Company): { estimate: numb
   const estimate = Math.max(1, worth / c.sharesOutstanding);
   const least = leastTarget(w);
   if (isByIdea(w, c)) {
-    const bold = boldRound(w, c, mostToAsk(w, c)), round = bold ?? ideaRound(w, c, mostToAsk(w, c))!;
+    // Against the odds as much as such a company usually spends in the months a round is to last, also before its first month has closed.
+    const bold = boldRound(w, c, Math.max(mostToAsk(w, c), Math.round(roundTargetMonths * usualCostsM(w, c)))), round = bold ?? ideaRound(w, c, mostToAsk(w, c))!;
     // Against the odds any price may be asked for, down to a cent: it is what may bring somebody.
     const byAmount = { ...round.byAmount, least: bold === null ? Math.ceil(low * estimate) : 1 };
     return { estimate, price: priceLimits({ minPrice: 1, maxPrice: 1, byAmount }, round.target), target: [least, round.target], byAmount, ...(bold !== null && { bold }) };

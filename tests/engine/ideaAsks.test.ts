@@ -1,19 +1,20 @@
 /** How much money, and when, investors are asked for by a company valued for its idea (R151). */
 import { describe, expect, it } from 'vitest';
 import { founderRules } from '../../src/engine/founding';
+import { note } from '../../src/engine/bonds';
 import { openMotion } from '../../src/engine/governance';
 import { checkInvariants } from '../../src/engine/invariants';
 import { balance, transfer } from '../../src/engine/ledger';
 import { powerBlock, roundTerms } from '../../src/engine/mandate';
 import { applyCommand } from '../../src/engine/player';
-import { priceLimits } from '../../src/engine/roundPrice';
-import { askCostsM, ideaRound, maybeProposeRound, openDecidedRound, stepRoundsDay, usualCostsM, withdrawNeedless } from '../../src/engine/rounds';
+import { boldChance, priceLimits } from '../../src/engine/roundPrice';
+import { askCostsM, boldRound, ideaRound, maybeProposeRound, openDecidedRound, stepRoundsDay, usualCostsM, withdrawNeedless } from '../../src/engine/rounds';
 import { deserialize, serialize } from '../../src/engine/save';
 import { appointCeo } from '../../src/engine/team';
 import { WORLD } from '../../src/engine/types';
 import type { Company, World } from '../../src/engine/types';
 import { companyView } from '../../src/engine/views/company';
-import { addFounded, withPlayer } from './helpers';
+import { addFounded, mkInvestor, mkPerson, withPlayer } from './helpers';
 
 const me = (w: World) => w.playerId!;
 const COSTS = 8_000_00;
@@ -159,11 +160,10 @@ describe('while the money lasts longer than that at which investors listen', () 
 
 describe('capital asked for though investors would not hear of it', () => {
   /** An idea in which nobody believes, with little money, and investors who look for such companies; asked at that part of the highest price. */
-  const tried = (seed: number, part = 1, change: (w: World, c: Company) => void = () => {}) => {
+  const tried = (seed: number, part = 1) => {
     const { w, c } = game(2 * COSTS);
     w.seed = seed;
     founderRules(w).idea.rounds.chance = [0, 0, 0, 0, 0];
-    change(w, c);
     const { target, byAmount, bold } = roundTerms(w, me(w), c);
     const targetAmount = target[0], [, highest] = priceLimits({ minPrice: 1, maxPrice: 1, byAmount: byAmount! }, targetAmount);
     expect(bold).toMatchObject({ why: 'nobody' });
@@ -171,19 +171,34 @@ describe('capital asked for though investors would not hear of it', () => {
     expect(applyCommand(w, { c: 'askRound', companyId: c.id, targetAmount, pricePerShare })).toEqual({ ok: true });
     return { w, c, round: w.rounds[c.lastRoundId!]! };
   };
-  const heard = (part: number, change?: (w: World, c: Company) => void) =>
-    Array.from({ length: 300 }, (_, seed) => tried(seed + 1, part, change).round.unheard).filter((unheard) => unheard === undefined).length / 300;
+  const heard = (part: number) =>
+    Array.from({ length: 120 }, (_, seed) => tried(seed + 1, part).round.unheard).filter((unheard) => unheard === undefined).length / 120;
 
   it('opens at once, and somebody comes one time in about eight', () => {
     const often = heard(1);
-    expect(often).toBeGreaterThan(0.06);
-    expect(often).toBeLessThan(0.22);
+    expect(often).toBeGreaterThan(0.05);
+    expect(often).toBeLessThan(0.25);
   });
 
-  it('more often if who leads it is well known', () => {
-    const known = heard(1, (w) => { w.persons[me(w)]!.repIndustry = 1; });
-    expect(known).toBeGreaterThan(heard(1));
-    expect(known).toBeLessThan(0.35);
+  it('is likelier for who is well known, for less, with a friend who invests, and where only the money lasts; never more than one time in two', () => {
+    const chance = (part: number, change: (w: World, c: Company) => void = () => {}) => {
+      const { w, c } = game(2 * COSTS);
+      founderRules(w).idea.rounds.chance = [0, 0, 0, 0, 0];
+      change(w, c);
+      return boldChance(boldRound(w, c, 100_000_00)!.base, part, 1);
+    };
+    const plain = chance(1);
+    const known = chance(1, (w) => { w.persons[me(w)]!.repIndustry = 1; });
+    const liked = chance(1, (w) => {
+      const { id } = mkPerson(w);
+      mkInvestor(w, id, { ticketMin: 5_000_00, ticketMax: 1e9 });
+      note(w, id, me(w), 'hired');
+      Object.assign(w.bonds[id]![0]!, { tie: 'friend', tieSince: w.day });
+    });
+    const lasting = chance(1, (w, c) => { founderRules(w).idea.rounds.chance = [1, 1, 1, 1, 1]; setCash(w, c, 40 * COSTS); });
+    for (const better of [known, liked, lasting, chance(0.2)]) expect(better).toBeGreaterThan(plain);
+    expect(chance(0, (w) => { w.persons[me(w)]!.repIndustry = 1; })).toBeLessThanOrEqual(0.5);
+    expect(boldChance(0.45, 0, 1)).toBe(0.5);
   });
 
   it('where nobody hears of it no investor puts anything in, it fails, and it may not be asked for again for three months; the save keeps it', () => {

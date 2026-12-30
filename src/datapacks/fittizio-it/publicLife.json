@@ -2,7 +2,7 @@
   "reach": "none",
   "known": {
     "company": { "sales": [2000000000, 1000000000000], "most": 0.93, "chair": 0.5, "trade": 0.5 },
-    "fame": 0.45, "rich": { "first": 100, "most": 0.75 }, "house": 0.5,
+    "fame": 0.3, "rich": { "first": 100, "most": 0.75 }, "house": 0.5,
     "shown": { "reserved": 0, "normal": 0.38, "bold": 0.42 }, "happens": { "listing": 0.05, "wedding": 0.02, "greatHouse": 0.05 }
   },
   "followers": [0, 5000, 50000, 500000, 3000000, 15000000],

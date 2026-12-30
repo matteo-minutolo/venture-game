@@ -2,7 +2,7 @@
 import { isOnTable } from '../bargain';
 import { everyPerson } from '../beside';
 import { isoFromDay } from '../calendar';
-import { beliefOf, clashOf, facedBy, facesBlock, facesOf, isVoted, faceMarket, moreFrom, nextFaceFrom, offersFor, ownMost, stillOffers } from '../faces';
+import { beliefOf, clashOf, facedBy, facesBlock, facesOf, isPaidByOthers, isVoted, faceMarket, moreFrom, nextFaceFrom, offersFor, ownMost, stillOffers } from '../faces';
 import { yearOfGrowth } from '../financials';
 import { isHolding } from '../holdings';
 import { attentionFor, careFor, followersAt, isPublic, isShown, mayChangeFrom, partsOfMine, popularityOf, popularityStars, pullOfAll, sellsToPublic, towardsBy } from '../publicLife';
@@ -68,7 +68,7 @@ export function publicLifeView(w: World, obs: Id): PublicLifeView | null {
     presence, care, changesIso: free <= w.day ? null : isoFromDay(free),
     choices: PRESENCES.map((one) => ({ presence: one, attention: attentionFor(w, one, 'self'), attentionPaid: attentionFor(w, one, 'paid'), costM: careFor(w, one) })),
     belief: beliefIn(beliefOf(w, obs)),
-    deals: facedBy(w, obs).flatMap((c) => facesOf(c).filter(({ personId }) => personId === obs).map((deal) => faceDealView(w, c.id, deal))),
+    deals: facedBy(w, obs).flatMap((c) => facesOf(c).filter(({ personId }) => personId === obs).map((deal) => ({ ...faceDealView(w, c.id, deal), ...(isPaidByOthers(w, c, deal) && { isRepriced: true as const }) }))),
     earned, moves: parts === null ? [] : movesOf(w, parts), towards: Object.fromEntries(PRESENCES.map((one) => [one, parts === null ? 0 : towardsBy(w, one, parts)])) as Record<Presence, number>, restMonths: w.pack.params.publicLife.restMonths,
     listensIso: isOpen && nextFaceFrom(w) > w.day ? isoFromDay(nextFaceFrom(w)) : null, offers: onTable.map(({ c, theirs, until }) => faceOfferView(w, c, theirs.payM, until)), listening: listening.map(({ c, payM }) => faceOfferView(w, c, payM, null)), clients: isOpen ? clientsOf(w) : null, talk: isOpen ? talkView(w, obs) : null,
   };

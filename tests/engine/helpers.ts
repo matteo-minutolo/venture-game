@@ -108,13 +108,21 @@ export function mkWorld(seed: number): World {
   };
 }
 
-/** The pack of a world in which nobody but the player has a holding, nor is there a great family but theirs, as before those of the world: for saves of versions that knew none, and for worlds that are to be as they were. */
+/** The pack of a world in which nobody but the player has a holding, nor is there a great family but theirs, nor is anybody known by everybody, as before those of the world: for saves of versions that knew none, and for worlds that are to be as they were. */
 export function withoutGroups(pack: DataPack): DataPack {
   const copy = structuredClone(pack);
   copy.params.holding.reach = 'player';
   copy.params.houses.reach = 'player';
   copy.params.estate.reach = 'player';
+  copy.params.publicLife.reach = 'none';
   return copy;
+}
+
+/** A world, or a game, in which there is no public life: nobody is known by everybody. */
+export function withoutPublicLife(w: World, reach: 'none' | 'player' = 'none'): World {
+  w.pack.params.publicLife.reach = reach;
+  for (const person of Object.values(w.persons)) person.repPublic = 0;
+  return w;
 }
 
 /**

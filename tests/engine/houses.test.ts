@@ -71,7 +71,8 @@ describe('on the first day of a game', () => {
       // Whoever was there is who they were, but for whom they are kin to.
       for (const key in plain.persons) {
         const { kin, wed, ...now } = w.persons[Number(key)]!;
-        expect(now).toEqual(plain.persons[Number(key)]);
+        // The name of a great family makes one better known.
+        expect({ ...now, repPublic: 0 }).toEqual({ ...plain.persons[Number(key)], repPublic: 0 });
         expect(isHouse(w, now.familyId) || (kin === undefined && wed === undefined)).toBe(true);
       }
       expect(Object.keys(w.persons).filter((key) => plain.persons[Number(key)] === undefined).every((key) => isHouseKinId(Number(key)))).toBe(true);

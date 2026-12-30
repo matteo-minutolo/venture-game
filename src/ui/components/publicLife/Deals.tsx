@@ -15,7 +15,7 @@ import { SectorTag } from '../Tags';
 const t = publicPage.deals;
 
 /** `other`: whom it is with, as the other side reads it. `ending`: what is asked before it is ended. */
-export function DealRow({ deal, mark, who, other, worth, ending, onSaid }: { deal: FaceDealView; mark: ReactNode; who: ReactNode; other: string; worth: ReactNode; ending: Pick<Proposal, 'title' | 'text' | 'note' | 'done'>; onSaid(text: string): void }) {
+export function DealRow({ deal, mark, who, other, worth, ending, isRepriced, onSaid }: { deal: FaceDealView; /** Of a contract that is renewed at what the company would offer then. */ isRepriced?: boolean; mark: ReactNode; who: ReactNode; other: string; worth: ReactNode; ending: Pick<Proposal, 'title' | 'text' | 'note' | 'done'>; onSaid(text: string): void }) {
   const run = useStore((s) => s.run), [refusal, setRefusal] = useState<string | null>(null), { companyId, person, feeM, agreedM, untilIso, renews } = deal, on = { companyId, personId: person.id };
   const keep = async (goesOn: boolean) => {
     const why = await run({ c: 'keepFace', ...on, renews: goesOn }, { quiet: true });
@@ -32,7 +32,7 @@ export function DealRow({ deal, mark, who, other, worth, ending, onSaid }: { dea
         {refusal !== null && <p className="refusal" role="alert">{refusal}</p>}
       </div>
       <div className="public-ends">
-        <label className="check"><input type="checkbox" checked={renews} aria-label={fill(t.renewsName, { name: other })} onChange={(e) => void keep(e.target.checked)} onClick={(e) => e.detail > 0 && e.currentTarget.blur()} />{t.renews}</label>
+        <label className="check"><input type="checkbox" checked={renews} aria-label={fill(t.renewsName, { name: other })} onChange={(e) => void keep(e.target.checked)} onClick={(e) => e.detail > 0 && e.currentTarget.blur()} />{isRepriced === true ? t.renewsToday : t.renews}</label>
         <ProposalButton label={t.leave} name={fill(t.leaveName, { name: other })} className="control small" onDone={onSaid} proposal={{ ...ending, facts: [], action: t.leave, command: { c: 'leaveFace', ...on }, quiet: true }} />
       </div>
     </li>
@@ -50,7 +50,7 @@ export function MyDeals({ life: { deals, earned }, onSaid }: { life: PublicLifeV
             const { companyId, companyName, sectorId, paid } = deal, words = { company: companyName };
             return (
               <DealRow
-                key={companyId} deal={deal} other={companyName} onSaid={onSaid} mark={<CompanyMark id={companyId} name={companyName} size="row" />} who={<><Link to="company" params={{ companyId }}>{companyName}</Link><SectorTag sectorId={sectorId} /></>}
+                key={companyId} deal={deal} isRepriced={deal.isRepriced === true} other={companyName} onSaid={onSaid} mark={<CompanyMark id={companyId} name={companyName} size="row" />} who={<><Link to="company" params={{ companyId }}>{companyName}</Link><SectorTag sectorId={sectorId} /></>}
                 worth={paid === 0 ? t.nothingYet : fill(t.paid, { sum: fmtExactMoney(paid) })} ending={{ title: fill(t.leaveTitle, words), text: fill(t.leaveText, words), note: t.leaveNote, done: fill(t.left, words) }}
               />
             );

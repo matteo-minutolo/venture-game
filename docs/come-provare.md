@@ -8,7 +8,48 @@ Una partita cominciata prima tiene i numeri di allora.
 Fondare è un rischio vero: nelle prove uno sconosciuto che comincia con il minimo perde quasi sempre l'azienda entro cinque anni.
 Con più soldi e scelte sensate se ne salvano circa quattro su dieci; a chi è già famoso va bene circa tre volte su quattro.
 
-## Novità da provare per prima: le grandi famiglie
+## Novità da provare per prima: la vita pubblica
+
+**Finora ti conoscevano solo gli altri imprenditori. Adesso puoi farti conoscere da tutti: ti seguono, le aziende ti pagano per la tua faccia, e le tue possono pagare quella di altri.** Trovi tutto in *Vita pubblica*, nel menu.
+
+I numeri con l'asterisco (*) possono cambiare con la taratura.
+
+**Vale anche nelle partite già cominciate.** Se non fai niente resti riservato, e giochi come prima.
+
+### 1. Fatti conoscere
+
+1. Apri *Vita pubblica*. All'inizio c'è una scelta sola: quanto farti vedere, e chi cura il profilo.
+2. Per ogni presenza leggi verso quanti follower porta, quanta attenzione toglie e quanto costa pagare qualcuno. Scegli **Molto presente** e premi **Comincia così**.
+3. **Poi non c'è altro da fare.** La presenza resta quella per sei mesi*. Lascia correre il tempo e torna a guardare dopo un anno: in alto vedi quanta gente ti conosce, e se sale o scende.
+4. **I primi due anni succede poco.** Se parti da niente i primi soldi arrivano di solito nel terzo anno*, e sono pochi. Per provare in fretta comincia con un personaggio famoso, o guida un'azienda grande che vende al pubblico.
+
+### 2. Accetta un'offerta, o tratta
+
+1. Quando un'azienda ti vuole nella sua pubblicità, il gioco si ferma e te lo dice. Puoi firmare, trattare o lasciar perdere: lasciar perdere non costa niente.
+2. Prova a trattare. Scrivi quanto vuoi e, prima di confermare, leggi se è probabile, incerto o rischioso.
+3. Con **Proponiti a un'azienda** vedi chi ti ascolterebbe oggi. **Dopo ogni firma passano nove mesi***: la pagina dice da quando puoi riprovarci.
+4. Sotto **Contratti** spunta **Rinnova quando finisce**. Al rinnovo il compenso è quello che ti offrirebbero quel giorno: se sei più conosciuto, sale.
+
+### 3. Cerca una persona nota per una tua azienda
+
+1. Vai sulla pagina di un'azienda che guidi, meglio se di moda, alimentari, media o turismo. In fondo trovi **Cerca un testimonial**.
+2. Per ogni persona leggi quanto è conosciuta, quanto chiede e quante vendite in più può portare. **Confronta il prezzo con le vendite**: per un'azienda piccola il più famoso costa quasi sempre troppo.
+3. Prova anche a trattare sul compenso.
+4. Guarda le vendite dell'azienda nell'anno che segue. I clienti arrivano entro un anno e restano finché c'è qualcuno che conoscono.
+5. Con un profilo non riservato c'è anche **Fai tu la pubblicità**: gratis, o a pagamento se gli altri soci sono d'accordo.
+
+### 4. Guarda chi è popolare
+
+In *Vita pubblica*, alla voce **I più popolari**, ci sono i primi cento. Per cominciare a esserci ci vogliono anni.
+
+Dimmi soprattutto:
+
+- ti è sembrato un secondo lavoro, o va avanti da sé?
+- quando il gioco si è fermato per un'offerta, ti ha fatto piacere o ti ha interrotto?
+- un prezzo ti ha sorpreso, quando hai offerto o quando ti hanno offerto?
+- vale la pena farsi conoscere? E restare riservati?
+
+## Già uscito prima: le grandi famiglie
 
 **Nel mondo ci sono venti famiglie importanti: si sposano, si alleano, litigano, salgono e cadono. Puoi conoscerle, sposarne una, o diventare una di loro.** Trovi tutto in *Famiglia*, nel menu, alla voce **Grandi famiglie**.
 
@@ -664,7 +705,7 @@ Nei primi trent'anni di gioco non cambia nulla. Poi, poco alla volta:
 
 Non puoi ancora fare debiti. Altre cose arrivano con gli strati seguenti:
 
-5. **Popolarità pubblica**: media, social, trattamento VIP.
+5. **Quello che si dice di te**: critiche, premi, inviti, e la vita pubblica degli altri nelle notizie.
 6. **Mondo reale**: aziende, marchi e persone vere, e cura grafica.
 
 ## Limiti che conosciamo

@@ -429,12 +429,23 @@ function cut(w: World, c: Company, deal: FaceDeal): void {
   if (isFirst) tellPublic(w, 'faceCut', { name: personName(w, deal.personId) ?? '', feeM: now }, { personId: deal.personId, companyId: c.id });
 }
 
-/** Whether both would go on for another year at that price: the company if it is worth it, whoever leads it but the player, who has said so; and the other if it is not less than they would come for. */
+/** Whether it is a company of the world that pays who is played: it goes on at another price (`ofToday`). */
+export const isPaidByOthers = (w: World, c: Company, { personId }: Pick<FaceDeal, 'personId'>): boolean => personId === w.playerId && !isOurs(w, c);
+/** For another year a company of the world pays who is played what it would offer them today, and never less than it did as long as that is not beyond what it is worth to it: whoever is better known than a year ago need not sign anew for that. */
+function ofToday(w: World, c: Company, deal: FaceDeal): void {
+  const worth = faceWorth(w, c, deal.personId), feeM = Math.max(firstSaid(w, worth), Math.min(deal.feeM, worth));
+  if (feeM === deal.feeM) return;
+  deal.feeM = feeM;
+  tellPublic(w, 'faceSigned', { name: personName(w, deal.personId) ?? '', feeM }, { personId: deal.personId, companyId: c.id });
+}
+
+/** Whether both would go on for another year at that price: the company if it is worth it, whoever leads it but the player, who has said so; and the other if it is not less than they would come for. Of who is played, in a company of the world, the price is that of today (`ofToday`): only whether there is any. */
 function goesOn(w: World, c: Company, { personId, feeM }: FaceDeal): boolean {
   const others = facedBy(w, personId).filter((one) => one !== c), isMe = personId === w.playerId;
   if (keptBy(w, c, personId, others) !== null || (isMe && !isShown(w))) return false;
   const asks = asksOf(w, personId, c);
   if (isWithin(w, c, personId) && (feeM > asks || !othersWould(w, c, personId, feeM))) return false;
+  if (isMe && !isOurs(w, c)) return faceWorth(w, c, personId) > 0;
   if (c.ceoId !== w.playerId && faceWorth(w, c, personId) < feeM) return false;
   return isMe || asks * (1 - bargainRules(w).room.advert) <= feeM;
 }
@@ -451,7 +462,10 @@ export function stepFaces(w: World): void {
       if (deal.feeM > 0 && balance(w, c.id) < 0) end(w, c, deal, 'unpaid');
       else if (deal.until <= w.day) {
         if (deal.renews !== true || !goesOn(w, c, deal)) end(w, c, deal, 'over');
-        else deal.until = addMonths(w.day, 12 * rules(w).faces.years);
+        else {
+          deal.until = addMonths(w.day, 12 * rules(w).faces.years);
+          if (isPaidByOthers(w, c, deal)) ofToday(w, c, deal);
+        }
       } else if (deal.feeM > 0) cut(w, c, deal);
     }
   }
@@ -468,8 +482,8 @@ export const namedByFaces = (w: World): Id[] => everyCompany(w).flatMap((c) => f
 
 /** Whoever has died is the face of nobody. Once empty the list stays, as that of `Company.effects`. */
 export function closeFacesOf(w: World, personId: Id): void {
-  for (const key in w.companies) {
-    const c = w.companies[key]!, deal = c.faces?.find((one) => one.personId === personId);
+  for (const c of everyCompany(w)) {
+    const deal = c.faces?.find((one) => one.personId === personId);
     if (deal === undefined) continue;
     if (c.ceoId === w.playerId && personId !== w.playerId) end(w, c, deal, 'gone');
     else c.faces = c.faces!.filter((one) => one !== deal);

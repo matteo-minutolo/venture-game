@@ -42,6 +42,9 @@ export function withoutLastPosts(key: string, value: unknown): unknown {
   return isOnlyNamed ? { ...value, posts: [] } : withoutLives(key, value);
 }
 
+/** The world with nobody known by everybody, as every game was before version 17: opened again they are as popular as what they are makes them, which is shown, and moves nothing for who stays private. */
+export const unknownToAll = (w: World): World => ({ ...w, persons: Object.fromEntries(Object.entries(w.persons).map(([id, person]) => [id, { ...person, repPublic: 0 }])) });
+
 /** Everything there is in the world but its data pack, the number of its version, and what came after that version. */
 function fingerprintOf(version: number, w: World): string {
   const added = Object.entries(ADDED).filter(([since]) => Number(since) > version).map(([, fields]) => fields);
@@ -49,7 +52,7 @@ function fingerprintOf(version: number, w: World): string {
   const player = w.player === null ? null : without(w.player, added.flatMap((fields) => fields.player));
   // Where the cash of who has come into the world for a family is kept is nothing of the game: here with that of the others, as when these were taken.
   const all = Object.entries({ ...w.cash, ...w.holdingCash }), ofHoldings = ([id]: [string, number]) => isHoldingId(Number(id));
-  w = { ...w, cash: Object.fromEntries(all.filter((one) => !ofHoldings(one))), holdingCash: Object.fromEntries(all.filter(ofHoldings)) };
+  w = { ...(version < 17 ? unknownToAll(w) : w), cash: Object.fromEntries(all.filter((one) => !ofHoldings(one))), holdingCash: Object.fromEntries(all.filter(ofHoldings)) };
   return createHash('sha256').update(JSON.stringify({ ...without(w, added.flatMap((fields) => fields.world)), pack: null, version: 0, player }, version < 11 ? withoutLives : undefined)).digest('hex');
 }
 export const fingerprintOf8 = (w: World): string => fingerprintOf(8, w);

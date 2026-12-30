@@ -25,7 +25,7 @@ import type { Company, Id, Presence, World } from '../../src/engine/types';
 import { upgradeLoaded } from '../../src/engine/upgrade';
 import { newsView, publicLifeView } from '../../src/engine/views';
 import { createWorld } from '../../src/engine/worldgen';
-import { addHouses, mkEarning, mkPerson, smallWorld, withPlayer } from './helpers';
+import { addHouses, mkEarning, mkPerson, smallWorld, withPlayer, withoutPublicLife } from './helpers';
 import { playOn } from './playOn';
 
 const M = 1_000_000_00;
@@ -238,7 +238,9 @@ describe('the profile of who is played', () => {
     w.persons[me]!.traits = [];
     const goal = () => popularityGoal(w).get(me) ?? 0, alone = goal();
     show(w, 'bold');
-    expect(goal()).toBeCloseTo(1 - (1 - alone) * (1 - rules.known.shown.bold), 6);
+    // The less, the better known they are already: all of it for who begins from nothing.
+    expect(goal()).toBeCloseTo(1 - (1 - alone) * (1 - rules.known.shown.bold * (1 - alone)), 6);
+    expect([alone > 0, goal() - alone < rules.known.shown.bold * (1 - alone)]).toEqual([true, true]);
     show(w, 'bold', 0.2);
     publicEvent(w, 'listing');
     const once = popularityOf(w, me) - 0.2;
@@ -276,7 +278,7 @@ describe('the profile of who is played', () => {
     const me = addPlayer(w, { firstName: 'Ada', lastName: 'Prova', sex: 'f', age: 30, start: 'medium' });
     expect(popularityOf(w, me)).toBeCloseTo(popularityGoal(w).get(me)!, 4);
     expect(popularityOf(w, me)).toBeGreaterThan(0.3);
-    const old = open('player').w;
+    const old = withoutPublicLife(open('player').w, 'player');
     expect(Object.values(old.persons).some(({ repPublic }) => repPublic > 0)).toBe(false);
     upgradeLoaded(old, 17);
     expect(Object.values(old.persons).some(({ repPublic }) => repPublic > 0)).toBe(false);
@@ -314,7 +316,7 @@ describe('who stays private', () => {
   /** All of a game but what others are known for, and how that was year by year. */
   const played = (reach: 'none' | 'player', presence: Presence | null) => {
     const start = withPlayer('large', { world: smallWorld(799, 0.1) });
-    start.pack.params.publicLife.reach = reach;
+    withoutPublicLife(start, reach);
     if (presence !== null) start.player!.publicLife.presence = presence;
     const { w } = playOn({ deserialize, serialize, advanceDays, applyCommand }, serialize(start), 1_200, 97);
     const known = Object.values(w.persons).filter(({ repPublic }) => repPublic > 0).length;

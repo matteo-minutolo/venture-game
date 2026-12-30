@@ -16,7 +16,7 @@ import { deserialize, problemsInSave, SAVE_VERSION, SaveError, serialize } from 
 import { advanceDays } from '../../src/engine/tick';
 import type { World } from '../../src/engine/types';
 import { addLegacy, addPassing, NO_LEGACY, HOUSE_FIELDS, NO_OTHER_HOUSES, NO_PUBLIC, PUBLIC_NUMBERS, smallWorld, withPlayer } from './helpers';
-import { fingerprintOf14, holdingMovesOf, playOn } from './playOn';
+import { fingerprintOf14, holdingMovesOf, playOn, unknownToAll } from './playOn';
 
 const folder = new URL('../fixtures/', import.meta.url);
 // Those from before the great families: the ones after have been played with all that one leaves already.
@@ -57,7 +57,7 @@ describe(V14, () => {
     expect(version).toBe(14);
     // The cash of holdings is taken out of the rest, and is always the last.
     expect(Object.keys(w)).toEqual([...Object.keys(before).filter((key) => key !== 'holdingCash'), 'wills', 'gifts', 'taxDue', 'pacts', 'passing', ...HOUSE_FIELDS, 'holdingCash']);
-    expect({ ...w, pack: null, version: null }).toEqual({ ...others, pack: null, version: null, player: { ...others.player, ...NO_PUBLIC }, ...NO_LEGACY, houses: w.houses, ...NO_OTHER_HOUSES });
+    expect({ ...unknownToAll(w), pack: null, version: null }).toEqual({ ...others, pack: null, version: null, player: { ...others.player, ...NO_PUBLIC }, ...NO_LEGACY, houses: w.houses, ...NO_OTHER_HOUSES });
     expect(w.pack).toEqual({
       ...pack, lifeEvents: [...pack.lifeEvents, ...ESTATE_CARDS_FOR_OLD_GAMES, ...PUBLIC_CARDS_FOR_OLD_GAMES], params: { ...params, bonds: { ...bonds, weights: { ...bonds.weights, ...NOTES_OF_ESTATES.weights }, years: { ...bonds.years, ...NOTES_OF_ESTATES.years } }, estate: ESTATES_FOR_OLD_GAMES, houses: HOUSES_FOR_OLD_GAMES, ...PUBLIC_NUMBERS },
     });

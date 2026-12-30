@@ -6,9 +6,13 @@
 import { careerView, characterView, companyFacesView, companyView, decisionsView, headerView, portfolioView, publicLifeView, soughtView } from '../../src/engine';
 import type { Cents, Id, World } from '../../src/engine';
 import { note, setTie } from '../../src/engine/bonds';
+import { syncBoard } from '../../src/engine/board';
+import { holdersOf, transferShares } from '../../src/engine/captable';
 import { meet } from '../../src/engine/careers';
 import { offersFor } from '../../src/engine/faces';
 import { beginPopularity, popularityWith } from '../../src/engine/publicLife';
+import { onPlayerPurchase } from '../../src/engine/playerBooks';
+import { trueValuation } from '../../src/engine/valuation';
 import type { FaceOfferView, SoughtView } from '../../src/engine/viewTypes';
 import { comeToTerms } from './bargainPlay';
 import type { Bargains } from './bargainPlay';
@@ -150,7 +154,7 @@ export function paysFaces({ picks, bargains }: Pays): (tell: Tell) => Life {
 export function ownFace(what: { paid: boolean }): (tell: Tell) => Life {
   return (tell) => (w, me, week) => {
     show(w, me, tell);
-    if (week % MONTH !== 2) return;
+    if (week % MONTH !== 0) return;
     for (const companyId of ledBy(w, me)) {
       const view = companyFacesView(w, me, companyId);
       for (const { person, renews } of view?.deals ?? []) if (person.id === me && !renews) done(w, { c: 'keepFace', companyId, personId: me, renews: true });
@@ -210,13 +214,23 @@ export const swapsFaces = (tell: Tell): Life => {
 
 // ---- And closes it
 
+/** Whatever others have of the companies they lead is theirs too, at what it is worth: nobody else is asked anything. */
+export const allTheirs = (w: World, me: Id): void => {
+  for (const companyId of ledBy(w, me)) {
+    const c = w.companies[companyId]!, worth = trueValuation(w, c), others = holdersOf(w, companyId).filter(({ holderId }) => holderId !== me);
+    for (const { holderId, shares } of others) transferShares(w, companyId, holderId, me, shares);
+    onPlayerPurchase(w, me, companyId, Math.round((others.reduce((sum, { shares }) => sum + shares, 0) / c.sharesOutstanding) * worth));
+    syncBoard(w, c);
+  }
+};
 /** After so many weeks has the companies they lead put to an end, and votes for it. */
 export const closesAfter = (weeks: number) => (tell: Tell): Life => (w, me, week) => {
   if (week < weeks) return;
   for (const { companyId } of portfolioView(w, me)) {
     if (w.companies[companyId]!.ceoId === me && done(w, { c: 'proposeMotion', companyId, kind: 'liquidation' })) tell.done('companies put to an end');
   }
-  for (const m of decisionsView(w, me).open) if (m.kind === 'liquidation' && m.myVote === null) done(w, { c: 'castVote', motionId: m.id, vote: 'yes' });
+  const { open: asked, board } = decisionsView(w, me);
+  for (const m of [...asked, ...board]) if (m.kind === 'liquidation' && m.myVote === null && !m.waitsForMeeting) done(w, { c: 'castVote', motionId: m.id, vote: 'yes' });
 };
 /** Does as little as may be: what brings money, or loses the company, is voted on. */
 export const quiet: FounderRule = () => () => (w, me) => voteAll(w, me, ['replaceCeo', 'acquisition', 'seekSale', 'liquidation']);

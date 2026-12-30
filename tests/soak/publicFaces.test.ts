@@ -19,7 +19,7 @@ import type { FounderGame } from './foundlife';
 import { game } from './games';
 import { soakSeeds } from './players';
 import { stepsAlone, threeBest } from './publicAlone';
-import { besides, closesAfter, followedBy, friendsAtTheTop, open, ownFace, paysFaces, quiet, relativesFaces, swapsFaces } from './publicPlay';
+import { allTheirs, besides, closesAfter, followedBy, friendsAtTheTop, open, ownFace, paysFaces, quiet, relativesFaces, swapsFaces } from './publicPlay';
 
 const LONG = 3_000_000;
 const WORLDS = 20, MORE_WORLDS = 30;
@@ -80,7 +80,7 @@ it('who is the face of the companies of their friends, who are that of theirs, h
 }, LONG);
 
 it('who has themself paid by the companies they lead, and by three faces makes them look better, and then puts them to an end, has no more than who puts them to an end', () => {
-  const arrange = (w: World, me: number) => { headOfThreeShops(0.9, true)(w, me); followedBy(3_000_000)(w, me); };
+  const arrange = (w: World, me: number) => { headOfThreeShops(0.9, true)(w, me); allTheirs(w, me); followedBy(3_000_000)(w, me); };
   const play = (name: string, rule: FounderRule) => playFounders(name, rule, soakSeeds(WORLDS), { ...shops, years: 3, arrange });
   const ends = besides(leader(), closesAfter(52));
   const [paid, others] = [play('is paid and closes', besides(besides(ends, ownFace({ paid: true })), paysFaces({ picks: 'best' }))), play('closes', ends)];

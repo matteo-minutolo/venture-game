@@ -954,11 +954,11 @@ export const HOLDING_NEWS: readonly HoldingNews[] = ['holdingFounded', 'holdingE
  * (seats, companies left without who led them, what waited for an answer, shares promised, contacts); the tax; pacts; and, of old games, the years that are certain, who has come, and the end.
  */
 export type EstateNews =
-  | 'willWritten' | 'willMended' | 'giftMade' | 'giftAnswers' | 'headDied' | 'headRetired' | 'inherited' | 'slighted' | 'reconciled'
+  | 'willWritten' | 'willMended' | 'giftMade' | 'giftAnswers' | 'headDied' | 'headRetired' | 'inherited' | 'spouseInherited' | 'slighted' | 'reconciled'
   | 'seatsPassed' | 'seatsLeft' | 'leaderless' | 'affairsClosed' | 'promiseCut' | 'contactsPassed' | 'estateTax' | 'taxShort' | 'taxPart' | 'taxOver' | 'taxWaits' | 'taxSale' | 'estateSold'
   | 'pactMade' | 'pactRenewed' | 'pactLeft' | 'pactLed' | 'pactOver' | 'yearsAhead' | 'lineEnds' | 'descendantsCame' | 'dynastyEnded';
 export const ESTATE_NEWS: readonly EstateNews[] = [
-  'willWritten', 'willMended', 'giftMade', 'giftAnswers', 'headDied', 'headRetired', 'inherited', 'slighted', 'reconciled',
+  'willWritten', 'willMended', 'giftMade', 'giftAnswers', 'headDied', 'headRetired', 'inherited', 'spouseInherited', 'slighted', 'reconciled',
   'seatsPassed', 'seatsLeft', 'leaderless', 'affairsClosed', 'promiseCut', 'contactsPassed', 'estateTax', 'taxShort', 'taxPart', 'taxOver', 'taxWaits', 'taxSale', 'estateSold',
   'pactMade', 'pactRenewed', 'pactLeft', 'pactLed', 'pactOver', 'yearsAhead', 'lineEnds', 'descendantsCame', 'dynastyEnded',
 ];

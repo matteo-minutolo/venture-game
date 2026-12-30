@@ -3,20 +3,21 @@ import { describe, expect, it } from 'vitest';
 import { blocOf } from '../../src/engine/blocs';
 import { transferShares, holdersOf } from '../../src/engine/captable';
 import { greatDayOf } from '../../src/engine/greatDays';
-import { followHead, foundHouses, houseName, isGreat, isOfWeight, stepHousesMonth } from '../../src/engine/houses';
+import { followHead, foundHouses, houseName, isGreat, isOfWeight, membersOf, stepHousesMonth } from '../../src/engine/houses';
 import { endTie, joinByWedding, makeTie, tieBetween, weddingTieOf } from '../../src/engine/houseTies';
-import { addMonths } from '../../src/engine/calendar';
+import { addMonths, isoFromDay } from '../../src/engine/calendar';
 import { meet } from '../../src/engine/careers';
 import { separationTerms, weddingTerms } from '../../src/engine/marriage';
 import { applyCommand } from '../../src/engine/player';
 import { checkInvariants } from '../../src/engine/invariants';
 import { balance, transfer } from '../../src/engine/ledger';
+import { foldPlayerNews } from '../../src/engine/news';
 import { bumpPrestige } from '../../src/engine/prestige';
 import { deserialize, problemsInSave, serialize } from '../../src/engine/save';
 import { PUBLIC, WORLD } from '../../src/engine/types';
 import type { Id, World } from '../../src/engine/types';
 import { syncBoard } from '../../src/engine/board';
-import { greatDayViews, houseView, housesView } from '../../src/engine/views';
+import { greatDayViews, houseView, housesView, overviewView, personView } from '../../src/engine/views';
 import { partnersView } from '../../src/engine/views/family';
 import { alertsOf, workToday } from '../../src/worker/alerts';
 import { addHouses, smallWorld, withPlayer } from './helpers';
@@ -47,6 +48,41 @@ function months(w: World, n: number, then: () => void = () => {}): void {
   }
 }
 const told = (w: World, kind: string) => w.news.filter((n) => n.kind === kind && n.data.ours === 1);
+
+it('the first page knows where theirs is, in a game with great families alone', () => {
+  const { w, me, mine } = scene();
+  expect(overviewView(w, me).houseId).toBe(mine);
+  w.pack.params.houses.reach = 'player';
+  expect(overviewView(w, me).houseId).toBeUndefined();
+});
+
+it('of a feud that is too fresh it is said from when peace may be offered', () => {
+  const { w, me, mine, foe } = scene(), tie = tieBetween(w, mine, foe)!;
+  expect(houseView(w, me, foe)!.may.peace).toMatchObject({ block: 'feudFresh', fromIso: isoFromDay(addMonths(tie.since, w.pack.params.houses.ties.restMonths)) });
+  tie.since = addMonths(w.day, -60);
+  expect(houseView(w, me, foe)!.may.peace!.fromIso).toBeUndefined();
+});
+
+describe('the doors to the others', () => {
+  it('if neither of the two that are named opens on somebody to marry, the cheapest that does is there too', () => {
+    const { w, me, mine, ally, foe } = scene();
+    for (const id of [ally, foe]) endTie(w, tieBetween(w, mine, id)!, 'time');
+    const begin = () => houseView(w, me, mine)!.begin!, namedIn = ({ nearest, grown }: ReturnType<typeof begin>) => [nearest, grown].flatMap((door) => (door === undefined ? [] : [door]));
+    const named = namedIn(begin());
+    // While one of the two does it is said there, and nothing more is needed.
+    expect(named.some(({ hasFree }) => hasFree === true)).toBe(true);
+    expect(begin().free).toBeUndefined();
+    for (const { familyId } of named) for (const id of membersOf(w, familyId)) if (w.persons[id]!.wed === undefined) w.persons[id]!.birthDay = addMonths(w.day, -12 * 10);
+    const now = begin();
+    expect(namedIn(now).map(({ hasFree }) => hasFree)).not.toContain(true);
+    expect(now.free).toMatchObject({ hasFree: true });
+    expect(named.map(({ familyId }) => familyId)).not.toContain(now.free!.familyId);
+    expect(now.free!.cost).toBeGreaterThanOrEqual(now.nearest!.cost);
+    // Who is married looks for nobody.
+    w.persons[me]!.wed = { to: w.houses[ally]!.headId, day: w.day };
+    expect(begin().free).toBeUndefined();
+  }, 60_000);
+});
 
 describe('the family of who is played', () => {
   it('is no great one on the first day, whatever it has: on the page it is apart, with what it takes', () => {
@@ -80,6 +116,11 @@ describe('the family of who is played', () => {
     expect(greatDayOf(w.news.at(-1)!)).toBe('greatHouse');
     expect(workToday(w).great.days).toEqual([expect.objectContaining({ kind: 'greatHouse', house: { familyId: mine, name: w.families[mine]!.name }, why: 'name', relation: 'self' })]);
     expect(greatDayViews(w, me)[0]!.kind).toBe('greatHouse');
+    // It stays in the life of who was played, and so in the book of the family, once the log is folded too.
+    const later = structuredClone(w);
+    later.day = addMonths(w.day, 12 * 50);
+    foldPlayerNews(later);
+    for (const world of [w, later]) expect(personView(world, me, me)!.life).toContainEqual(expect.objectContaining({ kind: 'greatHouse', name: w.families[mine]!.name }));
     const since = w.houses[mine]!.great!.since;
     expect(housesView(w, me).rows.find(({ isMine }) => isMine)).toMatchObject({ isGreat: true });
     expect(deserialize(serialize(w)).houses[mine]).toEqual(w.houses[mine]);

@@ -34,6 +34,8 @@ export const familyPage = {
   // Together
   spouse: { m: 'Tuo marito', f: 'Tua moglie' } satisfies BySex,
   courted: 'Vi frequentate',
+  /** Of who the player is married to. */
+  spouseWorth: 'Ha circa {worth}, fra soldi e quote: è tutto suo.',
   since: { wed: 'Spos{ati||ate} dal {date}.', courted: 'Vi frequentate dal {date}.' },
   closeness: {
     cold: 'Tra voi c’è freddo.', distant: 'Siete un po’ lontan{i||e}.', close: 'State bene insieme.', inLove: 'Siete molto innamorat{i||e}.',

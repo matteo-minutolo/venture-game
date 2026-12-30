@@ -75,7 +75,7 @@ export const focusOfPlayer = (w: World): number => (w.playerId === null ? 1 : fo
 const nameOf = (w: World, companyId: Id): string => w.companies[companyId]?.name ?? w.tombstones[companyId]?.name ?? '';
 
 /** Of what one leaves, what comes by itself: not what the player has just done, nor what the page of the passage has told. */
-const LEFT_NEWS: readonly NewsKind[] = ['giftAnswers', 'inherited', 'slighted', 'reconciled', 'promiseCut', 'taxShort', 'taxPart', 'taxOver', 'taxSale', 'pactRenewed', 'pactLeft', 'pactLed', 'pactOver', 'yearsAhead', 'lineEnds'];
+const LEFT_NEWS: readonly NewsKind[] = ['giftAnswers', 'inherited', 'spouseInherited', 'slighted', 'reconciled', 'promiseCut', 'taxShort', 'taxPart', 'taxOver', 'taxSale', 'pactRenewed', 'pactLeft', 'pactLed', 'pactOver', 'yearsAhead', 'lineEnds'];
 /** Of these, what there is still time to do something about, and so is worth stopping for. */
 export const WARNINGS: readonly NewsKind[] = ['taxShort', 'lineEnds'];
 /** What is told of the life of the player on the day itself: a tie is only in the news. */
@@ -192,6 +192,9 @@ export function workToday(w: World): Work {
   // What a wedding has made of two families is on the card of that day; what a separation has, the player has read before they chose it.
   const isWed = work.great.days.some(({ house, kind }) => house !== undefined && kind !== 'greatHouse'), hasLeft = work.life.some(({ kind, data }) => kind === 'parted' && data.by === 'player');
   work.life = work.life.filter(({ kind, data }) => !(isWed && kind === 'allianceMade' && data.why === 'wedding') && !(hasLeft && kind === 'feudBegun' && data.why === 'separation'));
+  // The log has first what somebody has left, and then that they have died.
+  const isDeath = ({ kind }: NewsView) => kind === 'relativeDied';
+  if (work.life.some(({ kind }) => kind === 'spouseInherited')) work.life = [...work.life.filter(isDeath), ...work.life.filter((one) => !isDeath(one))];
   // Below zero says more than that little is left.
   work.companies = work.companies.filter(({ companyId, red }) => red !== undefined || !work.companies.some((other) => other.companyId === companyId && other.red !== undefined));
   // That their company has failed says that the post is gone too.

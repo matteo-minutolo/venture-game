@@ -16,7 +16,7 @@ export const estateBlocks: Record<EstateBlock, string> = {
 };
 
 export const estateTags: Record<EstateNews, string> = {
-  willWritten: 'Testamento', willMended: 'Testamento', giftMade: 'Donazione', giftAnswers: 'Donazione', headDied: 'Lutto', headRetired: 'Famiglia', inherited: 'Eredità', slighted: 'Eredità', reconciled: 'Eredità',
+  willWritten: 'Testamento', willMended: 'Testamento', giftMade: 'Donazione', giftAnswers: 'Donazione', headDied: 'Lutto', headRetired: 'Famiglia', inherited: 'Eredità', spouseInherited: 'Eredità', slighted: 'Eredità', reconciled: 'Eredità',
   seatsPassed: 'Consiglio', seatsLeft: 'Consiglio', leaderless: 'Incarico', affairsClosed: 'Eredità', promiseCut: 'Quote', contactsPassed: 'Contatti', estateTax: 'Tasse', taxShort: 'Tasse', taxPart: 'Tasse', taxOver: 'Tasse', taxWaits: 'Tasse', taxSale: 'Tasse', estateSold: 'Quote',
   pactMade: 'Patto', pactRenewed: 'Patto', pactLeft: 'Patto', pactLed: 'Patto', pactOver: 'Patto', yearsAhead: 'Salute', lineEnds: 'Famiglia', descendantsCame: 'Famiglia', dynastyEnded: 'Famiglia',
 };
@@ -25,7 +25,7 @@ export const estatePlain: Record<EstateNews, { plain: string }> = {
   willWritten: { plain: 'Hai scritto il tuo testamento.' }, willMended: { plain: 'Una parte del testamento non valeva più.' },
   giftMade: { plain: 'Hai fatto una donazione.' }, giftAnswers: { plain: 'Una donazione risponde dei debiti di chi l’ha fatta.' },
   headDied: { plain: 'È finita una vita, e la partita continua.' }, headRetired: { plain: 'Qualcuno si è ritirato, e la partita continua.' },
-  inherited: { plain: 'Hai ricevuto un’eredità.' }, slighted: { plain: 'Un erede è scontento di quello che ha avuto.' }, reconciled: { plain: 'Un vecchio malumore per l’eredità è passato.' },
+  inherited: { plain: 'Hai ricevuto un’eredità.' }, spouseInherited: { plain: 'La persona con cui sei in matrimonio ha ricevuto un’eredità.' }, slighted: { plain: 'Un erede è scontento di quello che ha avuto.' }, reconciled: { plain: 'Un vecchio malumore per l’eredità è passato.' },
   seatsPassed: { plain: 'Hai ereditato dei posti in consiglio.' }, seatsLeft: { plain: 'Chi si è ritirato ha lasciato dei posti in consiglio.' }, leaderless: { plain: '{company} ha cambiato guida.' }, affairsClosed: { plain: 'Si chiude quello che era in sospeso.' },
   promiseCut: { plain: 'Le quote promesse in {company} non bastano più.' }, contactsPassed: { plain: 'Hai ereditato delle conoscenze.' },
   estateTax: { plain: 'C’è la tassa di successione.' }, taxShort: { plain: 'I soldi non bastano per la prossima rata della tassa di successione.' }, taxPart: { plain: 'Hai pagato una parte della tassa di successione.' }, taxOver: { plain: 'La tassa di successione è pagata tutta.' }, taxWaits: { plain: 'Il resto della tassa di successione aspetta.' },

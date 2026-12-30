@@ -66,6 +66,8 @@ const MILESTONES: readonly NewsKind[] = [
   'seatChanged', 'acquired', 'ipo', 'bankrupt', 'liquidated', 'overtaken', 'playerYear', 'tieChanged', 'married', 'parted', 'childCame', 'relativeDied',
   'holdingFounded', 'holdingEnded',
 ];
+/** What husband or wife has inherited, if it was much. */
+const isFortune = ({ kind, data }: News): boolean => kind === 'spouseInherited' && data.large === 1;
 /** Of what changes in a group, that somebody left with a branch of it. */
 const isBreakUp = ({ kind, data }: News): boolean => kind === 'groupChanged' && data.what === 'branch';
 /**
@@ -122,7 +124,7 @@ export function foldPlayerNews(w: World): void {
     const isFirst = bought > 0 && !known.has(purchase);
     if (isFirst) known.add(purchase);
     // What stays whole is told once: it is in no sum.
-    if (isFirst || MILESTONES.includes(n.kind) || isBreakUp(n) || isOfPassage(w, n) || ((n.personId === played || n.personId === w.playerId) && !passes(n))) {
+    if (isFirst || MILESTONES.includes(n.kind) || isBreakUp(n) || isFortune(n) || isOfPassage(w, n) || ((n.personId === played || n.personId === w.playerId) && !passes(n))) {
       kept.push(n);
       continue;
     }

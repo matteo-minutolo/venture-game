@@ -9,7 +9,7 @@ import { companiesOf, isFounder, stake } from '../captable';
 import { eachOnce, isNoted } from '../careers';
 import { fameStars } from '../fame';
 import { greatDayOf } from '../greatDays';
-import { kinOf, relationOf, relativesOf } from '../kin';
+import { kinOf, relationOf, relativesOf, spouseOf } from '../kin';
 import { publicStakes } from '../knowledge';
 import { lifeDefOf } from '../lifeEvents';
 import { lookOf } from '../looks';
@@ -24,7 +24,7 @@ import type { FacesView, LifeKind, LifeLine, PersonView } from '../viewTypes';
 import { byItalian, publicValue, stateOf } from './common';
 import { gestureViews, loanViews, momentViews, opinionView } from './life';
 import { knownNetWorth } from './player';
-import { houseRefOf } from './houses';
+import { houseRefOf, publicWealth } from './houses';
 import { rowInTable } from './rankings';
 import { playedHouse } from '../houses';
 
@@ -102,6 +102,12 @@ function ofFamily(w: World, person: Person | Past, reigns: readonly Reign[]): Fa
     // Of the others the player reads the great days, by what somebody was to them; whom they courted was nothing yet that has a name.
     const great = isPlayer ? greatDayOf({ kind, data }) : null;
     if (great === 'death' && kind === 'relativeDied') facts.push({ ...named(day, 'lost', personId), relation: data.relation as Relation, sex: whoIs(w, personId)?.sex, n: Number(data.age) });
+    if (great === 'greatHouse') facts.push({ day, kind: 'greatHouse', name: String(data.house) });
+    if (kind === 'spouseInherited' && data.large === 1) {
+      const sum = Number(data.sum);
+      if (id === personId) facts.push({ ...named(day, 'heir', Number(data.fromId), String(data.from)), sum });
+      else if (isPlayer) facts.push({ ...named(day, 'spouseHeir', personId), relation: 'spouse', sex: whoIs(w, personId)?.sex, sum });
+    }
     if (great === 'childWedding' || great === 'grandchild') facts.push({ ...named(day, great === 'grandchild' ? 'grandchild' : 'childWed', personId), relation: data.relation as Relation, sex: whoIs(w, personId)?.sex });
     if (kind !== 'married' && kind !== 'parted') continue;
     const told: LifeKind = kind === 'married' ? 'wed' : 'parted';
@@ -127,11 +133,12 @@ function ownsOf(w: World, person: Person | Past): PersonView['owns'] {
 
 /**
  * What they are worth is told of who is in the league table, as it stands there. Of the others nobody knows the cash, which would tell
- * what they are paid too: only what their shares are worth, if they have any.
+ * what they are paid too: only what their shares are worth, if they have any. But of who they are married to the player knows it: all that they have, as it counts in what their family has (`publicWealth`).
  */
 function wealthOf(w: World, obs: Id, person: Person | Past): Pick<PersonView, 'wealth' | 'wealthOf'> {
   if (person.deathDay !== null) return { wealth: null, wealthOf: 'all' };
   if (person.id === obs) return { wealth: knownNetWorth(w, obs), wealthOf: 'all' };
+  if (stateOf(w, obs) !== null && spouseOf(w, obs) === person.id) return { wealth: publicWealth(w, person.id), wealthOf: 'spouse' };
   const shown = rowInTable(w, person.id);
   if (shown !== null) return { wealth: shown, wealthOf: 'all' };
   if (companiesOf(w, person.id).length === 0) return { wealth: null, wealthOf: 'all' };
@@ -139,9 +146,9 @@ function wealthOf(w: World, obs: Id, person: Person | Past): Pick<PersonView, 'w
 }
 
 /** In which order things of one day are told. */
-const IN_A_DAY: LifeKind[] = ['born', 'founded', 'foundedLed', 'bought', 'ceo', 'led', 'chair', 'director', 'exec', 'listed', 'fame', 'peace', 'friend', 'rival', 'mentor', 'pupil', 'event', 'wed', 'childWed', 'child', 'grandchild', 'parted', 'ill', 'lost', 'sold', 'soldOut', 'takenOver', 'bankrupt', 'closed', 'left', 'leftSeat', 'studied', 'trait', 'died'];
+const IN_A_DAY: LifeKind[] = ['born', 'founded', 'foundedLed', 'bought', 'ceo', 'led', 'chair', 'director', 'exec', 'listed', 'fame', 'peace', 'friend', 'rival', 'mentor', 'pupil', 'event', 'wed', 'childWed', 'child', 'grandchild', 'parted', 'ill', 'lost', 'heir', 'spouseHeir', 'greatHouse', 'sold', 'soldOut', 'takenOver', 'bankrupt', 'closed', 'left', 'leftSeat', 'studied', 'trait', 'died'];
 
-interface Fact extends Pick<LifeLine, 'n' | 'post' | 'course' | 'trait' | 'cardId' | 'relation' | 'sex'> { day: Day; kind: LifeKind; companyId?: Id; name?: string; personId?: Id }
+interface Fact extends Pick<LifeLine, 'n' | 'post' | 'course' | 'trait' | 'cardId' | 'relation' | 'sex' | 'sum'> { day: Day; kind: LifeKind; companyId?: Id; name?: string; personId?: Id }
 
 /** A time at the head of a company or among its executives; `to` is null while it lasts. */
 type Stretch = Pick<PastPost, 'companyId' | 'companyName' | 'kind' | 'area' | 'from'> & { to: Day | null };
@@ -328,11 +335,11 @@ function lifeOf(w: World, obs: Id, person: Person | Past): LifeLine[] {
       return (from === null || day >= from) && !((day === deathDay || day === reign?.to) && OF_A_DEATH.includes(kind)) && !seen.has(key) && seen.add(key);
     })
     .sort((a, b) => a.day - b.day || IN_A_DAY.indexOf(a.kind) - IN_A_DAY.indexOf(b.kind) || (a.companyId ?? 0) - (b.companyId ?? 0))
-    .map(({ day, kind, companyId = null, name = null, n, post, course, trait, personId, cardId, relation, sex }) => ({
+    .map(({ day, kind, companyId = null, name = null, n, post, course, trait, personId, cardId, relation, sex, sum }) => ({
       year: ymd(day).y, kind,
       companyId: companyId !== null && (w.companies[companyId] !== undefined || w.tombstones[companyId] !== undefined) ? companyId : null,
       name, ...(n !== undefined && { n }), ...(post !== undefined && { post }), ...(course !== undefined && { course }), ...(trait !== undefined && { trait }), ...(cardId !== undefined && { cardId }),
-      ...(relation !== undefined && { relation }), ...(sex !== undefined && { sex }),
+      ...(relation !== undefined && { relation }), ...(sex !== undefined && { sex }), ...(sum !== undefined && { sum }),
       ...(personId !== undefined && whoIs(w, personId) !== null && { personId }),
     }));
 }

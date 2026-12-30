@@ -106,6 +106,7 @@ const NEWS_KEYS: Record<NewsKind, { open: string[]; money: string[] }> = {
   headDied: { open: ['age', 'last'], money: [] },
   headRetired: { open: ['age'], money: [] },
   inherited: { open: ['cash', 'companies', 'debt', 'none'], money: [] },
+  spouseInherited: { open: ['sum', 'fromId', 'from', 'fromSex', 'relation', 'companies', 'large'], money: [] },
   slighted: { open: [], money: [] },
   reconciled: { open: [], money: [] },
   seatsPassed: { open: ['n'], money: [] },

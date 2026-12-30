@@ -49,6 +49,25 @@ describe('the card of a person', () => {
     expect(within(story).getByRole('link', { name: 'Lanificio Brenta' }).getAttribute('href')).toBe('#/azienda/30');
   });
 
+  test('of husband or wife says what they have, that it is known for they are married, and what they have inherited in their life and in that of who plays', () => {
+    show(personView({ wealth: { low: 700_000_000_00, high: 704_000_000_00, exact: false }, wealthOf: 'spouse', life: [{ year: 2053, kind: 'heir', companyId: null, name: 'Rinaldo Sanna', sum: 702_300_000_00 }] }));
+    const wealth = part('person-wealth').closest('.fact')!;
+    expect(wealth.textContent).toMatch(/Patrimonio stimato.*700–704/);
+    expect(document.body.innerHTML).toContain('Lo sai perché avete una casa in comune');
+    expect(part('person-story').textContent!.replaceAll('\u00a0', ' ')).toContain('Eredita € 702,3 mln da Rinaldo Sanna');
+    cleanup();
+    show(personView({ isPlayer: true, life: [
+      { year: 2053, kind: 'spouseHeir', companyId: null, name: 'Franca Sanna', relation: 'spouse', sex: 'f', sum: 702_300_000_00 }, { year: 2060, kind: 'greatHouse', companyId: null, name: 'Bruni' },
+    ] }));
+    const mine = part('person-story').textContent!.replaceAll('\u00a0', ' ');
+    expect(mine).toContain('Una grossa eredità per tua moglie, Franca Sanna: € 702,3 mln');
+    expect(mine).toContain('La tua famiglia diventa una grande famiglia');
+    cleanup();
+    show(personView({ life: [{ year: 2053, kind: 'spouseHeir', companyId: null, name: 'Franca Sanna', relation: 'spouse', sex: 'f', sum: 702_300_000_00 }, { year: 2060, kind: 'greatHouse', companyId: null, name: 'Bruni' }] }));
+    expect(part('person-story').textContent!.replaceAll('\u00a0', ' ')).toContain('Una grossa eredità per chi ha sposato, Franca Sanna: € 702,3 mln');
+    expect(part('person-story').textContent).toContain('La famiglia Bruni diventa una grande famiglia');
+  });
+
   test('tells the player what they have studied, what they have become, and that they lead what they founded; and of a post left, which it was', () => {
     show(personView({ isPlayer: true, life: [
       { year: 2027, kind: 'foundedLed', companyId: 20, name: 'Alfa' }, { year: 2028, kind: 'studied', companyId: null, name: null, course: { courseId: 'serale', ability: 'finance', sectorId: null } },

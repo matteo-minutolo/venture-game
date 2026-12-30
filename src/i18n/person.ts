@@ -32,6 +32,9 @@ const life: Record<LifeKind, string> = {
   lost: 'Perde {name}',
   childWed: 'Si sposa {name}',
   grandchild: 'Nasce {name}',
+  greatHouse: 'La famiglia {name} diventa una grande famiglia',
+  heir: 'Eredita {sum} da {name}',
+  spouseHeir: 'Una grossa eredità per chi ha sposato, {name}: {sum}',
   wed: 'Si sposa con {name}',
   parted: 'Si separa da {name}',
   child: 'Ha un figlio o una figlia: {name}',
@@ -69,6 +72,9 @@ const myLife: Record<LifeKind, string> = {
   lost: 'Muore {relation}, {name}, a {n} anni',
   childWed: 'Si sposa {relation}, {name}',
   grandchild: 'Nasce {relation}, {name}',
+  greatHouse: 'La tua famiglia diventa una grande famiglia',
+  heir: 'Erediti {sum} da {name}',
+  spouseHeir: 'Una grossa eredità per {relation}, {name}: {sum}',
   wed: 'Sposi {name}',
   parted: 'Ti separi da {name}',
   child: 'Diventi genitore di {name}',
@@ -139,6 +145,8 @@ export const personCard = {
   wealthMine: 'Il tuo patrimonio',
   wealthHelp: 'Quello che si può capire da fuori: soldi e quote, al valore di oggi. È una stima. Si conosce solo per le prime cento persone della classifica.',
   /** Of who is not in the league table. */
+  /** Of who the player is married to. */
+  wealthSpouseHelp: 'Soldi e quote, al valore di oggi: è una stima. Lo sai perché avete una casa in comune. È tutto suo: non si somma al tuo patrimonio.',
   wealthShares: 'Valore delle sue quote',
   wealthSharesHelp: 'Quanto valgono oggi le quote che tutti possono conoscere: è una stima. Quanti soldi abbia non è noto: il patrimonio si conosce solo per le prime cento persone della classifica.',
   wealthUnknown: 'Non è noto',

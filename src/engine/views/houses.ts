@@ -1,14 +1,14 @@
 /** The great families as the pages read them: everything here is what anybody could tell. What somebody would leave, to whom, and what is hidden of the people is nowhere in it. */
 import { controllerOf } from '../board';
 import { decidedBy } from '../blocs';
-import { isoFromDay } from '../calendar';
+import { addMonths, isoFromDay } from '../calendar';
 import { companiesOf } from '../captable';
 import { fameOf, fameStars } from '../fame';
 import { carriesOn, countsMost, houseName, houseOf, isEstablished, isGreat, isHouse, isOfWeight, membersOf, meritsOf, openToCount, playedHouse } from '../houses';
 import { isHolding } from '../holdings';
 import { mayAllyNow, partnersOfPlayed, speakerOf, tieBetween, tieTerms, tiesWith, wayInto, weddingTieOf } from '../houseTies';
 import type { FeudAhead } from '../houseTies';
-import { isMinor, relationOf } from '../kin';
+import { isMinor, relationOf, spouseOf } from '../kin';
 import { estimate, middle, publicNetWorth } from '../knowledge';
 import { age } from '../people';
 import { couldMeet, mayMarry } from '../marriage';
@@ -50,15 +50,27 @@ function valuer(w: World): ValueOf {
   };
 }
 
+/** What somebody has by what everybody can tell of companies, their money included: for who may know of it (`PersonView.wealth`). */
+export const publicWealth = (w: World, id: Id): Estimate => publicNetWorth(w, id, valuer(w)).value;
+
 function worthOf(w: World, members: readonly Id[], valueOf: ValueOf): { low: Cents; high: Cents } {
   return members.map((id) => publicNetWorth(w, id, valueOf).value).reduce((sum, { low, high }) => ({ low: sum.low + low, high: sum.high + high }), { low: 0, high: 0 });
 }
 
+/**
+ * Those who are told to be of it: of the family of who is played with who they are married to, even if of another great one, to which they go on belonging (`houseOf`): it is of the same house, and what they have is part of what there
+ * is. Nothing that the family is or does goes by it.
+ */
+function peopleOf(w: World, familyId: Id): Id[] {
+  const members = membersOf(w, familyId), spouse = familyId === playedHouse(w) ? spouseOf(w, w.playerId!) : null;
+  return spouse === null || members.includes(spouse) ? members : [...members, spouse].sort((a, b) => a - b);
+}
+
 function rowOf(w: World, familyId: Id, valueOf = valuer(w), allies: readonly Id[] = mayAllyNow(w)): HouseRow {
-  const house = w.houses[familyId]!, members = membersOf(w, familyId), head = w.persons[house.headId]!;
+  const house = w.houses[familyId]!, members = membersOf(w, familyId), people = peopleOf(w, familyId), head = w.persons[house.headId]!;
   return {
     familyId, name: nameOf(w, familyId), isMine: familyId === playedHouse(w), isGreat: isGreat(w, familyId), sinceIso: isoFromDay(isGreat(w, familyId) ? house.great?.since ?? house.since : house.since), prestige: prestigeStars(w, familyId), isFading: house.fadingSince !== undefined,
-    head: { person: lifePerson(w, head.id)!, age: age(w, head), fame: fameStars(fameOf(w, head.id)) }, members: members.length, worth: worthOf(w, members, valueOf),
+    head: { person: lifePerson(w, head.id)!, age: age(w, head), fame: fameStars(fameOf(w, head.id)) }, members: people.length, worth: worthOf(w, people, valueOf),
     companies: companiesLed(w, members).filter((id) => !isHolding(companyOf(w, id))).length, tie: tieViews(w, familyId).find(({ isMine }) => isMine) ?? null, ...(allies.includes(familyId) && { mayAlly: true as const }),
     ...(familyId === playedHouse(w) && { own: worthOf(w, [w.playerId!], valueOf) }),
   };
@@ -98,8 +110,11 @@ function nearestToCount(w: World): Pick<NonNullable<HouseView['rise']>, 'nearest
 /** Still so small that it may fail, or have others put money in: a part of it may not last. */
 const isYoung = (w: World, companyId: Id): boolean => ['idea', 'seed', 'early'].includes(companyOf(w, companyId).stage);
 
-/** The door that costs least, of the families with which there is nothing yet; and, if that is of a company still small, the cheapest of one that has grown. */
-function nearestDoor(w: World, mine: Id): Pick<NonNullable<HouseView['begin']>, 'nearest' | 'grown'> {
+/**
+ * The door that costs least, of the families with which there is nothing yet; if that is of a company still small, the cheapest of one that has grown; and if neither is of a family with somebody to marry, the cheapest that is, if there
+ * is one.
+ */
+function nearestDoor(w: World, mine: Id): Pick<NonNullable<HouseView['begin']>, 'nearest' | 'grown' | 'free'> {
   const partners = partnersOfPlayed(w);
   const doors = Object.keys(w.houses).map(Number).filter((id) => id !== mine && tieBetween(w, mine, id) === null).flatMap((familyId) => wayInto(w, familyId, partners).companies.map((one) => ({ familyId, ...one }))).sort((a, b) => a.cost - b.cost || a.familyId - b.familyId);
   const viewOf = ({ familyId, companyId, cost, isListed }: typeof doors[number]): DoorView => ({
@@ -107,7 +122,10 @@ function nearestDoor(w: World, mine: Id): Pick<NonNullable<HouseView['begin']>, 
     ...(mayMarry(w) && { hasFree: membersOf(w, familyId).some((id) => couldMeet(w, id)) }),
   });
   const [first] = doors, grown = first === undefined || !isYoung(w, first.companyId) ? undefined : doors.find(({ companyId }) => isEstablished(companyOf(w, companyId)));
-  return first === undefined ? {} : { nearest: viewOf(first), ...(grown !== undefined && { grown: viewOf(grown) }) };
+  if (first === undefined) return {};
+  const named = { nearest: viewOf(first), ...(grown !== undefined && { grown: viewOf(grown) }) }, isShut = mayMarry(w) && !Object.values(named).some(({ hasFree }) => hasFree === true);
+  const free = !isShut ? undefined : doors.find(({ familyId }) => membersOf(w, familyId).some((id) => couldMeet(w, id)));
+  return { ...named, ...(free !== undefined && { free: viewOf(free) }) };
 }
 
 /** So many companies are named: one to begin with, and another. */
@@ -146,6 +164,12 @@ export function weddingTieView(w: World, personId: Id): { house?: WeddingTieView
   return tie === null ? {} : { house: { ...tie, name: nameOf(w, tie.familyId), prestige: prestigeStars(w, tie.familyId) } };
 }
 
+/** What may be asked of them; and from when, where it is only too soon. */
+function mayView(w: World, obs: Id, familyId: Id): HouseView['may'] {
+  const { alliance, peace } = tieTerms(w, obs, familyId), tie = tieBetween(w, playedHouse(w) ?? -1, familyId);
+  return { alliance, peace: peace === null || tie === null || peace.block !== 'feudFresh' ? peace : { ...peace, fromIso: isoFromDay(addMonths(tie.since, w.pack.params.houses.ties.restMonths)) } };
+}
+
 /** Null for a family that is no great one, or no more. The tree is that of any person (`treeView`), from its head. */
 export function houseView(w: World, obs: Id, familyId: Id): HouseView | null {
   if (!isHouse(w, familyId)) return null;
@@ -153,10 +177,10 @@ export function houseView(w: World, obs: Id, familyId: Id): HouseView | null {
   const refs = companiesLed(w, members).map((id): HouseView['led'][number] => { const c = companyOf(w, id); return { id, name: c.name, isHolding: isHolding(c), ...(familyId === playedHouse(w) && !isHolding(c) && !isOfWeight(w, c, isGreat(w, familyId) ? 'fall' : 'rise') && { isLight: true as const }) }; });
   return {
     ...rowOf(w, familyId), countsFrom: w.pack.params.houses.rise.votes, ties: tieViews(w, familyId), led: refs,
-    people: members.map((id) => ({ person: lifePerson(w, id)!, age: age(w, w.persons[id]!), relation: id === headId ? 'self' : relationOf(w, headId, id) ?? 'relative', isMinor: isMinor(w, id), isHead: id === headId, ...(familyId !== playedHouse(w) && !carriesOn(w, familyId, id) && { hasLeft: true as const }) })),
+    people: peopleOf(w, familyId).map((id) => ({ person: lifePerson(w, id)!, age: age(w, w.persons[id]!), relation: id === headId ? 'self' : relationOf(w, headId, id) ?? 'relative', isMinor: isMinor(w, id), isHead: id === headId, ...(familyId !== playedHouse(w) && !carriesOn(w, familyId, id) && { hasLeft: true as const }) })),
     ...(isMinor(w, headId) && { speaker: speaker === null ? null : lifePerson(w, speaker) }),
     ...(stateOf(w, obs) !== null && (familyId === playedHouse(w) ? riseView(w, familyId) : tieBetween(w, playedHouse(w) ?? -1, familyId) === null ? { ...wayView(w, familyId), ...pastView(w, familyId) } : {})),
-    may: stateOf(w, obs) === null ? { alliance: 'notAHouse', peace: null } : tieTerms(w, obs, familyId),
+    may: stateOf(w, obs) === null ? { alliance: 'notAHouse', peace: null } : mayView(w, obs, familyId),
   };
 }
 

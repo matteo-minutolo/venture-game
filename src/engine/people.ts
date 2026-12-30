@@ -5,7 +5,7 @@ import { addMonths, yearsBetween } from './calendar';
 import { companiesOf, transferShares } from './captable';
 import { setExtra } from './columns';
 import { askThoseGiven, divide, settleEstate } from './estate';
-import { estateRules, passDues } from './estateTax';
+import { estateRules, hadBy, passDues } from './estateTax';
 import { initialFame } from './fame';
 import { basisOf } from './basis';
 import { takeWithCost } from './gifts';
@@ -16,7 +16,7 @@ import { ownsDeath } from './health';
 import { isMinor, isTold, relationOf, relativesOf, sharesFamily, spendsAsPlayer } from './kin';
 import { bornHouseOf, houseOf } from './houses';
 import { isFamilyKinId, isKinId, newHouseKinId, newKinId } from './kinIds';
-import { tellEstate } from './legacy';
+import { tellEstate, tellSpouseHeir } from './legacy';
 import { payLoansOf } from './lifeEvents';
 import { startingFame } from './prestige';
 import { ramp } from './longRun';
@@ -316,6 +316,7 @@ export function settleDeath(w: World, personId: Id): EstatePart[] {
   }
   passInvestorProfile(w, dead, heir);
   const cash = balance(w, dead.id);
+  tellSpouseHeir(w, dead.id, heir.id, () => { const shares = companiesOf(w, dead.id).map((id): [Id, number] => [id, w.companies[id]!.shares[dead.id]!]); return { sum: hadBy(w, { cash, shares }), companies: shares.length }; });
   if (cash >= 0) transfer(w, dead.id, heir.id, cash, 'inheritance');
   else transfer(w, heir.id, dead.id, -cash, 'inheritance');
   passShares(w, dead.id, heir.id);

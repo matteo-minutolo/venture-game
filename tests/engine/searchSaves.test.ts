@@ -13,7 +13,7 @@ import { WORLD } from '../../src/engine/types';
 import type { World } from '../../src/engine/types';
 import { soughtView } from '../../src/engine/views';
 import type { SoughtQuery } from '../../src/engine/viewTypes';
-import { estateMovesOf, fingerprintOf15, playOn, soughtMovesOf } from './playOn';
+import { estateMovesOf, fingerprintOf15, playOn, soughtMovesOf, unknownToAll } from './playOn';
 
 /** Made with `scripts/make-old-save.ts … estate` by the engine of version 15 as it was published (9d68d9a). */
 const text = gunzipSync(readFileSync(new URL('../fixtures/v15-9d68d9a.vgsave', import.meta.url))).toString('utf8');
@@ -22,7 +22,7 @@ it('opens as it was, with nothing added', () => {
   const w = deserialize(text);
   expect(w.pack.params.search).toBeUndefined();
   // But for the great families, which came with version 16 (see migrationHouses.test.ts), and public life with version 17 (migrationPublicLife.test.ts).
-  const again = JSON.parse(serialize(w)) as Partial<World>, before = JSON.parse(text) as World;
+  const again = JSON.parse(serialize(unknownToAll(w))) as Partial<World>, before = JSON.parse(text) as World;
   for (const part of ['houses', 'houseTies', 'houseNews', 'nextHouseKinId'] as const) delete again[part];
   delete (again.player as Partial<World['player'] & object>).publicLife;
   expect({ ...again, version: 15 }).toEqual({ ...before, pack: { ...before.pack, lifeEvents: [...before.pack.lifeEvents, ...PUBLIC_CARDS_FOR_OLD_GAMES], params: { ...before.pack.params, houses: w.pack.params.houses, publicLife: w.pack.params.publicLife } } });

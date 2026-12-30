@@ -113,6 +113,7 @@ describe('the family of who is played', () => {
     // Where there is public life, and they show themself, more people know them for it.
     w.pack.params.publicLife.reach = 'world';
     w.player!.publicLife.presence = 'normal';
+    w.persons[me]!.repPublic = 0;
     months(w, 1);
     expect(isGreat(w, mine)).toBe(true);
     expect(w.persons[me]!.repPublic).toBeCloseTo(w.pack.params.publicLife.known.happens.greatHouse, 4);

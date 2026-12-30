@@ -19,7 +19,7 @@ import { deserialize, problemsInSave, SAVE_VERSION, SaveError, serialize } from 
 import { advanceDays } from '../../src/engine/tick';
 import type { Application, JobOffer, World } from '../../src/engine/types';
 import { addWork, NO_LEGACY, HOUSE_FIELDS, FERMO, PLAYER, smallWorld } from './helpers';
-import { fingerprintOf8, playOn } from './playOn';
+import { fingerprintOf8, playOn, unknownToAll } from './playOn';
 
 const folder = new URL('../fixtures/', import.meta.url);
 const names = readdirSync(folder).filter((name) => /^v[1-8]-/.test(name)).sort();
@@ -78,7 +78,7 @@ it.each([V8, V8_CHAIR])('%s: everything there was is still there', (name) => {
   const w = deserialize(textOf(name));
   const { pack, version, player, ...others } = before;
   expect(version).toBe(8);
-  expect(w).toMatchObject(others);
+  expect(unknownToAll(w)).toMatchObject(others);
   expect(w.player).toMatchObject(player);
   expect(w.pack).toMatchObject(pack);
   expect(Object.keys(w)).toEqual([...Object.keys(before), 'nextWorkId', 'setbacks', 'bonds', 'dynasty', 'holdingIds', 'nextHoldingId', ...Object.keys(NO_LEGACY), ...HOUSE_FIELDS, 'holdingCash']);

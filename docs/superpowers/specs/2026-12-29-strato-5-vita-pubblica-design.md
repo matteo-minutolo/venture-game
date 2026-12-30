@@ -26,6 +26,8 @@ Oggi si è conosciuti solo fra gli imprenditori. Qui si diventa qualcuno per tut
 
 - Si decide **una volta** e resta così finché non si cambia: **che presenza avere** (riservata, normale, molto presente) e **chi lo cura** (tu, con un po' di attenzione, oppure una persona pagata). Nessun messaggio da scrivere.
 - I follower crescono con la presenza, con quello che succede (borsa, nozze, premi, libri, aziende note) e con il carattere. Senza cura calano piano.
+- **Quanto ci vuole [Deciso, R309].** Chi parte da niente, si fa vedere spesso e cura il profilo da sé arriva in dieci o quindici anni a 50–100 mila follower e a 10–20 mila euro l'anno. Chi è famoso negli affari a 300–500 mila, e a 40–60 mila euro. Con una presenza normale i follower sono circa un terzo. La prima piccola offerta arriva entro due o tre anni.
+- Il carattere cambia quanti ti seguono, non quanto sei popolare. **[Scelta mia]**
 - Riservato è una scelta vera: meno guadagni, meno rischi, più attenzione per le aziende.
 
 ## Guadagnare con i follower **[Deciso]**
@@ -35,6 +37,8 @@ Oggi si è conosciuti solo fra gli imprenditori. Qui si diventa qualcuno per tut
 - **I prezzi si trattano sempre [Deciso]**, sia quando ti pagano sia quando paghi: chiedi di più, o di meno, e l'altro accetta, propone una cifra in mezzo o si alza dal tavolo. Al massimo due giri, senza fermare il tempo. Contano quanto gli conviene, se ha alternative, il suo carattere, che cosa pensa di te e quanto sei bravo a trattare. Prima di chiedere leggi se è probabile, incerto o rischioso, mai la cifra che ha in testa.
 - **Altri incassi**: discorsi, un libro, una trasmissione. Rari, uno per volta.
 - **Per le tue aziende**: invece di vendere lo spazio a uno sponsor, puoi usare il profilo per una tua azienda che vende al pubblico.
+- **Un contratto nuovo ogni nove mesi al massimo, che siano loro a cercarti o tu a proporti [Confermato, R305 e R308].** Così proporsi ogni mese non rende più che aspettare, e il profilo non diventa un secondo lavoro. I rinnovi non contano, e nemmeno la pubblicità per le tue aziende.
+- **Al rinnovo il compenso è quello di quel giorno [Scelta mia, R309]**: chi nel frattempo è più conosciuto non deve ricominciare da capo.
 - Troppi sponsor e ti credono meno: scendono clienti e contratti.
 - Sui guadagni si paga il 26%, come sempre.
 - **Ordini di grandezza [Scelta mia]**, solo per controllare che le offerte siano credibili, mai come formula: in un anno, prima delle tasse, con 50 mila follower qualche migliaio di euro, con 500 mila circa 50 mila, con 3 milioni circa 300 mila, con 15 milioni oltre un milione; da una persona all'altra anche tre volte di più o di meno, e qualche anno niente.
@@ -44,6 +48,7 @@ Oggi si è conosciuti solo fra gli imprenditori. Qui si diventa qualcuno per tut
 - Dalla pagina di un'azienda che guidi: **Cerca un testimonial**. Si sceglie fra le persone popolari, anche con un nome vero, con la stessa ricerca che c'è per chi guida un'azienda.
 - Di ognuno si legge prima: follower, quanto gli credono, quanto è adatto al settore, quanto chiede l'anno, quanti clienti in più ci si può aspettare (un intervallo, non una promessa), e se direbbe di sì o di no e perché.
 - Paga la cassa dell'azienda, un anno per volta. Poi finisce, o si rinnova. Al massimo tre per azienda, e uno solo per persona nello stesso settore.
+- **I clienti che porta arrivano una volta [Confermato, R308]**: entro un anno, e restano finché c'è qualcuno di altrettanto noto. Poi se ne vanno. Prima ogni anno ne aggiungeva altri per sempre, e una piccola azienda dopo dieci anni vendeva fino a sette volte tanto. Vale anche per chi gioca, quando guida l'azienda ed è conosciuto.
 - Rende nei settori che vendono al pubblico; negli altri quasi niente, e lo si legge prima. Il secondo e il terzo rendono meno del primo.
 - **Il rischio**: se una persona inventata finisce in uno scandalo, ne risente anche l'azienda. Si può sciogliere il contratto. Di una persona vera non succede mai.
 - Un amico chiede meno; chi è in lite con te, o già lavora per un concorrente, dice di no.
@@ -96,5 +101,6 @@ Nel menu: in alto popolarità e follower con il loro andamento; il profilo e chi
 ## Si prova
 
 - Chi vive di follower: mai più ricco di chi lavora e investe, dopo 10 e 20 anni. Chi compra popolarità per le aziende, o prende sempre i testimonial migliori: al massimo 1,3 volte. Chi si fa pagare dalla propria azienda, da solo o con un parente: mai più di quanto le rende in clienti. Chi tratta sempre al massimo: al più il 15% in più di chi accetta la prima offerta, e perde qualche contratto. Chi si fa famoso per farsi assumere o sposare: nei limiti di oggi.
+- **Misurato [R308]**: tre testimonial ogni anno danno al massimo 1,3 volte a una piccola azienda, anche nel caso più fortunato. Fanno eccezione poche aziende già cresciute che senza sarebbero andate in declino: accettato.
 - Chi resta riservato gioca la partita di prima, a parte quello che succede agli altri.
 - Medie del mondo stabili per 200 anni; al massimo sei notizie l'anno sugli altri; dieci anni non più lenti di 1,15 volte.

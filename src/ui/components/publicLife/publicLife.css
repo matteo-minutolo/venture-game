@@ -116,7 +116,7 @@
 .public-table .stars-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 
 /* On the page of a company */
-.company-faces { container-type: inline-size; }
+.company-faces { position: relative; container-type: inline-size; }
 /* With nobody yet it is one line and the button. */
 .company-faces.none-yet { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0 18px; padding-block: 10px; }
 .company-faces.none-yet > * { grid-column: 1; }

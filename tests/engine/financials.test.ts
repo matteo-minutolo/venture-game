@@ -7,7 +7,7 @@ import { stepMacro, stepMarkets } from '../../src/engine/macro';
 import { WORLD } from '../../src/engine/types';
 import type { Cents, Company, MonthPoint, Stage, World } from '../../src/engine/types';
 import { annualProfit, annualRevenue, trueValuation } from '../../src/engine/valuation';
-import { mkCompany, mkPerson, mkTeam, mkWorld } from './helpers';
+import { mkCompany, mkPerson, mkTeam, mkWorld, withoutPublicLife } from './helpers';
 
 const COHORT = 200;
 const STAGES: Stage[] = ['idea', 'seed', 'early', 'growth', 'mature', 'decline'];
@@ -160,7 +160,7 @@ describe('stepCompanyMonth', () => {
   it('loses the edge of being good, but not the burden of being bad, as it grows large', () => {
     const lastingEffect = (quality: number, revenueM: Cents) => {
       const revenueAfterAMonth = (q: number) => {
-        const w = mkWorld(4);
+        const w = withoutPublicLife(mkWorld(4));
         const { model } = w.pack.params;
         model.shareDamping = 0;
         model.edgeHalvedAtRevenueY = 12 * 1_000_000_00;

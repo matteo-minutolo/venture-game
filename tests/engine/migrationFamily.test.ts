@@ -19,7 +19,7 @@ import { deserialize, problemsInSave, SAVE_VERSION, SaveError, serialize } from 
 import { advanceDay, advanceDays } from '../../src/engine/tick';
 import type { World } from '../../src/engine/types';
 import { addFamily, NO_HOLDINGS, NO_LEGACY, HOUSE_FIELDS, NO_OTHER_HOUSES, NO_PUBLIC, smallWorld, withFamilies, withPlayer } from './helpers';
-import { characterMovesOf, fingerprintOf12, playOn } from './playOn';
+import { characterMovesOf, fingerprintOf12, playOn, unknownToAll } from './playOn';
 
 const folder = new URL('../fixtures/', import.meta.url);
 const names = readdirSync(folder).filter((name) => /^v([1-9]|1[0-2])-/.test(name)).sort();
@@ -55,7 +55,7 @@ describe(V12, () => {
     const { pack: { params, ...pack }, version, player, ...others } = before;
     expect(version).toBe(12);
     expect(Object.keys(w)).toEqual([...Object.keys(before), 'dynasty', 'holdingIds', 'nextHoldingId', ...Object.keys(NO_LEGACY), ...HOUSE_FIELDS, 'holdingCash']);
-    expect({ ...w, pack: null, version: null, player: null }).toEqual({ ...others, pack: null, version: null, player: null, dynasty: w.dynasty, ...NO_HOLDINGS, ...NO_LEGACY, houses: w.houses, ...NO_OTHER_HOUSES });
+    expect({ ...unknownToAll(w), pack: null, version: null, player: null }).toEqual({ ...others, pack: null, version: null, player: null, dynasty: w.dynasty, ...NO_HOLDINGS, ...NO_LEGACY, houses: w.houses, ...NO_OTHER_HOUSES });
     expect(w.player).toEqual({ ...player, courtship: null, ...NO_PUBLIC });
     expect(w.pack).toEqual({ ...pack, params: withFamilies(params), lifeEvents: [...pack.lifeEvents, ...FAMILY_CARDS_FOR_OLD_GAMES, ...HOLDING_CARDS_FOR_OLD_GAMES, ...ESTATE_CARDS_FOR_OLD_GAMES, ...PUBLIC_CARDS_FOR_OLD_GAMES] });
   });

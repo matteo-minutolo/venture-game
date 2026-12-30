@@ -22,6 +22,7 @@ import type { World } from '../../src/engine/types';
 import { facesView, identitiesView, personView, portfolioView, rankingsView, rulesView } from '../../src/engine/views';
 import { careerView } from '../../src/engine/views/career';
 import { createWorld } from '../../src/engine/worldgen';
+import { unknownToAll } from './playOn';
 
 const textOf = (name: string) =>
   gunzipSync(readFileSync(new URL(`../fixtures/${name}.vgsave`, import.meta.url))).toString('utf8');
@@ -126,7 +127,7 @@ describe.each([
     delete raw.rng;
     delete raw.nextId;
     expect(Object.keys(w.persons).length).toBeLessThan(Object.keys(raw.persons).length);
-    expect(keeps(withoutTheForgotten(raw, w), w)).toBe(true);
+    expect(keeps(withoutTheForgotten(raw, w), unknownToAll(w))).toBe(true);
     expect(portfolioView(w, w.playerId!)).toHaveLength(held);
     expect(w.settings.pauseThreshold).toBe(0.01);
     expect(serialize(deserialize(serialize(w)))).toBe(serialize(w));
@@ -185,7 +186,7 @@ describe('a save of v6-f0413f1, whose boards did not follow the majority of the 
     // Whoever left a seat has withdrawn their vote.
     for (const m of Object.values<any>(raw.motions)) if (m.body === 'board' && m.status === 'open') delete m.votes;
     expect(Object.keys(w.persons).length).toBeLessThan(Object.keys(raw.persons).length);
-    expect(keeps(withoutTheForgotten(raw, w), w)).toBe(true);
+    expect(keeps(withoutTheForgotten(raw, w), unknownToAll(w))).toBe(true);
     expect(serialize(deserialize(serialize(w)))).toBe(serialize(w));
   });
 

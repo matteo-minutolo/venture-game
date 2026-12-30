@@ -20,7 +20,7 @@ export const PRIVATE_LIFE: PublicLifeView = {
 export const NO_PUBLIC_LIFE: PublicLifeView = { ...PRIVATE_LIFE, isOpen: false, popularity: 0 };
 
 const deal = (companyId: Id, companyName: string, sectorId: string, feeM: number, change: Partial<FaceDealView> = {}): FaceDealView =>
-  ({ companyId, companyName, sectorId, person: ME, feeM, paid: 7 * feeM, sinceIso: '2030-08-04', untilIso: '2031-08-04', renews: false, ...change });
+  ({ companyId, companyName, sectorId, person: ME, feeM, paid: 7 * feeM, sinceIso: '2030-08-04', untilIso: '2031-08-04', renews: false, isRepriced: true, ...change });
 
 const YEARS_ON = {
   isOpen: true, popularity: 2.5, followers: 148_000,

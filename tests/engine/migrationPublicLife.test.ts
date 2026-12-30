@@ -15,7 +15,7 @@ import { deserialize, problemsInSave, SaveError, serialize } from '../../src/eng
 import { advanceDays } from '../../src/engine/tick';
 import type { World } from '../../src/engine/types';
 import { mkPerson, NO_PUBLIC, PUBLIC_NUMBERS, smallWorld, withPlayer } from './helpers';
-import { estateMovesOf, fingerprintOf16, playOn } from './playOn';
+import { estateMovesOf, fingerprintOf16, playOn, unknownToAll } from './playOn';
 
 /** Made with `scripts/make-old-save.ts … estate` by the engine of version 16 as it was published (dab9501a). */
 const text = gunzipSync(readFileSync(new URL('../fixtures/v16-dab9501.vgsave', import.meta.url))).toString('utf8');
@@ -26,7 +26,7 @@ describe('v16-dab9501.vgsave', () => {
   it('keeps everything there was, and has only what is new besides', () => {
     const before = toOneRate(opened()), w = deserialize(text), { pack: { params, ...pack }, version, player, ...others } = before;
     expect(version).toBe(16);
-    expect({ ...w, pack: null, version: null, player: null }).toEqual({ ...others, pack: null, version: null, player: null });
+    expect({ ...unknownToAll(w), pack: null, version: null, player: null }).toEqual({ ...others, pack: null, version: null, player: null });
     expect(w.player).toEqual({ ...player, ...NO_PUBLIC });
     expect(w.pack).toEqual({ ...pack, lifeEvents: [...pack.lifeEvents, ...PUBLIC_CARDS_FOR_OLD_GAMES], params: { ...params, ...PUBLIC_NUMBERS } });
     expect(checkInvariants(w)).toEqual([]);
@@ -49,7 +49,8 @@ describe('v16-dab9501.vgsave', () => {
 it('gives old games the numbers of the pack as they were', () => {
   // While layer 5 is not published, the two go together: whoever changes publicLife.json changes the copy too. Of bargaining, which came before, see `BARGAIN_OF_BEFORE`.
   expect(loadDataPack(rawFittizioIt).params.publicLife).toEqual(rawPublicLife);
-  expect(PUBLIC_LIFE_FOR_OLD_GAMES).toEqual(rawPublicLife);
+  // In them it is of who is played alone, as soon as it is of everybody in a new one.
+  expect(PUBLIC_LIFE_FOR_OLD_GAMES).toEqual({ ...rawPublicLife, reach: rawPublicLife.reach === 'world' ? 'player' : 'none' });
   expect(PUBLIC_CARDS_FOR_OLD_GAMES).toEqual(rawPublicCards);
 });
 

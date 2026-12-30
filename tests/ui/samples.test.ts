@@ -483,6 +483,7 @@ describe('the samples of the interface are like the answers of the game', () => 
   it('public life: a private player, one with contracts, and who is known by everybody', () => {
     const w = withPlayer('medium', { world: smallWorld(5, 0.1) }), me = w.playerId!, { publicLife: rules } = w.pack.params;
     const ask = <T>(q: string, ...args: unknown[]): T => asking(w).ask<T>(q, ...args);
+    rules.reach = 'none';
     expect(ask<PublicLifeView>('publicLife').isOpen).toBe(false);
     rules.reach = 'world';
     expect(differences(PRIVATE_LIFE, ask('publicLife'))).toEqual([]);

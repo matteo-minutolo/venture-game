@@ -22,7 +22,7 @@ import { bargainView, newsView, popularView, publicLifeView, soughtView, talksVi
 import { bargainBlocks } from '../../src/i18n/bargain';
 import { it as words } from '../../src/i18n/it';
 import { publicBlocks, publicPlain, publicTags } from '../../src/i18n/publicLife';
-import { mkCompany, mkPerson, NO_PUBLIC, smallWorld, withPlayer } from './helpers';
+import { mkCompany, mkPerson, NO_PUBLIC, smallWorld, withPlayer, withoutPublicLife } from './helpers';
 
 const world = (seed = 797) => withPlayer('large', { world: smallWorld(seed, 0.05) });
 /** The same with public life, as its last task will leave the pack. */
@@ -31,8 +31,7 @@ const sound = (w: World) => { expect(checkInvariants(w)).toEqual([]); expect(JSO
 
 describe('while there is none', () => {
   it('nothing in a new game has anything of it: private, followed by nobody, with nothing on the table', () => {
-    const w = world(), me = w.playerId!;
-    expect(w.pack.params.publicLife.reach).toBe('none');
+    const w = withoutPublicLife(world()), me = w.playerId!;
     expect(w.player).toMatchObject(NO_PUBLIC);
     advanceDays(w, 400);
     expect(w.player).toMatchObject(NO_PUBLIC);
@@ -43,7 +42,7 @@ describe('while there is none', () => {
   });
 
   it('every command is refused with a reason in words, and changes nothing', () => {
-    const w = world(), me = w.playerId!, companyId = w.companyIds[0]!, before = serialize(w);
+    const w = withoutPublicLife(world()), me = w.playerId!, companyId = w.companyIds[0]!, before = serialize(w);
     const post = { kind: 'face' as const, companyId };
     const asks: [Command, string][] = [
       [{ c: 'setProfile', presence: 'bold', care: 'self' }, 'noPublicLife'], [{ c: 'signFace', companyId, personId: me, feeM: 5 }, 'noPublicLife'], [{ c: 'keepFace', companyId, personId: me, renews: true }, 'noPublicLife'], [{ c: 'leaveFace', companyId, personId: me }, 'noPublicLife'],
@@ -215,6 +214,7 @@ describe('the cards', () => {
   it('do what they say to the profile, and no further than there is; an offer is signed as it was, or begins to be talked about', () => {
     const w = open(), me = w.playerId!, { publicLife } = w.player!, [a, b] = w.companyIds;
     publicLife.followers = 1_000;
+    w.persons[me]!.repPublic = 0.04;
     publicByCard(w, { k: 'followers', part: 0.1 }, null, undefined);
     publicByCard(w, { k: 'credit', delta: 0.9 }, null, undefined);
     publicByCard(w, { k: 'popularity', delta: -0.05 }, null, undefined);

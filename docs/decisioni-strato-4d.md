@@ -43,6 +43,13 @@ I numeri con l'asterisco (*) possono cambiare con la taratura.
 - **La pace si compra**: costa l'1%* di quello che possiede l'altra famiglia, e almeno € 100.000*. Per il primo anno* non ne vogliono sentir parlare. Poi costa meno, anno dopo anno.
 - **Se cerchi per nome qualcuno di una famiglia in lite con la tua, dice di no**, e leggi il perché. Fanno eccezione i parenti, chi ti stima molto e chi è già fra le proposte del mese.
 
+### Che cosa lasciano
+
+- **Le famiglie lasciano le aziende a chi porta avanti il loro nome.** A chi si sposa in un'altra famiglia va la sua parte dei soldi, uguale a quella degli altri.
+- **Vale anche per chi sposi tu**, e per i vostri figli: portano il tuo nome. Se però non resta nessun altro, va tutto a loro.
+- **Sulla pagina di una famiglia leggi chi si è sposato in un'altra.** Lo stesso te lo dice il gioco quando inviti qualcuno e prima delle nozze.
+- **Nella tua famiglia decidi tu**, come prima: con il testamento, o in parti uguali.
+
 ### Come le conosci
 
 - **Compra almeno il 5%* di un'azienda dove una di loro ha almeno altrettanto.** Da quel giorno ti presentano la loro gente. La pagina dice qual è oggi la strada che costa meno. Di solito è un'azienda appena nata: può fallire, o la tua parte può scendere sotto il 5%. Per questo c'è anche la meno cara fra quelle cresciute, e se oggi fra loro qualcuno è libero.

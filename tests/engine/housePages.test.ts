@@ -5,6 +5,7 @@ import { isoFromDay } from '../../src/engine/calendar';
 import { issueShares } from '../../src/engine/captable';
 import { setExtra } from '../../src/engine/columns';
 import { openMotion } from '../../src/engine/governance';
+import { beginWedding } from '../../src/engine/household';
 import { endTie, makeTie, tieBetween } from '../../src/engine/houseTies';
 import { balance, transfer } from '../../src/engine/ledger';
 import { voteOfAnyone } from '../../src/engine/meetings';
@@ -19,11 +20,11 @@ import { leanText } from '../../src/i18n/leanings';
 import { alertsOf } from '../../src/worker/alerts';
 import { addHouses, mkCompany, smallWorld, withPlayer } from './helpers';
 
-let w: World, me: Id, heads: [Id, Id], ally: Id, foe: Id;
+let w: World, me: Id, heads: [Id, Id], ally: Id, foe: Id, kids: [[Id, Id], [Id, Id]];
 beforeEach(() => {
   w = withPlayer('large', { world: smallWorld(5, 0.05) });
   me = w.playerId!;
-  ({ heads, ally, foe } = addHouses(w));
+  ({ heads, ally, foe, children: kids } = addHouses(w));
 });
 
 describe('a tie between two others', () => {
@@ -97,6 +98,14 @@ describe('the pages', () => {
   it('say on the card of somebody which great family they are of, but of that of the player and of who is of none', () => {
     expect(personView(w, me, heads[0])!.house).toMatchObject({ familyId: ally });
     expect([personView(w, me, me)!.house, personView(w, me, w.talent.find((id) => !heads.includes(id))!)!.house]).toEqual([undefined, undefined]);
+  });
+
+  it('say of a great family who has gone into another by a wedding, and will have no company of it', () => {
+    const [daughter] = kids[0], of = () => houseView(w, me, ally)!.people.find(({ person }) => person.id === daughter)!;
+    expect(of()).not.toHaveProperty('hasLeft');
+    beginWedding(w, me, daughter);
+    expect(of()).toMatchObject({ hasLeft: true });
+    expect(houseView(w, me, w.dynasty!.familyId)!.people.some((one) => 'hasLeft' in one)).toBe(false);
   });
 
   it('have a tree for every one of them, from who leads it, with all who are of it', () => {

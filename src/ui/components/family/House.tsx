@@ -3,6 +3,7 @@ import { useEffect, useRef } from 'react';
 import type { Id } from '../../../engine/types';
 import type { DoorView, HouseRow, HouseTieView, HouseView } from '../../../engine/viewTypes';
 import { relationWord } from '../../../i18n/family';
+import { familyPage } from '../../../i18n/familyPage';
 import { fmtExactMoney, fmtNames, fmtNumber, fmtPctWithArticle, fmtStars } from '../../../i18n/format';
 import { marketText } from '../../../i18n/houseNews';
 import { housesPage as t } from '../../../i18n/housesPage';
@@ -104,20 +105,21 @@ function Between({ house: { familyId, name, tie, may, way, past } }: { house: Ho
   );
 }
 
-function People({ house: { people, head } }: { house: HouseView }) {
+function People({ house: { people, head, isMine } }: { house: HouseView }) {
   const all = [...people].sort((a, b) => Number(b.isHead) - Number(a.isHead) || placeOf(a.relation) - placeOf(b.relation) || b.age - a.age), shown = all.length > MOST_PEOPLE ? all.slice(0, MOST_PEOPLE - 1) : all;
   return (
     <section>
       <h3>{t.people}</h3>
       <ul className="house-people">
-        {shown.map(({ person, age, relation, isHead }) => (
+        {shown.map(({ person, age, relation, isHead, hasLeft }) => (
           <li key={person.id}>
             <PersonFace id={person.id} name={nameOf(person)} size="card" />
-            <span><PersonLink id={person.id} name={nameOf(person)} /><small className="quiet">{isHead || relation === 'self' ? t.theHead : fill(t.ofHead, { relation: relationWord(relation, person.sex), name: head.person.firstName })}, {ageText(age)}</small></span>
+            <span><PersonLink id={person.id} name={nameOf(person)} /><small className="quiet">{isHead || relation === 'self' ? t.theHead : fill(t.ofHead, { relation: relationWord(relation, person.sex), name: head.person.firstName })}, {ageText(age)}{hasLeft === true && `, ${t.leftBy[person.sex]}`}</small></span>
           </li>
         ))}
         {people.length > shown.length && <li className="quiet">{fill(t.more, { n: fmtNumber(people.length - shown.length) })}</li>}
       </ul>
+      {!isMine && <p className="quiet">{familyPage.ofHouse.leaves}</p>}
     </section>
   );
 }

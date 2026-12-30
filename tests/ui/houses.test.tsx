@@ -89,6 +89,15 @@ describe('the great families', () => {
     expect(page()).not.toMatch(/in 0 aziende|possiedono circa €.0/);
   });
 
+  test('who has married into another family is marked, and what that means is said; not of the player’s own, who divide as they say', async () => {
+    await open();
+    await click(row(/Serpieri/));
+    expect(page()).toMatch(/figlia di Dino, 34 anni, sposata in un’altra famiglia/);
+    expect(page()).toContain('a chi si sposa in un’altra famiglia va la sua parte dei soldi');
+    await click(row(/Bruni/));
+    expect(page()).not.toContain('va la sua parte dei soldi');
+  });
+
   test('peace has a price, said before, and is asked for once more', async () => {
     const w = await open();
     await click(row(/Morandi/));

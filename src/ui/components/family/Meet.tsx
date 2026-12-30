@@ -43,7 +43,7 @@ function Offer({ offer, quarter, place, sex, say }: { offer: PartnersView['offer
         <ProposalButton
           label={t.short} name={fill(t.choose, { name })} disabled={block !== null} onDone={say}
           proposal={{
-            title: fill(t.choose, { name: firstName }), text: fill(t.text, { name }), note: house === undefined ? t.note : [`${fillFamily(familyPage.ofHouse.who, { family: house.name })}.`, familyPage.ofHouse[house.isFull ? 'invitedFull' : 'invited'], t.note].join(' '), facts: cost > 0 ? [{ label: familyPage.cost, value: fmtExactMoney(cost) }] : [],
+            title: fill(t.choose, { name: firstName }), text: fill(t.text, { name }), note: house === undefined ? t.note : [`${fillFamily(familyPage.ofHouse.who, { family: house.name })}.`, familyPage.ofHouse[house.isFull ? 'invitedFull' : 'invited'], familyPage.ofHouse.leaves, t.note].join(' '), facts: cost > 0 ? [{ label: familyPage.cost, value: fmtExactMoney(cost) }] : [],
             command: { c: 'meetSomebody', place, quarter, sex, index, cost }, quiet: true, refusals: { termsChanged: t.gone }, done: fill(t.done, { name: firstName }),
           }}
         />

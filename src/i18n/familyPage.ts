@@ -86,6 +86,8 @@ export const familyPage = {
   /** Of who is of a great family: which, what a wedding makes between the two, what a separation does. */
   ofHouse: {
     who: 'Dei {family}, una grande famiglia',
+    /** What a wedding with one of theirs does not bring (R298): said where one invites them, where one marries, and on the page of a great family. */
+    leaves: 'Le famiglie lasciano le aziende a chi porta avanti il loro nome: a chi si sposa in un’altra famiglia va la sua parte dei soldi.',
     makes: {
       none: 'Con il matrimonio le vostre famiglie diventano alleate: per almeno {years} anni, e finché dura il matrimonio.',
       feud: 'Con il matrimonio la lite fra le vostre famiglie finisce, e diventano alleate: per almeno {years} anni, e finché dura il matrimonio.',

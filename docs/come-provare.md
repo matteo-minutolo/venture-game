@@ -32,7 +32,7 @@ I numeri con l'asterisco (*) possono cambiare con la taratura.
 ### 3. Sposa qualcuno di loro
 
 1. Invita una persona di una grande famiglia, e fai passare qualche mese insieme.
-2. Prima delle nozze leggi che cosa cambia: le due famiglie diventano alleate.
+2. Prima delle nozze leggi che cosa cambia: le due famiglie diventano alleate. Le loro aziende però restano a chi porta il loro nome: a chi sposi va solo la sua parte dei soldi.
 3. Torna su **Grandi famiglie**: trovi da quando siete alleati, perché, e che cosa vi dà.
 4. **Senza matrimonio** si può lo stesso: dopo dieci anni* da soci il gioco te lo dice, e premi **Proponi un'alleanza**. Vale solo se l'azienda dura.
 

@@ -4,6 +4,7 @@ import { describe, expect, test } from 'vitest';
 import events from '../../src/datapacks/fittizio-it/houseEvents.json';
 import houses from '../../src/datapacks/fittizio-it/houses.json';
 import { fmtMoney } from '../../src/i18n/format';
+import { familyPage } from '../../src/i18n/familyPage';
 import { housesPage } from '../../src/i18n/housesPage';
 
 const guide = readFileSync('docs/come-provare.md', 'utf8'), said = readFileSync('docs/decisioni-strato-4d.md', 'utf8');
@@ -45,6 +46,12 @@ describe('the figures of the great families', () => {
       expect(text).toContain('er il primo anno* non');
       expect(text).toContain(`almeno il ${100 * ties.partnersPart}%* di`);
     }
+  });
+
+  test('who has their companies after them', () => {
+    expect([houses.ways.marriedOut, familyPage.ofHouse.leaves]).toEqual([0, 'Le famiglie lasciano le aziende a chi porta avanti il loro nome: a chi si sposa in un’altra famiglia va la sua parte dei soldi.']);
+    expect(said).toContain('A chi si sposa in un\'altra famiglia va la sua parte dei soldi');
+    expect(guide).toContain('va solo la sua parte dei soldi');
   });
 
   test('how much one hears of them', () => {

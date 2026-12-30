@@ -2166,7 +2166,7 @@ export interface HouseView extends HouseRow {
   /** With what part of the votes one counts in a company where nobody has more, 0..1. */
   countsFrom: number;
   /** What each is to the head. */
-  people: { person: LifePerson; age: number; relation: Relation | 'self'; isMinor: boolean; isHead: boolean }[];
+  people: { person: LifePerson; age: number; relation: Relation | 'self'; isMinor: boolean; isHead: boolean; /** Born to it, and gone by a wedding into another: no company of theirs will come to them (`carriesOn`). Not said of the player's own, who divide as they say. */ hasLeft?: true }[];
   /** Of a family led by somebody under age: who answers for it, whoever looks after them; null if there is nobody, and then nobody hears. Absent where who leads it answers. */
   speaker?: LifePerson | null;
   /** Of the player's, in a game with great families: what it takes to be one, and which of it there is. `weight`: what part of its sector the company has to have, 0..1; `lost`: it has been one. */

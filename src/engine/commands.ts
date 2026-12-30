@@ -47,7 +47,7 @@ export function tidyWork(w: World): void {
  * day (heirVotes.ts), in companies of which the dead has nothing any more.
  */
 function boardsVotingNear(w: World, player: Id, cmd: Command): Id[] {
-  const near = cmd.c === 'chooseHeir' || cmd.c === 'retire' ? w.companyIds : companiesWithAVote(w, player);
+  const near = cmd.c === 'chooseHeir' || cmd.c === 'retire' ? [...w.companyIds, ...w.holdingIds] : companiesWithAVote(w, player);
   return near.filter((id) => isBoardVoting(w, w.companies[id]!));
 }
 

@@ -81,7 +81,7 @@ function Naming({ post, personId, view, payer, again, onPropose, onEnter, isFirs
         <Field key={line.what} line={line} text={texts[line.what]} value={values[line.what] ?? null} onText={(text) => setTexts((before) => ({ ...before, [line.what]: text }))} {...(i === 0 && { inputRef: field })} />
       ))}
       <div className="bargain-go">
-        <span className={`bargain-likely ${gains && likely !== null ? likely : 'none'}`} role="note" data-testid="likely">{terms === null ? '' : !gains || (isOfThis && likely === null) ? t.noGain[payer] : likely === null ? it.common.confirming : t.likely[likely]}</span>
+        <span className={`bargain-likely ${!isWaiting && gains && likely !== null ? likely : 'none'}`} role="note" data-testid="likely">{terms === null || isWaiting ? '' : !gains || (isOfThis && likely === null) ? t.noGain[payer] : likely === null ? it.common.confirming : t.likely[likely]}</span>
         <button type="button" className="primary" aria-disabled={!isReady} aria-describedby={riskId} onClick={propose}>{isWaiting ? t.waiting : t.propose}</button>
       </div>
       <p id={riskId} className="quiet">{fill(t.risk, { again })} {view.roundsLeft === 1 ? t.lastRound : fill(t.rounds, { n: fmtNumber(view.roundsLeft) })}</p>

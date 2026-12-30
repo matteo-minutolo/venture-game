@@ -182,6 +182,8 @@ describe('the confirmation', () => {
     expect(text(dialog())).not.toContain('5.700');
     expect(pay().value).toBe('5.400');
     expect(button('Ci pensa…').getAttribute('aria-disabled')).toBe('true');
+    // Nor is anything said of what is written there: it has been asked.
+    expect(text(inside().getByTestId('likely'))).toBe('');
     fireEvent.click(button('Ci pensa…'));
     saved();
     await page.reply();

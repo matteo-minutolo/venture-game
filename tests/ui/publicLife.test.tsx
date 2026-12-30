@@ -3,17 +3,20 @@
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import type { CommandResult, NewsKind } from '../../src/engine/types';
-import type { CareerView, NewsView, PublicLifeView, SoughtQuery } from '../../src/engine/viewTypes';
+import type { CareerView, CompanySaidView, NewsView, TalkView, PublicLifeView, SoughtQuery } from '../../src/engine/viewTypes';
+import { NewsList } from '../../src/ui/components/NewsList';
 import { NewsLine } from '../../src/ui/components/NewsLine';
 import { SideNav } from '../../src/ui/components/SideNav';
-import { peopleText } from '../../src/ui/components/publicLife/words';
+import { peopleText } from '../../src/i18n/publicPage';
 import { CompanyPage } from '../../src/ui/screens/CompanyPage';
+import { NewsScreen } from '../../src/ui/screens/NewsScreen';
 import { PublicLife } from '../../src/ui/screens/PublicLife';
 import { useStore } from '../../src/ui/store';
 import { answerAll, character, fakeClient, giveSize, governance, position, RULES } from './helpers';
 import { tableIn } from './samples/bargain';
 import type { Says } from './samples/bargain';
 import { CANDIDATES, CAREER } from './samples/career';
+import { LIFE_CARD_SAID } from './samples/life';
 import { COMPANY_LED } from './samples/mandate';
 import {
   FACES_SOUGHT, ME, NO_FACES, NO_PUBLIC_LIFE, OFFER, OFFER_CLASHING, PRIVATE_LIFE, PUBLIC_LIFE, publicIn, WITH_FACE,
@@ -337,12 +340,140 @@ describe('what they say of the others', () => {
     expect(line(2, 'publicTalk', { fact: 'fallingSales', who: 'Ada Riva', name: 'Viaggi Mirto' }, { personId: null, personName: null })).toContain('Ada Riva');
   });
   test('of a face of a company of the player’s, also what it may cost them', () => {
-    const said = line(2, 'publicTalk', { fact: 'fallingSales', who: 'Ada Riva', name: 'Forno Alba', company: 'Forno Alba', face: 1 });
-    expect(said).toContain('Forno Alba ha perso più di un decimo delle vendite');
-    expect(said).toContain('È nella pubblicità di Viaggi Mirto, che per qualche mese può perdere clienti.');
+    const facts = { bankruptcy: ['Forno Alba', 'è fallita'], feud: ['Marini', 'in lite'], badChoice: ['Forno Alba', 'finita male'], fallingSales: ['Forno Alba', 'vendite'] } as const;
+    for (const [fact, [name, why]] of Object.entries(facts)) {
+      const said = line(2, 'publicTalk', { fact, who: 'Ada Riva', name, ...(fact !== 'feud' && { company: name }), ...(fact === 'badChoice' && { def: 'scioperoInVista' }), face: 1 });
+      expect(said).toContain('Critiche ad Ada Riva, che fa pubblicità a Viaggi Mirto: ');
+      expect(said).toContain(name);
+      expect(said).toContain(why);
+      expect(said).not.toMatch(/[{}]|undefined/);
+    }
+    // In a list of one line each, what it means comes before why.
+    fakeClient();
+    const { container } = render(<NewsLine isBrief news={{ id: 1, dateIso: '2031-03-04', companyId: 92, companyName: 'Viaggi Mirto', personId: 640, personName: 'Ada Riva', acquirer: null, founders: [], concernsPlayer: true, kind: 'publicTalk', data: { fact: 'feud', who: 'Ada Riva', name: 'Marini', face: 1 } } as unknown as NewsView} />);
+    expect(text(container)).toContain('Critiche ad Ada Riva, che fa pubblicità a Viaggi Mirto: può perdere clienti.');
   });
   test('a prize, with what it is for', () => {
     expect([1, 2, -1, -2].map((id) => line(id, 'publicPrize', { name: 'Ada Riva' })).every((said) => said.includes('Ada Riva') && said.includes('Viaggi Mirto') && said.includes('premio'))).toBe(true);
+  });
+});
+
+describe('what is said of the player', () => {
+  const WHAT = LIFE_CARD_SAID.fact!, what = { kind: WHAT.kind, name: WHAT.name, companyName: WHAT.companyName!, about: WHAT.about!, isBeyond: true as const };
+  const WAITS: TalkView = { what, sinceIso: '2030-03-01', cardId: LIFE_CARD_SAID.id, answered: null, companies: [] };
+  const OVER: TalkView = { what, sinceIso: '2030-03-01', cardId: null, answered: { how: 'explains', went: 'bad', dateIso: '2030-03-04', lost: 13_500 }, companies: [{ id: 20, name: 'Alfa', lostM: 0.0034, untilIso: '2030-10-01' }] };
+  const talked = async (talk: TalkView, life = PUBLIC_LIFE) => {
+    const g = game({ life: { ...life, talk } });
+    g.known.decisions = { life: [LIFE_CARD_SAID] };
+    render(<PublicLife />);
+    await g.reply();
+    await g.reply();
+    return g;
+  };
+  const band = () => within(screen.getByTestId('public-talk'));
+
+  test('no box, and no word of it, while nothing is said', async () => {
+    await page();
+    expect(screen.queryByTestId('public-talk')).toBeNull();
+    expect(all()).not.toMatch(/si dice di te|si è detto/);
+  });
+
+  test('what it is, whether it is true, what silence takes, and the one answer, given from there', async () => {
+    const g = await talked(WAITS), said = text(screen.getByTestId('public-talk'));
+    for (const one of ['Che cosa si dice di te', 'dal 1 mar 2030', 'Si parla di Ugo Prati, che ha perso il posto in Alfa quando guidavi tu.', 'ma si racconta anche di più', 'Se non rispondi ti costa circa 11 mila follower', 'Rispondi entro il 15 mar 2030. Se non rispondi: «Tieni per te quello che ne pensi».']) expect(said).toContain(one);
+    expect(band().getByRole('link', { name: 'Ugo Prati' })).toBeTruthy();
+    expect(band().getAllByRole('button')).toHaveLength(4);
+    expect(text(screen.getByTestId('public-now'))).toContain('Si parla di te');
+    await press(g, /^Nega tutto\. /, band());
+    expect(g.commands).toEqual([]);
+    expect(text(dialog())).toContain('Non ti costa niente se va bene, il doppio se va male.');
+    await press(g, 'Conferma', inside());
+    expect(g.commands).toEqual([{ c: 'answerLife', cardId: LIFE_CARD_SAID.id, option: 3 }]);
+    clean();
+  });
+
+  test('once answered: how it went, what it has cost, and what it still costs and until when', async () => {
+    await talked(OVER);
+    const said = text(screen.getByTestId('public-talk'));
+    for (const one of ['Che cosa si è detto di te', 'Hai spiegato come sono andate le cose, e non è servito.', 'Ti è costato circa 14 mila follower.', 'Alfa vende circa lo 0,3% in meno ogni mese, fino al 1 ott 2030.', 'non torna da sé']) expect(said).toContain(one);
+    expect(band().queryByRole('button')).toBeNull();
+    clean();
+  });
+
+  test('who has turned private is still told of it, above the one choice they have', async () => {
+    await talked(WAITS, PRIVATE_LIFE);
+    expect(band().getAllByRole('button')).toHaveLength(4);
+    expect(screen.getByRole('heading', { name: 'La tua è una vita riservata' })).toBeTruthy();
+  });
+});
+
+describe('what is said that weighs on a company of the player', () => {
+  const of = { id: 804, name: 'Tito Marangoni', fameStars: 3 };
+  const FACE: CompanySaidView = { who: of, sinceIso: '2031-03-01', loss: { lostM: 0.01, untilIso: '2031-10-01' }, isThere: true, tradesIso: '2031-04-01', told: { fact: 'fallingSales', who: of.name, name: 'Officine Marangoni', company: 'Officine Marangoni', face: 1 } };
+  const banner = () => within(screen.getByTestId('company-said'));
+
+  test('no line of it while nothing is said', async () => {
+    await company({ faces: WITH_FACE });
+    expect(screen.queryByTestId('company-said')).toBeNull();
+  });
+
+  test('of a face: why, what it loses, why its shares are not traded, and the contract ended from there', async () => {
+    const g = await company({ faces: { ...WITH_FACE, said: [FACE] } }), said = text(screen.getByTestId('company-said'));
+    expect(said).toContain('Critiche a Tito Marangoni, che fa pubblicità a Alfa'.replace('a Alfa', 'ad Alfa'));
+    expect(said).toContain('le vendite di Officine Marangoni scendono da un anno. Per questo Alfa vende circa l’1% in meno ogni mese, fino al 1 ott 2031.');
+    expect(said).toContain('fino al 1 apr 2031 non puoi comprare o vendere le sue azioni');
+    await press(g, 'Sciogli il contratto con Tito Marangoni', banner());
+    // That it brings nobody back is read before.
+    expect(text(dialog())).toContain('I clienti già persi non tornano.');
+    await press(g, 'Sciogli', inside());
+    expect(g.commands).toEqual([{ c: 'leaveFace', companyId: 20, personId: 804 }]);
+    clean();
+  });
+
+  test('of a face who is there no more nothing is left to do, and it is still told', async () => {
+    await company({ faces: { ...NO_FACES, said: [{ ...FACE, isThere: false }] } });
+    expect(text(screen.getByTestId('company-said'))).toContain('Il contratto è finito.');
+    expect(banner().queryByRole('button')).toBeNull();
+  });
+
+  test('of the player, the way to where it is answered', async () => {
+    const mine: CompanySaidView = { who: null, sinceIso: '2031-03-01', loss: null, isThere: true, tradesIso: null, waits: true };
+    await company({ faces: { ...NO_FACES, said: [mine] } });
+    expect(text(screen.getByTestId('company-said'))).toContain('Si parla di te: Alfa può perdere clienti. Dipende da che cosa rispondi.');
+    expect(banner().getByRole('link', { name: 'Vai a «Vita pubblica»' })).toBeTruthy();
+  });
+
+  test('what those people know bring today, beside each contract', async () => {
+    await company({ faces: { ...WITH_FACE, drawn: 0.034 } });
+    expect(text(screen.getByTestId('company-faces'))).toContain('Oggi vende circa il 3,4% in più, grazie a chi la gente conosce');
+  });
+
+  test('from the news of it the contract is ended too, and of nobody else', async () => {
+    const g = game({ faces: { ...WITH_FACE, said: [FACE] } }), news = (personId: number) => ({ id: personId, dateIso: '2031-03-01', kind: 'publicTalk', companyId: 20, companyName: 'Alfa', personId, personName: 'Tito Marangoni', acquirer: null, founders: [], marks: [], concernsPlayer: true, data: FACE.told! }) as unknown as NewsView;
+    render(<NewsList news={[news(804), news(805)]} empty="" />);
+    await g.reply();
+    expect(screen.getAllByRole('button')).toHaveLength(1);
+    await press(g, 'Sciogli il contratto con Tito Marangoni');
+    await press(g, 'Sciogli', inside());
+    expect(g.commands).toEqual([{ c: 'leaveFace', companyId: 20, personId: 804 }]);
+    expect(useStore.getState().done).toMatchObject({ text: 'Tito Marangoni non fa più pubblicità ad Alfa.' });
+  });
+
+  test('the news have a filter for it, where there is a public life', async () => {
+    for (const [life, has] of [[NO_PUBLIC_LIFE, false], [PRIVATE_LIFE, true]] as const) {
+      const g = game({ life });
+      Object.assign(g.known, { houses: null });
+      render(<NewsScreen />);
+      await g.reply();
+      await g.reply();
+      expect(screen.queryByRole('button', { name: 'Vita pubblica' }) !== null).toBe(has);
+      if (has) {
+        fireEvent.click(screen.getByRole('button', { name: 'Vita pubblica' }));
+        expect(g.asked.filter(({ q }) => q === 'news').at(-1)!.args.flat(2)).toEqual(expect.arrayContaining(['publicTalk', 'faceSigned', 'publicPrize']));
+      }
+      cleanup();
+      useStore.setState(initial, true);
+    }
   });
 });
 

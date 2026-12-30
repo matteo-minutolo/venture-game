@@ -7,7 +7,7 @@ import { fill } from '../../i18n/it';
 import { yourRelation } from '../../i18n/family';
 import { lifeCard as t, lifeCardText, lifeNewsText, pointsText } from '../../i18n/lifeEvents';
 import { myTraitText } from '../../i18n/myTraits';
-import { said, saidText } from '../../i18n/publicLife';
+import { said } from '../../i18n/publicLife';
 import { publicPage } from '../../i18n/publicPage';
 import { tieWord } from '../../i18n/relations';
 import { useTraitsReach } from '../reach';
@@ -21,6 +21,8 @@ import { TraitMark } from './creation/marks';
 import { PersonFace } from './person/Portrait';
 import { outfitOf } from './person/view';
 import { PersonLink } from './PersonLink';
+import { answerText, costText, truthText } from './publicLife/said';
+import { SaidWhat } from './publicLife/Talk';
 import { daysLeft } from './RoundTerms';
 import './publicLife/publicLife.css';
 import './lifeCard.css';
@@ -119,7 +121,7 @@ function Option({ one, label, cardId, onAnswered }: { one: LifeOptionView; label
     title: t.confirm,
     text: `${label}.`,
     facts: [],
-    note: [`${t.risk[one.risk]}.`, priceText(one), ...(one.money?.how === 'lend' ? [t.lendHelp] : []), ...one.stakes.map((stake) => t.stakes[stake]), t.confirmNote].join(' '),
+    note: [`${t.risk[one.risk]}.`, answerText(one) ?? priceText(one), ...(one.money?.how === 'lend' ? [t.lendHelp] : []), ...one.stakes.map((stake) => t.stakes[stake]), t.confirmNote].join(' '),
     command: { c: 'answerLife', cardId, option: one.option },
     quiet: true,
     refusals: { notFound: t.gone, notAllowed: t.gone },
@@ -134,7 +136,7 @@ function Option({ one, label, cardId, onAnswered }: { one: LifeOptionView; label
         <span className="life-label" id={`${id}-label`}>{label}</span>
         <span className="life-signs" id={`${id}-signs`}>
           <span className={`setback-risk risk-${one.risk}`} title={one.risk === 'sure' ? undefined : t.riskHelp}>{t.risk[one.risk]}</span>
-          <span className="num life-price">{priceText(one)}</span>
+          <span className="num life-price">{answerText(one) ?? priceText(one)}</span>
           {[one.stakes.filter((stake) => !HOPED.includes(stake)), one.stakes.filter((stake) => HOPED.includes(stake))].map((some, i) => some.length > 0 && <span key={i} className={`life-stakes${i === 1 ? ' hoped' : ''}`}>{some.map((stake) => t.stakes[stake]).join(' ')}</span>)}
           {one.trait !== null && <ByTrait trait={one.trait} />}
           {one.block !== null && <span className="life-block">{t.noCash}</span>}
@@ -164,11 +166,11 @@ function Offered({ offer: { payM, years, clash, beliefAfter } }: { offer: NonNul
   );
 }
 
-/** Of what is said of the player: what it is about, for the words of the card say it of none, and how much it may cost them. */
+/** Of what is said of the player, whose words are at the beginning of the card: whether it is true, and what it costs who says nothing. */
 function About({ fact }: { fact: NonNullable<LifeCardView['fact']> }) {
   return (
-    <p className="life-offer num" data-testid="life-said">
-      <strong>{saidText(fact)}</strong> {fact.isBeyond === true && `${said.beyond} `}<span className={fact.weight === 'little' ? 'quiet' : 'public-clash'}>{said.weight[fact.weight]}</span>
+    <p className="life-cost num">
+      {truthText(fact)} <span className="public-clash">{costText(fact)}{fact.cost.mayLeave > 0 && ` ${said.mayLeave}`}</span>
     </p>
   );
 }
@@ -177,7 +179,7 @@ function LifeCard({ card, onAnswered }: { card: LifeCardView; onAnswered(): void
   const id = useId();
   const { title, situation, labelOf } = wordsOf(card);
   return (
-    <article className="life-card" data-testid="life-card" aria-labelledby={id}>
+    <article className={card.fact === undefined ? 'life-card' : 'life-card of-said'} data-testid="life-card" aria-labelledby={id}>
       <Who card={card} />
       <div className="life-told">
         <p className="life-theme">
@@ -185,7 +187,8 @@ function LifeCard({ card, onAnswered }: { card: LifeCardView; onAnswered(): void
           {card.company !== null && <MarkedLink id={card.company.id} name={card.company.name} className="company-link" />}
         </p>
         <h3 id={id}>{title}</h3>
-        <p className="life-situation">{situation}</p>
+        {/* First what it is that is said: the rest of the words are about that. */}
+        <p className="life-situation">{card.fact !== undefined && <><span data-testid="life-said"><SaidWhat what={card.fact} /></span> </>}{situation}</p>
         {card.offer !== undefined && <Offered offer={card.offer} />}
         {card.fact !== undefined && <About fact={card.fact} />}
         {/* As they come: the order says nothing of them, and `option` is the number to answer with. */}

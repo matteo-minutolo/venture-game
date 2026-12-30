@@ -4,8 +4,8 @@ import type { Presence, ProfileCare } from '../../../engine/types';
 import { PRESENCES, PROFILE_CARES } from '../../../engine/types';
 import { fmtDate, fmtNumber, fmtPay } from '../../../i18n/format';
 import { fill } from '../../../i18n/it';
-import { publicPage } from '../../../i18n/publicPage';
-import { followersText, pointsText } from './words';
+import { followersText, publicPage } from '../../../i18n/publicPage';
+import { pointsText } from './words';
 import type { PublicLifeView } from '../../../engine/viewTypes';
 
 const t = publicPage.profile;

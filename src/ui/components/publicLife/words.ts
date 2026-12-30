@@ -2,23 +2,9 @@
 import type { Cents } from '../../../engine/types';
 import { fmtNumber, fmtPay, withArticle } from '../../../i18n/format';
 import { fill } from '../../../i18n/it';
-import { publicPage as t } from '../../../i18n/publicPage';
+import { peopleText, publicPage as t } from '../../../i18n/publicPage';
 import { fmtPart } from '../search/words';
 import type { Brings, PopularityMove, PublicLifeView } from '../../../engine/viewTypes';
-
-const NBSP = '\u00a0';
-const EXACT_BELOW = 10_000;
-const one = (n: number): string => (Math.round(n * 10) / 10).toString().replace('.', ',');
-
-/** So many people: exact while they are few, then as one says it. */
-export function peopleText(n: number): string {
-  if (n < EXACT_BELOW) return fmtNumber(n);
-  if (n < 999_500) return fill(t.thousand, { n: fmtNumber(n / 1000) }).replace(' ', NBSP);
-  const millions = one(n / 1_000_000);
-  return (millions === '1' ? t.oneMillion : fill(t.million, { n: millions })).replace(' ', NBSP);
-}
-
-export const followersText = (n: number): string => fill(n >= 999_500 ? t.millionFollowers : t.someFollowers, { n: peopleText(n) });
 
 /** «Ti conosce molta gente»: from so many stars on. */
 export const levelText = (stars: number): string => t.levels.find(([least]) => stars >= least)![1];
@@ -69,7 +55,8 @@ export function nowTexts(life: PublicLifeView, clash: string | null): { gain: st
   return {
     // An offer waits for them, and is said with what they have already; the rest is told below.
     gain: gains.length === 0 ? n.nothing : gains.slice(0, 2).join(' '),
-    risk: clash !== null ? fill(n.clash, { company: clash }) : belief === 'low' ? n.low : belief === 'fair' ? n.fair : deals.length > 0 ? n.second
+    // What is said of them is told above, whole.
+    risk: life.talk !== null ? (life.talk.cardId !== null ? n.talked : life.talk.companies.length > 0 ? n.talkedOver : n.again) : clash !== null ? fill(n.clash, { company: clash }) : belief === 'low' ? n.low : belief === 'fair' ? n.fair : deals.length > 0 ? n.second
       : fill(n.little, { cost: points === 1 ? n.points.one : fill(n.points.many, { n: fmtNumber(points) }) }),
   };
 }

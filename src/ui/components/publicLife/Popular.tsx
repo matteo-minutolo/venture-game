@@ -2,7 +2,7 @@
 import { useMemo } from 'react';
 import { fmtNumber } from '../../../i18n/format';
 import { fill, it } from '../../../i18n/it';
-import { publicPage } from '../../../i18n/publicPage';
+import { peopleText, publicPage } from '../../../i18n/publicPage';
 import { people } from '../../../i18n/relations';
 import type { PopularPage, PopularRow } from '../../../engine/viewTypes';
 import { useStore } from '../../store';
@@ -13,7 +13,6 @@ import { Link } from '../Link';
 import { PersonFace } from '../person/Portrait';
 import { Stars } from '../Stars';
 import type { Me } from './usePublicLife';
-import { peopleText } from './words';
 
 const t = publicPage.popular;
 const FEW = 5, MANY = 100, ROW_HEIGHT = 58;

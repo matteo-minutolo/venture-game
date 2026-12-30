@@ -30,6 +30,7 @@ import { Fact, Panel } from '../components/Panel';
 import { FacedLink, HolderName, HolderNames } from '../components/PersonLink';
 import { Profile } from '../components/Profile';
 import { CompanyFaces } from '../components/publicLife/CompanyFaces';
+import { CompanySaid } from '../components/publicLife/CompanySaid';
 import { ProposeVote } from '../components/ProposeVote';
 import { RealCompanyNote } from '../components/RealNames';
 import { RoundTerms } from '../components/RoundTerms';
@@ -276,6 +277,7 @@ function LiveCompany({ row, view, meId }: { row: CompanyRow; view: CompanyView; 
         <RealCompanyNote id={row.id} />
       </header>
       <Figures row={row} view={view} />
+      {leads && <CompanySaid company={row} />}
       {view.access === 'listed' && <p className="quiet published">{t.published}</p>}
       <div className="company-grid">
         <div>

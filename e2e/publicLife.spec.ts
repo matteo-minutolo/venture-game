@@ -92,6 +92,37 @@ test('what is said of the player says what it is about, and is answered once', a
   expect(errors).toEqual([]);
 });
 
+test('it is answered on the page of public life too, which says before what each answer may cost, and after what it has', async ({ page }) => {
+  const errors = watchErrors(page);
+  await openWorld(page, 'lifeSaid', /./);
+  await openPublicLife(page);
+  const talk = page.getByTestId('public-talk'), answers = talk.getByRole('button');
+  await expect(talk).toContainText(/Si parla di .+Se non rispondi ti costa circa .+ follower/);
+  await expect(answers).toHaveCount(4);
+  for (const size of SIZES) {
+    await page.setViewportSize(size);
+    await expect(answers.last()).toBeInViewport({ ratio: 1 });
+  }
+  await page.setViewportSize(SIZES[0]!);
+  // By the keyboard alone.
+  await talk.getByRole('button', { name: /^Tieni per te quello che ne pensi/ }).focus();
+  await page.keyboard.press('Enter');
+  await expect(asked(page)).toContainText('Ti costa quello che hai letto, né più né meno.');
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Enter');
+  await expect(page.locator('.public-life').getByRole('status')).toBeFocused();
+  await expect(talk).toContainText(/Ti è costato circa .+ follower\..+ in meno ogni mese, fino al /);
+  await expect(answers).toHaveCount(0);
+  await expect(page.locator('body')).not.toContainText(/[{}]|undefined|NaN/);
+  // The company they lead says it too, and leads back here.
+  await page.getByRole('link', { name: 'Portafoglio', exact: true }).click();
+  await page.locator('.company-link').first().click();
+  await page.getByTestId('company-said').getByRole('link', { name: 'Vai a «Vita pubblica»' }).click();
+  await expect(talk).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
 test('an invitation says whom they have met there, and no more of them than that', async ({ page }) => {
   const errors = watchErrors(page);
   await openWorld(page, 'lifeInvite', /./);
@@ -116,12 +147,28 @@ test('of who is in the advertising of a company of the player’s it is read wha
   const errors = watchErrors(page);
   await openWorld(page, 'faceSaid', /./);
   await page.getByRole('link', { name: 'Notizie', exact: true }).click();
-  const main = page.locator('main'), of = main.locator('.news-line').filter({ hasText: 'È nella pubblicità di' });
+  const main = page.locator('main'), of = main.locator('.news-line').filter({ hasText: 'che fa pubblicità a' });
   await expect(of).toHaveCount(1);
-  await expect(of).toContainText(/critiche a .+che per qualche mese può perdere clienti\./i);
+  await expect(of).toContainText(/^Critiche a.+: può perdere clienti\.$/);
   // Once, and not of them alone too.
-  await expect(main.locator('.news-line').filter({ hasText: /critiche a /i })).toHaveCount(1);
+  await expect(main.locator('.news-line').filter({ hasText: /critiche a/i })).toHaveCount(1);
   await expect(main).not.toContainText(/[{}]|undefined|NaN/);
+  // Among the news of public life alone, and all on the narrowest window.
+  await main.getByRole('button', { name: 'Vita pubblica', exact: true }).click();
+  await expect(of).toHaveCount(1);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0);
+  // On the page of the company: why, what it takes, why its shares may not be traded; and the contract is ended there.
+  await page.getByRole('link', { name: 'Portafoglio', exact: true }).click();
+  await page.locator('.company-link').first().click();
+  const said = page.getByTestId('company-said');
+  await expect(said).toContainText(/finita male per .+ vende circa .+ in meno ogni mese, fino al .+non puoi comprare o vendere le sue azioni\./);
+  await said.getByRole('button', { name: /^Sciogli il contratto con / }).click();
+  await isWhole(page);
+  await expect(asked(page)).toContainText('I clienti già persi non tornano.');
+  await asked(page).getByRole('button', { name: 'Sciogli', exact: true }).click();
+  await expect(said.getByRole('status')).toBeFocused();
+  await expect(said).toContainText('Il contratto è finito.');
+  await expect(said.getByRole('button')).toHaveCount(0);
   expect(errors).toEqual([]);
 });
 

@@ -1253,7 +1253,7 @@ kbd {
 
 .news-item {
   display: grid;
-  grid-template-columns: 104px 136px minmax(0, 1fr);
+  grid-template-columns: 104px 136px minmax(0, 1fr) auto;
   align-items: baseline;
   line-height: 35px;
 }
@@ -3231,4 +3231,9 @@ a.bell {
   color: var(--ink-soft);
   font-size: 13px;
   border-bottom: 1px solid var(--line);
+}
+
+/* As many as there may be, on the narrowest window. */
+@media (max-width: 1400px) {
+  .filters .segmented button { padding-inline: 8px; }
 }

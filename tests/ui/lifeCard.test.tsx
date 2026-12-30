@@ -80,8 +80,15 @@ describe('a card of life', () => {
     await play('decisions');
     const said = within(card()).getByTestId('life-said').textContent!;
     expect(said).toContain('Si parla di Ugo Prati, che ha perso il posto in Alfa quando guidavi tu.');
-    expect(said).toContain('E si racconta anche di più di quello che è successo.');
-    expect(said).toContain('può costarti follower, fiducia e clienti');
+    const all = card().textContent!.replaceAll('\u00a0', ' ');
+    expect(all).toContain('È successo davvero, il 20 nov 2029, ma si racconta anche di più.');
+    expect(all).toContain('Se non rispondi ti costa circa 11 mila follower, un po’ di fiducia e, per 6 mesi, clienti di Alfa. Se rispondi male, chi ti paga per la pubblicità può sciogliere il contratto.');
+    // Each answer against what silence takes, and not «né soldi né tempo».
+    expect(all).toContain('Ti costa un terzo se va bene, un po’ di più se va male.');
+    expect(all).toContain('Non ti costa niente se va bene, il doppio se va male.');
+    expect(all).not.toContain('Né soldi né tempo');
+    // The way to who it is about.
+    expect(within(card()).getByRole('link', { name: 'Ugo Prati' })).toBeTruthy();
     expect(optionsOf(card())).toHaveLength(4);
     expect(card().textContent).toContain('Se non rispondi: «Tieni per te quello che ne pensi».');
     expect(card().textContent).not.toMatch(/[{}]|undefined/);

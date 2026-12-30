@@ -2,17 +2,18 @@
 import { useState } from 'react';
 import { fmtDate, fmtPay, fmtStars } from '../../i18n/format';
 import { fill, it } from '../../i18n/it';
-import { publicPage as t } from '../../i18n/publicPage';
+import { peopleText, publicPage as t } from '../../i18n/publicPage';
 import { Audience } from '../components/publicLife/Audience';
 import { FaceSearch } from '../components/publicLife/FaceSearch';
 import { MyDeals } from '../components/publicLife/Deals';
 import { Offers } from '../components/publicLife/Offers';
+import { Talk } from '../components/publicLife/Talk';
 import { BestKnown, PopularTable } from '../components/publicLife/Popular';
 import { isChanged, ProfileChoice, restsText, useDraft } from '../components/publicLife/ProfileChoice';
 import type { Draft } from '../components/publicLife/ProfileChoice';
 import { useCompaniesLed, usePublicLife } from '../components/publicLife/usePublicLife';
 import type { Me } from '../components/publicLife/usePublicLife';
-import { levelText, movesText, nowTexts, peopleText, pointsText, sinceText } from '../components/publicLife/words';
+import { levelText, movesText, nowTexts, pointsText, sinceText } from '../components/publicLife/words';
 import '../components/publicLife/publicLife.css';
 import { Dialog } from '../components/ConfirmDialog';
 import { PersonFace } from '../components/person/Portrait';
@@ -134,6 +135,7 @@ export function PublicLife() {
       {side === 'popular' ? <PopularTable me={me} /> : (
         <div className="public-page">
           {said !== null && <Said text={said} />}
+          {life.talk !== null && <Talk talk={life.talk} onSaid={setSaid} />}
           {life.presence === 'reserved' ? <PrivateLife life={life} me={me} onSaid={setSaid} /> : (
             <>
               <HowKnown life={life} me={me} />

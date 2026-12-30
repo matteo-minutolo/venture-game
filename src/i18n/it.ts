@@ -1904,6 +1904,7 @@ export const it = {
       sectors: 'Settori',
       ends: 'Fallimenti e chiusure',
       houses: 'Grandi famiglie',
+      public: 'Vita pubblica',
     },
     empty: 'Nessuna notizia, per ora. Fai scorrere il tempo.',
     tag: newsTag,

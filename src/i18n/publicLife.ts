@@ -43,7 +43,22 @@ export const said = {
     tooHigh: { plain: 'Si parla di {name}: è della tua famiglia, e ha avuto un posto troppo alto per quello che sa fare.', company: 'Si parla di {name}: è della tua famiglia, e in {company} ha avuto un posto troppo alto per quello che sa fare.' },
   } satisfies Record<PublicFactKind, { plain: string; company?: string }>,
   beyond: 'E si racconta anche di più di quello che è successo.',
-  weight: { little: 'Se ne parla poco: ti costerebbe qualche follower.', some: 'Se ne parla: può costarti follower, fiducia e clienti.', much: 'Ne parlano tutti: può costarti molti follower, fiducia e clienti.' },
+  /** On the card and on the page: that it is so, and when; and what it takes from who says nothing, against which the answers are told. */
+  isTrue: 'È vero: è successo il {date}.', isPay: 'È vero.', isMore: 'È successo davvero, il {date}, ma si racconta anche di più.', isMorePay: 'C’è del vero, ma si racconta anche di più.',
+  weight: { little: 'Se ne parla poco.', some: 'Se ne parla.', much: 'Ne parlano tutti.' },
+  cost: 'Se non rispondi ti costa {what}.', costs: { followers: 'circa {n}', someFollowers: 'qualche follower', belief: 'un po’ di fiducia', clients: 'per {months} mesi, clienti di {companies}' }, mayLeave: 'Se rispondi male, chi ti paga per la pubblicità può sciogliere il contratto.',
+  /** So many times what silence takes. */
+  times: { none: 'niente', third: 'un terzo', half: 'la metà', same: 'lo stesso', more: 'un po’ di più', double: 'il doppio' }, ends: 'Ti costa {good} se va bene, {bad} se va male.', endsNone: 'Non ti costa niente se va bene, {bad} se va male.', silence: 'Ti costa quello che hai letto, né più né meno.',
+  now: {
+    title: 'Che cosa si dice di te', since: 'dal {date}', was: 'Che cosa si è detto di te', answers: 'Che cosa rispondi', deadline: 'Rispondi entro il {date}. Se non rispondi: «{option}».', answered: '{date}: {what}', again: 'Quello che si perde così non torna da sé.',
+    loses: '{company} vende {part} in meno ogni mese, fino al {date}.', lost: 'Ti è costato circa {n}.', over: 'Adesso non ti costa più niente.', done: 'Hai risposto: qui sotto leggi com’è andata.',
+  },
+  /** On the page of a company that the player leads. */
+  company: {
+    waits: 'Si parla di te: {company} può perdere clienti. Dipende da che cosa rispondi.', mine: 'Si è parlato di te, e {company} perde clienti: vende {part} in meno ogni mese, fino al {date}.', mineNew: 'Si è parlato di te.', go: 'Vai a «Vita pubblica»',
+    face: 'Per questo {company} vende {part} in meno ogni mese, fino al {date}.', gone: 'Il contratto è finito.',
+    trades: 'Lo sai prima dei conti: fino al {date} non puoi comprare o vendere le sue azioni.', end: 'Sciogli il contratto', endNote: 'I clienti già persi non tornano. Sciogliendo il contratto, però, l’azienda smette di pagare.', pay: 'Paga ogni mese', lost: 'Vende in meno, ogni mese', until: 'Fino al',
+  },
 };
 /**
  * And of the others, by what has happened to them: said as anything else that happens in the world, in one of two ways. `{company}` is where it was, `{name}` the other family, `{setback}` what it had come to.
@@ -55,9 +70,15 @@ export const saidOfOthers = {
   fallingSales: ['In un anno {company} ha perso più di un decimo delle vendite, e arrivano critiche a {person}.', 'Critiche a {person}: le vendite di {company} scendono da un anno.'],
   /** Of a setback without words. */
   plain: 'Critiche a {person}, che guida {company}, per come è finito un imprevisto.',
-  /** After it, where they are in the advertising of a company of the player's: that one is `{ours}`. */
-  face: 'È nella pubblicità di {ours}, che per qualche mese può perdere clienti.',
-} satisfies Record<OtherFactKind, readonly [string, string]> & Record<'plain' | 'face', string>;
+  /** The same where they are in the advertising of a company of the player's, which comes first and is `{company}`; `{other}` is where it was. What it costs is told beside it. */
+  face: {
+    bankruptcy: 'Critiche a {person}, che fa pubblicità a {company}: guidava {other}, che è fallita.', feud: 'Critiche a {person}, che fa pubblicità a {company}: la sua famiglia è in lite con la famiglia {name}.',
+    badChoice: 'Critiche a {person}, che fa pubblicità a {company}: «{setback}» è finita male per {other}.', fallingSales: 'Critiche a {person}, che fa pubblicità a {company}: le vendite di {other} scendono da un anno.',
+    plain: 'Critiche a {person}, che fa pubblicità a {company}: a {other} un imprevisto è finito male.',
+  },
+  /** The same on one line, where there is room for what it means and not for why. */
+  brief: 'Critiche a {person}, che fa pubblicità a {company}: può perdere clienti.',
+} satisfies Record<OtherFactKind, readonly [string, string]> & { plain: string; brief: string; face: Record<OtherFactKind | 'plain', string> };
 const prizes = ['{person} riceve un premio per i risultati di {company}.', '{company} cresce, e {person} riceve un premio per come la guida.'] as const;
 /** Which of two ways: always the same for the same entry. The ids of what comes of work are below zero (workIds.ts). */
 const oneOf = (ways: readonly [string, string], id: number): string => ways[Math.abs(id) % 2]!;
@@ -66,9 +87,10 @@ export const prizeText = (id: number): string => oneOf(prizes, id);
 export function saidOfOther({ id, data }: { id: number; data: Record<string, string | number> }, hasWords: boolean): string | undefined {
   const fact = String(data.fact) as OtherFactKind;
   if (!OTHER_FACTS.includes(fact)) return undefined;
-  const words = fact === 'badChoice' && !hasWords ? saidOfOthers.plain : oneOf(saidOfOthers[fact], id), about = words.replace('{name}', String(data.name));
+  const isPlain = fact === 'badChoice' && !hasWords;
   // There the company of the entry is the player's, and the other is named without a way to it.
-  return data.face !== 1 ? about : `${about.replace('{company}', String(data.company ?? ''))} ${saidOfOthers.face.replace('{ours}', '{company}')}`;
+  if (data.face === 1) return saidOfOthers.face[isPlain ? 'plain' : fact].replace('{name}', String(data.name)).replace('{other}', String(data.company ?? ''));
+  return (isPlain ? saidOfOthers.plain : oneOf(saidOfOthers[fact], id)).replace('{name}', String(data.name));
 }
 
 /** The sentence for one of them. */

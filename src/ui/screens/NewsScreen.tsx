@@ -1,13 +1,15 @@
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { useEffect, useRef, useState } from 'react';
-import { HOUSE_NEWS } from '../../engine/types';
+import { HOUSE_NEWS, PUBLIC_NEWS } from '../../engine/types';
 import type { NewsKind } from '../../engine/types';
 import type { HousesView, NewsView } from '../../engine/viewTypes';
 import { fmtDate, fmtNumber } from '../../i18n/format';
 import { fill, it } from '../../i18n/it';
 import { NewsLine } from '../components/NewsLine';
 import { Segmented } from '../components/Segmented';
+import { NewsAction } from '../components/publicLife/CompanySaid';
 import { NewsTag } from '../components/Tags';
+import { useHasPublicLife } from '../reach';
 import { useStore } from '../store';
 import type { NewsGroup } from '../store';
 import { useKeptScroll } from '../useKeptScroll';
@@ -27,6 +29,7 @@ const KINDS: Record<NewsGroup, NewsKind[]> = {
   sectors: ['sectorPhase'],
   ends: ['bankrupt', 'liquidated'],
   houses: [...HOUSE_NEWS],
+  public: [...PUBLIC_NEWS],
 };
 
 const GROUPS = (Object.entries(it.news.groups) as [NewsGroup, string][]).map(([value, label]) => ({
@@ -80,6 +83,7 @@ function NewsList({ total, at, group, onScrollTo }: ListProps) {
                     <span className="news-date num">{newDay && fmtDate(news.dateIso)}</span>
                     <NewsTag kind={news.kind} />
                     <NewsLine news={news} isBrief />
+                    <NewsAction news={news} />
                   </div>
                 )}
               </li>
@@ -96,8 +100,8 @@ export function NewsScreen() {
   const setNews = useStore((s) => s.setNews);
   const [first, setFirst] = useState(0);
   const { total, at, failed } = useSimRows<NewsView>('news', [], [false, KINDS[group]], first);
-  // In a game begun before the great families there is nothing to choose.
-  const hasHouses = useSimQuery<HousesView>('houses', 'worth', 0, 0).answer?.value?.areThereOthers === true;
+  // In a game begun before the great families, or before public life, there is nothing to choose.
+  const hasHouses = useSimQuery<HousesView>('houses', 'worth', 0, 0).answer?.value?.areThereOthers === true, hasPublicLife = useHasPublicLife();
 
   return (
     <section className="screen">
@@ -112,7 +116,7 @@ export function NewsScreen() {
       <div className="filters">
         <Segmented
           label={it.news.filter}
-          options={hasHouses ? GROUPS : GROUPS.filter(({ value }) => value !== 'houses')}
+          options={GROUPS.filter(({ value }) => (value !== 'houses' || hasHouses) && (value !== 'public' || hasPublicLife))}
           value={group}
           onChange={(chosen) => setNews({ group: chosen })}
         />

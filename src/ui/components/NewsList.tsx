@@ -1,6 +1,7 @@
 import type { NewsView } from '../../engine/viewTypes';
 import { fmtDate } from '../../i18n/format';
 import { NewsLine } from './NewsLine';
+import { NewsAction } from './publicLife/CompanySaid';
 import { NewsTag } from './Tags';
 
 /** A few news inside a page, each with its day. */
@@ -13,6 +14,7 @@ export function NewsList({ news, empty }: { news: NewsView[]; empty: string }) {
           <span className="news-date num">{fmtDate(n.dateIso)}</span>
           <NewsTag kind={n.kind} />
           <NewsLine news={n} />
+          <NewsAction news={n} />
         </li>
       ))}
     </ul>

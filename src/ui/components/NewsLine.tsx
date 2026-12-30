@@ -16,7 +16,7 @@ import { it, withAd } from '../../i18n/it';
 import { lifeCardText, lifeNewsText } from '../../i18n/lifeEvents';
 import { approachText, tieText } from '../../i18n/relations';
 import { setbackText } from '../../i18n/setbacks';
-import { prizeText, publicNews, said, saidOfOther, saidText } from '../../i18n/publicLife';
+import { prizeText, publicNews, said, saidOfOther, saidOfOthers, saidText } from '../../i18n/publicLife';
 import { gainWhy, traitText } from '../../i18n/traits';
 import { useFace } from '../faces';
 import { courseEndText } from '../studyWords';
@@ -225,7 +225,8 @@ function wordOf(n: NewsView, key: string): ReactNode {
       return n.personId === null ? name : <PersonLink id={n.personId} name={String(name)} />;
     }
     case 'setback':
-      return setbackOf(n.data, n.companyName ?? it.common.none);
+      // Of who is in the advertising of a company of the player's: it was in the one they lead.
+      return setbackOf(n.data, (n.data.face === 1 ? String(n.data.company ?? '') : n.companyName) ?? it.common.none);
     case 'proposed':
       return n.data.proposed ?? it.common.none;
     case 'left':
@@ -321,7 +322,7 @@ export function NewsLine({ news, isBrief = false }: { news: NewsView; isBrief?: 
 function PlainLine({ news, isBrief }: { news: NewsView; isBrief: boolean }) {
   // Splitting on a group keeps it: odd parts are the words in braces.
   const names = { company: news.companyName ?? '', person: String(news.personName ?? news.data.who ?? news.data.name ?? '') };
-  const parts = withAd(templateOf(news), names).split(/\{(\w+)\}/);
+  const parts = withAd(isBrief && news.kind === 'publicTalk' && news.data.face === 1 ? saidOfOthers.brief : templateOf(news), names).split(/\{(\w+)\}/);
   // Of what was asked for and did not come, the other side said no.
   const around = { isRefusal: news.kind === 'pendingCancelled', isBid: news.kind === 'bidReceived', ...(news.kind === 'setbackSettled' && { ended: news.data.result === 'good' ? 'good' as const : 'bad' as const }) };
   const said = { marks: news.marks, which: news.id, around };

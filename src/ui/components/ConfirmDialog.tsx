@@ -208,7 +208,7 @@ export function ConfirmDialog({ proposal, onDone, onCancel }: {
 export function ProposalButton({
   label, name, describedBy, disabled, proposal, className = 'control', onDone,
 }: {
-  label: string;
+  label: ReactNode;
   /** For who cannot see what is around it. */
   name?: string;
   /** The id of what explains it. */

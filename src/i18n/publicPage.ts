@@ -1,4 +1,6 @@
 /** The words of the page «Vita pubblica», and of whoever lends their face to a company of the player's. Facts and no mockery; of a real person or company nothing but that there is a contract. */
+import { fmtNumber } from './format';
+import { fill } from './it';
 import type { Belief, Fit, SoughtSort } from '../engine/viewTypes';
 import type { Presence, ProfileCare, WhyNot } from '../engine/types';
 
@@ -32,6 +34,7 @@ export const publicPage = {
     doors: 'Chi cerchi per un posto ti ascolta un po’ più volentieri.',
     nothing: 'Per ora niente: nessuna azienda si è fatta avanti.',
     clash: '{company} è del settore di una tua azienda: se firmi, ti crederanno meno.',
+    talked: 'Si parla di te: conta che cosa rispondi, e quando.', talkedOver: 'Si è parlato di te, e chi lavora con il tuo volto perde clienti.', again: 'Si è parlato di te da poco: di solito non succede due volte in un anno.',
     low: 'Ti credono poco, e i prossimi contratti valgono meno. Con il tempo la fiducia torna.', fair: 'Ti credono un po’ meno di prima. Ogni altro contratto pesa.',
     second: 'Poco. Ma con altri contratti ti crederebbero un po’ meno.', little: 'Quasi niente: per ora ci metti solo {cost}.', points: { one: 'un punto di attenzione', many: '{n} punti di attenzione' },
   },
@@ -84,6 +87,7 @@ export const publicPage = {
   company: {
     title: 'Pubblicità con una persona nota', count: '{n} su {most}',
     sells: { good: 'Chi segue una persona nota compra di più.', fair: 'In questo settore una persona nota aiuta meno che altrove.', little: 'Questa azienda non vende al pubblico: servirebbe a poco.' } satisfies Record<Fit, string>,
+    drawn: 'Oggi vende circa {part} in più, grazie a chi la gente conosce: chi le fa pubblicità e chi la guida.',
     search: 'Cerca un testimonial', searchTitle: 'Chi vuoi per la pubblicità di {company}?',
     brings: 'Vendite in più in un anno: {range}', more: 'Porta {range} di vendite in più', paid: 'Finora ha avuto {sum}', nothingYet: 'Non ha ancora avuto niente',
     leaveTitle: 'Sciogli il contratto con {name}?', leaveText: 'Da oggi {name} non fa più pubblicità a {company}, e l’azienda smette di pagare. Con il tempo se ne vanno anche i clienti che ha portato.', leaveNote: 'Quello che ha già avuto non torna indietro. Per qualche mese non potrete riparlarne.', leaveOwnNote: 'Quello che hai già avuto resta tuo.', left: '{name} non fa più pubblicità a {company}.',
@@ -111,3 +115,17 @@ export const publicPage = {
     unless: { friend: 'Direbbe di sì se ci fosse amicizia fra voi.', fame: 'Direbbe di sì se tu avessi {stars} stelle di fama.', both: 'Direbbe di sì se ci fosse amicizia fra voi, o se tu avessi {stars} stelle di fama.' },
   },
 };
+
+const NBSP = '\u00a0';
+const EXACT_BELOW = 10_000;
+const one = (n: number): string => (Math.round(n * 10) / 10).toString().replace('.', ',');
+
+/** So many people: exact while they are few, then as one says it. */
+export function peopleText(n: number): string {
+  if (n < EXACT_BELOW) return fmtNumber(n);
+  if (n < 999_500) return fill(publicPage.thousand, { n: fmtNumber(n / 1000) }).replace(' ', NBSP);
+  const millions = one(n / 1_000_000);
+  return (millions === '1' ? publicPage.oneMillion : fill(publicPage.million, { n: millions })).replace(' ', NBSP);
+}
+
+export const followersText = (n: number): string => fill(n >= 999_500 ? publicPage.millionFollowers : publicPage.someFollowers, { n: peopleText(n) });

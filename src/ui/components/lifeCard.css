@@ -80,6 +80,20 @@
   max-width: 62ch;
 }
 
+.life-cost {
+  margin-top: 8px;
+}
+
+/* There is more to read, and the answers are not to be pushed out of view. */
+.of-said .life-situation {
+  max-width: 80ch;
+  line-height: 1.45;
+}
+
+.of-said .life-options {
+  margin: 14px 0 12px;
+}
+
 .life-situation {
   max-width: 62ch;
   font: 18px/1.55 var(--serif);

@@ -1,7 +1,7 @@
 /** On the page of a company that who is played leads: who lends it their face, and the way to somebody else, or to do it themself. Nothing of it where there is no public life. */
 import { useId, useState } from 'react';
 import type { CharacterView, CompanyFacesView, PublicLifeView, RulesView } from '../../../engine/viewTypes';
-import { fmtExactMoney, fmtNumber, fmtPay } from '../../../i18n/format';
+import { fmtExactMoney, fmtNumber, fmtPay, withArticle } from '../../../i18n/format';
 import { fill, it } from '../../../i18n/it';
 import { mandate } from '../../../i18n/mandate';
 import { publicPage } from '../../../i18n/publicPage';
@@ -17,7 +17,7 @@ import { Said } from '../Said';
 import { DealRow } from './Deals';
 import { FaceSearch } from './FaceSearch';
 import type { Company } from './FaceSearch';
-import { bringsText, yearsText } from './words';
+import { bringsText, salesPart, yearsText } from './words';
 import './publicLife.css';
 
 const t = publicPage.company, o = t.own;
@@ -47,11 +47,11 @@ function OwnFace({ own, company, years, meId, onDone, onCancel }: { own: NonNull
 
 /** Somebody else, or the player themself: who stays private is shown nowhere, and is not asked to be. */
 function Faces({ faces, company, me, isPrivate, onSaid }: { faces: CompanyFacesView; company: Company; me: CharacterView; isPrivate: boolean; onSaid(text: string): void }) {
-  const [isOwn, setOwn] = useState(false), whyId = useId(), { sells, most, years, deals, block, own } = faces;
+  const [isOwn, setOwn] = useState(false), whyId = useId(), { sells, most, years, deals, block, own, drawn } = faces;
   const why = block === null ? null : (it.errors as Record<string, string>)[block] ?? (mandate.block as Record<string, string>)[block] ?? null;
   return (
     <>
-      <p className={sells === 'little' ? 'public-clash' : 'quiet'}>{t.sells[sells]}</p>
+      {deals.length > 0 && drawn > 0 ? <p className="num">{fill(t.drawn, { part: withArticle(salesPart(drawn)) })}</p> : <p className={sells === 'little' ? 'public-clash' : 'quiet'}>{t.sells[sells]}</p>}
       {deals.length > 0 && (
         <ul>
           {deals.map((deal) => {

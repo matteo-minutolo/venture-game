@@ -10,6 +10,7 @@ import type { LifeEnd } from '../engine/lifeEvents';
 import type { LifeChange, LifeStake, NewsView } from '../engine/viewTypes';
 import { fmtMoney, fmtNumber } from './format';
 import { fill, it } from './it';
+import { followersText } from './publicPage';
 
 /** Checked with the cards they belong to (see `loadLifeCardTexts`). */
 const words: LifeCardTexts = { ...texts, ...familyTexts, ...holdingTexts, ...estateTexts, ...houseTexts, ...publicTexts };
@@ -140,16 +141,19 @@ export const lifeCard = {
 export const pointsText = (n: number): string => (n === 1 ? 'un punto' : `${fmtNumber(n)} punti`);
 
 /** From how much on it is more than a little, and a lot: points of opinion; hundredths of a star, which may be too few to be seen in the stars. */
-const HOW_MUCH = { esteem: [6, 15], close: [6, 13], fame: [5, 20], learn: [5, 20] } as const;
+const HOW_MUCH = { esteem: [6, 15], close: [6, 13], fame: [5, 20], learn: [5, 20], known: [5, 20], belief: [5, 12] } as const;
 /** What has changed, in a sentence: `name` is that of whom it is about, or what the trait is called. */
 export function changeText(change: LifeChange, name: string): string {
   if (change.what === 'trait') return `Il tuo carattere è cambiato: ora sei anche ${name}.`;
   if (change.what === 'full') return `${name} ti vuole già un gran bene.`;
+  if (change.what === 'followers') return `${followersText(Math.abs(change.by))} in ${change.by > 0 ? 'più' : 'meno'}.`;
   const { what, by } = change, [some, much] = HOW_MUCH[what], size = Math.abs(by);
   const how = size < some ? 'un po’ ' : size >= much ? 'molto ' : '';
   if (what === 'esteem') return `${name} pensa ${how}${by > 0 ? 'meglio' : 'peggio'} di te.`;
   // Not «vicini»: what they are, men or women, is not to be said of the player.
   if (what === 'close') return `Fra te e ${name} c’è ${size < some ? 'un po’ più di' : `${how}più`} ${by > 0 ? 'calore' : 'freddo'}.`;
+  if (what === 'known') return `Ti conosce ${how === '' ? '' : how === 'molto ' ? 'molta ' : how}${by > 0 ? 'più' : 'meno'} gente.`;
+  if (what === 'belief') return `Ti credono ${how}${by > 0 ? 'di più' : 'di meno'}.`;
   if (what === 'learn') return `${by > 0 ? 'Migliori' : 'Peggiori'} ${how}in ${it.career.ability[change.ability]}.`;
   return `La tua fama ${by > 0 ? 'sale' : 'scende'} ${how}`.trimEnd() + '.';
 }

@@ -11,7 +11,7 @@ import { fmtDate, fmtNumber, fmtPay } from '../../../i18n/format';
 import { housesPage } from '../../../i18n/housesPage';
 import { fill, it } from '../../../i18n/it';
 import { people, tieWord } from '../../../i18n/relations';
-import { publicPage } from '../../../i18n/publicPage';
+import { followersText, publicPage } from '../../../i18n/publicPage';
 import { search as t } from '../../../i18n/search';
 import { fillFamily } from '../../../i18n/surnames';
 import { useFace } from '../../faces';
@@ -31,7 +31,7 @@ import { FamilyMark } from '../person/FamilyMark';
 import { PersonFace } from '../person/Portrait';
 import { Segmented } from '../Segmented';
 import { Stars } from '../Stars';
-import { bringsText, followersText } from '../publicLife/words';
+import { bringsText } from '../publicLife/words';
 import { answerWords, faceAnswerWords, fmtPart, whatHelps, wordsFor } from './words';
 import './search.css';
 

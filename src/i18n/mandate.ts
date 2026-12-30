@@ -146,7 +146,7 @@ export const mandate = {
     bold: {
       word: { open: 'Esito incerto.', risky: 'Rischioso.' },
       nobody: 'Oggi gli investitori non credono abbastanza in questa azienda.',
-      anyway: 'Puoi chiedere lo stesso, e qualcuno potrebbe metterli: aiutano un prezzo più basso, la tua fama e gli amici che investono. Se non viene nessuno, per tre mesi si può richiedere solo se intanto cominciano a crederci.',
+      anyway: 'Puoi chiedere lo stesso, e qualcuno potrebbe metterli: aiutano un prezzo più basso, la tua fama e gli amici che investono. Ma chi aspetta di solito cede una parte più piccola. Se non viene nessuno, per tre mesi si può richiedere solo se intanto cominciano a crederci.',
     },
     target: 'Quanto raccogliere',
     price: 'Prezzo per azione',

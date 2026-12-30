@@ -1,5 +1,6 @@
 /** What investors who paid for shares of an idea can count on, when a founder may close it, and when they are told that the money ends (R144, R145). */
 import { describe, expect, it } from 'vitest';
+import { publicWorth } from '../../src/engine/fairPrice';
 import { issueShares, multiplyShares, returnShares, transferShares } from '../../src/engine/captable';
 import { addMoneyTerms, splitGrown, valueOf } from '../../src/engine/founding';
 import { aiVote, castVote, openMotion } from '../../src/engine/governance';
@@ -15,9 +16,10 @@ import { stepRedDay } from '../../src/engine/red';
 import { commit, maybeProposeRound, openDecidedRound, openRound, proRataOf, stepRoundsDay } from '../../src/engine/rounds';
 import { deserialize, serialize } from '../../src/engine/save';
 import { appointCeo } from '../../src/engine/team';
-import { advanceDay } from '../../src/engine/tick';
+import { advanceDay, advanceDays } from '../../src/engine/tick';
 import { WORLD } from '../../src/engine/types';
 import type { Company, FoundedCompany, Id, World } from '../../src/engine/types';
+import { actingView } from '../../src/engine/views';
 import { foundedView } from '../../src/engine/views/founding';
 import { roundView } from '../../src/engine/views/common';
 import { workToday } from '../../src/worker/alerts';
@@ -402,6 +404,24 @@ describe('a round of a company they founded, at less than a share is worth to th
       if (partners === 0) expect(round.commitments[h.id]).toBe(round.targetAmount);
       else expect(h.pendingMotionIds.map((id) => w.motions[id]!.kind)).toEqual(['related']);
     }
+  });
+
+  it.each([[0.3, 'yes'], [0.8, 'yes'], [1.4, 'no']] as const)('at %s times what it is worth a partner in the holding says %s; the money goes in, and it is told by name', (times, answer) => {
+    const { w, c, round } = cheap(1);
+    // What a share is worth by what everybody can tell, which is what the partner goes by.
+    round.pricePerShare = Math.round((times * publicWorth(w, c)) / c.sharesOutstanding);
+    const partner = mkPerson(w).id, before = c.shares[me(w)]!;
+    const h = mkHolding(w, { ceoId: me(w), holders: [[me(w), 600], [partner, 400]], cash: 10 * round.targetAmount });
+    expect(actingView(w, me(w), c.id, h.id)!.asksForNew).toBe(true);
+    expect(applyCommand(w, { c: 'subscribeRound', roundId: round.id, amount: round.targetAmount, via: h.id })).toEqual({ ok: true });
+    expect(round.commitments[h.id]).toBeUndefined();
+    const id = h.pendingMotionIds[0]!;
+    for (let days = 0; days < 14 && w.motions[id]?.status === 'open'; days++) advanceDays(w, 1);
+    expect(round.commitments[h.id]).toBe(answer === 'yes' ? round.targetAmount : undefined);
+    const told = w.news.filter(({ kind, companyId }) => kind === 'motionResolved' && companyId === h.id);
+    expect(told.map(({ data }) => data)).toMatchObject([{ outcome: answer === 'yes' ? 'passed' : 'rejected', dealId: c.id, dealName: c.name, isNew: 1 }]);
+    expect(c.shares[me(w)]).toBe(before);
+    expect(checkInvariants(w)).toEqual([]);
   });
 
   it('is theirs as anybody else\'s where somebody else leads it: the price is not theirs', () => {

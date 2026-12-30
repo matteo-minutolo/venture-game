@@ -1952,6 +1952,17 @@ export const it = {
     motionPassed: 'Votazione conclusa: approvata. {company}, {motion}.',
     motionWaits: 'Votazione conclusa: approvata, ma si applica il primo giorno in cui quelle azioni si possono scambiare. {company}, {motion}.',
     motionRejected: 'Votazione conclusa: respinta. {company}, {motion}.',
+    /** What the others in a holding have said of a deal, where it is known of which company the shares are. */
+    holdingDeal: {
+      newShares: {
+        passed: '{company}: gli altri soci hanno detto di sì, e la holding mette i soldi nell’aumento di capitale di {deal}.',
+        rejected: '{company}: gli altri soci hanno detto di no. La holding non mette soldi nell’aumento di capitale di {deal}.',
+      },
+      shares: {
+        passed: '{company}: gli altri soci hanno detto di sì all’affare con le quote di {deal}.',
+        rejected: '{company}: gli altri soci hanno detto di no all’affare con le quote di {deal}. Non se ne fa niente.',
+      },
+    },
     motionVoid: 'Decade il voto dei soci di {company}: {motion}.',
     motionVoidBoard: 'Decade la decisione del consiglio di {company}: {motion}.',
     /** Somebody new at the head of a company, by why whoever was there has gone, where that is known. */

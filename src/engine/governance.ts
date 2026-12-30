@@ -14,7 +14,7 @@ import { fameOf } from './fame';
 import { foundedOf, paidBy } from './founded';
 import { isHoldingId } from './holdingIds';
 import { isHolding, throughValue } from './holdings';
-import { FAIR_WITHIN, isEvenPrice, publicWorth } from './fairPrice';
+import { dearestEven, FAIR_WITHIN, isEvenPrice, publicWorth } from './fairPrice';
 import { answeredBefore, isAgainstLeader, suitsThem } from './partners';
 import { isUnevenMerger, lostByDeals } from './ownDeals';
 import { isByIdea } from './ideaWorth';
@@ -863,13 +863,14 @@ function buysForPlayer(w: World, { payload: { acquirerId }, proposerId }: Judged
 
 /**
  * Whether the price of a deal of the holding (`RelatedDeal`) is one to agree to, by what anybody can tell and not by what the voter knows, which their answers to one price
- * after another would tell. With who decides for it, at the middle (`isEvenPrice`): at the two ends of what a company may be worth they would sell to it, and buy back. With
- * anybody else, not more than it may be worth, or not less.
+ * after another would tell. With who decides for it, at the middle (`isEvenPrice`): at the two ends of what a company may be worth they would sell to it, and buy back. New shares
+ * of a company of theirs at that or for less: a low price is a bargain for the holding that buys them. With anybody else, not more than it may be worth, or not less.
  */
 function isFairDeal(w: World, m: Judged): boolean {
-  const { companyId, toId, pricePerShare } = m.payload as RelatedDeal;
+  const { companyId, fromId, toId, pricePerShare } = m.payload as RelatedDeal;
   const c = w.companies[companyId];
   if (c === undefined || c.sharesOutstanding === 0) return false;
+  if (fromId === companyId && isWithWhoDecides(w, m)) return pricePerShare <= dearestEven(w, c);
   if (isWithWhoDecides(w, m)) return isEvenPrice(w, c, pricePerShare);
   const { low, high } = estimate(w, WORLD, c, 'valuation'), whole = pricePerShare * c.sharesOutstanding;
   return toId === m.companyId ? whole <= high : whole >= low;

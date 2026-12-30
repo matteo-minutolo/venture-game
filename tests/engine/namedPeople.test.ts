@@ -91,6 +91,7 @@ const NAMES: Record<string, Record<string, How>> = {
   Family: { id: 'none', memberIds: ['gone', ({ far }) => far] },
   Past: { id: 'said', familyId: 'none', parentIds: 'said', spouseIds: 'said', childIds: 'said', formerIds: 'said', fromId: 'said' },
   PastPost: { companyId: 'none', card: 'none' }, Role: { personId: 'part', companyId: 'none' },
+  LastingEffect: { saidOf: ['said', ({ w, far }) => { led(w).effects = [{ from: w.day, until: w.day + 90, growthM: -0.01, saidOf: far }]; return far; }] },
   FaceDeal: { personId: ['bound', ({ w, far }) => { led(w).faces = [{ personId: far, feeM: 100, since: w.day, until: w.day + 400, paid: 0 }]; return far; }] },
   PublicYear: { personId: 'said' }, PublicFact: { aboutId: 'said' },
   Company: { id: 'none', ceoId: 'part', grants: 'part', shares: 'part', savedByVote: 'none', pendingMotionIds: 'none', lastRoundId: 'none' },

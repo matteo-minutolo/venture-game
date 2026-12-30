@@ -451,8 +451,8 @@ export const namedByFaces = (w: World): Id[] => everyCompany(w).flatMap((c) => f
 
 /** Whoever has died is the face of nobody. Once empty the list stays, as that of `Company.effects`. */
 export function closeFacesOf(w: World, personId: Id): void {
-  for (const key in w.companies) {
-    const c = w.companies[key]!, deal = c.faces?.find((one) => one.personId === personId);
+  for (const c of everyCompany(w)) {
+    const deal = c.faces?.find((one) => one.personId === personId);
     if (deal === undefined) continue;
     if (c.ceoId === w.playerId && personId !== w.playerId) end(w, c, deal, 'gone');
     else c.faces = c.faces!.filter((one) => one !== deal);

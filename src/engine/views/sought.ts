@@ -4,6 +4,7 @@ import { agreedWith } from '../bargain';
 import { seenOpinion, tieWith } from '../bonds';
 import { playedHouse } from '../houses';
 import { houseName, houseOf } from '../houses';
+import { hasRealName } from '../identities';
 import { relationOf } from '../kin';
 import { abilityStars, abilityView } from '../knowledge';
 import { EXEC_AREAS } from '../pay';
@@ -11,7 +12,7 @@ import { age } from '../people';
 import { rolesOf } from '../roles';
 import { isTooEarly, isUnwanted } from '../placing';
 import { answerIfComing, answerInShort, answerOf, isSomebody, soughtPlace } from '../sought';
-import type { Answer, Place } from '../sought';
+import type { Answer, Place, Unless } from '../sought';
 import { mainPostOf, personRef, traitsKnown } from '../teamViews';
 import type { Id, World } from '../types';
 import type { SoughtAmong, SoughtPage, SoughtQuery, SoughtView } from '../viewTypes';
@@ -64,6 +65,9 @@ const IN_ORDER: Record<SoughtQuery['sort'], (a: Found, b: Found) => number> = {
   opinion: (a, b) => (b.opinion ?? 0) - (a.opinion ?? 0) || b.looks - a.looks,
 };
 
+/** What would change their mind; of who has a real name not that a friendship between the two would be rare, for that is what they are like (R310). */
+const unlessToTell = (w: World, id: Id, { isRare, ...unless }: Unless): Unless => ({ ...unless, ...(isRare === true && !hasRealName(w, id) && { isRare }) });
+
 function viewOf(w: World, obs: Id, place: Place, { id, answer, opinion }: Found): SoughtView {
   const relation = relationOf(w, obs, id), ref = houseRefOf(w, id), house = ref === null || ref.familyId === playedHouse(w) ? null : { familyId: ref.familyId, name: ref.name };
   const { c, post } = place, familyId = houseOf(w, id);
@@ -74,7 +78,7 @@ function viewOf(w: World, obs: Id, place: Place, { id, answer, opinion }: Found)
     ...(agreedWith(w, place.asked, id) !== null && { isAgreed: true as const }),
     ...(answer.comes && answer.payM === 0 && answer.sharesPermille === 0 && { asksNothing: true as const }),
     tie: tieWith(w, id)?.tie ?? (relation !== null && relation !== 'former' ? 'relative' : null),
-    answer: !answer.comes ? { comes: false, why: answer.why, unless: answer.unless, ...(answer.why === 'feud' && familyId !== null && { house: { familyId, name: houseName(w, familyId) } }) } : {
+    answer: !answer.comes ? { comes: false, why: answer.why, unless: unlessToTell(w, id, answer.unless), ...(answer.why === 'feud' && familyId !== null && { house: { familyId, name: houseName(w, familyId) } }) } : {
       comes: true, seats: answer.seats.length,
       leaves: answer.leaves === null ? null : { kind: answer.leaves.kind, companyId: answer.leaves.companyId, companyName: w.companies[answer.leaves.companyId]!.name },
       ...(c !== null && isTooEarly(w, c, id, post) && { isEarly: true as const }), ...(isUnwanted(w, id) && { isUnwanted: true as const }),

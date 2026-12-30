@@ -17,8 +17,7 @@ import { age, whoIs } from '../people';
 import { lookForPlaces, placingBlock } from '../placing';
 import { rolesOf } from '../roles';
 import { canBeTold, inCareOf, isWard, mentorBlock, mentorOffers, schoolOffers, studiesOffers, wishOf } from '../schooling';
-import { realNameOf } from '../teamViews';
-import { traitsSeen } from '../traits';
+import { realNameOf, traitsTold } from '../teamViews';
 import type { Ability, Care, CourtGesture, Id, Ill, MeetingPlace, Relation, World } from '../types';
 import { ABILITIES, COURT_GESTURES } from '../types';
 import type {
@@ -110,7 +109,7 @@ function childView(w: World, me: Id, id: Id): ChildView {
   const other = kinOf(w, me).children.includes(id) ? kinOf(w, id).parents.find((parent) => parent !== me) : undefined;
   const isOfAge = w.day >= (upbringing?.since ?? 0);
   return {
-    person: lifePerson(w, id)!, relation: id === me ? 'self' : relationOf(w, me, id) ?? 'relative', age: age(w, w.persons[id]!), otherParent: other === undefined ? null : lifePerson(w, other), words: age(w, w.persons[id]!) < LIKES_FROM || canBeTold(w, me, id) ? [] : [LIKES[wishOf(w, id).field]], traits: traitsSeen(w, me, id).known,
+    person: lifePerson(w, id)!, relation: id === me ? 'self' : relationOf(w, me, id) ?? 'relative', age: age(w, w.persons[id]!), otherParent: other === undefined ? null : lifePerson(w, other), words: age(w, w.persons[id]!) < LIKES_FROM || canBeTold(w, me, id) ? [] : [LIKES[wishOf(w, id).field]], traits: traitsTold(w, me, id).known,
     isHome: livesAtHome(w, id), spouse: spouseOf(w, id) === null ? null : lifePerson(w, spouseOf(w, id)!), post: postOf(w, id),
     abilities: canBeTold(w, me, id) ? ABILITIES.map((ability) => abilityView(w, me, id, ability)) : null,
     upbringing: upbringing === undefined ? null : {

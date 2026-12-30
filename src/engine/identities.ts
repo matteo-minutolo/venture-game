@@ -12,6 +12,12 @@ import type { Company, Id, Identities, World } from './types';
 export const isReal = ({ identities, persons }: World, id: Id): boolean =>
   identities !== undefined && (identities.personIds.includes(id) || identities.familyIds.includes(persons[id]!.familyId));
 
+/**
+ * Whether they go by the whole name of a real person, and not by the surname alone, whose bearer is said to be made up (`PersonView.realName`): of them no page says what they are like, nor gives it as the reason of anything
+ * (R310). How much they are inclined towards the player it may say, and what the player has done.
+ */
+export const hasRealName = ({ identities }: World, id: Id): boolean => identities?.personIds.includes(id) ?? false;
+
 /** Whether the company goes by a real name: nothing is made up about it that is not of the game as it is for everybody. */
 export const isRealCompany = ({ identities }: World, id: Id): boolean => identities?.companies[id] !== undefined;
 

@@ -9,7 +9,8 @@ import { abilityFor, originOf } from './abilities';
 import { isMinor } from './kin';
 import { canBeTold, isBroughtUp } from './schooling';
 import { boardBlocs } from './board';
-import { mayTurn } from './bonds';
+import { mayTurn, seenOpinion } from './bonds';
+import type { OpinionReason } from './bonds';
 import { previewBoard } from './boardPreview';
 import type { BoardChange } from './boardPreview';
 import { isoFromDay, ymd } from './calendar';
@@ -17,6 +18,7 @@ import { isFounder } from './captable';
 import { eachOnce, mostImportant } from './careers';
 import { standingBlock } from './chair';
 import { fameOf, fameStars } from './fame';
+import { hasRealName } from './identities';
 import { limitsOfPost } from './inside';
 import { abilityView, accessOf } from './knowledge';
 import { EXEC_AREAS } from './pay';
@@ -40,10 +42,15 @@ export function personRef(w: World, id: Id): PersonRef {
   return { id, name: personName(w, id) ?? '', fameStars: fameStars(w.past[id]?.fame ?? fameOf(w, id)) };
 }
 
-/** The traits the observer has discovered in somebody they might choose, or sit with; nothing where there is nothing to tell. */
+/** What the pages tell of what somebody is like: what the observer has discovered, and whether there is more; nothing of who has a real name (R310). No view asks `traitsSeen` itself. */
+export const traitsTold = (w: World, obs: Id, id: Id): { known: TraitId[]; more: boolean } => (hasRealName(w, id) ? { known: [], more: false } : traitsSeen(w, obs, id));
+
+/** Why somebody thinks what they think, as far as it may be told: of who has a real name not what the two are like, though the figure counts it (R310). */
+export const reasonsToTell = (w: World, personId: Id, reasons = seenOpinion(w, personId)?.reasons ?? []): OpinionReason[] => reasons.filter(({ kind }) => kind !== 'character' || !hasRealName(w, personId));
+
+/** The traits told of somebody they might choose, or sit with; left out where there is nothing to tell. */
 export function traitsKnown(w: World, obs: Id, id: Id): { traits?: TraitId[] } {
-  const person = w.persons[id];
-  const { known } = person === undefined || realNameOf(w, person) === 'whole' ? { known: [] } : traitsSeen(w, obs, id);
+  const { known } = traitsTold(w, obs, id);
   return known.length === 0 ? {} : { traits: known };
 }
 

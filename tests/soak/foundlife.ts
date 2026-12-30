@@ -22,7 +22,7 @@ import { sellsToPublic } from '../../src/engine/publicLife';
 import { hash01 } from '../../src/engine/rng';
 import { appointCeo } from '../../src/engine/team';
 import { ABILITIES, PUBLIC, WORLD } from '../../src/engine/types';
-import { trueValuation } from '../../src/engine/valuation';
+import { annualProfit, trueValuation } from '../../src/engine/valuation';
 import type { Cents, Company, Id, Stage, Tombstone, World } from '../../src/engine';
 import type { FounderRule } from './founders';
 import { middle } from './board';
@@ -276,8 +276,8 @@ const GROWN_WORTH: readonly [number, number] = [HEADED_WORTH[0], 285_000_000_00]
  * while hardly anybody comes to lead one by themself in ten years, and most of those who found one lose it. There is time for three.
  */
 export const headOfThree: Arrange = (w, me) => headOf(w, me, HEAD_PART, HEADED_WORTH, (c) => !c.listed && c.stage === 'growth');
-/** The same of three that sell to everybody: what is known of who leads them, and of whoever is in their advertising, counts there more than anywhere. With that part of each. */
-export const headOfThreeShops = (part = HEAD_PART): Arrange => (w, me) => headOf(w, me, part, HEADED_WORTH, (c) => !c.listed && c.stage === 'growth' && sellsToPublic(w, c) >= 0.8);
+/** The same of three that sell to everybody: what is known of who leads them, and of whoever is in their advertising, counts there more than anywhere. With that part of each; `grown`: of three that have grown, and earn something. */
+export const headOfThreeShops = (part = HEAD_PART, grown = false): Arrange => (w, me) => headOf(w, me, part, grown ? GROWN_WORTH : HEADED_WORTH, (c) => !c.listed && !isHolding(c) && c.stage === (grown ? 'mature' : 'growth') && sellsToPublic(w, c) >= 0.8 && (!grown || annualProfit(c) > 0));
 /** The same of three that have grown, with that part of each and nobody who has as much: their good years are to the credit of a name (prestige.ts), and those of companies still growing are not. */
 export const headOfThreeGrown = (part: number): Arrange => (w, me) => headOf(w, me, part, GROWN_WORTH, (c) => isEstablished(c) && !isHolding(c) && Object.entries(blocOf(w, c)).every(([id, shares]) => Number(id) === PUBLIC || shares < part * c.sharesOutstanding));
 function headOf(w: World, me: Id, part: number, [least, most]: readonly [number, number], isOne: (c: Company) => boolean): void {

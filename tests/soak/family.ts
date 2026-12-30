@@ -316,8 +316,8 @@ export const dowry: HomeRule = (count) => (seed, startCash) => {
 const GROWN = [24, 26, 28, 30, 32, 34, 36, 38];
 
 /** At the head of three companies, with a large grown family: relatives enough for every post. */
-export const headWithFamily = (w: World, me: Id): void => {
-  headOfThree(w, me);
+export const headWithFamily = (w: World, me: Id, head = headOfThree): void => {
+  head(w, me);
   for (const age of GROWN) bearChild(w, [me], w.day - Math.ceil(age * DAYS_PER_YEAR) - 3);
 };
 

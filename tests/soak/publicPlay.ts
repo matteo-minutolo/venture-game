@@ -7,7 +7,8 @@ import { careerView, characterView, companyFacesView, companyView, decisionsView
 import type { Cents, Id, World } from '../../src/engine';
 import { note, setTie } from '../../src/engine/bonds';
 import { meet } from '../../src/engine/careers';
-import { beginPopularity, popularityWith, sellsToPublic } from '../../src/engine/publicLife';
+import { offersFor } from '../../src/engine/faces';
+import { beginPopularity, popularityWith } from '../../src/engine/publicLife';
 import type { FaceOfferView, SoughtView } from '../../src/engine/viewTypes';
 import { comeToTerms } from './bargainPlay';
 import type { Bargains } from './bargainPlay';
@@ -63,6 +64,8 @@ function sign(w: World, me: Id, { companyId, payM }: FaceOfferView, bargains: Ba
   return true;
 }
 
+/** Under this name are written the thousands it has brought, year after year. */
+export const EARNED = 'thousands earned each year';
 /** Every week: what is offered, and once in a while whoever would listen, the most that is paid first; and those contracts go on that they may. Says each year how many thousands it has brought. */
 export function lendsFace({ asksEvery, bargains, passes, only }: Paid): (tell: Tell) => Life {
   return (tell) => {
@@ -92,7 +95,7 @@ export function lendsFace({ asksEvery, bargains, passes, only }: Paid): (tell: T
       }
       if (week % YEAR !== YEAR - 1) return;
       const { earned } = publicLifeView(w, me)!;
-      tell.done(`earned in a year, thousands: ${Math.round((earned - had) / 100_000)}`);
+      tell.of(EARNED, Math.round((earned - had) / 100_000));
       had = earned;
     };
   };
@@ -173,17 +176,21 @@ export function relativesFaces(tell: Tell): Life {
 
 // ---- With a friend
 
-/** So many friends who lead companies that sell to everybody, and are known for it. */
-const FRIENDS = 3;
+/** So many friends, whose companies would pay them. */
+const FRIENDS = 5;
 const friends = (w: World, me: Id): Id[] => Object.keys(w.player!.met).map(Number).filter((id) => id !== me && w.bonds[id]?.some(({ to, tie }) => to === me && tie === 'friend') === true);
-/** Whoever leads the largest companies that sell to everybody is a friend of theirs; and every company looks for somebody. */
+/** Whoever leads the companies that would pay most for their face is a friend of theirs, and is known by everybody as well; and every company looks for somebody. */
 export const friendsAtTheTop = (w: World, me: Id): void => {
+  const { publicLife } = w.player!, { presence } = publicLife;
   w.pack.params.publicLife.market.now = 1;
-  const shops = Object.values(w.companies).filter((c) => c.ceoId !== me && c.holding === undefined && c.stage === 'mature' && sellsToPublic(w, c) >= 0.8).sort((a, b) => b.revenueM - a.revenueM).slice(0, FRIENDS);
-  for (const { ceoId } of shops) {
-    meet(w, ceoId);
-    note(w, ceoId, me, 'event', undefined, { weight: 90, cardId: 'nuovaAmicizia' });
-    setTie(w, ceoId, 'friend', 'card');
+  publicLife.presence = 'bold';
+  const top = offersFor(w, me).map(({ c }) => c.ceoId).filter((id, i, all) => all.indexOf(id) === i).slice(0, FRIENDS);
+  publicLife.presence = presence;
+  for (const id of top) {
+    w.persons[id]!.repPublic = Math.max(w.persons[id]!.repPublic, 0.6);
+    meet(w, id);
+    note(w, id, me, 'event', undefined, { weight: 90, cardId: 'nuovaAmicizia' });
+    setTie(w, id, 'friend', 'card');
   }
 };
 /** The face of the companies of their friends, who are that of theirs. */

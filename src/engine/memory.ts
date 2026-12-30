@@ -12,6 +12,7 @@ import { meetThoseOf, mostImportant, postOf } from './careers';
 import { companiesOf, rememberFounder, stake } from './captable';
 import { endWedding, namedByFamily } from './household';
 import { tidyIdentities } from './identities';
+import { namedByTalks } from './bargain';
 import { isTold, kinOf, spouseOf } from './kin';
 import { isFamilyKinId, isHouseKinId } from './kinIds';
 import { forgetOldHouses, houseOf } from './houses';
@@ -180,6 +181,8 @@ export function boundPeople(w: World): Set<Id> {
   for (const { from, to } of w.gifts) for (const id of [from, to]) if (w.persons[id]?.deathDay === null) named.add(id);
   for (const { personId } of w.dynasty?.heads ?? []) if (w.persons[personId]?.deathDay === null) named.add(personId);
   for (const { headId } of Object.values(w.houses)) if (w.persons[headId]?.deathDay === null) named.add(headId);
+  // Whom the player is bargaining with.
+  for (const id of namedByTalks(w)) if (w.persons[id]?.deathDay === null) named.add(id);
   for (const id of [...namedByLife(w).people, ...namedByFamily(w), ...namedByLegacy(w)]) named.add(id);
   return named;
 }

@@ -5,6 +5,7 @@
  */
 import { likingSeen } from './bonds';
 import { abilityOf, averageAbility } from './abilities';
+import { agreedWith, areTalksShut, signTalks } from './bargain';
 import { syncBoard } from './board';
 import { addMonths, monthsBetween, ymd } from './calendar';
 import { companiesOf, issueShares, multiplyShares } from './captable';
@@ -296,7 +297,7 @@ export function placeToFound(w: World, playerId: Id, sectorId: string): Place | 
   const room = w.pack.params.team.attentionLimit - load;
   const few = new Set(leadersFor(w, playerId, sectorId).map(({ personId }) => personId));
   return {
-    post: 'ceo', c: null, young: 1, key: -1 - w.pack.sectors.indexOf(sector), reach, leadReach: reach, appeal: appeal(w, c), load,
+    post: 'ceo', asked: { kind: 'founding', sectorId }, c: null, young: 1, key: -1 - w.pack.sectors.indexOf(sector), reach, leadReach: reach, appeal: appeal(w, c), load,
     few, monthly: few,
     // The same that is asked of the month's few.
     comesAnyway: (id, ability) => isOpenToPosts(w, id) && attentionOf(w, id) <= room && ability <= w.pack.params.bonds.moves.reach * likingSeen(w, id),
@@ -313,7 +314,10 @@ export function leadProblem(w: World, playerId: Id, sectorId: string, lead: Lead
     const place = placeToFound(w, playerId, sectorId);
     return place === null ? 'candidateGone' : soughtProblem(w, place, lead.personId, lead.payM, lead.sharesPermille);
   }
-  return today.payM === lead.payM && today.sharesPermille === lead.sharesPermille ? null : 'termsChanged';
+  const post = { kind: 'founding', sectorId } as const;
+  if (areTalksShut(w, post, lead.personId)) return 'candidateGone';
+  const { payM, sharesPermille } = agreedWith(w, post, lead.personId) ?? today;
+  return payM === lead.payM && sharesPermille === lead.sharesPermille ? null : 'termsChanged';
 }
 
 /** What must hold of the companies the player has founded: each is there or remembered, and what is to be given of it is theirs to give. */
@@ -423,7 +427,10 @@ function found(w: World, playerId: Id, cmd: Founding): CommandResult {
   };
   if (lead === null) keepPowers(w, c.id);
   else if (isTooEarly(w, c, ceoId, 'ceo')) putEarly(w, c, ceoId);
-  if (lead !== null) noteWish(w, ceoId);
+  if (lead !== null) {
+    signTalks(w, { kind: 'founding', sectorId }, ceoId, c.id);
+    noteWish(w, ceoId);
+  }
   addNews(w, { kind: 'founded', companyId: c.id, personId: null, data: { name: c.name } });
   return { ok: true, companyId: c.id };
 }

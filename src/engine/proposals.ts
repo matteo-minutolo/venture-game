@@ -16,7 +16,8 @@ import { isRaising, isRoundOpen } from './rounds';
 import { hasDirectors, seatOf } from './roles';
 import { candidatesFor, mayChangeCourse } from './team';
 import { COURSES } from './types';
-import { asksToRise } from './sought';
+import { agreedWith, areTalksShut } from './bargain';
+import { asksToRise, proposeSought } from './sought';
 import type {
   Cents, CommandResult, Company, Course, CourseBlock, Id, Motion, MotionKind, ProposableKind, ProposalBlock, World,
 } from './types';
@@ -286,6 +287,10 @@ function proposeSuccessor(w: World, player: Id, companyId: Id, successorId: Id):
   if (successorId === company.ceoId || !comes) return { ok: false, error: 'notAllowed' };
   // Of a small company of the player's an executive leads for a part of it, and on terms that the player has seen (`proposeSought`).
   if (asksToRise(w, company, successorId)) return { ok: false, error: 'termsChanged' };
+  // On what they have been bargained down to, if they have, it is what is agreed that is voted.
+  const post = { kind: 'ceo', companyId } as const, agreed = successorId === player ? null : agreedWith(w, post, successorId);
+  if (areTalksShut(w, post, successorId)) return { ok: false, error: 'notAllowed' };
+  if (agreed !== null) return proposeSought(w, player, companyId, successorId, agreed.payM, agreed.sharesPermille);
   openProposal(w, companyId, player, 'replaceCeo', { successorId });
   return { ok: true };
 }

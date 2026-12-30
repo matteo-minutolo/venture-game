@@ -205,7 +205,7 @@ export const familyPage = {
   },
   work: {
     title: 'Un posto in una tua azienda',
-    lead: 'Puoi dare un incarico dove hai la maggioranza o guidi tu. Lo stipendio è quello di chiunque altro.',
+    lead: 'Puoi dare un incarico dove hai la maggioranza o guidi tu. Lo stipendio è quello di chiunque altro, e si può trattare.',
     none: 'Oggi non c’è un posto che tu possa dare. Serve un’azienda che guidi, o di cui hai più di metà, con un posto libero.',
     early: 'È presto per questo posto: imparerà in fretta, ma l’azienda ne risentirà. Se ci sono altri dirigenti, ci resteranno male.',
     voted: 'Non decidi da solo: serve un voto.',

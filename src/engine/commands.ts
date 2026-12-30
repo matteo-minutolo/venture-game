@@ -13,6 +13,7 @@ import { carryOutPartner, tidyPartners } from './partners';
 import { carryOutReshape } from './reshape';
 import { carryOutThrough, isThrough } from './through';
 import { carryOutFounding } from './founding';
+import { carryOutBargain, tidyTalks } from './bargain';
 import { companiesWithAVote, isBoardVoting, refreshAttention } from './governance';
 import { carryOutJob, retakeSeat, tidyJobs } from './jobs';
 import { carryOutMandate, tidyMandates } from './mandate';
@@ -39,6 +40,7 @@ export function tidyWork(w: World): void {
   tidyFamily(w);
   tidyPartners(w);
   tidyLegacy(w);
+  tidyTalks(w);
 }
 
 /** The boards that are voting on an item now, among those of the companies the player holds or sits in; ascending. */
@@ -193,6 +195,9 @@ function carryOut(w: World, cmd: Command): CommandResult {
     case 'proposeAlliance':
     case 'offerPeace':
       return carryOutHouse(w, id, cmd);
+    case 'nameTerms':
+    case 'leaveTalks':
+      return carryOutBargain(w, id, cmd);
     case 'setLifePause':
       if (typeof cmd.on !== 'boolean') return refuse('notAllowed');
       w.settings.pauseOnLife = cmd.on;

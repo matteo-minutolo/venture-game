@@ -76,6 +76,8 @@ export * from './greatHouses';
 export * from './houses';
 export * from './houseTies';
 export * from './prestige';
+export * from './bargain';
+export * from './bargainPack';
 export * from './careers';
 export * from './memory';
 export * from './team';

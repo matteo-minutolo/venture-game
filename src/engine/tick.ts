@@ -7,6 +7,7 @@ import { heldBy } from './blocs';
 import { followRound, removeIndependent, seatIndependent, setChair, syncBoard } from './board';
 import { isMonthStart, isQuarterStart, isYearStart } from './calendar';
 import { companiesOf } from './captable';
+import { closeTalksOf } from './bargain';
 import { stepFameYear } from './fame';
 import { stepCompanyMonth } from './financials';
 import { splitGrown, stepFoundingDay } from './founding';
@@ -413,6 +414,7 @@ export function buryDead(w: World, personId: Id): EstatePart[] {
   closeJobsOf(w, { personId });
   closeSetbacksOf(w, { personId });
   closeLifeOf(w, { personId });
+  closeTalksOf(w, { personId });
   closeBondsOf(w, personId);
   closeStudyOf(w, personId);
   closeFamilyOf(w, personId);

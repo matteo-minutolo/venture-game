@@ -4,6 +4,7 @@
  * Whoever leads a company with no board decides alone; where a board sits, it votes on what they
  * ask for, and never the player on a deal with themself (`isConflicted`).
  */
+import { agreedWith, areTalksShut, signTalks } from './bargain';
 import { monthsOfCash } from './founding';
 import { hasInterestIn, isClosing, isDecidingExit, noteDecision, openMotion, pendingMotions } from './governance';
 import { foundedOf, founderLock } from './founded';
@@ -322,6 +323,7 @@ function hire(w: World, player: Id, c: Company, { area, personId, payM }: Extrac
   if (c.ceoId === player && (c.execs[area] !== null || heldForOffer(w, c, area))) return refuse('postTaken');
   const block = powerBlock(w, player, c.id, 'hire', area);
   if (block !== null) return refuse(block);
+  const post = { kind: 'cLevel', companyId: c.id, area } as const;
   if (payM !== undefined) {
     // Somebody found among everybody, on the terms they were shown.
     const place = placeIn(w, c, area), problem = soughtProblem(w, place, personId, payM);
@@ -330,12 +332,15 @@ function hire(w: World, player: Id, c: Company, { area, personId, payM }: Extrac
     settle(c);
     [found.salaryM, found.chosen] = [payM, true];
     if (!place.monthly.has(personId)) found.sought = true;
+    signTalks(w, post, personId, null);
     noteWish(w, personId);
     return OK;
   }
   // Among those who would come this month: the others have not said why they would not.
-  if (!candidatesFor(w, c, area, player).includes(personId)) return refuse('notAllowed');
-  const exec = hireExec(w, c, area, personId);
+  if (!candidatesFor(w, c, area, player).includes(personId) || areTalksShut(w, post, personId)) return refuse('notAllowed');
+  const agreed = agreedWith(w, post, personId), exec = hireExec(w, c, area, personId);
+  if (agreed !== null) exec.salaryM = agreed.payM;
+  signTalks(w, post, personId, null);
   if (c.ceoId === player) exec.chosen = true;
   return OK;
 }

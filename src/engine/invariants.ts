@@ -14,6 +14,7 @@ import { isFarId, isHoldingId } from './holdingIds';
 import { checkHoldings } from './holdings';
 import { checkFamily } from './household';
 import { checkHouses } from './greatHouses';
+import { checkTalks } from './bargain';
 import { checkLegacy } from './legacy';
 import { isHouseKinId, isKinId, KIN_FROM } from './kinIds';
 import { checkLife } from './lifeEvents';
@@ -599,6 +600,7 @@ export function checkInvariants(w: World): string[] {
   checkFamily(w, report);
   checkLegacy(w, report);
   checkHouses(w, report);
+  checkTalks(w, report);
   checkHoldings(w, report);
   // Those of holdings are above all the others.
   checkIds(report, 'companyIds', [...w.companyIds, ...w.holdingIds], w.companies);

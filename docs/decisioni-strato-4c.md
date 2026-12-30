@@ -33,6 +33,10 @@ I numeri con l'asterisco (*) possono cambiare con la taratura.
 - **Chi ha già un posto lo lascia il giorno in cui arriva da te**, e la sua azienda cerca qualcun altro.
 - **Se c'è un consiglio decide lui**, alla riunione dopo. Senza consiglio, e se l'azienda la guidi tu, vale da subito.
 - **La parte che chiede va data tutta**, il giorno in cui arriva. Contano anche le quote che hai in una holding tutta tua. Se nel frattempo le hai vendute, regalate o messe in una holding con altri soci, non viene: la votazione si annulla, te lo dice, e l'azienda resta a chi la guida.
+- **Quello che chiede si può trattare**, compenso e quote, con chiunque: chi guiderà l'azienda, un dirigente, un parente. Puoi fare due proposte. Accetta, ti viene incontro o lascia perdere, e allora se ne riparla il mese dopo.
+- **Trattando si risparmia al massimo il 12%*.** Conta il carattere, che cosa pensa di te, se potrebbe trovare di meglio e quanto sei bravo nel commerciale. Prima di ogni proposta leggi se è probabile che accetti, incerto o rischioso.
+- **Chiedere la stessa cosa più volte non aiuta**: finché dura la stagione ha in mente sempre la stessa cifra, anche se chiudi o ricarichi. Chi hai spinto troppo se ne ricorda un po'.
+- **Quello che avete concordato vale finché resta.** Se l'azienda cresce, il compenso di chi la guida cresce come gli altri, ma resta più basso della stessa parte.
 - **Le persone con un nome vero non hanno un volto**, come nel resto del gioco.
 
 ### Il testamento

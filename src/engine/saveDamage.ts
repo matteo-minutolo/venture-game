@@ -524,7 +524,7 @@ function familyDamage(w: World, problems: string[]): void {
     });
   }
   if (w.player === null) return;
-  const { courtship, wantsChild, parted, pactsLeft, strain }: { courtship: unknown; wantsChild?: unknown; parted?: unknown; pactsLeft?: unknown; strain?: unknown } = w.player;
+  const { courtship, wantsChild, parted, pactsLeft, strain, talks }: { courtship: unknown; wantsChild?: unknown; parted?: unknown; pactsLeft?: unknown; strain?: unknown; talks?: unknown } = w.player;
   if (courtship !== null) {
     const { withId, since, warmth, lately, proposed } = isRecord(courtship) ? courtship : {};
     if (!Number.isSafeInteger(withId)) problems.push('player.courtship.withId: not a person');
@@ -542,6 +542,13 @@ function familyDamage(w: World, problems: string[]): void {
     if (!isRecord(pactsLeft)) problems.push('player.pactsLeft: not a record');
     for (const [key, day] of Object.entries(isRecord(pactsLeft) ? pactsLeft : {})) if (!Number.isSafeInteger(Number(key)) || !isPastDay(day, w.day)) problems.push(`player.pactsLeft.${key}: not a day up to today`);
   }
+  const areTerms = (one: unknown) => isRecord(one) && isAmount(one.payM) && isAmount(one.sharesPermille) && (one.sharesPermille as number) <= 1000;
+  const isPost = (one: unknown) => isRecord(one) && (one.kind === 'founding' ? w.pack.sectors.some(({ id }) => id === one.sectorId)
+    : Number.isSafeInteger(one.companyId) && (one.kind === 'ceo' || (one.kind === 'cLevel' && (EXEC_AREAS as readonly unknown[]).includes(one.area))));
+  // That those they name are there, and in order, is for `checkTalks`.
+  const isTalk = (one: unknown) => isRecord(one) && isPost(one.post) && Number.isSafeInteger(one.personId) && areTerms(one.first) && areTerms(one.theirs) && (one.mine === undefined || areTerms(one.mine)) && isAmount(one.rounds)
+    && isPastDay(one.since, w.day) && Number.isSafeInteger(one.until) && (one.isPushed === undefined || one.isPushed === true) && (one.how === undefined || one.how === 'over' || one.how === 'signed');
+  if (talks !== undefined && !(Array.isArray(talks) && talks.every(isTalk))) problems.push('player.talks: not what is being bargained about');
   if (strain !== undefined) {
     const { inARow, inAll } = isRecord(strain) ? strain : {};
     if (!isAmount(inARow) || !isAmount(inAll) || (inARow as number) > (inAll as number)) problems.push('player.strain: not months in a row and in all');

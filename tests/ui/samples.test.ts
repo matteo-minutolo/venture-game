@@ -12,11 +12,12 @@ import { setExtra } from '../../src/engine/columns';
 import { loadDataPack } from '../../src/engine/datapack';
 import { openMotion } from '../../src/engine/governance';
 import { tidyMemory } from '../../src/engine/memory';
+import { applyCommand } from '../../src/engine/player';
 import { appointCeo } from '../../src/engine/team';
 import { advanceDay, buryDead } from '../../src/engine/tick';
 import type { World } from '../../src/engine/types';
 import type {
-  ActingView, AdoptionView, CandidateView, CareerView, CharacterView, CompanyView, CourseOffer, DecisionsView, FacesView, FamilyView, FoundingView, GroupPreview, GroupView, HousesView, HouseView, JoinerView, LeaderView, MarksView, MoneyMonthsView, NewsView, OpenPostView, PartnersView, PeopleView, EstateView, GiftTerms, HeirDayView, LifeLine, PactOffer, PassingView, RetirementView, PersonView, PlacesView, TreeView, StoryView, SoughtPage, SoughtQuery,
+  ActingView, AdoptionView, BargainView, TalksShutView, CandidateView, CareerView, CharacterView, CompanyView, CourseOffer, DecisionsView, FacesView, FamilyView, FoundingView, GroupPreview, GroupView, HousesView, HouseView, JoinerView, LeaderView, MarksView, MoneyMonthsView, NewsView, OpenPostView, PartnersView, PeopleView, EstateView, GiftTerms, HeirDayView, LifeLine, PactOffer, PassingView, RetirementView, PersonView, PlacesView, TreeView, StoryView, SoughtPage, SoughtQuery,
 } from '../../src/engine/viewTypes';
 import { newWorkId } from '../../src/engine/workIds';
 import { createWorld } from '../../src/engine/worldgen';
@@ -29,6 +30,7 @@ import { gestures, reasonText, tieText } from '../../src/i18n/relations';
 import { createSimHandler } from '../../src/worker/handler';
 import { FAMILIES, previewOf, problemsOf } from '../../src/worker/starts';
 import { addGroups, addHouses, addCharacter, addFamily, addLegacy, addPassing, addFounded, addLife, asBeforeCharacters, mkPerson, smallWorld, withPlayer } from '../engine/helpers';
+import { LEFT, tableIn } from './samples/bargain';
 import { CANDIDATES, CAREER } from './samples/career';
 import { COMPANY_BLOCKED, COMPANY_FROM_INSIDE } from './samples/company';
 import { COMPANY_FOUNDED, MARKS_WITH_LOGOS } from './samples/founded';
@@ -243,6 +245,19 @@ describe('the samples of the interface are like the answers of the game', () => 
       expect(answers.length).toBeGreaterThan(0);
       expect(differences([{ ...sample[0]!, answer: comes ? sample[0]!.answer : { ...sample[0]!.answer, unless: null } }], answers)).toEqual([]);
     }
+  });
+
+  it('what is on the table with somebody, before and after, and who has left it', () => {
+    const w = withPlayer('medium', { world: smallWorld(5, 0.2) });
+    const { ask } = asking(w), post = { kind: 'founding', sectorId: w.pack.sectors[0]!.id } as const;
+    const [one, other] = ask<LeaderView[]>('leaders', post.sectorId), first = ({ payM, sharesPermille }: LeaderView) => ({ payM, sharesPermille });
+    const table = tableIn([], first(one!)), named = { payM: Math.round(one!.payM * 0.99), sharesPermille: one!.sharesPermille };
+    expect(differences(table.bargain([post, one!.person.id, named]), ask<BargainView>('bargain', post, one!.person.id, named))).toEqual([]);
+    expect(applyCommand(w, { c: 'nameTerms', post, personId: one!.person.id, ...named })).toEqual({ ok: true });
+    const said = tableIn([{ c: 'nameTerms', post, personId: one!.person.id, ...named }], first(one!), ['yes']);
+    expect(differences(said.bargain([post, one!.person.id, null]), ask<BargainView>('bargain', post, one!.person.id, null))).toEqual([]);
+    expect(applyCommand(w, { c: 'nameTerms', post, personId: other!.person.id, payM: 1_00, sharesPermille: 0 })).toEqual({ ok: true });
+    expect(differences([{ ...LEFT, post }], ask<TalksShutView[]>('talksShut'))).toEqual([]);
   });
 
   it('a company the player has founded and leads, and its logo', () => {

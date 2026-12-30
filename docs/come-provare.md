@@ -62,6 +62,20 @@ Dimmi soprattutto:
 
 Scelte fatte al posto tuo e cose da sapere: `docs/decisioni-strato-4d.md`.
 
+## Già uscito prima: tratta sul compenso
+
+**Quello che chiede chi assumi si può trattare**: il compenso e, se le vuole, le quote dell'azienda. Vale per chi guida, per i dirigenti e per i parenti.
+
+1. Scegli una persona, come sempre. Accanto a **Conferma** premi **Tratta**. Quando fondi un'azienda, **Tratta** è accanto a ogni nome.
+2. Scrivi la tua proposta. Mentre scrivi leggi se è **probabile che accetti**, **incerto** o **rischioso**. Poi premi **Fai la proposta**.
+3. Può accettare, venirti incontro o lasciar perdere. Hai due proposte*. **Si risparmia al massimo il 12%***.
+4. Se lascia perdere, ne riparlate il mese dopo. Lo leggi sotto l'elenco e sulla sua scheda, con la data.
+5. Se siete d'accordo, premi **Conferma**. Puoi anche chiudere e pensarci: quello che ha detto vale fino alla fine del mese.
+
+**Hai fretta?** Premi **Conferma** subito, come prima: paghi quello che chiede.
+
+Dimmi soprattutto: trattare è veloce, o ti stanca? Capisci perché qualcuno dice di sì o lascia perdere?
+
 ## Già uscito prima: scegli tu chi guida
 
 **Puoi mettere alla guida di un'azienda, o assumere come dirigente, chiunque ci sia nel gioco**, e non solo le poche persone proposte ogni mese.

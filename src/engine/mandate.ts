@@ -21,7 +21,7 @@ import { isReadyToList } from './listed';
 import { askedPerShare, canPayAsked, isBuyer, isPossibleTarget, putOffer } from './mna';
 import { EXEC_AREAS, salaryFor } from './pay';
 import { cancelPendingOn } from './pending';
-import { askCourse, courseRefusal, hadDividendLately, rejectedLately } from './proposals';
+import { askCourse, courseRefusal, hadDividendThisYear, rejectedLately } from './proposals';
 import { hasDirectors, seatOf } from './roles';
 import { askCostsM, failedLately, hasOpenRound, ideaRound, isBelievedIn, isRaising, leastTarget, moneyLasts, openDecidedRound, usualTarget } from './rounds';
 import { priceLimits } from './roundPrice';
@@ -140,7 +140,7 @@ function blockOfDay(w: World, c: Company, personId: Id, power: Power, area?: Exe
       return ideaRound(w, c, mostToAsk(w, c)) === null ? 'notReady' : null;
     case 'dividend':
       if (isPending(w, c, 'dividend') || isRaising(w, c.id) || isDecidingExit(w, c.id)) return 'pending';
-      if (hadDividendLately(w, c.id) || rejectedLately(w, c.id, 'dividend')) return 'cooldown';
+      if (hadDividendThisYear(w, c.id) || rejectedLately(w, c.id, 'dividend')) return 'cooldown';
       if (c.sharesOutstanding === 0 || annualProfit(c) < c.sharesOutstanding) return 'noProfit';
       return dividendPerShare(w, c, dividendOf(w, c, 1)) > 0 ? null : 'noCash';
     case 'purchase':

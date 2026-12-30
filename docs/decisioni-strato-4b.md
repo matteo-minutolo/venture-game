@@ -40,7 +40,7 @@ I numeri con l'asterisco (*) possono cambiare con la taratura.
 ### I soldi
 
 - **Compri e vendi con i soldi della holding** dalle stesse pagine di sempre: scegli con quali soldi.
-- **Il dividendo che leggi è quello che esce.** Scegli un quarto, metà o tutto di quello che può dare. Tiene sempre i soldi per sei* mesi di spese, e paga una volta l'anno.
+- **Il dividendo che leggi è quello che esce.** Scegli un quarto, metà o tutto di quello che può dare. Tiene sempre i soldi per sei* mesi di spese, e paga una volta per anno solare: se lo fa a ottobre, può farlo di nuovo dal 1° gennaio. Lo stesso vale per le aziende.
 - **Quando ha soldi per meno di sei mesi il gioco si ferma e te lo dice**, con il giorno in cui dovrebbe vendere, o fallire se non possiede niente. Puoi metterci soldi tuoi, farle arrivare un dividendo, vendere qualcosa con calma, o scioglierla.
 - **Se va sotto zero vende**: prima azioni in borsa, poi quote di aziende private, a metà di quello che valgono.
 

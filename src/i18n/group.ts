@@ -17,7 +17,7 @@ export const holdingBlocks: Record<HoldingBlock, string> = {
   groupBlocked: 'I soci di questa holding non sono d’accordo: finché dura è bloccata.',
   notAHolding: 'Questa non è una holding.',
   isHolding: 'Una holding non ha un’attività propria: questo si può fare solo in un’azienda che lavora.',
-  paidLately: 'Questa holding ha già pagato un dividendo da poco.',
+  paidLately: 'Questa holding ha già deciso un dividendo quest’anno: si può di nuovo dal 1° gennaio. Se invece ne ha appena ricevuto uno, aspetta il trimestre seguente.',
   namedLately: 'Qui un prezzo è già stato fatto da poco: dopo tre mesi se ne può fare un altro.',
   nobodyElse: 'In questa holding non c’è nessun altro.',
   unfairPrice: 'Fra te e la tua holding il prezzo deve essere quello di mezzo della stima pubblica, al più il 3% sopra o sotto.',

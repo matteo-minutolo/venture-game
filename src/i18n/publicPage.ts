@@ -70,7 +70,7 @@ export const publicPage = {
   },
 
   deals: {
-    title: 'Contratti', none: 'Non fai pubblicità a nessuno.', terms: '{pay} al mese, fino al {date}', cut: 'Erano {agreed}: oggi per l’azienda non vale di più. Torna com’era se la situazione migliora.', paid: 'Finora ti ha dato {sum}', nothingYet: 'Non ti ha ancora dato niente', renews: 'Rinnova quando finisce', renewsName: 'Rinnova il contratto con {name} quando finisce', leave: 'Sciogli', leaveName: 'Sciogli il contratto con {name}',
+    title: 'Contratti', none: 'Non fai pubblicità a nessuno.', terms: '{pay} al mese, fino al {date}', cut: 'Erano {agreed}: oggi per l’azienda non vale di più. Torna com’era se la situazione migliora.', paid: 'Finora ti ha dato {sum}', nothingYet: 'Non ti ha ancora dato niente', renews: 'Rinnova quando finisce', renewsToday: 'Rinnova quando finisce, al prezzo di quel giorno', renewsName: 'Rinnova il contratto con {name} quando finisce', leave: 'Sciogli', leaveName: 'Sciogli il contratto con {name}',
     earned: 'In tutto ti hanno dato {sum}, prima delle tasse', leaveTitle: 'Sciogli il contratto con {company}?', leaveText: 'Da oggi non fai più pubblicità a {company}, e {company} smette di pagarti.', leaveNote: 'Quello che hai già ricevuto resta tuo. Per qualche mese non potrete riparlarne.', left: 'Non fai più pubblicità a {company}.',
   },
 

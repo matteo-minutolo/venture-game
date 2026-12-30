@@ -2232,7 +2232,7 @@ export interface BargainView {
   isPushed?: true;
 }
 /** A contract by which somebody lends their face to a company (`FaceDeal`), as either of the two reads it. */
-export interface FaceDealView { companyId: Id; companyName: string; sectorId: string; person: PersonRef; feeM: Cents; /** What was agreed, where the company pays less today: it is worth no more to it. */ agreedM?: Cents; paid: Cents; sinceIso: string; untilIso: string; renews: boolean }
+export interface FaceDealView { companyId: Id; companyName: string; sectorId: string; person: PersonRef; feeM: Cents; /** What was agreed, where the company pays less today: it is worth no more to it. */ agreedM?: Cents; paid: Cents; sinceIso: string; untilIso: string; renews: boolean; /** If it goes on for another year, it is at what the company would offer then. */ isRepriced?: true }
 /** How much people believe somebody who has a profile, how well they go with the companies of a sector, in a word. */
 export type Belief = 'high' | 'fair' | 'low';
 export type Fit = 'good' | 'fair' | 'little';

@@ -127,7 +127,33 @@ describe('who would pay the player', () => {
     sound(w);
   });
 
-  it('it goes on if both want it, and not if the company would pay so much no more', () => {
+  it('a company of the world that goes on pays what it would offer that day: more to who is better known by then, and to who had bargained no less, as long as it is worth it', () => {
+    const { w, me } = open(300_000), a = selling(w, 'moda', 400 * M), worth = () => faceWorth(w, a, me), first = worth(), told = () => w.news.filter(({ kind }) => kind === 'faceSigned').length;
+    const goesOn = () => { applyCommand(w, { c: 'keepFace', companyId: a.id, personId: me, renews: true }); w.day = facesOf(a)[0]!.until; stepPublicMonth(w); return facesOf(a)[0]!.feeM; };
+    signFace(w, a.id, me, Math.round(0.9 * first));
+    const from = told();
+    w.pack.params.publicLife.market.spread = 0;
+    const follow = (n: number) => { w.player!.publicLife.followers = n; w.persons[me]!.repPublic = popularityWith(w.pack.params.publicLife, n); };
+    follow(3_000_000);
+    const more = goesOn();
+    expect(more).toBeGreaterThan(first);
+    expect(more).toBeLessThanOrEqual(worth());
+    expect([told(), publicLifeView(w, me)!.deals[0]!.isRepriced]).toEqual([from + 1, true]);
+    // The next year nothing has changed, and nothing is told.
+    follow(3_000_000);
+    expect([goesOn() >= more, told()]).toEqual([true, from + 1]);
+    follow(400_000);
+    expect(goesOn()).toBeLessThanOrEqual(worth());
+    expect(facesOf(a)[0]!.feeM).toBeLessThan(more);
+    // With nobody who follows it is worth nothing to it any more.
+    follow(100);
+    applyCommand(w, { c: 'keepFace', companyId: a.id, personId: me, renews: true });
+    w.day = facesOf(a)[0]!.until;
+    stepPublicMonth(w);
+    expect(facesOf(a)).toEqual([]);
+  });
+
+  it('it goes on if both want it, and not if the company would pay nothing any more', () => {
     const { w, me } = open(), fee = (c: Company) => faceWorth(w, c, me);
     const [a, b] = [selling(w, 'moda', 400 * M), selling(w, 'alimentare', 400 * M)];
     signFace(w, a.id, me, Math.round(0.6 * fee(a)));
@@ -136,6 +162,7 @@ describe('who would pay the player', () => {
     const first = w.day;
     w.day += 40;
     signFace(w, a.id, star(w, 1), 100);
+    b.history.forEach((month) => (month.profit = -1));
     w.day = facesOf(a)[0]!.until;
     stepPublicMonth(w);
     // As of the day they began, before whoever came after them.

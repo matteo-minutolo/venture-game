@@ -38,18 +38,19 @@ const MONTH = 4, QUARTER = 13, YEAR = 52;
 
 /** The part of what they have in hand that may go in a year for whoever sees to the profile. */
 const FOR_CARE = 0.02;
-/** Shows themself as much as may be; somebody paid sees to it as soon as it is little money. */
-function show(w: World, me: Id, tell: Tell): void {
-  const { presence, care, choices, changesIso } = publicLifeView(w, me)!, { costM } = choices.find((one) => one.presence === 'bold')!;
-  const wanted = 12 * costM <= FOR_CARE * Math.max(0, headerView(w, me).cash) ? 'paid' : 'self';
-  if (presence === 'bold' && care === wanted) return;
-  if ((presence === 'bold' || changesIso === null) && done(w, { c: 'setProfile', presence: 'bold', care: wanted })) tell.done('profiles chosen');
+/** Shows themself so much; somebody paid sees to it as soon as it is little money, unless they always do it themself. */
+function show(w: World, me: Id, tell: Tell, { much = 'bold', themself }: Shown = {}): void {
+  const { presence, care, choices, changesIso } = publicLifeView(w, me)!, { costM } = choices.find((one) => one.presence === much)!;
+  const wanted = themself !== true && 12 * costM <= FOR_CARE * Math.max(0, headerView(w, me).cash) ? 'paid' : 'self';
+  if (presence === much && care === wanted) return;
+  if ((presence === much || changesIso === null) && done(w, { c: 'setProfile', presence: much, care: wanted })) tell.done('profiles chosen');
 }
+export interface Shown { much?: 'normal' | 'bold'; themself?: true }
 
 // ---- Who is paid
 
 /** What they do with whoever would pay them. */
-export interface Paid {
+export interface Paid extends Shown {
   /** Every so many weeks they propose themself; never, if left out. */
   asksEvery?: number;
   bargains?: Bargains;
@@ -69,13 +70,13 @@ function sign(w: World, me: Id, { companyId, payM }: FaceOfferView, bargains: Ba
 }
 
 /** Under this name are written the thousands it has brought, year after year. */
-export const EARNED = 'thousands earned each year';
+export const EARNED = 'thousands earned each year', FOLLOWERS = 'followers at the end of each year';
 /** Every week: what is offered, and once in a while whoever would listen, the most that is paid first; and those contracts go on that they may. Says each year how many thousands it has brought. */
-export function lendsFace({ asksEvery, bargains, passes, only }: Paid): (tell: Tell) => Life {
+export function lendsFace({ asksEvery, bargains, passes, only, ...shown }: Paid): (tell: Tell) => Life {
   return (tell) => {
     let had = 0;
     return (w, me, week) => {
-      show(w, me, tell);
+      show(w, me, tell, shown);
       for (const { id, theme, offer, options } of decisionsView(w, me).life) {
         if (theme !== 'public' || offer === undefined) continue;
         tell.done('offers had');
@@ -98,7 +99,8 @@ export function lendsFace({ asksEvery, bargains, passes, only }: Paid): (tell: T
         for (const { companyId, renews } of publicLifeView(w, me)!.deals) if (!renews) done(w, { c: 'keepFace', companyId, personId: me, renews: true });
       }
       if (week % YEAR !== YEAR - 1) return;
-      const { earned } = publicLifeView(w, me)!;
+      const { earned, followers } = publicLifeView(w, me)!;
+      tell.of(FOLLOWERS, followers);
       tell.of(EARNED, Math.round((earned - had) / 100_000));
       had = earned;
     };

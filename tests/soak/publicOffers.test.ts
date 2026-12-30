@@ -12,8 +12,8 @@ import { against, famous, playFounders, timesDone, triedIn } from './foundlife';
 import type { FounderGame } from './foundlife';
 import { game, whole } from './games';
 import { beginPopularity } from '../../src/engine/publicLife';
-import { careful, playGame, soakSeeds } from './players';
-import { A_MONTH, A_SEASON, besides, EARNED, followedBy, lendsFace, open, quiet } from './publicPlay';
+import { careful, median, playGame, soakSeeds } from './players';
+import { A_MONTH, A_SEASON, besides, EARNED, FOLLOWERS, followedBy, lendsFace, open, quiet } from './publicPlay';
 import type { Paid } from './publicPlay';
 import { sensible } from './relations';
 
@@ -46,6 +46,29 @@ it.each(LEVELS)('who proposes themself every month earns no more than who does i
   expect(lost).toBeGreaterThanOrEqual(0.2 * (lost + timesDone(bold, 'agreements reached')));
   expect(triedIn(month, 'proposed themself', 3)).toBeGreaterThan(month.length / 2);
   expect(triedIn(waits, 'contracts of theirs', 3)).toBeGreaterThan(waits.length / 2);
+}, LONG);
+
+/** What is wanted of who shows themself for years on end and sees to it by themself, while they live as anybody sensible (R309): how many follow them after ten years and after fifteen, and the thousands it brings in a year by then. */
+const WANTED = { unknown: { followers: [50_000, 100_000], thousands: [10, 20] }, famous: { followers: [300_000, 500_000], thousands: [40, 60] } } as const;
+/** So much beyond what is wanted is accepted, and told. */
+const ABOUT = 0.2;
+it('who shows themself for years comes to be followed, and to earn something by it, in little time; who does it now and then to about a third of that', () => {
+  const play = (name: string, how: Paid, options = {}) => playFounders(name, besides(sensible, lendsFace({ themself: true, ...how })), soakSeeds(WORLDS), { start: 'medium', years: 15, adjust: open, ...options });
+  const [bold, normal, well] = [play('nobody, shows themself', {}), play('nobody, now and then', { much: 'normal' }), play('famous in business, shows themself', {}, { arrange: famous })];
+  if (bold.length === 0) return;
+  const at = (games: readonly FounderGame[], what: string, year: number) => median(games.map(({ of }) => of[what]![year - 1]!));
+  for (const [who, games] of [['nobody', bold], ['nobody, now and then', normal], ['famous', well]] as const) {
+    console.log(`${who}, thousands of followers after 1, 2, 3, 5, 10 and 15 years: ${[1, 2, 3, 5, 10, 15].map((year) => (at(games, FOLLOWERS, year) / 1_000).toFixed(0)).join(' ')}; thousands of euros in those years: ${[1, 2, 3, 5, 10, 15].map((year) => at(games, EARNED, year)).join(' ')}`);
+    console.log(`${who}, year of the first money: ${games.map(({ of }) => of[EARNED]!.findIndex((x) => x > 0) + 1).join(' ')}; after 15 years, thousands of followers ${games.map(({ of }) => (of[FOLLOWERS]![14]! / 1_000).toFixed(0)).join(' ')}, of euros ${games.map(({ of }) => of[EARNED]![14]!).join(' ')}`);
+  }
+  for (const [games, { followers, thousands }] of [[bold, WANTED.unknown], [well, WANTED.famous]] as const) for (const year of [10, 15]) for (const [what, [least, most]] of [[FOLLOWERS, followers], [EARNED, thousands]] as const) {
+    expect(at(games, what, year), `${what}, ${year}`).toBeGreaterThanOrEqual((1 - ABOUT) * least);
+    expect(at(games, what, year), `${what}, ${year}`).toBeLessThanOrEqual((1 + ABOUT) * most);
+  }
+  const part = at(normal, FOLLOWERS, 15) / at(bold, FOLLOWERS, 15);
+  expect(part).toBeGreaterThanOrEqual(0.25);
+  expect(part).toBeLessThanOrEqual(0.42);
+  expect(bold.filter(({ of }) => of[EARNED]!.slice(0, 3).some((x) => x > 0) || (of[EARNED]![3] ?? 0) > 0).length).toBeGreaterThan(bold.length / 2);
 }, LONG);
 
 /** Puts with care in the companies of others what the followers bring, and has no post. */

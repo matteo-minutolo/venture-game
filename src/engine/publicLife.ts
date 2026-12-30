@@ -88,7 +88,7 @@ export function popularityGoal(w: World): Map<Id, number> {
   for (const { id, repIndustry } of everyPerson(w)) if (repIndustry > 0.5) addOfInvented(id, fame * 2 * (repIndustry - 0.5));
   if (rich.first > 0) richestPersons(w, rich.first).forEach(({ personId }, i) => addOfInvented(personId, rich.most * (1 - i / rich.first)));
   for (const familyId of Object.keys(w.houses).map(Number)) for (const id of bornTo(w, familyId)) addOfInvented(id, house * prestigeOf(w, familyId));
-  if (isShown(w)) add(w.playerId!, shown[w.player!.publicLife.presence] * pull(w, w.playerId!));
+  if (isShown(w)) add(w.playerId!, shown[w.player!.publicLife.presence]);
   return goal;
 }
 
@@ -103,13 +103,13 @@ export function partsOfMine(w: World): { company: number; companyId: Id | null; 
   const place = rich.first === 0 ? -1 : richestPersons(w, rich.first).findIndex(({ personId }) => personId === me), familyId = Object.keys(w.houses).map(Number).find((id) => bornTo(w, id).includes(me));
   return {
     company, companyId, fame: Math.max(0, fame * 2 * (w.persons[me]!.repIndustry - 0.5)), rich: place === -1 ? 0 : rich.most * (1 - place / rich.first),
-    house: familyId === undefined ? 0 : house * prestigeOf(w, familyId), shown: isShown(w) ? shown[w.player!.publicLife.presence] * pull(w, me) : 0,
+    house: familyId === undefined ? 0 : house * prestigeOf(w, familyId), shown: isShown(w) ? shown[w.player!.publicLife.presence] : 0,
   };
 }
 /** To how many followers each presence would lead, being who they are today. */
 export function towardsBy(w: World, presence: Presence, { company, fame, rich, house } = partsOfMine(w)): number {
   const { presence: by, known: { shown } } = rules(w), follows = pull(w, w.playerId!);
-  const goal = 1 - [company, fame, rich, house, shown[presence] * follows].reduce((left, part) => left * (1 - Math.min(1, part)), 1);
+  const goal = 1 - [company, fame, rich, house, shown[presence]].reduce((left, part) => left * (1 - Math.min(1, part)), 1);
   return Math.min(followersAt(rules(w), 1), Math.round(followersAt(rules(w), goal) * by[presence].follow * follows));
 }
 

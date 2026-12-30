@@ -116,10 +116,11 @@ I numeri con l'asterisco (*) possono cambiare con la taratura.
 - **A volte si racconta più del vero**: circa una volta su quattro*. Il gioco te lo dice.
 - **Di chi fa vita riservata non si parla.** Se però diventi riservato adesso, per sei mesi* si può ancora parlare di te.
 - **Le risposte sono quattro.** Prima di scegliere leggi quanto è probabile che vada bene, e quanto ti costa.
-  - **Non rispondere**: ti costa tutto quello che hai letto, né più né meno. È quello che succede anche se lasci passare i giorni.
-  - **Dire che ti dispiace**: la metà* se va bene, lo stesso se va male. Va meglio quando la cosa è vera.
-  - **Spiegare**: un terzo* se va bene, un po' di più se va male.
+  - **Non rispondere**: ti costa tutto quello che hai letto, né più né meno. È quello che succede anche se lasci passare i giorni. Di solito è la scelta migliore per le cose di casa: una lite di famiglia, un matrimonio finito.
+  - **Dire che ti dispiace**: di solito la metà* se va bene. Va meglio quando la cosa è vera, e soprattutto per una persona mandata via, un parente messo troppo in alto o un compenso alto.
+  - **Spiegare**: di solito un terzo* se va bene. È la scelta migliore per un fallimento.
   - **Negare**: niente se va bene, il doppio* se va male. Conviene solo quando si racconta più del vero.
+  - **Quanto costa se va male cambia da cosa a cosa**: lo leggi accanto a ogni risposta. Conta anche il tuo carattere.
 - **Che cosa costa il silenzio**: follower, al massimo un quarto* di quelli che hai, un po' di fiducia e un po' di fama.
 - **Ci rimettono anche le aziende**: quelle che guidi e quelle a cui fai pubblicità, se vendono al pubblico. Per sei mesi* perdono un po' di clienti, che non tornano da soli. Se hai risposto male, chi ti paga per la pubblicità può sciogliere il contratto.
 - **Fino ai prossimi conti non puoi comprare o vendere le azioni di quelle aziende**: lo sai prima degli altri.

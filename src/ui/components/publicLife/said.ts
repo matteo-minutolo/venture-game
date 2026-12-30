@@ -23,7 +23,7 @@ export function costText({ weight, cost: { followers, companies, months } }: Sai
   return `${t.weight[weight]} ${fill(t.cost, { what: what.length === 2 ? what.join(' e ') : `${what.slice(0, -1).join(', ')} e, ${what.at(-1)!}` })}`;
 }
 
-const TIMES = [[0, 'none'], [0.4, 'third'], [0.75, 'half'], [1.05, 'same'], [1.5, 'more']] as const;
+const TIMES = [[0, 'none'], [0.4, 'third'], [0.7, 'half'], [0.9, 'almost'], [1.05, 'same'], [1.3, 'more'], [1.75, 'halfMore']] as const;
 const timesText = (times: number): string => t.times[TIMES.find(([most]) => times <= most)?.[1] ?? 'double'];
 /** Against what silence takes; null for what is no answer to anything said. */
 export const answerText = ({ answer }: Pick<LifeOptionView, 'answer'>): string | null =>

@@ -263,6 +263,15 @@ describe('an answer', () => {
     expect(cost('denies', true)).toBeLessThan(cost('silent', true));
     const best = (isBeyond: boolean) => (['sorry', 'explains', 'denies', 'silent'] as const).reduce((a, b) => (cost(b, isBeyond) < cost(a, isBeyond) ? b : a));
     expect(best(false)).not.toBe(best(true));
+    w.persons[w.playerId!]!.traits = [];
+    // Of what is true, each has the thing for which it is the best: what happens at home is best left alone, and what is written in the accounts is best explained.
+    const costOf = (kind: 'dismissal' | 'bankruptcy' | 'highPay' | 'feud', how: string) => {
+      const card_ = w.pack.lifeEvents.find(({ facts }) => facts?.includes(kind) === true)!, option = card_.options.find(({ answer }) => answer === how)!, times = (effects: readonly { k: string; times?: number }[]) => effects.reduce((sum, e) => sum + (e.k === 'harm' ? e.times! : 0), 0);
+      const good = how === 'silent' ? 1 : answerChance(w, {}, option.answer!);
+      return times(option.always) + good * times(option.good) + (1 - good) * times(option.bad);
+    };
+    const bestOf = (kind: Parameters<typeof costOf>[0]) => ['silent', 'sorry', 'explains', 'denies'].reduce((a, b) => (costOf(kind, b) < costOf(kind, a) ? b : a));
+    expect((['dismissal', 'highPay', 'bankruptcy', 'feud'] as const).map(bestOf)).toEqual(['sorry', 'sorry', 'explains', 'silent']);
   });
 
   it('goes by character, as it is told before', () => {

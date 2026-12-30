@@ -11,6 +11,8 @@ import { publicPage } from '../../src/i18n/publicPage';
 
 const all = readFileSync('docs/come-provare.md', 'utf8'), from = all.indexOf('si parla di te\n'), guide = all.slice(from, all.indexOf('\n## ', from));
 const NUMBERS: Record<number, string> = { 1: 'una volta', 6: 'sei' };
+/** Where an answer takes another part than it does as a rule: that of a card is read beside it. */
+const OTHERWISE: Record<string, Record<string, number[]>> = { iContiInPubblico: { sorry: [0.5, 1.5] }, quantoGuadagni: { explains: [0.5, 1.5] }, fattiDiCasa: { sorry: [0.8, 1.5], explains: [0.3, 2] } };
 const { talk, restMonths, news, faces, cards } = rules;
 
 describe('what the guide says of what is said', () => {
@@ -33,9 +35,13 @@ describe('what the guide says of what is said', () => {
     const times = (of: { k: string; times?: number }[]) => of.reduce((sum, e) => sum + (e.k === 'harm' ? e.times ?? 0 : 0), 0);
     for (const card of events.filter(({ facts }) => facts !== undefined)) {
       const said = Object.fromEntries(card.options.map((o) => { const { answer, always, good, bad } = o as unknown as { answer: string } & Record<'always' | 'good' | 'bad', { k: string }[]>; return [answer, answer === 'silent' ? [times(always)] : [times(good), times(bad)]]; }));
-      expect(said).toEqual({ silent: [1], sorry: [0.5, 1], explains: [0.3, 1.2], denies: [0, 2] });
+      expect(said).toEqual({ silent: [1], sorry: [0.5, 1], explains: [0.3, 1.2], denies: [0, 2], ...OTHERWISE[card.id] });
     }
-    for (const one of ['**Non rispondere**: ti costa tutto', '**Dire che ti dispiace**: la metà* se va bene, lo stesso se va male', "**Spiegare**: un terzo* se va bene, un po' di più se va male", '**Negare**: niente se va bene, il doppio* se va male']) expect(guide).toContain(one);
+    for (const one of ['**Non rispondere**: ti costa tutto', '**Dire che ti dispiace**: di solito la metà* se va bene', '**Spiegare**: di solito un terzo* se va bene', '**Negare**: niente se va bene, il doppio* se va male']) expect(guide).toContain(one);
+    // Which does best of what is true, for anybody.
+    const best = Object.fromEntries(events.filter(({ facts }) => facts !== undefined).map(({ id, options }) => [id, options.map((o) => { const { answer, always, good, bad } = o as unknown as { answer: keyof typeof talk.answers } & Record<'always' | 'good' | 'bad', { k: string }[]>, [chance] = talk.answers[answer] as [number]; return { answer, cost: times(always) + chance * times(good) + (1 - chance) * times(bad) }; }).sort((a, b) => a.cost - b.cost)[0]!.answer]));
+    expect(best).toEqual({ laPortaDellUfficio: 'sorry', iContiInPubblico: 'explains', quantoGuadagni: 'sorry', fattiDiCasa: 'silent' });
+    for (const one of ['la scelta migliore per le cose di casa', 'soprattutto per una persona mandata via, un parente messo troppo in alto o un compenso alto', 'la scelta migliore per un fallimento']) expect(guide).toContain(one);
     const { answers: { sorry, denies } } = talk;
     expect(sorry[0]).toBeGreaterThan(sorry[1]!);
     expect([denies[0]! < 0.5, denies[1]! > 0.5]).toEqual([true, true]);

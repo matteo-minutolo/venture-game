@@ -11,6 +11,7 @@ import { peopleText } from '../../src/i18n/publicPage';
 import { CompanyPage } from '../../src/ui/screens/CompanyPage';
 import { NewsScreen } from '../../src/ui/screens/NewsScreen';
 import { PublicLife } from '../../src/ui/screens/PublicLife';
+import { answerText } from '../../src/ui/components/publicLife/said';
 import { useStore } from '../../src/ui/store';
 import { answerAll, character, fakeClient, giveSize, governance, position, RULES } from './helpers';
 import { tableIn } from './samples/bargain';
@@ -639,4 +640,12 @@ describe('somebody known for a company of the player', () => {
     await g.reply();
     expect(document.activeElement?.textContent).toBe('Cerca un testimonial');
   });
+});
+
+test('what an answer takes is said against silence, in words that tell a little more from half as much again', () => {
+  const say = (good: number, bad: number) => answerText({ answer: { how: 'sorry', good, bad } });
+  expect([say(0.5, 1), say(0.3, 1.2), say(0.5, 1.5), say(0.8, 1.5), say(0.3, 2)]).toEqual([
+    'Ti costa la metà se va bene, lo stesso se va male.', 'Ti costa un terzo se va bene, un po’ di più se va male.', 'Ti costa la metà se va bene, una volta e mezzo se va male.',
+    'Ti costa quasi lo stesso se va bene, una volta e mezzo se va male.', 'Ti costa un terzo se va bene, il doppio se va male.',
+  ]);
 });

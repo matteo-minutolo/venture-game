@@ -48,7 +48,7 @@ export const said = {
   weight: { little: 'Se ne parla poco.', some: 'Se ne parla.', much: 'Ne parlano tutti.' },
   cost: 'Se non rispondi ti costa {what}.', costs: { followers: 'circa {n}', someFollowers: 'qualche follower', belief: 'un po’ di fiducia', clients: 'per {months} mesi, clienti di {companies}' }, mayLeave: 'Se rispondi male, chi ti paga per la pubblicità può sciogliere il contratto.',
   /** So many times what silence takes. */
-  times: { none: 'niente', third: 'un terzo', half: 'la metà', same: 'lo stesso', more: 'un po’ di più', double: 'il doppio' }, ends: 'Ti costa {good} se va bene, {bad} se va male.', endsNone: 'Non ti costa niente se va bene, {bad} se va male.', silence: 'Ti costa quello che hai letto, né più né meno.',
+  times: { none: 'niente', third: 'un terzo', half: 'la metà', almost: 'quasi lo stesso', same: 'lo stesso', more: 'un po’ di più', halfMore: 'una volta e mezzo', double: 'il doppio' }, ends: 'Ti costa {good} se va bene, {bad} se va male.', endsNone: 'Non ti costa niente se va bene, {bad} se va male.', silence: 'Ti costa quello che hai letto, né più né meno.',
   now: {
     title: 'Che cosa si dice di te', since: 'dal {date}', was: 'Che cosa si è detto di te', answers: 'Che cosa rispondi', deadline: 'Rispondi entro il {date}. Se non rispondi: «{option}».', answered: '{date}: {what}', again: 'Quello che si perde così non torna da sé.',
     loses: '{company} vende {part} in meno ogni mese, fino al {date}.', lost: 'Ti è costato circa {n}.', over: 'Adesso non ti costa più niente.', done: 'Hai risposto: qui sotto leggi com’è andata.',

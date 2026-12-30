@@ -5,7 +5,7 @@ import type { JobOffer, LeaveHow, LostWhy, MotionKind, NotOpened, RoundOver, Pur
 import type { SectorPhase } from '../../engine/types';
 import type { GainWhy } from '../../engine/traits';
 import type { CourseEnd, NewsView } from '../../engine/viewTypes';
-import { fmtMoney, fmtNames, fmtNumber, fmtShares, fmtStake } from '../../i18n/format';
+import { fmtMoney, fmtNames, fmtNumber, fmtPay, fmtShares, fmtStake, fmtStars } from '../../i18n/format';
 import { estateLineOf } from '../../i18n/estateNews';
 import { familyNewsText } from '../../i18n/family';
 import { houseLineOf } from '../../i18n/houseNews';
@@ -16,6 +16,7 @@ import { it, withAd } from '../../i18n/it';
 import { lifeCardText, lifeNewsText } from '../../i18n/lifeEvents';
 import { approachText, tieText } from '../../i18n/relations';
 import { setbackText } from '../../i18n/setbacks';
+import { publicNews } from '../../i18n/publicLife';
 import { gainWhy, traitText } from '../../i18n/traits';
 import { useFace } from '../faces';
 import { courseEndText } from '../studyWords';
@@ -60,6 +61,15 @@ function holdingTemplateOf({ kind, data }: NewsView): string | undefined {
     case 'holdingDividend': return data.net === undefined || data.fromName === undefined ? undefined : h.paid;
     default: return undefined;
   }
+}
+
+/** What happens in public life, where it is known of whom. */
+function publicTemplateOf({ kind, data, personName, companyName }: NewsView): string | undefined {
+  const isNamed = (personName !== null || data.name !== undefined) && companyName !== null;
+  if (kind === 'popularityChanged' && data.stars !== undefined) return publicNews.popularityChanged[data.way === 'down' ? 'down' : 'up'];
+  if (kind === 'faceSigned' && isNamed) return Number(data.feeM ?? 0) > 0 ? publicNews.faceSigned.withFee : publicNews.faceSigned.plain;
+  if (kind === 'faceOver' && isNamed) return (publicNews.faceOver as Record<string, string>)[String(data.how)];
+  return undefined;
 }
 
 /** The sentence for something the player did or was waiting for, if its details are there. */
@@ -159,7 +169,7 @@ function templateOf(n: NewsView): string {
   const told = teamTemplateOf(n);
   if (told !== undefined) return told;
   if (n.kind === 'founded' && n.founders.length > 0) return it.news.bornOf;
-  const own = holdingTemplateOf(n) ?? ownTemplateOf(n);
+  const own = holdingTemplateOf(n) ?? publicTemplateOf(n) ?? ownTemplateOf(n);
   if (own !== undefined) return own;
   const { plain, withAmount } = it.news.text[n.kind] as { plain: string; withAmount?: string };
   const text = withAmount !== undefined && amountOf(n) !== null ? withAmount : plain;
@@ -237,6 +247,12 @@ function wordOf(n: NewsView, key: string): ReactNode {
       return <span className="num">{n.data.year}</span>;
     case 'seats':
       return <span className="num">{fmtNumber(Number(n.data.seats))}</span>;
+    case 'fee':
+      return <span className="num">{fmtPay(Number(n.data.feeM))}</span>;
+    case 'stars': {
+      const { none, one, many } = publicNews.stars, stars = Number(n.data.stars);
+      return stars === 0 ? none : stars === 1 ? one : many.replace('{n}', fmtStars(stars));
+    }
     case 'round':
       return it.roundInText[n.data.label as Round['label']] ?? it.someRound;
     case 'sector':

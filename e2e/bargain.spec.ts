@@ -28,6 +28,9 @@ async function isWhole(page: Page): Promise<void> {
   await page.setViewportSize(SIZES[0]!);
 }
 
+/** They answer once that is saved, for which the page waits two seconds at most: on a busy machine the simulation may need as long again to begin. */
+const ANSWER = { timeout: 20_000 };
+
 /** The least that may be named, which the page says to whoever writes less: many leave at once. */
 async function nameTheLeast(page: Page): Promise<void> {
   await pay(page).fill('1');
@@ -57,7 +60,7 @@ test('an executive is bargained with by keyboard alone, while time stands still;
   const first = Number(/€\s([\d.]+) al mese/.exec((await asked(page).getByTestId('bargain').textContent())!)![1]!.replaceAll('.', ''));
   await pay(page).fill(String(Math.round(first * 0.98)));
   await page.keyboard.press('Enter');
-  await expect(said(page)).toBeFocused();
+  await expect(said(page)).toBeFocused(ANSWER);
   await expect(said(page)).toContainText(/accetta: |ti viene incontro: |non scende oltre: /);
   await isWhole(page);
   // A second Enter hires nobody.
@@ -95,7 +98,7 @@ test('whoever is asked too much leaves: it is said, and then in the list and on 
       await nameTheLeast(page);
       if (i === 0) await expect(asked(page).getByTestId('likely')).toHaveText('Rischioso: può lasciar perdere');
       await propose(page).click();
-      await expect(said(page)).toBeFocused();
+      await expect(said(page)).toBeFocused(ANSWER);
       if ((await said(page).textContent())!.includes('lascia perdere')) name = who;
     }
     if (name === '') await page.keyboard.press('Escape');
@@ -127,7 +130,7 @@ test('who is to lead a new company comes on the terms agreed, from their card', 
   await expect(pay(page)).toBeFocused();
   await isWhole(page);
   await propose(page).click();
-  await expect(said(page)).toBeFocused();
+  await expect(said(page)).toBeFocused(ANSWER);
   test.skip((await said(page).textContent())!.includes('lascia perdere'), 'they have left');
   const agreed = /€\s[\d.]+ al mese/.exec((await said(page).textContent())!)![0];
   await asked(page).getByRole('button', { name: /^(Scegli|Accetta quello che chiede)$/ }).click();
@@ -159,7 +162,7 @@ test('a board votes on somebody on the terms agreed, and not on those first aske
     await few.nth(i).click();
     await asked(page).getByRole('button', { name: /^Tratta con / }).click();
     await propose(page).click();
-    await expect(said(page)).toBeFocused();
+    await expect(said(page)).toBeFocused(ANSWER);
     const words = (await said(page).textContent())!;
     if (/accetta: |ti viene incontro: /.test(words)) agreed = /€\s[\d.]+ al mese/.exec(words)![0];
     else await page.keyboard.press('Escape');
@@ -180,7 +183,7 @@ test('who opens the page again as soon as they have read an answer finds that an
   await talk.click();
   await nameTheLeast(page);
   await propose(page).click();
-  await expect(said(page)).toBeFocused();
+  await expect(said(page)).toBeFocused(ANSWER);
   const hasLeft = (await said(page).textContent())!.includes('lascia perdere'), agreed = hasLeft ? '' : /€\s[\d.]+ al mese/.exec((await said(page).textContent())!)![0];
   await page.reload();
   await page.getByTestId('resume').getByRole('button').click();

@@ -795,6 +795,21 @@ export const WORLDS: Record<string, () => World> = {
     if (!w.companyIds.map((id) => w.companies[id]!).some((c) => c.listed && c.holding === undefined && isOfWeight(w, c) && take(w, player, c, 0.52))) throw new Error('nobody has so much of a listed company');
     return w;
   },
+  /** Married to a child of the head of a great family, who is very old: what comes then is of husband or wife. */
+  lifeInLaws() {
+    const { w, player } = firstDay(), mine = w.dynasty!.familyId;
+    neverStop(w);
+    w.pack.params.lifeEvents.perYear = 0;
+    const pairs = Object.keys(w.houses).map(Number).filter((id) => id !== mine).flatMap((id) => {
+      const { headId } = w.houses[id]!, child = kinOf(w, headId).children.find((one) => spouseOf(w, one) === null && age(w, w.persons[one]!) >= 25 && age(w, w.persons[one]!) <= 50);
+      return child === undefined ? [] : [{ headId, child }];
+    });
+    const [{ headId, child }] = pairs as [{ headId: Id; child: Id }];
+    beginWedding(w, player, child, { ownWorth: 0, warmth: 80 });
+    // Nobody lives beyond such an age: they die on the first day on which it is asked.
+    w.persons[headId]!.birthDay = w.day - Math.round(120.5 * 365.2425);
+    return w;
+  },
   /** Of all that one remembers something has just happened: a mother has died, a child was born, one who has grown and left has married. */
   lifeGreatDays() {
     const w = atHome(), me = w.playerId!, { parents, children } = kinOf(w, me);

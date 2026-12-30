@@ -18,7 +18,7 @@ I numeri con l'asterisco (*) possono cambiare con la taratura.
 
 ### 1. Guarda chi sono
 
-1. Comincia una partita con un personaggio ricco: arrivi prima alle cose da provare.
+1. Comincia una partita con un personaggio ricco: arrivi prima alle cose da provare. In *Panoramica*, sotto **Da dove cominciare**, c'è già la strada per queste famiglie.
 2. Apri *Famiglia*, poi **Grandi famiglie**. A sinistra c'è l'elenco. Lo puoi ordinare per nome, prestigio, quanto possiedono o aziende.
 3. Scegli una famiglia. A destra leggi perché conta, chi ne fa parte, le sue aziende e come sta con la tua.
 4. Premi **Albero** per vedere nonni, figli e matrimoni.
@@ -32,7 +32,7 @@ I numeri con l'asterisco (*) possono cambiare con la taratura.
 ### 3. Sposa qualcuno di loro
 
 1. Invita una persona di una grande famiglia, e fai passare qualche mese insieme.
-2. Prima delle nozze leggi che cosa cambia: le due famiglie diventano alleate. Le loro aziende però restano a chi porta il loro nome: a chi sposi va solo la sua parte dei soldi.
+2. Prima delle nozze leggi che cosa cambia: le due famiglie diventano alleate. Le loro aziende però restano a chi porta il loro nome: a chi sposi va solo la sua parte dei soldi. Il giorno che eredita leggi quanto, e da chi.
 3. Torna su **Grandi famiglie**: trovi da quando siete alleati, perché, e che cosa vi dà.
 4. **Senza matrimonio** si può lo stesso: dopo dieci anni* da soci il gioco te lo dice, e premi **Proponi un'alleanza**. Vale solo se l'azienda dura.
 
@@ -40,7 +40,7 @@ I numeri con l'asterisco (*) possono cambiare con la taratura.
 
 1. Il modo più rapido è separarsi. Prima di confermare leggi che comincia una lite, quanto può durare e quanto costerebbe la pace.
    Lo leggi anche prima di mandare via chi guida una di queste famiglie, e prima di comprare un'azienda dove ne hanno una parte.
-2. Per il primo anno* non vogliono sentir parlare di pace. Dopo, sulla loro pagina, premi **Offri la pace**: il prezzo scende con gli anni.
+2. Per il primo anno* non vogliono sentir parlare di pace. Dopo, sulla loro pagina, premi **Offri la pace**: il prezzo scende con gli anni. Se il bottone resta spento, lì sotto leggi che cosa fare prima.
 3. Guarda i voti nelle loro aziende: quando sono in dubbio, chi è in lite con te è più facile che stia contro.
 4. Premi **Cerca qualcun altro** e cerca uno di loro per nome: leggi perché dice di no.
 

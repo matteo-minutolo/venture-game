@@ -62,6 +62,64 @@ Dimmi soprattutto:
 
 Scelte fatte al posto tuo e cose da sapere: `docs/decisioni-strato-4d.md`.
 
+## In bozza, non ancora uscito: si parla di te
+
+**Quando ti conoscono in molti, si parla anche di quello che hai fatto.** Tu rispondi una volta sola, e poi va avanti da sé. Trovi tutto in *Vita pubblica*, nel menu.
+
+I numeri con l'asterisco (*) possono cambiare con la taratura.
+
+### Che cosa sapere
+
+- **Si parla solo di cose successe davvero nella tua partita**, nell'ultimo anno: una persona mandata via da un'azienda che guidavi, un fallimento, soci che ci hanno rimesso, un compenso alto mentre l'azienda perde soldi, una lite di famiglia, un matrimonio finito, un parente messo troppo in alto.
+- **Al massimo una volta l'anno***, e mai due volte della stessa cosa. Più ti conoscono e più ti fai vedere, più è facile che succeda.
+- **A volte si racconta più del vero**: circa una volta su quattro*. Il gioco te lo dice.
+- **Di chi fa vita riservata non si parla.** Se però diventi riservato adesso, per sei mesi* si può ancora parlare di te.
+- **Le risposte sono quattro.** Prima di scegliere leggi quanto è probabile che vada bene, e quanto ti costa.
+  - **Non rispondere**: ti costa tutto quello che hai letto, né più né meno. È quello che succede anche se lasci passare i giorni.
+  - **Dire che ti dispiace**: la metà* se va bene, lo stesso se va male. Va meglio quando la cosa è vera.
+  - **Spiegare**: un terzo* se va bene, un po' di più se va male.
+  - **Negare**: niente se va bene, il doppio* se va male. Conviene solo quando si racconta più del vero.
+- **Che cosa costa il silenzio**: follower, al massimo un quarto* di quelli che hai, un po' di fiducia e un po' di fama.
+- **Ci rimettono anche le aziende**: quelle che guidi e quelle a cui fai pubblicità, se vendono al pubblico. Per sei mesi* perdono un po' di clienti, che non tornano da soli. Se hai risposto male, chi ti paga per la pubblicità può sciogliere il contratto.
+- **Fino ai prossimi conti non puoi comprare o vendere le azioni di quelle aziende**: lo sai prima degli altri.
+- **Può succedere anche a chi fa pubblicità a una tua azienda.** Un avviso in basso ti dice chi e fino a quando si perdono clienti. Il tempo non si ferma. Puoi sciogliere il contratto: smetti di pagare, ma i clienti persi non tornano.
+- **Degli altri personaggi famosi** leggi nelle notizie al massimo sei cose l'anno*: contratti, premi e critiche.
+- **Persone e aziende vere non vengono mai criticate**, e di loro non si inventa niente.
+- **Nelle partite già cominciate** si può parlare di te, ma non degli altri: né nelle notizie, né di chi fa pubblicità alle tue aziende.
+
+### 1. Fai parlare di te
+
+1. Comincia una partita nuova con un personaggio famoso. Meglio se guidi un'azienda di moda, alimentari, media o turismo.
+2. Apri *Vita pubblica*, scegli **Molto presente** e premi **Comincia così**.
+3. Fai qualcosa di cui si possa parlare. La più semplice: sulla pagina di un'azienda che guidi, manda via un dirigente.
+4. Lascia correre il tempo. **Può volerci più di un anno, e non è detto che succeda**: se non ne parla nessuno, manda via un'altra persona e aspetta ancora.
+5. Quando succede il tempo si ferma. Leggi la carta in *Decisioni*, oppure apri *Vita pubblica*: in alto c'è **Che cosa si dice di te**. Puoi rispondere da una parte o dall'altra.
+6. Prima di rispondere, premi il nome sottolineato: ti porta dalla persona, o dall'azienda, di cui si parla.
+
+### 2. Rispondi
+
+1. Scegli una delle quattro risposte e conferma.
+2. In *Vita pubblica* leggi com'è andata, quanti follower ti è costata, quali aziende perdono clienti e fino a quando.
+3. Apri la pagina di un'azienda che guidi. Se ne risente, lo dice una riga sotto i numeri in alto. Quando è passata, la riga sparisce.
+
+### 3. Una critica a chi fa pubblicità alla tua azienda
+
+1. Sulla pagina della tua azienda premi **Cerca un testimonial** e scegli una persona inventata molto nota, che guida un'azienda in borsa.
+2. Lascia passare qualche anno, rinnovando il contratto. Succede di rado.
+3. Se arriva l'avviso in basso, premi **Vai all'azienda**. Leggi perché, e decidi se premere **Sciogli il contratto**.
+4. Non hai visto l'avviso? In *Notizie* scegli **Vita pubblica**: la critica è lì, con lo stesso bottone.
+
+### 4. Le occasioni
+
+Una o due volte l'anno può arrivare un'intervista, un invito, un premio, un libro. Scegli e leggi che cosa ti ha portato: follower, fiducia, o una persona nuova che hai conosciuto.
+
+Dimmi soprattutto:
+
+- quello che si diceva di te ti è sembrato giusto?
+- hai capito subito che cosa ti costava ogni risposta?
+- ti è venuta voglia di **non** farti conoscere?
+- le occasioni ti hanno fatto piacere, o ti hanno interrotto?
+
 ## Già uscito prima: tratta sul compenso
 
 **Quello che chiede chi assumi si può trattare**: il compenso e, se le vuole, le quote dell'azienda. Vale per chi guida, per i dirigenti e per i parenti.

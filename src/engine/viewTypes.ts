@@ -2103,7 +2103,7 @@ export interface BargainView {
   theirs: AskTerms;
   /** What the player has last named; null for nothing. It is what they say today, if they have said yes to it. */
   mine: AskTerms | null;
-  /** How far one may go: nobody comes for less than `least` of either of the two, and no more than `most` of either may be named. */
+  /** How far one may go: no less than `least` of either of the two, which is less than anybody comes for, and no more than `most` of either. */
   least: AskTerms;
   most: AskTerms;
   /** How a yes to those terms looks, if any are asked about and may be named; null otherwise. */
@@ -2115,4 +2115,6 @@ export interface BargainView {
   block: ErrorCode | null;
   /** What makes them give up more, and what makes them hold on, as far as the player can tell: what counts most first. */
   why: BargainWhys;
+  /** They have been asked for more than they had in mind to give, and are still there: if it is signed, they keep it in mind. */
+  isPushed?: true;
 }

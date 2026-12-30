@@ -40,8 +40,9 @@ describe('the figures of who founds, in the guide', () => {
 });
 
 test('the figures of bargaining, in the guide and in the decisions', () => {
-  const said = readFileSync('docs/decisioni-strato-4c.md', 'utf8'), { rounds, room, shutMonths } = rawFittizioIt.params.bargain;
+  const said = readFileSync('docs/decisioni-strato-4c.md', 'utf8'), { rounds, room, named, shutMonths } = rawFittizioIt.params.bargain;
   for (const text of [guide, said]) expect(text).toMatch(new RegExp(`risparmia al massimo il ${room.hire * 100}%`));
+  for (const text of [guide, said]) expect(text).toContain(`Puoi chiedere fino al ${named.hire * 100}%* in meno`);
   expect(guide).toContain(`Hai ${WORDS[rounds]} proposte*`);
   expect(said).toContain(`Puoi fare ${WORDS[rounds]} proposte`);
   // «Il mese dopo», here and on the page.

@@ -802,6 +802,17 @@ function stopForGood(client: SimClient, error: string): void {
   client.setSpeed(0);
 }
 
+/** The longest one waits for a save before something is shown. */
+const KEPT_WITHIN_MS = 1_000;
+/** Resolves once what has just been done is saved, or as soon as that has taken too long: nobody waits for the disk. */
+export async function keptByNow(): Promise<void> {
+  const { autosave } = useStore.getState();
+  if (autosave === null) return;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  await Promise.race([autosave.settled(), new Promise<void>((resolve) => { timer = setTimeout(resolve, KEPT_WITHIN_MS); })]);
+  clearTimeout(timer);
+}
+
 /** Has the simulation do something, and brings everything on show up to date. */
 async function carryOut(command: Command, { quiet = false }: { quiet?: boolean } = {}): Promise<{ ok: true; companyId?: Id } | { ok: false; error: Refusal }> {
   const { getState: get, setState: set } = useStore;
@@ -817,6 +828,8 @@ async function carryOut(command: Command, { quiet = false }: { quiet?: boolean }
   if (get().client === client) {
     // Before anything is shown, so that it is not called saved.
     if (result.ok) get().autosave?.acted();
+    // Whoever has had an answer has had it.
+    if (result.ok && (command.c === 'nameTerms' || command.c === 'leaveTalks')) get().autosave?.atOnce();
     const { marks } = get();
     // The marks already known are not asked for again.
     if (result.ok && command.c === 'setLogo' && marks !== null) set({ marks: withLogo(marks, command.companyId, command.logo) });

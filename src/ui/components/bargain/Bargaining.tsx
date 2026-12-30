@@ -20,20 +20,21 @@ const UNIT: Record<What, string> = { payM: '€', sharesPermille: '%' };
 /** What they have said, with who they are and what may have moved them. */
 function Answer({ said, name, payer, box }: { said: Said; name: string; payer: Payer; box: RefObject<HTMLDivElement> }) {
   const remembers = useRelationsCount();
-  const { how, terms, why, untilIso } = said, words = { name, terms: termsText(terms), date: untilIso === null ? '' : fmtDate(untilIso) };
+  const { how, terms, why, untilIso, isPushed } = said, words = { name, terms: termsText(terms), date: untilIso === null ? '' : fmtDate(untilIso) };
   const reasons = why.map(({ side, what }) => t.why[side][what]);
   return (
     <div ref={box} className={`bargain-said said-${how}`} role="status" tabIndex={-1}>
       <strong>{fill(how === 'stays' ? t.said.stays[payer] : t.said[how], words)}</strong>
       {reasons.length > 0 && <span className="quiet">{fill(t.why.says, { why: reasons.join(', e ') })}</span>}
       {how === 'left' && remembers && <span className="quiet">{t.said.leftRemembers}</span>}
+      {how !== 'left' && isPushed && remembers && <span className="quiet">{t.said.pushed}</span>}
     </div>
   );
 }
 
 /** One of the figures: written, or moved. */
 function Field({ line: { what, min, max, step }, text, value, onText, inputRef }: { line: Line; text: string; value: number | null; onText(text: string): void; inputRef?: RefObject<HTMLInputElement> }) {
-  const id = useId(), isWrong = value === null, end = Math.ceil(min / step) * step;
+  const id = useId(), isWrong = value === null;
   return (
     <div className="bargain-field">
       <label htmlFor={id}>{LABEL[what]}</label>
@@ -41,7 +42,7 @@ function Field({ line: { what, min, max, step }, text, value, onText, inputRef }
         <input ref={inputRef} id={id} className="num" inputMode="decimal" autoComplete="off" value={text} aria-invalid={isWrong} aria-describedby={isWrong ? `${id}-range` : undefined} onChange={(e) => onText(e.target.value)} />
         <span aria-hidden="true">{UNIT[what]}</span>
       </span>
-      <input type="range" aria-label={LABEL[what]} min={end} max={max} step={step} value={value ?? end} aria-valuetext={value === null ? undefined : figure(what, value)} onChange={(e) => onText(written(what, Number(e.target.value)))} />
+      <input type="range" aria-label={LABEL[what]} min={min} max={max} step={step} value={value ?? min} aria-valuetext={value === null ? undefined : figure(what, value)} onChange={(e) => onText(written(what, Number(e.target.value)))} />
       {isWrong && <p id={`${id}-range`} className="error">{fill(t.range, { least: figure(what, min), most: figure(what, max) })}</p>}
     </div>
   );

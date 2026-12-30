@@ -86,7 +86,8 @@ describe('the confirmation', () => {
     const [cmd] = named(page.commands) as [Extract<Command, { c: 'nameTerms' }>];
     expect(cmd).toMatchObject({ post: POST, personId: 602 });
     expect(cmd.payM).toBeLessThan(6_000_00);
-    expect(cmd.payM).toBeGreaterThan(5_280_00);
+    // Not far: where to ask so much is no great risk yet.
+    expect(cmd.payM).toBeGreaterThanOrEqual(5_600_00);
     expect(cmd.sharesPermille).toBeLessThan(300);
   });
 
@@ -99,12 +100,13 @@ describe('the confirmation', () => {
     expect(word()).toBe('Probabile che accetti');
     await page.write(pay(), '5.400');
     expect(word()).toBe('Incerto');
-    await page.write(part(), '26,5');
+    await page.write(pay(), '5.000');
+    await page.write(part(), '25');
     expect(word()).toBe('Rischioso: può lasciar perdere');
     expect(button('Fai la proposta').getAttribute('aria-disabled')).toBe('false');
     // Below what nobody would take one is told so, and stopped.
     await page.write(pay(), '3.000');
-    expect(text(dialog())).toContain('Scegli da € 5.280 a € 6.720');
+    expect(text(dialog())).toContain('Scegli da € 4.800 a € 6.720');
     expect(button('Fai la proposta').getAttribute('aria-disabled')).toBe('true');
     fireEvent.click(button('Fai la proposta'));
     // Nor is more money for a part hardly less: it would be worth more than what they ask.
@@ -133,6 +135,23 @@ describe('the confirmation', () => {
     expect(named(page.commands)).toMatchObject([{ payM: 5_500_00, sharesPermille: 275 }]);
   });
 
+  test('the slider and the figure begin from the same least, a round one, whatever they ask', async () => {
+    const first = { payM: 2_933_00, sharesPermille: 131 }, page = await table([], { first });
+    await page.press('Tratta con Aldo Pini');
+    for (const [field, label] of [[pay(), 'Compenso al mese'], [part(), 'Quote dell’azienda']] as const) {
+      const slider = inside().getByRole<HTMLInputElement>('slider', { name: label });
+      fireEvent.change(slider, { target: { value: slider.min } });
+      await page.reply();
+      expect(field.getAttribute('aria-invalid')).toBe('false');
+      const least = field.value;
+      await page.write(field, '1');
+      expect(text(dialog())).toContain(`Scegli da ${label === 'Compenso al mese' ? '€ ' : ''}${least}`);
+      await page.write(field, least);
+      expect([field.getAttribute('aria-invalid'), slider.value]).toEqual(['false', slider.min]);
+      expect(Number(slider.min) % Number(slider.step)).toBe(0);
+    }
+  });
+
   test('a yes: said in plain words, with why, under the keyboard; what is confirmed is what was agreed', async () => {
     const page = await table(['yes']);
     await page.press('Tratta con Aldo Pini');
@@ -145,6 +164,7 @@ describe('the confirmation', () => {
     expect(document.activeElement).toBe(said);
     expect(inside().queryByRole('textbox')).toBeNull();
     expect(text(dialog())).toContain('Vale fino al 31 gen 2027.');
+    expect(text(dialog())).not.toContain('tirato sul prezzo');
     await page.press('Conferma');
     expect(page.commands.at(-1)).toMatchObject({ c: 'proposeMotion', payM: 5_700_00, sharesPermille: 280 });
     expect(page.onDone).toHaveBeenCalledWith('Fatto.', { payM: 5_700_00, sharesPermille: 280 });
@@ -159,6 +179,7 @@ describe('the confirmation', () => {
     expect(text(inside().getByRole('status'))).toContain('Aldo Pini ti viene incontro: € 5.700 al mese e il 28,5% dell’azienda.');
     expect(document.activeElement).toBe(inside().getByRole('status'));
     expect(text(dialog())).toContain('Puoi fare ancora una proposta.');
+    expect(text(inside().getByRole('status'))).toContain('Se vi accordate, si ricorderà un po’ che hai tirato sul prezzo.');
     // The next begins between what was named and what they have come to.
     expect(pay().value).toBe('5.550');
     expect(button('Accetta quello che chiede')).toBeTruthy();
@@ -207,6 +228,12 @@ describe('the confirmation', () => {
     expect(inside().queryByRole('button', { name: /^Tratta/ })).toBeNull();
     await page.press('Conferma');
     expect(page.commands).toMatchObject([{ payM: 5_700_00, sharesPermille: 285 }]);
+  });
+
+  test('where others decide it is said that it is enough to propose it in time', async () => {
+    await table([], { change: { theirs: { payM: 5_700_00, sharesPermille: 285 }, mine: { payM: 5_700_00, sharesPermille: 285 }, roundsLeft: 1, untilIso: '2027-01-31' }, about: () => ({ title: 'T', text: 'X', facts: [], done: '', isVoted: true }) });
+    expect(text(dialog())).toContain('Se lo proponi entro il 31 gen 2027, vale anche dopo.');
+    expect(text(dialog())).not.toContain('Vale fino al');
   });
 
   test('of somebody who had left already it is said, and there is nothing to confirm', async () => {

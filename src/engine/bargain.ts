@@ -17,8 +17,8 @@ import { matterOf } from './sought';
 import { foretelling, leverOf } from './traits';
 import type { AskTerms, BargainCommand, CommandResult, Day, Id, SoughtPost, Talks, World } from './types';
 
-/** The numbers of bargaining; those of a game begun before there was any are not in its pack, and are read from a copy that never changes. */
-export const bargainRules = (w: World): BargainParams => w.pack.params.bargain ?? BARGAIN_OF_BEFORE;
+/** The numbers of bargaining; those of a game begun before there was any, or before there were them all, are not in its pack, and are read from a copy that never changes. */
+export const bargainRules = (w: World): Omit<Required<BargainParams>, 'leaves'> => ({ ...BARGAIN_OF_BEFORE, ...w.pack.params.bargain });
 
 const clamp = (x: number, min: number, max: number) => Math.min(max, Math.max(min, x));
 
@@ -30,6 +30,8 @@ const PAY_STEP = 50_00;
 const AS_GOOD = 0.005;
 /** The part of what a hard deal weighs, to whoever has left, and to whoever came to it after having been asked too much. */
 const LEFT = 0.5, PUSHED = 0.25;
+/** It is risky where so many would leave. */
+const RISKY = 0.25;
 
 /** What makes somebody give up more or less of what they ask, but for what is drawn (`BargainParams.moves`). */
 export type BargainWhy = 'opinion' | 'character' | 'others' | 'skill';
@@ -126,29 +128,45 @@ export function whysOf(w: World, matter: Matter): BargainWhys {
   return { helps: told.filter(({ by }) => by > 0).map(({ why }) => why), hinders: told.filter(({ by }) => by < 0).map(({ why }) => why) };
 }
 
-/** How much they would give up of what they first ask, 0..1 of the room there is (`BargainParams.room`). It is theirs alone: no page may tell it. */
-export function mindOf(w: World, matter: Matter): number {
-  const { y, m } = ymd(matter.since), season = 4 * y + Math.floor((m - 1) / 3);
-  return clamp(bargainRules(w).moves.drawn * hash01(w.seed, matter.otherId, MIND_DRAW, companyOfPost(matter.post), season) + inclined(w, matter), 0, 1);
+/** What is drawn of them for that company, in that season: `which`, 0 for what they have in mind and 1 for how much they bear. */
+function drawnOf(w: World, { otherId, post, since }: Matter, which: 0 | 1): number {
+  const { y, m } = ymd(since), season = 4 * y + Math.floor((m - 1) / 3);
+  return which === 0 ? hash01(w.seed, otherId, MIND_DRAW, companyOfPost(post), season) : hash01(w.seed, otherId, MIND_DRAW, companyOfPost(post), season, which);
 }
 
-/** How much those terms ask them to give up, in the same measure: over 1 nobody says yes, as when one of the two alone is cut by more than the room there is, whatever is given on the other. */
+/** How much they would give up of what they first ask, 0..1 of the room there is (`BargainParams.room`). It is theirs alone: no page may tell it. */
+export function mindOf(w: World, matter: Matter): number {
+  return clamp(bargainRules(w).moves.drawn * drawnOf(w, matter, 0) + inclined(w, matter), 0, 1);
+}
+/** How far beyond that one may ask before they leave, in the same measure: theirs alone too. */
+export function patienceOf(w: World, matter: Matter): number {
+  const [least, most] = bargainRules(w).patience;
+  return least + (most - least) * drawnOf(w, matter, 1);
+}
+
+/** How much those terms ask them to give up, in the same measure: over 1 nobody says yes, as when one of the two alone is cut by more than the room there is, whatever is given on the other: it is asked too much by as much as that one counts for. */
 function askedToGive(w: World, { kind, first, worth }: Matter, terms: AskTerms): number {
   const room = bargainRules(w).room[kind];
   const cut = (what: keyof AskTerms) => (first[what] === 0 ? 0 : 1 - terms[what] / first[what]);
   // A figure is rounded to what can be paid, or given.
   const beyond = Math.max(cut('payM'), cut('sharesPermille') - (first.sharesPermille === 0 ? 0 : 0.5 / first.sharesPermille)) - room;
-  return Math.max((1 - worth(terms)) / room, beyond > 1e-9 ? 1 + beyond / room : 0);
+  const counts = first.payM > 0 && first.sharesPermille > 0 ? 0.5 : 1;
+  return Math.max((1 - worth(terms)) / room, beyond > 1e-9 ? 1 + (counts * beyond) / room : 0);
 }
 
-/** How it looks before those terms are named, by what the player may know alone: likely if most who look so would say yes, risky if many would leave. */
+/** What may be drawn of them, in as many parts as tell one word from another. */
+const SAMPLES = Array.from({ length: 20 }, (_, i) => (i + 0.5) / 20);
+
+/** How it looks before those terms are named, by what the player may know alone: likely if most who look so would say yes, risky if not a few would leave. */
 export function likelyOf(w: World, matter: Matter, terms: AskTerms): RiskWord {
-  const { moves: { drawn }, leaves } = bargainRules(w), [risky, likely] = w.pack.params.setbacks.words;
+  const { moves: { drawn }, patience: [least, most] } = bargainRules(w), [, likely] = w.pack.params.setbacks.words;
   const wanted = askedToGive(w, matter, terms), sure = foretelling(w.playerId!, () => inclined(w, matter));
   /** How many of those who look so would give up less than that. */
   const under = (part: number) => (part <= 0 ? 0 : part > 1 ? 1 : drawn === 0 ? Number(sure < part) : clamp((part - sure) / drawn, 0, 1));
   if (1 - under(wanted) >= likely) return 'likely';
-  return under(wanted - leaves) >= risky ? 'risky' : 'open';
+  // Whatever they have in mind, and whatever they bear.
+  const leave = SAMPLES.reduce((sum, u) => sum + clamp((wanted - clamp(drawn * u + sure, 0, 1) - least) / (most - least), 0, 1), 0) / SAMPLES.length;
+  return leave >= RISKY ? 'risky' : 'open';
 }
 
 /** What they come down to, going some of the way to what was named and never under what they have in mind. */
@@ -192,14 +210,14 @@ function nameTerms(w: World, { post, personId, payM, sharesPermille }: Extract<B
   if (block !== null) return { ok: false, error: block };
   const { first, kind } = matter!, named: AskTerms = { payM, sharesPermille }, before = talksOf(w, post, personId);
   if (!areTerms(w, matter!, before?.theirs ?? first, named)) return { ok: false, error: 'invalidAmount' };
-  const { days, leaves } = bargainRules(w);
+  const { days } = bargainRules(w);
   const talks: Talks = before ?? { post: structuredClone(post), personId, first, theirs: first, rounds: 0, since: w.day, until: Math.min(w.day + days, monthEnd(w.day)) };
   if (before === null) (w.player!.talks ??= []).push(talks);
   talks.rounds += 1;
   talks.mine = named;
   const wanted = askedToGive(w, matter!, named), mind = mindOf(w, matter!);
   if (wanted <= mind) talks.theirs = { ...named };
-  else if (wanted - mind > leaves) {
+  else if (wanted - mind > patienceOf(w, matter!)) {
     shut(w, talks, kind);
     note(w, personId, w.playerId!, 'hardDeal', companyOfPost(post) || undefined, undefined, LEFT);
   } else {

@@ -1,7 +1,7 @@
 /** Bargaining over what somebody asks, in the confirmation itself: with an executive, with who is to lead a company, and with who leaves. Names and figures are read in the page: what each would give up is for the game to choose. */
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
-import { beginCompany, openWorld, watchErrors } from './helpers';
+import { beginCompany, newGame, openWorld, watchErrors } from './helpers';
 
 const SIZES = [{ width: 1280, height: 720 }, { width: 1920, height: 1080 }];
 const asked = (page: Page) => page.getByRole('dialog').last();
@@ -28,7 +28,7 @@ async function isWhole(page: Page): Promise<void> {
   await page.setViewportSize(SIZES[0]!);
 }
 
-/** The least that they would hear of, which the page says to whoever writes less. */
+/** The least that may be named, which the page says to whoever writes less: many leave at once. */
 async function nameTheLeast(page: Page): Promise<void> {
   await pay(page).fill('1');
   const least = /Scegli da €\s([\d.]+) a /.exec((await asked(page).getByText(/^Scegli da /).textContent())!)![1]!;
@@ -50,7 +50,7 @@ test('an executive is bargained with by keyboard alone, while time stands still;
   await page.keyboard.press('Enter');
   await expect(pay(page)).toBeFocused();
   await expect(asked(page)).toContainText('Se lascia perdere, potrete riparlarne solo il mese prossimo.');
-  await expect(asked(page).getByTestId('likely')).toHaveText(/^(Probabile che accetti|Incerto|Rischioso: può lasciar perdere)$/);
+  await expect(asked(page).getByTestId('likely')).toHaveText(/^(Probabile che accetti|Incerto)$/);
   await isWhole(page);
 
   // A little less than they ask: whoever is not far from it says yes, or comes some of the way.
@@ -93,6 +93,7 @@ test('whoever is asked too much leaves: it is said, and then in the list and on 
       await talk.click();
       await expect(propose(page)).toBeVisible();
       await nameTheLeast(page);
+      if (i === 0) await expect(asked(page).getByTestId('likely')).toHaveText('Rischioso: può lasciar perdere');
       await propose(page).click();
       await expect(said(page)).toBeFocused();
       if ((await said(page).textContent())!.includes('lascia perdere')) name = who;
@@ -166,5 +167,28 @@ test('a board votes on somebody on the terms agreed, and not on those first aske
   await asked(page).getByRole('button', { name: /^(Conferma|Accetta quello che chiede)$/ }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(page.getByTestId('waiting-motions')).toContainText(`Chiede ${agreed}`);
+  expect(errors).toEqual([]);
+});
+
+test('who opens the page again as soon as they have read an answer finds that answer, and no more proposals than they had', async ({ page }) => {
+  const errors = watchErrors(page);
+  // The game itself, with its saves: the ready-made worlds have none.
+  await newGame(page, { start: 'large' });
+  await beginCompany(page, 'Carriera', 'Officine Riva');
+  await page.getByRole('button', { name: 'Avanti: chi la guida' }).click();
+  const talk = page.locator('.found-leaders').getByRole('button', { name: /^Tratta con / }).first(), name = (await talk.getAttribute('aria-label'))!.replace('Tratta con ', '');
+  await talk.click();
+  await nameTheLeast(page);
+  await propose(page).click();
+  await expect(said(page)).toBeFocused();
+  const hasLeft = (await said(page).textContent())!.includes('lascia perdere'), agreed = hasLeft ? '' : /€\s[\d.]+ al mese/.exec((await said(page).textContent())!)![0];
+  await page.reload();
+  await page.getByTestId('resume').getByRole('button').click();
+  // What was being founded is still there, at the step where they were.
+  await page.getByRole('link', { name: /^Carriera/ }).click();
+  await page.getByRole('link', { name: 'Fonda un’azienda' }).click();
+  await expect(page.getByRole('heading', { name: 'Chi la guida ogni giorno?' })).toBeVisible();
+  if (hasLeft) await expect(page.getByTestId('talks-shut')).toContainText(`${name} ha lasciato perdere`);
+  else await expect(page.locator('.found-leader').filter({ hasText: name })).toContainText(agreed);
   expect(errors).toEqual([]);
 });

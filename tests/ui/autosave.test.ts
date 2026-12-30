@@ -105,6 +105,25 @@ describe('the automatic save', () => {
     expect(g.packs).toHaveLength(3);
   });
 
+  test('of what is not to be undone is made at once, whether time runs or not, and right after another', async () => {
+    const g = game();
+    g.autosave.acted();
+    g.autosave.atOnce();
+    expect(g.packs).toHaveLength(1);
+    await g.packs[0]!.resolve();
+    g.autosave.acted();
+    g.autosave.atOnce();
+    expect(g.packs).toHaveLength(2);
+    // While one is under way: again, as soon as it is over.
+    g.autosave.acted();
+    g.autosave.atOnce();
+    expect(g.packs).toHaveLength(2);
+    await g.packs[1]!.resolve();
+    expect(g.packs).toHaveLength(3);
+    await g.packs[2]!.resolve();
+    expect(g.autosave.hasUnsaved()).toBe(false);
+  });
+
   test('on a pause while one is under way is made once more, after it', async () => {
     const g = game();
     g.day('2027-02-11');

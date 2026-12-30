@@ -18,8 +18,8 @@ import { figure } from './terms';
 import type { What } from './terms';
 import { useTable } from './useTable';
 
-/** `command`: absent where to confirm is only to choose; `action`: what its button says, if not the usual. */
-export type About = Omit<Proposal, 'command' | 'board'> & { command?: Command; action?: string };
+/** `command`: absent where to confirm is only to choose; `action`: what its button says, if not the usual; `isVoted`: it is others who decide, later. */
+export type About = Omit<Proposal, 'command' | 'board'> & { command?: Command; action?: string; isVoted?: boolean };
 /** A figure of the terms as it is now, and beside it what it was. */
 export type Figure = (what: What) => ReactNode;
 
@@ -59,7 +59,7 @@ export function BargainConfirm({ post, person, asked, about, payer = 'us', face,
     const was = view?.first[what] ?? terms[what], is = figure(what, terms[what]), before = figure(what, was);
     return !hasTalked || is === before ? is : <>{is} <span className="quiet bargain-before">{fill(t.before[payer], { was: before })}</span></>;
   };
-  const { title, text, facts, note, command, refusals, quiet, done, action = it.common.confirm } = about(terms, figureOf, hasTalked);
+  const { title, text, facts, note, command, refusals, quiet, done, action = it.common.confirm, isVoted = false } = about(terms, figureOf, hasTalked);
   const act = async () => {
     if (command === undefined) return null;
     const refusal = await run(command, { quiet });
@@ -67,7 +67,7 @@ export function BargainConfirm({ post, person, asked, about, payer = 'us', face,
   };
   /** They may still name something: to take what is said now is the other way. */
   const isNaming = isShown && view.block === null && said?.how !== 'yes';
-  const until = hasTalked && view.untilIso !== null ? fill(t.until, { date: fmtDate(view.untilIso) }) : null;
+  const until = hasTalked && view.untilIso !== null ? fill(isVoted ? t.untilVoted : t.until, { date: fmtDate(view.untilIso) }) : null;
   return (
     <Dialog
       title={title} text={!hasLeft ? text : said === null ? bargainBlocks.talksShut : ''} facts={hasLeft ? [] : facts} note={hasLeft ? undefined : [until, note].filter(Boolean).join(' ') || undefined}

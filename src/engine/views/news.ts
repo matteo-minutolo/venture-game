@@ -1,5 +1,4 @@
 /** What is told of the log: which details, and to whom. */
-import { seenOpinion } from '../bonds';
 import { isoFromDay } from '../calendar';
 import { holdersOf, isFounder } from '../captable';
 import { isOfPerson, readMarks } from '../marks';
@@ -10,7 +9,7 @@ import { hasPartOf } from '../news';
 import { personName, whoIs } from '../people';
 import { ownFrom } from '../reigns';
 import { holdsPost } from '../roles';
-import { courseCounts } from '../teamViews';
+import { courseCounts, reasonsToTell } from '../teamViews';
 import { ESTATE_NEWS, FAMILY_NEWS, HOLDING_NEWS, HOUSE_NEWS, PUBLIC_NEWS } from '../types';
 import type { Ability, Company, Day, Id, Lean, News, NewsKind, World } from '../types';
 import type { HolderRef, LeanView, LifeChange, NewsView, LifePerson, MarkView } from '../viewTypes';
@@ -258,7 +257,7 @@ export function foundersOf(w: World, c: Company, since = c.foundedDay): HolderRe
 
 /** Of what they think of the player what weighs most that way, of all that had happened by that day: as they see it now, for the log does not keep it. */
 const reasonOf = (w: World, { who, way, why }: Lean, day: Day): LeanView['reason'] => (why !== 'opinion' ? undefined
-  : seenOpinion(w, who)?.reasons.find(({ value, day: since }) => (value > 0) === (way === 'helped') && (since === null || since <= day))?.kind);
+  : reasonsToTell(w, who).find(({ value, day: since }) => (value > 0) === (way === 'helped') && (since === null || since <= day))?.kind);
 
 /** Since when there has been between the two families what counted that day; null if it is over, or something else has come in its place. */
 function tieSince(w: World, { who, way, towards }: Lean, day: Day): string | null {

@@ -245,7 +245,7 @@ describe('what somebody thinks of the player', () => {
       unmount();
       return first;
     });
-    expect(new Set(said).size).toBe(6);
+    expect(new Set(said).size).toBe(7);
     useStore.setState({ params: { personId: PERSON_WHO_THINKS.id, ask: true } });
     show(of('possible'));
     expect(document.activeElement?.textContent).toBe('Che cosa puoi fare');

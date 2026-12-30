@@ -18,8 +18,8 @@ export const publicPage = {
   moves: {
     up: 'La tua popolarità sale: {why}.', down: 'La tua popolarità scende: {why}.', still: 'La tua popolarità è stabile.',
     why: {
-      up: { company: 'guidi {company}, che conoscono in molti', fame: 'fra gli imprenditori hai molta fama', rich: 'il tuo patrimonio è fra i più grandi', house: 'la tua è una grande famiglia', shown: 'ti fai vedere' },
-      down: { company: 'non guidi più un’azienda conosciuta come prima', fame: 'fra gli imprenditori la tua fama è scesa', rich: 'il tuo patrimonio non è più fra i più grandi', house: 'la tua famiglia conta meno di prima', shown: 'ti fai vedere meno di prima' },
+      up: { company: 'guidi {company}, che conoscono in molti', fame: 'fra gli imprenditori hai molta fama', rich: 'il tuo patrimonio è fra i più grandi', house: 'la tua è una grande famiglia', shown: 'ti fai vedere', time: 'è questione di tempo' },
+      down: { company: 'non guidi più un’azienda conosciuta come prima', fame: 'fra gli imprenditori la tua fama è scesa', rich: 'il tuo patrimonio non è più fra i più grandi', house: 'la tua famiglia conta meno di prima', shown: 'ti fai vedere meno di prima', time: 'con il tempo la gente dimentica' },
     },
   },
 

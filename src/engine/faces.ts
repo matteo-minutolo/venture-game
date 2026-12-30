@@ -137,8 +137,9 @@ const addsTo = (w: World, { c, weight, byCompany, has, left }: Buyer, face: Face
 export const gainOf = (w: World, c: Company, personId: Id): Cents => { const buyer = buyerOf(w, c, personId); return Math.round(buyer.value * addsTo(w, buyer, faceOf(w, personId))); };
 /** The same as a part of what it sells in a year: what one may expect, within so much. */
 export function moreFrom(w: World, c: Company, personId: Id, lent?: Company[], buyer = buyerOf(w, c, personId)): { low: number; high: number } {
-  const part = yearOfGrowth(w, c) * addsTo(w, buyer, faceOf(w, personId, lent)), to = (x: number) => Math.round(1000 * x) / 1000;
-  return { low: to((1 - ABOUT) * part), high: to((1 + ABOUT) * part) };
+  const part = yearOfGrowth(w, c) * addsTo(w, buyer, faceOf(w, personId, lent)), high = (1 + ABOUT) * part, steps = high >= 0.02 ? 100 : 1000;
+  // By hundredths, and by tenths of these where there is little: a figure that nobody can know is not told as if it were known.
+  return { low: Math.floor(steps * (1 - ABOUT) * part) / steps, high: Math.max(0, Math.ceil(steps * high - 1e-9)) / steps };
 }
 /** How far what comes may be from what is told. */
 const ABOUT = 0.3;

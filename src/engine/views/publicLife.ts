@@ -42,9 +42,8 @@ function movesOf(w: World, { companyId, ...parts }: ReturnType<typeof partsOfMin
   const named = (why: MoveWhy) => (why === 'company' && companyId !== null ? { companyName: w.companies[companyId]!.name } : {});
   if (goal > now + MOVES) return all.filter(([, part]) => part >= MOVES).sort((a, b) => b[1] - a[1]).slice(0, 2).map(([why]) => ({ why, way: 'up', ...named(why) }));
   if (goal >= now - MOVES) return [];
-  const lessShown = before !== undefined && shown[before.presence] > shown[presence];
-  // Of who they lead no more nothing is kept: it is said only where what they lead today would not make them as known as they are.
-  return [...(lessShown ? [{ why: 'shown' as const, way: 'down' as const }] : []), ...(parts.company < now ? [{ why: 'company' as const, way: 'down' as const, ...named('company') }] : [])];
+  // Of what they were nothing is kept, but for how much they showed themself: that they led a larger company, or were richer, would be a guess.
+  return [{ why: before !== undefined && shown[before.presence] > shown[presence] ? 'shown' : 'time', way: 'down' }];
 }
 
 /** What being known brings to the largest of the companies they lead that sell to the public. */

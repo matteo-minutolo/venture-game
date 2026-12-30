@@ -2231,8 +2231,8 @@ export type Fit = 'good' | 'fair' | 'little';
 /** What somebody may be expected to bring in a year to a company whose face they are, as a part of its sales: nearly always between the two. */
 export interface Brings { low: number; high: number }
 
-/** What moves how known who is played is: the largest company they lead, their fame among entrepreneurs, a place among the richest, the name of a great family, that they show themself. */
-export type MoveWhy = 'company' | 'fame' | 'rich' | 'house' | 'shown';
+/** What moves how known who is played is: the largest company they lead, their fame among entrepreneurs, a place among the richest, the name of a great family, that they show themself; and time, by which who was better known is forgotten. */
+export type MoveWhy = 'company' | 'fame' | 'rich' | 'house' | 'shown' | 'time';
 export interface PopularityMove { why: MoveWhy; way: 'up' | 'down'; /** Of `company`. */ companyName?: string }
 
 /** A company that would pay who is played for their face, for so many years, at what it says today: `payM` is `theirs` of the talks, and `untilIso` null for one that has offered nothing yet. */

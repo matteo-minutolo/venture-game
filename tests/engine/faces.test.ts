@@ -370,7 +370,7 @@ describe('it is no way to take money out of one’s own companies', () => {
     // They are known for leading it already: they add half of what somebody else as well known would.
     const led = structuredClone(w);
     led.companies[c.id]!.ceoId = mkPerson(led).id;
-    expect(moreFrom(w, c, me).high / moreFrom(led, led.companies[c.id]!, me).high).toBeCloseTo(0.5, 1);
+    expect(gainOf(w, c, me) / gainOf(led, led.companies[c.id]!, me)).toBeCloseTo(0.5, 1);
     expect(12 * ownMost(w, c)).toBeLessThanOrEqual(gainOf(w, c, me));
     expect(ownMost(w, c)).toBeLessThanOrEqual(faceWorth(w, c, me));
     expect(sign(w, c, me, ownMost(w, c) + 1)).toEqual({ ok: false, error: 'ownTooDear' });
@@ -665,6 +665,8 @@ describe('what the pages read', () => {
     w.persons[me]!.repPublic = 0;
     expect(publicLifeView(w, me)!.moves[0]).toMatchObject({ way: 'up' });
     w.persons[me]!.repPublic = 1;
-    expect(publicLifeView(w, me)!.moves).toEqual([{ why: 'company', way: 'down', companyName: c.name }]);
+    expect(publicLifeView(w, me)!.moves).toEqual([{ why: 'time', way: 'down' }]);
+    Object.assign(w.player!.publicLife, { presence: 'normal', before: { presence: 'bold', until: w.day + 9 } });
+    expect(publicLifeView(w, me)!.moves).toEqual([{ why: 'shown', way: 'down' }]);
   });
 });

@@ -270,6 +270,7 @@ export const able: Arrange = (w, me) => {
 const HEADED = 3, HEAD_PART = 0.3, HEADED_WORTH: readonly [number, number] = [1_000_000_00, 40_000_000_00];
 /** A fifth of it is what fifths of five may cost who has three hundred million (houseTricks.ts). */
 const GROWN_WORTH: readonly [number, number] = [HEADED_WORTH[0], 285_000_000_00];
+const LISTED_WORTH: readonly [number, number] = [20_000_000_00, 5_000_000_000_00];
 
 /**
  * Puts them at the head of three growing companies of others, with a part of each: what they are like as a leader shows there from the first day,
@@ -278,6 +279,8 @@ const GROWN_WORTH: readonly [number, number] = [HEADED_WORTH[0], 285_000_000_00]
 export const headOfThree: Arrange = (w, me) => headOf(w, me, HEAD_PART, HEADED_WORTH, (c) => !c.listed && c.stage === 'growth');
 /** The same of three that sell to everybody: what is known of who leads them, and of whoever is in their advertising, counts there more than anywhere. With that part of each; `grown`: of three that have grown, and earn something. */
 export const headOfThreeShops = (part = HEAD_PART, grown = false): Arrange => (w, me) => headOf(w, me, part, grown ? GROWN_WORTH : HEADED_WORTH, (c) => !c.listed && !isHolding(c) && c.stage === (grown ? 'mature' : 'growth') && sellsToPublic(w, c) >= 0.8 && (!grown || annualProfit(c) > 0));
+/** The same of three on the market that sell to everybody: there who leads them may trade in their shares, when nothing keeps them from it. */
+export const headOfThreeListed = (part = HEAD_PART): Arrange => (w, me) => headOf(w, me, part, LISTED_WORTH, (c) => c.listed && !isHolding(c) && sellsToPublic(w, c) >= 0.8);
 /** The same of three that have grown, with that part of each and nobody who has as much: their good years are to the credit of a name (prestige.ts), and those of companies still growing are not. */
 export const headOfThreeGrown = (part: number): Arrange => (w, me) => headOf(w, me, part, GROWN_WORTH, (c) => isEstablished(c) && !isHolding(c) && Object.entries(blocOf(w, c)).every(([id, shares]) => Number(id) === PUBLIC || shares < part * c.sharesOutstanding));
 function headOf(w: World, me: Id, part: number, [least, most]: readonly [number, number], isOne: (c: Company) => boolean): void {

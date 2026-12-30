@@ -334,7 +334,7 @@ const LOOPS: Record<string, [times: number, what: string]> = {
 
 it('every loop over companies has said what it does with holdings', () => {
   const root = new URL('../../src/engine/', import.meta.url);
-  const GOES_THROUGH = /w\.companyIds|companiesById\(w|everyCompany\(w|holdingsById\(w|w\.holdingIds(?!\.length)|Object\.(values|keys|entries)(<[^>]*>)?\(w\.companies\)|in w\.companies\b/;
+  const GOES_THROUGH = /w\.companyIds|companiesById\(w|companiesInOrder\(w|everyCompany\(w|holdingsById\(w|w\.holdingIds(?!\.length)|Object\.(values|keys|entries)(<[^>]*>)?\(w\.companies\)|in w\.companies\b/;
   const found = Object.fromEntries(readdirSync(root, { recursive: true }).map(String).filter((name) => name.endsWith('.ts') && !name.startsWith('migrations')).flatMap((name) => {
     const times = readFileSync(new URL(name, root), 'utf8').split('\n').filter((line) => GOES_THROUGH.test(line)).length;
     return times === 0 ? [] : [[name, times]];

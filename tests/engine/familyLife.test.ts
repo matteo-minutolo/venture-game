@@ -1,6 +1,7 @@
 /** The cards of a family in the lives of who has one: whom each may be about, when they come and when not, and what a choice does to the two and to a child. */
 import { describe, expect, it, vi } from 'vitest';
 import { rawFittizioIt } from '../../src/datapacks/fittizio-it';
+import { postsChanged } from '../../src/engine/beside';
 import { meet } from '../../src/engine/careers';
 import * as children from '../../src/engine/children';
 import { setExtra } from '../../src/engine/columns';
@@ -304,12 +305,14 @@ it('each card can come to somebody', () => {
     w.companies[c.id] = c;
     w.roles[me] = [{ personId: me, companyId: c.id, kind: 'ceo', area: null, sinceDay: w.day }];
     w.roles[grown] = [{ personId: grown, companyId: c.id, kind: 'cLevel', area: 'finance', sinceDay: w.day }];
+    for (const id of [me, grown]) postsChanged(w, id);
     expect(whom(w, 'parenteInRiunione')).toEqual([grown]);
     look(w);
     setExtra(w.persons[me]!, 'ills', [{ id: 'serious', since: w.day - 20, until: w.day + 400, care: 1, chosen: true }]);
     look(w);
     setExtra(w.persons[me]!, 'ills', undefined);
     delete w.roles[grown];
+    postsChanged(w, grown);
     endWedding(w, grown, 'parted');
     look(w);
     endWedding(w, me, 'parted');

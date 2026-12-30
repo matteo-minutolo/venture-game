@@ -23,6 +23,7 @@ import { PUBLIC } from '../types';
 import type { Company, Id, World } from '../types';
 import type { ActingView, CompanyView, PositionView } from '../viewTypes';
 import { acquirerOf, blockView, heldFor, holderOf, listingView, offerView, roundView, rowOf, stateOf, tradesLeftView } from './common';
+import { isOfFace } from './talk';
 import { pactOn } from './estate';
 import { foundedView } from './founding';
 import { holdingView, ownersOf, saleTaxView, viaOf } from './group';
@@ -115,7 +116,7 @@ function tradingBlockOf(w: World, obs: Id, c: Company): CompanyView['tradingBloc
   const state = stateOf(w, obs);
   if (state === null || state.gameOver) return null;
   const answer = mayTrade(w, obs, c);
-  if (!answer.ok) return blockView(answer);
+  if (!answer.ok) return { ...blockView(answer), ...(answer.why === 'talk' && isOfFace(w, obs, c) && { isOfFace: true as const }) };
   return !c.listed && knowsOfBidFor(w, c.id) ? { why: 'purchase', left: false, dayIso: null, dayIs: null } : null;
 }
 

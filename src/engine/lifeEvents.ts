@@ -383,11 +383,12 @@ function takeEffect(w: World, { defId, personId, companyId, feeM, fact }: Pick<L
 }
 
 /** What of the player a choice may change, as they may know it: stars count for a hundred. Ties and money have news, or an amount, of their own. */
-function measured(w: World, personId: Id | null): { esteem: number; fame: number; close: number; abilities: number[]; traits: readonly TraitId[] } {
-  const { repIndustry, abilities, traits } = w.persons[w.playerId!]!;
+function measured(w: World, personId: Id | null): { esteem: number; fame: number; close: number; followers: number; known: number; belief: number; abilities: number[]; traits: readonly TraitId[] } {
+  const { repIndustry, repPublic, abilities, traits } = w.persons[w.playerId!]!, { followers, credit } = w.player!.publicLife;
   const inStars = (x: number) => Math.round(x * 400);
   return {
     esteem: personId === null ? 0 : thinksOf(w, personId), fame: inStars(repIndustry), close: w.player!.courtship?.warmth ?? w.persons[w.playerId!]!.wed?.warmth ?? 0,
+    followers, known: Math.round(500 * repPublic), belief: Math.round(100 * credit),
     abilities: ABILITIES.map((_, i) => inStars(abilities?.[i] ?? 0)), traits: traits ?? [],
   };
 }
@@ -404,7 +405,7 @@ function takeAndTell(w: World, about: Pick<LifeCard, 'defId' | 'personId' | 'com
   takeEffect(w, about, effects);
   const now = measured(w, about.personId);
   const changed = [
-    ...(['esteem', 'fame', 'close'] as const).flatMap((what) => (now[what] === before[what] ? [] : [`${what}:${now[what] - before[what]}`])),
+    ...(['esteem', 'fame', 'close', 'followers', 'known', 'belief'] as const).flatMap((what) => (now[what] === before[what] ? [] : [`${what}:${now[what] - before[what]}`])),
     ...ABILITIES.flatMap((ability, i) => (now.abilities[i] === before.abilities[i] ? [] : [`learn:${ability}:${now.abilities[i]! - before.abilities[i]!}`])),
     ...now.traits.filter((trait) => !before.traits.includes(trait)).map((trait) => `trait:${trait}`),
   ];

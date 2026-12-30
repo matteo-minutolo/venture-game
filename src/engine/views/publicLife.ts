@@ -13,6 +13,7 @@ import type { Cents, Company, Day, FaceDeal, Id, Presence, World } from '../type
 import type { Belief, CompanyFacesView, FaceDealView, FaceOfferView, Fit, MoveWhy, PopularityMove, PopularPage, PublicLifeView } from '../viewTypes';
 import { annualRevenue } from '../valuation';
 import { stateOf } from './common';
+import { saidOnCompany, talkView } from './talk';
 
 /** Rows given at once; and how many companies are told that would listen to who proposes themself. */
 const MOST_AT_ONCE = 100, MOST_LISTENING = 12;
@@ -69,7 +70,7 @@ export function publicLifeView(w: World, obs: Id): PublicLifeView | null {
     belief: beliefIn(beliefOf(w, obs)),
     deals: facedBy(w, obs).flatMap((c) => facesOf(c).filter(({ personId }) => personId === obs).map((deal) => faceDealView(w, c.id, deal))),
     earned, moves: parts === null ? [] : movesOf(w, parts), towards: Object.fromEntries(PRESENCES.map((one) => [one, parts === null ? 0 : towardsBy(w, one, parts)])) as Record<Presence, number>, restMonths: w.pack.params.publicLife.restMonths,
-    listensIso: isOpen && nextFaceFrom(w) > w.day ? isoFromDay(nextFaceFrom(w)) : null, offers: onTable.map(({ c, theirs, until }) => faceOfferView(w, c, theirs.payM, until)), listening: listening.map(({ c, payM }) => faceOfferView(w, c, payM, null)), clients: isOpen ? clientsOf(w) : null,
+    listensIso: isOpen && nextFaceFrom(w) > w.day ? isoFromDay(nextFaceFrom(w)) : null, offers: onTable.map(({ c, theirs, until }) => faceOfferView(w, c, theirs.payM, until)), listening: listening.map(({ c, payM }) => faceOfferView(w, c, payM, null)), clients: isOpen ? clientsOf(w) : null, talk: isOpen ? talkView(w, obs) : null,
   };
 }
 
@@ -82,7 +83,7 @@ export function companyFacesView(w: World, obs: Id, companyId: Id): CompanyFaces
   const { faces: { most, years }, clients: { others } } = w.pack.params.publicLife, sold = sellsToPublic(w, c), block = facesBlock(w, c), lent = facedBy(w, obs);
   const sells: Fit = sold >= SELLS ? 'good' : sold > others ? 'fair' : 'little', mayBe = isShown(w) && block !== 'facesFull' && !lent.includes(c) && lent.length < most && !lent.some((one) => one.sectorId === c.sectorId);
   return {
-    sells, most, years, block, deals: facesOf(c).map((deal) => ({ ...faceDealView(w, companyId, deal), more: moreFrom(w, c, deal.personId) })),
+    sells, most, years, block, deals: facesOf(c).map((deal) => ({ ...faceDealView(w, companyId, deal), more: moreFrom(w, c, deal.personId) })), drawn: Math.round((1000 * (c.drawn ?? 0) * yearOfGrowth(w, c)) / 12) / 1000, said: saidOnCompany(w, obs, c),
     own: mayBe ? { most: ownMost(w, c, faceMarket(w)), more: moreFrom(w, c, obs), isVoted: isVoted(w, c, obs) } : null,
   };
 }

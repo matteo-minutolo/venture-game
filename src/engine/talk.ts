@@ -141,7 +141,7 @@ export function answerChance(w: World, { isBeyond }: Pick<SaidFact, 'isBeyond'>,
 }
 
 /** The companies that lose customers for what is said of them: those they lead, and those to which they lend their face. */
-const toldOn = (w: World, personId: Id): Company[] =>
+export const toldOn = (w: World, personId: Id): Company[] =>
   [...new Set([...rolesOf(w, personId).flatMap(({ kind, companyId }) => (kind === 'ceo' ? w.companies[companyId] ?? [] : [])), ...facedBy(w, personId)])].filter((c) => !isHolding(c));
 
 /** So many times what such a thing takes: from them at once, and from the companies month after month. */

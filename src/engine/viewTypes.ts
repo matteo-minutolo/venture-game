@@ -25,7 +25,7 @@ import type {
   Ability, Access, Bloc, BoardBlocs, BoardSketch, Care, Cents, ConditionId, Course, CourseBlock, CourtGesture, Day, Delegation, ErrorCode, EstateBlock, Estimate, ExecArea, FamilyBlock, FamilyKind, Head, HoldingDeed,
   Id, JobOffer, MilestoneKind, Motion, MotionBody, MotionKind, NewsKind, NoteKind, PartnerCommand, PostRef, Power, PowerBlock, PublicBlock, PublicFactKind, ProposableKind, ProposalBlock, RefusalWhy,
   Relation, ReshapeCommand, RoleKind, Round, SavedShape, SchoolId, SchoolLevel, Schooling, SeatKind, SectorPhase, Stage, StandingBlock, StoryKind, Tie, Tombstone, TradingBlock, TraitId,
-  SoughtPost, Trend, VoidWhy, WhyNot, Will, Presence, ProfileCare, AskTerms,
+  AnswerHow, SoughtPost, Trend, VoidWhy, WhyNot, Will, Presence, ProfileCare, AskTerms,
 } from './types';
 
 export type { BargainWhy, BargainWhys } from './bargain';
@@ -797,6 +797,8 @@ export interface RulesView {
 /** `TradingBlock` as the interface has it. */
 export interface TradingBlockView extends Pick<TradingBlock, 'why' | 'left' | 'dayIs'> {
   dayIso: string | null;
+  /** Of `talk`: what is said is of somebody in its advertising, and not of the player. */
+  isOfFace?: true;
 }
 
 /** Demand from others is not shown; `myPreemption` may be asked for even below `minTicket`. */
@@ -1469,7 +1471,24 @@ export interface LifeCardView {
   prudent: number;
 }
 
-export interface SaidView { kind: PublicFactKind; name: string; companyName?: string; dateIso: string; weight: 'little' | 'some' | 'much'; isBeyond?: true }
+/** What it is that people talk about: `about`, where one may go and see, of whom or what it names; absent for who is not known any more. */
+export interface SaidAbout { kind: PublicFactKind; name: string; companyName?: string; about?: { kind: 'person' | 'company' | 'house'; id: Id }; isBeyond?: true }
+/** Before it is answered: when it happened, how much it weighs in a word, and what it takes from who says nothing. */
+export interface SaidView extends SaidAbout { dateIso: string; weight: 'little' | 'some' | 'much'; cost: SaidCost }
+/** `followers`: so many leave; `companies`: those that lose customers for so many `months`; `mayLeave`: how many of others that pay for their face may let them go, if it is answered badly. */
+export interface SaidCost { followers: number; companies: { id: Id; name: string }[]; months: number; mayLeave: number }
+/** Customers that a company loses for what is said of somebody: that part of its sales, more each month, until that day. */
+export interface SaidLoss { lostM: number; untilIso: string }
+/** What is said of who is played (of `PublicLifeView`): since when; the card it is answered on (of `DecisionsView.life`), while it waits; how it was answered; and what it does to companies today, however it was answered. */
+export interface TalkView {
+  what: SaidAbout;
+  sinceIso: string;
+  cardId: Id | null;
+  answered: { how: AnswerHow; went: 'good' | 'bad'; dateIso: string; /** Followers who left for it. */ lost: number } | null;
+  companies: (SaidLoss & { id: Id; name: string })[];
+}
+/** What is said of somebody that weighs on a company of the player's: of the player themself (`who` null), or of who is in its advertising, whose contract there still is or not (`isThere`), and then what the entry of the log says of it (`told`). `loss` null where it has none, or it is not known yet. */
+export interface CompanySaidView { who: PersonRef | null; sinceIso: string; loss: SaidLoss | null; isThere: boolean; told?: NewsView['data']; /** From when its shares may be traded again, for all that is known of this; null if they may. */ tradesIso: string | null; /** Of the player, who has not answered yet. */ waits?: true }
 
 export interface LifeOptionView {
   /** The number to answer with, and that of its words. */
@@ -1480,6 +1499,8 @@ export interface LifeOptionView {
   /** What it costs however it ends, or what is lent and for how many months: what is shown is what is paid. */
   money: { how: 'spend' | 'lend'; amount: Cents; months: number | null } | null;
   attention: { points: number; months: number } | null;
+  /** Of an answer to what is said of them: which, and so many times what silence takes, if it goes well and if it goes badly; `bad` null where it can go in one way alone. */
+  answer?: { how: AnswerHow; good: number; bad: number | null };
   /** What else it surely does, however it ends, that has a price or cannot be taken back; how much is never told. */
   stakes: LifeStake[];
   /** They have not that much. */
@@ -1511,8 +1532,8 @@ export interface GestureView extends Omit<Gesture, 'via'> {
 }
 /** `esteem`: they will think worse of the player; `talk`: it moves the fame of the player; `trait`: it changes their character for good; `ends`: what the two are to each other is over. */
 export type LifeStake = 'esteem' | 'fame' | 'talk' | 'trait' | 'ends' | 'rival' | 'mayRival' | 'mayFeud' | 'mayAlly' | 'mayPeace';
-/** What something in their life has really changed: `by` above zero for more; `close`: between them and who they court or are married to. In points of opinion, and in hundredths of a star of fame or of an ability. */
-export type LifeChange = { what: 'esteem' | 'fame' | 'close'; by: number } | { what: 'learn'; ability: Ability; by: number } | { what: 'trait'; trait: TraitId }
+/** What something in their life has really changed: `by` above zero for more; `close`: between them and who they court or are married to. In points of opinion, and in hundredths of a star of fame or of an ability. Of public life: so many `followers`; `known`, hundredths of a star of popularity; `belief`, hundredths of how much people believe them. */
+export type LifeChange = { what: 'esteem' | 'fame' | 'close' | 'followers' | 'known' | 'belief'; by: number } | { what: 'learn'; ability: Ability; by: number } | { what: 'trait'; trait: TraitId }
   /** They could not think better of the player than they did. */
   | { what: 'full' };
 
@@ -2268,6 +2289,10 @@ export interface CompanyFacesView {
   most: number;
   years: number;
   deals: (FaceDealView & { more: Brings })[];
+  /** The part of what it sells today that comes of those people know, the player who leads it among them; 0 for none. */
+  drawn: number;
+  /** What is being said that weighs on it, the latest first. */
+  said: CompanySaidView[];
   /** Why no more may be looked for today; null if they may. */
   block: PublicBlock | PowerBlock | null;
   /** The player themself, who may always do it for nothing: at most what they may be paid a month, what they would bring, and whether the other shareholders vote on it if they are paid. Null while they are one of `deals`, stay private, or may not. */
@@ -2304,6 +2329,8 @@ export interface PublicLifeView {
   listensIso: string | null;
   /** What being known brings today to the largest company they lead that sells to the public, as a part of its sales in a year; null where there is none, or it brings nothing. */
   clients: { companyId: Id; companyName: string; partY: number } | null;
+  /** Null while nothing is said of them, and once it is over. */
+  talk: TalkView | null;
 }
 
 /** Who is known by everybody, the most first (query `popular` [offset, limit]); `followers` as anybody could count them. */

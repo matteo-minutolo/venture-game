@@ -10,13 +10,13 @@ import { relationOf } from '../kin';
 import { balance } from '../ledger';
 import { lifeDefOf, lifeGoesOn, lifeRisk, moneyOf, openLifeCards, openOptions } from '../lifeEvents';
 import { age, personName } from '../people';
-import { weightOfFact } from '../talk';
 import { mainPostOf, personRef, reasonsToTell } from '../teamViews';
-import type { DayMoment, Id, LifeCard, Moment, PublicFact, World } from '../types';
-import type { BusyView, LifeCardView, LifeOptionView, LifeStake, LoanView, MomentView, OpinionView, PeopleGroup, PeopleSort, PeopleView, PersonView, SaidView } from '../viewTypes';
+import type { DayMoment, Id, LifeCard, Moment, World } from '../types';
+import type { BusyView, LifeCardView, LifeOptionView, LifeStake, LoanView, MomentView, OpinionView, PeopleGroup, PeopleSort, PeopleView, PersonView } from '../viewTypes';
 import { byItalian, stateOf } from './common';
 import { lifePerson } from './news';
 import { faceOfferView } from './publicLife';
+import { saidView } from './talk';
 
 const isPlaying = (w: World, obs: Id): boolean => stateOf(w, obs) !== null && lifeGoesOn(w);
 const nameOf = (w: World, companyId: Id | null): string | null =>
@@ -51,11 +51,12 @@ function stakesOf(w: World, card: LifeCard, option: number): LifeStake[] {
 }
 
 function optionView(w: World, card: LifeCard, option: number): LifeOptionView {
-  const { trait = null, always } = lifeDefOf(w, card)!.options[option]!;
+  const { trait = null, always, good, bad, answer } = lifeDefOf(w, card)!.options[option]!, risk = lifeRisk(w, card, option);
+  const harm = (effects: readonly LifeEffect[]) => [...always, ...effects].reduce((sum, e) => (e.k === 'harm' ? sum + e.times : sum), 0);
   const money = moneyOf(w, card, option);
   const busy = always.find((effect) => effect.k === 'attention');
   return {
-    option, trait, risk: lifeRisk(w, card, option), money,
+    option, trait, risk, money, ...(answer !== undefined && card.fact !== undefined && { answer: { how: answer, good: harm(good), bad: risk === 'sure' ? null : harm(bad) } }),
     attention: busy === undefined ? null : { points: busy.points, months: busy.months }, stakes: stakesOf(w, card, option),
     block: money !== null && money.amount > balance(w, w.playerId!) ? 'insufficientCash' : null,
   };
@@ -65,16 +66,6 @@ function optionView(w: World, card: LifeCard, option: number): LifeOptionView {
 function kinTieOf(w: World, me: Id, id: Id, relation = relationOf(w, me, id)): LifeCardView['tie'] {
   if (w.player!.courtship?.withId === id) return 'courted';
   return relation === null || relation === 'former' ? null : relation === 'parent' || relation === 'child' || relation === 'spouse' ? relation : 'relative';
-}
-
-/** From how much of 1 it takes something, or a great deal, of who it is about. */
-const SOME = 0.15, MUCH = 0.45;
-function saidView(w: World, fact: PublicFact): SaidView {
-  const weight = weightOfFact(w, fact);
-  return {
-    kind: fact.kind, name: fact.name, ...(fact.company !== undefined && { companyName: fact.company }), dateIso: isoFromDay(fact.day), weight: weight >= MUCH ? 'much' : weight >= SOME ? 'some' : 'little',
-    ...(fact.isBeyond === true && { isBeyond: true as const }),
-  };
 }
 
 export function lifeCardViews(w: World, obs: Id): LifeCardView[] {

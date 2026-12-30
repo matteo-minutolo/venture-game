@@ -110,6 +110,12 @@ describe('what may be said of them', () => {
     expect(without((copy) => (copy.identities = names([], [], [c.id])))).toEqual([]);
     expect(without((copy) => (copy.identities = names([who])))).toEqual([]);
     expect(without((copy) => issueShares(copy, c.id, me, 100_000))).toEqual([]);
+    // One that is no more has a real name for as long as it is remembered.
+    const gone = led(w, who, { sectorId: 'media' });
+    w.news = [];
+    endCompany(w, gone.id, 'bankrupt');
+    expect(without(() => {})).toEqual(['bankruptcy']);
+    expect(without((copy) => (copy.identities = names([], [], [gone.id])))).toEqual([]);
     const { ally, foe, heads: [head] } = addHouses(w);
     w.persons[head]!.repPublic = 1;
     w.news = [];
@@ -182,6 +188,33 @@ describe('what comes of it', () => {
     expect(facedBy(w, who)).toEqual([]);
     expect(w.news.some(({ kind }) => kind === 'faceOver')).toBe(false);
     expect(c.id).toBeGreaterThan(0);
+  });
+
+  it('no contract with a company that they lead, that has a real name, or is led by somebody who has one', () => {
+    const { w } = open(), who = star(w), c = led(w, mkPerson(w).id), rules = w.pack.params.publicLife;
+    rules.others.contracts = 1;
+    for (const id of w.companyIds) if (id !== c.id) w.companies[id]!.stage = 'idea';
+    const signed = (change: (copy: World) => void): boolean => {
+      const copy = structuredClone(w);
+      change(copy);
+      for (let i = 0; i < 12; i++) { copy.day = addMonths(copy.day, 1); stepWorldPublicMonth(copy); }
+      return facedBy(copy, who).length > 0;
+    };
+    expect(signed(() => {})).toBe(true);
+    expect(signed((copy) => (copy.companies[c.id]!.ceoId = who))).toBe(false);
+    expect(signed((copy) => (copy.identities = names([], [], [c.id])))).toBe(false);
+    expect(signed((copy) => (copy.identities = names([c.ceoId])))).toBe(false);
+  });
+
+  it('a prize again only in one of so many years, however well it goes', () => {
+    const { w } = open(), who = star(w), c = led(w, who), { others } = w.pack.params.publicLife;
+    Object.assign(others, { contracts: 0, every: { said: 1, prize: 4 } });
+    for (let i = 0; i < 8 * 12; i++) {
+      w.day = addMonths(w.day, 1);
+      c.history = Array.from({ length: 24 }, (_, k) => ({ day: addMonths(w.day, k - 24), revenue: k < 12 ? 30 * M : 36 * M, profit: 3 * M, cash: 0, valuation: 0 }));
+      stepWorldPublicMonth(w);
+    }
+    expect(about(w).filter(({ kind }) => kind === 'publicPrize')).toHaveLength(2);
   });
 
   it('a prize, once a year, to who leads a company that has grown', () => {

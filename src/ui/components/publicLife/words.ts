@@ -4,7 +4,7 @@ import { fmtNumber, fmtPay, withArticle } from '../../../i18n/format';
 import { fill } from '../../../i18n/it';
 import { publicPage as t } from '../../../i18n/publicPage';
 import { fmtPart } from '../search/words';
-import type { Brings, FaceOfferView, LifeInPublic, PopularityMove } from './wanted';
+import type { Brings, PopularityMove, PublicLifeView } from '../../../engine/viewTypes';
 
 const NBSP = '\u00a0';
 const EXACT_BELOW = 10_000;
@@ -24,7 +24,7 @@ export const followersText = (n: number): string => fill(n >= 999_500 ? t.millio
 export const levelText = (stars: number): string => t.levels.find(([least]) => stars >= least)![1];
 
 /** Since the last 1 January; null while there is none to compare with. */
-export function sinceText({ followers, years }: Pick<LifeInPublic, 'followers' | 'years'>): { way: 'up' | 'down' | 'same'; text: string } | null {
+export function sinceText({ followers, years }: Pick<PublicLifeView, 'followers' | 'years'>): { way: 'up' | 'down' | 'same'; text: string } | null {
   const last = years.at(-1);
   if (last === undefined) return null;
   const more = followers - last.followers, way = more > 0 ? 'up' : more < 0 ? 'down' : 'same';
@@ -57,13 +57,13 @@ export function bringsText({ low, high }: Brings): string {
 }
 
 /** What there is to gain now, and what to risk: the first that is so, for one is remembered and three are not. */
-export function nowTexts(life: LifeInPublic, offers: readonly FaceOfferView[] | readonly Pick<FaceOfferView, 'companyName' | 'payM'>[], clash: string | null): { gain: string; risk: string } {
-  const { deals, belief, clients } = life, n = t.now, best = [...offers].sort((a, b) => b.payM - a.payM)[0], feesM: Cents = deals.reduce((sum, { feeM }) => sum + feeM, 0);
+export function nowTexts(life: PublicLifeView, clash: string | null): { gain: string; risk: string } {
+  const { deals, belief, clients, offers } = life, n = t.now, best = [...offers].sort((a, b) => b.payM - a.payM)[0], feesM: Cents = deals.reduce((sum, { feeM }) => sum + feeM, 0);
   const choice = life.choices.find(({ presence }) => presence === life.presence), points = life.care === 'paid' ? choice?.attentionPaid ?? 0 : choice?.attention ?? 0;
   const gains = [
     best !== undefined && fill(offers.length === 1 ? n.offers.one : n.offers.many, { company: best.companyName, pay: fmtPay(best.payM), n: fmtNumber(offers.length) }),
     deals.length > 0 && fill(deals.length === 1 ? n.deals.one : n.deals.many, { pay: fmtPay(feesM), n: fmtNumber(deals.length) }),
-    clients != null && fill(n.clients, { company: clients.companyName, part: salesPart(clients.partY) }),
+    clients !== null && fill(n.clients, { company: clients.companyName, part: salesPart(clients.partY) }),
   ].filter((text): text is string => text !== false);
   return {
     // An offer waits for them, and is said with what they have already; the rest is told below.

@@ -6,6 +6,7 @@ import { applyCommand } from '../../src/engine/commands';
 import { checkInvariants } from '../../src/engine/invariants';
 import { transfer } from '../../src/engine/ledger';
 import { salaryFor } from '../../src/engine/pay';
+import { PUBLIC_CARDS_FOR_OLD_GAMES } from '../../src/engine/migrations/publicLife';
 import { deserialize, SAVE_VERSION, serialize } from '../../src/engine/save';
 import { advanceDays } from '../../src/engine/tick';
 import { WORLD } from '../../src/engine/types';
@@ -20,11 +21,11 @@ const text = gunzipSync(readFileSync(new URL('../fixtures/v15-9d68d9a.vgsave', i
 it('opens as it was, with nothing added', () => {
   const w = deserialize(text);
   expect(w.pack.params.search).toBeUndefined();
-  // But for the great families, which came with version 16 (see migrationHouses.test.ts).
+  // But for the great families, which came with version 16 (see migrationHouses.test.ts), and public life with version 17 (migrationPublicLife.test.ts).
   const again = JSON.parse(serialize(w)) as Partial<World>, before = JSON.parse(text) as World;
   for (const part of ['houses', 'houseTies', 'houseNews', 'nextHouseKinId'] as const) delete again[part];
   delete (again.player as Partial<World['player'] & object>).publicLife;
-  expect({ ...again, version: 15 }).toEqual({ ...before, pack: { ...before.pack, params: { ...before.pack.params, houses: w.pack.params.houses, publicLife: w.pack.params.publicLife } } });
+  expect({ ...again, version: 15 }).toEqual({ ...before, pack: { ...before.pack, lifeEvents: [...before.pack.lifeEvents, ...PUBLIC_CARDS_FOR_OLD_GAMES], params: { ...before.pack.params, houses: w.pack.params.houses, publicLife: w.pack.params.publicLife } } });
 });
 
 /** What the published engine makes of it, with a player who works, founds, has a family and holdings and sees to what they leave: with no reload and with one every 97 days. */

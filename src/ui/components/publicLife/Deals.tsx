@@ -1,7 +1,7 @@
 /** A contract by which somebody lends their face to a company, on either side of it: what it is worth so far, whether it goes on, and to end it. */
 import { useState } from 'react';
 import type { ReactNode } from 'react';
-import type { FaceDealView } from '../../../engine/viewTypes';
+import type { FaceDealView, PublicLifeView } from '../../../engine/viewTypes';
 import { fmtDate, fmtExactMoney, fmtPay } from '../../../i18n/format';
 import { fill, it } from '../../../i18n/it';
 import { publicPage } from '../../../i18n/publicPage';
@@ -11,7 +11,6 @@ import { ProposalButton } from '../ConfirmDialog';
 import type { Proposal } from '../ConfirmDialog';
 import { Link } from '../Link';
 import { SectorTag } from '../Tags';
-import type { LifeInPublic } from './wanted';
 
 const t = publicPage.deals;
 
@@ -40,7 +39,7 @@ export function DealRow({ deal, mark, who, other, worth, ending, onSaid }: { dea
 }
 
 /** Those of who is played. */
-export function MyDeals({ life: { deals, earned }, onSaid }: { life: LifeInPublic; onSaid(text: string): void }) {
+export function MyDeals({ life: { deals, earned }, onSaid }: { life: PublicLifeView; onSaid(text: string): void }) {
   return (
     <section className="public-deals" data-testid="public-deals">
       <header><h2>{t.title}</h2>{earned > 0 && <span className="quiet num">{fill(t.earned, { sum: fmtExactMoney(earned) })}</span>}</header>

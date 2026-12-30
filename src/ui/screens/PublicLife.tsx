@@ -11,8 +11,7 @@ import { BestKnown, PopularTable } from '../components/publicLife/Popular';
 import { isChanged, ProfileChoice, restsText, useDraft } from '../components/publicLife/ProfileChoice';
 import type { Draft } from '../components/publicLife/ProfileChoice';
 import { useCompaniesLed, usePublicLife } from '../components/publicLife/usePublicLife';
-import type { Me, Offer } from '../components/publicLife/usePublicLife';
-import type { LifeInPublic } from '../components/publicLife/wanted';
+import type { Me } from '../components/publicLife/usePublicLife';
 import { levelText, movesText, nowTexts, peopleText, pointsText, sinceText } from '../components/publicLife/words';
 import '../components/publicLife/publicLife.css';
 import { Dialog } from '../components/ConfirmDialog';
@@ -21,6 +20,7 @@ import { Said } from '../components/Said';
 import { Segmented } from '../components/Segmented';
 import { Stars } from '../components/Stars';
 import { useStore } from '../store';
+import type { PublicLifeView } from '../../engine/viewTypes';
 
 const p = t.profile;
 
@@ -34,7 +34,7 @@ const doneText = ({ presence }: Draft): string => (presence === 'reserved' ? p.d
 const audienceText = (stars: number): string => (stars === 0 ? t.audienceNone : fill(t.audience, { stars: fmtStars(stars) }));
 const Stage = ({ stars, me }: { stars: number; me: Me }) => <Audience stars={stars} label={audienceText(stars)}><PersonFace id={me.id} name={me.name} size="card" /></Audience>;
 
-function PrivateLife({ life, me, onSaid }: { life: LifeInPublic; me: Me; onSaid(text: string): void }) {
+function PrivateLife({ life, me, onSaid }: { life: PublicLifeView; me: Me; onSaid(text: string): void }) {
   const [draft, setDraft] = useDraft(life), [refusal, setRefusal] = useState<string | null>(null), set = useSetProfile(), led = useCompaniesLed(), willChange = isChanged(life, draft);
   const begin = async () => {
     const why = await set(draft);
@@ -64,7 +64,7 @@ function PrivateLife({ life, me, onSaid }: { life: LifeInPublic; me: Me; onSaid(
 }
 
 /** Year by year, on their way: only the shape, for the figures are beside it. */
-function Years({ life: { years, followers } }: { life: LifeInPublic }) {
+function Years({ life: { years, followers } }: { life: PublicLifeView }) {
   if (years.length < 2) return null;
   const all = [...years.map((one) => one.followers), followers], most = Math.max(...all, 1), at = (n: number, i: number) => `${((100 * i) / (all.length - 1)).toFixed(1)},${(30 - (28 * n) / most).toFixed(1)}`;
   const line = all.map(at).join(' '), words = { first: peopleText(all[0]!), from: years[0]!.iso.slice(0, 4), last: peopleText(followers) };
@@ -76,8 +76,8 @@ function Years({ life: { years, followers } }: { life: LifeInPublic }) {
   );
 }
 
-function HowKnown({ life, me, offers }: { life: LifeInPublic; me: Me; offers: readonly Offer[] }) {
-  const { popularity, followers, belief, moves } = life, since = sinceText(life), { gain, risk } = nowTexts(life, offers, offers.find(({ clash }) => clash != null)?.companyName ?? null);
+function HowKnown({ life, me }: { life: PublicLifeView; me: Me }) {
+  const { popularity, followers, belief, moves, offers } = life, since = sinceText(life), { gain, risk } = nowTexts(life, offers.find(({ clash }) => clash !== null)?.companyName ?? null);
   return (
     <section className="public-known">
       <Stage stars={popularity} me={me} />
@@ -88,7 +88,7 @@ function HowKnown({ life, me, offers }: { life: LifeInPublic; me: Me; offers: re
           <div><dt>{t.popularity}</dt><dd>{popularity === 0 ? <span className="quiet">{t.noStar}</span> : <Stars at={popularity} />}</dd></div>
           <div><dt>{t.belief}</dt><dd><span className={`belief-${belief}`}>{t.beliefs[belief]}</span></dd></div>
         </dl>
-        {moves !== undefined && <p>{movesText(moves)}</p>}
+        <p>{movesText(moves)}</p>
       </div>
       <div className="public-now" data-testid="public-now">
         <div><h3>{t.now.gain}</h3><p>{gain}</p></div>
@@ -98,7 +98,7 @@ function HowKnown({ life, me, offers }: { life: LifeInPublic; me: Me; offers: re
   );
 }
 
-function ChangeProfile({ life, onDone, onCancel }: { life: LifeInPublic; onDone(done: string): void; onCancel(): void }) {
+function ChangeProfile({ life, onDone, onCancel }: { life: PublicLifeView; onDone(done: string): void; onCancel(): void }) {
   const [draft, setDraft] = useDraft(life), set = useSetProfile(), willChange = isChanged(life, draft);
   return (
     <Dialog title={p.choose} text={p.lead} note={restsText(life)} isWide disabled={!willChange} action={willChange ? p.confirm : p.now} act={() => set(draft)} onDone={() => onDone(doneText(draft))} onCancel={onCancel}>
@@ -107,7 +107,7 @@ function ChangeProfile({ life, onDone, onCancel }: { life: LifeInPublic; onDone(
   );
 }
 
-function Profile({ life, onSaid }: { life: LifeInPublic; onSaid(text: string): void }) {
+function Profile({ life, onSaid }: { life: PublicLifeView; onSaid(text: string): void }) {
   const [isOpen, setOpen] = useState(false), { presence, care, choices, changesIso } = life, one = choices.find((choice) => choice.presence === presence);
   return (
     <section className="public-profile" data-testid="public-profile">
@@ -127,7 +127,7 @@ export function PublicLife() {
   const known = usePublicLife(), [side, setSide] = useState<Side>('mine'), [said, setSaid] = useState<string | null>(null);
   // While it is not known, and in a game that has none of it, there is nothing to say.
   if (known === null || !known.life.isOpen) return <section className="screen"><header className="screen-head"><h1>{t.title}</h1></header></section>;
-  const { life, me, offers } = known;
+  const { life, me } = known;
   return (
     <section className="screen public-life">
       <header className="screen-head"><h1>{t.title}</h1><Segmented<Side> label={t.views.label} options={SIDES} value={side} onChange={setSide} /></header>
@@ -136,9 +136,9 @@ export function PublicLife() {
           {said !== null && <Said text={said} />}
           {life.presence === 'reserved' ? <PrivateLife life={life} me={me} onSaid={setSaid} /> : (
             <>
-              <HowKnown life={life} me={me} offers={offers} />
+              <HowKnown life={life} me={me} />
               <div className="public-columns">
-                <div><Offers life={life} me={me} offers={offers} onSaid={setSaid} /><MyDeals life={life} onSaid={setSaid} /></div>
+                <div><Offers life={life} me={me} onSaid={setSaid} /><MyDeals life={life} onSaid={setSaid} /></div>
                 <div><Profile life={life} onSaid={setSaid} /><BestKnown onAll={() => setSide('popular')} /></div>
               </div>
             </>

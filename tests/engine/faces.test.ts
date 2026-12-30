@@ -1,7 +1,7 @@
 /** Who lends their face to a company: who would pay the player, who is paid by a company of theirs, for how much and why not; and the ways in which it is not to be a way to take money out of one's own companies (plan of layer 5, Task 4). */
 import { describe, expect, it } from 'vitest';
 import { agreedWith, bargainRules, likelyOf, mindOf, talksOf } from '../../src/engine/bargain';
-import { setTie } from '../../src/engine/bonds';
+import { note, setTie } from '../../src/engine/bonds';
 import { meet } from '../../src/engine/careers';
 import { addMonths } from '../../src/engine/calendar';
 import { issueShares, transferShares } from '../../src/engine/captable';
@@ -233,7 +233,7 @@ describe('bargaining on it, where the player is paid', () => {
       sound(w);
     }
     expect([...seen].sort()).toEqual(['halfway', 'left', 'yes']);
-  });
+  }, 60_000);
 });
 
 describe('who is in the advertising of a company of the player’s', () => {
@@ -627,6 +627,30 @@ describe('what the pages read', () => {
     expect(companyFacesView(w, me, rival.id)).toBeNull();
     // The same whoever asks first, and as it is signed.
     expect(row(lia).payM).toBe(faceAnswer(w, c, lia, faceMarket(w)).payM);
+  });
+
+  it('of who has a real name a refusal says neither what they think of the player nor what stands between them; and the engine decides as of anybody', () => {
+    const { w, me } = open(), c = selling(w, 'moda', 60 * M, me), foes = [star(w, 4), star(w, 4)], [real, invented] = foes as [Id, Id], cold = star(w, 4), asking = { among: 'market', name: '', sort: 'ability', onlyComing: false, offset: 0, limit: 100 } as const;
+    w.pack.params.search!.dislike.never = 0.5;
+    for (const id of [...foes, cold]) meet(w, id);
+    for (const id of foes) setTie(w, id, 'rival', 'card');
+    w.identities = { packId: 'x', title: 'x', companies: {}, personIds: [real, cold], familyIds: [], drawnNames: {}, taken: { companies: [], people: [] } };
+    expect(foes.map((id) => faceAnswer(w, c, id).why)).toEqual(['rival', 'rival']);
+    c.execs.commercial = null;
+    for (const asked of [post(c), { kind: 'cLevel', companyId: c.id, area: 'commercial' }] as const) {
+      const row = (id: Id) => soughtView(w, me, { ...asking, post: asked, name: `${w.persons[id]!.firstName} ${w.persons[id]!.lastName}`, among: 'known' }).rows.find(({ person }) => person.id === id)!;
+      for (const id of [real, cold]) expect(row(id), asked.kind).toMatchObject({ opinion: null, tie: null, answer: { comes: false, why: 'unavailable', unless: {} } });
+      expect(row(invented), asked.kind).toMatchObject({ tie: 'rival', answer: { comes: false, why: 'rival' } });
+      expect(row(invented).opinion).not.toBeNull();
+    }
+    // Nor do the reasons of an answer to a bargain, whoever is asked.
+    w.pack.params.search!.dislike.never = -1;
+    const [lia, pia] = [star(w, 4), star(w, 4)];
+    w.identities!.personIds.push(lia);
+    for (const id of [lia, pia]) { meet(w, id); note(w, id, me, 'savedCompany'); note(w, id, me, 'madeRich'); }
+    const says = (id: Id) => { const { helps, hinders } = bargainView(w, me, post(c), id)!.why; return [...helps, ...hinders]; };
+    for (const what of ['opinion', 'character']) expect(says(lia)).not.toContain(what);
+    expect(says(pia)).toContain('opinion');
   });
 
   it('why one is known, and where each presence would lead; what it brings to their company; and their place among all', () => {

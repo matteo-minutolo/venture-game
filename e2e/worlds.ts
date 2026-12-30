@@ -7,9 +7,12 @@ import {
   addPlayer, advanceDays, applyCommand, balance, castVote, checkInvariants, companyView, createWorld, holdersOf, loadDataPack,
   openMotion, openRound, setChair, syncBoard, transfer, transferShares, voidMotionsOf, votersOf, WORLD,
 } from '../src/engine';
+import { beginTalks } from '../src/engine/bargain';
 import { addMonths, dayFromIso } from '../src/engine/calendar';
 import { setExtra } from '../src/engine/columns';
 import { ABILITIES, COURSES } from '../src/engine/types';
+import { offersFor } from '../src/engine/faces';
+import { beginPopularity, popularityWith } from '../src/engine/publicLife';
 import { previewOf } from '../src/engine/groupPreview';
 import { EXEC_AREAS } from '../src/engine/pay';
 import { note, setTie, tieWith } from '../src/engine/bonds';
@@ -155,6 +158,22 @@ function leading(): { w: World; player: Id; c: Company } {
   makeRenowned(w, player);
   appointCeo(w, c, player, 'founded');
   neverStop(w);
+  return { w, player, c };
+}
+
+/** Known by everybody, and at the head of a company that sells to the public: as the pack will have it once public life is switched on. */
+function known(): { w: World; player: Id; c: Company } {
+  const { w, player, c } = seatedWithMost((world, x) => (world.pack.params.publicLife.clients.sectors[x.sectorId] ?? 0) >= 0.5);
+  appointCeo(w, c, player, 'founded');
+  neverStop(w);
+  const { publicLife } = w.pack.params;
+  publicLife.reach = 'world';
+  // Every company looks for somebody in this season: which of them do is not what is looked at.
+  publicLife.market.now = 1;
+  beginPopularity(w);
+  // Not so much that nobody else could bring anything to their company.
+  Object.assign(w.player!.publicLife, { presence: 'bold', followers: 200_000 });
+  w.persons[player]!.repPublic = popularityWith(publicLife, 200_000);
   return { w, player, c };
 }
 
@@ -949,6 +968,20 @@ export const WORLDS: Record<string, () => World> = {
     if (!founded.ok || c === undefined) throw new Error('the player cannot found a company');
     for (let days = 0; days < 400 && companyView(w, player, c.id).roundTerms?.bold !== undefined; days++) advanceDays(w, 1);
     if (companyView(w, player, c.id).roundTerms?.bold !== undefined) throw new Error('nobody would put money in the idea of the player');
+    return w;
+  },
+
+  /** Known by everybody, at the head of a company; and another has just made them an offer for their face. */
+  popular() {
+    const { w, player } = known(), { c, payM } = offersFor(w, player)[0]!;
+    beginTalks(w, c.id, player, { payM, sharesPermille: 0 });
+    return w;
+  },
+  /** The same, and the offer is a card of their life. */
+  lifeOffer() {
+    const { w, player } = known(), { c, payM } = offersFor(w, player)[0]!, id = newWorkId(w);
+    w.player!.lifeCards[id] = { id, defId: 'unVoltoPerUnAnno', personId: null, companyId: c.id, openedDay: w.day, deadlineDay: w.day + 14, cash: balance(w, player), feeM: payM };
+    w.player!.lifeLast.unVoltoPerUnAnno = w.day;
     return w;
   },
 

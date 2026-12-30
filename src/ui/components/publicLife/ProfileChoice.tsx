@@ -5,25 +5,25 @@ import { PRESENCES, PROFILE_CARES } from '../../../engine/types';
 import { fmtDate, fmtNumber, fmtPay } from '../../../i18n/format';
 import { fill } from '../../../i18n/it';
 import { publicPage } from '../../../i18n/publicPage';
-import type { LifeInPublic } from './wanted';
 import { followersText, pointsText } from './words';
+import type { PublicLifeView } from '../../../engine/viewTypes';
 
 const t = publicPage.profile;
 
 export interface Draft { presence: Presence; care: ProfileCare }
-export const draftOf = ({ presence, care }: LifeInPublic): Draft => ({ presence, care });
-export const isChanged = (life: LifeInPublic, { presence, care }: Draft): boolean => presence !== life.presence || (care !== life.care && presence !== 'reserved');
+export const draftOf = ({ presence, care }: PublicLifeView): Draft => ({ presence, care });
+export const isChanged = (life: PublicLifeView, { presence, care }: Draft): boolean => presence !== life.presence || (care !== life.care && presence !== 'reserved');
 
 /** For how long it stays so; and while it may not be changed, from when. */
-export const restsText = ({ changesIso, restMonths }: LifeInPublic): string =>
-  (changesIso !== null ? fill(t.fresh, { date: fmtDate(changesIso) }) : restMonths === undefined ? t.restsSome : fill(t.rests, { months: restMonths === 1 ? t.month : fill(t.months, { n: fmtNumber(restMonths) }) }));
+export const restsText = ({ changesIso, restMonths }: PublicLifeView): string =>
+  (changesIso !== null ? fill(t.fresh, { date: fmtDate(changesIso) }) : fill(t.rests, { months: restMonths === 1 ? t.month : fill(t.months, { n: fmtNumber(restMonths) }) }));
 
-function towardsText({ followers, towards }: LifeInPublic, presence: Presence): string | null {
+function towardsText({ followers, towards }: PublicLifeView, presence: Presence): string {
   if (presence === 'reserved') return followers > 0 ? t.losing : t.noFollowers;
-  return towards === undefined ? null : fill(t.towards, { followers: followersText(towards[presence]) });
+  return fill(t.towards, { followers: followersText(towards[presence]) });
 }
 
-export function ProfileChoice({ life, draft, onDraft }: { life: LifeInPublic; draft: Draft; onDraft(draft: Draft): void }) {
+export function ProfileChoice({ life, draft, onDraft }: { life: PublicLifeView; draft: Draft; onDraft(draft: Draft): void }) {
   const name = useId(), isFresh = life.changesIso !== null, { costM = 0 } = life.choices.find(({ presence }) => presence === draft.presence) ?? {};
   return (
     <div className="profile-choice">
@@ -65,4 +65,4 @@ export function ProfileChoice({ life, draft, onDraft }: { life: LifeInPublic; dr
 }
 
 /** What is kept to while the choice is being made. */
-export const useDraft = (life: LifeInPublic) => useState<Draft>(() => draftOf(life));
+export const useDraft = (life: PublicLifeView) => useState<Draft>(() => draftOf(life));

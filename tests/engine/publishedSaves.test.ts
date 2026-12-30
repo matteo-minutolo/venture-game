@@ -245,7 +245,8 @@ it.each(readdirSync(new URL('../fixtures/', import.meta.url)).map((file) => file
   }
   careerView(w, me);
   expect(serialize(w)).toBe(before);
-  expect(before).not.toMatch(/"(face|life)"/);
+  // Of the pack there is what a card does: to sign a contract for one's face.
+  expect(before.replaceAll('"k":"face"', '')).not.toMatch(/"(face|life)"/);
   // Only a player who has chosen a character has a face of their own, and their parents, who they married and their children one that goes with it.
   const { kin } = w.persons[me]!;
   // So have those born to the great families of the world.

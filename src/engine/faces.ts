@@ -340,7 +340,7 @@ export function carryOutFaces(w: World, cmd: Exclude<PublicCommand, { c: 'setPro
   }
   end(w, c, deal, 'left');
   // Whoever has been left does not begin again the day after, at another price.
-  if (!isWithin(w, c, deal.personId)) shutOff(w, { kind: 'face', companyId: c.id }, deal.personId);
+  if (deal.personId !== w.playerId || !isOurs(w, c)) shutOff(w, { kind: 'face', companyId: c.id }, deal.personId);
   return OK;
 }
 

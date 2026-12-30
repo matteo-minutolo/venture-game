@@ -21,10 +21,10 @@ const UNIT: Record<What, string> = { payM: '€', sharesPermille: '%' };
 
 /** What is told of the mind of somebody: of a real name it would be made up. */
 const OF_THE_MIND: readonly BargainWhy[] = ['opinion', 'character'];
-/** Whether whoever answers about a face has a real name: the person who is asked for it, or the company that would pay for that of who is played. */
+/** Whether whoever answers has a real name: the person who is asked, or the company that would pay for the face of who is played. */
 function useIsReal(post: SoughtPost, personId: Id, payer: Payer): boolean {
   const face = useFace(personId), logos = useStore((s) => s.identities?.logos);
-  return post.kind === 'face' && (payer === 'us' ? face?.look === null : logos !== undefined && Object.hasOwn(logos, post.companyId));
+  return payer === 'us' ? face?.look === null : 'companyId' in post && logos !== undefined && Object.hasOwn(logos, post.companyId);
 }
 
 /** What they have said, with who they are and what may have moved them. */
@@ -36,8 +36,8 @@ function Answer({ said, name, payer, post, personId, box }: { said: Said; name: 
     <div ref={box} className={`bargain-said said-${how}`} role="status" tabIndex={-1}>
       <strong>{fill(how === 'stays' ? t.said.stays[payer] : t.said[how], words)}</strong>
       {reasons.length > 0 && <span className="quiet">{fill(t.why.says, { why: reasons.join(', e ') })}</span>}
-      {how === 'left' && remembers && <span className="quiet">{t.said.leftRemembers}</span>}
-      {how !== 'left' && isPushed && remembers && <span className="quiet">{t.said.pushed}</span>}
+      {how === 'left' && remembers && !isReal && <span className="quiet">{t.said.leftRemembers}</span>}
+      {how !== 'left' && isPushed && remembers && !isReal && <span className="quiet">{t.said.pushed}</span>}
     </div>
   );
 }

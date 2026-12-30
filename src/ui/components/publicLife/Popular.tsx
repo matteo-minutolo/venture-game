@@ -4,7 +4,7 @@ import { fmtNumber } from '../../../i18n/format';
 import { fill, it } from '../../../i18n/it';
 import { publicPage } from '../../../i18n/publicPage';
 import { people } from '../../../i18n/relations';
-import type { PopularRow } from '../../../engine/viewTypes';
+import type { PopularPage, PopularRow } from '../../../engine/viewTypes';
 import { useStore } from '../../store';
 import { useSimQuery } from '../../useSimQuery';
 import { DataTable } from '../DataTable';
@@ -13,7 +13,6 @@ import { Link } from '../Link';
 import { PersonFace } from '../person/Portrait';
 import { Stars } from '../Stars';
 import type { Me } from './usePublicLife';
-import type { PopularList } from './wanted';
 import { peopleText } from './words';
 
 const t = publicPage.popular;
@@ -22,7 +21,7 @@ const FEW = 5, MANY = 100, ROW_HEIGHT = 58;
 const workText = ({ post }: PopularRow): string => (post === null ? t.free : fill(people.postAt, { role: it.roleKind[post.kind], company: post.companyName }));
 
 export function BestKnown({ onAll }: { onAll(): void }) {
-  const { answer } = useSimQuery<PopularList>('popular', 0, FEW);
+  const { answer } = useSimQuery<PopularPage>('popular', 0, FEW);
   if (answer === null) return null;
   const { rows, mine } = answer.value;
   return (
@@ -45,7 +44,7 @@ export function BestKnown({ onAll }: { onAll(): void }) {
 }
 
 export function PopularTable({ me }: { me: Me }) {
-  const { answer, failed } = useSimQuery<PopularList>('popular', 0, MANY), go = useStore((s) => s.go);
+  const { answer, failed } = useSimQuery<PopularPage>('popular', 0, MANY), go = useStore((s) => s.go);
   const columns = useMemo((): Column<PopularRow & { rank: number }, never>[] => [
     { id: 'rank', title: t.columns.rank, width: '64px', numeric: true, cell: ({ rank }) => <span className="num quiet">{fmtNumber(rank)}</span> },
     {

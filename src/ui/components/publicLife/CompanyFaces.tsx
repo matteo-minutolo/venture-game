@@ -1,6 +1,6 @@
 /** On the page of a company that who is played leads: who lends it their face, and the way to somebody else, or to do it themself. Nothing of it where there is no public life. */
 import { useId, useState } from 'react';
-import type { CharacterView, RulesView } from '../../../engine/viewTypes';
+import type { CharacterView, CompanyFacesView, PublicLifeView, RulesView } from '../../../engine/viewTypes';
 import { fmtExactMoney, fmtNumber, fmtPay } from '../../../i18n/format';
 import { fill, it } from '../../../i18n/it';
 import { mandate } from '../../../i18n/mandate';
@@ -17,7 +17,6 @@ import { Said } from '../Said';
 import { DealRow } from './Deals';
 import { FaceSearch } from './FaceSearch';
 import type { Company } from './FaceSearch';
-import type { CompanyFacesView, LifeInPublic } from './wanted';
 import { bringsText, yearsText } from './words';
 import './publicLife.css';
 
@@ -61,7 +60,7 @@ function Faces({ faces, company, me, isPrivate, onSaid }: { faces: CompanyFacesV
               <DealRow
                 key={person.id} deal={deal} other={name} onSaid={onSaid} mark={<PersonFace id={person.id} name={person.name} size="card" />} who={isMe ? <b>{t.you}</b> : <Link to="person" params={{ personId: person.id }}>{person.name}</Link>}
                 worth={<>{fill(t.more, { range: bringsText(more) })}. {paid === 0 ? t.nothingYet : fill(t.paid, { sum: fmtExactMoney(paid) })}.</>}
-                ending={{ title: fill(t.leaveTitle, about), text: fill(t.leaveText, about), note: t.leaveNote, done: fill(t.left, about) }}
+                ending={{ title: fill(t.leaveTitle, about), text: fill(t.leaveText, about), note: isMe ? t.leaveOwnNote : t.leaveNote, done: fill(t.left, about) }}
               />
             );
           })}
@@ -80,7 +79,7 @@ function Faces({ faces, company, me, isPrivate, onSaid }: { faces: CompanyFacesV
 }
 
 function OfCompany({ company }: { company: Company }) {
-  const faces = useSimQuery<CompanyFacesView | null>('companyFaces', company.id).answer?.value ?? null, life = useSimQuery<LifeInPublic | null>('publicLife').answer?.value ?? null, me = useSimQuery<CharacterView | null>('character').answer?.value ?? null;
+  const faces = useSimQuery<CompanyFacesView | null>('companyFaces', company.id).answer?.value ?? null, life = useSimQuery<PublicLifeView | null>('publicLife').answer?.value ?? null, me = useSimQuery<CharacterView | null>('character').answer?.value ?? null;
   const [said, setSaid] = useState<string | null>(null);
   if (faces === null || life === null || me === null) return null;
   return (

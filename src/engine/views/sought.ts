@@ -5,6 +5,7 @@ import { everyPerson } from '../beside';
 import { seenOpinion, tieWith } from '../bonds';
 import { playedHouse } from '../houses';
 import { houseName, houseOf } from '../houses';
+import { isReal } from '../identities';
 import { relationOf } from '../kin';
 import { abilityStars, abilityView } from '../knowledge';
 import { beliefOf, buyerOf, faceAnswer, facesOf, facesBlock, fitOf, isKnownFace, isVoted, faceMarket, moreFrom } from '../faces';
@@ -17,7 +18,7 @@ import { isTooEarly, isUnwanted } from '../placing';
 import { answerIfComing, answerInShort, answerOf, isSomebody, soughtPlace } from '../sought';
 import type { Answer, Place } from '../sought';
 import { mainPostOf, personRef, traitsKnown } from '../teamViews';
-import type { Id, World } from '../types';
+import type { Id, WhyNot, World } from '../types';
 import type { SoughtAmong, SoughtPage, SoughtQuery, SoughtView } from '../viewTypes';
 import { stateOf } from './common';
 import { houseRefOf } from './houses';
@@ -78,13 +79,25 @@ function whoIs(w: World, obs: Id, id: Id, post: Place['post']): Pick<SoughtView,
   };
 }
 
+/** What stands between somebody and the player, or is in their mind. */
+const OF_THE_MIND: readonly WhyNot[] = ['dislikes', 'rival', 'feud'];
+type No = Extract<SoughtView['answer'], { comes: false }>;
+/** Of who has a real name, no more than that they are not there to be had now; nor that friendship between the two would be rare (R304). */
+function refusalOf(w: World, id: Id, { why, unless: { isRare, ...unless }, house }: No): No {
+  if (!isReal(w, id)) return { comes: false, why, unless: { ...unless, ...(isRare === true && { isRare }) }, ...(house !== undefined && { house }) };
+  return OF_THE_MIND.includes(why) ? { comes: false, why: 'unavailable', unless: {} } : { comes: false, why, unless };
+}
+/** What they think of the player, and what they are to them, beside a refusal: the same. */
+const untold = (w: World, id: Id): Partial<Pick<SoughtView, 'opinion' | 'tie'>> => (!isReal(w, id) ? {} : { opinion: null, ...(tieWith(w, id)?.tie === 'rival' && { tie: null }) });
+
 function viewOf(w: World, obs: Id, place: Place, { id, answer, opinion }: Found): SoughtView {
   const { c, post } = place, familyId = houseOf(w, id);
   return {
     ...whoIs(w, obs, id, post), payM: answer.payM, sharesPermille: answer.sharesPermille, opinion,
     ...(agreedWith(w, place.asked, id) !== null && { isAgreed: true as const }),
     ...(answer.comes && answer.payM === 0 && answer.sharesPermille === 0 && { asksNothing: true as const }),
-    answer: !answer.comes ? { comes: false, why: answer.why, unless: answer.unless, ...(answer.why === 'feud' && familyId !== null && { house: { familyId, name: houseName(w, familyId) } }) } : {
+    ...(!answer.comes && untold(w, id)),
+    answer: !answer.comes ? refusalOf(w, id, { comes: false, why: answer.why, unless: answer.unless, ...(answer.why === 'feud' && familyId !== null && { house: { familyId, name: houseName(w, familyId) } }) }) : {
       comes: true, seats: answer.seats.length,
       leaves: answer.leaves === null ? null : { kind: answer.leaves.kind, companyId: answer.leaves.companyId, companyName: w.companies[answer.leaves.companyId]!.name },
       ...(c !== null && isTooEarly(w, c, id, post) && { isEarly: true as const }), ...(isUnwanted(w, id) && { isUnwanted: true as const }),
@@ -117,7 +130,9 @@ function facesSought(w: World, obs: Id, companyId: Id, { among, name, sort, only
     ...none, total: found.length, coming: found.filter(({ answer }) => answer.why === null).length,
     rows: rows.map(({ id, answer: { payM, why, isAgreed }, more, opinion }) => ({
       ...whoIs(w, obs, id, 'ceo'), payM, sharesPermille: 0, opinion, ...(isAgreed && { isAgreed: true as const }), ...(payM === 0 && why === null && { asksNothing: true as const }), ...(isVoted(w, c, id) && { isVoted: true as const }),
-      answer: why === null ? { comes: true, leaves: null, seats: 0 } : { comes: false, why, unless: {}, ...(why === 'feud' && houseOf(w, id) !== null && { house: { familyId: houseOf(w, id)!, name: houseName(w, houseOf(w, id)!) } }) },
+      ...(why !== null && untold(w, id)),
+      answer: why === null ? { comes: true, leaves: null, seats: 0 }
+        : refusalOf(w, id, { comes: false, why, unless: {}, ...(why === 'feud' && houseOf(w, id) !== null && { house: { familyId: houseOf(w, id)!, name: houseName(w, houseOf(w, id)!) } }) }),
       face: { popularity: popularityStars(popularityOf(w, id)), followers: followersOf(w, id), belief: beliefIn(beliefOf(w, id, c)), fit: fitOf(w, id, c.sectorId), more },
     })),
   };

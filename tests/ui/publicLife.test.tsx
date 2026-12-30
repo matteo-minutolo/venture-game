@@ -7,7 +7,6 @@ import type { CareerView, NewsView, PublicLifeView, SoughtQuery } from '../../sr
 import { NewsLine } from '../../src/ui/components/NewsLine';
 import { SideNav } from '../../src/ui/components/SideNav';
 import { peopleText } from '../../src/ui/components/publicLife/words';
-import type { CompanyFacesView, PublicLifeMore } from '../../src/ui/components/publicLife/wanted';
 import { CompanyPage } from '../../src/ui/screens/CompanyPage';
 import { PublicLife } from '../../src/ui/screens/PublicLife';
 import { useStore } from '../../src/ui/store';
@@ -17,9 +16,10 @@ import type { Says } from './samples/bargain';
 import { CANDIDATES, CAREER } from './samples/career';
 import { COMPANY_LED } from './samples/mandate';
 import {
-  FACES_SOUGHT, ME, NO_FACES, NO_PUBLIC_LIFE, OFFER, OFFER_CLASHING, OFFERED, PRIVATE_LIFE, PRIVATE_MORE, PUBLIC_LIFE, PUBLIC_MORE, publicIn, WITH_FACE,
+  FACES_SOUGHT, ME, NO_FACES, NO_PUBLIC_LIFE, OFFER, OFFER_CLASHING, PRIVATE_LIFE, PUBLIC_LIFE, publicIn, WITH_FACE,
 } from './samples/publicLife';
 import { soughtIn } from './samples/search';
+import type { CompanyFacesView } from '../../src/engine/viewTypes';
 
 vi.setConfig({ testTimeout: 30_000 });
 const initial = useStore.getState();
@@ -43,7 +43,7 @@ const clean = () => expect(all()).not.toMatch(/[{}]|undefined|NaN|null/);
 
 const LEADS: CareerView = { ...CAREER, posts: [{ companyId: 20, companyName: 'Alfa', kind: 'ceo', area: null, sinceIso: '2026-01-01', attention: 60, payM: 5_000_00, resign: null }] };
 const NOTHING_LED: CareerView = { ...CAREER, posts: [] };
-interface Setting { life?: PublicLifeView & PublicLifeMore; faces?: CompanyFacesView; answers?: CommandResult[]; says?: Says[]; talks?: unknown[]; career?: CareerView; payer?: 'us' | 'them'; first?: number }
+interface Setting { life?: PublicLifeView; faces?: CompanyFacesView; answers?: CommandResult[]; says?: Says[]; talks?: unknown[]; career?: CareerView; payer?: 'us' | 'them'; first?: number }
 
 function game({ life, faces, answers, says = [], talks = [], career = NOTHING_LED, payer = 'them', first = OFFER.payM }: Setting = {}) {
   const client = fakeClient(answers), stage = publicIn(client.commands, life, faces);
@@ -89,7 +89,7 @@ describe('how many people, in words', () => {
 });
 
 describe('a private life', () => {
-  const life = { ...PRIVATE_LIFE, ...PRIVATE_MORE };
+  const life = PRIVATE_LIFE;
 
   test('one calm page: that it is fine so, and the one choice there is', async () => {
     await page({ life });
@@ -145,10 +145,10 @@ describe('a public life', () => {
     clean();
   });
 
-  test('what the engine does not say is not said, and no sentence is left half', async () => {
-    await page({ life: PUBLIC_LIFE, talks: [OFFERED] });
+  test('where nothing moves it says so, and no sentence is left half', async () => {
+    await page({ life: { ...PUBLIC_LIFE, moves: [], clients: null } });
     expect(within(screen.getByTestId('public-offers')).getByText('Viaggi Mirto')).toBeTruthy();
-    expect(all()).not.toContain('La tua popolarità');
+    expect(all()).toContain('La tua popolarità è stabile.');
     clean();
   });
 
@@ -204,7 +204,7 @@ describe('a public life', () => {
   });
 
   test('a conflict with a company of theirs is read before anything is pressed, and again before it is signed', async () => {
-    const g = await page({ life: { ...PUBLIC_LIFE, ...PUBLIC_MORE, offers: [OFFER_CLASHING] } });
+    const g = await page({ life: { ...PUBLIC_LIFE, offers: [OFFER_CLASHING] } });
     const said = 'È dello stesso settore di Alfa, che è tua: ti crederebbero meno.';
     expect(text(screen.getByTestId('public-offers'))).toContain(said);
     expect(text(screen.getByTestId('public-now'))).toContain('Codice Aperto è del settore di una tua azienda');
@@ -213,7 +213,7 @@ describe('a public life', () => {
   });
 
   test('two offers take a line each, with their price, their day and a conflict; alone, one is told in full', async () => {
-    await page({ life: { ...PUBLIC_LIFE, ...PUBLIC_MORE, offers: [OFFER_CLASHING, OFFER] } });
+    await page({ life: { ...PUBLIC_LIFE, offers: [OFFER_CLASHING, OFFER] } });
     const [clashing, plain] = screen.getAllByTestId('public-offer').map(text);
     expect(clashing).toContain('Codice Aperto€ 2.600 al mesefino al 20 mar 2031Conflitto con Alfa, dello stesso settore.');
     expect(plain).toContain('Viaggi Mirto€ 1.900 al mesefino al 2 apr 2031');
@@ -247,7 +247,7 @@ describe('a public life', () => {
   });
 
   test('the profile is one line, changed in a window; right after a change only who sees to it can be', async () => {
-    const g = await page({ life: { ...PUBLIC_LIFE, ...PUBLIC_MORE, changesIso: '2031-08-14' } });
+    const g = await page({ life: { ...PUBLIC_LIFE, changesIso: '2031-08-14' } });
     expect(text(screen.getByTestId('public-profile'))).toContain('Lo curi tu: 4 punti di attenzione.');
     await press(g, 'Cambia');
     expect(inside().getByRole<HTMLInputElement>('radio', { name: /^Molto presente/ }).disabled).toBe(true);
@@ -394,7 +394,7 @@ describe('somebody known for a company of the player', () => {
   });
 
   test('a private player looks for one there too: one line and the button, after all that the company is led by, and nothing of themself', async () => {
-    const g = await company({ life: { ...PRIVATE_LIFE, ...PRIVATE_MORE } });
+    const g = await company({ life: PRIVATE_LIFE });
     const here = screen.getByTestId('company-faces');
     expect(within(here).getAllByRole('button').map((one) => one.textContent)).toEqual(['Cerca un testimonial']);
     const others = [...here.parentElement!.children];

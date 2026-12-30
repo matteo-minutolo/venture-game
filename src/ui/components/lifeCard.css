@@ -76,6 +76,10 @@
   text-wrap: balance;
 }
 
+.life-offer {
+  max-width: 62ch;
+}
+
 .life-situation {
   max-width: 62ch;
   font: 18px/1.55 var(--serif);

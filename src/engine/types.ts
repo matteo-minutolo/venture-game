@@ -1725,9 +1725,10 @@ export type SoughtPost =
 /**
  * Why somebody would not come: they look for no post at their age; still study; are there already; are a rival of the player's; lead or work in a company that is theirs,
  * for they founded it or have the largest part of it; are of a great family at feud with that of the player; have too much else to do; are too good for a company like that; have a post in a better one; or would come for a part of it
- * that the player has not to give; or have talked about it with the player, and not come to terms. Of who is to lend their face: they work for a company of the same sector, or lend it to one; or too many of them already.
+ * that the player has not to give; or have talked about it with the player, and not come to terms. Of who is to lend their face: they work for a company of the same sector, or lend it to one; or too many of them already. `unavailable` is of the views alone: of who has a
+ * real name nothing is said of what they think, nor of what stands between them and the player (R304).
  */
-export type WhyNot = 'tooOld' | 'stillStudies' | 'alreadyThere' | 'rival' | 'ownCompany' | 'noTime' | 'tooGood' | 'betterPlace' | 'wantsPart' | 'dislikes' | 'feud' | 'noDeal' | 'worksForRival' | 'faceElsewhere' | 'facesEnough';
+export type WhyNot = 'tooOld' | 'stillStudies' | 'alreadyThere' | 'rival' | 'ownCompany' | 'noTime' | 'tooGood' | 'betterPlace' | 'wantsPart' | 'dislikes' | 'feud' | 'noDeal' | 'worksForRival' | 'faceElsewhere' | 'facesEnough' | 'unavailable';
 
 /**
  * Bargaining (answered by bargain.ts). To name one's terms, which also begins to talk: the other says yes, comes some of the way, or leaves. What they have come to is then signed by the command of the thing itself, with those terms:

@@ -2,11 +2,12 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import type { Id } from '../../engine/types';
 import type { CharacterView, LifeCardView, LifeOptionView, LifeStake, LifePerson, NewsView, PersonView } from '../../engine/viewTypes';
-import { fmtDate, fmtExactMoney, fmtNumber } from '../../i18n/format';
+import { fmtDate, fmtExactMoney, fmtNumber, fmtPay } from '../../i18n/format';
 import { fill } from '../../i18n/it';
 import { yourRelation } from '../../i18n/family';
 import { lifeCard as t, lifeCardText, lifeNewsText, pointsText } from '../../i18n/lifeEvents';
 import { myTraitText } from '../../i18n/myTraits';
+import { publicPage } from '../../i18n/publicPage';
 import { tieWord } from '../../i18n/relations';
 import { useTraitsReach } from '../reach';
 import { useStore } from '../store';
@@ -20,8 +21,10 @@ import { PersonFace } from './person/Portrait';
 import { outfitOf } from './person/view';
 import { PersonLink } from './PersonLink';
 import { daysLeft } from './RoundTerms';
+import './publicLife/publicLife.css';
 import './lifeCard.css';
 
+const { offers } = publicPage;
 /** What somebody may wish for, among what a choice may bring besides. */
 const HOPED: readonly LifeStake[] = ['mayAlly', 'mayPeace'];
 
@@ -150,6 +153,16 @@ function Option({ one, label, cardId, onAnswered }: { one: LifeOptionView; label
   );
 }
 
+/** Of a company that would pay for the player's face: what it offers, and what it would do to how much they are believed. The words of the card say no figure. */
+function Offered({ offer: { payM, years, clash, beliefAfter } }: { offer: NonNullable<LifeCardView['offer']> }) {
+  return (
+    <p className="life-offer num" data-testid="life-offer">
+      <strong>{fill(offers.pay, { pay: fmtPay(payM) })}</strong> {years === 1 ? offers.years.one : fill(offers.years.many, { n: fmtNumber(years) })}, {offers.beforeTax}.{' '}
+      <span className={clash === null ? 'quiet' : 'public-clash'}>{clash === null ? `${publicPage.sign.belief}: ${publicPage.beliefs[beliefAfter].toLocaleLowerCase('it')}.` : fill(offers.clash, { company: clash.companyName })}</span>
+    </p>
+  );
+}
+
 function LifeCard({ card, onAnswered }: { card: LifeCardView; onAnswered(): void }) {
   const id = useId();
   const { title, situation, labelOf } = wordsOf(card);
@@ -163,6 +176,7 @@ function LifeCard({ card, onAnswered }: { card: LifeCardView; onAnswered(): void
         </p>
         <h3 id={id}>{title}</h3>
         <p className="life-situation">{situation}</p>
+        {card.offer !== undefined && <Offered offer={card.offer} />}
         {/* As they come: the order says nothing of them, and `option` is the number to answer with. */}
         <ol className="life-options" aria-label={t.options}>
           {card.options.map((one) => <Option key={one.option} one={one} label={labelOf(one.option)} cardId={card.id} onAnswered={onAnswered} />)}

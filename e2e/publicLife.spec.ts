@@ -1,0 +1,100 @@
+/** Public life with the real game behind it: somebody known is hired for the advertising of a company after bargaining; an offer is turned down; and another is bargained upwards and signed. Names and figures are read in the page. */
+import { expect, test } from '@playwright/test';
+import type { Page } from '@playwright/test';
+import { openWorld, watchErrors } from './helpers';
+
+const SIZES = [{ width: 1280, height: 720 }, { width: 1920, height: 1080 }];
+const asked = (page: Page) => page.getByRole('dialog').last();
+const pay = (page: Page) => asked(page).getByRole('textbox', { name: 'Compenso al mese' });
+const said = (page: Page) => asked(page).getByRole('status');
+const propose = (page: Page) => asked(page).getByRole('button', { name: 'Fai la proposta' });
+const ANSWER = { timeout: 20_000 };
+const euros = (text: string) => Number(/€\s([\d.]+)/.exec(text)![1]!.replaceAll('.', ''));
+const openPublicLife = (page: Page) => page.getByRole('link', { name: 'Vita pubblica', exact: true }).click();
+
+/** Nothing of the window is beyond the screen, and no sentence is left half. */
+async function isWhole(page: Page): Promise<void> {
+  for (const size of SIZES) {
+    await page.setViewportSize(size);
+    await expect(asked(page)).toBeInViewport({ ratio: 1 });
+    await expect(page.locator('body')).not.toContainText(/[{}]|undefined|NaN/);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0);
+  }
+  await page.setViewportSize(SIZES[0]!);
+}
+
+test('somebody known is found for the advertising of a company, bargained with, and signs for what was agreed', async ({ page }) => {
+  const errors = watchErrors(page);
+  await openWorld(page, 'popular');
+  await page.getByRole('link', { name: 'Portafoglio', exact: true }).click();
+  await page.locator('.company-link').first().click();
+  const panel = page.getByTestId('company-faces');
+  await panel.getByRole('button', { name: /^Cerca un testimonial/ }).click();
+  const search = page.getByTestId('people-search');
+  await search.getByRole('button', { name: 'Tutte le persone note' }).click();
+  await expect(search.getByTestId('sought').first()).toContainText('Direbbe di sì');
+  await expect(search.getByTestId('sought').first()).toContainText(/fra il? ?l?’?[\d,]+%/);
+  await expect(page.locator('body')).not.toContainText(/[{}]|undefined|NaN/);
+  let agreed = 0, name = '';
+  // Whoever leaves the table leaves it: then somebody else.
+  for (let i = 0; agreed === 0; i++) {
+    const choose = search.locator(`[data-index="${i}"]`).getByRole('button', { name: /^Scegli / });
+    name = (await choose.getAttribute('aria-label'))!.replace('Scegli ', '');
+    await choose.click();
+    await asked(page).getByRole('button', { name: /^Tratta con / }).click();
+    await expect(propose(page)).toBeVisible();
+    if (i === 0) await isWhole(page);
+    const first = euros((await asked(page).getByTestId('bargain').textContent())!);
+    await pay(page).fill(String(Math.round(first * 0.95)));
+    await propose(page).click();
+    await expect(said(page)).toBeFocused(ANSWER);
+    const words = (await said(page).textContent())!;
+    if (!words.includes('lascia perdere')) agreed = euros(words);
+    else await page.keyboard.press('Escape');
+  }
+  await asked(page).getByRole('button', { name: /^(Firma|Accetta quello che chiede)$/ }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(panel).toContainText(name);
+  expect(euros((await panel.locator('li').filter({ hasText: name }).textContent())!)).toBe(agreed);
+  expect(errors).toEqual([]);
+});
+
+test('an offer is read whole on its card, and turned down: nothing comes of it', async ({ page }) => {
+  const errors = watchErrors(page);
+  await openWorld(page, 'lifeOffer');
+  await page.getByRole('link', { name: /^Decisioni/ }).click();
+  const card = page.getByTestId('life-card');
+  await expect(card.getByTestId('life-offer')).toContainText(/€\s[\d.]+ al mese per un anno, prima delle tasse\./);
+  await expect(card).not.toContainText(/[{}]|undefined|NaN/);
+  await card.getByRole('button', { name: /^Ringrazia, e di’ di no/ }).click();
+  await asked(page).getByRole('button', { name: 'Conferma', exact: true }).click();
+  await expect(card).toHaveCount(0);
+  await expect(page.getByTestId('life-cards')).toContainText('cercherà qualcun altro');
+  await openPublicLife(page);
+  await expect(page.getByTestId('public-deals')).toContainText('Non fai pubblicità a nessuno.');
+  expect(errors).toEqual([]);
+});
+
+test('a company that would pay for the player’s face is asked for more, and what it comes to is what is signed', async ({ page }) => {
+  const errors = watchErrors(page);
+  await openWorld(page, 'popular');
+  await openPublicLife(page);
+  const offers = page.getByTestId('public-offers'), offer = offers.getByTestId('public-offer').first(), first = euros((await offer.locator('.public-price').textContent())!);
+  await expect(page.locator('body')).not.toContainText(/[{}]|undefined|NaN/);
+  await offer.getByRole('button', { name: /^Tratta con / }).click();
+  await expect(pay(page)).toBeFocused();
+  // A little more than is offered, in a round figure.
+  await pay(page).fill(String(Math.ceil((first * 1.04) / 100) * 100));
+  await isWhole(page);
+  await propose(page).click();
+  await expect(said(page)).toBeFocused(ANSWER);
+  const words = (await said(page).textContent())!;
+  expect(words).not.toContain('lascia perdere');
+  const agreed = euros(words);
+  expect(agreed).toBeGreaterThanOrEqual(first);
+  await asked(page).getByRole('button', { name: /^(Firma|Accetta quello che offre)$/ }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(offers).toContainText('Oggi non c’è nessuna offerta.');
+  expect(euros((await page.getByTestId('public-deals').locator('li').first().textContent())!)).toBe(agreed);
+  expect(errors).toEqual([]);
+});

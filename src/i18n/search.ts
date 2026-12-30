@@ -24,7 +24,7 @@ export const search = {
   where: { known: 'le persone che conosci', market: 'chi è nel mercato' } satisfies Record<SoughtAmong, string>,
   notNow: 'Adesso questo posto non lo puoi dare tu.',
   columns: { person: 'Persona', ability: 'Capacità', opinion: 'Ti stima', asks: 'Chiede', answer: 'Verrebbe?', act: 'Scelta' },
-  noPost: 'Senza incarichi', unknown: 'Non vi conoscete',
+  noPost: 'Senza incarichi', unknown: 'Non vi conoscete', notTold: 'Di una persona vera non lo diciamo',
   part: '{part} dell’azienda', nothing: 'Non chiede niente',
   choose: 'Scegli', chooseName: 'Scegli {name}',
 
@@ -37,7 +37,7 @@ export const search = {
   why: {
     tooOld: 'alla sua età non cerca più un posto.', stillStudies: 'sta ancora studiando.', alreadyThere: 'ha già un incarico in questa azienda.', rival: 'fra voi c’è una rivalità.',
     ownCompany: 'lavora in un’azienda che è sua, e non la lascia.', noTime: 'ha già troppi impegni.', tooGood: 'cerca un’azienda più importante.', betterPlace: 'sta meglio dov’è adesso.',
-    feud: 'i {family}, la sua famiglia, sono in lite con la tua.', worksForRival: 'lavora per un’azienda dello stesso settore.', faceElsewhere: 'fa già pubblicità a un’azienda dello stesso settore.', facesEnough: 'fa già pubblicità ad abbastanza aziende.', dislikes: 'non ha una buona opinione di te.', wantsPart: 'vuole una parte dell’azienda, e tu non hai abbastanza quote da dare.',
+    feud: 'i {family}, la sua famiglia, sono in lite con la tua.', worksForRival: 'lavora per un’azienda dello stesso settore.', faceElsewhere: 'fa già pubblicità a un’azienda dello stesso settore.', facesEnough: 'fa già pubblicità ad abbastanza aziende.', dislikes: 'non ha una buona opinione di te.', unavailable: 'in questo momento non è disponibile.', wantsPart: 'vuole una parte dell’azienda, e tu non hai abbastanza quote da dare.',
     noDeal: 'ne avete già parlato, e non vi siete accordati. Se ne può riparlare il mese prossimo.',
   } satisfies Record<WhyNot, string>,
   unless: { rare: 'Ma per carattere non vi prendete, e succede di rado.', both: 'Verrebbe se ci fosse amicizia fra voi, o se tu avessi {stars} stelle di fama.', friend: 'Verrebbe se ci fosse amicizia fra voi.', fame: 'Verrebbe se tu avessi {stars} stelle di fama.', together: 'Ci vorrebbero tutte e due le cose: amicizia fra voi, e {stars} stelle di fama per te.', peace: 'Prima dovreste fare pace.', housePeace: 'Prima devono fare pace le vostre famiglie.', none: 'Né l’amicizia né la fama basterebbero, per ora.' },

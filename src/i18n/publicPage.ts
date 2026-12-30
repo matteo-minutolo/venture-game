@@ -53,12 +53,12 @@ export const publicPage = {
     cares: { self: 'Tu', paid: 'Una persona pagata' } satisfies Record<ProfileCare, string>,
     careHelp: { self: 'Non costa soldi, solo attenzione.', paid: 'Costa {pay} al mese e ti lascia più attenzione.', paidFree: 'Per ora non costa quasi niente, e ti lascia più attenzione.' },
     kept: { self: 'Lo curi tu: {points}.', paid: 'Lo cura una persona pagata: {pay} al mese, {points}.' } satisfies Record<ProfileCare, string>,
-    rests: 'Poi la presenza resta così per {months}.', restsSome: 'Poi la presenza resta così per qualche mese.', fresh: 'La presenza potrai cambiarla dal {date}. Chi cura il profilo, quando vuoi.', months: '{n} mesi', month: 'un mese',
+    rests: 'Poi la presenza resta così per {months}.', fresh: 'La presenza potrai cambiarla dal {date}. Chi cura il profilo, quando vuoi.', months: '{n} mesi', month: 'un mese',
     begin: 'Comincia così', confirm: 'Da oggi è così', now: 'Oggi è così', done: { reserved: 'Da oggi la tua è una vita riservata.', other: 'Fatto. Il tuo profilo va avanti da sé.' },
   },
 
   offers: {
-    title: 'Offerte', none: 'Oggi non c’è nessuna offerta. Quando un’azienda ti vuole, la trovi qui.', pay: '{pay} al mese', years: { one: 'per un anno', many: 'per {n} anni' }, until: 'Vale fino al {date}', short: { until: 'fino al {date}', clash: 'Conflitto con {company}, dello stesso settore.' },
+    title: 'Offerte', none: 'Oggi non c’è nessuna offerta. Quando un’azienda ti vuole, la trovi qui.', pay: '{pay} al mese', years: { one: 'per un anno', many: 'per {n} anni' }, until: 'Vale fino al {date}', beforeTax: 'prima delle tasse', short: { until: 'fino al {date}', clash: 'Conflitto con {company}, dello stesso settore.' },
     asks: 'Vuole il tuo volto nella sua pubblicità, e il tuo nome.', take: 'Accetta', bargain: 'Tratta', refuse: 'Rifiuta',
     takeName: 'Accetta l’offerta di {company}', bargainName: 'Tratta con {company}', refuseName: 'Rifiuta l’offerta di {company}', clash: 'È dello stesso settore di {company}, che è tua: ti crederebbero meno.', falls: 'Con un altro contratto ti crederebbero meno.',
     refuseTitle: 'Rifiuti l’offerta di {company}?', refuseText: '{company} cercherà qualcun altro.', refused: 'Hai rifiutato l’offerta di {company}.',
@@ -71,7 +71,7 @@ export const publicPage = {
 
   deals: {
     title: 'Contratti', none: 'Non fai pubblicità a nessuno.', terms: '{pay} al mese, fino al {date}', paid: 'Finora ti ha dato {sum}', nothingYet: 'Non ti ha ancora dato niente', renews: 'Rinnova quando finisce', renewsName: 'Rinnova il contratto con {name} quando finisce', leave: 'Sciogli', leaveName: 'Sciogli il contratto con {name}',
-    earned: 'In tutto ti hanno dato {sum}, prima delle tasse', leaveTitle: 'Sciogli il contratto con {company}?', leaveText: 'Da oggi non fai più pubblicità a {company}, e {company} smette di pagarti.', leaveNote: 'Quello che hai già ricevuto resta tuo.', left: 'Non fai più pubblicità a {company}.',
+    earned: 'In tutto ti hanno dato {sum}, prima delle tasse', leaveTitle: 'Sciogli il contratto con {company}?', leaveText: 'Da oggi non fai più pubblicità a {company}, e {company} smette di pagarti.', leaveNote: 'Quello che hai già ricevuto resta tuo. Per qualche mese non potrete riparlarne.', left: 'Non fai più pubblicità a {company}.',
   },
 
   popular: {
@@ -85,7 +85,7 @@ export const publicPage = {
     sells: { good: 'Chi segue una persona nota compra di più.', fair: 'In questo settore una persona nota aiuta meno che altrove.', little: 'Questa azienda non vende al pubblico: servirebbe a poco.' } satisfies Record<Fit, string>,
     search: 'Cerca un testimonial', searchTitle: 'Chi vuoi per la pubblicità di {company}?',
     brings: 'Vendite in più in un anno: {range}', more: 'Porta {range} di vendite in più', paid: 'Finora ha avuto {sum}', nothingYet: 'Non ha ancora avuto niente',
-    leaveTitle: 'Sciogli il contratto con {name}?', leaveText: 'Da oggi {name} non fa più pubblicità a {company}, e l’azienda smette di pagare. Le vendite in più finiscono.', leaveNote: 'Quello che ha già avuto non torna indietro.', left: '{name} non fa più pubblicità a {company}.',
+    leaveTitle: 'Sciogli il contratto con {name}?', leaveText: 'Da oggi {name} non fa più pubblicità a {company}, e l’azienda smette di pagare. Altre vendite in più non ne porta.', leaveNote: 'Quello che ha già avuto non torna indietro. Per qualche mese non potrete riparlarne.', leaveOwnNote: 'Quello che hai già avuto resta tuo.', left: '{name} non fa più pubblicità a {company}.',
     you: 'Tu',
     own: { open: 'Fai tu la pubblicità', title: 'Vuoi fare tu la pubblicità di {company}?', text: 'Per {years} il volto della pubblicità è il tuo. Se ti fai pagare, costi al massimo la metà di un’altra persona.', pay: 'Compenso', free: 'Gratis', paid: 'Fatti pagare, fino a {most} al mese', amount: 'Compenso al mese', tooMuch: 'Puoi chiedere al massimo {most} al mese.', tax: 'Ti restano {net} al mese, dopo le tasse.', voted: 'Se ti fai pagare, decidono gli altri soci con un voto.', done: 'Sei il volto della pubblicità di {company}.', asked: 'Hai chiesto un compenso: decidono gli altri soci, con un voto.' },
     sign: {

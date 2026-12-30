@@ -1,6 +1,6 @@
 /** The search for somebody known who would lend their face to a company that is led by who is played, and what is read before it is signed. */
 import type { Id } from '../../../engine/types';
-import type { CompanyView } from '../../../engine/viewTypes';
+import type { CompanyFacesView, CompanyView, SoughtView } from '../../../engine/viewTypes';
 import { fmtNumber, fmtPay } from '../../../i18n/format';
 import { fill } from '../../../i18n/it';
 import { publicPage } from '../../../i18n/publicPage';
@@ -8,7 +8,6 @@ import { useSimQuery } from '../../useSimQuery';
 import { BargainConfirm } from '../bargain/BargainConfirm';
 import { Money } from '../Money';
 import { SearchButton } from '../search/SearchButton';
-import type { CompanyFacesView, FaceSought } from './wanted';
 import { bringsText, roughly, wholeText, yearsText } from './words';
 
 const t = publicPage.company, s = t.sign;
@@ -16,7 +15,7 @@ const YEARS = 1;
 
 export interface Company { id: Id; name: string }
 
-interface Props { row: FaceSought; company: Company; faces: CompanyFacesView | null; onDone(done: string): void; onCancel(): void }
+interface Props { row: SoughtView; company: Company; faces: CompanyFacesView | null; onDone(done: string): void; onCancel(): void }
 
 /** What it costs in a year, beside what it may bring: that it costs more than it sells is said before, and never forbidden. */
 function FaceConfirm({ row, company, faces, onDone, onCancel }: Props) {

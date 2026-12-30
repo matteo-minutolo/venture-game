@@ -48,7 +48,7 @@ import { ESTATE, ESTATE_NO_WILL, ESTATE_REFUSED, GIFT, GIFT_REFUSED, HEIR_DAY, P
 import { ADOPTION, FAMILY, FAMILY_ALONE, FAMILY_ASKS, FAMILY_COURTING, FAMILY_TOLD, PARTNERS, PLACES, TREE } from './samples/family';
 import { ITEM_FOR_CHAIR } from './samples/motion';
 import { FACES, PERSON } from './samples/person';
-import { POPULAR, PRIVATE_LIFE, PUBLIC_LIFE } from './samples/publicLife';
+import { FACES_SOUGHT, NO_FACES, POPULAR, PRIVATE_LIFE, PUBLIC_LIFE } from './samples/publicLife';
 import { KNOWN, soughtIn } from './samples/search';
 import { GESTURES, OPINION, OPINION_AGAINST, PEOPLE, PERSON_WHO_THINKS } from './samples/relations';
 import { PREVIEW, PROBLEMS, SETUP } from './samples/creation';
@@ -488,16 +488,25 @@ describe('the samples of the interface are like the answers of the game', () => 
     expect(applyCommand(w, { c: 'setProfile', presence: 'normal', care: 'self' })).toEqual({ ok: true });
     const c = w.companyIds.map((id) => w.companies[id]!).find(({ ceoId }) => ceoId !== null)!;
     signFace(w, c.id, me, 2_000_00);
+    // Of the one they lead: what it makes of them, and who may be in its advertising.
+    const led = w.companyIds.map((id) => w.companies[id]!).filter((one) => one !== c && one.sectorId === 'alimentare').sort((a, b) => b.revenueM - a.revenueM)[0]!;
+    appointCeo(w, led, me, 'founded');
     w.player!.publicLife.years.push({ personId: me, day: w.day, popularity: 0.3, followers: 900 });
     const life = ask<PublicLifeView>('publicLife');
     expect(life.deals).toHaveLength(1);
-    expect(differences(PUBLIC_LIFE, life)).toEqual([]);
+    // Only of the company is it said which.
+    expect(life.moves.map(({ why }) => why)).toContain('company');
+    expect(differences(PUBLIC_LIFE, { ...life, moves: life.moves.filter(({ why }) => why === 'company') })).toEqual([]);
+    expect(differences(NO_FACES, ask('companyFaces', led.id))).toEqual([]);
     // What each choice takes is of the data pack, whatever its cost for who is so popular.
     for (const [i, { presence, attention, attentionPaid }] of PUBLIC_LIFE.choices.entries()) expect(life.choices[i]).toMatchObject({ presence, attention, attentionPaid });
     w.persons[c.ceoId!]!.repPublic = 0.9;
+    for (const id of w.talent.slice(0, 20)) w.persons[id]!.repPublic = 0.5;
     const popular = ask<PopularPage>('popular', 0, 5);
     expect(popular.rows.length).toBeGreaterThan(0);
     expect(differences(POPULAR, popular)).toEqual([]);
+    const query: SoughtQuery = { post: { kind: 'face', companyId: led.id }, among: 'market', name: '', sort: 'ability', onlyComing: true, offset: 0, limit: 100 };
+    expect(differences(FACES_SOUGHT[1], ask<SoughtPage>('sought', query).rows.find(({ traits, isVoted, house }) => traits === undefined && isVoted === undefined && house === undefined))).toEqual([]);
   });
 
   it('what somebody thinks of the player, and what may be asked of them', () => {

@@ -40,6 +40,9 @@ type Rule = (scene: Scene & { them: Seen }) => boolean;
 const anybody: Rule = () => true;
 /** For each card, whom it would be absurd not to leave out; `anybody` where the words fit all of those they may be about. */
 const SENSE: Record<string, Rule> = {
+  // A company that would pay the player: not one of theirs.
+  unVoltoPerUnAnno: ({ player, company }) => company !== null && !player.ledIds.includes(company.id),
+  laFotografiaGiusta: ({ player, company }) => company !== null && !player.ledIds.includes(company.id),
   amicoCercaLavoro: ({ them, company }) => mayNeed(them) && them.posts === 0 && them.age <= 60 && company !== null,
   matrimonioLontano: anybody,
   compagniDiScuola: ({ player }) => player.age <= 80,

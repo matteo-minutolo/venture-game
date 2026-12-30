@@ -154,7 +154,7 @@ export function PeopleSearch({ post, title, kept, confirm, onClose }: Props) {
       { id: 'suits', title: publicPage.search.columns.suits, width: 'minmax(150px, 0.8fr)', cell: ({ person, face }: SoughtView) => face !== undefined && <Suits id={person.id} face={face} /> },
       { id: 'brings', title: publicPage.search.columns.brings, width: '122px', cell: ({ face }: SoughtView) => face !== undefined && <span className="num">{bringsText(face.more)}</span> },
     ] : [{ id: 'ability', title: t.columns.ability, width: '128px', cell: ({ ability }: SoughtView) => <Stars {...ability} /> }]),
-    ...(relationsCount && !w.isFace ? [{ id: 'opinion', title: t.columns.opinion, width: '72px', cell: ({ opinion }: SoughtView) => <Opinion value={opinion} /> }] : []),
+    ...(relationsCount && !w.isFace ? [{ id: 'opinion', title: t.columns.opinion, width: '72px', cell: ({ opinion, answer }: SoughtView) => <Opinion value={opinion} isUntold={!answer.comes && answer.why === 'unavailable'} /> }] : []),
     {
       id: 'asks', title: t.columns.asks, width: w.isFace ? '134px' : '150px',
       cell: ({ payM, sharesPermille, asksNothing, isAgreed }) => <span className="search-asks num">{payM === 0 && sharesPermille === 0 ? (asksNothing === true ? t.nothing : it.common.none) : payM > 0 && <span>{fill(t.aMonth, { pay: fmtPay(payM) })}</span>}{sharesPermille > 0 && <span>{fill(t.part, { part: fmtPart(sharesPermille) })}</span>}<AgreedTag isAgreed={isAgreed} /></span>,
@@ -213,8 +213,8 @@ function TimeNow() {
   return dateIso === undefined ? null : <span className="quiet num search-time" data-testid="search-time">{fill(isStill ? t.time.still : t.time.runs, { date: fmtDate(dateIso) })}</span>;
 }
 
-function Opinion({ value }: { value: number | null }) {
-  return value === null ? <span className="quiet" title={t.unknown}>{it.common.none}</span> : <strong className={`num ${value > 0 ? 'opinion-for' : value < 0 ? 'opinion-against' : 'opinion-even'}`}>{signed(value)}</strong>;
+function Opinion({ value, isUntold }: { value: number | null; isUntold: boolean }) {
+  return value === null ? <span className="quiet" title={isUntold ? t.notTold : t.unknown}>{it.common.none}</span> : <strong className={`num ${value > 0 ? 'opinion-for' : value < 0 ? 'opinion-against' : 'opinion-even'}`}>{signed(value)}</strong>;
 }
 
 type Words = ReturnType<typeof wordsFor>;

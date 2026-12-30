@@ -1,7 +1,7 @@
-/** Samples of public life, true to the contract (viewTypes.ts), with what the pages ask for beyond it (`wanted.ts`) on top: see ../samples.test.ts for the first. */
+/** Samples of public life, true to the contract (viewTypes.ts), see ../samples.test.ts for the first. */
 import type { Command, Id } from '../../../src/engine/types';
 import type { FaceDealView, PopularPage, PopularRow, PublicLifeView, SoughtView, TalksView } from '../../../src/engine/viewTypes';
-import type { CompanyFacesView, FaceOfferView, PopularityMove, PublicLifeMore } from '../../../src/ui/components/publicLife/wanted';
+import type { CompanyFacesView, FaceOfferView, PopularityMove } from '../../../src/engine/viewTypes';
 
 export const ME = { id: 1, name: 'Anna Bruni', fameStars: 2.5 };
 
@@ -15,25 +15,23 @@ const CHOICES: PublicLifeView['choices'] = [
 /** Nobody has asked for anything yet: where every game begins, those begun before too. */
 export const PRIVATE_LIFE: PublicLifeView = {
   isOpen: true, popularity: 1, followers: 0, years: [], presence: 'reserved', care: 'self', changesIso: null, choices: CHOICES, belief: 'high', deals: [], earned: 0,
+  moves: [], towards: { reserved: 0, normal: 2_500, bold: 5_000 }, restMonths: 6, offers: [], listening: [], clients: null,
 };
 export const NO_PUBLIC_LIFE: PublicLifeView = { ...PRIVATE_LIFE, isOpen: false, popularity: 0 };
 
 const deal = (companyId: Id, companyName: string, sectorId: string, feeM: number, change: Partial<FaceDealView> = {}): FaceDealView =>
   ({ companyId, companyName, sectorId, person: ME, feeM, paid: 7 * feeM, sinceIso: '2030-08-04', untilIso: '2031-08-04', renews: false, ...change });
 
-/** Some years on, and known by many: two contracts, and a company that wants a third. */
-export const PUBLIC_LIFE: PublicLifeView = {
+const YEARS_ON = {
   isOpen: true, popularity: 2.5, followers: 148_000,
   years: [
     { iso: '2026-01-01', popularity: 0.5, followers: 1_200 }, { iso: '2027-01-01', popularity: 1, followers: 6_400 }, { iso: '2028-01-01', popularity: 1.5, followers: 21_000 },
     { iso: '2029-01-01', popularity: 2, followers: 58_000 }, { iso: '2030-01-01', popularity: 2.5, followers: 97_000 }, { iso: '2031-01-01', popularity: 2.5, followers: 139_000 },
   ],
-  presence: 'normal', care: 'self', changesIso: null, choices: CHOICES, belief: 'fair',
+  presence: 'normal' as const, care: 'self' as const, changesIso: null, choices: CHOICES, belief: 'fair' as const,
   deals: [deal(90, 'Sarvuna Moda', 'moda', 2_400_00), deal(91, 'Fornace Lieta', 'alimentare', 1_150_00, { paid: 2_300_00, sinceIso: '2031-01-10', untilIso: '2032-01-10', renews: true })],
   earned: 52_300_00,
 };
-/** What the talks say of it, which is in the contract: whoever offers to pay who is played. */
-export const OFFERED: TalksView = { post: { kind: 'face', companyId: 92 }, companyName: 'Viaggi Mirto', person: ME, theirs: { payM: 1_900_00, sharesPermille: 0 }, mine: null, roundsLeft: 2, untilIso: '2031-04-02' };
 
 const offer = (companyId: Id, companyName: string, sectorId: string, payM: number, change: Partial<FaceOfferView> = {}): FaceOfferView =>
   ({ companyId, companyName, sectorId, payM, years: 1, untilIso: '2031-04-02', clash: null, beliefAfter: 'fair', ...change });
@@ -43,16 +41,17 @@ export const LISTENING = [offer(94, 'Onda Media', 'media', 1_700_00, { untilIso:
 
 const MOVES: PopularityMove[] = [{ why: 'company', way: 'up', companyName: 'Alfa' }, { why: 'shown', way: 'up' }];
 const TOWARDS = { reserved: 0, normal: 180_000, bold: 360_000 };
-export const PRIVATE_MORE: PublicLifeMore = { towards: { reserved: 0, normal: 2_500, bold: 5_000 }, restMonths: 6 };
-export const PUBLIC_MORE: PublicLifeMore = {
+const PUBLIC_MORE = {
   moves: MOVES, towards: TOWARDS, restMonths: 6, offers: [OFFER], listening: LISTENING, clients: { companyId: 20, companyName: 'Alfa', partY: 0.021 },
 };
+/** Some years on, and known by many: two contracts, and a company that wants a third. */
+export const PUBLIC_LIFE: PublicLifeView = { ...YEARS_ON, ...PUBLIC_MORE };
 
 // ---- Who is known by everybody
 
 const known = (id: Id, name: string, popularity: number, followers: number, post: PopularRow['post'] = null): PopularRow => ({ person: { id, name, fameStars: 3 }, popularity, followers, post });
 export const POPULAR: PopularPage = {
-  total: 214,
+  total: 214, mine: 131,
   rows: [
     known(801, 'Livia Serra', 5, 12_400_000, { kind: 'ceo', companyId: 88, companyName: 'Sarvuna Tech' }), known(802, 'Bruno Alteri', 4.5, 7_900_000, { kind: 'chair', companyId: 90, companyName: 'Sarvuna Moda' }),
     known(803, 'Carla Venosta', 4.5, 6_200_000), known(804, 'Tito Marangoni', 4, 3_300_000, { kind: 'ceo', companyId: 96, companyName: 'Officine Marangoni' }), known(805, 'Rita Mori', 4, 2_900_000, { kind: 'cLevel', companyId: 91, companyName: 'Fornace Lieta' }),
@@ -84,8 +83,8 @@ export const WITH_FACE: CompanyFacesView = {
 };
 
 /** What the engine would answer after those commands, for whoever begins from `life`: enough of it to go through the pages. */
-export function publicIn(commands: readonly Command[], life: PublicLifeView & PublicLifeMore = { ...PUBLIC_LIFE, ...PUBLIC_MORE }, faces: CompanyFacesView = NO_FACES) {
-  const publicLife = (): PublicLifeView & PublicLifeMore => {
+export function publicIn(commands: readonly Command[], life: PublicLifeView = PUBLIC_LIFE, faces: CompanyFacesView = NO_FACES) {
+  const publicLife = (): PublicLifeView => {
     let now = life;
     for (const cmd of commands) {
       if (cmd.c === 'setProfile') now = { ...now, presence: cmd.presence, care: cmd.care, ...(cmd.presence !== now.presence && { changesIso: '2031-09-01' }) };

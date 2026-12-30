@@ -5,6 +5,7 @@
  * sits where: here the rules of teams, acquisitions and proposals are read, and they
  * read board.ts. Nothing here writes a price or a belief of the market.
  */
+import { personOf } from './beside';
 import { blocOf, isHeadless, isMute } from './blocs';
 import { everyCompany, isHolding } from './holdings';
 import { isPlayersCare } from './red';
@@ -284,7 +285,7 @@ function largestHolder(w: World, c: Company): Id | null {
     const shares = by[id]!;
     if (shares < most || (shares === most && best !== null && id > best)) continue;
     if (id === PUBLIC || id === w.playerId || id === c.ceoId) continue;
-    const person = w.persons[id];
+    const person = personOf(w, id);
     const isPerson = person !== undefined && person.deathDay === null && !person.isPlayer;
     if (isPerson || w.funds[id] !== undefined) [best, most] = [id, shares];
   }

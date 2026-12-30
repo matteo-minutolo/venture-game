@@ -9,6 +9,7 @@
  */
 import { shiftAbilities } from './abilities';
 import { personOf } from './beside';
+import { isFarId } from './holdingIds';
 import { LEVERS } from './characterPack';
 import type { Lever, TraitDef } from './characterPack';
 import { setExtra } from './columns';
@@ -138,7 +139,7 @@ interface Character {
 const MOST_KEPT = 600_000;
 
 /** Those of the world asked about last, by id: a month asks for them by the hundred thousand. */
-let characters: { of: World; byId: Map<Id, Character> } | null = null;
+let characters: { of: World; byId: (Character | undefined)[]; far: Map<Id, Character>; kept: number } | null = null;
 
 /** The character of anybody, dead or alive. What nobody has written is always the same, and nothing of the world is drawn for it. */
 function characterOf(w: World, person: Person): Character {
@@ -147,15 +148,23 @@ function characterOf(w: World, person: Person): Character {
   const from = countForAbilities(w) ? catalogue.pairs : catalogue.withLevers;
   const { seed } = w;
   const { id, familyId, traits: written } = person;
-  if (characters?.of !== w) characters = { of: w, byId: new Map() };
-  const { byId } = characters;
-  const before = byId.get(id);
+  // Most of those forgotten are never asked about again: now and then all of it is worked out anew.
+  if (characters?.of !== w || characters.kept >= MOST_KEPT) characters = { of: w, byId: [], far: new Map(), kept: 0 };
+  const isFar = isFarId(id), before = isFar ? characters.far.get(id) : id < characters.byId.length ? characters.byId[id] : undefined;
   if (before !== undefined && before.person === person && before.from === from && before.written === written && before.seed === seed && before.familyId === familyId) return before;
   const traits = written ?? (person.isPlayer ? [] : drawnTraits(w, person, from));
-  // Most of those forgotten are never asked about again: now and then all of it is worked out anew.
-  if (byId.size >= MOST_KEPT) byId.clear();
   const character = { person, seed, familyId, written, from, traits, pulls: pullsOf(catalogue, traits), adds: ABILITIES.map((_, k) => pullOf(w.pack.traits, traits, k)) };
-  byId.set(id, character);
+  characters.kept += 1;
+  if (isFar) characters.far.set(id, character);
+  else {
+    // Made with room for more: a list that is written far beyond its end is slow to read.
+    if (id >= characters.byId.length) {
+      const longer = new Array<Character | undefined>(Math.max(1_024, 2 * id));
+      characters.byId.forEach((one, i) => (longer[i] = one));
+      characters.byId = longer;
+    }
+    characters.byId[id] = character;
+  }
   return character;
 }
 

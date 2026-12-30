@@ -9,6 +9,7 @@
  * ends the same. No price is written here: what a choice does reaches the accounts, and only
  * they reach the price. Of the cash alone the value of a company takes note at once, as of any other.
  */
+import { companyAt } from './beside';
 import { abilityOf } from './abilities';
 import { areaSkill, leadSkill } from './atWork';
 import { hasOutsideHolder } from './board';
@@ -568,7 +569,7 @@ export function stepSetbacksMonth(w: World): void {
   let read: RecentRejections | null = null;
   const rejections = () => (read ??= recentRejections(w));
   for (const companyId of [...w.companyIds]) {
-    const c = w.companies[companyId]!;
+    const c = companyAt(w, companyId)!;
     forgetEffects(w, c);
     const def = whatHappens(w, c, playerWorksIn(w, c) ? perYear : worldPerYear, 12 * y + m);
     if (def === null) continue;

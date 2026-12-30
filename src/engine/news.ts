@@ -30,8 +30,9 @@ export function concernsPlayer(w: World, companyId: Id | null, personId: Id | nu
 /** Drops the oldest entry not about the player when there are too many. */
 function trim(w: World): void {
   if (w.news.length - w.playerNewsCount <= KEPT_ENTRIES) return;
-  const [gone] = w.news.splice(w.news.findIndex((n) => !n.concernsPlayer), 1);
-  keepOfHouses(w, gone!);
+  const at = w.news.findIndex((n) => !n.concernsPlayer);
+  // The first of all goes without moving the thousands after it.
+  keepOfHouses(w, (at === 0 ? w.news.shift() : w.news.splice(at, 1)[0])!);
 }
 
 /** What is about the great families, once the log lets go of it, is kept apart for many years (`HouseParams.news.keptYears`): few lines, and what they tell goes on for longer than anything else. By day. */

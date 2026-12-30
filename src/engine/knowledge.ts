@@ -4,7 +4,7 @@
  * changes nothing: the errors come from `hash01`, never from `world.rng`.
  */
 import { abilityNow, abilityOf, averageAbility } from './abilities';
-import { personOf } from './beside';
+import { companyAt, personOf } from './beside';
 import { quarterStart, yearsBetween, ymd } from './calendar';
 import { companiesOf, stake } from './captable';
 import { decidedShares, discountOf, isHolding, mayDissolveAlone } from './holdings';
@@ -264,7 +264,7 @@ export function growthTrend(w: World, observerId: Id, c: Company): Trend | null 
 
 /** Whether the holder's stake is enough to see the company's stars from within. */
 export function seesFromWithin(w: World, holderId: Id, companyId: Id): boolean {
-  const c = w.companies[companyId]!;
+  const c = companyAt(w, companyId)!;
   // Said at once: nearly all who look at a company have nothing of it.
   if (c.shares[holderId] === undefined && holdingsIn(w, companyId).length === 0) return false;
   const held = c.sharesOutstanding === 0 ? 0 : decidedShares(w, holderId, c) / c.sharesOutstanding;

@@ -416,10 +416,16 @@ const issuesOf = (what: string, error: z.ZodError | undefined): string[] =>
 /** The cards one by one; what they say of each other and of the rest of the pack is for `lifeProblems`. */
 export const lifeCardsSchema = z.array(cardSchema);
 
+/** Whether two pieces of a pack say the same, whatever the order in which they do. */
+function isAlike(a: unknown, b: unknown): boolean {
+  if (typeof a !== 'object' || typeof b !== 'object' || a === null || b === null) return a === b;
+  const mine = Object.entries(a), theirs = b as Record<string, unknown>;
+  return mine.length === Object.keys(b).length && mine.every(([key, value]) => Object.hasOwn(b, key) && isAlike(value, theirs[key]));
+}
 /** Whether the card it says it is the same as is there, comes by itself, and does the same in all. */
 function isInOtherWords(cards: readonly LifeCardDef[], def: LifeCardDef): boolean {
-  const first = cards.find(({ id }) => id === def.sameAs), rest = (one: LifeCardDef) => JSON.stringify({ ...one, id: undefined, sameAs: undefined });
-  return first !== undefined && first.sameAs === undefined && rest(first) === rest(def);
+  const first = cards.find(({ id }) => id === def.sameAs);
+  return first !== undefined && first.sameAs === undefined && isAlike({ ...first, id: def.id, sameAs: def.sameAs }, def);
 }
 const problemsOfAll = (cards: readonly LifeCardDef[]): string[] => cards.flatMap((def, i) => [
   ...problemsOf(def).map((problem) => `lifeEvents.${def.id}.${problem}`),

@@ -44,7 +44,7 @@ const OF_SEARCH = ['v15-ricerca.vgsave', '666c54da7ac84ae3b02c9931390a6f66f2a7f4
 /** And that of version 16 as it was published (dab9501a), whose world has great families. */
 const OF_16 = ['v16-dab9501.vgsave', '8e2142ec0eeb443343466e5ad778ebe6b955bed0ec4c15b92ea1b8e6b97650f4'] as const;
 /** And that of the first half of layer 5 (version 17, aa2cf8ed), whose player is known by everybody, is paid for their face and has an offer on the table. */
-const OF_17 = ['v17-aa2cf8e.vgsave', '196263c200fadfb8d9500060092d5e7c0a0f4003eceb5c455b50d3300631d1dc'] as const;
+const OF_17 = ['v17-aa2cf8e.vgsave', 'a4fc38e3d5d3ed9cb334f29b478bf34fa89502a9650377d04cb9aa09f60fd723'] as const;
 
 it('is held to every save there is', () => {
   const names = readdirSync(folder).filter((name) => /^v\d+-/.test(name));

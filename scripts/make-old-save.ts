@@ -267,7 +267,14 @@ async function search(): Promise<any> {
 async function known(): Promise<any> {
   const { onPlayerPurchase }: any = await from('src/engine/playerBooks.ts');
   const { faceAnswer, facedBy, facesOf }: any = await from('src/engine/faces.ts');
-  const w = newGame(), me = w.playerId, run = (command: any) => engine.applyCommand(w, command);
+  const { bornLook }: any = await from('src/engine/looks.ts');
+  const w = engine.createWorld(engine.loadDataPack(rawFittizioIt), { seed: 77, scale: 0.05 });
+  const me = engine.addPlayer(w, {
+    firstName: 'Anna', lastName: 'Bruni', sex: 'f', age: 35, start: 'large',
+    character: { place: 4, look: bornLook(78, 1, 2), family: 'business', trade: 'finance', schooling: { level: 'degree', field: 'lead' }, traits: ['prudente', 'leale', 'diplomatico'] },
+  });
+  const run = (command: any) => engine.applyCommand(w, command);
+  engine.advanceDays(w, 400);
   engine.transfer(w, 0, me, 50_000_000_00, 'seed');
   const sells = ['alimentare', 'moda', 'media', 'distribuzione', 'turismo'];
   const own = w.companyIds.map((id: number) => w.companies[id]).filter((c: any) => c.listed && c.board !== null && sells.includes(c.sectorId)).sort((a: any, b: any) => b.history.at(-1).revenue - a.history.at(-1).revenue)[0];

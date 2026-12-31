@@ -310,15 +310,17 @@ describe('the pack', () => {
     return loadDataPack(raw);
   };
 
-  it('has a hundred and ninety-six cards, those of a family, of a group, of what one leaves, of the great families and of public life among them, with words for each, and the numbers of relations and of life', () => {
+  it('has two hundred cards, those of a family, of a group, of what one leaves, of the great families and of public life among them, with words for each, and the numbers of relations and of life', () => {
     const { lifeEvents, params } = loadDataPack(rawFittizioIt);
-    expect(lifeEvents).toHaveLength(196);
-    expect(Object.keys(loadLifeCardTexts(rawFittizioItLifeEventTexts, lifeEvents))).toHaveLength(196);
+    expect(lifeEvents).toHaveLength(200);
+    expect(Object.keys(loadLifeCardTexts(rawFittizioItLifeEventTexts, lifeEvents))).toHaveLength(200);
     expect(params.bonds.ties).toMatchObject({ friendFrom: 60, rivalAt: -50 });
     expect(params.lifeEvents).toMatchObject({ restDays: 45, firstDays: 90, againYears: 8 });
   });
 
   it.each<[string, (raw: any) => void, string]>([ // eslint-disable-line @typescript-eslint/no-explicit-any -- as above
+    ['other words for a card there is not', (raw) => (raw.lifeEvents.at(-1).sameAs = 'niente'), 'lifeEvents.dueMinutiAlTelefono.sameAs'],
+    ['other words for a card, that do something else', (raw) => raw.lifeEvents.at(-1).options[0].good.push({ k: 'credit', delta: 0.1 }), 'lifeEvents.dueMinutiAlTelefono.sameAs'],
     ['an option of a trait there is not', (raw) => (raw.lifeEvents.find((d: any) => d.id === 'prestitoAmico').options.at(-1).trait = 'niente'), 'lifeEvents.prestitoAmico'], // eslint-disable-line @typescript-eslint/no-explicit-any -- as above
     ['two cards of one id', (raw) => (raw.lifeEvents[1].id = raw.lifeEvents[0].id), 'lifeEvents'],
     ['a kind of note without weight', (raw) => delete raw.params.bonds.weights.hired, 'params.bonds.weights'],

@@ -24,6 +24,20 @@ function expectNoFortune(games: readonly FounderGame[], what: keyof Means = 'inH
   expect(times(5)).toBeLessThanOrEqual(3);
 }
 
+/**
+ * A post at the head of a company, found by chance, makes a fortune of whoever finds it: one world in fifteen, whether they have founded or not, so that the best of thirty says nothing of founding. The worlds are lived both ways, and it is
+ * asked whether who has founded comes to so much where the other does not more often than the other way round, by more than chance alone would make of so few (twice the root of how many are only of one of the two).
+ */
+function expectNoOftener(name: string, games: readonly FounderGame[], others: readonly FounderGame[]): void {
+  for (const [year, times] of [[2, 1.5], [5, 3]] as const) {
+    const above = ({ years, start }: FounderGame) => years[year - 1]!.inHand / start > times;
+    const pairs = games.flatMap((one) => { const other = others.find(({ seed }) => seed === one.seed); return other === undefined ? [] : [[above(one), above(other)] as const]; });
+    const [mine, theirs] = [pairs.filter(([a, b]) => a && !b).length, pairs.filter(([a, b]) => b && !a).length], both = pairs.filter(([a, b]) => a && b).length;
+    console.log(`${name}, above ${times} times after ${year} years: ${mine + both} worlds of ${pairs.length}, ${theirs + both} without founding, ${both} both ways`);
+    expect(mine - theirs).toBeLessThanOrEqual(2 * Math.sqrt(mine + theirs));
+  }
+}
+
 /** What ideas and seeds have brought back, in every world, against all that was put in what they founded. */
 const expectBackAtMost = (games: readonly FounderGame[], times: number) => (
   expect(Math.max(...games.map(({ backEarly, putIn }) => backEarly / Math.max(1, putIn)))).toBeLessThanOrEqual(times));
@@ -206,11 +220,11 @@ it('who takes every round of the companies they founded and do not lead makes no
   expectTried(whole!, { founded: 2, 'subscriptions beyond their part': 1 });
 }, LONG);
 
-it.each([['for a day', false], ['until its money ends', true]])('who founds a company only to have led one %s is given no post by it that makes a fortune', (how, stays) => {
+it.each([['for a day', false], ['until its money ends', true]])('who founds a company only to have led one %s is given by it no more posts that make a fortune than who founds nothing', (how, stays) => {
   const games = playFounders(`resume founder, ${how}`, resumeFounder({ stays }), soakSeeds(SEEDS));
-  // The same without a company, only to tell the two apart.
-  playFounders(`resume founder, ${how}, who founds nothing`, resumeFounder({ stays, founds: false }), soakSeeds(SEEDS));
-  expectNoFortune(games);
+  // The same without a company.
+  const others = playFounders(`resume founder, ${how}, who founds nothing`, resumeFounder({ stays, founds: false }), soakSeeds(SEEDS));
+  expectNoOftener(`resume founder, ${how}`, games, others);
   // Whether they may ask for a post, as well as whether they get one, is what the rules decide.
   expectTried(games, { founded: 1, ...(!stays && { 'closed alone': 1 }) });
 }, LONG);

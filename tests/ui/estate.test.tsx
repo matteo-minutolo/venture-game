@@ -9,6 +9,7 @@ import { Passage } from '../../src/ui/components/estate/Passage';
 import { Story } from '../../src/ui/components/estate/Story';
 import { storyFile } from '../../src/ui/components/estate/storyFile';
 import { equally, shareOut, toggled, withPart, willOf, draftOf } from '../../src/ui/components/estate/willDraft';
+import { rawFittizioIt } from '../../src/datapacks/fittizio-it';
 import { useStore } from '../../src/ui/store';
 import type { SimClient } from '../../src/worker/client';
 import { App } from '../../src/ui/App';
@@ -337,6 +338,25 @@ describe('the day somebody who is played dies', () => {
     const waits = document.querySelector('.block-waits')!.textContent;
     expect(waits).toContain('La tua famiglia resta alleata con gli Urso e i Nanni.');
     expect(waits).toContain('La tua famiglia resta in lite con i Capobianco.');
+  });
+
+  test('who was known by everybody: how many go on, that they fall and what keeps them, and that the contracts are over; of who has retired they go on; nothing where there was nothing', async () => {
+    const [waits, ended] = ['.block-waits', '.block-ended'].map((at) => () => document.querySelector(at)!.textContent!.replaceAll('\u00a0', ' ')) as [() => string, () => string];
+    const see = async (known: HeirDayView['known'], of = HEIR_DAY) => { cleanup(); day = { ...of, ...(known !== undefined && { known }) }; await show(PASSING); await click(button('Continua')); };
+    await see({ had: 112_000, followers: 36_960, faceOf: [ALFA] });
+    expect(waits()).toContain('Ti segue circa un terzo di chi seguiva lei: 37 mila persone. Calano piano: se vuoi tenerle, scegli una presenza in «Vita pubblica».');
+    expect(ended()).toContain('Il contratto di pubblicità con Alfa finisce.');
+    await see({ had: 112_000, followers: 0, faceOf: [ALFA, GROUP] }, HEIR_DAY_MINOR);
+    expect(waits()).toContain('Chi seguiva lei per ora non segue te: hai meno di 18 anni.');
+    expect(ended()).toContain('I contratti di pubblicità con Alfa e Bruni Partecipazioni finiscono.');
+    await see(undefined);
+    expect(waits() + ended()).not.toMatch(/segu|pubblicità/);
+    cleanup();
+    render(<Passage gone={HEIR_DAY.gone} leaves={[]} choices={[HEIR_DAY]} known={{ ...HEIR_DAY, known: { had: 9_000, followers: 2_970, faceOf: [ALFA] } }} onGoOn={async () => null} />);
+    await click(button('Continua'));
+    expect(ended()).toContain('Il contratto di pubblicità con Alfa resta suo.');
+    // A third, as it is said.
+    expect(rawFittizioIt.params.publicLife.heir).toBeCloseTo(1 / 3, 2);
   });
 
   test('says what is theirs, by the figure of every other page, and what is owed beside it and not taken from it', async () => {

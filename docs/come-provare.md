@@ -16,24 +16,28 @@ I numeri con l'asterisco (*) possono cambiare con la taratura.
 
 **Vale anche nelle partite già cominciate.** Se non fai niente resti riservato, e giochi come prima.
 
+**Vita pubblica.** Puoi restare riservato, e giochi come sempre. Se invece vuoi farti conoscere, scegli una volta quanto farti vedere: il profilo va avanti da sé, e ti toglie un po' di attenzione. Se parti da zero, la prima offerta arriva di solito nel terzo o nel quarto anno*; se sei già famoso, prima. Le aziende ti pagano per la tua faccia, e sul compenso si tratta sempre.
+
+**Un volto per le tue aziende.** Sulla pagina di un'azienda che guidi c'è *Cerca un testimonial*. Serve a chi vende al pubblico. Guarda bene il prezzo: per un'azienda piccola il più famoso costa quasi sempre più di quello che le fa guadagnare. Puoi anche essere tu quel volto, gratis o al massimo a metà prezzo.
+
 ### 1. Fatti conoscere
 
 1. Apri *Vita pubblica*. All'inizio c'è una scelta sola: quanto farti vedere, e chi cura il profilo.
 2. Per ogni presenza leggi verso quanti follower porta, quanta attenzione toglie e quanto costa pagare qualcuno. Scegli **Molto presente** e premi **Comincia così**.
 3. **Poi non c'è altro da fare.** La presenza resta quella per sei mesi*. Lascia correre il tempo e torna a guardare dopo un anno: in alto vedi quanta gente ti conosce, e se sale o scende.
-4. **I primi due anni succede poco.** Se parti da niente i primi soldi arrivano di solito nel terzo anno*, e sono pochi. Per provare in fretta comincia con un personaggio famoso, o guida un'azienda grande che vende al pubblico.
+4. **I primi anni succede poco, ed è normale.** Se parti da niente la prima offerta arriva di solito nel terzo o nel quarto anno*, e sono pochi soldi. Per provare in fretta comincia con un personaggio famoso, o guida un'azienda grande che vende al pubblico.
 
 ### 2. Accetta un'offerta, o tratta
 
-1. Quando un'azienda ti vuole nella sua pubblicità, il gioco si ferma e te lo dice. Puoi firmare, trattare o lasciar perdere: lasciar perdere non costa niente.
+1. Quando un'azienda ti vuole nella sua pubblicità, il gioco si ferma e te lo dice. La trovi in *Decisioni* e anche in *Vita pubblica*, e rispondi dove preferisci. Puoi firmare, trattare o lasciar perdere: lasciar perdere non costa niente.
 2. Prova a trattare. Scrivi quanto vuoi e, prima di confermare, leggi se è probabile, incerto o rischioso.
 3. Con **Proponiti a un'azienda** vedi chi ti ascolterebbe oggi. **Dopo ogni firma passano nove mesi***: la pagina dice da quando puoi riprovarci.
-4. Sotto **Contratti** spunta **Rinnova quando finisce**. Al rinnovo il compenso è quello che ti offrirebbero quel giorno: se sei più conosciuto, sale.
+4. Sotto **Contratti** spunta **Rinnova, al prezzo di allora**. Al rinnovo il compenso è quello che ti offrirebbero quel giorno: se sei più conosciuto, sale.
 
 ### 3. Cerca una persona nota per una tua azienda
 
 1. Vai sulla pagina di un'azienda che guidi, meglio se di moda, alimentari, media o turismo. In fondo trovi **Cerca un testimonial**.
-2. Per ogni persona leggi quanto è conosciuta, quanto chiede e quante vendite in più può portare. **Confronta il prezzo con le vendite**: per un'azienda piccola il più famoso costa quasi sempre troppo.
+2. Per ogni persona leggi quanto è conosciuta, quanto chiede, quante vendite in più può portare e quanto guadagno ne resta all'azienda. **Confronta il prezzo con il guadagno, non con le vendite.** Sono stime. Se il prezzo è più alto, il gioco ti avvisa prima della firma.
 3. Prova anche a trattare sul compenso.
 4. Guarda le vendite dell'azienda nell'anno che segue. I clienti arrivano entro un anno e restano finché c'è qualcuno che conoscono.
 5. Con un profilo non riservato c'è anche **Fai tu la pubblicità**: gratis, o a pagamento se gli altri soci sono d'accordo.

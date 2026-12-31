@@ -23,6 +23,7 @@ import { outfitOf } from './person/view';
 import { PersonLink } from './PersonLink';
 import { answerText, costText, truthText } from './publicLife/said';
 import { SaidWhat } from './publicLife/Talk';
+import { ANSWERS } from './publicLife/offerCards';
 import { daysLeft } from './RoundTerms';
 import './publicLife/publicLife.css';
 import './lifeCard.css';
@@ -67,6 +68,9 @@ export function priceText({ money, attention }: Pick<LifeOptionView, 'money' | '
   if (attention !== null) parts.push(fill(attention.months === 1 ? attentionOne : many, { points: pointsText(attention.points), n: fmtNumber(attention.months) }));
   return parts.length === 0 ? none : parts.join(' ');
 }
+
+/** Of an offer to be in the advertising of a company, taken as it is: what it brings. Of anything else, what it takes. */
+const bringsOrTakes = (one: LifeOptionView, offer: LifeCardView['offer']): string => (offer !== undefined && one.option === ANSWERS.sign ? fill(t.price.brings, { sum: fmtPay(12 * offer.years * offer.payM) }) : answerText(one) ?? priceText(one));
 
 /** The face, dressed as they are on their own card. */
 function Likeness({ id, name }: { id: Id; name: string }) {
@@ -114,14 +118,14 @@ function ByTrait({ trait }: { trait: NonNullable<LifeOptionView['trait']> }) {
 }
 
 /** The whole of an option is the button: its words, how it may end and what it takes. */
-function Option({ one, label, cardId, onAnswered }: { one: LifeOptionView; label: string; cardId: Id; onAnswered(): void }) {
+function Option({ one, offer, label, cardId, onAnswered }: { one: LifeOptionView; offer: LifeCardView['offer']; label: string; cardId: Id; onAnswered(): void }) {
   const [asking, setAsking] = useState(false);
-  const id = useId();
+  const id = useId(), price = bringsOrTakes(one, offer);
   const proposal: Proposal = {
     title: t.confirm,
     text: `${label}.`,
     facts: [],
-    note: [`${t.risk[one.risk]}.`, answerText(one) ?? priceText(one), ...(one.money?.how === 'lend' ? [t.lendHelp] : []), ...one.stakes.map((stake) => t.stakes[stake]), t.confirmNote].join(' '),
+    note: [`${t.risk[one.risk]}.`, price, ...(one.money?.how === 'lend' ? [t.lendHelp] : []), ...one.stakes.map((stake) => t.stakes[stake]), t.confirmNote].join(' '),
     command: { c: 'answerLife', cardId, option: one.option },
     quiet: true,
     refusals: { notFound: t.gone, notAllowed: t.gone },
@@ -136,7 +140,7 @@ function Option({ one, label, cardId, onAnswered }: { one: LifeOptionView; label
         <span className="life-label" id={`${id}-label`}>{label}</span>
         <span className="life-signs" id={`${id}-signs`}>
           <span className={`setback-risk risk-${one.risk}`} title={one.risk === 'sure' ? undefined : t.riskHelp}>{t.risk[one.risk]}</span>
-          <span className="num life-price">{answerText(one) ?? priceText(one)}</span>
+          <span className="num life-price">{price}</span>
           {[one.stakes.filter((stake) => !HOPED.includes(stake)), one.stakes.filter((stake) => HOPED.includes(stake))].map((some, i) => some.length > 0 && <span key={i} className={`life-stakes${i === 1 ? ' hoped' : ''}`}>{some.map((stake) => t.stakes[stake]).join(' ')}</span>)}
           {one.trait !== null && <ByTrait trait={one.trait} />}
           {one.block !== null && <span className="life-block">{t.noCash}</span>}
@@ -193,7 +197,7 @@ function LifeCard({ card, onAnswered }: { card: LifeCardView; onAnswered(): void
         {card.fact !== undefined && <About fact={card.fact} />}
         {/* As they come: the order says nothing of them, and `option` is the number to answer with. */}
         <ol className="life-options" aria-label={t.options}>
-          {card.options.map((one) => <Option key={one.option} one={one} label={labelOf(one.option)} cardId={card.id} onAnswered={onAnswered} />)}
+          {card.options.map((one) => <Option key={one.option} one={one} offer={card.offer} label={labelOf(one.option)} cardId={card.id} onAnswered={onAnswered} />)}
         </ol>
         <p className="life-deadline num">
           <strong>{fill(t.deadline, { date: fmtDate(card.deadlineIso), left: daysLeft(card.daysLeft) })}</strong>{' '}

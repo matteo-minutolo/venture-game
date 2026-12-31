@@ -12,7 +12,7 @@ import { inStars, movedBy, noted } from './marks';
 import type { TraitMark } from './marks';
 import { leverOf } from './traits';
 import { ABILITIES } from './types';
-import type { Company, Day, Id, World } from './types';
+import type { Company, Day, Id, RoleKind, World } from './types';
 import { annualProfit, revenueByYear, trueValuation } from './valuation';
 
 /** What tells the fame of a person from the other things drawn from the seed and their id. */
@@ -95,20 +95,69 @@ export type FameEvent = 'ipo' | 'soldWell' | 'bankrupt' | 'liquidated';
 /**
  * What happens to a company is the doing of those at its top: all of it the CEO's,
  * part of it the Chair's and each executive's. Whoever holds two of those posts
- * counts once, for the higher one. Of the player it says which of their traits have told on it.
+ * counts once, for the higher one. The merit of a sale or of a listing is as much theirs as they
+ * have had the time to earn it (`meritOf`); a failure is answered for in full by whoever is there. Of the player it says which of their traits have told on it.
  */
 export function onCompanyEvent(w: World, c: Company, event: FameEvent): TraitMark[] {
-  const { events, chairShare, execShare } = w.pack.params.fame;
+  const { events } = w.pack.params.fame;
   const counted: Id[] = [], marks: TraitMark[] = [];
-  const also = (personId: Id, share: number, sinceDay: Day): void => {
-    if (counted.includes(personId)) return;
+  for (const { personId, share, from } of topPostsOf(w, c)) {
+    if (counted.includes(personId)) continue;
     counted.push(personId);
-    marks.push(...bumpFame(w, personId, share * events[event] * (event === 'soldWell' && countsWhatIsKept(w, personId) ? keptSince(w, c, sinceDay) : 1)));
-  };
-  also(c.ceoId, 1, c.ceoSinceDay);
-  if (c.board !== null && c.board.chairId !== null) also(c.board.chairId, chairShare, c.board.chairSinceDay ?? c.foundedDay);
-  for (const exec of Object.values(c.execs)) if (exec !== null) also(exec.personId, execShare, exec.sinceDay);
+    const part = isMerit(event) && countsTheirTime(w, personId) ? meritOf(w, c, personId, event) : event === 'soldWell' && countsWhatIsKept(w) ? share * keptSince(w, c, from) : share;
+    marks.push(...bumpFame(w, personId, events[event] * part));
+  }
   return marks;
+}
+const isMerit = (event: FameEvent): event is 'ipo' | 'soldWell' => event === 'ipo' || event === 'soldWell';
+
+/** A post at the top of a company, with what part of its results is of who holds it. */
+interface TopPost { personId: Id; share: number; from: Day; to: Day }
+/** The posts at the top as they are held today, the highest first. */
+function topPostsOf(w: World, c: Company): TopPost[] {
+  const { chairShare, execShare } = w.pack.params.fame, { board } = c;
+  return [
+    { personId: c.ceoId, share: 1, from: c.ceoSinceDay, to: w.day },
+    ...(board === null || board.chairId === null ? [] : [{ personId: board.chairId, share: chairShare, from: board.chairSinceDay ?? c.foundedDay, to: w.day }]),
+    ...Object.values(c.execs).flatMap((exec) => (exec === null ? [] : [{ personId: exec.personId, share: execShare, from: exec.sinceDay, to: w.day }])),
+  ];
+}
+/** Those that somebody has had there until some day, as far as the world remembers (`noteCareer`): of any company of the player, and of the others only of a listed or established one. */
+function pastTopPosts(w: World, c: Company, personId: Id): TopPost[] {
+  const { chairShare, execShare } = w.pack.params.fame, shares: Partial<Record<RoleKind, number>> = { ceo: 1, chair: chairShare, cLevel: execShare };
+  return (w.careers[personId] ?? []).flatMap(({ companyId, kind, from, chairSince, to }) => {
+    const share = shares[kind];
+    return companyId !== c.id || share === undefined ? [] : [{ personId, share, from: kind === 'chair' ? chairSince ?? from : from, to }];
+  });
+}
+const postsThere = (w: World, c: Company, personId: Id): TopPost[] => [...topPostsOf(w, c).filter((post) => post.personId === personId), ...pastTopPosts(w, c, personId)];
+
+/**
+ * How much of what a company has come to is of somebody at its top, 0..1. It grows with the time they have had there, and is whole after a year (`DAYS_IN_POST`), or once they have been there for as long as the company
+ * itself: who comes on the day of a sale has done nothing for it. All the days count, also those of a post they had left and have come back to; and those in a higher post count for a lower one, so that nobody has
+ * less merit for having risen. Of a sale, also only as much as they have kept (`keptSince`), from the first of the days that count.
+ */
+export function meritOf(w: World, c: Company, personId: Id, event: 'ipo' | 'soldWell'): number {
+  const posts = postsThere(w, c, personId);
+  return Math.max(0, ...[...new Set(posts.map(({ share }) => share))].map((least) => {
+    const { part, sinceDay } = timeOf(w, c, posts.filter(({ share }) => share >= least));
+    return least * part * (event === 'soldWell' ? keptSince(w, c, sinceDay) : 1);
+  }));
+}
+/** The same of time alone, for who leads the company or chairs it: which part of what it takes they have been one or the other. */
+export const timeAtTheHead = (w: World, c: Company, personId: Id): number =>
+  timeOf(w, c, postsThere(w, c, personId).filter(({ share }) => share >= w.pack.params.fame.chairShare)).part;
+/** Which part of the time it takes those posts make, each day once, from the last one back; and the day on which it begins. */
+function timeOf(w: World, c: Company, posts: readonly TopPost[]): { part: number; sinceDay: Day } {
+  const whole = Math.min(DAYS_IN_POST, w.day - c.foundedDay);
+  let [days, sinceDay] = [0, w.day];
+  for (const { from, to } of [...posts].sort((a, b) => b.to - a.to || a.from - b.from)) {
+    if (days >= whole) break;
+    const first = Math.max(from, c.foundedDay);
+    days += Math.max(0, Math.min(to, sinceDay) - first);
+    sinceDay = Math.min(sinceDay, first);
+  }
+  return { part: days >= whole ? 1 : days / whole, sinceDay };
 }
 
 /** Whether the company has had a good year, whoever led it: no trouble, and a profit or more sales. */
@@ -119,8 +168,12 @@ export function hasDoneWell(c: Company): boolean {
 /** The same under who has led it for all of the year. */
 export const hasLedWell = (w: World, c: Company): boolean => w.day - c.ceoSinceDay >= DAYS_IN_POST && hasDoneWell(c);
 
-/** Whether what somebody has made of a company is looked at when it is sold: of everybody in games begun since the world has groups of its own; in those of before, which go on as they did, of the player alone. */
-const countsWhatIsKept = (w: World, personId: Id): boolean => personId === w.playerId || w.pack.params.holding.reach === 'world';
+/**
+ * Whether for how long somebody has been there, and what they have made of the company, is looked at when it is sold or listed: of who is played in any game; of the others in those begun since there is public life. In
+ * those of before they go on as they did: what they have made of it is looked at since the world has groups of its own, and for how long is not. Nor in the years before a game begins, which are played as they always were while the world is made.
+ */
+const countsTheirTime = (w: World, personId: Id): boolean => personId === w.playerId || (w.pack.params.publicLife.reach === 'world' && w.day > w.startDay);
+const countsWhatIsKept = (w: World): boolean => w.pack.params.holding.reach === 'world';
 
 /** The part of what a company was worth down to which whoever has emptied it has no merit left in selling it. */
 const EMPTIED = 0.5;

@@ -5,7 +5,7 @@
 
 /** A copy of `src/datapacks/fittizio-it/publicLife.json` as it was when this step was released, but for whom it is for. */
 export const PUBLIC_LIFE_FOR_OLD_GAMES = {
-  reach: 'none',
+  reach: 'player',
   known: {
     company: { sales: [2000000000, 1000000000000], most: 0.93, chair: 0.5, trade: 0.5 },
     fame: 0.4, rich: { first: 100, most: 0.75 }, house: 0.5,

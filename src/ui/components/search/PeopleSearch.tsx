@@ -31,7 +31,7 @@ import { FamilyMark } from '../person/FamilyMark';
 import { PersonFace } from '../person/Portrait';
 import { Segmented } from '../Segmented';
 import { Stars } from '../Stars';
-import { bringsText } from '../publicLife/words';
+import { bringsText, leftShort } from '../publicLife/words';
 import { answerWords, faceAnswerWords, fmtPart, whatHelps, wordsFor } from './words';
 import './search.css';
 
@@ -152,7 +152,7 @@ export function PeopleSearch({ post, title, kept, confirm, onClose }: Props) {
     ...(w.isFace ? [
       { id: 'known', title: publicPage.search.columns.known, width: '138px', cell: ({ face }: SoughtView) => face !== undefined && <Known face={face} /> },
       { id: 'suits', title: publicPage.search.columns.suits, width: 'minmax(150px, 0.8fr)', cell: ({ person, face }: SoughtView) => face !== undefined && <Suits id={person.id} face={face} /> },
-      { id: 'brings', title: publicPage.search.columns.brings, width: '122px', cell: ({ face }: SoughtView) => face !== undefined && <span className="num">{bringsText(face.more)}</span> },
+      { id: 'brings', title: publicPage.search.columns.brings, width: '146px', cell: ({ face }: SoughtView) => face !== undefined && <span className="search-face num"><span>{bringsText(face.more)}</span>{face.more.high > 0 && <span className="quiet">{leftShort(face.left)}</span>}</span> },
     ] : [{ id: 'ability', title: t.columns.ability, width: '128px', cell: ({ ability }: SoughtView) => <Stars {...ability} /> }]),
     ...(relationsCount && !w.isFace ? [{ id: 'opinion', title: t.columns.opinion, width: '72px', cell: ({ opinion, answer }: SoughtView) => <Opinion value={opinion} isUntold={!answer.comes && answer.why === 'unavailable'} /> }] : []),
     {

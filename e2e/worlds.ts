@@ -1042,6 +1042,17 @@ export const WORLDS: Record<string, () => World> = {
     return w;
   },
 
+  /** Known by everybody and in the advertising of a company, with a family and a month to live. */
+  knownLast() {
+    const w = dying(atHome()), me = w.playerId!, { publicLife } = w.pack.params;
+    publicLife.reach = 'world';
+    beginPopularity(w);
+    Object.assign(w.player!.publicLife, { presence: 'bold', followers: 112_000 });
+    w.persons[me]!.repPublic = popularityWith(publicLife, 112_000);
+    signFace(w, w.companyIds.find((id) => (publicLife.clients.sectors[w.companies[id]!.sectorId] ?? 0) === 1 && w.companies[id]!.stage === 'mature')!, me, 2_350_00);
+    return w;
+  },
+
   /** Without a post, and somebody that companies would like to have. */
   renowned() {
     const { w, player } = firstDay();

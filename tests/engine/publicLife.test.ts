@@ -271,6 +271,21 @@ describe('the profile of who is played', () => {
     }
   });
 
+  it('a listing makes them as much better known as they have had the time to bring the company there', () => {
+    const after = (days: number) => {
+      const { w, me } = open(), c = leader(w, 'moda', 50 * M, me);
+      Object.assign(c, { foundedDay: w.day - 2_000, ceoSinceDay: w.day - days });
+      issueShares(w, c.id, me, 1_000);
+      transfer(w, WORLD, c.id, 10 * M, 'seed');
+      show(w, 'normal', 0.2);
+      executeIpo(w, c.id);
+      return popularityOf(w, me) - 0.2;
+    };
+    const whole = after(365);
+    expect(whole).toBeGreaterThan(0.01);
+    expect([after(0), after(73)]).toEqual([expect.closeTo(0, 8), expect.closeTo(0.2 * whole, 8)]);
+  });
+
   it('they begin as known as what they come from makes them; and in a game begun before, everybody does on the day it is opened', () => {
     const w = createWorld(packOf('world'), { seed: 5, scale: 0.05 });
     const { start } = w.pack.params.houses.prestige;

@@ -105,7 +105,7 @@ test('a wedding and a separation say what they do between the families; and oneâ
 test('a new game names them among the first things to do, with the way there', async ({ page }) => {
   await newGame(page, { start: 'medium' });
   const steps = page.locator('.steps').getByRole('listitem');
-  await expect(steps).toHaveCount(4);
+  await expect(steps).toHaveCount(5);
   for (const size of [{ width: 1920, height: 1080 }, { width: 1280, height: 720 }]) {
     await page.setViewportSize(size);
     expect(await beyond(page)).toEqual([0, 0]);

@@ -5,8 +5,8 @@ import { note, setTie } from '../../src/engine/bonds';
 import { meet } from '../../src/engine/careers';
 import { addMonths, isoFromDay } from '../../src/engine/calendar';
 import { issueShares, transferShares } from '../../src/engine/captable';
-import { asksOf, beliefOf, clashOf, facedBy, facesOf, faceAnswer, faceMarket, faceMatter, faceWorth, fitOf, gainOf, isVoted, moreFrom, nextFaceFrom, offersFor, ownMost, signFace, stillOffers } from '../../src/engine/faces';
-import { stepCompanyMonth } from '../../src/engine/financials';
+import { asksOf, beliefOf, clashOf, facedBy, facesOf, faceAnswer, faceMarket, faceMatter, faceWorth, fitOf, gainOf, isVoted, leftFrom, moreFrom, nextFaceFrom, offersFor, ownMost, signFace, stillOffers } from '../../src/engine/faces';
+import { leftOfSales, stepCompanyMonth } from '../../src/engine/financials';
 import { checkInvariants } from '../../src/engine/invariants';
 import { balance, transfer } from '../../src/engine/ledger';
 import { stepLifeDay } from '../../src/engine/lifeEvents';
@@ -20,7 +20,7 @@ import { passOn } from '../../src/engine/succession';
 import { advanceDay, advanceDays, buryDead } from '../../src/engine/tick';
 import { PUBLIC, WORLD } from '../../src/engine/types';
 import type { Company, Id, World } from '../../src/engine/types';
-import { annualRevenue } from '../../src/engine/valuation';
+import { annualProfit, annualRevenue } from '../../src/engine/valuation';
 import { bargainView, companyFacesView, newsView, popularView, publicLifeView, soughtView } from '../../src/engine/views';
 import { lifeCardViews } from '../../src/engine/views/life';
 import { addFamily, mkEarning, mkHolding, mkPerson, passed, smallWorld, withPlayer } from './helpers';
@@ -397,6 +397,49 @@ describe('who is in the advertising of a company of the player’s', () => {
     expect(inside / all).toBeGreaterThanOrEqual(0.9);
   }, 60_000);
 
+  it('whoever is followed by a few thousand brings nearly nothing to a company of the player’s, and by ten thousand all that they would; to any other it is worth what it was, and what they ask has not moved', () => {
+    const { w, me } = open(), c = selling(w, 'moda', 5 * M, me), other = selling(w, 'moda', 5 * M), rules = w.pack.params.publicLife;
+    const by = (n: number) => { const id = star(w, 1); w.persons[id]!.repPublic = popularityWith(rules, n); return id; };
+    const [few, some, many] = [by(4_000), by(7_500), by(10_000)], part = (id: Id) => gainOf(w, c, id) / gainOf(w, other, id);
+    expect(part(few)).toBe(0);
+    expect(moreFrom(w, c, few)).toEqual({ low: 0, high: 0 });
+    expect(part(some)).toBeCloseTo(0.25, 1);
+    expect(part(many)).toBeGreaterThan(0.99);
+    expect(gainOf(w, other, few)).toBeGreaterThan(0);
+    // They would be signed elsewhere for as much, and ask no less here for bringing nothing.
+    for (const sectorId of ['alimentare', 'media']) selling(w, sectorId, 60 * M);
+    expect(asksOf(w, few, c)).toBeGreaterThanOrEqual(50_00);
+    // Who is played is worth to their own what they were.
+    w.player!.publicLife.followers = 4_000;
+    expect(gainOf(w, c, me)).toBeGreaterThan(0);
+  });
+
+  it('what would be left of it to a grown company is no less than is told, and nearer to it than by what is left of all that it sells', () => {
+    const { w, me } = open(), off = (told: { low: number; high: number }, is: number) => Math.abs(Math.log(is / Math.sqrt(told.low * told.high)));
+    for (const stage in w.pack.params.model.noiseSd) w.pack.params.model.noiseSd[stage as Company['stage']] = 0;
+    // Those of the world, whose staff is what they need.
+    const all = w.companyIds.map((id) => w.companies[id]!).filter((c) => (w.pack.params.publicLife.clients.sectors[c.sectorId] ?? 0) >= 0.8 && annualRevenue(c) > 10 * M);
+    let [count, noLess, by, byAll] = [0, 0, 0, 0];
+    for (const c of all) {
+      c.ceoId = me;
+      const id = star(w, 3.5), more = moreFrom(w, c, id), told = leftFrom(w, c, more), year = [false, true].map((isThere) => {
+        const now = structuredClone(w), own = now.companies[c.id]!, from = own.history.length;
+        if (isThere) own.faces = [{ personId: id, feeM: 0, since: w.day, until: w.day + 900, paid: 0 }];
+        for (let month = 0; month < 12; month++) { now.day = addMonths(now.day, 1); stepCompanyMonth(now, own); stepPublicMonth(now); }
+        return own.history.slice(Math.min(from, own.history.length - 12)).reduce((sum, { profit }) => sum + profit, 0);
+      }), is = year[1]! - year[0]!;
+      expect([told.low > 0, told.low < told.high, leftOfSales(w, c) < 0.5]).toEqual([true, true, true]);
+      count++;
+      if (is >= 0.9 * told.low) noLess++;
+      const mean = annualProfit(c);
+      if (mean > 0) { by += off(told, is); byAll += off({ low: more.low * mean, high: more.high * mean }, is); }
+    }
+    expect(count).toBeGreaterThan(4);
+    expect(noLess / count).toBeGreaterThanOrEqual(0.8);
+    expect(by).toBeLessThan(byAll);
+    expect(leftFrom(w, selling(w, 'moda', 0, me, { stage: 'idea', revenueM: 0 }), { low: 0.1, high: 0.2 })).toEqual({ low: 0, high: 0 });
+  }, 60_000);
+
   it('asks by what the companies that would want them most would pay: a friend less; and to who names less than that they answer as to be hired', () => {
     const { w, me } = open(), c = selling(w, 'moda', 60 * M, me), lia = star(w, 3.5), asks = () => asksOf(w, lia, c), before = asks();
     selling(w, 'alimentare', 700 * M);
@@ -469,6 +512,29 @@ describe('who is in the advertising of a company of the player’s', () => {
     const said = w.news.slice(from).filter(({ personId, data }) => personId === lia || data.name === 'x');
     expect(said.map(({ kind, data }) => [kind, data.how])).toEqual([['faceSigned', undefined], ['faceOver', 'over']]);
     expect(newsView(w, me, 0, 200, false, ['faceSigned']).rows).toHaveLength(1);
+  });
+});
+
+describe('whether anybody has ever made them an offer', () => {
+  it('is told of who is played: a card that has come, or a contract; not what was earned by who came before', () => {
+    const { w, me } = open(), had = () => publicLifeView(w, me)!.hasHadOffers;
+    expect([had(), publicLifeView(w, me)!.isAdded]).toEqual([false, undefined]);
+    w.player!.lifeLast.unVoltoPerUnAnno = w.day;
+    expect(had()).toBe(true);
+    w.player!.lifeLast = {};
+    signFace(w, selling(w, 'moda', 60 * M).id, me, 100_00);
+    expect(had()).toBe(true);
+    const { son } = addFamily(w);
+    w.player!.publicLife.earned = 5_000_00;
+    passOn(w, son, 'retired');
+    expect(publicLifeView(w, son)!.hasHadOffers).toBe(false);
+    w.pack.params.publicLife.reach = 'player';
+    expect(publicLifeView(w, son)!.isAdded).toBe(true);
+  });
+
+  it('a company of theirs that sells nothing yet says so', () => {
+    const { w, me } = open(), idea = selling(w, 'moda', 0, me, { stage: 'idea', revenueM: 0 }), c = selling(w, 'moda', 20 * M, me);
+    expect([companyFacesView(w, me, idea.id)!.isUnsold, companyFacesView(w, me, c.id)!.isUnsold]).toEqual([true, undefined]);
   });
 });
 

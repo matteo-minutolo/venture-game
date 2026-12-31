@@ -141,8 +141,8 @@ export function beginPopularity(w: World): void {
 /** And who begins to play, by themself. */
 export const beginKnown = (w: World, personId: Id): void => { if (isPublic(w)) w.persons[personId]!.repPublic = kept(popularityGoal(w).get(personId) ?? 0); };
 
-/** Something has happened to who is played: if they show themself, more people know them, each time a part of those who did not. */
-export const publicEvent = (w: World, kind: PublicEventKind): void => moreKnownPlayer(w, rules(w).known.happens[kind]);
+/** Something has happened to who is played: if they show themself, more people know them, each time a part of those who did not; `part`: how much of it is their doing. */
+export const publicEvent = (w: World, kind: PublicEventKind, part = 1): void => moreKnownPlayer(w, part * rules(w).known.happens[kind]);
 /** The same of what has happened to a company of theirs and gone well, where it is told by everybody: a prize, a fair, an interview (`known.setbacks`). */
 export const publicSetback = (w: World, setbackId: string): void => moreKnownPlayer(w, rules(w).known.setbacks[setbackId] ?? 0);
 const moreKnownPlayer = (w: World, part: number): void => { if (part !== 0 && isPublic(w) && isShown(w)) moreKnown(w, w.playerId!, part); };

@@ -16,7 +16,7 @@ import { createPerson } from '../../src/engine/people';
 import { rand } from '../../src/engine/rng';
 import { advanceDays } from '../../src/engine/tick';
 import { WORLD } from '../../src/engine/types';
-import type { Board, Cents, Company, Id, MonthPoint, StartId, World } from '../../src/engine/types';
+import type { Board, Cents, Company, Id, MonthPoint, PastPost, StartId, World } from '../../src/engine/types';
 import { trueValuation, trueValuePerShare } from '../../src/engine/valuation';
 import { createWorld } from '../../src/engine/worldgen';
 import { mkCompany, mkFund, mkInvestor, mkPerson, mkWorld, withPlayer } from './helpers';
@@ -129,6 +129,9 @@ describe('fame', () => {
     function sold(then: number, since: { ceo?: number; chair?: number } = {}, reach: 'world' | 'player' = 'world'): { w: World; ceo: number; chair: number } {
       const w = withPlayer('large');
       w.pack.params.holding.reach = reach;
+      w.pack.params.publicLife.reach = reach;
+      // A game that has begun: before that nobody's time is looked at.
+      w.startDay -= 1;
       w.persons[w.playerId!]!.repIndustry = 0.3;
       // In an old game the player leads it, and somebody else is in the chair.
       const [ceo, chair] = [reach === 'world' ? famous(w, 0.3) : w.playerId!, famous(w, 0.3)];
@@ -162,7 +165,7 @@ describe('fame', () => {
 
     it('is reckoned for each from the day they came: nobody answers for what was lost before', () => {
       const { w, ceo, chair } = sold(10, { ceo: 200 });
-      expect(ceo).toBeCloseTo(w.pack.params.fame.events.soldWell, 10);
+      expect(ceo).toBeCloseTo((200 / 365) * w.pack.params.fame.events.soldWell, 10);
       expect(chair).toBeCloseTo(0, 10);
     });
 
@@ -175,6 +178,75 @@ describe('fame', () => {
     it('is as before for who has led it since it was founded', () => {
       const { w, ceo } = sold(10, { ceo: 800 });
       expect(ceo).toBeCloseTo(w.pack.params.fame.events.soldWell, 10);
+    });
+  });
+
+  describe('the merit of a sale or of a listing grows with the time they have been there', () => {
+    /** Five years old, and worth what it has always been: what each has of it, as a part of all there is for who leads it. */
+    function merit(event: 'soldWell' | 'ipo', who: { ceoFor: number; chairFor?: number; left?: Partial<PastPost>[]; age?: number }, reach: 'world' | 'player' = 'world') {
+      const w = withPlayer('large');
+      w.pack.params.publicLife.reach = reach;
+      // A game that has begun: before that nobody's time is looked at.
+      w.startDay -= 1;
+      const [ceo, chair] = [famous(w, 0.3), famous(w, 0.3)];
+      const c = healthy(w, ceo, { foundedDay: w.day - (who.age ?? 1_800), ceoSinceDay: w.day - who.ceoFor, ...(who.chairFor !== undefined && { board: boardOf(chair, w.day - who.chairFor) }) });
+      const now = trueValuation(w, c);
+      c.history = c.history.map((point) => ({ ...point, valuation: now }));
+      if (who.left !== undefined) w.careers[ceo] = who.left.map((post) => ({ companyId: c.id, companyName: c.name, kind: 'ceo', area: null, from: 0, to: 0, major: true, ...post }));
+      const all = w.pack.params.fame.events[event];
+      onCompanyEvent(w, c, event);
+      return { ceo: (fameOf(w, ceo) - 0.3) / all, chair: (fameOf(w, chair) - 0.3) / all, w, c };
+    }
+    const DAY = 3_000;
+
+    it.each(['soldWell', 'ipo'] as const)('nothing for who comes on that very day, all after a year, and in proportion in between: %s', (event) => {
+      expect([0, 73, 365, 1_000].map((ceoFor) => merit(event, { ceoFor }).ceo)).toEqual([0, 0.2, 1, 1].map((part) => expect.closeTo(part, 10)));
+      // Whoever has chaired it since long has theirs, whoever leads it.
+      const { ceo, chair } = merit(event, { ceoFor: 0, chairFor: 700 });
+      expect([ceo, chair]).toEqual([expect.closeTo(0, 10), expect.closeTo(0.5, 10)]);
+    });
+
+    it('all of it for who has led it since it was founded, however young it is', () => {
+      expect(merit('soldWell', { ceoFor: 90, age: 90 }).ceo).toBeCloseTo(1, 10);
+      expect(merit('soldWell', { ceoFor: 45, age: 90 }).ceo).toBeCloseTo(0.5, 10);
+    });
+
+    it('counts the days of before too, each once, and those in a higher post for a lower one', () => {
+      const at = (w: World) => w.day, today = at(withPlayer('large'));
+      const left = (from: number, to: number, kind: PastPost['kind'] = 'ceo') => ({ kind, from: today - from, to: today - to });
+      // They had led it for years, and have come back today.
+      expect(merit('soldWell', { ceoFor: 0, left: [left(1_500, 300)] }).ceo).toBeCloseTo(1, 10);
+      expect(merit('soldWell', { ceoFor: 73, left: [left(373, 300), left(373, 300)] }).ceo).toBeCloseTo(0.4, 10);
+      // Until yesterday in the chair for years: no less than what was theirs there.
+      expect(merit('soldWell', { ceoFor: 0, left: [left(1_500, 0, 'chair')] }).ceo).toBeCloseTo(0.5, 10);
+      expect(merit('soldWell', { ceoFor: 292, left: [left(1_500, 292, 'chair')] }).ceo).toBeCloseTo(0.8, 10);
+      // A seat on the board, or a post elsewhere, is not at its top.
+      expect(merit('soldWell', { ceoFor: 0, left: [left(1_500, 0, 'director')] }).ceo).toBeCloseTo(0, 10);
+      expect(merit('soldWell', { ceoFor: 0, left: [{ ...left(1_500, 0), companyId: DAY }] }).ceo).toBeCloseTo(0, 10);
+    });
+
+    it('to leave an emptied company and come back does not make them forget what it was worth', () => {
+      const w = withPlayer('large'), ceo = famous(w, 0.3), c = healthy(w, ceo, { foundedDay: w.day - 1_800, ceoSinceDay: w.day }), now = trueValuation(w, c);
+      w.startDay -= 1;
+      c.history = c.history.map((point) => ({ ...point, valuation: Math.round((point.day <= w.day - 365 ? 10 : 1) * now) }));
+      w.careers[ceo] = [{ companyId: c.id, companyName: c.name, kind: 'ceo', area: null, from: w.day - 600, to: w.day - 1, major: true }];
+      onCompanyEvent(w, c, 'soldWell');
+      expect(fameOf(w, ceo)).toBeCloseTo(0.3, 10);
+    });
+
+    it('a failure is answered for in full by whoever is there', () => {
+      const w = withPlayer('large'), ceo = famous(w, 0.3), c = healthy(w, ceo, { ceoSinceDay: w.day });
+      onCompanyEvent(w, c, 'bankrupt');
+      expect(fameOf(w, ceo)).toBeCloseTo(0.3 + w.pack.params.fame.events.bankrupt, 10);
+    });
+
+    it('in a game begun before holds for the player alone', () => {
+      expect(merit('ipo', { ceoFor: 0 }, 'player').ceo).toBeCloseTo(1, 10);
+      const w = withPlayer('large');
+      w.pack.params.publicLife.reach = 'player';
+      w.persons[w.playerId!]!.repIndustry = 0.3;
+      onCompanyEvent(w, healthy(w, w.playerId!, { ceoSinceDay: w.day }), 'ipo');
+      expect(fameOf(w, w.playerId)).toBeCloseTo(0.3, 10);
     });
   });
 

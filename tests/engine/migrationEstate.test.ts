@@ -65,7 +65,8 @@ describe(V14, () => {
 
   /** What the engine of version 14 makes of its own save, with a player who works, founds, studies, has a family and two holdings: with no reload and with one every 97 days. */
   // But for the dividends of what the player leads, one in each calendar year since the owner asked for it: with twelve months between two it was 60a25ad7….
-  const EXPECTED = 'ab6b3b277d2962d7f665baf6ec21b38ba7eb025d602e5d28294e3c5c166f1388';
+  // And but for the fame of a listing: they had been an executive there for 55 days, and have 55 days' worth of it and not a year's. With all of it, it was ab6b3b27….
+  const EXPECTED = '7562f7e6d4b903c39fac89d931194cf3f42d0fa6908620af3a28621aca66c8c6';
 
   it.each([null, 97])('goes on for 800 days as with its own engine, opened again every so many days: %s', (reloadEvery) => {
     const { w, answers } = playOn({ deserialize, serialize, advanceDays, applyCommand }, textOf(V14), 800, reloadEvery, undefined, holdingMovesOf);

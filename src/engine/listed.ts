@@ -4,7 +4,7 @@ import { holdingsDecidedBy, voiceOf } from './blocs';
 import { syncBoard } from './board';
 import { ymd } from './calendar';
 import { issueShares, multiplyShares, transferShares } from './captable';
-import { onCompanyEvent } from './fame';
+import { onCompanyEvent, timeAtTheHead } from './fame';
 import { everyCompany, isHolding, mayOwn } from './holdings';
 import { mayList } from './partners';
 import { isClosing, isDecidingExit, openMotion, pendingMotions } from './governance';
@@ -79,7 +79,7 @@ export function executeIpo(w: World, companyId: Id): void {
   // To list what one owns teaches nothing, and is no success of who leads a company.
   const marks = isHolding(company) ? [] : onCompanyEvent(w, company, 'ipo');
   if (!isHolding(company)) onSaleOrListing(w, company, null);
-  if (w.playerId !== null && (company.ceoId === w.playerId || company.board?.chairId === w.playerId)) publicEvent(w, 'listing');
+  if (w.playerId !== null && (company.ceoId === w.playerId || company.board?.chairId === w.playerId)) publicEvent(w, 'listing', timeAtTheHead(w, company, w.playerId));
   addNews(w, { kind: 'ipo', companyId, personId: null, data: { price, shares, raised, ...written(marks) } });
 }
 

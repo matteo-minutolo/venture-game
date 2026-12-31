@@ -26,7 +26,7 @@ export function DealRow({ deal, mark, who, other, worth, ending, isRepriced, onS
       {mark}
       <div>
         <p className="public-who">{who}</p>
-        <p className="num">{fill(t.terms, { pay: fmtPay(feeM), date: fmtDate(untilIso) })}</p>
+        <p className="num">{fill(feeM === 0 && agreedM === undefined ? t.termsFree : t.terms, { pay: fmtPay(feeM), date: fmtDate(untilIso) })}</p>
         {agreedM !== undefined && <p className="quiet num">{fill(t.cut, { agreed: fmtPay(agreedM) })}</p>}
         <p className="quiet num">{worth}</p>
         {refusal !== null && <p className="refusal" role="alert">{refusal}</p>}

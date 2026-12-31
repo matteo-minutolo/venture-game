@@ -1,6 +1,6 @@
 /** What the pages of public life say, from what the engine tells of it: nothing here is reckoned that the engine knows better. */
 import type { Cents } from '../../../engine/types';
-import { fmtNumber, fmtPay, withArticle } from '../../../i18n/format';
+import { fmtMoney, fmtNumber, fmtPay, withArticle } from '../../../i18n/format';
 import { fill } from '../../../i18n/it';
 import { peopleText, publicPage as t } from '../../../i18n/publicPage';
 import { fmtPart } from '../search/words';
@@ -36,11 +36,19 @@ export const yearsText = (n: number): string => (n === 1 ? t.sign.years.one : fi
 /** A part of what a company sells, by tenths of a hundredth: «2%», «1,5%». */
 export const salesPart = (part: number): string => fmtPart(Math.round(part * 1000));
 
-/** A part of the sales of a year, more: «fra il 2% e il 6%», «al massimo l’1%». */
+/** Below so many stars whoever has had no offer yet is said to begin from nothing. */
+const KNOWN_FROM = 2;
+/** A part of the sales of a year, more: «fra il 2% e il 6%», «al massimo l’1%», «niente». */
 export function bringsText({ low, high }: Brings): string {
+  if (high <= 0) return t.company.bringsNone;
   const [from, to] = [withArticle(salesPart(low)), withArticle(salesPart(high))];
   return low <= 0 || from === to ? `al massimo ${to}` : `fra ${from} e ${to}`;
 }
+
+/** So much is left of it to the company, as an estimate: «€ 30.000 – € 70.000», «niente». */
+export const leftText = ({ low, high }: Brings): string => (high <= 0 ? t.company.sign.leftNone : low <= 0 || low === high ? fill(t.company.sign.upTo, { sum: fmtMoney(high) }) : `${fmtMoney(low)} – ${fmtMoney(high)}`);
+/** And in one figure, by the month, beside what they ask by the month. */
+export const leftShort = ({ low, high }: Brings): string => (high <= 0 ? t.search.leftNone : fill(t.search.left, { sum: fmtPay(Number(((low + high) / 24).toPrecision(2))) }));
 
 /** What there is to gain now, and what to risk: the first that is so, for one is remembered and three are not. */
 export function nowTexts(life: PublicLifeView, clash: string | null): { gain: string; risk: string } {
@@ -54,7 +62,7 @@ export function nowTexts(life: PublicLifeView, clash: string | null): { gain: st
   ].filter((text): text is string => text !== false);
   return {
     // An offer waits for them, and is said with what they have already; the rest is told below.
-    gain: gains.length === 0 ? n.nothing : gains.slice(0, 2).join(' '),
+    gain: gains.length === 0 ? (life.hasHadOffers ? n.nothing : life.popularity < KNOWN_FROM ? n.notYet : n.nothingYet) : gains.slice(0, 2).join(' '),
     // What is said of them is told above, whole.
     risk: life.talk !== null ? (life.talk.cardId !== null ? n.talked : life.talk.companies.length > 0 ? n.talkedOver : n.again) : clash !== null ? fill(n.clash, { company: clash }) : belief === 'low' ? n.low : belief === 'fair' ? n.fair : deals.length > 0 ? n.second
       : fill(n.little, { cost: points === 1 ? n.points.one : fill(n.points.many, { n: fmtNumber(points) }) }),

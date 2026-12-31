@@ -13,6 +13,7 @@ import { useStore } from '../../src/ui/store';
 import type { Params, Screen } from '../../src/ui/store';
 import type { TickNotice } from '../../src/worker/protocol';
 import { FakeWorker, HEADER, RULES, character, giveSize } from './helpers';
+import { OFFER } from './samples/publicLife';
 import { LIA, LIFE_CARD, LIFE_CARD_LATE, LIFE_CARD_SAID, LIFE_NEWS } from './samples/life';
 import { OPINION_AGAINST, PEOPLE, PERSON_WHO_THINKS } from './samples/relations';
 
@@ -179,6 +180,17 @@ describe('a card of life', () => {
     expect(screen.queryByTestId('life-cards')).toBeNull();
   });
 
+  test('of an offer it is said what taking it brings, and not that it costs nothing', async () => {
+    const open = { trait: null, risk: 'sure' as const, money: null, attention: null, stakes: [], block: null }, options = [0, 1, 2].map((option) => ({ ...open, option }));
+    FakeWorker.answers.decisions = decisions([{ ...LIFE_CARD, defId: 'unVoltoPerUnAnno', theme: 'public', person: null, tie: null, relation: null, company: { id: 92, name: 'Viaggi Mirto' }, offer: OFFER, options, prudent: 0 }]);
+    await play('decisions');
+    const said = optionsOf(card()).map((one) => one.textContent!.replaceAll('\u00a0', ' '));
+    expect(said[2]).toContain('Ti dà € 22.800 in un anno, prima delle tasse.');
+    expect(said.map((one) => one.includes('Né soldi né tempo.'))).toEqual([true, true, false]);
+    await click(optionsOf(card())[2]!);
+    expect(screen.getByRole('dialog').textContent).toContain('prima delle tasse');
+  });
+
   test('the player says whether it stops time', async () => {
     const w = await play('decisions');
     await click(screen.getByRole('checkbox', { name: 'Metti in pausa per gli eventi della tua vita' }));
@@ -204,6 +216,12 @@ describe('the notices', () => {
     expect(notice.textContent).toContain('Il tempo è in pausa.');
     await click(within(notice).getByRole('link', { name: 'Apri Decisioni' }));
     expect(screen.queryByTestId('card-notice')).toBeNull();
+  });
+
+  test('an offer names who makes it, and how much', async () => {
+    const w = await play('market');
+    await tick(w, [{ kind: 'life', cards: [{ cardId: 9, defId: 'unVoltoPerUnAnno', person: null, companyName: 'Viaggi Mirto', payM: 700_00 }], stops: true }], true, [9]);
+    expect(screen.getByTestId('card-notice').textContent!.replaceAll('\u00a0', ' ')).toContain('Viaggi Mirto ti vuole nella sua pubblicità: € 700 al mese.');
   });
 
   test('what nobody has answered and money that comes back are told; what the player has just chosen is not told twice', async () => {

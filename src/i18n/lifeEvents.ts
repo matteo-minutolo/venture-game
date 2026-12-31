@@ -109,6 +109,8 @@ export const lifeCard = {
   price: {
     /** It may still cost something else: that is said beside it. */
     none: 'Né soldi né tempo.',
+    /** Of an offer to be in the advertising of a company, taken as it is. */
+    brings: 'Ti dà {sum} in un anno, prima delle tasse.',
     spend: 'Spendi {sum}.',
     lendOne: 'Presti {sum} per un mese.',
     lend: 'Presti {sum} per {n} mesi.',

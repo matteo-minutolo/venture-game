@@ -8,7 +8,7 @@ import { houseName, houseOf } from '../houses';
 import { hasRealName } from '../identities';
 import { relationOf } from '../kin';
 import { abilityStars, abilityView } from '../knowledge';
-import { beliefOf, buyerOf, faceAnswer, facesOf, facesBlock, fitOf, isKnownFace, isVoted, faceMarket, moreFrom } from '../faces';
+import { beliefOf, buyerOf, faceAnswer, facesOf, facesBlock, fitOf, isKnownFace, isVoted, faceMarket, leftFrom, moreFrom } from '../faces';
 import { isHolding } from '../holdings';
 import { EXEC_AREAS } from '../pay';
 import { isPublic, popularityOf, popularityStars } from '../publicLife';
@@ -136,7 +136,7 @@ function facesSought(w: World, obs: Id, companyId: Id, { among, name, sort, only
       ...(why !== null && untold(w, id)),
       answer: why === null ? { comes: true, leaves: null, seats: 0 }
         : refusalOf(w, id, { comes: false, why, unless: {}, ...(why === 'feud' && houseOf(w, id) !== null && { house: { familyId: houseOf(w, id)!, name: houseName(w, houseOf(w, id)!) } }) }),
-      face: { popularity: popularityStars(popularityOf(w, id)), followers: followersOf(w, id), belief: beliefIn(beliefOf(w, id, c)), fit: fitOf(w, id, c.sectorId), more },
+      face: { popularity: popularityStars(popularityOf(w, id)), followers: followersOf(w, id), belief: beliefIn(beliefOf(w, id, c)), fit: fitOf(w, id, c.sectorId), more, left: leftFrom(w, c, more) },
     })),
   };
 }

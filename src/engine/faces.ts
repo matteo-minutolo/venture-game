@@ -9,7 +9,7 @@ import { areTalksShut, bargainRules, isOnTable, shutOff, signTalks, talksOf } fr
 import type { Matter } from './bargain';
 import { companiesDecidedBy } from './blocs';
 import { addMonths, ymd } from './calendar';
-import { yearOfGrowth } from './financials';
+import { leftOfSales, yearOfGrowth } from './financials';
 import { favourOf, isSideOf, openMotion, othersOf, pendingMotions } from './governance';
 import { everyPerson } from './beside';
 import { everyCompany, isHolding } from './holdings';
@@ -18,7 +18,7 @@ import { sectorById } from './datapack';
 import { balance } from './ledger';
 import { personName } from './people';
 import { rejectedLately } from './proposals';
-import { isKnownByPlayer, beyond, drawnFlowM, isPublic, isShown, popularityOf, popularityStars, popularityWith, pullOfAll, salesOf, sellsToPublic, tellPublic } from './publicLife';
+import { isKnownByPlayer, beyond, drawnFlowM, followersAt, isPublic, isShown, popularityOf, popularityStars, popularityWith, pullOfAll, salesOf, sellsToPublic, tellPublic } from './publicLife';
 import type { PublicTold } from './publicLife';
 import { hash01 } from './rng';
 import { rolesOf } from './roles';
@@ -92,9 +92,17 @@ const faceOf = (w: World, id: Id, lent = facedBy(w, id)): Face =>
 /** How much of the pull of all those who lend a company their face there is, the one who brings most first: the second and the third bring less. */
 const together = (w: World, all: readonly number[]): number => [...all].sort((a, b) => b - a).reduce((sum, one, i) => sum + one * (rules(w).faces.again[i] ?? 0), 0);
 
-/** What somebody would add by themself to the monthly growth of the sales of a company: by how much better known they are than it is, how much they are believed and how well they go with it. Who leads it is known for that already: only a part. */
-function pullOf(w: World, c: Company, { id, popularity, sectors, lent, own, fits }: Face, weight: number, byCompany: number): number {
-  const { market: { fit }, faces } = rules(w), known = beyond(popularity, byCompany);
+/** Below the first of these few follow somebody, and nobody buys for that; from the second on it counts in full. */
+const HEARD = [5_000, 10_000] as const;
+/** How much of what they would bring to a company of the player's there is by how many follow them, 0..1: or a few nearly unknown, who ask for next to nothing, would be a sure gain. */
+function heard(w: World, popularity: number): number {
+  const [from, to] = HEARD;
+  return Math.min(1, Math.max(0, (followersAt(rules(w), popularity) - from) / (to - from))) ** 2;
+}
+
+/** What somebody would add by themself to the monthly growth of the sales of a company: by how much better known they are than it is, how much they are believed and how well they go with it. Who leads it is known for that already: only a part. `isTheirs`: it is the player's (`isOurs`), where whoever is known by few brings nearly nothing (`heard`): not to the others, nor of who is played, or what these offer and what is asked would move. */
+function pullOf(w: World, c: Company, { id, popularity, sectors, lent, own, fits }: Face, weight: number, byCompany: number, isTheirs: boolean): number {
+  const { market: { fit }, faces } = rules(w), known = beyond(popularity, byCompany) * (isTheirs && id !== w.playerId ? heard(w, popularity) : 1);
   if (known === 0) return 0;
   let goes = fits.get(c.sectorId);
   if (goes === undefined) fits.set(c.sectorId, goes = fit[fitOf(w, id, c.sectorId, sectors)]);
@@ -104,7 +112,9 @@ function pullOf(w: World, c: Company, { id, popularity, sectors, lent, own, fits
 /** What those who lend it their face add to the monthly growth of its sales (`publicSalesM`). */
 export function facesSalesM(w: World, c: Company, weight: number, byCompany: number): number {
   const faces = facesOf(c);
-  return faces.length === 0 ? 0 : together(w, faces.map(({ personId }) => pullOf(w, c, faceOf(w, personId), weight, byCompany)));
+  if (faces.length === 0) return 0;
+  const isTheirs = isOurs(w, c);
+  return together(w, faces.map(({ personId }) => pullOf(w, c, faceOf(w, personId), weight, byCompany, isTheirs)));
 }
 
 /** So little that it is none. */
@@ -125,6 +135,8 @@ function countDrawn(w: World, c: Company): void {
 /** A company as whoever may lend it their face finds it. */
 export interface Buyer {
   c: Company;
+  /** Whether it is the player's (`isOurs`). */
+  isTheirs: boolean;
   weight: number;
   byCompany: number;
   /** What each who is there already brings, by themself; and what there is still room for. */
@@ -134,17 +146,19 @@ export interface Buyer {
   value: number;
   most: Cents;
 }
-export function buyerOf(w: World, c: Company, butNot?: Id): Buyer {
+export function buyerOf(w: World, c: Company, butNot?: Id, isTheirs = isOurs(w, c)): Buyer {
   const { market: { ofCash, ofSales } } = rules(w), { weight, byCompany, byLead, room } = pullOfAll(w, c), sales = annualRevenue(c);
-  const has = facesOf(c).filter(({ personId }) => personId !== butNot).map(({ personId }) => pullOf(w, c, faceOf(w, personId), weight, byCompany));
+  const has = facesOf(c).filter(({ personId }) => personId !== butNot).map(({ personId }) => pullOf(w, c, faceOf(w, personId), weight, byCompany, isTheirs));
   return {
-    c, weight, byCompany, has, left: Math.max(0, room - byLead - together(w, has)), value: isHolding(c) ? 0 : yearOfGrowth(w, c) * sales * sectorById(w.pack, c.sectorId).margin,
+    c, isTheirs, weight, byCompany, has, left: Math.max(0, room - byLead - together(w, has)), value: isHolding(c) ? 0 : yearOfGrowth(w, c) * sales * sectorById(w.pack, c.sectorId).margin,
     most: annualProfit(c) <= 0 ? 0 : Math.max(0, Math.min(ofCash * balance(w, c.id), ofSales * sales)),
   };
 }
 /** What they would add to the monthly growth of its sales, with who is there already. */
-const addsTo = (w: World, { c, weight, byCompany, has, left }: Buyer, face: Face): number =>
-  Math.min(left, has.length === 0 ? (rules(w).faces.again[0] ?? 0) * pullOf(w, c, face, weight, byCompany) : together(w, [...has, pullOf(w, c, face, weight, byCompany)]) - together(w, has));
+function addsTo(w: World, { c, isTheirs, weight, byCompany, has, left }: Buyer, face: Face): number {
+  const adds = pullOf(w, c, face, weight, byCompany, isTheirs);
+  return Math.min(left, has.length === 0 ? (rules(w).faces.again[0] ?? 0) * adds : together(w, [...has, adds]) - together(w, has));
+}
 
 /** What a year of customers more would bring to the company, in cents, by whoever is not its face yet, or without whom. */
 export const gainOf = (w: World, c: Company, personId: Id): Cents => { const buyer = buyerOf(w, c, personId); return Math.round(buyer.value * addsTo(w, buyer, faceOf(w, personId))); };
@@ -153,6 +167,11 @@ export function moreFrom(w: World, c: Company, personId: Id, lent?: Company[], b
   const part = yearOfGrowth(w, c) * addsTo(w, buyer, faceOf(w, personId, lent)), high = (1 + ABOUT) * part, steps = high >= 0.02 ? 100 : 1000;
   // By hundredths, and by tenths of these where there is little: a figure that nobody can know is not told as if it were known.
   return { low: Math.floor(steps * (1 - ABOUT) * part) / steps, high: Math.max(0, Math.ceil(steps * high - 1e-9)) / steps };
+}
+/** The same in what is left to the company of it in a year, before whoever brings it is paid (`leftOfSales`): two figures of it, for it is an estimate. */
+export function leftFrom(w: World, c: Company, { low, high }: { low: number; high: number }): { low: Cents; high: Cents } {
+  const left = annualRevenue(c) * leftOfSales(w, c), of = (part: number): Cents => { const sum = part * left; return sum < 1 ? 0 : Number(sum.toPrecision(2)); };
+  return { low: Math.round(of(low)), high: Math.round(of(high)) };
 }
 /** How far what comes may be from what is told. */
 const ABOUT = 0.3;
@@ -176,7 +195,7 @@ export function faceMarket(w: World): Market {
     for (const { personId } of facesOf(c)) lent.set(personId, [...(lent.get(personId) ?? []), c]);
     // What the player pays themself says nothing of what they are worth.
     if (isHolding(c) || sellsToPublic(w, c) <= others || want[c.stage] === 0 || annualProfit(c) <= 0 || balance(w, c.id) <= 0 || isOurs(w, c)) continue;
-    buyers.push(buyerOf(w, c));
+    buyers.push(buyerOf(w, c, undefined, false));
   }
   return { buyers, lent, season: seasonOf(w) };
 }
@@ -480,12 +499,12 @@ export function endBySaid(w: World, c: Company, personId = w.playerId!): void {
 /** Whom the contracts there are need to find. */
 export const namedByFaces = (w: World): Id[] => everyCompany(w).flatMap((c) => facesOf(c).map(({ personId }) => personId));
 
-/** Whoever has died is the face of nobody. Once empty the list stays, as that of `Company.effects`. */
+/** Whoever has died is the face of nobody: the player is told, if it was a company of theirs or them, for who goes on. Once empty the list stays, as that of `Company.effects`. */
 export function closeFacesOf(w: World, personId: Id): void {
   for (const c of everyCompany(w)) {
     const deal = c.faces?.find((one) => one.personId === personId);
     if (deal === undefined) continue;
-    if (c.ceoId === w.playerId && personId !== w.playerId) end(w, c, deal, 'gone');
+    if (isAboutPlayer(w, c, personId)) end(w, c, deal, 'gone');
     else c.faces = c.faces!.filter((one) => one !== deal);
   }
 }

@@ -627,7 +627,7 @@ const motionText: Record<MotionKind, { title: string; what: string; then: string
   },
   face: {
     title: 'Pubblicità in famiglia',
-    what: '{person} chiede {pay} al mese per fare pubblicità all’azienda. È chi la guida, o un suo parente.',
+    what: '{person} farebbe pubblicità all’azienda per {pay} al mese. È della tua famiglia.',
     then: 'Decidono gli altri soci. Se passa, l’azienda paga per un anno.',
   },
   reshape: {
@@ -811,7 +811,7 @@ const person = {
   life: '{born} – {died}, {n} anni',
   fame: 'Fama',
   fameHelp:
-    'La fama è pubblica e uguale per tutti. Nasce dai risultati: la alzano le aziende portate a crescere, vendute bene o quotate; la abbassano fallimenti e rimozioni. La tua la muovono, di poco, anche gli eventi della tua vita.',
+    'La fama è pubblica e uguale per tutti. Nasce dai risultati: la alzano le aziende portate a crescere, vendute bene o quotate, per intero solo se ci lavori da almeno un anno; la abbassano fallimenti e rimozioni. La tua la muovono, di poco, anche gli eventi della tua vita.',
   fameCounts:
     'A un’azienda guidata o presieduta da una persona famosa la fama porta clienti, investitori meglio disposti e dirigenti migliori.',
   /** The owner's table: sales in a year against a leader of one star. */
@@ -1338,11 +1338,12 @@ export const it = {
     round: 'Aumento di capitale',
     toRound: 'Vedi e sottoscrivi',
     begin: 'Da dove cominciare',
-    beginLinks: { deals: 'Vedi gli aumenti aperti', market: 'Cerca un’azienda', houses: 'Vedi le grandi famiglie' },
+    beginLinks: { deals: 'Vedi gli aumenti aperti', market: 'Cerca un’azienda', houses: 'Vedi le grandi famiglie', publicLife: 'Apri «Vita pubblica»' },
     beginSteps: {
       deals: 'Guarda gli aumenti di capitale aperti: entri in un’azienda mettendoci soldi nuovi.',
       market: 'Cerca nel mercato: le aziende in borsa si comprano e si rivendono subito, le altre no.',
       houses: 'Conosci le grandi famiglie: con un matrimonio, o dopo anni da soci, diventano tue alleate.',
+      publicLife: 'Se vuoi, fatti conoscere da tutti: il profilo va avanti da sé. Se parti da zero, la prima offerta di un’azienda arriva di solito nel terzo o nel quarto anno.',
       time: 'Fai scorrere il tempo. Le spese personali escono dalla cassa ogni mese.',
     },
     warning: {

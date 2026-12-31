@@ -101,5 +101,7 @@ export const holdingMotions = {
   from: 'Le vende {name}.', to: 'Le compra {name}.',
   total: 'In tutto',
   notYou: 'Qui tu non voti, perché l’affare è anche tuo. Decidono gli altri soci.',
+  /** Of any other vote, for who has no shares there, or whose shares somebody else votes with. */
+  noVote: 'Qui tu non hai un voto. Decidono i soci.', by: 'La votazione si chiude entro il {date}.',
   wait: 'Aspetti la loro risposta entro il {date}.',
 };

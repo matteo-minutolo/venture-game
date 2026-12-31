@@ -140,6 +140,15 @@ function nextRevenue(w: World, c: Company, sector: Sector): Cents {
   return Math.min(revenue, Math.floor(w.markets[sector.id]!.size / 12));
 }
 
+/**
+ * Of each euro more that the company comes to sell in a year, how much it is left with, 0..1: what is paid by how much is sold is gone, staff and the rest; what it pays however much it sells, and those at the top, it has paid
+ * already. As its costs are today (`monthlyCosts`). Not what is left of all that it sells, which for a small company is less, or nothing.
+ */
+export function leftOfSales(w: World, c: Company): number {
+  const p = w.pack.params.model, sector = sectorById(w.pack, c.sectorId), staff = wantedStaff(w, c, sector) > p.minStaff[c.stage] ? p.payrollShare * p.staffing[c.stage] : 0;
+  return Math.min(1, Math.max(0, 1 - (1 - sector.margin) * (1 - p.payrollShare + staff) * costFactors(w, c).onAll));
+}
+
 /** The staff that this month's revenue calls for. */
 export function wantedStaff(w: World, c: Company, sector: Sector): number {
   const p = w.pack.params.model;

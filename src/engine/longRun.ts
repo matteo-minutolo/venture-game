@@ -61,6 +61,15 @@ export function emptiness(w: World, sectorId: string): number {
 }
 
 /**
+ * Whether the company sells most of what its whole sector sells (`room.holdsUpFrom`), so that without it hardly anybody would be there to take its customers. Those with shares of it do not close it for a loss, and look for somebody to
+ * buy it or to lead it better; without this the last of the large ones was gone in a day, with hundreds of millions in cash, and whoever was left, a hundredth of the sector, took from five to fifteen years to fill it again.
+ */
+export function holdsUpSector(w: World, c: Company): boolean {
+  const { holdsUpFrom } = paramsOf(w).room, sold = w.markets[c.sectorId]?.sold;
+  return holdsUpFrom !== undefined && sold !== undefined && c.marketShare > holdsUpFrom * sold;
+}
+
+/**
  * What the room left in the sector adds to the monthly growth of a company, or takes from
  * it. In a crowded one everybody loses customers to the others; room is taken by those
  * already on their way, and a start-up finds it neither easier nor harder, unless there

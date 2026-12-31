@@ -13,7 +13,7 @@ import {
 import { stepMarkets } from '../../src/engine/macro';
 import { createPerson } from '../../src/engine/people';
 import { deserialize, SaveError, serialize } from '../../src/engine/save';
-import { refreshAttention } from '../../src/engine/governance';
+import { holderFavours, refreshAttention } from '../../src/engine/governance';
 import { onPlayerPurchase } from '../../src/engine/playerBooks';
 import { advanceDays } from '../../src/engine/tick';
 import { PUBLIC, WORLD } from '../../src/engine/types';
@@ -61,11 +61,12 @@ describe('the first decades', () => {
       for (const w of [young, fresh]) aged(years, w);
       expect([ramp(young), marketGrowthLeft(young)], `year ${years}`).toEqual([ramp(fresh), marketGrowthLeft(fresh)]);
     }
-    // But that nobody run by the game defends a company about to be overtaken, which came later (version 9).
-    const { overtaken, ...others } = young.pack.params.model.long;
+    // But that nobody run by the game defends a company about to be overtaken, which came later (version 9), and that who has shares of the one that holds up a sector closes it for a loss, as they did.
+    const { overtaken, room, ...others } = young.pack.params.model.long, { holdsUpFrom } = fresh.pack.params.model.long.room;
+    expect(room).not.toHaveProperty('holdsUpFrom');
     expect(overtaken.answer.gameEffort).toBe(0);
     const defended = { ...overtaken, answer: { ...overtaken.answer, gameEffort: 1 } };
-    expect({ ...others, overtaken: defended, fromDay: null, ramp: [30, 60], marketsFade: [50, 100] }).toEqual(fresh.pack.params.model.long);
+    expect({ ...others, room: { ...room, holdsUpFrom }, overtaken: defended, fromDay: null, ramp: [30, 60], marketsFade: [50, 100] }).toEqual(fresh.pack.params.model.long);
     // Nothing to tell until it matters, and then it is told.
     const told = (years: number) => headerView(aged(years, young), WORLD).newRules;
     expect([told(5), told(29), told(30), told(31)]).toEqual([undefined, undefined, true, undefined]);
@@ -139,6 +140,30 @@ describe('room in a sector', () => {
     expect(w.markets[a.sectorId]!.sold).toBeCloseTo(0.35, 12);
     noteSectorShares(w);
     expect(w.markets[a.sectorId]!.sold).toBe(0.1);
+  });
+
+  /** Whether their shareholders would close each of the companies of a sector that sell those parts of its market, all of them in decline and at a loss, after so many years. */
+  function closing(shares: readonly number[], change: (w: World) => void = () => undefined, years = 100): boolean[] {
+    const w = aged(years);
+    const all = shares.map((share) => selling(w, share, {
+      stage: 'decline', history: Array.from({ length: 12 }, (_, i) => ({ day: addMonths(w.day, i - 12), revenue: 5_000_000_00, profit: -100_00, cash: 0, valuation: 0 })),
+    }));
+    for (const c of all) issueShares(w, c.id, c.ceoId, 1_000);
+    change(w);
+    noteSectorShares(w);
+    return all.map((c) => holderFavours(w, c, { kind: 'liquidation', payload: {} }, c.ceoId));
+  }
+
+  it('nobody closes the company that sells most of what is sold there, for a loss: its customers would have nowhere to go; the others close as ever, and it too once somebody else sells as much', () => {
+    expect(closing([0.14, 0.01, 0.0002])).toEqual([false, true, true]);
+    expect(closing([0.14, 0.1, 0.09])).toEqual([true, true, true]);
+    // The last one of all.
+    expect(closing([0.0002])).toEqual([false]);
+  });
+
+  it('they do as they did in a game begun before, and in the decades before any of this counts', () => {
+    expect(closing([0.14, 0.01], (w) => { delete w.pack.params.model.long.room.holdsUpFrom; })).toEqual([true, true]);
+    expect(closing([0.14, 0.01], undefined, 20)).toEqual([true, true]);
   });
 
   it('is in the price: some months of what it adds, or takes, are paid for already', () => {

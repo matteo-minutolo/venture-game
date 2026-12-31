@@ -1,12 +1,1 @@
-{
-  "check": {
-    "parts": [
-      "lint",
-      "typecheck",
-      "build",
-      "unit",
-      "e2e"
-    ],
-    "repeat": 1
-  }
-}
+{"finale": true, "minutes": 170, "soak": {"firstSeed": 1461, "files": ["abilities", "births", "board", "boardSeats", "boardSignals", "careful", "characters", "early", "events", "family", "flipper", "fortunes", "inside", "jobs", "leaders", "lifeYears", "longGame", "longWorld", "market", "passages", "patience", "player", "prelisting", "publicFaces", "publicLife", "publicOffers", "relations", "relationsAtWork", "signals", "sought", "team", "twins", "world"]}}

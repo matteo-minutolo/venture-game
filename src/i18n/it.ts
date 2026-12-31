@@ -811,7 +811,7 @@ const person = {
   life: '{born} – {died}, {n} anni',
   fame: 'Fama',
   fameHelp:
-    'La fama è pubblica e uguale per tutti. Nasce dai risultati: la alzano le aziende portate a crescere, vendute bene o quotate; la abbassano fallimenti e rimozioni. La tua la muovono, di poco, anche gli eventi della tua vita.',
+    'La fama è pubblica e uguale per tutti. Nasce dai risultati: la alzano le aziende portate a crescere, vendute bene o quotate, per intero solo se ci lavori da almeno un anno; la abbassano fallimenti e rimozioni. La tua la muovono, di poco, anche gli eventi della tua vita.',
   fameCounts:
     'A un’azienda guidata o presieduta da una persona famosa la fama porta clienti, investitori meglio disposti e dirigenti migliori.',
   /** The owner's table: sales in a year against a leader of one star. */

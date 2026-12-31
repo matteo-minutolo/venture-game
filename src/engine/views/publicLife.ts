@@ -71,7 +71,7 @@ export function publicLifeView(w: World, obs: Id): PublicLifeView | null {
   const parts = isOpen ? partsOfMine(w) : null, free = mayChangeFrom(w), onTable = (state.talks ?? []).flatMap((one) => (one.post.kind === 'face' && one.personId === obs && isOnTable(w, one) && isOpen && stillOffers(w, one.post.companyId) ? [{ c: w.companies[one.post.companyId]!, ...one }] : []));
   // An offer that has come as a card of their life waits as much as one that is talked about.
   const onCards = openLifeCards(w).flatMap(({ id, companyId, feeM, deadlineDay }) => (feeM === undefined || companyId === null || w.companies[companyId] === undefined || !isOpen ? [] : [{ ...faceOfferView(w, w.companies[companyId]!, feeM, deadlineDay), cardId: id }]));
-  const listening = isOpen ? offersFor(w, obs).filter(({ c }) => !onTable.some((one) => one.c === c)).slice(0, MOST_LISTENING) : [];
+  const listening = isOpen ? offersFor(w, obs).filter(({ c }) => !onTable.some((one) => one.c === c) && !onCards.some((one) => one.companyId === c.id)).slice(0, MOST_LISTENING) : [];
   return {
     isOpen: isPublic(w), popularity: popularityStars(popularity), followers, years: years.map(({ day, popularity: then, followers: had }) => ({ iso: isoFromDay(day), popularity: popularityStars(then), followers: had })),
     presence, care, changesIso: free <= w.day ? null : isoFromDay(free),

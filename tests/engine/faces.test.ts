@@ -1,6 +1,6 @@
 /** Who lends their face to a company: who would pay the player, who is paid by a company of theirs, for how much and why not; and the ways in which it is not to be a way to take money out of one's own companies (plan of layer 5, Task 4). */
 import { describe, expect, it } from 'vitest';
-import { agreedWith, bargainRules, likelyOf, mindOf, talksOf } from '../../src/engine/bargain';
+import { agreedWith, bargainRules, beginTalks, likelyOf, mindOf, talksOf } from '../../src/engine/bargain';
 import { note, setTie } from '../../src/engine/bonds';
 import { meet } from '../../src/engine/careers';
 import { addMonths, isoFromDay } from '../../src/engine/calendar';
@@ -817,6 +817,29 @@ describe('the offers that come by themselves', () => {
       }
       sound(w);
     }
+  });
+
+  it('come from no company the player is already talking with; and the one of the card is not among those to propose oneself to', () => {
+    const cardOf = (talksWithBest: boolean) => {
+      const { w, me } = open(3_000_000);
+      allLook(w);
+      Object.assign(w.pack, { lifeEvents: w.pack.lifeEvents.filter(({ theme }) => theme === 'public') });
+      w.pack.params.lifeEvents = { ...w.pack.params.lifeEvents, restDays: 1, firstDays: 1, perYear: 12 };
+      while (Object.keys(w.player!.lifeCards).length === 0) {
+        w.day += 1;
+        const [best] = offersFor(w, me);
+        if (talksWithBest && best !== undefined && w.player!.talks === undefined) beginTalks(w, best.c.id, me, { payM: best.payM, sharesPermille: 0 });
+        stepLifeDay(w);
+      }
+      return { view: publicLifeView(w, me)!, companyId: Object.values(w.player!.lifeCards)[0]!.companyId! };
+    };
+    const free = cardOf(false), busy = cardOf(true), ids = busy.view.offers.map((one) => one.companyId);
+    expect(free.view.offers.map((one) => one.companyId)).toEqual([free.companyId]);
+    expect(free.view.listening.length).toBeGreaterThan(0);
+    expect(free.view.listening.some((one) => one.companyId === free.companyId)).toBe(false);
+    expect(ids).toHaveLength(2);
+    expect(ids[1]).toBe(busy.companyId);
+    expect(ids[0]).not.toBe(ids[1]);
   });
 
   it('is taken back if the company can offer it no more', () => {

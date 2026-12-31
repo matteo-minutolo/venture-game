@@ -18,7 +18,7 @@ import { mendWedding } from './household';
 import { holdingsById } from './holdings';
 import { isLogoShape } from './logoShape';
 import { isLook } from './looks';
-import { loosen } from './loosen';
+import { isToCome, loosen, withRoom } from './loosen';
 import { toFiveAbilities } from './migrations/abilities';
 import { toCharacters } from './migrations/character';
 import { toFamilies } from './migrations/family';
@@ -326,8 +326,8 @@ export function serializeDamaged(w: World, report: DamageReport): Blob {
   };
   const json = (value: unknown): string => {
     try {
-      return JSON.stringify(value, (_, x: unknown) =>
-        x === undefined || (typeof x === 'number' && !Number.isFinite(x)) ? String(x) : x);
+      return JSON.stringify(value, (key, x: unknown) =>
+        (x === undefined && !isToCome(key)) || (typeof x === 'number' && !Number.isFinite(x)) ? String(x) : x);
     } catch (error) {
       return JSON.stringify(`not written: ${String(error)}`);
     }
@@ -512,7 +512,7 @@ export function deserialize(json: string): World {
   const problems = problemsOf(raw, fromVersion);
   if (problems.length > 0) throw invalid(problems);
   const w = raw as unknown as World;
-  for (const id in w.companies) loosen(w.companies[id]!);
+  for (const id in w.companies) withRoom(loosen(w.companies[id]!));
   dropBrokenLogos(w);
   dropBrokenLooks(w);
   mendWedding(w);

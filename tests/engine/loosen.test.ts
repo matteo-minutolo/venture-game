@@ -4,9 +4,10 @@ import { describe, expect, it } from 'vitest';
 import { HOLDING_FROM } from '../../src/engine/holdingIds';
 import { GREAT_FROM, KIN_FROM } from '../../src/engine/kinIds';
 import { bornCompany } from '../../src/engine/lifecycle';
-import { loosen } from '../../src/engine/loosen';
+import { give, loosen, withRoom } from '../../src/engine/loosen';
 import { deserialize, serialize } from '../../src/engine/save';
 import { appointCeo } from '../../src/engine/team';
+import { advanceDays } from '../../src/engine/tick';
 import type { Company, World } from '../../src/engine/types';
 import { addFamily, addGroups, mkHolding, mkPerson, smallWorld, withPlayer } from './helpers';
 
@@ -55,6 +56,39 @@ describe('companies are all kept alike', () => {
     expect(isAlike(one!, other!)).toBe(true);
   });
 });
+
+describe('what a company comes to have only in play', () => {
+  const VALUES = { effects: [], challenge: { sinceDay: 1, fallsOn: 2, endsOn: 3, keep: 0.5, fallen: false, answer: 0 }, faces: [], drawn: 0.25 }, KEYS = Object.keys(VALUES) as (keyof typeof VALUES)[];
+  const ordersOf = <T,>(all: readonly T[]): T[][] => (all.length < 2 ? [[...all]] : all.flatMap((one, i) => ordersOf([...all.slice(0, i), ...all.slice(i + 1)]).map((rest) => [one, ...rest])));
+
+  it('is in a save in the order in which it came, whatever comes, goes and comes back, as if no place had been kept', () => {
+    const w = withPlayer('large');
+    for (const order of ordersOf(KEYS)) for (const goes of KEYS) {
+      const c = born(w), plain = JSON.parse(JSON.stringify(c)) as Company;
+      const both = () => expect(JSON.stringify(c)).toBe(JSON.stringify(plain));
+      for (const key of order) { give(c, key, VALUES[key]); Object.assign(plain, { [key]: VALUES[key] }); both(); }
+      c[goes] = undefined; delete plain[goes]; both();
+      Object.assign(c, { lastRefusedRoundDay: 7 }); Object.assign(plain, { lastRefusedRoundDay: 7 }); both();
+      give(c, goes, VALUES[goes]); Object.assign(plain, { [goes]: VALUES[goes] }); both();
+      expect(JSON.stringify(withRoom(JSON.parse(JSON.stringify(c)) as Company))).toBe(JSON.stringify(plain));
+    }
+  });
+
+  it('makes no company unlike the others, when it comes and when it goes', () => {
+    const w = withPlayer('large'), [one, other] = [born(w), born(w)];
+    for (const key of KEYS) { give(one, key, VALUES[key]); expect(isAlike(one, other), key).toBe(true); }
+    for (const key of KEYS) { one[key] = undefined; expect(isAlike(one, other), key).toBe(true); }
+  });
+});
+
+it('after some years of a world with contracts, setbacks and people talked about, companies are still kept alike', () => {
+  const w = smallWorld(6, 0.1);
+  advanceDays(w, 4 * 365);
+  const all = w.companyIds.map((id) => w.companies[id]!);
+  expect(all.some(({ faces }) => faces !== undefined)).toBe(true);
+  expect(all.some(({ effects }) => effects !== undefined)).toBe(true);
+  expect(all.filter((c) => !isAlike(c, all[0]!)).map(({ id }) => id)).toEqual([]);
+}, 30_000);
 
 it('whoever leads, owns or sits where a family and its holdings are at work is who they were, day after day and after a reload', () => {
   const w = withPlayer('large', { world: smallWorld(874, 0.05) });

@@ -5,6 +5,7 @@
  */
 import { yearsBetween } from './calendar';
 import { challengeOnPrice, DAYS_PER_MONTH, emptiness, ramp } from './longRun';
+import { give } from './loosen';
 import { addNews } from './news';
 import { chance, rand, randInt } from './rng';
 import { answerMonth } from './setbacks';
@@ -54,7 +55,7 @@ export function stepChallengesMonth(w: World): Company[] {
     const fallsOn = w.day + Math.round(randInt(w, ...warningMonths) * DAYS_PER_MONTH);
     const endsOn = fallsOn + Math.round(randInt(w, ...months) * DAYS_PER_MONTH);
     const before = trueValuation(w, c);
-    c.challenge = { sinceDay: w.day, fallsOn, endsOn, keep: low + rand(w) * (high - low), fallen: false, answer: 0 };
+    give(c, 'challenge', { sinceDay: w.day, fallsOn, endsOn, keep: low + rand(w) * (high - low), fallen: false, answer: 0 });
     reprice(w, c, before);
     tell(w, c, 'challenged');
     found.push(c);
@@ -70,7 +71,7 @@ export function stepChallengeMonth(w: World, c: Company): void {
   if (w.day < challenge.fallsOn) return;
   if (challenge.answer >= 1) {
     const before = trueValuation(w, c);
-    delete c.challenge;
+    c.challenge = undefined;
     reprice(w, c, before);
     tell(w, c, 'heldOff');
     return;
@@ -87,5 +88,5 @@ export function stepChallengeMonth(w: World, c: Company): void {
     tell(w, c, 'overtaken');
   }
   // Nothing changes on the day the last customer leaves: the price has gone back to what the accounts say by itself.
-  if (w.day >= challenge.endsOn && challengeOnPrice(w, c) === 1) delete c.challenge;
+  if (w.day >= challenge.endsOn && challengeOnPrice(w, c) === 1) c.challenge = undefined;
 }

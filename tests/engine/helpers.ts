@@ -35,6 +35,7 @@ import { insertAscending } from '../../src/engine/util';
 import { newWorkId } from '../../src/engine/workIds';
 import { createWorld } from '../../src/engine/worldgen';
 import { transfer } from '../../src/engine/ledger';
+import { isToCome } from '../../src/engine/loosen';
 import { bornHolding } from '../../src/engine/lifecycle';
 import { rememberThoseWhoDied } from '../../src/engine/memory';
 import { buryDead } from '../../src/engine/tick';
@@ -439,6 +440,11 @@ export const FERMO: SetbackDef = {
     { base: 0.4, always: [], good: [{ k: 'quality', delta: 0.01 }], bad: [{ k: 'costs', factor: 1.05, months: 6 }] },
   ],
 };
+
+/** The world as a save has it: without the empty places its companies keep for what they may come to have (loosen.ts). Of anything else that is undefined it says so. */
+export const asWritten = (w: World): World => ({
+  ...w, companies: Object.fromEntries(Object.entries(w.companies).map(([id, c]) => [id, Object.fromEntries(Object.entries(c).filter(([key, value]) => value !== undefined || !isToCome(key))) as unknown as Company])),
+});
 
 /**
  * One of everything that the working life of the player may leave in a world, as it is kept: the

@@ -23,6 +23,7 @@ import { skillSeen, workSeen } from './inside';
 import type { Gone } from './jobs';
 import { balance, transfer } from './ledger';
 import { DAYS_PER_MONTH } from './longRun';
+import { give } from './loosen';
 import { attach, count, isMuchMoney, isWorthTelling, movedBy } from './marks';
 import type { TraitMark } from './marks';
 import { concernsPlayer } from './news';
@@ -359,7 +360,8 @@ function askForBuyer(w: World, c: Company, rejections: () => RecentRejections): 
 /** Something is felt in the company for so many months: from the next on, for the accounts of this one are written. */
 export function leaveBehind(w: World, c: Company, months: number, what: Pick<LastingEffect, 'growthM' | 'costs' | 'saidOf'>): void {
   const from = addMonths(w.day - ymd(w.day).d + 1, 1);
-  (c.effects ??= []).push({ from, until: addMonths(from, months), ...what });
+  if (c.effects === undefined) give(c, 'effects', []);
+  c.effects!.push({ from, until: addMonths(from, months), ...what });
 }
 
 function takeEffect(

@@ -7,7 +7,7 @@ import { stepMacro, stepMarkets } from '../../src/engine/macro';
 import { WORLD } from '../../src/engine/types';
 import type { Cents, Company, MonthPoint, Stage, World } from '../../src/engine/types';
 import { annualProfit, annualRevenue, trueValuation } from '../../src/engine/valuation';
-import { mkCompany, mkPerson, mkTeam, mkWorld, withoutPublicLife } from './helpers';
+import { asWritten, mkCompany, mkPerson, mkTeam, mkWorld, withoutPublicLife } from './helpers';
 
 const COHORT = 200;
 const STAGES: Stage[] = ['idea', 'seed', 'early', 'growth', 'mature', 'decline'];
@@ -419,7 +419,7 @@ describe('stepCompanyMonth', () => {
       expect(sane).toBe(true);
     }
     expect(totalCash(w)).toBe(0);
-    expect(JSON.parse(JSON.stringify(w))).toStrictEqual(w);
+    expect(JSON.parse(JSON.stringify(w))).toStrictEqual(asWritten(w));
   }, 30_000);
 
   it('is deterministic', () => {

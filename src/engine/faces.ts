@@ -16,6 +16,7 @@ import { everyCompany, isHolding } from './holdings';
 import { isMinor, relationOf } from './kin';
 import { sectorById } from './datapack';
 import { balance } from './ledger';
+import { give } from './loosen';
 import { personName } from './people';
 import { rejectedLately } from './proposals';
 import { isKnownByPlayer, beyond, drawnFlowM, followersAt, isPublic, isShown, popularityOf, popularityStars, popularityWith, pullOfAll, salesOf, sellsToPublic, tellPublic } from './publicLife';
@@ -126,8 +127,8 @@ function countDrawn(w: World, c: Company): void {
   const flow = drawnFlowM(w, c, pullOfAll(w, c));
   if (flow === 0 && c.drawn === undefined) return;
   const drawn = (c.drawn ?? 0) + flow;
-  if (drawn > HARDLY_ANY) c.drawn = drawn;
-  else delete c.drawn;
+  if (drawn > HARDLY_ANY) give(c, 'drawn', drawn);
+  else c.drawn = undefined;
 }
 
 // ---- What it is worth
@@ -307,7 +308,8 @@ const FEW = 5;
 export function signFace(w: World, companyId: Id, personId: Id, feeM: Cents): void {
   const c = w.companies[companyId], { faces } = rules(w);
   if (c === undefined || facesOf(c).length >= faces.most || facesOf(c).some((one) => one.personId === personId) || facedBy(w, personId).length >= faces.most) return;
-  (c.faces ??= []).push({ personId, feeM, since: w.day, until: addMonths(w.day - ymd(w.day).d + 1, 12 * faces.years), paid: 0 });
+  if (c.faces === undefined) give(c, 'faces', []);
+  c.faces!.push({ personId, feeM, since: w.day, until: addMonths(w.day - ymd(w.day).d + 1, 12 * faces.years), paid: 0 });
   signTalks(w, { kind: 'face', companyId }, personId, null);
   tellPublic(w, 'faceSigned', { name: personName(w, personId) ?? '', feeM }, { personId, companyId, isOurs: isAboutPlayer(w, c, personId) });
 }

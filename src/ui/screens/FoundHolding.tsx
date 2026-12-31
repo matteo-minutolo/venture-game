@@ -296,7 +296,7 @@ export function FoundHolding({ found }: Pick<StepsProps, 'found'>) {
     <div className="screen found" data-testid="found-holding">
       {terms !== null && !isPoor && rules !== undefined ? <Steps base={terms} me={me} via={via} isViaKnown={viaAnswer !== null} rate={rules.taxRate} found={found} /> : (
         <>
-          <header className="found-head"><h1>{t.title}</h1><WhatToFound now="foundHolding" /></header>
+          <header className="found-head"><h1>{t.title}</h1>{terms !== null && <WhatToFound now="foundHolding" />}</header>
           {(answer !== null || failed) && <p className="empty">{answer === null ? t.failed : isPoor ? fill(t.tooPoor, { amount: fmtMoney(least) }) : t.notHere}</p>}
         </>
       )}

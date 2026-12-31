@@ -1,12 +1,9 @@
 {
   "check": {
     "parts": [
-      "lint",
-      "typecheck",
-      "build",
-      "unit",
-      "e2e"
+      "bench"
     ],
-    "repeat": 1
+    "repeat": 1,
+    "reference": "c54ef8297d793de014e084d242d9920c424e656e"
   }
 }

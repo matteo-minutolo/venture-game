@@ -7,7 +7,7 @@ import { gunzipSync } from 'node:zlib';
 import { expect, it } from 'vitest';
 import { deserialize, serialize } from '../../src/engine/save';
 import { advanceDays } from '../../src/engine/tick';
-import { fingerprintOf10, fingerprintOf11, fingerprintOf12, fingerprintOf13, fingerprintOf14, fingerprintOf15, fingerprintOf16 } from './playOn';
+import { fingerprintOf10, fingerprintOf11, fingerprintOf12, fingerprintOf13, fingerprintOf14, fingerprintOf15, fingerprintOf16, fingerprintOf17 } from './playOn';
 
 const folder = new URL('../fixtures/', import.meta.url);
 const DAYS = 800;
@@ -43,19 +43,29 @@ const OF_15 = ['v15-9d68d9a.vgsave', '801811536fec7b3a98e9cc9797813c2260438abb21
 const OF_SEARCH = ['v15-ricerca.vgsave', '666c54da7ac84ae3b02c9931390a6f66f2a7f43a11efee3089ca91d5709b5e03'] as const;
 /** And that of version 16 as it was published (dab9501a), whose world has great families. */
 const OF_16 = ['v16-dab9501.vgsave', '8e2142ec0eeb443343466e5ad778ebe6b955bed0ec4c15b92ea1b8e6b97650f4'] as const;
+/** And that of the first half of layer 5 (version 17, aa2cf8ed), whose player is known by everybody, is paid for their face and has an offer on the table. */
+const OF_17 = ['v17-aa2cf8e.vgsave', '196263c200fadfb8d9500060092d5e7c0a0f4003eceb5c455b50d3300631d1dc'] as const;
 
 it('is held to every save there is', () => {
   const names = readdirSync(folder).filter((name) => /^v\d+-/.test(name));
-  expect([...EXPECTED, OF_11, OF_12, OF_13, OF_14, OF_15, OF_SEARCH, OF_16].map(([name]) => name).sort()).toEqual(names.sort());
+  expect([...EXPECTED, OF_11, OF_12, OF_13, OF_14, OF_15, OF_SEARCH, OF_16, OF_17].map(([name]) => name).sort()).toEqual(names.sort());
 });
 
-it.each([...EXPECTED.map(([name, expected]) => [name, expected, fingerprintOf10] as const), [...OF_11, fingerprintOf11] as const, [...OF_12, fingerprintOf12] as const, [...OF_13, fingerprintOf13] as const, [...OF_14, fingerprintOf14] as const, [...OF_15, fingerprintOf15] as const, [...OF_SEARCH, fingerprintOf15] as const, [...OF_16, fingerprintOf16] as const])('%s goes on as it did', (name, expected, fingerprintOf) => {
+it.each([...EXPECTED.map(([name, expected]) => [name, expected, fingerprintOf10] as const), [...OF_11, fingerprintOf11] as const, [...OF_12, fingerprintOf12] as const, [...OF_13, fingerprintOf13] as const, [...OF_14, fingerprintOf14] as const, [...OF_15, fingerprintOf15] as const, [...OF_SEARCH, fingerprintOf15] as const, [...OF_16, fingerprintOf16] as const, [...OF_17, fingerprintOf17] as const])('%s goes on as it did', (name, expected, fingerprintOf) => {
   const w = deserialize(gunzipSync(readFileSync(new URL(name, folder))).toString('utf8'));
   // What life brings to a player with a character is new, and moves nothing but them (see lifeEvents.test.ts); to the others it brings nothing.
   if (name === OF_11[0]) {
     w.pack.params.lifeEvents.perYear = 0;
     // Nor did they count their parents among those they had met.
     for (const id of w.persons[w.playerId!]!.kin!.parents) delete w.player!.met[id];
+  }
+  // Whoever is known is talked about and invited from version 18 on, and so are the others: all of it is new, and but for that it goes on as it did.
+  if (name === OF_17[0]) {
+    const { news, talk, known } = w.pack.params.publicLife, { lifeEvents } = w.pack, talks = lifeEvents.findIndex(({ facts }) => facts !== undefined);
+    news.aYear = 0;
+    known.setbacks = {};
+    for (const kind in talk.facts) talk.facts[kind as keyof typeof talk.facts] = 0;
+    w.pack.lifeEvents = lifeEvents.slice(0, talks);
   }
   advanceDays(w, DAYS / 2);
   const again = deserialize(serialize(w));

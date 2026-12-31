@@ -1,6 +1,6 @@
 /**
  * Makes a save with the engine of another checkout, for the fixtures of the published
- * versions: `npx tsx scripts/make-old-save.ts <path-to-a-checkout> <out.vgsave> [names | work | founder | character | family | holding | estate | search | <older.vgsave>]`.
+ * versions: `npx tsx scripts/make-old-save.ts <path-to-a-checkout> <out.vgsave> [names | work | founder | character | family | holding | estate | search | known | <older.vgsave>]`.
  * A year and a bit of a small world, with a player who holds listed shares; the file
  * has the format of `src/storage/file.ts`. With `names`, some of the world is called as in a file
  * of the player's: names made up here, for no real one may be in a fixture. With `work` (from version 9 on), it goes on
@@ -11,7 +11,8 @@
  * until they are married, have a child they have adopted and wait for one of their own. With `holding` (from version 14 on), that player has
  * founded a holding, another above it and a company that is still an idea. With `estate` (from version 15 on), that player has written a will, given money and
  * shares to who they are married to, and votes with them by a pact. With `search` (from version 15 on, but not of the first), some of the world is called as with `names`, and the
- * player has found by name who leads a company of theirs and an executive of another, and sees somebody often. With an older save, it is that game,
+ * player has found by name who leads a company of theirs and an executive of another, and sees somebody often. With `known` (from version 17 on), the player shows themself, is paid by a company for their face, has an offer of another on the
+ * table, and has hired somebody known for the advertising of a company of theirs. With an older save, it is that game,
  * opened by the engine of the checkout and played for a month more, whose player has come to chair a listed company
  * and may not trade its shares. Fixtures are made this way, never by hand.
  */
@@ -22,7 +23,7 @@ import { gunzipSync, gzipSync } from 'node:zlib';
 
 const [checkout, out, more] = process.argv.slice(2);
 if (checkout === undefined || out === undefined) {
-  console.error('usage: npx tsx scripts/make-old-save.ts <path-to-a-checkout> <out.vgsave> [names | work | founder | character | family | holding | estate | search | <older.vgsave>]');
+  console.error('usage: npx tsx scripts/make-old-save.ts <path-to-a-checkout> <out.vgsave> [names | work | founder | character | family | holding | estate | search | known | <older.vgsave>]');
   process.exit(1);
 }
 
@@ -262,6 +263,40 @@ async function search(): Promise<any> {
   return w;
 }
 
+/** That game, played on by a player who has come to have a company that sells to the public, and is known. */
+async function known(): Promise<any> {
+  const { onPlayerPurchase }: any = await from('src/engine/playerBooks.ts');
+  const { faceAnswer, facedBy, facesOf }: any = await from('src/engine/faces.ts');
+  const w = newGame(), me = w.playerId, run = (command: any) => engine.applyCommand(w, command);
+  engine.transfer(w, 0, me, 50_000_000_00, 'seed');
+  const sells = ['alimentare', 'moda', 'media', 'distribuzione', 'turismo'];
+  const own = w.companyIds.map((id: number) => w.companies[id]).filter((c: any) => c.listed && c.board !== null && sells.includes(c.sectorId)).sort((a: any, b: any) => b.history.at(-1).revenue - a.history.at(-1).revenue)[0];
+  if (own === undefined) throw new Error('no listed company that sells to the public');
+  for (const { holderId, shares } of engine.holdersOf(w, own.id)) if (holderId !== me) engine.transferShares(w, own.id, holderId, me, Math.floor(shares * 0.8));
+  engine.syncBoard(w, own);
+  onPlayerPurchase(w, me, own.id, 1_000_000_00);
+  const leads = run({ c: 'proposeMotion', companyId: own.id, kind: 'replaceCeo', personId: me });
+  if (!leads.ok) throw new Error(`the player could not ask to lead: ${leads.error}`);
+  const shows = run({ c: 'setProfile', presence: 'bold', care: 'paid' });
+  if (!shows.ok) throw new Error(`the player could not show themself: ${shows.error}`);
+  for (let day = 0; day < 15 * 365 && !w.player.gameOver; day++) {
+    const isPaid = facedBy(w, me).length > 0, hasHired = facesOf(own).some(({ personId }: any) => personId !== me);
+    for (const motionId of [...w.attention.motionIds]) run({ c: 'castVote', motionId, vote: 'yes' });
+    for (const card of Object.values<any>(w.player.lifeCards)) {
+      const isOffer = card.feeM !== undefined;
+      if (isOffer && isPaid && hasHired) return w;
+      // Signed as it is; of whatever else happens, what comes first.
+      for (const option of isOffer ? [2] : [0, 1, 2, 3]) if (run({ c: 'answerLife', cardId: card.id, option }).ok) break;
+    }
+    if (day % 30 === 0 && !hasHired && own.ceoId === me && own.pendingMotionIds.length === 0) {
+      const offers = Object.values<any>(w.persons).filter(({ id, repPublic }) => id !== me && repPublic >= 0.2).map(({ id }) => ({ id, ...faceAnswer(w, own, id) })).filter(({ payM }) => payM > 0).sort((a, b) => a.payM - b.payM);
+      for (const { id, payM } of offers) if (run({ c: 'signFace', companyId: own.id, personId: id, feeM: payM }).ok) break;
+    }
+    engine.advanceDays(w, 1);
+  }
+  throw new Error(`not all of public life in fifteen years: ${JSON.stringify([own.ceoId === me, w.player.publicLife, facedBy(w, me).length, own.faces])}`);
+}
+
 /** That game, a month on, with its player in the chair of the first listed company with a board they can come to have. */
 async function chaired(older: string): Promise<any> {
   const { onPlayerPurchase }: any = await from('src/engine/playerBooks.ts');
@@ -283,7 +318,7 @@ async function chaired(older: string): Promise<any> {
   return w;
 }
 
-const w = more === undefined || more === 'names' ? newGame() : more === 'work' ? await atWork() : more === 'founder' ? await founder() : more === 'character' ? await character() : more === 'search' ? await search() : more === 'family' ? await family() : more === 'holding' ? await holding() : more === 'estate' ? await estate() : await chaired(more);
+const w = more === undefined || more === 'names' ? newGame() : more === 'work' ? await atWork() : more === 'founder' ? await founder() : more === 'character' ? await character() : more === 'search' ? await search() : more === 'family' ? await family() : more === 'holding' ? await holding() : more === 'estate' ? await estate() : more === 'known' ? await known() : await chaired(more);
 /* eslint-enable @typescript-eslint/no-explicit-any */
 
 const text: string = engine.serialize(w);

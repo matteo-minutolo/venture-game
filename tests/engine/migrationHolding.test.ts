@@ -13,12 +13,11 @@ import { HOLDING_FROM } from '../../src/engine/holdingIds';
 import { levelsUnder } from '../../src/engine/holdings';
 import { checkInvariants } from '../../src/engine/invariants';
 import { ESTATE_CARDS_FOR_OLD_GAMES } from '../../src/engine/migrations/estate';
-import { PUBLIC_CARDS_FOR_OLD_GAMES } from '../../src/engine/migrations/publicLife';
 import { HOLDING_CARDS_FOR_OLD_GAMES, HOLDINGS_FOR_OLD_GAMES, NOTES_OF_HOLDINGS } from '../../src/engine/migrations/holding';
 import { deserialize, problemsInSave, SAVE_VERSION, SaveError, serialize } from '../../src/engine/save';
 import { advanceDays } from '../../src/engine/tick';
 import type { World } from '../../src/engine/types';
-import { addGroups, HOUSE_FIELDS, mkHolding, NO_HOLDINGS, NO_LEGACY, NO_OTHER_HOUSES, NO_PUBLIC, smallWorld, withHoldings, withPlayer } from './helpers';
+import { addGroups, HOUSE_FIELDS, mkHolding, NO_HOLDINGS, NO_LEGACY, NO_OTHER_HOUSES, NO_PUBLIC, PUBLIC_CARDS, smallWorld, withHoldings, withPlayer } from './helpers';
 import { familyMovesOf, fingerprintOf13, playOn, unknownToAll } from './playOn';
 
 const folder = new URL('../fixtures/', import.meta.url);
@@ -58,7 +57,7 @@ describe(V13, () => {
     expect(version).toBe(13);
     expect(Object.keys(w)).toEqual([...Object.keys(before), 'holdingIds', 'nextHoldingId', ...Object.keys(NO_LEGACY), ...HOUSE_FIELDS, 'holdingCash']);
     expect({ ...unknownToAll(w), pack: null, version: null }).toEqual({ ...others, pack: null, version: null, player: { ...others.player, ...NO_PUBLIC }, ...NO_HOLDINGS, ...NO_LEGACY, houses: w.houses, ...NO_OTHER_HOUSES });
-    expect(w.pack).toEqual({ ...pack, params: withHoldings(params), lifeEvents: [...pack.lifeEvents, ...HOLDING_CARDS_FOR_OLD_GAMES, ...ESTATE_CARDS_FOR_OLD_GAMES, ...PUBLIC_CARDS_FOR_OLD_GAMES] });
+    expect(w.pack).toEqual({ ...pack, params: withHoldings(params), lifeEvents: [...pack.lifeEvents, ...HOLDING_CARDS_FOR_OLD_GAMES, ...ESTATE_CARDS_FOR_OLD_GAMES, ...PUBLIC_CARDS] });
   });
 
   /** What the engine of version 13 (71640c5) makes of its own save, with a player who works, founds, studies and has a family: with no reload and with one every 97 days. */

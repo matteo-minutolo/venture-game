@@ -10,12 +10,11 @@ import { unpackColumns } from '../../src/engine/columns';
 import { loadDataPack } from '../../src/engine/datapack';
 import { checkInvariants } from '../../src/engine/invariants';
 import { ESTATE_CARDS_FOR_OLD_GAMES, ESTATES_FOR_OLD_GAMES, NOTES_OF_ESTATES, toEstates } from '../../src/engine/migrations/estate';
-import { PUBLIC_CARDS_FOR_OLD_GAMES } from '../../src/engine/migrations/publicLife';
 import { HOUSES_FOR_OLD_GAMES } from '../../src/engine/migrations/houses';
 import { deserialize, problemsInSave, SAVE_VERSION, SaveError, serialize } from '../../src/engine/save';
 import { advanceDays } from '../../src/engine/tick';
 import type { World } from '../../src/engine/types';
-import { addLegacy, addPassing, NO_LEGACY, HOUSE_FIELDS, NO_OTHER_HOUSES, NO_PUBLIC, PUBLIC_NUMBERS, smallWorld, withPlayer } from './helpers';
+import { addLegacy, addPassing, HOUSE_FIELDS, NO_LEGACY, NO_OTHER_HOUSES, NO_PUBLIC, PUBLIC_CARDS, PUBLIC_NUMBERS, smallWorld, withPlayer } from './helpers';
 import { fingerprintOf14, holdingMovesOf, playOn, unknownToAll } from './playOn';
 
 const folder = new URL('../fixtures/', import.meta.url);
@@ -59,7 +58,7 @@ describe(V14, () => {
     expect(Object.keys(w)).toEqual([...Object.keys(before).filter((key) => key !== 'holdingCash'), 'wills', 'gifts', 'taxDue', 'pacts', 'passing', ...HOUSE_FIELDS, 'holdingCash']);
     expect({ ...unknownToAll(w), pack: null, version: null }).toEqual({ ...others, pack: null, version: null, player: { ...others.player, ...NO_PUBLIC }, ...NO_LEGACY, houses: w.houses, ...NO_OTHER_HOUSES });
     expect(w.pack).toEqual({
-      ...pack, lifeEvents: [...pack.lifeEvents, ...ESTATE_CARDS_FOR_OLD_GAMES, ...PUBLIC_CARDS_FOR_OLD_GAMES], params: { ...params, bonds: { ...bonds, weights: { ...bonds.weights, ...NOTES_OF_ESTATES.weights }, years: { ...bonds.years, ...NOTES_OF_ESTATES.years } }, estate: ESTATES_FOR_OLD_GAMES, houses: HOUSES_FOR_OLD_GAMES, ...PUBLIC_NUMBERS },
+      ...pack, lifeEvents: [...pack.lifeEvents, ...ESTATE_CARDS_FOR_OLD_GAMES, ...PUBLIC_CARDS], params: { ...params, bonds: { ...bonds, weights: { ...bonds.weights, ...NOTES_OF_ESTATES.weights }, years: { ...bonds.years, ...NOTES_OF_ESTATES.years } }, estate: ESTATES_FOR_OLD_GAMES, houses: HOUSES_FOR_OLD_GAMES, ...PUBLIC_NUMBERS },
     });
   });
 

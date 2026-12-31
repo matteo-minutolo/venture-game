@@ -18,7 +18,6 @@ import { endCompany } from '../../src/engine/lifecycle';
 import { CHARACTER_FOR_OLD_GAMES } from '../../src/engine/migrations/character';
 import { FAMILY_CARDS_FOR_OLD_GAMES } from '../../src/engine/migrations/family';
 import { ESTATE_CARDS_FOR_OLD_GAMES } from '../../src/engine/migrations/estate';
-import { PUBLIC_CARDS_FOR_OLD_GAMES } from '../../src/engine/migrations/publicLife';
 import { HOLDING_CARDS_FOR_OLD_GAMES } from '../../src/engine/migrations/holding';
 import { LIFE_EVENTS_FOR_OLD_GAMES, RELATIONS_FOR_OLD_GAMES } from '../../src/engine/migrations/relations';
 import { FOUNDER_FOR_OLD_GAMES } from '../../src/engine/migrations/founding';
@@ -26,7 +25,7 @@ import { addPlayer } from '../../src/engine/player';
 import { deserialize, problemsInSave, SAVE_VERSION, SaveError, serialize } from '../../src/engine/save';
 import { advanceDays } from '../../src/engine/tick';
 import type { FoundedCompany, World } from '../../src/engine/types';
-import { addFounded, NO_HOLDINGS, NO_LEGACY, HOUSE_FIELDS, NO_OTHER_HOUSES, NO_LIFE, PLAYER, smallWorld, withFamilies, withTraitChoices } from './helpers';
+import { addFounded, HOUSE_FIELDS, NO_HOLDINGS, NO_LEGACY, NO_LIFE, NO_OTHER_HOUSES, PLAYER, PUBLIC_CARDS, smallWorld, withFamilies, withTraitChoices } from './helpers';
 import { fingerprintOf9, playOn, workMovesOf, withoutLives, unknownToAll } from './playOn';
 
 const folder = new URL('../fixtures/', import.meta.url);
@@ -101,7 +100,7 @@ describe(V9, () => {
     expect(JSON.parse(JSON.stringify({ ...unknownToAll(w), pack: null, version: null, player: null }, withoutLives))).toEqual({ ...others, pack: null, version: null, player: null, bonds: {}, dynasty: w.dynasty, ...NO_HOLDINGS, ...NO_LEGACY, houses: w.houses, ...NO_OTHER_HOUSES });
     expect(w.player).toEqual({ ...player, knownTraits: {}, ...NO_LIFE });
     const { catalogue: traits, ...character } = CHARACTER_FOR_OLD_GAMES;
-    expect(w.pack).toEqual({ ...pack, params: withFamilies({ ...params, founder: FOUNDER_FOR_OLD_GAMES, ...character, ...RELATIONS_FOR_OLD_GAMES }), setbacks: withTraitChoices(pack.setbacks), traits, lifeEvents: [...LIFE_EVENTS_FOR_OLD_GAMES, ...FAMILY_CARDS_FOR_OLD_GAMES, ...HOLDING_CARDS_FOR_OLD_GAMES, ...ESTATE_CARDS_FOR_OLD_GAMES, ...PUBLIC_CARDS_FOR_OLD_GAMES] });
+    expect(w.pack).toEqual({ ...pack, params: withFamilies({ ...params, founder: FOUNDER_FOR_OLD_GAMES, ...character, ...RELATIONS_FOR_OLD_GAMES }), setbacks: withTraitChoices(pack.setbacks), traits, lifeEvents: [...LIFE_EVENTS_FOR_OLD_GAMES, ...FAMILY_CARDS_FOR_OLD_GAMES, ...HOLDING_CARDS_FOR_OLD_GAMES, ...ESTATE_CARDS_FOR_OLD_GAMES, ...PUBLIC_CARDS] });
     const me = w.playerId!;
     const [job] = w.roles[me]!;
     expect(job).toMatchObject({ kind: 'cLevel' });

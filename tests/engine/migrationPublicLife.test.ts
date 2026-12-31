@@ -2,19 +2,17 @@
 import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
-import rawPublicCards from '../../src/datapacks/fittizio-it/publicEvents.json';
-import rawPublicLife from '../../src/datapacks/fittizio-it/publicLife.json';
 import { rawFittizioIt } from '../../src/datapacks/fittizio-it';
 import { applyCommand } from '../../src/engine/commands';
 import { unpackColumns } from '../../src/engine/columns';
 import { DataPackError, loadDataPack } from '../../src/engine/datapack';
 import { checkInvariants } from '../../src/engine/invariants';
 import { toOneRate } from '../../src/engine/migrations/estate';
-import { PUBLIC_CARDS_FOR_OLD_GAMES, PUBLIC_LIFE_FOR_OLD_GAMES, toPublicLife } from '../../src/engine/migrations/publicLife';
+import { toPublicLife } from '../../src/engine/migrations/publicLife';
 import { deserialize, problemsInSave, SaveError, serialize } from '../../src/engine/save';
 import { advanceDays } from '../../src/engine/tick';
 import type { World } from '../../src/engine/types';
-import { mkPerson, NO_PUBLIC, PUBLIC_NUMBERS, smallWorld, withPlayer } from './helpers';
+import { mkPerson, NO_PUBLIC, PUBLIC_CARDS, PUBLIC_NUMBERS, smallWorld, withPlayer } from './helpers';
 import { estateMovesOf, fingerprintOf16, playOn, unknownToAll } from './playOn';
 
 /** Made with `scripts/make-old-save.ts … estate` by the engine of version 16 as it was published (dab9501a). */
@@ -28,7 +26,7 @@ describe('v16-dab9501.vgsave', () => {
     expect(version).toBe(16);
     expect({ ...unknownToAll(w), pack: null, version: null, player: null }).toEqual({ ...others, pack: null, version: null, player: null });
     expect(w.player).toEqual({ ...player, ...NO_PUBLIC });
-    expect(w.pack).toEqual({ ...pack, lifeEvents: [...pack.lifeEvents, ...PUBLIC_CARDS_FOR_OLD_GAMES], params: { ...params, ...PUBLIC_NUMBERS } });
+    expect(w.pack).toEqual({ ...pack, lifeEvents: [...pack.lifeEvents, ...PUBLIC_CARDS], params: { ...params, ...PUBLIC_NUMBERS } });
     expect(checkInvariants(w)).toEqual([]);
   });
   /* eslint-enable @typescript-eslint/no-explicit-any */
@@ -44,14 +42,6 @@ describe('v16-dab9501.vgsave', () => {
     expect(fingerprintOf16(w)).toBe(EXPECTED);
     expect(answers).toMatchObject({ 'give ok': 8, 'writeWill ok': 1, 'court ok': 52 });
   }, 120_000);
-});
-
-it('gives old games the numbers of the pack as they were', () => {
-  // While layer 5 is not published, the two go together: whoever changes publicLife.json changes the copy too. Of bargaining, which came before, see `BARGAIN_OF_BEFORE`.
-  expect(loadDataPack(rawFittizioIt).params.publicLife).toEqual(rawPublicLife);
-  // In them it is of who is played alone, as soon as it is of everybody in a new one.
-  expect(PUBLIC_LIFE_FOR_OLD_GAMES).toEqual({ ...rawPublicLife, reach: rawPublicLife.reach === 'world' ? 'player' : 'none' });
-  expect(PUBLIC_CARDS_FOR_OLD_GAMES).toEqual(rawPublicCards);
 });
 
 describe('what a save may hold of it', () => {

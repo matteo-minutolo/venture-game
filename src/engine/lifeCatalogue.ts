@@ -185,6 +185,8 @@ export interface LifeOption {
 
 export interface LifeCardDef {
   id: string;
+  /** The same card in other words: when that one comes, the words come in turn, those told longest ago first; it is never drawn by itself. */
+  sameAs?: string;
   theme: LifeTheme;
   /** Somebody of any of these kinds; empty for a card about nobody the world knows. With a company in common, all of them have one. */
   who: LifeWho[];
@@ -276,6 +278,7 @@ const someOf = <K extends string>(all: readonly K[]) => z.array(z.enum(all)).min
 const CLOSENESS: readonly Closeness[] = ['cold', 'distant', 'close', 'inLove'];
 const cardSchema: z.ZodType<LifeCardDef> = z.strictObject({
   id: text,
+  sameAs: text.optional(),
   theme: z.enum(LIFE_THEMES),
   who: z.array(z.enum(LIFE_WHO)),
   age: z.tuple([z.int().min(18), z.int().max(OLDEST)]).refine(ordered, { error: 'range minimum is above its maximum' }),
@@ -413,9 +416,15 @@ const issuesOf = (what: string, error: z.ZodError | undefined): string[] =>
 /** The cards one by one; what they say of each other and of the rest of the pack is for `lifeProblems`. */
 export const lifeCardsSchema = z.array(cardSchema);
 
+/** Whether the card it says it is the same as is there, comes by itself, and does the same in all. */
+function isInOtherWords(cards: readonly LifeCardDef[], { id: _, sameAs, ...mine }: LifeCardDef): boolean {
+  const first = cards.find(({ id }) => id === sameAs);
+  return first !== undefined && first.sameAs === undefined && JSON.stringify({ ...first, id: undefined }) === JSON.stringify(mine);
+}
 const problemsOfAll = (cards: readonly LifeCardDef[]): string[] => cards.flatMap((def, i) => [
   ...problemsOf(def).map((problem) => `lifeEvents.${def.id}.${problem}`),
   ...(cards.findIndex(({ id }) => id === def.id) !== i ? [`lifeEvents.${def.id}: two cards have the same id`] : []),
+  ...(def.sameAs !== undefined && !isInOtherWords(cards, def) ? [`lifeEvents.${def.id}.sameAs: no such card, or not the same`] : []),
 ]);
 
 /** What in the cards of a pack would not be true, or asks for what the pack does not have. */

@@ -16,7 +16,6 @@ import { ABILITIES_FOR_OLD_GAMES, BOARD_FOR_OLD_GAMES, KNOWLEDGE_FOR_OLD_GAMES }
 import { CHARACTER_FOR_OLD_GAMES } from '../../src/engine/migrations/character';
 import { FAMILY_CARDS_FOR_OLD_GAMES } from '../../src/engine/migrations/family';
 import { ESTATE_CARDS_FOR_OLD_GAMES } from '../../src/engine/migrations/estate';
-import { PUBLIC_CARDS_FOR_OLD_GAMES } from '../../src/engine/migrations/publicLife';
 import { HOLDING_CARDS_FOR_OLD_GAMES } from '../../src/engine/migrations/holding';
 import { LIFE_EVENTS_FOR_OLD_GAMES, RELATIONS_FOR_OLD_GAMES } from '../../src/engine/migrations/relations';
 import { FOUNDER_FOR_OLD_GAMES } from '../../src/engine/migrations/founding';
@@ -29,7 +28,7 @@ import { attentionOf } from '../../src/engine/roles';
 import { deserialize, migrations, SAVE_VERSION } from '../../src/engine/save';
 import { advanceDays } from '../../src/engine/tick';
 import type { World } from '../../src/engine/types';
-import { withFamilies } from './helpers';
+import { PUBLIC_CARDS, withFamilies } from './helpers';
 import { teamPayM } from '../../src/engine/valuation';
 import { TEAM_VERSION } from '../../src/engine/upgrade';
 
@@ -48,8 +47,8 @@ function beforeTeams(name: string): any {
 }
 
 it('has a real save of every published version', () => {
-  expect(published.map((name) => JSON.parse(read(name)).version)).toEqual([1, 10, 11, 12, 13, 14, 15, 16, 2, 4, 5, 6, 7, 8, 9]);
-  expect(SAVE_VERSION).toBe(17);
+  expect(published.map((name) => JSON.parse(read(name)).version)).toEqual([1, 10, 11, 12, 13, 14, 15, 16, 17, 2, 4, 5, 6, 7, 8, 9]);
+  expect(SAVE_VERSION).toBe(18);
 });
 
 /** Companies of each real save whose CEO is not the one it was founded with. */
@@ -297,7 +296,7 @@ describe.each(fixtures)('%s', (name) => {
     expect([jobs, setbacks, founder]).toEqual([JOBS_FOR_OLD_GAMES, SETBACK_RULES_FOR_OLD_GAMES, FOUNDER_FOR_OLD_GAMES]);
     expect({ traits, creation, study, catalogue: w.pack.traits }).toEqual(CHARACTER_FOR_OLD_GAMES);
     expect({ bonds, lifeEvents, dynasty, marriage, children, upbringing, placing, health, holding, estate, houses, publicLife, bargain }).toEqual(withFamilies(RELATIONS_FOR_OLD_GAMES));
-    expect(w.pack.lifeEvents).toEqual([...LIFE_EVENTS_FOR_OLD_GAMES, ...FAMILY_CARDS_FOR_OLD_GAMES, ...HOLDING_CARDS_FOR_OLD_GAMES, ...ESTATE_CARDS_FOR_OLD_GAMES, ...PUBLIC_CARDS_FOR_OLD_GAMES]);
+    expect(w.pack.lifeEvents).toEqual([...LIFE_EVENTS_FOR_OLD_GAMES, ...FAMILY_CARDS_FOR_OLD_GAMES, ...HOLDING_CARDS_FOR_OLD_GAMES, ...ESTATE_CARDS_FOR_OLD_GAMES, ...PUBLIC_CARDS]);
     // Model, knowledge and every other number it had: none has moved. One is written down
     // that was a rule of the engine until now: the reserve a dividend leaves (tested below).
     const had = beforeTeams(name).pack.params;

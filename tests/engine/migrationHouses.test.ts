@@ -14,13 +14,12 @@ import { isOfHouses, loadLifeCards } from '../../src/engine/lifeCatalogue';
 import { subjectsOf } from '../../src/engine/lifeFits';
 import { toOneRate } from '../../src/engine/migrations/estate';
 import { HOUSES_FOR_OLD_GAMES, toHouses } from '../../src/engine/migrations/houses';
-import { PUBLIC_CARDS_FOR_OLD_GAMES } from '../../src/engine/migrations/publicLife';
 import { deserialize, problemsInSave, SAVE_VERSION, SaveError, serialize } from '../../src/engine/save';
 import { advanceDays } from '../../src/engine/tick';
 import { HOUSE_NEWS } from '../../src/engine/types';
 import type { World } from '../../src/engine/types';
 import { housesView } from '../../src/engine/views/houses';
-import { addHouses, HOUSE_FIELDS, NO_OTHER_HOUSES, NO_PUBLIC, PUBLIC_NUMBERS, smallWorld, withPlayer } from './helpers';
+import { addHouses, HOUSE_FIELDS, NO_OTHER_HOUSES, NO_PUBLIC, PUBLIC_CARDS, PUBLIC_NUMBERS, smallWorld, withPlayer } from './helpers';
 import { estateMovesOf, fingerprintOf15, playOn, unknownToAll } from './playOn';
 
 const folder = new URL('../fixtures/', import.meta.url);
@@ -70,7 +69,7 @@ describe(V15, () => {
     expect(version).toBe(15);
     expect(Object.keys(w)).toEqual([...Object.keys(before).filter((key) => key !== 'holdingCash'), ...HOUSE_FIELDS, 'holdingCash']);
     expect({ ...unknownToAll(w), pack: null, version: null }).toEqual({ ...others, pack: null, version: null, player: { ...others.player, ...NO_PUBLIC }, houses: w.houses, ...NO_OTHER_HOUSES });
-    expect(w.pack).toEqual({ ...pack, lifeEvents: [...pack.lifeEvents, ...PUBLIC_CARDS_FOR_OLD_GAMES], params: { ...params, houses: HOUSES_FOR_OLD_GAMES, ...PUBLIC_NUMBERS } });
+    expect(w.pack).toEqual({ ...pack, lifeEvents: [...pack.lifeEvents, ...PUBLIC_CARDS], params: { ...params, houses: HOUSES_FOR_OLD_GAMES, ...PUBLIC_NUMBERS } });
   });
 
   it('has as much of a name as who began the dynasty came from; with nobody played, or a dynasty that has ended, there is none', () => {

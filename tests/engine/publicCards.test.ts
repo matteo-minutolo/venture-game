@@ -36,9 +36,11 @@ const metIn = (effects: readonly LifeEffect[]) => effects.flatMap((e) => (e.k ==
 const invitations = cards.filter(({ options }) => options.some((option) => metIn(effectsOf(option)).length > 0));
 
 describe('the cards', () => {
-  it('are ten, the last of all, beside the two offers and the four of what is said', () => {
-    expect([all.length, cards.length]).toEqual([16, 10]);
-    expect(lifeEvents.slice(-10)).toEqual(cards);
+  it('are ten, after the two offers and the four of what is said; the last of all are other words for the offers', () => {
+    expect([all.length, cards.length]).toEqual([20, 10]);
+    expect(lifeEvents.slice(-14, -4)).toEqual(cards);
+    // What comes is drawn by their place: where the words are not at the end, everything after them would be drawn anew.
+    expect(lifeEvents.flatMap(({ sameAs }, i) => (sameAs === undefined ? [] : [lifeEvents.length - i]))).toEqual([4, 3, 2, 1]);
     expect(lifeProblems({ lifeEvents: all, traits, params })).toEqual([]);
     // Three evenings to which one is invited, each to meet others.
     expect(new Set(invitations.flatMap(({ options }) => options.flatMap((option) => metIn(effectsOf(option)))))).toEqual(new Set(INVITED_METS));

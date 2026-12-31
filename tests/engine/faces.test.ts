@@ -789,31 +789,46 @@ describe('it is no way to take money out of one’s own companies', () => {
 
 describe('the offers that come by themselves', () => {
   /** What comes to somebody so popular in so many years, answering as told; the world stands still but for what companies look for. */
-  function lived(years: number, followers: number, option: number, seed = 798) {
-    const { w, me } = open(followers, seed), days: number[] = [], cards: string[] = [];
+  function lived(years: number, followers: number, option: number, seed = 798, hasWords = true) {
+    const { w, me } = open(followers, seed), days: number[] = [], cards: string[] = [], from: (number | null)[] = [];
     let fees = 0;
     w.player!.lifeSince = w.day - 400;
     // Of public life the offers alone: what the other occasions do to the profile is theirs (publicCards.test.ts).
-    w.pack.lifeEvents = w.pack.lifeEvents.filter(({ theme, needs }) => theme !== 'public' || needs.includes('offerWaits'));
+    w.pack.lifeEvents = w.pack.lifeEvents.filter(({ theme, needs }) => theme !== 'public' || needs.includes('offerWaits')).filter(({ sameAs }) => hasWords || sameAs === undefined);
     for (let day = 0; day < years * 365; day++) {
       w.day += 1;
       stepLifeDay(w);
       for (const card of Object.values(w.player!.lifeCards)) {
         const isOffer = card.feeM !== undefined;
-        if (isOffer) { days.push(w.day); cards.push(card.defId); fees += 12 * card.feeM!; }
+        if (isOffer) { days.push(w.day); cards.push(card.defId); from.push(card.companyId); fees += 12 * card.feeM!; }
         const { options } = lifeCardViews(w, me)[0]!;
         applyCommand(w, { c: 'answerLife', cardId: card.id, option: isOffer ? option : options.find(({ block }) => block === null)!.option });
         for (const c of facedBy(w, me)) c.faces = [];
       }
     }
-    return { w, days, cards, fees };
+    return { w, days, cards, from, fees };
   }
+
+  it('are told in at least six ways, never the same twice in a row; and are the same offers, on the same days, as if there were only two', () => {
+    for (const seed of [798, 5, 33]) {
+      const { cards, w, ...rest } = lived(25, 3_000_000, 0, seed), { cards: two, w: other, ...asBefore } = lived(25, 3_000_000, 0, seed, false);
+      expect(cards.length).toBeGreaterThanOrEqual(12);
+      expect(new Set(cards).size).toBeGreaterThanOrEqual(6);
+      expect(cards.filter((id, i) => id === cards[i - 1])).toEqual([]);
+      expect(rest).toEqual(asBefore);
+      const firstOf = (id: string) => w.pack.lifeEvents.find((def) => def.id === id)!.sameAs ?? id;
+      expect(cards.map(firstOf)).toEqual(two);
+      // Nothing else of a life goes another way for it.
+      expect(Object.keys(w.player!.lifeLast).filter((id) => firstOf(id.split(':')[0]!) === id.split(':')[0]).length).toBeGreaterThan(0);
+      expect(w.news.filter(({ kind }) => kind === 'lifeSettled').map(({ day, data }) => [day, firstOf(String(data.def)), data.option])).toEqual(other.news.filter(({ kind }) => kind === 'lifeSettled').map(({ day, data }) => [day, data.def, data.option]));
+    }
+  }, 240_000);
 
   it('never stop time more than twice a year, nor two within nine months; and may be let go by without harm', () => {
     const { w, days, cards } = lived(12, 3_000_000, 0);
     expect(days.length).toBeGreaterThanOrEqual(5);
     expect(days.every((day, i) => days.filter((other) => other >= day && other < day + 365).length <= 2 && (i === 0 || day >= addMonths(days[i - 1]!, 9)))).toBe(true);
-    expect(new Set(cards).size).toBe(2);
+    expect(new Set(cards).size).toBeGreaterThan(2);
     expect(w.player!.publicLife).toMatchObject({ followers: 3_000_000, credit: 0.7, earned: 0 });
     expect(facedBy(w, w.playerId!)).toEqual([]);
   }, 60_000);

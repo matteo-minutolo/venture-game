@@ -170,10 +170,15 @@ const isWorthAsking = (w: World, asked: readonly MoneyEffect[], cash: Cents, { p
   });
 };
 
+/** The card, and those that are the same in other words. */
+const wordingsOf = (w: World, { id }: LifeCardDef): LifeCardDef[] => w.pack.lifeEvents.filter((one) => one.id === id || one.sameAs === id);
+/** The day it last came, in whatever words; -Infinity if it never has. */
+const lastCame = (w: World, def: LifeCardDef): Day => Math.max(...wordingsOf(w, def).map(({ id }) => w.player!.lifeLast[id] ?? -Infinity));
+
 /** Whether it has been long enough since the card last came, whoever it was about. */
 function hasRested(w: World, def: LifeCardDef): boolean {
-  const last = w.player!.lifeLast[def.id];
-  if (last === undefined) return true;
+  const last = lastCame(w, def);
+  if (last === -Infinity) return true;
   const months = def.everyMonths ?? 12 * w.pack.params.lifeEvents.againYears;
   return w.day >= addMonths(last, Math.ceil(months * (1 + SPREAD * drawFor(w, RETURN, last, w.pack.lifeEvents.indexOf(def)))));
 }
@@ -224,7 +229,7 @@ const isTimeForHouses = (w: World): boolean => !w.pack.lifeEvents.some((def) => 
 
 /** Whether something about their public life may come today: only so many a year. */
 function isTimeForPublic(w: World): boolean {
-  const lately = w.pack.lifeEvents.filter(({ id, theme }) => theme === 'public' && w.player!.lifeLast[id] !== undefined && addMonths(w.player!.lifeLast[id], 12) > w.day);
+  const lately = w.pack.lifeEvents.filter((def) => def.theme === 'public' && def.sameAs === undefined && lastCame(w, def) !== -Infinity && addMonths(lastCame(w, def), 12) > w.day);
   return lately.length < w.pack.params.publicLife.cards.aYear;
 }
 
@@ -257,7 +262,7 @@ function openCard(w: World): void {
   const hasFamily = countsFamily(w), showsThemself = isPublic(w) && player.publicLife.presence !== 'reserved';
   const ofThisLife = w.pack.lifeEvents.flatMap((def, i) => {
     // Of public life nothing for who stays private: as if there were no such cards.
-    if ((def.theme === 'family' && !hasFamily) || (def.theme === 'public' && !showsThemself) || !mayCome(w, def, cash)) return [];
+    if (def.sameAs !== undefined || (def.theme === 'family' && !hasFamily) || (def.theme === 'public' && !showsThemself) || !mayCome(w, def, cash)) return [];
     const asked = moneyIn(def).filter((money) => money.asked === true);
     const had = hadBy.get(def.id);
     const subjects = subjectsOf(w, def)
@@ -271,7 +276,8 @@ function openCard(w: World): void {
   const fitting = ofThisLife.filter(({ def }) => hasRested(w, def) && (ofFamily || def.theme !== 'family') && (ofHouses || !isOfHouses(def)) && (ofPublic || def.theme !== 'public'));
   const chosen = drawOne(freshest(w, fitting), ({ def }) => def.weight * (def.theme === lastTheme ? AGAIN : 1), ({ i }) => drawFor(w, WHICH, w.day, i));
   if (chosen === undefined) return;
-  const { def, subjects } = chosen;
+  // Of the words there are for it, those told longest ago: never the same twice in a row.
+  const { subjects } = chosen, def = wordingsOf(w, chosen.def).reduce((oldest, one) => ((player.lifeLast[one.id] ?? -Infinity) < (player.lifeLast[oldest.id] ?? -Infinity) ? one : oldest));
   // Those who feel more about the player, one way or the other, are more of their life than somebody they met once.
   const weigh = ({ personId }: Subject) => (personId === null ? 1 : (1 + Math.abs(seenFeeling(w, personId)) / 10) ** 2 * (about(personId) ? AGAIN : 1));
   const { personId, companyId } = drawOne(subjects, weigh, (one) => drawFor(w, WHOM, w.day, one.personId ?? 0, one.companyId ?? 0))!;

@@ -55,7 +55,7 @@ function fingerprintOf(version: number, w: World): string {
   const player = w.player === null ? null : without(w.player, added.flatMap((fields) => fields.player));
   // Where the cash of who has come into the world for a family is kept is nothing of the game: here with that of the others, as when these were taken.
   const all = Object.entries({ ...w.cash, ...w.holdingCash }), ofHoldings = ([id]: [string, number]) => isHoldingId(Number(id));
-  w = { ...(version < 17 ? { ...unknownToAll(w), ...withoutOthers(w) } : w), cash: Object.fromEntries(all.filter((one) => !ofHoldings(one))), holdingCash: Object.fromEntries(all.filter(ofHoldings)) };
+  w = { ...(version < 17 ? { ...unknownToAll(w), ...withoutOthers(w) } : version < 18 ? { ...w, ...withoutOthers(w) } : w), cash: Object.fromEntries(all.filter((one) => !ofHoldings(one))), holdingCash: Object.fromEntries(all.filter(ofHoldings)) };
   return createHash('sha256').update(JSON.stringify({ ...without(w, added.flatMap((fields) => fields.world)), pack: null, version: 0, player }, version < 11 ? withoutLives : undefined)).digest('hex');
 }
 export const fingerprintOf8 = (w: World): string => fingerprintOf(8, w);
@@ -69,6 +69,7 @@ export const fingerprintOf13 = (w: World): string => fingerprintOf(13, w);
 export const fingerprintOf14 = (w: World): string => fingerprintOf(14, w);
 export const fingerprintOf15 = (w: World): string => fingerprintOf(15, w);
 export const fingerprintOf16 = (w: World): string => fingerprintOf(16, w);
+export const fingerprintOf17 = (w: World): string => fingerprintOf(17, w);
 
 /** What the player does on the nth day; the answers are part of what is compared. */
 export function movesOf(w: World, n: number): Command[] {

@@ -12,13 +12,12 @@ import { KIN_FROM } from '../../src/engine/kinIds';
 import rawFamilyCards from '../../src/datapacks/fittizio-it/familyEvents.json';
 import { FAMILIES_FOR_OLD_GAMES, FAMILY_CARDS_FOR_OLD_GAMES, NOTES_OF_FAMILIES } from '../../src/engine/migrations/family';
 import { ESTATE_CARDS_FOR_OLD_GAMES } from '../../src/engine/migrations/estate';
-import { PUBLIC_CARDS_FOR_OLD_GAMES } from '../../src/engine/migrations/publicLife';
 import { HOLDING_CARDS_FOR_OLD_GAMES } from '../../src/engine/migrations/holding';
 import { bringKin } from '../../src/engine/people';
 import { deserialize, problemsInSave, SAVE_VERSION, SaveError, serialize } from '../../src/engine/save';
 import { advanceDay, advanceDays } from '../../src/engine/tick';
 import type { World } from '../../src/engine/types';
-import { addFamily, NO_HOLDINGS, NO_LEGACY, HOUSE_FIELDS, NO_OTHER_HOUSES, NO_PUBLIC, smallWorld, withFamilies, withPlayer } from './helpers';
+import { addFamily, HOUSE_FIELDS, NO_HOLDINGS, NO_LEGACY, NO_OTHER_HOUSES, NO_PUBLIC, PUBLIC_CARDS, smallWorld, withFamilies, withPlayer } from './helpers';
 import { characterMovesOf, fingerprintOf12, playOn, unknownToAll } from './playOn';
 
 const folder = new URL('../fixtures/', import.meta.url);
@@ -57,7 +56,7 @@ describe(V12, () => {
     expect(Object.keys(w)).toEqual([...Object.keys(before), 'dynasty', 'holdingIds', 'nextHoldingId', ...Object.keys(NO_LEGACY), ...HOUSE_FIELDS, 'holdingCash']);
     expect({ ...unknownToAll(w), pack: null, version: null, player: null }).toEqual({ ...others, pack: null, version: null, player: null, dynasty: w.dynasty, ...NO_HOLDINGS, ...NO_LEGACY, houses: w.houses, ...NO_OTHER_HOUSES });
     expect(w.player).toEqual({ ...player, courtship: null, ...NO_PUBLIC });
-    expect(w.pack).toEqual({ ...pack, params: withFamilies(params), lifeEvents: [...pack.lifeEvents, ...FAMILY_CARDS_FOR_OLD_GAMES, ...HOLDING_CARDS_FOR_OLD_GAMES, ...ESTATE_CARDS_FOR_OLD_GAMES, ...PUBLIC_CARDS_FOR_OLD_GAMES] });
+    expect(w.pack).toEqual({ ...pack, params: withFamilies(params), lifeEvents: [...pack.lifeEvents, ...FAMILY_CARDS_FOR_OLD_GAMES, ...HOLDING_CARDS_FOR_OLD_GAMES, ...ESTATE_CARDS_FOR_OLD_GAMES, ...PUBLIC_CARDS] });
   });
 
   /** What the engine of version 12 as it was published (6465d7e) makes of its own save, with a player who works, founds and studies and to whom life brings what it does: with no reload and with one every 97 days. */

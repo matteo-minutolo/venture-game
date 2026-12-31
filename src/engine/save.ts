@@ -30,6 +30,7 @@ import { toRelations } from './migrations/relations';
 import { toFounding } from './migrations/founding';
 import { toJobs } from './migrations/jobs';
 import { toLongShape } from './migrations/long';
+import { toTalk } from './migrations/talk';
 import { toTeamShape } from './migrations/team';
 import { damageIn, isRecord } from './saveDamage';
 import { SAVE_VERSION } from './types';
@@ -266,6 +267,8 @@ export const migrations: Record<number, (raw: any) => any> = {
   15: toHouses,
   /** 17: people are known by everybody, more or less, and it brings and costs something. In a game begun before, of who is played alone (see `migrations/publicLife.ts`). */
   16: toPublicLife,
+  /** 18: people are talked about, and who is known is invited. In a game begun before version 17, who is played alone (see `migrations/talk.ts`). */
+  17: toTalk,
 };
 
 /**

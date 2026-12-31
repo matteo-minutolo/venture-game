@@ -134,7 +134,7 @@ export function tasksOf({ variants, screens, worlds }: Request, plays: readonly 
 }
 
 /** GitHub runs 20 jobs of an account at once: six are left, as many as a check of a commit takes at once (see check.ts). */
-export const MOST_MACHINES = 14;
+export const MOST_MACHINES = 5;
 /** What is worth starting another machine for: two minutes of its four cores. */
 const SHARE_SECONDS = 480;
 /** Of each machine: what plays longest there goes on as many of them at once. */

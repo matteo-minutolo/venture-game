@@ -3,6 +3,7 @@
  * asked of the world as it is. Nothing is drawn or changed here (see lifeEvents.ts). What the player could not know decides nothing, for a card
  * that comes would tell it: how good and how rich somebody is are what the player can see of it.
  */
+import { talksOf } from './bargain';
 import { everyPerson } from './beside';
 import { isFamilyFriend, seenOpinion, tieWith } from './bonds';
 import { addMonths, yearsBetween } from './calendar';
@@ -564,11 +565,11 @@ const isAsClose = (w: World, { closeness }: LifeCardDef): boolean => {
   return closeness === undefined || (warmth !== undefined && closeness.includes(closenessOf(w, warmth)));
 };
 
-/** The companies that would pay the player for their face, and may say so today: one makes an offer only some months after another has (`PublicParams.cards`), whatever the words. The one that would pay most: what the others say is for who proposes themself. */
+/** The companies that would pay the player for their face, and may say so today: one makes an offer only some months after another has (`PublicParams.cards`), whatever the words. The one that would pay most, but for those the player is already talking with: what the others say is for who proposes themself. */
 const offering = (w: World) => once('offers', null, () => {
   const { cards: { offerMonths } } = w.pack.params.publicLife, last = w.player!.lifeLast;
   const isFresh = w.pack.lifeEvents.some(({ id, needs }) => needs.includes('offerWaits') && last[id] !== undefined && w.day < addMonths(last[id], offerMonths));
-  return isFresh ? [] : offersFor(w, w.playerId!).slice(0, 1);
+  return isFresh ? [] : offersFor(w, w.playerId!).filter(({ c }) => talksOf(w, { kind: 'face', companyId: c.id }, w.playerId!) === null).slice(0, 1);
 });
 
 /** Whom, and which company, the card may be about today; empty if it may not come. One that is about nobody has a single entry, of nobody. */

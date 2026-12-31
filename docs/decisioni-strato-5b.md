@@ -47,7 +47,13 @@ I numeri con l'asterisco (*) possono cambiare con la taratura.
 
 ## Che cosa hanno detto le prove
 
-@DEC@
+- **Con le due parti insieme si guadagna quanto con la prima da sola.** Gli inviti non portano via le offerte, e il tempo si ferma quanto prima.
+- **Chi si comporta bene non sente quasi mai parlare di sé.** Chi lavora, investe o fonda con giudizio, una volta ogni qualche secolo. Chi guida tre aziende ed è famosissimo, una volta ogni sette o otto anni. Chi manda via una persona al mese, quasi ogni anno.
+- **Mai senza un fatto vero.**
+- **Nessuna risposta è la migliore in più di un caso su tre.** Negare una cosa vera costa in media una volta e mezzo quello che costa tacere.
+- **Con le critiche non ci si arricchisce**: né comprando azioni dopo, né nascondendosi mentre si trattano male le persone.
+- **Essere noti a tutti aiuta un po' ad assumere, sposarsi e conoscere gente.** Nella partita di mezzo non cambia niente; in media, dopo vent'anni, un ottavo in più.
+- **La prova finale, su mondi mai visti, deve ancora essere fatta.**
 
 Misure e trucchi provati sono in `docs/calibrazione-strato-5b.md`.
 
@@ -58,7 +64,7 @@ Misure e trucchi provati sono in `docs/calibrazione-strato-5b.md`.
 - **Una critica a un personaggio del mondo non fa scendere la sua azienda.** Sarebbe un affare annunciato: basterebbe vendere quel giorno. Se è sbagliata: ti aspetti che la borsa reagisca.
 - **Ogni cosa ha la sua risposta.** Prima dire che ti dispiace era la scelta giusta quasi sempre. Se è sbagliata: devi impararti a memoria una tabella.
 - **Chi diventa riservato resta sulla bocca di tutti ancora per sei mesi.** Altrimenti bastava nascondersi. Se è sbagliata: ti sembra di non poterti più ritirare.
-@DECN@
+- **Le offerte non le abbiamo rese più frequenti.** Chi ha i contratti pieni ne riceve di rado, perché si rinnovano da soli. Se è sbagliata: ti sembra che nessuno ti cerchi più.
 
 ## Domande per te
 

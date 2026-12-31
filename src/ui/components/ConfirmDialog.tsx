@@ -6,6 +6,7 @@ import type { Command, Id } from '../../engine/types';
 import type { BoardPreviewChange } from '../../engine/viewTypes';
 import { it } from '../../i18n/it';
 import { useStore } from '../store';
+import { WholeWindow } from '../whole';
 import type { Refusal } from '../store';
 import { DealBoardPreview } from './BoardPreview';
 import { Fact } from './Panel';
@@ -125,10 +126,10 @@ export function Dialog({
     if (e.key === 'Enter' && e.target instanceof HTMLInputElement) (onEnter ?? (() => void confirm()))();
   };
 
-  return createPortal(
+  return <WholeWindow>{(coming) => createPortal(
     // What happens in here is no business of the table or page the dialog comes from.
     <div
-      className="veil"
+      className={`veil${coming}`}
       onClick={(e) => e.stopPropagation()}
       onPointerDown={(e) => e.stopPropagation()}
       onMouseDown={(e) => e.target === e.currentTarget && e.preventDefault()}
@@ -182,7 +183,7 @@ export function Dialog({
       </div>
     </div>,
     document.body,
-  );
+  )}</WholeWindow>;
 }
 
 /** Asks before giving a command to the simulation. */

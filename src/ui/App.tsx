@@ -36,6 +36,7 @@ import { listenToShortcuts } from './shortcuts';
 import { cleanTemporaries } from '../storage/saves';
 import { useLibrary } from './library';
 import { followHistory, saveOnLeaving, useStore } from './store';
+import { Whole } from './whole';
 
 /** Says that the game has stopped for good, and offers the way out. */
 function CrashNotice({ error }: { error: string }) {
@@ -125,6 +126,8 @@ function View() {
   const crash = useStore((s) => s.crash);
   const isOver = useStore((s) => s.header?.gameOver === true), isChoosing = useStore((s) => s.header?.choosing === true), justRetired = useStore((s) => s.justRetired);
 
+  const at = useStore(({ screen: one, params: { companyId, personId, houseId } }) => [one, companyId, personId, houseId].join(' '));
+
   if (!inGame) return screen === 'newGame' ? <NewGame /> : <Title />;
   if (isOver) return screen === 'games' ? <GamesAfterEnd /> : <GameOver />;
   if (isChoosing && crash === null) return <PassagePage />;
@@ -137,7 +140,7 @@ function View() {
         {crash !== null && <CrashNotice error={crash} />}
         <SaveTrouble />
         <InventedNotice />
-        <PageGuard><CurrentScreen /></PageGuard>
+        <Whole of={at}><PageGuard><CurrentScreen /></PageGuard></Whole>
         <Notices />
       </main>
     </div>

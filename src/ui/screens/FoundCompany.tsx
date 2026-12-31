@@ -19,6 +19,7 @@ import { useStore } from '../store';
 import type { FoundCommand, Founded, Refusal } from '../store';
 import { useSettled } from '../useSettled';
 import { useSimQuery } from '../useSimQuery';
+import { Whole } from '../whole';
 
 const t = founding.steps;
 
@@ -230,24 +231,26 @@ function Steps({ view, found }: Props & { view: FoundingView }) {
         <section className="found-step" aria-labelledby="found-title">
           <div className="found-scroll" ref={place}>
             <h2 id="found-title" ref={heading} tabIndex={-1}>{t.titles[step]}</h2>
-            {step === 0 && affordable > view.cash && (
-              <p className="found-poor">{tooPoor}</p>
-            )}
-            {step === 0 && (
-              <SectorStep
-                view={view} draft={draft} nameState={isChecked && name !== '' ? checked.answer!.value ?? 'free' : null} onChange={edit} onNext={onNext}
-              />
-            )}
-            {step === 1 && (kit !== null && logo !== null && sectorId !== null && seed !== undefined
-              ? <LogoStep draft={draft} name={name} sectorId={sectorId} seed={seed} shown={logo} kit={kit} onChange={edit} />
-              : <p className="quiet" role="status">{kitFailed ? founding.logo.failed : founding.logo.loading}</p>)}
-            {step === 2 && <LeaderStep view={view} draft={draft} leaders={leaders} sought={sought.row} failed={asked.failed} onChange={edit} />}
-            {/* Kept while the others are seen, so that an amount refused for now stays written. */}
-            {draft.reached === 3 && sector !== null && (
-              <div hidden={step !== 3}>
-                <MoneyStep view={view} sector={sector} leader={leader} draft={draft} months={months} onChange={edit} />
-              </div>
-            )}
+            <Whole of={String(step)}>
+              {step === 0 && affordable > view.cash && (
+                <p className="found-poor">{tooPoor}</p>
+              )}
+              {step === 0 && (
+                <SectorStep
+                  view={view} draft={draft} nameState={isChecked && name !== '' ? checked.answer!.value ?? 'free' : null} onChange={edit} onNext={onNext}
+                />
+              )}
+              {step === 1 && (kit !== null && logo !== null && sectorId !== null && seed !== undefined
+                ? <LogoStep draft={draft} name={name} sectorId={sectorId} seed={seed} shown={logo} kit={kit} onChange={edit} />
+                : <p className="quiet" role="status">{kitFailed ? founding.logo.failed : founding.logo.loading}</p>)}
+              {step === 2 && <LeaderStep view={view} draft={draft} leaders={leaders} sought={sought.row} failed={asked.failed} onChange={edit} />}
+              {/* Kept while the others are seen, so that an amount refused for now stays written. */}
+              {draft.reached === 3 && sector !== null && (
+                <div hidden={step !== 3}>
+                  <MoneyStep view={view} sector={sector} leader={leader} draft={draft} months={months} onChange={edit} />
+                </div>
+              )}
+            </Whole>
           </div>
           <footer className="found-foot">
             {step > 0 && (

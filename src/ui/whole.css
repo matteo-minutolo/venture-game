@@ -1,0 +1,10 @@
+/* A part of a page that is shown once it is whole (whole.tsx): it is no box of its own, and what it holds keeps its place while it is not seen. */
+.whole {
+  display: contents;
+}
+
+.whole.coming > *,
+.veil.coming {
+  opacity: 0;
+  pointer-events: none;
+}

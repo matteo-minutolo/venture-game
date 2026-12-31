@@ -4,6 +4,7 @@ import type { CharacterView, PublicLifeView, RulesView } from '../engine/viewTyp
 import type { SimClient } from '../worker/client';
 import { useStore } from './store';
 import { useSimQuery } from './useSimQuery';
+import { useWaiting } from './whole';
 
 const asked = new WeakSet<SimClient>();
 
@@ -20,6 +21,7 @@ async function ask(client: SimClient): Promise<void> {
 export function useTraitsReach(): RulesView['traits'] | null {
   const client = useStore((s) => s.client);
   const reach = useStore((s) => s.traitsReach);
+  useWaiting(client !== null && reach === null);
   useEffect(() => {
     if (client !== null && reach === null) void ask(client);
   }, [client, reach]);
@@ -42,6 +44,7 @@ async function askWho(client: SimClient): Promise<void> {
 export function useMySex(): 'm' | 'f' | null {
   const client = useStore((s) => s.client);
   const sex = useStore((s) => s.mySex);
+  useWaiting(client !== null && sex === null);
   useEffect(() => {
     if (client !== null && sex === null) void askWho(client);
   }, [client, sex]);
@@ -61,6 +64,7 @@ async function askPublic(client: SimClient): Promise<void> {
 /** Whether this game has a public life (`PublicParams.reach`), which never changes in a game: asked for once, by the first that would show any of it. False until it is known. */
 export function useHasPublicLife(): boolean {
   const client = useStore((s) => s.client), has = useStore((s) => s.hasPublicLife);
+  useWaiting(client !== null && has === null);
   useEffect(() => {
     if (client !== null && has === null) void askPublic(client);
   }, [client, has]);

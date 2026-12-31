@@ -14,13 +14,14 @@ import { people, tieWord } from '../../../i18n/relations';
 import { followersText, publicPage } from '../../../i18n/publicPage';
 import { search as t } from '../../../i18n/search';
 import { fillFamily } from '../../../i18n/surnames';
-import { useFace } from '../../faces';
+import { useFace, useKnownFaces } from '../../faces';
 import { useRelationsCount } from '../../reach';
 import { isOfTime } from '../../shortcuts';
 import { useStore } from '../../store';
 import type { SearchState } from '../../store';
 import { useSettled } from '../../useSettled';
 import { useSimQuery } from '../../useSimQuery';
+import { WholeWindow } from '../../whole';
 import { AgreedTag, TalksShut } from '../bargain/TalksLines';
 import { keepTabInside, useFocusInside } from '../ConfirmDialog';
 import { DataTable } from '../DataTable';
@@ -42,6 +43,7 @@ const AT_ONCE = 100, STEP = 50, MARGIN = 25;
 const ROW_HEIGHT = 74;
 
 type Asked = Omit<SoughtQuery, 'offset' | 'limit'>;
+const NOBODY: readonly Id[] = [];
 const keyOf = ({ among, name, sort, onlyComing }: Pick<Asked, 'among' | 'name' | 'sort' | 'onlyComing'>) => JSON.stringify([among, name, sort, onlyComing]);
 
 /** The part of the list around that row. What is on show stays until what was asked for is known. */
@@ -135,6 +137,8 @@ export function PeopleSearch({ post, title, kept, confirm, onClose }: Props) {
   const { page, of, at, failed } = useSought(asked, first);
   const box = useFocusInside(), id = useId(), keepSearch = useStore((s) => s.keepSearch), go = useStore((s) => s.go);
   useFocusOn(box, kept?.personId ?? null, page !== null);
+  // Before the rows, which are drawn a moment later and say who somebody is to the player by whether they are a man or a woman.
+  useKnownFaces(page?.rows.map(({ person }) => person.id) ?? NOBODY);
 
   // Whoever knows nobody who would come begins with all the others: until they have chosen where to look themself.
   const hasChosen = useRef(kept !== null);
@@ -173,8 +177,8 @@ export function PeopleSearch({ post, title, kept, confirm, onClose }: Props) {
     if (e.key === 'Escape') onClose();
     if (e.key === 'Tab') keepTabInside(e);
   };
-  return createPortal(
-    <div className="veil" onClick={(e) => e.stopPropagation()} onPointerDown={(e) => e.stopPropagation()} onMouseDown={(e) => e.target === e.currentTarget && e.preventDefault()}>
+  return <WholeWindow>{(coming) => createPortal(
+    <div className={`veil${coming}`} onClick={(e) => e.stopPropagation()} onPointerDown={(e) => e.stopPropagation()} onMouseDown={(e) => e.target === e.currentTarget && e.preventDefault()}>
       <div ref={box} className="dialog search" role="dialog" aria-modal="true" data-time-goes-on aria-labelledby={`${id}-title`} aria-describedby={`${id}-lead`} tabIndex={-1} onKeyDown={onKeyDown} data-testid="people-search">
         <header>
           <div>
@@ -204,7 +208,7 @@ export function PeopleSearch({ post, title, kept, confirm, onClose }: Props) {
       </div>
     </div>,
     document.body,
-  );
+  )}</WholeWindow>;
 }
 
 /** The bar that says it is under the window. */

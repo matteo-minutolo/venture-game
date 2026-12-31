@@ -1498,7 +1498,8 @@ kbd {
   background: var(--panel);
 }
 
-.panel + .panel {
+.panel + .panel,
+.panel + .whole > .panel:first-child {
   margin-top: 16px;
 }
 

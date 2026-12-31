@@ -9,6 +9,7 @@ import { fill, it } from '../../i18n/it';
 import { willMindIfPassed } from '../../i18n/relations';
 import { useRelationsCount } from '../reach';
 import { useSimQuery } from '../useSimQuery';
+import { Whole } from '../whole';
 import { BargainConfirm } from './bargain/BargainConfirm';
 import type { Figure } from './bargain/BargainConfirm';
 import { AgreedTag, TalksShut } from './bargain/TalksLines';
@@ -162,7 +163,7 @@ export function Candidates({ company, view, opening, outgoing, block, onDone, ch
           {block === null && children}
         </div>
       </div>
-      {shown && (
+      {shown && <Whole>
         <List
           company={company}
           view={view}
@@ -173,8 +174,8 @@ export function Candidates({ company, view, opening, outgoing, block, onDone, ch
             onDone(done);
           }}
         />
-      )}
-      {shown && more !== undefined && <p className="search-more">{more}</p>}
+        {more !== undefined && <p className="search-more">{more}</p>}
+      </Whole>}
     </section>
   );
 }

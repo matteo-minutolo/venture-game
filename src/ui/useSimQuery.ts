@@ -2,6 +2,7 @@
 import { useEffect, useState } from 'react';
 import { paceOf } from './pace';
 import { useStore } from './store';
+import { useWaiting } from './whole';
 
 export interface Answer<T> {
   value: T;
@@ -22,6 +23,9 @@ export function useSimQuery<T>(
   const [answer, setAnswer] = useState<Answer<T> | null>(null);
   const [failed, setFailed] = useState(false);
   const question = JSON.stringify(args);
+  /** The last question that has come to an end, with an answer or without: what is not shown yet waits for that of today. */
+  const [settled, setSettled] = useState<string | null>(null);
+  useWaiting(client !== null && settled !== question);
 
   useEffect(() => {
     if (client === null) return;
@@ -38,10 +42,12 @@ export function useSimQuery<T>(
       try {
         const value = await pace.count(client.query<T>(q, ...asked));
         if (!current) return;
+        setSettled(question);
         setAnswer({ value, args: asked });
         setFailed(false);
       } catch {
         if (!current) return;
+        setSettled(question);
         setFailed(true);
       }
       busy = false;

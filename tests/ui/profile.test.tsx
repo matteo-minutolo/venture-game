@@ -77,7 +77,8 @@ test('the page of a company tells who it is, then its story, before its chart an
     'set 2020Acquisisce Gamma.',
   ]);
   // It is the first thing in the wide column, before the chart; what the player can do stays beside it.
-  expect(document.querySelector('.company-grid > div')!.firstElementChild).toBe(box);
+  expect(document.querySelector('.company-grid > div > .whole')!.firstElementChild).toBe(box);
+  expect(document.querySelector('.company-grid > div')!.firstElementChild).toBe(box.parentElement);
   const chart = screen.getByRole('heading', { name: 'Andamento' });
   expect(box.compareDocumentPosition(chart) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   // The company it bought has a page of its own.

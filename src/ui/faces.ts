@@ -7,6 +7,7 @@ import type { SimClient } from '../worker/client';
 import type { FaceFacts } from './components/person/Portrait';
 import { useStore } from './store';
 import type { KnownFace } from './store';
+import { useWaiting } from './whole';
 
 /** As many as the game answers for at once. */
 const AT_ONCE = 200;
@@ -51,6 +52,8 @@ export function useKnownFaces(ids: readonly Id[]): ReadonlyMap<Id, KnownFace> {
   const client = useStore((s) => s.client);
   const faces = useStore((s) => s.faces);
   const missing = ids.filter((id) => !faces.has(id)).join();
+  // Not for the face, whose place is kept: words change with who it is.
+  useWaiting(client !== null && missing !== '');
   useEffect(() => {
     if (client !== null && missing !== '') for (const id of missing.split(',')) askFace(client, Number(id));
   }, [client, missing]);
@@ -63,6 +66,7 @@ export function useFace(id: Id, isDead = false): FaceFacts | undefined {
   const known = useStore((s) => s.faces.get(id));
   // By the year, not by the day: a list is not drawn again each time a day passes.
   const age = useStore((s) => (known === undefined ? 0 : ageOf(known, s.header?.day)));
+  useWaiting(client !== null && known === undefined);
   useEffect(() => {
     if (client !== null && isMissing(known, isDead)) askFace(client, id);
   }, [client, known, isDead, id]);

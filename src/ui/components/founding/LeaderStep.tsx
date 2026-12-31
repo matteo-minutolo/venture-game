@@ -16,6 +16,7 @@ import { Stars } from '../Stars';
 import '../../screens/career.css';
 import { SearchButton } from '../search/SearchButton';
 import { useSimQuery } from '../../useSimQuery';
+import { useWaiting } from '../../whole';
 import { FoundingConfirm } from '../search/SoughtConfirm';
 import { fmtPermille, isAccepted, poolOf } from './draft';
 import type { Draft } from './draft';
@@ -91,6 +92,7 @@ interface Props {
 export function LeaderStep({ view, draft, leaders, sought, failed, onChange }: Props) {
   const { lead } = view, salary = salaryText(0, lead), { sectorId } = draft;
   const spent = (useSimQuery<TalksView[]>('talks').answer?.value ?? []).filter(({ post, roundsLeft }) => post.kind === 'founding' && post.sectorId === sectorId && roundsLeft === 0).map(({ person }) => person.id);
+  useWaiting(leaders === null && !failed);
   const [asking, setAsking] = useState<{ row: LeaderView; among?: SoughtAmong } | null>(null);
   const accept = ({ person, payM, sharesPermille }: Pick<LeaderView, 'person'> & AskTerms, among?: SoughtAmong) => onChange({ lead: { id: person.id, name: person.name, payM, sharesPermille, ...(among !== undefined && { among }) } });
   // One of the month's few is in their own list, however they were found.

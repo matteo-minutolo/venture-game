@@ -1,12 +1,1 @@
-{
-  "check": {
-    "parts": [
-      "lint",
-      "typecheck",
-      "build",
-      "unit",
-      "e2e"
-    ],
-    "repeat": 1
-  }
-}
+{ "minutes": 60, "soak": { "firstSeed": 1, "files": ["team", "world", "houseWorld", "jobs"] }, "variants": { "accesa": [] }, "worlds": { "seeds": [1,2,3,4,5,6,7,8,9,10,11,12,13,14], "years": 50, "scale": 1 } }

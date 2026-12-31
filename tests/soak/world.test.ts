@@ -60,12 +60,30 @@ it('early-stage investing at random loses, though good picks can win big', () =>
   // After 20 years giants carry whole portfolios in some worlds: how many takes more worlds than these to say (early.test.ts).
   expect(median(all(({ s }) => s.randomSeedInvestorBestDecileMultiple))).toBeGreaterThan(3);
   expect(Math.min(...all(({ s }) => s.randomSeedInvestorBestDecileMultiple))).toBeGreaterThanOrEqual(2.3);
-  expect(Math.max(...all(({ s }) => s.meanSeedTicketMultipleAt10Years))).toBeLessThan(1); // over 10 years, buying everything loses
   // Over decades it earns what an index of such a world would, in every world.
   const everything = all(({ s }) => s.buyEverythingAnnualisedReturn);
   expect(median(everything)).toBeLessThanOrEqual(0.1);
   expect(Math.max(...everything)).toBeLessThanOrEqual(0.12);
 });
+
+/**
+ * To buy everything, over ten years: worlds enough for a quarter of them to mean something, the six above and others that are only read at the end.
+ * It used to be that the luckiest of the six was below 1. In sixty worlds of the game as it was published (seeds 1 to 30 and 2001 to 2030, 31 December 2026) nine were above, and the luckiest at 1.46, for a boom of one sector is
+ * enough: six runs in ten would have failed, and it had passed by luck. The middle world was at 0.71; with public life at 0.67, with four above. Where one in seven is above, a quarter of thirty is beyond in one run in fourteen.
+ */
+const MANY = 30, LUCKY = 0.25;
+it('buying every new company loses over ten years in the usual world, and pays only in a few', () => {
+  const others = soakSeeds(MANY).slice(SEEDS.length).flatMap((seed) => game(`a world left alone for 50 years, read at the end, seed ${seed}`, () => {
+    const w = createWorld(pack, { seed });
+    advanceDays(w, 600 * 30);
+    return stats(w).meanSeedTicketMultipleAt10Years;
+  }) ?? []);
+  if (others.length === 0) return;
+  const after10 = [...all(({ s }) => s.meanSeedTicketMultipleAt10Years), ...others];
+  console.log(`all the new companies of each world after ten years, times what was put in: ${after10.map((x) => x.toFixed(2)).join(' ')}`);
+  expect(median(after10)).toBeLessThan(1);
+  expect(after10.filter((x) => x > 1).length).toBeLessThanOrEqual(LUCKY * MANY);
+}, 6_000_000);
 
 it('a few companies become giants, and whoever was in early is repaid hundreds of times', () => {
   const worlds = (enough: (life: Life) => boolean) => lives.filter(enough).length / lives.length;

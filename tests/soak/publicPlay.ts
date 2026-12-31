@@ -220,7 +220,12 @@ export const swapsFaces = (tell: Tell): Life => {
 export const allTheirs = (w: World, me: Id): void => {
   for (const companyId of ledBy(w, me)) {
     const c = w.companies[companyId]!, worth = trueValuation(w, c), others = holdersOf(w, companyId).filter(({ holderId }) => holderId !== me);
-    for (const { holderId, shares } of others) transferShares(w, companyId, holderId, me, shares);
+    for (const { holderId, shares } of others) {
+      transferShares(w, companyId, holderId, me, shares);
+      // Of a holding that has no share left there is no cost to remember either.
+      const books = w.companies[holderId]?.holding?.books;
+      if (books !== undefined) { delete books.costBasis[companyId]; delete books.costDay[companyId]; }
+    }
     onPlayerPurchase(w, me, companyId, Math.round((others.reduce((sum, { shares }) => sum + shares, 0) / c.sharesOutstanding) * worth));
     syncBoard(w, c);
   }

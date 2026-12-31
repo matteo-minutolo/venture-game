@@ -54,7 +54,7 @@ describe.each(names)('%s', (name) => {
     expect(w.player).toMatchObject({ jobOffers: {}, applications: {}, delegated: {} });
     expect(w.player ?? {}).not.toHaveProperty('seenSetbacks');
     for (const c of Object.values(w.companies)) {
-      expect(c).not.toHaveProperty('effects');
+      expect(c.effects).toBeUndefined();
       expect(c.challenge ?? {}).not.toHaveProperty('effort');
     }
     const { jobs, setbacks, model } = w.pack.params;

@@ -42,12 +42,12 @@ Dieci mondi, quindici anni, con tutto acceso. Chi gioca lavora e investe con cur
 
 | Chi si fa vedere | Anni guardati | Critiche | Di che cosa |
 |---|---|---|---|
-| Lavora e investe con giudizio, sconosciuto o famoso | 432 | 1 | una persona mandata via |
-| Fonda, e mette alla guida il migliore | 144 | 1 | soci che ci hanno rimesso |
-| Guida tre aziende con giudizio, tre milioni di follower | 144 | 19: una ogni 7,6 anni | 16 fallimenti, 3 compensi troppo alti |
-| Manda via una persona al mese | 144 | 110: una ogni 1,3 anni | 91 persone mandate via, 16 fallimenti, 3 compensi |
+| Lavora e investe con giudizio, sconosciuto o famoso | 432 | nessuna | – |
+| Fonda, e mette alla guida il migliore | 144 | nessuna | – |
+| Guida tre aziende con giudizio, tre milioni di follower | 144 | 20: una ogni 7,2 anni | 17 fallimenti, 3 compensi troppo alti |
+| Manda via una persona al mese | 144 | 109: una ogni 1,3 anni | 92 persone mandate via, 14 fallimenti, 3 compensi |
 
-- **Mai senza un fatto vero.** Il limite per chi guida con giudizio era una ogni 8 anni: siamo a 7,6, e l'abbiamo accettato.
+- **Mai senza un fatto vero.** Il limite per chi guida con giudizio era una ogni 8 anni: siamo a 7,2, e l'abbiamo accettato. Con la seconda parte da sola era 7,6, e per gli altri due volte in 576 anni.
 
 ## Che cosa costa ogni risposta
 
@@ -90,6 +90,14 @@ Dieci anni, salvo dove è scritto. Fra parentesi, quanto la misura può sbagliar
 | Investire a caso nelle aziende nuove, sessanta mondi | 1,00 volte (0,05) | – |
 | Persone o aziende vere criticate, premiate o descritte nel carattere, in 90 anni | nessuna | nessuna |
 
+Con le due parti insieme, senza confronto:
+
+| Che cosa | Misura | Limite |
+|---|---|---|
+| Aziende nuove ancora vive dopo cinque anni, sei mondi | dal 29 al 35% | dal 25 al 45% |
+| Investire a caso nelle aziende nuove, dopo dieci anni, trenta mondi | a metà strada 0,68; sopra 1 in 3 mondi | meno di 1; al massimo 7 mondi |
+| Persone con almeno quattro stelle di fama, dopo trent'anni | da 0,34 a 0,58 su 100 | da 0,1 a 5 |
+
 ## Che cosa abbiamo cambiato
 
 | Che cosa | Prima | Ora | Perché |
@@ -101,5 +109,5 @@ Dieci anni, salvo dove è scritto. Fra parentesi, quanto la misura può sbagliar
 
 ## Che cosa manca ancora
 
-- **Le prove lunghe con le due parti insieme** sono da rifare tutte in una volta. Qui sopra lo sono «Le due parti insieme» e «Tutte le porte»; il resto è misurato sulla seconda parte con i numeri della prima di allora.
+- **Le prove lunghe con le due parti insieme** sono da rifare tutte in una volta. Qui sopra lo sono «Le due parti insieme», «Quanto spesso si parla di te», «Che cosa costa ogni risposta» e «Tutte le porte»; il resto è misurato sulla seconda parte con i numeri della prima di allora.
 - **La prova finale**, mondi 1491 – 1520.

@@ -511,7 +511,8 @@ describe('who is in the advertising of a company of the player’s', () => {
     advanceDays(w, 420);
     const said = w.news.slice(from).filter(({ personId, data }) => personId === lia || data.name === 'x');
     expect(said.map(({ kind, data }) => [kind, data.how])).toEqual([['faceSigned', undefined], ['faceOver', 'over']]);
-    expect(newsView(w, me, 0, 200, false, ['faceSigned']).rows).toHaveLength(1);
+    // The others may have signed something too: nothing of who has a real name.
+    expect(newsView(w, me, 0, 200, false, ['faceSigned']).rows.filter(({ companyId }) => companyId === c.id)).toHaveLength(1);
   });
 });
 

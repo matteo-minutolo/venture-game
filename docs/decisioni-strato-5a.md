@@ -70,7 +70,7 @@ Misure e trucchi provati sono in `docs/calibrazione-strato-5a.md`.
 ## Domande per te
 
 - **Dieci o ventimila euro l'anno, per chi parte da niente, ti sembrano una soddisfazione o una mancia?**
-- **Circa un'offerta l'anno: ti interrompe, o ne vorresti di più?**
+- **Un'offerta ogni anno o due: ti interrompe, o ne vorresti di più?**
 
 ## Difetti minori lasciati aperti
 
@@ -80,4 +80,4 @@ Misure e trucchi provati sono in `docs/calibrazione-strato-5a.md`.
 
 ## Rimandato
 
-- **«Se ne parla»**, la prossima consegna: critiche che nascono solo da cose successe nella partita, inviti dove conoscere persone, premi, e la vita pubblica degli altri nelle notizie.
+- **«Se ne parla»**, la seconda parte, che si prova insieme a questa: critiche che nascono solo da cose successe nella partita, inviti dove conoscere persone, premi, e la vita pubblica degli altri nelle notizie.

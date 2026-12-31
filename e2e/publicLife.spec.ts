@@ -286,3 +286,21 @@ test('whoever goes on after somebody known reads how many follow them, and that 
   await expect(page.locator('.public-private')).toContainText(`Ti seguono ${many} persone, e calano piano`);
   expect(errors).toEqual([]);
 });
+
+test('what is said of them comes before the offer that waits, and both can be answered without looking for them', async ({ page }) => {
+  const errors = watchErrors(page);
+  await openWorld(page, 'lifeSaidAndOffer', /./);
+  await openPublicLife(page);
+  const answers = page.getByTestId('public-talk').getByRole('button'), offer = page.getByTestId('public-offer').getByRole('button', { name: /^Accetta l’offerta/ });
+  for (const size of [...SIZES].reverse()) {
+    await page.setViewportSize(size);
+    await expect(answers).toHaveCount(4);
+    for (const one of [answers.first(), answers.last(), offer]) await expect(one).toBeInViewport({ ratio: 1 });
+    expect((await answers.last().boundingBox())!.y).toBeLessThan((await offer.boundingBox())!.y);
+  }
+  await answers.first().click();
+  await asked(page).getByRole('button', { name: 'Conferma', exact: true }).click();
+  await expect(page.getByTestId('public-talk')).toContainText('Che cosa si è detto di te');
+  await expect(offer).toBeVisible();
+  expect(errors).toEqual([]);
+});

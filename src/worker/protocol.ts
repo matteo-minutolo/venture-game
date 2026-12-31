@@ -122,6 +122,9 @@ export interface ExecLetAlert {
 /** Somebody in the advertising of a company that the player leads is criticised today, and it loses customers for it until that day; null if it loses none. */
 export interface FaceSaidAlert { companyId: Id; companyName: string; personId: Id; personName: string; untilIso: string | null }
 
+/** A contract for advertising that is over today because the company that pays has no money left: of a company that the player leads, or of theirs with any (`isMe`). */
+export interface FaceUnpaidAlert { companyId: Id; companyName: string; personId: Id; personName: string; isMe: boolean }
+
 /** A company the player founded, or has more than half of, that has failed today, and what their shares had cost them. */
 export interface FailedAlert {
   companyId: Id;
@@ -172,6 +175,8 @@ export type TickNotice =
   | { kind: 'purchaseEnded'; purchases: PurchaseAlert[] }
   /** Never stops time: there is nothing to answer, and the contract may be ended on the page of the company. */
   | { kind: 'faceSaid'; faces: FaceSaidAlert[] }
+  /** Nor does this: it is done. */
+  | { kind: 'faceUnpaid'; faces: FaceUnpaidAlert[] }
   /** A price named between two who have a holding together: to the player, who is to choose, or what has come of it. */
   | { kind: 'buyout'; rows: NewsView[] }
   /** Never stops time: a course finished today, with what it has taught; and a trait that life has given the player. */

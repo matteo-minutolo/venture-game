@@ -485,6 +485,17 @@ describe('what is told while the days pass', () => {
     expect(told().some((one) => one.startsWith('Critiche'))).toBe(false);
   });
 
+  test('a contract for advertising that is over because the money is: of somebody else in their company, and their own; the way there, and no reason to stop', async () => {
+    const w = await play(), other = { companyId: 20, companyName: 'Alfa', personId: 301, personName: 'Ada Riva', isMe: false }, mine = { companyId: 30, companyName: 'Onda Media', personId: 1, personName: 'Anna Bruni', isMe: true };
+    await tick(w, false, [{ kind: 'faceUnpaid', faces: [other, mine] }]);
+    expect(useStore.getState().speed).toBe(30);
+    expect([...told()].sort()).toEqual(['Alfa non ha più i soldi per pagare la pubblicità: il contratto con Ada Riva è finito.', 'Onda Media non ha più i soldi per pagarti: il tuo contratto per la pubblicità è finito.']);
+    const notice = screen.getAllByTestId('work-notice').find((one) => one.textContent!.includes('Ada Riva'))!;
+    fireEvent.click(within(notice).getByRole('link', { name: 'Vai all’azienda' }));
+    expect(useStore.getState()).toMatchObject({ screen: 'company', params: { companyId: 20 } });
+    expect(told()).toHaveLength(1);
+  });
+
   test('an offer that does not stop time, come with something that does, is not given as the reason', async () => {
     const w = await play();
     await tick(w, true, [{ ...offered, stops: false } as TickNotice, lost]);

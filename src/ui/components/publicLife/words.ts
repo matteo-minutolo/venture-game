@@ -58,11 +58,13 @@ export function nowTexts(life: PublicLifeView, clash: string | null): { gain: st
     best !== undefined && fill(offers.length === 1 ? n.offers.one : n.offers.many, { company: best.companyName, pay: fmtPay(best.payM), n: fmtNumber(offers.length) }),
     deals.length > 0 && fill(deals.length === 1 ? n.deals.one : n.deals.many, { pay: fmtPay(feesM), n: fmtNumber(deals.length) }),
     clients !== null && fill(n.clients, { company: clients.companyName, part: salesPart(clients.partY) }),
-    life.popularity >= 1 && n.doors,
   ].filter((text): text is string => text !== false);
+  // What there is of offers, for whoever has none and no contract: it is this that one waits for.
+  const waits = life.hasHadOffers ? 'nothing' : life.popularity < KNOWN_FROM ? 'notYet' : 'nothingYet';
+  if (life.popularity >= 1) gains.push(n.doors, ...(offers.length === 0 && deals.length === 0 ? [n.offersLater[waits]] : []));
   return {
     // An offer waits for them, and is said with what they have already; the rest is told below.
-    gain: gains.length === 0 ? (life.hasHadOffers ? n.nothing : life.popularity < KNOWN_FROM ? n.notYet : n.nothingYet) : gains.slice(0, 2).join(' '),
+    gain: gains.length === 0 ? n[waits] : gains.slice(0, 2).join(' '),
     // What is said of them is told above, whole.
     risk: life.talk !== null ? (life.talk.cardId !== null ? n.talked : life.talk.companies.length > 0 ? n.talkedOver : n.again) : clash !== null ? fill(n.clash, { company: clash }) : belief === 'low' ? n.low : belief === 'fair' ? n.fair : deals.length > 0 ? n.second
       : fill(n.little, { cost: points === 1 ? n.points.one : fill(n.points.many, { n: fmtNumber(points) }) }),

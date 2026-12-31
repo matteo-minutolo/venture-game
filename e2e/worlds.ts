@@ -1042,6 +1042,13 @@ export const WORLDS: Record<string, () => World> = {
     return w;
   },
 
+  /** Somebody talks about them, and a company waits for an answer to its offer. */
+  lifeSaidAndOffer() {
+    const w = WORLDS.lifeSaid!(), me = w.playerId!, { c, payM } = offersFor(w, me)[0]!;
+    beginTalks(w, c.id, me, { payM, sharesPermille: 0 });
+    return w;
+  },
+
   /** Known by everybody and in the advertising of a company, with a family and a month to live. */
   knownLast() {
     const w = dying(atHome()), me = w.playerId!, { publicLife } = w.pack.params;

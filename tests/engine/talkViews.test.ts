@@ -2,8 +2,8 @@
 import { describe, expect, it } from 'vitest';
 import { addMonths, isoFromDay, nextQuarterStart, ymd } from '../../src/engine/calendar';
 import { issueShares } from '../../src/engine/captable';
-import { isOurs, signFace } from '../../src/engine/faces';
-import { transfer } from '../../src/engine/ledger';
+import { isOurs, signFace, stepFaces } from '../../src/engine/faces';
+import { balance, transfer } from '../../src/engine/ledger';
 import { personName } from '../../src/engine/people';
 import { applyCommand } from '../../src/engine/player';
 import { deserialize, problemsInSave, serialize } from '../../src/engine/save';
@@ -139,6 +139,34 @@ function criticised(change: (w: World, mine: Company, me: Id) => void = () => {}
   change(w, mine, me);
   return { w, me, who, theirs, mine };
 }
+
+describe('the notice that a contract is over because the money is', () => {
+  const unpaid = (w: World) => alertsOf(w).notices.filter(({ kind }) => kind === 'faceUnpaid');
+  it('of who is in the advertising of a company of theirs, and of theirs in that of another; of the others only the news say it; and time never stops for it', () => {
+    const { w, me, who, mine } = criticised(), payer = led(w, mkPerson(w).id, 'moda', true), stranger = led(w, mkPerson(w).id, 'media', true), other = mkPerson(w).id;
+    signFace(w, payer.id, me, 100_00);
+    signFace(w, stranger.id, other, 100_00);
+    for (const c of [mine, payer, stranger]) transfer(w, c.id, WORLD, balance(w, c.id) + 1, 'costs');
+    const before = alertsOf(w).stops;
+    expect(unpaid(w)).toEqual([]);
+    stepFaces(w);
+    const name = (id: Id) => personName(w, id);
+    const [notice] = unpaid(w) as { faces: unknown[] }[];
+    expect(notice!.faces).toHaveLength(2);
+    expect(notice!.faces).toEqual(expect.arrayContaining([
+      { companyId: mine.id, companyName: mine.name, personId: who, personName: name(who), isMe: false }, { companyId: payer.id, companyName: payer.name, personId: me, personName: name(me), isMe: true },
+    ]));
+    expect(alertsOf(w).stops).toBe(before);
+    w.day += 1;
+    expect(unpaid(w)).toEqual([]);
+  });
+
+  it('one that has only come to its end, or that they have ended, is none of this', () => {
+    const { w, who, mine } = criticised();
+    expect(applyCommand(w, { c: 'leaveFace', companyId: mine.id, personId: who })).toEqual({ ok: true });
+    expect(unpaid(w)).toEqual([]);
+  });
+});
 
 describe('the notice of it', () => {
   const ofFaces = (w: World) => alertsOf(w).notices.filter(({ kind }) => kind === 'faceSaid');

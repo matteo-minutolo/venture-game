@@ -390,6 +390,7 @@ function workText(news: AboutPosts): string {
     const words = { company, person: news.personName, date: news.untilIso === null ? '' : fmtDate(news.untilIso) }, { loses, saidOnly } = said.notice;
     return fill(withAd(news.untilIso === null ? saidOnly : loses, words), words);
   }
+  if (news.kind === 'faceUnpaid') return fill(news.isMe ? said.notice.unpaidMe : said.notice.unpaid, { company, person: news.personName });
   if (news.kind === 'purchase') return fill(purchaseText(news.outcome), { company, target: news.targetName, why: purchaseWhy(news.why) });
   const role = roleInText({ kind: news.post, area: news.area });
   if (news.kind === 'postLost') return fill(lostText(news.how, news.why), { company, role });
@@ -411,7 +412,7 @@ function WorkNotices({ isTogether }: { isTogether: boolean }) {
         {one.stopped && <Stopped />}
         {one.kind === 'failed' && <TraitSaid marks={one.marks} which={one.companyId} />}
       </p>
-      {one.kind === 'shortOfCash' || one.kind === 'failed' || one.kind === 'execLet' || one.kind === 'purchase' || one.kind === 'faceSaid' || (one.kind === 'answer' && one.outcome === 'accepted') ? (
+      {one.kind === 'shortOfCash' || one.kind === 'failed' || one.kind === 'execLet' || one.kind === 'purchase' || one.kind === 'faceSaid' || one.kind === 'faceUnpaid' || (one.kind === 'answer' && one.outcome === 'accepted') ? (
         <Link to="company" params={{ companyId: one.companyId }} className="control">
           {t.seatNotice.toCompany}
         </Link>

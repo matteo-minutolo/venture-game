@@ -36,7 +36,9 @@ export const publicPage = {
     doors: 'Chi cerchi per un posto ti ascolta un po’ più volentieri.',
     /** Until a company has come forward for the first time: to who begins from nothing, and to who is known already; and from then on. */
     notYet: 'Per ora niente, ed è normale: chi parte da zero riceve la prima offerta di solito nel terzo o nel quarto anno. Intanto non devi fare nulla.',
-    nothingYet: 'Per ora niente: nessuna azienda si è ancora fatta avanti. Intanto non devi fare nulla.', nothing: 'Oggi niente. Le aziende si fanno avanti circa una volta l’anno.',
+    nothingYet: 'Per ora niente: nessuna azienda si è ancora fatta avanti. Intanto non devi fare nulla.', nothing: 'Oggi niente. Le aziende si fanno avanti una volta ogni anno o due.',
+    /** The same after `doors`, which is something already. */
+    offersLater: { notYet: 'Nessuna azienda si è ancora fatta avanti, ed è normale: chi parte da zero riceve la prima offerta di solito nel terzo o nel quarto anno.', nothingYet: 'Nessuna azienda si è ancora fatta avanti.', nothing: 'Oggi non ci sono offerte: arrivano una volta ogni anno o due.' },
     clash: '{company} è del settore di una tua azienda: se firmi, ti crederanno meno.',
     talked: 'Si parla di te: conta che cosa rispondi, e quando.', talkedOver: 'Si è parlato di te, e chi lavora con il tuo volto perde clienti.', again: 'Si è parlato di te da poco: di solito non succede due volte in un anno.',
     low: 'Ti credono poco, e i prossimi contratti valgono meno. Con il tempo la fiducia torna.', fair: 'Ti credono un po’ meno di prima. Ogni altro contratto pesa.',

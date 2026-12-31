@@ -367,19 +367,24 @@ describe('a public life', () => {
   test('nobody knows them, and nobody offers: said plainly', async () => {
     await page({ life: { ...PUBLIC_LIFE, popularity: 0, followers: 0, years: [], deals: [], earned: 0, belief: 'high', offers: [], listening: [], moves: [], clients: null } });
     expect(all()).toContain('Ti conosce solo chi lavora con te');
-    expect(text(screen.getByTestId('public-now'))).toContain('Oggi niente. Le aziende si fanno avanti circa una volta l’anno.');
+    expect(text(screen.getByTestId('public-now'))).toContain('Oggi niente. Le aziende si fanno avanti una volta ogni anno o due.');
 
     expect(text(screen.getByTestId('public-now'))).toContain('Quasi niente: per ora ci metti solo 4 punti di attenzione.');
     clean();
   });
 
-  test('until the first offer it says that it takes years, to who begins from nothing; not to who is known already', async () => {
-    const nobody = { ...PUBLIC_LIFE, followers: 0, years: [], deals: [], earned: 0, offers: [], listening: [], moves: [], clients: null, hasHadOffers: false };
-    for (const [popularity, says] of [[0, 'Per ora niente, ed è normale: chi parte da zero riceve la prima offerta di solito nel terzo o nel quarto anno. Intanto non devi fare nulla.'], [3, 'Per ora niente: nessuna azienda si è ancora fatta avanti.']] as const) {
+  test('until the first offer it says that it takes years, to who begins from nothing; not to who is known already; and that is said beside what they have by then', async () => {
+    const nobody = { ...PUBLIC_LIFE, followers: 0, years: [], deals: [], earned: 0, offers: [], listening: [], moves: [], clients: null, hasHadOffers: false }, doors = 'Chi cerchi per un posto ti ascolta un po’ più volentieri. ';
+    for (const [popularity, says] of [
+      [0, 'Per ora niente, ed è normale: chi parte da zero riceve la prima offerta di solito nel terzo o nel quarto anno. Intanto non devi fare nulla.'],
+      [1.5, `${doors}Nessuna azienda si è ancora fatta avanti, ed è normale: chi parte da zero riceve la prima offerta di solito nel terzo o nel quarto anno.`], [3, `${doors}Nessuna azienda si è ancora fatta avanti.`],
+    ] as const) {
       await page({ life: { ...nobody, popularity } });
       expect(text(screen.getByTestId('public-now'))).toContain(says);
       cleanup();
     }
+    await page({ life: { ...nobody, popularity: 3, hasHadOffers: true } });
+    expect(text(screen.getByTestId('public-now'))).toContain(`${doors}Oggi non ci sono offerte: arrivano una volta ogni anno o due.`);
   });
 });
 

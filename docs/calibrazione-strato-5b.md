@@ -63,7 +63,7 @@ Rispetto a non rispondere, che vale 1. In grassetto la migliore, per chi non ha 
 
 - **Prima dire che ti dispiace era la migliore in tre casi su quattro.** Adesso nessuna lo è in più di uno su tre.
 - **Dare sempre la stessa risposta** costa da 0,83 a 1,27. Dare ogni volta quella giusta, 0,72.
-- **Il carattere cambia le cose**: per uno su cinque dei personaggi possibili una risposta resta la migliore in più di metà dei casi.
+- **Il carattere cambia le cose**: per uno su quattro dei personaggi possibili una risposta resta la migliore in più di metà dei casi.
 - **In soldi**, per chi ha tre milioni di follower, un terzo di tre aziende e due contratti: non rispondere costa 2,6 milioni per una persona mandata via e 8,4 per un fallimento. Quasi tutto è valore delle aziende.
 
 ## Trucchi provati

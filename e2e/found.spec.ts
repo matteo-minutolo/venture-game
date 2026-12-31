@@ -64,6 +64,29 @@ test('found: from the career, with the keyboard alone, leading it', async ({ pag
   expect(errors).toEqual([]);
 });
 
+test('found: what is pressed where it was first seen is what is chosen, however late the rest of the page is known', async ({ page }) => {
+  const errors = watchErrors(page), LATE_MS = 800;
+  // A game that is slow to answer whatever is not the page itself.
+  await page.addInitScript((late) => {
+    const post = Worker.prototype.postMessage;
+    Worker.prototype.postMessage = function (this: Worker, message: { t?: string; q?: string }) {
+      if (message.t === 'query' && message.q !== 'founding' && location.hash.includes('fonda')) setTimeout(() => post.call(this, message), late);
+      else post.call(this, message);
+    } as typeof post;
+  }, LATE_MS);
+  await openWorld(page, 'acquainted');
+  await page.getByRole('link', { name: /^Carriera/ }).first().click();
+  await link(page, 'Fonda un’azienda').click();
+  const sector = page.getByRole('radio', { name: /^Software/ }), card = page.locator('.found-sector', { has: sector });
+  const { x, y, width } = (await card.boundingBox())!;
+  await page.waitForTimeout(2 * LATE_MS);
+  // Near its upper edge: above it there is the title, or another sector.
+  await page.mouse.click(x + width / 2, y + 4);
+  await expect(sector).toBeChecked();
+  expect((await card.boundingBox())!.y).toBe(y);
+  expect(errors).toEqual([]);
+});
+
 test('found: a name in use and too little money are said at once, and what was written stays', async ({ page }) => {
   const errors = watchErrors(page);
   await newGame(page, { start: 'medium' });

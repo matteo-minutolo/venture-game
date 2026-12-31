@@ -84,6 +84,18 @@ const invest = async (game: Game, amount: string) => {
 };
 
 describe('founding a company', () => {
+  test('the page opens whole: nothing comes later that would push down what may be pressed already', async () => {
+    const game = await open(), what = () => screen.queryByRole('group', { name: 'Che cosa vuoi creare' });
+    expect(what()).toBeTruthy();
+    cleanup();
+    // Only the page itself has been answered: what else is asked for has not.
+    game.show();
+    for (const question of game.asked.splice(0)) if (question.q === 'founding') question.answer(FOUNDING);
+    await settle();
+    expect(radio(/Software/)).toBeTruthy();
+    expect(what()).toBeTruthy();
+  });
+
   test('a name that is too long is said to be, and not cut in silence', async () => {
     const game = await open();
     await game.write('Officine Meccaniche Riunite di Verde Oro');

@@ -416,7 +416,7 @@ describe('where there is none', () => {
   });
 
   test('to who goes on with a game of before it is said once that there is a page more; in a new one never', async () => {
-    const notices = async (life: PublicLifeView) => { cleanup(); useStore.setState(initial, true); const g = game({ life }); render(<Notices />); await g.reply(); await g.reply(); };
+    const notices = async (life: PublicLifeView) => { cleanup(); useStore.setState({ ...initial, screen: 'overview' }, true); const g = game({ life }); render(<Notices />); await g.reply(); await g.reply(); };
     const notice = () => screen.queryByTestId('added-notice'), old = { ...PRIVATE_LIFE, isAdded: true as const };
     localStorage.clear();
     forgetRemembered();
@@ -424,6 +424,10 @@ describe('where there is none', () => {
     expect(notice()).toBeNull();
     await notices(old);
     expect(text(notice()!)).toContain('Se non fai niente, giochi come prima.');
+    // Over nothing that is being done elsewhere.
+    act(() => useStore.getState().go('decisions'));
+    expect(notice()).toBeNull();
+    act(() => useStore.getState().go('overview'));
     fireEvent.click(within(notice()!).getByRole('button', { name: 'Chiudi' }));
     expect(notice()).toBeNull();
     await notices(old);

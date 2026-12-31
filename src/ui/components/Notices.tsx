@@ -461,12 +461,12 @@ function RulesNotice() {
   );
 }
 
-/** Tells whoever goes on with a game begun before public life that there is a page more: once, whatever they do with it. */
+/** Tells whoever goes on with a game begun before public life that there is a page more: once, whatever they do with it, and only where the game opens, for it waits to be closed and would be over what is done elsewhere. */
 function AddedPage({ onTold }: { onTold(): void }) {
-  const life = useSimQuery<PublicLifeView | null>('publicLife').answer?.value, isThere = useStore((s) => s.screen === 'publicLife');
+  const life = useSimQuery<PublicLifeView | null>('publicLife').answer?.value, screen = useStore((s) => s.screen), isThere = screen === 'publicLife';
   const isAdded = life?.isAdded === true && life.presence === 'reserved';
   useEffect(() => { if (isAdded && isThere) onTold(); }, [isAdded, isThere, onTold]);
-  if (!isAdded || isThere) return null;
+  if (!isAdded || screen !== 'overview') return null;
   return (
     <div className="notice" data-testid="added-notice">
       <p>{publicPage.added.text}</p>

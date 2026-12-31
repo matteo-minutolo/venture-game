@@ -4,6 +4,7 @@ import familyTexts from '../datapacks/fittizio-it/familyEventTexts.json';
 import holdingTexts from '../datapacks/fittizio-it/holdingEventTexts.json';
 import houseTexts from '../datapacks/fittizio-it/houseEventTexts.json';
 import texts from '../datapacks/fittizio-it/lifeEventTexts.json';
+import publicCards from '../datapacks/fittizio-it/publicEvents.json';
 import publicTexts from '../datapacks/fittizio-it/publicEventTexts.json';
 import type { LifeCardTexts, LifeTheme } from '../engine/lifeCatalogue';
 import type { LifeEnd } from '../engine/lifeEvents';
@@ -23,10 +24,23 @@ const withEd = (text: string, names: Record<string, string>): string =>
 export interface LifeNames {
   person: { firstName: string; lastName: string; sex: 'm' | 'f' } | null;
   company: string | null;
+  /** The company has a real name. */
+  isReal?: boolean | undefined;
 }
 
+/** The cards on which a company makes an offer. */
+const OFFERS: ReadonlySet<string> = new Set(publicCards.filter(({ needs }) => needs.includes('offerWaits')).map(({ id }) => id));
+/** Of a company with a real name the same for all of them: that there is an offer. No motive, scene or thought of its is made up (R324). */
+const REAL_OFFER: LifeCardTexts[string] = {
+  title: 'Un contratto per la pubblicità', situation: '{azienda} ti offre un contratto per la pubblicità.',
+  options: [
+    { label: 'Rifiuta', good: 'Il contratto con {azienda} non si fa.' }, { label: 'Tratta sul compenso', good: 'L’offerta di {azienda} è nella pagina «Vita pubblica», fra le offerte: lì puoi trattare.' },
+    { label: 'Firma, a queste condizioni', good: 'Hai firmato con {azienda}. Il contratto dura un anno.' },
+  ],
+};
+
 /** What a card says; null for one without words. */
-export const lifeCardText = (def: string, names: LifeNames): LifeCardTexts[string] | null => (Object.hasOwn(words, def) ? withNames(words[def]!, names) : null);
+export const lifeCardText = (def: string, names: LifeNames): LifeCardTexts[string] | null => (!Object.hasOwn(words, def) ? null : withNames(names.isReal === true && OFFERS.has(def) ? REAL_OFFER : words[def]!, names));
 
 /** The words of a card, with those names in them. */
 export function withNames({ title, situation, options }: LifeCardTexts[string], { person, company }: LifeNames): LifeCardTexts[string] {
@@ -86,7 +100,7 @@ export function lifeNewsText(news: NewsView): string | null {
   const { def, option, result, why } = news.data;
   if (news.kind === 'loanEnded') return loanEndText(news);
   if (news.kind !== 'lifeSettled' && news.kind !== 'lifeClosed') return null;
-  const words = lifeCardText(String(def), { person: news.about ?? null, company: news.companyName });
+  const words = lifeCardText(String(def), { person: news.about ?? null, company: news.companyName, isReal: news.isReal });
   if (words === null) return null;
   if (news.kind === 'lifeClosed') return Object.hasOwn(closed, String(why)) ? said(closed[why as LifeEnd], news, { title: words.title }) : null;
   const one = words.options[Number(option)];

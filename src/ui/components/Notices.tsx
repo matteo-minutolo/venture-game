@@ -283,9 +283,9 @@ function CardNotice({ isTogether }: { isTogether: boolean }) {
   const isThere = useStore((s) => s.screen === 'decisions');
   const [first] = isTogether ? all.filter((card) => !card.stopped) : all;
   if (first === undefined) return null;
-  const { person, defId, companyName, payM, stopped } = first;
-  const title = lifeCardText(defId, { person, company: companyName })?.title;
-  const text = payM !== undefined && companyName !== null ? fill(publicPage.offers.notice, { company: companyName, pay: fmtPay(payM) }) : title === undefined ? jobs.notice.card : fill(jobs.notice.cardNamed, { title });
+  const { person, defId, companyName, payM, isReal, stopped } = first;
+  const title = lifeCardText(defId, { person, company: companyName, isReal })?.title;
+  const text = payM !== undefined && companyName !== null ? fill(isReal === true ? publicPage.real.notice : publicPage.offers.notice, { company: companyName, pay: fmtPay(payM) }) : title === undefined ? jobs.notice.card : fill(jobs.notice.cardNamed, { title });
   return (
     <div className="notice" data-testid="card-notice">
       <p>

@@ -1,6 +1,7 @@
 /** What is told of the log: which details, and to whom. */
 import { isoFromDay } from '../calendar';
 import { holdersOf, isFounder } from '../captable';
+import { isRealCompany } from '../identities';
 import { isOfPerson, readMarks } from '../marks';
 import type { Mark } from '../marks';
 import { houseOf, playedHouse } from '../houses';
@@ -300,6 +301,8 @@ function otherHouse(w: World, { kind, data: { houseId, withId } }: News): Pick<N
   return other === undefined || w.houses[other] === undefined ? {} : { otherHouse: other };
 }
 
+/** Those whose words may give a reason of a company's: not of one with a real name. */
+const WITH_REASONS: readonly NewsKind[] = [...PUBLIC_NEWS, 'lifeSettled', 'lifeClosed'];
 /** One entry, as the observer reads it; whether they do is for `newsView`. `isOwn`: it is of the days of who is played now, and not of somebody before them. */
 export function newsItem(w: World, obs: Id, n: News, isOwn = true): NewsView {
   const isPlayers = isOwn && obs === w.playerId;
@@ -314,6 +317,7 @@ export function newsItem(w: World, obs: Id, n: News, isOwn = true): NewsView {
     kind: n.kind,
     companyId: id,
     companyName: company?.name ?? null,
+    ...(id !== null && isRealCompany(w, id) && WITH_REASONS.includes(n.kind) && { isReal: true as const }),
     personId: n.personId !== null && whoIs(w, n.personId) !== null ? n.personId : null,
     personName: n.personId === null ? null : personName(w, n.personId),
     founders: n.kind === 'founded' && id !== null && w.companies[id] !== undefined

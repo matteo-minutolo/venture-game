@@ -21,20 +21,22 @@ const UNIT: Record<What, string> = { payM: '€', sharesPermille: '%' };
 
 /** What is told of the mind of somebody: of a real name it would be made up. */
 const OF_THE_MIND: readonly BargainWhy[] = ['opinion', 'character'];
+/** Whether it is a company with a real name that would pay: nothing at all is told of why it says what it says. */
+const useIsRealCompany = (post: SoughtPost, payer: Payer): boolean => useStore((s) => payer === 'them' && 'companyId' in post && s.identities !== null && Object.hasOwn(s.identities.logos, post.companyId));
 /** Whether whoever answers has a real name: the person who is asked, or the company that would pay for the face of who is played. */
 function useIsReal(post: SoughtPost, personId: Id, payer: Payer): boolean {
-  const face = useFace(personId), logos = useStore((s) => s.identities?.logos);
-  return payer === 'us' ? face?.look === null : 'companyId' in post && logos !== undefined && Object.hasOwn(logos, post.companyId);
+  const face = useFace(personId), isCompany = useIsRealCompany(post, payer);
+  return payer === 'us' ? face?.look === null : isCompany;
 }
 
 /** What they have said, with who they are and what may have moved them. */
 function Answer({ said, name, payer, post, personId, box }: { said: Said; name: string; payer: Payer; post: SoughtPost; personId: Id; box: RefObject<HTMLDivElement> }) {
-  const remembers = useRelationsCount(), isReal = useIsReal(post, personId, payer);
+  const remembers = useRelationsCount(), isReal = useIsReal(post, personId, payer), isCompany = useIsRealCompany(post, payer);
   const { how, terms, why, untilIso, isPushed } = said, words = { name, terms: termsText(terms), date: untilIso === null ? '' : fmtDate(untilIso) };
-  const reasons = why.filter(({ what }) => !isReal || !OF_THE_MIND.includes(what)).map(({ side, what }) => (post.kind === 'face' ? t.whyFace[payer] : t.why)[side][what]);
+  const reasons = isCompany ? [] : why.filter(({ what }) => !isReal || !OF_THE_MIND.includes(what)).map(({ side, what }) => (post.kind === 'face' ? t.whyFace[payer] : t.why)[side][what]);
   return (
     <div ref={box} className={`bargain-said said-${how}`} role="status" tabIndex={-1}>
-      <strong>{fill(how === 'stays' ? t.said.stays[payer] : t.said[how], words)}</strong>
+      <strong>{fill(isCompany ? t.real.said[how] : how === 'stays' ? t.said.stays[payer] : t.said[how], words)}</strong>
       {reasons.length > 0 && <span className="quiet">{fill(t.why.says, { why: reasons.join(', e ') })}</span>}
       {how === 'left' && remembers && !isReal && <span className="quiet">{t.said.leftRemembers}</span>}
       {how !== 'left' && isPushed && remembers && !isReal && <span className="quiet">{t.said.pushed}</span>}
@@ -62,7 +64,7 @@ interface NamingProps { post: SoughtPost; personId: Id; view: BargainView; payer
 
 /** What the player names, and how a yes to it looks. A new one for each round. */
 function Naming({ post, personId, view, payer, again, onPropose, onEnter, isFirst, isWaiting }: NamingProps) {
-  const lines = linesOf(view, payer), riskId = useId();
+  const lines = linesOf(view, payer), riskId = useId(), words = useIsRealCompany(post, payer) ? t.real : t;
   const [texts, setTexts] = useState(() => { const from = beginning(view, payer); return { payM: written('payM', from.payM), sharesPermille: written('sharesPermille', from.sharesPermille) }; });
   const field = useRef<HTMLInputElement>(null);
   // Whoever opens it writes at once; after an answer it is the answer that is read first.
@@ -91,10 +93,10 @@ function Naming({ post, personId, view, payer, again, onPropose, onEnter, isFirs
         <Field key={line.what} line={line} text={texts[line.what]} value={values[line.what] ?? null} onText={(text) => setTexts((before) => ({ ...before, [line.what]: text }))} {...(i === 0 && { inputRef: field })} />
       ))}
       <div className="bargain-go">
-        <span className={`bargain-likely ${!isWaiting && gains && likely !== null ? likely : 'none'}`} role="note" data-testid="likely">{terms === null || isWaiting ? '' : !gains || (isOfThis && likely === null) ? t.noGain[payer] : likely === null ? it.common.confirming : t.likely[likely]}</span>
-        <button type="button" className="primary" aria-disabled={!isReady} aria-describedby={riskId} onClick={propose}>{isWaiting ? t.waiting : t.propose}</button>
+        <span className={`bargain-likely ${!isWaiting && gains && likely !== null ? likely : 'none'}`} role="note" data-testid="likely">{terms === null || isWaiting ? '' : !gains || (isOfThis && likely === null) ? t.noGain[payer] : likely === null ? it.common.confirming : words.likely[likely]}</span>
+        <button type="button" className="primary" aria-disabled={!isReady} aria-describedby={riskId} onClick={propose}>{isWaiting ? words.waiting : t.propose}</button>
       </div>
-      <p id={riskId} className="quiet">{fill(t.risk, { again })} {view.roundsLeft === 1 ? t.lastRound : fill(t.rounds, { n: fmtNumber(view.roundsLeft) })}</p>
+      <p id={riskId} className="quiet">{fill(words.risk, { again })} {view.roundsLeft === 1 ? t.lastRound : fill(t.rounds, { n: fmtNumber(view.roundsLeft) })}</p>
     </div>
   );
 }

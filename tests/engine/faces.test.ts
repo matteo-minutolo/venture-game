@@ -23,6 +23,7 @@ import type { Company, Id, World } from '../../src/engine/types';
 import { annualProfit, annualRevenue } from '../../src/engine/valuation';
 import { bargainView, companyFacesView, newsView, popularView, publicLifeView, soughtView } from '../../src/engine/views';
 import { lifeCardViews } from '../../src/engine/views/life';
+import { workToday } from '../../src/worker/alerts';
 import { addFamily, mkEarning, mkHolding, mkPerson, passed, smallWorld, withPlayer } from './helpers';
 
 const M = 1_000_000_00;
@@ -858,6 +859,22 @@ describe('the offers that come by themselves', () => {
     expect(ids).toHaveLength(2);
     expect(ids[1]).toBe(busy.companyId);
     expect(ids[0]).not.toBe(ids[1]);
+  });
+
+  it('of a company with a real name it is marked on the card, on the offer, on the contract and in the news, for the words to say nothing of what it thinks; of an invented one it is not', () => {
+    for (const isReal of [false, true]) {
+      const { w, me } = open(3_000_000), marks: unknown[] = [];
+      Object.assign(w.pack, { lifeEvents: w.pack.lifeEvents.filter(({ theme }) => theme === 'public') });
+      w.pack.params.lifeEvents = { ...w.pack.params.lifeEvents, restDays: 1, firstDays: 1, perYear: 12 };
+      if (isReal) w.identities = { packId: 'x', title: 'x', companies: Object.fromEntries(w.companyIds.map((id) => [id, { city: null, logo: null }])), personIds: [], familyIds: [], drawnNames: {}, taken: { companies: [], people: [] } };
+      while (Object.keys(w.player!.lifeCards).length === 0) { w.day += 1; stepLifeDay(w); }
+      const [card] = Object.values(w.player!.lifeCards), [view] = lifeCardViews(w, me);
+      marks.push(view!.company!.isReal, view!.offer!.isReal, publicLifeView(w, me)!.offers[0]!.isReal, workToday(w).cards[0]!.isReal);
+      expect(applyCommand(w, { c: 'answerLife', cardId: card!.id, option: 2 })).toEqual({ ok: true });
+      marks.push(publicLifeView(w, me)!.deals[0]!.isReal, ...newsView(w, me, 0, 10, true, ['lifeSettled', 'faceSigned']).rows.map((row) => row.isReal));
+      expect(marks).toHaveLength(7);
+      expect(new Set(marks)).toEqual(new Set([isReal ? true : undefined]));
+    }
   });
 
   it('is taken back if the company can offer it no more', () => {

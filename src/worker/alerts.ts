@@ -146,7 +146,7 @@ export function workToday(w: World): Work {
   }
   for (const { id, defId, personId, companyId, openedDay, feeM } of lifeAwaiting(w, w.playerId!)) {
     if (openedDay !== day) continue;
-    work.cards.push({ cardId: id, defId, person: personId === null ? null : lifePerson(w, personId), companyName: companyId === null ? null : nameOf(w, companyId), ...(feeM !== undefined && { payM: feeM }) });
+    work.cards.push({ cardId: id, defId, person: personId === null ? null : lifePerson(w, personId), companyName: companyId === null ? null : nameOf(w, companyId), ...(feeM !== undefined && { payM: feeM }), ...(companyId !== null && isRealCompany(w, companyId) && { isReal: true as const }) });
   }
   work.great.days = greatDayViews(w, w.playerId!, 1);
   work.family = familyAskViews(w, w.playerId!).filter(({ sinceIso }) => sinceIso === isoFromDay(day));

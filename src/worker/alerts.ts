@@ -4,6 +4,7 @@ import { isoFromDay } from '../engine/calendar';
 import { seatsOf } from '../engine/board';
 import { asksPlayer } from '../engine/governance';
 import { redView } from '../engine/views/red';
+import { isRealCompany } from '../engine/identities';
 import { isOfPerson, readMarks } from '../engine/marks';
 import { focusOf, pausesForOffers } from '../engine/roles';
 import { FAMILY_NEWS } from '../engine/types';
@@ -141,7 +142,7 @@ export function workToday(w: World): Work {
   }
   for (const { id, defId, personId, companyId, openedDay, feeM } of lifeAwaiting(w, w.playerId!)) {
     if (openedDay !== day) continue;
-    work.cards.push({ cardId: id, defId, person: personId === null ? null : lifePerson(w, personId), companyName: companyId === null ? null : nameOf(w, companyId), ...(feeM !== undefined && { payM: feeM }) });
+    work.cards.push({ cardId: id, defId, person: personId === null ? null : lifePerson(w, personId), companyName: companyId === null ? null : nameOf(w, companyId), ...(feeM !== undefined && { payM: feeM }), ...(companyId !== null && isRealCompany(w, companyId) && { isReal: true as const }) });
   }
   work.great.days = greatDayViews(w, w.playerId!, 1);
   work.family = familyAskViews(w, w.playerId!).filter(({ sinceIso }) => sinceIso === isoFromDay(day));

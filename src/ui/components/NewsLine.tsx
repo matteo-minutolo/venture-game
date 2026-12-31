@@ -64,12 +64,13 @@ function holdingTemplateOf({ kind, data }: NewsView): string | undefined {
 }
 
 /** What happens in public life, where it is known of whom. */
-function publicTemplateOf({ kind, data, personName, companyName }: NewsView): string | undefined {
+function publicTemplateOf({ kind, data, personName, companyName, isReal }: NewsView): string | undefined {
   const isNamed = (personName !== null || data.name !== undefined) && companyName !== null;
   if (kind === 'popularityChanged' && data.stars !== undefined) return publicNews.popularityChanged[data.way === 'down' ? 'down' : 'up'];
   if (kind === 'faceSigned' && isNamed) return Number(data.feeM ?? 0) > 0 ? publicNews.faceSigned.withFee : publicNews.faceSigned.plain;
-  if (kind === 'faceCut' && isNamed && data.feeM !== undefined) return Number(data.feeM) > 0 ? publicNews.faceCut.less : publicNews.faceCut.nothing;
-  if (kind === 'faceOver' && isNamed) return (publicNews.faceOver as Record<string, string>)[String(data.how)];
+  const { faceCut, faceOver } = isReal === true ? { faceCut: publicNews.real.faceCut, faceOver: { ...publicNews.faceOver, ...publicNews.real.faceOver } } : publicNews;
+  if (kind === 'faceCut' && isNamed && data.feeM !== undefined) return Number(data.feeM) > 0 ? faceCut.less : faceCut.nothing;
+  if (kind === 'faceOver' && isNamed) return (faceOver as Record<string, string>)[String(data.how)];
   return undefined;
 }
 
@@ -289,11 +290,11 @@ function headOf({ personId, personName, kind, data }: NewsView, parts: readonly 
 
 /** What is about the life of the player, whole in the words of its card or of a relation; null for the rest, and for what has no words left. */
 function LifeLine({ news }: { news: NewsView }) {
-  const { about, data, kind, companyName } = news;
+  const { about, data, kind, companyName, isReal } = news;
   const said = wordsOf(news, useMySex());
   if (said === null) return null;
   // What came of a choice says little without what it was about; the others name it by themselves.
-  const title = kind === 'lifeSettled' || kind === 'loanEnded' ? lifeCardText(String(data.def), { person: about ?? null, company: companyName })?.title : undefined;
+  const title = kind === 'lifeSettled' || kind === 'loanEnded' ? lifeCardText(String(data.def), { person: about ?? null, company: companyName, isReal })?.title : undefined;
   const name = about == null ? null : `${about.firstName} ${about.lastName}`;
   const at = name === null ? -1 : said.indexOf(name);
   return (

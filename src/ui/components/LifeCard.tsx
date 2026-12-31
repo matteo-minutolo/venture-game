@@ -43,7 +43,7 @@ export const byLifeDeadline = (a: LifeCardView, b: LifeCardView): number => Date
 
 /** What a card says; plain words for one that has none of its own, which can still be answered. */
 function wordsOf(card: LifeCardView) {
-  const known = lifeCardText(card.defId, { person: card.person, company: card.company?.name ?? null });
+  const known = lifeCardText(card.defId, { person: card.person, company: card.company?.name ?? null, isReal: card.company?.isReal });
   const { title, situation, option } = t.unknown;
   return {
     title: known?.title ?? title,
@@ -201,7 +201,7 @@ function After({ news, isNew }: { news: NewsView; isNew: boolean }) {
     if (isNew) place.current?.focus();
   }, [isNew]);
   const { about, data } = news;
-  const words = lifeCardText(String(data.def), { person: about ?? null, company: news.companyName });
+  const words = lifeCardText(String(data.def), { person: about ?? null, company: news.companyName, isReal: news.isReal });
   const option = news.kind === 'lifeSettled' ? words?.options[Number(data.option)] : undefined;
   const result = data.result === 'good' || data.result === 'bad' ? data.result : 'open';
   return (

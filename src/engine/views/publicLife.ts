@@ -5,6 +5,7 @@ import { isoFromDay } from '../calendar';
 import { beliefOf, clashOf, facedBy, facesBlock, facesOf, isPaidByOthers, isVoted, faceMarket, leftFrom, moreFrom, nextFaceFrom, offersFor, ownMost, stillOffers } from '../faces';
 import { yearOfGrowth } from '../financials';
 import { isHolding } from '../holdings';
+import { isRealCompany } from '../identities';
 import { openLifeCards } from '../lifeEvents';
 import { attentionFor, careFor, followersAt, isPublic, isShown, mayChangeFrom, partsOfMine, popularityOf, popularityStars, pullOfAll, sellsToPublic, towardsBy } from '../publicLife';
 import { rolesOf } from '../roles';
@@ -21,7 +22,7 @@ const MOST_AT_ONCE = 100, MOST_LISTENING = 12;
 const BELIEF: readonly [least: number, Belief][] = [[0.6, 'high'], [0.35, 'fair'], [0, 'low']];
 export const beliefIn = (credit: number): Belief => BELIEF.find(([least]) => credit >= least)![1];
 
-const companyIn = (w: World, companyId: Id) => { const { name, sectorId } = w.companies[companyId]!; return { companyId, companyName: name, sectorId }; };
+const companyIn = (w: World, companyId: Id) => { const { name, sectorId } = w.companies[companyId]!; return { companyId, companyName: name, sectorId, ...(isRealCompany(w, companyId) && { isReal: true as const }) }; };
 export const faceDealView = (w: World, companyId: Id, { personId, feeM, nowM = feeM, paid, since, until, renews }: FaceDeal): FaceDealView =>
   ({ ...companyIn(w, companyId), person: personRef(w, personId), feeM: nowM, ...(nowM < feeM && { agreedM: feeM }), paid, sinceIso: isoFromDay(since), untilIso: isoFromDay(until), renews: renews === true });
 

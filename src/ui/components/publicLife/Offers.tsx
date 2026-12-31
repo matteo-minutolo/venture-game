@@ -91,7 +91,7 @@ function OfferRow({ offer, isShort, me, life, onAnswer, onSaid }: { offer: Waiti
         <button type="button" className={size} aria-label={fill(t.bargainName, words)} onClick={() => onAnswer(offer, true)}>{t.bargain}</button>
         <ProposalButton
           label={t.refuse} className={size} name={fill(t.refuseName, words)} onDone={onSaid}
-          proposal={{ title: fill(t.refuseTitle, words), text: fill(t.refuseText, words), facts: [], action: t.refuse, ...(offer.cardId === undefined ? { command: { c: 'leaveTalks', post: { kind: 'face', companyId }, personId: me.id } } : { command: { c: 'answerLife', cardId: offer.cardId, option: ANSWERS.refuse }, refusals: GONE }), quiet: true, done: fill(t.refused, words) }}
+          proposal={{ title: fill(t.refuseTitle, words), text: offer.isReal === true ? publicPage.real.refuseText : fill(t.refuseText, words), facts: [], action: t.refuse, ...(offer.cardId === undefined ? { command: { c: 'leaveTalks', post: { kind: 'face', companyId }, personId: me.id } } : { command: { c: 'answerLife', cardId: offer.cardId, option: ANSWERS.refuse }, refusals: GONE }), quiet: true, done: fill(t.refused, words) }}
         />
       </div>
     </li>

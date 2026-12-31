@@ -4,7 +4,7 @@ import { addMonths, isoFromDay, ymd } from '../calendar';
 import { companiesOf, holdersOf } from '../captable';
 import { besidePlayer } from '../discovery';
 import { friendshipSeen, gesturesFor } from '../gestures';
-import { hasRealName } from '../identities';
+import { hasRealName, isRealCompany } from '../identities';
 import type { LifeEffect } from '../lifeCatalogue';
 import { relationOf } from '../kin';
 import { balance } from '../ledger';
@@ -72,7 +72,7 @@ export function lifeCardViews(w: World, obs: Id): LifeCardView[] {
     person: card.personId === null ? null : lifePerson(w, card.personId),
     tie: card.personId === null ? null : kinTieOf(w, obs, card.personId) ?? tieWith(w, card.personId)?.tie ?? null,
     relation: card.personId === null ? null : relationOf(w, obs, card.personId),
-    company: card.companyId === null ? null : { id: card.companyId, name: nameOf(w, card.companyId) ?? '' },
+    company: card.companyId === null ? null : { id: card.companyId, name: nameOf(w, card.companyId) ?? '', ...(isRealCompany(w, card.companyId) && { isReal: true as const }) },
     ...(card.feeM !== undefined && card.companyId !== null && w.companies[card.companyId] !== undefined && { offer: faceOfferView(w, w.companies[card.companyId]!, card.feeM, card.deadlineDay) }),
     openedIso: isoFromDay(card.openedDay), deadlineIso: isoFromDay(card.deadlineDay), daysLeft: Math.max(0, card.deadlineDay - w.day),
     options: openOptions(w, card).map((option) => optionView(w, card, option)),

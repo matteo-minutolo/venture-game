@@ -207,7 +207,8 @@ describe('a public life', () => {
       await press(g, 'Tratta con Viaggi Mirto');
       await press(g, 'Fai la proposta', inside());
       expect(text(dialog()).includes('chi guida l’azienda tiene molto ai soldi')).toBe(!isReal);
-      expect(text(dialog())).toContain('non hai molta esperienza nel trattare');
+      // Nor why it has said what it has: not even for what the player is like (R324).
+      expect(text(dialog()).includes('non hai molta esperienza nel trattare')).toBe(!isReal);
       cleanup();
     }
   });
@@ -348,7 +349,7 @@ describe('a public life', () => {
     const g = await page({ answers: [{ ok: false, error: 'noInterest' }] });
     await press(g, 'Accetta l’offerta di Viaggi Mirto');
     await press(g, 'Firma', inside());
-    expect(inside().getByRole('alert').textContent).toBe('In questo momento non è interessata.');
+    expect(inside().getByRole('alert').textContent).toBe('In questo momento non c’è un’offerta.');
   });
 
   test('the best known: the first few beside the rest, and all of them with their place', async () => {

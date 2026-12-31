@@ -74,6 +74,8 @@ export interface LifeAlert {
   companyName: string | null;
   /** What a company offers a month to have them in its advertising, where that is what it is about. */
   payM?: Cents;
+  /** The company has a real name. */
+  isReal?: true;
 }
 
 /** What a company has just answered to the player, who had asked for a post; a yes has already given it to them. */

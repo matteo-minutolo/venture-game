@@ -838,6 +838,8 @@ export interface NewsView {
   kind: NewsKind;
   companyId: Id | null;
   companyName: string | null;
+  /** Of public life and of the cards of a life: the company has a real name, and no reason of its is given. */
+  isReal?: true;
   /** Whom it is about, if a person: to follow to their card. */
   personId: Id | null;
   personName: string | null;
@@ -1455,7 +1457,8 @@ export interface LifeCardView {
   tie: Tie | 'parent' | 'courted' | 'spouse' | 'child' | 'relative' | null;
   /** Which relative, where they are one. */
   relation: Relation | null;
-  company: { id: Id; name: string } | null;
+  /** `isReal`: it has a real name, and nothing may be said of what it wants or thinks (R324). */
+  company: { id: Id; name: string; isReal?: true } | null;
   /** Of a company that would pay for the player's face: what it offers, until when, and what it would do to how much they are believed. */
   offer?: FaceOfferView;
   openedIso: string;
@@ -2234,7 +2237,7 @@ export interface BargainView {
   isPushed?: true;
 }
 /** A contract by which somebody lends their face to a company (`FaceDeal`), as either of the two reads it. */
-export interface FaceDealView { companyId: Id; companyName: string; sectorId: string; person: PersonRef; feeM: Cents; /** What was agreed, where the company pays less today: it is worth no more to it. */ agreedM?: Cents; paid: Cents; sinceIso: string; untilIso: string; renews: boolean; /** If it goes on for another year, it is at what the company would offer then. */ isRepriced?: true }
+export interface FaceDealView { companyId: Id; companyName: string; /** As in `FaceOfferView`. */ isReal?: true; sectorId: string; person: PersonRef; feeM: Cents; /** What was agreed, where the company pays less today: it is worth no more to it. */ agreedM?: Cents; paid: Cents; sinceIso: string; untilIso: string; renews: boolean; /** If it goes on for another year, it is at what the company would offer then. */ isRepriced?: true }
 /** How much people believe somebody who has a profile, how well they go with the companies of a sector, in a word. */
 export type Belief = 'high' | 'fair' | 'low';
 export type Fit = 'good' | 'fair' | 'little';
@@ -2249,6 +2252,8 @@ export interface PopularityMove { why: MoveWhy; way: 'up' | 'down'; /** Of `comp
 export interface FaceOfferView {
   companyId: Id;
   companyName: string;
+  /** It has a real name: nothing is said of what it wants or thinks. */
+  isReal?: true;
   sectorId: string;
   payM: Cents;
   years: number;

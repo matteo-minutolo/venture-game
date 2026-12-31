@@ -31,6 +31,12 @@ export const bargain = {
     yes: '{name} accetta: {terms}.', halfway: '{name} ti viene incontro: {terms}.', stays: { us: '{name} non scende oltre: {terms}.', them: '{name} non sale oltre: {terms}.' } satisfies Record<Payer, string>,
     left: '{name} lascia perdere. Potrete riparlarne dopo il {date}.', leftRemembers: 'Se ne ricorderà un po’.', pushed: 'Se vi accordate, si ricorderà un po’ che hai tirato sul prezzo.',
   },
+  /** Of a company with a real name: what is on the table, and nothing of what it thinks of it, nor why (R324). */
+  real: {
+    likely: { likely: 'Buon esito probabile', open: 'Esito incerto', risky: 'Rischioso: la trattativa può finire' } satisfies Record<RiskWord, string>,
+    risk: 'L’offerta può salire o restare com’è, e la trattativa può finire. Se finisce, può riaprirsi solo {again}.', waiting: 'Un momento…',
+    said: { yes: 'L’accordo con {name} c’è: {terms}.', halfway: 'L’offerta di {name} adesso è: {terms}.', stays: 'L’offerta di {name} resta: {terms}.', left: 'La trattativa con {name} è finita. Può riaprirsi dopo il {date}.' },
+  },
   /** What may have moved them, one way or the other: only what the player can tell. */
   why: {
     helps: { opinion: 'ha una buona opinione di te', character: 'per carattere viene incontro agli altri', others: 'oggi non è dirigente di nessuna azienda', skill: 'te la cavi bene quando si tratta' },

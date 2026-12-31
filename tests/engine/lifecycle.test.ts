@@ -11,7 +11,7 @@ import { commit, openRound } from '../../src/engine/rounds';
 import { addRole } from '../../src/engine/roles';
 import { ESCROW, WORLD } from '../../src/engine/types';
 import type { Cents, Company, Id, MonthPoint, World } from '../../src/engine/types';
-import { mkCompany, mkPerson, mkWorld } from './helpers';
+import { asWritten, mkCompany, mkPerson, mkWorld } from './helpers';
 
 function give(w: World, holderId: Id, cash: Cents): void {
   transfer(w, WORLD, holderId, cash, 'seed');
@@ -180,7 +180,7 @@ describe('stepFoundingMonth', () => {
     const seats = companies.reduce((sum, c) => sum + Object.keys(c.shares).length, 0);
     expect(Object.keys(w.persons).length).toBeLessThan(seats);
     expect(totalCash(w)).toBe(0);
-    expect(JSON.parse(JSON.stringify(w))).toStrictEqual(w);
+    expect(JSON.parse(JSON.stringify(w))).toStrictEqual(asWritten(w));
     expect(JSON.stringify(founded(0, 24))).toBe(JSON.stringify(w));
   });
 

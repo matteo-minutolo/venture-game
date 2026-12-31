@@ -9,7 +9,7 @@ import { foundedOf, keepNothing } from './founded';
 import { isHoldingId, newHoldingId } from './holdingIds';
 import { keptOf, mostToPayOut, reserveOf } from './holdingMoney';
 import { everyCompany, isHolding, throughValue } from './holdings';
-import { loosen } from './loosen';
+import { loosen, withRoom } from './loosen';
 import { drawnNameOf, forgetIdentity, freeCompanyName, shownNames } from './identities';
 import { openMotion, pendingMotions, voidMotionsOf } from './governance';
 import { closeJobsOf } from './jobs';
@@ -142,7 +142,7 @@ function blankCompany(
   w: World, id: Id, { sectorId, name, quality, ceoId, employees }: { sectorId: string; name: string; quality: number; ceoId: Id; employees: number },
 ): Company {
   const { country, currency, params } = w.pack;
-  return loosen<Company>({
+  return withRoom(loosen<Company>({
     id,
     name,
     sectorId,
@@ -180,7 +180,7 @@ function blankCompany(
     pendingMotionIds: [],
     lastRoundId: null,
     history: [],
-  });
+  }));
 }
 
 /** The company as it is on its first day, with a name of its own and somebody at its head; nobody has shares of it yet. */

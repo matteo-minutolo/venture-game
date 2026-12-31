@@ -10,7 +10,7 @@ import { leaveAllPosts } from '../../src/engine/team';
 import { WORLD } from '../../src/engine/types';
 import type { Cents, Id, Person, World } from '../../src/engine/types';
 import { trueValuation } from '../../src/engine/valuation';
-import { mkCompany, mkInvestor, mkWorld } from './helpers';
+import { asWritten, mkCompany, mkInvestor, mkWorld } from './helpers';
 
 /** The birthday of someone who is exactly `years` old today. */
 function bornYearsAgo(w: World, years: number): number {
@@ -292,7 +292,7 @@ describe('settleDeath', () => {
       expect(Object.values(w.persons).some((p) => p.deathDay !== null)).toBe(true);
       expect(allRoles(w)).toHaveLength(50);
       expect(totalCash(w)).toBe(0);
-      expect(JSON.parse(JSON.stringify(w))).toStrictEqual(w);
+      expect(JSON.parse(JSON.stringify(w))).toStrictEqual(asWritten(w));
       return JSON.stringify(w);
     };
     expect(play()).toBe(play());

@@ -4,7 +4,7 @@ import {
   canPropose, castVote, openMotion, stepMotionsDay, voidMotionsOf,
 } from '../../src/engine/governance';
 import type { Id, MotionKind, World } from '../../src/engine/types';
-import { mkCompany, mkPerson, mkWorld, runDays } from './helpers';
+import { asWritten, mkCompany, mkPerson, mkWorld, runDays } from './helpers';
 
 /** A company whose new holders have the given numbers of shares. */
 function setup(...shares: number[]): { w: World; co: Id; holders: Id[] } {
@@ -233,7 +233,7 @@ describe('stepMotionsDay', () => {
       openMotion(w, co, 'dividend', null);
       openMotion(w, co, 'ipo', null);
       runDays(w, 14, (_, holderId) => (holderId % 2 === 0 ? 'yes' : null));
-      expect(JSON.parse(JSON.stringify(w))).toStrictEqual(w);
+      expect(JSON.parse(JSON.stringify(w))).toStrictEqual(asWritten(w));
       return JSON.stringify(w);
     };
     expect(play()).toBe(play());

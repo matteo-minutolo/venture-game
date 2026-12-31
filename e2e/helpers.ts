@@ -22,6 +22,12 @@ export async function newGame(page: Page, { start }: { start: 'modest' | 'medium
   await expect(page.getByTestId('date')).toHaveText('1 gen 2027', { timeout: 30_000 });
 }
 
+/** Checks what is covered by its own picture, and so must be forced: then nobody waits for the page to be seen (src/ui/whole.tsx), and until it is a press is of nothing. */
+export async function checkCovered(one: Locator): Promise<void> {
+  await expect(one.page().locator('.coming')).toHaveCount(0);
+  await one.check({ force: true });
+}
+
 /** Opens one of the worlds of worlds.ts, on the overview. */
 export async function openWorld(page: Page, name: string, date: string | RegExp = '1 gen 2027'): Promise<void> {
   await page.goto(`http://localhost:${DEV_PORT}/?fixture=${name}`);
@@ -150,7 +156,7 @@ export async function beginCompany(page: Page, from: 'Carriera' | 'Portafoglio',
   await page.getByRole('link', { name: new RegExp(`^${from}`) }).click();
   await page.getByRole('link', { name: 'Fonda un’azienda' }).click();
   await page.getByLabel('Come si chiama?').fill(name);
-  await page.getByRole('radio', { name: new RegExp(`^${sector}`) }).check({ force: true });
+  await checkCovered(page.getByRole('radio', { name: new RegExp(`^${sector}`) }));
   await page.getByRole('button', { name: 'Avanti: il logo' }).click();
   await expect(page.getByRole('radio', { name: 'Proposta 1' })).toBeChecked();
 }
@@ -161,7 +167,7 @@ export async function finishCompany(page: Page, name: string, { hired = false, e
   const leader = hired ? page.getByRole('radio').nth(1) : page.getByRole('radio', { name: 'Tu', exact: true });
   await expect(leader).toBeVisible();
   const who = hired ? (await page.locator('.found-leaders strong').first().textContent())! : null;
-  await leader.check({ force: true });
+  await checkCovered(leader);
   await page.getByRole('button', { name: 'Avanti: i soldi' }).click();
   await page.getByLabel('Quanto ci metti di tasca tua').fill(String(euros));
   await expect(page.getByTestId('money-lasts')).toContainText('i soldi bastano per');

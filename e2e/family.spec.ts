@@ -1,7 +1,7 @@
 /** The family of the player: what waits at home is answered there, somebody is met, and the tree is walked with the arrows alone. */
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
-import { newGame, openWorld, runTill, watchErrors } from './helpers';
+import { checkCovered, newGame, openWorld, runTill, watchErrors } from './helpers';
 
 const go = (page: Page, name: RegExp) => page.getByRole('navigation').getByRole('link', { name }).click();
 const tab = (page: Page, name: RegExp) => page.getByRole('tab', { name });
@@ -220,8 +220,8 @@ for (const [file, hasCharacter] of [['v1-eaf46b6', false], ['v8-f96b31a', false]
       await page.getByTestId('family-choose').getByRole('link').click();
       await page.getByRole('button', { name: 'Scegli volto e carattere' }).click();
       const chooser = page.getByTestId('chooser');
-      await chooser.getByRole('radio', { name: 'Volto 3', exact: true }).check({ force: true });
-      for (const i of [0, 3]) await chooser.getByRole('checkbox').nth(i).check({ force: true });
+      await checkCovered(chooser.getByRole('radio', { name: 'Volto 3', exact: true }));
+      for (const i of [0, 3]) await checkCovered(chooser.getByRole('checkbox').nth(i));
       await chooser.getByRole('button', { name: 'Conferma volto e carattere' }).click();
       await confirm(page);
       await expect(page.getByTestId('choose-character')).toHaveCount(0);

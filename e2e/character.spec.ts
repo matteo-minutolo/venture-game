@@ -1,7 +1,7 @@
 /** The character in a game: people the family knows, a course begun and left, and a face and traits given in a game begun before there were any. */
 import { expect, test } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
-import { openMine, openWorld, runTill, watchErrors } from './helpers';
+import { checkCovered, openMine, openWorld, runTill, watchErrors } from './helpers';
 
 test('whom the family knows is on the page of the character, with the trait that is known of each', async ({ page }) => {
   const errors = watchErrors(page);
@@ -30,8 +30,8 @@ test('a course is begun on the terms that are read, weighs on the attention, and
   await page.getByRole('link', { name: /^Carriera/ }).first().click();
   const studies = page.getByTestId('studies');
   await studies.getByRole('button', { name: 'Vedi i corsi' }).click();
-  await studies.getByRole('radio', { name: /^Master/ }).check({ force: true });
-  await studies.getByRole('radio', { name: 'Finanza' }).check({ force: true });
+  await checkCovered(studies.getByRole('radio', { name: /^Master/ }));
+  await checkCovered(studies.getByRole('radio', { name: 'Finanza' }));
   const after = /Dopo ne useresti\s*(\d+) su/.exec((await studies.textContent())!)![1]!;
   await studies.getByRole('button', { name: 'Iscriviti: Master, Finanza' }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Conferma' }).click();
@@ -57,8 +57,8 @@ for (const file of ['v8-presidente', 'v10-3590ae1']) test(`in a game begun befor
   const chooser = page.getByTestId('chooser');
   const act = chooser.getByRole('button', { name: 'Conferma volto e carattere' });
   await expect(act).toBeDisabled();
-  await chooser.getByRole('radio', { name: 'Volto 3', exact: true }).check({ force: true });
-  for (const i of [0, 3]) await chooser.getByRole('checkbox').nth(i).check({ force: true });
+  await checkCovered(chooser.getByRole('radio', { name: 'Volto 3', exact: true }));
+  for (const i of [0, 3]) await checkCovered(chooser.getByRole('checkbox').nth(i));
   await act.click();
   await page.getByRole('dialog').getByRole('button', { name: 'Conferma' }).click();
   await expect(page.getByTestId('choose-character')).toHaveCount(0);
@@ -122,7 +122,7 @@ for (const size of [{ width: 1280, height: 720 }, { width: 1920, height: 1080 }]
     await page.getByRole('link', { name: /^Carriera/ }).first().click();
     await page.getByRole('link', { name: 'Fonda un’azienda' }).click();
     await page.getByLabel('Come si chiama?').fill('Vattela');
-    await page.getByRole('radio', { name: /^Software/ }).check({ force: true });
+    await checkCovered(page.getByRole('radio', { name: /^Software/ }));
     await page.getByRole('button', { name: 'Avanti: il logo' }).click();
     await expect(page.getByRole('radio', { name: 'Proposta 1' })).toBeChecked();
     await page.getByRole('button', { name: 'Avanti: chi la guida' }).click();

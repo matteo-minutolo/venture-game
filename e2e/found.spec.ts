@@ -5,7 +5,7 @@
 import { expect, test } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
 import {
-  beginCompany, confirmAtEverySize, finishCompany, logoOnPage, newGame, openWorld, runTill, runUntil, saveAndReload, watchErrors,
+  beginCompany, checkCovered, confirmAtEverySize, finishCompany, logoOnPage, newGame, openWorld, runTill, runUntil, saveAndReload, watchErrors,
 } from './helpers';
 
 const link = (page: Page, name: string) => page.getByRole('link', { name, exact: true });
@@ -101,7 +101,7 @@ test('found: a name in use and too little money are said at once, and what was w
   await expect(page.getByRole('heading', { name: 'Che azienda vuoi creare?' })).toBeVisible();
   await beginCompany(page, 'Portafoglio', 'Verde Oro');
   await button(page, 'Avanti: chi la guida').click();
-  await page.getByRole('radio', { name: 'Tu', exact: true }).check({ force: true });
+  await checkCovered(page.getByRole('radio', { name: 'Tu', exact: true }));
   await button(page, 'Avanti: i soldi').click();
   await page.getByLabel('Quanto ci metti di tasca tua').fill('1000');
   await button(page, 'Fonda Verde Oro').click();

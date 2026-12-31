@@ -2,7 +2,7 @@
 import { createHash } from 'node:crypto';
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
-import { SEED, watchErrors } from './helpers';
+import { checkCovered, SEED, watchErrors } from './helpers';
 
 async function toCreation(page: Page): Promise<void> {
   await page.goto('/');
@@ -58,7 +58,7 @@ test('the large face follows every choice, and the game begins with it', async (
   await expect(page.getByTestId('card-name')).toHaveText('Anna Bruni');
   const changes = [
     () => page.getByLabel('Età').fill('62'),
-    () => page.getByRole('radio', { name: 'Volto 3', exact: true }).check({ force: true }),
+    () => checkCovered(page.getByRole('radio', { name: 'Volto 3', exact: true })),
     // To the other end from where it happens to be.
     async () => {
       const jaw = page.getByRole('slider', { name: 'Mascella' });

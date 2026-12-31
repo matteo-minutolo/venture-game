@@ -1,7 +1,7 @@
 /** Public life with the real game behind it: somebody known is hired for the advertising of a company after bargaining; an offer is turned down; and another is bargained upwards and signed. Names and figures are read in the page. */
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
-import { openWorld, watchErrors } from './helpers';
+import { checkCovered, openWorld, watchErrors } from './helpers';
 
 const SIZES = [{ width: 1280, height: 720 }, { width: 1920, height: 1080 }];
 const asked = (page: Page) => page.getByRole('dialog').last();
@@ -280,7 +280,7 @@ test('whoever goes on after somebody known reads how many follow them, and that 
   const yours = page.getByTestId('passage-yours');
   await expect(yours).toContainText(/Il contratto di pubblicità con .+ finisce\./, ANSWER);
   await expect(yours).toContainText('Chi seguiva lei per ora non segue te');
-  await page.getByRole('radio', { name: 'Elio' }).check({ force: true });
+  await checkCovered(page.getByRole('radio', { name: 'Elio' }));
   await expect(page.getByTestId('heir-known')).toContainText(/circa un terzo di chi seguiva lei: \d+\smila persone/, ANSWER);
   const many = /(\d+\smila) persone/.exec((await page.getByTestId('heir-known').textContent())!)![1]!;
   await page.getByRole('button', { name: 'Continua come Elio' }).click();

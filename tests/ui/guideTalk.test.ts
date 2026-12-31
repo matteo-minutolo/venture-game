@@ -25,7 +25,8 @@ describe('what the guide says of what is said', () => {
     expect(faces.scandalMonths).toBe(talk.months);
     expect(guide).toContain(`Per ${NUMBERS[talk.months]} mesi* perdono un po' di clienti`);
     expect(guide).toContain(`al massimo ${NUMBERS[news.aYear]} cose l'anno*`);
-    expect([cards.aYear, guide.includes("Una o due volte l'anno")]).toEqual([2, true]);
+    // Two a year of all the cards at most, offers and criticisms too: of these, played, one every year and a half.
+    expect([cards.aYear, guide.includes('Ogni anno o due può arrivare')]).toEqual([2, true]);
     // Seven kinds of thing, each named.
     expect(PUBLIC_FACTS).toHaveLength(7);
     for (const one of ['mandata via', 'fallimento', 'soci che ci hanno rimesso', 'compenso alto', 'lite di famiglia', 'matrimonio finito', 'parente messo troppo in alto']) expect(guide).toContain(one);
